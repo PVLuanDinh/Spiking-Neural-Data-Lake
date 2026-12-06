@@ -175,24 +175,32 @@ def test_masking_keeps_held_lines_held_and_a_line_wrongly_freed_flips_the_verdic
     learner = _detached_copy(cf.incumbent())
     learner._g9_context = None
     learner._g9_line_mask = [False] * learner.n_in
+    stacked = _detached_copy(learner)  # merge 2026-12-06: stack-ON + held lines is refused closed
+    assert cf.masked_reading(stacked, items)["masked"] == "UNRESOLVED"
+    learner.stack = None  # the protected path is the stack-OFF branch 4
     assert cf.masked_reading(learner, items)["masked"] == "NOT SEPARABLE UNDER PROTECTION"
     freed = _detached_copy(learner)
     freed._g9_line_mask = None
     assert cf.masked_reading(freed, items)["masked"] == "SEPARABLE"
 
 
-def test_finding_on_the_stack_on_learner_the_carried_read_cannot_say_separable():
-    """FINDING pinned (for A+B): with grown units on a stack-ON learner (the testbed and engine as
-    built), the certificate's grown branch returns UNRESOLVED (constraints derived for the stack OFF
-    only), so 3e's pin 1 cannot fire there. A+B Dec 6 01:33Z: that is NOT MEASURABLE, never "no
-    transfer" (the silent 0)."""
+def test_on_the_stack_on_learner_the_carried_read_now_says_separable_in_the_superset():
+    """The FINDING pinned here before (Dec 6 01:33Z: carried UNRESOLVED on stack-ON, NOT
+    MEASURABLE) is SUPERSEDED by PR 23's stack-ON carried certificate (f14fb5e2, merged
+    2026-12-06): the carried read is SEPARABLE with the stack-ON label "a separator exists in the
+    stack-ON reachable superset, not reached", and masked_reading's label is "transfer". Whether a
+    superset SEPARABLE meets 3e's pin 1 is A+B's ruling (flagged with the merge); this red pins
+    what the code returns."""
     learner, items = _with_witness(_served()[0], stack_off=False)
     assert learner.stack is not None
-    assert all(
-        learner.route_text(t) == y for t, y in items
-    )  # the units do solve it on the real reader
+    assert all(learner.route_text(t) == y for t, y in items)
     r = cf.masked_reading(learner, items)
-    assert r["carried"] == "UNRESOLVED" and r["label"] == "NOT MEASURABLE (stack ON)"
+    assert r == {
+        "fresh": "CAPACITY",
+        "carried": "SEPARABLE",
+        "masked": "CAPACITY",
+        "label": "transfer",
+    }
 
 
 def test_the_exact_check_refuses_a_separable_layouts_candidate_witness():
