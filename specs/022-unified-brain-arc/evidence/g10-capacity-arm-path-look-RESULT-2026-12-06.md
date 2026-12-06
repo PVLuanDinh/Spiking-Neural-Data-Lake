@@ -1,4 +1,22 @@
-# G10 capacity family, arm-path growth look: RESULT (author's reading, awaiting A+B)
+# G10 capacity family, arm-path growth look: RESULT (SIGNED by A+B, relayed 04:48Z, at abf0b65d)
+
+**Signed reading (A+B, merged):** the TARGETED source shows no source quality on this family. It almost never
+admits a lifting unit: 2 of 1,476 (SHAM 0 of 1,647), and both on runs that read REFUSED. Every run in both arms
+grew 9 to 45 units where 1 is enough, which is harm. TARGETED's 3 solves came through a mechanism that was NOT
+MEASURED (latency not recorded). Nothing is claimed about PC-B, the engine or the judged rung. A+B recomputed every
+number from rows.jsonl.
+
+**Corrections folded (A+B, 04:48Z):**
+1. The stack-ON refusals are NOT decision P. All 198 UNRESOLVED readings give the old reason "the constraint list
+   is derived for the stack OFF only (point 7)". The run's tree (dd835f59) has no `stack_basis` and predates the
+   stack-ON carried certificate (PR 23 9628d790 -> f14fb5e2). These readings are the blanket refusal from before
+   that certificate existed. They will not read the same once PR 44 carries f14fb5e2.
+2. Over-growth is HARM under the criteria in BOTH arms: every run is above 4 units, with an excess over k* = 1 of
+   at least 8. It is not merely a description.
+3. 3 vs 0 solves is not a contrast (Fisher two-sided p about 0.24). The look claims none; the solves are counts
+   only.
+4. All eight 2-item units fire on mixed-label pairs, so none of them lifts. Lifting units: 2 of 1,476 TARGETED
+   (cap4 i0 {1,2,3}, cap4 i40 {0}); SHAM 0 of 1,647.
 
 **Label: arm path, not positive control B, not engine binding; cell `a`, unprotected.** Report only. It is not
 counted toward the rung and opens nothing on the engine side. It claims nothing about `combined` or PC-A's
