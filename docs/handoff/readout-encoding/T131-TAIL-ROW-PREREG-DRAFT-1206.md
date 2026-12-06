@@ -122,3 +122,8 @@ bar cannot see this. P4b asks about what is lost, so the row bounds the tail dir
 - Part A at 2,048 (12 of 15), AUC on all 244 seeds, the fix conditions, the H1 disclosure, the dev-label line, and the
   record line.
 - C and D confirmed r1 (2026-12-06 11:00Z). Frozen with D's wording fix.
+
+**Dated line, 2026-12-06 11:07Z (part B seeds, from the board).** SEEDS.md line 110: 49568-49967, 400 contiguous seeds,
+PENDING-REVIEW, owner PR 46 @74c9d9ad; board sha256 f185a8db... The first 120 (49568-49687) also run the 65,536 report
+rung. No seed in this range is read before: the part A result, the candidate line, the 65,536 timing check, and the
+runner's `tail` mode with its own pin and C and D's build review.
