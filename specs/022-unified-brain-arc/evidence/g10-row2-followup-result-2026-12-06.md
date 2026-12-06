@@ -4,7 +4,7 @@ Criteria r0 (PR 28 dfbf4261), build note 20cfa3d3, folds 83318cd5; confirmed by 
 Build PR 44 ba6cb5b3 (`followz`, `readfollowz`). Run once: fixture seeds 7 / world 0 and 8900 / world 1,
 amendment 4's stream B, problems 0-16; FULL, row 2 (check only) and arms (i)-(iv). Rows:
 g10-row2-followup/rows.jsonl; reading: g10-row2-followup/reading.json. Fills no rung. Adopts nothing.
-AWAITING reviewers A+B's reading.
+SIGNED by reviewers A+B (Dec 6 00:32Z, both recomputed): all four labels and "row 2 line CLOSES".
 
 ## Checks
 
@@ -51,6 +51,19 @@ in their wrong state: 9 and 6 earlier items lost at the end. That is a P8 harm f
 cost (about 24 per problem on 1-12) comes with that loss and cannot be read as a gain. The held-margin bar
 did not catch the harm, because each held value is recorded after the step. The loss counters and the
 answers check at the step did catch it.
+
+## Signed reading (reviewers A+B, Dec 6)
+
+- All four labels stand, and the row 2 line CLOSES. Nothing in this run may be called a gain. r2.ei's 5.0 on
+  seed 7 is at most an unpowered lead on one seed.
+- Anchoring at commit is ruled out on these fixtures. That explanation was reviewer A's.
+- P8 HARM FINDING (dated Dec 6): "One ordinary consolidation step on the deferred lines at solve changes just-solved answers and loses held items (9 and 6 on two fixture seeds). A consolidation step must never be used as a commit." (reviewer B's wording, signed by A+B, Dec 6.) Evidence: the step changed the just-solved problem's answers at 5 of 17 solves (seed 7) and 4 of 17 (seed 8900); `step_vs_snapshot` = before on both seeds (the stepped values became the held values). Result PR 28 b84e6ba8; the cells were last held at PR 44 ba6cb5b3 (`followz 7 0` and `followz 8900 1` reproduce it there) and removed at 78b6ea57 (ruling R, P3: no consumer, history kept). This form is not pursued.
+- Held-margin bar fixed before row 3 uses it (PR 44 78b6ea57). Held reference values and answers are now taken
+  at the solve event itself, before any post-solve operation (hold, commit, freeze). Answers at solve are
+  compared with answers at hold. A red plants a minimal answer-changing post-solve step on the first problem,
+  and the margin bar alone catches it. The red fails without the solve record.
+- Disposition of the cells (ruling R; K, keep (iii) as evidence, was A's losing position): every r2.* cell
+  was removed, with history kept.
 
 ## Sample size (P1)
 

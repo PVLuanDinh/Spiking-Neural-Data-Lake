@@ -3,8 +3,9 @@
 r1 folds the reviewers' first reads of r0 (Dec 6 00:27Z, no ruling yet): FULL is the judged baseline with J
 beside it (both); the unit form is stated and argued below (A: activity check at admission; B: the staged P-R2
 per-item budget, and the Stage 0 gate addressed directly); B's pins (k = 9 from code, sham outputs at 0, J+O
-report-only, at least 4 below FULL and the sham, 21 of 24, 0 lost). It runs only after the form Z read is
-signed (result PR 28 b84e6ba8: the row 2 line closes; no candidate). Fixture-side only; fills no rung; nothing
+report-only, at least 4 below FULL and the sham, 21 of 24, 0 lost). The form Z read is signed (result PR
+28 b84e6ba8: the row 2 line closes, no candidate; a consolidation step used as a commit is a P8 harm). r1 also
+folds the coordinator's union of the reviewers' conditions after that read (Dec 6 00:32Z, items 2 and 4). Fixture-side only; fills no rung; nothing
 reaches the live chat learner or the live brain (Luan's own yes). The units are "extra units" admitted by the
 instrument: never named growth (amendment 5's ruling).
 
@@ -14,6 +15,10 @@ On a slowed sitting, does adding usable capacity shorten the distance half: the 
 lines start to the nearest separating setting, and with it the cost? The step look found that distance
 2.2-15.3x fresh's on every slowed sitting; the cumulative read found the joint arm J (E/I trim and
 consolidation off for the sitting) still 1.7-6x fresh.
+
+Background, unexplained: in form Z the two halves of row 2 interacted on problems 13-16. Together (row 2) they
+cost 50 and 49 there, against 41/35 for the E/I reset alone and 34/36 for the deferral alone (two fixture
+seeds). Row 3 does not explain this interaction and claims nothing about it.
 
 ## Sittings and arms
 
@@ -63,6 +68,11 @@ is REFUSED as blind. PC-2, the same unit learning its outputs from 0, is reporte
 
 ## Retention (never-forget bar, P4b)
 
+- Ordering rule (item 2 of the union): P-R2's slack and every held reference value are set from held margins
+  and answers read at the solve event itself, before any commit, admission or other post-solve step. The
+  instrument's `at_solve` hook (PR 44 78b6ea57) does this. Answers at solve are compared with answers after
+  every post-solve step, and any change is a loss.
+
 - 0 earlier solved items lost (answers), at the end and at the worst epoch of every sitting, in J+X and J+S.
 - Held margins under P-R2 are not bit-identical. Each must stay at or above its save margin, and each unit's
   spend is reported against its bound (conditions f, g). The claim wording is fixed: "held answers kept, held
@@ -86,18 +96,28 @@ is REFUSED as blind. PC-2, the same unit learning its outputs from 0, is reporte
 - J and J+O are reported beside every label and decide none. The J+X minus J gap is reported, so a gain owed to
   J alone (the step half) can be told from the units' share.
 
+## Stream check (required; "per-sitting gains did not compose", row 2's signed finding)
+
+A one-sitting effect may not be stated alone. If SHORTENS THE DISTANCE HALF is met, the same units under the
+same protection are then admitted at each problem of amendment 4's stream B (problems 0-16, fixture seeds 7 /
+world 0 and 8900 / world 1). The learner is the one as built (FULL+X: no part switched off, because J does not
+carry over a stream). It is read against FULL with form Z's pin: mean cost over problems 1-16 at least 4 below
+FULL's on both seeds, 0 earlier items lost, and the retention bar above on every sitting. The row's label is
+then reported as the pair: one-sitting label plus stream label (HOLDS OVER THE STREAM / DOES NOT COMPOSE /
+HARMS RETENTION). Only HOLDS OVER THE STREAM lets the row be put to A+B as a candidate, in its own round.
+
 ## Claim limits
 
-Only a one-sitting, marginal statement: per-sitting gains did not compose (row 2's signed finding), so a stream
-claim needs its own read. Never "growth" (the loop as built does not admit on a merely slowed problem), never
+Only the pair above. The one-sitting statement is marginal, and J's figure beside it is a one-sitting report
+only. Never "growth" (the loop as built does not admit on a merely slowed problem), never
 "route" on its own, never "engine", never "never forgets", never "capacity" (Stage 0 says the capacity exists).
 
 ## Open for A+B
 
 1. The Stage 0 reading above (borrowing P-R2 is not opening Stage 1): yes or no.
 2. J+O's fraction (0.5) or J+O out.
-3. Whether a FULL+X arm (units without the step half) should be reported beside, to split the units' effect
-   from J's.
+3. Whether a FULL+X arm (units without the step half) should also be reported per sitting, to split the
+   units' effect from J's (the stream check uses FULL+X already).
 
 ## Sample size (P1)
 

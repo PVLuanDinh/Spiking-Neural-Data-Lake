@@ -621,3 +621,7 @@ carried-minus-fresh on problems 1-12; the control's paired spread is measured an
 presentations (smallest effect of interest). target: 24 seeds, fixed. looks: one. spending: none.
 futility: the look's NO MOVEMENT stop; a minimum detectable effect above 20 reads INCONCLUSIVE. cap: 24
 seeds, no reserve.
+
+## Findings (dated)
+
+- 2026-12-06, P8 harm (row 2 follow-up, form Z arm (iii)): "One ordinary consolidation step on the deferred lines at solve changes just-solved answers and loses held items (9 and 6 on two fixture seeds). A consolidation step must never be used as a commit." (reviewer B's wording, signed by A+B, Dec 6.) Evidence: the step changed the just-solved problem's answers at 5 of 17 solves (seed 7) and 4 of 17 (seed 8900); `step_vs_snapshot` = before on both seeds (the stepped values became the held values). Result PR 28 b84e6ba8; the cells were last held at PR 44 ba6cb5b3 (`followz 7 0` and `followz 8900 1` reproduce it there) and removed at 78b6ea57 (ruling R, P3: no consumer, history kept). This form is not pursued.
