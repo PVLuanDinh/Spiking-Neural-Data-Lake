@@ -1165,5 +1165,9 @@ instrument: `instruments/joint_mask_search.py`'s `SolvedMaskProblem` sent its ma
   and part (a)'s dev reads use `sleep_pruner_census`, which makes no posed read. So nothing is
   re-labelled "validation reads carried, pre-H", and reviewer B's one replay has no recorded result to
   replay. If a recorded result is found later, it keeps that label and gets the replay then.
+- Test-only switch, not an instrument change: `tests/test_g6_posed_binding.py`'s arm test now builds
+  its non-brain actor with the `RSTDP_D` arm instead of `RSTDP_BYPASS`, because PR 23's bind refuses any
+  arm not used in production. The binding's own rule is unchanged: it binds the `RSTDP_BRAIN` arm only
+  and refuses every other arm, `RSTDP_D` included (the test's assertion).
 - Stacking: needs H's `posed_problem` (`read_v` is refused before it), so PR 24's branch merges PR 23
   at b79cb56f. Disclosed on the PR.
