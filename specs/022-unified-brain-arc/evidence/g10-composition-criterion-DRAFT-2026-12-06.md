@@ -310,3 +310,17 @@ partner contexts the fit never saw:
   (d) was not adopted, and is recorded here.
 - The three PIN1 strict xfails on PR 44 stay until the held-out check reads. They then become reds for whichever
   D3 branch the read selects, in their own commit.
+
+**D4. Family-level rule (A+B 20:02Z), written before any fit.**
+- **M = 3 of the 5 w0 AND pairs** must read SEPARABLE in band on held-out for the item form to proceed. Why 3:
+  (i) the form must hold on most of the family, not on an exception, so M is a majority of 5. (ii) A judged C1 read
+  needs at least 3 distinct Q targets: with fewer, a seed-level result is a claim about one or two Q texts, and
+  per-target spread cannot be read. With 3 targets, the r0 first guess of 24 seeds gives 8 seeds per target.
+  (iii) Distractors do not constrain M: N = 6, m = 2 needs 4 distractors per stream, drawn from the 9 served w0 ids
+  outside the pair, whatever M is.
+- Fewer than M pass: the item form is refused with the D3 finding, even if some pairs pass. Passing pairs are
+  reported, not served. 0 of 5 is refused the same way. Fallback (c) follows.
+- If the form proceeds, only the passing pairs are served. The count is reported as k of 5. A judged C1 read states
+  its N (pairs and seeds), and P1 sizing uses only the passing pairs.
+- No pair is re-fitted or swapped after the held-out read.
+- D2's per-unit fire and silent counts are report-only. The decision per pair is the union certificate.
