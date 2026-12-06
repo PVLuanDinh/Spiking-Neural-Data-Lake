@@ -4,6 +4,8 @@ import copy
 
 import pytest
 from test_g9_posed_actor import _admit, _bind, _episode, _teach
+from test_gate10_held_silence import _admit as _admit_silent
+from test_gate10_held_silence import _new
 from test_r2_replay_hydration import _close_for_restart, _private_brain
 
 
@@ -208,7 +210,10 @@ def test_a_join_and_an_admit_leave_every_posed_readers_state_and_line_set_unchan
         _reset(brain)
         _read(brain, actor)
         assert _state(actor) == before
-        _admit(brain, ledger, actor)
+        # gate 10 held silence (A, 2026-12-06): a unit that fires on the SOLVED owner's taught
+        # texts is now refused at admission, so this red admits a silent one (the claim, reader
+        # state and line set unchanged across an admit, is the same)
+        _admit_silent(brain, ledger, actor, _new(actor, silent=True))
         after = brain._g9_actors["ii.xor"]
         assert after.reader.solved == before[0] and after.reader.line_map == ((None, "live"),) * 256
         assert pool_readers(brain) == [after.reader]

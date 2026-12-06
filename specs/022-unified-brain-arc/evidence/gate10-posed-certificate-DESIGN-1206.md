@@ -462,3 +462,28 @@ posed path licenses no growth through the certificate.
   when built), in that piece's own commit, with a replay red that rows without the field still load.
   B: not needed while every judged/held read runs on the empty context (H's op-version tag records the
   convention); add one only if a judged read is ever allowed on a non-empty context.
+
+## Held silence on the admission path, built 2026-12-06 (A's owed and blocking item)
+
+- **Where:** the posed `admit` op's live validation in `Brain._g9_apply_source` (brain.py), the one
+  site every posed admission passes through (the adapter's `admit`, the port, any later route).
+  Before the common writer appends, every admitted unit is checked against EVERY solved actor
+  (its own problem included) by `PosedActor.fires_on_taught`: every turn of every taught episode,
+  under the afferents a held read uses (the reset context, empty arrivals; the freeze-set red pins
+  this against the crossings recorded inside real held reads; under H every judged read is the
+  same). A fire refuses with `GATE10_HELD_SILENCE`, counted as
+  `admit_refused_not_silent_session_only` in `posed_port_report`. A replay applies what was decided
+  (no re-check), as the bind join does.
+- **Why silence is enough on Part D:** a unit with no crossing gives PSP 0.0 (`segment_psp`), so
+  its feed column adds nothing to the pool's input at that turn; the held read's features, and so
+  its keys, are unchanged.
+- **Reach today:** an admission onto a shared population is still refused by its own step, and the
+  loop grows only unsolved problems, so the check bites on an admission onto a solved owner and is
+  in place for the day admission on a shared population is lifted.
+- **Reds:** tests/test_gate10_held_silence.py (loud plant refused only while a solved actor holds
+  the texts, nothing installed, nothing appended, counted; a silent unit passes).
+- **Fixture change, disclosed:** tests/test_r1_solved_line_set.py
+  `test_a_join_and_an_admit_leave_every_posed_readers_state_and_line_set_unchanged` admitted a unit
+  that fires on the SOLVED owner's texts; that admission is now refused, so it admits a silent unit.
+  Its claim (reader state and line set unchanged across an admit) is the same. The file is the
+  steps 6-8 thread's (PR 48).

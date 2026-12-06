@@ -6772,6 +6772,24 @@ class Brain:
                     not {u.unit_id for u in new} & self._g9_refused_unit_ids(),
                     "G9_UNIT_ID_HELD: a refused posed actor still owns that unit id",
                 )
+                # gate 10 held silence on the admission path (A, 2026-12-06 02:29Z; owed before
+                # any certificate-licensed posed admission): every admitted unit must be silent at
+                # EVERY turn of EVERY taught episode of EVERY solved actor, under the afferents a
+                # held read uses (the reset context: empty arrivals, pinned by the freeze-set red
+                # against the crossings recorded inside real held reads). Live only: a replay
+                # applies what was decided. Refused before the append, counted for the session.
+                for held_pid, held in sorted(self._g9_actors.items()):
+                    if held.reader.solved is None:
+                        continue
+                    loud = held.fires_on_taught(new)
+                    if loud:
+                        key = "admit_refused_not_silent_session_only"
+                        self._g9_port_counts[key] += 1
+                        _need(
+                            False,
+                            f"GATE10_HELD_SILENCE: admitted unit(s) {loud} fire on solved "
+                            f"{held_pid}'s taught texts ({key} = {self._g9_port_counts[key]})",
+                        )
                 consumed_rows = [r for r in value["birth_rows"] if r["unit_id"] not in old_ids]
                 _need(
                     type(ticket) is AdmissionTicket and ticket._consumed is False and new,
@@ -6942,7 +6960,10 @@ class Brain:
         self._g9_population = None
         # this session's refused joins; session-only (refused before any append, so no row; a
         # persisted count is listed with the port's live-adoption and migration questions)
-        self._g9_port_counts = {"bind_refused_not_silent_session_only": 0}
+        self._g9_port_counts = {
+            "bind_refused_not_silent_session_only": 0,
+            "admit_refused_not_silent_session_only": 0,  # gate 10 held silence
+        }
         self._g9_refused_logged = set()  # refused actors whose refusal a checkpoint recorded
         self._g9_recovered = []  # problem ids back in service at this boot after a refusal
         self._g9_store = None  # the owner-mode goal store; never lent (built below, in the try)
