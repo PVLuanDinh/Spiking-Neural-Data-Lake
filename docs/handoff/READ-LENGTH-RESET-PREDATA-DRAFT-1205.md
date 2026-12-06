@@ -1,5 +1,7 @@
 # Read length by reset on a posed reader's solving: pre-data text (2026-12-05, DRAFT r6)
 
+> **F32 scope (2026-12-06, A+B):** every F32 claim in this record holds for the POOL only. The return port's afferents carry across taught episodes today (pin d2d80eef); the boundary rule is owed (design row RETURN-EPISODE-BOUNDARY in docs/handoff/BATTERY-OWED-f32.md).
+
 UNCERTIFIED DRAFT on draft PR 48, not to merge. Asked by the coordinator 19:32Z for reviewers C and D,
 with C's two conditions of 19:33Z. r2 folds the C+D challenge relayed 19:43Z. Nothing here has been
 run on a claimed seed. One blank is filled later: `<READER>` (the posed code commit the T4 re-cut

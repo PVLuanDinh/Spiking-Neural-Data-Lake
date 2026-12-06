@@ -6549,7 +6549,7 @@ class Brain:
                 "units": None if pop is None else len(pop.units),
                 "frozen_by": {} if pop is None else copy.deepcopy(pop.frozen_by),
                 "mid_episode_binds": [] if pop is None else copy.deepcopy(pop.mid_episode_binds),
-                **self._g9_port_counts,
+                **copy.deepcopy(self._g9_port_counts),
             }
 
     def retire_posed_unit(self, problem_id, unit_id, *, ledger):
@@ -6706,6 +6706,7 @@ class Brain:
         """Append is BEFORE constructor/pool/reader/producer/return/authority mutation."""
         from snn_data_lake.gates.unit_label_gate import AdmissionTicket
         from snn_data_lake.growth.grown_code import admit_rows
+        from snn_data_lake.readout import posed_problem
         from snn_data_lake.readout.posed_problem import PosedActor, _need, posed_source
 
         if self._g9_port_mode:
@@ -6722,6 +6723,8 @@ class Brain:
                     value = {**value, "frozen": actor.freeze_set()}
         source = posed_source(value)  # pure primitive validation, no feature extraction/RNG
         pid, op = value["problem_id"], value["op"]
+        # H fold: live only, before the append; replay (`_effect` from the journal) accepts v1
+        _need(posed_problem.live_read_ok(value), "G9_READ_V: a live judged read must carry read_v 2")
         with self._r2_lock:
             if self._g9_port_mode and op == "bind":
                 _need(
@@ -6772,6 +6775,32 @@ class Brain:
                     not {u.unit_id for u in new} & self._g9_refused_unit_ids(),
                     "G9_UNIT_ID_HELD: a refused posed actor still owns that unit id",
                 )
+                # gate 10 held silence on the admission path (A+B 2026-12-06 02:44Z; owed before
+                # any certificate-licensed posed admission): refused when an admitted unit may fire
+                # on any taught text of a SOLVED actor it reaches, under any carried afferents
+                # (worst-case bound, so cold judged reads and warm reads alike); fires on other
+                # UNSOLVED actors' texts are counted only. Live only: a replay applies what was
+                # decided. Refused before the append, counted for the session.
+                from snn_data_lake.readout.posed_problem import held_silence
+
+                refused, unsolved, bound_only = held_silence(
+                    self._g9_actors, pid, new, value["attachments"]
+                )
+                fires = self._g9_port_counts["admit_fires_on_unsolved_session_only"]
+                for held_pid in unsolved:
+                    fires[held_pid] = fires.get(held_pid, 0) + 1
+                if refused:
+                    key = "admit_refused_not_silent_session_only"
+                    self._g9_port_counts[key] += 1
+                    # refused by the warm bound ALONE: no unit is cold-loud on any solved actor
+                    # (A 02:50Z, counted per admission; fix 02:53Z)
+                    if bound_only == refused:
+                        self._g9_port_counts["admit_refused_bound_only_session_only"] += 1
+                    _need(
+                        False,
+                        f"GATE10_HELD_SILENCE: admitted unit(s) may fire on solved actors' taught "
+                        f"texts {refused} ({key} = {self._g9_port_counts[key]})",
+                    )
                 consumed_rows = [r for r in value["birth_rows"] if r["unit_id"] not in old_ids]
                 _need(
                     type(ticket) is AdmissionTicket and ticket._consumed is False and new,
@@ -6914,6 +6943,7 @@ class Brain:
         return self._g9_apply_source(
             {
                 "op": "read",
+                "read_v": 2,
                 "problem_id": problem_id,
                 "turns": [[t.text, t.role, t.label] for t in episode],
                 "shifted_label": None,
@@ -6942,7 +6972,12 @@ class Brain:
         self._g9_population = None
         # this session's refused joins; session-only (refused before any append, so no row; a
         # persisted count is listed with the port's live-adoption and migration questions)
-        self._g9_port_counts = {"bind_refused_not_silent_session_only": 0}
+        self._g9_port_counts = {
+            "bind_refused_not_silent_session_only": 0,
+            "admit_refused_not_silent_session_only": 0,  # gate 10 held silence
+            "admit_fires_on_unsolved_session_only": {},  # gate 10: {unsolved actor: admissions}
+            "admit_refused_bound_only_session_only": 0,  # gate 10: refused warm, silent cold
+        }
         self._g9_refused_logged = set()  # refused actors whose refusal a checkpoint recorded
         self._g9_recovered = []  # problem ids back in service at this boot after a refusal
         self._g9_store = None  # the owner-mode goal store; never lent (built below, in the try)
@@ -7591,10 +7626,20 @@ class Brain:
                 return False
             try:
                 # the ONE disk writer of posed carriers stamps each live actor's behaviour
-                # digest here (binding item 2); per-event carrier maps carry none
-                self.brain._ixn._g9_carriers = self._g9_carrier_map(self._g9_actors, bind=True)
+                # digest here (binding item 2), in the PAYLOAD only: the live learner is never
+                # assigned, so a checkpoint leaves in-memory state as it was (ruling (a), C+D
+                # 2026-12-06); restore re-derives the digest and compares it with the saved one
+                from snn_data_lake.readout.interaction_learning import _encode_state
+
+                learner = self.brain._ixn.state_dict()
+                attrs = learner["tree"]["attrs"]
+                if "_g9_carriers" not in attrs:
+                    raise RuntimeError("learner tree lost its posed carrier slot")
+                attrs["_g9_carriers"] = _encode_state(
+                    self._g9_carrier_map(self._g9_actors, bind=True)
+                )
                 requested = {
-                    **self.brain._ixn.state_dict(),
+                    **learner,
                     "rewirer": None if self._rewirer is None else self._rewirer.state_dict(),
                     "sleep_observations": self._r2_observations(),
                     "prefix_digest": self._r2_prefix_digest,

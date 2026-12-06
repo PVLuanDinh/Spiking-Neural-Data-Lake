@@ -432,3 +432,58 @@ Port step 2 CLOSED (A+B 22:57Z, fd580eea). Folds:
    never make a solved problem look unsolved to a guard. Any new consumer of "solved" must honour this.
 2. (B) The "population inside a damaged carrier" red now has a case with a unit ADMITTED before the second bind
    (test_replay_population_in_a_damaged_carrier_with_units_admitted_before_the_second_bind).
+
+## Golden re-pin for the density adoption (2026-12-06)
+
+R-SINGLE-IDENTICAL and the flag-on single-problem red went red on the PR 36 merge (1c1a0ef5), not on the
+checkpoint-writer fix (316dacd4, merged at 08e0ba44: trace identical before and after it). Walked the trace:
+the ONLY differing values are the birth rows' x_um / y_um (56 values, factor 0.495 = sqrt(2.7e4 / 1.1e5)).
+GOLDEN re-pinned to 5ed887d4...; the old value is kept as GOLDEN_AT_FIXTURE_DENSITY and a new red
+(test_the_golden_moved_only_by_the_density_adoption) puts the 2.7e4 fixture density back and requires the old
+golden byte for byte. A cloud value: re-check on Luan's machine before relying on it there.
+
+## Owed port rows (design, not build), dated 2026-12-06 (A+B ruling 00:54Z)
+
+Motivating use: an ENGINE-SIDE version of G10 row 3's stream check (one learner carried over problems 0-16 on
+stream B). A+B ruled that row 3 itself runs on the testbed's forward-read path, not on this port; these rows
+record what the port lacks for an engine-side version. Nothing built.
+- PORT-SHARED-LEARNER: the port shares grown units (GrownPopulation: units, feed, learned return weights,
+  frozen_by); each bound problem still builds its OWN base learner (PosedActor -> OwnedPartDReader per bind,
+  posed_problem.py ~1026). A shared base learner across actors needs its own design (freeze, isolation, carriers).
+- PORT-GENERATED-PROBLEMS: binds, retire and held reads require a REGISTERED problem (tp.PROBLEMS); generated
+  problems (readout/problem_generator, testbed-only ids) have no registration route, scratch homes included.
+- PORT-READER-CELLS: actors read pool features through the Brain's reservoir; the G10 cells (`combined`, answers
+  do not learn on always-on lines; protect.full) are switches on the instrument's own text-feature learner, with
+  no equivalent reader option on OwnedPartDReader.
+- PORT-ADMIT-SHARED: admission onto a shared population is refused (the owed step already listed); any
+  extra-units or growth rung on the port needs it. Also check generated answers against the canonical
+  _IXN_INTENTS vocabulary the actors require.
+
+## Owed design row: the certificate reads the code the posed read uses (gate 10), dated 2026-12-06
+
+Owner: this thread (capacity_certificate.py, CanonicalGrowthAdapter, the port's read path). A+B, 01:40Z.
+Finding (code trace at d0b41eac / 9df4b061): CanonicalGrowthAdapter is bound to brain._ixn (growth_loop.py
+`for_brain`) and certifies its keys over the chat context's units (the operated actor's own segment). The posed
+read runs the actor's OWN Part D learner (OwnedPartDReader.learner = cells._learner(...), posed_problem.py ~230,
+over the actor's reservoir fork) with EVERY population unit driving it. So (i) even with ONE actor the certified
+learner is not the taught learner (PC-B unreadable until fixed), and (ii) with other problems' units on the port
+the certificate can certify CAPACITY on the own segment while other units already separate the posed read,
+licensing growth that is not needed (growth cannot be undone; B: a soundness gap).
+Owed (design, not build): certified keys built from the code the posed read actually uses: every unit that
+drives it, read through the actor's own reader, not brain._ixn; or a proof that the two are equal with the
+conditions stated. Gate 10 ("the certificate reads the code the posed read uses") is in the capacity contract's
+section 6 (RSI writes it) and covers BOTH the port screen and the judged multi-problem rung.
+Red: tests/test_certificate_reads_the_posed_code.py, STRICT xfail (structural form: certified learner IS the
+posed reader's learner; certified units ARE the driving units), expires 2026-12-31, then re-panelled. A literal
+key comparison is only writable once both reads share one code space.
+Addendum 2026-12-06 ~02:30Z (A+B folds, 01:48Z): (1) the certificate (capacity_certificate.py) is DERIVED for the
+52-input text-feature code of the chat learner (current_keys: the frozen rank lift over text lines, plus grown
+latencies). A Part D learner reading reservoir (pool) lines needs its OWN certificate, or a proof, with its
+conditions, that this one transfers to it; the design row must give one or the other before any certificate
+outcome on the posed path is read. (2) The red is rebuilt through the REAL adapter: built by `for_brain`,
+`capacity_certificate.diagnose` wrapped to record the learner and units the adapter passes; preconditions are a
+plain test; the one-actor variant of (i) is its own strict xfail; CanonicalGrowthAdapter.diagnosis_reason added
+with a posed-path terminal-row red. As captured on the fixture: the adapter passed brain._ixn and units {10, 11}
+(ii.twin's own segment) while ii.twin's read is driven by {0, 1, 2, 10, 11}. (3) Owed row L: a LITERAL key
+equality red (certified keys == the posed read's keys, item by item), writable once both reads share one code
+space. P8 FINDING: gate10-certificate-chat-learner-FINDING-1206.md.

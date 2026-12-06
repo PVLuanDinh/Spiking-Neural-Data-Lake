@@ -1380,3 +1380,90 @@ second row; the posed half is the steps 6-8 thread's); the switched-off emit and
 dated P3 row beside the code (owner of the wire: steps 6-8; dated 2026-12-05, expires 2026-12-31); the
 retention driver runs one smoke run outside the block (9950, cell a, 3 epochs) before any block seed
 and stops if it raises (plan 8a (i)).
+
+## 38. The solve snapshot is the held baseline (A and B, BUILD NOW on fixtures, relay 2026-12-06 00:39Z)
+
+Finding (reviewer A, from a G10 fixture arm; read-only check on this branch, answered 00:37Z): the held baseline
+was read at the NEXT problem's pose (grower.py `pose_arm`), not at the solve, so any weight-moving step between
+a solve and the next pose would have been absorbed into the baseline. No such step runs on the G3 path today;
+nothing enforced it.
+
+Built:
+- `GrowthLoop.on_solve` (set by the grower when the learner offers `held_read` and `held_digest`): called once a
+  solve is final (after the commit, if a trial was open) and BEFORE the attempt row that makes the problem SOLVED.
+- `Grower._solve_snapshot` writes one `taught_solve_snapshot` row: `items` (the per-item read of the problem's
+  taught items), `reader` (`SOLVE_SNAPSHOT_READER`), `digest` (the learner's digest under the trial fork's codec,
+  `ArmLearner.held_digest`). The digest is taken before and after the read; a read that moved the learner raises.
+- `pose_arm(held=)`: for each held problem with a snapshot, every item right in the snapshot must read right at
+  the pose, else TaughtRefused naming the problem and the items, before any row. The snapshot IS the baseline
+  (B): the pose row's `held` holds it and every commit compares against it item by item; the read at the pose is
+  only a check. Items gained are fine. The pose row records `held_baseline_source` per held problem.
+- No snapshot for a held problem (solved before this build, or solved off the loop, e.g. by `attempt` directly
+  as the older fixtures do): today's pose read stays the baseline, marked "pose read (no solve snapshot)" in the
+  pose row. Reviewers may rule this a refusal instead.
+
+Which read (A: same h.read path as today's baseline; B: the solve's own stabilizing read). They are NOT the same
+read here: the solve's stabilizing read is the VALIDATION split's reads (`ArmLearner._validation_solved`), while
+the held baseline and every commit read the TAUGHT items (`ArmLearner.held_read`). Used: `held_read` (A's form),
+because the snapshot must be compared item by item with the pose read and the commit reads, which are over the
+taught items; validation items cannot be compared with them. Learning off, taken on the committed learner at the
+solve with no step in between (digest red). The reviewers settle it at the build sha.
+
+Reds (tests/test_g3_solve_snapshot.py, dev seed 9000): one snapshot row per solve with reader + digest equal to
+the learner's digest at the solve and items equal to the read; the snapshot is the pose row's baseline; a planted
+teach between run_arm(problem 1) and pose_arm(problem 2) that flips a held item is refused at the pose with no
+pose row; MUTATION: with the snapshot removed the same flip passes the guard (the flipped item enters the
+baseline); a snapshot read that moves the learner raises.
+
+DATED LINE (A, 2026-12-06): the extended solve row is new row content in the grower ledger; on the real lake it
+rides with Luan's yes on opening live growth, beside the legacy migration, and must NOT ship to the live path
+quietly (pose_arm still refuses the live home). The posed path's retire "before" (brain.py, retire binding
+read) is NOT in this build: a separate owner item on the posed path / port with the same rule.
+
+### 38a. Folds (A+B confirmed 98f55b5a, held_read on the taught items ACCEPTED; B's validation-read form losing)
+
+- (B, medium; CORRECTED 01:07Z, see the last line of 38a) Baseline = per-item OR of every snapshot of the problem since its last `unit_retire` row
+  (`Grower._solve_snapshots`), so a later solve with an item read wrong never lowers it; snapshots of different
+  lengths are refused. Red: a second solve drops an item and the next pose refuses it.
+- (B, pin) `on_solve` runs after `_guard_retention`, i.e. after the commit. That is right here ONLY because the
+  commit keeps or discards the trial and runs no weight-moving step (TrialFork.commit copies the trial's coded
+  state in and checks the digest). Red: the snapshot's digest equals the digest of the trial state on which
+  `solved` was read (and the committed learner's after).
+- No-snapshot case (F, union of A and B): the marked fallback (today's pose read) applies only to problems solved
+  before this build or off the loop; each is named and counted in the pose row (`held_no_snapshot`) and in
+  run_held_arm's outcome. A problem posed by this build (its pose row carries `solve_snapshot`) that SOLVED on
+  the loop with no snapshot is a FAULT, refused by name ("learner that writes no solve snapshot" / "solve
+  snapshot is missing"). `pose_arm(claimed=True)` / `run_held_arm(claimed=True)` refuses any held problem
+  without a snapshot (covers a learner without held_read/held_digest). The fallback stays for dev and fixture
+  runs and pre-build ledgers. Mutation red now removes the mechanism (snapshot rows and the fault check).
+- OWED (driver): retention_fresh_block_1205.py's block run must pass claimed=True and solve its first problem on
+  the loop (run_arm) before any block seed; today it solves it with `attempt` (off the loop) and would refuse.
+  A (2026-12-06 01:07Z): this driver change is done BEFORE the retention fresh block runs (a gate on that run,
+  not a follow-up); it changes how the first problem is solved, so it goes to A+B as its own change first.
+- CORRECTION (B, 2026-12-06 01:07Z): NO reset on `unit_retire`. On a taught problem those rows are written only
+  for trial units refused, rolled back or left unfinished (never committed, so in no snapshot); resetting on them
+  reopened the path (solved -> a refused trial -> weaker re-solve accepted). The OR runs over EVERY snapshot of
+  the problem. A retire of COMMITTED units, once built (the posed-path retire item), resets by its own row kind.
+  Red: test_a_refused_trials_retire_rows_do_not_reset_the_baseline.
+
+### 38b. The retention fresh-block driver change (the gate A set on 01:07Z), built 2026-12-06, for A and B
+
+Built as a DIFFERENT form from the owed line's "solve its first problem on the loop", for the reviewers to rule:
+the plan solves the held problem with `first.attempt(400)`. Moving that solve onto the loop (run_arm / pose_arm)
+changes the plan's procedure: GrowthLoop.run diagnoses before its first attempt and, on a growth kind, tries to
+GROW the held problem first (and a held problem with grown units is then refused by the second ArmLearner, the
+one-problem port rule). So the driver keeps the plan's attempt(400) and writes the snapshot AT that solve:
+- `Grower.snapshot_off_loop_solve(learner, problem_id)`: same row, read and digest as a loop solve, with
+  `route: "off-loop attempt"`; refused on the live home and unless the arm's last attempt is a solve. Called by
+  the driver right after `attempt(400)` returns True, before any other step.
+- Block seeds and the preflight smoke run with `claimed=True` (a held problem without a snapshot refuses);
+  `--smoke` runs stay unclaimed.
+- Red: test_an_off_loop_solve_snapshotted_at_its_solve_is_a_claimed_runs_baseline (refusal before a solve; the
+  route and digest; a claimed C1 run takes the snapshot as its baseline). Exposed-seed check: the preflight
+  (9950, a, 3 epochs) ran end to end on the claimed path, held_no_snapshot [] (not read; 9950 is exposed).
+If A+B want the loop route instead, the diagnose-first and grow-first differences above need a plan amendment.
+- FOLD (A+B ruled O, 01:11Z; losing = L, the loop route): the solving attempt's record carries the learner's
+  digest at its end (`ArmLearner.attempt`, solved attempts only); `snapshot_off_loop_solve` refuses if the
+  current digest differs, so a teach, read-with-effect or any change between the solve and the snapshot refuses.
+  Red: test_a_teach_between_the_off_loop_solve_and_its_snapshot_is_refused. The driver crash-row red's stub now
+  asserts claimed=True on block seeds and the preflight (it took no `claimed` argument after 330fb664).

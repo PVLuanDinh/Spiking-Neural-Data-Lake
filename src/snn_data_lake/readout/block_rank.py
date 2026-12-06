@@ -6,6 +6,18 @@ this learner is the incumbent byte for byte (the k = 0 check)."""
 from snn_data_lake.readout.interaction_learning import SpikingInteractionLearner
 from snn_data_lake.sensorimotor.rank_order_coding import rank_code
 
+#: Read statically by `gates/gradient_claim_gate.py`; never imported by it. Declared 2026-12-05 23:45Z by the
+#: PR 23 owner to clear the base red on the merged tree; the widening R2 owner may reword it.
+GRADIENT_CLAIM = {
+    "BlockRankLearner.widen": (
+        "NOT_A_RULE",
+        "Structural widening (W1), not a learning rule: appends k ZERO lines (w, e, t_pre, n) to "
+        "every label neuron and raises n_in; no error, gradient or activity is read and no existing "
+        "weight changes. Learning stays in the inherited SpikingInteractionLearner rule, declared "
+        "in interaction_learning.py",
+    ),
+}
+
 
 def block_rank_code(x, born):
     """rank_code over x[:born], then rank_code over x[born:], each block from zero."""

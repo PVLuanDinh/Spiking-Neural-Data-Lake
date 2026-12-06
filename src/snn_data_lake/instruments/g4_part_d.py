@@ -57,6 +57,18 @@ SITE = (0.5 / 14, 1.5 / 4)  # the cortex cell G3's growth_loop self-check uses
 CENTRE_UM = (0.0, 0.0)
 SEPARATES, REFUSED = "SEPARATES", "REFUSED (insensitive instrument)"
 
+#: Read statically by `gates/gradient_claim_gate.py`; never imported by it. Declared 2026-12-05 23:45Z by the
+#: PR 23 owner (G4 thread closed; file arrived with PR 36 1c1a0ef5).
+GRADIENT_CLAIM = {
+    "_cone_fit_residual": (
+        "NOT_A_RULE",
+        "The REPORT-ONLY nulls' residual update in pl_select: per output column, scipy nnls fits the "
+        "picked units' signed features to the residual and returns residual minus the fit. It is "
+        "used only for the row-shuffled and label-permuted null picks, which have no learner to "
+        "teach; it writes no weight, no synapse and no learner state, and its weights are discarded",
+    ),
+}
+
 
 class Infeasible(ValueError):
     """A world or a draw the registered numbers cannot build: REFUSED, never repaired."""

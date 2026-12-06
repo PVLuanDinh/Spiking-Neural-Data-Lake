@@ -4,6 +4,8 @@ import copy
 
 import pytest
 from test_g9_posed_actor import _admit, _bind, _episode, _teach
+from test_gate10_held_silence import _admit as _admit_silent
+from test_gate10_held_silence import _new
 from test_r2_replay_hydration import _close_for_restart, _private_brain
 
 
@@ -15,6 +17,7 @@ def _read(brain, actor, episode=None):
     return brain._g9_apply_source(
         {
             "op": "read",
+            "read_v": 2,
             "problem_id": actor.factory["problem_id"],
             "turns": [[t.text, t.role, None] for t in (episode or _episode())],
             "shifted_label": None,
@@ -208,7 +211,10 @@ def test_a_join_and_an_admit_leave_every_posed_readers_state_and_line_set_unchan
         _reset(brain)
         _read(brain, actor)
         assert _state(actor) == before
-        _admit(brain, ledger, actor)
+        # gate 10 held silence (A, 2026-12-06): a unit that fires on the SOLVED owner's taught
+        # texts is now refused at admission, so this red admits a silent one (the claim, reader
+        # state and line set unchanged across an admit, is the same)
+        _admit_silent(brain, ledger, actor, _new(actor, silent=True))
         after = brain._g9_actors["ii.xor"]
         assert after.reader.solved == before[0] and after.reader.line_map == ((None, "live"),) * 256
         assert pool_readers(brain) == [after.reader]
@@ -283,3 +289,39 @@ def test_an_open_actor_refuses_a_held_read_on_a_wider_copy():
         with pytest.raises(PosedRefused, match="G9_POOL_WIDTH_CHANGED"):
             actor.read_held(turns, pool=wider)
         assert actor.reader.drive._pool.n == 256
+
+
+@pytest.mark.pool
+@pytest.mark.xfail(
+    strict=True,
+    reason=(
+        "NAMED HAZARD, not intended behaviour (ruled A+B 2026-12-06 00:40Z): chat teaching after"
+        " a solve moves the solved, published actor's grown out weights through"
+        " _g9_sync_context -> sync_actor_context, which has no solved gate. Owner: thread"
+        " 'engine steps 6-8'. Expiry: the solved gate on the chat-sync path (design row"
+        " SOLVED-SYNC-GATE in docs/handoff/BATTERY-OWED-f32.md) lands, or 2027-01-06, whichever"
+        " is first; then this marker is removed and the test must pass."
+    ),
+)
+def test_chat_teaching_after_a_solve_leaves_the_solved_actor_byte_identical():
+    """Red for the chat-sync hazard: solve, keep the problem published, teach chat, then the
+    solved actor's grown out weights and its held answers must be byte-identical."""
+    from snn_data_lake.readout.taught_problems import PROBLEMS
+
+    with _private_brain() as (brain, _):
+        _, _, actor = _bind(brain)
+        _teach(brain, actor)
+        _solve(brain)
+        actor = brain._g9_actors["ii.xor"]
+        assert actor.reader.solved is not None
+        assert brain.brain._ixn._g9_context["problem_id"] == "ii.xor"  # published to chat
+        episodes = [
+            [[t.text, t.role, None] for t in e] for e, *_ in PROBLEMS["ii.xor"].teach_epochs(0, 1)
+        ][:4]
+        held = [actor.read_held(e) for e in episodes]
+        out = [list(u.out) for u in actor.units]
+        for _ in range(4):
+            brain.brain.teach("hello private r2", "GREET")
+        actor = brain._g9_actors["ii.xor"]
+        after = ([list(u.out) for u in actor.units], [actor.read_held(e) for e in episodes])
+        assert after == (out, held), {"out_moved": after[0] != out, "held": [held, after[1]]}

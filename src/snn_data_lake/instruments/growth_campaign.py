@@ -542,6 +542,11 @@ class ArmLearner:
         )
         return self.last_diagnosis.kind
 
+    def diagnosis_reason(self):
+        """The last diagnosis's own reason (its log's `why`), or None: the terminal row carries it."""
+        d = self.last_diagnosis
+        return None if d is None else (d.log or {}).get("why")
+
     def admit(self, units, labels, ticket):
         self._install(admit_rows(self.segment, units, labels, ticket))
 
@@ -564,9 +569,11 @@ class ArmLearner:
             if stop_early and tp.solves_stably(reads):
                 break
         solved = _stable_run(reads)
-        self.attempts.append(
-            {"size": len(self.segment), "epochs": len(reads), "reads": reads, "solved": solved}
-        )
+        record = {"size": len(self.segment), "epochs": len(reads), "reads": reads, "solved": solved}
+        digest = getattr(self, "held_digest", None)  # a fixture subclass may offer none
+        if solved and digest is not None:  # A+B 2026-12-06: the digest at the end of the solving
+            record["digest"] = digest()  # attempt binds an off-loop solve snapshot to that state
+        self.attempts.append(record)
         return solved
 
     def future_solved(self):
@@ -634,6 +641,10 @@ class ArmLearner:
             learner.route_text(text) == label
             for text, label in zip(self.texts, self.labels, strict=True)
         )
+
+    def held_digest(self):
+        """The digest of this arm's learner under the trial fork's codec (the solve snapshot binds it)."""
+        return self.fork.digest(self.learner)
 
     def retention_read(self):
         """REPORT ONLY (one-grower record section 16, A+B round 1): how many of the arm's own taught items
@@ -944,7 +955,16 @@ OWN_LINES_ATTR = "fixture_own_lines"
 
 
 def run_held_arm(
-    cell, arm, ledger, held_arms, *, unit_arm="BATCH9", unit_k=K_PRIMARY, admission=None, **loop
+    cell,
+    arm,
+    ledger,
+    held_arms,
+    *,
+    unit_arm="BATCH9",
+    unit_k=K_PRIMARY,
+    admission=None,
+    claimed=False,
+    **loop,
 ):
     """One (seed, cell) run of the retention fresh-block plan's held cells: the TARGETED arm grown on a
     learner that already holds the solved problems of `held_arms`. BY CONSTRUCTION `held=` and the
@@ -993,6 +1013,7 @@ def run_held_arm(
         resolve_problem=lambda pid: pid == problem.id,
         held=held_reads(held_arms, silent=cell != "C1"),
         report=arm.commit_report,
+        claimed=claimed,
         **loop,
     )
     state = grower.run(problem.id).state
@@ -1011,6 +1032,12 @@ def run_held_arm(
             for r in ledger.events()
         ),
         "held_lost": {held.problem.id: held.held_read().count(False) for held in held_arms},
+        # A (2026-12-06): held problems read against the marked pose-read fallback, named
+        "held_no_snapshot": next(
+            r["held_no_snapshot"]
+            for r in ledger.events()
+            if r.get("kind") == "taught_pose" and r.get("problem_id") == problem.id
+        ),
         "own_lines_switch": switch,
         "masked_lines": len(masked),
         "own_word_lines_masked": len(masked & own),

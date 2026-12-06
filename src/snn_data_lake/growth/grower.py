@@ -35,6 +35,7 @@ import dataclasses
 import hashlib
 import json
 import os
+from types import SimpleNamespace
 from typing import TYPE_CHECKING
 
 from snn_data_lake.growth.growth_loop import LedgerError  # no torch behind it
@@ -1058,6 +1059,13 @@ HELD_ADDED_KIND = "taught_held_added"  # a re-pose that names MORE held problems
 #: amendment written before the data it would apply to.
 REFUSED_IN_A_ROW = 2
 BACKSTOP_KIND = "taught_backstop"  # the grower's own silent check fired on a unit the source passed
+#: A+B 2026-12-06 00:39Z: the per-item read of a solved problem's taught items, written at its solve
+#: (before the attempt row, learning off, no weight-moving step) with the reader and the learner digest.
+#: It IS the held baseline when the problem is later held (pose_arm): every item right in it must still
+#: read right at the pose and at every commit. NOT for the live path: this row content rides with
+#: Luan's yes on opening live growth (beside the legacy migration); it must not ship there quietly.
+SOLVE_SNAPSHOT_KIND = "taught_solve_snapshot"
+SOLVE_SNAPSHOT_READER = "held_read: taught split item by item, route_text, learning off"
 DRY_KIND = "taught_source_exhausted"  # the run ended because the source had no batch to give
 #: the birth fields of a taught unit that never change after admission (`out` learns; `active` falls on a
 #: silence or retire). `threshold` is one of them (A+B ruling 2026-12-05): no code path moves a grown unit's
@@ -1228,6 +1236,7 @@ class Grower:
         admission,
         held=None,
         report=None,
+        claimed=False,
         **loop,
     ):
         """One-grower T6b: build a taught problem's loop HERE, on the grower's own ledger, and hold it. The
@@ -1298,6 +1307,36 @@ class Grower:
         baseline = {
             pid: [bool(x) for x in h.read(learner.learner)] for pid, h in (held or {}).items()
         }
+        # A+B 2026-12-06: the solve snapshot is the baseline; the read at the pose is a check against it
+        baseline_src, no_snapshot = {}, []
+        if held:
+            snaps = self._solve_snapshots()
+            for pid in held:
+                snap = snaps.get(pid)
+                if snap is None:
+                    # A+B 2026-12-06: a solve on the loop after this build with no snapshot is a
+                    # fault; a claimed run refuses any held problem without one; otherwise (solved
+                    # before this build, or off the loop) today's pose read stays, marked + counted
+                    fault = self._snapshot_fault(pid)
+                    if fault is not None:
+                        raise TaughtRefused(f"problem {problem_id!r}: held problem {pid!r} {fault}")
+                    if claimed:
+                        raise TaughtRefused(
+                            f"problem {problem_id!r}: held problem {pid!r} has no solve snapshot; "
+                            "a claimed run holds only problems with one"
+                        )
+                    baseline_src[pid] = "pose read (no solve snapshot)"
+                    no_snapshot.append(pid)
+                    continue
+                now = baseline[pid]
+                gone = [i for i, ok in enumerate(snap) if ok and not (i < len(now) and now[i])]
+                if len(now) != len(snap) or gone:
+                    raise TaughtRefused(
+                        f"problem {problem_id!r}: held problem {pid!r} lost items {gone} since its "
+                        "solve snapshot"
+                        + ("" if len(now) == len(snap) else f" (reads {len(now)} of {len(snap)})")
+                    )
+                baseline[pid], baseline_src[pid] = list(snap), "solve snapshot"
         asserted = {pid: bool(h.assert_silent) for pid, h in (held or {}).items()}
         gained = {pid: set() for pid in held or {}}
         if rows:
@@ -1386,6 +1425,8 @@ class Grower:
             after_attempt=self._guard_retention if held else None,
             **loop,
         )
+        if hasattr(learner, "held_read") and hasattr(learner, "held_digest"):
+            built.on_solve = self._solve_snapshot
         if held:
             built.before_attempt = self._open_trial
             inner = built.run
@@ -1405,6 +1446,13 @@ class Grower:
             if held:
                 row["held"] = baseline
                 row["held_assert"] = asserted  # per held problem: is the silent check in force
+                row["held_baseline_source"] = baseline_src
+                row["held_no_snapshot"] = sorted(no_snapshot)  # A: named and counted
+            # A+B 2026-12-06: marks a pose made by this build (a later held pose can tell a loop
+            # solve that should have written a snapshot from a solve made before this build)
+            row["solve_snapshot"] = built.on_solve is not None
+            if built.uncounted:  # gate 10 (A+B 2026-12-06): an uncounted run's rows say so
+                row["uncounted"] = True
             ledger.record_event(row)
         self.posed[problem_id] = entry
         return built
@@ -1434,6 +1482,12 @@ class Grower:
                 f"the grower's ledger already holds other budget values: {ledger.values}"
             )
         self._require_open()
+        if loop.get("diagnosis", True) and loop.get("uncounted") is not True:
+            # gate 10 (A+B 2026-12-06), before the owner binding: GrowthLoop refuses it too
+            raise LedgerError(
+                "GATE10_REFUSED: a canonical-adapter run with diagnosis on certifies the chat "
+                "learner, not the taught learner; only a run marked uncounted=True may run"
+            )
         adapter = CanonicalGrowthAdapter.for_brain(
             owner, problem, factory=factory, teach_schedule=teach_schedule, projections=projections
         )
@@ -1583,6 +1637,84 @@ class Grower:
             if len(now) != len(held["baseline"][other]) or gone:
                 lost[other] = gone
         return lost or None
+
+    def snapshot_off_loop_solve(self, learner, problem_id):
+        """The solve snapshot for a problem solved OFF the loop (the retention fresh-block driver's held
+        problem, solved by `attempt` as its plan says): the caller writes it right after the solving
+        attempt returns True, before any other step. Same row and read as a loop solve, with
+        `route: "off-loop attempt"`. Refused on the live home; refused if the arm's last attempt is
+        not a solve."""
+        self._refuse_live_home()
+        if not (getattr(learner, "attempts", None) and learner.attempts[-1].get("solved")):
+            raise AdmissionRefused(
+                f"problem {problem_id!r}: an off-loop snapshot follows a solving attempt only"
+            )
+        # A+B 2026-12-06: the learner must still be in the state it had at the end of that attempt
+        if learner.attempts[-1].get("digest") != learner.held_digest():
+            raise AdmissionRefused(
+                f"problem {problem_id!r}: the learner changed since its solving attempt; the "
+                "snapshot is taken at the solve or not at all"
+            )
+        self._solve_snapshot(
+            SimpleNamespace(learner=learner, problem_id=problem_id), "off-loop attempt"
+        )
+
+    def _solve_snapshot(self, loop, route="loop"):
+        """A+B 2026-12-06: at a solve, before the attempt row, write the per-item read of the problem's
+        taught items (the held read path, learning off) with the reader and the learner digest. The
+        digest is taken before and after the read: a read that moved the learner raises."""
+        learner = loop.learner
+        before = learner.held_digest()
+        items = [bool(x) for x in learner.held_read()]
+        if learner.held_digest() != before:
+            raise RuntimeError("the solve snapshot's read changed the learner")
+        self.ledger.record_event(
+            {
+                "kind": SOLVE_SNAPSHOT_KIND,
+                "problem_id": loop.problem_id,
+                "items": items,
+                # A 2026-12-06 02:59Z: until H merges, a posed solve can rest on a WARM validation
+                # read while this read is cold, so a solve can carry items read false: count them
+                "items_false": items.count(False),
+                "reader": SOLVE_SNAPSHOT_READER,
+                "digest": before,
+                "route": route,
+            }
+        )
+
+    def _solve_snapshots(self):
+        """{problem id: items}: per item, the OR of EVERY solve snapshot of the problem (B, 2026-12-06):
+        a later solve with fewer items right never lowers the baseline, so its loss is refused at the
+        next pose, never quietly accepted. NO reset: on a taught problem `unit_retire` rows are written
+        only for trial units that were refused, rolled back or left unfinished, never committed and so
+        in no snapshot (B 01:07Z). A retire of COMMITTED units, once built, resets by its own row kind."""
+        out = {}
+        for r in self.ledger.events():
+            kind, pid = r.get("kind"), r.get("problem_id")
+            if kind == SOLVE_SNAPSHOT_KIND:
+                items, was = tuple(r["items"]), out.get(pid)
+                if was is not None and len(was) != len(items):
+                    raise TaughtRefused(
+                        f"problem {pid!r}: solve snapshots of {len(was)} and {len(items)} items"
+                    )
+                out[pid] = items if was is None else tuple(a or b for a, b in zip(was, items))
+        return out
+
+    def _snapshot_fault(self, pid):
+        """None, or why a SOLVED held problem with no snapshot is a fault (A): it was posed by this
+        build on this ledger (its pose row carries `solve_snapshot`), so its loop solve should have
+        written one. A pose before this build, or a problem solved off the loop, is not a fault."""
+        pose = None
+        for r in self.ledger.events():
+            if r.get("kind") == POSE_KIND and r.get("problem_id") == pid:
+                pose = r
+        if pose is None or "solve_snapshot" not in pose:
+            return None
+        if self.ledger.ledger(pid).state != "SOLVED":
+            return None
+        if not pose["solve_snapshot"]:
+            return "was solved on the loop by a learner that writes no solve snapshot"
+        return "was solved on the loop and its solve snapshot is missing"
 
     def _guard_retention(self, loop, epochs, solved):
         """The COMMIT (record sections 22, 24, 32 and 34; A+B signed): called after every attempt's

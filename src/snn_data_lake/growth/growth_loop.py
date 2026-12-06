@@ -288,11 +288,13 @@ class Ledger:
             raise LedgerError(f"standing problem {problem_id!r}: no row may write SOLVED")
         self._write(problem_id, "attempt", solved=bool(solved), epochs=epochs)
 
-    def set_state(self, problem_id, state, evidence=None):
+    def set_state(self, problem_id, state, evidence=None, reason=None):
         if state == "SOLVED" and problem_id in STANDING_PROBLEMS:  # GAP4 r21 1.2 / red 5d: its
             # predicate is read each refit and gates growth; it is never persisted as a closing state
             raise LedgerError(f"standing problem {problem_id!r}: no row may write SOLVED")
         extra = {} if evidence is None else {"evidence": evidence}
+        if reason is not None:  # the certificate's own reason (A+B 2026-12-06), report only
+            extra["reason"] = reason
         self._write(problem_id, "state", state=state, **extra)
 
     def new_teaching(self, problem_id, *, budget=None, **report):
@@ -534,6 +536,9 @@ def label_probabilities(drives):
 #: the posed door's licence labels: which code its certificate read (see CanonicalGrowthAdapter.diagnose)
 FROZEN_ONLY_LICENCE = "frozen-only licence"
 GROWN_LICENCE = "frozen + grown segment licence"
+#: gate 10 (2026-12-06): a bound adapter certifies the code the posed read uses (the actor's reader
+#: learner's own encode of its pool features, every driving unit inside the key)
+POSED_LICENCE = "posed-code licence (gate 10)"
 
 #: G3's seed block (SEEDS.md): every seed the loop hands a randomness stream stays inside it
 SEED_BLOCK = (9000, 10000)
@@ -622,6 +627,7 @@ class GrowthLoop:
         um_per_step=None,
         after_admit=None,
         after_attempt=None,
+        uncounted=False,
     ):
         # The refusal stays an UNBOUND call: a subclass override of require_ready cannot
         # license a loop (tests/test_growth_loop.py pins it). Exactly the base gate: every
@@ -631,6 +637,16 @@ class GrowthLoop:
         # and validated adapter now passes the loop gate.
         if isinstance(learner, CanonicalGrowthAdapter):
             CanonicalGrowthAdapter.require_ready(learner)
+        # Gate 10 refusal, after the readiness gate (A+B 2026-12-06, design gate10-posed-certificate-DESIGN-1206.md section 0 /
+        # r1 point 1), FAIL-CLOSED: the canonical adapter's certificate reads the chat learner while the
+        # posed path teaches the actor's Part D learner, so no adapter run with diagnosis on is admitted
+        # unless it is explicitly marked uncounted (fixture or dev). Never a refusal of flagged runs only.
+        if isinstance(learner, CanonicalGrowthAdapter) and diagnosis and uncounted is not True:
+            raise LedgerError(
+                "GATE10_REFUSED: a canonical-adapter run with diagnosis on certifies the chat learner, "
+                "not the taught learner; only a run marked uncounted=True (fixture or dev) may run"
+            )
+        self.uncounted = uncounted is True
         self.learner, self.problem_id, self.ledger = learner, problem_id, ledger
         if isinstance(batch, bool) or not isinstance(batch, int) or batch <= 0:
             raise ValueError(f"batch must be a positive int, got {batch!r}")
@@ -661,6 +677,9 @@ class GrowthLoop:
         # the attempt row is written; False = the trial was discarded. None: no held problem named
         self.after_attempt = after_attempt
         self.before_attempt = None  # set by the grower beside after_attempt: the trial opens here
+        # set by the grower (A+B 2026-12-06 00:39Z): called once a solve is final (after the commit,
+        # if any) and BEFORE the attempt row; writes the solve snapshot of the held items
+        self.on_solve = None
         self.source_dry = False  # the source's report (or True) once it had no batch to give
         self.stop = False  # set by the grower's commit: end this run paused (amendment (i))
         self._ran = False
@@ -767,6 +786,8 @@ class GrowthLoop:
         solved = bool(self.learner.attempt(self.epochs))
         if self.after_attempt is not None and not self.after_attempt(self, self.epochs, solved):
             return False  # the trial was discarded: no attempt row (its trial row holds the epochs)
+        if solved and self.on_solve is not None:
+            self.on_solve(self)  # the first thing written at the solve, learning off
         self._mark_run()
         self.ledger.record_attempt(self.problem_id, solved, self.epochs)
         if solved:
@@ -840,7 +861,11 @@ class GrowthLoop:
                     # the adapter's separating witness (weights + verified reads), journaled with the
                     # terminal decision (2.6; Codex cp5 #9); an adapter without evidence() records none
                     evidence = getattr(self.learner, "evidence", lambda: None)()
-                    self.ledger.set_state(self.problem_id, terminal, evidence)
+                    # A+B 2026-12-06: the certificate's reason rides on the terminal row, so an
+                    # instrument limit (stack ON: grown branch underived) never reads like a
+                    # genuinely unresolved problem; an adapter without one records none
+                    reason = getattr(self.learner, "diagnosis_reason", lambda: None)()
+                    self.ledger.set_state(self.problem_id, terminal, evidence, reason=reason)
                     return self.ledger.ledger(self.problem_id)
                 idle += 1
             if self._attempt():
@@ -971,6 +996,7 @@ class CanonicalGrowthAdapter:
             raise ValueError("complete canonical construction item set required")
         self.learner, self.problem, self.seed = learner, problem, seed
         self._reader, self._texts, self._labels = reader, texts, labels
+        self._episodes = tuple(tuple((t.text, t.role) for t in episode) for episode in epoch)
         self.last_diagnosis = None
 
     @classmethod
@@ -1111,6 +1137,7 @@ class CanonicalGrowthAdapter:
             answer = actor._effect(
                 {
                     "op": "read",
+                    "read_v": 2,
                     "problem_id": pid,
                     "turns": list(turns),
                     "shifted_label": None,
@@ -1281,6 +1308,22 @@ class CanonicalGrowthAdapter:
         from snn_data_lake.growth import capacity_certificate
         from snn_data_lake.readout.posed_problem import _chat_context
 
+        if hasattr(self, "_engine_binding"):
+            # gate 10 (design r1): a BOUND adapter certifies the code the posed read uses -- the
+            # actor's reader learner, every driving unit -- never the chat learner (finding 2026-12-06)
+            _, actor = self._require_engine()
+            # the read's own neutering (A 02:29Z): the event's value, as `_effect` stored it
+            read = actor.posed_keys(self._episodes)
+            self.last_diagnosis = capacity_certificate.diagnose_posed(
+                actor.reader.learner,
+                read["keys"],
+                read["turns"],
+                self._labels,
+                units=tuple(actor.units),
+                digests=read["digests"],
+            )
+            self.last_diagnosis.log["licence"] = POSED_LICENCE
+            return self.last_diagnosis.kind
         units, afferents = (), None
         if self.learner._g9_context is not None:
             context, units, afferents = _chat_context(self.learner)
@@ -1305,6 +1348,12 @@ class CanonicalGrowthAdapter:
         )
         self.last_diagnosis.log["licence"] = GROWN_LICENCE if units else FROZEN_ONLY_LICENCE
         return self.last_diagnosis.kind
+
+    def diagnosis_reason(self):
+        """The last diagnosis's own reason (its log's `why`), or None: the terminal row carries it
+        (A+B 2026-12-06, same form as ArmLearner.diagnosis_reason)."""
+        d = self.last_diagnosis
+        return None if d is None else (d.log or {}).get("why")
 
     def evidence(self):
         import copy
@@ -1438,6 +1487,18 @@ class CanonicalGrowthAdapter:
         binding, _ = self._require_engine()
         with binding["owner"]._r2_lock:
             return emit_solved(binding["owner"], self.problem.id)
+
+    def held_read(self):
+        """The posed solve snapshot's read (A+B 2026-12-06 02:53Z; `Grower._solve_snapshot`): one
+        bool per taught episode of the problem's first teach epoch, learning off, through
+        `PosedActor.read_held` (cold: the return context is reset first, as every judged read under
+        H). The same read as `held_items` on the live reservoir's fork."""
+        return self.held_items()
+
+    def held_digest(self):
+        """The bound actor's held-read digest (`PosedActor.held_digest`)."""
+        _, actor = self._require_engine()
+        return actor.held_digest()
 
     def held_items(self, *, pool=None, left_units=()):
         """R4: this problem's held items, read through `pool` (None = the live reservoir)."""

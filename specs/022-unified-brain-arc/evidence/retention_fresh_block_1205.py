@@ -154,7 +154,7 @@ def _ledger_counts(ledger, pid):
     }
 
 
-def run(seed, cell, *, epochs=gc.EPOCHS):
+def run(seed, cell, *, epochs=gc.EPOCHS, claimed=False):
     admission = gl.make_admission(
         site=(0.5 / 14, 1.5 / 4),
         centre_um=(0.0, 0.0),
@@ -179,6 +179,9 @@ def run(seed, cell, *, epochs=gc.EPOCHS):
         else:
             first = gc.ArmLearner(learner, HELD, seed)
             row["held_solved"] = bool(first.attempt(400))
+            if row["held_solved"]:  # A+B 2026-12-06: the held baseline is written AT the solve,
+                # before any other step (record section 38a; the plan's attempt(400) is unchanged)
+                grower.Grower.over_ledger(ledger).snapshot_off_loop_solve(first, HELD.id)
             base = first.held_read()
             row["held_right_at_pose"] = sum(base)
             if not row["held_solved"]:
@@ -195,7 +198,9 @@ def run(seed, cell, *, epochs=gc.EPOCHS):
 
             arm._validation_solved = epoch_end
             kind = {"T": "C1", "P": "a"}.get(cell, cell)
-            out = gc.run_held_arm(kind, arm, ledger, [first], admission=admission, epochs=epochs)
+            out = gc.run_held_arm(
+                kind, arm, ledger, [first], admission=admission, epochs=epochs, claimed=claimed
+            )
             row["held_wrong_by_epoch"] = wrong
             row["held_wrong_worst_inside_a_trial"] = max(wrong, default=0)
         return {
@@ -231,7 +236,7 @@ def main(argv):
     # so ONE smoke run on a seed outside the block, on this machine, comes before any block seed.
     # A smoke that raises stops here: no block seed is run and no row is written
     try:
-        run(*PREFLIGHT[:2], epochs=PREFLIGHT[2])
+        run(*PREFLIGHT[:2], epochs=PREFLIGHT[2], claimed=True)  # the block path, snapshot required
     except Exception as exc:
         raise SystemExit(
             f"preflight smoke {PREFLIGHT} raised ({type(exc).__name__}: {exc}); no block seed was run"
@@ -240,7 +245,7 @@ def main(argv):
         for seed in seeds:
             if (seed, cell) not in done:
                 try:
-                    row = run(seed, cell)
+                    row = run(seed, cell, claimed=True)  # block seeds: snapshot required
                 except Exception as exc:  # plan 8a (h): a CRASHED row; this (seed, cell) is never
                     # run again (the resume keys on written rows) and never replaced
                     row = {
