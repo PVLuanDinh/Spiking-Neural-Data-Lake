@@ -429,3 +429,8 @@ value and the hand LP values are written into 9.5 after the run.
   belt and braces; the pin that matters is b_k0 = 1.
 - Until A+B confirm this, held-label band reads stay report-only. PR 44 keeps its neuron-mask refusal until it
   merges at or after this commit.
+
+- 2026-12-06 (A+B 20:07Z): `margin_labels_held` DELETED from the band block (c = 0 with the cascade b free was
+  never "labels held"; row (ii), 4c23eca5). It returns only under an accurate name. Held-label band reads may be
+  used on stacked learners on any tree at or after 6f2fe35d; line-mask holds stay refused. From now on each
+  red's intents get their own commit before the run (B).

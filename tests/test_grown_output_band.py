@@ -552,13 +552,13 @@ def test_r_bm_off_identical_flag_off_equals_the_build_before_and_flag_on_moves_n
 def test_r_bm_box_contact_on_c1d_with_labels_free_is_not_binding_so_the_read_is_usable():
     """A+B fold 1 (09:01Z): the unheld witness touches the 1e4 cone box; one re-solve at 10 x the
     box gives the same margin within LP tolerance, so the contact is a non-binding vertex and the
-    read is usable. The labels-held margin is logged as a lower bound only."""
+    read is usable. margin_labels_held was deleted 2026-12-06 (A+B; row (ii), 4c23eca5)."""
     bm = _bm_diagnose(_bm_arm(held=False), band_margin=True).log["band_margin"]
     assert bm["box_contact_c"] is True and bm["box_contact_c_binding"] is False
     assert abs(bm["box10_move"]) <= cc.READER["tol"]
     assert bm["box10_move"] == bm["margin_box10"] - bm["margin"]
     assert bm["usable"] is True and "label" not in bm and bm["margin"] > 0
-    assert 0 < bm["margin_labels_held"] <= bm["margin"]
+    assert "margin_labels_held" not in bm
 
 
 def test_r_bm_a_planted_binding_box_contact_reads_not_usable(monkeypatch):

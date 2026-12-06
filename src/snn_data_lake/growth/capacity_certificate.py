@@ -603,7 +603,7 @@ def grown_separator(learner, texts, labels, units, afferents=None, *, taught, ba
             bb[-1] = (None, None)  # the margin is free
 
             def band_lp(c_scale):
-                """The band LP with the label cone's box scaled by `c_scale` (0 = labels held)."""
+                """The band LP with the label cone's box scaled by `c_scale`."""
                 bc = [(lo * c_scale, hi * c_scale) for lo, hi in bb[: n_lab * nc]]
                 return linprog(
                     cost,
@@ -638,13 +638,13 @@ def grown_separator(learner, texts, labels, units, afferents=None, *, taught, ba
                 if bm["box_contact_c"]:
                     # A+B fold (09:01Z): is the contact binding? Re-solve once at 10 x the box; the
                     # same margin within LP tolerance = a non-binding vertex (B's tolerance)
-                    r10, held = band_lp(10.0), band_lp(0.0)
+                    r10 = band_lp(10.0)
                     m10 = float(r10.x[-1]) + 0.0 if r10.status == 0 else None
                     bm["margin_box10"] = m10
                     bm["box10_move"] = None if m10 is None else m10 - m
                     bm["box_contact_c_binding"] = m10 is None or abs(m10 - m) > READER["tol"]
-                    # labels held (c = 0): a LOWER BOUND only, never the judged value
-                    bm["margin_labels_held"] = float(held.x[-1]) + 0.0 if held.status == 0 else None
+                    # margin_labels_held DELETED 2026-12-06 (A+B 20:07Z): c = 0 with the cascade b
+                    # free was never "labels held" (row (ii), 4c23eca5); back only under an accurate name
             why = (
                 bm.get("why")
                 or (not bm["stack_w_max_equal"] and "the accessor and stack_basis w_max differ")
