@@ -134,7 +134,7 @@ one-grower legacy migration.
 5. **Reds for the build:**
    - the parity red of the wg reads now holds against `make_reservoir` itself;
    - an old-w record refuses;
-   - M1's four reds;
+   - M1's reds (part 1's four, and part 3's rename sha red);
    - the posed-problem carrier refuses an old-w carrier;
    - every re-pinned CRC is regenerated, never hand-typed.
 
