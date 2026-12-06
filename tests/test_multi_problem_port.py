@@ -142,13 +142,15 @@ def test_the_golden_moved_only_by_ruling_h(monkeypatch):
     assert hashlib.sha256(_trace().encode()).hexdigest() == _pin("GOLDEN_PRE_H")
 
 
-#: ruling H's differing leaves (port trace steps: 0 bind, 1 teach1, 2 teach2, 3 read, 4 admit,
-#: 5 teach3), recorded in the cloud and re-run on Luan's machine. WHY teach3's two eligibility
-#: entries (and the two weights their reward step deposits) move: the pre-H read was WARM and left
-#: its spike-time records behind (port `pre` / `post`: rows 2-3 last pre spike 770 instead of 513,
-#: output post times, and 6 pending arrivals instead of 4); teach3's R-STDP pairs its spikes with
-#: those records, each term decayed over the ~257-step gap, so rows 6-7 gain a ~4e-15 term. The
-#: cold read (H) clears pre, post and pending, so the pairing is absent. Nothing else moves.
+#: ruling H's differing leaves (port trace steps: 0 bind, 1 teach1, 2 teach2, 3 read, 4 admit, 5
+#: teach3; the trace ENDS at teach3, so nothing carries forward past it), recorded in the cloud and
+#: re-run on Luan's machine. WHY teach3's two eligibility entries and the two weights their reward
+#: step deposits move: the pre-H read was WARM and left its spike-time records behind (port `pre` /
+#: `post`: rows 2-3 last pre spike 770 instead of 513, output post times, and 6 pending arrivals
+#: instead of 4); teach3's R-STDP pairs its spikes with those records, each term decayed over the
+#: ~257-step gap, so rows 6-7 gain a ~4e-15 eligibility term (measured 4.1e-15) and the weights
+#: ~2.5e-16. The cold read (H) clears pre, post and pending, so the pairing is absent. Nothing else
+#: moves: every other weight and eligibility leaf is bit-equal (A+B 05:40Z).
 H_MOVES = {
     3: {"clock", "port.clock", "port.last_event_id", "port.pending", "port.pre", "port.post"},
     4: {"clock", "port.clock", "port.last_event_id", "port.pending", "port.pre", "port.post"},
@@ -162,6 +164,8 @@ H_MOVES = {
         "port.weights",
     },
 }
+#: the exact rows allowed to move in the two float classes, at teach3 only, with the absolute bound
+H_ROWS, H_BOUND = {"port.eligibility": {6, 7}, "port.weights": {6, 7}}, 1e-13
 
 
 def _field(path):
@@ -185,15 +189,21 @@ def test_relative_ruling_h_moved_only_the_named_leaves(monkeypatch):
     old = json.loads(_trace())
     diffs = leaf_diff(new, old)
     assert [s[:2] for s in new] == [s[:2] for s in old]  # step tags and every answer
-    seen = {}
+    assert len(new) == 6 and new[-1][0] == "teach3"  # the trace ends at teach3: no carry-forward
+    seen, rows = {}, {}
     for path, a, b in diffs:
         step = int(path[1 : path.index("]")])
         field = _field(path)
         assert field in H_MOVES.get(step, ()), (path, a, b)
         seen.setdefault(step, set()).add(field)
-        if field in ("port.eligibility", "port.weights"):
-            assert path.endswith(("[6]", "[7]")) and abs(a - b) <= 1e-12 * abs(b), (path, a, b)
+        if field in H_ROWS:  # exact rows, teach3 only, absolute bound; every other row bit-equal
+            row = int(path[path.rindex("[") + 1 : -1])
+            assert step == 5 and row in H_ROWS[field], (path, a, b)
+            assert abs(a - b) <= H_BOUND, (path, a, b)
+            rows.setdefault(field, set()).add(row)
     assert {"clock", "port.clock"} <= seen.get(3, set())
+    # B: a weight moves only where its eligibility moved
+    assert rows.get("port.weights", set()) <= rows.get("port.eligibility", set()), rows
 
 
 def test_every_moved_value_follows_the_density_law(monkeypatch):

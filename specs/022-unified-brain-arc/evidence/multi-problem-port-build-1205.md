@@ -605,3 +605,12 @@ Reds added to R-RETIRE-FROZEN's set:
 - Owed before the one fork merge (union, A+B 05:36Z): the relative H and density reds and the relative
   2b red green on Luan's machine; the Windows keyed values recorded with the full env key; the fork's own
   new reds (door half and grower half) passing on Luan's machine too.
+- Fold (A+B 05:40Z on c3e9f217): the relative H red names the exact rows (eligibility and weights rows
+  6 and 7, teach3 only; every other weight and eligibility leaf bit-equal), an ABSOLUTE bound
+  |d| <= 1e-13 (measured in the cloud: eligibility 4.1e-15, weights 2.5e-16; Windows to be read by the
+  machine run), a weight moves only where its eligibility moved, and the trace ends at teach3 (asserted:
+  nothing carries forward). Checked sensitive: with the bound at 1e-17 the red fails.
+- DATED CORRECTION of "Byte pins moved by a ruling" above (A+B 05:40Z; the confirm wording was too
+  strong): "only the read step's values moved" holds for the read step. H ALSO changes later teaching
+  outcomes, by removing the spike records a pre-H judged read left behind; on the port fixture this
+  moves weights 6-7 at teach3 by about 2.5e-16 (eligibility 6-7 by about 4e-15) and no answer.
