@@ -250,3 +250,29 @@ A clean smoke ends with reds "1-5 held", temp_writes 5 and loopback 0.
 - **Step 1, the recording,** may run once C+D confirm the folds.
 - **Step 2, the pool read,** runs on these seeds only, after step 1's record.json holds reds "1-5 held" and short
   false.
+
+### 7.3 Re-pin of the recorder only (D r3, C lows; 17:13Z)
+
+The pool runner, the reader logic, ORDER and every other pin stand as frozen at f1a0b005. Only
+`wg_line3_record` is re-pinned, to ee2d1f8cd96c.
+- **Loopback lookups.** A lookup counts as loopback only for the exact names "localhost" and
+  "localhost.localdomain", or an address where `ipaddress` reports `is_loopback`. Any other lookup stops the run.
+- **Connect and send stop, loopback included.** Any connect, `sendto` or `sendmsg` stops the run. The cloud smoke
+  showed 0 loopback events from the brain, so no port is allowed.
+- **Bind.** Any `socket.bind` to a non-loopback address stops the run (an inbound listener). A loopback bind is
+  counted.
+- **Guarded temp files (C).** A write to the daemon's lock or to either corpus cache stops the run. The only
+  exception is the recorder's own lock check.
+- **The record lists:**
+  - the distinct temp paths written;
+  - which daemon lock was checked (only the "default" instance's);
+  - that the hook sees Python-level events only;
+  - that the brain's own percept sources include the corpus and cmudict caches, with their shas.
+
+**Seen firing in the cloud:**
+- a lookup of "localhost.example.com";
+- a bind to 0.0.0.0;
+- a connect to 127.0.0.1;
+- an append to the corpus cache.
+
+A clean smoke still ends with reds "1-5 held".

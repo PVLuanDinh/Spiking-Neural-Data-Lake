@@ -19,7 +19,8 @@ At the cap the run stops cleanly and is marked short, which the pool read refuse
 An audit hook (C+D), installed after the copy and the imports and before the brain boots, stops
 the process at once, exit 3, on: any write, rename, remove, mkdir,
 truncate, chmod or utime under LIVE_HOME; any write outside WORK_DIR (the system temp folder is
-allowed and counted); any non-loopback name lookup, socket connect or send; any child process.
+allowed and counted, except the daemon lock and the corpus caches); any non-loopback name lookup;
+any socket connect or send, loopback included; any non-loopback bind; any child process.
 """
 
 import sys
@@ -28,6 +29,7 @@ sys.dont_write_bytecode = True  # no .pyc lands in the checkout (a write outside
 
 import copy  # noqa: E402
 import hashlib  # noqa: E402
+import ipaddress  # noqa: E402
 import json  # noqa: E402
 import os  # noqa: E402
 import platform  # noqa: E402
@@ -40,7 +42,8 @@ from pathlib import Path  # noqa: E402
 import numpy as np  # noqa: E402
 
 PERCEPTS, TICK_CAP, EXACT, TRIES, PROBE = 22_400, 4 * 22_400, 100, 5, 1000
-LOOPBACK = ("127.", "::1", "localhost")
+LOOPBACK_NAMES = ("localhost", "localhost.localdomain")  # D r3: names match exactly
+GUARDED = ("sndl_learn_daemon.default.lock", "sndl_corpus.txt", "sndl_cmudict.dict")
 
 
 def _red(ok, what):
@@ -76,21 +79,37 @@ def provenance():
             "numpy": np.__version__, "corpus_caches_sha256": caches}
 
 
-def daemon_off(where):
-    """C2: the learn daemon holds a machine-wide OS lock while it runs; take it and let it go."""
+def daemon_off(where, counts=None):
+    """C2: the learn daemon holds a machine-wide OS lock while it runs; take it and let it go.
+    Only the "default" instance's lock is checked (D r3); another instance is red 1's to catch."""
     from snn_data_lake.engine.learn_daemon import _lock_one
 
     lock = os.path.join(tempfile.gettempdir(), "sndl_learn_daemon.default.lock")
+    if counts is not None:
+        counts["own_lock_check"] = True
     fh = _lock_one(lock)
+    if counts is not None:
+        counts["own_lock_check"] = False
     _red(fh is not None, f"daemon running ({where} check: machine lock {lock} is held)")
     fh.close()
-    return where
+    return f"{where}: {lock}"
 
 
 def _under(p, root):
     try:
         Path(os.path.abspath(p)).relative_to(root)
         return True
+    except ValueError:
+        return False
+
+
+def _loopback(host, name_ok):
+    if not isinstance(host, str):
+        return False
+    if name_ok and host in LOOPBACK_NAMES:
+        return True
+    try:
+        return ipaddress.ip_address(host.split("%")[0]).is_loopback
     except ValueError:
         return False
 
@@ -115,7 +134,10 @@ def install_hook(live, work, counts):
         if _under(p, work):
             return
         if _under(p, tmp):
+            if Path(p).name in GUARDED and not counts["own_lock_check"]:
+                stop(f"{what} on a guarded temp file (daemon lock or corpus cache): {p}")
             counts["temp_writes"] += 1
+            counts["temp_paths"].add(p)
             return
         stop(f"{what} outside WORK_DIR: {p}")
 
@@ -132,19 +154,23 @@ def install_hook(live, work, counts):
         elif event in ("os.remove", "os.rmdir", "os.mkdir", "os.truncate", "os.chmod",
                        "os.utime", "shutil.rmtree"):
             check_write(args[0], event)
-        elif event in ("socket.connect", "socket.sendto", "socket.sendmsg", "socket.getaddrinfo",
-                       "socket.gethostbyname", "socket.gethostbyname_ex"):
-            if event.startswith("socket.get"):  # a name lookup is outward traffic (DNS)
-                addr = args[0] if args else None
-            else:
-                addr = args[1] if len(args) > 1 else None
-            host = addr[0] if isinstance(addr, tuple) and addr else addr
+        elif event in ("socket.getaddrinfo", "socket.gethostbyname", "socket.gethostbyname_ex"):
+            host = args[0] if args else None  # a name lookup is outward traffic (DNS)
             if isinstance(host, bytes):
                 host = host.decode(errors="replace")
-            if isinstance(host, str) and host.startswith(LOOPBACK):
+            if _loopback(host, name_ok=True):
                 counts["loopback"] += 1
                 return
-            stop(f"{event} to {addr!r}")
+            stop(f"{event} of {host!r}")
+        elif event in ("socket.connect", "socket.sendto", "socket.sendmsg"):
+            stop(f"{event} to {args[1] if len(args) > 1 else None!r}")  # D r3: loopback too
+        elif event == "socket.bind":
+            addr = args[1] if len(args) > 1 else None
+            host = addr[0] if isinstance(addr, tuple) and addr else addr
+            if _loopback(host, name_ok=False):
+                counts["loopback"] += 1
+                return
+            stop(f"socket.bind to {addr!r} (an inbound listener)")
         elif event in ("subprocess.Popen", "os.system", "os.exec", "os.spawn", "os.posix_spawn",
                        "os.fork", "os.startfile"):
             import traceback
@@ -197,7 +223,7 @@ def main(argv):
 
     code = provenance()
     checks = [daemon_off("start")]
-    counts = {"temp_writes": 0, "loopback": 0}
+    counts = {"temp_writes": 0, "temp_paths": set(), "loopback": 0, "own_lock_check": False}
     work.mkdir(parents=True)
     before, attempts = take_copy(live, work / "copy")  # reads live only; red 1 re-checks it
     copy_snap = lake_snapshot(work / "copy")  # D5: the drift check may read WORK/copy afterwards
@@ -253,7 +279,7 @@ def main(argv):
         start.percept(x)
         _red(start.fingerprint() == fps[i], f"red 5: replayed tick {i + 1} differs")
     _red(live_lake_untouched(str(work / "copy"), copy_snap)[0], "WORK/copy changed")
-    checks.append(daemon_off("end"))
+    checks.append(daemon_off("end", counts))
     ok, changed = live_lake_untouched(str(live), before)
     _red(ok, f"red 1: live lake stamp moved (the hook saw no write from here) {changed[:5]}")
 
@@ -271,8 +297,15 @@ def main(argv):
         "input_map_sha256": imap, "reservoir_refusals": refusals,
         "percepts_sha256": hashlib.sha256(us.tobytes()).hexdigest(),
         "recorder_sha256": hashlib.sha256(Path(__file__).read_bytes()).hexdigest(),
-        "reds": "1-5 held", "network": "refused at the Python audit layer; loopback counted",
-        "loopback_events": counts["loopback"], "temp_writes": counts["temp_writes"], "code": code,
+        "reds": "1-5 held",
+        "hook": "Python audit events only; native code (_native, torch kernels) is not seen",
+        "network": "lookups stop unless loopback (counted); every connect/send stops; bind stops "
+                   "unless loopback (counted)",
+        "loopback_events": counts["loopback"], "temp_writes": counts["temp_writes"],
+        "temp_paths": sorted(counts["temp_paths"]),
+        "percept_sources": "the brain's own percept sources include the Gutenberg corpus and "
+                           "cmudict caches (shas in code.corpus_caches_sha256)",
+        "code": code,
     }
     (work / "record.json").write_text(json.dumps(facts, indent=1) + "\n")
     print(json.dumps(facts, indent=1))
