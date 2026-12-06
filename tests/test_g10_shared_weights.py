@@ -1534,3 +1534,148 @@ def test_row3_reading_refuses_when_the_bound_is_too_tight_for_the_control_and_pr
     r = sw.row3_reading([row(p, wrong=12 if p == 3 else 2) for p in range(24)], cum)
     assert r["k"] == sw.EXTRA_K and r["pc_units_by_sitting"]["7/3"] == 12
     assert r["control_exceeds_k"] == ["7/3"]
+
+
+# --- direct admission on the instrument's own learner (A+B, 2026-12-06):
+# parity, same code, carry, scope
+
+
+def _old_port_admit(learner, pid, units, hold_outputs):
+    """The one-problem port path the one-sitting read ran on (ArmLearner._install via its admit)."""
+    from snn_data_lake.instruments import growth_campaign as gc
+
+    arm = gc.ArmLearner(
+        learner, pg.problem(pid), 11, hold_outputs=hold_outputs, allowed_block=(11, 12)
+    )
+    sw._admit(learner, arm, pid, units)
+    return arm
+
+
+def _source_units(learner, pid):
+    from snn_data_lake.growth.capacity_certificate import _detached_copy
+    from snn_data_lake.instruments import growth_campaign as gc
+
+    fork = _detached_copy(learner)
+    fork._g9_context = None
+    arm = gc.ArmLearner(fork, pg.problem(pid), 11, allowed_block=(11, 12))
+    units, _ = gc.targeted_source(arm)(sw.EXTRA_K)
+    return units
+
+
+def _state(learner):
+    import json
+
+    return json.dumps(
+        {"ctx": learner._g9_context, "w": [list(n.w) for n in learner.neurons]}, sort_keys=True
+    )
+
+
+def test_direct_admission_equals_the_port_path_on_a_single_problem_and_teaches_alike():
+    """Two runs of the same stream (a detached copy shares the put-back closures, so no in-run
+    twin): one admits through ArmLearner's port, one directly; state at admission and after six
+    epochs agree."""
+    from snn_data_lake.instruments import growth_campaign as gc
+
+    def run(direct):
+        def setup(seen):
+            learner, pid = seen["learner"], seen["pid"]
+            units = _source_units(learner, pid)
+            seen["n_units"] = len(units)
+            if direct:
+                arm = gc.ArmLearner(learner, pg.problem(pid), 11, allowed_block=(11, 12))
+                sw.direct_admit(learner, pid, units, hold_outputs=False)
+            else:
+                arm = _old_port_admit(learner, pid, units, False)
+            seen["at_admit"] = _state(learner)
+            seen["solved"] = arm.attempt(6, stop_early=False)
+            seen["reads"] = arm.attempts[-1]["reads"]
+            seen["after"] = _state(learner)
+
+        return _row3_learner_at(3, setup)
+
+    old, new = run(False), run(True)
+    assert old["n_units"] and old["at_admit"] == new["at_admit"]
+    assert (old["solved"], old["reads"], old["after"]) == (
+        new["solved"],
+        new["reads"],
+        new["after"],
+    )
+
+
+def test_direct_admission_runs_the_same_admission_append_and_clip_code():
+    import inspect
+
+    from snn_data_lake.growth import grown_code, growth_loop
+
+    src = inspect.getsource(sw.direct_admit)
+    assert "make_admission(" in src or "_admission(" in src
+    assert "admit_rows(" in src and "def admit_rows" not in src
+    assert "pr2_clip(" in inspect.getsource(sw._install_clip)
+    calls = {"make": 0, "rows": 0}
+    real_make, real_rows = growth_loop.make_admission, grown_code.admit_rows
+
+    def make(*a, **k):
+        calls["make"] += 1
+        return real_make(*a, **k)
+
+    def rows(*a, **k):
+        calls["rows"] += 1
+        return real_rows(*a, **k)
+
+    def setup(seen):
+        growth_loop.make_admission, grown_code.admit_rows = make, rows
+        try:
+            units = _source_units(seen["learner"], seen["pid"])
+            sw.direct_admit(seen["learner"], seen["pid"], units, hold_outputs=False)
+        finally:
+            growth_loop.make_admission, grown_code.admit_rows = real_make, real_rows
+
+    _row3_learner_at(3, setup)
+    assert calls == {"make": 1, "rows": 1}
+
+
+def test_direct_admission_carries_earlier_units_bit_identical_and_outputs_stay_in_the_clip():
+    from snn_data_lake.readout.posed_problem import units_from_rows
+
+    def setup(seen):
+        learner, pids = seen["learner"], sw.stream_ids("B", 0)
+        first, second = pids[3], pids[4]
+        n = len(learner.responses)
+        _r, b1 = sw.pr2_admit(learner, first, 11, seen["held"], seen["slack"], hold_outputs=False)
+        kept1 = units_from_rows(learner._g9_context["units"], n)
+        seen["kept1"] = len(kept1)
+        _r, b2 = sw.pr2_admit(learner, second, 11, seen["held"], seen["slack"], hold_outputs=False)
+        ids2 = {u.unit_id for u in units_from_rows(learner._g9_context["units"], n)}
+        seen["carried"] = {u.unit_id for u in kept1} <= ids2 and len(ids2) > len(kept1)
+        from snn_data_lake.instruments import growth_campaign as gc
+
+        arm = gc.ArmLearner.__new__(gc.ArmLearner)  # teach the second problem without a port reset
+        arm.learner, arm.problem, arm.seed = learner, pg.problem(second), 11
+        arm.reader = tp.Reader(learner)
+        arm._schedule = arm.problem.teach_epochs(11, 4)
+        for _ in range(4):
+            for episode in next(arm._schedule):
+                arm.reader.teach(episode, episode[-1].label)
+        now = {u.unit_id: u for u in units_from_rows(learner._g9_context["units"], n)}
+        seen["frozen"] = all(
+            (u.w_in, u.threshold, u.window, u.sign, u.active)
+            == (now[u.unit_id].w_in, now[u.unit_id].threshold, now[u.unit_id].window,
+                now[u.unit_id].sign, now[u.unit_id].active)
+            for u in kept1
+        )  # fmt: skip
+        at = {uid: (0.0,) * n for uid in now}
+        seen["worst"] = max(
+            (r["worst_harm_over_bound"] for r in sw.pr2_unit_report(learner, {**b1, **b2}, at)),
+            default=0.0,
+        )
+        seen["moved"] = any(now[u.unit_id].out != u.out for u in kept1)
+
+    seen = _row3_learner_at(3, setup)
+    assert seen["kept1"] and seen["carried"]
+    assert seen["frozen"] and seen["worst"] <= 1.0 + 1e-12
+
+
+def test_direct_admission_refuses_a_learner_the_instrument_did_not_build():
+    learner = tp.canonical_incumbent(11, lr=sw.RATE)
+    with pytest.raises(ValueError, match="testbed instrument's own learner"):
+        sw.direct_admit(learner, sw.stream_ids("B", 0)[0], (), hold_outputs=False)

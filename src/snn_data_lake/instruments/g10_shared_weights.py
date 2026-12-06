@@ -26,6 +26,7 @@ import math
 import pathlib
 import statistics
 import sys
+import weakref
 
 from snn_data_lake.growth.column_batch import K_PRIMARY, batch_size
 from snn_data_lake.growth.grown_code import latency
@@ -263,8 +264,12 @@ def swap(learner, pids):
         a[k], b[k] = b[k], a[k]
 
 
+_OWN = weakref.WeakSet()  # every learner build() made: the only ones direct_admit takes
+
+
 def build(seed, cell):
     learner = tp.canonical_incumbent(seed, lr=RATE)
+    _OWN.add(learner)
     if cell == "norescale":  # the three whole-row rewrites off
         learner.stack = PlasticityRuleStack(
             n_neurons=len(learner.responses),
@@ -2200,7 +2205,7 @@ def pr2_clip(learner, budget):
     ctx["units"] = unit_rows(new)
 
 
-def _admit(learner, arm, pid, units):
+def _admission(units, pid):
     from snn_data_lake.growth.growth_loop import make_admission
     from snn_data_lake.growth.placement import DENSITY_FIXTURE_PER_MM2
 
@@ -2208,11 +2213,80 @@ def _admit(learner, arm, pid, units):
         site=(0.5 / 14, 1.5 / 4), centre_um=(0.0, 0.0),
         density_per_mm2=DENSITY_FIXTURE_PER_MM2, seed=9000,
     )  # G7's fixture values, as the extra-units look  # fmt: skip
-    labels, ticket = admission(
+    return admission(
         units, pid, 0, resolve_problem=lambda p: p == pid, known_unit=lambda uid: False
     )
+
+
+def _admit(learner, arm, pid, units):
+    labels, ticket = _admission(units, pid)
     arm.admit(units, labels, ticket)
     return labels
+
+
+def direct_admit(learner, pid, units, *, hold_outputs):
+    """Admit `units` by writing the testbed learner's own grown port directly (A+B, 2026-12-06): ONE segment
+    grows across problems; each batch takes one make_admission ticket and goes through admit_rows, the single
+    append point. Earlier units keep their rows, output eligibility and return queue; new units' outputs are
+    eligible unless `hold_outputs`. `problem_id` names the latest batch's problem (nothing here reads it; the
+    live sync does). On a single problem the result equals ArmLearner's install byte for byte. Refuses any
+    learner this instrument's build() did not make: never the engine's, never a live one."""
+    from snn_data_lake.growth.grown_code import admit_rows
+    from snn_data_lake.instruments import growth_campaign as gc
+    from snn_data_lake.readout.posed_problem import unit_rows, units_from_rows
+
+    if learner not in _OWN:
+        raise ValueError("direct admission takes only the testbed instrument's own learner (build)")
+    n, ctx = len(learner.responses), learner._g9_context
+    old = tuple(units_from_rows(ctx["units"], n)) if ctx else ()
+    t_post_g = ctx["t_post_g"] if ctx else float(gc.T_POST_G)
+    if any(t_post_g <= u.window for u in units):
+        raise ValueError(f"t_post_g {t_post_g} must follow every grown unit's window")
+    labels, ticket = _admission(units, pid)
+    segment = admit_rows(old, units, labels, ticket)
+    eligible = dict(zip((u.unit_id for u in old), ctx["out_eligible"], strict=True)) if ctx else {}
+    queue = {uid: values for uid, values in ctx["afferents"]} if ctx else {}
+    learner._g9_context = {
+        "problem_id": pid,
+        "units": unit_rows(segment),
+        "afferents": [[u.unit_id, queue.get(u.unit_id, [])] for u in segment],
+        "t_post_g": t_post_g,
+        "out_eligible": [eligible.get(u.unit_id, [not hold_outputs] * n) for u in segment],
+    }
+    return labels
+
+
+def _fresh_ids(learner, units):
+    """Unit ids restart at 0 per source: a later batch is renumbered above the port's highest id, in order
+    (an empty port keeps the ids, so a single problem is unchanged)."""
+    from dataclasses import replace
+
+    from snn_data_lake.readout.posed_problem import units_from_rows
+
+    ctx = learner._g9_context
+    old = units_from_rows(ctx["units"], len(learner.responses)) if ctx else ()
+    if not old:
+        return list(units)
+    base = max(u.unit_id for u in old) + 1
+    return [
+        replace(u, unit_id=base + r) for r, u in enumerate(sorted(units, key=lambda u: u.unit_id))
+    ]
+
+
+def _source_arm(learner, pid, seed, hold_outputs):
+    """growth_campaign's ArmLearner on a detached FORK carrying the learner's current port (its constructor
+    resets the port, so it never touches the learner itself): the targeted source reads the current code."""
+    from snn_data_lake.growth import capacity_certificate
+    from snn_data_lake.instruments import growth_campaign as gc
+
+    fork = capacity_certificate._detached_copy(learner)
+    port, fork._g9_context = fork._g9_context, None
+    arm = gc.ArmLearner(
+        fork, pg.problem(pid), seed, hold_outputs=hold_outputs, allowed_block=(seed, seed + 1)
+    )
+    if port and port["units"]:
+        fork._g9_context = port
+    return arm
 
 
 def _pr2_budget(learner, units, held, slack, tpg, target=None):
@@ -2259,14 +2333,12 @@ def pr2_admit(learner, pid, seed, held, slack, *, hold_outputs):
     learner's deposit. Returns the report (2f, 2g) and the budget."""
     from snn_data_lake.instruments import growth_campaign as gc
 
-    arm = gc.ArmLearner(
-        learner, pg.problem(pid), seed, hold_outputs=hold_outputs, allowed_block=(seed, seed + 1)
-    )
-    units, _ = gc.targeted_source(arm)(EXTRA_K)
+    arm = _source_arm(learner, pid, seed, hold_outputs)
+    units = _fresh_ids(learner, gc.targeted_source(arm)(EXTRA_K)[0])
     target = [list(learner.encode(text_features(t, learner.n_in))) for t in arm.texts]
     kept, budget, refused = _pr2_budget(learner, units, held, slack, arm.t_post_g, target)
     if kept:
-        _admit(learner, arm, pid, kept)
+        direct_admit(learner, pid, kept, hold_outputs=hold_outputs)
         _install_clip(learner, budget)
     return {"active": len(kept), "refused": refused,
             "silence_pass": sum(b["silent"] for b in budget.values())}, budget  # fmt: skip
@@ -2386,15 +2458,13 @@ def install_pc(learner, pid, seed, units, held, slack, *, planted):
 
     from snn_data_lake.instruments import growth_campaign as gc
 
-    arm = gc.ArmLearner(
-        learner, pg.problem(pid), seed, hold_outputs=planted, allowed_block=(seed, seed + 1)
-    )
     ready = []
     for unit, target, y in units:
         out = _plant_outputs(learner, unit, target, y) if planted else unit.out
         if out is None:
             return {"installed": False, "why": "no planted outputs correct a target"}, {}
         ready.append(replace(unit, out=out))
+    ready = _fresh_ids(learner, ready)
     kept, budget, refused = _pr2_budget(learner, ready, held, slack, gc.T_POST_G)
     if len(kept) < len(ready):
         return {
@@ -2402,7 +2472,7 @@ def install_pc(learner, pid, seed, units, held, slack, *, planted):
             "why": "bound too tight for the control",
             "refused": refused,
         }, {}
-    _admit(learner, arm, pid, kept)
+    direct_admit(learner, pid, kept, hold_outputs=planted)
     _install_clip(learner, budget)
     return {"installed": True, "pc_units": len(kept), "k": EXTRA_K}, budget
 
