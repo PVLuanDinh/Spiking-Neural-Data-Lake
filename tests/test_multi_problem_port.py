@@ -28,10 +28,32 @@ from test_r2_replay_hydration import _private_brain
 #: last_event_id (and the actor clock), carried into the later steps (24, 24 and 39 values; float
 #: rounding on two eligibility entries at teach3). With the pre-H read put back the trace hashes to
 #: the pre-H goldens exactly (red below). A CLOUD value: re-check on Luan's machine (owed).
-GOLDEN_AT_FIXTURE_DENSITY_PRE_H = "30ebdfec041cde8d71e58c29b7e0fd64501ebadd91ac2252d5ceb9672f4969f0"
-GOLDEN_PRE_H = "5ed887d42c952f29429aca2dc1340e1b40ae6003d905520624a74c558f5a6809"
-GOLDEN_AT_FIXTURE_DENSITY = "e37c29f35ada16316b7dcacc39d071af42915be6308fc61a4d5b306645c5dfb2"
-GOLDEN = "0aa08f9436c4bfdc2ef8895f7f037ee58d42a85eef1242a5b62fce238f38c2e9"
+#: PIN RULE (A+B 2026-12-06 05:34Z, adopted): the byte pins are values of ONE platform, keyed
+#: by `trace_compare.platform_key()` (OS + native sha256 prefix + BLAS); Luan's machine is the
+#: authority; an unknown key FAILS. They are a per-platform regression tripwire; the identity
+#: claims ("moved only by H", "moved only by density", "flag on equals flag off") are the RELATIVE
+#: reds below, which need no pin. Cloud vs Luan's Windows (2f14d64e, signed 05:36Z): no
+#: structural or discrete leaf differs; 20 float leaves differ in the last bit (one decayed
+#: eligibility entry, input 156).
+#: The Windows key is added when the steps 6-8 owner records it with its full env on the machine.
+PINS = {
+    "linux|native:62bb43d42ca5|blas:scipy-openblas 0.3.34.237.2": {  # the cloud key
+        "GOLDEN_AT_FIXTURE_DENSITY_PRE_H": (
+            "30ebdfec041cde8d71e58c29b7e0fd64501ebadd91ac2252d5ceb9672f4969f0"
+        ),
+        "GOLDEN_PRE_H": "5ed887d42c952f29429aca2dc1340e1b40ae6003d905520624a74c558f5a6809",
+        "GOLDEN_AT_FIXTURE_DENSITY": (
+            "e37c29f35ada16316b7dcacc39d071af42915be6308fc61a4d5b306645c5dfb2"
+        ),
+        "GOLDEN": "0aa08f9436c4bfdc2ef8895f7f037ee58d42a85eef1242a5b62fce238f38c2e9",
+    },
+}
+
+
+def _pin(name):
+    from trace_compare import keyed_pin
+
+    return keyed_pin(PINS, name)
 
 
 def _pre_h_read(monkeypatch):
@@ -99,7 +121,7 @@ def _trace(private=None):
 
 def test_r_single_identical_one_problem_default_wiring():
     digest = hashlib.sha256(_trace().encode()).hexdigest()
-    assert GOLDEN is not None and digest == GOLDEN, digest
+    assert digest == _pin("GOLDEN"), digest
 
 
 def test_the_golden_moved_only_by_the_density_adoption(monkeypatch):
@@ -108,16 +130,70 @@ def test_the_golden_moved_only_by_the_density_adoption(monkeypatch):
     import test_g9_posed_actor
 
     monkeypatch.setattr(test_g9_posed_actor, "DENSITY_FIXTURE_PER_MM2", 2.7e4)
-    assert hashlib.sha256(_trace().encode()).hexdigest() == GOLDEN_AT_FIXTURE_DENSITY
+    assert hashlib.sha256(_trace().encode()).hexdigest() == _pin("GOLDEN_AT_FIXTURE_DENSITY")
     _pre_h_read(monkeypatch)  # and with the pre-H read too: the golden recorded before both
-    assert hashlib.sha256(_trace().encode()).hexdigest() == GOLDEN_AT_FIXTURE_DENSITY_PRE_H
+    assert hashlib.sha256(_trace().encode()).hexdigest() == _pin("GOLDEN_AT_FIXTURE_DENSITY_PRE_H")
 
 
 def test_the_golden_moved_only_by_ruling_h(monkeypatch):
     """The H re-pin is the cold read's doing alone: with the pre-H read put back, the trace is the
     golden pinned before the H merge, byte for byte."""
     _pre_h_read(monkeypatch)
-    assert hashlib.sha256(_trace().encode()).hexdigest() == GOLDEN_PRE_H
+    assert hashlib.sha256(_trace().encode()).hexdigest() == _pin("GOLDEN_PRE_H")
+
+
+#: ruling H's differing leaves (port trace steps: 0 bind, 1 teach1, 2 teach2, 3 read, 4 admit,
+#: 5 teach3), recorded in the cloud and re-run on Luan's machine. WHY teach3's two eligibility
+#: entries (and the two weights their reward step deposits) move: the pre-H read was WARM and left
+#: its spike-time records behind (port `pre` / `post`: rows 2-3 last pre spike 770 instead of 513,
+#: output post times, and 6 pending arrivals instead of 4); teach3's R-STDP pairs its spikes with
+#: those records, each term decayed over the ~257-step gap, so rows 6-7 gain a ~4e-15 term. The
+#: cold read (H) clears pre, post and pending, so the pairing is absent. Nothing else moves.
+H_MOVES = {
+    3: {"clock", "port.clock", "port.last_event_id", "port.pending", "port.pre", "port.post"},
+    4: {"clock", "port.clock", "port.last_event_id", "port.pending", "port.pre", "port.post"},
+    5: {
+        "clock",
+        "port.clock",
+        "port.pending",
+        "port.pre",
+        "port.post",
+        "port.eligibility",
+        "port.weights",
+    },
+}
+
+
+def _field(path):
+    """'[k][2]/clock' -> 'clock'; '[k][2]/port/tree/attrs/pre[3]' -> 'port.pre'."""
+    rest = path.split("]", 2)[2].lstrip("/")
+    head = rest.split("/")[0].split("[")[0]
+    if head == "port":
+        return "port." + rest.split("/")[3].split("[")[0]
+    return head
+
+
+def test_relative_ruling_h_moved_only_the_named_leaves(monkeypatch):
+    """The identity claim for H, RELATIVE on one machine (no pin): the trace against the same trace
+    with the pre-H read put back differs only in `H_MOVES`; every answer is equal; the read step
+    moved its clocks (H did something); the teach3 eligibility/weight entries differ only in float
+    rounding."""
+    from trace_compare import leaf_diff
+
+    new = json.loads(_trace())
+    _pre_h_read(monkeypatch)
+    old = json.loads(_trace())
+    diffs = leaf_diff(new, old)
+    assert [s[:2] for s in new] == [s[:2] for s in old]  # step tags and every answer
+    seen = {}
+    for path, a, b in diffs:
+        step = int(path[1 : path.index("]")])
+        field = _field(path)
+        assert field in H_MOVES.get(step, ()), (path, a, b)
+        seen.setdefault(step, set()).add(field)
+        if field in ("port.eligibility", "port.weights"):
+            assert path.endswith(("[6]", "[7]")) and abs(a - b) <= 1e-12 * abs(b), (path, a, b)
+    assert {"clock", "port.clock"} <= seen.get(3, set())
 
 
 def test_every_moved_value_follows_the_density_law(monkeypatch):

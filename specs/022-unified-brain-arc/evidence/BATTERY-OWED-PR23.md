@@ -149,3 +149,4 @@ Checked so far only by the related test files in the cloud (no battery).
   (tests/conftest.py `pytest_report_header`; visible without `-q`, i.e. with `-o addopts=""`). The three
   multi_problem_port tests are already off the "fails on the base too" list (moved at 69971792; cause: the
   module was missing in the scratch worktree).
+- 2026-12-06 ~05:45Z pin rule (A+B adopted 05:34Z): port pins keyed by platform (cloud key recorded), relative H red (`H_MOVES`), relative 2b red, tests/trace_compare.py + tests/test_trace_compare.py. Ran in cloud: tests/test_multi_problem_port.py + tests/test_multi_problem_port_2b.py serially (25 pass), tests/test_trace_compare.py (9 pass); ruff. OWED on Luan's machine before the one fork merge: the relative reds green, the Windows keyed values recorded (steps 6-8 owner), the fork's new reds. Full suite still owed.
