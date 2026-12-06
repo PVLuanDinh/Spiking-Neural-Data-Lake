@@ -52,10 +52,11 @@ wrong item.
 
 - F1, S-low: "learning needs a firing start" (section 5 wording). GG at 0.40 never fires, no post spike exists,
   and the rule moves nothing.
-- F2, S-high: the four delivered rows run away together. Once the unit fires on every combination the rule
-  potentiates every delivered row, GOAL and GREET alike, so the unit carries no AND information and the read
-  answers GREET throughout. The return rows have no magnitude bound today (clip_to_sign only; the grown-output
-  band design listed return and feed weights as out of scope, magnitudes not measured), so nothing stops it.
+- F2, S-high: the four delivered rows run away together and never separate; the read answers GREET throughout.
+  DATED CORRECTION (A+B 21:33Z): the missing magnitude bound on return rows (clip_to_sign only) explains how FAR
+  the rows ran, not why they never separate. The likely cause is credit assignment: the third factor rewards the
+  unit's firing whenever the READ is right, and the read answers the majority GREET (3 of 4 right), so firing on
+  the wrong combinations is rewarded. Why-look criteria (report only, spent 50110 replay): 3b0778fd.
 - Neither finding is a route fault: delivery, keyed rows and the H amendment behaved as built (14 rows silent).
   What failed is the learning rule on these rows.
 
