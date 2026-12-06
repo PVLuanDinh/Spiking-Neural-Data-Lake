@@ -1438,3 +1438,5 @@ read) is NOT in this build: a separate owner item on the posed path / port with 
   runs and pre-build ledgers. Mutation red now removes the mechanism (snapshot rows and the fault check).
 - OWED (driver): retention_fresh_block_1205.py's block run must pass claimed=True and solve its first problem on
   the loop (run_arm) before any block seed; today it solves it with `attempt` (off the loop) and would refuse.
+  A (2026-12-06 01:07Z): this driver change is done BEFORE the retention fresh block runs (a gate on that run,
+  not a follow-up); it changes how the first problem is solved, so it goes to A+B as its own change first.
