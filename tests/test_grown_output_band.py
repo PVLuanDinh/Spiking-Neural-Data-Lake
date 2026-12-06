@@ -359,6 +359,7 @@ BAND_EXEMPT = {
     # merge into PR 44 (2026-12-06): G10 testbed instrument-only sites (no live caller)
     "instruments.capacity_family:witness": "construction proof on a scratch copy (planted)",
     "instruments.g10_shared_weights:pc_units": "PC unit construction at birth (out all zero)",
+    "instruments.composition_family:item_units": "rung C item witness at birth (out all zero)",
     "instruments.g10_shared_weights:install_pc": "testbed positive control, planted outputs",
     "instruments.g10_shared_weights:witness_full": "why-look A2 witness on a scratch copy",
     "instruments.g10_shared_weights:pr2_clip": "scales outputs by lam <= 1: never grows |out|",

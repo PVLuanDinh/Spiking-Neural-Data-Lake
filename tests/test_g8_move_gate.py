@@ -278,11 +278,12 @@ def test_legacy_layer_holds_exactly_the_moved_modules_and_the_provider_returns_i
     # minus PR 44 = block_rank, g4_part_d; none removed.
     # 2026-12-06: +1 for instruments.g10_latency_look (registered in REGIONS) -> 358;
     # +1 for instruments.g10_why_not_learned -> 359.
+    # 2026-12-06: +1 for instruments.composition_family (G10 rung C) -> 360.
     # 2026-12-06, PR 44 merging PR 40 2c80dc3d: PR 40's own pin (348) is kept in its comment below;
     # merged count measured by import: 359 (PR 40 adds no REGIONS name beyond what PR 44 holds).
     # 2026-12-05 (G10, UNCERTIFIED drafts, merging PR 35 fb9a98e3): generation_twin and
     # engine_generation (+2; PR 35 leaves the twin unpinned): 346 + 2 = 348, measured by import.
-    assert len(S._MOVED) == 359 and "claustrum" not in S._MOVED
+    assert len(S._MOVED) == 360 and "claustrum" not in S._MOVED
     assert {"grower", "organoid_ingest", "p5b_gate", "rpe_charge", "readout_staleness"} <= set(
         S._MOVED
     )  # A-m2

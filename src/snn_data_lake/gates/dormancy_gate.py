@@ -1195,6 +1195,12 @@ EXEMPT = {
         "never on the live tick (P3); it builds no Brain and touches no lake. RETIRE CONDITION: the look's result "
         "note is signed",
     ),
+    "composition_family": (
+        "permanent",
+        "G10 rung C composition family (evidence g10-composition-criterion-DRAFT-2026-12-06.md, r3): construction "
+        "only (item-unit witness, proofs 1-4 and 6, in-band proof 2); a governed instrument, never on the live tick "
+        "(P3); it builds no Brain and touches no lake. RETIRE CONDITION: rung C's gates open or 2026-12-31",
+    ),
     "g10_design": (
         "permanent",
         "G10 pre-registration DRAFT (evidence g10-prereg-DRAFT.md section 6): the design instrument that sizes a rung on "

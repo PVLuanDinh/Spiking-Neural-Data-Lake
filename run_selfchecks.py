@@ -207,6 +207,7 @@ CORE = [
     "instruments.g10_shared_weights",  # G10 shared-weights testbed (plan r2): the planted swap loses items on a fixture world; one-seed margin is zero; no dev seed, no Brain
     "instruments.g10_latency_look",  # G10 capacity latency why-look (criteria r1): flatten + label table on planted reads; no seed, no Brain
     "instruments.g10_why_not_learned",  # G10 capacity why-not-learned N-A (criteria r2): margin class + hypothesis table; no seed, no Brain
+    "instruments.composition_family",  # G10 rung C composition family (criteria r3): construction only; no seed, no Brain
     "instruments.sealed_exam",  # G10 design rule 5: three processes, sealed chained store; rote stable-solved, const censored at the cap, 5 reds (store in home, no home, repeat sitting, dropped tail, tampered row)
     "readout.taught_problems",  # G2 P2 (GAP7 c6: moved from instruments): the Problem contract's B9 (predicate), B11 (cost budget), B12 (learning OFF) and its 4 reds incl. the future_d refusal
     "instruments.delayed_cue",  # G2 P1: the problem generators' construction checks (B1, B2, B2-A, B10, B13, B14, witnesses) on dev seed 8000 and all 17 constructed reds; no learner taught
