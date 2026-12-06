@@ -1279,8 +1279,20 @@ def actor_context(actor):
         "units": unit_rows(actor.units),
         "afferents": [[uid, [[t, w] for t, w in aff[uid]]] for uid in sorted(aff)],
         "t_post_g": actor.factory["t_post_g"],
-        "out_eligible": copy.deepcopy(actor.factory["out_eligible"]),
+        "out_eligible": published_out_eligible(actor),
     }
+
+
+def published_out_eligible(actor):
+    """The out_eligible mask chat sees (SOLVED-SYNC-GATE, form B, A+B 2026-12-06): a COPY, every
+    grown row False once the actor carries a RECORDED solve (`reader.solved`, never today's read),
+    so chat's existing deposit mask writes nothing into a solved actor's grown out synapses. The
+    factory's own `out_eligible` is carrier identity and is never edited. When PR 23's R-CHAT-OFF
+    (port on) meets this, it joins here: ONE masking function for both (condition 1)."""
+    mask = copy.deepcopy(actor.factory["out_eligible"])
+    if actor.reader.solved is not None:
+        mask = [[False] * len(row) for row in mask]
+    return mask
 
 
 def sync_actor_context(ixn, actors):
