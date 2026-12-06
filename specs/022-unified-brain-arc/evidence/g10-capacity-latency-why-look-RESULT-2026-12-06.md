@@ -1,4 +1,4 @@
-# G10 capacity family, latency why-look: RESULT (2026-12-06, author's reading, awaiting A+B)
+# G10 capacity family, latency why-look: RESULT (2026-12-06, SIGNED by A+B 05:21Z, both recomputed from rows.jsonl)
 
 **Label: "latency why-look, arm path, not positive control B, not engine binding; cell `a`, unprotected; exposed
 seeds".** REPORT ONLY. UNCERTIFIED. Criteria r1 (PR 28 cbd46c26), build PR 44 bb575d60.
@@ -35,6 +35,12 @@ b c, b d):
 
 Every other firing unit has one latency on all four items.
 
+- **Single steps (A+B, as found, not judged):** every separating difference is a single step. That makes it a
+  fragile route: any change to tau, the window or the rank code could remove it. Fragility was NOT measured.
+- **One-item features (B):** several unequal patterns single out exactly one item: [12,11,12,12], [7,7,8,7],
+  [9,9,9,10], [8,9,9,9]. Each is a one-item, conjunction-like feature made by a one-step timing shift. That is
+  the same kind of unit the source almost never drew by firing set.
+
 ## What the written rule says follows
 
 - On all three solves, firing sets alone leave the items inseparable (exact witness on the flattened keys). The
@@ -52,3 +58,9 @@ Every other firing unit has one latency on all four items.
 - Why these units' latencies differ by item (a one-step difference in first-spike time).
 - Anything about `combined`, the engine, the chat learner, PC-B, the port screen or the judged rung.
 - No pooled claim.
+
+## Owed (A+B 05:21Z)
+
+Before G3 drafts the unit-source design row: a latency read of all 64 TARGETED and all 64 SHAM runs, on the same
+spent tree with the overlay, by the same deterministic replay. It is read at each run's end, under dated
+amendment 1 of the criteria. Purpose: a latency-inclusive lifting rate in both arms for the redesign to beat.

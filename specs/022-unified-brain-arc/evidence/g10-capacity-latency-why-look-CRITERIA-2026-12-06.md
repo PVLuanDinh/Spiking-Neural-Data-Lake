@@ -127,3 +127,50 @@ A fixture why-look on exposed seeds, not a measurement.
 - Measured SD: none. Effect: none tested; report only.
 - Target: the 3 solves.
 - Looks: one. Spending: none. Futility: none. Cap: the 3 solves.
+
+## Dated amendment 1 (2026-12-06, owed by A+B 05:21Z): all 64 TARGETED + 64 SHAM runs, read at run end
+
+Status: for A+B before any replay. REPORT ONLY. No seed; all data exposed. The r1 three-target read is signed
+and unchanged.
+
+1. **What changes: the read point.** r1 read at the solving attempt's end. Here every run is read at the **run's
+   end**: the learner state when G3's `run_arm` returns, before `arm_run` builds its row. For a solved run that
+   comes after the solve and after `future_solved` (learning OFF). The replay row records the full-state digest
+   at the end of the LAST attempt beside the run-end digest, so any state change after the last attempt is
+   visible.
+   - The digest right before and right after `measure` must be equal. If not, the run reads NOT READ.
+   - For the 3 solved targets, the run-end read is set beside r1's signed read. A difference is reported, not
+     explained.
+2. **Runs:** all 32 ids x 2 seeds (9920 w0, 9921 w1) x {TARGETED, SHAM} = 128 runs, in the spent rows' order.
+   Tree dd835f59 (tree 3c96368b), scratch worktree, only the overlay file. Build: **PR 44 ac47d739**, blob
+   bfd638560c49d69124078b13412ce4ec3e90eaa4, sha256
+   1d7165852e5debdc99399aa8469dd76b3fc928d77a24d53999f8fba4391c3f0e.
+3. **Identity rule unchanged:** every spent field, byte for byte as canonical JSON. A mismatch reads REPLAY NOT
+   IDENTICAL; nothing of that run is read. One replay per run, no retries. A crash reads NOT READ.
+4. **Per-unit lift (fixed before data), k\* = 1 form:** a unit lifts when adding its one key per item to the
+   frozen lift leaves no exact Farkas witness. Two forms of the same latencies:
+   - **latency:** ("g", 0, t), with t the unit's real latency on the item (None = silent);
+   - **firing set:** ("g", 0, 1 or None).
+   A unit lifting in the firing-set form also lifts in the latency form; the reverse need not hold.
+   No selectivity filter is applied; the spent row's `selective` flag stays beside it.
+5. **Reading, per arm (`readall`):**
+   - runs read, not identical, not read;
+   - units;
+   - lifting units by latency and by firing set;
+   - runs with at least one lifting unit, in each form;
+   - solved runs whose read contradicts the solve (the real reader misses an item, or the real keys carry an
+     exact witness) = INSTRUMENT FAULT, routed to G3.
+   Unsolved runs carry no fault check: their reader need not be right.
+   The latency-inclusive rate is reported as "lifting units by latency / units" per arm, with TARGETED and
+   SHAM side by side. No test, no pooled claim across arms.
+6. **Commands** (one per seed, in parallel), in the scratch worktree:
+   `python -m snn_data_lake.instruments.g10_latency_look all <spent rows.jsonl> rows-9920.jsonl 9920` (and 9921),
+   then `... readall rows-9920.jsonl rows-9921.jsonl`. Rows go to
+   evidence/g10-capacity-latency-why-look-a1/.
+7. **Not read:** why latencies differ; fragility; any merged-tree behaviour; `combined`; the engine; PC-B; the
+   judged rung.
+
+### Sample size (P1)
+
+- Measured SD: none. Effect: none tested; report only.
+- Target: 128 exposed runs. Looks: one. Spending: none. Futility: none. Cap: 128 runs.
