@@ -1080,6 +1080,37 @@ def composite_sources(parts, labels):
     return tuple(f"{p}:{label}" for p in parts for label in labels)
 
 
+def composite_polytope_misses(x, *, m=0.031, theta=1.0, tau=8.0, window=COMPOSITE_WINDOW):
+    """Learnability INTENTS section 3 (pre-data): the inequalities of the joint feasible polytope at
+    the nine shifts of COMPOSITE_OFFSETS, frozen drive 0, evaluated at the learned point
+    x = (w_GA, w_GB, w_RA, w_RB). Returns the list of failed inequalities ([] = inside)."""
+    w_ga, w_gb, w_ra, w_rb = x
+
+    def psp(d):
+        return math.exp(-d / tau) if d > 0 else 0.0
+
+    misses = []
+    a0, b0 = COMPOSITE_OFFSETS
+    for a in (a0 - 1, a0, a0 + 1):
+        for b in (b0 - 1, b0, b0 + 1):
+            f = max(a, b) + 1
+            if not w_ga * psp(f - a) + w_gb * psp(f - b) >= theta + m:
+                misses.append(("GG fires", a, b, f))
+            for t in range(1, window + 1):
+                for name, wa, wb in (("GR", w_ga, w_rb), ("RG", w_ra, w_gb), ("RR", w_ra, w_rb)):
+                    if not wa * psp(t - a) + wb * psp(t - b) <= theta - m:
+                        misses.append((name + " silent", a, b, t))
+                for name, w, d in (
+                    ("G_A", w_ga, t - a),
+                    ("G_B", w_gb, t - b),
+                    ("R_A", w_ra, t - a),
+                    ("R_B", w_rb, t - b),
+                ):
+                    if not w * psp(d) <= theta - m:
+                        misses.append((name + " alone silent", a, b, t))
+    return misses
+
+
 class GrownPopulation:
     """The multi-problem port's population (design PR 30 b86631ef, build steps 1 and 2a): the grown
     units, the pool-by-unit feed and the LEARNED half of the return port (`learned`, a

@@ -206,3 +206,15 @@ Cloud scratch only. No live path, and no composite row written to any live home 
   - OWED piece 2 before any composite retention claim: R-PART-CHANGE. The solved composite's held digest includes
     the parts' held digests, and a part retire, re-pose or refused trial triggers a composite held check.
   - R-RESTORE-OLD is covered by the unchanged suites above. It is not a separate byte test.
+- Piece 1 CONFIRMED by A+B (21:12Z). Owed lines (dated 2026-12-06, A+B 21:12Z):
+  - (a) Before first live use, the door fills parts from `compose_held_read` on demand, not from the last seen
+    event. Until then every composite result states "parts presented in this process", and the scale line names
+    the restart-tail refusal (a part event older than the last checkpoint, or outside the last 4,096, is refused).
+  - (b) No composite teaching on a live brain until the trial path supports composite actors (today only the masks
+    and the freeze protect earlier problems). Together with R-PART-CHANGE, this is a precondition for any retention
+    claim.
+  - (c) DONE in `test_r_composite_door...`: the older build's `PosedActor.restore` checks the schema string first
+    ("complete actor carrier") and raises before any actor is staged, so it restores nothing (git-show reader,
+    1404bca4).
+- `composite_polytope_misses` (posed_problem.py): the INTENTS section 3 inequalities as code, plus a red that the
+  symmetric slice reads 0.657-1.098 and that both starts fail (S-high: GR/RG fire; S-low: GG does not fire).

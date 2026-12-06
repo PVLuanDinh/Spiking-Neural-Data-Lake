@@ -399,14 +399,17 @@ def test_r_composite_door_an_older_build_refuses_composite_rows_by_exact_field_s
                 }
             )
         a, b, q = _three(brain)
-        with pytest.raises(old.PosedRefused):
+        # owed line (c): the older build's restore checks the schema string FIRST (posed_problem.py
+        # at 1404bca4, PosedActor.restore: `saved["schema"] == ...` -> "complete actor carrier"),
+        # so an unknown schema raises before any actor is staged: nothing is restored
+        with pytest.raises(old.PosedRefused, match="complete actor carrier"):
             old.PosedActor.restore(q.state_dict(), brain._g9_birth_records(), brain._reservoir_of)
 
 
 def test_delivered_rows_are_the_only_rows_r_stdp_pairs_on_a_composite_teach():
     """The learnability path (r1 section 7): on a composite teach whose delivered pair fires the
-    unit (every keyed row planted at 0.8), eligibility is non-zero on exactly the two delivered rows,
-    and no row outside them changes weight."""
+    unit (every keyed row planted at 0.8), eligibility is non-zero on exactly the two delivered
+    rows, and no row outside them changes weight."""
     with _private_brain() as (brain, _):
         a, b, q = _three(brain, w_target=0.8, w_other=0.8)
         (ea, ans_a), (eb, ans_b) = _part_events(brain, a, b)
@@ -421,3 +424,21 @@ def test_delivered_rows_are_the_only_rows_r_stdp_pairs_on_a_composite_teach():
         assert len(hit) == 2
         assert {k for k, v in q.port.eligibility.items.items() if v != 0.0} == hit
         assert all(q.port.weights[k] == before[k] for k in range(len(before)) if k not in hit)
+
+
+# ---- learnability INTENTS (r2 folds, A+B 21:12Z): the polytope and the two starts ----
+
+
+def test_the_polytope_reads_r1s_symmetric_interval_and_both_starts_fail_it():
+    """INTENTS section 3: on the symmetric slice with w_R = 0 the polytope is r1's 0.657-1.098; the
+    two pinned starts S-high (all 0.80: GR fires) and S-low (all 0.40: GG does not fire) are each
+    OUTSIDE, with exactly those failures, so learning has to move both."""
+    from snn_data_lake.readout.posed_problem import composite_polytope_misses as misses
+
+    assert misses((0.66, 0.66, 0.0, 0.0)) == [] and misses((1.09, 1.09, 0.0, 0.0)) == []
+    assert misses((0.65, 0.65, 0.0, 0.0)) and misses((1.10, 1.10, 0.0, 0.0))
+    high = {k[0] for k in misses((0.80, 0.80, 0.80, 0.80))}
+    assert "GR silent" in high and "RG silent" in high and "GG fires" not in high
+    low = {k[0] for k in misses((0.40, 0.40, 0.40, 0.40))}
+    assert low == {"GG fires"}
+    assert misses((0.80, 0.70, 0.0, 0.0)) == []  # an asymmetric point counts
