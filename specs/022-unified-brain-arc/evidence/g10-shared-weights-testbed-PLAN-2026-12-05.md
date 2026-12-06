@@ -639,4 +639,5 @@ seeds, no reserve.
   - OWED MEASUREMENT (A): read-only, on a copy, how many solved posed problems on the live lake still read right
     today. Pre-data text: g10-live-retention-read-PREDATA-2026-12-06.md. It runs on Luan's machine.
 - 2026-12-06, disposition: the `row2` (re-anchor) cell is removed too (both reviewers, P3: no consumer; history
-  kept). Its evidence is the forward read, PR 28 f0d1518e.
+  kept). Its evidence is the forward read, PR 28 f0d1518e; the last sha holding the cell is PR 44 78b6ea57
+  (removed at 1a359e70; the held-values watch stays as `held_watch`).

@@ -1,4 +1,4 @@
-# G10 row 3 (distance half): criteria r1 DRAFT (Dec 6), written before anything is built or run
+# G10 row 3 (distance half): criteria r2 (Dec 6), CONFIRMED FOR BUILD by A+B; written before anything is run
 
 r1 folds the reviewers' first reads of r0 (Dec 6 00:27Z, no ruling yet): FULL is the judged baseline with J
 beside it (both); the unit form is stated and argued below (A: activity check at admission; B: the staged P-R2
@@ -125,3 +125,46 @@ A fixture look, not a measurement. measured SD: none. effect: 4 presentations (o
 for retention (zero bound). target: 24 fixture sittings. looks: one. spending: none. futility: COULD NOT ADD
 USABLE UNITS or NO SHORTENING SHOWN closes row 3's extra-units form; PC-1 failing = REFUSED as blind. cap: the
 24 sittings.
+
+## r2: A+B's confirmation for build (Dec 6 00:37Z), union of conditions
+
+Both confirmed r1 for build and both said YES to borrowing P-R2's mechanism with Stage 0 unmet (Stage 1 stays
+closed). Folded:
+
+1. Part 2(b) Stage 1 items 2a-2h apply to row 3's units as written: per-item slack; at most half of the remainder
+   per admission; a clip at every deposit; the two-sided bound; the frozen-drive red; the zero-slack count; each
+   unit's bound shown beside its actual change; label "held answers kept, held outputs bounded, not
+   bit-identical".
+2. The slack reference is read from the at-solve snapshot through the new hook (`held_watch` / `at_solve`, PR 44
+   78b6ea57, kept at 1a359e70).
+3. PC-1 (the planted positive control) passes before any judged arm is read.
+4. The stream check over problems 0-16 is required beside the one-sitting label.
+5. The claim is limited to the distance half.
+6. The label names the mechanism: "P-R2 under the grow-when-slow trigger", so nobody reads it as Stage 1 opening.
+7. Losing / fallback, recorded: silence, with COULD NOT ADD as the expected outcome (B's fallback; not needed).
+
+## How the build reads these (author's, for A+B with the build sha; nothing is run before they confirm)
+
+- Two-sided bound in numbers: a unit u that fires on held item h with PSP phi(u, h) changes h's margin by at
+  least phi(u, h) x (out_u[y_h] - max over c != y_h of out_u[c]). Its harm is phi(u, h) x max(0, max_c out_u[c]
+  - out_u[y_h]). This counts raising a competitor and lowering the answer together. The clip scales the unit's
+  whole output vector by one factor (which keeps Dale's sign) until every harm is within its allotment. The sum
+  of allotments on an item never exceeds its slack (halving), so the margin stays at or above the save margin.
+  phi(u, h) is fixed at admission, because input weights are frozen.
+- Slack of item h = its margin at solve (the at-solve snapshot) minus the save margin (1e-9 x the output scale
+  at that read). Zero-slack refusal: a unit whose overlapped items include one with no slack left is refused and
+  counted (2f).
+- PC-1 construction: one hand-built unit whose input weights and threshold come from a small LP. It must reach
+  threshold at one step on every item answered wrong at J's start, and stay below threshold at every step of the
+  window on every other text: the problem's other items, every held text, and filler-only text. Its outputs are
+  planted by a second LP, the smallest non-negative outputs that make every target item right, and they do not
+  learn. If the first LP is infeasible on a sitting, PC-1 is not met on that sitting. PC-2 is the same unit with
+  outputs from 0, learning, reported only.
+- BUILD LIMIT 1 (flagged): W2 with the units' output lines is not built. The certificate's rows cover input
+  lines only, so the W2 reported for J+X is over the free input lines, the same as J. The units' effect is read
+  by cost, which is the judged quantity.
+- BUILD LIMIT 2 (flagged, blocks the stream check as written): the one-problem port (`growth_campaign.ArmLearner`)
+  holds one problem's units and refuses a second (amendment 5 blocker B1). The stream check needs units at
+  every problem. It is NOT built. Options for A+B: (a) an instrument-side multi-problem segment (a new fixture
+  mechanism, under P2 its own row); (b) the stream check waits for a multi-problem port. The one-sitting read can
+  run first, but its label may not be stated without the stream check, so it reports "stream check owed".
