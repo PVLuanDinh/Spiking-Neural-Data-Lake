@@ -1,6 +1,6 @@
-# G1C-NEW v27 pre-data amendment, DRAFT r1 (2026-12-06): reopening step 3 through the widened input
+# G1C-NEW v27 pre-data amendment, DRAFT r2 (2026-12-06): reopening step 3 through the widened input
 
-Status: DRAFT for reviewers A and B. NOT frozen. Nothing in this file has been run. No real data was read to write it.
+Status: DRAFT r2 for reviewers A and B (r1 9fbe2de8: both CONFIRM WITH CHANGES; folds tagged [D1]-[D5], [B-M1], [B-M2], [B-L3], [A-C1], [A-C3]). NOT frozen. Nothing in this file has been run. No real data was read to write it.
 No registered seed was drawn. Author: thread "Prepare the step 3 carried-vs-settled reopen" (cloud, Opus 5.5), 2026-12-06.
 
 Amends: PREREG-NEW v26, frozen sha256 `555fe10db5a77653c18f86b8c38e2910c0a2b8d24591f0d16e2189cad67020e8`
@@ -55,7 +55,10 @@ three registered shapes:
 - (P) anything else. v27 is not run as written. A new version is needed.
 Categories (1b) are computed from the raw 700-channel frame, as before. Synthetic recordings (section 5) go through the
 same map. Disclosed: under (I), synthetic binary frames are scaled by real-speaker normaliser statistics. That is the
-same for both arms and both legs.
+same for both arms and both legs. [D5, B] The normaliser can blunt the drive: a silent (0) channel normalises
+below zero and relu sends it to 0, and a spike may saturate at the clip of 1. The known answers are unchanged
+(pool-free and input-free); the positive control and the input-reach reading (B2 steps 1 and 2) go through the
+same normaliser and clip, so a blunted drive shows up there first [D5, A].
 
 A3 (0a item 3 kept). The drive is still defined at the pool: computed once per recording, byte-identical for both arms,
 zero drive is u = 0. Under (I), the impulse frame is the first frame with a non-zero u. Primary zero-start and warmed
@@ -73,7 +76,8 @@ input map". It is not a reading.
 A6 (supersedes 0a item 8, the claim). Under (E), the 0a item 8 wording stands, with "this encoder realization". Under
 (I), a PASS licenses only: "carried POOL state improves prospective prediction of the next frame's category through this
 fixed decoder on the CI-IN stream, for this one pool realization at N = [pinned], N_IN 700". There is no encoder clause,
-because the input carries no memory.
+because the input carries no memory. [A-C1] A PASS under (I) covers only this 700-wide map; it says nothing about
+the brain's current 64-wide encoder or any other input map.
 
 A7 (supersedes 0a items 10 and 11). Under (E), unchanged at the pinned width. Under (I), there is no trained input map.
 c is solved on learner speakers {0,1,2,3,7,8} only (RIW section 2). Section 8 draws the 46 recordings from dev speakers
@@ -84,7 +88,14 @@ is not on origin/main. Under the P4c amendment, a result is claimable for main o
 
 A9 (new, disclosed). **Readout width.** The 1b ridge reads x = [phi_{t-1}, 1], so it has N + 1 features from at most
 99 prequential samples. At N 2048 that is about 20 times more features than samples. v27 keeps the registered readout
-unchanged: changing it would make this a new test. The reach check in section B is what shows whether a frame-t signal
+unchanged: changing it would make this a new test [D2]. Stated [D2a, B]: ridge penalty P = 1.0 I with 0 at the
+bias (v26 1b); features are NOT scaled (phi is the raw mean fired mask in [0, 1]; the bias is 1). [D2b, B] Before
+the A-section, Gate 2's plant (TAG 202) and oracle control (section 5) are re-run at the pinned N against v26's bar
+(t > 1.7081; the oracle's TAG 202 and TAG 242 known answers to three decimals). A failure at the new width is a NEW
+VERSION, not a tweak. [D2, A] Pool-side reading, decides nothing: the same ridge on a fixed 256-unit subset of pool
+rows, drawn now as rng.choice(N, 256, replace = False) from numpy.random.default_rng(SeedSequence([262, N])) (TAG
+262, unused by v26; two-element key only), sorted ascending, reported beside the reach check and Gate 2. At N 256 the
+subset is all rows. The reach check in section B is what shows whether a frame-t signal
 is visible through this readout at this width. Disclosed: the planning SD (0.0191) came from N 256 on another stream.
 It is UNVERIFIED here too, and the SD pilot reports it.
 
@@ -95,23 +106,31 @@ A11 (owed code, not built here). `g1c_real_pool.py` builds the Settled arm with 
 ...)` at the module's N_IN, and builds zero drives as `np.zeros(N_IN)`. At the run base, both must take
 (n, n_in, k_in) from the brain's own reservoir, so that Carried and Settled are still one network in two forms. Section
 6's red (i) and red (ii) are what catch a mismatch. This edit is made at the run base, because PR 14's `make_pool` has
-no width arguments. It is a build item for the A-section, not a text change.
+no width arguments. It is a build item for the A-section, not a text change. [A-C3] It joins the build red list: a red-first test that
+Carried and Settled are built from the brain's own (n, n_in, k_in), plus a planted width mismatch (Settled or the zero
+drive at another width) that must red.
 
 ## B. The planted-leak reach re-check (the reason this amendment exists)
 
+B0. [B-M1] **Pin line first.** Before any B step, a dated line appended to this amendment names: the run-base commit,
+the map shape (I or E) with its sha (c + normaliser sha under (I); encoder weight sha under (E)), N, N_IN, k_in, and
+the pool config hash. Both reviewers confirm that line before B2 starts.
+
 B1. **Seeds kept, not redrawn.** The Carried leg runs on TAG 232 (SeedSequence([232, i]), i = 1..26), the same 26
 synthetic recordings it ran on in v26. Moving to new seeds after a miss would be seed-shopping. The pin change is the
-declared cause, and it is written down before the re-check. The oracle leg (c_t visible) and its no-leak reading
+declared cause, and it is written down before the re-check. [D1] No second TAG is ever used for this check: TAG
+232 stays for every later reach re-check (for example after a further, wider input map). The oracle leg (c_t visible) and its no-leak reading
 (TAG 242 known answers) are pool-free and unchanged. The build re-confirms them to three decimals.
 
 B2. **Order. All of it runs on synthetic recordings only, before the A-section and before any CI-IN datum.**
 1. Positive control (shows the harness can fire at this width): the Dec 2 category-carrying drive, rebuilt at the pinned
    N_IN, on TAG 232, through the Carried leg. It must read MET (t > 1.7081). If it does not, that is a harness defect at the
    new width, to be fixed before the reach check. Its exact construction is copied from FINDING-LOOKAHEAD-1202.md (on
-   Luan's machine, `lanes/tickets/G1C-RETEST/`, not in git). **Owed: that file goes to both reviewers before r2.**
+   Luan's machine, `lanes/tickets/G1C-RETEST/`, not in git). **Owed: that file in git or /mnt/project-files/ before r2 is confirmed (section E).**
 2. Input-reach reading, reported beside, pool-free: the 1b ridge on x = [u_t, 1] (the input sees frame t) minus the same
-   ridge on x = [u_{t-1}, 1], paired t over TAG 232. It decides nothing. It says whether a miss in step 3 is the input
-   map's fault or the pool's.
+   ridge on x = [u_{t-1}, 1], paired t over TAG 232. It decides no claim, but it routes B3's rows, so it has a bar
+   [B-M2]: **MET iff the one-sided paired t over the 26 is above t_crit(25) = 1.7081**. Same normaliser and clip as
+   step 1 [D5].
 3. **The reach check:** the planted look-ahead Carried leg (Carried row after frame t+1 stands in for row t;
    `arm_d(..., look_ahead=True)`) through the pinned input map and pool, on TAG 232. **MET iff the one-sided paired t of D
    over the 26 is above t_crit(25) = 1.7081** (v26's bar, unchanged). One evaluation, no looks. The SD = 0 rule of v25
@@ -121,7 +140,7 @@ B3. **Outcomes, all fixed now:**
 | positive control | reach check | input-reach (beside) | reading | what happens next |
 |---|---|---|---|---|
 | MET | MET | any | the leak is reachable | v27 goes on to red (a) TAG 222 (and 2222 if needed) before the A-section, as v26 says |
-| MET | NOT MET | MET | the pool or arm path hides a frame-t signal the input carries | build defect, investigated before the A-section. Arm-path reds (i) and (ii) run first. Not a VOID, no datum yet |
+| MET | NOT MET | MET | the input carries the frame-t signal; the arm path, pool or readout does not pass it on | [D3] arm-path reds (i) and (ii) run first, plus a named check against any defect they point to. Either fails: build defect, fixed before the A-section. Both pass and no named defect: recorded POOL FINDING "the input carries the frame-t signal and the pool or readout at N = [pinned] does not pass it on", reported with the 256-subset reading (A9); v27 NOT run; step 3 goes to the owner as in row 3. A fix needs a planted red that fails before it and a dated amendment both reviewers confirm; only then may the reach check repeat, on TAG 232 |
 | MET | NOT MET | NOT MET | pin-caused, as on Dec 2: the input map does not carry 1b's category | v27 is NOT run. RUN-RECORD with the reason. Step 3 goes back to the owner (B4) |
 | NOT MET | any | any | harness defect at the new width | fixed and re-pinned before the reach check. Never re-drawn on new seeds |
 
@@ -132,8 +151,10 @@ honest options. The owner rules on them later, not now:
   question from v26's, so it needs its own pre-registration.
 - (c) Close step 3 as not measurable through this brain's input, with a structural record (P8 amendment item 4: "a
   constant input" class). The reservoir is an owner-drawn P4d part and is never deleted on it.
-Recommendation (author, for the reviewers to argue): (a) if RIW chooses a 700-wide cell, otherwise (c). (b) answers a
-question nobody asked for.
+Recommendation [D4, A+B]: (a) wait, bounded by step 4's owed 640-unit encoder retest or 2026-12-31, whichever comes
+first; then (c), only if neither a 700-wide input nor the adopted 640-unit encoder reaches. The reservoir is never
+deleted on it, and closing step 3 is the owner's call. (b) stays out. RIW's tie rule is not touched here; stated only:
+a (64, 2048) pick keeps the 64-wide encoder and predicts row 3 of B3.
 
 B5. **What this re-check does not cover.** A MET means a frame-t leak into the Carried path is visible through the
 readout at this width. It does not mean a real one-frame carry (which is much weaker than a whole frame) is visible. Gate
@@ -142,14 +163,14 @@ readout at this width. It does not mean a real one-frame carry (which is much we
 ## C. Gating, unchanged from v26
 
 - Freeze needs both reviewers. No re-freeze without both. The A-section follows v26 section 4 with A1-A11 folded in.
-- No real data and no registered seed before the freeze. Reach-check seeds are synthetic and are drawn after the freeze,
-  as v26's planted case was. A dev-only feasibility read, if anyone wants one, uses a test-only TAG (as `test_g1c_real_pool`
+- No real data and no registered seed before the freeze. [B-L3] The reach check uses the fixed TAG 232 (B1), which is
+  synthetic, and runs after the freeze and after the B0 pin line, as v26's planted case did. A dev-only feasibility read, if anyone wants one, uses a test-only TAG (as `test_g1c_real_pool`
   uses 9004) and is disclosed.
 - Placement (v26 section 0): G1C-NEW was to run before CI1 v1's first run. CI1 calibration started before this
   amendment. The disclosed effect is that G1C-NEW's history reading reaches CI1 only after CI1's calibration. Nothing in
   CI1 depends on it (CI1 v6 has no pool-fed scored learner).
 
-## D. Open for reviewers (r1)
+## D. Reviewer questions (r1, answered; folds above)
 
 1. Is keeping TAG 232 right (B1), or should the reach check have its own TAG since 232 was read once under v26?
 2. A9: keep the registered readout at N 2048 (author's choice), or treat N 2048 as a new version?
@@ -158,3 +179,13 @@ readout at this width. It does not mean a real one-frame carry (which is much we
 4. B4's recommendation.
 5. Under (I), does the normaliser applied to synthetic frames (A2) change the known answers? The oracle's answers are
    pool-free and input-free, so the author expects not.
+
+r1 answers: D1 keep TAG 232, never a second TAG (B1). D2 keep the readout, with A9's stated penalty, Gate 2 re-run at
+width and the 256-subset reading. D3 row 2 reworded (B3). D4 recommendation per B4. D5 answers unchanged; normaliser
+disclosure in A2. Outside this text (B's LOW 4): the RIW 64-wide cells measured the retired projection, so a widened brain
+with the trained 64 encoder is a transfer gap; passed to the widening thread by reviewer B.
+
+## E. Still owed before r2 can be confirmed
+
+- FINDING-LOOKAHEAD-1202.md in git or /mnt/project-files/ (B2 step 1 copies its construction). Location to be filled in
+  here.
