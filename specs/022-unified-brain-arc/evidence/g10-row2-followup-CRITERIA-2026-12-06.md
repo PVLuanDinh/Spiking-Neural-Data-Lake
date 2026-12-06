@@ -101,3 +101,16 @@ every sitting and arms no deferral; `r2.none` leaves weights, cascades and `cons
 the solve occasion; `r2.step` moves only F lines, each to one `consolidate` step taken from the same state on a
 copy, with non-F cascades and reference weights unchanged; the label rule on planted rows; the static `_prev`
 site list (two sites added: `state`, `step`). One seed takes about 37 s (timed on seed 11; nothing printed).
+
+## Folds for the run (A+B confirmed r0 with these, Dec 6 00:27Z; built at PR 44, see the commit after b7643a7c)
+
+1. Arm (ii) `r2.none` stays, as the empirical check of the code reading. If `none_equals_row2` holds byte for
+   byte, "deeper anchoring at commit" is ruled out on these fixtures and recorded plainly (it was A's own
+   explanation). If (ii) differs from row 2 at all, the code reading is wrong; that is recorded and the row 2
+   cost reading reopens.
+2. Arm (iv) `r2.defer`: the deferral alone (re-anchor commit as row 2), with no E/I reset. With (i) it splits
+   row 2's two halves, row 2 being their joint. Same retention bar on every sitting, same labels, same pin.
+3. Arm (iii): the row reports `step_vs_snapshot`: "before" if the stepped F values are what the held lines kept
+   through every later sitting (the step lands before the snapshot put_back restores to, B's reading), "after"
+   otherwise (A's expectation: equality with row 2). From code: `hold` only adds lines to the held set, and
+   put_back takes its snapshot at the start of each later deposit, so the author expects "before".
