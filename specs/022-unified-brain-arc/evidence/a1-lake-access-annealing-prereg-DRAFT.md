@@ -403,3 +403,33 @@ are exact and the cost is charged inside J). r2.5's W sizing re-runs at (0.05, 0
   <= 11,520 < 100 x E at today's window capacity (64 episodes, RAM mode); no null on annealing is written (P8)".
 - Option P over X, SC-018 OPEN, T107 not started: unchanged. Reviewer B's answer pending; r3.7 is final only once B
   confirms.
+
+### r3.7.4 Reviewer B's items (B at f4a7d12: enumeration CONFIRM; rule CONFIRM with a definition; P), folded. r3.7 SETTLED by A+B: option P
+
+- **"Moves J" (B's definition):** a configuration moves J if at least one counter in J differs somewhere on the pilot
+  trace. The count is taken before any search and recorded. Disclosed: configurations identical on the pilot trace
+  but different on other traces are merged, so the count is a LOWER bound on the space. For r3.1's bar, A's rule
+  (r3.7.3) then merges classes whose J differs by less than 0.10; both counts are recorded.
+- **Greedy is scoped across groups** (r3.7.1 wording): within a group knobs interact (`page_size` with checkpoint
+  cadence; `n_medoids`, `cache_cap` and `disk_threshold` in disk mode).
+- **How often the live window index rebuilds** (`lake_recall.LakeRecall.refresh`, `engine/brain.py:2627-2634`): the
+  window is a ring of the lake-persisted episodes trimmed to capacity; the index rebuilds at the first recall after
+  any content change (the census is a content fingerprint). Once the ring is saturated, every persisted episode
+  slides it, so the index rebuilds once per new episode that a recall follows, never more than once per recall. So
+  the pivot-count trade-off (build VP calls 2 x m x n vs query calls, probe 1) depends on recalls per new episode:
+  near 1, fewer pivots win (m = 4: 512 + about 52 calls per recall vs 1,024 + about 47 at the default); at many
+  recalls per episode, the query side dominates. This sign is a measured fact about the trace, not settled here.
+- **Footprint terms** (`page_size` and checkpoint cadence on-disk bytes) enter J only through a deterministic proxy
+  (for example pages written counted at the structure's own write calls); otherwise they stay out of J (R-RNG).
+- **Dated line, final wording:** "A1 annealing not testable at this size: J-moving feasible space <= 11,520 < 100 x E
+  at today's window capacity (64 episodes, RAM mode); no null on annealing is written (P8)". Never "annealing
+  failed". SC-018 stays OPEN. Tuning the pivot count, if anyone wants it, is a separate small report-only engineering
+  measurement, never labelled annealing.
+- **Reopen trigger, final wording:** re-enumerate with T106's probes under r3.7.3/r3.7.4 when (a) T102 ADOPTs
+  `episode_index`; or (b) any live recall path's index runs in disk mode, whether because declared retention or a
+  measured production rate pushes the window capacity past `disk_threshold` (4096) or because whole-lake recall goes
+  live; or (c) a new derived lake structure with its own settings lands.
+- **T107 stays not started until T073 and T074 exist.**
+
+**Disposition (settled 2026-12-06 by reviewers A and B under the owner's 2026-12-05 delegation): T105 is NOT frozen,
+SA is NOT built, no null on annealing is written; the row is parked with the dated line and reopen trigger above.**

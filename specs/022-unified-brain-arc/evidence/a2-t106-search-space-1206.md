@@ -69,7 +69,7 @@ the small groups one at a time reaches the optimum; SA cannot beat that on such 
 `<token>:<offset>:<check>` and "newest first" is a reverse range read (`episode_index.py:8-11`). Regrouping postings
 changes the key schema (a new posting format, `FMT`), not a setting.
 
-## 4. What this means for T105 (proposal; the reviewers decide)
+## 4. What this means for T105 (SETTLED by reviewers A and B: option P, prereg r3.7.3 and r3.7.4)
 
 See the prereg's r3.7. In short: r3.1's re-scope rule applies; no SA is built; no null on annealing is written (P8
 names scale, and this scale cannot speak to annealing); the reopen trigger is a derived structure whose J-moving
