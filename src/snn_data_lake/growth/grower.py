@@ -1629,6 +1629,12 @@ class Grower:
             raise AdmissionRefused(
                 f"problem {problem_id!r}: an off-loop snapshot follows a solving attempt only"
             )
+        # A+B 2026-12-06: the learner must still be in the state it had at the end of that attempt
+        if learner.attempts[-1].get("digest") != learner.held_digest():
+            raise AdmissionRefused(
+                f"problem {problem_id!r}: the learner changed since its solving attempt; the "
+                "snapshot is taken at the solve or not at all"
+            )
         self._solve_snapshot(
             SimpleNamespace(learner=learner, problem_id=problem_id), "off-loop attempt"
         )

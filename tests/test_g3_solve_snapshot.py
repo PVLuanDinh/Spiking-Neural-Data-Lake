@@ -269,3 +269,15 @@ def test_an_off_loop_solve_snapshotted_at_its_solve_is_a_claimed_runs_baseline(t
     assert out["held_no_snapshot"] == []
     (pose,) = _rows(_ledger(path), grower.POSE_KIND, GROWN.id)
     assert pose["held_baseline_source"] == {HELD.id: "solve snapshot"}
+
+
+def test_a_teach_between_the_off_loop_solve_and_its_snapshot_is_refused(tmp_path):
+    """A+B (01:11Z): the snapshot binds the state at the end of the solving attempt (its digest)."""
+    learner = tp.canonical_incumbent(SEED)
+    first = gc.ArmLearner(learner, HELD, SEED)
+    assert first.attempt(400) and first.attempts[-1]["digest"] == first.held_digest()
+    first.learner.learn_turn(first.texts[0], None, feedback=first.labels[0])  # one more teach
+    g = Grower.over_ledger(_ledger(tmp_path / "l.bin"))
+    with pytest.raises(grower.AdmissionRefused, match="changed since its solving attempt"):
+        g.snapshot_off_loop_solve(first, HELD.id)
+    assert not _rows(g.ledger, grower.SOLVE_SNAPSHOT_KIND)

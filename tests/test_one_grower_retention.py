@@ -1127,7 +1127,8 @@ def test_the_driver_writes_a_crashed_row_and_never_runs_that_seed_and_cell_again
     driver, calls, smoke, broken = _driver(), [], [], []
     seeds = list(gc.RETENTION_SEEDS)[:2]
 
-    def run(seed, cell, epochs=None):
+    def run(seed, cell, epochs=None, claimed=False):
+        assert claimed  # 38b: block seeds and the preflight run claimed (snapshot required)
         if seed not in seeds:  # the preflight smoke (plan 8a (i)): outside the block, no row
             assert (seed, cell, epochs) == driver.PREFLIGHT
             smoke.append(1)

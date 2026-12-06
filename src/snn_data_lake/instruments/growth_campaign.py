@@ -564,9 +564,11 @@ class ArmLearner:
             if stop_early and tp.solves_stably(reads):
                 break
         solved = _stable_run(reads)
-        self.attempts.append(
-            {"size": len(self.segment), "epochs": len(reads), "reads": reads, "solved": solved}
-        )
+        record = {"size": len(self.segment), "epochs": len(reads), "reads": reads, "solved": solved}
+        digest = getattr(self, "held_digest", None)  # a fixture subclass may offer none
+        if solved and digest is not None:  # A+B 2026-12-06: the digest at the end of the solving
+            record["digest"] = digest()  # attempt binds an off-loop solve snapshot to that state
+        self.attempts.append(record)
         return solved
 
     def future_solved(self):

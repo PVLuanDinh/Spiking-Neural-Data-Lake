@@ -1462,3 +1462,8 @@ one-problem port rule). So the driver keeps the plan's attempt(400) and writes t
   route and digest; a claimed C1 run takes the snapshot as its baseline). Exposed-seed check: the preflight
   (9950, a, 3 epochs) ran end to end on the claimed path, held_no_snapshot [] (not read; 9950 is exposed).
 If A+B want the loop route instead, the diagnose-first and grow-first differences above need a plan amendment.
+- FOLD (A+B ruled O, 01:11Z; losing = L, the loop route): the solving attempt's record carries the learner's
+  digest at its end (`ArmLearner.attempt`, solved attempts only); `snapshot_off_loop_solve` refuses if the
+  current digest differs, so a teach, read-with-effect or any change between the solve and the snapshot refuses.
+  Red: test_a_teach_between_the_off_loop_solve_and_its_snapshot_is_refused. The driver crash-row red's stub now
+  asserts claimed=True on block seeds and the preflight (it took no `claimed` argument after 330fb664).
