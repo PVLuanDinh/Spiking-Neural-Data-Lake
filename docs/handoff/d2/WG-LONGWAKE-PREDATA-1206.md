@@ -144,3 +144,7 @@ sequential test, because this is a property read.
   - TUNED rates 0.137 to 0.140 at 256 and 0.149 to 0.153 at 2,048.
   - W1 rates 0.145 to 0.149 at 256 and 0.167 to 0.169 at 2,048.
   - Block-14 saturation 0 for every arm. Every probe falls below 1% by tick 4.
+
+**Board line (2026-12-06 03:04Z):** SEEDS.md L108 = 49506-49567 (62 seeds, fresh), PENDING-REVIEW, owner this thread,
+PR 49; board 108 lines, sha256 c3e55ea1a3759c8d3c847163bd96130f65157272120fc5fb08965d4edfc25d02. The reader's ORDER and
+PINNED are filled in their own commit.
