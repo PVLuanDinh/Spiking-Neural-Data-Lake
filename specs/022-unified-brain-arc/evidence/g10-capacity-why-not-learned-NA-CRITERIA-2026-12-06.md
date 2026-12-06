@@ -160,7 +160,7 @@ The learner's own margins (item 5) are reported beside the line, not folded into
 **Owed measured check (A) [O]:** the largest |grown out| across the runs. The baseline rows do not hold output
 weights, so it is taken from the N-A dumps: all 64 TARGETED runs of both seeds are dumped (the 13 no-lift runs
 too, for this number only; they get no certificate read). SHAM's grown outputs are held at zero by construction
-and are not dumped. The earlier G10 testbed runs held no grown units, so there is no grown output to report.
+and are not dumped. The earlier G10 testbed rows (row 3, the PC-A fixtures) did not record output weights. They are not covered here, and that is disclosed in the result.
 The maximum and the per-run values are reported against w_max 4.0. If outputs sit far above w_max, that is a
 line for Luan (via A+B).
 
