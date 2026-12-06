@@ -1614,6 +1614,9 @@ def refuse(what, exc):  # the swallow made loud: a refused restore is seen befor
     raise Refused(f"{what}: {type(exc).__name__}: {exc}") from exc
 
 
+# B8 (2026-12-05): restore became the default for a persisting brain; this frozen arm keeps the mode it
+# froze under (time-cell / coverage restore off). Its write guard holds those two writes.
+os.environ["NORD_TIME_CELLS_RESTORE"] = "0"
 with off, patch.object(B.Brain, "_report_ixn_refusal", staticmethod(refuse)):
     try:
         brain = B.make_brain(seed=100, persist=True)
