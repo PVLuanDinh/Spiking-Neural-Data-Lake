@@ -458,3 +458,21 @@ record what the port lacks for an engine-side version. Nothing built.
 - PORT-ADMIT-SHARED: admission onto a shared population is refused (the owed step already listed); any
   extra-units or growth rung on the port needs it. Also check generated answers against the canonical
   _IXN_INTENTS vocabulary the actors require.
+
+## Owed design row: the certificate reads the code the posed read uses (gate 10), dated 2026-12-06
+
+Owner: this thread (capacity_certificate.py, CanonicalGrowthAdapter, the port's read path). A+B, 01:40Z.
+Finding (code trace at d0b41eac / 9df4b061): CanonicalGrowthAdapter is bound to brain._ixn (growth_loop.py
+`for_brain`) and certifies its keys over the chat context's units (the operated actor's own segment). The posed
+read runs the actor's OWN Part D learner (OwnedPartDReader.learner = cells._learner(...), posed_problem.py ~230,
+over the actor's reservoir fork) with EVERY population unit driving it. So (i) even with ONE actor the certified
+learner is not the taught learner (PC-B unreadable until fixed), and (ii) with other problems' units on the port
+the certificate can certify CAPACITY on the own segment while other units already separate the posed read,
+licensing growth that is not needed (growth cannot be undone; B: a soundness gap).
+Owed (design, not build): certified keys built from the code the posed read actually uses: every unit that
+drives it, read through the actor's own reader, not brain._ixn; or a proof that the two are equal with the
+conditions stated. Gate 10 ("the certificate reads the code the posed read uses") is in the capacity contract's
+section 6 (RSI writes it) and covers BOTH the port screen and the judged multi-problem rung.
+Red: tests/test_certificate_reads_the_posed_code.py, STRICT xfail (structural form: certified learner IS the
+posed reader's learner; certified units ARE the driving units), expires 2026-12-31, then re-panelled. A literal
+key comparison is only writable once both reads share one code space.
