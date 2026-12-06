@@ -19,13 +19,17 @@ The world of a seed is its position on the command line. Deterministic; ASCII-on
 touches no lake.
 """
 
+import collections
 import copy
+import inspect
 import itertools
 import json
 import math
 import pathlib
+import random
 import statistics
 import sys
+import threading
 import weakref
 
 from snn_data_lake.growth.column_batch import K_PRIMARY, batch_size
@@ -47,10 +51,15 @@ GRADIENT_CLAIM = {
         "a sha256 of the testbed learner's weights and line sets (key-sorted JSON); reads state, changes "
         "no weight",
     ),
+    "learner_state": (
+        "NOT_A_RULE",
+        "reads the testbed learner's whole state (every attribute, the stack's rules, the RNG) into plain "
+        "values for the purity digest; changes no weight",
+    ),
     "learning_digest": (
         "NOT_A_RULE",
-        "the purity digest: learner_digest without the encode record (weights, consolidation reference "
-        "weights, held lines, port, mask); reads state, changes no weight",
+        "the purity digest: the learner's whole state minus the encode record (by subtraction); reads "
+        "state, changes no weight",
     ),
     "pr2_clip": (
         "NOT_A_RULE",
@@ -1267,21 +1276,58 @@ def learner_digest(learner):
     return hashlib.sha256(json.dumps(state, sort_keys=True).encode("ascii")).hexdigest()
 
 
-def learning_digest(learner):
-    """The purity digest: learner_digest without the encode record (`_fixture_active`, `_fixture_filler`), which
-    `track_active` rewrites on every encode and no later computation reads (every testbed deposit encodes its
-    own stimulus first). Purity checks use this; the full digest is kept beside it (A+B Dec 6 02:19Z)."""
+_LOCKS = (type(threading.Lock()), type(threading.RLock()))
+
+
+def _plain_state(x):
+    if x is None or type(x) in (bool, int, float, str):
+        return x
+    if isinstance(x, (list, tuple, collections.deque)):
+        return [_plain_state(v) for v in x]
+    if isinstance(x, (set, frozenset)):
+        return sorted((_plain_state(v) for v in x), key=repr)
+    if isinstance(x, dict):
+        return sorted(([_plain_state(k), _plain_state(v)] for k, v in x.items()), key=repr)
+    if isinstance(x, random.Random):
+        return _plain_state(x.getstate())
+    if isinstance(x, _LOCKS):  # a composer's mutex: holds no learned value
+        return "<lock>"
+    if (
+        inspect.isfunction(x) and x.__closure__ is None
+    ):  # code named by a rule spec, no captured state
+        return f"{x.__module__}.{x.__qualname__}"
+    slots = [n for c in type(x).__mro__ for n in getattr(c, "__slots__", ()) if n != "__dict__"]
+    if (hasattr(x, "__dict__") or slots) and not callable(x):
+        fields = dict(vars(x)) if hasattr(x, "__dict__") else {}
+        fields.update({n: getattr(x, n) for n in slots if hasattr(x, n)})
+        return {"__type__": type(x).__qualname__, **{k: _plain_state(v) for k, v in fields.items()}}
+    raise TypeError(
+        f"learner_state cannot read {type(x).__qualname__}"
+    )  # unknown state is never skipped
+
+
+def learner_state(learner):
+    """The testbed learner's whole state (every attribute, the plasticity stack's rules, the RNG), minus only
+    this instrument's own switch closures (`_WRAPPERS`). An unknown value type refuses."""
+    return {k: _plain_state(v) for k, v in vars(learner).items() if k not in _WRAPPERS}
+
+
+def state_digest(state):
     import hashlib
 
-    cons = learner.stack._cons
-    state = {
-        "w": [list(n.w) for n in learner.neurons],
-        "prev": None if cons is None else [list(r) if r is not None else None for r in cons._prev],
-        "held": sorted(getattr(learner, "_fixture_held", ())),
-        "port": learner._g9_context,
-        "mask": learner._g9_neuron_mask,
-    }
-    return hashlib.sha256(json.dumps(state, sort_keys=True).encode("ascii")).hexdigest()
+    text = json.dumps(state, sort_keys=True, allow_nan=True)
+    return hashlib.sha256(text.encode("ascii")).hexdigest()
+
+
+def learning_digest(learner):
+    """The purity digest, by subtraction (A's condition, Dec 6 02:26Z): learner_state minus exactly the
+    encode record (`_fixture_active`, `_fixture_filler`), which `track_active` rewrites on every encode and
+    no later computation reads (every testbed deposit encodes its own stimulus first; staged_sleep_bout
+    deposits without an encode but never runs on the testbed). The full digest is kept beside it."""
+    state = learner_state(learner)
+    for name in ("_fixture_active", "_fixture_filler"):
+        state.pop(name, None)
+    return state_digest(state)
 
 
 def _bare_fork(learner):

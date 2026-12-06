@@ -1256,7 +1256,6 @@ def test_nothing_but_consolidation_own_step_computes_with_its_reference_weights(
         ("g10_shared_weights.py", "put_back"),  # and its inner `kept`: the put-back write
         ("g10_shared_weights.py", "kept"),
         ("g10_shared_weights.py", "learner_digest"),  # read for the digest only
-        ("g10_shared_weights.py", "learning_digest"),  # read for the purity digest only
         ("g10_shared_weights.py", "replay_deposit"),  # the same put-back write on a fork
     }  # _part_state, _cum_arm, _prev_writes reach it by name or via obj (checks only)
 

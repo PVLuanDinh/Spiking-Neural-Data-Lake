@@ -20,6 +20,41 @@ def test_the_purity_digest_ignores_the_encode_record_and_a_read_keeps_it_equal()
     assert sw.learning_digest(learner) != pure  # learning does move it
 
 
+def test_the_purity_digest_is_the_full_state_minus_exactly_the_encode_record():
+    # A's condition (Dec 6 02:26Z): built by subtraction, not by a keep-list
+    learner = sw.build(11, sw.BF_CELL)
+    pid = pg.all_ids("cap4r", 0)[0]
+    learner.route_text(pg.text(pg.items(pid)[0]))
+    state = sw.learner_state(learner)
+    assert "_fixture_active" in state and "_fixture_filler" in state
+    pure = {k: v for k, v in state.items() if k not in ("_fixture_active", "_fixture_filler")}
+    assert sw.learning_digest(learner) == sw.state_digest(pure)
+    assert sw.state_digest(state) != sw.state_digest(pure)
+    assert set(state) - set(pure) == {"_fixture_active", "_fixture_filler"}
+
+
+@pytest.mark.parametrize(
+    "path",
+    [
+        ("stack", "_ei", "_ctrl"),
+        ("stack", "_homeo", "_cell"),
+        ("stack", "_intr", "_ip"),
+        ("stack", "_short", "_syn"),
+        ("stack", "_meta", "_bcm"),
+        ("stack", "_cons", "_cas"),
+    ],
+)
+def test_learnable_state_outside_the_old_keep_list_moves_the_purity_digest(path):
+    learner = sw.build(11, sw.BF_CELL)
+    before = sw.learning_digest(learner)
+    obj = learner
+    for name in path[:-1]:
+        obj = getattr(obj, name)
+    row = getattr(obj, path[-1])
+    row[0] = [x + 1 for x in row[0]] if isinstance(row[0], list) else ("planted", row[0])
+    assert sw.learning_digest(learner) != before
+
+
 def test_pca_a1_full_cover_at_the_margin_with_ratios_and_the_static_read():
     row = sw.pca_a1_row(11, pg.all_ids("cap4", 0)[0])
     assert row["units"] == 4 and row["static"]["solved"] is True
