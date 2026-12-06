@@ -26,6 +26,13 @@ PINNED = {  # runner hashes at the ORDER commit (recurrent_pool = PR 17's, merge
     "recurrent_pool": "7442cd7fec39", "d2_sweep": "245dab3010e8", "e1_run": "5ef8c05c1b73",
     "wg_measure": "71c6e8000749", "wg_curve": "fbedea125684", "wg_wide": "d7f4109b9305",
 }
+#: C+D 00:48Z: the four pre-reboot block files, checked unchanged at read
+ORIGINALS = {
+    49395: "bf45ce7ec969a0fe5ce4db19151bef690535a2c3aeb99c30f0a533e806119182",
+    49396: "91c10a1e1f38390bb54980f54ffa292b18e70389b0c7a8edf86599c802259711",
+    49397: "abb8ae3a7297cb48cd5cf7642a4944445738e32ed18f2a0f5bb5a1eafadf7111",
+    49398: "9b2c2ce36ffe08a66a614b07020d3acbae41835b70eb538e821f7581bb808fd6",
+}
 MULTI_NOTE = "multi read on a pool with ~0.32 of units saturated and ~0.47 silent at TUNED"
 
 
@@ -59,6 +66,11 @@ def load(d):
     crashed = sorted(p.name for p in d.glob("*.part"))
     if crashed:
         raise SystemExit(f"REFUSED: crashed attempts present: {crashed}")
+    import hashlib
+
+    for seed, sha in ORIGINALS.items():
+        if hashlib.sha256((d / f"{seed}.jsonl").read_bytes()).hexdigest() != sha:
+            raise SystemExit(f"REFUSED: pre-reboot file {seed}.jsonl changed")
     rows = [json.loads(x) for f in sorted(d.glob("*.jsonl")) for x in f.read_text().splitlines()]
     keys = [(r["seed"], r["stream"], r.get("arm")) for r in rows]
     if len(keys) != len(set(keys)):
