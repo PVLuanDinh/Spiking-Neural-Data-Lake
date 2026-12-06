@@ -75,7 +75,17 @@ Red for either form: red 9d41aa33 with its xfail marker removed must pass: chat 
 |---|---|
 | SOLVED-SYNC-GATE | DECIDED form B (A+B 00:48Z); design only, not built; the live change is Luan's own yes |
 
-## RETURN-EPISODE-BOUNDARY: return afferents at an episode boundary (DESIGN ROW, text only, 2026-12-06; for A+B; not built)
+## RETURN-EPISODE-BOUNDARY: return afferents at an episode boundary (DECIDED H by A+B 2026-12-06; built e214622a on PR 48)
+
+**Decision (A+B, 2026-12-06): H, with seven conditions.** Built at e214622a, each condition checked:
+1. A judged read (`read_v: 2`) clears the port's pending/pre/post on a copy and restores the port state and clock whole after (`PosedActor._effect`). Test: `test_a_judged_read_leaves_the_port_byte_identical`; control: a pre-H read moves them.
+2. Order-free red plus control: `test_a_judged_read_does_not_depend_on_carried_arrivals` (n=3 units, feed 0.5); cold-after-carry == cold-after-reset; control: pre-H features differ.
+3. Versioned: `read_v: 2` on every judged read the tree sends (Part D episode, `read_held`, growth-loop retention read); a v1 read in the journal replays with its carried semantics (`test_a_pre_h_read_replays_with_its_journaled_carried_semantics`, redo 3).
+4. Stated as intended: a judged read is cold; an actor that is right only with carried arrivals reads unsolved.
+5. Teaching is order-dependent by design; arms share the taught schedule; records say "taught carry by design; judged reads order-free".
+6. Teaching unchanged; C16 stands.
+7. Read-length 2x2 as disclosed (runs on the carry path for teaching).
+Disclosures: no live-door refusal of a v1 read was added (every caller in the tree sends v2; replay must accept v1). The port's `pending` list is never pruned and grows with each taught episode (owed, not in H's scope).
 
 Finding (G3, gate 10 build, PR 23 e1f68dd4): on the posed path the return port's state changes after every taught episode (pending 0 -> 3) and the teach loop sends no reset op, so the return queue carries across episodes. F32 (an event is a function of structure + this event) holds for the POOL only. Pinned today by d2d80eef (`test_pin_return_afferents_carry_across_taught_episodes_today`; control: a reset op clears it).
 
@@ -96,4 +106,4 @@ Scope note until the rule exists: every F32 claim in this thread's records means
 
 | row | status |
 |---|---|
-| RETURN-EPISODE-BOUNDARY | design only; options R/N/C/H; recommendation H; for A+B; no build |
+| RETURN-EPISODE-BOUNDARY | DECIDED H (A+B); built e214622a; battery owes the 9-file sweep re-run in the final battery |
