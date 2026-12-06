@@ -97,8 +97,8 @@ def measure(learner, units, items):
 
 def label(identical, m):
     """Criteria r1, one label per target; no pooled claim."""
-    if m is None:
-        return NOT_READ
+    if m is None or m.get("digest_before") != m.get("digest_after"):
+        return NOT_READ  # no read, or measure() moved the learner's state
     if not identical:
         return NOT_IDENTICAL
     if not m["reader_all_right"] or m["real_witness"] is not None:
@@ -121,8 +121,12 @@ def _recording(snaps, items):
     class LatencyRecorder(base):
         def attempt(self, epochs, *, stop_early=True):
             solved = super().attempt(epochs, stop_early=stop_early)
-            if solved:
-                snaps.append(measure(self.learner, tuple(self.segment), items))
+            if solved:  # A's condition: the full-state digest right before and after measure()
+                before = sw.state_digest(sw.learner_state(self.learner))
+                m = measure(self.learner, tuple(self.segment), items)
+                m["digest_before"] = before
+                m["digest_after"] = sw.state_digest(sw.learner_state(self.learner))
+                snaps.append(m)
             return solved
 
     sw._arm_recorder = lambda: LatencyRecorder
@@ -189,6 +193,7 @@ def selfcheck():
         "units_unequal_latency": 1,
     }
     assert label(True, ok) == SEPARATES
+    assert label(True, {**ok, "digest_before": "a", "digest_after": "b"}) == NOT_READ
     assert label(False, ok) == NOT_IDENTICAL and label(True, None) == NOT_READ
     assert label(True, {**ok, "real_witness": 4}) == FAULT
     assert label(True, {**ok, "reader_all_right": False}) == FAULT

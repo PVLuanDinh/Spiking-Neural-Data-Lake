@@ -88,7 +88,7 @@ def test_the_runner_refuses_an_existing_rows_file(tmp_path):
 
 def test_measure_leaves_the_learner_state_digest_unchanged():
     """The seed-11 smoke never solves, so the replay above never calls `measure` mid-run; this pins
-    that `measure` changes nothing on the learner (full state digest: every attribute, stack, RNG)."""
+    that `measure` changes nothing on the learner (full state digest: attributes, stack, RNG)."""
     from snn_data_lake.growth.capacity_certificate import _detached_copy
     from snn_data_lake.readout.posed_problem import units_from_rows
 
@@ -100,3 +100,10 @@ def test_measure_leaves_the_learner_state_digest_unchanged():
     before = sw.state_digest(sw.learner_state(learner))
     ll.measure(learner, seg, items)
     assert sw.state_digest(sw.learner_state(learner)) == before
+
+
+def test_a_read_whose_digest_moved_around_measure_reads_not_read():
+    ok = {"reader_all_right": True, "real_witness": None, "flat_witness": 4,
+          "units_unequal_latency": 1, "digest_before": "x", "digest_after": "x"}  # fmt: skip
+    assert ll.label(True, ok) == ll.SEPARATES
+    assert ll.label(True, {**ok, "digest_after": "y"}) == ll.NOT_READ
