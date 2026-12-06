@@ -16,7 +16,7 @@ import pytest
 
 torch = pytest.importorskip("torch")
 
-from test_candidate_lifecycle import ONLINE, STREAM, TRAJ  # noqa: E402
+from test_candidate_lifecycle import ONLINE, STREAM, _stream, current  # noqa: E402
 
 from snn_data_lake.growth import candidate_lifecycle  # noqa: E402
 from snn_data_lake.growth.grower import Grower, PerceptProblem  # noqa: E402
@@ -43,16 +43,34 @@ def _drive(seed, ticks):
     return g
 
 
+# DATED 2026-12-06 (pin rule; coordinator relay 09:21Z): the identity claim is RELATIVE -- the
+# grower's engine equals the bare engine on this machine, byte for byte (no pin). The platform-keyed
+# current pins (test_candidate_lifecycle.PINS, Windows recorded at d07ff07b) are the tripwire.
+
+
+def _seen(eng, *, online=False):
+    if online:
+        return (growth_fingerprint(eng), _traj(eng), int(eng.grown_units))
+    return (growth_fingerprint(eng), int(eng.grown_units), _traj(eng))
+
+
 @pytest.mark.parametrize("seed,ticks", sorted(STREAM))
 def test_percept_via_grower_is_byte_identical(seed, ticks):
     eng = _drive(seed, ticks).percept.engine
-    assert (growth_fingerprint(eng), int(eng.grown_units)) == STREAM[(seed, ticks)]
-    assert _traj(eng) == TRAJ[(seed, ticks)]
+    assert _seen(eng) == _seen(_stream(seed, ticks))  # relative: grower == bare engine
+    assert (growth_fingerprint(eng), int(eng.grown_units)) == current("STREAM", (seed, ticks))
+    assert _traj(eng) == current("TRAJ", (seed, ticks))
 
 
 @pytest.mark.parametrize("seed,name", sorted(ONLINE))
 def test_online_engines_via_grower_are_byte_identical(seed, name):
-    from snn_data_lake.readout.online_readout import ClosingGate, OnlineReadout, _chain, _feed
+    from snn_data_lake.readout.online_readout import (
+        ClosingGate,
+        OnlineReadout,
+        _chain,
+        _feed,
+        _run,
+    )
 
     torch.set_num_threads(1)
     readout = None if name == "batch" else OnlineReadout("delta")
@@ -66,7 +84,9 @@ def test_online_engines_via_grower_are_byte_identical(seed, name):
     )
     _feed(g, _chain(seed, 600, flip_every=100))
     eng = g.percept.engine
-    assert (growth_fingerprint(eng), _traj(eng), int(eng.grown_units)) == ONLINE[(seed, name)]
+    bare = _run(seed, readout and OnlineReadout("delta"), gate and ClosingGate(3))
+    assert _seen(eng, online=True) == _seen(bare, online=True)  # relative: grower == bare engine
+    assert _seen(eng, online=True) == current("ONLINE", (seed, name))
 
 
 _ROOT = Path(__file__).resolve().parents[1]
@@ -209,6 +229,12 @@ _RECLASSIFIED_REACHABLE_TO_EXEMPT = {
         "Brain.state imports; the probe (reachable at T0 only through that one Brain.state "
         "import) has no live importer left and takes a permanent EXEMPT row again (its "
         "pre-2026-09-16 state)"
+    ),
+    "hodgkin_huxley": (
+        "Phase B zoo retirement 9afeab67 (2026-12-05, C+D confirmed): the zoo HH cell and 'hh' "
+        "kind are retired, so neuron_zoo no longer imports growth.hodgkin_huxley; the module stays "
+        "as the D4 section 3 equation owner under a permanent EXEMPT row (declared here 2026-12-06, "
+        "G3 thread, after Luan's Windows run at d07ff07b read the same drift as the cloud)"
     ),
 }
 
@@ -366,7 +392,7 @@ def test_reversed_admission_tie_break_changes_grower_fingerprint(monkeypatch):
     changed = [
         s
         for s in (9000, 9001, 9002, 9003)
-        if growth_fingerprint(_drive(s, 200).percept.engine) != STREAM[(s, 200)][0]
+        if growth_fingerprint(_drive(s, 200).percept.engine) != current("STREAM", (s, 200))[0]
     ]
     assert changed, "the Grower's fingerprint did not move: admission is severed from the wrapper"
 

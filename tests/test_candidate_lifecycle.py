@@ -57,6 +57,93 @@ ONLINE = {
 }
 
 
+# ---- CURRENT values, platform-keyed (pin rule A+B 2026-12-06 05:34Z; trace_compare.keyed_pin) ----
+#: DATED 2026-12-06 (G3 thread, coordinator relay 09:21Z): c2418a74 (Dec 5, pre-registered row in
+#: one-grower-t2t3-admission-1205.md section 10) seeds each refit from (seed, batch id), so every
+#: fingerprint above moved on every platform. STREAM/TRAJ/ONLINE above stay as the T0-era values
+#: (test_g3_t0_baseline reads them against the committed T0 capture). The byte checks read the
+#: CURRENT values below, keyed by platform; an unknown platform FAILS. Luan's Windows values were
+#: recorded at PR 23 d07ff07b (via test_grower; the grower equals the bare engine, red there). The
+#: Windows percept TRAJ crcs were not recorded in that run: None = OWED, the percept test fails on
+#: that key until they are. Cloud vs Windows: 9 of 14 equal byte for byte; 5 differ (online
+#: delta_open both seeds, units 17/17 and 9 vs 7; percept 9001-200, 9001-600, 9002-600, same
+#: unit counts) -- one discrete difference (online[1-delta_open] grows 9 units in the cloud, 7 on
+#: Windows), logged as a finding, not absorbed.
+PINS = {
+    "linux|native:62bb43d42ca5|blas:scipy-openblas 0.3.34.237.2": {  # the cloud key
+        "STREAM": {
+            (9000, 200): (2647078652, 8),
+            (9001, 200): (748303762, 7),
+            (9002, 200): (3759730843, 6),
+            (9003, 200): (525000786, 11),
+            (9000, 600): (3408119749, 9),
+            (9001, 600): (3232516902, 27),
+            (9002, 600): (3377050851, 15),
+            (9003, 600): (3167386808, 16),
+        },
+        "TRAJ": {
+            (9000, 200): 1699190663,
+            (9001, 200): 1444025254,
+            (9002, 200): 2570918495,
+            (9003, 200): 1924700082,
+            (9000, 600): 3162456430,
+            (9001, 600): 3046577986,
+            (9002, 600): 1507639975,
+            (9003, 600): 2602925067,
+        },
+        "ONLINE": {
+            (0, "batch"): (2142187969, 194717182, 8),
+            (0, "delta"): (2784182820, 194717182, 8),
+            (0, "delta_open"): (1132884097, 3480783779, 17),
+            (1, "batch"): (2318397456, 1539135215, 5),
+            (1, "delta"): (2144688902, 1539135215, 5),
+            (1, "delta_open"): (2408934116, 465059484, 9),
+        },
+    },
+    # Luan's Windows machine (the authority), recorded 2026-12-06 at PR 23 d07ff07b, .venv-lake:
+    # CPython 3.14.6 free-threading, torch 2.11.0+cu128, NORD_GPU unset
+    "win32|native:918dabe93a8c|blas:scipy-openblas 0.3.33.112.0": {
+        "STREAM": {
+            (9000, 200): (2647078652, 8),
+            (9001, 200): (639256720, 7),
+            (9002, 200): (3759730843, 6),
+            (9003, 200): (525000786, 11),
+            (9000, 600): (3408119749, 9),
+            (9001, 600): (3723593058, 27),
+            (9002, 600): (1725628646, 15),
+            (9003, 600): (3167386808, 16),
+        },
+        "TRAJ": {
+            (9000, 200): None,  # OWED
+            (9001, 200): None,  # OWED
+            (9002, 200): None,  # OWED
+            (9003, 200): None,  # OWED
+            (9000, 600): None,  # OWED
+            (9001, 600): None,  # OWED
+            (9002, 600): None,  # OWED
+            (9003, 600): None,  # OWED
+        },
+        "ONLINE": {
+            (0, "batch"): (2142187969, 194717182, 8),
+            (0, "delta"): (2784182820, 194717182, 8),
+            (0, "delta_open"): (3470924365, 644815502, 17),
+            (1, "batch"): (2318397456, 1539135215, 5),
+            (1, "delta"): (2144688902, 1539135215, 5),
+            (1, "delta_open"): (1276860410, 124821380, 7),
+        },
+    },
+}
+
+
+def current(table, key):
+    """The current pin `table`[`key`] for this platform (unknown platform or OWED value fails)."""
+    from trace_compare import keyed_pin
+
+    value = keyed_pin(PINS, table)[key]
+    assert value is not None, f"{table}{key}: this platform's value is OWED (not recorded yet)"
+    return value
+
+
 def _traj(engine):
     return zlib.crc32(json.dumps(engine.trajectory, default=str).encode())
 
@@ -71,8 +158,8 @@ def _stream(seed, ticks):
 @pytest.mark.parametrize("seed,ticks", sorted(STREAM))
 def test_percept_consumer_is_byte_identical(seed, ticks):
     eng = _stream(seed, ticks)
-    assert (growth_fingerprint(eng), int(eng.grown_units)) == STREAM[(seed, ticks)]
-    assert _traj(eng) == TRAJ[(seed, ticks)]
+    assert (growth_fingerprint(eng), int(eng.grown_units)) == current("STREAM", (seed, ticks))
+    assert _traj(eng) == current("TRAJ", (seed, ticks))
 
 
 @pytest.mark.parametrize("seed,name", sorted(ONLINE))
@@ -83,7 +170,9 @@ def test_online_readout_engines_are_byte_identical(seed, name):
     readout = None if name == "batch" else OnlineReadout("delta")
     gate = None if name == "delta_open" else ClosingGate(3)
     eng = _run(seed, readout, gate)
-    assert (growth_fingerprint(eng), _traj(eng), int(eng.grown_units)) == ONLINE[(seed, name)]
+    assert (growth_fingerprint(eng), _traj(eng), int(eng.grown_units)) == current(
+        "ONLINE", (seed, name)
+    )
 
 
 def test_reversed_admission_tie_break_changes_the_fingerprint(monkeypatch):
@@ -98,7 +187,7 @@ def test_reversed_admission_tie_break_changes_the_fingerprint(monkeypatch):
     changed = [
         s
         for s in (9000, 9001, 9002, 9003)
-        if growth_fingerprint(_stream(s, 200)) != STREAM[(s, 200)][0]
+        if growth_fingerprint(_stream(s, 200)) != current("STREAM", (s, 200))[0]
     ]
     assert changed, "reversing the tie-break changed no fingerprint: the equivalence check is blind"
 
