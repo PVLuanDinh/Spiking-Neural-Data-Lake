@@ -64,7 +64,8 @@ Per sitting, for an arm X (carried) against the fresh twin:
 - fresh check (author's reading of "no fresh-arm speed-up of the same size", for A+B to confirm): the share
   by which X cuts the fresh twin's cost, (fresh FULL - fresh X) / fresh FULL, is below half the share by which
   it cuts the carried cost, (carried FULL - carried X) / carried FULL. Otherwise X is a general speed-up, not
-  a carried-specific one, and the sitting does not count.
+  a carried-specific one, and the sitting does not count. An arm that slows the fresh twin (negative fresh
+  cut) counts as specific (A+B, confirmed with this reading).
 - zero-lost rule: lost_end = 0 and worst-epoch loss = 0, on EVERY one of the 24 sittings.
 
 Arm levels:
@@ -121,3 +122,16 @@ unmoved" check for consolidation therefore leaves `_prev` out, and each row coun
 (`cons_prev_writes`). Every other field of the off part must be unchanged. State digests are content-only
 (object identity and lock handles are not compared). The build's red runs the already-exposed sitting (seed
 7, position 1) for three arms; only check fields were printed.
+
+## Folds before the run (A+B, confirmed for run)
+
+Reds added (PR 44 c88cb4b8): (1) slowing the fresh twin counts as specific; (2) static: the only sites touching
+a Benna-Fusi cascade's `_prev` are consolidation's own (`consolidate` computes with it; `__init__`, `_ensure`,
+`relax`, `adopt_structural` set it) and the testbed's put-back write and digest/check reads; (3) with cons
+off, consolidation's step count over the sitting is 0, and start weights plus the recorded deposit changes
+give the end weights (1e-12); (4) ei.reset changes only the E/I controller's state fields `_ctrl` and `_t`,
+and leaves every weight and every other part's state identical.
+
+Lead for the note, deciding nothing (A): in FULL, put-back's write into `cons._prev` makes consolidation see
+each put-back restore as its new baseline, so it is told that put-back's undoing is not a change. That may
+be intended or a fixture artefact; any row 2 that touches consolidation names it.
