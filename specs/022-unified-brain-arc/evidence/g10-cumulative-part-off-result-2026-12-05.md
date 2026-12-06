@@ -42,13 +42,13 @@ cons.off 20, ei+cons.off 20, all3.off 16 against fresh 12. The verdict is the sa
 
 ## Reported beside, deciding nothing
 
-- ei.reset and ei.off give the same carried cost on 21 of 24 sittings, within one epoch on the rest. They
+- ei.reset and ei.off give the same carried cost on 20 of 24 sittings, within one epoch (4 presentations) on the rest. They
   roughly halve the carried cost (for example 64 -> 40, 96 -> 48). So the E/I trim's carried-specific effect
   is the controller state built over the earlier problems: resetting that state does what switching the
   part off does. This bears on A's lead. In every fresh twin ei.reset = ei.off = FULL (the trim never fires
   on a fresh learner).
 - The joint ei+cons.off brings carried cost to 20-24 against fresh 4-12. That is 1.7-6x fresh, and within
-  2x fresh on 8 of 24 sittings. The excess over fresh is cut by 70-88% on most sittings. The distance half
+  2x fresh on 8 of 24 sittings. The excess over fresh is cut by 40-86% (median about 0.73). The distance half
   remains (the step look's signed sentence).
 - all3.off fails the fresh check more often, because the short-term gain also speeds the fresh twin (fresh
   12 -> 8 on several sittings). That makes it a general, not carried-specific, effect.
