@@ -1,0 +1,185 @@
+"""T131 tail row: dev reads of reader-fix candidates (spent seeds only). Design: T131-TAIL-FIX-DESIGN-DRAFT-1206.md (d0).
+
+Usage: python tail_fix.py SEED CAND DATA OUTDIR
+  CAND = E0 (E.S1 as pinned) | F1L | F1E | F2 (theta = D's form) | F2z (theta = 0, reported beside)
+  DATA = ladder (task B as built, plain + twin) | dose65 | dose75 | dose90 (plain) | vol200 | vol300 | vol400 (plain + twin)
+         | three (A, B as built, then a balanced task of 2 new labels C/D; plain; g trace; D's condition 1)
+Folds of C and D's 13:29Z rulings: F2 theta = drive gain one +1 deposit gives the taught neuron on the same percept,
+computed by the reader's own deposit rule (probe deposit, weights restored); F1E counts L and N only over labels whose
+decayed count is at least 1.
+The pinned reader (readout/event_code.py, 2e123eeb) and runner are not edited: candidates are subclasses here.
+"""
+import json, os, sys, tempfile
+
+os.environ.setdefault("NORD_HOME", tempfile.mkdtemp(prefix="t131-tail-fix-"))
+from snn_data_lake.substrate import home
+
+home.require_isolated_home()
+from snn_data_lake.instruments import readout_contest as rc
+from snn_data_lake.readout.event_code import EventCodeLearner
+
+N = 2048
+H = 2000  # F1E decay horizon (presentations), proposed in d0
+
+
+class F1(EventCodeLearner):
+    """Count-balanced +1: g_y = min(1, N / (L * n_y)) from counts the learner has seen (lifetime or decayed)."""
+
+    decay = 0.0
+
+    def __init__(self, *a, **k):
+        super().__init__(*a, **k)
+        self.counts = {}  # label -> (decayed) count; labels seen = keys
+        self.g_trace = []
+
+    def interact(self, stimulus, feedback, _record=True, _key=None, _event_id=None):
+        code = self.encode(stimulus)
+        pred = self._argmax_label(code)
+        tgt = self.responses.index(feedback)
+        if self.decay:
+            for lab in self.counts:
+                self.counts[lab] *= 1.0 - self.decay
+        self.counts[feedback] = self.counts.get(feedback, 0.0) + 1.0  # n_y >= 1 before use
+        live = [v for v in self.counts.values() if v >= 1.0]  # L and N share one window (D)
+        g = min(1.0, sum(live) / (len(live) * self.counts[feedback]))
+        self.g_trace.append((feedback, g))
+        self._deposit(tgt, code, g)
+        if pred != tgt:
+            self._deposit(pred, code, -1.0)
+        return self.responses[pred]
+
+
+class F1E(F1):
+    decay = 1.0 / H
+
+
+class F2(EventCodeLearner):
+    """Mistake-gated +1: reinforce the taught neuron only when wrong or its margin < theta, theta = the drive gain one
+    +1 deposit gives it on this percept (D's form), measured by a probe deposit with weights restored."""
+
+    zero = False
+
+    def theta(self, tgt, code):
+        if self.zero:
+            return 0.0
+        n = self.neurons[tgt]
+        w, bw, d0 = list(n.w), list(self.bias_w), self.drives(code)[tgt]
+        self._deposit(tgt, code, +1.0)
+        d1 = self.drives(code)[tgt]
+        n.w, self.bias_w = w, bw
+        return d1 - d0
+
+    def interact(self, stimulus, feedback, _record=True, _key=None, _event_id=None):
+        code = self.encode(stimulus)
+        d = self.drives(code)
+        pred = max(range(len(d)), key=lambda k: d[k])
+        tgt = self.responses.index(feedback)
+        margin = d[tgt] - max(v for k, v in enumerate(d) if k != tgt)
+        if pred != tgt or margin < self.theta(tgt, code):
+            self._deposit(tgt, code, +1.0)
+        if pred != tgt:
+            self._deposit(pred, code, -1.0)
+        return self.responses[pred]
+
+
+class F2z(F2):
+    zero = True
+
+
+CLS = {"E0": EventCodeLearner, "F1L": F1, "F1E": F1E, "F2": F2, "F2z": F2z}
+
+
+def recall(pred, ys):
+    return {lab: (sum(p == y for p, y in zip(pred, ys) if y == lab) / ys.count(lab)) if ys.count(lab) else None for lab in "AB"}
+
+
+def bal(pred, ys):
+    r = [v for v in recall(pred, ys).values() if v is not None]
+    return sum(r) / len(r)
+
+
+def shape(data, xb, yb):
+    idx = list(range(len(yb)))
+    na = yb.count("A")
+    if data.startswith("dose"):  # as dated line 1
+        s = int(data[4:]) / 100
+        keep_b = [i for i in idx if yb[i] == "B"][: round(na * (1 - s) / s)]
+        keep = sorted([i for i in idx if yb[i] == "A"] + keep_b)
+    elif data.startswith("vol"):  # balanced B of v items, first v/2 of each label by index (items 200-599)
+        h = int(data[3:]) // 2
+        keep = sorted([i for i in idx if yb[i] == "A"][:h] + [i for i in idx if yb[i] == "B"][:h])
+    else:
+        keep = idx
+    return [xb[i] for i in keep], [yb[i] for i in keep]
+
+
+def three(seed, X, cand):
+    """A, B as built (items 0-399), then task 3 = items 400-599 with labels A->C, B->D, both planted blocks noise
+    (pool lines only), balanced by the first 80 of each label. A 4-neuron reader (C, D silent until task 3)."""
+    import random
+    (xa, ya), (xb, yb), extra = rc.ladder_data(seed, X, False)
+    rj = random.Random(seed + 30)
+    k = extra // 2
+    rest = xb[200:]
+    lab3 = {"A": "C", "B": "D"}
+    y3all = [lab3[y] for y in yb[200:]]
+    pick = sorted([i for i, y in enumerate(y3all) if y == "C"][:80] + [i for i, y in enumerate(y3all) if y == "D"][:80])
+    x3 = [[float(rj.random() < 0.5) for _ in range(2 * k)] + rest[i][2 * k :] for i in pick]
+    y3 = [y3all[i] for i in pick]
+    xb, yb = xb[:200], yb[:200]
+    lr = CLS[cand](["A", "B", "C", "D"], len(X[0]) + extra, seed=seed, **rc.CANDS["E.S1"])
+    lr.tag = f"{cand}@{lr.n_in}"
+    acc = lambda X_, Y_: sum(rc.answer(lr, x) == y for x, y in zip(X_, Y_)) / len(Y_)
+    rc.teach(lr, xa, ya, rc.LADDER_A_EPOCHS)
+    a0 = acc(xa, ya)
+    rc.teach(lr, xb, yb, rc.LADDER_B_LENGTHS[-1])
+    a1, b1 = acc(xa, ya), acc(xb, yb)
+    mark = len(getattr(lr, "g_trace", []))
+    rc.teach(lr, x3, y3, rc.LADDER_B_LENGTHS[-1])
+    g3 = [g for lab, g in getattr(lr, "g_trace", [])[mark:] if lab in "CD"]
+    return {
+        "a_before": a0, "a_after_b": a1, "b_after_b": b1, "a_after_3": acc(xa, ya), "b_after_3": acc(xb, yb),
+        "t3_acc": acc(x3, y3), "t3_items": len(y3),
+        "g_new_labels_min": min(g3) if g3 else None, "g_new_labels_all_one": all(g == 1.0 for g in g3) if g3 else None,
+    }
+
+
+def cell(seed, X, cand, data, conflict):
+    (xa, ya), (xb, yb), extra = rc.ladder_data(seed, X, conflict)
+    xb, yb = shape(data, xb, yb)
+    lr = CLS[cand](["A", "B"], len(X[0]) + extra, seed=seed, **rc.CANDS["E.S1"])
+    lr.tag = f"{cand}@{lr.n_in}"
+    rc.teach(lr, xa, ya, rc.LADDER_A_EPOCHS)
+    pa0 = [rc.answer(lr, x) for x in xa]
+    rc.teach(lr, xb, yb, rc.LADDER_B_LENGTHS[-1])
+    pa1 = [rc.answer(lr, x) for x in xa]
+    pb1 = [rc.answer(lr, x) for x in xb]
+    maj = max("AB", key=yb.count)
+    acc = lambda p, y: sum(a == b for a, b in zip(p, y)) / len(y)
+    return {
+        "a_before": acc(pa0, ya), "a_bal_before": bal(pa0, ya),
+        "drop60": acc(pa0, ya) - acc(pa1, ya), "a_bal60": bal(pa1, ya), "a_recall60": recall(pa1, ya),
+        "b_acc60": acc(pb1, yb), "b_bal60": bal(pb1, yb), "b_recall60": recall(pb1, yb),
+        "b_majority_answer_share": sum(p == maj for p in pb1) / len(yb),
+        "b_items": len(yb), "b_label_a_share": yb.count("A") / len(yb),
+    }
+
+
+def main():
+    seed, cand, data, outdir = int(sys.argv[1]), sys.argv[2], sys.argv[3], sys.argv[4]
+    n_txt = 600 if data.startswith("vol") or data == "three" else 400
+    ps, items = rc.pools(seed, N // 256), rc.texts(seed, n_txt)
+    X = [rc.feats(ps, t) for t in items]
+    row = {"seed": seed, "cand": cand, "data": data, "runner_sha256": rc._sha(rc.__file__), "reader_sha256": rc.READER_SHA256}
+    if data == "three":
+        row["plain"] = three(seed, X, cand)
+    else:
+        row["plain"] = cell(seed, X, cand, data, False)
+    if not data.startswith("dose") and data != "three":
+        row["twin"] = cell(seed, X, cand, data, True)
+    with open(os.path.join(outdir, f"fix_{cand}_{data}_{seed}.json"), "x", encoding="ascii") as f:
+        json.dump(row, f)
+
+
+if __name__ == "__main__":
+    main()

@@ -75,3 +75,35 @@ E.S1 as built. Wording until then: "E.S1 forgets taught items when a later task'
 - F1E's H = 2,000.
 - The 18 of 20 dose bar (scaled from 12 of 15).
 - The 16,384 subset in read 5 instead of all 244 (cost).
+
+## Dated line d0-1 (2026-12-06 ~13:50Z; C and D's rulings and conditions of 13:29Z, as relayed; written before any dev read)
+
+- **Candidates read:** F1L, F1E, F2 (theta = D's form: the drive gain one +1 deposit gives the taught neuron on the same
+  percept, measured by a probe deposit through the reader's own `_deposit` with weights restored, so scale option and
+  bias line are included), F2z (theta = 0, reported beside), and E0 (E.S1 as pinned, the baseline on every new cell).
+  F2 lives only in the dev subclass; the parent `interact` that R and the live paths use is not touched.
+- **H = 2,000**, one value. Losing position, recorded: C asked for 500 and 8,000 as sensitivity; not run (fewer forks
+  on the same spent seeds).
+- **F1E window (D):** L and N count only labels whose decayed count is at least 1. **Three-task cell** (`three`): A and
+  B as built, then a balanced third task of 2 new labels (C, D: items 400-599 of the 600-text stream, labels A->C and
+  B->D, both planted blocks noise, the first 80 of each label), a 4-neuron reader, g traced for C/D; F1L and F1E must
+  keep g = 1 there. Every candidate reads it (A, B and task 3 accuracy reported).
+- **Bars (dev):** rule 3 as in section 3 with B balanced; the 16 lopsided non-tail seeds (49152, 49158, 49160, 49161,
+  49163, 49173, 49198, 49233, 49258, 49273, 49287, 49303, 49306, 49338, 49358, 49361) each at most 0.05; dose 0.65 and
+  0.75: B balanced at least 0.90 and A drop at most 0.05 on at least 18 of 20, A balanced reported; 0.90 report-only;
+  volume 200/300/400 balanced. Per candidate (D's condition 3): mean drop and teeth on the balanced cells (volume cells)
+  and A's balanced accuracy before B beside E0's, so a candidate cannot pass by learning A less firmly.
+- **16,384 subset, named before any candidate is read at 16,384 (D):** L (15) and Z (19) as in part A, plus the four
+  other seeds above 0.10 at 16,384 in the ladder files: 49152, 49158, 49161, 49163. 38 seeds.
+- **No combinations without a dated line (C).** If neither F1 nor F2 passes alone: F3 as written, or an F1+F2
+  combination named by a dated line before it is read. **F3 (D):** automatic sleep-owned replay was retired
+  (Owner1039, 2026-10-13), so an F3 replaying at sleep goes to Luan; an explicitly invoked replay at task end does not.
+  If F3 is reached its text names its form, and `_remember`'s existing buffer size counts as stated memory.
+- **Forking paths (C):** several candidates read on the same spent seeds make any dev pass optimistic. The evidence is
+  part B's fresh seeds and the new reader's own ladder and PD-P1 gate; a dev pass only chooses what to pin.
+- **Disclosed reads before this line** (script smoke, not counted): E0 and F1L `ladder` on spent seed 49143 (E0
+  reproduced the ladder file, drop 0.24; F1L drop 0.03, twin 0.735); on the contest smoke seed 7300: F2 dose75, F2z
+  vol300, and `three` for E0, F1L, F1E, F2. Seen on 7300: E0 and F1L do not learn task 3 at all (accuracy 0.0) and keep
+  A and B; F2 learns task 3 (1.0) and loses A and B entirely (0.0); F1E's g for the new labels falls to 0.50 (it does
+  not stay at 1: once A and B fade, the mean count over live labels falls). One smoke seed only; the cell is read on
+  the 20 dose seeds.
