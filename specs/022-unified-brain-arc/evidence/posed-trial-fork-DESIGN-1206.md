@@ -313,3 +313,16 @@ append and goes through the door's append path (as section 3.6 states); Q4 no do
   dated `method_dormancy_gate` exemption that retires when the grower hooks call it; the alternative is
   that both halves land in one merge. **For A and B to pick.** I have no preference, provided PR 23
   merges PR 48's half before any of my reds are read.
+
+## 10. A+B on the door half and dormancy (relay 04:14Z)
+
+- The steps 6-8 owner's six changes and the split are ACCEPTED by both. The owner is cleared to start the
+  door half on PR 48.
+- **Dormancy DECIDED M** (tie rule; A: M, B: E). There is no dormancy exemption for `_g9_trial_apply`.
+  Both halves land in ONE merge, and the door reds run on PR 48 meanwhile as plain tests.
+- The bracket span holding `_r2_lock` from open to swap meets the slice-exclusivity change for the
+  bracket. The tag stays.
+- **Scale row addition (A):** the chat wait during the second teaching pass, which runs under the lock,
+  is a cost named in the scale row and measured with the 256 / 2,048-line timings.
+- The t6-fold commit-order amendment is appended to one-grower-t6-fold-1205.md in this commit, ahead of
+  the build (A+B: mine to write).

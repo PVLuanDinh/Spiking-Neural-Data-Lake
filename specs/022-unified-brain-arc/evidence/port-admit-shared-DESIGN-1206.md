@@ -1,6 +1,6 @@
 # DESIGN r0: admission onto a shared population (PORT-ADMIT-SHARED, gate 9 of the posed retention block)
 
-**Status: r0, 2026-12-06, DESIGN TEXT ONLY. Nothing is built. It waits on the posed trial fork
+**Status: r1, 2026-12-06, DESIGN TEXT ONLY. Nothing is built. r1 folds A and B's round 1 on r0 (bec2981b, relay 04:13Z: both CONFIRM FOR BUILD after the fork, leans on Q1-Q3 taken; section 8). The steps 6-8 answer on section 6 is still awaited. It waits on the posed trial fork
 (posed-trial-fork-DESIGN-1206.md) and is built after it: every shared admit runs inside a trial and is
 installed only by the fork's commit, never directly (A+B order, relay 04:07Z). Nothing runs on a live
 home; the first Brain use of the port, and turning `multi_problem_port` on for any home, stay Luan's own
@@ -34,12 +34,16 @@ return port (`ReturnLearned`: rows and weights) lives in the population. `pendin
 the clock are each actor's own episode view (`actor.port`). An arrival is appended to the view of the
 actor whose event emitted it, and a read sums only that view's `pending`.
 
-So the spacing premise holds per actor view, unchanged, and the bound stays per-actor. Red
+So the spacing premise holds per actor view, unchanged, and the bound stays per-actor (Q1, decided). Red
 **R-INTERLEAVED**:
 - Teach two actors on one population in strict alternation, one event each, 64 events.
 - Every arrival in each actor's `pending` comes from that actor's own events.
 - Successive arrivals per row per actor are at least 1.0 apart.
 - Control: a planted shared `pending` (both views pointing at one list) fails the spacing check.
+
+**Beside the bound (A):** "weights at admission" goes stale once neighbours teach. That affects warm reads
+only, which are out of scope. The line "re-check or cap weights before warm reads" is BINDING on a shared
+population.
 
 What interleaving DOES change: the shared WEIGHTS. A row onto a held problem's unit can learn under
 another actor's teaching. That affects only reads with carried arrivals, and judged reads are cold
@@ -59,7 +63,18 @@ the warm-fire fixture report.
 3. **Who may admit.** An unsolved problem bound on the population. A solved problem admits nothing (as
    today), and an admit while any actor is refused is refused (as a bind waits while refused).
 4. **New ids** are greater than every held id (2d-i P5). Views grow, and guard 2 runs on the prefix.
-5. **Retire of a shared unit**: unchanged (2d-ii, a binding read over every solved actor).
+5. **Retire of a shared unit: EXTENDED (A+B asked for a citation or an extension).** As built, the 2d-ii
+   transaction judges by a zero-loss held read over every solved actor (R-RETIRE-SHARED,
+   tests/test_multi_problem_port_2dii.py:43 and :78). It does NOT refuse a unit merely because it is in a
+   solved actor's freeze set: no `frozen_by` check exists in `retire_posed_unit`. Extension, built with
+   this design:
+   - on a shared population, a retire of any unit in ANY solved actor's `frozen_by` list is refused by
+     name before the judged read;
+   - the freeze set is what that actor solved with, and taught items alone do not cover what else it
+     reads.
+
+   Red R-RETIRE-FROZEN: a frozen unit whose removal reads zero loss on every held item is still refused;
+   an unfrozen shared unit with zero loss retires as today. Single-actor homes are unchanged.
 
 ## 4. The admission path (inside the trial, through the fork's commit)
 
@@ -87,6 +102,29 @@ the warm-fire fixture report.
    carrier stays valid, the next reads equal a fresh read with the new units, and it is counted in
    `mid_episode_binds`' sibling list `mid_episode_admits`.
 
+## 4a. Why a solved actor's held answer is safe on cold reads (four things together; B)
+
+Held silence alone is not the argument. These four hold together:
+1. **A cold read starts from empty arrivals.** Under H a judged read clears `pending`, `pre` and `post`.
+   `context()` puts port weights into the drive ONLY through `pending` (A), so the shared return-port
+   weights never enter a cold read.
+2. **The freeze set** recorded at solve blocks deposits on every unit the actor's held reads use
+   (`frozen_by`; deposits honour it, 2b and 2d-i).
+3. **The actor's reader learner is its own.** Only its own teach events change it, and the trial slice's
+   exclusivity keeps every other writer off it.
+4. **A grown unit's `w_in` and threshold are frozen at admission.** `GrownUnit`: only `out` learns after
+   admission. So a unit silent on the held texts at admission stays silent: no crossing means no output
+   on those texts, whatever its `out` learns.
+
+Reds:
+- **R-SHARED-COLD / R-SHARED-HELD (union):** actor B's teaching and B's admissions, alternating, run
+  until the shared port weights move.
+  - After every op, solved actor A's cold held reads, its `posed_keys` keys and its `held_digest` are
+    byte-identical.
+  - Control: the shared weights really moved.
+- **R-NEIGHBOUR-UNTOUCHED:** B's teach op leaves A's reader learner snapshot, A's feed and A's episode
+  view unchanged.
+
 ## 5. Per-unsolved-actor fire counts go live (durable)
 
 Today `admit_fires_on_unsolved_session_only` is a session-only dict. Under this design the bracket's
@@ -112,13 +150,17 @@ without `_session_only`.
 4. `mid_episode_admits` on the population carrier: a schema addition, with the step 11 readers rule
    (every reader knows or ignores the field before a row carries it).
 
-## 7. Questions for A and B
+## 7. Decided (A+B round 1, relay 04:13Z)
 
-- **Q1.** Is section 2's restatement enough: spacing per actor view, so the bound is unchanged, with
-  R-INTERLEAVED pinning it? Or do you want the bound written over the population's rows anyway
-  (stricter, and it over-refuses more)? My lean is per view plus the red.
-- **Q2.** Durable `held_report` in the admit source, replay not recomputing it (my lean), or replay
-  recomputing it and refusing on a mismatch (stricter; a boot refusal on a deterministic report)?
-- **Q3.** Should an admit by an unsolved problem whose new units fire on ANOTHER unsolved actor's texts
-  stay report-only (2d-i: interference may be transfer), or be refused once that actor is mid-teaching?
-  My lean is report-only, as decided for binds.
+- Q1: the per-view bound plus R-INTERLEAVED.
+- Q2: replay applies the recorded `held_report`; a test red recomputes it.
+- Q3: fires on other unsolved actors stay report-only.
+- The owner rules are accepted.
+
+## 8. Changes from r0
+
+- R-SHARED-COLD / R-SHARED-HELD and R-NEIGHBOUR-UNTOUCHED added.
+- Retire: there is no freeze-set refusal in the guard as built, so the guard is extended
+  (R-RETIRE-FROZEN).
+- The four-part safety statement (section 4a).
+- The stale-weights note beside the bound, with the warm-read line binding.
