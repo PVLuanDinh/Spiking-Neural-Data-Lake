@@ -119,3 +119,9 @@ tests/test_band_keyed_stop.py (16): box rows equal to the 280da1fa module loaded
 ArmLearner pass-through, P3 expiry. Ran: that file + test_growth_loop, test_growth_campaign, test_grown_output_band,
 test_canonical_adapter_problems/ready (189 pass, parallel), growth_loop self-check, ruff. Not run: pool-marked tests,
 the full battery, any band-stop run on a real learner (rung C's own plan).
+- Folds (A+B CONFIRMED the build b03ebb34, two lows, relay 19:33Z): (A) under "band" the bound posed path is refused
+  at construction ("band read not built on this path") until its band read exists; (B) the stop/out_band pairing is
+  re-checked at every pass AND right before every admission (`_grow`), so a population switched ON after construction
+  is refused before its first admission. Reds: test_band_stop_refuses_the_bound_posed_path,
+  test_pairing_is_rechecked_at_every_pass (box loop, population switched ON during the first pass: refused, zero
+  admitted). 191 pass in the same groups.

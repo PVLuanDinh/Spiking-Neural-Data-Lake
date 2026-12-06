@@ -656,6 +656,10 @@ def _check_stop_rule(learner, stop_rule):
         raise LedgerError(
             "STOP_RULE_REFUSED: the band stop needs an adapter whose diagnose takes band_margin="
         )
+    if hasattr(learner, "_engine_binding"):  # A (19:33Z): the bound posed path has no band read yet
+        raise LedgerError(
+            "STOP_RULE_REFUSED: band read not built on this path (the bound posed path)"
+        )
     if inner is None or label_band(inner) is None:
         raise LedgerError("STOP_RULE_REFUSED: band stop needs a band (a stacked learner's w_max)")
     if not out_band:
@@ -757,6 +761,7 @@ class GrowthLoop:
 
     def _grow(self):
         """True when one whole batch was admitted; False when the source had none to give (Codex cp5 #4)."""
+        _check_stop_rule(self.learner, self.stop_rule)  # B (19:33Z): and right before any admission
         if self.ledger.unsettled(self.problem_id):
             raise LedgerError(
                 f"problem {self.problem_id!r}: {self.ledger.unsettled(self.problem_id)} unsettled birth row(s), none "
@@ -907,6 +912,9 @@ class GrowthLoop:
             return self._paused()
         idle = 0
         while True:
+            # B (19:33Z): the stop/out_band pairing is re-checked at every pass, not only at
+            # construction (a population switched ON before its first admission is refused here)
+            _check_stop_rule(self.learner, self.stop_rule)
             rec = self.ledger.ledger(self.problem_id)
             kind = self._diagnose() if (self.gated and self.diagnosis) else "CAPACITY"
             if kind == "DATA":

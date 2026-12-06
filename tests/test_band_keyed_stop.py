@@ -213,6 +213,35 @@ def test_construction_refusals(tmp_path, adapter, rule, match):
         _run(gl, adapter, tmp_path / "l.bin", stop_rule=rule)
 
 
+def test_band_stop_refuses_the_bound_posed_path(tmp_path):
+    """A (19:33Z): the bound posed path computes no band read: "band" refuses it at construction."""
+    adapter = Planted("SEPARABLE", USABLE_POS)
+    adapter._engine_binding = object()
+    with pytest.raises(gl.LedgerError, match="band read not built on this path"):
+        _run(gl, adapter, tmp_path / "l.bin", stop_rule="band")
+
+
+class SwitchesOn(Planted):
+    """An OFF population switched ON before its first admission (after construction)."""
+
+    def diagnose(self, band_margin=False):
+        self.learner._g9_context["out_band"] = True
+        return super().diagnose(band_margin)
+
+
+def test_pairing_is_rechecked_at_every_pass(tmp_path):
+    """B (19:33Z): a box loop whose population is switched ON before its first admission is refused
+    at the next pass; nothing is admitted."""
+    adapter = SwitchesOn("CAPACITY", out_band=False)
+    ledger = gl.Ledger(tmp_path / "l.bin", VALUES)
+    loop = gl.GrowthLoop(
+        adapter, "p", ledger, _source(), 9, admission=ADMISSION, resolve_problem=lambda p: True
+    )
+    with pytest.raises(gl.LedgerError, match='needs stop_rule="band"'):
+        loop.run()
+    assert adapter.n == 0
+
+
 def test_census_only_the_stop_reads_band_margin():
     """No other loop decision reads band_margin (DESIGN section 3)."""
     tree = ast.parse(inspect.getsource(gl))
