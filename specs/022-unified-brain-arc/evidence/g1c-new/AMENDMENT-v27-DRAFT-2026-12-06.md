@@ -1,6 +1,6 @@
 # G1C-NEW v27 pre-data amendment, DRAFT r2 (2026-12-06): reopening step 3 through the widened input
 
-Status: DRAFT r2 for reviewers A and B (r1 9fbe2de8: both CONFIRM WITH CHANGES; folds tagged [D1]-[D5], [B-M1], [B-M2], [B-L3], [A-C1], [A-C3]). NOT frozen. Nothing in this file has been run. No real data was read to write it.
+Status: FROZEN 2026-12-06 (reviewers A and B signed r2.3 at 5e6eef8a; three folds after the signature are in section F, tagged [fold 1-3]; see FREEZE-v27.md). Earlier: r1 9fbe2de8 both CONFIRM WITH CHANGES, folds tagged [D1]-[D5], [B-M1], [B-M2], [B-L3], [A-C1], [A-C3]. Nothing in this file has been run. No real data was read to write it.
 No registered seed was drawn. Author: thread "Prepare the step 3 carried-vs-settled reopen" (cloud, Opus 5.5), 2026-12-06.
 
 Amends: PREREG-NEW v26, frozen sha256 `555fe10db5a77653c18f86b8c38e2910c0a2b8d24591f0d16e2189cad67020e8`
@@ -221,3 +221,18 @@ The binding holds, so the rule is the new reference at width 64. Disclosed for t
 0.006 below t_crit(25) = 1.7081. TAG 9003's categories are iid, so no real history exists there; a single draw near
 the bar is within chance (about .05 above it). Nothing was re-run, re-seeded or changed after this reading. If the
 reviewers want a margin for the no-leak leg, it has to be a new dated line before B0, not a re-draw of this one.
+- Per-recording signs (same deterministic computation re-read for the counts, not a new draw) [fold 2]: leak 26 of 26
+  recordings D > 0 (0 below, 0 ties), mean D 0.6037; no leak 12 above 0, 5 below, 9 ties, mean D 0.0070. Disclosed: the
+  no-leak split leans positive (12 vs 5 among non-ties); this is the reading that tells chance from a systematic
+  harness bias, and it is left to the reviewers, unchanged.
+- No-leak margin (ruled 2026-12-06, no new rule) [fold 1]: at the pinned width a no-leak MET has about a 5% chance even
+  with a sound harness. Under B2.1 it is still treated as a harness defect: the arm-path reds (i) and (ii) run first,
+  and it is never re-drawn. Known cost, recorded: a chance MET could stall step 3 with no defect to find. The
+  reviewers crossed during the debate (A moved to no margin, B to the margin); the tie fell to the default (no new
+  rule). The losing position, recorded: a pre-data margin of t 2.787 on the no-leak leg for the pinned-width run, which
+  would cut the false-block rate from about 1 in 20 to about 1 in 200, where without it a chance MET stalls step 3 with
+  no exit.
+- Pin [fold 3]: `readable_drive` is pinned by the blob sha of `src/snn_data_lake/instruments/g1c_real_pool.py`,
+  `42192305099f60cea79ed5c270703c46b0fcf7b2` (commit 5e6eef8a). The 64-wide reference is leak t 71.626 / no leak t
+  1.702 (above). B2 step 1 at the pinned width calls this same function, `readable_t`, unchanged, with n_in set to the
+  pinned N_IN by the A11 build item.
