@@ -1523,3 +1523,26 @@ def test_the_brain_site_census_sees_a_planted_site_and_skips_a_pinned_one(tmp_pa
     (tmp_path / "src" / "b.py").write_text("b = make_brain(seed=1, persist=False)\n", "utf-8")
     (tmp_path / "c.py").write_text("b = Brain(**kw)\nx = gc.void_on_crossing(b, h)\n", "utf-8")
     assert _brain_sites(tmp_path) == {"src/a.py": ("env", False), "c.py": ("kw", True)}
+
+
+@pytest.mark.pool
+def test_pin_return_afferents_carry_across_taught_episodes_today():
+    """PIN of today's behaviour, NOT a ruling (A+B 2026-12-06 02:29Z; design row
+    RETURN-EPISODE-BOUNDARY in docs/handoff/BATTERY-OWED-f32.md). F32 resets the POOL per
+    event; the return port is not reset unless a "reset" op is sent, and the teach loop sends
+    none. So after a taught episode the port's pending arrivals feed the NEXT episode's
+    grown-unit drive: F32 holds for the pool only. This test flips (and is rewritten) when the
+    boundary rule lands. Control: an explicit reset op clears the carried arrivals."""
+    with _private_brain() as (brain, _):
+        _, _, actor = _bind(brain)
+        _teach(brain, actor)
+        actor = brain._g9_actors["ii.xor"]
+        assert actor.port is not None and actor.port.pending, (
+            "the taught episode left no return arrivals"
+        )
+        carried = actor.port.context(actor.units, actor.clock)
+        assert any(carried.values()), "the next event would see no carried arrival"
+        brain._g9_apply_source({"op": "reset", "problem_id": "ii.xor"})
+        actor = brain._g9_actors["ii.xor"]
+        assert not actor.port.pending
+        assert not any(actor.port.context(actor.units, actor.clock).values())
