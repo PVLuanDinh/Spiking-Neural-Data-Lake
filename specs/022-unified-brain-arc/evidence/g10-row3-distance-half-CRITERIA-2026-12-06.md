@@ -168,3 +168,18 @@ closed). Folded:
   every problem. It is NOT built. Options for A+B: (a) an instrument-side multi-problem segment (a new fixture
   mechanism, under P2 its own row); (b) the stream check waits for a multi-problem port. The one-sitting read can
   run first, but its label may not be stated without the stream check, so it reports "stream check owed".
+
+## r3: A+B's rulings on the build reading and the two limits (Dec 6 00:43Z)
+
+- Build reading CONFIRMED by both. Added: an infeasible PC-1 is a control not met, so the read is REFUSED as
+  blind, never NO SHORTENING (A). A grown unit's input weights are frozen after admission (`GrownUnit.w_in`,
+  "frozen after admission", growth/grown_code.py), so phi fixed at admission stays true. If they could move,
+  phi would be re-read at each deposit's clip (B); the build re-checks w_in unchanged at every clip and fails
+  the check if it moved.
+- L1 ACCEPTED as a stated limit by both. W2 covers input lines only. It cannot show units shortening the
+  distance. Cost is the judged quantity.
+- L2: option (b) from both. There is no instrument-side multi-problem segment (it would be a second port; P2
+  and the port record refuse it). The stream check runs on the multi-problem port built on PR 23 (2d-i, 2d-ii,
+  flag on, scratch homes only), once G3 confirms the testbed learner can bind through it and PR 44's stack
+  carries it. Meanwhile the one-sitting read MAY RUN, marked "stream check owed". It states no label and claims
+  nothing. Its note repeats the dated finding that per-sitting gains did not compose.

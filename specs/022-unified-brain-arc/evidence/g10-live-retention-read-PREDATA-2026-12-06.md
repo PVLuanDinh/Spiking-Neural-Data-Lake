@@ -1,4 +1,4 @@
-# G10 live-lake retention read (read-only, on a copy): pre-data text DRAFT r1 (Dec 6)
+# G10 live-lake retention read (read-only, on a copy): pre-data text DRAFT r2 (Dec 6)
 
 r1 follows the corrected finding of Dec 6 in the testbed plan's findings list (ruled by A+B after the brain.py
 owner's code reading, landing f5a20711, PR 48 71f9767d). On the live posed path no record of held values,
@@ -21,12 +21,25 @@ nothing and fills no rung.
 - Only counts, problem ids and weight-change sizes leave the machine. No problem text, conversation or weights
   are pushed. The copy is deleted only by Luan.
 
-## What counts as "solved"
+## What counts as "solved" (r2: A+B's conditions, union)
 
-A posed problem counts as solved if its actor, as restored from the copy, carries the solved stamp (on PR 48 the
-reader's line stamp written at solve). The stamp is the only source. The problem definition and seed come from
-the actor's saved state; if either cannot be recovered, the problem is NOT READABLE, with the reason, never
-guessed.
+Source order, fixed now (A), applied per actor, and the note says which source applied to each actor:
+1. the PR 48 solved stamp (the reader's line stamp written at solve), if the lake carries it for that actor;
+2. otherwise the grower ledger's SOLVED attempt row for that problem, if one exists;
+3. otherwise "solved status unrecorded".
+
+"Solved" is never inferred from today's read (B): that would be a check fitted after the fact.
+
+OPEN between the reviewers, for B: B's wording reads NOT READABLE whenever the stamp is missing; A allows the
+ledger's SOLVED row as the second source. This draft uses A's order and flags it for B. If B's form is ruled,
+source 2 is deleted and every actor without a stamp falls to source 3.
+
+The problem definition and seed come from the actor's saved state. If either cannot be recovered, the actor is
+NOT READABLE, with the reason, never guessed.
+
+Where no record of the solve exists (source 3) for an actor, its drift part reads "NOT READABLE: no solved
+record on this lake" (B). It states no retention or drift claim, because never-learned and forgotten cannot be
+told apart (A).
 
 ## What "still reads right" means (now; no solve-time record exists)
 
@@ -46,9 +59,16 @@ Each read is made twice; any differing answer makes that problem REFUSED (non-de
   If the lake keeps no record from which syncs or the at-stamp weights can be recovered, that count is NOT
   READABLE, stated as such.
 
+## Description for every posed actor (reported whatever the source; claims nothing)
+
+Every posed actor on the copy, solved-recorded or not: its taught items re-read now (learning off, each read
+twice; any difference REFUSED), "R of N right now" per actor, published vs never published, and for each
+published actor its total chat syncs (with no "after solve" split where no solved record exists). Description
+only: no retention or drift statement is made from it.
+
 ## What is reported (no label decides anything)
 
-- N solved, R still right on validation, R_future; each split by published / never published; the ids that no
+- For solved-recorded actors only: N solved (with the source per actor), R still right on validation, R_future; each split by published / never published; the ids that no
   longer read right; NOT READABLE and REFUSED counts with reasons; sync counts and weight-change sizes per
   published actor.
 - If N = 0: "no solved posed problem on the live lake; nothing to read."
