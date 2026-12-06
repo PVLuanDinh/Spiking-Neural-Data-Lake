@@ -185,22 +185,31 @@ def test_masking_keeps_held_lines_held_and_a_line_wrongly_freed_flips_the_verdic
 
 
 def test_on_the_stack_on_learner_the_carried_read_now_says_separable_in_the_superset():
-    """The FINDING pinned here before (Dec 6 01:33Z: carried UNRESOLVED on stack-ON, NOT
-    MEASURABLE) is SUPERSEDED by PR 23's stack-ON carried certificate (f14fb5e2, merged
-    2026-12-06): the carried read is SEPARABLE with the stack-ON label "a separator exists in the
-    stack-ON reachable superset, not reached", and masked_reading's label is "transfer". Whether a
-    superset SEPARABLE meets 3e's pin 1 is A+B's ruling (flagged with the merge); this red pins
-    what the code returns."""
+    """PR 23's stack-ON carried certificate (f14fb5e2, merged 2026-12-06) reads the carried
+    learner SEPARABLE in the stack-ON reachable superset, not reached. A+B Dec 6 04:57Z (contract
+    amendment 4): that is never plain "transfer"; masked_reading names it STACK_ON_TRANSFER and
+    it is never pooled with stack-OFF counts."""
     learner, items = _with_witness(_served()[0], stack_off=False)
     assert learner.stack is not None
     assert all(learner.route_text(t) == y for t, y in items)
     r = cf.masked_reading(learner, items)
+    assert cf.STACK_ON_TRANSFER == "transfer (stack-ON reachable superset, not reached)"
     assert r == {
         "fresh": "CAPACITY",
         "carried": "SEPARABLE",
         "masked": "CAPACITY",
-        "label": "transfer",
+        "label": cf.STACK_ON_TRANSFER,
     }
+
+
+def test_a_stack_on_learner_with_protected_lines_is_not_measurable_never_transfer():
+    """A+B Dec 6 04:57Z: the stack-ON basis with protected lines is not derived (STACK_HELD_WHY),
+    so masked_reading says NOT MEASURABLE with that reason, whatever the certificate returns."""
+    learner, items = _with_witness(_served()[0], stack_off=False)
+    learner._g9_line_mask = [False] + [True] * (learner.n_in - 1)  # line 0 held
+    r = cf.masked_reading(learner, items)
+    assert r["label"] == cf.STACK_ON_HELD
+    assert cf.STACK_ON_HELD == "NOT MEASURABLE (stack ON with protected lines: basis not derived)"
 
 
 def test_the_exact_check_refuses_a_separable_layouts_candidate_witness():

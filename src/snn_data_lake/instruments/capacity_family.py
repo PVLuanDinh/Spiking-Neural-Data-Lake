@@ -349,12 +349,18 @@ def _kind(d):
     return d.kind
 
 
+STACK_ON_TRANSFER = "transfer (stack-ON reachable superset, not reached)"
+STACK_ON_HELD = "NOT MEASURABLE (stack ON with protected lines: basis not derived)"
+
+
 def masked_reading(learner, items):
     """Contract 3e, pin 2: the certificate on the carried learner (protected: its held lines stay held), then
     on a copy with ONLY the grown port removed (every mask kept). transfer = fresh proof CAPACITY, carried
     SEPARABLE, masked CAPACITY; instrument fault = carried SEPARABLE and masked still SEPARABLE; carried
     UNRESOLVED without a proof = NOT MEASURABLE (on a stack-ON learner until the stack-ON carried certificate
-    exists). Both reads are on copies: the learner is never changed."""
+    exists). Both reads are on copies: the learner is never changed. Contract amendment 4 (A+B Dec 6
+    04:57Z): stack-ON with protected lines = STACK_ON_HELD; a stack-ON transfer is STACK_ON_TRANSFER,
+    never plain "transfer" and never pooled with stack-OFF counts."""
     from snn_data_lake.growth import capacity_certificate as cc
     from snn_data_lake.readout.posed_problem import units_from_rows
 
@@ -373,10 +379,15 @@ def masked_reading(learner, items):
     masked_copy._g9_context = None
     masked = _kind(cc.diagnose(masked_copy, texts, labels))
     label = "no transfer"
-    if carried == "UNRESOLVED":  # no proof either way: never the silent 0 (A+B Dec 6 01:33Z)
+    if learner.stack is not None and cc.effective_held(learner) is not None:
+        label = STACK_ON_HELD
+    elif carried == "UNRESOLVED":  # no proof either way: never the silent 0 (A+B Dec 6 01:33Z)
         label = "NOT MEASURABLE (stack ON)" if learner.stack is not None else "NOT MEASURABLE"
     elif fresh == "CAPACITY" and carried == "SEPARABLE":
-        label = "transfer" if masked == "CAPACITY" else "instrument fault"
+        if masked != "CAPACITY":
+            label = "instrument fault"
+        else:
+            label = STACK_ON_TRANSFER if learner.stack is not None else "transfer"
     return {"fresh": fresh, "carried": carried, "masked": masked, "label": label}
 
 

@@ -25,7 +25,7 @@
   },
   "source_blob": {
    "growth/capacity_certificate.py": "6c1d0f76596fa328c2b9a4633f183a759d045324",
-   "instruments/capacity_family.py": "3eb97a322ca5ca9e2e7311d33198309949f76d2b",
+   "instruments/capacity_family.py": "9bf8418dc12e4c3f29384c2639c6f2ea28e6bc18",
    "readout/interaction_learning.py": "972a82fa8e5d8d94102420ce9b3e3a378002c55a",
    "readout/problem_generator.py": "91742c5c53567ba6578c5cea7c78251a2f5ac7a3"
   },
