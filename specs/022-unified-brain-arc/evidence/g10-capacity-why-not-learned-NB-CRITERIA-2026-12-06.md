@@ -34,7 +34,9 @@ path. N-B watches that path on fresh fixture seeds. It does not replay the spent
 - Seeds (A+B 07:26Z): one per world, with the same seed-to-world mapping as 9920/9921 (even seed -> w0, odd ->
   w1). The pair must be unclaimed on the board and outside every confirmatory, reserve and spent block (G3
   9400-9415, T13 9720-9759, the 9950 smoke, the G2 and G4 lines, 9920/9921, 49502-49505). **9922 (w0) and 9923
-  (w1)** if the board shows them free, else the next free pair. They are claimed on the board with the build sha
+  (w1)** if the board shows them free, else the next free pair. **CLAIMED: board SEEDS.md line 109 (9922 w0,
+  9923 w1, FIXTURE, build PR 44 c3c461e5; SEEDS.md sha256
+  822ff6b9596683f94dcf1201f2a5c2c80391d8fc8616c269b362dae10666beb4), relayed 07:34Z.** They are claimed on the board with the build sha
   before any run, written into this file, and marked EXPOSED/spent after. The seeds sit inside G3's SEED_BLOCK
   (9000-9999), which `arm_run` requires. Ids: every served id of cap4r and cap4 in the seed's world (32 per world, 64 runs). Same ids as the
   baseline, so the counts sit beside its numbers. No paired claim: new seeds, new draws.
