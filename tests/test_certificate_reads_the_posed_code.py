@@ -176,24 +176,27 @@ def test_gate10_refusal_fails_closed_and_an_uncounted_run_says_so(tmp_path):
         assert pose["uncounted"] is True
 
 
-def test_the_adapter_reads_keys_under_the_actors_own_return_neutering(monkeypatch):
-    """A's fold (02:29Z): the key read uses the neutering the read uses (`actor.return_neutered`, as
-    `_effect` stored it), never a default; `posed_keys` has no default for it."""
+def test_under_h_the_adapter_key_does_not_depend_on_return_neutering(monkeypatch):
+    """Replaces A's fold (02:29Z: the key read used the read's own neutering) at the H merge (PR 48
+    a5d75483, A+B 03:39Z): a judged read starts from an empty-arrival port, where neutering changes
+    nothing, so `posed_keys` takes no neutering and the adapter's keys are the same under either.
+    Control: the actor's neutering really changed between the two diagnoses."""
     import inspect
 
     from snn_data_lake.readout.posed_problem import PosedActor
 
-    param = inspect.signature(PosedActor.posed_keys).parameters["return_neutered"]
-    assert param.default is inspect.Parameter.empty
+    assert "return_neutered" not in inspect.signature(PosedActor.posed_keys).parameters
     with _two_problem_port(monkeypatch) as (_, adapter, twin, _calls):
         seen, real = [], PosedActor.posed_keys
 
-        def recorded(self, episodes, *, return_neutered):
-            seen.append(return_neutered)
-            return real(self, episodes, return_neutered=return_neutered)
+        def recorded(self, episodes):
+            out = real(self, episodes)
+            seen.append((self.return_neutered, out["keys"], out["digests"]))
+            return out
 
         monkeypatch.setattr(PosedActor, "posed_keys", recorded)
         for value in (True, False):
             twin.return_neutered = value
             adapter.diagnose()
-        assert seen == [True, False]
+        assert [n for n, _, _ in seen] == [True, False]
+        assert seen[0][1:] == seen[1][1:]

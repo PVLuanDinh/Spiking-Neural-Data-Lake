@@ -146,6 +146,12 @@ POOL_RETIRED = (
 )
 
 
+def live_read_ok(value):
+    """H fold (A+B 2026-12-06): a judged read entering at the LIVE door carries read_v 2. Replay is
+    not a door: a journaled pre-H read (no read_v) replays with its carried semantics."""
+    return value["op"] != "read" or value.get("read_v") == 2
+
+
 def _need(ok, reason):
     if not ok:
         raise PosedRefused(reason)
@@ -751,9 +757,16 @@ def posed_source(value):
             "typed attachment and output-mask lists",
         )
     elif op in {"teach", "read"}:
+        pose = common | {"turns", "shifted_label", "neuron_mask", "return_mask", "return_neutered"}
+        # `read_v: 2` = a COLD judged read (RETURN-EPISODE-BOUNDARY, H, A+B 2026-12-06): it starts
+        # from an empty-arrival port and leaves the port as it found it. A read without it is the
+        # pre-H read and replays with the carried semantics it was journaled under.
         need(
-            set(value)
-            == common | {"turns", "shifted_label", "neuron_mask", "return_mask", "return_neutered"},
+            set(value) == pose
+            or op == "read"
+            and set(value) == pose | {"read_v"}
+            and type(value["read_v"]) is int
+            and value["read_v"] == 2,
             "pose fields",
         )
         turns = value["turns"]
@@ -1178,12 +1191,12 @@ class PosedActor:
         self.last_held_afferents = None  # gate 10: digest of the last held read's afferents
         self.reads = self.teaches = 0
 
-    def posed_keys(self, episodes, *, return_neutered):
+    def posed_keys(self, episodes):
         """Gate 10 (design gate10-posed-certificate-DESIGN-1206.md r1, sections 2-4): the code the posed
         read actually uses, for each episode (a list of [text, role, target] turns): the reader
         learner's OWN `encode` of the probe turn's features, computed by `_turn_features` (the read's one
         implementation) on a COPY of this actor's fork, reset per episode exactly as an event resets it,
-        with every driving unit and the afferents as they stand now. Nothing on the actor, its fork or
+        with every driving unit and an empty-arrival port (ruling H: the cold read's input). Nothing on the actor, its fork or
         its port changes. Returns {"keys", "turns", "digests"}; the digests name every input of the key
         (r1 point 2 + the reader's encoding, A+B 02:16Z), so any change reads STALE."""
         _need(self.reader.reread_owed is None, "GATE10_REFUSED: a structure resume is outstanding")
@@ -1196,10 +1209,11 @@ class PosedActor:
             "SpikingInteractionLearner only)",
         )
         pool = copy.deepcopy(self.reader.drive._pool)  # the actor's fork is never driven here
+        # ruling H (A+B 02:35Z, merged from PR 48): a judged read starts from an empty-arrival port,
+        # so the key reads the cold code: no queued arrival reaches it, whatever teaching left.
+        # (neutered=True = the port's empty context: same validation, same dict as a cold read)
         afferents = (
-            {}
-            if self.port is None
-            else self.port.context(self.units, self.clock, neutered=return_neutered)
+            {} if self.port is None else self.port.context(self.units, self.clock, neutered=True)
         )
         keys, turns_out, post_reset = [], [], set()
         for episode in episodes:
@@ -1435,8 +1449,6 @@ class PosedActor:
 
     def _effect(self, value, *, event_id):
         """One effect implementation; live caller admits first, boot caller validates full receipt."""
-        from snn_data_lake.instruments import g5_readout_cells as cells
-
         posed_source(value)
         _need(event_id != self.last_event_id, "duplicate actor event")
         if value["op"] == "reset":  # the episode boundary
@@ -1458,6 +1470,27 @@ class PosedActor:
         )
         self.return_neutered = value["return_neutered"]
         self.validate_effect(value)
+        cold = None
+        if value["op"] == "read" and value.get("read_v") == 2 and self.port is not None:
+            # H: taught episodes carry return arrivals by design; a judged read is cold. It runs on
+            # the port with pending, pre and post empty, and the port (weights, eligibility, clock,
+            # last event) and the actor clock are restored after, so it neither sees nor leaves carry.
+            cold = (copy.deepcopy(self.port.state_dict()), self.clock)
+            self.port.pending.clear()
+            # merge with port step 2d-i: pre/post are SparseRows; clear() = every row None, same length
+            self.port.pre.clear()
+            self.port.post.clear()
+        try:
+            return self._pose(value, event_id=event_id)
+        finally:
+            if cold is not None:
+                self.port.load_state_dict(cold[0])
+                self.clock = cold[1]
+
+    def _pose(self, value, *, event_id):
+        """The teach/read body of `_effect` (split out so a cold read can restore around it)."""
+        from snn_data_lake.instruments import g5_readout_cells as cells
+
         pool = self.reader.drive._pool
         pool.reset_carriers()  # actual G5 episode reset, return continuation is explicitly separate.
         # reset_carriers keeps the percept count; zeroed so the fork's whole state after an event
@@ -1648,6 +1681,7 @@ class PosedActor:
                 "neuron_mask": [True] * len(self.reader.learner.neurons),
                 "return_mask": [True] * (0 if self.port is None else len(self.port.rows)),
                 "return_neutered": return_neutered,
+                "read_v": 2,
             }
             return self._effect(value, event_id=f"held-read after {self.last_event_id}")
         finally:

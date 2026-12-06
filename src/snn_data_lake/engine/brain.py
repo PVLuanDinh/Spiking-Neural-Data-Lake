@@ -6706,6 +6706,7 @@ class Brain:
         """Append is BEFORE constructor/pool/reader/producer/return/authority mutation."""
         from snn_data_lake.gates.unit_label_gate import AdmissionTicket
         from snn_data_lake.growth.grown_code import admit_rows
+        from snn_data_lake.readout import posed_problem
         from snn_data_lake.readout.posed_problem import PosedActor, _need, posed_source
 
         if self._g9_port_mode:
@@ -6722,6 +6723,8 @@ class Brain:
                     value = {**value, "frozen": actor.freeze_set()}
         source = posed_source(value)  # pure primitive validation, no feature extraction/RNG
         pid, op = value["problem_id"], value["op"]
+        # H fold: live only, before the append; replay (`_effect` from the journal) accepts v1
+        _need(posed_problem.live_read_ok(value), "G9_READ_V: a live judged read must carry read_v 2")
         with self._r2_lock:
             if self._g9_port_mode and op == "bind":
                 _need(
@@ -6940,6 +6943,7 @@ class Brain:
         return self._g9_apply_source(
             {
                 "op": "read",
+                "read_v": 2,
                 "problem_id": problem_id,
                 "turns": [[t.text, t.role, t.label] for t in episode],
                 "shifted_label": None,

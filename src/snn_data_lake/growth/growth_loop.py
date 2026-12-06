@@ -1118,6 +1118,7 @@ class CanonicalGrowthAdapter:
             answer = actor._effect(
                 {
                     "op": "read",
+                    "read_v": 2,
                     "problem_id": pid,
                     "turns": list(turns),
                     "shifted_label": None,
@@ -1293,7 +1294,7 @@ class CanonicalGrowthAdapter:
             # actor's reader learner, every driving unit -- never the chat learner (finding 2026-12-06)
             _, actor = self._require_engine()
             # the read's own neutering (A 02:29Z): the event's value, as `_effect` stored it
-            read = actor.posed_keys(self._episodes, return_neutered=actor.return_neutered)
+            read = actor.posed_keys(self._episodes)
             self.last_diagnosis = capacity_certificate.diagnose_posed(
                 actor.reader.learner,
                 read["keys"],

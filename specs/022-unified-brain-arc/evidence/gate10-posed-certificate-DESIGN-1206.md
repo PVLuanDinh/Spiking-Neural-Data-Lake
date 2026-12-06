@@ -608,3 +608,26 @@ posed path licenses no growth through the certificate.
   - Condition (3): the unpruned return pending list is a named prerequisite gate of the posed retention
     block (N2 criteria). It must be bounded before any long or counted posed teaching run, or any live
     posed use. Steps 6-8 writes the owed line.
+
+## H merged (PR 48 a5d75483 into PR 23, A+B clearance 03:39Z)
+
+- `posed_keys` reads an empty-arrival port (`port.context(..., neutered=True)`: same validation and
+  the same dict a cold read gets). The keyword `return_neutered` is gone: on empty arrivals it changes
+  nothing. Callers updated (growth_loop diagnose, test doubles).
+- Strict xfail removed from the key-identity red (9d4c25bf); it passes.
+- Pins H flips, rewritten and disclosed in their docstrings (not loosened): A's 02:29Z neutering fold
+  becomes "the key does not depend on neutering" (control: the neutering really changed); churn red
+  part (d) becomes "a taught episode that fills the queue leaves every digest and key unchanged"
+  (control: the queue filled). The earlier finding "afferent digest changes per taught episode ->
+  per-decision recompute" is SUPERSEDED for the key; certificates are still recomputed per decision.
+- Merge resolution: posed_problem.py keeps PR 23's `_turn_features` with PR 48's `_effect`/`_pose`
+  split. One semantic conflict was fixed in the merge: H's cold read sliced `port.pre[:]`, but PR 23
+  step 2d-i made pre/post `SparseRows`; now `pre.clear()` / `post.clear()` (every row None, same length).
+- Census widened (A+B union; steps 6-8 owner agreed it lands here): `_door_flags` in
+  tests/test_g9_posed_actor.py. FOUND on the tree, pinned by exact equality and routed, not accepted:
+  instruments/joint_mask_search.py sends reads WITHOUT read_v straight to `actor._effect` (4 calls),
+  so they run with pre-H carried semantics; instruments/replay_hydration.py passes a "bind" variable to
+  `_g9_apply_source` (1 call; the live door checks it at run time).
+- Owed line (A): if a dynamic read builder ever appears, `_effect` gets `journaled=True` passed only by
+  the single boot-replay call site. B objects (replay shares `_effect` and must accept v1); no runtime
+  check in `_effect` now.

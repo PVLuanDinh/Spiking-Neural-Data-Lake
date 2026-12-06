@@ -79,7 +79,7 @@ def _episodes(problem_id, seed=0):
 
 
 def _keys(actor, eps):
-    return actor.posed_keys(eps, return_neutered=False)
+    return actor.posed_keys(eps)
 
 
 def _fingerprints(actor):
@@ -184,8 +184,9 @@ def test_held_multi_turn_keys_are_byte_identical_after_a_silent_unit_joins():
 def test_churn_the_fork_resets_to_base_across_live_ticks_and_afferents_move_per_episode(n_ticks):
     """B's churn measurement as a red (02:14Z): (a) a fork of the live reservoir, reset, has the
     same post-reset fingerprint after N live ticks (no adaptive state survives the reset), and the
-    actor's own fork digest is unchanged; (d) the afferent digest does NOT survive a taught episode
-    (the return port's queue fills), so a certificate is recomputed per decision, never reused."""
+    actor's own fork digest is unchanged; (d) FLIPPED at the H merge (PR 48 a5d75483, A+B 03:39Z):
+    the key reads an empty-arrival port, so a taught episode that fills the return queue leaves
+    every digest unchanged (before H the afferent digest moved). Control: the queue filled."""
     with _port_brain() as (brain, _):
         _, _, actor = _bind(brain, n=3)
         eps = _episodes("ii.xor")
@@ -204,9 +205,10 @@ def test_churn_the_fork_resets_to_base_across_live_ticks_and_afferents_move_per_
         r1 = _keys(actor, eps)
         assert r1["digests"] == r0["digests"]
         _teach(brain, actor)
+        actor = brain._g9_actors["ii.xor"]
+        assert actor.port.pending  # control: the taught episode queued arrivals
         r2 = _keys(actor, eps)
-        assert r2["digests"]["afferents"] != r0["digests"]["afferents"]
-        assert {k for k in r0["digests"] if r0["digests"][k] != r2["digests"][k]} == {"afferents"}
+        assert r2["digests"] == r0["digests"] and r2["keys"] == r0["keys"]
 
 
 def test_a_held_read_stamps_the_reset_afferent_digest_whatever_the_pending_queue():
@@ -268,11 +270,6 @@ def test_as_built_a_taught_episodes_queue_does_not_move_the_key_off_the_cold_cod
         assert _cold_codes(monkeypatch, actor, eps) == _keys(actor, eps)["keys"]
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="ruling H (PR 48): posed_keys moves to empty arrivals only after the H fold merges into "
-    "PR 23; until then it reads the carried queue (compute per decision)",
-)
 def test_under_h_the_key_equals_the_cold_reads_input_code_even_with_a_fresh_arrival(monkeypatch):
     """B's condition (1) at the H merge, prepared now. PLANTED (disclosed): a feed of 1.0 from every
     unit to every line, and one strong arrival queued at the actor's clock onto every unit, so a key

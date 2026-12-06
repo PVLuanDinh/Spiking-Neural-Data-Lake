@@ -89,7 +89,7 @@ def _bound_adapter(pid="ii.xor"):
                     reader=types.SimpleNamespace(learner=learner),
                     units=(),
                     return_neutered=False,
-                    posed_keys=lambda episodes, return_neutered: {
+                    posed_keys=lambda episodes: {
                         "keys": item_ranks(learner, adapter._texts),
                         "turns": [tuple(e) for e in episodes],
                         "digests": {},
