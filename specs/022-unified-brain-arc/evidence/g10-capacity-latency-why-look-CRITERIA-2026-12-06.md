@@ -1,7 +1,14 @@
-# G10 capacity family, latency why-look on the arm-path solves: CRITERIA (r0, 2026-12-06)
+# G10 capacity family, latency why-look on the arm-path solves: CRITERIA (r1, 2026-12-06)
 
-Status: r0, criteria only, for A+B (next rung S, decided by A+B, relayed 04:49Z). REPORT ONLY. Nothing is built or
-replayed before both reviewers confirm this text and the build sha. UNCERTIFIED.
+Status: r1. r0 (b554ee48) was confirmed by A+B for build and one replay with eight folds (relayed 04:58Z); r1
+folds them (marked [F1]-[F8]). REPORT ONLY. Nothing is replayed before both reviewers confirm r1 and the build
+sha. UNCERTIFIED.
+
+**Build: PR 44 3e94777d**, `instruments/g10_latency_look.py` (git blob d8e5cb263c93f14c94b0a9a509400e2c8a0c85fc,
+sha256 c75b576fb1e41040679f32936ec3e3302eea9450b9ac9b2246852125883e758a), tests
+`tests/test_capacity_latency_look.py`. Replay command, in the scratch worktree, once:
+`python -m snn_data_lake.instruments.g10_latency_look <spent arm-path rows.jsonl>
+evidence/g10-capacity-latency-why-look/rows.jsonl` (the runner refuses an existing rows file).
 
 **Label: "latency why-look, arm path, not positive control B, not engine binding; cell `a`, unprotected;
 exposed seeds".**
@@ -26,24 +33,37 @@ no unit fired on a lifting set. The mechanism was NOT MEASURED because the rows 
 
 - Each target's TARGETED run is replayed with `arm_run(seed, pid, "TARGETED")`, with the same values as the spent
   run and seeds 9920/9921.
-- **Tree: the spent run's tree, dd835f59** (= 811796ea). A scratch worktree at dd835f59 gets only the why-look
-  instrument file overlaid; no engine or certificate file changes.
+- **Tree: the spent run's tree, dd835f59** (= 811796ea), **tree hash 3c96368bdbd543953ff36b3cfde7982c4e6f2a69**
+  [F2]. A scratch worktree at dd835f59 gets only the why-look instrument file overlaid (the blob above, a NEW
+  file; `git status` shows that one untracked file and nothing else); no engine, certificate or instrument file
+  changes.
+- **The overlay only records and changes no behaviour** [F2]. It swaps `arm_run`'s recorder for a subclass whose
+  only addition is: after an attempt returns solved, call `measure` (pure reads; the reader's answers and drives
+  on a detached copy) and keep the result. The identity check below is what proves it changed nothing; a red
+  (mutation-checked: a planted weight change inside `measure` turns it red) pins that `measure` leaves the full
+  learner state digest unchanged.
   - Why not the merged head: 649c04ba carries PR 23's stack-ON carried certificate (f14fb5e2). The certificate
     changes the loop's diagnoses on stack-ON learners. Where the spent run read UNRESOLVED, it can now read
     SEPARABLE, so the merged tree takes a different growth path and would not reproduce these solves.
   - Only dd835f59 can reproduce them byte for byte.
-- **Identity red before anything is read.** The replayed row must equal the spent row (g10-capacity-arm-path-look/
-  rows.jsonl) on all of these:
-  - the state;
-  - the units admitted;
-  - every unit's id, firing set and selectivity;
-  - every diagnosis as (kind, size, lift-witness size);
-  - every attempt as (size, epochs, solved).
+- **Identity red before anything is read** [F1]. The replayed `arm_run` row must equal the spent TARGETED row
+  (g10-capacity-arm-path-look/rows.jsonl) on EVERY existing field, byte for byte as canonical JSON (sorted
+  keys), including by name: the state, the reading, the readings (every diagnosis as kind, size, lift-witness
+  size, why), the solved flag and future_solved, the attempts (size, epochs, every epoch-end read, solved), the
+  units admitted, every unit's id, firing set and selectivity, the stop reason, the ledger. The overlay adds
+  fields only, in a separate record beside the row; it never writes into the row.
 
-  Any difference: the target reads **"REPLAY NOT IDENTICAL"**, nothing of it is read, and it is reported.
-- One replay per target. The replay is never repeated.
+  Any difference: the target reads **"REPLAY NOT IDENTICAL"**, the differing field names are listed, nothing of
+  it is read, and it is reported.
+- **One replay per target, no retries** [F8]. A crash reads **NOT READ** for that target (the exception text is
+  recorded); it is never re-run.
 
-## What is measured, on the learner as the loop left it at the solve
+## What is measured, on the learner at the solving attempt's end [F5]
+
+The read point is the learner state at the end of the solving attempt: the same state the solve decision read
+(recorded inside `attempt`, right after it returns solved, before `future_solved` or anything else runs). Any
+other state is not read. If more than one solving attempt is recorded, the count is reported and the last is
+read (the loop stops at the first solve, so one is expected).
 
 - **Latencies:** per admitted unit, its latency on each of the four items (`latency(u, code, tau)`, None = no
   spike).
@@ -52,29 +72,35 @@ no unit fired on a lifting set. The mechanism was NOT MEASURED because the rows 
 - **The two key sets:**
   - **Real keys:** `current_keys(learner, texts, units, afferents)`, the certificate's own lift with the units'
     real latencies.
-  - **Flattened keys:** the same, with every unit's latency on every item replaced by the "fires on S" form,
-    ("g", j, 1) when it spikes and ("g", j, None) when silent. This is exactly the form the smallest-k search
-    uses. The firing sets are unchanged by construction.
+  - **Flattened keys** [F6]: computed from the SAME latencies (the real keys themselves) with only the times
+    dropped: ("g", j, t) becomes ("g", j, 1) when t is not None, ("g", j, None) stays. The two key sets differ
+    in nothing but timing. This is exactly the form the smallest-k search uses; the firing sets are unchanged
+    by construction.
+- **The real reader's answers:** `route_text` on each of the four items, on a detached copy at the read point.
 
 ## What counts as "latency separates" (fixed before data)
 
-A target reads **LATENCY SEPARATES** only when all four of these hold:
-1. the replay is identical;
-2. at least one firing unit has latencies that are not all equal across the items it fires on;
-3. the **flattened** keys carry an exact Farkas witness (`farkas_witness` with `check_farkas`): the items are
-   inseparable with the firing sets alone;
-4. the **real** keys carry no witness.
+**Real-keys side [F4]:** the separator is in hand: the solved learner's own weights. It is cited by checking
+that the real reader (`route_text`, at the read point) reads all four items right; the real keys' Farkas result
+is recorded beside it. **Flattened side:** the exact rational Farkas witness (`farkas_witness`, then
+`check_farkas`), as written.
 
-Otherwise:
-- **NOT LATENCY (firing sets suffice):** the flattened keys carry no witness.
-- **NOT SEPARATED ON THE LIFT:** the real keys still carry a witness. Then the solve came through something outside
-  the lift, such as the teaching moving frozen weights the lift does not see, or the reader's real route. Reported
-  with the drives, not explained.
-- **NOT READ:** the replay is not identical.
+Labels, checked in this order; each target gets one label; no pooled claim:
+1. **NOT READ** [F8]: the replay crashed, or no solving attempt was recorded.
+2. **REPLAY NOT IDENTICAL** [F1]: any field differs.
+3. **INSTRUMENT FAULT (routed to G3, the certificate's owner)** [F3]: the real reader does not read all four
+   items right at the read point, OR the real keys still carry an exact Farkas witness. All three targets were
+   solved, so the real reader read every item right; a witness on the real keys would mean the certificate
+   contradicts an observed solve. That is a fired check (key extraction or the lift), never a neutral report.
+   Also a fault: flattened witness, no real witness, but no unit with unequal latencies (equal times per unit
+   make the two key sets the same lift).
+4. **NOT LATENCY (firing sets suffice):** the flattened keys carry no witness.
+5. **LATENCY SEPARATES:** the flattened keys carry an exact witness, the real keys none, the real reader reads all
+   four right, and at least one unit has unequal latencies across the items it fires on.
 
-Each target gets one label. No pooled claim is made.
-
-**If LATENCY SEPARATES appears on any target**, the result note says that "fires on S" undercounts lifting units
+**If LATENCY SEPARATES appears on any target** [F7], the result note also states how many units have unequal
+latencies across items, says those latencies come from the replay of these 3 runs only, and does not extend
+the claim to the other runs. It says that "fires on S" undercounts lifting units
 and that the source-design row must measure lifting with latencies. A count of 2 of 1,476 is then a lower bound on
 lifting by firing sets only, not a measure of lifting.
 
