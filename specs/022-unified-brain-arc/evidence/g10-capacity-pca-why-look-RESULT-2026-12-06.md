@@ -54,3 +54,16 @@ learning-on pass, are A+B's; it runs once on fresh fixture seeds.
 
 That the amendment will pass, that growth works, anything about the engine, or anything that re-reads PC-A
 from these rows (the BLIND reading stands).
+
+## SIGNED by A+B (relayed 02:19Z; both recomputed from rows.jsonl, every count matches)
+
+The criteria's second pattern: covered items planted at about 1e-6 and uncovered items right by small fresh
+margins, both inside one pass's deposit of up to +/-0.031; A4 removes it. B: seed 7 passed because every move
+there was upward, not because its witness was better. A: the smallest A4 margin after the pass is 0.116.
+
+A3 is NOT an instrument fault: a digest-scope note with owed work. Owed: find out whether `_fixture_active` /
+`_fixture_filler` (rewritten by `track_active` on every encode) feed any later computation; if not, purity checks
+use a digest of weights and learning state only, with the full digest kept beside it and a red that a
+learning-off read on the combined cell leaves the purity digest equal; if they do, that is a finding for every
+byte-identical read check (B12), reported before anything changes. A also asked whether G3's held_digest
+includes those fields (with the G3 author).
