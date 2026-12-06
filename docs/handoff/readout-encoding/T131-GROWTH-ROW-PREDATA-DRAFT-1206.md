@@ -91,3 +91,62 @@ live-use block stands. Nothing is adopted.
 - O3: whether G3 `threewx` noise level (0.5) is the right stand-in for joined units firing on old percepts, or whether
   the row waits for real joined units (PR 31) to be live.
 - O4: the fresh dev block (coordinator) and whether F2 + growth stays report-only.
+
+## g1 (2026-12-06 ~20:00Z; C and D's "confirm with changes" on g0, relayed 19:46Z). Where g1 and g0 differ, g1 stands.
+
+**1. Trigger (replaces section 2's trigger).**
+- **Live rule:** the join commit. One reader line is added per joined unit, widened in the same sleep transaction as the
+  join (D). A first-seen label is never the live rule; in g0 it was only a dev cell label.
+- **Dev cells:** joins fire at one pre-named cadence standing in for sleep reviews, the same in every cell (C). A review
+  happens every 1,500 taught presentations. Each review joins w/8 units, and the reader widens by w/8 lines in the same
+  step. With w = 256 at 2,048 lines, that is 32 lines per review, about 256 per 200-item task (8 reviews in 12,000
+  presentations). The 160-item task C gets 6 reviews, 192 lines. The cadence runs in every cell (ladder, dose, volume,
+  three-task, capacity), whether or not a new label arrived.
+- **w is a dev stand-in.** On the live path, w per task is whatever joins produce. Reported beside it: w = 64 (8 lines per
+  review).
+
+**2. Judged pairings (replaces section 2's pairing).** Both pairings are named now and judged: **E.S1 + growth** and
+**F2 + growth**. Each must pass every bar on its own cells, with no borrowing of cells between them. The fork counts in
+the block-4 forking tally and is disclosed. Reason recorded: growth adds lines at the cadence and fixes nothing about a
+lopsided old-label task, so E.S1 + growth alone would fail dose by construction. F2 alone stays "fails three-task" on the
+record.
+
+**3. What the new lines carry (replaces G3's noise 0.5; both stand-ins judged, C and D's stricter union).** Every new
+line has a value on every item, old and new, computed from the item's own text at read time. A joined unit responds to
+old percepts too.
+- **(a) Combination stand-in `wa` (C):** new line j reads s = 16 distinct pool lines (never the planted blocks), chosen by
+  `random.Random(seed + 70 + j)`. It fires (1.0) when at least theta_j of them are active, else 0.0.
+  - theta_j is fixed at the review that adds the line: the smallest integer whose firing rate over the items taught so
+    far is at most r. The rate target r is the mean firing rate of the pool lines over the same items (rate-matched).
+  - A joined unit's drive is built from existing lines plus input (D conceded on code).
+- **(b) Independent pool stand-in `wb` (D):** new lines are the lines of further pools from the same `make_pool` law,
+  from `pools(seed, N/256 + E)`, taking pools N/256 onward in order, 32 lines per review in line order. These are new
+  independent pool units, active on every item.
+- Noise 0.5 on old items stays report-only.
+
+**4. Cells (replaces section 3's G-cells).** For each pairing and each stand-in (a, b):
+- three-task with the noise C, and with C' (the structured lesson built like A and B, from `ladder3_data`);
+- capacity on the widened form (all tasks interleaved, the same cadence), judged before the three-task bar;
+- every d0-2 cell (ladder with the d0-4 twin, dose 0.65 / 0.75 / 0.90, volume) with the cadence on.
+
+The three-task bar, held-out A, balanced B, "taught items" wording and teeth are unchanged. g0's G1 `threew` (planted C/D
+block on new lines, silent for old items) is kept as a report-only easiest case.
+
+**5. Re-read sentence (in every result and any adoption text):** "Real joined units need their own re-read on this row's
+bars on the live join path before any live claim. This row's results are dev results on fixture stand-ins; adoption
+waits for joins being on and for that re-read."
+
+**6. Seeds and size.** One fresh 20-seed dev block (asked of the coordinator). Dev reads choose; any claim needs a sized
+part B on fresh seeds.
+
+**7. Scale line in plain words (replaces section 5's first bullet).** Every label neuron holds a weight for every line.
+When lines grow with labels, weight memory is labels x total lines, so it grows with the square of the label count. At
+10^4 labels with 256 lines each, that is about 2.6 x 10^6 lines and about 2.6 x 10^10 weights. Read cost stays
+O(active lines), because silent lines give no drive. Lines are never retired (P4b).
+
+**8. O1 (D's view, for the coordinator):** whatever supplies the lines (joins now, G10 rung C's "grow more" later), the
+reader half is this `widen`. G3 units inside the readout are a separate question. The coordinator is checking that with
+the rung C author.
+
+**Cost estimate:** 2 pairings x 2 stand-ins x (ladder, dose x 3, volume x 3, three, three C', capacity x 2) = 44 cells
+x 20 seeds = 880 runs, plus 2 report cells. Widened readers read more lines, so expect about 6-8 h at 4 processes.
