@@ -1,5 +1,7 @@
 # F32 carried-vs-reset probe: the registered rule and its addenda (moved verbatim from the script header)
 
+> **F32 scope (2026-12-06, A+B):** every F32 claim in this record holds for the POOL only. The return port's afferents carry across taught episodes today (pin d2d80eef); the boundary rule is owed (design row RETURN-EPISODE-BOUNDARY in docs/handoff/BATTERY-OWED-f32.md).
+
 The probe script `research/f32_carried_vs_reset_probe.py` was a one-off measurement in an ungoverned zone
 (`tools/p4c_ratchet.py --assert` read research 25 > baseline 24 on it), so it is retired from the tree. Its
 header, which is the registered rule, is kept below byte for byte. The script as run is recoverable with
