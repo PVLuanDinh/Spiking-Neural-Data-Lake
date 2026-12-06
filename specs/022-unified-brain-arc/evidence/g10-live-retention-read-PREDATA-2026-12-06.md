@@ -1,4 +1,4 @@
-# G10 live-lake retention read (read-only, on a copy): pre-data text r2 (Dec 6), CONFIRMED by A+B with two pins folded
+# G10 live-lake retention read (read-only, on a copy): pre-data text r3 (Dec 6): r2 CONFIRMED by A+B with two pins folded; r3 adds the device owner's journal notes, for A+B
 
 r1 follows the corrected finding of Dec 6 in the testbed plan's findings list (ruled by A+B after the brain.py
 owner's code reading, landing f5a20711, PR 48 71f9767d). On the live posed path no record of held values,
@@ -10,6 +10,15 @@ grown units without checking solved status. r0's "solved = growth-loop ledger st
 Asked by reviewer A; text for A+B before anything runs. The steps 6-8 owner (who owns the red and the
 solved-gate design row) runs it on Luan's machine, never in the cloud. It measures; it decides nothing, changes
 nothing and fills no rung.
+
+## Precondition, tested first (the steps 6-8 owner's journal note, Dec 6 00:46Z)
+
+Likely vacuous on the live lake today. The landing branch (f5a20711) has no "solved" op, so no live build could
+have journaled one. The read-only byte scan of brain_lake.bin on 2026-12-05 (recorded in the posed_problem.py
+state_dict comment) found 0 posed carriers at any schema. Expected: 0 solved posed problems, 0 syncs after a
+solve. So the read first counts, on the copy, the posed_problem events and the solved events. If either is 0,
+the drift row reads "NOT MEASURABLE ON THIS LAKE", never "no drift". The description section below still runs
+if any posed actor exists.
 
 ## Copy only
 
@@ -53,11 +62,18 @@ Each read is made twice; any differing answer makes that problem REFUSED (non-de
 
 - Every solved problem is classed by whether its actor was ever published to chat (from the copy's records).
   R and N are reported separately for published and never-published actors.
-- For published actors: the number of chat syncs (`_g9_sync_context` installing into that actor) after its solved
-  stamp, and the size of the change they made to its grown units' output weights (largest absolute change and
-  the sum of absolute changes per actor, against the weights at the stamp where the copy's records hold them).
-  If the lake keeps no record from which syncs or the at-stamp weights can be recovered, that count is NOT
-  READABLE, stated as such.
+- Publication is read from the journal alone (owner's code reading, PR 48 brain.py:6376). Every posed event
+  (bind/teach/read/solved/admit) calls `_g9_publish_context` on its own actor after apply. So the published
+  problem after any event is the pid of the last posed_problem event, minus a refusal or boot withdrawal, which
+  the ledger records.
+- For published actors, the count: chat teach/turn events after a solved event while that pid is still the last
+  posed event. "Solved" is journaled as a posed_problem event, so this comes from event order.
+- For published actors, the SIZE of the out-weight change those syncs made: NOT in the journal (events carry
+  source, target and provenance, never weights). It is measured by deterministic REPLAY of the journal on the
+  copy, through the hydration path, which re-runs the same effect body and `_g9_sync_context` per chat event.
+  Diffs between checkpointed carriers are not used: they only resolve at checkpoint granularity. Reported per
+  actor: the largest and the summed absolute change of its grown units' output weights, from the solved event
+  to the end. If replay cannot be run on the copy, this is NOT READABLE.
 
 ## Description for every posed actor (reported whatever the source; claims nothing)
 

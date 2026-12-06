@@ -183,3 +183,28 @@ closed). Folded:
   flag on, scratch homes only), once G3 confirms the testbed learner can bind through it and PR 44's stack
   carries it. Meanwhile the one-sitting read MAY RUN, marked "stream check owed". It states no label and claims
   nothing. Its note repeats the dated finding that per-sitting gains did not compose.
+
+## Build (PR 44 a9a307f7), not run; one change to PC-1's form for A+B
+
+- Built: `pr2_admit` (activity check on the problem's teach texts, zero-slack refusal, half of the remainder per
+  admission, the clip installed on the deposit), `pr2_clip` (one sign-preserving factor per unit, two-sided
+  harm, w_in re-checked), `pr2_unit_report` (2f, 2g), `pc_units` / `install_pc` (PC-1 planted and held, PC-2
+  learning from 0), J+O (`nearest_witness` now also returns its setting), `row3_row`, `row3_reading` (labels in
+  the criteria's order; with the stream check owed it reports the shortening count and the label "stream check
+  owed"). `held_watch` now also records the save margin at solve. CLI: `row3run OUT SEED WORLD` (the 12 screen
+  sittings) and `readrow3 ROWS CUM_ROWS` (the cumulative read's rows, for the FULL/J reproduction check).
+  GRADIENT_CLAIM: `pr2_clip` NOT_A_RULE, `_move_halfway` DIRECT_SOLVE.
+- Reds on seed 11 (not a run seed): frozen-drive first (held margins equal their at-solve values exactly under
+  `combined`); halving (allotments never exceed the slack, the remainder is exact); the planted worst-case sign
+  set (all budgeted units against one held item, both sides; answer and margin kept; the red FAILS with the clip
+  disabled, mutation-checked); PC units fire on exactly their item; planted PC-1 outputs make every target right
+  and change no held answer; the label rule on planted rows. One sitting with all seven arms takes about 7.5 s
+  (timed on seed 11, position 3; nothing printed).
+- CHANGE FOR A+B (found while building, before any run): PC-1 as ONE hand-built unit is infeasible by
+  construction on stream B. On seed 11, position 3, the items answered wrong are {bag bet, ear act} and the
+  others {bag act, ear bet}: an XOR placement that no single threshold unit can single out. As written, the read
+  would be REFUSED as blind on every such sitting because of the control's shape, not the instrument's
+  sight. Built instead: ONE hand-built unit PER ITEM answered wrong. Each fires on exactly its item, with the
+  same LP and the same silence on everything else. Its outputs are planted by the same smallest-output LP and
+  held. PC-2 is the same units learning from 0. Nothing has been run. If A+B keep the single unit, the
+  one-unit form goes back in and the expected outcome is REFUSED (blind) on XOR-placed sittings.
