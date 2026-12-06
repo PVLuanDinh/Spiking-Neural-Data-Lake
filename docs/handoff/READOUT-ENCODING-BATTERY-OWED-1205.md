@@ -100,3 +100,9 @@ merge. Base: landing branch claude/project-thread-1sesx2 at fae307ec (PR 18).
   copy or a scratch home, never on the live brain or the real lake. Reason: on the fixture R collapses to the majority
   label on lopsided B (20 of 20 seeds at share 0.75; part A result, dated line 2 result), and the fixture cannot say
   whether the live path does the same. Expiry 2026-12-31 (read or renew by a dated line).
+- **2026-12-06 (C, on the FkK64 build f6137e68): owed before any pin, not blocking dev.** The dedup set `Fk.seen` grows
+  with every item ever taught, which breaks the store's O(labels) bound. Before a pin: key on the journal event id, or a
+  fixed-size filter with its false-skip rate stated, or word the bound to exclude it. (D: if FkK64 fails the three-task
+  bar, `threew`, task C on widened lines, becomes the key number; it is in the block's cells.)
+- **2026-12-06 18:31Z:** Luan approved both dev block runs (50050-50069, d0-4 Fa re-read; 50070-50089, d0-5 FkK64), relayed
+  by the coordinator with Luan's message attached.
