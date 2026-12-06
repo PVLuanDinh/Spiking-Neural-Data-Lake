@@ -269,3 +269,18 @@ identity red dropped because behaviour changes by design. Log: g10-alpha-whylook
 - Conclusion: the eligibility row removes the stale trace and nothing more. The runaway without firing is gone,
   and the anti-AND drift from read-based credit remains. That drift is the (b) row's job. Nothing is spent and
   nothing is claimed.
+
+## 13. A+B CONFIRMED 23e4154e (22:12Z). Record lines asked for
+
+- Census source: the count was run on Luan's machine, read-only, on the copy
+  D:\AI-project\lanes\lake-copy-1206\g10-copy, taken 2026-12-06 16:57:14Z. It found 0 posed actors, and the live
+  lake sha 695d01cf... matched the copy. Section 11 holds the full numbers.
+- OWED: the Windows GOLDEN re-pin (test_multi_problem_port PINS, Windows key "GOLDEN": None until recorded).
+- PRE-EXISTING failures, which also fail at HEAD without this row and are routed to their owners via the
+  coordinator:
+  - test_import_direction::test_allowlist_is_exact_and_pins_the_design_inventory: the posed_problem -> g5 cells
+    import counts differ from the allowlist; owner is whoever last widened those imports;
+  - test_fcc_e5_engine_ports::test_control_growth_stop_entry_found_by_the_same_lookup: h5py is missing in the
+    cloud (cloud env);
+  - test_g9live_live_home::test_ledger_public_surface_is_unchanged_and_refuses_a_non_owner_store: G9LIVE / landing
+    owner.

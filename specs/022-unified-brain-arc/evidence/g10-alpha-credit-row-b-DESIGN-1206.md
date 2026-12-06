@@ -1,0 +1,122 @@
+# Alpha route row (b): unit-own, two-sided credit on composite keyed rows (DESIGN r0, draft only, 2026-12-06)
+
+A+B union, 22:12Z (via coordinator). It sits on the fixed port: eligibility row r1, 23e4154e, confirmed. Nothing
+is built until A+B confirm this text. Live stays off.
+
+Evidence:
+- The learnability result (NOT SHOWN, 946ba9a5) and the why-look (f9b2362a).
+- The positive control under the fix (6a75c45f). On a clean trace, S-high drifts ANTI-AND, x end
+  [0.535, 0.584, 3.039, 2.990]. The third factor is the READ's RPE, the read answers GREET, so the trials that
+  deliver a GREET row are rewarded.
+- S-low never fires and never learns.
+
+## 1. The rule (1a's form, at the unit)
+
+For a composite teach with taught label y, and Q's target unit u:
+
+- **Should fire** (credit is the unit's own; never wiring, never the read):
+  - `should(u, y) = u.out[y] > 0`, the unit's own out-weight toward the taught label.
+  - The unit's out row is its vote; its sign is fixed by Dale and its learning (or its plant).
+  - A unit whose out[y] is 0 has no opinion, so no return-row credit flows to it (stated, not hidden).
+- **Fired** (margin-gated, so the rule pushes into the polytope's interior):
+  - `fired_m` = the unit's peak drive in its window is >= theta + m.
+  - `silent_m` = the peak drive is <= theta - m.
+  - m = 0.031 is the polytope's own margin (INTENTS r2 section 3). It is not a new constant.
+  - Inside the band (theta - m, theta + m), BOTH halves count as an error toward the side the unit should be on.
+- **Error-gated, two-sided** (1a: credit only when the unit is wrong):
+  - DEPRESS: the unit fired (not silent_m) and should not.
+    - delta_k = -lr x e_k on each eligible delivered row k.
+    - e_k is this event's causal eligibility (pre in this event, post = the unit's crossing).
+    - If the unit reached theta - m but did not cross, the post side is the reference time below.
+  - POTENTIATE: the unit did not fire_m and should.
+    - delta_k = +lr x e_k, with e_k = a_plus x exp(-(t_ref - pre_k) / tau_plus) for each row k delivered in this
+      event.
+    - **Post side when there is no spike:** t_ref = start + the step of the unit's PEAK DRIVE in its window,
+      ties to the earliest step. This is the moment the unit came closest; it is computed from the same
+      `_drive` the crossing uses.
+    - Q1 for A+B: peak-drive step (r0) or window end.
+  - Correct (fired_m and should, or silent_m and should not): no change.
+- Magnitude: lr, a_plus and tau_plus come from the port rule (existing). The read's RPE no longer reaches keyed
+  rows.
+- The readout neurons' own deposit and the parts are unchanged.
+- Rows not delivered in the event get nothing: the trace is per event (eligibility row).
+
+Why this answers both failures:
+- S-low: GG at 0.40 is silent, and should fires (out[GOAL] > 0 on the AND unit), so the GOAL rows potentiate
+  from the pre trace until GG fires with margin.
+- S-high: GR, RG and RR fire, should not, and get depressed on the rows they delivered, which are the GREET rows
+  and the single GOAL row. GG, when silent, potentiates.
+- The fixed point is the polytope's interior, by the margin gate.
+- Prediction, recorded now: both starts enter the polytope within E = 40 on most seeds. A start that oscillates
+  across the band edge shows as "inside at 40 but not stable": reported, not tuned.
+
+## 2. One source (P2)
+
+- The rule is drafted in S1 1a's form (error-gated deposit, the selection row, PR 28).
+- The final rule on return rows FOLLOWS S1's pick:
+  - S1 adopts 1a: this row stands as written.
+  - S1 adopts 1b, or neither arm moves: the row RETURNS to A+B before any build.
+- No second error-gating mechanism is added. The code is one helper shared with S1's 1a deposit, if S1 adopts 1a.
+  Otherwise this row is re-drafted.
+
+## 3. (a) Guard line only: a w_max band on composite keyed rows
+
+- The ratchet clip `|w_new| <= max(w_max, |w_old|)` after Dale's sign, the grown-output band's rule (PR 52),
+  applies to composite keyed rows. w_max comes from `label_band(Q's learner)`. If that is None (no stack
+  consolidation), the guard is OFF and every result says "keyed rows unbounded (no band)".
+- The guard is scale safety, not learning.
+- Prediction recorded: (a) alone, on today's read-RPE rule, fails. The anti-AND drift stays and is only capped at
+  w_max.
+
+## 4. Scope line
+
+- r0 recommends COMPOSITE KEYED ROWS ONLY.
+  - Non-composite return rows keep R-STDP x read RPE on the fixed port.
+  - Reason: rung C needs only keyed rows. Changing all return rows moves every posed problem's learning and needs
+    its own retention check on solved held reads.
+- If A+B pick ALL return rows instead, the row adds:
+  - a retention read (every solved fixture's held reads before vs after);
+  - a pin scan as in the eligibility row, section 5;
+  - for non-composite rows, should(u, y) uses the same out-weight rule.
+- Q2 for A+B: the scope.
+
+## 5. Marker, replay, door
+
+- The rule is selected by a composite factory field `"credit": "unit_error_v1"`. It is present only on composite
+  actors and set by the door at a live composite bind.
+- Replay recomputes through the same effect body. A composite actor without the field keeps the RPE rule and is
+  byte-equal.
+- Older builds refuse the field by the exact factory field set (R-CREDIT-DOOR).
+
+## 6. Reds (intents are committed on their own before the build)
+
+1. R-CREDIT-OWN: the third factor ignores the read. Planted readout answer right vs wrong with the same unit
+   outcome gives identical keyed-row deltas.
+2. R-CREDIT-SIGN: should() comes from u.out[y] only. Planted wiring changes (row sources and signs) leave it
+   unchanged; flipping out[y] flips the half.
+3. R-DEPRESS: the unit fires and should not, so the delivered rows depress and others are untouched.
+4. R-POTENTIATE: the unit is silent and should fire, so the delivered rows potentiate from the pre trace at the
+   peak-drive step. Silent and should-not: no change.
+5. R-MARGIN: a peak inside (theta - m, theta + m) counts as an error on both sides.
+6. R-CORRECT-NO-CHANGE.
+7. R-GUARD (a): with a band, no keyed row exceeds max(w_max, its start). Without one, the result is labelled.
+8. Put-back: without the field, keyed rows follow the RPE rule (byte-equal to 23e4154e on a composite fixture).
+9. R-CREDIT-DOOR (git show).
+10. R-START-FAILS (re-run amendment): neither start already passes the polytope under the new rule's fixture (the
+    8f2305e6 red, re-asserted at the amendment's fixture).
+
+## 7. The re-run (a dated amendment to the INTENTS, after this row is built and confirmed)
+
+- Fresh board seeds (8), the same two starts (S-high 0.80, S-low 0.40), the same 4D polytope and verdict table.
+- E = 40, and the parts are planted as before.
+- Fixture change, pre-data and disclosed: unit 40 gets out[GOAL] = +1.0 and every other out = 0.0, its AND vote.
+  It was all 0 in r2, which would leave should() empty.
+- Q3 for A+B: the planted vote vs the unit's own learned out. A learned out needs the readout's deposit on grown
+  outputs and is the selection row's business, so r0 plants it.
+- Read once. Spent seeds stay spent. Live stays off.
+
+## 8. Scale
+
+- Per teach, the cost is O(delivered rows) plus one peak-drive scan of the target unit's window (12 steps). That
+  is the same order as today.
+- No new state: should() is read from the unit row, and peak drive is recomputed from this event's afferents.
