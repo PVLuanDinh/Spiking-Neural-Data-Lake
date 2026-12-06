@@ -194,7 +194,11 @@ def test_problem_ports_do_not_claim_an_integer_payload():
     the repo's symbolic-token row (broadcast_out's TYPE HONESTY precedent): f4 + EVENT.
     RED ON THE BASE for the right reason: both endpoints still declare the old i8 row, and
     halving the fix (one endpoint only) reds check_types as a dtype mismatch the existing
-    check-clean test already holds visible."""
+    check-clean test already holds visible.
+
+    RE-READ 2026-12-05 (GAP5 V1, reviewers C + D, option A), as this pin asked: a real key
+    dtype landed (wiring_manifest.KEY_DTYPE), so both endpoints declare "key" -- still not
+    an integer (i8 stays struck), and no longer the f4 stand-in."""
     rebuilt = _rebuilt()
     for key in (("brain", "problem_out"), ("growth_stop", "problem_in")):
         port = rebuilt.ports[key]
@@ -202,10 +206,10 @@ def test_problem_ports_do_not_claim_an_integer_payload():
             f"{key}: the posed-problem payload is a symbolic token; losing EVENT drops the "
             "one marker the manifest has for it"
         )
-        assert port.dtype == "f4", (
-            f"{key}: dtype {port.dtype!r} -- the pose is the STRING taught_problems key; "
-            "i8 re-claims the integer event tag the reviewer struck. If a real key dtype "
-            "lands in the manifest model, RE-READ this pin, never delete it"
+        assert port.dtype == "key", (
+            f"{key}: dtype {port.dtype!r} -- the pose is the STRING taught_problems key and "
+            "rides as wiring_manifest.KEY_DTYPE; i8 re-claims the integer event tag the "
+            "reviewer struck, f4 the stand-in the key dtype replaced"
         )
         assert port.unit == "problem_id"
 

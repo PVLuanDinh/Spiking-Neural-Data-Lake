@@ -4551,6 +4551,8 @@ class Brain:
             "rpe": round(
                 float(getattr(self.brain.arm, "_rpe", 0.0)), 4
             ),  # reward-prediction error (the dopamine signal)
+            # GAP5 (reviewers C + D): dopamine reads that failed and kept the last level, counted
+            "da_read_failures": int(getattr(self.brain.arm, "_da_read_failures", 0)),
             "map_position": (
                 list(getattr(getattr(self.brain.arm, "_allo", None), "position", ()) or ()) or None
             ),  # allocentric cognitive map
@@ -7470,14 +7472,35 @@ def declare_ports(manifest):
     # declare_ports): f4 + EVENT, where EVENT marks the payload symbolic and the f4 names
     # NO numeric field here (nothing builds one; disclosed). A key dtype is OWED as a
     # manifest-model finding -- not invented in this round.
+    # GAP5 V1 (decided 2026-12-05, reviewers C + D, option A): the owed key dtype LANDED
+    # (wiring_manifest.KEY_DTYPE); the id now rides the ring whole, as UTF-8.
     manifest.declare_port(
         "brain",
         Port(
             name="problem_out",
             region="cortex",
             shape=(1,),
-            dtype="f4",
+            dtype="key",
             unit="problem_id",
+            encoding="EVENT",
+            kind="OUT",
+            declaring_module="brain",
+            delivery_policy="all-or-none",
+        ),
+    )
+    # GAP5 V2 (decided 2026-12-05, reviewers C + D): the TEACHING deposit is its own producer.
+    # The brain teaches the readout learner a response LABEL (learn_part_d_episode on the posed
+    # path, the chat teach on the chat path); interact's teaching branch deposits +1 on the
+    # taught neuron and -1 on a wrong answer -- not the dopamine factor reward_in carries. The
+    # label is a key (wiring_manifest.KEY_DTYPE). The CONSUMER declares the edge.
+    manifest.declare_port(
+        "brain",
+        Port(
+            name="teach_out",
+            region="cortex",
+            shape=(1,),
+            dtype="key",
+            unit="response_label",
             encoding="EVENT",
             kind="OUT",
             declaring_module="brain",

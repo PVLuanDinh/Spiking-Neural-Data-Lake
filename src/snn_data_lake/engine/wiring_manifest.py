@@ -62,6 +62,47 @@ ENCODINGS = frozenset({"VEC_DENSE", "VEC_SPARSE", "SCALAR_DENSE", "SCALAR_SPARSE
 KINDS = frozenset({"IN", "OUT", "REF"})
 JOIN_POLICIES = frozenset({"sum", "max", "concat", "typed-merge", "arbitrate"})
 
+#: GAP5 V1 (decided 2026-12-05, reviewers C + D, option A; GAP5-OPEN-VALUES-1205.md): the KEY
+#: dtype -- a UTF-8 id (a posed problem's taught_problems key), never a number. A key port is
+#: EVENT-encoded, shape (1,), delivered all-or-none and joined only by arbitrate; any other
+#: combination is refused at construction and is a check_types finding on the load path.
+#: The producer owes ids that are unique and permanent in the lake (an id is never re-bound to
+#: a different problem); this dtype carries them, it does not mint them.
+KEY_DTYPE = "key"
+#: the longest id in UTF-8 bytes: the ring frame's one-byte length field (signal_ring), so an
+#: id the frame cannot carry whole is refused, never truncated
+KEY_MAX_BYTES = 255
+
+
+def check_key(key) -> str:
+    """An id a key port may carry, returned unchanged; REFUSES (ValueError) a non-str, an empty
+    id, one that is not encodable as UTF-8, or one over KEY_MAX_BYTES -- never truncated."""
+    if type(key) is not str or not key:
+        raise ValueError(f"REFUSED: a key is a non-empty str, got {key!r}")
+    try:
+        raw = key.encode("utf-8")
+    except UnicodeEncodeError as exc:
+        raise ValueError(f"REFUSED: key {key!r} is not valid UTF-8 ({exc.reason})") from None
+    if len(raw) > KEY_MAX_BYTES:
+        raise ValueError(f"REFUSED: key is {len(raw)} UTF-8 bytes, over {KEY_MAX_BYTES}")
+    return key
+
+
+def key_port_problems(port) -> list[str]:
+    """What makes `port` an ill-formed KEY port ([] for a well-formed one or a non-key port)."""
+    if getattr(port, "dtype", None) != KEY_DTYPE:
+        return []
+    out = []
+    if port.encoding != "EVENT":
+        out.append(f"encoding {port.encoding!r} (a key is EVENT only)")
+    if tuple(port.shape) != (1,):
+        out.append(f"shape {tuple(port.shape)} (a key is one id, shape (1,))")
+    if port.kind == "IN" and port.join_policy != "arbitrate":
+        out.append(f"join {port.join_policy!r} (keys join by arbitrate only)")
+    if port.kind == "OUT" and port.delivery_policy != "all-or-none":
+        out.append(f"delivery {port.delivery_policy!r} (a key cannot be graded)")
+    return out
+
 
 @dataclass(frozen=True)
 class Port:
@@ -115,6 +156,9 @@ class Port:
             isinstance(d, int) and d > 0 for d in self.shape
         ):
             raise ValueError(f"port {self.name!r}: shape must be a tuple of positive ints")
+        bad_key = key_port_problems(self)
+        if bad_key:
+            raise ValueError(f"key port {self.name!r} REFUSED: " + "; ".join(bad_key))
 
     def to_dict(self) -> dict:
         d = {
@@ -213,6 +257,9 @@ class WiringManifest:
                 )
             if sp.unit != dp.unit:
                 out.append(f"edge {(src_f, src_p, dst_f, dst_p)}: unit {sp.unit!r} -> {dp.unit!r}")
+        for key, p in sorted(self.ports.items()):
+            for problem in key_port_problems(p):
+                out.append(f"key port {key}: {problem}")
         for key, shape in inferred.items():
             dst = self.ports[key]
             if shape is None:
@@ -488,6 +535,31 @@ def main() -> int:
     d3["ports"][0][1]["unit"] = "volts"
     if not WiringManifest.from_dict(d3, strict=False).check_types():
         print("wiring_manifest self-check FAILED: the type-mismatch red did not fire")
+        return 1
+    # GAP5 V1: a key port joined by anything but arbitrate is refused at construction, and the
+    # same defect arriving through the load path is a check_types finding
+    key_in = dict(
+        name="k_in",
+        region="cortex",
+        shape=(1,),
+        dtype=KEY_DTYPE,
+        unit="problem_id",
+        encoding="EVENT",
+        kind="IN",
+        declaring_module="growth_stop",
+    )
+    try:
+        Port(**key_in, join_policy="sum")
+        print("wiring_manifest self-check FAILED: a summed key port constructed")
+        return 1
+    except ValueError:
+        pass
+    km = WiringManifest()
+    km.declare_port("growth_stop", Port(**key_in, join_policy="arbitrate"))
+    d4 = km.to_dict()
+    d4["ports"][0][1]["join_policy"] = "sum"
+    if not any("key port" in f for f in WiringManifest.from_dict(d4, strict=False).check_types()):
+        print("wiring_manifest self-check FAILED: the loaded summed-key red did not fire")
         return 1
     # serialization round-trip (skip-loudly without nir; the checks above never needed it)
     if _nir_available():
