@@ -288,3 +288,18 @@ C withdrew sleep. The oracle task-end Fa (unbounded store) stays the upper bound
 - **Wording rule:** no text may say Fa or Fk "keeps what it learned" without "taught items". If the held-out read
   confirms the smoke, the sentence is "keeps the taught items it has seen, not the rule".
 - **Seeds:** a fresh 20-seed dev block, to be claimed by the coordinator; never 50050-50069 or any earlier block.
+
+**d0-5 folds (2026-12-06 ~18:20Z; C and D confirmed d0-5 with K = 64, k = 16; folds as relayed, before any build or read):**
+- **Store bound (both):** no total cap. k = 16 per seen label, so the store grows as O(labels seen). The "at most 64"
+  in d0-5 is only the count for this fixture's 4 labels. Any adoption text states this growth. D's floor(64 / L)
+  alternative is recorded but not used (the reviewers' joint fold is per-label k without a total cap). Dev cells have at
+  most 4 labels, so the fixture result is the same either way (D).
+- **Distinct items (D):** the reservoir samples distinct taught items. An item enters at its first presentation and later
+  presentations of it are skipped. Expected share after B in the ladder cell: each label holds about 100 A items and then
+  about 100 B items, so about 8 of 16 slots per label still hold A items. Actual per-seed, per-label A counts are
+  reported.
+- **Rows record (C):** at every trigger, the store size and the per-label counts (compact list per trigger).
+- **Report arms cannot rescue (D):** if FkK64 fails and a report arm passes, that arm becomes a candidate only by a new
+  dated line and a fresh block (forking tally block 4).
+- **Cost (D):** wall time per seed reported beside E0's (one trigger replays up to 64 items per 64 taught presentations,
+  up to double the teaching ticks).
