@@ -42,6 +42,10 @@ check, which the ask says must stay. It is left out and pinned refused; a ruling
 
 ii.xor CAPACITY; ii.twin SEPARABLE; c1d CAPACITY. One seed, a fixture reading, no claim.
 
+**Re-label, dated 2026-12-06 (A+B ruling):** certificate on the chat learner (not the taught learner); gate 10. These three kinds were read on the canonical (chat)
+learner, by the adapter and by a direct call. The posed path teaches the actor's own Part D learner instead
+(see gate10-certificate-chat-learner-FINDING-1206.md). The first label was "First diagnosis recorded"; the numbers stand as read.
+
 ## Limit
 
 Acceptance is not solvability. C16 passed with the stack OFF. Whether the stacked canonical learner solves
