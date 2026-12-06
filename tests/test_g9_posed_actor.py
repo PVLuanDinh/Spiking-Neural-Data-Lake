@@ -17,6 +17,7 @@ def _bind(
     routing=None,
     problem_id="ii.xor",
     first=0,
+    feed=0.0,
 ):
     from snn_data_lake.growth.grown_code import GrownUnit
     from snn_data_lake.growth.growth_loop import BudgetValues, Ledger, make_admission
@@ -64,7 +65,7 @@ def _bind(
         "population_origin": origin,
         "units": unit_rows(units),
         "birth_rows": births,
-        "w_feed": [[0.0] * n for _ in range(256)],
+        "w_feed": [[float(feed) * u.sign if feed else 0.0 for u in units] for _ in range(256)],
         "t_post_g": float(max(u.window for u in units) + 3),
         "source_signs": {label: 1 for label in labels},
         "attachments": [
@@ -1546,3 +1547,108 @@ def test_pin_return_afferents_carry_across_taught_episodes_today():
         actor = brain._g9_actors["ii.xor"]
         assert not actor.port.pending
         assert not any(actor.port.context(actor.units, actor.clock).values())
+
+
+def _read_source(actor, *, cold=True):
+    value = {
+        "op": "read",
+        "problem_id": actor.factory["problem_id"],
+        "turns": [[t.text, t.role, None] for t in _episode()],
+        "shifted_label": None,
+        "neuron_mask": [True] * len(actor.reader.learner.neurons),
+        "return_mask": [True] * len(actor.port.rows),
+        "return_neutered": False,
+    }
+    return {**value, "read_v": 2} if cold else value
+
+
+@pytest.mark.pool
+def test_a_judged_read_leaves_the_port_byte_identical():
+    """H (A+B 2026-12-06 02:35Z), condition 1: a judged read runs on a copy with pending, pre
+    and post empty and is discarded whole; the port and the actor clock are as they were."""
+    with _private_brain() as (brain, _):
+        _, _, actor = _bind(brain)
+        _teach(brain, actor)
+        actor = brain._g9_actors["ii.xor"]
+        assert actor.port.pending  # carried arrivals exist (the pin's state)
+        before = (copy.deepcopy(actor.port.state_dict()), actor.clock)
+        brain._g9_apply_source(_read_source(actor))
+        actor.read_held([[t.text, t.role, None] for t in _episode()])
+        actor = brain._g9_actors["ii.xor"]
+        assert (actor.port.state_dict(), actor.clock) == before
+        # control: the pre-H read on the same state leaves carry behind (what H removes)
+        snap = actor.snapshot()
+        try:
+            actor._effect(_read_source(actor, cold=False), event_id="control pre-H read")
+            assert (actor.port.state_dict(), actor.clock) != before
+        finally:
+            actor.rollback(snap)
+
+
+@pytest.mark.pool
+def test_a_judged_read_does_not_depend_on_carried_arrivals(monkeypatch):
+    """H, condition 2: the same held read gives the same reader input whatever arrivals the
+    taught episodes left (carried vs none, same weights). Control: the pre-H read on the same
+    two states sees different input, so the comparison is sensitive."""
+    with _private_brain() as (brain, _):
+        # a non-zero, sign-unbalanced feed: the default fixture's zero feed (and a +1/-1 pair with
+        # equal drive) hides the grown drive from the reader, so the comparison would be blind
+        _, _, actor = _bind(brain, n=3, feed=0.5)
+        _teach(brain, actor)
+        learner_cls = type(brain._g9_actors["ii.xor"].reader.learner)
+        seen, respond = [], learner_cls.respond
+        monkeypatch.setattr(
+            learner_cls,
+            "respond",
+            lambda self, f, *a, **k: (seen.append(list(f)), respond(self, f, *a, **k))[1],
+        )
+
+        def features(value, *, journal):
+            seen.clear()
+            a = brain._g9_actors["ii.xor"]
+            if journal:
+                brain._g9_apply_source(value)
+            else:
+                snap = a.snapshot()
+                try:
+                    a._effect(value, event_id=f"control after {a.last_event_id}")
+                finally:
+                    a.rollback(snap)
+            return seen[0]
+
+        a = brain._g9_actors["ii.xor"]
+        carried = (
+            features(_read_source(a), journal=True),
+            features(_read_source(a, cold=False), journal=False),
+        )
+        brain._g9_apply_source(
+            {"op": "reset", "problem_id": "ii.xor"}
+        )  # weights kept, arrivals gone
+        a = brain._g9_actors["ii.xor"]
+        assert not a.port.pending
+        empty = (
+            features(_read_source(a), journal=True),
+            features(_read_source(a, cold=False), journal=False),
+        )
+        assert carried[0] == empty[0], "a cold read saw the carried arrivals"
+        assert carried[1] != empty[1], "control: the pre-H read must see them"
+
+
+@pytest.mark.pool
+def test_a_pre_h_read_replays_with_its_journaled_carried_semantics():
+    """H, condition 3: a read journaled WITHOUT read_v (pre-H) replays with the carried
+    semantics it ran under, so a restart reaches the recorded state."""
+    with _private_brain() as (brain, private):
+        _, _, actor = _bind(brain)
+        _teach(brain, actor)
+        assert brain._flush_interaction_learner()
+        _teach(brain, actor)
+        brain._g9_apply_source(_read_source(brain._g9_actors["ii.xor"], cold=False))
+        _teach(brain, actor)
+        expected = _semantic(brain)
+        brain._r2_close("constructed_crash", RuntimeError("before checkpoint"))
+        _close_for_restart(brain)
+        restarted = _restart(private)
+        assert restarted["fault"] is None
+        assert restarted["semantic"] == expected
+        assert restarted["redo"] == 3

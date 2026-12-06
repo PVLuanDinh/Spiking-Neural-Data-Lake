@@ -15,6 +15,7 @@ def _read(brain, actor, episode=None):
     return brain._g9_apply_source(
         {
             "op": "read",
+            "read_v": 2,
             "problem_id": actor.factory["problem_id"],
             "turns": [[t.text, t.role, None] for t in (episode or _episode())],
             "shifted_label": None,

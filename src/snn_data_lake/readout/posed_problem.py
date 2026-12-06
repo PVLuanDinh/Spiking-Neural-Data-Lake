@@ -672,9 +672,16 @@ def posed_source(value):
             "typed attachment and output-mask lists",
         )
     elif op in {"teach", "read"}:
+        pose = common | {"turns", "shifted_label", "neuron_mask", "return_mask", "return_neutered"}
+        # `read_v: 2` = a COLD judged read (RETURN-EPISODE-BOUNDARY, H, A+B 2026-12-06): it starts
+        # from an empty-arrival port and leaves the port as it found it. A read without it is the
+        # pre-H read and replays with the carried semantics it was journaled under.
         need(
-            set(value)
-            == common | {"turns", "shifted_label", "neuron_mask", "return_mask", "return_neutered"},
+            set(value) == pose
+            or op == "read"
+            and set(value) == pose | {"read_v"}
+            and type(value["read_v"]) is int
+            and value["read_v"] == 2,
             "pose fields",
         )
         turns = value["turns"]
@@ -958,10 +965,6 @@ class PosedActor:
 
     def _effect(self, value, *, event_id):
         """One effect implementation; live caller admits first, boot caller validates full receipt."""
-        from snn_data_lake.growth.grown_code import latencies, segment_psp
-        from snn_data_lake.instruments import g5_readout_cells as cells
-        from snn_data_lake.readout import inseparable_problem as ip
-
         posed_source(value)
         _need(event_id != self.last_event_id, "duplicate actor event")
         if value["op"] == "reset":  # the episode boundary
@@ -981,6 +984,28 @@ class PosedActor:
         )
         self.return_neutered = value["return_neutered"]
         self.validate_effect(value)
+        cold = None
+        if value["op"] == "read" and value.get("read_v") == 2 and self.port is not None:
+            # H: taught episodes carry return arrivals by design; a judged read is cold. It runs on
+            # the port with pending, pre and post empty, and the port (weights, eligibility, clock,
+            # last event) and the actor clock are restored after, so it neither sees nor leaves carry.
+            cold = (copy.deepcopy(self.port.state_dict()), self.clock)
+            self.port.pending.clear()
+            self.port.pre[:] = [None] * len(self.port.rows)
+            self.port.post[:] = [None] * len(self.port.rows)
+        try:
+            return self._pose(value, event_id=event_id)
+        finally:
+            if cold is not None:
+                self.port.load_state_dict(cold[0])
+                self.clock = cold[1]
+
+    def _pose(self, value, *, event_id):
+        """The teach/read body of `_effect` (split out so a cold read can restore around it)."""
+        from snn_data_lake.growth.grown_code import latencies, segment_psp
+        from snn_data_lake.instruments import g5_readout_cells as cells
+        from snn_data_lake.readout import inseparable_problem as ip
+
         pool = self.reader.drive._pool
         pool.reset_carriers()  # actual G5 episode reset, return continuation is explicitly separate.
         # reset_carriers keeps the percept count; zeroed so the fork's whole state after an event
@@ -1103,6 +1128,7 @@ class PosedActor:
                 "neuron_mask": [True] * len(self.reader.learner.neurons),
                 "return_mask": [True] * (0 if self.port is None else len(self.port.rows)),
                 "return_neutered": return_neutered,
+                "read_v": 2,
             }
             return self._effect(value, event_id=f"held-read after {self.last_event_id}")
         finally:

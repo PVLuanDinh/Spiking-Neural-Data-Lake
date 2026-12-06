@@ -6422,6 +6422,7 @@ class Brain:
         return self._g9_apply_source(
             {
                 "op": "read",
+                "read_v": 2,
                 "problem_id": problem_id,
                 "turns": [[t.text, t.role, t.label] for t in episode],
                 "shifted_label": None,
