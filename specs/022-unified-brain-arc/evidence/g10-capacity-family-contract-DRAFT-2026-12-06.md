@@ -277,7 +277,8 @@ of the port on a Brain, or any live use, is Luan's decision.
 6. The family is built with every red above seen to fire, and the per-world proof plus witness passes on every
    served id.
 7. The PORT rows of section 3c for the read in question.
-8. The order of section 3a: screen, then both fixture halves, then judged seeds.
+8. The order of section 3a as amended (amendment 1): both fixture halves, then the screen on the port's carried
+   GROW learner (after positive control B), then judged seeds.
 9. (Amendment 2, 5c) The stack-ON carried certificate, for the judged multi-problem rung only.
 
 ## 7. Ruled in round 1, and still open
