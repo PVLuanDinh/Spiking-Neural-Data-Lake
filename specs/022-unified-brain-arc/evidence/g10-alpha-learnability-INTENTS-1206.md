@@ -1,7 +1,7 @@
 # G10 rung C alpha route: learnability check, INTENTS r2 (pre-data, written before any seed; 2026-12-06)
 
 r1 07e44400 CONFIRMED by A+B with folds (21:12Z, 4D polytope accepted). r2 folds them (sections 2-6 edited in
-place). The polytope code and the start-state reds are at PR 23 ce45a3e6 (`composite_polytope_misses`).
+place). The polytope code and the start-state reds are at PR 23 8f2305e6 (`composite_polytope_misses`).
 
 Design: g10-composition-alpha-route-DESIGN-1206.md r1 (A+B confirmed 1404bca4), section 7 + the 20:57Z
 conditions. Route build: PR 23 49b735a0 (piece 1). This file is committed on its own, before any seed is run
@@ -35,7 +35,7 @@ polytope of the pinned offset (2, 2), and does Q's judged read get every item ri
   - S-low: the four delivered rows at 0.40. GG does not fire at the start, so the GOAL rows must potentiate.
   - In both, the 14 rows of the other 7 labels start at 0.0 and never receive an arrival in this family. All sources
     are sign +1.
-  - Red (ce45a3e6, `test_the_polytope_reads_r1s_symmetric_interval_and_both_starts_fail_it`): each start is
+  - Red (8f2305e6, `test_the_polytope_reads_r1s_symmetric_interval_and_both_starts_fail_it`): each start is
     outside the polytope, with exactly the failures named above.
 - Schedule: E = 40 epochs. Each epoch presents the four combinations once, in an order drawn from
   `random.Random(crc32(f"{seed}:alpha-order:{epoch}"))`. Each presentation = part A read, part B read, then the Q
@@ -52,7 +52,7 @@ else 0, and fire step f = max(a, b) + 1, x is INSIDE the polytope iff for every 
   0.657 <= w_G <= 1.098.
 
 The check is these inequalities evaluated at the learned x (no LP, no tolerance beyond exact float compare), as
-coded in `posed_problem.composite_polytope_misses` (ce45a3e6). The VERDICT is on this 4D polytope; the symmetric
+coded in `posed_problem.composite_polytope_misses` (8f2305e6). The VERDICT is on this 4D polytope; the symmetric
 slice (the mean of the two GOAL rows and the mean of the two GREET rows) is reported beside it. An asymmetric
 point inside counts and is reported as asymmetric.
 
