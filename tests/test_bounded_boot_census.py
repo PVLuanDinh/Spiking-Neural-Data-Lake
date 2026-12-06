@@ -84,6 +84,7 @@ def test_a_kindless_record_with_a_learner_marker_is_refused(marker):
 def test_the_diary_shape_alone_is_complete_and_clean():
     r = _receipt(_turn(1), DIARY, dict(DIARY, when="1", session="1"))  # legacy + R1 F3 shapes
     assert r["complete"] is True and r["autobiographical_count"] == 2
+    assert r["autobiographical_by_shape"] == {"with_session": 1, "without_session": 1}
     assert r["foreign_count"] == 0 and r["refused_classified_rows"] == []
 
 
@@ -91,3 +92,10 @@ def test_foreign_shapes_are_counted_never_refused():
     r = _receipt(_turn(1), dict(DIARY, mood="x"), {"kind": "visit", "who": "x"})
     assert r["complete"] is True and r["critical_event_ordinals"] == []
     assert r["foreign_count"] == 2 and r["autobiographical_count"] == 0
+
+
+@pytest.mark.parametrize("marker", ["event_id", "seq", "schema", "split", "src"])
+def test_the_session_diary_plus_any_other_marker_is_refused(marker):
+    r = _receipt(_turn(1), dict(DIARY, session="1", **{marker: "1"}))
+    assert [row["reason"] for row in r["refused_classified_rows"]] == ["kindless_marker"]
+    assert r["complete"] is False and r["autobiographical_count"] == 0

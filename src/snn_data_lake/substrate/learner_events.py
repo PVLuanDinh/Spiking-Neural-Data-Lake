@@ -45,11 +45,11 @@ _LEARNER_MARKERS = frozenset({"event_id", "session", "seq", "schema", "split", "
 # this CLASSIFIES a decoded episode against that shape (brain.py ~:205, sleep_pruner_census.py,
 # structural_rewiring.py matched on wording only: asset paths, a workload, carrier validation)
 def census_bucket(episode):
-    """'autobiographical' for the exact kind-less diary shape, else the field-set key it is counted
-    under as foreign (never refused)."""
+    """'autobiographical' / 'autobiographical+session' for the two closed kind-less diary shapes,
+    else the field-set key it is counted under as foreign (never refused)."""
     keys = frozenset(episode)
     if "kind" not in episode and keys in _AUTOBIOGRAPHICAL_SHAPES:
-        return "autobiographical"
+        return "autobiographical+session" if "session" in keys else "autobiographical"
     return "fields:" + ",".join(sorted(keys))
 
 
@@ -383,7 +383,7 @@ class _Classifier:
                 self.strict
                 and kind is None
                 and _LEARNER_MARKERS & raw.keys()
-                and census_bucket(raw) != "autobiographical"
+                and not census_bucket(raw).startswith("autobiographical")
             ):
                 return None, {"ordinal": ordinal, "reason": "kindless_marker"}
             return None, None
@@ -468,7 +468,7 @@ def scan_learner_events(
         raise ValueError("R2 strict read must bind the active canonical home lake")
     acc = {"classified": _home.EMPTY_CHAIN, "n_classified": 0, "eligible": _home.EMPTY_CHAIN}
     acc.update(n_eligible=0, refused=[], critical=[], digest=EMPTY_PREFIX_DIGEST, at_cursor=None)
-    acc.update(n_autobiographical=0, n_other_tag=0, foreign=Counter())
+    acc.update(auto=Counter(), n_other_tag=0, foreign=Counter())
 
     def sink(row, episode):
         if episode is None:
@@ -477,8 +477,8 @@ def scan_learner_events(
         event, crow = c.step(episode, row["ordinal"])
         if crow is None:  # no learner kind, schema or marker
             bucket = census_bucket(episode)
-            if bucket == "autobiographical":
-                acc["n_autobiographical"] += 1
+            if bucket.startswith("autobiographical"):
+                acc["auto"][bucket] += 1
             else:
                 # ponytail: one key per distinct shape; a lake of many shapes grows the receipt
                 acc["foreign"][bucket] += 1
@@ -508,7 +508,11 @@ def scan_learner_events(
             "classified_chain": acc["classified"],
             "classified_count": acc["n_classified"],
             # rows_count == classified + autobiographical + foreign + other_tag + len(refused_rows)
-            "autobiographical_count": acc["n_autobiographical"],
+            "autobiographical_count": sum(acc["auto"].values()),
+            "autobiographical_by_shape": {
+                "with_session": acc["auto"]["autobiographical+session"],
+                "without_session": acc["auto"]["autobiographical"],
+            },
             "foreign_count": sum(acc["foreign"].values()),
             "foreign_fields": dict(sorted(acc["foreign"].items())),
             "other_tag_count": acc["n_other_tag"],
