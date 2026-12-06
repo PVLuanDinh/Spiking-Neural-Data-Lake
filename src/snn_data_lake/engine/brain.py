@@ -7416,14 +7416,17 @@ class Brain:
         in its factory (Q2; also a bind with no units, whose port a later admit creates). A live teach of a pre-marker port actor with no port
         history first journals the marker row (B MEDIUM); one WITH history is refused by
         `validate_effect` (G9_RETURN_TRACE_PREFIX). Trials and brackets write no marker row."""
-        from snn_data_lake.readout.posed_problem import TRACE_PER_EVENT
+        from snn_data_lake.readout.posed_problem import COMPOSITE_CREDIT, TRACE_PER_EVENT
 
         if mode != "live" or type(value) is not dict:
             return value
         op = value.get("op")
         f = value.get("factory")
         if op == "bind" and type(f) is dict and "trace" not in f:
-            return {**value, "factory": {**f, "trace": TRACE_PER_EVENT}}
+            f = {**f, "trace": TRACE_PER_EVENT}
+            if "composite" in f and "credit" not in f:  # alpha row (b) r1: unit-own credit
+                f["credit"] = COMPOSITE_CREDIT
+            return {**value, "factory": f}
         actor = (self._g9_actors or {}).get(value.get("problem_id"))
         if (
             op == "teach"

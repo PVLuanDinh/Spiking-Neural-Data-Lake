@@ -152,3 +152,19 @@ Build choices (G3, disclosed):
 - (a) guard: band = `label_band(Q's learner)`, applied to keyed rows as the ratchet `clip_to_sign(band=,
   prior=)`. None means the guard is off; results say "keyed rows unbounded (no band)".
 - Non-keyed rows on a composite actor keep the RPE rule. Reads (learn off) change nothing.
+
+## 10. Build record (2026-12-06, G3)
+
+- Code: `GrownReturnPort.apply(unit_credit=)` + `_credited` (grown_code.py); `PosedActor._unit_credit`, factory key
+  `"credit"`, `COMPOSITE_CREDIT`, `COMPOSITE_MARGIN` (posed_problem.py); live door adds `"credit"` at a composite
+  bind in `Brain._g9_trace_marker` (brain.py). Credit needs the per-event trace (refused otherwise).
+- Reds: tests/test_alpha_credit_row_b.py, 14: margin == polytope default; R-NO-RPE (reward +5 / 0 / -5 identical,
+  reward_deltas included); DEPRESS; POTENTIATE; MARGIN (inside the band = no change); CORRECT; R-NO-ARRIVAL-ZERO;
+  GUARD (ratchet at band, None = off) with put-back; credit refused without per_event; marker composite-only;
+  R-CREDIT-SIGN with R-TREF-TIE (earliest peak step); R-CREDIT-DOOR (older build 1fe0fd7e refuses the field).
+- Regression: 752 related tests pass; 3 fail, all failing at HEAD before this build (test_import_direction allowlist,
+  test_fcc_e5 h5py, test_g9live_live_home ledger; owners named in the eligibility design sec 13).
+- NOT run: the learnability re-run. It waits for S1's reading; seeds are claimed only after that. Results will be
+  labelled "output map planted" (component check, never "composition learned").
+- Owed (unchanged): learned-out arm design; bare return rows' own row; owed lines (a) on-demand fill and (b)
+  composite teaching through the trial path; Windows GOLDEN.

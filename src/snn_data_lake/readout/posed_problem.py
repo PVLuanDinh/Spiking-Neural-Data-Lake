@@ -780,7 +780,7 @@ def posed_source(value):
         f = value["factory"]
         need(
             type(f) is dict
-            and set(f) - {"engine_binding", "out_band", "composite", "trace"}
+            and set(f) - {"engine_binding", "out_band", "composite", "trace", "credit"}
             == {
                 "problem_id",
                 "labels",
@@ -801,6 +801,10 @@ def posed_source(value):
         # grown output band (DESIGN grown-output-band-DESIGN-1206.md 2.3): present only when ON;
         # a bound-OFF factory keeps today's exact field set
         need(f.get("out_band", True) is True, "out_band: present only as True (bound ON)")
+        need(
+            "credit" not in f or (f["credit"] == COMPOSITE_CREDIT and "composite" in f),
+            "credit: unit_error_v1 on a composite factory only (alpha row (b))",
+        )
         need(
             f.get("trace", TRACE_PER_EVENT) == TRACE_PER_EVENT,
             "trace: present only as per_event (eligibility row r1)",
@@ -1104,6 +1108,10 @@ SHARED_ACTOR_SCHEMA = "g9.posed.actor.shared.v1"
 # label, window 12. Opt-in by the factory's `composite` field; every other actor is unchanged.
 #: a composite actor's carrier schema; an older build refuses it (and its bind) by exact field set
 COMPOSITE_SCHEMA = "g9.posed.actor.composite.v1"
+#: alpha row (b) r1 (A+B 2026-12-06 22:15Z): the composite keyed rows' unit-own credit rule, and its
+#: margin = the learnability polytope's own m (pinned equal to composite_polytope_misses' default)
+COMPOSITE_CREDIT = "unit_error_v1"
+COMPOSITE_MARGIN = 0.031
 #: the pinned delivery offsets (a_A, a_B) (r1 section 2, A+B Q2), relative to the event start
 COMPOSITE_OFFSETS = (2, 2)
 #: the window the offsets were gated for (alpha gate, PR 28 ae85d6a8); any other re-runs the gate
@@ -1744,6 +1752,29 @@ class PosedActor:
             features = self.reader.lines(cells.pool_features(pool, text, feed=feed).tolist())
         return features, ranks, crossing
 
+    def _unit_credit(self, value, ranks, tau, afferents):
+        """Alpha row (b) r1: on a composite actor carrying the credit marker, a teach's keyed rows learn
+        from each target unit's OWN error: should = its out-weight toward the taught label > 0 (never
+        wiring, never the read); peak drive and its EARLIEST step over the window, from the same
+        `_drive`, ranks and afferents as the crossing. None = the read-RPE rule (everything else)."""
+        from snn_data_lake.growth.grown_code import _drive, label_band
+
+        if self.factory.get("credit") != COMPOSITE_CREDIT or value["op"] != "teach":
+            return None
+        y = self.factory["labels"].index(value["turns"][-1][2])
+        units = {}
+        for u in self.units:
+            drives = [_drive(u, ranks, tau, t, afferents=afferents) for t in range(1, u.window + 1)]
+            peak = max(drives)
+            units[u.unit_id] = (u.out[y] > 0.0, peak, drives.index(peak) + 1, u.threshold)
+        keyed = set(self.composite_keys())
+        return {
+            "rows": tuple(k for k, r in enumerate(self.port.rows) if r["source"] in keyed),
+            "units": units,
+            "m": COMPOSITE_MARGIN,
+            "band": label_band(self.reader.learner),
+        }
+
     def stale_trace_learner(self):
         """A port actor without the per_event marker whose return rows learn (eligibility row r1)."""
         return (
@@ -1894,6 +1925,7 @@ class PosedActor:
                 neutered=value["return_neutered"],
                 delivered=delivered,
                 per_event=self.factory.get("trace") == TRACE_PER_EVENT,
+                unit_credit=self._unit_credit(value, ranks, tau, afferents),
             )
         self.clock, self.last_event_id = end, event_id
         return answer

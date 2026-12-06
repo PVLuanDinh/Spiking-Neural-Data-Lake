@@ -547,11 +547,19 @@ class GrownReturnPort:
         neutered=False,
         delivered=(),
         per_event=False,
+        unit_credit=None,
     ):
         """Called ONLY by the actual owner after one common R2 row admission.
 
         `per_event` (eligibility row r1, A+B 2026-12-06 21:42Z): True when the owning actor's bind
         factory carries `"trace": "per_event"`; False = the pre-marker rule, byte-equal.
+        `unit_credit` (alpha row (b) r1, A+B 2026-12-06 22:15Z; None = the read-RPE rule on every row):
+        {"rows": keyed row indices, "units": {unit_id: (should, peak, t_peak, theta)}, "m": margin,
+        "band": w_max or None}. On those rows the third factor is the TARGET UNIT's own error, never
+        `reward`: depress (-1) when it fired (peak > theta - m) and should not, on this event's causal
+        eligibility (or, with no crossing, the pre trace at t_peak); potentiate (+1) when it should
+        fire and peak < theta + m, on the pre trace at t_peak = start + the earliest peak-drive step;
+        no change when correct. A row with no pre in this event has e = 0. Requires `per_event`.
 
         packet comes from the real readout's selected neuron post_spike. Target
         post times come from its real context-aware GrownUnit first crossings.
@@ -656,9 +664,16 @@ class GrownReturnPort:
                             rule["tau_minus"],
                         )
             if learn and not neutered:
+                credited = frozenset() if unit_credit is None else frozenset(unit_credit["rows"])
+                _return_need(not credited or per_event, "unit credit needs the per-event trace")
                 deltas = reward_deltas(self.eligibility, reward, rule["lr"])
                 for k, row in enumerate(self.rows):
                     if eligible[k] and by_id[row["target"]].active:
+                        if k in credited:
+                            self.weights[k] = self._credited(
+                                k, row, unit_credit, start, target_latencies, rule
+                            )
+                            continue
                         self.weights[k] = clip_to_sign(
                             [self.weights[k] + deltas[k]], row["sign"], row["target"]
                         )[0]
@@ -680,6 +695,32 @@ class GrownReturnPort:
                 self.last_event_id,
             ) = episode
             raise
+
+    def _credited(self, k, row, credit, start, target_latencies, rule):
+        """Alpha row (b): row k's new weight under its target unit's own error (see `apply`)."""
+        should, peak, t_peak, theta = credit["units"][row["target"]]
+        m, pre = credit["m"], self.pre[k]
+        t_ref = start + t_peak
+        if pre is None or pre < start or t_ref <= pre:
+            e_ref = 0.0  # no arrival in this event before the reference step: nothing pairs
+        else:
+            e_ref = rule["a_plus"] * math.exp(-(t_ref - pre) / rule["tau_plus"])
+        if should and peak < theta + m:
+            err, e = 1.0, e_ref
+        elif not should and peak > theta - m:
+            err = -1.0
+            e = self.eligibility[k] if target_latencies[row["target"]] is not None else e_ref
+        else:
+            return self.weights[k]
+        prior = self.weights[k]
+        band = credit["band"]
+        return clip_to_sign(
+            [prior + rule["lr"] * err * e],
+            row["sign"],
+            row["target"],
+            band=band,
+            prior=None if band is None else [prior],
+        )[0]
 
     def _validate_state(self):
         n = len(self.rows)
