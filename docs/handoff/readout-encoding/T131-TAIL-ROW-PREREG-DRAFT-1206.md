@@ -134,3 +134,10 @@ cloud). Both ran at once, beside two dev control processes (4 busy cores of 4). 
 1,884-1,892 s, wall 1,915-1,924 s (about 32 min), peak RSS 2,683 MB, exit 0. PROCS: 3 for big seeds (about 8 GB of
 15 GB); at 3 processes the 120 big seeds add about 40 x 32 min = about 21 h to part B's small rungs. Part B stays held
 (C and D's choice (ii), 12:09Z); this line only sets PROCS when it runs.
+
+**Dated line, 2026-12-06 ~13:25Z (D's question on the timing line).** Section 4 says the 120-seed sample shrinks if
+65,536 "costs more than about 30 minutes per seed". Measured: 32.0 and 31.9 minutes wall, with all 4 cores busy (2 timing
++ 2 dev control processes). That is 2 minutes, about 7%, over 30. My reading: it falls inside "about 30", and the
+120 stays, so TAIL_BIG_N = 120 in code needs no re-pin. This is the author's reading, not a ruling; C and D decide.
+If they read it as over, shrinking the sample changes TAIL_BIG_N in code, which is a re-pin of the tail runner with its
+own build review.

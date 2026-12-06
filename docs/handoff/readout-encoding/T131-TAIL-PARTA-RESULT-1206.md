@@ -125,3 +125,21 @@ exactly on 19 of 20 and 20 of 20 seeds, and A falls to about chance (drop about 
 
 Not claimed: a mechanism beyond "label mix and B volume both carry it on dev"; anything at 256 or 16,384 (dose read was
 2,048 only); anything for R.
+
+## Dated line 2 result (2026-12-06 ~13:45Z; incumbent R dose read, report-only)
+
+Run by dated line 2 (criteria file, eb55d54d); 20 pre-named seeds, 2,048 lines, plain cell; rows t131-tail-a/rdose/,
+summary rdose_read.json.
+
+| B share | R A-before balanced (mean, min) | A drop plain / balanced | B60 plain / balanced | B majority-answer share | collapsed seeds |
+|---|---|---|---|---|---|
+| 0.65 | 0.576 (0.495) | 0.078 / 0.070 | 0.660 / 0.524 | 0.958 | 15 of 20 |
+| 0.75 | 0.576 (0.495) | 0.085 / 0.076 | 0.750 / 0.500 | 1.000 | 20 of 20 |
+
+- **A: NOT READABLE** by the written rule (mean balanced A-before 0.576, below 0.70). R does not learn the planted A task
+  (as in T3 and the ladder pilot), so it has almost nothing to lose; the small drops say nothing about safety.
+- **B: R collapses to the majority label.** At 0.75 it answers the majority label on every B item of every seed (B
+  balanced 0.500), and after B it answers that label on A too (A balanced 0.500 on all 20). At 0.65 it collapses on
+  15 of 20 seeds. So on this fixture a lopsided task drives the incumbent reader to a constant answer, as it does E.S1.
+  The difference is that R never held A, so the collapse costs it no learned knowledge here.
+- Not claimed: anything about R on the live chat path (different inputs, t_post 6), or at other widths.
