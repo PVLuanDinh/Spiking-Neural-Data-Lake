@@ -651,3 +651,23 @@ seeds, no reserve.
 - 2026-12-06, disposition: the `row2` (re-anchor) cell is removed too (both reviewers, P3: no consumer; history
   kept). Its evidence is the forward read, PR 28 f0d1518e; the last sha holding the cell is PR 44 78b6ea57
   (removed at 1a359e70; the held-values watch stays as `held_watch`).
+- 2026-12-06, G10's reused-words slowness line CLOSES at testbed scale (A+B, Dec 6 01:07Z; findings in A's
+  order). Scale for every line: the testbed learner, stream B (reused words), fixture seeds 7/w0 and 8900/w1.
+  1. Carried `combined` costs about 7x fresh on reused words (amendment 4). That is not missing capacity: a
+     setting exists with 2 free lines per label (step look).
+  2. It comes from the protection: carried E/I state and consolidation shrink the step. Starting further from
+     the answer adds to it (attribution and cumulative part-off reads).
+  3. Switching parts off helps within a sitting but did not compose over a stream (row 2, signed).
+  4. One consolidation step at solve forgot things. That is the P8 harm above.
+  5. Extra units under the never-forget bound did not shorten the distance. Row 3: NO SHORTENING SHOWN, not
+     blind (g10-row3-one-sitting-result-2026-12-06.md). The admitted units fired on the held items (168 of 181
+     on every one); the PC units show that a selective fix within the bound exists; learning speed is a second
+     limit.
+  6. The oracle (J+O, halfway to the nearest setting) costs 8-12 against J's 16-24, about fresh cost. A better
+     starting point would bring cost near fresh. That is the target any future idea must approach without being
+     told the answer.
+
+  No further testbed row on this line (B). It reopens only through the engine's real growth step, after G2's
+  repair and T6b. Selectivity (units silent on held texts) and learning speed carry into that design as inputs.
+  G10 moves to its next rung: growth with real binding. The four PORT-* rows are owed on PR 23. Row 3's stream
+  check is moot and its arms were never built (criteria r4).

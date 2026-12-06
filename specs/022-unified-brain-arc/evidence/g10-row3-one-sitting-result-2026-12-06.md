@@ -1,4 +1,11 @@
-# G10 row 3, one-sitting read: P-R2 under the grow-when-slow trigger (stream check owed), 2026-12-06
+# G10 row 3, one-sitting read: P-R2 under the grow-when-slow trigger, 2026-12-06
+
+**SIGNED READING (A+B, Dec 6 01:07Z, both recomputed the rows at 2289cc2a): NO SHORTENING SHOWN by the written
+rule, and not blind** (PC-1 met 24/24; the control needs 2-3 units against k = 9). Scale (P8, B): the testbed
+learner, stream B (reused words), k = 9, 24 sittings on 2 fixture seeds, under P-R2's per-item bound. The
+stream check is MOOT (both): the futility clause closes row 3's extra-units form. Direct admission (PR 44
+1736fb51) confirmed by both; the read stands as run. The text below the observations section is as first
+written, with the reviewers' corrections folded where marked.
 
 Status: fixture look, not a measurement. Testbed learner only. It fills no rung and claims nothing. **Stream
 check owed** (criteria g10-row3-distance-half-CRITERIA-2026-12-06.md, r3 L2). Under that ruling this note
@@ -73,18 +80,27 @@ The control needs 2-3 hand-built units per sitting (one per item answered wrong)
 needs more units than the arm is allowed (`control_exceeds_k` is empty). So a shortening count this low cannot
 be put down to too small a budget.
 
-## Observations, reported and judged nowhere
+## Observations, reported and judged nowhere (CORRECTED from the rows, A+B Dec 6 01:07Z)
 
-- **The clip binds hard.** In J+X it scaled unit outputs 87-396 times per sitting. Each unit's worst harm over
-  its bound reads 1.0000000000000004 on its binding item: the units are held at their bound. The 4e-16 over 1
-  is floating-point rounding in the clip's one sign-preserving factor. Every held margin stayed above its save
-  margin (smallest 0.000148), and no held answer changed. A reading of why the units add little: the bound
-  that keeps held items safe leaves their outputs too small to move the new problem. That is a reading, not
-  tested.
-- PC-1 shows the read can see a one-pass gain on every sitting. PC-2 (the same exact units, learning) reaches
-  12-24, close to J. Learned outputs under the same clip do not reach the planted ones.
+These are observations, not tested claims. The first wording ("the safety bound leaves outputs too small to
+help") is withdrawn.
 
-## Question for A+B (before the stream build)
+- **The admitted J+X units are not selective.** 168 of the 181 admitted units fire on every held item: their
+  overlap count is 4 x position, all held items at that sitting. Of the other 13, 12 overlap no held item (one
+  per seed-7 sitting except 7/11) and are never clipped. 7/11 has 2 units that overlap 2 held items. On reused
+  words a unit that fires on every held item must be held to that item's bound, so the clip has to bind.
+- **The bound is not tight in general.** The PC units fire on no held text by construction, are never clipped
+  and were never refused. So a fix that stays within the bound exists on every sitting.
+- **Learning speed is a second limit.** PC2 is the same selective, unclipped units learning from 0, and it
+  still costs 12-24, about what J costs. PC1, with planted outputs, costs 4.
+- A's sentence: "The clip bound on every sitting (87-396 scalings). The oracle arm J+O, moved halfway to the
+  nearest setting, costs 8-12 against J's 16-24, about fresh cost; so the distance half is real and reachable in
+  principle."
+- **Tolerance (red, PR 44 761e97a0).** Each unit's worst harm over its bound reads at most 1.0000000000000004,
+  which is 2 ulps of rounding in the clip's factor. The reading now REFUSES any unit above 1 + 8 eps (A's
+  form), so a real overshoot still fails. The signed rows re-read unchanged under the check.
+
+## Question for A+B (before the stream build): ANSWERED, stream check MOOT (both)
 
 The criteria's stream check section runs the stream "if SHORTENS THE DISTANCE HALF is met". The one-sitting
 count is 3 / 24 against a share of 21. Under L2 no label is stated, so it is open whether the stream check still

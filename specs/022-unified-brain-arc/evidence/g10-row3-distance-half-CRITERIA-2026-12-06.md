@@ -221,3 +221,29 @@ closed). Folded:
    clip is never loosened for the control alone (A).
 4. The exactness red covers silence on held texts AND on background-only (filler) text, not only on the
    problem's other items (B); it already did, and its docstring now says so.
+
+## r4: L2 re-ruling, the one-sitting reading, and the stream check made moot (Dec 6)
+
+- **L2 re-ruled (A+B, before the one-sitting result).** It replaces r3's option (b). The stream check would run
+  on the existing forward-read driver, adding only row 3's arms and never forking the driver. Units go on the
+  testbed instrument's own learner, admitted directly: one segment across problems, one make_admission ticket
+  per batch. The scope is the testbed learner, never "the engine". Owed port rows, motivated by this use and not
+  gating it: PORT-SHARED-LEARNER, PORT-GENERATED-PROBLEMS, PORT-READER-CELLS, PORT-ADMIT-SHARED (on PR 23).
+  Losing positions: (b) on the port, R, Q.
+- **Built for it (PR 44 1736fb51):** `direct_admit`, `_fresh_ids` and `_source_arm`, with four reds: parity
+  with ArmLearner's port on one problem, same code, carry across two problems, and testbed-only refusal. The
+  one-sitting arms (`pr2_admit`, `install_pc`) use it. The tolerance red is at 761e97a0 (1 + 8 eps).
+- **One-sitting reading SIGNED (both): NO SHORTENING SHOWN, not blind.** Result:
+  g10-row3-one-sitting-result-2026-12-06.md.
+- **Stream check MOOT (M from both).** The futility clause (Sample size section) closes row 3's extra-units
+  form. The stream arms are NOT built and no stream run happens.
+- **Dispositions (P3), the author's proposal for A+B:**
+  1. `direct_admit` and its parity, same-code and refusal reds: KEEP. It is `row3run`'s only admission path,
+     so it reproduces the signed evidence.
+  2. The cross-problem carry (`_fresh_ids` renumbering; earlier units' eligibility and return queue kept) and
+     the carry red: built but unused, with no consumer beyond `row3run`, where the port is always empty and the
+     carry does nothing. Proposed: KEEP, pinned by the red, as part of the row 3 reproduction code; retire it
+     with the row 3 code whenever the testbed instrument is retired. Alternative: remove the carry branch and
+     its red now (history at 761e97a0).
+  3. The four PORT-* rows stay owed on PR 23 as rows for G10's next rung (growth with real binding), not for
+     row 3.
