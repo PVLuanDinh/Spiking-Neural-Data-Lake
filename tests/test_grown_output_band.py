@@ -349,7 +349,7 @@ BAND_EXEMPT = {
     "growth.growth_loop:source": "unit construction at birth (out all zero)",
     "instruments.growth_campaign:source": "arm-path unit construction at birth (out all zero)",
     "instruments.growth_campaign:c16_embed": "C16 control unit construction (out all zero)",
-    "growth.capacity_certificate:grown_separator": "LP weights on a DETACHED copy (acceptance)",
+    "growth.capacity_certificate:accepted": "LP weights on a DETACHED copy (acceptance)",
     "growth.batch_reconciler:main": "module self-test",
     "growth.column_batch:main": "module self-test",
     "growth.grown_code:main": "module self-test",
@@ -454,3 +454,153 @@ def test_the_band_p3_line_has_not_outlived_its_expiry():
     assert datetime.date.today() <= datetime.date(2026, 12, 31), (
         "the out_band P3 line is past 2026-12-31: wire it (Luan's yes) or retire it"
     )
+
+
+# ---- row (b): band_margin (DESIGN section 3) ----
+
+
+def _bm_arm(*, held=True, bias=None, stack=True):
+    """C16's c1d witness (seed 9900) on the stack-ON learner. held: every label neuron held (the
+    label cone is fixed at zero, so the read is about the grown outputs). bias: unit 0's GREET
+    output planted at that value and made ineligible (a fixed output the others must overcome)."""
+    import dataclasses
+
+    arm = _arm()
+    learner = arm.learner
+    if not stack:
+        learner.stack = None
+    u0, u1 = gc.c16_units(arm, "WITNESS", "c1d")
+    if bias is not None:
+        out = [0.0] * len(learner.responses)
+        out[learner.responses.index("GREET")] = bias
+        u0 = dataclasses.replace(u0, out=tuple(out))
+    arm._install([u0, u1])
+    if held:
+        learner._g9_neuron_mask = [False] * len(learner.neurons)
+    if bias is not None:
+        learner._g9_context["out_eligible"][0][learner.responses.index("GREET")] = False
+    return arm
+
+
+def _bm_diagnose(arm, module=cc, **kw):
+    from snn_data_lake.readout.posed_problem import _chat_context
+
+    aff = _chat_context(arm.learner)[2]
+    return module.diagnose(
+        arm.learner,
+        arm.texts,
+        arm.labels,
+        units=arm.segment,
+        afferents=aff,
+        taught=(arm.texts, arm.labels),
+        **kw,
+    )
+
+
+def _older_certificate(sha="d07ff07b"):
+    import importlib.util
+    import subprocess
+    import sys
+    from pathlib import Path
+
+    root = Path(__file__).resolve().parents[1]
+    src = subprocess.run(
+        ["git", "show", f"{sha}:src/snn_data_lake/growth/capacity_certificate.py"],
+        cwd=root,
+        capture_output=True,
+        text=True,
+        check=True,
+    ).stdout
+    spec = importlib.util.spec_from_loader("_certificate_before_band", loader=None)
+    mod = importlib.util.module_from_spec(spec)
+    sys.modules[spec.name] = mod
+    exec(compile(src, "capacity_certificate@" + sha, "exec"), mod.__dict__)
+    return mod
+
+
+FIXTURES = {
+    "witness": {"held": False},
+    "held": {},
+    "bias20": {"bias": 20.0},
+    "stack_off": {"stack": False},
+}
+
+
+@pytest.mark.parametrize("name", sorted(FIXTURES))
+def test_r_bm_off_identical_flag_off_equals_the_build_before_and_flag_on_moves_no_result(name):
+    """R-BM-OFF-IDENTICAL: flag off, the diagnosis (kind, log, separator) equals the certificate
+    as it stood before the band (d07ff07b) byte for byte; flag on, the same plus log["band_margin"]
+    only (the certificate's own LP and result are untouched: a separate call)."""
+    import json
+
+    def blob(d):
+        sep = None if d.separator is None else (d.separator.weights, d.separator.reads)
+        return json.dumps([d.kind, d.log, sep], sort_keys=True, default=repr)
+
+    old = _bm_diagnose(_bm_arm(**FIXTURES[name]), module=_older_certificate())
+    off = _bm_diagnose(_bm_arm(**FIXTURES[name]))
+    on = _bm_diagnose(_bm_arm(**FIXTURES[name]), band_margin=True)
+    assert "band_margin" not in off.log
+    assert blob(off) == blob(old)
+    assert "band_margin" in on.log
+    on.log.pop("band_margin")
+    assert blob(on) == blob(off)
+
+
+def test_r_bm_inband_a_separator_inside_the_band_reads_positive_separable_and_usable():
+    """R-BM-INBAND: held labels, the witness separates with outputs inside [0, 4.0]: positive,
+    separable (accepted on the real route_text of a detached copy), usable, no label."""
+    from snn_data_lake.growth.grown_code import label_band
+
+    arm = _bm_arm()
+    d = _bm_diagnose(arm, band_margin=True)
+    bm = d.log["band_margin"]
+    assert bm["w_max"] == label_band(arm.learner) == 4.0 and bm["stack_w_max_equal"]
+    assert bm["margin"] > 0 and bm["separable"] is True and bm["usable"] is True
+    assert bm["normalised"] == bm["margin"] / (bm["w_max"] * bm["scale"])
+    assert bm["over_band_current"] == bm["over_band_fixed"] == 0 and not bm["box_contact_c"]
+    assert "label" not in bm and bm["note"] == cc.BAND_MARGIN_NOTE
+
+
+def test_r_bm_bounded_the_box_separator_needs_outputs_of_20_so_band_margin_is_negative():
+    """R-BM-BOUNDED: a fixed GREET output of 20 on unit 0 must be overcome. The capped certificate
+    reads SEPARABLE with box contact; band_margin reads a negative margin, separable False (and,
+    the fixed output firing above w_max, "not usable" by the 3.3 rule)."""
+    d = _bm_diagnose(_bm_arm(bias=20.0), band_margin=True)
+    assert d.kind == "SEPARABLE" and d.log["box_contact"] is True
+    assert d.log["margin"] == cc.READER["margin_cap"]
+    bm = d.log["band_margin"]
+    assert bm["margin"] < 0 and bm["normalised"] < 0 and bm["separable"] is False
+    assert bm["over_band_fixed"] == 1 and bm["usable"] is False
+    assert bm["label"] == "band_margin not usable: fixed outputs above w_max fire on an item"
+
+
+def test_r_bm_the_usability_labels_box_contact_and_over_band_learner():
+    """3.3: the unheld witness reads positive but a label cone coefficient touches the 1e4 box, so
+    "not usable"; a variable output already over the band is allowed and labelled."""
+    import dataclasses
+
+    bm = _bm_diagnose(_bm_arm(held=False), band_margin=True).log["band_margin"]
+    assert bm["box_contact_c"] is True and bm["usable"] is False
+    assert bm["label"] == "band_margin not usable: a label cone coefficient sits at the box"
+    arm = _bm_arm()
+    units = arm.segment
+    arm._install([dataclasses.replace(units[0], out=(9.0,) * 9), units[1]])
+    arm.learner._g9_neuron_mask = [False] * len(arm.learner.neurons)
+    bm = _bm_diagnose(arm, band_margin=True).log["band_margin"]
+    assert bm["over_band_current"] == 9 and bm["usable"] is True
+    assert bm["label"] == cc.BAND_OVER_LEARNER
+
+
+def test_r_bm_no_band_stack_off_or_no_consolidation_reads_no_band_and_no_margin():
+    """R-BM-NO-BAND: stack OFF -> "NO BAND"; a stack with no consolidation -> "NO BAND"; a failed
+    stack premise -> the premise as the reason. No margin in any of them."""
+    d = _bm_diagnose(_bm_arm(stack=False), band_margin=True)
+    assert d.log["band_margin"] == {"why": "NO BAND"}
+    arm = _bm_arm()
+    arm.learner.stack._cons = None
+    assert _bm_diagnose(arm, band_margin=True).log["band_margin"] == {"why": "NO BAND"}
+    arm = _bm_arm()
+    arm.learner.stack._short.floor = 0.0
+    d = _bm_diagnose(arm, band_margin=True)
+    assert d.log["band_margin"] == {"why": d.log["why"]} and "sign premise" in d.log["why"]

@@ -386,12 +386,23 @@ def stack_basis(learner):
     return basis, log
 
 
-def grown_separator(learner, texts, labels, units, afferents=None, *, taught):
+BAND_MARGIN_NOTE = (
+    "negative sizes compare across runs only as `normalised`, and only at equal `scale`"
+)
+BAND_OVER_LEARNER = "band read on an over-band learner"
+
+
+def grown_separator(learner, texts, labels, units, afferents=None, *, taught, band_margin=False):
     """The grown-segment reader (branch 3). Returns (Separator or None, log). Reads the segment from the
-    learner's OWN `_g9_context` (refused if `units` differ: no shadow segment). Stack OFF only."""
+    learner's OWN `_g9_context` (refused if `units` differ: no shadow segment). Stack OFF only.
+
+    `band_margin` (grown output band DESIGN grown-output-band-DESIGN-1206.md row (b); default off,
+    report only): a SEPARATE LP beside the certificate's, the same stack-ON program with grown outputs
+    in [0, w_max] by sign and a free margin, logged under log["band_margin"]; the certificate's own LP
+    and result are untouched."""
     from scipy.optimize import linprog
 
-    from snn_data_lake.growth.grown_code import segment_psp
+    from snn_data_lake.growth.grown_code import label_band, segment_psp
     from snn_data_lake.readout.posed_problem import _chat_context, unit_rows
 
     taught_texts, taught_labels = (
@@ -417,6 +428,8 @@ def grown_separator(learner, texts, labels, units, afferents=None, *, taught):
         }
         if basis is None:
             log["why"] = slog["why"]
+            if band_margin:
+                log["band_margin"] = {"why": slog["why"]}
             return None, log
     if learner._g9_context is None:
         raise ValueError(
@@ -468,6 +481,8 @@ def grown_separator(learner, texts, labels, units, afferents=None, *, taught):
         return n_lab * nc + nb + u * n_lab + k
 
     box, bounds, fixed_out = READER["box"], [], np.zeros((no, n_lab))
+    w_band = label_band(learner) if band_margin else None
+    band_out, over_fixed = [], 0  # band_margin: (variable index, sign, current) / fixed over band
     # the teaching cone holds only without NACA: its correction -f * delta flips the net deposit's sign when
     # f > 1 (B, A+B round 3). G3's learner has none (`canonical_incumbent` builds naca=None); with one, the
     # sign bounds are dropped and only the span stays.
@@ -492,7 +507,9 @@ def grown_separator(learner, texts, labels, units, afferents=None, *, taught):
             if silent or not ctx["out_eligible"][u][k]:
                 bounds.append((cur, cur))
                 fixed_out[u, k] = cur
+                over_fixed += not silent and w_band is not None and abs(cur) > w_band
             else:
+                band_out.append((len(bounds), unit.sign, cur))
                 bounds.append((0.0, box) if unit.sign > 0 else (-box, 0.0))  # Dale's sign
     bounds.append((0.0, READER["margin_cap"]))
     a_ub, b_ub = [], []
@@ -536,23 +553,95 @@ def grown_separator(learner, texts, labels, units, afferents=None, *, taught):
                 b_ub += [w_max, w_max]
     cost = np.zeros(nvar)
     cost[-1] = -1.0
+    options = {
+        "primal_feasibility_tolerance": READER["tol"],
+        "dual_feasibility_tolerance": READER["tol"],
+    }
+    scale = float(max(np.abs(psp).max(), np.abs(phi).max() if phi.size else 0.0, 1e-300))
+
+    def accepted(x):
+        """The LP's weights and outputs on a detached copy, read through the REAL route_text."""
+        c = x[: n_lab * nc].reshape(n_lab, nc)
+        if basis is None:
+            w = np.array(
+                [w0[k] + c[k] @ _eligibility_rows(learner, k, tcodes) for k in range(n_lab)]
+            )
+        else:
+            w = np.array(
+                [
+                    np.array([x[bi(k, j)] for j in range(len(basis[k]))]) @ basis[k]
+                    + c[k] @ elig_b[k]
+                    for k in range(n_lab)
+                ]
+            )
+        out = np.array([[x[oi(u, k)] for k in range(n_lab)] for u in range(no)]).reshape(no, n_lab)
+        probe = _detached_copy(learner)
+        for li, neuron in enumerate(probe.neurons):
+            neuron.w = [float(v) for v in w[li]]
+        rows = probe._g9_context["units"]
+        for u, row in enumerate(sorted(rows, key=lambda r: r["unit_id"])):
+            row["out"] = [float(v) for v in out[u]]
+        return w, [probe.route_text(t) for t in texts]
+
+    if band_margin:
+        if basis is None or slog["w_max"] is None or w_band is None:
+            log["band_margin"] = {"why": "NO BAND"}
+        else:
+            bb = list(bounds)
+            for i, sign, _ in band_out:  # the three changes (DESIGN 3.1): outputs in the band
+                bb[i] = (0.0, w_band) if sign > 0 else (-w_band, 0.0)
+            bb[-1] = (None, None)  # the margin is free
+            rb = linprog(
+                cost,
+                A_ub=np.array(a_ub),
+                b_ub=np.array(b_ub),
+                bounds=bb,
+                method=READER["method"],
+                options=options,
+            )
+            bm = {
+                "w_max": w_band,
+                "stack_w_max_equal": w_band == slog["w_max"],
+                "lp_status": int(rb.status),
+                "scale": scale,
+                "over_band_current": sum(abs(cur) > w_band for _, _, cur in band_out),
+                "over_band_fixed": int(over_fixed),
+                "note": BAND_MARGIN_NOTE,
+            }
+            if rb.status != 0:
+                bm["why"] = f"band LP status {int(rb.status)}"
+            else:
+                m = float(rb.x[-1])
+                bm["margin"], bm["normalised"] = m, m / (w_band * scale)
+                bm["box_contact_c"] = bool(np.any(np.isclose(np.abs(rb.x[: n_lab * nc]), box)))
+                bm["separable"] = bool(
+                    m >= READER["margin_floor"] * scale and accepted(rb.x)[1] == list(labels)
+                )
+            why = (
+                bm.get("why")
+                or (not bm["stack_w_max_equal"] and "the accessor and stack_basis w_max differ")
+                or (bm["over_band_fixed"] and "fixed outputs above w_max fire on an item")
+                or (bm["box_contact_c"] and "a label cone coefficient sits at the box")
+            )
+            bm["usable"] = not why
+            if why:
+                bm["label"] = f"band_margin not usable: {why}"
+            elif bm["over_band_current"]:
+                bm["label"] = BAND_OVER_LEARNER
+            log["band_margin"] = bm
     res = linprog(
         cost,
         A_ub=np.array(a_ub),
         b_ub=np.array(b_ub),
         bounds=bounds,
         method=READER["method"],
-        options={
-            "primal_feasibility_tolerance": READER["tol"],
-            "dual_feasibility_tolerance": READER["tol"],
-        },
+        options=options,
     )
     log["lp_status"] = int(res.status)
     if res.status != 0:
         log["why"] = "nothing found under the bounds"
         return None, log
     margin = float(res.x[-1])
-    scale = float(max(np.abs(psp).max(), np.abs(phi).max() if phi.size else 0.0, 1e-300))
     log["margin"], log["box_contact"] = (
         margin,
         bool(np.any(np.isclose(np.abs(res.x[:-1]), box)) and margin > 0),
@@ -560,25 +649,7 @@ def grown_separator(learner, texts, labels, units, afferents=None, *, taught):
     if margin < READER["margin_floor"] * scale:
         log["why"] = "margin below the pinned floor"
         return None, log
-    c = res.x[: n_lab * nc].reshape(n_lab, nc)
-    if basis is None:
-        w = np.array([w0[k] + c[k] @ _eligibility_rows(learner, k, tcodes) for k in range(n_lab)])
-    else:
-        w = np.array(
-            [
-                np.array([res.x[bi(k, j)] for j in range(len(basis[k]))]) @ basis[k]
-                + c[k] @ elig_b[k]
-                for k in range(n_lab)
-            ]
-        )
-    out = np.array([[res.x[oi(u, k)] for k in range(n_lab)] for u in range(no)]).reshape(no, n_lab)
-    probe = _detached_copy(learner)
-    for li, neuron in enumerate(probe.neurons):
-        neuron.w = [float(v) for v in w[li]]
-    rows = probe._g9_context["units"]
-    for u, row in enumerate(sorted(rows, key=lambda r: r["unit_id"])):
-        row["out"] = [float(v) for v in out[u]]
-    reads = [probe.route_text(t) for t in texts]
+    w, reads = accepted(res.x)
     if reads != list(labels):
         log["why"] = "the LP's weights did not read every item right on the real reader"
         return None, log
@@ -728,7 +799,17 @@ def current_keys(learner, texts, units=(), afferents=None):
     ]
 
 
-def diagnose(learner, texts, labels, history_texts=None, units=(), afferents=None, taught=None):
+def diagnose(
+    learner,
+    texts,
+    labels,
+    history_texts=None,
+    units=(),
+    afferents=None,
+    taught=None,
+    *,
+    band_margin=False,
+):
     """The three-way diagnosis on the learner's FULL current code (2.4): frozen code + grown segment.
     Labels are response names. With grown units present and no lift witness, `grown_separator` reads the
     learner's OWN segment (DRAFT g3-separability-reader-1205; units it does not carry are refused) and a
@@ -764,7 +845,9 @@ def diagnose(learner, texts, labels, history_texts=None, units=(), afferents=Non
             raise ValueError(
                 "REFUSED: a grown-segment diagnosis needs taught=(texts, labels), the span's items"
             )
-        sep, log = grown_separator(learner, texts, labels, units, afferents, taught=taught)
+        sep, log = grown_separator(
+            learner, texts, labels, units, afferents, taught=taught, band_margin=band_margin
+        )
         return _stack_labelled(learner, sep, log)
     if getattr(learner, "stack", None) is not None:  # branch 4 stacked: R_k (A+B 03:06Z)
         sep, log = stack_separating_witness(learner, texts, labels)

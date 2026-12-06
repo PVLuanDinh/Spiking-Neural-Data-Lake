@@ -238,6 +238,14 @@ three changes. Every other line is the same:
 - The value of w_max (2.5, and section 4's gate).
 - Turning the bound on anywhere live (Luan).
 - Any change to the five brainstem files, `main`, or the live brain: none.
+- **Owed design text (dated 2026-12-06, coordinator relay 08:26Z; A+B confirm before any bound-ON run):** with
+  `out_band` ON, the loop's diagnosis must read the grown outputs with the in-band bounds (`[0, w_max]` by sign),
+  not the 1e4 box. Today `grown_separator` keeps the box whatever the population's switch says, so a bound-ON
+  learner could be told SEPARABLE on a separator the bound forbids it to learn. Not built: no bound-ON run
+  exists, and the switch is OFF everywhere. The form (diagnosis reads the population's `out_band`, or the loop
+  refuses a bound-ON diagnosis until it does) is for A+B.
+- **The loop's stop-on-SEPARABLE reads the BOX certificate** (the capped `margin`, outputs in the 1e4 box), not
+  `band_margin`. `band_margin` is report only; the loop is a later consumer of it, by its own dated row.
 
 ## 7. Self-applied checks (SNDL Protocol)
 
@@ -268,3 +276,52 @@ three changes. Every other line is the same:
 | LOW 5: one grown synapse against 52 label lines, so 4.0 may be tight | B | 2.5 |
 | C2: units admitted per run and admissions to solve, ON vs OFF | A | 4 item 3 |
 | B wording (r1 re-read): item 3 runs when 1 or 2 of the 3 solved runs read negative, and the result names which | B | 4 item 3 |
+
+## 9. Build record (PR 23, G3 thread, 2026-12-06; coordinator relay 08:39Z "go ahead")
+
+Built on PR 23 after the fork merge (d07ff07b), with this design merged in at da0ca128. Nothing runs live; the
+switch is OFF everywhere; no seed was read.
+
+- Row (a), commit 869b07c9:
+  - `grown_code.clip_to_sign(w, sign, uid, *, band=None, prior=None)`: the ratchet (2.1). `band=None` is
+    today's rule.
+  - `grown_code.label_band(learner)`: the one accessor (stack consolidation's `_w_max`, else None).
+  - The switch (2.3), in `readout/posed_problem.py`:
+    - factory key `out_band`, present only as True (a False value is refused: OFF is the absent key);
+    - `GrownPopulation.out_band`, set once before the population holds units (a later change is refused;
+      bind precedes the first deposit, so this is at least as strict as "immutable after the first
+      deposit");
+    - population carrier `g9.posed.population.v2` + `out_band: true` only when ON; v1 bytes unchanged when OFF;
+    - `_join` refuses a mismatch before any write; `restore_in_place` refuses the other value;
+    - the chat context carries `out_band: true` only when ON; `chat_grown_deposit` passes
+      `band=label_band(ixn), prior=[out]`. NO BAND (no consolidation) deposits as OFF.
+  - Catalog texts (R-CATALOG): `rule_composer._CENSUS_ADJUDICATED` and `GRADIENT_CLAIM` name the band. Gates
+    run green: gradient_claim_gate, the rule-composer self-check (census), dormancy_gate, method_dormancy_gate,
+    eprop_transport_gate.
+  - **P3 dormancy exemption** (2.3): reason "awaiting Luan's yes for a live learning path", owner G3, dated
+    2026-12-06, expiry 2026-12-31 (red: `test_the_band_p3_line_has_not_outlived_its_expiry`).
+- Row (b), `capacity_certificate.grown_separator(..., band_margin=False)` and `diagnose(..., band_margin=False)`:
+  - a second `linprog` call with the same rows; variable grown outputs in `[0, w_max]` by sign; the margin free.
+    The acceptance (detached copy, real `route_text`) is one inner function that both calls use.
+  - `log["band_margin"]` holds `w_max`, `stack_w_max_equal`, `lp_status`, `scale`, `over_band_current`,
+    `over_band_fixed`, `note`, then `margin`, `normalised`, `box_contact_c`, `separable` when the LP solves, then
+    `usable` and `label` by the 3.3 rule. Refusals: `{"why": "NO BAND"}` (stack OFF or no consolidation) or the
+    failed stack premise. Absent when the flag is off.
+- Reds: `tests/test_grown_output_band.py`, 25 tests. They cover every section 5 red:
+  - R-BAND-OFF-IDENTICAL: the golden, port and posed suites pass unchanged, and a bound-OFF carrier stays v1;
+  - R-BAND-DOOR: the d07ff07b module is the older-build reader;
+  - R-BM-OFF-IDENTICAL: flag-off diagnosis byte-equal to the d07ff07b certificate on four fixtures; flag-on
+    adds only `band_margin`.
+- Readings for A+B (not settled by this build):
+  1. On C16's c1d witness with labels free, `band_margin` reads +0.649 (normalised 0.184), separable, but a
+     label cone coefficient touches the 1e4 box, so it is "not usable" by 3.3. With labels held it reads
+     +0.550, usable. The box contact may be a degenerate vertex (c is free along directions where the
+     effective weight stays inside `|w| <= w_max`). If so, 3.3's `box_contact_c` would mark most stack-ON reads
+     not usable.
+  2. R-BM-BOUNDED's fixture plants a fixed GREET output of 20 (over the band), so it also reads "not usable"
+     (`over_band_fixed`). The in-band variant (fixed 4.0) reads margin -0.0, separable False.
+  3. The 06:40Z amended spec's `max_out_reached` and "unbounded in grown outputs" (NOT INFORMATIVE) were not
+     built. The settled design (r1, 3.2) does not list them. `max_abs_out` rides on commit and snapshot rows,
+     and `over_band_current` counts the over-band outputs here.
+  4. On the port, the published chat mask is all off, so no chat deposit lands on a shared population today.
+     The shared-population red drives deposits through an unmasked context.
