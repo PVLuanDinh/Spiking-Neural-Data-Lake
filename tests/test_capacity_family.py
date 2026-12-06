@@ -66,7 +66,8 @@ def test_capacity_ids_stay_out_of_the_registered_set():
     with pytest.raises(cf.Refused):
         cf.scoreable(pid)
     with pytest.raises(pg.Refused):
-        pg.parse(pid)
+        pg.scoreable(pid)
+    assert pg.CAP_IN_SET is False
 
 
 def test_the_draw_stream_is_string_keyed():
@@ -90,10 +91,10 @@ def test_the_digest_moves_with_a_label_or_the_encoder(monkeypatch):
 
     base = cf.digest("cap4", 0)
     assert cf.digest("cap4", 0) == base
-    real_items = cf.items
-    monkeypatch.setattr(cf, "items", lambda pid: [(t, pg.LABELS[0]) for t, _ in real_items(pid)])
+    real_items = cf.quad_items
+    monkeypatch.setattr(cf, "quad_items", lambda q: [(t, pg.LABELS[0]) for t, _ in real_items(q)])
     assert cf.digest("cap4", 0) != base
-    monkeypatch.setattr(cf, "items", real_items)
+    monkeypatch.setattr(cf, "quad_items", real_items)
     real_keys = cc.current_keys
     monkeypatch.setattr(cc, "current_keys", lambda lr, ts, *a: [k[1:] for k in real_keys(lr, ts)])
     assert cf.digest("cap4", 0) != base
