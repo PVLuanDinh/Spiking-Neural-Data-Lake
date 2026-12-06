@@ -60,6 +60,10 @@ def reservoir_fork(reservoir):
 #: membership before emitting one. No "reopen": nothing can emit it, and a reopen on a wider pool
 #: is a widened learning learner (R2, HELD).
 LINE_SET_OPS = ("solved",)
+#: eligibility row r1 (A+B 2026-12-06 21:42Z): the bind factory's marker for the one-trace-per-event
+#: return rule, and the op that adopts it on a pre-marker port actor with no port history
+TRACE_PER_EVENT = "per_event"
+TRACE_OPS = ("trace",)
 RANK_RULE = "rank_code v1"
 
 
@@ -758,7 +762,8 @@ def posed_source(value):
         return json.dumps(value, sort_keys=True, separators=(",", ":"), allow_nan=False)
     need(
         type(value) is dict
-        and value.get("op") in {"bind", "teach", "read", "reset", "admit", "retire", *LINE_SET_OPS},
+        and value.get("op")
+        in {"bind", "teach", "read", "reset", "admit", "retire", *LINE_SET_OPS, *TRACE_OPS},
         "unknown typed posed operation",
     )
     op = value["op"]
@@ -775,7 +780,7 @@ def posed_source(value):
         f = value["factory"]
         need(
             type(f) is dict
-            and set(f) - {"engine_binding", "out_band", "composite"}
+            and set(f) - {"engine_binding", "out_band", "composite", "trace"}
             == {
                 "problem_id",
                 "labels",
@@ -796,6 +801,10 @@ def posed_source(value):
         # grown output band (DESIGN grown-output-band-DESIGN-1206.md 2.3): present only when ON;
         # a bound-OFF factory keeps today's exact field set
         need(f.get("out_band", True) is True, "out_band: present only as True (bound ON)")
+        need(
+            f.get("trace", TRACE_PER_EVENT) == TRACE_PER_EVENT,
+            "trace: present only as per_event (eligibility row r1)",
+        )
         if "engine_binding" in f:
             config = f["engine_binding"]
             need(
@@ -1000,6 +1009,11 @@ def posed_source(value):
             and all(type(u) is int and u >= 0 for u in frozen)
             and frozen == sorted(set(frozen)),
             "solve row freeze set: sorted distinct unit ids",
+        )
+    elif op == "trace":  # eligibility row r1 (B MEDIUM): the marker row, before a first teach
+        need(
+            set(value) == common | {"trace"} and value["trace"] == TRACE_PER_EVENT,
+            "trace row: the per_event marker only",
         )
     else:
         need(set(value) == common, "reset/solved fields")
@@ -1631,11 +1645,24 @@ class PosedActor:
                 "READOUT_LINE_MAP_MISMATCH: already solved at another line set",
             )
             return
+        if value["op"] == "trace":
+            _need(
+                self.port is not None
+                and self.factory.get("trace") != TRACE_PER_EVENT
+                and self.teaches == 0,
+                "trace row: a pre-marker port actor with no port history only",
+            )
+            return
         if value["op"] not in {"teach", "read"}:
             return
         _need(
             value["op"] == "read" or self.reader.solved is None,
             "G9_SOLVED_FROZEN: a solved problem's learner takes no teach",
+        )
+        _need(
+            value["op"] == "read" or not self.stale_trace_learner(),
+            "G9_RETURN_TRACE_PREFIX: return rows would learn under the stale trace (pre-marker "
+            "port actor; eligibility row r1)",
         )
         _need(
             self.reader.solved is not None or self.reader.drive._pool.n == self.reader.learner.n_in,
@@ -1696,10 +1723,23 @@ class PosedActor:
             features = self.reader.lines(cells.pool_features(pool, text, feed=feed).tolist())
         return features, ranks, crossing
 
+    def stale_trace_learner(self):
+        """A port actor without the per_event marker whose return rows learn (eligibility row r1)."""
+        return (
+            self.port is not None
+            and self.factory.get("trace") != TRACE_PER_EVENT
+            and self.reader.arm != "RSTDP_NOTUNE"
+        )
+
     def _effect(self, value, *, event_id):
         """One effect implementation; live caller admits first, boot caller validates full receipt."""
         posed_source(value)
         _need(event_id != self.last_event_id, "duplicate actor event")
+        if value["op"] == "trace":  # eligibility row r1: adopt the marker (factory travels in carriers)
+            self.validate_effect(value)
+            self.factory = {**self.factory, "trace": TRACE_PER_EVENT}
+            self.last_event_id = event_id
+            return None
         if value["op"] == "reset":  # the episode boundary
             # a fresh fork per posed episode, never the live pool (F32)
             self.reader.drive._pool = reservoir_fork(self.reader.reservoir_of())
@@ -1829,6 +1869,7 @@ class PosedActor:
                 else tuple(value["return_mask"]),
                 neutered=value["return_neutered"],
                 delivered=delivered,
+                per_event=self.factory.get("trace") == TRACE_PER_EVENT,
             )
         self.clock, self.last_event_id = end, event_id
         return answer
@@ -2187,6 +2228,11 @@ class PosedActor:
         )
         staged.return_neutered = saved["neutered"]
         staged.reads, staged.teaches = saved["reads"], saved["teaches"]
+        _need(
+            not (staged.stale_trace_learner() and staged.teaches > 0),
+            "G9_RETURN_TRACE_PREFIX: a carrier whose return rows learned under the stale trace "
+            "(eligibility row r1: refused, never replayed under the new rule)",
+        )
         return staged
 
 

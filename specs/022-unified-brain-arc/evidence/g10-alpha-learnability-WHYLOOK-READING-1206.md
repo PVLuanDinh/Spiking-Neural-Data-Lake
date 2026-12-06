@@ -66,3 +66,5 @@ field was computed BEFORE the call from the port clock and reads exactly 1.0 on 
    eligibility.
 4. Changing the port's decay touches every posed problem's return rows. It therefore needs the retention check on
    solved problems that A+B flagged for an all-return-rows rule.
+
+- LABEL (2026-12-06, eligibility row r1): pre-fix (stale return trace). This reading used return-row learning under the old port rule (no decay between abutting events). It stands as a reading of the code as it was, until re-read on the fixed port.

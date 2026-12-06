@@ -629,3 +629,5 @@ Reds added to R-RETIRE-FROZEN's set:
 - OWED before any multi-event held read (any held read that carries arrivals, e.g. a rung C cross-event
   design): return weights need a freeze for solved actors (every row a solved actor's held read could pass
   through) or problem-keyed rows, by its own design + red, A+B confirm.
+
+- LABEL (2026-12-06, eligibility row r1): pre-fix (stale return trace). This reading used return-row learning under the old port rule (no decay between abutting events). It stands as a reading of the code as it was, until re-read on the fixed port.

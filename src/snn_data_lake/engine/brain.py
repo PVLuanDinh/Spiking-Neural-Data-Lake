@@ -6824,6 +6824,7 @@ class Brain:
                 ):
                     value = {**value, "frozen": actor.freeze_set()}
         value = self._g9_composite_fill(value, mode)
+        value = self._g9_trace_marker(value, mode)
         source = posed_source(value)  # pure primitive validation, no feature extraction/RNG
         pid, op = value["problem_id"], value["op"]
         # H fold: live only, before the append; replay (`_effect` from the journal) accepts v1
@@ -7365,6 +7366,27 @@ class Brain:
         answers[event_id] = (problem_id, answer)
         while len(answers) > self.G9_ANSWER_WINDOW:
             del answers[next(iter(answers))]
+
+    def _g9_trace_marker(self, value, mode):
+        """Eligibility row r1 (A+B 2026-12-06 21:42Z). Every live bind carries `"trace": "per_event"`
+        in its factory (Q2; also a bind with no units, whose port a later admit creates). A live teach of a pre-marker port actor with no port
+        history first journals the marker row (B MEDIUM); one WITH history is refused by
+        `validate_effect` (G9_RETURN_TRACE_PREFIX). Trials and brackets write no marker row."""
+        from snn_data_lake.readout.posed_problem import TRACE_PER_EVENT
+
+        if mode != "live" or type(value) is not dict:
+            return value
+        op = value.get("op")
+        f = value.get("factory")
+        if op == "bind" and type(f) is dict and "trace" not in f:
+            return {**value, "factory": {**f, "trace": TRACE_PER_EVENT}}
+        actor = (self._g9_actors or {}).get(value.get("problem_id"))
+        if op == "teach" and actor is not None and actor.stale_trace_learner() and not actor.teaches:
+            self._g9_door(
+                {"op": "trace", "problem_id": value["problem_id"], "trace": TRACE_PER_EVENT},
+                mode="live",
+            )
+        return value
 
     def _g9_composite_fill(self, value, mode):
         """Alpha route r1 section 1 (live door only): a composite actor's teach/read names its part

@@ -65,3 +65,5 @@ wrong item.
 A new design row is needed before any re-run: candidates are a magnitude bound on composite return rows (the
 w_max band applied to keyed rows) and/or a rule that depresses delivered rows when the unit fires against the
 taught label. Any re-run is a dated amendment with new board seeds. The live switch-on stays off.
+
+- LABEL (2026-12-06, eligibility row r1): pre-fix (stale return trace). This reading used return-row learning under the old port rule (no decay between abutting events). It stands as a reading of the code as it was, until re-read on the fixed port.

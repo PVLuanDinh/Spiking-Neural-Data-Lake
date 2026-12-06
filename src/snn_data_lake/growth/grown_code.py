@@ -546,8 +546,12 @@ class GrownReturnPort:
         eligible,
         neutered=False,
         delivered=(),
+        per_event=False,
     ):
         """Called ONLY by the actual owner after one common R2 row admission.
+
+        `per_event` (eligibility row r1, A+B 2026-12-06 21:42Z): True when the owning actor's bind
+        factory carries `"trace": "per_event"`; False = the pre-marker rule, byte-equal.
 
         packet comes from the real readout's selected neuron post_spike. Target
         post times come from its real context-aware GrownUnit first crossings.
@@ -610,7 +614,12 @@ class GrownReturnPort:
         )
         try:
             rule = self.factory["rule"]
-            decay_eligibility(self.eligibility, start - self.clock, rule["tau_e"])
+            if per_event:
+                # eligibility row r1 (A+B 2026-12-06 21:42Z): one trace per event, no decay; tau_e is
+                # UNUSED here. A pairing forms only from times inside this event (Q1).
+                self.eligibility.clear()
+            else:
+                decay_eligibility(self.eligibility, start - self.clock, rule["tau_e"])
             for k, offset in self._delivered_rows(delivered):  # alpha route: pre before this
                 self.pre[k] = start + offset  # event's post, so a later crossing pairs causally
             source, spike = packet
@@ -618,7 +627,12 @@ class GrownReturnPort:
                 t = target_latencies[row["target"]]
                 if t is not None and by_id[row["target"]].active:
                     self.post[k] = start + t
-                    if self.pre[k] is not None and learn and eligible[k]:
+                    if (
+                        self.pre[k] is not None
+                        and learn
+                        and eligible[k]
+                        and (not per_event or self.pre[k] >= start)
+                    ):
                         accumulate_causal(
                             self.eligibility,
                             ((k, self.post[k] - self.pre[k]),),
@@ -629,7 +643,12 @@ class GrownReturnPort:
                     arrival = spike + row["delay"]
                     self.pending.append((k, arrival))
                     self.pre[k] = arrival
-                    if self.post[k] is not None and learn and eligible[k]:
+                    if (
+                        self.post[k] is not None
+                        and learn
+                        and eligible[k]
+                        and (not per_event or self.post[k] >= start)
+                    ):
                         accumulate_anticausal(
                             self.eligibility,
                             ((k, self.post[k] - arrival),),
@@ -643,6 +662,8 @@ class GrownReturnPort:
                         self.weights[k] = clip_to_sign(
                             [self.weights[k] + deltas[k]], row["sign"], row["target"]
                         )[0]
+            if per_event:  # consumed once by this event's teach; nothing survives the event
+                self.eligibility.clear()
             self.clock, self.last_event_id = end, event_id
             self._validate_state()
         except BaseException:

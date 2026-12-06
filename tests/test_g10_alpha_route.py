@@ -406,14 +406,25 @@ def test_r_composite_door_an_older_build_refuses_composite_rows_by_exact_field_s
             old.PosedActor.restore(q.state_dict(), brain._g9_birth_records(), brain._reservoir_of)
 
 
-def test_delivered_rows_are_the_only_rows_r_stdp_pairs_on_a_composite_teach():
+def test_delivered_rows_are_the_only_rows_r_stdp_pairs_on_a_composite_teach(monkeypatch):
     """The learnability path (r1 section 7): on a composite teach whose delivered pair fires the
     unit (every keyed row planted at 0.8), eligibility is non-zero on exactly the two delivered
-    rows, and no row outside them changes weight."""
+    rows, and no row outside them changes weight.
+    DATED AMENDMENT (2026-12-06, eligibility row r1): the trace is consumed inside the event and
+    zeroed after it, so it is read at the reward step (`reward_deltas`), and is empty after."""
+    seen = []
+    real = grown_code.reward_deltas
+
+    def spy(e, d, lr):
+        seen.append({k for k, v in e.items.items() if v != 0.0})
+        return real(e, d, lr)
+
+    monkeypatch.setattr(grown_code, "reward_deltas", spy)
     with _private_brain() as (brain, _):
         a, b, q = _three(brain, w_target=0.8, w_other=0.8)
         (ea, ans_a), (eb, ans_b) = _part_events(brain, a, b)
         before = list(q.port.weights)
+        seen.clear()
         brain.learn_part_d_episode(Q, _episode(), part_events=[ea, eb], **_masks(q))
         q = brain._g9_actors[Q]
         hit = {
@@ -422,7 +433,8 @@ def test_delivered_rows_are_the_only_rows_r_stdp_pairs_on_a_composite_teach():
             if r["source"] in (f"{PARTS[0]}:{ans_a}", f"{PARTS[1]}:{ans_b}")
         }
         assert len(hit) == 2
-        assert {k for k, v in q.port.eligibility.items.items() if v != 0.0} == hit
+        assert seen == [hit]
+        assert not q.port.eligibility.items
         assert all(q.port.weights[k] == before[k] for k in range(len(before)) if k not in hit)
 
 

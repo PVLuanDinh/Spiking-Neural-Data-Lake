@@ -45,7 +45,9 @@ PINS = {
         "GOLDEN_AT_FIXTURE_DENSITY": (
             "e37c29f35ada16316b7dcacc39d071af42915be6308fc61a4d5b306645c5dfb2"
         ),
-        "GOLDEN": "0aa08f9436c4bfdc2ef8895f7f037ee58d42a85eef1242a5b62fce238f38c2e9",
+        "GOLDEN_PRE_TRACE": "0aa08f9436c4bfdc2ef8895f7f037ee58d42a85eef1242a5b62fce238f38c2e9",
+        # eligibility row r1 re-pin (2026-12-06, A+B 21:42Z): the marker field + one trace per event
+        "GOLDEN": "24269d38a791cd416cdf96cd49ec698901e937995cb63dd52219b9071413d762",
     },
     # Luan's Windows machine (the authority), recorded 2026-12-06 at 33f259db, .venv-lake:
     # CPython 3.14.6 free-threading, torch 2.11.0+cu128, NORD_GPU unset; relative reds green
@@ -57,7 +59,10 @@ PINS = {
         "GOLDEN_AT_FIXTURE_DENSITY": (
             "92c2416b5eb06652402dcd62b454066ff02d7fcf5985f997b46c820a0d859139"
         ),
-        "GOLDEN": "c430008153598f76ffd7fadb273022060452497813859a94d3e470c2d0984d20",
+        "GOLDEN_PRE_TRACE": "c430008153598f76ffd7fadb273022060452497813859a94d3e470c2d0984d20",
+        # OWED (2026-12-06): the eligibility row r1 value, recorded on Luan's machine; until then
+        # the one-problem golden is a named red on Windows (the put-back red pins the old value)
+        "GOLDEN": None,
     },
 }
 
@@ -88,6 +93,16 @@ def _pre_h_read(monkeypatch):
 
     monkeypatch.setattr(Brain, "read_part_d_episode", read)
     monkeypatch.setattr(posed_problem, "live_read_ok", lambda value: True)
+
+
+def _pre_trace(monkeypatch):
+    """Put back the pre-marker port rule (eligibility row r1): no marker on binds, no refusal of a
+    pre-marker teach, so the port decays by the clock gap as before."""
+    from snn_data_lake.engine.brain import Brain
+    from snn_data_lake.readout.posed_problem import PosedActor
+
+    monkeypatch.setattr(Brain, "_g9_trace_marker", lambda self, value, mode: value)
+    monkeypatch.setattr(PosedActor, "stale_trace_learner", lambda self: False)
 
 
 def _no_receipt(value):
@@ -142,6 +157,7 @@ def test_the_golden_moved_only_by_the_density_adoption(monkeypatch):
     import test_g9_posed_actor
 
     monkeypatch.setattr(test_g9_posed_actor, "DENSITY_FIXTURE_PER_MM2", 2.7e4)
+    _pre_trace(monkeypatch)  # recorded before the eligibility row
     assert hashlib.sha256(_trace().encode()).hexdigest() == _pin("GOLDEN_AT_FIXTURE_DENSITY")
     _pre_h_read(monkeypatch)  # and with the pre-H read too: the golden recorded before both
     assert hashlib.sha256(_trace().encode()).hexdigest() == _pin("GOLDEN_AT_FIXTURE_DENSITY_PRE_H")
@@ -150,8 +166,16 @@ def test_the_golden_moved_only_by_the_density_adoption(monkeypatch):
 def test_the_golden_moved_only_by_ruling_h(monkeypatch):
     """The H re-pin is the cold read's doing alone: with the pre-H read put back, the trace is the
     golden pinned before the H merge, byte for byte."""
+    _pre_trace(monkeypatch)  # recorded before the eligibility row
     _pre_h_read(monkeypatch)
     assert hashlib.sha256(_trace().encode()).hexdigest() == _pin("GOLDEN_PRE_H")
+
+
+def test_the_golden_moved_only_by_the_eligibility_row(monkeypatch):
+    """The r1 re-pin is the eligibility row's doing alone: with the pre-marker rule put back, the
+    trace is the golden pinned before it, byte for byte (put-back red, A+B 21:42Z)."""
+    _pre_trace(monkeypatch)
+    assert hashlib.sha256(_trace().encode()).hexdigest() == _pin("GOLDEN_PRE_TRACE")
 
 
 #: ruling H's differing leaves (port trace steps: 0 bind, 1 teach1, 2 teach2, 3 read, 4 admit, 5

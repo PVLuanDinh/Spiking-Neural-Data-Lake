@@ -181,8 +181,11 @@ def test_r_band_door_an_older_build_refuses_bound_on_carriers_and_reads_bound_of
         assert actor.population.out_band is True and actor.factory["out_band"] is True
         on_pop = actor.population.state()
         assert on_pop["schema"] == "g9.posed.population.v2" and on_pop["out_band"] is True
+        # DATED (2026-12-06, eligibility row r1): the trace marker is stripped so this red pins the
+        # band door alone (the trace door has its own red, R-TRACE-DOOR)
+        bare = {k: v for k, v in actor.factory.items() if k != "trace"}
         with pytest.raises(old.PosedRefused, match="factory fields"):
-            old.posed_source({"op": "bind", "problem_id": "ii.xor", "factory": actor.factory})
+            old.posed_source({"op": "bind", "problem_id": "ii.xor", "factory": bare})
         with pytest.raises(old.PosedRefused, match="complete population carrier"):
             old.GrownPopulation.from_state(on_pop)
     with _private_brain() as (brain, _):
@@ -190,7 +193,8 @@ def test_r_band_door_an_older_build_refuses_bound_on_carriers_and_reads_bound_of
         assert "out_band" not in actor.factory and actor.population.out_band is False
         off_pop = actor.population.state()
         assert off_pop["schema"] == "g9.posed.population.v1" and "out_band" not in off_pop
-        old.posed_source({"op": "bind", "problem_id": "ii.xor", "factory": actor.factory})
+        bare = {k: v for k, v in actor.factory.items() if k != "trace"}
+        old.posed_source({"op": "bind", "problem_id": "ii.xor", "factory": bare})
         assert old.GrownPopulation.from_state(off_pop).state() == off_pop
 
 

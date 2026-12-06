@@ -173,3 +173,77 @@ Red intents (tests/test_return_port_trace.py):
    byte-equal.
 8. R-TRACE-DOOR: the older build (git show) refuses the marker factory and the trace op.
 9. The pre-marker branch is byte-equal to the old code on the same inputs (put-back).
+
+## 11. Build record (2026-12-06)
+
+Code:
+- `grown_code.GrownReturnPort.apply(..., per_event=False)`. When True:
+  - eligibility is cleared at the start, with no decay;
+  - causal pairing needs pre >= start, anticausal pairing needs post >= start (Q1);
+  - eligibility is cleared again after the reward step.
+  The False branch is the old code path, byte-equal.
+- `posed_problem`:
+  - `TRACE_PER_EVENT` and `TRACE_OPS`;
+  - factory field `trace`, which may only be `per_event`;
+  - the `trace` row type;
+  - `PosedActor.stale_trace_learner()`;
+  - `validate_effect` refuses a pre-marker teach (`G9_RETURN_TRACE_PREFIX`) and checks the trace row (port, no
+    marker, teaches == 0);
+  - `_effect` adopts the marker (a new factory dict);
+  - `restore` refuses a pre-marker carrier with teaches > 0;
+  - `_pose` passes `per_event` from the factory.
+- `Brain._g9_trace_marker` (live door only):
+  - adds the marker to EVERY live bind. Dated correction to sec 2/10: this includes binds with no units, because
+    a later admit creates the port from the bound factory. So a no-unit bind row is no longer byte-equal. What
+    stays byte-equal is replay of old journals with no port teach;
+  - writes the marker row before the first teach of a pre-marker port actor with no history.
+
+Q3 census (coordinator 21:50Z): 0. The read-only copy D:\AI-project\lanes\lake-copy-1206\g10-copy was taken
+2026-12-06 16:57:14Z.
+- posed_problem_events 0 and solved 0, over 784,868 episodes.
+- A byte scan finds "g9.posed" 0 times and "out_eligible" 0 times.
+- The live brain_lake.bin sha256 is 695d01cfd0f3..., the same as the copy.
+Refusal stands; no migration.
+
+Reds: tests/test_return_port_trace.py, 15 cases, all pass.
+- Port-level, with a put-back for each: R-TRACE-ONCE, R-TRACE-OWN-EVENT (plus callers 2/3 and the caller list),
+  R-TRACE-NO-CROSS, R-TAU-E-UNREAD, empty after every apply.
+- Brain-level: every bind is marked; R-MARKER-ROW (trace row then teach row; replay through `_effect` equals the
+  live state except event ids); G9_RETURN_TRACE_PREFIX on teach and on restore; typed row.
+- R-TRACE-DOOR: the d78f568d posed_problem, via git show, refuses the field and the row.
+
+Moved pins, each by a dated amendment in place:
+1. test_multi_problem_port one-problem GOLDEN. Cloud re-pinned to 24269d38...
+   - New `GOLDEN_PRE_TRACE` keeps the old value on both keys. The put-back red
+     `test_the_golden_moved_only_by_the_eligibility_row` matches it byte for byte, so the move comes from this row
+     alone.
+   - The density and H chains apply the put-back first.
+   - The Windows GOLDEN is OWED (None): a named red there until recorded on Luan's machine.
+2. test_multi_problem_port_2b flag-on byte-identical: reads the same GOLDEN; passes on the new pin.
+3. test_g10_alpha_route delivered-rows red: eligibility is read at the reward step (spy on `reward_deltas`) and is
+   empty after.
+4. test_g9live_apply bind-row source: the expected row carries the marker.
+5. test_grown_output_band R-BAND-DOOR: the marker is stripped so that red pins the band door alone.
+
+Regression: 736 cases in the posed/port/g9/g10/gate10/trial/band/replay files. The only failures are 3
+pre-existing ones that also fail at HEAD without this change:
+- test_import_direction allowlist;
+- test_fcc_e5 (h5py missing in the cloud);
+- test_g9live_live_home ledger surface.
+Pool-marked, run serially: 41 pass (port goldens, posed actor restarts, trial door, adapter, trial grower, alpha,
+band).
+
+Retention (sec 5.3):
+- No held-read assertion moved.
+- Every solved-fixture suite passes unchanged: gate10 held silence, r1 solved line set, t6c retire, port 2d-ii,
+  stack-on certificate, separability reader.
+- No other reading or pin moved.
+
+Evidence labels "pre-fix (stale return trace)": the alpha learnability RESULT, the why-look READING, and the
+multi-problem port build record. C16 is not labelled: it is the arm path, where grown OUTPUT weights learn and no
+return row does.
+
+Owed:
+- the Windows GOLDEN value;
+- the positive-control why-look under the fix (next, report only);
+- the census re-check quoted again before landing.
