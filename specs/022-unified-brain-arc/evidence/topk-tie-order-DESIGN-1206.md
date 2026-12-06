@@ -72,3 +72,33 @@ Every k here was 1. Largest passing score seen: 3.58 (online), 5.06 (percept).
 
 Q1: the final key is the pool index (both). Q2: order = Windows decision trace lands, then the fix commit, then
 the re-pin with the cause named. R-TIE-ORDER replaced by the union above; R-PASS-FIRST and C6 as written.
+
+## 6. Windows decision trace verdict and the second cause (2026-12-06 ~10:12Z, A+B confirmed 10:13Z)
+
+- Compare of cloud vs Windows at 4f3bafaf for online[1-delta_open]: first differing decision = index 59, block 10 of
+  a fit, k = 1, NO passing candidate (the 1e12 bonus is not involved). Cloud picks 90, Windows 55. Cloud float32
+  scores: 90 = 96 = 19.285717010498047 (identical rate columns, exact tie, broken by position), 55 =
+  19.285707473754883; Windows: 55 = 19.28571891784668, one float32 ulp above 90. Float64 Eq. 6 on the same rates:
+  90/96 = 19.28571426052923, 55 = 19.28571417006859, true gap 9.0e-8 (relative 4.7e-9), below float32 resolution
+  (~1e-7). Float terms before it differ only at float32 rounding (max relative drift 4.8e-6, pool margins).
+- Classification: relative margin 4.7e-9 > 1e-12, so a PATH DIFFERENCE by the 09:32Z rule; under B's restated rule
+  (a flip is "rounding" when its margin is within a few steps of the dtype that computed it) a float32-resolution
+  flip, i.e. a defect that blocks main. SECOND CAUSE of the same fix: float32 precision of the ranking score.
+- Fix extension (in the same fix commit): the RANKING score is Eq. 6 in float64 on the same float32 rates; the
+  consistency test (passes) stays float32. Cost: one extra float64 Eq. 6 per scale batch (disclosed).
+- A's limit (dated line): float64 narrows the class but does not remove it. A log/exp ulp difference in the rates,
+  or a summation-order difference in float64, could still swap a pair closer than about 1e-15 relative. The trace's
+  per-kind smallest non-zero margin with its dtype ((b) below) keeps any such pair visible.
+- Extra red: test_r_tie_order_draw_ranks_on_a_float64_score_and_float32_passes, plus a planted 9e-8 pair.
+
+## 7. Closing evidence owed before the re-pin (A+B union, relay 10:13Z)
+
+- (a) After the fix commit, decision_trace on BOTH machines for online[1-delta_open] and the percept fixtures
+  (stream:200 / stream:600, seeds 9000-9003): `compare` shows zero differing decisions and equal unit counts. The
+  pair of traces is recorded as closing evidence, not a standing red.
+- (b) The trace reports, per decision kind, the smallest non-zero relative margin at the boundaries and the dtype
+  it was computed in (exact ties counted separately: identical terms, broken by position, deterministic).
+- (c) `compare` MEASURES that the float32 rates and residual feeding Eq. 6 are byte-equal across machines (crc32 per
+  pool decision), at decision 59 and throughout.
+- Then ONE Windows T0 re-capture for five_arm, only after (a) agrees; its dated line names both causes (tie order,
+  float32 resolution) and the environment.
