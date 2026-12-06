@@ -309,13 +309,30 @@ def test_red_d_the_examinees_void_reaches_the_parent_as_a_void(root):
             argv = e.examinee_argv(copy)[:-1] + ["0" * 64]
             out = subprocess.run(argv, stdin=subprocess.DEVNULL, capture_output=True, text=True)
             assert out.returncode == eg.EXIT_VOID  # a distinct status, never 0 or a crash's 1
-            rows.append(eg.examinee_result(out.returncode, out.stderr))
+            rows.append(problem)
+            return out.returncode, out.stdout, out.stderr  # raw: keep reads it, not sit
 
         with pytest.raises(eg.EngineRefused, match=r"VOID seed 9900: generation 0: .*harness sha"):
-            e.keep(0, ["ii.twin"], None, None, sit, mini=[])
-    assert rows == [] and e.void.startswith("generation 0")
+            e.keep(0, ["ii.twin", "ii.xor"], None, None, sit, mini=[])
+    assert rows == ["ii.twin"] and e.void.startswith("generation 0")  # stopped at the first
     with pytest.raises(eg.EngineRefused, match="crashed"):  # a non-zero exit with no marker
         eg.examinee_result(1, "Traceback ...")
+    with pytest.raises(eg.EngineRefused, match="crashed"):  # the marker without its exit status
+        eg.examinee_result(0, eg.VOID_PREFIX + "x\n" + eg.RECEIPT_PREFIX + "{}")
+
+
+def test_red_d_a_sit_returning_the_void_exit_makes_keep_void_with_no_row(root):
+    """C+D (D's red): keep reads every sitting's raw exit itself; a sit handing back exit 3 with
+    the marker (as an examinee that voided does) cannot be scored."""
+    with _engine(root, "CARRIED", fresh_process=False, wake_ticks=0, sleep_ticks=0) as e:
+        e.make_learner()
+        e.finish()
+        void = (eg.EXIT_VOID, "", eg.VOID_PREFIX + "campaign run VOID: planted\n")
+        selection = dict(e.ticks)
+        with pytest.raises(eg.EngineRefused, match="VOID seed 9900: generation 0: .*planted"):
+            e.keep(0, ["ii.twin"], None, None, lambda c, s, p, h: void, mini=[])
+    assert e.void == "generation 0: campaign run VOID: planted"
+    assert e.ticks["training"] == selection["training"]
     with pytest.raises(eg.EngineRefused, match="crashed"):  # exit 0 with no receipt
         eg.examinee_result(0, "")
 
@@ -425,6 +442,12 @@ def test_red_the_arm_home_must_be_unchanged_after_an_exam_sitting(root):
                 (e.home(0) / "planted").write_bytes(b"x")
 
 
+def _raw(ticks, cpu_s, stdout="", rc=0):
+    """What a sitting's examinee process returns: (returncode, stdout, stderr with its receipt)."""
+    receipt = {"acked": 0, "ticks": ticks, "cpu_s": cpu_s}
+    return rc, stdout, eg.RECEIPT_PREFIX + eg.json.dumps(receipt) + "\n"
+
+
 def test_keep_forks_a_mini_generation_then_sits_from_the_same_state(root):
     with _engine(root, "CARRIED", fresh_process=False) as e:
         e.make_learner()
@@ -433,7 +456,7 @@ def test_keep_forks_a_mini_generation_then_sits_from_the_same_state(root):
 
         def sit(copy, settings, problem, homes):
             seen.append(homes)
-            return {"problem": problem, "home": eg.home_digest(copy), "ticks": 5, "cpu_s": 0.25}
+            return _raw(5, 0.25, stdout=eg.home_digest(copy))
 
         selection = (e.ticks["selection"], e.cpu["selection"])
         got = e.keep(0, ["ii.twin", "ii.xor"], None, None, sit, mini=[("ii.twin", SEED)])
@@ -441,10 +464,13 @@ def test_keep_forks_a_mini_generation_then_sits_from_the_same_state(root):
         # red (A+B): every KEEP sitting's ticks and examinee CPU are in totals, beside the forks'
         assert e.totals()["ticks"]["selection"] == selection[0] + forks + 4 * 5
         assert e.cpu["selection"] >= selection[1] + 4 * 0.25
-        with pytest.raises(eg.EngineRefused, match="ticks"):
+        with pytest.raises(eg.EngineRefused, match="returncode, stdout, stderr"):
             e.keep(0, ["ii.twin"], None, None, lambda c, s, p, h: p, mini=[])
+        with pytest.raises(eg.EngineRefused, match="ticks"):  # a receipt without its counts
+            bad = (0, "", eg.RECEIPT_PREFIX + '{"acked": 0}')
+            e.keep(0, ["ii.twin"], None, None, lambda c, s, p, h: bad, mini=[])
     assert [x["problem"] for x in got["before"]] == ["ii.twin", "ii.xor"]
-    assert [x["home"] for x in got["before"]] == [x["home"] for x in got["after"]]  # one state
+    assert [x["stdout"] for x in got["before"]] == [x["stdout"] for x in got["after"]]  # one state
     for side in ("before", "after"):
         fork = got["fork"][side]
         assert (
@@ -517,7 +543,7 @@ def test_red_a_fork_does_not_move_the_arm(root):
 
     def select(e, g):
         def sit(c, s, p, h):
-            return {"problem": p, "ticks": 0, "cpu_s": 0.0}
+            return _raw(0, 0.0)
 
         return e.keep(g, ["ii.twin"], None, None, sit, mini=[("ii.twin", SEED)])
 
@@ -649,7 +675,7 @@ def test_red_a_fork_does_not_move_the_arm_on_the_taught_binding(root):
 
     def select(e, g):
         def sit(c, s, p, h):
-            return {"problem": p, "ticks": 0, "cpu_s": 0.0}
+            return _raw(0, 0.0)
 
         return e.keep(g, ["ii.twin"], None, None, sit, mini=[("ii.twin", SEED)])
 

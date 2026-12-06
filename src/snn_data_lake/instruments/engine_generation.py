@@ -868,10 +868,12 @@ class CarriedLakeEngine:
         On each side a forked mini-generation (`mini` sittings, see fork_generation) runs once on a copy,
         then each problem sits on its OWN fresh copy of that forked state (PR 28's one fresh copy per
         problem), via `sit(copy, settings, problem, homes)`; `homes` is `scorer_homes()`, for the scorer's
-        check_sealed; `sit` reads the examinee's exit through `examinee_result`, so its VOID arrives
-        as CrossingVoid (the run is VOID, no row). `sit` returns a mapping carrying the sitting's "ticks" (teach ticks charged) and "cpu_s"
-        (the examinee process's CPU; the examinee prints both on stderr after RECEIPT_PREFIX); keep adds them
-        to selection, beside its own CPU, so `totals()` holds every KEEP and EXAM sitting (reviewers A+B).
+        check_sealed. `sit` returns the examinee process's RAW result (returncode, stdout, stderr) and keep
+        itself reads it through `examinee_result` (C+D: structural, no sit can skip it): exit EXIT_VOID with
+        its marker makes the run VOID with no row; any other failure is refused. Each row is {"problem",
+        "stdout", "ticks", "cpu_s", "acked"}: the teach ticks and examinee CPU the examinee printed after
+        RECEIPT_PREFIX; keep adds them to selection, beside its own CPU, so `totals()` holds every KEEP and
+        EXAM sitting (reviewers A+B).
         Returns {"before": [...], "after": [...], "fork": {"before": ..., "after": ...}}."""
         out = {"fork": {}}
         for name, settings in (("before", before), ("after", after)):
@@ -884,8 +886,15 @@ class CarriedLakeEngine:
                     copy = self.root / f"{forked.name}-sit-{self._exam_n}"
                     shutil.copytree(forked, copy)
                     try:
+                        raw = sit(copy, settings, p, self.scorer_homes())
                         try:
-                            row = sit(copy, settings, p, self.scorer_homes())
+                            rc, stdout, stderr = raw
+                        except (TypeError, ValueError):
+                            raise EngineRefused(
+                                "sit must return the examinee's (returncode, stdout, stderr)"
+                            ) from None
+                        try:
+                            row = {"problem": p, "stdout": stdout, **examinee_result(rc, stderr)}
                         except CrossingVoid as exc:  # rule D: the examinee's VOID is the run's
                             self.void = f"generation {g}: {exc}"
                             raise EngineRefused(f"VOID seed {self.seed}: {self.void}") from exc
@@ -898,7 +907,7 @@ class CarriedLakeEngine:
 
     def _count_sitting(self, row):
         """A KEEP/EXAM sitting runs in its own process: its teach ticks and examinee CPU are counted in
-        selection from the row `sit` returns; a row without them is refused, never counted as zero."""
+        selection from the examinee's receipt; a receipt without them is refused, never counted as zero."""
         try:
             ticks, cpu = row["ticks"], row["cpu_s"]
         except (KeyError, TypeError):
