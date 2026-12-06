@@ -64,6 +64,18 @@ GROWTH_KINDS = ("CAPACITY", "STATE", "STATE+CAPACITY")
 #: the paused state row's reason when a budget ran out with a concurrent discard (A+B 2026-12-06)
 BUDGET_UNDER_CONCURRENCY = "budget spent under concurrency"
 A_MAX = 3  # consecutive no-growth attempts per budget (2.6 D3), a disclosed session call
+#: BAND-KEYED STOP (DESIGN band-keyed-stop-DESIGN-1206.md r0, A+B CONFIRMED 2026-12-06 19:26Z; G10 rung C
+#: step 1): `GrowthLoop(stop_rule="band")` keys the stop on band_margin instead of the box certificate.
+#: DATED P3 ROW: an opt-in switch, owner G3, reason "awaiting rung C's first band-stop run and Luan's yes
+#: for any live loop", dated 2026-12-06, expires 2026-12-31 (adopt as default, or delete).
+STOP_RULES = ("box", "band")
+STOP_RULE_P3_EXPIRES = "2026-12-31"
+#: the band kinds a SEPARABLE box read maps to under "band" (DESIGN section 1)
+SEPARABLE_IN_BAND, CAPACITY_IN_BAND, BAND_UNREAD = (
+    "SEPARABLE_IN_BAND",
+    "CAPACITY_IN_BAND",
+    "BAND_UNREAD",
+)
 ENCODER = "text_features n_in=52"
 
 
@@ -303,10 +315,11 @@ class Ledger:
     def record_run(self, problem_id):
         self._write(problem_id, "run")
 
-    def record_attempt(self, problem_id, solved, epochs=None):
+    def record_attempt(self, problem_id, solved, epochs=None, **report):
         if solved and problem_id in STANDING_PROBLEMS:  # GAP4 r21 1.2 / red 5d
             raise LedgerError(f"standing problem {problem_id!r}: no row may write SOLVED")
-        self._write(problem_id, "attempt", solved=bool(solved), epochs=epochs)
+        # `report`: fields the row carries and no fold reads (the band stop's read, DESIGN section 1)
+        self._write(problem_id, "attempt", solved=bool(solved), epochs=epochs, **report)
 
     def set_state(self, problem_id, state, evidence=None, reason=None, **report):
         if state == "SOLVED" and problem_id in STANDING_PROBLEMS:  # GAP4 r21 1.2 / red 5d: its
@@ -617,6 +630,42 @@ def make_admission(*, site, centre_um, density_per_mm2, seed, allowed_block=SEED
     return admission
 
 
+def _check_stop_rule(learner, stop_rule):
+    """Construction refusals for the band-keyed stop (DESIGN r0 + A+B 19:26Z): the band stop needs a band
+    (a stacked learner), an adapter that takes `diagnose(band_margin=)`, and the deposit bound ON on the
+    learner's population (`out_band`); the box stop refuses a bound-ON learner (one cap for the check and
+    the learning, B). The default "box" on a bound-OFF learner is today's loop."""
+    import inspect
+
+    from snn_data_lake.growth.grown_code import label_band
+
+    if stop_rule not in STOP_RULES:
+        raise ValueError(f"stop_rule must be one of {STOP_RULES}, got {stop_rule!r}")
+    inner = getattr(learner, "learner", None)
+    context = getattr(inner, "_g9_context", None)
+    out_band = bool(context and context.get("out_band"))
+    if stop_rule == "box":
+        if out_band:
+            raise LedgerError(
+                "STOP_RULE_REFUSED: the population's out_band is ON; a bound-ON learner needs "
+                'stop_rule="band" (the growth check must use the learning\'s cap)'
+            )
+        return stop_rule
+    diagnose = getattr(learner, "diagnose", None)
+    if diagnose is None or "band_margin" not in inspect.signature(diagnose).parameters:
+        raise LedgerError(
+            "STOP_RULE_REFUSED: the band stop needs an adapter whose diagnose takes band_margin="
+        )
+    if inner is None or label_band(inner) is None:
+        raise LedgerError("STOP_RULE_REFUSED: band stop needs a band (a stacked learner's w_max)")
+    if not out_band:
+        raise LedgerError(
+            "STOP_RULE_REFUSED: the band stop needs the population's out_band ON (one cap for the "
+            "check and the learning)"
+        )
+    return stop_rule
+
+
 class GrowthLoop:
     """One posed problem's grow-attempt loop (2.6)."""
 
@@ -640,6 +689,7 @@ class GrowthLoop:
         after_admit=None,
         after_attempt=None,
         uncounted=False,
+        stop_rule="box",
     ):
         # The refusal stays an UNBOUND call: a subclass override of require_ready cannot
         # license a loop (tests/test_growth_loop.py pins it). Exactly the base gate: every
@@ -659,6 +709,8 @@ class GrowthLoop:
                 "not the taught learner; only a run marked uncounted=True (fixture or dev) may run"
             )
         self.uncounted = uncounted is True
+        self.stop_rule = _check_stop_rule(learner, stop_rule)
+        self.band_reads = []  # under "band": one record per SEPARABLE pass (DESIGN section 1)
         self.learner, self.problem_id, self.ledger = learner, problem_id, ledger
         if isinstance(batch, bool) or not isinstance(batch, int) or batch <= 0:
             raise ValueError(f"batch must be a positive int, got {batch!r}")
@@ -800,7 +852,7 @@ class GrowthLoop:
         if solved and self.on_solve is not None:
             self.on_solve(self)  # the first thing written at the solve, learning off
         self._mark_run()
-        self.ledger.record_attempt(self.problem_id, solved, self.epochs)
+        self.ledger.record_attempt(self.problem_id, solved, self.epochs, **self._band_row())
         if solved:
             # P4d save-on-solve, durable BEFORE the sink is told (a sleep that runs finds its save
             # row in the lake whatever the optional, default-None scheduler gate does). unit_ids are
@@ -841,7 +893,7 @@ class GrowthLoop:
             if rec.state == "SOLVED":  # a crash between the ledger's SOLVED row and the posed
                 self._tell_solved()  # "solved" event: told again here (the event is idempotent)
             return rec
-        if self.diagnosis and self.learner.diagnose() == "DATA":
+        if self.diagnosis and self.learner.diagnose(**self._diag_kw()) == "DATA":
             self.ledger.set_state(self.problem_id, "CONTRADICTORY", **self._report())
             return self.ledger.ledger(self.problem_id)
         self._ran, self.source_dry, self.stop = False, False, False
@@ -856,11 +908,11 @@ class GrowthLoop:
         idle = 0
         while True:
             rec = self.ledger.ledger(self.problem_id)
-            kind = self.learner.diagnose() if (self.gated and self.diagnosis) else "CAPACITY"
+            kind = self._diagnose() if (self.gated and self.diagnosis) else "CAPACITY"
             if kind == "DATA":
                 self.ledger.set_state(self.problem_id, "CONTRADICTORY", **self._report())
                 return self.ledger.ledger(self.problem_id)
-            if kind in GROWTH_KINDS:
+            if kind in GROWTH_KINDS or kind == CAPACITY_IN_BAND:
                 if not self._may_grow(rec):
                     return self._paused()
                 if not self._grow():
@@ -876,6 +928,8 @@ class GrowthLoop:
                     # instrument limit (stack ON: grown branch underived) never reads like a
                     # genuinely unresolved problem; an adapter without one records none
                     reason = getattr(self.learner, "diagnosis_reason", lambda: None)()
+                    if self.band_reads and self.band_reads[-1]["band_kind"] == BAND_UNREAD:
+                        reason = f"band not read: {self.band_reads[-1]['why']}"
                     self.ledger.set_state(
                         self.problem_id, terminal, evidence, reason=reason, **self._report()
                     )
@@ -887,7 +941,56 @@ class GrowthLoop:
                 return self._paused()
 
     def _report(self):
-        return {} if self.terminal_report is None else dict(self.terminal_report())
+        report = {} if self.terminal_report is None else dict(self.terminal_report())
+        report.update(self._band_row())
+        return report
+
+    def _diag_kw(self):
+        return {"band_margin": True} if self.stop_rule == "band" else {}
+
+    def _diagnose(self):
+        """The pass's kind. Under "box": the adapter's kind, unchanged. Under "band" a box SEPARABLE maps
+        by the band read (DESIGN section 1): usable + separable -> SEPARABLE (no growth); usable + not
+        separable -> CAPACITY_IN_BAND (grow); absent or not usable -> UNRESOLVED (BAND_UNREAD: no growth
+        licensed, fail-closed). Every other kind is unchanged."""
+        kind = self.learner.diagnose(**self._diag_kw())
+        if self.stop_rule != "band" or kind != "SEPARABLE":
+            return kind
+        last = getattr(self.learner, "last_diagnosis", None)
+        bm = dict(((getattr(last, "log", None) or {}).get("band_margin")) or {})
+        if not bm.get("usable"):
+            band_kind = BAND_UNREAD
+            why = bm.get("why") or bm.get("label") or "no band read on this path"
+        else:
+            band_kind = SEPARABLE_IN_BAND if bm.get("separable") else CAPACITY_IN_BAND
+            why = None
+        self.band_reads.append(
+            {
+                "band_kind": band_kind,
+                "margin": bm.get("margin"),
+                "normalised": bm.get("normalised"),
+                "usable": bool(bm.get("usable")),
+                "why": why,
+                "over_band_current": bm.get("over_band_current"),
+                "label": bm.get("label"),
+            }
+        )
+        return {SEPARABLE_IN_BAND: "SEPARABLE", CAPACITY_IN_BAND: CAPACITY_IN_BAND}.get(
+            band_kind, "UNRESOLVED"
+        )
+
+    def _band_row(self):
+        """Fields every attempt and state row carries under "band" (none under "box": byte identity):
+        the rule, the running BAND_UNREAD count (A) and the last band read."""
+        if self.stop_rule != "band":
+            return {}
+        row = {
+            "stop_rule": "band",
+            "band_unread": sum(r["band_kind"] == BAND_UNREAD for r in self.band_reads),
+        }
+        if self.band_reads:
+            row["band_read"] = dict(self.band_reads[-1])
+        return row
 
     def _paused(self):
         report, rec = self._report(), self.ledger.ledger(self.problem_id)
@@ -1470,7 +1573,7 @@ class CanonicalGrowthAdapter:
 
         return source
 
-    def diagnose(self):
+    def diagnose(self, band_margin=False):
         """The certificate on the code the learner READS (dated 2026-12-05, A+B): the taught items, plus
         the grown segment and its return queue taken from the learner's OWN context by the reader's own
         parse -- one queue, never a second copy. With no grown unit in the context it is the frozen code
@@ -1508,6 +1611,9 @@ class CanonicalGrowthAdapter:
             self._labels,
             history_texts=None,
             units=tuple(units),
+            # the band stop's read (band-keyed-stop DESIGN section 2); the bound posed path above
+            # computes none, so a band loop reads BAND_UNREAD there (owed row)
+            **({"band_margin": True} if band_margin else {}),
             # no context: the call the frozen-only door made, argument for argument. With one, the
             # reader's span is built on the pre-frozen teach schedule's items (reviewer B)
             **(

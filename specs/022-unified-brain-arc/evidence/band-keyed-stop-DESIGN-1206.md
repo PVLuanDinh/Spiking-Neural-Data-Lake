@@ -97,3 +97,25 @@ the certificate's.
 1. BAND_UNREAD: fail-closed (no growth; recommended) or box fallback, marked?
 2. Stack: is rung C's learner stacked? If not, a stack-OFF w_max row comes first.
 3. Over-band learners (BAND_OVER_LEARNER): usable for the stop (recommended, labelled), or BAND_UNREAD?
+
+## 8. A+B confirmation and build (2026-12-06)
+
+A+B CONFIRMED r0 for build (relay 19:26Z). Union of conditions, all built:
+- Q1 fail-closed: BAND_UNREAD licenses no growth and ends UNRESOLVED with reason "band not read: <why>"; the running
+  BAND_UNREAD count rides on every attempt and state row (A).
+- Q2: rung C's learner is stacked (w_max 4.0 on every N-A/N-B row); no stack-OFF w_max row. Under "band" a stack-OFF
+  learner is REFUSED at construction ("band stop needs a band"; A's form, the coordinator's pick, either reviewer may
+  object). diagnose_posed and branch 4 stay owed.
+- Q3: usable, labelled "band read on an over-band learner"; `over_band_current` reported per read (B).
+- Pairing (B, A's same point): `stop_rule="band"` requires the population's `out_band` ON (read from the learner's
+  `_g9_context["out_band"]`, the key the deposit side reads), and a bound-ON learner requires "band"; both mismatches
+  refused at construction.
+
+Build (growth_loop.py, growth_campaign.py): `GrowthLoop(stop_rule=)`, `_check_stop_rule`, `_diagnose`, `_band_row`;
+`record_attempt(**report)` (fields no fold reads, written only under "band"); `diagnose(band_margin=False)` on
+ArmLearner and CanonicalGrowthAdapter (unbound path; the bound posed path computes no band read). Reds:
+tests/test_band_keyed_stop.py (16): box rows equal to the 280da1fa module loaded from git, grows / holds / unread
+(x3, count rises), row fields, pass-through kinds, five construction refusals, census of band_margin readers,
+ArmLearner pass-through, P3 expiry. Ran: that file + test_growth_loop, test_growth_campaign, test_grown_output_band,
+test_canonical_adapter_problems/ready (189 pass, parallel), growth_loop self-check, ruff. Not run: pool-marked tests,
+the full battery, any band-stop run on a real learner (rung C's own plan).
