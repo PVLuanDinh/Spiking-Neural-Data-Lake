@@ -222,3 +222,22 @@ def test_an_nb_smoke_run_records_admission_and_attempt_reads(seed11):
     assert row["admission_reads"] and all("integrity" in r for r in row["admission_reads"])
     assert row["attempt_reads"] and all("integrity" in r for r in row["attempt_reads"])
     assert "summary" in row and "max_out" in row["attempt_reads"][-1]
+
+
+def test_a_refused_admission_read_keeps_its_position_in_the_admission_index():
+    """A 07:30Z: a refused read before the lift must not shift first_lift_admission, and a refused
+    read at the end still counts as an admission after the lift."""
+    ok = {
+        "units": [1],
+        "unit_lifts_real": [False],
+        "unit_lifts_flat": [False],
+        "run_lift_real": False,
+        "run_lift_flat": False,
+    }
+    lift = {"units": [1, 2], "unit_lifts_real": [False, True], "unit_lifts_flat": [False, False],
+            "run_lift_real": True, "run_lift_flat": False}  # fmt: skip
+    refused = {"refused": True}
+    s = na.nb_summary([ok, refused, lift])
+    assert s["first_lift_admission"] == 2
+    assert s["growth_after_lift"] is False
+    assert na.nb_summary([ok, lift, refused])["growth_after_lift"] is True

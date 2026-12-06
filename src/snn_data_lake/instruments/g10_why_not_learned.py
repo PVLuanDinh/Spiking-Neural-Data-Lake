@@ -422,9 +422,12 @@ def unit_share(out, phi, drives, y):
 
 
 def nb_summary(reads):
-    """[A3]/[A4] from the per-admission reads (in admission order; refused reads left out by the caller)."""
+    """[A3]/[A4] from ALL per-admission reads in admission order. A refused read ({"refused": True}) keeps
+    its position (its index is still an admission) and contributes nothing else (A 07:30Z)."""
     first_seen, lifting, later = {}, [], []
     for i, r in enumerate(reads):
+        if r.get("refused"):
+            continue
         for j, uid in enumerate(r["units"]):
             lifts = r["unit_lifts_real"][j] or r["unit_lifts_flat"][j]
             if uid not in first_seen:
@@ -433,8 +436,8 @@ def nb_summary(reads):
                     lifting.append(uid)
             elif lifts and uid not in lifting and uid not in later:
                 later.append(uid)
-    real = next((i for i, r in enumerate(reads) if r["run_lift_real"]), None)
-    flat = next((i for i, r in enumerate(reads) if r["run_lift_flat"]), None)
+    real = next((i for i, r in enumerate(reads) if r.get("run_lift_real")), None)
+    flat = next((i for i, r in enumerate(reads) if r.get("run_lift_flat")), None)
     if real is None and flat is None:
         form = None
     elif flat is None or (real is not None and real < flat):
@@ -477,10 +480,14 @@ def nb_read(learner, items, *, diagnosis, taught=None):
         frozen = [copy._drive(n, code) for n in copy.neurons]
         drives = [a + b for a, b in zip(frozen, chat_grown_drives(copy, code), strict=True)]
         phi = segment_psp(units, code, copy.tau, ctx["t_post_g"], afferents=aff)
-        su = sorted(units, key=lambda u: u.unit_id)
-        shares.append(unit_share({u.unit_id: list(u.out) for u in su},
-                                 {u.unit_id: p for u, p in zip(su, phi, strict=True)},
-                                 drives, copy.responses.index(y)))  # fmt: skip
+        shares.append(
+            unit_share(
+                {u.unit_id: list(u.out) for u in units},
+                {u.unit_id: p for u, p in zip(units, phi, strict=True)},
+                drives,
+                copy.responses.index(y),
+            )
+        )  # phi is in `units` order
     after = cc.cascade_digest(copy)
     stale = cc.stack_stale(d, copy)
     log = d.log or {}
@@ -558,16 +565,20 @@ def nb_run(seed, pid, *, block=None, epochs=None):
             row = sw.arm_run(seed, pid, "TARGETED", block=block, epochs=epochs)
     except Exception as exc:
         return {**base, "label": NOT_READ_NB, "crash": repr(exc)}
-    ok = [{"units": r["units"], **{k: r["lift"][k] for k in ("unit_lifts_real", "unit_lifts_flat",
-                                                           "run_lift_real", "run_lift_flat")}}
-          for r in adm if r["integrity"] == "OK"]  # fmt: skip
+    keys = ("unit_lifts_real", "unit_lifts_flat", "run_lift_real", "run_lift_flat")
+    reads = [  # every admission keeps its position; a refused read contributes nothing else (A 07:30Z)
+        {"refused": True}
+        if r["integrity"] != "OK"
+        else {"units": r["units"], **{k: r["lift"][k] for k in keys}}
+        for r in adm
+    ]
     return {
         **base,
         "row": row,
         "admission_reads": adm,
         "attempt_reads": att,
         "refused_reads": sum(r["integrity"] != "OK" for r in adm + att),
-        "summary": nb_summary(ok),
+        "summary": nb_summary(reads),
     }
 
 
