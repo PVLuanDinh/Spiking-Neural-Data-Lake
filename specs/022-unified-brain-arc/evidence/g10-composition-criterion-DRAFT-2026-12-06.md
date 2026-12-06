@@ -260,3 +260,53 @@ Not yet sized; a fixture look comes first.
   (k units); C1 target 0.
 - Target: seeds set from the fixture look's SD at power 0.8, alpha 0.05, paired; first guess 24 per form.
 - Looks: one. Spending: none. Futility: none before the judged read. Cap: 59 seeds per form.
+
+## Dated amendment 1 (2026-12-06 20:05Z): pin 1 = DELTA, written before any fit (A+B 20:00Z)
+
+**Why.** Build finding (PR 44 33b7fb8d): with pin 1's context set (36 contexts, partner excluded), a part-FIRST
+item unit (ranks 2-3 in "ta tb") fires on none of the 16 Q texts, while part-LAST units fire correctly on all 16.
+The union reads CAPACITY on all 5 w0 AND pairs. The (b) probe passed only because its contexts held the partner,
+so Q texts were inside its fit set. A+B ruled DELTA: a wider fit set that never holds the partner, then a held-out
+check on the partner.
+
+**D1. The wider fit set (fixed now).** For part P of a w0 pair (P, R):
+- w0 contexts: r3 pin 1's 36 texts (every served cap4 w0 id other than P and R, all 4 items, served order).
+- w1 contexts: the served cap4 w1 texts in served order (11 ids x 4 = 44 texts), keeping only texts that share
+  NO WORD with P or R, and taking the first **28** of those. Measured before any fit: 29 or 30 such texts exist
+  for every part, so 28 is the same for all 10 parts. Disclosed: w1 uses the same 44 words as w0 in other
+  pairings, so a text-level check alone would let partner words into the fit set. The word-level exclusion is
+  stricter than the ruling asked.
+- Total 64 contexts. Each gives "t c" and "c t" for every item t of P: 128 fire texts per item unit. The silent
+  set is P's other three items in the same 64 contexts, both positions, plus the 64 contexts alone, plus "".
+- Exact checks, refusing before any fit: no fit text contains any word of R. That rules out every R text and
+  every Q text. No fit text is an R text or a Q text, checked as exact strings too.
+- LP and exact read as r3 (window 12, weights in [-1, 1], margin in [0, 1], fire at window end, silent at every
+  step). A unit whose LP has zero margin, or whose exact read misses any fit text, refuses the part.
+
+**D2. Held-out check (run once, construction only, no seed).** For each of the 5 w0 pairs and each part, on the
+partner contexts the fit never saw:
+- Fire, per unit: the unit's item with each of R's 4 items, at the part's Q position. Part-first units read
+  "t r" and part-last units read "r t". 4 texts per unit.
+- Silent, per unit: P's other 3 items with R's 4 items at the same position (12 texts), and R's items alone
+  (4 texts).
+- Reported per unit: part position (first or last), fire count out of 4, silent count out of 16.
+- Beside it, per pair: the union certificate on Q with band_margin (proofs 1, 2 in band, 3, 4, 6 as r3), and the
+  verdict.
+
+**D3. Outcome, written now.**
+- **Union SEPARABLE in band on held-out, for a pair:** that pair's item form proceeds. It is reported under the
+  narrowed C1 label **"REUSES EARLIER GROWN UNITS (item form)"**, never "combines".
+- **Union CAPACITY:** the item form is refused for this family. Finding: **"part units do not carry to unseen
+  contexts at this fit, under the frozen code"**. Units that fire on held-out but leave the union CAPACITY are
+  reported, not credited.
+- **Union SEPARABLE only with box contact (not in band), or no band read:** refused by proof 2 as in r3 red 7. The
+  same finding wording applies, with "box only" added.
+- Mixed pairs: each pair is served or refused on its own. Refused counts are reported.
+- **Fallback after a DELTA failure (A+B 20:00Z): (c) two-read.** Q's parts are presented as two separate reads
+  and the brain combines the two answer drives into Q's answer. Label: **"COMBINES EARLIER ANSWERS (parts
+  presented separately)"**, never plain "combines earlier solutions". Under (c) the harness supplies the
+  decomposition. The brain's share is combining the parts' answers, not finding the parts inside Q.
+  (d) linked units stays the C2 route only where the parts' units fire in Q. A's general-fallback position for
+  (d) was not adopted, and is recorded here.
+- The three PIN1 strict xfails on PR 44 stay until the held-out check reads. They then become reds for whichever
+  D3 branch the read selects, in their own commit.
