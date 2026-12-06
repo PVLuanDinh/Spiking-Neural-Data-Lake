@@ -1339,8 +1339,14 @@ def test_deferral_leaves_free_line_cascades_alone_and_consolidates_the_rest_as_b
     cas_f = {k: sw._digest_obj(cons._cas[li][k]) for k in free}
     prev_f = {k: cons._prev[li][k] for k in free}
     out = cons.consolidate(li, list(weights))
+    rest = [k for k in range(len(out)) if k not in free]
     assert all(out[k] == weights[k] for k in free)
-    assert all(out[k] == ref[k] for k in range(len(out)) if k not in free)
+    # the rest, byte for byte against a FULL step from the same state: weights, cascades, reference
+    assert [out[k] for k in rest] == [ref[k] for k in rest]
+    assert [sw._digest_obj(cons._cas[li][k]) for k in rest] == [
+        sw._digest_obj(plain._cas[li][k]) for k in rest
+    ]
+    assert [cons._prev[li][k] for k in rest] == [plain._prev[li][k] for k in rest]
     assert {k: sw._digest_obj(cons._cas[li][k]) for k in free} == cas_f
     assert {k: cons._prev[li][k] for k in free} == prev_f
 

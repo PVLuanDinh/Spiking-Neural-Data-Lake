@@ -2132,7 +2132,7 @@ def row2_before(seed, world, inner=None, rebase=True):
     margins again, then (row 2) the deferral armed on the problem's free lines. `rebase=False` reads FULL."""
     pids = stream_ids("B", world)[: len(A4_FORMS)]
     form_of = dict(zip(pids, A4_FORMS, strict=True))
-    state = {"held_at": {}, "reads": [], "log": None}
+    state = {"held_at": {}, "reads": [], "log": None, "replaced": []}
 
     def before(learner, i, pid, solved):
         if state["log"] is None:
@@ -2152,6 +2152,8 @@ def row2_before(seed, world, inner=None, rebase=True):
             words = {
                 k for t in texts for k, x in enumerate(text_features(t, learner.n_in)) if x != 0
             }
+            if learner._fixture_defer:  # the last problem stayed unsolved: replaced with no commit
+                state["replaced"].append({"position": i, "unsolved": learner._fixture_seen[-1]})
             learner._fixture_defer = words - set(learner._fixture_held)
             learner._fixture_seen.append(pid)
         state["reads"].append({"position": i, "margin_excess": drop, "rebase_excess": move,
@@ -2178,6 +2180,7 @@ def _row2_arm(seed, world, cell):
         "rebase_move": max(r["rebase_excess"] for r in reads),
         "pinned_net": max((r["pinned_net"] for r in st["log"]), default=0.0),
         "commits": list(getattr(st["learner"], "_fixture_commits", [])),
+        "replaced_deferrals": st["replaced"],
     }  # fmt: skip
 
 
