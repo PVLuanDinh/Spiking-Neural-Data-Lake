@@ -89,3 +89,26 @@ def test_patches_are_restored():
         grower.Grower.pose_arm,
     )
     assert before == after
+
+
+def test_1a_reads_the_pre_deposit_answer_from_inside_interact():
+    """A+B 22:03Z: the answer 1a gates on is the same trial's pre-deposit answer, taken inside
+    interact, with no extra encode or later _argmax_label: on every taught trial exactly one
+    _argmax_label call (interact's own) precedes the first deposit, and the captured answer
+    equals interact's returned one."""
+    row = _row("1a")
+    assert row["answers_checked"] > 0
+    assert row["answers_agree"] == row["answers_checked"]
+    assert row["argmax_before_deposit"] == {"1": row["answers_checked"]}
+
+
+def test_1b_mean_is_causal_on_the_first_trial():
+    row = _row("1b")
+    first = row["first_deposit"]
+    assert first is not None and first["centred"] == first["raw"]  # no earlier d: mean 0
+
+
+def test_max_out_above_the_band_is_an_instrument_fault():
+    assert s1.fault({"max_abs_out": 4.0000001, "w_max": 4.0}) == "INSTRUMENT FAULT"
+    assert s1.fault({"max_abs_out": 4.0, "w_max": 4.0}) is None
+    assert s1.fault({"max_abs_out": 1.0, "w_max": None}) == "INSTRUMENT FAULT"  # no band = no read

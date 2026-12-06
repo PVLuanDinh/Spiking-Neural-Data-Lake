@@ -47,7 +47,9 @@ def test_recording_changes_nothing_and_restores_the_originals():
     )  # deposit calls counted; unit-deposits logged
     assert sum(u["n"] for u in rec["units"]) >= sum(rec["masks"].values())
     assert sum(u["mismatch"] for u in rec["units"]) == 0  # every outcome observed and accounted
-    observed = sum(u["applied"] + u["clipped"] + u["skipped"] for u in rec["units"])
+    observed = sum(
+        u["applied"] + u["clipped"] + u["band_clipped"] + u["skipped"] for u in rec["units"]
+    )
     assert observed == sum(u["n"] for u in rec["units"])
 
 
@@ -85,6 +87,8 @@ def test_the_item_table_is_filled_on_the_posed_path():
 
 
 def test_classify_names_the_band_ratchet_clip():
-    assert s0.classify(3.9, 0.3, 4.0, 1, cap=4.0) == "clipped"
-    assert s0.classify(5.0, 0.3, 5.0, 1, cap=4.0) == "clipped"  # above the band: never grows
+    assert (
+        s0.classify(3.9, 0.3, 4.0, 1, cap=4.0) == "band_clipped"
+    )  # counted apart from the sign clip
+    assert s0.classify(5.0, 0.3, 5.0, 1, cap=4.0) == "band_clipped"  # above the band: never grows
     assert s0.classify(3.9, 0.3, 4.0, 1) == "mismatch"  # no band: the same outcome is unexplained

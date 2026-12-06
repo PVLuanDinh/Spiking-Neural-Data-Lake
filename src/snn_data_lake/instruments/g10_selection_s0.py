@@ -19,7 +19,7 @@ import pathlib
 import sys
 
 LOOK = "G10 selection S0 logging replay (report only)"
-OUTCOMES = ("applied", "clipped", "skipped", "mismatch")
+OUTCOMES = ("applied", "clipped", "band_clipped", "skipped", "mismatch")  # clipped = the sign clip
 
 
 def classify(before, delta, after, sign, cap=None):
@@ -35,7 +35,7 @@ def classify(before, delta, after, sign, cap=None):
     ):  # the band's ratchet clip (S1 carries this hook, band ON): |out| <= max(cap, |before|)
         bound = max(float(cap), abs(before))
         if abs(after) == bound and abs(before + delta) > bound:
-            return "clipped"
+            return "band_clipped"
     if after == before:
         return "skipped"
     return "mismatch"

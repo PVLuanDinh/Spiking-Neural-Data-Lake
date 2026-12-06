@@ -8,7 +8,8 @@ Arms (each a switch on the instrument's own run; nothing in the engine changes):
 - 1a error-gated: the +1 deposit on the target's grown outputs is made only when the learner's answer was wrong;
   today's -1 on the wrong answer stays.
 - 1b global centring: d minus a running per-label mean of d (the cumulative mean of the d values that label's
-  grown deposits received before this one; builder's choice, disclosed: no rate parameter).
+  grown deposits received before this one, causal: the current d is excluded; builder's choice, disclosed: no
+  rate parameter, so early transients persist in the mean).
 Only the GROWN output deposit (`posed_problem.chat_grown_deposit`) sees the changed d; the readout neurons'
 own R-STDP deposit is today's rule in every arm (the row is about grown outputs).
 
@@ -35,17 +36,24 @@ class Rule:
             raise ValueError(f"unknown arm {arm!r}; arms are {ARMS}")
         self.arm = arm
         self._sum, self._n = {}, {}
+        self.first = None  # the first grown deposit's raw and centred d: the causal red reads it
 
     def d(self, *, li, d, target, answer):
         if self.arm == "1a":
-            return 0.0 if (li == target and answer == target) else d
-        if self.arm == "1b":
+            out = 0.0 if (li == target and answer == target) else d
+        elif (
+            self.arm == "1b"
+        ):  # causal: the mean of EARLIER d on this label (the current d excluded)
             n = self._n.get(li, 0)
             mean = self._sum.get(li, 0.0) / n if n else 0.0
             self._sum[li] = self._sum.get(li, 0.0) + d
             self._n[li] = n + 1
-            return d - mean
-        return d
+            out = d - mean
+        else:
+            out = d
+        if self.first is None:
+            self.first = {"raw": d, "centred": out}
+        return out
 
 
 @contextlib.contextmanager
@@ -59,6 +67,7 @@ def arm_switches(arm, seen):
     from snn_data_lake.readout import posed_problem as pp
 
     rule = Rule(arm)
+    seen.update(argmax_before_deposit={}, answers_checked=0, answers_agree=0)
     trial = {}  # the current teaching trial: target and the learner's own answer
     o_install, o_pose = gc.ArmLearner._install, grower.Grower.pose_arm
     o_argmax, o_interact = (
@@ -80,10 +89,9 @@ def arm_switches(arm, seen):
 
     def argmax(self, code):
         pred = o_argmax(self, code)
-        if trial.get("open") and "answer" not in trial:
-            trial["answer"] = (
-                pred  # interact's first call: the learner's own answer before the update
-            )
+        if trial.get("open") and not trial.get("deposited"):
+            trial["calls"] = trial.get("calls", 0) + 1
+            trial.setdefault("answer", pred)  # interact's first call: the answer before the update
         return pred
 
     def interact(self, stimulus, feedback, *args, **kwargs):
@@ -92,11 +100,20 @@ def arm_switches(arm, seen):
         if taught:
             trial.update(open=True, target=self.responses.index(feedback))
         try:
-            return o_interact(self, stimulus, feedback, *args, **kwargs)
+            given = o_interact(self, stimulus, feedback, *args, **kwargs)
+            if taught:  # the 1a red: one pre-deposit call, and its answer is interact's own
+                calls = str(trial.get("calls", 0))
+                hist = seen["argmax_before_deposit"]
+                hist[calls] = hist.get(calls, 0) + 1
+                seen["answers_checked"] += 1
+                seen["answers_agree"] += trial.get("answer") == self.responses.index(given)
+            return given
         finally:
             trial.clear()
 
     def deposit(ixn, li, code, reward):
+        if trial.get("open"):
+            trial["deposited"] = True
         if "answer" in trial:
             reward = rule.d(li=li, d=float(reward), target=trial["target"], answer=trial["answer"])
         return o_deposit(ixn, li, code, reward)
@@ -124,10 +141,10 @@ def s1_run(seed, pid, arm, *, epochs=None):
     seen = {}
     log = s0.Log()
     # order: the arm's deposit wraps S0's recorder, so the log sees the d the arm deposits
-    with s0.recording(log), arm_switches(arm, seen):
+    with s0.recording(log), arm_switches(arm, seen) as rule:
         row = wnl.nb_run(seed, pid, epochs=epochs)
     rec = log.record()
-    return {
+    out = {
         "look": LOOK,
         "arm": arm,
         "seed": seed,
@@ -136,9 +153,22 @@ def s1_run(seed, pid, arm, *, epochs=None):
         "w_max": seen.get("w_max"),
         "max_abs_out": rec["max_abs_out"],
         "first_trial": rec["trials"][0] if rec["trials"] else None,
+        "first_deposit": rule.first,
+        "answers_checked": seen["answers_checked"],
+        "answers_agree": seen["answers_agree"],
+        "argmax_before_deposit": seen["argmax_before_deposit"],
         "nb": row,
         "log": rec,
     }
+    out["fault"] = fault(out)
+    return out
+
+
+def fault(row):
+    """A+B 22:03Z: max |grown out| above w_max (or no band at all) = INSTRUMENT FAULT; that arm's read
+    is refused."""
+    w = row["w_max"]
+    return "INSTRUMENT FAULT" if w is None or row["max_abs_out"] > w else None
 
 
 def s1_all(stored_path, arm, out):
