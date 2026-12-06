@@ -125,3 +125,6 @@ the full battery, any band-stop run on a real learner (rung C's own plan).
   is refused before its first admission. Reds: test_band_stop_refuses_the_bound_posed_path,
   test_pairing_is_rechecked_at_every_pass (box loop, population switched ON during the first pass: refused, zero
   admitted). 191 pass in the same groups.
+
+- 2026-12-06 (A+B 20:07Z), correction to section 4: the labels-held re-solve is deleted (`margin_labels_held`,
+  row (ii) 4c23eca5), so a box contact costs ONE more LP (the 10x re-solve), not two.

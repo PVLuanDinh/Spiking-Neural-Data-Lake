@@ -493,6 +493,16 @@ def stack_stale(diagnosis, learner):
     return recorded is not None and recorded != cascade_digest(learner)
 
 
+def _basis_bounds(rows, held):
+    """Bounds of one label neuron's basis coefficients b_kj. A neuron held by `_g9_neuron_mask` is held
+    AT ITS CURRENT WEIGHT (G10 protected criteria r1; row (ii), A+B 2026-12-06 19:52Z): b_k0 = 1 on the
+    row that IS the current weight (stack_basis checks basis[k][0] == neuron.w, the fast beakers) and
+    every other b_kj = 0, so with its c held at 0 the LP cannot move it through the cascade either."""
+    if held:
+        return [(1.0, 1.0)] + [(0.0, 0.0)] * (len(rows) - 1)
+    return [(0.0, 1.0)] * len(rows)
+
+
 def stack_basis(learner):
     """The stack-ON reachable set's basis (section 3): per label neuron, the list of beaker-level row
     vectors U_kj at the diagnosis ([w0] when the neuron has no cascade or consolidation is off).
@@ -624,11 +634,10 @@ def grown_separator(learner, texts, labels, units, afferents=None, *, taught, ba
     held_lines = effective_held(learner)
     full = frozenset(range(n_in))
     held_neuron = None if held_lines is None else [h != full for h in held_lines]
-    # STACK_HELD_WHY on ANY effective hold (A+B 2026-12-06 19:45Z, fold (i) of the a5237fcc merge): a
-    # neuron-mask hold zeroes only c, and b_kj stays free in [0, 1], so a held neuron could move inside its
-    # cascade cone and give a false SEPARABLE. Owed row (ii): pin b_k0 = 1, other b = 0, c = 0 for held
-    # neurons (band LP inherits it), reds first, before the neuron-mask refusal may be dropped.
-    if basis is not None and held_lines is not None:
+    # STACK_HELD_WHY on any LINE-mask hold. Neuron-mask holds are carried by row (ii) (PR 23 4c23eca5:
+    # b_k0 = 1, other b = 0, c = 0 for a held neuron, band LP included), so fold (i)'s neuron refusal is
+    # dropped in the merge of PR 23 750a04c1 (A+B 20:07Z, conditions met in PR 44's own suite)
+    if basis is not None and getattr(learner, "_g9_line_mask", None) is not None:
         log["why"] = STACK_HELD_WHY
         return None, log
 
@@ -677,7 +686,7 @@ def grown_separator(learner, texts, labels, units, afferents=None, *, taught, ba
                 bounds.append((0.0, box) if tys[x] == k else (-box, 0.0))  # the teaching cone
     if basis is not None:
         for k in range(n_lab):
-            bounds += [(0.0, 1.0)] * len(basis[k])
+            bounds += _basis_bounds(basis[k], held_neuron is not None and not held_neuron[k])
     for u, unit in enumerate(units_sorted):
         silent = not unit.active or not np.any(phi[:, u] > 0.0)
         for k in range(n_lab):
@@ -773,7 +782,7 @@ def grown_separator(learner, texts, labels, units, afferents=None, *, taught, ba
             bb[-1] = (None, None)  # the margin is free
 
             def band_lp(c_scale):
-                """The band LP with the label cone's box scaled by `c_scale` (0 = labels held)."""
+                """The band LP with the label cone's box scaled by `c_scale`."""
                 bc = [(lo * c_scale, hi * c_scale) for lo, hi in bb[: n_lab * nc]]
                 return linprog(
                     cost,
@@ -808,13 +817,13 @@ def grown_separator(learner, texts, labels, units, afferents=None, *, taught, ba
                 if bm["box_contact_c"]:
                     # A+B fold (09:01Z): is the contact binding? Re-solve once at 10 x the box; the
                     # same margin within LP tolerance = a non-binding vertex (B's tolerance)
-                    r10, held = band_lp(10.0), band_lp(0.0)
+                    r10 = band_lp(10.0)
                     m10 = float(r10.x[-1]) + 0.0 if r10.status == 0 else None
                     bm["margin_box10"] = m10
                     bm["box10_move"] = None if m10 is None else m10 - m
                     bm["box_contact_c_binding"] = m10 is None or abs(m10 - m) > READER["tol"]
-                    # labels held (c = 0): a LOWER BOUND only, never the judged value
-                    bm["margin_labels_held"] = float(held.x[-1]) + 0.0 if held.status == 0 else None
+                    # margin_labels_held DELETED 2026-12-06 (A+B 20:07Z): c = 0 with the cascade b
+                    # free was never "labels held" (row (ii), 4c23eca5); back only under an accurate name
             why = (
                 bm.get("why")
                 or (not bm["stack_w_max_equal"] and "the accessor and stack_basis w_max differ")
@@ -897,7 +906,9 @@ def stack_separating_witness(learner, texts, labels):
                 bounds.append((-box, box))
             else:
                 bounds.append((0.0, box) if ys[x] == k else (-box, 0.0))
-    bounds += [(0.0, 1.0)] * int(boff[-1]) + [(0.0, READER["margin_cap"])]
+    for k in range(n_lab):
+        bounds += _basis_bounds(basis[k], held is not None and not held[k])
+    bounds += [(0.0, READER["margin_cap"])]
 
     def bi(k, j):
         return n_lab * n + int(boff[k]) + j
@@ -1056,8 +1067,8 @@ def diagnose(
         )
         return _stack_labelled(learner, sep, log)
     if getattr(learner, "stack", None) is not None:  # branch 4 stacked: R_k (A+B 03:06Z)
-        # the same closed refusal as grown_separator's: any effective hold (fold (i), 2026-12-06)
-        if effective_held(learner) is not None:
+        # the same closed refusal as grown_separator's: line-mask holds (neuron holds: row (ii))
+        if getattr(learner, "_g9_line_mask", None) is not None:
             return Diagnosis("UNRESOLVED", 0, log={"protected": True, "why": STACK_HELD_WHY})
         sep, log = stack_separating_witness(learner, texts, labels)
         return _stack_labelled(learner, sep, log)
