@@ -1,4 +1,4 @@
-# G10 generated family the bare learner fails and growth can solve: CONTRACT (DRAFT r2, 2026-12-06)
+# G10 generated family the bare learner fails and growth can solve: CONTRACT (r3, FROZEN 2026-12-06)
 
 > **r1:** folds in the reviewers' additions, relayed Dec 6 01:10Z as their union, before r0 was read: certificate
 > screen first; both halves shown on fixture seeds; reused words with conflicting answers; co-primaries frozen
@@ -10,6 +10,14 @@
 > ruled. A's C3 (transfer) and B's "compounding impossible by design" are written together. Section 5 and FLOOR
 > are fixed. Round 2 (01:16Z, M signed by both): two reference arms, YOKED (judged contrast) and FIXED-K. Still
 > OPEN for A+B: how to read a non-zero transfer count (3e).
+> Record note: the round 2 commit 9d5e83e5 carries a wrong Claude-Session trailer. The correct session is
+> https://claude.ai/code/session_01TeA2yYzWX1RkEcTDVzrRe8. This was disclosed and accepted by A+B; there was no
+> force-push.
+>
+> **r3, FROZEN (A+B confirmed r2 at 9d5e83e5 as the frozen text once these edits were folded; relayed Dec 6
+> 01:18Z):** a non-zero transfer count is FORWARD TRANSFER (T from both; A withdrew F), with A's two pins and B's
+> label (3e). The unscoped "impossible by design" sentence is rewritten, and B's unscoped form is recorded as a
+> losing position. Text only: nothing runs until gates 1 and 2 are met.
 >
 > **Status: DRAFT r2, text only. Nothing is built, nothing is run, and no seed is claimed.** It goes to reviewers
 > A and B, then to G2's author. A new family is an addition to G2's frozen text, so G2's author writes its
@@ -80,9 +88,10 @@ existing certificate:**
    - k is the batch size read from code (ruled); the smallest k the LP finds is reported beside it.
 
    The witness proves a never-forget-compatible fix exists. It does not prove the loop will find it.
-   **Said plainly (B):** with this selectivity, units from earlier problems are silent on later problems'
-   texts, so they cannot help later problems. Compounding through units is impossible BY DESIGN on this
-   family, for any unit that meets the witness's rule. See section 3e for how this sits with A's C3.
+   Units that meet the witness's selectivity rule are silent on later problems' texts and cannot help them.
+   Units the loop admits are not bound by that rule (3e). (Losing position: B's withdrawn unscoped form,
+   "Compounding through units is impossible BY DESIGN on this family".) Section 5's ban on claiming
+   "compounding" stays.
 3. **Floor and positive control on dev seeds** (written in the G10 pre-registration before the read):
    - FLOOR: on a fresh bare learner the problem is unsolved at the presentation cap on every dev seed. It is
      implied by 1 for the frozen code. It is read to catch an encoder or reader mismatch, and to guard any
@@ -184,8 +193,8 @@ existing certificate:**
 - **Reported, not judged, and never tuned (A+B):**
   - selectivity, two reports (A): silent on held texts (the judged report); silent on later texts (report
     only);
-  - transfer (A's C3): the count of sittings diagnosed SEPARABLE and solved without growing, with the admitted
-    units' overlap with held texts beside it (that overlap is also where the forgetting risk sits);
+  - forward transfer (3e): the count of sittings that meet 3e's two pins. Beside it goes 3b's "silent on later
+    texts" report, labelled "carried units that fire on a later problem's texts";
   - learning speed: cost against the J+O-style oracle on the same sitting.
   These go in as admission design inputs for a later row, never as knobs moved during this read.
 
@@ -211,21 +220,20 @@ of the port on a Brain, or any live use, is Luan's decision.
   be diagnosed SEPARABLE and solved without growing. That is transfer, reported as its own count (3b).
 - **B's point:** units that meet the witness's selectivity rule (silent on every other id of the world) are
   silent on every later problem's texts, so they add no feature there and cannot cause transfer.
-- **Which holds under the rule as drafted.** The selectivity rule binds the WITNESS (the proof that a safe fix
-  exists). It does not bind the loop's admissions. The loop's admission enforces only silence on HELD texts (the
-  existing silence rule); it never sees later problems. So:
-  - for witness-like units, B's statement holds and transfer is impossible;
-  - a loop-admitted unit silent on held texts may still fire on a later problem's text, which C3 allows.
-  The "silent on later texts" report (3b) counts exactly those units, the transfer count reads their effect,
-  and the admitted units' overlap with held texts goes beside it. Row 3 showed admitted units can fire on held
-  texts (168 of 181 on every one; there, under the old admission, with no held-silence check on its units).
-  None of these is judged.
-- **From the draft's own text:** the selectivity rule binds only the witness (section 2, point 2). It does not
-  bind admitted units, whose only admission rule is silence on held texts.
-- **OPEN for A+B: how a non-zero transfer count is read.** A's reading: the count should be 0, and a non-zero
-  count is a check that has fired (a unit was not selective, or the encoder carries something the proof
-  missed). B's reading: under the rule as drafted, a non-zero count is allowed transfer, reported as such. The
-  two crossed during round 2. Nothing is written as expected until they settle it.
+- **Which holds under the rule as written.** The selectivity rule binds only the WITNESS (section 2, point 2).
+  It does not bind the loop's admissions, whose only admission rule is silence on HELD texts (the existing
+  silence rule), and that rule never sees later problems. So a loop-admitted unit may fire on a later
+  problem's text.
+- **RULED (T from both; A withdrew F): a non-zero count is FORWARD TRANSFER.** Pins:
+  1. A sitting counts as forward transfer only if the fresh-code proof says CAPACITY for that id AND the
+     carried learner's protected certificate says SEPARABLE (A).
+  2. The certificate is re-run with the arm's grown units masked and must return CAPACITY, which attributes
+     the change to the grown units. If the masked run still says SEPARABLE, that is a fired check (instrument
+     fault), not transfer (A).
+  3. The figure beside the count is 3b's "silent on later texts" report, labelled "carried units that fire on
+     a later problem's texts". It is NOT "overlap with held texts": admitted units pass the held-silence check,
+     so that overlap is 0 by construction and says nothing (B).
+  Reported, not judged. Losing position: A's withdrawn F, "expected 0, non-zero = a fired check".
 
 ## 4. Against G2's author's points A to K (only what differs from v1)
 
@@ -285,7 +293,7 @@ Ruled (A+B, Dec 6 01:16Z):
 
 Ruled in round 2 (M, both): YOKED is judged and FIXED-K is a reference (3b).
 
-Open: how to read a non-zero transfer count (3e).
+Ruled at r3 (T, both): a non-zero transfer count is forward transfer, under 3e's pins. Nothing is open.
 
 ## Sample size (P1)
 
