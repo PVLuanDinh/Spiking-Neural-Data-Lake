@@ -210,3 +210,33 @@ data, and nothing reads depth except the gate. The recorded result at 0.5 stands
 is not re-run. Condition: on the operator's machine the T0 `neuter_place` arm must reproduce its
 recorded growth fingerprint exactly, label fields aside. Record: specs/022-unified-brain-arc/evidence/
 one-grower-t2t3-admission-1205.md section 9.
+
+## FOURTH RE-CAPTURE 2026-12-06, in place under D-140 (A+B ruled option 1, relay 11:09Z)
+
+- Replaced: the capture at blob `97f465370db3ed6366eba3b6e59704019612844e` (last written by 9e232082, base `9133d11c`).
+  New capture: Luan's machine at PR 23 `d7448c3a`, win32 | native 918dabe93a8c | scipy-openblas 0.3.33.112.0, .venv-lake
+  (CPython 3.14.6 free-threading, torch 2.11.0+cu128), throwaway worktree, fresh NORD_HOME, torch threads 1; all 21 arms
+  `eprop-snn` (no `stdlib`); run twice (a save-path slip), identical units and tiers on every arm.
+- Causes of the move, all three: (1) c2418a74 (per-refit NGSNN seed crc32("ngsnn-refit:{seed}:{batch}")); (2) the
+  tie-order fix bf9ca458 (admission ranked by passes, score, pool index instead of the float32 `score + passes*1e12`);
+  (3) the same commit's float64 Eq. 6 ranking score (float32 could not separate a 9e-8 gap; topk-tie-order-DESIGN-1206.md
+  sections 6-9). The T0-era STREAM/TRAJ/ONLINE constants in tests/test_candidate_lifecycle.py are re-taken from this
+  capture's bare_pins.
+- Verdicts: H0a, H0b, H0c, H0e PASS. **H0d: FAILED CONTROL at seed 2** (stays a named red:
+  test_harness_verdicts_hold_on_the_committed_capture[H0d]). `engine_admission_shift` grew 2 vs live 2, fingerprint
+  273817705 on both, predict_accuracy 0.590909 on both; its whole diff list is `{snap.cognition,state}.neurogenesis.
+  admission.candidates_drawn` and `.readout_charge`. Seeds 0 and 1 fire (14 vs 1, 13 vs 2). H0e passes, so the harness is
+  not BLIND. Until a re-test, anything that leans on admission-shift sensitivity is VOID, or reads INCONCLUSIVE for seed 2;
+  it never reads "passed on 2 of 3".
+- Can the plant move a pick under score ranking? From the code (ng_snn.py fit, lines ~696-765): `_eps_tol` enters only
+  the train-RMSE stop (`_stop_reached`, checked before each block). It changes HOW MANY blocks a fit draws, never the
+  order inside a block, and the generator stream before the stop is identical. A lower bar continues past the point where
+  0.28 stops; the extra blocks are admitted to W, then the earn-your-place roll-back ships the held-out-best width
+  (`best_L`, improvement > 1e-4, `patience`). So the plant moves the shipped units whenever held-out RMSE keeps improving
+  past the 0.28 bar (seeds 0 and 1), and moves nothing when it does not (seed 2: extra blocks drawn, all rolled back). It
+  never acted through tie order, under the old rule or the new one. Consequence: the pre-registered ticks-3000 re-test
+  (P8 line above) applies as written.
+- FINDING (not a T0 criterion, reported): `neuter_place` no longer equals live. readout_charge differs at all three seeds,
+  and grown units differ at seeds 0 (2 vs 1) and 2 (3 vs 2); in the replaced capture neuter_place equalled live on every
+  key. The 2026-12-05 T3 amendment's condition ("neuter_place must reproduce its recorded growth fingerprint") is NOT met
+  on this build. Cause not traced (placement now reaches readout charge and growth somewhere on PR 23).

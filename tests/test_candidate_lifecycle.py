@@ -26,34 +26,36 @@ from snn_data_lake.growth.neurogenesis_engine import (  # noqa: E402
     growth_fingerprint,
 )
 
-# (seed, ticks) -> (growth_fingerprint, trajectory crc, grown units); measured before the refactor
+# (seed, ticks) -> (growth_fingerprint, grown units); TRAJ = trajectory crc. T0-ERA = the values the
+# committed T0 capture's bare_pins hold. DATED 2026-12-06: re-taken from the in-place Windows T0
+# re-capture at d7448c3a (A+B option 1; causes c2418a74, bf9ca458 tie order + float64 Eq. 6).
 STREAM = {
-    (9000, 200): (452866023, 11),
-    (9001, 200): (3078134973, 7),
-    (9002, 200): (97899718, 10),
-    (9003, 200): (3362449400, 7),
-    (9000, 600): (4153597545, 12),
-    (9001, 600): (3409593730, 15),
-    (9002, 600): (2073996705, 14),
-    (9003, 600): (1976927636, 21),
+    (9000, 200): (576464067, 9),
+    (9001, 200): (909017423, 7),
+    (9002, 200): (76480767, 6),
+    (9003, 200): (2366633575, 6),
+    (9000, 600): (2080115693, 10),
+    (9001, 600): (2961438152, 16),
+    (9002, 600): (418956266, 24),
+    (9003, 600): (4272750455, 19),
 }
 TRAJ = {
-    (9000, 200): 869405703,
-    (9001, 200): 1746441905,
-    (9002, 200): 3364797868,
-    (9003, 200): 1141811203,
-    (9000, 600): 1455820575,
-    (9001, 600): 1991505230,
-    (9002, 600): 2287058612,
-    (9003, 600): 1128170985,
+    (9000, 200): 1041115726,
+    (9001, 200): 3837557761,
+    (9002, 200): 671248868,
+    (9003, 200): 2084886332,
+    (9000, 600): 750104831,
+    (9001, 600): 380487219,
+    (9002, 600): 1753983118,
+    (9003, 600): 2773109005,
 }
 ONLINE = {
-    (0, "batch"): (3259111491, 3695338077, 5),
-    (0, "delta"): (3452081889, 3695338077, 5),
-    (0, "delta_open"): (3249242654, 320847952, 13),
-    (1, "batch"): (1808905792, 4245214917, 2),
-    (1, "delta"): (459976505, 4245214917, 2),
-    (1, "delta_open"): (2441742469, 934839829, 7),
+    (0, "batch"): (4290088416, 1531891427, 3),
+    (0, "delta"): (1607202356, 1531891427, 3),
+    (0, "delta_open"): (3953485737, 575691801, 10),
+    (1, "batch"): (3296287203, 1269393900, 5),
+    (1, "delta"): (2033933268, 1269393900, 5),
+    (1, "delta_open"): (3375851156, 2507604359, 7),
 }
 
 
@@ -65,7 +67,7 @@ ONLINE = {
 #: admission) instead of `self.seed`, so refits stop replaying one candidate stream (identical units
 #: at adoption: up to 2 per refit before, 0 after). It is in the ENGINE, so the bare engine moved
 #: too, on every platform; the grower adds nothing (relative red in test_grower).
-#: STREAM/TRAJ/ONLINE above stay as the T0-era values
+#: STREAM/TRAJ/ONLINE above are the T0-era values (re-taken 2026-12-06, see their dated line)
 #: (test_g3_t0_baseline reads them against the committed T0 capture). The byte checks read the
 #: CURRENT values below, keyed by platform; an unknown platform FAILS. Luan's Windows values were
 #: recorded at PR 23 d07ff07b (via test_grower; the grower equals the bare engine, red there). The
