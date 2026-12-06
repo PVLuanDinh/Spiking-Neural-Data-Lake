@@ -1,7 +1,9 @@
-# T131 E.S1 per-seed loss tail row: pre-registration DRAFT r1 (2026-12-06; C and D's changes to t0 folded), not frozen
+# T131 E.S1 per-seed loss tail row: pre-registration r1, FROZEN (2026-12-06; confirmed by C and D at d582f498)
 
-UNCERTIFIED draft (PR 46, branch claude/project-thread-6ycc2d), not to merge. Nothing has run under this text and no
-seed is claimed. This is the sixth pre-adoption item (C and D, 2026-12-06 10:55Z). There is no first live use of
+UNCERTIFIED draft (PR 46, branch claude/project-thread-6ycc2d), not to merge. **FROZEN** at the commit that adds this
+line (2026-12-06 ~11:05Z). C and D confirmed r1 at d582f498; the only change since is D's wording fix in section 0.
+After the freeze, only dated lines may be added: part A's criteria file and result, the timing check, part B's seed
+range from the board, and the candidate line. Nothing has run under this text and no seed is claimed. This is the sixth pre-adoption item (C and D, 2026-12-06 10:55Z). There is no first live use of
 E.S1 at any width until this row is read. Any live use stays Luan's own yes.
 
 ## 0. Why
@@ -13,7 +15,7 @@ tail widens with width:
 - seeds above 0.20: 0 / 3 / 7;
 - largest drop: 0.195 / 0.24 / 0.33.
 
-The losses are seed-specific: 15 of the 19 seeds above 0.10 at 16,384 are also above 0.10 at 2,048 and at 256. A mean
+The losses are seed-specific: of the 19 seeds above 0.10 at 16,384, 15 are also above 0.10 at 2,048, 15 at 256, and 13 at both. A mean
 bar cannot see this. P4b asks about what is lost, so the row bounds the tail directly.
 
 **What must not be hidden in any wording:**
@@ -109,7 +111,7 @@ bar cannot see this. P4b asks about what is lost, so the row bounds the tail dir
 
 ## 5. Order
 
-1. C and D confirm r1.
+1. C and D confirmed r1; frozen.
 2. Part A dev read on spent seeds, with its criteria file committed first. Result to C and D.
 3. A dated line names the candidate, and the timing check runs at 65,536.
 4. Freeze, board block, runner `tail` mode with its own pin, build review, run in pieces, one read.
@@ -119,4 +121,4 @@ bar cannot see this. P4b asks about what is lost, so the row bounds the tail dir
 - The share bar, n = 400 (joint 0.826 over 3 judged rungs), cost choice (b), and 256 as a judged rung.
 - Part A at 2,048 (12 of 15), AUC on all 244 seeds, the fix conditions, the H1 disclosure, the dev-label line, and the
   record line.
-- Open: C and D's confirmation of r1.
+- C and D confirmed r1 (2026-12-06 11:00Z). Frozen with D's wording fix.
