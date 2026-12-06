@@ -487,3 +487,36 @@ posed path licenses no growth through the certificate.
   that fires on the SOLVED owner's texts; that admission is now refused, so it admits a silent unit.
   Its claim (reader state and line set unchanged across an admit) is the same. The file is the
   steps 6-8 thread's (PR 48).
+
+### Held-silence folds (A+B confirmed 62d731b8 for today's reach, relay 02:44Z)
+
+- **Solved only (both):** refuse on SOLVED actors only. For each other UNSOLVED actor the admitted
+  units reach, the cold fires are counted per actor (`admit_fires_on_unsolved_session_only`,
+  {actor: admissions}, session only, in `posed_port_report`). Interference on a learning actor can be
+  transfer, so it is reported, not refused.
+- **Condition 1, warm fires: form (a) BUILT** (A's recommendation). `posed_problem.afferent_bound`:
+  the most carried return arrivals can add to a unit's drive at any step. One packet goes out per
+  event, at start + t_post, and an event lasts more than 1.0, so a row's successive arrivals are at
+  least 1.0 apart. Its carried arrivals therefore sum to at most weight / (1 - exp(-1/tau)), counting
+  only positive-weight rows onto the unit.
+  - `PosedActor.may_fire_on_taught(units, bound)` refuses when frozen-code drive + bound reaches
+    threshold at any step of the window on any taught text. This is a superset of the cold check, so
+    one test covers judged (cold) and carried reads.
+  - LIMIT: the bound reads row weights as they stand at the admission. Rows onto the unit that learn
+    later (a learning-on episode of the owner) are not bounded.
+  - B's form, standing: a solved actor read warm is neither protected by this check beyond that
+    limit nor measured. A fixture report of warm fires (units silent cold that fire with carried
+    arrivals on held texts) is OWED before anyone reads solved actors warm.
+- **Condition 2, judged texts: RECORDED, not extended.** Gate 10's claim covers TAUGHT items only (the
+  first teach epoch, which holds every distinct taught text). Every judged read of a solved posed
+  actor today (held_items, the retire guard's trial reads, the freeze set) reads that epoch. Any judged
+  read on another split (held-out, exam, generated construction episodes) must extend the check to
+  its episodes before it judges.
+- **Reach (A's scale note):** the walk visits only actors whose population the admitted units reach
+  (the owner, and every actor sharing its population). Ranks are computed once per distinct text.
+- **Reds** (tests/test_gate10_held_silence.py):
+  - cold-silent but warm-loud refused, and passes with no positive row;
+  - actors on another population are not walked;
+  - on a shared population, another actor's texts refuse if solved and report if not (the walk is
+    read directly, because admit on a shared population is still refused by its own step);
+  - a replayed loud admit applies with no re-check and nothing counted.

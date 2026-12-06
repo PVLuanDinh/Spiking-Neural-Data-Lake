@@ -1,19 +1,27 @@
-"""Gate 10 held silence on the admission path (A, 2026-12-06 02:29Z): a posed admission is refused
-before the append when an admitted unit fires at any turn of any taught episode of a solved actor,
-under the afferents a held read uses (the reset context). Fixtures only."""
+"""Gate 10 held silence on the admission path (A+B, 2026-12-06 02:29Z / 02:44Z).
+
+A posed admission is refused before the append when an admitted unit may fire, under any carried
+afferents (worst-case bound), at any turn of any taught episode of a SOLVED actor its population
+reaches. Fires on other UNSOLVED actors' texts are counted, never refused. A replay applies what was
+decided. Fixtures only."""
 
 import copy
 from dataclasses import replace
 
 import pytest
 from test_g9_posed_actor import _bind, _private_brain, _teach
-from test_retire_guard import _sources
+from test_multi_problem_port_2b import _port_brain
+from test_multi_problem_port_2di import _two
+from test_retire_guard import _solved_xor, _sources
 
 from snn_data_lake.growth.placement import DENSITY_FIXTURE_PER_MM2
-from snn_data_lake.readout.posed_problem import PosedRefused, unit_rows
+from snn_data_lake.readout.posed_problem import PosedRefused, held_silence, posed_source, unit_rows
+
+COUNT = "admit_refused_not_silent_session_only"
 
 
-def _admit(brain, ledger, actor, new):
+def _value(ledger, actor, new, weight=0.2):
+    """A recorded admit's value + ticket for `new` onto `actor` (births written to the lake)."""
     from snn_data_lake.growth.growth_loop import make_admission
 
     admission = make_admission(
@@ -34,29 +42,56 @@ def _admit(brain, ledger, actor, new):
             "source": label,
             "target": new.unit_id,
             "sign": 1,
-            "weight": 0.2,
+            "weight": weight,
             "delay": 0,
             "receipt": "2" * 64,
         }
         for label in actor.reader.labels
     ]
-    brain._g9_apply_source(
-        {
-            "op": "admit",
-            "problem_id": pid,
-            "units": unit_rows((*actor.units, new)),
-            "birth_rows": list(ledger.birth_records().values()),
-            "w_feed": [row + [0.0] for row in actor.feed],
-            "attachments": attachments,
-        },
-        ticket=ticket,
-    )
-    return brain._g9_actors[pid]
+    value = {
+        "op": "admit",
+        "problem_id": pid,
+        "units": unit_rows((*actor.units, new)),
+        "birth_rows": [r for r in ledger.birth_records().values() if r["problem_id"] == pid],
+        "w_feed": [row + [0.0] for row in actor.feed],
+        "attachments": attachments,
+    }
+    return value, ticket
 
 
-def _new(actor, *, silent):
-    unit = replace(actor.units[0], unit_id=max(u.unit_id for u in actor.units) + 1)
+def _admit(brain, ledger, actor, new, weight=0.2):
+    value, ticket = _value(ledger, actor, new, weight)
+    brain._g9_apply_source(value, ticket=ticket)
+    return brain._g9_actors[actor.factory["problem_id"]]
+
+
+def _new(actor, *, silent, first=None):
+    uid = max(u.unit_id for u in actor.units) + 1 if first is None else first
+    unit = replace(actor.units[0], unit_id=uid)
     return replace(unit, threshold=1e9) if silent else unit
+
+
+def _solve(brain, actor):
+    for _ in range(3):
+        _teach(brain, actor)
+    brain._g9_apply_source({"op": "solved", "problem_id": actor.factory["problem_id"]})
+    return brain._g9_actors[actor.factory["problem_id"]]
+
+
+def _cold_peak(actor, unit):
+    """The unit's largest frozen-code drive over the actor's taught texts and its window."""
+    from snn_data_lake.growth.grown_code import _drive
+    from snn_data_lake.readout import inseparable_problem as ip
+    from snn_data_lake.readout import taught_problems as tp
+
+    (epoch,) = tp.PROBLEMS[actor.factory["problem_id"]].teach_epochs(actor.factory["seed"], 1)
+    tau = actor.reader.learner.tau
+    return max(
+        _drive(unit, ip.ranks(turn.text), tau, t)
+        for episode in epoch
+        for turn in episode
+        for t in range(1, unit.window + 1)
+    )
 
 
 @pytest.mark.parametrize("solved", [False, True])
@@ -64,33 +99,97 @@ def test_a_loud_admission_is_refused_only_while_a_solved_actor_holds_the_texts(s
     with _private_brain() as (brain, _):
         ledger, _, actor = _bind(brain, n=3)
         if solved:
-            for _ in range(3):
-                _teach(brain, actor)
-            brain._g9_apply_source({"op": "solved", "problem_id": "ii.xor"})
-            actor = brain._g9_actors["ii.xor"]
+            actor = _solve(brain, actor)
         loud = _new(actor, silent=False)
         assert actor.fires_on_taught([loud]) == [loud.unit_id]  # the plant really fires
         n_units = len(actor.units)
         if not solved:
             assert len(_admit(brain, ledger, actor, loud).units) == n_units + 1
-            assert brain._g9_port_counts["admit_refused_not_silent_session_only"] == 0
+            assert brain._g9_port_counts[COUNT] == 0
             return
         appended = len(_sources())
         with pytest.raises(PosedRefused, match="GATE10_HELD_SILENCE"):
             _admit(brain, ledger, actor, loud)
         assert len(_sources()) == appended  # refused before the common writer appends
-        assert brain._g9_port_counts["admit_refused_not_silent_session_only"] == 1
+        assert brain._g9_port_counts[COUNT] == 1
         assert len(brain._g9_actors["ii.xor"].units) == n_units  # nothing installed
 
 
 def test_a_silent_admission_onto_a_solved_actor_passes_the_check():
     with _private_brain() as (brain, _):
         ledger, _, actor = _bind(brain, n=3)
-        for _ in range(3):
-            _teach(brain, actor)
-        brain._g9_apply_source({"op": "solved", "problem_id": "ii.xor"})
-        actor = brain._g9_actors["ii.xor"]
+        actor = _solve(brain, actor)
         quiet = _new(actor, silent=True)
         assert actor.fires_on_taught([quiet]) == []
         assert len(_admit(brain, ledger, actor, quiet).units) == len(actor.units) + 1
-        assert brain._g9_port_counts["admit_refused_not_silent_session_only"] == 0
+        assert brain._g9_port_counts[COUNT] == 0
+
+
+@pytest.mark.parametrize("weight", [0.0, 0.2])
+def test_a_unit_silent_cold_but_loud_under_carried_afferents_is_refused(weight):
+    """A's condition 1, form (a): threshold just above the unit's largest cold drive. Cold it never
+    fires; with positive return rows onto it the worst-case bound reaches threshold, so refused;
+    with no positive row the bound is zero and it passes."""
+    with _private_brain() as (brain, _):
+        ledger, _, actor = _bind(brain, n=3)
+        actor = _solve(brain, actor)
+        base = _new(actor, silent=False)
+        edge = replace(base, threshold=_cold_peak(actor, base) + 1e-3)
+        assert actor.fires_on_taught([edge]) == []  # silent on every held text cold
+        if weight == 0.0:
+            assert len(_admit(brain, ledger, actor, edge, weight).units) == len(actor.units) + 1
+            return
+        with pytest.raises(PosedRefused, match="GATE10_HELD_SILENCE"):
+            _admit(brain, ledger, actor, edge, weight)
+
+
+def test_actors_on_another_population_are_not_walked():
+    """Scale note (A): a unit admitted to ii.twin reaches no read of ii.xor when the two hold
+    separate populations (port off), so ii.xor's solved texts neither refuse nor report it."""
+    with _private_brain() as (brain, _):
+        _, xor = _solved_xor(brain)
+        actors = brain._g9_actors
+        assert actors["ii.twin"].population is not xor.population
+        loud = _new(actors["ii.twin"], silent=False, first=40)
+        assert xor.reader.solved is not None and xor.fires_on_taught([loud]) == [40]
+        rows = [{"target": 40, "weight": 0.2}]
+        assert held_silence(actors, "ii.twin", (loud,), rows) == ({}, {})
+
+
+@pytest.mark.parametrize("solve", [True, False])
+def test_on_a_shared_population_another_actors_texts_refuse_if_solved_and_report_if_not(solve):
+    """A's low: the 'every solved actor' clause. ii.twin (unsolved) admits; ii.xor shares the
+    population. Solved -> refused naming ii.xor; unsolved -> reported, not refused. The admit op on
+    a shared population is still refused by its own step, so the walk is read directly."""
+    with _port_brain() as (brain, _):
+        _two(brain, solve=solve)
+        actors = brain._g9_actors
+        assert actors["ii.twin"].population is actors["ii.xor"].population
+        assert actors["ii.twin"].reader.solved is None
+        loud = _new(actors["ii.twin"], silent=False, first=40)
+        rows = [{"target": 40, "weight": 0.2}]
+        refused, unsolved = held_silence(actors, "ii.twin", (loud,), rows)
+        if solve:
+            assert refused == {"ii.xor": [40]} and unsolved == {}
+        else:
+            assert refused == {} and unsolved == {"ii.xor": [40]}
+
+
+def test_a_replayed_loud_admission_applies_without_a_recheck():
+    """A's low: replay applies what was decided. A recorded admit of a unit that fires on the solved
+    owner's texts is applied by the replay body, not refused, and nothing is counted."""
+    with _private_brain() as (brain, _):
+        ledger, _, actor = _bind(brain, n=3)
+        actor = _solve(brain, actor)
+        loud = _new(actor, silent=False)
+        value, _ticket = _value(ledger, actor, loud)
+        event = {
+            "kind": "posed_problem",
+            "source": posed_source(value),
+            "target": "ii.xor",
+            "event_id": "replayed-admit",
+        }
+        actors = dict(brain._g9_actors)
+        brain._g9_replay_event(brain.brain._ixn, actors, event, False)
+        assert loud.unit_id in {u.unit_id for u in actors["ii.xor"].units}
+        assert brain._g9_port_counts[COUNT] == 0

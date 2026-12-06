@@ -80,6 +80,44 @@ def afferent_digest(afferents):
     ).hexdigest()
 
 
+def afferent_bound(units, attachments, tau):
+    """Gate 10 warm bound (A, 2026-12-06 02:44Z): the most carried return arrivals can add to each
+    unit's drive at any step. One packet per event, emitted at the event's start + t_post, and an
+    event lasts more than 1.0, so a row's successive arrivals are at least 1.0 apart and its carried
+    arrivals sum to at most weight / (1 - exp(-1/tau)). Only positive-weight rows onto the unit
+    count. Weights as they stand at the admission (rows that learn later are not bounded here)."""
+    gain = 1.0 / (1.0 - math.exp(-1.0 / tau))
+    return {
+        u.unit_id: gain
+        * sum(r["weight"] for r in attachments if r["target"] == u.unit_id and r["weight"] > 0)
+        for u in units
+    }
+
+
+def held_silence(actors, problem_id, new, attachments):
+    """Gate 10 held silence on the admission path (A+B, 2026-12-06 02:44Z). Walks only the actors
+    whose population the admitted units reach (the owner, and every actor sharing its population).
+    Returns (refused, unsolved): `refused` = {solved actor: unit ids that may fire on its taught
+    texts under any carried afferents} (refuse when non-empty); `unsolved` = {other unsolved actor:
+    unit ids that fire on its taught texts cold} (report only: interference may be transfer)."""
+    owner = actors[problem_id]
+    refused, unsolved = {}, {}
+    for pid, actor in sorted(actors.items()):
+        if actor is not owner and actor.population is not owner.population:
+            continue
+        if actor.reader.solved is not None:
+            loud = actor.may_fire_on_taught(
+                new, afferent_bound(new, attachments, actor.reader.learner.tau)
+            )
+            if loud:
+                refused[pid] = loud
+        elif actor is not owner:
+            loud = actor.fires_on_taught(new)
+            if loud:
+                unsolved[pid] = loud
+    return refused, unsolved
+
+
 #: the sentence every retire row carries (chat leg, C+D 2026-12-05 21:00Z)
 RETIRE_RECOVERY = (
     "the unit's learned out weights and feed column leave the carrier and are recoverable only by"
@@ -1527,6 +1565,30 @@ class PosedActor:
             for turn in episode:
                 crossing = latencies(units, ip.ranks(turn.text), tau, afferents={})
                 fired |= {u.unit_id for u, t in zip(units, crossing, strict=True) if t is not None}
+        return sorted(fired)
+
+    def may_fire_on_taught(self, units, bound):
+        """Gate 10 warm check (A, 2026-12-06 02:44Z, form (a)): the ids among `units` whose frozen-code
+        drive plus `bound[unit_id]` (the most any carried afferents can add, `afferent_bound`) reaches
+        threshold at some step of the window on some taught text of this problem. A superset of
+        `fires_on_taught` (the bound is >= 0), so it covers cold (judged) and carried reads alike.
+        Ranks are computed once per distinct text."""
+        from snn_data_lake.growth.grown_code import _drive
+        from snn_data_lake.readout import inseparable_problem as ip
+        from snn_data_lake.readout import taught_problems as tp
+
+        (epoch,) = tp.PROBLEMS[self.factory["problem_id"]].teach_epochs(self.factory["seed"], 1)
+        texts = dict.fromkeys(turn.text for episode in epoch for turn in episode)
+        tau, fired = self.reader.learner.tau, set()
+        for text in texts:
+            ranks = ip.ranks(text)
+            for u in units:
+                if u.active and u.unit_id not in fired:
+                    if any(
+                        _drive(u, ranks, tau, t) + bound[u.unit_id] >= u.threshold
+                        for t in range(1, u.window + 1)
+                    ):
+                        fired.add(u.unit_id)
         return sorted(fired)
 
     def read_held(self, turns, *, pool=None, left_units=(), return_neutered=False):
