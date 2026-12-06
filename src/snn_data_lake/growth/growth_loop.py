@@ -1298,6 +1298,12 @@ class CanonicalGrowthAdapter:
         self.last_diagnosis.log["licence"] = GROWN_LICENCE if units else FROZEN_ONLY_LICENCE
         return self.last_diagnosis.kind
 
+    def diagnosis_reason(self):
+        """The last diagnosis's own reason (its log's `why`), or None: the terminal row carries it
+        (A+B 2026-12-06, same form as ArmLearner.diagnosis_reason)."""
+        d = self.last_diagnosis
+        return None if d is None else (d.log or {}).get("why")
+
     def evidence(self):
         import copy
 

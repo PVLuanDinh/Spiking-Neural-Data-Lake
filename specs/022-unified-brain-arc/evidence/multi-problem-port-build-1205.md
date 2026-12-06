@@ -476,3 +476,14 @@ section 6 (RSI writes it) and covers BOTH the port screen and the judged multi-p
 Red: tests/test_certificate_reads_the_posed_code.py, STRICT xfail (structural form: certified learner IS the
 posed reader's learner; certified units ARE the driving units), expires 2026-12-31, then re-panelled. A literal
 key comparison is only writable once both reads share one code space.
+Addendum 2026-12-06 ~02:30Z (A+B folds, 01:48Z): (1) the certificate (capacity_certificate.py) is DERIVED for the
+52-input text-feature code of the chat learner (current_keys: the frozen rank lift over text lines, plus grown
+latencies). A Part D learner reading reservoir (pool) lines needs its OWN certificate, or a proof, with its
+conditions, that this one transfers to it; the design row must give one or the other before any certificate
+outcome on the posed path is read. (2) The red is rebuilt through the REAL adapter: built by `for_brain`,
+`capacity_certificate.diagnose` wrapped to record the learner and units the adapter passes; preconditions are a
+plain test; the one-actor variant of (i) is its own strict xfail; CanonicalGrowthAdapter.diagnosis_reason added
+with a posed-path terminal-row red. As captured on the fixture: the adapter passed brain._ixn and units {10, 11}
+(ii.twin's own segment) while ii.twin's read is driven by {0, 1, 2, 10, 11}. (3) Owed row L: a LITERAL key
+equality red (certified keys == the posed read's keys, item by item), writable once both reads share one code
+space. P8 FINDING: gate10-certificate-chat-learner-FINDING-1206.md.

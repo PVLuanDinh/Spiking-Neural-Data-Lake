@@ -1,42 +1,137 @@
-"""Gate 10 hazard red (A+B DECIDED 2026-12-06 01:40Z, form T/X): with another problem's units on the
-multi-problem port, the certificate must read the code the posed read uses. Today it does not:
+"""Gate 10 hazard red (A+B DECIDED 2026-12-06 01:40Z, form T/X; rebuilt through the REAL adapter at
+A+B's 01:48Z folds): the certificate must read the code the posed read uses. Today it does not:
 CanonicalGrowthAdapter is bound to the Brain's chat learner (growth_loop.py `for_brain`,
-`cls(owner.brain._ixn, ...)`) and certifies its keys over the chat context's units
-(`_chat_context`, = the operated actor's own SEGMENT, posed_problem.actor_context), while the
-posed read runs the actor's OWN Part D learner (OwnedPartDReader.learner, over the actor's pool
-fork) with EVERY population unit driving it. The two reads live in different code spaces (52
-text-feature lines vs pool lines), so the red asserts the structural equality the keys need: the
-certified learner IS the posed reader's learner, and the certified units ARE the units that drive
-the posed read. STRICT xfail until the owed design row lands (owner: G3 runners thread, PR 23;
-dated 2026-12-06, expires 2026-12-31, then re-panelled)."""
+`cls(owner.brain._ixn, ...)`) and certifies its keys over the chat context's units (the operated
+actor's own SEGMENT), while the posed read runs the actor's OWN Part D learner
+(OwnedPartDReader.learner, over the actor's pool fork) with EVERY population unit driving it.
+The two reads live in different code spaces (52 text-feature lines vs pool lines).
+
+What is certified is captured from the adapter itself: the adapter is built by `for_brain` and
+`capacity_certificate.diagnose` is wrapped to record the learner and units the adapter passes (no
+helper re-types the adapter's reads). The preconditions are plain tests that must pass; only the
+two property asserts are under STRICT xfail, until the owed design row lands (owner: G3 runners
+thread, PR 23; dated 2026-12-06, expires 2026-12-31, then re-panelled). P8 FINDING record:
+specs/022-unified-brain-arc/evidence/gate10-certificate-chat-learner-FINDING-1206.md."""
+
+import dataclasses
+import gc
+from contextlib import contextmanager
 
 import pytest
-from test_multi_problem_port_2b import _port_brain
-from test_multi_problem_port_2di import _two
+import test_g9_growth_adapter as ga
+from test_g9_posed_actor import _bind, _teach
+from test_multi_problem_port_2di import _bind_b
+from test_one_grower_t6b import PID, _pose_args
+from test_one_grower_t6b import _owner as _t6b_owner
 
+from snn_data_lake.growth import capacity_certificate as cc
 
-def _certified(brain):
-    """What CanonicalGrowthAdapter.diagnose would read on this Brain, by its own lines: the chat
-    learner and the units of its own context (growth_loop.py, CanonicalGrowthAdapter.diagnose)."""
-    from snn_data_lake.readout.posed_problem import _chat_context
-
-    learner = brain.brain._ixn
-    units = () if learner._g9_context is None else _chat_context(learner)[1]
-    return learner, {u.unit_id for u in units}
-
-
-@pytest.mark.xfail(
+XFAIL = pytest.mark.xfail(
     strict=True,
     reason="gate 10 owed (expires 2026-12-31): the certificate reads the chat learner and the "
     "operated actor's own segment, not the posed reader with every unit that drives it",
 )
-def test_with_another_problems_units_the_certificate_reads_the_posed_code():
-    with _port_brain() as (brain, _):
-        _, xor, twin = _two(brain)
-        assert len(brain._g9_actors) == 2  # another problem's units are on the port
-        for actor in (xor, twin):
-            driving = {u.unit_id for u in actor.units}  # every unit drives every read (2d-i)
-            assert len(driving) > len(actor.segment_ids())  # other problems' units drive it
-            learner, certified = _certified(brain)
-            assert learner is actor.reader.learner
-            assert certified == driving
+
+
+def _recording(monkeypatch):
+    """Wrap capacity_certificate.diagnose: each call's learner and unit ids, as passed."""
+    calls, real = [], cc.diagnose
+
+    def recorded(learner, *args, **kwargs):
+        calls.append((learner, tuple(u.unit_id for u in kwargs.get("units", ()))))
+        return real(learner, *args, **kwargs)
+
+    monkeypatch.setattr(cc, "diagnose", recorded)
+    return calls
+
+
+@contextmanager
+def _two_problem_port(monkeypatch):
+    """Port Brain at seed 9900 (inside the adapter's seed block): ii.xor bound, taught and solved by
+    the 2d-i fixture; ii.twin bound THROUGH `CanonicalGrowthAdapter.for_brain` with the 2d-i
+    fixture's own factory (its births recorded by `_bind_b`; only the seed is the Brain's). Yields
+    (brain, adapter, twin actor, recorded diagnose calls)."""
+    from snn_data_lake.engine.brain import make_brain
+    from snn_data_lake.substrate import home
+
+    with home.throwaway_home():
+        home.require_isolated_home()
+        brain = make_brain(seed=ga.SEED, persist=True, multi_problem_port=True)
+        try:
+            _, _, xor = _bind(brain, n=3)
+            _teach(brain, xor)
+            brain._g9_apply_source({"op": "solved", "problem_id": "ii.xor"})
+            factories = []
+
+            def capture(factory):  # take the fixture's factory; the adapter installs it
+                factories.append(factory)
+                raise LookupError("captured")
+
+            with monkeypatch.context() as m:
+                m.setattr(brain, "bind_part_d_reader", capture)
+                with pytest.raises(LookupError, match="captured"):
+                    _bind_b(brain)
+            factory = dict(factories[0], seed=ga.SEED)
+            adapter = ga._bind(brain, "ii.twin", factory=factory)
+            calls = _recording(monkeypatch)
+            adapter.diagnose()
+            yield brain, adapter, brain._g9_actors["ii.twin"], calls
+        finally:
+            if not getattr(brain, "_r2_draft_closed", False):
+                brain.close()
+            del brain
+            gc.collect()
+
+
+def test_preconditions_two_actors_and_other_problems_units_drive_the_posed_read(monkeypatch):
+    """Plain (must pass): the fixture is the hazard's case; the adapter diagnosed once."""
+    with _two_problem_port(monkeypatch) as (brain, adapter, twin, calls):
+        assert sorted(brain._g9_actors) == ["ii.twin", "ii.xor"]
+        driving = {u.unit_id for u in twin.units}  # every unit drives every read (2d-i)
+        assert set(twin.segment_ids()) < driving  # ii.xor's units drive ii.twin's read
+        assert adapter.learner is brain.brain._ixn  # for_brain's own binding
+        assert len(calls) == 1
+
+
+@XFAIL
+def test_with_another_problems_units_the_certificate_reads_the_posed_code(monkeypatch):
+    with _two_problem_port(monkeypatch) as (_, _, twin, calls):
+        ((learner, certified),) = calls
+        assert learner is twin.reader.learner
+        assert set(certified) == {u.unit_id for u in twin.units}
+
+
+@XFAIL
+def test_with_one_actor_the_certified_learner_is_the_posed_readers_learner(monkeypatch):
+    """B's one-actor variant of assertion (i): no second problem needed for the learner mismatch."""
+    with ga._owner() as (brain, _):
+        adapter = ga._bind(brain, "ii.xor")
+        assert list(brain._g9_actors) == ["ii.xor"]
+        calls = _recording(monkeypatch)
+        adapter.diagnose()
+        ((learner, _units),) = calls
+        assert learner is brain._g9_actors["ii.xor"].reader.learner
+
+
+def test_the_posed_paths_terminal_row_carries_the_certificates_reason(monkeypatch):
+    """CanonicalGrowthAdapter.diagnosis_reason (A+B 2026-12-06): on the posed path
+    (Grower.pose_taught, gated, diagnosis on) the terminal row carries the certificate's own reason.
+    Kind and reason are planted (UNRESOLVED on every read, so no unit grows and the
+    loop goes terminal after A_MAX attempts); before the method the row had no reason."""
+    from snn_data_lake.substrate import home
+
+    real, why = cc.diagnose, "planted: the certificate's own reason"
+
+    def planted(*args, **kwargs):
+        d = real(*args, **kwargs)
+        return dataclasses.replace(d, kind="UNRESOLVED", log={**(d.log or {}), "why": why})
+
+    monkeypatch.setattr(cc, "diagnose", planted)
+    with home.throwaway_home(), _t6b_owner() as brain:
+        problem, kw = _pose_args(brain)
+        g = brain.grower
+        g.pose_taught(brain, problem, **dict(kw, diagnosis=True))
+        rec = g.run(PID)
+        assert rec.state == "UNRESOLVED" and rec.open
+        (terminal,) = [r for r in g.ledger._problem_rows(PID) if r.get("op") == "state"]
+        assert terminal["reason"] == why

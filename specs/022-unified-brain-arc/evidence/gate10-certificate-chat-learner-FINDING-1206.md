@@ -1,0 +1,66 @@
+# P8 FINDING: on the posed growth path the certificate is diagnosed on the chat learner, not the taught learner
+
+Dated 2026-12-06. Owner: G3 runners thread (PR 23). Asked for by reviewers A+B (01:48Z), with sites added by
+C (01:50Z) and D (01:49Z). This record states the finding and lists the results it touches. It re-labels
+nothing. Each owner re-labels their own records as "certificate on the chat learner". Nothing is deleted.
+
+## The finding
+
+`capacity_certificate.diagnose` is called on `brain._ixn` (the Brain's chat learner). The learner that the
+posed path teaches is a different object: `actor.reader.learner`, the actor's own Part D learner over its
+reservoir fork. The posed path teaches through `CanonicalGrowthAdapter.attempt` -> `Brain.learn_part_d_episode`.
+
+There are two ways to reach `brain._ixn`:
+
+- through `CanonicalGrowthAdapter.for_brain`, which builds the adapter as `cls(owner.brain._ixn, ...)`;
+- by calling `diagnose` directly on `owner.brain._ixn`, as PR 31's `screen_candidate` does.
+
+On the multi-problem port it is worse. The adapter certifies only the operated actor's own segment, but every
+population unit drives the posed read. On the fixture, the adapter passed `brain._ixn` and units {10, 11}, while
+ii.twin's read is driven by {0, 1, 2, 10, 11}.
+
+The certificate is derived for the 52-input text-feature code (`current_keys`). It carries no claim about a
+learner that reads reservoir lines.
+
+How old it is: the adapter has bound `brain._ixn` while teaching through `learn_part_d_episode` since main commit
+04febad0 (2026-10-14, the G9 compose). So the one-actor mismatch is on main as well as on PR 18 and PR 23.
+
+Red: `tests/test_certificate_reads_the_posed_code.py`.
+
+- The preconditions are a plain test, and it passes.
+- The two-actor and one-actor property asserts are strict xfails that expire 2026-12-31.
+- The capture is taken from the real adapter, by recording the arguments it passes to `diagnose`.
+
+Owed design row: `multi-problem-port-build-1205.md`, "gate 10", together with its 2026-12-06 addendum.
+
+## What reads as affected (no re-label yet; owner per row)
+
+| # | Site | Results that rest on it | Owner |
+|---|------|-------------------------|-------|
+| 1 | PR 31 `feed_readout._pilot_bind` (`for_brain`, ~:892) | Join-contrast pilot attempts 2 and 3 (seeds 9960-9967, `docs/handoff/join-contrast-pilot/` at 8157dd6). Problem A on ii.twin ended LEARNING_RULE_DEFICIT with certificate SEPARABLE. | Join thread |
+| 2 | PR 31 `feed_readout.screen_candidate` (calls `diagnose` directly on `owner.brain._ixn`, ~:1049) | Certificate-only screen A3 r2 at 705bc9a (`screen-705bc9a.jsonl`): ELIGIBLE / INELIGIBLE rows, the screen_pick (c1d CAPACITY x8), and lift-witness rows. | Join thread |
+| 3 | PR 31 `certificate_with_units_a` (~:985, `adapter.learner` = `brain._ixn`) | Report-only cell in the pilot rows. | Join thread |
+| 4 | PR 47 (claude/reservoir-v4-followups-1205): a copy of the same `feed_readout` sites (~:745, :838, :902) | Any rows produced from that copy. | PR 47's author |
+| 5 | PR 23 `Grower.pose_taught` (grower.py:1471; T6b taught binding), plus the same line on PRs 35, 40, 44 and 45 | T6b tests run with `diagnosis=False`, so none is certificate-gated. My records that mention adapter diagnoses: `canonical-adapter-problems-1205.md` (licence label), `certificate-afferents-1205.md` (live-probe statements), the g3-separability-reader draft. | G3 runners (this thread) |
+| 6 | PR 40 / PR 44 `engine_generation` -> `pose_taught` | On the path, but no certificate outcome is recorded. The G5 thread confirmed from code that generations pose with `diagnosis=False`, the posed-door smoke never diagnoses, and PR 25 uses none of these sites. A standing label is at PR 40 2ef39944. | G5 thread |
+| 7 | main / PR 18 (adapter since 04febad0) | G9 dev door readings, G9LIVE, and the E2/E2b/E6 records. I have not located these, and grep did not find a G9 door reading in my tree. | Steps 6-8 / step 4 threads |
+
+## Not on the path
+
+In each case below, the certified learner is the learner that is taught.
+
+- **ArmLearner** (`growth_campaign.ArmLearner.diagnose` passes `self.learner`, which `attempt` teaches) covers:
+  - G3 arm results (`run_arm`, `run_held_arm`);
+  - the C16 port positive control;
+  - the retention fixture;
+  - the stack-ON pin.
+- **T13** has no certificate.
+- **G10 testbed and capacity-family calls** on PR 44 (`g10_shared_weights.py`, `capacity_family.py`) diagnose the instrument's own learner or its copies. The owner should confirm this.
+
+## What changes
+
+The adapter now has `diagnosis_reason` (posed-path terminal rows carry the reason; red included).
+
+Nothing else changes until the design row is decided: certify the posed read's own code (every unit that
+drives it, read through the actor's reader), or prove with stated conditions that the two are equal. A Part D
+learner needs its own certificate, or a proof that this one transfers.
