@@ -94,14 +94,49 @@ def test_margin_class_and_normalisation_are_fixed_before_data():
     assert na.normalised(0.4, None, 2.0) is None
 
 
+def _ref(*vals):
+    return [{"kind": "SEPARABLE", "margin_class": c, "normalised": v, "box_contact": False}
+            for c, v in vals]  # fmt: skip
+
+
+def _run(v, cls="BELOW CAP", box=False):
+    return {"kind": "SEPARABLE", "margin_class": cls, "normalised": v, "box_contact": box}
+
+
 def test_the_hypothesis_line_per_run():
-    ref = [{"margin_class": "BELOW CAP", "normalised": v} for v in (0.03, 0.05, 0.04)]
-    run = {"kind": "SEPARABLE", "margin_class": "BELOW CAP", "normalised": 0.01}
-    assert na.hypothesis(run, ref) == "SUPPORTED"
-    assert na.hypothesis({**run, "normalised": 0.03}, ref) == "NOT SUPPORTED"
-    assert na.hypothesis({**run, "margin_class": "CAPPED"}, ref) == "NOT RESOLVED"
-    assert na.hypothesis(run, [*ref[:2], {"margin_class": "CAPPED"}]) == "NOT RESOLVED"
-    assert na.hypothesis({"kind": "UNRESOLVED"}, ref) is None
+    """Reference rule (A+B 06:45Z): SUPPORTED below the smallest reference (exact or capped lower
+    bound); NOT SUPPORTED is never issued; box-bound or capped runs read NOT RESOLVED."""
+    exact3 = _ref(("BELOW CAP", 0.03), ("BELOW CAP", 0.05), ("BELOW CAP", 0.04))
+    assert na.hypothesis(_run(0.01), exact3) == ("SUPPORTED", None)
+    assert na.hypothesis(_run(0.04), exact3) == ("NOT RESOLVED", "at or above an exact reference")
+    assert na.hypothesis(_run(0.01, cls="CAPPED"), exact3)[0] == "NOT RESOLVED"
+    assert na.hypothesis(_run(0.01, box=True), exact3)[0] == "NOT RESOLVED"  # the box binds
+    assert na.hypothesis({"kind": "UNRESOLVED"}, exact3) is None
+
+
+def test_a_capped_reference_with_a_run_below_it_reads_supported():
+    refs = _ref(("CAPPED", 0.02), ("BELOW CAP", 0.05), ("BELOW CAP", 0.04))
+    assert na.hypothesis(_run(0.01), refs) == ("SUPPORTED", None)
+
+
+def test_a_run_between_a_capped_reference_and_an_exact_reference_is_not_resolved():
+    refs = _ref(("CAPPED", 0.02), ("BELOW CAP", 0.05), ("BELOW CAP", 0.04))
+    line, tag = na.hypothesis(_run(0.03), refs)
+    assert line == "NOT RESOLVED" and tag is None
+
+
+def test_fewer_than_three_references_reads_not_resolved_reference():
+    refs = _ref(("BELOW CAP", 0.05), ("BELOW CAP", 0.04))
+    assert na.hypothesis(_run(0.01), refs) == ("NOT RESOLVED", "reference: fewer than 3")
+    bad = [*refs, {"kind": "SEPARABLE", "margin_class": "NO BAND", "normalised": None}]
+    assert na.hypothesis(_run(0.01), bad) == ("NOT RESOLVED", "reference: fewer than 3")
+
+
+def test_margin_class_reads_the_certificate_cap(monkeypatch):
+    from snn_data_lake.growth import capacity_certificate as cc
+
+    monkeypatch.setitem(cc.READER, "margin_cap", 0.5)
+    assert na.margin_class(0.6, 4.0) == "CAPPED"
 
 
 def test_the_blob_check_refuses_a_changed_codec_file(monkeypatch):

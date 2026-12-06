@@ -36,6 +36,13 @@ SOLVED3 = (
 )
 B2 = ((9921, "gen.cap4r.v1.w1.i40"), (9921, "gen.cap4.v1.w1.i10"))
 UNBOUNDED_OUT = "unbounded in grown outputs (box 1e4, Dale's sign)"
+#: what grown_separator's LP holds fixed (capacity_certificate.py lines 662-670 at PR 44 03be7dfe)
+LP_HOLDS = (
+    "BELOW CAP is the exact maximum over label weights and grown outputs inside the box, not for the "
+    "outputs as they stand: label weights (w0 + eligibility cone + stack basis, |w| <= w_max) and every "
+    "active, non-silent, eligible grown output (in [0, 1e4] by Dale's sign) are LP variables; silent or "
+    "ineligible grown outputs are fixed at their run-end values"
+)
 
 
 def file_sha(path):
@@ -212,9 +219,11 @@ def reference_shapes():
 
 
 def margin_class(margin, w_max):
+    from snn_data_lake.growth.capacity_certificate import READER
+
     if w_max is None:
         return "NO BAND"
-    return "CAPPED" if margin >= 1.0 else "BELOW CAP"
+    return "CAPPED" if margin >= READER["margin_cap"] else "BELOW CAP"
 
 
 def normalised(margin, w_max, scale):
@@ -313,15 +322,22 @@ def load_and_diagnose(row, path, *, reference):
 
 
 def hypothesis(run, reference):
-    """M-M (criteria r2): None for runs with no SEPARABLE certificate read."""
+    """Reference rule (A+B 06:45Z), as (line, tag); None for runs with no SEPARABLE read. References are the
+    3 solved runs: BELOW CAP = exact, CAPPED = lower bound; fewer than 3 usable = NOT RESOLVED (reference).
+    SUPPORTED only for a SEPARABLE, BELOW CAP, not box-bound run below the smallest reference value.
+    NOT SUPPORTED is never issued (refuting needs G3's band_margin)."""
     if run.get("kind") != "SEPARABLE":
         return None
-    if any(r.get("margin_class") != "BELOW CAP" for r in reference):
-        return "NOT RESOLVED"
-    if run.get("margin_class") != "BELOW CAP":
-        return "NOT RESOLVED"
-    floor = min(r["normalised"] for r in reference)
-    return "SUPPORTED" if run["normalised"] < floor else "NOT SUPPORTED"
+    usable = [r for r in reference if r.get("margin_class") in ("BELOW CAP", "CAPPED")]
+    if len(usable) < 3:
+        return "NOT RESOLVED", "reference: fewer than 3"
+    if run.get("box_contact") or run.get("margin_class") != "BELOW CAP":
+        return "NOT RESOLVED", None
+    if run["normalised"] < min(r["normalised"] for r in usable):
+        return "SUPPORTED", None
+    exact = [r["normalised"] for r in usable if r["margin_class"] == "BELOW CAP"]
+    tag = "at or above an exact reference" if any(run["normalised"] >= v for v in exact) else None
+    return "NOT RESOLVED", tag
 
 
 def dump(spent_rows, out_dir, seed):
@@ -388,9 +404,8 @@ def selfcheck():
     assert margin_class(0.5, 4.0) == "BELOW CAP" and margin_class(1.0, 4.0) == "CAPPED"
     assert margin_class(0.5, None) == "NO BAND" and normalised(0.5, None, 1.0) is None
     ref = [{"margin_class": "BELOW CAP", "normalised": 0.2}] * 3
-    assert hypothesis(
-        {"kind": "SEPARABLE", "margin_class": "BELOW CAP", "normalised": 0.1}, ref
-    ) == ("SUPPORTED")
+    run = {"kind": "SEPARABLE", "margin_class": "BELOW CAP", "normalised": 0.1}
+    assert hypothesis(run, ref) == ("SUPPORTED", None)
     assert hypothesis({"kind": "UNRESOLVED"}, ref) is None
     print("g10_why_not_learned self-check OK")
 
