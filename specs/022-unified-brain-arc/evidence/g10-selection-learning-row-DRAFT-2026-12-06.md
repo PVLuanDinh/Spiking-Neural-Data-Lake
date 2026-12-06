@@ -168,3 +168,11 @@ Recommendation: **one reader half, two unit sources**, adopted only after a port
   scratch worktree with only this file overlaid (_native 62bb43d4). It must reproduce identity before any field
   is read. Reading script: /mnt/project-files/g10/selection-s0-reading.py (rules of section 3; it will be updated to
   refuse on any mismatch before it is run).
+
+**S0 item-table re-replay (dated 2026-12-06 ~22:00Z, A+B 21:49Z).** The first re-run's item table was empty on all
+64 rows: the posed path calls `interact` with a feature vector, and the hook keyed items only on str stimuli. Fix PR
+44 daed9ba5 (blob b3fb48b7): items keyed on the trial's item index (the stimulus by value, numbered by first
+appearance in the run); red: table non-empty and every deposit on an item. The same 64 spent runs are replayed
+once more on the same spent tree c3c461e5 (only this file overlaid), new output names s0r2-9922.jsonl and
+s0r2-9923.jsonl. Identity and 0 mismatches must hold before any field is read; then only cause A's spread half is
+read from the new table. No seed is spent. The earlier s0r rows stay as evidence.
