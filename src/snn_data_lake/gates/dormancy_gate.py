@@ -1182,6 +1182,12 @@ EXEMPT = {
         "on the live tick (P3); it builds no Brain and touches no lake. RETIRE CONDITION: the testbed's result "
         "note is committed and no dated amendment asks a second look, or the G10 pre-registration is withdrawn",
     ),
+    "g10_latency_look": (
+        "permanent",
+        "G10 capacity family latency why-look (evidence g10-capacity-latency-why-look-CRITERIA-2026-12-06.md, r1): "
+        "replays the 3 arm-path solves once on the spent tree; a governed measuring instrument, never on the live "
+        "tick (P3); it builds no Brain and touches no lake. RETIRE CONDITION: the why-look's result note is signed",
+    ),
     "g10_design": (
         "permanent",
         "G10 pre-registration DRAFT (evidence g10-prereg-DRAFT.md section 6): the design instrument that sizes a rung on "
