@@ -442,3 +442,12 @@ posed path licenses no growth through the certificate.
   an optional row field is the reviewers' call). Drift reads are not traced on the posed path, so
   none record a digest. The teaching and validation reads carry afferents across episodes; their
   digest is the `afferents` entry of `posed_keys`, recomputed per decision.
+- **Judged reads under H (A+B ruling, relay 2026-12-06 02:35Z), OWED, dated line:** return arrivals carry
+  across taught episodes by design, but every judged read starts from an empty-arrival port (pending,
+  pre, post all empty) on a rollback copy discarded whole, as `read_held` already does. The steps 6-8
+  thread builds H on PR 48 (red d2d80eef pins today's carry; design row 78509e14; a versioned
+  journaled `read` op). Knock-on here: the certificate certifies the code the judged read uses, so
+  `posed_keys` will take afferents as a judged read sees them (EMPTY), the same as `read_held`, and the
+  afferent digest then stops churning for judgments. Until H is confirmed and merged into PR 23 (the
+  coordinator passes the sha), "compute per decision" stays. The afferent recording above stays useful
+  for taught-episode rows; judged reads will read empty arrivals under H.
