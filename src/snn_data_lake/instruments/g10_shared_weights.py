@@ -47,6 +47,11 @@ GRADIENT_CLAIM = {
         "a sha256 of the testbed learner's weights and line sets (key-sorted JSON); reads state, changes "
         "no weight",
     ),
+    "learning_digest": (
+        "NOT_A_RULE",
+        "the purity digest: learner_digest without the encode record (weights, consolidation reference "
+        "weights, held lines, port, mask); reads state, changes no weight",
+    ),
     "pr2_clip": (
         "NOT_A_RULE",
         "row 3's P-R2 bound: scales a grown unit's output vector down by one factor until its harm on each "
