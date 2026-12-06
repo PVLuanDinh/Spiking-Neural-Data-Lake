@@ -87,6 +87,11 @@ Related [measured], PR 30 `specs/022-unified-brain-arc/evidence/join-readout-wid
 three face-value widening rules for this learner were tried (L, K, S); none is both neutral and learnable. PR 29
 R1.19 records the same: "every form tried so far has a side effect".
 
+Related [measured, report-only, logged 2026-12-06 as relayed by the coordinator], G10 rung C, PR 28 4b63ddb3. This is
+recorded as a known behaviour of the rank code, not as an encoding limit, and it changes nothing in this row: "Under
+the frozen recency rank code, a part unit fitted with its words at ranks 2-3 (part first) did not fire when unseen
+words occupied ranks 0-1 (0 of 4 on held-out, 4 of 5 pairs). A part unit at ranks 0-1 (part last) carried (4 of 4)."
+
 ## 2. Census of readers built on this learner
 
 Every construction of `SpikingInteractionLearner` under `src/` on the landing branch was listed by grep, and the same
