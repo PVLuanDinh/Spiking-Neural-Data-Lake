@@ -75,49 +75,57 @@ ONLINE = {
 #: unit counts) -- one discrete difference (online[1-delta_open] grows 9 units in the cloud, 7 on
 #: Windows), logged as a finding, not absorbed: it does not block these pins (A+B 09:32Z); a
 #: first-differing-decision trace is owed before PR 23 heads for main (BATTERY-OWED-PR23).
+#: RE-PINNED 2026-12-06 (G3 thread; A+B 09:39Z + 10:13Z): MOVED BY THE TIE-ORDER FIX bf9ca458
+#: (DESIGN topk-tie-order-DESIGN-1206.md sec 5-7), two causes: (1) tie order -- the float32
+#: `score + passes * 1e12` rank tied every passing candidate and torch.topk took the lowest index;
+#: now (passes, score, pool index); (2) float32 resolution -- the score itself could not separate
+#: a 9e-8 gap (the Windows trace's decision 59); the ranking score is now float64. Closing evidence
+#: (sec 7 (a)): decision traces at a786ff6b on cloud and Windows, 9 cases (online[1-delta_open],
+#: stream 9000-9003 x 200/600), zero differing decisions, equal unit counts. The Windows values
+#: below are OWED until re-recorded on Luan's machine at this build (fingerprints hash solver
+#: output, which differs by platform; decisions and unit counts agree).
 PINS = {
-    "linux|native:62bb43d42ca5|blas:scipy-openblas 0.3.34.237.2": {  # the cloud key
+    "linux|native:62bb43d42ca5|blas:scipy-openblas 0.3.34.237.2": {  # the cloud key, at a786ff6b
         "STREAM": {
-            (9000, 200): (2647078652, 8),
-            (9001, 200): (748303762, 7),
-            (9002, 200): (3759730843, 6),
-            (9003, 200): (525000786, 11),
-            (9000, 600): (3408119749, 9),
-            (9001, 600): (3232516902, 27),
-            (9002, 600): (3377050851, 15),
-            (9003, 600): (3167386808, 16),
+            (9000, 200): (576464067, 9),
+            (9001, 200): (909017423, 7),
+            (9002, 200): (76480767, 6),
+            (9003, 200): (4153746549, 6),
+            (9000, 600): (2080115693, 10),
+            (9001, 600): (2961438152, 16),
+            (9002, 600): (1106462253, 24),
+            (9003, 600): (4272750455, 19),
         },
         "TRAJ": {
-            (9000, 200): 1699190663,
-            (9001, 200): 1444025254,
-            (9002, 200): 2570918495,
-            (9003, 200): 1924700082,
-            (9000, 600): 3162456430,
-            (9001, 600): 3046577986,
-            (9002, 600): 1507639975,
-            (9003, 600): 2602925067,
+            (9000, 200): 1041115726,
+            (9001, 200): 3837557761,
+            (9002, 200): 671248868,
+            (9003, 200): 2084886332,
+            (9000, 600): 750104831,
+            (9001, 600): 380487219,
+            (9002, 600): 1753983118,
+            (9003, 600): 2773109005,
         },
         "ONLINE": {
-            (0, "batch"): (2142187969, 194717182, 8),
-            (0, "delta"): (2784182820, 194717182, 8),
-            (0, "delta_open"): (1132884097, 3480783779, 17),
-            (1, "batch"): (2318397456, 1539135215, 5),
-            (1, "delta"): (2144688902, 1539135215, 5),
-            (1, "delta_open"): (2408934116, 465059484, 9),
+            (0, "batch"): (179578759, 1531891427, 3),
+            (0, "delta"): (1607202356, 1531891427, 3),
+            (0, "delta_open"): (3953485737, 575691801, 10),
+            (1, "batch"): (3003843623, 1269393900, 5),
+            (1, "delta"): (2033933268, 1269393900, 5),
+            (1, "delta_open"): (3375851156, 2507604359, 7),
         },
     },
-    # Luan's Windows machine (the authority), recorded 2026-12-06 at PR 23 d07ff07b, .venv-lake:
-    # CPython 3.14.6 free-threading, torch 2.11.0+cu128, NORD_GPU unset
+    # Luan's Windows machine (the authority): re-record at the tie fix (a786ff6b+), .venv-lake
     "win32|native:918dabe93a8c|blas:scipy-openblas 0.3.33.112.0": {
         "STREAM": {
-            (9000, 200): (2647078652, 8),
-            (9001, 200): (639256720, 7),
-            (9002, 200): (3759730843, 6),
-            (9003, 200): (525000786, 11),
-            (9000, 600): (3408119749, 9),
-            (9001, 600): (3723593058, 27),
-            (9002, 600): (1725628646, 15),
-            (9003, 600): (3167386808, 16),
+            (9000, 200): None,  # OWED
+            (9001, 200): None,  # OWED
+            (9002, 200): None,  # OWED
+            (9003, 200): None,  # OWED
+            (9000, 600): None,  # OWED
+            (9001, 600): None,  # OWED
+            (9002, 600): None,  # OWED
+            (9003, 600): None,  # OWED
         },
         "TRAJ": {
             (9000, 200): None,  # OWED
@@ -130,12 +138,12 @@ PINS = {
             (9003, 600): None,  # OWED
         },
         "ONLINE": {
-            (0, "batch"): (2142187969, 194717182, 8),
-            (0, "delta"): (2784182820, 194717182, 8),
-            (0, "delta_open"): (3470924365, 644815502, 17),
-            (1, "batch"): (2318397456, 1539135215, 5),
-            (1, "delta"): (2144688902, 1539135215, 5),
-            (1, "delta_open"): (1276860410, 124821380, 7),
+            (0, "batch"): None,  # OWED
+            (0, "delta"): None,  # OWED
+            (0, "delta_open"): None,  # OWED
+            (1, "batch"): None,  # OWED
+            (1, "delta"): None,  # OWED
+            (1, "delta_open"): None,  # OWED
         },
     },
 }

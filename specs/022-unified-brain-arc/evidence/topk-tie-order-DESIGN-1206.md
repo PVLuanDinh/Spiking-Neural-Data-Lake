@@ -102,3 +102,20 @@ the re-pin with the cause named. R-TIE-ORDER replaced by the union above; R-PASS
   pool decision), at decision 59 and throughout.
 - Then ONE Windows T0 re-capture for five_arm, only after (a) agrees; its dated line names both causes (tie order,
   float32 resolution) and the environment.
+
+## 8. Closing pair result and re-pin (2026-12-06 ~10:40Z)
+
+- Compare, cloud vs Windows at a786ff6b, 9 cases: ZERO differing decisions in all nine; unit counts equal (online
+  [1-delta_open] 7/7; stream-200 9/7/6/6; stream-600 10/16/24/19); decision counts equal.
+- (c) measured: the float32 RATES feeding Eq. 6 are byte-equal on every pool decision of every case. The RESIDUAL
+  differs from an early pool on (first at pool 10-17): it comes from the readout solve, whose BLAS differs. So the
+  pre-fix decision-59 flip came through the residual-weighted score, not the rates. Largest term drift outside
+  margins: 1.1e-4 relative (a closest_c near 1.6e-6).
+- (b) smallest non-zero relative margins, identical on both machines: stop 4.9e-5 (float32), pool consistency 8.5e-3
+  (float32), block 1.2e-14 (float64; stream 9001, k-th 0.6093939858895584 vs 0.609393985889551, the same bits on both
+  machines), prune 6.6e-7 (float32 rate matrix). The 1.2e-14 block pair is inside A's ~1e-15-class (about 50 float64
+  steps): it agreed here and stays visible in every trace; a residual difference at that decision could swap it.
+- Prune margins did not flip (largest prune margin drift: 5.66e-7 vs 5.96e-7 at stream 9001-600 decision 1260, same
+  outcome). Prune RMSE stays float32 (not in this fix; reported).
+- Re-pin: cloud keyed PINS at a786ff6b (14 values); Windows keyed values OWED, taken from the bare_pins of the ONE
+  Windows T0 re-capture at the re-pin sha.
