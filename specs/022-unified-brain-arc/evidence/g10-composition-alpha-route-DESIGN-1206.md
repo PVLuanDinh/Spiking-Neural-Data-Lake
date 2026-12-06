@@ -1,4 +1,7 @@
-# G10 rung C, alpha route (cross-problem composition): DESIGN r0, draft only, no build (2026-12-06)
+# G10 rung C, alpha route (cross-problem composition): DESIGN r1, draft only, no build (2026-12-06)
+
+r0 b6c658df CONFIRMED WITH CHANGES by A+B (20:56Z): Q1 = L1, Q2 = pin (2,2), Q4 = refuse composite posed
+diagnosis (fail-closed). r1 folds items 1-8 (section 10); the sections below are edited in place where marked.
 
 Owner: G3 thread (PR 23). Input: the signed alpha timing gate, PR 28 ae85d6a8
 (`g10-composition-alpha-gate-RESULT-2026-12-06.md` + `grid.json`, A+B 20:41Z). Code facts are from PR 23 at
@@ -51,17 +54,23 @@ read or the t_post timing. Instead:
 - Witness: Q's composite target unit u has return rows `A:GOAL -> u` and `B:GOAL -> u` with weight w_G, and every
   other source row `p:L -> u` (L != GOAL) at w <= 0. The unit fires at step `max(a_A, a_B) + 1 = 3` only when both
   GOAL arrivals are delivered.
-- Feasible w_G at m = floor, w_R = 0, frozen-code drive 0 (G3's arithmetic, for A+B to check against B's "about
-  0.58-1.10 at (1,1)"):
-  - exact at (2,2): `(1+m)/(2 e^{-1/8}) <= w_G <= (1-m)/e^{-1/8}`, i.e. 0.571 to 1.124;
-  - with the nine shifts: the fire-step drive is weakest at a 2-tick spread, so the lower end is
-    `(1+m)/(e^{-1/8}+e^{-3/8})` = 0.642, giving 0.642 to 1.124.
-  - The difference from B's figure is not resolved here. The build pins the interval that A+B confirm.
+- Feasible w_G at the floor, w_R = 0, frozen-code drive 0. The gate's verdict tests m / W_MAX >= 0.031/4, so the
+  ABSOLUTE margin is m = 0.031:
+  - upper end (binding: a single GOAL arrival silent at its peak, step a+1): `w_G e^{-1/8} <= 1 - m`, so w_G <= 1.098;
+  - lower end, exact (binding: GG fires at step 3): `2 w_G e^{-1/8} >= 1 + m`, so w_G >= 0.584;
+  - lower end with the nine shifts (binding: GG at the step after the later arrival, worst shift (1,3)/(3,1)):
+    `w_G (e^{-3/8} + e^{-1/8}) >= 1 + m`, so w_G >= 0.657.
+  - Interval at (2,2): 0.584-1.098 exact, 0.657-1.098 with shifts.
+  - CORRECTION (dated 2026-12-06, r1, A+B item 1): r0 printed 0.571-1.124 / 0.642-1.124. Those figures used 0.00775
+    (the normalised floor) as an absolute margin. Superseded by the figures above.
 - Frozen-code drive: a real born unit also has `w_in . psp(ranks)` from Q's fixed cue (`_drive` base term). The gate
   set it to 0. The row requires the recorded base drive `b(t)` of the actual target unit on Q's cue to be folded
   into the interval (fire: `b(3) + 2 w e^{-1/8} >= 1+m`; silent: `max_t b(t) + w psp(t-2) <= 1-m` and
   `max_t b(t) <= 1-m` with no arrival), computed before the learnability run. If no interval is left, alpha is
   refused for that unit.
+- (r1, A+B item 3) The pin is RE-DERIVED after b(t) is folded in: the gate's nine-shift check runs again at (2,2)
+  with the unit's recorded b(t). If (2,2) then fails the floor, the gate re-runs for that unit (frozen grid). The
+  offset is never nudged by hand.
 - Label count (6): with K answers, the row covers only the AND of ONE shared target label (GOAL). An OR, or a
   different label per part, needs its own gate row first. Today every source has one Dale sign
   (`source_signs`); a + source can never go below 0 (`clip_to_sign`), so "<= 0" on a + source means exactly 0.
@@ -77,8 +86,10 @@ episode's recorded buffered packets at the pinned offsets, and nothing else; no 
 of solved non-composite actors stay cold, unchanged. A held read of a solved composite problem is composed of cold
 held reads: the parts' held answers (learning off, `read_held` each), delivered to Q's cold held read at the pinned
 offsets." Gate 10's `posed_keys` stays on empty arrivals for non-composite actors; a composite actor's key must
-include the delivered packets (owed: gate 10 has no composite key today, so a composite actor's posed diagnosis is
-refused until that is designed).
+include the delivered packets.
+- RULED (A+B Q4): posed diagnosis on a composite actor is REFUSED (fail-closed) until a composite gate-10 key is
+  designed (owed design row). Consequence (r1 item 7): rung C's C2 (grow only when needed) stays blocked until that
+  key exists. The route build and the learnability check may go ahead without it.
 
 ## 5. Problem-keyed sources and the shared clock (requirement 3, earlier facts)
 
@@ -108,12 +119,14 @@ refused until that is designed).
   parts answered GOAL (one shared target label, 3).
 - Teaching: Q composite episodes over the four answer combinations, R-STDP on the return rows only (the existing
   rule and third factor; no new constant), a fixed epoch count named before the run.
-- Pass, on EVERY fixture seed: both target rows inside the A+B-confirmed feasible interval for (2,2) (section 3,
-  base drive folded); every non-target row <= 0 (on + sources: exactly 0). Seeds come from a board line (G3 never
-  proposes numbers). Intents get their own commit before the run (B, 20:07Z).
-- Open choice for A+B (Q1): (L1) every K-label row exists and learning must keep the non-target rows at 0 (the
-  learnability claim covers label choice), or (L2) a wiring predicate creates only the `p:GOAL` rows (planted label
-  choice; only magnitude is learned). G3 recommends L1: under L2 the composition's label is given, not learned.
+- PASS RULE (r1, A+B item 2): on EVERY fixture seed, the learned (w_G, w_R) pair lies inside the joint feasible
+  polygon at m = 0.031 with the nine shifts. The polygon is written pre-data, drawn after b(t) is folded in
+  (section 3). "Non-target rows exactly 0 at every teach step" is REPORTED as a fact; it is not a pass condition.
+  Starting values for all K rows are pinned in the intents commit. Seeds come from a board line (G3 never proposes
+  numbers). Intents get their own commit before the run (B, 20:07Z).
+- Any family with K > 2 needs its own polygon, one axis per non-target row, before any claim.
+- RULED (A+B 20:56Z, Q1): L1. Every K-label row exists, and learning must find the label (the alternative L2, a
+  wiring predicate that creates only the `p:GOAL` rows, is not used).
 
 ## 8. Scale and restore compatibility (requirement 3)
 
@@ -139,8 +152,21 @@ refused until that is designed).
 
 ## Questions for A+B
 
-- Q1: L1 or L2 (section 7).
-- Q2: the pin (2,2), or another cell with nine in-range shifts.
-- Q3: the feasible interval. G3 gets 0.571-1.124 exact and 0.642-1.124 with shifts at (2,2); B gave about
-  0.58-1.10 at (1,1). Which constraint set is binding?
-- Q4: the composite gate-10 key. Is refusing posed diagnosis on composite actors acceptable until it is designed?
+All four answered by A+B 20:56Z: Q1 L1; Q2 (2,2); Q3 corrected in section 3 (absolute m = 0.031); Q4 refuse.
+
+## 10. r1 folds (A+B 20:56Z), the items not edited in place above
+
+- Item 4, composite retention: the solved composite's held digest includes each part's held digest. Any part change
+  (retire, re-pose, refused trial) triggers a composite held check. Red R-PART-CHANGE: a planted part change is
+  caught by the composite held check. The retention claim is stated as "Q rows masked + every part retained",
+  never Q alone.
+- Item 5, the delivered answer is the label the part's readout ACTUALLY selected in that episode (`learner.respond`
+  -> the packet's answer, the same value `_pose` emits today). Red R-NO-EXPECTED-LABEL: a static scan plus a planted
+  case show that no code path can deliver the part's expected label (`turns[-1][2]`, `shifted_label`) or any
+  teaching target.
+- Item 6, one-way door: an older build refuses a `g9.posed.actor.composite.v1` row by its exact field set (not by a
+  version string alone). Red R-COMPOSITE-DOOR: an older-build reader, loaded through `git show`, refuses it.
+- Item 8, scope: 2 parts, AND, one shared target label, window 12. Anything else needs its own gate cells first.
+- Item 8, scale: the cost per composite read is O(sum of the parts' cold held reads), recursive for nested composites.
+  Keyed rows number parts x labels x targets per composite. Bare rows outside composites stay under the owed line
+  fe7020af.
