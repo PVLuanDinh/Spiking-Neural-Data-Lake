@@ -127,3 +127,42 @@ r0 CONFIRMED FOR FURTHER WORK. These folds replace the r0 text where they differ
 - Q3: the row (b) re-run (intents c625bae5 + d262a335) goes FIRST, once S1 is read. This row's own re-run comes
   after, with its own intents and fresh seeds.
 - No build until A+B confirm r1.
+
+## 9. Build piece 1: choices and red intents (own commit before the reds run, B; A+B 22:57Z confirmed r1)
+
+FINDING (blocks the out deposit, piece 2): S1's arms (PR 44 46094d50, `g10_selection_s1.Rule`) transform the d
+of `chat_grown_deposit` under LABEL feedback: the learner deposits +1 on the TARGET and -1 on a wrong answer, and
+1a drops the +1 when the answer was already right. Q's posed reader (arm RSTDP_BRAIN) learns by a REWARD on the
+ANSWERED neuron (the producer factor), with no target deposit. Carried over literally, 1a zeroes every rewarded
+(right-answer) deposit, so out never turns positive and B1 never leaves "no credit": the deadlock comes back.
+Also, Q's reader in the fixture has no stack, so `label_band` is None and "band ON" cannot hold. Piece 1 therefore
+builds everything EXCEPT the out deposit: an out_v1 actor is read, never taught (OUT_RULE_OWED), until A+B rule
+the posed mapping of S1's pick and the band source.
+
+Piece 1 build (PR 23, after this commit):
+- Factory keys `"answer": "out_v1"` + `"m_out": float > 0`, together, on a composite factory carrying the row (b)
+  credit marker only. Not added by the door (opt-in; m_out comes from the row's intents, never a code default).
+- `posed_problem.out_role(out, m_out)`: the largest out's index if positive and ahead of every other by >= m_out,
+  else None. Row (b) credit on an out_v1 actor: should = (role == y), None = NO credit
+  (`GrownReturnPort._credited` returns the weight unchanged).
+- Posed read: an out_v1 actor installs `(units, ranks, t_post_g, afferents)` on its reader learner for the event
+  only (`learner.__dict__["_g9_posed_out"]`, popped in a finally; never carried, never in a state dict), and
+  `_argmax_label` adds `posed_problem.grown_drives(...)`: the ONE expression, which `chat_grown_drives` now calls
+  (byte-identical).
+- `composite_polytope_misses(x, role=, exact=, tol=)` (defaults byte-identical: checked on 3,003 points against the
+  previous build) + `composite_polytope_margin` (achieved margin).
+
+Red intents (tests/test_g10_unit_answer_path.py):
+- R-SEAM-ONE-IMPL: static (chat_grown_drives and the posed branch both call grown_drives; interaction_learning has
+  no segment_psp); planted: the posed out term equals grown_drives on the event's ranks and afferents, and the
+  chat read equals grown_drives on the chat code.
+- R-SHOULD-LARGEST: out[GREET] > out[GOAL] > 0 -> should False on a GOAL-taught unit.
+- R-TIE-NO-CREDIT: two outs within m_out -> None -> keyed rows unchanged (planted firing unit).
+- R-BOOTSTRAP-NO-CREDIT: out all 0 -> None -> keyed rows unchanged.
+- R-OUT-READ: a firing unit with out[GOAL] planted large makes the out_v1 read answer GOAL where the same actor
+  without the marker answers otherwise; the attribute is gone after the event.
+- R-OUT-TEACH-OWED: an out_v1 teach is refused (OUT_RULE_OWED).
+- R-OUT-FACTORY: answer without m_out, m_out <= 0, answer without credit, answer off composite: refused.
+- R-OUT-DOOR: the 0f4803f0 build refuses the factory keys ("factory fields").
+- R-ROLE-POLYTOPE: AND and NOT_AND feasible points inside at exact (2, 2) (NOT_AND w_G 0.40 / w_R 0.80, margin
+  0.059); both starts outside both roles; defaults byte-identical on the pinned points.
