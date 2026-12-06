@@ -400,6 +400,196 @@ def reading(rows, dump_rows):
     }
 
 
+# ---- N-B (criteria r1): fresh fixture look on the merged tree ----
+
+NB_LABEL = (
+    "why-not-learned look N-B, arm path, not positive control B, not engine binding; cell `a`, "
+    "unprotected; fixture seeds"
+)
+
+
+def unit_share(out, phi, drives, y):
+    """[A1] Per unit: raw contribution (out[y] - out[k*]) * phi in drive units, the item's total margin
+    drive[y] - drive[k*] (k* the strongest wrong label), and their ratio ("n/a" at a margin <= 0). The ratio
+    is not bounded to [0, 1]: the total includes the frozen drive."""
+    k_star = max((k for k in range(len(drives)) if k != y), key=lambda k: drives[k])
+    total = drives[y] - drives[k_star]
+    res = {}
+    for uid, w in out.items():
+        raw = (w[y] - w[k_star]) * phi[uid]
+        res[uid] = {"raw": raw, "total": total, "share": raw / total if total > 0 else "n/a"}
+    return res
+
+
+def nb_summary(reads):
+    """[A3]/[A4] from the per-admission reads (in admission order; refused reads left out by the caller)."""
+    first_seen, lifting, later = {}, [], []
+    for i, r in enumerate(reads):
+        for j, uid in enumerate(r["units"]):
+            lifts = r["unit_lifts_real"][j] or r["unit_lifts_flat"][j]
+            if uid not in first_seen:
+                first_seen[uid] = i
+                if lifts:
+                    lifting.append(uid)
+            elif lifts and uid not in lifting and uid not in later:
+                later.append(uid)
+    real = next((i for i, r in enumerate(reads) if r["run_lift_real"]), None)
+    flat = next((i for i, r in enumerate(reads) if r["run_lift_flat"]), None)
+    if real is None and flat is None:
+        form = None
+    elif flat is None or (real is not None and real < flat):
+        form = "latency"
+    elif real is None or flat < real:
+        form = "firing set"
+    else:
+        form = "same admission"
+    return {
+        "lifting_units": sorted(lifting),
+        "later_lifting_units": sorted(later),
+        "first_lift_admission": real,
+        "growth_after_lift": real is not None and len(reads) - 1 > real,
+        "first_form": form,
+    }
+
+
+def nb_read(learner, items, *, diagnosis, taught=None):
+    """One N-B read on a detached copy, with [A2] integrity: the cascade digest before and after, and
+    stack_stale False against `diagnosis` (None: a fresh certificate read on the copy)."""
+    from snn_data_lake.growth import capacity_certificate as cc
+    from snn_data_lake.growth.grown_code import segment_psp
+    from snn_data_lake.instruments import g10_latency_look as ll
+    from snn_data_lake.readout.interaction_learning import text_features
+    from snn_data_lake.readout.posed_problem import _chat_context, chat_grown_drives
+
+    texts, labels = [t for t, _ in items], [y for _, y in items]
+    taught = taught or (texts, labels)
+    copy = cc._detached_copy(learner)
+    before = cc.cascade_digest(copy)
+    ctx, units, aff = _chat_context(copy)
+    d = diagnosis
+    if d is None:
+        d = cc.diagnose(copy, list(taught[0]), list(taught[1]), units=units, afferents=aff,
+                        taught=taught)  # fmt: skip
+    m = ll.measure(copy, units, items)
+    shares = []
+    for t, y in items:
+        code = list(copy.encode(text_features(t, copy.n_in)))
+        frozen = [copy._drive(n, code) for n in copy.neurons]
+        drives = [a + b for a, b in zip(frozen, chat_grown_drives(copy, code), strict=True)]
+        phi = segment_psp(units, code, copy.tau, ctx["t_post_g"], afferents=aff)
+        su = sorted(units, key=lambda u: u.unit_id)
+        shares.append(unit_share({u.unit_id: list(u.out) for u in su},
+                                 {u.unit_id: p for u, p in zip(su, phi, strict=True)},
+                                 drives, copy.responses.index(y)))  # fmt: skip
+    after = cc.cascade_digest(copy)
+    stale = cc.stack_stale(d, copy)
+    log = d.log or {}
+    out = {"cascade_before": before, "cascade_after": after, "stack_stale": stale}
+    if before != after or stale:
+        return {**out, "integrity": "REFUSED (cascade moved or stack_stale)"}
+    ids = [u.unit_id for u in sorted(units, key=lambda u: u.unit_id)]
+    return {
+        **out,
+        "integrity": "OK",
+        "kind": d.kind,
+        "why": log.get("why"),
+        "label": log.get("label"),
+        "box_contact": log.get("box_contact"),
+        "w_max": (log.get("reader_config") or {}).get("w_max"),
+        "units": ids,
+        "lift": {
+            k: m[k]
+            for k in (
+                "unit_lifts_real",
+                "unit_lifts_flat",
+                "run_lift_real",
+                "run_lift_flat",
+                "latencies",
+            )
+        },  # fmt: skip
+        "out": {str(u.unit_id): list(u.out) for u in units},
+        "shares": [{str(k): v for k, v in s.items()} for s in shares],
+        "max_out": max_out(copy),
+    }
+
+
+@contextlib.contextmanager
+def _nb_recording(adm, att, items):
+    from snn_data_lake.instruments import g10_shared_weights as sw
+
+    real = sw._arm_recorder
+    base = real()
+
+    class NBRecorder(base):
+        _nb_size = 0
+
+        def diagnose(self):
+            kind = super().diagnose()
+            if len(self.segment) > self._nb_size:  # the first diagnosis after an admission
+                self._nb_size = len(self.segment)
+                adm.append(nb_read(self.learner, items, diagnosis=self.last_diagnosis,
+                                   taught=(self.texts, self.labels)))  # fmt: skip
+            return kind
+
+        def attempt(self, epochs, *, stop_early=True):
+            solved = super().attempt(epochs, stop_early=stop_early)
+            if self.segment:
+                att.append({**nb_read(self.learner, items, diagnosis=None,
+                                      taught=(self.texts, self.labels)),
+                            "size": len(self.segment), "solved": solved})  # fmt: skip
+            return solved
+
+    sw._arm_recorder = lambda: NBRecorder
+    try:
+        yield
+    finally:
+        sw._arm_recorder = real
+
+
+def nb_run(seed, pid, *, block=None, epochs=None):
+    """One N-B run (TARGETED, cell `a`, merged tree); never repeated."""
+    from snn_data_lake.instruments import capacity_family as cf
+    from snn_data_lake.instruments import g10_shared_weights as sw
+
+    adm, att = [], []
+    base = {"seed": seed, "id": pid, "look": NB_LABEL}
+    try:
+        with _nb_recording(adm, att, cf.items(pid)):
+            row = sw.arm_run(seed, pid, "TARGETED", block=block, epochs=epochs)
+    except Exception as exc:
+        return {**base, "label": NOT_READ_NB, "crash": repr(exc)}
+    ok = [{"units": r["units"], **{k: r["lift"][k] for k in ("unit_lifts_real", "unit_lifts_flat",
+                                                           "run_lift_real", "run_lift_flat")}}
+          for r in adm if r["integrity"] == "OK"]  # fmt: skip
+    return {
+        **base,
+        "row": row,
+        "admission_reads": adm,
+        "attempt_reads": att,
+        "refused_reads": sum(r["integrity"] != "OK" for r in adm + att),
+        "summary": nb_summary(ok),
+    }
+
+
+NOT_READ_NB = "NOT READ"
+
+
+def nb_all(seed, out):
+    """Every served id of cap4r and cap4 in the seed's world (even seed -> w0, odd -> w1), once each."""
+    from snn_data_lake.readout import problem_generator as rpg
+
+    out = pathlib.Path(out)
+    if out.exists():
+        raise SystemExit(f"REFUSED: {out} exists (one run per id, never repeated)")
+    out.parent.mkdir(parents=True, exist_ok=True)
+    world = seed % 2
+    with out.open("x") as sink:
+        for family in rpg.CAPACITY:
+            for pid in rpg.all_ids(family, world):
+                sink.write(json.dumps(nb_run(seed, pid), sort_keys=True) + "\n")
+                sink.flush()
+
+
 def selfcheck():
     assert margin_class(0.5, 4.0) == "BELOW CAP" and margin_class(1.0, 4.0) == "CAPPED"
     assert margin_class(0.5, None) == "NO BAND" and normalised(0.5, None, 1.0) is None
@@ -426,6 +616,8 @@ def main(argv=None):
         dump_rows = [r for p in sorted(pathlib.Path(rest[0]).glob("dump-*.jsonl")) for r in jl(p)]
         baseline = [r for p in rest[1:-1] for r in jl(p)]
         diagnose(dump_rows, baseline, rest[0], rest[-1])
+    elif cmd == "nb":  # nb SEED OUT
+        nb_all(int(rest[0]), rest[1])
     elif cmd == "read":  # read ROWS DUMP_DIR
         dump_rows = [r for p in sorted(pathlib.Path(rest[1]).glob("dump-*.jsonl")) for r in jl(p)]
         print(json.dumps(reading(jl(rest[0]), dump_rows), indent=1, sort_keys=True))

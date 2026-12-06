@@ -1,11 +1,13 @@
 """G10 capacity family, why-not-learned look N-A (criteria r2, report only). Smoke reads use seed 11
 only. Reds first."""
 
+import itertools
 import pickle
 
 import pytest
 
 from snn_data_lake.growth import growth_loop as gl
+from snn_data_lake.instruments import capacity_family as cf
 from snn_data_lake.instruments import g10_why_not_learned as na
 from snn_data_lake.readout import problem_generator as pg
 
@@ -156,3 +158,67 @@ def test_a_class_attribute_the_pickle_lacks_reads_hand_off_not_identical(dumped)
     ref[key] = ref[key] | {"added_on_pr44"}
     out = na.load_and_diagnose(row, path, reference=ref)
     assert out["hand_off"] == "HAND-OFF NOT IDENTICAL" and "class shapes" in out["why"]
+
+
+# ---- N-B (criteria r1): fresh fixture look on the merged tree ----
+
+
+def test_margin_share_reports_raw_contribution_total_and_an_unbounded_share():
+    """[A1]: numerator in drive units and the total margin beside the share; share n/a at a margin
+    <= 0, and not bounded to [0, 1]."""
+    out = {7: [0.5, 0.1, 0.0]}
+    phi = {7: 2.0}
+    drives = [1.0, 0.95, 0.2]  # y = 0, k* = 1, total margin 0.05
+    s = na.unit_share(out, phi, drives, y=0)
+    assert s[7]["raw"] == pytest.approx((0.5 - 0.1) * 2.0)
+    assert s[7]["total"] == pytest.approx(0.05)
+    assert s[7]["share"] == pytest.approx(0.8 / 0.05)  # 16: above 1, as the file says
+    wrong = na.unit_share(out, phi, [0.9, 1.0, 0.2], y=0)
+    assert wrong[7]["share"] == "n/a" and wrong[7]["total"] < 0
+
+
+def test_lifting_and_later_lifting_units_and_growth_after_the_lift_are_fixed():
+    """[A3]/[A4] on planted per-admission reads."""
+    reads = [
+        {"units": [1, 2], "unit_lifts_real": [False, False], "unit_lifts_flat": [False, False],
+         "run_lift_real": False, "run_lift_flat": False},
+        {"units": [1, 2, 3], "unit_lifts_real": [True, False, True],
+         "unit_lifts_flat": [False, False, False], "run_lift_real": True, "run_lift_flat": False},
+        {"units": [1, 2, 3, 4], "unit_lifts_real": [True, False, True, False],
+         "unit_lifts_flat": [False, False, True, False], "run_lift_real": True,
+         "run_lift_flat": True},
+    ]  # fmt: skip
+    s = na.nb_summary(reads)
+    assert s["lifting_units"] == [3]  # unit 1 did not lift at its own admission
+    assert s["later_lifting_units"] == [1]
+    assert s["first_lift_admission"] == 1
+    assert s["growth_after_lift"] is True
+    assert s["first_form"] == "latency"
+    same = [dict(r) for r in reads[:2]]
+    same[1]["run_lift_flat"] = True
+    assert na.nb_summary(same)["first_form"] == "same admission"
+    assert na.nb_summary(same)["growth_after_lift"] is False
+    assert na.nb_summary(reads[:1])["first_lift_admission"] is None
+
+
+def test_an_nb_read_with_a_moved_cascade_is_refused(dumped, monkeypatch):
+    """[A2]: a read whose cascade digest moves across it is REFUSED, nothing of it read."""
+    from snn_data_lake.growth import capacity_certificate as cc
+
+    _, path = dumped
+    learner = pickle.load(open(path, "rb"))["learner"]
+    items = cf.items(pg.all_ids("cap4r", 0)[1])
+    ok = na.nb_read(learner, items, diagnosis=None)
+    assert ok["integrity"] == "OK" and "lift" in ok
+    calls = itertools.count()
+    monkeypatch.setattr(cc, "cascade_digest", lambda _l: str(next(calls)))
+    bad = na.nb_read(learner, items, diagnosis=None)
+    assert bad["integrity"].startswith("REFUSED") and "lift" not in bad
+
+
+def test_an_nb_smoke_run_records_admission_and_attempt_reads(seed11):
+    pid = pg.all_ids("cap4", 0)[0]
+    row = na.nb_run(11, pid, block=seed11, epochs=20)
+    assert row["admission_reads"] and all("integrity" in r for r in row["admission_reads"])
+    assert row["attempt_reads"] and all("integrity" in r for r in row["attempt_reads"])
+    assert "summary" in row and "max_out" in row["attempt_reads"][-1]
