@@ -116,3 +116,11 @@ after the pass 0.116). The 7 / 8900 rows are never re-read.
 **Build:** PR 44 `47ad8c77` + `4165931d` (GRADIENT_CLAIM row for `learning_digest`). `pca_a1_row`,
 `learning_digest`, `run_bare_fails_a1`; commands `barefailsa1 OUT SEED WORLD` and `readbarefailsa1 ROWS`;
 `BF_A1_FIXTURE` = the assignment above; reds in tests/test_capacity_bare_fails_a1.py (written first). NOT RUN.
+
+**Confirmed by A+B (relayed 02:26Z) with one condition, folded before the run:** the purity digest is built by
+subtraction, not by a keep-list: `learning_digest` = `learner_state` (every learner attribute, the plasticity
+stack's rules and the RNG; only the instrument's own switch closures left out; an unknown value type refuses)
+minus exactly `_fixture_active` and `_fixture_filler`. Reds first: the subtraction identity, and six stack fields
+(E/I control, homeostatic cell, intrinsic, short-term, BCM meta, consolidation cascade) that the old keep-list
+could not see (all six failed on it). The learning-off read red still holds under the new digest.
+`learner_digest` is unchanged (spent rows cite it). **Run build re-pinned: PR 44 `80aa4908`.**
