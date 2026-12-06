@@ -1,4 +1,4 @@
-# Gate 10 design: certify the code the posed read actually uses (DESIGN TEXT r0, 2026-12-06)
+# Gate 10 design: certify the code the posed read actually uses (DESIGN TEXT r1, 2026-12-06; r0 confirmed for build by A+B with conditions, folded below)
 
 Status: design text only. Nothing is built and nothing is run. Owner: G3 runners thread (PR 23). Asked for by
 reviewers A+B (DECIDED, both S, relay 2026-12-06 02:05Z), with points from C (02:07Z) and A (02:07Z).
@@ -17,9 +17,10 @@ tree.
 
   The GROWN_LICENCE and FROZEN_ONLY_LICENCE labels on posed-door rows rest on the wrong learner and carry the
   gate 10 label. Today nothing counted runs this way: T6b and the G10 generations run with diagnosis off, and
-  G9 is on HOLD. Build owed with this design: a refusal in `GrowthLoop` when the adapter is a
-  `CanonicalGrowthAdapter` with `diagnosis=True` and the run is counted. A red covers the refusal, and the
-  refusal is lifted only in the commit that installs section 2's keys.
+  G9 is on HOLD. Build owed with this design: the refusal FAILS CLOSED (r1, A). It refuses ANY
+  `CanonicalGrowthAdapter` run with diagnosis on, unless the run is explicitly marked uncounted (fixture or
+  dev). It is never a refusal only of runs flagged counted. A red covers it, and it is lifted only for
+  diagnoses that go through section 2's keys.
 - **Standing rule (A).** Wherever a posed-path design names ii.xor, ii.twin or c1d as a "capacity / needs
   growth" problem for the actor, that premise must come from the posed learner's own no-growth arm. It never
   comes from the chat-learner readings (canonical-adapter-problems, certificate-afferents, PR 31's screen).
@@ -260,11 +261,64 @@ certificate is recomputed when the fingerprint changes, and only the changed lin
 Building and testing on copies and throwaway homes is for the reviewers to settle. The section 0 refusal
 needs no live step.
 
-## Open questions for A+B
+## r1: the reviewers' conditions (A+B, relay 2026-12-06 02:11Z), binding where they differ from r0 text
 
-1. Section 2: should STATE on Part D license memory kinds through the pool (which it cannot grow today), or
-   read STATE as "no growth licensed, problem stays OPEN" until a pool-growth route exists?
-2. Section 5: is the per-arm cone derivation acceptable as a build-time review item, or must it be written
-   here before the design is confirmed?
-3. Section 8: is "exact up to 2,048 lines, measured at build; local or incremental = named owed row"
-   acceptable as the scale statement?
+1. **Refusal fails closed.** See section 0. Red: an unmarked run with diagnosis on is refused, and so is a run
+   marked counted. A run marked uncounted runs, and its rows say so.
+2. **Staleness covers every input of the key, not only the fingerprint.** The certificate records digests of:
+   - (a) the fork's full post-reset continuation state: `fork.fingerprint()` taken right after
+     `reset_carriers()` and `count = 0`. It covers params, live edges and every KernelState array (v, thr,
+     refrac, last_spike, sign), plus the sorted `_left` set;
+   - (b) the driving unit set with every unit's weights, threshold, window, active flag and outputs;
+   - (c) the actor's feed rows;
+   - (d) the afferent state at the read.
+
+   Any change to any of these reads STALE. Red: change one feed row and the certificate reads STALE.
+3. **Fingerprint churn on a live home.** Read from code at ce680352:
+   - `params_fingerprint` = crc of `params()` (pre, w, and self_w when an autapse is named) and the live edge
+     table. It moves only on a structure event: a pool join (`apply_join`), a unit leaving or retiring (its
+     weights zeroed), a lesion (front_end form only; a posed fork refuses a lesioned pool), or a restore that
+     finds a changed structure. None of these happens per tick; each is a journaled event.
+   - The post-reset continuation fingerprint (2a) also depends on whether `reset_carriers` -> `_start()`
+     returns every KernelState array to its base value. If the adaptive threshold or refractory state
+     survives the reset, that state moves with every live tick, and the certificate would be STALE at almost
+     every read on a live home.
+
+   The build MEASURES this (red): two forks taken around N live ticks with no structure event must give
+   equal post-reset fingerprints. If they differ, the design returns to A+B before any use, with that stated.
+   The D3 adaptive threshold (PR 34) is not in PR 23's tree. Its merge is a named re-check of this point.
+4. **Held silence.** A unit admitted on the certificate's licence must be silent at EVERY TURN of every held
+   episode, with afferents as they stand at the read. Section 4's exclusions, stated explicitly:
+   - retired units read inactive (no spike, no feed);
+   - pool lines joined after the actor's feed was drawn take a zero feed row (`growable.grow_rows`, as in
+     posed_problem.py 1318-1320).
+
+   The held-keys-byte-identical red uses a MULTI-TURN held fixture (a three-turn problem).
+5. **STATE** licenses no growth. The problem stays OPEN and kind STATE is reported, until a pool-growth route
+   exists.
+6. **Cone.** The per-arm derivation waits for build review. Until it is reviewed, the SEPARABLE branch on
+   Part D reads UNRESOLVED and no LEARNING_RULE_DEFICIT may be written on Part D (red). Terminal labels on
+   Part D feed no claim until then.
+7. **Stack-ON** carried certificate: its own owed row, for chat and arm learners only.
+8. **Scale statement:**
+   - exact and per problem;
+   - measured at 256 and 2,048 lines, with LP time and key-build time recorded per LP at build;
+   - key building is O(n_lines) per item, and the dense lift is impractical well before millions of lines;
+   - beyond the measured width, posed growth decisions are REFUSED, never approximated;
+   - the local/incremental certificate is a named owed row: its own soundness proof first, plus a dated P3
+     line.
+9. **The kernel (B's main condition; A files it as a finding for the readout owner).** Arithmetic confirmed
+   from the code: `_psp(dt) = exp(-dt / tau)` for dt > 0 (interaction_learning.py 468-471). With
+   `t_post = n_in = 256` and `tau = 8`, the most active line (rank 0) contributes `exp(-256/8) = exp(-32)`,
+   about 1.3e-14 of the latest-ranked line's weight. So Part D's drive lives almost entirely on the
+   late-ranked lines: the least active, mostly silent, in index order.
+
+   Consequence: a lift witness (inseparable under EVERY kernel) may rarely exist on distinct 256-line pool
+   keys, and the cone may rarely separate. Readings may then fall to UNRESOLVED (no growth): the fix can be
+   sound and still never license growth on Part D.
+
+   The build MEASURES the kinds on Part D fixtures (ii.xor, c1d; fixture seeds only, reported, no claim). If
+   lift CAPACITY never fires there, the design returns to A+B with a kernel-specific branch ("not separable
+   under this kernel", with a rigorous exactness rule), tied to the readout-encoding row (PR 46).
+
+The three r0 open questions are settled by points 5, 6 and 8.
