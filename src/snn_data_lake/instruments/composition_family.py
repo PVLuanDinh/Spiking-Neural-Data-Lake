@@ -7,6 +7,7 @@ labelled with a NEW answer pair (never the parts' labels). Forms:
   AND     C1: NEW[1] iff both parts' answers are bit 1 (item form, "REUSES EARLIER GROWN UNITS (item form)").
   XOR     C2: NEW[a xor b]. Union CAPACITY by the (b) probe; served only with a linked-unit witness (not built).
   A_ONLY  leak red: the label is part a's answer, so part a alone solves Q (proof 3 must refuse it).
+  B_ONLY  the same with part b (part last), the part whose units carry on the refused branch.
 
 Witness units are ITEM units: one per part item, fitted by LP to fire (at window end) on every "t c" and "c t"
 text of the part's context set and to stay silent at every step on the part's other items in context, on the
@@ -23,7 +24,12 @@ from snn_data_lake.instruments import capacity_family as cf
 
 NEW = ("INTEROCEPT", "MEMORY")  # Q's answer labels (criteria pin B2)
 FAMILY = "cap4"
-FORMS = {"AND": lambda x, y: int(x and y), "XOR": lambda x, y: x ^ y, "A_ONLY": lambda x, y: x}
+FORMS = {
+    "AND": lambda x, y: int(x and y),
+    "XOR": lambda x, y: x ^ y,
+    "A_ONLY": lambda x, y: x,
+    "B_ONLY": lambda x, y: y,  # leak red on the part that carries (part last), refused branch
+}
 C2_REFUSAL = "REFUSED: C2 needs a linked-unit witness (not built)"
 
 
