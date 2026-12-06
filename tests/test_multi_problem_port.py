@@ -22,8 +22,38 @@ from test_r2_replay_hydration import _private_brain
 #: 30ebdfec exactly (red below), so the identity claim is unchanged; each moved value follows the
 #: density law (red below). A CLOUD value: re-check on Luan's machine (owed in BATTERY-OWED-PR23,
 #: before the final battery and before anything heads for main).
-GOLDEN_AT_FIXTURE_DENSITY = "30ebdfec041cde8d71e58c29b7e0fd64501ebadd91ac2252d5ceb9672f4969f0"
-GOLDEN = "5ed887d42c952f29429aca2dc1340e1b40ae6003d905520624a74c558f5a6809"
+#: RE-PINNED 2026-12-06 for ruling H (PR 48 a5d75483, merged into PR 23 at b79cb56f): the read
+#: in the trace is now a cold judged read (read_v 2): it leaves the port and actor clock as found.
+#: Every answer is unchanged; the only moved values are the read step's port clock, pending, post,
+#: last_event_id (and the actor clock), carried into the later steps (24, 24 and 39 values; float
+#: rounding on two eligibility entries at teach3). With the pre-H read put back the trace hashes to
+#: the pre-H goldens exactly (red below). A CLOUD value: re-check on Luan's machine (owed).
+GOLDEN_AT_FIXTURE_DENSITY_PRE_H = "30ebdfec041cde8d71e58c29b7e0fd64501ebadd91ac2252d5ceb9672f4969f0"
+GOLDEN_PRE_H = "5ed887d42c952f29429aca2dc1340e1b40ae6003d905520624a74c558f5a6809"
+GOLDEN_AT_FIXTURE_DENSITY = "e37c29f35ada16316b7dcacc39d071af42915be6308fc61a4d5b306645c5dfb2"
+GOLDEN = "0aa08f9436c4bfdc2ef8895f7f037ee58d42a85eef1242a5b62fce238f38c2e9"
+
+
+def _pre_h_read(monkeypatch):
+    """Put back the pre-H read: the Brain's read without read_v, and the live door's check off (a
+    pre-H writer), so the read runs with carried semantics as it did before b79cb56f."""
+    from snn_data_lake.engine.brain import Brain
+    from snn_data_lake.readout import posed_problem
+
+    real = Brain.read_part_d_episode
+
+    def read(self, *a, **k):
+        apply = self._g9_apply_source
+        self._g9_apply_source = lambda value, **kw: apply(
+            {key: v for key, v in value.items() if key != "read_v"}, **kw
+        )
+        try:
+            return real(self, *a, **k)
+        finally:
+            del self._g9_apply_source
+
+    monkeypatch.setattr(Brain, "read_part_d_episode", read)
+    monkeypatch.setattr(posed_problem, "live_read_ok", lambda value: True)
 
 
 def _no_receipt(value):
@@ -79,6 +109,15 @@ def test_the_golden_moved_only_by_the_density_adoption(monkeypatch):
 
     monkeypatch.setattr(test_g9_posed_actor, "DENSITY_FIXTURE_PER_MM2", 2.7e4)
     assert hashlib.sha256(_trace().encode()).hexdigest() == GOLDEN_AT_FIXTURE_DENSITY
+    _pre_h_read(monkeypatch)  # and with the pre-H read too: the golden recorded before both
+    assert hashlib.sha256(_trace().encode()).hexdigest() == GOLDEN_AT_FIXTURE_DENSITY_PRE_H
+
+
+def test_the_golden_moved_only_by_ruling_h(monkeypatch):
+    """The H re-pin is the cold read's doing alone: with the pre-H read put back, the trace is the
+    golden pinned before the H merge, byte for byte."""
+    _pre_h_read(monkeypatch)
+    assert hashlib.sha256(_trace().encode()).hexdigest() == GOLDEN_PRE_H
 
 
 def test_every_moved_value_follows_the_density_law(monkeypatch):

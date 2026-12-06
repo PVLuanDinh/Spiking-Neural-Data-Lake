@@ -517,9 +517,9 @@ def grown_separator(learner, texts, labels, units, afferents=None, *, taught):
                     row[bi(y, j)] -= float(psp[x] @ uy)
                 b_ub.append(0.0)
             a_ub.append(row)
-    elig = None
+    elig_b = None
     if basis is not None:
-        elig = [_eligibility_rows(learner, k, tcodes) for k in range(n_lab)]
+        elig_b = [_eligibility_rows(learner, k, tcodes) for k in range(n_lab)]
         w_max = slog["w_max"]
         for k in range(n_lab):
             row = np.zeros(nvar)  # sum_j b_kj <= 1
@@ -530,7 +530,7 @@ def grown_separator(learner, texts, labels, units, afferents=None, *, taught):
                 continue
             for i in range(n_in):  # |w_ki| <= w_max: inside the band no beaker clips
                 row = np.zeros(nvar)
-                row[[ci(k, n) for n in range(nc)]] = elig[k][:, i]
+                row[[ci(k, n) for n in range(nc)]] = elig_b[k][:, i]
                 row[[bi(k, j) for j in range(len(basis[k]))]] = basis[k][:, i]
                 a_ub += [row, -row]
                 b_ub += [w_max, w_max]
@@ -567,7 +567,7 @@ def grown_separator(learner, texts, labels, units, afferents=None, *, taught):
         w = np.array(
             [
                 np.array([res.x[bi(k, j)] for j in range(len(basis[k]))]) @ basis[k]
-                + c[k] @ elig[k]
+                + c[k] @ elig_b[k]
                 for k in range(n_lab)
             ]
         )
