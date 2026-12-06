@@ -3,7 +3,7 @@
 Status: NOT RUN. The run waits for A+B to confirm the driver sha below (PR 19 bf7c5b2c's scope; criteria r1,
 g10-capacity-bare-fails-CRITERIA-2026-12-06.md, confirmed at PR 28 fd587198). UNCERTIFIED.
 
-- Build sha (PR 44, branch claude/g10-engine-binder-1205): `84868505`. Driver: `g10_shared_weights`
+- Build sha (PR 44, branch claude/g10-engine-binder-1205): `083484d1` (A's two fixes on top of the first driver 84868505). Driver: `g10_shared_weights`
   `floor_row`, `pca_row`, `pca_solved`, `bare_fails_rows`, `bare_fails_reading`, `run_bare_fails`; reds in
   tests/test_capacity_bare_fails.py (written first).
 - Fixture pairs: (seed 7, world 0) and (seed 8900, world 1). Not board seeds; they claim nothing. The command
@@ -17,9 +17,11 @@ g10-capacity-bare-fails-CRITERIA-2026-12-06.md, confirmed at PR 28 fd587198). UN
       PYTHONUTF8=1 PYTHONPATH=src python -m snn_data_lake.instruments.g10_shared_weights readbarefails ROWS
 
   ROWS = specs/022-unified-brain-arc/evidence/g10-capacity-bare-fails/rows.jsonl. Every (seed, id) row is
-  written; a FLOOR solve stops that seed's rows at once (INSTRUMENT FAULT).
+  written. Any FLOOR solve OR any all-right FLOOR read (max accuracy 1.0) is an INSTRUMENT FAULT: it stops that
+  seed's rows at once, and a fault row in ROWS refuses every later pair. A pair already in ROWS is never run
+  again (A's fixes, 02:01Z).
 
-## Served set and refused counts, as the self-check printed them at 84868505 (pasted, never typed)
+## Served set and refused counts, as the self-check printed them at 083484d1 (pasted, never typed)
 
 The last two lines show the committed table equals the rebuild byte for byte (the equality red passes).
 
