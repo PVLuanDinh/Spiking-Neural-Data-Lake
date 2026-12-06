@@ -1,4 +1,7 @@
-# G10 row 2 (LIMITED) forward retention read: criteria r0 (Dec 6), written before anything is built or run
+# G10 row 2 (LIMITED) forward retention read: criteria r1 (Dec 6), written before anything is run
+
+r1 folds A+B's confirmations: commit form (re-anchor through `adopt_structural`) and margin reading accepted by
+both; four folds below.
 
 Ordered by reviewers A+B after the cumulative part-off read (PR 28 3ffe5ef0, signed PARTIAL ei+cons.off).
 Fixture seeds 7 / world 0 and 8900 / world 1 (the 24 screen sittings), continued through every later
@@ -23,6 +26,10 @@ The stream is amendment 4's stream B with its forms (`A4_FORMS`, problems 0-16: 
   move, so solved answers cannot change at commit, and no new mechanism is added (P2). The alternative, one
   ordinary consolidation step at solve, moves the fast beaker and so the weights; it would have to meet the
   byte-identical bar below by measurement. A+B choose.
+- Disclosure on the commit form (both reviewers): re-anchoring settles F's cascade at once, at equilibrium at
+  the current weight, where FULL's solved lines are only partly settled by then. Row 2's solved lines are
+  therefore at least as stable as FULL's, the safe direction for never-forget, but it is a design choice, not
+  "what FULL would have done".
 - Named: the suspected mechanism is put-back's write into `cons._prev` (consolidation sees each restore as its
   new baseline).
 
@@ -34,10 +41,18 @@ The stream is amendment 4's stream B with its forms (`A4_FORMS`, problems 0-16: 
   largest repeat-read difference if larger; the 2(b) design's pin) below its value at the moment it was held,
   read before every sitting. This is the author's reading of "held margins do not shrink below the save margin",
   for A+B to confirm.
-- Commit: every solved item's answer (and, for the re-anchor form, every weight) is byte-identical just before
-  and just after each commit step.
+- Commit: every solved item's answer and every weight are byte-identical just before and just after each
+  commit step (hold); only F's cascades and reference weights change. Kept as a red although it holds by
+  construction (A).
+- E/I rebase (B): held margins are read before every sitting AND again just after the E/I rebase. From code:
+  the E/I controller acts only inside the deposit's stabilizer (`PlasticityRuleStack.stabilize`, and the
+  self-check's `learning_step`); route reads (forward drive) never call it, so a read cannot move across the
+  rebase. A margin that moves across the rebase by more than the save margin reads ROW 2 HARMS RETENTION for
+  the E/I half.
 - Cost: reported beside FULL's and fresh's on every problem, and against the route line (at most 2x fresh on
   problems 1-12). Cost decides nothing here.
+- Reported, deciding nothing (A): later-problem cost split by whether the problem's lines overlap earlier
+  committed F lines, beside the overall cost (deeper anchoring could slow later problems that reuse F).
 
 ## Labels
 
@@ -67,3 +82,18 @@ both seeds; result note; nothing to Luan before A+B sign.
 A fixture look, not a measurement. measured SD: none. effect: any loss (zero bound). target: 2 fixture seeds x
 16 later problems. looks: one. spending: none. futility: any loss reads HARMS RETENTION. cap: 2 seeds; the
 claim needs the 59-seed board run.
+
+## Build (PR 44 b6cbd366), not run
+
+Cell `row2` (= `combined` plus `_defer_consolidation`: the consolidation step on the deferred lines is wrapped
+on the instrument's own learner; commit at hold through `adopt_structural`); `row2_before` (margins, E/I
+rebase through the cumulative read's `part_off_arm("ei.reset")`, margins again, deferral armed on F);
+`row2_row`, `row2_reading`; CLI `row2run OUT SEED WORLD`, `readrow2 ROWS`. `carried_rows` gained one call
+after `hold`: `learner._fixture_commit(pid)` when the learner has it (no other cell has it). If a problem stays
+unsolved at the cap, its deferral is simply replaced at the next sitting, with no commit (stream B problems all
+solved under FULL in amendment 4). Save margin = 1e-9 x the largest absolute drive at that read (reads are
+deterministic, so the repeat-read term is 0). Reds run on seed 11 (not a run seed): deferral leaves F's
+cascades and reference weights alone and consolidates the rest exactly as built; commit moves no weight or
+answer and only F's cascades; margins do not move across the rebase and held lines stay put over five
+problems; the label rule on planted rows; the static `_prev` site list (the deferral's save and restore
+added). One row (two arms through 17 problems plus fresh) takes about 16 s.
