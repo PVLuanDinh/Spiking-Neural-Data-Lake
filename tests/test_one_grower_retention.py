@@ -188,7 +188,7 @@ def test_a_harmless_run_passes_and_writes_the_same_rows_as_a_run_with_no_held_pr
             {
                 k: v
                 for k, v in r.items()
-                if k not in ("t", "held", "held_assert", "held_baseline_source")
+                if k not in ("t", "held", "held_assert", "held_baseline_source", "held_no_snapshot")
             }
             for r in g.ledger.events()
             if r.get("kind") != grower.COMMIT_KIND  # the commit rows are the only added rows
@@ -1127,7 +1127,8 @@ def test_the_driver_writes_a_crashed_row_and_never_runs_that_seed_and_cell_again
     driver, calls, smoke, broken = _driver(), [], [], []
     seeds = list(gc.RETENTION_SEEDS)[:2]
 
-    def run(seed, cell, epochs=None):
+    def run(seed, cell, epochs=None, claimed=False):
+        assert claimed  # 38b: block seeds and the preflight run claimed (snapshot required)
         if seed not in seeds:  # the preflight smoke (plan 8a (i)): outside the block, no row
             assert (seed, cell, epochs) == driver.PREFLIGHT
             smoke.append(1)

@@ -441,3 +441,20 @@ the ONLY differing values are the birth rows' x_um / y_um (56 values, factor 0.4
 GOLDEN re-pinned to 5ed887d4...; the old value is kept as GOLDEN_AT_FIXTURE_DENSITY and a new red
 (test_the_golden_moved_only_by_the_density_adoption) puts the 2.7e4 fixture density back and requires the old
 golden byte for byte. A cloud value: re-check on Luan's machine before relying on it there.
+
+## Owed port rows (design, not build), dated 2026-12-06 (A+B ruling 00:54Z)
+
+Motivating use: an ENGINE-SIDE version of G10 row 3's stream check (one learner carried over problems 0-16 on
+stream B). A+B ruled that row 3 itself runs on the testbed's forward-read path, not on this port; these rows
+record what the port lacks for an engine-side version. Nothing built.
+- PORT-SHARED-LEARNER: the port shares grown units (GrownPopulation: units, feed, learned return weights,
+  frozen_by); each bound problem still builds its OWN base learner (PosedActor -> OwnedPartDReader per bind,
+  posed_problem.py ~1026). A shared base learner across actors needs its own design (freeze, isolation, carriers).
+- PORT-GENERATED-PROBLEMS: binds, retire and held reads require a REGISTERED problem (tp.PROBLEMS); generated
+  problems (readout/problem_generator, testbed-only ids) have no registration route, scratch homes included.
+- PORT-READER-CELLS: actors read pool features through the Brain's reservoir; the G10 cells (`combined`, answers
+  do not learn on always-on lines; protect.full) are switches on the instrument's own text-feature learner, with
+  no equivalent reader option on OwnedPartDReader.
+- PORT-ADMIT-SHARED: admission onto a shared population is refused (the owed step already listed); any
+  extra-units or growth rung on the port needs it. Also check generated answers against the canonical
+  _IXN_INTENTS vocabulary the actors require.
