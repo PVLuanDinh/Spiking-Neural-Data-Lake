@@ -56,6 +56,7 @@ import base64
 import random
 import re
 import struct
+import zlib
 from collections import Counter
 
 import torch
@@ -186,17 +187,31 @@ class SyntheticPerceptStream:
 _PERCEPT_WIDTH = re.compile(r"arm\.percept gained width=(\d+)")
 
 
+#: CI-IN (D-450 / D-453): the journal's ONE percept codec version. Its tag holds ':' -- outside the
+#: base64 alphabet -- so a v0-only reader's `b64decode(validate=True)` raises and never reads v1 as floats.
+PERCEPT_CODEC = "v1:"
+
+
 def pack_percept(features):
-    """A percept's exact bytes as a lake string: base64 of little-endian float64."""
+    """A percept's exact bytes as a lake string, v1: "v1:" + base64(zlib(little-endian float64)).
+    Lossless (bit-exact round trip). Measured on 1,000 real SHD frames: 56.8x smaller than v0
+    (tickets/CI-IN-RAW-FRAME-INPUT/CODEC-MEASURE-1201.md)."""
     values = [float(v) for v in features]
-    return base64.b64encode(struct.pack(f"<{len(values)}d", *values)).decode("ascii")
+    raw = zlib.compress(struct.pack(f"<{len(values)}d", *values), 9)
+    return PERCEPT_CODEC + base64.b64encode(raw).decode("ascii")
 
 
 def unpack_percept(text):
-    """Inverse of `pack_percept`; None when the string is not whole float64s."""
+    """Inverse of `pack_percept`, reading v1 and the pre-CI-IN v0 (bare base64 of float64). None
+    when the string is not whole float64s, carries an unknown tag, or its v1 payload is corrupt."""
     try:
-        raw = base64.b64decode(text.encode("ascii"), validate=True)
-    except (ValueError, AttributeError):
+        if text.startswith(PERCEPT_CODEC):
+            raw = zlib.decompress(
+                base64.b64decode(text[len(PERCEPT_CODEC) :].encode("ascii"), validate=True)
+            )
+        else:
+            raw = base64.b64decode(text.encode("ascii"), validate=True)
+    except (ValueError, AttributeError, zlib.error):
         return None
     if not raw or len(raw) % 8:
         return None
@@ -245,6 +260,8 @@ def _percept_refusal(event, width, n_units, seen, last):
     declared = _PERCEPT_WIDTH.fullmatch(str(event["encoder"]))
     declared = None if declared is None else int(declared.group(1))
     want = width if width is not None else declared
+    if x is None and ":" in str(event["x"]):  # a tagged payload that no reader here decodes
+        return ("codec", *none)
     if x is None or want is None or len(x) != want or declared not in (None, want):
         return ("width", *none)
     category = int(event["category"])
@@ -562,6 +579,19 @@ class NeurogenesisSelfImprove:
         self._categories.add(cat)
         self.observed += 1
         return cat
+
+    def break_chain(self):
+        """CI-IN K1 (D-442 item 2): forget the previous percept at a recording boundary, so the next
+        `observe` buffers no (last percept of the old recording -> first category of the new) pair.
+        Without it a class-incremental task boundary pairs a past-class percept with a current label
+        (rehearsal by construction). Clears the live chain only: the buffer, the counters and the
+        model are untouched. Called by the CI1 harness at every recording start; CI0's scope reset
+        reuses it (one reset, P2).
+        distinct-from: the refused-write reset in `observe` above, which clears `_prev` and the
+        pending prediction but keeps `_prev_cat` (a write gap is not a recording boundary)."""
+        self._prev = None
+        self._pending_prediction = None
+        self._prev_cat = None
 
     def restore_transitions(self, events, *, n_units=None, current_session=None):
         """CONSTRUCTION ONLY (2.10): refill the transition buffer from the `percept` events of the

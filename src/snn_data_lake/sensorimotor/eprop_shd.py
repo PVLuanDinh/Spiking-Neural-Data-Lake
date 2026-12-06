@@ -74,6 +74,8 @@ process-global torch RNG -- see `train_and_eval`. GPU is not bit-exact.
 """
 
 import argparse
+import hashlib
+import math
 import os
 import sys
 import tempfile
@@ -95,6 +97,7 @@ from snn_data_lake.plasticity.eprop_kernel import (  # the ONE e-prop engine (sp
     _cosine,
     bptt_grads,
     evaluate,
+    step_targets,
 )
 
 #: Read statically by `gates/gradient_claim_gate.py`; never imported by it.
@@ -104,7 +107,10 @@ GRADIENT_CLAIM = {
         "the e-prop-factored hidden grads plus exact readout grads, in the kappa-filtered form this "
         "encoder actually ships. Owes the cosine, and already guards itself on its OWN form -- "
         "run_smoke asserts it at a measured 0.9992, which is why FR-011's reconciliation of the "
-        "kernel fixture does not change this encoder's guard",
+        "kernel fixture does not change this encoder's guard. Since CI-IN AGN r1 (2026-12-03) y may be "
+        "a [B, T] per-step target (step_targets): the same traces, the error taken against each step's own "
+        "target, a no-target step contributing nothing; its cosine against bptt_grads of the same per-step "
+        "loss is asserted by tests/test_eprop_perstep.py and re-measured on real frames by the AGN harness",
     ),
     "train_and_eval": (
         "APPROXIMATES_GRADIENT",
@@ -270,7 +276,9 @@ def eprop_grads(net, x, y):
     b, t = x.shape[0], x.shape[1]
     dev = x.device
     h, n_in, k = net.hidden, net.n_in, net.num_classes
-    onehot = F.one_hot(y.long(), k).float().to(dev)  # [B, K]
+    # y: a [B] label, or a [B, T] per-step target with -1 = no target (CI-IN AGN r1 sec. 1; step_targets)
+    targets, valid = step_targets(y, b, t)
+    targets, valid = targets.to(dev), valid.to(dev)
     mask = net.offdiag_mask(dev)
     w_rec = net.W_rec * mask
 
@@ -301,8 +309,10 @@ def eprop_grads(net, x, y):
 
         yint = net.kappa * yint + z @ net.W_out.t()
         logits = yint + net.b_out  # [B, K]
-        err = torch.softmax(logits, dim=1) - onehot  # [B, K] softmax-CE error (per sample)
-        loss_sum = loss_sum + F.cross_entropy(logits, y.long(), reduction="sum")
+        tgt, live = targets[:, step], valid[:, step].unsqueeze(1)
+        onehot = F.one_hot(tgt.clamp(min=0), k).float()  # [B, K]
+        err = (torch.softmax(logits, dim=1) - onehot) * live  # softmax-CE error; 0 at a no-target step
+        loss_sum = loss_sum + F.cross_entropy(logits, tgt, ignore_index=-1, reduction="sum")
 
         # eligibility: eps = ALPHA*eps + pre ; ebar = KAPPA*ebar + psi_post * eps  (mirrors eprop.py)
         eps_in = net.alpha * eps_in + xt
@@ -391,6 +401,31 @@ class EpropAudioEncoder(EpropEncoderBase):
         _, latent = self.net(x)
         return latent[0] if single else latent
 
+    def reset_stream(self):
+        """CI-IN (T128): forget the streaming state; the next `step_frame` starts a new recording."""
+        self._stream = None
+
+    @torch.no_grad()
+    def step_frame(self, frame):
+        """CI-IN (T128): ONE frame [C] of a streamed recording -> the hidden layer's kappa-filtered spike
+        trace zbar [hidden] (a list), carrying v, z and zbar to the next call. The per-step input drive
+        (x_t @ W_in.T) matches `eprop_grads`' forward half and the CI-IN confirmatory harness, which
+        `forward` does not (it precomputes x @ W_in.T for the whole window; not bit-identical)."""
+        net = self.net
+        x = torch.as_tensor(frame, dtype=torch.float32, device=self.device).reshape(1, -1)
+        if x.shape[1] != net.n_in:
+            raise ValueError(f"REFUSED: frame width {x.shape[1]}, encoder expects {net.n_in}")
+        if getattr(self, "_stream", None) is None:
+            zeros = torch.zeros(1, net.hidden, device=self.device)
+            self._stream = (zeros, zeros, zeros)
+        v, z, zbar = self._stream
+        cur = x @ net.W_in.t() + z @ (net.W_rec * net.offdiag_mask(self.device)).t()
+        v = net.alpha * v - net.v_th * z + cur
+        z = (v >= net.v_th).float()
+        zbar = net.kappa * zbar + z
+        self._stream = (v, z, zbar)
+        return zbar[0].tolist()
+
     @torch.no_grad()
     def classify(self, audio_frame):
         x, single = self._prep(audio_frame, "classify")
@@ -404,6 +439,98 @@ class EpropAudioEncoder(EpropEncoderBase):
 # reasoning/snn_ssm_shd.load_shd: ToFrame(sensor_size=SHD.sensor_size, n_time_bins=T) -> frames per sample,
 # reshaped to [T, channels]. Streamed through a torch DataLoader (no in-memory cap; the full dataset flows).
 # ----------------------------------------------------------------------------
+class EncoderInput:
+    """CI-IN's input map (RESULT-CI-IN-PROJ-1202: ENC replaced the fixed projection, P2). One raw frame
+    x (700 SHD channels) per tick -> u in [0, 1]^hidden for the reservoir, in the frozen r5.1 order:
+
+      x_n = (x - mean) / sd      per channel; a channel whose training sd is 0 maps to 0
+      zbar = encoder.step_frame(x_n)   the frozen e-prop layer's kappa-filtered spike trace
+      u   = clip(c * zbar, 0, 1)
+
+    mean, sd and c are fitted ONCE by the caller on its training set, then frozen. `reset()` starts a new
+    recording (Brain.break_chain calls it). `record()` is the lake record (P4b): the normaliser, c, the
+    net's config and every weight, with the sha256 of the weights' exact bits; `from_record()` rebuilds it
+    and REFUSES a foreign schema, a malformed record or a weight hash mismatch. Ported from the retired
+    reservoir/input_projection (its normaliser rule, clip, record schema discipline and refusals)."""
+
+    SCHEMA = "ci_in.encoder.v1"
+
+    def __init__(self, encoder, mean, sd, c):
+        m, sdv = [float(v) for v in mean], [float(v) for v in sd]
+        if len(m) != encoder.net.n_in or len(sdv) != len(m):
+            raise ValueError(
+                f"REFUSED: normaliser widths {len(m)}/{len(sdv)} vs encoder {encoder.net.n_in}"
+            )
+        if any(not math.isfinite(v) for v in m + sdv) or any(v < 0 for v in sdv):
+            raise ValueError("REFUSED: normaliser holds a non-finite or negative value")
+        if not (math.isfinite(c) and c > 0):
+            raise ValueError(f"REFUSED: non-positive c ({c})")
+        self.encoder, self.mean, self.sd, self.c = encoder, m, sdv, float(c)
+        self.d_in, self.out = len(m), encoder.net.hidden
+
+    def reset(self):
+        self.encoder.reset_stream()
+
+    def apply(self, frame):
+        x = [float(v) for v in frame]
+        if len(x) != self.d_in:
+            raise ValueError(f"REFUSED: frame width {len(x)}, input map expects {self.d_in}")
+        if not all(math.isfinite(v) for v in x):
+            raise ValueError("REFUSED: frame holds a non-finite value")
+        xn = [
+            (v - mu) / sd if sd > 0 else 0.0
+            for v, mu, sd in zip(x, self.mean, self.sd, strict=True)
+        ]
+        return [min(1.0, max(0.0, self.c * v)) for v in self.encoder.step_frame(xn)]
+
+    @staticmethod
+    def _weights(net):
+        return {k: v.detach().cpu().tolist() for k, v in sorted(net.state_dict().items())}
+
+    @staticmethod
+    def _sha(weights):
+        h = hashlib.sha256()
+        for k in sorted(weights):
+            h.update(k.encode("ascii"))
+            h.update(repr(_flat_hex(weights[k])).encode("ascii"))
+        return h.hexdigest()
+
+    def record(self):
+        w = self._weights(self.encoder.net)
+        return {
+            "schema": self.SCHEMA,
+            "config": self.encoder.net.config(),
+            "c": self.c,
+            "mean": list(self.mean),
+            "sd": list(self.sd),
+            "weights": w,
+            "weights_sha256": self._sha(w),
+        }
+
+    @classmethod
+    def from_record(cls, rec):
+        try:
+            if rec.get("schema") != cls.SCHEMA:
+                raise ValueError(f"foreign schema {rec.get('schema')!r}")
+            if cls._sha(rec["weights"]) != rec["weights_sha256"]:
+                raise ValueError("weights do not match their recorded sha256")
+            net = EpropAudioNet(**rec["config"])
+            net.load_state_dict({k: torch.tensor(v) for k, v in rec["weights"].items()})
+            out = cls(EpropAudioEncoder(net), rec["mean"], rec["sd"], rec["c"])
+        except (KeyError, TypeError, AttributeError, ValueError, RuntimeError) as exc:
+            raise ValueError(f"REFUSED: input-map record unreadable: {exc}") from None
+        if cls._sha(cls._weights(out.encoder.net)) != rec["weights_sha256"]:
+            raise ValueError("REFUSED: rebuilt encoder does not match its recorded sha256")
+        return out
+
+
+def _flat_hex(v):
+    """Every float of a nested list as float.hex(), flattened (exact bits, no struct)."""
+    if isinstance(v, list):
+        return [h for item in v for h in _flat_hex(item)]
+    return [float(v).hex()]
+
+
 def _shd_collate(batch):
     """Stack a list of (frame, label) into (x [B, T, channels], y [B] long). Each tonic frame comes back
     as [T, 700, 1, 1]; reshape to [T, 700]."""
