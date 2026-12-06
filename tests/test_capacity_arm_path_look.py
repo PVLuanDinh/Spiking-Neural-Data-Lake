@@ -103,3 +103,7 @@ def test_the_reading_counts_states_and_the_stack_on_point():
     assert out["stack_on"] == {"reach_unresolved": 1, "first_size": [18], "end_there": 1,
                                "capacity_throughout": 1}  # fmt: skip
     assert out["floor_a_solved"] == 1 and out["static_solved"] == 2
+
+
+def test_the_seed_line_is_the_boards_line_107():
+    assert sw.ARM_FIXTURE == ((9920, 0), (9921, 1))

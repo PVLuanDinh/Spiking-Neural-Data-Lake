@@ -998,7 +998,10 @@ def a4_reading(fresh, carried, seeds):
 # ---- G10 capacity family, arm-path growth look (criteria r1, A+B Dec 6 02:42Z; REPORT ONLY) ---------------
 ARM_LABEL = "arm path, not positive control B, not engine binding"
 ARM_CELL = "a"  # `combined` cannot bind: G3's fork probe refuses its switch closures (arm_binds)
-ARM_FIXTURE = ()  # (seed, world): the board's FIXTURE line inside G3's block, filled before the run
+ARM_FIXTURE = (
+    (9920, 0),
+    (9921, 1),
+)  # SEEDS.md line 107 (board FIXTURE, owner RSI, inside G3 block)
 ARM_ARMS = ("TARGETED", "SHAM")
 ARM_WITNESS_UNITS = 4  # the signed PC-A witness: 4 units on every row (amendment 1)
 ARM_STOPS = (
