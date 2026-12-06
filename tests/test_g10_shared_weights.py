@@ -1259,11 +1259,6 @@ def test_nothing_but_consolidation_own_step_computes_with_its_reference_weights(
         ("g10_shared_weights.py", "replay_deposit"),  # the same put-back write on a fork
         ("g10_shared_weights.py", "_defer_consolidation"),  # row 2: saves and restores F's
         ("g10_shared_weights.py", "deferred"),  # reference weights around the step, no arithmetic
-        (
-            "g10_shared_weights.py",
-            "state",
-        ),  # form Z: a digest of the state around the solve occasion
-        ("g10_shared_weights.py", "step"),  # form Z (iii): saves and restores the non-F lines
     }  # _part_state, _cum_arm, _prev_writes reach it by name or via obj (checks only)
 
 
@@ -1422,128 +1417,46 @@ def test_held_margins_do_not_move_across_the_e_i_rebase_and_held_lines_stay_put(
     )
 
 
-# ---- row 2 follow-up, form Z (criteria r0, PR 28 dfbf4261) ------------------------------------
+# ---- held values recorded at the solve event (A+B fold after form Z, Dec 6) --------------------
 
 
-def _mid_sitting(cell):
-    """A learner of `cell` partway into sitting 1, deferral armed. Seed 11: not a run seed."""
-    seen = {}
-
-    def before(learner, j, _pid, _solved):
-        if j == 1:
-            seen["learner"] = learner
-            raise StopIteration
-        return {}
-
-    sw.carried_rows(11, 0, "B", cell, n=2, before_sit=sw.row2_before(11, 0, before))
-    return seen["learner"]
-
-
-def test_r2_ei_resets_e_i_and_arms_no_deferral():
-    hook = sw.row2_before(11, 0)
-    _rows, summary = sw.carried_rows(11, 0, "B", "r2.ei", n=3, before_sit=hook)
-    assert "crashed" not in summary and len(hook.state["reads"]) == 3
-    learner = hook.state["learner"]
-    assert not hasattr(learner, "_fixture_defer") and not hasattr(learner, "_fixture_commit")
-    reads = hook.state["reads"]
-    assert all(r["rebased"] for r in reads)  # the E/I reset ran before each sitting
-    assert all(r["rebase_excess"] < 0 for r in reads if r["held_items"])
+def _flip_first_item(learner, pid, form):
+    """A planted, minimal answer-changing post-solve step: raise one wrong label's weights on the
+    first item's word lines until that item's answer changes. Test-only; no cell carries it."""
+    it = pg.items(pid)[0]
+    code = text_features(pg.text(it), learner.n_in)
+    y = learner.responses.index(sw._label(pid, it, form))
+    c = next(k for k in range(len(learner.neurons)) if k != y)
+    lines = [k for k, x in enumerate(code) if x != 0]
+    while learner.route_text(pg.text(it)) == learner.responses[y]:
+        for k in lines:
+            learner.neurons[c].w[k] += 1.0
 
 
-def test_r2_none_writes_nothing_at_solve_and_ends_the_deferral():
-    learner = _mid_sitting("r2.none")
-    cons = learner.stack._cons
-    before = (
-        [list(n.w) for n in learner.neurons],
-        [sw._digest_obj(c) for c in cons._cas],
-        [list(p) if p else p for p in cons._prev],
-    )
-    report = learner._fixture_commit(sw.stream_ids("B", 0)[1])
-    after = (
-        [list(n.w) for n in learner.neurons],
-        [sw._digest_obj(c) for c in cons._cas],
-        [list(p) if p else p for p in cons._prev],
-    )
-    assert before == after and report["wrote_nothing"] and not learner._fixture_defer
-
-
-def test_r2_step_moves_only_free_lines_by_one_ordinary_consolidation_step():
-    learner = _mid_sitting("r2.step")
-    cons, free = learner.stack._cons, sorted(learner._fixture_defer)
-    assert free
-    plain = copy.deepcopy(cons)
-    vars(plain).pop("consolidate")
-    w0 = [list(n.w) for n in learner.neurons]
-    expect = [
-        plain.consolidate(li, list(w)) if plain._cas[li] is not None else list(w)
-        for li, w in enumerate(w0)
-    ]
-    other = [
-        [sw._digest_obj(c[k]) for k in range(len(c)) if k not in free] if c else None
-        for c in cons._cas
-    ]
-    prev_other = [[p[k] for k in range(len(p)) if k not in free] if p else None for p in cons._prev]
-    report = learner._fixture_commit(sw.stream_ids("B", 0)[1])
-    for li, n in enumerate(learner.neurons):
-        for k in range(len(n.w)):
-            assert n.w[k] == (expect[li][k] if k in free else w0[li][k])
-    assert other == [
-        [sw._digest_obj(c[k]) for k in range(len(c)) if k not in free] if c else None
-        for c in cons._cas
-    ]
-    assert prev_other == [
-        [p[k] for k in range(len(p)) if k not in free] if p else None for p in cons._prev
-    ]
-    assert set(report["moved_lines"]) <= set(free) and not learner._fixture_defer
-
-
-def test_the_followup_reading_follows_the_criteria():
-    full = [8] * 17
-
-    def arm(costs, lost=0, margin=-1.0, rebase=-1.0):
-        return {"costs": costs, "lost_end": lost, "worst_epoch": 0, "worst_boundary": 0,
-                "margin_breach": margin, "rebase_move": rebase, "solved": [True] * 17,
-                "pinned_net": 0.0, "step_answers_changed": 0}  # fmt: skip
-
-    def row(seed, ei=None, none=None, step=None, full_ok=True):
-        return {"seed": seed, "full": arm(full), "full_reproduces": full_ok, "checks_ok": full_ok,
-                "r2.ei": ei or arm([8] * 17), "r2.none": none or arm([8] * 17),
-                "r2.step": step or arm([8] * 17), "r2.defer": arm([8] * 17)}  # fmt: skip
-
-    cheap = arm([8] + [4] * 16)  # 4 less than FULL on every problem 1-16
-    r = sw.followup_reading([row(7, ei=cheap), row(8900, ei=cheap)])
-    assert r["labels"]["r2.ei"] == "LOWERS COST ON FIXTURES"
-    assert r["labels"]["r2.none"] == "NO COST GAIN SHOWN" and not r["row2_line_closes"]
-    r = sw.followup_reading([row(7, ei=cheap), row(8900)])  # one seed only
-    assert r["labels"]["r2.ei"] == "NO COST GAIN SHOWN" and r["row2_line_closes"]
-    r = sw.followup_reading([row(7, ei=arm([8] + [5] * 16)), row(8900, ei=arm([8] + [5] * 16))])
-    assert r["labels"]["r2.ei"] == "NO COST GAIN SHOWN"  # 3 below: under one pass
-    lossy = arm([8] + [4] * 16, lost=1)
-    r = sw.followup_reading([row(7, step=lossy), row(8900, step=cheap)])
-    assert r["labels"]["r2.step"] == "HARMS RETENTION"
-    r = sw.followup_reading([row(7, none=arm([8] * 17, margin=1.0)), row(8900)])
-    assert r["labels"]["r2.none"] == "HARMS RETENTION"
-    r = sw.followup_reading(
-        [row(7, step=dict(cheap, step_answers_changed=1)), row(8900, step=cheap)]
-    )
-    assert r["labels"]["r2.step"] == "HARMS RETENTION"
-    assert sw.followup_reading([row(7, full_ok=False), row(8900)])["label"] == "REFUSED"
-
-
-def test_r2_defer_arms_the_deferral_with_no_e_i_reset():
+def test_held_values_taken_at_solve_let_the_margin_bar_alone_catch_a_planted_post_solve_step():
+    pids = sw.stream_ids("B", 0)
     hook = sw.row2_before(11, 0, rebase=False)
-    _rows, summary = sw.carried_rows(11, 0, "B", "r2.defer", n=3, before_sit=hook)
-    assert "crashed" not in summary and len(hook.state["reads"]) == 3
-    learner = hook.state["learner"]
-    assert not any(r["rebased"] for r in hook.state["reads"])
-    assert len(learner._fixture_seen) == 3 and learner._fixture_commits  # armed every sitting
-    assert all(c["weights_same"] and c["answers_same"] for c in learner._fixture_commits)
-    assert sw._arm_rebases("r2.defer") is False and sw._arm_rebases("r2.ei") is True
+
+    def planted(learner, i, pid, phase):
+        hook.at_solve(learner, i, pid, phase)
+        if phase == "solve" and i == 0:  # after the solve record, before hold: the post-solve step
+            _flip_first_item(learner, pid, sw.A4_FORMS[0])  # first problem: no other held item
+
+    _rows, summary = sw.carried_rows(
+        11, 0, "B", "combined", forms=sw.A4_FORMS[:4], before_sit=hook, at_solve=planted
+    )
+    assert "crashed" not in summary
+    st = hook.state
+    assert (pids[0], 0) in st["held_at"] and (pids[0], 0) in st["answers_at_solve"]
+    later = [r for r in st["reads"] if r["position"] > 0]
+    assert later and max(r["margin_excess"] for r in later) > 0  # the margin bar, on its own
+    (changed,) = st["hold_changed"]  # the answers-at-solve vs answers-at-hold check, too
+    assert changed["position"] == 0 and changed["id"] == pids[0] and 0 in changed["items"]
 
 
-def test_r2_step_reports_whether_the_step_lands_before_the_held_snapshot():
+def test_without_a_post_solve_step_answers_at_hold_equal_answers_at_solve():
     hook = sw.row2_before(11, 0)
-    sw.carried_rows(11, 0, "B", "r2.step", n=3, before_sit=hook)
-    learner = hook.state["learner"]
-    side = sw.step_vs_snapshot(learner)
-    assert side in ("before", "after", "no step moved a weight")
+    sw.carried_rows(11, 0, "B", "row2", n=4, before_sit=hook, at_solve=hook.at_solve)
+    st = hook.state
+    assert st["answers_at_solve"] and st["hold_changed"] == []
+    assert all(r["margin_excess"] < 0 for r in st["reads"] if r["held_items"])
