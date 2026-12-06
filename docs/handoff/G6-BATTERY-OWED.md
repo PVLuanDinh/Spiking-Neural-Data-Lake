@@ -75,6 +75,16 @@ not the battery.
   seeds) and a re-read, or a recorded decision by both reviewers to leave it. The builder proposes the
   difficulty line once the landing head is pinned.
 
+- RULING X (2026-12-06, reviewers A+B; binding note in g6-sleep-durable-memory.md, same date). PR 24 now
+  merges PR 23 at b79cb56f (needs H's posed_problem). Built: joint_mask_search's judged reads
+  (validation + future) and g6_posed_binding's staged reads are read_v 2 cold reads; teach stays
+  carried; G3's door-census pin for joint_mask_search removed (4 -> 0) on this branch. G6 posed binding
+  ported to the merged actor API (PosedActor needs reservoir_of; port weights set in place; bind now
+  refuses non-production arms, so the arm test uses RSTDP_D). Passing: the 14 G6/GAP7 mask-search test
+  files in both passes, the door censuses, gradient-claim gate. OWED / RED on the merge only: dormancy
+  gate calls PR 23's `column_batch` EXEMPT row stale (green on b79cb56f alone and on PR 24 alone): a
+  compose interaction between PR 23 and PR 26/PR 24, the row is G3's to retire or keep; not touched here.
+
 ## After the stacks are composed (coordinator's merge map, ENGINE-BATTERY-OWED.md section 2i)
 
 PR 24 touches none of the heavy-overlap files (brain.py, neurogenesis_engine, interaction_learning, binlog,

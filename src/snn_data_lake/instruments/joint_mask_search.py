@@ -244,13 +244,12 @@ class SolvedMaskProblem:
 
         return run
 
-    def _effect(self, actor, op, turns, bits):
-        """One transient (unjournaled) teach/read effect under the mask; one call is one event."""
+    def _pose(self, actor, turns, bits):
+        """The pose fields of one transient (unjournaled) effect under the mask (no "op")."""
         by_id = {u.unit_id: bit for u, bit in zip(actor.units, bits, strict=True)}
         rows = [] if actor.port is None else actor.port.rows
         self._events += 1
-        value = {
-            "op": op,
+        return {
             "problem_id": self.adapter.problem.id,
             "turns": [[t.text, t.role, t.label] for t in turns],
             "shifted_label": None,
@@ -258,7 +257,19 @@ class SolvedMaskProblem:
             "return_mask": [bool(by_id[r["target"]]) for r in rows],
             "return_neutered": False,
         }
-        return actor._effect(value, event_id=f"g6.carrier:{self._events}")
+
+    def _teach(self, actor, turns, bits):
+        """One masked teach: carried by design (return arrivals continue into the next episode)."""
+        pose = self._pose(actor, turns, bits)
+        return actor._effect({"op": "teach", **pose}, event_id=f"g6.carrier:{self._events}")
+
+    def _judged_read(self, actor, turns, bits):
+        """One masked JUDGED read (validation chooses the mask; future judges it): a COLD read,
+        read_v 2 (ruling H, A+B 2026-12-06; ruling X, G6 binding note 2026-12-06)."""
+        pose = self._pose(actor, turns, bits)
+        return actor._effect(
+            {"op": "read", "read_v": 2, **pose}, event_id=f"g6.carrier:{self._events}"
+        )
 
     def _old_tasks(self):
         """Every OLD task whose A14 sets this search guards (the binding's own frozen keys)."""
@@ -299,12 +310,12 @@ class SolvedMaskProblem:
                 self._masked(actor, bits)
                 for epoch in binding["schedule"]:
                     for episode in epoch:
-                        self._effect(actor, "teach", episode, bits)
+                        self._teach(actor, episode, bits)
                 reads = tp.read_split(
                     self.adapter.problem,
                     self.adapter.seed,
                     "validation",
-                    lambda turns: self._effect(actor, "read", turns, bits),
+                    lambda turns: self._judged_read(actor, turns, bits),
                 )
                 solved = tp.solved(self.adapter.problem, self.adapter.seed, "validation", reads)
                 kept = all(
@@ -345,7 +356,7 @@ class SolvedMaskProblem:
                     self.adapter.problem,
                     self.adapter.seed,
                     "future",
-                    lambda turns: self._effect(actor, "read", turns, bits),
+                    lambda turns: self._judged_read(actor, turns, bits),
                 )
                 future_ok = tp.solved(self.adapter.problem, self.adapter.seed, "future", reads)
             finally:

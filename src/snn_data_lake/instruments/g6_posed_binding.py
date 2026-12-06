@@ -81,9 +81,11 @@ def carrier(actors):
 
 
 def _read(actor, turns, n):
+    """A judged read on a staged copy: COLD, read_v 2 (ruling H; ruling X, G6 binding note 2026-12-06)."""
     return actor._effect(
         {
             "op": "read",
+            "read_v": 2,
             "problem_id": actor.factory["problem_id"],
             "turns": [[t.text, t.role, None] for t in turns],
             "shifted_label": None,
@@ -113,6 +115,8 @@ class PosedReader:
         )
         self.problem_id, self.birth_records = problem_id, birth_records
         self._saved = {pid: a.state_dict() for pid, a in sorted(actors.items())}
+        # F32: each staged copy forks the SAME reservoir the brain's actor reads (never the live pool)
+        self._reservoir_of = {pid: a.reader.reservoir_of for pid, a in actors.items()}
         self.base = carrier(actors)
         self._events = 0
         self.refits = 0
@@ -128,7 +132,9 @@ class PosedReader:
         """One actor restored from its frozen state with the mask imposed; returns (actor, eligible)."""
         from snn_data_lake.readout.posed_problem import PosedActor, units_from_rows
 
-        staged = PosedActor.restore(copy.deepcopy(self._saved[pid]), self.birth_records)
+        staged = PosedActor.restore(
+            copy.deepcopy(self._saved[pid]), self.birth_records, self._reservoir_of[pid]
+        )
         col = {r["unit_id"]: j for j, r in enumerate(masked["units"])}
         mine = [u.unit_id for u in staged.units]
         rows = [copy.deepcopy(masked["units"][col[u]]) for u in mine]
@@ -146,7 +152,7 @@ class PosedReader:
             f"{pid}: the masked carrier's attachments are not the port's rows",
         )
         off = {tuple(k) for k in masked["masked_returns"]}
-        port.weights = [float(a["weight"]) for a in atts]
+        port.weights[:] = [float(a["weight"]) for a in atts]  # in place: the learned half (step 2a)
         return staged, [k not in off for k in keys]
 
     def refit(self, masked, teach_epochs):

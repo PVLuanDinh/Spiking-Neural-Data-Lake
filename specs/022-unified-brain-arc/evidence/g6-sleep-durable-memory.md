@@ -1136,3 +1136,34 @@ never merely because a seed run failed to make the red fire. Static constructibi
 
 This amendment is documentation, not a scientific pass or an integrated engine completion. It preserves the
 surviving instruments, all reachable reds, historical measurements and owner-drawn sleep/save obligations.
+
+## DATED PRE-DATA BINDING NOTE 2026-12-06 (ruling X: the mask search's judged reads are COLD; no deciding data read)
+
+Ruling H (reviewers A and B, PR 48, merged into PR 23 at b79cb56f) makes every judged read on a posed
+problem a COLD read: the return port's arrivals are cleared for the read and restored after, and the
+read carries `"read_v": 2`. Ruling X (reviewers A and B, relayed 2026-12-06 04:02Z) applies it to this
+instrument: `instruments/joint_mask_search.py`'s `SolvedMaskProblem` sent its masked reads to
+`PosedActor._effect` without `read_v`, so they ran with the pre-H carried semantics outside the live door.
+
+- **Binding from this note on:** `SolvedMaskProblem.evaluate`'s validation reads (they choose the mask,
+  A3) and `SolvedMaskProblem.judge`'s future reads (the frozen winner's one judgment, A14) are cold
+  reads, `read_v` 2 (`_judged_read`). Masked teach events stay CARRIED by design (`_teach`): return
+  arrivals continue from one taught episode into the next, as on the live path. The search's
+  selection rule, budget (A13), retention reads and judgment order are unchanged.
+- The same applies to G6's own posed binding (`instruments/g6_posed_binding.py::_read`, the masked
+  validation and old-task reads on STAGED copies, a PR 24 module): read_v 2, cold. Its one teach call
+  (`PosedReader.refit`, the per-mask teaching pass) stays carried.
+- Each door call now passes a dict literal that names its op, so G3's door census
+  (`tests/test_g9_posed_actor.py`, `_DOOR_FLAGS_KNOWN`) finds 0 flags in this file where it pinned 4
+  (the 4 were the carrier's one `actor._effect(value, ...)` and its three `self._effect(...)` callers,
+  the teach call included).
+- **Recorded results through the old reads: none.** Searched every tracked record on this branch and on
+  PR 23 at b79cb56f (specs/**, docs/**, tools/**): no GAP7 or G6 run of `SolvedMaskProblem` on a brain
+  is recorded. Its only uses are tests on constructed fixtures (tests/test_joint_mask_search.py,
+  test_g9live_*, test_fcc_e2b_pieces, test_g9_growth_adapter, test_g9_retention_sets,
+  test_canonical_adapter_ready). G6 part (b) has no deciding run (no solved posed population exists),
+  and part (a)'s dev reads use `sleep_pruner_census`, which makes no posed read. So nothing is
+  re-labelled "validation reads carried, pre-H", and reviewer B's one replay has no recorded result to
+  replay. If a recorded result is found later, it keeps that label and gets the replay then.
+- Stacking: needs H's `posed_problem` (`read_v` is refused before it), so PR 24's branch merges PR 23
+  at b79cb56f. Disclosed on the PR.

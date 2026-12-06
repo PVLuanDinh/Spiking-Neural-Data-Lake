@@ -1795,10 +1795,9 @@ def _door_flags(tree, owner):
 
 #: Door calls outside the owners that pass no dict literal, on the merge of PR 48 a5d75483 into
 #: PR 23. Pinned by EXACT equality (a new site fails, a fixed site fails until removed here), routed
-#: to their owners, NOT accepted: joint_mask_search sends pre-H reads (no read_v) straight to
-#: actor._effect, so they run with carried semantics; replay_hydration passes a "bind" variable.
+#: to their owners, NOT accepted: replay_hydration passes a "bind" variable. (joint_mask_search's 4
+#: were fixed under ruling X, 2026-12-06: its judged reads are read_v 2 literals, teach a literal.)
 _DOOR_FLAGS_KNOWN = {
-    ("instruments/joint_mask_search.py", "_effect: argument is not a dict literal"): 4,
     ("instruments/replay_hydration.py", "_g9_apply_source: argument is not a dict literal"): 1,
 }
 

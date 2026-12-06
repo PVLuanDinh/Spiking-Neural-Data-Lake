@@ -70,7 +70,12 @@ def registry(tmp_path, monkeypatch):
     ledger = Ledger(tmp_path / "lake.bin", BudgetValues(52, None))
     f1, f2 = _factory(ledger, "ii.xor", [0, 1]), _factory(ledger, "ii.twin", [2, 3])
     births = ledger.birth_records()
-    actors = {"ii.xor": PosedActor(f1, births), "ii.twin": PosedActor(f2, births)}
+    from snn_data_lake.engine.brain import make_reservoir
+
+    pool = make_reservoir(12101)  # the brain's own factory; staged reads fork it (F32)
+    actors = {
+        pid: PosedActor(f, births, lambda: pool) for pid, f in (("ii.xor", f1), ("ii.twin", f2))
+    }
     return actors, births, ledger
 
 
@@ -98,7 +103,11 @@ def test_only_the_brains_own_rule_arm_is_bound(registry, tmp_path):
     from snn_data_lake.readout.posed_problem import PosedActor
 
     actors, births, ledger = registry
-    other = PosedActor(_factory(ledger, "aii", [4], arm="RSTDP_BYPASS"), ledger.birth_records())
+    other = PosedActor(
+        _factory(ledger, "aii", [4], arm="RSTDP_D"),  # production, not the brain's own rule
+        ledger.birth_records(),
+        actors["ii.xor"].reader.reservoir_of,
+    )
     with pytest.raises(g.MaskRefused, match="RSTDP_BRAIN arm only"):
         pb.PosedReader({**actors, "aii": other}, "aii", ledger.birth_records())
 
