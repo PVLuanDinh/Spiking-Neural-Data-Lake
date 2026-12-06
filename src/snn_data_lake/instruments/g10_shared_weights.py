@@ -995,6 +995,274 @@ def a4_reading(fresh, carried, seeds):
     return out
 
 
+# ---- G10 capacity family, arm-path growth look (criteria r1, A+B Dec 6 02:42Z; REPORT ONLY) ---------------
+ARM_LABEL = "arm path, not positive control B, not engine binding"
+ARM_CELL = "a"  # `combined` cannot bind: G3's fork probe refuses its switch closures (arm_binds)
+ARM_FIXTURE = ()  # (seed, world): the board's FIXTURE line inside G3's block, filled before the run
+ARM_ARMS = ("TARGETED", "SHAM")
+ARM_WITNESS_UNITS = 4  # the signed PC-A witness: 4 units on every row (amendment 1)
+ARM_STOPS = (
+    "solved",
+    "A_MAX idle, terminal",
+    "budget spent",
+    "paused before growth (source dry or early stop)",
+    "data",
+    "other",
+)
+ARM_REFUSED = "REFUSED (instrument cannot read units on stack-ON; carried certificate owed)"
+
+
+def arm_binds(cell):
+    """True when G3's trial fork accepts the testbed learner of `cell`, else the probe's refusal text."""
+    from snn_data_lake.instruments import growth_campaign as gc
+
+    try:
+        gc.TrialFork(
+            build(11, cell)
+        ).probe()  # seed 11: the binding is a property of the cell, not a seed
+    except ValueError as why:
+        return str(why)
+    return True
+
+
+def arm_reading(state, admitted, kinds):
+    """The row's reading: B's stack-ON rule first, then the source rule; otherwise the loop's state."""
+    if state == "UNRESOLVED" and admitted > 0:
+        return ARM_REFUSED
+    if state == "UNSOLVED" and kinds and all(k == "CAPACITY" for k in kinds):
+        return "UNSOLVED: source did not find a separating set"
+    return state
+
+
+def _arm_recorder():
+    from snn_data_lake.instruments import growth_campaign as gc
+
+    class ArmRecorder(gc.ArmLearner):
+        """ArmLearner as built, recording the lift witness's size (its non-zero multipliers) per diagnosis."""
+
+        def diagnose(self):
+            kind = super().diagnose()
+            w = self.last_diagnosis.witness
+            self.readings[-1]["lift_witness"] = (
+                None if w is None else sum(1 for v in w.lam.values() if v != 0)
+            )
+            return kind
+
+    return ArmRecorder
+
+
+def _stop_reason(state, kinds, rec, batch):
+    from snn_data_lake.growth.growth_loop import GROWTH_KINDS
+
+    if state == "SOLVED":
+        return "solved"
+    if state in ("UNRESOLVED", "LEARNING_RULE_DEFICIT"):
+        return "A_MAX idle, terminal"
+    if state == "CONTRADICTORY":
+        return "data"
+    if state == "UNSOLVED" and kinds and kinds[-1] in GROWTH_KINDS:
+        if batch and rec.spend_units + batch > rec.budget:
+            return "budget spent"
+        return "paused before growth (source dry or early stop)"
+    return "other"
+
+
+def arm_run(seed, pid, arm_name, *, block=None, epochs=None):
+    """One (seed, id, arm) of G3's loop as built, through ArmLearner, on a fresh cell-`a` learner from zero
+    units, with every value at G3's registered value. `block`/`epochs` exist for the seed-11 reds only."""
+    import tempfile
+
+    from snn_data_lake.growth.growth_loop import BudgetValues, Ledger, make_admission
+    from snn_data_lake.growth.placement import DENSITY_FIXTURE_PER_MM2
+    from snn_data_lake.instruments import capacity_family as cf
+    from snn_data_lake.instruments import growth_campaign as gc
+
+    family, world, _ = cf.parse(pid)
+    block = gc.BLOCK if block is None else block
+    learner = build(seed, ARM_CELL)
+    arm = _arm_recorder()(
+        learner, pg.resolve(pid), seed, hold_outputs=arm_name == "SHAM", allowed_block=block
+    )
+    admission = make_admission(
+        site=(0.5 / 14, 1.5 / 4),  # G3's own test values
+        centre_um=(0.0, 0.0),
+        density_per_mm2=DENSITY_FIXTURE_PER_MM2,
+        seed=seed,
+        allowed_block=block,
+    )
+    with tempfile.TemporaryDirectory() as home:
+        ledger = Ledger(
+            pathlib.Path(home) / "lake.bin", BudgetValues(first=tp.FIRST_BUDGET, beta=None)
+        )
+        out = gc.run_arm(
+            arm_name,
+            arm,
+            ledger,
+            admission=admission,
+            epochs=gc.EPOCHS if epochs is None else epochs,
+        )
+        rec = ledger.ledger(pid)
+    readings = [
+        {"kind": r["kind"], "size": r["size"], "lift_witness": r.get("lift_witness"),
+         "why": (r.get("log") or {}).get("why")}
+        for r in arm.readings
+    ]  # fmt: skip
+    kinds = [r["kind"] for r in readings]
+    sizes = sorted({r["size"] for r in readings} | {a["size"] for a in arm.attempts})
+    steps = [b - a for a, b in itertools.pairwise(sizes) if b > a]
+    batch = steps[0] if steps else None
+    after = []  # the first diagnosis after each admission: does the lift witness survive it?
+    for size in sizes[1:]:
+        first = next((r for r in readings if r["size"] == size), None)
+        after.append(None if first is None else {"size": size, "kind": first["kind"],
+                                                 "lift_witness": first["lift_witness"]})  # fmt: skip
+    units = arm.segment
+    its = cf.items(pid)
+    others = [t for o in pg.all_ids(family, world) if o != pid for t, _ in cf.items(o)] + [""]
+    reader = arm.learner
+    codes = {
+        t: list(reader.encode(text_features(t, reader.n_in)))
+        for t in [*(x for x, _ in its), *others]
+    }
+    rows = []
+    for u in units:
+        fires = [i for i, (t, _) in enumerate(its) if latency(u, codes[t], reader.tau) is not None]
+        silent = all(latency(u, codes[t], reader.tau) is None for t in others)
+        rows.append({"unit_id": u.unit_id, "fires_on": fires, "selective": silent})
+    fired = [set(r["fires_on"]) for r in rows]
+    kstar = cf.smallest_k_id(pid)["restricted"]
+    cover = any(all(set(s) in fired for s in combo) for combo in kstar["sets"])
+    counts = collections.Counter(
+        "0" if not r["fires_on"] else "1" if len(r["fires_on"]) == 1 else "2+" for r in rows
+    )
+    return {
+        "arm": arm_name,
+        "label": ARM_LABEL,
+        "cell": "a, unprotected",
+        "state": out["state"],
+        "reading": arm_reading(out["state"], len(units), kinds),
+        "solved": out["solved"],
+        "future_solved": out["future_solved"],
+        "admitted": len(units),
+        "admissions": len(sizes) - 1,
+        "batch": batch,
+        "readings": readings,
+        "attempts": [dict(a) for a in arm.attempts],
+        "witness_after_admission": after,
+        "units": rows,
+        "distinct_sets": len({tuple(r["fires_on"]) for r in rows}),
+        "fire_counts": {k: counts.get(k, 0) for k in ("0", "1", "2+")},
+        "selective_units": sum(
+            r["selective"] for r in rows
+        ),  # a unit firing on no item counts here
+        "selective_firing_units": sum(r["selective"] and bool(r["fires_on"]) for r in rows),
+        "kstar_restricted": kstar["k"],
+        "kstar_cover": cover,
+        "stop_reason": _stop_reason(out["state"], kinds, rec, batch),
+        "over_growth": max(0, len(units) - ARM_WITNESS_UNITS),
+        "ledger": {
+            "budget": rec.budget,
+            "spend_units": rec.spend_units,
+            "history": list(rec.history),
+        },
+    }
+
+
+def arm_look_rows(seed, world, pids=None):
+    """Every served id of both families in the world, in index order: FLOOR-a, static PC-A (A0) on cell `a`,
+    then TARGETED and SHAM. Report only: a FLOOR-a solve is reported, never a fault."""
+    from snn_data_lake.readout import problem_generator as rpg
+
+    rows = []
+    for family in rpg.CAPACITY:
+        for pid in pids or pg.all_ids(family, world):
+            if pids and not pid.startswith(f"gen.{family}."):
+                continue
+            static = _why_arm(seed, pid, True, None, margin=A4_MARGIN, cell=ARM_CELL)
+            row = {
+                "seed": seed, "world": world, "family": family, "id": pid,
+                "label": ARM_LABEL, "cell": "a, unprotected",
+                "floor_a": floor_row(seed, pid, cell=ARM_CELL),
+                "static": {"solved": static["solved"], "wrong": static["wrong"],
+                           "units": static["units"]},
+            }  # fmt: skip
+            for name in ARM_ARMS:
+                try:
+                    row[name] = arm_run(seed, pid, name)
+                except (
+                    Exception
+                ) as fault:  # any loop exception: an INSTRUMENT FAULT row, the run stops
+                    rows.append(dict(row, stopped="INSTRUMENT FAULT", fault=repr(fault)[:400]))
+                    return rows
+            rows.append(row)
+    return rows
+
+
+def arm_look_reading(rows):
+    """Per family: each arm's reading counts and admitted sizes, A's stack-ON counts (TARGETED), FLOOR-a and
+    static solves, selectivity and k*-cover counts. Report only."""
+    out = {}
+    for family in sorted({r["family"] for r in rows}):
+        fam = [r for r in rows if r["family"] == family and "stopped" not in r]
+        entry = {
+            "label": ARM_LABEL,
+            "cell": "a, unprotected",
+            "ids": len(fam),
+            "floor_a_solved": sum(bool(r["floor_a"]["floor_solved"]) for r in fam),
+            "static_solved": sum(bool(r["static"]["solved"]) for r in fam),
+        }
+        for name in ARM_ARMS:
+            runs = [r[name] for r in fam]
+            entry[name] = {
+                "readings": dict(collections.Counter(a["reading"] for a in runs)),
+                "admitted": dict(collections.Counter(str(a["admitted"]) for a in runs)),
+                "over_growth_runs": sum(a["over_growth"] > 0 for a in runs),
+                "kstar_cover": sum(bool(a["kstar_cover"]) for a in runs),
+                "selective_units": sum(a.get("selective_units", 0) for a in runs),
+                "selective_firing_units": sum(a.get("selective_firing_units", 0) for a in runs),
+                "units": sum(a["admitted"] for a in runs),
+            }
+        reach, first, end, flat = 0, [], 0, 0
+        for r in fam:
+            a = r["TARGETED"]
+            grown = [x for x in a["readings"] if x["size"] > 0]
+            hit = next((x for x in grown if x["kind"] == "UNRESOLVED"), None)
+            if hit is not None:
+                reach += 1
+                first.append(hit["size"])
+                end += a["state"] == "UNRESOLVED"
+            elif grown and all(x["kind"] == "CAPACITY" for x in a["readings"]):
+                flat += 1
+        entry["stack_on"] = {"reach_unresolved": reach, "first_size": first, "end_there": end,
+                             "capacity_throughout": flat}  # fmt: skip
+        out[family] = entry
+    stopped = [r for r in rows if "stopped" in r]
+    if stopped:
+        out["stopped"] = [{"id": r["id"], "fault": r.get("fault")} for r in stopped]
+    return out
+
+
+def run_arm_look(out, seed, world):
+    """The look's command: board FIXTURE seeds inside G3's block only, its own rows file, run once."""
+    from snn_data_lake.instruments import growth_campaign as gc
+
+    if not ARM_FIXTURE:
+        raise ValueError("the board's FIXTURE seed line is not filled: nothing runs")
+    lo, hi = gc.BLOCK
+    if not lo <= seed < hi:
+        raise ValueError(f"seed {seed} is outside G3's block {lo}-{hi - 1}")
+    if (seed, world) not in ARM_FIXTURE:
+        raise ValueError(f"({seed}, w{world}) is not one of the look's fixture pairs {ARM_FIXTURE}")
+    if "g10-capacity-arm-path-look/" not in str(out):
+        raise ValueError("the look writes its own rows file only")
+    done = _load(out) if pathlib.Path(out).exists() else []
+    if any(r.get("stopped") == "INSTRUMENT FAULT" for r in done):
+        raise ValueError(f"{out} holds an INSTRUMENT FAULT row: the run is stopped")
+    if any((r["seed"], r["world"]) == (seed, world) for r in done):
+        raise ValueError(f"({seed}, w{world}) is already in {out}: never re-run")
+    _append(out, arm_look_rows(seed, world))
+
+
 # ---- the command line -------------------------------------------------------------------------------
 
 
@@ -2772,12 +3040,12 @@ def pca_solved(problem, seed, reads):
     return tp.solved(problem, seed, "validation", reads)
 
 
-def floor_row(seed, pid):
+def floor_row(seed, pid, cell=BF_CELL):
     """FLOOR: a fresh learner taught the cap problem with no growth, up to the cap; solved = the scorer's
     rule (stable run and the future read), as every testbed sitting."""
     from snn_data_lake.instruments import taught_campaign as tc
 
-    problem, learner, last = pg.resolve(pid), build(seed, BF_CELL), {}
+    problem, learner, last = pg.resolve(pid), build(seed, cell), {}
 
     def keep(_k, _reader, records):
         last["records"] = [[t, a] for _, t, a in records]
@@ -2971,13 +3239,13 @@ class _NoTeach(tp.Reader):
         return None
 
 
-def _why_arm(seed, pid, full, teach, margin=None):
+def _why_arm(seed, pid, full, teach, margin=None, cell=BF_CELL):
     """One arm on its own fresh learner. teach: None = no pass (A0), True = learning on, False = learning off."""
     from snn_data_lake.instruments import capacity_family as cf
     from snn_data_lake.instruments import taught_campaign as tc
 
     family, world, _ = cf.parse(pid)
-    problem, learner = pg.resolve(pid), build(seed, BF_CELL)
+    problem, learner = pg.resolve(pid), build(seed, cell)
     its = cf.items(pid)
     others = [t for o in pg.all_ids(family, world) if o != pid for t, _ in cf.items(o)]
     fresh = {t: item_margin(learner, t, y) for t, y in its}
@@ -3228,6 +3496,12 @@ def main(argv):
         command == "barefailsa1"
     ):  # OUT SEED WORLD: bare-fails amendment 1, its own fixture pairs only
         run_bare_fails_a1(args[0], int(args[1]), int(args[2]))
+    elif (
+        command == "armlook"
+    ):  # OUT SEED WORLD: the arm-path look (report only), board fixture pairs only
+        run_arm_look(args[0], int(args[1]), int(args[2]))
+    elif command == "readarmlook":  # ROWS
+        print(json.dumps(arm_look_reading(_load(args[0])), indent=1, sort_keys=True))
     elif command == "readbarefailsa1":  # ROWS
         print(
             json.dumps(bare_fails_reading(_load(args[0]), BF_A1_FIXTURE), indent=1, sort_keys=True)

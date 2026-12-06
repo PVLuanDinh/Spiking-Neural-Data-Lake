@@ -34,8 +34,10 @@ self-check and tests; the dormancy row expires 2026-12-31 unless the rung's gate
 Deterministic; ASCII-only prints; builds no Brain, touches no lake.
 """
 
+import collections
 import functools
 import hashlib
+import itertools
 import json
 
 from snn_data_lake.readout import problem_generator as pg
@@ -139,6 +141,87 @@ def check_witness(learner, items, units, others):
         if any(latency(u, code, scratch.tau) is not None for u in units):
             return False
     return True
+
+
+# ---- the smallest-k search (A, 2026-12-06; owed before the judged rung's pre-registration) --------------
+# Construction only: the untaught incumbent's frozen code, no learner taught, no seed read. A unit "fires on
+# S" (S a set of the problem's four items) and adds one grown key per item, in the certificate's own lift form
+# ("g", j, 1) when it fires and ("g", j, None) when silent. This SIMPLIFIES a grown unit: a real unit's
+# temporal window gives item-dependent latencies, which can only add separating power, so k* here is an upper
+# bound on what latency-varying units need. A set S is in the pool when one threshold unit can pick it out:
+# S against its complement (and against every `silent` text) is separable on the frozen lift, which bounds
+# every PSP kernel and weight setting from above (the certificate's soundness note).
+
+
+def pool_of(item_keys, silent_keys):
+    """Every non-empty S over the items that one unit can fire on while silent on the rest and on
+    `silent_keys`: separable on the lift (no Farkas witness for S against everything else)."""
+    from snn_data_lake.growth.capacity_certificate import farkas_witness
+
+    n, pool = len(item_keys), []
+    for mask in range(1, 2**n):
+        s = frozenset(i for i in range(n) if mask >> i & 1)
+        ys = [1 if i in s else 0 for i in range(n)] + [0] * len(silent_keys)
+        if farkas_witness(list(item_keys) + list(silent_keys), ys, 2) is None:
+            pool.append(s)
+    return pool
+
+
+def search_k(item_keys, ys, n_labels, pool, k_max=4):
+    """{k, sets}: the smallest k <= k_max such that some k sets of `pool`, added as grown keys, leave no
+    Farkas witness (the items become separable), with every k-combination that does; k None if none."""
+    from snn_data_lake.growth.capacity_certificate import farkas_witness
+
+    for k in range(1, k_max + 1):
+        hits = []
+        for combo in itertools.combinations(pool, k):
+            keys = [
+                tuple(item_keys[i])
+                + tuple(("g", j, 1 if i in s else None) for j, s in enumerate(combo))
+                for i in range(len(item_keys))
+            ]
+            if farkas_witness(keys, ys, n_labels) is None:
+                hits.append([sorted(s) for s in combo])
+        if hits:
+            return {"k": k, "sets": hits}
+    return {"k": None, "sets": []}
+
+
+@functools.cache
+def smallest_k_id(pid):
+    """{unrestricted, restricted}: k* for one served id, with any unit (unrestricted) and with the witness's
+    own rule (restricted: silent on every other served id of the world and on filler-only text). Restricted
+    k* is what FIXED-K and the batch size are compared against."""
+    from snn_data_lake.growth.capacity_certificate import item_ranks, lift_keys
+
+    family, world, _ = parse(pid)
+    learner, its = incumbent(), items(pid)
+    others = [t for o in pg.all_ids(family, world) if o != pid for t, _ in items(o)] + [""]
+    keys = [lift_keys(r) for r in item_ranks(learner, [t for t, _ in its])]
+    silent = [lift_keys(r) for r in item_ranks(learner, others)]
+    ys, n = [learner.responses.index(y) for _, y in its], len(learner.responses)
+    return {
+        "unrestricted": search_k(keys, ys, n, pool_of(keys, [])),
+        "restricted": search_k(keys, ys, n, pool_of(keys, silent)),
+    }
+
+
+def smallest_k_report():
+    """Per family and world: each served id's k* (both forms) and the distribution of each."""
+    out = {}
+    for family in ("cap4r", "cap4"):
+        for world in WORLDS:
+            ids = {pid: smallest_k_id(pid) for pid in pg.all_ids(family, world)}
+            out[f"{family}.w{world}"] = {
+                "ids": ids,
+                "unrestricted": dict(
+                    collections.Counter(str(v["unrestricted"]["k"]) for v in ids.values())
+                ),
+                "restricted": dict(
+                    collections.Counter(str(v["restricted"]["k"]) for v in ids.values())
+                ),
+            }
+    return out
 
 
 def check_draw(family, problems):
@@ -437,4 +520,7 @@ def self_check(worlds=WORLDS):
 if __name__ == "__main__":
     import sys
 
-    write_table() if sys.argv[1:] == ["--write-table"] else self_check()
+    if sys.argv[1:] == ["--smallest-k"]:
+        print(json.dumps(smallest_k_report(), indent=1, sort_keys=True))
+    else:
+        write_table() if sys.argv[1:] == ["--write-table"] else self_check()
