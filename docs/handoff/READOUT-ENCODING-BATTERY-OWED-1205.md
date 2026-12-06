@@ -29,6 +29,7 @@ merge. Base: landing branch claude/project-thread-1sesx2 at fae307ec (PR 18).
 | ladder build folds (second cut-off = crash, B<0.90 seed count + bar without them, child home removed), errata dated lines, new pin a30e23fe | 70f42226..this commit | tests/test_event_code.py (11 pass, ladder test extended); ruff OK | full battery |
 | ladder block result (244 seed files + markers, reading, piece logs, note) | fca738ff..this commit | ASCII check | doc gates; full battery |
 | tail row: freeze, part A criteria + dev script, part B seed line, part B runner (tail_seed, tail_reading, clopper_pearson_upper, tail_run_main; ladder_one/ladder_drive take kind), pin 4de81a48 | b7431cb5..this commit | tests/test_event_code.py (12 pass, new: Clopper-Pearson 12/13 of 400, pass / fail / no teeth / B not learned / VOID, report rung, candidate refusal); ruff OK | full battery |
+| tail part A controls, dose read, R dose read (dev, spent seeds; rows + reads), 65,536 timing lines, live-path R owed row, fix design d0 | 4de81a48..this commit | ASCII check; dev script smoke on 7300 | doc gates; full battery |
 
 ## Reds seen at the build, and whose they are
 
@@ -94,3 +95,8 @@ merge. Base: landing branch claude/project-thread-1sesx2 at fae307ec (PR 18).
 - **2026-12-06 (C and D, on the ladder's tail flag): sixth pre-adoption item, "E.S1 per-seed loss tail row".** No first
   live use at any width until it is pre-registered and read: a per-seed bound fixed first, a mechanism read on the named
   losing seeds (spent seeds as dev), and the next rung up. Draft: docs/handoff/readout-encoding/T131-TAIL-ROW-PREREG-DRAFT-1206.md.
+- **2026-12-06 (C and D, after the R dose read): owed row, "live-path R read".** R and any fixed E reader read side by
+  side, lopsided label shares included, in the live readout configuration (t_post 6, chat inputs), run on a snapshot
+  copy or a scratch home, never on the live brain or the real lake. Reason: on the fixture R collapses to the majority
+  label on lopsided B (20 of 20 seeds at share 0.75; part A result, dated line 2 result), and the fixture cannot say
+  whether the live path does the same. Expiry 2026-12-31 (read or renew by a dated line).

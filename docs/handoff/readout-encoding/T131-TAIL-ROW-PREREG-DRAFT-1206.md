@@ -141,3 +141,9 @@ cloud). Both ran at once, beside two dev control processes (4 busy cores of 4). 
 120 stays, so TAIL_BIG_N = 120 in code needs no re-pin. This is the author's reading, not a ruling; C and D decide.
 If they read it as over, shrinking the sample changes TAIL_BIG_N in code, which is a re-pin of the tail runner with its
 own build review.
+
+**Dated line, 2026-12-06 13:27Z (reviewers' ruling on the timing, as relayed by the coordinator).** Measured: 32.0 and
+31.9 minutes wall per 65,536 seed with all 4 cores busy. Relayed ruling of C and D: this is within "about 30 minutes",
+so there is no re-pin and TAIL_BIG_N stays 120; at 3 processes the big seeds add about 21 hours. Rule adopted (D's):
+once part B starts, the 65,536 sample does not change, whatever the real cost per seed. Losing position, recorded (C's):
+shrink the sample mid-run if a piece goes above 36 minutes per seed.
