@@ -278,6 +278,7 @@ of the port on a Brain, or any live use, is Luan's decision.
    served id.
 7. The PORT rows of section 3c for the read in question.
 8. The order of section 3a: screen, then both fixture halves, then judged seeds.
+9. (Amendment 2, 5c) The stack-ON carried certificate, for the judged multi-problem rung only.
 
 ## 7. Ruled in round 1, and still open
 
@@ -321,3 +322,53 @@ one, and the testbed has no cross-problem carry (removed, PR 44 86bab948). So:
 - Section 3a's order becomes: the fixture halves (3a.2), then the screen on the port, then judged seeds.
 - Section 3c's row for the screen now reads: on the port's carried GROW learner, multi-problem, so it needs the
   judged rung's PORT rows.
+
+## Dated amendment 2 (2026-12-06, A+B, relayed 01:33Z and 01:36Z): exact check, population, smallest k, NOT MEASURABLE
+
+1. **Exact check replaces `judge_proof` in section 2, point 1 (both accepted).** The CAPACITY proof is
+   `capacity_certificate.check_farkas`, an exact rational check of multipliers y over the multiclass
+   constraints (item i, competitor c != y_i): y >= 0, y != 0 (sum > 0), and A^T y = 0 coordinate-wise on the
+   (label, key) one-hot lift, in `Fraction` arithmetic. Every entry of A is +1 or -1 from integer keys, so no
+   tolerance is involved. Why `judge_proof` does not apply: the system is weight-free and homogeneous (strict
+   margins, no offset), so lam.b = 0 exactly, which sits inside `judge_proof`'s boundary band (1e-9 x scale) and
+   can never be certified there. Planted red (PR 44 962023b0): the XOR id's exact multipliers, offered for the
+   same four texts under a separable labelling, are refused, the LP finds none for the separable labelling, and
+   a copy nudged by 1e-9 is refused.
+2. **Population (sections 2 and 5).** Served ids are the XOR layouts the frozen rank code provably does not
+   separate (provable as CAPACITY on the real encoder). Claims cover only that population. The refused count
+   per world is printed: cap4r 34 (w0) and 85 (w1), cap4 18 (w0) and 13 (w1), at PR 44 f2a8453e (unchanged at
+   962023b0). Selection uses encoder keys only, never a learner run, so it has no outcome bias. The self-check
+   prints refusals per world and the served vs refused code-band distribution side by side.
+   **Finding about the encoder:** the rank code adds features (it reorders background lines by which buckets
+   fire), so about 40-80% of plain XOR layouts are separable after encoding and are not capacity problems here.
+3. **Smallest k (owed, not needed before the fixture half).** The per-item count of the witness (at most 4,
+   against k = 9) is reported under the name "upper bound on the smallest k". The smallest-k search is a dated
+   owed line, due before the judged rung's pre-registration freezes.
+4. **3e on stack-ON learners.** Until a stack-ON carried certificate exists, 3e reads "transfer NOT MEASURABLE
+   on stack-ON learners: certificate UNRESOLVED with units", never 0 (both). `masked_reading` returns the label
+   "NOT MEASURABLE (stack ON)" for a carried UNRESOLVED without a proof (PR 44 962023b0, red first). Owner of
+   that certificate: G3 runners (PR 23), its own reviewed design, after G2's stack repair (owed row logged with
+   G3).
+5. **Stack-ON UNRESOLVED (DECIDED by A+B, round 2, relayed 01:37Z; both read capacity_certificate.py
+   463-490).** Code fact: `diagnose` tries the exact lift Farkas witness with the units included first; while
+   it exists the diagnosis is CAPACITY and growth continues batch after batch; only when the units remove the
+   witness does it reach `grown_separator`, which returns None on stack-ON, so UNRESOLVED; a solve during the
+   A_MAX = 3 idle attempts stands. (The builder read the same from PR 44's base: growth_loop.py GROWTH_KINDS
+   line 59, run() lines 773-788, capacity_certificate.py lines 453-455.) Ruled:
+   - (a) Positive control B: a solve after any number of batches counts.
+   - (b) A terminal UNRESOLVED after any admission on a stack-ON learner reads **"REFUSED (instrument cannot
+     read units on stack-ON; carried certificate owed)"**. It is never a learner failure, and the futility line
+     ("growth as built cannot use this family") must not fire on it. The terminal row carries the
+     certificate's reason (G3's side).
+   - (c) The stack-ON carried certificate (PR 23 owed row 8a4191ad): the owed row is enough for testbed and
+     copy work now. It is gate 9 of section 6, for the judged multi-problem rung only.
+   - (d) The port screen (amendment 1): a sitting that reads UNRESOLVED counts as not proven. If the screen
+     misses its 21 of 24 because of UNRESOLVED sittings, it reads REFUSED, not "the family returns to A+B".
+   - (e) Stated limit on every stack-ON growth result: "growth after the units remove the lift witness is
+     unmeasured on the stacked learner".
+   - (f) Transfer (a carried learner reading SEPARABLE) is unreadable on stack-ON; point 4's label stands.
+   Losing positions: A's label "NOT READ (stack-ON carried certificate owed)"; A's gate before the port screen
+   as well; A's first-batch-only reading and the claim that a carried learner reads UNRESOLVED on the first
+   diagnosis of every later problem (both withdrawn on the code).
+6. **Section 6, added gate.** 9. The stack-ON carried certificate exists and is reviewed (G3, PR 23 owed row
+   8a4191ad). Applies to the judged multi-problem rung only (5c).
