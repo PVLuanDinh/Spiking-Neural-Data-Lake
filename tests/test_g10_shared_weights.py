@@ -1672,10 +1672,34 @@ def test_direct_admission_carries_earlier_units_bit_identical_and_outputs_stay_i
 
     seen = _row3_learner_at(3, setup)
     assert seen["kept1"] and seen["carried"]
-    assert seen["frozen"] and seen["worst"] <= 1.0 + 1e-12
+    assert seen["frozen"] and seen["worst"] <= sw.HARM_TOL
 
 
 def test_direct_admission_refuses_a_learner_the_instrument_did_not_build():
     learner = tp.canonical_incumbent(11, lr=sw.RATE)
     with pytest.raises(ValueError, match="testbed instrument's own learner"):
         sw.direct_admit(learner, sw.stream_ids("B", 0)[0], (), hold_outputs=False)
+
+
+def test_row3_reading_refuses_a_clip_overshoot_past_eight_ulps_and_accepts_rounding():
+    """A+B: the observed 1.0000000000000004 (two ulps) is rounding; the tolerance is stated as
+    1 + 8 eps, so a real overshoot still fails."""
+
+    def arm(cost, worst=1.0):
+        return {"cost": cost, "lost_end": 0, "worst": 0, "hold_changed": [], "margin_floor": 1.0,
+                "report": {"active": 3}, "installed": True, "wrong": 2, "sham_outs_zero": True,
+                "units": [{"w_in_moved": False, "worst_harm_over_bound": worst}]}  # fmt: skip
+
+    def row(pos, worst=1.0):
+        return {"seed": 7, "position": pos, "arms": {
+            "FULL": arm(60), "J": arm(50), "J+X": arm(40, worst), "J+S": arm(50), "J+O": arm(45),
+            "PC1": arm(30), "PC2": arm(48)}}  # fmt: skip
+
+    carried = {"FULL": {"cost": 60}, "ei+cons.off": {"cost": 50}}
+    cum = [{"seed": 7, "position": p, "carried": carried} for p in range(24)]
+    assert sw.HARM_TOL == 1.0 + 8 * sys.float_info.epsilon
+    ok = sw.row3_reading([row(p, 1.0000000000000004) for p in range(24)], cum)
+    assert ok["label"] == sw.STREAM_OWED
+    over = [row(0, 1.0 + 16 * sys.float_info.epsilon)] + [row(p) for p in range(1, 24)]
+    r = sw.row3_reading(over, cum)
+    assert r["label"] == "REFUSED" and "clip overshoot" in str(r["why"])

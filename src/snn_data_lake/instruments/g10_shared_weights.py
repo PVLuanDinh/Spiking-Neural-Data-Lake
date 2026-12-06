@@ -2569,6 +2569,9 @@ def _row3_arm(seed, world, i, arm):
     return out
 
 
+HARM_TOL = 1.0 + 8 * sys.float_info.epsilon  # A+B: harm over bound above this is a real overshoot
+
+
 def row3_row(seed, world, i, arms=ROW3_ARMS):
     """Problem i of stream B: every arm re-runs the stream and changes the learner just before sitting i."""
     pid = stream_ids("B", world)[i]
@@ -2594,6 +2597,9 @@ def row3_reading(rows, cum_rows):
             bad.append((r["seed"], r["position"], "sham outputs moved"))
         if any(u["w_in_moved"] for k in ("J+X", "J+S") for u in a[k].get("units", [])):
             bad.append((r["seed"], r["position"], "input weights moved"))
+        if any(u.get("worst_harm_over_bound", 0.0) > HARM_TOL
+               for k in ("J+X", "J+S") for u in a[k].get("units", [])):  # fmt: skip
+            bad.append((r["seed"], r["position"], "clip overshoot past 1 + 8 eps"))
     if bad:
         return {"label": "REFUSED", "why": bad, "mechanism": ROW3_MECHANISM}
     pc1 = [r for r in rows if r["arms"]["PC1"].get("installed")
