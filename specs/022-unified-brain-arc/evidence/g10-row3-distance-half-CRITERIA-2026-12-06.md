@@ -247,3 +247,8 @@ closed). Folded:
      its red now (history at 761e97a0).
   3. The four PORT-* rows stay owed on PR 23 as rows for G10's next rung (growth with real binding), not for
      row 3.
+
+- **Dispositions RULED (A+B, Dec 6 01:10Z):** 1 KEEP `direct_admit` and its parity, same-code and refusal reds.
+  2 = X from both: the cross-problem carry and its red were REMOVED at PR 44 86bab948 (history at 761e97a0).
+  `direct_admit` now refuses a port that already holds units (one batch per port), and a red pins that. 3 The
+  PORT-* rows stay owed on PR 23. The tolerance red is accepted.

@@ -660,8 +660,8 @@ seeds, no reserve.
   3. Switching parts off helps within a sitting but did not compose over a stream (row 2, signed).
   4. One consolidation step at solve forgot things. That is the P8 harm above.
   5. Extra units under the never-forget bound did not shorten the distance. Row 3: NO SHORTENING SHOWN, not
-     blind (g10-row3-one-sitting-result-2026-12-06.md). The admitted units fired on the held items (168 of 181
-     on every one); the PC units show that a selective fix within the bound exists; learning speed is a second
+     blind (g10-row3-one-sitting-result-2026-12-06.md). The admitted units were not selective: 168 of 181 fired
+     on every held item, 11 on none, 2 on 2 of 44 (count corrected by A+B, Dec 6 01:10Z); the PC units show that a selective fix within the bound exists; learning speed is a second
      limit.
   6. The oracle (J+O, halfway to the nearest setting) costs 8-12 against J's 16-24, about fresh cost. A better
      starting point would bring cost near fresh. That is the target any future idea must approach without being

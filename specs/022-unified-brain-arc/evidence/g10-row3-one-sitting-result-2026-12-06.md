@@ -86,8 +86,10 @@ These are observations, not tested claims. The first wording ("the safety bound 
 help") is withdrawn.
 
 - **The admitted J+X units are not selective.** 168 of the 181 admitted units fire on every held item: their
-  overlap count is 4 x position, all held items at that sitting. Of the other 13, 12 overlap no held item (one
-  per seed-7 sitting except 7/11) and are never clipped. 7/11 has 2 units that overlap 2 held items. On reused
+  overlap count is 4 x position, all held items at that sitting. Of the other 13, 11 overlap no held item (seed
+  7, sittings 1-10 and 12, one each) and are never clipped. 7/11 has 2 units that overlap 2 of its 44 held
+  items (30 and 2 clips). (Count corrected from 12 to 11 by A+B, Dec 6 01:10Z.) "Not selective" (the cause)
+  and "too weak under the bound" (the consequence) do not conflict; both stand. On reused
   words a unit that fires on every held item must be held to that item's bound, so the clip has to bind.
 - **The bound is not tight in general.** The PC units fire on no held text by construction, are never clipped
   and were never refused. So a fix that stays within the bound exists on every sitting.
