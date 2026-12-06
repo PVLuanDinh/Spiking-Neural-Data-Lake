@@ -143,8 +143,39 @@ def test_the_posed_paths_terminal_row_carries_the_certificates_reason(monkeypatc
     with home.throwaway_home(), _t6b_owner() as brain:
         problem, kw = _pose_args(brain)
         g = brain.grower
-        g.pose_taught(brain, problem, **dict(kw, diagnosis=True))
+        g.pose_taught(brain, problem, **dict(kw, diagnosis=True, uncounted=True))
         rec = g.run(PID)
         assert rec.state == "UNRESOLVED" and rec.open
         (terminal,) = [r for r in g.ledger._problem_rows(PID) if r.get("op") == "state"]
         assert terminal["reason"] == why
+
+
+def test_gate10_refusal_fails_closed_and_an_uncounted_run_says_so(tmp_path):
+    """Design r1 point 1 (A+B 2026-12-06): ANY canonical-adapter run with diagnosis on is refused unless
+    marked uncounted=True; a truthy non-True mark, an absent mark and uncounted=False are all refused.
+    diagnosis=False is not touched. The uncounted pose row says so."""
+    import test_canonical_adapter_ready as car
+
+    from snn_data_lake.growth import growth_loop as gl
+    from snn_data_lake.substrate import home
+
+    adapter = car._bound_adapter()
+    args = (adapter, adapter.problem.id, gl.Ledger(tmp_path / "l.bin", gl.BudgetValues(52, 1.5)))
+    kw = dict(admission=car.ADMISSION, resolve_problem=lambda p: True)
+    for mark in ({}, {"uncounted": False}, {"uncounted": 1}, {"uncounted": "yes"}):
+        with pytest.raises(gl.LedgerError, match="GATE10_REFUSED"):
+            gl.GrowthLoop(*args, lambda n: [], 9, **kw, **mark)
+    assert gl.GrowthLoop(*args, lambda n: [], 9, diagnosis=False, **kw).uncounted is False
+    assert gl.GrowthLoop(*args, lambda n: [], 9, uncounted=True, **kw).uncounted is True
+    with home.throwaway_home(), _t6b_owner() as brain:
+        problem, kw2 = _pose_args(brain)
+        g = brain.grower
+        with pytest.raises(gl.LedgerError, match="GATE10_REFUSED"):
+            g.pose_taught(brain, problem, **dict(kw2, diagnosis=True))
+        assert PID not in brain._g9_actors and g.ledger.values is None  # before any binding
+    with home.throwaway_home(), _t6b_owner() as brain:
+        problem, kw2 = _pose_args(brain)
+        g = brain.grower
+        g.pose_taught(brain, problem, **dict(kw2, diagnosis=True, uncounted=True))
+        (pose,) = [r for r in g.ledger.events() if r.get("kind") == "taught_pose"]
+        assert pose["uncounted"] is True

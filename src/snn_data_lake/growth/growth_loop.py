@@ -614,6 +614,7 @@ class GrowthLoop:
         resolve_problem,
         after_admit=None,
         after_attempt=None,
+        uncounted=False,
     ):
         # The refusal stays an UNBOUND call: a subclass override of require_ready cannot
         # license a loop (tests/test_growth_loop.py pins it). Exactly the base gate: every
@@ -623,6 +624,16 @@ class GrowthLoop:
         # and validated adapter now passes the loop gate.
         if isinstance(learner, CanonicalGrowthAdapter):
             CanonicalGrowthAdapter.require_ready(learner)
+        # Gate 10 refusal, after the readiness gate (A+B 2026-12-06, design gate10-posed-certificate-DESIGN-1206.md section 0 /
+        # r1 point 1), FAIL-CLOSED: the canonical adapter's certificate reads the chat learner while the
+        # posed path teaches the actor's Part D learner, so no adapter run with diagnosis on is admitted
+        # unless it is explicitly marked uncounted (fixture or dev). Never a refusal of flagged runs only.
+        if isinstance(learner, CanonicalGrowthAdapter) and diagnosis and uncounted is not True:
+            raise LedgerError(
+                "GATE10_REFUSED: a canonical-adapter run with diagnosis on certifies the chat learner, "
+                "not the taught learner; only a run marked uncounted=True (fixture or dev) may run"
+            )
+        self.uncounted = uncounted is True
         self.learner, self.problem_id, self.ledger = learner, problem_id, ledger
         if isinstance(batch, bool) or not isinstance(batch, int) or batch <= 0:
             raise ValueError(f"batch must be a positive int, got {batch!r}")

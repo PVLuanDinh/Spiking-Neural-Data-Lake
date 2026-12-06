@@ -120,6 +120,7 @@ def test_the_growth_loop_accepts_a_fully_bound_canonical_adapter(tmp_path):
         9,
         admission=ADMISSION,
         resolve_problem=lambda p: True,
+        uncounted=True,  # gate 10 (2026-12-06): diagnosis on needs an uncounted mark
     )
     assert loop.learner is adapter and loop.batch == 9
 

@@ -1439,6 +1439,8 @@ class Grower:
             # A+B 2026-12-06: marks a pose made by this build (a later held pose can tell a loop
             # solve that should have written a snapshot from a solve made before this build)
             row["solve_snapshot"] = built.on_solve is not None
+            if built.uncounted:  # gate 10 (A+B 2026-12-06): an uncounted run's rows say so
+                row["uncounted"] = True
             ledger.record_event(row)
         self.posed[problem_id] = entry
         return built
@@ -1468,6 +1470,12 @@ class Grower:
                 f"the grower's ledger already holds other budget values: {ledger.values}"
             )
         self._require_open()
+        if loop.get("diagnosis", True) and loop.get("uncounted") is not True:
+            # gate 10 (A+B 2026-12-06), before the owner binding: GrowthLoop refuses it too
+            raise LedgerError(
+                "GATE10_REFUSED: a canonical-adapter run with diagnosis on certifies the chat "
+                "learner, not the taught learner; only a run marked uncounted=True may run"
+            )
         adapter = CanonicalGrowthAdapter.for_brain(
             owner, problem, factory=factory, teach_schedule=teach_schedule, projections=projections
         )
