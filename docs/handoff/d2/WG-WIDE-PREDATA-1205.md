@@ -232,3 +232,43 @@ Lines added before the block:
   consistent with its memory gain and is to be watched on real input before any live use.
 - **W2's memory (D).** Part of W2's extra MC may be self-sustained activity rather than usable memory.
 - **256-unit curve (C).** A line was added to the row (a) result on PR 34: stability was not read at 256.
+
+## 14. CONFIRMATORY RESULT (2026-12-06 ~02:15Z; board L105 49395-49501; `wg_wide_read.out`; author's label)
+
+Block complete, 107 of 107 seeds, read once with `wg_wide_read.py` at the pinned hashes. One interruption, handled
+as `wg_wide_block_interrupted/INTERRUPTED-NOTE-1206.md` records: the container restarted at 00:46Z; 49399-49402
+were re-run once (their moved `.part` files were empty); the pre-reboot files 49395-49398 were checked unchanged by
+sha256 at read. No second interruption; no crashed seed.
+
+**Outcomes (decided at look 1, n 27, bound t 7.257; 0 of 27 rate arms UNMATCHED):**
+
+| stream | w | C1 (t) | C2 (t) | outcome |
+|---|---|---|---|---|
+| rank1 | 0.8125 | +1.486 (115.9) | +1.442 (119.1) | **CLAIM** |
+| rank1 | 1.5 | +2.258 (167.2) | +2.066 (105.6) | **MORE MEMORY, NOT A USABLE POOL** |
+| multi | 0.8125 | +1.347 (51.1) | +1.345 (47.1) | **CLAIM** |
+| multi | 1.5 | +2.649 (57.4) | +2.674 (63.7) | **MORE MEMORY, NOT A USABLE POOL** |
+
+Multi is read on a pool where TUNED leaves about 0.31 of units saturated and 0.48 silent, so about four in five
+units carry little information.
+
+**Stability (frozen lines, on all 107 seeds; the look-1 prefix of 27 gives the same verdicts):**
+- **W2 = 1.5 UNUSABLE (runaway) on 107 of 107 seeds.** After the inputs stop it keeps 8-20% of units firing at
+  zero-input tick 200 after wake. It never drops below 1% in 202 of the 214 quiet reads; the rest fall below 1% only
+  at ticks 13-26.
+- W1 = 0.8125 usable on every line. It falls below 1% at ticks 3-5 (TUNED: 1-2). Saturated share 0.311 vs 0.315,
+  wake saturated 0.009 vs 0.007, wake rate x1.08.
+- No arm crosses the wake 0.10 line.
+
+**Report only, all 107 seeds:** C1/C2 means are rank1 W1 +1.497/+1.454, W2 +2.245/+2.069; multi W1 +1.299/+1.308,
+W2 +2.596/+2.621. No seed has a negative contrast. TUNED's MC is 1.035 (rank1) and 1.672 (multi).
+
+**Claim wording (author's draft, for C+D):** "At N 2,048 (n_in 64, k_in 64, k 8; fixture streams at 6,000 ticks;
+constant threshold), a pool at w 0.8125 holds more E1 memory than TUNED on rank1 and on multi, beyond what its firing
+rate explains, and passes every frozen stability line. A pool at w 1.5 holds still more memory but sustains its own
+activity after input stops (runaway on 107 of 107 seeds), so it is not a usable pool; part of its extra memory may be
+self-sustained activity."
+
+**What does not follow:** nothing about TUNED or the live brain. W1's longer tail (3-5 ticks) needs watching on
+real input before any live use. Changing TUNED is Luan's decision after the posed-problem read. The 2,560-unit point
+stays in the D3/D2 re-test campaign.
