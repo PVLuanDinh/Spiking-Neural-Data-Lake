@@ -182,11 +182,108 @@ def _fk(K, trig):
     return type(f"Fk_{trig}_{K}", (Fk,), {"K": K, "TRIG": trig})
 
 
+class Grow:
+    """Growth row g1 (dev stand-in for the join path): every REVIEW taught presentations, PER new lines are added to
+    every registered item (old and new, held-out included) and the reader widens by PER (weights 0) in the same step.
+    Stand-in 'a': line j reads 16 distinct pool lines (Random(seed + 70 + j)); its threshold is set ONCE at the review
+    that creates it, from the distinct items taught up to then, never changed (rate-matched to the mean pool-line rate
+    over those items). Stand-in 'b': lines of further pools from the same make_pool law (pools N/256 onward, in order)."""
+
+    REVIEW, PER, STAND = 1500, 32, "a"
+
+    def setup_growth(self, registry, pool_start, n_pool, seed, base_pools):
+        self.g_registry = list({id(o): (o, t) for o, t in registry}.values())  # (item list, text), deduped
+        self.g_pool = (pool_start, n_pool)
+        self.g_seed, self.g_base_pools = seed, base_pools
+        self.g_taught_ids, self.g_count, self.g_lines, self.g_log = set(), 0, 0, []
+        self.g_replay_guard = False
+        self.g_pool_cache = {}
+
+    def interact(self, stimulus, feedback, _record=True, _key=None, _event_id=None):
+        given = super().interact(stimulus, feedback, _record=_record, _key=_key, _event_id=_event_id)
+        if not hasattr(self, "g_registry"):
+            return given
+        self.g_taught_ids.add(id(stimulus))
+        self.g_count += 1
+        if self.g_count % self.REVIEW == 0:
+            self.review()
+        return given
+
+    def _line_a(self, j):
+        import random
+        ps, npl = self.g_pool
+        chosen = random.Random(self.g_seed + 70 + j).sample(range(ps, ps + npl), 16)
+        taught = [o for o, _t in self.g_registry if id(o) in self.g_taught_ids]
+        r = sum(sum(o[ps : ps + npl]) / npl for o in taught) / len(taught)
+        cnt = {id(o): sum(o[i] for i in chosen) for o, _t in self.g_registry}
+        theta = 16
+        for t in range(1, 17):
+            if sum(cnt[id(o)] >= t for o in taught) / len(taught) <= r:
+                theta = t
+                break
+        self.g_log.append({"line": j, "review": self.g_count, "theta": theta, "set_from_items": len(taught), "rate_target": r})
+        return {id(o): 1.0 if cnt[id(o)] >= theta else 0.0 for o, _t in self.g_registry}
+
+    def _line_b(self, j):
+        from snn_data_lake.engine.brain import reservoir_recording_seed
+        from snn_data_lake.instruments.g5_readout_cells import PD_POOL_CONFIG
+        from snn_data_lake.reservoir.recurrent_pool import make_pool
+        q, li = self.g_base_pools + j // 256, j % 256
+        if q not in self.g_pool_cache:
+            pool = make_pool("lsm", PD_POOL_CONFIG, reservoir_recording_seed(self.g_seed) + 1_000_000 * q, "carried", window=0)
+            self.g_pool_cache = {q: {t: rc.feats([pool], t) for t in {t for _o, t in self.g_registry}}}
+        if li == 0 or j == self.g_lines:
+            self.g_log.append({"line": j, "review": self.g_count, "pool": q})
+        return {id(o): self.g_pool_cache[q][t][li] for o, t in self.g_registry}
+
+    def _line_digest(self, j):
+        import zlib
+        col = self.g_col0 + j
+        return zlib.crc32(bytes(int(o[col]) if self.STAND == "a" else 0 for o, _t in self.g_registry)
+                          + repr([o[col] for o, _t in self.g_registry]).encode())
+
+    def review(self):
+        if not self.g_lines:
+            self.g_col0, self.g_digests = self.n_in, []
+        for j in range(self.g_lines, self.g_lines + self.PER):
+            vals = self._line_a(j) if self.STAND == "a" else self._line_b(j)
+            for o, _t in self.g_registry:
+                o.append(vals[id(o)])
+            self.g_digests.append(self._line_digest(j))
+        self.g_lines += self.PER
+        self.widen(self.PER)
+
+    def codes_stable(self):
+        """Red (C and D): an item's code on a line created at review r is identical at every later read."""
+        return all(self._line_digest(j) == d for j, d in enumerate(getattr(self, "g_digests", [])))
+
+    def growth_report(self):
+        return {"grown_lines": self.g_lines, "reviews": self.g_count // self.REVIEW, "line_log": self.g_log,
+                "codes_stable_at_end": self.codes_stable()}
+
+
+def _grow(base, stand, per=32):
+    return type(f"G_{base.__name__}_{stand}_{per}", (Grow, base), {"STAND": stand, "PER": per})
+
+
 K_FLOOR = 4  # (b): one value, set in dated line d0-2
 REPLAY_PASSES = 10  # (a): balanced draws at each task end = 10 x the distinct stored items
 CLS = {"E0": EventCodeLearner, "F1L": F1, "F1E": F1E, "F2": F2, "F2z": F2z, "Fa": Fa, "Fb": Fb,
        "FkK64": _fk(64, "count"), "FkK16": _fk(16, "count"), "FkK256": _fk(256, "count"),
        "Fk1st": _fk(64, "first"), "FkS": _fk(64, "sleep")}
+GROW = {"GEa": (EventCodeLearner, "a", 32), "GEb": (EventCodeLearner, "b", 32), "GF2a": (F2, "a", 32), "GF2b": (F2, "b", 32),
+        "GEa64": (EventCodeLearner, "a", 8), "GEb64": (EventCodeLearner, "b", 8), "GF2a64": (F2, "a", 8), "GF2b64": (F2, "b", 8)}
+CLS.update({k: _grow(*v) for k, v in GROW.items()})
+TEXTS = []  # set by main: the seed's texts, index = item index
+
+
+def grow_setup(lr, registry, pool_start, seed):
+    if isinstance(lr, Grow):
+        lr.setup_growth(registry, pool_start, N, seed, N // 256)
+
+
+def grow_report(lr):
+    return {"growth": lr.growth_report()} if isinstance(lr, Grow) else {}
 
 
 def set_phase(lr, ph):
@@ -248,7 +345,11 @@ def ladder3_data(seed, X):
         full.append(block(y, pair, t == 0) + block(y, pair, t == 1) + block(y, pair, t == 2) + x)
     c3 = [i for i in range(400, len(X)) if Y[i] == "C"][:80] + [i for i in range(400, len(X)) if Y[i] == "D"][:80]
     c3.sort()
+    LADDER3_IDX[:] = list(range(400)) + c3  # item index of every returned list, in return order (growth texts)
     return (full[:200], Y[:200]), (full[200:400], Y[200:400]), ([full[i] for i in c3], [Y[i] for i in c3]), 3 * k
+
+
+LADDER3_IDX = []
 
 
 def three(seed, X, cand, mode="three"):
@@ -260,14 +361,18 @@ def three(seed, X, cand, mode="three"):
     rj = random.Random(seed + 30)
     k = extra // 2
     rest = xb[200:]
+    txt = {id(o): TEXTS[i] for i, o in enumerate(xa + xb)} if TEXTS else {}
     lab3 = {"A": "C", "B": "D"}
     y3all = [lab3[y] for y in yb[200:]]
     pick = sorted([i for i, y in enumerate(y3all) if y == "C"][:80] + [i for i, y in enumerate(y3all) if y == "D"][:80])
     x3 = [[float(rj.random() < 0.5) for _ in range(2 * k)] + rest[i][2 * k :] for i in pick]
     y3 = [y3all[i] for i in pick]
+    if TEXTS:
+        txt.update({id(o): TEXTS[400 + i] for o, i in zip(x3, pick)})
     xb, yb = xb[:200], yb[:200]
     if mode in ("threes", "inters"):  # C' (dated line d0-3, report-only): structured, its own planted block
         (xa, ya), (xb, yb), (x3, y3), extra = ladder3_data(seed, X)
+        txt = {id(o): TEXTS[i] for i, o in zip(LADDER3_IDX, xa + xb + x3)} if TEXTS else {}
     import time
     t0 = time.time()
     ho = heldout_a(seed, Xall, extra, 600) if HO and mode in ("three", "inter") else None
@@ -275,6 +380,10 @@ def three(seed, X, cand, mode="three"):
     lr.tag = f"{cand}@{lr.n_in}"
     acc = lambda X_, Y_: sum(rc.answer(lr, x) == y for x, y in zip(X_, Y_)) / len(Y_)
     hacc = lambda: acc(*ho) if ho else None
+    if ho and TEXTS:
+        txt.update({id(o): TEXTS[600 + i] for i, o in enumerate(ho[0])})
+    if isinstance(lr, Grow):
+        grow_setup(lr, [(o, txt[id(o)]) for o in xa + xb + x3 + (ho[0] if ho else [])], extra, seed)
     if mode in ("inter", "inters"):  # D's capacity control: A, B, C/D interleaved from scratch, same items, epochs = 60
         xs, ys = xa + xb + x3, ya + yb + y3
         set_phase(lr, "mix")
@@ -283,7 +392,7 @@ def three(seed, X, cand, mode="three"):
         p3 = [rc.answer(lr, x) for x in x3]
         return {"a_acc": acc(xa, ya), "b_acc": acc(xb, yb), "t3_acc": acc(x3, y3), "t3_bal": bal(p3, y3),
                 "t3_items": len(y3), "buffer_items": getattr(lr, "buffer_items", None), "heldout_a": hacc(),
-                "wall_s": time.time() - t0, **fk_report(lr)}
+                "wall_s": time.time() - t0, **fk_report(lr), **grow_report(lr)}
     set_phase(lr, "A")
     rc.teach(lr, xa, ya, rc.LADDER_A_EPOCHS)
     task_end(lr)
@@ -310,7 +419,7 @@ def three(seed, X, cand, mode="three"):
         "t3_acc": acc(x3, y3), "t3_bal": bal(p3, y3), "t3_items": len(y3),
         "buffer_items": getattr(lr, "buffer_items", None),
         "g_new_labels_min": min(g3) if g3 else None, "g_new_labels_all_one": all(g == 1.0 for g in g3) if g3 else None,
-        "heldout_a_before_c": h1, "heldout_a_after_c": hacc(), "wall_s": time.time() - t0, **fk_report(lr),
+        "heldout_a_before_c": h1, "heldout_a_after_c": hacc(), "wall_s": time.time() - t0, **fk_report(lr), **grow_report(lr),
     }
 
 
@@ -330,18 +439,25 @@ def heldout_a(seed, X, extra, lo=400):
 
 
 def cell(seed, X, cand, data, conflict):
+    txt = {}
     if conflict == "same":  # d0-4 twin: task B = the same A texts with reversed labels (a loss forced by construction)
         (xa, ya), _b, extra = rc.ladder_data(seed, X[:400], False)
+        txt.update({id(o): TEXTS[i] for i, o in enumerate(xa)} if TEXTS else {})
         xb_n = None
         xb, yb = list(xa), [{"A": "B", "B": "A"}[y] for y in ya]  # all 200 A texts (no volume shaping on the twin)
     else:
         (xa, ya), (xb, yb), extra = rc.ladder_data(seed, X[:600] if data.startswith("vol") else X[:400], conflict)
+        if TEXTS:
+            txt.update({id(o): TEXTS[i] for i, o in enumerate(xa + xb)})
         xb, yb = shape(data, xb, yb)
     ho = heldout_a(seed, X, extra) if data == "ladderho" else heldout_a(seed, X, extra, 600) if HO else None
     import time
     t0 = time.time()
     lr = CLS[cand](["A", "B"], len(X[0]) + extra, seed=seed, **rc.CANDS["E.S1"])
     lr.tag = f"{cand}@{lr.n_in}"
+    if ho and TEXTS:
+        txt.update({id(o): TEXTS[600 + i] for i, o in enumerate(ho[0])})
+    grow_setup(lr, [(o, txt[id(o)]) for o in xa + xb + (ho[0] if ho else [])], extra, seed)
     set_phase(lr, "A")
     rc.teach(lr, xa, ya, rc.LADDER_A_EPOCHS)
     task_end(lr)
@@ -361,7 +477,7 @@ def cell(seed, X, cand, data, conflict):
         "b_acc60": acc(pb1, yb), "b_bal60": bal(pb1, yb), "b_recall60": recall(pb1, yb),
         "b_majority_answer_share": sum(p == maj for p in pb1) / len(yb),
         "b_items": len(yb), "b_label_a_share": yb.count("A") / len(yb),
-        "heldout_a_before_b": ho0, "heldout_a_after_b": ho1, "wall_s": time.time() - t0, **fk_report(lr),
+        "heldout_a_before_b": ho0, "heldout_a_after_b": ho1, "wall_s": time.time() - t0, **fk_report(lr), **grow_report(lr),
     }
 
 
@@ -372,6 +488,7 @@ def main():
     n_txt = 800 if HO else 600 if data.startswith("vol") or data in ("three", "threew", "inter", "threes", "inters", "ladderho") else 400
     ps, items = rc.pools(seed, N // 256), rc.texts(seed, n_txt)
     X = [rc.feats(ps, t) for t in items]
+    TEXTS[:] = items
     row = {"seed": seed, "cand": cand, "data": data, "n": N, "runner_sha256": rc._sha(rc.__file__), "reader_sha256": rc.READER_SHA256}
     if data in ("three", "threew", "inter", "threes", "inters"):
         row["plain"] = three(seed, X, cand, data)

@@ -150,3 +150,29 @@ the rung C author.
 
 **Cost estimate:** 2 pairings x 2 stand-ins x (ladder, dose x 3, volume x 3, three, three C', capacity x 2) = 44 cells
 x 20 seeds = 880 runs, plus 2 report cells. Widened readers read more lines, so expect about 6-8 h at 4 processes.
+
+## g1 build and seeds (2026-12-06 ~20:30Z; C and D confirmed g1 at 61f6f0c2 with conditions, relayed 19:56-19:57Z; nothing run on the block)
+
+- **Seeds:** block 50090-50109 (20 seeds), DEV, exposed, owner this thread, claimed by the coordinator on the board.
+  Nothing runs on it before C and D review this build.
+- **Both stand-ins judged, union as written (stated so nothing is picked after the read):** C and D each named the
+  other's form as the judged one, so both (a) and (b) are judged. **A pairing passes only if it passes every bar on
+  both (a) and (b), never on either one alone** (C). Noise 0.5 and the planted `threew` stay report-only.
+- **Stand-in (a) threshold rule (both):** each new line's threshold is set once, at the review that creates it, from the
+  distinct items taught up to then (never held-out or future items), and never changed afterwards. Rows record each
+  line's threshold, the review, the count of items it was set from and the rate target (`growth.line_log`).
+- **Red (both):** an item's code on a line created at review r is identical at every later read. Each line's code
+  over every registered item is digested at creation and re-checked at the end of the cell (`growth.codes_stable_at_end`
+  in every row). The red itself is t131-tail-fix/grow_red.py.txt: stable after reviews, and one flipped grown value is
+  detected. It passed on the build.
+- **Build:** `Grow` mixin in tail_fix.py.txt. Readers GEa, GEb (E.S1 + growth, stand-in a / b), GF2a, GF2b (F2 + growth);
+  w = 64 report forms GEa64, GEb64, GF2a64, GF2b64 (8 lines per review). New lines are appended in place to every item
+  the cell reads (A, B, C, held-out) and the reader widens by the same count in the same step (weights 0). Run with
+  `T131_TWIN=same T131_HELDOUT=1`.
+- **Cells (judged, per reader GEa, GEb, GF2a, GF2b):** ladder (d0-4 twin), dose 0.65 / 0.75 / 0.90, volume 200 / 300 /
+  400, three (noise C), threes (C'), inter, inters: 11 cells x 4 readers x 20 seeds = 880 runs. **Report:** w = 64
+  readers on ladder and three (160 runs); E0 and F2 on planted `threew` (40 runs).
+- **Disclosed smoke (seed 7300 only, outside every block):** GEa and GEb on the noise-C three-task cell: 22 reviews,
+  704 lines grown, codes stable. A and B kept (1.0), held-out A kept (1.0), but **task C not learned (0.0) under
+  either stand-in**. On one seed, E.S1 + growth with lines that are not task-specific behaves like E.S1 on shared lines
+  (it never learns C). The planted `threew` result (20/20) came from new lines that carried C's label signal alone.
