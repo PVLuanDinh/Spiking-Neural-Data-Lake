@@ -1,4 +1,7 @@
-# G10 rung C, selection-learning row: DRAFT r0 (2026-12-06), text only, nothing built or run
+# G10 rung C, selection-learning row: DRAFT r1 (2026-12-06), text only, nothing built or run
+
+r1 folds A+B 20:05Z (items 1-7) into r0 (PR 28 1483d74d, whose corrections, code read, S0-first order, forgetting
+split and O1 answer both confirmed).
 
 Owner goal (Luan, 19:18Z, verbatim): "So it can pick its collection of neurons, with every loop the neuron count
 grows, the brain should be able to pick the neuron sets that would help solve a new problem set, if the problem
@@ -53,34 +56,52 @@ It separates the research note's causes. Each one is decided by a rule written n
 | C. An old strong answer wins every trial | share of trials won by the label that led before the admission; out growth on the correct label when it does | that label wins more than half of the trials after the lift |
 | D. Mask freezes needed links | mask state at every deposit | any mask is set (expected none on cell `a`; if none, D is ruled out for this figure) |
 | E. Weights at a bound, or trace shorter than the delay | share of deposits clipped (sign, band); reward delay (0 in `interact`) against tau_plus | more than half of the lifting units' deposits are clipped |
-| F. "Usable" needs signs the readout cannot take (research item 0) | the certificate's lift read with outputs sign-constrained to the unit's Dale sign vs free | lift present free but absent sign-constrained in most runs |
+| F. "Usable" needs signs the readout cannot take (research item 0) | "free" = the latency look's lift read (`g10_latency_look.unit_lifts`: an exact witness on the lift keys, weight-free, so no sign enters). Constrained = the same keys with each grown unit's output restricted to its Dale sign (out >= 0 for every E unit), read by the band LP | lift present on the free read but absent on the sign-constrained read in most runs |
 
 Several causes may be supported at once. All are reported. None is credited as THE cause without its
 intervention (S1).
 
+**A and B are expected "supported" by construction (A+B fold 1).** Lifting units fire on all four items (latency
+look, 128-run read), and d is +1 on every target, so the mean term is large by design. Their rows therefore do not
+discriminate. A supported cause claims nothing until its S1 arm moves the result.
+
+**Beside S0, not after S1 (fold 2): PLANTED-TRAINED on item units.** The C1 fixture with DELTA's one-item detector
+units planted (amendment 1, D1), outputs starting at zero and learned by today's rule with the band on. If it solves
+C1 targets at 0 new units within B, cause B's S1 is off rung C's critical path (the rule already learns over item
+units; the arm-path failure is then the unit source, cause A). If it fails, B's S1 stays on the path. Runs only on
+pairs that DELTA serves (D4); if DELTA serves none, it runs on the one-part reuse fixture (r2).
+
 ## 4. Step S1: one intervention per supported cause (written now, each run only after S0 and an A+B confirm)
 
-- **B supported -> centred reward.** The deposit uses d minus the learner's own expected reward for that
-  stimulus, from a learned critic (P1: never a per-stimulus lookup table). Measure: runs where the lift is learned
-  (today 3 of 51), and the answer-bias ratio. Red: a global baseline in place of the per-stimulus one must bring
-  the bias back. Control: the critic's stimulus labels shuffled (same size, no stimulus information).
+- **B supported -> two arms, each judged alone (fold 3)** on the same 64 spent runs (paired, no new seed):
+  - **1a error-gated:** +1 on the target only when the learner's answer is wrong, plus today's -1 on the wrong
+    answer. Red: restoring the uncentred +1 on every target brings the bias back.
+  - **1b global centring:** d minus a running per-label mean of d. Red: removing the centring (d as today) brings
+    the bias back.
+  - **Adoption rule, written now:** both pass -> adopt 1a (no new state). One passes -> adopt that one. Neither ->
+    arm 2, a per-stimulus learned critic (P1: never a lookup table), which needs its own design text; its red is "a
+    global baseline in place of the per-stimulus one brings the bias back" (a red for the critic only), control =
+    shuffled critic stimulus labels.
 - **A supported -> not this row.** It is a unit-source problem: units that fire on all items carry only latency
   contrast. It goes to G3's unit-source design row with S0's numbers.
 - **C supported -> forced-answer check.** Force the correct answer's post spike for N trials. Candidate-to-correct
   outputs must grow. Red: forcing a wrong answer must not.
 - **E supported -> the band row (G3, PR 52) already owns it.**
 - **F supported -> the C1 proofs must be re-read with sign-constrained outputs** before any C1 claim.
+- **Every S1 arm (fold 4):** band ON (`out_band` plus the band-keyed stop). Same primary for all arms: runs with
+  the lift learned, out of the runs with a lift (today 3 of 51). Same red set: the arm's own red above, plus the
+  untouched rule on the same runs. Max |grown out| is reported beside every result.
 
 ## 5. Step S2: select first, grow only if needed
 
-- **Selection, in the instrument (the judge):** the certificate on the new problem with the carried units.
-  SEPARABLE in band = reuse can reach it (no growth owed); CAPACITY = must grow. This is the
-  performance-based test of the literature (DEN, MNTDP, Mendez & Eaton), made exact, and it is what the band-keyed
-  stop already reads (G3). It is not something the brain computes.
-- **Selection, in the brain (the rule under test):** grow only when the critic's expected reward for the new
-  problem stays below a bar for N trials AND its slope over those trials is below a bar (a plateau, not slowness).
-  Both bars are set on fixture seeds before any judged read.
-- **Agreement read:** the brain's grow or no-grow call against the certificate's, per problem.
+- **The brain's grow rule under test is the band-keyed stop (fold 6).** GrowthLoop runs `diagnose` inside the
+  loop (G3, stop_rule="band"): SEPARABLE in band = reuse can reach the problem, no growth; CAPACITY = grow. So the
+  certificate is not only the instrument's judge; it is the step the brain runs. (r0 said "not something the brain
+  computes": corrected.) It is the performance-based test of the literature (DEN, MNTDP, Mendez & Eaton), made exact.
+- **A critic plateau is NOT adopted here.** It is a new mechanism with P8 costs. It enters only as a scalable
+  stand-in if the LP cannot scale to the brain's size, is judged by how often its grow or no-grow call agrees with
+  the certificate's, and gets its own criteria text after S1.
+- **Agreement read (only if a stand-in is ever proposed):** its call against the certificate's, per problem.
 - **Reds:** a problem solvable only by combining existing units must not grow. A problem no existing set solves
   must grow. **A slow-but-solvable problem must not grow** (the 7x guard). Control: a random grow or no-grow call at
   the same rate (tests the decision, not the growth).
@@ -127,7 +148,7 @@ Recommendation: **one reader half, two unit sources**, adopted only after a port
 ## Sample size (P1)
 
 - Measured SD: none. S0 is a deterministic replay of 64 spent runs; it has no sampling.
-- Effect: S1's primary is runs with the lift learned; smallest effect of interest proposed as 10 of 51 runs over
-  today's 3 (to be confirmed on S0's numbers).
+- Effect: S1's primary is runs with the lift learned; smallest effect of interest PROVISIONAL at 10 of 51 runs over
+  today's 3. It is re-stated on S0's numbers, by dated line, before any S1 run (fold 7).
 - Target: set after S0; first guess the same 64 runs replayed per arm (paired, no new seed).
 - Looks: one per step. Spending: none. Futility: none. Cap: 64 runs (the spent set) for S0 and S1.
