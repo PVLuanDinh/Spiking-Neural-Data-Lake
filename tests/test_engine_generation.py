@@ -285,14 +285,33 @@ def test_red_d_the_harness_file_is_written_only_by_a_new_run(root):
     with pytest.raises(eg.EngineRefused, match="resume=True"):  # a second NEW run on the root
         _engine(root, "CARRIED")
     assert path.read_bytes() == first
-    path.write_text('{"harness_sha": "' + "1" * 64 + '"}', "utf-8")  # changed under the run
-    with _engine(root, "CARRIED", fresh_process=False, resume=True) as e:
-        with pytest.raises(eg.EngineRefused, match=r"VOID seed 9900: generation 0: .*'1{64}'"):
-            e.make_learner()
+    with pytest.raises(eg.EngineRefused, match="resume past generation 0 is not built"):
+        _engine(root, "CARRIED", resume=True)  # C+D: the root holds generation output
     path.unlink()  # removed: the resume refuses and writes nothing
     with pytest.raises(eg.EngineRefused, match="no saved harness sha"):
         _engine(root, "CARRIED", resume=True)
     assert not path.exists()
+    fresh = Path(root) / "harness-only"  # a run that recorded its harness and never booted
+    eg.CarriedLakeEngine(fresh, SEED, "AMNESIC", bind=TeachArm, B=1, G=100, teach_ticks=1)
+    (fresh / eg.HARNESS_FILE).write_text('{"harness_sha": "' + "1" * 64 + '"}', "utf-8")
+    with _engine(fresh, "CARRIED", fresh_process=False, resume=True) as e:
+        with pytest.raises(eg.EngineRefused, match=r"VOID seed 9900: generation 0: .*'1{64}'"):
+            e.make_learner()  # changed under the run: VOID at the first boot
+
+
+def test_resume_never_restarts_the_numbering_under_the_same_run(root):
+    """C+D (C): resume past generation 0 is not built, so a resume on a root holding any
+    generation's output (CARRIED or AMNESIC homes) refuses rather than numbering from 0 again."""
+    from pathlib import Path
+
+    for mode, sub in (("CARRIED", "c"), ("AMNESIC", "a")):
+        run = Path(root) / sub
+        with _engine(run, mode, fresh_process=False, wake_ticks=0, sleep_ticks=0) as e:
+            e.make_learner()
+            e.finish()
+        with pytest.raises(eg.EngineRefused, match="resume past generation 0 is not built"):
+            _engine(run, mode, resume=True)
+        assert len(e.receipts) == 1
 
 
 def test_red_d_the_examinees_void_reaches_the_parent_as_a_void(root):

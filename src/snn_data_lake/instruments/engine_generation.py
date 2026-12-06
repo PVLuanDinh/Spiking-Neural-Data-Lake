@@ -520,6 +520,13 @@ class CarriedLakeEngine:
         self._prev_home = os.environ.get("NORD_HOME")
         if resume or self._home_fixed is not None:  # C+D (a): never written fresh on a resume
             saved_harness(self.root)
+            outputs = [p.name for p in self.root.glob("carried")] + [
+                p.name for p in self.root.glob("amnesic-*")
+            ]
+            if resume and outputs:  # C+D: never restart the numbering at 0 under the same run
+                raise EngineRefused(
+                    f"resume past generation 0 is not built: {self.root} holds {sorted(outputs)}"
+                )
         else:
             from snn_data_lake.instruments.growth_campaign import harness_sha
 
