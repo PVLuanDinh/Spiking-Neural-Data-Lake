@@ -185,7 +185,11 @@ def test_a_harmless_run_passes_and_writes_the_same_rows_as_a_run_with_no_held_pr
         _pose(g, _Scripted(), held)
         g.run("p")
         return [
-            {k: v for k, v in r.items() if k not in ("t", "held", "held_assert")}
+            {
+                k: v
+                for k, v in r.items()
+                if k not in ("t", "held", "held_assert", "held_baseline_source")
+            }
             for r in g.ledger.events()
             if r.get("kind") != grower.COMMIT_KIND  # the commit rows are the only added rows
         ]

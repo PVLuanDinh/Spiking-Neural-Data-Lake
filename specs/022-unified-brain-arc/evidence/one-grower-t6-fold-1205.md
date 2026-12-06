@@ -1380,3 +1380,42 @@ second row; the posed half is the steps 6-8 thread's); the switched-off emit and
 dated P3 row beside the code (owner of the wire: steps 6-8; dated 2026-12-05, expires 2026-12-31); the
 retention driver runs one smoke run outside the block (9950, cell a, 3 epochs) before any block seed
 and stops if it raises (plan 8a (i)).
+
+## 38. The solve snapshot is the held baseline (A and B, BUILD NOW on fixtures, relay 2026-12-06 00:39Z)
+
+Finding (reviewer A, from a G10 fixture arm; read-only check on this branch, answered 00:37Z): the held baseline
+was read at the NEXT problem's pose (grower.py `pose_arm`), not at the solve, so any weight-moving step between
+a solve and the next pose would have been absorbed into the baseline. No such step runs on the G3 path today;
+nothing enforced it.
+
+Built:
+- `GrowthLoop.on_solve` (set by the grower when the learner offers `held_read` and `held_digest`): called once a
+  solve is final (after the commit, if a trial was open) and BEFORE the attempt row that makes the problem SOLVED.
+- `Grower._solve_snapshot` writes one `taught_solve_snapshot` row: `items` (the per-item read of the problem's
+  taught items), `reader` (`SOLVE_SNAPSHOT_READER`), `digest` (the learner's digest under the trial fork's codec,
+  `ArmLearner.held_digest`). The digest is taken before and after the read; a read that moved the learner raises.
+- `pose_arm(held=)`: for each held problem with a snapshot, every item right in the snapshot must read right at
+  the pose, else TaughtRefused naming the problem and the items, before any row. The snapshot IS the baseline
+  (B): the pose row's `held` holds it and every commit compares against it item by item; the read at the pose is
+  only a check. Items gained are fine. The pose row records `held_baseline_source` per held problem.
+- No snapshot for a held problem (solved before this build, or solved off the loop, e.g. by `attempt` directly
+  as the older fixtures do): today's pose read stays the baseline, marked "pose read (no solve snapshot)" in the
+  pose row. Reviewers may rule this a refusal instead.
+
+Which read (A: same h.read path as today's baseline; B: the solve's own stabilizing read). They are NOT the same
+read here: the solve's stabilizing read is the VALIDATION split's reads (`ArmLearner._validation_solved`), while
+the held baseline and every commit read the TAUGHT items (`ArmLearner.held_read`). Used: `held_read` (A's form),
+because the snapshot must be compared item by item with the pose read and the commit reads, which are over the
+taught items; validation items cannot be compared with them. Learning off, taken on the committed learner at the
+solve with no step in between (digest red). The reviewers settle it at the build sha.
+
+Reds (tests/test_g3_solve_snapshot.py, dev seed 9000): one snapshot row per solve with reader + digest equal to
+the learner's digest at the solve and items equal to the read; the snapshot is the pose row's baseline; a planted
+teach between run_arm(problem 1) and pose_arm(problem 2) that flips a held item is refused at the pose with no
+pose row; MUTATION: with the snapshot removed the same flip passes the guard (the flipped item enters the
+baseline); a snapshot read that moves the learner raises.
+
+DATED LINE (A, 2026-12-06): the extended solve row is new row content in the grower ledger; on the real lake it
+rides with Luan's yes on opening live growth, beside the legacy migration, and must NOT ship to the live path
+quietly (pose_arm still refuses the live home). The posed path's retire "before" (brain.py, retire binding
+read) is NOT in this build: a separate owner item on the posed path / port with the same rule.

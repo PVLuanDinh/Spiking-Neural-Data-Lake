@@ -645,6 +645,9 @@ class GrowthLoop:
         # the attempt row is written; False = the trial was discarded. None: no held problem named
         self.after_attempt = after_attempt
         self.before_attempt = None  # set by the grower beside after_attempt: the trial opens here
+        # set by the grower (A+B 2026-12-06 00:39Z): called once a solve is final (after the commit,
+        # if any) and BEFORE the attempt row; writes the solve snapshot of the held items
+        self.on_solve = None
         self.source_dry = False  # the source's report (or True) once it had no batch to give
         self.stop = False  # set by the grower's commit: end this run paused (amendment (i))
         self._ran = False
@@ -748,6 +751,8 @@ class GrowthLoop:
         solved = bool(self.learner.attempt(self.epochs))
         if self.after_attempt is not None and not self.after_attempt(self, self.epochs, solved):
             return False  # the trial was discarded: no attempt row (its trial row holds the epochs)
+        if solved and self.on_solve is not None:
+            self.on_solve(self)  # the first thing written at the solve, learning off
         self._mark_run()
         self.ledger.record_attempt(self.problem_id, solved, self.epochs)
         if solved:

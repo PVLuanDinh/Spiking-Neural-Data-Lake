@@ -1058,6 +1058,13 @@ HELD_ADDED_KIND = "taught_held_added"  # a re-pose that names MORE held problems
 #: amendment written before the data it would apply to.
 REFUSED_IN_A_ROW = 2
 BACKSTOP_KIND = "taught_backstop"  # the grower's own silent check fired on a unit the source passed
+#: A+B 2026-12-06 00:39Z: the per-item read of a solved problem's taught items, written at its solve
+#: (before the attempt row, learning off, no weight-moving step) with the reader and the learner digest.
+#: It IS the held baseline when the problem is later held (pose_arm): every item right in it must still
+#: read right at the pose and at every commit. NOT for the live path: this row content rides with
+#: Luan's yes on opening live growth (beside the legacy migration); it must not ship there quietly.
+SOLVE_SNAPSHOT_KIND = "taught_solve_snapshot"
+SOLVE_SNAPSHOT_READER = "held_read: taught split item by item, route_text, learning off"
 DRY_KIND = "taught_source_exhausted"  # the run ended because the source had no batch to give
 #: the birth fields of a taught unit that never change after admission (`out` learns; `active` falls on a
 #: silence or retire). `threshold` is one of them (A+B ruling 2026-12-05): no code path moves a grown unit's
@@ -1286,6 +1293,24 @@ class Grower:
         baseline = {
             pid: [bool(x) for x in h.read(learner.learner)] for pid, h in (held or {}).items()
         }
+        # A+B 2026-12-06: the solve snapshot is the baseline; the read at the pose is a check against it
+        baseline_src = {}
+        if held:
+            snaps = self._solve_snapshots()
+            for pid in held:
+                snap = snaps.get(pid)
+                if snap is None:  # solved before this build or off the loop: today's pose read
+                    baseline_src[pid] = "pose read (no solve snapshot)"
+                    continue
+                now = baseline[pid]
+                gone = [i for i, ok in enumerate(snap) if ok and not (i < len(now) and now[i])]
+                if len(now) != len(snap) or gone:
+                    raise TaughtRefused(
+                        f"problem {problem_id!r}: held problem {pid!r} lost items {gone} since its "
+                        "solve snapshot"
+                        + ("" if len(now) == len(snap) else f" (reads {len(now)} of {len(snap)})")
+                    )
+                baseline[pid], baseline_src[pid] = list(snap), "solve snapshot"
         asserted = {pid: bool(h.assert_silent) for pid, h in (held or {}).items()}
         gained = {pid: set() for pid in held or {}}
         if rows:
@@ -1374,6 +1399,8 @@ class Grower:
             after_attempt=self._guard_retention if held else None,
             **loop,
         )
+        if hasattr(learner, "held_read") and hasattr(learner, "held_digest"):
+            built.on_solve = self._solve_snapshot
         if held:
             built.before_attempt = self._open_trial
             inner = built.run
@@ -1393,6 +1420,7 @@ class Grower:
             if held:
                 row["held"] = baseline
                 row["held_assert"] = asserted  # per held problem: is the silent check in force
+                row["held_baseline_source"] = baseline_src
             ledger.record_event(row)
         self.posed[problem_id] = entry
         return built
@@ -1571,6 +1599,33 @@ class Grower:
             if len(now) != len(held["baseline"][other]) or gone:
                 lost[other] = gone
         return lost or None
+
+    def _solve_snapshot(self, loop):
+        """A+B 2026-12-06: at a solve, before the attempt row, write the per-item read of the problem's
+        taught items (the held read path, learning off) with the reader and the learner digest. The
+        digest is taken before and after the read: a read that moved the learner raises."""
+        learner = loop.learner
+        before = learner.held_digest()
+        items = [bool(x) for x in learner.held_read()]
+        if learner.held_digest() != before:
+            raise RuntimeError("the solve snapshot's read changed the learner")
+        self.ledger.record_event(
+            {
+                "kind": SOLVE_SNAPSHOT_KIND,
+                "problem_id": loop.problem_id,
+                "items": items,
+                "reader": SOLVE_SNAPSHOT_READER,
+                "digest": before,
+            }
+        )
+
+    def _solve_snapshots(self):
+        """{problem id: items} from the latest solve snapshot row of each problem on the ledger."""
+        out = {}
+        for r in self.ledger.events():
+            if r.get("kind") == SOLVE_SNAPSHOT_KIND:
+                out[r["problem_id"]] = tuple(r["items"])
+        return out
 
     def _guard_retention(self, loop, epochs, solved):
         """The COMMIT (record sections 22, 24, 32 and 34; A+B signed): called after every attempt's
