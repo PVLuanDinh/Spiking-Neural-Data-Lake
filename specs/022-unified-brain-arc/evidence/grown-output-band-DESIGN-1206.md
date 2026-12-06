@@ -344,3 +344,19 @@ switch is OFF everywhere; no seed was read.
 Reading after the fold: on c1d (labels free) the box contact is NOT binding (margin unchanged at 10 x the box and
 also down to a box of 0.1), so the +0.649 read is usable. `max_out_reached` reads the output box (1e4) on every
 fixture here: the capped certificate's separator sits on the output box, as `box_contact` already said.
+
+### 9.2 Row (ii) built (2026-12-06, A+B ruling 19:52Z)
+
+- A held label neuron (`_g9_neuron_mask` False) is held AT ITS CURRENT WEIGHT: c = 0, b_k0 = 1, every
+  other b_kj = 0 (`capacity_certificate._basis_bounds`), in `grown_separator` and
+  `stack_separating_witness`. The band LP copies the box bounds, so it inherits the pin.
+- Reds: `test_r_ii_basis_row_zero_is_the_current_weight_and_a_held_neuron_pins_to_it` (basis row 0
+  byte-equal to `neuron.w` on all 9 neurons); `test_r_ii_held_neuron_separator_weight_equals_its_current_weight_and_old_bounds_move_it`
+  (each of the 9 held in turn: separator row == current weight; at 40f83977 all 9 move).
+- Disclosed: on this fixture each neuron's basis has ONE row, so the old free b could only scale w;
+  the zero rows are checked on the bounds alone.
+- Readings that moved (every label neuron held, c1d witness 9900): box `held` SEPARABLE -> UNRESOLVED
+  ("nothing found under the bounds"); band_margin held +0.550 -> -0.204 (usable); bias20 -> -5.25
+  (not usable, fixed over band); two fixed 4.0 -> -1.356 (was -0.666). Labels free unchanged
+  (SEPARABLE, +0.649). The 7 tests planted under the old meaning are strict xfail (`ROW_II`) until
+  A+B rule a re-plant. PR 23 carries no neuron-mask refusal.

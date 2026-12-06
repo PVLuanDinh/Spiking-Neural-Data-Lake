@@ -519,6 +519,15 @@ def _older_certificate(sha="d07ff07b"):
     return mod
 
 
+ROW_II = pytest.mark.xfail(
+    strict=True,
+    reason="row (ii) (A+B 19:52Z): this fixture holds every label neuron and was planted when a "
+    "held "
+    "neuron's cascade coefficients b were free; held at its current weight the c1d witness reads "
+    "UNRESOLVED (nothing found under the bounds). Re-plant owed, A+B to rule",
+)
+
+
 FIXTURES = {
     "witness": {"held": False},
     "held": {},
@@ -527,7 +536,10 @@ FIXTURES = {
 }
 
 
-@pytest.mark.parametrize("name", sorted(FIXTURES))
+@pytest.mark.parametrize(
+    "name",
+    [pytest.param(n, marks=ROW_II) if n in ("held", "bias20") else n for n in sorted(FIXTURES)],
+)
 def test_r_bm_off_identical_flag_off_equals_the_build_before_and_flag_on_moves_no_result(name):
     """R-BM-OFF-IDENTICAL: flag off, the diagnosis (kind, log, separator) equals the certificate
     as it stood before the band (d07ff07b) byte for byte; flag on, the same plus log["band_margin"]
@@ -548,6 +560,7 @@ def test_r_bm_off_identical_flag_off_equals_the_build_before_and_flag_on_moves_n
     assert blob(on) == blob(off)
 
 
+@ROW_II
 def test_r_bm_inband_a_separator_inside_the_band_reads_positive_separable_and_usable():
     """R-BM-INBAND: held labels, the witness separates with outputs inside [0, 4.0]: positive,
     separable (accepted on the real route_text of a detached copy), usable, no label."""
@@ -564,6 +577,7 @@ def test_r_bm_inband_a_separator_inside_the_band_reads_positive_separable_and_us
     assert bm["max_out_current"] == 0.0 and "box_contact_c_binding" not in bm
 
 
+@ROW_II
 def test_r_bm_bounded_the_box_separator_needs_outputs_of_20_so_band_margin_is_negative():
     """R-BM-BOUNDED: a fixed GREET output of 20 on unit 0 must be overcome. The capped certificate
     reads SEPARABLE with box contact; band_margin reads a negative margin, separable False (and,
@@ -599,6 +613,7 @@ def test_r_bm_a_planted_binding_box_contact_reads_not_usable(monkeypatch):
     assert bm["usable"] is False and bm["label"] == "band_margin not usable: box binding"
 
 
+@ROW_II
 def test_r_bm_an_over_band_learner_is_allowed_and_labelled_with_max_out_current():
     """3.3: a variable output already over the band is allowed and labelled; A+B fold 2:
     max_out_current beside over_band_current, max_out_reached from the box solution."""
@@ -633,6 +648,7 @@ def _two_fixed_greet(arm, value):
     return arm
 
 
+@ROW_II
 def test_r_bm_bounded_in_band_variant_reads_strictly_negative_and_usable():
     """A+B fold 3 (B): every fixed output INSIDE the band (two of 4.0), so the box certificate
     separates (box contact) and band_margin reads strictly negative (< -1e-6), normalised < 0,
@@ -645,6 +661,7 @@ def test_r_bm_bounded_in_band_variant_reads_strictly_negative_and_usable():
     assert bm["usable"] is True
 
 
+@ROW_II
 def test_r_bm_a_zero_margin_reads_positive_zero():
     """A+B fold 3 (A): -0.0 is normalised to 0.0 (one fixed GREET output of 4.0: margin 0)."""
     import math
@@ -666,3 +683,38 @@ def test_r_bm_no_band_stack_off_or_no_consolidation_reads_no_band_and_no_margin(
     arm.learner.stack._short.floor = 0.0
     d = _bm_diagnose(arm, band_margin=True)
     assert d.log["band_margin"] == {"why": d.log["why"]} and "sign premise" in d.log["why"]
+
+
+# ---- row (ii) (A+B 2026-12-06 19:52Z): a held neuron is held AT ITS CURRENT WEIGHT ----
+
+
+def test_r_ii_basis_row_zero_is_the_current_weight_and_a_held_neuron_pins_to_it():
+    """The pin w_k = 1 x basis[k][0] + 0 x the other rows + 0 x the cone is the current weight only
+    if basis row 0 IS the current weight vector: byte-equal, every label neuron of the stacked
+    fixture. The held bounds are b_k0 = 1, every other b_kj = 0. (This fixture's basis has one row
+    per neuron, so here the old b in [0, 1] could only scale w; the zero rows are checked on the
+    bounds alone.)"""
+    learner = _bm_arm(held=False).learner
+    basis, slog = cc.stack_basis(learner)
+    assert slog.get("why") is None and slog["consolidation"] is True
+    for k, neuron in enumerate(learner.neurons):
+        assert basis[k][0].tolist() == list(neuron.w)
+        assert cc._basis_bounds(basis[k], True) == [(1.0, 1.0)] + [(0.0, 0.0)] * (len(basis[k]) - 1)
+        assert cc._basis_bounds(basis[k], False) == [(0.0, 1.0)] * len(basis[k])
+
+
+def test_r_ii_held_neuron_separator_weight_equals_its_current_weight_and_old_bounds_move_it():
+    """Stacked c1d fixture, one label neuron held at a time: the box separator's row for it equals
+    the neuron's current weights exactly. The build before row (ii) (40f83977, c held, b free)
+    moves every one of the nine through the cascade, so this red bites."""
+    old = _older_certificate("40f83977")
+    for k in range(9):
+        arm = _bm_arm(held=False)
+        learner = arm.learner
+        learner._g9_neuron_mask = [j != k for j in range(len(learner.neurons))]
+        now = _bm_diagnose(arm)
+        assert now.kind == "SEPARABLE"
+        assert now.separator.weights[k] == list(learner.neurons[k].w)
+        before = _bm_diagnose(arm, module=old)
+        assert before.kind == "SEPARABLE"
+        assert before.separator.weights[k] != list(learner.neurons[k].w)

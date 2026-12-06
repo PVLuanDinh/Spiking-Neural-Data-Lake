@@ -331,6 +331,16 @@ def stack_stale(diagnosis, learner):
     return recorded is not None and recorded != cascade_digest(learner)
 
 
+def _basis_bounds(rows, held):
+    """Bounds of one label neuron's basis coefficients b_kj. A neuron held by `_g9_neuron_mask` is held
+    AT ITS CURRENT WEIGHT (G10 protected criteria r1; row (ii), A+B 2026-12-06 19:52Z): b_k0 = 1 on the
+    row that IS the current weight (stack_basis checks basis[k][0] == neuron.w, the fast beakers) and
+    every other b_kj = 0, so with its c held at 0 the LP cannot move it through the cascade either."""
+    if held:
+        return [(1.0, 1.0)] + [(0.0, 0.0)] * (len(rows) - 1)
+    return [(0.0, 1.0)] * len(rows)
+
+
 def stack_basis(learner):
     """The stack-ON reachable set's basis (section 3): per label neuron, the list of beaker-level row
     vectors U_kj at the diagnosis ([w0] when the neuron has no cascade or consolidation is off).
@@ -499,7 +509,7 @@ def grown_separator(learner, texts, labels, units, afferents=None, *, taught, ba
                 bounds.append((0.0, box) if tys[x] == k else (-box, 0.0))  # the teaching cone
     if basis is not None:
         for k in range(n_lab):
-            bounds += [(0.0, 1.0)] * len(basis[k])
+            bounds += _basis_bounds(basis[k], held_neuron is not None and not held_neuron[k])
     for u, unit in enumerate(units_sorted):
         silent = not unit.active or not np.any(phi[:, u] > 0.0)
         for k in range(n_lab):
@@ -717,7 +727,9 @@ def stack_separating_witness(learner, texts, labels):
                 bounds.append((-box, box))
             else:
                 bounds.append((0.0, box) if ys[x] == k else (-box, 0.0))
-    bounds += [(0.0, 1.0)] * int(boff[-1]) + [(0.0, READER["margin_cap"])]
+    for k in range(n_lab):
+        bounds += _basis_bounds(basis[k], held is not None and not held[k])
+    bounds += [(0.0, READER["margin_cap"])]
 
     def bi(k, j):
         return n_lab * n + int(boff[k]) + j
