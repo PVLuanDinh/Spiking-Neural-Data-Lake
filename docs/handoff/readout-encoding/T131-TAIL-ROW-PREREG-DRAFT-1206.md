@@ -1,4 +1,4 @@
-# T131 E.S1 per-seed loss tail row: pre-registration DRAFT t0 (2026-12-06), not frozen
+# T131 E.S1 per-seed loss tail row: pre-registration DRAFT r1 (2026-12-06; C and D's changes to t0 folded), not frozen
 
 UNCERTIFIED draft (PR 46, branch claude/project-thread-6ycc2d), not to merge. Nothing has run under this text and no
 seed is claimed. This is the sixth pre-adoption item (C and D, 2026-12-06 10:55Z). There is no first live use of
@@ -24,25 +24,32 @@ bar cannot see this. P4b asks about what is lost, so the row bounds the tail dir
 ## 1. Part A: mechanism read (dev, spent seeds only; no fresh seed)
 
 - **Seeds.** The 244 spent ladder seeds 49143-49386, read from their committed files and re-run where a measure needs
-  the learner. Named losers: the 19 seeds above 0.10 at 16,384 (49143, 49146, 49152, 49158, 49161, 49163, 49194,
-  49202, 49204, 49229, 49241, 49244, 49272, 49280, 49282, 49283, 49304, 49324, 49379). Comparison set: 19 seeds with
-  drop 0 at every rung, chosen by a fixed rule (the first 19 such seeds by number). The look is at 2,048, where a seed
-  costs about 40 s, with 16,384 used only to confirm.
+  the learner. The rung read is **2,048** (about 40 s per seed). Named losers there: the **15 seeds with plain B60 drop
+  above 0.10 at 2,048** (listed in the dev note before any measure is computed). Choice stated (C's rung-mismatch
+  point): intervene at 2,048 on those 15 and require 12 of 15, rather than at 16,384 on the 19 named there.
+  Intervention control: the first 19 seeds by number with drop 0 at every rung. That set is used only as the
+  intervention control, never for the AUC.
 - **Hypotheses**, from the reviewers' pointers, written before any look:
-  - H1 (C), A/B interference: the loss tracks how hard B is for that seed. Measure: the number of error-driven
+  - H1 (C), A/B interference: the loss tracks how hard B is for that seed. Measures: the number of error-driven
     deposits during the B60 teaching, and how much A's and B's pool features overlap (mean cosine between A-item and
-    B-item pool vectors, by label).
-  - H2 (D), step size: rejected as the main cause if the per-seed step stays uncorrelated with the drop (already
-    -0.07 / -0.09). Reported only.
+    B-item pool vectors, by label). **Disclosure:** H1 is not fully pre-data. C reported the drop's correlation with
+    the seed's own B60 accuracy (-0.81 / -0.85 / -0.87) before this text. B60 accuracy is NOT one of H1's measures.
+  - H2 (D), step size: report-only (correlation with the drop already -0.07 / -0.09).
   - H3, where the lost drive goes: for each losing seed's lost A items, split the change in drive from end of A to end
     of B60 into planted block 1, planted block 2, and pool lines.
   - H4, label mix: the per-seed share of label A in task A and in task B, since a lopsided B could pull the
     always-on lines toward one answer.
-- **Rule for "explained".** A measure explains the tail only if both hold:
-  - it separates losers from the comparison set at AUC at least 0.90 on 2,048;
-  - one fixture intervention that the measure points to removes the loss (drop at most 0.05) on at least 15 of the
-    19 losers at 2,048. Examples: stop pool-line deposits during B; balance B's labels.
+- **Rule for "explained on dev".** A measure earns that label only if both hold:
+  - it separates tail seeds (drop above 0.10) from non-tail seeds at AUC at least 0.90, computed on **all 244 seeds**
+    at 2,048;
+  - one fixture intervention that the measure points to (for example, stop pool-line deposits during B, or balance
+    B's labels) brings the drop to at most 0.05 on at least **12 of the 15** losers at 2,048. On those seeds the
+    learner must still learn B (B60 accuracy at least 0.90), the twin must keep its teeth (mean drop at least 0.30,
+    lower bound above 0.05), and the intervention control's drop must stay at most 0.05.
   Otherwise the tail is reported as "UNEXPLAINED on dev", and part B still runs on E.S1 as is.
+- **What the label means (D).** "Explained on dev" is a dev label, not evidence. Any fix is a new reader version: its
+  own pinned build, its own build review, and the T131 carry rules. It must pass part B on fresh seeds, and part B's
+  seeds are never shown to part A.
 - **Futility.** Part A ends after the four hypotheses. No new hypothesis is added after a look without a dated line.
 - Part A's output is a dev note. It may name a candidate fix. A fix is a new reader version: its own pinned build and
   its own build review, and the carry rules for every T131 test apply before part B can use it.
@@ -53,18 +60,24 @@ bar cannot see this. P4b asks about what is lost, so the row bounds the tail dir
   fix named by part A.
 - **Cell.** As the ladder: plain cell plus conflict twin, A for 60 epochs, B for 60 epochs (B5 and B25 are reported).
   The B-learned and teeth rules carry unchanged per rung.
-- **Rungs.**
-  - 2,048 and 16,384, plus the next rung up, **65,536** (256 pools of 256). 256 is dropped: the claim is about growing
-    widths, and 256 already has a tail with no seed above 0.20.
-  - C asked for "the next rung up". 65,536 is proposed over 131,072 on cost; see section 4. If the timing check shows
-    131,072 is affordable, it replaces 65,536 by a dated line before any seed.
+- **Rungs (judged): 256, 2,048 and 16,384**, on fresh seeds. 256 is judged because it is the live width; its bound on
+  the spent seeds is 0.098, so it fails today too.
+- **65,536, report-only, on the block's first 120 seeds** (cost choice (b), C and D). At a true share of 0.02 its power
+  is about 0.3, so it is never judged. The claim binds at 16,384 at most. Either a full 65,536 rung (choice (a)) or the
+  rung on Luan's machine (choice (c)) is owed before any live use above 16,384. A timing check on two spent seeds at
+  65,536 runs first, and its result goes in a dated line before any block is asked.
 - **Per-seed quantity.** Each seed's plain B60 drop on A's taught items. A seed is a "tail seed" if its drop is above
   0.10.
 - **Bar (per rung).** The one-sided 95% upper bound (exact binomial, Clopper-Pearson) of the share of tail seeds must
   be at most 0.05.
-  - Reported beside it: the largest single drop, the count above 0.20, items lost, and seeds with lost > 0.
-  - For reference: on the spent ladder seeds the shares were 0.066 / 0.061 / 0.078 (upper bounds 0.098 / 0.093 / 0.112), so E.S1
-    as built would fail this bar. The row is written knowing that.
+  - Reported beside it: the largest single drop, the count above 0.20 and above 0.25 (C), items lost, and seeds with
+    lost > 0.
+  - Claim wording if a rung passes (C): "at most about 1 in 20 seeds loses more than a tenth of its taught items", never
+    "never forgets". P4b's goal stays zero loss; this bar is a test line, not the goal.
+  - For reference: on the spent ladder seeds the shares were 0.066 / 0.061 / 0.078 (upper bounds 0.098 / 0.093 /
+    0.112).
+  - **Record line (D):** E.S1 as built is expected to fail this bar. That is consistent with the signed mean pass,
+    and live adoption needs both bars.
 - **The alternative form (C named it; the reviewers choose one).** A cap: no seed's drop above 0.25. This needs no
   sizing but is decided by one seed, so its outcome depends on n. My recommendation is the share bar, because it is
   stable in n and answers "how often". The cap can be reported beside it.
@@ -74,9 +87,9 @@ bar cannot see this. P4b asks about what is lost, so the row bounds the tail dir
 ## 3. Sample size (P1)
 
 - **Design assumption.** True tail share 0.02 (what a fix would need to reach), margin 0.05, one-sided alpha 0.05,
-  exact binomial, joint power 0.80 over 3 rungs (per rung 0.928).
-- **Power by n (per rung, true share 0.02):** 300 seeds give 0.85, 400 give 0.94, 500 give 0.97. So **n = 400 per
-  rung** (joint about 0.83), with one block reused across rungs.
+  exact binomial, joint power about 0.80 over 3 judged rungs.
+- **n = 400**, one block reused across the judged rungs. A rung passes with at most 12 tail seeds of 400. At a true
+  share of 0.02, per-rung power is 0.938, so **joint power over the 3 judged rungs is 0.826** (D's computation).
 - At a true share of 0.01, 200 seeds already give 0.95. At the shares seen on spent seeds (about 0.07), the bar fails
   with near certainty.
 - No measured SD applies, because the quantity is a count. The planning value is written down and not taken from a
@@ -88,28 +101,22 @@ bar cannot see this. P4b asks about what is lost, so the row bounds the tail dir
   twin about 195 s per seed.
 - 65,536 is about 4 times wider, so about 25 minutes per seed for both cells, plus about 25 s of features.
 - Memory: 400 items x about 82,000 floats as Python lists is roughly 0.8 GB per process (the box has 15 GB).
-- **Total for 400 seeds at 3 processes: about 60-70 hours at 65,536, plus about 8 hours for the two lower rungs.** That
-  is past Luan's Monday Dec 7, 9 PM Chicago window by a wide margin.
-- **Choice for C and D:**
-  - (a) run the full design (about 3 days of cloud time, in pieces);
-  - (b) run 65,536 on a fixed first 120 seeds of the block. At a true share of 0.02 that is too small for the 0.05
-    margin (power about 0.3), so it is report-only, and the bar is judged at 2,048 and 16,384 only;
-  - (c) move the 65,536 rung to Luan's machine, if its cores and wall time fit (the device threads own that queue).
-- My recommendation is (b) now with a dated line, plus (a) or (c) before any first live use above 16,384. The claim
-  would then bind at 16,384 at most, as it does today.
+- **Under choice (b):** at the ladder's measured rate (about 3 seeds per 10 minutes at 3 processes for these three
+  rungs), 400 seeds take about 22 hours. 120 seeds at 65,536 take about 17 hours more, so about 39 hours in pieces,
+  which ends after Luan's Monday 9 PM Chicago window. If the timing check shows 65,536
+  costs more than about 30 minutes per seed, the 120-seed report sample shrinks by a dated line before any seed.
 - A timing check on two spent seeds at 65,536 (about an hour) runs before any block is asked.
 
 ## 5. Order
 
-1. C and D rule on t0 (bar form, rungs, n, cost choice).
+1. C and D confirm r1.
 2. Part A dev read on spent seeds, with its criteria file committed first. Result to C and D.
 3. A dated line names the candidate, and the timing check runs at 65,536.
 4. Freeze, board block, runner `tail` mode with its own pin, build review, run in pieces, one read.
 
-## 6. Open for C and D
+## 6. Settled in r1 (C and D, 2026-12-06 10:58Z)
 
-- Bar form: share above 0.10 with an upper bound of 0.05 (recommended), or a cap at 0.25.
-- Rungs: drop 256, and use 65,536 as the next rung (or 131,072 if affordable).
-- n = 400, joint 0.80 at a true share of 0.02.
-- Cost choice (a), (b) or (c).
-- Part A's comparison set rule and its "explained" rule (AUC 0.90; an intervention fixing 15 of 19).
+- The share bar, n = 400 (joint 0.826 over 3 judged rungs), cost choice (b), and 256 as a judged rung.
+- Part A at 2,048 (12 of 15), AUC on all 244 seeds, the fix conditions, the H1 disclosure, the dev-label line, and the
+  record line.
+- Open: C and D's confirmation of r1.
