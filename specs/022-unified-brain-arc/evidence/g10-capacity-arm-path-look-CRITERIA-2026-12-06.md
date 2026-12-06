@@ -84,14 +84,15 @@ None of this is read as a result. It shows the instrument records what the look 
 ## Fixed before the look
 
 - **Seeds:** a board FIXTURE line inside 9000-9999 (owner RSI, EXPOSED, SPENT after the run), one seed on world 0
-  and one on world 1. **Seed line: to be filled before the run.** `run_arm_look` refuses while `ARM_FIXTURE` is
-  empty, and refuses any seed outside G3's block.
+  and one on world 1. **Seed line filled: SEEDS.md line 107 = 9920 (world 0) and 9921 (world 1)** (census zero
+  hits on all origin refs; SEEDS.md sha256 f49de871...). `ARM_FIXTURE = ((9920, 0), (9921, 1))`, pinned by a red;
+  `run_arm_look` refuses any other pair and any seed outside G3's block.
 - **Ids:** every served id of cap4r (21) and cap4 (11) in each seed's world, in index order. World 0 runs first.
   Each (seed, world) runs once and is never re-run.
 - **Faults:** an exception inside any read is an INSTRUMENT FAULT row, which stops later ids and pairs.
 - **Outputs:** rows go to evidence/g10-capacity-arm-path-look/rows.jsonl, through
   `armlook OUT SEED WORLD` then `readarmlook ROWS`, once.
-- **Build:** PR 44 `617d4a41`. That is PR 23 0c1fdd24 merged in as a pure union (3e1e99a9), the table regenerated
+- **Build:** PR 44 `811796ea` (seed line at 811796ea on top of the driver at 617d4a41). That is PR 23 0c1fdd24 merged in as a pure union (3e1e99a9), the table regenerated
   (3eaeec3e), then this driver with reds first in tests/test_capacity_arm_path_look.py.
 - **Not read:** PC-B, the port screen, the judged contrast, `combined`, the engine, the chat learner.
 
