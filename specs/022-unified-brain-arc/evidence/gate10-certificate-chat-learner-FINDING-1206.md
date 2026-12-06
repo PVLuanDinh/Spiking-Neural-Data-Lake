@@ -67,7 +67,7 @@ In each case below, the certified learner is the learner that is taught.
   - the retention fixture;
   - the stack-ON pin.
 - **T13** has no certificate.
-- **G10 testbed and capacity-family calls** on PR 44 (`g10_shared_weights.py`, `capacity_family.py`) diagnose the instrument's own learner or its copies. The owner should confirm this.
+- **G10 testbed and capacity-family calls** on PR 44 (`g10_shared_weights.py`, `capacity_family.py`) diagnose the instrument's own learner or its copies. OWNER CONFIRMED (RSI thread, 2026-12-06 ~02:00Z): no site names `brain._ixn` or `CanonicalGrowthAdapter`; every diagnosis is on a `build()` learner or a detached fork of it (capacity_family.py 83, 285, 288, 291; g10_shared_weights.py 1323, 1418-1419), and ArmLearner runs on forks.
 
 ## What changes
 
