@@ -1,6 +1,6 @@
 # DRAFT pre-data criteria (N2): the posed retention block, the Brain's posed path
 
-**Status: r1, 2026-12-06, PRE-DATA, NOT RUNNABLE. Nothing is built for it beyond what section 2 cites, no
+**Status: r1, 2026-12-06, PRE-DATA, CONFIRMED by A and B as the criteria text (relay 04:07Z); frozen once its gates are met. NOT RUNNABLE. Nothing is built for it beyond what section 2 cites, no
 seed is claimed, nothing has run.** Author: the G3 runners thread (PR 23). r1 folds reviewers A and B's
 round 1 on r0 (e3604626; relay 04:05Z; both read r0 in full, shape accepted; union taken, stricter form
 where they differ; section 7 lists the changes). Goes back to A and B through the coordinator.
@@ -35,6 +35,8 @@ which runs before any seed is claimed.
    nothing, and C1 would read R as UNREAD.
    - The screen runs before any seed is claimed, on exposed fixture seeds that its own dated text names
      (never board seeds, never this block's seeds).
+   - The screen's seeds become EXPOSED by the screen (A, freeze wording). They are named on the board
+     census line with the screen's sha, and this block's claimed seeds exclude them.
    - It runs under the ADOPTED reader encoding, so it waits on gate 7(b).
    - It passes iff `diagnose_posed` returns **CAPACITY** for c1d with i.S0C0 held, on every screen seed
      (B's form; stricter than A's "at least not UNRESOLVED").
