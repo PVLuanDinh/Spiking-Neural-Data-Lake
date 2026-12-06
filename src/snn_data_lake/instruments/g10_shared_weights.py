@@ -2685,6 +2685,145 @@ def margin_walk(seed, world):
     return walk
 
 
+# ---- G10 capacity family, the testbed "bare fails" half (criteria r1, PR 28 fd587198; A+B Dec 6 01:55Z) ----
+BF_FIXTURE = ((7, 0), (8900, 1))  # (fixture seed, world): not board seeds, they claim nothing
+BF_CELL = (
+    "combined"  # nothing is held at problem 0: the cell only fixes the instrument's own learner
+)
+BF_CAP = CAP  # 320 presentations (80 passes of the 4 items)
+assert BF_CAP == 320
+
+
+def pca_solved(problem, seed, reads):
+    """PC-A's one-read rule (r1, A's condition 1): solved = every presentation of the ONE epoch-end validation
+    read right, i.e. all 4 items right at that read. Never the stable-run predicate (one read cannot meet it).
+    A read without the split's full presentation count is refused (tp.solved)."""
+    return tp.solved(problem, seed, "validation", reads)
+
+
+def floor_row(seed, pid):
+    """FLOOR: a fresh learner taught the cap problem with no growth, up to the cap; solved = the scorer's
+    rule (stable run and the future read), as every testbed sitting."""
+    from snn_data_lake.instruments import taught_campaign as tc
+
+    problem, learner, last = pg.resolve(pid), build(seed, BF_CELL), {}
+
+    def keep(_k, _reader, records):
+        last["records"] = [[t, a] for _, t, a in records]
+
+    n = len(problem.items(seed, "teach"))
+    out = tc.attempt(
+        problem,
+        tc.Reader(learner),
+        seed,
+        BF_CAP // n,
+        judge_future=True,
+        stop_when_stable=True,
+        on_epoch_end=keep,
+    )
+    return {
+        "floor_solved": bool(out["stable"] and out["future_solved"]),
+        "cap": BF_CAP,
+        "epochs_run": out["epochs_run"],
+        "max_accuracy": out["max_accuracy"],
+        "last_accuracy": out["accuracy_ends"][-1],
+        "last_reads": last["records"],
+    }
+
+
+def pca_row(seed, pid):
+    """PC-A: the id's witness units (built on this seed's fresh learner, silent on every other served id of the
+    family's world and on filler) installed through `direct_admit` with outputs HELD; then one pass of the 4
+    teach items with learning on, and ONE epoch-end validation read (learning off) judged by `pca_solved`."""
+    from snn_data_lake.instruments import capacity_family as cf
+    from snn_data_lake.instruments import taught_campaign as tc
+
+    family, world, _ = cf.parse(pid)
+    problem, learner = pg.resolve(pid), build(seed, BF_CELL)
+    its = cf.items(pid)
+    others = [t for o in pg.all_ids(family, world) if o != pid for t, _ in cf.items(o)]
+    units, report = cf.witness(learner, its, others)
+    row = {"hold_outputs": True, "k": cf.k_bound(), "digest_before": learner_digest(learner)}
+    if units is None:
+        return dict(row, pca_solved=False, units=None, why=report.get("why", "no witness"))
+    direct_admit(learner, pid, units, hold_outputs=True)
+    row["digest_after_admission"] = learner_digest(learner)
+    fires = {}
+    for text, _ in its:
+        code = list(learner.encode(text_features(text, learner.n_in)))
+        fires[text] = [u.unit_id for u in units if latency(u, code, learner.tau) is not None]
+    reads = []
+
+    def keep(_k, _reader, records):
+        reads.extend((a, problem.label(seed, it)) for it, t, a in _by_text(problem, seed, records))
+
+    tc.attempt(problem, tc.Reader(learner), seed, 1, on_epoch_end=keep)
+    return dict(
+        row,
+        pca_solved=pca_solved(problem, seed, reads),
+        units=len(units),
+        unit_fires_on_own_texts=fires,
+        digest_after=learner_digest(learner),
+        reads=[list(r) for r in reads],
+    )
+
+
+def _by_text(problem, seed, records):
+    items = {pg.text(it): it for it in problem.items(seed, "teach")}
+    return [(items[t], t, a) for _, t, a in records]
+
+
+def bare_fails_rows(seed, world):
+    """Every served id of both families in the world, in index order: FLOOR then PC-A. A FLOOR solve stops
+    the run at once (INSTRUMENT FAULT, nothing read as data)."""
+    from snn_data_lake.readout import problem_generator as rpg
+
+    rows = []
+    for family in rpg.CAPACITY:
+        for pid in pg.all_ids(family, world):
+            row = {
+                "seed": seed,
+                "world": world,
+                "family": family,
+                "id": pid,
+                **floor_row(seed, pid),
+            }
+            if row["floor_solved"]:
+                rows.append(dict(row, stopped="INSTRUMENT FAULT"))
+                return rows
+            rows.append({**row, **pca_row(seed, pid)})
+    return rows
+
+
+def bare_fails_reading(rows):
+    """INSTRUMENT FAULT: any FLOOR solve. BLIND: any single (seed, id) PC-A not solved (all-or-nothing).
+    BOTH HALVES SHOWN: every served id of both families on both fixture pairs, FLOOR unsolved and PC-A
+    solved. INCOMPLETE: rows missing."""
+    from snn_data_lake.readout import problem_generator as rpg
+
+    if any(r.get("floor_solved") for r in rows):
+        return {"label": "INSTRUMENT FAULT", "rows": len(rows)}
+    want = {
+        (seed, pid)
+        for seed, world in BF_FIXTURE
+        for family in rpg.CAPACITY
+        for pid in pg.all_ids(family, world)
+    }
+    blind = [(r["seed"], r["id"]) for r in rows if not r.get("pca_solved")]
+    if blind:
+        return {"label": "BLIND", "rows": len(rows), "blind": blind}
+    if {(r["seed"], r["id"]) for r in rows} != want or len(rows) != len(want):
+        return {"label": "INCOMPLETE", "rows": len(rows), "expected": len(want)}
+    return {"label": "BOTH HALVES SHOWN", "rows": len(rows)}
+
+
+def run_bare_fails(out, seed, world):
+    """The run command: fixture pairs only; every row written."""
+    if (seed, world) not in BF_FIXTURE:
+        raise ValueError(f"({seed}, w{world}) is not a fixture pair of criteria r1 {BF_FIXTURE}")
+    _append(out, bare_fails_rows(seed, world))
+
+
 def main(argv):
     if not argv:
         seed = 7  # a fixture seed and world 0: no dev seed is read by the self-check
@@ -2788,6 +2927,12 @@ def main(argv):
         )
     elif command == "readlook5":  # ROWS
         print(json.dumps(extra_units_reading(_load(args[0])), indent=1, sort_keys=True))
+    elif (
+        command == "barefails"
+    ):  # OUT SEED WORLD: the capacity family's testbed half, fixture pairs only
+        run_bare_fails(args[0], int(args[1]), int(args[2]))
+    elif command == "readbarefails":  # ROWS
+        print(json.dumps(bare_fails_reading(_load(args[0])), indent=1, sort_keys=True))
     elif command == "read":
         m = json.loads(pathlib.Path(args[2]).read_text(encoding="ascii"))
         print(json.dumps(reading(_load(args[0]), _load(args[1]), m), indent=1, sort_keys=True))
