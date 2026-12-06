@@ -2356,14 +2356,15 @@ def _problem_texts(pid, form, seed):
     return list(seen.items())
 
 
-def pc_units(learner, pid, form, seed, held_texts, texts=None):
+def pc_units(learner, pid, form, seed, held_texts, texts=None, cover="wrong"):
     """PC-1 / PC-2's hand-built units: ONE PER ITEM answered wrong now (a single threshold unit cannot single
     out XOR-placed targets such as {bag bet, ear act} against {bag act, ear bet}; amendment for A+B). For each
     target an LP gives input weights and a threshold so the unit reaches threshold at the last step of its
     window on that item and stays below threshold at every step on every other text (the problem's other
     items, every held text, filler-only text). `texts` ([(text, label)]) replaces the problem's own items for a
-    caller with no registered Problem (the capacity family's witness). Returns (units or None if any LP is
-    infeasible, report)."""
+    caller with no registered Problem (the capacity family's witness). `cover="all"` builds one unit per item
+    whatever the learner reads (the why-look's A2 arm only). Returns (units or None if any LP is infeasible,
+    report)."""
     import numpy as np
     from scipy.optimize import linprog
 
@@ -2373,7 +2374,9 @@ def pc_units(learner, pid, form, seed, held_texts, texts=None):
 
     window, tau, n = gc.TRAIN["window"], learner.tau, learner.n_in
     texts = _problem_texts(pid, form, seed) if texts is None else list(texts)
-    wrong = [(t, y) for t, y in texts if learner.route_text(t) != y]
+    wrong = (
+        list(texts) if cover == "all" else [(t, y) for t, y in texts if learner.route_text(t) != y]
+    )
     report = {"wrong": len(wrong), "feasible": False}
     if not wrong:
         return None, dict(report, why="nothing answered wrong")
@@ -2833,6 +2836,129 @@ def run_bare_fails(out, seed, world):
     _append(out, bare_fails_rows(seed, world))
 
 
+# ---- G10 capacity PC-A why-look (criteria r0, PR 28 252da20b; A+B Dec 6 02:06Z): REPORT ONLY ---------------
+def item_margin(learner, text, label):
+    """The label's drive minus the largest other drive, grown drives included (the sum _argmax_label takes)."""
+    from snn_data_lake.readout.posed_problem import chat_grown_drives
+
+    code = list(learner.encode(text_features(text, learner.n_in)))
+    drives = [learner._drive(nr, code) for nr in learner.neurons]
+    if learner._g9_context is not None:
+        drives = [a + b for a, b in zip(drives, chat_grown_drives(learner, code), strict=True)]
+    k = learner.responses.index(label)
+    return drives[k] - max(d for j, d in enumerate(drives) if j != k)
+
+
+def witness_full(learner, items, others):
+    """A2: one unit per item, all four, with capacity_family.witness's LP, silence rule and planting rule."""
+    from dataclasses import replace
+
+    from snn_data_lake.growth.capacity_certificate import _detached_copy
+    from snn_data_lake.instruments import capacity_family as cf
+
+    scratch = _detached_copy(learner)
+    scratch._g9_context = None
+    found, report = pc_units(scratch, "witness", None, 0, list(others), texts=items, cover="all")
+    if found is None:
+        return None, report
+    if len(found) > cf.k_bound():
+        return None, dict(report, why=f"{len(found)} units exceed k = {cf.k_bound()}")
+    planted = []
+    for unit, target, y in found:
+        cf._port(scratch, planted)
+        out = _plant_outputs(scratch, unit, target, y)
+        if out is None:
+            return None, dict(report, why="no planted outputs correct a target")
+        planted.append(replace(unit, out=out))
+    return tuple(planted), dict(report, units=len(planted))
+
+
+class _NoTeach(tp.Reader):
+    """A3: the pass's reads run, its teaching calls do nothing."""
+
+    def teach(self, turns, label):
+        return None
+
+
+def _why_arm(seed, pid, full, teach):
+    """One arm on its own fresh learner. teach: None = no pass (A0), True = learning on, False = learning off."""
+    from snn_data_lake.instruments import capacity_family as cf
+    from snn_data_lake.instruments import taught_campaign as tc
+
+    family, world, _ = cf.parse(pid)
+    problem, learner = pg.resolve(pid), build(seed, BF_CELL)
+    its = cf.items(pid)
+    others = [t for o in pg.all_ids(family, world) if o != pid for t, _ in cf.items(o)]
+    fresh = {t: item_margin(learner, t, y) for t, y in its}
+    units, report = (witness_full if full else cf.witness)(learner, its, others)
+    if units is None:
+        return {"solved": False, "wrong": None, "units": None, "outputs": None, "items": [],
+                "why": report.get("why", "no witness")}  # fmt: skip
+    direct_admit(learner, pid, units, hold_outputs=True)
+    admitted_digest = learner_digest(learner)
+    admitted = {t: item_margin(learner, t, y) for t, y in its}
+    reads = []
+    if teach is None:
+        reads = tp.read_split(problem, seed, "validation", tc.Reader(learner).route)
+    else:
+
+        def keep(_k, _reader, records):
+            reads.extend(
+                (a, problem.label(seed, it)) for it, t, a in _by_text(problem, seed, records)
+            )
+
+        reader = tc.Reader(learner) if teach else _NoTeach(learner)
+        tc.attempt(problem, reader, seed, 1, on_epoch_end=keep)
+    after = {t: item_margin(learner, t, y) for t, y in its}
+    items = []
+    for text, _ in its:
+        code = list(learner.encode(text_features(text, learner.n_in)))
+        items.append({
+            "text": text,
+            "covered": [u.unit_id for u in units if latency(u, code, learner.tau) is not None],
+            "margin_fresh": fresh[text],
+            "margin_admitted": admitted[text],
+            "margin_after": after[text],
+            "flipped": admitted[text] > 0 >= after[text],
+        })  # fmt: skip
+    return {
+        "solved": pca_solved(problem, seed, reads),
+        "wrong": sum(a != b for a, b in reads),
+        "units": len(units),
+        "outputs": [list(u.out) for u in units],
+        "items": items,
+        "digest_after_admission": admitted_digest,
+        "digest_after": learner_digest(learner),
+    }
+
+
+def why_row(seed, pid):
+    """The four arms of the why-look for one (seed, id)."""
+    return {
+        "seed": seed,
+        "id": pid,
+        "A0": _why_arm(seed, pid, False, None),
+        "A1": _why_arm(seed, pid, False, True),
+        "A2": _why_arm(seed, pid, True, True),
+        "A3": _why_arm(seed, pid, False, False),
+    }
+
+
+def run_why_look(out, seed, world):
+    """The why-look command: exposed fixture pairs only, its own rows file, every served id of both families,
+    a written pair never re-run, and never the bare-fails rows file."""
+    from snn_data_lake.readout import problem_generator as rpg
+
+    if "g10-capacity-bare-fails" in str(out):
+        raise ValueError("the why-look never writes the bare-fails rows file")
+    if (seed, world) not in BF_FIXTURE:
+        raise ValueError(f"({seed}, w{world}) is not an exposed fixture pair {BF_FIXTURE}")
+    done = _load(out) if pathlib.Path(out).exists() else []
+    if any(r["seed"] == seed for r in done):
+        raise ValueError(f"seed {seed} is already in {out}: never re-run")
+    _append(out, [why_row(seed, pid) for f in rpg.CAPACITY for pid in pg.all_ids(f, world)])
+
+
 def main(argv):
     if not argv:
         seed = 7  # a fixture seed and world 0: no dev seed is read by the self-check
@@ -2940,6 +3066,10 @@ def main(argv):
         command == "barefails"
     ):  # OUT SEED WORLD: the capacity family's testbed half, fixture pairs only
         run_bare_fails(args[0], int(args[1]), int(args[2]))
+    elif (
+        command == "whylook"
+    ):  # OUT SEED WORLD: the PC-A why-look (report only), exposed pairs only
+        run_why_look(args[0], int(args[1]), int(args[2]))
     elif command == "readbarefails":  # ROWS
         print(json.dumps(bare_fails_reading(_load(args[0])), indent=1, sort_keys=True))
     elif command == "read":
