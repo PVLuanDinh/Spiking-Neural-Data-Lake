@@ -310,3 +310,84 @@ def test_the_live_home_reading_uses_the_shared_guard_fail_closed(monkeypatch):
 def test_q_factory_is_shared_with_the_route_reds():
     """The fixture is the route reds' own (no second Q factory)."""
     assert _q_factory.__module__ == "test_g10_alpha_route" and PARTS == ["ii.xor", "ii.twin"]
+
+
+def test_the_live_home_flag_agrees_with_the_shared_guard_on_both_homes(monkeypatch):
+    """Fold (B, 22:51Z): the flag is DERIVED from the shared guard. On the throwaway home both say
+    "not live"; with the throwaway planted AS the live home (only around the reading), the guard
+    refuses it and the flag says live."""
+    from snn_data_lake.substrate import home
+
+    def guard_live(path):
+        try:
+            home.assert_not_live_home(path)
+        except home.LiveHomeRefused:
+            return True
+        return False
+
+    with _private_brain() as (brain, private):
+        assert brain._g9_on_live_home() is guard_live(str(private)) is False
+        with monkeypatch.context() as m:
+            m.setattr(home, "_default_live_home", lambda: str(private))
+            assert brain._g9_on_live_home() is guard_live(str(private)) is True
+        assert brain._g9_on_live_home() is False
+
+
+def test_r_fill_os_restart_a_fresh_process_reproduces_delivered_and_part_reads(monkeypatch):
+    """Fold (A+B, 22:51Z): an on-demand composite teach and read are journaled; a FRESH process
+    boots from the journal and holds Q byte-equal, and its journal scan reads the same
+    `delivered` and `part_reads` byte for byte (replay applies the record; it never re-reads)."""
+    import hashlib
+    import os
+    import subprocess
+    import sys
+    import time
+
+    with _private_brain() as (brain, private):
+        a, b, q = _three(brain, w_target=0.8)
+        rows = _captured_sources(monkeypatch, brain)
+        _teach_q(brain, q, part_turns=_pt())
+        brain.read_part_d_episode(Q, _read_episode(), part_turns=_pt(), **_masks(q))
+        want_rows = [
+            json.dumps([v["delivered"], v["part_reads"]], sort_keys=True)
+            for v in map(json.loads, rows)
+            if v["problem_id"] == Q
+        ]
+        want_q = hashlib.sha256(
+            json.dumps(q.state_dict(), sort_keys=True, default=repr).encode()
+        ).hexdigest()
+        assert len(want_rows) == 2 and brain._flush_interaction_learner()
+        _close_for_restart(brain)
+        child = r"""
+import gc, hashlib, json, sys
+from snn_data_lake.engine.brain import make_brain
+from snn_data_lake.substrate.learner_events import KIND_SPECS, scan_learner_events
+b = make_brain(seed=0, persist=True)
+try:
+    q = b._g9_actors["c1d"]
+    ev = scan_learner_events(tuple(KIND_SPECS), strict=True, return_receipt=True)[0]
+    rows = [json.loads(e["source"]) for e in ev if e["kind"] == "posed_problem"]
+    out = {
+        "fault": b._r2_fault,
+        "q": hashlib.sha256(json.dumps(q.state_dict(), sort_keys=True, default=repr).encode()).hexdigest(),
+        "rows": [json.dumps([v["delivered"], v["part_reads"]], sort_keys=True)
+                 for v in rows if v["problem_id"] == "c1d" and "part_reads" in v],
+    }
+    print("FILL RESTART " + json.dumps(out, sort_keys=True), flush=True)
+finally:
+    b.close(); del b; gc.collect()
+"""
+        remaining = (int(os.environ["SNDL_R2_CHILD_DEADLINE_NS"]) - time.time_ns()) / 1e9
+        assert remaining > 0
+        res = subprocess.run(
+            [sys.executable, "-B", "-X", "gil=0", "-X", "utf8", "-c", child],
+            capture_output=True,
+            timeout=remaining,
+            env={**os.environ, "NORD_HOME": str(private)},
+        )
+        assert res.returncode == 0, res.stderr.decode()[-2000:]
+        line = next(x for x in res.stdout.decode().splitlines() if x.startswith("FILL RESTART "))
+        got = json.loads(line[len("FILL RESTART ") :])
+        assert got["fault"] is None
+        assert got["rows"] == want_rows
+        assert got["q"] == want_q
