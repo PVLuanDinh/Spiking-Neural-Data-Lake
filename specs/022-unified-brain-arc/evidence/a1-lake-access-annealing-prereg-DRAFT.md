@@ -410,6 +410,10 @@ are exact and the cost is charged inside J). r2.5's W sizing re-runs at (0.05, 0
   trace. The count is taken before any search and recorded. Disclosed: configurations identical on the pilot trace
   but different on other traces are merged, so the count is a LOWER bound on the space. For r3.1's bar, A's rule
   (r3.7.3) then merges classes whose J differs by less than 0.10; both counts are recorded.
+- **The 0.10 class count is a procedure** (B at 543f17e: "differs by at least 0.10" is not transitive, so a chain of
+  0.05 steps has no defined count): the count for r3.1's bar is the size of the LARGEST set of feasible configurations
+  whose normalized J values on the pilot trace are pairwise at least 0.10 apart. J is a scalar per configuration, so
+  this is exact by sorting the J values and keeping each value at least 0.10 above the last kept one.
 - **Greedy is scoped across groups** (r3.7.1 wording): within a group knobs interact (`page_size` with checkpoint
   cadence; `n_medoids`, `cache_cap` and `disk_threshold` in disk mode).
 - **How often the live window index rebuilds** (`lake_recall.LakeRecall.refresh`, `engine/brain.py:2627-2634`): the
