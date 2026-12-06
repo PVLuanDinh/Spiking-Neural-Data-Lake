@@ -1,0 +1,169 @@
+"""T131 tail row part A (dev, spent seeds): instrumented re-run of the ladder cell at 2,048.
+
+Criteria: docs/handoff/readout-encoding/T131-TAIL-PARTA-CRITERIA-1206.md (committed before any measure).
+Usage: python tail_parta.py SEED MODE OUTDIR   (MODE = base | I1 | I2)
+Uses the pinned runner's functions unchanged (readout_contest at a30e23fe)."""
+import json, math, os, statistics, sys, tempfile
+os.environ.setdefault("NORD_HOME", tempfile.mkdtemp(prefix="t131-tail-a-"))
+from snn_data_lake.substrate import home
+home.require_isolated_home()
+from snn_data_lake.instruments import readout_contest as rc
+
+N = 2048
+
+
+def margins_by_group(lr, xa, ya, k):
+    """Per A item: (target - other) weight sums over its active lines, by group (block1, block2, pool)."""
+    out = []
+    for x, y in zip(xa, ya):
+        t = lr.responses.index(y)
+        o = 1 - t
+        wt, wo = lr.neurons[t].w, lr.neurons[o].w
+        g = [0.0, 0.0, 0.0]
+        for i, v in enumerate(x):
+            if v == 1.0:
+                g[0 if i < k else 1 if i < 2 * k else 2] += (wt[i] - wo[i]) * lr.kernel
+        out.append(g)
+    return out
+
+
+def shape_b(seed, mode, xb, yb):
+    """Dated line 1 controls (b, a1, a2) and the dose read (dose65/75/90); other modes unchanged."""
+    import random
+    na, nb = yb.count("A"), yb.count("B")
+    c = abs(na - nb)
+    idx = list(range(len(yb)))
+    if mode == "b" and c:
+        r = random.Random(seed + 20)
+        ka = round(c * na / len(yb))
+        drop = set(r.sample([i for i in idx if yb[i] == "A"], ka) + r.sample([i for i in idx if yb[i] == "B"], c - ka))
+        keep = [i for i in idx if i not in drop]
+        return [xb[i] for i in keep], [yb[i] for i in keep]
+    if mode == "a1" and c:
+        r = random.Random(seed + 21)
+        minority = "A" if na < nb else "B"
+        pool = [i for i in idx if yb[i] == minority]
+        extra = r.sample(pool, min(c, len(pool))) + [r.choice(pool) for _ in range(c - min(c, len(pool)))]
+        return xb + [xb[i] for i in extra], yb + [yb[i] for i in extra]
+    if mode == "a2" and c:
+        r = random.Random(seed + 22)
+        major = "A" if na > nb else "B"
+        flip = set(r.sample([i for i in idx if yb[i] == major], c // 2))
+        return xb, [("B" if y == "A" else "A") if i in flip else y for i, y in enumerate(yb)]
+    if mode.startswith("dose") or mode.startswith("Rdose"):
+        s = int(mode[-2:]) / 100
+        kb = round(na * (1 - s) / s)
+        keep_b = [i for i in idx if yb[i] == "B"][:kb]
+        keep = sorted([i for i in idx if yb[i] == "A"] + keep_b)
+        return [xb[i] for i in keep], [yb[i] for i in keep]
+    return xb, yb
+
+
+def cell(seed, X, mode, conflict):
+    (xa, ya), (xb, yb), extra = rc.ladder_data(seed, X, conflict)
+    k = extra // 2
+    if mode == "I2":  # balanced B: drop the last items of the larger label, by index
+        na, nb = yb.count("A"), yb.count("B")
+        big, cut = ("A", na - nb) if na > nb else ("B", nb - na)
+        drop = set([i for i in range(len(yb)) if yb[i] == big][-cut:]) if cut else set()
+        xb = [x for i, x in enumerate(xb) if i not in drop]
+        yb = [y for i, y in enumerate(yb) if i not in drop]
+    xb, yb = shape_b(seed, mode, xb, yb)
+    arm = "R" if mode.startswith("R") else "E.S1"  # dated line 2: R dose read (report-only)
+    lr = rc.make(arm, "AB", len(X[0]) + extra, seed)
+    if arm == "R":
+        lr.tag = f"R@{lr.n_in}"
+    rc.teach(lr, xa, ya, rc.LADDER_A_EPOCHS - 1)
+    order = list(range(len(xa)))
+    lr.rng.shuffle(order)
+    for i in order:  # same last A epoch as ladder_cell (drive reads only; no learning difference)
+        tgt = lr.responses.index(ya[i])
+        rc.drives(lr, xa[i])[tgt]
+        if rc.teach_one(lr, xa[i], ya[i]) is not None:
+            rc.drives(lr, xa[i])[tgt]
+    right = [rc.answer(lr, x) == y for x, y in zip(xa, ya)]
+    before = sum(right) / len(xa)
+    pa0 = [rc.answer(lr, x) for x in xa]
+    m0 = margins_by_group(lr, xa, ya, k) if arm != "R" else None
+    pool0 = [list(n.w[2 * k :]) for n in lr.neurons]
+    errors = 0
+    for _ in range(rc.LADDER_B_LENGTHS[-1]):  # B60 as one run (nested steps do not change the learner)
+        order = list(range(len(xb)))
+        lr.rng.shuffle(order)
+        for i in order:
+            pre = rc.teach_one(lr, xb[i], yb[i])
+            errors += pre is not None and pre != yb[i]
+            if mode == "I1":
+                for n, p in zip(lr.neurons, pool0):
+                    n.w[2 * k :] = list(p)
+    now = [rc.answer(lr, x) == y for x, y in zip(xa, ya)]
+    pa1 = [rc.answer(lr, x) for x in xa]
+    pb1 = [rc.answer(lr, x) for x in xb]
+    if arm == "R":
+        dm = [[0.0, 0.0, 0.0] for _ in xa]  # margins not read for R (report-only); fields below marked
+    else:
+        m1 = margins_by_group(lr, xa, ya, k)
+        dm = [[b - a for a, b in zip(r0, r1)] for r0, r1 in zip(m0, m1)]
+    return {
+        "a_before": before,
+        "drop60": before - sum(now) / len(xa),
+        "lost60": sum(r and not w for r, w in zip(right, now)),
+        "b_acc60": rc.acc(lr, xb, yb),
+        "b_errors": errors,
+        "margin_change_by_group": [statistics.fmean(d[g] for d in dm) for g in range(3)],
+        "margin_change_lost_items": [
+            statistics.fmean(d[g] for d, r, w in zip(dm, right, now) if r and not w) if any(r and not w for r, w in zip(right, now)) else None
+            for g in range(3)
+        ],
+        "b_label_a_share": yb.count("A") / len(yb),
+        "b_items": len(yb),
+        "a_label_a_share": ya.count("A") / len(ya),
+        "pool_proximity": proximity(xa, ya, xb, yb, 2 * k),
+        # dated line 2 (C+D 13:11Z): balanced accuracy and per-label recall; majority-answer share on B
+        "arm": arm,
+        "margins_read": arm != "R",
+        "a_recall_before": recall(pa0, ya),
+        "a_bal_before": bal(pa0, ya),
+        "a_recall60": recall(pa1, ya),
+        "a_bal60": bal(pa1, ya),
+        "b_recall60": recall(pb1, yb),
+        "b_bal60": bal(pb1, yb),
+        "b_majority_answer_share": sum(p == max("AB", key=yb.count) for p in pb1) / len(yb),
+    }
+
+
+def recall(pred, ys):
+    return {lab: (sum(p == y for p, y in zip(pred, ys) if y == lab) / ys.count(lab)) if ys.count(lab) else None for lab in "AB"}
+
+
+def bal(pred, ys):
+    r = [v for v in recall(pred, ys).values() if v is not None]
+    return sum(r) / len(r)
+
+
+def proximity(xa, ya, xb, yb, start):
+    def cos(u, v):
+        nu, nv = math.sqrt(sum(a * a for a in u)), math.sqrt(sum(b * b for b in v))
+        return sum(a * b for a, b in zip(u, v)) / (nu * nv) if nu and nv else 0.0
+    pb = [(x[start:], y) for x, y in zip(xb, yb)]
+    vals = []
+    for x, y in zip(xa, ya):
+        u = x[start:]
+        vals.append(max(cos(u, v) for v, yy in pb if yy != y))
+    return statistics.fmean(vals)
+
+
+def main():
+    seed, mode, outdir = int(sys.argv[1]), sys.argv[2], sys.argv[3]
+    ps, items = rc.pools(seed, N // 256), rc.texts(seed, 400)
+    X = [rc.feats(ps, t) for t in items]
+    row = {"seed": seed, "mode": mode, "runner_sha256": rc._sha(rc.__file__), "reader_sha256": rc.READER_SHA256}
+    row["plain"] = cell(seed, X, mode, False)
+    if mode not in ("base",) and not mode.startswith("dose") and not mode.startswith("Rdose"):
+        row["twin"] = cell(seed, X, mode, True)
+    with open(os.path.join(outdir, f"tail_a_{mode}_{seed}.json"), "x", encoding="ascii") as f:
+        json.dump(row, f)
+
+
+if __name__ == "__main__":
+    main()
