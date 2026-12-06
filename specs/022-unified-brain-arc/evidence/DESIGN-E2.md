@@ -1,6 +1,6 @@
 # DESIGN-E2 -- `require_ready` is a gate, not a wall (gap-analysis 2.3 item 2)
 
-> **Gate 10 label (2026-12-06, A+B ruling):** certificate on the fixture's own taught learner, not for_brain; gate 10 does not apply. Finding: `specs/022-unified-brain-arc/evidence/gate10-certificate-chat-learner-POINTER-1206.md`.
+> **Gate 10 label (2026-12-06, A+B ruling):** certificate on the chat learner (not the taught learner); gate 10. Corrected the same day (A's condition, checked from code): `CanonicalGrowthAdapter.attempt` (growth/growth_loop.py:1201-1238) never teaches `self.learner`; it goes through `_require_engine` (:880-890, which requires `owner.brain._ixn is self.learner`) and teaches the actor's Part D learner via `learn_part_d_episode` (:1219), while `diagnose` (:1071-1077) reads `self.learner`. The cited `diagnose() == "CAPACITY"` on ii.xor is a certificate on an untaught `tp.canonical_incumbent(9900)`, the chat learner's class, not on any learner `attempt` teaches. (The first label said "certificate on the fixture's own taught learner, not for_brain; gate 10 does not apply": wrong.) Finding: `specs/022-unified-brain-arc/evidence/gate10-certificate-chat-learner-POINTER-1206.md`.
 
 Phase 1 only: this document plus `tests/test_fcc_e2_require_ready.py` (and the rewritten
 `tests/test_canonical_adapter_ready.py`). Nothing under `src/` or `tools/` is touched this

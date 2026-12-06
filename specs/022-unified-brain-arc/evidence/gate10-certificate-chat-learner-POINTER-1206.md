@@ -13,7 +13,7 @@ gate 10 label (located 2026-12-06, read-only, from code and records):
 | record | certificate outcome recorded? | label |
 |---|---|---|
 | DESIGN-E2b.md, LANE-REPORT-E2b.md | no: built through for_brain with `diagnosis=False` | pointer only, diagnosis OFF |
-| DESIGN-E2.md, LANE-REPORT-E2.md | yes, CAPACITY on ii.xor, but from the fixture adapter on `tp.canonical_incumbent(9900)`, the same learner it teaches | certificate on the fixture's own taught learner, not for_brain; gate 10 does not apply |
+| DESIGN-E2.md, LANE-REPORT-E2.md | yes, CAPACITY on ii.xor, on an untaught `tp.canonical_incumbent(9900)`; the adapter's `attempt` teaches the actor's Part D learner (growth_loop.py:1201-1238, :1219), never that learner | certificate on the chat learner (not the taught learner); gate 10 (corrected 2026-12-06: the first label said gate 10 did not apply) |
 | DESIGN-E6.md, LANE-REPORT-E6.md | no (test stubs `diagnose`) | pointer only |
 
 Not on this branch's list: G9LIVE and "G9 dev door" records carry no certificate reading in either tree;

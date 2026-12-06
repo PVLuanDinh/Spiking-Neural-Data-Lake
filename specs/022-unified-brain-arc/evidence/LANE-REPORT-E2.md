@@ -1,6 +1,6 @@
 # LANE E2 report: PHASE 1 (design + tests only; gap-analysis 2.3 item 2)
 
-> **Gate 10 label (2026-12-06, A+B ruling):** certificate on the fixture's own taught learner, not for_brain; gate 10 does not apply. The `diagnose() == "CAPACITY"` cited here comes from `tests/test_growth_loop.py::test_canonical_adapter_xor_diagnosis`, which diagnoses and teaches the same `tp.canonical_incumbent(9900)`. Finding: `specs/022-unified-brain-arc/evidence/gate10-certificate-chat-learner-POINTER-1206.md`.
+> **Gate 10 label (2026-12-06, A+B ruling):** certificate on the chat learner (not the taught learner); gate 10. Corrected the same day (A's condition, checked from code): `CanonicalGrowthAdapter.attempt` (growth/growth_loop.py:1201-1238) never teaches `self.learner`; it goes through `_require_engine` (:880-890, which requires `owner.brain._ixn is self.learner`) and teaches the actor's Part D learner via `learn_part_d_episode` (:1219), while `diagnose` (:1071-1077) reads `self.learner`. The cited `diagnose() == "CAPACITY"` on ii.xor is a certificate on an untaught `tp.canonical_incumbent(9900)`, the chat learner's class, not on any learner `attempt` teaches. (The first label said "certificate on the fixture's own taught learner, not for_brain; gate 10 does not apply": wrong.) Finding: `specs/022-unified-brain-arc/evidence/gate10-certificate-chat-learner-POINTER-1206.md`.
 
 Worktree `D:\AI-project\lanes\fcc-e2-1116`, a git worktree of the SNDL repo at origin/main
 `f93f94f9`. The report of a PRIOR lane (rust-p1a) that had landed in this file is preserved
