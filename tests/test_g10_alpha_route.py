@@ -475,13 +475,37 @@ def _three_born_a(brain):
     return a, b, brain._g9_actors[Q]
 
 
-def _solved_and_planted(q, a, b):
-    """Q solved; parts answer GOAL live; Q's held read = AND of the delivered answers (instance
-    plants: the red's object is the check wiring, the delivery path is piece 1's red)."""
-    q.reader.solved = q.reader.line_stamp()
+def _part_plant(actor, changed=None):
+    """A part's held read, planted: right on even items of its first teach epoch, a fixed wrong
+    label (EXPLORE) on odd ones; `changed` = an odd item that answers MEMORY instead (wrong to
+    wrong, so the part's own retire guard loses no right item, yet the composite probe sees it)."""
+    from snn_data_lake.readout.taught_problems import PROBLEMS
+
+    pid = actor.factory["problem_id"]
+    (epoch,) = PROBLEMS[pid].teach_epochs(actor.factory["seed"], 1)
+    index = {tuple(t.text for t in ep): (i, ep[-1].label) for i, ep in enumerate(epoch)}
+
+    def read_held(turns, **kw):
+        i, label = index[tuple(t[0] for t in turns)]
+        if i % 2 == 0:
+            return label
+        return "MEMORY" if i == changed else "EXPLORE"
+
+    return read_held
+
+
+def _solved_and_planted(brain, q, a, b):
+    """Both parts and then Q solved THROUGH THE DOOR (the composite's solve row records the
+    baseline); parts' held reads planted; Q's held read planted as a join of the delivered answers
+    (the red's object is the check wiring; the delivery path is piece 1's red)."""
     for part in (a, b):
-        part.read_held = lambda turns, **kw: "GOAL"
-    q.read_held = lambda turns, parts=None, **kw: "GOAL" if parts == ["GOAL", "GOAL"] else "GREET"
+        part.read_held = _part_plant(part)
+        brain._g9_apply_source({"op": "solved", "problem_id": part.factory["problem_id"]})
+    q.read_held = lambda turns, parts=None, **kw: "+".join(parts)
+    brain._g9_apply_source({"op": "solved", "problem_id": Q})
+    q = brain._g9_actors[Q]
+    assert q.reader.solved is not None and q.factory["composite_solved"]["probe"]
+    return q
 
 
 def test_r_part_change_digest_moves_with_a_part_and_only_then():
@@ -497,27 +521,27 @@ def test_r_part_change_digest_moves_with_a_part_and_only_then():
         assert brain.composite_held_digest(Q) == first
 
 
-@pytest.mark.parametrize("staged_answer", ["GREET", "GOAL"])
+@pytest.mark.parametrize("changed", [1, None])
 def test_r_part_change_a_part_retire_that_changes_a_composite_answer_is_refused(
-    monkeypatch, staged_answer
+    monkeypatch, changed
 ):
     real = posed_problem.PosedActor.retired
 
     def retired(self, value, births):
         copy_ = real(self, value, births)
-        copy_.read_held = lambda turns, **kw: staged_answer
+        copy_.read_held = _part_plant(copy_, changed=changed)
         return copy_
 
     monkeypatch.setattr(posed_problem.PosedActor, "retired", retired)
     with _private_brain() as (brain, _):
         a, b, q = _three_born_a(brain)
-        _solved_and_planted(q, a, b)
+        _solved_and_planted(brain, q, a, b)
         ledger = _grower_ledger()
         row = brain.retire_posed_unit(PARTS[0], 0, ledger=ledger)
         units = [u.unit_id for u in brain._g9_actors[PARTS[0]].units if u.active]
-        if staged_answer == "GREET":
+        if changed is not None:
             assert row["reason"] == "composite held items changed"
-            assert row["composite"] == Q and row["changed"]
+            assert row["composite"] == Q and row["changed"] and row["retention_loss_found"] == []
             assert 0 in units
             assert any(
                 r.get("kind") == "retire_refused" and r.get("composite") == Q
@@ -533,15 +557,74 @@ def test_r_part_change_mutant_without_the_check_the_planted_change_retires(monke
 
     def retired(self, value, births):
         copy_ = real(self, value, births)
-        copy_.read_held = lambda turns, **kw: "GREET"
+        copy_.read_held = _part_plant(copy_, changed=1)
         return copy_
 
     monkeypatch.setattr(posed_problem.PosedActor, "retired", retired)
     with _private_brain() as (brain, _):
         a, b, q = _three_born_a(brain)
-        _solved_and_planted(q, a, b)
+        _solved_and_planted(brain, q, a, b)
         monkeypatch.setattr(type(brain), "_g9_solved_composites_of", lambda self, pid: [])
         assert brain.retire_posed_unit(PARTS[0], 0, ledger=_grower_ledger()) is None
+
+
+def test_r_part_change_loss_found_a_baseline_answer_already_changed_live_is_reported(monkeypatch):
+    """Ruling F's finding line, on the composite: the live probe before the retire already differs
+    from the solve row's baseline -> refused, with retention_loss_found."""
+    real = posed_problem.PosedActor.retired
+
+    def retired(self, value, births):
+        copy_ = real(self, value, births)
+        copy_.read_held = _part_plant(copy_)
+        return copy_
+
+    monkeypatch.setattr(posed_problem.PosedActor, "retired", retired)
+    with _private_brain() as (brain, _):
+        a, b, q = _three_born_a(brain)
+        _solved_and_planted(brain, q, a, b)
+        b.read_held = _part_plant(b, changed=1)  # a part's answer moved after the composite's solve
+        row = brain.retire_posed_unit(PARTS[0], 0, ledger=_grower_ledger())
+        assert row["reason"] == "composite held items changed" and row["retention_loss_found"]
+
+
+def test_r_part_change_no_solve_baseline_refuses():
+    with _private_brain() as (brain, _):
+        a, b, q = _three_born_a(brain)
+        q.reader.solved = q.reader.line_stamp()  # marked solved with no solve row: no baseline
+        row = brain.retire_posed_unit(PARTS[0], 0, ledger=_grower_ledger())
+        assert row["reason"] == "no solve baseline" and row["composite"] == Q
+
+
+def test_a_composite_with_an_unsolved_part_is_never_marked_solved_naming_the_part():
+    """The solved rule (A+B 21:46Z): every part solved at that moment; teaching stays allowed."""
+    with _private_brain() as (brain, _):
+        a, _, q = _three(brain)
+        brain._g9_apply_source({"op": "solved", "problem_id": PARTS[0]})
+        with pytest.raises(PosedRefused, match=r"COMPOSITE_PARTS_UNSOLVED: \['ii.twin'\]"):
+            brain._g9_apply_source({"op": "solved", "problem_id": Q})
+        assert q.reader.solved is None and "composite_solved" not in q.factory
+        brain._g9_apply_source({"op": "solved", "problem_id": PARTS[1]})
+        brain._g9_apply_source({"op": "solved", "problem_id": Q})
+        base = brain._g9_actors[Q].factory["composite_solved"]
+        assert set(base["parts"]) == set(PARTS)
+        assert all(
+            r == {"solved": True, "digest": brain._g9_actors[p].held_digest()}
+            for p, r in base["parts"].items()
+        )
+
+
+def test_owed_plain_teaching_on_a_solved_part_is_refused_and_the_digest_holds():
+    """A's owed red (21:46Z), posed leg: a solved part takes no posed teach (G9_SOLVED_FROZEN), so
+    the composite digest is unchanged. The chat / sleep / bout legs stay owed (they teach the chat
+    learner, not the posed actor; named in the design's owed lines)."""
+    with _private_brain() as (brain, _):
+        a, b, q = _three(brain)
+        for p in (*PARTS, Q):
+            brain._g9_apply_source({"op": "solved", "problem_id": p})
+        first = brain.composite_held_digest(Q)
+        with pytest.raises(PosedRefused, match="G9_SOLVED_FROZEN"):
+            brain.learn_part_d_episode(PARTS[0], _episode(), **_masks(a))
+        assert brain.composite_held_digest(Q) == first
 
 
 def test_r_composite_part_trial_is_refused_under_a_solved_composite_only():

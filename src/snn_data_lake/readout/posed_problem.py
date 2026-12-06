@@ -999,6 +999,27 @@ def posed_source(value):
             and leg["recovery"] == RETIRE_RECOVERY,
             "retire names the chat leg (published problem, out-weight norm, recovery sentence)",
         )
+    elif op == "solved" and "composite_solved" in value:
+        # alpha route piece 2 fold (A+B 2026-12-06 21:46Z): a composite's solve row records each part's
+        # solved status and held digest, and the composite probe's answers: its retention baseline
+        base = value["composite_solved"]
+        need(
+            set(value) == common | {"composite_solved"}
+            and type(base) is dict
+            and set(base) == {"parts", "probe"}
+            and type(base["parts"]) is dict
+            and all(
+                type(p) is str
+                and type(r) is dict
+                and set(r) == {"solved", "digest"}
+                and r["solved"] is True
+                and type(r["digest"]) is str
+                for p, r in base["parts"].items()
+            )
+            and type(base["probe"]) is list
+            and all(type(a) is str for a in base["probe"]),
+            "composite solve row: every part solved, its digest, the probe answers",
+        )
     elif op == "solved" and "frozen" in value:
         # port step 2b: the freeze set written on the solve row (flag-on Brains only); read, never
         # recomputed, by every later deposit check
@@ -1735,7 +1756,7 @@ class PosedActor:
         """One effect implementation; live caller admits first, boot caller validates full receipt."""
         posed_source(value)
         _need(event_id != self.last_event_id, "duplicate actor event")
-        if value["op"] == "trace":  # eligibility row r1: adopt the marker (factory travels in carriers)
+        if value["op"] == "trace":  # eligibility row r1: adopt the marker (factory is carried)
             self.validate_effect(value)
             self.factory = {**self.factory, "trace": TRACE_PER_EVENT}
             self.last_event_id = event_id
@@ -1749,6 +1770,9 @@ class PosedActor:
             return None
         if value["op"] == "solved":
             self.validate_effect(value)
+            if "composite_solved" in value:  # piece 2 fold: the recorded baseline, never recomputed
+                _need("composite" in self.factory, "composite solve row on a non-composite actor")
+                self.factory = {**self.factory, "composite_solved": value["composite_solved"]}
             self.reader.solved = self.reader.line_stamp()
             if "frozen" in value:  # port step 2b: the recorded set, never recomputed
                 self.population.freeze(self.factory["problem_id"], value["frozen"])

@@ -6712,18 +6712,37 @@ class Brain:
                 value["trial"] = {"judged": [problem_id], "items": len(before), "lost": 0}
             # alpha route piece 2, R-PART-CHANGE (r1 sec 10 item 4): a part's retire runs the composite
             # held check of every SOLVED composite that names it; any probe answer changed refuses
+            # Compared as ruling F (A+B fold 21:46Z): against the UNION of the solve baseline (the
+            # probe recorded on the composite's solve row) and the live probe just before the retire;
+            # no baseline refuses ("no solve baseline"); a baseline answer already changed live is a
+            # RETENTION LOSS FOUND (its own field on the refusal).
             for cid in self._g9_solved_composites_of(problem_id):
-                parts = self._g9_actors[cid].factory["composite"]["parts"]
+                q = self._g9_actors[cid]
+                parts = q.factory["composite"]["parts"]
+                base = (q.factory.get("composite_solved") or {}).get("probe")
+                if base is None:
+                    self._g9_retire_staged = None
+                    return refuse("no solve baseline", composite=cid)
                 if shared:
                     copies = {p: self._g9_retire_staged[0][p] for p in parts}
                 else:
                     copies = {problem_id: actor.retired(value, self._g9_birth_records())}
                 before = self._g9_composite_probe(cid, {})
                 after = self._g9_composite_probe(cid, copies)
-                changed = [i for i, (b, a) in enumerate(zip(before, after, strict=True)) if b != a]
-                if changed:
+                changed = [
+                    i
+                    for i, (s, b, a) in enumerate(zip(base, before, after, strict=True))
+                    if a != s or a != b
+                ]
+                found = [i for i, (s, b) in enumerate(zip(base, before, strict=True)) if b != s]
+                if changed or found:
                     self._g9_retire_staged = None
-                    return refuse("composite held items changed", composite=cid, changed=changed)
+                    return refuse(
+                        "composite held items changed",
+                        composite=cid,
+                        changed=changed,
+                        retention_loss_found=found,
+                    )
             self._g9_retire_pass = (problem_id, unit_id)
             try:
                 return self._g9_apply_source(value)
@@ -6824,6 +6843,7 @@ class Brain:
                 ):
                     value = {**value, "frozen": actor.freeze_set()}
         value = self._g9_composite_fill(value, mode)
+        value = self._g9_composite_solved(value)
         value = self._g9_trace_marker(value, mode)
         source = posed_source(value)  # pure primitive validation, no feature extraction/RNG
         pid, op = value["problem_id"], value["op"]
@@ -7367,6 +7387,30 @@ class Brain:
         while len(answers) > self.G9_ANSWER_WINDOW:
             del answers[next(iter(answers))]
 
+    def _g9_composite_solved(self, value):
+        """Alpha route piece 2 fold (A+B 2026-12-06 21:46Z): a composite is marked solved only when
+        EVERY part is solved at that moment; its solve row records each part's solved status and held
+        digest and the composite probe's answers (its retention baseline, compared as ruling F).
+        Posing and teaching a composite with unsolved parts stays allowed; only the mark is refused."""
+        from snn_data_lake.readout.posed_problem import _need
+
+        actor = (self._g9_actors or {}).get(value.get("problem_id"))
+        comp = None if actor is None else actor.factory.get("composite")
+        if comp is None or value.get("op") != "solved" or actor.reader.solved is not None:
+            return value
+        unsolved = [p for p in comp["parts"] if self._g9_actors[p].reader.solved is None]
+        _need(not unsolved, f"COMPOSITE_PARTS_UNSOLVED: {unsolved} not solved; the mark waits")
+        return {
+            **value,
+            "composite_solved": {
+                "parts": {
+                    p: {"solved": True, "digest": self._g9_actors[p].held_digest()}
+                    for p in comp["parts"]
+                },
+                "probe": list(self._g9_composite_probe(value["problem_id"], {})),
+            },
+        }
+
     def _g9_trace_marker(self, value, mode):
         """Eligibility row r1 (A+B 2026-12-06 21:42Z). Every live bind carries `"trace": "per_event"`
         in its factory (Q2; also a bind with no units, whose port a later admit creates). A live teach of a pre-marker port actor with no port
@@ -7381,7 +7425,12 @@ class Brain:
         if op == "bind" and type(f) is dict and "trace" not in f:
             return {**value, "factory": {**f, "trace": TRACE_PER_EVENT}}
         actor = (self._g9_actors or {}).get(value.get("problem_id"))
-        if op == "teach" and actor is not None and actor.stale_trace_learner() and not actor.teaches:
+        if (
+            op == "teach"
+            and actor is not None
+            and actor.stale_trace_learner()
+            and not actor.teaches
+        ):
             self._g9_door(
                 {"op": "trace", "problem_id": value["problem_id"], "trace": TRACE_PER_EVENT},
                 mode="live",

@@ -262,3 +262,34 @@ Red intents (tests/test_g10_alpha_route.py):
   retire hook and the `COMPOSITE_PART_TRIAL` refusal. Reds 1-4 pass (6 cases). Retire fixtures use a BORN part A
   (a constructed control retires nothing) and a constructed part B. Regression: 45 pass across the alpha route,
   2d-ii, trial door and t6c retire.
+
+### 12a. Piece 2 folds (A+B CONFIRMED d78f568d, 21:46Z), BUILT
+
+- **Solved rule.** A composite is marked solved only when EVERY part is solved at that moment
+  (`Brain._g9_composite_solved`, live door). Otherwise it is refused: `COMPOSITE_PARTS_UNSOLVED: [parts]`.
+  Posing and teaching with unsolved parts stays allowed; only the mark is refused.
+  - The solve row carries `composite_solved = {parts: {p: {solved, digest}}, probe: [answers]}`, its baseline,
+    recorded and never recomputed. `_effect` stores it in the actor factory (carried in every carrier). posed_source
+    types it.
+  - The learnability fixture (tests/alpha_learnability.py) marks NOTHING solved, neither parts nor Q. It never
+    emits a solved row, so the rule is not exercised there (disclosed).
+- **Retire compare as ruling F** (union):
+  - Refused if any probe answer after the retire differs from the solve baseline OR from the live probe just
+    before it.
+  - A baseline answer already changed live is a RETENTION LOSS FOUND: its own `retention_loss_found` field on the
+    refusal.
+  - No baseline (solved with no composite solve row) is refused: "no solve baseline".
+  - As before, it compares answers, not correctness.
+- Reds (tests/test_g10_alpha_route.py, all pass):
+  - the planted change: wrong to another wrong on a part item. The part's own guard passes and the composite
+    check refuses. The no-change case retires;
+  - mutant;
+  - loss-found;
+  - no-baseline;
+  - unsolved part never marked solved, naming the part, with the baseline digests equal to the parts' held
+    digests;
+  - A's owed red, posed leg: a solved part refuses posed teach and the digest holds.
+  The retire fixtures now solve through the door.
+- OWED (A): the chat / sleep / bout legs of "plain teaching on a solved part". They teach the chat learner, not
+  the posed actor. The red is owed: the composite digest unchanged across a chat turn, a sleep replay and a bout,
+  when those paths are wired to posed actors.
