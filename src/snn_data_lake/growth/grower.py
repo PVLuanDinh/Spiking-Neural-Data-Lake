@@ -35,6 +35,7 @@ import dataclasses
 import hashlib
 import json
 import os
+from types import SimpleNamespace
 from typing import TYPE_CHECKING
 
 from snn_data_lake.growth.growth_loop import LedgerError  # no torch behind it
@@ -1617,7 +1618,22 @@ class Grower:
                 lost[other] = gone
         return lost or None
 
-    def _solve_snapshot(self, loop):
+    def snapshot_off_loop_solve(self, learner, problem_id):
+        """The solve snapshot for a problem solved OFF the loop (the retention fresh-block driver's held
+        problem, solved by `attempt` as its plan says): the caller writes it right after the solving
+        attempt returns True, before any other step. Same row and read as a loop solve, with
+        `route: "off-loop attempt"`. Refused on the live home; refused if the arm's last attempt is
+        not a solve."""
+        self._refuse_live_home()
+        if not (getattr(learner, "attempts", None) and learner.attempts[-1].get("solved")):
+            raise AdmissionRefused(
+                f"problem {problem_id!r}: an off-loop snapshot follows a solving attempt only"
+            )
+        self._solve_snapshot(
+            SimpleNamespace(learner=learner, problem_id=problem_id), "off-loop attempt"
+        )
+
+    def _solve_snapshot(self, loop, route="loop"):
         """A+B 2026-12-06: at a solve, before the attempt row, write the per-item read of the problem's
         taught items (the held read path, learning off) with the reader and the learner digest. The
         digest is taken before and after the read: a read that moved the learner raises."""
@@ -1633,6 +1649,7 @@ class Grower:
                 "items": items,
                 "reader": SOLVE_SNAPSHOT_READER,
                 "digest": before,
+                "route": route,
             }
         )
 

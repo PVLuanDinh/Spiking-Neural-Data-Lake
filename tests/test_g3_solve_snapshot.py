@@ -248,3 +248,24 @@ def test_a_refused_trials_retire_rows_do_not_reset_the_baseline(tmp_path):
     g._solve_snapshot(SimpleNamespace(learner=first, problem_id=HELD.id))  # the weaker re-solve
     with pytest.raises(TaughtRefused, match=r"lost items \[0"):
         _pose_second(learner, first, path)
+
+
+def test_an_off_loop_solve_snapshotted_at_its_solve_is_a_claimed_runs_baseline(tmp_path):
+    """The fresh-block driver's route: the plan's attempt(400), then the snapshot at once."""
+    learner = tp.canonical_incumbent(SEED)
+    first = gc.ArmLearner(learner, HELD, SEED)
+    path = tmp_path / "l.bin"
+    g = Grower.over_ledger(_ledger(path))
+    with pytest.raises(grower.AdmissionRefused, match="follows a solving attempt only"):
+        g.snapshot_off_loop_solve(first, HELD.id)  # no attempt yet
+    assert first.attempt(400)
+    g.snapshot_off_loop_solve(first, HELD.id)
+    (snap,) = _rows(_ledger(path), grower.SOLVE_SNAPSHOT_KIND, HELD.id)
+    assert snap["route"] == "off-loop attempt" and snap["digest"] == first.held_digest()
+    arm = gc.ArmLearner(learner, GROWN, SEED)
+    out = gc.run_held_arm(
+        "C1", arm, _ledger(path), [first], admission=_admission(), epochs=2, claimed=True
+    )
+    assert out["held_no_snapshot"] == []
+    (pose,) = _rows(_ledger(path), grower.POSE_KIND, GROWN.id)
+    assert pose["held_baseline_source"] == {HELD.id: "solve snapshot"}

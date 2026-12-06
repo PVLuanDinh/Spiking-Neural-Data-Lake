@@ -1445,3 +1445,20 @@ read) is NOT in this build: a separate owner item on the posed path / port with 
   reopened the path (solved -> a refused trial -> weaker re-solve accepted). The OR runs over EVERY snapshot of
   the problem. A retire of COMMITTED units, once built (the posed-path retire item), resets by its own row kind.
   Red: test_a_refused_trials_retire_rows_do_not_reset_the_baseline.
+
+### 38b. The retention fresh-block driver change (the gate A set on 01:07Z), built 2026-12-06, for A and B
+
+Built as a DIFFERENT form from the owed line's "solve its first problem on the loop", for the reviewers to rule:
+the plan solves the held problem with `first.attempt(400)`. Moving that solve onto the loop (run_arm / pose_arm)
+changes the plan's procedure: GrowthLoop.run diagnoses before its first attempt and, on a growth kind, tries to
+GROW the held problem first (and a held problem with grown units is then refused by the second ArmLearner, the
+one-problem port rule). So the driver keeps the plan's attempt(400) and writes the snapshot AT that solve:
+- `Grower.snapshot_off_loop_solve(learner, problem_id)`: same row, read and digest as a loop solve, with
+  `route: "off-loop attempt"`; refused on the live home and unless the arm's last attempt is a solve. Called by
+  the driver right after `attempt(400)` returns True, before any other step.
+- Block seeds and the preflight smoke run with `claimed=True` (a held problem without a snapshot refuses);
+  `--smoke` runs stay unclaimed.
+- Red: test_an_off_loop_solve_snapshotted_at_its_solve_is_a_claimed_runs_baseline (refusal before a solve; the
+  route and digest; a claimed C1 run takes the snapshot as its baseline). Exposed-seed check: the preflight
+  (9950, a, 3 epochs) ran end to end on the claimed path, held_no_snapshot [] (not read; 9950 is exposed).
+If A+B want the loop route instead, the diagnose-first and grow-first differences above need a plan amendment.
