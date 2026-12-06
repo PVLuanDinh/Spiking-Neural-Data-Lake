@@ -217,3 +217,18 @@ takes the seed list (needed by the block reader); the printed numbers are unchan
 can be at most "more memory, not a usable pool". Recommended: keep W2 in the block as registered (no change after
 dev rows; its memory and stability are reported). The other option, dropping W2 by a dated amendment, would put
 alpha back to 0.0125 per stream for W1 and shrink the cap, but it is a design change made after seeing dev rows.
+
+## 13. Signed (C+D, 2026-12-06 00:01Z) and folds
+
+Dev result and cap line SIGNED by both; both recomputed the dev rows and match. Cap 107, looks 27/54/81/107,
+`guard(0.10, 0.268, 0.00625, m 2)`; futility armed only at the cap is accepted. **W2 KEPT as registered** (both:
+dropping it would be a design change on dev rows); its expected block reading "MORE MEMORY, NOT A USABLE POOL" is
+worth having.
+
+Lines added before the block:
+- **Band at 2,048 (finding, not used).** The band sits near w 0.75 (6 of 8 in band, median sigma 0.954). W1 0.8125
+  reads median 1.026 (2 of 8 in band), just past the band at this width.
+- **W1's tail (D).** After the input stops, W1 falls below 1% in 3-5 ticks against TUNED's 1-2. That longer tail is
+  consistent with its memory gain and is to be watched on real input before any live use.
+- **W2's memory (D).** Part of W2's extra MC may be self-sustained activity rather than usable memory.
+- **256-unit curve (C).** A line was added to the row (a) result on PR 34: stability was not read at 256.
