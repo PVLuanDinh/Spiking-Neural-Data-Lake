@@ -146,6 +146,107 @@ POOL_RETIRED = (
 )
 
 
+#: posed trial fork (design r1, A+B 2026-12-06): the ops a trial runs and a bracket re-executes;
+#: an op inside a bracket carries `bracket` = the open mark's event id (membership by TAG)
+TRIAL_OPS = ("teach", "read", "admit")
+#: the three bracket marks; written only by the door's trial commit and the boot's abandon
+BRACKET_MARKS = ("trial_commit_open", "trial_commit_close", "trial_commit_abandoned")
+#: the close carries the grower's `taught_commit` row body field for field (R-CLOSE-BODY)
+COMMIT_FIELDS = frozenset(
+    {"problem_id", "unit_ids", "epochs", "solved", "report", "held_gained", "held_gained_then_lost"}
+)
+
+
+def _count(v):
+    return type(v) is int and v >= 0
+
+
+def _bracket_mark_ok(value):
+    """Field shapes of the three marks (posed_source's exact-set rule; an older build refuses them)."""
+    op, keys = value["op"], set(value)
+    common = {"op", "problem_id"}
+    if op == "trial_commit_open":
+        d = value.get("trial_digest_masked")
+        return (
+            keys == common | {"n_ops", "trial_digest_masked"}
+            and _count(value["n_ops"])
+            and type(d) is str
+            and len(d) == 64
+            and all(c in "0123456789abcdef" for c in d)
+        )
+    tagged = type(value.get("bracket")) is str and value["bracket"]
+    if op == "trial_commit_abandoned":
+        return keys == common | {"bracket"} and tagged
+    c = value.get("commit")
+
+    def held(m):
+        return type(m) is dict and all(
+            type(k) is str and type(ids) is list and all(_count(i) for i in ids)
+            for k, ids in m.items()
+        )
+
+    return (
+        keys == common | {"bracket", "n_ops", "commit"}
+        and tagged
+        and _count(value["n_ops"])
+        and type(c) is dict
+        and set(c) == COMMIT_FIELDS
+        and c["problem_id"] == value["problem_id"]
+        and type(c["unit_ids"]) is list
+        and all(_count(u) for u in c["unit_ids"])
+        and _count(c["epochs"])
+        and type(c["solved"]) is bool
+        and type(c["report"]) is dict
+        and held(c["held_gained"])
+        and held(c["held_gained_then_lost"])
+    )
+
+
+def bracket_scan(events):
+    """R-BRACKET pre-scan (fork r1 sec 3.6, 9 change 4, 12 point 1), over the whole boot event list.
+
+    Membership is by TAG. Returns (skip, open_ids, closed): `skip` = bracket ids whose tagged ops
+    replay never applies (open, or abandoned); `open_ids` = {id: problem} with no close and no
+    abandon row (the boot writes their abandon row); `closed` = {id: commit body}. Refused, fail
+    closed: a nested open, an orphan or repeated close/abandon, a tagged op outside its own open
+    span, and an UNTAGGED posed event after an open bracket that has no close or abandon (the door
+    lock makes that impossible live, so seeing it means a writer broke the lock). Chat and other
+    non-posed events are never skipped, wherever they fall."""
+    current, opened, ended, closed = None, {}, set(), {}
+    for event in events:
+        if event.get("kind") != "posed_problem":
+            continue
+        value, eid = json.loads(event["source"]), event["event_id"]
+        op = value.get("op")
+        if op == "trial_commit_open":
+            _need(current is None, f"BRACKET_NESTED: {eid} opens inside open bracket {current}")
+            current, opened[eid] = eid, value["problem_id"]
+        elif op in ("trial_commit_close", "trial_commit_abandoned"):
+            b = value["bracket"]
+            _need(
+                b in opened and b not in ended and opened[b] == value["problem_id"],
+                f"BRACKET_ORPHAN: {op} {eid} names no open bracket of its problem ({b})",
+            )
+            ended.add(b)
+            if op == "trial_commit_close":
+                closed[b] = value["commit"]
+            if b == current:
+                current = None
+        elif "bracket" in value:
+            _need(
+                value["bracket"] == current,
+                f"BRACKET_TAG: {eid} is tagged {value['bracket']} outside that bracket's open span",
+            )
+        else:
+            _need(
+                current is None,
+                f"BRACKET_INCONSISTENT: untagged posed event {eid} after open bracket {current} "
+                "with no close or abandon row",
+            )
+    skip = set(opened) - set(closed)
+    return skip, {b: pid for b, pid in opened.items() if b not in ended}, closed
+
+
 def live_read_ok(value):
     """H fold (A+B 2026-12-06): a judged read entering at the LIVE door carries read_v 2. Replay is
     not a door: a journaled pre-H read (no read_v) replays with its carried semantics."""
@@ -646,6 +747,15 @@ def posed_source(value):
         if not v:
             raise PosedRefused(m)
 
+    if type(value) is dict and "bracket" in value and value.get("op") in TRIAL_OPS:
+        # fork r1: a tagged trial op is the untagged op plus its bracket id, nothing else
+        need(type(value["bracket"]) is str and value["bracket"], "bracket tag")
+        posed_source({k: v for k, v in value.items() if k != "bracket"})
+        return json.dumps(value, sort_keys=True, separators=(",", ":"), allow_nan=False)
+    if type(value) is dict and value.get("op") in BRACKET_MARKS:
+        need(type(value.get("problem_id")) is str and value["problem_id"], "problem identity")
+        need(_bracket_mark_ok(value), f"{value['op']} fields")
+        return json.dumps(value, sort_keys=True, separators=(",", ":"), allow_nan=False)
     need(
         type(value) is dict
         and value.get("op") in {"bind", "teach", "read", "reset", "admit", "retire", *LINE_SET_OPS},
