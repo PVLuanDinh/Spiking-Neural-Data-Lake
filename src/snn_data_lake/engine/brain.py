@@ -6789,7 +6789,9 @@ class Brain:
                 if refused:
                     key = "admit_refused_not_silent_session_only"
                     self._g9_port_counts[key] += 1
-                    if bound_only:  # refused by the warm bound while silent cold (A 02:50Z)
+                    # refused by the warm bound ALONE: no unit is cold-loud on any solved actor
+                    # (A 02:50Z, counted per admission; fix 02:53Z)
+                    if bound_only == refused:
                         self._g9_port_counts["admit_refused_bound_only_session_only"] += 1
                     _need(
                         False,

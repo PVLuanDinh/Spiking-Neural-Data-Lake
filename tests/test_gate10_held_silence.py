@@ -21,7 +21,8 @@ COUNT = "admit_refused_not_silent_session_only"
 
 
 def _value(ledger, actor, new, weight=0.2):
-    """A recorded admit's value + ticket for `new` onto `actor` (births written to the lake)."""
+    """A recorded admit's value + ticket for `new` (a unit or a tuple of units) onto `actor`
+    (births written to the lake)."""
     from snn_data_lake.growth.growth_loop import make_admission
 
     admission = make_admission(
@@ -31,27 +32,29 @@ def _value(ledger, actor, new, weight=0.2):
         seed=9000,
     )
     pid, batch = actor.factory["problem_id"], ledger.next_batch_id()
+    batch_units = new if isinstance(new, tuple) else (new,)
     labels, ticket = admission(
-        (new,), pid, batch, resolve_problem=lambda p: p == pid, known_unit=ledger.known_unit
+        batch_units, pid, batch, resolve_problem=lambda p: p == pid, known_unit=ledger.known_unit
     )
-    ledger.record_units((new,), labels, pid, batch)
-    ledger.record_spend(pid, 1, 1)
+    ledger.record_units(batch_units, labels, pid, batch)
+    ledger.record_spend(pid, len(batch_units), 1)
     attachments = copy.deepcopy(actor.factory["attachments"])
     attachments += [
         {
             "source": label,
-            "target": new.unit_id,
+            "target": unit.unit_id,
             "sign": 1,
             "weight": weight,
             "delay": 0,
             "receipt": "2" * 64,
         }
+        for unit in batch_units
         for label in actor.reader.labels
     ]
     value = {
         "op": "admit",
         "problem_id": pid,
-        "units": unit_rows((*actor.units, new)),
+        "units": unit_rows((*actor.units, *batch_units)),
         "birth_rows": [r for r in ledger.birth_records().values() if r["problem_id"] == pid],
         "w_feed": [row + [0.0] for row in actor.feed],
         "attachments": attachments,
@@ -242,3 +245,19 @@ def test_the_bound_reads_the_rows_the_installed_port_delivers():
         tau = after.reader.learner.tau
         bound = afferent_bound((new,), value["attachments"], tau)
         assert bound == afferent_bound((new,), delivered, tau) and bound[new.unit_id] > 0
+
+
+def test_the_bound_only_count_skips_an_admission_that_a_cold_loud_unit_refuses_anyway():
+    """A's fix (02:53Z): one cold-loud and one bound-only unit in ONE admission is refused, and the
+    over-refusal count does not move (the cold-loud unit refuses it whatever the bound says)."""
+    with _private_brain() as (brain, _):
+        ledger, _, actor = _bind(brain, n=3)
+        actor = _solve(brain, actor)
+        loud = _new(actor, silent=False)
+        edge = replace(loud, unit_id=loud.unit_id + 1, sign=-1)
+        edge = replace(edge, threshold=_cold_peak(actor, edge) + 1e-3)
+        assert actor.fires_on_taught([loud, edge]) == [loud.unit_id]
+        with pytest.raises(PosedRefused, match="GATE10_HELD_SILENCE"):
+            _admit(brain, ledger, actor, (loud, edge))
+        assert brain._g9_port_counts[COUNT] == 1
+        assert brain._g9_port_counts["admit_refused_bound_only_session_only"] == 0

@@ -547,3 +547,7 @@ posed path licenses no growth through the certificate.
   - `context` delivers arrivals only for `self.rows` (grown_code.py:485).
   - New unit ids are fresh, so no older row targets them.
   - Red: test_the_bound_reads_the_rows_the_installed_port_delivers (equal bounds after install).
+- **Counter fix (A, relay 02:53Z; round 2 confirmed at 26d38347):** `admit_refused_bound_only_session_only`
+  now counts an admission only when the bound ALONE refuses it (`bound_only == refused`: no unit is
+  cold-loud on any solved actor). Red: one cold-loud + one bound-only unit in one admission is refused
+  and the count stays 0.
