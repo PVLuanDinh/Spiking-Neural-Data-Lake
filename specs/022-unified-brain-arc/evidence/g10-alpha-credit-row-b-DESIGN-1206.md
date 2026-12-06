@@ -120,3 +120,35 @@ Why this answers both failures:
 - Per teach, the cost is O(delivered rows) plus one peak-drive scan of the target unit's window (12 steps). That
   is the same order as today.
 - No new state: should() is read from the unit row, and peak drive is recomputed from this event's afferents.
+
+## 9. r1: A+B CONFIRMED FOR BUILD (22:15Z, union). Folds (own commit, before the reds run)
+
+- Q1: t_ref = the PEAK-DRIVE step, ties to the EARLIEST peak step. Red R-TREF-TIE. With no arrival in the event
+  on a row, that row's e is 0 (no pre >= start, so nothing pairs). This is stated here and has its own red,
+  R-NO-ARRIVAL-ZERO.
+- Q2: COMPOSITE KEYED ROWS ONLY. DATED OWED LINE (2026-12-06): bare (non-composite) return rows keep the read-RPE
+  credit fault. There is NO live use of bare return-row learning until its own row lands, with a retention read
+  and a pin scan.
+- Q3: the vote is PLANTED for the re-run.
+  - Every result is labelled "output map planted": given the unit's GOAL vote, return rows learn the AND.
+  - It is a component check, never "composition learned". The vote is disclosed.
+  - OWED before any composition claim: a learned-out arm with its own short design (start rule, deadlock check), as
+    a named report-only cell.
+- ORDER (B): build now. The RE-RUN WAITS for S1's reading, and the rule used follows S1's pick (P2). Re-run seeds
+  are claimed only after S1 is read.
+- lr is the existing port rule dict's `lr` (taken from the reader's neurons at bind, posed_problem port rule;
+  RSTDP default r_stdp.LR = 0.1). It is cited, not tuned. a_plus and tau_plus come from the same dict.
+- Red R-NO-RPE: the read RPE never reaches keyed rows by any path, including `reward_deltas`. Keyed-row deltas are
+  identical for reward +5, 0 and -5.
+
+Build choices (G3, disclosed):
+- `posed_problem.COMPOSITE_MARGIN = 0.031`. A red pins it equal to `composite_polytope_misses`' default m.
+- The marker is the composite factory field `"credit": "unit_error_v1"`, added by the live door at a composite
+  bind. It is refused on a non-composite factory.
+- The actor computes, per target unit: should = out[y] > 0, where y is the taught label's index in the factory
+  labels; the peak drive and earliest peak step over 1..window, from the same `_drive`, ranks and afferents as the
+  crossing (last turn of the event). It passes them to `GrownReturnPort.apply(unit_credit=...)` with the keyed
+  row indices, m, and the band.
+- (a) guard: band = `label_band(Q's learner)`, applied to keyed rows as the ratchet `clip_to_sign(band=,
+  prior=)`. None means the guard is off; results say "keyed rows unbounded (no band)".
+- Non-keyed rows on a composite actor keep the RPE rule. Reads (learn off) change nothing.
