@@ -768,3 +768,58 @@ def test_every_common_writer_caller_holds_the_r2_lock():
         "_r2_run_bout": True,
         "_r2_sleep_learning": True,
     }
+
+
+@pytest.mark.pool
+def test_with_a_shared_population_the_slice_is_every_shared_actor_and_its_sync_is_concurrent():
+    """Fold 3 (A): the slice digest includes the population, so every actor sharing it must be
+    in the slice or a legitimate sync would VOID the home. With two problems on one population a
+    trial on ii.xor slices both; a chat turn whose context is ii.twin is counted as a slice effect,
+    so a population move in that span reads "concurrent" (discarded) and the latch stays open.
+    Disclosed: that sync itself moves no slice byte here; the move is planted."""
+    from test_multi_problem_port_2b import _port_brain
+    from test_multi_problem_port_2di import _two
+
+    with _port_brain() as (brain, _):
+        _two(brain, solve=False)
+        assert brain._g9_population is not None
+        assert brain.brain._ixn._g9_context["problem_id"] == "ii.twin"
+        shared = tuple(sorted(p for p, a in brain._g9_actors.items() if a.shared))
+        assert brain._g9_slice_pids("ii.xor") == shared == ("ii.twin", "ii.xor")
+        brain._g9_trial_open("ii.xor")
+        brain.brain.teach("chat on the other problem", "GREET")
+        assert brain._g9_trial["slice_touched"] == 1
+        # measured on this fixture: the sync onto ii.twin moves no slice byte, so nothing faults
+        assert brain._g9_trial_fault() is None
+        # the rule itself, on a planted population move after that counted sync: "concurrent"
+        # (discarded, latch open), never VOID
+        brain._g9_population.feed[0][0] += 1e-3
+        assert brain._g9_trial_fault()[0] == "concurrent"
+        with pytest.raises(PosedRefused, match="concurrent"):
+            brain._g9_trial_commit(_commit_body())
+        assert brain._r2_fault is None
+
+
+def test_the_sleep_bout_and_percept_writers_touch_no_posed_actor():
+    """Fold 3 (A): only `_g9_sync_context` bumps `slice_touched`, so no other journaled writer may
+    move a slice actor or the population. Static, one level: the three other writers reference no
+    posed registry, population or sync name."""
+    import ast
+    from pathlib import Path
+
+    import snn_data_lake.engine.brain as module
+
+    tree = ast.parse(Path(module.__file__).read_text(encoding="utf-8"))
+    seen = {}
+    for f in ast.walk(tree):
+        if isinstance(f, ast.FunctionDef) and f.name in (
+            "_record_percept",
+            "_r2_run_bout",
+            "_r2_sleep_learning",
+        ):
+            seen[f.name] = sorted(
+                n.attr
+                for n in ast.walk(f)
+                if isinstance(n, ast.Attribute) and ("_g9" in n.attr or "posed" in n.attr)
+            )
+    assert seen == {"_record_percept": [], "_r2_run_bout": [], "_r2_sleep_learning": []}

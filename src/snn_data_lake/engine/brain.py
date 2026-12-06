@@ -6292,7 +6292,11 @@ class Brain:
             and context["problem_id"] in trial["slice"]
         ):
             # fold 2026-12-06 (A, B, C): the journaled effects onto slice actors while the trial
-            # is open; the only path one can take (the live door refuses a slice op by name)
+            # is open; the only path one can take (the live door refuses a slice op by name; the
+            # sleep, bout and percept writers touch no posed actor, static red). With a shared
+            # population the slice is EVERY shared actor, so a sync onto any population-sharing
+            # actor is counted. Also counted when the pid is refused (the sync writes nothing
+            # then): over-counts toward "concurrent", the safe direction.
             trial["slice_touched"] += 1
         # ruling H1 (2026-12-06): a chat turn's sync onto a slice actor is applied while a trial
         # is open, exactly as replay applies it; the committed slice then moves and the trial is
@@ -7075,8 +7079,9 @@ class Brain:
         """The post-reset fork fingerprint of THE reservoir (what a posed op reads through, as
         `held_digest` builds it): its structure only, so a wake tick does not move it.
         Owed (2026-12-06, before any live use; joins the 2,048 timing line): this deep-copies
-        the pool at each open and fault check (O(pool)); read the live pool's structure fields
-        directly, if A agrees they are the same fields."""
+        the pool at each open and fault check (O(pool)). A direct read of the live pool's
+        structure fields may replace it only with an equality red: on the fixture and after a
+        sleep, the direct fields' digest == reservoir_fork(...).fingerprint()."""
         from snn_data_lake.readout.posed_problem import reservoir_fork
 
         return reservoir_fork(self._reservoir_of()).fingerprint()
@@ -7258,8 +7263,8 @@ class Brain:
                 self._g9_bracket, self._g9_bracket_ids = None, []
 
     def _g9_write_abandoned(self):
-        """The unclosed brackets' terminators, once per open id, by a holder of the home write
-        lock (boot, or the first lend that takes the lock). Callers hold `_r2_lock`."""
+        """The unclosed brackets' terminators, once per open id, by a boot holding the home write
+        lock (fail-closed: no other path writes them). Callers hold `_r2_lock`."""
         from snn_data_lake.readout.posed_problem import _need
 
         _need(self._g9_lock_token is not None, "abandoned rows need the home write lock")
@@ -7582,8 +7587,8 @@ class Brain:
                 from snn_data_lake.substrate.binlog import acquire_owner
 
                 self._g9_lock_token, self._g9_lock_reason = acquire_owner(lock_path)
-                if self._g9_lock_token is not None and self._g9_unabandoned:
-                    self._g9_write_abandoned()  # the rows come first, before any goal write
+            # (no abandoned rows here: this process's open-bracket set is from its boot scan and
+            # may be stale; posed ops stay refused until a lock-holding boot writes them, fold 3)
             return handle
 
     # distinct-from: home.py -- this Brain's own write-door verdict; never acquires
