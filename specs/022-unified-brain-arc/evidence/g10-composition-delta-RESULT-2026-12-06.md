@@ -7,9 +7,22 @@ Rows: `g10-composition-delta/held-out.json` (sha256 prefix 4f5b82611c4c0372). Co
 incumbent (seed 11), no learner taught, no seed spent. Platform: Linux 6.18.44, Python 3.14.6, numpy 2.5.5,
 scipy 1.18.1.
 
-## Author's label, by D3/D4: ITEM FORM REFUSED (1 of 5 pairs in band, M = 3). Fallback (c) follows.
+## SIGNED by A+B 20:09Z: ITEM FORM REFUSED (1 of 5 pairs in band, M = 3). Fallback (c) follows.
 
-Finding (D3 wording): **"part units do not carry to unseen contexts at this fit, under the frozen code"**.
+Finding (A's wording, signed; B's is contained in it): **"Under the frozen recency rank code, a part unit fitted
+with its words at ranks 2-3 (part first) did not fire when unseen words occupied ranks 0-1 (0 of 4 on held-out,
+4 of 5 pairs). A part unit at ranks 0-1 (part last) carried (4 of 4)."** Sent to the encoding row (PR 46) as a
+report-only observation, not as an encoding limit.
+
+**i60 + i70 checks (A+B fold 2, run after signing, decide nothing beyond these two rules):**
+- (a) Binding re-solve (B): it ran. The cone box was touched, and the 10 x re-solve moved the margin by 3.6e-10
+  (margin 0.50568 vs 0.50568), so the contact is not binding and the read is usable. The count stays 1 of 5.
+- (b) Leakage (A): no fit text of either part holds an i60 or i70 word (`check_fit` on both parts), and no fit
+  text's input code equals any Q text's code (exact match over the full encoded code: 0 of 16). The nearest fit
+  text to a Q text is L1 100 on the code (median 108), inside the other pairs' range (66-128). No leak, so the
+  pair is not refused by this rule. (It is still reported, not served, by D4.)
+- A why-read (per-unit fire pattern by rank, shared words with the w1 fit texts, threshold slack) is owed,
+  report-only, after the (c) draft. It cannot reopen the item form.
 
 | Pair (w0) | Verdict | Union | Part-first units, held-out fire | Part-last units, held-out fire |
 |---|---|---|---|---|
@@ -37,7 +50,7 @@ Finding (D3 wording): **"part units do not carry to unseen contexts at this fit,
   combines the two answer drives. Label: "COMBINES EARLIER ANSWERS (parts presented separately)". The harness
   supplies the decomposition. (d) linked units stays the C2 route only where the parts' units fire in Q, which on
   this family is part-last only.
-- The three PIN1 strict xfails on PR 44 now become reds for the refused branch, in their own commit.
+- The three PIN1 strict xfails became reds for the refused branch at PR 44 5d92b149.
 
 Must not say: "composition fails", "the brain cannot combine", or anything about learning. This is a construction
 read on one family under the frozen code. Nothing to Luan before A+B sign.
