@@ -353,3 +353,38 @@ The pilot reports the relation between J and measured p95 latency across its con
 slope), so a proxy gain that buys no latency is visible before the test read. A margin of 0.02 can come back only by a
 later dated pre-data amendment, never from data. Losing position, recorded: m = 0.02 powered at 0.05 (C's: the counters
 are exact and the cost is charged inside J). r2.5's W sizing re-runs at (0.05, 0.10).
+
+## r3.7, 2026-12-06: T106 enumerated the space (PROPOSAL for reviewers A and B; not adopted, pre-data)
+
+**Where r3.7 and earlier sections disagree, r3.7 wins once both reviewers confirm it.** Record:
+`a2-t106-search-space-1206.md` (probes in `a2-t106-probes/`, deterministic, no seed, no trace, no lake copy).
+
+### r3.7.1 What T106 found
+
+- The live recall path has one knob that moves a counted term: the LAESA pivot count (`n_medoids`, about 5 distinct
+  values at the 64-episode window). `cache_cap` and `disk_threshold` never act there (window 64 <= 4096, RAM mode).
+  The live deep tier is a whole-lake scan with no derived structure.
+- The pointer index's sqlite `cache_size` and `mmap_size` move no deterministic counter stdlib can read (VDBE steps,
+  rows, answers identical over 24 settings); `page_size` and checkpoint cadence move only on-disk bytes, and not
+  byte-deterministically. Python's `sqlite3` has no page-read status, so r2.1's "sqlite page reads through a counting
+  hook" has no stdlib hook.
+- Every r2.2 knob wired on every path (live, standalone whole-lake, `episode_index` if T102 adopts it) gives at most
+  11,520 configurations that move J, against r3.1's bar of 100 x E = 40,000. The knobs act on separate structures,
+  so J is additive across groups and GREEDY reaches the optimum.
+- Co-recall grouping of postings is a posting-format change, not a setting; it leaves the space.
+
+### r3.7.2 Proposed rule
+
+1. **r3.1's feasible-space count is of configurations that move J**, not raw grid points: two configurations whose
+   counters are identical on the pilot count once. Otherwise a plateau of inert settings could pass r3.1 and every arm
+   would tie on it.
+2. **Disposition now (author's recommendation, option P):** T105 is NOT frozen and SA is NOT built. A dated line is
+   recorded: "A1 annealing not testable at this size: J-moving feasible space <= 11,520 < 100 x E; no null on annealing
+   is written (P8: the null would not name a scale that can speak to annealing)". **Reopen trigger:** a derived lake
+   structure whose J-moving feasible space is at least 100 x E, re-enumerated by T106's probes (first candidate: T102
+   ADOPT plus a per-token or per-tier access policy at a lake size that puts the window in disk mode).
+3. **Alternative (option X), not recommended:** r3.1's exhaustive re-scope on the live path: EXH over the `n_medoids`
+   grid on validation, compared with INC on test under r2.5 and r3.6, recorded as "annealing not tested". Against it:
+   it needs the private-lake trace (r2.7) and T107's promotion machinery to tune one integer with about 5 values, and
+   it does not touch SC-018, which asks for annealing.
+4. Either way SC-018 stays OPEN and T107 does not start (T073/T074 are unbuilt).
