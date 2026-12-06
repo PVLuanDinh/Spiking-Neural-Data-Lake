@@ -90,3 +90,36 @@ So at 256, as at 2,048, the top of the curve appears to run away and W1 does not
 - The verdict binds to N 256, k 8, these fixture and wake streams, and the constant threshold.
 - A "usable" verdict clears only owed line 2. Lines 1 and 3-7 still stand before any TUNED recommendation.
 - Changing TUNED is always Luan's decision.
+
+## 8. RESULT (2026-12-06 ~02:55Z; seeds 49081-49142, board L102 re-used per C+D R; `wg_stab256_read.py` once)
+
+**VERDICT: W1 USABLE AT 256 ON THESE STREAMS** (N 256, k 8, fixture multi + wake streams, constant threshold).
+
+- **Run.** All 62 seeds completed in four foreground batches while the session stayed active. There were no
+  crashes, no `.part` files and no interruption. Disclosed: a detached launch was refused by this session's
+  permission layer, so the batches ran in the foreground.
+- **Shas beside the verdict (D).**
+  - Reader `wg_stab256_read.py`: d548e5c738d7.
+  - `wg_wide_dev.py`: 5cd137c66cda.
+  - Output `wg_stab256_read.out`: 8307f32a1248.
+  - Row (b)'s outputs re-generated after the arms change, byte-identical (this author's run): `wg_wide_read.out`
+    71a81117a103 and `wg_wide_dev.out` addb4e217cf3.
+- **Disclosure (D).** Memory was read on these seeds; stability was not; no memory number is recomputed.
+
+**W1 0.8125 against TUNED (seed medians):**
+- Saturated share is 0.307 against 0.313, and silent share 0.488 against 0.498.
+- Wake saturated share is 0.008 for both, and block drift 0.0024 against 0.0028.
+- Wake rate is 0.195 against 0.177, which is x1.10.
+- After input stops, W1 falls below 1% at ticks 2-6, against TUNED's 1-2, on every seed. No seed is still firing at
+  tick 200.
+- No arm or seed crosses the wake 0.10 line, except 2.0 on 2 seeds (report only).
+
+**Report only:**
+- **1.5** is UNUSABLE (runaway). 56 of 62 seeds are still at or above 1% at tick 200; in 81 of the 124 quiet reads the
+  rate never drops below 1%; up to 28% of units are firing at tick 200.
+- **2.0** is UNUSABLE (runaway). 61 of 62 seeds are still at or above 1% at tick 200, and up to 37% of units are
+  firing at tick 200.
+
+**Reading.** At the live width, as at 2,048, w 0.8125 keeps its activity in bounds while the top of the 256 memory
+curve (1.5, 2.0) runs away. So the 256 curve's "memory keeps rising to w 2.0" is memory from pools that are not
+usable. This clears owed line 2 only. Lines 1 and 3-7 stand, and changing TUNED is Luan's decision.
