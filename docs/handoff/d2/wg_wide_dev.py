@@ -68,11 +68,11 @@ def pilot(rows):
     return max(sds)
 
 
-def stability(rows, seeds=SEEDS):
+def stability(rows, seeds=SEEDS, arms=("tuned", "w1", "w2")):
     st = [r for r in rows if r["stream"] == "stability"]
-    arm = {a: {r["seed"]: r for r in st if r["arm"] == a} for a in ("tuned", "w1", "w2")}
+    arm = {a: {r["seed"]: r for r in st if r["arm"] == a} for a in arms}
     out = {}
-    for a in ("tuned", "w1", "w2"):
+    for a in arms:
         rs = arm[a]
         keys = ("saturated", "silent", "wake_saturated", "block_drift", "wake_rate")
         for k in keys + ("repeat_hamming",):

@@ -1,4 +1,7 @@
-# Owed read 2: stability at 256 units (the live width), pre-data r0 (2026-12-06)
+# Owed read 2: stability at 256 units (the live width), pre-data r1 (2026-12-06)
+
+r0 at 370723eb was confirmed for the run by C+D (02:21Z) with the changes folded here: a committed reader, the pass
+rule spelled out, and seeds R with D's disclosure line.
 
 Measure only. Nothing live changes, and TUNED stays as it is. This is owed line 2 of row (b)'s result
 (`WG-WIDE-PREDATA-1205.md` section 14, C+D 02:16Z). The 256-unit curve (row (a)) and part M's claim never read
@@ -34,8 +37,17 @@ An arm is **UNUSABLE** if any of the following holds:
 - **Wake line:** the seed-median wake saturated share is above 0.10. If TUNED itself is above 0.10 on a seed, that is
   reported on the seed's line.
 
-The reader is `wg_wide_dev.stability`, the same function the row (b) block reader used. It runs on this read's
-rows, with this read's seed list. W1's verdict is the result. The 1.5 and 2.0 verdicts are report only.
+**Reader (r1, D):** `wg_stab256_read.py`. It calls `wg_wide_dev.stability`, the same function the row (b) block
+reader used, with the arms passed as an argument. That argument is a two-line change whose default is row (b)'s three
+tags. Row (b)'s outputs were re-generated after the change and are byte-identical: `wg_wide_read.out` 71a81117a103,
+`wg_wide_dev.out` addb4e217cf3. The reader fills ORDER with the board line, pins the runner hashes, and refuses
+crashed attempts, duplicates, missing seeds and any seed outside ORDER. W1's verdict is the result. Every 1.5 and 2.0
+line is printed with "[report only]". The reader was checked on 62 synthetic copies of fixture seed 0's rows: W1
+usable, 1.5 and 2.0 runaway.
+
+**Pass rule (r1, C).** The verdict uses the same rules as row (b): seed medians for the four relative lines, and the
+runaway rule (more than 5% of seeds still at or above 1% at tick 200 while TUNED is not; at 62 seeds that is 4
+seeds). So "no sequential test" leaves no pass rule open.
 
 **Labels.** "W1 USABLE AT 256 ON THESE STREAMS" or "W1 UNUSABLE AT 256 (line named)". There is no sequential test,
 because this is a property read and not a contrast.
@@ -49,15 +61,11 @@ seed:
 - **G:** this file's `stability()`, run at n 2,048 with wg_wide's builder on a 200-percept wake prefix, equals
   `wg_wide.stability` value for value. This ties the 256 read to the measure C+D signed.
 
-## 4. Seeds (for C+D to choose)
+## 4. Seeds (C+D ruled R, 02:21Z)
 
-- **Recommended: re-use part M's 62 claim seeds 49081-49142** (board L102, SPENT) for TUNED and W1. Stability is then
-  read on the exact pools the 256 claim was made on. This is a new measure, not a re-test of memory, so no memory
-  number is recomputed. The re-use is disclosed.
-- **Alternative:** a fresh 62-seed block from the board. This avoids any re-use but describes different pools from
-  the ones that were claimed.
-
-In either case, 62 seeds give the runaway line's "more than 5%" a resolution of 4 seeds.
+The read re-uses part M's 62 claim seeds 49081-49142 (board L102, SPENT), so stability is read on the exact pools the
+256 claim was made on. **Disclosure (D): memory was read on these seeds; stability was not; no memory number is
+recomputed.** The runaway line's "more than 5%" is 4 seeds at this size.
 
 ## 5. Sizing and where it runs
 
