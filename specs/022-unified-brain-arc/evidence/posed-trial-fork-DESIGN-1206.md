@@ -1,6 +1,6 @@
 # DESIGN r0: the trial fork on the Brain's posed path (gate 10 of the posed retention block)
 
-**Status: r0, 2026-12-06, DESIGN TEXT ONLY. Nothing is built. Nothing runs on a live home; the first
+**Status: r1, 2026-12-06, DESIGN TEXT ONLY. Nothing is built. r1 folds A and B's round 1 on r0 (05652dc7, relay 04:12Z: both CONFIRM FOR BUILD after these changes; section 8 lists them). Nothing runs on a live home; the first
 Brain use of the fork stays Luan's own yes.** Author: the G3 runners thread (PR 23). For reviewers A and
 B. The door-side points (section 7) go to the steps 6-8 owner for confirmation.
 
@@ -70,6 +70,11 @@ go to ONE door-side entry, `Brain._g9_trial_apply(value, *, ticket=None)`:
 - **Recording:** each accepted op's canonical source goes on the trial's op list, in order. A refused op
   raises and records nothing.
 
+**Exclusivity (A+B union).** While a trial is open, the live door refuses by name
+(`G9_TRIAL_OPEN`) any op whose target is in the slice, chat syncs onto a slice actor included. While a
+bracket is open, the door is LOCKED: nothing but that bracket's own ops, its close and its abandon may
+be appended. VOID can then never fire on a legitimate concurrent op.
+
 This is the "off-journal trial entry" the posed owner named in section 34 item 3. It is one function
 beside `_g9_apply_source`, sharing its check code. It is not a second door: it can write only the trial
 registry.
@@ -88,21 +93,39 @@ The decision is the grower's, unchanged: the retention read on the TRIAL shows z
 commit is then:
 
 1. **Bracket open.** One posed event, `trial_commit_open` {problem_id, n_ops, trial_digest_masked}.
+   Its event id is the bracket id `B`. `n_ops` is recorded but never delimits the bracket.
 2. **Staged re-execution.** Copy the committed slice (`_g9_snapshot` form) into a staged registry.
    Re-execute the trial's op list on it, in order, through the live door's own body, with each op's
-   REAL event id:
+   REAL event id and **the bracket tag `bracket: B`** in its source:
    - one append per op, then the effect on the STAGED registry;
    - the real ticket is consumed by the bracket's `admit` op.
 3. **Equivalence check.** The staged slice's digest, with event-id fields masked, must equal
-   `trial_digest_masked`. The masked fields are a closed list: the reader learner's replay-memory ids,
-   the port's `last_event_id`, the actor's `last_event_id`. A mismatch closes the R2 latch, drops the
+   `trial_digest_masked`. The masked fields are a closed list:
+   - the reader learner's `_replay_ids`;
+   - the `_replay_counts` keys;
+   - the port's `last_event_id`;
+   - the actor's `last_event_id`.
+
+   No event id seeds a random draw or enters a hash outside this list. Checked by reading
+   interaction_learning.py (`interact` -> `_remember`), grown_code.py and posed_problem.py: every
+   `event_id` use there is a store into one of those four fields or an inequality check. This is pinned
+   by red R-ID-INERT (section 4). A mismatch closes the R2 latch, drops the
    staged registry, and the bracket stays unclosed: VOID for the home, as a failed commit pass.
-4. **Bracket close.** One posed event, `trial_commit_close` {problem_id, n_ops, unit_ids, epochs,
-   solved, report}. It carries the body of the grower's `taught_commit` row (section 3.6).
+4. **Bracket close.** One posed event, `trial_commit_close` {bracket: B, problem_id, n_ops,
+   commit}. `commit` equals the grower's `taught_commit` row field for field: `problem_id`, `unit_ids`,
+   `epochs`, `solved`, `report`, `held_gained`, `held_gained_then_lost` (red R-CLOSE-BODY). A posed-path
+   `taught_commit` with no closed bracket of the same body is refused (A).
 5. **Handle swap.** The staged registry is installed (actors and population). Context is published
    once, and the chat cursor moves to the close event. The committed objects are never written in
    place before this point, so in memory the commit is all-or-nothing.
-6. **Grower row.** The grower writes its `taught_commit` row (goal store), as today.
+6. **Grower row.** The grower writes its `taught_commit` row (goal store). If it is missing after a
+   crash, it is written from the close body at boot or at the next pose, whichever comes first (B).
+
+**Dated amendment of the signed commit order (2026-12-06, B):** one-grower-t6-fold-1205.md section 34
+signs "commit row, then the state goes in", where a crash between the two is VOID. On the POSED path
+only, the order becomes: bracket close (the state, durable, carrying the whole commit body), then the
+grower's commit row. The crash between them is RECOVERED, not VOID. The arm path keeps the signed
+order. This amendment is appended to the t6 fold record in the build commit.
 
 Cost: the trial's teaching runs twice (trial, then staged re-execution), plus two slice copies per
 trial. That is named, not hidden. The scale row (an overlay or copy-on-first-write of touched rows,
@@ -124,34 +147,54 @@ section 34 item 2) is still owed before scale, and this design does not discharg
 
 ### 3.6 Crash rule (what a restart finds), one case per gap
 
+**Bracket membership is by TAG, never by position (A+B, HIGH).**
+- Every op re-executed in a bracket carries `bracket: B` in its canonical source.
+- A bracket ends only at its `trial_commit_close` or its `trial_commit_abandoned` row; `n_ops` never
+  delimits it.
+- Events with no tag replay normally wherever they fall: a chat teach turn, a percept, another
+  actor's posed event. The door lock makes the last impossible live, but replay does not depend on it.
+- `posed_source` checks the exact field set, so an older build refuses a tagged op. That is a
+  fail-closed one-way door: an older build cannot boot a home holding brackets (stated, with R-READERS).
+
 | crash after | posed journal | goal store | restart does |
 |---|---|---|---|
-| trial ops only (no bracket) | nothing of the trial | births + spend, no commit/refused row | replay rebuilds the committed state; `_finish_trials` writes the unfinished-trial row and retires the units (exactly today's arm rule) |
-| bracket open, before close | open + a prefix of ops | as above | replay SKIPS every event of an unclosed bracket (rule R-BRACKET). Boot appends one `trial_commit_abandoned` {open event id} (Q3). Then the row above. |
-| close, before the grower row | closed bracket | births + spend, no commit row | replay applies the bracket. At the next pose the grower finds a closed bracket with no `taught_commit` and writes the commit row FROM the close event's body (no VOID: the state and the decision are both durable) |
+| trial ops only (no bracket) | nothing of the trial | births + spend, no commit/refused row | replay rebuilds the committed state; `_finish_trials` writes the unfinished-trial row and retires the units (today's arm rule) |
+| bracket open, before close | open + some tagged ops | as above | replay SKIPS the ops tagged `B`. Boot writes `trial_commit_abandoned` {bracket: B} (Q3), then the row above |
+| close, before the grower row | closed bracket | births + spend, no commit row | replay applies the bracket's tagged ops; the grower's commit row is written from the close body at boot or at the next pose, whichever is first |
 | grower row | closed bracket | commit row | nothing to do |
-| equivalence mismatch (no crash) | open, unclosed | no commit row | latch closed now. At restart the bracket is unclosed, so row 2 applies: the problem comes back at its last commit |
+| equivalence mismatch (no crash) | open, unclosed | no commit row | latch closed now; at restart, row 2 applies: the problem comes back at its last commit |
 
-- **R-BRACKET.** An event is applied at replay iff it is outside every bracket or inside a closed one.
-  - Skipping an unclosed bracket is atomicity, decided by the journal's own rows, so the replay rule
-    still holds: replay applies what apply decided, and an unclosed bracket was never decided.
-  - The rule "never skip a population change because a carrier is damaged" is a different case and is
-    untouched.
-  - A bracket can hold no op that is not a trial op (`bind`, `retire` and `solved` are refused inside
-    one).
-- **Order (Q2).** The bracket closes BEFORE the grower's commit row. The arm path writes the commit row
-  first, so a crash leaves a detectable VOID. Here the close event carries the whole commit body, so the
-  same crash is recoverable instead.
+**The abandoned row (Q3, both; A: it is the bracket's terminator).**
+- It is the FIRST append at boot, before any other posed event.
+- It is written only by a boot that adopts the journal (the B8 write guard), exactly once per open id.
+  Red: two boots find one row.
+- Replay skips an unclosed bracket's tagged ops whether or not the row exists yet.
+- A journal with an open bracket that has no close and no abandon, followed by LATER posed events, is
+  refused at replay. It cannot arise under the door lock; seeing it means a writer broke the lock.
+
+**What skipping is (stated for P4b).** A bracket is a write-ahead log with commit markers. No row is
+changed or deleted. Never-forget protects committed state, and an unclosed bracket never became
+committed state. Its rows stay in the journal and are shown by every audit reader.
+
+**Order (Q2, both).** The bracket closes BEFORE the grower's commit row (the dated amendment in 3.4).
 
 ## 4. Reds (to be built with it; names provisional)
 
 - **R-TRIAL-UNTOUCHED.** A trial changes no committed byte: committed slice digest, chat digest, live
   reservoir fingerprint and count, and the journal length are all unchanged after open, ops and discard.
 - **R-TRIAL-EQ.** A committed trial equals the same ops applied through the live door with no fork, byte
-  for byte (real ids on both sides).
+  for byte (real ids on both sides), across SEVERAL fixture seeds. A mismatch latches the home until
+  restart, so non-determinism must be found in the fixture first.
+- **R-ID-INERT.** Two trials of the same ops under different provisional id prefixes give equal masked
+  digests. A static scan finds no `event_id` reaching a random draw or a hash call in the three modules.
 - **R-MASK.** The masked-digest list is closed. Planted: an id field outside the list moves the masked
   digest, so the check is sensitive.
-- **R-BRACKET (four cases).**
+- **R-BRACKET (cases).**
+  - a planted CHAT event, and an untagged event of another actor, between open and close survive
+    crash-and-replay (A+B, HIGH);
+  - an open bracket with no close or abandon, followed by later posed events, is refused at replay;
+  - two boots after a crash find exactly one abandoned row, and it is the first posed append of the
+    first boot;
   - a crash after N of M bracket ops gives a restart equal to the pre-trial state, plus the abandoned
     row;
   - a closed bracket with no grower row gives the commit row written at the next pose, equal to the
@@ -165,9 +208,14 @@ section 34 item 2) is still owed before scale, and this design does not discharg
   bracket's admit consumes it.
 - **R-NO-CHAT.** No chat-visible context is published from a trial, and the chat learner digest is
   unchanged across a trial.
-- **R-READERS.** Every existing reader of the posed journal knows or ignores the three new event kinds,
-  before a row of them can exist (step 11's rule). An older build on a home with such rows is a one-way
-  door, stated.
+- **R-READERS (widened, both).** Every reader that COUNTS or REPLAYS posed events applies the bracket rule
+  or refuses, before a row of the new kinds can exist: step 11's counts, the drift reads, the bounded
+  boot walks, and `_g9_replay_event`. Audit readers SHOW abandoned brackets and never hide them. An older
+  build refuses tagged ops: a one-way door, stated.
+- **R-CLOSE-BODY.** The close body equals the grower's commit row field for field. A posed-path
+  `taught_commit` with no matching closed bracket is refused.
+- **R-EXCLUSIVE.** With a trial open, a live op on a slice target is refused by name. With a bracket
+  open, a foreign append is refused.
 - Carried from the arm reds (section 34/35 list): faults named on both sides, uncopyable refused at the
   pose with no row, VOID on a committed-side write, and the mid-trial raise leaves the problem refused
   until re-posed.
@@ -175,31 +223,48 @@ section 34 item 2) is still owed before scale, and this design does not discharg
 ## 5. What this does not do
 
 - No warm read: held reads stay cold (gate 5 of the N2 criteria).
-- No scale claim: whole-slice copies (section 34 item 2 owed).
+- No scale claim: whole-slice copies. This is fine for fixture homes and the N2 block, and it does not
+  gate this build (both). But the overlay / copy-on-first-write row (section 34 item 2) must land
+  before the first Brain use of the fork, and before any run whose slice passes the size the build
+  states. The build measures copy time and re-teach time at 256 and 2,048 lines (B).
+- The future ask to Luan for the first Brain use of the fork names the boot's abandoned-row write and the
+  scale row. The first boot of this row-writing code on the live home falls under "first live restart on
+  a new build", which is Luan's yes.
 - No admission onto a shared population: that is PORT-ADMIT-SHARED, whose admit path will call this
   commit, never a direct install (A+B order).
 - No live use. The first Brain use is Luan's yes.
 
-## 6. Questions for A and B
+## 6. Decided (A+B round 1, relay 04:12Z)
 
-- **Q1.** Commit by staged re-execution (exact; the teaching runs twice) or by installing the trial
-  objects with event ids rewritten? The second needs a proof that ids reach nothing beyond the closed
-  field list, plus a rewrite red. My lean is re-execution: one door body, no id surgery.
-- **Q2.** The bracket closes before the grower's commit row, with the close carrying the commit body
-  (recoverable). The alternative is the arm order, commit row first (crash = VOID). My lean is close
-  first.
-- **Q3.** On an unclosed bracket, does boot append `trial_commit_abandoned` (one boot write, so later
-  boots and readers see it settled), or does every boot re-derive the skip with no write? My lean is the
-  write, as `_finish_trials` writes its unfinished-trial row.
-- **Q4.** A refused trial's ticket is consumed at refusal. Alternatively it could be returned unconsumed
-  for the next batch, but then the spend row would pay twice. My lean is consume.
+- Q1: re-execute.
+- Q2: close first, with the dated amendment.
+- Q3: write the abandoned row (first boot append, B8 guard, once per id).
+- Q4: consume the ticket at refusal.
 
 ## 7. Door-side points for the steps 6-8 owner (brain.py / posed door)
 
 1. `_g9_trial_apply`: a new entry sharing `_g9_apply_source`'s checks; it writes the trial registry only.
-2. Three posed event kinds (`trial_commit_open` / `_close` / `_abandoned`) in `posed_source`, with
-   R-BRACKET in `_g9_replay_event` and the boot's abandon append.
+2. Three posed event kinds (`trial_commit_open` / `_close` / `_abandoned`) and the `bracket` tag field
+   in `posed_source`. R-BRACKET (by tag) goes in `_g9_replay_event`, and the boot's abandon append is the
+   first posed append, under B8.
+3a. The door lock while a bracket is open, and the `G9_TRIAL_OPEN` refusal on slice targets while a trial
+   is open (exclusivity).
 3. Staged re-execution plus the handle swap at close (the 2d-ii staged-registry form), and the R2 latch
    on any failure inside the bracket.
 4. The census red (`_door_flags`) widened to name `_g9_trial_apply` as a door, so its arguments are dict
    literals too.
+
+## 8. Changes from r0 (A+B round 1, relay 04:12Z)
+
+1. HIGH: bracket membership is by tag. Untagged events replay; an open bracket followed by later posed
+   events is refused; the older-build one-way door is stated; a chat-survives red is added.
+2. Exclusivity: the slice-target refusal while a trial is open, and the door lock while a bracket is
+   open.
+3. The close body equals the grower row field for field (red); a posed `taught_commit` with no closed
+   bracket is refused.
+4. R-READERS widened to every counting or replaying reader; audit readers show abandoned brackets.
+5. Scale: the overlay row lands before the first Brain use or past a stated slice size; copy and
+   re-teach time measured at 256 and 2,048 lines.
+6. The write-ahead-log statement for P4b, and the Luan ask items.
+- Plus Q1-Q4 as decided: R-TRIAL-EQ across seeds, the R-ID-INERT citation and red, the dated amendment
+  of the t6 commit order, and the abandoned row as the first boot append under B8, once per id.
