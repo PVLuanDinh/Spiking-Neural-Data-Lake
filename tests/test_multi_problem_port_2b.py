@@ -11,8 +11,8 @@ from pathlib import Path
 
 import pytest
 from test_g9_posed_actor import _bind, _episode, _teach
-from test_multi_problem_port import GOLDEN, _trace
-from test_r2_replay_hydration import _close_for_restart
+from test_multi_problem_port import _pin, _trace
+from test_r2_replay_hydration import _close_for_restart, _private_brain
 
 from snn_data_lake.readout.posed_problem import PosedRefused
 
@@ -47,10 +47,15 @@ def _sources():
 
 def test_flag_on_one_problem_is_byte_identical():
     """R-SINGLE-IDENTICAL with the flag on: the on path equals the off path until a second
-    problem binds (same golden, recorded before any port code)."""
+    problem binds. The claim is RELATIVE (pin rule, A+B 2026-12-06): flag-on trace == flag-off
+    trace on this machine, byte for byte; the platform-keyed pin stays as a tripwire."""
     import hashlib
 
-    assert hashlib.sha256(_trace(_port_brain).encode()).hexdigest() == GOLDEN
+    from trace_compare import leaf_diff
+
+    on, off = _trace(_port_brain), _trace(_private_brain)
+    assert on == off, leaf_diff(json.loads(on), json.loads(off))[:5]
+    assert hashlib.sha256(on.encode()).hexdigest() == _pin("GOLDEN")
 
 
 def test_flag_on_records_the_bind_and_pins_t_post_g():

@@ -1467,3 +1467,34 @@ If A+B want the loop route instead, the diagnose-first and grow-first difference
   current digest differs, so a teach, read-with-effect or any change between the solve and the snapshot refuses.
   Red: test_a_teach_between_the_off_loop_solve_and_its_snapshot_is_refused. The driver crash-row red's stub now
   asserts claimed=True on block seeds and the preflight (it took no `claimed` argument after 330fb664).
+
+## Amendment (dated 2026-12-06; A+B round 1 on the posed trial fork, relays 04:12Z and 04:14Z): commit order on the POSED path
+
+Section 34 signs the commit order "commit row, then the state goes in", where a crash between the two is
+VOID ("commit row exists, state not saved"). That order stands on the ARM path.
+
+On the Brain's POSED path the commit is a journal bracket (posed-trial-fork-DESIGN-1206.md, r1,
+section 3.4). The order there is:
+1. `trial_commit_close`, which makes the state durable and carries the whole `taught_commit` body field
+   for field;
+2. the grower's `taught_commit` row.
+
+A crash between the two is RECOVERED: the commit row is written from the close body at boot or at the
+next pose, whichever comes first. It is not VOID. A posed-path `taught_commit` with no matching closed
+bracket is refused. Every other line of sections 32 to 35 applies to the posed path unchanged.
+
+## Dated amendment line on GrowthLoop amendment (e) (2026-12-06; ticket rule D, A+B 05:26Z)
+
+The loop's check right after the learner's admit ("the adapter admitted a batch without consuming its
+ticket", growth_loop.py `_grow`) also accepts a ticket the learner HOLDS (`holds_ticket(ticket)`), and only
+that. Holding is narrow: the exact ticket object, inside THIS adapter's open trial (the door's trial dict),
+one ticket at a time (a second admit while one is held is refused, `G9_TICKET_HELD`). The held ticket is
+consumed exactly once when the trial ends: by the bracket's admit at commit, or with the refused rows at
+discard (also for a "concurrent" discard). A commit that leaves it unconsumed raises. Crash: a ticket held
+at a crash dies with the process; the batch's spend row stands; the restart's `_finish_trials` retires the
+units; a fresh ticket for those ids cannot be minted (`known_unit`), so no restart finds a spendable ticket.
+Reds: tests/test_posed_trial_grower.py (`test_ticket_rule_d_holds_one_exact_ticket_and_pays_it_once`,
+`test_a_refused_trial_leaves_no_posed_trace_and_its_ticket_is_consumed`) and tests/test_growth_loop.py
+(`test_an_adapter_that_holds_no_ticket_and_ignores_it_is_still_caught`). The crash case is covered by
+`test_a_crash_between_the_close_and_the_row_is_recovered_at_the_next_pose` only for the committed case;
+the held-ticket crash before any close rests on `_finish_trials` (arm-path reds) and `known_unit`.

@@ -1882,7 +1882,8 @@ def _reads_without_v2(tree):
     return found, bad
 
 
-_DOORS = {"_effect", "_g9_apply_source"}
+#: `_g9_trial_apply` named ahead of the fork door half (posed trial fork design r1, section 7)
+_DOORS = {"_effect", "_g9_apply_source", "_g9_trial_apply"}
 _DOOR_OWNERS = {"readout/posed_problem.py", "engine/brain.py"}
 
 
@@ -1973,6 +1974,7 @@ def test_census_door_calls_pass_literals_and_no_dynamic_read_builder():
 
     assert flags("a._effect(value, event_id=1)") == ["_effect: argument is not a dict literal"]
     assert flags("b._g9_apply_source(v)") == ["_g9_apply_source: argument is not a dict literal"]
+    assert flags("b._g9_trial_apply(v)") == ["_g9_trial_apply: argument is not a dict literal"]
     assert flags("a._effect(value, event_id=1)", owner=True) == []
     assert flags('a._effect({"op": "read", "read_v": 2}, event_id=1)') == []
     assert flags('v = dict(op="read", problem_id="p")') == ['op="read" keyword without read_v=2']

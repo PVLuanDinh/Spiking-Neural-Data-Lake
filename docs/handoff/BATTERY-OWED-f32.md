@@ -116,3 +116,5 @@ Scope note until the rule exists: every F32 claim in this thread's records means
 | row | status |
 |---|---|
 | RETURN-EPISODE-BOUNDARY | DECIDED H (A+B); built e214622a; battery owes the 9-file sweep re-run in the final battery |
+
+**Dated correction of condition 6 (A+B 2026-12-06 05:40Z, written on PR 23 c3e9f217+; the H owner carries it on PR 48):** "6. Teaching unchanged" is reworded: teaching code and rules are unchanged; teaching OUTCOMES after a judged read change, because the read no longer leaves arrivals (pre / post / pending) for later teaching to pair with. Measured on the port fixture (tests/test_multi_problem_port.py `test_relative_ruling_h_moved_only_the_named_leaves`): weights rows 6-7 at teach3 move by about 2.5e-16, no answer moves. C16 stands: its fixture (tests/test_g3_c16_port_control.py; instruments/growth_campaign.py `c16_embed` .. `c16_campaign`) runs on the ARM path (`ArmLearner`) and has no posed judged read at all (no `_effect`, `read_part_d_episode` or `read_v` anywhere in it), so no judged read precedes its teaching.

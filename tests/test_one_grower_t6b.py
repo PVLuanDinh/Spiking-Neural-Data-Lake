@@ -145,7 +145,7 @@ def _owner():
         _gc.collect()
 
 
-def _pose_args(brain, units=54):
+def _pose_args(brain, units=135):  # ruling S: a first problem's lifetime births, 3 x 9 x (52 // 9)
     labels = list(brain.brain._ixn.responses)
     problem = tp.PROBLEMS[PID]
     factory = {
