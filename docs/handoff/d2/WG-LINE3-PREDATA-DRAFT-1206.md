@@ -330,3 +330,23 @@ build, since native/ is identical between the two commits):
 2. `python -I <branch>\docs\handoff\d2\wg_line3_record.py D:\AI-project\lanes\lake-copy-1206\g10-copy <WORK> --src <WT>\src`
    - Use a free-threaded interpreter whose packages satisfy f37dd1bf.
 3. The pool read and the reader are unchanged.
+
+### 8.1 Amendment 1 folds (C+D confirmed aede39d3, 21:59Z); recorder re-pinned to 7dde3479f094
+
+- **Boot state (C).** record.json `boot` holds:
+  - `_r2_fault`;
+  - the input map's record, or "fresh: none" (null on f37dd1bf);
+  - every `state()` key naming restore, refusal, fault, growth or r2, which covers the growth gate and the lake,
+    time-cell and place refusals.
+
+  A `_r2_fault` that is not None stops the run.
+- **Native pin (C+D).** `code` holds the imported `_native` file's path relative to --src and its sha256.
+- **Seed (C).** The record states `reservoir_seed` and `brain_seed`, and red 4's line reads "fresh
+  make_reservoir(0) equals the boot pool of make_brain(seed=0), the daemon's seed".
+- **Dirty check (D).** Plain `git status --porcelain`: any untracked file that is not ignored refuses the run. The
+  gitignored `_native` build stays allowed; in the cloud worktree it showed 0 status lines.
+
+**Seen in the cloud:**
+- `_r2_fault` set to pending is a stop;
+- an untracked file in the worktree reads as dirty and stops the run;
+- a clean run on an empty lake ends with reds "1-5 held".

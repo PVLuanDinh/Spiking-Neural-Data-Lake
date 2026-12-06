@@ -66,14 +66,16 @@ def _bytes_view(snap):  # (size, digest) per file: a copy keeps bytes, not every
 def provenance():
     """C1: which code ran. Taken before the audit hook, which refuses child processes."""
     import snn_data_lake
+    from snn_data_lake import _native
 
     pkg = Path(snn_data_lake.__file__).resolve().parent
+    nat = Path(_native.__file__).resolve()  # C+D: pin the native build actually imported
 
     def git(*a):
         r = subprocess.run(["git", "-C", str(pkg), *a], capture_output=True, text=True)
         return r.stdout.strip() if r.returncode == 0 else None
 
-    status = git("status", "--porcelain", "--untracked-files=no")
+    status = git("status", "--porcelain")  # D: untracked non-ignored files count as dirty
     caches = {}  # the brain's corpus caches: part of its percept sources; absent = it would fetch
     for name in ("sndl_corpus.txt", "sndl_cmudict.dict"):
         p = Path(tempfile.gettempdir()) / name
@@ -81,6 +83,8 @@ def provenance():
              "fetch it from the web; ask C+D before going on")
         caches[name] = hashlib.sha256(p.read_bytes()).hexdigest()
     return {"snn_data_lake": str(pkg / "__init__.py"), "git_commit": git("rev-parse", "HEAD"),
+            "native": str(nat.relative_to(pkg.parent) if nat.is_relative_to(pkg.parent) else nat),
+            "native_sha256": hashlib.sha256(nat.read_bytes()).hexdigest(),
             "git_dirty": None if status is None else bool(status),
             "python": sys.version.split()[0], "python_impl": platform.python_implementation(),
             "gil_disabled": not getattr(sys, "_is_gil_enabled", lambda: True)(),
@@ -271,7 +275,17 @@ def main(argv):
         _red(B._reservoir_binding(b.reservoir, seed) == B._reservoir_binding(fac, seed)
              and b.reservoir.fingerprint() == fac.fingerprint(),
              "red 4 (amended): boot pool != factory pool at the live seed")
-        pool_red = f"amended: no record in the lake; factory pool at seed {seed}, fresh state"
+        pool_red = (f"amended: no record in the lake; fresh make_reservoir({seed}) equals the "
+                    f"boot pool of make_brain(seed={seed}), the daemon's seed")
+    fault = getattr(b, "_r2_fault", None)
+    _red(fault is None, f"boot: _r2_fault {fault!r}")  # C: an open learning latch is a stop
+    st = b.state()
+    boot = {k: repr(v)[:200] for k, v in st.items()
+            if any(w in k for w in ("restore", "refus", "fault", "growth", "r2"))}
+    im0 = getattr(b, "_input_map", None)
+    boot["input_map"] = "fresh: none (no input map in this build or lake)" if im0 is None else repr(
+        im0.record().get("weights_sha256"))
+    boot["_r2_fault"] = repr(fault)
     start = copy.deepcopy(b.reservoir)  # red 5: replay the recording into the boot pool
     got, fps, orig = [], [], b.reservoir.percept
 
@@ -320,6 +334,7 @@ def main(argv):
         "cap_min": cap_min, "copy_attempts": attempts, "copy_way": "equal stamps, bytes equal",
         "live_stamp_moved": False, "daemon_checks": checks, "seed": seed,
         "params_crc": b.reservoir.params_fingerprint(), "red4": pool_red,
+        "reservoir_seed": seed, "brain_seed": seed, "boot": boot,
         "restored_ticks": rec["ticks"] if isinstance(rec, dict) else None,
         "input_map_sha256": imap, "reservoir_refusals": refusals,
         "percepts_sha256": hashlib.sha256(us.tobytes()).hexdigest(),
