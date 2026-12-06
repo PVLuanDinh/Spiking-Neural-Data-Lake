@@ -17,8 +17,12 @@ from pathlib import Path
 import numpy as np
 
 HERE = Path(__file__).resolve().parent
-ORDER = ()  # board block, filled in its own commit before any run
-PINNED = {}  # runner hashes, filled with ORDER
+ORDER = tuple(range(49506, 49568))  # board SEEDS.md L108 (sha c3e55ea1a375), fresh
+PINNED = {  # runner hashes at the ORDER commit
+    "recurrent_pool": "7442cd7fec39", "d2_sweep": "245dab3010e8", "e1_run": "5ef8c05c1b73",
+    "wg_measure": "71c6e8000749", "wg_curve": "fbedea125684", "wg_wide": "d7f4109b9305",
+    "wg_longwake": "72c3c728aa1f", "ci1_stream_vendored": "1fb26a6d1ea8", "shd_pack": "295eef1755e2",
+}
 DRIFT, TREND, SAT, SHARE, LINE = 0.02, 0.02, 0.05, 0.05, 0.01
 PROBES = ("1", "7", "14")
 
