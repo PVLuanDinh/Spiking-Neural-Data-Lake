@@ -119,3 +119,21 @@ the re-pin with the cause named. R-TIE-ORDER replaced by the union above; R-PASS
   outcome). Prune RMSE stays float32 (not in this fix; reported).
 - Re-pin: cloud keyed PINS at a786ff6b (14 values); Windows keyed values OWED, taken from the bare_pins of the ONE
   Windows T0 re-capture at the re-pin sha.
+
+## 9. Windows T0 re-capture at d7448c3a (2026-12-06 ~11:10Z)
+
+- Run: Luan's machine, win32|native:918dabe93a8c|blas:scipy-openblas 0.3.33.112.0, .venv-lake (CPython 3.14.6t, torch
+  2.11.0+cu128), throwaway worktree + fresh NORD_HOME, threads 1; 21 arms all eprop-snn (no STDLIB). Run twice (path
+  mistake on the first save), identical units and tiers on every arm; the second json is committed as
+  evidence/g3-t0-recapture-windows-d7448c3a.json. Causes of the move from the committed T0: c2418a74 (per-refit seed)
+  and the tie-order fix bf9ca458 (tie order + float32 resolution).
+- Its bare_pins fill the Windows keyed PINS (all 14). Cloud vs Windows: units and TRAJ equal on all 14; fingerprints
+  differ on 4 (online 0/1 batch, stream 9002-600, 9003-200).
+- H0a-H0e on the re-capture: H0a, H0b, H0c, H0e PASS; H0d FAILS at seed 2 = FAILED CONTROL (pre-registration wording):
+  `engine_admission_shift` (eps_tol 0.05) drew more candidates but admitted none extra -- grown 2 vs live 2,
+  fingerprint 273817705 on both, predict_accuracy 0.590909 on both; its diff list is exactly
+  {snap.cognition,state}.neurogenesis.admission.candidates_drawn and .readout_charge. Seeds 0 and 1 fire (grown 14 vs
+  1, 13 vs 2). H0e passes, so the harness is not BLIND (that needs H0d AND H0e to fail).
+- NOT done, with A+B: the in-place replacement of evidence/g3-t0-baseline.json (convention since D-140). It would
+  turn test_harness_verdicts_hold_on_the_committed_capture[H0d] red, so the committed T0 stays as it is, and the T0-era
+  STREAM/TRAJ/ONLINE constants stay, until A+B rule. test_brain_five_arm_matches_t0 stays red on Windows until then.

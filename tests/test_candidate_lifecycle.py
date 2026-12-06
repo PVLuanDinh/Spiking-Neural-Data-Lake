@@ -82,8 +82,10 @@ ONLINE = {
 #: a 9e-8 gap (the Windows trace's decision 59); the ranking score is now float64. Closing evidence
 #: (sec 7 (a)): decision traces at a786ff6b on cloud and Windows, 9 cases (online[1-delta_open],
 #: stream 9000-9003 x 200/600), zero differing decisions, equal unit counts. The Windows values
-#: below are OWED until re-recorded on Luan's machine at this build (fingerprints hash solver
-#: output, which differs by platform; decisions and unit counts agree).
+#: below come from the bare_pins of the ONE Windows T0 re-capture at d7448c3a (evidence/
+#: g3-t0-recapture-windows-d7448c3a.json; .venv-lake, CPython 3.14.6t, torch 2.11.0+cu128,
+#: throwaway home, threads 1). Cloud vs Windows: units and TRAJ equal on all 14; fingerprints
+#: differ on 4 (online 0/1 batch, stream 9002-600, 9003-200: the solve's BLAS bytes).
 PINS = {
     "linux|native:62bb43d42ca5|blas:scipy-openblas 0.3.34.237.2": {  # the cloud key, at a786ff6b
         "STREAM": {
@@ -115,35 +117,35 @@ PINS = {
             (1, "delta_open"): (3375851156, 2507604359, 7),
         },
     },
-    # Luan's Windows machine (the authority): re-record at the tie fix (a786ff6b+), .venv-lake
+    # Luan's Windows machine (the authority): bare_pins of the T0 re-capture at d7448c3a
     "win32|native:918dabe93a8c|blas:scipy-openblas 0.3.33.112.0": {
         "STREAM": {
-            (9000, 200): None,  # OWED
-            (9001, 200): None,  # OWED
-            (9002, 200): None,  # OWED
-            (9003, 200): None,  # OWED
-            (9000, 600): None,  # OWED
-            (9001, 600): None,  # OWED
-            (9002, 600): None,  # OWED
-            (9003, 600): None,  # OWED
+            (9000, 200): (576464067, 9),
+            (9001, 200): (909017423, 7),
+            (9002, 200): (76480767, 6),
+            (9003, 200): (2366633575, 6),
+            (9000, 600): (2080115693, 10),
+            (9001, 600): (2961438152, 16),
+            (9002, 600): (418956266, 24),
+            (9003, 600): (4272750455, 19),
         },
         "TRAJ": {
-            (9000, 200): None,  # OWED
-            (9001, 200): None,  # OWED
-            (9002, 200): None,  # OWED
-            (9003, 200): None,  # OWED
-            (9000, 600): None,  # OWED
-            (9001, 600): None,  # OWED
-            (9002, 600): None,  # OWED
-            (9003, 600): None,  # OWED
+            (9000, 200): 1041115726,
+            (9001, 200): 3837557761,
+            (9002, 200): 671248868,
+            (9003, 200): 2084886332,
+            (9000, 600): 750104831,
+            (9001, 600): 380487219,
+            (9002, 600): 1753983118,
+            (9003, 600): 2773109005,
         },
         "ONLINE": {
-            (0, "batch"): None,  # OWED
-            (0, "delta"): None,  # OWED
-            (0, "delta_open"): None,  # OWED
-            (1, "batch"): None,  # OWED
-            (1, "delta"): None,  # OWED
-            (1, "delta_open"): None,  # OWED
+            (0, "batch"): (4290088416, 1531891427, 3),
+            (0, "delta"): (1607202356, 1531891427, 3),
+            (0, "delta_open"): (3953485737, 575691801, 10),
+            (1, "batch"): (3296287203, 1269393900, 5),
+            (1, "delta"): (2033933268, 1269393900, 5),
+            (1, "delta_open"): (3375851156, 2507604359, 7),
         },
     },
 }
