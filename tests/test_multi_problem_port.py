@@ -47,6 +47,18 @@ PINS = {
         ),
         "GOLDEN": "0aa08f9436c4bfdc2ef8895f7f037ee58d42a85eef1242a5b62fce238f38c2e9",
     },
+    # Luan's Windows machine (the authority), recorded 2026-12-06 at 33f259db, .venv-lake:
+    # CPython 3.14.6 free-threading, torch 2.11.0+cu128, NORD_GPU unset; relative reds green
+    "win32|native:918dabe93a8c|blas:scipy-openblas 0.3.33.112.0": {
+        "GOLDEN_AT_FIXTURE_DENSITY_PRE_H": (
+            "96a87b02246822bd2d78f713fbc89c14bbac2c31861081f3868ecf4fd1b73a6c"
+        ),
+        "GOLDEN_PRE_H": "ef9ed198b43be879a99e7cdabf9dda46e20e7e9aac5795ff005fdb7db2ec6f5b",
+        "GOLDEN_AT_FIXTURE_DENSITY": (
+            "92c2416b5eb06652402dcd62b454066ff02d7fcf5985f997b46c820a0d859139"
+        ),
+        "GOLDEN": "c430008153598f76ffd7fadb273022060452497813859a94d3e470c2d0984d20",
+    },
 }
 
 
