@@ -131,3 +131,59 @@ at any probe. They apply to both drive conditions, are set before any seed, and 
   amendment before data.
 - Until then, no memory number is read on this stream. Wake MC through E1's ridge reads input pass-through, so it is
   not used.
+
+## 7. Build (2026-12-06, after Luan's yes at 16:46Z; for C+D build review, no seed yet)
+
+Luan approved the section 2.4 ask as worded. The steps 6-8 machine thread runs it, together with its drift check on
+the same copy. Three files, all under docs/handoff/d2/:
+
+- `wg_line3_record.py` (sha256 f59c05b2a65a...): the recorder, sections 2.1-2.2.
+- `wg_line3.py` (f3e1efe84368...): the pool read, section 3. It reuses owed read 4's `run_arm`, `pools`, `input_stats`
+  and probe red unchanged.
+- `wg_line3_read.py` (770eeab875f9...): the reader, section 4. It is owed read 4's reader per drive condition, plus
+  the NOT HEAVY red. ORDER and PINNED stay empty, so it refuses, until the freeze commit names the 62-seed board
+  block.
+
+**Commands on Luan's machine.** Run them from a checkout of this branch, with the interpreter the live brain uses.
+WORK and OUT must lie outside the live lake and outside any git worktree.
+1. `python -I docs/handoff/d2/wg_line3_record.py <LIVE_NORD_HOME> <WORK>`
+   - It prints `record.json`, which holds no percept values.
+   - `WORK/copy` is the verified copy and is never booted, so the drift check may read it afterwards. The brain boots
+     `WORK/boot`.
+2. For each worker: `python -I docs/handoff/d2/wg_line3.py <WORK> <OUT> <seed> ...`
+3. `python -I docs/handoff/d2/wg_line3_read.py <OUT>`
+   - Only its printed output, plus `record.json` minus nothing private, leaves the machine.
+   - `percepts.npy` and the rows stay on the machine.
+
+**Where the build differs from section 2, each stricter or forced:**
+- **Copy check.** The copy is accepted when the two live stamps are equal and every file's (size, digest) in the copy
+  equals the stamp's. That makes it byte-identical, so no torn tail can come from the copy. The lake's own open still
+  drops a torn tail left by the daemon, and the record says so. If 5 tries find no quiet window, the run stops: the
+  fallback stop window is a separate stop and restart of the live brain, a separate yes from Luan (D, r2).
+- **Red 3.** Every outward connection is refused at the socket layer for the whole process, and any attempt is a
+  stop. This is stricter than reading the boot log.
+- **Red 5.** On the first 100 percepts, the recorded vectors are replayed into a deep copy of the boot pool. Its
+  fingerprint must equal the live pool's after each percept. A second unwrapped boot would not reproduce the
+  stream, because the brain's own clock and sources are not repeatable across boots.
+- **Red 4.** The lake's reservoir record must restore (`_reservoir_restore_note is None`), its whole binding must
+  equal the copy's pool, and `params_fingerprint()` must equal the record's `params_crc`. The seed is the record's
+  own.
+- **Live-home guard.** `SNDL_LIVE_HOME_GUARD` is armed, and NORD_HOME passes `assert_not_live_home` against the
+  given live home.
+
+**Reds seen firing in the cloud** (on a throwaway lake, not Luan's):
+- red 1, a stray file written into the "live" folder mid-run;
+- red 3, a connect attempt on the first tick;
+- red 5, the pool fed a vector differing by 1e-3 at percept 5 ("replayed tick 5 differs");
+- no quiet window, a stamp changing on every try;
+- a copy retried once after one changed stamp, then accepted.
+
+The reader's selfcheck passes three cases: flat, NOT HEAVY, and heavy-only drift.
+
+**Cost, corrected.**
+- About half the brain's ticks are wake ticks (measured: 493 percepts in 1,000 ticks, 42 ms per tick, on a
+  throwaway brain). So 22,400 percepts take about 45,000 ticks: about 32 minutes at cloud speed, and up to about 3 h
+  at the 240 ms per tick seen under daemon load. That is longer than the 90 minutes named in the ask. The tick cap is
+  89,600; a short recording is refused by the pool read.
+- The pool read takes 139 s per seed in one process (cloud, fixture stream), so about 40 minutes for 62 seeds on 4
+  workers.
