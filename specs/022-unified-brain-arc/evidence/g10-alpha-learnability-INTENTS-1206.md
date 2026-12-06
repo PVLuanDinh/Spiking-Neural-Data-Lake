@@ -113,3 +113,11 @@ from this file's section 2 constants as named here. Any change is a dated amendm
   pin re-derivation (r1 section 3) before any claim on it. This check says nothing about such units.
 - Part answers are planted. This check is about Q's return rows learning the AND, not about parts that learn
   their own answers.
+
+## 9. Board line (dated 2026-12-06 21:17Z)
+
+SEEDS 50110-50117 (8): G10 alpha learnability check (this file r2, af5247e6), claimed by the coordinator at
+2026-12-06T21:16:59Z for G3 on Luan's "Fix the gap" (21:16:48Z). Used ONCE, for the 16 runs of sections 2-5 (both
+starts on every seed); then SPENT. Never dev, reserve or another claim. The canonical board file
+(memory/archive/sndl-board-live/SEEDS.md) is not in the repo; its line number is the coordinator's. The block is
+clear of 9800-9899 and 9920/9921.
