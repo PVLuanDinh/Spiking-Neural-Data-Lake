@@ -1,17 +1,35 @@
-# G10 capacity family, why-not-learned look N-A: CRITERIA (r1, 2026-12-06)
+# G10 capacity family, why-not-learned look N-A: CRITERIA (r2, 2026-12-06)
 
-Status: r1. A+B confirmed r0 (PR 28 f9328c97) with changes at 06:34Z: the hand-off is settled (folded below,
-marked [H]), the margin rule stays OPEN until G3 answers which bound the LP applies. Not built; nothing read.
+Status: r2. r0 (f9328c97) confirmed with changes 06:34Z (hand-off, marked [H]); margin rule RULED M-M 06:35Z
+with G3's facts and hand-off additions (marked [M] and [G]). Build and read wait for A+B's confirm of r2 + the
+build sha.
+
+**Build: PR 44 21dc3278.** `instruments/g10_why_not_learned.py` (blob 3573a036f43b0dcb2e0a60c0c87dafb034282646)
+plus `instruments/g10_latency_look.py` (blob a82491f58eaa92348714cd7b65941b11b2fd7464), both overlaid on
+dd835f59 for the dump step. Commands:
+- in the scratch worktree, `python -m snn_data_lake.instruments.g10_why_not_learned dump <spent arm-path
+  rows.jsonl> <dir> 9920` (and 9921);
+- on PR 44 head, `... diagnose <dir> <baseline rows-9920.jsonl rows-9921.jsonl> <out rows>`, then
+  `... read <out rows> <dir>`.
+Rows go to evidence/g10-capacity-why-not-learned-na/ (pickles stay out of git; their sha256 is on every row).
+Cross-tree seed-11 smoke on this build: hand-off IDENTICAL, SEPARABLE, margin 1.0 (CAPPED), w_max 4.0, scale
+0.882, max |grown out| 1.93.
 REPORT ONLY. No new run, no seed. UNCERTIFIED.
 
 **Label: "why-not-learned look N-A, arm path, not positive control B, not engine binding; cell `a`, unprotected;
 exposed seeds".**
 
-## Hypothesis (written before data)
+## Hypothesis (written before data; NARROWED to margin only [M])
 
-One-step timing lifts give separating margins too small for R-STDP to reach within the attempt budget.
+One-step timing lifts leave only a small separating margin inside the band the learner can hold.
+
+The link from margin to steps (learning rate x steps per attempt) is NOT written here. So this look does not
+claim that R-STDP cannot reach the margin within the attempt budget. It reads the margin only.
 
 ## Runs read
+
+**Reference (added in r2):** the 3 solved TARGETED runs (9920 w0.i10, 9920 w0.i30, 9921 w1.i70) are read the
+same way. They are the reference the hypothesis is judged against, reported apart, and are not counted in the 48.
 
 The 48 TARGETED runs that held a run-level latency lift and did not solve, as signed in the 128-run baseline
 (PR 28 d6a36461): the 46 "present, not learned" plus the 2 "read right at run end, not solved by the loop's
@@ -42,6 +60,21 @@ it cannot be overlaid there as one file. Two steps, both deterministic:
     03be7dfe;
   - `instruments/g10_shared_weights.py` is blob e4349f3301a8282e5213dc4ca53c20b818546694 on both.
   - The build re-checks these blobs at run time and refuses if either differs.
+
+**After load, also [G] (G3's additions, accepted by A):**
+- (a) the codec digest equals the one recorded on dd835f59 (above);
+- (b) the loaded learner reproduces the recorded run-end reads: `route_text` on every item, on a detached copy,
+  equal to the reads recorded on dd835f59;
+- (c) the stack's cascade digest (`cascade_digest`) is recorded before and after `diagnose`, and
+  `stack_stale(diagnosis, learner)` must be False;
+- (d) the stack is stored by state, not by closure: no function object with a closure is reachable from the
+  pickled learner. The put-back closures do not deep-copy. Cell `a` carries none, and any found reads
+  HAND-OFF NOT IDENTICAL.
+
+Any failure of (a)-(d) reads HAND-OFF NOT IDENTICAL; nothing of that run is read.
+
+**Overlay files:** on dd835f59, `instruments/g10_latency_look.py` (the baseline's replay) and the N-A file,
+both new files; `git status` shows those two and nothing else.
 
 **Class shapes [H].** For every object in the pickle (the learner, its stack and rules, every grown unit, and
 anything else reached), its attribute set is compared with the PR 44 class it loads into. The PR 44 class's
@@ -76,31 +109,64 @@ Feasibility (seed 11, smoke only): a seed-11 end state handed from dd835f59 to P
 run-end margins down to 0.015) are listed separately in the reading, beside the hypothesis, never pooled with
 the 46.
 
-## Reading the hypothesis: OPEN (A+B 06:34Z; waits on G3's answer about the bound)
+## Reading: RULED M-M (A, 06:35Z; G3's facts as certificate owner)
 
-**What the builder reads in the code (PR 44 03be7dfe, `growth/capacity_certificate.py`, `grown_separator`),
-for the ruling:**
-- **Label-neuron input weights, stack ON:** bounded by w_max. Lines 705-712 add `|w_ki| <= w_max` for every
-  label k and input i, on the effective weight (eligibility rows times c, plus basis times b). The comment reads
-  "inside the band no beaker clips". `w_max` is `cons._w_max` (line 547); 4.0 on the seed-11 smoke.
-- **Grown output weights:** bounded only by the box, 1e4, with Dale's sign: `(0.0, box)` for an E unit (line
-  670; `box = READER["box"]` at line 644), or fixed at their current value when silent or ineligible.
-- **The c coefficients:** box bounds (lines 656-658), with the w_max rows above binding the resulting weights.
-- **Margin:** `(0.0, READER["margin_cap"])` = (0, 1.0) (line 671).
-- **Learner side:** grown output weights have no magnitude bound either. `chat_grown_deposit` applies only
-  `clip_to_sign` (sign only; `grown_code.py` lines 165-171; `posed_problem.py` line 2053).
+**G3's facts (PR 23 HEAD, PR 44 03be7dfe):**
+- The margin variable is bounded [0, margin_cap 1.0]; the cone sits in [-1e4, 1e4].
+- The stack branches also bound |w| <= w_max, but only when `stack_basis` returns w_max.
+- So a margin below 1.0 is the exact maximum and can show "too small". A margin of 1.0 means only ">= 1.0".
+- On a scale-free program (w_max None, stack OFF, free w), any separator rescales to 1, so 1.0 says nothing.
+- The builder's line reading (r1, above) agrees: grown outputs sit inside the box only.
+- The seed-11 smoke's log had `reader_config.w_max` 4.0, so a band was in force there.
 
-So a capped 1.0 means: at least 1.0 is achievable with label weights inside the w_max band, but with grown
-output weights up to 1e4. A's and B's readings each match one half of the LP.
+**Per run, reported:**
+1. SEPARABLE (accepted) or UNRESOLVED (with `why`), or CAPACITY = INSTRUMENT FAULT to G3.
+2. Certificate margin, with the band in force on every row: `w_max` and the floor 1e-6 x scale, where scale is
+   the certificate's own `max(|psp|, |phi|)`, recomputed by the instrument with the certificate's functions and
+   written on the row.
+3. **Normalised margin (fixed before data):** margin / (w_max x scale). It is reported only where `w_max` is not
+   None.
+4. Margin class:
+   - **BELOW CAP** (margin < 1.0 with a band): the exact maximum, read against the floor;
+   - **CAPPED** (margin = 1.0 with a band): ">= 1.0";
+   - **NO BAND** (w_max None): certificate margin NOT INFORMATIVE.
+5. The learner's own run-end per-item margins (from the baseline rows): the minimum over the four items, set
+   against the 3 solved runs' minima (0.119, 0.188, 0.108 from the signed r1 read).
+6. B's 2 runs listed apart.
 
-As written in r0, kept for the ruling:
-- (i) the certificate's margin where below the cap;
-- (ii) the learner's own run-end per-item margins against the 3 solved runs' margins. A: the primary measure of
-  what R-STDP reached. B: context.
-- B's alternative: judge only on a margin maximised with every weight, outputs included, inside a learner-held
-  band (G3's report-only option); NOT RESOLVED without it.
+**Hypothesis line, per run (fixed before data):**
+- **NOT RESOLVED:** the run's only certificate evidence is CAPPED or NO BAND, or the reference is unusable (any
+  of the 3 solved runs is CAPPED or NO BAND).
+- **SUPPORTED:** BELOW CAP, and its normalised margin is below the smallest normalised margin of the 3 solved
+  runs.
+- **NOT SUPPORTED:** BELOW CAP, and its normalised margin is at least that smallest solved value.
+- UNRESOLVED or HAND-OFF NOT IDENTICAL runs carry no hypothesis line. They are counted.
 
-Rule to be set by A+B after G3's answer; no read before.
+The learner's own margins (item 5) are reported beside the line, not folded into it.
+
+**Grown outputs (A+B 06:36Z) [O]:**
+- Every row records `max_out_reached`, the largest |grown output weight| on the run-end learner. It also states
+  the bound in force: label inputs |w| <= w_max, grown outputs "unbounded in grown outputs (box 1e4, Dale's
+  sign)".
+- In this LP every certificate margin is obtained with grown outputs bounded only by the box. So every margin
+  carries the label "unbounded in grown outputs" beside it, and a margin bought by output magnitude is visible.
+- BELOW CAP margins stay readable against the floor, as ruled.
+- Builder's reading, flagged for A+B: the label does not change the M-M hypothesis line. A CAPPED margin already
+  reads NOT RESOLVED. A BELOW CAP margin is an exact maximum even with unbounded outputs, so a small one is
+  small with outputs free as well.
+- `band_margin` (G3's follow-up) bounds inputs AND grown outputs by w_max; a run-dependent bound is refused as
+  circular.
+
+**Owed measured check (A) [O]:** the largest |grown out| across the runs. The baseline rows do not hold output
+weights, so it is taken from the N-A dumps: all 64 TARGETED runs of both seeds are dumped (the 13 no-lift runs
+too, for this number only; they get no certificate read). SHAM's grown outputs are held at zero by construction
+and are not dumped. The earlier G10 testbed runs held no grown units, so there is no grown output to report.
+The maximum and the per-run values are reported against w_max 4.0. If outputs sit far above w_max, that is a
+line for Luan (via A+B).
+
+**Owed follow-up (dated):** G3 builds an opt-in, report-only `log["band_margin"]`: the uncapped band margin,
+with the judged result byte-identical when the flag is off, after the fork merge. A dated follow-up then reads
+the hypothesis on it.
 
 ## Earlier proposal (r0, superseded by the OPEN section above)
 
