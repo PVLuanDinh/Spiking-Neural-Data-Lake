@@ -797,3 +797,28 @@ def test_no_grower_ledger_write_lands_inside_an_open_bracket(planted):
         assert g.run("ii.twin").state == "SOLVED"
         assert inside and not any(inside)
         assert [r for r in g.ledger.events() if r.get("kind") == COMMIT_KIND]
+
+
+def test_the_door_discard_message_and_the_grower_parser_agree():
+    """C 2026-12-06 (low): the grower routes the door's in-commit discard by its message. Pin the
+    format on both sides: the door's `_g9_trial_commit` raises exactly
+    f"G9_TRIAL_DISCARDED ({fault[0]}): {fault[1]}", and the grower's parser reads both outcomes."""
+    from snn_data_lake.engine import brain as brain_module
+    from snn_data_lake.growth.grower import _door_discard
+
+    tree = ast.parse(Path(brain_module.__file__).read_text(encoding="utf-8"))
+    (fn,) = [
+        n for n in ast.walk(tree) if isinstance(n, ast.FunctionDef) and n.name == "_g9_trial_commit"
+    ]
+    raised = [
+        ast.unparse(n.exc)
+        for n in ast.walk(fn)
+        if isinstance(n, ast.Raise)
+        and n.exc is not None
+        and "G9_TRIAL_DISCARDED" in ast.unparse(n.exc)
+    ]
+    assert raised == ["PosedRefused(f'G9_TRIAL_DISCARDED ({fault[0]}): {fault[1]}')"]
+    for outcome in ("concurrent", "trial"):
+        exc = posed_problem.PosedRefused(f"G9_TRIAL_DISCARDED ({outcome}): a reason")
+        assert _door_discard(exc) == (outcome, "a reason")
+    assert _door_discard(posed_problem.PosedRefused("G9_TRIAL_VOID: moved")) is None
