@@ -281,3 +281,10 @@ reader exists to consume it).
   (`placement.assign_sign` is the only sign draw for cortex `place`/`place_labeled` roles=None). OPEN for A+B: the
   relay's expiry "when G4 Part B records a real density and E/I share" assumed a fixture E/I ratio; Part B records
   density, which moves x/y, not signs. Whether the sign gets its own expiry is theirs to say.
+- DATED 2026-12-06 (lock 3 sign status; A+B relay 11:25Z, objection-only): the sign inherits the status of the layer
+  draw. place()'s layer probabilities are `cortical_prior.LAYER_OCCUPANCY`, a measured, registered H01 entry
+  (goog14r0s5c3_e_i_ratios_feb_2023.csv, 13,833 cortical neurons; accuracy bound = H01's layer assignment, 91.95%
+  adjacent-layer agreement), read by `place` through `DEPTH_BANDS`/the occupancy weights; it takes no site, centre or
+  density input. The sign's own fraction is `cortical_prior.LAYER_E_FRACTION` (same source). Both are measured, so the
+  SIGN HAS NO EXPIRY and the disclosure drops "provisional" for the sign. The provisional fixture's expiry (G4 Part B)
+  covers x_um/y_um only; Part B moves no sign.

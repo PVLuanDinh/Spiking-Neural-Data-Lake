@@ -290,3 +290,9 @@ one-grower-t2t3-admission-1205.md section 9.
   placement; growth results carry the disclosure "E/I signs drawn from H01 per-layer fractions at a provisional cortical
   site"; no live use. It narrows as A describes once the amended neuter passes.
 - The neuter (0.5 -> 0.2) value of 2026-12-05 is superseded by this construction (its condition was false).
+
+- DATED 2026-12-06 (A+B relay 11:25Z, objection-only): the layer probabilities behind the sign are H01's measured
+  `cortical_prior.LAYER_OCCUPANCY` (registered), so the sign has no expiry. The interim disclosure for growth results
+  now reads "E/I signs drawn from H01's measured per-layer fractions"; "provisional" stays only on percept position
+  (x_um/y_um from the G7 D6 fixture site and assumed density). The rest of the interim rule stands until the amended
+  neuter passes.
