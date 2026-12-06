@@ -1,6 +1,7 @@
 # Grown output band: a magnitude bound on grown units' label outputs, and G3's `band_margin` (DESIGN r1, 2026-12-06)
 
-**Status: DESIGN TEXT ONLY. UNCERTIFIED.** r0 (4ef899fc): A and B both CONFIRM WITH CHANGES (08:13Z, via the
+**Status: DESIGN TEXT ONLY. UNCERTIFIED. SETTLED at r1 128217e8 + B's wording fold (A CONFIRMS 08:16Z, B CONFIRMS
+08:17Z, via the coordinator).** r0 (4ef899fc): A and B both CONFIRM WITH CHANGES (08:13Z, via the
 coordinator). r1 folds every change; the list is in section 8. For A+B to re-read. No code in this
 commit. The code waits for the posed trial fork merge on PR 23 (`claude/project-thread-sc86l2`), and PR 23's
 code (`posed_problem.py`, `capacity_certificate.py`, `grown_code.py`) belongs to the G3 runners thread.
@@ -184,7 +185,8 @@ three changes. Every other line is the same:
    - A separate grown band may still be right (A). It needs its own design with a derivation, chosen by a prereg,
      never tuned on these runs, confirmed by A+B.
    - Any live use is Luan's call.
-3. Otherwise: the 64 TARGETED runs re-learned with `out_band` ON, on fresh seeds claimed in SEEDS.md first.
+3. Otherwise, including when 1 or 2 of the 3 solved runs read negative (the result sentence then names which
+   runs): the 64 TARGETED runs re-learned with `out_band` ON, on fresh seeds claimed in SEEDS.md first.
    Record, ON beside OFF:
    - solved count;
    - max |grown label output| (must be <= 4.0);
@@ -265,3 +267,4 @@ three changes. Every other line is the same:
 | LOW 4: rule_composer catalog entry is text, not a pin; texts updated with the build | B | R-CATALOG |
 | LOW 5: one grown synapse against 52 label lines, so 4.0 may be tight | B | 2.5 |
 | C2: units admitted per run and admissions to solve, ON vs OFF | A | 4 item 3 |
+| B wording (r1 re-read): item 3 runs when 1 or 2 of the 3 solved runs read negative, and the result names which | B | 4 item 3 |
