@@ -522,3 +522,29 @@ Red **R-RETIRE-FROZEN**:
 The existing red `test_a_solved_owner_with_zero_loss_retires_judged_and_stays_frozen` is REWRITTEN by
 this amendment (named in the build commit, never deleted silently): its fixture retires a unit that is
 not in the freeze set, or it asserts the refusal.
+
+### Additions to the 2d-ii amendment (A+B confirmed a713d4d3 on every home; relay 04:19Z; built with PORT-ADMIT-SHARED)
+
+1. **Compare against the UNION (A; B accepts). This replaces point 3's snapshot-only comparison.** A retire
+   is refused if, after it, any item reads wrong that was right EITHER in the OR over solve snapshots OR
+   in the live held read taken just before the retire.
+   - Snapshot-only would let a retire break an item learned after the solve. Live-only is what allowed
+     re-baselining.
+   - Stated consequence (intended): an actor that has already lost a snapshot item cannot retire anything
+     until it re-solves.
+2. **Finding line (B).** When the live read just before a retire already shows a snapshot-right item
+   reading wrong, the retire is refused AND it is reported as a RETENTION LOSS FOUND (its own field on
+   the refusal row and in the port read), not only as a refused retire.
+3. **No-snapshot fallback DECIDED R (both; losing: A's L, a live-read rule with a "no snapshot baseline"
+   label).** Any solved actor with no solve snapshot refuses the retire, naming the actor, with reason
+   "no solve baseline". This covers a flag-off home, a solve before snapshots existed, and a snapshot
+   fault. The baseline is never filled in from a live read; it comes only from a fresh solve. Red:
+   R-RETIRE-NO-BASELINE.
+   **This changes the live default (flag-off) path. It is named in the next live-restart ask to Luan.**
+
+Reds added to R-RETIRE-FROZEN's set:
+- **R-RETIRE-UNION:** a retire that breaks an item right only in the live read (learned after the solve)
+  is refused; so is one that breaks an item right only in the snapshot.
+- **R-RETIRE-LOSS-FOUND:** a snapshot-right item already wrong live gives a refusal with the
+  loss-found field.
+- **R-RETIRE-NO-BASELINE:** a solved actor with no snapshot refuses, on a flag-off home too.
