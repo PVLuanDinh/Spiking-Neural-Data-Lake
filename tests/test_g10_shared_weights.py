@@ -1257,6 +1257,8 @@ def test_nothing_but_consolidation_own_step_computes_with_its_reference_weights(
         ("g10_shared_weights.py", "kept"),
         ("g10_shared_weights.py", "learner_digest"),  # read for the digest only
         ("g10_shared_weights.py", "replay_deposit"),  # the same put-back write on a fork
+        ("g10_shared_weights.py", "_defer_consolidation"),  # row 2: saves and restores F's
+        ("g10_shared_weights.py", "deferred"),  # reference weights around the step, no arithmetic
     }  # _part_state, _cum_arm, _prev_writes reach it by name or via obj (checks only)
 
 
@@ -1306,3 +1308,104 @@ def test_ei_reset_changes_only_the_controller_state_fields():
     sw.carried_rows(7, 0, "B", "combined", n=2, before_sit=before)
     assert seen["changed"] and seen["changed"] <= {"_ctrl", "_t"}  # the controller's state, by name
     assert seen["w_same"] and seen["others_same"]
+
+
+# ---- row 2 (LIMITED) forward retention read (criteria r1, PR 28) --------------------------------
+
+
+def _row2_mid_sitting():
+    """A row2 learner partway into sitting 1, deferral armed. Seed 11: not a run seed."""
+    seen = {}
+
+    def before(learner, j, _pid, _solved):
+        if j == 1:
+            seen["learner"] = learner
+            raise StopIteration  # stop the stream here; the learner is mid-stream, deferral armed
+        return {}
+
+    sw.carried_rows(11, 0, "B", "row2", n=2, before_sit=sw.row2_before(11, 0, before))
+    return seen["learner"]
+
+
+def test_deferral_leaves_free_line_cascades_alone_and_consolidates_the_rest_as_built():
+    learner = _row2_mid_sitting()
+    cons, free = learner.stack._cons, sorted(learner._fixture_defer)
+    assert free
+    li = next(i for i, c in enumerate(cons._cas) if c is not None)
+    weights = [w + 0.01 for w in learner.neurons[li].w]
+    plain = copy.deepcopy(cons)
+    vars(plain).pop("consolidate")
+    ref = plain.consolidate(li, list(weights))
+    cas_f = {k: sw._digest_obj(cons._cas[li][k]) for k in free}
+    prev_f = {k: cons._prev[li][k] for k in free}
+    out = cons.consolidate(li, list(weights))
+    assert all(out[k] == weights[k] for k in free)
+    assert all(out[k] == ref[k] for k in range(len(out)) if k not in free)
+    assert {k: sw._digest_obj(cons._cas[li][k]) for k in free} == cas_f
+    assert {k: cons._prev[li][k] for k in free} == prev_f
+
+
+def test_the_commit_moves_no_weight_or_answer_and_only_free_line_cascades():
+    learner = _row2_mid_sitting()
+    cons, free = learner.stack._cons, sorted(learner._fixture_defer)
+    w = [list(n.w) for n in learner.neurons]
+    answers = [
+        learner.route_text(pg.text(it)) for pid in sw.stream_ids("B", 0)[:2] for it in pg.items(pid)
+    ]
+    other = [
+        [sw._digest_obj(c[k]) for k in range(len(c)) if k not in free] if c else None
+        for c in cons._cas
+    ]
+    report = learner._fixture_commit(sw.stream_ids("B", 0)[1])
+    assert report["weights_same"] and report["answers_same"]
+    assert w == [list(n.w) for n in learner.neurons]
+    assert answers == [
+        learner.route_text(pg.text(it)) for pid in sw.stream_ids("B", 0)[:2] for it in pg.items(pid)
+    ]
+    assert other == [
+        [sw._digest_obj(c[k]) for k in range(len(c)) if k not in free] if c else None
+        for c in cons._cas
+    ]
+    assert not learner._fixture_defer
+
+
+def test_the_row2_reading_follows_the_criteria():
+    def seed_row(seed, lost=0, worst=0, margin_drop=0.0, rebase=0.0, commit_ok=True, full_ok=True):
+        return {"seed": seed, "checks_ok": full_ok, "row2": {"lost_end": lost, "worst_epoch": worst,
+                "worst_boundary": 0, "margin_breach": margin_drop, "rebase_move": rebase,
+                "commits_ok": commit_ok},
+                "full": {"lost_end": 0, "worst_epoch": 0, "worst_boundary": 0}}  # fmt: skip
+
+    ok = [seed_row(7), seed_row(8900)]
+    assert sw.row2_reading(ok)["label"] == "RETENTION HELD ON FIXTURES"
+    assert (
+        sw.row2_reading([seed_row(7, lost=1), seed_row(8900)])["label"] == "ROW 2 HARMS RETENTION"
+    )
+    assert (
+        sw.row2_reading([seed_row(7, worst=1), seed_row(8900)])["label"] == "ROW 2 HARMS RETENTION"
+    )
+    assert (
+        sw.row2_reading([seed_row(7, margin_drop=1.0), seed_row(8900)])["label"]
+        == "ROW 2 HARMS RETENTION"
+    )
+    r = sw.row2_reading([seed_row(7, rebase=1.0), seed_row(8900)])
+    assert r["label"] == "ROW 2 HARMS RETENTION" and r["half"] == "E/I"
+    assert (
+        sw.row2_reading([seed_row(7, commit_ok=False), seed_row(8900)])["label"]
+        == "ROW 2 HARMS RETENTION"
+    )
+    assert sw.row2_reading([seed_row(7, full_ok=False), seed_row(8900)])["label"] == "REFUSED"
+
+
+def test_held_margins_do_not_move_across_the_e_i_rebase_and_held_lines_stay_put():
+    """E/I acts only inside the deposit's stabilizer (stack.stabilize); reads never call it."""
+    hook = sw.row2_before(11, 0)
+    sw.carried_rows(11, 0, "B", "row2", n=5, before_sit=hook)
+    reads = hook.state["reads"]
+    assert reads and all(
+        r["rebase_excess"] < 0 and r["margin_excess"] < 0 for r in reads if r["held_items"]
+    )
+    assert max(r["pinned_net"] for r in hook.state["log"]) == 0.0
+    assert all(
+        c["weights_same"] and c["answers_same"] for c in hook.state["learner"]._fixture_commits
+    )
