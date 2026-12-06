@@ -54,7 +54,7 @@ How chat still learns under either form: on its own label neurons (`SpikingInter
 
 Form A (reviewer A): `sync_actor_context` does not install chat-updated out weights on the units of an actor whose `reader.solved` is not None. Cost to check: chat's published context keeps receiving deposits the actor never takes, so chat's next route reads units whose out weights differ from the actor's (context and actor diverge until the next publish overwrites the context); the checkpoint then saves a context that disagrees with its owner.
 
-Form B (reviewer B's lean): reuse the existing deposit mask. `chat_grown_deposit` already skips any (unit, label) whose `out_eligible[k][li]` is False. On the default path, `actor_context` publishes, for a solved actor, a COPY of `out_eligible` with every grown unit's row False (the factory's own `out_eligible` is never edited: it is carrier identity). Chat then deposits nothing on those synapses, so context and actor stay equal and `sync_actor_context` installs unchanged weights. One mechanism, no new check inside sync (P2). Note: the code has no symbol named R-CHAT-OFF; the mask meant here is `out_eligible` in `actor_context` / `chat_grown_deposit`, and the reviewers should confirm that is the one they mean.
+Form B (reviewer B's lean): reuse the existing deposit mask. `chat_grown_deposit` already skips any (unit, label) whose `out_eligible[k][li]` is False. On the default path, `actor_context` publishes, for a solved actor, a COPY of `out_eligible` with every grown unit's row False (the factory's own `out_eligible` is never edited: it is carrier identity). Chat then deposits nothing on those synapses, so context and actor stay equal and `sync_actor_context` installs unchanged weights. One mechanism, no new check inside sync (P2). The mask is R-CHAT-OFF: a red name on PR 23's flag-on port, implemented at `_g9_actor_context` (PR 23 brain.py:6066) as a published copy of `out_eligible` set all False; form B is that same mask applied to solved actors (confirmed by A and B, 2026-12-06).
 
 Both forms pair with the owed "protection at solve" record (the retire-guard baseline row above): the solve row writes the per-item held read beside `frozen`, which the live path does not write yet.
 
@@ -62,4 +62,15 @@ Red for either form: red 9d41aa33 with its xfail marker removed must pass: chat 
 
 | row | status |
 |---|---|
-| SOLVED-SYNC-GATE (A vs B, reviewers settle) | design only; not built; live change = Luan's own yes |
+**DECIDED 2026-12-06 00:48Z, A+B: FORM B** (A moved off its own form). Losing position: form A (skip the install in `sync_actor_context`), because it leaves a context on disk that disagrees with its owner. Conditions (union of A and B), each owed before or with the build:
+
+1. One mechanism (P2, B): when PR 48 and PR 23 meet there is ONE masking function; it masks every grown row when the port is on, or when the actor is solved.
+2. Where "solved" comes from (B): the RECORDED solve (PR 48 `reader.solved` stamp, or the freeze row), never today's read. A retire row for that problem lifts the mask, by row.
+3. The copy is never persisted (A): red that the carrier and the factory's `out_eligible` are byte-identical before and after teaching a solved actor through chat, across a checkpoint and a restart.
+4. Drives unchanged (A): red that chat's drives on a solved published actor are identical whether the masked copy or the original is published; only deposits may differ.
+5. Reds (B): 9d41aa33 with the xfail removed passes AND checks the WHOLE actor state byte-identical (state_dict), not only out weights; chat's published context == `actor_context(actor)` after the teaches; open-actor control: the same teaches on an unsolved published actor still move its weights.
+6. Disclosure (B): a solved actor's grown units still DRIVE chat's answers, and chat's own label weights keep learning, so chat can learn around those units but never writes into them.
+
+| row | status |
+|---|---|
+| SOLVED-SYNC-GATE | DECIDED form B (A+B 00:48Z); design only, not built; the live change is Luan's own yes |
