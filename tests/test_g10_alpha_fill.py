@@ -369,7 +369,9 @@ try:
     rows = [json.loads(e["source"]) for e in ev if e["kind"] == "posed_problem"]
     out = {
         "fault": b._r2_fault,
-        "q": hashlib.sha256(json.dumps(q.state_dict(), sort_keys=True, default=repr).encode()).hexdigest(),
+        "q": hashlib.sha256(
+            json.dumps(q.state_dict(), sort_keys=True, default=repr).encode()
+        ).hexdigest(),
         "rows": [json.dumps([v["delivered"], v["part_reads"]], sort_keys=True)
                  for v in rows if v["problem_id"] == "c1d" and "part_reads" in v],
     }

@@ -409,3 +409,7 @@ Red intents (tests/test_g10_alpha_fill.py):
   goldens: 29 pass (serial).
 - Results from the on-demand form drop "parts presented in this process"; the event-id form keeps it. The
   learnability driver keeps the event-id form (dev).
+- Folds (A+B 22:51Z, owed line (a) CONFIRMED at 882db535): red that `_g9_on_live_home` agrees with
+  `assert_not_live_home` on the throwaway home and on the throwaway planted as the live home (planted on
+  `home._default_live_home`, only around the reading); OS-restart red: a fresh process boots from the journal,
+  holds Q byte-equal and scans the same `delivered` and `part_reads` byte for byte. 20 reds in the file.
