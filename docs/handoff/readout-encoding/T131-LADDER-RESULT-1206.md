@@ -1,8 +1,9 @@
 # T131 width ladder: result of the one reading (2026-12-06)
 
 UNCERTIFIED draft (PR 46, branch claude/project-thread-6ycc2d), not to merge. Fixture pools and fixture seeds. Nothing is
-adopted by this note, and any live use of the event code is Luan's own yes. Wording beyond the pre-written rule waits
-for reviewers C and D.
+adopted by this note, and any live use of the event code is Luan's own yes. Reviewers C and D SIGNED the reading
+(2026-12-06 10:55Z): all three rungs pass and the claim binds to 16,384 lines on fixture pools; both recomputed it from
+the 244 files.
 
 - Text: section 5 of T131-CONFIRMATORY-PREREG-DRAFT-1205.md (frozen at b34a8360), as amended by amendment 1 with F1
   form Y (T131-LADDER-SIZING-DRAFT-1205.md sections 7-10). Dated errata lines in CONTEST-ERRATA-1205.md cover the
@@ -25,7 +26,7 @@ for reviewers C and D.
 accuracy is at least 0.90) and the twin has teeth. The one-sided 95% upper bound of E.S1's mean plain drop is at most
 0.05.
 
-| rung | status | plain drop B60: mean / SD / upper bound | mean B acc B60 (min) | twin drop B60: mean / lower bound | seeds with any drop / items lost | largest single drop |
+| rung | status | plain drop B60: mean / SD / upper bound | mean B acc B60 (min) | twin drop B60: mean / lower bound | seeds with net drop > 0 / items lost | largest single drop |
 |---|---|---|---|---|---|---|
 | 256 | PASS | +0.026 / 0.042 / +0.031 | 0.989 (0.91) | 0.935 / 0.928 | 182 / 1,568 | 0.195 |
 | 2,048 | PASS | +0.013 / 0.043 / +0.017 | 0.997 (0.90) | 0.942 / 0.931 | 51 / 726 | 0.24 |
@@ -44,8 +45,9 @@ accuracy is at least 0.90) and the twin has teeth. The one-sided 95% upper bound
 
 ## Sentences this result must carry (C and D, written before the run)
 
-- (C) A pass means no loss beyond 0.05, never "never forgets". In this block 182 of 244 seeds lost at least one item at
-  256, and per-item losses stand beside the bar (above).
+- (C) A pass means no loss beyond 0.05, never "never forgets". In this block 220 / 53 / 34 of 244 seeds lost at least
+  one item (at 256 / 2,048 / 16,384), and per-item losses stand beside the bar (above). (Corrected after D's check:
+  the table's 182 / 51 / 34 counts seeds with a positive NET drop, not seeds that lost an item.)
 - (D) At these SDs the bar almost surely passes if the mean stays near zero, so the result's weight rests on the teeth
   rule and the B-learned rule. Both held at every rung, by wide margins.
 
@@ -61,7 +63,8 @@ accuracy is at least 0.90) and the twin has teeth. The one-sided 95% upper bound
 
 - The SD of the drop rises from 0.042 to 0.058. In the 34-seed pilot it was 0.013 at 16,384, so the pilot did not
   see this tail.
-- The losses are seed-specific. Of the 19 seeds above 0.10 at 16,384, 16 are also above 0.10 at 2,048.
+- The losses are seed-specific. Of the 19 seeds above 0.10 at 16,384, 15 are also above 0.10 at 2,048 and 15 at 256
+  (strict >; corrected from 16 after C and D's recount).
 - The mean stays near +0.02, so the bar passes as written. But a per-seed loss of up to a third of the taught items
   at 16,384 is the forgetting risk that S1's growing step was suspected of (the T4 ruling at 19:26Z Dec 5). This
   result does not rule it out for single seeds, and it grows from 2,048 to 16,384.
@@ -76,3 +79,16 @@ accuracy is at least 0.90) and the twin has teeth. The one-sided 95% upper bound
 - The claim binds to 16,384 lines on fixture pools. Millions of units need their own rung.
 - It is not a benefit claim, and it is not "never forgets".
 - R is not a comparator here.
+
+## Reviewers' rulings on the flag (C and D, 2026-12-06 10:55Z)
+
+- The flag opens a row, because it touches P4b. A sixth pre-adoption item is added: **"E.S1 per-seed loss tail row"**.
+  There is no first live use at any width until that row is pre-registered and read.
+- The row needs a per-seed bound fixed first, a mechanism read on the named losing seeds (spent seeds as dev), and the
+  next rung up. Draft: T131-TAIL-ROW-PREREG-DRAFT-1206.md.
+- Post-hoc pointers, hypotheses only:
+  - C: the drop tracks the seed's own B accuracy (correlation -0.81 / -0.85 / -0.87), not the step-to-margin ratio,
+    which suggests seed-specific A/B interference.
+  - D: step size barely varies within a rung and does not track the drop (correlation -0.07 / -0.09), so the cause
+    is unknown.
+- No re-read of this block.

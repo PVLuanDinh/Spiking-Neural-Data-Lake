@@ -90,3 +90,6 @@ merge. Base: landing branch claude/project-thread-1sesx2 at fae307ec (PR 18).
   it: every firing line has the one kernel exp(-1/8), and silent lines give no drive. Design question for the reader
   decision: a gate 10 certificate built on today's Part D code inherits this kernel, so under an adopted reader it must
   be rebuilt (the same rule as the carrier-probe twin).
+- **2026-12-06 (C and D, on the ladder's tail flag): sixth pre-adoption item, "E.S1 per-seed loss tail row".** No first
+  live use at any width until it is pre-registered and read: a per-seed bound fixed first, a mechanism read on the named
+  losing seeds (spent seeds as dev), and the next rung up. Draft: docs/handoff/readout-encoding/T131-TAIL-ROW-PREREG-DRAFT-1206.md.
