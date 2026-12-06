@@ -281,8 +281,9 @@ of the port on a Brain, or any live use, is Luan's decision.
 8. The order of section 3a as amended (amendment 1): both fixture halves, then the screen on the port's carried
    GROW learner (after positive control B), then judged seeds.
 9. (Amendment 2, 5c) The stack-ON carried certificate, for the judged multi-problem rung only.
-10. (Amendment 2, point 7) The certificate reads the code the posed read uses: for the port screen and the
-    judged multi-problem rung.
+10. (Amendment 2, points 7 and 8) The certificate reads the code the posed read uses, and the diagnosed
+    learner is the taught learner (G3 design row + red, PR 23 0295aebf): for positive control B, the port
+    screen and the judged multi-problem rung.
 
 ## 7. Ruled in round 1, and still open
 
@@ -393,6 +394,15 @@ one, and the testbed has no cross-problem carry (removed, PR 44 86bab948). So:
    reader may not need, and the "not separable" proof is about a code the learner does not read. Owner of the
    fix: G3 (design row + a strict xfail red asserting certified keys equal the posed read's keys, with a named
    expiry). Losing positions: B's fold into gate 9 (judged rung only); A's assert-the-difference red.
-8. **Positive control B: PENDING G3's reader-equality answer.** One-problem PC-B is not affected by other
-   problems' units, but G3 was asked whether brain._ixn's frozen code equals the single actor's reader code;
-   if not, PC-B is not readable until that is fixed.
+8. **Positive control B and the port screen: NOT READABLE until gate 10's fix lands (dated 2026-12-06; A+B,
+   relayed 01:48Z; A's option (a)).** G3's answer from code (PR 23 9df4b061): T6b `pose_taught` binds through
+   CanonicalGrowthAdapter.for_brain, so the certificate reads brain._ixn, the Brain's 52-input text-feature
+   chat learner, while posed teaching teaches the actor's own Part D learner on the reservoir's lines. Rule
+   (A): a result is readable only where the diagnosed learner is the taught learner. So PC-B as written ("on
+   the engine's real binding, T6b `pose_taught`") and the port screen are gated by gate 10 too. Losing
+   position: run PC-B on the arm path and rename it (not taken: the arm path already has its result, and
+   growth with the real binding is the point of the rung). Not reached by this rule: arm-path reads
+   (ArmLearner diagnoses and teaches the same learner), i.e. the G10 testbed reads and row 3, pending G3's
+   per-record confirmation. Gate 10 references G3's design row and strict xfail red (PR 23 0295aebf, expiry
+   2026-12-31), which also carries: the capacity certificate is derived for the 52-input text-feature code;
+   a Part D learner on reservoir lines needs its own certificate or a proof of transfer.
