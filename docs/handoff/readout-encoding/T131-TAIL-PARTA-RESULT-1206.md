@@ -83,3 +83,45 @@ Block 49568-49967 is held, and a reader fix is designed first. The conditions, i
    a dated amendment together with the new candidate line and pin.
 6. Block expiry: if no fix is pinned by 2026-12-31, part B runs on E.S1 as built with this block. Nothing from the
    block is ever shown to the fix design.
+
+## Dated line 1 results (2026-12-06 ~13:30Z; separation controls and dose read, dev, spent seeds, report to C and D)
+
+Run by the dated line at ecdfc90b (criteria file "Dated line 1"), same form and bars as rule 3, 2,048 lines. Rows in
+t131-tail-a/{b,a1,a2,dose}/; read by t131-tail-a/tail_parta_read.py.txt into parta_read_controls.json (full print in
+parta_read_controls_full.txt). The earlier I1/I2 numbers re-read unchanged.
+
+| arm | losers fixed with B60 >= 0.90 (of 15) | fixed but B below 0.90 | twin mean / lower | Z above 0.05 | rule 3 |
+|---|---|---|---|---|---|
+| I1 (no pool learning) | 10 | 0 | 0.825 / 0.770 | none | FAIL |
+| I2 (balanced by removal) | 15 | 0 | 0.983 / 0.971 | none | PASS |
+| (b) count-matched removal, share kept | 13 | 0 | 0.613 / 0.567 | none | PASS |
+| (a1) oversample minority to balance | 15 | 0 | 0.994 / 0.987 | none | PASS |
+| (a2) relabel to balance | 14 | 1 | 0.915 / 0.893 | none | PASS |
+
+**Separation reading, by the written rule: both a balance arm and (b) pass, so it is reported as found and the label
+stays as ruled** ("task B's make-up explains the tail"). It is not upgraded to "by H4". Plainly: balancing B with
+nothing removed (a1) fixes all 15, and cutting B's volume while keeping its share (b) fixes 13. Both the label mix and
+the B volume carry the tail on dev, and this read cannot rank them. (b)'s twin has weaker teeth (0.61) than the others.
+
+**Dose read** (report-only, E.S1, 20 pre-named balanced non-tail seeds; every seed had A-before >= 0.98 and drop
+<= 0.05 as found):
+
+| B share of label A | B items (mean) | plain B60 drop mean / largest | seeds above 0.10 | B60 accuracy mean (min) |
+|---|---|---|---|---|
+| 0.65 | 153.8 | 0.140 / 0.255 | 16 of 20 | 0.853 (0.832) |
+| 0.75 | 133.4 | 0.496 / 0.535 | 20 of 20 | 0.750 (0.748) |
+| 0.90 | 111.0 | 0.504 / 0.550 | 20 of 20 | 0.901 (0.898) |
+
+At shares 0.75 and 0.90 the reader collapses to answering B's majority label: B60 accuracy equals the majority share
+exactly on 19 of 20 and 20 of 20 seeds, and A falls to about chance (drop about 0.5). At 0.65 it does not collapse
+(0 of 20 exact) but still loses A on 16 of 20 seeds. Two consequences for the fix design and part B:
+
+1. **The "B learned >= 0.90" rule is blind on a lopsided cell.** At share 0.90 a constant guess scores 0.90, so the
+   collapsed reader "learns B". A lopsided judged cell (condition 5) needs a B-learned rule that a constant answer
+   cannot meet, for example balanced accuracy on B (mean of the per-label accuracies) at least 0.90. Proposed for the
+   amendment; nothing is changed now.
+2. **The fix must hold at 0.65, where E.S1 does not collapse but still forgets.** A design that only blocks the
+   constant answer would not be enough.
+
+Not claimed: a mechanism beyond "label mix and B volume both carry it on dev"; anything at 256 or 16,384 (dose read was
+2,048 only); anything for R.

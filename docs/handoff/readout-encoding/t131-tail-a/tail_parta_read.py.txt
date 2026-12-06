@@ -108,7 +108,7 @@ for mode in ("dose65", "dose75", "dose90"):
         "drop_mean": statistics.fmean(d), "drop_max": max(d), "seeds_above_010": sum(x > 0.10 for x in d),
         "b_acc60_mean": statistics.fmean(rows[s]["plain"]["b_acc60"] for s in D),
         "b_acc60_min": min(rows[s]["plain"]["b_acc60"] for s in D),
-        "b_items_mean": statistics.fmean(rows[s]["b_items"] for s in D),
+        "b_items_mean": statistics.fmean(rows[s]["plain"]["b_items"] for s in D),
         "drops": {s: rows[s]["plain"]["drop60"] for s in D},
     }
 print(json.dumps({k: {kk: vv for kk, vv in v.items() if kk != "drops"} for k, v in out["dose"].items()}, indent=1))
