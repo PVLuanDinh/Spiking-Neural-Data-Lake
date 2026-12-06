@@ -229,3 +229,34 @@ returns no status is NOT READ and counts as neither.
 constrained-absent; a planted run with an all-positive witness reads present on both.
 **Consequence (as section 4):** F supported -> the C1 proofs are re-read with sign-constrained outputs before any C1
 claim.
+
+**A+B folds (22:03Z), S1: CONFIRMED for its one run with these.** They govern where they differ from the run note above.
+- **Pins.** PR 44 head 46094d50 (46094d5032fd563ac43c35600768bfd31a694877); `g10_selection_s1.py` blob 913e0ad2,
+  `g10_selection_s0.py` blob 989cb6fa; _native 62bb43d4. Run in a detached worktree at that sha (/tmp/s1run);
+  nothing merges into it mid-run.
+- **Primary (denominators fixed now):** solved over ALL 64 (seed, id) pairs per arm, paired against 1-0
+  (better / same / worse). Beside it: the same paired read on the 42 pairs that lifted in N-B, and the lift count
+  per arm (runs whose N-B summary names lifting units). 64 is primary (the stricter).
+- **Fault:** max |grown out| > 4.0 (or no band) on any row = INSTRUMENT FAULT; that arm's read is refused.
+- **Disclosed:** the readout neurons' own deposit keeps today's rule in every arm.
+- **1-0 vs the stored N-B rows** is reported as "band + tree effect", not judged.
+- **Reds added (PR 44 46094d50):** 1a gates on the same trial's pre-deposit answer from inside interact (exactly
+  one `_argmax_label` call precedes the first deposit on every taught trial; the captured answer equals
+  interact's returned one; reported per row); 1b's cumulative mean is causal (excludes the current d; checked on
+  the first deposit). Disclosed: 1b's early transients persist in the mean.
+- **Clips counted apart:** `clipped` = the sign clip, `band_clipped` = the band's ratchet clip.
+- **Pre-existing base red:** gradient_claim_gate UNDETERMINABLE=2 (present without the S1 file).
+
+## Cause F criteria: FROZEN (r1, 2026-12-06 ~22:20Z, A+B 22:03Z folds), before any S1 output exists
+r0 above governs except where these differ.
+- **Free read = the same LP code** as the band_margin LP (`capacity_certificate` band read) with only the Dale and
+  band bounds removed. **Identity red first:** on every one of the 42 runs, the free read's presence equals the
+  stored `run_lift_real` exactly before any constrained read is taken; any disagreement stops F as an
+  instrument fault.
+- **One presence rule for both sides:** lift present = LP margin above floor x scale (floor 0.031, scale =
+  w_max 4.0 on the constrained side and the same value on the free side, so the two sides share one bar).
+- **"Absent"** needs the exact rational Farkas witness (as in the capacity family) plus the box-binding test at
+  LP tolerance; an LP below the bar without that witness is NOT RESOLVED and counts toward neither side.
+- **Free-absent runs** are reported separately and count toward neither side.
+- **SUPPORTED** = free-present and constrained-absent on at least **22 of 42** runs. Otherwise NOT SUPPORTED.
+- Planted reds as r0. Built only after this text; read once.
