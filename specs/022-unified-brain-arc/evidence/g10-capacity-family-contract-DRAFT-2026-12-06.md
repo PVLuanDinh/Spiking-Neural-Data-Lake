@@ -234,6 +234,7 @@ of the port on a Brain, or any live use, is Luan's decision.
      a later problem's texts". It is NOT "overlap with held texts": admitted units pass the held-silence check,
      so that overlap is 0 by construction and says nothing (B).
   Reported, not judged. Losing position: A's withdrawn F, "expected 0, non-zero = a fired check".
+- (Amendment 2, points 4 and 5f) NOT MEASURABLE on stack-ON learners and on the multi-problem port: never 0.
 
 ## 4. Against G2's author's points A to K (only what differs from v1)
 
@@ -280,6 +281,8 @@ of the port on a Brain, or any live use, is Luan's decision.
 8. The order of section 3a as amended (amendment 1): both fixture halves, then the screen on the port's carried
    GROW learner (after positive control B), then judged seeds.
 9. (Amendment 2, 5c) The stack-ON carried certificate, for the judged multi-problem rung only.
+10. (Amendment 2, point 7) The certificate reads the code the posed read uses: for the port screen and the
+    judged multi-problem rung.
 
 ## 7. Ruled in round 1, and still open
 
@@ -359,8 +362,10 @@ one, and the testbed has no cross-problem carry (removed, PR 44 86bab948). So:
    8a4191ad, 01:37Z): on the arm path a new problem's first diagnosis runs with units=() (ArmLearner passes
    only this arm's segment; a port holding another problem's units is refused at construction), so it is not
    the stack-ON grown branch. G3's sentence: the gap loses the SEPARABLE / LEARNING_RULE_DEFICIT reading after
-   growth; it does not stop growth while a shortfall is certified. **UNVERIFIED:** the posed/Brain adapter
-   (CanonicalGrowthAdapter) on a multi-problem port was not traced; the judged rung depends on it. Ruled:
+   growth; it does not stop growth while a shortfall is certified. **Multi-problem port (A+B, 01:41Z, on G3's
+   trace at PR 23 d0b41eac, growth_loop.py 1262-1300, posed_problem.py 1689-1704):** CanonicalGrowthAdapter.diagnose
+   reads the operated actor's OWN segment only, refuses (LedgerError) when the chat context is another
+   problem's, and passes units=() only before any growth. Gate 9's scope is unchanged. Ruled:
    - (a) Positive control B: a solve after any number of batches counts.
    - (b) A terminal UNRESOLVED after any admission on a stack-ON learner reads **"REFUSED (instrument cannot
      read units on stack-ON; carried certificate owed)"**. It is never a learner failure, and the futility line
@@ -372,9 +377,22 @@ one, and the testbed has no cross-problem carry (removed, PR 44 86bab948). So:
      misses its 21 of 24 because of UNRESOLVED sittings, it reads REFUSED, not "the family returns to A+B".
    - (e) Stated limit on every stack-ON growth result: "growth after the units remove the lift witness is
      unmeasured on the stacked learner".
-   - (f) Transfer (a carried learner reading SEPARABLE) is unreadable on stack-ON; point 4's label stands.
+   - (f) Transfer (a carried learner reading SEPARABLE) is unreadable on stack-ON; point 4's label stands. On
+     the multi-problem port, transfer is NOT MEASURABLE: the certificate reads the operated actor's segment
+     only, and it cannot read units on stack-ON. Fixing only the stack-ON certificate would not make transfer
+     measurable there (A+B, 01:41Z). The testbed's masked_reading stays as is.
    Losing positions: A's label "NOT READ (stack-ON carried certificate owed)"; A's gate before the port screen
    as well; A's first-batch-only reading and the claim that a carried learner reads UNRESOLVED on the first
    diagnosis of every later problem (both withdrawn on the code).
 6. **Section 6, added gate.** 9. The stack-ON carried certificate exists and is reviewed (G3, PR 23 owed row
    8a4191ad). Applies to the judged multi-problem rung only (5c).
+7. **Gate 10 (A+B, 01:41Z): the certificate reads the code the posed read uses.** Covers BOTH the port screen
+   (amendment 1) and the judged multi-problem rung, beside PORT-READER-CELLS. Soundness gap recorded: on the
+   port every unit drives every posed read, but the certified keys hold only the operated actor's segment and
+   are read on brain._ixn, not the actor's OwnedPartDReader; so the certificate can license growth the real
+   reader may not need, and the "not separable" proof is about a code the learner does not read. Owner of the
+   fix: G3 (design row + a strict xfail red asserting certified keys equal the posed read's keys, with a named
+   expiry). Losing positions: B's fold into gate 9 (judged rung only); A's assert-the-difference red.
+8. **Positive control B: PENDING G3's reader-equality answer.** One-problem PC-B is not affected by other
+   problems' units, but G3 was asked whether brain._ixn's frozen code equals the single actor's reader code;
+   if not, PC-B is not readable until that is fixed.
