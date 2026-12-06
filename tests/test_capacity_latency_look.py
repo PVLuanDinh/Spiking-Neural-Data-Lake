@@ -147,19 +147,53 @@ def test_the_all_runs_read_is_taken_at_run_end_and_rows_carry_the_identity(seed1
 
 
 def test_the_all_runs_reading_counts_both_forms_per_arm():
+    def read(real, flat, run_real, run_flat, right=True):
+        return {"unit_lifts_real": real, "unit_lifts_flat": flat, "run_lift_real": run_real,
+                "run_lift_flat": run_flat, "reader_all_right": right}  # fmt: skip
+
     rows = [
-        {"arm": "TARGETED", "identical": True, "solved": True, "read": {
-            "unit_lifts_real": [True, False], "unit_lifts_flat": [False, False],
-            "reader_all_right": True, "real_witness": None}},
-        {"arm": "SHAM", "identical": True, "solved": False, "read": {
-            "unit_lifts_real": [False], "unit_lifts_flat": [False],
-            "reader_all_right": False, "real_witness": 4}},
+        {"arm": "TARGETED", "identical": True, "solved": True,
+         "read": read([True, False], [False, False], True, False)},
+        {"arm": "TARGETED", "identical": True, "solved": True,  # joint lifting: not a fault
+         "read": read([False, False], [False, False], True, False)},
+        {"arm": "TARGETED", "identical": True, "solved": True,  # fault: run-level witness
+         "read": read([False], [False], False, False, right=False)},
+        {"arm": "SHAM", "identical": True, "solved": False,  # lift present, not learned
+         "read": read([False, False], [False, False], True, True)},
         {"arm": "SHAM", "identical": False, "solved": False},
     ]  # fmt: skip
     r = ll.all_runs_reading(rows)
-    assert r["TARGETED"] == {"runs_read": 1, "not_identical": 0, "not_read": 0, "units": 2,
-                             "lifting_latency": 1, "lifting_firing_set": 0,
-                             "runs_with_latency_lift": 1, "runs_with_firing_lift": 0,
-                             "solved_faults": 0}  # fmt: skip
-    assert r["SHAM"]["not_identical"] == 1 and r["SHAM"]["units"] == 1
-    assert r["SHAM"]["solved_faults"] == 0  # the fault check applies to solved runs only
+    t = r["TARGETED"]
+    assert (t["runs_read"], t["units"], t["lifting_latency"], t["lifting_firing_set"]) == (
+        3,
+        5,
+        1,
+        0,
+    )
+    assert (t["runs_set_lifts_latency"], t["set_lift_latency"]) == (2, 1)
+    assert (t["solved_faults"], t["solved_reader_misses"], t["lift_present_not_learned"]) == (
+        1,
+        1,
+        0,
+    )
+    s = r["SHAM"]
+    assert (s["not_identical"], s["lift_present_not_learned"]) == (1, 1)
+    assert (s["set_lift_latency"], s["set_lift_firing"], s["solved_faults"]) == (1, 1, 0)
+
+
+def test_run_level_lift_is_the_whole_unit_set_on_the_frozen_lift():
+    """Fold 1: the run-level flag is the real/flattened keys with every unit together."""
+    from snn_data_lake.growth.capacity_certificate import _detached_copy
+    from snn_data_lake.readout.posed_problem import units_from_rows
+
+    items = cf.items(pg.all_ids("cap4", 0)[0])
+    units, _ = cf.witness(cf.incumbent(), items, [])
+    learner = _detached_copy(cf.incumbent())
+    cf._port(learner, units)
+    seg = tuple(units_from_rows(learner._g9_context["units"], len(learner.responses)))
+    m = ll.measure(learner, seg, items)
+    assert m["run_lift_real"] is True  # PC-A's witness set separates the items
+    assert m["run_lift_real"] == (m["real_witness"] is None)
+    assert m["run_lift_flat"] == (m["flat_witness"] is None)
+    m0 = ll.measure(_detached_copy(cf.incumbent()), (), items)
+    assert m0["run_lift_real"] is False and m0["run_lift_flat"] is False  # no units: CAPACITY

@@ -102,6 +102,9 @@ def measure(learner, units, items):
         "units_unequal_latency": unequal,
         "unit_lifts_real": lifts_real,
         "unit_lifts_flat": lifts_flat,
+        # amendment 1 fold 1 (A+B 05:27Z): ALL the run's units' keys together on the frozen lift
+        "run_lift_real": witness(real) is None,
+        "run_lift_flat": witness(flat) is None,
         "real_witness": witness(real),
         "flat_witness": witness(flat),
         "drives": drives,
@@ -245,27 +248,42 @@ def replay_end(seed, pid, arm, spent, *, block=None, epochs=None):
 
 
 def all_runs_reading(rows):
-    """Per arm: runs read, units, lifting units by latency and by firing set, runs with any lifting unit,
-    and solved runs whose read contradicts the solve (fired check, routed to G3)."""
+    """Per arm: runs read, units, lifting units by latency and by firing set (one unit, k* = 1), runs whose
+    whole unit set lifts (both forms), set lifts (the whole set lifts, no single unit does), unsolved runs
+    with a run-level latency lift ("lift present, not learned"), and INSTRUMENT FAULTS: solved runs whose
+    run-level real (latency) keys still carry a witness (A+B 05:27Z fold 3). A solved run with no single
+    lifting unit is joint lifting, not a fault. Solved runs whose reader misses an item at run end are
+    counted beside, unlabelled."""
     out = {}
     for arm in ("TARGETED", "SHAM"):
         rs = [r for r in rows if r["arm"] == arm]
         read = [r for r in rs if r.get("identical") and "read" in r]
-        lr = [r["read"]["unit_lifts_real"] for r in read]
-        lf = [r["read"]["unit_lifts_flat"] for r in read]
+        ms = [r["read"] for r in read]
         out[arm] = {
             "runs_read": len(read),
             "not_identical": sum(r.get("identical") is False for r in rs),
             "not_read": sum(r.get("identical") is not False and "read" not in r for r in rs),
-            "units": sum(len(x) for x in lr),
-            "lifting_latency": sum(sum(x) for x in lr),
-            "lifting_firing_set": sum(sum(x) for x in lf),
-            "runs_with_latency_lift": sum(any(x) for x in lr),
-            "runs_with_firing_lift": sum(any(x) for x in lf),
+            "units": sum(len(m["unit_lifts_real"]) for m in ms),
+            "lifting_latency": sum(sum(m["unit_lifts_real"]) for m in ms),
+            "lifting_firing_set": sum(sum(m["unit_lifts_flat"]) for m in ms),
+            "runs_with_latency_lift": sum(any(m["unit_lifts_real"]) for m in ms),
+            "runs_with_firing_lift": sum(any(m["unit_lifts_flat"]) for m in ms),
+            "runs_set_lifts_latency": sum(m["run_lift_real"] for m in ms),
+            "runs_set_lifts_firing": sum(m["run_lift_flat"] for m in ms),
+            "set_lift_latency": sum(
+                m["run_lift_real"] and not any(m["unit_lifts_real"]) for m in ms
+            ),
+            "set_lift_firing": sum(
+                m["run_lift_flat"] and not any(m["unit_lifts_flat"]) for m in ms
+            ),
+            "lift_present_not_learned": sum(
+                not r["solved"] and r["read"]["run_lift_real"] for r in read
+            ),
             "solved_faults": sum(
-                bool(r["solved"])
-                and (not r["read"]["reader_all_right"] or r["read"]["real_witness"] is not None)
-                for r in read
+                bool(r["solved"]) and not r["read"]["run_lift_real"] for r in read
+            ),
+            "solved_reader_misses": sum(
+                bool(r["solved"]) and not r["read"]["reader_all_right"] for r in read
             ),
         }
     return out
