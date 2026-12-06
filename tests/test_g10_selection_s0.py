@@ -67,3 +67,18 @@ def test_a_changed_stored_row_trips_the_identity_red(monkeypatch):
     assert identical
     identical, _ = s0.replay_one({"seed": 1, "id": "p", "x": 2})
     assert not identical
+
+
+def test_the_item_table_is_filled_on_the_posed_path():
+    """A+B 21:49Z: the item table was empty on all 64 S0 rows (the posed path passes a feature
+    vector, and the hook keyed items only on str stimuli). Items are keyed on the trial's item
+    index (first appearance in the run); the table must be non-empty and every logged deposit
+    must land on an item."""
+    log = s0.Log()
+    with s0.recording(log):
+        _run()
+    rec = log.record()
+    assert rec["items"], "item table empty"
+    assert all(isinstance(i["item"], int) for i in rec["items"])
+    assert sum(i["n"] for i in rec["items"]) == sum(u["n"] for u in rec["units"])
+    assert len({i["item"] for i in rec["items"]}) <= 4

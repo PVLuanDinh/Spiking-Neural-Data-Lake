@@ -8,7 +8,7 @@ Recording only: `posed_problem.chat_grown_deposit` and `SpikingInteractionLearne
 duration. The wrappers call the originals unchanged and keep their records in this module (never on the learner,
 whose digests cover every attribute). Per grown-output deposit: unit, label, d as passed (after the stack's
 pre_gain), latency, eligibility e, delta, the OBSERVED outcome (applied / clipped / skipped / mismatch, from out before and after), out after; aggregated per
-(run, unit, label) and per (unit, item). Per teaching trial: units held, target, the learner's own answer (the original call's own return value). Mask
+(run, unit, label) and per (unit, item index = the trial stimulus by first appearance in the run). Per teaching trial: units held, target, the learner's own answer (the original call's own return value). Mask
 state is counted per deposit. Cause F (sign-constrained "usable") is NOT read here (it needs the run-end lift
 under a constrained LP); it is owed as its own step. NO CONSUMER (P3): its tests and the one replay.
 """
@@ -44,7 +44,8 @@ class Log:
 
     def __init__(self):
         self.units = {}  # (unit_id, label index) -> sums
-        self.items = {}  # (unit_id, item text) -> [deposits, sum e]
+        self.items = {}  # (unit_id, item index) -> [deposits, sum e]
+        self._item_index = {}  # stimulus key -> item index (first appearance in the run)
         self.trials = []  # [units held, target index, answer index]
         self.masks = {"neuron": 0, "line": 0, "none": 0}
         self.max_abs_out = 0.0
@@ -103,7 +104,9 @@ def recording(log):
         taught = isinstance(feedback, str) and feedback in self.responses
         if taught:
             held = 0 if self._g9_context is None else len(self._g9_context["units"])
-            log._stimulus = stimulus if isinstance(stimulus, str) else None
+            # the posed path passes a feature vector, not text (A+B 21:49Z): key the trial's item by value
+            key = stimulus if isinstance(stimulus, str) else tuple(float(x) for x in stimulus)
+            log._stimulus = log._item_index.setdefault(key, len(log._item_index))
         try:
             given = orig_interact(self, stimulus, feedback, *args, **kwargs)
         finally:
