@@ -530,15 +530,20 @@ FIXTURES = {
     "held": {},
     "bias20": {"bias": 20.0},
     "stack_off": {"stack": False},
+    "bias20_unheld": {"bias": 20.0, "held": False},  # fold (i) (c): green while held is refused
 }
 
 
-#: PR 44 (fold (i) of the a5237fcc merge, A+B 2026-12-06 19:45Z): a neuron-mask hold on a
-#: stacked learner is refused closed (STACK_HELD_WHY) until owed row (ii) pins b_k0 = 1, other
-#: b = 0, c = 0 for held neurons. These reds hold every label neuron on a stacked learner, so on
-#: PR 44 they read the refusal; strict, so row (ii) turning them green fails until marks go.
+#: PR 44 (fold (i) of the a5237fcc merge, A+B 2026-12-06 19:45Z, marks confirmed 19:53Z): a
+#: neuron-mask hold on a stacked learner is refused closed (STACK_HELD_WHY) until owed row (ii)
+#: pins b_k0 = 1, other b = 0, c = 0 for held neurons. Owner of row (ii): G3 (PR 23). Expiry
+#: 2026-12-31. Pointer: docs/handoff/G10-ENGINE-GEN-BATTERY-OWED-1205.md, "OWED ROW (ii)". Only
+#: the held-label cases carry the mark; each has an unheld variant that runs now. Strict: row (ii)
+#: turning them green fails until the marks are removed.
 HELD_REFUSED = pytest.mark.xfail(
-    strict=True, reason="PR 44 fold (i): neuron-mask hold refused, owed row (ii)"
+    strict=True,
+    reason="held labels refused on PR 44 until row (ii) (owner G3, expires 2026-12-31; "
+    "G10-ENGINE-GEN-BATTERY-OWED-1205.md OWED ROW (ii))",
 )
 _HELD_NAMES = ("bias20", "held")
 
@@ -565,6 +570,39 @@ def test_r_bm_off_identical_flag_off_equals_the_build_before_and_flag_on_moves_n
     assert "band_margin" in on.log
     on.log.pop("band_margin")
     assert blob(on) == blob(off)
+
+
+def test_r_bm_held_refused_a_held_stacked_learner_reads_stack_held_why_through_band_margin():
+    """Fold (i) (b), A: the refusal itself, live. Every label neuron held on a stacked learner,
+    band_margin on: UNRESOLVED with STACK_HELD_WHY, and no band read is written."""
+    d = _bm_diagnose(_bm_arm(held=True), band_margin=True)
+    assert d.kind == "UNRESOLVED" and d.log["why"] == cc.STACK_HELD_WHY
+    assert "band_margin" not in d.log
+
+
+def test_r_bm_inband_unheld_a_separator_inside_the_band_reads_positive_separable_and_usable():
+    """Fold (i) (c), B: R-BM-INBAND with free label neurons (no hold): positive, separable,
+    usable, no label, inside w_max 4.0."""
+    from snn_data_lake.growth.grown_code import label_band
+
+    arm = _bm_arm(held=False)
+    bm = _bm_diagnose(arm, band_margin=True).log["band_margin"]
+    assert bm["w_max"] == label_band(arm.learner) == 4.0 and bm["stack_w_max_equal"]
+    assert bm["margin"] > 0 and bm["separable"] is True and bm["usable"] is True
+    assert bm["normalised"] == bm["margin"] / (bm["w_max"] * bm["scale"])
+    assert bm["over_band_current"] == bm["over_band_fixed"] == 0 and bm.get("label") is None
+
+
+def test_r_bm_bounded_unheld_a_fixed_output_of_20_still_reads_a_negative_band_margin():
+    """Fold (i) (c), B: R-BM-BOUNDED with free label neurons: the capped certificate reads
+    SEPARABLE with box contact; band_margin negative, separable False, not usable (fixed output
+    above w_max fires on an item)."""
+    d = _bm_diagnose(_bm_arm(bias=20.0, held=False), band_margin=True)
+    assert d.kind == "SEPARABLE" and d.log["box_contact"] is True
+    bm = d.log["band_margin"]
+    assert bm["margin"] < 0 and bm["normalised"] < 0 and bm["separable"] is False
+    assert bm["over_band_fixed"] == 1 and bm["usable"] is False
+    assert bm["label"] == "band_margin not usable: fixed outputs above w_max fire on an item"
 
 
 @HELD_REFUSED
