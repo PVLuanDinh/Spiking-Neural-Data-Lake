@@ -1637,15 +1637,15 @@ class Grower:
         )
 
     def _solve_snapshots(self):
-        """{problem id: items}: per item, the OR of every solve snapshot of the problem since its last
-        `unit_retire` row (B, 2026-12-06): a later solve with fewer items right never lowers the
-        baseline, so its loss is refused at the next pose, never quietly accepted."""
+        """{problem id: items}: per item, the OR of EVERY solve snapshot of the problem (B, 2026-12-06):
+        a later solve with fewer items right never lowers the baseline, so its loss is refused at the
+        next pose, never quietly accepted. NO reset: on a taught problem `unit_retire` rows are written
+        only for trial units that were refused, rolled back or left unfinished, never committed and so
+        in no snapshot (B 01:07Z). A retire of COMMITTED units, once built, resets by its own row kind."""
         out = {}
         for r in self.ledger.events():
             kind, pid = r.get("kind"), r.get("problem_id")
-            if kind == "unit_retire":
-                out.pop(pid, None)
-            elif kind == SOLVE_SNAPSHOT_KIND:
+            if kind == SOLVE_SNAPSHOT_KIND:
                 items, was = tuple(r["items"]), out.get(pid)
                 if was is not None and len(was) != len(items):
                     raise TaughtRefused(

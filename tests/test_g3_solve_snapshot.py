@@ -227,3 +227,24 @@ def test_an_off_loop_solve_is_the_marked_fallback_and_a_claimed_run_refuses_it(t
         gc.run_held_arm(
             "C1", arm, _ledger(tmp_path / "c.bin"), [first], admission=_admission(), claimed=True
         )
+
+
+def test_a_refused_trials_retire_rows_do_not_reset_the_baseline(tmp_path):
+    """B (01:07Z): solve, then a refused trial (its unit_retire rows), then a weaker re-solve: the
+    next pose still refuses the lost item (trial retires never touched a committed unit)."""
+    from types import SimpleNamespace
+
+    learner, first, path = _solved_on_the_loop(tmp_path)
+    g = Grower.over_ledger(_ledger(path))
+    g.ledger.record_event(
+        {
+            "kind": "unit_retire",
+            "problem_id": HELD.id,
+            "unit_id": 999,
+            "reason": "taught trial refused",
+        }
+    )
+    _flip_one_held_item(first)
+    g._solve_snapshot(SimpleNamespace(learner=first, problem_id=HELD.id))  # the weaker re-solve
+    with pytest.raises(TaughtRefused, match=r"lost items \[0"):
+        _pose_second(learner, first, path)

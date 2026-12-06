@@ -1422,7 +1422,7 @@ read) is NOT in this build: a separate owner item on the posed path / port with 
 
 ### 38a. Folds (A+B confirmed 98f55b5a, held_read on the taught items ACCEPTED; B's validation-read form losing)
 
-- (B, medium) Baseline = per-item OR of every snapshot of the problem since its last `unit_retire` row
+- (B, medium; CORRECTED 01:07Z, see the last line of 38a) Baseline = per-item OR of every snapshot of the problem since its last `unit_retire` row
   (`Grower._solve_snapshots`), so a later solve with an item read wrong never lowers it; snapshots of different
   lengths are refused. Red: a second solve drops an item and the next pose refuses it.
 - (B, pin) `on_solve` runs after `_guard_retention`, i.e. after the commit. That is right here ONLY because the
@@ -1440,3 +1440,8 @@ read) is NOT in this build: a separate owner item on the posed path / port with 
   the loop (run_arm) before any block seed; today it solves it with `attempt` (off the loop) and would refuse.
   A (2026-12-06 01:07Z): this driver change is done BEFORE the retention fresh block runs (a gate on that run,
   not a follow-up); it changes how the first problem is solved, so it goes to A+B as its own change first.
+- CORRECTION (B, 2026-12-06 01:07Z): NO reset on `unit_retire`. On a taught problem those rows are written only
+  for trial units refused, rolled back or left unfinished (never committed, so in no snapshot); resetting on them
+  reopened the path (solved -> a refused trial -> weaker re-solve accepted). The OR runs over EVERY snapshot of
+  the problem. A retire of COMMITTED units, once built (the posed-path retire item), resets by its own row kind.
+  Red: test_a_refused_trials_retire_rows_do_not_reset_the_baseline.
