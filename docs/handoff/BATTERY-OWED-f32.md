@@ -116,3 +116,4 @@ Scope note until the rule exists: every F32 claim in this thread's records means
 | row | status |
 |---|---|
 | RETURN-EPISODE-BOUNDARY | DECIDED H (A+B); built e214622a; battery owes the 9-file sweep re-run in the final battery |
+- (2026-12-06, P3, reviewers C+D reading 1) RETIRED: the dated dormancy row of reviewer D's follow-up (1) above ("`growth_campaign.void_on_crossing` has no caller in src", expiry 2026-12-31). Its first production caller is `instruments/engine_generation.py` (the G10 carried-lake driver, PR 40 branch claude/g10-engine-generation-1205). It calls the guard after every generation boot, in the fresh-process read (the child reports its crossing facts and the parent applies the guard), and in the examinee. The census lists the file as ("true", True). The G9 campaign driver still owes its own call.
