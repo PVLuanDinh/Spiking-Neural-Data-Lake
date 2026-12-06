@@ -97,3 +97,17 @@ cascades and reference weights alone and consolidates the rest exactly as built;
 answer and only F's cascades; margins do not move across the rebase and held lines stay put over five
 problems; the label rule on planted rows; the static `_prev` site list (the deferral's save and restore
 added). One row (two arms through 17 problems plus fresh) takes about 16 s.
+
+## Folds before the run (A+B, confirmed for run; PR 44 6c48b786)
+
+1. Per-line check (from code): `_BennaFusiConsolidation.consolidate` (plasticity/plasticity_rule_stack.py
+   lines 233-238) updates each line k from that line's own cascade `cas[k]`, `weights[k]` and `prev[k]`
+   only: `s.deposit(weights[k] - prev[k]); s.diffuse(1); out.append(s.weight)`. `BennaFusiSynapse.deposit` and
+   `.diffuse` (plasticity/benna_fusi.py lines 122-142) touch only that synapse's own beakers. The only
+   row-level pieces are the call counter and `_ensure` (first sight only). There is no cross-line
+   normalisation or coupling, so skipping F per line is a true skip. The red now compares the non-F lines
+   after the wrapper against a FULL step taken from the same state, byte for byte: weights, cascades and
+   reference weights.
+2. Replaced deferrals: each arm counts deferrals of an unsolved problem that were replaced at the next sitting
+   with no commit (expected 0) and lists them with the problem. A returning problem that later solves commits
+   at that solve like any other.
