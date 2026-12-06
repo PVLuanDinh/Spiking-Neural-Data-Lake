@@ -18,11 +18,14 @@ sys.path.insert(0, str(HERE))
 import wg_mem_read as rule  # noqa: E402
 import wg_wide_dev as dev  # noqa: E402
 
-ORDER = ()  # board block, filled in its own commit before any run
+ORDER = tuple(range(49395, 49502))  # board SEEDS.md L105 (sha 86e38bd99c62), CONFIRMATORY
 ARMS = (("w1", 0.8125), ("w2", 1.5))
 STREAMS = ("rank1", "multi")
 ALPHA, SIGMA_PLAN, CAP = 0.025 / 4, 0.268, 107  # cap line (dated in the pre-data text)
-PINNED = {}  # filled with the runner hashes in the ORDER commit
+PINNED = {  # runner hashes at the ORDER commit (recurrent_pool = PR 17's, merged at 5eb786c5)
+    "recurrent_pool": "7442cd7fec39", "d2_sweep": "245dab3010e8", "e1_run": "5ef8c05c1b73",
+    "wg_measure": "71c6e8000749", "wg_curve": "fbedea125684", "wg_wide": "d7f4109b9305",
+}
 MULTI_NOTE = "multi read on a pool with ~0.32 of units saturated and ~0.47 silent at TUNED"
 
 
