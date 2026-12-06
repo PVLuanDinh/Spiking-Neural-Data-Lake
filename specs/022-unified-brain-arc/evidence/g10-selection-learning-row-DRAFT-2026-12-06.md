@@ -176,3 +176,56 @@ appearance in the run); red: table non-empty and every deposit on an item. The s
 once more on the same spent tree c3c461e5 (only this file overlaid), new output names s0r2-9922.jsonl and
 s0r2-9923.jsonl. Identity and 0 mismatches must hold before any field is read; then only cause A's spread half is
 read from the new table. No seed is spent. The earlier s0r rows stay as evidence.
+
+## S1 dev read: build and run note (2026-12-06 ~22:30Z; A+B 21:49Z). Report only, cannot adopt
+
+**Build.** PR 44 071c14ab, `instruments/g10_selection_s1.py` (blob 5cad2109), tests/test_g10_selection_s1.py, reds
+first. Arms switch only the GROWN output deposit (`chat_grown_deposit`); the readout neurons' own deposit is today's
+rule in every arm (disclosed: the row is about grown outputs).
+- **1-0 control:** band ON, rule untouched.
+- **1a error-gated:** the target's grown +1 is deposited only when the learner's own answer (interact's first
+  `_argmax_label`) was wrong; today's -1 on the wrong answer stays.
+- **1b global centring:** d minus the per-label CUMULATIVE mean of earlier grown deposits' d on that label
+  (builder's choice, disclosed: no rate parameter; A+B may pin another).
+- **Band ON in every arm:** the population's `out_band` (ratchet clip at the stack's w_max 4.0) plus
+  `GrowthLoop(stop_rule="band")`; the band red checks both are set and max |grown out| <= w_max on a fixture run.
+  The arm recorders (`g10_shared_weights.ArmRecorder`, N-B's recorder) now pass `band_margin` through; their
+  default (False) is unchanged.
+- S0's log is carried (fixed item table; the band's ratchet clip is classified as "clipped", any other unexplained
+  outcome is a mismatch).
+
+**Tree, not the spent tree.** S1 runs on the PR 44 head (the band and band stop are not on c3c461e5). The 1-0
+control therefore re-runs the same (seed, id) pairs on today's tree with the band ON; every arm is read against 1-0,
+never against the stored N-B rows. No seed is spent (the ids and seeds are the spent N-B ones; dev read).
+
+**Run.** For each arm in 1-0, 1a, 1b and each seed file: `python -m snn_data_lake.instruments.g10_selection_s1 run
+<rows-SEED.jsonl> ARM <out>`, outputs `g10-selection-s1/ARM-SEED.jsonl`, each once (refuses an existing file).
+192 runs.
+
+**Read (written now).** Per arm: (1) primary = runs with the lift learned (row solved) out of runs with a lift;
+(2) paired against 1-0 on the same (seed, id): runs better / same / worse on solved; (3) max |grown out| (band
+check, must be <= 4.0); (4) per lifting unit, its grown output to the correct label at run end; (5) any mismatch or
+crash row is reported and the arm is NOT READ. Labels: "MOVES vs 1-0" only if the arm's solved count exceeds
+1-0's on more pairs than it falls short; otherwise "NO MOVEMENT SHOWN (dev)". Neither label adopts anything.
+**B's prediction on record (before data):** 1b stops the constant-e units learning; 1a turns them into biases that
+halt the runaway.
+
+## Cause F criteria (DRAFT r0, text only; frozen before any S1 reading)
+
+**Question.** Is the lift "usable" only with output signs the readout cannot take (research item 0)?
+**Runs.** The 42 lift runs of the S0 / N-B rows (seeds 9922, 9923; spent), at each run's FIRST lift admission
+(`summary.first_lift_admission`), on the stored admission read's lift keys (`admission_reads[k].lift`). No replay,
+no learner: stored keys only.
+**Free read.** The stored `run_lift_real` (an exact Farkas-type witness on the lift keys, weight-free; no sign
+enters). Taken as stored.
+**Constrained read.** The same keys, an LP over the grown units' outputs to the answer labels with each output on
+its unit's Dale side (out >= 0 for an E unit, <= 0 for an I unit) and |out| <= w_max 4.0, maximising the margin by
+which the correct label's drive exceeds every other label's on all 4 items. Constrained lift = margin > 0 with the
+exact check (as in the capacity family).
+**Rule.** F SUPPORTED when the lift is present on the free read and absent on the constrained read in more than half
+of the 42 runs. NOT SUPPORTED otherwise. Box contact on the constrained LP is reported per run; a run whose LP
+returns no status is NOT READ and counts as neither.
+**Red first.** A planted run whose only witness needs a negative output on an E unit reads free-present /
+constrained-absent; a planted run with an all-positive witness reads present on both.
+**Consequence (as section 4):** F supported -> the C1 proofs are re-read with sign-constrained outputs before any C1
+claim.
