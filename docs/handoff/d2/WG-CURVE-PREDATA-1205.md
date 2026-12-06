@@ -101,6 +101,9 @@ P's band rule at that width, because w* at 2,048 need not be 0.8125.
 - **Disclosed: sigma near the top.** Above about 1.05, sigma_damage rises slowly (1.15 at w 1.5, 1.18 at w 2.0,
   with the witness at 1.06), so the estimator's scale is compressed there. "Well past the band" is a direction,
   not a calibrated distance.
+- **Stability not read (C, added 2026-12-06 00:01Z).** Stability was not read at 256, so "memory keeps rising to
+  w 2.0" here says nothing about whether those pools are usable. At 2,048 (row (b) dev, PR 49), w 1.5 runs away:
+  it keeps 11-18% of units firing 200 ticks after its input stops, on 8 of 8 seeds.
 - **What follows.** Nothing about TUNED follows from this read. That remains Luan's decision, after the
   posed-problem read.
 
