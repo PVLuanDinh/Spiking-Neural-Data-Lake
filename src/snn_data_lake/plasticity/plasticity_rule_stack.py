@@ -54,8 +54,6 @@ re-verify. ASCII-only output.
   PYTHONUTF8=1 PYTHONPATH=src python -m snn_data_lake.plasticity.plasticity_rule_stack
 """
 
-import copy
-import weakref
 import zlib
 
 from snn_data_lake.plasticity.bcm_plasticity import BCMNeuron
@@ -193,23 +191,6 @@ class _EIBalance:
 # --------------------------------------------------------------------------------------------------
 # (3) POST -- Benna-Fusi multi-timescale consolidation. REUSES benna_fusi.BennaFusiSynapse.
 # --------------------------------------------------------------------------------------------------
-#: Stack-ON carried certificate (capacity_certificate, DESIGN stack-on-carried-certificate-DESIGN-1206.md
-#: r1, B's change 1): the largest |beaker level| each consolidation object has EVER reached, before any
-#: clip, kept OUTSIDE the object (a module-level weak map) so the saved checkpoint's attribute set is
-#: unchanged. An object the map does not know (restored from a checkpoint) reads as untracked.
-_CASCADE_PEAK = weakref.WeakKeyDictionary()
-
-
-def cascade_peak(cons):
-    """The largest pre-clip |level| `cons` has reached since it was built, or None when untracked."""
-    return _CASCADE_PEAK.get(cons)
-
-
-def _note_peak(cons, value):
-    if cons in _CASCADE_PEAK:
-        _CASCADE_PEAK[cons] = max(_CASCADE_PEAK[cons], abs(float(value)))
-
-
 class _BennaFusiConsolidation:
     """A per-synapse coupled-beaker cascade wrapped around each live weight for anti-forgetting.
 
@@ -232,22 +213,11 @@ class _BennaFusiConsolidation:
         self._cas = [None] * self._n  # per-neuron list[BennaFusiSynapse]
         self._prev = [None] * self._n  # last returned effective weights (delta reference)
         self.calls = 0  # lifetime consolidate() passes (T058 sleep-ownership evidence counter)
-        _CASCADE_PEAK[self] = 0.0  # tracked from birth (peak kept outside the object)
-
-    def __deepcopy__(self, memo):
-        """A copy keeps the original's peak record (else a trial copy would read as never clipped)."""
-        new = self.__class__.__new__(self.__class__)
-        memo[id(self)] = new
-        new.__dict__.update(copy.deepcopy(self.__dict__, memo))
-        if self in _CASCADE_PEAK:
-            _CASCADE_PEAK[new] = _CASCADE_PEAK[self]
-        return new
 
     def _ensure(self, i, weights):
         if self._cas[i] is None:
             cas = [BennaFusiSynapse(n_levels=self._n_levels, w_max=self._w_max) for _ in weights]
             for s, wi in zip(cas, weights):
-                _note_peak(self, wi)
                 lvl = min(self._w_max, max(-self._w_max, float(wi)))
                 s.u = [lvl] * self._n_levels  # start at equilibrium: flow == 0, perturbs nothing
             self._cas[i] = cas
@@ -261,14 +231,11 @@ class _BennaFusiConsolidation:
         cas, prev = self._cas[i], self._prev[i]
         out = []
         for k, s in enumerate(cas):
-            _note_peak(self, s.u[0] + (weights[k] - prev[k]))  # before the deposit's clip
             s.deposit(
                 weights[k] - prev[k]
             )  # inject this step's plasticity event into the fast beaker
             s.diffuse(1)  # seep fast -> deep
             out.append(s.weight)  # effective weight = fast beaker (deep-anchored at rest)
-            for level in s.u:
-                _note_peak(self, level)
         self._prev[i] = list(out)
         return out
 
@@ -280,8 +247,6 @@ class _BennaFusiConsolidation:
         cas = self._cas[i]
         for s in cas:
             s.diffuse(int(steps))
-            for level in s.u:
-                _note_peak(self, level)
         out = [s.weight for s in cas]
         self._prev[i] = list(out)
         return out
@@ -409,7 +374,6 @@ class PlasticityRuleStack(HomeostaticPlasticityStack):
             return 0
         cas, prev = self._cons._cas[i], self._cons._prev[i]
         for c in changed:
-            _note_peak(self._cons, weights[c])
             lvl = min(self._cons._w_max, max(-self._cons._w_max, float(weights[c])))
             cas[c].u = [lvl] * self._cons._n_levels
             prev[c] = float(weights[c])

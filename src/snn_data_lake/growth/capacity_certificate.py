@@ -279,6 +279,11 @@ def _detached_copy(learner):
 #: Stack-ON carried certificate (DESIGN stack-on-carried-certificate-DESIGN-1206.md r1, A+B confirmed for
 #: build 2026-12-06 03:06Z): the stacks whose operations section 2 derived; any other class is refused.
 KNOWN_STACKS = ("HomeostaticPlasticityStack", "PlasticityRuleStack")
+#: carried by every stack-ON reading that is not SEPARABLE (A+B 03:19Z)
+STACK_LIMIT = "no separator reachable by clip-free teaching from this state"
+#: the wording of a stack-ON SEPARABLE (A+B 03:19Z, c1d finding)
+STACK_LABEL = "a separator exists in the stack-ON reachable superset, not reached"
+STACK_ACCEPTED = "passed real-route acceptance on a detached copy (route_text on every item)"
 
 
 def cascade_matrix(syn):
@@ -330,8 +335,6 @@ def stack_basis(learner):
     """The stack-ON reachable set's basis (section 3): per label neuron, the list of beaker-level row
     vectors U_kj at the diagnosis ([w0] when the neuron has no cascade or consolidation is off).
     Returns (basis or None, log); a non-None log["why"] means refuse (UNRESOLVED)."""
-    from snn_data_lake.plasticity.plasticity_rule_stack import cascade_peak
-
     stack = learner.stack
     log = {"stack": "ON", "stack_class": type(stack).__qualname__}
     if type(stack).__qualname__ not in KNOWN_STACKS:
@@ -355,13 +358,12 @@ def stack_basis(learner):
     basis = []
     log["consolidation"] = cons is not None
     if cons is not None:
-        peak = cascade_peak(cons)
-        log["cascade_peak"] = peak
-        if peak is None:
-            log["why"] = "stack ON: the cascade's peak is untracked (restored object)"
-            return None, log
-        if peak >= cons._w_max:
-            log["why"] = "stack ON: a beaker touched w_max on the teaching path (clip)"
+        # A+B DECIDED P (03:19Z): U is read now, so past clips are inside U; diffusion is a
+        # non-negative row-stochastic mix, so only a deposit clips, and a later clip only loosens
+        # SEPARABLE. Refused only while a level sits AT the clip now (it refuses until diffusion
+        # pulls it in: a scale caveat, disclosed)
+        if any(abs(lv) >= cons._w_max for cas in cons._cas if cas for s in cas for lv in s.u):
+            log["why"] = "stack ON: a beaker level sits at w_max now (clip)"
             return None, log
         log["cascade_digest"] = cascade_digest(learner)
     for k, neuron in enumerate(learner.neurons):
@@ -698,6 +700,19 @@ class Diagnosis:
     log: dict = field(default_factory=dict)
 
 
+def _stack_labelled(learner, sep, log):
+    """SEPARABLE / UNRESOLVED; a stack-ON reading carries its label wording or its stated limit."""
+    if getattr(learner, "stack", None) is not None:
+        if sep is not None:
+            log["label"], log["accepted"] = STACK_LABEL, STACK_ACCEPTED
+            log["margin_at_cap"] = log.get("margin") == READER["margin_cap"]
+        else:
+            log["limit"] = STACK_LIMIT
+    if sep is not None:
+        return Diagnosis("SEPARABLE", 0, separator=sep, log=log)
+    return Diagnosis("UNRESOLVED", 0, log=log)
+
+
 def current_keys(learner, texts, units=(), afferents=None):
     """THE one accessor for the learner's FULL current code (cp1 #3): the frozen rank lift plus the
     grown segment's latency per unit (unit_id order). Contradiction counting, certification and the
@@ -750,14 +765,10 @@ def diagnose(learner, texts, labels, history_texts=None, units=(), afferents=Non
                 "REFUSED: a grown-segment diagnosis needs taught=(texts, labels), the span's items"
             )
         sep, log = grown_separator(learner, texts, labels, units, afferents, taught=taught)
-        if sep is not None:
-            return Diagnosis("SEPARABLE", 0, separator=sep, log=log)
-        return Diagnosis("UNRESOLVED", 0, log=log)
+        return _stack_labelled(learner, sep, log)
     if getattr(learner, "stack", None) is not None:  # branch 4 stacked: R_k (A+B 03:06Z)
         sep, log = stack_separating_witness(learner, texts, labels)
-        if sep is not None:
-            return Diagnosis("SEPARABLE", 0, separator=sep, log=log)
-        return Diagnosis("UNRESOLVED", 0, log=log)
+        return _stack_labelled(learner, sep, log)
     sep = separating_witness(learner, texts, labels)
     if sep is not None:
         return Diagnosis("SEPARABLE", 0, separator=sep)

@@ -196,3 +196,37 @@ in U.
     limits; the retired pin covers them.
   - No recorded label changes, so nothing is re-labelled. If a later stacked reading differs from its
     stack-OFF reading, it is reported as a finding.
+
+## Fold: decision P (A+B, 2026-12-06 03:19Z)
+
+Decided: P. Losing: B's K. Applied on top of 9628d790 / 64ec3043.
+
+1. **No diff to the stack.** The lifetime pre-clip peak map (`_CASCADE_PEAK`), the weak map and
+   every line of instrumentation in `src/snn_data_lake/plasticity/plasticity_rule_stack.py` are
+   removed; the file is byte-identical to 1e82a898 (`git diff 1e82a898 -- src/snn_data_lake/plasticity/`
+   is empty). Reason: it is one of G2's pinned stack files; any change voids G2's block (Folds 12/17).
+2. **Clip rule, now.** `stack_basis` refuses (UNRESOLVED, reason "stack ON: a beaker level sits at
+   w_max now (clip)") only when some cascade level sits at |level| >= w_max at the diagnosis. No
+   history is read. R-CLIP is re-cut to this rule (plant a level at w_max -> UNRESOLVED; just inside
+   -> basis built).
+3. **No restart rule.** With no lifetime record there is nothing to lose at a restart, so R-COPY is
+   retired and replaced by R-RESTORE (a restored learner diagnoses the same as the original).
+   R-UNKNOWN (unknown stack class refuses) stays.
+4. **Stated limit.** Every non-SEPARABLE stack-ON reading carries `limit` (STACK_LIMIT): the
+   reachable set is read from the levels at the diagnosis only; earlier clipped excursions are not
+   seen. Every stack-ON SEPARABLE carries `label` (STACK_LABEL: "a separator exists in the stack-ON
+   reachable superset, not reached"), `accepted` (whether the real teaching route accepted it) and
+   `margin_at_cap` (margin equals READER["margin_cap"]).
+5. **Scale caveat.** A level held at +/-w_max refuses every diagnosis of that neuron until diffusion
+   pulls it inside the band; on a long-lived saturated neuron this can refuse for long stretches.
+   Refusals are counted, never read as a deficit.
+6. **c1d finding, signed wording.** Stacked c1d witness SEPARABLE, margin 1.0 = the cap
+   (`margin_at_cap` true), `accepted` false (terminal row LEARNING_RULE_DEFICIT); no growth decision
+   changes. Wording: "a separator exists in the stack-ON reachable superset, not reached".
+7. **Re-labelled readings (re-labelled, not deleted).** The retired P3 pin
+   (tests/test_g3_stack_on_unresolved.py, last at 9628d790~1) read the stacked fixture as
+   UNRESOLVED; under branch 3 the same fixture reads SEPARABLE with the label above. No other
+   recorded reading used the stack-ON path.
+
+FORMS digest re-pinned (R-FORM): b38645c5f265775515e547d282bd58fa03570c2c37848738f569be708e0557ad.
+Checked: certificate + gate 10 groups 70 passed, 1 xfailed (H prep, strict), 0 failed. Full suite owed.

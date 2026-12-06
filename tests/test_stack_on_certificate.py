@@ -12,7 +12,6 @@ from scipy.optimize import linprog
 
 from snn_data_lake.growth import capacity_certificate as cc
 from snn_data_lake.instruments import growth_campaign as gc
-from snn_data_lake.plasticity import plasticity_rule_stack as prs
 from snn_data_lake.readout import taught_problems as tp
 from snn_data_lake.readout.interaction_learning import text_features
 
@@ -59,7 +58,8 @@ def test_r_span_real_deposits_and_rests_stay_in_the_reachable_set():
     codes = [learner.encode(text_features(t, learner.n_in)) for t in arm.texts]
     ys = [learner.responses.index(lab) for lab in arm.labels]
     _teach(learner, arm.texts, arm.labels, 6, relax_every=2)
-    assert prs.cascade_peak(learner.stack._cons) < learner.stack._cons._w_max  # no clip
+    cons = learner.stack._cons
+    assert all(abs(lv) < cons._w_max for c in cons._cas if c for s in c for lv in s.u)  # no clip
     for k, neuron in enumerate(learner.neurons):
         elig = cc._eligibility_rows(learner, k, codes)
         # the cone: + on the item's own label neuron, - on any other (a wrong answer's depression)
@@ -94,34 +94,38 @@ def test_r_a_a_failed_sign_premise_is_refused(plant, monkeypatch):
     assert basis is None and ("premise" in log["why"] or "E/I" in log["why"])
 
 
-def test_r_clip_a_clip_partway_that_recovers_still_reads_unresolved():
-    """B's change 1: a beaker that touched w_max on the path reads UNRESOLVED even after every
-    level is back inside the band at the diagnosis."""
-    learner = _arm().learner
+def test_r_clip_a_level_at_the_clip_now_is_refused_and_a_recovered_level_reads():
+    """A+B DECIDED P (03:19Z): refused only while a level sits at +/- w_max at the diagnosis; once
+    diffusion has pulled it in, the state reads (past clips are inside U)."""
+    arm = _arm()
+    learner = arm.learner
+    _teach(learner, arm.texts, arm.labels, 1)
     cons = learner.stack._cons
-    w = list(learner.neurons[0].w)
-    cons.consolidate(0, w)  # cascade at equilibrium on the row
-    big = [x + 2 * cons._w_max for x in w]
-    cons.consolidate(0, big)  # clips the fast beakers
-    back = cons.consolidate(0, [x - 2 * cons._w_max for x in cons._prev[0]])
-    learner.neurons[0].w = list(back)
-    assert all(abs(lv) < cons._w_max for s in cons._cas[0] for lv in s.u)  # recovered
+    k = next(i for i, c in enumerate(cons._cas) if c is not None)
+    cons._cas[k][0].u[1] = cons._w_max  # PLANTED: a deep level at the clip
     basis, log = cc.stack_basis(learner)
     assert basis is None and "clip" in log["why"]
-
-
-def test_r_copy_a_copy_keeps_the_peak_and_an_unknown_object_reads_untracked():
-    learner = _arm().learner
-    cons = learner.stack._cons
-    cons.consolidate(0, [x + 2 * cons._w_max for x in learner.neurons[0].w])
-    twin = copy.deepcopy(learner)
-    assert prs.cascade_peak(twin.stack._cons) == prs.cascade_peak(cons) >= cons._w_max
-    fresh = object.__new__(type(cons))  # as a checkpoint restore builds it: never seen
-    fresh.__dict__.update(copy.deepcopy(vars(cons)))
-    assert prs.cascade_peak(fresh) is None
-    learner.stack._cons = fresh
+    cons.relax(k, 50)  # diffusion pulls it in
+    learner.neurons[k].w = [s.u[0] for s in cons._cas[k]]
+    assert all(abs(lv) < cons._w_max for s in cons._cas[k] for lv in s.u)
     basis, log = cc.stack_basis(learner)
-    assert basis is None and "untracked" in log["why"]
+    assert basis is not None, log
+
+
+def test_r_restore_a_rebuilt_cascade_object_reads_the_same_basis():
+    """No restart rule (A+B 03:19Z; replaces R-COPY): an object rebuilt from its saved fields, as a
+    checkpoint restore builds it, reads the same basis and digest as the original."""
+    arm = _arm()
+    learner = arm.learner
+    _teach(learner, arm.texts, arm.labels, 1)
+    before, log0 = cc.stack_basis(learner)
+    cons = learner.stack._cons
+    fresh = object.__new__(type(cons))
+    fresh.__dict__.update(copy.deepcopy(vars(cons)))
+    learner.stack._cons = fresh
+    after, log1 = cc.stack_basis(learner)
+    assert log1["cascade_digest"] == log0["cascade_digest"]
+    assert all(np.array_equal(a, b) for a, b in zip(before, after, strict=True))
 
 
 def test_r_unknown_an_unknown_stack_class_is_refused():
@@ -183,7 +187,7 @@ FORMS = (
     "snn_data_lake.plasticity.r_stdp:RSTDPNeuron.reward",
     "snn_data_lake.readout.interaction_learning:SpikingInteractionLearner._deposit",
 )
-FORMS_DIGEST = "48370dcc3f70f99d03f2977ee9ec5ff3ca62a93078cc070585d7d72df8ba7a58"
+FORMS_DIGEST = "b38645c5f265775515e547d282bd58fa03570c2c37848738f569be708e0557ad"
 
 
 def _forms_digest():
@@ -229,6 +233,8 @@ def test_r_c16_and_r_off_the_stacked_witness_is_read_and_the_stack_off_reading_i
     assert "point 7" not in str(log.get("why"))
     assert log["reader_config"]["stack"] == "ON" and log["reader_config"]["stack_fingerprint"]
     assert kind == "SEPARABLE" and log["margin"] == 1.0  # the build's reading, reported
+    assert log["margin_at_cap"] is True  # 1.0 is the reader's margin cap (READER["margin_cap"])
+    assert log["label"] == cc.STACK_LABEL and log["accepted"] == cc.STACK_ACCEPTED
 
 
 def test_branch_4_on_a_stacked_learner_reads_through_r_k_and_stack_off_keeps_the_free_witness():
@@ -238,11 +244,13 @@ def test_branch_4_on_a_stacked_learner_reads_through_r_k_and_stack_off_keeps_the
     learner = arm.learner
     d = cc.diagnose(learner, arm.texts, arm.labels)
     assert d.kind == "SEPARABLE" and d.log["reader_config"]["branch"] == 4
+    assert d.log["label"] == cc.STACK_LABEL and d.log["accepted"] == cc.STACK_ACCEPTED
+    learner.interact(text_features(arm.texts[0], learner.n_in), arm.labels[0])
     cons = learner.stack._cons
-    cons.consolidate(0, [x + 2 * cons._w_max for x in learner.neurons[0].w])  # plant a clip
-    learner.neurons[0].w = list(cons._prev[0])
+    k = next(i for i, c in enumerate(cons._cas) if c is not None)
+    cons._cas[k][0].u[1] = cons._w_max  # PLANTED: a level at the clip now
     d = cc.diagnose(learner, arm.texts, arm.labels)
-    assert d.kind == "UNRESOLVED" and "clip" in d.log["why"]
+    assert d.kind == "UNRESOLVED" and "clip" in d.log["why"] and d.log["limit"] == cc.STACK_LIMIT
     off = gc.ArmLearner(tp.canonical_incumbent(SEED), tp.PROBLEMS["ii.twin"], SEED).learner
     off.stack = None
     d = cc.diagnose(off, arm.texts, arm.labels)
