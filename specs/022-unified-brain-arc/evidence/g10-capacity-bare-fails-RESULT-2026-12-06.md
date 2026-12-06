@@ -38,3 +38,22 @@ that item flips. A fixture look happens only if A+B ask for one, and only with i
 
 "Growth fails", "the family is unusable", "the witness is wrong" (it passes its own exact check on the
 incumbent at construction), or anything about the engine. The FLOOR half is shown on both seeds. PC-A is not.
+
+## SIGNED by A+B (relayed 02:06Z; both recomputed every count from rows.jsonl at PR 28 ca3de0a6)
+
+Label BLIND stands. Contract 3a.2's two halves are NOT SHOWN; PC-B, the port screen and every judged seed stay
+closed; under criteria r1's futility line the family goes back to A+B; no judged seed may be claimed. It does
+not say "witness wrong" (the static check passed at construction; a witness existed for every id), "growth
+fails", "family unusable", "the proof is wrong" (FLOOR agrees with it on all 64 rows), or anything about the
+engine. FLOOR agreeing with the proof is a clean half, reported, not a pass of 3a.2.
+
+Construction: within r1, not a deviation (the 1-3 unit witness is the confirmed rule, one unit per item the
+fresh learner reads wrong). Both name it a weakness of how the control was built (A: r1 combined a static
+witness with a learning-on pass, which A confirmed; B: partial cover leaves PC-A testing whether the frozen
+code survives one learning pass, not whether the witness works). Disclosed: the witness was rebuilt per seed
+rather than taken from the construction's incumbent (needed: the planted outputs depend on that seed's
+weights).
+
+Next (both): (a) a why-look, criteria written first, report only, on the exposed pairs (7, w0) and (8900, w1);
+(b) a dated amendment to PC-A's construction decided on what it shows, run ONCE on FRESH fixture pairs (7 and
+8900 are spent for the judged read; these rows are never re-read); (c) stopping is not warranted.
