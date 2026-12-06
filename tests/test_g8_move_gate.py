@@ -268,7 +268,9 @@ def test_legacy_layer_holds_exactly_the_moved_modules_and_the_provider_returns_i
     # row, no caller): measured by import 345, set difference exactly block_rank: 344 + 1 = 345.
     # 2026-12-05/G4 Part D (PR 36 merging PR 23): instruments.g4_part_d is a REGIONS row only,
     # differing from its region, so _MOVED gains exactly that name: 345 + 1 = 346.
-    assert len(S._MOVED) == 346 and "claustrum" not in S._MOVED
+    # 2026-12-05 (G10, UNCERTIFIED drafts, merging PR 35 fb9a98e3): generation_twin and
+    # engine_generation (+2; PR 35 leaves the twin unpinned): 346 + 2 = 348, measured by import.
+    assert len(S._MOVED) == 348 and "claustrum" not in S._MOVED
     assert {"grower", "organoid_ingest", "p5b_gate", "rpe_charge", "readout_staleness"} <= set(
         S._MOVED
     )  # A-m2

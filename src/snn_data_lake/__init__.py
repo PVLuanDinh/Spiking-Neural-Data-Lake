@@ -326,6 +326,8 @@ REGIONS = {
         "gap4_cap_printer",
         # G10 rung 1 (DRAFT amendment 2026-12-05): the generation stream and its fresh-start (AMNESIC) twin over G3's arm adapter; scaffolding, no campaign calls it yet
         "generation_twin",
+        # G10 (DRAFT): the carried-lake engine generation driver (real brain, persisted home, restart, tick budget B); scaffolding, no campaign calls it yet
+        "engine_generation",
         # specs/022 T111 (G3) P4b: the growth campaign's learner-independent instrument (restricted score, G-R3 verdict, seed preflight, 2.12a isolation)
         "growth_campaign",
         # specs/022 T112 (G4) T3: H01 connection probability vs soma distance -- flat / Gaussian / exponential / mixture,

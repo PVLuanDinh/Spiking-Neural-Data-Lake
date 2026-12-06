@@ -16,7 +16,14 @@ from test_r2_replay_hydration import _private_brain
 #: (merge invariance is NOT shown: both commits sit on merge cb5c50db). The first golden
 #: (c4987487...) hashed source receipts and went red on the retire fix alone.
 #: A cloud value: re-check it on Luan's machine before relying on it there.
-GOLDEN = "30ebdfec041cde8d71e58c29b7e0fd64501ebadd91ac2252d5ceb9672f4969f0"
+#: RE-PINNED 2026-12-06 for the PR 36 density adoption (1.1e5 per mm^2 replaces the 2.7e4 fixture,
+#: merged at 1c1a0ef5): the ONLY differing values in the trace are the birth rows' x_um / y_um (56
+#: values, factor 0.495); with the fixture density put back the trace hashes to the old golden
+#: 30ebdfec exactly (red below), so the identity claim is unchanged; each moved value follows the
+#: density law (red below). A CLOUD value: re-check on Luan's machine (owed in BATTERY-OWED-PR23,
+#: before the final battery and before anything heads for main).
+GOLDEN_AT_FIXTURE_DENSITY = "30ebdfec041cde8d71e58c29b7e0fd64501ebadd91ac2252d5ceb9672f4969f0"
+GOLDEN = "5ed887d42c952f29429aca2dc1340e1b40ae6003d905520624a74c558f5a6809"
 
 
 def _no_receipt(value):
@@ -63,6 +70,47 @@ def _trace(private=None):
 def test_r_single_identical_one_problem_default_wiring():
     digest = hashlib.sha256(_trace().encode()).hexdigest()
     assert GOLDEN is not None and digest == GOLDEN, digest
+
+
+def test_the_golden_moved_only_by_the_density_adoption(monkeypatch):
+    """The re-pin is the density's doing alone: at the old 2.7e4 fixture density the trace is the
+    golden recorded before the adoption, byte for byte."""
+    import test_g9_posed_actor
+
+    monkeypatch.setattr(test_g9_posed_actor, "DENSITY_FIXTURE_PER_MM2", 2.7e4)
+    assert hashlib.sha256(_trace().encode()).hexdigest() == GOLDEN_AT_FIXTURE_DENSITY
+
+
+def test_every_moved_value_follows_the_density_law(monkeypatch):
+    """C (2026-12-06): each birth-row x_um / y_um in the trace equals the value at the old fixture
+    density times sqrt(2.7e4 / 1.1e5) (0.4954), within float rounding, and nothing else moved."""
+    import math
+
+    import test_g9_posed_actor
+
+    from snn_data_lake.growth.placement import DENSITY_ASSUMED_PER_MM2
+
+    new = json.loads(_trace())
+    monkeypatch.setattr(test_g9_posed_actor, "DENSITY_FIXTURE_PER_MM2", 2.7e4)
+    old = json.loads(_trace())
+    ratio, moved, other = math.sqrt(2.7e4 / DENSITY_ASSUMED_PER_MM2), [], []
+
+    def walk(a, b, path):
+        if isinstance(a, dict):
+            assert set(a) == set(b), path
+            for k in a:
+                walk(a[k], b[k], f"{path}/{k}")
+        elif isinstance(a, list):
+            assert len(a) == len(b), path
+            for i, (x, y) in enumerate(zip(a, b, strict=True)):
+                walk(x, y, f"{path}[{i}]")
+        elif a != b:
+            (moved if path.endswith(("position[2]", "position[3]")) else other).append((path, a, b))
+
+    walk(old, new, "")
+    assert not other and len(moved) == 56
+    for path, a, b in moved:
+        assert math.isclose(b, a * ratio, rel_tol=1e-12, abs_tol=1e-12), (path, a, b)
 
 
 def _always(source, unit):
