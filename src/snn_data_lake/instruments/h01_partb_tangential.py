@@ -79,6 +79,28 @@ GRADIENT_CLAIM = {
         "it LOCAL would claim a locality no synaptic update here has, and naming it DIRECT_SOLVE "
         "would claim a closed form a 31-point grid search is not",
     ),
+    # Declared 2026-12-05 23:45Z by the PR 23 owner (G4 thread closed; file arrived with PR 36 1c1a0ef5)
+    "fit_depth": (
+        "NOT_A_RULE",
+        "Part B's F2 anatomical depth ESTIMATOR, not a learning rule: a cumulative-logit model of "
+        "each soma's layer band on degree-2 features of its (x, y, z) position, fitted once by "
+        "scipy L-BFGS-B (finite-difference gradients inside scipy, over 9 + bands-1 model "
+        "parameters) on recorded soma positions. It touches no synapse, no learner and no weight; "
+        "the returned {beta, cuts, mu, sd} only map positions to a depth coordinate for the F2 "
+        "frame-validity read and pair angles in an evidence record",
+    ),
+    "cross_fitted_depth": (
+        "NOT_A_RULE",
+        "Held-out form of fit_depth (each theta block's depth from the fit on the other blocks): "
+        "calls fit_depth and depth only, returns one depth per soma, mutates nothing; an "
+        "anatomical coordinate for the F2 read, not a learning rule",
+    ),
+    "_poly2_grad": (
+        "NOT_A_RULE",
+        "The SPATIAL gradient d(depth)/d(x, y, z) of the fitted depth field, in closed form from "
+        "beta: geometry for the F2 frame check (|grad depth| near somata) and pair angles. No loss "
+        "is differentiated, no gradient is transported to any weight, nothing is mutated",
+    ),
 }
 
 

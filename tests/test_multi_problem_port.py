@@ -16,7 +16,12 @@ from test_r2_replay_hydration import _private_brain
 #: (merge invariance is NOT shown: both commits sit on merge cb5c50db). The first golden
 #: (c4987487...) hashed source receipts and went red on the retire fix alone.
 #: A cloud value: re-check it on Luan's machine before relying on it there.
-GOLDEN = "30ebdfec041cde8d71e58c29b7e0fd64501ebadd91ac2252d5ceb9672f4969f0"
+#: RE-PINNED 2026-12-06 for the PR 36 density adoption (1.1e5 per mm^2 replaces the 2.7e4 fixture,
+#: merged at 1c1a0ef5): the ONLY differing values in the trace are the birth rows' x_um / y_um (56
+#: values, factor 0.495); with the fixture density put back the trace hashes to the old golden
+#: exactly (red below), so the identity claim is unchanged.
+GOLDEN_AT_FIXTURE_DENSITY = "30ebdfec041cde8d71e58c29b7e0fd64501ebadd91ac2252d5ceb9672f4969f0"
+GOLDEN = "5ed887d42c952f29429aca2dc1340e1b40ae6003d905520624a74c558f5a6809"
 
 
 def _no_receipt(value):
@@ -63,6 +68,15 @@ def _trace(private=None):
 def test_r_single_identical_one_problem_default_wiring():
     digest = hashlib.sha256(_trace().encode()).hexdigest()
     assert GOLDEN is not None and digest == GOLDEN, digest
+
+
+def test_the_golden_moved_only_by_the_density_adoption(monkeypatch):
+    """The re-pin is the density's doing alone: at the old 2.7e4 fixture density the trace is the
+    golden recorded before the adoption, byte for byte."""
+    import test_g9_posed_actor
+
+    monkeypatch.setattr(test_g9_posed_actor, "DENSITY_FIXTURE_PER_MM2", 2.7e4)
+    assert hashlib.sha256(_trace().encode()).hexdigest() == GOLDEN_AT_FIXTURE_DENSITY
 
 
 def _always(source, unit):

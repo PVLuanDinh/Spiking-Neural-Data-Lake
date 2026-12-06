@@ -635,6 +635,10 @@ class ArmLearner:
             for text, label in zip(self.texts, self.labels, strict=True)
         )
 
+    def held_digest(self):
+        """The digest of this arm's learner under the trial fork's codec (the solve snapshot binds it)."""
+        return self.fork.digest(self.learner)
+
     def retention_read(self):
         """REPORT ONLY (one-grower record section 16, A+B round 1): how many of the arm's own taught items
         the current code (frozen + grown segment) reads right, learning OFF; the learner is byte-identical
