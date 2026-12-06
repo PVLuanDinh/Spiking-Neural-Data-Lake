@@ -475,3 +475,25 @@ theta. Return weights are learned by R-STDP. By C-15 the build is blocked.
   red applies only to the unflipped runs.
 - C-10's oracle uses a test-only injection path, with the same source label ids and timing as a real selection. A
   red shows the injection path cannot be reached from the judged arms.
+
+## Dated line 2026-12-06 ~20:35Z: A+B ruling on the options (20:21Z), folded
+
+**Rung C state: BLOCKED ON ROUTING (2026-12-06).** Not "NOT MET". Owed rows: (alpha) timing gate (below, mine);
+(alpha) route design row (G3's, only if the gate passes); (epsilon) re-test under PR 46's code (queued);
+selection row S0 (running).
+
+**(gamma) finding, final wording.** "On the engine as built, under today's port semantics, one problem's answer
+cannot reach another problem's read: each posed problem has its own reader and episode view, and arrivals never
+cross. This is how the engine is built (a per-problem reader and episode view), not a failed test. Earlier
+knowledge can reach a new problem only through shared grown units, and that item form was refused on this family,
+at this size, under the frozen recency code (1 of 5 against M = 3). Luan's composition goal is not met and is not
+shown impossible; it waits on a routing design or on the item form passing under a new code."
+
+**(beta), added line.** Q's reader could reach the parts' grown units only through shared units, which is the
+refused item form.
+
+**(epsilon) plan line.** It runs when PR 46's code is adopted, as a NEW test, not a re-read. It uses the same DELTA
+instrument, the same pairs and M = 3, with M restated by dated line before data. Fresh seeds are used wherever the
+instrument draws any (today it draws none: construction on the proof incumbent). The signed 1 of 5 is carried as
+prior evidence and cannot be reopened. If PR 46's code is not adopted by 2026-12-31, the line returns to the
+reviewers.
