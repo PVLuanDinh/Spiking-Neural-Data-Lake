@@ -468,3 +468,10 @@ theta. Return weights are learned by R-STDP. By C-15 the build is blocked.
   timing gives an in-band order-free witness, (alpha) is dead at today's port semantics and should not be built.
   If one exists, (alpha) becomes G3's design row with the costs listed.
 - (beta) is rejected.
+
+**B's folds on r1 (20:20Z), carried into whichever option survives.**
+- C-4's scrambled-rows red is DROPPED. When the parts' true answers differ, the AND of the flips equals the true
+  AND, so that red could refuse a correct result. C-9's pre-written flipped-value check governs. C-8's byte-equal
+  red applies only to the unflipped runs.
+- C-10's oracle uses a test-only injection path, with the same source label ids and timing as a real selection. A
+  red shows the injection path cannot be reached from the judged arms.
