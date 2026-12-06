@@ -54,3 +54,10 @@ second read are added here when it finishes; it cannot change a label above.
 - `READ-STAGE1-OUTPUT.json`: reader output, verbatim.
 - `stage1-records.tar.gz`: the 1,496 stage-1 unit files (sha256 `45eaf1c9...3ada`).
 - `CUTS.md`: the cut log.
+
+## Signed (C+D, 2026-12-06 14:34Z)
+
+C and D each re-ran `read.py --stage1` at `9ca30081` and got output identical to
+`READ-STAGE1-OUTPUT.json` (their check ran with NORD_ALLOW_GIL=1, read-only; disclose if cited). Labels
+stand: all 11 problems answers NOT READ; HELD BY STRUCTURE on all five one-turn problems; REACH_CENSUS
+answers takes nothing; joins stay off. D: no later text may cite the NEG rates above as a direction.
