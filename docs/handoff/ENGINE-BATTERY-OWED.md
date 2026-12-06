@@ -216,6 +216,16 @@ probes (2e); G3 arm runs, T5 measuring runs + controls, step 9 flip-rate + red-3
 the journal piece 2 real-lake measurements (2h);
 the G6 three test files (PR 26) unless the cloud run on PR 26 already counts; G2 end battery then freeze (PR 19).
 
+### 2m. Pre-existing reds (fail at PR 23 HEAD as well, so no new build causes them), relayed 2026-12-06
+
+Named by G3 in the eligibility record at PR 23 efc75d44. The final battery on the composed head will show them red; each needs its owner before it can be called green or excused.
+
+| red | what fails | cause | owner |
+|---|---|---|---|
+| 1. Import allowlist | posed_problem -> g5 cells counts (the import allowlist gate) | an import edge the allowlist does not list; pre-existing at PR 23 HEAD | G3 or G5 (to be settled by the coordinator) |
+| 2. fcc_e5 | the fcc_e5 test | `h5py` is missing from the cloud environment: an environment issue, not a code defect | the cloud env (install h5py there, or run on the owner's machine) |
+| 3. g9live ledger surface | the g9live ledger surface check | pre-existing at PR 23 HEAD | landing / G9LIVE, in the steps 6-8 thread |
+
 ## 3. Land-and-test order (one composed head, one battery)
 
 The PRs form two stacks plus three independent rows; they were cut from different heads, so "stacked on" in a PR title
@@ -276,6 +286,7 @@ From GROUNDWORK-1203 section 2 (step 7 rows), the G356 sort, and specs/022 tasks
     FR-037..040): OPEN per CLAUDE.md's combined-plan handoff.
 
 ## 5. Change log
+- 2026-12-06: section 2m: three pre-existing reds (import allowlist posed_problem->g5 cells counts; fcc_e5 h5py missing in cloud env; g9live ledger surface), each with its owner; from the PR 23 efc75d44 eligibility record.
 - 2026-12-05: PR 39 (GAP5) row; G3 C16 line in 2g; heads 14, 18, 23, 31, 36 refreshed; PR 31 freeze 18f32e3.
 - 2026-12-05: PRs 37, 38 rows; heads refreshed for 22, 24, 27, 28, 30, 31, 32, 34, 36; GAP5 a1b0b15a; G4 Part D seeds (SEEDS.md line 55).
 - 2026-12-05: PR 33 head 85107c0c, PR 34 head 09487d9b; seeds: Phase B 46401-46406 + 46500-46599, D3 104-107 + 212-227, join contrast 9960-9967 (SEEDS.md lines 51-54).
