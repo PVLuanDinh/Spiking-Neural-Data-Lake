@@ -699,6 +699,8 @@ class GrownReturnPort:
     def _credited(self, k, row, credit, start, target_latencies, rule):
         """Alpha row (b): row k's new weight under its target unit's own error (see `apply`)."""
         should, peak, t_peak, theta = credit["units"][row["target"]]
+        if should is None:  # unit-to-answer path r1: no role (B1, tie rule) -> no credit
+            return self.weights[k]
         m, pre = credit["m"], self.pre[k]
         t_ref = start + t_peak
         if pre is None or pre < start or t_ref <= pre:

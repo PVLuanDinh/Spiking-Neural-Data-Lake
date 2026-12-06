@@ -166,3 +166,12 @@ Red intents (tests/test_g10_unit_answer_path.py):
 - R-OUT-DOOR: the 0f4803f0 build refuses the factory keys ("factory fields").
 - R-ROLE-POLYTOPE: AND and NOT_AND feasible points inside at exact (2, 2) (NOT_AND w_G 0.40 / w_R 0.80, margin
   0.059); both starts outside both roles; defaults byte-identical on the pinned points.
+
+## 10. Piece 1 build record (2026-12-06, G3)
+
+- Built as section 9. Reds: tests/test_g10_unit_answer_path.py, 14 pass. The read red plants the parts' held answers
+  GOAL (on-demand form) so the GG pair is delivered and the unit fires; the vote then decides the out_v1 read and
+  not the plain read.
+- Regression: 809 related tests pass (incl. test_online_readout); 3 fail, the same 3 that fail at HEAD (routed).
+- Piece 1 is read-only (OUT_RULE_OWED), accepted by A+B 23:03Z. Piece 2 (the out deposit) follows their Q1/Q2
+  ruling of 23:03Z.
