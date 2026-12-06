@@ -1,0 +1,125 @@
+# Return-port eligibility row: one trace per event (DESIGN r0, draft only, 2026-12-06)
+
+Trigger: why-look reading PR 23 f9b2362a. A+B ruled 21:39Z (union, via coordinator): this fix is its own row,
+for EVERY posed actor's return rows, and it lands BEFORE the (b) two-sided credit row. (b) is then designed and
+checked on the fixed port. Nothing is built until A+B confirm this text. Cloud scratch only. Live stays off.
+
+## 1. The defect (code fact, f9b2362a)
+
+- `GrownReturnPort.apply` (grown_code.py ~613) decays eligibility only by `start - self.clock`.
+- The port clock is set to the event's `end`, and posed events abut: the next `start` is that `end`. So the factor
+  is exactly 1.0 between events. Nothing decays within an event either.
+- `reward_deltas(self.eligibility, reward, lr)` (~640) then applies lr x R x the WHOLE accumulated trace at every
+  teach event, whether or not any pairing happened in it.
+- Measured (50110): S-high's trace froze at [2.647, 1.765, 1.765, 2.647] after 5 crossings in epochs 1-2. Every
+  later move was lr x R x that frozen trace, with no firing.
+- Precedent in the same codebase: the readout learner clears its trace at the start of each trial
+  (interaction_learning.py:507, "fresh trial: clear eligibility + spike history"). Grown-output deposits build a
+  fresh `e = [0.0]` each call. The port is the odd one out.
+
+## 2. Form (A+B: reset per event, no decay)
+
+- At the start of each `apply`, every row's eligibility is set to 0.0. The trace forms only from this event's
+  pairings (causal: this event's post with this event's pre, including delivered rows; anticausal: this event's
+  packet arrival with a post). This event's `reward_deltas` consumes it once. After the deltas, eligibility is set
+  to 0.0 again, so no trace survives an event (state, carriers and digests hold zeros).
+- `decay_eligibility` is removed from `apply`. tau_e stays in the rule dict, unused by the port, with a comment. It
+  is not deleted, because the bind row records it.
+- Stale pre/post: the trace is reset, but `pre`/`post` times still carry across events (the return context the
+  ports were built for). A cross-event pairing therefore still forms eligibility, in the event where the later
+  spike falls, and is consumed there. The why-look measured these stale pairings as negligible (< 0.0005). r0 keeps
+  that behaviour and asks A+B (Q1) whether to keep it or to pair only within the event.
+- Learn OFF (reads, neutered, masked rows): no deltas, and eligibility is still reset at the start and end. So a
+  read never leaves a trace that a later teach could consume (the H amendment already restores the port around a
+  cold read; this covers warm reads).
+
+## 3. Callers of reward_deltas (complete list, grep at this sha)
+
+1. `grown_code.GrownReturnPort.apply` (~640): THE defect. Fixed here.
+2. `posed_problem.chat_grown_deposit` (~2330): `e = [0.0]` is built fresh per call from this turn's latency.
+   Unaffected.
+3. `r_stdp.RSTDPNeuron.reward` (~270): the generic neuron. Its callers:
+   - the readout learner: trace cleared per trial, interaction_learning.py:507;
+   - task_set's shifter: `step()` every tick, a tick decay, not a clock gap;
+   - `r_stdp` charge measurement: `step()` between deliveries;
+   - the plasticity stack: plasticity_rule_stack.py:430, a pinned file, not touched;
+   - calibration and self-tests.
+   None of these decays by a clock difference. All unaffected. The generic neuron is NOT changed.
+
+Red R-TRACE-ONCE (A+B 3a):
+- After a teach that pairs, a second teach with no new pairing (no crossing, no arrival on any row) changes no
+  weight, for any reward.
+- Put-back: the old code moves the weights.
+
+Red R-TRACE-OWN-EVENT (A+B 3b), one case per caller in the list:
+- Each event's teach consumes only that event's trace. Planted: event 1 pairs on row r, event 2 pairs on row s
+  only, and event 2's delta on r is 0.
+- Cases 2 and 3 are pinned as already satisfying it.
+
+## 4. P4b and replay
+
+- Fact: posed replay recomputes port deltas (`_g9_replay_event` -> `_effect` -> `_pose` -> `port.apply`). So a
+  version marker is needed.
+- Marker:
+  - the port's rule gains `"trace": "per_event"` in the factory written at bind. It is set by the factory builder
+    for new binds;
+  - `apply` takes the reset path only when the marker is present;
+  - a port without it behaves as before (byte-equal).
+- One-way door (A+B 4b, dated line in the multi-problem port build record):
+  - Older builds refuse a bind row carrying the marker by its exact field set.
+  - On the new build, an actor WITHOUT the marker whose journal or carrier holds return-row learning (any port
+    teach with learn on) is REFUSED at replay or restore, never replayed under the new rule:
+    "G9_RETURN_TRACE_PREFIX: return rows learned under the stale trace".
+  - An actor without a port, or with no port teach event, replays byte-equal under its recorded rule.
+- Reds:
+  - R-TRACE-DOOR, both ends, with the older reader loaded via `git show`.
+  - R-REPLAY-BYTE: an old journal with no port teach replays byte-equal (digest equal before and after).
+  - R-REPLAY-NEW: a marker journal replays to the live state, with the port state_dict equal.
+- Live: the read-only check before landing that no live posed carrier exists.
+  - Today, no live caller binds a posed actor: first live pose is Luan's yes.
+  - The check is re-run, and its output quoted, before this lands anywhere.
+
+## 5. Retention and the evidence sweep
+
+1. Read-only fact scan, before the build: every reading, pin and golden in which return rows learned with learn on.
+   - Candidates from a grep at this sha: test_multi_problem_port(.py, _2di, _2dii), test_g9_posed_actor (H_ROWS
+     rows 6-7, port goldens, pool-marked), test_g10_alpha_route, test_gate10_*, test_one_grower_t6c_retire,
+     test_r1_solved_line_set, test_stack_on_certificate, test_g3_separability_reader.
+   - Evidence: multi-problem-port-build-1205.md, g3-c16-port-control-1205.md (C16 is the arm path; scan
+     confirms), g3-posed-retention-block-CRITERIA-DRAFT-1206.md, the alpha learnability result.
+   - The scan reports, per item, "uses port learning: yes/no".
+2. Each pin that moves is re-pinned by a dated amendment naming the cause. A put-back red (the marker removed)
+   restores the old value, showing the move comes only from this fix.
+3. Retention check on solved problems: for each fixture with a solved actor and port rows, the held reads are equal
+   before and after the fix. Report any item that changes, and do not absorb it.
+4. Evidence label: every result that relied on return-row learning reads "pre-fix (stale return trace)" until it
+   is re-read. Alpha learnability NOT SHOWN stands as a reading of the code as it was.
+
+## 6. Same bug class: traces decayed by a clock difference
+
+Scan (grep for `decay_eligibility(` and `start - self.` / `- self.clock`) at this sha:
+- `grown_code.py:613`, the return port: THE one. Fixed here.
+- `r_stdp.RSTDPNeuron.step(dt_step=1.0)`: callers pass ticks, not a clock gap. Unaffected.
+- The readout learner: per-trial clear. Unaffected.
+- Grown-output deposits (`chat_grown_deposit`): `e` is recomputed from this turn's latency on each call, with no
+  stored trace. Unaffected.
+- The posed return context (`pending`/`pre`/`post` across events) is a time carry, not a trace. Section 2 Q1
+  names it.
+
+## 7. Scale and cost
+
+- Reset is O(rows) per event, the same order as today's decay loop.
+- No new state: eligibility is stored as zeros between events, and a later schema could drop it (not in this row).
+
+## 8. Questions for A+B
+
+- Q1: Stale-pre/post pairings across events form eligibility in the later event. Keep them (r0) or pair within
+  the event only?
+- Q2: The marker lives in the rule dict of the bind row (r0). Or in a separate factory field?
+- Q3: A pre-marker actor with port learning is REFUSED (r0). Confirm there is no migration path. A re-pose under
+  the new rule starts from the bind.
+
+## 9. Order after this row
+
+(b) two-sided credit at the unit, on the fixed port, plus the (a) w_max guard line. Then the learnability re-run as
+a dated amendment on fresh board seeds, with a red that neither start already passes.
