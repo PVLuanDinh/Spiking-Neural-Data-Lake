@@ -71,6 +71,17 @@ Recorded per TARGETED and SHAM run:
 - how many end there;
 - how many read CAPACITY at every size despite admissions.
 
+## Pre-run lines (A+B confirm, relayed 02:58Z; computed from what the rows already record, driver unchanged)
+
+1. **Over-growth against k\* = 1 as well.** Each run's excess over k\* = 1 (units - 1) is reported beside the
+   excess over the witness's 4. The harm bar stays at more than 4 units, as frozen.
+2. **Set sizes and LIFTING sets.** A histogram over every admitted unit's firing set by size: 0, 1, 2, 3, 4. A
+   count of units on LIFTING sets: for 4-item XOR one unit lifts the problem when its set has size 1, size 3, or
+   is a same-label pair. The item order is readout's `_XOR`: (a c, 0), (a d, 1), (b c, 1), (b d, 0), so the
+   pairs are {0, 3} and {1, 2}. **The deciding number (B) is how many admitted units fire on a lifting set.**
+   The smoke had none of 45. If the run shows the same, the finding is that the source never draws the
+   conjunction unit the problem needs.
+
 ## Smoke (seed 11 with the guard widened in-test, epochs 40; not data)
 
 On cap4r w0 i0 the run went to terminal UNRESOLVED (REFUSED) at 45 units over 5 admissions:

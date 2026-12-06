@@ -419,3 +419,21 @@ one, and the testbed has no cross-problem carry (removed, PR 44 86bab948). So:
    per-record confirmation. Gate 10 references G3's design row and strict xfail red (PR 23 0295aebf, expiry
    2026-12-31), which also carries: the capacity certificate is derived for the 52-input text-feature code;
    a Part D learner on reservoir lines needs its own certificate or a proof of transfer.
+
+## Dated amendment 3 (2026-12-06, A+B, relayed 02:58Z): smallest k, and an owed line for the judged rung
+
+1. **The smallest k is k\* = 1** on every served id of both families on worlds 0 and 1, unrestricted and
+   restricted (silent on the world's other served ids and on filler), from the smallest-k search
+   (evidence/g10-capacity-smallest-k/report.json, PR 44 617d4a41). This replaces "upper bound on the smallest k"
+   in amendment 2 point 3. PC-A's 4 units give full cover for margin; 4 is not a minimum. "Needs growth" is
+   unchanged: zero units provably fail and one is enough. Nothing here claims the family needs a 4-unit
+   structure.
+2. **What the family tests:** whether the source DRAWS a lifting unit. GROW vs YOKED reads draw quality.
+3. **OWED (a dated pre-data amendment before the judged rung's pre-registration freezes; not for the arm-path
+   look):**
+   - add a FIXED-K reference arm at K = 1;
+   - either set the judged rung's batch size to 1, or report excess over k\*;
+   - state that a batch larger than k\* builds over-growth into the first admission, so the more-than-4 harm
+     bar is lenient for this family.
+
+   FIXED-K at the batch size stays a reference arm only.
