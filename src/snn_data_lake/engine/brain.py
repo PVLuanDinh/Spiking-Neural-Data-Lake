@@ -7591,10 +7591,20 @@ class Brain:
                 return False
             try:
                 # the ONE disk writer of posed carriers stamps each live actor's behaviour
-                # digest here (binding item 2); per-event carrier maps carry none
-                self.brain._ixn._g9_carriers = self._g9_carrier_map(self._g9_actors, bind=True)
+                # digest here (binding item 2), in the PAYLOAD only: the live learner is never
+                # assigned, so a checkpoint leaves in-memory state as it was (ruling (a), C+D
+                # 2026-12-06); restore re-derives the digest and compares it with the saved one
+                from snn_data_lake.readout.interaction_learning import _encode_state
+
+                learner = self.brain._ixn.state_dict()
+                attrs = learner["tree"]["attrs"]
+                if "_g9_carriers" not in attrs:
+                    raise RuntimeError("learner tree lost its posed carrier slot")
+                attrs["_g9_carriers"] = _encode_state(
+                    self._g9_carrier_map(self._g9_actors, bind=True)
+                )
                 requested = {
-                    **self.brain._ixn.state_dict(),
+                    **learner,
                     "rewirer": None if self._rewirer is None else self._rewirer.state_dict(),
                     "sleep_observations": self._r2_observations(),
                     "prefix_digest": self._r2_prefix_digest,
