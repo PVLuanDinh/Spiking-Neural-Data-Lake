@@ -128,8 +128,15 @@ B2. **Order. All of it runs on synthetic recordings only, before the A-section a
    the same arms, shift, readout and t rule, with the input map's output replaced by a fixed pattern per category,
    rebuilt at the pinned N_IN, on the test-only TAG 9003 the finding used (not a registered stream). Leak leg must read
    MET (t > 1.7081) and the no-leak leg NOT MET (Dec 2 at width 64: 106.072 and 0.187). If not, that is a harness
-   defect at the new width, fixed before the reach check. The pattern's exact draw is in LOOKAHEAD-READABLE-DRIVE-1202.out
-   (not yet in git; section E). Under (I) the pattern stands in for u after the normaliser and clip [D5].
+   defect at the new width, fixed before the reach check. Under (I) the pattern stands in for u after the normaliser and
+   clip [D5].
+   **Width rule [A, B(b)], fixed before B0:** a 64-wide draw has no exact 700-wide twin, so "rebuilt" means: the SAME
+   generator (same RNG constructor, same seed key with N_IN appended as its last element, same draw order), called at
+   width N_IN, with the same per-category density rule (the fraction of the N_IN elements set per category) and the same
+   amplitude rule as the Dec 2 draw. At N_IN 64 it must reproduce the Dec 2 pattern byte-for-byte; if the Dec 2 key
+   cannot take an appended element without changing that, the width-64 call keeps the Dec 2 key and other widths
+   append N_IN. The generator, seed key, density and amplitude are copied into this item from
+   LOOKAHEAD-READABLE-DRIVE-1202.out or its code (section E) BEFORE the B0 pin line; nothing is picked after a reading.
 2. Input-reach reading, reported beside, pool-free: the 1b ridge on x = [u_t, 1] (the input sees frame t) minus the same
    ridge on x = [u_{t-1}, 1], paired t over TAG 232. It decides no claim, but it routes B3's rows, so it has a bar
    [B-M2]: **MET iff the one-sided paired t over the 26 is above t_crit(25) = 1.7081**. Same normaliser and clip as
@@ -194,5 +201,9 @@ with the trained 64 encoder is a transfer gap; passed to the widening thread by 
   `docs/handoff/g1c-retest/FINDING-LOOKAHEAD-1202.md` (byte copy). Disclosed from it: TAG 232 has been read three times
   under v26 (untrained test encoder n 8; pinned encoder n 8; pinned encoder n 26, t 0.270 on clean 0284f12e). B1 keeps
   TAG 232 anyway: those reads were under the v26 pin, which v27 replaces, and they are the reason for this amendment.
+- Carried from the finding [B(c)], disclosure only, no bar effect: on Dec 2, real SHD TEST-split frames (40 recordings,
+  outside G1C-NEW's dev sample) were read through the production arms. Held-out category accuracy: raw frame 0.529, u
+  (64-wide encoder) 0.218, pool 0.176 (majority 0.158). So under (I) it is already known that the raw 700-wide frame
+  carries 1b's category; B2's readings are still made and decide as written.
 - Owed: LOOKAHEAD-READABLE-DRIVE-1202.out (or the code that drew the per-category pattern), so step B2.1 can rebuild the
   pattern exactly at a new width. LOOKAHEAD-232-1202.out is not needed by this text.
