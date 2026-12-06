@@ -1,4 +1,4 @@
-# G10 live-lake retention read (read-only, on a copy): pre-data text DRAFT r2 (Dec 6)
+# G10 live-lake retention read (read-only, on a copy): pre-data text r2 (Dec 6), CONFIRMED by A+B with two pins folded
 
 r1 follows the corrected finding of Dec 6 in the testbed plan's findings list (ruled by A+B after the brain.py
 owner's code reading, landing f5a20711, PR 48 71f9767d). On the live posed path no record of held values,
@@ -30,9 +30,9 @@ Source order, fixed now (A), applied per actor, and the note says which source a
 
 "Solved" is never inferred from today's read (B): that would be a check fitted after the fact.
 
-OPEN between the reviewers, for B: B's wording reads NOT READABLE whenever the stamp is missing; A allows the
-ledger's SOLVED row as the second source. This draft uses A's order and flags it for B. If B's form is ruled,
-source 2 is deleted and every actor without a stamp falls to source 3.
+Source 2 is KEPT (both reviewers, Dec 6 00:45Z; the open flag is closed), with two pins: it counts only
+when the ledger's SOLVED row names exactly that actor's posed problem id (both); and if a later retire row
+exists for that problem, the actor drops to source 3 (B).
 
 The problem definition and seed come from the actor's saved state. If either cannot be recovered, the actor is
 NOT READABLE, with the reason, never guessed.
