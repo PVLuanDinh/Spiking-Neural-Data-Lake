@@ -107,3 +107,59 @@ def test_a_read_whose_digest_moved_around_measure_reads_not_read():
           "units_unequal_latency": 1, "digest_before": "x", "digest_after": "x"}  # fmt: skip
     assert ll.label(True, ok) == ll.SEPARATES
     assert ll.label(True, {**ok, "digest_after": "y"}) == ll.NOT_READ
+
+
+# ---- dated amendment 1 (all 64 TARGETED + 64 SHAM runs, read at each run's end) ----
+
+
+def test_per_unit_lift_counts_a_one_item_timing_shift_and_not_a_flat_firing_set():
+    """A unit firing on all four items lifts by latency when one item's time differs (a singleton
+    set, k* = 1) and never in the firing-set form (fires on all four = no feature)."""
+    frozen = [cf.incumbent()]
+    learner = frozen[0]
+    items = cf.items(pg.all_ids("cap4r", 0)[0])
+    from snn_data_lake.growth import capacity_certificate as cc
+
+    base = [cc.lift_keys(r) for r in cc.item_ranks(learner, [t for t, _ in items])]
+    ys = [learner.responses.index(y) for _, y in items]
+    n = len(learner.responses)
+    assert ll.unit_lifts(base, [5, 5, 5, 6], ys, n) is True
+    assert ll.unit_lifts(base, [5, 5, 5, 5], ys, n) is False
+    assert ll.unit_lifts(base, [1, 1, 1, None], ys, n) is True  # same singleton by firing
+    assert ll.unit_lifts(base, [5, 5, 6, 6], ys, n) is ll.unit_lifts(
+        base, [1, 1, None, None], ys, n
+    )
+
+
+def test_the_all_runs_read_is_taken_at_run_end_and_rows_carry_the_identity(seed11):
+    pid = pg.all_ids("cap4", 0)[0]
+    spent = json.loads(json.dumps(sw.arm_run(11, pid, "SHAM", block=seed11, epochs=20)))
+    out = ll.replay_end(11, pid, "SHAM", spent, block=seed11, epochs=20)
+    assert out["identical"] is True and out["arm"] == "SHAM"
+    m = out["read"]
+    assert m["read_point"] == "run end"
+    assert m["digest_before"] == m["digest_after"]
+    assert (
+        m["digest_last_attempt_end"] == m["digest_before"]
+    )  # nothing moved after the last attempt
+    assert len(m["unit_lifts_real"]) == len(m["unit_lifts_flat"]) == spent["admitted"]
+    assert sw._arm_recorder().__name__ == "ArmRecorder"
+
+
+def test_the_all_runs_reading_counts_both_forms_per_arm():
+    rows = [
+        {"arm": "TARGETED", "identical": True, "solved": True, "read": {
+            "unit_lifts_real": [True, False], "unit_lifts_flat": [False, False],
+            "reader_all_right": True, "real_witness": None}},
+        {"arm": "SHAM", "identical": True, "solved": False, "read": {
+            "unit_lifts_real": [False], "unit_lifts_flat": [False],
+            "reader_all_right": False, "real_witness": 4}},
+        {"arm": "SHAM", "identical": False, "solved": False},
+    ]  # fmt: skip
+    r = ll.all_runs_reading(rows)
+    assert r["TARGETED"] == {"runs_read": 1, "not_identical": 0, "not_read": 0, "units": 2,
+                             "lifting_latency": 1, "lifting_firing_set": 0,
+                             "runs_with_latency_lift": 1, "runs_with_firing_lift": 0,
+                             "solved_faults": 0}  # fmt: skip
+    assert r["SHAM"]["not_identical"] == 1 and r["SHAM"]["units"] == 1
+    assert r["SHAM"]["solved_faults"] == 0  # the fault check applies to solved runs only

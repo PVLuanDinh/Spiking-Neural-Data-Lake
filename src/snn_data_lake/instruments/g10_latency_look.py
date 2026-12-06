@@ -42,6 +42,15 @@ def flatten(real_keys):
     ]
 
 
+def unit_lifts(base_keys, lats, ys, n_labels):
+    """Dated amendment 1: does this ONE unit, added to the frozen lift, leave no exact Farkas witness
+    (k* = 1 form)? `lats` = its latency per item (None = silent)."""
+    from snn_data_lake.growth.capacity_certificate import farkas_witness
+
+    keys = [tuple(b) + (("g", 0, t),) for b, t in zip(base_keys, lats, strict=True)]
+    return farkas_witness(keys, ys, n_labels) is None
+
+
 def measure(learner, units, items):
     """At the read point: per-unit latencies (the certificate's own lift, with the return queue), the two
     key sets, the exact Farkas results, per-item drives and margins, and the real reader's answers. Every
@@ -77,6 +86,10 @@ def measure(learner, units, items):
         drives.append({"frozen": frozen, "grown": grown, "margin": margin})
         reads.append(copy.route_text(t))
     n_units = len(lat[0]) if lat else 0
+    base = [tuple(k for k in keys if k[0] == "f") for keys in real]
+    col = [[lat[i][j] for i in range(len(items))] for j in range(n_units)]
+    lifts_real = [unit_lifts(base, c, ys, n_lab) for c in col]
+    lifts_flat = [unit_lifts(base, [None if t is None else 1 for t in c], ys, n_lab) for c in col]
     unequal = 0
     for j in range(n_units):
         times = {lat[i][j] for i in range(len(items)) if lat[i][j] is not None}
@@ -87,6 +100,8 @@ def measure(learner, units, items):
             [i for i in range(len(items)) if lat[i][j] is not None] for j in range(n_units)
         ],
         "units_unequal_latency": unequal,
+        "unit_lifts_real": lifts_real,
+        "unit_lifts_flat": lifts_flat,
         "real_witness": witness(real),
         "flat_witness": witness(flat),
         "drives": drives,
@@ -166,6 +181,115 @@ def replay(seed, pid, spent, *, block=None, epochs=None):
     return out
 
 
+@contextlib.contextmanager
+def _recording_end(snaps, items):
+    """Dated amendment 1: the full-state digest at every attempt's end (last kept), and `measure` at the
+    run's end (when G3's `run_arm` returns), with the digest right before and after it."""
+    from snn_data_lake.instruments import g10_shared_weights as sw
+    from snn_data_lake.instruments import growth_campaign as gc
+
+    real_rec, real_run = sw._arm_recorder, gc.run_arm
+    base = real_rec()
+    last = []
+
+    class EndRecorder(base):
+        def attempt(self, epochs, *, stop_early=True):
+            solved = super().attempt(epochs, stop_early=stop_early)
+            last[:] = [sw.state_digest(sw.learner_state(self.learner))]
+            return solved
+
+    def run_arm(arm_name, arm, *args, **kwargs):
+        out = real_run(arm_name, arm, *args, **kwargs)
+        before = sw.state_digest(sw.learner_state(arm.learner))
+        m = measure(arm.learner, tuple(arm.segment), items)
+        m["digest_before"] = before
+        m["digest_after"] = sw.state_digest(sw.learner_state(arm.learner))
+        m["digest_last_attempt_end"] = last[0] if last else None
+        m["read_point"] = "run end"
+        snaps.append(m)
+        return out
+
+    sw._arm_recorder, gc.run_arm = (lambda: EndRecorder), run_arm
+    try:
+        yield
+    finally:
+        sw._arm_recorder, gc.run_arm = real_rec, real_run
+
+
+def replay_end(seed, pid, arm, spent, *, block=None, epochs=None):
+    """Dated amendment 1: one replay of (seed, id, arm), read at the run's end; never repeated."""
+    from snn_data_lake.instruments import capacity_family as cf
+    from snn_data_lake.instruments import g10_shared_weights as sw
+
+    snaps = []
+    base = {"seed": seed, "id": pid, "arm": arm, "look": LABEL, "solved": spent.get("solved")}
+    try:
+        with _recording_end(snaps, cf.items(pid)):
+            row = sw.arm_run(seed, pid, arm, block=block, epochs=epochs)
+    except Exception as exc:
+        return {**base, "label": NOT_READ, "crash": repr(exc)}
+    identical = canonical(row) == canonical(spent)
+    diff = sorted(
+        k for k in set(row) | set(spent) if canonical(row.get(k)) != canonical(spent.get(k))
+    )
+    out = {**base, "identical": identical, "differing_fields": diff}
+    m = snaps[-1] if snaps else None
+    if not identical:
+        out["label"] = NOT_IDENTICAL
+    elif m is None or m["digest_before"] != m["digest_after"]:
+        out["label"] = NOT_READ
+    else:
+        out["label"] = "READ"
+        out["read"] = m
+    return out
+
+
+def all_runs_reading(rows):
+    """Per arm: runs read, units, lifting units by latency and by firing set, runs with any lifting unit,
+    and solved runs whose read contradicts the solve (fired check, routed to G3)."""
+    out = {}
+    for arm in ("TARGETED", "SHAM"):
+        rs = [r for r in rows if r["arm"] == arm]
+        read = [r for r in rs if r.get("identical") and "read" in r]
+        lr = [r["read"]["unit_lifts_real"] for r in read]
+        lf = [r["read"]["unit_lifts_flat"] for r in read]
+        out[arm] = {
+            "runs_read": len(read),
+            "not_identical": sum(r.get("identical") is False for r in rs),
+            "not_read": sum(r.get("identical") is not False and "read" not in r for r in rs),
+            "units": sum(len(x) for x in lr),
+            "lifting_latency": sum(sum(x) for x in lr),
+            "lifting_firing_set": sum(sum(x) for x in lf),
+            "runs_with_latency_lift": sum(any(x) for x in lr),
+            "runs_with_firing_lift": sum(any(x) for x in lf),
+            "solved_faults": sum(
+                bool(r["solved"])
+                and (not r["read"]["reader_all_right"] or r["read"]["real_witness"] is not None)
+                for r in read
+            ),
+        }
+    return out
+
+
+def run_all(spent_rows, out, seed):
+    """Dated amendment 1: every TARGETED and SHAM run of one spent seed, in the spent rows' order."""
+    out = pathlib.Path(out)
+    if out.exists():
+        raise SystemExit(f"REFUSED: {out} exists (one replay per run, never repeated)")
+    out.parent.mkdir(parents=True, exist_ok=True)
+    rows = []
+    with out.open("x") as sink:
+        for r in spent_rows:
+            if r["seed"] != seed:
+                continue
+            for arm in ("TARGETED", "SHAM"):
+                row = replay_end(seed, r["id"], arm, r[arm])
+                sink.write(json.dumps(row, sort_keys=True) + "\n")
+                sink.flush()
+                rows.append(row)
+    return rows
+
+
 def run(spent_rows, out):
     out = pathlib.Path(out)
     if out.exists():
@@ -206,6 +330,17 @@ def main(argv=None):
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("spent_rows", nargs="?")
     p.add_argument("out", nargs="?")
+    argv = sys.argv[1:] if argv is None else argv
+    if argv and argv[0] == "all":  # all SPENT OUT SEED
+        with open(argv[1]) as src:
+            spent_rows = [json.loads(line) for line in src if line.strip()]
+        for r in run_all(spent_rows, argv[2], int(argv[3])):
+            print(r["id"], r["arm"], r["label"], flush=True)
+        return 0
+    if argv and argv[0] == "readall":  # readall ROWS...
+        rows = [json.loads(x) for f in argv[1:] for x in open(f) if x.strip()]
+        print(json.dumps(all_runs_reading(rows), indent=1, sort_keys=True))
+        return 0
     a = p.parse_args(argv)
     if a.spent_rows is None:
         selfcheck()
