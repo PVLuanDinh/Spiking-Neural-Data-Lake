@@ -760,7 +760,7 @@ _CENSUS_ADJUDICATED = (
         "no hidden error or forward-weight transport",
     ),
     (
-        "instruments/g5_part_d_adaptors.py",
+        "readout/g5_part_d_adaptors.py",
         "DeltaAdaptor.learn",
         "delegated -- G9 Item 0 (2026-10-13): forwards to readout/online_readout.py::"
         "OnlineReadout.learn, the existing single-sample output-local delta rule; "

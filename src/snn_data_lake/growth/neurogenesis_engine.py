@@ -61,7 +61,7 @@ from collections import Counter
 import torch
 
 from snn_data_lake.brainstem.arm_config import CONTACT
-from snn_data_lake.growth.ng_snn import NGSNN, refit_holdout
+from snn_data_lake.growth.ng_snn import NGSNN, REFIT_MIN_HOLDOUT, refit_holdout
 from snn_data_lake.infra.device import crossover, decisions, select
 from snn_data_lake.sensorimotor.multimodal_encoder import encode_multimodal
 
@@ -441,9 +441,32 @@ class NeurogenesisSelfImprove:
         self._eps_tol, self._T = float(eps_tol), int(T)
         self._buf_x = []  # percept_{t-1}
         self._buf_y = []  # the brain's own category of percept_t
+        #: GAP4 step 3b: C, the cumulative count of transitions appended to the buffer (the append
+        #: in observe), so one number places every later boundary of the standing family. It is
+        #: not len(buffer): the buffer is capped. Kept out of state(), so no telemetry key moves.
+        #: restore_transitions sets it to the hydrated buffer length (the buffer is filled
+        #: without passing the append). Nothing reads it yet.
+        #: P3 DISPOSITION: EXEMPT (owner: decision row D-712; date 2026-11-29),
+        #: expires 2026-12-31 (decision row D-716; moved from 2026-12-13 by the owner, 2026-12-05), written on the live path at every append,
+        #: read by tests only (P3 shape 4), until r11 section 12 step 5 (the standing family's
+        #: opening rule in growth_loop.py) reads it. If that step does not read it, it is
+        #: deleted, not parked.
+        self.transitions_buffered = 0
         #: R2 P3 (2.10): the write-ahead percept-transition record. None = no record at all and a
         #: byte-identical engine; the persisting Brain attaches `(features, category) -> bool`.
         self.transition_sink = None
+        #: GAP4: the admission slot, `(stage, n_added) -> bool`. _refit asks "pre" before the fit
+        #: (n_added 0) and "post" after the fit and prune (the adopted new units). False refuses the
+        #: refit: nothing grows, and a retained model is still measured. None = no slot, today's
+        #: refit unchanged. Set after construction, like `transition_sink`.
+        #: P3 DISPOSITION: EXEMPT (owner: decision row D-702; date 2026-11-29),
+        #: expires 2026-12-31 (decision row D-716; moved from 2026-12-13 by the owner, 2026-12-05), test-reachable only until GAP4 O1O7 verdict
+        #: BUILD ORDER step 5 (= r11 section 12 step 6, the grower.py admission body) binds it
+        #: and plan step T2 binds a production setter; T2 retires it. If step 6 cannot
+        #: show both the UNSOLVED and SOLVED arms, the slot is deleted, not parked.
+        #: n_added is pinned by test for the first fit only; the inherited-unit pin is owed
+        #: before step 5 or 6 reads it.
+        self.admission = None
         self.transition_refusals = {}  # the last hydration's refusal tally, by reason
         self.transition_write_refusals = 0  # observations refused because the sink did not land
         self._transitions_hydrated = False
@@ -532,6 +555,7 @@ class NeurogenesisSelfImprove:
         if self._prev is not None:
             self._buf_x.append(self._prev)
             self._buf_y.append(cat)
+            self.transitions_buffered += 1
             if len(self._buf_x) > self.buffer_cap:
                 self._buf_x.pop(0)
                 self._buf_y.pop(0)
@@ -565,10 +589,11 @@ class NeurogenesisSelfImprove:
 
     def restore_transitions(self, events, *, n_units=None, current_session=None):
         """CONSTRUCTION ONLY (2.10): refill the transition buffer from the `percept` events of the
-        ONE shared read pass. Touches `_buf_x`, `_buf_y`, `_categories` and nothing the live
-        chronology owns (`_prev`, `_prev_cat`, `observed`, `live_n`, `live_correct`). A second call,
-        or a call on an engine that has already observed, is refused: a second redo would deposit
-        the same pairs twice. Returns the pair count."""
+        ONE shared read pass. Touches `_buf_x`, `_buf_y`, `_categories`, `transitions_buffered`
+        (set once here, then advanced by observe) and nothing the live chronology owns (`_prev`,
+        `_prev_cat`, `observed`, `live_n`, `live_correct`). A second call, or a call on an engine
+        that has already observed, is refused: a second redo would deposit the same pairs twice.
+        Returns the pair count."""
         if self._transitions_hydrated or self.observed or self._buf_x:
             raise RuntimeError("transition hydration is construction-only and runs once")
         model = self._model
@@ -581,6 +606,7 @@ class NeurogenesisSelfImprove:
             current_session=current_session,
         )
         self._buf_x, self._buf_y = out["x"], out["y"]
+        self.transitions_buffered = len(self._buf_x)  # C restarts from the buffer it now holds
         self._categories = set(out["categories"])
         self.transition_refusals = out["refusals"]
         self._transitions_hydrated = True
@@ -638,7 +664,7 @@ class NeurogenesisSelfImprove:
         # a prediction needs at least two categories to tell apart, and at least as many
         # training rows as there are categories to tell them apart WITH
         n_cat = len(set(self._buf_y))
-        if holdout < 3 or n_cat < 2 or (n - holdout) < n_cat:
+        if holdout < REFIT_MIN_HOLDOUT or n_cat < 2 or (n - holdout) < n_cat:
             return
         x = torch.tensor(self._buf_x, dtype=torch.float32)
         y = torch.tensor(self._buf_y, dtype=torch.long)
@@ -648,7 +674,7 @@ class NeurogenesisSelfImprove:
         from snn_data_lake.growth.ng_snn import marginal_holdout
 
         tr_list, va_list = marginal_holdout(self._buf_y, holdout)
-        if len(va_list) < 3 or len(tr_list) < n_cat:
+        if len(va_list) < REFIT_MIN_HOLDOUT or len(tr_list) < n_cat:
             return
         x_tr, y_tr = x[tr_list], y[tr_list]
         x_te, y_te = x[va_list], y[va_list]
@@ -659,28 +685,15 @@ class NeurogenesisSelfImprove:
         # motion) and that evidence IS this stream -- a gate that stopped the measurement
         # would weld itself shut. An engine that has never grown ignores a closed gate:
         # the criterion has no evidence about a substrate that does not exist.
-        if (
-            self._growth_gate is not None
-            and self._model is not None
-            and not self._growth_gate(self.trajectory)
-        ):
-            m = self._model
-            beta_inst = self._batch_beta if self._batch_beta is not None else m.beta
-            if int(beta_inst.shape[0]) != int(m.W.shape[0]):  # never under a closed gate; guarded
-                beta_inst = m.beta
-            S_te = m._rates(x_te.to(m.device).float(), m.W, m.b)
-            # P2, 2026-09-07: this branch used to carry its OWN inline argmax -- a second copy of
-            # the decision rule that `NGSNN.predict` also implements. Both answered column 0 on a
-            # row where no unit fired, a class the stream never emits as a target. `NGSNN.decide`
-            # is now the ONE rule and both callers use it (record:
-            # specs/022-unified-brain-arc/evidence/scoring-path-abstention.md).
-            pred = m.decide(S_te, beta_inst)
-            self._record_decide(m, len(va_list))
-            acc = (pred == y_te.to(m.device)).float().mean().item()
-            self._n_units = m.n_units
-            self._acc = acc
-            self.trajectory.append((self.ticks, m.n_units, acc))
-            return
+        refused = self.admission is not None and not self.admission("pre", 0)
+        if self._model is None:
+            if refused:  # nothing grown, nothing to measure: the refusal grows nothing
+                return
+        else:
+            closed = self._growth_gate is not None and not self._growth_gate(self.trajectory)
+            if refused or closed:
+                self._row_for_kept_model(x_te, y_te, va_list)
+                return
         # MEASURED ROUTING, not availability routing (P5a, 2026-08-05). `self.device` is
         # "cuda if a card exists" -- decided by `torch.cuda.is_available()` at construction, before
         # anything knows how big the work is. This refit's element count is not a guess: it is
@@ -722,6 +735,8 @@ class NeurogenesisSelfImprove:
         # keeps the inherited units as the LEADING rows, so index identity survives growth and the
         # new units are exactly the tail. Each is born into a layer drawn from H01's measured
         # occupancy with a Dale sign fixed at birth (growth/placement).
+        placed_before = list(self._placement)
+        pruned_before = getattr(self, "_pruned", 0)  # a refused post slot restores it too
         n_before = len(self._placement)
         n_after_fit = int(model.n_units)
         if n_after_fit > n_before:
@@ -744,6 +759,18 @@ class NeurogenesisSelfImprove:
         keep = getattr(model, "last_keep", None)
         if keep is not None and len(self._placement) >= max(keep, default=-1) + 1:
             self._placement = [self._placement[i] for i in keep]
+        if self.admission is not None:
+            survivors = keep if keep is not None else range(n_after_fit)
+            n_added = sum(1 for i in survivors if i >= n_before)
+            # n_added counts the fit's NEW survivors only (index >= n_before); an inherited unit the
+            # prune drops is not subtracted. Pinned for the first fit only; a test with an inherited
+            # unit pruned is owed before step 5 or 6 reads n_added.
+            if not self.admission("post", n_added):  # refused whole: the fit is not adopted
+                self._placement = placed_before
+                self._pruned = pruned_before
+                if self._model is not None:
+                    self._row_for_kept_model(x_te, y_te, va_list)
+                return
         pred = model.predict(x_te)
         self._record_decide(model, len(va_list))
         acc = (pred == y_te.to(model.device)).float().mean().item()
@@ -768,6 +795,31 @@ class NeurogenesisSelfImprove:
         # forbids answering it with a magic cap.
         self._model = model
         self._batch_beta = model.beta.detach().clone() if model.beta is not None else None
+
+    # distinct-from: faculties/jepa_world_model.py -- predictor bound on a latent model.
+    #   distinct-from: growth/hodgkin_huxley.py -- a membrane model. distinct-from: brainstem/
+    #   arm_config.py -- joint limits. distinct-from: growth/neuron_zoo.py -- neuron cell adapters.
+    #   distinct-from: reservoir/recurrent_pool.py -- synapse table. This is the closed-gate branch
+    #   of _refit moved verbatim so the refused-admission exits share it. All sites read.
+    def _row_for_kept_model(self, x_te, y_te, va_list):
+        m = self._model
+        beta_inst = self._batch_beta if self._batch_beta is not None else m.beta
+        if int(beta_inst.shape[0]) != int(
+            m.W.shape[0]
+        ):  # never under a closed gate or a refused slot; guarded
+            beta_inst = m.beta
+        S_te = m._rates(x_te.to(m.device).float(), m.W, m.b)
+        # P2, 2026-09-07: this branch used to carry its OWN inline argmax -- a second copy of
+        # the decision rule that `NGSNN.predict` also implements. Both answered column 0 on a
+        # row where no unit fired, a class the stream never emits as a target. `NGSNN.decide`
+        # is now the ONE rule and both callers use it (record:
+        # specs/022-unified-brain-arc/evidence/scoring-path-abstention.md).
+        pred = m.decide(S_te, beta_inst)
+        self._record_decide(m, len(va_list))
+        acc = (pred == y_te.to(m.device)).float().mean().item()
+        self._n_units = m.n_units
+        self._acc = acc
+        self.trajectory.append((self.ticks, m.n_units, acc))
 
     # ---- read-only state ---------------------------------------------------------------------
     # REUSE, not a second mechanism: both accessors return what `growth/placement.place` produced

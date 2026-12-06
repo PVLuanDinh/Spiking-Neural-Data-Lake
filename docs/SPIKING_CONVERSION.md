@@ -115,7 +115,7 @@ prefrontal executive.
 
 ## RATE_BY_DESIGN (22) -- spiking analog, not a forced rewrite
 
-neuronal_avalanches (critical-branching stats), theta_gamma_code (phase-slot buffer), divisive_normalization
+neuronal_avalanches (critical-branching stats; now BranchingNetwork in reservoir/criticality_regulator, GAP7 commit 10), theta_gamma_code (phase-slot buffer), divisive_normalization
 (canonical rate gain-control), wilson_cowan (E/I mean-rate mass), language_brain (facade), prefrontal_executive
 (LCA drift-diffusion by design), live_brain (integration facade), ring_attractor (continuous-attractor bump),
 kuramoto_sync (mean-field phase model), wavefront_planner (BFS path algorithm), reticular_gate (divisive-norm),
