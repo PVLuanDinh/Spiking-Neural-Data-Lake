@@ -319,3 +319,28 @@ from E0 ladder rows on the same seeds. Calibration E0 rows are included.
   expected about 8 of 16. 375 triggers.
 - **FkK64 three-task: C learned (1.0), but A and B fall to 0.09 and 0.095, and held-out A falls from 1.0 to 0.01.**
   On one seed, 16 replayed samples per label do not hold A and B while task C is memorised on shared lines.
+
+## Block 49968-49987 result (d0-2 / d0-3 bars, old twin; 780 rows + 20 crash logs; dev, forking block 2)
+
+Rows t131-tail-fix/block49968/, read by tail_block_read.py.txt into block_read_49968.json (print in
+block_read_49968_full.txt). **By the written rules the stop rule fires on this block** (see d0-4): no combination passes
+every bar.
+
+| cell (bar) | Fa (candidate) | Fb (candidate) | F2 (ref) | E0 = E.S1 (ref) |
+|---|---|---|---|---|
+| ladder: seeds ok (>= 18), > 0.10, twin mean | 20, 0, **0.002: NOT READ (no teeth)** | 20, 0, 1.00: PASS | 20, 0, 1.00: PASS | 16, **2**, 0.91: FAIL |
+| dose 0.65 / 0.75 seeds ok (>= 18) | 20 / 20 | 20 / 20 | 20 / 20 | 0 / 0 |
+| dose 0.90 collapsed seeds | 0 | 0 | 0 | 20 |
+| volume 400: mean drop, seeds > 0.10 | 0.00, 0 | 0.00, 0 | 0.00, 0 | 0.03, 2 |
+| capacity control `inter` (>= 18) | 20 | 20 | 20 | **0** (C never learned) |
+| three-task bar (>= 18) | **20: PASS** (buffer 560) | 0: FAIL (A, B drop 1.0) | 0: FAIL (A, B drop 1.0) | VOID (capacity fails; C 0.0) |
+| `threew` report: seeds ok; A / B drop | **crashed** (see below) | 8; 0.24 / 0.19 | 3; 0.73 / 0.68 | **20; -0.03 / -0.01** |
+
+- **Fa `threew` crashed on all 20 seeds.** After `widen(256)` the replay buffer still holds the 2,560-line A and B items,
+  and the task-end replay feeds them to a 2,816-line reader (ValueError: "stimulus has 2560 dims, expected 2816"). That is
+  a build gap of Fa's replay under growth (stored items are not widened), not a read. Logs in block49968/crash_logs/.
+  It is not re-run.
+- **E.S1 on widened lines (`threew`, report-only) keeps A and B and learns C on 20 of 20 seeds.** On shared lines it
+  cannot learn C at all, even interleaved. On this fixture, new lines for a new task are what let E.S1 both learn and
+  keep. This points to the growth row named by the stop rule. It is report-only and one block.
+- E.S1's ladder on fresh seeds: 2 of 20 above 0.10 (largest 0.245), consistent with the ladder's tail.

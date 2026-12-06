@@ -1,0 +1,27 @@
+Traceback (most recent call last):
+  File "/tmp/tail_fix.py", line 253, in <module>
+    main()
+    ~~~~^^
+  File "/tmp/tail_fix.py", line 242, in main
+    row["plain"] = three(seed, X, cand, data)
+                   ~~~~~^^^^^^^^^^^^^^^^^^^^^
+  File "/tmp/tail_fix.py", line 199, in three
+    task_end(lr)
+    ~~~~~~~~^^^^
+  File "/tmp/tail_fix.py", line 134, in task_end
+    return lr.task_end() if hasattr(lr, "task_end") else None
+           ~~~~~~~~~~~^^
+  File "/tmp/tail_fix.py", line 123, in task_end
+    rc.teach_one(self, code, lab)
+    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^
+  File "/home/claude/Spiking-Neural-Data-Lake/src/snn_data_lake/instruments/readout_contest.py", line 174, in teach_one
+    return lr.interact(x, y, _record=False)
+           ~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^
+  File "/tmp/tail_fix.py", line 107, in interact
+    return super().interact(stimulus, feedback, _record=False, _key=_key, _event_id=_event_id)
+           ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/tmp/tail_fix.py", line 73, in interact
+    code = self.encode(stimulus)
+  File "/home/claude/Spiking-Neural-Data-Lake/src/snn_data_lake/readout/event_code.py", line 70, in encode
+    raise ValueError(f"stimulus has {len(stimulus)} dims, expected {self.n_in}")
+ValueError: stimulus has 2560 dims, expected 2816
