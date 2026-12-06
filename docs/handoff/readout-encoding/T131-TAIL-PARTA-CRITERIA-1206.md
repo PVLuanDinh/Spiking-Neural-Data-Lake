@@ -114,3 +114,16 @@ whose task B label share is within 0.02 of 0.5 at 2,048: 49145, 49149, 49150, 49
 
 The script modes (b, a1, a2, dose65, dose75, dose90) are added to t131-tail-a/tail_parta.py.txt in the same commit as
 this line.
+
+## Dated line 2 (2026-12-06 ~13:20Z; C and D's union of 13:11Z, item 4, written before any R row is read)
+
+**R dose read (report-only, C).** The incumbent R (SpikingInteractionLearner, the pinned runner's `make("R", ...)`) on
+the same 20 pre-named seeds of dated line 1, at B shares 0.65 and 0.75 only (script modes Rdose65, Rdose75), 2,048
+lines, plain cell only, same A 60 epochs and B60 as E.S1. Margins by group are not read for R. Reported per share:
+A-before (plain and balanced, with per-label recall), A drop (plain and balanced), B60 plain and balanced accuracy, and
+B's majority-answer share.
+- **Readability rule:** if R's mean balanced A-before is below 0.70 (the ladder floor rule's level), the R read is
+  "NOT READABLE": R's A is too near chance to show a loss. It is never called "safe". Collapse on B (majority-answer
+  share at least 0.95 with B balanced at most 0.55) is reported either way.
+- Every new row from this commit on carries balanced accuracy and per-label recall (item 1). The smoke check ran on
+  seed 7300 (the contest smoke seed), not a board seed.

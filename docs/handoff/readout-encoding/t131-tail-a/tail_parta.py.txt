@@ -50,8 +50,8 @@ def shape_b(seed, mode, xb, yb):
         major = "A" if na > nb else "B"
         flip = set(r.sample([i for i in idx if yb[i] == major], c // 2))
         return xb, [("B" if y == "A" else "A") if i in flip else y for i, y in enumerate(yb)]
-    if mode.startswith("dose"):
-        s = int(mode[4:]) / 100
+    if mode.startswith("dose") or mode.startswith("Rdose"):
+        s = int(mode[-2:]) / 100
         kb = round(na * (1 - s) / s)
         keep_b = [i for i in idx if yb[i] == "B"][:kb]
         keep = sorted([i for i in idx if yb[i] == "A"] + keep_b)
@@ -69,7 +69,10 @@ def cell(seed, X, mode, conflict):
         xb = [x for i, x in enumerate(xb) if i not in drop]
         yb = [y for i, y in enumerate(yb) if i not in drop]
     xb, yb = shape_b(seed, mode, xb, yb)
-    lr = rc.make("E.S1", "AB", len(X[0]) + extra, seed)
+    arm = "R" if mode.startswith("R") else "E.S1"  # dated line 2: R dose read (report-only)
+    lr = rc.make(arm, "AB", len(X[0]) + extra, seed)
+    if arm == "R":
+        lr.tag = f"R@{lr.n_in}"
     rc.teach(lr, xa, ya, rc.LADDER_A_EPOCHS - 1)
     order = list(range(len(xa)))
     lr.rng.shuffle(order)
@@ -80,7 +83,8 @@ def cell(seed, X, mode, conflict):
             rc.drives(lr, xa[i])[tgt]
     right = [rc.answer(lr, x) == y for x, y in zip(xa, ya)]
     before = sum(right) / len(xa)
-    m0 = margins_by_group(lr, xa, ya, k)
+    pa0 = [rc.answer(lr, x) for x in xa]
+    m0 = margins_by_group(lr, xa, ya, k) if arm != "R" else None
     pool0 = [list(n.w[2 * k :]) for n in lr.neurons]
     errors = 0
     for _ in range(rc.LADDER_B_LENGTHS[-1]):  # B60 as one run (nested steps do not change the learner)
@@ -93,8 +97,13 @@ def cell(seed, X, mode, conflict):
                 for n, p in zip(lr.neurons, pool0):
                     n.w[2 * k :] = list(p)
     now = [rc.answer(lr, x) == y for x, y in zip(xa, ya)]
-    m1 = margins_by_group(lr, xa, ya, k)
-    dm = [[b - a for a, b in zip(r0, r1)] for r0, r1 in zip(m0, m1)]
+    pa1 = [rc.answer(lr, x) for x in xa]
+    pb1 = [rc.answer(lr, x) for x in xb]
+    if arm == "R":
+        dm = [[0.0, 0.0, 0.0] for _ in xa]  # margins not read for R (report-only); fields below marked
+    else:
+        m1 = margins_by_group(lr, xa, ya, k)
+        dm = [[b - a for a, b in zip(r0, r1)] for r0, r1 in zip(m0, m1)]
     return {
         "a_before": before,
         "drop60": before - sum(now) / len(xa),
@@ -110,7 +119,26 @@ def cell(seed, X, mode, conflict):
         "b_items": len(yb),
         "a_label_a_share": ya.count("A") / len(ya),
         "pool_proximity": proximity(xa, ya, xb, yb, 2 * k),
+        # dated line 2 (C+D 13:11Z): balanced accuracy and per-label recall; majority-answer share on B
+        "arm": arm,
+        "margins_read": arm != "R",
+        "a_recall_before": recall(pa0, ya),
+        "a_bal_before": bal(pa0, ya),
+        "a_recall60": recall(pa1, ya),
+        "a_bal60": bal(pa1, ya),
+        "b_recall60": recall(pb1, yb),
+        "b_bal60": bal(pb1, yb),
+        "b_majority_answer_share": sum(p == max("AB", key=yb.count) for p in pb1) / len(yb),
     }
+
+
+def recall(pred, ys):
+    return {lab: (sum(p == y for p, y in zip(pred, ys) if y == lab) / ys.count(lab)) if ys.count(lab) else None for lab in "AB"}
+
+
+def bal(pred, ys):
+    r = [v for v in recall(pred, ys).values() if v is not None]
+    return sum(r) / len(r)
 
 
 def proximity(xa, ya, xb, yb, start):
@@ -131,7 +159,7 @@ def main():
     X = [rc.feats(ps, t) for t in items]
     row = {"seed": seed, "mode": mode, "runner_sha256": rc._sha(rc.__file__), "reader_sha256": rc.READER_SHA256}
     row["plain"] = cell(seed, X, mode, False)
-    if mode not in ("base",) and not mode.startswith("dose"):
+    if mode not in ("base",) and not mode.startswith("dose") and not mode.startswith("Rdose"):
         row["twin"] = cell(seed, X, mode, True)
     with open(os.path.join(outdir, f"tail_a_{mode}_{seed}.json"), "x", encoding="ascii") as f:
         json.dump(row, f)
