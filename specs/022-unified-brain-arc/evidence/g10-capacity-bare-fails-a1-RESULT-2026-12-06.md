@@ -1,4 +1,7 @@
-# G10 capacity bare-fails, PC-A dated amendment 1: RESULT (author's label, awaiting A+B)
+# G10 capacity bare-fails, PC-A dated amendment 1: RESULT (SIGNED BOTH HALVES SHOWN by A+B, 02:36Z, at 31b23323)
+
+A+B recomputed from the 128 rows (all 512 bounds met; smallest ratio 3.90; smallest margin after the pass 0.127;
+0 flips); fold 80aa4908 accepted; the fixture gate in 3a.2 is passed.
 
 Date: 2026-12-06. UNCERTIFIED draft; testbed learner only; CAP_IN_SET False; no engine read.
 
@@ -12,7 +15,7 @@ Date: 2026-12-06. UNCERTIFIED draft; testbed learner only; CAP_IN_SET False; no 
 
 ## Label by the written rule: BOTH HALVES SHOWN
 
-| pair | family | FLOOR solved | floor faults | best FLOOR accuracy | PC-A solved | static A0 solved | units | low margin | smallest bound / deposit | smallest margin after pass | flips |
+| pair | family | FLOOR solved | floor faults | highest FLOOR accuracy in the group | PC-A solved | static A0 solved | units | low margin | smallest bound / deposit | smallest margin after pass | flips |
 |---|---|---|---|---|---|---|---|---|---|---|---|
 | 49502 w0 | cap4r | 0/21 | 0 | 0.75 | 21/21 | 21/21 | 4 | 0 | 3.90 | 0.144 | 0 |
 | 49502 w0 | cap4 | 0/11 | 0 | 0.75 | 11/11 | 11/11 | 4 | 0 | 3.91 | 0.144 | 0 |
@@ -23,7 +26,9 @@ Date: 2026-12-06. UNCERTIFIED draft; testbed learner only; CAP_IN_SET False; no 
 | 49505 w1 | cap4r | 0/21 | 0 | 0.75 | 21/21 | 21/21 | 4 | 0 | 3.94 | 0.143 | 0 |
 | 49505 w1 | cap4 | 0/11 | 0 | 0.75 | 11/11 | 11/11 | 4 | 0 | 3.98 | 0.145 | 0 |
 
-- FLOOR (bare learner, combined cell, cap 320): unsolved on 128/128; no row reached accuracy 1.0.
+- FLOOR (bare learner, combined cell, cap 320): unsolved on 128/128; no row reached accuracy 1.0. Per row, the
+  best accuracy was 0.75 on 123 rows and 0.50 on 5 (49502 cap4 i40; 49504 cap4 i90; 49505 cap4r i80, cap4r i120,
+  cap4 i10). (Corrected after A+B's read; the first text said 0.75 everywhere.)
 - PC-A (full cover, 0.1 x drive margin, learning-on pass kept): all 4 items right at the read on 128/128; every
   planted margin met its bound (1e-6 relative tolerance); every bound sits about 3.9x above the measured deposit
   (0.031); no "MARGIN AT OR BELOW THE MEASURED DEPOSIT" row; no item flipped during the pass; wrong = 0.
