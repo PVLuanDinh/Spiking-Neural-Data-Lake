@@ -90,7 +90,7 @@ def test_carried_stream_restarts_and_the_fresh_process_reads_the_same_learner(ro
         assert rec["gen_refused"] is None and rec["replay_refused"] == []
     from pathlib import Path
 
-    assert sorted(p.name for p in Path(root).iterdir()) == ["carried"]  # read copies discarded
+    assert sorted(p.name for p in Path(root).iterdir()) == ["carried", eg.HARNESS_FILE]
     assert e.receipts[0]["reboot"] == e.receipts[0]["closed"]
     assert e.receipts[1]["closed"] != e.receipts[0]["closed"]  # generation 1 taught on top
     for g in (0, 1):
@@ -204,6 +204,73 @@ def test_posed_door_smoke_save_and_fresh_process_restore_test_only(root):
         assert rec["posed"] == rec["child_posed"] == rec["reboot_posed"]
         assert rec["posed"] != eg.posed_digest(type("B", (), {"_g9_actors": {}})())
         assert e.brain._g9_actors["ii.xor"].state_dict()["units"]  # the admitted unit came back
+
+
+# ---- rule D (C+D, 2026-12-06): the driver is the reader of numbers compared across reboots ----
+def _admit_posed(e):
+    import test_g9_growth_adapter as g9
+
+    adapter = g9._bind(e.brain)
+    _, units, rows, ticket = g9._batch(e.brain, adapter)
+    adapter.admit(units, rows, ticket)
+
+
+def _void_at_generation_1(e, match):
+    with pytest.raises(eg.EngineRefused, match=match):
+        e.between(0, e.brain.brain._ixn, None)
+    assert [r["generation"] for r in e.receipts] == [0] and e.void.startswith("generation 1")
+    assert e.brain is None  # stopped at generation 1's boot: no row, nothing compared across it
+
+
+def test_red_d_a_changed_harness_sha_voids_at_the_next_generation_boot(root):
+    from pathlib import Path
+
+    def plant(engine, g):  # the run's recorded harness moves between generation 0 and 1
+        (Path(root) / eg.HARNESS_FILE).write_text('{"harness_sha": "' + "0" * 64 + '"}', "utf-8")
+
+    with _engine(root, "CARRIED", selector=plant) as e:  # generation 0's fresh read is clean
+        e.make_learner()
+        _void_at_generation_1(e, r"VOID seed 9900: generation 1: .*harness sha at start '0{64}'")
+    assert e.receipts[0]["child"] == e.receipts[0]["closed"]
+
+
+def test_red_d_a_carrier_code_crossing_voids_at_the_next_generation_boot(root):
+    from snn_data_lake.substrate import home as H
+
+    def plant(engine, g):  # a saved carrier counts a code crossing (the boot that kept it opted in)
+        def walk(o):
+            for k, v in o.items() if isinstance(o, dict) else enumerate(o):
+                if k == "crossings":
+                    o[k] = 1
+                elif isinstance(v, (dict, list)):
+                    walk(v)
+
+        state = H.load_state("interaction_learner.json")
+        walk(state)
+        H.save_state("interaction_learner.json", state)
+
+    with _engine(root, "CARRIED", fresh_process=False, selector=plant) as e:
+        e.make_learner()
+        _admit_posed(e)
+        _void_at_generation_1(e, "posed actor ii.xor: kept across 1 code crossing")
+
+
+def test_red_d_the_fresh_process_child_reports_crossings_and_the_parent_voids(root, monkeypatch):
+    real = eg.fresh_process_read
+
+    def planted(home, seed, timeout=900):
+        child = real(home, seed, timeout)
+        assert child["crossing"]["actors"]["ii.xor"]["code_crossings"] == 0  # clean as sent
+        child["crossing"]["actors"]["ii.xor"]["code_crossings"] = 1
+        return child
+
+    monkeypatch.setattr(eg, "fresh_process_read", planted)
+    with _engine(root, "CARRIED") as e:
+        e.make_learner()
+        _admit_posed(e)
+        with pytest.raises(eg.EngineRefused, match="generation 0: .*kept across 1 code crossing"):
+            e.between(0, e.brain.brain._ixn, None)
+    assert e.receipts == []  # generation 0's row is not written
 
 
 def _planted(monkeypatch):
@@ -327,7 +394,7 @@ def test_keep_forks_a_mini_generation_then_sits_from_the_same_state(root):
         )  # the mini-generation ran and was counted
         assert fork["receipt"]["gen_ticks"]["sleep"] == 3  # with generation sleep, under the same G
     assert all(h == (eg.Path(root),) for h in seen)  # the scorer gets the ROOT
-    assert sorted(p.name for p in eg.Path(root).iterdir()) == ["carried"]  # copies discarded
+    assert sorted(p.name for p in eg.Path(root).iterdir()) == ["carried", eg.HARNESS_FILE]
 
 
 def test_in_process_growth_refuses_selfmod_and_the_brian2_child(monkeypatch):
@@ -371,13 +438,18 @@ def test_examinee_charges_teach_ticks_and_b_stops_the_sitting(root, monkeypatch)
         turns = [ep[-1] for ep in epoch]
         with e.exam_copy(0) as copy:
             out = []
-            got = eg.examinee_session(copy, SEED, 3, 1, None, None, None, out, _fake_take(turns))
+            h = eg.saved_harness(root)
+            take = _fake_take(turns)
+            got = eg.examinee_session(copy, SEED, 3, 1, None, None, None, out, take, h)
             assert (got["acked"], got["ticks"], out[0]) == (3, 3, "spent") and got["cpu_s"] >= 0
+            with pytest.raises(PermissionError, match="VOID: harness sha"):  # rule D, C+D
+                eg.examinee_session(copy, SEED, 3, 1, None, None, None, [], take, "0" * 64)
             monkeypatch.setattr(eg, "children", lambda: 1)
             with pytest.raises(eg.EngineRefused, match="child process"):
-                eg.examinee_session(copy, SEED, 3, 1, None, None, None, [], _fake_take(turns))
+                eg.examinee_session(copy, SEED, 3, 1, None, None, None, [], take, h)
     argv = e.examinee_argv(copy)
     assert argv[argv.index("examinee") + 1 :][1:4] == [str(SEED), "400", "1"]
+    assert argv[-1] == eg.saved_harness(root)
 
 
 def test_red_a_fork_does_not_move_the_arm(root):
