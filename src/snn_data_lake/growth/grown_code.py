@@ -162,13 +162,31 @@ def _require_finite(uid, what, values):
         raise ValueError(f"unit {uid}: {what} synapse {bad[0]} is not finite ({values[bad[0]]!r})")
 
 
-def clip_to_sign(w, sign, uid=None):
+def clip_to_sign(w, sign, uid=None, *, band=None, prior=None):
     """Dale's sign at a deposit: an E unit's output synapses stay >= 0, an I unit's <= 0. A sign other
     than exactly +-1 or a non-finite synapse is REFUSED, never clipped (cp1 #17: NaN passes both
-    comparisons and would survive a clip)."""
+    comparisons and would survive a clip).
+
+    `band` (grown output band, DESIGN grown-output-band-DESIGN-1206.md 2.1; None = today's rule byte
+    for byte): the RATCHET clip. Each synapse's magnitude is capped at max(band, |prior|), `prior`
+    being its value before the deposit: inside the band it stays inside, above it it never grows."""
     _require_sign(uid, sign)
     _require_finite(uid, "output", w)
-    return [max(x, 0.0) if sign > 0 else min(x, 0.0) for x in w]
+    out = [max(x, 0.0) if sign > 0 else min(x, 0.0) for x in w]
+    if band is None:
+        return out
+    _require_finite(uid, "prior output", prior)
+    caps = [max(float(band), abs(p)) for p in prior]
+    return [math.copysign(min(abs(x), c), x) if x else x for x, c in zip(out, caps, strict=True)]
+
+
+def label_band(learner):
+    """The label-weight band in force on `learner` (grown output band DESIGN 2.2): its stack
+    consolidation's w_max, or None (no stack, or a stack with no consolidation: NO BAND). The one place
+    the deposit side and band_margin read the band; capacity_certificate.stack_basis's log["w_max"]
+    is pinned equal by a red."""
+    cons = getattr(getattr(learner, "stack", None), "_cons", None)
+    return None if cons is None else float(cons._w_max)
 
 
 def _check_unit(u, out):

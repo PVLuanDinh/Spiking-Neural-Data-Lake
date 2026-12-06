@@ -18,7 +18,7 @@ GRADIENT_CLAIM = {
     ),
     "chat_grown_deposit": (
         "LOCAL",
-        "Calls canonical accumulate_causal and reward_deltas on each grown output with its own pre/post trace and scalar reward, preserving Dale sign.",
+        "Calls canonical accumulate_causal and reward_deltas on each grown output with its own pre/post trace and scalar reward, preserving Dale sign; with the population's out_band ON, the ratchet clip caps each output at max(label band w_max, its prior magnitude).",
     ),
 }
 
@@ -775,7 +775,7 @@ def posed_source(value):
         f = value["factory"]
         need(
             type(f) is dict
-            and set(f) - {"engine_binding"}
+            and set(f) - {"engine_binding", "out_band"}
             == {
                 "problem_id",
                 "labels",
@@ -793,6 +793,9 @@ def posed_source(value):
             "factory fields",
         )
         need(f["population_origin"] in {"born", "constructed"}, "named real population origin")
+        # grown output band (DESIGN grown-output-band-DESIGN-1206.md 2.3): present only when ON;
+        # a bound-OFF factory keeps today's exact field set
+        need(f.get("out_band", True) is True, "out_band: present only as True (bound ON)")
         if "engine_binding" in f:
             config = f["engine_binding"]
             need(
@@ -1050,6 +1053,21 @@ class GrownPopulation:
         #: {refused problem: [unit ids]} retires replayed while that problem's carrier was refused
         #: (step 2d-ii, B): its kept carrier predates them, so the port read names them
         self.retired_over = {}
+        #: grown output band (DESIGN 2.3): ONE value per population, set once before it holds units
+        self._out_band = False
+
+    @property
+    def out_band(self):
+        return self._out_band
+
+    @out_band.setter
+    def out_band(self, value):
+        _need(type(value) is bool, "out_band is a bool")
+        _need(
+            value == self._out_band or not self.units,
+            "out_band is fixed once the population holds units (immutable before any deposit)",
+        )
+        self._out_band = value
 
     def freeze(self, problem_id, ids):
         self.frozen_by[problem_id] = list(ids)
@@ -1058,7 +1076,7 @@ class GrownPopulation:
     def state(self):
         """The ONE population carrier (step 2d-i P1): units, feed, the learned half, frozen_by."""
         learned = self.learned
-        return {
+        saved = {
             "schema": "g9.posed.population.v1",
             "units": unit_rows(self.units),
             "feed": copy.deepcopy(self.feed),
@@ -1073,30 +1091,39 @@ class GrownPopulation:
             "mid_episode_binds": copy.deepcopy(self.mid_episode_binds),
             "retired_over": copy.deepcopy(self.retired_over),
         }
+        if self.out_band:  # DESIGN 2.3: bound ON = schema v2, refused by older builds (fail-closed)
+            saved.update(schema="g9.posed.population.v2", out_band=True)
+        return saved
 
     @classmethod
     def from_state(cls, saved):
         from snn_data_lake.growth.grown_code import ReturnLearned
         from snn_data_lake.readout import _IXN_INTENTS
 
+        fields = {
+            "schema",
+            "units",
+            "feed",
+            "learned",
+            "frozen_by",
+            "mid_episode_binds",
+            "retired_over",
+        }
         _need(
             type(saved) is dict
-            and set(saved)
-            == {
-                "schema",
-                "units",
-                "feed",
-                "learned",
-                "frozen_by",
-                "mid_episode_binds",
-                "retired_over",
-            }
-            and saved["schema"] == "g9.posed.population.v1"
+            and (
+                set(saved) == fields
+                and saved["schema"] == "g9.posed.population.v1"
+                or set(saved) == fields | {"out_band"}
+                and saved["schema"] == "g9.posed.population.v2"
+                and saved["out_band"] is True
+            )
             and type(saved["frozen_by"]) is dict
             and type(saved["mid_episode_binds"]) is list,
             "complete population carrier",
         )
         out = cls()
+        out.out_band = saved.get("out_band", False)
         out.units = units_from_rows(saved["units"], len(_IXN_INTENTS))
         out.feed = copy.deepcopy(saved["feed"])
         lr = saved["learned"]
@@ -1117,6 +1144,7 @@ class GrownPopulation:
         """Roll the population back to `saved` (a `state()`), keeping the learned half's identity
         (every actor's view holds it)."""
         other = type(self).from_state(saved)
+        _need(other.out_band == self.out_band, "out_band is fixed per population")
         self.units, self.feed = other.units, other.feed
         if self.learned is not None and other.learned is not None:
             self.learned.factory.clear()
@@ -1196,6 +1224,7 @@ class PosedActor:
         import numpy as np
 
         self.population = GrownPopulation()
+        self.population.out_band = factory.get("out_band", False)
         #: True once this actor's segment sits in a population another actor joined (step 2d-i):
         #: its carrier then holds its segment and episode view only (P1), its rollback leaves the
         #: population to the Brain's one snapshot (P3)
@@ -1396,6 +1425,10 @@ class PosedActor:
         """Step 2d-i P5: every check BEFORE any write; then append (or verify on restore)."""
         own_units, own_feed, own = self.population.units, self.population.feed, self.port
         _need(own is not None and shared.learned is not None, "port actors hold units")
+        _need(
+            shared.out_band == self.population.out_band,
+            "one out_band per population: a join between bound-ON and bound-OFF is refused",
+        )
         sl, ol = shared.learned, own._learned
         _need(
             all(sl.factory[k] == ol.factory[k] for k in ("sources", "signs", "rule"))
@@ -2038,13 +2071,16 @@ def actor_context(actor):
         else actor.port.context(actor.units, actor.clock, neutered=actor.return_neutered)
     )
     aff = {u.unit_id: aff[u.unit_id] for u in seg if u.unit_id in aff}
-    return {
+    context = {
         "problem_id": actor.factory["problem_id"],
         "units": unit_rows(seg),
         "afferents": [[uid, [[t, w] for t, w in aff[uid]]] for uid in sorted(aff)],
         "t_post_g": actor.factory["t_post_g"],
         "out_eligible": copy.deepcopy(actor.factory["out_eligible"]),
     }
+    if actor.population.out_band:  # DESIGN 2.3: the key exists only when the bound is ON
+        context["out_band"] = True
+    return context
 
 
 def sync_actor_context(ixn, actors):
@@ -2081,7 +2117,9 @@ def _chat_context(ixn):
     c = ixn._g9_context
     _need(
         type(c) is dict
-        and set(c) == {"problem_id", "units", "afferents", "t_post_g", "out_eligible"}
+        and set(c) - {"out_band"}
+        == {"problem_id", "units", "afferents", "t_post_g", "out_eligible"}
+        and c.get("out_band", True) is True
         and ixn.n_in == 52
         and tuple(ixn.responses) == _IXN_INTENTS,
         "typed Brain chat52/grown return context",
@@ -2143,12 +2181,15 @@ def chat_grown_deposit(ixn, li, code, reward):
     """The existing trial-local R-STDP deposit extended to actual G3 out synapses."""
     from dataclasses import replace
 
-    from snn_data_lake.growth.grown_code import clip_to_sign, latency
+    from snn_data_lake.growth.grown_code import clip_to_sign, label_band, latency
     from snn_data_lake.plasticity.r_stdp import accumulate_causal, reward_deltas
 
     if ixn._g9_context is None:
         return
     c, units, aff = _chat_context(ixn)
+    # grown output band (DESIGN 2.1-2.3): the ratchet clip when the population's bound is ON; NO
+    # BAND (no stack consolidation) behaves as OFF
+    band = label_band(ixn) if c.get("out_band") else None
     n = ixn.neurons[li]
     updated = []
     for k, unit in enumerate(units):
@@ -2160,7 +2201,9 @@ def chat_grown_deposit(ixn, li, code, reward):
         accumulate_causal(e, ((0, c["t_post_g"] - t),), n.a_plus, n.tau_plus)
         delta = reward_deltas(e, float(reward), n.lr)[0]
         out = list(unit.out)
-        out[li] = clip_to_sign([out[li] + delta], unit.sign, unit.unit_id)[0]
+        out[li] = clip_to_sign(
+            [out[li] + delta], unit.sign, unit.unit_id, band=band, prior=[out[li]]
+        )[0]
         updated.append(replace(unit, out=tuple(out)))
     c["units"] = unit_rows(updated)
 
