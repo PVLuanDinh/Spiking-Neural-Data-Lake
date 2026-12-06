@@ -3,6 +3,11 @@
 Status: UNCERTIFIED, on draft PR 23, its own commit, for reviewers A and B. It changes the growth licence's
 input, so the first restart of the live brain on a build that carries it is Luan's to approve.
 
+**Re-label, dated 2026-12-06 (A+B ruling):** every diagnosis kind this record reports through `for_brain` or
+the live adapter (SEPARABLE on ii.twin, CAPACITY before admission, UNRESOLVED after it) is a certificate on the chat learner (not the taught learner); gate 10. The
+posed path teaches the actor's own Part D learner (gate10-certificate-chat-learner-FINDING-1206.md). The readings stand as read; only their label
+changes.
+
 ## The gap (found by reviewer A in the separability-reader debate, PR 43)
 
 `capacity_certificate.current_keys` computed each grown unit's latency with `latencies(units, r, tau)` and no

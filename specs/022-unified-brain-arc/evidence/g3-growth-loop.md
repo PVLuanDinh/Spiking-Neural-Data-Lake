@@ -998,6 +998,9 @@ Symbols below belong to src/snn_data_lake at fbb1f38e unless a historical tree i
   The canonical adapter instead passes `history_texts=None, units=()` and reports canonical-frozen-code-only;
   the helper's grown-code separator is unbound and no-witness cases may remain UNRESOLVED. Full current-code,
   history and actual return-aware diagnosis is owed. Frozen-only diagnosis cannot replace that gate.
+  **Pointer, dated 2026-12-06 (gate 10, A+B):** this adapter diagnoses `brain._ixn` (the chat learner) while the
+  posed path teaches the actor's own Part D learner; see gate10-certificate-chat-learner-FINDING-1206.md. This
+  record carries NO certificate outcome from that path (its C2 reads are on instrument learners).
 - **2.5 lifecycle/source.** `candidate_lifecycle` draw/score/select/prune, `NGSNN.fit`/`prune_unearned`, and
   `NeurogenesisSelfImprove._refit`/`growth_fingerprint` are byte-identical across the compared trees; retained
   equivalence tests are substantive tests, not a new execution. Preserve the 1e12 tie during this refactor.

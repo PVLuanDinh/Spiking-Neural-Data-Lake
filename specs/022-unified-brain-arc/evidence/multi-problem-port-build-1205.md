@@ -458,3 +458,93 @@ record what the port lacks for an engine-side version. Nothing built.
 - PORT-ADMIT-SHARED: admission onto a shared population is refused (the owed step already listed); any
   extra-units or growth rung on the port needs it. Also check generated answers against the canonical
   _IXN_INTENTS vocabulary the actors require.
+
+## Owed design row: the certificate reads the code the posed read uses (gate 10), dated 2026-12-06
+
+Owner: this thread (capacity_certificate.py, CanonicalGrowthAdapter, the port's read path). A+B, 01:40Z.
+Finding (code trace at d0b41eac / 9df4b061): CanonicalGrowthAdapter is bound to brain._ixn (growth_loop.py
+`for_brain`) and certifies its keys over the chat context's units (the operated actor's own segment). The posed
+read runs the actor's OWN Part D learner (OwnedPartDReader.learner = cells._learner(...), posed_problem.py ~230,
+over the actor's reservoir fork) with EVERY population unit driving it. So (i) even with ONE actor the certified
+learner is not the taught learner (PC-B unreadable until fixed), and (ii) with other problems' units on the port
+the certificate can certify CAPACITY on the own segment while other units already separate the posed read,
+licensing growth that is not needed (growth cannot be undone; B: a soundness gap).
+Owed (design, not build): certified keys built from the code the posed read actually uses: every unit that
+drives it, read through the actor's own reader, not brain._ixn; or a proof that the two are equal with the
+conditions stated. Gate 10 ("the certificate reads the code the posed read uses") is in the capacity contract's
+section 6 (RSI writes it) and covers BOTH the port screen and the judged multi-problem rung.
+Red: tests/test_certificate_reads_the_posed_code.py, STRICT xfail (structural form: certified learner IS the
+posed reader's learner; certified units ARE the driving units), expires 2026-12-31, then re-panelled. A literal
+key comparison is only writable once both reads share one code space.
+Addendum 2026-12-06 ~02:30Z (A+B folds, 01:48Z): (1) the certificate (capacity_certificate.py) is DERIVED for the
+52-input text-feature code of the chat learner (current_keys: the frozen rank lift over text lines, plus grown
+latencies). A Part D learner reading reservoir (pool) lines needs its OWN certificate, or a proof, with its
+conditions, that this one transfers to it; the design row must give one or the other before any certificate
+outcome on the posed path is read. (2) The red is rebuilt through the REAL adapter: built by `for_brain`,
+`capacity_certificate.diagnose` wrapped to record the learner and units the adapter passes; preconditions are a
+plain test; the one-actor variant of (i) is its own strict xfail; CanonicalGrowthAdapter.diagnosis_reason added
+with a posed-path terminal-row red. As captured on the fixture: the adapter passed brain._ixn and units {10, 11}
+(ii.twin's own segment) while ii.twin's read is driven by {0, 1, 2, 10, 11}. (3) Owed row L: a LITERAL key
+equality red (certified keys == the posed read's keys, item by item), writable once both reads share one code
+space. P8 FINDING: gate10-certificate-chat-learner-FINDING-1206.md.
+
+## Amendment to step 2d-ii (dated 2026-12-06; A+B DECIDED F after three rounds, relay 04:16Z): frozen units are never retired
+
+Losing position, recorded: Z (zero-loss judged read only, with the post-retire digest as the new
+baseline). Tie rule: a retire cannot be undone, while a refusal can be lifted later.
+
+1. **Refusal before the judged read.** `retire_posed_unit` refuses, by name and before the judged read,
+   any retire of a unit in ANY solved actor's `frozen_by` list. The zero-loss judged read stays after
+   it, for unfrozen units.
+2. **Uniform (A).** Today a lone flag-on actor's OWN frozen unit can be retired after a zero-loss read
+   (`test_a_solved_owner_with_zero_loss_retires_judged_and_stays_frozen`, test_retire_guard.py). The same
+   refusal applies there: wherever a `frozen_by` list exists (any flag-on home, one actor or many).
+   Flag-off homes record no freeze set (their solve rows carry no `frozen`), so C+D's guard Q is
+   unchanged there, apart from point 3.
+3. **Kept from the losing form (A), for every retire that passes, on every home.** Retention compares
+   items to the SOLVE SNAPSHOT (the OR over the problem's snapshots, as `Grower._solve_snapshots`),
+   never to a live read taken just before the retire and never to a post-retire digest. As built, the
+   guard compares with a live `before` read; that changes to the snapshot. The grower docstring's
+   planned "a retire of COMMITTED units resets by its own row kind" is withdrawn: there is no reset.
+   Red: a retire that turns a snapshot-right item wrong is refused, even where the live read before it
+   already had that item wrong.
+4. **Any future lift (B)** of point 1 comes by its own dated amendment, with a MARGIN FLOOR per solved
+   actor: a retire passes only if every solved actor's smallest held margin stays above a pinned floor,
+   not merely zero items lost.
+5. **Scale note for Luan (goes with the port's first-use ask).** Units in any solved actor's freeze set
+   are never retired, so under never-forget the population only grows.
+
+Red **R-RETIRE-FROZEN**:
+- a frozen unit with zero measured loss is refused before the read, on a shared population AND on a lone
+  flag-on actor;
+- an unfrozen shared unit with zero loss against the snapshot retires.
+
+The existing red `test_a_solved_owner_with_zero_loss_retires_judged_and_stays_frozen` is REWRITTEN by
+this amendment (named in the build commit, never deleted silently): its fixture retires a unit that is
+not in the freeze set, or it asserts the refusal.
+
+### Additions to the 2d-ii amendment (A+B confirmed a713d4d3 on every home; relay 04:19Z; built with PORT-ADMIT-SHARED)
+
+1. **Compare against the UNION (A; B accepts). This replaces point 3's snapshot-only comparison.** A retire
+   is refused if, after it, any item reads wrong that was right EITHER in the OR over solve snapshots OR
+   in the live held read taken just before the retire.
+   - Snapshot-only would let a retire break an item learned after the solve. Live-only is what allowed
+     re-baselining.
+   - Stated consequence (intended): an actor that has already lost a snapshot item cannot retire anything
+     until it re-solves.
+2. **Finding line (B).** When the live read just before a retire already shows a snapshot-right item
+   reading wrong, the retire is refused AND it is reported as a RETENTION LOSS FOUND (its own field on
+   the refusal row and in the port read), not only as a refused retire.
+3. **No-snapshot fallback DECIDED R (both; losing: A's L, a live-read rule with a "no snapshot baseline"
+   label).** Any solved actor with no solve snapshot refuses the retire, naming the actor, with reason
+   "no solve baseline". This covers a flag-off home, a solve before snapshots existed, and a snapshot
+   fault. The baseline is never filled in from a live read; it comes only from a fresh solve. Red:
+   R-RETIRE-NO-BASELINE.
+   **This changes the live default (flag-off) path. It is named in the next live-restart ask to Luan.**
+
+Reds added to R-RETIRE-FROZEN's set:
+- **R-RETIRE-UNION:** a retire that breaks an item right only in the live read (learned after the solve)
+  is refused; so is one that breaks an item right only in the snapshot.
+- **R-RETIRE-LOSS-FOUND:** a snapshot-right item already wrong live gives a refusal with the
+  loss-found field.
+- **R-RETIRE-NO-BASELINE:** a solved actor with no snapshot refuses, on a flag-off home too.

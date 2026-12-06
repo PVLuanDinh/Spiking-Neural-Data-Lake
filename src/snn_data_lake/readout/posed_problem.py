@@ -66,6 +66,69 @@ RANK_RULE = "rank_code v1"
 #: the `trial` of a retire on an UNSOLVED owner (retire guard, C+D 2026-12-05 20:56Z): the retire is
 #: the owner's own growth step, journaled with no trial, and its row says so.
 RETIRE_UNTRIALED = "untrialed: no loss defined: owner unsolved"
+#: gate 10 afferent recording (A+B 2026-12-06 02:29Z): every posed held read (`PosedActor.read_held`:
+#: the retire guard's trial reads, `held_items`, the port's binding reads) clears the return context
+#: before it reads, so it is read under the EMPTY afferent state; the digest of that state is kept on
+#: the actor (`last_held_afferents`). The teaching/validation reads carry afferents across episodes.
+HELD_AFFERENTS = "reset: the return context is cleared before every held read"
+
+
+def afferent_digest(afferents):
+    """sha256 of an afferent context ({unit_id: [(arrival, weight)]}), order-stable."""
+    return hashlib.sha256(
+        json.dumps({str(k): v for k, v in afferents.items()}, sort_keys=True).encode()
+    ).hexdigest()
+
+
+def afferent_bound(units, attachments, tau):
+    """Gate 10 warm bound (A, 2026-12-06 02:44Z): the most carried return arrivals can add to each
+    unit's drive at any step. Only positive-weight rows onto the unit count.
+
+    KERNEL PREMISE (pinned by test_one_rows_arrivals_are_at_least_one_step_apart_on_real_timing):
+    an arrival adds weight * exp(-dt/tau) for dt > 0 (`grown_code._psp`, peak 1); one packet per
+    event, emitted at the event's start + t_post; an event lasts more than 1.0 (`_effect`'s `end`);
+    so a row's successive arrivals are at least 1.0 apart and they sum to at most
+    weight / (1 - exp(-1/tau)). The spacing is ONE actor's clock: on a shared population two actors'
+    events could land on one row closer together (restate with a red when shared admit is lifted).
+    Weights as they stand at the admission (rows that learn later are not bounded here). The rows
+    are the admit's `attachments`: the port is built from exactly these (`PosedActor.__init__`,
+    factory["attachments"]); a wiring hook can only drop rows, so the bound never misses one."""
+    gain = 1.0 / (1.0 - math.exp(-1.0 / tau))
+    return {
+        u.unit_id: gain
+        * sum(r["weight"] for r in attachments if r["target"] == u.unit_id and r["weight"] > 0)
+        for u in units
+    }
+
+
+def held_silence(actors, problem_id, new, attachments):
+    """Gate 10 held silence on the admission path (A+B, 2026-12-06 02:44Z). Walks only the actors
+    whose population the admitted units reach (the owner, and every actor sharing its population).
+    Returns (refused, unsolved, bound_only): `refused` = {solved actor: unit ids that may fire on its
+    taught texts under any carried afferents} (refuse when non-empty); `unsolved` = {other unsolved
+    actor: unit ids that fire on its taught texts cold} (report only: interference may be transfer);
+    `bound_only` = the part of `refused` that is silent cold (the bound's over-refusal, counted)."""
+    owner = actors[problem_id]
+    refused, unsolved, bound_only = {}, {}, {}
+    for pid, actor in sorted(actors.items()):
+        if actor is not owner and actor.population is not owner.population:
+            continue
+        if actor.reader.solved is not None:
+            loud = actor.may_fire_on_taught(
+                new, afferent_bound(new, attachments, actor.reader.learner.tau)
+            )
+            if loud:
+                refused[pid] = loud
+                cold = set(actor.fires_on_taught(new))
+                if any(uid not in cold for uid in loud):
+                    bound_only[pid] = [uid for uid in loud if uid not in cold]
+        elif actor is not owner:
+            loud = actor.fires_on_taught(new)
+            if loud:
+                unsolved[pid] = loud
+    return refused, unsolved, bound_only
+
+
 #: the sentence every retire row carries (chat leg, C+D 2026-12-05 21:00Z)
 RETIRE_RECOVERY = (
     "the unit's learned out weights and feed column leave the carrier and are recoverable only by"
@@ -81,6 +144,12 @@ POOL_RETIRED = (
     "POSED_POOL_RETIRED: a posed reader reads THE reservoir through a provider; "
     "it builds no pool of its own"
 )
+
+
+def live_read_ok(value):
+    """H fold (A+B 2026-12-06): a judged read entering at the LIVE door carries read_v 2. Replay is
+    not a door: a journaled pre-H read (no read_v) replays with its carried semantics."""
+    return value["op"] != "read" or value.get("read_v") == 2
 
 
 def _need(ok, reason):
@@ -688,9 +757,16 @@ def posed_source(value):
             "typed attachment and output-mask lists",
         )
     elif op in {"teach", "read"}:
+        pose = common | {"turns", "shifted_label", "neuron_mask", "return_mask", "return_neutered"}
+        # `read_v: 2` = a COLD judged read (RETURN-EPISODE-BOUNDARY, H, A+B 2026-12-06): it starts
+        # from an empty-arrival port and leaves the port as it found it. A read without it is the
+        # pre-H read and replays with the carried semantics it was journaled under.
         need(
-            set(value)
-            == common | {"turns", "shifted_label", "neuron_mask", "return_mask", "return_neutered"},
+            set(value) == pose
+            or op == "read"
+            and set(value) == pose | {"read_v"}
+            and type(value["read_v"]) is int
+            and value["read_v"] == 2,
             "pose fields",
         )
         turns = value["turns"]
@@ -1112,7 +1188,86 @@ class PosedActor:
         self.clock = 0.0
         self.last_event_id = None
         self.return_neutered = False
+        self.last_held_afferents = None  # gate 10: digest of the last held read's afferents
         self.reads = self.teaches = 0
+
+    def posed_keys(self, episodes):
+        """Gate 10 (design gate10-posed-certificate-DESIGN-1206.md r1, sections 2-4): the code the posed
+        read actually uses, for each episode (a list of [text, role, target] turns): the reader
+        learner's OWN `encode` of the probe turn's features, computed by `_turn_features` (the read's one
+        implementation) on a COPY of this actor's fork, reset per episode exactly as an event resets it,
+        with every driving unit and an empty-arrival port (ruling H: the cold read's input). Nothing on the actor, its fork or
+        its port changes. Returns {"keys", "turns", "digests"}; the digests name every input of the key
+        (r1 point 2 + the reader's encoding, A+B 02:16Z), so any change reads STALE."""
+        _need(self.reader.reread_owed is None, "GATE10_REFUSED: a structure resume is outstanding")
+        learner = self.reader.learner
+        from snn_data_lake.readout.interaction_learning import SpikingInteractionLearner
+
+        _need(
+            type(learner) is SpikingInteractionLearner,
+            "GATE10_REFUSED: no known encoding for this reader learner class (rank.v0 names "
+            "SpikingInteractionLearner only)",
+        )
+        pool = copy.deepcopy(self.reader.drive._pool)  # the actor's fork is never driven here
+        # ruling H (A+B 02:35Z, merged from PR 48): a judged read starts from an empty-arrival port,
+        # so the key reads the cold code: no queued arrival reaches it, whatever teaching left.
+        # (neutered=True = the port's empty context: same validation, same dict as a cold read)
+        afferents = (
+            {} if self.port is None else self.port.context(self.units, self.clock, neutered=True)
+        )
+        keys, turns_out, post_reset = [], [], set()
+        for episode in episodes:
+            turns = [[t[0], t[1], None] for t in episode]
+            pool.reset_carriers()  # as `_effect` resets before every event
+            pool.count = 0
+            post_reset.add(pool.fingerprint())
+            features, _, _ = self._turn_features(pool, turns, learner.tau, afferents)
+            keys.append(tuple(int(r) for r in learner.encode(features)))
+            turns_out.append(tuple((t[0], t[1]) for t in turns))
+        _need(
+            len(post_reset) <= 1, "GATE10_REFUSED: the fork's post-reset state differs per episode"
+        )
+
+        def digest(value):
+            return hashlib.sha256(
+                json.dumps(value, sort_keys=True, default=repr).encode()
+            ).hexdigest()
+
+        return {
+            "keys": keys,
+            "turns": turns_out,
+            "digests": {
+                "fork": digest([sorted(post_reset), sorted(getattr(pool, "_left", ()))]),
+                "units": digest(
+                    [
+                        [
+                            u.unit_id,
+                            list(u.w_in),
+                            u.threshold,
+                            u.window,
+                            u.sign,
+                            list(u.out),
+                            u.active,
+                        ]
+                        for u in sorted(self.units, key=lambda u: u.unit_id)
+                    ]
+                ),
+                "feed": digest(self.feed),
+                "afferents": afferent_digest(afferents),
+                # A+B 02:26Z: the certificate supplies "rank.v0" for the incumbent class named
+                # exactly (refused otherwise, above); OWED: read the learners' ENCODING constant
+                # once the reader-adoption build adds it, and drop this default
+                "encoding": digest(
+                    [
+                        "rank.v0",
+                        type(learner).__qualname__,
+                        learner.n_in,
+                        learner.t_post,
+                        learner.tau,
+                    ]
+                ),
+            },
+        }
 
     def segment_ids(self):
         """This actor's own units (its factory segment; bookkeeping under the port)."""
@@ -1265,12 +1420,35 @@ class PosedActor:
                 "registered target/shuffle vocabulary",
             )
 
-    def _effect(self, value, *, event_id):
-        """One effect implementation; live caller admits first, boot caller validates full receipt."""
+    def _turn_features(self, pool, turns, tau, afferents):
+        """The posed read's features: every turn of the event in order through `pool` (already reset by
+        the caller), the grown units driving it through the feed. ONE implementation, used by the
+        effect and by the gate 10 key read (`posed_keys`), so the certified code is the read's code.
+        Returns (the last turn's features, its ranks, its unit crossings)."""
         from snn_data_lake.growth.grown_code import latencies, segment_psp
         from snn_data_lake.instruments import g5_readout_cells as cells
         from snn_data_lake.readout import inseparable_problem as ip
 
+        features, ranks, crossing = None, None, None
+        for text, _role, _target in turns:
+            ranks = ip.ranks(text)
+            crossing = dict(
+                zip(
+                    (u.unit_id for u in self.units),
+                    latencies(self.units, ranks, tau, afferents=afferents),
+                    strict=True,
+                )
+            )
+            phi = segment_psp(self.units, ranks, tau, self.factory["t_post_g"], afferents=afferents)
+            feed = [sum(w * p for w, p in zip(row, phi, strict=True)) for row in self.feed]
+            # a line joined after this actor's feed was drawn takes no drive from it: the zero
+            # row join_fed_unit gives every other feed (growable.grow_rows)
+            feed += [0.0] * (pool.n - len(feed))
+            features = self.reader.lines(cells.pool_features(pool, text, feed=feed).tolist())
+        return features, ranks, crossing
+
+    def _effect(self, value, *, event_id):
+        """One effect implementation; live caller admits first, boot caller validates full receipt."""
         posed_source(value)
         _need(event_id != self.last_event_id, "duplicate actor event")
         if value["op"] == "reset":  # the episode boundary
@@ -1292,6 +1470,27 @@ class PosedActor:
         )
         self.return_neutered = value["return_neutered"]
         self.validate_effect(value)
+        cold = None
+        if value["op"] == "read" and value.get("read_v") == 2 and self.port is not None:
+            # H: taught episodes carry return arrivals by design; a judged read is cold. It runs on
+            # the port with pending, pre and post empty, and the port (weights, eligibility, clock,
+            # last event) and the actor clock are restored after, so it neither sees nor leaves carry.
+            cold = (copy.deepcopy(self.port.state_dict()), self.clock)
+            self.port.pending.clear()
+            # merge with port step 2d-i: pre/post are SparseRows; clear() = every row None, same length
+            self.port.pre.clear()
+            self.port.post.clear()
+        try:
+            return self._pose(value, event_id=event_id)
+        finally:
+            if cold is not None:
+                self.port.load_state_dict(cold[0])
+                self.clock = cold[1]
+
+    def _pose(self, value, *, event_id):
+        """The teach/read body of `_effect` (split out so a cold read can restore around it)."""
+        from snn_data_lake.instruments import g5_readout_cells as cells
+
         pool = self.reader.drive._pool
         pool.reset_carriers()  # actual G5 episode reset, return continuation is explicitly separate.
         # reset_carriers keeps the percept count; zeroed so the fork's whole state after an event
@@ -1305,22 +1504,7 @@ class PosedActor:
             if self.port is None
             else self.port.context(self.units, self.clock, neutered=value["return_neutered"])
         )
-        features, ranks, crossing = None, None, None
-        for text, _role, _target in value["turns"]:
-            ranks = ip.ranks(text)
-            crossing = dict(
-                zip(
-                    (u.unit_id for u in self.units),
-                    latencies(self.units, ranks, tau, afferents=afferents),
-                    strict=True,
-                )
-            )
-            phi = segment_psp(self.units, ranks, tau, self.factory["t_post_g"], afferents=afferents)
-            feed = [sum(w * p for w, p in zip(row, phi, strict=True)) for row in self.feed]
-            # a line joined after this actor's feed was drawn takes no drive from it: the zero
-            # row join_fed_unit gives every other feed (growable.grow_rows)
-            feed += [0.0] * (pool.n - len(feed))
-            features = self.reader.lines(cells.pool_features(pool, text, feed=feed).tolist())
+        features, ranks, crossing = self._turn_features(pool, value["turns"], tau, afferents)
         learner = self.reader.learner
         answer = learner.respond(features)
         reward = 0.0
@@ -1427,6 +1611,45 @@ class PosedActor:
                 fired |= {u.unit_id for u, t in zip(units, crossing, strict=True) if t is not None}
         return sorted(fired)
 
+    def may_fire_on_taught(self, units, bound):
+        """Gate 10 warm check (A, 2026-12-06 02:44Z, form (a)): the ids among `units` whose frozen-code
+        drive plus `bound[unit_id]` (the most any carried afferents can add, `afferent_bound`) reaches
+        threshold at some step of the window on some taught text of this problem. A superset of
+        `fires_on_taught` (the bound is >= 0), so it covers cold (judged) and carried reads alike.
+        Ranks are computed once per distinct text."""
+        from snn_data_lake.growth.grown_code import _drive
+        from snn_data_lake.readout import inseparable_problem as ip
+        from snn_data_lake.readout import taught_problems as tp
+
+        (epoch,) = tp.PROBLEMS[self.factory["problem_id"]].teach_epochs(self.factory["seed"], 1)
+        texts = dict.fromkeys(turn.text for episode in epoch for turn in episode)
+        tau, fired = self.reader.learner.tau, set()
+        for text in texts:
+            ranks = ip.ranks(text)
+            for u in units:
+                if u.active and u.unit_id not in fired:
+                    if any(
+                        _drive(u, ranks, tau, t) + bound[u.unit_id] >= u.threshold
+                        for t in range(1, u.window + 1)
+                    ):
+                        fired.add(u.unit_id)
+        return sorted(fired)
+
+    def held_digest(self):
+        """Posed solve snapshot (A+B 2026-12-06 02:53Z): a digest of everything a held read's answer
+        depends on: the reader's state mark (learner weights, solved stamp, return-port weights),
+        the units, the feed, and the post-reset fingerprint of a fork of THE reservoir (what
+        `read_held` reads through). The held read's return context is not in it: it is always the
+        reset (empty) context. `read_held` rolls everything back, so a held read leaves it unchanged."""
+        pool = reservoir_fork(self.reader.reservoir_of())
+        pool.reset_carriers()
+        pool.count = 0
+        blob = json.dumps(
+            [self.reader.state_mark(), unit_rows(self.units), self.feed, pool.fingerprint()],
+            sort_keys=True,
+        )
+        return hashlib.sha256(blob.encode()).hexdigest()
+
     def read_held(self, turns, *, pool=None, left_units=(), return_neutered=False):
         """R4's read: this actor's answer to one label-free episode with learning OFF, on a
         reset fork of `pool` (a staged copy, e.g. one with a leave applied) or of THE reservoir.
@@ -1434,6 +1657,7 @@ class PosedActor:
         the units the copy has left: the read is taken as if each were already marked left
         (the leave wrapper judges BEFORE it commits mark_left), and the marks roll back too."""
         snap = self.snapshot()
+        afferents = None
         try:
             for unit_id in left_units:
                 self.reader.mark_left(unit_id)
@@ -1442,6 +1666,13 @@ class PosedActor:
             )
             if self.port is not None:
                 self.port.reset_context()
+            # gate 10 afferent recording (A+B 02:29Z): the afferent state this held read is read
+            # under -- always the RESET return context, by the line above (HELD_AFFERENTS)
+            afferents = afferent_digest(
+                {}
+                if self.port is None
+                else self.port.context(self.units, self.clock, neutered=return_neutered)
+            )
             value = {
                 "op": "read",
                 "problem_id": self.factory["problem_id"],
@@ -1450,10 +1681,12 @@ class PosedActor:
                 "neuron_mask": [True] * len(self.reader.learner.neurons),
                 "return_mask": [True] * (0 if self.port is None else len(self.port.rows)),
                 "return_neutered": return_neutered,
+                "read_v": 2,
             }
             return self._effect(value, event_id=f"held-read after {self.last_event_id}")
         finally:
             self.rollback(snap)
+            self.last_held_afferents = afferents
 
     def state_dict(self, bind=False):
         if self.shared:  # step 2d-i P1: segment + episode view; the population rides once beside

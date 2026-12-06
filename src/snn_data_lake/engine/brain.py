@@ -589,6 +589,14 @@ class Brain:
         multi_problem_port=False,
     ):
         self._seed = int(seed)
+        # G10 prereg 2b (DRAFT): the settings a HARNESS handed this boot, or None. Never saved, never
+        # written by the brain itself; set once, by adopt_harness_settings, on a throwaway home only.
+        self._harness_settings = None
+        import os as _os_boot
+
+        # the home this boot was pointed at (read only: no directory is made here). The guard in
+        # adopt_harness_settings refuses an unset one, which would be the live default.
+        self._boot_home = _os_boot.environ.get("NORD_HOME", "")
         # Multi-problem posed port (design PR 30 b86631ef, build step 2b; A+B 2026-12-05 21:36Z,
         # option P): opt-in. True records `population: true` on the first bind row, pins t_post_g
         # 15.0, writes the freeze set on solve rows, publishes the chat context with deposits off,
@@ -4458,7 +4466,7 @@ class Brain:
                 )
             except Exception:
                 self._emotion = None
-        return {
+        out = {
             "goal": "self-improvement",
             "phase": round(self.clock.phase, 3),
             "circadian": "asleep" if self._asleep else "awake",
@@ -4843,6 +4851,9 @@ class Brain:
             ),  # sleep-tier GPU
             "self_state": self_state,
         }
+        if self._harness_settings is not None:  # G10 prereg 2b: absent unless a harness set it
+            out["harness_settings"] = dict(self._harness_settings)
+        return out
 
     _BENEVOLENCE_CUES = (
         "evil",
@@ -4854,6 +4865,33 @@ class Brain:
         "malicious",
         "intent",
     )
+
+    def adopt_harness_settings(self, settings, saved_rates):
+        """G10 prereg 2b (DRAFT; the first use on the live home is the owner's own yes, and this refuses
+        it). Set the harness settings field, once per boot. The one read site today: with
+        "readout.learning_rate" present, the interaction learner's SAVED rate must be one of `saved_rates`
+        (else the boot is refused), then the learner and every label neuron take the new rate and the
+        deposit quantum is rebuilt from it at its next use. Returns the saved rate found (or None)."""
+        from snn_data_lake.substrate.home import assert_not_live_home
+
+        assert_not_live_home(self._boot_home)  # the home opened at boot, not today's environment
+        if self._harness_settings is not None:
+            raise RuntimeError("harness settings are set once per boot")
+        found, rate = None, settings.get("readout.learning_rate")
+        ixn = self.brain._ixn
+        if rate is not None and ixn is not None:
+            found = ixn.lr
+            if any(n.lr != found for n in ixn.neurons) or found not in saved_rates:
+                raise RuntimeError(
+                    f"saved readout rate {found!r} is not one the settings record allows: "
+                    f"{sorted(saved_rates)}"
+                )
+            ixn.lr = float(rate)
+            for n in ixn.neurons:
+                n.lr = ixn.lr
+            ixn._syn_delta = None  # built from the rate on first use
+        self._harness_settings = dict(settings)
+        return found
 
     # distinct-from: LiveBrain.correct -- this is the canonical composition's entry;
     #   the live learner owns the correction and its provenance.
@@ -6549,7 +6587,7 @@ class Brain:
                 "units": None if pop is None else len(pop.units),
                 "frozen_by": {} if pop is None else copy.deepcopy(pop.frozen_by),
                 "mid_episode_binds": [] if pop is None else copy.deepcopy(pop.mid_episode_binds),
-                **self._g9_port_counts,
+                **copy.deepcopy(self._g9_port_counts),
             }
 
     def retire_posed_unit(self, problem_id, unit_id, *, ledger):
@@ -6706,6 +6744,7 @@ class Brain:
         """Append is BEFORE constructor/pool/reader/producer/return/authority mutation."""
         from snn_data_lake.gates.unit_label_gate import AdmissionTicket
         from snn_data_lake.growth.grown_code import admit_rows
+        from snn_data_lake.readout import posed_problem
         from snn_data_lake.readout.posed_problem import PosedActor, _need, posed_source
 
         if self._g9_port_mode:
@@ -6722,6 +6761,10 @@ class Brain:
                     value = {**value, "frozen": actor.freeze_set()}
         source = posed_source(value)  # pure primitive validation, no feature extraction/RNG
         pid, op = value["problem_id"], value["op"]
+        # H fold: live only, before the append; replay (`_effect` from the journal) accepts v1
+        _need(
+            posed_problem.live_read_ok(value), "G9_READ_V: a live judged read must carry read_v 2"
+        )
         with self._r2_lock:
             if self._g9_port_mode and op == "bind":
                 _need(
@@ -6772,6 +6815,32 @@ class Brain:
                     not {u.unit_id for u in new} & self._g9_refused_unit_ids(),
                     "G9_UNIT_ID_HELD: a refused posed actor still owns that unit id",
                 )
+                # gate 10 held silence on the admission path (A+B 2026-12-06 02:44Z; owed before
+                # any certificate-licensed posed admission): refused when an admitted unit may fire
+                # on any taught text of a SOLVED actor it reaches, under any carried afferents
+                # (worst-case bound, so cold judged reads and warm reads alike); fires on other
+                # UNSOLVED actors' texts are counted only. Live only: a replay applies what was
+                # decided. Refused before the append, counted for the session.
+                from snn_data_lake.readout.posed_problem import held_silence
+
+                refused, unsolved, bound_only = held_silence(
+                    self._g9_actors, pid, new, value["attachments"]
+                )
+                fires = self._g9_port_counts["admit_fires_on_unsolved_session_only"]
+                for held_pid in unsolved:
+                    fires[held_pid] = fires.get(held_pid, 0) + 1
+                if refused:
+                    key = "admit_refused_not_silent_session_only"
+                    self._g9_port_counts[key] += 1
+                    # refused by the warm bound ALONE: no unit is cold-loud on any solved actor
+                    # (A 02:50Z, counted per admission; fix 02:53Z)
+                    if bound_only == refused:
+                        self._g9_port_counts["admit_refused_bound_only_session_only"] += 1
+                    _need(
+                        False,
+                        f"GATE10_HELD_SILENCE: admitted unit(s) may fire on solved actors' taught "
+                        f"texts {refused} ({key} = {self._g9_port_counts[key]})",
+                    )
                 consumed_rows = [r for r in value["birth_rows"] if r["unit_id"] not in old_ids]
                 _need(
                     type(ticket) is AdmissionTicket and ticket._consumed is False and new,
@@ -6914,6 +6983,7 @@ class Brain:
         return self._g9_apply_source(
             {
                 "op": "read",
+                "read_v": 2,
                 "problem_id": problem_id,
                 "turns": [[t.text, t.role, t.label] for t in episode],
                 "shifted_label": None,
@@ -6942,7 +7012,12 @@ class Brain:
         self._g9_population = None
         # this session's refused joins; session-only (refused before any append, so no row; a
         # persisted count is listed with the port's live-adoption and migration questions)
-        self._g9_port_counts = {"bind_refused_not_silent_session_only": 0}
+        self._g9_port_counts = {
+            "bind_refused_not_silent_session_only": 0,
+            "admit_refused_not_silent_session_only": 0,  # gate 10 held silence
+            "admit_fires_on_unsolved_session_only": {},  # gate 10: {unsolved actor: admissions}
+            "admit_refused_bound_only_session_only": 0,  # gate 10: refused warm, silent cold
+        }
         self._g9_refused_logged = set()  # refused actors whose refusal a checkpoint recorded
         self._g9_recovered = []  # problem ids back in service at this boot after a refusal
         self._g9_store = None  # the owner-mode goal store; never lent (built below, in the try)

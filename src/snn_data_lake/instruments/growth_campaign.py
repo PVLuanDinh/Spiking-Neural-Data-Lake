@@ -542,6 +542,11 @@ class ArmLearner:
         )
         return self.last_diagnosis.kind
 
+    def diagnosis_reason(self):
+        """The last diagnosis's own reason (its log's `why`), or None: the terminal row carries it."""
+        d = self.last_diagnosis
+        return None if d is None else (d.log or {}).get("why")
+
     def admit(self, units, labels, ticket):
         self._install(admit_rows(self.segment, units, labels, ticket))
 
