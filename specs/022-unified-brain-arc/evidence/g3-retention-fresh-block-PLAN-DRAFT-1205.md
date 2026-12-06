@@ -261,3 +261,10 @@ Round 2, the two open cells. **Decided: L and (b) both run, report-only, after C
 **The losing position, recorded:** drop L and move (b) out of this plan entirely (B in round 1, A in round
 2). Why it lost: "they will tie (a)" is a prediction, and a report-only row tests it at no cost to the
 adoption read; and L is the only link back to the fixture's cell A.
+
+## Amendment (dated 2026-12-06, PRE-DATA; A+B round 1 on N2, relay 04:05Z): posed cell P removed
+
+Cell P (posed-door learner, report only) is REMOVED from this plan. The posed path has its own block,
+g3-posed-retention-block-CRITERIA-DRAFT-1206.md, which runs beside this one on its own seeds, so there
+is one posed cell. No row of this block was read; the order of running becomes C0, C1, F, (a), then (b)
+and L.
