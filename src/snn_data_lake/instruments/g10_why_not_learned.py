@@ -530,8 +530,8 @@ def _nb_recording(adm, att, items):
     class NBRecorder(base):
         _nb_size = 0
 
-        def diagnose(self):
-            kind = super().diagnose()
+        def diagnose(self, band_margin=False):  # passed through for the band stop (S1, band ON)
+            kind = super().diagnose(band_margin=band_margin)
             if len(self.segment) > self._nb_size:  # the first diagnosis after an admission
                 self._nb_size = len(self.segment)
                 adm.append(nb_read(self.learner, items, diagnosis=self.last_diagnosis,

@@ -1201,6 +1201,12 @@ EXEMPT = {
         "spent N-B runs once on their own tree with recording wrappers; a governed measuring instrument, never on the "
         "live tick (P3); it builds no Brain and touches no lake. RETIRE CONDITION: the S0 result note is signed",
     ),
+    "g10_selection_s1": (
+        "permanent",
+        "G10 selection-learning row S1 (evidence g10-selection-learning-row-DRAFT-2026-12-06.md, A+B 21:49Z): a dev, "
+        "report-only read of arms 1-0, 1a, 1b with the band ON on the spent N-B ids; a governed measuring instrument, "
+        "never on the live tick (P3); it builds no Brain and touches no lake. RETIRE CONDITION: the S1 result note is signed",
+    ),
     "composition_family": (
         "permanent",
         "G10 rung C composition family (evidence g10-composition-criterion-DRAFT-2026-12-06.md, r3): construction "

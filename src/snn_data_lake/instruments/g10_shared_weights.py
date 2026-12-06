@@ -1043,8 +1043,8 @@ def _arm_recorder():
     class ArmRecorder(gc.ArmLearner):
         """ArmLearner as built, recording the lift witness's size (its non-zero multipliers) per diagnosis."""
 
-        def diagnose(self):
-            kind = super().diagnose()
+        def diagnose(self, band_margin=False):  # passed through for the band stop (S1, band ON)
+            kind = super().diagnose(band_margin=band_margin)
             w = self.last_diagnosis.witness
             self.readings[-1]["lift_witness"] = (
                 None if w is None else sum(1 for v in w.lam.values() if v != 0)

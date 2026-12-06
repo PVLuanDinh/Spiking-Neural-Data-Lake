@@ -82,3 +82,9 @@ def test_the_item_table_is_filled_on_the_posed_path():
     assert all(isinstance(i["item"], int) for i in rec["items"])
     assert sum(i["n"] for i in rec["items"]) == sum(u["n"] for u in rec["units"])
     assert len({i["item"] for i in rec["items"]}) <= 4
+
+
+def test_classify_names_the_band_ratchet_clip():
+    assert s0.classify(3.9, 0.3, 4.0, 1, cap=4.0) == "clipped"
+    assert s0.classify(5.0, 0.3, 5.0, 1, cap=4.0) == "clipped"  # above the band: never grows
+    assert s0.classify(3.9, 0.3, 4.0, 1) == "mismatch"  # no band: the same outcome is unexplained

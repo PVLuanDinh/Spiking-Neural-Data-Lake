@@ -22,7 +22,7 @@ LOOK = "G10 selection S0 logging replay (report only)"
 OUTCOMES = ("applied", "clipped", "skipped", "mismatch")
 
 
-def classify(before, delta, after, sign):
+def classify(before, delta, after, sign, cap=None):
     """The deposit's OBSERVED outcome: applied (after - before == delta within 1e-12), clipped (after sits at
     the sign bound 0.0 and before + delta crossed it), skipped (after == before), else mismatch. No band bound
     exists on the replayed tree (c3c461e5)."""
@@ -30,6 +30,12 @@ def classify(before, delta, after, sign):
         return "applied"
     if after == 0.0 and (before + delta) * sign < 0:
         return "clipped"
+    if (
+        cap is not None
+    ):  # the band's ratchet clip (S1 carries this hook, band ON): |out| <= max(cap, |before|)
+        bound = max(float(cap), abs(before))
+        if abs(after) == bound and abs(before + delta) > bound:
+            return "clipped"
     if after == before:
         return "skipped"
     return "mismatch"
@@ -127,6 +133,9 @@ def recording(log):
         )
         log.masks[key] += 1
         c, units, aff = pp._chat_context(ixn)
+        from snn_data_lake.growth.grown_code import label_band
+
+        cap = label_band(ixn) if c.get("out_band") else None
         n = ixn.neurons[li]
         pending = []
         for k, unit in enumerate(units):
@@ -140,7 +149,7 @@ def recording(log):
         result = orig_deposit(ixn, li, code, reward)
         after = {u.unit_id: u.out[li] for u in pp._chat_context(ixn)[1]}
         for uid, t, e, delta, before, sign in pending:
-            outcome = classify(before, delta, after[uid], sign)
+            outcome = classify(before, delta, after[uid], sign, cap)
             log.deposit(uid, li, float(reward), t, e, delta, outcome, after[uid])
         return result
 
