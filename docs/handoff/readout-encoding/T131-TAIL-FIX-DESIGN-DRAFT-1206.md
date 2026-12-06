@@ -362,3 +362,12 @@ Rows t131-tail-fix/block50050/, read by tail_block_read.py.txt into block_read_5
 - E.S1 ladder on these fresh seeds: 3 of 20 above 0.10 (largest 0.205). F2 and Fb ladders pass.
 - **Outcome by the written rules:** Fa is still not a pass (its ladder cell cannot be read), so the stop rule on block
   49968 stands and nothing is pinned. The FkK64 read on 50070-50089 is running; the growth row (g1) is the named route.
+
+**Block 50050-50069, signed findings (C and D, relayed 19:55Z), in plain words:**
+1. **Fa keeps the taught items, not the rule.** Any no-loss line for a replay reader says "taught items" and puts the
+   held-out A result beside it (1.0 before B, 0.502 after B).
+2. **Fa cannot accept a correction.** When the same texts are re-taught with reversed labels, replaying the stored answers
+   fights the new teaching (about 0.47 on both the new labels and the old ones). Any future replay design or adoption
+   text must say how a deliberate re-teach of the same item replaces the stored one.
+Unchanged: FkK64 is read under d0-5 when it ends; the growth row g1 goes ahead as ruled; the 2026-12-31 part B expiry
+stands.

@@ -106,3 +106,6 @@ merge. Base: landing branch claude/project-thread-1sesx2 at fae307ec (PR 18).
   bar, `threew`, task C on widened lines, becomes the key number; it is in the block's cells.)
 - **2026-12-06 18:31Z:** Luan approved both dev block runs (50050-50069, d0-4 Fa re-read; 50070-50089, d0-5 FkK64), relayed
   by the coordinator with Luan's message attached.
+- **2026-12-06 (C and D, block 50050-50069): owed by any replay reader design or adoption text.** (1) No-loss wording
+  says "taught items" with held-out accuracy beside it (Fa: held-out A 1.0 -> 0.502). (2) A rule for how a deliberate
+  re-teach of the same item replaces the stored one (Fa's stored answers fought a reversal, about 0.47 both ways).
