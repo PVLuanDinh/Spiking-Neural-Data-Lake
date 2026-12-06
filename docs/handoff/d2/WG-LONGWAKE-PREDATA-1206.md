@@ -1,4 +1,20 @@
-# Owed read 4: stability over a long run on recorded input, pre-data r0 (2026-12-06)
+# Owed read 4: long wake, 22,400 ticks, on recorded input, pre-data r1 (2026-12-06)
+
+r0 at e794d86a was ruled on by C+D at 03:00Z. Source 1a is ALLOWED. The design is CONFIRMED with four changes, and 62
+fresh seeds are to come from the board. r1 folds all of it and adds the runner and the reader.
+
+**Disclosure (C+D, both wordings).** "The frames come from the SHD test split, which D-340 marks spent
+(models/shd_pack.npz, 256 recordings), used as unlabelled drive only. This read fits no scored model, reads no
+labels, and decides nothing that is scored on that split. CI1's R-D1 is unchanged, and no CI1 path opens this pack.
+No later SHD claim may use these 256 recordings for anything that a stability verdict here influenced."
+
+**Same input on every seed (D).** Every seed hears the same audio in the same order. Seeds vary the pool and the
+projection P, not the input.
+
+**Length (C+D).** This is "long wake, 22,400 ticks", not "hours". A 1a pass clears owed line 4 at 22,400 ticks only,
+and the result says so. **1b stays owed** before any TUNED recommendation, unless C+D later rule 22,400 enough
+(D's stricter position): the train split on Luan's machine in its lock turn, about 8,000 recordings, about 800,000
+ticks, played once. Nothing waits for 1b now.
 
 Measure only. Nothing live changes, and TUNED stays as it is. This is owed line 4 of row (b)'s result (C+D 02:16Z):
 stability over a much longer run, because slow drift would not show in 6,000 ticks. C and D set the input-source
@@ -36,9 +52,12 @@ CI1's PROJ front end (`ci1_stream.py` on PR 14, head 39ea306d) is used verbatim:
 The fit uses the **first 32 recordings in pack order** (3,200 frames). The stream is the **remaining 224 recordings**
 (22,400 frames), so the stream never contains a frame the normaliser saw.
 
-`ci1_stream.py` is vendored byte for byte from 39ea306d, with its sha256 checked at import. The projection's apply
-rule gets a red against PR 14's `EncoderInput.projection(P, mean, sd, c).apply` on 200 frames, run once in a
-checkout of PR 14 with the output hash recorded. Neither width uses the trained encoder: its record lives only in
+`ci1_stream.py` is vendored byte for byte from 39ea306d as `ci1_stream_vendored.py` (sha256 1fb26a6d...6d44c), checked
+at import. The apply rule uses PR 14's own arithmetic: a per-channel normalise in Python floats, then math.sumprod
+per row. A numpy matmul differs from it in the last bits; that was found while building the red, and the first draft
+failed the red. The red compares against PR 14's `EncoderInput.projection(P, mean, sd, c).apply` on the first 200
+stream frames at seed 0. That apply was run once in a PR 14 39ea306d checkout, and its hash, 6264e212d9c2d1bb, is
+pinned in the runner and re-checked on every seed. A planted 1e-12 change to c changes the hash, so the red can fire. Neither width uses the trained encoder: its record lives only in
 the real lake, and it is not today's live front end. If widening adopts a different encoder, this read is re-cut at
 that encoder (owed line 5).
 
@@ -64,19 +83,22 @@ never disturbed.
 inputs, the mean input norm, and the share of nonzero inputs. Also the largest block-to-block change in the input
 mean, as a fraction of the overall mean.
 
-**Distinct inputs:** the number of distinct 64-input vectors in the stream is reported. The read is **VOID** if it is
-below a tenth of the ticks (2,240).
+**Distinct inputs (D r1):** the count is taken AFTER the front end, on the 64-input vectors after clip. The VOID line
+reads that count: the read is **VOID** if it is below a tenth of the ticks (2,240). The raw-frame count is reported
+too.
+
+**Probe red (D r1):** on every seed, the block-2 rows of a 256-unit W1 pool are byte-identical with and without the
+block-1 probe, so the probe copy leaves the stream untouched.
 
 ## 4. Frozen lines (proposed; set before any seed, never revised after rows)
 
-An arm is **UNUSABLE ON THIS STREAM** if any of the following holds, on seed medians of the paired difference from
-TUNED at the same width:
-- **Drift:** |rate(block 14) - rate(block 1)| exceeds TUNED's + 0.02;
-- **Trend:** the least-squares slope of block rate over the 14 blocks, times 13, exceeds TUNED's + 0.02 in absolute
-  value;
-- **Late saturation:** the block-14 saturated share exceeds TUNED's + 0.05;
-- **Runaway:** at any of the three probes, the tick-200 rate is at or above 1% on more than 5% of seeds where TUNED's
-  is below 1% at the same probe. Row (b)'s rule, applied at three points.
+An arm is **UNUSABLE ON THIS STREAM** if any of the following holds at the same width (exact statistics, D r1):
+- **Drift:** the median over seeds of (|rate14 - rate1| for W1 minus the same for TUNED) is above 0.02;
+- **Trend:** the median over seeds of (|slope_W1| x 13 - |slope_TUNED| x 13) is above 0.02, where the slope is the
+  least-squares slope of block rate over the 14 blocks;
+- **Late saturation:** the median over seeds of (block-14 saturated share W1 - TUNED) is above 0.05;
+- **Runaway (C r1):** row (b)'s absolute rule as written, at each of the three probes: more than 5% of seeds still at
+  or above 1% at tick 200 while TUNED is not. The probe after block 14 is reported apart from the others.
 
 If TUNED itself drifts by more than 0.02 or runs away, that is reported on its own line and never hidden. The
 verdicts are per width: "W1 USABLE AT <N> ON THIS RECORDED STREAM" or "W1 UNUSABLE AT <N> (line named)". There is no
@@ -84,11 +106,11 @@ sequential test, because this is a property read.
 
 ## 5. Seeds, sizing, where
 
-- **Seeds:** 62 fresh seeds from the board (DEV is not needed; one read). At 62 seeds, "more than 5%" is 4 seeds,
-  as in owed read 2.
-- **Cost:** at 2,048 a tick costs about 0.4 ms, so the four arms take about 25 s of pool time per seed, plus the
-  front-end fit and probes. That is roughly 1-2 minutes per seed and under 10 minutes for 62 seeds on 4 workers, at
-  under 1.5 GB per worker.
+- **Seeds:** 62 fresh seeds from the board (C+D ruled fresh), with the line to come. At 62 seeds, "more than 5%" is
+  4 seeds, as in owed read 2.
+- **Cost (measured on fixture seed 0, smoke only):** 64 s per seed for everything, including reds A-E, the apply
+  red, the probe red, the front-end fit and the four arms, at a peak RSS of 0.96 GB. 62 seeds take about 17 minutes
+  on 4 workers.
 - **Where:** this cloud container (source 1a), in foreground batches of 10 minutes or less with the session kept
   active. It does not take HEAVY-RUN.lock or use Luan's machine. Source 1b would be Luan's machine in its lock turn.
 
@@ -101,9 +123,24 @@ sequential test, because this is a property read.
 - **Synthetic floor:** clears only "no slow drift on a stationary synthetic stream".
 - Changing TUNED is always Luan's decision.
 
-## 7. Seen while sizing (disclosed)
+## 7. Runner and reader
+
+- `wg_longwake.py` writes `wg_longwake/<seed>.jsonl`, `.part` until complete. Each file holds one input row
+  (non-stationarity, the distinct count after the front end, c) and four arm rows (14 blocks, three probes), with
+  hashes of the runner, the vendored file and the pack.
+- `wg_longwake_read.py` implements section 4 exactly. ORDER and PINNED are empty until the board line, and are
+  filled in their own commit.
+- Selfcheck under -O passes: a flat W1 gives USABLE; a +0.05 drift trips the drift and trend lines; a probe-14
+  runaway trips the runaway line.
+
+## 8. Seen while sizing (disclosed)
 
 - The throwaway brain's default wake stream repeats: 4,800 percepts held only 225 distinct vectors (fixture seed 0).
   That is why it is not proposed here.
-- `shd_pack.npz` frame statistics were read: 96% distinct, 10.5% nonzero cells, labels 6-19 per class. No pool was
-  run on the pack.
+- `shd_pack.npz` frame statistics were read: 96% distinct and 10.5% nonzero cells. The per-class label counts (6-19)
+  were read once while identifying the pack, before C+D's "reads no labels"; the runner never loads labels.
+- Fixture seed 0 smoke (r1, not a board seed):
+  - 21,575 distinct inputs after the front end, of 22,400 ticks; max block-to-block input mean change 0.107.
+  - TUNED rates 0.137 to 0.140 at 256 and 0.149 to 0.153 at 2,048.
+  - W1 rates 0.145 to 0.149 at 256 and 0.167 to 0.169 at 2,048.
+  - Block-14 saturation 0 for every arm. Every probe falls below 1% by tick 4.
