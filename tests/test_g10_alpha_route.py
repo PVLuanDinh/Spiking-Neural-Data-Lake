@@ -1,0 +1,423 @@
+"""G10 rung C alpha route (DESIGN specs/022-unified-brain-arc/evidence/
+g10-composition-alpha-route-DESIGN-1206.md r1, A+B confirmed 1404bca4 for build): a composite actor
+Q reads its two parts' SELECTED answers, delivered by the door at the pinned offsets (2, 2)
+inside its window-12 target unit. Reds of r1 sections 1-4 and 10. Fixtures only; no live path,
+no claim (r1 section 9)."""
+
+import copy
+import inspect
+
+import pytest
+from test_g9_posed_actor import _bind, _episode
+from test_r2_replay_hydration import _private_brain
+
+from snn_data_lake.growth import grown_code
+from snn_data_lake.readout import posed_problem
+from snn_data_lake.readout.posed_problem import (
+    COMPOSITE_OFFSETS,
+    COMPOSITE_SCHEMA,
+    PosedRefused,
+    composite_sources,
+)
+
+PARTS = ["ii.xor", "ii.twin"]
+Q = "c1d"
+
+
+def _q_factory(brain, *, w_target=0.0, w_other=0.0, unit_id=40, threshold=0.5):
+    """Q's factory: one constructed window-12 unit, rows from every keyed source (L1, r1 Q1): the
+    two parts' GOAL rows at w_target, every other keyed row at w_other; own-label sources carry no
+    row. Frozen input zero, so b(t) = 0 (the gate's setting)."""
+    from snn_data_lake.growth.grown_code import GrownUnit
+    from snn_data_lake.readout.posed_problem import unit_rows
+
+    labels = tuple(brain.brain._ixn.responses)
+    unit = GrownUnit(unit_id, (0.0,) * 52, threshold, 12, 1, (0.0,) * len(labels))
+    keyed = composite_sources(PARTS, labels)
+    return {
+        "problem_id": Q,
+        "labels": list(labels),
+        "seed": 0,
+        "arm": "RSTDP_BRAIN",
+        "population_origin": "constructed",
+        "units": unit_rows((unit,)),
+        "birth_rows": [],
+        "w_feed": [[0.0] for _ in range(256)],
+        "t_post_g": 15.0,
+        "source_signs": {s: 1 for s in (*labels, *keyed)},
+        "attachments": [
+            {
+                "source": s,
+                "target": unit_id,
+                "sign": 1,
+                "weight": float(w_target if s.endswith(":GOAL") else w_other),
+                "delay": 0,
+                "receipt": "3" * 64,
+            }
+            for s in keyed
+        ],
+        "out_eligible": [[True] * len(labels)],
+        "composite": {"parts": list(PARTS), "offsets": list(COMPOSITE_OFFSETS)},
+    }
+
+
+def _three(brain, **kw):
+    _, _, a = _bind(brain, problem_id=PARTS[0], first=0, origin="constructed")
+    _, _, b = _bind(brain, problem_id=PARTS[1], first=10, origin="constructed")
+    brain.bind_part_d_reader(_q_factory(brain, **kw))
+    assert brain._r2_fault is None
+    return a, b, brain._g9_actors[Q]
+
+
+def _read_episode():
+    from snn_data_lake.readout.taught_problems import Turn
+
+    return tuple(Turn(t.text, t.role, None) for t in _episode())
+
+
+def _masks(actor):
+    return {
+        "neuron_mask": [True] * len(actor.reader.learner.neurons),
+        "return_mask": [True] * len(actor.port.rows),
+        "return_neutered": False,
+    }
+
+
+def _part_events(brain, a, b):
+    """One teach event per part; returns their event ids and the answers they SELECTED."""
+    out = []
+    for actor in (a, b):
+        answer = brain.learn_part_d_episode(
+            actor.factory["problem_id"], _episode(), **_masks(actor)
+        )
+        out.append((actor.last_event_id, answer))
+    return out
+
+
+def _captured_sources(monkeypatch, brain):
+    rows = []
+    real = brain._append_learner_event
+
+    def capture(kind, payload):
+        if kind == "posed_problem":
+            rows.append(payload["source"])
+        return real(kind, payload)
+
+    monkeypatch.setattr(brain, "_append_learner_event", capture)
+    return rows
+
+
+# ---- port level: offsets, shifts, code pins (r1 sections 1-3) ----
+
+
+def _port_unit(w):
+    """A planted window-12 unit (frozen input 0, threshold 1.0 = theta) behind a two-source port."""
+    from snn_data_lake.growth.grown_code import GrownReturnPort, GrownUnit
+
+    unit = GrownUnit(0, (0.0,), 1.0, 12, 1, (0.0,))
+    birth = {
+        0: {
+            "origin": "constructed",
+            "unit_id": 0,
+            "sign": 1,
+            "w_in": [0.0],
+            "threshold": 1.0,
+            "window": 12,
+        }
+    }
+    sources = ("A:GOAL", "B:GOAL", "A:GREET")
+    rows = [
+        {
+            "source": s,
+            "target": 0,
+            "sign": 1,
+            "weight": float(w if s.endswith("GOAL") else 0.0),
+            "delay": 0,
+            "receipt": "4" * 64,
+        }
+        for s in sources
+    ]
+    rule = {k: 1.0 for k in ("lr", "a_plus", "a_minus", "tau_plus", "tau_minus", "tau_e")}
+    port = GrownReturnPort((unit,), birth, sources, dict.fromkeys(sources, 1), rows, rule)
+    return port, unit
+
+
+def _fires_at(port, unit, delivered, start=0.0):
+    aff = port.context((unit,), start, delivered=delivered)
+    return grown_code.latency(unit, (), 8.0, afferents=aff)
+
+
+def test_r_offset_exact_a_delivered_offset_reads_exactly_its_value_at_a_large_clock():
+    """R-OFFSET-EXACT: the context entry is the offset itself, byte for byte, at a clock of 2^40
+    (never start + offset - start)."""
+    port, unit = _port_unit(0.8)
+    start = float(2**60)  # float spacing 256 here: start + 2 rounds back to start
+    aff = port.context((unit,), start, delivered=[["A:GOAL", 2], ["B:GOAL", 2]])
+    assert aff[0] == [(2.0, 0.8), (2.0, 0.8)]
+    assert (start + 2) - start != 2.0  # the rounding the relative form avoids
+
+
+@pytest.mark.parametrize("da", (-1, 0, 1))
+@pytest.mark.parametrize("db", (-1, 0, 1))
+def test_r_shift_the_planted_witness_holds_at_all_nine_shifts_of_the_pin(da, db):
+    """R-SHIFT (r1 section 2): w_G = 0.8 (inside 0.657-1.098): both GOAL arrivals fire the unit at
+    the step after the later one; one arrival alone never fires, at every +/-1 shift of (2, 2)."""
+    port, unit = _port_unit(0.8)
+    a, b = COMPOSITE_OFFSETS[0] + da, COMPOSITE_OFFSETS[1] + db
+    assert _fires_at(port, unit, [["A:GOAL", a], ["B:GOAL", b]]) == max(a, b) + 1
+    assert _fires_at(port, unit, [["A:GOAL", a]]) is None
+    assert _fires_at(port, unit, [["B:GOAL", b]]) is None
+    assert _fires_at(port, unit, [["A:GREET", a], ["B:GOAL", b]]) is None
+
+
+def test_r_code_pins_psp_drive_and_latency_lines_behave_as_the_gate_assumed():
+    """R-CODE-PINS (r1 section 3; grown_code.py _psp/_drive/latency): an arrival adds nothing at
+    its own step (fires at step 3, not 2); an arrival at the window's last step (12) never fires."""
+    port, unit = _port_unit(0.8)
+    assert grown_code._psp(0.0, 8.0) == 0.0 and grown_code._psp(-1.0, 8.0) == 0.0
+    assert _fires_at(port, unit, [["A:GOAL", 2], ["B:GOAL", 2]]) == 3
+    assert _fires_at(port, unit, [["A:GOAL", 12], ["B:GOAL", 12]]) is None
+    assert _fires_at(port, unit, [["A:GOAL", 11], ["B:GOAL", 11]]) == 12
+
+
+def test_a_delivered_source_the_port_does_not_know_is_refused():
+    port, unit = _port_unit(0.8)
+    for bad in (
+        [["C:GOAL", 2]],
+        [["A:GOAL", 0]],
+        [["A:GOAL", 2.0]],
+        [["A:GOAL", 2], ["A:GOAL", 3]],
+    ):
+        with pytest.raises(ValueError, match="delivered packets"):
+            port.context((unit,), 0.0, delivered=bad)
+
+
+# ---- the door (r1 sections 1, 4, 10) ----
+
+
+def test_r_part_missing_a_composite_event_without_its_recorded_part_answers_is_refused(monkeypatch):
+    """R-PART-MISSING: no part events, an unknown event, a part event of the wrong problem, events
+    in the wrong part order and a caller-supplied `delivered` are each refused before any append."""
+    with _private_brain() as (brain, _):
+        a, b, q = _three(brain)
+        (ea, _), (eb, _) = _part_events(brain, a, b)
+        rows = _captured_sources(monkeypatch, brain)
+        for part_events in (None, ["nope", eb], [eb, ea], [ea, ea]):
+            with pytest.raises(PosedRefused):
+                brain.learn_part_d_episode(Q, _episode(), part_events=part_events, **_masks(q))
+            brain._r2_fault = None
+        value = {
+            "op": "teach",
+            "problem_id": Q,
+            "turns": [[t.text, t.role, t.label] for t in _episode()],
+            "shifted_label": None,
+            "part_events": [ea, eb],
+            "delivered": [["ii.xor:GOAL", 2], ["ii.twin:GOAL", 2]],
+            **_masks(q),
+        }
+        with pytest.raises(PosedRefused):
+            brain._g9_apply_source(value)
+        assert rows == []
+
+
+def test_r_no_expected_label_the_delivered_answer_is_the_label_each_part_selected(monkeypatch):
+    """R-NO-EXPECTED-LABEL (r1 item 5): planted, part A's readout selects ARM on an episode taught
+    GOAL; the composite event's journaled `delivered` names ii.xor:ARM. Static: the door's fill and
+    the answer record read no turn, label or shift field."""
+    with _private_brain() as (brain, _):
+        a, b, q = _three(brain)
+        monkeypatch.setattr(type(a.reader.learner), "respond", lambda self, features: "ARM")
+        (ea, ans_a), (eb, ans_b) = _part_events(brain, a, b)
+        assert ans_a == "ARM" and _episode()[-1].label != "ARM"
+        rows = _captured_sources(monkeypatch, brain)
+        brain.learn_part_d_episode(Q, _episode(), part_events=[ea, eb], **_masks(q))
+        import json
+
+        row = json.loads(rows[-1])
+        assert ans_b == "ARM"  # the class-level plant answers ARM for every reader
+        assert row["delivered"] == [["ii.xor:ARM", 2], ["ii.twin:ARM", 2]]
+    from snn_data_lake.engine.brain import Brain
+
+    for fn in (Brain._g9_composite_fill, Brain._g9_record_answer):
+        src = inspect.getsource(fn).split('"""', 2)[-1]
+        assert not any(w in src for w in ('"turns"', "shifted_label", ".label", "[2]"))
+
+
+def test_r_delivery_replay_applies_the_recorded_fill_and_never_the_answer_book(monkeypatch):
+    """R-DELIVERY-REPLAY (P4b): the replay body never calls the door's fill; a restored copy that
+    re-applies Q's RECORDED value reads identically after the answer book is planted to differ."""
+    from snn_data_lake.engine.brain import Brain
+
+    assert "_g9_composite_fill" not in inspect.getsource(Brain._g9_replay_event)
+    with _private_brain() as (brain, _):
+        a, b, q = _three(brain, w_target=0.8)
+        (ea, _), (eb, _) = _part_events(brain, a, b)
+        before = q.state_dict()
+        rows = _captured_sources(monkeypatch, brain)
+        live = brain.read_part_d_episode(Q, _read_episode(), part_events=[ea, eb], **_masks(q))
+        import json
+
+        value = json.loads(rows[-1])
+        brain._g9_answers[ea] = (PARTS[0], "EXPLORE")  # planted: the book now says otherwise
+        copy_ = posed_problem.PosedActor.restore(
+            before, brain._g9_birth_records(), brain._reservoir_of
+        )
+        assert copy_._effect(value, event_id="replay-check") == live
+        assert value["delivered"][0][0] != "ii.xor:EXPLORE"
+
+
+def test_the_ruling_h_amendment_a_judged_composite_read_sees_only_its_delivered_packets():
+    """r1 section 4: a judged (read_v 2) composite read starts cold: a planted queued arrival does
+    not reach it, the delivered GOAL pair does, and the port is left as found."""
+    with _private_brain() as (brain, _):
+        a, b, q = _three(brain, w_target=0.0)
+        port = q.port
+        k = next(i for i, r in enumerate(port.rows) if r["source"] == "ii.xor:GOAL")
+        port.pending.append((k, q.clock + 2.0))  # planted carry from an earlier event
+        held = copy.deepcopy(port.state_dict())
+        value = {
+            "op": "read",
+            "read_v": 2,
+            "problem_id": Q,
+            "turns": [[t.text, t.role, None] for t in _episode()],
+            "shifted_label": None,
+            "part_events": ["x", "y"],
+            "delivered": [["ii.xor:GOAL", 2], ["ii.twin:GOAL", 2]],
+            **_masks(q),
+        }
+        seen = []
+        real = port.context
+
+        def spy(*args, **kwargs):
+            out = real(*args, **kwargs)
+            seen.append(out)
+            return out
+
+        port.context = spy
+        q._effect(value, event_id="h-check")
+        del port.context
+        kb = next(i for i, r in enumerate(port.rows) if r["source"] == "ii.twin:GOAL")
+        assert seen[-1][40] == [(2.0, port.weights[k]), (2.0, port.weights[kb])]
+        assert port.state_dict() == held
+
+
+def test_a_composite_held_read_is_the_parts_cold_held_answers_delivered():
+    """r1 section 4: compose_held_read reads each part cold (learning off) and delivers those
+    answers; a composite held read without parts is refused."""
+    with _private_brain() as (brain, _):
+        a, b, q = _three(brain)
+        turns = [[t.text, t.role, None] for t in _episode()]
+        got = {}
+        real = q.read_held
+
+        def spy(t, **kw):
+            got.update(kw)
+            return real(t, **kw)
+
+        q.read_held = spy
+        brain.compose_held_read(Q, [turns, turns], turns)
+        del q.read_held
+        assert got["parts"] == [a.read_held(turns), b.read_held(turns)]
+        with pytest.raises(PosedRefused):
+            q.read_held(turns)
+
+
+def test_gate_10_refuses_posed_diagnosis_on_a_composite_actor():
+    """A+B Q4 (fail-closed): no composite gate-10 key, so posed_keys refuses."""
+    with _private_brain() as (brain, _):
+        _, _, q = _three(brain)
+        with pytest.raises(PosedRefused, match="composite"):
+            q.posed_keys([[(t.text, t.role, None) for t in _episode()]])
+
+
+def test_a_non_composite_actor_refuses_delivered_and_keeps_its_schema():
+    with _private_brain() as (brain, _):
+        a, _, _ = _three(brain)
+        assert a.state_dict()["schema"] == "g9.posed.actor.v1"
+        with pytest.raises(PosedRefused):
+            brain.learn_part_d_episode(PARTS[0], _episode(), part_events=["x", "y"], **_masks(a))
+
+
+# ---- carriers and the one-way door (r1 sections 8 and 10) ----
+
+
+def test_a_composite_carrier_round_trips_under_its_own_schema():
+    with _private_brain() as (brain, _):
+        _, _, q = _three(brain, w_target=0.8)
+        saved = q.state_dict()
+        assert saved["schema"] == COMPOSITE_SCHEMA
+        back = posed_problem.PosedActor.restore(
+            saved, brain._g9_birth_records(), brain._reservoir_of
+        )
+        assert back.state_dict() == saved
+        wrong = {**saved, "schema": "g9.posed.actor.v1"}
+        with pytest.raises(PosedRefused):
+            posed_problem.PosedActor.restore(wrong, brain._g9_birth_records(), brain._reservoir_of)
+
+
+def _older_posed(sha="1404bca4"):
+    import subprocess
+    import sys
+    import types
+    from pathlib import Path
+
+    root = Path(__file__).resolve().parents[1]
+    src = subprocess.run(
+        ["git", "show", f"{sha}:src/snn_data_lake/readout/posed_problem.py"],
+        cwd=root,
+        capture_output=True,
+        text=True,
+        check=True,
+    ).stdout
+    mod = types.ModuleType("_posed_before_alpha")
+    mod.__dict__["__package__"] = "snn_data_lake.readout"
+    sys.modules[mod.__name__] = mod
+    exec(compile(src, "posed_problem@" + sha, "exec"), mod.__dict__)
+    return mod
+
+
+def test_r_composite_door_an_older_build_refuses_composite_rows_by_exact_field_set():
+    """R-COMPOSITE-DOOR (r1 item 6): the build before the route (1404bca4) refuses a composite
+    bind (factory fields), a composite pose (pose fields) and a composite carrier (schema check)."""
+    old = _older_posed()
+    with _private_brain() as (brain, _):
+        f = _q_factory(brain)
+        with pytest.raises(old.PosedRefused, match="factory fields"):
+            old.posed_source({"op": "bind", "problem_id": Q, "factory": f})
+        with pytest.raises(old.PosedRefused, match="pose fields"):
+            old.posed_source(
+                {
+                    "op": "teach",
+                    "problem_id": Q,
+                    "turns": [[t.text, t.role, t.label] for t in _episode()],
+                    "shifted_label": None,
+                    "neuron_mask": [True],
+                    "return_mask": [True],
+                    "return_neutered": False,
+                    "part_events": ["x", "y"],
+                    "delivered": [["ii.xor:GOAL", 2], ["ii.twin:GOAL", 2]],
+                }
+            )
+        a, b, q = _three(brain)
+        with pytest.raises(old.PosedRefused):
+            old.PosedActor.restore(q.state_dict(), brain._g9_birth_records(), brain._reservoir_of)
+
+
+def test_delivered_rows_are_the_only_rows_r_stdp_pairs_on_a_composite_teach():
+    """The learnability path (r1 section 7): on a composite teach whose delivered pair fires the
+    unit (every keyed row planted at 0.8), eligibility is non-zero on exactly the two delivered rows,
+    and no row outside them changes weight."""
+    with _private_brain() as (brain, _):
+        a, b, q = _three(brain, w_target=0.8, w_other=0.8)
+        (ea, ans_a), (eb, ans_b) = _part_events(brain, a, b)
+        before = list(q.port.weights)
+        brain.learn_part_d_episode(Q, _episode(), part_events=[ea, eb], **_masks(q))
+        q = brain._g9_actors[Q]
+        hit = {
+            k
+            for k, r in enumerate(q.port.rows)
+            if r["source"] in (f"{PARTS[0]}:{ans_a}", f"{PARTS[1]}:{ans_b}")
+        }
+        assert len(hit) == 2
+        assert {k for k, v in q.port.eligibility.items.items() if v != 0.0} == hit
+        assert all(q.port.weights[k] == before[k] for k in range(len(before)) if k not in hit)

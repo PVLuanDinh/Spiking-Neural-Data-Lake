@@ -491,8 +491,30 @@ class GrownReturnPort:
             )
         return by_id
 
-    def context(self, units, start, *, neutered=False):
-        """Relative arrivals feed the SAME grown-code PSP/latency functions."""
+    def _delivered_rows(self, delivered):
+        """G10 alpha route (DESIGN g10-composition-alpha-route-DESIGN-1206.md r1 section 1): each
+        delivered (source, offset) names a source this port knows and a positive int offset RELATIVE
+        to the event start. Returns [(row index, offset)] for every row of a delivered source."""
+        _return_need(
+            type(delivered) in (list, tuple)
+            and all(
+                type(d) in (list, tuple)
+                and len(d) == 2
+                and d[0] in self.factory["sources"]
+                and type(d[1]) is int
+                and d[1] >= 1
+                for d in delivered
+            )
+            and len({d[0] for d in delivered}) == len(delivered),
+            "delivered packets: known distinct sources at positive int relative offsets",
+        )
+        offset = {d[0]: d[1] for d in delivered}
+        return [(k, offset[r["source"]]) for k, r in enumerate(self.rows) if r["source"] in offset]
+
+    def context(self, units, start, *, neutered=False, delivered=()):
+        """Relative arrivals feed the SAME grown-code PSP/latency functions. `delivered` (alpha
+        route): buffered packets of this event, added at their relative offset exactly (never as
+        start + offset, which rounds at large clocks), whatever `neutered` says about the queue."""
         by_id = self.validate_population(units)
         _return_need(
             type(start) is float and math.isfinite(start) and start >= self.clock,
@@ -504,6 +526,10 @@ class GrownReturnPort:
                 row = self.rows[row_index]
                 if by_id[row["target"]].active:
                     result[row["target"]].append((arrival - start, self.weights[row_index]))
+        for row_index, offset in self._delivered_rows(delivered):
+            row = self.rows[row_index]
+            if by_id[row["target"]].active:
+                result[row["target"]].append((float(offset), self.weights[row_index]))
         return result
 
     def apply(
@@ -519,6 +545,7 @@ class GrownReturnPort:
         learn,
         eligible,
         neutered=False,
+        delivered=(),
     ):
         """Called ONLY by the actual owner after one common R2 row admission.
 
@@ -584,6 +611,8 @@ class GrownReturnPort:
         try:
             rule = self.factory["rule"]
             decay_eligibility(self.eligibility, start - self.clock, rule["tau_e"])
+            for k, offset in self._delivered_rows(delivered):  # alpha route: pre before this
+                self.pre[k] = start + offset  # event's post, so a later crossing pairs causally
             source, spike = packet
             for k, row in enumerate(self.rows):
                 t = target_latencies[row["target"]]

@@ -172,3 +172,37 @@ All four answered by A+B 20:56Z: Q1 L1; Q2 (2,2); Q3 corrected in section 3 (abs
 - Item 8, scale: the cost per composite read is O(sum of the parts' cold held reads), recursive for nested composites.
   Keyed rows number parts x labels x targets per composite. Bare rows outside composites stay under the owed line
   fe7020af.
+
+## 11. Build, piece 1 (2026-12-06, A+B 20:57Z: route + learnability intents confirmed for build)
+
+Cloud scratch only. No live path, and no composite row written to any live home (that is Luan's call, r1 cond. 3).
+- `grown_code.GrownReturnPort`: `context(..., delivered=())` adds each delivered packet as `(float(offset), w)` on
+  every row of its source, relative, exact; `apply(..., delivered=())` sets those rows' `pre = start + offset`
+  before this event's post, so a crossing pairs causally (R-STDP on the delivered rows only). Code-pin lines
+  69-85 unchanged.
+- `posed_problem`: `COMPOSITE_SCHEMA`, `COMPOSITE_OFFSETS = (2, 2)`, `COMPOSITE_WINDOW = 12`, `composite_sources`.
+  The bind factory takes an optional `composite = {parts, offsets}`. The offsets must equal the pin, the parts must
+  be two distinct other registered problems, every unit must have window 12, and the actor may not join a shared
+  population (r1 build scope). `source_signs` covers the own labels plus every keyed `part:label`. A composite
+  pose carries `part_events` + `delivered` together; `validate_effect` requires exactly one packet per part, keyed,
+  at the pinned offset, and refuses `delivered` on a non-composite actor. `read_held(parts=)` delivers the parts'
+  answers. `posed_keys` refuses composite actors (Q4). The carrier schema is `g9.posed.actor.composite.v1`.
+- `Brain`: `_g9_composite_fill` (live door only; trial and bracket refused) builds `delivered` from
+  `_g9_answers` (the answers the parts SELECTED, recorded live after `apply` and on replay after `_effect`; the
+  last 4,096 events are kept). A caller-supplied `delivered` is refused. `compose_held_read` = the parts' cold held
+  reads delivered into Q's cold held read. `learn_part_d_episode` / `read_part_d_episode` take `part_events=`.
+- Reds: `tests/test_g10_alpha_route.py` (22): R-OFFSET-EXACT (clock 2^60), R-SHIFT (all 9 shifts), R-CODE-PINS,
+  refused packets, R-PART-MISSING, R-NO-EXPECTED-LABEL (planted readout answer ARM + static), R-DELIVERY-REPLAY
+  (static + planted answer book), the H amendment (planted carry does not reach a judged composite read; port left
+  as found), the composite held read, the gate-10 refusal, non-composite schema unchanged, composite carrier
+  round trip, R-COMPOSITE-DOOR (1404bca4 refuses the bind by factory fields, the pose by pose fields, the carrier
+  by schema), R-STDP pairs only the delivered rows. Regression: 173 posed/port/band tests and 29 pool-marked port
+  goldens pass.
+- Disclosed limits of piece 1:
+  - R-COMPOSITE-DOOR: the older build refuses a carrier by its schema string, not by an exact field check. Older
+    builds cannot be changed; the exact field-set door holds for the bind row and the pose rows.
+  - A composite event may name only part events whose answers this process saw, live or replayed after the last
+    checkpoint, within the last 4,096. Otherwise it is refused (COMPOSITE_PART_MISSING), never guessed.
+  - OWED piece 2 before any composite retention claim: R-PART-CHANGE. The solved composite's held digest includes
+    the parts' held digests, and a part retire, re-pose or refused trial triggers a composite held check.
+  - R-RESTORE-OLD is covered by the unchanged suites above. It is not a separate byte test.

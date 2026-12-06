@@ -775,7 +775,7 @@ def posed_source(value):
         f = value["factory"]
         need(
             type(f) is dict
-            and set(f) - {"engine_binding", "out_band"}
+            and set(f) - {"engine_binding", "out_band", "composite"}
             == {
                 "problem_id",
                 "labels",
@@ -859,9 +859,23 @@ def posed_source(value):
             and f["t_post_g"] > max((u["window"] for u in f["units"]), default=0),
             "source-bound grown read time",
         )
+        comp = f.get("composite")
+        need(
+            comp is None
+            or type(comp) is dict
+            and set(comp) == {"parts", "offsets"}
+            and type(comp["parts"]) is list
+            and len(comp["parts"]) == 2
+            and all(type(q) is str and q for q in comp["parts"])
+            and len(set(comp["parts"])) == 2
+            and f["problem_id"] not in comp["parts"]
+            and comp["offsets"] == list(COMPOSITE_OFFSETS),
+            "composite: two distinct other parts at the pinned offsets (alpha route r1 scope)",
+        )
+        keyed = () if comp is None else composite_sources(comp["parts"], _IXN_INTENTS)
         need(
             type(f["source_signs"]) is dict
-            and set(f["source_signs"]) == set(_IXN_INTENTS)
+            and set(f["source_signs"]) == set(_IXN_INTENTS) | set(keyed)
             and all(type(v) is int and v in (-1, 1) for v in f["source_signs"].values()),
             "explicit readout source-sign projection contract",
         )
@@ -874,13 +888,30 @@ def posed_source(value):
         # `read_v: 2` = a COLD judged read (RETURN-EPISODE-BOUNDARY, H, A+B 2026-12-06): it starts
         # from an empty-arrival port and leaves the port as it found it. A read without it is the
         # pre-H read and replays with the carried semantics it was journaled under.
+        # alpha route: `part_events` (the part events whose answers feed this composite event) and
+        # `delivered` (the door's fill from those answers) travel together, or not at all
+        composite = {"part_events", "delivered"} <= set(value)
+        base = set(value) - ({"part_events", "delivered"} if composite else set())
         need(
-            set(value) == pose
+            base == pose
             or op == "read"
-            and set(value) == pose | {"read_v"}
+            and base == pose | {"read_v"}
             and type(value["read_v"]) is int
             and value["read_v"] == 2,
             "pose fields",
+        )
+        need(
+            not composite
+            or type(value["part_events"]) is list
+            and len(value["part_events"]) == 2
+            and all(type(e) is str and e for e in value["part_events"])
+            and type(value["delivered"]) is list
+            and len(value["delivered"]) == 2
+            and all(
+                type(d) is list and len(d) == 2 and type(d[0]) is str and type(d[1]) is int
+                for d in value["delivered"]
+            ),
+            "composite pose: two part events and two delivered (source, offset) packets",
         )
         turns = value["turns"]
         need(
@@ -1031,6 +1062,22 @@ def units_from_rows(rows, label_count):
 
 #: an actor carrier on a shared population (step 2d-i P1): its segment and its episode view only
 SHARED_ACTOR_SCHEMA = "g9.posed.actor.shared.v1"
+
+# ---- G10 rung C alpha route (DESIGN g10-composition-alpha-route-DESIGN-1206.md r1, A+B confirmed
+# 1404bca4 for build): a composite actor Q reads the answers its parts gave, delivered at pinned
+# offsets inside its target units' window. Scope (r1 section 10): 2 parts, AND of one shared target
+# label, window 12. Opt-in by the factory's `composite` field; every other actor is unchanged.
+#: a composite actor's carrier schema; an older build refuses it (and its bind) by exact field set
+COMPOSITE_SCHEMA = "g9.posed.actor.composite.v1"
+#: the pinned delivery offsets (a_A, a_B) (r1 section 2, A+B Q2), relative to the event start
+COMPOSITE_OFFSETS = (2, 2)
+#: the window the offsets were gated for (alpha gate, PR 28 ae85d6a8); any other re-runs the gate
+COMPOSITE_WINDOW = 12
+
+
+def composite_sources(parts, labels):
+    """The keyed return sources of a composite actor, `part:label`, in part then label order."""
+    return tuple(f"{p}:{label}" for p in parts for label in labels)
 
 
 class GrownPopulation:
@@ -1313,13 +1360,21 @@ class PosedActor:
             self.port = GrownReturnPort(
                 self.units,
                 born,
-                self.reader.labels,
+                self.reader.labels + self.composite_keys(),
                 factory["source_signs"],
                 factory["attachments"],
                 rule,
             )
         else:
             _need(not factory["attachments"], "empty pre-growth segment cannot have return targets")
+        if "composite" in factory:  # alpha route r1: scope pins, before the actor exists
+            _need(
+                self.port is not None
+                and all(q in tp.PROBLEMS for q in factory["composite"]["parts"])
+                and all(u.window == COMPOSITE_WINDOW for u in self.units),
+                "composite: registered parts and target units of the gated window (12)",
+            )
+            _need(population is None, "composite: no shared-population join (alpha route r1)")
         self.population.learned = None if self.port is None else self.port._learned
         if population is not None:
             self._join(population, attach)
@@ -1330,6 +1385,11 @@ class PosedActor:
         self.last_held_afferents = None  # gate 10: digest of the last held read's afferents
         self.reads = self.teaches = 0
 
+    def composite_keys(self):
+        """The keyed return sources (`part:label`) of a composite actor; () for every other."""
+        comp = self.factory.get("composite")
+        return () if comp is None else composite_sources(comp["parts"], self.reader.labels)
+
     def posed_keys(self, episodes):
         """Gate 10 (design gate10-posed-certificate-DESIGN-1206.md r1, sections 2-4): the code the posed
         read actually uses, for each episode (a list of [text, role, target] turns): the reader
@@ -1339,6 +1399,10 @@ class PosedActor:
         its port changes. Returns {"keys", "turns", "digests"}; the digests name every input of the key
         (r1 point 2 + the reader's encoding, A+B 02:16Z), so any change reads STALE."""
         _need(self.reader.reread_owed is None, "GATE10_REFUSED: a structure resume is outstanding")
+        _need(
+            "composite" not in self.factory,
+            "GATE10_REFUSED: composite actor, no composite gate-10 key (alpha route r1, A+B Q4)",
+        )
         learner = self.reader.learner
         from snn_data_lake.readout.interaction_learning import SpikingInteractionLearner
 
@@ -1551,6 +1615,17 @@ class PosedActor:
             and len(value["return_mask"]) == (0 if self.port is None else len(self.port.rows)),
             "complete actual readout and return circuit masks",
         )
+        comp = self.factory.get("composite")
+        if comp is None:
+            _need("delivered" not in value, "delivered packets on a non-composite actor")
+        else:  # alpha route r1: one packet per part, keyed to it, at its pinned offset
+            _need(
+                "delivered" in value
+                and [d[0].rpartition(":")[0] for d in value["delivered"]] == comp["parts"]
+                and all(d[0].rpartition(":")[2] in self.reader.labels for d in value["delivered"])
+                and [d[1] for d in value["delivered"]] == comp["offsets"],
+                "COMPOSITE_PART_MISSING: one delivered answer per part, keyed, at the pinned offset",
+            )
         if value["op"] == "teach":
             label = (
                 value["shifted_label"]
@@ -1642,10 +1717,13 @@ class PosedActor:
         # its episode's FIRST turn, so no event continues another event's carriers.
         pool.count = 0
         tau = self.reader.learner.tau
+        delivered = value.get("delivered", ())  # alpha route: the door's recorded fill
         afferents = (
             {}
             if self.port is None
-            else self.port.context(self.units, self.clock, neutered=value["return_neutered"])
+            else self.port.context(
+                self.units, self.clock, neutered=value["return_neutered"], delivered=delivered
+            )
         )
         features, ranks, crossing = self._turn_features(pool, value["turns"], tau, afferents)
         learner = self.reader.learner
@@ -1719,6 +1797,7 @@ class PosedActor:
                 if self.population.frozen
                 else tuple(value["return_mask"]),
                 neutered=value["return_neutered"],
+                delivered=delivered,
             )
         self.clock, self.last_event_id = end, event_id
         return answer
@@ -1793,12 +1872,14 @@ class PosedActor:
         )
         return hashlib.sha256(blob.encode()).hexdigest()
 
-    def read_held(self, turns, *, pool=None, left_units=(), return_neutered=False):
+    def read_held(self, turns, *, pool=None, left_units=(), return_neutered=False, parts=None):
         """R4's read: this actor's answer to one label-free episode with learning OFF, on a
         reset fork of `pool` (a staged copy, e.g. one with a leave applied) or of THE reservoir.
         No event, no journal row; every carrier it touched is rolled back. `left_units` names
         the units the copy has left: the read is taken as if each were already marked left
-        (the leave wrapper judges BEFORE it commits mark_left), and the marks roll back too."""
+        (the leave wrapper judges BEFORE it commits mark_left), and the marks roll back too.
+        `parts` (alpha route r1 section 4, a composite actor only): the parts' own cold held
+        answers, in part order, delivered at the pinned offsets; required on a composite actor."""
         snap = self.snapshot()
         afferents = None
         try:
@@ -1826,6 +1907,14 @@ class PosedActor:
                 "return_neutered": return_neutered,
                 "read_v": 2,
             }
+            comp = self.factory.get("composite")
+            _need((comp is None) == (parts is None), "composite held read needs the parts' answers")
+            if comp is not None:
+                value["part_events"] = [f"held:{q}" for q in comp["parts"]]
+                value["delivered"] = [
+                    [f"{q}:{a}", o]
+                    for q, a, o in zip(comp["parts"], parts, comp["offsets"], strict=True)
+                ]
             return self._effect(value, event_id=f"held-read after {self.last_event_id}")
         finally:
             self.rollback(snap)
@@ -1837,6 +1926,8 @@ class PosedActor:
             port = self.port.episode_state()
         else:
             schema, units, feed = "g9.posed.actor.v1", self.units, copy.deepcopy(self.feed)
+            if "composite" in self.factory:  # alpha route r1: its own schema (one-way door)
+                schema = COMPOSITE_SCHEMA
             port = None if self.port is None else self.port.state_dict()
         return {
             "schema": schema,
@@ -2021,7 +2112,13 @@ class PosedActor:
                 "teaches",
             }
             and saved["schema"]
-            == ("g9.posed.actor.v1" if population is None else SHARED_ACTOR_SCHEMA),
+            == (
+                SHARED_ACTOR_SCHEMA
+                if population is not None
+                else COMPOSITE_SCHEMA
+                if type(saved.get("factory")) is dict and "composite" in saved["factory"]
+                else "g9.posed.actor.v1"
+            ),
             "complete actor carrier",
         )
         if population is None:
