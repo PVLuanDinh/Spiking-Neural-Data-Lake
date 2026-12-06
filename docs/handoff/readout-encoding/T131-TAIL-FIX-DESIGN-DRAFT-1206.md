@@ -303,3 +303,19 @@ C withdrew sleep. The oracle task-end Fa (unbounded store) stays the upper bound
   dated line and a fresh block (forking tally block 4).
 - **Cost (D):** wall time per seed reported beside E0's (one trigger replays up to 64 items per 64 taught presentations,
   up to double the teaching ticks).
+
+**d0-5 build and seeds (2026-12-06 ~18:35Z; nothing run on the block).** Build: `Fk` in t131-tail-fix/tail_fix.py.txt
+(arms FkK64 judged; FkK16, FkK256, Fk1st, FkS report). Rows carry `store` (per label: slots and phase counts),
+`triggers` ([taught count, store size, per-label slots] at each trigger) and `wall_s`. Run with `T131_TWIN=same`
+(d0-4 twin) and `T131_HELDOUT=1` (200 held-out A-form items on texts 600-799; ladder and three-task cells read them
+before and after the later task). Older modes are unchanged (checked: F2 dose75 on seed 7300 gives identical values;
+only the new fields are added). **Seeds:** SEEDS.md line for 50070-50089 (20), DEV, exposed, PENDING-REVIEW, owner this
+thread; board sha256 6ce6c5f7ba3c6a1c110c2c92604be65af2331eaaef008a18d0db84f3ace46bde. Cells: every d0-2 cell for
+FkK64; the report arms on ladder, dose 0.75 and three (the cells where the arms can differ). Wall time beside E0 comes
+from E0 ladder rows on the same seeds. Calibration E0 rows are included.
+**Disclosed smoke (seed 7300 only, outside every block):**
+- FkK64 ladder (new twin): plain drop 0.0, held-out A 1.0 to 1.0. Twin: B learned (0.948), A drop 0.945, so the teeth
+  can read. Store after B: label A held 9 A-phase and 7 B-phase items, and label B held 7 and 9. That matches the
+  expected about 8 of 16. 375 triggers.
+- **FkK64 three-task: C learned (1.0), but A and B fall to 0.09 and 0.095, and held-out A falls from 1.0 to 0.01.**
+  On one seed, 16 replayed samples per label do not hold A and B while task C is memorised on shared lines.
