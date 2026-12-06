@@ -6065,7 +6065,12 @@ class Brain:
         """The chat context of `actor`: the segment exactly as today. With the multi-problem port
         on, chat deposits onto port units are OFF (R-CHAT-OFF, design r2 item 5): the published
         output mask is all False (chat_grown_deposit honours it per unit and label); units,
-        afferents and t_post_g, and so the chat drives, are unchanged."""
+        afferents and t_post_g, and so the chat drives, are unchanged.
+        A composite actor is NOT published (PUBLISH_COMPOSITE_REFUSED, A+B 2026-12-06 23:26Z): the
+        chat context is cleared instead, so the chat deposit never writes a composite's out (one out
+        source; lifting this needs its own design row)."""
+        if "composite" in actor.factory:
+            return None
         context = actor_context(actor)
         if self._g9_port_mode:
             context["out_eligible"] = [[False] * len(m) for m in context["out_eligible"]]

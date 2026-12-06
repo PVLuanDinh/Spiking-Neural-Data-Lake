@@ -556,3 +556,43 @@ finally:
         assert got["fault"] is None
         assert got["stats"] == st["out_stats"] and got["table"] == st["out_table"]
         assert got["q"] == want
+
+
+# ---- folds (A+B 23:26Z) ----
+def test_r_publish_composite_refused_the_chat_context_is_cleared_after_a_composite_event():
+    from types import SimpleNamespace
+
+    from test_g10_alpha_route import _read_episode
+
+    with _private_brain() as (brain, _):
+        a, b, q = _three_marked(brain, "1a", w_target=0.8)
+        _gg(a, b)
+        brain.read_part_d_episode("ii.xor", _read_episode(), **_masks(a))
+        assert brain.brain._ixn._g9_context["problem_id"] == "ii.xor"  # a plain part publishes
+        brain.read_part_d_episode(Q, _read_episode(), part_turns=[_read_episode()] * 2, **_masks(q))
+        assert brain.brain._ixn._g9_context is None  # the composite is never published
+        with pytest.raises(PosedRefused, match="PUBLISH_COMPOSITE_REFUSED"):
+            posed_problem.actor_context(q)
+        stub = SimpleNamespace(_g9_context={"problem_id": Q})  # planted: a context naming Q
+        with pytest.raises(PosedRefused, match="PUBLISH_COMPOSITE_REFUSED"):
+            posed_problem.sync_actor_context(stub, brain._g9_actors)
+
+
+def test_r_out_table_the_posed_read_and_the_role_read_the_actors_out_never_the_factory(monkeypatch):
+    """(A) Plant the factory's bind-time units with a GREET vote and the actor's learned out with a
+    GOAL vote: the out_v1 read and row (b)'s role both follow the learned out."""
+    from test_g10_alpha_route import _read_episode
+
+    with _private_brain() as (brain, _):
+        a, b, q = _three_marked(brain, "1a", w_target=0.8)
+        labels = _labels(brain)
+        rows = q.factory["units"]
+        rows[0] = {**rows[0], "out": _vec(labels, GREET=1e6)}  # planted bind-time vote
+        _plant_out(q, _vec(labels, GOAL=1e6))  # the learned out (the carrier's out_table)
+        assert q.state_dict()["out_table"][0][labels.index("GOAL")] == 1e6
+        _gg(a, b)
+        got = brain.read_part_d_episode(
+            Q, _read_episode(), part_turns=[_read_episode()] * 2, **_masks(q)
+        )
+        assert got == "GOAL"
+        assert _goal_credit(q)["units"][40][0] is True

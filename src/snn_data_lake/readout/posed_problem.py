@@ -2556,6 +2556,10 @@ class PosedActor:
 
 def actor_context(actor):
     """Primitive learned carrier shared with the ACTUAL 52-input Brain chat learner."""
+    _need(
+        "composite" not in actor.factory,
+        "PUBLISH_COMPOSITE_REFUSED: no chat context of a composite",
+    )
     seg = actor.segment_units()  # the operated actor's SEGMENT (port step 2d-i P4; = all, flag off)
     aff = (
         {}
@@ -2584,6 +2588,11 @@ def sync_actor_context(ixn, actors):
     pid = context["problem_id"]
     _need(pid in actors, "live context lacks its real owner actor")
     actor = actors[pid]
+    # backstop (A+B 23:26Z): the chat deposit's write-back never lands on a composite / out_v1 actor
+    _need(
+        "composite" not in actor.factory and actor.factory.get("answer") != COMPOSITE_ANSWER,
+        "PUBLISH_COMPOSITE_REFUSED: the chat deposit never writes a composite actor's out",
+    )
     updated = units_from_rows(context["units"], len(ixn.responses))
     seg = actor.segment_units()
     _need(
