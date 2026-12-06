@@ -325,7 +325,10 @@ partner contexts the fit never saw:
 - No pair is re-fitted or swapped after the held-out read.
 - D2's per-unit fire and silent counts are report-only. The decision per pair is the union certificate.
 
-## Dated amendment 2 DRAFT r0 (2026-12-06 ~20:20Z): form (c) two-read, text only, nothing built or run
+## Dated amendment 2 DRAFT r1 (2026-12-06 ~20:25Z): form (c) two-read, text only, nothing built or run
+
+r1 = r0 (PR 28 2a38b03e) plus A+B round 1 (20:18Z, CONFIRM WITH CHANGES), folded as C-7 to C-16 below; where
+r1 and r0 differ, r1 governs. NO BUILD until G3 answers C-15.
 
 Follows the signed DELTA result (ITEM FORM REFUSED, PR 28 4b63ddb3) and A+B's 20:00Z/20:09Z rulings. Label, the
 only one this form may earn: **"COMBINES EARLIER ANSWERS (parts presented separately)"**. The harness supplies the
@@ -378,3 +381,49 @@ label above and that PARTIAL drops one part's EVENT.
 3. Packet source on a wrong-but-firing read: the packet is whatever the readout selected, so the parts' accuracy
    bounds Q's. Report the parts' read accuracy beside every Q result.
 4. Gate 10 (posed certificate, `diagnose_posed`) must read the arrival keys. Not checked yet.
+
+**r1 folds (A+B 20:18Z).**
+
+**C-7. One judged read unit (A).** Events 1-3 are ONE judged unit with its own read version (read_v 3, owed):
+cold-clear (the r2 judged cold read) at the episode start only, NO clear between events, restore after event 3.
+A cold read per event (read_v 2) would wipe the packets before event 3. Reds: a planted part answer packet at event
+1 arrives at event 3; a cold clear inserted between events 2 and 3 delivers nothing (Q falls to the cue-only read).
+
+**C-8. Parts read as held (B, HIGH).** Return rows may target ONLY Q's own grown units, never a unit in a solved
+part's freeze set or read path. Red: the event 1 and event 2 answers and fire sets are byte-equal to each part's
+cold held read, in both event orders.
+
+**C-9. Answer-following red (B, HIGH).** Keep the item texts; flip only the parts' SELECTED labels (the packets'
+sources). Pre-written: Q must answer the rule's value on the flipped answers (for AND, the AND of the flips). If Q
+still answers the true value, the label falls back to "REUSES EARLIER GROWN UNITS". (This sits beside C-4's
+scrambled-rows red; both must pass.)
+
+**C-10. Oracle control (A).** Inject the TRUE part answers as packets (no part read). Q accuracy under the oracle is
+reported beside every result.
+
+**C-11. Precondition (B).** A Q item counts only if both part reads match their held answers; otherwise that item
+is an instrument fault. Reported: the end-to-end score and the conditional score (items with both parts right).
+Any part miss is a finding, reported by part and item.
+
+**C-12. Leak check in the learner (B).** With the return cut (`neutered=True`), the frozen drive into Q's units at
+event 3 is byte-identical across all Q items (the cue carries nothing). Any difference refuses the run.
+
+**C-13. Order-free by proof (A+B union).** The event clock, the gap between events and the return delays are pinned
+before data (values written into the build's criteria, never tuned after). Proof 2 must read SEPARABLE in band on
+the item set holding BOTH orders of every Q item under the same label (B). Proof 5's planted in-band witness must
+read AND in both orders (A). No in-band witness under the pinned timing = the form is REFUSED for this family,
+never a tuning knob. (C-4's order red stays as the learner-side check.)
+
+**C-14. Retention (A, B).** Parts are held under the posed fork on every Q trial (r2 red 9), and chat deposits stay
+masked off the parts. The mechanism that covers this path is named in the build's criteria (expected: the posed
+fork's held digest per earlier problem plus `_g9_neuron_mask` on the parts' label rows; to be verified in code, not
+assumed). Return plasticity changes only rows into Q's targets (C-8). The zero-loss check covers every earlier
+problem's held digest, not only the parts'.
+
+**C-15. Growth path and gate 10 (A; B load-bearing).** Two facts asked of G3 (via the coordinator): (i) does the
+grower's candidate draw see arrival keys (return afferents) when it proposes Q's units; (ii) does
+`diagnose_posed` read arrival keys. If either is no, the BUILD IS BLOCKED (C2's grow-only-if-needed cannot be
+tested on this form); it is not left as a report-only gap.
+
+**C-16. Lows (B).** Proof 6: the sham parts' answers are independent of Q's label on the item set, so it reads "not
+SEPARABLE" (CAPACITY or DATA), stated per id. Return fan-in (sources per Q target) is pinned per actor before data.
