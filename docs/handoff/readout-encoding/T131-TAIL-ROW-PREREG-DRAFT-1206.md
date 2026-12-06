@@ -127,3 +127,10 @@ bar cannot see this. P4b asks about what is lost, so the row bounds the tail dir
 PENDING-REVIEW, owner PR 46 @74c9d9ad; board sha256 f185a8db... The first 120 (49568-49687) also run the 65,536 report
 rung. No seed in this range is read before: the part A result, the candidate line, the 65,536 timing check, and the
 runner's `tail` mode with its own pin and C and D's build review.
+
+**Dated line, 2026-12-06 ~12:50Z (65,536 timing check, spent seeds 49143 and 49149).** Runner pin 4de81a48, mode
+`tailtime` (65,536 rung only, E.S1 plain + twin), peak via /tmp/peak.py (getrusage of children; no /usr/bin/time in the
+cloud). Both ran at once, beside two dev control processes (4 busy cores of 4). Per seed: features 31 s, cells
+1,884-1,892 s, wall 1,915-1,924 s (about 32 min), peak RSS 2,683 MB, exit 0. PROCS: 3 for big seeds (about 8 GB of
+15 GB); at 3 processes the 120 big seeds add about 40 x 32 min = about 21 h to part B's small rungs. Part B stays held
+(C and D's choice (ii), 12:09Z); this line only sets PROCS when it runs.
