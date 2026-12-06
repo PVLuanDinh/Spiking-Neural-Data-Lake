@@ -264,3 +264,27 @@ sha256 19f666de7eef3869bde8450d1d0c7d3e4d97992a93065dad7e61b6dbbb0a1b27. Nothing
 **Disclosed smoke before this line** (seed 7300, outside every block): E0 on the new twin: B learned (0.934 balanced),
 A drop 0.90; Fa `ladderho`: held-out A accuracy 1.0 before B and 0.465 after B on the old twin (taught A kept at 1.0).
 On one seed, this reads as memorised items rather than a kept rule.
+
+## Dated line d0-5 (2026-12-06 ~18:30Z; live replay trigger for the read after 50050-50069, per C and D's 18:03Z settlement as relayed; nothing built or run yet)
+
+C withdrew sleep. The oracle task-end Fa (unbounded store) stays the upper bound only.
+
+- **Judged arm `FkK64`: teach-event count.** F2's rule plus a bounded, label-balanced store and a replay every K = 64
+  taught presentations (K = the learner's existing buffer cap, D's value; C's 200 recorded as losing, because it lines up
+  with the task length). Store: k = 16 items per seen label, kept by reservoir sampling within each label with its own
+  `random.Random(seed + 60)` (so the teaching order rng is not perturbed); store size is O(k x labels seen), here at most
+  64 items for 4 labels. At each trigger every stored item is replayed once, in an order drawn from the same store rng,
+  through the learner's own deposit path. k = 16 is the author's single value (proposed here; C and D may change it
+  before the read).
+- **Sensitivity arms, report-only (C):** K/4 = 16 (`FkK16`) and 4K = 256 (`FkK256`), same store.
+- **Second report arm (C):** first-seen-label trigger (`Fk1st`): the same store, replayed once each time a label is
+  taught for the first time.
+- **Report-only arm (D):** fixture sleep cadence (`FkS`): the same store replayed every 1,000 taught presentations, a
+  fixture choice standing in for a sleep period. Dev evidence only; it does not reopen Owner1039. The question goes to
+  Luan only if the adopted candidate needs sleep.
+- **Cells and bars:** every d0-2 cell with the d0-4 twin and teeth rule; the bars of d0-2 for the judged arm only.
+- **Held-out beside the bars (both reviewers):** every ladder and three-task row also reports accuracy on 200 held-out
+  A-form items (never taught or replayed) before and after the later task.
+- **Wording rule:** no text may say Fa or Fk "keeps what it learned" without "taught items". If the held-out read
+  confirms the smoke, the sentence is "keeps the taught items it has seen, not the rule".
+- **Seeds:** a fresh 20-seed dev block, to be claimed by the coordinator; never 50050-50069 or any earlier block.

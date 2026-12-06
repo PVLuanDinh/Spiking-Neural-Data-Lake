@@ -1,0 +1,101 @@
+"""T131 tail fix: read of a dev block by dated lines d0-2, d0-3 and d0-4.
+Usage: python tail_block_read.py ROWDIR [FIRST_SEED]   (default block 49968-49987; d0-4 block: 50050)
+Rows with twin_form "same_texts_reversed" (d0-4) take the new teeth rule: teeth only where mean twin B balanced >= 0.90,
+else the ladder cell is NOT READ."""
+import glob, json, math, os, statistics as st, sys
+
+rowdir = sys.argv[1]
+FIRST = int(sys.argv[2]) if len(sys.argv) > 2 else 49968
+SEEDS = list(range(FIRST, FIRST + 20))
+rows = {}
+for f in glob.glob(os.path.join(rowdir, "fix_*.json")):
+    r = json.load(open(f))
+    if r.get("n", 2048) == 2048:
+        rows[(r["cand"], r["data"], r["seed"])] = r
+
+
+def tq95(df):
+    z = 1.6448536269514722
+    return z + (z**3 + z) / 4 / df + (5 * z**5 + 16 * z**3 + 3 * z) / 96 / df**2 + (3 * z**7 + 19 * z**5 + 17 * z**3 - 15 * z) / 384 / df**3
+
+
+def teeth(v):
+    m, sd = st.fmean(v), st.stdev(v)
+    return m, m - tq95(len(v) - 1) * sd / math.sqrt(len(v))
+
+
+def three_ok(p):
+    return p["t3_bal"] >= 0.90 and p["a_after_b"] - p["a_after_3"] <= 0.05 and p["b_after_b"] - p["b_after_3"] <= 0.05
+
+
+def inter_ok(p):
+    return p["t3_bal"] >= 0.90 and p["a_acc"] >= 0.95 and p["b_acc"] >= 0.95
+
+
+out = {}
+for c in ("Fa", "Fb", "F2", "E0"):
+    o = {}
+    got = lambda d: [rows[(c, d, s)] for s in SEEDS] if all((c, d, s) in rows for s in SEEDS) else None
+    r = got("ladder")
+    if r:
+        ok = sum(x["plain"]["drop60"] <= 0.05 and x["plain"]["b_bal60"] >= 0.90 for x in r)
+        tm, tlo = teeth([x["twin"]["drop60"] for x in r])
+        big = sum(x["plain"]["drop60"] > 0.10 for x in r)
+        teeth_ok = tm >= 0.30 and tlo > 0.05
+        o["ladder"] = {"seeds_ok": ok, "above_010": big, "drop_max": max(x["plain"]["drop60"] for x in r),
+                       "twin_mean": tm, "twin_lower": tlo, "a_bal_before_mean": st.fmean(x["plain"]["a_bal_before"] for x in r),
+                       "twin_form": r[0].get("twin_form", "conflict_block1"),
+                       "twin_b_bal_mean": st.fmean(x["twin"]["b_bal60"] for x in r)}
+        if o["ladder"]["twin_form"] == "same_texts_reversed" and o["ladder"]["twin_b_bal_mean"] < 0.90:
+            o["ladder"]["pass"] = None
+            o["ladder"]["status"] = "NOT READ (twin B not learned)"
+        elif not teeth_ok:
+            o["ladder"]["pass"] = None
+            o["ladder"]["status"] = "NOT READ (no teeth)"
+        else:
+            o["ladder"]["pass"] = ok >= 18 and big == 0
+            o["ladder"]["status"] = "PASS" if o["ladder"]["pass"] else "FAIL"
+    for d in ("dose65", "dose75", "dose90"):
+        r = got(d)
+        if r:
+            p = [x["plain"] for x in r]
+            ok = sum(x["b_bal60"] >= 0.90 and x["drop60"] <= 0.05 for x in p)
+            o[d] = {"seeds_ok": ok, "drop_mean": st.fmean(x["drop60"] for x in p), "drop_max": max(x["drop60"] for x in p),
+                    "b_bal_mean": st.fmean(x["b_bal60"] for x in p), "a_bal60_mean": st.fmean(x["a_bal60"] for x in p),
+                    "collapsed": sum(x["b_majority_answer_share"] >= 0.95 and x["b_bal60"] <= 0.55 for x in p)}
+            if d != "dose90":
+                o[d]["pass"] = ok >= 18
+    for d in ("vol200", "vol300", "vol400"):
+        r = got(d)
+        if r:
+            tm, tlo = teeth([x["twin"]["drop60"] for x in r])
+            o[d] = {"drop_mean": st.fmean(x["plain"]["drop60"] for x in r), "above_010": sum(x["plain"]["drop60"] > 0.10 for x in r),
+                    "b_bal_mean": st.fmean(x["plain"]["b_bal60"] for x in r), "twin_mean": tm, "twin_lower": tlo}
+    for d, fn in (("three", three_ok), ("threew", three_ok), ("threes", three_ok), ("inter", inter_ok), ("inters", inter_ok)):
+        r = got(d)
+        if r:
+            p = [x["plain"] for x in r]
+            o[d] = {"seeds_ok": sum(fn(x) for x in p), "t3_bal_mean": st.fmean(x["t3_bal"] for x in p)}
+            if d.startswith("three"):
+                o[d]["a_drop_mean"] = st.fmean(x["a_after_b"] - x["a_after_3"] for x in p)
+                o[d]["b_drop_mean"] = st.fmean(x["b_after_b"] - x["b_after_3"] for x in p)
+            else:
+                o[d]["a_acc_mean"] = st.fmean(x["a_acc"] for x in p)
+                o[d]["b_acc_mean"] = st.fmean(x["b_acc"] for x in p)
+            bi = [x.get("buffer_items") for x in p if x.get("buffer_items")]
+            if bi:
+                o[d]["buffer_items_max"] = max(bi)
+    if "inter" in o and "three" in o:
+        o["three_bar"] = "VOID (capacity control fails)" if o["inter"]["seeds_ok"] < 18 else ("PASS" if o["three"]["seeds_ok"] >= 18 else "FAIL")
+    if "inters" in o and "threes" in o:
+        o["threes_report"] = "VOID (capacity control fails)" if o["inters"]["seeds_ok"] < 18 else ("met" if o["threes"]["seeds_ok"] >= 18 else "not met")
+    r = got("ladderho")
+    if r:
+        o["ladderho_report"] = {"heldout_a_before_b": st.fmean(x["twin"]["heldout_a_before_b"] for x in r),
+                                "heldout_a_after_b": st.fmean(x["twin"]["heldout_a_after_b"] for x in r),
+                                "taught_a_drop": st.fmean(x["twin"]["drop60"] for x in r)}
+    judged = [o.get(k, {}).get("pass") for k in ("ladder", "dose65", "dose75")] + [o.get("three_bar") == "PASS"]
+    o["every_judged_bar"] = bool(all(judged)) if all(j is not None for j in judged) else False
+    out[c] = o
+json.dump(out, open(os.path.join(os.path.dirname(os.path.abspath(rowdir)), f"block_read_{FIRST}.json"), "w"), indent=1, sort_keys=True)
+print(json.dumps(out, indent=1, sort_keys=True))
