@@ -260,3 +260,21 @@ r0 above governs except where these differ.
 - **Free-absent runs** are reported separately and count toward neither side.
 - **SUPPORTED** = free-present and constrained-absent on at least **22 of 42** runs. Otherwise NOT SUPPORTED.
 - Planted reds as r0. Built only after this text; read once.
+
+**Cause F, dated amendment 1 (2026-12-06 ~22:45Z, A+B 22:31Z and 22:42Z): F (a) DELETED under P8; no key-level read is run.**
+A+B first picked (a), a key-level LP on the lift keys (22:31Z). Before building, the builder found its planted red
+unreachable; A+B confirmed the proof (22:42Z). Recorded (A): both reviewers wrote and confirmed F (a) before this was
+seen. Wording (A+B union):
+
+"F at key level: VACUOUS by construction on the run_lift_real certificate. Argmax shift invariance removes the sign
+constraint, and the scale invariance of exact (margin > 0) presence removes the |w| <= 4 cap, separately and
+jointly. This is NOT shown vacuous on the real learner, where the stack cone (own label >= 0, others <= 0) and the
+spiking first-crossing readout break the invariance. The open question is sign + band + cone on the real learner,
+with an absolute margin floor tied to the cap (band_margin form): a (b)-form replay with grown_separator on the
+pinned head, under a new pre-data line with new runs, owed only if a later read needs it."
+
+Proof (builder's, confirmed): with weights per (label, key) and an argmax readout, adding one constant to a key's
+weight for every label leaves every difference w_y - w_c, hence every margin, unchanged; so every free separator
+shifts to E keys >= 0 and I keys <= 0. Silence keys add nothing (each item has one ('f', i, r) per synapse, so a
+constant feature exists and a unit's silence indicator is 1 minus its fire keys). The frozen r1 F text above is
+superseded by this amendment; section 4's "F supported" branch is not reached.
