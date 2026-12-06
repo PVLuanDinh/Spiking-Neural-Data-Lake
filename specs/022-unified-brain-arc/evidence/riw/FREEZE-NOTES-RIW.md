@@ -9,3 +9,7 @@
 - 2026-12-05: frozen seed claim 9599-9699 (9599 dev; 9600-9604 pilot; 9605 the simulation's numpy seed only;
   9610-9699 confirmatory; 9606-9609 unused). SEEDS.md board line 79: "widening (RIW, PR 17) CLAIMED 9599-9699", citing
   FREEZE-RIW eaacd2a4 and prereg sha f0f4cb21; board (80 lines) sha256 f4d8cd34c127f222fe8d5977a586ceebba94a1ece65d46f94aa5aa6be8da6535.
+- 2026-12-06 08:1xZ (reviewer B, via coordinator): TRANSFER GAP. The 64-wide cells feed the pool through the retired
+  random projection (instrument arm only). If the outcome rule picks (64, 2048) and the brain is then widened behind its
+  trained 64-wide encoder, what RIW measured (random 64-wide input) is not what is built (trained 64-wide input); that
+  build owes its own check of the encoder-fed pool before any claim, and the result states the gap.
