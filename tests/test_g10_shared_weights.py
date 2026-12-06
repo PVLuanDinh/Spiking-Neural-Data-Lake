@@ -1351,3 +1351,162 @@ def test_without_a_post_solve_step_answers_at_hold_equal_answers_at_solve():
     st = hook.state
     assert st["answers_at_solve"] and st["hold_changed"] == []
     assert all(r["margin_excess"] < 0 for r in st["reads"] if r["held_items"])
+
+
+# ---- row 3: P-R2 under the grow-when-slow trigger (criteria r3, PR 28 ab59171b) --------------
+
+
+def test_frozen_drive_first_held_margins_equal_their_at_solve_values_exactly_under_combined():
+    """2(b) condition e, pinned as a red before any P-R2 piece: a held item's margin changes by
+    exactly 0.0 after it is held, across every later deposit under `combined`."""
+    hook = sw.held_watch(0)
+    sw.carried_rows(11, 0, "B", "combined", n=5, before_sit=hook, at_solve=hook.at_solve)
+    reads = [r for r in hook.state["reads"] if r["held_items"]]
+    assert reads and all(r["margin_excess"] == -r["save"] for r in reads)
+
+
+def _row3_learner_at(i, arm_setup):
+    """A combined learner at sitting i's start (seed 11, not a run seed), J, then `arm_setup`."""
+    pids = sw.stream_ids("B", 0)[: len(sw.A4_FORMS)]
+    form_of = dict(zip(pids, sw.A4_FORMS, strict=True))
+    seen = {}
+
+    def inner(learner, j, pid, solved):
+        if j == i:
+            sw.part_off_arm(learner, "ei+cons.off", 11)
+            st = hook.state
+            slack = {k: st["held_at"][k] - st["save_at"][k] for k in st["held_at"]}
+            seen.update(learner=learner, pid=pid, solved=list(solved), slack=slack,
+                        held=sw._held_list(learner, solved, form_of), form_of=form_of)  # fmt: skip
+            arm_setup(seen)
+            raise StopIteration
+        return {}
+
+    hook = sw.held_watch(0, inner)
+    sw.carried_rows(11, 0, "B", "combined", n=i + 1, before_sit=hook, at_solve=hook.at_solve)
+    return seen
+
+
+def test_pr2_admission_halves_the_remaining_slack_and_refuses_inactive_units():
+    def setup(seen):
+        before = dict(seen["slack"])
+        seen["report"], seen["budget"] = sw.pr2_admit(
+            seen["learner"], seen["pid"], 11, seen["held"], seen["slack"], hold_outputs=False
+        )
+        seen["before"] = before
+
+    seen = _row3_learner_at(3, setup)
+    report, budget = seen["report"], seen["budget"]
+    assert report["active"] + sum(report["refused"].values()) == sw.EXTRA_K
+    spent = {}
+    for b in budget.values():
+        for h, _phi, _y, allot in b["items"]:
+            spent[h] = spent.get(h, 0.0) + allot
+    for (
+        h,
+        s,
+    ) in (
+        spent.items()
+    ):  # never more than the slack, and each admission at most half of what remained
+        assert s <= seen["before"][h] and seen["slack"][h] > 0
+        assert abs(seen["slack"][h] - (seen["before"][h] - s)) <= 1e-12 * seen["before"][h]
+
+
+def test_pr2_clip_keeps_held_answers_under_a_planted_worst_case_sign_set():
+    """2(b) condition d: every budgeted unit pushed against one held item, both sides (competitor
+    raised, answer lowered); the clip keeps that item's margin above its save margin and answer.
+    """
+    from dataclasses import replace
+
+    from snn_data_lake.readout.posed_problem import unit_rows, units_from_rows
+
+    def setup(seen):
+        learner = seen["learner"]
+        _report, budget = sw.pr2_admit(
+            learner, seen["pid"], 11, seen["held"], seen["slack"], hold_outputs=False
+        )
+        target = next((h for b in budget.values() for h, *_ in b["items"]), None)
+        seen["target"] = target
+        if target is None:
+            return
+        ctx, n = learner._g9_context, len(learner.responses)
+        y = next(y for b in budget.values() for h, _p, y, _a in b["items"] if h == target)
+        bad = []
+        for u in units_from_rows(ctx["units"], n):
+            out = [0.0] * n
+            if u.sign > 0:
+                out[(y + 1) % n] = 50.0  # raise a competitor
+            else:
+                out[y] = -50.0  # lower the answer
+            bad.append(replace(u, out=tuple(out)))
+        ctx["units"] = unit_rows(bad)
+        sw.pr2_clip(learner, budget)
+        p, j = target
+        m, _ = sw._margins_by_item(learner, [(p, seen["form_of"][p])])
+        seen["margin"] = m[target]
+        seen["answer"] = learner.route_text(pg.text(pg.items(p)[j]))
+        seen["truth"] = sw._label(p, pg.items(p)[j], seen["form_of"][p])
+
+    seen = _row3_learner_at(3, setup)
+    assert (
+        seen["target"] is not None
+    )  # some admitted unit fires on a held item (else the red is empty)
+    assert seen["margin"] > 0 and seen["answer"] == seen["truth"]
+
+
+def test_pc_units_each_fire_on_exactly_their_wrong_item():
+    def setup(seen):
+        learner, pid = seen["learner"], seen["pid"]
+        held_texts = [pg.text(it) for p in seen["solved"] for it in pg.items(p)]
+        units, info = sw.pc_units(learner, pid, seen["form_of"][pid], 11, held_texts)
+        seen.update(units=units, info=info, held_texts=held_texts)
+
+    seen = _row3_learner_at(3, setup)
+    units, info, learner = seen["units"], seen["info"], seen["learner"]
+    assert units is not None and info["units"] == info["wrong"] > 0
+    texts = [t for t, _ in sw._problem_texts(seen["pid"], seen["form_of"][seen["pid"]], 11)]
+    for unit, target, _y in units:
+        for t in texts + seen["held_texts"] + [""]:
+            code = list(learner.encode(text_features(t, learner.n_in)))
+            assert (sw.latency(unit, code, learner.tau) is not None) == (t == target)
+
+
+def test_planted_pc1_outputs_make_every_target_right_and_touch_no_held_answer():
+    def setup(seen):
+        learner, pid = seen["learner"], seen["pid"]
+        held_texts = [pg.text(it) for p in seen["solved"] for it in pg.items(p)]
+        units, _ = sw.pc_units(learner, pid, seen["form_of"][pid], 11, held_texts)
+        before = {t: learner.route_text(t) for t in held_texts}
+        seen["installed"] = sw.install_pc(learner, pid, 11, units, planted=True)
+        seen["right"] = all(learner.route_text(t) == learner.responses[y] for _u, t, y in units)
+        seen["held_same"] = before == {t: learner.route_text(t) for t in held_texts}
+
+    seen = _row3_learner_at(3, setup)
+    assert seen["installed"]["installed"] and seen["right"] and seen["held_same"]
+
+
+def test_the_row3_reading_follows_the_criteria():
+    def arm(cost, lost=0, active=3, floor=1.0, installed=True, sham_zero=True):
+        return {"cost": cost, "lost_end": lost, "worst": 0, "hold_changed": [],
+                "margin_floor": floor, "report": {"active": active}, "installed": installed,
+                "units": [{"w_in_moved": False}], "sham_outs_zero": sham_zero}  # fmt: skip
+
+    def row(pos, xcost=40, pc_cost=30, active=3, lost=0):
+        return {"seed": 7, "position": pos, "arms": {
+            "FULL": arm(60), "J": arm(50), "J+X": arm(xcost, lost=lost, active=active),
+            "J+S": arm(50), "J+O": arm(45), "PC1": arm(pc_cost), "PC2": arm(48)}}  # fmt: skip
+
+    carried = {"FULL": {"cost": 60}, "ei+cons.off": {"cost": 50}}
+    cum = [{"seed": 7, "position": p, "carried": carried} for p in range(24)]
+    r = sw.row3_reading([row(p) for p in range(24)], cum)
+    assert r["label"] == sw.STREAM_OWED and r["one_sitting_count_meets_share"]
+    assert r["mechanism"] == "P-R2 under the grow-when-slow trigger"
+    assert sw.row3_reading([row(p, pc_cost=55) for p in range(24)], cum)["label"] == "REFUSED"
+    r = sw.row3_reading([row(p, lost=1 if p == 0 else 0) for p in range(24)], cum)
+    assert r["label"] == "HARMS RETENTION"
+    r = sw.row3_reading([row(p, active=0 if p < 4 else 3) for p in range(24)], cum)
+    assert r["label"] == "COULD NOT ADD USABLE UNITS"
+    r = sw.row3_reading([row(p, xcost=58) for p in range(24)], cum)
+    assert r["label"] == sw.STREAM_OWED and not r["one_sitting_count_meets_share"]
+    bad = [dict(row(0), arms=dict(row(0)["arms"], J=arm(49)))] + [row(p) for p in range(1, 24)]
+    assert sw.row3_reading(bad, cum)["label"] == "REFUSED"

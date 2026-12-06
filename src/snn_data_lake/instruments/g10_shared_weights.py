@@ -22,6 +22,7 @@ touches no lake.
 import copy
 import itertools
 import json
+import math
 import pathlib
 import statistics
 import sys
@@ -1501,7 +1502,7 @@ def nearest_witness(learner, texts, labels):
         probe = cc._detached_copy(learner)
         for li, neuron in enumerate(probe.neurons):
             neuron.w = [float(v) for v in w[li]]
-        out.update(distance=float(res.x[-1]),
+        out.update(distance=float(res.x[-1]), setting=[list(map(float, row)) for row in w],
                    reader_accepts=[probe.route_text(t) for t in texts] == list(labels))  # fmt: skip
     sep = cc._protected_witness(learner, texts, labels, held)
     if sep is not None:
@@ -2094,7 +2095,8 @@ def held_watch(world, inner=None):
     solve compared with answers after the post-solve operations (phase "hold")."""
     pids = stream_ids("B", world)[: len(A4_FORMS)]
     form_of = dict(zip(pids, A4_FORMS, strict=True))
-    state = {"held_at": {}, "reads": [], "log": None, "answers_at_solve": {}, "hold_changed": []}
+    state = {"held_at": {}, "save_at": {}, "reads": [], "log": None, "answers_at_solve": {},
+             "hold_changed": []}  # fmt: skip
 
     def answers(learner, pid):
         return {(pid, j): learner.route_text(pg.text(it)) for j, it in enumerate(pg.items(pid))}
@@ -2103,7 +2105,9 @@ def held_watch(world, inner=None):
         """Held reference values and answers taken at the solve event, before any post-solve operation;
         at "hold" (after them) the answers are compared with those taken at solve."""
         if phase == "solve":
-            state["held_at"].update(_margins_by_item(learner, [(pid, form_of[pid])])[0])
+            margins, scale = _margins_by_item(learner, [(pid, form_of[pid])])
+            state["held_at"].update(margins)
+            state["save_at"].update({k: SAVE_REL * max(scale, 1e-300) for k in margins})
             state["answers_at_solve"].update(answers(learner, pid))
         else:
             now = answers(learner, pid)
@@ -2126,6 +2130,388 @@ def held_watch(world, inner=None):
 
     before.state, before.at_solve = state, at_solve
     return before
+
+
+# ---- row 3 (distance half): P-R2 under the grow-when-slow trigger (criteria g10-row3-distance-half-
+# CRITERIA-2026-12-06.md r3). Extra units, admitted by the instrument: never named growth.
+ROW3_MECHANISM = "P-R2 under the grow-when-slow trigger"
+ROW3_ARMS = ("FULL", "J", "J+X", "J+S", "J+O", "PC1", "PC2")
+ROW3_PIN = 4  # presentations (one pass)
+ROW3_SHARE = 21  # of 24 sittings
+ROW3_ORACLE = 0.5  # J+O: the free lines moved halfway to W2 (report only, an oracle)
+STREAM_OWED = "stream check owed"
+
+
+def _unit_phi(unit, code, tau, t_post_g):
+    t = latency(unit, code, tau)
+    return 0.0 if t is None else math.exp(-(t_post_g - t) / tau)
+
+
+def _held_list(learner, solved, form_of):
+    """[(key, code, answer index)] for every item of every held problem (keys as `_margins_by_item`)."""
+    out = []
+    for p in solved:
+        for j, it in enumerate(pg.items(p)):
+            code = list(learner.encode(text_features(pg.text(it), learner.n_in)))
+            out.append(((p, j), code, learner.responses.index(_label(p, it, form_of[p]))))
+    return out
+
+
+def _harm(unit, phi, y):
+    """The two-sided harm of one unit on one held item: phi x (largest competitor output - answer output),
+    floored at 0. The unit's change to that item's margin is at least minus this."""
+    return phi * max(0.0, max(o for c, o in enumerate(unit.out) if c != y) - unit.out[y])
+
+
+def pr2_clip(learner, budget):
+    """2(b) condition c/d at every deposit: each budgeted unit's whole output vector is scaled by one factor
+    (Dale's sign kept) until every harm is within its allotment. Input weights must be unchanged since
+    admission (phi was read then); a moved w_in is recorded and fails the row's check."""
+    from dataclasses import replace
+
+    from snn_data_lake.readout.posed_problem import unit_rows, units_from_rows
+
+    ctx = learner._g9_context
+    units, new = units_from_rows(ctx["units"], len(learner.responses)), []
+    for u in units:
+        b = budget.get(u.unit_id)
+        if b is not None:
+            if tuple(u.w_in) != b["w_in"]:
+                b["w_in_moved"] = True
+            lam = 1.0
+            for _h, phi, y, allot in b["items"]:
+                harm = _harm(u, phi, y)
+                if harm > allot:
+                    lam = min(lam, allot / harm)
+            if lam < 1.0:
+                u = replace(u, out=tuple(o * lam for o in u.out))
+                b["clips"] += 1
+        new.append(u)
+    ctx["units"] = unit_rows(new)
+
+
+def _admit(learner, arm, pid, units):
+    from snn_data_lake.growth.growth_loop import make_admission
+    from snn_data_lake.growth.placement import DENSITY_FIXTURE_PER_MM2
+
+    admission = make_admission(
+        site=(0.5 / 14, 1.5 / 4), centre_um=(0.0, 0.0),
+        density_per_mm2=DENSITY_FIXTURE_PER_MM2, seed=9000,
+    )  # G7's fixture values, as the extra-units look  # fmt: skip
+    labels, ticket = admission(
+        units, pid, 0, resolve_problem=lambda p: p == pid, known_unit=lambda uid: False
+    )
+    arm.admit(units, labels, ticket)
+    return labels
+
+
+def pr2_admit(learner, pid, seed, held, slack, *, hold_outputs):
+    """One batch of EXTRA_K units from growth_campaign's targeted source, under P-R2: activity check (spikes
+    on at least one of the problem's teach texts), zero-slack refusal, each admission taking at most half of
+    what remains on each held item it fires on (`slack` is updated in place). The clip is installed on the
+    learner's deposit. Returns the report (2f, 2g) and the budget."""
+    from snn_data_lake.instruments import growth_campaign as gc
+
+    arm = gc.ArmLearner(
+        learner, pg.problem(pid), seed, hold_outputs=hold_outputs, allowed_block=(seed, seed + 1)
+    )
+    units, _ = gc.targeted_source(arm)(EXTRA_K)
+    tau, tpg = learner.tau, arm.t_post_g
+    target = [list(learner.encode(text_features(t, learner.n_in))) for t in arm.texts]
+    filler = list(learner.encode(text_features("", learner.n_in)))
+    kept, budget, refused = [], {}, {"inactive": 0, "zero slack": 0}
+    for u in units:
+        if all(latency(u, c, tau) is None for c in target):
+            refused["inactive"] += 1
+            continue
+        over = [(h, phi, y) for h, code, y in held if (phi := _unit_phi(u, code, tau, tpg)) > 0]
+        if any(slack[h] <= 0 for h, _, _ in over):
+            refused["zero slack"] += 1
+            continue
+        items = []
+        for h, phi, y in over:
+            allot = slack[h] / 2
+            slack[h] -= allot
+            items.append((h, phi, y, allot))
+        kept.append(u)
+        budget[u.unit_id] = {"items": items, "w_in": tuple(u.w_in), "clips": 0, "w_in_moved": False,
+                             "silent": not over and latency(u, filler, tau) is None}  # fmt: skip
+    if kept:
+        _admit(learner, arm, pid, kept)
+        deposit = learner._deposit
+
+        def clipped(li, code, d):
+            out = deposit(li, code, d)
+            pr2_clip(learner, budget)
+            return out
+
+        learner._deposit = clipped
+    return {"active": len(kept), "refused": refused,
+            "silence_pass": sum(b["silent"] for b in budget.values())}, budget  # fmt: skip
+
+
+def pr2_unit_report(learner, budget, at_admit):
+    """2(g): per unit, its bound (allotment) beside its actual harm at the end, the binding item's slack, the
+    number of held items it fires on, the quartiles of those allotments, and its largest output change."""
+    from snn_data_lake.readout.posed_problem import units_from_rows
+
+    units = {u.unit_id: u for u in units_from_rows(learner._g9_context["units"],
+                                                    len(learner.responses))}  # fmt: skip
+    rows = []
+    for uid, b in sorted(budget.items()):
+        u, harms = (
+            units[uid],
+            [(_harm(units[uid], phi, y), allot) for _h, phi, y, allot in b["items"]],
+        )
+        allots = sorted(a for _, a in harms)
+        rows.append({
+            "unit_id": uid, "overlaps": len(harms), "clips": b["clips"], "w_in_moved": b["w_in_moved"],
+            "worst_harm_over_bound": max((h / a for h, a in harms), default=0.0),
+            "binding_allotment": allots[0] if allots else None,
+            "allotment_quartiles": [statistics.quantiles(allots, n=4) if len(allots) > 1 else allots],
+            "out_change": max(abs(a - c) for a, c in zip(u.out, at_admit[uid], strict=True)),
+        })  # fmt: skip
+    return rows
+
+
+def _problem_texts(pid, form, seed):
+    """Every (text, label) of the problem over its teach, validation and future items, deduplicated."""
+    problem, seen = _problem(pid, form) or pg.problem(pid), {}
+    for split in ("teach", "validation", "future"):
+        for it in problem.items(seed, split):
+            seen.setdefault(pg.text(it), problem.label(seed, it))
+    return list(seen.items())
+
+
+def pc_units(learner, pid, form, seed, held_texts):
+    """PC-1 / PC-2's hand-built units: ONE PER ITEM answered wrong now (a single threshold unit cannot single
+    out XOR-placed targets such as {bag bet, ear act} against {bag act, ear bet}; amendment for A+B). For each
+    target an LP gives input weights and a threshold so the unit reaches threshold at the last step of its
+    window on that item and stays below threshold at every step on every other text (the problem's other
+    items, every held text, filler-only text). Returns (units or None if any LP is infeasible, report)."""
+    import numpy as np
+    from scipy.optimize import linprog
+
+    from snn_data_lake.growth.grown_code import GrownUnit
+    from snn_data_lake.growth.grown_code import _psp as gpsp
+    from snn_data_lake.instruments import growth_campaign as gc
+
+    window, tau, n = gc.TRAIN["window"], learner.tau, learner.n_in
+    texts = _problem_texts(pid, form, seed)
+    wrong = [(t, y) for t, y in texts if learner.route_text(t) != y]
+    report = {"wrong": len(wrong), "feasible": False}
+    if not wrong:
+        return None, dict(report, why="nothing answered wrong")
+
+    def code(text):
+        return list(learner.encode(text_features(text, n)))
+
+    def kernel(text, t):
+        return [gpsp(t - r, tau) for r in code(text)]
+
+    units = []
+    for j, (target, _y) in enumerate(wrong):
+        others = [t for t, _ in texts if t != target] + list(held_texts) + [""]
+        rows = [[-v for v in kernel(target, window)] + [1.0, 1.0]]
+        rows += [kernel(o, t) + [-1.0, 1.0] for o in others for t in range(1, window + 1)]
+        res = linprog([0.0] * (n + 1) + [-1.0], A_ub=np.array(rows), b_ub=np.zeros(len(rows)),
+                      bounds=[(-1.0, 1.0)] * n + [(None, None), (0.0, 1.0)], method="highs")  # fmt: skip
+        if res.status != 0 or res.x[-1] <= 1e-9:
+            return None, dict(report, why=f"no input weights single out wrong item {j}")
+        unit = GrownUnit(900_000 + j, tuple(float(v) for v in res.x[:n]), float(res.x[n]), window,
+                         1, (0.0,) * len(learner.responses))  # fmt: skip
+        if latency(unit, code(target), tau) is None or any(
+            latency(unit, code(o), tau) is not None for o in others
+        ):
+            return None, dict(report, why=f"LP unit for wrong item {j} misfires on the exact read")
+        units.append((unit, target, learner.responses.index(_y)))
+    return units, dict(report, feasible=True, units=len(units))
+
+
+def _plant_outputs(learner, unit, target, y):
+    """LP 2 (PC-1): the smallest non-negative outputs that make the unit's target right, with margin
+    1e-6 x the largest absolute drive on it."""
+    import numpy as np
+    from scipy.optimize import linprog
+
+    from snn_data_lake.instruments import growth_campaign as gc
+    from snn_data_lake.readout.posed_problem import chat_grown_drives
+
+    n_l, code = len(learner.responses), list(learner.encode(text_features(target, learner.n_in)))
+    phi = _unit_phi(unit, code, learner.tau, gc.T_POST_G)
+    base = [learner._drive(nr, code) + g for nr, g in
+            zip(learner.neurons, chat_grown_drives(learner, code), strict=True)]  # fmt: skip
+    eps = 1e-6 * max(max(abs(b) for b in base), 1e-300)
+    rows, rhs = [], []
+    for c in range(n_l):
+        if c != y:  # base[y] + phi out[y] - base[c] - phi out[c] >= eps
+            row = [0.0] * n_l
+            row[y], row[c] = -phi, phi
+            rows.append(row)
+            rhs.append(base[y] - base[c] - eps)
+    res = linprog([1.0] * n_l, A_ub=np.array(rows), b_ub=np.array(rhs),
+                  bounds=[(0.0, None)] * n_l, method="highs")  # fmt: skip
+    return None if res.status != 0 else tuple(float(v) for v in res.x)
+
+
+def install_pc(learner, pid, seed, units, *, planted):
+    """Admit the PC units through the one-problem port (G7's admission reads each unit's role off its Dale
+    sign). PC-1's outputs are planted and held (they do not learn); PC-2's start at 0 and learn."""
+    from dataclasses import replace
+
+    from snn_data_lake.instruments import growth_campaign as gc
+
+    arm = gc.ArmLearner(
+        learner, pg.problem(pid), seed, hold_outputs=planted, allowed_block=(seed, seed + 1)
+    )
+    ready = []
+    for unit, target, y in units:
+        out = _plant_outputs(learner, unit, target, y) if planted else unit.out
+        if out is None:
+            return {"installed": False, "why": "no planted outputs correct a target"}
+        ready.append(replace(unit, out=out))
+    _admit(learner, arm, pid, ready)
+    return {"installed": True}
+
+
+def _move_halfway(learner, seed, pid, form, solved, form_of):
+    """J+O (oracle): the free lines moved ROW3_ORACLE of the way to the step look's nearest witness W2."""
+    texts = [pg.text(it) for it in pg.items(pid)]
+    labels = [_label(pid, it, form) for it in pg.items(pid)]
+    words = {k for t in texts for k, x in enumerate(text_features(t, learner.n_in)) if x != 0}
+    held = set(getattr(learner, "_fixture_held", ()))
+    pinned = held | (set(range(learner.n_in)) - words)
+    fork = _bare_fork(learner)
+    fork._g9_line_mask = [k not in pinned for k in range(fork.n_in)]
+    w2 = nearest_witness(fork, texts, labels)
+    if w2.get("setting") is None:
+        return {"distance_start": w2["distance"], "moved": False}
+    for li, neuron in enumerate(learner.neurons):
+        for k in sorted(words - held):
+            neuron.w[k] += ROW3_ORACLE * (w2["setting"][li][k] - neuron.w[k])
+    return {"distance_start": w2["distance"], "moved": True}
+
+
+def _row3_arm(seed, world, i, arm):
+    pids = stream_ids("B", world)[: len(A4_FORMS)]
+    form_of = dict(zip(pids, A4_FORMS, strict=True))
+    seen = {}
+
+    def inner(learner, j, pid, solved):
+        if j != i:
+            return {}
+        seen["learner"], seen["solved"] = learner, list(solved)
+        if arm != "FULL":
+            part_off_arm(learner, "ei+cons.off", seed)  # J: the cumulative read's joint arm
+        if arm in ("J+X", "J+S"):
+            st = watch.state
+            slack = {k: st["held_at"][k] - st["save_at"][k] for k in st["held_at"]}
+            held = _held_list(learner, solved, form_of)
+            report, budget = pr2_admit(learner, pid, seed, held, slack, hold_outputs=arm == "J+S")
+            seen.update(report=report, budget=budget, slack=slack, at_admit={
+                u.unit_id: tuple(u.out) for u in __import__(
+                    "snn_data_lake.readout.posed_problem", fromlist=["x"]
+                ).units_from_rows(learner._g9_context["units"], len(learner.responses))
+            } if learner._g9_context else {})  # fmt: skip
+        elif arm == "J+O":
+            seen["oracle"] = _move_halfway(learner, seed, pid, form_of[pid], solved, form_of)
+        elif arm in ("PC1", "PC2"):
+            held_texts = [pg.text(it) for p in solved for it in pg.items(p)]
+            units, info = pc_units(learner, pid, form_of[pid], seed, held_texts)
+            seen["pc"] = info
+            if units is not None:
+                seen["pc"].update(install_pc(learner, pid, seed, units, planted=arm == "PC1"))
+        return {}
+
+    watch = held_watch(world, inner)
+    rows, summary = carried_rows(seed, world, "B", "combined", n=i + 1, before_sit=watch,
+                                 at_solve=watch.at_solve)  # fmt: skip
+    if "crashed" in summary:
+        return {"crashed": summary["crashed"]}
+    learner, st = seen["learner"], watch.state
+    held = [(p, form_of[p]) for p in seen["solved"]]
+    margins, _ = _margins_by_item(learner, held)
+    out = {
+        "cost": rows[i]["cost"], "solved": rows[i]["solved"],
+        "lost_end": sum(r["lost_end"] for r in rows[:i] if r["solved"]),
+        "worst": summary["worst_epoch_loss_solved"],
+        "margin_floor": min((margins[k] - st["save_at"][k] for k in margins), default=None),
+        "hold_changed": st["hold_changed"],
+    }  # fmt: skip
+    for key in ("report", "oracle"):
+        if key in seen:
+            out[key] = seen[key]
+    if "pc" in seen:
+        out.update(seen["pc"])
+    if "budget" in seen:
+        out["units"] = pr2_unit_report(learner, seen["budget"], seen["at_admit"])
+        out["zero_slack_items"] = sum(v <= 0 for v in seen["slack"].values())
+        if arm == "J+S":
+            from snn_data_lake.readout.posed_problem import units_from_rows
+
+            ctx = learner._g9_context
+            out["sham_outs_zero"] = ctx is None or all(
+                o == 0.0
+                for u in units_from_rows(ctx["units"], len(learner.responses))
+                for o in u.out
+            )
+    return out
+
+
+def row3_row(seed, world, i, arms=ROW3_ARMS):
+    """Problem i of stream B: every arm re-runs the stream and changes the learner just before sitting i."""
+    pid = stream_ids("B", world)[i]
+    return {"seed": seed, "world": world, "position": i, "id": pid,
+            "arms": {a: _row3_arm(seed, world, i, a) for a in arms}}  # fmt: skip
+
+
+def row3_reading(rows, cum_rows):
+    """Criteria r3, in order: checks (FULL and J reproduce the cumulative read; sham outputs at 0; w_in never
+    moved; no crash) -> PC-1 (cost below J on 21 of 24, an infeasible PC-1 counts as not met) or REFUSED as
+    blind -> HARMS RETENTION -> COULD NOT ADD USABLE UNITS -> the shortening count. The one-sitting label is
+    never stated alone: the stream check is owed (L2), so the result reports the count and no label."""
+    cum = {(r["seed"], r["position"]): r["carried"] for r in cum_rows}
+    bad = []
+    for r in rows:
+        a, c = r["arms"], cum.get((r["seed"], r["position"]))
+        if any("crashed" in v for v in a.values()) or c is None:
+            bad.append((r["seed"], r["position"], "crash or no cumulative row"))
+            continue
+        if a["FULL"]["cost"] != c["FULL"]["cost"] or a["J"]["cost"] != c["ei+cons.off"]["cost"]:
+            bad.append((r["seed"], r["position"], "FULL or J does not reproduce"))
+        if not a["J+S"].get("sham_outs_zero", True):
+            bad.append((r["seed"], r["position"], "sham outputs moved"))
+        if any(u["w_in_moved"] for k in ("J+X", "J+S") for u in a[k].get("units", [])):
+            bad.append((r["seed"], r["position"], "input weights moved"))
+    if bad:
+        return {"label": "REFUSED", "why": bad, "mechanism": ROW3_MECHANISM}
+    pc1 = [r for r in rows if r["arms"]["PC1"].get("installed")
+           and r["arms"]["PC1"]["cost"] < r["arms"]["J"]["cost"]]  # fmt: skip
+    out = {"mechanism": ROW3_MECHANISM, "pc1_met": len(pc1), "sittings": len(rows),
+           "stream": STREAM_OWED}  # fmt: skip
+    if len(pc1) < ROW3_SHARE:
+        return dict(out, label="REFUSED", why="PC-1 not met: the read is blind")
+    harm = [
+        (r["seed"], r["position"])
+        for r in rows
+        for k in ("J+X", "J+S")
+        if r["arms"][k]["lost_end"]
+        or r["arms"][k]["worst"]
+        or r["arms"][k]["hold_changed"]
+        or (r["arms"][k]["margin_floor"] is not None and r["arms"][k]["margin_floor"] < 0)
+    ]
+    if harm:  # fmt: skip
+        return dict(out, label="HARMS RETENTION", where=harm)
+    readable = [r for r in rows if r["arms"]["J+X"]["report"]["active"] > 0]
+    out["readable"] = len(readable)
+    if len(readable) < ROW3_SHARE:
+        return dict(out, label="COULD NOT ADD USABLE UNITS")
+    short = [r for r in readable
+             if r["arms"]["J+X"]["cost"] <= r["arms"]["FULL"]["cost"] - ROW3_PIN
+             and r["arms"]["J+X"]["cost"] <= r["arms"]["J+S"]["cost"] - ROW3_PIN]  # fmt: skip
+    out["shortened"] = len(short)
+    out["one_sitting_count_meets_share"] = len(short) >= ROW3_SHARE
+    return dict(out, label=STREAM_OWED)
 
 
 def protected_reading(rows, screen):
@@ -2261,6 +2647,12 @@ def main(argv):
         _append(args[0], [screen_row(int(args[1]), int(args[2]), i) for i in SCREEN_AT])
     elif command == "readscreen5":  # ROWS
         print(json.dumps(screen_reading(_load(args[0])), indent=1, sort_keys=True))
+    elif (
+        command == "row3run"
+    ):  # OUT SEED WORLD: row 3's arms on the 12 screen sittings (one-sitting)
+        _append(args[0], [row3_row(int(args[1]), int(args[2]), i) for i in SCREEN_AT])
+    elif command == "readrow3":  # ROWS CUM_ROWS (the cumulative read's rows)
+        print(json.dumps(row3_reading(_load(args[0]), _load(args[1])), indent=1, sort_keys=True))
     elif (
         command == "margins5"
     ):  # OUT SEED WORLD: held-item margins before each sitting (report only)
