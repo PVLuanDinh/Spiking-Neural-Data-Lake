@@ -546,21 +546,9 @@ JOIN_BOARD_CLAIM = {
 }
 
 
-#: DATED 2026-12-06 (A+B ruling, relay 02:42Z): the G10 testbed ARM-PATH LOOK's block (report only, two
-#: FIXTURE seeds, one per world, claiming nothing), in the join block's form: accepted only when the look's
-#: own caller (the RSI driver on PR 44) passes it as `allowed_block`; every default refuses it. None until
-#: the board claims the seeds: while None, nothing is accepted for it. Never inside SEED_BLOCK.
-TESTBED_LOOK_BLOCK = None
-TESTBED_LOOK_BOARD_CLAIM = None
-
-
 def seed_block(allowed_block=SEED_BLOCK):
-    """The [lo, hi) block a seed guard checks: G3's, or a named block (the join contrast's; the testbed
-    look's once claimed). Anything else is refused."""
-    named = (SEED_BLOCK, JOIN_CONTRAST_BLOCK)
-    if TESTBED_LOOK_BLOCK is not None:
-        named += (TESTBED_LOOK_BLOCK,)
-    if allowed_block is None or allowed_block not in named:
+    """The [lo, hi) block a seed guard checks: G3's, or the one named second block. Anything else is refused."""
+    if allowed_block not in (SEED_BLOCK, JOIN_CONTRAST_BLOCK):
         raise ValueError(f"REFUSED: {allowed_block!r} is not a registered seed block")
     return allowed_block
 

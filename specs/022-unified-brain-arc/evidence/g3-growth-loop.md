@@ -1690,11 +1690,3 @@ read, or growth may be credited for the reader's gain. The contest's regression 
 being re-cut; no encoding is adopted today. This stands beside the C+D hold line (no confirmatory block
 through the posed learner until the readout encoding row decides) and the C16 re-run on G2's repaired
 stack.
-
-- **DATED 2026-12-06 (A+B ruling, relay 02:42Z), testbed-look seed block:** `growth_loop.TESTBED_LOOK_BLOCK`
-  is a second named block in the join contrast's form, for the G10 testbed's report-only arm-path look
-  (two FIXTURE seeds, one per world, claiming nothing). Accepted only when the look's own caller (the
-  RSI driver on PR 44) passes it as `allowed_block`; every default refuses it; never inside SEED_BLOCK.
-  It is None (nothing accepted) until the board claims the seeds; the range and the SEEDS.md line go
-  into `TESTBED_LOOK_BLOCK` / `TESTBED_LOOK_BOARD_CLAIM` in their own commit. Red:
-  tests/test_testbed_look_seed_block.py.
