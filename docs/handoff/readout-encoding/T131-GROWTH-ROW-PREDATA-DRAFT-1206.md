@@ -92,7 +92,7 @@ live-use block stands. Nothing is adopted.
   the row waits for real joined units (PR 31) to be live.
 - O4: the fresh dev block (coordinator) and whether F2 + growth stays report-only.
 
-## g1 (2026-12-06 ~20:00Z; C and D's "confirm with changes" on g0, relayed 19:46Z). Where g1 and g0 differ, g1 stands.
+## g1 (2026-12-06 ~19:50Z; C and D's "confirm with changes" on g0, relayed 19:46Z). Where g1 and g0 differ, g1 stands.
 
 **1. Trigger (replaces section 2's trigger).**
 - **Live rule:** the join commit. One reader line is added per joined unit, widened in the same sleep transaction as the
@@ -151,7 +151,7 @@ the rung C author.
 **Cost estimate:** 2 pairings x 2 stand-ins x (ladder, dose x 3, volume x 3, three, three C', capacity x 2) = 44 cells
 x 20 seeds = 880 runs, plus 2 report cells. Widened readers read more lines, so expect about 6-8 h at 4 processes.
 
-## g1 build and seeds (2026-12-06 ~20:30Z; C and D confirmed g1 at 61f6f0c2 with conditions, relayed 19:56-19:57Z; nothing run on the block)
+## g1 build and seeds (2026-12-06 ~20:00Z; C and D confirmed g1 at 61f6f0c2 with conditions, relayed 19:56-19:57Z; nothing run on the block)
 
 - **Seeds:** block 50090-50109 (20 seeds), DEV, exposed, owner this thread, claimed by the coordinator on the board.
   Nothing runs on it before C and D review this build.
