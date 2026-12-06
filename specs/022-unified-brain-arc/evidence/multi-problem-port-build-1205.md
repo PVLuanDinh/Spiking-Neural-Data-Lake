@@ -548,3 +548,23 @@ Reds added to R-RETIRE-FROZEN's set:
 - **R-RETIRE-LOSS-FOUND:** a snapshot-right item already wrong live gives a refusal with the
   loss-found field.
 - **R-RETIRE-NO-BASELINE:** a solved actor with no snapshot refuses, on a flag-off home too.
+
+## Byte pins moved by a ruling (dated 2026-12-06): ruling H (A+B 2026-12-06 02:35Z; merged into PR 23 at b79cb56f)
+
+- Cause: the identity trace's read is now a cold judged read (read_v 2). It leaves the port (clock,
+  pending, pre, post, last_event_id) and the actor clock as it found them. Every answer in the trace is
+  unchanged; only those read-step values moved, carried into the later steps.
+- `GOLDEN` (tests/test_multi_problem_port.py, also used by test_multi_problem_port_2b.py):
+  5ed887d42c952f29429aca2dc1340e1b40ae6003d905520624a74c558f5a6809 (kept as `GOLDEN_PRE_H`) ->
+  0aa08f9436c4bfdc2ef8895f7f037ee58d42a85eef1242a5b62fce238f38c2e9.
+- `GOLDEN_AT_FIXTURE_DENSITY`:
+  30ebdfec041cde8d71e58c29b7e0fd64501ebadd91ac2252d5ceb9672f4969f0 (kept as
+  `GOLDEN_AT_FIXTURE_DENSITY_PRE_H`) ->
+  e37c29f35ada16316b7dcacc39d071af42915be6308fc61a4d5b306645c5dfb2.
+- Put-back red: `test_the_golden_moved_only_by_ruling_h`. With the pre-H read restored, the trace hashes
+  to `GOLDEN_PRE_H`. `test_the_golden_moved_only_by_the_density_adoption` also reproduces
+  `GOLDEN_AT_FIXTURE_DENSITY_PRE_H` under the pre-H read.
+- Re-pinned at 2f14d64e. A and B confirmed b79cb56f without knowing these three pins had gone red: my H
+  merge report wrongly listed them as failing before the merge too (see BATTERY-OWED-PR23.md). They then
+  confirmed the re-pin and the put-back red as the proof (relay 05:06Z).
+- Cloud values: re-check on Luan's machine (owed).
