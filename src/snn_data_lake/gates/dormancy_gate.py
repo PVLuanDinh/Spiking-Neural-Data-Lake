@@ -1188,6 +1188,13 @@ EXEMPT = {
         "replays the 3 arm-path solves once on the spent tree; a governed measuring instrument, never on the live "
         "tick (P3); it builds no Brain and touches no lake. RETIRE CONDITION: the why-look's result note is signed",
     ),
+    "g10_why_not_learned": (
+        "permanent",
+        "G10 capacity family why-not-learned look N-A (evidence g10-capacity-why-not-learned-NA-CRITERIA-2026-12-06.md, "
+        "r2): hands the arm-path run-end states to the carried certificate once; a governed measuring instrument, "
+        "never on the live tick (P3); it builds no Brain and touches no lake. RETIRE CONDITION: the look's result "
+        "note is signed",
+    ),
     "g10_design": (
         "permanent",
         "G10 pre-registration DRAFT (evidence g10-prereg-DRAFT.md section 6): the design instrument that sizes a rung on "

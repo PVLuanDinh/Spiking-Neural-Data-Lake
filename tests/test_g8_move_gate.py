@@ -276,8 +276,9 @@ def test_legacy_layer_holds_exactly_the_moved_modules_and_the_provider_returns_i
     # engine_generation, g10_arms, g10_design, g10_engine_binder, g10_generator_dev,
     # g10_shared_weights, g10_stage0, generation_twin, problem_generator, sealed_exam); merged
     # minus PR 44 = block_rank, g4_part_d; none removed.
-    # 2026-12-06: +1 for instruments.g10_latency_look (registered in REGIONS) -> 358.
-    assert len(S._MOVED) == 358 and "claustrum" not in S._MOVED
+    # 2026-12-06: +1 for instruments.g10_latency_look (registered in REGIONS) -> 358;
+    # +1 for instruments.g10_why_not_learned -> 359.
+    assert len(S._MOVED) == 359 and "claustrum" not in S._MOVED
     assert {"grower", "organoid_ingest", "p5b_gate", "rpe_charge", "readout_staleness"} <= set(
         S._MOVED
     )  # A-m2
