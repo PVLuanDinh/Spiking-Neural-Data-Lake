@@ -1,0 +1,133 @@
+# G10 rung C, selection-learning row: DRAFT r0 (2026-12-06), text only, nothing built or run
+
+Owner goal (Luan, 19:18Z, verbatim): "So it can pick its collection of neurons, with every loop the neuron count
+grows, the brain should be able to pick the neuron sets that would help solve a new problem set, if the problem
+cannot be solved with existing neurons then it will grow more neurons to do so".
+
+Sources: the research note /mnt/project-files/selection-learning-research-2026-12-06.md (5 webgrab rounds, 23
+sources, 18 of them abstracts only, one debate round). It recommends one measurement before any mechanism text;
+this row adopts that order. Composition criteria r3 + dated amendment 1 (PR 28 ad0560ca), section 2a and the
+order (G3 band stop -> band in the G10 stack -> THIS row -> multi-problem carry -> judged C1 -> C2).
+
+## 1. The gap, stated with the project's own numbers (corrects the research note's framing)
+
+- **Arm path (cell `a`, no protection mask).** TARGETED 64 runs: latency-lifting units exist in 51 runs; the
+  learner solved 3 (arm-path look, PR 28 abf0b65d; 128-run latency read 01dfe2f3). N-B (PR 28 24616848): the lift
+  comes at the last admission in 42 of 64; growth then stops; the lifting units' outputs rise in 39 of 43 to a
+  near-mirror answer bias, the two answers' items in the ratio 0.882 : 1.0; max |grown out| above w_max 4.0 on
+  64 of 64.
+- **The 7x figure is a different line.** It is the testbed's `combined` cost on reused words with NO growth
+  (amendment 4, signed 19:49Z Dec 5). It is not the arm-path learner and not caused by grown units. The research
+  note's cause D (protection mask freezes needed links) can bear on the 7x line only. It cannot explain the
+  arm-path figure: cell `a` holds no mask (`ARM_CELL = "a"`, `g10_shared_weights`; checked in the code).
+
+## 2. What the rule does today (read from the code, PR 44 head 33b7fb8d)
+
+- `InteractionLearner.interact` with a taught label deposits d = +1 on the TARGET neuron on every trial, right or
+  wrong, and d = -1 on the learner's own answer when it is wrong (`interaction_learning.py:627-629`). There is no
+  expected-reward term: the "reward" is not centred.
+- A grown unit's output to label li changes only when the unit fires: out[li] += lr x d x a_plus x
+  exp(-(t_post_g - t) / tau_plus), with t its latency, t_post_g 13, tau_plus 8, lr 0.06, a_plus 1, then the sign
+  clip (and the band clip when the population's bound is on) (`posed_problem.chat_grown_deposit`). With the stack
+  on, d is first scaled by `stack.pre_gain(li)`.
+- **Consequence, a prediction not a measurement:** a unit that fires on all four items, with latencies one step
+  apart, deposits on every target in the ratio exp(-1/8) = 0.882 per step. Under uncentred +1 on every target,
+  that grows both answers' outputs. The only item contrast is one latency step. This matches N-B's measured
+  0.882 : 1.0 ratio to three places. It points to causes A and B below. It does not separate them: that is the
+  job of step S0.
+
+## 3. Step S0: the logging look (report only, no seed spent, first)
+
+Replay the 64 TARGETED N-B runs (seeds 9922, 9923, SPENT) on PR 44 c3c461e5, the tree they ran on, with an
+instrument overlay that only records. This uses the latency look's method: scratch worktree, overlay only, an
+identity red first (row digests equal to the stored rows, else the look stops). Nothing new is taught. Per
+deposit onto a grown unit's output it records: run, admission, trial, item, label li, d, the unit's latency t,
+eligibility e, delta, clip applied (sign, band), out before and after.
+
+It separates the research note's causes. Each one is decided by a rule written now:
+
+| Cause | Measure on the logged deposits | Supported when |
+|---|---|---|
+| A. Candidates barely fire on the new items, or fire on all items alike | per lifting unit: firing set over the 4 items and summed e per item | lifting units fire on all 4 items in most runs and the per-item e spread is one latency step or less |
+| B. Uncentred reward (Fremaux et al. 2010) | per unit and label: split of the summed delta into N x mean(d) x mean(e) (mean term) and N x cov(d, e) (covariance term), over that unit's deposits | the mean term is larger than the covariance term in absolute value on most lifting units |
+| C. An old strong answer wins every trial | share of trials won by the label that led before the admission; out growth on the correct label when it does | that label wins more than half of the trials after the lift |
+| D. Mask freezes needed links | mask state at every deposit | any mask is set (expected none on cell `a`; if none, D is ruled out for this figure) |
+| E. Weights at a bound, or trace shorter than the delay | share of deposits clipped (sign, band); reward delay (0 in `interact`) against tau_plus | more than half of the lifting units' deposits are clipped |
+| F. "Usable" needs signs the readout cannot take (research item 0) | the certificate's lift read with outputs sign-constrained to the unit's Dale sign vs free | lift present free but absent sign-constrained in most runs |
+
+Several causes may be supported at once. All are reported. None is credited as THE cause without its
+intervention (S1).
+
+## 4. Step S1: one intervention per supported cause (written now, each run only after S0 and an A+B confirm)
+
+- **B supported -> centred reward.** The deposit uses d minus the learner's own expected reward for that
+  stimulus, from a learned critic (P1: never a per-stimulus lookup table). Measure: runs where the lift is learned
+  (today 3 of 51), and the answer-bias ratio. Red: a global baseline in place of the per-stimulus one must bring
+  the bias back. Control: the critic's stimulus labels shuffled (same size, no stimulus information).
+- **A supported -> not this row.** It is a unit-source problem: units that fire on all items carry only latency
+  contrast. It goes to G3's unit-source design row with S0's numbers.
+- **C supported -> forced-answer check.** Force the correct answer's post spike for N trials. Candidate-to-correct
+  outputs must grow. Red: forcing a wrong answer must not.
+- **E supported -> the band row (G3, PR 52) already owns it.**
+- **F supported -> the C1 proofs must be re-read with sign-constrained outputs** before any C1 claim.
+
+## 5. Step S2: select first, grow only if needed
+
+- **Selection, in the instrument (the judge):** the certificate on the new problem with the carried units.
+  SEPARABLE in band = reuse can reach it (no growth owed); CAPACITY = must grow. This is the
+  performance-based test of the literature (DEN, MNTDP, Mendez & Eaton), made exact, and it is what the band-keyed
+  stop already reads (G3). It is not something the brain computes.
+- **Selection, in the brain (the rule under test):** grow only when the critic's expected reward for the new
+  problem stays below a bar for N trials AND its slope over those trials is below a bar (a plateau, not slowness).
+  Both bars are set on fixture seeds before any judged read.
+- **Agreement read:** the brain's grow or no-grow call against the certificate's, per problem.
+- **Reds:** a problem solvable only by combining existing units must not grow. A problem no existing set solves
+  must grow. **A slow-but-solvable problem must not grow** (the 7x guard). Control: a random grow or no-grow call at
+  the same rate (tests the decision, not the growth).
+- **Zero forgetting: half structural, half by the posed fork.** Rung C pins NEW answer labels, and `out_eligible`
+  restricts grown-output deposits to the new labels, so reusing an old unit never writes its outputs to old
+  labels. That half is structural. The other half is not: when the learner answers a Q item with an OLD label, the
+  d = -1 deposit lands on that old label neuron's own input weights (`interact`, line 629). That path is guarded by
+  r2's zero-loss mechanism (the posed fork, every earlier problem held, discarded trials reported), not by this
+  row. Red for the structural half: open `out_eligible` to the old labels; forgetting must then appear on the
+  re-test of every earlier problem (proves the re-test is sensitive).
+
+## 6. Not adopted now
+
+- **Excitability bias on the chosen set** (Yiu 2014, Rashid 2016, Cai 2016): an analogy only. If ever proposed:
+  reds are a random set of the same size and the same added activity on matched silent units.
+- **Context gating** (Masse 2018): needs task identity and is chosen at random. Luan's goal needs a chosen set.
+
+## 7. Composition evidence (maps the research note's CTrL point onto rung C)
+
+CTrL's S- stream (the first task again, less data) is rung C's reused-words case. Its per-unit neuter is rung C's
+PARTIAL arm and proof 3 (drop one part's units: Q must fall to CAPACITY). Its S-pl stream is SHAM-CARRIED (no
+recipe). Nothing new is needed for this point.
+
+## 8. O1: does rung C's grow step use the same mechanism as T131's growth row?
+
+Recommendation: **one reader half, two unit sources**, adopted only after a port-equivalence red.
+- T131's growth row (PR 46 0b4587d8) widens the reader with a new line for a first-seen label
+  (`EventCodeLearner.widen` + T117a `join_fed_unit`). That adds a reader input, not a new nonlinear feature.
+- Rung C grows because the certificate says CAPACITY: no readout over the existing features can solve Q. Only a
+  new nonlinear feature breaks that, which is G3's grown threshold unit. A joined copy of an existing line does not
+  break CAPACITY.
+- So the unit SOURCE differs: G3's grown unit for rung C, join-fed for T131. The READER half can be one mechanism
+  (P2, D's view): a grown unit's output reaches the reader through `widen` instead of the `_g9_context` port.
+- Gate before adopting: a red that a grown unit attached by `widen` reads every item identically to the same unit
+  on the `_g9_context` port (same latencies, same drives, same `route_text`). Until it passes, rung C keeps the port.
+
+## 9. Order and what this row needs
+
+1. A+B confirm r0 (debate round).
+2. S0 build (overlay instrument on PR 44, identity red first), A+B confirm, replay once, result note.
+3. S1 row for each supported cause, its own criteria, A+B.
+4. S2 after S1, on the C1 fixture with PLANTED-TRAINED's gate (r2).
+
+## Sample size (P1)
+
+- Measured SD: none. S0 is a deterministic replay of 64 spent runs; it has no sampling.
+- Effect: S1's primary is runs with the lift learned; smallest effect of interest proposed as 10 of 51 runs over
+  today's 3 (to be confirmed on S0's numbers).
+- Target: set after S0; first guess the same 64 runs replayed per arm (paired, no new seed).
+- Looks: one per step. Spending: none. Futility: none. Cap: 64 runs (the spent set) for S0 and S1.
