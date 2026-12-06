@@ -1,4 +1,7 @@
-# G10 rung C alpha route: learnability check, INTENTS (pre-data, written before any seed; 2026-12-06)
+# G10 rung C alpha route: learnability check, INTENTS r2 (pre-data, written before any seed; 2026-12-06)
+
+r1 07e44400 CONFIRMED by A+B with folds (21:12Z, 4D polytope accepted). r2 folds them (sections 2-6 edited in
+place). The polytope code and the start-state reds are at PR 23 ce45a3e6 (`composite_polytope_misses`).
 
 Design: g10-composition-alpha-route-DESIGN-1206.md r1 (A+B confirmed 1404bca4), section 7 + the 20:57Z
 conditions. Route build: PR 23 49b735a0 (piece 1). This file is committed on its own, before any seed is run
@@ -26,8 +29,14 @@ polytope of the pinned offset (2, 2), and does Q's judged read get every item ri
   sees the unit only through the pool feed). Arm RSTDP_BRAIN (its existing producer and rule; no new constant).
 - Q's turns: one fixed cue episode, the c1d teach epoch 0 episode 0's turns, with the last label replaced by
   Q's AND label for teaching and by None for reads.
-- Starting values (all 18 keyed rows, pinned): `p:GOAL` and `p:GREET` rows for p in {A, B} start at 0.80; the
-  14 rows of the other 7 labels start at 0.0 and never receive an arrival in this family. All sources are sign +1.
+- Starting values (all 18 keyed rows, pinned). TWO starts, both run on every seed (A+B 21:12Z):
+  - S-high: the four delivered rows (`p:GOAL`, `p:GREET`, p in {A, B}) at 0.80. GR fires at the start, so the
+    GREET rows must depress.
+  - S-low: the four delivered rows at 0.40. GG does not fire at the start, so the GOAL rows must potentiate.
+  - In both, the 14 rows of the other 7 labels start at 0.0 and never receive an arrival in this family. All sources
+    are sign +1.
+  - Red (ce45a3e6, `test_the_polytope_reads_r1s_symmetric_interval_and_both_starts_fail_it`): each start is
+    outside the polytope, with exactly the failures named above.
 - Schedule: E = 40 epochs. Each epoch presents the four combinations once, in an order drawn from
   `random.Random(crc32(f"{seed}:alpha-order:{epoch}"))`. Each presentation = part A read, part B read, then the Q
   teach naming those two read events (`part_events`). The fixture seed s sets Q's factory `seed` and the order.
@@ -42,11 +51,17 @@ else 0, and fire step f = max(a, b) + 1, x is INSIDE the polytope iff for every 
 - The symmetric slice w_GA = w_GB = w_G, w_RA = w_RB = w_R is r1's (w_G, w_R) polygon. At w_R = 0 it gives
   0.657 <= w_G <= 1.098.
 
-The check is these inequalities evaluated at the learned x (no LP, no tolerance beyond exact float compare).
+The check is these inequalities evaluated at the learned x (no LP, no tolerance beyond exact float compare), as
+coded in `posed_problem.composite_polytope_misses` (ce45a3e6). The VERDICT is on this 4D polytope; the symmetric
+slice (the mean of the two GOAL rows and the mean of the two GREET rows) is reported beside it. An asymmetric
+point inside counts and is reported as asymmetric.
 
 ## 4. Readings (each reported for every seed; the verdicts in section 5)
 
-1. x at the end, and whether it is inside the polytope. The binding inequality, if one fails.
+1. x at the end, and whether it is inside the polytope. The failed inequalities, if any. The symmetric slice
+   beside it.
+1a. The first epoch at which x is inside the polytope, and whether it stays inside through epoch 40. A run
+   unsolved at epoch 40 is reported as is: no extension.
 2. Q's judged read on each of the four combinations at the end: a composite judged read (`read_part_d_episode`
    with the two part read events) against the AND label, as 4 right/wrong values.
 3. Facts, reported and NOT pass conditions:
@@ -54,17 +69,22 @@ The check is these inequalities evaluated at the learned x (no LP, no tolerance 
      step;
    - if a non-target row was ever above 0, its largest value, and separately whether x stayed inside the
      polytope (B, 20:56Z);
-   - the 14 never-delivered rows at the end (must still be 0.0, or the route leaked: that is an instrument fault).
+   - the 14 never-delivered rows: reported as staying at 0.0 at every teach step. Any move = the route leaked =
+     an INSTRUMENT FAULT.
 4. The trajectory of x per epoch (40 points), for the record only.
 
 ## 5. Verdict per seed, then overall (B's 20:57Z rule)
 
-- PASS(seed): x inside the polytope AND all 4 items right.
+- Each verdict below is per (seed, start). A seed passes only if BOTH starts pass (the stricter rule: A judges
+  S-low, B would report it; the stricter stands).
+- If S-low fails because the unit never fires, so no post spike exists to pair with, the finding is stated
+  plainly as "learning needs a firing start". It is not tuned.
+- PASS(seed, start): x inside the polytope at epoch 40 AND all 4 items right.
 - INSTRUMENT FAULT(seed): x inside the polytope AND an item wrong. The run stops and goes to A+B. This is never a
   pass.
 - REPORTED, NOT A PASS (seed): x outside the polytope AND all 4 items right.
 - FAIL(seed): x outside AND an item wrong.
-- Overall LEARNABLE only if every seed is PASS. Any INSTRUMENT FAULT stops the read before a verdict. Otherwise the
+- Overall LEARNABLE only if every (seed, start) is PASS. Any INSTRUMENT FAULT stops the read before a verdict. Otherwise the
   result is NOT SHOWN, with the per-seed table. No claim of composition follows from this check alone (r1
   section 9); a composite claim waits on it (20:57Z cond. 4).
 
@@ -72,7 +92,11 @@ The check is these inequalities evaluated at the learned x (no LP, no tolerance 
 
 - Seed count asked: 8 (one board block). No dev/confirmatory split: this is a planted-fixture learnability check,
   read once, not a rate estimate. A re-run on new seeds needs a dated amendment and A+B.
-- Cost: per seed 40 x 4 x 3 = 480 posed events plus 4 judged composite reads, about 1-2 minutes in the cloud.
+- Cost: per (seed, start) 40 x 4 x 3 = 480 posed events plus 4 judged composite reads; 16 runs, about 30 minutes in
+  the cloud.
+- Bound line: 8 of 8 seeds passing bounds the per-seed failure rate below about 31% (one-sided 95%, 1 - 0.05^(1/8)).
+  It does not mean "always".
+- Every result states "parts presented in this process" (owed line (a), build record).
 
 ## 7. What is fixed by this file and may not move after a seed runs
 
