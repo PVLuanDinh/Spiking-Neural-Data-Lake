@@ -320,6 +320,8 @@ REGIONS = {
         "g5_part_d_cells",
         # specs/022 T113 (G5) Part D D1: the reader of the registered reds (PD-R0..R3) over per-seed accuracy records; pure functions, no pool or Brain
         "g5_part_d_reading",
+        # specs/022 T112 (G4) Part D / T2: the W1 wiring site (afferent draw at admission) and T2's positive control on fixtures (DRAFT amendment g4-part-d-amendment-DRAFT-1205.md); bare invocation is its self-check
+        "g4_part_d",
         # GAP4 build step 7 (PREREG-GAP4-STANDING-PROBLEM r11 9.2a): the cap printer, an entrypoint-only sample-size tool run before data; reuses pool_selection.t_quantile
         "gap4_cap_printer",
         # specs/022 T111 (G3) P4b: the growth campaign's learner-independent instrument (restricted score, G-R3 verdict, seed preflight, 2.12a isolation)
@@ -534,6 +536,8 @@ REGIONS = {
         "spontaneous_activity",
     ],
     "readout": [
+        # DRAFT BRANCH ONLY (PR 33, 2026-12-05): readout widening law's block-rank and placement learners; dormant, dated EXEMPT row
+        "block_rank",
         # specs/022 T113 (G5) Part D D1: the read-out-only DELTA / PC / SOM adaptors (D.2, D.4 PD-R3) -- adopted modules' own rules, never a second implementation; bare invocation is their self-check
         "g5_part_d_adaptors",
         # PROMOTED 2026-08-11 (#10 lane 4b): function-preserving Net2Net growth + freeze; the specs/007 T022 origin copy

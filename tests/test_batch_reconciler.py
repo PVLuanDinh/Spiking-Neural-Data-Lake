@@ -15,12 +15,13 @@ from snn_data_lake.growth.growth_loop import (
     LedgerError,
     make_admission,
 )
+from snn_data_lake.growth.placement import DENSITY_FIXTURE_PER_MM2
 
 VALUES = BudgetValues(52, 1.5)
 ADMISSION = make_admission(
     site=(0.5 / 14, 1.5 / 4),
     centre_um=(0.0, 0.0),
-    density_per_mm2=2.7e4,
+    density_per_mm2=DENSITY_FIXTURE_PER_MM2,
     seed=9900,
 )
 

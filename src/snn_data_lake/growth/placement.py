@@ -443,6 +443,27 @@ def place_grown(grower, n_units, seed=0):
 #: G6's census and per-batch attribution read. `origin` separates born from derived/legacy units.
 LABEL_KEYS = ("region", "batch_id", "problem_id", "layer", "origin")
 
+#: THE ONE named density constant (GAP4 r21 6.4, OPEN-13 ruled (b)). ADOPTED 2026-12-05 by A+B under the
+#: owner's standing delegation, after G4 Part B ended REFUSED (evidence/g4-partb/RECORD-partb-closing-1205.md):
+#: neurons per mm^2 of midthickness sheet through the full thickness, pooled, ASSUMED, NOT MEASURED
+#: (docs/handoff/g4-density-source-research-DRAFT-1205.md). It retires G4's 2.7e4 projection, which undercounted
+#: by construction (a proofread subset of H01's somata). One constant: no per-area density (a new row if the
+#: brain ever gets areas), and no paired kernel length (no H01 kernel exists). NOTHING READS IT TODAY; a live read
+#: and the first live write of positions are the owner's own yes. Every src call passes this name or a record
+#: reference; no numeric literal is passed as `density_per_mm2` in src (static red:
+#: gates/unit_label_gate.density_literal_findings). Tests import it rather than inlining the number.
+DENSITY_ASSUMED_PER_MM2 = 1.1e5
+#: recorded beside the number wherever it is journaled; the 0.8-1.2e5 range is reported here, never a reader input
+DENSITY_ASSUMED_SOURCE = (
+    "assumed, not measured: Pakkenberg & Gundersen 1997 neocortical neurons (21e9, sex midpoint) / "
+    "Van Essen et al. 2012 midthickness area (2 x 973 cm^2); A+B 2026-12-05; range 0.8-1.2e5 (report only)"
+)
+#: DEPRECATED, TESTS ONLY (A+B 2026-12-05): the retired fixture's NAME, kept so about 30 test importers merge
+#: cleanly; no src file may use it (red: tests/test_one_grower_admission.py). DATED REMOVAL LINE: removed by a
+#: rename of the test importers after PR 23 merges, at the latest 2026-12-31.
+DENSITY_FIXTURE_PER_MM2 = DENSITY_ASSUMED_PER_MM2
+DENSITY_FIXTURE_SOURCE = DENSITY_ASSUMED_SOURCE
+
 
 # distinct-from: growth/neurogenesis_engine.py -- its `placement` property RETURNS the stored
 #   (depth, layer, sign) rows; this DRAWS them, role-conditioned. Site read (L542).

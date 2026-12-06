@@ -185,6 +185,13 @@ ENGINE_INSTRUMENTS_ALLOWLIST = {
     ("engine.brain", "instruments.g5_readout_cells"): 1,  # D14; commit 8: -> readout
     # growth/growth_loop.py -- 2 statements, all function-local
     ("growth.growth_loop", "instruments.joint_mask_search"): 2,  # commit 9: the retention cut
+    # growth/grower.py -- 1 statement, function-local (one-grower T5, 2026-12-05, PR 23 e0478c56):
+    # commit_percept journals its prune through G6's own transaction (prepare / write_prepared /
+    # write_commit) instead of a second writer of those rows. The list GROWS by this pair, against
+    # "the list may only shrink": disclosed 2026-12-05 (found by the stack owner on lineages carrying
+    # PR 23; precedent: the D14 row above). It retires with commit 9, when the mask transaction's
+    # write half and joint_mask_search.mask_digest move governed-side together.
+    ("growth.grower", "instruments.sleep_mask_apply"): 1,  # commit 9: with the retention cut
     # readout/posed_problem.py -- 4 statements, all function-local
     ("readout.posed_problem", "instruments.g5_part_d_cells"): 2,  # commit 8: -> readout
     ("readout.posed_problem", "instruments.g5_readout_cells"): 2,  # commit 8: -> readout

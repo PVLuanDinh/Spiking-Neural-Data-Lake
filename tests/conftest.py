@@ -231,3 +231,25 @@ def pytest_collection_modifyitems(items):
             for name, fd in defs.items()
         ):
             item.add_marker(pytest.mark.xdist_group(item.module.__name__))
+
+
+@pytest.fixture(autouse=True)
+def _no_unplanned_unbound_posed_save(request):
+    """A posed carrier saved UNBOUND means its behaviour probe raised. Counted, not read off
+    stderr: only a test named for it may cause one."""
+    import sys
+
+    yield
+    mod = sys.modules.get("snn_data_lake.readout.posed_problem")
+    if mod is not None and mod.UNBOUND_SAVES:
+        seen, mod.UNBOUND_SAVES[:] = list(mod.UNBOUND_SAVES), []
+        assert "unbound" in request.node.name, seen
+
+
+def pytest_report_header(config):
+    """Base-comparison guard (A+B 2026-12-06): the compiled native module is gitignored, so a
+    scratch worktree lacks it unless copied in; results there do not count. Each run says which."""
+    import importlib.util
+
+    spec = importlib.util.find_spec("snn_data_lake._native")
+    return f"snn_data_lake._native: {'present ' + spec.origin if spec else 'ABSENT'}"
