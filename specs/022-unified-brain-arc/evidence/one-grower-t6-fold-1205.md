@@ -1419,3 +1419,22 @@ DATED LINE (A, 2026-12-06): the extended solve row is new row content in the gro
 rides with Luan's yes on opening live growth, beside the legacy migration, and must NOT ship to the live path
 quietly (pose_arm still refuses the live home). The posed path's retire "before" (brain.py, retire binding
 read) is NOT in this build: a separate owner item on the posed path / port with the same rule.
+
+### 38a. Folds (A+B confirmed 98f55b5a, held_read on the taught items ACCEPTED; B's validation-read form losing)
+
+- (B, medium) Baseline = per-item OR of every snapshot of the problem since its last `unit_retire` row
+  (`Grower._solve_snapshots`), so a later solve with an item read wrong never lowers it; snapshots of different
+  lengths are refused. Red: a second solve drops an item and the next pose refuses it.
+- (B, pin) `on_solve` runs after `_guard_retention`, i.e. after the commit. That is right here ONLY because the
+  commit keeps or discards the trial and runs no weight-moving step (TrialFork.commit copies the trial's coded
+  state in and checks the digest). Red: the snapshot's digest equals the digest of the trial state on which
+  `solved` was read (and the committed learner's after).
+- No-snapshot case (F, union of A and B): the marked fallback (today's pose read) applies only to problems solved
+  before this build or off the loop; each is named and counted in the pose row (`held_no_snapshot`) and in
+  run_held_arm's outcome. A problem posed by this build (its pose row carries `solve_snapshot`) that SOLVED on
+  the loop with no snapshot is a FAULT, refused by name ("learner that writes no solve snapshot" / "solve
+  snapshot is missing"). `pose_arm(claimed=True)` / `run_held_arm(claimed=True)` refuses any held problem
+  without a snapshot (covers a learner without held_read/held_digest). The fallback stays for dev and fixture
+  runs and pre-build ledgers. Mutation red now removes the mechanism (snapshot rows and the fault check).
+- OWED (driver): retention_fresh_block_1205.py's block run must pass claimed=True and solve its first problem on
+  the loop (run_arm) before any block seed; today it solves it with `attempt` (off the loop) and would refuse.

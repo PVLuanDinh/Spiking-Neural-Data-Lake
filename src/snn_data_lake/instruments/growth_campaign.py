@@ -948,7 +948,16 @@ OWN_LINES_ATTR = "fixture_own_lines"
 
 
 def run_held_arm(
-    cell, arm, ledger, held_arms, *, unit_arm="BATCH9", unit_k=K_PRIMARY, admission=None, **loop
+    cell,
+    arm,
+    ledger,
+    held_arms,
+    *,
+    unit_arm="BATCH9",
+    unit_k=K_PRIMARY,
+    admission=None,
+    claimed=False,
+    **loop,
 ):
     """One (seed, cell) run of the retention fresh-block plan's held cells: the TARGETED arm grown on a
     learner that already holds the solved problems of `held_arms`. BY CONSTRUCTION `held=` and the
@@ -997,6 +1006,7 @@ def run_held_arm(
         resolve_problem=lambda pid: pid == problem.id,
         held=held_reads(held_arms, silent=cell != "C1"),
         report=arm.commit_report,
+        claimed=claimed,
         **loop,
     )
     state = grower.run(problem.id).state
@@ -1015,6 +1025,12 @@ def run_held_arm(
             for r in ledger.events()
         ),
         "held_lost": {held.problem.id: held.held_read().count(False) for held in held_arms},
+        # A (2026-12-06): held problems read against the marked pose-read fallback, named
+        "held_no_snapshot": next(
+            r["held_no_snapshot"]
+            for r in ledger.events()
+            if r.get("kind") == "taught_pose" and r.get("problem_id") == problem.id
+        ),
         "own_lines_switch": switch,
         "masked_lines": len(masked),
         "own_word_lines_masked": len(masked & own),

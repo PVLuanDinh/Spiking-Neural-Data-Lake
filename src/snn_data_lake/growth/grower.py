@@ -1223,6 +1223,7 @@ class Grower:
         admission,
         held=None,
         report=None,
+        claimed=False,
         **loop,
     ):
         """One-grower T6b: build a taught problem's loop HERE, on the grower's own ledger, and hold it. The
@@ -1294,13 +1295,25 @@ class Grower:
             pid: [bool(x) for x in h.read(learner.learner)] for pid, h in (held or {}).items()
         }
         # A+B 2026-12-06: the solve snapshot is the baseline; the read at the pose is a check against it
-        baseline_src = {}
+        baseline_src, no_snapshot = {}, []
         if held:
             snaps = self._solve_snapshots()
             for pid in held:
                 snap = snaps.get(pid)
-                if snap is None:  # solved before this build or off the loop: today's pose read
+                if snap is None:
+                    # A+B 2026-12-06: a solve on the loop after this build with no snapshot is a
+                    # fault; a claimed run refuses any held problem without one; otherwise (solved
+                    # before this build, or off the loop) today's pose read stays, marked + counted
+                    fault = self._snapshot_fault(pid)
+                    if fault is not None:
+                        raise TaughtRefused(f"problem {problem_id!r}: held problem {pid!r} {fault}")
+                    if claimed:
+                        raise TaughtRefused(
+                            f"problem {problem_id!r}: held problem {pid!r} has no solve snapshot; "
+                            "a claimed run holds only problems with one"
+                        )
                     baseline_src[pid] = "pose read (no solve snapshot)"
+                    no_snapshot.append(pid)
                     continue
                 now = baseline[pid]
                 gone = [i for i, ok in enumerate(snap) if ok and not (i < len(now) and now[i])]
@@ -1421,6 +1434,10 @@ class Grower:
                 row["held"] = baseline
                 row["held_assert"] = asserted  # per held problem: is the silent check in force
                 row["held_baseline_source"] = baseline_src
+                row["held_no_snapshot"] = sorted(no_snapshot)  # A: named and counted
+            # A+B 2026-12-06: marks a pose made by this build (a later held pose can tell a loop
+            # solve that should have written a snapshot from a solve made before this build)
+            row["solve_snapshot"] = built.on_solve is not None
             ledger.record_event(row)
         self.posed[problem_id] = entry
         return built
@@ -1620,12 +1637,38 @@ class Grower:
         )
 
     def _solve_snapshots(self):
-        """{problem id: items} from the latest solve snapshot row of each problem on the ledger."""
+        """{problem id: items}: per item, the OR of every solve snapshot of the problem since its last
+        `unit_retire` row (B, 2026-12-06): a later solve with fewer items right never lowers the
+        baseline, so its loss is refused at the next pose, never quietly accepted."""
         out = {}
         for r in self.ledger.events():
-            if r.get("kind") == SOLVE_SNAPSHOT_KIND:
-                out[r["problem_id"]] = tuple(r["items"])
+            kind, pid = r.get("kind"), r.get("problem_id")
+            if kind == "unit_retire":
+                out.pop(pid, None)
+            elif kind == SOLVE_SNAPSHOT_KIND:
+                items, was = tuple(r["items"]), out.get(pid)
+                if was is not None and len(was) != len(items):
+                    raise TaughtRefused(
+                        f"problem {pid!r}: solve snapshots of {len(was)} and {len(items)} items"
+                    )
+                out[pid] = items if was is None else tuple(a or b for a, b in zip(was, items))
         return out
+
+    def _snapshot_fault(self, pid):
+        """None, or why a SOLVED held problem with no snapshot is a fault (A): it was posed by this
+        build on this ledger (its pose row carries `solve_snapshot`), so its loop solve should have
+        written one. A pose before this build, or a problem solved off the loop, is not a fault."""
+        pose = None
+        for r in self.ledger.events():
+            if r.get("kind") == POSE_KIND and r.get("problem_id") == pid:
+                pose = r
+        if pose is None or "solve_snapshot" not in pose:
+            return None
+        if self.ledger.ledger(pid).state != "SOLVED":
+            return None
+        if not pose["solve_snapshot"]:
+            return "was solved on the loop by a learner that writes no solve snapshot"
+        return "was solved on the loop and its solve snapshot is missing"
 
     def _guard_retention(self, loop, epochs, solved):
         """The COMMIT (record sections 22, 24, 32 and 34; A+B signed): called after every attempt's
