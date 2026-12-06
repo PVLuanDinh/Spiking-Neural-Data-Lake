@@ -1,6 +1,6 @@
 """T131 tail row: dev reads of reader-fix candidates (spent seeds only). Design: T131-TAIL-FIX-DESIGN-DRAFT-1206.md (d0).
 
-Usage: python tail_fix.py SEED CAND DATA OUTDIR
+Usage: python tail_fix.py SEED CAND DATA OUTDIR [N]   (N = lines, default 2048; rows at other N carry _N in the name)
   CAND = E0 (E.S1 as pinned) | F1L | F1E | F2 (theta = D's form) | F2z (theta = 0, reported beside)
   DATA = ladder (task B as built, plain + twin) | dose65 | dose75 | dose90 (plain) | vol200 | vol300 | vol400 (plain + twin)
          | three (A, B as built, then a balanced task of 2 new labels C/D; plain; g trace; D's condition 1)
@@ -166,18 +166,21 @@ def cell(seed, X, cand, data, conflict):
 
 
 def main():
+    global N
     seed, cand, data, outdir = int(sys.argv[1]), sys.argv[2], sys.argv[3], sys.argv[4]
+    N = int(sys.argv[5]) if len(sys.argv) > 5 else 2048
     n_txt = 600 if data.startswith("vol") or data == "three" else 400
     ps, items = rc.pools(seed, N // 256), rc.texts(seed, n_txt)
     X = [rc.feats(ps, t) for t in items]
-    row = {"seed": seed, "cand": cand, "data": data, "runner_sha256": rc._sha(rc.__file__), "reader_sha256": rc.READER_SHA256}
+    row = {"seed": seed, "cand": cand, "data": data, "n": N, "runner_sha256": rc._sha(rc.__file__), "reader_sha256": rc.READER_SHA256}
     if data == "three":
         row["plain"] = three(seed, X, cand)
     else:
         row["plain"] = cell(seed, X, cand, data, False)
     if not data.startswith("dose") and data != "three":
         row["twin"] = cell(seed, X, cand, data, True)
-    with open(os.path.join(outdir, f"fix_{cand}_{data}_{seed}.json"), "x", encoding="ascii") as f:
+    tag = "" if N == 2048 else f"_{N}"
+    with open(os.path.join(outdir, f"fix_{cand}_{data}{tag}_{seed}.json"), "x", encoding="ascii") as f:
         json.dump(row, f)
 
 

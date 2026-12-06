@@ -107,3 +107,40 @@ E.S1 as built. Wording until then: "E.S1 forgets taught items when a later task'
   A and B; F2 learns task 3 (1.0) and loses A and B entirely (0.0); F1E's g for the new labels falls to 0.50 (it does
   not stay at 1: once A and B fade, the mean count over live labels falls). One smoke seed only; the cell is read on
   the 20 dose seeds.
+
+## Dev result at 2,048 (2026-12-06; 950 rows, spent seeds, by dated line d0-1; dev, not evidence)
+
+Rows t131-tail-fix/rows/, read by tail_fix_read.py.txt into fix_read.json (print in fix_read_full.txt). Forking paths:
+five readers on the same spent seeds, so every pass here is optimistic.
+
+| cell (bar) | E0 (E.S1) | F1L | F1E | F2 | F2z |
+|---|---|---|---|---|---|
+| rule 3: losers fixed of 15 (>= 12), twin mean, Z clean | 0, 0.66, yes | 7, 0.76, yes | 14, 0.86, yes | **15, 1.00, yes** | 12, 0.98, 5 Z fail |
+| 16 lopsided non-tail seeds (all <= 0.05, B bal >= 0.90) | 11 fail | 3 fail | pass | **pass** | 2 fail |
+| dose 0.65: seeds ok (>= 18 of 20) | 0 | 0 | 20 | **20** | 18 |
+| dose 0.75: seeds ok (>= 18 of 20); B balanced | 0; 0.50 | 0; 0.54 | 0; 0.73 | **20; 1.00** | 17; 1.00 |
+| dose 0.90 (report): collapsed seeds, A balanced after | 20, 0.50 | 20, 0.50 | 20, 0.50 | **0, 1.00** | 0, 0.95 |
+| volume 200/300/400 balanced: mean drop, seeds > 0.10 | 0.00, 0 at every size | 0.01, 1 at 400 | 0.00, 0 | **0.00, 0** | 0.02-0.04, 1-3 |
+| volume twin mean (teeth) | 0.997 | 1.00 | 1.00 | 1.00 | 0.98 |
+| A balanced before B (ladder cells) | 0.996 | 1.000 | 1.000 | 1.000 | 1.000 |
+| three-task: g stays 1 (F1 only) | - | 20 of 20 | 0 of 20 (min 0.50) | - | - |
+| three-task (report): A, B after task 3; task 3 accuracy | 1.0, 1.0; **0.0** | 1.0, 1.0; **0.0** | 1.0, 1.0; **0.0** | **0.0, 0.0; 1.0** | 0.05, 0.08; 1.0 |
+
+Reading by the written bars:
+- **F2 is the only candidate that meets every bar at 2,048.** F1L fails rule 3, the lopsided seeds and both doses. F1E
+  fails dose 0.75 (B balanced 0.73: it stops the collapse but B is not learned) and D's g check (g falls to 0.50). F2z
+  fails rule 3 (5 Z seeds) and dose 0.75 (17 of 20). F2 does not pass by learning A less firmly: A balanced before B is
+  1.000, and every teeth read is 1.00.
+- **Volume axis:** E.S1 itself loses nothing on a balanced B of 200, 300 or about 394 items, so on these seeds the tail
+  is not caused by B's volume when B is balanced. Control (b) in part A fixed 13 of 15 by cutting items, but it cut
+  them from a lopsided B. Read together: the label mix is the active part here; volume adds to it only when B is lopsided.
+- **The three-task cell is the large caveat (report-only by d0-1, but it decides adoption).** A third task with two
+  new labels, carried on pool lines only:
+  - E.S1, F1L and F1E never learn it in 60 epochs (accuracy 0.0 on 20 of 20 seeds) and keep A and B.
+  - F2 learns it on 20 of 20 seeds and then answers C/D everywhere, so A and B fall to 0.0.
+  - Reading (code plus rows, not a tested mechanism): E.S1's surplus +1 deposits are a large margin, and the same margin
+    that makes the tail also blocks new labels. F2 keeps only a one-deposit margin, so a later task on shared lines
+    takes over. Neither behaviour is acceptable for "grows and never forgets": one cannot learn new answers, the other
+    forgets old ones when it does. The lopsided-B fix and the new-label cell pull in opposite directions.
+- Next, by d0-1: F2 at 16,384 on the 38 named seeds (running). F1+F2 combinations or F3 only by a new dated line. The
+  three-task cell needs C and D's ruling before any candidate is pinned: is it a bar, and in what form?

@@ -1,0 +1,67 @@
+"""T131 tail fix dev read, by dated line d0-1 (T131-TAIL-FIX-DESIGN-DRAFT-1206.md). Usage: python tail_fix_read.py ROWDIR"""
+import glob, json, math, os, statistics as st, sys
+
+rowdir = sys.argv[1]
+L = [49143, 49146, 49194, 49202, 49204, 49229, 49241, 49244, 49272, 49280, 49282, 49283, 49304, 49324, 49379]
+Z = [49149, 49170, 49178, 49179, 49182, 49183, 49193, 49196, 49205, 49208, 49213, 49215, 49216, 49223, 49246,
+     49276, 49279, 49285, 49299]
+LOP = [49152, 49158, 49160, 49161, 49163, 49173, 49198, 49233, 49258, 49273, 49287, 49303, 49306, 49338, 49358, 49361]
+D = [49145, 49149, 49150, 49151, 49154, 49155, 49167, 49168, 49170, 49177, 49178, 49183, 49186, 49187, 49190,
+     49192, 49193, 49196, 49199, 49203]
+rows = {}
+for f in glob.glob(os.path.join(rowdir, "fix_*.json")):
+    r = json.load(open(f))
+    rows[(r["cand"], r["data"], r["seed"])] = r
+
+
+def tq95(df):
+    z = 1.6448536269514722
+    return z + (z**3 + z) / 4 / df + (5 * z**5 + 16 * z**3 + 3 * z) / 96 / df**2 + (3 * z**7 + 19 * z**5 + 17 * z**3 - 15 * z) / 384 / df**3
+
+
+def teeth(vals):
+    m, sd = st.fmean(vals), st.stdev(vals)
+    return m, m - tq95(len(vals) - 1) * sd / math.sqrt(len(vals))
+
+
+out = {}
+for c in ("E0", "F1L", "F1E", "F2", "F2z"):
+    o = {}
+    g = lambda d, s: rows.get((c, d, s))
+    if all(g("ladder", s) for s in L + Z + LOP):
+        fixed = [s for s in L if g("ladder", s)["plain"]["drop60"] <= 0.05 and g("ladder", s)["plain"]["b_bal60"] >= 0.90]
+        tm, tlo = teeth([g("ladder", s)["twin"]["drop60"] for s in L])
+        zbad = [s for s in Z if g("ladder", s)["plain"]["drop60"] > 0.05]
+        lbad = [s for s in LOP if g("ladder", s)["plain"]["drop60"] > 0.05 or g("ladder", s)["plain"]["b_bal60"] < 0.90]
+        o["rule3"] = {"losers_fixed": len(fixed), "twin_mean": tm, "twin_lower": tlo, "Z_above_005": zbad,
+                      "pass": len(fixed) >= 12 and tm >= 0.30 and tlo > 0.05 and not zbad}
+        o["lop16"] = {"fail": lbad, "pass": not lbad,
+                      "drops": {s: g("ladder", s)["plain"]["drop60"] for s in LOP}}
+        o["ladder_a_bal_before_mean"] = st.fmean(g("ladder", s)["plain"]["a_bal_before"] for s in L + Z + LOP)
+    for d in ("dose65", "dose75", "dose90"):
+        if all(g(d, s) for s in D):
+            p = [g(d, s)["plain"] for s in D]
+            ok = sum(x["b_bal60"] >= 0.90 and x["drop60"] <= 0.05 for x in p)
+            o[d] = {"seeds_ok": ok, "drop_mean": st.fmean(x["drop60"] for x in p), "drop_max": max(x["drop60"] for x in p),
+                    "b_bal_mean": st.fmean(x["b_bal60"] for x in p), "a_bal60_mean": st.fmean(x["a_bal60"] for x in p),
+                    "collapsed": sum(x["b_majority_answer_share"] >= 0.95 and x["b_bal60"] <= 0.55 for x in p),
+                    "a_bal_before_mean": st.fmean(x["a_bal_before"] for x in p)}
+            if d != "dose90":
+                o[d]["pass"] = ok >= 18
+    for d in ("vol200", "vol300", "vol400"):
+        if all(g(d, s) for s in D):
+            p = [g(d, s) for s in D]
+            tm, tlo = teeth([x["twin"]["drop60"] for x in p])
+            o[d] = {"drop_mean": st.fmean(x["plain"]["drop60"] for x in p), "drop_max": max(x["plain"]["drop60"] for x in p),
+                    "above_010": sum(x["plain"]["drop60"] > 0.10 for x in p), "b_bal_mean": st.fmean(x["plain"]["b_bal60"] for x in p),
+                    "b_items_mean": st.fmean(x["plain"]["b_items"] for x in p), "twin_mean": tm, "twin_lower": tlo,
+                    "a_bal_before_mean": st.fmean(x["plain"]["a_bal_before"] for x in p)}
+    if all(g("three", s) for s in D):
+        p = [g("three", s)["plain"] for s in D]
+        o["three"] = {k: st.fmean(x[k] for x in p) for k in ("a_before", "a_after_b", "b_after_b", "a_after_3", "b_after_3", "t3_acc")}
+        gm = [x["g_new_labels_min"] for x in p if x["g_new_labels_min"] is not None]
+        o["three"]["g_min"] = min(gm) if gm else None
+        o["three"]["g_all_one_seeds"] = sum(bool(x["g_new_labels_all_one"]) for x in p)
+    out[c] = o
+json.dump(out, open(os.path.join(os.path.dirname(os.path.abspath(rowdir)), "fix_read.json"), "w"), indent=1, sort_keys=True)
+print(json.dumps({c: {k: ({kk: vv for kk, vv in v.items() if kk != "drops"} if isinstance(v, dict) else v) for k, v in o.items()} for c, o in out.items()}, indent=1))
