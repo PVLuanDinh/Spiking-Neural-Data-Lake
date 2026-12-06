@@ -34,8 +34,8 @@ after hold. So "deeper anchoring at commit slowing reuse" (A's explanation, whic
 
 ## Splitting row 2's halves (fold 2; reported, decides nothing beyond the labels)
 
-- E/I reset alone (i): cheaper than FULL on seed 7 (by 5.0 over 1-16, under the 4-pin only on seed 8900, where
-  it is 2.25 dearer). It meets the pin on one seed only.
+- E/I reset alone (i): 5.0 cheaper than FULL over 1-16 on seed 7 (meets the pin there) and 2.25 dearer on
+  seed 8900. It meets the pin on one seed only, so it reads NO COST GAIN SHOWN.
 - Deferral alone (iv): dearer than FULL on both seeds (3.75 and 8.25 over 1-16), mostly on problems 1-12.
   On 13-16 it is close to FULL (34 vs 33, 36 vs 29).
 - Joint (row 2): 13-16 costs 50 and 49 against 41/34 for (i) and 34/36 for (iv). The halves do not add on the
