@@ -929,7 +929,10 @@ def test_params_fingerprint_chains_the_live_bundles_and_a_live_write_moves_it():
     stored = rp._crc_arrays(pool.params())
     assert base != stored  # the chain adds the live (post, pre, q) triples
     key = sorted(pool._syn.bundles)[0]
-    pool._syn.bundles[key][1][0] += 1  # one live weight, the stored lists untouched
+    posts, q = pool._syn.bundles[key]  # read-only arrays (C+D (i)): rebind a re-weighted copy
+    q = q.copy()
+    q[0] += 1
+    pool._syn.bundles[key] = (posts, q)  # one live weight, the stored lists untouched
     assert pool.params_fingerprint() != base and rp._crc_arrays(pool.params()) == stored
     assert sorted(pool.params()) == ["pre", "w"]  # the stored lists' parameter keys
 
@@ -1005,12 +1008,18 @@ def test_kernel_state_and_tick_cannot_be_deep_copied_so_the_pool_rebuilds_its_co
     assert twin._kt is not pool._kt and twin._syn is not pool._syn and twin._kt.syn is twin._syn
     for name, array in pool._kt.state.arrays.items():
         assert not np.shares_memory(twin._kt.state.arrays[name], array), name
+    # CHANGED ON PURPOSE 2026-12-05 (C+D, incremental compile (i)): this red asserted the copy's
+    # bundle arrays share no memory with the original's. The copy now SHARES them (the table copy
+    # dominated a transaction's cost: docs/handoff/join-scale/tx-cost-1205.jsonl), and every bundle
+    # array is read-only, so an in-place write raises instead of reaching the original.
+    assert twin._syn.bundles is not pool._syn.bundles and twin._syn.by_pre is not pool._syn.by_pre
     for key, (posts, qs) in pool._syn.bundles.items():
         t_posts, t_qs = twin._syn.bundles[key]
-        assert not np.shares_memory(posts, t_posts) and not np.shares_memory(qs, t_qs)
-    # writes to the copy's live bundle, membranes and charge leave the original untouched
+        assert t_posts is posts and t_qs is qs and not posts.flags.writeable
+    with pytest.raises(ValueError, match="read-only"):
+        twin._syn.bundles[next(iter(twin._syn.bundles))][1][0] += 1
+    # writes to the copy's membranes and charge leave the original untouched
     before = pool.fingerprint()
-    twin._syn.bundles[next(iter(twin._syn.bundles))][1][0] += 1
     twin.v = np.ones(twin.n)
     twin.acc = np.ones(twin.n, dtype=np.int64)
     assert pool.fingerprint() == before

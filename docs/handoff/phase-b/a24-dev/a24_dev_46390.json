@@ -1,0 +1,132 @@
+{
+ "config": {
+  "T_in": 1,
+  "g": 4,
+  "k": 8,
+  "lambda": 0.9,
+  "w": 0.25
+ },
+ "lif_rheobase": 0.10000005365873221,
+ "mixed_r_safe": {
+  "adex": {
+   "in_band": false,
+   "never": 0.7450980392156863,
+   "over_half": 0.0,
+   "rate": 0.005024509803921568,
+   "units": 51
+  },
+  "alif": {
+   "in_band": false,
+   "never": 0.39215686274509803,
+   "over_half": 0.0,
+   "rate": 0.018259803921568625,
+   "units": 51
+  },
+  "lif": {
+   "never": 0.4230769230769231,
+   "over_half": 0.057692307692307696,
+   "rate": 0.13725961538461537,
+   "units": 52
+  },
+  "resonate": {
+   "in_band": false,
+   "never": 0.6470588235294118,
+   "over_half": 0.0,
+   "rate": 0.020588235294117647,
+   "units": 51
+  },
+  "srm": {
+   "in_band": true,
+   "never": 0.39215686274509803,
+   "over_half": 0.0392156862745098,
+   "rate": 0.14950980392156862,
+   "units": 51
+  }
+ },
+ "percepts": 160,
+ "pure": {
+  "adex": {
+   "bars": {
+    "i_band": false,
+    "ii_abs": true,
+    "iii_never": false
+   },
+   "never": 0.6484375,
+   "over_half": 0.0,
+   "rate": 0.00810546875,
+   "units": 256
+  },
+  "alif": {
+   "bars": {
+    "i_band": false,
+    "ii_abs": true,
+    "iii_never": true
+   },
+   "never": 0.43359375,
+   "over_half": 0.0,
+   "rate": 0.0179931640625,
+   "units": 256
+  },
+  "izhikevich": {
+   "bars": {
+    "i_band": false,
+    "ii_abs": true,
+    "iii_never": true
+   },
+   "label": "opt-in; not parity-certified in free run at f32 (A23)",
+   "never": 0.41796875,
+   "over_half": 0.0,
+   "rate": 0.01943359375,
+   "units": 256
+  },
+  "lif": {
+   "never": 0.453125,
+   "over_half": 0.06640625,
+   "rate": 0.14279785156250002,
+   "units": 256
+  },
+  "resonate": {
+   "bars": {
+    "i_band": false,
+    "ii_abs": true,
+    "iii_never": false
+   },
+   "never": 0.578125,
+   "over_half": 0.0,
+   "rate": 0.023779296874999998,
+   "units": 256
+  },
+  "srm": {
+   "bars": {
+    "i_band": true,
+    "ii_abs": true,
+    "iii_never": true
+   },
+   "never": 0.53125,
+   "over_half": 0.015625,
+   "rate": 0.0946044921875,
+   "units": 256
+  }
+ },
+ "scales": {
+  "adex": {
+   "derived": 2348.3335505173986,
+   "impulse_matched": 50115.30385783957,
+   "literal": 234.833481060341,
+   "zoo": 1500.0
+  },
+  "izhikevich": {
+   "derived": 34.51920224963303,
+   "impulse_matched": 26.260931968981446,
+   "literal": 3.4519220772199333,
+   "zoo": 55.0
+  },
+  "resonate": {
+   "derived": 94.39687854624208,
+   "impulse_matched": 300.18083751402656,
+   "literal": 9.439692919841036,
+   "zoo": 130.0
+  }
+ },
+ "seed": 46390
+}
