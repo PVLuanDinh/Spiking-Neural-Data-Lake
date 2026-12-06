@@ -86,3 +86,18 @@ A fixture look, not a measurement. measured SD: none. effect: 4 presentations (o
 mean over 1-16, and any loss for retention (zero bound). target: 2 fixture seeds x 16 later problems x 3 arms.
 looks: one. spending: none. futility: no arm meets the pin closes the row 2 line. cap: 2 seeds; any candidate
 goes to its own round before board seeds.
+
+## Build (PR 44 b7643a7c), not run
+
+Cells `r2.ei` (`combined`; the E/I reset comes from `row2_before`, which arms no deferral on a learner without
+one), `r2.none` and `r2.step` (`combined` plus `_defer_consolidation(learner, "none" | "step")`; `row2` keeps
+"anchor"). `followup_row(seed, world, prior_full_costs)` sits FULL, `row2` (for the code-reading check only,
+reported as `none_equals_row2`: costs, a digest of the final weights, first differing problem) and the three
+arms, plus fresh's costs; `followup_reading(rows)` applies the labels above. CLI: `followz OUT SEED WORLD
+PRIOR_ROWS` (PRIOR_ROWS = the forward read's rows.jsonl; FULL's costs must equal its FULL costs) and
+`readfollowz ROWS`. Each commit reports `wrote_nothing`, `moved_lines`, `answers_same`; an answer changed at
+the step counts as harm, a moved line outside F fails the check. Reds on seed 11: `r2.ei` resets E/I before
+every sitting and arms no deferral; `r2.none` leaves weights, cascades and `cons._prev` byte-identical across
+the solve occasion; `r2.step` moves only F lines, each to one `consolidate` step taken from the same state on a
+copy, with non-F cascades and reference weights unchanged; the label rule on planted rows; the static `_prev`
+site list (two sites added: `state`, `step`). One seed takes about 37 s (timed on seed 11; nothing printed).
