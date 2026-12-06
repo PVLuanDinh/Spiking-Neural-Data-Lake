@@ -1114,6 +1114,75 @@ class PosedActor:
         self.return_neutered = False
         self.reads = self.teaches = 0
 
+    def posed_keys(self, episodes, *, return_neutered=False):
+        """Gate 10 (design gate10-posed-certificate-DESIGN-1206.md r1, sections 2-4): the code the posed
+        read actually uses, for each episode (a list of [text, role, target] turns): the reader
+        learner's OWN `encode` of the probe turn's features, computed by `_turn_features` (the read's one
+        implementation) on a COPY of this actor's fork, reset per episode exactly as an event resets it,
+        with every driving unit and the afferents as they stand now. Nothing on the actor, its fork or
+        its port changes. Returns {"keys", "turns", "digests"}; the digests name every input of the key
+        (r1 point 2 + the reader's encoding, A+B 02:16Z), so any change reads STALE."""
+        _need(self.reader.reread_owed is None, "GATE10_REFUSED: a structure resume is outstanding")
+        learner = self.reader.learner
+        pool = copy.deepcopy(self.reader.drive._pool)  # the actor's fork is never driven here
+        afferents = (
+            {}
+            if self.port is None
+            else self.port.context(self.units, self.clock, neutered=return_neutered)
+        )
+        keys, turns_out, post_reset = [], [], set()
+        for episode in episodes:
+            turns = [[t[0], t[1], None] for t in episode]
+            pool.reset_carriers()  # as `_effect` resets before every event
+            pool.count = 0
+            post_reset.add(pool.fingerprint())
+            features, _, _ = self._turn_features(pool, turns, learner.tau, afferents)
+            keys.append(tuple(int(r) for r in learner.encode(features)))
+            turns_out.append(tuple((t[0], t[1]) for t in turns))
+        _need(
+            len(post_reset) <= 1, "GATE10_REFUSED: the fork's post-reset state differs per episode"
+        )
+
+        def digest(value):
+            return hashlib.sha256(
+                json.dumps(value, sort_keys=True, default=repr).encode()
+            ).hexdigest()
+
+        encode = learner.encode
+        func = getattr(encode, "__func__", encode)
+        code = getattr(func, "__code__", None)
+        return {
+            "keys": keys,
+            "turns": turns_out,
+            "digests": {
+                "fork": digest([sorted(post_reset), sorted(getattr(pool, "_left", ()))]),
+                "units": digest(
+                    [
+                        [
+                            u.unit_id,
+                            list(u.w_in),
+                            u.threshold,
+                            u.window,
+                            u.sign,
+                            list(u.out),
+                            u.active,
+                        ]
+                        for u in sorted(self.units, key=lambda u: u.unit_id)
+                    ]
+                ),
+                "feed": digest(self.feed),
+                "afferents": digest(afferents),
+                "encoding": digest(
+                    [
+                        type(learner).__qualname__,
+                        getattr(func, "__qualname__", repr(func)),
+                        None if code is None else code.co_code.hex(),
+                        learner.n_in,
+                    ]
+                ),
+            },
+        }
+
     def segment_ids(self):
         """This actor's own units (its factory segment; bookkeeping under the port)."""
         return [r["unit_id"] for r in self.factory["units"]]
@@ -1265,11 +1334,36 @@ class PosedActor:
                 "registered target/shuffle vocabulary",
             )
 
-    def _effect(self, value, *, event_id):
-        """One effect implementation; live caller admits first, boot caller validates full receipt."""
+    def _turn_features(self, pool, turns, tau, afferents):
+        """The posed read's features: every turn of the event in order through `pool` (already reset by
+        the caller), the grown units driving it through the feed. ONE implementation, used by the
+        effect and by the gate 10 key read (`posed_keys`), so the certified code is the read's code.
+        Returns (the last turn's features, its ranks, its unit crossings)."""
         from snn_data_lake.growth.grown_code import latencies, segment_psp
         from snn_data_lake.instruments import g5_readout_cells as cells
         from snn_data_lake.readout import inseparable_problem as ip
+
+        features, ranks, crossing = None, None, None
+        for text, _role, _target in turns:
+            ranks = ip.ranks(text)
+            crossing = dict(
+                zip(
+                    (u.unit_id for u in self.units),
+                    latencies(self.units, ranks, tau, afferents=afferents),
+                    strict=True,
+                )
+            )
+            phi = segment_psp(self.units, ranks, tau, self.factory["t_post_g"], afferents=afferents)
+            feed = [sum(w * p for w, p in zip(row, phi, strict=True)) for row in self.feed]
+            # a line joined after this actor's feed was drawn takes no drive from it: the zero
+            # row join_fed_unit gives every other feed (growable.grow_rows)
+            feed += [0.0] * (pool.n - len(feed))
+            features = self.reader.lines(cells.pool_features(pool, text, feed=feed).tolist())
+        return features, ranks, crossing
+
+    def _effect(self, value, *, event_id):
+        """One effect implementation; live caller admits first, boot caller validates full receipt."""
+        from snn_data_lake.instruments import g5_readout_cells as cells
 
         posed_source(value)
         _need(event_id != self.last_event_id, "duplicate actor event")
@@ -1305,22 +1399,7 @@ class PosedActor:
             if self.port is None
             else self.port.context(self.units, self.clock, neutered=value["return_neutered"])
         )
-        features, ranks, crossing = None, None, None
-        for text, _role, _target in value["turns"]:
-            ranks = ip.ranks(text)
-            crossing = dict(
-                zip(
-                    (u.unit_id for u in self.units),
-                    latencies(self.units, ranks, tau, afferents=afferents),
-                    strict=True,
-                )
-            )
-            phi = segment_psp(self.units, ranks, tau, self.factory["t_post_g"], afferents=afferents)
-            feed = [sum(w * p for w, p in zip(row, phi, strict=True)) for row in self.feed]
-            # a line joined after this actor's feed was drawn takes no drive from it: the zero
-            # row join_fed_unit gives every other feed (growable.grow_rows)
-            feed += [0.0] * (pool.n - len(feed))
-            features = self.reader.lines(cells.pool_features(pool, text, feed=feed).tolist())
+        features, ranks, crossing = self._turn_features(pool, value["turns"], tau, afferents)
         learner = self.reader.learner
         answer = learner.respond(features)
         reward = 0.0

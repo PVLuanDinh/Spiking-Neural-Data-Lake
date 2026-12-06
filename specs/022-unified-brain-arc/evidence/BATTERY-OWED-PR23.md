@@ -124,3 +124,10 @@ Checked so far only by the related test files in the cloud (no battery).
   - the whole population, cone per arm, stack None (does not wait on G2), 10 reds, scale (exact up to 2,048 lines, local/incremental certificate a named owed row), and what stays Luan's.
 
   Folded from D: the history-aware adapter note (SORTED line 50) is SUPERSEDED by the gate 10 design (option (b) = the fix; option (a) cannot license a screen; no i.* screen before the build). The T131 carry (c1d eligibility re-screen under the adopted reader) must read the actor's Part D learner, never the adapter's diagnose. Finding record: the retention fixture's c1d CAPACITY is on an ArmLearner (off the path); row 4 closed (PR 47 inherits from PR 31; nothing to re-label).
+- 2026-12-06 ~03:40Z GATE 10 BUILD (design r1 + build record in gate10-posed-certificate-DESIGN-1206.md).
+  - Built: the fail-closed refusal (uncounted=True only); PosedActor._turn_features (the read moved into it unchanged) and posed_keys; capacity_certificate.diagnose_posed and posed_stale; the bound adapter certifies the posed code (POSED_LICENCE).
+  - Reds: tests/test_gate10_posed_certificate.py (8); the gate 10 xfails now pass; chat-path pins moved to an unbound adapter.
+  - Measured: no fork churn over 50 live ticks; the afferent digest changes per taught episode (per-decision recompute; finding for the reader owner).
+  - Kinds UNRESOLVED on every Part D fixture (ii.xor, ii.twin, c1d; 0 and 3 units). The design returns to A+B for the kernel branch.
+  - OWED: key build at 2,048 lines; the reader-adoption rebuild (PR 46); the encoding digest form (held for A+B); full suite.
+  - Ran: the gate 10 files, the adapter, port, posed-actor and certificate groups; ruff.

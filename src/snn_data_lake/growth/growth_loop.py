@@ -528,6 +528,9 @@ def label_probabilities(drives):
 #: the posed door's licence labels: which code its certificate read (see CanonicalGrowthAdapter.diagnose)
 FROZEN_ONLY_LICENCE = "frozen-only licence"
 GROWN_LICENCE = "frozen + grown segment licence"
+#: gate 10 (2026-12-06): a bound adapter certifies the code the posed read uses (the actor's reader
+#: learner's own encode of its pool features, every driving unit inside the key)
+POSED_LICENCE = "posed-code licence (gate 10)"
 
 #: G3's seed block (SEEDS.md): every seed the loop hands a randomness stream stays inside it
 SEED_BLOCK = (9000, 10000)
@@ -974,6 +977,7 @@ class CanonicalGrowthAdapter:
             raise ValueError("complete canonical construction item set required")
         self.learner, self.problem, self.seed = learner, problem, seed
         self._reader, self._texts, self._labels = reader, texts, labels
+        self._episodes = tuple(tuple((t.text, t.role) for t in episode) for episode in epoch)
         self.last_diagnosis = None
 
     @classmethod
@@ -1284,6 +1288,21 @@ class CanonicalGrowthAdapter:
         from snn_data_lake.growth import capacity_certificate
         from snn_data_lake.readout.posed_problem import _chat_context
 
+        if hasattr(self, "_engine_binding"):
+            # gate 10 (design r1): a BOUND adapter certifies the code the posed read uses -- the
+            # actor's reader learner, every driving unit -- never the chat learner (finding 2026-12-06)
+            _, actor = self._require_engine()
+            read = actor.posed_keys(self._episodes)
+            self.last_diagnosis = capacity_certificate.diagnose_posed(
+                actor.reader.learner,
+                read["keys"],
+                read["turns"],
+                self._labels,
+                units=tuple(actor.units),
+                digests=read["digests"],
+            )
+            self.last_diagnosis.log["licence"] = POSED_LICENCE
+            return self.last_diagnosis.kind
         units, afferents = (), None
         if self.learner._g9_context is not None:
             context, units, afferents = _chat_context(self.learner)

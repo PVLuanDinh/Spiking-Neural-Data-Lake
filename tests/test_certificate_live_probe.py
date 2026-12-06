@@ -1,6 +1,13 @@
 """The certificate's separator probe on a REAL Brain's learner (dated fix 2026-12-05,
 certificate-afferents-1205.md section "live probe"): the probe is a copy without the brain's event
-sink, so the diagnosis runs and the probe's reads reach neither the sink nor the lake."""
+sink, so the diagnosis runs and the probe's reads reach neither the sink nor the lake.
+
+Gate 10 (2026-12-06, design gate10-posed-certificate-DESIGN-1206.md r1): a BOUND adapter now
+certifies the posed read's code (`diagnose_posed`), so the chat-learner certificate these reds
+pin is reached here through `capacity_certificate.diagnose` directly or through an UNBOUND
+adapter on the same Brain learner (the branch that remains in
+`CanonicalGrowthAdapter.diagnose`). Its kinds are "certificate on the chat learner (not the
+taught learner)"."""
 
 import gc
 import os
@@ -63,11 +70,11 @@ def test_diagnose_runs_on_a_real_brains_learner_and_the_probe_reaches_no_sink_or
     from snn_data_lake.substrate import home
 
     with _owner() as brain:
-        adapter = _bind(brain)
+        _bind(brain)
         learner = brain.brain._ixn
+        adapter = CanonicalGrowthAdapter(learner, PROBLEMS[PID], seed=SEED)  # unbound: chat code
         assert learner.event_sink is not None  # the bound Brain method that holds the lock
         assert adapter.diagnose() == "SEPARABLE"  # was: TypeError, cannot pickle '_thread.RLock'
-        # the posed door's rows carry the frozen-only licence label (A+B, 2026-12-05)
         assert adapter.last_diagnosis.log["licence"] == "frozen-only licence"
         assert adapter.evidence()["licence"] == adapter.evidence()["log"]["licence"]
         calls, real = [], learner.event_sink
@@ -124,12 +131,13 @@ def test_the_live_adapter_diagnoses_the_taught_items_with_the_learners_own_segme
     from snn_data_lake.readout.taught_problems import Reader
 
     with _owner() as brain:
-        adapter = _bind(brain, "ii.xor")
+        bound = _bind(brain, "ii.xor")
         learner = brain.brain._ixn
+        adapter = CanonicalGrowthAdapter(learner, PROBLEMS["ii.xor"], seed=SEED)  # chat code
         assert adapter.diagnose() == "CAPACITY"
         before = adapter.evidence()
         assert before["licence"] == "frozen-only licence"  # nothing bound into the context yet
-        _admit_one(brain, adapter)
+        _admit_one(brain, bound)
         assert learner._g9_context is not None
         seen, real = [], cc.diagnose
 
@@ -146,7 +154,7 @@ def test_the_live_adapter_diagnoses_the_taught_items_with_the_learners_own_segme
         assert taught == (adapter._texts, adapter._labels)  # the reader's span: the taught items
         # one queue: the units and the queue are the reader's own parse of the learner's context
         _, own_units, own_queue = _chat_context(learner)
-        assert units == tuple(own_units) == adapter.segment and afferents == own_queue
+        assert units == tuple(own_units) == bound.segment and afferents == own_queue
         # the taught items, never the validation items
         problem, reader = adapter.problem, Reader(learner, history=False)
         (epoch,) = problem.teach_epochs(SEED, 1)
@@ -172,7 +180,8 @@ def test_a_run_that_admits_nothing_reads_what_the_frozen_only_door_read():
     assert unbound.evidence()["licence"] == "frozen-only licence"
     # starting case 2: a bound learner whose context holds ZERO units (the new argument path)
     with _owner() as brain:
-        adapter = _bind(brain, "ii.xor")
+        _bind(brain, "ii.xor")
+        adapter = CanonicalGrowthAdapter(brain.brain._ixn, PROBLEMS["ii.xor"], seed=SEED)
         context = adapter.learner._g9_context
         assert context is not None and context["units"] == []
         kind = adapter.diagnose()

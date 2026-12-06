@@ -491,6 +491,54 @@ def diagnose(learner, texts, labels, history_texts=None, units=(), afferents=Non
     return Diagnosis("UNRESOLVED", 0)
 
 
+PART_D_STATE = (
+    "Part D STATE licenses no growth until a pool-growth route exists (gate 10 r1 point 5)"
+)
+PART_D_CONE = "Part D separator not searched: the per-arm cone is unreviewed (gate 10 r1 point 6)"
+
+
+def diagnose_posed(learner, ranks_list, turns_list, labels, *, units=(), digests=None):
+    """Gate 10 (design gate10-posed-certificate-DESIGN-1206.md r1): the diagnosis on the code the
+    posed read uses -- `ranks_list` is the reader learner's OWN encode of each taught item's probe-turn
+    features (`PosedActor.posed_keys`), so the lift is over (line, rank) of THAT code. Grown units act
+    through the pool feed and are inside the key, never separate columns; `units` is recorded only.
+    k > 0: identical turn lists under different labels = DATA; else STATE, reported, NO growth (the
+    returned kind is UNRESOLVED). k = 0: an exact lift witness = CAPACITY; otherwise UNRESOLVED (the
+    separator is not searched until the cone is reviewed, so SEPARABLE never comes from here)."""
+    ys = [learner.responses.index(lab) for lab in labels]
+    keys = [lift_keys(r) for r in ranks_list]
+    log = {
+        "code": "posed",
+        "learner": type(learner).__qualname__,
+        "n_in": learner.n_in,
+        "units": sorted(u.unit_id for u in units),
+        "digests": dict(digests or {}),
+    }
+    k = contradiction_count(keys, ys)
+    if k > 0:
+        same = {}
+        for key, y, turns in zip(keys, ys, turns_list):
+            same.setdefault(key, []).append((y, tuple(turns)))
+        data = any(
+            len({y for y, t in group if t == t0}) > 1 for group in same.values() for _, t0 in group
+        )
+        if data:
+            return Diagnosis("DATA", k, log=log)
+        return Diagnosis("UNRESOLVED", k, log={**log, "part_d_kind": "STATE", "why": PART_D_STATE})
+    w = farkas_witness(keys, ys, len(learner.responses))
+    if w is not None:
+        return Diagnosis("CAPACITY", 0, witness=w, log={**log, "path": w.path})
+    return Diagnosis("UNRESOLVED", 0, log={**log, "why": PART_D_CONE})
+
+
+def posed_stale(diagnosis, digests):
+    """Gate 10 r1 point 2: the names of the key's inputs whose digest differs from the ones the
+    diagnosis was computed under (fork, units, feed, afferents, encoding). Non-empty = STALE: the
+    certificate is never reused, it is recomputed on the decision's own state."""
+    held = (diagnosis.log or {}).get("digests") or {}
+    return sorted(k for k in set(held) | set(digests) if held.get(k) != digests.get(k))
+
+
 def main():
     from snn_data_lake.readout.interaction_learning import SpikingInteractionLearner
 

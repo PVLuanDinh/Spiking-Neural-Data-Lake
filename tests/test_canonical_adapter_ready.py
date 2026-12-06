@@ -40,6 +40,7 @@ import types
 import pytest
 
 from snn_data_lake.growth import growth_loop
+from snn_data_lake.growth.capacity_certificate import item_ranks
 from snn_data_lake.growth.growth_loop import BudgetValues, Ledger, LedgerError, make_admission
 from snn_data_lake.growth.placement import DENSITY_FIXTURE_PER_MM2
 
@@ -81,7 +82,18 @@ def _bound_adapter(pid="ii.xor"):
             _r2_fault=None,
             brain=types.SimpleNamespace(_ixn=learner),
             _g9_actors={
-                problem.id: types.SimpleNamespace(factory={"engine_binding": copy.deepcopy(config)})
+                problem.id: types.SimpleNamespace(
+                    factory={"engine_binding": copy.deepcopy(config)},
+                    # gate 10 (2026-12-06): a bound adapter certifies the actor's posed code; this
+                    # fake actor's "posed code" is the learner's own rank code of the taught texts
+                    reader=types.SimpleNamespace(learner=learner),
+                    units=(),
+                    posed_keys=lambda episodes: {
+                        "keys": item_ranks(learner, adapter._texts),
+                        "turns": [tuple(e) for e in episodes],
+                        "digests": {},
+                    },
+                )
             },
         ),
         "schedule": (tuple(tuple(episode) for episode in epoch),),

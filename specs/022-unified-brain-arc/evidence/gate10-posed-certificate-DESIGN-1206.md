@@ -322,3 +322,76 @@ needs no live step.
    under this kernel", with a rigorous exactness rule), tied to the readout-encoding row (PR 46).
 
 The three r0 open questions are settled by points 5, 6 and 8.
+
+## Dated line 2026-12-06 (A+B 02:16Z): the reader-switch sequencing condition
+
+The key is taken from the reader learner's OWN path: `PosedActor.posed_keys` calls `learner.encode` on the
+features computed by `_turn_features`. The effect uses the same `_turn_features` helper (the read was moved into
+it, unchanged). Nothing re-implements `rank_code`.
+
+The staleness digest carries an `encoding` field: a hash of the learner class's qualname, the encode
+function's qualname, its bytecode, and `n_in`. No learner file is edited. That field is HELD pending A+B's
+choice of form (coordinator 02:26Z).
+
+The lift and exactness rules (sections 3 and 5) are reader-specific, and are re-reviewed under any adopted
+reader. OWED, a named dependency: a reader adoption (PR 46, T131) means rebuilding this certificate's key
+rules under the adopted reader, as with the carrier-probe twin. The encoding author confirms the kernel
+reading: a firing line weighs about 6e-13, silent lines exp(-(1+j)/8).
+
+## Build record 2026-12-06 (fixtures and throwaway homes only)
+
+**Built:**
+- Section 0's fail-closed refusal, in `GrowthLoop.__init__` after the readiness gate, and in
+  `Grower.pose_taught` BEFORE the owner binding. It accepts `uncounted=True` only; the pose row then carries
+  `uncounted`.
+- `PosedActor._turn_features`, the read's one implementation, and `PosedActor.posed_keys`, which reads a COPY of
+  the fork, reset per episode as an event resets it, with afferents as they stand. It refuses while a
+  structure resume is outstanding, and refuses if the post-reset state differs between episodes.
+- `capacity_certificate.diagnose_posed`:
+  - DATA when equal keys come from equal turn lists;
+  - STATE otherwise, reported, with UNRESOLVED returned and no growth;
+  - an exact lift witness gives CAPACITY;
+  - anything else is UNRESOLVED with the cone reason, never SEPARABLE.
+- `capacity_certificate.posed_stale`.
+- A bound `CanonicalGrowthAdapter.diagnose` now certifies the posed code, with POSED_LICENCE, the
+  population's unit ids in the log, and the digests. An unbound adapter keeps the chat branch, labelled as the
+  certificate on the chat learner.
+
+**Reds:**
+- tests/test_gate10_posed_certificate.py (8);
+- tests/test_certificate_reads_the_posed_code.py: the two gate 10 xfails now PASS with their markers removed,
+  plus the refusal red;
+- tests that pinned the chat certificate on a bound adapter were moved to an unbound adapter on the same Brain
+  learner (test_certificate_live_probe.py) or to the posed licence (test_one_grower_t6b.py,
+  test_canonical_adapter_ready.py).
+
+**Churn, measured (fixture, seed 0, 50 live ticks; the live reservoir advanced 24 percepts):**
+- (a) Fork: a fork of the live reservoir has the same post-reset fingerprint after the ticks; the actor's own
+  fork digest and all keys are unchanged. **No churn.** The reset returns the KernelState to base.
+- (d) Afferents: the digest CHANGES after every taught episode (port pending 0 -> 3 on 27 rows; the keys
+  happened not to move). The episode loop sends no reset op between episodes, so the return queue carries
+  across episodes.
+- DATED LINE (B's branch, no new round): the certificate is computed per decision on that decision's own
+  state. STALE only forbids reuse, and the adapter recomputes at every `diagnose`.
+- FINDING for the reader owner (A's reading): a posed item's key can depend on the return queue left by
+  earlier episodes. The reset-fork guarantee F32 holds for the pool, not for the return port's afferents.
+
+**Kinds, measured** (fixture seeds 9900 (exposed) and 0; reported, no claim):
+
+| Problem | Route | Items | Distinct keys | Kind |
+|---------|-------|-------|---------------|------|
+| ii.xor | zero units | 4 | 4 | UNRESOLVED |
+| ii.twin | zero units | 4 | 4 | UNRESOLVED |
+| c1d | zero units | 32 | 32 | UNRESOLVED |
+| ii.xor | posed actor, 3 units | 4 | 4 | UNRESOLVED |
+| c1d | posed actor, 3 units | 32 | 32 | UNRESOLVED |
+
+Lift CAPACITY NEVER fires. As B predicted, on distinct 256-line pool keys the one-hot (line, rank) lift admits
+no witness. So under r1 point 9 the design RETURNS to A+B for a kernel-specific branch ("not separable under
+this kernel", with a rigorous exactness rule), tied to the readout-encoding row (PR 46). Until then the
+posed path licenses no growth through the certificate.
+
+**Times:**
+- Measured, 256 lines: key build 0.008 s (4 items) to 0.045 s (32 items); LP 0.015 s to 0.18 s.
+- Synthetic distinct keys, 32 items: LP 0.12 s at 256 lines and 1.4 s at 2,048 lines.
+- Key build at 2,048 lines is OWED: no 2,048-line pool fixture on this path.

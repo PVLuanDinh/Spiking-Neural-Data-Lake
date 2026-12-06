@@ -8,10 +8,11 @@ The two reads live in different code spaces (52 text-feature lines vs pool lines
 
 What is certified is captured from the adapter itself: the adapter is built by `for_brain` and
 `capacity_certificate.diagnose` is wrapped to record the learner and units the adapter passes (no
-helper re-types the adapter's reads). The preconditions are plain tests that must pass; only the
-two property asserts are under STRICT xfail, until the owed design row lands (owner: G3 runners
-thread, PR 23; dated 2026-12-06, expires 2026-12-31, then re-panelled). P8 FINDING record:
-specs/022-unified-brain-arc/evidence/gate10-certificate-chat-learner-FINDING-1206.md."""
+helper re-types the adapter's reads). The preconditions are plain tests that must pass. The two
+property asserts were STRICT xfails until the gate 10 build (design gate10-posed-certificate-
+DESIGN-1206.md r1): a bound adapter now certifies the posed read's code, and they pass with the
+markers removed. P8 FINDING record: specs/022-unified-brain-arc/evidence/gate10-certificate-chat-
+learner-FINDING-1206.md."""
 
 import dataclasses
 import gc
@@ -26,22 +27,18 @@ from test_one_grower_t6b import _owner as _t6b_owner
 
 from snn_data_lake.growth import capacity_certificate as cc
 
-XFAIL = pytest.mark.xfail(
-    strict=True,
-    reason="gate 10 owed (expires 2026-12-31): the certificate reads the chat learner and the "
-    "operated actor's own segment, not the posed reader with every unit that drives it",
-)
-
 
 def _recording(monkeypatch):
     """Wrap capacity_certificate.diagnose: each call's learner and unit ids, as passed."""
-    calls, real = [], cc.diagnose
+    calls = []
+    for name in ("diagnose", "diagnose_posed"):  # whichever certificate the adapter calls
+        real = getattr(cc, name)
 
-    def recorded(learner, *args, **kwargs):
-        calls.append((learner, tuple(u.unit_id for u in kwargs.get("units", ()))))
-        return real(learner, *args, **kwargs)
+        def recorded(learner, *args, _real=real, **kwargs):
+            calls.append((learner, tuple(u.unit_id for u in kwargs.get("units", ()))))
+            return _real(learner, *args, **kwargs)
 
-    monkeypatch.setattr(cc, "diagnose", recorded)
+        monkeypatch.setattr(cc, name, recorded)
     return calls
 
 
@@ -93,7 +90,6 @@ def test_preconditions_two_actors_and_other_problems_units_drive_the_posed_read(
         assert len(calls) == 1
 
 
-@XFAIL
 def test_with_another_problems_units_the_certificate_reads_the_posed_code(monkeypatch):
     with _two_problem_port(monkeypatch) as (_, _, twin, calls):
         ((learner, certified),) = calls
@@ -118,7 +114,6 @@ def test_preconditions_one_actor(monkeypatch):
         assert len(calls) == 1
 
 
-@XFAIL
 def test_with_one_actor_the_certified_learner_is_the_posed_readers_learner(monkeypatch):
     """B's one-actor variant of assertion (i): no second problem needed for the learner mismatch."""
     with _one_actor(monkeypatch) as (brain, calls):
@@ -133,13 +128,13 @@ def test_the_posed_paths_terminal_row_carries_the_certificates_reason(monkeypatc
     loop goes terminal after A_MAX attempts); before the method the row had no reason."""
     from snn_data_lake.substrate import home
 
-    real, why = cc.diagnose, "planted: the certificate's own reason"
+    real, why = cc.diagnose_posed, "planted: the certificate's own reason"
 
     def planted(*args, **kwargs):
         d = real(*args, **kwargs)
         return dataclasses.replace(d, kind="UNRESOLVED", log={**(d.log or {}), "why": why})
 
-    monkeypatch.setattr(cc, "diagnose", planted)
+    monkeypatch.setattr(cc, "diagnose_posed", planted)
     with home.throwaway_home(), _t6b_owner() as brain:
         problem, kw = _pose_args(brain)
         g = brain.grower
@@ -151,9 +146,9 @@ def test_the_posed_paths_terminal_row_carries_the_certificates_reason(monkeypatc
 
 
 def test_gate10_refusal_fails_closed_and_an_uncounted_run_says_so(tmp_path):
-    """Design r1 point 1 (A+B 2026-12-06): ANY canonical-adapter run with diagnosis on is refused unless
-    marked uncounted=True; a truthy non-True mark, an absent mark and uncounted=False are all refused.
-    diagnosis=False is not touched. The uncounted pose row says so."""
+    """Design r1 point 1 (A+B 2026-12-06): ANY canonical-adapter run with diagnosis on is refused
+    unless marked uncounted=True; a truthy non-True mark, an absent mark and uncounted=False are all
+    refused. diagnosis=False is not touched. The uncounted pose row says so."""
     import test_canonical_adapter_ready as car
 
     from snn_data_lake.growth import growth_loop as gl
