@@ -354,7 +354,12 @@ one, and the testbed has no cross-problem carry (removed, PR 44 86bab948). So:
    it exists the diagnosis is CAPACITY and growth continues batch after batch; only when the units remove the
    witness does it reach `grown_separator`, which returns None on stack-ON, so UNRESOLVED; a solve during the
    A_MAX = 3 idle attempts stands. (The builder read the same from PR 44's base: growth_loop.py GROWTH_KINDS
-   line 59, run() lines 773-788, capacity_certificate.py lines 453-455.) Ruled:
+   line 59, run() lines 773-788, capacity_certificate.py lines 453-455.) G3 confirmed from code (PR 23
+   8a4191ad, 01:37Z): on the arm path a new problem's first diagnosis runs with units=() (ArmLearner passes
+   only this arm's segment; a port holding another problem's units is refused at construction), so it is not
+   the stack-ON grown branch. G3's sentence: the gap loses the SEPARABLE / LEARNING_RULE_DEFICIT reading after
+   growth; it does not stop growth while a shortfall is certified. **UNVERIFIED:** the posed/Brain adapter
+   (CanonicalGrowthAdapter) on a multi-problem port was not traced; the judged rung depends on it. Ruled:
    - (a) Positive control B: a solve after any number of batches counts.
    - (b) A terminal UNRESOLVED after any admission on a stack-ON learner reads **"REFUSED (instrument cannot
      read units on stack-ON; carried certificate owed)"**. It is never a learner failure, and the futility line
