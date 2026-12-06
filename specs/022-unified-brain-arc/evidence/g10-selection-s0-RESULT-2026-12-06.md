@@ -50,3 +50,15 @@ per-label latency counts (`units[].latencies`) are present but are not per item,
 - C, D, E: no S1 arm. F: owed.
 
 Platform key: Linux 6.18.44, py 3.14.6t, numpy 2.5.5/scipy 1.18.1 openblas 0.3.34.237.2, _native sha 62bb43d4.
+
+## Item-table re-replay (dated line in the selection-row draft; ran ~22:00-23:00Z)
+- Fix PR 44 daed9ba5 (blob b3fb48b7) overlaid alone on the spent tree c3c461e5 (_native 62bb43d4). Rows
+  `g10-selection-s0/s0r2-992{2,3}.jsonl`, reading `g10-selection-s0/reading-r2.json` (same script). The earlier
+  s0r rows stay.
+- Gate: 64/64 identical, 0 mismatches. Item table filled on 64/64 runs, 4 item indices each.
+- **Cause A, spread half now measured:** 47 of 50 lifting units fire on all 4 items with a per-item mean-e spread
+  of exactly exp(1/8) = 1.1331 (one latency step); the other 3 fire on 1 or 3 items (spread 1.0 among the items
+  they fire on). By the rule: **A SUPPORTED on 47 of 50 lifting units; 39 of 42 lift runs** (all lifting units of
+  the run meet it). Agrees with the latency-count reading above. Label for G3's unit-source row: "spread half
+  measured (item table)".
+- B, C, D, E counts are unchanged from the first re-run (115/115; 17/42; 0 masks; 0/42).

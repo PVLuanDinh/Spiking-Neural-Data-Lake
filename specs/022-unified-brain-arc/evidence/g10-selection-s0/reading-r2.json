@@ -1,0 +1,1044 @@
+{
+ "A": {
+  "of": 42,
+  "runs": 39,
+  "supported": true
+ },
+ "B": {
+  "mean_dominant": 115,
+  "of_unit_labels": 115,
+  "supported": true
+ },
+ "C": {
+  "of": 42,
+  "runs": 17,
+  "supported": false
+ },
+ "D": {
+  "masks": {
+   "line": 0,
+   "neuron": 0,
+   "none": 890100
+  },
+  "supported": false
+ },
+ "E": {
+  "note": "sign clip only: the band clip is not on this tree (c3c461e5)",
+  "of": 42,
+  "runs_clip_majority": 0,
+  "supported": false
+ },
+ "F": "not read in S0 (owed step)",
+ "identical": 64,
+ "max_abs_out": 89.96097441051715,
+ "per_run": [
+  {
+   "A": true,
+   "B_mean_dominant": 2,
+   "B_units": 2,
+   "C_lead_share_after": 0.49375,
+   "E_clip_share": 0.0003046922608165753,
+   "agreement": {
+    "applied": 94830,
+    "clipped": 24,
+    "mismatch": 0,
+    "skipped": 0
+   },
+   "id": "gen.cap4r.v1.w0.i0",
+   "lifting_units": [
+    43
+   ],
+   "seed": 9922
+  },
+  {
+   "A": true,
+   "B_mean_dominant": 3,
+   "B_units": 3,
+   "C_lead_share_after": null,
+   "E_clip_share": 0.0001901863826550019,
+   "agreement": {
+    "applied": 63079,
+    "clipped": 17,
+    "mismatch": 0,
+    "skipped": 0
+   },
+   "id": "gen.cap4r.v1.w0.i10",
+   "lifting_units": [
+    1
+   ],
+   "seed": 9922
+  },
+  {
+   "A": true,
+   "B_mean_dominant": 2,
+   "B_units": 2,
+   "C_lead_share_after": 0.4953125,
+   "E_clip_share": 0.00048374613003095975,
+   "agreement": {
+    "applied": 184555,
+    "clipped": 3762,
+    "mismatch": 0,
+    "skipped": 0
+   },
+   "id": "gen.cap4r.v1.w0.i20",
+   "lifting_units": [
+    108
+   ],
+   "seed": 9922
+  },
+  {
+   "A": true,
+   "B_mean_dominant": 3,
+   "B_units": 3,
+   "C_lead_share_after": null,
+   "E_clip_share": 0.00018953752843062926,
+   "agreement": {
+    "applied": 63295,
+    "clipped": 17,
+    "mismatch": 0,
+    "skipped": 0
+   },
+   "id": "gen.cap4r.v1.w0.i30",
+   "lifting_units": [
+    23
+   ],
+   "seed": 9922
+  },
+  {
+   "A": false,
+   "B_mean_dominant": 6,
+   "B_units": 6,
+   "C_lead_share_after": 0.4963302752293578,
+   "E_clip_share": 0.08543569106949389,
+   "agreement": {
+    "applied": 42562,
+    "clipped": 573,
+    "mismatch": 0,
+    "skipped": 0
+   },
+   "id": "gen.cap4r.v1.w0.i40",
+   "lifting_units": [
+    43,
+    46,
+    71
+   ],
+   "seed": 9922
+  },
+  {
+   "agreement": {
+    "applied": 129368,
+    "clipped": 1926,
+    "mismatch": 0,
+    "skipped": 0
+   },
+   "id": "gen.cap4r.v1.w0.i50",
+   "lifting_units": [],
+   "seed": 9922
+  },
+  {
+   "agreement": {
+    "applied": 110023,
+    "clipped": 34,
+    "mismatch": 0,
+    "skipped": 0
+   },
+   "id": "gen.cap4r.v1.w0.i60",
+   "lifting_units": [],
+   "seed": 9922
+  },
+  {
+   "A": true,
+   "B_mean_dominant": 2,
+   "B_units": 2,
+   "C_lead_share_after": 0.5146875,
+   "E_clip_share": 0.00040543279951348065,
+   "agreement": {
+    "applied": 85126,
+    "clipped": 22,
+    "mismatch": 0,
+    "skipped": 0
+   },
+   "id": "gen.cap4r.v1.w0.i70",
+   "lifting_units": [
+    60
+   ],
+   "seed": 9922
+  },
+  {
+   "A": true,
+   "B_mean_dominant": 2,
+   "B_units": 2,
+   "C_lead_share_after": 0.51046875,
+   "E_clip_share": 0.000404735404229485,
+   "agreement": {
+    "applied": 95125,
+    "clipped": 25,
+    "mismatch": 0,
+    "skipped": 0
+   },
+   "id": "gen.cap4r.v1.w0.i80",
+   "lifting_units": [
+    43
+   ],
+   "seed": 9922
+  },
+  {
+   "A": true,
+   "B_mean_dominant": 3,
+   "B_units": 3,
+   "C_lead_share_after": null,
+   "E_clip_share": 0.00047321597577134206,
+   "agreement": {
+    "applied": 73933,
+    "clipped": 29,
+    "mismatch": 0,
+    "skipped": 0
+   },
+   "id": "gen.cap4r.v1.w0.i90",
+   "lifting_units": [
+    17
+   ],
+   "seed": 9922
+  },
+  {
+   "agreement": {
+    "applied": 121361,
+    "clipped": 1902,
+    "mismatch": 0,
+    "skipped": 0
+   },
+   "id": "gen.cap4r.v1.w0.i100",
+   "lifting_units": [],
+   "seed": 9922
+  },
+  {
+   "A": true,
+   "B_mean_dominant": 2,
+   "B_units": 2,
+   "C_lead_share_after": 0.49640625,
+   "E_clip_share": 0.00020018016214593134,
+   "agreement": {
+    "applied": 206505,
+    "clipped": 4740,
+    "mismatch": 0,
+    "skipped": 0
+   },
+   "id": "gen.cap4r.v1.w0.i110",
+   "lifting_units": [
+    152
+   ],
+   "seed": 9922
+  },
+  {
+   "A": true,
+   "B_mean_dominant": 2,
+   "B_units": 2,
+   "C_lead_share_after": 0.49328125,
+   "E_clip_share": 0.00030478512648582747,
+   "agreement": {
+    "applied": 94812,
+    "clipped": 30,
+    "mismatch": 0,
+    "skipped": 0
+   },
+   "id": "gen.cap4r.v1.w0.i120",
+   "lifting_units": [
+    46
+   ],
+   "seed": 9922
+  },
+  {
+   "agreement": {
+    "applied": 134971,
+    "clipped": 1895,
+    "mismatch": 0,
+    "skipped": 0
+   },
+   "id": "gen.cap4r.v1.w0.i130",
+   "lifting_units": [],
+   "seed": 9922
+  },
+  {
+   "A": true,
+   "B_mean_dominant": 2,
+   "B_units": 2,
+   "C_lead_share_after": 0.4934375,
+   "E_clip_share": 0.0003044448954739192,
+   "agreement": {
+    "applied": 94882,
+    "clipped": 24,
+    "mismatch": 0,
+    "skipped": 0
+   },
+   "id": "gen.cap4r.v1.w0.i140",
+   "lifting_units": [
+    46
+   ],
+   "seed": 9922
+  },
+  {
+   "A": true,
+   "B_mean_dominant": 2,
+   "B_units": 2,
+   "C_lead_share_after": 0.504375,
+   "E_clip_share": 0.00038955979742890534,
+   "agreement": {
+    "applied": 236946,
+    "clipped": 59,
+    "mismatch": 0,
+    "skipped": 0
+   },
+   "id": "gen.cap4r.v1.w0.i150",
+   "lifting_units": [
+    121
+   ],
+   "seed": 9922
+  },
+  {
+   "A": true,
+   "B_mean_dominant": 2,
+   "B_units": 2,
+   "C_lead_share_after": 0.49328125,
+   "E_clip_share": 0.0003047232097511427,
+   "agreement": {
+    "applied": 94762,
+    "clipped": 24,
+    "mismatch": 0,
+    "skipped": 0
+   },
+   "id": "gen.cap4r.v1.w0.i160",
+   "lifting_units": [
+    46
+   ],
+   "seed": 9922
+  },
+  {
+   "A": false,
+   "B_mean_dominant": 8,
+   "B_units": 8,
+   "C_lead_share_after": 0.5028248587570622,
+   "E_clip_share": 0.18478866956618714,
+   "agreement": {
+    "applied": 43087,
+    "clipped": 1678,
+    "mismatch": 0,
+    "skipped": 0
+   },
+   "id": "gen.cap4r.v1.w0.i170",
+   "lifting_units": [
+    45,
+    59,
+    60,
+    70
+   ],
+   "seed": 9922
+  },
+  {
+   "A": true,
+   "B_mean_dominant": 2,
+   "B_units": 2,
+   "C_lead_share_after": 0.50359375,
+   "E_clip_share": 0.0002891566265060241,
+   "agreement": {
+    "applied": 182292,
+    "clipped": 3011,
+    "mismatch": 0,
+    "skipped": 0
+   },
+   "id": "gen.cap4r.v1.w0.i180",
+   "lifting_units": [
+    101
+   ],
+   "seed": 9922
+  },
+  {
+   "agreement": {
+    "applied": 129137,
+    "clipped": 1959,
+    "mismatch": 0,
+    "skipped": 0
+   },
+   "id": "gen.cap4r.v1.w0.i190",
+   "lifting_units": [],
+   "seed": 9922
+  },
+  {
+   "A": true,
+   "B_mean_dominant": 3,
+   "B_units": 3,
+   "C_lead_share_after": null,
+   "E_clip_share": 0.0004065867046147591,
+   "agreement": {
+    "applied": 59004,
+    "clipped": 24,
+    "mismatch": 0,
+    "skipped": 0
+   },
+   "id": "gen.cap4r.v1.w0.i200",
+   "lifting_units": [
+    28
+   ],
+   "seed": 9922
+  },
+  {
+   "agreement": {
+    "applied": 117927,
+    "clipped": 32,
+    "mismatch": 0,
+    "skipped": 0
+   },
+   "id": "gen.cap4.v1.w0.i0",
+   "lifting_units": [],
+   "seed": 9922
+  },
+  {
+   "A": true,
+   "B_mean_dominant": 2,
+   "B_units": 2,
+   "C_lead_share_after": 0.51390625,
+   "E_clip_share": 0.0004053917097395358,
+   "agreement": {
+    "applied": 85157,
+    "clipped": 22,
+    "mismatch": 0,
+    "skipped": 0
+   },
+   "id": "gen.cap4.v1.w0.i10",
+   "lifting_units": [
+    60
+   ],
+   "seed": 9922
+  },
+  {
+   "A": true,
+   "B_mean_dominant": 2,
+   "B_units": 2,
+   "C_lead_share_after": 0.51046875,
+   "E_clip_share": 0.0004037549207630968,
+   "agreement": {
+    "applied": 95353,
+    "clipped": 25,
+    "mismatch": 0,
+    "skipped": 0
+   },
+   "id": "gen.cap4.v1.w0.i20",
+   "lifting_units": [
+    43
+   ],
+   "seed": 9922
+  },
+  {
+   "A": true,
+   "B_mean_dominant": 3,
+   "B_units": 3,
+   "C_lead_share_after": null,
+   "E_clip_share": 0.0003986048829098156,
+   "agreement": {
+    "applied": 60191,
+    "clipped": 19,
+    "mismatch": 0,
+    "skipped": 0
+   },
+   "id": "gen.cap4.v1.w0.i30",
+   "lifting_units": [
+    28
+   ],
+   "seed": 9922
+  },
+  {
+   "A": true,
+   "B_mean_dominant": 3,
+   "B_units": 3,
+   "C_lead_share_after": null,
+   "E_clip_share": 0.0002963548355230663,
+   "agreement": {
+    "applied": 60715,
+    "clipped": 23,
+    "mismatch": 0,
+    "skipped": 0
+   },
+   "id": "gen.cap4.v1.w0.i40",
+   "lifting_units": [
+    28
+   ],
+   "seed": 9922
+  },
+  {
+   "A": true,
+   "B_mean_dominant": 2,
+   "B_units": 2,
+   "C_lead_share_after": 0.4996875,
+   "E_clip_share": 0.24125350795135642,
+   "agreement": {
+    "applied": 98970,
+    "clipped": 2600,
+    "mismatch": 0,
+    "skipped": 0
+   },
+   "id": "gen.cap4.v1.w0.i50",
+   "lifting_units": [
+    70
+   ],
+   "seed": 9922
+  },
+  {
+   "agreement": {
+    "applied": 129293,
+    "clipped": 1939,
+    "mismatch": 0,
+    "skipped": 0
+   },
+   "id": "gen.cap4.v1.w0.i60",
+   "lifting_units": [],
+   "seed": 9922
+  },
+  {
+   "A": true,
+   "B_mean_dominant": 2,
+   "B_units": 2,
+   "C_lead_share_after": 0.4909375,
+   "E_clip_share": 0.000300782033286545,
+   "agreement": {
+    "applied": 187406,
+    "clipped": 36,
+    "mismatch": 0,
+    "skipped": 0
+   },
+   "id": "gen.cap4.v1.w0.i70",
+   "lifting_units": [
+    153
+   ],
+   "seed": 9922
+  },
+  {
+   "agreement": {
+    "applied": 134820,
+    "clipped": 1910,
+    "mismatch": 0,
+    "skipped": 0
+   },
+   "id": "gen.cap4.v1.w0.i80",
+   "lifting_units": [],
+   "seed": 9922
+  },
+  {
+   "A": true,
+   "B_mean_dominant": 2,
+   "B_units": 2,
+   "C_lead_share_after": 0.4940625,
+   "E_clip_share": 0.0003046303818034119,
+   "agreement": {
+    "applied": 94798,
+    "clipped": 24,
+    "mismatch": 0,
+    "skipped": 0
+   },
+   "id": "gen.cap4.v1.w0.i90",
+   "lifting_units": [
+    43
+   ],
+   "seed": 9922
+  },
+  {
+   "agreement": {
+    "applied": 115235,
+    "clipped": 37,
+    "mismatch": 0,
+    "skipped": 0
+   },
+   "id": "gen.cap4.v1.w0.i100",
+   "lifting_units": [],
+   "seed": 9922
+  },
+  {
+   "A": true,
+   "B_mean_dominant": 9,
+   "B_units": 9,
+   "C_lead_share_after": null,
+   "E_clip_share": 0.24618266978922718,
+   "agreement": {
+    "applied": 50711,
+    "clipped": 2664,
+    "mismatch": 0,
+    "skipped": 0
+   },
+   "id": "gen.cap4r.v1.w1.i0",
+   "lifting_units": [
+    35
+   ],
+   "seed": 9923
+  },
+  {
+   "agreement": {
+    "applied": 74317,
+    "clipped": 3343,
+    "mismatch": 0,
+    "skipped": 0
+   },
+   "id": "gen.cap4r.v1.w1.i10",
+   "lifting_units": [],
+   "seed": 9923
+  },
+  {
+   "A": true,
+   "B_mean_dominant": 2,
+   "B_units": 2,
+   "C_lead_share_after": 0.50046875,
+   "E_clip_share": 0.24379507352252505,
+   "agreement": {
+    "applied": 146230,
+    "clipped": 5991,
+    "mismatch": 0,
+    "skipped": 0
+   },
+   "id": "gen.cap4r.v1.w1.i20",
+   "lifting_units": [
+    105
+   ],
+   "seed": 9923
+  },
+  {
+   "A": true,
+   "B_mean_dominant": 2,
+   "B_units": 2,
+   "C_lead_share_after": 0.48421875,
+   "E_clip_share": 9.855129594954174e-05,
+   "agreement": {
+    "applied": 103686,
+    "clipped": 4731,
+    "mismatch": 0,
+    "skipped": 0
+   },
+   "id": "gen.cap4r.v1.w1.i30",
+   "lifting_units": [
+    108
+   ],
+   "seed": 9923
+  },
+  {
+   "agreement": {
+    "applied": 74328,
+    "clipped": 3343,
+    "mismatch": 0,
+    "skipped": 0
+   },
+   "id": "gen.cap4r.v1.w1.i40",
+   "lifting_units": [],
+   "seed": 9923
+  },
+  {
+   "A": true,
+   "B_mean_dominant": 4,
+   "B_units": 4,
+   "C_lead_share_after": 0.51,
+   "E_clip_share": 0.00010235414534288638,
+   "agreement": {
+    "applied": 184934,
+    "clipped": 18985,
+    "mismatch": 0,
+    "skipped": 0
+   },
+   "id": "gen.cap4r.v1.w1.i50",
+   "lifting_units": [
+    110,
+    138
+   ],
+   "seed": 9923
+  },
+  {
+   "agreement": {
+    "applied": 128233,
+    "clipped": 3278,
+    "mismatch": 0,
+    "skipped": 0
+   },
+   "id": "gen.cap4r.v1.w1.i60",
+   "lifting_units": [],
+   "seed": 9923
+  },
+  {
+   "A": true,
+   "B_mean_dominant": 6,
+   "B_units": 6,
+   "C_lead_share_after": 0.50609375,
+   "E_clip_share": 0.08755964230416785,
+   "agreement": {
+    "applied": 104637,
+    "clipped": 6228,
+    "mismatch": 0,
+    "skipped": 0
+   },
+   "id": "gen.cap4r.v1.w1.i70",
+   "lifting_units": [
+    51,
+    53,
+    70
+   ],
+   "seed": 9923
+  },
+  {
+   "A": true,
+   "B_mean_dominant": 2,
+   "B_units": 2,
+   "C_lead_share_after": 0.49984375,
+   "E_clip_share": 0.24258028274506133,
+   "agreement": {
+    "applied": 132970,
+    "clipped": 5959,
+    "mismatch": 0,
+    "skipped": 0
+   },
+   "id": "gen.cap4r.v1.w1.i80",
+   "lifting_units": [
+    105
+   ],
+   "seed": 9923
+  },
+  {
+   "agreement": {
+    "applied": 99062,
+    "clipped": 2653,
+    "mismatch": 0,
+    "skipped": 0
+   },
+   "id": "gen.cap4r.v1.w1.i90",
+   "lifting_units": [],
+   "seed": 9923
+  },
+  {
+   "agreement": {
+    "applied": 72477,
+    "clipped": 2620,
+    "mismatch": 0,
+    "skipped": 0
+   },
+   "id": "gen.cap4r.v1.w1.i100",
+   "lifting_units": [],
+   "seed": 9923
+  },
+  {
+   "agreement": {
+    "applied": 98455,
+    "clipped": 3329,
+    "mismatch": 0,
+    "skipped": 0
+   },
+   "id": "gen.cap4r.v1.w1.i110",
+   "lifting_units": [],
+   "seed": 9923
+  },
+  {
+   "A": true,
+   "B_mean_dominant": 2,
+   "B_units": 2,
+   "C_lead_share_after": 0.4975,
+   "E_clip_share": 9.42151874882231e-05,
+   "agreement": {
+    "applied": 103478,
+    "clipped": 2772,
+    "mismatch": 0,
+    "skipped": 0
+   },
+   "id": "gen.cap4r.v1.w1.i120",
+   "lifting_units": [
+    55
+   ],
+   "seed": 9923
+  },
+  {
+   "A": true,
+   "B_mean_dominant": 2,
+   "B_units": 2,
+   "C_lead_share_after": 0.51546875,
+   "E_clip_share": 9.886307464162135e-05,
+   "agreement": {
+    "applied": 103712,
+    "clipped": 4683,
+    "mismatch": 0,
+    "skipped": 0
+   },
+   "id": "gen.cap4r.v1.w1.i130",
+   "lifting_units": [
+    108
+   ],
+   "seed": 9923
+  },
+  {
+   "A": true,
+   "B_mean_dominant": 2,
+   "B_units": 2,
+   "C_lead_share_after": 0.51140625,
+   "E_clip_share": 9.925558312655087e-05,
+   "agreement": {
+    "applied": 113400,
+    "clipped": 4746,
+    "mismatch": 0,
+    "skipped": 0
+   },
+   "id": "gen.cap4r.v1.w1.i140",
+   "lifting_units": [
+    134
+   ],
+   "seed": 9923
+  },
+  {
+   "A": true,
+   "B_mean_dominant": 2,
+   "B_units": 2,
+   "C_lead_share_after": 0.48890625,
+   "E_clip_share": 0.00112141910490366,
+   "agreement": {
+    "applied": 95467,
+    "clipped": 4421,
+    "mismatch": 0,
+    "skipped": 0
+   },
+   "id": "gen.cap4r.v1.w1.i150",
+   "lifting_units": [
+    101
+   ],
+   "seed": 9923
+  },
+  {
+   "A": true,
+   "B_mean_dominant": 2,
+   "B_units": 2,
+   "C_lead_share_after": 0.50453125,
+   "E_clip_share": 9.47597839476926e-05,
+   "agreement": {
+    "applied": 65788,
+    "clipped": 2874,
+    "mismatch": 0,
+    "skipped": 0
+   },
+   "id": "gen.cap4r.v1.w1.i160",
+   "lifting_units": [
+    55
+   ],
+   "seed": 9923
+  },
+  {
+   "A": true,
+   "B_mean_dominant": 2,
+   "B_units": 2,
+   "C_lead_share_after": 0.505,
+   "E_clip_share": 9.928514694201747e-05,
+   "agreement": {
+    "applied": 126122,
+    "clipped": 4722,
+    "mismatch": 0,
+    "skipped": 0
+   },
+   "id": "gen.cap4r.v1.w1.i170",
+   "lifting_units": [
+    134
+   ],
+   "seed": 9923
+  },
+  {
+   "agreement": {
+    "applied": 74262,
+    "clipped": 3344,
+    "mismatch": 0,
+    "skipped": 0
+   },
+   "id": "gen.cap4r.v1.w1.i180",
+   "lifting_units": [],
+   "seed": 9923
+  },
+  {
+   "agreement": {
+    "applied": 72631,
+    "clipped": 2569,
+    "mismatch": 0,
+    "skipped": 0
+   },
+   "id": "gen.cap4r.v1.w1.i190",
+   "lifting_units": [],
+   "seed": 9923
+  },
+  {
+   "A": true,
+   "B_mean_dominant": 2,
+   "B_units": 2,
+   "C_lead_share_after": 0.49578125,
+   "E_clip_share": 9.47597839476926e-05,
+   "agreement": {
+    "applied": 65785,
+    "clipped": 2897,
+    "mismatch": 0,
+    "skipped": 0
+   },
+   "id": "gen.cap4r.v1.w1.i200",
+   "lifting_units": [
+    55
+   ],
+   "seed": 9923
+  },
+  {
+   "agreement": {
+    "applied": 83431,
+    "clipped": 2553,
+    "mismatch": 0,
+    "skipped": 0
+   },
+   "id": "gen.cap4.v1.w1.i0",
+   "lifting_units": [],
+   "seed": 9923
+  },
+  {
+   "A": true,
+   "B_mean_dominant": 2,
+   "B_units": 2,
+   "C_lead_share_after": 0.50984375,
+   "E_clip_share": 0.00020232675771370763,
+   "agreement": {
+    "applied": 124248,
+    "clipped": 4939,
+    "mismatch": 0,
+    "skipped": 0
+   },
+   "id": "gen.cap4.v1.w1.i10",
+   "lifting_units": [
+    134
+   ],
+   "seed": 9923
+  },
+  {
+   "A": false,
+   "B_mean_dominant": 2,
+   "B_units": 2,
+   "C_lead_share_after": 0.46890625,
+   "E_clip_share": 0.0010738255033557046,
+   "agreement": {
+    "applied": 163847,
+    "clipped": 6455,
+    "mismatch": 0,
+    "skipped": 0
+   },
+   "id": "gen.cap4.v1.w1.i20",
+   "lifting_units": [
+    154
+   ],
+   "seed": 9923
+  },
+  {
+   "A": true,
+   "B_mean_dominant": 2,
+   "B_units": 2,
+   "C_lead_share_after": 0.50921875,
+   "E_clip_share": 0.00010005002501250626,
+   "agreement": {
+    "applied": 125453,
+    "clipped": 4804,
+    "mismatch": 0,
+    "skipped": 0
+   },
+   "id": "gen.cap4.v1.w1.i30",
+   "lifting_units": [
+    114
+   ],
+   "seed": 9923
+  },
+  {
+   "agreement": {
+    "applied": 98485,
+    "clipped": 3323,
+    "mismatch": 0,
+    "skipped": 0
+   },
+   "id": "gen.cap4.v1.w1.i40",
+   "lifting_units": [],
+   "seed": 9923
+  },
+  {
+   "A": true,
+   "B_mean_dominant": 2,
+   "B_units": 2,
+   "C_lead_share_after": 0.50109375,
+   "E_clip_share": 9.372949667260286e-05,
+   "agreement": {
+    "applied": 247105,
+    "clipped": 7142,
+    "mismatch": 0,
+    "skipped": 0
+   },
+   "id": "gen.cap4.v1.w1.i50",
+   "lifting_units": [
+    108
+   ],
+   "seed": 9923
+  },
+  {
+   "agreement": {
+    "applied": 88475,
+    "clipped": 2638,
+    "mismatch": 0,
+    "skipped": 0
+   },
+   "id": "gen.cap4.v1.w1.i60",
+   "lifting_units": [],
+   "seed": 9923
+  },
+  {
+   "A": true,
+   "B_mean_dominant": 4,
+   "B_units": 4,
+   "C_lead_share_after": null,
+   "E_clip_share": 0.00028724626579854464,
+   "agreement": {
+    "applied": 31323,
+    "clipped": 9,
+    "mismatch": 0,
+    "skipped": 0
+   },
+   "id": "gen.cap4.v1.w1.i70",
+   "lifting_units": [
+    29
+   ],
+   "seed": 9923
+  },
+  {
+   "A": true,
+   "B_mean_dominant": 2,
+   "B_units": 2,
+   "C_lead_share_after": 0.49984375,
+   "E_clip_share": 0.2380196170014012,
+   "agreement": {
+    "applied": 146617,
+    "clipped": 5886,
+    "mismatch": 0,
+    "skipped": 0
+   },
+   "id": "gen.cap4.v1.w1.i80",
+   "lifting_units": [
+    105
+   ],
+   "seed": 9923
+  },
+  {
+   "agreement": {
+    "applied": 169062,
+    "clipped": 2486,
+    "mismatch": 0,
+    "skipped": 0
+   },
+   "id": "gen.cap4.v1.w1.i90",
+   "lifting_units": [],
+   "seed": 9923
+  },
+  {
+   "agreement": {
+    "applied": 122623,
+    "clipped": 3302,
+    "mismatch": 0,
+    "skipped": 0
+   },
+   "id": "gen.cap4.v1.w1.i100",
+   "lifting_units": [],
+   "seed": 9923
+  }
+ ],
+ "runs": 64,
+ "runs_with_lift": 42
+}
