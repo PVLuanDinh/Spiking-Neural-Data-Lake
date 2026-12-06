@@ -1602,6 +1602,21 @@ class PosedActor:
                         fired.add(u.unit_id)
         return sorted(fired)
 
+    def held_digest(self):
+        """Posed solve snapshot (A+B 2026-12-06 02:53Z): a digest of everything a held read's answer
+        depends on: the reader's state mark (learner weights, solved stamp, return-port weights),
+        the units, the feed, and the post-reset fingerprint of a fork of THE reservoir (what
+        `read_held` reads through). The held read's return context is not in it: it is always the
+        reset (empty) context. `read_held` rolls everything back, so a held read leaves it unchanged."""
+        pool = reservoir_fork(self.reader.reservoir_of())
+        pool.reset_carriers()
+        pool.count = 0
+        blob = json.dumps(
+            [self.reader.state_mark(), unit_rows(self.units), self.feed, pool.fingerprint()],
+            sort_keys=True,
+        )
+        return hashlib.sha256(blob.encode()).hexdigest()
+
     def read_held(self, turns, *, pool=None, left_units=(), return_neutered=False):
         """R4's read: this actor's answer to one label-free episode with learning OFF, on a
         reset fork of `pool` (a staged copy, e.g. one with a leave applied) or of THE reservoir.

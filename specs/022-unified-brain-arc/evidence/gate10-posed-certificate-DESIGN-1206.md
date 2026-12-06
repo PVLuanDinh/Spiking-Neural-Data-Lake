@@ -551,3 +551,35 @@ posed path licenses no growth through the certificate.
   now counts an admission only when the bound ALONE refuses it (`bound_only == refused`: no unit is
   cold-loud on any solved actor). Red: one cold-loud + one bound-only unit in one admission is refused
   and the count stays 0.
+
+## Posed solve snapshot, built 2026-12-06 (A+B order, relay 02:53Z)
+
+- **What:** `CanonicalGrowthAdapter.held_read` / `held_digest`. With both present, `Grower.pose_taught`
+  wires `on_solve = Grower._solve_snapshot` exactly as on the arm path. The standing rulings apply
+  unchanged: per-item rule, snapshot = baseline, first write at the solve, OR over snapshots.
+- **Read path that writes the first snapshot:** `GrowthLoop._attempt` runs the solving attempt.
+  Then, BEFORE `record_attempt`, it calls `on_solve` → `Grower._solve_snapshot` →
+  `CanonicalGrowthAdapter.held_read` → `growth_loop.held_items(owner, problem, seed)` →
+  `PosedActor.read_held` on a reset fork of THE reservoir. That read is cold: the return context is
+  reset first (HELD_AFFERENTS), as every judged read under H. It gives one bool per taught episode of
+  the first teach epoch, learning off, everything rolled back. The posed "solved" op (R1) is told
+  AFTER, so the snapshot's digest is the pre-solved-stamp learner.
+- **held_digest** (`PosedActor.held_digest`): sha256 over the reader's state mark (learner weights,
+  solved stamp, return-port weights), the units, the feed, and a reset fork's fingerprint of THE
+  reservoir. A held read leaves it unchanged (read_held rolls back). `_solve_snapshot` checks it before
+  and after the read.
+- **No live ledger write:** the snapshot rides on a pose, and a pose is refused on the live home
+  (`Grower._refuse_live_home` in `pose_arm`, the one constructor). The first live write goes with
+  Luan's yes on live posed growth.
+- **Off-loop route:** not wired for the posed path. `snapshot_off_loop_solve` needs the arm's
+  `attempts[-1]["digest"]`, and the adapter keeps no attempts list. It is refused as built (no
+  `attempts`), which fails closed.
+- **Reds** (tests/test_posed_solve_snapshot.py):
+  - the digest ignores a held read and moves with real teaching;
+  - a posed loop solve (the solve DECISION planted, everything else real) writes one snapshot row:
+    loop route, the reader named, items equal to a held read right after; and the pose row carries
+    solve_snapshot True.
+- **Consequence:** a posed problem solved on the loop by this build now has a snapshot, so a later
+  held pose that finds none raises the existing fault. Today a posed held pose is still refused (the
+  adapter has no trial/crosses), so the snapshot's first consumer is the posed retention block, when
+  it is built.
