@@ -1,5 +1,7 @@
 # Multi-problem posed port: design note (no code)
 
+> **F32 scope (2026-12-06, A+B):** every F32 claim in this record holds for the POOL only. The return port's afferents carry across taught episodes today (pin d2d80eef); the boundary rule is owed (design row RETURN-EPISODE-BOUNDARY in docs/handoff/BATTERY-OWED-f32.md).
+
 Date 2026-12-05. Branch `claude/f32-posed-fork-1205` (draft, uncertified). DESIGN ONLY: nothing here is
 built, measured or claimed. First live use of this port, and lifting the live-home taught refusal, are the
 owner's own decision each time. Read against F32 head d748b263; PR 23 was read at d13ffc98.

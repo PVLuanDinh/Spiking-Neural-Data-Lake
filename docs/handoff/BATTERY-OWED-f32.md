@@ -1,5 +1,7 @@
 # Battery owed: F32 posed reservoir fork (claude/f32-posed-fork-1205, stacked on landing c4e693c0)
 
+> **F32 scope (2026-12-06, A+B):** every F32 claim in this record holds for the POOL only. The return port's afferents carry across taught episodes today (pin d2d80eef); the boundary rule is owed (design row RETURN-EPISODE-BOUNDARY in docs/handoff/BATTERY-OWED-f32.md).
+
 Owner 2026-12-05 08:18Z: build now, one final battery at the end. See also the landing branch's
 docs/handoff/BATTERY-OWED-steps-6-8.md.
 
@@ -72,3 +74,26 @@ Red for either form: red 9d41aa33 with its xfail marker removed must pass: chat 
 | row | status |
 |---|---|
 | SOLVED-SYNC-GATE | DECIDED form B (A+B 00:48Z); design only, not built; the live change is Luan's own yes |
+
+## RETURN-EPISODE-BOUNDARY: return afferents at an episode boundary (DESIGN ROW, text only, 2026-12-06; for A+B; not built)
+
+Finding (G3, gate 10 build, PR 23 e1f68dd4): on the posed path the return port's state changes after every taught episode (pending 0 -> 3) and the teach loop sends no reset op, so the return queue carries across episodes. F32 (an event is a function of structure + this event) holds for the POOL only. Pinned today by d2d80eef (`test_pin_return_afferents_carry_across_taught_episodes_today`; control: a reset op clears it).
+
+What the code does (PR 48 line, read, not run):
+- Each teach/read event resets the pool (`PosedActor._effect`, posed_problem.py:984-989: `pool.reset_carriers()`, `pool.count = 0`) but reads the port's carried arrivals into this event's grown-unit drive (`port.context(units, clock)`, :991-994), and `port.apply` (:1067-1078) appends this event's readout spike to `pending` for the next event.
+- Only the explicit `reset` op clears the port (`_effect` :967-972 -> `GrownReturnPort.reset_context`, grown_code.py:575-581). `CanonicalGrowthAdapter.attempt` (growth_loop.py:1201-1238) sends none, and its validation reads (`read_part_d_episode`, journaled `read` ops) run on the carried port too. `read_held` (posed_problem.py:1083-) resets the port on a rollback copy, so R4 held reads are already order-free.
+- The return RULE is cross-event by construction: inside one `apply` (grown_code.py:447-475) the target's post (this event's crossing, start + t) is set BEFORE this event's packet arrives (spike + delay, after t_post), so within one event only the anticausal (depressing) pairing can fire; the causal (potentiating) pairing needs `pre` from an EARLIER event, and eligibility decays over the gap with tau_e. So the port learns "the readout's answer in episode N reaches the grown units in episode N+1".
+
+Options:
+- **R (reset at every boundary, F32 extended to the port).** Every teach/read event starts from `reset_context()`. Cost, from the code above (unmeasured; a red is owed before anyone relies on it): the causal pairing can never fire, so the return port could only depress; C16's port positive control (which solved i.S0C1 with carry on) would have to be re-run and would likely lose its return contribution.
+- **N (neuter carried arrivals, keep the queue).** Events read with `neutered=True` for carried arrivals. Same learning cost as R for the drive, plus a queue that grows and is never read: worse than R.
+- **C (carry by design, everywhere).** Teaching AND judged reads keep the carry; F32 is scoped "pool only" for good. Cost: a validation, future or solved read depends on the order of the episodes and reads before it, which is the "same held item reads differently by order" defect A+B named.
+- **H (recommended): carry across TAUGHT episodes by design; every JUDGED read starts from a reset port on a rollback copy.** Teach events keep the carry (it is the return rule's learning signal, above). Every read that judges (validation and future splits, the solved judgment, retire/leave trials, any campaign read) takes the port's carried arrivals as empty, exactly as `read_held` already does, and rolls the port back after the read, so a read neither sees nor leaves carry and teaching continuity is unchanged. The journaled `read` op used by `attempt`'s validation would gain the same reset-and-rollback. F32 then reads: pool reset per event; port reset per judged read; port carried per taught episode, by design and disclosed.
+
+Reds owed for H (none built): (1) d2d80eef's pin stays green for teach-to-teach carry; (2) a validation read of the same held item gives the same answer whatever episodes or reads came before it (two orders, fixtures); (3) a judged read leaves the port byte-identical (state_dict before == after); (4) control: with the reset removed, (2) goes red on the same fixture (proves the read was order-sensitive); (5) for R only, if chosen: a red that the causal pairing still fires.
+
+Scope note until the rule exists: every F32 claim in this thread's records means "pool only" (notes added at the top of the records that make one).
+
+| row | status |
+|---|---|
+| RETURN-EPISODE-BOUNDARY | design only; options R/N/C/H; recommendation H; for A+B; no build |
