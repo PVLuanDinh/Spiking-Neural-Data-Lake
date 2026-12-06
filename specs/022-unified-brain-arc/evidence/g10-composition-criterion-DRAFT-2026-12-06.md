@@ -542,3 +542,28 @@ is one maximum measured deposit (|0.031|, the PC-A why-look), so a single deposi
   fe7020af).
 
 Read once, construction only, after A+B confirm this text. Rows go to `g10-composition-alpha-gate/grid.json`.
+
+**(alpha) gate, A+B changes (20:32Z), folded before the single read.** These govern where they differ from the
+frozen text above.
+- **Q's event boundary (A).** A read_v 2 judged read clears pending, pre and post at each event start, so tails
+  from before Q's start do not survive. Two delivery forms are frozen, and both are read:
+  - **(i) buffered delivery**, the form alpha would build. The route holds each part's packet and delivers it
+    INSIDE Q's window, at offsets a_A, a_B in 1..12 chosen by the route. Under (i), t_post, delay and gap do not
+    enter: the route re-times the packets. So (i)'s grid is the offsets: every ordered pair (a_A, a_B) in
+    {1..12} x {1..12}, 144 cells, all reported. That covers both arrival orders and equal ticks. Disclosed: this
+    replaces the 60 timing cells for (i), because those parameters have no effect under buffered delivery.
+    An arrival at offset a acts at steps t > a.
+  - **(ii) no clear at event start**: the frozen 60-cell timing model above, labelled **"needs a reader-reset
+    change (ruling-level)"**, never "today's port semantics".
+- **Silent cases (B; covers A's rest line).** Besides (G,R), (R,G), (R,R): no arrival, A's packet only (G or R)
+  and B's packet only (G or R) must each stay silent: drive <= theta - m at every step 1..12. Fire: (G,G) reaches
+  theta + m at some step. The LP takes the step just after the later arrival; for (ii), step 1.
+- **theta is pinned, not free:** theta = 1.0, the grower's fixed admission threshold (`growth_campaign.TRAIN`
+  "threshold": 1.0, line 343; `growth_loop` line 1573 `trace_train(..., 1.0, 12, 8.0, ...)`). `grown_code._check_unit`
+  admits any finite threshold, so 1.0 is the value the grower actually uses. The LP variables are w_G, w_R and m.
+- **One line (B):** separate GOAL and GREET row delays cannot separate A from B in time (both parts' GOAL packets
+  ride the same GOAL row), so per-source delays are left out.
+- **Prediction recorded before the read (A and B, not a result):** dead at gap 0; passes, if any, only at t_post
+  13-16, labelled "needs a reader t_post change". The pass bar stays 0.031 / 4.0.
+- The robust (+/-1 tick per arrival) variant applies to both forms. Under (i) a shift that leaves 1..12 is not
+  taken.
