@@ -105,3 +105,79 @@ is reported.
 A one-time descriptive read, not a test. measured SD: none. effect: none claimed. target: every solved posed
 problem on the live lake (N, whatever it is). looks: one. spending: none. futility: not applicable
 (descriptive). cap: one read of each problem (two for the determinism check).
+
+## Run sheet, step 1: the precondition (added 2026-12-06 ~17:00Z after Luan's go of 16:46Z; operational, the read's definition above is unchanged)
+
+Run by the steps 6-8 owner on Luan's machine, in the landing worktree (claude/project-thread-1sesx2, any head that
+has `home.assert_not_live_home(path, live_home=)` and `home.load_episodes(path=, all_kinds=True)`; record the sha).
+The brain daemon must not be writing to the live home during the run. If it is running, ask Luan; do not stop it
+yourself. Save the script below OUTSIDE the repo (P4c), for example `%TEMP%\g10_live_retention_precondition.py`,
+then run:
+
+`python %TEMP%\g10_live_retention_precondition.py <LIVE_HOME_DIR> <FRESH_COPY_DIR> > precondition.json`
+
+(`<LIVE_HOME_DIR>` is the directory that holds the live `brain_lake.bin`; `<FRESH_COPY_DIR>` must not exist yet.)
+
+```python
+# Read-only precondition count for the G10 live retention read. Never writes the live home.
+import hashlib, json, shutil, sys
+from collections import Counter
+from pathlib import Path
+from snn_data_lake.substrate.home import assert_not_live_home, load_episodes
+
+live, copy = Path(sys.argv[1]), Path(sys.argv[2])
+
+def digests(d):
+    return {str(p.relative_to(d)): hashlib.sha256(p.read_bytes()).hexdigest()
+            for p in sorted(d.rglob("*")) if p.is_file()}
+
+if copy.exists():
+    sys.exit("REFUSED: the copy directory already exists; give a fresh path")
+before = digests(live)
+shutil.copytree(live, copy)
+assert_not_live_home(str(copy), live_home=str(live))
+if digests(copy) != before:
+    sys.exit("STOP: the copy is not byte-identical to the live home")
+eps = load_episodes(path=str(copy / "brain_lake.bin"), all_kinds=True)
+kinds = Counter(str(e.get("kind")) for e in eps)
+ops, pids = Counter(), set()
+for e in eps:
+    if e.get("kind") == "posed_problem":
+        try:
+            v = json.loads(e["source"])
+            ops[str(v.get("op"))] += 1
+            pids.add(str(v.get("problem_id")))
+        except Exception:
+            ops["UNDECODABLE"] += 1
+after = digests(live)
+posed, solved = kinds.get("posed_problem", 0), ops.get("solved", 0)
+print(json.dumps({
+    "live_files": len(before),
+    "live_unchanged": before == after,
+    "changed_files": sorted(k for k in set(before) | set(after) if before.get(k) != after.get(k)),
+    "lake_sha256": before.get("brain_lake.bin"),
+    "segments_dir_present": (copy / "segments").is_dir(),
+    "episodes": len(eps),
+    "episode_kinds": dict(sorted(kinds.items())),
+    "posed_problem_events": posed,
+    "posed_ops": dict(sorted(ops.items())),
+    "posed_problem_ids": sorted(pids),
+    "solved_events": solved,
+    "precondition": "NOT MEASURABLE ON THIS LAKE" if posed == 0 or solved == 0 else "MET",
+}, indent=1, sort_keys=True))
+```
+
+**Expected output (from the 2026-12-05 byte scan and the landing branch having no "solved" op):**
+`live_unchanged: true`, `changed_files: []`, `posed_problem_events: 0`, `posed_ops: {}`, `solved_events: 0`,
+`precondition: "NOT MEASURABLE ON THIS LAKE"`. `episodes` and `episode_kinds` are whatever the lake holds.
+
+**Stop rules.** If `live_unchanged` is false, the read stops and the changed files are reported. If
+`precondition` is NOT MEASURABLE and `posed_problem_events` is 0, the read is finished: the drift row reads "NOT
+MEASURABLE ON THIS LAKE" and the description section has no actor to describe. If any posed_problem event
+exists (even with no solved event), stop after this step and send the JSON. The description read (and, if MET,
+the drift read) needs the owner's confirmations in "Owed before it runs" and a step 2 sheet, written then.
+Send back: the JSON, the landing sha, and the time. Only counts and problem ids leave the machine. The copy stays
+until Luan deletes it.
+
+Known limit: `load_episodes` reads `brain_lake.bin` only, not `segments/`. If `segments_dir_present` is true,
+report it; the count then covers the BinLog part only.
