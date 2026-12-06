@@ -440,12 +440,15 @@ def scan_learner_events(
         raise ValueError("R2 strict read must bind the active canonical home lake")
     acc = {"classified": _home.EMPTY_CHAIN, "n_classified": 0, "eligible": _home.EMPTY_CHAIN}
     acc.update(n_eligible=0, refused=[], critical=[], digest=EMPTY_PREFIX_DIGEST, at_cursor=None)
+    acc.update(n_autobiographical=0, n_foreign=0)
 
     def sink(row, episode):
         if episode is None:
+            acc["n_foreign"] += row["reason"] == "foreign_tag"
             return
         event, crow = c.step(episode, row["ordinal"])
-        if crow is None:
+        if crow is None:  # no learner kind and no learner schema: the brain's own episodes
+            acc["n_autobiographical"] += 1
             return
         acc["classified"] = _home.chain_digest(acc["classified"], crow)
         acc["n_classified"] += 1
@@ -471,6 +474,9 @@ def scan_learner_events(
             "next_session": nxt,
             "classified_chain": acc["classified"],
             "classified_count": acc["n_classified"],
+            # rows_count == classified + autobiographical + foreign + len(refused_rows)
+            "autobiographical_count": acc["n_autobiographical"],
+            "foreign_count": acc["n_foreign"],
             "refused_classified_rows": acc["refused"],
             "critical_event_ordinals": acc["critical"],
             "cursor": cursor,
