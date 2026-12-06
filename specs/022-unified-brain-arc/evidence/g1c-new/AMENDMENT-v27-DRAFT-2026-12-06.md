@@ -130,13 +130,17 @@ B2. **Order. All of it runs on synthetic recordings only, before the A-section a
    MET (t > 1.7081) and the no-leak leg NOT MET (Dec 2 at width 64: 106.072 and 0.187). If not, that is a harness
    defect at the new width, fixed before the reach check. Under (I) the pattern stands in for u after the normaliser and
    clip [D5].
-   **Width rule [A, B(b)], fixed before B0:** a 64-wide draw has no exact 700-wide twin, so "rebuilt" means: the SAME
-   generator (same RNG constructor, same seed key with N_IN appended as its last element, same draw order), called at
-   width N_IN, with the same per-category density rule (the fraction of the N_IN elements set per category) and the same
-   amplitude rule as the Dec 2 draw. At N_IN 64 it must reproduce the Dec 2 pattern byte-for-byte; if the Dec 2 key
-   cannot take an appended element without changing that, the width-64 call keeps the Dec 2 key and other widths
-   append N_IN. The generator, seed key, density and amplitude are copied into this item from
-   LOOKAHEAD-READABLE-DRIVE-1202.out or its code (section E) BEFORE the B0 pin line; nothing is picked after a reading.
+   **Pinned pattern rule (r2.3; the Dec 2 drawing code was not kept, PR 54 087951d4 README), any width:**
+   `g1c_real_pool.readable_drive(cats, n_in)`: category c of 1b's 21 sets block c of 21 contiguous blocks of the n_in
+   elements (n_in // 21 each, the remainder to the last block) to 1.0, all else 0. No RNG: nothing is drawn or picked,
+   so the same rule holds at every width, which answers B(b) and A's condition. Why these values: amplitude 1.0 at
+   density about 1/21 gives mean square 3/64 = 0.047 at 64 wide and 33/700 = 0.047 at 700 wide, which is r5's input-law
+   target (1.73^2 / 64 = 0.047). Recordings: TAG 9003 synthetic recordings 1..26 (test-only, as on Dec 2).
+   **Self-check (written before it was run):** binding = at the pinned N_IN, the leak leg reads MET (t > 1.7081) and
+   the no-leak leg reads NOT MET. The Dec 2 lines in `docs/handoff/g1c-retest/LOOKAHEAD-READABLE-DRIVE-1202.out`
+   (leak t 106.072, mean D 0.6395; no leak t 0.187, mean D 0.0008; u-leak acc 0.686) are the reference for direction
+   only: the Dec 2 pattern is lost, so exact equality cannot be required, and the rebuilt rule's own width-64
+   reading is recorded below as the new reference (section F).
 2. Input-reach reading, reported beside, pool-free: the 1b ridge on x = [u_t, 1] (the input sees frame t) minus the same
    ridge on x = [u_{t-1}, 1], paired t over TAG 232. It decides no claim, but it routes B3's rows, so it has a bar
    [B-M2]: **MET iff the one-sided paired t over the 26 is above t_crit(25) = 1.7081**. Same normaliser and clip as

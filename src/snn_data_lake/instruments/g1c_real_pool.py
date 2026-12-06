@@ -219,6 +219,38 @@ def oracle_look_ahead_t(tag, n=cr.GATE2_RECORDINGS):
     return cr.paired_t(diffs)
 
 
+READABLE_TAG = 9003  # test-only TAG of FINDING-LOOKAHEAD-1202's localisation run
+
+
+def readable_drive(cats, n_in=N_IN):
+    """v27 B2.1's category-readable drive (rebuilt 2026-12-06; the Dec 2 drawing code was not kept): category c of
+    1b's 21 sets block c of 21 contiguous blocks of n_in elements (n_in // 21 each, the remainder to the last) to 1.0,
+    everything else 0. No RNG, so nothing is drawn or picked; at 64 and 700 wide the mean square (3/64, 33/700, about
+    0.047) is r5's input law target (1.73^2 / 64)."""
+    if n_in < cr.CATEGORIES:
+        raise ValueError(f"REFUSED: n_in {n_in} < {cr.CATEGORIES} categories")
+    size = n_in // cr.CATEGORIES
+    u = np.zeros((len(cats), n_in))
+    for t, c in enumerate(cats):
+        u[t, c * size : n_in if c == cr.CATEGORIES - 1 else (c + 1) * size] = 1.0
+    return u
+
+
+def readable_d(cats, seed=POOL_SEED, *, look_ahead=False):
+    """arm_d with the input map's output replaced by readable_drive (same arms, shift, readout)."""
+    u = readable_drive(cats)
+    carried, settled = arm_features(u, "carried", seed), arm_features(u, "settled", seed)
+    if look_ahead:
+        carried = np.vstack([carried[1:], carried[-1:]])
+    return cr.frame_accuracy(carried, cats) - cr.frame_accuracy(settled, cats)
+
+
+def readable_t(*, look_ahead, n=cr.GATE2_RECORDINGS, tag=READABLE_TAG, seed=POOL_SEED):
+    """v27 B2.1's positive control on synthetic recordings 1..n of the test-only TAG: (paired t, Ds)."""
+    ds = [readable_d(synthetic_recording(tag, i)[0], seed, look_ahead=look_ahead) for i in range(1, n + 1)]
+    return cr.paired_t(ds), ds
+
+
 def main() -> int:
     """Self-check on synthetic drive (never a CI-IN recording): the pin, red (i) and (ii), the no-impulse
     twin and the leak-only zero-drive reading."""
