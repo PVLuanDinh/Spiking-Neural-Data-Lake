@@ -2016,7 +2016,10 @@ def cumulative_row(seed, world, i, arms=CUM_ARMS):
 def _cum_sitting(r, arm):
     c_full, c_x = r["carried"]["FULL"]["cost"], r["carried"][arm]["cost"]
     f_full, f_x = r["fresh"]["FULL"]["cost"], r["fresh"][arm]["cost"]
-    fresh_ok = (f_full - f_x) / f_full < 0.5 * (c_full - c_x) / c_full
+    fresh_cut = (f_full - f_x) / f_full
+    fresh_ok = (
+        fresh_cut < 0 or fresh_cut < 0.5 * (c_full - c_x) / c_full
+    )  # slowing fresh = specific
     excess, excess_x = c_full - f_full, c_x - f_full
     half = excess_x <= 0.5 * excess if excess > 0 else excess_x <= 0
     lost = r["carried"][arm]["lost_end"] or r["carried"][arm]["worst"]

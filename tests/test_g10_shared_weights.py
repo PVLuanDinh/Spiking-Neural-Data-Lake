@@ -1214,3 +1214,95 @@ def test_the_cumulative_reading_follows_z2():
     rows = _rows()
     rows[3]["checks_ok"] = False
     assert sw.cumulative_reading(rows)["label"] == "REFUSED"
+
+
+def test_an_arm_that_slows_the_fresh_twin_counts_as_specific():
+    rows = _rows()
+    for r in rows:
+        r["_set"]("ei.off", 15, f=30)  # fresh twin slowed (negative fresh cut)
+    assert sw.cumulative_reading(rows)["label"] == "ROUTE ei.off"
+    assert sw._cum_sitting(rows[0], "ei.off")[0]
+
+
+def test_nothing_but_consolidation_own_step_computes_with_its_reference_weights():
+    """Static: every site touching a Benna-Fusi cascade's `_prev`. Only `consolidate` computes with
+    it (weights[k] - prev[k]); `_ensure`, `relax`, `adopt_structural` set it; the testbed's sites
+    write it (put-back) or read it for digests and checks only."""
+    import ast
+    import pathlib
+
+    root = pathlib.Path(sw.__file__).resolve().parents[1]
+    sites = set()
+    for path in root.rglob("*.py"):
+        tree = ast.parse(path.read_text(encoding="utf-8"))
+        for fn in ast.walk(tree):
+            if not isinstance(fn, (ast.FunctionDef, ast.AsyncFunctionDef)):
+                continue
+            for node in ast.walk(fn):
+                if isinstance(node, ast.Attribute) and node.attr == "_prev":
+                    v = node.value
+                    cascade = (isinstance(v, ast.Name) and v.id == "cons") or (
+                        isinstance(v, ast.Attribute) and v.attr == "_cons"
+                    )
+                    own = path.name == "plasticity_rule_stack.py" and isinstance(v, ast.Name)
+                    if cascade or (own and v.id == "self"):
+                        sites.add((path.name, fn.name))
+    assert sites == {
+        ("plasticity_rule_stack.py", "__init__"),
+        ("plasticity_rule_stack.py", "_ensure"),
+        ("plasticity_rule_stack.py", "consolidate"),
+        ("plasticity_rule_stack.py", "relax"),
+        ("plasticity_rule_stack.py", "adopt_structural"),
+        ("g10_shared_weights.py", "put_back"),  # and its inner `kept`: the put-back write
+        ("g10_shared_weights.py", "kept"),
+        ("g10_shared_weights.py", "learner_digest"),  # read for the digest only
+        ("g10_shared_weights.py", "replay_deposit"),  # the same put-back write on a fork
+    }  # _part_state, _cum_arm, _prev_writes reach it by name or via obj (checks only)
+
+
+def test_with_consolidation_off_it_takes_no_step_and_deposits_account_for_every_change():
+    seen = {}
+
+    def before(learner, j, _pid, _solved):
+        if j == 1:
+            seen["kept"] = sw.part_off_arm(learner, "cons.off", seed=7)["cons"]
+            seen["calls"] = seen["kept"].calls
+            seen["learner"], seen["start"] = learner, [list(n.w) for n in learner.neurons]
+            seen["log"] = sw.record_deposits(learner)
+        return {}
+
+    sw.carried_rows(7, 0, "B", "combined", n=2, before_sit=before)
+    assert seen["kept"].calls == seen["calls"]  # consolidation's step count over the sitting: 0
+    w = [list(row) for row in seen["start"]]
+    for r in seen["log"]:
+        w[r["li"]] = [a + b for a, b in zip(w[r["li"]], r["net"], strict=True)]
+    end = [n.w for n in seen["learner"].neurons]
+    assert all(
+        abs(a - b) <= 1e-12
+        for row, e in zip(w, end, strict=True)
+        for a, b in zip(row, e, strict=True)
+    )
+
+
+def test_ei_reset_changes_only_the_controller_state_fields():
+    seen = {}
+
+    def before(learner, j, _pid, _solved):
+        if j == 1:
+            st = learner.stack
+            others = {
+                p: sw._digest_obj(getattr(st, p))
+                for p in ("_short", "_meta", "_homeo", "_intr", "_cons")
+            }
+            ei_before = {k: sw._digest_obj(v) for k, v in vars(st._ei).items()}
+            w = [list(n.w) for n in learner.neurons]
+            sw.part_off_arm(learner, "ei.reset", seed=7)
+            changed = {k for k, v in vars(st._ei).items() if sw._digest_obj(v) != ei_before[k]}
+            after = {p: sw._digest_obj(getattr(st, p)) for p in others}
+            same_w = w == [list(n.w) for n in learner.neurons]
+            seen.update(changed=changed, w_same=same_w, others_same=others == after)
+        return {}
+
+    sw.carried_rows(7, 0, "B", "combined", n=2, before_sit=before)
+    assert seen["changed"] and seen["changed"] <= {"_ctrl", "_t"}  # the controller's state, by name
+    assert seen["w_same"] and seen["others_same"]
