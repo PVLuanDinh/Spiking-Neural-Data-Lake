@@ -6,6 +6,9 @@ from dataclasses import replace
 import pytest
 from test_r2_replay_hydration import _close_for_restart, _private_brain, _restart, _semantic
 
+from snn_data_lake.readout import posed_problem
+from snn_data_lake.readout.posed_problem import PosedRefused
+
 
 def _bind(
     brain,
@@ -1643,7 +1646,9 @@ def test_a_pre_h_read_replays_with_its_journaled_carried_semantics():
         _teach(brain, actor)
         assert brain._flush_interaction_learner()
         _teach(brain, actor)
-        brain._g9_apply_source(_read_source(brain._g9_actors["ii.xor"], cold=False))
+        with pytest.MonkeyPatch.context() as mp:  # the journal a pre-H writer left
+            mp.setattr(posed_problem, "live_read_ok", lambda value: True)
+            brain._g9_apply_source(_read_source(brain._g9_actors["ii.xor"], cold=False))
         _teach(brain, actor)
         expected = _semantic(brain)
         brain._r2_close("constructed_crash", RuntimeError("before checkpoint"))
@@ -1652,3 +1657,56 @@ def test_a_pre_h_read_replays_with_its_journaled_carried_semantics():
         assert restarted["fault"] is None
         assert restarted["semantic"] == expected
         assert restarted["redo"] == 3
+
+
+@pytest.mark.pool
+def test_the_live_door_refuses_a_read_without_read_v_2():
+    """H fold (A+B 2026-12-06 03:11Z): a live read with no read_v is refused before the append and
+    changes nothing; a v2 read passes. Control: with the check off (a pre-H writer) the same v1 read
+    is accepted, so the refusal is what blocks it. Replay of v1: the restart test above."""
+    with _private_brain() as (brain, _):
+        _, _, actor = _bind(brain)
+        _teach(brain, actor)
+        actor = brain._g9_actors["ii.xor"]
+        before = (_semantic(brain), actor.reads)
+        with pytest.raises(PosedRefused, match="G9_READ_V"):
+            brain._g9_apply_source(_read_source(actor, cold=False))
+        assert (_semantic(brain), brain._g9_actors["ii.xor"].reads) == before
+        brain._g9_apply_source(_read_source(actor))
+        assert brain._g9_actors["ii.xor"].reads == before[1] + 1
+        with pytest.MonkeyPatch.context() as mp:
+            mp.setattr(posed_problem, "live_read_ok", lambda value: True)
+            brain._g9_apply_source(_read_source(brain._g9_actors["ii.xor"], cold=False))
+        assert brain._g9_actors["ii.xor"].reads == before[1] + 2
+
+
+def _reads_without_v2(tree):
+    import ast
+
+    bad = found = 0
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Dict):
+            pairs = zip(node.keys, node.values, strict=True)
+            kv = {k.value: v for k, v in pairs if isinstance(k, ast.Constant)}
+            op = kv.get("op")
+            if isinstance(op, ast.Constant) and op.value == "read":
+                found += 1
+                rv = kv.get("read_v")
+                bad += not (isinstance(rv, ast.Constant) and rv.value == 2)
+    return found, bad
+
+
+def test_census_every_in_tree_read_literal_carries_read_v_2():
+    """H fold (A's census): `_effect` cannot tell replay from a direct caller, so every judged-read
+    literal under src/ (Part D episode, read_held, growth-loop retention read) carries read_v 2.
+    Control: the detector flags a read literal without it, and finds the known three."""
+    import ast
+    from pathlib import Path
+
+    src = Path(__file__).resolve().parents[1] / "src"
+    found = bad = 0
+    for path in sorted(src.rglob("*.py")):
+        f, b = _reads_without_v2(ast.parse(path.read_text(encoding="utf-8")))
+        found, bad = found + f, bad + b
+    assert found >= 3 and bad == 0, (found, bad)
+    assert _reads_without_v2(ast.parse('x = {"op": "read", "problem_id": "p"}')) == (1, 1)

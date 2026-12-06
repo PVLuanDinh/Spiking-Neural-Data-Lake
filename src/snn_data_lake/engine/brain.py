@@ -6282,10 +6282,13 @@ class Brain:
         """Append is BEFORE constructor/pool/reader/producer/return/authority mutation."""
         from snn_data_lake.gates.unit_label_gate import AdmissionTicket
         from snn_data_lake.growth.grown_code import admit_rows
+        from snn_data_lake.readout import posed_problem
         from snn_data_lake.readout.posed_problem import PosedActor, _need, posed_source
 
         source = posed_source(value)  # pure primitive validation, no feature extraction/RNG
         pid, op = value["problem_id"], value["op"]
+        # H fold: live only, before the append; replay (`_effect` from the journal) accepts v1
+        _need(posed_problem.live_read_ok(value), "G9_READ_V: a live judged read must carry read_v 2")
         with self._r2_lock:
             _need(self._r2_fault is None, "common all-learning latch is closed")
             _need(type(self._g9_actors) is dict, "actual registry boot not reconciled")

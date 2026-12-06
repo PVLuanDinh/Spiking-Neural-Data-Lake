@@ -73,6 +73,12 @@ POOL_RETIRED = (
 )
 
 
+def live_read_ok(value):
+    """H fold (A+B 2026-12-06): a judged read entering at the LIVE door carries read_v 2. Replay is
+    not a door: a journaled pre-H read (no read_v) replays with its carried semantics."""
+    return value["op"] != "read" or value.get("read_v") == 2
+
+
 def _need(ok, reason):
     if not ok:
         raise PosedRefused(reason)
