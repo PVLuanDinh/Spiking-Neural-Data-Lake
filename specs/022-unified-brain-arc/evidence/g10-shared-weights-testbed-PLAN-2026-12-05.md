@@ -625,3 +625,18 @@ seeds, no reserve.
 ## Findings (dated)
 
 - 2026-12-06, P8 harm (row 2 follow-up, form Z arm (iii)): "One ordinary consolidation step on the deferred lines at solve changes just-solved answers and loses held items (9 and 6 on two fixture seeds). A consolidation step must never be used as a commit." (reviewer B's wording, signed by A+B, Dec 6.) Evidence: the step changed the just-solved problem's answers at 5 of 17 solves (seed 7) and 4 of 17 (seed 8900); `step_vs_snapshot` = before on both seeds (the stepped values became the held values). Result PR 28 b84e6ba8; the cells were last held at PR 44 ba6cb5b3 (`followz 7 0` and `followz 8900 1` reproduce it there) and removed at 78b6ea57 (ruling R, P3: no consumer, history kept). This form is not pursued.
+- 2026-12-06, finding (engine check, read-only from code on the PR 44 stack; reviewer A's text with reviewer B's
+  sentence, both accepted): "Live posed path (flag off): no held snapshot and no freeze row. A solved problem's
+  answers are unprotected against later learning and sleep; retention there rests on nothing but the absence
+  of later interference. Protection exists only in the flag-on port (freeze at solve, 2b) and in the testbed's
+  combined cell. Drift on the live lake: unmeasured. Live protection is Luan's yes." Code read: posed_problem.py
+  has no held or freeze step; growth_loop.py records only an "attempt" ledger row (solved flag, epochs, no
+  weights or margins). Not read here (other owners): brain.py's sleep path on the landing branch and G3's
+  retention guard on PR 23.
+  - OWED ROW (B): protection at solve on the live path, taking values at solve under the ordering rule built at
+    PR 44 78b6ea57 (held values and answers read at the solve event, before any post-solve step). It goes into
+    Luan's live first-use ask; nothing is built on the live path before that yes.
+  - OWED MEASUREMENT (A): read-only, on a copy, how many solved posed problems on the live lake still read right
+    today. Pre-data text: g10-live-retention-read-PREDATA-2026-12-06.md. It runs on Luan's machine.
+- 2026-12-06, disposition: the `row2` (re-anchor) cell is removed too (both reviewers, P3: no consumer; history
+  kept). Its evidence is the forward read, PR 28 f0d1518e.
