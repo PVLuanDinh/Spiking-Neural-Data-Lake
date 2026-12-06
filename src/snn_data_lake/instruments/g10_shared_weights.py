@@ -2721,13 +2721,16 @@ def floor_row(seed, pid):
         stop_when_stable=True,
         on_epoch_end=keep,
     )
+    solved = bool(out["stable"] and out["future_solved"])
     return {
-        "floor_solved": bool(out["stable"] and out["future_solved"]),
+        "floor_solved": solved,
+        # A's fix 1: the proof says no readout setting gets all 4 right, so ANY all-right read is a fault
+        "floor_fault": solved or out["max_accuracy"] == 1.0,
         "cap": BF_CAP,
         "epochs_run": out["epochs_run"],
         "max_accuracy": out["max_accuracy"],
         "last_accuracy": out["accuracy_ends"][-1],
-        "last_reads": last["records"],
+        "last_reads": last.get("records"),
     }
 
 
@@ -2788,7 +2791,7 @@ def bare_fails_rows(seed, world):
                 "id": pid,
                 **floor_row(seed, pid),
             }
-            if row["floor_solved"]:
+            if row["floor_fault"]:
                 rows.append(dict(row, stopped="INSTRUMENT FAULT"))
                 return rows
             rows.append({**row, **pca_row(seed, pid)})
@@ -2796,12 +2799,12 @@ def bare_fails_rows(seed, world):
 
 
 def bare_fails_reading(rows):
-    """INSTRUMENT FAULT: any FLOOR solve. BLIND: any single (seed, id) PC-A not solved (all-or-nothing).
+    """INSTRUMENT FAULT: any FLOOR solve or any all-right FLOOR read. BLIND: any single (seed, id) PC-A not solved (all-or-nothing).
     BOTH HALVES SHOWN: every served id of both families on both fixture pairs, FLOOR unsolved and PC-A
     solved. INCOMPLETE: rows missing."""
     from snn_data_lake.readout import problem_generator as rpg
 
-    if any(r.get("floor_solved") for r in rows):
+    if any(r.get("floor_fault") or r.get("floor_solved") for r in rows):
         return {"label": "INSTRUMENT FAULT", "rows": len(rows)}
     want = {
         (seed, pid)
@@ -2818,9 +2821,15 @@ def bare_fails_reading(rows):
 
 
 def run_bare_fails(out, seed, world):
-    """The run command: fixture pairs only; every row written."""
+    """The run command: fixture pairs only; every row written. A fault already in ROWS stops every later
+    pair, and a pair whose rows are present is never run again (A's fix 2)."""
     if (seed, world) not in BF_FIXTURE:
         raise ValueError(f"({seed}, w{world}) is not a fixture pair of criteria r1 {BF_FIXTURE}")
+    done = _load(out) if pathlib.Path(out).exists() else []
+    if any(r.get("stopped") == "INSTRUMENT FAULT" for r in done):
+        raise ValueError(f"{out} holds an INSTRUMENT FAULT row: the run is stopped")
+    if any((r["seed"], r["world"]) == (seed, world) for r in done):
+        raise ValueError(f"({seed}, w{world}) is already in {out}: never re-run")
     _append(out, bare_fails_rows(seed, world))
 
 

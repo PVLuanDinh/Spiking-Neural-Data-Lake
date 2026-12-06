@@ -70,7 +70,7 @@ def test_the_fault_outranks_blind_and_a_floor_solve_stops_the_run(monkeypatch):
 
     def fake_floor(seed, pid):
         calls.append(pid)
-        return {"floor_solved": True}
+        return {"floor_solved": True, "floor_fault": True}
 
     monkeypatch.setattr(sw, "floor_row", fake_floor)
     monkeypatch.setattr(sw, "pca_row", lambda seed, pid: {"pca_solved": True})
@@ -96,3 +96,43 @@ def test_smoke_seed_11_one_id_per_family_reads_both_halves():
         pca = sw.pca_row(11, pid)
         assert pca["hold_outputs"] is True and pca["units"] <= cf.k_bound()
         assert pca["digest_before"] != pca["digest_after_admission"]
+
+
+def test_one_perfect_floor_read_without_stability_is_an_instrument_fault(monkeypatch):
+    """A's fix 1: no readout setting gets all 4 right (proof), so an all-right read is a fault."""
+    from snn_data_lake.instruments import taught_campaign as tc
+
+    def one_perfect(problem, reader, seed, epochs, **kw):
+        return {"stable": False, "future_solved": False, "max_accuracy": 1.0,
+                "epochs_run": 80, "accuracy_ends": [0.75] * 79 + [1.0]}  # fmt: skip
+
+    monkeypatch.setattr(tc, "attempt", one_perfect)
+    row = sw.floor_row(11, pg.all_ids("cap4", 0)[0])
+    assert row["floor_solved"] is False and row["floor_fault"] is True
+    monkeypatch.setattr(sw, "pca_row", lambda seed, pid: {"pca_solved": True})
+    rows = sw.bare_fails_rows(11, 0)
+    assert len(rows) == 1 and rows[-1]["stopped"] == "INSTRUMENT FAULT"
+    clean = [dict(r, floor_fault=False) for r in _all_rows()]
+    clean[5] = dict(clean[5], floor_fault=True)  # floor_solved stays False
+    assert sw.bare_fails_reading(clean)["label"] == "INSTRUMENT FAULT"
+
+
+def test_a_fault_row_already_written_stops_every_later_pair(monkeypatch, tmp_path):
+    """A's fix 2: a fault on (7, w0) refuses the (8900, w1) command."""
+    out = tmp_path / "rows.jsonl"
+    monkeypatch.setattr(sw, "bare_fails_rows", lambda seed, world: [
+        {"seed": seed, "world": world, "id": "x", "floor_fault": True,
+         "stopped": "INSTRUMENT FAULT"}])  # fmt: skip
+    sw.run_bare_fails(str(out), 7, 0)
+    with pytest.raises(ValueError, match="INSTRUMENT FAULT"):
+        sw.run_bare_fails(str(out), 8900, 1)
+
+
+def test_a_pair_already_written_is_never_run_again(monkeypatch, tmp_path):
+    out = tmp_path / "rows.jsonl"
+    monkeypatch.setattr(sw, "bare_fails_rows", lambda seed, world: [
+        {"seed": seed, "world": world, "id": "x", "floor_fault": False}])  # fmt: skip
+    sw.run_bare_fails(str(out), 7, 0)
+    with pytest.raises(ValueError, match="already"):
+        sw.run_bare_fails(str(out), 7, 0)
+    sw.run_bare_fails(str(out), 8900, 1)
