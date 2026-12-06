@@ -369,8 +369,9 @@ are exact and the cost is charged inside J). r2.5's W sizing re-runs at (0.05, 0
   byte-deterministically. Python's `sqlite3` has no page-read status, so r2.1's "sqlite page reads through a counting
   hook" has no stdlib hook.
 - Every r2.2 knob wired on every path (live, standalone whole-lake, `episode_index` if T102 adopts it) gives at most
-  11,520 configurations that move J, against r3.1's bar of 100 x E = 40,000. The knobs act on separate structures,
-  so J is additive across groups and GREEDY reaches the optimum.
+  11,520 configurations that move J, against r3.1's bar of 100 x E = 40,000. The three knob groups act on separate
+  structures, so J is additive across groups (not across knobs: `n_medoids`, `cache_cap` and `disk_threshold`
+  interact in disk mode inside the standalone index).
 - Co-recall grouping of postings is a posting-format change, not a setting; it leaves the space.
 
 ### r3.7.2 Proposed rule
@@ -388,3 +389,17 @@ are exact and the cost is charged inside J). r2.5's W sizing re-runs at (0.05, 0
    it needs the private-lake trace (r2.7) and T107's promotion machinery to tune one integer with about 5 values, and
    it does not touch SC-018, which asks for annealing.
 4. Either way SC-018 stays OPEN and T107 does not start (T073/T074 are unbuilt).
+
+### r3.7.3 Reviewer A's changes (A at f4a7d12: enumeration CONFIRM; rule CONFIRM WITH CHANGES; P over X), folded
+
+- **Counting rule, replaces r3.7.2 item 1:** r3.1 counts J-equivalence classes MEASURED by running T106's probes on
+  the pilot trace (configurations with identical J vectors are one class), never argued from code. Two classes are
+  distinct only if their J differs by at least the smallest effect of interest (r3.6: 0.10 of normalized J), so a
+  0.03% split (the `cache_cap` disk-read difference at 6,000 episodes) cannot inflate the count past 100 x E.
+- **Reopen trigger, extends r3.7.2 item 2:** it also fires when ANY live recall path's index runs in disk mode
+  (window capacity above `disk_threshold` 4096, or whole-lake recall going live), not only on T102 ADOPT. On any
+  trigger, re-enumerate with the same probes under the counting rule above.
+- **Dated line, replaces r3.7.2 item 2's quote:** "A1 annealing not testable at this size: J-moving feasible space
+  <= 11,520 < 100 x E at today's window capacity (64 episodes, RAM mode); no null on annealing is written (P8)".
+- Option P over X, SC-018 OPEN, T107 not started: unchanged. Reviewer B's answer pending; r3.7 is final only once B
+  confirms.

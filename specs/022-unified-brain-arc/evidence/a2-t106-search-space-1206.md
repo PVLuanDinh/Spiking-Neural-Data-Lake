@@ -9,8 +9,9 @@
 
 **No wiring T106 can do reaches 100 x E = 40,000 feasible configurations that move J.** The live recall path has ONE
 knob that moves a counter (the LAESA pivot count, about 5 distinct values). Wiring every knob in r2.2, on every path,
-gives at most 11,520 nominal configurations, most of them J-identical, and the knobs sit on separate structures, so
-their effects add and a one-knob-at-a-time search already finds the best. Under r3.1 annealing is **not testable at
+gives at most 11,520 nominal configurations, most of them J-identical. The knobs fall in three groups on separate
+structures, so J is additive ACROSS groups (not across knobs: inside the standalone index `n_medoids`, `cache_cap` and
+`disk_threshold` interact in disk mode), and a group-at-a-time search already finds the best. Under r3.1 annealing is **not testable at
 this size**.
 
 ## 1. Where the derived structures sit (map vs territory)
@@ -61,8 +62,8 @@ countable term, and `page_size` x cadence move only a footprint that would break
 The 184,320 nominal figure clears the bar only by counting `cache_size` and `mmap_size` grid points that probe 2
 shows are J-identical. Counting raw grid points would let a plateau pass r3.1, and every arm would then tie on it:
 the design-fixed null r3.1 exists to prevent. Separately, the three groups act on different structures (window
-index, standalone index, sqlite file), so J is a sum of per-group terms and GREEDY reaches the optimum; SA cannot beat
-it on such a space even if it were large.
+index, standalone index, sqlite file), so J is a sum of per-group terms (within a group, knobs interact). A search over
+the small groups one at a time reaches the optimum; SA cannot beat that on such a space even if it were large.
 
 **Co-recall grouping of postings** (r2.2's fourth row) is not a knob: `episode_index` keys are
 `<token>:<offset>:<check>` and "newest first" is a reverse range read (`episode_index.py:8-11`). Regrouping postings
