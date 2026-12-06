@@ -38,9 +38,12 @@ Every k here was 1. Largest passing score seen: 3.58 (online), 5.06 (percept).
   tie-break the red still moves the pick wherever ties exist.
 - Draw order and RNG consumption do not change.
 - **Reds:**
-  - R-TIE-ORDER: planted pools with exact score ties among passing candidates give the same picked candidate (by
-    content) when the pool order is reversed and the index key is applied to the reversed order. A planted pool
-    where the passing scores differ by less than 65,536 picks the highest score. Under today's rule this red fails.
+  - R-TIE-ORDER (r1, A+B 09:39Z; replaces r0's self-contradictory form): (a) under exact ties the pick is the
+    lowest index in the given order; reversed, it is the reversed order's lowest index; both deterministic (A).
+    (b) The pick equals the explicit reference `sorted(range(n), key=lambda j: (-passes[j], -score64[j], j))[:k]`
+    on planted pools, with exact ties and with gaps under 65,536, also through a differently ordered internal
+    path (a permuted torch call mapped back) and with torch threads 1 and n (A, B). (c) Gaps under 65,536 pick
+    the highest score; fails on today's code (both).
   - R-PASS-FIRST: a failing candidate with a huge score never outranks a passing one.
   - C6 (existing): reversing the pool still changes a fingerprint.
 - **Commits:** (1) the fix alone, dated, with the reds; (2) a re-pin with the cause named. Every percept and online
@@ -64,3 +67,8 @@ Every k here was 1. Largest passing score seen: 3.58 (online), 5.06 (percept).
    per candidate.
 2. Order: build the fix before or after the Windows decision trace? Proposed: after it lands, so the trace still
    reads the build that produced the 9-vs-7 finding.
+
+## 5. r1 (A+B CONFIRMED FOR BUILD, relay 09:39Z)
+
+Q1: the final key is the pool index (both). Q2: order = Windows decision trace lands, then the fix commit, then
+the re-pin with the cause named. R-TIE-ORDER replaced by the union above; R-PASS-FIRST and C6 as written.
