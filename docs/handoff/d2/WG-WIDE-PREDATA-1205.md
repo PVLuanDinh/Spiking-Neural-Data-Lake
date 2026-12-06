@@ -263,11 +263,37 @@ units carry little information.
 **Report only, all 107 seeds:** C1/C2 means are rank1 W1 +1.497/+1.454, W2 +2.245/+2.069; multi W1 +1.299/+1.308,
 W2 +2.596/+2.621. No seed has a negative contrast. TUNED's MC is 1.035 (rank1) and 1.672 (multi).
 
-**Claim wording (author's draft, for C+D):** "At N 2,048 (n_in 64, k_in 64, k 8; fixture streams at 6,000 ticks;
-constant threshold), a pool at w 0.8125 holds more E1 memory than TUNED on rank1 and on multi, beyond what its firing
-rate explains, and passes every frozen stability line. A pool at w 1.5 holds still more memory but sustains its own
-activity after input stops (runaway on 107 of 107 seeds), so it is not a usable pool; part of its extra memory may be
-self-sustained activity."
+**Claim (SIGNED by C+D 2026-12-06 02:16Z at 57dd97bf, with their amendments folded):** "At N 2,048 (n_in 64,
+k_in 64, k 8; constant threshold), on synthetic E1 fixture streams at 6,000 ticks, read by E1's memory measure, not
+on the brain's input or on posed problems: a pool at w 0.8125 holds more memory than TUNED on rank1 and on multi
+(where TUNED leaves about 0.31 of units saturated and 0.48 silent), beyond a rate-matched TUNED pool, and passes
+every frozen stability line, with stability judged on these fixture and wake streams only. Decided at look 1 of 4
+(27 seeds); the remaining 80 seeds, report only, point the same way. A pool at w 1.5 holds still more memory but
+sustains its own activity after input stops (runaway on 107 of 107 seeds), so it is not a usable pool; part of its
+extra memory may be self-sustained activity."
+
+**Which line failed W2 (D).** W2 passes all four relative lines (saturated, wake saturated and block drift within
+their margins; wake rate x1.30 against the 2x line). Only the absolute runaway line makes it unusable.
+
+**Interrupted seeds (D).** The four moved `.part` files for 49399-49402 held zero rows, so there was nothing to
+compare with the re-runs.
+
+**C+D recomputed** the result from the 107 raw seed files: every look-1 contrast and t matches, no rate arm is
+UNMATCHED, no seed is negative (smallest +0.774, multi W1), and the stability verdicts match.
+
+**OWED before any TUNED recommendation goes to Luan (C+D 02:16Z; recorded, nothing live is built):**
+1. Posed-problem read at W1 vs TUNED (row (c)), with a no-harm margin fixed first, on problems the census labels
+   REACHES ANSWERS. None does yet. With no such problem, w changes nothing a posed problem sees, and the row must say
+   so.
+2. The same stability read at 256 units, the live width; the 256 curve never read stability (C). Pre-data text:
+   `WG-STAB256-PREDATA-1206.md`.
+3. A read on the brain's own input; W1's 3-5 tick tail and 9% higher wake rate need watching there (D).
+4. Stability over a much longer run (hours of wake), since slow drift would not show here (C).
+5. Widening adopted first: a recommendation is made at the N and encoder the widening lands, and under the reader
+   T131 adopts.
+6. The re-opened rows are named: G1(b), G1(c), the G5 D1 pins, E1, D3's constant. The params_crc change makes
+   every saved reservoir record refuse restore, which is a migration and Luan's call.
+7. Then Luan's own yes. Changing TUNED is always asked.
 
 **What does not follow:** nothing about TUNED or the live brain. W1's longer tail (3-5 ticks) needs watching on
 real input before any live use. Changing TUNED is Luan's decision after the posed-problem read. The 2,560-unit point
