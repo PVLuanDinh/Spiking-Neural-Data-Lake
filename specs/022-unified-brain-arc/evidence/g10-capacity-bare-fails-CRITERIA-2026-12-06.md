@@ -71,3 +71,48 @@ and PC-A installs units without a diagnosis. Ruled by A+B (round 2, 01:37Z; cont
 PC-B counts a solve after any number of batches, and a terminal UNRESOLVED after any admission on a stack-ON
 learner reads "REFUSED (instrument cannot read units on stack-ON; carried certificate owed)", never a learner
 failure. Nothing here depends on it.
+
+## Dated amendment 1 (2026-12-06, A+B, relayed 02:19Z): PC-A's construction, after the signed why-look
+
+Grounds: the signed BLIND reading (PR 28 ca3de0a6) and the signed why-look (PR 28 83e0623f / 091aa108): covered
+items were planted at about 1e-6 x drive and uncovered items were right by small fresh margins, both inside one
+learning-on pass's measured deposit of up to +/-0.031; arm A4 removed both on all 64 pairs (smallest margin
+after the pass 0.116). The 7 / 8900 rows are never re-read.
+
+1. **Full cover.** One witness unit per item, all four items, whatever the fresh learner reads; no item relies on
+   its fresh margin. Four units stays within k = 9. Same LP and silence rule as the construction's witness.
+2. **Margin.** Each unit's outputs are planted so that its item's admitted margin is at least 0.1 x the largest
+   absolute drive on that item before admission, unchanged from A4. Reason, from the measured deposits: about
+   0.12 against a largest one-pass move of 0.031, roughly 3.7-4x headroom; a smaller value fitted to 0.031 would
+   be tuning on exposed seeds. The check is one-sided with a relative tolerance of 1e-6, and each row carries
+   the bound and the tolerance. Each row prints every item's bound-to-0.031 ratio. An item whose bound is 0.031
+   or less is reported "MARGIN AT OR BELOW THE MEASURED DEPOSIT" and its (seed, id) does not count as a PC-A pass
+   (it never passes silently).
+3. **The pass and the read stay.** The same learning-on pass, outputs held, and the one-read rule. The static
+   read (A0: admission, one learning-off read, no pass) is reported beside it on its own fresh learner.
+4. **Scope.** This changes PC-A's construction only. The contract's existence witness (section 2) is
+   unchanged.
+5. **Seeds and run.** Four FRESH fixture seeds, two per committed world (0 and 1), from a board line marked
+   FIXTURE, never 7 or 8900: SEEDS.md line 106 = 49502-49505 (owner RSI thread, claims nothing; SEEDS.md 106
+   lines, sha256 e8c9738645e01f40ea4eb17a23e3f9ad252f785ce49241e58ff625d4bbd28363; the board's census found no
+   prior use). Assignment, fixed here before the run: 49502 and 49503 on world 0, 49504 and 49505 on world 1. Every served id of both families: 128 (seed, id) pairs. FLOOR and its
+   fault rule, the labels (INSTRUMENT FAULT / BLIND / BOTH HALVES SHOWN / INCOMPLETE) and the stop rules are
+   r1's. Its own command and rows file (g10-capacity-bare-fails-a1/rows.jsonl). Run once, only after A+B confirm
+   this amendment and its build sha, and after the seeds are written into the build.
+6. **Purity digest (owed work from the why-look's A3 note).** `track_active` rewrites `_fixture_active` and
+   `_fixture_filler` on every encode. From code: on the testbed every deposit comes through `interact`, which
+   encodes its own stimulus first, so a value a read leaves behind is overwritten before any deposit or
+   attribution reads it; nothing later consumes it. So the rows record a purity digest (weights and learning
+   state only) beside the full digest, and a red pins that a learning-off read on the combined cell leaves the
+   purity digest equal. (Outside the testbed, engine/staged_sleep_bout.py deposits without an encode; it never
+   runs on the testbed learner.)
+   Owed line (G3 author's answer, relayed 02:20Z): G3's held_digest hashes every learner instance attribute
+   minus a closed exclusion list, so these two fields would be in it, and a learning-off read that rewrites them
+   would make G3's solve snapshot refuse (a spurious refusal, never a silent pass). No PR 23 snapshot runs on
+   the combined cell today, and ArmLearner's fork probe would refuse such a learner at pose. If combined-cell
+   learners ever go through the solve snapshot, the fix is on the testbed side: move those caches out of the
+   encoded state, or an exclusion list with a red that they cannot change any read. Nothing is built for it now.
+
+**Build:** PR 44 `47ad8c77` + `4165931d` (GRADIENT_CLAIM row for `learning_digest`). `pca_a1_row`,
+`learning_digest`, `run_bare_fails_a1`; commands `barefailsa1 OUT SEED WORLD` and `readbarefailsa1 ROWS`;
+`BF_A1_FIXTURE` = the assignment above; reds in tests/test_capacity_bare_fails_a1.py (written first). NOT RUN.
