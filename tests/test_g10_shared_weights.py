@@ -1455,6 +1455,8 @@ def test_pr2_clip_keeps_held_answers_under_a_planted_worst_case_sign_set():
 
 
 def test_pc_units_each_fire_on_exactly_their_wrong_item():
+    """Silent on the problem's other items, every held text and background-only (filler) text."""
+
     def setup(seen):
         learner, pid = seen["learner"], seen["pid"]
         held_texts = [pg.text(it) for p in seen["solved"] for it in pg.items(p)]
@@ -1477,7 +1479,9 @@ def test_planted_pc1_outputs_make_every_target_right_and_touch_no_held_answer():
         held_texts = [pg.text(it) for p in seen["solved"] for it in pg.items(p)]
         units, _ = sw.pc_units(learner, pid, seen["form_of"][pid], 11, held_texts)
         before = {t: learner.route_text(t) for t in held_texts}
-        seen["installed"] = sw.install_pc(learner, pid, 11, units, planted=True)
+        seen["installed"], _budget = sw.install_pc(
+            learner, pid, 11, units, seen["held"], seen["slack"], planted=True
+        )
         seen["right"] = all(learner.route_text(t) == learner.responses[y] for _u, t, y in units)
         seen["held_same"] = before == {t: learner.route_text(t) for t in held_texts}
 
@@ -1510,3 +1514,23 @@ def test_the_row3_reading_follows_the_criteria():
     assert r["label"] == sw.STREAM_OWED and not r["one_sitting_count_meets_share"]
     bad = [dict(row(0), arms=dict(row(0)["arms"], J=arm(49)))] + [row(p) for p in range(1, 24)]
     assert sw.row3_reading(bad, cum)["label"] == "REFUSED"
+
+
+def test_row3_reading_refuses_when_the_bound_is_too_tight_for_the_control_and_prints_n_beside_k():
+    def arm(cost, why=None, wrong=2):
+        return {"cost": cost, "lost_end": 0, "worst": 0, "hold_changed": [], "margin_floor": 1.0,
+                "report": {"active": 3}, "installed": why is None, "why": why, "wrong": wrong,
+                "units": [{"w_in_moved": False}], "sham_outs_zero": True}  # fmt: skip
+
+    def row(pos, why=None, wrong=2):
+        return {"seed": 7, "position": pos, "arms": {
+            "FULL": arm(60), "J": arm(50), "J+X": arm(40), "J+S": arm(50), "J+O": arm(45),
+            "PC1": arm(30, why=why, wrong=wrong), "PC2": arm(48)}}  # fmt: skip
+
+    carried = {"FULL": {"cost": 60}, "ei+cons.off": {"cost": 50}}
+    cum = [{"seed": 7, "position": p, "carried": carried} for p in range(24)]
+    rows = [row(0, why="bound too tight for the control")] + [row(p) for p in range(1, 24)]
+    assert sw.row3_reading(rows, cum)["label"] == "REFUSED"
+    r = sw.row3_reading([row(p, wrong=12 if p == 3 else 2) for p in range(24)], cum)
+    assert r["k"] == sw.EXTRA_K and r["pc_units_by_sitting"]["7/3"] == 12
+    assert r["control_exceeds_k"] == ["7/3"]

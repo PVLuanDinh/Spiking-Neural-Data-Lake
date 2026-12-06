@@ -2215,23 +2215,15 @@ def _admit(learner, arm, pid, units):
     return labels
 
 
-def pr2_admit(learner, pid, seed, held, slack, *, hold_outputs):
-    """One batch of EXTRA_K units from growth_campaign's targeted source, under P-R2: activity check (spikes
-    on at least one of the problem's teach texts), zero-slack refusal, each admission taking at most half of
-    what remains on each held item it fires on (`slack` is updated in place). The clip is installed on the
-    learner's deposit. Returns the report (2f, 2g) and the budget."""
-    from snn_data_lake.instruments import growth_campaign as gc
-
-    arm = gc.ArmLearner(
-        learner, pg.problem(pid), seed, hold_outputs=hold_outputs, allowed_block=(seed, seed + 1)
-    )
-    units, _ = gc.targeted_source(arm)(EXTRA_K)
-    tau, tpg = learner.tau, arm.t_post_g
-    target = [list(learner.encode(text_features(t, learner.n_in))) for t in arm.texts]
+def _pr2_budget(learner, units, held, slack, tpg, target=None):
+    """P-R2's admission rule over candidate units: with `target`, the activity check (spikes on at least
+    one target code); zero-slack refusal; each kept unit takes at most half of what remains on each held
+    item it fires on (`slack` updated in place). Returns (kept, budget, refused counts)."""
+    tau = learner.tau
     filler = list(learner.encode(text_features("", learner.n_in)))
     kept, budget, refused = [], {}, {"inactive": 0, "zero slack": 0}
     for u in units:
-        if all(latency(u, c, tau) is None for c in target):
+        if target is not None and all(latency(u, c, tau) is None for c in target):
             refused["inactive"] += 1
             continue
         over = [(h, phi, y) for h, code, y in held if (phi := _unit_phi(u, code, tau, tpg)) > 0]
@@ -2246,16 +2238,36 @@ def pr2_admit(learner, pid, seed, held, slack, *, hold_outputs):
         kept.append(u)
         budget[u.unit_id] = {"items": items, "w_in": tuple(u.w_in), "clips": 0, "w_in_moved": False,
                              "silent": not over and latency(u, filler, tau) is None}  # fmt: skip
+    return kept, budget, refused
+
+
+def _install_clip(learner, budget):
+    deposit = learner._deposit
+
+    def clipped(li, code, d):
+        out = deposit(li, code, d)
+        pr2_clip(learner, budget)
+        return out
+
+    learner._deposit = clipped
+
+
+def pr2_admit(learner, pid, seed, held, slack, *, hold_outputs):
+    """One batch of EXTRA_K units from growth_campaign's targeted source, under P-R2: activity check (spikes
+    on at least one of the problem's teach texts), zero-slack refusal, each admission taking at most half of
+    what remains on each held item it fires on (`slack` is updated in place). The clip is installed on the
+    learner's deposit. Returns the report (2f, 2g) and the budget."""
+    from snn_data_lake.instruments import growth_campaign as gc
+
+    arm = gc.ArmLearner(
+        learner, pg.problem(pid), seed, hold_outputs=hold_outputs, allowed_block=(seed, seed + 1)
+    )
+    units, _ = gc.targeted_source(arm)(EXTRA_K)
+    target = [list(learner.encode(text_features(t, learner.n_in))) for t in arm.texts]
+    kept, budget, refused = _pr2_budget(learner, units, held, slack, arm.t_post_g, target)
     if kept:
         _admit(learner, arm, pid, kept)
-        deposit = learner._deposit
-
-        def clipped(li, code, d):
-            out = deposit(li, code, d)
-            pr2_clip(learner, budget)
-            return out
-
-        learner._deposit = clipped
+        _install_clip(learner, budget)
     return {"active": len(kept), "refused": refused,
             "silence_pass": sum(b["silent"] for b in budget.values())}, budget  # fmt: skip
 
@@ -2364,9 +2376,12 @@ def _plant_outputs(learner, unit, target, y):
     return None if res.status != 0 else tuple(float(v) for v in res.x)
 
 
-def install_pc(learner, pid, seed, units, *, planted):
+def install_pc(learner, pid, seed, units, held, slack, *, planted):
     """Admit the PC units through the one-problem port (G7's admission reads each unit's role off its Dale
-    sign). PC-1's outputs are planted and held (they do not learn); PC-2's start at 0 and learn."""
+    sign), under the SAME P-R2 admission and clip as judged units (A+B): a PC unit refused for zero slack, or
+    clipped later (budget clips > 0, read after the sitting), means "bound too tight for the control" and
+    the read is REFUSED as blind; the clip is never loosened for the control. PC-1's outputs are planted and
+    held (they do not learn); PC-2's start at 0 and learn. Returns (report, budget)."""
     from dataclasses import replace
 
     from snn_data_lake.instruments import growth_campaign as gc
@@ -2378,10 +2393,18 @@ def install_pc(learner, pid, seed, units, *, planted):
     for unit, target, y in units:
         out = _plant_outputs(learner, unit, target, y) if planted else unit.out
         if out is None:
-            return {"installed": False, "why": "no planted outputs correct a target"}
+            return {"installed": False, "why": "no planted outputs correct a target"}, {}
         ready.append(replace(unit, out=out))
-    _admit(learner, arm, pid, ready)
-    return {"installed": True}
+    kept, budget, refused = _pr2_budget(learner, ready, held, slack, gc.T_POST_G)
+    if len(kept) < len(ready):
+        return {
+            "installed": False,
+            "why": "bound too tight for the control",
+            "refused": refused,
+        }, {}
+    _admit(learner, arm, pid, kept)
+    _install_clip(learner, budget)
+    return {"installed": True, "pc_units": len(kept), "k": EXTRA_K}, budget
 
 
 def _move_halfway(learner, seed, pid, form, solved, form_of):
@@ -2428,9 +2451,15 @@ def _row3_arm(seed, world, i, arm):
         elif arm in ("PC1", "PC2"):
             held_texts = [pg.text(it) for p in solved for it in pg.items(p)]
             units, info = pc_units(learner, pid, form_of[pid], seed, held_texts)
-            seen["pc"] = info
+            seen["pc"] = dict(info, k=EXTRA_K)
             if units is not None:
-                seen["pc"].update(install_pc(learner, pid, seed, units, planted=arm == "PC1"))
+                st = watch.state
+                slack = {k: st["held_at"][k] - st["save_at"][k] for k in st["held_at"]}
+                report, budget = install_pc(learner, pid, seed, units,
+                                            _held_list(learner, solved, form_of), slack,
+                                            planted=arm == "PC1")  # fmt: skip
+                seen["pc"].update(report)
+                seen["pc_budget"] = budget
         return {}
 
     watch = held_watch(world, inner)
@@ -2453,6 +2482,8 @@ def _row3_arm(seed, world, i, arm):
             out[key] = seen[key]
     if "pc" in seen:
         out.update(seen["pc"])
+        if any(b["clips"] for b in seen.get("pc_budget", {}).values()):
+            out.update(installed=False, why="bound too tight for the control")
     if "budget" in seen:
         out["units"] = pr2_unit_report(learner, seen["budget"], seen["at_admit"])
         out["zero_slack_items"] = sum(v <= 0 for v in seen["slack"].values())
@@ -2498,7 +2529,14 @@ def row3_reading(rows, cum_rows):
     pc1 = [r for r in rows if r["arms"]["PC1"].get("installed")
            and r["arms"]["PC1"]["cost"] < r["arms"]["J"]["cost"]]  # fmt: skip
     out = {"mechanism": ROW3_MECHANISM, "pc1_met": len(pc1), "sittings": len(rows),
-           "stream": STREAM_OWED}  # fmt: skip
+           "stream": STREAM_OWED, "k": EXTRA_K,
+           "pc_units_by_sitting": {f"{r['seed']}/{r['position']}": r["arms"]["PC1"].get("wrong")
+                                   for r in rows},
+           "control_exceeds_k": [f"{r['seed']}/{r['position']}" for r in rows
+                                 if (r["arms"]["PC1"].get("wrong") or 0) > EXTRA_K]}  # fmt: skip
+    tight = [r for r in rows if r["arms"]["PC1"].get("why") == "bound too tight for the control"]
+    if tight:
+        return dict(out, label="REFUSED", why="bound too tight for the control: the read is blind")
     if len(pc1) < ROW3_SHARE:
         return dict(out, label="REFUSED", why="PC-1 not met: the read is blind")
     harm = [
