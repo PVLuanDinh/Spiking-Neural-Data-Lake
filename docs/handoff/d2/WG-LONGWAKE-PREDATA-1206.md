@@ -148,3 +148,36 @@ sequential test, because this is a property read.
 **Board line (2026-12-06 03:04Z):** SEEDS.md L108 = 49506-49567 (62 seeds, fresh), PENDING-REVIEW, owner this thread,
 PR 49; board 108 lines, sha256 c3e55ea1a3759c8d3c847163bd96130f65157272120fc5fb08965d4edfc25d02. The reader's ORDER and
 PINNED are filled in their own commit.
+
+## 9. RESULT (2026-12-06 ~03:30Z; seeds 49506-49567, board L108; `wg_longwake_read.py` once; `wg_longwake_read.out`)
+
+**VERDICT N 256: W1 USABLE AT 256 ON THIS RECORDED STREAM.**
+**VERDICT N 2,048: W1 USABLE AT 2048 ON THIS RECORDED STREAM.**
+Both are for long wake at 22,400 ticks only, on source 1a (the SHD test-split pack). This clears owed line 4 at
+22,400 ticks. **1b stays owed:** the train split, about 800,000 ticks, on Luan's machine in its lock turn.
+
+- **Run.** All 62 seeds completed in three foreground batches with the session active. No seed was VOID, no seed
+  crashed, and there are no `.part` files. The apply red and the probe red passed on every seed. Per D, the probe red
+  is a block-2 summary identical with and without the block-1 probe; it compares summary rows, not raster bytes.
+- **Distinct inputs after the front end:** 21,575 of 22,400 ticks on every seed, well above the VOID line of 2,240.
+  The count is the same on every seed, because a full-rank seeded P keeps distinct frames distinct.
+- **Input non-stationarity (reported, not judged):** the median over seeds of the largest block-to-block change in
+  the input mean is 0.071 of the overall mean.
+
+| line | N 256: TUNED median | N 256: W1 - TUNED | N 2,048: TUNED median | N 2,048: W1 - TUNED |
+|---|---|---|---|---|
+| drift, line 0.02 | 0.0022 | -0.0001 | 0.0021 | -0.0001 |
+| trend, line 0.02 | 0.0011 | -0.0000 | 0.0010 | -0.0000 |
+| late saturation, line 0.05 | 0.0000 | +0.0000 | 0.0000 | +0.0000 |
+
+- **Runaway, at all three probes (after blocks 1, 7 and 14), both widths:** W1 on 0 seeds and TUNED on 0 seeds. The
+  block-14 probe, reported apart, is also 0 and 0. TUNED's own drift is above 0.02 on no seed.
+- **Report only:**
+  - Mean firing rate: TUNED 0.140 and W1 0.155 at 256; TUNED 0.142 and W1 0.157 at 2,048.
+  - Ticks to fall below 1% at the probes: TUNED 1-2 at both widths; W1 2-6 at 256 and 3-4 at 2,048.
+  - The largest block saturated share for any arm is 0.004.
+
+**Reading.** On 22,400 ticks of real recorded audio through CI1's front end, W1 0.8125 shows no slow drift, no
+build-up of saturation and no runaway at either width, matching TUNED. This clears owed line 4 at 22,400 ticks only.
+Lines 1 (the posed-problem read), 3 (the brain's own input as the live brain mixes it), 5 (widening adopted first)
+and 6 (re-opened rows and the params_crc migration) still stand, as does 1b. Changing TUNED is Luan's decision.
