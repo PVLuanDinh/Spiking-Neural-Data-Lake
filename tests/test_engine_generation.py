@@ -273,6 +273,64 @@ def test_red_d_the_fresh_process_child_reports_crossings_and_the_parent_voids(ro
     assert e.receipts == []  # generation 0's row is not written
 
 
+def test_red_d_the_harness_file_is_written_only_by_a_new_run(root):
+    """C+D fold (a): a resume never records a fresh sha (else a changed code would pass)."""
+    from pathlib import Path
+
+    with _engine(root, "CARRIED", fresh_process=False, wake_ticks=0, sleep_ticks=0) as e:
+        e.make_learner()
+        e.finish()
+    path = Path(root) / eg.HARNESS_FILE
+    first = path.read_bytes()
+    with pytest.raises(eg.EngineRefused, match="resume=True"):  # a second NEW run on the root
+        _engine(root, "CARRIED")
+    assert path.read_bytes() == first
+    path.write_text('{"harness_sha": "' + "1" * 64 + '"}', "utf-8")  # changed under the run
+    with _engine(root, "CARRIED", fresh_process=False, resume=True) as e:
+        with pytest.raises(eg.EngineRefused, match=r"VOID seed 9900: generation 0: .*'1{64}'"):
+            e.make_learner()
+    path.unlink()  # removed: the resume refuses and writes nothing
+    with pytest.raises(eg.EngineRefused, match="no saved harness sha"):
+        _engine(root, "CARRIED", resume=True)
+    assert not path.exists()
+
+
+def test_red_d_the_examinees_void_reaches_the_parent_as_a_void(root):
+    """C+D fold (b): the REAL examinee process voids on a crossing (planted: the harness it is
+    handed); the parent sees a VOID, not a crash or a pass, and writes no sitting row."""
+    import subprocess
+
+    rows = []
+    with _engine(root, "CARRIED", fresh_process=False, wake_ticks=0, sleep_ticks=0) as e:
+        e.make_learner()
+        e.finish()
+
+        def sit(copy, settings, problem, homes):
+            argv = e.examinee_argv(copy)[:-1] + ["0" * 64]
+            out = subprocess.run(argv, stdin=subprocess.DEVNULL, capture_output=True, text=True)
+            assert out.returncode == eg.EXIT_VOID  # a distinct status, never 0 or a crash's 1
+            rows.append(eg.examinee_result(out.returncode, out.stderr))
+
+        with pytest.raises(eg.EngineRefused, match=r"VOID seed 9900: generation 0: .*harness sha"):
+            e.keep(0, ["ii.twin"], None, None, sit, mini=[])
+    assert rows == [] and e.void.startswith("generation 0")
+    with pytest.raises(eg.EngineRefused, match="crashed"):  # a non-zero exit with no marker
+        eg.examinee_result(1, "Traceback ...")
+    with pytest.raises(eg.EngineRefused, match="crashed"):  # exit 0 with no receipt
+        eg.examinee_result(0, "")
+
+
+def test_red_d_a_child_without_crossing_facts_writes_no_row(root, monkeypatch):
+    """C+D fold (c): the fresh-process child prints its crossing facts before any number; a child
+    that cannot (planted: the facts line removed) is refused and the generation writes no row."""
+    monkeypatch.setattr(eg, "_CHILD", eg._CHILD.replace('print("ENGINE CROSSING "', "("))
+    with _engine(root, "CARRIED", wake_ticks=0, sleep_ticks=0) as e:
+        e.make_learner()
+        with pytest.raises(eg.EngineRefused, match="no crossing facts before its numbers"):
+            e.finish()
+    assert e.receipts == []
+
+
 def _planted(monkeypatch):
     from snn_data_lake.engine.brain import Brain
 
@@ -442,7 +500,7 @@ def test_examinee_charges_teach_ticks_and_b_stops_the_sitting(root, monkeypatch)
             take = _fake_take(turns)
             got = eg.examinee_session(copy, SEED, 3, 1, None, None, None, out, take, h)
             assert (got["acked"], got["ticks"], out[0]) == (3, 3, "spent") and got["cpu_s"] >= 0
-            with pytest.raises(PermissionError, match="VOID: harness sha"):  # rule D, C+D
+            with pytest.raises(eg.CrossingVoid, match="VOID: harness sha"):  # rule D, C+D
                 eg.examinee_session(copy, SEED, 3, 1, None, None, None, [], take, "0" * 64)
             monkeypatch.setattr(eg, "children", lambda: 1)
             with pytest.raises(eg.EngineRefused, match="child process"):

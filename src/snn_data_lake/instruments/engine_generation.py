@@ -240,7 +240,8 @@ from snn_data_lake.engine.brain import make_brain
 from snn_data_lake.instruments.engine_generation import crossing_facts, learner_digest, posed_digest
 b = make_brain(seed={seed}, persist=True)
 try:
-    print("ENGINE CHILD " + json.dumps({{"fault": b._r2_fault, "learner": learner_digest(b.brain._ixn), "posed": posed_digest(b), "crossing": crossing_facts(b)}}), flush=True)
+    print("ENGINE CROSSING " + json.dumps(crossing_facts(b)), flush=True)
+    print("ENGINE CHILD " + json.dumps({{"fault": b._r2_fault, "learner": learner_digest(b.brain._ixn), "posed": posed_digest(b)}}), flush=True)
 finally:
     b.close()
 """
@@ -256,12 +257,20 @@ def fresh_process_read(home, seed, timeout=900):
         capture_output=True,
         timeout=timeout,
     )
-    rows = [ln for ln in out.stdout.splitlines() if ln.startswith(b"ENGINE CHILD ")]
+    lines = out.stdout.splitlines()
+    facts = [i for i, ln in enumerate(lines) if ln.startswith(b"ENGINE CROSSING ")]
+    rows = [i for i, ln in enumerate(lines) if ln.startswith(b"ENGINE CHILD ")]
+    if len(facts) != 1 or (rows and rows[0] < facts[0]):  # C+D (c): facts before any number
+        raise EngineRefused(
+            f"fresh-process read gave no crossing facts before its numbers: rc {out.returncode}"
+        )
     if out.returncode != 0 or len(rows) != 1:
         raise EngineRefused(
             f"fresh-process read failed: rc {out.returncode}: {out.stderr[-400:]!r}"
         )
-    return json.loads(rows[0][len(b"ENGINE CHILD ") :])
+    child = json.loads(lines[rows[0]][len(b"ENGINE CHILD ") :])
+    child["crossing"] = json.loads(lines[facts[0]][len(b"ENGINE CROSSING ") :])
+    return child
 
 
 def apply_settings(brain, settings, dotted):
@@ -325,6 +334,26 @@ def children():
 
 #: the examinee's last stderr line: RECEIPT_PREFIX + JSON {"acked", "ticks", "cpu_s"}
 RECEIPT_PREFIX = "EXAMINEE-RECEIPT "
+#: an examinee that VOIDs on a crossing prints VOID_PREFIX + reason on stderr and exits EXIT_VOID
+VOID_PREFIX, EXIT_VOID = "EXAMINEE-VOID ", 3
+
+
+class CrossingVoid(EngineRefused):
+    """Rule D in another process: the examinee's boot found a crossing (never a crash, never a pass)."""
+
+
+def examinee_result(returncode, stderr):
+    """What `sit` must do with the examinee process's exit status and stderr (text): the receipt
+    {"acked", "ticks", "cpu_s"} on exit 0; CrossingVoid on EXIT_VOID with its marker; any other
+    exit, or exit 0 without a receipt, is refused as a crash (never counted as a sitting)."""
+    lines = stderr.splitlines()
+    voids = [ln[len(VOID_PREFIX) :] for ln in lines if ln.startswith(VOID_PREFIX)]
+    if returncode == EXIT_VOID and voids:
+        raise CrossingVoid(voids[-1])
+    receipts = [ln[len(RECEIPT_PREFIX) :] for ln in lines if ln.startswith(RECEIPT_PREFIX)]
+    if returncode != 0 or voids or not receipts:
+        raise EngineRefused(f"examinee crashed: rc {returncode}: {stderr[-400:]!r}")
+    return json.loads(receipts[-1])
 
 
 def examinee_session(home, seed, B, teach_ticks, settings, dotted, inp, out, take, harness):
@@ -345,7 +374,10 @@ def examinee_session(home, seed, B, teach_ticks, settings, dotted, inp, out, tak
     try:
         if brain._r2_fault is not None:
             raise EngineRefused(f"examinee boot refused R2: {brain._r2_fault}")
-        void_on_crossing(brain, harness)
+        try:
+            void_on_crossing(brain, harness)
+        except PermissionError as exc:
+            raise CrossingVoid(str(exc)) from exc
         apply_settings(brain, settings, dotted)
         previous = in_process_growth()
         if children():
@@ -440,6 +472,7 @@ class CarriedLakeEngine:
         apply_settings=None,
         home=None,
         selector=None,
+        resume=False,
     ):
         if mode not in MODES:
             raise ValueError(f"unknown mode {mode!r}; one of {MODES}")
@@ -485,13 +518,19 @@ class CarriedLakeEngine:
         self.void = None  # a taught_refusal row not rolled back (T6c) or a crossing (rule D): VOID
         self.generation_ticks, self.receipts = {}, []
         self._prev_home = os.environ.get("NORD_HOME")
-        if not (self.root / HARNESS_FILE).is_file():
+        if resume or self._home_fixed is not None:  # C+D (a): never written fresh on a resume
+            saved_harness(self.root)
+        else:
             from snn_data_lake.instruments.growth_campaign import harness_sha
 
             self.root.mkdir(parents=True, exist_ok=True)
-            (self.root / HARNESS_FILE).write_text(
-                json.dumps({"harness_sha": harness_sha()}), "utf-8"
-            )
+            try:
+                with open(self.root / HARNESS_FILE, "x", encoding="utf-8") as fh:
+                    fh.write(json.dumps({"harness_sha": harness_sha()}))
+            except FileExistsError:
+                raise EngineRefused(
+                    f"{self.root} already holds a run's harness sha: resume it with resume=True"
+                ) from None
 
     # ---- homes and the brain ----
     def home(self, g):
@@ -829,7 +868,8 @@ class CarriedLakeEngine:
         On each side a forked mini-generation (`mini` sittings, see fork_generation) runs once on a copy,
         then each problem sits on its OWN fresh copy of that forked state (PR 28's one fresh copy per
         problem), via `sit(copy, settings, problem, homes)`; `homes` is `scorer_homes()`, for the scorer's
-        check_sealed. `sit` returns a mapping carrying the sitting's "ticks" (teach ticks charged) and "cpu_s"
+        check_sealed; `sit` reads the examinee's exit through `examinee_result`, so its VOID arrives
+        as CrossingVoid (the run is VOID, no row). `sit` returns a mapping carrying the sitting's "ticks" (teach ticks charged) and "cpu_s"
         (the examinee process's CPU; the examinee prints both on stderr after RECEIPT_PREFIX); keep adds them
         to selection, beside its own CPU, so `totals()` holds every KEEP and EXAM sitting (reviewers A+B).
         Returns {"before": [...], "after": [...], "fork": {"before": ..., "after": ...}}."""
@@ -844,7 +884,11 @@ class CarriedLakeEngine:
                     copy = self.root / f"{forked.name}-sit-{self._exam_n}"
                     shutil.copytree(forked, copy)
                     try:
-                        row = sit(copy, settings, p, self.scorer_homes())
+                        try:
+                            row = sit(copy, settings, p, self.scorer_homes())
+                        except CrossingVoid as exc:  # rule D: the examinee's VOID is the run's
+                            self.void = f"generation {g}: {exc}"
+                            raise EngineRefused(f"VOID seed {self.seed}: {self.void}") from exc
                         self._count_sitting(row)
                         out[name].append(row)
                     finally:
@@ -978,21 +1022,28 @@ def carried_lake_engine(root, seed, mode, **kw):
 
 
 def _examinee_main(argv):
-    from snn_data_lake.instruments.sealed_exam import take  # G10's exam (PR 28)
+    def take(*a, **k):  # imported after the boot's crossing check, so a VOID never waits on it
+        from snn_data_lake.instruments.sealed_exam import take  # G10's exam (PR 28)
+
+        return take(*a, **k)
 
     home, seed, B, teach_ticks, settings, dotted, harness = argv
-    receipt = examinee_session(
-        home,
-        int(seed),
-        int(B),
-        int(teach_ticks),
-        json.loads(settings),
-        None if dotted == "-" else dotted,
-        sys.stdin,
-        sys.stdout,
-        take,
-        harness,
-    )
+    try:
+        receipt = examinee_session(
+            home,
+            int(seed),
+            int(B),
+            int(teach_ticks),
+            json.loads(settings),
+            None if dotted == "-" else dotted,
+            sys.stdin,
+            sys.stdout,
+            take,
+            harness,
+        )
+    except CrossingVoid as exc:  # C+D (b): a distinct status and marker the parent checks
+        print(VOID_PREFIX + str(exc), file=sys.stderr, flush=True)
+        return EXIT_VOID
     # stdout is the exam channel; the receipt (ticks, CPU) goes to stderr as one last line for `sit`
     print(RECEIPT_PREFIX + json.dumps(receipt, sort_keys=True), file=sys.stderr)
     return 0
