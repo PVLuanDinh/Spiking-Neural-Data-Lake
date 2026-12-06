@@ -273,7 +273,11 @@ of the port on a Brain, or any live use, is Luan's decision.
 2. T6b binding carried by PR 40/23 and re-merged into PR 44's EngineBinder. Applies to every engine read.
 3. G3's beta amendment: today a home refuses a second growing problem (beta None). Applies to the judged rung
    only (multi-problem); the one-problem fixture read does not need it.
-4. Both reviewers confirm this contract; G2's author's dated line on PR 19.
+4. Both reviewers confirm this contract; G2's author's dated line on PR 19. MET 2026-12-06: the line is at
+   PR 19 7900193b (run on PR 44 f7dcf3f4, reds first: 13 failed / 8 passed; 7a0734be: 36 passed). It records G
+   accepted and A, B, C, F, J met, and satisfies this gate ONLY: CAP_IN_SET stays False, nothing is scoreable,
+   no learner read; gates 1-3, 5-8 and 10 still bind; any change to the family's output is a new version and
+   needs a new line.
 5. The dev block claimed by the board thread.
 6. The family is built with every red above seen to fire, and the per-world proof plus witness passes on every
    served id.
