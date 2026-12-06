@@ -567,3 +567,14 @@ frozen text above.
   13-16, labelled "needs a reader t_post change". The pass bar stays 0.031 / 4.0.
 - The robust (+/-1 tick per arrival) variant applies to both forms. Under (i) a shift that leaves 1..12 is not
   taken.
+
+**(alpha) gate, A+B lines (20:37Z), added before the single read.**
+- **(1) Scope of a form (i) pass (A).** A pass under (i) holds only at the offsets that passed. If alpha goes to G3,
+  its design row pins a delivery offset inside the passing set and keeps the +/-1 margin.
+- **(2) The recorded prediction covers form (ii) only (B).** B predicts that form (i) passes: two GOAL arrivals at
+  close offsets sum past theta while one does not. So a pass under (i) shows only that the port's arithmetic
+  allows an AND witness once packets are re-timed. It does not show that the learner finds that witness. If (i)
+  passes, alpha's G3 row must carry a learnability check (R-STDP on the return weights reaching the witness on
+  fixture seeds) before any claim.
+- **(3) Shift count per passing cell (B).** For each passing cell under (i), the result reports how many +/-1 shifts
+  it was checked on (`n_shifts`, out of 9). Shifts that leave 1..12 are dropped.
