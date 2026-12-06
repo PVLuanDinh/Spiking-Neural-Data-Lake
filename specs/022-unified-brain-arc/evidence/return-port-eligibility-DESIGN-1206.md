@@ -123,3 +123,53 @@ Scan (grep for `decay_eligibility(` and `start - self.` / `- self.clock`) at thi
 
 (b) two-sided credit at the unit, on the fixed port, plus the (a) w_max guard line. Then the learnability re-run as
 a dated amendment on fresh board seeds, with a red that neither start already passes.
+
+## 10. r1: A+B CONFIRMED FOR BUILD (21:42Z, union), folds and build choices (own commit before the reds)
+
+Folds:
+- Q1, within the event only. A pairing forms only from times inside the event. Causal pairing needs this event's
+  post and a pre at or after `start`: a delivered packet, or a pending arrival from an earlier event that lands in
+  this one. Anticausal pairing needs a post at or after `start`. A spike from an earlier event that does not arrive
+  in this one is dropped. pre/post times still carry, for the return context.
+  Red R-TRACE-NO-CROSS: a pre in event k never pairs with a post in event k+1.
+- Q2, the marker is its own top-level field `"trace": "per_event"` in the bind factory, beside `out_band` and
+  `composite` (G3's reading of "top-level bind-row field": the factory is the recorded bind payload and travels
+  in every carrier).
+  - The door adds it to every live bind whose segment has units, so every new port actor carries it. A bind with
+    no units has no port and is unchanged, byte-equal.
+  - DATED LINE (2026-12-06): `tau_e` in the port's rule dict is UNUSED under the marker.
+  - Red R-TAU-E-UNREAD: a marker port with tau_e removed from its rule behaves identically.
+- Q3, no migration.
+  - OWED before landing: a read-only census of the live lake copy (Luan's machine) for pre-marker actors with port
+    teaching. If the count is 0, refusal stands. If it is above 0, STOP and send it to the coordinator (Luan's
+    call; A's option is a per-event rule version).
+  - The census cannot run in the cloud (no live lake here). The device thread is asked to run it.
+- B MEDIUM: a pre-marker port actor with NO port history (teaches == 0) gets a marker row
+  `{"op": "trace", "problem_id": p, "trace": "per_event"}`, journaled by the live door BEFORE its first teach row.
+  Red R-MARKER-ROW: replay reproduces both rows and the state.
+- A: positive control. Re-run the why-look replay on spent 50110 under the fix, report-only. Expected: the trace
+  is zero after every teach.
+
+Refusals (`G9_RETURN_TRACE_PREFIX`):
+- A teach on a port actor without the marker (and arm not RSTDP_NOTUNE): refused in `validate_effect`, live and
+  replay alike. Live, the door writes the marker row first when teaches == 0, so this hits only actors with port
+  history. In a trial or bracket the door writes no marker row, so the teach is refused there.
+- `PosedActor.restore` of a carrier with a port, no marker, teaches > 0 and a learning arm.
+- Older builds refuse the factory's `trace` field (exact factory field set) and the `trace` op (unknown op).
+  R-TRACE-DOOR covers both, through `git show`.
+- "Port history" = `teaches > 0` on a port actor. DISCLOSED proxy: an RSTDP_NOTUNE port never learns, so it is
+  exempt.
+
+Red intents (tests/test_return_port_trace.py):
+1. R-TRACE-ONCE: a teach that pairs, then a second teach with no new pairing, changes no weight, for any reward.
+   Put-back: a pre-marker port moves.
+2. R-TRACE-OWN-EVENT: event 1 pairs on row r, event 2 pairs on row s only, so event 2's delta on r is 0. Caller 2
+   (`chat_grown_deposit`) and caller 3 (readout per-trial clear) are pinned as already satisfying it.
+3. R-TRACE-NO-CROSS (Q1).
+4. R-TAU-E-UNREAD (Q2).
+5. Eligibility is all zero in state after every apply, teach or read.
+6. R-MARKER-ROW (B): the marker row is journaled before the first teach and replays to equal state.
+7. G9_RETURN_TRACE_PREFIX: a pre-marker actor with history is refused on teach and on restore. A no-port bind is
+   byte-equal.
+8. R-TRACE-DOOR: the older build (git show) refuses the marker factory and the trace op.
+9. The pre-marker branch is byte-equal to the old code on the same inputs (put-back).
