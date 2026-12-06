@@ -326,3 +326,20 @@ append and goes through the door's append path (as section 3.6 states); Q4 no do
   is a cost named in the scale row and measured with the 256 / 2,048-line timings.
 - The t6-fold commit-order amendment is appended to one-grower-t6-fold-1205.md in this commit, ahead of
   the build (A+B: mine to write).
+
+## 11. Revised split (steps 6-8 owner's correction, relay 04:14Z), REPLACES the split in section 9
+
+The multi-problem port (`_g9_population`, `held_silence`, 2d-i and 2d-ii) exists ONLY on PR 23. PR 48
+has none of it, so no door code for this design can be built on PR 48.
+
+- **Fork door half.** The steps 6-8 owner builds it as brain.py owner, on a NEW draft branch cut from
+  PR 23's tip (H merged): the shared check body, `_g9_trial_apply`, the bracket kinds, the R-BRACKET
+  pre-scan, the lock span, no checkpoint mid-bracket, the staged swap and the boot abandoned row.
+  Section 9's six conditions stand. Its reds run on its own branch.
+- **Mine on PR 23:** the grower hooks, `crosses`, R-TRIAL-EQ, R-ID-INERT, R-REFUSED-BIRTHS, R-TICKET,
+  the census widening and the timings.
+- **Dormancy M:** I merge the door branch into PR 23 in the SAME merge commit that adds my hooks calling
+  `_g9_trial_apply`.
+- **Order:** H merged (done) -> the owner's fork door branch from PR 23's tip -> my grower half + that
+  merge -> PORT-ADMIT-SHARED (its door points built by me on PR 23, each door commit reviewed by the
+  owner).

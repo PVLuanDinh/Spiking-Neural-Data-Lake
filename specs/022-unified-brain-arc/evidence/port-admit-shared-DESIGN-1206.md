@@ -1,6 +1,6 @@
 # DESIGN r0: admission onto a shared population (PORT-ADMIT-SHARED, gate 9 of the posed retention block)
 
-**Status: r1, 2026-12-06, DESIGN TEXT ONLY. Nothing is built. r1 folds A and B's round 1 on r0 (bec2981b, relay 04:13Z: both CONFIRM FOR BUILD after the fork, leans on Q1-Q3 taken; section 8). The steps 6-8 answer on section 6 is still awaited. It waits on the posed trial fork
+**Status: r1, 2026-12-06, DESIGN TEXT ONLY. Nothing is built. r1 folds A and B's round 1 on r0 (bec2981b, relay 04:13Z: both CONFIRM FOR BUILD after the fork, leans on Q1-Q3 taken; section 8). The steps 6-8 owner's answer on section 6 is folded (relay 04:14Z). It waits on the posed trial fork
 (posed-trial-fork-DESIGN-1206.md) and is built after it: every shared admit runs inside a trial and is
 installed only by the fork's commit, never directly (A+B order, relay 04:07Z). Nothing runs on a live
 home; the first Brain use of the port, and turning `multi_problem_port` on for any home, stay Luan's own
@@ -134,21 +134,37 @@ Today `admit_fires_on_unsolved_session_only` is a session-only dict. Under this 
 - `bound_only`: refused-by-bound counts are not in it, because a refused admit appends nothing; they stay
   session counts with that name.
 
-It is written by the live door from the same `held_silence` call that decided the admit. Replay applies
-what apply decided and does not recompute it. A test-side red recomputes it at replay on the fixture and
-asserts equality, so a drift is seen.
+It is written by the live door from the same `held_silence` call that decided the admit; section 6
+point 3 has the exact rules. Replay applies what apply decided and does not recompute it. A test-side red
+recomputes it at replay on the fixture and asserts equality, so a drift is seen.
 
 `posed_port_report()` then reads the durable counts from the population's admit history, under keys
 without `_session_only`.
 
-## 6. Door-side points for the steps 6-8 owner
+## 6. Door-side points (steps 6-8 owner's answer, relay 04:14Z: all four accepted with changes)
 
-1. Lift the 2d-i refusal only for a bracket's re-executed `admit` op (R-NO-DIRECT).
-2. The admit's birth-owner check moves from the whole segment to the new units, and the segment check
-   reads the population's units.
-3. The `held_report` field in the admit source (`posed_source` canonical form) and its replay rule.
-4. `mid_episode_admits` on the population carrier: a schema addition, with the step 11 readers rule
-   (every reader knows or ignores the field before a row carries it).
+These are built by me on PR 23 after the fork door half lands (they touch my 2d-i code). The owner reviews
+each door commit.
+
+1. **The refusal lift is decided from the door's OWN state, never from a field in the value.** A
+   bracket-in-progress marker is set by the commit routine under `_r2_lock`; at replay, "inside a closed
+   bracket" comes from the pre-scan. Red: a live shared admit carrying any extra field is refused before
+   any append. R-NO-DIRECT stands.
+2. **The birth-owner check moves to the new units, and the segment check reads the population's units.**
+   Accepted as written.
+3. **`held_report` is door-computed, never caller-supplied.**
+   - A value arriving with `held_report` is refused.
+   - The door fills it from the same `held_silence` call that decided the admit, before the append.
+   - At re-execution it is recomputed on the staged registry and must equal the trial's report, as part
+     of the masked equivalence check. It is NOT a masked field.
+   - It is required iff the admit lands on a shared population.
+   - Replay accepts its absence on earlier single-problem admits (versioned, the `read_v` pattern) and
+     does not recompute it.
+
+   Reds: a caller-supplied `held_report` is refused; a staged report that differs from the trial's leaves
+   the bracket unclosed with the latch closed.
+4. **`mid_episode_admits` is a carrier schema addition.** The readers rule applies before any row carries
+   it. Restoring an older carrier defaults it to empty (red).
 
 ## 7. Decided (A+B round 1, relay 04:13Z)
 
