@@ -2595,12 +2595,13 @@ def verdict(per_seed, seeds):
     sides are identical reads NOT MET (ruling 9). Scoring a seed reads it, so the licence holds here,
     and it names the part: a P1, P2 or P3 verdict joins only that part's lines (PART_BARS); the dev
     block joins them all. A P3 seed is INVALID only by its own K1g arms (2.3: "a P3 red reverts P3,
-    never P1"; A11.4); which P3 arm is D4's load-bearing one is OWED, so none replaces a seed yet."""
+    never P1"; A11.4); P3's load-bearing arm is K1g_POS (reviewer B, 2026-12-06): a seed whose
+    positive control does not move is INVALID for P3, while O_buf stays a red."""
     part = check_seeds(seeds)
     c7_of = lambda s: per_seed[s].get("c7") or {}  # noqa: E731
     if part == "P3":
         incomplete = [s for s in seeds if not c7_of(s).get("arms_complete")]
-        invalid = list(incomplete)
+        invalid = [s for s in seeds if s in incomplete or not c7_of(s).get("positive_control")]
     else:
         incomplete = [s for s in seeds if not per_seed[s].get("arms_complete", True)]
         invalid = [
