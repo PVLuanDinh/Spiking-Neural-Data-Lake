@@ -617,6 +617,19 @@ def test_p3_an_incomplete_k1g_arm_makes_the_seed_invalid_never_a_pass(monkeypatc
     assert v["verdict"] == "NOT MET"
 
 
+def test_p3_a_still_positive_control_makes_the_seed_invalid_never_a_red(monkeypatch):
+    # reviewer B ruling 2026-12-06 (OWED-RECONCILE-1206.md section 6 item 5): K1g_POS is P3's
+    # load-bearing arm; a K1g_POS that does not move means the construction is wrong on that seed
+    monkeypatch.setenv("R2_CONFIRMATORY_GO", "P3")
+    still = _k1g_arms()
+    still["K1g_POS"] = _k1g_rec("K1g_POS")
+    per = {s: _per_seed(c7=rh.c7_seed(_k1g_arms())) for s in P3_BLOCK}
+    per[P3_BLOCK[2]]["c7"] = rh.c7_seed(still)
+    v = rh.verdict(per, list(P3_BLOCK))
+    assert v["invalid_seeds"] == [P3_BLOCK[2]] and v["R2-c7"] == "NOT MET"
+    assert v["verdict"] == "NOT MET"
+
+
 def test_p3_a_k1g_red_that_fires_on_no_seed_halts_p3(monkeypatch):
     monkeypatch.setenv("R2_CONFIRMATORY_GO", "P3")
     quiet = _k1g_arms()

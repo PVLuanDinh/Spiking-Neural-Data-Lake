@@ -110,3 +110,9 @@ unsure, per P8):
 
 Landing: B and A agree D1-D2.1 / D1.2-D1.4 are bar-neutral and append-only with the D1.4 corrections, and may land frozen with
 sections 5 and 6 of this record as their fold, dated before any 15010-15067 seed.
+
+Built 2026-12-06 (after section 6): `verdict()` now marks a P3 seed INVALID when `c7.positive_control` is False (item 5), red
+first: `tests/test_r2_instr_fix.py::test_p3_a_still_positive_control_makes_the_seed_invalid_never_a_red` failed on the old
+`verdict()` and passes; the two instrument test files (378 non-pool) and `--selfcheck` pass; ruff clean. This moves the
+instrument blob past C+D's 34d93fab, so C+D re-confirm the one-hunk diff before the dev run. The dev block's own verdict keeps
+the I_K2 rule; for the dev run the K1g_POS reading is still read per seed from per_seed.json.
