@@ -1,56 +1,67 @@
-# G10 live-lake retention read (read-only, on a copy): pre-data text DRAFT r0 (Dec 6)
+# G10 live-lake retention read (read-only, on a copy): pre-data text DRAFT r1 (Dec 6)
 
-Owed by the dated finding of Dec 6 in the testbed plan's findings list (the live posed path has no held
-snapshot and no freeze row; drift on the live lake is unmeasured). Asked by reviewer A; text for A+B before
-anything runs. It runs on Luan's machine, never in the cloud. It measures; it decides nothing, changes nothing
-and fills no rung.
+r1 follows the corrected finding of Dec 6 in the testbed plan's findings list (ruled by A+B after the brain.py
+owner's code reading, landing f5a20711, PR 48 71f9767d). On the live posed path no record of held values,
+answers or a freeze row exists for a solved posed problem; "solved" stores only the reader's line stamp. Sleep
+does not touch posed actors. One path moves a solved problem: chat teach or turn -> `_apply_turn` ->
+`_g9_sync_context` -> `sync_actor_context`, which installs chat-updated output weights into a PUBLISHED actor's
+grown units without checking solved status. r0's "solved = growth-loop ledger state SOLVED" is replaced below.
+
+Asked by reviewer A; text for A+B before anything runs. The steps 6-8 owner (who owns the red and the
+solved-gate design row) runs it on Luan's machine, never in the cloud. It measures; it decides nothing, changes
+nothing and fills no rung.
 
 ## Copy only
 
-- The live home (its directory, including brain_lake.bin) is copied byte for byte to a fresh scratch directory.
-  The read runs with NORD_HOME set to the copy. The live home is never opened for writing.
-- Check before and after: the SHA-256 of every file in the live home is recorded before the copy and again
-  after the read; any difference stops the read and is reported (it would mean something wrote to the live
-  home during the read, which the read must not cause).
-- The read process refuses the live path in code (home.assert_not_live_home on its own home), and the copy is
-  deleted only by Luan.
-- Nothing from the copy leaves the machine except the counts and problem ids below. No problem text, no
-  conversation, no weights are pushed.
+- The live home (its directory, including brain_lake.bin) is copied byte for byte to a fresh scratch directory;
+  the read runs with NORD_HOME set to the copy and refuses the live path in code (home.assert_not_live_home).
+  The live home is never opened for writing.
+- The SHA-256 of every live-home file is recorded before the copy and again after the read. Any difference stops
+  the read and is reported.
+- Only counts, problem ids and weight-change sizes leave the machine. No problem text, conversation or weights
+  are pushed. The copy is deleted only by Luan.
 
 ## What counts as "solved"
 
-A posed problem counts as solved if its growth-loop ledger, folded on the copy (GrowthLoop.ledger(problem_id)),
-has state SOLVED, i.e. an "attempt" row with solved = true. The ledger is the only source. The seed and
-problem definition it was solved under come from the copy's own records (its open row and the actor's saved
-state). If either cannot be recovered for a problem, that problem is reported as NOT READABLE with the reason,
-never guessed. Problems in any other state are counted by state and not read.
+A posed problem counts as solved if its actor, as restored from the copy, carries the solved stamp (on PR 48 the
+reader's line stamp written at solve). The stamp is the only source. The problem definition and seed come from
+the actor's saved state; if either cannot be recovered, the problem is NOT READABLE, with the reason, never
+guessed.
 
-## What "still reads right" means
+## What "still reads right" means (now; no solve-time record exists)
 
-For each solved problem: the brain is booted from the copy as it boots today, and the problem's posed actor
-is restored from the copy's saved state. Then one learning-off read of the problem's validation split is
-made through the posed read path (tp.read_split, read index 0). It is scored by tp.solved, the same predicate
-that recorded the solve: every probe answered right. No teaching, no sleep, no wake tick, no replay runs. The
-future split is read the same way and reported beside it.
+The brain is booted from the copy as it boots today, with no wake tick, sleep, teach or turn before the read.
+Each solved problem's taught items are re-read once, learning off, through the posed read path (tp.read_split
+on the problem's validation split, read index 0). Each problem is scored by tp.solved, every probe answered
+right, the predicate that recorded the solve. The future split is read the same way and reported beside it.
+Each read is made twice; any differing answer makes that problem REFUSED (non-deterministic read).
 
-The read is made twice. If the two reads differ in any answer, that problem is REFUSED (non-deterministic
-read) and reported.
+## Split and the chat path
+
+- Every solved problem is classed by whether its actor was ever published to chat (from the copy's records).
+  R and N are reported separately for published and never-published actors.
+- For published actors: the number of chat syncs (`_g9_sync_context` installing into that actor) after its solved
+  stamp, and the size of the change they made to its grown units' output weights (largest absolute change and
+  the sum of absolute changes per actor, against the weights at the stamp where the copy's records hold them).
+  If the lake keeps no record from which syncs or the at-stamp weights can be recovered, that count is NOT
+  READABLE, stated as such.
 
 ## What is reported (no label decides anything)
 
-- N = solved problems on the ledger; R = how many still read right on validation; R_future on future; the ids
-  that no longer read right; NOT READABLE and REFUSED counts with reasons.
-- For each problem: its ledger position at solve and the ledger's latest position (how much later learning
-  it has seen), so drift can be set against age.
+- N solved, R still right on validation, R_future; each split by published / never published; the ids that no
+  longer read right; NOT READABLE and REFUSED counts with reasons; sync counts and weight-change sizes per
+  published actor.
 - If N = 0: "no solved posed problem on the live lake; nothing to read."
 - Wording fixed now: "on <date>, R of N solved posed problems on the live lake still read right (copy, one
-  read)". Never "the brain forgets" or "the brain retains" from this alone. It is one snapshot, not a rate.
+  read); published: R_p of N_p; never published: R_u of N_u". Never "the brain forgets" or "retains" from this
+  alone; one snapshot, not a rate.
 
-## Owed before it runs (the device thread, from code on Luan's machine)
+## Owed before it runs (the steps 6-8 owner, from code on Luan's machine)
 
-Where the ledger rows live in the lake (record kind) on the live build; how a posed actor's problem, seed and
-saved state are recovered on boot; and that booting from a copy runs no wake tick or sleep before the read. If
-any of these cannot be confirmed, the read does not run and that is reported.
+How the solved stamp and the published-to-chat fact are read from a restored actor; whether sync events or
+at-stamp output weights are recoverable from the lake; that booting from a copy runs no wake tick, sleep, teach
+or turn before the read. If the stamp or the boot condition cannot be confirmed, the read does not run, and that
+is reported.
 
 ## Sample size (P1)
 
