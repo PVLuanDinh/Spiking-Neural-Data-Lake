@@ -1537,7 +1537,7 @@ def test_row3_reading_refuses_when_the_bound_is_too_tight_for_the_control_and_pr
 
 
 # --- direct admission on the instrument's own learner (A+B, 2026-12-06):
-# parity, same code, carry, scope
+# parity, same code, one batch per port, scope
 
 
 def _old_port_admit(learner, pid, units, hold_outputs):
@@ -1634,45 +1634,23 @@ def test_direct_admission_runs_the_same_admission_append_and_clip_code():
     assert calls == {"make": 1, "rows": 1}
 
 
-def test_direct_admission_carries_earlier_units_bit_identical_and_outputs_stay_in_the_clip():
-    from snn_data_lake.readout.posed_problem import units_from_rows
+def test_direct_admission_refuses_a_second_batch_on_a_port_that_holds_units():
+    """The cross-problem carry was removed (A+B, Dec 6; history at PR 44 761e97a0): one batch per
+    port, so a second batch is refused and the port is left as it was."""
 
     def setup(seen):
-        learner, pids = seen["learner"], sw.stream_ids("B", 0)
-        first, second = pids[3], pids[4]
-        n = len(learner.responses)
-        _r, b1 = sw.pr2_admit(learner, first, 11, seen["held"], seen["slack"], hold_outputs=False)
-        kept1 = units_from_rows(learner._g9_context["units"], n)
-        seen["kept1"] = len(kept1)
-        _r, b2 = sw.pr2_admit(learner, second, 11, seen["held"], seen["slack"], hold_outputs=False)
-        ids2 = {u.unit_id for u in units_from_rows(learner._g9_context["units"], n)}
-        seen["carried"] = {u.unit_id for u in kept1} <= ids2 and len(ids2) > len(kept1)
-        from snn_data_lake.instruments import growth_campaign as gc
-
-        arm = gc.ArmLearner.__new__(gc.ArmLearner)  # teach the second problem without a port reset
-        arm.learner, arm.problem, arm.seed = learner, pg.problem(second), 11
-        arm.reader = tp.Reader(learner)
-        arm._schedule = arm.problem.teach_epochs(11, 4)
-        for _ in range(4):
-            for episode in next(arm._schedule):
-                arm.reader.teach(episode, episode[-1].label)
-        now = {u.unit_id: u for u in units_from_rows(learner._g9_context["units"], n)}
-        seen["frozen"] = all(
-            (u.w_in, u.threshold, u.window, u.sign, u.active)
-            == (now[u.unit_id].w_in, now[u.unit_id].threshold, now[u.unit_id].window,
-                now[u.unit_id].sign, now[u.unit_id].active)
-            for u in kept1
-        )  # fmt: skip
-        at = {uid: (0.0,) * n for uid in now}
-        seen["worst"] = max(
-            (r["worst_harm_over_bound"] for r in sw.pr2_unit_report(learner, {**b1, **b2}, at)),
-            default=0.0,
-        )
-        seen["moved"] = any(now[u.unit_id].out != u.out for u in kept1)
+        learner, pid = seen["learner"], seen["pid"]
+        sw.direct_admit(learner, pid, _source_units(learner, pid), hold_outputs=False)
+        before = _state(learner)
+        try:
+            sw.direct_admit(learner, pid, _source_units(learner, pid), hold_outputs=False)
+            seen["refused"] = False
+        except ValueError as exc:
+            seen["refused"] = "one batch per port" in str(exc)
+        seen["unchanged"] = _state(learner) == before
 
     seen = _row3_learner_at(3, setup)
-    assert seen["kept1"] and seen["carried"]
-    assert seen["frozen"] and seen["worst"] <= sw.HARM_TOL
+    assert seen["refused"] and seen["unchanged"]
 
 
 def test_direct_admission_refuses_a_learner_the_instrument_did_not_build():
