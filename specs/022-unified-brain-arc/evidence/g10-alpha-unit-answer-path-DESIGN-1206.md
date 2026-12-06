@@ -175,3 +175,53 @@ Red intents (tests/test_g10_unit_answer_path.py):
 - Regression: 809 related tests pass (incl. test_online_readout); 3 fail, the same 3 that fail at HEAD (routed).
 - Piece 1 is read-only (OUT_RULE_OWED), accepted by A+B 23:03Z. Piece 2 (the out deposit) follows their Q1/Q2
   ruling of 23:03Z.
+
+## 11. Piece 2, the out deposit: A+B ruling (23:03Z), build choices, red intents (own commit before reds)
+
+Ruling (A+B agree): Q1 = (i), Q2 = the canonical stack's w_max. Recorded:
+- The out deposit is an OUT-ONLY target deposit keyed on the posed event's TAUGHT label with LABEL-FEEDBACK d,
+  then S1's picked arm: d = +1 on the taught label; if the answer is not the taught label, d = -1 on the answer.
+  The answer is that event's PRE-TEACH posed read, out term included. Q's reader neurons keep their reward path
+  unchanged; the deposit writes out only.
+- If S1 picks neither arm: the plain label-feedback deposit is reported as the baseline and the row returns to A+B.
+- B's revised prediction (for the row's intents): under 1a expect the GOAL role (an AND unit): at out = 0 the read
+  answers GREET, so GG is wrong and out[GOAL] rises. The role-aware verdict covers either outcome.
+- Band: the canonical stack's `_w_max` (the source `label_band` uses), recorded in the composite factory at bind.
+  Q's reader gets NO stack. DISCLOSURE (A): Q's reader has no stack, so the shared-scale reason does not strictly
+  apply, and PSP versus feature scale is not measured. A separate composite band comes only by a pre-data line.
+
+Build choices:
+- Shared core (P2): `posed_problem.grown_out_deposit(units, li, ranks, tau, t_post_g, afferents, eligible, neuron,
+  reward, band)` = today's `chat_grown_deposit` body after `_chat_context`; `chat_grown_deposit` calls it
+  (byte-identical). The posed out deposit calls the same core with the event's ranks and afferents and Q's reader
+  neuron `li`'s own (a_plus, tau_plus, lr).
+- S1's arm: `posed_problem.out_arm_d(arm, *, li, d, target, answer, stats)`, arms "1a", "1b", "plain" (plain = the
+  neither-arm baseline). It is a line-for-line copy of `g10_selection_s1.Rule.d` (PR 44 46094d50), because PR 44
+  is not in PR 23's history. Disclosed P2 debt: when PR 44 and PR 23 meet, Rule.d imports this function (one
+  implementation). Red R-ARM-EQUALS-S1 compares the two on a table of (li, d, target, answer) sequences, loading
+  Rule from `git show 46094d50` when the object is present, and SKIPPING with the reason named when it is not
+  (a fresh clone without PR 44's objects); the table itself is pinned either way.
+- 1b's per-label running sums are actor state: carried in the factory as `"out_stats": {label: [sum, n]}`
+  (present only for arm 1b), updated per teach, replayed in event order (P4b: replay re-executes the same
+  deterministic effect).
+- Factory keys with `"answer": "out_v1"`: `"m_out"`, `"out_rule"` in {"1a", "1b", "plain"} (set by the row's
+  intents after S1 is read), and `"out_w_max"` (added by the live door at bind = `label_band` of
+  `PlasticityRuleStack(len(labels), seed)`, the canonical stack). The actor refuses a factory whose out_w_max
+  differs from that value (OUT_BAND_MISMATCH).
+- OUT_RULE_OWED is removed: an out_v1 teach runs the deposit.
+
+Red intents (tests/test_g10_unit_answer_path.py, piece 2):
+- R-OUT-CORE-ONE-IMPL: static (chat_grown_deposit and the posed deposit both call grown_out_deposit; no other
+  writer of `out` on the posed path: the actor's write-back is the only assignment of units' out there).
+- R-OUT-TARGET-DEPOSIT: planted firing unit, plain arm: taught GOAL, answer GREET -> out[GOAL] += core(+1), out[GREET]
+  += core(-1); answer GOAL -> only out[GOAL] += core(+1).
+- R-ARM-1A: answer == taught -> no deposit on the target; R-ARM-1B: causal mean (the current d excluded), state
+  carried and restored.
+- R-ARM-EQUALS-S1 (above).
+- R-READER-UNCHANGED: Q's reader neuron weights after an out_v1 teach equal those after the same teach with the
+  out deposit stubbed out; the deposit changes out only.
+- R-PRE-TEACH-ANSWER: the answer the deposit uses is the pre-teach posed read with the out term (planted vote).
+- R-OUT-BAND: factory out_w_max == label_band(canonical_incumbent(seed)); a mismatched value is refused; the
+  ratchet clip holds at out_w_max (planted over-band prior stays, no step above).
+- R-OUT-DOOR-2: the 7a951ce3 build refuses `out_rule` / `out_w_max` / `out_stats` by factory field set.
+- R-OUT-REPLAY: a fresh restore re-applying the journaled teach rows reproduces out (and out_stats) exactly.
