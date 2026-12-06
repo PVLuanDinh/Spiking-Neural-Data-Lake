@@ -300,7 +300,8 @@ def test_r_band_population_a_shared_bound_on_population_bounds_every_actors_depo
     """Both actors bound ON: one population, schema v2 carrier, every actor's context carries the
     switch, and deposits through the firing actor's (unmasked) context stay inside the ratchet.
     (On the port the published chat mask is all off, so no chat deposit lands today; this pins the
-    bound for when one does.)"""
+    bound for when one does. Dated line, B 2026-12-06: the first chat-mask-on use of a shared
+    population re-runs this red on the real port.)"""
     import copy
 
     from test_multi_problem_port_2b import _port_brain
@@ -560,6 +561,7 @@ def test_r_bm_inband_a_separator_inside_the_band_reads_positive_separable_and_us
     assert bm["normalised"] == bm["margin"] / (bm["w_max"] * bm["scale"])
     assert bm["over_band_current"] == bm["over_band_fixed"] == 0 and not bm["box_contact_c"]
     assert "label" not in bm and bm["note"] == cc.BAND_MARGIN_NOTE
+    assert bm["max_out_current"] == 0.0 and "box_contact_c_binding" not in bm
 
 
 def test_r_bm_bounded_the_box_separator_needs_outputs_of_20_so_band_margin_is_negative():
@@ -575,21 +577,81 @@ def test_r_bm_bounded_the_box_separator_needs_outputs_of_20_so_band_margin_is_ne
     assert bm["label"] == "band_margin not usable: fixed outputs above w_max fire on an item"
 
 
-def test_r_bm_the_usability_labels_box_contact_and_over_band_learner():
-    """3.3: the unheld witness reads positive but a label cone coefficient touches the 1e4 box, so
-    "not usable"; a variable output already over the band is allowed and labelled."""
+def test_r_bm_box_contact_on_c1d_with_labels_free_is_not_binding_so_the_read_is_usable():
+    """A+B fold 1 (09:01Z): the unheld witness touches the 1e4 cone box; one re-solve at 10 x the
+    box gives the same margin within LP tolerance, so the contact is a non-binding vertex and the
+    read is usable. The labels-held margin is logged as a lower bound only."""
+    bm = _bm_diagnose(_bm_arm(held=False), band_margin=True).log["band_margin"]
+    assert bm["box_contact_c"] is True and bm["box_contact_c_binding"] is False
+    assert abs(bm["box10_move"]) <= cc.READER["tol"]
+    assert bm["box10_move"] == bm["margin_box10"] - bm["margin"]
+    assert bm["usable"] is True and "label" not in bm and bm["margin"] > 0
+    assert 0 < bm["margin_labels_held"] <= bm["margin"]
+
+
+def test_r_bm_a_planted_binding_box_contact_reads_not_usable(monkeypatch):
+    """Planted: the cone box shrunk to 1e-2 (fixture only), so the contact BINDS: the 10 x re-solve
+    moves the margin by more than LP tolerance -> "not usable: box binding", both margins logged."""
+    monkeypatch.setitem(cc.READER, "box", 1e-2)
+    bm = _bm_diagnose(_bm_arm(held=False), band_margin=True).log["band_margin"]
+    assert bm["box_contact_c"] is True and bm["box_contact_c_binding"] is True
+    assert bm["margin_box10"] - bm["margin"] > cc.READER["tol"]
+    assert bm["usable"] is False and bm["label"] == "band_margin not usable: box binding"
+
+
+def test_r_bm_an_over_band_learner_is_allowed_and_labelled_with_max_out_current():
+    """3.3: a variable output already over the band is allowed and labelled; A+B fold 2:
+    max_out_current beside over_band_current, max_out_reached from the box solution."""
     import dataclasses
 
-    bm = _bm_diagnose(_bm_arm(held=False), band_margin=True).log["band_margin"]
-    assert bm["box_contact_c"] is True and bm["usable"] is False
-    assert bm["label"] == "band_margin not usable: a label cone coefficient sits at the box"
     arm = _bm_arm()
     units = arm.segment
     arm._install([dataclasses.replace(units[0], out=(9.0,) * 9), units[1]])
     arm.learner._g9_neuron_mask = [False] * len(arm.learner.neurons)
-    bm = _bm_diagnose(arm, band_margin=True).log["band_margin"]
-    assert bm["over_band_current"] == 9 and bm["usable"] is True
-    assert bm["label"] == cc.BAND_OVER_LEARNER
+    d = _bm_diagnose(arm, band_margin=True)
+    bm = d.log["band_margin"]
+    assert bm["over_band_current"] == 9 and bm["max_out_current"] == 9.0
+    assert bm["usable"] is True and bm["label"] == cc.BAND_OVER_LEARNER
+    assert type(bm["max_out_reached"]) is float and bm["max_out_reached"] <= cc.READER["box"]
+
+
+def _two_fixed_greet(arm, value):
+    """Units 0 and 2 (unit 2 = unit 0's copy, same firing) each hold a FIXED GREET output of
+    `value`; unit 0's other outputs stay eligible. GOAL items need a GOAL output above 2 x value."""
+    import dataclasses
+
+    learner = arm.learner
+    g = learner.responses.index("GREET")
+    u0, u1 = gc.c16_units(arm, "WITNESS", "c1d")
+    out = [0.0] * len(learner.responses)
+    out[g] = value
+    u2 = dataclasses.replace(u0, unit_id=u1.unit_id + 1, out=tuple(out))
+    arm._install([dataclasses.replace(u0, out=tuple(out)), u1, u2])
+    learner._g9_neuron_mask = [False] * len(learner.neurons)
+    learner._g9_context["out_eligible"][0][g] = False
+    learner._g9_context["out_eligible"][2] = [False] * len(learner.responses)
+    return arm
+
+
+def test_r_bm_bounded_in_band_variant_reads_strictly_negative_and_usable():
+    """A+B fold 3 (B): every fixed output INSIDE the band (two of 4.0), so the box certificate
+    separates (box contact) and band_margin reads strictly negative (< -1e-6), normalised < 0,
+    separable False, usable."""
+    d = _bm_diagnose(_two_fixed_greet(_arm(), 4.0), band_margin=True)
+    assert d.kind == "SEPARABLE" and d.log["box_contact"] is True
+    bm = d.log["band_margin"]
+    assert bm["over_band_fixed"] == 0 and bm["max_out_current"] == 4.0
+    assert bm["margin"] < -1e-6 and bm["normalised"] < 0 and bm["separable"] is False
+    assert bm["usable"] is True
+
+
+def test_r_bm_a_zero_margin_reads_positive_zero():
+    """A+B fold 3 (A): -0.0 is normalised to 0.0 (one fixed GREET output of 4.0: margin 0)."""
+    import math
+
+    bm = _bm_diagnose(_bm_arm(bias=4.0), band_margin=True).log["band_margin"]
+    assert bm["margin"] == 0.0 and math.copysign(1.0, bm["margin"]) == 1.0
+    assert math.copysign(1.0, bm["normalised"]) == 1.0 and bm["separable"] is False
 
 
 def test_r_bm_no_band_stack_off_or_no_consolidation_reads_no_band_and_no_margin():

@@ -244,6 +244,11 @@ three changes. Every other line is the same:
   learner could be told SEPARABLE on a separator the bound forbids it to learn. Not built: no bound-ON run
   exists, and the switch is OFF everywhere. The form (diagnosis reads the population's `out_band`, or the loop
   refuses a bound-ON diagnosis until it does) is for A+B.
+- **Where the bound first matters (dated 2026-12-06, A):** on the port today the chat mask is all off, so no chat
+  deposit lands on a shared population; the bound matters first on the arm path that section 4 measures.
+  R-BAND-POPULATION runs on a fixture with the mask on (an unmasked context) and two actors sharing one
+  bound-ON population (B). **Dated line (B):** the first chat-mask-on use of a shared population re-runs that
+  red on the real port.
 - **The loop's stop-on-SEPARABLE reads the BOX certificate** (the capped `margin`, outputs in the 1e4 box), not
   `band_margin`. `band_margin` is report only; the loop is a later consumer of it, by its own dated row.
 
@@ -313,7 +318,7 @@ switch is OFF everywhere; no seed was read.
   - R-BM-OFF-IDENTICAL: flag-off diagnosis byte-equal to the d07ff07b certificate on four fixtures; flag-on
     adds only `band_margin`.
 - Readings for A+B (not settled by this build):
-  1. On C16's c1d witness with labels free, `band_margin` reads +0.649 (normalised 0.184), separable, but a
+  1. (Superseded by 9.1: the contact is not binding.) On C16's c1d witness with labels free, `band_margin` reads +0.649 (normalised 0.184), separable, but a
      label cone coefficient touches the 1e4 box, so it is "not usable" by 3.3. With labels held it reads
      +0.550, usable. The box contact may be a degenerate vertex (c is free along directions where the
      effective weight stays inside `|w| <= w_max`). If so, 3.3's `box_contact_c` would mark most stack-ON reads
@@ -325,3 +330,17 @@ switch is OFF everywhere; no seed was read.
      and `over_band_current` counts the over-band outputs here.
   4. On the port, the published chat mask is all off, so no chat deposit lands on a shared population today.
      The shared-population red drives deposits through an unmasked context.
+
+### 9.1 Folds (A+B CONFIRM WITH CHANGES on f829a0b9, relay 09:01Z)
+
+| item | from | folded |
+|---|---|---|
+| box binding: when `box_contact_c`, re-solve the band LP once with the cone box at 10 x 1e4; same margin within LP tolerance (`READER["tol"]`, B's, the stricter) -> `box_contact_c_binding` False and usable, else "not usable: box binding"; `margin_box10` and `box10_move` logged; `margin_labels_held` (c = 0) logged as a LOWER BOUND only | A+B | `grown_separator` band block; reds: c1d labels free (move -1.2e-10, non-binding, usable), planted binding (cone box 1e-2, fixture only) |
+| `max_out_reached` (largest \|grown out\| in the certificate's own box solution) and `max_out_current` (largest \|current grown output\|), report only, inside `band_margin`; no "unbounded" label text (that belongs to the owed section 6 in-band row) | B, A | band block + after the certificate LP |
+| -0.0 margin reads 0.0 | A | `+ 0.0`; red |
+| R-BM-BOUNDED in-band variant strictly negative: two fixed GREET outputs of 4.0 (in band) -> box certificate SEPARABLE with box contact, band margin -0.666 (< -1e-6), normalised < 0, separable False, usable; R-BM-INBAND strictly positive and usable | B, A | reds |
+| section 6 port sentence; R-BAND-POPULATION fixture cited; dated re-run line for the first chat-mask-on shared population | A, B | section 6 |
+
+Reading after the fold: on c1d (labels free) the box contact is NOT binding (margin unchanged at 10 x the box and
+also down to a box of 0.1), so the +0.649 read is usable. `max_out_reached` reads the output box (1e4) on every
+fixture here: the capped certificate's separator sits on the output box, as `box_contact` already said.

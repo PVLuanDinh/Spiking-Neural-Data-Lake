@@ -591,37 +591,55 @@ def grown_separator(learner, texts, labels, units, afferents=None, *, taught, ba
             for i, sign, _ in band_out:  # the three changes (DESIGN 3.1): outputs in the band
                 bb[i] = (0.0, w_band) if sign > 0 else (-w_band, 0.0)
             bb[-1] = (None, None)  # the margin is free
-            rb = linprog(
-                cost,
-                A_ub=np.array(a_ub),
-                b_ub=np.array(b_ub),
-                bounds=bb,
-                method=READER["method"],
-                options=options,
-            )
+
+            def band_lp(c_scale):
+                """The band LP with the label cone's box scaled by `c_scale` (0 = labels held)."""
+                bc = [(lo * c_scale, hi * c_scale) for lo, hi in bb[: n_lab * nc]]
+                return linprog(
+                    cost,
+                    A_ub=np.array(a_ub),
+                    b_ub=np.array(b_ub),
+                    bounds=bc + bb[n_lab * nc :],
+                    method=READER["method"],
+                    options=options,
+                )
+
+            rb = band_lp(1.0)
+            outs_now = [abs(w) for u in units_sorted for w in u.out]
             bm = {
                 "w_max": w_band,
                 "stack_w_max_equal": w_band == slog["w_max"],
                 "lp_status": int(rb.status),
                 "scale": scale,
                 "over_band_current": sum(abs(cur) > w_band for _, _, cur in band_out),
+                "max_out_current": max(outs_now, default=0.0),
                 "over_band_fixed": int(over_fixed),
                 "note": BAND_MARGIN_NOTE,
             }
             if rb.status != 0:
                 bm["why"] = f"band LP status {int(rb.status)}"
             else:
-                m = float(rb.x[-1])
+                m = float(rb.x[-1]) + 0.0  # + 0.0: a -0.0 margin reads 0.0 (A)
                 bm["margin"], bm["normalised"] = m, m / (w_band * scale)
                 bm["box_contact_c"] = bool(np.any(np.isclose(np.abs(rb.x[: n_lab * nc]), box)))
                 bm["separable"] = bool(
                     m >= READER["margin_floor"] * scale and accepted(rb.x)[1] == list(labels)
                 )
+                if bm["box_contact_c"]:
+                    # A+B fold (09:01Z): is the contact binding? Re-solve once at 10 x the box; the
+                    # same margin within LP tolerance = a non-binding vertex (B's tolerance)
+                    r10, held = band_lp(10.0), band_lp(0.0)
+                    m10 = float(r10.x[-1]) + 0.0 if r10.status == 0 else None
+                    bm["margin_box10"] = m10
+                    bm["box10_move"] = None if m10 is None else m10 - m
+                    bm["box_contact_c_binding"] = m10 is None or abs(m10 - m) > READER["tol"]
+                    # labels held (c = 0): a LOWER BOUND only, never the judged value
+                    bm["margin_labels_held"] = float(held.x[-1]) + 0.0 if held.status == 0 else None
             why = (
                 bm.get("why")
                 or (not bm["stack_w_max_equal"] and "the accessor and stack_basis w_max differ")
                 or (bm["over_band_fixed"] and "fixed outputs above w_max fire on an item")
-                or (bm["box_contact_c"] and "a label cone coefficient sits at the box")
+                or (bm.get("box_contact_c_binding") and "box binding")
             )
             bm["usable"] = not why
             if why:
@@ -638,6 +656,14 @@ def grown_separator(learner, texts, labels, units, afferents=None, *, taught, ba
         options=options,
     )
     log["lp_status"] = int(res.status)
+    if "margin" in log.get("band_margin", {}):  # B: largest |grown out| in the box solution
+        log["band_margin"]["max_out_reached"] = (
+            None
+            if res.status != 0
+            else float(
+                max((abs(res.x[oi(u, k)]) for u in range(no) for k in range(n_lab)), default=0.0)
+            )
+        )
     if res.status != 0:
         log["why"] = "nothing found under the bounds"
         return None, log
