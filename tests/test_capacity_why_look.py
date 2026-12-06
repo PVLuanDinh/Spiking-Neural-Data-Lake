@@ -61,6 +61,9 @@ def test_a4_margin_rule_meets_its_bound_on_every_item():
     r = sw._why_arm(11, pg.all_ids("cap4r", 0)[0], True, True, margin=sw.A4_MARGIN)
     assert sw.A4_MARGIN == 0.1
     assert r["units"] == 4 and all(it["margin_bound_met"] for it in r["items"])
+    for it in r["items"]:  # one-sided, and the row carries the bound and the tolerance
+        assert it["margin_tolerance"] == sw.A4_TOL == 1e-6
+        assert it["margin_admitted"] >= it["margin_bound"] * (1 - it["margin_tolerance"])
     assert all(it["margin_admitted"] > 0 for it in r["items"])
 
 

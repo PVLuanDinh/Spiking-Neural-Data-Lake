@@ -2850,6 +2850,7 @@ def item_margin(learner, text, label):
 
 
 A4_MARGIN = 0.1  # A's pre-written margin rule, fixed (A+B ruled M, 02:13Z)
+A4_TOL = 1e-6  # one-sided relative tolerance on A4's bound (A+B 02:15Z): met iff margin >= bound x (1 - tol)
 WHY_A4 = True  # A+B ruled M (02:13Z): A4 joins the why-look, report only
 
 
@@ -2948,7 +2949,9 @@ def _why_arm(seed, pid, full, teach, margin=None):
             "margin_after": after[text],
             "flipped": admitted[text] > 0 >= after[text],
             # LP output in floats: met within 1e-6 relative (the LP plants the bound exactly)
-            "margin_bound_met": admitted[text] >= bound[text] * (1 - 1e-6) if margin else None,
+            "margin_bound_met": admitted[text] >= bound[text] * (1 - A4_TOL) if margin else None,
+            "margin_bound": bound[text] if margin else None,
+            "margin_tolerance": A4_TOL if margin else None,
         })  # fmt: skip
     return {
         "solved": pca_solved(problem, seed, reads),
