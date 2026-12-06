@@ -4,8 +4,9 @@ Status: r1. r0 (b554ee48) was confirmed by A+B for build and one replay with eig
 folds them (marked [F1]-[F8]). REPORT ONLY. Nothing is replayed before both reviewers confirm r1 and the build
 sha. UNCERTIFIED.
 
-**Build: PR 44 3e94777d**, `instruments/g10_latency_look.py` (git blob d8e5cb263c93f14c94b0a9a509400e2c8a0c85fc,
-sha256 c75b576fb1e41040679f32936ec3e3302eea9450b9ac9b2246852125883e758a), tests
+**Build: PR 44 bb575d60** (was 3e94777d at r1; A+B cleared r1 05:10Z with A's condition folded here),
+`instruments/g10_latency_look.py` (git blob 50cf5340810c4545eb9006b281f4d64dccac7096,
+sha256 e8162f6d1b950334225ba6d77e252e141097586527f58d2ee6a8b4df72aaaae2), tests
 `tests/test_capacity_latency_look.py`. Replay command, in the scratch worktree, once:
 `python -m snn_data_lake.instruments.g10_latency_look <spent arm-path rows.jsonl>
 evidence/g10-capacity-latency-why-look/rows.jsonl` (the runner refuses an existing rows file).
@@ -41,7 +42,9 @@ no unit fired on a lifting set. The mechanism was NOT MEASURED because the rows 
   only addition is: after an attempt returns solved, call `measure` (pure reads; the reader's answers and drives
   on a detached copy) and keep the result. The identity check below is what proves it changed nothing; a red
   (mutation-checked: a planted weight change inside `measure` turns it red) pins that `measure` leaves the full
-  learner state digest unchanged.
+  learner state digest unchanged. **A's condition (05:10Z):** on each real target the replay row records the
+  learner's full-state digest (`learner_state`, every attribute + stack + RNG) immediately before and after
+  `measure`; if the two differ the target reads **NOT READ** (measure moved the state).
   - Why not the merged head: 649c04ba carries PR 23's stack-ON carried certificate (f14fb5e2). The certificate
     changes the loop's diagnoses on stack-ON learners. Where the spent run read UNRESOLVED, it can now read
     SEPARABLE, so the merged tree takes a different growth path and would not reproduce these solves.
@@ -86,7 +89,8 @@ is recorded beside it. **Flattened side:** the exact rational Farkas witness (`f
 `check_farkas`), as written.
 
 Labels, checked in this order; each target gets one label; no pooled claim:
-1. **NOT READ** [F8]: the replay crashed, or no solving attempt was recorded.
+1. **NOT READ** [F8]: the replay crashed, no solving attempt was recorded, or the digest moved around
+   `measure` (A's condition).
 2. **REPLAY NOT IDENTICAL** [F1]: any field differs.
 3. **INSTRUMENT FAULT (routed to G3, the certificate's owner)** [F3]: the real reader does not read all four
    items right at the read point, OR the real keys still carry an exact Farkas witness. All three targets were
