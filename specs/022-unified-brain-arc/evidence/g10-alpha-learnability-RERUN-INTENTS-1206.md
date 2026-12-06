@@ -41,3 +41,37 @@ prediction does not change sections 1-2. Whether to amend before the seed claim 
 
 No composition claim. A learned-out arm (its own short design) is owed before any composition claim. Bare return
 rows keep the read-RPE credit fault (owed row). No live use.
+
+## 5. Dated pre-data amendments (2026-12-06, A+B 22:35Z; written before any seed of this re-run)
+
+DISCLOSURE: both amendments were informed by the report-only dev control on SPENT seed 50110
+(g10-alpha-rowb-control-50110/READING.md). No seed of this re-run has been claimed or run.
+
+### Amendment 1 (Q1): the judged rule is the exact (2, 2) polytope
+
+- JUDGED: x is inside iff every inequality of section 3 of INTENTS r2 holds at the single shift (a, b) = (2, 2),
+  with m = 0.031, theta 1.0, tau 8, window 12, b(t) = 0. Reason (structural): R-OFFSET-EXACT pins delivery at
+  exactly (2, 2), so +/-1 shifts never happen on this route.
+- Tolerance: each inequality is judged with a stated LP tolerance of 1e-9 (lhs >= 1 + m - 1e-9 for GG fires; lhs
+  <= 1 - m + 1e-9 for every silent line).
+- Each run reports its ACHIEVED MARGIN at (2, 2): the largest m' with every (2, 2) inequality holding at m'
+  (min over the GG-fires slack lhs - 1 and the silent slacks 1 - lhs).
+- BESIDE (not judged): the nine-shift result of INTENTS r2 section 3, labelled "not robust to +/-1 delivery
+  timing". If a later design lets delivery timing vary, the nine-shift rule becomes the judged rule again.
+- No margin raise and no shift training.
+
+### Amendment 2 (Q2): the per-item check is the unit's own spike
+
+- The per-item check (section 4 item 2 / section 5 "all 4 items right" of r2) becomes the unit's OWN spike on each
+  of the four combinations at the end, from the same `_drive`, ranks and afferents the credit uses: GG fires (peak
+  >= theta + m - 1e-9) and GR, RG, RR silent (peak <= theta - m + 1e-9) at the judged margin.
+- It must agree with the amendment-1 polytope verdict. Any disagreement (inside with a wrong spike, or outside
+  with every spike right) is an INSTRUMENT FAULT and stops the read.
+- So PASS(seed, start) = inside the exact (2, 2) polytope AND the four spikes right; FAIL = outside AND a spike
+  wrong. Both starts must PASS on a seed; overall LEARNABLE only if every (seed, start) passes.
+- BESIDE (not judged): Q's judged reader read on each combination, labelled "Q reader not trained on the unit (feed
+  path unlearned)". The feed path is NOT planted.
+- Relabel: "output map planted" -> "should-fire planted (out not on the posed read path)", on every result and in
+  section 2 above.
+- NAMED OWED STEP before any rung C read: Q's reader learns the unit's feed through Q's own teaching (its own
+  design). This re-run shows only that the return rows learn the AND given the planted vote.
