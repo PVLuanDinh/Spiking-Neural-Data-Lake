@@ -181,3 +181,16 @@ Both are for long wake at 22,400 ticks only, on source 1a (the SHD test-split pa
 build-up of saturation and no runaway at either width, matching TUNED. This clears owed line 4 at 22,400 ticks only.
 Lines 1 (the posed-problem read), 3 (the brain's own input as the live brain mixes it), 5 (widening adopted first)
 and 6 (re-opened rows and the params_crc migration) still stand, as does 1b. Changing TUNED is Luan's decision.
+
+**SIGNED by C+D at 75a931f8 (2026-12-06 03:28Z).** Both recomputed the result from the 310 raw rows, and the numbers
+match. Added lines:
+- **Light drive (D).** This stream drives the pool lightly: about 14% firing and essentially no saturated units,
+  where the fixture multi stream leaves about 0.31 saturated. The pass shows no slow drift under light real-audio
+  drive. It says nothing about long runs under heavy drive, and the late-saturation line could hardly fail here. 1b
+  is the same kind of audio and will not cover heavy drive either; line 3 is where that gets seen.
+- **Line 3's front end (D).** The live front end is the trained encoder held in the real lake, not CI1's PROJ map.
+  Both stability reads used PROJ or fixture inputs. Line 3 must run through the encoder the live brain actually uses
+  (or whatever widening adopts, line 5), and under the reader T131 adopts.
+- **Not an optimum (C).** The highest usable w between 0.8125 and 1.5 is unknown. It is not needed for W1.
+- **Owed list, confirmed complete:** lines 1, 3, 5 and 6, then 1b, then Luan's yes. Lines 2 and 4 are cleared at
+  the lengths stated (62 seeds at 256 on the 6,000-tick and wake streams; 22,400 ticks here).
