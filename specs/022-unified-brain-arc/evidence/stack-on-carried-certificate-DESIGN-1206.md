@@ -1,0 +1,123 @@
+# Stack-ON carried certificate: DESIGN r0 (2026-12-06, PR 23)
+
+Owner: G3 runners thread (capacity_certificate.py). Status: DESIGN ONLY. Nothing is built before
+reviewers A and B confirm. Owed row: BATTERY-OWED-PR23.md 01:35Z ("carried certificate with the
+stack ON"). Dated P3 pin: tests/test_g3_stack_on_unresolved.py, which expires at this build.
+This is the gate for the judged multi-problem rung (RSI contract section 6). It does not depend on
+the reader decision.
+
+## 1. The problem
+
+`grown_separator` (branch 3: grown units present, no lift witness) searches the weights the teaching
+rule can reach. With the stack OFF that set is the eligibility cone:
+`w_k = w0_k + E_k^T c_k`, where the signs of c come from the teaching path. With a stack attached
+it returns UNRESOLVED ("stack ON: the constraint list is derived for the stack OFF only (point 7)"),
+because the stack also rewrites weights.
+
+Effect today. The loop never grows on SEPARABLE or on UNRESOLVED; the two differ only in the
+terminal label (LEARNING_RULE_DEFICIT with its evidence, versus UNRESOLVED; growth_loop.py `run`).
+So on a stacked learner, once grown units remove the lift witness, a rule deficit cannot be told
+apart from "unknown". That leaves a carried learner with units undiagnosable: transfer cannot be
+measured and the port screen cannot read. CAPACITY is unaffected: the lift witness proves
+inseparability for ANY weights, stack or not.
+
+## 2. What the stack does to one deposit on label neuron k (code as built)
+
+The default stack is `PlasticityRuleStack` (`tp.canonical_incumbent`), applied in
+`SpikingInteractionLearner._deposit`:
+
+1. PRE gain: `d *= pre_gain(k)`. This is short-term gain in [0.5, 1] times the BCM metaplastic gate
+   in [0.3, 1], so always > 0.
+2. R-STDP deposit: `w_k += lr * d * e_k(x)`. NACA, if present, adds a correction; NACA is handled as
+   today (cone dropped, span only).
+3. POST, homeostatic scaling: when drive > ceiling, `w_k *= (target/y)^0.5`, a factor in (0, 1).
+4. POST, intrinsic plasticity: tunes the cell's rate. Weights pass through unchanged and the readout
+   (`_drive`, `route_text`) never reads it.
+5. POST, E/I trim: `w_k *= f`, with f in [0.95, 1].
+6. POST, Benna-Fusi consolidation, per synapse: the step's change is put into the fast beaker, then
+   one diffusion step runs. The effective weight is the fast beaker. Diffusion is linear,
+   `u <- A u`, with the SAME A for every synapse. `A = I + dt C^-1 L` (closed chain) is
+   row-stochastic and, at the constants as built, entrywise non-negative (smallest diagonal
+   1 - 0.1/1 = 0.9). Each beaker is clipped at +/- w_max = 4.0.
+7. Rest (`relax`): diffusion only, no deposit.
+8. Grown output weights (`chat_grown_deposit`) see the gained d (sign unchanged). They are not
+   touched by the POST stabilizers, so their bounds stay as today (Dale's sign, eligibility holds).
+
+## 3. The reachable set with the stack ON (the claim, with its conditions)
+
+For neuron k, let `U_kj` (j = 1..L) be the vector over synapses of level-j beaker values, read from
+the stack's cascade at the diagnosis. With no cascade yet, or consolidation off, every `U_kj = w0_k`.
+
+CLAIM: while no beaker clips, every weight vector teaching on this problem's items can reach (with
+any number of rests) lies in
+
+    R_k = { sum_j b_kj U_kj + E_k^T c_k :  b_kj >= 0,  sum_j b_kj <= 1,  c_k in the teaching cone }
+
+Why:
+- Every operation above multiplies a whole row by a positive scalar, adds a deposit `lr*g*d*e_x`,
+  or mixes beaker levels with the same non-negative scalars for every synapse.
+- By induction, each level's row stays in span{U_k1..U_kL, e_kx}.
+- The U-coefficients of the fast beaker form a row of a product of row-stochastic, non-negative
+  matrices, times scaling factors <= 1. So b >= 0 and sum b <= 1.
+- A deposit's coefficient keeps its teaching sign: g > 0, factors > 0, A >= 0.
+
+With consolidation off this reduces to `beta * w0 + E^T c`, beta in [0, 1]. With the stack OFF the
+reader stays as today (beta fixed at 1), so its results are byte-identical.
+
+Same scope as the stack-OFF cone: a SUPERSET of what the rule reaches, under THIS problem's teaching
+only. SEPARABLE means "expressible within the stack-ON superset", not "reachable".
+
+## 4. The reader change (branch 3 only, unless point 7 says otherwise)
+
+`grown_separator` with a stack attached:
+- Replaces `w0_k` by the free variables `b_kj` (L per neuron) in the joint LP. The cone on c, the
+  grown-output bounds, the margin, the floor and the box are unchanged.
+- Adds `|w_ki| <= w_max` for the effective weights. Inside that band the fast beaker does not clip.
+- Refuses with UNRESOLVED, giving its reason, when any beaker of any label neuron is AT the clip now
+  (the linearity premise fails).
+- Runs the real-route acceptance as today: a detached copy carrying the LP's weights must read every
+  item right through `route_text`.
+
+The log names: `reader_config = {"stack": "ON", "levels": L, "consolidation": bool, "bounds":
+"span(U)+cone"}`, the cascade digest, and the clip check. The terminal LEARNING_RULE_DEFICIT row
+carries that log.
+
+## 5. Out of scope, stated
+
+These are the same as stack OFF:
+- other problems' teaching, and sleep replay of other items, after the diagnosis;
+- a structural rewiring write (`adopt_structural`) after the diagnosis (writes before it are in U).
+
+New with the stack:
+- clipping beyond the current state (bounded by `|w| <= w_max` on the fast beaker only; a deep
+  beaker clipping later is not modelled; disclosed);
+- a stack class other than `HomeostaticPlasticityStack` / `PlasticityRuleStack` is refused
+  (UNRESOLVED, "unknown stack").
+
+The posed path (Part D) is untouched: its reader learner has stack=None and `diagnose_posed` never
+reads SEPARABLE.
+
+## 6. Reds (planned)
+
+- R-SPAN (soundness): on a stacked fixture learner, random teaching sequences on the problem's items
+  with rests, run through the REAL `_deposit` and stack. The final weights must lie in R_k: an exact
+  least-squares fit with b >= 0, sum b <= 1, cone signs, residual below 1e-9. Clips are planted out
+  by the fixture scale.
+- R-A: A built from the cascade's constants is non-negative and row-stochastic. If a constant ever
+  changes so that this fails, the reader refuses (UNRESOLVED).
+- R-CLIP: a beaker planted at +/- w_max gives UNRESOLVED with the clip reason.
+- R-OFF: stack=None gives a result and log byte-identical to today's reader.
+- R-C16: the pinned c1d witness fixture (seed 9900) is read on the stacked learner. Its kind is
+  REPORTED, not pre-judged. The P3 pin is replaced by this red at the build.
+- R-UNKNOWN: an unknown stack class is refused.
+
+## 7. Questions for A+B
+
+1. Branch 4 (no units): today `separating_witness` searches UNBOUNDED weights, stack or not
+   (certificate-afferents note). Should the stack-ON reachable set (without grown outputs) replace it
+   when a stack is attached? That changes branch 4's SEPARABLE on stacked learners.
+2. Timing: A said build after G2's stack repair lands; B said it may be needed before the judged
+   rung. The derivation depends on the stack's structure, so a repair that changes an operation's
+   form (not only its constants) re-opens section 2. Build now and re-check at the repair, or wait?
+3. Is a separate bound on beta needed for the `adopt_structural` re-anchor case, or is "writes before
+   the diagnosis are in U" enough?
