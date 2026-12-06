@@ -1,5 +1,7 @@
 # DESIGN-E2 -- `require_ready` is a gate, not a wall (gap-analysis 2.3 item 2)
 
+> **Gate 10 label (2026-12-06, A+B ruling):** certificate on the fixture's own taught learner, not for_brain; gate 10 does not apply. Finding: `specs/022-unified-brain-arc/evidence/gate10-certificate-chat-learner-POINTER-1206.md`.
+
 Phase 1 only: this document plus `tests/test_fcc_e2_require_ready.py` (and the rewritten
 `tests/test_canonical_adapter_ready.py`). Nothing under `src/` or `tools/` is touched this
 round; the `src` change proposed here is the phase-2 change (it exists as

@@ -1,5 +1,7 @@
 # LANE E2b -- BUILDING the four readiness pieces (DESIGN, the honest phase 2)
 
+> **Gate 10 label (2026-12-06, A+B ruling):** pointer only. E2b's loop is built through `CanonicalGrowthAdapter.for_brain` with `diagnosis=False`: the certificate was OFF, so this record carries no certificate outcome. Finding: `specs/022-unified-brain-arc/evidence/gate10-certificate-chat-learner-POINTER-1206.md`.
+
 Worktree `fcc-e2-1116`, base origin/main f93f94f9. Design round: `src/` is untouched;
 this document plus `tests/test_fcc_e2b_pieces.py` are the deliverables. It supersedes
 `DESIGN-E2.md` (phase 1), whose verdict -- relax `require_ready` -- is REJECTED.

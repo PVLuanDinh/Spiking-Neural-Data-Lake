@@ -1,5 +1,7 @@
 # LANE E2 report: PHASE 1 (design + tests only; gap-analysis 2.3 item 2)
 
+> **Gate 10 label (2026-12-06, A+B ruling):** certificate on the fixture's own taught learner, not for_brain; gate 10 does not apply. The `diagnose() == "CAPACITY"` cited here comes from `tests/test_growth_loop.py::test_canonical_adapter_xor_diagnosis`, which diagnoses and teaches the same `tp.canonical_incumbent(9900)`. Finding: `specs/022-unified-brain-arc/evidence/gate10-certificate-chat-learner-POINTER-1206.md`.
+
 Worktree `D:\AI-project\lanes\fcc-e2-1116`, a git worktree of the SNDL repo at origin/main
 `f93f94f9`. The report of a PRIOR lane (rust-p1a) that had landed in this file is preserved
 verbatim below the `# --- END LANE E2 REPORT ---` separator; THIS lane's report is everything
