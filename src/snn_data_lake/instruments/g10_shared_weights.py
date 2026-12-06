@@ -273,13 +273,9 @@ def build(seed, cell):
         tail_excluded(learner)
     elif cell == "replay":
         _replaying(learner)
-    elif cell in ("protect.full", "protect.words", "combined", "row2"):
+    elif cell in ("protect.full", "protect.words", "combined"):
         learner._fixture_held, learner._fixture_full = set(), cell != "protect.words"
-        if cell == "row2":  # `combined` plus row 2's deferral and commit (E/I rebase: row2_before)
-            track_active(learner)
-            put_back(learner, lambda u: u._fixture_held | _idle(u))
-            _defer_consolidation(learner)
-        elif cell == "combined":
+        if cell == "combined":
             track_active(learner)
             put_back(learner, lambda u: u._fixture_held | _idle(u))
         else:
@@ -455,10 +451,6 @@ def carried_rows(
             solved.append(pid)
             if hasattr(learner, "_fixture_held"):
                 hold(learner, pid)
-            if hasattr(
-                learner, "_fixture_commit"
-            ):  # row 2: the deferred commit, on the hold occasion
-                learner._fixture_commit(pid)
             if hasattr(learner, "_fixture_frozen"):
                 learner._fixture_frozen = True
             if at_solve:
@@ -2072,49 +2064,10 @@ def cumulative_reading(rows, screen=None):
     return dict(out, label="NONE")
 
 
-# ---- row 2 (LIMITED) forward retention read (criteria g10-row2-forward-retention-CRITERIA-2026-12-06.md)
+# ---- held values at solve (row 2's forward read, removed after its result PR 28 f0d1518e; the watch stays)
 SAVE_REL = (
     1e-9  # save margin = SAVE_REL x output scale (reads are deterministic: repeat difference 0)
 )
-
-
-def _defer_consolidation(learner):
-    """Row 2's consolidation half on the instrument's own learner: while `_fixture_defer` names lines (the
-    unsolved problem's free lines), consolidation's step leaves those lines' weights, cascades and reference
-    weights as they were; every other line consolidates as built. `_fixture_commit(pid)` at solve re-anchors
-    them through the stack's existing `adopt_structural` (weights unchanged) and ends the deferral."""
-    cons = learner.stack._cons
-    run = cons.consolidate
-    learner._fixture_defer, learner._fixture_seen, learner._fixture_commits = set(), [], []
-
-    def deferred(i, weights):
-        lines = sorted(learner._fixture_defer)
-        if not lines or cons._cas[i] is None:
-            return run(i, weights)
-        cas = {k: copy.deepcopy(cons._cas[i][k]) for k in lines}
-        prev = {k: cons._prev[i][k] for k in lines}
-        out = run(i, weights)
-        for k in lines:
-            out[k] = weights[k]
-            cons._cas[i][k], cons._prev[i][k] = cas[k], prev[k]
-        return out
-
-    def commit(pid):
-        lines = sorted(learner._fixture_defer)
-        texts = [pg.text(it) for p in learner._fixture_seen for it in pg.items(p)]
-        w, answers = [list(n.w) for n in learner.neurons], [learner.route_text(t) for t in texts]
-        for li, neuron in enumerate(learner.neurons):
-            learner.stack.adopt_structural(li, neuron.w, lines)
-        report = {
-            "id": pid, "lines": lines,
-            "weights_same": w == [list(n.w) for n in learner.neurons],
-            "answers_same": answers == [learner.route_text(t) for t in texts],
-        }  # fmt: skip
-        learner._fixture_defer = set()
-        learner._fixture_commits.append(report)
-        return report
-
-    cons.consolidate, learner._fixture_commit = deferred, commit
 
 
 def _margins_by_item(learner, held):
@@ -2135,13 +2088,13 @@ def _margins_by_item(learner, held):
     return out, scale
 
 
-def row2_before(seed, world, inner=None, rebase=True):
-    """The before-sitting hook of the forward read: held margins, then (row 2) the E/I rebase and the
-    margins again, then (row 2) the deferral armed on the problem's free lines. `rebase=False` reads FULL."""
+def held_watch(world, inner=None):
+    """A before-sitting hook over amendment 4's stream B: held margins read before every sitting against
+    the reference taken at the solve event (`at_solve`, before any post-solve operation), and answers at
+    solve compared with answers after the post-solve operations (phase "hold")."""
     pids = stream_ids("B", world)[: len(A4_FORMS)]
     form_of = dict(zip(pids, A4_FORMS, strict=True))
-    state = {"held_at": {}, "reads": [], "log": None, "replaced": [], "answers_at_solve": {},
-             "hold_changed": []}  # fmt: skip
+    state = {"held_at": {}, "reads": [], "log": None, "answers_at_solve": {}, "hold_changed": []}
 
     def answers(learner, pid):
         return {(pid, j): learner.route_text(pg.text(it)) for j, it in enumerate(pg.items(pid))}
@@ -2167,115 +2120,12 @@ def row2_before(seed, world, inner=None, rebase=True):
             state["held_at"].setdefault(key, m)
         save = SAVE_REL * max(scale, 1e-300)
         drop = max((state["held_at"][k] - m - save for k, m in m0.items()), default=float("-inf"))
-        move = float("-inf")
-        if rebase:
-            part_off_arm(learner, "ei.reset", seed)
-            m1, _ = _margins_by_item(learner, held)
-            move = max((abs(m1[k] - m0[k]) - save for k in m0), default=float("-inf"))
-            texts = [pg.text(it) for it in pg.items(pid)]
-            words = {
-                k for t in texts for k, x in enumerate(text_features(t, learner.n_in)) if x != 0
-            }
-            if learner._fixture_defer:  # the last problem stayed unsolved: replaced with no commit
-                state["replaced"].append({"position": i, "unsolved": learner._fixture_seen[-1]})
-            learner._fixture_defer = words - set(learner._fixture_held)
-            learner._fixture_seen.append(pid)
-        state["reads"].append({"position": i, "margin_excess": drop, "rebase_excess": move,
-                               "save": save, "held_items": len(m0)})  # fmt: skip
+        state["reads"].append({"position": i, "margin_excess": drop, "save": save,
+                               "held_items": len(m0)})  # fmt: skip
         return inner(learner, i, pid, solved) if inner else {}
 
     before.state, before.at_solve = state, at_solve
     return before
-
-
-def _row2_arm(seed, world, cell):
-    hook = row2_before(seed, world, rebase=cell == "row2")
-    rows, summary = carried_rows(
-        seed, world, "B", cell, forms=A4_FORMS, before_sit=hook, at_solve=hook.at_solve
-    )
-    st = hook.state
-    if "crashed" in summary:
-        return {"crashed": summary["crashed"]}
-    reads = st["reads"]
-    return {
-        "costs": [r["cost"] for r in rows], "solved": [r["solved"] for r in rows],
-        "lost_end": sum(r["lost_end"] for r in rows),
-        "worst_epoch": summary["worst_epoch_loss_solved"],
-        "worst_boundary": summary["worst_boundary_loss"],
-        "margin_breach": max(r["margin_excess"] for r in reads),
-        "rebase_move": max(r["rebase_excess"] for r in reads),
-        "pinned_net": max((r["pinned_net"] for r in st["log"]), default=0.0),
-        "commits": list(getattr(st["learner"], "_fixture_commits", [])),
-        "replaced_deferrals": st["replaced"],
-        "hold_changed": st["hold_changed"],
-    }  # fmt: skip
-
-
-def row2_row(seed, world):
-    """One fixture seed: FULL (`combined`) and `row2` over amendment 4's stream B (problems 0-16), with the
-    fresh costs for the route-line report and the overlap split (report only)."""
-    out = {"seed": seed, "world": world}
-    out["full"] = _row2_arm(seed, world, "combined")
-    out["row2"] = _row2_arm(seed, world, "row2")
-    fresh = fresh_rows(seed, world, "B", "combined", 0, forms=A4_FORMS)
-    out["fresh_costs"] = [r["cost"] for r in fresh]
-    if (
-        "crashed" not in out["row2"]
-    ):  # report only: later cost by overlap with earlier committed lines
-        pids = stream_ids("B", world)[: len(A4_FORMS)]
-        committed, split = set(), {"overlap": [], "no_overlap": []}
-        n_in = build(seed, "combined").n_in
-        by_id = {c["id"]: set(c["lines"]) for c in out["row2"]["commits"]}
-        for i, pid in enumerate(pids):
-            words = {
-                k
-                for it in pg.items(pid)
-                for k, x in enumerate(text_features(pg.text(it), n_in))
-                if x
-            }
-            if i:
-                key = "overlap" if words & committed else "no_overlap"
-                split[key].append((i, out["full"]["costs"][i], out["row2"]["costs"][i]))
-            committed |= by_id.get(pid, set())
-        out["overlap_split"] = split
-    f, r2 = out["full"], out["row2"]
-    out["commits_ok"] = "crashed" not in r2 and all(
-        c["weights_same"] and c["answers_same"] for c in r2["commits"]
-    )
-    if "crashed" not in r2:
-        r2["commits_ok"] = out["commits_ok"]
-    out["checks_ok"] = (
-        "crashed" not in f and "crashed" not in r2
-        and f["lost_end"] == 0 and f["worst_epoch"] == 0 and all(f["solved"])
-        and f["pinned_net"] == 0.0 and r2["pinned_net"] == 0.0
-    )  # fmt: skip
-    return out
-
-
-def row2_reading(rows):
-    """Checks first; then any loss, held margin past the save margin, or answer/weight change at commit on
-    either seed = ROW 2 HARMS RETENTION (a P8 harm; which half named); else RETENTION HELD ON FIXTURES."""
-    bad = [r["seed"] for r in rows if not r["checks_ok"]]
-    if bad:
-        return {"label": "REFUSED", "why": f"check failed on seeds {bad}"}
-    harms = []
-    for r in rows:
-        a = r["row2"]
-        if a["lost_end"] or a["worst_epoch"] or a["worst_boundary"]:
-            harms.append((r["seed"], "loss", "both"))
-        if a["margin_breach"] > 0:
-            harms.append((r["seed"], "held margin past the save margin", "both"))
-        if a["rebase_move"] > 0:
-            harms.append((r["seed"], "margin moved across the E/I rebase", "E/I"))
-        if a.get("hold_changed"):
-            harms.append((r["seed"], "answer changed between solve and hold", "consolidation"))
-        if not a["commits_ok"]:
-            harms.append((r["seed"], "answer or weight changed at commit", "consolidation"))
-    if harms:
-        halves = {h for _, _, h in harms}
-        half = halves.pop() if len(halves) == 1 else "both"
-        return {"label": "ROW 2 HARMS RETENTION", "harms": harms, "half": half}
-    return {"label": "RETENTION HELD ON FIXTURES"}
 
 
 def protected_reading(rows, screen):
@@ -2436,12 +2286,6 @@ def main(argv):
     elif command == "readcum5":  # ROWS SCREEN_ROWS
         rows, screen = _load(args[0]), _load(args[1])
         print(json.dumps(cumulative_reading(rows, screen), indent=1, sort_keys=True))
-    elif (
-        command == "row2run"
-    ):  # OUT SEED WORLD: FULL and row2 through problems 0-16 (forward retention)
-        _append(args[0], [row2_row(int(args[1]), int(args[2]))])
-    elif command == "readrow2":  # ROWS
-        print(json.dumps(row2_reading(_load(args[0])), indent=1, sort_keys=True))
     elif command == "readprotect5":  # ROWS SCREEN_ROWS
         print(
             json.dumps(protected_reading(_load(args[0]), _load(args[1])), indent=1, sort_keys=True)
