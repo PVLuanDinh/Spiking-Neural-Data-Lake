@@ -458,3 +458,159 @@ record what the port lacks for an engine-side version. Nothing built.
 - PORT-ADMIT-SHARED: admission onto a shared population is refused (the owed step already listed); any
   extra-units or growth rung on the port needs it. Also check generated answers against the canonical
   _IXN_INTENTS vocabulary the actors require.
+
+## Owed design row: the certificate reads the code the posed read uses (gate 10), dated 2026-12-06
+
+Owner: this thread (capacity_certificate.py, CanonicalGrowthAdapter, the port's read path). A+B, 01:40Z.
+Finding (code trace at d0b41eac / 9df4b061): CanonicalGrowthAdapter is bound to brain._ixn (growth_loop.py
+`for_brain`) and certifies its keys over the chat context's units (the operated actor's own segment). The posed
+read runs the actor's OWN Part D learner (OwnedPartDReader.learner = cells._learner(...), posed_problem.py ~230,
+over the actor's reservoir fork) with EVERY population unit driving it. So (i) even with ONE actor the certified
+learner is not the taught learner (PC-B unreadable until fixed), and (ii) with other problems' units on the port
+the certificate can certify CAPACITY on the own segment while other units already separate the posed read,
+licensing growth that is not needed (growth cannot be undone; B: a soundness gap).
+Owed (design, not build): certified keys built from the code the posed read actually uses: every unit that
+drives it, read through the actor's own reader, not brain._ixn; or a proof that the two are equal with the
+conditions stated. Gate 10 ("the certificate reads the code the posed read uses") is in the capacity contract's
+section 6 (RSI writes it) and covers BOTH the port screen and the judged multi-problem rung.
+Red: tests/test_certificate_reads_the_posed_code.py, STRICT xfail (structural form: certified learner IS the
+posed reader's learner; certified units ARE the driving units), expires 2026-12-31, then re-panelled. A literal
+key comparison is only writable once both reads share one code space.
+Addendum 2026-12-06 ~02:30Z (A+B folds, 01:48Z): (1) the certificate (capacity_certificate.py) is DERIVED for the
+52-input text-feature code of the chat learner (current_keys: the frozen rank lift over text lines, plus grown
+latencies). A Part D learner reading reservoir (pool) lines needs its OWN certificate, or a proof, with its
+conditions, that this one transfers to it; the design row must give one or the other before any certificate
+outcome on the posed path is read. (2) The red is rebuilt through the REAL adapter: built by `for_brain`,
+`capacity_certificate.diagnose` wrapped to record the learner and units the adapter passes; preconditions are a
+plain test; the one-actor variant of (i) is its own strict xfail; CanonicalGrowthAdapter.diagnosis_reason added
+with a posed-path terminal-row red. As captured on the fixture: the adapter passed brain._ixn and units {10, 11}
+(ii.twin's own segment) while ii.twin's read is driven by {0, 1, 2, 10, 11}. (3) Owed row L: a LITERAL key
+equality red (certified keys == the posed read's keys, item by item), writable once both reads share one code
+space. P8 FINDING: gate10-certificate-chat-learner-FINDING-1206.md.
+
+## Amendment to step 2d-ii (dated 2026-12-06; A+B DECIDED F after three rounds, relay 04:16Z): frozen units are never retired
+
+Losing position, recorded: Z (zero-loss judged read only, with the post-retire digest as the new
+baseline). Tie rule: a retire cannot be undone, while a refusal can be lifted later.
+
+1. **Refusal before the judged read.** `retire_posed_unit` refuses, by name and before the judged read,
+   any retire of a unit in ANY solved actor's `frozen_by` list. The zero-loss judged read stays after
+   it, for unfrozen units.
+2. **Uniform (A).** Today a lone flag-on actor's OWN frozen unit can be retired after a zero-loss read
+   (`test_a_solved_owner_with_zero_loss_retires_judged_and_stays_frozen`, test_retire_guard.py). The same
+   refusal applies there: wherever a `frozen_by` list exists (any flag-on home, one actor or many).
+   Flag-off homes record no freeze set (their solve rows carry no `frozen`), so C+D's guard Q is
+   unchanged there, apart from point 3.
+3. **Kept from the losing form (A), for every retire that passes, on every home.** Retention compares
+   items to the SOLVE SNAPSHOT (the OR over the problem's snapshots, as `Grower._solve_snapshots`),
+   never to a live read taken just before the retire and never to a post-retire digest. As built, the
+   guard compares with a live `before` read; that changes to the snapshot. The grower docstring's
+   planned "a retire of COMMITTED units resets by its own row kind" is withdrawn: there is no reset.
+   Red: a retire that turns a snapshot-right item wrong is refused, even where the live read before it
+   already had that item wrong.
+4. **Any future lift (B)** of point 1 comes by its own dated amendment, with a MARGIN FLOOR per solved
+   actor: a retire passes only if every solved actor's smallest held margin stays above a pinned floor,
+   not merely zero items lost.
+5. **Scale note for Luan (goes with the port's first-use ask).** Units in any solved actor's freeze set
+   are never retired, so under never-forget the population only grows.
+
+Red **R-RETIRE-FROZEN**:
+- a frozen unit with zero measured loss is refused before the read, on a shared population AND on a lone
+  flag-on actor;
+- an unfrozen shared unit with zero loss against the snapshot retires.
+
+The existing red `test_a_solved_owner_with_zero_loss_retires_judged_and_stays_frozen` is REWRITTEN by
+this amendment (named in the build commit, never deleted silently): its fixture retires a unit that is
+not in the freeze set, or it asserts the refusal.
+
+### Additions to the 2d-ii amendment (A+B confirmed a713d4d3 on every home; relay 04:19Z; built with PORT-ADMIT-SHARED)
+
+1. **Compare against the UNION (A; B accepts). This replaces point 3's snapshot-only comparison.** A retire
+   is refused if, after it, any item reads wrong that was right EITHER in the OR over solve snapshots OR
+   in the live held read taken just before the retire.
+   - Snapshot-only would let a retire break an item learned after the solve. Live-only is what allowed
+     re-baselining.
+   - Stated consequence (intended): an actor that has already lost a snapshot item cannot retire anything
+     until it re-solves.
+2. **Finding line (B).** When the live read just before a retire already shows a snapshot-right item
+   reading wrong, the retire is refused AND it is reported as a RETENTION LOSS FOUND (its own field on
+   the refusal row and in the port read), not only as a refused retire.
+3. **No-snapshot fallback DECIDED R (both; losing: A's L, a live-read rule with a "no snapshot baseline"
+   label).** Any solved actor with no solve snapshot refuses the retire, naming the actor, with reason
+   "no solve baseline". This covers a flag-off home, a solve before snapshots existed, and a snapshot
+   fault. The baseline is never filled in from a live read; it comes only from a fresh solve. Red:
+   R-RETIRE-NO-BASELINE.
+   **This changes the live default (flag-off) path. It is named in the next live-restart ask to Luan.**
+
+Reds added to R-RETIRE-FROZEN's set:
+- **R-RETIRE-UNION:** a retire that breaks an item right only in the live read (learned after the solve)
+  is refused; so is one that breaks an item right only in the snapshot.
+- **R-RETIRE-LOSS-FOUND:** a snapshot-right item already wrong live gives a refusal with the
+  loss-found field.
+- **R-RETIRE-NO-BASELINE:** a solved actor with no snapshot refuses, on a flag-off home too.
+
+## Byte pins moved by a ruling (dated 2026-12-06): ruling H (A+B 2026-12-06 02:35Z; merged into PR 23 at b79cb56f)
+
+- Cause: the identity trace's read is now a cold judged read (read_v 2). It leaves the port (clock,
+  pending, pre, post, last_event_id) and the actor clock as it found them. Every answer in the trace is
+  unchanged; only those read-step values moved, carried into the later steps.
+- `GOLDEN` (tests/test_multi_problem_port.py, also used by test_multi_problem_port_2b.py):
+  5ed887d42c952f29429aca2dc1340e1b40ae6003d905520624a74c558f5a6809 (kept as `GOLDEN_PRE_H`) ->
+  0aa08f9436c4bfdc2ef8895f7f037ee58d42a85eef1242a5b62fce238f38c2e9.
+- `GOLDEN_AT_FIXTURE_DENSITY`:
+  30ebdfec041cde8d71e58c29b7e0fd64501ebadd91ac2252d5ceb9672f4969f0 (kept as
+  `GOLDEN_AT_FIXTURE_DENSITY_PRE_H`) ->
+  e37c29f35ada16316b7dcacc39d071af42915be6308fc61a4d5b306645c5dfb2.
+- Put-back red: `test_the_golden_moved_only_by_ruling_h`. With the pre-H read restored, the trace hashes
+  to `GOLDEN_PRE_H`. `test_the_golden_moved_only_by_the_density_adoption` also reproduces
+  `GOLDEN_AT_FIXTURE_DENSITY_PRE_H` under the pre-H read.
+- Re-pinned at 2f14d64e. A and B confirmed b79cb56f without knowing these three pins had gone red: my H
+  merge report wrongly listed them as failing before the merge too (see BATTERY-OWED-PR23.md). They then
+  confirmed the re-pin and the put-back red as the proof (relay 05:06Z).
+- Cloud values: re-check on Luan's machine (owed).
+
+## Pin rule (dated 2026-12-06; A+B adopted 05:34Z, cross-platform reading signed 05:36Z)
+
+- Cloud vs Luan's Windows machine on the port fixture trace (cloud 2bd0b9d1 = 2f14d64e in src and in
+  every test `_trace` uses; Windows 2f14d64e, native 918dabe93a8c): no structural and no discrete leaf
+  differs. 20 float leaves differ in the last bit (max relative 1.5e-16), all one decayed eligibility
+  entry (input 156; 10 neurons and the `_last` mirror, from teach1). Files:
+  /mnt/project-files/g3/port-trace-cloud-2bd0b9d1.json and /mnt/project-files/port-trace-windows-2f14d64e-off.json.
+  Limit: one fixture trace; the discrete check stays per result.
+- Byte pins are keyed by platform (`tests/trace_compare.py: platform_key()` = OS + native sha256 prefix +
+  BLAS). Luan's machine is the authority; an unknown key fails. They are a per-platform regression
+  tripwire only. The cloud key is recorded; the Windows key is added when the steps 6-8 owner records it
+  with its full env on the machine.
+- The identity claims are RELATIVE reds on one machine (no pin):
+  - `test_relative_ruling_h_moved_only_the_named_leaves`: trace vs pre-H put-back trace differs only in
+    `H_MOVES` (read and admit steps: actor clock, port clock, last_event_id, pending, pre, post; teach3:
+    the clocks, pending, pre, post, eligibility[6..7] and weights[6..7] at float rounding). Why teach3's
+    eligibility moves: the pre-H read was warm and left its spike-time records (port pre: rows 2-3 last
+    pre spike 770 instead of 513; output post times; 6 pending arrivals instead of 4). teach3's R-STDP
+    pairs its spikes with those records, each term decayed over the ~257-step gap, so rows 6-7 gain a
+    ~4e-15 term and the reward step deposits it into weights 6-7. The cold read clears pre, post and
+    pending, so the pairing is absent.
+  - `test_every_moved_value_follows_the_density_law` (already relative): only the 56 birth-row x/y
+    values move, each by the density law.
+  - `test_flag_on_one_problem_is_byte_identical` now asserts flag-on trace == flag-off trace on this
+    machine (passes on Windows too, byte-identical, steps 6-8 owner 05:34Z), then the keyed pin.
+- Cross-platform compare: `python tests/trace_compare.py A.json B.json`. Structure and every discrete
+  leaf (anything not a Python float) must be exactly equal; floats at relative 1e-9. A discrete
+  difference is a finding to explain, never absorbed by the tolerance. Reds: tests/test_trace_compare.py.
+- (A) Every recorded result carries its platform key. The G10 runs, the why-looks and the arm-path look
+  were all computed on the cloud key. If a discrete check finds a difference, cloud results do not
+  transfer to the live brain automatically.
+- (B) "Replay equals live" is shown only on one platform. A cross-machine replay of a real lake is
+  unproven until the discrete check passes on it.
+- Owed before the one fork merge (union, A+B 05:36Z): the relative H and density reds and the relative
+  2b red green on Luan's machine; the Windows keyed values recorded with the full env key; the fork's own
+  new reds (door half and grower half) passing on Luan's machine too.
+- Fold (A+B 05:40Z on c3e9f217): the relative H red names the exact rows (eligibility and weights rows
+  6 and 7, teach3 only; every other weight and eligibility leaf bit-equal), an ABSOLUTE bound
+  |d| <= 1e-13 (measured in the cloud: eligibility 4.1e-15, weights 2.5e-16; Windows to be read by the
+  machine run), a weight moves only where its eligibility moved, and the trace ends at teach3 (asserted:
+  nothing carries forward). Checked sensitive: with the bound at 1e-17 the red fails.
+- DATED CORRECTION of "Byte pins moved by a ruling" above (A+B 05:40Z; the confirm wording was too
+  strong): "only the read step's values moved" holds for the read step. H ALSO changes later teaching
+  outcomes, by removing the spike records a pre-H judged read left behind; on the port fixture this
+  moves weights 6-7 at teach3 by about 2.5e-16 (eligibility 6-7 by about 4e-15) and no answer.

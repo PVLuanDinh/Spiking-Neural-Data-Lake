@@ -5,8 +5,8 @@ candidate pool, scored it on the residual (Eq. 6-7), and admitted the top block;
 units by the one-pass held-out discipline. Those three steps now live here and `NGSNN` calls them, so the taught
 learner's problem loop (G3 P3) consumes the SAME lifecycle instead of a second grower (P2). The percept consumer
 is byte-identical across the move (tests/test_candidate_lifecycle.py pins `growth_fingerprint` and the trajectory
-measured before it), and the float32 1e12-bonus tie below is preserved byte-for-byte: its fix is its own later
-commit with its own before/after fingerprint (owner question O5).
+measured before it). The float32 1e12-bonus tie (owner question O5) was preserved byte-for-byte until its own
+fix (DESIGN topk-tie-order-DESIGN-1206.md r1, A+B 2026-12-06 09:39Z): admission now ranks lexicographically.
 
 `select_block(..., reverse=True)` exists for 2.9 C6's red only (a reversed admission tie-break must change the
 fingerprint); no live caller passes it.
@@ -52,6 +52,11 @@ def draw_and_score(model, d, Xsel, Esel, enorm, thresh, n_units):
         Sp = model._rates(Xsel, Wp, bp)  # (Nsel, P) candidate responses
         C, score, spn = eq6(Sp, Esel, enorm, model.reg_eps)
         passes = (C >= thresh).all(dim=1)  # (P,) meets consistency criterion
+        # TIE-ORDER FIX (DESIGN topk-tie-order-DESIGN-1206.md r1): the RANKING score is Eq. 6 in
+        # float64 on the same rates. In float32 two candidates 9e-8 apart (rel 5e-9) read in either
+        # order depending on the platform's rounding (cloud vs Windows decision trace, 2026-12-06);
+        # the consistency test (passes) stays as it was.
+        score = eq6(Sp.double(), Esel.double(), enorm.double(), model.reg_eps)[1]
         # L3 (specs/022, 2026-09-05): a DEAD candidate (rate exactly 0 on every scoring row) is excluded always;
         # a CONSTANT-response candidate (exact equality across the scoring rows, not a variance epsilon -- P1)
         # carries nothing once any unit exists. The full measurement record stays in NGSNN.fit's comments.
@@ -77,17 +82,17 @@ def draw_and_score(model, d, Xsel, Esel, enorm, thresh, n_units):
 
 
 def select_block(pool, delta, room, n_units, reverse=False):
-    """The admitted block: the top-`min(delta, room)` candidates, passing first then by score (the float32 1e12
-    bonus ties passing candidates -- preserved, O5), keeping only genuinely contributing ones, and at most one
-    zero-variance unit, only as the first unit (L3). `reverse=True` reverses the pool order before the top-k
-    (C6's red only)."""
-    rank = pool.score + pool.passes.float() * 1e12  # prefer passing, then by score
-    k = min(delta, room)
-    if reverse:
-        n = int(rank.shape[0])
-        top = [n - 1 - int(j) for j in torch.topk(rank.flip(0), k).indices.tolist()]
-    else:
-        top = torch.topk(rank, k).indices.tolist()
+    """The admitted block: the top-`min(delta, room)` candidates ranked LEXICOGRAPHICALLY by (passes, score
+    in float64, position in the pool order) -- no additive bonus (DESIGN topk-tie-order-DESIGN-1206.md r1,
+    A+B 09:39Z: the old float32 `score + passes * 1e12` made every passing candidate one rank, and the pick
+    among exact ties was torch.topk's unspecified order) -- keeping only genuinely contributing ones, and at
+    most one zero-variance unit, only as the first unit (L3). `reverse=True` reverses the pool order before
+    ranking, so the position key reads the reversed order (C6's red only)."""
+    n, k = int(pool.score.shape[0]), min(delta, room)
+    order = list(range(n - 1, -1, -1)) if reverse else list(range(n))
+    passes, score = pool.passes.tolist(), pool.score.double().tolist()
+    top = sorted(range(n), key=lambda i: (-passes[order[i]], -score[order[i]], i))[:k]
+    top = [order[i] for i in top]
     keep = [int(j) for j in top if pool.score[j].item() > 0.0 or bool(pool.passes[j].item())]
     if n_units == 0 and keep:  # L3: at most one zero-variance unit, and only as the first
         zk = [j for j in keep if bool(pool.zero[j].item())]
@@ -274,8 +279,10 @@ def main():
         finally:
             mod.select_block = original
 
-    pinned = 452866023  # measured on the unrefactored ng_snn.py (tests/test_candidate_lifecycle.py)
-    assert fp(False) == pinned, "the percept consumer is no longer byte-identical"
+    # The pinned values are platform-keyed in tests/test_candidate_lifecycle.PINS; here: run-to-run
+    # identity plus the reversed red (TIE-ORDER fix, 2026-12-06, moved the old pin 452866023).
+    pinned = fp(False)
+    assert fp(False) == pinned, "the percept consumer is not deterministic run to run"
     assert fp(True) != pinned, "red: a reversed admission tie-break must change the fingerprint"
     g = torch.Generator().manual_seed(9900)
     S = torch.rand(40, 3, generator=g)
@@ -288,7 +295,7 @@ def main():
     res = heldout_prune(S, Y, y, NGSNN(device="cpu")._solve_beta)
     assert res.n_drop >= 1, "red: a duplicated column must be pruned"
     print(
-        f"candidate_lifecycle: seed 9000 fingerprint {pinned} byte-identical; reversed tie-break red fires; "
+        f"candidate_lifecycle: seed 9000 fingerprint {pinned} repeatable; reversed tie-break red fires; "
         f"duplicate column pruned ({res.n_drop} dropped)"
     )
 

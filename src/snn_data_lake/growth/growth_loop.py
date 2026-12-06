@@ -61,7 +61,21 @@ GRADIENT_CLAIM = {
 
 #: diagnoses that license growth (2.4); every other kind attempts without growth or not at all
 GROWTH_KINDS = ("CAPACITY", "STATE", "STATE+CAPACITY")
+#: the paused state row's reason when a budget ran out with a concurrent discard (A+B 2026-12-06)
+BUDGET_UNDER_CONCURRENCY = "budget spent under concurrency"
 A_MAX = 3  # consecutive no-growth attempts per budget (2.6 D3), a disclosed session call
+#: BAND-KEYED STOP (DESIGN band-keyed-stop-DESIGN-1206.md r0, A+B CONFIRMED 2026-12-06 19:26Z; G10 rung C
+#: step 1): `GrowthLoop(stop_rule="band")` keys the stop on band_margin instead of the box certificate.
+#: DATED P3 ROW: an opt-in switch, owner G3, reason "awaiting rung C's first band-stop run and Luan's yes
+#: for any live loop", dated 2026-12-06, expires 2026-12-31 (adopt as default, or delete).
+STOP_RULES = ("box", "band")
+STOP_RULE_P3_EXPIRES = "2026-12-31"
+#: the band kinds a SEPARABLE box read maps to under "band" (DESIGN section 1)
+SEPARABLE_IN_BAND, CAPACITY_IN_BAND, BAND_UNREAD = (
+    "SEPARABLE_IN_BAND",
+    "CAPACITY_IN_BAND",
+    "BAND_UNREAD",
+)
 ENCODER = "text_features n_in=52"
 
 
@@ -112,7 +126,16 @@ class ProblemRecord:
     attempts: int = 0
     baseline_at_open: float = None
     n_codes: int = 0
+    reason: str = None  # last state row's reason (certificate, BUDGET_UNDER_CONCURRENCY)
     history: list = field(default_factory=list, repr=False, compare=False)
+
+    @property
+    def outcome(self):
+        """What a reader counts (A+B 2026-12-06): an UNSOLVED whose budget ran out under concurrency
+        is its own outcome, never pooled into a plain UNSOLVED count."""
+        if self.state == "UNSOLVED" and self.reason == BUDGET_UNDER_CONCURRENCY:
+            return "UNSOLVED_UNDER_CONCURRENCY"
+        return self.state
 
 
 def retention_ok(before, after, f_bound):
@@ -230,7 +253,7 @@ class Ledger:
                 if row["solved"]:
                     rec.state, rec.open = "SOLVED", False
             elif op == "state":
-                rec.state = row["state"]
+                rec.state, rec.reason = row["state"], row.get("reason")
                 rec.evidence = row.get("evidence", rec.evidence)
             rec.history.append(op)
         return rec
@@ -256,23 +279,33 @@ class Ledger:
         if problem_id in self.problem_ids():
             return self.ledger(problem_id)
         base = self.baseline()
+        budget = self.budget_for(problem_id, n_codes)
+        self._write(problem_id, "open", budget=budget, baseline=base, n_codes=int(n_codes))
+        return self.ledger(problem_id)
+
+    def budget_for(self, problem_id, n_codes, values=None):
+        """The budget `problem_id` runs under: its open row's when open, else the one `open_problem`
+        would write now under `values` (default the ledger's own)."""
+        if problem_id in self.problem_ids():
+            return self.ledger(problem_id).budget
+        values = self.values if values is None else values
+        base = self.baseline()
         if base is None:
-            budget = self.values.first
-        elif self.values.beta is None:
+            budget = values.first
+        elif values.beta is None:
             # G3 2.8: SEQUENCE alone needs the source-owned beta. Preserve G2's
             # named refusal BEFORE a new ledger row, never substitute first.
             from snn_data_lake.readout.taught_problems import budget as problem_budget
 
             budget = problem_budget(None, (base,))
         else:
-            budget = self.values.beta * base
+            budget = values.beta * base
         if budget < n_codes:
             raise LedgerError(
                 f"problem {problem_id!r}: budget {budget} < {n_codes} distinct taught codes -- a construction/budget "
                 "mismatch reported to G2 and the lead, never run with a starved budget (D5)"
             )
-        self._write(problem_id, "open", budget=budget, baseline=base, n_codes=int(n_codes))
-        return self.ledger(problem_id)
+        return budget
 
     def record_spend(self, problem_id, units, evals, **report):
         """`report`: fields the row carries and no rule reads (the admission assertion's draws used,
@@ -282,16 +315,20 @@ class Ledger:
     def record_run(self, problem_id):
         self._write(problem_id, "run")
 
-    def record_attempt(self, problem_id, solved, epochs=None):
+    def record_attempt(self, problem_id, solved, epochs=None, **report):
         if solved and problem_id in STANDING_PROBLEMS:  # GAP4 r21 1.2 / red 5d
             raise LedgerError(f"standing problem {problem_id!r}: no row may write SOLVED")
-        self._write(problem_id, "attempt", solved=bool(solved), epochs=epochs)
+        # `report`: fields the row carries and no fold reads (the band stop's read, DESIGN section 1)
+        self._write(problem_id, "attempt", solved=bool(solved), epochs=epochs, **report)
 
-    def set_state(self, problem_id, state, evidence=None):
+    def set_state(self, problem_id, state, evidence=None, reason=None, **report):
         if state == "SOLVED" and problem_id in STANDING_PROBLEMS:  # GAP4 r21 1.2 / red 5d: its
             # predicate is read each refit and gates growth; it is never persisted as a closing state
             raise LedgerError(f"standing problem {problem_id!r}: no row may write SOLVED")
         extra = {} if evidence is None else {"evidence": evidence}
+        if reason is not None:  # the certificate's own reason (A+B 2026-12-06), report only
+            extra["reason"] = reason
+        extra.update(report)  # fields the row carries and no fold reads (concurrent_discards)
         self._write(problem_id, "state", state=state, **extra)
 
     def new_teaching(self, problem_id, *, budget=None, **report):
@@ -526,6 +563,9 @@ def label_probabilities(drives):
 #: the posed door's licence labels: which code its certificate read (see CanonicalGrowthAdapter.diagnose)
 FROZEN_ONLY_LICENCE = "frozen-only licence"
 GROWN_LICENCE = "frozen + grown segment licence"
+#: gate 10 (2026-12-06): a bound adapter certifies the code the posed read uses (the actor's reader
+#: learner's own encode of its pool features, every driving unit inside the key)
+POSED_LICENCE = "posed-code licence (gate 10)"
 
 #: G3's seed block (SEEDS.md): every seed the loop hands a randomness stream stays inside it
 SEED_BLOCK = (9000, 10000)
@@ -590,6 +630,46 @@ def make_admission(*, site, centre_um, density_per_mm2, seed, allowed_block=SEED
     return admission
 
 
+def _check_stop_rule(learner, stop_rule):
+    """Construction refusals for the band-keyed stop (DESIGN r0 + A+B 19:26Z): the band stop needs a band
+    (a stacked learner), an adapter that takes `diagnose(band_margin=)`, and the deposit bound ON on the
+    learner's population (`out_band`); the box stop refuses a bound-ON learner (one cap for the check and
+    the learning, B). The default "box" on a bound-OFF learner is today's loop."""
+    import inspect
+
+    from snn_data_lake.growth.grown_code import label_band
+
+    if stop_rule not in STOP_RULES:
+        raise ValueError(f"stop_rule must be one of {STOP_RULES}, got {stop_rule!r}")
+    inner = getattr(learner, "learner", None)
+    context = getattr(inner, "_g9_context", None)
+    out_band = bool(context and context.get("out_band"))
+    if stop_rule == "box":
+        if out_band:
+            raise LedgerError(
+                "STOP_RULE_REFUSED: the population's out_band is ON; a bound-ON learner needs "
+                'stop_rule="band" (the growth check must use the learning\'s cap)'
+            )
+        return stop_rule
+    diagnose = getattr(learner, "diagnose", None)
+    if diagnose is None or "band_margin" not in inspect.signature(diagnose).parameters:
+        raise LedgerError(
+            "STOP_RULE_REFUSED: the band stop needs an adapter whose diagnose takes band_margin="
+        )
+    if hasattr(learner, "_engine_binding"):  # A (19:33Z): the bound posed path has no band read yet
+        raise LedgerError(
+            "STOP_RULE_REFUSED: band read not built on this path (the bound posed path)"
+        )
+    if inner is None or label_band(inner) is None:
+        raise LedgerError("STOP_RULE_REFUSED: band stop needs a band (a stacked learner's w_max)")
+    if not out_band:
+        raise LedgerError(
+            "STOP_RULE_REFUSED: the band stop needs the population's out_band ON (one cap for the "
+            "check and the learning)"
+        )
+    return stop_rule
+
+
 class GrowthLoop:
     """One posed problem's grow-attempt loop (2.6)."""
 
@@ -612,6 +692,8 @@ class GrowthLoop:
         resolve_problem,
         after_admit=None,
         after_attempt=None,
+        uncounted=False,
+        stop_rule="box",
     ):
         # The refusal stays an UNBOUND call: a subclass override of require_ready cannot
         # license a loop (tests/test_growth_loop.py pins it). Exactly the base gate: every
@@ -621,6 +703,18 @@ class GrowthLoop:
         # and validated adapter now passes the loop gate.
         if isinstance(learner, CanonicalGrowthAdapter):
             CanonicalGrowthAdapter.require_ready(learner)
+        # Gate 10 refusal, after the readiness gate (A+B 2026-12-06, design gate10-posed-certificate-DESIGN-1206.md section 0 /
+        # r1 point 1), FAIL-CLOSED: the canonical adapter's certificate reads the chat learner while the
+        # posed path teaches the actor's Part D learner, so no adapter run with diagnosis on is admitted
+        # unless it is explicitly marked uncounted (fixture or dev). Never a refusal of flagged runs only.
+        if isinstance(learner, CanonicalGrowthAdapter) and diagnosis and uncounted is not True:
+            raise LedgerError(
+                "GATE10_REFUSED: a canonical-adapter run with diagnosis on certifies the chat learner, "
+                "not the taught learner; only a run marked uncounted=True (fixture or dev) may run"
+            )
+        self.uncounted = uncounted is True
+        self.stop_rule = _check_stop_rule(learner, stop_rule)
+        self.band_reads = []  # under "band": one record per SEPARABLE pass (DESIGN section 1)
         self.learner, self.problem_id, self.ledger = learner, problem_id, ledger
         if isinstance(batch, bool) or not isinstance(batch, int) or batch <= 0:
             raise ValueError(f"batch must be a positive int, got {batch!r}")
@@ -648,6 +742,9 @@ class GrowthLoop:
         # set by the grower (A+B 2026-12-06 00:39Z): called once a solve is final (after the commit,
         # if any) and BEFORE the attempt row; writes the solve snapshot of the held items
         self.on_solve = None
+        # set by the grower on a held pose (A+B 2026-12-06): fields every terminal state row carries
+        # (concurrent_discards); None writes none
+        self.terminal_report = None
         self.source_dry = False  # the source's report (or True) once it had no batch to give
         self.stop = False  # set by the grower's commit: end this run paused (amendment (i))
         self._ran = False
@@ -664,6 +761,7 @@ class GrowthLoop:
 
     def _grow(self):
         """True when one whole batch was admitted; False when the source had none to give (Codex cp5 #4)."""
+        _check_stop_rule(self.learner, self.stop_rule)  # B (19:33Z): and right before any admission
         if self.ledger.unsettled(self.problem_id):
             raise LedgerError(
                 f"problem {self.problem_id!r}: {self.ledger.unsettled(self.problem_id)} unsettled birth row(s), none "
@@ -714,8 +812,13 @@ class GrowthLoop:
         )  # a conforming adapter appends through grown_code.admit_rows (none exists in src yet: the learner port waits on R2's P1)
         if self.after_admit is not None:
             self.after_admit(self, units, before)
-        if (
-            not ticket.consumed
+        # amendment (e), dated line 2026-12-06 (ticket rule D, A+B): inside a posed trial the
+        # learner HOLDS the exact ticket until the trial ends (paid by the bracket's admit at commit,
+        # or consumed at discard); a held ticket dies with the process at a crash, the spend row
+        # stands and the restart's `_finish_trials` retires the units
+        holds = getattr(self.learner, "holds_ticket", None)
+        if not ticket.consumed and not (
+            holds is not None and holds(ticket)
         ):  # detection after the fact: the loop cannot un-admit (2026-10-06 amendment (e))
             raise LedgerError(
                 f"problem {self.problem_id!r}: the adapter admitted a batch without consuming its ticket"
@@ -754,7 +857,7 @@ class GrowthLoop:
         if solved and self.on_solve is not None:
             self.on_solve(self)  # the first thing written at the solve, learning off
         self._mark_run()
-        self.ledger.record_attempt(self.problem_id, solved, self.epochs)
+        self.ledger.record_attempt(self.problem_id, solved, self.epochs, **self._band_row())
         if solved:
             # P4d save-on-solve, durable BEFORE the sink is told (a sleep that runs finds its save
             # row in the lake whatever the optional, default-None scheduler gate does). unit_ids are
@@ -795,8 +898,8 @@ class GrowthLoop:
             if rec.state == "SOLVED":  # a crash between the ledger's SOLVED row and the posed
                 self._tell_solved()  # "solved" event: told again here (the event is idempotent)
             return rec
-        if self.diagnosis and self.learner.diagnose() == "DATA":
-            self.ledger.set_state(self.problem_id, "CONTRADICTORY")
+        if self.diagnosis and self.learner.diagnose(**self._diag_kw()) == "DATA":
+            self.ledger.set_state(self.problem_id, "CONTRADICTORY", **self._report())
             return self.ledger.ledger(self.problem_id)
         self._ran, self.source_dry, self.stop = False, False, False
         if (
@@ -809,12 +912,15 @@ class GrowthLoop:
             return self._paused()
         idle = 0
         while True:
+            # B (19:33Z): the stop/out_band pairing is re-checked at every pass, not only at
+            # construction (a population switched ON before its first admission is refused here)
+            _check_stop_rule(self.learner, self.stop_rule)
             rec = self.ledger.ledger(self.problem_id)
-            kind = self.learner.diagnose() if (self.gated and self.diagnosis) else "CAPACITY"
+            kind = self._diagnose() if (self.gated and self.diagnosis) else "CAPACITY"
             if kind == "DATA":
-                self.ledger.set_state(self.problem_id, "CONTRADICTORY")
+                self.ledger.set_state(self.problem_id, "CONTRADICTORY", **self._report())
                 return self.ledger.ledger(self.problem_id)
-            if kind in GROWTH_KINDS:
+            if kind in GROWTH_KINDS or kind == CAPACITY_IN_BAND:
                 if not self._may_grow(rec):
                     return self._paused()
                 if not self._grow():
@@ -826,7 +932,15 @@ class GrowthLoop:
                     # the adapter's separating witness (weights + verified reads), journaled with the
                     # terminal decision (2.6; Codex cp5 #9); an adapter without evidence() records none
                     evidence = getattr(self.learner, "evidence", lambda: None)()
-                    self.ledger.set_state(self.problem_id, terminal, evidence)
+                    # A+B 2026-12-06: the certificate's reason rides on the terminal row, so an
+                    # instrument limit (stack ON: grown branch underived) never reads like a
+                    # genuinely unresolved problem; an adapter without one records none
+                    reason = getattr(self.learner, "diagnosis_reason", lambda: None)()
+                    if self.band_reads and self.band_reads[-1]["band_kind"] == BAND_UNREAD:
+                        reason = f"band not read: {self.band_reads[-1]['why']}"
+                    self.ledger.set_state(
+                        self.problem_id, terminal, evidence, reason=reason, **self._report()
+                    )
                     return self.ledger.ledger(self.problem_id)
                 idle += 1
             if self._attempt():
@@ -834,8 +948,65 @@ class GrowthLoop:
             if self.stop:  # amendment (i): the grower's early stop on refused trials
                 return self._paused()
 
+    def _report(self):
+        report = {} if self.terminal_report is None else dict(self.terminal_report())
+        report.update(self._band_row())
+        return report
+
+    def _diag_kw(self):
+        return {"band_margin": True} if self.stop_rule == "band" else {}
+
+    def _diagnose(self):
+        """The pass's kind. Under "box": the adapter's kind, unchanged. Under "band" a box SEPARABLE maps
+        by the band read (DESIGN section 1): usable + separable -> SEPARABLE (no growth); usable + not
+        separable -> CAPACITY_IN_BAND (grow); absent or not usable -> UNRESOLVED (BAND_UNREAD: no growth
+        licensed, fail-closed). Every other kind is unchanged."""
+        kind = self.learner.diagnose(**self._diag_kw())
+        if self.stop_rule != "band" or kind != "SEPARABLE":
+            return kind
+        last = getattr(self.learner, "last_diagnosis", None)
+        bm = dict(((getattr(last, "log", None) or {}).get("band_margin")) or {})
+        if not bm.get("usable"):
+            band_kind = BAND_UNREAD
+            why = bm.get("why") or bm.get("label") or "no band read on this path"
+        else:
+            band_kind = SEPARABLE_IN_BAND if bm.get("separable") else CAPACITY_IN_BAND
+            why = None
+        self.band_reads.append(
+            {
+                "band_kind": band_kind,
+                "margin": bm.get("margin"),
+                "normalised": bm.get("normalised"),
+                "usable": bool(bm.get("usable")),
+                "why": why,
+                "over_band_current": bm.get("over_band_current"),
+                "label": bm.get("label"),
+            }
+        )
+        return {SEPARABLE_IN_BAND: "SEPARABLE", CAPACITY_IN_BAND: CAPACITY_IN_BAND}.get(
+            band_kind, "UNRESOLVED"
+        )
+
+    def _band_row(self):
+        """Fields every attempt and state row carries under "band" (none under "box": byte identity):
+        the rule, the running BAND_UNREAD count (A) and the last band read."""
+        if self.stop_rule != "band":
+            return {}
+        row = {
+            "stop_rule": "band",
+            "band_unread": sum(r["band_kind"] == BAND_UNREAD for r in self.band_reads),
+        }
+        if self.band_reads:
+            row["band_read"] = dict(self.band_reads[-1])
+        return row
+
     def _paused(self):
-        self.ledger.set_state(self.problem_id, "UNSOLVED")
+        report, rec = self._report(), self.ledger.ledger(self.problem_id)
+        if report.get("concurrent_discards") and rec.spend_since_teach + self.batch > rec.budget:
+            # A+B 2026-12-06: a concurrent discard spends budget (ticket consumed, spend row
+            # stands), so a budget run out with any of them never reads as a plain UNSOLVED
+            report["reason"] = BUDGET_UNDER_CONCURRENCY
+        self.ledger.set_state(self.problem_id, "UNSOLVED", **report)
         return self.ledger.ledger(self.problem_id)
 
 
@@ -874,7 +1045,7 @@ def emit_solved(owner, problem_id):
     return True
 
 
-def held_items(owner, problem, seed, *, pool=None, left_units=()):
+def held_items(owner, problem, seed, *, pool=None, left_units=(), actors=None):
     """R4's held-item read for one posed problem: one bool per taught episode of the problem's first
     teach epoch, in teach order (answer == the probe's taught label), learning OFF, no event, through
     `PosedActor.read_held` (the actor restores its own state on exit). `pool=None` reads the owner's
@@ -883,7 +1054,8 @@ def held_items(owner, problem, seed, *, pool=None, left_units=()):
     (the join wrapper's after-read, PR 31) is passed through to the posed read only when given; the
     posed side refuses it if it names a live line of that reader."""
     kw = {"left_units": tuple(left_units)} if left_units else {}
-    actor = owner._g9_actors[problem.id]
+    # `actors`: a posed trial's registry (the adapter's `held_items_of`); None = the committed one
+    actor = (owner._g9_actors if actors is None else actors)[problem.id]
     (epoch,) = problem.teach_epochs(seed, 1)
     return tuple(
         actor.read_held([[turn.text, turn.role, None] for turn in episode], pool=pool, **kw)
@@ -957,6 +1129,7 @@ class CanonicalGrowthAdapter:
             raise ValueError("complete canonical construction item set required")
         self.learner, self.problem, self.seed = learner, problem, seed
         self._reader, self._texts, self._labels = reader, texts, labels
+        self._episodes = tuple(tuple((t.text, t.role) for t in episode) for episode in epoch)
         self.last_diagnosis = None
 
     @classmethod
@@ -1077,10 +1250,158 @@ class CanonicalGrowthAdapter:
             raise LedgerError("G9 common owner/latch binding is closed")
         if hashlib.sha256(binding["config"].encode()).hexdigest() != binding["sha256"]:
             raise LedgerError("G9_ENGINE_CONFIG_DRIFT: binding source changed")
-        actor = owner._g9_actors[self.problem.id]
+        actor = self._registry(owner)[self.problem.id]
         if actor.factory.get("engine_binding") != json.loads(binding["config"]):
             raise LedgerError("G9_ENGINE_CONFIG_DRIFT: actual actor binding changed")
         return binding, actor
+
+    # ---- posed trial fork, grower half (posed-trial-fork-DESIGN-1206.md r1; ticket rule D) ----
+    #: posed commit order (dated amendment to one-grower-t6-fold-1205.md section 34, 2026-12-06):
+    #: the bracket close carries the commit body and goes in FIRST; the grower's row follows
+    TRIAL_CLOSE_FIRST = True
+
+    def _registry(self, owner):
+        """The actors a read or a write of this adapter goes to: the open trial's registry while
+        THIS adapter's trial is open, else the committed one. A trial the door dropped (a raise
+        inside a trial op) is never silently replaced by the committed actors."""
+        mine = getattr(self, "_trial", None)
+        if mine is None:
+            return owner._g9_actors
+        if owner._g9_trial is not mine:
+            raise LedgerError("G9_TRIAL_LOST: this adapter's trial was dropped by the door")
+        return mine["actors"]
+
+    def _trial_open_here(self):
+        return getattr(self, "_trial", None) is not None
+
+    def trial_probe(self):
+        """The door's copy check with nothing kept (refused at the pose, before any row)."""
+        binding, _ = self._require_engine()
+        binding["owner"]._g9_trial_probe(self.problem.id)
+
+    def trial_open(self):
+        """Idempotent, as the arm fork: one trial from the first admit or attempt after a commit or
+        a discard until the next."""
+        if self._trial_open_here():
+            self._require_engine()  # a dropped trial raises here, never reopens silently
+            return
+        binding, _ = self._require_engine()
+        owner = binding["owner"]
+        owner._g9_trial_open(self.problem.id)
+        self._trial = owner._g9_trial
+
+    def trial_fault(self):
+        """None, or (side, why) as the door names it. A trial the door already dropped is a
+        ("trial", ...) fault: the grower discards it and the problem stays as the door left it."""
+        if not self._trial_open_here():
+            return None
+        owner = self._engine_binding["owner"]
+        if owner._g9_trial is not self._trial:
+            return ("trial", "the trial was dropped by the door (a raise inside a trial op)")
+        return owner._g9_trial_fault()
+
+    def holds_ticket(self, ticket):
+        """Ticket rule D (A+B 2026-12-06 05:26Z): True only for THIS exact ticket, held by an admit
+        inside THIS adapter's open trial. The loop's amendment (e) check accepts it in place of a
+        consumed ticket; it is consumed exactly once when the trial ends (the bracket's admit at
+        commit, or `trial_discard`)."""
+        held = getattr(self, "_held_ticket", None)
+        return (
+            held is not None
+            and held["ticket"] is ticket
+            and self._trial_open_here()
+            and held["trial"] is self._trial
+            and self._engine_binding["owner"]._g9_trial is self._trial
+        )
+
+    def _settle_ticket(self):
+        held, self._held_ticket = getattr(self, "_held_ticket", None), None
+        if held is not None and not held["ticket"].consumed:
+            held["ticket"].consume(held["rows"])
+
+    def trial_commit(self, commit):
+        """The door's bracket (open, tagged re-execution, masked check, close carrying `commit`,
+        swap). `commit` is the grower's taught_commit row body. The held ticket is paid by the
+        bracket's admit; a commit that leaves it unconsumed raises (the state is in: VOID)."""
+        if not self._trial_open_here():
+            raise LedgerError("G9_NO_TRIAL: no posed trial of this adapter is open")
+        binding, _ = self._require_engine()
+        held = getattr(self, "_held_ticket", None)
+        try:
+            closed = binding["owner"]._g9_trial_commit(
+                commit, ticket=None if held is None else held["ticket"]
+            )
+        except BaseException:
+            self._settle_ticket()  # a ticket never outlives its trial in memory (C, D)
+            raise
+        finally:
+            self._trial = None
+        self._held_ticket = None
+        if held is not None and not held["ticket"].consumed:
+            raise LedgerError("G9_TICKET_HELD: the bracket committed without paying the ticket")
+        return closed
+
+    def trial_discard(self):
+        """The trial registry is dropped (nothing was journaled); a held ticket is consumed with
+        the refused rows here, so it can never pay for another batch (ticket rule D)."""
+        if self._trial_open_here():
+            owner = self._engine_binding["owner"]
+            if owner._g9_trial is self._trial:
+                owner._g9_trial_discard()
+            self._trial = None
+        self._settle_ticket()
+
+    def closed_commit(self, commit):
+        """R-CLOSE-BODY: True iff a closed bracket of this problem carries exactly `commit`."""
+        binding, _ = self._require_engine()
+        return binding["owner"]._g9_closed_commit(self.problem.id, commit)
+
+    def closed_commits(self):
+        """Every closed bracket's commit body of this problem, in journal order (the grower writes
+        a missing commit row from one at the next pose)."""
+        binding, _ = self._require_engine()
+        owner = binding["owner"]
+        with owner._r2_lock:
+            return [copy.deepcopy(c) for c in owner._g9_closed_commits.get(self.problem.id, ())]
+
+    def crosses(self, unit, text):
+        """THE crossing test of the grower's backstop on the posed path: does `unit` fire on `text`
+        under held-read conditions (empty arrivals, the actor learner's tau), by the latency
+        function `PosedActor.fires_on_taught` uses. The door's held-silence check is the warm one."""
+        from snn_data_lake.growth.grown_code import latencies
+        from snn_data_lake.readout import inseparable_problem as ip
+
+        _, actor = self._require_engine()
+        (t,) = latencies((unit,), ip.ranks(text), actor.reader.learner.tau, afferents={})
+        return t is not None
+
+    @property
+    def held_state(self):
+        """What the grower's held reads read: this adapter, whose `held_items_of` goes through the
+        open trial's registry when one is open (never `learner`, the chat learner)."""
+        self._require_engine()
+        return self
+
+    def held_items_of(self, problem, seed):
+        """A held problem's items read through this adapter's current registry: the open trial's
+        copy when the problem is in the trial's slice (with the multi-problem port, every sharing
+        actor), else the committed actor, which a trial can never write."""
+        binding, _ = self._require_engine()
+        owner = binding["owner"]
+        actors = self._registry(owner)
+        return held_items(
+            owner, problem, seed, actors=actors if problem.id in actors else owner._g9_actors
+        )
+
+    def as_held(self):
+        """This (solved) problem as another posed problem holds it: `grower.Held` over the held
+        read (cold, learning off) and its distinct taught texts, the silent check on."""
+        from snn_data_lake.growth.grower import Held
+
+        (epoch,) = self.problem.teach_epochs(self.seed, 1)
+        texts = tuple(dict.fromkeys(turn.text for episode in epoch for turn in episode))
+        problem, seed = self.problem, self.seed
+        return Held(lambda state: state.held_items_of(problem, seed), texts, True)
 
     def _retention_read(self, pid, episode):
         """Learning OFF on actual old circuits; full caller snapshot is restored by A14.
@@ -1089,7 +1410,7 @@ class CanonicalGrowthAdapter:
         snapshot rollback. Labels remain solely in this judging consumer.
         """
         binding, _ = self._require_engine()
-        actor = binding["owner"]._g9_actors[pid]
+        actor = self._registry(binding["owner"])[pid]
         turns = []
         result = []
         for turn in episode:
@@ -1097,6 +1418,7 @@ class CanonicalGrowthAdapter:
             answer = actor._effect(
                 {
                     "op": "read",
+                    "read_v": 2,
                     "problem_id": pid,
                     "turns": list(turns),
                     "shifted_label": None,
@@ -1183,7 +1505,7 @@ class CanonicalGrowthAdapter:
                         "consumed": True,
                     }
                 )
-            actor = binding["owner"]._g9_actors[problem_id]
+            actor = self._registry(binding["owner"])[problem_id]
             sets = binding["retention"][problem_id]
             owner = binding["owner"]
 
@@ -1259,7 +1581,7 @@ class CanonicalGrowthAdapter:
 
         return source
 
-    def diagnose(self):
+    def diagnose(self, band_margin=False):
         """The certificate on the code the learner READS (dated 2026-12-05, A+B): the taught items, plus
         the grown segment and its return queue taken from the learner's OWN context by the reader's own
         parse -- one queue, never a second copy. With no grown unit in the context it is the frozen code
@@ -1267,6 +1589,22 @@ class CanonicalGrowthAdapter:
         from snn_data_lake.growth import capacity_certificate
         from snn_data_lake.readout.posed_problem import _chat_context
 
+        if hasattr(self, "_engine_binding"):
+            # gate 10 (design r1): a BOUND adapter certifies the code the posed read uses -- the
+            # actor's reader learner, every driving unit -- never the chat learner (finding 2026-12-06)
+            _, actor = self._require_engine()
+            # the read's own neutering (A 02:29Z): the event's value, as `_effect` stored it
+            read = actor.posed_keys(self._episodes)
+            self.last_diagnosis = capacity_certificate.diagnose_posed(
+                actor.reader.learner,
+                read["keys"],
+                read["turns"],
+                self._labels,
+                units=tuple(actor.units),
+                digests=read["digests"],
+            )
+            self.last_diagnosis.log["licence"] = POSED_LICENCE
+            return self.last_diagnosis.kind
         units, afferents = (), None
         if self.learner._g9_context is not None:
             context, units, afferents = _chat_context(self.learner)
@@ -1281,6 +1619,9 @@ class CanonicalGrowthAdapter:
             self._labels,
             history_texts=None,
             units=tuple(units),
+            # the band stop's read (band-keyed-stop DESIGN section 2); the bound posed path above
+            # computes none, so a band loop reads BAND_UNREAD there (owed row)
+            **({"band_margin": True} if band_margin else {}),
             # no context: the call the frozen-only door made, argument for argument. With one, the
             # reader's span is built on the pre-frozen teach schedule's items (reviewer B)
             **(
@@ -1291,6 +1632,12 @@ class CanonicalGrowthAdapter:
         )
         self.last_diagnosis.log["licence"] = GROWN_LICENCE if units else FROZEN_ONLY_LICENCE
         return self.last_diagnosis.kind
+
+    def diagnosis_reason(self):
+        """The last diagnosis's own reason (its log's `why`), or None: the terminal row carries it
+        (A+B 2026-12-06, same form as ArmLearner.diagnosis_reason)."""
+        d = self.last_diagnosis
+        return None if d is None else (d.log or {}).get("why")
 
     def evidence(self):
         import copy
@@ -1407,7 +1754,25 @@ class CanonicalGrowthAdapter:
                     {**row, "target": unit.unit_id, "receipt": binding["sha256"]}
                     for row in entry["return"]
                 ]
-            owner._g9_apply_source(
+            if not self._trial_open_here():
+                owner._g9_apply_source(
+                    {
+                        "op": "admit",
+                        "problem_id": self.problem.id,
+                        "units": unit_rows(complete),
+                        "birth_rows": births,
+                        "w_feed": feed,
+                        "attachments": attachments,
+                    },
+                    ticket=ticket,
+                )
+                return
+            # ticket rule D (A+B 2026-12-06 05:26Z): one held ticket at a time, keyed to this trial
+            _need(
+                getattr(self, "_held_ticket", None) is None,
+                "G9_TICKET_HELD: a second admit while this trial holds a ticket",
+            )
+            owner._g9_trial_apply(
                 {
                     "op": "admit",
                     "problem_id": self.problem.id,
@@ -1418,6 +1783,12 @@ class CanonicalGrowthAdapter:
                 },
                 ticket=ticket,
             )
+            new_ids = {u.unit_id for u in new}
+            self._held_ticket = {
+                "ticket": ticket,
+                "trial": self._trial,
+                "rows": [r for r in births if r["unit_id"] in new_ids],
+            }
 
     def on_solved(self):
         """R1: the loop's solve, told to the posed side as one journaled event (`emit_solved`)."""
@@ -1425,11 +1796,29 @@ class CanonicalGrowthAdapter:
         with binding["owner"]._r2_lock:
             return emit_solved(binding["owner"], self.problem.id)
 
+    def held_read(self):
+        """The posed solve snapshot's read (A+B 2026-12-06 02:53Z; `Grower._solve_snapshot`): one
+        bool per taught episode of the problem's first teach epoch, learning off, through
+        `PosedActor.read_held` (cold: the return context is reset first, as every judged read under
+        H). The same read as `held_items` on the live reservoir's fork."""
+        return self.held_items()
+
+    def held_digest(self):
+        """The bound actor's held-read digest (`PosedActor.held_digest`)."""
+        _, actor = self._require_engine()
+        return actor.held_digest()
+
     def held_items(self, *, pool=None, left_units=()):
         """R4: this problem's held items, read through `pool` (None = the live reservoir)."""
         binding, _ = self._require_engine()
+        owner = binding["owner"]
         return held_items(
-            binding["owner"], self.problem, self.seed, pool=pool, left_units=left_units
+            owner,
+            self.problem,
+            self.seed,
+            pool=pool,
+            left_units=left_units,
+            actors=self._registry(owner),
         )
 
     def attempt(self, epochs):
@@ -1448,28 +1837,57 @@ class CanonicalGrowthAdapter:
                 completed += 1
             if completed + epochs > len(schedule):
                 raise LedgerError("attempt would redraw or exceed its pre-frozen teaching schedule")
+            owner, trial = binding["owner"], self._trial_open_here()
             for epoch in schedule[completed : completed + epochs]:
                 for episode in epoch[offset:]:
-                    binding["owner"].learn_part_d_episode(
-                        self.problem.id,
-                        episode,
-                        neuron_mask=[True] * len(actor.reader.learner.neurons),
-                        return_mask=[True] * (0 if actor.port is None else len(actor.port.rows)),
-                        return_neutered=False,
-                    )
+                    if trial:  # the trial door: the trial registry only, nothing journaled
+                        owner._g9_trial_apply(
+                            {
+                                "op": "teach",
+                                "problem_id": self.problem.id,
+                                "turns": [[t.text, t.role, t.label] for t in episode],
+                                "shifted_label": None,
+                                "neuron_mask": [True] * len(actor.reader.learner.neurons),
+                                "return_mask": [True]
+                                * (0 if actor.port is None else len(actor.port.rows)),
+                                "return_neutered": False,
+                            }
+                        )
+                    else:
+                        owner.learn_part_d_episode(
+                            self.problem.id,
+                            episode,
+                            neuron_mask=[True] * len(actor.reader.learner.neurons),
+                            return_mask=[True]
+                            * (0 if actor.port is None else len(actor.port.rows)),
+                            return_neutered=False,
+                        )
                 offset = 0
-            reads = tp.read_split(
-                self.problem,
-                self.seed,
-                "validation",
-                lambda episode: binding["owner"].read_part_d_episode(
+
+            def read(episode):
+                if trial:
+                    return owner._g9_trial_apply(
+                        {
+                            "op": "read",
+                            "read_v": 2,
+                            "problem_id": self.problem.id,
+                            "turns": [[t.text, t.role, t.label] for t in episode],
+                            "shifted_label": None,
+                            "neuron_mask": [True] * len(actor.reader.learner.neurons),
+                            "return_mask": [True]
+                            * (0 if actor.port is None else len(actor.port.rows)),
+                            "return_neutered": False,
+                        }
+                    )
+                return owner.read_part_d_episode(
                     self.problem.id,
                     episode,
                     neuron_mask=[True] * len(actor.reader.learner.neurons),
                     return_mask=[True] * (0 if actor.port is None else len(actor.port.rows)),
                     return_neutered=False,
-                ),
-            )
+                )
+
+            reads = tp.read_split(self.problem, self.seed, "validation", read)
             return tp.solved(self.problem, self.seed, "validation", reads)
 
 

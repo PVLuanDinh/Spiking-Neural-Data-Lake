@@ -210,3 +210,89 @@ data, and nothing reads depth except the gate. The recorded result at 0.5 stands
 is not re-run. Condition: on the operator's machine the T0 `neuter_place` arm must reproduce its
 recorded growth fingerprint exactly, label fields aside. Record: specs/022-unified-brain-arc/evidence/
 one-grower-t2t3-admission-1205.md section 9.
+
+## FOURTH RE-CAPTURE 2026-12-06, in place under D-140 (A+B ruled option 1, relay 11:09Z)
+
+- Replaced: the capture at blob `97f465370db3ed6366eba3b6e59704019612844e` (last written by 9e232082, base `9133d11c`).
+  New capture: Luan's machine at PR 23 `d7448c3a`, win32 | native 918dabe93a8c | scipy-openblas 0.3.33.112.0, .venv-lake
+  (CPython 3.14.6 free-threading, torch 2.11.0+cu128), throwaway worktree, fresh NORD_HOME, torch threads 1; all 21 arms
+  `eprop-snn` (no `stdlib`); run twice (a save-path slip), identical units and tiers on every arm.
+- Causes of the move, all three: (1) c2418a74 (per-refit NGSNN seed crc32("ngsnn-refit:{seed}:{batch}")); (2) the
+  tie-order fix bf9ca458 (admission ranked by passes, score, pool index instead of the float32 `score + passes*1e12`);
+  (3) the same commit's float64 Eq. 6 ranking score (float32 could not separate a 9e-8 gap; topk-tie-order-DESIGN-1206.md
+  sections 6-9). The T0-era STREAM/TRAJ/ONLINE constants in tests/test_candidate_lifecycle.py are re-taken from this
+  capture's bare_pins.
+- Verdicts: H0a, H0b, H0c, H0e PASS. **H0d: FAILED CONTROL at seed 2** (stays a named red:
+  test_harness_verdicts_hold_on_the_committed_capture[H0d]). `engine_admission_shift` grew 2 vs live 2, fingerprint
+  273817705 on both, predict_accuracy 0.590909 on both; its whole diff list is `{snap.cognition,state}.neurogenesis.
+  admission.candidates_drawn` and `.readout_charge`. Seeds 0 and 1 fire (14 vs 1, 13 vs 2). H0e passes, so the harness is
+  not BLIND. Until a re-test, anything that leans on admission-shift sensitivity is VOID, or reads INCONCLUSIVE for seed 2;
+  it never reads "passed on 2 of 3".
+- Can the plant move a pick under score ranking? From the code (ng_snn.py fit, lines ~696-765): `_eps_tol` enters only
+  the train-RMSE stop (`_stop_reached`, checked before each block). It changes HOW MANY blocks a fit draws, never the
+  order inside a block, and the generator stream before the stop is identical. A lower bar continues past the point where
+  0.28 stops; the extra blocks are admitted to W, then the earn-your-place roll-back ships the held-out-best width
+  (`best_L`, improvement > 1e-4, `patience`). So the plant moves the shipped units whenever held-out RMSE keeps improving
+  past the 0.28 bar (seeds 0 and 1), and moves nothing when it does not (seed 2: extra blocks drawn, all rolled back). It
+  never acted through tie order, under the old rule or the new one. Consequence: the pre-registered ticks-3000 re-test
+  (P8 line above) applies as written.
+- FINDING (not a T0 criterion, reported): `neuter_place` no longer equals live. readout_charge differs at all three seeds,
+  and grown units differ at seeds 0 (2 vs 1) and 2 (3 vs 2); in the replaced capture neuter_place equalled live on every
+  key. The 2026-12-05 T3 amendment's condition ("neuter_place must reproduce its recorded growth fingerprint") is NOT met
+  on this build. Cause not traced (placement now reaches readout charge and growth somewhere on PR 23).
+
+### neuter_place trace (2026-12-06 ~11:45Z, G3 thread; A's step 1 + B's compare, relays 11:15Z)
+
+- Not the tie fix: at 4f3bafaf (the build before it) neuter_place already differs from live at seed 1 (cloud run of
+  `_run_arm`, stdlib tier, used for mechanism only). First-parent bisect from c2418a74 (equal) to 4f3bafaf: the first
+  build where they differ is **10bd17fc** (one-grower T4: Dale sign on the live readout); its parent 0a121553 is equal.
+- Mechanism (code): T4 takes each unit's sign from the third field of its placement tuple (neurogenesis_engine.py
+  `signs = [int(p[2]) for p in self._placement]`, and `model.signs` at refit), and NGSNN._solve_beta bounds row j of beta
+  >= 0 for +1 and <= 0 for -1. The neuter constant `(0.2, "Layer 2", 1)` makes every unit +1. Real placement draws
+  -1 units (place(6) signs: seed 0 [1,1,1,1,1,-1], seed 1 [-1,1,1,-1,1,1], seed 2 [1,-1,1,1,-1,1]). So the bounded
+  readout differs whenever a grown unit would be inhibitory: seed 1 at once, and in the cloud seed 0's first 3 units
+  are all +1, which is why seed 0 still matched there.
+- decision_trace compare, live_a vs neuter_place, seed 1, HEAD build (tests/decision_trace.py `t0:ARM` case): candidate
+  rates byte-equal on every pool; the first differing decision is index 16, the train-RMSE stop: live RMSE 0.3285 vs bar
+  0.28 (continue), neuter 0.2278 (stop); margins +0.0485 / -0.0522 (relative 0.15 / 0.19, float32). A REAL margin on a
+  placement-dependent term, not a near-zero flip: by B's pre-stated reading, the neuter is not neutral and the T3
+  condition fails on substance.
+- The 2026-12-05 ruling "neuter 0.5 -> 0.2 reviewer-level if the fingerprint matches" NO LONGER HOLDS (its condition is
+  false); the neuter value goes back to A+B with this trace. Note: the T2/T3 provisional-placement lock 3 ("no consumer
+  while provisional") lists position, x_um, y_um, site, region and membership, NOT sign, so T4's sign read was inside the
+  confirmed design; the neuter arm, built before T4, fixes the sign as well as the position.
+- INTERIM RULE (A, relay 11:15Z, dated 2026-12-06): percept placement is treated as CONSUMED until the trace is ruled on:
+  no live use and no growth claim that leans on percept placement (including its sign).
+
+## NEUTER AMENDMENT 2026-12-06 (PRE-DATA; A+B union, relay 11:21Z; written before any run of the new arm)
+
+- Construction (tests/test_g3_t0_baseline.py `_neuter_place`, `_neuter_place_labeled`, `NEUTER_DEPTH_LAYER`): depth
+  and layer go to the constant (0.2, "Layer 2"); the tangential position (x_um, y_um) goes to the site centre
+  (`centre_um`); site, region ("cortex") and problem ("percept") are already constants of the percept path, and no
+  "membership" field exists on a percept label (disclosed). Each unit KEEPS the sign drawn by the same `place` call, and
+  `place_labeled`'s offset stream is still drawn, so every RNG stream is consumed as in live.
+- Red (B): test_neuter_keeps_each_drawn_sign_and_every_rng_stream -- per-unit signs equal to live's (through `place` and
+  `place_labeled`), module `random` and torch RNG states equal after placement, neuter labels all at the constant.
+- PREDICTION (A), stated now: on the replaced T0's seeds 0, 1, 2 the amended neuter_place arm equals live_a on EVERY
+  view key and non-view field (wall clock aside, as in T0). If equal, the claim reads "placement's position fields
+  (depth, layer, x/y) have no consumer; sign is consumed by T4". If it differs, that is a lock-3 breach, traced the same
+  way (bisect + decision_trace compare, margins and dtypes kept).
+- Where it runs: Luan's machine (the perception tier T0 needs; the cloud runs the stdlib tier), after the ticks-3000
+  lock frees, as one `capture()` at this amendment's sha to a separate file; T0 is not touched. A cloud stdlib-tier run
+  may be used only to catch a crash, and is not read for the prediction.
+- Sign source, from the code (corrects a premise in the relay): the sign is NOT drawn from the provisional G7 D6
+  fixture. `placement.assign_sign` draws it from H01's measured per-layer excitatory fraction
+  (`cortical_prior.LAYER_E_FRACTION`, a registered entry with provenance and accuracy bounds), conditioned on the layer
+  drawn from H01's `LAYER_OCCUPANCY`. The fixture (site, centre_um, assumed density) sets only x_um/y_um, from a separate
+  RNG stream. What is provisional about a percept unit's sign is that the cell is placed in cortex at the fixture site
+  at all.
+- INTERIM RULE (B's wording, adjusted only for the source): no claim about placement or E/I share rests on percept
+  placement; growth results carry the disclosure "E/I signs drawn from H01 per-layer fractions at a provisional cortical
+  site"; no live use. It narrows as A describes once the amended neuter passes.
+- The neuter (0.5 -> 0.2) value of 2026-12-05 is superseded by this construction (its condition was false).
+
+- DATED 2026-12-06 (A+B relay 11:25Z, objection-only): the layer probabilities behind the sign are H01's measured
+  `cortical_prior.LAYER_OCCUPANCY` (registered), so the sign has no expiry. The interim disclosure for growth results
+  now reads "E/I signs drawn from H01's measured per-layer fractions"; "provisional" stays only on percept position
+  (x_um/y_um from the G7 D6 fixture site and assumed density). The rest of the interim rule stands until the amended
+  neuter passes.

@@ -520,8 +520,9 @@ class ArmLearner:
         rows = context["units"] if context is not None else []
         return tuple(units_from_rows(rows, len(self.learner.responses)))
 
-    def diagnose(self):
-        """2.4 on the CURRENT code (frozen + grown segment); no history form (probe-only reader)."""
+    def diagnose(self, band_margin=False):
+        """2.4 on the CURRENT code (frozen + grown segment); no history form (probe-only reader).
+        `band_margin`: the band stop's read (band-keyed-stop DESIGN section 2), passed through."""
         afferents = None  # the reader's own queue, parsed by the reader's own check
         if self.learner._g9_context is not None:
             afferents = _chat_context(self.learner)[2]
@@ -532,6 +533,7 @@ class ArmLearner:
             units=self.segment,
             afferents=afferents,
             taught=(self.texts, self.labels),  # the teach split the arm teaches (reader note 8)
+            **({"band_margin": True} if band_margin else {}),
         )
         self.readings.append(
             {
@@ -541,6 +543,11 @@ class ArmLearner:
             }
         )
         return self.last_diagnosis.kind
+
+    def diagnosis_reason(self):
+        """The last diagnosis's own reason (its log's `why`), or None: the terminal row carries it."""
+        d = self.last_diagnosis
+        return None if d is None else (d.log or {}).get("why")
 
     def admit(self, units, labels, ticket):
         self._install(admit_rows(self.segment, units, labels, ticket))

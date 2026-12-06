@@ -1088,6 +1088,12 @@ class Held:
     assert_silent: bool = True
 
 
+def _held_state(learner):
+    """What a held problem's `read` reads: the learner's `held_state` where it names one (the posed
+    adapter, whose `learner` is the CHAT learner, never the taught one), else the arm's `learner`."""
+    return learner.held_state if hasattr(learner, "held_state") else learner.learner
+
+
 def _unit_fields(unit):
     return {
         "unit_id": int(unit.unit_id),
@@ -1101,6 +1107,24 @@ def _unit_fields(unit):
 def _birth_bytes(row):
     """The immutable birth fields as the lake stores them (the birth row's own JSON encoding)."""
     return json.dumps({f: row[f] for f in TAUGHT_BIRTH_FIELDS}, sort_keys=True).encode()
+
+
+def _door_discard(exc):
+    """("concurrent" | "trial", why) when `exc` is the door's discard at the commit
+    (`G9_TRIAL_DISCARDED (<outcome>): <why>`, brain.py `_g9_trial_commit`), else None."""
+    import re
+
+    m = re.search(r"G9_TRIAL_DISCARDED \((concurrent|trial)\): (.*)", str(exc))
+    return None if m is None else (m[1], m[2])
+
+
+def _max_abs_out(learner):
+    """REPORT ONLY (A+B 2026-12-06 06:38Z; gates nothing): {unit id: largest |out weight|} over the
+    learner's segment as it stands. Grown outputs have no magnitude bound (deposits clip to Dale's
+    sign only), so the rows show their growth; the bound itself is an owed design row."""
+    return {
+        str(u.unit_id): max((abs(float(w)) for w in u.out), default=0.0) for u in learner.segment
+    }
 
 
 def taught_values():
@@ -1262,6 +1286,7 @@ class Grower:
         closed = self.taught_closed(problem_id)
         if closed is not None:
             raise TaughtRefused(closed)
+        self._recover_commit_rows(problem_id, learner)
         self._finish_trials(problem_id, tuple(learner.segment))
         self._finish_blocked(problem_id)
         why = self._taught_mismatch(problem_id, tuple(learner.segment))
@@ -1293,7 +1318,7 @@ class Grower:
                     f"problem {problem_id!r}: the learner cannot be copied for a trial: {exc}"
                 ) from exc
         baseline = {
-            pid: [bool(x) for x in h.read(learner.learner)] for pid, h in (held or {}).items()
+            pid: [bool(x) for x in h.read(_held_state(learner))] for pid, h in (held or {}).items()
         }
         # A+B 2026-12-06: the solve snapshot is the baseline; the read at the pose is a check against it
         baseline_src, no_snapshot = {}, []
@@ -1417,6 +1442,7 @@ class Grower:
             built.on_solve = self._solve_snapshot
         if held:
             built.before_attempt = self._open_trial
+            built.terminal_report = lambda: {"concurrent_discards": self._concurrent(problem_id)}
             inner = built.run
 
             def run():  # B 17:38Z: the per-run count and the disposition row live in Grower.run
@@ -1439,6 +1465,8 @@ class Grower:
             # A+B 2026-12-06: marks a pose made by this build (a later held pose can tell a loop
             # solve that should have written a snapshot from a solve made before this build)
             row["solve_snapshot"] = built.on_solve is not None
+            if built.uncounted:  # gate 10 (A+B 2026-12-06): an uncounted run's rows say so
+                row["uncounted"] = True
             ledger.record_event(row)
         self.posed[problem_id] = entry
         return built
@@ -1468,10 +1496,38 @@ class Grower:
                 f"the grower's ledger already holds other budget values: {ledger.values}"
             )
         self._require_open()
+        if loop.get("diagnosis", True) and loop.get("uncounted") is not True:
+            # gate 10 (A+B 2026-12-06), before the owner binding: GrowthLoop refuses it too
+            raise LedgerError(
+                "GATE10_REFUSED: a canonical-adapter run with diagnosis on certifies the chat "
+                "learner, not the taught learner; only a run marked uncounted=True may run"
+            )
+        loop.setdefault("n_codes", problem.n_teach_codes(factory["seed"]))
+        # ruling S (A+B 2026-12-06 05:52Z): the projection table covers the problem's LIFETIME births,
+        # refusals included. Ordinals are spent like ids, never reused (ruling (b)); every birth is
+        # charged by a spend row before any trial op, and the row stands for a refused or concurrent
+        # trial and across a crash; a budget admits a batch only while spend + batch <= budget
+        # (growth_stop.py should_grow_problem); a taught problem draws at most k_max budgets. So
+        #   lifetime births <= k_max * batch * floor(budget / batch)
+        # and a table short of that is refused here, before the binding; an ordinal past it still
+        # refuses loudly at the admit (G9_PROJECTION_REQUIRED). The hash-derived projection that
+        # retires this table is an owed design row (before any live Brain use of the fork).
+        values, batch = taught_values(), unit_batch(unit_arm, k)
+        for r in ledger.events():  # a problem's lifetime runs at its FIRST pose's batch; a re-pose
+            if r.get("kind") == POSE_KIND and r.get("problem_id") == problem.id:  # naming another
+                batch = r["batch"]  # arm or k is refused by pose_arm with its own reason
+        budget = ledger.budget_for(problem.id, loop["n_codes"], values)
+        bound = values.k_max * batch * int(budget // batch)
+        short = [i for i in range(bound) if str(i) not in projections]
+        if short:
+            raise AdmissionRefused(
+                f"G9_PROJECTION_TABLE_SHORT: problem {problem.id!r} may admit {bound} units in its "
+                f"lifetime (k_max {values.k_max} x batch {batch} x floor(budget {budget} / {batch})); "
+                f"the table lacks ordinals {short[:3]}{'...' if len(short) > 3 else ''}"
+            )
         adapter = CanonicalGrowthAdapter.for_brain(
             owner, problem, factory=factory, teach_schedule=teach_schedule, projections=projections
         )
-        loop.setdefault("n_codes", problem.n_teach_codes(factory["seed"]))
         loop.setdefault("resolve_problem", lambda pid: pid == problem.id)
         ledger.values = taught_values()  # after the owner binding: a refused binding sets nothing
         try:
@@ -1596,7 +1652,8 @@ class Grower:
 
     # ---- the binding retention read (record section 18, decided lines 4-6) ----
     def _held_now(self, pid):
-        state = self.problems[pid].learner.learner  # the fork's current state: the trial when open
+        # the fork's current state: the trial when open
+        state = _held_state(self.problems[pid].learner)
         return {
             other: tuple(bool(x) for x in h.read(state))
             for other, h in self._held[pid]["held"].items()
@@ -1653,9 +1710,13 @@ class Grower:
                 "kind": SOLVE_SNAPSHOT_KIND,
                 "problem_id": loop.problem_id,
                 "items": items,
+                # A 2026-12-06 02:59Z: until H merges, a posed solve can rest on a WARM validation
+                # read while this read is cold, so a solve can carry items read false: count them
+                "items_false": items.count(False),
                 "reader": SOLVE_SNAPSHOT_READER,
                 "digest": before,
                 "route": route,
+                "max_abs_out": _max_abs_out(learner),
             }
         )
 
@@ -1724,26 +1785,53 @@ class Grower:
                 gone[other] = sorted(i for i in seen if not now[i])
                 seen |= {i for i, ok in enumerate(now) if ok and not was[i]}
                 gained[other] = sorted(i for i in seen if now[i])
-            self.ledger.record_event(
-                {
-                    "kind": COMMIT_KIND,
-                    "problem_id": pid,
-                    "unit_ids": [int(u.unit_id) for u in units],
-                    "epochs": int(epochs),
-                    "solved": bool(solved),
-                    "report": dict(held["report"]()),
-                    "held_gained": gained,
-                    "held_gained_then_lost": gone,
-                }
-            )
-            try:
-                learner.trial_commit()
-            except Exception as exc:  # the row says committed and the state is not in: VOID
-                self._refuse_taught(
-                    pid, units, f"commit pass failed: {exc}", False, "taught commit"
-                )
-            held.update(since=(), trial_reads=[], in_a_row=0)
-            return True
+            body = {
+                "problem_id": pid,
+                "unit_ids": [int(u.unit_id) for u in units],
+                "epochs": int(epochs),
+                "solved": bool(solved),
+                "report": dict(held["report"]()),
+                "held_gained": gained,
+                "held_gained_then_lost": gone,
+            }
+            # report only, on the row and not in the close body (the door pins its fields)
+            out = _max_abs_out(learner)
+            if getattr(learner, "TRIAL_CLOSE_FIRST", False):
+                # POSED order (dated t6 amendment 2026-12-06): the bracket close carries this body
+                # and goes in first; the row follows. A failed bracket leaves the state out and the
+                # home latched: VOID. A row with no equal closed bracket is never written (R-CLOSE-BODY)
+                try:
+                    learner.trial_commit(body)
+                except Exception as exc:
+                    # C 2026-12-06: the door re-checks under its lock and may DISCARD at the commit
+                    # (a chat turn landed after our trial_fault): that is the trial/concurrent
+                    # outcome, never a refusal that would latch taught growth
+                    fault = _door_discard(exc)
+                    if fault is None:
+                        self._refuse_taught(
+                            pid, units, f"commit bracket failed: {exc}", False, "taught commit"
+                        )
+                if fault is None:
+                    if not learner.closed_commit(body):
+                        self._refuse_taught(
+                            pid,
+                            units,
+                            "no closed bracket carries the commit body",
+                            False,
+                            "taught commit",
+                        )
+                    self.ledger.record_event({"kind": COMMIT_KIND, **body, "max_abs_out": out})
+            else:
+                self.ledger.record_event({"kind": COMMIT_KIND, **body, "max_abs_out": out})
+                try:
+                    learner.trial_commit()
+                except Exception as exc:  # the row says committed and the state is not in: VOID
+                    self._refuse_taught(
+                        pid, units, f"commit pass failed: {exc}", False, "taught commit"
+                    )
+            if fault is None:
+                held.update(since=(), trial_reads=[], in_a_row=0)
+                return True
         learner.trial_discard()
         if fault is not None:
             why, lost_rows = f"trial fork: {fault[1]}", {}
@@ -1762,6 +1850,7 @@ class Grower:
                 "lost": lost_rows,
                 "teaching_undone": True,
                 "epochs": int(epochs),
+                **({"concurrent": True} if fault is not None and fault[0] == "concurrent" else {}),
             }
         )
         for unit in units:
@@ -1774,6 +1863,11 @@ class Grower:
                 }
             )
         held.update(since=(), trial_reads=[])
+        if fault is not None and fault[0] == "concurrent":
+            # door round 2 (2026-12-06 05:27Z): the committed slice moved by a legitimate journaled
+            # append, or the pool's structure changed: dropped, the problem stays open and may
+            # retry; not a retention refusal, so it does not count toward amendment (i)'s stop
+            return False
         if fault is not None:
             raise TaughtRefused(f"problem {pid!r}: {why}; the trial was dropped")
         held.update(refused=held["refused"] + 1, in_a_row=held["in_a_row"] + 1)
@@ -1781,8 +1875,42 @@ class Grower:
             loop.stop = True  # the run ends paused; `run` writes the disposition row
         return False
 
+    def _concurrent(self, problem_id):
+        """Concurrent discards of `problem_id` over its lifetime (its `concurrent` trial rows)."""
+        return sum(
+            1
+            for r in self.ledger.events()
+            if r.get("kind") == TRIAL_KIND
+            and r.get("problem_id") == problem_id
+            and r.get("concurrent")
+        )
+
     def _open_trial(self, loop):
         loop.learner.trial_open()
+
+    def _recover_commit_rows(self, problem_id, learner):
+        """Posed path, crash between the bracket close and the grower's commit row (fork r1 3.4 / 3.6,
+        dated t6 amendment 2026-12-06): every closed bracket's commit body with no equal
+        `taught_commit` row is written as that row, in journal order, BEFORE `_finish_trials` (whose
+        unfinished-trial rule would otherwise retire committed units). A learner with no closed
+        brackets (the arm path) is untouched. Recovery runs at the problem's next pose, not at boot:
+        no reader between a boot and that pose needs the commit row (the goal-store reconcile needs
+        only spend coverage; B, 2026-12-06)."""
+        closed = getattr(learner, "closed_commits", None)
+        if closed is None or not getattr(learner, "TRIAL_CLOSE_FIRST", False):
+            return
+        have = [
+            # row-only fields stripped: a recovered row matches its body (written once, never
+            # again); a recovered row carries no max_abs_out (the state at the close is not kept)
+            {k: v for k, v in r.items() if k not in ("kind", "recovered", "max_abs_out")}
+            for r in self.ledger.events()
+            if r.get("kind") == COMMIT_KIND and r.get("problem_id") == problem_id
+        ]
+        for body in closed():
+            if body in have:
+                have.remove(body)
+            else:
+                self.ledger.record_event({"kind": COMMIT_KIND, **body, "recovered": True})
 
     def _finish_trials(self, problem_id, segment):
         """Crash safety at a pose of a problem posed with held problems (its pose row carries `held`).
@@ -1994,6 +2122,7 @@ class Grower:
                     "disposition": "blocked by retention",
                     "refused_trials": held["refused"],
                     "budget_unspent": rec.budget - rec.spend_since_teach,
+                    "concurrent_discards": self._concurrent(problem_id),
                 }
             )
         if loop.source_dry and rec.state == "UNSOLVED":
@@ -2005,6 +2134,11 @@ class Grower:
                     "problem_id": problem_id,
                     "disposition": "source exhausted",
                     **(loop.source_dry if isinstance(loop.source_dry, dict) else {}),
+                    **(
+                        {"concurrent_discards": self._concurrent(problem_id)}
+                        if held is not None
+                        else {}
+                    ),
                 }
             )
         return rec

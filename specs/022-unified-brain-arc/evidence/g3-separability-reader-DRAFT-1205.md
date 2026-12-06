@@ -1,6 +1,7 @@
 # G3: a separability reader for grown segments -- DESIGN NOTE, DRAFT (2026-12-05), DECIDED by A+B (two rounds)
 
-Status: design only. No code, no seed, no change to `growth_loop.py` or `capacity_certificate.py` before review.
+Status: design only. Pointer, dated 2026-12-06: on the posed path the certificate this note extends runs on the chat learner,
+not the taught learner (gate10-certificate-chat-learner-FINDING-1206.md); a reader built for the posed path inherits that gate.  No code, no seed, no change to `growth_loop.py` or `capacity_certificate.py` before review.
 Owed by: reviewers A+B's ruling on C16 fold 1 (`g3-c16-port-control-1205.md` section 6): once a unit is admitted the
 certificate can read only UNRESOLVED, so `LEARNING_RULE_DEFICIT` cannot occur and a null on a grown arm reads
 INCONCLUSIVE as to cause. This reader is owed before any G3 null on a grown arm gets a disposition.
