@@ -1,4 +1,8 @@
-# Owed line 6: what a TUNED change to w 0.8125 re-opens, and the params_crc migration (design row r1, 2026-12-06)
+# Owed line 6: what a TUNED change to w 0.8125 re-opens, and the params_crc migration (design row r2, 2026-12-06)
+
+r2 (log-only) folds C+D round 2 (03:36Z): zero margin on held items (C); census items with no teach rows go on the
+loss list by default (D); refused states renamed and kept byte-identical for rollback (D). Confirmed by both as a
+design row, no build.
 
 r1 folds C+D round 1 (03:33Z):
 - M1, not M2;
@@ -92,10 +96,15 @@ check weakened. **M1** has five parts.
    - any adopted T131 reader;
    - anything fed by `_drive_reservoir`.
 3. **Re-teach on a copy at the new w.** For each census item, re-teach from the lake's own teach rows, on a copy of
-   the lake, at w 0.8125.
-4. **No-loss read with a margin fixed first.** Solved stays solved. Held items are compared on the old pool against
-   the new pool for every pool-fed learner (C). Any loss is refused, or re-taught with a retention proof, or put on a
-   **named, dated loss list**.
+   the lake, at w 0.8125. A census item with no teach rows in the lake cannot be re-taught: it goes on the loss list
+   by default and is never skipped silently (D, r2). Every refused carrier or learner state is renamed and kept
+   byte-identical, never overwritten by the re-taught one, so a rollback to w 0.25 loses nothing (D, r2); red: after
+   re-teach, each renamed state's sha equals its pre-migration sha.
+4. **No-loss read.** Solved stays solved. Held items are compared on the old pool against the new pool for every
+   pool-fed learner (C). Under never-forget the margin on held items is zero: any held item lost is a loss and goes
+   on the loss list (C, r2). A margin belongs only to a noisy aggregate read, and each such read and its margin is
+   named before the read. Any loss is refused, or re-taught with a retention proof, or put on a **named, dated loss
+   list**.
 5. **Luan's yes comes with the loss list.** Luan's yes to the TUNED change is asked with that loss list, or "none",
    in front of Luan. Parts 2-4 sit between step 1 (lines pass) and step 2 (Luan's yes) in section 5.
 
