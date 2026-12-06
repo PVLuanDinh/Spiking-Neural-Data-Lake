@@ -309,3 +309,15 @@ This contract reads no data and sizes no claim. The proofs in section 2 are exac
 - Futility: positive control B failing records "growth as built cannot use this family"; no second read on the
   same seeds.
 - Cap: the dev block's size, fixed when it is claimed.
+
+## Dated amendment 1 (2026-12-06, A+B, relayed 01:20Z; A's wording): where the 3a.1 screen runs
+
+A learner carried across solved cap problems exists only once growth solves them: the bare learner never solves
+one, and the testbed has no cross-problem carry (removed, PR 44 86bab948). So:
+- The protected-certificate screen runs on the port's carried GROW learner, on fixture seeds, AFTER positive
+  control B and BEFORE any judged seed is claimed. It keeps the 21-of-24 line.
+- The testbed keeps one planted red for the certificate's wiring. On a learner with planted held lines, the
+  protected certificate must return NOT SEPARABLE where the plain certificate returns SEPARABLE.
+- Section 3a's order becomes: the fixture halves (3a.2), then the screen on the port, then judged seeds.
+- Section 3c's row for the screen now reads: on the port's carried GROW learner, multi-problem, so it needs the
+  judged rung's PORT rows.
