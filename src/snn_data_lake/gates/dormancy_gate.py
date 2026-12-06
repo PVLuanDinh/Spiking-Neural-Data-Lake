@@ -1071,6 +1071,15 @@ EXEMPT = {
         "(its sample-size section is closed by a recorded verdict, or the pre-registration is withdrawn); then the "
         "module is deleted with its reds",
     ),
+    "aii_stage_a": (
+        "permanent",
+        "Stage A of the A_ii stack-repair pre-registration (evidence aii-stack-repair-prereg-DRAFT.md 2.3, O-3, Fold 11): "
+        "the per-mechanism loss decomposition instrument, ported from the round-6 row (P4c). It captures each POST "
+        "stage by wrapping the stack instance (no stack file edited) and is run by the pre-registered stage-A read, "
+        "never on the live tick (P3). RETIRE CONDITION: the A_ii stack-repair pre-registration is resolved (stage A "
+        "and the confirmatory block have a recorded verdict, or the pre-registration is withdrawn); then the module "
+        "is deleted with its reds",
+    ),
     # 2026-10-13 owner2106: staged_sleep_bout is now reachable through Brain's common R2
     # bout boundary; its instrument-only exemption is retired. Automatic R3 sleep is unchanged.
     "sleep_mask_apply": (

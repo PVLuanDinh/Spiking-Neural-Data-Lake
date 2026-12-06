@@ -736,3 +736,157 @@ Changes to 2.18 only (nothing above 2.18 edited): (1) heading and scope paragrap
 ##### 2.18 fold 2 (2026-10-29; policy-enforcer #6461, static, no run, no bar changed)
 
 Changes to 2.18 only: (1) M1: 2.18.2a interval corrected from "about 34 h" to 58.4 h to `a1f4cebf` and 45.5 h to `b137606a`, each named. (2) D-67 ruling recorded under the OWED line in 2.18.2a. (3) m2: 2.18.2a moved after the X2/F4 rows so the six owed gaps render as one table.
+
+##### 2.18.5 Owed text for F7(a) and P1, 2026-12-04 (thread "Prepare engine steps 6 to 8"; text only, no bar changed, no design added for (i))
+
+Branch `claude/g2-aii-fold5-1204` from origin/main `7b1d7053`. Changes to 2.18 only (appended; nothing above moved).
+
+**F7(a), A_ii's A1 reading (closes 2.18.2 row F7 part (a)).** Run 2026-12-04 on `eabc3648` (the composed landing head; the generator module is byte-identical on `7b1d7053`): B1 (`delayed_cue.check_b1` on the aii family) PASSES on dev seeds 8000, 8001, 8002 and 8003; buckets ram 15 / cup 16 / emu 20 / cod 26; all 9 conditions true on every seed (distinct buckets, buckets >= 8, disjoint from the other families, expected buckets, texts within the horizon, texts use the vocabulary, and the rank conditions). Output: `lanes\tickets\ENGINE-STEPS-6-8-1203\o8-generator-read.txt` (outside the repo). **Disclosure:** `check_b1` takes no seed (signature `(words, texts, forbidden=(), expected=None)`); the items (UV) and labels (GREET, GREET, GOAL, GOAL) are fixed, so the four reads are ONE read repeated, and only the teach order differs by seed. The four-seed requirement of 2.18.2 is met literally; it adds no independent evidence over one seed. F7 part (b), the A4 freeze, is unchanged: it waits for the repair arc (`aii-stack-repair-prereg-DRAFT.md`).
+
+**P1 row of 2.18.2, answered by record (not ruled here).** `p1-sample-size-grandfather.md` section 3 row 10 grandfathers this file by name (integrator ruling D-73, policy-enforcer #6592, 2026-10-29; recorded after 2.18 fold 1's read, which is why that read found no list). Its line 6-7 limits that: the exemption covers "the text it held at the tree below; a pre-registration section added to it later is not grandfathered". (ii), A_ii and beta are unfrozen and will be registered by later text, so each still owes a Sample size (P1) section; the gate does not read this file (it is grandfathered), so this stays review-enforced. The section follows.
+
+###### Sample size (P1) -- G2(ii), A_ii and beta: the derivation rule (numbers after the repair arc; O-11)
+
+Not a one-shot count: every design below is sequential. No number is fixed here because none can be honestly: (ii) and A_ii run only on the REPAIRED brain, and no seed of the repaired brain exists yet. 5.1's per-seed records are the UNREPAIRED incumbent (inc.aii 0/8) and are not a variance source for the repaired brain.
+
+| Field | Rule |
+|---|---|
+| Unit and outcome | one learner seed; the per-seed outcome 2.9 registers for (ii), and A4's learned clause for A_ii. Binary per seed, so the measured SD is the binomial sqrt(p(1-p)) |
+| Measured SD | from the repaired brain's measured per-seed rate on the repair arc's stage B confirm seeds (8100-8129) for the confirmed candidate; read once, after stage B, before (ii)'s freeze. beta: from G3's dev run (2.18.2 row F8), not from here |
+| Effect | the bar 2.9 already registers for (ii); A4's registered clause for A_ii. No new bar. The mde at power 0.80 is reported beside it |
+| Target | power 0.80 at the effect, one-sided, at the next alpha term of the open-ended alpha-spending series over the A_ii-repair family (DRAFT O-13, launcher D-82), never at a fresh 0.05 |
+| Looks | three, at about 1/3, 2/3 and 3/3 of the cap, as the repair arc's section 4 |
+| Spending | Lan-DeMets O'Brien-Fleming, exact binomial boundaries, as the repair arc's section 4 |
+| Futility | non-binding: stop iff the exact one-sided 95% upper bound on p is below the effect at a look; efficacy boundaries computed ignoring it |
+| Cap | the smallest n whose power at the effect reaches 0.80 with futility obeyed, computed by `instruments/aii_o6_design.py` (parameterised with the measured rate, or a successor with its own reds) and capped at 30 seeds; seeds from unclaimed numbers in this file's block 8000-8999, claimed by the integrator before the freeze |
+
+**A_ii (proposed reading, for the review round to accept or reject).** A_ii's A4 freeze reads the repair arc's stage B result on the confirmed candidate, whose design is the DRAFT's section 4 (alpha_1 0.0304, n 27, cap 30, looks 10/20/30, futility 1 at L1 and 5 at L2, power at the cap 0.832). A_ii then gets no seeds of its own. If a reviewer rules that A4 must be re-read on fresh seeds, that re-read takes the next alpha term and the rule above.
+
+Owed after this addendum (unchanged rows of 2.18.2): F7(b), F8, X1, X2, F4; plus the DRAFT's O-1, O-3, O-4, O-5/O-10, O-7, O-9, O-12.
+
+##### 2.18.5 fold 1 (2026-12-04; correctness review + policy-enforcer review, both CHALLENGE; text only, no run, no bar changed)
+
+Corrections to 2.18.5 (its text above stays as written; this fold supersedes the lines named):
+1. **F7(a) provenance, corrected.** "the generator module is byte-identical on `7b1d7053`" is FALSE: `delayed_cue.py` differs (+119/-34) and `eabc3648` and `7b1d7053` are on divergent lineages. Checked statement (AST compare, 2026-12-04): `check_b1`, `_others`, `WORDS_AII` and `BUCKETS_AII` are identical on both heads; `TEXTS_AII` lives in `readout/taught_problems.py` on `eabc3648` and in `delayed_cue.py` on `7b1d7053`, with an identical value. So the B1 inputs and the checker are the same; the read itself ran on `eabc3648` only, and its output is outside the repo. A re-run on the branch the freeze cites is owed before freeze (seconds, single process).
+2. **Cap row, withdrawn as written.** (ii)'s 2.9 bar and A4's learned clause are every-seed predicates with no t statistic (227); the DRAFT's section 4 shows an all-pass bar has power 0.38 at n 35 and needs about 108 seeds to show a rate of 0.9725. "Smallest n with power 0.80, capped at 30" therefore has no solution and would break P1 amendment item 2. Rule now: the design names its H0 rate and its effect before data; if the derived cap (fixed-sample target x inflation) exceeds 30, the reading does NOT run under a habitual cap: it goes to the owner as a funding question (the derived n) or is pre-declared INCONCLUSIVE-BY-DESIGN. Which bar form (every-seed vs a rate) (ii) uses is a design choice for its own freeze, owed, not made here.
+3. **A_ii "no seeds of its own", withdrawn.** Stage B MET licenses only "rate > 0.2209"; it can MET with failing seeds, and one failing seed is a counterexample to A4's every-seed clause (102, 227). A_ii therefore takes its own seeds at the next alpha term, under rule 2.
+4. **Variance source, tightened.** The measured SD may not come from the block it then decides (circular), nor from a sequentially stopped block taken at face value (stop-biased). It comes from a separate pilot on the repaired brain, or from stage B only if stage B ran to the cap, and the source is named in the freeze.
+5. **Owed list, corrected.** Add O-2 (held-paths check), O-11's numbers (the rule only is written), and O-6's reds-before-campaign status; strike O-12 (ruled, D-78). New blocking items are filed in the DRAFT as O-16 to O-21.
+
+## 6. Dated PRE-DATA registration, 2026-12-05: the reuse problem `r.oak` and its twin `r.twin`
+
+Nothing above this heading is changed. Nothing here has been run on a learner. This section registers two problems
+in words only. They are NOT in `PROBLEMS` yet: entering them moves the 39-word count, the free-bucket list and the
+golden digest, so the code registration needs its own dated line with the new pins, before any gate run. Neither id
+may be a generated id (`gen.*`).
+
+Shape decided by reviewers A and B (two rounds, both signed; relayed by the coordinator 2026-12-05 17:40Z, corrected
+17:41Z). Losing positions: xor with a single shared-word twin and no fallback (A, round 1); no new xor at all and
+borrow-only (B, round 1).
+
+**6.1 What it is for.** A learner that holds `i.S0C0` (label = p, deciding words `oak` 21 / `elm` 23) is given a new
+problem in which those same two words decide the label together with a second slot. The question a reuse plan may
+ask of it: does holding `i.S0C0` change how the new problem is solved, and what does solving it cost the held
+problem. This section registers the problem, its gate and its controls. It reads no result.
+
+**6.2 `r.oak` (one shape; C1-d's own rule, 2.15.1).** One-turn episodes, text `"P[p] Q[q] R1[a] R2[b]"`, label =
+p XOR q (bit 0 -> GREET, bit 1 -> GOAL), 4 (p,q) cells x 16 distractor combos = 64 items, splits and read sizes
+exactly as 2.15.1 (teach 8 combos, validation 2, future 3, future_d 3; split stream `g2.r-oak-split:{s}`).
+- P = (`oak`, `elm`): the shared slot, both of `i.S0C0`'s deciding words.
+- Q = (`ash` 10, `axe` 12): two new words in free buckets.
+- R1 = (`cab`, `car`, `cog`, `cud`), R2 = (`dip`, `dot`, `dub`, `fir`): C1-d's distractor words, borrowed.
+- Each held word appears with both labels (`oak` is GREET with `ash`, GOAL with `axe`), so point 2 of the decided
+  shape holds and no limit is stated for it.
+- Solved predicate, STABLE and budget fields: 2.6 and 2.7 as they stand for C1-d (32 validation presentations).
+
+**6.3 `r.twin` (the control problem).** The same texts with P replaced by (`egg` 46, `oat` 36), two new words no
+problem holds; Q, R1, R2, label rule, splits and predicate identical (split stream `g2.r-twin-split:{s}`).
+
+**6.4 Word budget, disclosed (mine to settle).** The free set after C1-d and A_c1d is {10, 12, 36, 39, 46}. Three
+or five new words cannot fill two four-word distractor slots, so the distractors are borrowed from C1-d instead of
+shrunk: this keeps C1-d's split rule, its covers-teach rejection and its read sizes unchanged, so the gate and the
+controls are the ones already defined. Cost of the choice: `r.oak` and `r.twin` are VOID-unread on any learner that
+has been taught a `c1d` text (its distractor synapses would no longer be at their initial weights); `ac1d` shares no
+word with them. The four new words were picked by first fit over a fixed sorted list of 103 three-letter nouns
+(crc32 % 52, no learner): `ash` 10, `axe` 12, `egg` 46, `oat` 36. No word in the list lands in bucket 39, which
+stays free. Owed at code registration: B1 reads all four off the learner's own `encode`, and the firewall check
+that none reads as a command (2.15.1's `reject` kind). B1's reds extend as for C1-d (a collision, a word in a
+bucket below 8, a new word in a held bucket).
+
+**6.5 Why the holding learner cannot already solve it (argument; the count is owed).** Label = p XOR q is not a
+function of p alone, so the weights that solve `i.S0C0` answer two of the four (p,q) cells wrongly whatever the
+untaught Q synapses hold, and a 52-line linear reader has no line for the pair (2.3's argument, unchanged).
+Registration check, counts only, on exposed seeds 8000-8003 and never on a seed the reuse plan reads: the holding
+learner WITHOUT growth never solves `r.oak` (2.6's "never solves"). Its red: the same check on `ac1d`'s rule
+(label = p) with P = (`oak`, `elm`), which the holding learner must solve; if it does not, the check is blind.
+Second registration check, structural: no `r.oak` text equals a held text with a different label (`i.S0C0` probes
+are two words, `r.oak` texts four); the red is a planted two-word `r.oak` text.
+
+**6.6 The gate (decides whether a reuse cell is read at all).** Before any reuse cell runs, `r.oak` must pass
+G3's C16 (the port's positive control with witness, masked and incapable units) and a fresh-learner positive
+control that solves it on at least 6 of 8 seeds. `r.twin` passes the same two, separately.
+- The gate is run in the configuration the reuse cells will run in (the repaired stack). C1-d's earlier C16 pass
+  was with the stack off and is not inherited (reviewer A).
+- The gate is read before any held cell exists and is the only thing that decides. If it fails, the reuse cell is
+  unread; any other shape needs its own new dated text. A weak reuse result never reopens the shape.
+- Gate seeds: a fresh 8-seed block, claimed on the SEEDS board by the dated line that enters the code registration.
+  Not 8200-8207, not 8300-8307, not any seed a reuse plan reads.
+
+**6.7 Controls of a reuse read (each has its reachable red above or in the plan that reads).**
+- `r.twin` is never taught to the same learner as `r.oak`.
+- `r.oak` and `r.twin` each get their own fresh-learner control.
+- The read is the difference of the two "held minus fresh" differences, reported as counts per seed unless a
+  sample size is measured first (P1 amendment).
+- Reuse route tested: links (draft PR 45). Primary harm endpoint: held-text loss on `i.S0C0` (held probes answered
+  wrongly after the new problem is taught, read with learning OFF).
+- A null writes its `NULL-RECORD:` line (units, ticks, seeds, mde, re-test state) in the plan that reads.
+
+**6.8 Owed, and who owns it.** Code registration with dated pins (this author); the 6.5 counts (this author, after
+the stack repair lands); the gate runs (this author with G3's C16 instrument); the reuse plan, its seeds and its
+sample size (the G3 thread). Separate owed row, same author, logged 2026-12-05: a measured test of the incumbent
+52-line learner with and without a declared bias line (source: readout encoding note, draft PR 46 section 9.3),
+ending in a dated amendment here; expiry 2026-12-31 or the first Brain use of the multi-problem port.
+
+Raising-ambition record: axis depth; rung picked = registration with a gate that can leave the cell unread and a
+difference-of-differences control; the rung above (run the 6.5 counts now) is ruled out by "nothing run before the
+stack repair lands"; outside judge = C16 plus the fresh-learner control, neither of which is the reuse method.
+
+**6.9 Dated correction to 6.5's red (2026-12-05, same day, before anything is run).** 6.5 said the holding learner
+"must solve" a label = p version of the four-word texts. That is unverified: the learner reads a rank code, and a
+four-word text gives `oak` / `elm` different ranks than the two-word held probes, so the held weights may not
+carry over. A red that may fail for that reason cannot show the check is sensitive. The red is replaced: the
+"never solves" check is run on a learner that is known able to solve `r.oak`, the fresh learner reading G2's
+witness units through the port (C16's witness arm, in the repaired-stack configuration). It must be reported as
+solving. If the check reports "never solves" for it, the check is blind and 6.5's count is not read. Whether the
+holding learner solves the label = p version is reported beside it as a count, descriptively; it decides nothing.
+
+**6.10 Dated folds from the A+B re-ack (2026-12-05, PRE-DATA, nothing run).**
+- **Both problems must pass the gate (A).** 6.6 is read as: `r.oak` AND `r.twin` each pass C16 and the fresh-learner
+  6 of 8. If `r.twin` fails, the difference of differences in 6.7 cannot be formed and the reuse cell is unread,
+  exactly as if `r.oak` had failed. There is no one-problem reading.
+- **6.4's cost, stated as a limit on sequences (A).** No learner can ever hold both `c1d` and `r.oak` (or `c1d` and
+  `r.twin`) with either one readable: they share the eight distractor words. Any curriculum or port sequence that
+  carries more than two problems must keep them on different learners or drop one. A plan that needs both on one
+  learner needs new distractor words and a new dated registration.
+- **The tie-line mask is recomputed, not assumed (A).** `ash` and `axe` sit on lines 10 and 12, just above the 0-9
+  tie-line mask that cell (a) uses. That they clear it is luck of the first-fit pick, not a rule. Before any run the
+  reuse plan recomputes the mask in the configuration it runs in and shows all four deciding words (`oak` 21,
+  `elm` 23, `ash` 10, `axe` 12; for the twin `egg` 46, `oat` 36, `ash`, `axe`) open. A deciding word under the mask
+  leaves the cell unread.
+- **6.7's reuse route is corrected (B).** "Reuse route tested: links (draft PR 45)" is wrong for this pair and is
+  withdrawn. `i.S0C0` is solved by the frozen code with no grown units, so the held problem owns nothing a link
+  could read. The reuse this pair tests is a new unit reading the held words' own input lines (`oak`, `elm`). Links
+  stay registered for a held problem that has grown units; that needs its own pair and its own dated text.
+
+## 7. Dated G2 author's line, 2026-12-06: the generated CAPACITY family (`cap4r`, `cap4`), contract gate 4
+
+G2's author, 2026-12-06 ~02:00Z. Read against points A-K: the contract `g10-capacity-family-contract-DRAFT-2026-12-06.md` r3 (PR 28 `5a07f136`) with amendment 1 (`22fe773d`), and the construction on PR 44 at `7a0734be` (reds and golden digests first at `f7dcf3f4`). Measured, not read off the account: on a detached checkout of `f7dcf3f4`, `tests/test_capacity_problems.py` is 13 failed, 8 passed; at `7a0734be`, `tests/test_capacity_problems.py` + `tests/test_capacity_family.py` are 36 passed.
+
+- **G (class declared and proven): ACCEPTED.** CAPACITY, by the certificate's exact rational Farkas check on the frozen, weight-free rank lift, plus a witness of at most k grown units silent on every other served id of the world. B2's single-setting witness is replaced for this family by that proof and witness, each with a planted red seen to fire. Proof keys do not depend on the incumbent seed (red).
+- **A (one mechanism): MET.** One grammar in `readout/problem_generator.parse/resolve` serves `gen.cap4r|cap4.v1.w<n>.i<10p>` (TRAIN only) as a `taught_problems.Problem` of kind `gen`; the draw, XOR items and grammar live in `readout/`; `instruments/capacity_family` keeps only proof and witness and draws through readout (red: no copy). The registered set's digest red is untouched.
+- **B (identity): MET.** Canonical-string parser reds (incl. upper case, leading zero, non-zero slot, unserved index); golden table digest (served index list, quads, refused counts) and set digest per family with a rebuild red; a fresh-process rebuild red. The served table `readout/capacity_table.json` is generated with provenance; `resolve` refuses a stale table (a changed source blob) and any world or index not in it.
+- **C (splits): MET**, with the disclosure carried in the record: teach, validation and future at the existing offsets, four passes; future REPEATS the same four items and is not generalisation; `future_d` refused.
+- **D, E: unchanged. F: MET** (B1 on every served cap id with planted reds for a shared bucket and a non-`reject` firewall kind; B12 learning-off read byte-identical on cap ids). **H, K: unchanged/met. J: MET** (source blobs recorded as their own field beside `set_digest`, which covers every episode of every split at seeds 0, 1).
+- **I: not proposed here**; the dev block comes from the board.
+
+**What this line does and does not open.** It satisfies contract gate 4 ONLY. It does not set `CAP_IN_SET` and does not make any id scoreable. It opens the testbed fixture half (criteria r1) once A+B confirm r1 (the run itself waits on A+B confirming its driver sha); it opens no engine read. Still binding: gates 1-2 (every engine read), gate 3 (the judged rung), gates 5-8 as they apply to each read (seeds, the per-id proof and witness, that read's PORT rows, the order in contract amendment 1), gate 9, and gate 10, which holds PC-B on the real binding and the port screen NOT READABLE until the certificate reads the taught learner (G3: `CanonicalGrowthAdapter.for_brain` certifies the chat learner, not the actor's Part D learner; PR 23 `0295aebf`). Any change to the family's output is a new version and needs a new line. *(Reworded 2026-12-06 ~01:56Z, A+B ruling: the first text said "does not license a learner read: gates 1-3 and 5-8 still bind", which over-scoped the contract; no G2 point holds a testbed learner on cap ids.)*
