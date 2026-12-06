@@ -287,11 +287,13 @@ class Ledger:
             raise LedgerError(f"standing problem {problem_id!r}: no row may write SOLVED")
         self._write(problem_id, "attempt", solved=bool(solved), epochs=epochs)
 
-    def set_state(self, problem_id, state, evidence=None):
+    def set_state(self, problem_id, state, evidence=None, reason=None):
         if state == "SOLVED" and problem_id in STANDING_PROBLEMS:  # GAP4 r21 1.2 / red 5d: its
             # predicate is read each refit and gates growth; it is never persisted as a closing state
             raise LedgerError(f"standing problem {problem_id!r}: no row may write SOLVED")
         extra = {} if evidence is None else {"evidence": evidence}
+        if reason is not None:  # the certificate's own reason (A+B 2026-12-06), report only
+            extra["reason"] = reason
         self._write(problem_id, "state", state=state, **extra)
 
     def new_teaching(self, problem_id, *, budget=None, **report):
@@ -826,7 +828,11 @@ class GrowthLoop:
                     # the adapter's separating witness (weights + verified reads), journaled with the
                     # terminal decision (2.6; Codex cp5 #9); an adapter without evidence() records none
                     evidence = getattr(self.learner, "evidence", lambda: None)()
-                    self.ledger.set_state(self.problem_id, terminal, evidence)
+                    # A+B 2026-12-06: the certificate's reason rides on the terminal row, so an
+                    # instrument limit (stack ON: grown branch underived) never reads like a
+                    # genuinely unresolved problem; an adapter without one records none
+                    reason = getattr(self.learner, "diagnosis_reason", lambda: None)()
+                    self.ledger.set_state(self.problem_id, terminal, evidence, reason=reason)
                     return self.ledger.ledger(self.problem_id)
                 idle += 1
             if self._attempt():
