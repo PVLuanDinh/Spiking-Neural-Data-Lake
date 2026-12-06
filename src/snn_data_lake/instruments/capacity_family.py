@@ -22,10 +22,12 @@ served id is refused at the end; the other indices keep their content.
 
   id   gen.<cap4r|cap4>.v1.w<world>.i<10 x position>    TRAIN only: any other slot is refused.
 
-OUT OF THE REGISTERED SET (A+B, Dec 6): `readout/problem_generator` does not parse these ids, no registered
-digest entry exists, `scoreable` refuses every id, and NO learner is taught on them until G2's author's dated
-line is on PR 19. NO CONSUMER (P3): nothing calls this module but its self-check and tests; the dormancy row
-expires 2026-12-31 unless the rung's gates open.
+ONE MECHANISM (G2's author's item 1; A+B Dec 6 01:39Z): the draw stream, the XOR items and the id grammar live
+in readout/problem_generator.py; this module keeps only the refusing (proof and witness) and GENERATES the
+committed served table readout/capacity_table.json (`--write-table`), which readout resolves from; `check_table`
+rebuilds it byte for byte. OUT OF THE REGISTERED SET: `scoreable` refuses every id and NO learner is taught on
+them until G2's author's dated line is on PR 19. NO CONSUMER (P3): nothing calls this module but its
+self-check and tests; the dormancy row expires 2026-12-31 unless the rung's gates open.
 
   PYTHONUTF8=1 PYTHONPATH=src python -m snn_data_lake.instruments.capacity_family
 
@@ -35,34 +37,24 @@ Deterministic; ASCII-only prints; builds no Brain, touches no lake.
 import functools
 import hashlib
 import json
-import random
-import re
 
 from snn_data_lake.readout import problem_generator as pg
 
-VERSION = "v1"
-FAMILIES = ("cap4r", "cap4")
-MAX_WORLD, MAX_INDEX = 999, 999
+VERSION = pg.VERSION
+FAMILIES = pg.CAPACITY
+WORLDS = (0, 1)  # the committed worlds; a new world is a dated commit before use
+SEEDS = (0, 1)  # the seeds `record` digests every split at
 MAX_TRIES = 50  # consecutive refused candidates that end a world's first-fit search
 PROOF_SEED = 11  # the incumbent whose encoder the proofs read; the keys do not depend on it (red)
-_ID = re.compile(r"gen\.(cap4r|cap4)\.v1\.w(0|[1-9]\d{0,2})\.i(0|[1-9]\d{0,2})")
-_XOR = ((0, 0, 0), (0, 1, 1), (1, 0, 1), (1, 1, 0))  # (labelled index, context index, label bit)
 
 
-class Refused(ValueError):
-    """An id the family will not serve."""
+Refused = pg.Refused
 
 
-def stream_key(family, world):
-    """The draw stream's key: a STRING, so it can never equal an integer run seed. The board is not in git,
-    so no list check is possible here; a string key cannot collide with a registered integer seed."""
-    return f"gen.{VERSION}.{family}.w{int(world)}"
-
-
-def _stream(key):
-    if type(key) is not str:
-        raise Refused(f"the draw stream must be string-keyed, got {type(key).__name__}")
-    return random.Random(key)
+stream_key = (
+    pg.cap_stream_key
+)  # the draw stream, grammar and items live in readout/ (one mechanism)
+_stream = pg.cap_stream
 
 
 @functools.cache
@@ -79,11 +71,8 @@ def k_bound():
 
 
 def quad_items(quad):
-    """[(text, label name)] of a problem given as its four buckets (a, b, c, d)."""
-    vocab = pg.vocabulary()
-    a, b, c, d = (vocab[x] for x in quad)
-    lab, ctx = (a, b), (c, d)
-    return [(f"{lab[i]} {ctx[j]}", pg.LABELS[y]) for i, j, y in _XOR]
+    """[(text, label name)] of a problem given as its four buckets (a, b, c, d): readout's XOR items."""
+    return [(pg.text(it), pg.label(it)) for it in pg.cap_items(quad)]
 
 
 def proof(learner, items):
@@ -185,31 +174,6 @@ def check_texts(problems):
     return bad
 
 
-def _candidates(family, world):
-    """The first-fit candidate stream: yields (quad, accept) where accept(ok) commits the draw state."""
-    rng = _stream(stream_key(family, world))
-    unused = rng.sample(range(pg.MIN_BUCKET, pg.N_IN), pg.N_CODES)
-    pool, first = [], True
-    while True:
-        if first or family == "cap4":
-            if len(unused) < 4:
-                return
-            quad = tuple(rng.sample(unused, 4))
-            new = list(quad)
-        else:
-            if len(unused) < 2 or len(pool) < 2:
-                return
-            new = rng.sample(unused, 2)
-            quad = (*new, *rng.sample(sorted(pool), 2))
-        ok = yield quad
-        if ok:
-            for x in new:
-                unused.remove(x)
-            if family == "cap4r":
-                pool = sorted((set(pool) - set(quad[2:])) | set(new)) if not first else list(quad)
-            first = False
-
-
 @functools.cache
 def layout(family, world):
     """{problems, refused, end_refused}: the world's served problems in index order (end-refused ones as
@@ -217,7 +181,7 @@ def layout(family, world):
     if family not in FAMILIES:
         raise Refused(f"unknown capacity family {family!r}")
     learner, problems, refused, misses = incumbent(), [], [], 0
-    gen = _candidates(family, world)
+    gen = pg.cap_candidates(family, world)
     quad = next(gen, None)
     while quad is not None and misses < MAX_TRIES:
         items = quad_items(quad)
@@ -253,39 +217,28 @@ def layout(family, world):
 
 
 def parse(pid):
-    """(family, world, position) of a served id; anything else is refused."""
-    m = _ID.fullmatch(pid) if isinstance(pid, str) else None
-    if m is None:
-        raise Refused(f"{pid!r} is not a canonical capacity id")
-    family, world, index = m.group(1), int(m.group(2)), int(m.group(3))
-    position, slot = divmod(index, 10)
-    if slot != 0:
-        raise Refused(f"{pid}: the capacity family has TRAIN problems only (slot 0)")
-    problems = layout(family, world)["problems"]
-    if position >= len(problems) or problems[position] is None:
-        raise Refused(f"{pid}: not a served id")
+    """(family, world, position) of a served id, through readout's ONE grammar and committed table."""
+    family, world, position, _ = pg.parse(pid)
+    if family not in FAMILIES:
+        raise Refused(f"{pid!r} is not a capacity id")
+    pg.cap_quad(pid)
     return family, world, position
 
 
 def all_ids(family, world):
-    problems = layout(family, world)["problems"]
-    return [f"gen.{family}.{VERSION}.w{world}.i{10 * p}" for p, q in enumerate(problems) if q]
+    return pg.all_ids(family, world)
 
 
 def quad(pid):
-    family, world, position = parse(pid)
-    return layout(family, world)["problems"][position]
+    parse(pid)
+    return pg.cap_quad(pid)
 
 
 def items(pid):
     return quad_items(quad(pid))
 
 
-def scoreable(pid):
-    """Every capacity id is refused for scoring until G2's author's dated line moves it into the set."""
-    raise Refused(
-        f"{pid}: the capacity family is outside the registered set (no score, no learner)"
-    )
+scoreable = pg.scoreable  # refuses every capacity id while readout's CAP_IN_SET is False
 
 
 def digest(family, world, learner=None):
@@ -295,8 +248,12 @@ def digest(family, world, learner=None):
 
     learner = learner or incumbent()
     rows = []
-    for pid in all_ids(family, world):
-        its = items(pid)
+    for p, q in enumerate(
+        layout(family, world)["problems"]
+    ):  # the construction, never the committed table
+        if q is None:
+            continue
+        pid, its = f"gen.{family}.{VERSION}.w{world}.i{10 * p}", quad_items(q)
         keys = cc.current_keys(learner, [t for t, _ in its])
         rows.append([pid, its, [list(map(list, k)) for k in keys]])
     blob = json.dumps([VERSION, stream_key(family, world), rows], sort_keys=True)
@@ -357,7 +314,91 @@ def distribution(family, world):
     }
 
 
-def self_check(worlds=(0, 1)):
+TABLE_PATH = pg.CAP_TABLE_PATH
+
+
+def render_table(worlds=WORLDS):
+    """The GENERATED text of readout/capacity_table.json: the served table of every committed world of both
+    families, with its provenance. Never hand-edited: `--write-table` writes it, `check_table` compares."""
+    from snn_data_lake.readout.interaction_learning import text_features
+
+    probe = hashlib.sha256(json.dumps(text_features("bag bet", 52)).encode()).hexdigest()
+    doc = {
+        "generated": "by `PYTHONUTF8=1 PYTHONPATH=src python -m snn_data_lake.instruments.capacity_family "
+        "--write-table`; NEVER HAND-EDITED. table[family][world] = served quads (a, b, c, d) in index "
+        "order, null where the end check refused. A changed source in provenance.source_blob makes the "
+        "table stale (readout refuses the family); the equality red rebuilds it byte for byte "
+        "(contract g10-capacity-family-contract-DRAFT-2026-12-06.md, amendment 2; A+B Dec 6 01:39Z).",
+        "provenance": {
+            "source_blob": {rel: pg.blob_sha(rel) for rel in pg.CAP_SOURCES},
+            "encoder_keys_digest": {f: {w: digest(f, w) for w in worlds} for f in FAMILIES},
+            "text_features_probe": probe,
+            "refused": {f: {w: len(layout(f, w)["refused"]) for w in worlds} for f in FAMILIES},
+            "proof_seed": PROOF_SEED,
+            "k": k_bound(),
+        },
+        "table": {f: {w: layout(f, w)["problems"] for w in worlds} for f in FAMILIES},
+    }
+    return json.dumps(doc, indent=1, sort_keys=True) + "\n"
+
+
+def _table_file():
+    from pathlib import Path
+
+    return Path(pg.__file__).resolve().parents[1] / TABLE_PATH
+
+
+def write_table():
+    _table_file().write_text(render_table(), encoding="ascii", newline="\n")
+
+
+def check_table():
+    """The equality red: every committed world rebuilt and compared byte for byte with the committed file."""
+    return _table_file().read_text(encoding="ascii") == render_table()
+
+
+def table_content_digest(family):
+    """G2's golden content digest of the TABLE itself: the served index list and quads of every committed
+    world, and the refused counts."""
+    doc = json.loads(_table_file().read_text(encoding="ascii"))
+    qs_by_world = doc["table"][family]
+    rows = {w: [q for q in qs if q] for w, qs in qs_by_world.items()}
+    index = {w: [10 * p for p, q in enumerate(qs) if q] for w, qs in qs_by_world.items()}
+    refused = doc["provenance"]["refused"][family]
+    blob = json.dumps([family, rows, index, refused], sort_keys=True)
+    return hashlib.sha256(blob.encode("ascii")).hexdigest()
+
+
+def record(family, worlds=WORLDS, seeds=SEEDS):
+    """The family's record row: set_digest over every episode of every split of every served id at `seeds`
+    (G2's J), the source blobs as their OWN field beside it, and the split disclosure (G2's C)."""
+    from snn_data_lake.instruments import problem_generator as ipg
+
+    pids = [pid for w in worlds for pid in all_ids(family, w)]
+    return {
+        "family": family,
+        "worlds": list(worlds),
+        "seeds": list(seeds),
+        "set_digest": ipg.set_digest(pids, seeds),
+        "table_content_digest": table_content_digest(family),
+        "source_blob": {rel: pg.blob_sha(rel) for rel in (*pg.CAP_SOURCES, TABLE_PATH)},
+        "splits": "teach, validation and future at the existing offsets, four passes each; future REPEATS "
+        "the same four items in another order (not generalisation)",
+    }
+
+
+def check_b1(pid):
+    """G2's B1 on one capacity id's texts: distinct buckets at or above 8, at most six words, ranks by position,
+    exact fillers, every text's firewall kind `reject` (delayed_cue.check_b1)."""
+    from snn_data_lake.instruments import delayed_cue as dc
+
+    its = pg.items(pid)
+    words = sorted({w for it in its for w in it[:2]})
+    b1 = dc.check_b1(words, [pg.text(it) for it in its])
+    return {"ok": b1["ok"] and len(words) <= 6, "words": len(words), "b1": b1["conditions"]}
+
+
+def self_check(worlds=WORLDS):
     """Per world and family: served, refused (by reason) and end-refused counts; every served id's proof and
     witness re-read against every other served id; the draw and text rules. Printed, never typed."""
     learner = incumbent()
@@ -381,10 +422,19 @@ def self_check(worlds=(0, 1)):
             )
             dist = distribution(family, world)
             print(f"  code bands {BANDS}: served {dist['served']}, refused {dist['refused']}")
+    assert check_table(), (
+        "the committed capacity table is stale or hand-edited: regenerate by dated commit"
+    )
+    for family in FAMILIES:
+        for world in worlds:
+            assert all(check_b1(pid)["ok"] for pid in all_ids(family, world)), (family, world)
+    print("  committed table equals the rebuild byte for byte; B1 holds on every served id")
     print(
         "capacity_family self-check OK (construction only; out of the registered set; no learner taught)"
     )
 
 
 if __name__ == "__main__":
-    self_check()
+    import sys
+
+    write_table() if sys.argv[1:] == ["--write-table"] else self_check()

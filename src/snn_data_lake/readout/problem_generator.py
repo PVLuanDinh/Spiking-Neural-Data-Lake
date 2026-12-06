@@ -27,8 +27,12 @@ holds a registered problem, or another world, family or version (`same_home`).
 Deterministic; ASCII-only prints; builds no Brain, touches no lake.
 """
 
+import functools
+import hashlib
+import json
 import random
 import re
+from pathlib import Path
 
 from snn_data_lake.readout import inseparable_problem as im
 
@@ -69,7 +73,9 @@ FAMILIES = {
 # code is shared by two problems. It rides no conveyor and is not in `FAMILIES`.
 ALL_NEW, NEW_WORDS = "new4", 4
 MAX_WORLD, MAX_INDEX = 999, 999
-_ID = re.compile(r"gen\.(sep3|sep4|sep34|sep43|new4)\.v1\.w(0|[1-9]\d{0,2})\.i(0|[1-9]\d{0,2})")
+_ID = re.compile(
+    r"gen\.(sep3|sep4|sep34|sep43|new4|cap4r|cap4)\.v1\.w(0|[1-9]\d{0,2})\.i(0|[1-9]\d{0,2})"
+)
 
 # First fit over this fixed sorted list: the first word landing in each bucket is that bucket's word.
 WORDS = tuple(
@@ -108,6 +114,8 @@ def parse(pid):
     generation, slot = divmod(index, 10)
     if slot not in (TRAIN, *KEEP, *REDRAW, EXAM):
         raise Refused(f"{pid}: slot {slot} is not defined")
+    if family in CAPACITY and slot != TRAIN:
+        raise Refused(f"{pid}: the capacity family has TRAIN problems only (slot 0)")
     return family, world, generation, slot
 
 
@@ -125,6 +133,9 @@ def track(world):
 def draw(pid):
     """The problem's codes as track positions: (the labelled pair, the context positions)."""
     family, _, g, slot = parse(pid)
+    if family in CAPACITY:  # buckets, not track positions: the capacity family has no track
+        quad = cap_quad(pid)
+        return quad[:2], quad[2:]
     if g >= generations(family):
         raise Refused(f"{pid}: generation {g} is past the family's {generations(family)}")
     if family == ALL_NEW:
@@ -157,6 +168,8 @@ def generations(family):
     """How many generations the family holds: the last one's EXAM block still lies inside the world."""
     if family == ALL_NEW:
         return N_CODES // NEW_WORDS
+    if family in CAPACITY:
+        return max(len(problems) for problems in cap_table()[family].values())
     prefix = FAMILIES[family][0][0] - BLOCK
     return (N_CODES - prefix) // BLOCK - (2 + ZONE)
 
@@ -188,6 +201,8 @@ def all_ids(family, world):
 
 def items(pid):
     """The problem's items: (labelled word, context word, label bit), labelled word first in the text."""
+    if parse(pid)[0] in CAPACITY:
+        return cap_items(cap_quad(pid))
     order, vocab = track(parse(pid)[1]), vocabulary()
     labelled, context = draw(pid)
     return tuple((vocab[order[p]], vocab[order[c]], p % 2) for p in labelled for c in context)
@@ -203,6 +218,8 @@ def label(item):
 
 def buckets(pid):
     """Every bucket the problem's texts touch."""
+    if parse(pid)[0] in CAPACITY:
+        return frozenset(cap_quad(pid))
     order = track(parse(pid)[1])
     labelled, context = draw(pid)
     return frozenset(order[p] for p in labelled + context)
@@ -233,6 +250,10 @@ def scoreable(pid):
     """Refuse a testbed-only family: it is never sat under the sealed scorer, so it can carry no reading."""
     if testbed_only(pid):
         raise Refused(f"{pid}: {ALL_NEW} is testbed-only and is never scored")
+    if is_generated(pid) and parse(pid)[0] in CAPACITY and not CAP_IN_SET:
+        raise Refused(
+            f"{pid}: the capacity family is outside the registered set until G2's dated line"
+        )
 
 
 def same_home(history, pid):
@@ -250,8 +271,119 @@ def interference(pids):
     """How many buckets are a context word in one listed problem and a labelled word in another."""
     as_label, as_context = set(), set()
     for pid in pids:
-        order = track(parse(pid)[1])
         labelled, context = draw(pid)
-        as_label |= {order[p] for p in labelled}
-        as_context |= {order[c] for c in context}
+        if parse(pid)[0] not in CAPACITY:
+            order = track(parse(pid)[1])
+            labelled, context = [order[p] for p in labelled], [order[c] for c in context]
+        as_label |= set(labelled)
+        as_context |= set(context)
     return len(as_label & as_context)
+
+
+# ---- the capacity family (`cap4r`, `cap4`; contract g10-capacity-family-contract-DRAFT-2026-12-06.md, r3 +
+# dated amendments 1-2; A+B Dec 6 01:39Z) --------------------------------------------------------------------
+# The draw stream, the XOR items and the id grammar live HERE (one mechanism). Which candidates are served is
+# decided in instruments/capacity_family.py by the proof and the witness (engine side may not import them) and
+# committed as GENERATED data in readout/capacity_table.json: resolve reads that table, refuses by name any world
+# or index it does not hold, never computes one, and refuses the whole family when the table is stale (a source
+# it was generated from has changed since).
+CAPACITY = ("cap4r", "cap4")
+CAP_IN_SET = False  # G2's author's dated line on PR 19 moves the family into the registered set
+_XOR = ((0, 0, 0), (0, 1, 1), (1, 0, 1), (1, 1, 0))  # (labelled index, context index, label bit)
+_PKG = Path(__file__).resolve().parents[1]
+CAP_TABLE_PATH = "readout/capacity_table.json"  # GENERATED data, never hand-edited
+CAP_SOURCES = (  # the files the table is generated from; a changed blob makes the table stale
+    "readout/problem_generator.py",
+    "instruments/capacity_family.py",
+    "growth/capacity_certificate.py",
+    "readout/interaction_learning.py",
+)
+
+
+def cap_stream_key(family, world):
+    """A STRING key, so the draw stream can never equal an integer run seed."""
+    return f"gen.{VERSION}.{family}.w{int(world)}"
+
+
+def cap_stream(key):
+    if type(key) is not str:
+        raise Refused(f"the draw stream must be string-keyed, got {type(key).__name__}")
+    return random.Random(key)
+
+
+def cap_candidates(family, world):
+    """The first-fit candidate stream: yields a quad (a, b, c, d) of buckets; send(True) commits it. cap4: four
+    fresh codes. cap4r: problem 0 four fresh codes, then 2 fresh (labelled) + 2 reused (context) codes drawn
+    from the codes in exactly one earlier problem."""
+    rng = cap_stream(cap_stream_key(family, world))
+    unused = rng.sample(range(MIN_BUCKET, N_IN), N_CODES)
+    pool, first = [], True
+    while True:
+        if first or family == "cap4":
+            if len(unused) < 4:
+                return
+            quad = tuple(rng.sample(unused, 4))
+            new = list(quad)
+        else:
+            if len(unused) < 2 or len(pool) < 2:
+                return
+            new = rng.sample(unused, 2)
+            quad = (*new, *rng.sample(sorted(pool), 2))
+        ok = yield quad
+        if ok:
+            for x in new:
+                unused.remove(x)
+            if family == "cap4r":
+                pool = sorted((set(pool) - set(quad[2:])) | set(new)) if not first else list(quad)
+            first = False
+
+
+def cap_items(quad):
+    """The XOR items of a quad as v1 items: (labelled word, context word, label bit)."""
+    vocab = vocabulary()
+    a, b, c, d = (vocab[x] for x in quad)
+    return tuple(((a, b)[i], (c, d)[j], y) for i, j, y in _XOR)
+
+
+def blob_sha(rel):
+    """git's blob sha1 of a package file, line endings normalised to LF (a checkout's CRLF moves nothing)."""
+    return _blob_sha(rel)
+
+
+@functools.cache
+def _blob_sha(rel):
+    data = (_PKG / rel).read_bytes().replace(b"\r\n", b"\n")
+    return hashlib.sha1(b"blob %d\0" % len(data) + data).hexdigest()
+
+
+@functools.cache
+def _table_json():
+    return json.loads((_PKG / CAP_TABLE_PATH).read_text(encoding="ascii"))
+
+
+def cap_table():
+    """The committed served table {family: {world: (quad or None, ...)}}; refused whole when stale."""
+    data = _table_json()
+    stale = [
+        rel for rel in CAP_SOURCES if data["provenance"]["source_blob"].get(rel) != blob_sha(rel)
+    ]
+    if stale:
+        raise Refused(
+            f"the capacity table is stale ({', '.join(stale)} changed): regenerate it by dated commit"
+        )
+    return {
+        family: {int(w): tuple(tuple(q) if q else None for q in qs) for w, qs in worlds.items()}
+        for family, worlds in data["table"].items()
+    }
+
+
+def cap_quad(pid):
+    """The served quad of a capacity id: its world and index must be in the committed table."""
+    family, world, position, _ = parse(pid)
+    worlds = cap_table()[family]
+    if world not in worlds:
+        raise Refused(f"{pid}: world {world} is not in the committed {family} table")
+    problems = worlds[world]
+    if position >= len(problems) or problems[position] is None:
+        raise Refused(f"{pid}: index {10 * position} is not a served {family} id")
+    return problems[position]
