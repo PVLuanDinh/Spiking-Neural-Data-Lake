@@ -7,8 +7,8 @@ byte-identical to the stored row (identity red); the first mismatch stops the lo
 Recording only: `posed_problem.chat_grown_deposit` and `SpikingInteractionLearner.interact` are wrapped for the run's
 duration. The wrappers call the originals unchanged and keep their records in this module (never on the learner,
 whose digests cover every attribute). Per grown-output deposit: unit, label, d as passed (after the stack's
-pre_gain), latency, eligibility e, delta, whether the sign clip changed it, out before and after; aggregated per
-(run, unit, label) and per (unit, item). Per teaching trial: units held, target, the learner's own answer. Mask
+pre_gain), latency, eligibility e, delta, the OBSERVED outcome (applied / clipped / skipped / mismatch, from out before and after), out after; aggregated per
+(run, unit, label) and per (unit, item). Per teaching trial: units held, target, the learner's own answer (the original call's own return value). Mask
 state is counted per deposit. Cause F (sign-constrained "usable") is NOT read here (it needs the run-end lift
 under a constrained LP); it is owed as its own step. NO CONSUMER (P3): its tests and the one replay.
 """
@@ -19,6 +19,20 @@ import pathlib
 import sys
 
 LOOK = "G10 selection S0 logging replay (report only)"
+OUTCOMES = ("applied", "clipped", "skipped", "mismatch")
+
+
+def classify(before, delta, after, sign):
+    """The deposit's OBSERVED outcome: applied (after - before == delta within 1e-12), clipped (after sits at
+    the sign bound 0.0 and before + delta crossed it), skipped (after == before), else mismatch. No band bound
+    exists on the replayed tree (c3c461e5)."""
+    if abs((after - before) - delta) <= 1e-12:
+        return "applied"
+    if after == 0.0 and (before + delta) * sign < 0:
+        return "clipped"
+    if after == before:
+        return "skipped"
+    return "mismatch"
 
 
 def _canon(row):
@@ -36,17 +50,16 @@ class Log:
         self.max_abs_out = 0.0
         self._stimulus = None
 
-    def deposit(self, uid, li, d, t, e, delta, clipped, out_after):
-        s = self.units.setdefault(
-            (uid, li),
-            {"n": 0, "sum_d": 0.0, "sum_e": 0.0, "sum_de": 0.0, "sum_delta": 0.0, "clipped": 0},
-        )
+    def deposit(self, uid, li, d, t, e, delta, outcome, out_after):
+        """`outcome` is OBSERVED (A+B 20:32Z): applied, clipped, skipped or mismatch (see `classify`)."""
+        base = {"n": 0, "sum_d": 0.0, "sum_e": 0.0, "sum_de": 0.0, "sum_delta": 0.0}
+        s = self.units.setdefault((uid, li), base | dict.fromkeys(OUTCOMES, 0))
         s["n"] += 1
         s["sum_d"] += d
         s["sum_e"] += e
         s["sum_de"] += d * e
         s["sum_delta"] += delta
-        s["clipped"] += clipped
+        s[outcome] += 1
         s.setdefault("latencies", {})
         s["latencies"][t] = s["latencies"].get(t, 0) + 1
         if self._stimulus is not None:
@@ -87,15 +100,17 @@ def recording(log):
     orig_deposit, orig_interact = pp.chat_grown_deposit, il.SpikingInteractionLearner.interact
 
     def interact(self, stimulus, feedback, *args, **kwargs):
-        if isinstance(feedback, str) and feedback in self.responses:
-            code = self.encode(stimulus)
+        taught = isinstance(feedback, str) and feedback in self.responses
+        if taught:
             held = 0 if self._g9_context is None else len(self._g9_context["units"])
-            log.trials.append([held, self.responses.index(feedback), self._argmax_label(code)])
             log._stimulus = stimulus if isinstance(stimulus, str) else None
         try:
-            return orig_interact(self, stimulus, feedback, *args, **kwargs)
+            given = orig_interact(self, stimulus, feedback, *args, **kwargs)
         finally:
             log._stimulus = None
+        if taught:  # the answer is the original call's own result (A+B 20:32Z (b))
+            log.trials.append([held, self.responses.index(feedback), self.responses.index(given)])
+        return given
 
     def deposit(ixn, li, code, reward):
         if ixn._g9_context is None:
@@ -118,11 +133,12 @@ def recording(log):
             dt = c["t_post_g"] - t
             e = n.a_plus * math.exp(-dt / n.tau_plus) if dt > 0 else 0.0
             delta = n.lr * float(reward) * e
-            pending.append((unit.unit_id, t, e, delta, unit.out[li] + delta))
+            pending.append((unit.unit_id, t, e, delta, unit.out[li], unit.sign))
         result = orig_deposit(ixn, li, code, reward)
         after = {u.unit_id: u.out[li] for u in pp._chat_context(ixn)[1]}
-        for uid, t, e, delta, unclipped in pending:
-            log.deposit(uid, li, float(reward), t, e, delta, after[uid] != unclipped, after[uid])
+        for uid, t, e, delta, before, sign in pending:
+            outcome = classify(before, delta, after[uid], sign)
+            log.deposit(uid, li, float(reward), t, e, delta, outcome, after[uid])
         return result
 
     pp.chat_grown_deposit, il.SpikingInteractionLearner.interact = deposit, interact
@@ -167,8 +183,10 @@ def replay_all(stored_path, out):
 
 def selfcheck():
     log = Log()
-    log.deposit(1, 0, 1.0, 3, 0.5, 0.03, False, 0.03)
-    log.deposit(1, 0, -1.0, 4, 0.25, -0.015, False, 0.015)
+    log.deposit(1, 0, 1.0, 3, 0.5, 0.03, "applied", 0.03)
+    log.deposit(1, 0, -1.0, 4, 0.25, -0.015, "applied", 0.015)
+    assert classify(0.01, -0.03, 0.0, 1) == "clipped" and classify(0.5, 0.1, 0.5, 1) == "skipped"
+    assert classify(0.5, 0.1, 0.6, 1) == "applied" and classify(0.5, 0.1, 0.7, 1) == "mismatch"
     u = log.record()["units"][0]
     assert u["n"] == 2 and abs(u["mean_term"] + u["cov_term"] - u["sum_de"]) < 1e-12
     print("g10_selection_s0 self-check OK")

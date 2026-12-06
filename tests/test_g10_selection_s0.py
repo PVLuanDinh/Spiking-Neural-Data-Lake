@@ -23,7 +23,7 @@ def _run():
 def test_the_split_adds_up_to_the_summed_product():
     log = s0.Log()
     for d, e in ((1.0, 0.5), (1.0, 0.25), (-1.0, 0.5)):
-        log.deposit(7, 1, d, 3, e, 0.06 * d * e, False, 0.1)
+        log.deposit(7, 1, d, 3, e, 0.06 * d * e, "applied", 0.1)
     u = log.record()["units"][0]
     assert abs(u["mean_term"] + u["cov_term"] - u["sum_de"]) < 1e-12
     assert abs(u["mean_term"] - (1.0 * 1.25 / 3)) < 1e-12
@@ -46,6 +46,17 @@ def test_recording_changes_nothing_and_restores_the_originals():
         sum(rec["masks"].values()) > 0 and rec["units"]
     )  # deposit calls counted; unit-deposits logged
     assert sum(u["n"] for u in rec["units"]) >= sum(rec["masks"].values())
+    assert sum(u["mismatch"] for u in rec["units"]) == 0  # every outcome observed and accounted
+    observed = sum(u["applied"] + u["clipped"] + u["skipped"] for u in rec["units"])
+    assert observed == sum(u["n"] for u in rec["units"])
+
+
+def test_classify_names_each_observed_outcome():
+    assert s0.classify(0.01, -0.03, 0.0, 1) == "clipped"
+    assert s0.classify(-0.01, 0.03, 0.0, -1) == "clipped"
+    assert s0.classify(0.5, 0.1, 0.5, 1) == "skipped"
+    assert s0.classify(0.5, 0.1, 0.6, 1) == "applied"
+    assert s0.classify(0.5, 0.1, 0.7, 1) == "mismatch"
 
 
 def test_a_changed_stored_row_trips_the_identity_red(monkeypatch):
