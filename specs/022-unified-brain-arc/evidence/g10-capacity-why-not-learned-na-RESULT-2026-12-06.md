@@ -1,4 +1,4 @@
-# G10 capacity family, why-not-learned look N-A: RESULT (2026-12-06, author's reading, awaiting A+B)
+# G10 capacity family, why-not-learned look N-A: RESULT (2026-12-06; SIGNED by A+B 07:21Z, NOT RESOLVED on all 48; folds below)
 
 **Label: "why-not-learned look N-A, arm path, not positive control B, not engine binding; cell `a`, unprotected;
 exposed seeds".** REPORT ONLY. UNCERTIFIED. Criteria r2 with the A+B folds of 06:45Z/06:46Z (PR 28 3b6a2e25).
@@ -36,11 +36,20 @@ Build PR 44 c93306a9 (`g10_why_not_learned.py` blob acac79caf1280cb8b7412cd842d2
   the 1e4 box. Under the ruled rule, nothing here can read SUPPORTED. Resolving it needs G3's `band_margin`
   (inputs and grown outputs bounded by w_max), which is the owed follow-up.
 - **What the certificate does say:** on all 48 unsolved lift runs, a separator exists in the stack-ON reachable
-  superset and passes real-route acceptance. That is LEARNING_RULE_DEFICIT on a timing lift, by the criteria's
-  label. The rule did not reach a separator that the certificate finds inside the box.
+  superset and passes real-route acceptance.
+- **Box qualifier (A, 07:21Z).** On the 40 runs with box contact, the separator touches the 1e4 box, which is
+  2,500 times w_max. There SEPARABLE shows that a separator exists where the learner could never reach, not that
+  the rule missed a reachable one. Those 40 rows read: **"SEPARABLE only with box-sized values: deficit not shown
+  until band_margin"**.
+- The 8 rows without box contact keep LEARNING_RULE_DEFICIT on a timing lift (still CAPPED; margin size not
+  read).
+- The scale (0.882) is identical on every row, so the psp side sets it and normalising does not absorb output
+  size. That is one more reason band_margin is needed before any margin claim.
 
 **The learner's own run-end margins** (minimum over the four items, from the baseline rows; reported beside the
-line, not folded into it):
+line, not folded into it). Per-run values are in g10-capacity-why-not-learned-na/learner-run-end-margins.jsonl,
+taken from the signed baseline rows (g10-capacity-latency-why-look-a1, run-end drives). A and B could not find
+them in na-rows.
 
 | group | minimum margin |
 |---|---|
@@ -57,6 +66,19 @@ line, not folded into it):
   record output weights and are not covered.
 - This is the "grown output weights have no magnitude bound on the learner (`clip_to_sign` only)" finding, now
   measured: the grown outputs sit 3x to 18x above w_max. Per A's note, it is a candidate line for Luan, via A+B.
+
+## B's cascade-digest finding (07:21Z): checked against the rows
+
+B read `cascade_digest` as the same value (3a0e4420...) on all 51 rows. The committed rows do not show that:
+- `cascade_before` and `cascade_after` take 51 distinct values over the 51 rows;
+- each equals the certificate's own `reader_config.cascade_digest` (51 of 51);
+- the first pickle's beakers hold non-zero, run-specific levels (e.g. 0.174, 0.178, 0.177 on 9920 run 0;
+  0.476, 0.412, 0.359 on run 1).
+
+The value common to all 51 rows is `reader_config.stack_fingerprint` (c77384cf...). That is the stack's build
+constants (class, floors, w_max, levels), identical by construction. 3a0e4420 is the cascade digest of the first
+row only (9920, gen.cap4r.v1.w0.i0). The cascades did move per run, and the digest covers the beaker state. Sent
+to the coordinator for B and G3 to confirm.
 
 ## Not read
 
