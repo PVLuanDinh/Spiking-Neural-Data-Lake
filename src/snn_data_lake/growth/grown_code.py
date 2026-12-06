@@ -533,8 +533,30 @@ class GrownReturnPort:
             )
         return by_id
 
-    def context(self, units, start, *, neutered=False):
-        """Relative arrivals feed the SAME grown-code PSP/latency functions."""
+    def _delivered_rows(self, delivered):
+        """G10 alpha route (DESIGN g10-composition-alpha-route-DESIGN-1206.md r1 section 1): each
+        delivered (source, offset) names a source this port knows and a positive int offset RELATIVE
+        to the event start. Returns [(row index, offset)] for every row of a delivered source."""
+        _return_need(
+            type(delivered) in (list, tuple)
+            and all(
+                type(d) in (list, tuple)
+                and len(d) == 2
+                and d[0] in self.factory["sources"]
+                and type(d[1]) is int
+                and d[1] >= 1
+                for d in delivered
+            )
+            and len({d[0] for d in delivered}) == len(delivered),
+            "delivered packets: known distinct sources at positive int relative offsets",
+        )
+        offset = {d[0]: d[1] for d in delivered}
+        return [(k, offset[r["source"]]) for k, r in enumerate(self.rows) if r["source"] in offset]
+
+    def context(self, units, start, *, neutered=False, delivered=()):
+        """Relative arrivals feed the SAME grown-code PSP/latency functions. `delivered` (alpha
+        route): buffered packets of this event, added at their relative offset exactly (never as
+        start + offset, which rounds at large clocks), whatever `neutered` says about the queue."""
         by_id = self.validate_population(units)
         _return_need(
             type(start) is float and math.isfinite(start) and start >= self.clock,
@@ -546,6 +568,10 @@ class GrownReturnPort:
                 row = self.rows[row_index]
                 if by_id[row["target"]].active:
                     result[row["target"]].append((arrival - start, self.weights[row_index]))
+        for row_index, offset in self._delivered_rows(delivered):
+            row = self.rows[row_index]
+            if by_id[row["target"]].active:
+                result[row["target"]].append((float(offset), self.weights[row_index]))
         return result
 
     def apply(
@@ -561,8 +587,21 @@ class GrownReturnPort:
         learn,
         eligible,
         neutered=False,
+        delivered=(),
+        per_event=False,
+        unit_credit=None,
     ):
         """Called ONLY by the actual owner after one common R2 row admission.
+
+        `per_event` (eligibility row r1, A+B 2026-12-06 21:42Z): True when the owning actor's bind
+        factory carries `"trace": "per_event"`; False = the pre-marker rule, byte-equal.
+        `unit_credit` (alpha row (b) r1, A+B 2026-12-06 22:15Z; None = the read-RPE rule on every row):
+        {"rows": keyed row indices, "units": {unit_id: (should, peak, t_peak, theta)}, "m": margin,
+        "band": w_max or None}. On those rows the third factor is the TARGET UNIT's own error, never
+        `reward`: depress (-1) when it fired (peak > theta - m) and should not, on this event's causal
+        eligibility (or, with no crossing, the pre trace at t_peak); potentiate (+1) when it should
+        fire and peak < theta + m, on the pre trace at t_peak = start + the earliest peak-drive step;
+        no change when correct. A row with no pre in this event has e = 0. Requires `per_event`.
 
         packet comes from the real readout's selected neuron post_spike. Target
         post times come from its real context-aware GrownUnit first crossings.
@@ -625,13 +664,25 @@ class GrownReturnPort:
         )
         try:
             rule = self.factory["rule"]
-            decay_eligibility(self.eligibility, start - self.clock, rule["tau_e"])
+            if per_event:
+                # eligibility row r1 (A+B 2026-12-06 21:42Z): one trace per event, no decay; tau_e is
+                # UNUSED here. A pairing forms only from times inside this event (Q1).
+                self.eligibility.clear()
+            else:
+                decay_eligibility(self.eligibility, start - self.clock, rule["tau_e"])
+            for k, offset in self._delivered_rows(delivered):  # alpha route: pre before this
+                self.pre[k] = start + offset  # event's post, so a later crossing pairs causally
             source, spike = packet
             for k, row in enumerate(self.rows):
                 t = target_latencies[row["target"]]
                 if t is not None and by_id[row["target"]].active:
                     self.post[k] = start + t
-                    if self.pre[k] is not None and learn and eligible[k]:
+                    if (
+                        self.pre[k] is not None
+                        and learn
+                        and eligible[k]
+                        and (not per_event or self.pre[k] >= start)
+                    ):
                         accumulate_causal(
                             self.eligibility,
                             ((k, self.post[k] - self.pre[k]),),
@@ -642,7 +693,12 @@ class GrownReturnPort:
                     arrival = spike + row["delay"]
                     self.pending.append((k, arrival))
                     self.pre[k] = arrival
-                    if self.post[k] is not None and learn and eligible[k]:
+                    if (
+                        self.post[k] is not None
+                        and learn
+                        and eligible[k]
+                        and (not per_event or self.post[k] >= start)
+                    ):
                         accumulate_anticausal(
                             self.eligibility,
                             ((k, self.post[k] - arrival),),
@@ -650,12 +706,21 @@ class GrownReturnPort:
                             rule["tau_minus"],
                         )
             if learn and not neutered:
+                credited = frozenset() if unit_credit is None else frozenset(unit_credit["rows"])
+                _return_need(not credited or per_event, "unit credit needs the per-event trace")
                 deltas = reward_deltas(self.eligibility, reward, rule["lr"])
                 for k, row in enumerate(self.rows):
                     if eligible[k] and by_id[row["target"]].active:
+                        if k in credited:
+                            self.weights[k] = self._credited(
+                                k, row, unit_credit, start, target_latencies, rule
+                            )
+                            continue
                         self.weights[k] = clip_to_sign(
                             [self.weights[k] + deltas[k]], row["sign"], row["target"]
                         )[0]
+            if per_event:  # consumed once by this event's teach; nothing survives the event
+                self.eligibility.clear()
             self.clock, self.last_event_id = end, event_id
             self._validate_state()
         except BaseException:
@@ -672,6 +737,34 @@ class GrownReturnPort:
                 self.last_event_id,
             ) = episode
             raise
+
+    def _credited(self, k, row, credit, start, target_latencies, rule):
+        """Alpha row (b): row k's new weight under its target unit's own error (see `apply`)."""
+        should, peak, t_peak, theta = credit["units"][row["target"]]
+        if should is None:  # unit-to-answer path r1: no role (B1, tie rule) -> no credit
+            return self.weights[k]
+        m, pre = credit["m"], self.pre[k]
+        t_ref = start + t_peak
+        if pre is None or pre < start or t_ref <= pre:
+            e_ref = 0.0  # no arrival in this event before the reference step: nothing pairs
+        else:
+            e_ref = rule["a_plus"] * math.exp(-(t_ref - pre) / rule["tau_plus"])
+        if should and peak < theta + m:
+            err, e = 1.0, e_ref
+        elif not should and peak > theta - m:
+            err = -1.0
+            e = self.eligibility[k] if target_latencies[row["target"]] is not None else e_ref
+        else:
+            return self.weights[k]
+        prior = self.weights[k]
+        band = credit["band"]
+        return clip_to_sign(
+            [prior + rule["lr"] * err * e],
+            row["sign"],
+            row["target"],
+            band=band,
+            prior=None if band is None else [prior],
+        )[0]
 
     def _validate_state(self):
         n = len(self.rows)

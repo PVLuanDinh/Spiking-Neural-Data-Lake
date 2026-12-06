@@ -614,3 +614,20 @@ Reds added to R-RETIRE-FROZEN's set:
   strong): "only the read step's values moved" holds for the read step. H ALSO changes later teaching
   outcomes, by removing the spike records a pre-H judged read left behind; on the port fixture this
   moves weights 6-7 at teach3 by about 2.5e-16 (eligibility 6-7 by about 4e-15) and no answer.
+
+### Owed line (dated 2026-12-06, reviewer B via relay 20:20Z): shared return weights vs solved actors' held reads
+
+- FACT at 750a04c1: no solved actor's held read passes through a return row. `PosedActor.read_held` calls
+  `port.reset_context()` and then reads one `read_v 2` event, which also clears pending/pre/post
+  (`_effect`); return weights enter a read only through queued arrivals (`GrownReturnPort.context`), so a
+  held read's drive has no return term. Every other `op: read` path (growth_loop.py ~1420, ~1871;
+  brain.py ~7309) is also `read_v 2`. Arrivals act only on TEACH events after the first in an episode.
+- Partial protection that exists today: `_pose` masks out return rows whose TARGET is in the population's
+  freeze set (`population.frozen`), so a solved problem's frozen units' return rows are not trained.
+  Rows onto unfrozen units are trained by any actor's teaching (`ReturnLearned` is shared, sources are bare
+  label strings).
+- OWED before any multi-event held read (any held read that carries arrivals, e.g. a rung C cross-event
+  design): return weights need a freeze for solved actors (every row a solved actor's held read could pass
+  through) or problem-keyed rows, by its own design + red, A+B confirm.
+
+- LABEL (2026-12-06, eligibility row r1): pre-fix (stale return trace). This reading used return-row learning under the old port rule (no decay between abutting events). It stands as a reading of the code as it was, until re-read on the fixed port.

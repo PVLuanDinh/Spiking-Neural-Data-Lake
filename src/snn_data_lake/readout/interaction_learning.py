@@ -484,6 +484,13 @@ class SpikingInteractionLearner:
             from snn_data_lake.readout.posed_problem import chat_grown_drives
 
             drives = [a + b for a, b in zip(drives, chat_grown_drives(self, code), strict=True)]
+        posed_out = self.__dict__.get("_g9_posed_out")  # unit-to-answer path r1 (out_v1 actor)
+        if posed_out is not None:  # set only inside that actor's own posed event, never carried
+            from snn_data_lake.readout.posed_problem import grown_drives
+
+            units, ranks, t_post_g, afferents = posed_out
+            grown = grown_drives(units, ranks, self.tau, t_post_g, afferents, len(self.responses))
+            drives = [a + b for a, b in zip(drives, grown, strict=True)]
         return max(
             range(len(drives)), key=lambda k: drives[k]
         )  # ties -> lowest index (deterministic)

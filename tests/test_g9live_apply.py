@@ -45,7 +45,9 @@ def test_a_pose_append_lands_on_a_declared_live_home_only_through_the_owner(live
         assert brain._r2_fault is None and "ii.xor" in brain._g9_actors
         value = {"op": "bind", "problem_id": "ii.xor", "factory": factory}
         rows = _posed_rows()
-        assert [r["source"] for r in rows] == [posed_source(value)]
+        # DATED (2026-12-06, eligibility row r1): the live door adds the trace marker to every bind
+        marked = {**value, "factory": {**value["factory"], "trace": "per_event"}}
+        assert [r["source"] for r in rows] == [posed_source(marked)]
         assert brain._r2_prefix_digest != digest
         # CONTROL A: armed
         twin, size, seq = _factory(brain, "ii.twin"), os.path.getsize(_lake(live_x)), brain._r2_seq

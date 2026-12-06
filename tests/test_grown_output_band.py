@@ -181,8 +181,11 @@ def test_r_band_door_an_older_build_refuses_bound_on_carriers_and_reads_bound_of
         assert actor.population.out_band is True and actor.factory["out_band"] is True
         on_pop = actor.population.state()
         assert on_pop["schema"] == "g9.posed.population.v2" and on_pop["out_band"] is True
+        # DATED (2026-12-06, eligibility row r1): the trace marker is stripped so this red pins the
+        # band door alone (the trace door has its own red, R-TRACE-DOOR)
+        bare = {k: v for k, v in actor.factory.items() if k != "trace"}
         with pytest.raises(old.PosedRefused, match="factory fields"):
-            old.posed_source({"op": "bind", "problem_id": "ii.xor", "factory": actor.factory})
+            old.posed_source({"op": "bind", "problem_id": "ii.xor", "factory": bare})
         with pytest.raises(old.PosedRefused, match="complete population carrier"):
             old.GrownPopulation.from_state(on_pop)
     with _private_brain() as (brain, _):
@@ -190,7 +193,8 @@ def test_r_band_door_an_older_build_refuses_bound_on_carriers_and_reads_bound_of
         assert "out_band" not in actor.factory and actor.population.out_band is False
         off_pop = actor.population.state()
         assert off_pop["schema"] == "g9.posed.population.v1" and "out_band" not in off_pop
-        old.posed_source({"op": "bind", "problem_id": "ii.xor", "factory": actor.factory})
+        bare = {k: v for k, v in actor.factory.items() if k != "trace"}
+        old.posed_source({"op": "bind", "problem_id": "ii.xor", "factory": bare})
         assert old.GrownPopulation.from_state(off_pop).state() == off_pop
 
 
@@ -300,7 +304,8 @@ def test_r_band_population_a_shared_bound_on_population_bounds_every_actors_depo
     """Both actors bound ON: one population, schema v2 carrier, every actor's context carries the
     switch, and deposits through the firing actor's (unmasked) context stay inside the ratchet.
     (On the port the published chat mask is all off, so no chat deposit lands today; this pins the
-    bound for when one does.)"""
+    bound for when one does. Dated line, B 2026-12-06: the first chat-mask-on use of a shared
+    population re-runs this red on the real port.)"""
     import copy
 
     from test_multi_problem_port_2b import _port_brain
@@ -337,11 +342,14 @@ def test_r_band_population_a_shared_bound_on_population_bounds_every_actors_depo
 #: unit's `out=` or replaces it, keyed "module:innermost function", is BOUNDED or EXEMPT with its
 #: reason. A site in neither list reds.
 BAND_BOUNDED = {
-    "readout.posed_problem:chat_grown_deposit": "the only post-admission deposit (ratchet clip)",
+    # 2026-12-06 (unit-to-answer path piece 2): the deposit BODY moved from chat_grown_deposit into
+    # grown_out_deposit, which the chat deposit and an out_v1 actor's posed deposit both call
+    "readout.posed_problem:grown_out_deposit": "the only post-admission deposit (ratchet clip)",
 }
 BAND_EXEMPT = {
     "growth.grown_code:apply_unit_row": "journal op 'out' replays RECORDED values (2.4)",
     "readout.posed_problem:units_from_rows": "restore loads RECORDED values (2.4)",
+    "readout.posed_problem:restore": "out_v1 restore loads RECORDED out_table (2.4)",
     "growth.batch_reconciler:reconcile_batches": "rebuilds units from RECORDED birth rows",
     "growth.column_batch:as_column": "Dale sign at column build (birth; out all zero)",
     "growth.grower:admit_percept": "percept unit construction at birth (out empty)",
@@ -518,10 +526,11 @@ def _older_certificate(sha="d07ff07b"):
     return mod
 
 
+# [held] and [bias20] RETIRED 2026-12-06 (design 9.4): their purpose was byte identity with the
+# pre-band build d07ff07b, which reads a neuron-mask hold with the cascade b free; row (ii)
+# (4c23eca5) changes held reads after it on purpose, so that identity is not defined there.
 FIXTURES = {
     "witness": {"held": False},
-    "held": {},
-    "bias20": {"bias": 20.0},
     "stack_off": {"stack": False},
 }
 
@@ -547,49 +556,44 @@ def test_r_bm_off_identical_flag_off_equals_the_build_before_and_flag_on_moves_n
     assert blob(on) == blob(off)
 
 
-def test_r_bm_inband_a_separator_inside_the_band_reads_positive_separable_and_usable():
-    """R-BM-INBAND: held labels, the witness separates with outputs inside [0, 4.0]: positive,
-    separable (accepted on the real route_text of a detached copy), usable, no label."""
-    from snn_data_lake.growth.grown_code import label_band
-
-    arm = _bm_arm()
-    d = _bm_diagnose(arm, band_margin=True)
-    bm = d.log["band_margin"]
-    assert bm["w_max"] == label_band(arm.learner) == 4.0 and bm["stack_w_max_equal"]
-    assert bm["margin"] > 0 and bm["separable"] is True and bm["usable"] is True
-    assert bm["normalised"] == bm["margin"] / (bm["w_max"] * bm["scale"])
-    assert bm["over_band_current"] == bm["over_band_fixed"] == 0 and not bm["box_contact_c"]
-    assert "label" not in bm and bm["note"] == cc.BAND_MARGIN_NOTE
+def test_r_bm_box_contact_on_c1d_with_labels_free_is_not_binding_so_the_read_is_usable():
+    """A+B fold 1 (09:01Z): the unheld witness touches the 1e4 cone box; one re-solve at 10 x the
+    box gives the same margin within LP tolerance, so the contact is a non-binding vertex and the
+    read is usable. margin_labels_held was deleted 2026-12-06 (A+B; row (ii), 4c23eca5)."""
+    bm = _bm_diagnose(_bm_arm(held=False), band_margin=True).log["band_margin"]
+    assert bm["box_contact_c"] is True and bm["box_contact_c_binding"] is False
+    assert abs(bm["box10_move"]) <= cc.READER["tol"]
+    assert bm["box10_move"] == bm["margin_box10"] - bm["margin"]
+    assert bm["usable"] is True and "label" not in bm and bm["margin"] > 0
+    assert "margin_labels_held" not in bm
 
 
-def test_r_bm_bounded_the_box_separator_needs_outputs_of_20_so_band_margin_is_negative():
-    """R-BM-BOUNDED: a fixed GREET output of 20 on unit 0 must be overcome. The capped certificate
-    reads SEPARABLE with box contact; band_margin reads a negative margin, separable False (and,
-    the fixed output firing above w_max, "not usable" by the 3.3 rule)."""
-    d = _bm_diagnose(_bm_arm(bias=20.0), band_margin=True)
-    assert d.kind == "SEPARABLE" and d.log["box_contact"] is True
-    assert d.log["margin"] == cc.READER["margin_cap"]
-    bm = d.log["band_margin"]
-    assert bm["margin"] < 0 and bm["normalised"] < 0 and bm["separable"] is False
-    assert bm["over_band_fixed"] == 1 and bm["usable"] is False
-    assert bm["label"] == "band_margin not usable: fixed outputs above w_max fire on an item"
+def test_r_bm_a_planted_binding_box_contact_reads_not_usable(monkeypatch):
+    """Planted: the cone box shrunk to 1e-2 (fixture only), so the contact BINDS: the 10 x re-solve
+    moves the margin by more than LP tolerance -> "not usable: box binding", both margins logged."""
+    monkeypatch.setitem(cc.READER, "box", 1e-2)
+    bm = _bm_diagnose(_bm_arm(held=False), band_margin=True).log["band_margin"]
+    assert bm["box_contact_c"] is True and bm["box_contact_c_binding"] is True
+    assert bm["margin_box10"] - bm["margin"] > cc.READER["tol"]
+    assert bm["usable"] is False and bm["label"] == "band_margin not usable: box binding"
 
 
-def test_r_bm_the_usability_labels_box_contact_and_over_band_learner():
-    """3.3: the unheld witness reads positive but a label cone coefficient touches the 1e4 box, so
-    "not usable"; a variable output already over the band is allowed and labelled."""
+def _two_fixed_greet(arm, value):
+    """Units 0 and 2 (unit 2 = unit 0's copy, same firing) each hold a FIXED GREET output of
+    `value`; unit 0's other outputs stay eligible. GOAL items need a GOAL output above 2 x value."""
     import dataclasses
 
-    bm = _bm_diagnose(_bm_arm(held=False), band_margin=True).log["band_margin"]
-    assert bm["box_contact_c"] is True and bm["usable"] is False
-    assert bm["label"] == "band_margin not usable: a label cone coefficient sits at the box"
-    arm = _bm_arm()
-    units = arm.segment
-    arm._install([dataclasses.replace(units[0], out=(9.0,) * 9), units[1]])
-    arm.learner._g9_neuron_mask = [False] * len(arm.learner.neurons)
-    bm = _bm_diagnose(arm, band_margin=True).log["band_margin"]
-    assert bm["over_band_current"] == 9 and bm["usable"] is True
-    assert bm["label"] == cc.BAND_OVER_LEARNER
+    learner = arm.learner
+    g = learner.responses.index("GREET")
+    u0, u1 = gc.c16_units(arm, "WITNESS", "c1d")
+    out = [0.0] * len(learner.responses)
+    out[g] = value
+    u2 = dataclasses.replace(u0, unit_id=u1.unit_id + 1, out=tuple(out))
+    arm._install([dataclasses.replace(u0, out=tuple(out)), u1, u2])
+    learner._g9_neuron_mask = [False] * len(learner.neurons)
+    learner._g9_context["out_eligible"][0][g] = False
+    learner._g9_context["out_eligible"][2] = [False] * len(learner.responses)
+    return arm
 
 
 def test_r_bm_no_band_stack_off_or_no_consolidation_reads_no_band_and_no_margin():
@@ -604,3 +608,282 @@ def test_r_bm_no_band_stack_off_or_no_consolidation_reads_no_band_and_no_margin(
     arm.learner.stack._short.floor = 0.0
     d = _bm_diagnose(arm, band_margin=True)
     assert d.log["band_margin"] == {"why": d.log["why"]} and "sign premise" in d.log["why"]
+
+
+# ---- row (ii) (A+B 2026-12-06 19:52Z): a held neuron is held AT ITS CURRENT WEIGHT ----
+
+
+def test_r_ii_basis_row_zero_is_the_current_weight_and_a_held_neuron_pins_to_it():
+    """The pin w_k = 1 x basis[k][0] + 0 x the other rows + 0 x the cone is the current weight only
+    if basis row 0 IS the current weight vector: byte-equal, every label neuron of the stacked
+    fixture. The held bounds are b_k0 = 1, every other b_kj = 0. (This fixture's basis has one row
+    per neuron, so here the old b in [0, 1] could only scale w; the zero rows are checked on the
+    bounds alone.)"""
+    learner = _bm_arm(held=False).learner
+    basis, slog = cc.stack_basis(learner)
+    assert slog.get("why") is None and slog["consolidation"] is True
+    for k, neuron in enumerate(learner.neurons):
+        assert basis[k][0].tolist() == list(neuron.w)
+        assert cc._basis_bounds(basis[k], True) == [(1.0, 1.0)] + [(0.0, 0.0)] * (len(basis[k]) - 1)
+        assert cc._basis_bounds(basis[k], False) == [(0.0, 1.0)] * len(basis[k])
+
+
+def test_r_ii_held_neuron_separator_weight_equals_its_current_weight_and_old_bounds_move_it():
+    """Stacked c1d fixture, one label neuron held at a time: the box separator's row for it equals
+    the neuron's current weights exactly. The build before row (ii) (40f83977, c held, b free)
+    moves every one of the nine through the cascade, so this red bites."""
+    old = _older_certificate("40f83977")
+    for k in range(9):
+        arm = _bm_arm(held=False)
+        learner = arm.learner
+        learner._g9_neuron_mask = [j != k for j in range(len(learner.neurons))]
+        now = _bm_diagnose(arm)
+        assert now.kind == "SEPARABLE"
+        assert now.separator.weights[k] == list(learner.neurons[k].w)
+        before = _bm_diagnose(arm, module=old)
+        assert before.kind == "SEPARABLE"
+        assert before.separator.weights[k] != list(learner.neurons[k].w)
+
+
+# ---- 9.4 re-plant (2026-12-06): labels held at a known row; hand LP over grown outputs only ----
+
+H_D = 0.1  # design 9.5: d x min p over the 8 silent GREET items clears READER's margin floor
+
+
+def _held_lead(d, *, fixed_greet=(), over=None):
+    """Fixture H(d) (design 9.4): c1d witness, stack ON, every label neuron held at row r = 1.0
+    except GREET at (1 + d) r (no cascade: one basis row). fixed_greet: per unit index, a FIXED
+    GREET output (unit 2 = a copy of unit 0 with every output fixed). over: unit 0's outputs all set
+    to this value (variable)."""
+    import dataclasses
+
+    arm = _arm()
+    learner = arm.learner
+    g = learner.responses.index("GREET")
+    u0, u1 = gc.c16_units(arm, "WITNESS", "c1d")
+    units = [u0, u1]
+    fixed = dict(fixed_greet)
+    if 2 in fixed:
+        units.append(dataclasses.replace(u0, unit_id=u1.unit_id + 1))
+    for i, v in fixed.items():
+        out = [0.0] * len(learner.responses)
+        out[g] = v
+        units[i] = dataclasses.replace(units[i], out=tuple(out))
+    if over is not None:
+        units[0] = dataclasses.replace(units[0], out=(float(over),) * len(learner.responses))
+    arm._install(units)
+    for k, neuron in enumerate(learner.neurons):
+        neuron.w = [1.0 + d if k == g else 1.0] * learner.n_in
+    assert all(cas is None for cas in learner.stack._cons._cas)
+    learner._g9_neuron_mask = [False] * len(learner.neurons)
+    for i in fixed:
+        learner._g9_context["out_eligible"][i][g] = False
+    if 2 in fixed:
+        learner._g9_context["out_eligible"][2] = [False] * len(learner.responses)
+    return arm
+
+
+def _hand_lp(arm, out_hi, margin_bounds):
+    """Independent check (design 9.4): held labels are FIXED, so the only variables are the grown
+    outputs (Dale's sign +, eligible ones in [0, out_hi], the rest at their current value) and the
+    margin. Returns the maximal margin (None if infeasible)."""
+    from scipy.optimize import linprog
+
+    from snn_data_lake.growth.grown_code import segment_psp
+    from snn_data_lake.readout.posed_problem import _chat_context
+
+    learner = arm.learner
+    ctx, units, aff = _chat_context(learner)
+    units = sorted(units, key=lambda u: u.unit_id)
+    n_lab = len(learner.responses)
+    ys = [learner.responses.index(lab) for lab in arm.labels]
+    drive = []
+    for text in arm.texts:
+        code = learner.encode(cc.text_features(text, learner.n_in))
+        p = [learner._psp(learner.t_post - r) for r in code]
+        drive.append([sum(pi * wi for pi, wi in zip(p, n.w, strict=True)) for n in learner.neurons])
+    phi = [
+        segment_psp(units, r, learner.tau, ctx["t_post_g"], afferents=aff)
+        for r in cc.item_ranks(learner, arm.texts)
+    ]
+    nv = len(units) * n_lab + 1
+    bounds = []
+    for u, unit in enumerate(units):
+        for k in range(n_lab):
+            cur = float(unit.out[k])
+            bounds.append((0.0, out_hi) if ctx["out_eligible"][u][k] else (cur, cur))
+    bounds.append(margin_bounds)
+    a_ub, b_ub = [], []
+    for x, y in enumerate(ys):
+        for k in range(n_lab):
+            if k == y:
+                continue
+            row = [0.0] * nv  # m - sum_u phi (o_uy - o_uk) <= drive_y - drive_k
+            for u in range(len(units)):
+                row[u * n_lab + y] -= phi[x][u]
+                row[u * n_lab + k] += phi[x][u]
+            row[-1] = 1.0
+            a_ub.append(row)
+            b_ub.append(drive[x][y] - drive[x][k])
+    cost = [0.0] * (nv - 1) + [-1.0]
+    res = linprog(cost, A_ub=a_ub, b_ub=b_ub, bounds=bounds, method="highs")
+    return None if res.status != 0 else float(res.x[-1])
+
+
+def _band(arm):
+    d = _bm_diagnose(arm, band_margin=True)
+    return d, d.log["band_margin"]
+
+
+def _red_inband():
+    """R-BM-INBAND (re-planted, 9.4): H(d), no fixed outputs: box SEPARABLE; the band margin is
+    positive, separable, usable, unlabelled, and equals the hand LP."""
+    from snn_data_lake.growth.grown_code import label_band
+
+    arm = _held_lead(H_D)
+    d, bm = _band(arm)
+    assert d.kind == "SEPARABLE"
+    assert bm["w_max"] == label_band(arm.learner) == 4.0 and bm["stack_w_max_equal"]
+    assert bm["margin"] > 0 and bm["separable"] is True and bm["usable"] is True
+    assert bm["normalised"] == bm["margin"] / (bm["w_max"] * bm["scale"])
+    assert bm["over_band_current"] == bm["over_band_fixed"] == 0
+    assert "label" not in bm and bm["note"] == cc.BAND_MARGIN_NOTE and bm["max_out_current"] == 0.0
+    assert abs(bm["margin"] - _hand_lp(arm, 4.0, (None, None))) <= 1e-9
+
+
+def _red_bounded():
+    """R-BM-BOUNDED (re-planted, 9.4): unit 0's GREET fixed at 20: box SEPARABLE (GOAL output up
+    to 1e4 overcomes it); band margin negative (GOAL output <= 4 cannot), equal to the hand LP;
+    the fixed output fires above w_max, so not usable."""
+    arm = _held_lead(H_D, fixed_greet=((0, 20.0),))
+    d, bm = _band(arm)
+    assert d.kind == "SEPARABLE"
+    assert abs(d.log["margin"] - _hand_lp(arm, cc.READER["box"], (0.0, 1.0))) <= 1e-9
+    assert bm["margin"] < 0 and bm["normalised"] < 0 and bm["separable"] is False
+    assert abs(bm["margin"] - _hand_lp(arm, 4.0, (None, None))) <= 1e-9
+    assert bm["over_band_fixed"] == 1 and bm["usable"] is False
+    assert bm["label"] == "band_margin not usable: fixed outputs above w_max fire on an item"
+
+
+def _red_over():
+    """R-BM-OVER (re-planted, 9.4): unit 0's outputs all 9 (variable, over the band): allowed and
+    labelled; the band margin equals R-BM-INBAND's hand LP (current values do not enter it)."""
+    arm = _held_lead(H_D, over=9.0)
+    d, bm = _band(arm)
+    assert bm["over_band_current"] == 9 and bm["max_out_current"] == 9.0
+    assert bm["usable"] is True and bm["label"] == cc.BAND_OVER_LEARNER
+    assert type(bm["max_out_reached"]) is float and bm["max_out_reached"] <= cc.READER["box"]
+    assert abs(bm["margin"] - _hand_lp(_held_lead(H_D), 4.0, (None, None))) <= 1e-9
+
+
+def _red_in_band_variant():
+    """R-BM-BOUNDED in-band variant (re-planted, 9.4): units 0 and 2 hold GREET fixed at 4.0 (in
+    band): box SEPARABLE; band margin < -1e-6, separable False, usable, equal to the hand LP."""
+    arm = _held_lead(H_D, fixed_greet=((0, 4.0), (2, 4.0)))
+    d, bm = _band(arm)
+    assert d.kind == "SEPARABLE"
+    assert bm["over_band_fixed"] == 0 and bm["max_out_current"] == 4.0
+    assert bm["margin"] < -1e-6 and bm["normalised"] < 0 and bm["separable"] is False
+    assert bm["usable"] is True
+    assert abs(bm["margin"] - _hand_lp(arm, 4.0, (None, None))) <= 1e-9
+
+
+def _red_zero():
+    """Zero-margin red (re-planted, 9.4): H(0), every label row equal: the 8 silent GREET items tie
+    every label, all-zero outputs reach 0, so the margin is exactly +0.0 (A: -0.0 reads 0.0)."""
+    import math
+
+    bm = _band(_held_lead(0.0))[1]
+    assert bm["margin"] == 0.0 and math.copysign(1.0, bm["margin"]) == 1.0
+    assert math.copysign(1.0, bm["normalised"]) == 1.0 and bm["separable"] is False
+
+
+REPLANTED = {
+    "inband": _red_inband,
+    "bounded": _red_bounded,
+    "over": _red_over,
+    "in_band_variant": _red_in_band_variant,
+    "zero": _red_zero,
+}
+
+
+@pytest.mark.parametrize("name", sorted(REPLANTED))
+def test_r_bm_replanted_red_fires_as_written(name):
+    REPLANTED[name]()
+
+
+@pytest.mark.parametrize("name", sorted(REPLANTED))
+def test_r_bm_replanted_red_fails_under_the_planted_b_free_mutant(name, monkeypatch):
+    """Design 9.4: each re-planted red must fail when a held neuron's cascade b is free again (the
+    pre-4c23eca5 meaning)."""
+    monkeypatch.setattr(cc, "_basis_bounds", lambda rows, held: [(0.0, 1.0)] * len(rows))
+    with pytest.raises(AssertionError):
+        REPLANTED[name]()
+
+
+# ---- row (ii) on a MULTI-ROW cascade (A+B 19:59Z item 3) ----
+
+
+def _multi_row_arm(held_k=None):
+    """The stacked c1d witness after six real teaching turns (`learn_turn`, the first six taught
+    items): the stack's consolidation builds 6-level cascades for the neurons those turns moved, so
+    their basis has 6 rows. held_k: that one label neuron held."""
+    arm = _bm_arm(held=False)
+    learner = arm.learner
+    for text, label in list(zip(arm.texts, arm.labels, strict=True))[:6]:
+        learner.learn_turn(text, label, feedback=label)
+    if held_k is not None:
+        learner._g9_neuron_mask = [j != held_k for j in range(len(learner.neurons))]
+    return arm
+
+
+def _multi_rows(learner):
+    basis, slog = cc.stack_basis(learner)
+    assert slog.get("why") is None
+    multi = [k for k, b in enumerate(basis) if len(b) > 1]
+    moved = [k for k in multi if (basis[k][1:] != basis[k][0]).any()]
+    return basis, multi, moved
+
+
+def test_r_ii_multi_row_basis_row_zero_is_the_current_weight_on_the_real_teaching_path():
+    """Red 1 on a real multi-row cascade: at least two neurons have 6 basis rows whose deeper rows
+    differ from row 0, and row 0 is byte-equal to the neuron's current weights on every neuron."""
+    learner = _multi_row_arm().learner
+    basis, multi, moved = _multi_rows(learner)
+    assert len(moved) >= 2 and all(len(basis[k]) == 6 for k in multi)
+    for k, neuron in enumerate(learner.neurons):
+        assert basis[k][0].tolist() == list(neuron.w)
+
+
+def _free_b0_b1(rows, held):
+    """Planted mutant: a held neuron's b_k0 AND b_k1 free in [0, 1]."""
+    if held:
+        return [(0.0, 1.0), (0.0, 1.0)] + [(0.0, 0.0)] * (len(rows) - 2)
+    return [(0.0, 1.0)] * len(rows)
+
+
+def _free_b1_only(rows, held):
+    """b_k1 free with b_k0 still pinned at 1: sum_j b_kj <= 1 forces b_k1 = 0, so nothing moves."""
+    if held:
+        return [(1.0, 1.0), (0.0, 1.0)] + [(0.0, 0.0)] * (len(rows) - 2)
+    return [(0.0, 1.0)] * len(rows)
+
+
+def test_r_ii_multi_row_held_neuron_separator_weight_equals_its_current_weight(monkeypatch):
+    """Red 2 on the multi-row cascade: each multi-row neuron held in turn, the box separator's row
+    equals its current weights exactly. Mutant (b_k0 and b_k1 free) moves every one of them. b_k1
+    free alone (b_k0 = 1) moves none: the sum <= 1 row already forces the deeper b to zero."""
+    multi = _multi_rows(_multi_row_arm().learner)[1]
+    for k in multi:
+        arm = _multi_row_arm(k)
+        d = _bm_diagnose(arm)
+        assert d.kind == "SEPARABLE" and d.separator.weights[k] == list(arm.learner.neurons[k].w)
+    monkeypatch.setattr(cc, "_basis_bounds", _free_b0_b1)
+    for k in multi:
+        arm = _multi_row_arm(k)
+        d = _bm_diagnose(arm)
+        assert d.kind == "SEPARABLE" and d.separator.weights[k] != list(arm.learner.neurons[k].w)
+    monkeypatch.setattr(cc, "_basis_bounds", _free_b1_only)
+    for k in multi:
+        arm = _multi_row_arm(k)
+        assert _bm_diagnose(arm).separator.weights[k] == list(arm.learner.neurons[k].w)

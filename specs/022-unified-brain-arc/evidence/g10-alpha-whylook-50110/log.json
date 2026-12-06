@@ -1,0 +1,4798 @@
+{
+ "S-high": {
+  "identical": true,
+  "patched": [
+   "BrainProducer"
+  ],
+  "log": [
+   {
+    "trial": 1,
+    "epoch": 1,
+    "delivered": [
+     [
+      "ii.xor:GREET",
+      2
+     ],
+     [
+      "ii.twin:GOAL",
+      2
+     ]
+    ],
+    "crossing": 3,
+    "peak_drive": 1.4119950441353528,
+    "answer": "INTEROCEPT",
+    "packet_rows": [],
+    "reward": -1.0,
+    "factor": {
+     "stim_key": "awl bee cud dip",
+     "r": -1.0,
+     "expected_before": 0.0,
+     "label_right": false,
+     "value": -1.0
+    },
+    "rows": {
+     "ii.xor:GOAL": {
+      "w_before": 0.8,
+      "w_after": 0.8,
+      "dw": 0.0,
+      "pre_before": null,
+      "post_before": null,
+      "pre_after": null,
+      "post_after": 3.0,
+      "e_carried_in": 0.0,
+      "e_added": 0.0,
+      "e_after": 0.0,
+      "e_source": [],
+      "dw_carried_term": -0.0,
+      "dw_added_term": -0.0,
+      "post_supplier": "unit40-this-event",
+      "packet_source_matches_row": false
+     },
+     "ii.twin:GOAL": {
+      "w_before": 0.8,
+      "w_after": 0.7470501858449243,
+      "dw": -0.052949814155075714,
+      "pre_before": null,
+      "post_before": null,
+      "pre_after": 2.0,
+      "post_after": 3.0,
+      "e_carried_in": 0.0,
+      "e_added": 0.8824969025845955,
+      "e_after": 0.8824969025845955,
+      "e_source": [
+       "causal-this-delivery"
+      ],
+      "dw_carried_term": -0.0,
+      "dw_added_term": -0.05294981415507573,
+      "post_supplier": "unit40-this-event",
+      "packet_source_matches_row": false
+     },
+     "ii.xor:GREET": {
+      "w_before": 0.8,
+      "w_after": 0.7470501858449243,
+      "dw": -0.052949814155075714,
+      "pre_before": null,
+      "post_before": null,
+      "pre_after": 2.0,
+      "post_after": 3.0,
+      "e_carried_in": 0.0,
+      "e_added": 0.8824969025845955,
+      "e_after": 0.8824969025845955,
+      "e_source": [
+       "causal-this-delivery"
+      ],
+      "dw_carried_term": -0.0,
+      "dw_added_term": -0.05294981415507573,
+      "post_supplier": "unit40-this-event",
+      "packet_source_matches_row": false
+     },
+     "ii.twin:GREET": {
+      "w_before": 0.8,
+      "w_after": 0.8,
+      "dw": 0.0,
+      "pre_before": null,
+      "post_before": null,
+      "pre_after": null,
+      "post_after": 3.0,
+      "e_carried_in": 0.0,
+      "e_added": 0.0,
+      "e_after": 0.0,
+      "e_source": [],
+      "dw_carried_term": -0.0,
+      "dw_added_term": -0.0,
+      "post_supplier": "unit40-this-event",
+      "packet_source_matches_row": false
+     }
+    },
+    "other_14_max_abs_dw": 0.0,
+    "clock_gap": -257.0,
+    "decay": 1.0
+   },
+   {
+    "trial": 2,
+    "epoch": 1,
+    "delivered": [
+     [
+      "ii.xor:GREET",
+      2
+     ],
+     [
+      "ii.twin:GREET",
+      2
+     ]
+    ],
+    "crossing": 3,
+    "peak_drive": 1.3652669971510685,
+    "answer": "GOAL",
+    "packet_rows": [],
+    "reward": -1.0,
+    "factor": {
+     "stim_key": "awl bee cud dip",
+     "r": -1.0,
+     "expected_before": -0.3,
+     "label_right": false,
+     "value": -1.0
+    },
+    "rows": {
+     "ii.xor:GOAL": {
+      "w_before": 0.8,
+      "w_after": 0.8,
+      "dw": 0.0,
+      "pre_before": null,
+      "post_before": 3.0,
+      "pre_after": null,
+      "post_after": 260.0,
+      "e_carried_in": 0.0,
+      "e_added": 0.0,
+      "e_after": 0.0,
+      "e_source": [],
+      "dw_carried_term": -0.0,
+      "dw_added_term": -0.0,
+      "post_supplier": "unit40-this-event",
+      "packet_source_matches_row": false
+     },
+     "ii.twin:GOAL": {
+      "w_before": 0.7470501858449243,
+      "w_after": 0.6941003716898481,
+      "dw": -0.05294981415507627,
+      "pre_before": 2.0,
+      "post_before": 3.0,
+      "pre_after": 2.0,
+      "post_after": 260.0,
+      "e_carried_in": 0.8824969025845955,
+      "e_added": 9.880984919163893e-15,
+      "e_after": 0.8824969025846053,
+      "e_source": [
+       "causal-stale-pre"
+      ],
+      "dw_carried_term": -0.05294981415507573,
+      "dw_added_term": -5.928590951498336e-16,
+      "post_supplier": "unit40-this-event",
+      "packet_source_matches_row": false
+     },
+     "ii.xor:GREET": {
+      "w_before": 0.7470501858449243,
+      "w_after": 0.6411505575347729,
+      "dw": -0.10589962831015143,
+      "pre_before": 2.0,
+      "post_before": 3.0,
+      "pre_after": 259.0,
+      "post_after": 260.0,
+      "e_carried_in": 0.8824969025845955,
+      "e_added": 0.8824969025845955,
+      "e_after": 1.764993805169191,
+      "e_source": [
+       "causal-this-delivery"
+      ],
+      "dw_carried_term": -0.05294981415507573,
+      "dw_added_term": -0.05294981415507573,
+      "post_supplier": "unit40-this-event",
+      "packet_source_matches_row": false
+     },
+     "ii.twin:GREET": {
+      "w_before": 0.8,
+      "w_after": 0.7470501858449243,
+      "dw": -0.052949814155075714,
+      "pre_before": null,
+      "post_before": 3.0,
+      "pre_after": 259.0,
+      "post_after": 260.0,
+      "e_carried_in": 0.0,
+      "e_added": 0.8824969025845955,
+      "e_after": 0.8824969025845955,
+      "e_source": [
+       "causal-this-delivery"
+      ],
+      "dw_carried_term": -0.0,
+      "dw_added_term": -0.05294981415507573,
+      "post_supplier": "unit40-this-event",
+      "packet_source_matches_row": false
+     }
+    },
+    "other_14_max_abs_dw": 0.0,
+    "clock_gap": -257.0,
+    "decay": 1.0
+   },
+   {
+    "trial": 3,
+    "epoch": 1,
+    "delivered": [
+     [
+      "ii.xor:GOAL",
+      2
+     ],
+     [
+      "ii.twin:GREET",
+      2
+     ]
+    ],
+    "crossing": 3,
+    "peak_drive": 1.3652669971510685,
+    "answer": "EXPLORE",
+    "packet_rows": [],
+    "reward": -1.0,
+    "factor": {
+     "stim_key": "awl bee cud dip",
+     "r": -1.0,
+     "expected_before": -0.51,
+     "label_right": false,
+     "value": -1.0
+    },
+    "rows": {
+     "ii.xor:GOAL": {
+      "w_before": 0.8,
+      "w_after": 0.7470501858449243,
+      "dw": -0.052949814155075714,
+      "pre_before": null,
+      "post_before": 260.0,
+      "pre_after": 516.0,
+      "post_after": 517.0,
+      "e_carried_in": 0.0,
+      "e_added": 0.8824969025845955,
+      "e_after": 0.8824969025845955,
+      "e_source": [
+       "causal-this-delivery"
+      ],
+      "dw_carried_term": -0.0,
+      "dw_added_term": -0.05294981415507573,
+      "post_supplier": "unit40-this-event",
+      "packet_source_matches_row": false
+     },
+     "ii.twin:GOAL": {
+      "w_before": 0.6941003716898481,
+      "w_after": 0.6411505575347718,
+      "dw": -0.05294981415507627,
+      "pre_before": 2.0,
+      "post_before": 260.0,
+      "pre_after": 2.0,
+      "post_after": 517.0,
+      "e_carried_in": 0.8824969025846053,
+      "e_added": 0.0,
+      "e_after": 0.8824969025846053,
+      "e_source": [],
+      "dw_carried_term": -0.05294981415507632,
+      "dw_added_term": -0.0,
+      "post_supplier": "unit40-this-event",
+      "packet_source_matches_row": false
+     },
+     "ii.xor:GREET": {
+      "w_before": 0.6411505575347729,
+      "w_after": 0.5352509292246208,
+      "dw": -0.1058996283101521,
+      "pre_before": 259.0,
+      "post_before": 260.0,
+      "pre_after": 259.0,
+      "post_after": 517.0,
+      "e_carried_in": 1.764993805169191,
+      "e_added": 9.769962616701378e-15,
+      "e_after": 1.7649938051692007,
+      "e_source": [
+       "causal-stale-pre"
+      ],
+      "dw_carried_term": -0.10589962831015146,
+      "dw_added_term": -5.861977570020826e-16,
+      "post_supplier": "unit40-this-event",
+      "packet_source_matches_row": false
+     },
+     "ii.twin:GREET": {
+      "w_before": 0.7470501858449243,
+      "w_after": 0.6411505575347729,
+      "dw": -0.10589962831015143,
+      "pre_before": 259.0,
+      "post_before": 260.0,
+      "pre_after": 516.0,
+      "post_after": 517.0,
+      "e_carried_in": 0.8824969025845955,
+      "e_added": 0.8824969025845955,
+      "e_after": 1.764993805169191,
+      "e_source": [
+       "causal-this-delivery"
+      ],
+      "dw_carried_term": -0.05294981415507573,
+      "dw_added_term": -0.05294981415507573,
+      "post_supplier": "unit40-this-event",
+      "packet_source_matches_row": false
+     }
+    },
+    "other_14_max_abs_dw": 0.0,
+    "clock_gap": -257.0,
+    "decay": 1.0
+   },
+   {
+    "trial": 4,
+    "epoch": 1,
+    "delivered": [
+     [
+      "ii.xor:GOAL",
+      2
+     ],
+     [
+      "ii.twin:GOAL",
+      2
+     ]
+    ],
+    "crossing": 3,
+    "peak_drive": 1.2250828561982146,
+    "answer": "MEMORY",
+    "packet_rows": [],
+    "reward": -1.0,
+    "factor": {
+     "stim_key": "awl bee cud dip",
+     "r": -1.0,
+     "expected_before": -0.657,
+     "label_right": false,
+     "value": -1.0
+    },
+    "rows": {
+     "ii.xor:GOAL": {
+      "w_before": 0.7470501858449243,
+      "w_after": 0.6411505575347729,
+      "dw": -0.10589962831015143,
+      "pre_before": 516.0,
+      "post_before": 517.0,
+      "pre_after": 773.0,
+      "post_after": 774.0,
+      "e_carried_in": 0.8824969025845955,
+      "e_added": 0.8824969025845955,
+      "e_after": 1.764993805169191,
+      "e_source": [
+       "causal-this-delivery"
+      ],
+      "dw_carried_term": -0.05294981415507573,
+      "dw_added_term": -0.05294981415507573,
+      "post_supplier": "unit40-this-event",
+      "packet_source_matches_row": false
+     },
+     "ii.twin:GOAL": {
+      "w_before": 0.6411505575347718,
+      "w_after": 0.5352509292246197,
+      "dw": -0.1058996283101521,
+      "pre_before": 2.0,
+      "post_before": 517.0,
+      "pre_after": 773.0,
+      "post_after": 774.0,
+      "e_carried_in": 0.8824969025846053,
+      "e_added": 0.8824969025845953,
+      "e_after": 1.7649938051692007,
+      "e_source": [
+       "causal-this-delivery"
+      ],
+      "dw_carried_term": -0.05294981415507632,
+      "dw_added_term": -0.05294981415507572,
+      "post_supplier": "unit40-this-event",
+      "packet_source_matches_row": false
+     },
+     "ii.xor:GREET": {
+      "w_before": 0.5352509292246208,
+      "w_after": 0.42935130091446877,
+      "dw": -0.10589962831015204,
+      "pre_before": 259.0,
+      "post_before": 517.0,
+      "pre_after": 259.0,
+      "post_after": 774.0,
+      "e_carried_in": 1.7649938051692007,
+      "e_added": 0.0,
+      "e_after": 1.7649938051692007,
+      "e_source": [],
+      "dw_carried_term": -0.10589962831015204,
+      "dw_added_term": -0.0,
+      "post_supplier": "unit40-this-event",
+      "packet_source_matches_row": false
+     },
+     "ii.twin:GREET": {
+      "w_before": 0.6411505575347729,
+      "w_after": 0.5352509292246208,
+      "dw": -0.1058996283101521,
+      "pre_before": 516.0,
+      "post_before": 517.0,
+      "pre_after": 516.0,
+      "post_after": 774.0,
+      "e_carried_in": 1.764993805169191,
+      "e_added": 9.769962616701378e-15,
+      "e_after": 1.7649938051692007,
+      "e_source": [
+       "causal-stale-pre"
+      ],
+      "dw_carried_term": -0.10589962831015146,
+      "dw_added_term": -5.861977570020826e-16,
+      "post_supplier": "unit40-this-event",
+      "packet_source_matches_row": false
+     }
+    },
+    "other_14_max_abs_dw": 0.0,
+    "clock_gap": -257.0,
+    "decay": 1.0
+   },
+   {
+    "trial": 5,
+    "epoch": 2,
+    "delivered": [
+     [
+      "ii.xor:GOAL",
+      2
+     ],
+     [
+      "ii.twin:GREET",
+      2
+     ]
+    ],
+    "crossing": 3,
+    "peak_drive": 1.038170668261078,
+    "answer": "GREET",
+    "packet_rows": [],
+    "reward": -0.9604,
+    "factor": {
+     "stim_key": "awl bee cud dip",
+     "r": -1.0,
+     "expected_before": -0.7599,
+     "label_right": false,
+     "value": -0.9604
+    },
+    "rows": {
+     "ii.xor:GOAL": {
+      "w_before": 0.6411505575347729,
+      "w_after": 0.4885915529911687,
+      "dw": -0.15255900454360422,
+      "pre_before": 773.0,
+      "post_before": 774.0,
+      "pre_after": 1030.0,
+      "post_after": 1031.0,
+      "e_carried_in": 1.764993805169191,
+      "e_added": 0.8824969025845957,
+      "e_after": 2.6474907077537866,
+      "e_source": [
+       "causal-this-delivery"
+      ],
+      "dw_carried_term": -0.10170600302906946,
+      "dw_added_term": -0.05085300151453474,
+      "post_supplier": "unit40-this-event",
+      "packet_source_matches_row": false
+     },
+     "ii.twin:GOAL": {
+      "w_before": 0.5352509292246197,
+      "w_after": 0.43354492619554913,
+      "dw": -0.10170600302907057,
+      "pre_before": 773.0,
+      "post_before": 774.0,
+      "pre_after": 773.0,
+      "post_after": 1031.0,
+      "e_carried_in": 1.7649938051692007,
+      "e_added": 9.769962616701378e-15,
+      "e_after": 1.7649938051692105,
+      "e_source": [
+       "causal-stale-pre"
+      ],
+      "dw_carried_term": -0.10170600302907003,
+      "dw_added_term": -5.629843258248002e-16,
+      "post_supplier": "unit40-this-event",
+      "packet_source_matches_row": false
+     },
+     "ii.xor:GREET": {
+      "w_before": 0.42935130091446877,
+      "w_after": 0.32764529788539876,
+      "dw": -0.10170600302907001,
+      "pre_before": 259.0,
+      "post_before": 774.0,
+      "pre_after": 259.0,
+      "post_after": 1031.0,
+      "e_carried_in": 1.7649938051692007,
+      "e_added": 0.0,
+      "e_after": 1.7649938051692007,
+      "e_source": [],
+      "dw_carried_term": -0.10170600302907003,
+      "dw_added_term": -0.0,
+      "post_supplier": "unit40-this-event",
+      "packet_source_matches_row": false
+     },
+     "ii.twin:GREET": {
+      "w_before": 0.5352509292246208,
+      "w_after": 0.38269192468101604,
+      "dw": -0.15255900454360477,
+      "pre_before": 516.0,
+      "post_before": 774.0,
+      "pre_after": 1030.0,
+      "post_after": 1031.0,
+      "e_carried_in": 1.7649938051692007,
+      "e_added": 0.8824969025845957,
+      "e_after": 2.6474907077537964,
+      "e_source": [
+       "causal-this-delivery"
+      ],
+      "dw_carried_term": -0.10170600302907003,
+      "dw_added_term": -0.05085300151453474,
+      "post_supplier": "unit40-this-event",
+      "packet_source_matches_row": false
+     }
+    },
+    "other_14_max_abs_dw": 0.0,
+    "clock_gap": -257.0,
+    "decay": 1.0
+   },
+   {
+    "trial": 6,
+    "epoch": 2,
+    "delivered": [
+     [
+      "ii.xor:GREET",
+      2
+     ],
+     [
+      "ii.twin:GOAL",
+      2
+     ]
+    ],
+    "crossing": null,
+    "peak_drive": 0.6717480150291106,
+    "answer": "GREET",
+    "packet_rows": [],
+    "reward": -0.6722799999999998,
+    "factor": {
+     "stim_key": "awl bee cud dip",
+     "r": -1.0,
+     "expected_before": -0.8319300000000001,
+     "label_right": false,
+     "value": -0.6722799999999998
+    },
+    "rows": {
+     "ii.xor:GOAL": {
+      "w_before": 0.4885915529911687,
+      "w_after": 0.38180024981064575,
+      "dw": -0.10679130318052293,
+      "pre_before": 1030.0,
+      "post_before": 1031.0,
+      "pre_after": 1030.0,
+      "post_after": 1031.0,
+      "e_carried_in": 2.6474907077537866,
+      "e_added": 0.0,
+      "e_after": 2.6474907077537866,
+      "e_source": [],
+      "dw_carried_term": -0.1067913031805229,
+      "dw_added_term": -0.0,
+      "post_supplier": "unit40-earlier-event",
+      "packet_source_matches_row": false
+     },
+     "ii.twin:GOAL": {
+      "w_before": 0.43354492619554913,
+      "w_after": 0.36235072407519975,
+      "dw": -0.07119420212034938,
+      "pre_before": 773.0,
+      "post_before": 1031.0,
+      "pre_after": 1287.0,
+      "post_after": 1031.0,
+      "e_carried_in": 1.7649938051692105,
+      "e_added": 0.0,
+      "e_after": 1.7649938051692105,
+      "e_source": [],
+      "dw_carried_term": -0.07119420212034938,
+      "dw_added_term": -0.0,
+      "post_supplier": "unit40-earlier-event",
+      "packet_source_matches_row": false
+     },
+     "ii.xor:GREET": {
+      "w_before": 0.32764529788539876,
+      "w_after": 0.25645109576504976,
+      "dw": -0.07119420212034899,
+      "pre_before": 259.0,
+      "post_before": 1031.0,
+      "pre_after": 1287.0,
+      "post_after": 1031.0,
+      "e_carried_in": 1.7649938051692007,
+      "e_added": 0.0,
+      "e_after": 1.7649938051692007,
+      "e_source": [],
+      "dw_carried_term": -0.07119420212034899,
+      "dw_added_term": -0.0,
+      "post_supplier": "unit40-earlier-event",
+      "packet_source_matches_row": false
+     },
+     "ii.twin:GREET": {
+      "w_before": 0.38269192468101604,
+      "w_after": 0.27590062150049277,
+      "dw": -0.10679130318052327,
+      "pre_before": 1030.0,
+      "post_before": 1031.0,
+      "pre_after": 1030.0,
+      "post_after": 1031.0,
+      "e_carried_in": 2.6474907077537964,
+      "e_added": 0.0,
+      "e_after": 2.6474907077537964,
+      "e_source": [],
+      "dw_carried_term": -0.1067913031805233,
+      "dw_added_term": -0.0,
+      "post_supplier": "unit40-earlier-event",
+      "packet_source_matches_row": false
+     }
+    },
+    "other_14_max_abs_dw": 0.0,
+    "clock_gap": -257.0,
+    "decay": 1.0
+   },
+   {
+    "trial": 7,
+    "epoch": 2,
+    "delivered": [
+     [
+      "ii.xor:GOAL",
+      2
+     ],
+     [
+      "ii.twin:GOAL",
+      2
+     ]
+    ],
+    "crossing": null,
+    "peak_drive": 0.6567109295095688,
+    "answer": "CONSCIOUS",
+    "packet_rows": [],
+    "reward": -0.47059600000000007,
+    "factor": {
+     "stim_key": "awl bee cud dip",
+     "r": -1.0,
+     "expected_before": -0.882351,
+     "label_right": false,
+     "value": -0.47059600000000007
+    },
+    "rows": {
+     "ii.xor:GOAL": {
+      "w_before": 0.38180024981064575,
+      "w_after": 0.3070463375842797,
+      "dw": -0.07475391222636607,
+      "pre_before": 1030.0,
+      "post_before": 1031.0,
+      "pre_after": 1544.0,
+      "post_after": 1031.0,
+      "e_carried_in": 2.6474907077537866,
+      "e_added": 0.0,
+      "e_after": 2.6474907077537866,
+      "e_source": [],
+      "dw_carried_term": -0.07475391222636606,
+      "dw_added_term": -0.0,
+      "post_supplier": "unit40-earlier-event",
+      "packet_source_matches_row": false
+     },
+     "ii.twin:GOAL": {
+      "w_before": 0.36235072407519975,
+      "w_after": 0.31251478259095516,
+      "dw": -0.049835941484244584,
+      "pre_before": 1287.0,
+      "post_before": 1031.0,
+      "pre_after": 1544.0,
+      "post_after": 1031.0,
+      "e_carried_in": 1.7649938051692105,
+      "e_added": 0.0,
+      "e_after": 1.7649938051692105,
+      "e_source": [],
+      "dw_carried_term": -0.04983594148424459,
+      "dw_added_term": -0.0,
+      "post_supplier": "unit40-earlier-event",
+      "packet_source_matches_row": false
+     },
+     "ii.xor:GREET": {
+      "w_before": 0.25645109576504976,
+      "w_after": 0.20661515428080546,
+      "dw": -0.049835941484244306,
+      "pre_before": 1287.0,
+      "post_before": 1031.0,
+      "pre_after": 1287.0,
+      "post_after": 1031.0,
+      "e_carried_in": 1.7649938051692007,
+      "e_added": 0.0,
+      "e_after": 1.7649938051692007,
+      "e_source": [],
+      "dw_carried_term": -0.04983594148424431,
+      "dw_added_term": -0.0,
+      "post_supplier": "unit40-earlier-event",
+      "packet_source_matches_row": false
+     },
+     "ii.twin:GREET": {
+      "w_before": 0.27590062150049277,
+      "w_after": 0.20114670927412642,
+      "dw": -0.07475391222636635,
+      "pre_before": 1030.0,
+      "post_before": 1031.0,
+      "pre_after": 1030.0,
+      "post_after": 1031.0,
+      "e_carried_in": 2.6474907077537964,
+      "e_added": 0.0,
+      "e_after": 2.6474907077537964,
+      "e_source": [],
+      "dw_carried_term": -0.07475391222636633,
+      "dw_added_term": -0.0,
+      "post_supplier": "unit40-earlier-event",
+      "packet_source_matches_row": false
+     }
+    },
+    "other_14_max_abs_dw": 0.0,
+    "clock_gap": -257.0,
+    "decay": 1.0
+   },
+   {
+    "trial": 8,
+    "epoch": 2,
+    "delivered": [
+     [
+      "ii.xor:GREET",
+      2
+     ],
+     [
+      "ii.twin:GREET",
+      2
+     ]
+    ],
+    "crossing": null,
+    "peak_drive": 0.35984858157934985,
+    "answer": "ATTENTION",
+    "packet_rows": [],
+    "reward": -0.3294172000000002,
+    "factor": {
+     "stim_key": "awl bee cud dip",
+     "r": -1.0,
+     "expected_before": -0.9176457,
+     "label_right": false,
+     "value": -0.3294172000000002
+    },
+    "rows": {
+     "ii.xor:GOAL": {
+      "w_before": 0.3070463375842797,
+      "w_after": 0.2547185990258234,
+      "dw": -0.052327738558456294,
+      "pre_before": 1544.0,
+      "post_before": 1031.0,
+      "pre_after": 1544.0,
+      "post_after": 1031.0,
+      "e_carried_in": 2.6474907077537866,
+      "e_added": 0.0,
+      "e_after": 2.6474907077537866,
+      "e_source": [],
+      "dw_carried_term": -0.05232773855845627,
+      "dw_added_term": -0.0,
+      "post_supplier": "unit40-earlier-event",
+      "packet_source_matches_row": false
+     },
+     "ii.twin:GOAL": {
+      "w_before": 0.31251478259095516,
+      "w_after": 0.27762962355198395,
+      "dw": -0.034885159038971214,
+      "pre_before": 1544.0,
+      "post_before": 1031.0,
+      "pre_after": 1544.0,
+      "post_after": 1031.0,
+      "e_carried_in": 1.7649938051692105,
+      "e_added": 0.0,
+      "e_after": 1.7649938051692105,
+      "e_source": [],
+      "dw_carried_term": -0.034885159038971235,
+      "dw_added_term": -0.0,
+      "post_supplier": "unit40-earlier-event",
+      "packet_source_matches_row": false
+     },
+     "ii.xor:GREET": {
+      "w_before": 0.20661515428080546,
+      "w_after": 0.1717299952418344,
+      "dw": -0.03488515903897105,
+      "pre_before": 1287.0,
+      "post_before": 1031.0,
+      "pre_after": 1801.0,
+      "post_after": 1031.0,
+      "e_carried_in": 1.7649938051692007,
+      "e_added": 0.0,
+      "e_after": 1.7649938051692007,
+      "e_source": [],
+      "dw_carried_term": -0.03488515903897104,
+      "dw_added_term": -0.0,
+      "post_supplier": "unit40-earlier-event",
+      "packet_source_matches_row": false
+     },
+     "ii.twin:GREET": {
+      "w_before": 0.20114670927412642,
+      "w_after": 0.14881897071566996,
+      "dw": -0.05232773855845646,
+      "pre_before": 1030.0,
+      "post_before": 1031.0,
+      "pre_after": 1801.0,
+      "post_after": 1031.0,
+      "e_carried_in": 2.6474907077537964,
+      "e_added": 0.0,
+      "e_after": 2.6474907077537964,
+      "e_source": [],
+      "dw_carried_term": -0.05232773855845647,
+      "dw_added_term": -0.0,
+      "post_supplier": "unit40-earlier-event",
+      "packet_source_matches_row": false
+     }
+    },
+    "other_14_max_abs_dw": 0.0,
+    "clock_gap": -257.0,
+    "decay": 1.0
+   },
+   {
+    "trial": 9,
+    "epoch": 3,
+    "delivered": [
+     [
+      "ii.xor:GREET",
+      2
+     ],
+     [
+      "ii.twin:GOAL",
+      2
+     ]
+    ],
+    "crossing": null,
+    "peak_drive": 0.39655847173213926,
+    "answer": "SAFETY",
+    "packet_rows": [],
+    "reward": -0.23059204000000014,
+    "factor": {
+     "stim_key": "awl bee cud dip",
+     "r": -1.0,
+     "expected_before": -0.94235199,
+     "label_right": false,
+     "value": -0.23059204000000014
+    },
+    "rows": {
+     "ii.xor:GOAL": {
+      "w_before": 0.2547185990258234,
+      "w_after": 0.218089182034904,
+      "dw": -0.0366294169909194,
+      "pre_before": 1544.0,
+      "post_before": 1031.0,
+      "pre_after": 1544.0,
+      "post_after": 1031.0,
+      "e_carried_in": 2.6474907077537866,
+      "e_added": 0.0,
+      "e_after": 2.6474907077537866,
+      "e_source": [],
+      "dw_carried_term": -0.03662941699091939,
+      "dw_added_term": -0.0,
+      "post_supplier": "unit40-earlier-event",
+      "packet_source_matches_row": false
+     },
+     "ii.twin:GOAL": {
+      "w_before": 0.27762962355198395,
+      "w_after": 0.2532100122247041,
+      "dw": -0.024419611327279878,
+      "pre_before": 1544.0,
+      "post_before": 1031.0,
+      "pre_after": 2058.0,
+      "post_after": 1031.0,
+      "e_carried_in": 1.7649938051692105,
+      "e_added": 0.0,
+      "e_after": 1.7649938051692105,
+      "e_source": [],
+      "dw_carried_term": -0.02441961132727986,
+      "dw_added_term": -0.0,
+      "post_supplier": "unit40-earlier-event",
+      "packet_source_matches_row": false
+     },
+     "ii.xor:GREET": {
+      "w_before": 0.1717299952418344,
+      "w_after": 0.1473103839145547,
+      "dw": -0.02441961132727971,
+      "pre_before": 1801.0,
+      "post_before": 1031.0,
+      "pre_after": 2058.0,
+      "post_after": 1031.0,
+      "e_carried_in": 1.7649938051692007,
+      "e_added": 0.0,
+      "e_after": 1.7649938051692007,
+      "e_source": [],
+      "dw_carried_term": -0.024419611327279725,
+      "dw_added_term": -0.0,
+      "post_supplier": "unit40-earlier-event",
+      "packet_source_matches_row": false
+     },
+     "ii.twin:GREET": {
+      "w_before": 0.14881897071566996,
+      "w_after": 0.11218955372475044,
+      "dw": -0.036629416990919525,
+      "pre_before": 1801.0,
+      "post_before": 1031.0,
+      "pre_after": 1801.0,
+      "post_after": 1031.0,
+      "e_carried_in": 2.6474907077537964,
+      "e_added": 0.0,
+      "e_after": 2.6474907077537964,
+      "e_source": [],
+      "dw_carried_term": -0.036629416990919525,
+      "dw_added_term": -0.0,
+      "post_supplier": "unit40-earlier-event",
+      "packet_source_matches_row": false
+     }
+    },
+    "other_14_max_abs_dw": 0.0,
+    "clock_gap": -257.0,
+    "decay": 1.0
+   },
+   {
+    "trial": 10,
+    "epoch": 3,
+    "delivered": [
+     [
+      "ii.xor:GOAL",
+      2
+     ],
+     [
+      "ii.twin:GREET",
+      2
+     ]
+    ],
+    "crossing": null,
+    "peak_drive": 0.29146996129745106,
+    "answer": "INTEROCEPT",
+    "packet_rows": [],
+    "reward": -0.16141442800000033,
+    "factor": {
+     "stim_key": "awl bee cud dip",
+     "r": -1.0,
+     "expected_before": -0.959646393,
+     "label_right": false,
+     "value": -0.16141442800000033
+    },
+    "rows": {
+     "ii.xor:GOAL": {
+      "w_before": 0.218089182034904,
+      "w_after": 0.19244859014126037,
+      "dw": -0.02564059189364362,
+      "pre_before": 1544.0,
+      "post_before": 1031.0,
+      "pre_after": 2315.0,
+      "post_after": 1031.0,
+      "e_carried_in": 2.6474907077537866,
+      "e_added": 0.0,
+      "e_after": 2.6474907077537866,
+      "e_source": [],
+      "dw_carried_term": -0.025640591893643608,
+      "dw_added_term": -0.0,
+      "post_supplier": "unit40-earlier-event",
+      "packet_source_matches_row": false
+     },
+     "ii.twin:GOAL": {
+      "w_before": 0.2532100122247041,
+      "w_after": 0.23611628429560816,
+      "dw": -0.017093727929095914,
+      "pre_before": 2058.0,
+      "post_before": 1031.0,
+      "pre_after": 2058.0,
+      "post_after": 1031.0,
+      "e_carried_in": 1.7649938051692105,
+      "e_added": 0.0,
+      "e_after": 1.7649938051692105,
+      "e_source": [],
+      "dw_carried_term": -0.017093727929095925,
+      "dw_added_term": -0.0,
+      "post_supplier": "unit40-earlier-event",
+      "packet_source_matches_row": false
+     },
+     "ii.xor:GREET": {
+      "w_before": 0.1473103839145547,
+      "w_after": 0.13021665598545887,
+      "dw": -0.01709372792909583,
+      "pre_before": 2058.0,
+      "post_before": 1031.0,
+      "pre_after": 2058.0,
+      "post_after": 1031.0,
+      "e_carried_in": 1.7649938051692007,
+      "e_added": 0.0,
+      "e_after": 1.7649938051692007,
+      "e_source": [],
+      "dw_carried_term": -0.01709372792909583,
+      "dw_added_term": -0.0,
+      "post_supplier": "unit40-earlier-event",
+      "packet_source_matches_row": false
+     },
+     "ii.twin:GREET": {
+      "w_before": 0.11218955372475044,
+      "w_after": 0.08654896183110673,
+      "dw": -0.025640591893643705,
+      "pre_before": 1801.0,
+      "post_before": 1031.0,
+      "pre_after": 2315.0,
+      "post_after": 1031.0,
+      "e_carried_in": 2.6474907077537964,
+      "e_added": 0.0,
+      "e_after": 2.6474907077537964,
+      "e_source": [],
+      "dw_carried_term": -0.0256405918936437,
+      "dw_added_term": -0.0,
+      "post_supplier": "unit40-earlier-event",
+      "packet_source_matches_row": false
+     }
+    },
+    "other_14_max_abs_dw": 0.0,
+    "clock_gap": -257.0,
+    "decay": 1.0
+   },
+   {
+    "trial": 11,
+    "epoch": 3,
+    "delivered": [
+     [
+      "ii.xor:GREET",
+      2
+     ],
+     [
+      "ii.twin:GREET",
+      2
+     ]
+    ],
+    "crossing": null,
+    "peak_drive": 0.19129498630995534,
+    "answer": "GREET",
+    "packet_rows": [],
+    "reward": -0.1129900996000003,
+    "factor": {
+     "stim_key": "awl bee cud dip",
+     "r": -1.0,
+     "expected_before": -0.9717524751,
+     "label_right": false,
+     "value": -0.1129900996000003
+    },
+    "rows": {
+     "ii.xor:GOAL": {
+      "w_before": 0.19244859014126037,
+      "w_after": 0.17450017581570984,
+      "dw": -0.017948414325550527,
+      "pre_before": 2315.0,
+      "post_before": 1031.0,
+      "pre_after": 2315.0,
+      "post_after": 1031.0,
+      "e_carried_in": 2.6474907077537866,
+      "e_added": 0.0,
+      "e_after": 2.6474907077537866,
+      "e_source": [],
+      "dw_carried_term": -0.017948414325550537,
+      "dw_added_term": -0.0,
+      "post_supplier": "unit40-earlier-event",
+      "packet_source_matches_row": false
+     },
+     "ii.twin:GOAL": {
+      "w_before": 0.23611628429560816,
+      "w_after": 0.224150674745241,
+      "dw": -0.011965609550367157,
+      "pre_before": 2058.0,
+      "post_before": 1031.0,
+      "pre_after": 2058.0,
+      "post_after": 1031.0,
+      "e_carried_in": 1.7649938051692105,
+      "e_added": 0.0,
+      "e_after": 1.7649938051692105,
+      "e_source": [],
+      "dw_carried_term": -0.011965609550367155,
+      "dw_added_term": -0.0,
+      "post_supplier": "unit40-earlier-event",
+      "packet_source_matches_row": false
+     },
+     "ii.xor:GREET": {
+      "w_before": 0.13021665598545887,
+      "w_after": 0.11825104643509178,
+      "dw": -0.011965609550367087,
+      "pre_before": 2058.0,
+      "post_before": 1031.0,
+      "pre_after": 2572.0,
+      "post_after": 1031.0,
+      "e_carried_in": 1.7649938051692007,
+      "e_added": 0.0,
+      "e_after": 1.7649938051692007,
+      "e_source": [],
+      "dw_carried_term": -0.011965609550367089,
+      "dw_added_term": -0.0,
+      "post_supplier": "unit40-earlier-event",
+      "packet_source_matches_row": false
+     },
+     "ii.twin:GREET": {
+      "w_before": 0.08654896183110673,
+      "w_after": 0.06860054750555614,
+      "dw": -0.017948414325550596,
+      "pre_before": 2315.0,
+      "post_before": 1031.0,
+      "pre_after": 2572.0,
+      "post_after": 1031.0,
+      "e_carried_in": 2.6474907077537964,
+      "e_added": 0.0,
+      "e_after": 2.6474907077537964,
+      "e_source": [],
+      "dw_carried_term": -0.017948414325550603,
+      "dw_added_term": -0.0,
+      "post_supplier": "unit40-earlier-event",
+      "packet_source_matches_row": false
+     }
+    },
+    "other_14_max_abs_dw": 0.0,
+    "clock_gap": -257.0,
+    "decay": 1.0
+   },
+   {
+    "trial": 12,
+    "epoch": 3,
+    "delivered": [
+     [
+      "ii.xor:GOAL",
+      2
+     ],
+     [
+      "ii.twin:GOAL",
+      2
+     ]
+    ],
+    "crossing": null,
+    "peak_drive": 0.3518081408327536,
+    "answer": "EXPLORE",
+    "packet_rows": [],
+    "reward": -0.07909306972000058,
+    "factor": {
+     "stim_key": "awl bee cud dip",
+     "r": -1.0,
+     "expected_before": -0.9802267325699999,
+     "label_right": false,
+     "value": -0.07909306972000058
+    },
+    "rows": {
+     "ii.xor:GOAL": {
+      "w_before": 0.17450017581570984,
+      "w_after": 0.1619362857878244,
+      "dw": -0.012563890027885438,
+      "pre_before": 2315.0,
+      "post_before": 1031.0,
+      "pre_after": 2829.0,
+      "post_after": 1031.0,
+      "e_carried_in": 2.6474907077537866,
+      "e_added": 0.0,
+      "e_after": 2.6474907077537866,
+      "e_source": [],
+      "dw_carried_term": -0.012563890027885435,
+      "dw_added_term": -0.0,
+      "post_supplier": "unit40-earlier-event",
+      "packet_source_matches_row": false
+     },
+     "ii.twin:GOAL": {
+      "w_before": 0.224150674745241,
+      "w_after": 0.21577474805998395,
+      "dw": -0.008375926685257051,
+      "pre_before": 2058.0,
+      "post_before": 1031.0,
+      "pre_after": 2829.0,
+      "post_after": 1031.0,
+      "e_carried_in": 1.7649938051692105,
+      "e_added": 0.0,
+      "e_after": 1.7649938051692105,
+      "e_source": [],
+      "dw_carried_term": -0.00837592668525705,
+      "dw_added_term": -0.0,
+      "post_supplier": "unit40-earlier-event",
+      "packet_source_matches_row": false
+     },
+     "ii.xor:GREET": {
+      "w_before": 0.11825104643509178,
+      "w_after": 0.10987511974983477,
+      "dw": -0.00837592668525701,
+      "pre_before": 2572.0,
+      "post_before": 1031.0,
+      "pre_after": 2572.0,
+      "post_after": 1031.0,
+      "e_carried_in": 1.7649938051692007,
+      "e_added": 0.0,
+      "e_after": 1.7649938051692007,
+      "e_source": [],
+      "dw_carried_term": -0.008375926685257003,
+      "dw_added_term": -0.0,
+      "post_supplier": "unit40-earlier-event",
+      "packet_source_matches_row": false
+     },
+     "ii.twin:GREET": {
+      "w_before": 0.06860054750555614,
+      "w_after": 0.05603665747767066,
+      "dw": -0.01256389002788548,
+      "pre_before": 2572.0,
+      "post_before": 1031.0,
+      "pre_after": 2572.0,
+      "post_after": 1031.0,
+      "e_carried_in": 2.6474907077537964,
+      "e_added": 0.0,
+      "e_after": 2.6474907077537964,
+      "e_source": [],
+      "dw_carried_term": -0.012563890027885482,
+      "dw_added_term": -0.0,
+      "post_supplier": "unit40-earlier-event",
+      "packet_source_matches_row": false
+     }
+    },
+    "other_14_max_abs_dw": 0.0,
+    "clock_gap": -257.0,
+    "decay": 1.0
+   },
+   {
+    "trial": 13,
+    "epoch": 4,
+    "delivered": [
+     [
+      "ii.xor:GREET",
+      2
+     ],
+     [
+      "ii.twin:GREET",
+      2
+     ]
+    ],
+    "crossing": null,
+    "peak_drive": 0.14641662950557896,
+    "answer": "INTEROCEPT",
+    "packet_rows": [],
+    "reward": -0.055365148804000404,
+    "factor": {
+     "stim_key": "awl bee cud dip",
+     "r": -1.0,
+     "expected_before": -0.9861587127989999,
+     "label_right": false,
+     "value": -0.055365148804000404
+    },
+    "rows": {
+     "ii.xor:GOAL": {
+      "w_before": 0.1619362857878244,
+      "w_after": 0.1531415627683046,
+      "dw": -0.008794723019519807,
+      "pre_before": 2829.0,
+      "post_before": 1031.0,
+      "pre_after": 2829.0,
+      "post_after": 1031.0,
+      "e_carried_in": 2.6474907077537866,
+      "e_added": 0.0,
+      "e_after": 2.6474907077537866,
+      "e_source": [],
+      "dw_carried_term": -0.008794723019519803,
+      "dw_added_term": -0.0,
+      "post_supplier": "unit40-earlier-event",
+      "packet_source_matches_row": false
+     },
+     "ii.twin:GOAL": {
+      "w_before": 0.21577474805998395,
+      "w_after": 0.20991159938030401,
+      "dw": -0.005863148679679936,
+      "pre_before": 2829.0,
+      "post_before": 1031.0,
+      "pre_after": 2829.0,
+      "post_after": 1031.0,
+      "e_carried_in": 1.7649938051692105,
+      "e_added": 0.0,
+      "e_after": 1.7649938051692105,
+      "e_source": [],
+      "dw_carried_term": -0.005863148679679933,
+      "dw_added_term": -0.0,
+      "post_supplier": "unit40-earlier-event",
+      "packet_source_matches_row": false
+     },
+     "ii.xor:GREET": {
+      "w_before": 0.10987511974983477,
+      "w_after": 0.10401197107015486,
+      "dw": -0.005863148679679908,
+      "pre_before": 2572.0,
+      "post_before": 1031.0,
+      "pre_after": 3086.0,
+      "post_after": 1031.0,
+      "e_carried_in": 1.7649938051692007,
+      "e_added": 0.0,
+      "e_after": 1.7649938051692007,
+      "e_source": [],
+      "dw_carried_term": -0.005863148679679901,
+      "dw_added_term": -0.0,
+      "post_supplier": "unit40-earlier-event",
+      "packet_source_matches_row": false
+     },
+     "ii.twin:GREET": {
+      "w_before": 0.05603665747767066,
+      "w_after": 0.04724193445815082,
+      "dw": -0.008794723019519834,
+      "pre_before": 2572.0,
+      "post_before": 1031.0,
+      "pre_after": 3086.0,
+      "post_after": 1031.0,
+      "e_carried_in": 2.6474907077537964,
+      "e_added": 0.0,
+      "e_after": 2.6474907077537964,
+      "e_source": [],
+      "dw_carried_term": -0.008794723019519836,
+      "dw_added_term": -0.0,
+      "post_supplier": "unit40-earlier-event",
+      "packet_source_matches_row": false
+     }
+    },
+    "other_14_max_abs_dw": 0.0,
+    "clock_gap": -257.0,
+    "decay": 1.0
+   },
+   {
+    "trial": 14,
+    "epoch": 4,
+    "delivered": [
+     [
+      "ii.xor:GOAL",
+      2
+     ],
+     [
+      "ii.twin:GOAL",
+      2
+     ]
+    ],
+    "crossing": null,
+    "peak_drive": 0.32039329106969,
+    "answer": "EXPLORE",
+    "packet_rows": [],
+    "reward": -0.038755604162800474,
+    "factor": {
+     "stim_key": "awl bee cud dip",
+     "r": -1.0,
+     "expected_before": -0.9903110989592999,
+     "label_right": false,
+     "value": -0.038755604162800474
+    },
+    "rows": {
+     "ii.xor:GOAL": {
+      "w_before": 0.1531415627683046,
+      "w_after": 0.1469852566546407,
+      "dw": -0.006156306113663884,
+      "pre_before": 2829.0,
+      "post_before": 1031.0,
+      "pre_after": 3343.0,
+      "post_after": 1031.0,
+      "e_carried_in": 2.6474907077537866,
+      "e_added": 0.0,
+      "e_after": 2.6474907077537866,
+      "e_source": [],
+      "dw_carried_term": -0.006156306113663893,
+      "dw_added_term": -0.0,
+      "post_supplier": "unit40-earlier-event",
+      "packet_source_matches_row": false
+     },
+     "ii.twin:GOAL": {
+      "w_before": 0.20991159938030401,
+      "w_after": 0.20580739530452805,
+      "dw": -0.004104204075775969,
+      "pre_before": 2829.0,
+      "post_before": 1031.0,
+      "pre_after": 3343.0,
+      "post_after": 1031.0,
+      "e_carried_in": 1.7649938051692105,
+      "e_added": 0.0,
+      "e_after": 1.7649938051692105,
+      "e_source": [],
+      "dw_carried_term": -0.004104204075775973,
+      "dw_added_term": -0.0,
+      "post_supplier": "unit40-earlier-event",
+      "packet_source_matches_row": false
+     },
+     "ii.xor:GREET": {
+      "w_before": 0.10401197107015486,
+      "w_after": 0.09990776699437891,
+      "dw": -0.004104204075775955,
+      "pre_before": 3086.0,
+      "post_before": 1031.0,
+      "pre_after": 3086.0,
+      "post_after": 1031.0,
+      "e_carried_in": 1.7649938051692007,
+      "e_added": 0.0,
+      "e_after": 1.7649938051692007,
+      "e_source": [],
+      "dw_carried_term": -0.004104204075775951,
+      "dw_added_term": -0.0,
+      "post_supplier": "unit40-earlier-event",
+      "packet_source_matches_row": false
+     },
+     "ii.twin:GREET": {
+      "w_before": 0.04724193445815082,
+      "w_after": 0.04108562834448691,
+      "dw": -0.006156306113663912,
+      "pre_before": 3086.0,
+      "post_before": 1031.0,
+      "pre_after": 3086.0,
+      "post_after": 1031.0,
+      "e_carried_in": 2.6474907077537964,
+      "e_added": 0.0,
+      "e_after": 2.6474907077537964,
+      "e_source": [],
+      "dw_carried_term": -0.006156306113663915,
+      "dw_added_term": -0.0,
+      "post_supplier": "unit40-earlier-event",
+      "packet_source_matches_row": false
+     }
+    },
+    "other_14_max_abs_dw": 0.0,
+    "clock_gap": -257.0,
+    "decay": 1.0
+   },
+   {
+    "trial": 15,
+    "epoch": 4,
+    "delivered": [
+     [
+      "ii.xor:GREET",
+      2
+     ],
+     [
+      "ii.twin:GOAL",
+      2
+     ]
+    ],
+    "crossing": null,
+    "peak_drive": 0.2697926838019323,
+    "answer": "GREET",
+    "packet_rows": [],
+    "reward": -0.027128922913960032,
+    "factor": {
+     "stim_key": "awl bee cud dip",
+     "r": -1.0,
+     "expected_before": -0.99321776927151,
+     "label_right": false,
+     "value": -0.027128922913960032
+    },
+    "rows": {
+     "ii.xor:GOAL": {
+      "w_before": 0.1469852566546407,
+      "w_after": 0.14267584237507602,
+      "dw": -0.004309414279564688,
+      "pre_before": 3343.0,
+      "post_before": 1031.0,
+      "pre_after": 3343.0,
+      "post_after": 1031.0,
+      "e_carried_in": 2.6474907077537866,
+      "e_added": 0.0,
+      "e_after": 2.6474907077537866,
+      "e_source": [],
+      "dw_carried_term": -0.004309414279564678,
+      "dw_added_term": -0.0,
+      "post_supplier": "unit40-earlier-event",
+      "packet_source_matches_row": false
+     },
+     "ii.twin:GOAL": {
+      "w_before": 0.20580739530452805,
+      "w_after": 0.2029344524514849,
+      "dw": -0.0028729428530431533,
+      "pre_before": 3343.0,
+      "post_before": 1031.0,
+      "pre_after": 3600.0,
+      "post_after": 1031.0,
+      "e_carried_in": 1.7649938051692105,
+      "e_added": 0.0,
+      "e_after": 1.7649938051692105,
+      "e_source": [],
+      "dw_carried_term": -0.00287294285304315,
+      "dw_added_term": -0.0,
+      "post_supplier": "unit40-earlier-event",
+      "packet_source_matches_row": false
+     },
+     "ii.xor:GREET": {
+      "w_before": 0.09990776699437891,
+      "w_after": 0.09703482414133577,
+      "dw": -0.0028729428530431395,
+      "pre_before": 3086.0,
+      "post_before": 1031.0,
+      "pre_after": 3600.0,
+      "post_after": 1031.0,
+      "e_carried_in": 1.7649938051692007,
+      "e_added": 0.0,
+      "e_after": 1.7649938051692007,
+      "e_source": [],
+      "dw_carried_term": -0.0028729428530431343,
+      "dw_added_term": -0.0,
+      "post_supplier": "unit40-earlier-event",
+      "packet_source_matches_row": false
+     },
+     "ii.twin:GREET": {
+      "w_before": 0.04108562834448691,
+      "w_after": 0.036776214064922215,
+      "dw": -0.004309414279564695,
+      "pre_before": 3086.0,
+      "post_before": 1031.0,
+      "pre_after": 3086.0,
+      "post_after": 1031.0,
+      "e_carried_in": 2.6474907077537964,
+      "e_added": 0.0,
+      "e_after": 2.6474907077537964,
+      "e_source": [],
+      "dw_carried_term": -0.004309414279564694,
+      "dw_added_term": -0.0,
+      "post_supplier": "unit40-earlier-event",
+      "packet_source_matches_row": false
+     }
+    },
+    "other_14_max_abs_dw": 0.0,
+    "clock_gap": -257.0,
+    "decay": 1.0
+   },
+   {
+    "trial": 16,
+    "epoch": 4,
+    "delivered": [
+     [
+      "ii.xor:GOAL",
+      2
+     ],
+     [
+      "ii.twin:GREET",
+      2
+     ]
+    ],
+    "crossing": null,
+    "peak_drive": 0.15836588397073445,
+    "answer": "GREET",
+    "packet_rows": [],
+    "reward": 1.0,
+    "factor": {
+     "stim_key": "awl bee cud dip",
+     "r": 1.0,
+     "expected_before": -0.995252438490057,
+     "label_right": true,
+     "value": 1.0
+    },
+    "rows": {
+     "ii.xor:GOAL": {
+      "w_before": 0.14267584237507602,
+      "w_after": 0.3015252848403032,
+      "dw": 0.1588494424652272,
+      "pre_before": 3343.0,
+      "post_before": 1031.0,
+      "pre_after": 3857.0,
+      "post_after": 1031.0,
+      "e_carried_in": 2.6474907077537866,
+      "e_added": 0.0,
+      "e_after": 2.6474907077537866,
+      "e_source": [],
+      "dw_carried_term": 0.1588494424652272,
+      "dw_added_term": 0.0,
+      "post_supplier": "unit40-earlier-event",
+      "packet_source_matches_row": false
+     },
+     "ii.twin:GOAL": {
+      "w_before": 0.2029344524514849,
+      "w_after": 0.30883408076163754,
+      "dw": 0.10589962831015265,
+      "pre_before": 3600.0,
+      "post_before": 1031.0,
+      "pre_after": 3600.0,
+      "post_after": 1031.0,
+      "e_carried_in": 1.7649938051692105,
+      "e_added": 0.0,
+      "e_after": 1.7649938051692105,
+      "e_source": [],
+      "dw_carried_term": 0.10589962831015262,
+      "dw_added_term": 0.0,
+      "post_supplier": "unit40-earlier-event",
+      "packet_source_matches_row": false
+     },
+     "ii.xor:GREET": {
+      "w_before": 0.09703482414133577,
+      "w_after": 0.2029344524514878,
+      "dw": 0.10589962831015204,
+      "pre_before": 3600.0,
+      "post_before": 1031.0,
+      "pre_after": 3600.0,
+      "post_after": 1031.0,
+      "e_carried_in": 1.7649938051692007,
+      "e_added": 0.0,
+      "e_after": 1.7649938051692007,
+      "e_source": [],
+      "dw_carried_term": 0.10589962831015204,
+      "dw_added_term": 0.0,
+      "post_supplier": "unit40-earlier-event",
+      "packet_source_matches_row": false
+     },
+     "ii.twin:GREET": {
+      "w_before": 0.036776214064922215,
+      "w_after": 0.19562565653015,
+      "dw": 0.15884944246522778,
+      "pre_before": 3086.0,
+      "post_before": 1031.0,
+      "pre_after": 3857.0,
+      "post_after": 1031.0,
+      "e_carried_in": 2.6474907077537964,
+      "e_added": 0.0,
+      "e_after": 2.6474907077537964,
+      "e_source": [],
+      "dw_carried_term": 0.15884944246522778,
+      "dw_added_term": 0.0,
+      "post_supplier": "unit40-earlier-event",
+      "packet_source_matches_row": false
+     }
+    },
+    "other_14_max_abs_dw": 0.0,
+    "clock_gap": -257.0,
+    "decay": 1.0
+   },
+   {
+    "trial": 17,
+    "epoch": 5,
+    "delivered": [
+     [
+      "ii.xor:GOAL",
+      2
+     ],
+     [
+      "ii.twin:GOAL",
+      2
+     ]
+    ],
+    "crossing": null,
+    "peak_drive": 0.5386402496072114,
+    "answer": "GREET",
+    "packet_rows": [],
+    "reward": -1.0,
+    "factor": {
+     "stim_key": "awl bee cud dip",
+     "r": -1.0,
+     "expected_before": -0.3966767069430399,
+     "label_right": false,
+     "value": -1.0
+    },
+    "rows": {
+     "ii.xor:GOAL": {
+      "w_before": 0.3015252848403032,
+      "w_after": 0.14267584237507602,
+      "dw": -0.1588494424652272,
+      "pre_before": 3857.0,
+      "post_before": 1031.0,
+      "pre_after": 4114.0,
+      "post_after": 1031.0,
+      "e_carried_in": 2.6474907077537866,
+      "e_added": 0.0,
+      "e_after": 2.6474907077537866,
+      "e_source": [],
+      "dw_carried_term": -0.1588494424652272,
+      "dw_added_term": -0.0,
+      "post_supplier": "unit40-earlier-event",
+      "packet_source_matches_row": false
+     },
+     "ii.twin:GOAL": {
+      "w_before": 0.30883408076163754,
+      "w_after": 0.20293445245148492,
+      "dw": -0.10589962831015262,
+      "pre_before": 3600.0,
+      "post_before": 1031.0,
+      "pre_after": 4114.0,
+      "post_after": 1031.0,
+      "e_carried_in": 1.7649938051692105,
+      "e_added": 0.0,
+      "e_after": 1.7649938051692105,
+      "e_source": [],
+      "dw_carried_term": -0.10589962831015262,
+      "dw_added_term": -0.0,
+      "post_supplier": "unit40-earlier-event",
+      "packet_source_matches_row": false
+     },
+     "ii.xor:GREET": {
+      "w_before": 0.2029344524514878,
+      "w_after": 0.09703482414133577,
+      "dw": -0.10589962831015204,
+      "pre_before": 3600.0,
+      "post_before": 1031.0,
+      "pre_after": 3600.0,
+      "post_after": 1031.0,
+      "e_carried_in": 1.7649938051692007,
+      "e_added": 0.0,
+      "e_after": 1.7649938051692007,
+      "e_source": [],
+      "dw_carried_term": -0.10589962831015204,
+      "dw_added_term": -0.0,
+      "post_supplier": "unit40-earlier-event",
+      "packet_source_matches_row": false
+     },
+     "ii.twin:GREET": {
+      "w_before": 0.19562565653015,
+      "w_after": 0.03677621406492221,
+      "dw": -0.15884944246522778,
+      "pre_before": 3857.0,
+      "post_before": 1031.0,
+      "pre_after": 3857.0,
+      "post_after": 1031.0,
+      "e_carried_in": 2.6474907077537964,
+      "e_added": 0.0,
+      "e_after": 2.6474907077537964,
+      "e_source": [],
+      "dw_carried_term": -0.15884944246522778,
+      "dw_added_term": -0.0,
+      "post_supplier": "unit40-earlier-event",
+      "packet_source_matches_row": false
+     }
+    },
+    "other_14_max_abs_dw": 0.0,
+    "clock_gap": -257.0,
+    "decay": 1.0
+   },
+   {
+    "trial": 18,
+    "epoch": 5,
+    "delivered": [
+     [
+      "ii.xor:GREET",
+      2
+     ],
+     [
+      "ii.twin:GOAL",
+      2
+     ]
+    ],
+    "crossing": null,
+    "peak_drive": 0.264721957463706,
+    "answer": "GREET",
+    "packet_rows": [],
+    "reward": 1.0,
+    "factor": {
+     "stim_key": "awl bee cud dip",
+     "r": 1.0,
+     "expected_before": -0.577673694860128,
+     "label_right": true,
+     "value": 1.0
+    },
+    "rows": {
+     "ii.xor:GOAL": {
+      "w_before": 0.14267584237507602,
+      "w_after": 0.3015252848403032,
+      "dw": 0.1588494424652272,
+      "pre_before": 4114.0,
+      "post_before": 1031.0,
+      "pre_after": 4114.0,
+      "post_after": 1031.0,
+      "e_carried_in": 2.6474907077537866,
+      "e_added": 0.0,
+      "e_after": 2.6474907077537866,
+      "e_source": [],
+      "dw_carried_term": 0.1588494424652272,
+      "dw_added_term": 0.0,
+      "post_supplier": "unit40-earlier-event",
+      "packet_source_matches_row": false
+     },
+     "ii.twin:GOAL": {
+      "w_before": 0.20293445245148492,
+      "w_after": 0.30883408076163754,
+      "dw": 0.10589962831015262,
+      "pre_before": 4114.0,
+      "post_before": 1031.0,
+      "pre_after": 4371.0,
+      "post_after": 1031.0,
+      "e_carried_in": 1.7649938051692105,
+      "e_added": 0.0,
+      "e_after": 1.7649938051692105,
+      "e_source": [],
+      "dw_carried_term": 0.10589962831015262,
+      "dw_added_term": 0.0,
+      "post_supplier": "unit40-earlier-event",
+      "packet_source_matches_row": false
+     },
+     "ii.xor:GREET": {
+      "w_before": 0.09703482414133577,
+      "w_after": 0.2029344524514878,
+      "dw": 0.10589962831015204,
+      "pre_before": 3600.0,
+      "post_before": 1031.0,
+      "pre_after": 4371.0,
+      "post_after": 1031.0,
+      "e_carried_in": 1.7649938051692007,
+      "e_added": 0.0,
+      "e_after": 1.7649938051692007,
+      "e_source": [],
+      "dw_carried_term": 0.10589962831015204,
+      "dw_added_term": 0.0,
+      "post_supplier": "unit40-earlier-event",
+      "packet_source_matches_row": false
+     },
+     "ii.twin:GREET": {
+      "w_before": 0.03677621406492221,
+      "w_after": 0.19562565653015,
+      "dw": 0.15884944246522778,
+      "pre_before": 3857.0,
+      "post_before": 1031.0,
+      "pre_after": 3857.0,
+      "post_after": 1031.0,
+      "e_carried_in": 2.6474907077537964,
+      "e_added": 0.0,
+      "e_after": 2.6474907077537964,
+      "e_source": [],
+      "dw_carried_term": 0.15884944246522778,
+      "dw_added_term": 0.0,
+      "post_supplier": "unit40-earlier-event",
+      "packet_source_matches_row": false
+     }
+    },
+    "other_14_max_abs_dw": 0.0,
+    "clock_gap": -257.0,
+    "decay": 1.0
+   },
+   {
+    "trial": 19,
+    "epoch": 5,
+    "delivered": [
+     [
+      "ii.xor:GOAL",
+      2
+     ],
+     [
+      "ii.twin:GREET",
+      2
+     ]
+    ],
+    "crossing": null,
+    "peak_drive": 0.43873416587644076,
+    "answer": "GREET",
+    "packet_rows": [],
+    "reward": 1.0,
+    "factor": {
+     "stim_key": "awl bee cud dip",
+     "r": 1.0,
+     "expected_before": -0.1043715864020896,
+     "label_right": true,
+     "value": 1.0
+    },
+    "rows": {
+     "ii.xor:GOAL": {
+      "w_before": 0.3015252848403032,
+      "w_after": 0.4603747273055304,
+      "dw": 0.1588494424652272,
+      "pre_before": 4114.0,
+      "post_before": 1031.0,
+      "pre_after": 4628.0,
+      "post_after": 1031.0,
+      "e_carried_in": 2.6474907077537866,
+      "e_added": 0.0,
+      "e_after": 2.6474907077537866,
+      "e_source": [],
+      "dw_carried_term": 0.1588494424652272,
+      "dw_added_term": 0.0,
+      "post_supplier": "unit40-earlier-event",
+      "packet_source_matches_row": false
+     },
+     "ii.twin:GOAL": {
+      "w_before": 0.30883408076163754,
+      "w_after": 0.4147337090717902,
+      "dw": 0.10589962831015265,
+      "pre_before": 4371.0,
+      "post_before": 1031.0,
+      "pre_after": 4371.0,
+      "post_after": 1031.0,
+      "e_carried_in": 1.7649938051692105,
+      "e_added": 0.0,
+      "e_after": 1.7649938051692105,
+      "e_source": [],
+      "dw_carried_term": 0.10589962831015262,
+      "dw_added_term": 0.0,
+      "post_supplier": "unit40-earlier-event",
+      "packet_source_matches_row": false
+     },
+     "ii.xor:GREET": {
+      "w_before": 0.2029344524514878,
+      "w_after": 0.3088340807616399,
+      "dw": 0.10589962831015207,
+      "pre_before": 4371.0,
+      "post_before": 1031.0,
+      "pre_after": 4371.0,
+      "post_after": 1031.0,
+      "e_carried_in": 1.7649938051692007,
+      "e_added": 0.0,
+      "e_after": 1.7649938051692007,
+      "e_source": [],
+      "dw_carried_term": 0.10589962831015204,
+      "dw_added_term": 0.0,
+      "post_supplier": "unit40-earlier-event",
+      "packet_source_matches_row": false
+     },
+     "ii.twin:GREET": {
+      "w_before": 0.19562565653015,
+      "w_after": 0.35447509899537777,
+      "dw": 0.15884944246522778,
+      "pre_before": 3857.0,
+      "post_before": 1031.0,
+      "pre_after": 4628.0,
+      "post_after": 1031.0,
+      "e_carried_in": 2.6474907077537964,
+      "e_added": 0.0,
+      "e_after": 2.6474907077537964,
+      "e_source": [],
+      "dw_carried_term": 0.15884944246522778,
+      "dw_added_term": 0.0,
+      "post_supplier": "unit40-earlier-event",
+      "packet_source_matches_row": false
+     }
+    },
+    "other_14_max_abs_dw": 0.0,
+    "clock_gap": -257.0,
+    "decay": 1.0
+   },
+   {
+    "trial": 20,
+    "epoch": 5,
+    "delivered": [
+     [
+      "ii.xor:GREET",
+      2
+     ],
+     [
+      "ii.twin:GREET",
+      2
+     ]
+    ],
+    "crossing": null,
+    "peak_drive": 0.5853682965914968,
+    "answer": "GREET",
+    "packet_rows": [],
+    "reward": 0.7730601104814626,
+    "factor": {
+     "stim_key": "awl bee cud dip",
+     "r": 1.0,
+     "expected_before": 0.22693988951853727,
+     "label_right": true,
+     "value": 0.7730601104814626
+    },
+    "rows": {
+     "ii.xor:GOAL": {
+      "w_before": 0.4603747273055304,
+      "w_after": 0.5831748948476176,
+      "dw": 0.12280016754208722,
+      "pre_before": 4628.0,
+      "post_before": 1031.0,
+      "pre_after": 4628.0,
+      "post_after": 1031.0,
+      "e_carried_in": 2.6474907077537866,
+      "e_added": 0.0,
+      "e_after": 2.6474907077537866,
+      "e_source": [],
+      "dw_carried_term": 0.12280016754208727,
+      "dw_added_term": 0.0,
+      "post_supplier": "unit40-earlier-event",
+      "packet_source_matches_row": false
+     },
+     "ii.twin:GOAL": {
+      "w_before": 0.4147337090717902,
+      "w_after": 0.49660048743318264,
+      "dw": 0.08186677836139244,
+      "pre_before": 4371.0,
+      "post_before": 1031.0,
+      "pre_after": 4371.0,
+      "post_after": 1031.0,
+      "e_carried_in": 1.7649938051692105,
+      "e_added": 0.0,
+      "e_after": 1.7649938051692105,
+      "e_source": [],
+      "dw_carried_term": 0.08186677836139242,
+      "dw_added_term": 0.0,
+      "post_supplier": "unit40-earlier-event",
+      "packet_source_matches_row": false
+     },
+     "ii.xor:GREET": {
+      "w_before": 0.3088340807616399,
+      "w_after": 0.3907008591230318,
+      "dw": 0.08186677836139195,
+      "pre_before": 4371.0,
+      "post_before": 1031.0,
+      "pre_after": 4885.0,
+      "post_after": 1031.0,
+      "e_carried_in": 1.7649938051692007,
+      "e_added": 0.0,
+      "e_after": 1.7649938051692007,
+      "e_source": [],
+      "dw_carried_term": 0.08186677836139196,
+      "dw_added_term": 0.0,
+      "post_supplier": "unit40-earlier-event",
+      "packet_source_matches_row": false
+     },
+     "ii.twin:GREET": {
+      "w_before": 0.35447509899537777,
+      "w_after": 0.4772752665374655,
+      "dw": 0.12280016754208772,
+      "pre_before": 4628.0,
+      "post_before": 1031.0,
+      "pre_after": 4885.0,
+      "post_after": 1031.0,
+      "e_carried_in": 2.6474907077537964,
+      "e_added": 0.0,
+      "e_after": 2.6474907077537964,
+      "e_source": [],
+      "dw_carried_term": 0.12280016754208772,
+      "dw_added_term": 0.0,
+      "post_supplier": "unit40-earlier-event",
+      "packet_source_matches_row": false
+     }
+    },
+    "other_14_max_abs_dw": 0.0,
+    "clock_gap": -257.0,
+    "decay": 1.0
+   },
+   {
+    "trial": 21,
+    "epoch": 6,
+    "delivered": [
+     [
+      "ii.xor:GOAL",
+      2
+     ],
+     [
+      "ii.twin:GOAL",
+      2
+     ]
+    ],
+    "crossing": null,
+    "peak_drive": 0.9528984303499037,
+    "answer": "GREET",
+    "packet_rows": [],
+    "reward": -1.0,
+    "factor": {
+     "stim_key": "awl bee cud dip",
+     "r": -1.0,
+     "expected_before": 0.4588579226629761,
+     "label_right": false,
+     "value": -1.0
+    },
+    "rows": {
+     "ii.xor:GOAL": {
+      "w_before": 0.5831748948476176,
+      "w_after": 0.42432545238239044,
+      "dw": -0.1588494424652272,
+      "pre_before": 4628.0,
+      "post_before": 1031.0,
+      "pre_after": 5142.0,
+      "post_after": 1031.0,
+      "e_carried_in": 2.6474907077537866,
+      "e_added": 0.0,
+      "e_after": 2.6474907077537866,
+      "e_source": [],
+      "dw_carried_term": -0.1588494424652272,
+      "dw_added_term": -0.0,
+      "post_supplier": "unit40-earlier-event",
+      "packet_source_matches_row": false
+     },
+     "ii.twin:GOAL": {
+      "w_before": 0.49660048743318264,
+      "w_after": 0.39070085912303,
+      "dw": -0.10589962831015265,
+      "pre_before": 4371.0,
+      "post_before": 1031.0,
+      "pre_after": 5142.0,
+      "post_after": 1031.0,
+      "e_carried_in": 1.7649938051692105,
+      "e_added": 0.0,
+      "e_after": 1.7649938051692105,
+      "e_source": [],
+      "dw_carried_term": -0.10589962831015262,
+      "dw_added_term": -0.0,
+      "post_supplier": "unit40-earlier-event",
+      "packet_source_matches_row": false
+     },
+     "ii.xor:GREET": {
+      "w_before": 0.3907008591230318,
+      "w_after": 0.2848012308128798,
+      "dw": -0.10589962831015204,
+      "pre_before": 4885.0,
+      "post_before": 1031.0,
+      "pre_after": 4885.0,
+      "post_after": 1031.0,
+      "e_carried_in": 1.7649938051692007,
+      "e_added": 0.0,
+      "e_after": 1.7649938051692007,
+      "e_source": [],
+      "dw_carried_term": -0.10589962831015204,
+      "dw_added_term": -0.0,
+      "post_supplier": "unit40-earlier-event",
+      "packet_source_matches_row": false
+     },
+     "ii.twin:GREET": {
+      "w_before": 0.4772752665374655,
+      "w_after": 0.31842582407223774,
+      "dw": -0.15884944246522775,
+      "pre_before": 4885.0,
+      "post_before": 1031.0,
+      "pre_after": 4885.0,
+      "post_after": 1031.0,
+      "e_carried_in": 2.6474907077537964,
+      "e_added": 0.0,
+      "e_after": 2.6474907077537964,
+      "e_source": [],
+      "dw_carried_term": -0.15884944246522778,
+      "dw_added_term": -0.0,
+      "post_supplier": "unit40-earlier-event",
+      "packet_source_matches_row": false
+     }
+    },
+    "other_14_max_abs_dw": 0.0,
+    "clock_gap": -257.0,
+    "decay": 1.0
+   },
+   {
+    "trial": 22,
+    "epoch": 6,
+    "delivered": [
+     [
+      "ii.xor:GREET",
+      2
+     ],
+     [
+      "ii.twin:GOAL",
+      2
+     ]
+    ],
+    "crossing": null,
+    "peak_drive": 0.5961285020578613,
+    "answer": "GREET",
+    "packet_rows": [],
+    "reward": 0.9787994541359167,
+    "factor": {
+     "stim_key": "awl bee cud dip",
+     "r": 1.0,
+     "expected_before": 0.021200545864083264,
+     "label_right": true,
+     "value": 0.9787994541359167
+    },
+    "rows": {
+     "ii.xor:GOAL": {
+      "w_before": 0.42432545238239044,
+      "w_after": 0.5798071999571495,
+      "dw": 0.15548174757475902,
+      "pre_before": 5142.0,
+      "post_before": 1031.0,
+      "pre_after": 5142.0,
+      "post_after": 1031.0,
+      "e_carried_in": 2.6474907077537866,
+      "e_added": 0.0,
+      "e_after": 2.6474907077537866,
+      "e_source": [],
+      "dw_carried_term": 0.15548174757475908,
+      "dw_added_term": 0.0,
+      "post_supplier": "unit40-earlier-event",
+      "packet_source_matches_row": false
+     },
+     "ii.twin:GOAL": {
+      "w_before": 0.39070085912303,
+      "w_after": 0.49435535750620385,
+      "dw": 0.10365449838317387,
+      "pre_before": 5142.0,
+      "post_before": 1031.0,
+      "pre_after": 5399.0,
+      "post_after": 1031.0,
+      "e_carried_in": 1.7649938051692105,
+      "e_added": 0.0,
+      "e_after": 1.7649938051692105,
+      "e_source": [],
+      "dw_carried_term": 0.10365449838317387,
+      "dw_added_term": 0.0,
+      "post_supplier": "unit40-earlier-event",
+      "packet_source_matches_row": false
+     },
+     "ii.xor:GREET": {
+      "w_before": 0.2848012308128798,
+      "w_after": 0.3884557291960531,
+      "dw": 0.10365449838317331,
+      "pre_before": 4885.0,
+      "post_before": 1031.0,
+      "pre_after": 5399.0,
+      "post_after": 1031.0,
+      "e_carried_in": 1.7649938051692007,
+      "e_added": 0.0,
+      "e_after": 1.7649938051692007,
+      "e_source": [],
+      "dw_carried_term": 0.10365449838317328,
+      "dw_added_term": 0.0,
+      "post_supplier": "unit40-earlier-event",
+      "packet_source_matches_row": false
+     },
+     "ii.twin:GREET": {
+      "w_before": 0.31842582407223774,
+      "w_after": 0.47390757164699737,
+      "dw": 0.15548174757475963,
+      "pre_before": 4885.0,
+      "post_before": 1031.0,
+      "pre_after": 4885.0,
+      "post_after": 1031.0,
+      "e_carried_in": 2.6474907077537964,
+      "e_added": 0.0,
+      "e_after": 2.6474907077537964,
+      "e_source": [],
+      "dw_carried_term": 0.15548174757475966,
+      "dw_added_term": 0.0,
+      "post_supplier": "unit40-earlier-event",
+      "packet_source_matches_row": false
+     }
+    },
+    "other_14_max_abs_dw": 0.0,
+    "clock_gap": -257.0,
+    "decay": 1.0
+   },
+   {
+    "trial": 23,
+    "epoch": 6,
+    "delivered": [
+     [
+      "ii.xor:GOAL",
+      2
+     ],
+     [
+      "ii.twin:GREET",
+      2
+     ]
+    ],
+    "crossing": null,
+    "peak_drive": 0.929900022148294,
+    "answer": "GREET",
+    "packet_rows": [],
+    "reward": 0.6851596178951419,
+    "factor": {
+     "stim_key": "awl bee cud dip",
+     "r": 1.0,
+     "expected_before": 0.31484038210485826,
+     "label_right": true,
+     "value": 0.6851596178951419
+    },
+    "rows": {
+     "ii.xor:GOAL": {
+      "w_before": 0.5798071999571495,
+      "w_after": 0.6886444232594808,
+      "dw": 0.10883722330233137,
+      "pre_before": 5142.0,
+      "post_before": 1031.0,
+      "pre_after": 5656.0,
+      "post_after": 1031.0,
+      "e_carried_in": 2.6474907077537866,
+      "e_added": 0.0,
+      "e_after": 2.6474907077537866,
+      "e_source": [],
+      "dw_carried_term": 0.10883722330233139,
+      "dw_added_term": 0.0,
+      "post_supplier": "unit40-earlier-event",
+      "packet_source_matches_row": false
+     },
+     "ii.twin:GOAL": {
+      "w_before": 0.49435535750620385,
+      "w_after": 0.5669135063744256,
+      "dw": 0.07255814886822176,
+      "pre_before": 5399.0,
+      "post_before": 1031.0,
+      "pre_after": 5399.0,
+      "post_after": 1031.0,
+      "e_carried_in": 1.7649938051692105,
+      "e_added": 0.0,
+      "e_after": 1.7649938051692105,
+      "e_source": [],
+      "dw_carried_term": 0.07255814886822172,
+      "dw_added_term": 0.0,
+      "post_supplier": "unit40-earlier-event",
+      "packet_source_matches_row": false
+     },
+     "ii.xor:GREET": {
+      "w_before": 0.3884557291960531,
+      "w_after": 0.4610138780642744,
+      "dw": 0.07255814886822132,
+      "pre_before": 5399.0,
+      "post_before": 1031.0,
+      "pre_after": 5399.0,
+      "post_after": 1031.0,
+      "e_carried_in": 1.7649938051692007,
+      "e_added": 0.0,
+      "e_after": 1.7649938051692007,
+      "e_source": [],
+      "dw_carried_term": 0.07255814886822132,
+      "dw_added_term": 0.0,
+      "post_supplier": "unit40-earlier-event",
+      "packet_source_matches_row": false
+     },
+     "ii.twin:GREET": {
+      "w_before": 0.47390757164699737,
+      "w_after": 0.5827447949493292,
+      "dw": 0.10883722330233181,
+      "pre_before": 4885.0,
+      "post_before": 1031.0,
+      "pre_after": 5656.0,
+      "post_after": 1031.0,
+      "e_carried_in": 2.6474907077537964,
+      "e_added": 0.0,
+      "e_after": 2.6474907077537964,
+      "e_source": [],
+      "dw_carried_term": 0.1088372233023318,
+      "dw_added_term": 0.0,
+      "post_supplier": "unit40-earlier-event",
+      "packet_source_matches_row": false
+     }
+    },
+    "other_14_max_abs_dw": 0.0,
+    "clock_gap": -257.0,
+    "decay": 1.0
+   },
+   {
+    "trial": 24,
+    "epoch": 6,
+    "delivered": [
+     [
+      "ii.xor:GREET",
+      2
+     ],
+     [
+      "ii.twin:GREET",
+      2
+     ]
+    ],
+    "crossing": null,
+    "peak_drive": 0.9211137959803127,
+    "answer": "GREET",
+    "packet_rows": [],
+    "reward": 0.479611732526599,
+    "factor": {
+     "stim_key": "awl bee cud dip",
+     "r": 1.0,
+     "expected_before": 0.5203882674734008,
+     "label_right": true,
+     "value": 0.479611732526599
+    },
+    "rows": {
+     "ii.xor:GOAL": {
+      "w_before": 0.6886444232594808,
+      "w_after": 0.7648304795711127,
+      "dw": 0.07618605631163189,
+      "pre_before": 5656.0,
+      "post_before": 1031.0,
+      "pre_after": 5656.0,
+      "post_after": 1031.0,
+      "e_carried_in": 2.6474907077537866,
+      "e_added": 0.0,
+      "e_after": 2.6474907077537866,
+      "e_source": [],
+      "dw_carried_term": 0.07618605631163192,
+      "dw_added_term": 0.0,
+      "post_supplier": "unit40-earlier-event",
+      "packet_source_matches_row": false
+     },
+     "ii.twin:GOAL": {
+      "w_before": 0.5669135063744256,
+      "w_after": 0.6177042105821808,
+      "dw": 0.05079070420775522,
+      "pre_before": 5399.0,
+      "post_before": 1031.0,
+      "pre_after": 5399.0,
+      "post_after": 1031.0,
+      "e_carried_in": 1.7649938051692105,
+      "e_added": 0.0,
+      "e_after": 1.7649938051692105,
+      "e_source": [],
+      "dw_carried_term": 0.05079070420775517,
+      "dw_added_term": 0.0,
+      "post_supplier": "unit40-earlier-event",
+      "packet_source_matches_row": false
+     },
+     "ii.xor:GREET": {
+      "w_before": 0.4610138780642744,
+      "w_after": 0.5118045822720293,
+      "dw": 0.05079070420775489,
+      "pre_before": 5399.0,
+      "post_before": 1031.0,
+      "pre_after": 5913.0,
+      "post_after": 1031.0,
+      "e_carried_in": 1.7649938051692007,
+      "e_added": 0.0,
+      "e_after": 1.7649938051692007,
+      "e_source": [],
+      "dw_carried_term": 0.05079070420775489,
+      "dw_added_term": 0.0,
+      "post_supplier": "unit40-earlier-event",
+      "packet_source_matches_row": false
+     },
+     "ii.twin:GREET": {
+      "w_before": 0.5827447949493292,
+      "w_after": 0.6589308512609614,
+      "dw": 0.07618605631163222,
+      "pre_before": 5656.0,
+      "post_before": 1031.0,
+      "pre_after": 5913.0,
+      "post_after": 1031.0,
+      "e_carried_in": 2.6474907077537964,
+      "e_added": 0.0,
+      "e_after": 2.6474907077537964,
+      "e_source": [],
+      "dw_carried_term": 0.0761860563116322,
+      "dw_added_term": 0.0,
+      "post_supplier": "unit40-earlier-event",
+      "packet_source_matches_row": false
+     }
+    },
+    "other_14_max_abs_dw": 0.0,
+    "clock_gap": -257.0,
+    "decay": 1.0
+   }
+  ]
+ },
+ "S-low": {
+  "identical": true,
+  "patched": [
+   "BrainProducer"
+  ],
+  "log": [
+   {
+    "trial": 1,
+    "epoch": 1,
+    "delivered": [
+     [
+      "ii.xor:GREET",
+      2
+     ],
+     [
+      "ii.twin:GOAL",
+      2
+     ]
+    ],
+    "crossing": null,
+    "peak_drive": 0.7059975220676764,
+    "answer": "INTEROCEPT",
+    "packet_rows": [],
+    "reward": -1.0,
+    "factor": {
+     "stim_key": "awl bee cud dip",
+     "r": -1.0,
+     "expected_before": 0.0,
+     "label_right": false,
+     "value": -1.0
+    },
+    "rows": {
+     "ii.xor:GOAL": {
+      "w_before": 0.4,
+      "w_after": 0.4,
+      "dw": 0.0,
+      "pre_before": null,
+      "post_before": null,
+      "pre_after": null,
+      "post_after": null,
+      "e_carried_in": 0.0,
+      "e_added": 0.0,
+      "e_after": 0.0,
+      "e_source": [],
+      "dw_carried_term": -0.0,
+      "dw_added_term": -0.0,
+      "post_supplier": null,
+      "packet_source_matches_row": false
+     },
+     "ii.twin:GOAL": {
+      "w_before": 0.4,
+      "w_after": 0.4,
+      "dw": 0.0,
+      "pre_before": null,
+      "post_before": null,
+      "pre_after": 2.0,
+      "post_after": null,
+      "e_carried_in": 0.0,
+      "e_added": 0.0,
+      "e_after": 0.0,
+      "e_source": [],
+      "dw_carried_term": -0.0,
+      "dw_added_term": -0.0,
+      "post_supplier": null,
+      "packet_source_matches_row": false
+     },
+     "ii.xor:GREET": {
+      "w_before": 0.4,
+      "w_after": 0.4,
+      "dw": 0.0,
+      "pre_before": null,
+      "post_before": null,
+      "pre_after": 2.0,
+      "post_after": null,
+      "e_carried_in": 0.0,
+      "e_added": 0.0,
+      "e_after": 0.0,
+      "e_source": [],
+      "dw_carried_term": -0.0,
+      "dw_added_term": -0.0,
+      "post_supplier": null,
+      "packet_source_matches_row": false
+     },
+     "ii.twin:GREET": {
+      "w_before": 0.4,
+      "w_after": 0.4,
+      "dw": 0.0,
+      "pre_before": null,
+      "post_before": null,
+      "pre_after": null,
+      "post_after": null,
+      "e_carried_in": 0.0,
+      "e_added": 0.0,
+      "e_after": 0.0,
+      "e_source": [],
+      "dw_carried_term": -0.0,
+      "dw_added_term": -0.0,
+      "post_supplier": null,
+      "packet_source_matches_row": false
+     }
+    },
+    "other_14_max_abs_dw": 0.0,
+    "clock_gap": -257.0,
+    "decay": 1.0
+   },
+   {
+    "trial": 2,
+    "epoch": 1,
+    "delivered": [
+     [
+      "ii.xor:GREET",
+      2
+     ],
+     [
+      "ii.twin:GREET",
+      2
+     ]
+    ],
+    "crossing": null,
+    "peak_drive": 0.7059975220676764,
+    "answer": "EXPLORE",
+    "packet_rows": [],
+    "reward": -1.0,
+    "factor": {
+     "stim_key": "awl bee cud dip",
+     "r": -1.0,
+     "expected_before": -0.3,
+     "label_right": false,
+     "value": -1.0
+    },
+    "rows": {
+     "ii.xor:GOAL": {
+      "w_before": 0.4,
+      "w_after": 0.4,
+      "dw": 0.0,
+      "pre_before": null,
+      "post_before": null,
+      "pre_after": null,
+      "post_after": null,
+      "e_carried_in": 0.0,
+      "e_added": 0.0,
+      "e_after": 0.0,
+      "e_source": [],
+      "dw_carried_term": -0.0,
+      "dw_added_term": -0.0,
+      "post_supplier": null,
+      "packet_source_matches_row": false
+     },
+     "ii.twin:GOAL": {
+      "w_before": 0.4,
+      "w_after": 0.4,
+      "dw": 0.0,
+      "pre_before": 2.0,
+      "post_before": null,
+      "pre_after": 2.0,
+      "post_after": null,
+      "e_carried_in": 0.0,
+      "e_added": 0.0,
+      "e_after": 0.0,
+      "e_source": [],
+      "dw_carried_term": -0.0,
+      "dw_added_term": -0.0,
+      "post_supplier": null,
+      "packet_source_matches_row": false
+     },
+     "ii.xor:GREET": {
+      "w_before": 0.4,
+      "w_after": 0.4,
+      "dw": 0.0,
+      "pre_before": 2.0,
+      "post_before": null,
+      "pre_after": 259.0,
+      "post_after": null,
+      "e_carried_in": 0.0,
+      "e_added": 0.0,
+      "e_after": 0.0,
+      "e_source": [],
+      "dw_carried_term": -0.0,
+      "dw_added_term": -0.0,
+      "post_supplier": null,
+      "packet_source_matches_row": false
+     },
+     "ii.twin:GREET": {
+      "w_before": 0.4,
+      "w_after": 0.4,
+      "dw": 0.0,
+      "pre_before": null,
+      "post_before": null,
+      "pre_after": 259.0,
+      "post_after": null,
+      "e_carried_in": 0.0,
+      "e_added": 0.0,
+      "e_after": 0.0,
+      "e_source": [],
+      "dw_carried_term": -0.0,
+      "dw_added_term": -0.0,
+      "post_supplier": null,
+      "packet_source_matches_row": false
+     }
+    },
+    "other_14_max_abs_dw": 0.0,
+    "clock_gap": -257.0,
+    "decay": 1.0
+   },
+   {
+    "trial": 3,
+    "epoch": 1,
+    "delivered": [
+     [
+      "ii.xor:GOAL",
+      2
+     ],
+     [
+      "ii.twin:GREET",
+      2
+     ]
+    ],
+    "crossing": null,
+    "peak_drive": 0.7059975220676764,
+    "answer": "GOAL",
+    "packet_rows": [],
+    "reward": -1.0,
+    "factor": {
+     "stim_key": "awl bee cud dip",
+     "r": -1.0,
+     "expected_before": -0.51,
+     "label_right": false,
+     "value": -1.0
+    },
+    "rows": {
+     "ii.xor:GOAL": {
+      "w_before": 0.4,
+      "w_after": 0.4,
+      "dw": 0.0,
+      "pre_before": null,
+      "post_before": null,
+      "pre_after": 516.0,
+      "post_after": null,
+      "e_carried_in": 0.0,
+      "e_added": 0.0,
+      "e_after": 0.0,
+      "e_source": [],
+      "dw_carried_term": -0.0,
+      "dw_added_term": -0.0,
+      "post_supplier": null,
+      "packet_source_matches_row": false
+     },
+     "ii.twin:GOAL": {
+      "w_before": 0.4,
+      "w_after": 0.4,
+      "dw": 0.0,
+      "pre_before": 2.0,
+      "post_before": null,
+      "pre_after": 2.0,
+      "post_after": null,
+      "e_carried_in": 0.0,
+      "e_added": 0.0,
+      "e_after": 0.0,
+      "e_source": [],
+      "dw_carried_term": -0.0,
+      "dw_added_term": -0.0,
+      "post_supplier": null,
+      "packet_source_matches_row": false
+     },
+     "ii.xor:GREET": {
+      "w_before": 0.4,
+      "w_after": 0.4,
+      "dw": 0.0,
+      "pre_before": 259.0,
+      "post_before": null,
+      "pre_after": 259.0,
+      "post_after": null,
+      "e_carried_in": 0.0,
+      "e_added": 0.0,
+      "e_after": 0.0,
+      "e_source": [],
+      "dw_carried_term": -0.0,
+      "dw_added_term": -0.0,
+      "post_supplier": null,
+      "packet_source_matches_row": false
+     },
+     "ii.twin:GREET": {
+      "w_before": 0.4,
+      "w_after": 0.4,
+      "dw": 0.0,
+      "pre_before": 259.0,
+      "post_before": null,
+      "pre_after": 516.0,
+      "post_after": null,
+      "e_carried_in": 0.0,
+      "e_added": 0.0,
+      "e_after": 0.0,
+      "e_source": [],
+      "dw_carried_term": -0.0,
+      "dw_added_term": -0.0,
+      "post_supplier": null,
+      "packet_source_matches_row": false
+     }
+    },
+    "other_14_max_abs_dw": 0.0,
+    "clock_gap": -257.0,
+    "decay": 1.0
+   },
+   {
+    "trial": 4,
+    "epoch": 1,
+    "delivered": [
+     [
+      "ii.xor:GOAL",
+      2
+     ],
+     [
+      "ii.twin:GOAL",
+      2
+     ]
+    ],
+    "crossing": null,
+    "peak_drive": 0.7059975220676764,
+    "answer": "GOAL",
+    "packet_rows": [],
+    "reward": 1.0,
+    "factor": {
+     "stim_key": "awl bee cud dip",
+     "r": 1.0,
+     "expected_before": -0.657,
+     "label_right": true,
+     "value": 1.0
+    },
+    "rows": {
+     "ii.xor:GOAL": {
+      "w_before": 0.4,
+      "w_after": 0.4,
+      "dw": 0.0,
+      "pre_before": 516.0,
+      "post_before": null,
+      "pre_after": 773.0,
+      "post_after": null,
+      "e_carried_in": 0.0,
+      "e_added": 0.0,
+      "e_after": 0.0,
+      "e_source": [],
+      "dw_carried_term": 0.0,
+      "dw_added_term": 0.0,
+      "post_supplier": null,
+      "packet_source_matches_row": false
+     },
+     "ii.twin:GOAL": {
+      "w_before": 0.4,
+      "w_after": 0.4,
+      "dw": 0.0,
+      "pre_before": 2.0,
+      "post_before": null,
+      "pre_after": 773.0,
+      "post_after": null,
+      "e_carried_in": 0.0,
+      "e_added": 0.0,
+      "e_after": 0.0,
+      "e_source": [],
+      "dw_carried_term": 0.0,
+      "dw_added_term": 0.0,
+      "post_supplier": null,
+      "packet_source_matches_row": false
+     },
+     "ii.xor:GREET": {
+      "w_before": 0.4,
+      "w_after": 0.4,
+      "dw": 0.0,
+      "pre_before": 259.0,
+      "post_before": null,
+      "pre_after": 259.0,
+      "post_after": null,
+      "e_carried_in": 0.0,
+      "e_added": 0.0,
+      "e_after": 0.0,
+      "e_source": [],
+      "dw_carried_term": 0.0,
+      "dw_added_term": 0.0,
+      "post_supplier": null,
+      "packet_source_matches_row": false
+     },
+     "ii.twin:GREET": {
+      "w_before": 0.4,
+      "w_after": 0.4,
+      "dw": 0.0,
+      "pre_before": 516.0,
+      "post_before": null,
+      "pre_after": 516.0,
+      "post_after": null,
+      "e_carried_in": 0.0,
+      "e_added": 0.0,
+      "e_after": 0.0,
+      "e_source": [],
+      "dw_carried_term": 0.0,
+      "dw_added_term": 0.0,
+      "post_supplier": null,
+      "packet_source_matches_row": false
+     }
+    },
+    "other_14_max_abs_dw": 0.0,
+    "clock_gap": -257.0,
+    "decay": 1.0
+   },
+   {
+    "trial": 5,
+    "epoch": 2,
+    "delivered": [
+     [
+      "ii.xor:GOAL",
+      2
+     ],
+     [
+      "ii.twin:GREET",
+      2
+     ]
+    ],
+    "crossing": null,
+    "peak_drive": 0.7059975220676764,
+    "answer": "GOAL",
+    "packet_rows": [],
+    "reward": -1.0,
+    "factor": {
+     "stim_key": "awl bee cud dip",
+     "r": -1.0,
+     "expected_before": -0.15990000000000004,
+     "label_right": false,
+     "value": -1.0
+    },
+    "rows": {
+     "ii.xor:GOAL": {
+      "w_before": 0.4,
+      "w_after": 0.4,
+      "dw": 0.0,
+      "pre_before": 773.0,
+      "post_before": null,
+      "pre_after": 1030.0,
+      "post_after": null,
+      "e_carried_in": 0.0,
+      "e_added": 0.0,
+      "e_after": 0.0,
+      "e_source": [],
+      "dw_carried_term": -0.0,
+      "dw_added_term": -0.0,
+      "post_supplier": null,
+      "packet_source_matches_row": false
+     },
+     "ii.twin:GOAL": {
+      "w_before": 0.4,
+      "w_after": 0.4,
+      "dw": 0.0,
+      "pre_before": 773.0,
+      "post_before": null,
+      "pre_after": 773.0,
+      "post_after": null,
+      "e_carried_in": 0.0,
+      "e_added": 0.0,
+      "e_after": 0.0,
+      "e_source": [],
+      "dw_carried_term": -0.0,
+      "dw_added_term": -0.0,
+      "post_supplier": null,
+      "packet_source_matches_row": false
+     },
+     "ii.xor:GREET": {
+      "w_before": 0.4,
+      "w_after": 0.4,
+      "dw": 0.0,
+      "pre_before": 259.0,
+      "post_before": null,
+      "pre_after": 259.0,
+      "post_after": null,
+      "e_carried_in": 0.0,
+      "e_added": 0.0,
+      "e_after": 0.0,
+      "e_source": [],
+      "dw_carried_term": -0.0,
+      "dw_added_term": -0.0,
+      "post_supplier": null,
+      "packet_source_matches_row": false
+     },
+     "ii.twin:GREET": {
+      "w_before": 0.4,
+      "w_after": 0.4,
+      "dw": 0.0,
+      "pre_before": 516.0,
+      "post_before": null,
+      "pre_after": 1030.0,
+      "post_after": null,
+      "e_carried_in": 0.0,
+      "e_added": 0.0,
+      "e_after": 0.0,
+      "e_source": [],
+      "dw_carried_term": -0.0,
+      "dw_added_term": -0.0,
+      "post_supplier": null,
+      "packet_source_matches_row": false
+     }
+    },
+    "other_14_max_abs_dw": 0.0,
+    "clock_gap": -257.0,
+    "decay": 1.0
+   },
+   {
+    "trial": 6,
+    "epoch": 2,
+    "delivered": [
+     [
+      "ii.xor:GREET",
+      2
+     ],
+     [
+      "ii.twin:GOAL",
+      2
+     ]
+    ],
+    "crossing": null,
+    "peak_drive": 0.7059975220676764,
+    "answer": "MEMORY",
+    "packet_rows": [],
+    "reward": -1.0,
+    "factor": {
+     "stim_key": "awl bee cud dip",
+     "r": -1.0,
+     "expected_before": -0.41193,
+     "label_right": false,
+     "value": -1.0
+    },
+    "rows": {
+     "ii.xor:GOAL": {
+      "w_before": 0.4,
+      "w_after": 0.4,
+      "dw": 0.0,
+      "pre_before": 1030.0,
+      "post_before": null,
+      "pre_after": 1030.0,
+      "post_after": null,
+      "e_carried_in": 0.0,
+      "e_added": 0.0,
+      "e_after": 0.0,
+      "e_source": [],
+      "dw_carried_term": -0.0,
+      "dw_added_term": -0.0,
+      "post_supplier": null,
+      "packet_source_matches_row": false
+     },
+     "ii.twin:GOAL": {
+      "w_before": 0.4,
+      "w_after": 0.4,
+      "dw": 0.0,
+      "pre_before": 773.0,
+      "post_before": null,
+      "pre_after": 1287.0,
+      "post_after": null,
+      "e_carried_in": 0.0,
+      "e_added": 0.0,
+      "e_after": 0.0,
+      "e_source": [],
+      "dw_carried_term": -0.0,
+      "dw_added_term": -0.0,
+      "post_supplier": null,
+      "packet_source_matches_row": false
+     },
+     "ii.xor:GREET": {
+      "w_before": 0.4,
+      "w_after": 0.4,
+      "dw": 0.0,
+      "pre_before": 259.0,
+      "post_before": null,
+      "pre_after": 1287.0,
+      "post_after": null,
+      "e_carried_in": 0.0,
+      "e_added": 0.0,
+      "e_after": 0.0,
+      "e_source": [],
+      "dw_carried_term": -0.0,
+      "dw_added_term": -0.0,
+      "post_supplier": null,
+      "packet_source_matches_row": false
+     },
+     "ii.twin:GREET": {
+      "w_before": 0.4,
+      "w_after": 0.4,
+      "dw": 0.0,
+      "pre_before": 1030.0,
+      "post_before": null,
+      "pre_after": 1030.0,
+      "post_after": null,
+      "e_carried_in": 0.0,
+      "e_added": 0.0,
+      "e_after": 0.0,
+      "e_source": [],
+      "dw_carried_term": -0.0,
+      "dw_added_term": -0.0,
+      "post_supplier": null,
+      "packet_source_matches_row": false
+     }
+    },
+    "other_14_max_abs_dw": 0.0,
+    "clock_gap": -257.0,
+    "decay": 1.0
+   },
+   {
+    "trial": 7,
+    "epoch": 2,
+    "delivered": [
+     [
+      "ii.xor:GOAL",
+      2
+     ],
+     [
+      "ii.twin:GOAL",
+      2
+     ]
+    ],
+    "crossing": null,
+    "peak_drive": 0.7059975220676764,
+    "answer": "ARM",
+    "packet_rows": [],
+    "reward": -1.0,
+    "factor": {
+     "stim_key": "awl bee cud dip",
+     "r": -1.0,
+     "expected_before": -0.5883510000000001,
+     "label_right": false,
+     "value": -1.0
+    },
+    "rows": {
+     "ii.xor:GOAL": {
+      "w_before": 0.4,
+      "w_after": 0.4,
+      "dw": 0.0,
+      "pre_before": 1030.0,
+      "post_before": null,
+      "pre_after": 1544.0,
+      "post_after": null,
+      "e_carried_in": 0.0,
+      "e_added": 0.0,
+      "e_after": 0.0,
+      "e_source": [],
+      "dw_carried_term": -0.0,
+      "dw_added_term": -0.0,
+      "post_supplier": null,
+      "packet_source_matches_row": false
+     },
+     "ii.twin:GOAL": {
+      "w_before": 0.4,
+      "w_after": 0.4,
+      "dw": 0.0,
+      "pre_before": 1287.0,
+      "post_before": null,
+      "pre_after": 1544.0,
+      "post_after": null,
+      "e_carried_in": 0.0,
+      "e_added": 0.0,
+      "e_after": 0.0,
+      "e_source": [],
+      "dw_carried_term": -0.0,
+      "dw_added_term": -0.0,
+      "post_supplier": null,
+      "packet_source_matches_row": false
+     },
+     "ii.xor:GREET": {
+      "w_before": 0.4,
+      "w_after": 0.4,
+      "dw": 0.0,
+      "pre_before": 1287.0,
+      "post_before": null,
+      "pre_after": 1287.0,
+      "post_after": null,
+      "e_carried_in": 0.0,
+      "e_added": 0.0,
+      "e_after": 0.0,
+      "e_source": [],
+      "dw_carried_term": -0.0,
+      "dw_added_term": -0.0,
+      "post_supplier": null,
+      "packet_source_matches_row": false
+     },
+     "ii.twin:GREET": {
+      "w_before": 0.4,
+      "w_after": 0.4,
+      "dw": 0.0,
+      "pre_before": 1030.0,
+      "post_before": null,
+      "pre_after": 1030.0,
+      "post_after": null,
+      "e_carried_in": 0.0,
+      "e_added": 0.0,
+      "e_after": 0.0,
+      "e_source": [],
+      "dw_carried_term": -0.0,
+      "dw_added_term": -0.0,
+      "post_supplier": null,
+      "packet_source_matches_row": false
+     }
+    },
+    "other_14_max_abs_dw": 0.0,
+    "clock_gap": -257.0,
+    "decay": 1.0
+   },
+   {
+    "trial": 8,
+    "epoch": 2,
+    "delivered": [
+     [
+      "ii.xor:GREET",
+      2
+     ],
+     [
+      "ii.twin:GREET",
+      2
+     ]
+    ],
+    "crossing": null,
+    "peak_drive": 0.7059975220676764,
+    "answer": "GREET",
+    "packet_rows": [],
+    "reward": -1.0,
+    "factor": {
+     "stim_key": "awl bee cud dip",
+     "r": -1.0,
+     "expected_before": -0.7118457,
+     "label_right": false,
+     "value": -1.0
+    },
+    "rows": {
+     "ii.xor:GOAL": {
+      "w_before": 0.4,
+      "w_after": 0.4,
+      "dw": 0.0,
+      "pre_before": 1544.0,
+      "post_before": null,
+      "pre_after": 1544.0,
+      "post_after": null,
+      "e_carried_in": 0.0,
+      "e_added": 0.0,
+      "e_after": 0.0,
+      "e_source": [],
+      "dw_carried_term": -0.0,
+      "dw_added_term": -0.0,
+      "post_supplier": null,
+      "packet_source_matches_row": false
+     },
+     "ii.twin:GOAL": {
+      "w_before": 0.4,
+      "w_after": 0.4,
+      "dw": 0.0,
+      "pre_before": 1544.0,
+      "post_before": null,
+      "pre_after": 1544.0,
+      "post_after": null,
+      "e_carried_in": 0.0,
+      "e_added": 0.0,
+      "e_after": 0.0,
+      "e_source": [],
+      "dw_carried_term": -0.0,
+      "dw_added_term": -0.0,
+      "post_supplier": null,
+      "packet_source_matches_row": false
+     },
+     "ii.xor:GREET": {
+      "w_before": 0.4,
+      "w_after": 0.4,
+      "dw": 0.0,
+      "pre_before": 1287.0,
+      "post_before": null,
+      "pre_after": 1801.0,
+      "post_after": null,
+      "e_carried_in": 0.0,
+      "e_added": 0.0,
+      "e_after": 0.0,
+      "e_source": [],
+      "dw_carried_term": -0.0,
+      "dw_added_term": -0.0,
+      "post_supplier": null,
+      "packet_source_matches_row": false
+     },
+     "ii.twin:GREET": {
+      "w_before": 0.4,
+      "w_after": 0.4,
+      "dw": 0.0,
+      "pre_before": 1030.0,
+      "post_before": null,
+      "pre_after": 1801.0,
+      "post_after": null,
+      "e_carried_in": 0.0,
+      "e_added": 0.0,
+      "e_after": 0.0,
+      "e_source": [],
+      "dw_carried_term": -0.0,
+      "dw_added_term": -0.0,
+      "post_supplier": null,
+      "packet_source_matches_row": false
+     }
+    },
+    "other_14_max_abs_dw": 0.0,
+    "clock_gap": -257.0,
+    "decay": 1.0
+   },
+   {
+    "trial": 9,
+    "epoch": 3,
+    "delivered": [
+     [
+      "ii.xor:GREET",
+      2
+     ],
+     [
+      "ii.twin:GOAL",
+      2
+     ]
+    ],
+    "crossing": null,
+    "peak_drive": 0.7059975220676764,
+    "answer": "GREET",
+    "packet_rows": [],
+    "reward": 1.0,
+    "factor": {
+     "stim_key": "awl bee cud dip",
+     "r": 1.0,
+     "expected_before": -0.7982919900000001,
+     "label_right": true,
+     "value": 1.0
+    },
+    "rows": {
+     "ii.xor:GOAL": {
+      "w_before": 0.4,
+      "w_after": 0.4,
+      "dw": 0.0,
+      "pre_before": 1544.0,
+      "post_before": null,
+      "pre_after": 1544.0,
+      "post_after": null,
+      "e_carried_in": 0.0,
+      "e_added": 0.0,
+      "e_after": 0.0,
+      "e_source": [],
+      "dw_carried_term": 0.0,
+      "dw_added_term": 0.0,
+      "post_supplier": null,
+      "packet_source_matches_row": false
+     },
+     "ii.twin:GOAL": {
+      "w_before": 0.4,
+      "w_after": 0.4,
+      "dw": 0.0,
+      "pre_before": 1544.0,
+      "post_before": null,
+      "pre_after": 2058.0,
+      "post_after": null,
+      "e_carried_in": 0.0,
+      "e_added": 0.0,
+      "e_after": 0.0,
+      "e_source": [],
+      "dw_carried_term": 0.0,
+      "dw_added_term": 0.0,
+      "post_supplier": null,
+      "packet_source_matches_row": false
+     },
+     "ii.xor:GREET": {
+      "w_before": 0.4,
+      "w_after": 0.4,
+      "dw": 0.0,
+      "pre_before": 1801.0,
+      "post_before": null,
+      "pre_after": 2058.0,
+      "post_after": null,
+      "e_carried_in": 0.0,
+      "e_added": 0.0,
+      "e_after": 0.0,
+      "e_source": [],
+      "dw_carried_term": 0.0,
+      "dw_added_term": 0.0,
+      "post_supplier": null,
+      "packet_source_matches_row": false
+     },
+     "ii.twin:GREET": {
+      "w_before": 0.4,
+      "w_after": 0.4,
+      "dw": 0.0,
+      "pre_before": 1801.0,
+      "post_before": null,
+      "pre_after": 1801.0,
+      "post_after": null,
+      "e_carried_in": 0.0,
+      "e_added": 0.0,
+      "e_after": 0.0,
+      "e_source": [],
+      "dw_carried_term": 0.0,
+      "dw_added_term": 0.0,
+      "post_supplier": null,
+      "packet_source_matches_row": false
+     }
+    },
+    "other_14_max_abs_dw": 0.0,
+    "clock_gap": -257.0,
+    "decay": 1.0
+   },
+   {
+    "trial": 10,
+    "epoch": 3,
+    "delivered": [
+     [
+      "ii.xor:GOAL",
+      2
+     ],
+     [
+      "ii.twin:GREET",
+      2
+     ]
+    ],
+    "crossing": null,
+    "peak_drive": 0.7059975220676764,
+    "answer": "GREET",
+    "packet_rows": [],
+    "reward": 1.0,
+    "factor": {
+     "stim_key": "awl bee cud dip",
+     "r": 1.0,
+     "expected_before": -0.258804393,
+     "label_right": true,
+     "value": 1.0
+    },
+    "rows": {
+     "ii.xor:GOAL": {
+      "w_before": 0.4,
+      "w_after": 0.4,
+      "dw": 0.0,
+      "pre_before": 1544.0,
+      "post_before": null,
+      "pre_after": 2315.0,
+      "post_after": null,
+      "e_carried_in": 0.0,
+      "e_added": 0.0,
+      "e_after": 0.0,
+      "e_source": [],
+      "dw_carried_term": 0.0,
+      "dw_added_term": 0.0,
+      "post_supplier": null,
+      "packet_source_matches_row": false
+     },
+     "ii.twin:GOAL": {
+      "w_before": 0.4,
+      "w_after": 0.4,
+      "dw": 0.0,
+      "pre_before": 2058.0,
+      "post_before": null,
+      "pre_after": 2058.0,
+      "post_after": null,
+      "e_carried_in": 0.0,
+      "e_added": 0.0,
+      "e_after": 0.0,
+      "e_source": [],
+      "dw_carried_term": 0.0,
+      "dw_added_term": 0.0,
+      "post_supplier": null,
+      "packet_source_matches_row": false
+     },
+     "ii.xor:GREET": {
+      "w_before": 0.4,
+      "w_after": 0.4,
+      "dw": 0.0,
+      "pre_before": 2058.0,
+      "post_before": null,
+      "pre_after": 2058.0,
+      "post_after": null,
+      "e_carried_in": 0.0,
+      "e_added": 0.0,
+      "e_after": 0.0,
+      "e_source": [],
+      "dw_carried_term": 0.0,
+      "dw_added_term": 0.0,
+      "post_supplier": null,
+      "packet_source_matches_row": false
+     },
+     "ii.twin:GREET": {
+      "w_before": 0.4,
+      "w_after": 0.4,
+      "dw": 0.0,
+      "pre_before": 1801.0,
+      "post_before": null,
+      "pre_after": 2315.0,
+      "post_after": null,
+      "e_carried_in": 0.0,
+      "e_added": 0.0,
+      "e_after": 0.0,
+      "e_source": [],
+      "dw_carried_term": 0.0,
+      "dw_added_term": 0.0,
+      "post_supplier": null,
+      "packet_source_matches_row": false
+     }
+    },
+    "other_14_max_abs_dw": 0.0,
+    "clock_gap": -257.0,
+    "decay": 1.0
+   },
+   {
+    "trial": 11,
+    "epoch": 3,
+    "delivered": [
+     [
+      "ii.xor:GREET",
+      2
+     ],
+     [
+      "ii.twin:GREET",
+      2
+     ]
+    ],
+    "crossing": null,
+    "peak_drive": 0.7059975220676764,
+    "answer": "GREET",
+    "packet_rows": [],
+    "reward": 0.8811630750999998,
+    "factor": {
+     "stim_key": "awl bee cud dip",
+     "r": 1.0,
+     "expected_before": 0.11883692490000003,
+     "label_right": true,
+     "value": 0.8811630750999998
+    },
+    "rows": {
+     "ii.xor:GOAL": {
+      "w_before": 0.4,
+      "w_after": 0.4,
+      "dw": 0.0,
+      "pre_before": 2315.0,
+      "post_before": null,
+      "pre_after": 2315.0,
+      "post_after": null,
+      "e_carried_in": 0.0,
+      "e_added": 0.0,
+      "e_after": 0.0,
+      "e_source": [],
+      "dw_carried_term": 0.0,
+      "dw_added_term": 0.0,
+      "post_supplier": null,
+      "packet_source_matches_row": false
+     },
+     "ii.twin:GOAL": {
+      "w_before": 0.4,
+      "w_after": 0.4,
+      "dw": 0.0,
+      "pre_before": 2058.0,
+      "post_before": null,
+      "pre_after": 2058.0,
+      "post_after": null,
+      "e_carried_in": 0.0,
+      "e_added": 0.0,
+      "e_after": 0.0,
+      "e_source": [],
+      "dw_carried_term": 0.0,
+      "dw_added_term": 0.0,
+      "post_supplier": null,
+      "packet_source_matches_row": false
+     },
+     "ii.xor:GREET": {
+      "w_before": 0.4,
+      "w_after": 0.4,
+      "dw": 0.0,
+      "pre_before": 2058.0,
+      "post_before": null,
+      "pre_after": 2572.0,
+      "post_after": null,
+      "e_carried_in": 0.0,
+      "e_added": 0.0,
+      "e_after": 0.0,
+      "e_source": [],
+      "dw_carried_term": 0.0,
+      "dw_added_term": 0.0,
+      "post_supplier": null,
+      "packet_source_matches_row": false
+     },
+     "ii.twin:GREET": {
+      "w_before": 0.4,
+      "w_after": 0.4,
+      "dw": 0.0,
+      "pre_before": 2315.0,
+      "post_before": null,
+      "pre_after": 2572.0,
+      "post_after": null,
+      "e_carried_in": 0.0,
+      "e_added": 0.0,
+      "e_after": 0.0,
+      "e_source": [],
+      "dw_carried_term": 0.0,
+      "dw_added_term": 0.0,
+      "post_supplier": null,
+      "packet_source_matches_row": false
+     }
+    },
+    "other_14_max_abs_dw": 0.0,
+    "clock_gap": -257.0,
+    "decay": 1.0
+   },
+   {
+    "trial": 12,
+    "epoch": 3,
+    "delivered": [
+     [
+      "ii.xor:GOAL",
+      2
+     ],
+     [
+      "ii.twin:GOAL",
+      2
+     ]
+    ],
+    "crossing": null,
+    "peak_drive": 0.7059975220676764,
+    "answer": "GREET",
+    "packet_rows": [],
+    "reward": -1.0,
+    "factor": {
+     "stim_key": "awl bee cud dip",
+     "r": -1.0,
+     "expected_before": 0.38318584743,
+     "label_right": false,
+     "value": -1.0
+    },
+    "rows": {
+     "ii.xor:GOAL": {
+      "w_before": 0.4,
+      "w_after": 0.4,
+      "dw": 0.0,
+      "pre_before": 2315.0,
+      "post_before": null,
+      "pre_after": 2829.0,
+      "post_after": null,
+      "e_carried_in": 0.0,
+      "e_added": 0.0,
+      "e_after": 0.0,
+      "e_source": [],
+      "dw_carried_term": -0.0,
+      "dw_added_term": -0.0,
+      "post_supplier": null,
+      "packet_source_matches_row": false
+     },
+     "ii.twin:GOAL": {
+      "w_before": 0.4,
+      "w_after": 0.4,
+      "dw": 0.0,
+      "pre_before": 2058.0,
+      "post_before": null,
+      "pre_after": 2829.0,
+      "post_after": null,
+      "e_carried_in": 0.0,
+      "e_added": 0.0,
+      "e_after": 0.0,
+      "e_source": [],
+      "dw_carried_term": -0.0,
+      "dw_added_term": -0.0,
+      "post_supplier": null,
+      "packet_source_matches_row": false
+     },
+     "ii.xor:GREET": {
+      "w_before": 0.4,
+      "w_after": 0.4,
+      "dw": 0.0,
+      "pre_before": 2572.0,
+      "post_before": null,
+      "pre_after": 2572.0,
+      "post_after": null,
+      "e_carried_in": 0.0,
+      "e_added": 0.0,
+      "e_after": 0.0,
+      "e_source": [],
+      "dw_carried_term": -0.0,
+      "dw_added_term": -0.0,
+      "post_supplier": null,
+      "packet_source_matches_row": false
+     },
+     "ii.twin:GREET": {
+      "w_before": 0.4,
+      "w_after": 0.4,
+      "dw": 0.0,
+      "pre_before": 2572.0,
+      "post_before": null,
+      "pre_after": 2572.0,
+      "post_after": null,
+      "e_carried_in": 0.0,
+      "e_added": 0.0,
+      "e_after": 0.0,
+      "e_source": [],
+      "dw_carried_term": -0.0,
+      "dw_added_term": -0.0,
+      "post_supplier": null,
+      "packet_source_matches_row": false
+     }
+    },
+    "other_14_max_abs_dw": 0.0,
+    "clock_gap": -257.0,
+    "decay": 1.0
+   },
+   {
+    "trial": 13,
+    "epoch": 4,
+    "delivered": [
+     [
+      "ii.xor:GREET",
+      2
+     ],
+     [
+      "ii.twin:GREET",
+      2
+     ]
+    ],
+    "crossing": null,
+    "peak_drive": 0.7059975220676764,
+    "answer": "GREET",
+    "packet_rows": [],
+    "reward": 1.0,
+    "factor": {
+     "stim_key": "awl bee cud dip",
+     "r": 1.0,
+     "expected_before": -0.03176990679899999,
+     "label_right": true,
+     "value": 1.0
+    },
+    "rows": {
+     "ii.xor:GOAL": {
+      "w_before": 0.4,
+      "w_after": 0.4,
+      "dw": 0.0,
+      "pre_before": 2829.0,
+      "post_before": null,
+      "pre_after": 2829.0,
+      "post_after": null,
+      "e_carried_in": 0.0,
+      "e_added": 0.0,
+      "e_after": 0.0,
+      "e_source": [],
+      "dw_carried_term": 0.0,
+      "dw_added_term": 0.0,
+      "post_supplier": null,
+      "packet_source_matches_row": false
+     },
+     "ii.twin:GOAL": {
+      "w_before": 0.4,
+      "w_after": 0.4,
+      "dw": 0.0,
+      "pre_before": 2829.0,
+      "post_before": null,
+      "pre_after": 2829.0,
+      "post_after": null,
+      "e_carried_in": 0.0,
+      "e_added": 0.0,
+      "e_after": 0.0,
+      "e_source": [],
+      "dw_carried_term": 0.0,
+      "dw_added_term": 0.0,
+      "post_supplier": null,
+      "packet_source_matches_row": false
+     },
+     "ii.xor:GREET": {
+      "w_before": 0.4,
+      "w_after": 0.4,
+      "dw": 0.0,
+      "pre_before": 2572.0,
+      "post_before": null,
+      "pre_after": 3086.0,
+      "post_after": null,
+      "e_carried_in": 0.0,
+      "e_added": 0.0,
+      "e_after": 0.0,
+      "e_source": [],
+      "dw_carried_term": 0.0,
+      "dw_added_term": 0.0,
+      "post_supplier": null,
+      "packet_source_matches_row": false
+     },
+     "ii.twin:GREET": {
+      "w_before": 0.4,
+      "w_after": 0.4,
+      "dw": 0.0,
+      "pre_before": 2572.0,
+      "post_before": null,
+      "pre_after": 3086.0,
+      "post_after": null,
+      "e_carried_in": 0.0,
+      "e_added": 0.0,
+      "e_after": 0.0,
+      "e_source": [],
+      "dw_carried_term": 0.0,
+      "dw_added_term": 0.0,
+      "post_supplier": null,
+      "packet_source_matches_row": false
+     }
+    },
+    "other_14_max_abs_dw": 0.0,
+    "clock_gap": -257.0,
+    "decay": 1.0
+   },
+   {
+    "trial": 14,
+    "epoch": 4,
+    "delivered": [
+     [
+      "ii.xor:GOAL",
+      2
+     ],
+     [
+      "ii.twin:GOAL",
+      2
+     ]
+    ],
+    "crossing": null,
+    "peak_drive": 0.7059975220676764,
+    "answer": "GREET",
+    "packet_rows": [],
+    "reward": -1.0,
+    "factor": {
+     "stim_key": "awl bee cud dip",
+     "r": -1.0,
+     "expected_before": 0.2777610652407,
+     "label_right": false,
+     "value": -1.0
+    },
+    "rows": {
+     "ii.xor:GOAL": {
+      "w_before": 0.4,
+      "w_after": 0.4,
+      "dw": 0.0,
+      "pre_before": 2829.0,
+      "post_before": null,
+      "pre_after": 3343.0,
+      "post_after": null,
+      "e_carried_in": 0.0,
+      "e_added": 0.0,
+      "e_after": 0.0,
+      "e_source": [],
+      "dw_carried_term": -0.0,
+      "dw_added_term": -0.0,
+      "post_supplier": null,
+      "packet_source_matches_row": false
+     },
+     "ii.twin:GOAL": {
+      "w_before": 0.4,
+      "w_after": 0.4,
+      "dw": 0.0,
+      "pre_before": 2829.0,
+      "post_before": null,
+      "pre_after": 3343.0,
+      "post_after": null,
+      "e_carried_in": 0.0,
+      "e_added": 0.0,
+      "e_after": 0.0,
+      "e_source": [],
+      "dw_carried_term": -0.0,
+      "dw_added_term": -0.0,
+      "post_supplier": null,
+      "packet_source_matches_row": false
+     },
+     "ii.xor:GREET": {
+      "w_before": 0.4,
+      "w_after": 0.4,
+      "dw": 0.0,
+      "pre_before": 3086.0,
+      "post_before": null,
+      "pre_after": 3086.0,
+      "post_after": null,
+      "e_carried_in": 0.0,
+      "e_added": 0.0,
+      "e_after": 0.0,
+      "e_source": [],
+      "dw_carried_term": -0.0,
+      "dw_added_term": -0.0,
+      "post_supplier": null,
+      "packet_source_matches_row": false
+     },
+     "ii.twin:GREET": {
+      "w_before": 0.4,
+      "w_after": 0.4,
+      "dw": 0.0,
+      "pre_before": 3086.0,
+      "post_before": null,
+      "pre_after": 3086.0,
+      "post_after": null,
+      "e_carried_in": 0.0,
+      "e_added": 0.0,
+      "e_after": 0.0,
+      "e_source": [],
+      "dw_carried_term": -0.0,
+      "dw_added_term": -0.0,
+      "post_supplier": null,
+      "packet_source_matches_row": false
+     }
+    },
+    "other_14_max_abs_dw": 0.0,
+    "clock_gap": -257.0,
+    "decay": 1.0
+   },
+   {
+    "trial": 15,
+    "epoch": 4,
+    "delivered": [
+     [
+      "ii.xor:GREET",
+      2
+     ],
+     [
+      "ii.twin:GOAL",
+      2
+     ]
+    ],
+    "crossing": null,
+    "peak_drive": 0.7059975220676764,
+    "answer": "GREET",
+    "packet_rows": [],
+    "reward": 1.0,
+    "factor": {
+     "stim_key": "awl bee cud dip",
+     "r": 1.0,
+     "expected_before": -0.10556725433150999,
+     "label_right": true,
+     "value": 1.0
+    },
+    "rows": {
+     "ii.xor:GOAL": {
+      "w_before": 0.4,
+      "w_after": 0.4,
+      "dw": 0.0,
+      "pre_before": 3343.0,
+      "post_before": null,
+      "pre_after": 3343.0,
+      "post_after": null,
+      "e_carried_in": 0.0,
+      "e_added": 0.0,
+      "e_after": 0.0,
+      "e_source": [],
+      "dw_carried_term": 0.0,
+      "dw_added_term": 0.0,
+      "post_supplier": null,
+      "packet_source_matches_row": false
+     },
+     "ii.twin:GOAL": {
+      "w_before": 0.4,
+      "w_after": 0.4,
+      "dw": 0.0,
+      "pre_before": 3343.0,
+      "post_before": null,
+      "pre_after": 3600.0,
+      "post_after": null,
+      "e_carried_in": 0.0,
+      "e_added": 0.0,
+      "e_after": 0.0,
+      "e_source": [],
+      "dw_carried_term": 0.0,
+      "dw_added_term": 0.0,
+      "post_supplier": null,
+      "packet_source_matches_row": false
+     },
+     "ii.xor:GREET": {
+      "w_before": 0.4,
+      "w_after": 0.4,
+      "dw": 0.0,
+      "pre_before": 3086.0,
+      "post_before": null,
+      "pre_after": 3600.0,
+      "post_after": null,
+      "e_carried_in": 0.0,
+      "e_added": 0.0,
+      "e_after": 0.0,
+      "e_source": [],
+      "dw_carried_term": 0.0,
+      "dw_added_term": 0.0,
+      "post_supplier": null,
+      "packet_source_matches_row": false
+     },
+     "ii.twin:GREET": {
+      "w_before": 0.4,
+      "w_after": 0.4,
+      "dw": 0.0,
+      "pre_before": 3086.0,
+      "post_before": null,
+      "pre_after": 3086.0,
+      "post_after": null,
+      "e_carried_in": 0.0,
+      "e_added": 0.0,
+      "e_after": 0.0,
+      "e_source": [],
+      "dw_carried_term": 0.0,
+      "dw_added_term": 0.0,
+      "post_supplier": null,
+      "packet_source_matches_row": false
+     }
+    },
+    "other_14_max_abs_dw": 0.0,
+    "clock_gap": -257.0,
+    "decay": 1.0
+   },
+   {
+    "trial": 16,
+    "epoch": 4,
+    "delivered": [
+     [
+      "ii.xor:GOAL",
+      2
+     ],
+     [
+      "ii.twin:GREET",
+      2
+     ]
+    ],
+    "crossing": null,
+    "peak_drive": 0.7059975220676764,
+    "answer": "GREET",
+    "packet_rows": [],
+    "reward": 0.773897078032057,
+    "factor": {
+     "stim_key": "awl bee cud dip",
+     "r": 1.0,
+     "expected_before": 0.22610292196794302,
+     "label_right": true,
+     "value": 0.773897078032057
+    },
+    "rows": {
+     "ii.xor:GOAL": {
+      "w_before": 0.4,
+      "w_after": 0.4,
+      "dw": 0.0,
+      "pre_before": 3343.0,
+      "post_before": null,
+      "pre_after": 3857.0,
+      "post_after": null,
+      "e_carried_in": 0.0,
+      "e_added": 0.0,
+      "e_after": 0.0,
+      "e_source": [],
+      "dw_carried_term": 0.0,
+      "dw_added_term": 0.0,
+      "post_supplier": null,
+      "packet_source_matches_row": false
+     },
+     "ii.twin:GOAL": {
+      "w_before": 0.4,
+      "w_after": 0.4,
+      "dw": 0.0,
+      "pre_before": 3600.0,
+      "post_before": null,
+      "pre_after": 3600.0,
+      "post_after": null,
+      "e_carried_in": 0.0,
+      "e_added": 0.0,
+      "e_after": 0.0,
+      "e_source": [],
+      "dw_carried_term": 0.0,
+      "dw_added_term": 0.0,
+      "post_supplier": null,
+      "packet_source_matches_row": false
+     },
+     "ii.xor:GREET": {
+      "w_before": 0.4,
+      "w_after": 0.4,
+      "dw": 0.0,
+      "pre_before": 3600.0,
+      "post_before": null,
+      "pre_after": 3600.0,
+      "post_after": null,
+      "e_carried_in": 0.0,
+      "e_added": 0.0,
+      "e_after": 0.0,
+      "e_source": [],
+      "dw_carried_term": 0.0,
+      "dw_added_term": 0.0,
+      "post_supplier": null,
+      "packet_source_matches_row": false
+     },
+     "ii.twin:GREET": {
+      "w_before": 0.4,
+      "w_after": 0.4,
+      "dw": 0.0,
+      "pre_before": 3086.0,
+      "post_before": null,
+      "pre_after": 3857.0,
+      "post_after": null,
+      "e_carried_in": 0.0,
+      "e_added": 0.0,
+      "e_after": 0.0,
+      "e_source": [],
+      "dw_carried_term": 0.0,
+      "dw_added_term": 0.0,
+      "post_supplier": null,
+      "packet_source_matches_row": false
+     }
+    },
+    "other_14_max_abs_dw": 0.0,
+    "clock_gap": -257.0,
+    "decay": 1.0
+   },
+   {
+    "trial": 17,
+    "epoch": 5,
+    "delivered": [
+     [
+      "ii.xor:GOAL",
+      2
+     ],
+     [
+      "ii.twin:GOAL",
+      2
+     ]
+    ],
+    "crossing": null,
+    "peak_drive": 0.7059975220676764,
+    "answer": "GREET",
+    "packet_rows": [],
+    "reward": -1.0,
+    "factor": {
+     "stim_key": "awl bee cud dip",
+     "r": -1.0,
+     "expected_before": 0.4582720453775601,
+     "label_right": false,
+     "value": -1.0
+    },
+    "rows": {
+     "ii.xor:GOAL": {
+      "w_before": 0.4,
+      "w_after": 0.4,
+      "dw": 0.0,
+      "pre_before": 3857.0,
+      "post_before": null,
+      "pre_after": 4114.0,
+      "post_after": null,
+      "e_carried_in": 0.0,
+      "e_added": 0.0,
+      "e_after": 0.0,
+      "e_source": [],
+      "dw_carried_term": -0.0,
+      "dw_added_term": -0.0,
+      "post_supplier": null,
+      "packet_source_matches_row": false
+     },
+     "ii.twin:GOAL": {
+      "w_before": 0.4,
+      "w_after": 0.4,
+      "dw": 0.0,
+      "pre_before": 3600.0,
+      "post_before": null,
+      "pre_after": 4114.0,
+      "post_after": null,
+      "e_carried_in": 0.0,
+      "e_added": 0.0,
+      "e_after": 0.0,
+      "e_source": [],
+      "dw_carried_term": -0.0,
+      "dw_added_term": -0.0,
+      "post_supplier": null,
+      "packet_source_matches_row": false
+     },
+     "ii.xor:GREET": {
+      "w_before": 0.4,
+      "w_after": 0.4,
+      "dw": 0.0,
+      "pre_before": 3600.0,
+      "post_before": null,
+      "pre_after": 3600.0,
+      "post_after": null,
+      "e_carried_in": 0.0,
+      "e_added": 0.0,
+      "e_after": 0.0,
+      "e_source": [],
+      "dw_carried_term": -0.0,
+      "dw_added_term": -0.0,
+      "post_supplier": null,
+      "packet_source_matches_row": false
+     },
+     "ii.twin:GREET": {
+      "w_before": 0.4,
+      "w_after": 0.4,
+      "dw": 0.0,
+      "pre_before": 3857.0,
+      "post_before": null,
+      "pre_after": 3857.0,
+      "post_after": null,
+      "e_carried_in": 0.0,
+      "e_added": 0.0,
+      "e_after": 0.0,
+      "e_source": [],
+      "dw_carried_term": -0.0,
+      "dw_added_term": -0.0,
+      "post_supplier": null,
+      "packet_source_matches_row": false
+     }
+    },
+    "other_14_max_abs_dw": 0.0,
+    "clock_gap": -257.0,
+    "decay": 1.0
+   },
+   {
+    "trial": 18,
+    "epoch": 5,
+    "delivered": [
+     [
+      "ii.xor:GREET",
+      2
+     ],
+     [
+      "ii.twin:GOAL",
+      2
+     ]
+    ],
+    "crossing": null,
+    "peak_drive": 0.7059975220676764,
+    "answer": "GREET",
+    "packet_rows": [],
+    "reward": 0.9792095682357079,
+    "factor": {
+     "stim_key": "awl bee cud dip",
+     "r": 1.0,
+     "expected_before": 0.020790431764292072,
+     "label_right": true,
+     "value": 0.9792095682357079
+    },
+    "rows": {
+     "ii.xor:GOAL": {
+      "w_before": 0.4,
+      "w_after": 0.4,
+      "dw": 0.0,
+      "pre_before": 4114.0,
+      "post_before": null,
+      "pre_after": 4114.0,
+      "post_after": null,
+      "e_carried_in": 0.0,
+      "e_added": 0.0,
+      "e_after": 0.0,
+      "e_source": [],
+      "dw_carried_term": 0.0,
+      "dw_added_term": 0.0,
+      "post_supplier": null,
+      "packet_source_matches_row": false
+     },
+     "ii.twin:GOAL": {
+      "w_before": 0.4,
+      "w_after": 0.4,
+      "dw": 0.0,
+      "pre_before": 4114.0,
+      "post_before": null,
+      "pre_after": 4371.0,
+      "post_after": null,
+      "e_carried_in": 0.0,
+      "e_added": 0.0,
+      "e_after": 0.0,
+      "e_source": [],
+      "dw_carried_term": 0.0,
+      "dw_added_term": 0.0,
+      "post_supplier": null,
+      "packet_source_matches_row": false
+     },
+     "ii.xor:GREET": {
+      "w_before": 0.4,
+      "w_after": 0.4,
+      "dw": 0.0,
+      "pre_before": 3600.0,
+      "post_before": null,
+      "pre_after": 4371.0,
+      "post_after": null,
+      "e_carried_in": 0.0,
+      "e_added": 0.0,
+      "e_after": 0.0,
+      "e_source": [],
+      "dw_carried_term": 0.0,
+      "dw_added_term": 0.0,
+      "post_supplier": null,
+      "packet_source_matches_row": false
+     },
+     "ii.twin:GREET": {
+      "w_before": 0.4,
+      "w_after": 0.4,
+      "dw": 0.0,
+      "pre_before": 3857.0,
+      "post_before": null,
+      "pre_after": 3857.0,
+      "post_after": null,
+      "e_carried_in": 0.0,
+      "e_added": 0.0,
+      "e_after": 0.0,
+      "e_source": [],
+      "dw_carried_term": 0.0,
+      "dw_added_term": 0.0,
+      "post_supplier": null,
+      "packet_source_matches_row": false
+     }
+    },
+    "other_14_max_abs_dw": 0.0,
+    "clock_gap": -257.0,
+    "decay": 1.0
+   },
+   {
+    "trial": 19,
+    "epoch": 5,
+    "delivered": [
+     [
+      "ii.xor:GOAL",
+      2
+     ],
+     [
+      "ii.twin:GREET",
+      2
+     ]
+    ],
+    "crossing": null,
+    "peak_drive": 0.7059975220676764,
+    "answer": "GREET",
+    "packet_rows": [],
+    "reward": 0.6854466977649956,
+    "factor": {
+     "stim_key": "awl bee cud dip",
+     "r": 1.0,
+     "expected_before": 0.31455330223500444,
+     "label_right": true,
+     "value": 0.6854466977649956
+    },
+    "rows": {
+     "ii.xor:GOAL": {
+      "w_before": 0.4,
+      "w_after": 0.4,
+      "dw": 0.0,
+      "pre_before": 4114.0,
+      "post_before": null,
+      "pre_after": 4628.0,
+      "post_after": null,
+      "e_carried_in": 0.0,
+      "e_added": 0.0,
+      "e_after": 0.0,
+      "e_source": [],
+      "dw_carried_term": 0.0,
+      "dw_added_term": 0.0,
+      "post_supplier": null,
+      "packet_source_matches_row": false
+     },
+     "ii.twin:GOAL": {
+      "w_before": 0.4,
+      "w_after": 0.4,
+      "dw": 0.0,
+      "pre_before": 4371.0,
+      "post_before": null,
+      "pre_after": 4371.0,
+      "post_after": null,
+      "e_carried_in": 0.0,
+      "e_added": 0.0,
+      "e_after": 0.0,
+      "e_source": [],
+      "dw_carried_term": 0.0,
+      "dw_added_term": 0.0,
+      "post_supplier": null,
+      "packet_source_matches_row": false
+     },
+     "ii.xor:GREET": {
+      "w_before": 0.4,
+      "w_after": 0.4,
+      "dw": 0.0,
+      "pre_before": 4371.0,
+      "post_before": null,
+      "pre_after": 4371.0,
+      "post_after": null,
+      "e_carried_in": 0.0,
+      "e_added": 0.0,
+      "e_after": 0.0,
+      "e_source": [],
+      "dw_carried_term": 0.0,
+      "dw_added_term": 0.0,
+      "post_supplier": null,
+      "packet_source_matches_row": false
+     },
+     "ii.twin:GREET": {
+      "w_before": 0.4,
+      "w_after": 0.4,
+      "dw": 0.0,
+      "pre_before": 3857.0,
+      "post_before": null,
+      "pre_after": 4628.0,
+      "post_after": null,
+      "e_carried_in": 0.0,
+      "e_added": 0.0,
+      "e_after": 0.0,
+      "e_source": [],
+      "dw_carried_term": 0.0,
+      "dw_added_term": 0.0,
+      "post_supplier": null,
+      "packet_source_matches_row": false
+     }
+    },
+    "other_14_max_abs_dw": 0.0,
+    "clock_gap": -257.0,
+    "decay": 1.0
+   },
+   {
+    "trial": 20,
+    "epoch": 5,
+    "delivered": [
+     [
+      "ii.xor:GREET",
+      2
+     ],
+     [
+      "ii.twin:GREET",
+      2
+     ]
+    ],
+    "crossing": null,
+    "peak_drive": 0.7059975220676764,
+    "answer": "GREET",
+    "packet_rows": [],
+    "reward": 0.4798126884354968,
+    "factor": {
+     "stim_key": "awl bee cud dip",
+     "r": 1.0,
+     "expected_before": 0.520187311564503,
+     "label_right": true,
+     "value": 0.4798126884354968
+    },
+    "rows": {
+     "ii.xor:GOAL": {
+      "w_before": 0.4,
+      "w_after": 0.4,
+      "dw": 0.0,
+      "pre_before": 4628.0,
+      "post_before": null,
+      "pre_after": 4628.0,
+      "post_after": null,
+      "e_carried_in": 0.0,
+      "e_added": 0.0,
+      "e_after": 0.0,
+      "e_source": [],
+      "dw_carried_term": 0.0,
+      "dw_added_term": 0.0,
+      "post_supplier": null,
+      "packet_source_matches_row": false
+     },
+     "ii.twin:GOAL": {
+      "w_before": 0.4,
+      "w_after": 0.4,
+      "dw": 0.0,
+      "pre_before": 4371.0,
+      "post_before": null,
+      "pre_after": 4371.0,
+      "post_after": null,
+      "e_carried_in": 0.0,
+      "e_added": 0.0,
+      "e_after": 0.0,
+      "e_source": [],
+      "dw_carried_term": 0.0,
+      "dw_added_term": 0.0,
+      "post_supplier": null,
+      "packet_source_matches_row": false
+     },
+     "ii.xor:GREET": {
+      "w_before": 0.4,
+      "w_after": 0.4,
+      "dw": 0.0,
+      "pre_before": 4371.0,
+      "post_before": null,
+      "pre_after": 4885.0,
+      "post_after": null,
+      "e_carried_in": 0.0,
+      "e_added": 0.0,
+      "e_after": 0.0,
+      "e_source": [],
+      "dw_carried_term": 0.0,
+      "dw_added_term": 0.0,
+      "post_supplier": null,
+      "packet_source_matches_row": false
+     },
+     "ii.twin:GREET": {
+      "w_before": 0.4,
+      "w_after": 0.4,
+      "dw": 0.0,
+      "pre_before": 4628.0,
+      "post_before": null,
+      "pre_after": 4885.0,
+      "post_after": null,
+      "e_carried_in": 0.0,
+      "e_added": 0.0,
+      "e_after": 0.0,
+      "e_source": [],
+      "dw_carried_term": 0.0,
+      "dw_added_term": 0.0,
+      "post_supplier": null,
+      "packet_source_matches_row": false
+     }
+    },
+    "other_14_max_abs_dw": 0.0,
+    "clock_gap": -257.0,
+    "decay": 1.0
+   },
+   {
+    "trial": 21,
+    "epoch": 6,
+    "delivered": [
+     [
+      "ii.xor:GOAL",
+      2
+     ],
+     [
+      "ii.twin:GOAL",
+      2
+     ]
+    ],
+    "crossing": null,
+    "peak_drive": 0.7059975220676764,
+    "answer": "GREET",
+    "packet_rows": [],
+    "reward": -1.0,
+    "factor": {
+     "stim_key": "awl bee cud dip",
+     "r": -1.0,
+     "expected_before": 0.6641311180951521,
+     "label_right": false,
+     "value": -1.0
+    },
+    "rows": {
+     "ii.xor:GOAL": {
+      "w_before": 0.4,
+      "w_after": 0.4,
+      "dw": 0.0,
+      "pre_before": 4628.0,
+      "post_before": null,
+      "pre_after": 5142.0,
+      "post_after": null,
+      "e_carried_in": 0.0,
+      "e_added": 0.0,
+      "e_after": 0.0,
+      "e_source": [],
+      "dw_carried_term": -0.0,
+      "dw_added_term": -0.0,
+      "post_supplier": null,
+      "packet_source_matches_row": false
+     },
+     "ii.twin:GOAL": {
+      "w_before": 0.4,
+      "w_after": 0.4,
+      "dw": 0.0,
+      "pre_before": 4371.0,
+      "post_before": null,
+      "pre_after": 5142.0,
+      "post_after": null,
+      "e_carried_in": 0.0,
+      "e_added": 0.0,
+      "e_after": 0.0,
+      "e_source": [],
+      "dw_carried_term": -0.0,
+      "dw_added_term": -0.0,
+      "post_supplier": null,
+      "packet_source_matches_row": false
+     },
+     "ii.xor:GREET": {
+      "w_before": 0.4,
+      "w_after": 0.4,
+      "dw": 0.0,
+      "pre_before": 4885.0,
+      "post_before": null,
+      "pre_after": 4885.0,
+      "post_after": null,
+      "e_carried_in": 0.0,
+      "e_added": 0.0,
+      "e_after": 0.0,
+      "e_source": [],
+      "dw_carried_term": -0.0,
+      "dw_added_term": -0.0,
+      "post_supplier": null,
+      "packet_source_matches_row": false
+     },
+     "ii.twin:GREET": {
+      "w_before": 0.4,
+      "w_after": 0.4,
+      "dw": 0.0,
+      "pre_before": 4885.0,
+      "post_before": null,
+      "pre_after": 4885.0,
+      "post_after": null,
+      "e_carried_in": 0.0,
+      "e_added": 0.0,
+      "e_after": 0.0,
+      "e_source": [],
+      "dw_carried_term": -0.0,
+      "dw_added_term": -0.0,
+      "post_supplier": null,
+      "packet_source_matches_row": false
+     }
+    },
+    "other_14_max_abs_dw": 0.0,
+    "clock_gap": -257.0,
+    "decay": 1.0
+   },
+   {
+    "trial": 22,
+    "epoch": 6,
+    "delivered": [
+     [
+      "ii.xor:GREET",
+      2
+     ],
+     [
+      "ii.twin:GOAL",
+      2
+     ]
+    ],
+    "crossing": null,
+    "peak_drive": 0.7059975220676764,
+    "answer": "GREET",
+    "packet_rows": [],
+    "reward": 0.8351082173333934,
+    "factor": {
+     "stim_key": "awl bee cud dip",
+     "r": 1.0,
+     "expected_before": 0.16489178266660653,
+     "label_right": true,
+     "value": 0.8351082173333934
+    },
+    "rows": {
+     "ii.xor:GOAL": {
+      "w_before": 0.4,
+      "w_after": 0.4,
+      "dw": 0.0,
+      "pre_before": 5142.0,
+      "post_before": null,
+      "pre_after": 5142.0,
+      "post_after": null,
+      "e_carried_in": 0.0,
+      "e_added": 0.0,
+      "e_after": 0.0,
+      "e_source": [],
+      "dw_carried_term": 0.0,
+      "dw_added_term": 0.0,
+      "post_supplier": null,
+      "packet_source_matches_row": false
+     },
+     "ii.twin:GOAL": {
+      "w_before": 0.4,
+      "w_after": 0.4,
+      "dw": 0.0,
+      "pre_before": 5142.0,
+      "post_before": null,
+      "pre_after": 5399.0,
+      "post_after": null,
+      "e_carried_in": 0.0,
+      "e_added": 0.0,
+      "e_after": 0.0,
+      "e_source": [],
+      "dw_carried_term": 0.0,
+      "dw_added_term": 0.0,
+      "post_supplier": null,
+      "packet_source_matches_row": false
+     },
+     "ii.xor:GREET": {
+      "w_before": 0.4,
+      "w_after": 0.4,
+      "dw": 0.0,
+      "pre_before": 4885.0,
+      "post_before": null,
+      "pre_after": 5399.0,
+      "post_after": null,
+      "e_carried_in": 0.0,
+      "e_added": 0.0,
+      "e_after": 0.0,
+      "e_source": [],
+      "dw_carried_term": 0.0,
+      "dw_added_term": 0.0,
+      "post_supplier": null,
+      "packet_source_matches_row": false
+     },
+     "ii.twin:GREET": {
+      "w_before": 0.4,
+      "w_after": 0.4,
+      "dw": 0.0,
+      "pre_before": 4885.0,
+      "post_before": null,
+      "pre_after": 4885.0,
+      "post_after": null,
+      "e_carried_in": 0.0,
+      "e_added": 0.0,
+      "e_after": 0.0,
+      "e_source": [],
+      "dw_carried_term": 0.0,
+      "dw_added_term": 0.0,
+      "post_supplier": null,
+      "packet_source_matches_row": false
+     }
+    },
+    "other_14_max_abs_dw": 0.0,
+    "clock_gap": -257.0,
+    "decay": 1.0
+   },
+   {
+    "trial": 23,
+    "epoch": 6,
+    "delivered": [
+     [
+      "ii.xor:GOAL",
+      2
+     ],
+     [
+      "ii.twin:GREET",
+      2
+     ]
+    ],
+    "crossing": null,
+    "peak_drive": 0.7059975220676764,
+    "answer": "GREET",
+    "packet_rows": [],
+    "reward": 0.5845757521333755,
+    "factor": {
+     "stim_key": "awl bee cud dip",
+     "r": 1.0,
+     "expected_before": 0.4154242478666246,
+     "label_right": true,
+     "value": 0.5845757521333755
+    },
+    "rows": {
+     "ii.xor:GOAL": {
+      "w_before": 0.4,
+      "w_after": 0.4,
+      "dw": 0.0,
+      "pre_before": 5142.0,
+      "post_before": null,
+      "pre_after": 5656.0,
+      "post_after": null,
+      "e_carried_in": 0.0,
+      "e_added": 0.0,
+      "e_after": 0.0,
+      "e_source": [],
+      "dw_carried_term": 0.0,
+      "dw_added_term": 0.0,
+      "post_supplier": null,
+      "packet_source_matches_row": false
+     },
+     "ii.twin:GOAL": {
+      "w_before": 0.4,
+      "w_after": 0.4,
+      "dw": 0.0,
+      "pre_before": 5399.0,
+      "post_before": null,
+      "pre_after": 5399.0,
+      "post_after": null,
+      "e_carried_in": 0.0,
+      "e_added": 0.0,
+      "e_after": 0.0,
+      "e_source": [],
+      "dw_carried_term": 0.0,
+      "dw_added_term": 0.0,
+      "post_supplier": null,
+      "packet_source_matches_row": false
+     },
+     "ii.xor:GREET": {
+      "w_before": 0.4,
+      "w_after": 0.4,
+      "dw": 0.0,
+      "pre_before": 5399.0,
+      "post_before": null,
+      "pre_after": 5399.0,
+      "post_after": null,
+      "e_carried_in": 0.0,
+      "e_added": 0.0,
+      "e_after": 0.0,
+      "e_source": [],
+      "dw_carried_term": 0.0,
+      "dw_added_term": 0.0,
+      "post_supplier": null,
+      "packet_source_matches_row": false
+     },
+     "ii.twin:GREET": {
+      "w_before": 0.4,
+      "w_after": 0.4,
+      "dw": 0.0,
+      "pre_before": 4885.0,
+      "post_before": null,
+      "pre_after": 5656.0,
+      "post_after": null,
+      "e_carried_in": 0.0,
+      "e_added": 0.0,
+      "e_after": 0.0,
+      "e_source": [],
+      "dw_carried_term": 0.0,
+      "dw_added_term": 0.0,
+      "post_supplier": null,
+      "packet_source_matches_row": false
+     }
+    },
+    "other_14_max_abs_dw": 0.0,
+    "clock_gap": -257.0,
+    "decay": 1.0
+   },
+   {
+    "trial": 24,
+    "epoch": 6,
+    "delivered": [
+     [
+      "ii.xor:GREET",
+      2
+     ],
+     [
+      "ii.twin:GREET",
+      2
+     ]
+    ],
+    "crossing": null,
+    "peak_drive": 0.7059975220676764,
+    "answer": "GREET",
+    "packet_rows": [],
+    "reward": 0.40920302649336293,
+    "factor": {
+     "stim_key": "awl bee cud dip",
+     "r": 1.0,
+     "expected_before": 0.5907969735066372,
+     "label_right": true,
+     "value": 0.40920302649336293
+    },
+    "rows": {
+     "ii.xor:GOAL": {
+      "w_before": 0.4,
+      "w_after": 0.4,
+      "dw": 0.0,
+      "pre_before": 5656.0,
+      "post_before": null,
+      "pre_after": 5656.0,
+      "post_after": null,
+      "e_carried_in": 0.0,
+      "e_added": 0.0,
+      "e_after": 0.0,
+      "e_source": [],
+      "dw_carried_term": 0.0,
+      "dw_added_term": 0.0,
+      "post_supplier": null,
+      "packet_source_matches_row": false
+     },
+     "ii.twin:GOAL": {
+      "w_before": 0.4,
+      "w_after": 0.4,
+      "dw": 0.0,
+      "pre_before": 5399.0,
+      "post_before": null,
+      "pre_after": 5399.0,
+      "post_after": null,
+      "e_carried_in": 0.0,
+      "e_added": 0.0,
+      "e_after": 0.0,
+      "e_source": [],
+      "dw_carried_term": 0.0,
+      "dw_added_term": 0.0,
+      "post_supplier": null,
+      "packet_source_matches_row": false
+     },
+     "ii.xor:GREET": {
+      "w_before": 0.4,
+      "w_after": 0.4,
+      "dw": 0.0,
+      "pre_before": 5399.0,
+      "post_before": null,
+      "pre_after": 5913.0,
+      "post_after": null,
+      "e_carried_in": 0.0,
+      "e_added": 0.0,
+      "e_after": 0.0,
+      "e_source": [],
+      "dw_carried_term": 0.0,
+      "dw_added_term": 0.0,
+      "post_supplier": null,
+      "packet_source_matches_row": false
+     },
+     "ii.twin:GREET": {
+      "w_before": 0.4,
+      "w_after": 0.4,
+      "dw": 0.0,
+      "pre_before": 5656.0,
+      "post_before": null,
+      "pre_after": 5913.0,
+      "post_after": null,
+      "e_carried_in": 0.0,
+      "e_added": 0.0,
+      "e_after": 0.0,
+      "e_source": [],
+      "dw_carried_term": 0.0,
+      "dw_added_term": 0.0,
+      "post_supplier": null,
+      "packet_source_matches_row": false
+     }
+    },
+    "other_14_max_abs_dw": 0.0,
+    "clock_gap": -257.0,
+    "decay": 1.0
+   }
+  ]
+ }
+}

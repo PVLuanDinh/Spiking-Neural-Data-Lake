@@ -244,6 +244,11 @@ three changes. Every other line is the same:
   learner could be told SEPARABLE on a separator the bound forbids it to learn. Not built: no bound-ON run
   exists, and the switch is OFF everywhere. The form (diagnosis reads the population's `out_band`, or the loop
   refuses a bound-ON diagnosis until it does) is for A+B.
+- **Where the bound first matters (dated 2026-12-06, A):** on the port today the chat mask is all off, so no chat
+  deposit lands on a shared population; the bound matters first on the arm path that section 4 measures.
+  R-BAND-POPULATION runs on a fixture with the mask on (an unmasked context) and two actors sharing one
+  bound-ON population (B). **Dated line (B):** the first chat-mask-on use of a shared population re-runs that
+  red on the real port.
 - **The loop's stop-on-SEPARABLE reads the BOX certificate** (the capped `margin`, outputs in the 1e4 box), not
   `band_margin`. `band_margin` is report only; the loop is a later consumer of it, by its own dated row.
 
@@ -313,15 +318,119 @@ switch is OFF everywhere; no seed was read.
   - R-BM-OFF-IDENTICAL: flag-off diagnosis byte-equal to the d07ff07b certificate on four fixtures; flag-on
     adds only `band_margin`.
 - Readings for A+B (not settled by this build):
-  1. On C16's c1d witness with labels free, `band_margin` reads +0.649 (normalised 0.184), separable, but a
+  1. (Superseded by 9.1: the contact is not binding.) On C16's c1d witness with labels free, `band_margin` reads +0.649 (normalised 0.184), separable, but a
      label cone coefficient touches the 1e4 box, so it is "not usable" by 3.3. With labels held it reads
-     +0.550, usable. The box contact may be a degenerate vertex (c is free along directions where the
+     +0.550, usable **[Corrected 2026-12-06 at 4c23eca5, row (ii): read with a held neuron's cascade b free; superseded, see 9.3.]**. The box contact may be a degenerate vertex (c is free along directions where the
      effective weight stays inside `|w| <= w_max`). If so, 3.3's `box_contact_c` would mark most stack-ON reads
      not usable.
   2. R-BM-BOUNDED's fixture plants a fixed GREET output of 20 (over the band), so it also reads "not usable"
-     (`over_band_fixed`). The in-band variant (fixed 4.0) reads margin -0.0, separable False.
+     (`over_band_fixed`). The in-band variant (fixed 4.0) reads margin -0.0, separable False. **[Corrected 2026-12-06 at 4c23eca5, row (ii): read with a held neuron's cascade b free; superseded, see 9.3.]**
   3. The 06:40Z amended spec's `max_out_reached` and "unbounded in grown outputs" (NOT INFORMATIVE) were not
      built. The settled design (r1, 3.2) does not list them. `max_abs_out` rides on commit and snapshot rows,
      and `over_band_current` counts the over-band outputs here.
   4. On the port, the published chat mask is all off, so no chat deposit lands on a shared population today.
      The shared-population red drives deposits through an unmasked context.
+
+### 9.1 Folds (A+B CONFIRM WITH CHANGES on f829a0b9, relay 09:01Z)
+
+| item | from | folded |
+|---|---|---|
+| box binding: when `box_contact_c`, re-solve the band LP once with the cone box at 10 x 1e4; same margin within LP tolerance (`READER["tol"]`, B's, the stricter) -> `box_contact_c_binding` False and usable, else "not usable: box binding"; `margin_box10` and `box10_move` logged; `margin_labels_held` (c = 0) logged as a LOWER BOUND only **[Corrected 2026-12-06 at 4c23eca5, row (ii): read with a held neuron's cascade b free; superseded, see 9.3.]** | A+B | `grown_separator` band block; reds: c1d labels free (move -1.2e-10, non-binding, usable), planted binding (cone box 1e-2, fixture only) |
+| `max_out_reached` (largest \|grown out\| in the certificate's own box solution) and `max_out_current` (largest \|current grown output\|), report only, inside `band_margin`; no "unbounded" label text (that belongs to the owed section 6 in-band row) | B, A | band block + after the certificate LP |
+| -0.0 margin reads 0.0 | A | `+ 0.0`; red |
+| R-BM-BOUNDED in-band variant strictly negative: two fixed GREET outputs of 4.0 (in band) -> box certificate SEPARABLE with box contact, band margin -0.666 **[Corrected 2026-12-06 at 4c23eca5, row (ii): read with a held neuron's cascade b free; superseded, see 9.3.]** (< -1e-6), normalised < 0, separable False, usable; R-BM-INBAND strictly positive and usable | B, A | reds |
+| section 6 port sentence; R-BAND-POPULATION fixture cited; dated re-run line for the first chat-mask-on shared population | A, B | section 6 |
+
+Reading after the fold: on c1d (labels free) the box contact is NOT binding (margin unchanged at 10 x the box and
+also down to a box of 0.1), so the +0.649 read is usable. `max_out_reached` reads the output box (1e4) on every
+fixture here: the capped certificate's separator sits on the output box, as `box_contact` already said.
+
+### 9.2 Row (ii) built (2026-12-06, A+B ruling 19:52Z)
+
+- A held label neuron (`_g9_neuron_mask` False) is held AT ITS CURRENT WEIGHT: c = 0, b_k0 = 1, every
+  other b_kj = 0 (`capacity_certificate._basis_bounds`), in `grown_separator` and
+  `stack_separating_witness`. The band LP copies the box bounds, so it inherits the pin.
+- Reds: `test_r_ii_basis_row_zero_is_the_current_weight_and_a_held_neuron_pins_to_it` (basis row 0
+  byte-equal to `neuron.w` on all 9 neurons); `test_r_ii_held_neuron_separator_weight_equals_its_current_weight_and_old_bounds_move_it`
+  (each of the 9 held in turn: separator row == current weight; at 40f83977 all 9 move).
+- Disclosed: on this fixture each neuron's basis has ONE row, so the old free b could only scale w;
+  the zero rows are checked on the bounds alone.
+- Readings that moved (every label neuron held, c1d witness 9900): box `held` SEPARABLE -> UNRESOLVED
+  ("nothing found under the bounds"); band_margin held +0.550 -> -0.204 (usable); bias20 -> -5.25
+  (not usable, fixed over band); two fixed 4.0 -> -1.356 (was -0.666). Labels free unchanged
+  (SEPARABLE, +0.649). The 7 tests planted under the old meaning are strict xfail (`ROW_II`) until
+  A+B rule a re-plant. PR 23 carries no neuron-mask refusal.
+
+### 9.3 Sweep after row (ii) (2026-12-06, A+B 19:59Z)
+
+Every recorded reading made under a `_g9_neuron_mask` hold on a stacked learner before 4c23eca5 was read
+with the held neuron's cascade coefficients b free in [0, 1], so the "held" neuron could move (on the c1d
+fixture, by scaling its one basis row). Searched: PR 23 evidence records, tests, src callers; PR 44
+(claude/g10-engine-binder-1205) and PR 28 (claude/project-thread-zyf1rq) records.
+
+| reading (where) | status at 4c23eca5 |
+|---|---|
+| c1d witness 9900, every label held, band_margin +0.550 usable (9 reading 1; relayed to A+B) | SUPERSEDED: re-read -0.204, usable. B's "lower bound" ruling on it is withdrawn |
+| c1d witness 9900, every label held, box certificate SEPARABLE (fixture `held`, R-BM-OFF-IDENTICAL; R-BM-INBAND) | SUPERSEDED: re-read UNRESOLVED, "nothing found under the bounds" |
+| two fixed GREET 4.0, every label held: box SEPARABLE with box contact, band -0.666 (9.1) | SUPERSEDED: box UNRESOLVED, band -1.356 |
+| fixed GREET 4.0 reading -0.0 (9 reading 2; already replaced by 9.1) | SUPERSEDED |
+| GREET 20 fixed, every label held: box SEPARABLE, band "not usable: fixed outputs above w_max fire" (R-BM-BOUNDED) | SUPERSEDED: box UNRESOLVED; band -5.25, still not usable for the same reason |
+| over-band learner, every label held (R-BM-OVER) and zero-margin red | SUPERSEDED with their tests (strict xfail ROW_II until re-planted) |
+| `margin_labels_held` (band LP with c = 0, b free) as a LOWER BOUND (9.1) | WITHDRAWN as "labels held": c = 0 with b free is not held at the current weight. Field kept, report only, until A+B rule its fate |
+| band-keyed stop (b03ebb34, 40f83977) | NOT affected: its reds use planted adapters, no neuron-mask read; design sec 4 cost line names the labels-held re-solve only as a cost |
+| PR 44 G10-ENGINE-GEN-BATTERY-OWED line 105 | already names the defect; its copy of this record arrives at its next merge of PR 23 |
+
+Gate 10 is NOT on the list: `diagnose_posed` never searches a separator (k = 0 without an exact lift witness
+returns UNRESOLVED with PART_D_CONE), so no posed reading is SEPARABLE under any hold; every GrowthLoop/adapter
+diagnosis call passes `neuron_mask=[True] * n` (growth_loop.py 1425, 1850-1885), i.e. nothing held. The stack-ON
+branches 3/4 reds (test_stack_on_certificate.py) set no neuron mask.
+
+### 9.4 Re-plant of the 7 ROW_II reds: intent written BEFORE any value was computed (2026-12-06)
+
+Fixture fact used (structure only, read before writing this): on C16's c1d witness 9900 the two grown
+units (both sign +) fire on every GOAL item (unit 0 only) and on 10 GREET items (both units); 8 GREET items
+fire neither unit. So with labels held at a row that is the SAME for every label, those 8 items tie every
+label and no grown output can separate them.
+
+Fixture `H(d)`: the c1d witness, stack ON, every label neuron held, each label's current row set to the
+constant row r = 1.0 (inside w_max 4.0; no cascade yet, so one basis row) except GREET's row = (1 + d) r.
+Intent: the held labels give GREET a fixed lead d * psp(x).r on every item; GOAL items must be lifted by
+unit 0's GOAL output; the 8 silent GREET items are read by the held lead alone, so they cap the margin.
+Hand check: an independent small LP in the test over the grown outputs only (no c, no b: held means
+fixed), with the held drive psp.w computed directly. Planted mutant: `_basis_bounds` returns b in [0, 1]
+for held neurons (the pre-4c23eca5 meaning); every re-planted red must fail under it.
+
+| red | expected outcome (written first) | why the mutant must fail it |
+|---|---|---|
+| R-BM-INBAND on H(d), no fixed outputs | box SEPARABLE; band margin > 0, separable, usable, no label; band margin == hand LP | b free lowers the other labels' rows, so the silent items' margin rises above d p: margin != hand LP |
+| R-BM-BOUNDED on H(d), unit 0 GREET fixed 20 | box SEPARABLE (GOAL output up to 1e4 overcomes 20 a); band margin < 0 (GOAL output <= 4 cannot), == hand LP; over_band_fixed 1, not usable | same: band margin != hand LP |
+| R-BM-OVER on H(d), unit 0 outputs all 9 (variable) | over_band_current 9, max_out_current 9.0, usable, labelled BAND_OVER_LEARNER; band margin == R-BM-INBAND's hand LP (current values do not enter the band LP) | same |
+| R-BM-BOUNDED in-band variant on H(d), units 0 and 2 GREET fixed 4.0 | box SEPARABLE; band margin < -1e-6, separable False, usable; == hand LP | same |
+| zero-margin red on H(0) (all rows equal), no fixed outputs | band margin exactly +0.0 (silent items tie every label; all-zero outputs reach 0), normalised +0.0, separable False | b free sets GREET's b above the others: silent items read a positive margin |
+| R-BM-OFF-IDENTICAL [held], [bias20] | RETIRED (dated): their purpose is byte identity with the pre-band build d07ff07b, which reads holds with b free; row (ii) changes held reads after it on purpose, so identity is not defined there. Band non-interference stays covered by [witness] and [stack_off] | n/a |
+
+d is chosen after this line only so that d * min p over the silent items clears READER's margin floor; its
+value and the hand LP values are written into 9.5 after the run.
+
+### 9.5 Re-plant run and multi-row red (2026-12-06, after 9.4)
+
+- d = 0.1 (the floor rule of 9.4). Every 9.4 expectation held as written; certificate == hand LP within 1e-15:
+  INBAND box SEPARABLE 0.39627, band +0.39627 usable; BOUNDED (20) box SEPARABLE 0.39627, band -5.5907 not
+  usable; OVER band +0.39627 labelled; in-band variant (two 4.0) box SEPARABLE, band -1.6949 usable;
+  H(0) band +0.0. Mutant (b free): band +0.5730 / -2.5972 / +0.5730 / -0.6493 / +0.5730, so every re-planted
+  red fails under it (`test_r_bm_replanted_red_fails_under_the_planted_b_free_mutant`, 5 cases).
+- ROW_II marker removed: 5 reds re-planted and green as written, 2 params retired (9.4 table).
+- Multi-row (item 3): six real `learn_turn` teaching turns on the stacked c1d witness build 6-level cascades on
+  neurons 0, 2, 6, 8 (0 and 2 with deeper rows differing from row 0). Red 1: row 0 byte-equal to `neuron.w`
+  on every neuron (real teaching path: no finding). Red 2: each multi-row neuron held in turn, separator row ==
+  current weight; mutant b_k0 + b_k1 free moves all four.
+- FACT for A+B: with b_k0 pinned at 1, the existing `sum_j b_kj <= 1` row and b >= 0 already force every
+  deeper b to 0 (mutant freeing b_k1 alone moves nothing, pinned in the red). The explicit zero bounds are
+  belt and braces; the pin that matters is b_k0 = 1.
+- Until A+B confirm this, held-label band reads stay report-only. PR 44 keeps its neuron-mask refusal until it
+  merges at or after this commit.
+
+- 2026-12-06 (A+B 20:07Z): `margin_labels_held` DELETED from the band block (c = 0 with the cascade b free was
+  never "labels held"; row (ii), 4c23eca5). It returns only under an accurate name. Held-label band reads may be
+  used on stacked learners on any tree at or after 6f2fe35d; line-mask holds stay refused. From now on each
+  red's intents get their own commit before the run (B).
