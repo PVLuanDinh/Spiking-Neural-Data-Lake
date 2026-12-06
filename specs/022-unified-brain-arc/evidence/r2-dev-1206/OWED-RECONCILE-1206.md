@@ -116,3 +116,22 @@ first: `tests/test_r2_instr_fix.py::test_p3_a_still_positive_control_makes_the_s
 `verdict()` and passes; the two instrument test files (378 non-pool) and `--selfcheck` pass; ruff clean. This moves the
 instrument blob past C+D's 34d93fab, so C+D re-confirm the one-hunk diff before the dev run. The dev block's own verdict keeps
 the I_K2 rule; for the dev run the K1g_POS reading is still read per seed from per_seed.json.
+
+## 7. Run record pins and the counted-seed read plan (2026-12-06, pre-data)
+
+C and D CONFIRM the e406196d diff and the K3_phase reading. The dev run uses tree e406196d, instrument blob 6f039720, base
+e1b3ae3c (D did not verify the base checkout's contents; the instrument's `_check_base` refuses any other head). K3_phase's
+meaning depends on the clock fix: the circadian-p4b fix in this tree is 1e63734d ("finding (iii) -- the clock phase rides
+_T_STATE as one named sub-record"), with its rounds 2-5 after it, all ancestors of e406196d.
+
+Counted seeds, only after the dev run's reading is recorded with every dev red firing and no INVALID dev seed explained away
+(D3 item 6, registered order and blocks, each block read ONCE; nothing here changes them):
+
+1. P1: `R2_CONFIRMATORY_GO=P1`, `--campaign <OUT_P1> --seeds 15010,...,15017 --base-src <e1b3ae3c>/src`. Verdict lines
+   R2-c1..c4, R2-c8, FAILWRITE. Reserve 15020-15027 only per the reserve rule (more than 2 INVALID halts, D4).
+2. P2: `R2_CONFIRMATORY_GO=P2`, seeds 15030-15037 (reserve 15040-15047). R2-c6 with K3_phase as a real cross-check; any K3
+   difference read by its half (c6_k3_split) first.
+3. P3: `R2_CONFIRMATORY_GO=P3`, seeds 15050-15057 (reserve 15060-15067), no base arms. R2-c7; a still K1g_POS makes that seed
+   INVALID (built at e406196d).
+Each block needs its own coordinator route on the owner's machine under the heavy-run lock, from the same tree pins as the
+dev run unless a dated amendment says otherwise, and the result record names the part, tree, blob and base.
