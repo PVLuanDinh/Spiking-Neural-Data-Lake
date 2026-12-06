@@ -60,3 +60,18 @@
   Run commit: this record's commit. Driver `feed_readout.run_feed_pilot_seed(seed, feed_column=join_law_feed_column,
   return_rows=zero_return_rows, problem_a=PROBLEMS["c1d"], problem_b=PROBLEMS["ac1d"])`, epochs 400, seeds
   9960-9967, each in a fresh throwaway home. One attempt only (A3 r2 item 6); 772000-772063 untouched.
+
+## Pre-data line: A/B pick unverified on the taught learner (2026-12-06 ~02:10Z; C+D decided, A+B consistent)
+
+The A = c1d, B = ac1d choice above rests on the A3 r2 screen (705bc9a), whose premise (CAPACITY with a
+lift witness on all eight seeds) was read on the 52-input chat learner, not on the learner this contrast
+teaches (RE-LABEL above). So NO counted (confirmatory) join-contrast seed runs on this freeze until c1d
+and ac1d are RE-SCREENED by the same A3 r2 rule on the taught learner (the posed actor's own Part D
+learner on its reservoir fork), which needs gate 10's real binding (PR 23 design row 0295aebf), and with
+the reader the readout-encoding row adopts (the T131 carry; D). If the re-screen agrees (c1d CAPACITY
+for the taught learner, ac1d eligible as B), the freeze stands with the re-screen cited; if not, the A/B
+choice goes back to C+D by its own amendment. The join reading never claims "a capacity problem for the
+actor's learner" from the screen; if that premise is needed it comes from the run's own no-join arm
+failing (A). Independent support, noted and not a substitute: the C16 port control read c1d CAPACITY
+8/8 on the arm path (B); T131 found reader R solves c1d on 0 of 320 (D). Losing position, recorded:
+C's option (b), keep the pick and read a null as INCONCLUSIVE.
