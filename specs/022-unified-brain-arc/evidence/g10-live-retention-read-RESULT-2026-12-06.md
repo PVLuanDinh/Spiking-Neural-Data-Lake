@@ -32,7 +32,7 @@ Luan's go: 2026-12-06 16:46Z ("Yes"). Measures only; decides nothing, changes no
 ## Side observation (reported, not read)
 
 - 661,530 of 784,868 episodes carry no `kind` field (counted as "None"); the rest are 119,917 `sleep` and 3,421
-  `turn`. That is a property of the lake's older episode records and does not touch this read: a posed_problem
+  `turn`. What those records are is not read here (a guess, unchecked: older episode schemas). It does not touch this read: a posed_problem
   event always carries kind "posed_problem". Not investigated here.
 - `segments/` is absent, so the BinLog count covers the whole lake.
 
