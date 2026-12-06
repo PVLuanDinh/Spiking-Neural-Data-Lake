@@ -182,3 +182,15 @@ LADDER-SEEDS: 49143-49386
 - Each child's temporary home is removed when the child exits (C).
 
 LADDER-RUNNER-PIN: a30e23fe2c75cbd3dc63c16e786c61db9550b0f7ccc6cba6881452bc3da82a52
+
+**Tail row part B runner (2026-12-06, built while part A runs; awaiting C and D's build review).** Modes `tail`,
+`taildrive`, `tailread`, `tailtime` in instruments/readout_contest.py. The piece driver and the per-seed attempt rules
+are the ladder's (`ladder_one` / `ladder_drive` now take `kind`), so cut-offs, crashes, the second-cut-off rule and the
+removal of child homes are unchanged. The reading is `tail_reading`: an exact Clopper-Pearson upper bound of the share
+of seeds with plain B60 drop above 0.10, judged at 256, 2,048 and 16,384, with B-learned and teeth as in the ladder;
+65,536 is report-only on the first 120 seeds. The candidate comes from a TAIL-CANDIDATE line written after part A; the
+runner refuses anything but "E.S1" (a fix needs its own reader build). No part B seed runs before C and D confirm this
+pin.
+
+TAIL-SEEDS: 49568-49967
+TAIL-RUNNER-PIN: 4de81a48fb472e541172285ea9e26245ffdc72fe165a8a80e60159cd400c29ba

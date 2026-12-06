@@ -28,6 +28,7 @@ merge. Base: landing branch claude/project-thread-1sesx2 at fae307ec (PR 18).
 | ladder block runner (ladder_seed, ladder_reading, ladder_one, ladder_drive, ladder_run_main; seeds from errata LADDER-SEEDS), pin 037ea98e, C+D sentences in the reader | eeb5415d..this commit | tests/test_event_code.py (11 pass, new: ladder reading pass / no teeth / B not learned / planted loss / 12 vs 13 crashes / wrong pin, crash + cut-off attempts); real-pool smoke of ladder_seed at 256; ruff OK; driver not exercised end to end | full battery |
 | ladder build folds (second cut-off = crash, B<0.90 seed count + bar without them, child home removed), errata dated lines, new pin a30e23fe | 70f42226..this commit | tests/test_event_code.py (11 pass, ladder test extended); ruff OK | full battery |
 | ladder block result (244 seed files + markers, reading, piece logs, note) | fca738ff..this commit | ASCII check | doc gates; full battery |
+| tail row: freeze, part A criteria + dev script, part B seed line, part B runner (tail_seed, tail_reading, clopper_pearson_upper, tail_run_main; ladder_one/ladder_drive take kind), pin 4de81a48 | b7431cb5..this commit | tests/test_event_code.py (12 pass, new: Clopper-Pearson 12/13 of 400, pass / fail / no teeth / B not learned / VOID, report rung, candidate refusal); ruff OK | full battery |
 
 ## Reds seen at the build, and whose they are
 

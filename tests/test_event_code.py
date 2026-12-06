@@ -365,3 +365,52 @@ def test_ladder_block_reading_rules_and_attempts(tmp_path, monkeypatch):
     assert '"with_r": true' in (tmp_path / "ladder_seed_101.json").read_text()
     rc.ladder_one(str(tmp_path), 100 + 30, seeds)
     assert '"with_r": false' in (tmp_path / "ladder_seed_130.json").read_text()
+
+
+def test_tail_reading_share_bar():
+    rc = readout_contest
+    assert abs(rc.clopper_pearson_upper(12, 400) - 0.0482) < 0.0005
+    assert abs(rc.clopper_pearson_upper(13, 400) - 0.0512) < 0.0005
+
+    def cell(drop, b=1.0):
+        return {
+            "drop": {"5": 0.0, "25": 0.0, "60": drop},
+            "lost": {"5": 0, "25": 0, "60": int(drop * 200) if drop > 0 else 0},
+            "b_acc_at": {"5": 0.5, "25": 0.9, "60": b},
+        }
+
+    def row(i, tails, b=1.0, twin=0.95, big=False):
+        rungs = {}
+        for n in (*rc.TAIL_RUNGS, *((rc.TAIL_BIG,) if big else ())):
+            rungs[str(n)] = {
+                "E.S1": cell(0.21 if i < tails else 0.0, b),
+                "E.S1.conflict": cell(twin + 0.01 * (i % 2)),
+            }
+        return {
+            "seed": i,
+            "runner_sha256": "a" * 64,
+            "reader_sha256": rc.READER_SHA256,
+            "candidate": "E.S1",
+            "big": big,
+            "rungs": rungs,
+            "refused": {},
+        }
+
+    ok = [row(i, 12, big=i < 120) for i in range(rc.TAIL_N)]
+    out = rc.tail_reading(ok, pin="a" * 64)
+    assert out["claim_binds_to"] == 16384 and out["rungs"]["256"]["above_020"] == 12
+    assert (
+        out["report_65536"]["status"].startswith("REPORT ONLY")
+        and out["report_65536"]["seeds"] == 120
+    )
+    assert (
+        rc.tail_reading([row(i, 13) for i in range(rc.TAIL_N)])["rungs"]["2048"]["status"] == "FAIL"
+    )
+    no_teeth = rc.tail_reading([row(i, 0, twin=0.1) for i in range(rc.TAIL_N)])
+    assert no_teeth["rungs"]["256"]["status"].startswith("NOT READ (no teeth")
+    assert no_teeth["claim_binds_to"] is None
+    out = rc.tail_reading([row(i, 0, b=0.8) for i in range(rc.TAIL_N)])
+    assert out["rungs"]["256"]["status"] == "NOT READ (B not learned)"
+    assert rc.tail_reading(ok[21:], crashed=range(21))["void_as_a_whole"]
+    with pytest.raises(SystemExit, match="TAIL-CANDIDATE|TAIL-SEEDS"):
+        rc.tail_seed(1, False)
