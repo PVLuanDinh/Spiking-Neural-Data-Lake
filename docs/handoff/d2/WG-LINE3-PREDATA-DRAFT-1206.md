@@ -276,3 +276,57 @@ The pool runner, the reader logic, ORDER and every other pin stand as frozen at 
 - an append to the corpus cache.
 
 A clean smoke still ends with reds "1-5 held".
+
+## 8. Amendment 1, pre-data (2026-12-06 ~22:00Z): the live brain has no reservoir
+
+**What was found.** Nothing ran: step 1 failed before boot, and WORK was never created. The facts below were read
+on Luan's machine, read-only.
+- **The daemon's code.** The live daemon runs from the main checkout through .venv-lake, at 9986ca48 (Nov 2), with
+  30 dirty files. That code predates D14 (70f7c2cd, Nov 29): its brain.py has no `_drive_reservoir`, no
+  `make_reservoir` and no `RESERVOIR_STATE`.
+- **The lake.** The lake copy holds no `reservoir_pool.json` record.
+- **The consequence.** Section 1's stream, "what the live brain's `_drive_reservoir` hands to `percept`", does not
+  exist on today's live brain. Line 3 as framed cannot run.
+
+**The change.**
+- **The brain that records** is origin/main f37dd1bf, the nearest build with the D14 reservoir. It runs from a clean
+  worktree at that commit with its own built `_native`. A bare src folder fails: `_native` exists only in a built
+  tree. That src goes first on the import path through the new required `--src` argument (`python -I` stays).
+- **Reds on the code** (new). The recorder stops unless:
+  - the imported package lies under `--src`;
+  - the tree's commit is exactly f37dd1bf2081191170876d7bf447956bb0616224;
+  - the tree has no tracked changes. Untracked build output is allowed.
+- **Red 4, relaxed.**
+  - When the lake holds a reservoir record, red 4 is unchanged.
+  - When it holds none, as now: the boot note must read "absent: fresh pool ..." and the boot pool must equal
+    `make_reservoir(0)`, binding and fingerprint. 0 is the daemon's seed: `make_brain(seed=0)` in learn_daemon.py at
+    both commits.
+  - The record states which form of red 4 held.
+- **Unchanged.** Reds 1-3 and 5, the audit hook, the 180-minute cap, the corpus-cache refusal, the pool read, the
+  reader, ORDER, and the other pins. Only `wg_line3_record` is re-pinned, to 6abc7b44f774. f37dd1bf has no input map (CI-IN
+  is not on main), so `input_map_sha256` reads null.
+
+**What a result is now.**
+- It is: the f37dd1bf brain's mixed wake input when booted on a copy of today's lake with a fresh reservoir.
+- It is NOT the live brain's own input. The live brain runs 9986ca48 and drives no reservoir.
+- A pass clears line 3 for that stream only. Once the live brain runs a D14 build, the stream can be re-recorded
+  from it under section 2 as frozen.
+- This is disclosed beside every verdict line.
+- Booting newer code on a lake written by older code is part of the run. Any boot refusal or migration error is a
+  stop, reported as is.
+
+**Seen in the cloud** (on a throwaway empty lake; origin/main worktree with `_native` copied from this branch's
+build, since native/ is identical between the two commits):
+- **A clean run:** reds "1-5 held"; red4 "amended: no record in the lake; factory pool at seed 0, fresh state";
+  code f37dd1bf, dirty false.
+- **The code red fired:** with --src pointing at this branch, "not f37dd1bf clean".
+- **The amended red 4 fired:** with the factory pool built at another seed, "boot pool != factory pool at the live
+  seed".
+
+**Machine steps (no live change).**
+1. `git worktree add --detach <WT> f37dd1bf` from the main checkout, after fetching origin. Build `_native` into
+   `<WT>/src` (maturin develop, or an editable install into a scratch venv). Never touch the main checkout's own
+   tree or .venv-lake's install.
+2. `python -I <branch>\docs\handoff\d2\wg_line3_record.py D:\AI-project\lanes\lake-copy-1206\g10-copy <WORK> --src <WT>\src`
+   - Use a free-threaded interpreter whose packages satisfy f37dd1bf.
+3. The pool read and the reader are unchanged.

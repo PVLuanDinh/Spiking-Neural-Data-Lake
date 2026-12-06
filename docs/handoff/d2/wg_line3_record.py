@@ -4,7 +4,13 @@ copy with outward connections and child processes refused at the Python layer, a
 Luan's machine only. The recorded array is private (percepts derived from chat): it is never
 uploaded; only the printed facts and hashes leave the machine.
 
-  python -I wg_line3_record.py <LIVE_HOME> <WORK_DIR> [--cap-min 180]
+  python -I wg_line3_record.py <LIVE_HOME> <WORK_DIR> --src <worktree>/src [--cap-min 180]
+
+Amendment 1 (s8): the live daemon's code (9986ca48) predates D14 and has no reservoir, and the lake
+holds no reservoir record. So the brain that records is origin/main f37dd1bf (FALLBACK_COMMIT), from
+a clean worktree with its own built _native, put first on the import path by --src; it refuses
+any other commit or a tree with tracked changes. With no record in the lake, red 4 checks the boot
+pool is the factory pool at the daemon's seed (LIVE_SEED 0, learn_daemon.py at both commits).
 
 WORK_DIR must not exist, must not lie inside LIVE_HOME, and no parent of it may hold a .git. It
 receives:
@@ -42,6 +48,8 @@ from pathlib import Path  # noqa: E402
 import numpy as np  # noqa: E402
 
 PERCEPTS, TICK_CAP, EXACT, TRIES, PROBE = 22_400, 4 * 22_400, 100, 5, 1000
+FALLBACK_COMMIT = "f37dd1bf2081191170876d7bf447956bb0616224"  # origin/main, has D14 (70f7c2cd)
+LIVE_SEED = 0  # learn_daemon.py: make_brain(seed=0), at 9986ca48 and at f37dd1bf
 LOOPBACK_NAMES = ("localhost", "localhost.localdomain")  # D r3: names match exactly
 GUARDED = ("sndl_learn_daemon.default.lock", "sndl_corpus.txt", "sndl_cmudict.dict")
 
@@ -65,7 +73,7 @@ def provenance():
         r = subprocess.run(["git", "-C", str(pkg), *a], capture_output=True, text=True)
         return r.stdout.strip() if r.returncode == 0 else None
 
-    status = git("status", "--porcelain")
+    status = git("status", "--porcelain", "--untracked-files=no")
     caches = {}  # the brain's corpus caches: part of its percept sources; absent = it would fetch
     for name in ("sndl_corpus.txt", "sndl_cmudict.dict"):
         p = Path(tempfile.gettempdir()) / name
@@ -204,6 +212,12 @@ def main(argv):
     if "--cap-min" in argv:
         i = argv.index("--cap-min")
         cap_min, argv = float(argv[i + 1]), argv[:i] + argv[i + 2 :]
+    if "--src" not in argv:
+        raise SystemExit(__doc__)
+    i = argv.index("--src")
+    src, argv = Path(argv[i + 1]).resolve(strict=True), argv[:i] + argv[i + 2 :]
+    _red((src / "snn_data_lake" / "__init__.py").is_file(), f"--src {src} holds no package")
+    sys.path.insert(0, str(src))
     if len(argv) != 2:
         raise SystemExit(__doc__)
     live, work = Path(argv[0]).resolve(strict=True), Path(argv[1]).resolve()
@@ -222,6 +236,9 @@ def main(argv):
     )
 
     code = provenance()
+    _red(Path(code["snn_data_lake"]).parent.parent == src, f"imported {code['snn_data_lake']}")
+    _red(code["git_commit"] == FALLBACK_COMMIT and code["git_dirty"] is False,
+         f"code {code['git_commit']} (dirty {code['git_dirty']}): not {FALLBACK_COMMIT[:8]} clean")
     checks = [daemon_off("start")]
     counts = {"temp_writes": 0, "temp_paths": set(), "loopback": 0, "own_lock_check": False}
     work.mkdir(parents=True)
@@ -239,14 +256,22 @@ def main(argv):
     install_hook(live, work, counts)  # from here on, the brain's whole session is under the hook
 
     rec = load_state(B.RESERVOIR_STATE, default=None)  # the live pool's record, read on the copy
-    _red(isinstance(rec, dict), "red 4: the lake holds no reservoir record")
-    seed = rec["seed"]
+    seed = rec["seed"] if isinstance(rec, dict) else LIVE_SEED
     b = B.make_brain(seed=seed, persist=True)
-    _red(b._reservoir_restore_note is None, f"reservoir not restored: {b._reservoir_restore_note}")
-    binding = B._reservoir_binding(b.reservoir, seed)
-    _red(all(rec[k] == v for k, v in binding.items()), "red 4: copy's pool binding != live record")
-    _red(b.reservoir.params_fingerprint() == rec["params_crc"], "red 4: params_fingerprint")
-
+    if isinstance(rec, dict):  # red 4 as frozen: the pool restored from the lake's record
+        _red(b._reservoir_restore_note is None, f"not restored: {b._reservoir_restore_note}")
+        binding = B._reservoir_binding(b.reservoir, seed)
+        _red(all(rec[k] == v for k, v in binding.items()), "red 4: binding != live record")
+        _red(b.reservoir.params_fingerprint() == rec["params_crc"], "red 4: params_fingerprint")
+        pool_red = "restored from the lake's record"
+    else:  # amendment 1: no record -> the factory pool at the daemon's seed, fresh state
+        note = b._reservoir_restore_note or ""
+        _red(note.startswith("absent"), f"red 4 (amended): restore note {note!r}")
+        fac = B.make_reservoir(seed)
+        _red(B._reservoir_binding(b.reservoir, seed) == B._reservoir_binding(fac, seed)
+             and b.reservoir.fingerprint() == fac.fingerprint(),
+             "red 4 (amended): boot pool != factory pool at the live seed")
+        pool_red = f"amended: no record in the lake; factory pool at seed {seed}, fresh state"
     start = copy.deepcopy(b.reservoir)  # red 5: replay the recording into the boot pool
     got, fps, orig = [], [], b.reservoir.percept
 
@@ -271,7 +296,8 @@ def main(argv):
             stop_why = f"wall cap {cap_min:.0f} min reached"
             break
     wall = time.time() - t0
-    imap = b._input_map.record()["weights_sha256"] if b._input_map is not None else None
+    im = getattr(b, "_input_map", None)  # f37dd1bf has no input map (CI-IN is not on main)
+    imap = im.record()["weights_sha256"] if im is not None else None
     refusals = b._reservoir_refusals
     b.close()
 
@@ -293,7 +319,8 @@ def main(argv):
         "projected_s_at_1000": None if projected is None else round(projected),
         "cap_min": cap_min, "copy_attempts": attempts, "copy_way": "equal stamps, bytes equal",
         "live_stamp_moved": False, "daemon_checks": checks, "seed": seed,
-        "params_crc": rec["params_crc"], "restored_ticks": rec["ticks"],
+        "params_crc": b.reservoir.params_fingerprint(), "red4": pool_red,
+        "restored_ticks": rec["ticks"] if isinstance(rec, dict) else None,
         "input_map_sha256": imap, "reservoir_refusals": refusals,
         "percepts_sha256": hashlib.sha256(us.tobytes()).hexdigest(),
         "recorder_sha256": hashlib.sha256(Path(__file__).read_bytes()).hexdigest(),
