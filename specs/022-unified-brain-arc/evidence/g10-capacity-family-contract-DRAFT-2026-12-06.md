@@ -8,7 +8,8 @@
 > **r2:** folds in round 1 (A+B, both read r1 in full, relayed Dec 6 01:16Z). cap4r's "opposite orientation"
 > rule is dropped as empty. The draw rule is pinned. GROW vs BARE is a positive control. The open points are
 > ruled. A's C3 (transfer) and B's "compounding impossible by design" are written together. Section 5 and FLOOR
-> are fixed. STILL OPEN in round 2, not written here: the FIXED-EXTRA count and the judged contrast (section 3b).
+> are fixed. Round 2 (01:16Z, M signed by both): two reference arms, YOKED (judged contrast) and FIXED-K. Still
+> OPEN for A+B: how to read a non-zero transfer count (3e).
 >
 > **Status: DRAFT r2, text only. Nothing is built, nothing is run, and no seed is claimed.** It goes to reviewers
 > A and B, then to G2's author. A new family is an addition to G2's frozen text, so G2's author writes its
@@ -166,18 +167,25 @@ existing certificate:**
 - **Arms:**
   - GROW: the loop as built, admitting only on a protected CAPACITY diagnosis of its own learner, per sitting;
   - BARE: no growth;
-  - FIXED-EXTRA: units admitted through the same admission and the same never-forget bound. **Its count and the
-    judged contrast are OPEN, in round 2 with A+B, and are not written here.** A: k = batch size on every
-    problem, with the tie "the gate adds nothing on a pure capacity family" pre-written as the expected
-    result. B: yoked per seed and per problem to GROW's admissions; the judged contrast is GROW vs
-    FIXED-EXTRA, and without a win the sentence is "units help", not "the loop's decision helps";
+  - YOKED: copies GROW's admission count per seed and per sitting, through the same admission and the same
+    never-forget bound;
+  - FIXED-K: k = batch size on every problem, through the same admission and bound (the reference for an
+    unconditional count; not judged);
   - SHAM: GROW's admissions with outputs held at 0 (a check).
+- **The judged contrast is GROW vs YOKED** (cost and solved rate; ruled M, signed by both, Dec 6 01:16Z). It
+  isolates the loop's own choice of which units to add and when. Without a win the sentence is "units help",
+  never "the loop's decision helps".
+- **Expected result, written before any data:** a tie, i.e. "the gate adds nothing on a pure capacity family".
+  Showing what the gate is worth needs a later mixed stream (capacity plus separable problems), named here for
+  later and not generated.
+- Losing positions: A's FIXED-K-only form; B's yoked-only form.
 - **GROW vs BARE on solved rate is a positive control, not a contrast** (BARE is 0 by proof). Against BARE only
   zero loss is informative (both).
 - **Reported, not judged, and never tuned (A+B):**
   - selectivity, two reports (A): silent on held texts (the judged report); silent on later texts (report
     only);
-  - transfer (A's C3): the count of sittings diagnosed SEPARABLE and solved without growing;
+  - transfer (A's C3): the count of sittings diagnosed SEPARABLE and solved without growing, with the admitted
+    units' overlap with held texts beside it (that overlap is also where the forgetting risk sits);
   - learning speed: cost against the J+O-style oracle on the same sitting.
   These go in as admission design inputs for a later row, never as knobs moved during this read.
 
@@ -208,8 +216,16 @@ of the port on a Brain, or any live use, is Luan's decision.
   existing silence rule); it never sees later problems. So:
   - for witness-like units, B's statement holds and transfer is impossible;
   - a loop-admitted unit silent on held texts may still fire on a later problem's text, which C3 allows.
-  The "silent on later texts" report (3b) counts exactly those units, and the transfer count reads their
-  effect. Neither is judged. If both are zero, B's statement holds for the run as well as by design.
+  The "silent on later texts" report (3b) counts exactly those units, the transfer count reads their effect,
+  and the admitted units' overlap with held texts goes beside it. Row 3 showed admitted units can fire on held
+  texts (168 of 181 on every one; there, under the old admission, with no held-silence check on its units).
+  None of these is judged.
+- **From the draft's own text:** the selectivity rule binds only the witness (section 2, point 2). It does not
+  bind admitted units, whose only admission rule is silence on held texts.
+- **OPEN for A+B: how a non-zero transfer count is read.** A's reading: the count should be 0, and a non-zero
+  count is a check that has fired (a unit was not selective, or the encoder carries something the proof
+  missed). B's reading: under the rule as drafted, a non-zero count is allowed transfer, reported as such. The
+  two crossed during round 2. Nothing is written as expected until they settle it.
 
 ## 4. Against G2's author's points A to K (only what differs from v1)
 
@@ -267,7 +283,9 @@ Ruled (A+B, Dec 6 01:16Z):
   all four PORT rows; the fixture "bare fails" half needs none;
 - "conflicting" = selectivity pressure only.
 
-Open (round 2): the FIXED-EXTRA count and the judged contrast (3b).
+Ruled in round 2 (M, both): YOKED is judged and FIXED-K is a reference (3b).
+
+Open: how to read a non-zero transfer count (3e).
 
 ## Sample size (P1)
 
