@@ -10,7 +10,7 @@ from test_multi_problem_port_2di import _bind_b
 
 from snn_data_lake.growth import capacity_certificate as cc
 from snn_data_lake.readout.interaction_learning import SpikingInteractionLearner
-from snn_data_lake.readout.posed_problem import reservoir_fork
+from snn_data_lake.readout.posed_problem import PosedRefused, reservoir_fork
 from snn_data_lake.readout.taught_problems import PROBLEMS
 
 
@@ -122,8 +122,9 @@ def test_the_key_is_the_readers_own_input_code_item_by_item_and_reading_it_chang
 
 
 def test_a_changed_feed_row_or_a_swapped_encoding_reads_stale():
-    """A's reds (r1 point 2 + 02:16Z point 4): the digests name every input of the key."""
-    from snn_data_lake.sensorimotor.rank_order_coding import rank_code
+    """A's reds (r1 point 2; encoding form A+B 02:26Z): the digests name every input of the key; the
+    encoding is "rank.v0" with the class name, n_in, t_post and tau; an unknown class is refused (an
+    encoding change inside the class is caught by the key-identity red)."""
 
     with _port_brain() as (brain, _):
         _, _, actor = _bind(brain, n=3)
@@ -141,11 +142,22 @@ def test_a_changed_feed_row_or_a_swapped_encoding_reads_stale():
         finally:
             actor.feed[0] = row
         learner = actor.reader.learner
-        learner.encode = lambda x: [len(x) - 1 - r for r in rank_code(list(x))]
+        t_post = learner.t_post
+        learner.t_post = t_post + 1.0  # a code-shaping parameter moves -> STALE
         try:
             assert "encoding" in cc.posed_stale(d, actor.posed_keys(eps)["digests"])
         finally:
-            del learner.encode
+            learner.t_post = t_post
+
+        class Other(SpikingInteractionLearner):  # a class the certificate does not know by name
+            pass
+
+        learner.__class__ = Other
+        try:
+            with pytest.raises(PosedRefused, match="no known encoding"):
+                actor.posed_keys(eps)
+        finally:
+            learner.__class__ = SpikingInteractionLearner
 
 
 def test_held_multi_turn_keys_are_byte_identical_after_a_silent_unit_joins():

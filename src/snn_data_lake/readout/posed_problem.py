@@ -1124,6 +1124,13 @@ class PosedActor:
         (r1 point 2 + the reader's encoding, A+B 02:16Z), so any change reads STALE."""
         _need(self.reader.reread_owed is None, "GATE10_REFUSED: a structure resume is outstanding")
         learner = self.reader.learner
+        from snn_data_lake.readout.interaction_learning import SpikingInteractionLearner
+
+        _need(
+            type(learner) is SpikingInteractionLearner,
+            "GATE10_REFUSED: no known encoding for this reader learner class (rank.v0 names "
+            "SpikingInteractionLearner only)",
+        )
         pool = copy.deepcopy(self.reader.drive._pool)  # the actor's fork is never driven here
         afferents = (
             {}
@@ -1148,9 +1155,6 @@ class PosedActor:
                 json.dumps(value, sort_keys=True, default=repr).encode()
             ).hexdigest()
 
-        encode = learner.encode
-        func = getattr(encode, "__func__", encode)
-        code = getattr(func, "__code__", None)
         return {
             "keys": keys,
             "turns": turns_out,
@@ -1172,12 +1176,16 @@ class PosedActor:
                 ),
                 "feed": digest(self.feed),
                 "afferents": digest(afferents),
+                # A+B 02:26Z: the certificate supplies "rank.v0" for the incumbent class named
+                # exactly (refused otherwise, above); OWED: read the learners' ENCODING constant
+                # once the reader-adoption build adds it, and drop this default
                 "encoding": digest(
                     [
+                        "rank.v0",
                         type(learner).__qualname__,
-                        getattr(func, "__qualname__", repr(func)),
-                        None if code is None else code.co_code.hex(),
                         learner.n_in,
+                        learner.t_post,
+                        learner.tau,
                     ]
                 ),
             },

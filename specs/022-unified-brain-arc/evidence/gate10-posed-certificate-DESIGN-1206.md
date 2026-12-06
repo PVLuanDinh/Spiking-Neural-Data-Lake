@@ -329,9 +329,14 @@ The key is taken from the reader learner's OWN path: `PosedActor.posed_keys` cal
 features computed by `_turn_features`. The effect uses the same `_turn_features` helper (the read was moved into
 it, unchanged). Nothing re-implements `rank_code`.
 
-The staleness digest carries an `encoding` field: a hash of the learner class's qualname, the encode
-function's qualname, its bytecode, and `n_in`. No learner file is edited. That field is HELD pending A+B's
-choice of form (coordinator 02:26Z).
+ENCODING FIELD, DECIDED by A+B (02:26Z, both P), BUILT:
+- The certificate itself supplies "rank.v0", only for `SpikingInteractionLearner` named exactly. Any other
+  reader learner class is REFUSED (fail closed).
+- The digest records "rank.v0" with the class's qualified name, `n_in`, `t_post` and `tau`.
+- No reader file is edited.
+- An encoding change inside the same class is caught by the mandatory key-identity red.
+- OWED: when the reader-adoption build adds an ENCODING constant to the learners, the certificate reads it
+  and the supplied default goes away.
 
 The lift and exactness rules (sections 3 and 5) are reader-specific, and are re-reviewed under any adopted
 reader. OWED, a named dependency: a reader adoption (PR 46, T131) means rebuilding this certificate's key
