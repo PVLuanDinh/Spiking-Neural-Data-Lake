@@ -1,11 +1,16 @@
-# G10 generated family the bare learner fails and growth can solve: CONTRACT (DRAFT r1, 2026-12-06)
+# G10 generated family the bare learner fails and growth can solve: CONTRACT (DRAFT r2, 2026-12-06)
 
 > **r1:** folds in the reviewers' additions, relayed Dec 6 01:10Z as their union, before r0 was read: certificate
 > screen first; both halves shown on fixture seeds; reused words with conflicting answers; co-primaries frozen
 > up front; selectivity and learning speed as reports; which PORT rows each read needs; scope. They are marked
 > (A), (B) or (A+B).
 >
-> **Status: DRAFT r1, text only. Nothing is built, nothing is run, and no seed is claimed.** It goes to reviewers
+> **r2:** folds in round 1 (A+B, both read r1 in full, relayed Dec 6 01:16Z). cap4r's "opposite orientation"
+> rule is dropped as empty. The draw rule is pinned. GROW vs BARE is a positive control. The open points are
+> ruled. A's C3 (transfer) and B's "compounding impossible by design" are written together. Section 5 and FLOOR
+> are fixed. STILL OPEN in round 2, not written here: the FIXED-EXTRA count and the judged contrast (section 3b).
+>
+> **Status: DRAFT r2, text only. Nothing is built, nothing is run, and no seed is claimed.** It goes to reviewers
 > A and B, then to G2's author. A new family is an addition to G2's frozen text, so G2's author writes its
 > dated line on PR 19 once both reviewers confirm. UNCERTIFIED.
 >
@@ -67,19 +72,28 @@ existing certificate:**
    - each unit is a `GrownUnit` with in-range weights and a threshold, firing inside its window;
    - together with the frozen code, the units make every item of the problem right through the REAL reader,
      with grown drives (`route_text` plus `chat_grown_drives`);
-   - **selectivity (row 3's input):** each unit is silent at every step on every text of every OTHER id in the
-     same world and on filler-only text.
+   - **selectivity (row 3's input; ruled):** each unit is silent at every step on every text of every OTHER id
+     in the same world and on filler-only text. On `cap4r`, where context words are reused, this forces the
+     witness to be conjunction-only: a unit may fire only when this problem's own labelled-position word is
+     present;
+   - k is the batch size read from code (ruled); the smallest k the LP finds is reported beside it.
 
    The witness proves a never-forget-compatible fix exists. It does not prove the loop will find it.
+   **Said plainly (B):** with this selectivity, units from earlier problems are silent on later problems'
+   texts, so they cannot help later problems. Compounding through units is impossible BY DESIGN on this
+   family, for any unit that meets the witness's rule. See section 3e for how this sits with A's C3.
 3. **Floor and positive control on dev seeds** (written in the G10 pre-registration before the read):
    - FLOOR: on a fresh bare learner the problem is unsolved at the presentation cap on every dev seed. It is
-     already implied by 1, and read to catch an encoder or reader mismatch.
+     implied by 1 for the frozen code. It is read to catch an encoder or reader mismatch, and to guard any
+     learnable part outside the frozen code that the proof does not cover (A). **If FLOOR solves on any seed,
+     that contradicts the proof: it is an instrument fault, the run stops, and nothing is read as data (B).**
    - POSITIVE CONTROL A: with the witness units installed and their outputs planted, the problem is solved at
      one pass. This checks the witness on the real path.
    - POSITIVE CONTROL B (the one that matters): the growth loop AS BUILT solves the problem on fixture seeds 7
      and 8900, within G2's budget, on the engine's real binding (T6b `pose_taught`, ledger path, copy homes).
-     Its sham twin (the same admissions with outputs held at 0) does not solve it. A larger dev read (at least
-     7 of 8 problems solved, sham 0 of 8) rides the rung's pre-registration.
+     Its sham twin (the same admissions with outputs held at 0) does not solve it. The larger dev read rides
+     the rung's pre-registration with its own pass line frozen first: at least 7 of 8 problems solved, sham 0
+     of 8. It is read and passed before any judged seed is claimed (ruled).
    - If B fails, the family stays a certified capacity family that growth as built cannot use. That is
      recorded as a finding about the loop, not the family, and nothing is read on it.
 
@@ -90,23 +104,36 @@ existing certificate:**
   second family (v1 r2.1), so one home holds one of the two, never both.
 - **Codes:** four distinct buckets per problem, at or above 8 (B1), drawn from the world's track as v1 draws
   them.
-- **Two sub-families, both v1** (B: "the family includes reused words with conflicting answers, since that is
-  where the 7x cost was found"):
-  - **`cap4r` (the judged stream): reused context codes with conflicting answers.** Each problem's two
-    labelled words are new codes. Its two context words are codes met in earlier problems of the same world.
-    Each reused context word appears in the new problem in the OPPOSITE orientation: if it gave L0 with the
-    first labelled word of its earlier problem, it gives L1 with the first labelled word here. 44 codes give 21
-    problems per world after the first problem's 4. No text may appear under two ids (v1's text red), so no two
-    problems hold the same pair under different labels (that would be DATA, not capacity).
+- **Two sub-families, both v1.**
+  - **`cap4r` (the judged stream): reused context words.** r1's "opposite orientation" rule is DROPPED as
+    empty (A and B, independently): under XOR every word carries both labels inside its own problem, so no
+    word carries an answer and orientation is only a renaming. What reuse does stress is interference through
+    shared features, and unit selectivity: a held unit that reads a reused context word must stay silent on the
+    new problem's texts that contain it. **"Conflicting" means only that selectivity pressure. This family
+    never claims "conflicting answers".**
+  - **Draw rule (pinned, A):**
+    - Problem 0 takes 4 new codes.
+    - Every later problem takes 2 NEW codes for its labelled positions (`a`, `b`) and 2 REUSED codes for its
+      context positions (`c`, `d`).
+    - Reused codes are drawn from the codes that appear in exactly ONE earlier problem of the same world.
+      Earlier labelled-position codes ARE eligible, as well as earlier context codes.
+    - A code appears in at most TWO problems.
+    - The draw comes from the world's string-keyed stream (version + world + family, as v1's track), never an
+      integer that could equal a registered seed.
+    - The eligible pool stays at 4 codes after every problem (4 + 2 - 2), so 44 codes give 21 problems per
+      world.
+    - Every pair of codes is met at most once, so no text appears under two ids (v1's text red still runs).
   - **`cap4` (the reuse control): all-new codes**, 11 problems per world, no code shared between problems. It
     separates the cost of reuse from the cost of the class.
-  - The unit witness's selectivity clause (section 2, point 2) has to be met on `cap4r` too, where it is
-    harder: a unit may read a reused context word only together with this problem's new labelled word.
-    Where no selective witness exists for an id, that id is not served and the refusal is recorded. The count
-    of refused ids is printed by the self-check, never typed.
-- Not on the conveyor in r1. The conveyor alternates labels along its track and hands a problem a block of one
+  - Where no selective (conjunction-only) witness exists for an id, that id is not served and the refusal is
+    recorded. The count of refused ids is printed by the self-check, never typed.
+- **This family cannot reopen the closed 7x slowness line.** That cost lived on words that carry answers, in a
+  separable class. Here no word carries an answer. B withdrew its earlier condition "must include reused words
+  with conflicting answers".
+- Not on the conveyor in r2. The conveyor alternates labels along its track and hands a problem a block of one
   code per label, but in this class no word carries a label. KEEP, REDRAW and EXAM slots are refused (closed
-  id set) until a dated amendment gives this class its own block rule. The streams are TRAIN only.
+  id set) until a dated amendment gives this class its own block rule. The streams are TRAIN only. Scoreable (ruled), but no score is read before both fixture halves in 3a.2
+  pass.
 - Named for later, not generated: a STATE family (needs history; G2's 2.4 STATE path), with its own proof and
   controls.
 
@@ -118,11 +145,13 @@ existing certificate:**
    - Screen label SAYS CAPACITY: at least 21 of 24 sittings are Farkas-proven NOT SEPARABLE UNDER
      PROTECTION.
    - Otherwise nothing runs, and the family returns to A+B.
-   The per-id proof (section 2, point 1) is on the fresh incumbent; this screen is the carried learner under
-   protection, so it may differ.
+   The per-id proof (section 2, point 1) is on the fresh incumbent. This screen is the carried learner under
+   protection, so it may differ. Its job here is to check the protected certificate's wiring on this family
+   (A). In the runs, gating is per sitting, on each arm's own learner (A's C3).
 2. **Both halves on fixture seeds before any judged seed is claimed (A).** On fixture seeds 7 and 8900, on a
    testbed or copy home:
-   - the bare learner fails (the class as declared, points A to K);
+   - the bare learner fails (the class as declared, points A to K). This half runs on the testbed and needs no
+     PORT rows (A);
    - the growth loop as built solves it, as the positive control (section 2, point 3, control B).
    If either half fails, the rung can only read "blind" and no seed is claimed.
 3. **The judged rung**, on board seeds from the coordinator, with the co-primaries below frozen in its
@@ -135,15 +164,20 @@ existing certificate:**
 - **Solved rate at a fixed tick budget B**, counted outside the brain by PR 40's TickBudget. B's rule is
   written in the pre-registration.
 - **Arms:**
-  - GROW: the loop as built, admitting only on a protected CAPACITY diagnosis;
-  - BARE: no growth. Its solved rate is 0 by proof; it is kept as the floor and to read retention;
-  - FIXED-EXTRA: k units admitted unconditionally at each problem, the same count as GROW's mean, through the
-    same admission and the same never-forget bound;
-  - SHAM: GROW's admissions with outputs held at 0.
-
-  GROW is judged against BARE and against FIXED-EXTRA. SHAM is a check.
+  - GROW: the loop as built, admitting only on a protected CAPACITY diagnosis of its own learner, per sitting;
+  - BARE: no growth;
+  - FIXED-EXTRA: units admitted through the same admission and the same never-forget bound. **Its count and the
+    judged contrast are OPEN, in round 2 with A+B, and are not written here.** A: k = batch size on every
+    problem, with the tie "the gate adds nothing on a pure capacity family" pre-written as the expected
+    result. B: yoked per seed and per problem to GROW's admissions; the judged contrast is GROW vs
+    FIXED-EXTRA, and without a win the sentence is "units help", not "the loop's decision helps";
+  - SHAM: GROW's admissions with outputs held at 0 (a check).
+- **GROW vs BARE on solved rate is a positive control, not a contrast** (BARE is 0 by proof). Against BARE only
+  zero loss is informative (both).
 - **Reported, not judged, and never tuned (A+B):**
-  - selectivity: the share of admitted units silent on every held text;
+  - selectivity, two reports (A): silent on held texts (the judged report); silent on later texts (report
+    only);
+  - transfer (A's C3): the count of sittings diagnosed SEPARABLE and solved without growing;
   - learning speed: cost against the J+O-style oracle on the same sitting.
   These go in as admission design inputs for a later row, never as knobs moved during this read.
 
@@ -162,6 +196,20 @@ position). The judged rung is multi-problem and needs all four (A's position app
 
 G3's beta amendment and T6b may be built in parallel. Every run stays on testbed or copy homes. The first use
 of the port on a Brain, or any live use, is Luan's decision.
+
+## 3e. Transfer (A's C3) and "compounding impossible by design" (B), written together
+
+- **A's C3:** a carried learner can become separable. Earlier grown units add features, so a later problem may
+  be diagnosed SEPARABLE and solved without growing. That is transfer, reported as its own count (3b).
+- **B's point:** units that meet the witness's selectivity rule (silent on every other id of the world) are
+  silent on every later problem's texts, so they add no feature there and cannot cause transfer.
+- **Which holds under the rule as drafted.** The selectivity rule binds the WITNESS (the proof that a safe fix
+  exists). It does not bind the loop's admissions. The loop's admission enforces only silence on HELD texts (the
+  existing silence rule); it never sees later problems. So:
+  - for witness-like units, B's statement holds and transfer is impossible;
+  - a loop-admitted unit silent on held texts may still fire on a later problem's text, which C3 allows.
+  The "silent on later texts" report (3b) counts exactly those units, and the transfer count reads their
+  effect. Neither is judged. If both are zero, B's statement holds for the run as well as by design.
 
 ## 4. Against G2's author's points A to K (only what differs from v1)
 
@@ -186,8 +234,9 @@ of the port on a Brain, or any live use, is Luan's decision.
 
 ## 5. What may be read, and what may not
 
-- Allowed: "solves problems the frozen readout provably cannot, by admitting units". It names the testbed or
-  engine path it ran on, and comes with zero earlier items lost (P4b).
+- Allowed: "solves problems the frozen readout provably cannot, by admitting units, on generated two-word XOR
+  capacity problems, testbed or copy home" (A). It names the path it ran on and comes with zero earlier items
+  lost (P4b).
 - Not allowed: "reasoning", "recursive", "compounding" (until a growth stream of fresh problems reads
   carried against amnesic), "never forgets", "generalises".
 - Cost on this family is read only against the sham twin and the amnesic twin. There is no fresh bare-learner
@@ -195,9 +244,10 @@ of the port on a Brain, or any live use, is Luan's decision.
 
 ## 6. Gates before any learner touches a `cap4r` or `cap4` problem
 
-1. G2's stack repair landed (no arm result means anything before).
-2. T6b binding carried by PR 40/23 and re-merged into PR 44's EngineBinder.
-3. G3's beta amendment: today a home refuses a second growing problem (beta None).
+1. G2's stack repair landed (no arm result means anything before). Applies to every engine read.
+2. T6b binding carried by PR 40/23 and re-merged into PR 44's EngineBinder. Applies to every engine read.
+3. G3's beta amendment: today a home refuses a second growing problem (beta None). Applies to the judged rung
+   only (multi-problem); the one-problem fixture read does not need it.
 4. Both reviewers confirm this contract; G2's author's dated line on PR 19.
 5. The dev block claimed by the board thread.
 6. The family is built with every red above seen to fire, and the per-world proof plus witness passes on every
@@ -205,20 +255,19 @@ of the port on a Brain, or any live use, is Luan's decision.
 7. The PORT rows of section 3c for the read in question.
 8. The order of section 3a: screen, then both fixture halves, then judged seeds.
 
-## 7. Open for A+B
+## 7. Ruled in round 1, and still open
 
-1. Scoreable or testbed-only for r1's TRAIN-only streams. The author recommends scoreable: it is the growth
-   rung's real problem set, and the closed id set already refuses KEEP and EXAM.
-2. The answer pair: v1's GOAL/GREET (the author's recommendation, nothing else changes) or another pair.
-3. k for the witness: the batch size read from code (recommended), or the smallest k the LP finds, reported
-   beside it.
-4. Selectivity in the witness: silent on every other id of the world (recommended) or on held ids only. Every
-   other id is stricter, and with all-new codes it costs nothing.
-5. Whether positive control B's larger dev read needs its own sized pre-registration or rides G10's
-   growth-rung pre-registration. The author recommends that it rides the rung's.
-6. `cap4r`'s orientation rule ("opposite orientation for each reused context word") as the meaning of
-   "conflicting answers", or another rule.
-7. Section 3c: which PORT rows gate which read.
+Ruled (A+B, Dec 6 01:16Z):
+- scoreable, TRAIN only, no score read before both fixture halves pass;
+- answer pair GOAL/GREET;
+- k = batch size read from code, with the smallest LP k reported beside it;
+- the witness is silent on every other id of the world (with B's plain statement);
+- PC-B rides the rung's pre-registration, with its pass line frozen first and passed before any judged seed;
+- section 3c as read: the first engine read is one problem (PORT-GENERATED-PROBLEMS); the judged rung needs
+  all four PORT rows; the fixture "bare fails" half needs none;
+- "conflicting" = selectivity pressure only.
+
+Open (round 2): the FIXED-EXTRA count and the judged contrast (3b).
 
 ## Sample size (P1)
 
