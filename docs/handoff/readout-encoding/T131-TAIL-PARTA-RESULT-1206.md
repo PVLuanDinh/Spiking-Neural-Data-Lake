@@ -7,7 +7,13 @@ tail_parta_read.py.txt. Rows: t131-tail-a/base, I1, I2. Read: t131-tail-a/parta_
 **Disclosure.** Before the script was committed, it was run once on seed 49143 (a loser) to check that it reproduced the
 committed drop (0.24, 48 items). No measure was compared across seeds before the commit.
 
-## Result: EXPLAINED ON DEV by H4 (a label-imbalanced task B). This is a dev label, not evidence.
+## Result (label as ruled by C and D, 2026-12-06 12:09Z): "EXPLAINED ON DEV: task B's make-up explains the tail; I2 (balanced B) removes it on 15 of 15". This is a dev label, not evidence.
+
+D's narrower wording holds until the separation controls read, because I2 also cuts B's error deposits (H1a). It is
+upgraded to "by H4" only if a balance arm fixes and the count-matched removal does not. C's facts: the predictor is
+ABSOLUTE B imbalance (AUC 0.991), not mismatch with A (0.715) or A's own imbalance (0.611), and 15 of the 31 imbalanced
+seeds lose, so imbalance is near-necessary but not sufficient. D's wording: "E.S1 forgets taught items when a later
+task's labels are lopsided" is a dev finding at 2,048; the link to G10's shared lines stays a hypothesis.
 
 - **Re-run check:** the instrumented re-run reproduced the committed 2,048 plain B60 drop on all 244 seeds (0
   mismatches). The 15 tail seeds are exactly the listed L.
@@ -32,7 +38,7 @@ committed drop (0.24, 48 items). No measure was compared across seeds before the
 - I1 does not pass. It is not a "removes the loss by not learning" case (C's note): B60 accuracy stayed at 0.955 or
   above on every loser. It simply leaves 5 of 15 with drops of 0.075 to 0.105. D's wording for an I1 pass does not
   apply.
-- **I2 passes on every condition.** Label: "EXPLAINED ON DEV: a label-imbalanced task B explains the tail (H4)".
+- **I2 passes on every condition** (label as ruled above).
 
 ## What the label means, and its limits
 
@@ -61,3 +67,19 @@ committed drop (0.24, 48 items). No measure was compared across seeds before the
   anyway, and the cause is now pointed to. If they choose (i), the TAIL-CANDIDATE line is "E.S1" and the run starts
   after the timing line.
 - The 65,536 timing check (under `/usr/bin/time -v`) runs now, because it is needed either way.
+
+## C and D's ruling on the choice (2026-12-06 12:09Z): (ii)
+
+Block 49568-49967 is held, and a reader fix is designed first. The conditions, in order:
+
+1. Separation controls on dev, written first as a dated line: T131-TAIL-PARTA-CRITERIA-1206.md, section "Dated line 1".
+2. A dose read (dev, report-only) at B shares 0.65, 0.75 and 0.90.
+3. Fix design on spent seeds only: ladder seeds 49143-49386 and earlier exposed blocks, at all three judged rungs, with
+   each rung's own losers, and including the 16 imbalanced non-tail seeds with no harm to them.
+4. A fix is a new reader version. It needs a pinned build, a build review, its own ladder mean result and the T4
+   re-cut gate (PD-P1) on fresh seeds, because E.S1's carries hold only at 2e123eeb. One combined pre-data text with
+   part B, signed by D.
+5. A lopsided-B judged cell is added to part B (for example B share 0.75 at each judged rung, under the share bar), by
+   a dated amendment together with the new candidate line and pin.
+6. Block expiry: if no fix is pinned by 2026-12-31, part B runs on E.S1 as built with this block. Nothing from the
+   block is ever shown to the fix design.

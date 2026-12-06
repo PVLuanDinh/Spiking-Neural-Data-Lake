@@ -27,6 +27,38 @@ def margins_by_group(lr, xa, ya, k):
     return out
 
 
+def shape_b(seed, mode, xb, yb):
+    """Dated line 1 controls (b, a1, a2) and the dose read (dose65/75/90); other modes unchanged."""
+    import random
+    na, nb = yb.count("A"), yb.count("B")
+    c = abs(na - nb)
+    idx = list(range(len(yb)))
+    if mode == "b" and c:
+        r = random.Random(seed + 20)
+        ka = round(c * na / len(yb))
+        drop = set(r.sample([i for i in idx if yb[i] == "A"], ka) + r.sample([i for i in idx if yb[i] == "B"], c - ka))
+        keep = [i for i in idx if i not in drop]
+        return [xb[i] for i in keep], [yb[i] for i in keep]
+    if mode == "a1" and c:
+        r = random.Random(seed + 21)
+        minority = "A" if na < nb else "B"
+        pool = [i for i in idx if yb[i] == minority]
+        extra = r.sample(pool, min(c, len(pool))) + [r.choice(pool) for _ in range(c - min(c, len(pool)))]
+        return xb + [xb[i] for i in extra], yb + [yb[i] for i in extra]
+    if mode == "a2" and c:
+        r = random.Random(seed + 22)
+        major = "A" if na > nb else "B"
+        flip = set(r.sample([i for i in idx if yb[i] == major], c // 2))
+        return xb, [("B" if y == "A" else "A") if i in flip else y for i, y in enumerate(yb)]
+    if mode.startswith("dose"):
+        s = int(mode[4:]) / 100
+        kb = round(na * (1 - s) / s)
+        keep_b = [i for i in idx if yb[i] == "B"][:kb]
+        keep = sorted([i for i in idx if yb[i] == "A"] + keep_b)
+        return [xb[i] for i in keep], [yb[i] for i in keep]
+    return xb, yb
+
+
 def cell(seed, X, mode, conflict):
     (xa, ya), (xb, yb), extra = rc.ladder_data(seed, X, conflict)
     k = extra // 2
@@ -36,6 +68,7 @@ def cell(seed, X, mode, conflict):
         drop = set([i for i in range(len(yb)) if yb[i] == big][-cut:]) if cut else set()
         xb = [x for i, x in enumerate(xb) if i not in drop]
         yb = [y for i, y in enumerate(yb) if i not in drop]
+    xb, yb = shape_b(seed, mode, xb, yb)
     lr = rc.make("E.S1", "AB", len(X[0]) + extra, seed)
     rc.teach(lr, xa, ya, rc.LADDER_A_EPOCHS - 1)
     order = list(range(len(xa)))
@@ -74,6 +107,7 @@ def cell(seed, X, mode, conflict):
             for g in range(3)
         ],
         "b_label_a_share": yb.count("A") / len(yb),
+        "b_items": len(yb),
         "a_label_a_share": ya.count("A") / len(ya),
         "pool_proximity": proximity(xa, ya, xb, yb, 2 * k),
     }
@@ -97,7 +131,7 @@ def main():
     X = [rc.feats(ps, t) for t in items]
     row = {"seed": seed, "mode": mode, "runner_sha256": rc._sha(rc.__file__), "reader_sha256": rc.READER_SHA256}
     row["plain"] = cell(seed, X, mode, False)
-    if mode != "base":
+    if mode not in ("base",) and not mode.startswith("dose"):
         row["twin"] = cell(seed, X, mode, True)
     with open(os.path.join(outdir, f"tail_a_{mode}_{seed}.json"), "x", encoding="ascii") as f:
         json.dump(row, f)

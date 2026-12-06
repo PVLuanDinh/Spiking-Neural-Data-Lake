@@ -86,3 +86,31 @@ yet. The only numbers taken from data are the seed lists, which come from the co
   processes). The interventions add about 34 seeds times 2 cells.
 - The script and this file are committed before the first measure is read. Results go to C and D through the
   coordinator before any word to Luan.
+
+## Dated line 1 (2026-12-06 ~12:15Z, after part A; C and D's conditions 1 and 2, written before either is run)
+
+**Separation controls** (dev, at 2,048, on L = 15 and Z = 19, with the same form and bars as rule 3: at least 12 of 15
+losers with drop at most 0.05 and B60 at least 0.90; the twin's teeth over L with the same arm applied; every Z seed at
+most 0.05). Let c = |nA - nB| in task B (I2 removed c items).
+
+- **(b) Count-matched removal.** Remove c B items while keeping B's label share: round(c x nA / 200) items of label A
+  and the rest of label B, chosen by `random.Random(seed + 20)`. Imbalance is kept, volume is cut as in I2.
+- **(a1) Oversample to balance (C's preferred arm).** Append c copies of minority-label B items, drawn by
+  `random.Random(seed + 21)` without replacement while possible. Nothing is removed.
+- **(a2) Relabel to balance (D).** Flip the label of c // 2 majority-label B items, chosen by `random.Random(seed + 22)`.
+  All 200 items are kept, and features are unchanged, so relabelled items carry the other label's planted signal
+  (C: this changes which items are right). Reported beside a1.
+- **Reading:**
+  - a balance arm (a1 or a2) passes and (b) fails: the label is upgraded to "EXPLAINED ON DEV by H4 (label mix)";
+  - (b) passes: the cause is B's volume or error deposits (H1a), and the fix design targets that;
+  - both pass or neither does: reported as found, and the label stays as ruled.
+
+**Dose read** (dev, report-only, E.S1 only until a fix exists). Pre-named seeds: the first 20 non-tail seeds by number
+whose task B label share is within 0.02 of 0.5 at 2,048: 49145, 49149, 49150, 49151, 49154, 49155, 49167, 49168,
+49170, 49177, 49178, 49183, 49186, 49187, 49190, 49192, 49193, 49196, 49199, 49203.
+- Impose a B share s of label A, for s in {0.65, 0.75, 0.90}, by keeping every label-A B item and keeping the first
+  round(nA x (1 - s) / s) label-B items by index. The B item count falls as s rises, and it is reported.
+- Report per s: the plain B60 drop (mean, largest, seeds above 0.10), B60 accuracy and the B item count.
+
+The script modes (b, a1, a2, dose65, dose75, dose90) are added to t131-tail-a/tail_parta.py.txt in the same commit as
+this line.
