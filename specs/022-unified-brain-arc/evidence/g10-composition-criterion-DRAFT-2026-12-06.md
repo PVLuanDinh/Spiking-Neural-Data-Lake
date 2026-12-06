@@ -1,6 +1,6 @@
 # G10 rung C, composition: combine earlier solutions to solve a new problem (DRAFT r2, 2026-12-06)
 
-Status: DRAFT r2. r1 (3fc04caa) CONFIRMED FOR FURTHER WORK by A and B in round 1 (19:20Z) with changes, folded
+Status: r2 CONFIRMED by A and B (19:23Z), with B's low folded (co-primary 3 note). Was DRAFT r2. r1 (3fc04caa) CONFIRMED FOR FURTHER WORK by A and B in round 1 (19:20Z) with changes, folded
 here and marked [A1]-[A6], [B1]-[B6]. r0 3aa30784; r1 folded the owner's follow-up of 19:18Z. Text only. Nothing is built and nothing runs. For reviewers A+B (debate rounds under the owner's
 rule of 2026-12-05 08:39Z / 08:47Z). Extends the G10 row (rsi-top-goal-amendment-DRAFT-2026-12-05.md, section 3).
 UNCERTIFIED.
@@ -135,7 +135,9 @@ would make C1 trivially loss-free and is noted as the losing option.
    - **C2:** CARRIED below FRESH and below SHAM-CARRIED (paired interval on each difference wholly below 0), and at
      most the witness's count on the pre-written share.
 3. Zero loss on every earlier problem (parts and distractors), at the end and at the worst epoch (P4b). Any loss
-   is NOT MET harm.
+   is NOT MET harm. Because the fork refuses held-item losses by construction, this checks the guard, not
+   forgetting (B, 19:23Z): beside it, report per arm the trials discarded for a held-item loss and the
+   presentations they cost.
 4. Grow only if needed (section 2a): on C1, zero needless admissions on CARRIED on the pre-written share of seeds;
    on C2 and FRESH, no "stopped while growth was needed" run that ends unsolved.
 
