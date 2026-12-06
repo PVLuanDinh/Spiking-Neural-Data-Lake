@@ -122,6 +122,8 @@ include the delivered packets.
 - PASS RULE (r1, A+B item 2): on EVERY fixture seed, the learned (w_G, w_R) pair lies inside the joint feasible
   polygon at m = 0.031 with the nine shifts. The polygon is written pre-data, drawn after b(t) is folded in
   (section 3). "Non-target rows exactly 0 at every teach step" is REPORTED as a fact; it is not a pass condition.
+  If a non-target row is ever above 0, the report gives its largest value and, as a separate fact, whether the
+  learned pair stayed inside the polygon (B, 20:56Z).
   Starting values for all K rows are pinned in the intents commit. Seeds come from a board line (G3 never proposes
   numbers). Intents get their own commit before the run (B, 20:07Z).
 - Any family with K > 2 needs its own polygon, one axis per non-target row, before any claim.
