@@ -58,14 +58,13 @@ def part_texts(pid, world, ctx=None):
     return {t: [f"{t} {c}" for c in ctx] + [f"{c} {t}" for c in ctx] for t, _ in cf.items(pid)}
 
 
-def _silent(pid, world, item):
-    texts = part_texts(pid, world)
-    return (
-        [x for t, xs in texts.items() if t != item for x in xs] + list(contexts(pid, world)) + [""]
-    )
+def _silent(pid, world, item, ctx=None):
+    ctx = contexts(pid, world) if ctx is None else ctx
+    texts = part_texts(pid, world, ctx)
+    return [x for t, xs in texts.items() if t != item for x in xs] + list(ctx) + [""]
 
 
-def item_units(learner, pid, world, base):
+def item_units(learner, pid, world, base, ctx=None):
     """(units, report): one LP item unit per part item, ids base, base+1, ...; units None if any LP fails."""
     import numpy as np
     from scipy.optimize import linprog
@@ -81,11 +80,11 @@ def item_units(learner, pid, world, base):
         return [psp(s - r, tau) for r in learner.encode(text_features(text, n))]
 
     units, margins = [], []
-    for j, (item, fire) in enumerate(part_texts(pid, world).items()):
+    for j, (item, fire) in enumerate(part_texts(pid, world, ctx).items()):
         rows = [[-v for v in kernel(t, window)] + [1.0, 1.0] for t in fire]
         rows += [
             kernel(o, s) + [-1.0, 1.0]
-            for o in _silent(pid, world, item)
+            for o in _silent(pid, world, item, ctx)
             for s in range(1, window + 1)
         ]
         res = linprog(
@@ -105,7 +104,7 @@ def item_units(learner, pid, world, base):
     return tuple(units), {"part": pid, "units": len(units), "min_margin": min(margins)}
 
 
-def check_item_units(learner, pid, world, units):
+def check_item_units(learner, pid, world, units, ctx=None):
     """Exact read: unit j fires on every text of item j and is silent on that item's silent set."""
     from snn_data_lake.growth.grown_code import latency
     from snn_data_lake.readout.interaction_learning import text_features
@@ -116,9 +115,9 @@ def check_item_units(learner, pid, world, units):
             is not None
         )
 
-    for u, (item, fire) in zip(units, part_texts(pid, world).items(), strict=True):
+    for u, (item, fire) in zip(units, part_texts(pid, world, ctx).items(), strict=True):
         if not all(fires(u, t) for t in fire) or any(
-            fires(u, o) for o in _silent(pid, world, item)
+            fires(u, o) for o in _silent(pid, world, item, ctx)
         ):
             return False
     return True
@@ -236,6 +235,141 @@ def real_unit_proof(learner, units, q):
     return dict(r, label=None if ok else "carried units not reusable")
 
 
+# ---- dated amendment 1: DELTA (PR 28 ad0560ca, D4 8e803db9), A+B 20:00-20:05Z -----------------------
+W1_TAKE = 28  # w1 texts per part sharing no word with the part or its partner (29-30 exist for every part)
+M_PAIRS = 3  # D4: pairs in band needed for the item form to proceed
+DELTA_FINDING = "part units do not carry to unseen contexts at this fit, under the frozen code"
+FALLBACK_C = "(c) two-read: COMBINES EARLIER ANSWERS (parts presented separately)"
+
+
+def _words(pid):
+    return {w for t, _ in cf.items(pid) for w in t.split()}
+
+
+def _ordered(pid, world):
+    """(a, b) of pid's pair in Q order (a = part first)."""
+    return next(pr for pr in pairs(world) if pid in pr)
+
+
+def fit_contexts(pid, world=0):
+    """D1: r3's w0 contexts, then the first W1_TAKE served cap4 texts of the other world sharing no word with
+    pid or its partner. Refused when fewer exist or the exact checks fail."""
+    banned = _words(pid) | _words(_partner(pid, world))
+    other = [t for o in cf.all_ids(FAMILY, 1 - world) for t, _ in cf.items(o)]
+    w1 = [t for t in other if not banned & set(t.split())]
+    if len(w1) < W1_TAKE:
+        raise ValueError(f"{pid}: only {len(w1)} word-disjoint texts in world {1 - world}")
+    ctx = contexts(pid, world) + w1[:W1_TAKE]
+    if not check_fit(pid, world, ctx):
+        raise ValueError(f"{pid}: fit set fails the exact checks")
+    return ctx
+
+
+def check_fit(pid, world, ctx):
+    """D1's exact checks: no fit text (context or composed) holds a partner word or is a partner or Q text."""
+    partner = _partner(pid, world)
+    a, b = _ordered(pid, world)
+    forbidden = {t for t, _ in cf.items(partner)} | {t for t, _ in q_items(a, b, "AND")}
+    banned = _words(partner)
+    texts = list(ctx) + [x for xs in part_texts(pid, world, ctx).values() for x in xs]
+    return not any(banned & set(t.split()) or t in forbidden for t in texts)
+
+
+def _held_out_unit(learner, unit, item, first, others, partner_items):
+    from snn_data_lake.growth.grown_code import latency
+    from snn_data_lake.readout.interaction_learning import text_features
+
+    def fires(text):
+        code = list(learner.encode(text_features(text, learner.n_in)))
+        return latency(unit, code, learner.tau) is not None
+
+    def at(t, r):
+        return f"{t} {r}" if first else f"{r} {t}"
+
+    fire = [at(item, r) for r in partner_items]
+    silent = [at(o, r) for o in others for r in partner_items] + list(partner_items)
+    return {
+        "unit_id": unit.unit_id,
+        "item": item,
+        "position": "first" if first else "last",
+        "fire": f"{sum(map(fires, fire))}/{len(fire)}",
+        "silent": f"{sum(not fires(x) for x in silent)}/{len(silent)}",
+    }
+
+
+def _sham_ids(a, world):
+    rest = [p for pr in pairs(world) if a not in pr for p in pr]
+    return (unpaired(world)[0], rest[0])
+
+
+def held_out(learner, a, b, world=0):
+    """D2 for one pair: DELTA-fitted item units, per-unit held-out counts (report only), and the union
+    certificate with band plus proofs 1, 3, 4, 6 as r3. The verdict decides (D4)."""
+    fitted = {}
+    for k, p in enumerate((a, b, *_sham_ids(a, world))):
+        # the unpaired sham id has no partner to exclude: r3's contexts (every other served id)
+        ctx = fit_contexts(p, world) if _partner(p, world) else contexts(p, world)
+        units, report = item_units(learner, p, world, base=1000 * (k + 1), ctx=ctx)
+        if units is None or not check_item_units(learner, p, world, units, ctx):
+            return {
+                "pair": [a, b],
+                "verdict": f"REFUSED: no DELTA item witness for {p}",
+                "report": report,
+            }
+        fitted[p] = units
+    per_unit = []
+    for p, r, first in ((a, b, True), (b, a, False)):
+        its = [t for t, _ in cf.items(p)]
+        r_items = [t for t, _ in cf.items(r)]
+        for u, t in zip(fitted[p], its, strict=True):
+            others = [o for o in its if o != t]
+            per_unit.append(_held_out_unit(learner, u, t, first, others, r_items))
+    q = q_items(a, b, "AND")
+    sham = _sham_ids(a, world)
+    s_read = read(learner, [u for p in sham for u in fitted[p]], q)
+    s_read.update(ids=list(sham), holds_part=bool({a, b} & set(sham)))
+    out = {
+        "pair": [a, b],
+        "per_unit": per_unit,
+        "fresh": read(learner, (), q),
+        "union": read(learner, fitted[a] + fitted[b], q),
+        "drop": {a: read(learner, fitted[b], q), b: read(learner, fitted[a], q)},
+        "sham": s_read,
+        "lookup_ok": all(check_fit(p, world, fit_contexts(p, world)) for p in (a, b)),
+    }
+    out["verdict"] = verdict(
+        "AND", out["fresh"], out["union"], out["drop"], out["sham"], out["lookup_ok"]
+    )
+    return out
+
+
+def family_reading(rows, m=M_PAIRS):
+    """D4: the item form proceeds only when at least m pairs read SERVED; only passing pairs are served."""
+    passing = [r["pair"] for r in rows if r["verdict"] == "SERVED"]
+    out = {"k_of_5": f"{len(passing)} of {len(rows)}", "proceeds": len(passing) >= m, "m": m}
+    if out["proceeds"]:
+        return dict(out, served=passing, label="REUSES EARLIER GROWN UNITS (item form)")
+    return dict(
+        out, served=[], passing_reported=passing, finding=DELTA_FINDING, fallback=FALLBACK_C
+    )
+
+
+def run_held_out(path, world=0):
+    """Run D2 ONCE on every pair of `world` and write the rows + the family reading; refuses if `path` exists."""
+    import json
+    import pathlib
+
+    target = pathlib.Path(path)
+    if target.exists():
+        raise FileExistsError(f"{path} exists: the held-out check runs once")
+    rows = [held_out(cf.incumbent(), a, b, world) for a, b in pairs(world)]
+    doc = {"rows": rows, "family": family_reading(rows)}
+    target.write_text(
+        json.dumps(doc, indent=1, sort_keys=True, default=str) + "\n", encoding="ascii"
+    )
+    return doc
+
+
 def selfcheck():
     for world in (0, 1):
         assert len(pairs(world)) == 5 and len(unpaired(world)) == 1
@@ -249,4 +383,9 @@ def selfcheck():
 
 
 if __name__ == "__main__":
-    selfcheck()
+    import sys
+
+    if sys.argv[1:2] == ["heldout"]:  # heldout OUT
+        print(run_held_out(sys.argv[2])["family"])
+    else:
+        selfcheck()

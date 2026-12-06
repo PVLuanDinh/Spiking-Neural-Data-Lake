@@ -118,3 +118,51 @@ def test_real_unit_proof_reads_not_reusable_when_the_carried_units_are_not_the_p
     q = comp.q_items(a, b, "AND")
     assert comp.real_unit_proof(cf.incumbent(), (*ua, *ub), q)["label"] is None
     assert comp.real_unit_proof(cf.incumbent(), ua, q)["label"] == "carried units not reusable"
+
+
+# ---- dated amendment 1 (DELTA, PR 28 ad0560ca + D4 8e803db9): reds before any fit ----------------
+
+
+def test_delta_fit_set_is_36_w0_plus_28_w1_contexts_sharing_no_word_with_part_or_partner():
+    for a, b in comp.pairs(0):
+        for p, r in ((a, b), (b, a)):
+            ctx = comp.fit_contexts(p, 0)
+            assert len(ctx) == 64 and len(set(ctx)) == 64
+            assert ctx[:36] == comp.contexts(p, 0)
+            banned = {w for q in (p, r) for t, _ in cf.items(q) for w in t.split()}
+            assert not any(banned & set(c.split()) for c in ctx[36:])
+            assert comp.check_fit(p, 0, ctx)
+            texts = comp.part_texts(p, 0, ctx)
+            assert all(len(v) == 128 for v in texts.values())
+
+
+def test_delta_leak_red_a_fit_set_holding_a_partner_word_is_refused():
+    a, b = comp.pairs(0)[0]
+    ctx = comp.fit_contexts(a, 0)
+    tb = cf.items(b)[0][0]
+    leaky = ctx[:-1] + [f"{tb.split()[0]} zzz"]
+    assert not comp.check_fit(a, 0, leaky)
+    assert not comp.check_fit(a, 0, ctx[:-1] + [tb])
+
+
+def test_delta_family_rule_m3_serves_only_passing_pairs_and_refuses_below_m():
+    def rows(n_pass):
+        return [
+            {"pair": [f"a{i}", f"b{i}"], "verdict": "SERVED" if i < n_pass else "REFUSED: x"}
+            for i in range(5)
+        ]
+
+    two = comp.family_reading(rows(2))
+    assert two["proceeds"] is False and two["served"] == [] and two["k_of_5"] == "2 of 5"
+    assert two["finding"] == comp.DELTA_FINDING and len(two["passing_reported"]) == 2
+    three = comp.family_reading(rows(3))
+    assert three["proceeds"] is True and len(three["served"]) == 3 and three["k_of_5"] == "3 of 5"
+    assert three["label"] == "REUSES EARLIER GROWN UNITS (item form)"
+    assert comp.family_reading(rows(0))["fallback"] == comp.FALLBACK_C
+
+
+def test_delta_held_out_run_refuses_a_second_run(tmp_path):
+    out = tmp_path / "held-out.json"
+    out.write_text("{}")
+    with pytest.raises(FileExistsError):
+        comp.run_held_out(str(out))
