@@ -180,13 +180,13 @@ to narrow the candidate units before the LP is a later design row, named now.
 
 ## 8. What it needs that is not built (the honest list)
 
-1. **band_margin (G3).** Proofs 2 and 6 need an in-band read. PR 52 holds the design; not merged into the G10
+1. **band_margin (G3).** Proof 2 and red 7 need an in-band read. PR 52 holds the design; not merged into the G10
    stack.
 2. **Multi-problem carry of grown units on one learner.** The testbed learner holds one batch per port
    (direct_admit refuses a port holding units), and on the engine side a home refuses a second growing problem
    until G3's beta amendment. CARRIED cannot be built until one of these carries.
 3. **A composition generator** in readout/problem_generator (new family "comp", multi-slot codes, parts and
-   distractors per world, proofs 1-5 per id, committed served table as for cap4r).
+   distractors per world, proofs 1-6 per id, committed served table as for cap4r).
 4. **Masked certificate on unit subsets** (union, union minus Pi, distractor-only). masked_reading masks ALL
    grown units; a subset mask is a small extension.
 5. **For C2: linked units.** PR 45's grown cascade is built and confirmed, but every linked admission is refused
