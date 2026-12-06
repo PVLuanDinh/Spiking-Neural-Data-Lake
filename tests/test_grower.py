@@ -234,7 +234,10 @@ _RECLASSIFIED_REACHABLE_TO_EXEMPT = {
         "Phase B zoo retirement 9afeab67 (2026-12-05, C+D confirmed): the zoo HH cell and 'hh' "
         "kind are retired, so neuron_zoo no longer imports growth.hodgkin_huxley; the module stays "
         "as the D4 section 3 equation owner under a permanent EXEMPT row (declared here 2026-12-06, "
-        "G3 thread, after Luan's Windows run at d07ff07b read the same drift as the cloud)"
+        "G3 thread, after Luan's Windows run at d07ff07b read the same drift as the cloud). "
+        "PROCESS MISS (dated 2026-12-06, B): 9afeab67 moved the module to exempt without "
+        "declaring it here, so the T0 census went red on every platform for a day; a change "
+        "that adds or retires an EXEMPT row for an old module declares it in this table"
     ),
 }
 

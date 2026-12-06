@@ -58,9 +58,13 @@ ONLINE = {
 
 
 # ---- CURRENT values, platform-keyed (pin rule A+B 2026-12-06 05:34Z; trace_compare.keyed_pin) ----
-#: DATED 2026-12-06 (G3 thread, coordinator relay 09:21Z): c2418a74 (Dec 5, pre-registered row in
-#: one-grower-t2t3-admission-1205.md section 10) seeds each refit from (seed, batch id), so every
-#: fingerprint above moved on every platform. STREAM/TRAJ/ONLINE above stay as the T0-era values
+#: DATED 2026-12-06 (G3 thread, coordinator relay 09:21Z; cause named per B 09:32Z): MOVED BY
+#: c2418a74 (Dec 5, pre-registered row in one-grower-t2t3-admission-1205.md section 10), mechanism:
+#: `NeurogenesisSelfImprove._refit` builds each refit's NGSNN with
+#: seed = crc32("ngsnn-refit:{seed}:{batch}") (batch = `_batch_cursor()`, advanced by every
+#: admission) instead of `self.seed`, so refits stop replaying one candidate stream (identical units
+#: at adoption: up to 2 per refit before, 0 after). It is in the ENGINE, so the bare engine moved
+#: too, on every platform; the grower adds nothing (relative red in test_grower). STREAM/TRAJ/ONLINE above stay as the T0-era values
 #: (test_g3_t0_baseline reads them against the committed T0 capture). The byte checks read the
 #: CURRENT values below, keyed by platform; an unknown platform FAILS. Luan's Windows values were
 #: recorded at PR 23 d07ff07b (via test_grower; the grower equals the bare engine, red there). The
@@ -68,7 +72,8 @@ ONLINE = {
 #: that key until they are. Cloud vs Windows: 9 of 14 equal byte for byte; 5 differ (online
 #: delta_open both seeds, units 17/17 and 9 vs 7; percept 9001-200, 9001-600, 9002-600, same
 #: unit counts) -- one discrete difference (online[1-delta_open] grows 9 units in the cloud, 7 on
-#: Windows), logged as a finding, not absorbed.
+#: Windows), logged as a finding, not absorbed: it does not block these pins (A+B 09:32Z); a
+#: first-differing-decision trace is owed before PR 23 heads for main (BATTERY-OWED-PR23).
 PINS = {
     "linux|native:62bb43d42ca5|blas:scipy-openblas 0.3.34.237.2": {  # the cloud key
         "STREAM": {
