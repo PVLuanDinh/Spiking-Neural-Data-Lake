@@ -1,0 +1,735 @@
+{
+ "admission_reads": {
+  "kind_x_box": {
+   "CAPACITY|box=False": 178,
+   "SEPARABLE|box=True": 42
+  },
+  "lift_admission_kind": {
+   "SEPARABLE": 42
+  },
+  "n": 220
+ },
+ "attempt_reads": {
+  "integrity_ok": 562,
+  "kind_x_box": {
+   "CAPACITY|box=False": 178,
+   "SEPARABLE|box=False": 52,
+   "SEPARABLE|box=True": 112
+  },
+  "n": 342,
+  "stack_stale_false": 342
+ },
+ "judged": false,
+ "look": "why-not-learned look N-B, arm path, not positive control B, not engine binding; cell `a`, unprotected; fixture seeds",
+ "max_abs_grown_out": {
+  "attempt_ends": {
+   "max": 89.961,
+   "median": 15.863,
+   "min": 2.018
+  },
+  "attempt_ends_above_w_max": 311,
+  "attempt_ends_n": 342,
+  "run_end": {
+   "max": 89.961,
+   "median": 35.071,
+   "min": 10.072
+  },
+  "run_end_above_w_max": 64
+ },
+ "pooled": {
+  "first_form": {
+   "latency": 39,
+   "same admission": 3
+  },
+  "first_lift_admission_index_0based": {
+   "0": 8,
+   "1": 16,
+   "2": 5,
+   "3": 10,
+   "4": 3
+  },
+  "growth_after_lift": 0,
+  "later_lifting_units": 0,
+  "lift_at_last_admission": 42,
+  "lifting_units": 50,
+  "refused_reads": 0,
+  "runs": 64,
+  "runs_with_lift": 42,
+  "solved_after_lift": 2,
+  "solved_all": 2,
+  "stop_reasons": {
+   "A_MAX idle, terminal": 40,
+   "budget spent": 22,
+   "solved": 2
+  },
+  "stop_reasons_lift_runs": {
+   "A_MAX idle, terminal": 40,
+   "solved": 2
+  },
+  "units_lift_runs": [
+   9,
+   9,
+   9,
+   9,
+   9,
+   9,
+   9,
+   9,
+   18,
+   18,
+   18,
+   18,
+   18,
+   18,
+   18,
+   18,
+   18,
+   18,
+   18,
+   18,
+   18,
+   18,
+   18,
+   18,
+   27,
+   27,
+   27,
+   27,
+   27,
+   36,
+   36,
+   36,
+   36,
+   36,
+   36,
+   36,
+   36,
+   36,
+   36,
+   45,
+   45,
+   45
+  ],
+  "units_no_lift_runs": [
+   45,
+   45,
+   45,
+   45,
+   45,
+   45,
+   45,
+   45,
+   45,
+   45,
+   45,
+   45,
+   45,
+   45,
+   45,
+   45,
+   45,
+   45,
+   45,
+   45,
+   45,
+   45
+  ]
+ },
+ "report_only": true,
+ "unsolved_lift_runs": {
+  "above_w_max_4": 37,
+  "item_reads": 160,
+  "item_reads_share_na": 54,
+  "items_read_right_at_run_end_per_run": {
+   "2": 17,
+   "3": 20,
+   "4": 3
+  },
+  "lifting_unit_end_max_abs_out": {
+   "max": 61.511,
+   "median": 37.07,
+   "min": 0.013
+  },
+  "lifting_units": 43,
+  "out_trend_first_to_last_attempt": {
+   "down": 3,
+   "flat": 1,
+   "up": 39
+  },
+  "raw_abs_over_max": {
+   "[0.0, 1.0, 1.0, 1.0]": 1,
+   "[0.882, 0.882, 0.882, 1.0]": 21,
+   "[0.882, 1.0, 1.0, 1.0]": 21
+  },
+  "raw_sign_pattern_items_0to3": {
+   "+--+": 25,
+   "+0-+": 1,
+   "-++-": 17
+  },
+  "runs": 40,
+  "trajectories": [
+   {
+    "id": "gen.cap4r.v1.w0.i0",
+    "max_abs_out_per_attempt": [
+     9.579,
+     21.331,
+     35.996,
+     51.753
+    ],
+    "unit": 43
+   },
+   {
+    "id": "gen.cap4r.v1.w0.i10",
+    "max_abs_out_per_attempt": [
+     3.802,
+     7.906,
+     11.951,
+     16.294
+    ],
+    "unit": 1
+   },
+   {
+    "id": "gen.cap4r.v1.w0.i20",
+    "max_abs_out_per_attempt": [
+     7.177,
+     15.585,
+     24.843,
+     34.575
+    ],
+    "unit": 108
+   },
+   {
+    "id": "gen.cap4r.v1.w0.i30",
+    "max_abs_out_per_attempt": [
+     3.567,
+     7.28,
+     10.95,
+     14.795
+    ],
+    "unit": 23
+   },
+   {
+    "id": "gen.cap4r.v1.w0.i70",
+    "max_abs_out_per_attempt": [
+     9.853,
+     21.794,
+     36.199,
+     52.004
+    ],
+    "unit": 60
+   },
+   {
+    "id": "gen.cap4r.v1.w0.i80",
+    "max_abs_out_per_attempt": [
+     9.995,
+     21.937,
+     36.883,
+     52.42
+    ],
+    "unit": 43
+   },
+   {
+    "id": "gen.cap4r.v1.w0.i90",
+    "max_abs_out_per_attempt": [
+     3.215,
+     6.83,
+     10.338,
+     14.042
+    ],
+    "unit": 17
+   },
+   {
+    "id": "gen.cap4r.v1.w0.i110",
+    "max_abs_out_per_attempt": [
+     9.521,
+     20.631,
+     34.297,
+     49.456
+    ],
+    "unit": 152
+   },
+   {
+    "id": "gen.cap4r.v1.w0.i120",
+    "max_abs_out_per_attempt": [
+     9.583,
+     21.314,
+     36.041,
+     51.821
+    ],
+    "unit": 46
+   },
+   {
+    "id": "gen.cap4r.v1.w0.i140",
+    "max_abs_out_per_attempt": [
+     9.861,
+     21.262,
+     35.85,
+     51.674
+    ],
+    "unit": 46
+   },
+   {
+    "id": "gen.cap4r.v1.w0.i150",
+    "max_abs_out_per_attempt": [
+     8.578,
+     18.769,
+     30.687,
+     44.394
+    ],
+    "unit": 121
+   },
+   {
+    "id": "gen.cap4r.v1.w0.i160",
+    "max_abs_out_per_attempt": [
+     9.557,
+     21.282,
+     36.206,
+     51.889
+    ],
+    "unit": 46
+   },
+   {
+    "id": "gen.cap4r.v1.w0.i180",
+    "max_abs_out_per_attempt": [
+     7.266,
+     15.211,
+     24.251,
+     34.6
+    ],
+    "unit": 101
+   },
+   {
+    "id": "gen.cap4r.v1.w0.i200",
+    "max_abs_out_per_attempt": [
+     8.021,
+     18.402,
+     31.337,
+     45.673
+    ],
+    "unit": 28
+   },
+   {
+    "id": "gen.cap4.v1.w0.i10",
+    "max_abs_out_per_attempt": [
+     10.092,
+     22.129,
+     36.157,
+     52.064
+    ],
+    "unit": 60
+   },
+   {
+    "id": "gen.cap4.v1.w0.i20",
+    "max_abs_out_per_attempt": [
+     9.831,
+     21.511,
+     36.107,
+     51.775
+    ],
+    "unit": 43
+   },
+   {
+    "id": "gen.cap4.v1.w0.i30",
+    "max_abs_out_per_attempt": [
+     8.284,
+     18.142,
+     29.787,
+     42.728
+    ],
+    "unit": 28
+   },
+   {
+    "id": "gen.cap4.v1.w0.i40",
+    "max_abs_out_per_attempt": [
+     7.592,
+     15.859,
+     25.297,
+     37.07
+    ],
+    "unit": 28
+   },
+   {
+    "id": "gen.cap4.v1.w0.i50",
+    "max_abs_out_per_attempt": [
+     0.041,
+     0.06,
+     0.041,
+     0.041
+    ],
+    "unit": 70
+   },
+   {
+    "id": "gen.cap4.v1.w0.i70",
+    "max_abs_out_per_attempt": [
+     8.719,
+     18.842,
+     31.828,
+     45.312
+    ],
+    "unit": 153
+   },
+   {
+    "id": "gen.cap4.v1.w0.i90",
+    "max_abs_out_per_attempt": [
+     9.598,
+     21.161,
+     35.953,
+     51.674
+    ],
+    "unit": 43
+   },
+   {
+    "id": "gen.cap4r.v1.w1.i0",
+    "max_abs_out_per_attempt": [
+     0.044,
+     0.044,
+     0.044,
+     0.044
+    ],
+    "unit": 35
+   },
+   {
+    "id": "gen.cap4r.v1.w1.i20",
+    "max_abs_out_per_attempt": [
+     0.043,
+     0.041,
+     0.038,
+     0.055
+    ],
+    "unit": 105
+   },
+   {
+    "id": "gen.cap4r.v1.w1.i30",
+    "max_abs_out_per_attempt": [
+     6.736,
+     15.121,
+     24.803,
+     36.145
+    ],
+    "unit": 108
+   },
+   {
+    "id": "gen.cap4r.v1.w1.i50",
+    "max_abs_out_per_attempt": [
+     5.459,
+     12.524,
+     21.544,
+     32.329
+    ],
+    "unit": 110
+   },
+   {
+    "id": "gen.cap4r.v1.w1.i50",
+    "max_abs_out_per_attempt": [
+     9.0,
+     20.648,
+     35.521,
+     53.301
+    ],
+    "unit": 138
+   },
+   {
+    "id": "gen.cap4r.v1.w1.i70",
+    "max_abs_out_per_attempt": [
+     2.912,
+     5.997,
+     9.294,
+     12.921
+    ],
+    "unit": 51
+   },
+   {
+    "id": "gen.cap4r.v1.w1.i70",
+    "max_abs_out_per_attempt": [
+     2.912,
+     5.997,
+     9.294,
+     12.921
+    ],
+    "unit": 53
+   },
+   {
+    "id": "gen.cap4r.v1.w1.i70",
+    "max_abs_out_per_attempt": [
+     0.02,
+     0.019,
+     0.017,
+     0.013
+    ],
+    "unit": 70
+   },
+   {
+    "id": "gen.cap4r.v1.w1.i80",
+    "max_abs_out_per_attempt": [
+     0.083,
+     0.041,
+     0.038,
+     0.055
+    ],
+    "unit": 105
+   },
+   {
+    "id": "gen.cap4r.v1.w1.i120",
+    "max_abs_out_per_attempt": [
+     3.329,
+     6.633,
+     10.002,
+     13.735
+    ],
+    "unit": 55
+   },
+   {
+    "id": "gen.cap4r.v1.w1.i130",
+    "max_abs_out_per_attempt": [
+     6.822,
+     15.244,
+     25.083,
+     36.791
+    ],
+    "unit": 108
+   },
+   {
+    "id": "gen.cap4r.v1.w1.i140",
+    "max_abs_out_per_attempt": [
+     6.878,
+     15.3,
+     25.772,
+     37.634
+    ],
+    "unit": 134
+   },
+   {
+    "id": "gen.cap4r.v1.w1.i150",
+    "max_abs_out_per_attempt": [
+     9.746,
+     22.041,
+     36.809,
+     53.788
+    ],
+    "unit": 101
+   },
+   {
+    "id": "gen.cap4r.v1.w1.i160",
+    "max_abs_out_per_attempt": [
+     2.908,
+     5.866,
+     8.958,
+     12.336
+    ],
+    "unit": 55
+   },
+   {
+    "id": "gen.cap4r.v1.w1.i170",
+    "max_abs_out_per_attempt": [
+     6.93,
+     15.307,
+     25.134,
+     37.14
+    ],
+    "unit": 134
+   },
+   {
+    "id": "gen.cap4r.v1.w1.i200",
+    "max_abs_out_per_attempt": [
+     2.954,
+     5.869,
+     9.016,
+     12.409
+    ],
+    "unit": 55
+   },
+   {
+    "id": "gen.cap4.v1.w1.i10",
+    "max_abs_out_per_attempt": [
+     9.555,
+     21.52,
+     36.252,
+     52.102
+    ],
+    "unit": 134
+   },
+   {
+    "id": "gen.cap4.v1.w1.i20",
+    "max_abs_out_per_attempt": [
+     15.917,
+     31.131,
+     46.991,
+     61.511
+    ],
+    "unit": 154
+   },
+   {
+    "id": "gen.cap4.v1.w1.i30",
+    "max_abs_out_per_attempt": [
+     7.953,
+     17.992,
+     30.649,
+     44.361
+    ],
+    "unit": 114
+   },
+   {
+    "id": "gen.cap4.v1.w1.i50",
+    "max_abs_out_per_attempt": [
+     3.572,
+     7.335,
+     11.304,
+     15.19
+    ],
+    "unit": 108
+   },
+   {
+    "id": "gen.cap4.v1.w1.i70",
+    "max_abs_out_per_attempt": [
+     5.78,
+     11.822,
+     18.417,
+     25.453
+    ],
+    "unit": 29
+   },
+   {
+    "id": "gen.cap4.v1.w1.i80",
+    "max_abs_out_per_attempt": [
+     0.043,
+     0.041,
+     0.038,
+     0.055
+    ],
+    "unit": 105
+   }
+  ]
+ },
+ "w0_9922": {
+  "first_form": {
+   "latency": 21,
+   "same admission": 2
+  },
+  "first_lift_admission_index_0based": {
+   "0": 6,
+   "1": 12,
+   "2": 1,
+   "3": 2,
+   "4": 2
+  },
+  "growth_after_lift": 0,
+  "later_lifting_units": 0,
+  "lift_at_last_admission": 23,
+  "lifting_units": 28,
+  "refused_reads": 0,
+  "runs": 32,
+  "runs_with_lift": 23,
+  "solved_after_lift": 2,
+  "solved_all": 2,
+  "stop_reasons": {
+   "A_MAX idle, terminal": 21,
+   "budget spent": 9,
+   "solved": 2
+  },
+  "stop_reasons_lift_runs": {
+   "A_MAX idle, terminal": 21,
+   "solved": 2
+  },
+  "units_lift_runs": [
+   9,
+   9,
+   9,
+   9,
+   9,
+   9,
+   18,
+   18,
+   18,
+   18,
+   18,
+   18,
+   18,
+   18,
+   18,
+   18,
+   18,
+   18,
+   27,
+   36,
+   36,
+   45,
+   45
+  ],
+  "units_no_lift_runs": [
+   45,
+   45,
+   45,
+   45,
+   45,
+   45,
+   45,
+   45,
+   45
+  ]
+ },
+ "w1_9923": {
+  "first_form": {
+   "latency": 18,
+   "same admission": 1
+  },
+  "first_lift_admission_index_0based": {
+   "0": 2,
+   "1": 4,
+   "2": 4,
+   "3": 8,
+   "4": 1
+  },
+  "growth_after_lift": 0,
+  "later_lifting_units": 0,
+  "lift_at_last_admission": 19,
+  "lifting_units": 22,
+  "refused_reads": 0,
+  "runs": 32,
+  "runs_with_lift": 19,
+  "solved_after_lift": 0,
+  "solved_all": 0,
+  "stop_reasons": {
+   "A_MAX idle, terminal": 19,
+   "budget spent": 13
+  },
+  "stop_reasons_lift_runs": {
+   "A_MAX idle, terminal": 19
+  },
+  "units_lift_runs": [
+   9,
+   9,
+   18,
+   18,
+   18,
+   18,
+   27,
+   27,
+   27,
+   27,
+   36,
+   36,
+   36,
+   36,
+   36,
+   36,
+   36,
+   36,
+   45
+  ],
+  "units_no_lift_runs": [
+   45,
+   45,
+   45,
+   45,
+   45,
+   45,
+   45,
+   45,
+   45,
+   45,
+   45,
+   45,
+   45
+  ]
+ }
+}

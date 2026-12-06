@@ -1,4 +1,4 @@
-# G10 capacity family, why-not-learned look N-B: RESULT (2026-12-06; author's reading, AWAITING A+B)
+# G10 capacity family, why-not-learned look N-B: RESULT (2026-12-06; author's reading with the A+B folds of 08:25-08:26Z, AWAITING A+B signature)
 
 **Label: "why-not-learned look N-B, arm path, not positive control B, not engine binding; cell `a`, unprotected;
 fixture seeds".** REPORT ONLY. UNCERTIFIED. Criteria r1 (PR 28 c5859a18, seed claim aaef11ed). Build PR 44
@@ -13,8 +13,10 @@ before A+B sign.
 - 64 runs (32 per world: every served cap4r + cap4 id), TARGETED, cell `a`. No crash, no NOT READ row.
 - Rows: g10-capacity-why-not-learned-nb/rows-9922.jsonl (sha256 8a5dd6c2cbf701d4f03726d8ffb62125c66fe1fe3270d25f6c671a37b0cc24a9),
   rows-9923.jsonl (sha256 d9d8a2ea48695565f2de512a8cdc31c37e2151ef2ef609eb707128587b241c79), reading.json (all
-  counts below, plus every lifting unit's out trajectory). reading.json was made by a throwaway script kept
-  outside the repo (P4c: no .py under specs/); every number in it is a count over the rows.
+  counts below, plus every lifting unit's out trajectory; sha256 f5bbf1c1995a2d4457dd34fe02ae7f9558d10a75f9db0a205d4905e69e67eb32).
+  reading.json was made by a throwaway script kept outside the repo (P4c: no .py under specs/); every number in
+  it is a count over the rows, and a re-run of the script gives the same bytes. The rows were left out of the
+  first push (45827451) by mistake and added in the fold commit.
 
 ## Read integrity [A2]
 
@@ -44,6 +46,11 @@ before A+B sign.
 - So on the merged tree the lift admission no longer reads UNRESOLVED (the baseline's stack-ON refusal); it reads
   SEPARABLE, the loop admits nothing more, and the run idles to A_MAX. The path differs; where growth stops does
   not.
+- **Finding (A+B fold 1): the growth loop now stops on a box-only SEPARABLE.** On all 42 lift admissions the
+  check says a separator exists only with box-sized outputs, and the loop stops growing on that. The stop rests on
+  a separator the learner may not be able to reach. **Owed design row:** once band_margin exists, the loop's stop
+  decision keys on band_margin, or the loop does not stop on a box-contact SEPARABLE. No claim of this look that
+  the separator is out of reach.
 - Attempt-end reads after the lift: 164 SEPARABLE (112 with box contact, 52 without); w_max 4.0 on every one.
   No margin size is read (band_margin precondition). The row field `state` reads LEARNING_RULE_DEFICIT on those
   runs; that is the instrument's state name, not a claim of this look.
@@ -65,9 +72,13 @@ before A+B sign.
 - Items read right at the last read of the run: 3 of 4 on 20 runs, 2 of 4 on 17, 4 of 4 on 3 (those 3 not
   counted solved by the loop's rule; their last epoch reads right, the ones before do not).
 - Plain reading (descriptive, no threshold, no "why"): at run end each lifting unit acts close to an answer bias.
-  It pushes one answer up on both of that answer's items and down on the other answer's items. The one-step
-  latency difference shows only as the 0.882-vs-1.0 gap on one or three items. Why the rule puts the weight
-  there is not read (later look, after band_margin).
+  It pushes one answer up on both of that answer's items and down on the other answer's items.
+- **Mechanism, named descriptively (B's fold 2):** 0.882 = exp(-1/8) to three places, i.e. one latency step at
+  tau 8 (the learner's PSP tau, `InteractionLearner` default 8.0). So each lifting unit fires on all four items,
+  and its only item-specific content is a ~12% timing difference on one or three items. A separator built on a
+  12% contrast needs large output weights, which fits the box contact and the 39 of 43 rising weights.
+  **Prediction for band_margin, not a finding:** with outputs bounded by w_max, these runs read negative in-band
+  margins. Why the rule puts the weight where it does is not read (later look, after band_margin).
 
 ## max |grown out| against w_max (4.0)
 
@@ -84,8 +95,9 @@ before A+B sign.
 
 ## Author's label (proposed)
 
-**PATH CHANGED, STOP UNCHANGED:** on the merged tree the certificate reads the lift admission as SEPARABLE (box
-contact on all 42) instead of refusing, and growth still stops there on 42 of 42; the rule then grows the
+**PATH CHANGED, STOP UNCHANGED (now on a box-only SEPARABLE):** on the merged tree the certificate reads the lift
+admission as SEPARABLE (box contact on all 42) instead of refusing, and growth still stops there on 42 of 42, on a
+separator the learner may not reach; the rule then grows the
 lifting units' out weights on 39 of 43 to a near-mirror answer bias, and 2 of 42 lift runs solve.
 
 ## May not say
