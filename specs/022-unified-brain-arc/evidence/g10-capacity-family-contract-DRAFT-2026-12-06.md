@@ -274,10 +274,15 @@ of the port on a Brain, or any live use, is Luan's decision.
 3. G3's beta amendment: today a home refuses a second growing problem (beta None). Applies to the judged rung
    only (multi-problem); the one-problem fixture read does not need it.
 4. Both reviewers confirm this contract; G2's author's dated line on PR 19. MET 2026-12-06: the line is at
-   PR 19 7900193b (run on PR 44 f7dcf3f4, reds first: 13 failed / 8 passed; 7a0734be: 36 passed). It records G
-   accepted and A, B, C, F, J met, and satisfies this gate ONLY: CAP_IN_SET stays False, nothing is scoreable,
-   no learner read; gates 1-3, 5-8 and 10 still bind; any change to the family's output is a new version and
-   needs a new line.
+   PR 19 bf7c5b2c (reworded in place from 7900193b, A+B confirmed). Its scope, word for word: "It satisfies
+   contract gate 4 ONLY. It does not set `CAP_IN_SET` and does not make any id scoreable. It opens the testbed
+   fixture half (criteria r1) once A+B confirm r1 (the run itself waits on A+B confirming its driver sha); it
+   opens no engine read. Still binding: gates 1-2 (every engine read), gate 3 (the judged rung), gates 5-8 as
+   they apply to each read (seeds, the per-id proof and witness, that read's PORT rows, the order in contract
+   amendment 1), gate 9, and gate 10, which holds PC-B on the real binding and the port screen NOT READABLE
+   until the certificate reads the taught learner (G3: `CanonicalGrowthAdapter.for_brain` certifies the chat
+   learner, not the actor's Part D learner; PR 23 `0295aebf`). Any change to the family's output is a new
+   version and needs a new line."
 5. The dev block claimed by the board thread.
 6. The family is built with every red above seen to fire, and the per-world proof plus witness passes on every
    served id.
@@ -286,7 +291,7 @@ of the port on a Brain, or any live use, is Luan's decision.
    GROW learner (after positive control B), then judged seeds.
 9. (Amendment 2, 5c) The stack-ON carried certificate, for the judged multi-problem rung only.
 10. (Amendment 2, points 7 and 8) The certificate reads the code the posed read uses, and the diagnosed
-    learner is the taught learner (G3 design row + red, PR 23 0295aebf): for positive control B, the port
+    learner is the taught learner (G3 design row + red, PR 23 023c532f): for positive control B, the port
     screen and the judged multi-problem rung.
 
 ## 7. Ruled in round 1, and still open
@@ -396,8 +401,12 @@ one, and the testbed has no cross-problem carry (removed, PR 44 86bab948). So:
    port every unit drives every posed read, but the certified keys hold only the operated actor's segment and
    are read on brain._ixn, not the actor's OwnedPartDReader; so the certificate can license growth the real
    reader may not need, and the "not separable" proof is about a code the learner does not read. Owner of the
-   fix: G3 (design row + a strict xfail red asserting certified keys equal the posed read's keys, with a named
-   expiry). Losing positions: B's fold into gate 9 (judged rung only); A's assert-the-difference red.
+   fix: G3. The decided red is STRUCTURAL: the certified learner IS the actor's reader learner, and the
+   certified unit ids EQUAL the units driving the posed read (G3 at PR 23 023c532f: the red goes through the
+   real adapter built by `for_brain` with the diagnose arguments recorded; preconditions are plain passing
+   tests; a one-actor variant is a strict xfail; expiry 2026-12-31; P8 finding record
+   gate10-certificate-chat-learner-FINDING-1206.md). Losing positions: B's fold into gate 9 (judged rung
+   only); A's assert-the-difference red; the earlier "certified keys equal the posed read's keys" wording.
 8. **Positive control B and the port screen: NOT READABLE until gate 10's fix lands (dated 2026-12-06; A+B,
    relayed 01:48Z; A's option (a)).** G3's answer from code (PR 23 9df4b061): T6b `pose_taught` binds through
    CanonicalGrowthAdapter.for_brain, so the certificate reads brain._ixn, the Brain's 52-input text-feature
