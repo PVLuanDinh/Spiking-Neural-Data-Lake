@@ -19,7 +19,8 @@ online-readout engines (`delta_open`, `batch`, ...) and the percept stream fixtu
 (`stream:TICKS`, seed 9000-9003).
 
 CLI: PYTHONPATH=src:tests python tests/decision_trace.py record OUT.json [seed name]
-     (name stream:200 or stream:600 runs SyntheticPerceptStream on a bare NeurogenesisSelfImprove)
+     (name stream:200 or stream:600 runs SyntheticPerceptStream on a bare NeurogenesisSelfImprove;
+     t0:ARM runs one G3 T0 brain arm, e.g. t0:live_a, t0:neuter_place)
      PYTHONPATH=src:tests python tests/decision_trace.py compare A.json B.json
 """
 
@@ -151,7 +152,12 @@ def record(seed=1, name="delta_open"):
     lc.heldout_prune = prune
     try:
         torch.set_num_threads(1)
-        if name.startswith("stream:"):
+        if name.startswith("t0:"):  # one G3 T0 brain arm (tests/test_g3_t0_baseline._run_arm)
+            from test_g3_t0_baseline import _run_arm
+
+            rec = _run_arm(name[3:], seed)
+            eng = type("T0Arm", (), {"grown_units": rec["grown_units"]})()
+        elif name.startswith("stream:"):
             from snn_data_lake.growth.neurogenesis_engine import (
                 NeurogenesisSelfImprove,
                 SyntheticPerceptStream,

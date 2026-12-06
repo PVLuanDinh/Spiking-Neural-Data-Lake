@@ -240,3 +240,26 @@ one-grower-t2t3-admission-1205.md section 9.
   and grown units differ at seeds 0 (2 vs 1) and 2 (3 vs 2); in the replaced capture neuter_place equalled live on every
   key. The 2026-12-05 T3 amendment's condition ("neuter_place must reproduce its recorded growth fingerprint") is NOT met
   on this build. Cause not traced (placement now reaches readout charge and growth somewhere on PR 23).
+
+### neuter_place trace (2026-12-06 ~11:45Z, G3 thread; A's step 1 + B's compare, relays 11:15Z)
+
+- Not the tie fix: at 4f3bafaf (the build before it) neuter_place already differs from live at seed 1 (cloud run of
+  `_run_arm`, stdlib tier, used for mechanism only). First-parent bisect from c2418a74 (equal) to 4f3bafaf: the first
+  build where they differ is **10bd17fc** (one-grower T4: Dale sign on the live readout); its parent 0a121553 is equal.
+- Mechanism (code): T4 takes each unit's sign from the third field of its placement tuple (neurogenesis_engine.py
+  `signs = [int(p[2]) for p in self._placement]`, and `model.signs` at refit), and NGSNN._solve_beta bounds row j of beta
+  >= 0 for +1 and <= 0 for -1. The neuter constant `(0.2, "Layer 2", 1)` makes every unit +1. Real placement draws
+  -1 units (place(6) signs: seed 0 [1,1,1,1,1,-1], seed 1 [-1,1,1,-1,1,1], seed 2 [1,-1,1,1,-1,1]). So the bounded
+  readout differs whenever a grown unit would be inhibitory: seed 1 at once, and in the cloud seed 0's first 3 units
+  are all +1, which is why seed 0 still matched there.
+- decision_trace compare, live_a vs neuter_place, seed 1, HEAD build (tests/decision_trace.py `t0:ARM` case): candidate
+  rates byte-equal on every pool; the first differing decision is index 16, the train-RMSE stop: live RMSE 0.3285 vs bar
+  0.28 (continue), neuter 0.2278 (stop); margins +0.0485 / -0.0522 (relative 0.15 / 0.19, float32). A REAL margin on a
+  placement-dependent term, not a near-zero flip: by B's pre-stated reading, the neuter is not neutral and the T3
+  condition fails on substance.
+- The 2026-12-05 ruling "neuter 0.5 -> 0.2 reviewer-level if the fingerprint matches" NO LONGER HOLDS (its condition is
+  false); the neuter value goes back to A+B with this trace. Note: the T2/T3 provisional-placement lock 3 ("no consumer
+  while provisional") lists position, x_um, y_um, site, region and membership, NOT sign, so T4's sign read was inside the
+  confirmed design; the neuter arm, built before T4, fixes the sign as well as the position.
+- INTERIM RULE (A, relay 11:15Z, dated 2026-12-06): percept placement is treated as CONSUMED until the trace is ruled on:
+  no live use and no growth claim that leans on percept placement (including its sign).
