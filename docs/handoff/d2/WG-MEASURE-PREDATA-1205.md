@@ -270,3 +270,10 @@ w 2.0 (median sigma about 1.18) at a constant firing rate on multi, with no peak
 read as stronger recurrence than as criticality. w 0.8125 is not the memory maximum."
 
 Details are in `WG-CURVE-PREDATA-1205.md` and `wg_curve_read.out`.
+
+**Section 10 note: correction to the 256 curve reading (dated 2026-12-06 02:55Z, C+D; owed read 2 on PR 49,
+WG-STAB256-PREDATA-1206.md).** "Above W1, the 256 curve's memory is read on pools the frozen runaway line makes unusable: 1.5 on 56 of 62 seeds,
+2.0 on 61 of 62 (WG-STAB256), read on part M's claim seeds, not the curve's own seeds. Part of the rising memory
+there may be self-sustained activity. 'Stronger recurrence holds more memory' is shown only up to W1 = 0.8125, where
+the pool is usable. Between 0.8125 and 1.5 nothing is read; the highest usable w in that range is not known." Part M's claim at W1 stands unchanged: at 256, W1 itself passes every
+frozen stability line on these 62 seeds (W1 USABLE AT 256 ON THESE STREAMS, signed 02:55Z).
