@@ -142,9 +142,9 @@ and unchanged.
    - For the 3 solved targets, the run-end read is set beside r1's signed read. A difference is reported, not
      explained.
 2. **Runs:** all 32 ids x 2 seeds (9920 w0, 9921 w1) x {TARGETED, SHAM} = 128 runs, in the spent rows' order.
-   Tree dd835f59 (tree 3c96368b), scratch worktree, only the overlay file. Build: **PR 44 ac47d739**, blob
-   bfd638560c49d69124078b13412ce4ec3e90eaa4, sha256
-   1d7165852e5debdc99399aa8469dd76b3fc928d77a24d53999f8fba4391c3f0e.
+   Tree dd835f59 (tree 3c96368b), scratch worktree, only the overlay file. Build: **PR 44 03be7dfe** (A+B folds
+   of 05:27Z; was ac47d739), blob a82491f58eaa92348714cd7b65941b11b2fd7464, sha256
+   b348a973a080b3438f94fd5dee53418b8f60f70bda2dc6963c5323b28ebe13d4.
 3. **Identity rule unchanged:** every spent field, byte for byte as canonical JSON. A mismatch reads REPLAY NOT
    IDENTICAL; nothing of that run is read. One replay per run, no retries. A crash reads NOT READ.
 4. **Per-unit lift (fixed before data), k\* = 1 form:** a unit lifts when adding its one key per item to the
@@ -153,14 +153,21 @@ and unchanged.
    - **firing set:** ("g", 0, 1 or None).
    A unit lifting in the firing-set form also lifts in the latency form; the reverse need not hold.
    No selectivity filter is applied; the spent row's `selective` flag stays beside it.
+   **Run-level lift (A+B 05:27Z, fold 1):** per run, also whether ALL the run's units' keys added together leave
+   no exact Farkas witness on the frozen lift, in both forms (latency, firing set). The k\*=1 per-unit test can
+   miss lifting that only a set of units provides.
 5. **Reading, per arm (`readall`):**
    - runs read, not identical, not read;
    - units;
    - lifting units by latency and by firing set;
    - runs with at least one lifting unit, in each form;
-   - solved runs whose read contradicts the solve (the real reader misses an item, or the real keys carry an
-     exact witness) = INSTRUMENT FAULT, routed to G3.
-   Unsolved runs carry no fault check: their reader need not be right.
+   - runs whose whole unit set lifts, in each form;
+   - **set lift** (fold 2): the whole set lifts but no single unit does, in each form;
+   - **"lift present, not learned"** (fold 2): unsolved runs whose whole set lifts (latency form);
+   - **INSTRUMENT FAULT, routed to G3 (fold 3, tightened):** ONLY a solved run whose run-level real (latency)
+     keys still carry an exact witness. A solved run with no single lifting unit is legitimate joint lifting,
+     not a fault. Solved runs whose reader misses an item at run end are counted beside, unlabelled.
+   Unsolved runs carry no fault check.
    The latency-inclusive rate is reported as "lifting units by latency / units" per arm, with TARGETED and
    SHAM side by side. No test, no pooled claim across arms.
 6. **Commands** (one per seed, in parallel), in the scratch worktree:
