@@ -218,3 +218,43 @@ Cloud scratch only. No live path, and no composite row written to any live home 
     1404bca4).
 - `composite_polytope_misses` (posed_problem.py): the INTENTS section 3 inequalities as code, plus a red that the
   symmetric slice reads 0.657-1.098 and that both starts fail (S-high: GR/RG fire; S-low: GG does not fire).
+
+## 12. Piece 2, R-PART-CHANGE: build choices and red intents (committed before the reds run, B 20:07Z)
+
+Build (on PR 23, after this commit):
+- `Brain.composite_held_digest(q)` = sha256 of [Q's `held_digest()`, [[part, part's `held_digest()`] per part]].
+  Any part change moves it (sec 10 item 4).
+- `Brain._g9_composite_probe(q, copies)`, the composite held check. A fixed probe set: each episode i of Q's
+  first teach epoch at Q's seed; part p reads its own first teach epoch's episode i mod its length, labels
+  stripped, cold (`read_held`); Q reads cold with those answers delivered.
+  - It compares ANSWERS, not correctness: Q's taught label is not the AND of the parts' planted answers in general,
+    so any changed answer counts. This is stricter than the retire guard's "held then lost".
+  - `copies` puts staged part actors in place of the live ones.
+  - DISCLOSED CHOICE: the pairing "episode i with episode i mod len" is G3's, for A+B.
+- Triggers:
+  - Retire: `retire_posed_unit` on a part of a SOLVED composite runs the probe live vs staged (the part's retired
+    copy; on a shared population, the staged population's part actors). Any changed answer is REFUSED with a
+    `retire_refused` row "composite held items changed", naming the composite and the changed indexes. No field
+    is added to the accepted retire row (schema unchanged).
+  - Re-pose and refused trials: growth reaches a part only through the trial path. `_g9_trial_open` therefore
+    REFUSES a trial whose slice holds a part of a solved composite: "COMPOSITE_PART_TRIAL". This stays until owed
+    line (b) adds composite actors to the trial's held set. It is fail-closed: a refused or discarded trial then
+    cannot occur on such a part at all.
+  - Teach: a solved part takes no teach (G9_SOLVED_FROZEN).
+  - OPEN for A+B: an UNSOLVED part under a solved composite can still be taught directly. r0 does not refuse it.
+    The proposal is to refuse a composite `solved` op unless every part is solved (not built).
+
+Red intents (tests/test_g10_alpha_route.py):
+1. R-PART-CHANGE-DIGEST: the composite digest changes when one part's `held_digest` changes, and is equal when
+   nothing changed. Q's own digest alone does not move in that case.
+2. R-PART-CHANGE (planted, sec 10 item 4):
+   - Fixture: a SOLVED composite. The parts answer GOAL live (planted on the instance), and Q's held read is
+     planted as the AND of the delivered answers.
+   - Change: a part retire whose staged copy answers GREET.
+   - Expected: REFUSED "composite held items changed", the unit kept, a `retire_refused` row naming Q.
+   - Same fixture with the staged copy answering the same: the retire is accepted.
+   - Mutant: with `_g9_solved_composites_of` returning [], the planted change retires (the red depends on the
+     check).
+3. R-COMPOSITE-PART-TRIAL: a trial open on a part of a solved composite is refused. On a part of an UNSOLVED
+   composite it opens, and is then discarded.
+4. The probe is read-only: the live actors' state_dicts and port states are equal before and after a probe.
