@@ -15,7 +15,16 @@ from pathlib import Path
 import numpy as np
 
 HERE = Path(__file__).resolve().parent
+SRC = HERE.parents[2] / "src"  # the src PINNED hashes; first on the path, so -I cannot pick another
+sys.path.insert(0, str(SRC))
 sys.path.insert(0, str(HERE))
+import snn_data_lake  # noqa: E402
+from snn_data_lake import _native  # noqa: E402
+
+if Path(snn_data_lake.__file__).resolve().parent != SRC / "snn_data_lake":
+    raise RuntimeError(f"RED: snn_data_lake imported from {snn_data_lake.__file__}, not {SRC}")
+NATIVE = {"native": str(Path(_native.__file__).resolve().relative_to(SRC)),
+          "native_sha256": hashlib.sha256(Path(_native.__file__).read_bytes()).hexdigest()}
 import wg_longwake as lw  # noqa: E402
 
 TICKS, PER, HEAVY = 22_400, lw.BLOCK_REC * lw.FRAMES, 3.0
@@ -59,7 +68,8 @@ def run_seed(seed, out, us, rec, files):
     hs = {k: hashlib.sha256(v.read_bytes()).hexdigest()[:12] for k, v in files.items()}
     hs["percepts"] = rec["percepts_sha256"][:12]
     row = {"seed": seed, "kind": "input", **stats, "heavy_nonzero_one": float((heavy >= 1).mean()),
-           "busiest_block": busy, **repeat_period(us), "record": rec, "hashes": hs}
+           "busiest_block": busy, **repeat_period(us), "record": rec, "pool_code": NATIVE,
+           "hashes": hs}
     out.write(json.dumps(row) + "\n")
     for drive, xs in (("live", us), ("heavy", heavy)):
         for (arm, n), build in builders.items():

@@ -23,7 +23,7 @@ ORDER = tuple(range(49988, 50050))  # board SEEDS.md (sha b2d843df3ef1), 62 fres
 PINNED = {  # runner hashes at the freeze commit (percepts sha is checked against record.json)
     "recurrent_pool": "7442cd7fec39", "d2_sweep": "245dab3010e8", "e1_run": "5ef8c05c1b73",
     "wg_measure": "71c6e8000749", "wg_curve": "fbedea125684", "wg_wide": "d7f4109b9305",
-    "wg_longwake": "72c3c728aa1f", "wg_line3": "47ba77069124", "wg_line3_record": "7dde3479f094",
+    "wg_longwake": "72c3c728aa1f", "wg_line3": "5f7edbb6140a", "wg_line3_record": "7dde3479f094",
 }
 NOT_HEAVY = 0.05
 
@@ -36,6 +36,7 @@ def read(rows, seeds):
           f"{r0['record'].get('input_map_sha256')}, heavy share at 1: "
           f"{r0['heavy_nonzero_one']:.3f}")
     print(f"code that recorded: {json.dumps(r0['record'].get('code'))}")
+    print(f"pool code native: {json.dumps(r0.get('pool_code'))}")
     out = {}
     for drive in ("live", "heavy"):
         sub = [dict(r, kind="arm") for r in rows if r["kind"] == "arm" and r["drive"] == drive]

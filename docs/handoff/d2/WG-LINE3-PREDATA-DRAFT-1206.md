@@ -350,3 +350,22 @@ build, since native/ is identical between the two commits):
 - `_r2_fault` set to pending is a stop;
 - an untracked file in the worktree reads as dirty and stops the run;
 - a clean run on an empty lake ends with reds "1-5 held".
+
+### 8.2 Step 2 imports its own src (22:07Z); wg_line3 re-pinned to 5f7edbb6140a
+
+Under `python -I`, step 2 imported the interpreter's installed package. On Luan's machine that package is the
+9986ca48 main checkout. Step 2's pools come through `wg_longwake.pools` → `wg_measure` / `wg_wide`, which import
+`engine.brain.make_reservoir`, `reservoir.recurrent_pool` and `carried_state_campaign.TUNED`, and through
+`d2_sweep` / `e1_run` they import `neuronal_avalanches` and `criticality_regulator`. 9986ca48 has no
+`make_reservoir`. PINNED hashes this checkout's files, so stale imported code would not show in the pins.
+
+**The fix.**
+- `wg_line3.py` puts its own checkout's `src` first on the import path. That is the folder PINNED hashes.
+- It refuses unless `snn_data_lake` imports from there.
+- Each input row records the imported `_native`'s path and sha256 (`pool_code`), and the reader prints it.
+- `native/` and `pyproject.toml` are byte-identical between this branch and f37dd1bf, so the f37dd1bf build's
+  `_native` may be copied into this worktree's `src/snn_data_lake/`.
+- The machine uses a fresh worktree with `core.autocrlf=false`, so its files match the pins byte for byte.
+
+The pool read now: the reader's PINNED wg_line3 is 5f7edbb6140a. ORDER and the other pins are unchanged. The cloud smoke on a
+fixture stream ran end to end with `pool_code` recorded.
