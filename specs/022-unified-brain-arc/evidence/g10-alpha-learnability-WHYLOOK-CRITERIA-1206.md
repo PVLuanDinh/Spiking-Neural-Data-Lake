@@ -50,3 +50,12 @@ identical", read nothing. A logger that writes to any learner, port or pool stat
 
 Each prediction is reported as held / not held with the trial rows that show it. A not-held prediction is a
 finding for the design row, not a fault. No threshold, no tuning, no re-run on new seeds from this look.
+
+## 6. Dated addition (B via coordinator, 21:35Z, before the replay started)
+
+- Item 3 adds, for each delivered row, which neuron supplied the row's post spike: Q's grown unit 40 in this event,
+  unit 40 in an EARLIER event (stale post), or the readout's selected label neuron (the packet). Also logged: the
+  rows whose pre was set by the packet arrival (source == the readout's answer).
+- P3 gains a third named alternative: the readout label neuron's post (not unit 40) supplies the post side on the
+  delivered rows. Prediction, written now: it does not, because a keyed row's source is `part:label` and the packet's
+  source is one of Q's own labels, which carry no row in this fixture; the log shows it either way.
