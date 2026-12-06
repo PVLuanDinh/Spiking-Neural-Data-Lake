@@ -104,6 +104,12 @@ P's band rule at that width, because w* at 2,048 need not be 0.8125.
 - **Stability not read (C, added 2026-12-06 00:01Z).** Stability was not read at 256, so "memory keeps rising to
   w 2.0" here says nothing about whether those pools are usable. At 2,048 (row (b) dev, PR 49), w 1.5 runs away:
   it keeps 11-18% of units firing 200 ticks after its input stops, on 8 of 8 seeds.
+- **CORRECTION (dated 2026-12-06 02:55Z, C+D; owed read 2 on PR 49, WG-STAB256-PREDATA-1206.md):**
+  "Above W1, the 256 curve's memory is read on pools the frozen runaway line makes unusable: 1.5 on 56 of 62 seeds,
+  2.0 on 61 of 62 (WG-STAB256), read on part M's claim seeds, not the curve's own seeds. Part of the rising memory
+  there may be self-sustained activity. 'Stronger recurrence holds more memory' is shown only up to W1 = 0.8125, where
+  the pool is usable. Between 0.8125 and 1.5 nothing is read; the highest usable w in that range is not known."
+  Part M's claim at W1 stands unchanged.
 - **What follows.** Nothing about TUNED follows from this read. That remains Luan's decision, after the
   posed-problem read.
 
