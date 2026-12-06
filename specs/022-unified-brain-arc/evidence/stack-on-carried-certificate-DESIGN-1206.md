@@ -121,3 +121,55 @@ reads SEPARABLE.
    form (not only its constants) re-opens section 2. Build now and re-check at the repair, or wait?
 3. Is a separate bound on beta needed for the `adopt_structural` re-anchor case, or is "writes before
    the diagnosis are in U" enough?
+
+## r1 (A+B confirmed r0 for build on fixtures, relay 2026-12-06 03:06Z), changes folded
+
+1. **Clip on the teaching path (B, must):** the largest pre-clip |beaker level| each consolidation
+   object has EVER reached is kept outside the object, in a module-level weak map
+   (`plasticity_rule_stack._CASCADE_PEAK`, `cascade_peak`). The saved checkpoint's attribute set is
+   unchanged. It is updated at cascade build, at every deposit (before its clip), after every diffusion
+   step, at `relax`, and at `adopt_structural`. A deep copy keeps the record. An object the map does not
+   know (rebuilt by a checkpoint restore) reads as UNTRACKED and is refused. Any touch of w_max reads
+   UNRESOLVED. This is stricter than "this attempt" (it covers the object's whole life), and is disclosed.
+2. **Sign premises (A):** these are refused when they fail: a pre-gain floor (short-term, BCM) that is not
+   positive, a homeostatic scale rate that is not positive, E/I max_trim or k below 0, or any E/I
+   controller with inhibition below 0.
+3. **Cascade digest = staleness key (A, B):** `cascade_digest(learner)` covers every beaker and delta
+   reference and is recorded in the log. `stack_stale(diagnosis, learner)` reads True after any cascade
+   write or re-anchor; the consumer re-reads, never folds in. The reader also refuses when a neuron's row
+   differs from its cascade's fast beakers.
+4. **IP red (A):** perturbing the intrinsic-plasticity state moves neither `_drive` nor `route_text`.
+
+Answers ruled: branch 4 uses R_k when stacked (its own commit). Build now on fixtures; every reading
+records the stack fingerprint (`stack_fingerprint`: class and every constant the derivation uses).
+FORMS red: a sha over the source of every rule form section 2 derived; any change (for example by G2's
+repair) turns it red and re-opens section 2 before any counted read. Writes before the diagnosis are
+in U.
+
+## Build (branch 3), 2026-12-06
+
+- `capacity_certificate.stack_basis` (the premises and U per neuron), `cascade_matrix`,
+  `stack_fingerprint`, `cascade_digest`, `stack_stale`, `KNOWN_STACKS`.
+- `grown_separator` with a stack: the variables b_kj (one per basis row, in [0, 1]) replace w0 in the
+  margin rows; added rows sum_j b_kj <= 1 and |w_ki| <= w_max; the LP's weights are b.U + c.E;
+  real-route acceptance is unchanged. With the stack OFF the program is the same rows, variables and
+  order as before (nb = 0).
+- `plasticity_rule_stack`: the peak map, `cascade_peak`, and `_BennaFusiConsolidation.__deepcopy__`
+  (no attribute added).
+- Reds (tests/test_stack_on_certificate.py): R-SPAN, R-A (matrix; planted floor/E-I premise failures),
+  R-CLIP (planted clip that recovers), R-COPY (copy keeps the peak; a restored object is untracked),
+  R-UNKNOWN, R-IP, R-STALE, R-FORM, R-C16 + R-OFF.
+  - R-SPAN: from a mid-teaching state with cascades built, real teaching and rests end inside R_k of the
+    start state (L1 distance < 1e-8, per neuron).
+- **P3 pin retired at this build:** tests/test_g3_stack_on_unresolved.py is removed (its trigger was
+  this build). Its fixture moved into R-C16.
+- **R-C16 reading at the build (reported):** the c1d witness on the stacked learner reads SEPARABLE,
+  margin 1.0 (cascades not yet built, so one basis row per neuron), where the retired pin read
+  UNRESOLVED. That label change is a FINDING, below.
+- **FINDING (label change vs today):** on a stacked learner whose grown units remove the lift witness,
+  the reading moves from UNRESOLVED (instrument limit) to SEPARABLE, so the loop's terminal row becomes
+  LEARNING_RULE_DEFICIT where it was UNRESOLVED. No growth decision changes: neither kind grows. Recorded
+  stacked branch-3 readings to re-label: the retired pin's own (fixture). Others are listed with the
+  branch-4 commit.
+- The plasticity_rule_stack change touches G2's stack file (instrumentation only; no rule changes, and
+  the FORMS digest pins the post-change source). Disclosed to the G2 owner via A+B.
