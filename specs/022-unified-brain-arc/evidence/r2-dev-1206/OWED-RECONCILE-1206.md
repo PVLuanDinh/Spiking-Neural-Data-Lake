@@ -79,3 +79,34 @@ D1 item 6 closed). A CONFIRMS section 2's table, D3 5a MET, and D1-D2.1 / D1.2-D
    landing head are b4c0a3a9 (GRADIENT_CLAIM), c6c71ee6 (G67) and 18bd3066 (GAP7 move), all ancestors of 3bc68282;
    64ce1ac4 is the tip of claude/r2-instr-fix-1029 and is not an ancestor of the landing head (its content is, section 1).
 4. (C) Any dev K3 difference is read by its half (`c6_k3_split`: rows 1..R vs R+1..R+6) and attributed before any P2 seed.
+
+## 6. Reviewer B's read of 3bc68282 and the rulings it adds (2026-12-06, pre-data; A agrees on item 1)
+
+B: 5a MET as worded, with the disclosure of section 3 (native module built on the landing head and copied in, crate
+byte-equal; run on cloud Linux 4 cores, not the owner's machine). Board (SEEDS.md line 35): R2 (T103) holds 15000-15999;
+dev 15000-15007 exposed by design; no counted seed 15010-15067 ever read (test mocks only).
+
+Gaps section 2's table omitted, now listed (each was an integrator ruling owed in D1.3(c)/D2.1; B rules them, stricter where
+unsure, per P8):
+
+1. R2-c7's reds fire on EVERY seed (= section 5 item 1).
+2. R2-c8's reds (O_bout, SLEEPDIGEST, CTXREAD, BOUTDIGEST, BOUTPROGRESS) join BOTH P1 and P2, as D1.3(c)(b) already reads.
+3. Per-part role subsets: every seed may run every role, but a part's verdict reads only its own arms (as `verdict()` already
+   does through `PART_BARS` and `check_seeds`).
+4. P2's load-bearing arm is `twin_K3`: its failure makes the K3 arms INVALID for that seed (D1.3(d)), never a fire.
+5. P3's load-bearing arm is `K1g_POS`, not `O_buf`. O_buf is a red: an O_buf that does not fire reads as a red that did not
+   fire (R2-c3 / halt), never INVALID. A K1g_POS that does not move (`c7.control` False in per_seed.json) means the
+   construction is wrong and that seed is INVALID for P3. As built, `verdict()` marks a P3 seed INVALID only for incomplete K1g
+   arms ("which P3 arm is D4's load-bearing one is OWED"), so for the dev run this reading is applied harness-side from
+   per_seed.json; the code change to `verdict()` is owed before any P3 seed (15050-15067), with C+D.
+6. The dev campaign also names, as dev-run facts to record (not bars): MINOR-1, which guard (shared reader or
+   `_percept_refusal`) refuses each planted percept kind; MINOR-4, the restored grower's `observed`/`live_n` read relative to
+   the twin's, not to 0.
+7. K3_phase: D1.4 item 7 says K3_phase is refused as not-applicable "until claude/circadian-p4b-1029 lands". It has landed
+   (section 1; `Brain._restore_circadian` at engine/brain.py:792, :5539 on 3bc68282). So on this head K3_phase is a real
+   cross-check of the brain: the instrument scores it whenever pre_K3's `flushed_step` is set (replay_hydration.py :552-574,
+   :2537), and a not-applicable K3_phase on a dev seed is now itself a finding to report (pre_K3 flushed no clock). C+D to
+   confirm the instrument reads it that way.
+
+Landing: B and A agree D1-D2.1 / D1.2-D1.4 are bar-neutral and append-only with the D1.4 corrections, and may land frozen with
+sections 5 and 6 of this record as their fold, dated before any 15010-15067 seed.
