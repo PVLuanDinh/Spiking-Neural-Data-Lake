@@ -103,8 +103,9 @@ def test_the_digest_moves_with_a_label_or_the_encoder(monkeypatch):
 
 
 def _with_witness(quad, stack_off=True):
-    """A copy of the incumbent carrying the id's witness units. The certificate's grown branch is derived
-    for the stack OFF only, so the helper's logic is checked on a stack-off copy (see the finding red)."""
+    """A copy of the incumbent carrying the id's witness units. The certificate's grown branch is
+    derived for the stack OFF only, so the helper's logic is checked on a stack-off copy (see the
+    finding red)."""
     from snn_data_lake.growth.capacity_certificate import _detached_copy
 
     items = cf.quad_items(quad)
@@ -120,8 +121,9 @@ def _digest(learner):
     import hashlib
     import json
 
-    blob = json.dumps({"w": [list(n.w) for n in learner.neurons], "port": learner._g9_context,
-                       "line": getattr(learner, "_g9_line_mask", None)}, sort_keys=True)  # fmt: skip
+    state = {"w": [list(n.w) for n in learner.neurons], "port": learner._g9_context,
+             "line": getattr(learner, "_g9_line_mask", None)}  # fmt: skip
+    blob = json.dumps(state, sort_keys=True)
     return hashlib.sha256(blob.encode()).hexdigest()
 
 
@@ -179,9 +181,10 @@ def test_masking_keeps_held_lines_held_and_a_line_wrongly_freed_flips_the_verdic
 
 
 def test_finding_on_the_stack_on_learner_the_carried_read_cannot_say_separable():
-    """FINDING pinned (for A+B): with grown units on a stack-ON learner (the testbed and engine as built),
-    the certificate's grown branch returns UNRESOLVED (constraints derived for the stack OFF only), so 3e's
-    pin 1 cannot fire there and the transfer count is 0 by the instrument, not by the learner."""
+    """FINDING pinned (for A+B): with grown units on a stack-ON learner (the testbed and engine as
+    built), the certificate's grown branch returns UNRESOLVED (constraints derived for the stack OFF
+    only), so 3e's pin 1 cannot fire there: the transfer count is 0 by the instrument, not by the
+    learner."""
     learner, items = _with_witness(_served()[0], stack_off=False)
     assert learner.stack is not None
     assert all(
