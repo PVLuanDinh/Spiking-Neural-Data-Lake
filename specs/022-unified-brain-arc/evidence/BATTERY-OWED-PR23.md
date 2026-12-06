@@ -137,3 +137,4 @@ Checked so far only by the related test files in the cloud (no battery).
   - Not built (conservative): STATE+CAPACITY on Part D.
   - OWED: posed-path solve snapshots, held reads and drift reads record the afferent digest; "event = structure + event" claims read "pool only".
   - FINDING W: under rank.v0 the posed path licenses no growth through the certificate. Kernel branch after the T131 ladder read; fallback K.
+- 2026-12-06 gate 10 afferent stamp (d841c67b, 837d9b32) + held-silence admission check (62d731b8): brain.py admit validation changed; full suite owed (14 admit-touching files green in cloud).
