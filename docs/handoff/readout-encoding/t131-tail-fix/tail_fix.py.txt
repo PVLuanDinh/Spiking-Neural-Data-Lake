@@ -86,11 +86,56 @@ class F2z(F2):
     zero = True
 
 
-CLS = {"E0": EventCodeLearner, "F1L": F1, "F1E": F1E, "F2": F2, "F2z": F2z}
+class Fb(F2):
+    """Combination (b), dated line d0-2: F2 with a margin floor of K_FLOOR deposits' gain (one value)."""
+
+    def theta(self, tgt, code):
+        return K_FLOOR * super().theta(tgt, code)
+
+
+class Fa(F2):
+    """Combination (a), dated line d0-2: F2 plus label-balanced replay of stored taught items, explicitly invoked
+    at task end (never at sleep). Uses the learner's own buffer lists (_replay / _replay_ids) without the 64 cap:
+    every taught item is kept (stated growth, O(items taught)). Replay draws through the learner's own interact."""
+
+    replaying = False
+
+    def interact(self, stimulus, feedback, _record=True, _key=None, _event_id=None):
+        if not self.replaying:
+            self._replay.append((list(stimulus), feedback, None))
+            self._replay_ids.append(None)
+        return super().interact(stimulus, feedback, _record=False, _key=_key, _event_id=_event_id)
+
+    def task_end(self):
+        seen = {}
+        for code, fb, _k in self._replay:
+            seen.setdefault(fb, []).append(code)
+        if not seen:
+            return 0
+        labs = sorted(seen)
+        uniq = {lab: list({tuple(c): c for c in seen[lab]}.values()) for lab in labs}
+        self.buffer_items = sum(len(v) for v in uniq.values())
+        self.replaying = True
+        try:
+            for _ in range(REPLAY_PASSES * self.buffer_items):
+                lab = labs[self.rng.randrange(len(labs))]
+                code = uniq[lab][self.rng.randrange(len(uniq[lab]))]
+                rc.teach_one(self, code, lab)
+        finally:
+            self.replaying = False
+        return self.buffer_items
+
+K_FLOOR = 4  # (b): one value, set in dated line d0-2
+REPLAY_PASSES = 10  # (a): balanced draws at each task end = 10 x the distinct stored items
+CLS = {"E0": EventCodeLearner, "F1L": F1, "F1E": F1E, "F2": F2, "F2z": F2z, "Fa": Fa, "Fb": Fb}
+
+
+def task_end(lr):
+    return lr.task_end() if hasattr(lr, "task_end") else None
 
 
 def recall(pred, ys):
-    return {lab: (sum(p == y for p, y in zip(pred, ys) if y == lab) / ys.count(lab)) if ys.count(lab) else None for lab in "AB"}
+    return {lab: (sum(p == y for p, y in zip(pred, ys) if y == lab) / ys.count(lab)) if ys.count(lab) else None for lab in sorted(set(ys) | {"A", "B"})}
 
 
 def bal(pred, ys):
@@ -113,7 +158,7 @@ def shape(data, xb, yb):
     return [xb[i] for i in keep], [yb[i] for i in keep]
 
 
-def three(seed, X, cand):
+def three(seed, X, cand, mode="three"):
     """A, B as built (items 0-399), then task 3 = items 400-599 with labels A->C, B->D, both planted blocks noise
     (pool lines only), balanced by the first 80 of each label. A 4-neuron reader (C, D silent until task 3)."""
     import random
@@ -130,16 +175,34 @@ def three(seed, X, cand):
     lr = CLS[cand](["A", "B", "C", "D"], len(X[0]) + extra, seed=seed, **rc.CANDS["E.S1"])
     lr.tag = f"{cand}@{lr.n_in}"
     acc = lambda X_, Y_: sum(rc.answer(lr, x) == y for x, y in zip(X_, Y_)) / len(Y_)
+    if mode == "inter":  # D's capacity control: A, B, C/D interleaved from scratch, same items, epochs = 60
+        xs, ys = xa + xb + x3, ya + yb + y3
+        rc.teach(lr, xs, ys, rc.LADDER_A_EPOCHS)
+        task_end(lr)
+        p3 = [rc.answer(lr, x) for x in x3]
+        return {"a_acc": acc(xa, ya), "b_acc": acc(xb, yb), "t3_acc": acc(x3, y3), "t3_bal": bal(p3, y3),
+                "t3_items": len(y3), "buffer_items": getattr(lr, "buffer_items", None)}
     rc.teach(lr, xa, ya, rc.LADDER_A_EPOCHS)
+    task_end(lr)
     a0 = acc(xa, ya)
     rc.teach(lr, xb, yb, rc.LADDER_B_LENGTHS[-1])
+    task_end(lr)
     a1, b1 = acc(xa, ya), acc(xb, yb)
+    if mode == "threew":  # report-only: task C on 256 widened lines (planted C/D block); A and B read 0 there
+        lr.widen(256)
+        rw = random.Random(seed + 31)
+        x3 = [x + [float(rw.random() < (0.8 if "CD"[j % 2] == y else 0.2)) for j in range(256)] for x, y in zip(x3, y3)]
+        xa = [x + [0.0] * 256 for x in xa]
+        xb = [x + [0.0] * 256 for x in xb]
     mark = len(getattr(lr, "g_trace", []))
     rc.teach(lr, x3, y3, rc.LADDER_B_LENGTHS[-1])
+    task_end(lr)
     g3 = [g for lab, g in getattr(lr, "g_trace", [])[mark:] if lab in "CD"]
+    p3 = [rc.answer(lr, x) for x in x3]
     return {
         "a_before": a0, "a_after_b": a1, "b_after_b": b1, "a_after_3": acc(xa, ya), "b_after_3": acc(xb, yb),
-        "t3_acc": acc(x3, y3), "t3_items": len(y3),
+        "t3_acc": acc(x3, y3), "t3_bal": bal(p3, y3), "t3_items": len(y3),
+        "buffer_items": getattr(lr, "buffer_items", None),
         "g_new_labels_min": min(g3) if g3 else None, "g_new_labels_all_one": all(g == 1.0 for g in g3) if g3 else None,
     }
 
@@ -150,8 +213,10 @@ def cell(seed, X, cand, data, conflict):
     lr = CLS[cand](["A", "B"], len(X[0]) + extra, seed=seed, **rc.CANDS["E.S1"])
     lr.tag = f"{cand}@{lr.n_in}"
     rc.teach(lr, xa, ya, rc.LADDER_A_EPOCHS)
+    task_end(lr)
     pa0 = [rc.answer(lr, x) for x in xa]
     rc.teach(lr, xb, yb, rc.LADDER_B_LENGTHS[-1])
+    task_end(lr)
     pa1 = [rc.answer(lr, x) for x in xa]
     pb1 = [rc.answer(lr, x) for x in xb]
     maj = max("AB", key=yb.count)
@@ -169,15 +234,15 @@ def main():
     global N
     seed, cand, data, outdir = int(sys.argv[1]), sys.argv[2], sys.argv[3], sys.argv[4]
     N = int(sys.argv[5]) if len(sys.argv) > 5 else 2048
-    n_txt = 600 if data.startswith("vol") or data == "three" else 400
+    n_txt = 600 if data.startswith("vol") or data in ("three", "threew", "inter") else 400
     ps, items = rc.pools(seed, N // 256), rc.texts(seed, n_txt)
     X = [rc.feats(ps, t) for t in items]
     row = {"seed": seed, "cand": cand, "data": data, "n": N, "runner_sha256": rc._sha(rc.__file__), "reader_sha256": rc.READER_SHA256}
-    if data == "three":
-        row["plain"] = three(seed, X, cand)
+    if data in ("three", "threew", "inter"):
+        row["plain"] = three(seed, X, cand, data)
     else:
         row["plain"] = cell(seed, X, cand, data, False)
-    if not data.startswith("dose") and data != "three":
+    if not data.startswith("dose") and data not in ("three", "threew", "inter"):
         row["twin"] = cell(seed, X, cand, data, True)
     tag = "" if N == 2048 else f"_{N}"
     with open(os.path.join(outdir, f"fix_{cand}_{data}{tag}_{seed}.json"), "x", encoding="ascii") as f:

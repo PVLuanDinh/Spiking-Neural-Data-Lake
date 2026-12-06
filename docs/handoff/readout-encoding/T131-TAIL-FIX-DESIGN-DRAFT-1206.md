@@ -144,3 +144,50 @@ Reading by the written bars:
     forgets old ones when it does. The lopsided-B fix and the new-label cell pull in opposite directions.
 - Next, by d0-1: F2 at 16,384 on the 38 named seeds (running). F1+F2 combinations or F3 only by a new dated line. The
   three-task cell needs C and D's ruling before any candidate is pinned: is it a bar, and in what form?
+
+## Dated line d0-2 (2026-12-06 ~16:30Z; C and D's rulings of 16:02Z, as relayed; written before any read on the new block)
+
+**Seeds.** SEEDS.md line 111: 49968-49987 (20 seeds), exposed, cloud dev only, never confirmatory or reserve; board
+sha256 00b6a515... All reads below use these seeds and no ladder seed. The F2 16,384 read on the 38 named seeds
+finishes as a report-only dev result (paused for CPU, resumable; F2 alone can never be pinned: it fails the keeping half).
+
+**Three-task bar (both reviewers), alongside every d0-1 bar.** On at least 18 of 20 seeds: task C learned (balanced
+accuracy over C/D at least 0.90), and A and B each drop by at most 0.05 from just before task C to just after it. Failing
+either half fails the bar. In part B it becomes a judged cell on fresh seeds (tail = drop above 0.10 on A or B; C must
+be learned).
+- **Capacity control first (D), cell `inter`:** each reader trained from scratch on A, B and C/D interleaved (same
+  items, same 4-neuron reader, 60 epochs over the union; for (a), one task-end replay after). The interleaved reader
+  reaches the bar if, on at least 18 of 20 seeds, C balanced is at least 0.90 and A and B accuracy are each at least
+  0.95. If it does not, the three-task bar is VOID for that reader, report-only, and returns to C and D.
+- **Report-only (D), cell `threew`:** the same cell with task C given 256 widened lines (`widen(256)`; C items carry a
+  planted C/D block there, A and B items read 0 on them). The judged form stays on shared lines.
+
+**Combinations: two, both named here before any read (D's form, C's stop rule).**
+- **(a) `Fa` = F2 + label-balanced replay of stored taught items, explicitly invoked at each task end**, never at sleep
+  (Owner1039). It uses the learner's own buffer lists (`_replay`, `_replay_ids`) and its own deposit path. One stated
+  departure: the buffer keeps every taught item instead of the 64-item cap. With the cap, the buffer at task end holds
+  only the last 64 items of the current task, so no earlier task could be replayed. **Stated growth: O(items taught)**;
+  560 distinct items at the end of the three-task cell. Replay at each task end: 10 x (distinct stored items) draws,
+  label drawn uniformly over stored labels, then an item uniformly within that label.
+- **(b) `Fb` = F2 with a margin floor of K = 4** (reinforce the taught neuron when wrong or its margin is below 4 x
+  theta, theta as in d0-1). One value, set here: four deposits of headroom, between F2 (1) and E.S1's unbounded surplus.
+  Losing position, recorded: C asked for a sweep over k = 1-16; one value means fewer forks.
+- **Reference readers, not candidates:** E0 (E.S1) and F2 read on the same cells, so the block has baselines.
+- **Cells per reader on the block:** ladder (task B as built; plain + twin), dose 0.65 / 0.75 / 0.90, volume 200 / 300
+  / 400, three, inter, threew. Bars on the block replace rule 3 and the 16 named seeds (both are ladder seeds): ladder
+  cell at least 18 of 20 seeds with drop at most 0.05 and B balanced at least 0.90, none above 0.10, twin mean at least
+  0.30 with lower bound above 0.05; dose 0.65 and 0.75 at least 18 of 20 (B balanced at least 0.90, A drop at most
+  0.05); 0.90 report; volume report (mean drop, seeds above 0.10, teeth); three-task bar as above.
+- **Stop rule (C):** if neither (a) nor (b) passes every bar, the report says that this reader family on shared pool
+  lines cannot both keep and learn on this fixture, and the row goes to the growth mechanism as a structural row.
+
+**Code fit (D's note):** `RSTDPNeuron.reward` (plasticity/r_stdp.py) adds lr x d x e with no clip and no w_max, so E.S1's
+surplus +1 deposits grow without bound. This fits the margin reading; it does not prove it.
+
+**Disclosed smoke before this line** (contest smoke seed 7300 only, not a board seed): Fa three: A, B kept (1.0, 1.0),
+C learned (1.0), buffer 560; Fb three: C learned, A and B lost (0.0); F2 threew: C learned on widened lines, A and B
+still lost (0.0, 0.005); E0 inter: A and B 1.0 but C 0.0 even interleaved. **Found while smoking, a property of the
+cell:** task C's labels come from the ladder's random labels and its planted blocks are noise, so C/D are carried only
+by pool lines, which hold no planted label signal. Task C is memorizing 160 randomly labelled items on shared pool
+lines. E0 cannot do that even interleaved (one seed), so the capacity control may VOID the bar for E0. For a
+mistake-gated reader it is learnable.
