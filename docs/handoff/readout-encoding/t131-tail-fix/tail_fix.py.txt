@@ -158,6 +158,31 @@ def shape(data, xb, yb):
     return [xb[i] for i in keep], [yb[i] for i in keep]
 
 
+def ladder3_data(seed, X):
+    """C' (d0-3): the ladder generator with a THIRD planted block of k = n/8 lines. A items carry their label on
+    block 1, B items on block 2, C' items (items 400-599, labels C/D drawn by Random(seed + 40), first 80 of each)
+    on block 3; every other block is noise (0.5). Same 0.8/0.2 signal as A and B; pool lines shared."""
+    import random
+    n = len(X[0])
+    k = n // 8
+    rl, rj, rc3 = random.Random(seed + 10), random.Random(seed + 12), random.Random(seed + 40)
+    Y = [rl.choice("AB") for _ in X[:400]] + [rc3.choice("CD") for _ in X[400:]]
+
+    def block(y, pair, signal):
+        if not signal:
+            return [float(rj.random() < 0.5) for _ in range(k)]
+        return [float(rj.random() < (0.8 if pair[j % 2] == y else 0.2)) for j in range(k)]
+
+    full = []
+    for i, (x, y) in enumerate(zip(X, Y)):
+        t = 0 if i < 200 else 1 if i < 400 else 2
+        pair = "AB" if t < 2 else "CD"
+        full.append(block(y, pair, t == 0) + block(y, pair, t == 1) + block(y, pair, t == 2) + x)
+    c3 = [i for i in range(400, len(X)) if Y[i] == "C"][:80] + [i for i in range(400, len(X)) if Y[i] == "D"][:80]
+    c3.sort()
+    return (full[:200], Y[:200]), (full[200:400], Y[200:400]), ([full[i] for i in c3], [Y[i] for i in c3]), 3 * k
+
+
 def three(seed, X, cand, mode="three"):
     """A, B as built (items 0-399), then task 3 = items 400-599 with labels A->C, B->D, both planted blocks noise
     (pool lines only), balanced by the first 80 of each label. A 4-neuron reader (C, D silent until task 3)."""
@@ -172,10 +197,12 @@ def three(seed, X, cand, mode="three"):
     x3 = [[float(rj.random() < 0.5) for _ in range(2 * k)] + rest[i][2 * k :] for i in pick]
     y3 = [y3all[i] for i in pick]
     xb, yb = xb[:200], yb[:200]
+    if mode in ("threes", "inters"):  # C' (dated line d0-3, report-only): structured, its own planted block
+        (xa, ya), (xb, yb), (x3, y3), extra = ladder3_data(seed, X)
     lr = CLS[cand](["A", "B", "C", "D"], len(X[0]) + extra, seed=seed, **rc.CANDS["E.S1"])
     lr.tag = f"{cand}@{lr.n_in}"
     acc = lambda X_, Y_: sum(rc.answer(lr, x) == y for x, y in zip(X_, Y_)) / len(Y_)
-    if mode == "inter":  # D's capacity control: A, B, C/D interleaved from scratch, same items, epochs = 60
+    if mode in ("inter", "inters"):  # D's capacity control: A, B, C/D interleaved from scratch, same items, epochs = 60
         xs, ys = xa + xb + x3, ya + yb + y3
         rc.teach(lr, xs, ys, rc.LADDER_A_EPOCHS)
         task_end(lr)
@@ -234,15 +261,15 @@ def main():
     global N
     seed, cand, data, outdir = int(sys.argv[1]), sys.argv[2], sys.argv[3], sys.argv[4]
     N = int(sys.argv[5]) if len(sys.argv) > 5 else 2048
-    n_txt = 600 if data.startswith("vol") or data in ("three", "threew", "inter") else 400
+    n_txt = 600 if data.startswith("vol") or data in ("three", "threew", "inter", "threes", "inters") else 400
     ps, items = rc.pools(seed, N // 256), rc.texts(seed, n_txt)
     X = [rc.feats(ps, t) for t in items]
     row = {"seed": seed, "cand": cand, "data": data, "n": N, "runner_sha256": rc._sha(rc.__file__), "reader_sha256": rc.READER_SHA256}
-    if data in ("three", "threew", "inter"):
+    if data in ("three", "threew", "inter", "threes", "inters"):
         row["plain"] = three(seed, X, cand, data)
     else:
         row["plain"] = cell(seed, X, cand, data, False)
-    if not data.startswith("dose") and data not in ("three", "threew", "inter"):
+    if not data.startswith("dose") and data not in ("three", "threew", "inter", "threes", "inters"):
         row["twin"] = cell(seed, X, cand, data, True)
     tag = "" if N == 2048 else f"_{N}"
     with open(os.path.join(outdir, f"fix_{cand}_{data}{tag}_{seed}.json"), "x", encoding="ascii") as f:

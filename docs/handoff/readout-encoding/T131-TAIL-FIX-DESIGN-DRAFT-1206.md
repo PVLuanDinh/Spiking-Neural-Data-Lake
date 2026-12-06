@@ -191,3 +191,30 @@ cell:** task C's labels come from the ladder's random labels and its planted blo
 by pool lines, which hold no planted label signal. Task C is memorizing 160 randomly labelled items on shared pool
 lines. E0 cannot do that even interleaved (one seed), so the capacity control may VOID the bar for E0. For a
 mistake-gated reader it is learnable.
+
+## Dated line d0-3 (2026-12-06 ~16:45Z; the coordinator's rulings of 16:17Z on C and D's split, as relayed; before any read on the block)
+
+- **C task.** The noise C (cell `three`, capacity `inter`) stays the judged three-task bar. **C' added, report-only:**
+  cells `threes` (sequential) and `inters` (its capacity control). Both use `ladder3_data`: the ladder generator with a
+  third planted block of n/8 lines. A carries its label on block 1, B on block 2, and C' (items 400-599, labels C/D by
+  `Random(seed + 40)`, first 80 of each) on block 3, with the same 0.8/0.2 signal; every other block is noise. Same 20
+  seeds, all four readers. A and B data differ from the judged cell (they now carry a third noise block), so C' is
+  compared only with its own `inters`. If the noise bar goes VOID, C' becomes the named follow-up bar. Losing position,
+  recorded (C's): the bar should be on C'. Running order: after the 800 judged runs (C' rows use a separate script copy,
+  /tmp/tail_fix_s.py; the existing cells' code is unchanged).
+- **Margin floor:** K = 4 only. Losing position, recorded again (C's): 2, 8 and 16. If Fb fails at K = 4 and Fa passes,
+  there is no sweep; if both fail, the stop rule applies.
+- **Fa caveats, carried into the result and any adoption text:**
+  - An Fa pass uses an oracle task end (the cell calls the replay where a task ends), so it is a dev result only.
+  - Any adoption text must name a live trigger for the replay: a count of teach events, a label first seen, or an
+    explicit call from the problem owner. Never sleep (Owner1039).
+  - Fa's store is O(everything taught), unbounded at Luan's scale. Any adoption text carries a bound design, or states
+    the growth as the price of never-forget, which is Luan's call.
+  - Why the 64 cap exists (interaction_learning.py, `_REPLAY_CAP` and its comment at the ring's construction): it was the
+    ring for automatic sleep replay (T058 history), "a memory bound, not a behaviour threshold". Owner1039 retired that
+    automatic path and kept the explicit replay primitive and the ring. So the cap bounds memory for a path that no
+    longer runs automatically. It was never sized for replaying earlier tasks, and dropping it is a memory-growth
+    decision, not a behaviour fix.
+- **Smoke seed (D):** every smoke read so far used seed 7300, the contest smoke seed, which is outside the block
+  49968-49987 and outside every board line read for evidence. C' smoke on 7300: E0 `inters` never learns C' (0.0) even
+  with its own planted block, interleaved; Fa `threes` keeps A and B and learns C' (1.0 each).
