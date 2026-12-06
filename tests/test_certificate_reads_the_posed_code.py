@@ -101,14 +101,27 @@ def test_with_another_problems_units_the_certificate_reads_the_posed_code(monkey
         assert set(certified) == {u.unit_id for u in twin.units}
 
 
+@contextmanager
+def _one_actor(monkeypatch):
+    """One actor (ii.xor) bound through `for_brain`; yields (brain, recorded diagnose calls)."""
+    with ga._owner() as (brain, _):
+        adapter = ga._bind(brain, "ii.xor")
+        calls = _recording(monkeypatch)
+        adapter.diagnose()
+        yield brain, calls
+
+
+def test_preconditions_one_actor(monkeypatch):
+    """Plain (must pass): one actor only, and the adapter diagnosed once."""
+    with _one_actor(monkeypatch) as (brain, calls):
+        assert list(brain._g9_actors) == ["ii.xor"]
+        assert len(calls) == 1
+
+
 @XFAIL
 def test_with_one_actor_the_certified_learner_is_the_posed_readers_learner(monkeypatch):
     """B's one-actor variant of assertion (i): no second problem needed for the learner mismatch."""
-    with ga._owner() as (brain, _):
-        adapter = ga._bind(brain, "ii.xor")
-        assert list(brain._g9_actors) == ["ii.xor"]
-        calls = _recording(monkeypatch)
-        adapter.diagnose()
+    with _one_actor(monkeypatch) as (brain, calls):
         ((learner, _units),) = calls
         assert learner is brain._g9_actors["ii.xor"].reader.learner
 

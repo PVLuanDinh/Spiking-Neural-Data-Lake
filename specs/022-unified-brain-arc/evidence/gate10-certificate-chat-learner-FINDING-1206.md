@@ -33,6 +33,18 @@ Red: `tests/test_certificate_reads_the_posed_code.py`.
 
 Owed design row: `multi-problem-port-build-1205.md`, "gate 10", together with its 2026-12-06 addendum.
 
+## Basis and route to main (A+B ruling, 2026-12-06 ~01:57Z)
+
+The defect has been on main since 04febad0 (2026-10-14). No live posed growth has run: the Dec 5 scan found no
+posed problems on the live lake. The machine read showing that live growth through the door is closed has been
+owed since Dec 5 and is still owed.
+
+Nothing goes to main for this finding alone. Owners re-label on the branch that will carry their records to main
+(PR 18 for G9LIVE, GAP7, E2, E2b and E6), and this record, or a pointer to it, rides on PR 18 as well.
+
+The landing's battery-owed list gets one item: before any merge to main, every main-resident record the defect
+touches is re-labelled or carries a pointer to this finding, as part of the landing Luan approves.
+
 ## What reads as affected (no re-label yet; owner per row)
 
 | # | Site | Results that rest on it | Owner |
@@ -43,7 +55,7 @@ Owed design row: `multi-problem-port-build-1205.md`, "gate 10", together with it
 | 4 | PR 47 (claude/reservoir-v4-followups-1205): a copy of the same `feed_readout` sites (~:745, :838, :902) | Any rows produced from that copy. | PR 47's author |
 | 5 | PR 23 `Grower.pose_taught` (grower.py:1471; T6b taught binding), plus the same line on PRs 35, 40, 44 and 45 | T6b tests run with `diagnosis=False`, so none is certificate-gated. My records that mention adapter diagnoses: `canonical-adapter-problems-1205.md` (licence label), `certificate-afferents-1205.md` (live-probe statements), the g3-separability-reader draft. | G3 runners (this thread) |
 | 6 | PR 40 / PR 44 `engine_generation` -> `pose_taught` | On the path, but no certificate outcome is recorded. The G5 thread confirmed from code that generations pose with `diagnosis=False`, the posed-door smoke never diagnoses, and PR 25 uses none of these sites. A standing label is at PR 40 2ef39944. | G5 thread |
-| 7 | main / PR 18 (adapter since 04febad0) | G9 dev door readings, G9LIVE, and the E2/E2b/E6 records. I have not located these, and grep did not find a G9 door reading in my tree. | Steps 6-8 / step 4 threads |
+| 7 | main / PR 18 (adapter since 04febad0) | G9 dev door readings, G9LIVE, GAP7 and the E2/E2b/E6 records: NOT YET LOCATED (paths asked of the owners). Not located does not mean clean: until the owners give the paths and read them, treat these as possibly affected. | Steps 6-8 / step 4 threads |
 
 ## Not on the path
 
