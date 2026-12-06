@@ -273,3 +273,11 @@ folds them twice, so these are O(lake). At millions of units this needs the wate
 journal piece 2's consolidation keeps stable, plus an incremental fold; logged for piece 2, not built here.
 (c) Reviewer B's item: `_flush_growth`'s bare except stays silent; a counter is left to the brain's owner (no
 reader exists to consume it).
+
+- DATED 2026-12-06 (lock 3 amendment; A+B relay 11:21Z; trace in g3-t0-baseline.md "neuter_place trace"): lock 3 names
+  the SIGN as a provisional-path field CONSUMED by T4's Dale bound (never "non-consumed"). Its source, from the code, is
+  H01's measured `cortical_prior.LAYER_E_FRACTION` (conditioned on the H01-occupancy layer), not the G7 D6 fixture; the
+  fixture sets only x_um/y_um. The red "every sign draw reads the registered fraction" holds by construction today
+  (`placement.assign_sign` is the only sign draw for cortex `place`/`place_labeled` roles=None). OPEN for A+B: the
+  relay's expiry "when G4 Part B records a real density and E/I share" assumed a fixture E/I ratio; Part B records
+  density, which moves x/y, not signs. Whether the sign gets its own expiry is theirs to say.

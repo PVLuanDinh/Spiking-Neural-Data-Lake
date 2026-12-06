@@ -263,3 +263,30 @@ one-grower-t2t3-admission-1205.md section 9.
   confirmed design; the neuter arm, built before T4, fixes the sign as well as the position.
 - INTERIM RULE (A, relay 11:15Z, dated 2026-12-06): percept placement is treated as CONSUMED until the trace is ruled on:
   no live use and no growth claim that leans on percept placement (including its sign).
+
+## NEUTER AMENDMENT 2026-12-06 (PRE-DATA; A+B union, relay 11:21Z; written before any run of the new arm)
+
+- Construction (tests/test_g3_t0_baseline.py `_neuter_place`, `_neuter_place_labeled`, `NEUTER_DEPTH_LAYER`): depth
+  and layer go to the constant (0.2, "Layer 2"); the tangential position (x_um, y_um) goes to the site centre
+  (`centre_um`); site, region ("cortex") and problem ("percept") are already constants of the percept path, and no
+  "membership" field exists on a percept label (disclosed). Each unit KEEPS the sign drawn by the same `place` call, and
+  `place_labeled`'s offset stream is still drawn, so every RNG stream is consumed as in live.
+- Red (B): test_neuter_keeps_each_drawn_sign_and_every_rng_stream -- per-unit signs equal to live's (through `place` and
+  `place_labeled`), module `random` and torch RNG states equal after placement, neuter labels all at the constant.
+- PREDICTION (A), stated now: on the replaced T0's seeds 0, 1, 2 the amended neuter_place arm equals live_a on EVERY
+  view key and non-view field (wall clock aside, as in T0). If equal, the claim reads "placement's position fields
+  (depth, layer, x/y) have no consumer; sign is consumed by T4". If it differs, that is a lock-3 breach, traced the same
+  way (bisect + decision_trace compare, margins and dtypes kept).
+- Where it runs: Luan's machine (the perception tier T0 needs; the cloud runs the stdlib tier), after the ticks-3000
+  lock frees, as one `capture()` at this amendment's sha to a separate file; T0 is not touched. A cloud stdlib-tier run
+  may be used only to catch a crash, and is not read for the prediction.
+- Sign source, from the code (corrects a premise in the relay): the sign is NOT drawn from the provisional G7 D6
+  fixture. `placement.assign_sign` draws it from H01's measured per-layer excitatory fraction
+  (`cortical_prior.LAYER_E_FRACTION`, a registered entry with provenance and accuracy bounds), conditioned on the layer
+  drawn from H01's `LAYER_OCCUPANCY`. The fixture (site, centre_um, assumed density) sets only x_um/y_um, from a separate
+  RNG stream. What is provisional about a percept unit's sign is that the cell is placed in cortex at the fixture site
+  at all.
+- INTERIM RULE (B's wording, adjusted only for the source): no claim about placement or E/I share rests on percept
+  placement; growth results carry the disclosure "E/I signs drawn from H01 per-layer fractions at a provisional cortical
+  site"; no live use. It narrows as A describes once the amended neuter passes.
+- The neuter (0.5 -> 0.2) value of 2026-12-05 is superseded by this construction (its condition was false).
