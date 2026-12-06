@@ -1155,6 +1155,30 @@ def test_a_changed_source_file_with_an_equal_probe_keeps_the_actor_and_is_counte
             again.close()
 
 
+@pytest.mark.pool
+def test_a_checkpoint_write_leaves_the_live_learner_byte_identical():
+    """Ruling (a), C+D 2026-12-06: the checkpoint writer stamps the behaviour digest in the
+    payload only. Red before: it assigned the stamped map to the live learner, so in-memory
+    state depended on whether a checkpoint or an event came last."""
+    import json
+
+    from snn_data_lake.substrate import home
+
+    def live(b):
+        return json.dumps(b.brain._ixn.state_dict(), sort_keys=True)
+
+    with _private_brain() as (brain, _):
+        _, _, actor = _bind(brain)
+        _teach(brain, actor)
+        before = live(brain)
+        assert brain._flush_interaction_learner()
+        assert live(brain) == before
+        saved = home.load_state("interaction_learner.json")["tree"]["attrs"]["_g9_carriers"]
+        assert (
+            saved["items"]["ii.xor"]["items"]["reader"]["items"]["behaviour"] is not None
+        )  # the disk copy binds
+
+
 def test_a_learner_that_no_longer_behaves_as_saved_is_refused_with_its_files_unchanged(
     monkeypatch,
 ):
