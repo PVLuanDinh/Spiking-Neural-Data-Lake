@@ -6284,16 +6284,10 @@ class Brain:
         ixn = self.brain._ixn if ixn is None else ixn
         actors = self._g9_actors if actors is None else actors
         context = ixn._g9_context
-        trial = getattr(self, "_g9_trial", None)
-        if (
-            ixn is self.brain._ixn
-            and trial is not None
-            and context is not None
-            and context["problem_id"] in trial["slice"]
-        ):
-            # fork r1 R-EXCLUSIVE (G9_TRIAL_OPEN): no chat sync onto a slice actor mid-trial
-            self._g9_trial_counts["sync_refused_trial_open"] += 1
-        elif context is not None and context["problem_id"] in self._g9_refused:
+        # ruling H1 (2026-12-06): a chat turn's sync onto a slice actor is applied while a trial
+        # is open, exactly as replay applies it; the committed slice then moves and the trial is
+        # discarded at its commit ("concurrent"), never the home
+        if context is not None and context["problem_id"] in self._g9_refused:
             # chat keeps the published context and keeps learning; nothing is written back
             # into a refused actor, so its kept carrier stays as saved (counted, re-solve owes it)
             self._g9_refused[context["problem_id"]]["unsynced"] += 1
@@ -6751,9 +6745,7 @@ class Brain:
         source = posed_source(value)  # pure primitive validation, no feature extraction/RNG
         pid, op = value["problem_id"], value["op"]
         # H fold: live only, before the append; replay (`_effect` from the journal) accepts v1
-        _need(
-            posed_problem.live_read_ok(value), "G9_READ_V: a live judged read must carry read_v 2"
-        )
+        _need(posed_problem.live_read_ok(value), "G9_READ_V: a live judged read must carry read_v 2")
         _need(
             op not in posed_problem.BRACKET_MARKS,
             "a bracket mark is written by the trial commit only",
@@ -6937,9 +6929,14 @@ class Brain:
                 if mode == "trial":  # provisional id; nothing is journaled (fork r1 3.2)
                     eid = f"trial:{len(trial['ops'])}"
                 else:
-                    eid = self._append_learner_event(
-                        "posed_problem", {"source": source, "target": pid, "provenance": "posed"}
-                    )
+                    self._g9_bracket_own = mode == "bracket"
+                    try:
+                        eid = self._append_learner_event(
+                            "posed_problem",
+                            {"source": source, "target": pid, "provenance": "posed"},
+                        )
+                    finally:
+                        self._g9_bracket_own = False
                     _need(type(eid) is str, "common writer refused before effect")
                 admitted = True
                 self._g9_apply_receipt = {
@@ -6962,13 +6959,13 @@ class Brain:
                 if mode == "trial":
                     trial["ops"].append((source, consumed_rows is not None))
                     return answer
-                if mode == "live":  # a bracket publishes once, at its swap
+                if mode == "live":  # a bracket publishes once, and moves the cursor, at its swap
+                    from snn_data_lake.readout.interaction_learning import _event_order
+
                     self._g9_publish_context(actor)
+                    self.brain._ixn._cursor = _event_order(eid)
                 else:
                     self._g9_bracket_ids.append(eid)
-                from snn_data_lake.readout.interaction_learning import _event_order
-
-                self.brain._ixn._cursor = _event_order(eid)
                 # Consume the original only AFTER staging, installation and carrier
                 # validation. The exact ticket method makes its flag change LAST.
                 if consumed_rows is not None:
@@ -7028,7 +7025,8 @@ class Brain:
     def _g9_slice_digest(actors, population, ids=None):
         """sha256 of the slice. With `ids` (the ops' event ids, in order), the closed masked list
         (fork r1 3.3) is renamed by op ordinal: the actor's and the port's `last_event_id`, the
-        reader learner's replay-ring ids and its `_replay_counts` keys. Nothing else is touched."""
+        reader learner's replay-ring ids, its `_replay_counts` keys and its `_last_drawn` ids
+        (fold 2026-12-06). Nothing else is touched."""
         from snn_data_lake.readout.posed_problem import _need
 
         rename = {} if ids is None else {e: f"#{k}" for k, e in enumerate(ids)}
@@ -7048,12 +7046,22 @@ class Brain:
                 ring = learner["cache"]["items"][1]
                 _need(type(ring) is list, "learner cache shape")
                 learner["cache"]["items"][1] = [r(e) for e in ring]
-                counts = learner["state"]["tree"]["attrs"]["_replay_counts"]
+                attrs = learner["state"]["tree"]["attrs"]
+                counts = attrs["_replay_counts"]
                 counts["items"] = {r(k): v for k, v in counts["items"].items()}
+                # fold 2026-12-06 (A+B ruling, G3 holds the design record): `_last_drawn`
+                attrs["_last_drawn"] = [r(e) for e in attrs["_last_drawn"]]
             tree[pid] = st
         tree["__population__"] = None if population is None else population.state()
         blob = json.dumps(tree, sort_keys=True, separators=(",", ":"), default=repr)
         return hashlib.sha256(blob.encode()).hexdigest()
+
+    def _g9_pool_structure(self):
+        """The post-reset fork fingerprint of THE reservoir (what a posed op reads through, as
+        `held_digest` builds it): its structure only, so a wake tick does not move it."""
+        from snn_data_lake.readout.posed_problem import reservoir_fork
+
+        return reservoir_fork(self._reservoir_of()).fingerprint()
 
     def _g9_chat_digest(self):
         blob = json.dumps(self.brain._ixn._snapshot(), sort_keys=True, default=repr)
@@ -7061,7 +7069,8 @@ class Brain:
 
     def _g9_trial_open(self, problem_id):
         """trial_open (fork r1 3.1): deep-copy the slice into the trial registry, record the
-        committed slice's and the chat learner's digests. Nothing is written or appended."""
+        committed slice's digest, the journal position and the pool's structure fingerprint.
+        Nothing is written or appended."""
         from snn_data_lake.readout.posed_problem import _need
 
         with self._r2_lock:
@@ -7081,7 +7090,8 @@ class Brain:
                 "population": population,
                 "ops": [],
                 "open_digest": self._g9_slice_digest(committed, self._g9_population),
-                "chat_digest": self._g9_chat_digest(),
+                "seq": self._r2_seq,
+                "pool": self._g9_pool_structure(),
                 "keys": tuple(sorted(self._g9_actors)),
                 "refused": json.dumps(sorted(self._g9_refused), default=repr),
             }
@@ -7094,21 +7104,30 @@ class Brain:
     def _g9_trial_apply(self, value, *, ticket=None):
         """The trial door (fork r1 3.2): the live door's checks and effect, on the trial registry
         only. It can write nothing else: no append, no publish, no cursor, no committed actor."""
-        from snn_data_lake.readout.posed_problem import _need
+        from snn_data_lake.readout.posed_problem import PosedRefused, _need
 
         with self._r2_lock:
             trial = self._g9_trial
             _need(trial is not None, "G9_NO_TRIAL: no posed trial is open")
             saved = (self._g9_actors, self._g9_population)
+            chat = self._g9_chat_digest()
             self._g9_actors, self._g9_population = trial["actors"], trial["population"]
             try:
-                return self._g9_door(value, ticket=ticket, mode="trial")
+                answer = self._g9_door(value, ticket=ticket, mode="trial")
             finally:
                 trial["actors"], trial["population"] = self._g9_actors, self._g9_population
                 self._g9_actors, self._g9_population = saved
+            if self._g9_chat_digest() != chat:  # ruling 4D: R-NO-CHAT, checked per op
+                self._g9_trial = None
+                exc = PosedRefused("G9_TRIAL_VOID: a trial op moved the chat learner")
+                self._r2_close("g9_trial_chat", exc)
+                raise exc
+            return answer
 
     def _g9_trial_fault(self):
-        """trial_fault (fork r1 3.3): ("committed", why) is VOID; ("trial", why) drops the trial."""
+        """trial_fault (fork r1 3.3, ruling 4D): ("trial", why) and ("concurrent", why) drop the
+        trial (the problem stays open, a new trial may follow); ("committed", why), a committed
+        move no journaled append explains, is VOID."""
         from snn_data_lake.readout.posed_problem import _need
 
         with self._r2_lock:
@@ -7118,11 +7137,13 @@ class Brain:
                 return ("trial", "the committed registry's keys changed during the trial")
             if json.dumps(sorted(self._g9_refused), default=repr) != trial["refused"]:
                 return ("trial", "a refused-actor entry changed during the trial")
+            if self._g9_pool_structure() != trial["pool"]:
+                return ("concurrent", "reservoir structure changed")
             committed = {p: self._g9_actors[p] for p in trial["slice"]}
             if self._g9_slice_digest(committed, self._g9_population) != trial["open_digest"]:
-                return ("committed", "the committed slice moved during the trial")
-            if self._g9_chat_digest() != trial["chat_digest"]:
-                return ("committed", "the chat learner moved during the trial")
+                if self._r2_seq != trial["seq"]:
+                    return ("concurrent", "the committed slice moved under a journaled append")
+                return ("committed", "the committed slice moved with no journaled append")
             return None
 
     def _g9_trial_discard(self):
@@ -7133,18 +7154,24 @@ class Brain:
             _need(self._g9_trial is not None, "G9_NO_TRIAL: no posed trial is open")
             self._g9_trial = None
 
-    def _g9_mark_append(self, value):
-        """One bracket mark through the door's common writer (refused while latched)."""
+    def _g9_mark_append(self, value, *, cursor=True):
+        """One bracket mark through the door's common writer (refused while latched). The open
+        mark leaves the chat cursor where it was (`cursor=False`); the close moves it once."""
         from snn_data_lake.readout.interaction_learning import _event_order
         from snn_data_lake.readout.posed_problem import _need, posed_source
 
         source = posed_source(value)
-        eid = self._append_learner_event(
-            "posed_problem",
-            {"source": source, "target": value["problem_id"], "provenance": "posed"},
-        )
+        self._g9_bracket_own = True
+        try:
+            eid = self._append_learner_event(
+                "posed_problem",
+                {"source": source, "target": value["problem_id"], "provenance": "posed"},
+            )
+        finally:
+            self._g9_bracket_own = False
         _need(type(eid) is str, "common writer refused a bracket mark")
-        self.brain._ixn._cursor = _event_order(eid)
+        if cursor:
+            self.brain._ixn._cursor = _event_order(eid)
         return eid
 
     def _g9_trial_commit(self, commit, *, ticket=None):
@@ -7154,13 +7181,20 @@ class Brain:
         close (carrying the grower's commit body); handle swap; publish once. Any raise or a
         mismatch closes the latch and drops the staged registry; the committed registry is never
         written in place, and the bracket stays unclosed (the next boot abandons it)."""
-        from snn_data_lake.readout.posed_problem import _need, posed_source
+        from snn_data_lake.readout.posed_problem import PosedRefused, _need, posed_source
 
         with self._r2_lock:
             trial = self._g9_trial
             _need(trial is not None, "G9_NO_TRIAL: no posed trial is open")
             _need(self._r2_fault is None, "common all-learning latch is closed")
-            _need(self._g9_trial_fault() is None, "a faulted trial does not commit")
+            fault = self._g9_trial_fault()  # before the open append, under the lock
+            if fault is not None:
+                self._g9_trial = None
+                if fault[0] == "committed":
+                    exc = PosedRefused(f"G9_TRIAL_VOID: {fault[1]}")
+                    self._r2_close("g9_trial_commit", exc)
+                    raise exc
+                raise PosedRefused(f"G9_TRIAL_DISCARDED ({fault[0]}): {fault[1]}")
             pid, ops = trial["problem_id"], list(trial["ops"])
             provisional = [f"trial:{k}" for k in range(len(ops))]
             masked = self._g9_slice_digest(trial["actors"], trial["population"], provisional)
@@ -7173,7 +7207,8 @@ class Brain:
             self._g9_trial = None
             opened = self._g9_mark_append(
                 {"op": "trial_commit_open", "problem_id": pid, "n_ops": len(ops)}
-                | {"trial_digest_masked": masked}
+                | {"trial_digest_masked": masked},
+                cursor=False,
             )
             self._g9_bracket, self._g9_bracket_ids = opened, []
             try:
@@ -7280,13 +7315,15 @@ class Brain:
         self._g9_apply_receipt = None
         # posed trial fork (design r1): the open trial (None or its registry), the open bracket's
         # id while the commit holds the lock, the ids that bracket appended, the brackets replay
-        # skips, the closed brackets' commit bodies, and this session's door counts
+        # skips, the closed brackets' commit bodies, and this session's door counts; while the
+        # bracket is open only its own appends pass the common writer (ruling 5D)
         self._g9_trial = None
         self._g9_bracket = None
+        self._g9_bracket_own = False
         self._g9_bracket_ids = []
         self._g9_bracket_skip = set()
         self._g9_closed_commits = {}
-        self._g9_trial_counts = {"bracket_ops_skipped": 0, "sync_refused_trial_open": 0}
+        self._g9_trial_counts = {"bracket_ops_skipped": 0}
         self.brain._ixn.teach_sink = None
         self.brain._ixn.event_sink = self._record_learner_event
         self._r2_booted = True
@@ -7423,8 +7460,16 @@ class Brain:
                     raise
                 self._r2_fault = None
                 # fork r1 (Q3): an unclosed bracket's terminator, this boot's FIRST posed append,
-                # through the door's writer (refused while latched), once per open id
-                for bracket, pid in sorted(open_brackets.items()):
+                # once per open id. Written only by a boot that hydrated this journal (here, after
+                # the reconciliation), is the home's persisting writer and holds the home write
+                # lock (the goal-writer owner lock), and is not latched (the writer refuses then);
+                # any other boot keeps the open brackets skipped in memory and writes no row.
+                # Owed (2026-12-06): switch to PR 32's guard when the stacks meet.
+                if open_brackets and self._g9_lock_token is None and self._g9_lock_path:
+                    from snn_data_lake.substrate.binlog import acquire_owner
+
+                    self._g9_lock_token, self._g9_lock_reason = acquire_owner(self._g9_lock_path)
+                for bracket, pid in sorted(open_brackets.items() if self._g9_lock_token else ()):
                     self._g9_mark_append(
                         {"op": "trial_commit_abandoned", "problem_id": pid, "bracket": bracket}
                     )
@@ -7589,6 +7634,10 @@ class Brain:
 
         if self._r2_fault is not None:
             return None
+        if getattr(self, "_g9_bracket", None) is not None and not self._g9_bracket_own:
+            # ruling 5D (design 3.2's lock): across threads a writer waits on `_r2_lock`; this
+            # is the backstop for same-thread code inside the span
+            raise ValueError("G9_BRACKET_APPEND: only the open bracket's own appends are written")
         if kind not in KIND_SPECS or kind == "ctxread":
             raise ValueError("R2 effect/producer is not bound")
         reserved = {

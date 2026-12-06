@@ -296,19 +296,17 @@ def test_a_crash_inside_a_bracket_restarts_to_the_pre_trial_state_with_one_aband
 
 
 @pytest.mark.pool
-def test_a_chat_event_inside_a_bracket_survives_crash_and_replay():
-    """R-BRACKET (A+B HIGH): membership is by tag, so a CHAT event that landed between the open
-    and the crash replays; the posed ops tagged with the unclosed bracket do not.
-
-    Disclosed: the chat turn here is planted from inside the span (same thread). Across threads
-    it cannot land there (the bracket holds `_r2_lock`). Its posed-context sync landed on the
-    STAGED handles live and lands on the committed actor at replay, so the comparison excludes
-    the chat learner's posed-carrier slot. Control: without the turn the chat learner differs."""
+def test_a_same_thread_append_inside_a_bracket_is_refused_and_restart_equals_live():
+    """Ruling 5D: while the bracket is open the common writer takes only the bracket's own
+    appends. A chat turn planted from inside the span (same thread; across threads it waits on
+    `_r2_lock`, next test) is refused by name (G9_BRACKET_APPEND), its effect rolled back, the home
+    latched. Nothing of it is journaled, and a restart equals live with no posed slot excluded
+    (the chat cursor is left out: the restart's boot appends the abandoned row after it).
+    Control: the refusal is what kept the chat learner unchanged (no chat row in the span)."""
 
     def chat_learner(semantic):
         attrs = dict(semantic["learner"]["state"]["tree"]["attrs"])
-        for key in ("_cursor", "_g9_carriers"):
-            attrs.pop(key)
+        attrs.pop("_cursor")
         return attrs
 
     with _private_brain() as (brain, private):
@@ -317,19 +315,249 @@ def test_a_chat_event_inside_a_bracket_survives_crash_and_replay():
         actor = brain._g9_actors["ii.xor"]
         held = {k: actor.state_dict()[k] for k in ("clock", "event", "reads", "teaches")}
         _open_with_ops(brain, actor)
-        before_turn = chat_learner(_semantic(brain))
+        before = chat_learner(_semantic(brain))
         _crash_in_bracket(brain, 1, chat=True)
+        assert brain._r2_fault is not None
+        assert "G9_BRACKET_APPEND" in json.dumps(brain._r2_fault, default=repr)
         live = chat_learner(_semantic(brain))
-        assert live != before_turn  # control: the turn moved the chat learner
+        assert live == before
+        events = _posed_and_chat()
+        k = events.index(("posed_problem", "trial_commit_open"))
+        assert all(kind == "posed_problem" for kind, _ in events[k:])
         _close_for_restart(brain)
         restarted = _restart(private)
         assert restarted["fault"] is None
-        events = _posed_and_chat()
-        k = events.index(("posed_problem", "trial_commit_open"))
-        assert any(kind != "posed_problem" for kind, _ in events[k:])  # the turn is in the span
         assert chat_learner(restarted["semantic"]) == live
         posed = restarted["semantic"]["posed"]["ii.xor"]
         assert {k: posed[k] for k in held} == held  # the tagged ops were skipped
+
+
+@pytest.mark.pool
+def test_a_second_thread_chat_teach_waits_and_lands_after_the_close():
+    """Ruling 5D, across threads: a chat teach started inside the bracket blocks on `_r2_lock`
+    and is journaled after the close, in live as in replay; the commit is unaffected."""
+    import threading
+
+    with _private_brain() as (brain, _):
+        _, _, actor = _bind(brain)
+        _teach(brain, actor)
+        actor = brain._g9_actors["ii.xor"]
+        _open_with_ops(brain, actor)
+        real, started, alive = brain._g9_door, [], []
+
+        def door(value, *, ticket=None, mode):
+            if mode == "bracket" and not started:
+                t = threading.Thread(target=brain.brain.teach, args=("second thread", "GREET"))
+                t.start()
+                started.append(t)
+                t.join(timeout=1.0)
+                alive.append(t.is_alive())
+            return real(value, ticket=ticket, mode=mode)
+
+        brain._g9_door = door
+        try:
+            brain._g9_trial_commit(_commit_body())
+        finally:
+            del brain._g9_door
+        started[0].join(timeout=120)
+        assert alive == [True] and not started[0].is_alive()
+        assert brain._r2_fault is None
+        events = _posed_and_chat()
+        k = events.index(("posed_problem", "trial_commit_open"))
+        c = events.index(("posed_problem", "trial_commit_close"))
+        assert all(kind == "posed_problem" for kind, _ in events[k : c + 1])
+        assert any(kind != "posed_problem" for kind, _ in events[c + 1 :])
+
+
+@pytest.mark.pool
+def test_a_chat_turn_on_the_slice_context_drops_the_trial_and_live_equals_replay():
+    """Ruling H1 + 4D: a chat turn whose published context is the trial's problem syncs onto the
+    COMMITTED actor live, exactly as replay will; the committed slice moved under a journaled
+    append, so the commit discards the trial ("concurrent"): no row, no latch, and live equals a
+    crash-and-replay with nothing excluded. Control: the sync did move the committed slice."""
+    with _private_brain() as (brain, private):
+        _, _, actor = _bind(brain)
+        _teach(brain, actor)
+        actor = brain._g9_actors["ii.xor"]
+        assert brain.brain._ixn._g9_context["problem_id"] == "ii.xor"
+        _open_with_ops(brain, actor)
+        before = brain._g9_slice_digest({"ii.xor": actor}, brain._g9_population)
+        brain.brain.teach("chat during the trial", "GREET")
+        assert brain._g9_slice_digest({"ii.xor": actor}, brain._g9_population) != before
+        assert brain._g9_trial_fault()[0] == "concurrent"
+        start = len(_posed_events())
+        with pytest.raises(PosedRefused, match=r"G9_TRIAL_DISCARDED \(concurrent\)"):
+            brain._g9_trial_commit(_commit_body())
+        assert brain._r2_fault is None and brain._g9_trial is None
+        assert len(_posed_events()) == start
+        live = _semantic(brain)
+        _close_for_restart(brain)
+        restarted = _restart(private)
+        assert restarted["fault"] is None
+        assert restarted["semantic"] == live
+
+
+@pytest.mark.pool
+def test_unrelated_chat_keeps_the_trial_and_an_unexplained_committed_move_is_void():
+    """Ruling 4D: a chat turn that touches no slice actor (constructed: no published posed
+    context) appends but does not drop the trial, which commits. A committed-side move with NO
+    journaled append (constructed: a direct write, a broken writer) is VOID: the latch closes."""
+    with _private_brain() as (brain, _):
+        _, _, actor = _bind(brain)
+        _teach(brain, actor)
+        actor = brain._g9_actors["ii.xor"]
+        _open_with_ops(brain, actor)
+        brain.brain._ixn._g9_context = None
+        seq = brain._r2_seq
+        brain.brain.teach("unrelated chat", "GREET")
+        assert brain._r2_seq > seq and brain._g9_trial_fault() is None
+        brain._g9_trial_commit(_commit_body())
+        assert brain._r2_fault is None
+        actor = brain._g9_actors["ii.xor"]
+        _open_with_ops(brain, actor)
+        actor.reads += 1
+        assert brain._g9_trial_fault() == (
+            "committed",
+            "the committed slice moved with no journaled append",
+        )
+        with pytest.raises(PosedRefused, match="G9_TRIAL_VOID"):
+            brain._g9_trial_commit(_commit_body())
+        assert brain._r2_fault is not None and brain._g9_trial is None
+
+
+@pytest.mark.pool
+def test_a_trial_op_that_moves_the_chat_learner_is_void():
+    """Ruling 4D, R-NO-CHAT per op: the chat digest before and after each trial op; a planted op
+    that writes the chat learner closes the latch and drops the trial. Control: the same op
+    without the plant is accepted (every other test)."""
+    with _private_brain() as (brain, _):
+        _, _, actor = _bind(brain)
+        brain._g9_trial_open("ii.xor")
+        real = brain._g9_door
+
+        def leaky(value, *, ticket=None, mode):
+            answer = real(value, ticket=ticket, mode=mode)
+            if mode == "trial":
+                brain.brain._ixn._redo_count += 1
+            return answer
+
+        brain._g9_door = leaky
+        try:
+            with pytest.raises(PosedRefused, match="G9_TRIAL_VOID"):
+                brain._g9_trial_apply(_teach_value(actor))
+        finally:
+            del brain._g9_door
+        assert brain._r2_fault is not None and brain._g9_trial is None
+
+
+def _commit_after(ticks, plant=None):
+    with _private_brain() as (brain, _):
+        _, _, actor = _bind(brain)
+        _teach(brain, actor)
+        actor = brain._g9_actors["ii.xor"]
+        _open_with_ops(brain, actor)
+        live = brain.reservoir.fingerprint()
+        for _ in range(ticks):
+            brain.tick()
+        moved = brain.reservoir.fingerprint() != live
+        if plant is not None:
+            plant(brain)
+            with pytest.raises(PosedRefused, match="reservoir structure changed"):
+                brain._g9_trial_commit(_commit_body())
+            return brain._r2_fault, brain._g9_trial
+        start = len(_posed_events())
+        brain._g9_trial_commit(_commit_body())
+        ids = [eid for eid, _ in _posed_events()[start:]][1:-1]
+        now = brain._g9_actors["ii.xor"]
+        return moved, brain._g9_slice_digest({"ii.xor": now}, brain._g9_population, ids)
+
+
+@pytest.mark.pool
+def test_wake_ticks_do_not_drop_a_trial_and_a_pool_structure_change_discards_it():
+    """Ruling (reservoir, corrected): a posed op reads a reset fork, so the trial records the
+    post-reset fork fingerprint (structure only). (i) wake ticks between the ops and the commit
+    still commit, equal to the path with no ticks (control: the LIVE pool did move); (ii) a planted
+    weight edit on the live pool discards the trial ("concurrent"), never latched."""
+    moved0, digest0 = _commit_after(0)
+    moved5, digest5 = _commit_after(5)
+    assert not moved0 and moved5
+    assert digest5 == digest0
+
+    def plant(brain):
+        w = brain.reservoir.params()["w"]
+        w.flat[0] += 1e-3
+        assert brain._g9_pool_structure() != brain._g9_trial["pool"]
+
+    fault, trial = _commit_after(0, plant)
+    assert fault is None and trial is None
+
+
+@pytest.mark.pool
+def test_the_doors_own_bracket_op_rule_fires_on_ops_posed_source_admits():
+    """Point 6: the door's rules, each on an op posed_source ADMITS: a tagged teach on the live
+    door; an untagged bind in a trial (G9_TRIAL_OP); an untagged teach and a foreign tag in a
+    bracket. (A bracket-mode bind cannot be posed: posed_source refuses a tagged bind first.)"""
+    from snn_data_lake.readout.posed_problem import posed_source
+
+    with _private_brain() as (brain, _):
+        _, _, actor = _bind(brain)
+        teach = _teach_value(actor)
+        seq = brain._r2_seq
+        posed_source({**teach, "bracket": "1-1"})
+        with pytest.raises(PosedRefused, match="tag is the door's own"):
+            brain._g9_door({**teach, "bracket": "1-1"}, mode="live")
+        brain._g9_trial_open("ii.xor")
+        bind = {"op": "bind", "problem_id": "ii.xor", "factory": actor.factory}
+        posed_source(bind)
+        with pytest.raises(PosedRefused, match="G9_TRIAL_OP: bind"):
+            brain._g9_trial_apply(bind)
+        brain._g9_trial_discard()
+        brain._g9_bracket = "1-1"
+        try:
+            with pytest.raises(PosedRefused, match="tag is the door's own"):
+                brain._g9_door(teach, mode="bracket")
+            with pytest.raises(PosedRefused, match="the tag is not the open bracket"):
+                brain._g9_door({**teach, "bracket": "9-9"}, mode="bracket")
+        finally:
+            brain._g9_bracket = None
+        assert brain._r2_seq == seq and brain._r2_fault is None
+
+
+@pytest.mark.pool
+def test_a_boot_without_the_home_write_lock_keeps_the_bracket_skipped_and_writes_no_row():
+    """Point 3: the abandoned row is written only by the home's persisting writer holding the
+    home write lock. A non-persisting Brain writes nothing; a persisting boot that cannot take the
+    lock (held here by the test) replays with the open bracket skipped and appends no row; the
+    next boot that holds it writes the one row (control)."""
+    from snn_data_lake.engine.brain import make_brain
+    from snn_data_lake.substrate.binlog import acquire_owner, release_owner
+
+    with _private_brain() as (brain, private):
+        _, _, actor = _bind(brain)
+        _teach(brain, actor)
+        actor = brain._g9_actors["ii.xor"]
+        held = {k: actor.state_dict()[k] for k in ("clock", "event", "reads", "teaches")}
+        _open_with_ops(brain, actor)
+        _crash_in_bracket(brain, 2)
+        lock_path = brain._g9_lock_path
+        _close_for_restart(brain)
+        rows = _posed_events()
+        other = make_brain(seed=0, persist=False)
+        del other
+        assert _posed_events() == rows
+        token, why = acquire_owner(lock_path)
+        assert token is not None, why
+        try:
+            readonly = _restart(private)
+        finally:
+            release_owner(token)
+        assert readonly["fault"] is None
+        assert _posed_events() == rows
+        posed = readonly["semantic"]["posed"]["ii.xor"]
+        assert {k: posed[k] for k in held} == held
+        writer = _restart(private)
+        assert writer["fault"] is None
+        assert [v["op"] for _, v in _posed_events()[len(rows) :]] == ["trial_commit_abandoned"]
 
 
 def _posed_and_chat():
