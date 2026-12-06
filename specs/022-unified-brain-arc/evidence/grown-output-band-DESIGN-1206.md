@@ -1,13 +1,15 @@
-# Grown output band: a magnitude bound on grown output weights, and G3's `band_margin` (DESIGN r0, 2026-12-06)
+# Grown output band: a magnitude bound on grown units' label outputs, and G3's `band_margin` (DESIGN r1, 2026-12-06)
 
-**Status: DESIGN TEXT ONLY. UNCERTIFIED. Not reviewed.** For reviewers A+B (via the coordinator). No code in this
+**Status: DESIGN TEXT ONLY. UNCERTIFIED.** r0 (4ef899fc): A and B both CONFIRM WITH CHANGES (08:13Z, via the
+coordinator). r1 folds every change; the list is in section 8. For A+B to re-read. No code in this
 commit. The code waits for the posed trial fork merge on PR 23 (`claude/project-thread-sc86l2`), and PR 23's
 code (`posed_problem.py`, `capacity_certificate.py`, `grown_code.py`) belongs to the G3 runners thread.
 **Turning the bound on in any live learning path (the live brain, a Brain-owned posed reader, chat) is Luan's
 call, asked once, after A+B confirm the build.** Arm-path experiments may use it only under a prereg A+B have
 confirmed.
 
-Cut from PR 23 at 33f259db. Two owed rows:
+Cut from PR 23 at 33f259db. Wording rule (A+B): results say "grown units' label outputs", never "grown weights
+bounded" (return port and feed weights stay unbounded, section 1 item 3). Two owed rows:
 
 - **Row (a)**: bound grown output weights inside the label-weight band, `|w| <= w_max` on label inputs AND grown
   outputs, for every grown unit (frozen or not), without changing what earlier problems read (P4b).
@@ -73,20 +75,31 @@ w_new = sign(w_new) * min(|w_new|, cap)
 - Only `chat_grown_deposit` changes caller. `column_batch.as_column`, `grown_feed.clip_feed` and the return port
   keep `band=None`.
 
-### 2.3 Switch
+### 2.3 Switch (r1: one value per population, fail-closed, immutable)
 
-- Opt-in, default OFF. The switch is a field on the posed factory/carrier (`out_band: bool`), written once at
-  pose and saved with the carrier, so a fresh process knows how the outputs were learned. No global flag.
-- OFF: byte-identical to today (golden and port traces).
-- Older builds can read rows written with the bound on: the values are valid under today's checks. So there is
-  **no one-way door**. A newer build reading an older carrier with `out_band` absent reads it as OFF.
+- Opt-in, default OFF. **One `out_band` value per POPULATION**, not per actor (B HIGH 1: units are shared through
+  `_join`, `posed_problem.py:1316`). It is carried in the population carrier (`Population.state`, `:949`, whose
+  exact field set becomes `g9.posed.population.v2` with `out_band`) and, for an unshared actor, in the posed
+  factory's exact field set. `_join` between a population and an actor with different values is **refused**
+  before any write.
+- **Immutable after the first grown-output deposit** on that population: a later attempt to change it is refused.
+- OFF: byte-identical to today (golden and port traces). A carrier written with the bound OFF keeps schema v1 and
+  today's field set, so nothing about existing carriers changes.
+- **One-way door, fail-closed (r0 said "no one-way door"; B HIGH 2, corrected).** Restore loads recorded `out`
+  values (`units_from_rows`, `:891-903`; journal op `"out"`, `grown_code.py:198-202`), but event replay recomputes
+  every deposit (`_deposit` -> `chat_grown_deposit`, `interaction_learning.py:544`). An older build replaying a
+  bound-ON carrier would recompute unbounded deposits and drift silently. So `out_band` sits in the exact field
+  sets: an older build refuses a bound-ON carrier (an unknown field or schema v2), like the fork tags. The cost:
+  a bound-ON carrier cannot be read by builds older than the bound. That is the intended refusal.
 - **P3:** while it is OFF everywhere, the `band` path is dormant. It carries a dated exemption row: reason
   "awaiting Luan's yes for a live learning path", owner G3, date 2026-12-06, expiry 2026-12-31. At expiry it is
   either wired (Luan's yes) or retired.
 
 ### 2.4 Earlier problems (never forget, P4b)
 
-- **Switching it on changes no stored weight** (2.1). Restore and journal replay (`apply_unit_row` op `"out"`,
+- **Switching it on changes no stored weight** (2.1). **Disclosed (A+B):** a legacy over-band weight may stay over
+  band for good, because it only moves when a deposit lands on it. Today such weights exist only in arm-path
+  pickles; the Dec 5 scan found no live posed carriers. Restore and journal replay (`apply_unit_row` op `"out"`,
   `units_from_rows`) do **not** check the band, so a carrier with over-band outputs restores byte-equal. A restore
   that refused such carriers would lose solved problems.
 - A later deposit onto a unit shared with a solved problem moves that problem's read today too. With the bound,
@@ -106,12 +119,13 @@ w_new = sign(w_new) * min(|w_new|, cap)
 | D. route grown outputs through the label stack (Benna-Fusi cascade per output) | one bounding mechanism for every readout synapse (P2 merge) | new state per output; changes the certificate's stack basis and the carrier schema; much larger | not now; a later P2 row if A is adopted |
 | E. soft bound (delta scaled by distance to w_max) | known smooth form in the STDP literature | a new learning rule rather than a bound (P8 cost: own controls) | not requested; rejected |
 
-**Steel-man of "no bound at all":** the 3 solved runs needed outputs of 17 to 46. A bound at 4.0 may stop the
+**Steel-man of "no bound at all":** the 3 solved runs needed outputs of 17 to 46. One grown output also competes
+with 52 label lines on each item (B LOW 5), so 4.0 per grown synapse may be tight. A bound at 4.0 may stop the
 rule from solving what it solves now. The real fault might be the band's scale rather than the outputs. This
 is not settled by argument. It is why the bound stays opt-in, why row (b) asks first whether an in-band
 separator even exists, and why section 4 measures bound ON vs OFF before anyone asks Luan. If in-band
 separators are missing on the solved runs, the question becomes w_max itself (one shared value for label and
-grown outputs). That is a value for A+B and Luan, not for this row.
+grown outputs). That is a value for A+B and Luan, not for this row (section 4, the w_max row).
 
 ## 3. Row (b): `band_margin`
 
@@ -120,19 +134,24 @@ when off.
 
 ### 3.1 Program
 
-The same LP as `grown_separator` stack ON (`capacity_certificate.py:395-576`), with three changes. Every other
-line is the same:
+A **separate LP call** beside the certificate's (the certificate's own LP and its result are untouched:
+R-BM-OFF-IDENTICAL). It is the same program as `grown_separator` stack ON (`capacity_certificate.py:395-576`), with
+three changes. Every other line is the same:
 
 1. Grown output variables: `[0, w_max]` (E) / `[-w_max, 0]` (I), with w_max from `label_band(learner)`, in
    place of the box. Silent or ineligible outputs stay fixed at their current values, as now.
-2. The margin variable is **free** (no cap, no lower bound). Every weight is now bounded, so the program is
-   bounded. A negative value is the size of the shortfall: no in-band separator exists, by that much.
+2. The margin variable is **free** (no cap, no lower bound). The program is bounded because, with the flag on,
+   every other variable is bounded: grown outputs in `[0, w_max]` (by sign) or fixed; basis coefficients
+   `b_kj` in `[0, 1]`; cone label coefficients `c_kx` inside the 1e4 box, with every effective label weight
+   `|w_ki| <= w_max`. A negative value is the size of the shortfall: no in-band separator exists, by that much.
 3. The label constraint `|w_ki| <= w_max` stays as it is.
 
 ### 3.2 Logged (under `log["band_margin"]`, a dict; absent when the flag is off)
 
 - `w_max` (from the accessor) and `stack_w_max_equal` (accessor == `log["w_max"]`);
-- `margin`, `normalised` (`margin / scale`, the same `scale` as the certificate);
+- `margin`, and `normalised = margin / (w_max * scale)`, as in N-A rule M-M (A), with the same `scale` as the
+  certificate. The log text states (B): "negative sizes compare across runs only as `normalised`, and only at
+  equal `scale`";
 - `separable`: `margin >= margin_floor * scale` AND the LP's weights read every item right on the real
   `route_text` of a detached copy (the same acceptance as now);
 - `over_band_current`: the number of variable outputs whose current |value| > w_max (the learner as it stands
@@ -153,12 +172,26 @@ line is the same:
 - The hypothesis lines themselves (G10 N-A follow-up, N-B) are written in their own dated follow-up, which A+B
   confirm. This row fixes only the precondition.
 
-## 4. Measuring plan (report only; after the build; its own prereg)
+## 4. Measuring plan (report only; after the build; its own prereg; item 1 gates item 3)
 
-1. `band_margin` on the 51 N-A lift runs' existing pickles (no new learning; flag ON in the reader only).
-2. The 64 TARGETED runs re-learned with `out_band` ON, on fresh seeds claimed in SEEDS.md first: solved count,
-   max |grown out| (must be <= 4.0), held items lost, `band_margin` beside the OFF rows.
-3. Outside judge: the solved count and held items lost, bound ON against OFF, on the same problems. Adoption
+1. **Reads on existing pickles (no new learning):**
+   - (a) `band_margin` on the 51 N-A lift runs' pickles, flag ON in the reader only.
+   - (b) Report only (A+B, item 3): max |w| on the return port's learned rows and on the feed weights over the 64
+     N-A dumps, against w_max. This must exist before any first live-use ask.
+2. **Gate:** if all 3 solved runs read a negative `band_margin`, item 3 does **not** run. A **w_max row** opens
+   instead. Rules for that row:
+   - No second, grown-only band picked by argument (B: P2, one constant).
+   - A separate grown band may still be right (A). It needs its own design with a derivation, chosen by a prereg,
+     never tuned on these runs, confirmed by A+B.
+   - Any live use is Luan's call.
+3. Otherwise: the 64 TARGETED runs re-learned with `out_band` ON, on fresh seeds claimed in SEEDS.md first.
+   Record, ON beside OFF:
+   - solved count;
+   - max |grown label output| (must be <= 4.0);
+   - held items lost;
+   - `band_margin`;
+   - units admitted per run, and admissions to solve (A C2).
+4. Outside judge: the solved count and held items lost, bound ON against OFF, on the same problems. Adoption
    (and the one ask to Luan) waits for that.
 
 ## 5. Reds owed with the build (G3 thread builds; listed so A+B can review them now)
@@ -171,9 +204,24 @@ line is the same:
 - **R-BAND-ONE-CONSTANT**: the accessor equals `stack_basis`'s `log["w_max"]`; a static scan finds no other
   band literal on the deposit path.
 - **R-BAND-NO-BAND**: stack OFF or no consolidation, ON behaves as OFF; the row says `"NO BAND"`.
-- **R-BAND-SITES** (planted): a static scan lists every write of `unit.out` (`replace(..., out=...)`); an
-  unlisted site reds. Today's list: `chat_grown_deposit`, `column_batch.as_column`, `apply_unit_row`.
-- **R-BM-OFF-IDENTICAL**: `band_margin` flag off, so the certificate log and diagnosis are byte-identical.
+- **R-BAND-SITES** (planted; B MEDIUM 3, A C3): a static scan lists every place that constructs a unit's `out=`
+  or replaces it (`replace(..., out=...)`, `GrownUnit(...)` with an `out` argument, `units_from_rows`, `_join`,
+  population and actor snapshot/restore). Each site is either **bounded** or on an **exempt list with its
+  reason**. An unlisted site reds.
+  - Bounded: `chat_grown_deposit` (the only post-admission deposit).
+  - Exempt: `apply_unit_row` and `units_from_rows`, plus snapshot/restore (restore and replay load recorded
+    values and must stay band-free, 2.4); `_join` (moves units, writes no value); `column_batch.as_column` (Dale
+    sign at column build, out all zero); unit construction at birth (out all zero).
+- **R-BAND-POPULATION** (B HIGH 1): `_join` of a bound-ON population with a bound-OFF actor is refused before any
+  write. On a shared bound-ON population, every actor's deposits stay inside the ratchet.
+- **R-BAND-DOOR** (B HIGH 2): a bound-ON carrier is refused by today's `from_state` / factory checks (planted
+  older-build reader). Changing `out_band` after the first deposit is refused.
+- **R-BM-OFF-IDENTICAL**: `band_margin` flag off, so the certificate log and diagnosis are byte-identical. With the
+  flag on, the certificate's own LP result is also unchanged (separate call).
+- **R-CATALOG** (B LOW 4): checked, `plasticity/rule_composer.py:756` holds an adjudication TEXT for
+  `chat_grown_deposit` ("then clips to its Dale sign"), not a signature pin. The same goes for `posed_problem.py`'s
+  `GRADIENT_CLAIM` text. The build updates both texts to name the band and runs the census gates
+  (`gradient_claim_gate`, the rule-composer census) green.
 - **R-BM-BOUNDED**: planted fixture where the box separator needs outputs of 20: the capped certificate reads
   SEPARABLE with box contact; `band_margin` reads a negative margin, `separable` False.
 - **R-BM-INBAND**: planted fixture separable inside the band, so `band_margin` is positive, separable, accepted on
@@ -182,9 +230,10 @@ line is the same:
 
 ## 6. Not in this row
 
-- Return port learned rows and reservoir feed weights (Dale's sign only, unmeasured). A measured check of
-  their magnitudes on the same dumps is the first step if anyone wants them bounded.
-- The value of w_max (2.5).
+- Return port learned rows and reservoir feed weights (Dale's sign only). They are out of the bound. **Owed row
+  (dated 2026-12-06, A+B):** measure them first (section 4 item 1(b)). Then decide in their own design whether
+  they need a bound, before any first live-use ask.
+- The value of w_max (2.5, and section 4's gate).
 - Turning the bound on anywhere live (Luan).
 - Any change to the five brainstem files, `main`, or the live brain: none.
 
@@ -192,7 +241,7 @@ line is the same:
 
 - **Raising ambition (altitude):** picked rung = design row + `band_margin` + the measuring plan that would make
   the ask to Luan evidence-based. Next rung up (build and run it now) is ruled out by scope: code waits for the
-  fork merge, and PR 23's code belongs to G3. Outside judge: section 4 item 3.
+  fork merge, and PR 23's code belongs to G3. Outside judge: section 4 item 4.
 - **Pre-mortem (it is Dec 20, the bound failed):**
   - (1) It stopped solving. Gate: section 4 before any ask.
   - (2) A solved problem changed when it was switched on. Gate: the ratchet plus R-BAND-NO-RETRO.
@@ -201,3 +250,18 @@ line is the same:
   - (5) It sat dormant. Gate: the P3 expiry, Dec 31.
 - **Map vs territory:** every claim in section 0 was read in the code at 33f259db, not taken from the result
   text.
+
+## 8. r1 folds (A+B CONFIRM WITH CHANGES on 4ef899fc, 08:13Z)
+
+| item | from | where folded |
+|---|---|---|
+| ratchet stays; hard clip and rescale rejected (P4b); legacy over-band weights may stay over band, disclosed | A+B | 2.4 |
+| free margin: every variable bounded with the flag on; `normalised = margin/(w_max x scale)`; negatives compare only normalised at equal scale; separate LP call | A, B | 3.1, 3.2, R-BM-OFF-IDENTICAL |
+| return port and feed out of the bound: owed row + report-only max \|w\| on the 64 dumps; wording "grown units' label outputs" | A+B | header, 4 item 1(b), 6 |
+| section 4 item 1 gates item 3; w_max row rules (one constant; a separate grown band only by its own derived, preregistered, A+B design) | A, B | 4 |
+| HIGH 1: one `out_band` per population, join between mismatched values refused, red | B | 2.3, R-BAND-POPULATION |
+| HIGH 2: replay recomputes deposits, so fail-closed field sets, immutable after the first deposit, red | B | 2.3, R-BAND-DOOR |
+| MEDIUM 3 / C3: every `out=` construction site listed, bounded or exempt with a reason | B, A | R-BAND-SITES |
+| LOW 4: rule_composer catalog entry is text, not a pin; texts updated with the build | B | R-CATALOG |
+| LOW 5: one grown synapse against 52 label lines, so 4.0 may be tight | B | 2.5 |
+| C2: units admitted per run and admissions to solve, ON vs OFF | A | 4 item 3 |
