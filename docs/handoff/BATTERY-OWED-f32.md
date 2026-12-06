@@ -73,7 +73,13 @@ Red for either form: red 9d41aa33 with its xfail marker removed must pass: chat 
 
 | row | status |
 |---|---|
-| SOLVED-SYNC-GATE | DECIDED form B (A+B 00:48Z); design only, not built; the live change is Luan's own yes |
+| SOLVED-SYNC-GATE | DECIDED form B (A+B 00:48Z); BUILT on PR 56 (claude/solved-sync-gate-1206, off PR 48; Luan's build yes 16:46Z), confirmed by A+B with folds (17:08Z); live switch-on is Luan's own yes |
+
+**Build record (dated 2026-12-06 ~17:20Z, steps 6-8 owner).** `posed_problem.published_out_eligible(actor)` is the one masking function; `actor_context` publishes it. Folds from A+B (17:08Z):
+- (A) Restart across the solve boundary: red `test_a_restart_across_the_solve_boundary_replays_the_live_carrier[before_solve|after_solve]` in tests/test_r1_solved_line_set.py. The replayed grown out weights and carrier are byte-equal to live, and post-solve teaches move nothing. Neuter (gate off): both cases go red.
+- (B) Reads of chat's published context `_g9_context`. On PR 48 these are: `chat_grown_drives` (does not read the mask), `chat_grown_deposit` (the gated deposit), `sync_actor_context`, and brain.py's `_g9_set_aside`, `_g9_report_refusals`, `_g9_sync_context` and `_g9_stage_registry` (with `_g9_context_validates`). `capacity_certificate.grown_separator` reads `ctx["out_eligible"][u][k]` from the learner's own `_g9_context` (a False row makes that grown output fixed, not an LP variable), and gate 10's chat-learner finding is the known case. It is NOT in PR 48's tree: it lives on PR 23 and the G10 branches. So once PR 48 meets those, a solved published actor's grown outputs read as FIXED in the certificate. Owed at that merge, with condition 1: a red that a certificate read on a solved actor treats its grown outputs as fixed, and on an open actor does not. Recorded readings changed: none. The mask exists only on PR 56, and no certificate reading was made on a tree that has it.
+- (A, owed before live switch-on, not now) One-way door: a gate-ON carrier needs a marker that older builds refuse (a schema bump or field, like out_band), plus a red that an older-schema reader refuses it. This is named in Luan's switch-on ask.
+- Not built: condition 2's retire row lifting the mask (PR 48 has no retire row). The mask follows `reader.solved` only.
 
 ## RETURN-EPISODE-BOUNDARY: return afferents at an episode boundary (DECIDED H by A+B 2026-12-06; built e214622a on PR 48)
 

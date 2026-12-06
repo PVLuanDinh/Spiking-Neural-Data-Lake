@@ -385,3 +385,42 @@ def test_the_masked_copy_is_never_persisted():
             assert kept.state_dict() == carrier
         finally:
             again.close()
+
+
+@pytest.mark.pool
+@pytest.mark.parametrize("cut", ["before_solve", "after_solve"])
+def test_a_restart_across_the_solve_boundary_replays_the_live_carrier(cut):
+    """Fold (A, 2026-12-06): chat teaches before the solve, the solve, chat teaches after it, then a
+    restart. The replayed actor's grown out weights and its carrier are byte-equal to live, with
+    the checkpoint cut once before the solve and once after (replay then re-runs the gate)."""
+    from snn_data_lake.engine.brain import make_brain
+    from snn_data_lake.readout.posed_problem import actor_context
+
+    with _private_brain() as (brain, _):
+        _, _, actor = _bind(brain)
+        _teach(brain, actor)
+        for _ in range(2):
+            brain.brain.teach("hello private r2", "GREET")
+        if cut == "before_solve":
+            assert brain._flush_interaction_learner()
+        _solve(brain)
+        at_solve = [list(u.out) for u in brain._g9_actors["ii.xor"].units]
+        if cut == "after_solve":
+            assert brain._flush_interaction_learner()
+        for _ in range(2):
+            brain.brain.teach("hello private r2", "GREET")
+        live = brain._g9_actors["ii.xor"]
+        out, carrier = [list(u.out) for u in live.units], live.state_dict()
+        assert out == at_solve  # the gate: post-solve teaches moved nothing, live
+        _close_for_restart(brain)
+        again = make_brain(seed=0, persist=True)
+        try:
+            assert again._r2_fault is None and not again._g9_refused
+            kept = again._g9_actors["ii.xor"]
+            assert kept.reader.solved is not None
+            assert [list(u.out) for u in kept.units] == out
+            assert kept.state_dict() == carrier
+            ctx = again.brain._ixn._g9_context
+            assert ctx is None or ctx == actor_context(kept)
+        finally:
+            again.close()
