@@ -236,3 +236,17 @@ Decided: P. Losing: B's K. Applied on top of 9628d790 / 64ec3043.
 FORMS digest re-pinned (R-FORM): b38645c5f265775515e547d282bd58fa03570c2c37848738f569be708e0557ad.
 Text fix (A+B 03:23Z): items 4 and 6 brought in line with the code (no code change).
 Checked: certificate + gate 10 groups 70 passed, 1 xfailed (H prep, strict), 0 failed. Full suite owed.
+
+## Owed row (dated 2026-12-06; A+B on RSI's merge of PR 23 into PR 44, 649c04ba; relay 04:57Z): stack-ON basis with protected lines
+
+PR 44's held-aware certificate (protected lines = the held set) and this stack-ON basis do not compose.
+Neither branch derives the combination, so RSI's merge refuses it closed (STACK_HELD_WHY). A carried
+learner with held problems is exactly the multi-problem case, so as built, transfer is NOT MEASURABLE
+there (A).
+
+Owed before the judged rung: derive the stack-ON basis with protected lines, as its own short design
+plus a red, sha to A+B. A's guess, to be derived and not assumed: protected coordinates are fixed at
+their current values and drop out of b and the cone.
+
+Name hygiene: the stack branch's eligibility list in `grown_separator` is renamed `elig_b` at the source
+(PR 23, 2f14d64e), matching RSI's rename on PR 44, so it no longer rebinds PR 44's held-aware `elig(k)`.

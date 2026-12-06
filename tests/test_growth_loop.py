@@ -583,6 +583,21 @@ def test_an_adapter_that_ignores_the_ticket_is_caught(tmp_path):
         loop.run()
 
 
+def test_an_adapter_that_holds_no_ticket_and_ignores_it_is_still_caught(tmp_path):
+    # ticket rule D (A+B 2026-12-06): only a learner that HOLDS this exact ticket inside its open
+    # trial passes the amendment (e) check unconsumed; saying "not held" changes nothing
+    class Pretending(ScriptedLearner):
+        def admit(self, units, labels=None, ticket=None):
+            self.units.extend(units)
+
+        def holds_ticket(self, ticket):
+            return False
+
+    loop, _ = _loop(tmp_path, Pretending(["CAPACITY"]))
+    with pytest.raises(LedgerError, match="without consuming"):
+        loop.run()
+
+
 def test_an_adapter_that_consumes_the_ticket_but_smuggles_a_unit_is_caught(tmp_path):
     # G7 finding 4: the ticket is spent (labels gated) but the segment holds a unit nobody labelled
     class Smuggling(ScriptedLearner):

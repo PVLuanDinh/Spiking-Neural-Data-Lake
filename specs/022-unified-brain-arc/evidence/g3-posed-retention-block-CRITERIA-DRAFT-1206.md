@@ -179,3 +179,18 @@ retention-refused trial or R is UNREAD), the named middle outcome, and the stop 
 - Gate 7(a): the stack wait is dropped because it binds nothing, with a preflight assert and the
   statement that STACK_LIMIT does not apply.
 - Sample size: A's 31% bound line added; "no forgetting" is never written.
+
+- **DATED CONDITION 2026-12-06 (A, relay 06:18Z; not a re-freeze).** Any reader that counts or reports
+  UNSOLVED splits out the rows whose reason is "budget spent under concurrency" and never pools them
+  into a plain UNSOLVED count: result readers, campaign summaries, and this block's R / L tallies. The
+  block reads problem outcomes from the ledger fold's `ProblemRecord.outcome` (UNSOLVED_UNDER_CONCURRENCY
+  apart from UNSOLVED), never from `state`. Red:
+  tests/test_posed_trial_grower.py `test_a_budget_spent_under_concurrency_never_reads_as_a_plain_unsolved`.
+  The block's driver is not built; it must tally by `outcome`.
+- **DATED CONDITION 2026-12-06 (A+B, relay 06:38Z; not a re-freeze; gap (i) margin erosion).** Report only,
+  beside the binary R at every signed read point: the smallest held margin per item, where an item's margin
+  is the taught label's drive minus the largest other label's drive on that held read (cold, read_v 2).
+  Nothing is judged on it yet. Commit and snapshot rows also carry `max_abs_out` (largest |grown out| per
+  unit), report only. Every claim row names the held set it read; the claim covers only those problems
+  (gap (ii), owed before first live use of the fork).
+

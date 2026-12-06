@@ -1690,3 +1690,20 @@ read, or growth may be credited for the reader's gain. The contest's regression 
 being re-cut; no encoding is adopted today. This stands beside the C+D hold line (no confirmatory block
 through the posed learner until the readout encoding row decides) and the C16 re-run on G2's repaired
 stack.
+
+**Design input (dated 2026-12-06; finding signed by A+B, relayed 04:49Z): over-growth harm from the unit
+source.** RSI's arm-path look on the capacity family was report only: PR 28 abf0b65d, seeds 9920/9921
+(EXPOSED), cell a, unprotected.
+- The TARGETED source almost never admits a lifting unit: 2 of 1,476 units (SHAM 0 of 1,647).
+- About 98% of units fire on all 4 items or on none.
+- Every run in both arms grew 9 to 45 units where k* = 1 suffices, which is HARM under that look's
+  criteria.
+- TARGETED solved 3 of 64 by an unmeasured mechanism (possibly item-dependent latency; RSI's why-look
+  is pending).
+- 48 runs read REFUSED on the old stack-OFF-only refusal (they predate the carried certificate).
+
+Owed, as a design input to this loop: units admitted beyond k* are reported beside every growth result
+(batch 1, or excess over k*). The unit-source design row is the G3 runners thread's (A+B: P2, one
+source; if error-directed, T13's revival rules apply as a new row with both dev blocks exposed). Its
+first candidate (A) places thresholds between the items' drives, so a unit can fire on exactly one or
+exactly three items. The row waits on RSI's latency why-look and on the posed trial fork's grower half.

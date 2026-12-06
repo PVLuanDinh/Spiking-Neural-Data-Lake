@@ -83,9 +83,17 @@ registry.
 
 - **Committed side:** the committed slice's digest, or the chat learner's digest, differs from the open.
   That is VOID, as on the arm path.
-- **Trial side:** a write outside the slice. The live reservoir fingerprint moved, the committed
-  registry has a different set of keys, or a refused-actor entry changed. The trial is dropped and the
-  door raises, as section 35 point 1.
+- **Trial side:** a write outside the slice: the committed registry has a different set of keys, or a
+  refused-actor entry changed. The trial is dropped and the door raises, as section 35 point 1.
+- **Concurrent (dated correction 2026-12-06, steps 6-8 owner's text):** the post-reset fork fingerprint
+  (structure) moved, compared at the bracket open: discard (concurrent).
+- **Dated correction 2026-12-06 (door fold 2, A-D):** VOID detects a committed move only on a span with no
+  slice-touching append; a move during a span with one is "concurrent" (trial discarded, home not latched;
+  the door counts slice-touching appends in `trial["slice_touched"]`). RESIDUAL CASE (B, C): a broken writer
+  that moves the slice during a span that also had a slice-touching chat turn (even a refused sync that
+  wrote nothing) reads "concurrent", not VOID. The grower routes the door's in-commit
+  `G9_TRIAL_DISCARDED (concurrent|trial)` raise to the same outcomes as its own `trial_fault()` (C's
+  check 3; red `test_a_door_discard_at_the_commit_is_the_concurrent_outcome_never_a_refusal`).
 
 ### 3.4 Commit (`trial_commit`): one bracket in the journal, one handle swap in memory
 
@@ -116,7 +124,8 @@ commit is then:
    `epochs`, `solved`, `report`, `held_gained`, `held_gained_then_lost` (red R-CLOSE-BODY). A posed-path
    `taught_commit` with no closed bracket of the same body is refused (A).
 5. **Handle swap.** The staged registry is installed (actors and population). Context is published
-   once, and the chat cursor moves to the close event. The committed objects are never written in
+   once; the chat cursor is suppressed in the bracket and moved once at the close (dated correction
+   2026-12-06, steps 6-8). The committed objects are never written in
    place before this point, so in memory the commit is all-or-nothing.
 6. **Grower row.** The grower writes its `taught_commit` row (goal store). If it is missing after a
    crash, it is written from the close body at boot or at the next pose, whichever comes first (B).
@@ -144,6 +153,12 @@ section 34 item 2) is still owed before scale, and this design does not discharg
 - The ticket: it was checked only on copies. At refusal it is consumed with the refused rows
   (`ticket.consume`), so it can never pay for a later batch. The spend row stands, as on the arm path.
   (Q4.)
+- **DATED AMENDMENT 2026-12-06 (A+B ruling (b), 05:51Z): ordinals are spent like ids, never reused.**
+  The red above ("the next admit's projection ordinal ... as for a home where those units were never
+  admitted") is withdrawn for the ordinal: a refused trial's births keep their ordinals, so the next batch
+  takes the next ones (as built; section 13). The equality claim R-TRIAL-EQ is stated on the SAME
+  goal-store history, refusals included. Replay never recomputes an ordinal: the admit source carries
+  units, birth_rows, w_feed and attachments. A crash mid-trial spends ordinals as a refusal does.
 
 ### 3.6 Crash rule (what a restart finds), one case per gap
 
@@ -166,7 +181,15 @@ section 34 item 2) is still owed before scale, and this design does not discharg
 
 **The abandoned row (Q3, both; A: it is the bracket's terminator).**
 - It is the FIRST append at boot, before any other posed event.
-- It is written only by a boot that adopts the journal (the B8 write guard), exactly once per open id.
+- (Dated correction 2026-12-06, steps 6-8 owner's text, replacing "the B8 write guard":) the abandoned
+  row is appended only by a boot that hydrated this journal, is the home's persisting writer holding the
+  home write lock, and is not latched; any other boot keeps the open brackets skipped in memory and
+  writes no row. Exactly once per open id. OWED: switch to PR 32's guard when the stacks meet.
+- (Dated correction 2026-12-06, door fold 3, A-D:) posed ops stay refused (`G9_BRACKET_UNABANDONED`) in a
+  process whose boot could not take the home write lock, until a lock-holding boot writes the abandoned
+  rows (fail-closed). A lockless process stays refused even after another process's boot wrote the rows
+  (its in-memory set is never refreshed); a restart clears it (C). The daemon's boot is the expected
+  recovery point, and the first live use names that step in Luan's ask (B).
   Red: two boots find one row.
 - Replay skips an unclosed bracket's tagged ops whether or not the row exists yet.
 - A journal with an open bracket that has no close and no abandon, followed by LATER posed events, is
@@ -292,7 +315,7 @@ bracket-id tag, never by position).
 5. **"bind / retire / solved refused inside a bracket" lives in the DOOR**, not in `posed_source` (a pure
    per-value check). `posed_source` gains only the field shapes of the three kinds and the tag.
 6. **Staged re-execution is the live door body retargeted at the staged registry**, with context publish
-   and the chat cursor suppressed until the swap. A mismatch, or any raise inside the span, closes the
+   and the chat cursor suppressed in the bracket, moved once at the close (dated correction 2026-12-06). A mismatch, or any raise inside the span, closes the
    latch and drops the staged registry. Red: a planted mismatch leaves the committed registry
    byte-identical, the latch closed and the bracket unclosed.
 
@@ -361,3 +384,99 @@ FORK DESIGN r1 is CONFIRMED FOR BUILD by A and B. Both halves may start under M.
 3. **R-ID-INERT (A).** The `_replay_counts` keys end up in sort_keys digests, which is fine because they
    are masked. The red also plants a sorted iteration over those keys, so later code that ORDERS
    behaviour by id string fails it, not only code that hashes ids.
+
+## 13. Dated folds at the grower build (2026-12-06)
+
+- **Mask list gains `_last_drawn` (C+D 05:31Z).** The reader learner's `_last_drawn` (event ids drawn by
+  `replay()`) is in the learner codec (`_state_attrs` does not exclude it), so it enters the slice digest.
+  The door owner adds it to `_g9_slice_digest`'s closed list (renamed by ordinal, like the ring ids).
+  Red: `test_r_mask_last_drawn_is_renamed_by_ordinal` (strict expected-fail until that fold merges).
+  No decision inside a trial reads it: the retention verdict reads held items through `read_held`
+  (answer == taught label per episode; growth_loop.py `held_items`), and its only src readers are report
+  fields (brain.py sleep redo, instruments/replay_hydration.py).
+- **DATED CORRECTION of 3.4 point 3.** "Every `event_id` use is a store into one of those four fields" was
+  incomplete: `replay()` stores drawn ids into `_last_drawn`, a fifth field. No posed op calls `replay()`
+  (whole call graph from apply / `_effect` / `expanded`, red `test_no_replay_call_is_reachable_from_the_trial_ops`;
+  dynamic tripwire inside R-TRIAL-EQ: `replay` raises on every learner; `_last_drawn == []` on every actor
+  after the run), so the field stays empty on the posed path today.
+- **Third fault outcome (door round 2, 05:27Z).** `("concurrent", why)` = discard, ticket consumed, the
+  problem stays open and may retry; the grower writes the refused-trial rows and returns False without
+  counting it toward amendment (i)'s stop.
+- **Posed held reads.** The grower's held reads go through `held_state` (the adapter), never the
+  adapter's `learner` (the CHAT learner). A held problem in the trial's slice is read on the trial copy,
+  any other on its committed actor (a trial cannot write it). `CanonicalGrowthAdapter.as_held()` builds the
+  held problem (read_held, its distinct taught texts). `crosses` is the cold latency test
+  (`fires_on_taught`'s function); the door's held-silence check stays the warm one.
+- **FINDING (to A+B): refused births shift later projection ordinals.** The adapter's admit keys each new
+  unit's frozen projection by its ordinal among the problem's immortal births, which include a refused
+  trial's births. So a batch after a refused trial takes LATER projection columns than a home without the
+  refusal; 3.5's "as for a home without them" does not hold as built. Red (strict expected-fail):
+  `test_r_refused_births_the_next_batch_takes_the_projections_of_a_home_without_them` (fixture: ordinal 9
+  used where 0 is expected).
+- **RULED (b), A+B 05:51Z, replacing the FINDING above.** Ordinals are spent like ids (3.5 amendment).
+  Built: the strict expected-fail is retired; `test_r_trial_eq_holds_with_a_refused_trial_on_the_same_goal_store_history`
+  (a refused trial on the live side and the same refused rows on the comparison home: equal) and
+  `test_a_crash_mid_trial_spends_the_ordinals_as_a_refusal_does` (crash after the births, restart,
+  `_finish_trials` retires them; the next batch takes ordinal 9).
+- **RULED S, A+B 05:52Z: the projection table stays for now, sized from lifetime births.**
+  `Grower.pose_taught` refuses, before the binding, a table that lacks any ordinal below
+  `k_max x batch x floor(budget / batch)` (`G9_PROJECTION_TABLE_SHORT`, formula in the message). Why that
+  bounds births, refusals included: every birth is charged by a spend row before any trial op and the row
+  stands for a refused or concurrent trial and across a crash; a budget admits a batch only while
+  spend + batch <= budget; a taught problem draws at most k_max budgets. `batch` is the first pose's
+  (a re-pose naming another arm is refused by `pose_arm`); `budget` is the open row's, else the one
+  `open_problem` would write (`Ledger.budget_for`, factored out of `open_problem`). An ordinal past
+  the table still refuses loudly at the admit (`G9_PROJECTION_REQUIRED`). Reds:
+  `test_a_table_short_of_the_lifetime_bound_is_refused_before_the_binding` (26 of 27: refused, nothing
+  bound, no ledger row; checked red with the check removed) and
+  `test_a_run_at_the_lifetime_bound_never_runs_out_of_projections` (budget 9, BETA planted 1, three
+  budgets, every trial refused: 27 births on a 27-entry table, new teaching then refused, the gate admits
+  nothing; a 28th admit by hand past the gate raises `G9_PROJECTION_REQUIRED`). Fixture default table
+  in tests/test_one_grower_t6b.py `_pose_args` 54 -> 135 (a first problem's bound, 3 x 9 x 5).
+  OWED DESIGN ROW (mine, after the fork merge; before any live Brain use of the fork or any scale claim):
+  hash-derived projection keyed (seed, problem, ordinal), binding-schema change + migration rule, and a
+  read-only count of posed bind rows carrying `projections` on a live-lake copy (expected 0).
+- **TIMINGS (B; A's chat-wait addition), measured 2026-12-06 ~06:15Z, cloud box (4 cores,
+  OMP/OPENBLAS threads 1), report only, fixture seed 9900, no board seed.** Fixture: ii.xor solved and
+  held, ii.twin posed with it (one epoch, batch 9), solved after one committed trial; the slice is the two
+  actors. Three runs. At **256 lines**: slice copy (`_g9_copy_slice`, once at the pose probe and once at
+  `trial_open`) 0.043-0.051 s; commit (bracket + staged re-execution with real ids + digest check + swap,
+  under `_r2_lock`) 1.09-1.15 s; a chat call that asks for the lock 1 ms into the commit waits
+  1.09-1.15 s, i.e. the whole commit (the chat wait the scale row names). At **2,048 lines: NOT
+  MEASURABLE AS BUILT.** The adapter's binding and the door accept only a 256-line feed
+  (`G9_POOL256_WIDTH`), so no posed slice of 2,048 lines exists to copy or re-teach. Measuring it needs a
+  2,048-line posed fixture, which needs that width check opened (a door/adapter change, not mine to make
+  for a timing). Asked A+B: accept 256 only, with 2,048 owed to the overlay row (which lands before any
+  Brain use anyway), or name a stand-in. The probe script is scratch, not committed (no .py under specs/).
+- **Folds on the local merge 62d7a440 (all four reviewers, relay 06:11Z).**
+  - MUST FIX (B, C, D): `_recover_commit_rows` compared commit rows with only `kind` stripped, so a
+    recovered row (`recovered: True`) never equalled its body and another was appended at every later
+    pose. Fixed: `recovered` is stripped too. Red widened: three restarts, each followed by a pose of
+    both problems, leave exactly one `taught_commit` row for the close body (failed before the fix).
+  - LOW (C, D): `CanonicalGrowthAdapter.trial_commit` settles the held ticket when the door raises
+    (`_settle_ticket()`, then re-raise). Red `test_a_door_raise_in_the_commit_settles_the_held_ticket`
+    reads the adapter at the raise, before the grower's discard (failed with the settle removed).
+  - LOW (B): recovery runs at the problem's next pose, not at boot. No reader between a boot and that
+    pose needs the commit row (the goal-store reconcile needs only spend coverage). Stated in the
+    method's docstring.
+  - Concurrency (A), parts (a) and (b) BUILT: a concurrent discard's trial row carries
+    `concurrent: true`; `Grower._concurrent(pid)` counts them over the problem's lifetime; on a held pose
+    every terminal state row (`UNSOLVED`, `CONTRADICTORY`, the a_max terminal) and the blocked /
+    source-exhausted rows carry `concurrent_discards`; a paused row whose budget ran out
+    (spend + batch > budget) with any concurrent discard carries reason
+    `budget spent under concurrency` (state stays UNSOLVED: a new state name would touch every
+    reader of the fold). The SOLVED decision is an attempt row and carries no count. Red: parametrized
+    concurrent vs plain refusal on a one-batch budget. Part (c), whether a concurrent discard is
+    charged at all, is owed (BATTERY-OWED-PR23.md).
+  - A's condition (06:18Z): the ledger fold carries the state row's `reason` (`ProblemRecord.reason`)
+    and `ProblemRecord.outcome` reports UNSOLVED_UNDER_CONCURRENCY apart from UNSOLVED; the N2 criteria
+    gain a dated condition that its tallies read `outcome`. No src reader tallies ledger states today
+    (searched instruments/ and growth/); the arm-side campaign states are not ledger rows.
+  - Report-only `max_abs_out` (A+B 06:38Z): {unit id: largest |out|} of the segment going in, on every
+    `taught_commit` row (as the row's own field, NOT in the close body: the door pins the close body's
+    fields, and `_recover_commit_rows` strips it before comparing; a recovered row carries none, since the
+    state at the close is not kept) and on every `taught_solve_snapshot` row. Gates nothing. Reds:
+    `test_commit_and_snapshot_rows_report_the_largest_grown_out_weight_per_unit` (fixture outs do not learn,
+    out_eligible is empty, so the values are 0.0; keys and equality to the actor are checked) and
+    `test_max_abs_out_is_the_largest_magnitude_per_unit` (planted segment).
+

@@ -548,3 +548,69 @@ Reds added to R-RETIRE-FROZEN's set:
 - **R-RETIRE-LOSS-FOUND:** a snapshot-right item already wrong live gives a refusal with the
   loss-found field.
 - **R-RETIRE-NO-BASELINE:** a solved actor with no snapshot refuses, on a flag-off home too.
+
+## Byte pins moved by a ruling (dated 2026-12-06): ruling H (A+B 2026-12-06 02:35Z; merged into PR 23 at b79cb56f)
+
+- Cause: the identity trace's read is now a cold judged read (read_v 2). It leaves the port (clock,
+  pending, pre, post, last_event_id) and the actor clock as it found them. Every answer in the trace is
+  unchanged; only those read-step values moved, carried into the later steps.
+- `GOLDEN` (tests/test_multi_problem_port.py, also used by test_multi_problem_port_2b.py):
+  5ed887d42c952f29429aca2dc1340e1b40ae6003d905520624a74c558f5a6809 (kept as `GOLDEN_PRE_H`) ->
+  0aa08f9436c4bfdc2ef8895f7f037ee58d42a85eef1242a5b62fce238f38c2e9.
+- `GOLDEN_AT_FIXTURE_DENSITY`:
+  30ebdfec041cde8d71e58c29b7e0fd64501ebadd91ac2252d5ceb9672f4969f0 (kept as
+  `GOLDEN_AT_FIXTURE_DENSITY_PRE_H`) ->
+  e37c29f35ada16316b7dcacc39d071af42915be6308fc61a4d5b306645c5dfb2.
+- Put-back red: `test_the_golden_moved_only_by_ruling_h`. With the pre-H read restored, the trace hashes
+  to `GOLDEN_PRE_H`. `test_the_golden_moved_only_by_the_density_adoption` also reproduces
+  `GOLDEN_AT_FIXTURE_DENSITY_PRE_H` under the pre-H read.
+- Re-pinned at 2f14d64e. A and B confirmed b79cb56f without knowing these three pins had gone red: my H
+  merge report wrongly listed them as failing before the merge too (see BATTERY-OWED-PR23.md). They then
+  confirmed the re-pin and the put-back red as the proof (relay 05:06Z).
+- Cloud values: re-check on Luan's machine (owed).
+
+## Pin rule (dated 2026-12-06; A+B adopted 05:34Z, cross-platform reading signed 05:36Z)
+
+- Cloud vs Luan's Windows machine on the port fixture trace (cloud 2bd0b9d1 = 2f14d64e in src and in
+  every test `_trace` uses; Windows 2f14d64e, native 918dabe93a8c): no structural and no discrete leaf
+  differs. 20 float leaves differ in the last bit (max relative 1.5e-16), all one decayed eligibility
+  entry (input 156; 10 neurons and the `_last` mirror, from teach1). Files:
+  /mnt/project-files/g3/port-trace-cloud-2bd0b9d1.json and /mnt/project-files/port-trace-windows-2f14d64e-off.json.
+  Limit: one fixture trace; the discrete check stays per result.
+- Byte pins are keyed by platform (`tests/trace_compare.py: platform_key()` = OS + native sha256 prefix +
+  BLAS). Luan's machine is the authority; an unknown key fails. They are a per-platform regression
+  tripwire only. The cloud key is recorded; the Windows key is added when the steps 6-8 owner records it
+  with its full env on the machine.
+- The identity claims are RELATIVE reds on one machine (no pin):
+  - `test_relative_ruling_h_moved_only_the_named_leaves`: trace vs pre-H put-back trace differs only in
+    `H_MOVES` (read and admit steps: actor clock, port clock, last_event_id, pending, pre, post; teach3:
+    the clocks, pending, pre, post, eligibility[6..7] and weights[6..7] at float rounding). Why teach3's
+    eligibility moves: the pre-H read was warm and left its spike-time records (port pre: rows 2-3 last
+    pre spike 770 instead of 513; output post times; 6 pending arrivals instead of 4). teach3's R-STDP
+    pairs its spikes with those records, each term decayed over the ~257-step gap, so rows 6-7 gain a
+    ~4e-15 term and the reward step deposits it into weights 6-7. The cold read clears pre, post and
+    pending, so the pairing is absent.
+  - `test_every_moved_value_follows_the_density_law` (already relative): only the 56 birth-row x/y
+    values move, each by the density law.
+  - `test_flag_on_one_problem_is_byte_identical` now asserts flag-on trace == flag-off trace on this
+    machine (passes on Windows too, byte-identical, steps 6-8 owner 05:34Z), then the keyed pin.
+- Cross-platform compare: `python tests/trace_compare.py A.json B.json`. Structure and every discrete
+  leaf (anything not a Python float) must be exactly equal; floats at relative 1e-9. A discrete
+  difference is a finding to explain, never absorbed by the tolerance. Reds: tests/test_trace_compare.py.
+- (A) Every recorded result carries its platform key. The G10 runs, the why-looks and the arm-path look
+  were all computed on the cloud key. If a discrete check finds a difference, cloud results do not
+  transfer to the live brain automatically.
+- (B) "Replay equals live" is shown only on one platform. A cross-machine replay of a real lake is
+  unproven until the discrete check passes on it.
+- Owed before the one fork merge (union, A+B 05:36Z): the relative H and density reds and the relative
+  2b red green on Luan's machine; the Windows keyed values recorded with the full env key; the fork's own
+  new reds (door half and grower half) passing on Luan's machine too.
+- Fold (A+B 05:40Z on c3e9f217): the relative H red names the exact rows (eligibility and weights rows
+  6 and 7, teach3 only; every other weight and eligibility leaf bit-equal), an ABSOLUTE bound
+  |d| <= 1e-13 (measured in the cloud: eligibility 4.1e-15, weights 2.5e-16; Windows to be read by the
+  machine run), a weight moves only where its eligibility moved, and the trace ends at teach3 (asserted:
+  nothing carries forward). Checked sensitive: with the bound at 1e-17 the red fails.
+- DATED CORRECTION of "Byte pins moved by a ruling" above (A+B 05:40Z; the confirm wording was too
+  strong): "only the read step's values moved" holds for the read step. H ALSO changes later teaching
+  outcomes, by removing the spike records a pre-H judged read left behind; on the port fixture this
+  moves weights 6-7 at teach3 by about 2.5e-16 (eligibility 6-7 by about 4e-15) and no answer.
