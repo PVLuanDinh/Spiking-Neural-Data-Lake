@@ -21,11 +21,15 @@ import pytest
 from snn_data_lake.growth.grown_code import GrownUnit, admit_rows
 from snn_data_lake.growth.growth_loop import BudgetValues, Ledger, make_admission
 from snn_data_lake.growth.growth_loop import GrowthLoop as _GrowthLoop
+from snn_data_lake.growth.placement import DENSITY_FIXTURE_PER_MM2
 
 VALUES = BudgetValues(first=52, beta=1.5, k_max=3)
 # FIXTURE site/centre/density/seed (tests/test_growth_loop.py's G7 fixture values)
 ADMISSION = make_admission(
-    site=(0.5 / 14, 1.5 / 4), centre_um=(0.0, 0.0), density_per_mm2=2.7e4, seed=9000
+    site=(0.5 / 14, 1.5 / 4),
+    centre_um=(0.0, 0.0),
+    density_per_mm2=DENSITY_FIXTURE_PER_MM2,
+    seed=9000,
 )
 
 

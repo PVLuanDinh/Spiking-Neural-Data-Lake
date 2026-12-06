@@ -967,6 +967,10 @@ Symbols below belong to src/snn_data_lake at fbb1f38e unless a historical tree i
   The surviving generic loop and public admission APIs do not supply the registered deciding experiment.
 - **2.2 problems.** `taught_problems.Problem`, `read_split`, `solved` and `solves_stably` survive unchanged.
   `CanonicalGrowthAdapter.__init__` accepts only the exact registered ii.xor/ii.twin objects and canonical stack.
+  **Dated pre-data line 2026-12-05 (reviewers A+B; record canonical-adapter-problems-1205.md):** the adapter's
+  closed identity list is now ii.xor, ii.twin and c1d (`growth_loop.CANONICAL_PROBLEMS`). c1d entered on its C16
+  pass; every other check of the constructor is unchanged; no budget value, seed or frozen number moves; no
+  problem is named for any campaign by this line. Acceptance is not solvability (C16 ran with the stack off).
   C1-d primary and i.S0C1 secondary campaign coverage is ABSENT; ii.xor is not promoted to primary. C1-d remains
   REPRESENTABLE, NOT SHOWN LEARNABLE in the G2 record; its learned positive and C16 are prerequisites, not results.
 - **2.2/2.9 C11 retention.** `CanonicalGrowthAdapter.read_retention` reads old-task selection sets with snapshot/
@@ -994,6 +998,9 @@ Symbols below belong to src/snn_data_lake at fbb1f38e unless a historical tree i
   The canonical adapter instead passes `history_texts=None, units=()` and reports canonical-frozen-code-only;
   the helper's grown-code separator is unbound and no-witness cases may remain UNRESOLVED. Full current-code,
   history and actual return-aware diagnosis is owed. Frozen-only diagnosis cannot replace that gate.
+  **Pointer, dated 2026-12-06 (gate 10, A+B):** this adapter diagnoses `brain._ixn` (the chat learner) while the
+  posed path teaches the actor's own Part D learner; see gate10-certificate-chat-learner-FINDING-1206.md. This
+  record carries NO certificate outcome from that path (its C2 reads are on instrument learners).
 - **2.5 lifecycle/source.** `candidate_lifecycle` draw/score/select/prune, `NGSNN.fit`/`prune_unearned`, and
   `NeurogenesisSelfImprove._refit`/`growth_fingerprint` are byte-identical across the compared trees; retained
   equivalence tests are substantive tests, not a new execution. Preserve the 1e12 tie during this refactor.
@@ -1257,3 +1264,429 @@ Configuration versioning, Dale and the rebuilt isolation guards retain their con
   size. Neither is a cap. The refusal at growth/feed_readout.py:89-90 is REMOVED at 19bc62b2 with its three pinning tests re-pointed in
   that commit. Still OWED: the fed-unit-joins-the-reservoir build (design options A-E in lanes/engine-1024/g3-grow-row/REPORT.md, under
   the owner's research-and-debate order) and a second hard N = 256 in reservoir/recurrent_pool.py _encoder_shaped (:185-189).
+
+## DATED PRE-DATA AMENDMENT 2026-12-05 (six arm-runner values the registration left open; owner-ruled; no G3 data read)
+
+- **Owner ruling, verbatim** (Luan, project chat, 2026-12-05 01:19Z, answering the coordinator's list whose G3 item read "the six
+  open G3 values, all as recommended?"): "I approve all as recommended". The options and recommendations he ruled on are
+  `G3-OPEN-VALUES-1205.md` (project files, 2026-12-05). Nothing above is edited. V1 and V3-V6 fill values the text above
+  leaves unstated; V2 SUPERSEDES 2.8's "up to the moment the targeted arm reached that size" by the owner's ruling. No G3 seed has run; the only learner reads behind this amendment are build fixtures on exposed dev seed 9000
+  (draft PR 23). Owed: confirmation by reviewers A and B before any seed of a registered family runs.
+- **V1. RANDOM GROWTH's and PRESIZED FROZEN's source (2.8 "the lifecycle's incumbent random source").** The lifecycle's draws
+  are NGSNN units, not grown-segment units, so the clause has no grown-unit reading. Registered: G2/G4's random-unit rule
+  (`instruments/delayed_cue.decoy_units`) expressed as a grown unit. Each unit's 52 input weights are N(0, 1), drawn from
+  the unit's own stream (V7). Its window is 12 steps and its tau is the learner's. Its threshold is the median, over the taught items' frozen codes,
+  of the unit's peak drive within its window, so it fires on about half the items. It is untrained, unselected and label-free.
+  PRESIZED FROZEN is that same draw at the grid size.
+- **V2. PRESIZED exposure (2.8 "up to the moment the targeted arm reached that size").** "Reached" is read as "through the end
+  of the targeted arm's attempt(s) at that size". A presized network of grid size m is taught every epoch the targeted arm
+  taught while its segment held <= m units, in the same order (the one teaching stream of seed s). A grid size above the
+  targeted arm's last size gets the targeted arm's WHOLE recorded sequence and nothing more (2.8's "m x E is not used" stands).
+  Each presized network carries its units in the growth arm's batch layout (whole batches of 8 E + 1 I). It reads validation at each epoch end, learning OFF. It SOLVES at m when those reads hold a STABLE = 10 run, and its future
+  read follows once. R(presized, s) is the smallest grid size that solves and future-solves, else the failure penalty.
+- **V3. Candidate selection (2.5 "SELECT on validation presentations").** Each batch slot draws K = 4 trace-trained candidates
+  (consecutive unit_ids, each on its own stream, V7). It keeps the one with the largest
+  `candidate_lifecycle.contribution(feature, residual)` (Eq. 6, the lifecycle's one scorer). Here feature = the candidate's
+  segment PSP on the validation presentations' probe codes, and residual = y one-hot minus p (D4's softmax of the CURRENT drives,
+  frozen + grown) on the same presentations. Ties go to the lowest unit_id. The losing candidates are never admitted and never
+  journaled. Evaluations are reported as K x items x training epochs plus K x validation presentations per slot, losing
+  candidates counted, for both arms. PRESIZED SELECTED picks the same way: the best of each group of K = 4 per slot, in the
+  same batch layout, each candidate trained 20 epochs against the BARE learner's residual (no grown units), all chosen at
+  once before its first epoch; at size m it spends the targeted arm's per-unit evaluations for m units. A global top m of
+  4m candidates (a stronger search) is not used.
+- **V4. Column coupling (Q-COL).** gamma = 0 for every arm read under this amendment: a batch is 8 E + 1 I uncoupled (BATCH9,
+  `column_latencies` at gamma 0 equals `latency`). T1's coupled COL stays NOT RUN until Q-COL is answered (2.10 unchanged).
+- **V5. Grown read time and candidate-training values.** t_post_g = 13.0, one step after the 12-step window (the learner's own
+  read sits one step after its last input rank). Candidate training adopts the G9 source's values unchanged
+  (`CanonicalGrowthAdapter.grown_source`): initial weight 0.1 per synapse, threshold 1.0, window 12, tau 8.0 (the learner's),
+  eta 0.05, 20 epochs. G3 and G9 share one set (P2).
+- **V6. INCUMBENT's teaching.** On each seed, INCUMBENT is taught as many epochs as the targeted arm actually taught on that
+  seed. It runs as consecutive attempts of up to E = 400 epochs with the stable-10 early end, stopping at its first solve. It
+  runs after the targeted arm on the same seed. It may exceed A_max = 3 attempts: A_max caps the gated loop's no-growth
+  attempts under a budget (2.6 D3), not the incumbent's matched teaching.
+- **V7. Unit streams (r2, reviewers A and B).** Every grown or presized unit's randomness (V1's weights, a candidate's
+  feedback vector B) is drawn from `random.Random("g3:<role>:<seed>:<unit_id>")`, role in {candidate, random}. A string
+  key shares no integer with any registered seed family, and no two units of different seeds or roles share a stream
+  (constructed red: the 8 confirmatory seeds x 2 roles x 400 ids give distinct keys and distinct first draws). Supersedes
+  the block-relative integer rule of the r1 text, which made consecutive seeds near-copies shifted by one unit.
+- **Revision r2 (same day, before any confirmation).** Reviewers A and B challenged r1: V2's "+400 epochs per grid step
+  above the last size" restored the m x E rule 2.8 retired, and r1's per-unit seed rule correlated paired seeds. r2 drops the
+  +400, adds V7, pins PRESIZED SELECTED's search and states INCUMBENT's attempt count. r1 is commit a3d8e085.
+- **Disclosed limits.** V3's scorer is this amendment's reading of the owner's "keep the ones that help the validation set
+  most". Candidates have no output
+  synapses before admission, so "help" is read as Eq. 6 residual reduction, not as a change in reads. Reviewers may refute
+  either before any registered seed. No G3 result counts before G2's stack repair (#2135): on dev seed 9000 the canonical
+  learner with its plasticity stack does not solve the separable twin within E.
+
+## DATED PRE-DATA AMENDMENT 2026-12-05 (b) (the confirmatory block and its reserve move off 9100-9115; no G3 data read)
+
+**Why (reviewers A and B, reviewer-level, pre-data).** The F32 posed-fork probe (`research/f32_carried_vs_reset_probe.py`
+on `claude/f32-posed-fork-1205` at 29115874, PR 30; `SEEDS = range(9100, 9106)`, checked at that head) ran on brain
+seeds 9100-9105, inside G3's confirmatory block 9100-9107 ("read once", section 2.12). It consumed
+`make_reservoir(seed)` at those seeds, the five Part D cells' teach and future episodes, and RSTDP_D held-out accuracy
+on reset and carried forks; it built no Brain, lake, G3 arm or grown unit and read no R(arm, s). The keep-state against
+reset rule was chosen on those pools, so the block is contaminated for a confirmatory read: disclosure is not enough
+and the block moves. No G3 seed has run.
+
+**1. The new blocks (same form as G5 AMD-4).**
+
+| set | seeds | use |
+|---|---|---|
+| Confirmatory, read once | **9400-9407** (S = 8) | the primary family and C8-C11, everything section 2.12 gave 9100-9107 |
+| Reserve | **9408-9415** | everything section 2.12 gave 9108-9115 |
+
+- **Rule (written before the grep):** G3's families sit at the hundreds of its own block 9000-9999 (9100, 9200,
+  9300); the moved family takes the next hundred no line of section 2.12 or of any amendment allocates, 9400, the
+  block first and its reserve directly after, as every family here. Inside the brain factory's [0, 999,999].
+- **Grep, 2026-12-05,** tracked files of src/, tests/, specs/, tools/, docs/ (git grep, digit-bounded): positive
+  control `\b4242\b` found in 31 files; `\b94(0[0-9]|1[0-5])\b` hits only decimals and floats (e1b-rpe-harm.md
+  0.9405, og1-organoid-stream.md 599.9404, trainer-retirement.md .9411, tools/g4_t3_campaign.json 9402.55 /
+  9409.00, tools/t078_attention_schema.json 2.9406). None is a seed.
+- **Owed, not doable from the cloud:** the canonical board SEEDS.md is not in the repo. Someone with the board greps
+  it for 9400-9415 and claims the block there before any run. In code `G3_BOARD_CLAIM` is None until that claim is
+  recorded (file, line, time, sha256), and while it is None `preflight` refuses every seed of 9400-9415. If the board
+  shows any of these seeds used, this amendment is void and a new block is drafted by the same rule (9500).
+
+**2. PRESIZED pairing (D-G7-8, line 726).** PRESIZED runs on the confirmatory block wherever it is: its primary-family
+run moves from 9100-9107 to 9400-9407 with the block; "PRESIZED also on 9300-9307" (paired with T1) is unchanged.
+
+**3. The old seeds.**
+- **9100-9105: EXPOSED to F32's probe** (2026-12-05, 29115874). Never confirmatory and never reserve for any row;
+  `preflight` refuses them by name.
+- **9106-9107 and the old reserve 9108-9115 (builder's proposal, for reviewer A's point 3):** not run by anyone, but
+  WITHDRAWN from confirmatory and reserve use for every row. A reserve is a whole-seed replacement inside one
+  family; one drawn from the block the fork rule was tuned beside would mix a clean seed into a moved family and
+  reopen the question this amendment closes. They are refused by `preflight` and stay unrun; a later dated
+  amendment may enter them as exposed dev seeds, never as confirmatory or reserve.
+
+**4. Nothing else in G3 changes.** Dev 9000-9099, feed 9200-9207 / 9208-9215, T1 + Astra 9300-9307 / 9308-9315,
+fixtures 9900-9999, S = 8, every statistic, arm and rule stand as registered.
+
+**F32's planned rerun on 9060-9070.** Those eleven seeds are inside G3's dev block 9000-9099, already EXPOSED. G3's
+fixed dev uses are 9000-9015 (C9 feasibility, F_bound) and 9040-9047 (the T1 power pilot); 9060-9070 hold no fixed
+G3 use. They are free for the F32 rerun under G3's ledger, entered here as "exposed, also read by F32"; G3 reads
+them only as exposed dev seeds, as before. F32's own board claim for them is F32's to record.
+
+**Board claim recorded (2026-12-05 08:57Z, on the owner's machine; reviewers A and B CONFIRMED this amendment at
+b8cba052, pre-data, reviewer-level).** `memory/archive/sndl-board-live/SEEDS.md`, file sha256
+5aab931167f1e87c10078a97b9604af8246bf5e59fdb4f4d95ff2803a6ce94b8 (50 lines). Line 47: 9400-9407 confirmatory,
+9408-9415 reserve, G3 (T111), CLAIMED; board grep 9400-9415 clean, positive control 11510 found. Line 48: 9100-9105
+EXPOSED (F32 probe). Line 49: 9106-9115 WITHDRAWN. Line 50: 9060-9070 F32 rerun dev seeds RECORDED. Entered in
+`G3_BOARD_CLAIM`; a confirmatory read still needs the lead's written go.
+
+
+
+## DATED ADDENDUM 2026-12-05 (c) (C16 read on 9900-9907; reviewers A and B; no confirmatory seed read)
+
+- **C16 result** (record `g3-c16-port-control-1205.md`): C1-d PASS, (i) S0C1 PASS, (ii) REFUSED: the (ii)
+  witness (mixed-sign weights) cannot be expressed as a first-crossing grown unit, so the port has no positive
+  control on (ii).
+- **(ii) is UNREAD in G3**, neither a pass nor a null, until a witness a first-crossing unit can express is
+  registered (a G2 contract change with its own amendment). G3 confirms on C1-d (primary) and S0C1 only.
+- **Decoys.** Row C16 calls `decoy_units` "norm-matched"; as built the function applies no norm rule. The
+  decoys stay a reported comparator, never a red. On C1-d no decoy could be embedded, so the specificity
+  evidence there is the provably incapable arm alone.
+- **The verdict is bound** to the canonical incumbent with the plasticity stack off; C16 is re-run on the
+  repaired stack before any confirmatory seed. The reds are also read at the confirmatory horizon (9,200 epochs).
+
+
+## DATED PRE-DATA AMENDMENT 2026-12-05 (d): the binding law for posed-path projections (DRAFT for reviewers C and D)
+
+Status: DRAFT text, pre-data (no confirmatory seed of G3, G9 or the join contrast has run). Decided by reviewers C
+and D over three debate rounds (coordinator relay 2026-12-05 09:32Z); written here ONCE, to be cited by the G9
+re-cut and the join contrast (PR 31), never restated there. Not in force until C and D confirm this wording.
+Nothing is built by this amendment.
+
+**Scope.** `config["projections"][unit_id]` on the posed path (`growth_loop.CanonicalGrowthAdapter`): the two
+members every admitted unit binds, "feed" (unit -> reservoir) and "return" (reservoir first spikes -> the unit's
+label attachments).
+
+**(d1) "feed": sparse, by the pool's join law, fixed at admission.** (r2: reviewers C and D's fixes folded.)
+- Law name: `feed.join-v1`. The coin is per sign-matched ENTRY, as `recurrent_pool.draw_join` does it: for each
+  pool entry (row i, slot c), rows then slots in order, whose weight sign equals the unit's Dale sign
+  (exactly `np.sign(w) == sign`; the source unit's own sign is not consulted; a zero-weight entry never
+  matches), a coin with probability 2/(N+1) (`_retarget_p`, N the pool size at admission) decides whether the
+  unit feeds row i. Two hits on one row ADD.
+- Weight of a kept entry: |uniform(0, w)| x the unit's sign, DIVIDED by the pool's input gain g, where g is the
+  pool's `config["g"]` (stored as `self.g`; the gain the relay cites at recurrent_pool.py:712 / :1314 on the
+  join branch) and w the pool's weight bound. One feed entry at full PSP therefore delivers one joined-unit
+  synaptic event.
+- Stream: keyed by (seed, unit_id, row, slot); no two keys share a stream, and a column never depends on the
+  order units were admitted in.
+- Journal: the admit event carries the SPARSE COLUMN ITSELF (the kept (target, weight) pairs, about k of them)
+  with the law name, the key, the column's digest, and the pool size and parameter fingerprint it was drawn
+  on; never the dense matrix, and never a digest alone. (A
+  re-derivation after a leave would read different weight signs, because `apply_leave` zeroes the left unit's
+  row, and would refuse a healthy unit.) The column is FIXED AT ADMISSION: a pool unit that joins later gets a
+  zero entry. (As built the adapter strict-zips the supplied column to pool size and journals the whole matrix;
+  that changes with the build.)
+- Out-degree pin: the expected number of KEPT ENTRIES is computed BEFORE any seed, from the pool's MEASURED
+  sign-matched share (not an assumed half), and printed beside the pin; it must be at least k/2 and not under 4
+  (k the pool's in-degree). Per entry it is k x N/(N+1) x 2 x the matched share. For the brain's reservoir
+  (`make_reservoir`, PD_POOL_CONFIG: N 256, k 8, w 0.25, g 4) the measured expectation is about 8 per sign
+  against the pin max(k/2, 4) = 4; otherwise the law is REFUSED for that pool configuration and the named
+  fallback applies.
+- Zero-target units: a unit whose draw keeps no entry is counted, never redrawn, and is VOID as a fed unit; a
+  seed whose fed unit drew zero targets is dropped from EVERY paired feed comparison (all arms of the pair,
+  not only the fed arm) and counted.
+- Disclosed residuals (the feed is not a join): (i) a feed ADDS drive where a join re-points an existing
+  entry; (ii) a feed is a graded value held over the percept's ticks where a joined unit sends spikes.
+- Named fallback (only under the out-degree refusal, declared before any seed): a dense drive-unit column,
+  norm-matched to the encoder's live input columns. Scale trigger: the dense law REOPENS if the join is dropped
+  or reads NOT MET, if a fed unit's column outlives one sleep without joining or retiring, or if the pool
+  exceeds 2,048 units (above that the dense column is refused). The pool size it was declared at is recorded.
+  The fallback's reference norm is read ONCE, at admission, and recorded (as the join contrast's A2 says).
+
+**(d2) "return": rows start at zero.** Red: within 10 rewarded episodes (the plan's stable-10 window; the
+mechanical minimum is 2) at least one return weight leaves zero, where "leaves zero" means above 1 % of the
+fallback value. Precondition: the target crosses threshold on at least one of the 10; if it never crosses,
+the result is "targets silent" and G5 D2 is NOT READ. Fallback: the port's own single-step size (the learning
+rate times a_plus of the rule the port is built with), carrying the source's sign, under the port's
+registered bound.
+
+**(d3) Consequences for G3's feed family (2.10 "Feed", C15).**
+- Under (d1) the "norm-matched random feed" arm (`grown_feed.random_feed`) draws from the same distribution as
+  the treatment. It is therefore NO LONGER A DECIDING ARM: it stays as a REPORT-ONLY invariance read (two draws
+  of one law should not differ; a difference is a finding about the instrument).
+- The control that decides whether the feed matters is ZERO FEED: the same admitted units with an all-zero feed
+  column, everything else equal. "Red: fed does not beat direct and random feed" (2.10) is re-read as: fed must
+  beat direct and ZERO feed (U, paired, same statistic and bar).
+- C15 ("the feed is wired": the random-feed arm must differ from the fed arm on the pool's carriers) is re-read
+  as: the zero-feed arm must differ from the fed arm on the pool's carriers; the random-feed carrier difference
+  is reported only.
+- No-dormancy call (G3's): `random_feed` is KEPT, because the report-only read consumes it; if that read is
+  dropped at the feed runner's build, the function is deleted with it.
+
+**r2 (2026-12-05 09:37Z relay): reviewers C and D confirmed (d) in substance at 76773f5a with the fixes and the
+four values now folded into (d1) and (d2) above; (d3) is as signed. Awaiting their final confirm of this text.**
+
+**Dated line 2026-12-05 (reviewers C and D, three rounds, signed 11:33Z; pre-data): the join is HELD BACK.**
+The join stays unwired on the live path until a multi-turn contrast exists, so feed columns are LONG-LIVED.
+The sparse law stays primary. While the join is held back the dense fallback is NOT available: a pool that
+fails the out-degree pin REFUSES. Two costs are now owed as measurements: the per-tick feed cost as units
+accumulate, and the admission journal writing the feed record per event. Nothing running at 256 units
+changes.
+
+## DATED AMENDMENT 2026-12-05 (e): one named second seed block (against 2.12; reviewers A and B)
+
+2.12 keeps every stream the loop hands out inside G3's block 9000-9999. One named second block is added and
+nothing else is widened: **772000-772063, the join contrast's DECIDING block** (PR 31), board claim SEEDS.md
+line 56, claimed 2026-12-05 09:20Z, file sha256 after the claim
+209eb45596253df0ae4a2824b353fcef82c5b4ab79466a6064faf38e9d4baecd (56 lines), entered as
+`growth_loop.JOIN_BOARD_CLAIM`. One shared constant `growth_loop.JOIN_CONTRAST_BLOCK` is read by all four
+guard sites (`make_admission`, `CanonicalGrowthAdapter`, its `grown_source`, `grown_feed.random_feed`) through
+`seed_block(allowed_block)`, which refuses every block but G3's and this one. The block is accepted only when
+the join contrast's own caller passes it as `allowed_block`; every default is G3's block, so G3's own arms
+still refuse 772000-772063 (red: `tests/test_join_contrast_seed_block.py`). G3 reads no seed of that block.
+Disclosed limit, NOT changed here: `grown_source` seeds candidate c at (run seed + c) and refuses a seed that
+leaves the block, so in a 64-seed block a run at seed s can draw at most 772064 - s candidates (one at
+772063) and neighbouring run seeds share candidate streams; the join contrast must not draw candidates through
+`grown_source` on this block until that keying is replaced (the per-unit string key G3's runners use).
+**LAPSED 2026-12-05 (dated line):** PR 23 merged the landing branch (PR 18 at 469c7678, carrying R-KEY-UNIQUE
+9416996a). `grown_source` now keys each candidate by the string stream
+"g9:candidate:<seed>:<problem>:<ordinal>", so no draw is an integer seed, the block check inside
+`grown_source` is gone (the run seed is checked once, at the adapter's construction, against
+`seed_block(allowed_block)`), and neighbouring run seeds share no stream (red:
+`test_neighbouring_run_seeds_in_the_join_block_share_no_candidate_stream`). The guard sites reading the shared
+constant are therefore three plus the adapter's constructor. This also closes "fix G9 grown_source keying
+before any G9 seed".
+
+## DATED ADDENDUM 2026-12-05 (f): rulings on C16 fold 1, C10 and C9 (reviewers A and B; pre-data)
+
+- **Terminal UNRESOLVED after an admission** is the frozen attempt cap (A_MAX = 3) stopping the run, not the
+  certificate. It is reported as "attempt cap reached, separability not readable", enters every endpoint as
+  UNSOLVED and CENSORED (the failure rule of a spent budget), and is never read as a certificate verdict.
+  Context: in C16 the learner solved in 17 to 73 epochs against 400 per attempt. No loop change.
+- **LEARNING_RULE_DEFICIT is not readable for grown segments** until a grown-segment separator reader exists
+  (owed row). A MET on a grown arm does not need it. A null does: without that reading a G3 null on a grown
+  arm reads INCONCLUSIVE AS TO CAUSE, so the reader is owed before any such null gets a disposition (not
+  before the runs).
+- **C10.** Plain permutation of the taught labels (a derangement on two labels is a label flip and fully
+  informative); each draw's agreement with the true labels is reported. Exposure is unmatched with the early
+  end, as the frozen row reads; epochs per arm are reported and any seed where the shuffled arm trained less is
+  flagged. A seed whose true arm admitted nothing is REFUSED; the comparison is over PAIRS (seeds where growth
+  happened) and says so; a minimum number of pairs is fixed by the sizing pilot's dated note before any
+  confirmatory read, below which C10 reads INCONCLUSIVE; replacement seeds only under a rule written
+  beforehand. A sizing pilot on dev seeds comes first.
+- **C9.** The silencing reads are EXTRA future reads after the judged one: learning off, nothing taught,
+  feeding nothing back into any arm, score or selection. No matched control reads UNCONTROLLED, never PASS.
+- **C11** is not built (gated by G2's open items).
+
+## DATED PRE-DATA ADDENDUM 2026-12-05 (g): unhelpful admitted units and the reading of a null (reviewer B; no G3 seed read)
+
+- **Observation (not G3 data).** G4 Part D's dilution sweep (PR 36 at d306a471; bare learner, plasticity stack
+  off, fixture/dev seeds, the two C16 witness units plus D random decoys read through the same port): solved
+  of 8 seeds was 8 at D = 0, 6 at D = 8, 5 at D = 26 and 0 at D = 52. With the present learner, units that do
+  not help can block a solve that the helpful units alone would give.
+- **Rule, fixed before any confirmatory G3 seed.** A G3 NULL (an arm that does not solve, or a contrast that
+  is not met because an arm fails) in an arm that ADMITTED units reads **INCONCLUSIVE AS TO CAUSE**: it cannot
+  separate "the source proposed no useful unit" from "useful units were admitted and diluted by unhelpful
+  ones". It gets no disposition (no deletion, no "growth does not help") on that reading alone. This stands
+  beside addendum (f)'s rule for the unreadable LEARNING_RULE_DEFICIT; either one is enough to withhold a
+  disposition.
+- **What it does not touch.** A MET result is read as registered. An arm that admitted NOTHING is not covered
+  by this line. The registered score, penalties and statistics are unchanged; this line governs only what a
+  null may be said to show.
+- **Owed before a grown-arm null can be given a cause:** a reading that tells the two cases apart (for
+  example C9's per-unit silencing on the failed arm, or an arm that silences units or prunes them BEFORE
+  adoption; removing a unit after adoption is not an option, it conflicts with the growth ledger and
+  never-forget), registered by its own dated amendment before the data.
+- **r2 folds (reviewers A and B, 2026-12-05 10:10Z; (g) CONFIRMED with these).**
+  - *Not a permanent shield (B).* An INCONCLUSIVE reading is NOT MET and counts toward nothing, "engine done"
+    included. The separating reading is an OWED ROW, due 2026-12-31 (the date the arc's other renewed
+    deadlines carry; this thread's pick). After a FIRST grown-arm null read INCONCLUSIVE under this line, no
+    further confirmatory grown-arm seed is spent until that reading is registered.
+  - *Dilution can also make a MET (A).* A comparison arm that admitted more units can fail by dilution. Every
+    contrast therefore reports each arm's admitted-unit count beside it, and where the losing arm admitted
+    more units than the winner the result's sentence says so. Disclosure only; no statistic changes.
+  - *Wording of such a MET (B).* A MET against a comparator that admitted units and failed is worded "better
+    than that arm", never "those units do not help".
+- **Incumbent unchanged.** A selective readout (design note in preparation by the G4 thread) would enter G3
+  only as a NAMED CHALLENGER by its own dated amendment, never as a change to the incumbent learner.
+
+## Amendment (h), 2026-12-05 (dated, PRE-DATA): the rule that sets beta, and the c1d fallback
+
+Confirmed by reviewers A and B (rounds 1 to 3; relays 11:00Z, 11:01Z, 11:06Z). No seed has been read for it;
+`taught_problems.BETA` stays None until the read this rule describes has been taken and has passed.
+
+1. **The rule** is the text of `g3-beta-dev-amendment-DRAFT-1205.md` r3, sections 2 and 4 to 10 and 13, entered
+   here by reference at the commit that adds this amendment (the file is frozen from that commit; a change is a
+   new dated amendment). In one paragraph: configuration = G2's repaired stack, the selection rule after the O1
+   contest, TARGETED, BATCH9, E = 400, first budget 52, read through G3's arm reader; one counts-only
+   feasibility read on 9000-9007 after the repair and the contest; setting half 9000-9007 (not readable below
+   6 of 8; m = median positive first-problem spend; q = the largest i.S0C1 solo spend with unsolved seeds
+   censored at 52, a censored q is not readable; beta = the smallest value of the closed grid
+   {1.0, 1.5, 2.0, 2.5, 3.0} whose effective whole-batch size 9 x floor(beta x m / 9) is >= q; none = not set);
+   check half 9008-9015 on the real carried sequence (PASS iff at least 6 of 8 seeds give a baseline and the
+   second problem solves inside its effective budget on at least three in four of those; a retention break on
+   a check seed is a miss, and any break holds the value until both reviewers have read it; a failed check =
+   not set, no refit on 16). Not set means second growing problems stay refused; never set by hand; no
+   widening after the read. Any change to the stack, the selection rule, the unit arm or E voids the value. (`k_max` is
+   a count of fresh budgets per problem lifetime, not per home; line added on the next touch as B asked.)
+2. **The fallback, by this dated line:** if (ii) is not readable as the first problem (decided only by the
+   counts-only feasibility read), the read is taken once with c1d as the first problem.
+3. **Old spending:** spend rows stand; a problem's budget is fixed at its open row; beta applies only to
+   problems opened after the `taught_values_change` row, whose note carries the value's commit sha.
+4. **Owed before any run:** G2's repair and C16 re-run on it; the O1 contest decided; a retention read
+   (C11 or the minimal learning-off read). Owed before first use on the posed path: a check there with the
+   problems posed there.
+5. **Dated line 2026-12-05 (reviewers A+B, pre-data): the check half is BLOCKED.** G3's arm path holds one
+   problem's grown units per learner (the grown port carries one problem id; a second arm on the same learner
+   drops the first problem's units), so the carried sequence of the check half cannot be run until a
+   learner's grown port can hold more than one problem's units. That port is one design with the `wiring=`
+   hook and is built by the owner of `readout/posed_problem.py`. The rule above is unchanged; BETA stays None.
+6. **Dated note 2026-12-05 (reviewers A+B, 11:26Z, pre-data): a learner may hold several problems' units.**
+   Per-problem segments are bookkeeping only: unit ids are lake-unique, every admitted active unit drives
+   at every read, the problem id never selects units at read time, later problems may reuse earlier units.
+   Until the port holds more than one problem, a new arm REFUSES a learner whose port holds another
+   problem's non-empty segment (built). No beta is set from the setting half alone. Fixture finding
+   (seed 9000, not a reading): teaching c1d on a learner whose frozen code solved i.S0C0 loses all 8 of
+   its taught items through the shared frozen readout (one-grower-t6-fold-1205.md section 18).
+7. **Disclosure 2026-12-05 (asked by reviewer B):** the retention fixture test
+   (`tests/test_one_grower_retention.py`) uses dev seed 9000, a seed of this amendment's setting half. It
+   teaches i.S0C0, poses c1d, draws one batch of nine units with 2 training epochs and teaches 20 epochs;
+   what was seen is i.S0C0's item reads and c1d's CAPACITY diagnosis. No grown size at solve was read (c1d
+   did not solve), so the setting-half quantity is untouched. The mechanism fixture that follows runs on
+   exposed seeds 9100-9105 only (`retention_forgetting_fixture_1205.py`).
+8. **Dated line 2026-12-05 (reviewers A+B, 17:17Z, pre-data): the carried check is NOT WIRED.** The arm
+   runner and the sequence runner do not yet pass `held=` (every problem already solved on that ledger
+   chain, by construction). Until they do, no run of the check half exists that the retention commit binds,
+   and none may be read as one (one-grower-t6-fold-1205.md section 25 point 3).
+
+## Amendment (i), 2026-12-05 (dated, PRE-DATA): the early stop on refused trials (changes the loop's stop rule; no G3 data read)
+
+Signed in form by reviewers A and B (relay 2026-12-05 17:19Z). r2: both confirmed the r1 text at 009a536f
+with the corrections folded here (relay 17:26Z); the code lands on this r2 text. It applies only to a problem posed with held problems (a pose row
+carrying `held`); a run with no held problem is unchanged, row for row.
+
+1. **The rule.** Inside one run, when two trials IN A ROW are refused at the commit for retention (two
+   `taught_trial_refused` rows with reason "retention: ..." and no `taught_commit` row between them), the
+   run ends there. The problem is paused UNSOLVED and stays open; nothing is closed and the home is not
+   VOID. The count starts at zero in every run and goes back to zero at every commit. A trial row written
+   by the crash rule (reason "unfinished trial: ...") is not a retention read and does not count. A
+   refused trial that had no births (an attempt alone whose teaching lost a held item) DOES count.
+2. **"Two" is a chosen value, declared here, with its reason.** One refusal can be one unlucky batch (each
+   batch is a new draw of candidates). Two in a row is the smallest count that is more than one batch.
+   Every further refused trial writes nine permanent birth rows and nine retire rows on the lake and
+   teaches epochs that are then undone, for no kept change, so the stop is set at the smallest count that
+   is not a single draw. The value is NOT fitted: the only reads seen before it was written are dev seed
+   9000 (five of five trials refused, a fixture) and the count-only seeds 9100-9105, and it rests on
+   neither; a larger value would not have changed any of those runs' endings. It does not move after any
+   block is read; a change is a new dated amendment written before the data it would apply to.
+3. **The disposition row.** ONE durable row, kind `taught_blocked`:
+   `{problem_id, disposition: "blocked by retention", refused_trials, budget_unspent}`, written in BOTH
+   cases, so there is one reader: (a) the early stop of line 1; (b) a run that ends paused with its last
+   trial refused for retention without two in a row (a budget that runs out on a refusal).
+   `refused_trials` is the number of retention-refused trials in this run. `budget_unspent` is the drawn
+   budget minus the units spent under it, at the end. `Grower.blocked_by_retention` reads this row and
+   nothing else: a crash-rule trial row followed by a pause is not "blocked by retention".
+4. **The budget.** The budget drawn for the stopped episode counts as one lifetime draw (one of `k_max`).
+   Its unspent part is NOT carried over (the ledger's standing law: no carry-over of an unspent
+   remainder). A later teaching episode of the same problem may draw a fresh budget under the per-problem
+   limit, and its count of refused trials starts at zero. If another problem was solved on the learner in
+   between, that later episode's pose names it too, under the superset rule (one-grower-t6-fold-1205.md
+   section 27: a re-pose may name MORE held problems, recorded as an appended dated row with the added
+   problem's baseline, never fewer). A retry under the same budget stays what it is
+   today: attempts only, no growth.
+5. **Beta's baseline (amendment (h)).** A blocked problem's spend never enters the baseline from which
+   beta is set or checked. Confirmed by A and B: a problem with any `taught_blocked` row is left out of
+   the baseline WHOLE (all its spend, including a later episode that solves it), because its size at solve
+   then includes units paid for under a different stop history; it is reported beside the baseline with
+   its counts. "Problem" here means that problem ON THAT SEED'S LEDGER, not the problem id across seeds.
+   Solo baseline runs hold no problem, so the exclusion can only arise in carried runs.
+   (a) A seed whose baseline problem is left out counts as a MISSING seed under (h)'s "at least 6 of 8"
+   rules; it is never replaced and it is listed. If the problem that sets q is blocked on a setting seed,
+   q is not readable from that seed; the largest spend is NOT taken over the surviving seeds as if that
+   seed did not exist.
+   (b) In (h)'s check half, a blocked second problem is a MISS on that seed ("not solved inside beta
+   times s_B") and stays in the denominator. (h)'s own line still holds: a retention break on a check
+   seed means the value is not entered until both reviewers have read it.
+6. **The same in every cell.** Any plan that reads a block with held problems (the retention fresh-block
+   plan first) runs this stop rule in every cell, control cells included, and reports per cell the number
+   of runs that ended by it.
+7. **What changes in the tests when the code lands (stated before, so it is not a loosened test):** the
+   natural fixture (i.S0C0 solved, c1d grown on the same learner, dev seed 9000) ends after two refused
+   trials and 18 units born and retired, where section 24 pinned five and 45 under the old stop rule; the
+   scripted reds that count five refused trials likewise read two. The reds that pin a commit between
+   refusals (the count going back to zero) and the unchanged no-held run are new.
+
+## Amendment (j), 2026-12-05 (dated, PRE-DATA): the retention fresh block 9600-9615 is registered (nothing run)
+
+The block of the retention fresh-block plan (g3-retention-fresh-block-PLAN-DRAFT-1205.md r2, confirmed by
+reviewers A and B): **read 9600-9607, reserve 9608-9615** (the reserve serves the plan's section 7 sizing
+only, never a retry). Board claim: SEEDS.md line 77, 2026-12-05 17:27Z, board 77 lines, sha256
+4ab6c87ae86b53e76cdc57cc81502310cd02d61b28e87d04c1bd85b2b97e5fd8 (`growth_campaign.RETENTION_BOARD_CLAIM`).
+Entered in `growth_campaign.FAMILIES` as `RETENTION_SEEDS` and `RETENTION_RESERVE_SEEDS`, so `preflight`
+accepts them only as the exact block and only with the written go. No seed of the block has been read;
+the plan's blocking list (G2's repaired stack and the C16 re-run on it, the runner) still stands. This
+does not touch the confirmatory block 9400-9415 or any other family.
+
+**Dated line 2026-12-05 17:39Z: amendment (j) is WITHDRAWN, nothing run.** Reviewer A found that the
+frozen widening prereg (PR 17) uses 9600-9604 for its pilot and 9610-9699 for its campaign. No seed of
+9600-9615 was run or read by G3. The block is taken out of `growth_campaign.FAMILIES` (so `preflight`
+refuses it again as unregistered), board line 77 is being withdrawn by the board thread, and the
+retention fresh-block plan's block is registered by a re-dated (j) when the board names a new one.
+
+## Amendment (j), RE-DATED 2026-12-05 17:43Z (PRE-DATA): the retention fresh block is 9440-9455 (nothing run)
+
+Replaces the withdrawn text above. The block of the retention fresh-block plan
+(g3-retention-fresh-block-PLAN-DRAFT-1205.md r2, confirmed by reviewers A and B): **read 9440-9447,
+reserve 9448-9455** (the reserve serves the plan's section 7 sizing only, never a retry). Board claim:
+SEEDS.md line 80, board 80 lines, sha256
+f4d8cd34c127f222fe8d5977a586ceebba94a1ece65d46f94aa5aa6be8da6535, checked against every origin ref
+(`growth_campaign.RETENTION_BOARD_CLAIM`). Line 77 (9600-9615) is withdrawn, never run. Entered in
+`growth_campaign.FAMILIES` as `RETENTION_SEEDS` and `RETENTION_RESERVE_SEEDS`: `preflight` accepts them
+only as the exact block and only with the written go. The block sits beside the confirmatory block
+9400-9415; the two are distinct families and neither is admitted with a seed of the other (red). No seed
+of the block has been read; the plan's blocking list still stands.
+
+**Named dependency, dated 2026-12-05 (reviewers C and D, relay 19:26Z; logged, nothing changed, nothing
+adopted).** On the T131 readout-encoding contest's fixture pools (PR 46 at aa4640af) all four event-code
+reader arms solve i.S0C1 on 10 of 10 seeds and c1d on 2 to 3, where today's reader (13-line window) solves
+0 of 10 of each, and no shuffled run solves. So part of what was diagnosed as "needs growth / capacity
+deficit" may be the old reader's window. Consequence for this plan: the c1d and i.S0C1 eligibility screen
+for G3 (and for G9) must be RERUN under whichever reader is adopted before any grown-arm contrast is
+read, or growth may be credited for the reader's gain. The contest's regression test was void and is
+being re-cut; no encoding is adopted today. This stands beside the C+D hold line (no confirmatory block
+through the posed learner until the readout encoding row decides) and the C16 re-run on G2's repaired
+stack.

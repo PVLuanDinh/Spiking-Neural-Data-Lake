@@ -1682,7 +1682,7 @@ def load_selfbuild(path=None, decode=None):
 # distinct-from: growth/similarity_sized_growth.py -- routes to a frozen expert, no lake records.
 # distinct-from: substrate/lake_bridge.py -- iter_records yields raw payloads with no tag semantics.
 # All sites read.
-def load_growth(path=None):
+def load_growth(path=None, *, with_position=False):
     """The most recent grown-substrate blob, or None if the lake holds none.
 
     None is the honest answer for a lake written before this record type existed, and the caller
@@ -1697,7 +1697,10 @@ def load_growth(path=None):
     verified link by link: a record whose hashes refuse is SKIPPED and the state holds at the last
     verified link -- the tamper red -- and a verified FULL always resets the chain, so one bad link
     costs at most the deltas up to the next FULL, never the substrate. A chain win also primes the
-    writer's tail cache so the next save is a DELTA rather than a redundant FULL."""
+    writer's tail cache so the next save is a DELTA rather than a redundant FULL.
+
+    `with_position=True` returns (blob, lake record position) -- the 1-based record index the blob
+    came from (None with no blob); one-grower T2 records it on migrated legacy rows."""
     latest_legacy, legacy_pos = None, -1
     state, chain_pos, since_full = None, -1, 0
     pos = 0
@@ -1721,8 +1724,31 @@ def load_growth(path=None):
             "hashes": {name: h for name, (h, _data) in state.items()},
             "since_full": since_full,
         }
-        return _growth_zip(state)
+        blob = _growth_zip(state)
+        return (blob, chain_pos) if with_position else blob
+    if with_position:
+        return latest_legacy, (legacy_pos if latest_legacy is not None else None)
     return latest_legacy
+
+
+def first_goal_row_position(match, path=None):
+    """The 1-based lake record position (load_growth's numbering) of the first _T_GOAL event row for
+    which `match(row)` is true, or None. One-grower T2's legacy migration requires the growth record it
+    migrates to precede the ledger's first row in lake order. A full replay: run only on that path."""
+    import json
+
+    pos = 0
+    for payload in _log(path).replay():
+        pos += 1
+        if payload[:1] != _T_GOAL:
+            continue
+        try:
+            row = json.loads(payload[1:].decode("utf-8"))
+        except Exception:
+            continue
+        if isinstance(row, dict) and match(row):
+            return pos
+    return None
 
 
 def banner(part, lake=True, knowledge=True):

@@ -67,7 +67,7 @@ def _run_arm(arm, seed):
     try:
         if arm == "neuter_place":
             placement.place = lambda n_units, seed=0, region="cortex": (
-                [(0.5, "Layer 2", 1)] * n_units
+                [(0.2, "Layer 2", 1)] * n_units
             )
         if arm == "reverse_tiebreak":
             candidate_lifecycle.select_block = lambda *a, **k: real_select(

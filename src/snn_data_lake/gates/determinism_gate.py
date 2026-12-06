@@ -74,27 +74,60 @@ def _bench_net(seed=11, n=96, edges=768):
     }
 
 
-def _run_kernel(net, threads, frac_bits, ticks=40):
-    """One bench run -> (train_bytes, final_v copy, total_spikes)."""
+#: the mixed arm's length and decay. Its registry is built at the bench's own decay (0.8), so the scaled
+#: ports' scales derive from LIF's rheobase there (A24). A24.4 removed the literal reading's tonic 1.5.
+#: The arm's drive is the bench's OWN pulse (1.5 every 7th tick) on EVERY unit, not on the bench's 8:
+#: those 8 (seed 11) hold no resonate unit (driven kinds lif, alif x2, adex, srm x4), so resonate saw
+#: only recurrent input and never fired (measured 2026-12-05, 800 ticks: per model [115, 10, 1, 0, 247];
+#: every unit pulsed: [3477, 196, 75, 612, 2842]). Justified in writing for the reviewers (A24.4).
+#: Longer than the LIF arm: AdEx (dt 0.1 ms per tick) needs hundreds of ticks to fire.
+MIXED_TICKS = 800
+BENCH_DECAY = 0.8
+
+
+def _mixed_registry():
+    """D4 Phase B R3's mixed arm: every SAFE kernel port, units round-robin over them."""
+    from snn_data_lake.growth.neuron_zoo import OPTIN_KINDS, kernel_models
+
+    return tuple(m for name, m in kernel_models(BENCH_DECAY).items() if name not in OPTIN_KINDS)
+
+
+def _run_kernel(net, threads, frac_bits, ticks=40, mixed=False):
+    """One bench run -> (train_bytes, final state bytes (v and every model field), total_spikes,
+    spikes per registry model). `mixed`: the registry of every SAFE port, round-robin units."""
     import numpy as np
 
     from snn_data_lake.reservoir.kernel_state import KernelState
     from snn_data_lake.reservoir.kernel_tick import KernelTick, Synapses
 
-    state = KernelState([("bench", net["n"])])
+    models = _mixed_registry() if mixed else None
+    extra = []
+    if models:
+        extra.append(("model", "|u1"))
+        for m in models:
+            extra.extend(f for f in m.fields if f not in extra)
+    state = KernelState([("bench", net["n"])], extra_fields=extra)
     state.arrays["thr"][:] = 1.0
+    kinds = np.arange(net["n"]) % len(models) if models else np.zeros(net["n"], dtype=np.int64)
+    if models:
+        state.arrays["model"][:] = kinds
     syn = Synapses(
         net["pre"], net["post"], net["weight"], net["delay"], net["n"], GATE_P, frac_bits
     )
-    kt = KernelTick(state, syn, decay=0.8, v_reset=0.0, refrac_ticks=2, threads=threads)
+    kt = KernelTick(
+        state, syn, decay=BENCH_DECAY, v_reset=0.0, refrac_ticks=2, threads=threads, models=models
+    )
     ext = np.zeros(net["n"], dtype=np.int64)
-    ext[net["drive_ix"]] = int(1.5 * (1 << frac_bits))
+    ext[slice(None) if mixed else net["drive_ix"]] = int(1.5 * (1 << frac_bits))
     total, blobs = 0, []
+    per_model = np.zeros(len(models) if models else 1, dtype=np.int64)
     for t in range(ticks):
         fired = kt.tick(ext if t % 7 == 0 else None)  # periodic re-drive keeps activity alive
         total += len(fired)
+        np.add.at(per_model, kinds[fired], 1)
         blobs.append(fired.tobytes())
-    return b"".join(blobs), state.arrays["v"].copy(), total
+    end = np.concatenate([state.arrays["v"]] + [state.arrays[f] for f, _dt in extra[1:]])
+    return b"".join(blobs), end.astype(np.float64), total, per_model.tolist()
 
 
 def _run_fp64_reference(net, ticks=40):
@@ -132,22 +165,25 @@ def _run_fp64_reference(net, ticks=40):
     return b"".join(blobs)
 
 
-def thread_sweep(frac_bits, threads=THREAD_SWEEP):
+def thread_sweep(frac_bits, threads=THREAD_SWEEP, mixed=False):
     """-> (ok, V_c, V_ermv, detail). Byte-equal trains + zero count variance + zero end-run
-    membrane divergence across the sweep, all against the T=1 arm."""
+    membrane (and model-field) divergence across the sweep, all against the T=1 arm. The mixed arm
+    (D4 Phase B R3) is VOID-as-red unless every registry model fires in the T=1 arm."""
     import numpy as np
 
     net = _bench_net()
-    base_train, base_v, base_count = _run_kernel(net, 1, frac_bits)
+    ticks = MIXED_TICKS if mixed else 40
+    base_train, base_v, base_count, per_model = _run_kernel(net, 1, frac_bits, ticks, mixed=mixed)
     counts, worst_v, all_equal = [base_count], 0.0, True
     for t_count in threads[1:]:
-        train, v_final, count = _run_kernel(net, t_count, frac_bits)
+        train, v_final, count, _pm = _run_kernel(net, t_count, frac_bits, ticks, mixed=mixed)
         counts.append(count)
         worst_v = max(worst_v, float(np.max(np.abs(v_final - base_v))))
         all_equal = all_equal and (train == base_train)
     v_c = float(np.var(np.asarray(counts, dtype=np.float64)))
-    ok = all_equal and v_c == 0.0 and worst_v == 0.0
-    return ok, v_c, worst_v, f"T={threads[0]}..{threads[-1]} at P={GATE_P}, counts={counts[0]}"
+    ok = all_equal and v_c == 0.0 and worst_v == 0.0 and min(per_model) > 0
+    arm = f"mixed {per_model} spikes per model, " if mixed else ""
+    return ok, v_c, worst_v, f"{arm}T={threads[0]}..{threads[-1]} at P={GATE_P}, counts={counts[0]}"
 
 
 def broken_control():
@@ -188,14 +224,14 @@ def measure_frac_bits(candidates=(4, 6, 8, 10, 12, 14, 16, 20, 24)):
     ref = _run_fp64_reference(net)
     sweep = {}
     for bits in candidates:
-        train, _v, _c = _run_kernel(net, 1, bits)
+        train, _v, _c, _pm = _run_kernel(net, 1, bits)
         sweep[bits] = train == ref
     passing = [b for b, ok in sweep.items() if ok]
     if not passing:
         raise AssertionError(f"no candidate matched the FP64 reference: {sweep}")
     red_bits = None
     for bits in (1, 2, 3):
-        train, _v, _c = _run_kernel(net, 1, bits)
+        train, _v, _c, _pm = _run_kernel(net, 1, bits)
         if train != ref:
             red_bits = bits
             break
@@ -242,6 +278,12 @@ def main(argv=None) -> int:
             print("determinism gate: no frac_bits baseline; run --measure on the pinned host")
             return 1
         ok, v_c, v_ermv, detail = thread_sweep(bits)
+        ok_m, v_c_m, v_ermv_m, detail_m = thread_sweep(bits, mixed=True)
+        print(
+            f"determinism gate [{mode[2:]}] mixed-model arm "
+            f"{'BYTE-EQUAL' if ok_m else 'DIVERGED'} ({detail_m}); V_c={v_c_m} V_ermv={v_ermv_m}"
+        )
+        ok = ok and ok_m
         print(
             f"determinism gate [{mode[2:]}] trains {'BYTE-EQUAL' if ok else 'DIVERGED'} "
             f"({detail}); V_c={v_c} V_ermv={v_ermv}; broken control: f32 order arms diverged, "
@@ -257,6 +299,13 @@ def main(argv=None) -> int:
         return 1
     bits = binding_frac_bits(default=16)
     ok, v_c, v_ermv, _detail = thread_sweep(bits, threads=(1, 4))
+    ok_m, v_c_m, v_ermv_m, _detail_m = thread_sweep(bits, threads=(1, 4), mixed=True)
+    if not ok_m:
+        print(
+            f"determinism gate wiring-check FAILED: mixed-model arm ({_detail_m}, V_c={v_c_m}, "
+            f"V_ermv={v_ermv_m})"
+        )
+        return 1
     if not ok:
         print(
             f"determinism gate wiring-check FAILED: T=1 vs T=4 diverged (V_c={v_c}, V_ermv={v_ermv})"
@@ -265,7 +314,7 @@ def main(argv=None) -> int:
     state = "measured" if BASELINE.exists() else "NOT MEASURED (run --measure on the pinned host)"
     print(
         "determinism gate wiring-check OK: f32 order arms diverged / int64 agreed; T=1==T=4 "
-        f"at P={GATE_P}; V_c=0 V_ermv=0; frac_bits baseline {state}"
+        f"at P={GATE_P} (LIF and mixed-model arms); V_c=0 V_ermv=0; frac_bits baseline {state}"
     )
     return 0
 

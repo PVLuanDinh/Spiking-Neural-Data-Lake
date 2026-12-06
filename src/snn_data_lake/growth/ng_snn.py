@@ -47,6 +47,8 @@ stdlib core never imports this.
   PYTHONUTF8=1 PYTHONPATH=src .venv-cu128/Scripts/python -m snn_data_lake.growth.ng_snn
 """
 
+import math
+
 import torch
 
 from snn_data_lake.growth import candidate_lifecycle as _lc
@@ -179,7 +181,7 @@ def episode_boundary(k, buffer_cap):
     REFUSED (ValueError) below the domain: k < 1, or buffer_cap < 9, where the step
     refit_holdout(min(B, buffer_cap)) is 0 at a cap of 2 or less and the grid would never advance.
     P3 DISPOSITION: EXEMPT (owner: decision row D-715; date 2026-11-29),
-    expires 2026-12-13 (decision row D-716), test-reachable only, until r11 section 12 step 5
+    expires 2026-12-31 (decision row D-716; moved from 2026-12-13 by the owner, 2026-12-05), test-reachable only, until r11 section 12 step 5
     (the standing family's opening rule in growth_loop.py) calls it. If that step does not read
     it, it is deleted, not parked."""
     if k < 1:
@@ -262,6 +264,48 @@ def marginal_holdout(y, n_val):
     return [i for i in range(n) if i not in val_set], sorted(val)
 
 
+def _bounded_solve(S, Y, gamma, signs):
+    """T4: the ridge objective of Eq. 12 under per-row Dale bounds, exact per output column (bounded
+    least squares, BVLS, on the augmented system [S; sqrt(diag gamma)] beta_c = [Y_c; 0])."""
+    import numpy as np
+    from scipy.optimize import lsq_linear
+
+    A = np.vstack(
+        [S.detach().cpu().double().numpy(), np.diag(np.sqrt(gamma.detach().cpu().double().numpy()))]
+    )
+    lb = np.array([0.0 if v > 0 else -np.inf for v in signs])
+    ub = np.array([0.0 if v < 0 else np.inf for v in signs])
+    Yn = Y.detach().cpu().double().numpy()
+    zeros = np.zeros(int(S.shape[1]))
+    cols = [
+        lsq_linear(A, np.concatenate([Yn[:, c], zeros]), bounds=(lb, ub), method="bvls").x
+        for c in range(Yn.shape[1])
+    ]
+    beta = np.stack(cols, axis=1) if cols else np.zeros((int(S.shape[1]), 0))
+    return project_to_signs(torch.tensor(beta, dtype=S.dtype, device=S.device), signs)
+
+
+def project_to_signs(beta, signs):
+    """T4: each signed row of beta onto its Dale side (E >= 0, I <= 0; 0 = free). Used after the bounded
+    solve (exact zeros) and at a deposit that moves beta (the online readout's step)."""
+    if signs is None:
+        return beta
+    s = torch.as_tensor(list(signs), dtype=beta.dtype, device=beta.device).reshape(-1, 1)
+    s = s[: int(beta.shape[0])]
+    return torch.where(s > 0, beta.clamp(min=0.0), torch.where(s < 0, beta.clamp(max=0.0), beta))
+
+
+def check_signed_rows(beta, signs):
+    """T4 at adoption and restore: grown_code._check_unit's output rule on every signed row (a value
+    off its Dale side or non-finite is REFUSED, never clipped)."""
+    if not bool(torch.isfinite(beta).all()):
+        raise ValueError("T4: a readout weight is not finite")
+    for j, v in enumerate(signs):
+        row = beta[j]
+        if (v > 0 and bool((row < 0).any())) or (v < 0 and bool((row > 0).any())):
+            raise ValueError(f"T4: readout row {j} violates Dale sign {int(v):+d}")
+
+
 class NGSNN:
     """NG-SNN spike classifier: contribution-grown LIF hidden layer + one-shot analytical readout.
 
@@ -291,7 +335,24 @@ class NGSNN:
         T=15,
         device="cuda",
         seed=0,
+        stop_rule="absolute",
     ):
+        if stop_rule not in ("absolute", "a3"):
+            raise ValueError(f"stop_rule must be 'absolute' or 'a3', got {stop_rule!r}")
+        # OPT-IN (2026-12-05, growth-stop-eps-design-1205.md r3, reviewers A and B; AMENDED to a3' the
+        # same day, section 14): the option value "a3" runs a3': stop only when BOTH RMSE < eps_tol x
+        # min(1, sqrt(5 / m)) (never looser than "absolute"; identical at m <= 5, the share-of-energy
+        # bar above) AND the residual's share of the CENTRED target energy is under eps_tol x 2.5
+        # (0.700 at the engine's 0.28), so a constant (class-frequency) predictor can never stop
+        # growth and a3' never stops where "absolute" does not. Default = today's rule; no live path
+        # passes "a3" (adoption is the owner's own decision).
+        # P3 DISPOSITION, dated 2026-12-05 (reviewers A and B; reworded 21:53Z): stop_rule="a3" has
+        # no live caller. Trigger = a home holding journaled percept events (the section 10.2 copy read
+        # needs them). Expires 2026-12-31 or at Luan's answer, whichever comes first. If the trigger is
+        # still blocked then by a named dependency (no such home, or the replay driver after port step
+        # 2d), both reviewers may re-date it ONCE, with the reason recorded. A second lapse means
+        # removal with history kept. Declined means removed with history kept.
+        self.stop_rule = stop_rule
         self.tau_m, self.v_th, self.dt = float(tau_m), float(v_th), float(dt)
         self.T = int(T)  # LIF integration window (feature mode)
         self.lam = self.dt / self.tau_m  # LIF leak-integrate coefficient
@@ -327,6 +388,13 @@ class NGSNN:
         # fit has run, and `decide` then falls back to the bare argmax rather than inventing a prior
         # -- an untrained model has no majority to answer with, and absence is a fact (T046a).
         self.prior_class_ = None
+        #: one-grower T3: candidates drawn by fit on this instance (guard 4: counted beside admitted spend)
+        #: and whether prune_unearned has run on it (guard 1: adoption only after the prune)
+        self.candidates_drawn = 0
+        self.pruned = False
+        self.signs = (
+            None  # one-grower T4: one Dale sign per row (0 = not yet labelled); None = unsigned
+        )
         self.last_abstentions_ = 0  # rows `decide` ANSWERED FROM THE PRIOR on its last call
         self.last_unanswerable_ = 0  # silent rows it could NOT answer (no prior) -- the defect
 
@@ -368,19 +436,58 @@ class NGSNN:
             return out, cnt_all, v_all
         return out
 
-    def _solve_beta(self, S, Y):
+    def _stop_reached(self, E, yc_norm):
+        """The train-RMSE stop. "absolute": RMSE < eps_tol (today's rule, unchanged). "a3" runs a3'
+        (opt-in; section 14 of the design note, A+B 2026-12-05 23:02Z): RMSE < eps_tol x min(1,
+        sqrt(5 / m)) AND ||E|| / ||Y - colmean(Y)|| < eps_tol x 2.5 (= that share's value on a balanced
+        5-class fit). A's reading, the same rule: today's absolute rule AND the share-of-energy bar AND
+        the centred ratio. It never stops earlier than "absolute" at any m; at m >= 13 the share bar
+        implies the absolute one. A target with no centred energy (one class) needs only the first
+        condition. (The un-amended a3 used sqrt(5 / m) alone, looser than "absolute" below m = 5.)"""
+        rmse = E.pow(2).mean().sqrt().item()
+        if self.stop_rule == "absolute":
+            return rmse < self.eps_tol
+        if not rmse < self.eps_tol * min(1.0, math.sqrt(5.0 / self.m)):
+            return False
+        return yc_norm == 0.0 or E.norm().item() / yc_norm < self.eps_tol * 2.5
+
+    def _solve_beta(self, S, Y, signs=None):
         """Activity-dependent regularized pseudoinverse (Eq. 9-12): gamma_j=c1 exp(-k mu_j)+c0,
-        beta=(S^T S + diag(gamma))^-1 S^T Y."""
+        beta=(S^T S + diag(gamma))^-1 S^T Y.
+
+        One-grower T4 (design D C3; record one-grower-t4-sign-1205.md section 1): with a signed row the
+        same objective is solved under Dale bounds (row j >= 0 for +1, <= 0 for -1, free for 0).
+        `signs` defaults to the model's own, leading rows signed and the rest free."""
         mu = S.mean(dim=0)  # (L,) average activity (Eq. 9)
         gamma = self.c1 * torch.exp(-self.k * mu) + self.c0  # (L,) activity-dependent reg
+        L = int(S.shape[1])
+        if signs is None and self.signs is not None:
+            signs = list(self.signs[:L]) + [0] * max(0, L - len(self.signs))
+        if signs is not None and any(signs):
+            return _bounded_solve(S, Y, gamma, signs)
         A = S.t() @ S + torch.diag(gamma)  # (L, L)
         return torch.linalg.solve(A, S.t() @ Y)  # (L, m) closed form (Eq. 12)
+
+    def sign_resolve(self, X, y, signs):
+        """T4's DEPOSIT at adoption: every row signed, the readout re-solved on (X, y) under the
+        bounds, then each row checked on its Dale side (refused, never clipped, if one is not)."""
+        self.signs = [int(v) for v in signs]
+        X = X.to(self.device).float()
+        y = y.to(self.device)
+        m = int(self.beta.shape[1])
+        Y = torch.zeros(int(X.shape[0]), m, device=self.device)
+        Y[torch.arange(int(X.shape[0]), device=self.device), y] = 1.0
+        self.beta = self._solve_beta(self._rates(X, self.W, self.b), Y)
+        check_signed_rows(self.beta, self.signs)
+        # reviewers A+B on 0a121553: a sign drawn without regard to what the unit does can clip its
+        # whole row to zero; reported per refit (the row stays, silent, until a prune judges it)
+        return int((self.beta.abs().sum(dim=1) == 0).sum())
 
     def _eta(self, L):
         """Non-negative decreasing sequence eta_L <= 1-r, ->0 (paper leaves the form open); (1-r)/(L+1)."""
         return (1.0 - self.r) / (L + 1)
 
-    def prune_unearned(self, X, y, tol=0.0):
+    def prune_unearned(self, X, y, tol=0.0, protect=()):
         """Drop units that no longer earn their place, judged on rows the readout was NOT solved on.
 
         This is the counterpart grow-on-top makes necessary. While every refit started from scratch
@@ -405,6 +512,9 @@ class NGSNN:
         The final re-solve below means the returned model is always self-consistent whatever is cut.
         """
         self.last_keep = None  # set to the survivor column list only when a prune actually happens
+        self.pruned = (
+            True  # one-grower T3 guard 1: the prune RAN (whether or not it cut); admission reads it
+        )
         if self.W is None or self.beta is None or int(self.W.shape[0]) <= 1:
             return 0
         X = X.to(self.device).float()
@@ -417,7 +527,22 @@ class NGSNN:
         # G3 P2 (specs/022 T111): the held-out discipline lives in the shared lifecycle so every consumer of
         # the ONE grower prunes by it. L3 (2026-09-05) is kept there: an all-redundant set keeps exactly the
         # unit whose removal costs the most held-out RMSE (ties -> the lowest index), never empty, never padded.
-        res = _lc.heldout_prune(S, Y, y.tolist(), self._solve_beta, tol)
+        # one-grower T5 (O-C): `protect` rows are pending candidates, judged only by a LATER sleep on
+        # post-birth data (owner rule #3423); this prune, on the rows that fit them, may not drop them
+        eligible = (
+            None
+            if not protect
+            else [c for c in range(int(self.W.shape[0])) if c not in set(protect)]
+        )
+        L0 = int(self.W.shape[0])
+        signs = (
+            None
+            if self.signs is None
+            else list(self.signs[:L0]) + [0] * max(0, L0 - len(self.signs))
+        )
+        res = _lc.heldout_prune(
+            S, Y, y.tolist(), self._solve_beta, tol, eligible=eligible, signs=signs
+        )
         if res.keep is None:
             return 0
         keep, tr_idx = res.keep, res.tr_idx
@@ -429,6 +554,8 @@ class NGSNN:
         self.last_keep = list(keep)
         self.W = self.W[keep]
         self.b = self.b[keep]
+        if signs is not None:  # T4: the signs follow the survivor mask
+            self.signs = [signs[k] for k in keep]
         self.beta = self._solve_beta(S[tr_idx][:, keep], Y[tr_idx])  # re-solve: beta must match W
         return res.n_drop
 
@@ -567,8 +694,11 @@ class NGSNN:
         # one unit per fitted row the readout is underdetermined regardless.
         l_max = self.l_max if self.l_max is not None else n_tr
         best_L, best_val, stale = 0, float("inf"), 0
+        yc_norm = (
+            (Y[tr_idx] - Y[tr_idx].mean(dim=0)).norm().item() if self.stop_rule == "a3" else 0.0
+        )
         while W.shape[0] < l_max:
-            if E.pow(2).mean().sqrt().item() < self.eps_tol:  # train RMSE target reached (Alg. 3)
+            if self._stop_reached(E, yc_norm):  # train RMSE target reached (Alg. 3)
                 break
             Esel = E[sel] if use_sub else E  # residual on the scoring rows
             thresh = 1.0 - self.r - self._eta(W.shape[0])  # Eq. 7 acceptance bar (consistency)
@@ -586,6 +716,9 @@ class NGSNN:
             # form admitted a DEAD unit whose all-zero readout answered class 0 (accuracy 0.0 against a
             # majority floor of 0.3-0.7); both tests are exact equalities on the scoring rows (P1).
             pool = _lc.draw_and_score(self, d, Xsel, Esel, enorm, thresh, int(W.shape[0]))
+            self.candidates_drawn += int(
+                pool.W.shape[0]
+            )  # T3 guard 4: candidates computed, reported
             allW, allb = pool.W, pool.b
             keep = _lc.select_block(pool, delta, l_max - W.shape[0], int(W.shape[0]))
             if not keep:  # nothing contributes -> saturate
