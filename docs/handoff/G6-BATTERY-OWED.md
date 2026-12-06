@@ -84,6 +84,8 @@ not the battery.
   files in both passes, the door censuses, gradient-claim gate. OWED / RED on the merge only: dormancy
   gate calls PR 23's `column_batch` EXEMPT row stale (green on b79cb56f alone and on PR 24 alone): a
   compose interaction between PR 23 and PR 26/PR 24, the row is G3's to retire or keep; not touched here.
+  FIXED 2026-12-06 (G3's ruling): PR 23 retired that row at 0d05894e (one-grower T6b, brain -> grower ->
+  column_batch is the live batch_size site); PR 24 carried it from b79cb56f. Row deleted here; gate green.
 
 ## After the stacks are composed (coordinator's merge map, ENGINE-BATTERY-OWED.md section 2i)
 
