@@ -6710,6 +6710,20 @@ class Brain:
                 if lost:
                     return refuse("held items lost", items=len(before), lost=lost)
                 value["trial"] = {"judged": [problem_id], "items": len(before), "lost": 0}
+            # alpha route piece 2, R-PART-CHANGE (r1 sec 10 item 4): a part's retire runs the composite
+            # held check of every SOLVED composite that names it; any probe answer changed refuses
+            for cid in self._g9_solved_composites_of(problem_id):
+                parts = self._g9_actors[cid].factory["composite"]["parts"]
+                if shared:
+                    copies = {p: self._g9_retire_staged[0][p] for p in parts}
+                else:
+                    copies = {problem_id: actor.retired(value, self._g9_birth_records())}
+                before = self._g9_composite_probe(cid, {})
+                after = self._g9_composite_probe(cid, copies)
+                changed = [i for i, (b, a) in enumerate(zip(before, after, strict=True)) if b != a]
+                if changed:
+                    self._g9_retire_staged = None
+                    return refuse("composite held items changed", composite=cid, changed=changed)
             self._g9_retire_pass = (problem_id, unit_id)
             try:
                 return self._g9_apply_source(value)
@@ -6721,6 +6735,57 @@ class Brain:
         return tuple(
             actor.read_held([[t.text, t.role, None] for t in ep]) == ep[-1].label for ep in epoch
         )
+
+    def _g9_solved_composites_of(self, problem_id):
+        """Alpha route piece 2: the SOLVED composite actors that name `problem_id` as a part."""
+        return sorted(
+            c
+            for c, a in (self._g9_actors or {}).items()
+            if a.reader.solved is not None
+            and problem_id in (a.factory.get("composite") or {}).get("parts", ())
+        )
+
+    def _g9_composite_probe(self, problem_id, copies):
+        """R-PART-CHANGE's composite held check: the composite's cold held answers on a fixed probe set
+        (each episode of its first teach epoch at its seed, part i read on its own first teach epoch's
+        episode at the same index, modulo its length), with `copies` (staged part actors) in place of
+        the live ones. Answers, not correctness: any change counts. No event, no journal row."""
+        from snn_data_lake.readout.taught_problems import PROBLEMS
+
+        actors = {**self._g9_actors, **copies}
+        q = actors[problem_id]
+        parts = q.factory["composite"]["parts"]
+        (q_epoch,) = PROBLEMS[problem_id].teach_epochs(q.factory["seed"], 1)
+        part_eps = [
+            next(iter(PROBLEMS[p].teach_epochs(actors[p].factory["seed"], 1))) for p in parts
+        ]
+
+        def bare(ep):
+            return [[t.text, t.role, None] for t in ep]
+
+        return tuple(
+            q.read_held(
+                bare(ep),
+                parts=[
+                    actors[p].read_held(bare(pe[i % len(pe)]))
+                    for p, pe in zip(parts, part_eps, strict=True)
+                ],
+            )
+            for i, ep in enumerate(q_epoch)
+        )
+
+    def composite_held_digest(self, problem_id):
+        """Alpha route piece 2 (r1 sec 10 item 4): a composite's held digest includes each part's held
+        digest, so any part change moves it."""
+        from snn_data_lake.readout.posed_problem import _need
+
+        q = self._g9_actors[problem_id]
+        comp = q.factory.get("composite")
+        _need(comp is not None, "composite_held_digest: not a composite actor")
+        blob = json.dumps(
+            [q.held_digest(), [[p, self._g9_actors[p].held_digest()] for p in comp["parts"]]]
+        )
+        return hashlib.sha256(blob.encode()).hexdigest()
 
     def _g9_population_retire(self, actors, value):
         """Port step 2d-ii: (staged actors, staged population) for a retire on the shared population:
@@ -7110,6 +7175,11 @@ class Brain:
                 "G9_NO_TRIAL: a trial opens on a bound, unrefused problem",
             )
             pids = self._g9_slice_pids(problem_id)
+            _need(
+                not any(self._g9_solved_composites_of(p) for p in pids),
+                "COMPOSITE_PART_TRIAL: a trial touching a part of a solved composite waits for "
+                "composite support on the trial path (alpha route owed line (b))",
+            )
             actors, population = self._g9_copy_slice(pids)
             committed = {p: self._g9_actors[p] for p in pids}
             self._g9_trial = {

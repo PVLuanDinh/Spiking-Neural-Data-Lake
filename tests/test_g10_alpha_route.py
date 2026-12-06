@@ -442,3 +442,122 @@ def test_the_polytope_reads_r1s_symmetric_interval_and_both_starts_fail_it():
     low = {k[0] for k in misses((0.40, 0.40, 0.40, 0.40))}
     assert low == {"GG fires"}
     assert misses((0.80, 0.70, 0.0, 0.0)) == []  # an asymmetric point counts
+
+
+# ---- piece 2, R-PART-CHANGE (design sec 12 intents, 9b191120) ----
+
+
+def _grower_ledger():
+    from snn_data_lake.growth.growth_loop import BudgetValues, Ledger
+    from snn_data_lake.substrate import home
+
+    return Ledger(home.knowledge_path(), BudgetValues(52, None))
+
+
+def _three_born_a(brain):
+    """Part A born (a retire needs born units), part B constructed, Q composite."""
+    _, _, a = _bind(brain, problem_id=PARTS[0], first=0, origin="born")
+    _, _, b = _bind(brain, problem_id=PARTS[1], first=10, origin="constructed")
+    brain.bind_part_d_reader(_q_factory(brain))
+    assert brain._r2_fault is None
+    return a, b, brain._g9_actors[Q]
+
+
+def _solved_and_planted(q, a, b):
+    """Q solved; parts answer GOAL live; Q's held read = AND of the delivered answers (instance
+    plants: the red's object is the check wiring, the delivery path is piece 1's red)."""
+    q.reader.solved = q.reader.line_stamp()
+    for part in (a, b):
+        part.read_held = lambda turns, **kw: "GOAL"
+    q.read_held = lambda turns, parts=None, **kw: "GOAL" if parts == ["GOAL", "GOAL"] else "GREET"
+
+
+def test_r_part_change_digest_moves_with_a_part_and_only_then():
+    with _private_brain() as (brain, _):
+        a, _, q = _three(brain)
+        first = brain.composite_held_digest(Q)
+        assert brain.composite_held_digest(Q) == first
+        own = q.held_digest()
+        a.held_digest = lambda: "planted part change"
+        assert q.held_digest() == own
+        assert brain.composite_held_digest(Q) != first
+        del a.held_digest
+        assert brain.composite_held_digest(Q) == first
+
+
+@pytest.mark.parametrize("staged_answer", ["GREET", "GOAL"])
+def test_r_part_change_a_part_retire_that_changes_a_composite_answer_is_refused(
+    monkeypatch, staged_answer
+):
+    real = posed_problem.PosedActor.retired
+
+    def retired(self, value, births):
+        copy_ = real(self, value, births)
+        copy_.read_held = lambda turns, **kw: staged_answer
+        return copy_
+
+    monkeypatch.setattr(posed_problem.PosedActor, "retired", retired)
+    with _private_brain() as (brain, _):
+        a, b, q = _three_born_a(brain)
+        _solved_and_planted(q, a, b)
+        ledger = _grower_ledger()
+        row = brain.retire_posed_unit(PARTS[0], 0, ledger=ledger)
+        units = [u.unit_id for u in brain._g9_actors[PARTS[0]].units if u.active]
+        if staged_answer == "GREET":
+            assert row["reason"] == "composite held items changed"
+            assert row["composite"] == Q and row["changed"]
+            assert 0 in units
+            assert any(
+                r.get("kind") == "retire_refused" and r.get("composite") == Q
+                for r in ledger.events()
+            )
+        else:
+            assert row is None
+            assert brain._r2_fault is None
+
+
+def test_r_part_change_mutant_without_the_check_the_planted_change_retires(monkeypatch):
+    real = posed_problem.PosedActor.retired
+
+    def retired(self, value, births):
+        copy_ = real(self, value, births)
+        copy_.read_held = lambda turns, **kw: "GREET"
+        return copy_
+
+    monkeypatch.setattr(posed_problem.PosedActor, "retired", retired)
+    with _private_brain() as (brain, _):
+        a, b, q = _three_born_a(brain)
+        _solved_and_planted(q, a, b)
+        monkeypatch.setattr(type(brain), "_g9_solved_composites_of", lambda self, pid: [])
+        assert brain.retire_posed_unit(PARTS[0], 0, ledger=_grower_ledger()) is None
+
+
+def test_r_composite_part_trial_is_refused_under_a_solved_composite_only():
+    with _private_brain() as (brain, _):
+        _, _, q = _three(brain)
+        brain._g9_trial_open(PARTS[0])  # unsolved composite: opens
+        brain._g9_trial_discard()
+        q.reader.solved = q.reader.line_stamp()
+        with pytest.raises(PosedRefused, match="COMPOSITE_PART_TRIAL"):
+            brain._g9_trial_open(PARTS[0])
+        assert brain._g9_trial is None
+
+
+def test_the_composite_probe_is_read_only():
+    import json
+
+    with _private_brain() as (brain, _):
+        _three(brain)
+
+        def states():
+            return json.dumps(
+                {p: a.state_dict() for p, a in brain._g9_actors.items()},
+                sort_keys=True,
+                default=repr,
+            )
+
+        before = states()
+        first = brain._g9_composite_probe(Q, {})
+        assert len(first) > 0
+        assert states() == before
+        assert brain._g9_composite_probe(Q, {}) == first

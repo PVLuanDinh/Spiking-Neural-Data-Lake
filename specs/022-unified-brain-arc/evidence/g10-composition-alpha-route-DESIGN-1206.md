@@ -258,3 +258,7 @@ Red intents (tests/test_g10_alpha_route.py):
 3. R-COMPOSITE-PART-TRIAL: a trial open on a part of a solved composite is refused. On a part of an UNSOLVED
    composite it opens, and is then discarded.
 4. The probe is read-only: the live actors' state_dicts and port states are equal before and after a probe.
+- BUILT (2026-12-06): brain.py `composite_held_digest`, `_g9_solved_composites_of`, `_g9_composite_probe`, the
+  retire hook and the `COMPOSITE_PART_TRIAL` refusal. Reds 1-4 pass (6 cases). Retire fixtures use a BORN part A
+  (a constructed control retires nothing) and a constructed part B. Regression: 45 pass across the alpha route,
+  2d-ii, trial door and t6c retire.
