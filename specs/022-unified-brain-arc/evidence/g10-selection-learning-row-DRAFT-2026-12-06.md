@@ -152,3 +152,19 @@ Recommendation: **one reader half, two unit sources**, adopted only after a port
   today's 3. It is re-stated on S0's numbers, by dated line, before any S1 run (fold 7).
 - Target: set after S0; first guess the same 64 runs replayed per arm (paired, no new seed).
 - Looks: one per step. Spending: none. Futility: none. Cap: 64 runs (the spent set) for S0 and S1.
+
+## Dated line 2026-12-06 ~20:45Z: S0 first run stopped, one re-run after A+B's fixes (disclosed)
+
+- First run: build PR 44 b5234a42, started ~20:30Z (A+B accepted the early start). It was stopped at ~20:40Z
+  after A+B asked for fixes (20:32Z). It had written 4 rows. The identity verdict on the 3 rows checked was
+  byte-identical 3 of 3. Nothing else from it was read. Its partial files are kept as /tmp/s0out/s0-9922.jsonl and
+  s0-9923.jsonl (scratch; not evidence).
+- Fixes, PR 44 e1ba3a34 (blob 85d2c841):
+  - (a) each deposit's outcome is OBSERVED from out before and after: applied, clipped (at the sign bound; no band
+    bound exists on c3c461e5), skipped, or mismatch. Any mismatch refuses the read. Agreement counts are reported
+    per run.
+  - (b) the recorded answer is the original `interact` call's own return value.
+- The ONE re-run uses new output names (s0r-9922.jsonl, s0r-9923.jsonl), on the same spent tree c3c461e5 in a
+  scratch worktree with only this file overlaid (_native 62bb43d4). It must reproduce identity before any field
+  is read. Reading script: /mnt/project-files/g10/selection-s0-reading.py (rules of section 3; it will be updated to
+  refuse on any mismatch before it is run).
