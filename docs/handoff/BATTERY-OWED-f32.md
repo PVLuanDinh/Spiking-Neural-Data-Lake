@@ -60,8 +60,6 @@ Both forms pair with the owed "protection at solve" record (the retire-guard bas
 
 Red for either form: red 9d41aa33 with its xfail marker removed must pass: chat teaching after a solve leaves the solved actor's out weights AND its held answers byte-identical. Form B adds one more red: chat's published context equals `actor_context(actor)` after the teaches. Control (P8): the same teaches on an OPEN (unsolved) published actor still move its out weights, so the gate is solved-specific and not a dead deposit path.
 
-| row | status |
-|---|---|
 **DECIDED 2026-12-06 00:48Z, A+B: FORM B** (A moved off its own form). Losing position: form A (skip the install in `sync_actor_context`), because it leaves a context on disk that disagrees with its owner. Conditions (union of A and B), each owed before or with the build:
 
 1. One mechanism (P2, B): when PR 48 and PR 23 meet there is ONE masking function; it masks every grown row when the port is on, or when the actor is solved.
