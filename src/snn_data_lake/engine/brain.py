@@ -7440,11 +7440,29 @@ class Brain:
             )
         return value
 
+    def _g9_on_live_home(self):
+        """Owed line (a) (A+B 22:36Z): True when this brain persists to the LIVE home, resolved by the
+        one shared guard (`assert_not_live_home(home())`); a check that raises counts as live
+        (fail-closed). A non-persisting brain writes no home, so it is never live."""
+        from snn_data_lake.substrate.home import assert_not_live_home, home
+
+        if not self._persist:
+            return False
+        try:
+            assert_not_live_home(home())
+        except Exception:
+            return True
+        return False
+
     def _g9_composite_fill(self, value, mode):
-        """Alpha route r1 section 1 (live door only): a composite actor's teach/read names its part
-        events; the door fills `delivered` from the answers those events SELECTED, at the pinned
-        offsets. A caller never supplies `delivered`; replay applies the recorded fill (P4b)."""
-        from snn_data_lake.readout.posed_problem import _need
+        """Alpha route r1 section 1 + owed line (a) (live door only): a composite actor's teach/read
+        is filled by the door, never the caller. On-demand form (`part_turns`, an API argument): each
+        part's COLD held read (learning off, no event, rolled back) answers its label-free episode;
+        the row records `part_reads` provenance. Dev event-id form (`part_events`): answers this
+        process recorded (last 4,096), refused on the live home. A teach also records each part's
+        solved status from the solved state (`part_solved`); the live home refuses an unsolved part.
+        Replay applies the recorded fill and never re-reads (P4b)."""
+        from snn_data_lake.readout.posed_problem import _need, label_free_episode
 
         actor = (self._g9_actors or {}).get(value.get("problem_id"))
         comp = None if actor is None else actor.factory.get("composite")
@@ -7452,23 +7470,70 @@ class Brain:
             return value
         _need(mode == "live", "COMPOSITE_LIVE_ONLY: no composite op in a trial or bracket (r1)")
         _need(
-            "delivered" not in value and type(value.get("part_events")) is list,
-            "COMPOSITE_PART_MISSING: name the part events; the door fills delivered",
+            "delivered" not in value and "part_reads" not in value and "part_solved" not in value,
+            "COMPOSITE_PART_MISSING: the door fills delivered, part_reads and part_solved",
         )
-        answers = self.__dict__.get("_g9_answers", {})
-        got = [answers.get(e) if type(e) is str else None for e in value["part_events"]]
+        on_demand = "part_turns" in value
         _need(
-            len(got) == len(comp["parts"])
-            and all(g is not None and g[0] == q for g, q in zip(got, comp["parts"], strict=False)),
-            "COMPOSITE_PART_MISSING: each part event must be a recorded answer of that part",
+            on_demand != ("part_events" in value),
+            "COMPOSITE_PART_MISSING: name part_turns (on demand) or part_events (dev), exactly one",
         )
-        return {
-            **value,
-            "delivered": [
-                [f"{q}:{g[1]}", o]
-                for q, g, o in zip(comp["parts"], got, comp["offsets"], strict=True)
-            ],
-        }
+        _need(
+            not any(self._g9_actors[q].factory.get("composite") for q in comp["parts"]),
+            "COMPOSITE_PART_COMPOSITE: one level only (r1 scope); nesting is refused",
+        )
+        live_home = self._g9_on_live_home()
+        value = dict(value)
+        if on_demand:
+            turns = value.pop("part_turns")
+            _need(
+                type(turns) is list
+                and len(turns) == len(comp["parts"])
+                and all(label_free_episode(ep) for ep in turns),
+                "COMPOSITE_PART_TURNS: one label-free episode per part, in part order",
+            )
+            got, reads = [], []
+            for q, ep in zip(comp["parts"], turns, strict=True):
+                part = self._g9_actors[q]
+                got.append((q, part.read_held([tuple(t) for t in ep])))
+                reads.append(
+                    [
+                        q,
+                        hashlib.sha256(json.dumps(ep).encode()).hexdigest()[:16],
+                        part.held_digest()[:16],
+                    ]
+                )
+            value["part_reads"] = reads
+        else:
+            _need(
+                not live_home,
+                "COMPOSITE_EVENT_FORM_DEV_ONLY: the live home fills parts on demand (part_turns)",
+            )
+            events = value["part_events"]
+            _need(
+                type(events) is list
+                and not any(type(e) is str and e.startswith("held:") for e in events),
+                "COMPOSITE_HELD_IN_EVENT_FORM: a held value is never looked up as an event id",
+            )
+            answers = self.__dict__.get("_g9_answers", {})
+            got = [answers.get(e) if type(e) is str else None for e in events]
+            _need(
+                len(got) == len(comp["parts"])
+                and all(g is not None and g[0] == q for g, q in zip(got, comp["parts"], strict=False)),
+                "COMPOSITE_PART_MISSING: each part event must be a recorded answer of that part",
+            )
+        if value["op"] == "teach":
+            solved = [self._g9_actors[q].reader.solved is not None for q in comp["parts"]]
+            unsolved = [q for q, ok in zip(comp["parts"], solved, strict=True) if not ok]
+            _need(
+                not (live_home and unsolved),
+                f"PART_UNSOLVED: {unsolved}; the live home teaches a composite on solved parts only",
+            )
+            value["part_solved"] = solved
+        value["delivered"] = [
+            [f"{q}:{g[1]}", o] for q, g, o in zip(comp["parts"], got, comp["offsets"], strict=True)
+        ]
+        return value
 
     def compose_held_read(self, problem_id, part_turns, turns):
         """Alpha route r1 section 4: a solved composite's held read = the parts' cold held reads
@@ -7500,6 +7565,7 @@ class Brain:
         return_neutered,
         shifted_label=None,
         part_events=None,
+        part_turns=None,
     ):
         value = {
             "op": "teach",
@@ -7512,10 +7578,20 @@ class Brain:
         }
         if part_events is not None:  # alpha route: a composite actor's part events
             value["part_events"] = list(part_events)
+        if part_turns is not None:  # owed line (a): parts read on demand by the door
+            value["part_turns"] = [[[t.text, t.role, t.label] for t in ep] for ep in part_turns]
         return self._g9_apply_source(value)
 
     def read_part_d_episode(
-        self, problem_id, episode, *, neuron_mask, return_mask, return_neutered, part_events=None
+        self,
+        problem_id,
+        episode,
+        *,
+        neuron_mask,
+        return_mask,
+        return_neutered,
+        part_events=None,
+        part_turns=None,
     ):
         value = {
             "op": "read",
@@ -7529,6 +7605,8 @@ class Brain:
         }
         if part_events is not None:  # alpha route: a composite actor's part events
             value["part_events"] = list(part_events)
+        if part_turns is not None:  # owed line (a): parts read on demand by the door
+            value["part_turns"] = [[[t.text, t.role, t.label] for t in ep] for ep in part_turns]
         return self._g9_apply_source(value)
 
     def _r2_boot(self):

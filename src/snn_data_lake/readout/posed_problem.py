@@ -903,8 +903,12 @@ def posed_source(value):
         # pre-H read and replays with the carried semantics it was journaled under.
         # alpha route: `part_events` (the part events whose answers feed this composite event) and
         # `delivered` (the door's fill from those answers) travel together, or not at all
-        composite = {"part_events", "delivered"} <= set(value)
-        base = set(value) - ({"part_events", "delivered"} if composite else set())
+        # owed line (a) (A+B 22:36Z): the on-demand form carries `part_reads` (provenance of the door's
+        # cold part reads) instead of `part_events`; a composite teach also carries `part_solved`
+        form = [k for k in ("part_events", "part_reads") if k in value]
+        composite = "delivered" in value and len(form) == 1
+        extra = {"delivered", *form, "part_solved"} if composite else set()
+        base = set(value) - extra
         need(
             base == pose
             or op == "read"
@@ -915,16 +919,35 @@ def posed_source(value):
         )
         need(
             not composite
-            or type(value["part_events"]) is list
-            and len(value["part_events"]) == 2
-            and all(type(e) is str and e for e in value["part_events"])
+            or (
+                type(value["part_events"]) is list
+                and len(value["part_events"]) == 2
+                and all(type(e) is str and e for e in value["part_events"])
+                if form == ["part_events"]
+                else type(value["part_reads"]) is list
+                and len(value["part_reads"]) == 2
+                and all(
+                    type(r) is list
+                    and len(r) == 3
+                    and all(type(x) is str and x for x in r)
+                    for r in value["part_reads"]
+                )
+            )
+            and (op == "teach") == ("part_solved" in value)
+            and (
+                "part_solved" not in value
+                or type(value["part_solved"]) is list
+                and len(value["part_solved"]) == 2
+                and all(type(b) is bool for b in value["part_solved"])
+            )
             and type(value["delivered"]) is list
             and len(value["delivered"]) == 2
             and all(
                 type(d) is list and len(d) == 2 and type(d[0]) is str and type(d[1]) is int
                 for d in value["delivered"]
             ),
-            "composite pose: two part events and two delivered (source, offset) packets",
+            "composite pose: two part events or part reads, two delivered (source, offset) packets, and "
+            "part_solved on a teach",
         )
         turns = value["turns"]
         need(
@@ -1121,6 +1144,14 @@ COMPOSITE_WINDOW = 12
 def composite_sources(parts, labels):
     """The keyed return sources of a composite actor, `part:label`, in part then label order."""
     return tuple(f"{p}:{label}" for p in parts for label in labels)
+
+
+def label_free_episode(ep):
+    """Owed line (a): a part episode the door may read on demand: a non-empty list of [text, role,
+    None] turns. It only REFUSES a label; no label ever reaches a part's answer (R-NO-EXPECTED-LABEL)."""
+    return type(ep) is list and bool(ep) and all(
+        type(t) is list and len(t) == 3 and t[2] is None for t in ep
+    )
 
 
 def composite_polytope_misses(x, *, m=0.031, theta=1.0, tau=8.0, window=COMPOSITE_WINDOW):

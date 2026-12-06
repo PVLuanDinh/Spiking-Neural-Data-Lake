@@ -386,3 +386,26 @@ Red intents (tests/test_g10_alpha_fill.py):
   is behind that refusal.
 - R-OLD-BUILD-REFUSES: the 5786bdc9 posed_source (git show) refuses a row with `part_reads` and a row with
   `part_solved`.
+
+## 13b. Owed line (a): build record (2026-12-06, G3)
+
+- Code: `Brain._g9_on_live_home` (shared guard `assert_not_live_home(home())`, persisting brain only, any raise =
+  live); `Brain._g9_composite_fill` rewritten (on-demand `part_turns` -> cold `read_held` per part -> `part_reads` +
+  `delivered`; dev event-id form behind the live-home refusal and the `held:` refusal; `part_solved` on every
+  composite teach from `reader.solved`; PART_UNSOLVED on the live home; COMPOSITE_PART_COMPOSITE);
+  `learn_part_d_episode` / `read_part_d_episode(part_turns=)`; `posed_problem.posed_source` accepts exactly one of
+  `part_events` / `part_reads` with `delivered`, and `part_solved` on composite teach rows only;
+  `posed_problem.label_free_episode` (the label refusal sits in a helper so the existing static red
+  R-NO-EXPECTED-LABEL keeps its scan of the fill unchanged; the helper only refuses labels, disclosed).
+- Reds: tests/test_g10_alpha_fill.py, 18 (the 11 named in 13a, R-FILL-REFUSED split in 5 cases, plus the
+  live-home reading red). Mutant check: removing the two live-home refusals fails R-EVENT-FORM-LIVE and
+  R-PART-UNSOLVED-LIVE.
+- Disclosed fixture choices: the "live home" in the door reds is planted on `brain._g9_on_live_home` (planting the
+  shared guard for a whole teach also refuses the throwaway home's own writes); the guard reading itself has its
+  own red with the guard planted only around the reading. R-FILL-RESTART is an in-process restart (close, new
+  `make_brain` over the same throwaway home), not an OS restart. R-FILL-EQUALS-COMPOSE runs on an unsolved
+  fixture.
+- Regression: 785 related tests pass; 3 fail, the same 3 that fail at HEAD (routed). Pool-marked posed/trial
+  goldens: 29 pass (serial).
+- Results from the on-demand form drop "parts presented in this process"; the event-id form keeps it. The
+  learnability driver keeps the event-id form (dev).
