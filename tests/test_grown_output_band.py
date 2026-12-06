@@ -342,11 +342,14 @@ def test_r_band_population_a_shared_bound_on_population_bounds_every_actors_depo
 #: unit's `out=` or replaces it, keyed "module:innermost function", is BOUNDED or EXEMPT with its
 #: reason. A site in neither list reds.
 BAND_BOUNDED = {
-    "readout.posed_problem:chat_grown_deposit": "the only post-admission deposit (ratchet clip)",
+    # 2026-12-06 (unit-to-answer path piece 2): the deposit BODY moved from chat_grown_deposit into
+    # grown_out_deposit, which the chat deposit and an out_v1 actor's posed deposit both call
+    "readout.posed_problem:grown_out_deposit": "the only post-admission deposit (ratchet clip)",
 }
 BAND_EXEMPT = {
     "growth.grown_code:apply_unit_row": "journal op 'out' replays RECORDED values (2.4)",
     "readout.posed_problem:units_from_rows": "restore loads RECORDED values (2.4)",
+    "readout.posed_problem:restore": "out_v1 restore loads RECORDED out_table (2.4)",
     "growth.batch_reconciler:reconcile_batches": "rebuilds units from RECORDED birth rows",
     "growth.column_batch:as_column": "Dale sign at column build (birth; out all zero)",
     "growth.grower:admit_percept": "percept unit construction at birth (out empty)",

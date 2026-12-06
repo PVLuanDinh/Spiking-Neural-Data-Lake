@@ -225,3 +225,31 @@ Red intents (tests/test_g10_unit_answer_path.py, piece 2):
   ratchet clip holds at out_w_max (planted over-band prior stays, no step above).
 - R-OUT-DOOR-2: the 7a951ce3 build refuses `out_rule` / `out_w_max` / `out_stats` by factory field set.
 - R-OUT-REPLAY: a fresh restore re-applying the journaled teach rows reproduces out (and out_stats) exactly.
+
+## 12. Piece 2 build record (2026-12-06, G3; A+B 23:12Z folds included)
+
+- Code: `grown_out_deposit` (the one deposit body; `chat_grown_deposit` calls it, byte-identical);
+  `out_arm_d` (1a, 1b, plain); `canonical_out_w_max` (label_band of `PlasticityRuleStack(len(labels), seed)`, cached);
+  `PosedActor._out_deposit` (out-only target deposit, label-feedback d, S1 arm, Q's reader neuron constants, the
+  canonical band) run after the reader's unchanged reward path on an out_v1 teach; row (b) roles read BEFORE the
+  deposit; OUT_BAND_MISMATCH; OUT_RULE_OWED removed (its piece 1 red retired with it).
+- Fold 1: golden table tests/fixtures/s1_rule_d_golden_46094d50.json (54-row grid, arms 1a / 1b / plain, generated
+  once from 46094d50's `Rule.d`) is matched with no git; the reference source hash 159be61d... is pinned. The copy
+  is a function, not a method, so its own source cannot hash equal; the hash pins the REFERENCE. The git show
+  extra ran in the cloud (PR 44 objects fetched). The live home refuses `out_rule: plain` at bind
+  (OUT_RULE_PLAIN_DEV_ONLY); throwaway homes take it (dev baseline).
+- Fold 2: learned state moved out of the factory. `out_stats` (1b sums) AND the learned out itself (`out_table`)
+  are carrier keys of an out_v1 actor, in the held digest (out via the units, out_stats appended) and the
+  snapshot; restore types them, Dale-checks the table and applies it over the bind units. FOUND while building:
+  writing learned out into `factory["units"]` breaks a constructed actor's restore (its port provenance is derived
+  from the factory's units at bind), so the factory keeps the bind-time units. Reds: restore mid-stream then
+  continue == continuous run (out, out_stats, held digest), and a fresh-process boot reproduces Q's carrier,
+  out_table and out_stats byte for byte.
+- Census reds updated to the moved body (dated lines): test_grown_output_band BAND_BOUNDED now names
+  grown_out_deposit, BAND_EXEMPT adds restore's recorded out_table; test_return_port_trace caller 2 is
+  grown_out_deposit.
+- Reds: tests/test_g10_unit_answer_path.py 29 pass (piece 1 13 + piece 2 16).
+- Regression: 822 related pass before the census update; the 2 census reds then pass (51 in their files); 3
+  routed failures as before.
+- Open note: an out_v1 actor published to the chat context would let the chat deposit write factory units; no path
+  publishes a composite today (not exercised).

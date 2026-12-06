@@ -87,7 +87,9 @@ def test_r_trace_own_event_the_other_two_reward_deltas_callers_build_a_fresh_tra
     """Callers 2 and 3 (design sec 3), pinned as already satisfying R-TRACE-OWN-EVENT."""
     from snn_data_lake.readout import interaction_learning
 
-    assert "e = [0.0]" in inspect.getsource(posed_problem.chat_grown_deposit)
+    # 2026-12-06 (path piece 2): the chat deposit's body moved into grown_out_deposit (one body)
+    assert "e = [0.0]" in inspect.getsource(posed_problem.grown_out_deposit)
+    assert "grown_out_deposit(" in inspect.getsource(posed_problem.chat_grown_deposit)
     assert "n.e = [0.0] * self.n_in" in inspect.getsource(interaction_learning)
     out = subprocess.run(
         ["git", "-C", str(ROOT), "grep", "-n", "reward_deltas(", "--", "src"],

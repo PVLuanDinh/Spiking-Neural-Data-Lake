@@ -5,6 +5,7 @@ the deciding rule/control path; this owner wrapper cannot choose a winning rule.
 """
 
 import copy
+import functools
 import hashlib
 import importlib
 import json
@@ -781,7 +782,8 @@ def posed_source(value):
         need(
             type(f) is dict
             and set(f)
-            - {"engine_binding", "out_band", "composite", "trace", "credit", "answer", "m_out"}
+            - {"engine_binding", "out_band", "composite", "trace", "credit"}
+            - {"answer", "m_out", "out_rule", "out_w_max"}
             == {
                 "problem_id",
                 "labels",
@@ -818,6 +820,18 @@ def posed_source(value):
                 and f["m_out"] > 0.0
             ),
             "answer: out_v1 with a finite m_out > 0 on a composite credit factory only",
+        )
+        # path piece 2 (A+B 23:03Z): the out deposit's arm and band ride with the marker
+        need(
+            ("answer" in f) == ("out_rule" in f) == ("out_w_max" in f)
+            and (
+                "answer" not in f
+                or f["out_rule"] in OUT_RULES
+                and type(f["out_w_max"]) is float
+                and math.isfinite(f["out_w_max"])
+                and f["out_w_max"] > 0.0
+            ),
+            "out_v1: out_rule (1a, 1b, plain) and a finite out_w_max > 0 with it",
         )
         need(
             f.get("trace", TRACE_PER_EVENT) == TRACE_PER_EVENT,
@@ -1160,6 +1174,38 @@ def out_role(out, m_out):
     if out[top] <= 0.0 or out[top] - rest < m_out:
         return None
     return top
+
+
+#: the out deposit's arms (path piece 2, A+B 23:03Z): S1's two arms and the neither-arm baseline
+OUT_RULES = ("1a", "1b", "plain")
+
+
+def out_arm_d(arm, *, li, d, target, answer, stats):
+    """S1's arm on one label-feedback d (a line-for-line copy of g10_selection_s1.Rule.d, PR 44
+    46094d50; disclosed P2 debt: Rule.d imports this once PR 23 and PR 44 meet). `stats` (arm 1b
+    only): {li: [sum, n]} of EARLIER d per label, updated in place (causal: the current d excluded)."""
+    if arm == "1a":
+        return 0.0 if (li == target and answer == target) else d
+    if arm == "1b":
+        total, n = stats.get(li, (0.0, 0))
+        mean = total / n if n else 0.0
+        stats[li] = [total + d, n + 1]
+        return d - mean
+    if arm == "plain":
+        return d
+    raise ValueError(f"unknown out arm {arm!r}; arms are {OUT_RULES}")
+
+
+@functools.lru_cache(maxsize=64)
+def canonical_out_w_max(n_labels, seed):
+    """The out band of an out_v1 actor (A+B 23:03Z Q2): the canonical stack's w_max, read by the one
+    accessor (`label_band`) from the stack `canonical_incumbent` attaches. Q's reader gets no stack."""
+    from types import SimpleNamespace
+
+    from snn_data_lake.growth.grown_code import label_band
+    from snn_data_lake.plasticity.plasticity_rule_stack import PlasticityRuleStack
+
+    return label_band(SimpleNamespace(stack=PlasticityRuleStack(n_neurons=n_labels, seed=seed)))
 
 
 #: the pinned delivery offsets (a_A, a_B) (r1 section 2, A+B Q2), relative to the event start
@@ -1548,6 +1594,9 @@ class PosedActor:
         self.return_neutered = False
         self.last_held_afferents = None  # gate 10: digest of the last held read's afferents
         self.reads = self.teaches = 0
+        # path piece 2 (A+B 23:12Z fold 2): S1 arm 1b's per-label sums, LEARNED state (carrier,
+        # held digest, snapshot); empty unless an out_v1 actor runs arm 1b
+        self.out_stats = {}
 
     def composite_keys(self):
         """The keyed return sources (`part:label`) of a composite actor; () for every other."""
@@ -1719,10 +1768,12 @@ class PosedActor:
             "event": self.last_event_id,
             "reads": self.reads,
             "teaches": self.teaches,
+            "out_stats": copy.deepcopy(self.out_stats),
         }
 
     def rollback(self, snap):
         self.factory, self.return_neutered = snap["factory"], snap["neutered"]
+        self.out_stats = copy.deepcopy(snap["out_stats"])
         self.reader.rollback(snap["reader"])
         self.shared = snap["shared"]  # a failed join rolls an actor back to its own population
         if self.shared:
@@ -1803,11 +1854,12 @@ class PosedActor:
                 and [d[1] for d in value["delivered"]] == comp["offsets"],
                 "COMPOSITE_PART_MISSING: one delivered answer per part, keyed, at the pinned offset",
             )
-        # unit-to-answer path r1: the out deposit rule waits on A+B's ruling for the posed reward path
-        # (S1's arms are defined on label feedback); until then an out_v1 actor is read, never taught
+        # path piece 2 (A+B 23:03Z Q2): the out band is the canonical stack's w_max, nothing else
         _need(
-            not (value["op"] == "teach" and self.factory.get("answer") == COMPOSITE_ANSWER),
-            "OUT_RULE_OWED: an out_v1 actor's out deposit rule is not ruled yet; no teach",
+            self.factory.get("answer") != COMPOSITE_ANSWER
+            or self.factory["out_w_max"]
+            == canonical_out_w_max(len(self.factory["labels"]), self.factory["seed"]),
+            "OUT_BAND_MISMATCH: out_w_max is the canonical stack's w_max",
         )
         if value["op"] == "teach":
             label = (
@@ -1875,6 +1927,34 @@ class PosedActor:
             "m": COMPOSITE_MARGIN,
             "band": label_band(self.reader.learner),
         }
+
+    def _out_deposit(self, answer, label, ranks, tau, afferents):
+        """Path piece 2 (A+B 23:03Z Q1 (i)): an OUT-ONLY target deposit on the taught label with
+        label-feedback d (+1 on it; -1 on the answer when wrong), each through S1's arm, by the one
+        deposit body (`grown_out_deposit`) on this event's ranks and afferents, Q's reader neuron's
+        own rule constants, the canonical band. The reader neurons are not touched."""
+        f, labels = self.factory, self.factory["labels"]
+        tgt, pred = labels.index(label), labels.index(answer)
+        stats = {labels.index(k): list(v) for k, v in self.out_stats.items()}
+        units = list(self.units)
+        for li, d in [(tgt, 1.0)] + ([(pred, -1.0)] if pred != tgt else []):
+            d = out_arm_d(f["out_rule"], li=li, d=d, target=tgt, answer=pred, stats=stats)
+            units = grown_out_deposit(
+                units,
+                li,
+                ranks,
+                tau,
+                f["t_post_g"],
+                afferents,
+                f["out_eligible"],
+                self.reader.learner.neurons[li],
+                d,
+                f["out_w_max"],
+            )
+        # learned out lives in the actor's carrier (`out_table`), never in the bind-time factory: a
+        # constructed actor's port provenance is derived from the factory's units at bind
+        self.units = tuple(units)
+        self.out_stats = {labels[li]: [float(v[0]), v[1]] for li, v in sorted(stats.items())}
 
     def stale_trace_learner(self):
         """A port actor without the per_event marker whose return rows learn (eligibility row r1)."""
@@ -1972,8 +2052,8 @@ class PosedActor:
         from snn_data_lake.instruments import g5_readout_cells as cells
 
         learner = self.reader.learner
-        answer = learner.respond(features)
-        reward = 0.0
+        answer = learner.respond(features)  # out_v1: the pre-teach posed read, out term included
+        reward, credit = 0.0, False
         if value["op"] == "teach":
             label = (
                 value["shifted_label"]
@@ -2003,6 +2083,11 @@ class PosedActor:
                     )
                 finally:
                     learner._g9_neuron_mask = old_mask
+                if self.factory.get("answer") == COMPOSITE_ANSWER:
+                    credit = self._unit_credit(
+                        value, ranks, tau, afferents
+                    )  # roles before the deposit
+                    self._out_deposit(answer, label, ranks, tau, afferents)
             self.teaches += 1
         else:
             self.reads += 1
@@ -2044,7 +2129,9 @@ class PosedActor:
                 neutered=value["return_neutered"],
                 delivered=delivered,
                 per_event=self.factory.get("trace") == TRACE_PER_EVENT,
-                unit_credit=self._unit_credit(value, ranks, tau, afferents),
+                unit_credit=credit
+                if credit is not False
+                else self._unit_credit(value, ranks, tau, afferents),
             )
         self.clock, self.last_event_id = end, event_id
         return answer
@@ -2113,10 +2200,10 @@ class PosedActor:
         pool = reservoir_fork(self.reader.reservoir_of())
         pool.reset_carriers()
         pool.count = 0
-        blob = json.dumps(
-            [self.reader.state_mark(), unit_rows(self.units), self.feed, pool.fingerprint()],
-            sort_keys=True,
-        )
+        parts = [self.reader.state_mark(), unit_rows(self.units), self.feed, pool.fingerprint()]
+        if self.factory.get("answer") == COMPOSITE_ANSWER:  # path piece 2: learned 1b sums
+            parts.append(self.out_stats)
+        blob = json.dumps(parts, sort_keys=True)
         return hashlib.sha256(blob.encode()).hexdigest()
 
     def read_held(self, turns, *, pool=None, left_units=(), return_neutered=False, parts=None):
@@ -2188,7 +2275,17 @@ class PosedActor:
             "neutered": self.return_neutered,
             "reads": self.reads,
             "teaches": self.teaches,
-        }
+        } | (
+            {
+                "out_stats": copy.deepcopy(self.out_stats),
+                "out_table": [list(u.out) for u in self.units],
+            }
+            if self._out_v1()
+            else {}
+        )
+
+    def _out_v1(self):
+        return self.factory.get("answer") == COMPOSITE_ANSWER
 
     def expanded(self, value, birth_records):
         """Stage an admission, preserving every old learned weight/trace/pending arrival."""
@@ -2358,6 +2455,12 @@ class PosedActor:
                 "reads",
                 "teaches",
             }
+            | (
+                {"out_stats", "out_table"}
+                if type(saved.get("factory")) is dict
+                and saved["factory"].get("answer") == COMPOSITE_ANSWER
+                else set()
+            )
             and saved["schema"]
             == (
                 SHARED_ACTOR_SCHEMA
@@ -2370,6 +2473,28 @@ class PosedActor:
         )
         if population is None:
             staged = cls(saved["factory"], birth_records, reservoir_of)
+            if "out_table" in saved:  # path piece 2: the learned out, typed, over the bind units
+                table = saved["out_table"]
+                _need(
+                    type(table) is list
+                    and len(table) == len(staged.units)
+                    and all(
+                        type(row) is list
+                        and len(row) == len(u.out)
+                        and all(type(v) is float and math.isfinite(v) for v in row)
+                        for row, u in zip(table, staged.units, strict=False)
+                    ),
+                    "out_v1 out_table carrier",
+                )
+                from dataclasses import replace
+
+                from snn_data_lake.growth.grown_code import _check_unit
+
+                staged.units = tuple(
+                    replace(u, out=tuple(row)) for u, row in zip(staged.units, table, strict=True)
+                )
+                for u in staged.units:
+                    _check_unit(u, u.out)  # Dale side, finite
             units, feed = staged.units, staged.feed
         else:
             staged = cls(saved["factory"], birth_records, reservoir_of, population, attach=True)
@@ -2397,6 +2522,24 @@ class PosedActor:
             "invalid actor continuation identity",
         )
         staged.clock, staged.last_event_id = saved["clock"], saved["event"]
+        if "out_stats" in saved:  # path piece 2: learned 1b sums, typed
+            labels = staged.factory["labels"]
+            _need(
+                type(saved["out_stats"]) is dict
+                and (staged.factory["out_rule"] == "1b" or not saved["out_stats"])
+                and all(
+                    k in labels
+                    and type(v) is list
+                    and len(v) == 2
+                    and type(v[0]) is float
+                    and math.isfinite(v[0])
+                    and type(v[1]) is int
+                    and v[1] > 0
+                    for k, v in saved["out_stats"].items()
+                ),
+                "out_v1 out_stats carrier",
+            )
+            staged.out_stats = copy.deepcopy(saved["out_stats"])
         _need(
             staged.port is None or staged.port.clock == staged.clock,
             "G9_RETURN_CLOCK_JOIN: actor and return carrier differ",
@@ -2530,12 +2673,34 @@ def chat_grown_drives(ixn, code):
     return grown_drives(units, code, ixn.tau, c["t_post_g"], aff, len(ixn.responses))
 
 
-def chat_grown_deposit(ixn, li, code, reward):
-    """The existing trial-local R-STDP deposit extended to actual G3 out synapses."""
+def grown_out_deposit(units, li, ranks, tau, t_post_g, afferents, eligible, neuron, reward, band):
+    """The trial-local R-STDP deposit on the grown units' out synapses toward label `li` (the ONE
+    body: the chat deposit and an out_v1 actor's posed deposit both call it). Returns the units."""
     from dataclasses import replace
 
-    from snn_data_lake.growth.grown_code import clip_to_sign, label_band, latency
+    from snn_data_lake.growth.grown_code import clip_to_sign, latency
     from snn_data_lake.plasticity.r_stdp import accumulate_causal, reward_deltas
+
+    updated = []
+    for k, unit in enumerate(units):
+        t = latency(unit, ranks, tau, afferents=afferents) if unit.active else None
+        if t is None or not eligible[k][li]:
+            updated.append(unit)
+            continue
+        e = [0.0]
+        accumulate_causal(e, ((0, t_post_g - t),), neuron.a_plus, neuron.tau_plus)
+        delta = reward_deltas(e, float(reward), neuron.lr)[0]
+        out = list(unit.out)
+        out[li] = clip_to_sign(
+            [out[li] + delta], unit.sign, unit.unit_id, band=band, prior=[out[li]]
+        )[0]
+        updated.append(replace(unit, out=tuple(out)))
+    return updated
+
+
+def chat_grown_deposit(ixn, li, code, reward):
+    """The existing trial-local R-STDP deposit extended to actual G3 out synapses."""
+    from snn_data_lake.growth.grown_code import label_band
 
     if ixn._g9_context is None:
         return
@@ -2543,21 +2708,18 @@ def chat_grown_deposit(ixn, li, code, reward):
     # grown output band (DESIGN 2.1-2.3): the ratchet clip when the population's bound is ON; NO
     # BAND (no stack consolidation) behaves as OFF
     band = label_band(ixn) if c.get("out_band") else None
-    n = ixn.neurons[li]
-    updated = []
-    for k, unit in enumerate(units):
-        t = latency(unit, code, ixn.tau, afferents=aff) if unit.active else None
-        if t is None or not c["out_eligible"][k][li]:
-            updated.append(unit)
-            continue
-        e = [0.0]
-        accumulate_causal(e, ((0, c["t_post_g"] - t),), n.a_plus, n.tau_plus)
-        delta = reward_deltas(e, float(reward), n.lr)[0]
-        out = list(unit.out)
-        out[li] = clip_to_sign(
-            [out[li] + delta], unit.sign, unit.unit_id, band=band, prior=[out[li]]
-        )[0]
-        updated.append(replace(unit, out=tuple(out)))
+    updated = grown_out_deposit(
+        units,
+        li,
+        code,
+        ixn.tau,
+        c["t_post_g"],
+        aff,
+        c["out_eligible"],
+        ixn.neurons[li],
+        reward,
+        band,
+    )
     c["units"] = unit_rows(updated)
 
 

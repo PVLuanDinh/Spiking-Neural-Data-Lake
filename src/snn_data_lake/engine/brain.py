@@ -7416,7 +7416,12 @@ class Brain:
         in its factory (Q2; also a bind with no units, whose port a later admit creates). A live teach of a pre-marker port actor with no port
         history first journals the marker row (B MEDIUM); one WITH history is refused by
         `validate_effect` (G9_RETURN_TRACE_PREFIX). Trials and brackets write no marker row."""
-        from snn_data_lake.readout.posed_problem import COMPOSITE_CREDIT, TRACE_PER_EVENT
+        from snn_data_lake.readout.posed_problem import (
+            COMPOSITE_CREDIT,
+            TRACE_PER_EVENT,
+            _need,
+            canonical_out_w_max,
+        )
 
         if mode != "live" or type(value) is not dict:
             return value
@@ -7426,6 +7431,12 @@ class Brain:
             f = {**f, "trace": TRACE_PER_EVENT}
             if "composite" in f and "credit" not in f:  # alpha row (b) r1: unit-own credit
                 f["credit"] = COMPOSITE_CREDIT
+            if "answer" in f:  # path piece 2 (A+B 23:03Z Q2, 23:12Z fold 1): band; plain = dev only
+                _need(
+                    f.get("out_rule") != "plain" or not self._g9_on_live_home(),
+                    "OUT_RULE_PLAIN_DEV_ONLY: the live door takes S1's picked arm, never the baseline",
+                )
+                f["out_w_max"] = canonical_out_w_max(len(f["labels"]), f["seed"])
             return {**value, "factory": f}
         actor = (self._g9_actors or {}).get(value.get("problem_id"))
         if (
@@ -7519,7 +7530,9 @@ class Brain:
             got = [answers.get(e) if type(e) is str else None for e in events]
             _need(
                 len(got) == len(comp["parts"])
-                and all(g is not None and g[0] == q for g, q in zip(got, comp["parts"], strict=False)),
+                and all(
+                    g is not None and g[0] == q for g, q in zip(got, comp["parts"], strict=False)
+                ),
                 "COMPOSITE_PART_MISSING: each part event must be a recorded answer of that part",
             )
         if value["op"] == "teach":
