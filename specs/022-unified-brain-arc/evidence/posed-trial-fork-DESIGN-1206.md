@@ -268,3 +268,48 @@ committed state. Its rows stay in the journal and are shown by every audit reade
 6. The write-ahead-log statement for P4b, and the Luan ask items.
 - Plus Q1-Q4 as decided: R-TRIAL-EQ across seeds, the R-ID-INERT citation and red, the dated amendment
   of the t6 commit order, and the abandoned row as the first boot append under B8, once per id.
+
+## 9. Door-side changes from the steps 6-8 owner (relay 04:13Z), folded into r1
+
+The owner read the design and PR 48's door code (ran nothing) and accepted all four door points with six
+changes. All six are adopted. Where they overlap the A+B union, the A+B rule stands (membership by
+bracket-id tag, never by position).
+
+1. **One check body (P2).** `_g9_apply_source`'s checks are factored into ONE function that takes the
+   target registry: `posed_source`, `live_read_ok`, the latch, the refused-actor check, `validate_effect`,
+   held silence over THAT registry, reconcile, the birth check and the `admit_rows` check. The live door
+   and `_g9_trial_apply` both call it. Red: a planted extra check fires on both doors.
+2. **The bracket span holds `_r2_lock`** (an RLock) from the open append to the handle swap. This is
+   B's door lock in its concrete form. Red: a chat teach from a second thread during a bracket waits,
+   then lands after the close (and replays untagged, section 3.6).
+3. **No checkpoint while a bracket is open.** `_flush_interaction_learner` refuses or defers. Red: a flush
+   mid-bracket leaves no checkpoint whose prefix ends inside a bracket, and a crash after N of M ops
+   restarts to the pre-trial state.
+4. **R-BRACKET is a pre-scan, not streaming.** Hydrate holds the whole event list. The pre-scan first
+   finds the open bracket ids (no close, no abandon), then `_g9_replay_event` skips only ops TAGGED with
+   those ids. Nesting and an orphan close or abandon are refused in the pre-scan.
+5. **"bind / retire / solved refused inside a bracket" lives in the DOOR**, not in `posed_source` (a pure
+   per-value check). `posed_source` gains only the field shapes of the three kinds and the tag.
+6. **Staged re-execution is the live door body retargeted at the staged registry**, with context publish
+   and the chat cursor suppressed until the swap. A mismatch, or any raise inside the span, closes the
+   latch and drops the staged registry. Red: a planted mismatch leaves the committed registry
+   byte-identical, the latch closed and the bracket unclosed.
+
+On the questions: Q1 re-execute; Q2 close first; Q3 the boot write, provided it comes before any new
+append and goes through the door's append path (as section 3.6 states); Q4 no door effect.
+
+**Build split: ACCEPTED.**
+- **PR 48 (steps 6-8; brain.py + posed_problem.py):** the door points with changes 1-6.
+  - Reds: R-BRACKET (the cases of section 4 plus interleave and checkpoint), R-MASK, R-NO-CHAT,
+    R-READERS for the three kinds, R-EXCLUSIVE, R-CLOSE-BODY's refusal half, and the door half of
+    R-TRIAL-UNTOUCHED.
+- **PR 23 (G3 runners):** the five grower hooks and `crosses` on CanonicalGrowthAdapter, and the
+  dated amendment of the t6 commit order.
+  - Reds: R-TRIAL-EQ end to end across seeds, R-ID-INERT, R-REFUSED-BIRTHS, R-TICKET, R-CLOSE-BODY's
+    field-for-field half, the reservoir-fingerprint half of R-TRIAL-UNTOUCHED, and the census widened
+    to name `_g9_trial_apply`.
+  - The 256 / 2,048-line copy and re-teach timing.
+- **Dormancy.** `_g9_trial_apply` has no live caller on PR 48 until PR 23 stacks. The owner leans to a
+  dated `method_dormancy_gate` exemption that retires when the grower hooks call it; the alternative is
+  that both halves land in one merge. **For A and B to pick.** I have no preference, provided PR 23
+  merges PR 48's half before any of my reds are read.
