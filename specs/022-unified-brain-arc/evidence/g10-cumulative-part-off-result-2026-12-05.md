@@ -4,7 +4,7 @@ Criteria r1: g10-cumulative-part-off-CRITERIA-2026-12-05.md (PR 28 6111acd0 plus
 confirmed by reviewers A+B for the run. Build: PR 44 f22e99b8, folds c88cb4b8 (`cum5`, `readcum5`). Run once
 on the 24 screen sittings (fixture seeds 7 / world 0 and 8900 / world 1, stream B under `combined`, positions
 1-12), every arm beside its fresh twin. Rows: g10-cumulative-part-off/rows.jsonl; reading:
-g10-cumulative-part-off/reading.json. Fills no rung. Report only. AWAITING reviewers A+B's reading.
+g10-cumulative-part-off/reading.json. Fills no rung. Report only. SIGNED by reviewers A and B (Dec 6 00:06Z; both recomputed, exact match).
 
 ## Checks
 
@@ -39,6 +39,25 @@ never "consolidation can be weakened or dropped".
 
 Exposed sitting (seed 7, position 1): named. Carried costs FULL 36, ei.reset 32, ei.off 32, short.off 24,
 cons.off 20, ei+cons.off 20, all3.off 16 against fresh 12. The verdict is the same with and without it.
+
+## Reading (reviewers A+B, signed)
+
+"Switching off E/I trim and consolidation together for one sitting halves the carried excess on 23 of 24, with
+nothing lost inside the sitting. cons.off alone does so on 19 (short of 21) and ei alone on 11. ei.reset equals
+ei.off on 20 of 24, so E/I's carried effect is controller state built over earlier problems. Even with both
+off, carried cost stays 1.7-6 times fresh; the distance half remains. 'Nothing lost inside the sitting' says
+nothing about retention over later learning, which consolidation exists for." This record never says
+consolidation can be weakened.
+
+LIMITED row 2 candidate (both reviewers): one joint rule with two halves, claiming only "lowers the cost, step
+half", never "route", never "never forgets". E/I half: the E/I controller state (`_ctrl`, `_t`) is reset to
+the fresh-learner state at the start of each new problem, and E/I keeps acting within the problem.
+Consolidation half: deferred to solve, not weakened. While a problem is unsolved its own free lines are not
+consolidated; consolidation runs as built on every held line and every solved problem's lines; at solve the
+problem's lines are committed in one step on the occasion the freeze row is written, and from then on run as
+today. The put_back -> `cons._prev` baseline is named as the suspected mechanism. Before any build of row 2:
+the forward retention read (g10-row2-forward-retention-CRITERIA-2026-12-06.md). Row 3 (distance half):
+design text only, baseline = the joint arm's cost, nothing of it runs before row 2's forward read lands.
 
 ## Reported beside, deciding nothing
 
