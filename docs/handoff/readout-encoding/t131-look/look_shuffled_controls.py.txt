@@ -1,0 +1,32 @@
+"""T131 look at the shuffled controls on EXPOSED seeds only (48282-48291, 48689-48712). Report-only.
+
+Imports the pinned runner (instruments/readout_contest.py at e8e5a92e, sha256 124b03a6...) and calls its own
+functions; the runner is not edited. Run: python look_shuffled_controls.py OUTDIR SEED  (one file per seed)."""
+import json, os, sys, tempfile
+
+os.environ.setdefault("NORD_HOME", tempfile.mkdtemp(prefix="t131-look-"))
+from snn_data_lake.substrate import home
+
+home.require_isolated_home()
+from snn_data_lake.instruments import g5_readout_cells as g5
+from snn_data_lake.instruments import readout_contest as rc
+from snn_data_lake.instruments.g5_part_d_cells import PD_EPOCHS
+
+EXPOSED = (*range(48282, 48292), *range(48689, 48713))
+out_dir, seed = sys.argv[1], int(sys.argv[2])
+assert seed in EXPOSED, "exposed seeds only"
+assert rc._sha(rc.__file__) == "124b03a6c0a9184be497acdb9413d3484b7f114efe96b4a5a934a371cc87420f"
+from snn_data_lake.readout import event_code
+
+rc.REFUSED.clear()
+row = {"seed": seed, "reader_sha256": rc._sha(event_code.__file__), "problems": {}}
+row["problems"]["PD-P1"] = {
+    arm: rc.pd_p1_acc(seed, arm, rc.EPOCHS, True) for arm in ("R", "E.S1")
+} | {"chance": 1 / len(g5.PD_CLASS_TEXTS)}
+for q in (*rc.CONF_TAUGHT, "c1d", "ac1d"):
+    cells = {arm: rc.conf_part_d(seed, arm, q, PD_EPOCHS, True) for arm in ("R", "E.S1")}
+    row["problems"][q] = {arm: c["acc"] for arm, c in cells.items()} | {"chance": cells["R"]["chance"]}
+row["refused"] = dict(sorted(rc.REFUSED.items()))
+with open(os.path.join(out_dir, f"look_{seed}.json"), "x", encoding="ascii") as f:
+    json.dump(row, f)
+print(seed, "done")
