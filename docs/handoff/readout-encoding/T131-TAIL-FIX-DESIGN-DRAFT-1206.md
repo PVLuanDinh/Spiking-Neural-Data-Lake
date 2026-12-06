@@ -344,3 +344,21 @@ every bar.
   cannot learn C at all, even interleaved. On this fixture, new lines for a new task are what let E.S1 both learn and
   keep. This points to the growth row named by the stop rule. It is report-only and one block.
 - E.S1's ladder on fresh seeds: 2 of 20 above 0.10 (largest 0.245), consistent with the ladder's tail.
+
+## Block 50050-50069 result (d0-4: new twin; 260 rows, 0 crashes; dev, forking block 3)
+
+Rows t131-tail-fix/block50050/, read by tail_block_read.py.txt into block_read_50050.json.
+
+- **Calibration on the new twin (same texts, reversed labels): sound.** E0, F2 and Fb all learn the reversed B (twin B
+  balanced 0.995 / 1.00 / 1.00) and lose A (twin mean drop 0.991 / 1.00 / 1.00, lower bounds 0.98 or more). The twin can
+  see forced loss.
+- **Fa's ladder cell: NOT READ (twin B not learned).** Fa's balanced replay of the stored A items (the same texts with
+  the opposite labels) fights the reversal: twin B balanced 0.474, twin A drop 0.471. Exactly the case D named. The
+  instrument cannot read Fa's forgetting on this cell, so Fa does not pass it.
+- Fa's other cells: dose 0.65 / 0.75 20 / 20 (0.90 clean), volume clean (plain), three-task 20 / 20 (capacity 20 / 20;
+  store 560, every taught item).
+- **D's held-out report (old twin):** held-out A accuracy 1.0 before B and **0.502 after B** (chance), while taught A
+  drops only 0.004. **Fa keeps the taught items it has seen, not the rule.**
+- E.S1 ladder on these fresh seeds: 3 of 20 above 0.10 (largest 0.205). F2 and Fb ladders pass.
+- **Outcome by the written rules:** Fa is still not a pass (its ladder cell cannot be read), so the stop rule on block
+  49968 stands and nothing is pinned. The FkK64 read on 50070-50089 is running; the growth row (g1) is the named route.
