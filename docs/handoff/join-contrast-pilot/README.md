@@ -1,11 +1,23 @@
 # Join contrast FEED-only pilot records (dev seeds 9960-9967)
 
+**RE-LABEL (2026-12-06 ~02:00Z; plan reviewers A+B ruling on the G3 finding, PR 23 9df4b061 / design
+row 0295aebf; re-label, never delete).** Every certificate reading below is a "certificate on the chat learner (not the taught learner); see PR 23 design row, gate 10". Sites, from this
+branch's code: attempts 2 and 3 diagnosed through `feed_readout._pilot_bind` ->
+`CanonicalGrowthAdapter.for_brain`, which binds the certificate to `brain._ixn` (the 52-input chat
+learner), and their `certificate_with_units_a` reads `adapter.learner`, the same learner; the A3 screen
+(`feed_readout.screen_candidate`) calls `capacity_certificate.diagnose` directly on `owner.brain._ixn`,
+so its CAPACITY / SEPARABLE / INELIGIBLE rows, its lift-witness fields and the `screen_pick` result
+("c1d", B = ac1d) were read on the chat learner too. Posed teaching teaches the actor's own Part D learner
+on its reservoir fork, so none of these readings is a diagnosis of the taught learner. The outcomes do not
+change: the pilot was already REFUSED, attempt 4 was killed unread, and the pick drove no counted result.
+The jsonl rows are kept as written.
+
 ## Attempt 2 (7a507ad, population code = PR 23 dda8fe07, frozen-only licence): disclosed pre-fix pilot, superseded for sizing
 
 Per-seed rows: attempt2-7a507ad.jsonl. Superseded for sizing by reviewers A and B (10:22Z): its populations came from the
 frozen-only licence. Kept as a record only.
 
-| seed | A ended | units admitted | batches | certificate with units (report only) | expected out-degree +1/-1 |
+| seed | A ended | units admitted | batches | certificate with units (report only; chat learner, see RE-LABEL) | expected out-degree +1/-1 |
 |---|---|---|---|---|---|
 | 9960 | LEARNING_RULE_DEFICIT | 0 | 0 | SEPARABLE | 8.02 / 7.91 |
 | 9961 | LEARNING_RULE_DEFICIT | 0 | 0 | SEPARABLE | 8.11 / 7.83 |

@@ -45,6 +45,9 @@
 
 - Attempt 2 (7a507ad, frozen-only licence) finished: A solved on 0/8 seeds, 0 admissions, every seed ended
   LEARNING_RULE_DEFICIT; record docs/handoff/join-contrast-pilot/. Superseded for sizing (A and B).
+- RE-LABEL (2026-12-06, A+B on PR 23 9df4b061 / design row 0295aebf): the attempt 2 and 3 readings
+  (LEARNING_RULE_DEFICIT with certificate SEPARABLE) and the A3 screen rows, lift witnesses and pick
+  are each a "certificate on the chat learner (not the taught learner); see PR 23 design row, gate 10"; details in docs/handoff/join-contrast-pilot/README.md. Outcomes unchanged.
 - Run commit: this record's commit. Population build pinned to PR 23 **9e00246c**, the **frozen + grown segment
   licence**: growth_loop.py and capacity_certificate.py byte-identical to 9e00246c (grown_feed.py and placement.py
   unchanged from dda8fe07, identical at 9e00246c). Same driver call and seeds as attempt 2, each in a fresh

@@ -497,3 +497,11 @@ The reader side never was: no readout-widening rule was chosen or coded, and not
 count, weights, eligibility or spike-time lists. That part was to come from the landing thread's readout-width growth.
 So finding 1 bounds a design that was never run, and finding 2's build fact (widening must grow the synapse count) is
 open for row 6.
+
+## Re-label (2026-12-06 ~02:00Z)
+
+- RE-LABEL (2026-12-06, A+B on PR 23 9df4b061 / design row 0295aebf): the attempt 2 and 3 readings
+  (LEARNING_RULE_DEFICIT with certificate SEPARABLE) and the A3 screen rows, lift witnesses and pick
+  are each a "certificate on the chat learner (not the taught learner); see PR 23 design row, gate 10"; details in docs/handoff/join-contrast-pilot/README.md. Outcomes unchanged.
+- The zero-units equivalence check above (G3, dev seed 9000: ii.xor CAPACITY, ii.twin SEPARABLE, c1d
+  CAPACITY) was also read on the bare chat learner and takes the same label.
