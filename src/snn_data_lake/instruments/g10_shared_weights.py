@@ -46,6 +46,16 @@ GRADIENT_CLAIM = {
         "a sha256 of the testbed learner's weights and line sets (key-sorted JSON); reads state, changes "
         "no weight",
     ),
+    "pr2_clip": (
+        "NOT_A_RULE",
+        "row 3's P-R2 bound: scales a grown unit's output vector down by one factor until its harm on each "
+        "held item is within its allotment; a projection onto the protection's set, learns nothing",
+    ),
+    "_move_halfway": (
+        "DIRECT_SOLVE",
+        "row 3's J+O oracle (report only): moves the free lines halfway to the LP's nearest separating "
+        "setting (W2); a direct write of a solved setting, never a learning rule or a candidate",
+    ),
 }
 
 CELLS = (
