@@ -193,6 +193,9 @@ class Grow:
 
     def setup_growth(self, registry, pool_start, n_pool, seed, base_pools):
         self.g_registry = list({id(o): (o, t) for o, t in registry}.values())  # (item list, text), deduped
+        bad = [len(o) for o, _t in self.g_registry if len(o) != self.n_in]
+        assert not bad, f"GROW: registered items not at base width {self.n_in} (polluted by an earlier reader?): {bad[:3]}"
+        self.g_label, self.g_first = {}, []
         self.g_pool = (pool_start, n_pool)
         self.g_seed, self.g_base_pools = seed, base_pools
         self.g_taught_ids, self.g_count, self.g_lines, self.g_log = set(), 0, 0, []
@@ -204,16 +207,20 @@ class Grow:
         if not hasattr(self, "g_registry"):
             return given
         self.g_taught_ids.add(id(stimulus))
+        if feedback not in self.g_first:
+            self.g_first.append(feedback)
+        self.g_label[id(stimulus)] = feedback
         self.g_count += 1
         if self.g_count % self.REVIEW == 0:
             self.review()
         return given
 
-    def _line_a(self, j):
+    def _line_a(self, j, chosen=None, log=True):
         import random
         ps, npl = self.g_pool
-        chosen = random.Random(self.g_seed + 70 + j).sample(range(ps, ps + npl), 16)
+        chosen = chosen or random.Random(self.g_seed + 70 + j).sample(range(ps, ps + npl), 16)
         taught = [o for o, _t in self.g_registry if id(o) in self.g_taught_ids]
+        assert taught, "GROW: a review with no taught item"
         r = sum(sum(o[ps : ps + npl]) / npl for o in taught) / len(taught)
         cnt = {id(o): sum(o[i] for i in chosen) for o, _t in self.g_registry}
         theta = 16
@@ -221,8 +228,36 @@ class Grow:
             if sum(cnt[id(o)] >= t for o in taught) / len(taught) <= r:
                 theta = t
                 break
-        self.g_log.append({"line": j, "review": self.g_count, "theta": theta, "set_from_items": len(taught), "rate_target": r})
+        if log:
+            self.g_log.append({"line": j, "review": self.g_count, "theta": theta, "set_from_items": len(taught), "rate_target": r})
         return {id(o): 1.0 if cnt[id(o)] >= theta else 0.0 for o, _t in self.g_registry}
+
+    SEL_MARGIN, SEL_TRIES = 0.10, 64
+
+    def _line_s(self, j):
+        """Report-only selected lines (d0 growth line, D): candidates drawn as in (a); a candidate is kept only if
+        its rate on the newest label's taught items differs from its rate on the other taught items by at least
+        SEL_MARGIN (taught items at this review only). Returns None when no candidate qualifies in SEL_TRIES."""
+        import random
+        ps, npl = self.g_pool
+        new = self.g_first[-1]
+        taught = [o for o, _t in self.g_registry if id(o) in self.g_taught_ids]
+        on = [o for o in taught if self.g_label[id(o)] == new]
+        off = [o for o in taught if self.g_label[id(o)] != new]
+        self.g_cand = getattr(self, "g_cand", 0)
+        for _ in range(self.SEL_TRIES):
+            c = self.g_cand
+            self.g_cand += 1
+            chosen = random.Random(self.g_seed + 70 + 100_000 + c).sample(range(ps, ps + npl), 16)
+            vals = self._line_a(j, chosen, log=False)
+            if not on or not off:
+                continue
+            gap = abs(sum(vals[id(o)] for o in on) / len(on) - sum(vals[id(o)] for o in off) / len(off))
+            if gap >= self.SEL_MARGIN:
+                self._line_a(j, chosen, log=True)
+                self.g_log[-1].update({"candidate": c, "gap": gap, "new_label": new})
+                return vals
+        return None
 
     def _line_b(self, j):
         from snn_data_lake.engine.brain import reservoir_recording_seed
@@ -245,13 +280,20 @@ class Grow:
     def review(self):
         if not self.g_lines:
             self.g_col0, self.g_digests = self.n_in, []
-        for j in range(self.g_lines, self.g_lines + self.PER):
-            vals = self._line_a(j) if self.STAND == "a" else self._line_b(j)
+        added = 0
+        for _ in range(self.PER):
+            j = self.g_lines + added
+            vals = self._line_a(j) if self.STAND == "a" else self._line_b(j) if self.STAND == "b" else self._line_s(j)
+            if vals is None:  # selected lines: no candidate qualified
+                self.g_log.append({"line": None, "review": self.g_count, "skipped": True})
+                continue
             for o, _t in self.g_registry:
                 o.append(vals[id(o)])
             self.g_digests.append(self._line_digest(j))
-        self.g_lines += self.PER
-        self.widen(self.PER)
+            added += 1
+        self.g_lines += added
+        if added:
+            self.widen(added)
 
     def codes_stable(self):
         """Red (C and D): an item's code on a line created at review r is identical at every later read."""
@@ -272,6 +314,7 @@ CLS = {"E0": EventCodeLearner, "F1L": F1, "F1E": F1E, "F2": F2, "F2z": F2z, "Fa"
        "FkK64": _fk(64, "count"), "FkK16": _fk(16, "count"), "FkK256": _fk(256, "count"),
        "Fk1st": _fk(64, "first"), "FkS": _fk(64, "sleep")}
 GROW = {"GEa": (EventCodeLearner, "a", 32), "GEb": (EventCodeLearner, "b", 32), "GF2a": (F2, "a", 32), "GF2b": (F2, "b", 32),
+        "GEs": (EventCodeLearner, "s", 32), "GF2s": (F2, "s", 32),
         "GEa64": (EventCodeLearner, "a", 8), "GEb64": (EventCodeLearner, "b", 8), "GF2a64": (F2, "a", 8), "GF2b64": (F2, "b", 8)}
 CLS.update({k: _grow(*v) for k, v in GROW.items()})
 TEXTS = []  # set by main: the seed's texts, index = item index

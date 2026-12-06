@@ -176,3 +176,24 @@ x 20 seeds = 880 runs, plus 2 report cells. Widened readers read more lines, so 
   704 lines grown, codes stable. A and B kept (1.0), held-out A kept (1.0), but **task C not learned (0.0) under
   either stand-in**. On one seed, E.S1 + growth with lines that are not task-specific behaves like E.S1 on shared lines
   (it never learns C). The planted `threew` result (20/20) came from new lines that carried C's label signal alone.
+
+## g1 dated line g1-1 (2026-12-06, before any seed of block 50090-50109; C and D confirmed the build, relayed 20:01Z)
+
+- **Red (D), built:** `setup_growth` asserts that every registered item has the base width (`len(o) == N`), and every
+  review asserts that at least one taught item exists. Both are in grow_red.py.txt, and both fire as written.
+- **Report-only selected-lines cell (D), named here before the read:** readers GEs (E.S1 + selected lines) and GF2s
+  (F2 + selected lines), 32 slots per review.
+  - Candidates are drawn as in stand-in (a): 16 pool lines, rate-matched threshold set once. Their own rng stream is
+    seed + 70 + 100,000 + candidate index.
+  - A candidate is kept only if its rate on the newest label's taught items differs from its rate on the other taught
+    items by at least **0.10**. That gap is computed only from items taught up to that review.
+  - At most 64 candidates are tried per slot. A slot with no qualifying candidate is left empty and logged as skipped.
+  - Cells: three, threes, inter and inters, on 20 seeds each, for 160 runs.
+  - **This cell is report-only. It cannot rescue a fail of any judged pairing.**
+- **Pre-written readings (C):**
+  - If inters passes while GE learns no C, the limit is E.S1's surplus margin on old labels drowning a new label, not
+    line capacity. In that case F2 + growth is the real candidate.
+  - If inters fails, generic grown lines add no usable capacity on this fixture, and what makes a line task-specific is
+    the join rule's job.
+- **Result wording (D), carried into every result note:** "The judged stand-ins add lines without selection. A fail on
+  (a) or (b) does not show that real, selected joins fail. That needs the live re-read."
