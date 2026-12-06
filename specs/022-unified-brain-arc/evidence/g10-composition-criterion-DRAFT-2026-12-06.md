@@ -427,3 +427,44 @@ tested on this form); it is not left as a report-only gap.
 
 **C-16. Lows (B).** Proof 6: the sham parts' answers are independent of Q's label on the item set, so it reads "not
 SEPARABLE" (CAPACITY or DATA), stated per id. Return fan-in (sources per Q target) is pinned per actor before data.
+
+## Dated line 2026-12-06 ~20:30Z: amendment 2 BLOCKED by C-15 (G3's facts, PR 23 750a04c1); options
+
+**Facts (G3, from code, relayed 20:19Z).** Each posed problem is its own actor with its own reader and its own
+episode view (pending, pre, post, clock); only the learned return rows and weights are shared on a population. A
+packet is the actor's own answer and lands only in that actor's pending. So A's answer never reaches Q's view: one
+episode cannot span A, B and Q. `diagnose_posed` reads only percept and pool keys (`posed_keys` passes
+neutered=True), and a read_v 2 judged read clears pending, pre and post. Timing: an order-free AND needs
+w < theta' <= w(1 + e^(-L/tau)) with L >= t_post + delay + 1; at t_post 64 and tau 8 the window is about 3e-4 of
+theta. Return weights are learned by R-STDP. By C-15 the build is blocked.
+
+**Options.**
+- **(alpha) Cross-problem packet route.** Route a part actor's packet into Q's actor view, under a shared clock (the
+  interleaved-clock line already owed), with problem-keyed sources, a ruling-H amendment (a judged read unit
+  spanning three actors' events, C-7's read_v 3), and `diagnose_posed` plus the grower's candidate draw reading
+  arrival keys. Cost: G3's code (posed_problem, grown_code: not mine to author), a port factory change (problem-keyed
+  sources change restore compatibility), a ruling amendment, and new reds at each site. Risk: the timing window
+  above. At today's t_post and tau an order-free in-band witness may not exist, and C-13 then refuses the form after
+  all that build. A cheap gate comes first: compute, on paper and on the planted witness only, whether any pinned
+  (t_post, delay, gap) gives an in-band order-free AND witness with margin above LP tolerance.
+- **(beta) Parts inside Q's actor.** Rejected. Q's actor has its own reader, untaught on the parts, so its answers
+  on the parts would be new learning, not earlier solutions. It reuses nothing, so it cannot earn even the (c)
+  label.
+- **(gamma) Pause (c): rung C reported "blocked on routing".** Finding, as worded for A+B: "On the engine as built,
+  one problem's answer cannot reach another problem's read: each posed problem has its own reader and episode
+  view, and arrivals never cross. Earlier knowledge can reach a new problem only through shared grown units, and on
+  this family under the frozen recency code that item form was refused (1 of 5)."
+- **(epsilon) Re-test the item form under the readout-encoding row's code (PR 46) when that code is adopted.**
+  This is the existing DELTA instrument with no new routing. The DELTA finding is about the frozen recency rank code
+  (part-first units at ranks 2-3), so a code change is the one thing that could move it. Cost: one held-out read
+  under the new code, with criteria written first. It depends on PR 46's adoption, not on routing.
+
+**Recommendation: (gamma) now, plus (epsilon) queued, plus (alpha)'s timing gate only.**
+- Report rung C as blocked on routing with the finding above.
+- Keep the selection row's S0 logging replay moving. It does not depend on (c), and it is the critical path for
+  "pick the neuron sets" (A+B's order: the selection row comes before multi-problem carry).
+- Queue (epsilon) behind PR 46's adoption.
+- Run only (alpha)'s cheap timing gate (planted witness, no build) before anyone designs the route. If no pinned
+  timing gives an in-band order-free witness, (alpha) is dead at today's port semantics and should not be built.
+  If one exists, (alpha) becomes G3's design row with the costs listed.
+- (beta) is rejected.
