@@ -247,3 +247,25 @@ Owed:
 - the Windows GOLDEN value;
 - the positive-control why-look under the fix (next, report only);
 - the census re-check quoted again before landing.
+
+## 12. Positive control (A): why-look replay under the fix, spent 50110, report only (2026-12-06)
+
+Script: /mnt/project-files/g10/whylook-50110/whylook_fixed.py, at 23e4154e. It is the same driver, with the
+identity red dropped because behaviour changes by design. Log: g10-alpha-whylook-50110/log_fixed.json.
+
+- The trace is zero after EVERY teach, and no eligibility is carried in, on all 48 logged trials (both starts).
+  This holds as designed.
+  - The logger's `e_added` reads 0 because it is computed after the call, which now clears the trace. That is a
+    logging artifact.
+- S-low: as before. No crossing, so no change: "learning needs a firing start" stands.
+- S-high:
+  - Unit 40 now crosses on every trial in epochs 1-6, because the rows no longer collapse toward 0.
+  - Weights move only on crossing trials, and only on the rows delivered in that trial.
+  - End of 40 epochs: x = [0.535, 0.584, 3.039, 2.990]. The GREET rows grow and the GOAL rows shrink.
+  - The read still answers GREET on all 4 combinations (FAIL).
+  - This is the credit-assignment fault A+B named (P2), now on a clean trace. The reward follows the READ, which
+    answers GREET. So the trials that deliver a GREET row (GR, RG, RR) are rewarded, and GG, which delivers only
+    GOAL rows, is punished.
+- Conclusion: the eligibility row removes the stale trace and nothing more. The runaway without firing is gone,
+  and the anti-AND drift from read-based credit remains. That drift is the (b) row's job. Nothing is spent and
+  nothing is claimed.
