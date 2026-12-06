@@ -109,7 +109,8 @@ So at 256, as at 2,048, the top of the curve appears to run away and W1 does not
 **W1 0.8125 against TUNED (seed medians):**
 - Saturated share is 0.307 against 0.313, and silent share 0.488 against 0.498.
 - Wake saturated share is 0.008 for both, and block drift 0.0024 against 0.0028.
-- Wake rate is 0.195 against 0.177, which is x1.10.
+- Wake rate is 0.195 against 0.177. The frozen line reads the median of per-seed ratios, x1.09 (the ratio of the two
+  medians, x1.10, was quoted here first; corrected 2026-12-06 02:55Z, C+D).
 - After input stops, W1 falls below 1% at ticks 2-6, against TUNED's 1-2, on every seed. No seed is still firing at
   tick 200.
 - No arm or seed crosses the wake 0.10 line, except 2.0 on 2 seeds (report only).
@@ -123,3 +124,7 @@ So at 256, as at 2,048, the top of the curve appears to run away and W1 does not
 **Reading.** At the live width, as at 2,048, w 0.8125 keeps its activity in bounds while the top of the 256 memory
 curve (1.5, 2.0) runs away. So the 256 curve's "memory keeps rising to w 2.0" is memory from pools that are not
 usable. This clears owed line 2 only. Lines 1 and 3-7 stand, and changing TUNED is Luan's decision.
+
+**SIGNED by C+D at 24cfa079 (2026-12-06 02:55Z).** Both recomputed the verdict from the 248 rows, and the runaway
+counts and medians match. Owed line 2 is cleared. The dated correction to the 256 curve reading (both) is under the
+WG-CURVE result and in part M's section 10 notes.
