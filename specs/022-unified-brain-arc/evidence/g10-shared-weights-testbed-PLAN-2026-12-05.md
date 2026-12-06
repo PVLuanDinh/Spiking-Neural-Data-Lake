@@ -637,6 +637,11 @@ seeds, no reserve.
   deposits are masked off (R-CHAT-OFF), which closes this path there; on today's default path they are not.
   Drift on the live lake: unmeasured. Live protection is Luan's yes." The red and the solved-gate design row
   belong to the steps 6-8 owner.
+  Addition (both reviewers, Dec 6 00:53Z, merged first sentence): "On the live lake today this is a hazard on
+  the code path; no damage is known: the Dec 5 read-only byte scan found 0 posed carriers at any schema, and the
+  landing branch has no solved op; the drift read's precondition count on a copy will confirm." The hazard red
+  is at PR 48 9d41aa33 (strict xfail, named hazard, owner, expiry 2027-01-06): solved ii.xor kept published, 4
+  chat teaches moved grown unit 0's out weight from 0.0 to 0.0676; the one held answer checked did not flip.
   - OWED ROW (B): protection at solve on the live path, taking values at solve under the ordering rule built at
     PR 44 78b6ea57 (held values and answers read at the solve event, before any post-solve step). It goes into
     Luan's live first-use ask; nothing is built on the live path before that yes.

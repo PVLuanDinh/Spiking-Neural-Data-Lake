@@ -1,4 +1,4 @@
-# G10 live-lake retention read (read-only, on a copy): pre-data text r3 (Dec 6): r2 CONFIRMED by A+B with two pins folded; r3 adds the device owner's journal notes, for A+B
+# G10 live-lake retention read (read-only, on a copy): pre-data text r3 (Dec 6), CONFIRMED by A+B (r2's two pins and r3's replay pin folded); the run waits for Luan's go
 
 r1 follows the corrected finding of Dec 6 in the testbed plan's findings list (ruled by A+B after the brain.py
 owner's code reading, landing f5a20711, PR 48 71f9767d). On the live posed path no record of held values,
@@ -73,7 +73,8 @@ Each read is made twice; any differing answer makes that problem REFUSED (non-de
   copy, through the hydration path, which re-runs the same effect body and `_g9_sync_context` per chat event.
   Diffs between checkpointed carriers are not used: they only resolve at checkpoint granularity. Reported per
   actor: the largest and the summed absolute change of its grown units' output weights, from the solved event
-  to the end. If replay cannot be run on the copy, this is NOT READABLE.
+  to the end. If replay cannot be run on the copy, this is NOT READABLE. The replay counts only if it
+  reproduces the copy's last saved carriers byte-identical (B's pin); if not, the size is NOT READABLE.
 
 ## Description for every posed actor (reported whatever the source; claims nothing)
 

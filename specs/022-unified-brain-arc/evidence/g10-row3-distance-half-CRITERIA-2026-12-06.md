@@ -208,3 +208,16 @@ closed). Folded:
   same LP and the same silence on everything else. Its outputs are planted by the same smallest-output LP and
   held. PC-2 is the same units learning from 0. Nothing has been run. If A+B keep the single unit, the
   one-unit form goes back in and the expected outcome is REFUSED (blind) on XOR-placed sittings.
+
+## Folds for the run (A+B, Dec 6 00:53Z: PC-1 per item = P from both; built at PR 44 742a5b0d)
+
+1. Each row prints the number of PC units beside the judged arm's admission budget k (9) at that sitting; the
+   reading lists them and the sittings where the control needs more units than k.
+2. Where the control needs more units than the arm is allowed, the note says the control shows more capacity
+   than the arm gets: a PC-1 pass there proves only that the read can see a gain, not that k is enough (A); a NO
+   SHORTENING reading there is stated "at budget k, below the control's n units" (B).
+3. PC units go through the same P-R2 admission and clip as judged units. A PC unit refused for zero slack, or
+   clipped during the sitting, reads "bound too tight for the control", and the read is REFUSED as blind. The
+   clip is never loosened for the control alone (A).
+4. The exactness red covers silence on held texts AND on background-only (filler) text, not only on the
+   problem's other items (B); it already did, and its docstring now says so.
