@@ -583,3 +583,16 @@ posed path licenses no growth through the certificate.
   held pose that finds none raises the existing fault. Today a posed held pose is still refused (the
   adapter has no trial/crosses), so the snapshot's first consumer is the posed retention block, when
   it is built.
+- **CONFIRMED by A+B (relay 02:59Z): d99425a9 and 4f87d456.** No change to the digest.
+- **Stamp, OWED line (both, after a round; losing = B's earlier "take the stamp out"):** the solved stamp
+  STAYS in `held_digest`. The snapshot digest is the PRE-stamp state, so no consumer may test it for
+  equality against a post-stamp digest. Reason (A, from code): `ReaderState.lines` reads a pool wider
+  than n_in only when `solved` is set, over the line set the stamp records, so once the pool grows the
+  stamp changes what a held read does; dropping it would fail open. If a consumer ever needs a
+  comparison across the stamp, the fix is a second digest recorded on the solved row right after
+  stamping, never dropping the stamp. The red stays: snapshot items equal a held read taken right
+  after the solved op (test_a_posed_loop_solve_writes_the_snapshot_through_the_held_read).
+- **Warm validation until H (A, B):** until PR 48's H build merges into PR 23, the solve decision can
+  rest on carried (warm) answers while the snapshot is cold, so a solve can carry a snapshot with some
+  items false. Every snapshot row (both routes) now records `items_false` (grower.py
+  `_solve_snapshot`). PREREQUISITE (B): no posed retention block runs before the H merge.

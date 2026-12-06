@@ -48,6 +48,7 @@ def test_a_posed_loop_solve_writes_the_snapshot_through_the_held_read(monkeypatc
         assert snap["problem_id"] == PID and snap["route"] == "loop"
         assert snap["reader"] == SOLVE_SNAPSHOT_READER and len(snap["digest"]) == 64
         assert list(gl.held_items(brain, problem, BRAIN_SEED)) == snap["items"]
+        assert snap["items_false"] == snap["items"].count(False)  # disclosed per row (A 02:59Z)
         assert g._solve_snapshots() == {PID: tuple(snap["items"])}
         # order (growth_loop.py `_attempt`): on_solve runs before record_attempt, so the snapshot
         # is durable before the solving attempt row; its digest is the pre-"solved" learner
