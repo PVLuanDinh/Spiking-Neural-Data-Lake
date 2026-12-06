@@ -1,6 +1,7 @@
-# G10 rung C, composition: combine earlier solutions to solve a new problem (DRAFT r1, 2026-12-06)
+# G10 rung C, composition: combine earlier solutions to solve a new problem (DRAFT r2, 2026-12-06)
 
-Status: DRAFT r1 (r0 3aa30784 + the owner's follow-up of 19:18Z folded: section 0, section 2a, section 5), text only. Nothing is built and nothing runs. For reviewers A+B (debate rounds under the owner's
+Status: DRAFT r2. r1 (3fc04caa) CONFIRMED FOR FURTHER WORK by A and B in round 1 (19:20Z) with changes, folded
+here and marked [A1]-[A6], [B1]-[B6]. r0 3aa30784; r1 folded the owner's follow-up of 19:18Z. Text only. Nothing is built and nothing runs. For reviewers A+B (debate rounds under the owner's
 rule of 2026-12-05 08:39Z / 08:47Z). Extends the G10 row (rsi-top-goal-amendment-DRAFT-2026-12-05.md, section 3).
 UNCERTIFIED.
 
@@ -39,6 +40,9 @@ than a fresh learner needs, with zero loss on earlier problems (P4b).
 
 A composition target Q over parts P1..Pm (m >= 2), in one world, with codes from the capacity family's grammar:
 
+Which read [A5]: "CAPACITY" below means the box read (no separator even with grown outputs free up to the LP
+box). A box CAPACITY implies CAPACITY in band, so it is the stronger proof. "SEPARABLE" means SEPARABLE in band.
+
 1. **Fresh needs growth.** The fresh-code certificate on Q says CAPACITY (as in the capacity family): a learner
    with no earlier problems cannot solve Q on its frozen code.
 2. **The union solves it.** With exactly the parts' grown units carried (each part solved, its units kept), the
@@ -49,11 +53,19 @@ A composition target Q over parts P1..Pm (m >= 2), in one world, with codes from
 4. **No lookup.** No text of Q's TEACH, validation or future split was taught in any part (exact text check), so
    Q cannot be answered by recall of a taught item.
 5. **Witness.** A planted solution (the parts' units planted by hand, readout fitted by LP) reads every Q item
-   right with zero new units. This is the positive control that the instrument can see a composition.
+   right with zero new units. This shows only that a solution exists (it is proof 2 again, made concrete), not
+   that anything can learn it [B4].
+6. **Sham union cannot [A3][B1].** The SHAM-CARRIED arm's carried units (section 4), for this id and seed's draw,
+   read CAPACITY on Q. Otherwise the id is refused before data. (r1 had "SHAM solves Q" as a BLIND label decided
+   after data.)
 
-Ids that fail any of 1-5 are refused by the generator, never served. Counts of refused ids are reported.
+Ids that fail any of 1-6 are refused by the generator, never served. Counts of refused ids are reported.
 
 Two forms, declared now:
+- **Answer labels [B2]: Q uses NEW answer labels**, never the parts' labels (pinned for C1 and C2). Teaching Q
+  then writes only the new labels' rows, so the parts' own label rows are not written by Q's teaching. Losing
+  option: reuse the parts' labels under `combined`, which costs about 7x fresh on reused labels (testbed
+  amendment 4) and skews the presentations comparison.
 - **C1, answer composition (depth 1).** Q's answer is a linearly separable function of the parts' answers (e.g.
   part 1 = XOR on slots (a,b), part 2 = XOR on slots (c,d); Q = AND of the two). Proof 2 holds with NO new unit:
   the readout alone, reading the carried units, can solve Q. Judged target: zero new units.
@@ -76,15 +88,18 @@ Two forms, declared now:
   units) any admission is counted as "grew when existing units sufficed". (b) Needed growth: on C2 targets and on
   FRESH (CAPACITY in band), the loop must grow and solve within B; not growing there is "stopped while growth was
   needed".
-- **"With every loop the neuron count grows"** is read as: over a stream, the unit count rises exactly on the
+- **"With every loop the neuron count grows"** is the COORDINATOR'S READING [B5], of a descriptive phrase, read as: over a stream, the unit count rises exactly on the
   problems whose certificate says CAPACITY in band, and stays flat on the others. Reported per problem over the
-  whole stream (parts, distractors, Q), not only on Q.
+  whole stream (parts, distractors, Q), not only on Q. This reading goes in Luan's catch-up line so Luan can
+  correct it.
 - This is the gap N-A/N-B found: today the loop stops on a SEPARABLE read (box contact on 29 of 42) and the rule
   then does not use the units (2 of 42 solved). Selection is the missing learning step; this rung measures it.
 
 ## 3. The stream (one arm's sitting)
 
-- The brain solves N earlier problems in a fixed order, then meets Q. Of the N, m are Q's parts and N - m are
+- The brain solves N earlier problems, then meets Q. **Order [A4]:** the m parts' positions among the N are drawn
+  per (seed, id) by a seeded rule fixed now: `random.Random(zlib.crc32(f"{seed}:{id}".encode()))` shuffles the N
+  problems; the same order is used by every arm of that seed. "Parts solved last" never stands in for selection. Of the N, m are Q's parts and N - m are
   distractors (solved problems from the same world that are not parts of Q). Distractors are drawn so that adding
   them to the union never changes proof 3's answer (checked per id).
 - N and m are fixed before data; first proposal N = 6, m = 2 (C1) and N = 6, m = 2 (C2). A later version raises N
@@ -98,32 +113,45 @@ Two forms, declared now:
 | FRESH | nothing | the cost of Q from scratch |
 | SHAM-CARRIED | N solved problems, none a part of Q, total units yoked to CARRIED's | more units, no recipe |
 | PARTIAL | the parts minus one (each part left out in turn), plus distractors | proof 3 seen in the learner |
-| PLANTED (positive control) | the parts' units planted by hand | the instrument can see composition |
+| PLANTED (instrument check) | the parts' units planted by hand, readout fitted by LP | proof 5 in a learner: a solution exists |
+| PLANTED-TRAINED [A] | the parts' units planted by hand, readout LEARNED by the rule | can the rule learn to read carried units |
+
+CARRIED vs PLANTED-TRAINED separates "did not find the parts" from "could not learn to read them" (A).
+
+**Zero-loss mechanism, named [A2].** Rung C uses the posed trial-then-commit fork: Q is taught on a fork, and the
+fork commits only if no held item is lost, with **every earlier problem (parts and distractors) held on every
+trial**. With new labels for Q (section 2), Q's teaching writes new rows; the fork's held check is what makes
+co-primary 3 a measured result, not a hope. The alternative (separate readouts per problem) is not used here; it
+would make C1 trivially loss-free and is noted as the losing option.
 
 ## 5. Endpoints and the judged read
 
-**Co-primaries (all three must hold on the judged seeds):**
+**Co-primaries (all FOUR must hold on the judged seeds) [A1][B3]:**
 1. Q solved within budget B (the G10 solved-rate rule of section 2a) on CARRIED at a rate at least the pre-written
    share, and above FRESH (C2) or with zero new units (C1).
-2. New units admitted on Q: CARRIED below FRESH (paired interval wholly below 0 on the difference), and below
-   SHAM-CARRIED. C1's target is 0 new units.
+2. New units admitted on Q.
+   - **C1 (tie rule at 0, B):** CARRIED admits 0 on at least the pre-written share of seeds, AND SHAM-CARRIED admits
+     more than 0 on at least that share. (FRESH must grow by proof 1; its count is reported.)
+   - **C2:** CARRIED below FRESH and below SHAM-CARRIED (paired interval on each difference wholly below 0), and at
+     most the witness's count on the pre-written share.
 3. Zero loss on every earlier problem (parts and distractors), at the end and at the worst epoch (P4b). Any loss
    is NOT MET harm.
 4. Grow only if needed (section 2a): on C1, zero needless admissions on CARRIED on the pre-written share of seeds;
    on C2 and FRESH, no "stopped while growth was needed" run that ends unsolved.
 
 Reported beside, never summed in: presentations until Q is solved; which carried units carry Q's margin at the
-end (the parts' units vs the distractors'), with N-B's raw-contribution form; PARTIAL's result.
+end (the parts' units vs the distractors'), with N-B's raw-contribution form; PARTIAL's result; PLANTED-TRAINED's
+result beside CARRIED's.
 
 **Labels (fixed before data):**
-- "COMBINES EARLIER SOLUTIONS (form C1/C2, at N = ..)": all three co-primaries hold, CARRIED beats SHAM-CARRIED on
-  co-primary 2, PLANTED reads Q right, and PARTIAL needs growth (or fails within B) on most left-out parts.
+- "COMBINES EARLIER SOLUTIONS (form C1/C2, at N = ..)": all four co-primaries hold, PLANTED reads Q right, and PARTIAL needs growth (or fails within B) on most left-out parts.
 - "MORE UNITS HELP, NOT COMPOSITION": CARRIED beats FRESH but not SHAM-CARRIED.
-- "NO COMPOSITION SHOWN": CARRIED does not beat FRESH.
+- "NO COMPOSITION SHOWN": CARRIED does not beat FRESH. With PLANTED-TRAINED also failing: "for a learning reason
+  (the rule cannot read carried units)"; with PLANTED-TRAINED solving: "the parts were not found".
 - "SELECTS BUT GROWS NEEDLESSLY" / "STOPS WHEN GROWTH IS NEEDED": co-primary 4 fails in that direction, the
   others hold.
-- "BLIND": PLANTED does not read Q right (instrument fault), or SHAM-CARRIED solves Q with zero growth (the
-  family leaks).
+- "BLIND": PLANTED does not read Q right (instrument fault). (A SHAM that can solve Q is refused per id by
+  proof 6, never labelled after data.)
 
 ## 6. Reds (built and seen to fire before any judged read)
 
@@ -135,12 +163,20 @@ end (the parts' units vs the distractors'), with N-B's raw-contribution form; PA
 6. Grow-always red: a loop variant that admits on every problem shows needless admissions on C1; a never-grow
    variant shows "stopped while growth was needed" on C2. Both must fire, or co-primary 4 is blind.
 7. Box red: a Q whose union is SEPARABLE only with box contact is refused by proof 2 (needs band_margin).
+8. Sham-proof red [B1]: a draw whose sham units are planted to contain one part's units is refused by proof 6.
+9. Held-on-trial red [A2]: a planted Q teaching step that moves a part's answer is refused by the fork (a lost
+   held item), and co-primary 3 shows it when the fork's check is switched off.
 
 ## 7. What may not be said
 
 "Reasons", "understands", "general": this is a built family on the testbed or arm path. "All previous
 knowledge": only at the N tested. Nothing about the live brain, the chat learner or the engine until those reads
-run on the real binding.
+run on the real binding. "The brain picks its neuron sets" only at the N tested [B6].
+
+**Scale [A6][B6].** The decision rule reads one LP over all carried units x labels on every new problem: cost
+O(total grown units). It will not work at millions of units. This rung judges the rule only at testbed size. The
+amendment that raises N must report the certificate's cost per problem against units held. A sparse, scalable way
+to narrow the candidate units before the LP is a later design row, named now.
 
 ## 8. What it needs that is not built (the honest list)
 
@@ -164,9 +200,19 @@ run on the real binding.
 7. **Stack-ON carried certificate on the taught learner** (capacity contract gates 9 and 10), for any engine read.
 8. Seeds from the board; the solved-share and budget B from a fixture look first.
 
-Proposed order: (a) A+B settle this text; (b) generator + proofs + reds 2-4, 6 on the testbed (needs item 1 for
-proof 2; until then proofs 1, 3, 4 and the witness only); (c) a fixture look of C1 on the testbed once item 2 has
-a testbed form; (d) judged C1; (e) C2 after item 5.
+## 9. Order (A+B round 1: the selection step is its own row, FIRST)
+
+1. G3's band-keyed stop row (item 6a; G3's).
+2. The band build (item 1) merged into the G10 stack.
+3. **Selection-learning design row, its own row.** Weigh the EXISTING rule under the band first (P2; the band
+   plan's item 3 already measures part of this) before any new mechanism. **Gate (union of A and B):** on a C1
+   fixture look, PLANTED-TRAINED solves C1 targets within B at 0 new units (A), and CARRIED with the step reads the
+   Q items right where PLANTED does (B). No judged rung C read before this gate passes.
+4. Multi-problem carry on one learner (item 2).
+5. Judged C1; C2 after item 5.
+
+In parallel, instrument side only: the generator, proofs 1-6, reds 2-4 and 6-8 (item 3, item 4). Proof 2 and
+red 7 wait on step 2.
 
 ## Sample size (P1)
 
