@@ -425,3 +425,20 @@ posed path licenses no growth through the certificate.
   - Blocks: every certificate-licensed posed growth decision (PC-B, the port screen, the judged
     multi-problem rung, the join contrast's counted seeds).
   - Does not block: the arm path, the testbed, the capacity family's testbed half.
+
+## Afferent recording, built 2026-12-06 (A+B YES to the owed line above)
+
+- `posed_problem.afferent_digest(afferents)` is the one digest (sha256 of the sorted JSON of
+  `{unit_id: [(arrival, weight)]}`); `posed_keys` uses it for its `afferents` digest.
+- **Held reads** (`PosedActor.read_held`: the retire guard's trial reads, `held_items`, the port's
+  binding reads) clear the return context before they read (`HELD_AFFERENTS`). Each read stamps the
+  digest of the context it read under on the actor, `last_held_afferents`: always the EMPTY context
+  (one empty arrival list per driving unit), whatever the queue a taught episode left. The read
+  rolls its reset back. Red: test_a_held_read_stamps_the_reset_afferent_digest_whatever_the_pending_queue.
+- **Solve snapshots:** the posed path has none today. The adapter has no `held_read` / `held_digest`,
+  so `Grower.snapshot_off_loop_solve` cannot run on it. A posed solve snapshot, when built, reads
+  through `read_held` and so is under HELD_AFFERENTS by construction.
+- **Not done, stated:** the journal schema is unchanged (the digest is on the actor, not in a row;
+  an optional row field is the reviewers' call). Drift reads are not traced on the posed path, so
+  none record a digest. The teaching and validation reads carry afferents across episodes; their
+  digest is the `afferents` entry of `posed_keys`, recomputed per decision.

@@ -10,7 +10,7 @@ from test_multi_problem_port_2di import _bind_b
 
 from snn_data_lake.growth import capacity_certificate as cc
 from snn_data_lake.readout.interaction_learning import SpikingInteractionLearner
-from snn_data_lake.readout.posed_problem import PosedRefused, reservoir_fork
+from snn_data_lake.readout.posed_problem import PosedRefused, afferent_digest, reservoir_fork
 from snn_data_lake.readout.taught_problems import PROBLEMS
 
 
@@ -206,3 +206,29 @@ def test_churn_the_fork_resets_to_base_across_live_ticks_and_afferents_move_per_
         r2 = _keys(actor, eps)
         assert r2["digests"]["afferents"] != r0["digests"]["afferents"]
         assert {k for k in r0["digests"] if r0["digests"][k] != r2["digests"][k]} == {"afferents"}
+
+
+def test_a_held_read_stamps_the_reset_afferent_digest_whatever_the_pending_queue():
+    """A+B 02:29Z afferent recording: every held read clears the return context before it reads
+    (HELD_AFFERENTS), so it records the digest of the EMPTY context even after a taught episode
+    filled the queue, and the read leaves that queue as it found it."""
+    with _port_brain() as (brain, _):
+        _, _, actor = _bind(brain, n=3)
+        turns = [[text, role, None] for text, role in _episodes("ii.xor")[0]]
+        assert actor.last_held_afferents is None
+        actor.read_held(turns)
+        empty = afferent_digest(  # one empty arrival list per driving unit
+            actor.port.context(actor.units, actor.clock, neutered=True)
+        )
+        assert all(
+            not v for v in actor.port.context(actor.units, actor.clock, neutered=True).values()
+        )
+        assert actor.last_held_afferents == empty
+        _teach(brain, actor)
+        pending = actor.port.context(actor.units, actor.clock, neutered=actor.return_neutered)
+        assert afferent_digest(pending) != empty  # the teaching episode really left afferents
+        actor.read_held(turns)
+        assert actor.last_held_afferents == empty
+        assert afferent_digest(
+            actor.port.context(actor.units, actor.clock, neutered=actor.return_neutered)
+        ) == afferent_digest(pending)  # the read rolled its reset back

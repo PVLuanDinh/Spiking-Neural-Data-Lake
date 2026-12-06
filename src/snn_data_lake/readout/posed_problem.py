@@ -66,6 +66,20 @@ RANK_RULE = "rank_code v1"
 #: the `trial` of a retire on an UNSOLVED owner (retire guard, C+D 2026-12-05 20:56Z): the retire is
 #: the owner's own growth step, journaled with no trial, and its row says so.
 RETIRE_UNTRIALED = "untrialed: no loss defined: owner unsolved"
+#: gate 10 afferent recording (A+B 2026-12-06 02:29Z): every posed held read (`PosedActor.read_held`:
+#: the retire guard's trial reads, `held_items`, the port's binding reads) clears the return context
+#: before it reads, so it is read under the EMPTY afferent state; the digest of that state is kept on
+#: the actor (`last_held_afferents`). The teaching/validation reads carry afferents across episodes.
+HELD_AFFERENTS = "reset: the return context is cleared before every held read"
+
+
+def afferent_digest(afferents):
+    """sha256 of an afferent context ({unit_id: [(arrival, weight)]}), order-stable."""
+    return hashlib.sha256(
+        json.dumps({str(k): v for k, v in afferents.items()}, sort_keys=True).encode()
+    ).hexdigest()
+
+
 #: the sentence every retire row carries (chat leg, C+D 2026-12-05 21:00Z)
 RETIRE_RECOVERY = (
     "the unit's learned out weights and feed column leave the carrier and are recoverable only by"
@@ -1112,6 +1126,7 @@ class PosedActor:
         self.clock = 0.0
         self.last_event_id = None
         self.return_neutered = False
+        self.last_held_afferents = None  # gate 10: digest of the last held read's afferents
         self.reads = self.teaches = 0
 
     def posed_keys(self, episodes, *, return_neutered):
@@ -1175,7 +1190,7 @@ class PosedActor:
                     ]
                 ),
                 "feed": digest(self.feed),
-                "afferents": digest(afferents),
+                "afferents": afferent_digest(afferents),
                 # A+B 02:26Z: the certificate supplies "rank.v0" for the incumbent class named
                 # exactly (refused otherwise, above); OWED: read the learners' ENCODING constant
                 # once the reader-adoption build adds it, and drop this default
@@ -1521,6 +1536,7 @@ class PosedActor:
         the units the copy has left: the read is taken as if each were already marked left
         (the leave wrapper judges BEFORE it commits mark_left), and the marks roll back too."""
         snap = self.snapshot()
+        afferents = None
         try:
             for unit_id in left_units:
                 self.reader.mark_left(unit_id)
@@ -1529,6 +1545,13 @@ class PosedActor:
             )
             if self.port is not None:
                 self.port.reset_context()
+            # gate 10 afferent recording (A+B 02:29Z): the afferent state this held read is read
+            # under -- always the RESET return context, by the line above (HELD_AFFERENTS)
+            afferents = afferent_digest(
+                {}
+                if self.port is None
+                else self.port.context(self.units, self.clock, neutered=return_neutered)
+            )
             value = {
                 "op": "read",
                 "problem_id": self.factory["problem_id"],
@@ -1541,6 +1564,7 @@ class PosedActor:
             return self._effect(value, event_id=f"held-read after {self.last_event_id}")
         finally:
             self.rollback(snap)
+            self.last_held_afferents = afferents
 
     def state_dict(self, bind=False):
         if self.shared:  # step 2d-i P1: segment + episode view; the population rides once beside
