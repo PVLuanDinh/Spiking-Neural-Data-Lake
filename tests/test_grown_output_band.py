@@ -533,7 +533,20 @@ FIXTURES = {
 }
 
 
-@pytest.mark.parametrize("name", sorted(FIXTURES))
+#: PR 44 (fold (i) of the a5237fcc merge, A+B 2026-12-06 19:45Z): a neuron-mask hold on a
+#: stacked learner is refused closed (STACK_HELD_WHY) until owed row (ii) pins b_k0 = 1, other
+#: b = 0, c = 0 for held neurons. These reds hold every label neuron on a stacked learner, so on
+#: PR 44 they read the refusal; strict, so row (ii) turning them green fails until marks go.
+HELD_REFUSED = pytest.mark.xfail(
+    strict=True, reason="PR 44 fold (i): neuron-mask hold refused, owed row (ii)"
+)
+_HELD_NAMES = ("bias20", "held")
+
+
+@pytest.mark.parametrize(
+    "name",
+    [pytest.param(n, marks=HELD_REFUSED) if n in _HELD_NAMES else n for n in sorted(FIXTURES)],
+)
 def test_r_bm_off_identical_flag_off_equals_the_build_before_and_flag_on_moves_no_result(name):
     """R-BM-OFF-IDENTICAL: flag off, the diagnosis (kind, log, separator) equals the certificate
     as it stood before the band (d07ff07b) byte for byte; flag on, the same plus log["band_margin"]
@@ -554,6 +567,7 @@ def test_r_bm_off_identical_flag_off_equals_the_build_before_and_flag_on_moves_n
     assert blob(on) == blob(off)
 
 
+@HELD_REFUSED
 def test_r_bm_inband_a_separator_inside_the_band_reads_positive_separable_and_usable():
     """R-BM-INBAND: held labels, the witness separates with outputs inside [0, 4.0]: positive,
     separable (accepted on the real route_text of a detached copy), usable, no label."""
@@ -570,6 +584,7 @@ def test_r_bm_inband_a_separator_inside_the_band_reads_positive_separable_and_us
     assert bm["max_out_current"] == 0.0 and "box_contact_c_binding" not in bm
 
 
+@HELD_REFUSED
 def test_r_bm_bounded_the_box_separator_needs_outputs_of_20_so_band_margin_is_negative():
     """R-BM-BOUNDED: a fixed GREET output of 20 on unit 0 must be overcome. The capped certificate
     reads SEPARABLE with box contact; band_margin reads a negative margin, separable False (and,
@@ -605,6 +620,7 @@ def test_r_bm_a_planted_binding_box_contact_reads_not_usable(monkeypatch):
     assert bm["usable"] is False and bm["label"] == "band_margin not usable: box binding"
 
 
+@HELD_REFUSED
 def test_r_bm_an_over_band_learner_is_allowed_and_labelled_with_max_out_current():
     """3.3: a variable output already over the band is allowed and labelled; A+B fold 2:
     max_out_current beside over_band_current, max_out_reached from the box solution."""
@@ -639,6 +655,7 @@ def _two_fixed_greet(arm, value):
     return arm
 
 
+@HELD_REFUSED
 def test_r_bm_bounded_in_band_variant_reads_strictly_negative_and_usable():
     """A+B fold 3 (B): every fixed output INSIDE the band (two of 4.0), so the box certificate
     separates (box contact) and band_margin reads strictly negative (< -1e-6), normalised < 0,
@@ -651,6 +668,7 @@ def test_r_bm_bounded_in_band_variant_reads_strictly_negative_and_usable():
     assert bm["usable"] is True
 
 
+@HELD_REFUSED
 def test_r_bm_a_zero_margin_reads_positive_zero():
     """A+B fold 3 (A): -0.0 is normalised to 0.0 (one fixed GREET output of 4.0: margin 0)."""
     import math
@@ -660,6 +678,7 @@ def test_r_bm_a_zero_margin_reads_positive_zero():
     assert math.copysign(1.0, bm["normalised"]) == 1.0 and bm["separable"] is False
 
 
+@HELD_REFUSED
 def test_r_bm_no_band_stack_off_or_no_consolidation_reads_no_band_and_no_margin():
     """R-BM-NO-BAND: stack OFF -> "NO BAND"; a stack with no consolidation -> "NO BAND"; a failed
     stack premise -> the premise as the reason. No margin in any of them."""

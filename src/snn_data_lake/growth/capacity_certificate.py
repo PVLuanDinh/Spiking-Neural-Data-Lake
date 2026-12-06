@@ -624,9 +624,11 @@ def grown_separator(learner, texts, labels, units, afferents=None, *, taught, ba
     held_lines = effective_held(learner)
     full = frozenset(range(n_in))
     held_neuron = None if held_lines is None else [h != full for h in held_lines]
-    # STACK_HELD_WHY on any LINE-mask hold; holds given by `_g9_neuron_mask` alone are carried by PR 23's
-    # basis, which reads that mask (merge 2026-12-06)
-    if basis is not None and getattr(learner, "_g9_line_mask", None) is not None:
+    # STACK_HELD_WHY on ANY effective hold (A+B 2026-12-06 19:45Z, fold (i) of the a5237fcc merge): a
+    # neuron-mask hold zeroes only c, and b_kj stays free in [0, 1], so a held neuron could move inside its
+    # cascade cone and give a false SEPARABLE. Owed row (ii): pin b_k0 = 1, other b = 0, c = 0 for held
+    # neurons (band LP inherits it), reds first, before the neuron-mask refusal may be dropped.
+    if basis is not None and held_lines is not None:
         log["why"] = STACK_HELD_WHY
         return None, log
 
@@ -1054,8 +1056,8 @@ def diagnose(
         )
         return _stack_labelled(learner, sep, log)
     if getattr(learner, "stack", None) is not None:  # branch 4 stacked: R_k (A+B 03:06Z)
-        # the same closed refusal as grown_separator's (line-mask holds; the neuron mask is read below)
-        if getattr(learner, "_g9_line_mask", None) is not None:
+        # the same closed refusal as grown_separator's: any effective hold (fold (i), 2026-12-06)
+        if effective_held(learner) is not None:
             return Diagnosis("UNRESOLVED", 0, log={"protected": True, "why": STACK_HELD_WHY})
         sep, log = stack_separating_witness(learner, texts, labels)
         return _stack_labelled(learner, sep, log)

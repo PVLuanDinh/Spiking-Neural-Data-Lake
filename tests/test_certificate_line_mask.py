@@ -196,3 +196,30 @@ def test_a_stacked_learner_without_held_lines_takes_the_stack_on_branch():
     learner, texts, labels = _case(stack=True)
     d = cc.diagnose(learner, texts, labels)
     assert d.log["reader_config"]["stack"] == "ON" and d.log["reader_config"]["branch"] == 4
+
+
+def test_a_stacked_learner_with_a_neuron_mask_hold_is_refused_closed():
+    # A+B 2026-12-06 19:45Z, fold (i) of the a5237fcc merge: a neuron-mask hold zeroes only c
+    # and leaves b_kj free, so a held neuron could move in its cascade cone; refused until owed
+    # row (ii) pins it
+    learner, texts, labels = _case(stack=True)
+    assert getattr(learner, "_g9_line_mask", None) is None
+    learner._g9_neuron_mask = [False] + [True] * (len(learner.neurons) - 1)
+    d = cc.diagnose(learner, texts, labels)
+    assert d.kind == "UNRESOLVED" and d.log == {"protected": True, "why": cc.STACK_HELD_WHY}
+
+
+def test_the_grown_separator_refuses_a_neuron_mask_hold_with_the_stack_on_basis():
+    from snn_data_lake.instruments import capacity_family as cf
+
+    pid = cf.all_ids("cap4", 0)[0]
+    learner = cf.incumbent()
+    assert learner.stack is not None
+    items = cf.items(pid)
+    units, _ = cf.witness(learner, items, [])
+    scratch = cc._detached_copy(learner)
+    cf._port(scratch, units)
+    scratch._g9_neuron_mask = [False] + [True] * (len(scratch.neurons) - 1)
+    texts, labs = [t for t, _ in items], [y for _, y in items]
+    sep, log = cc.grown_separator(scratch, texts, labs, units, None, taught=(texts, labs))
+    assert sep is None and log["why"] == cc.STACK_HELD_WHY
