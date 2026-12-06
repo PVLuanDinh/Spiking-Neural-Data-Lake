@@ -451,3 +451,14 @@ posed path licenses no growth through the certificate.
   afferent digest then stops churning for judgments. Until H is confirmed and merged into PR 23 (the
   coordinator passes the sha), "compute per decision" stays. The afferent recording above stays useful
   for taught-episode rows; judged reads will read empty arrivals under H.
+- **Afferent recording CONFIRMED by A+B (relay 02:36Z).** Checks from code: (1) `last_held_afferents`
+  is not in `state_dict` (an explicit field list; the Brain's carriers are built from it) nor in
+  `snapshot`/`rollback`, so a restored actor equals its twin (red added to the stamp test: the carrier
+  JSON is byte-identical across a held read). (2) `GrownReturnPort.reset_context()` clears
+  eligibility, `pre`, `post` AND `pending` (grown_code.py, reset_context), so H's condition 1 (all
+  three empty at a judged read's start) already holds on the reset path.
+- **OPEN owed question, nothing built (row field):** A: add an optional afferent-digest field the first
+  time a journaled row's reading depends on a held read (retire-trial rows, or the posed solve snapshot
+  when built), in that piece's own commit, with a replay red that rows without the field still load.
+  B: not needed while every judged/held read runs on the empty context (H's op-version tag records the
+  convention); add one only if a judged read is ever allowed on a non-empty context.

@@ -1,6 +1,7 @@
 """Gate 10 build reds (design gate10-posed-certificate-DESIGN-1206.md r1, A+B confirmed for build
 2026-12-06): the certificate on the code the posed read uses. Fixtures and throwaway homes only."""
 
+import json
 import random
 
 import pytest
@@ -225,6 +226,7 @@ def test_a_held_read_stamps_the_reset_afferent_digest_whatever_the_pending_queue
         )
         assert actor.last_held_afferents == empty
         _teach(brain, actor)
+        carrier = json.dumps(actor.state_dict(), sort_keys=True, default=repr)
         pending = actor.port.context(actor.units, actor.clock, neutered=actor.return_neutered)
         assert afferent_digest(pending) != empty  # the teaching episode really left afferents
         actor.read_held(turns)
@@ -232,3 +234,7 @@ def test_a_held_read_stamps_the_reset_afferent_digest_whatever_the_pending_queue
         assert afferent_digest(
             actor.port.context(actor.units, actor.clock, neutered=actor.return_neutered)
         ) == afferent_digest(pending)  # the read rolled its reset back
+        # A's check 1: the stamp survives the rollback on purpose but is no part of the carrier,
+        # so a restored actor equals its twin
+        assert json.dumps(actor.state_dict(), sort_keys=True, default=repr) == carrier
+        assert "last_held_afferents" not in carrier
