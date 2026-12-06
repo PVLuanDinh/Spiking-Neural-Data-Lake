@@ -17,8 +17,13 @@ GOLDEN = (
 )
 
 
-def _case(seed=7, position=4):
+def _case(seed=7, position=4, stack=False):
+    # stack=False: the protected path is the stack-OFF branch 4 (merge 2026-12-06: a stacked
+    # learner with held lines is refused closed, STACK_HELD_WHY; with none it takes PR 23's
+    # stack-ON branch 4)
     learner = sw._bare_fork(sw.build(seed, "combined"))
+    if not stack:
+        learner.stack = None
     problem = pg.problem(sw.stream_ids("B", 0)[position])
     items = problem.items(seed, "teach")
     return learner, [pg.text(it) for it in items], [problem.label(seed, it) for it in items]
@@ -177,3 +182,17 @@ def test_the_protected_diagnosis_writes_lam_b_and_the_residual():
     d = cc.diagnose(learner, texts, labels)
     assert d.log["protected"] and d.log["proof"] is True
     assert d.log["lam_b"] < 0 and d.log["residual"] >= 0.0
+
+
+def test_a_stacked_learner_with_held_lines_is_refused_closed():
+    # merge of PR 23 f14fb5e2+ into PR 44: the combination is not derived (STACK_HELD_WHY)
+    learner, texts, labels = _case(stack=True)
+    learner._g9_line_mask = [True] * learner.n_in
+    d = cc.diagnose(learner, texts, labels)
+    assert d.kind == "UNRESOLVED" and d.log == {"protected": True, "why": cc.STACK_HELD_WHY}
+
+
+def test_a_stacked_learner_without_held_lines_takes_the_stack_on_branch():
+    learner, texts, labels = _case(stack=True)
+    d = cc.diagnose(learner, texts, labels)
+    assert d.log["reader_config"]["stack"] == "ON" and d.log["reader_config"]["branch"] == 4

@@ -79,7 +79,7 @@ def _episodes(problem_id, seed=0):
 
 
 def _keys(actor, eps):
-    return actor.posed_keys(eps, return_neutered=False)
+    return actor.posed_keys(eps)
 
 
 def _fingerprints(actor):
@@ -184,8 +184,9 @@ def test_held_multi_turn_keys_are_byte_identical_after_a_silent_unit_joins():
 def test_churn_the_fork_resets_to_base_across_live_ticks_and_afferents_move_per_episode(n_ticks):
     """B's churn measurement as a red (02:14Z): (a) a fork of the live reservoir, reset, has the
     same post-reset fingerprint after N live ticks (no adaptive state survives the reset), and the
-    actor's own fork digest is unchanged; (d) the afferent digest does NOT survive a taught episode
-    (the return port's queue fills), so a certificate is recomputed per decision, never reused."""
+    actor's own fork digest is unchanged; (d) FLIPPED at the H merge (PR 48 a5d75483, A+B 03:39Z):
+    the key reads an empty-arrival port, so a taught episode that fills the return queue leaves
+    every digest unchanged (before H the afferent digest moved). Control: the queue filled."""
     with _port_brain() as (brain, _):
         _, _, actor = _bind(brain, n=3)
         eps = _episodes("ii.xor")
@@ -204,9 +205,10 @@ def test_churn_the_fork_resets_to_base_across_live_ticks_and_afferents_move_per_
         r1 = _keys(actor, eps)
         assert r1["digests"] == r0["digests"]
         _teach(brain, actor)
+        actor = brain._g9_actors["ii.xor"]
+        assert actor.port.pending  # control: the taught episode queued arrivals
         r2 = _keys(actor, eps)
-        assert r2["digests"]["afferents"] != r0["digests"]["afferents"]
-        assert {k for k in r0["digests"] if r0["digests"][k] != r2["digests"][k]} == {"afferents"}
+        assert r2["digests"] == r0["digests"] and r2["keys"] == r0["keys"]
 
 
 def test_a_held_read_stamps_the_reset_afferent_digest_whatever_the_pending_queue():
@@ -238,3 +240,46 @@ def test_a_held_read_stamps_the_reset_afferent_digest_whatever_the_pending_queue
         # so a restored actor equals its twin
         assert json.dumps(actor.state_dict(), sort_keys=True, default=repr) == carrier
         assert "last_held_afferents" not in carrier
+
+
+def _cold_codes(monkeypatch, actor, eps):
+    """The input code the COLD judged read (read_held: reset return context) computes, per item."""
+    seen, learner = [], actor.reader.learner
+    real = SpikingInteractionLearner.respond
+
+    def respond(self, x):  # class level: an instance attribute would enter the checkpoint
+        if self is learner:
+            seen.append(tuple(self.encode(x)))
+        return real(self, x)
+
+    monkeypatch.setattr(SpikingInteractionLearner, "respond", respond)
+    for ep in eps:
+        actor.read_held([[text, role, None] for text, role in ep])
+    monkeypatch.undo()
+    return seen[0::2]  # respond runs twice per read event, same features
+
+
+def test_as_built_a_taught_episodes_queue_does_not_move_the_key_off_the_cold_code(monkeypatch):
+    """B's condition (1) (relay 03:11Z), as built: after a real taught episode the queued arrivals
+    are a whole event old (dt >= ~257 steps), so the key read with them equals the cold code."""
+    with _port_brain() as (brain, _):
+        _, _, actor = _bind(brain, n=3)
+        _teach(brain, actor)
+        assert actor.port.pending  # the queue is really non-empty
+        eps = _episodes("ii.xor")
+        assert _cold_codes(monkeypatch, actor, eps) == _keys(actor, eps)["keys"]
+
+
+def test_under_h_the_key_equals_the_cold_reads_input_code_even_with_a_fresh_arrival(monkeypatch):
+    """B's condition (1) at the H merge, prepared now. PLANTED (disclosed): a feed of 1.0 from every
+    unit to every line, and one strong arrival queued at the actor's clock onto every unit, so a key
+    read with the queue differs from the cold code; under H posed_keys reads empty arrivals like the
+    judged read and the codes agree."""
+    with _port_brain() as (brain, _):
+        _, _, actor = _bind(brain, n=3)
+        actor.feed = [[1.0] * len(row) for row in actor.feed]
+        for k, row in enumerate(actor.port.rows):
+            actor.port.weights[k] = 50.0 if row["sign"] > 0 else -50.0
+            actor.port.pending.append((k, actor.clock + 0.5))
+        eps = _episodes("ii.xor")
+        assert _cold_codes(monkeypatch, actor, eps) == _keys(actor, eps)["keys"]

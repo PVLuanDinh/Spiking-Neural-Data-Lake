@@ -1661,6 +1661,9 @@ class Grower:
                 "kind": SOLVE_SNAPSHOT_KIND,
                 "problem_id": loop.problem_id,
                 "items": items,
+                # A 2026-12-06 02:59Z: until H merges, a posed solve can rest on a WARM validation
+                # read while this read is cold, so a solve can carry items read false: count them
+                "items_false": items.count(False),
                 "reader": SOLVE_SNAPSHOT_READER,
                 "digest": before,
                 "route": route,

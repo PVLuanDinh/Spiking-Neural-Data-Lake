@@ -1118,6 +1118,7 @@ class CanonicalGrowthAdapter:
             answer = actor._effect(
                 {
                     "op": "read",
+                    "read_v": 2,
                     "problem_id": pid,
                     "turns": list(turns),
                     "shifted_label": None,
@@ -1293,7 +1294,7 @@ class CanonicalGrowthAdapter:
             # actor's reader learner, every driving unit -- never the chat learner (finding 2026-12-06)
             _, actor = self._require_engine()
             # the read's own neutering (A 02:29Z): the event's value, as `_effect` stored it
-            read = actor.posed_keys(self._episodes, return_neutered=actor.return_neutered)
+            read = actor.posed_keys(self._episodes)
             self.last_diagnosis = capacity_certificate.diagnose_posed(
                 actor.reader.learner,
                 read["keys"],
@@ -1467,6 +1468,18 @@ class CanonicalGrowthAdapter:
         binding, _ = self._require_engine()
         with binding["owner"]._r2_lock:
             return emit_solved(binding["owner"], self.problem.id)
+
+    def held_read(self):
+        """The posed solve snapshot's read (A+B 2026-12-06 02:53Z; `Grower._solve_snapshot`): one
+        bool per taught episode of the problem's first teach epoch, learning off, through
+        `PosedActor.read_held` (cold: the return context is reset first, as every judged read under
+        H). The same read as `held_items` on the live reservoir's fork."""
+        return self.held_items()
+
+    def held_digest(self):
+        """The bound actor's held-read digest (`PosedActor.held_digest`)."""
+        _, actor = self._require_engine()
+        return actor.held_digest()
 
     def held_items(self, *, pool=None, left_units=()):
         """R4: this problem's held items, read through `pool` (None = the live reservoir)."""

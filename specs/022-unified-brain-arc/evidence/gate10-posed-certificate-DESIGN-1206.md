@@ -487,3 +487,147 @@ posed path licenses no growth through the certificate.
   that fires on the SOLVED owner's texts; that admission is now refused, so it admits a silent unit.
   Its claim (reader state and line set unchanged across an admit) is the same. The file is the
   steps 6-8 thread's (PR 48).
+
+### Held-silence folds (A+B confirmed 62d731b8 for today's reach, relay 02:44Z)
+
+- **Solved only (both):** refuse on SOLVED actors only. For each other UNSOLVED actor the admitted
+  units reach, the cold fires are counted per actor (`admit_fires_on_unsolved_session_only`,
+  {actor: admissions}, session only, in `posed_port_report`). Interference on a learning actor can be
+  transfer, so it is reported, not refused.
+- **Condition 1, warm fires: form (a) BUILT** (A's recommendation). `posed_problem.afferent_bound`:
+  the most carried return arrivals can add to a unit's drive at any step. One packet goes out per
+  event, at start + t_post, and an event lasts more than 1.0, so a row's successive arrivals are at
+  least 1.0 apart. Its carried arrivals therefore sum to at most weight / (1 - exp(-1/tau)), counting
+  only positive-weight rows onto the unit.
+  - `PosedActor.may_fire_on_taught(units, bound)` refuses when frozen-code drive + bound reaches
+    threshold at any step of the window on any taught text. This is a superset of the cold check, so
+    one test covers judged (cold) and carried reads.
+  - LIMIT: the bound reads row weights as they stand at the admission. Rows onto the unit that learn
+    later (a learning-on episode of the owner) are not bounded.
+  - B's form, standing: a solved actor read warm is neither protected by this check beyond that
+    limit nor measured. A fixture report of warm fires (units silent cold that fire with carried
+    arrivals on held texts) is OWED before anyone reads solved actors warm.
+- **Condition 2, judged texts: RECORDED, not extended.** Gate 10's claim covers TAUGHT items only (the
+  first teach epoch, which holds every distinct taught text). Every judged read of a solved posed
+  actor today (held_items, the retire guard's trial reads, the freeze set) reads that epoch. Any judged
+  read on another split (held-out, exam, generated construction episodes) must extend the check to
+  its episodes before it judges.
+- **Reach (A's scale note):** the walk visits only actors whose population the admitted units reach
+  (the owner, and every actor sharing its population). Ranks are computed once per distinct text.
+- **Reds** (tests/test_gate10_held_silence.py):
+  - cold-silent but warm-loud refused, and passes with no positive row;
+  - actors on another population are not walked;
+  - on a shared population, another actor's texts refuse if solved and report if not (the walk is
+    read directly, because admit on a shared population is still refused by its own step);
+  - a replayed loud admit applies with no re-check and nothing counted.
+
+### Held-silence folds round 2 (A+B confirmed bab94619, relay 02:50Z)
+
+- **Licence scope (both):** the check protects COLD reads at any later row weight, because cold
+  silence depends only on the unit's frozen input weights and threshold. A licence claims cold
+  protection only and must say so. OWED (A), with the warm-fire fixture report: before any warm read
+  of a solved actor is judged, either re-check at each row-weight change onto those units or cap those
+  rows.
+- **Premise red (B):** test_one_rows_arrivals_are_at_least_one_step_apart_on_real_timing teaches one
+  ii.xor episode eight times on the real clock with no reset, then reads the gap between successive
+  arrivals on every row from the port's queue. Each must be >= 1.0. As built the gap is one whole
+  event (about 257 steps, t_post 256), which is large slack. The kernel premise (PSP exp(-dt/tau),
+  peak 1, arrivals >= 1.0 apart) is stated beside `afferent_bound`.
+- **Interleaved clocks, OWED (A):** the spacing comes from ONE actor's clock. On a shared population
+  two actors' events could land on one row closer together. When shared admit is lifted, the premise
+  is restated for interleaved clocks, with a red.
+- **Over-refusal counted (A):** `held_silence` also returns `bound_only`, the refused unit ids that are
+  silent cold. The Brain counts such admissions as `admit_refused_bound_only_session_only`. Red: the
+  edge unit's refusal counts 1, and a cold-loud refusal counts 0.
+- **Rows read = rows delivered (A point 4), from code:**
+  - `expanded` copies the admit's `attachments` into the staged factory (posed_problem.py:1672).
+  - The port is built from `factory["attachments"]` (posed_problem.py:1161-1166).
+  - Its learned rows and initial weights are those rows (grown_code.py:439). A wiring hook can only
+    drop rows (grown_code.py:426), so the bound is never below the port's.
+  - `context` delivers arrivals only for `self.rows` (grown_code.py:485).
+  - New unit ids are fresh, so no older row targets them.
+  - Red: test_the_bound_reads_the_rows_the_installed_port_delivers (equal bounds after install).
+- **Counter fix (A, relay 02:53Z; round 2 confirmed at 26d38347):** `admit_refused_bound_only_session_only`
+  now counts an admission only when the bound ALONE refuses it (`bound_only == refused`: no unit is
+  cold-loud on any solved actor). Red: one cold-loud + one bound-only unit in one admission is refused
+  and the count stays 0.
+
+## Posed solve snapshot, built 2026-12-06 (A+B order, relay 02:53Z)
+
+- **What:** `CanonicalGrowthAdapter.held_read` / `held_digest`. With both present, `Grower.pose_taught`
+  wires `on_solve = Grower._solve_snapshot` exactly as on the arm path. The standing rulings apply
+  unchanged: per-item rule, snapshot = baseline, first write at the solve, OR over snapshots.
+- **Read path that writes the first snapshot:** `GrowthLoop._attempt` runs the solving attempt.
+  Then, BEFORE `record_attempt`, it calls `on_solve` → `Grower._solve_snapshot` →
+  `CanonicalGrowthAdapter.held_read` → `growth_loop.held_items(owner, problem, seed)` →
+  `PosedActor.read_held` on a reset fork of THE reservoir. That read is cold: the return context is
+  reset first (HELD_AFFERENTS), as every judged read under H. It gives one bool per taught episode of
+  the first teach epoch, learning off, everything rolled back. The posed "solved" op (R1) is told
+  AFTER, so the snapshot's digest is the pre-solved-stamp learner.
+- **held_digest** (`PosedActor.held_digest`): sha256 over the reader's state mark (learner weights,
+  solved stamp, return-port weights), the units, the feed, and a reset fork's fingerprint of THE
+  reservoir. A held read leaves it unchanged (read_held rolls back). `_solve_snapshot` checks it before
+  and after the read.
+- **No live ledger write:** the snapshot rides on a pose, and a pose is refused on the live home
+  (`Grower._refuse_live_home` in `pose_arm`, the one constructor). The first live write goes with
+  Luan's yes on live posed growth.
+- **Off-loop route:** not wired for the posed path. `snapshot_off_loop_solve` needs the arm's
+  `attempts[-1]["digest"]`, and the adapter keeps no attempts list. It is refused as built (no
+  `attempts`), which fails closed.
+- **Reds** (tests/test_posed_solve_snapshot.py):
+  - the digest ignores a held read and moves with real teaching;
+  - a posed loop solve (the solve DECISION planted, everything else real) writes one snapshot row:
+    loop route, the reader named, items equal to a held read right after; and the pose row carries
+    solve_snapshot True.
+- **Consequence:** a posed problem solved on the loop by this build now has a snapshot, so a later
+  held pose that finds none raises the existing fault. Today a posed held pose is still refused (the
+  adapter has no trial/crosses), so the snapshot's first consumer is the posed retention block, when
+  it is built.
+- **CONFIRMED by A+B (relay 02:59Z): d99425a9 and 4f87d456.** No change to the digest.
+- **Stamp, OWED line (both, after a round; losing = B's earlier "take the stamp out"):** the solved stamp
+  STAYS in `held_digest`. The snapshot digest is the PRE-stamp state, so no consumer may test it for
+  equality against a post-stamp digest. Reason (A, from code): `ReaderState.lines` reads a pool wider
+  than n_in only when `solved` is set, over the line set the stamp records, so once the pool grows the
+  stamp changes what a held read does; dropping it would fail open. If a consumer ever needs a
+  comparison across the stamp, the fix is a second digest recorded on the solved row right after
+  stamping, never dropping the stamp. The red stays: snapshot items equal a held read taken right
+  after the solved op (test_a_posed_loop_solve_writes_the_snapshot_through_the_held_read).
+- **Warm validation until H (A, B):** until PR 48's H build merges into PR 23, the solve decision can
+  rest on carried (warm) answers while the snapshot is cold, so a solve can carry a snapshot with some
+  items false. Every snapshot row (both routes) now records `items_false` (grower.py
+  `_solve_snapshot`). PREREQUISITE (B): no posed retention block runs before the H merge.
+- **H merge conditions prepared (relay 03:11Z; nothing moved yet):**
+  - B's condition (1): two reds in tests/test_gate10_posed_certificate.py.
+    - test_as_built_a_taught_episodes_queue_does_not_move_the_key_off_the_cold_code is plain and passes.
+      Disclosed: on the fixture's own feed the queued arrivals are a whole event old.
+    - test_under_h_the_key_equals_the_cold_reads_input_code_even_with_a_fresh_arrival is a STRICT XFAIL
+      until the H fold merges. It is PLANTED: a feed of 1.0 and a strong arrival at the actor's clock, so
+      the key read with the queue differs from the cold code (checked with --runxfail: the codes differ).
+  - Condition (2): posed_keys moves to empty arrivals in the merge commit, and the xfail mark comes off
+    in the same commit.
+  - Condition (3): the unpruned return pending list is a named prerequisite gate of the posed retention
+    block (N2 criteria). It must be bounded before any long or counted posed teaching run, or any live
+    posed use. Steps 6-8 writes the owed line.
+
+## H merged (PR 48 a5d75483 into PR 23, A+B clearance 03:39Z)
+
+- `posed_keys` reads an empty-arrival port (`port.context(..., neutered=True)`: same validation and
+  the same dict a cold read gets). The keyword `return_neutered` is gone: on empty arrivals it changes
+  nothing. Callers updated (growth_loop diagnose, test doubles).
+- Strict xfail removed from the key-identity red (9d4c25bf); it passes.
+- Pins H flips, rewritten and disclosed in their docstrings (not loosened): A's 02:29Z neutering fold
+  becomes "the key does not depend on neutering" (control: the neutering really changed); churn red
+  part (d) becomes "a taught episode that fills the queue leaves every digest and key unchanged"
+  (control: the queue filled). The earlier finding "afferent digest changes per taught episode ->
+  per-decision recompute" is SUPERSEDED for the key; certificates are still recomputed per decision.
+- Merge resolution: posed_problem.py keeps PR 23's `_turn_features` with PR 48's `_effect`/`_pose`
+  split. One semantic conflict was fixed in the merge: H's cold read sliced `port.pre[:]`, but PR 23
+  step 2d-i made pre/post `SparseRows`; now `pre.clear()` / `post.clear()` (every row None, same length).
+- Census widened (A+B union; steps 6-8 owner agreed it lands here): `_door_flags` in
+  tests/test_g9_posed_actor.py. FOUND on the tree, pinned by exact equality and routed, not accepted:
+  instruments/joint_mask_search.py sends reads WITHOUT read_v straight to `actor._effect` (4 calls),
+  so they run with pre-H carried semantics; instruments/replay_hydration.py passes a "bind" variable to
+  `_g9_apply_source` (1 call; the live door checks it at run time).
+- Owed line (A): if a dynamic read builder ever appears, `_effect` gets `journaled=True` passed only by
+  the single boot-replay call site. B objects (replay shares `_effect` and must accept v1); no runtime
+  check in `_effect` now.

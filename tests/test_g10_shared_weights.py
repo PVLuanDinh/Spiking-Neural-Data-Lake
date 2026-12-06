@@ -1257,6 +1257,10 @@ def test_nothing_but_consolidation_own_step_computes_with_its_reference_weights(
         ("g10_shared_weights.py", "kept"),
         ("g10_shared_weights.py", "learner_digest"),  # read for the digest only
         ("g10_shared_weights.py", "replay_deposit"),  # the same put-back write on a fork
+        (
+            "capacity_certificate.py",
+            "cascade_digest",
+        ),  # PR 23 (stack-ON certificate): a read for a digest
     }  # _part_state, _cum_arm, _prev_writes reach it by name or via obj (checks only)
 
 
