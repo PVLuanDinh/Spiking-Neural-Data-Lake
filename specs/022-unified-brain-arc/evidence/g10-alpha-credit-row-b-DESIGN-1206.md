@@ -165,6 +165,12 @@ Build choices (G3, disclosed):
 - Regression: 752 related tests pass; 3 fail, all failing at HEAD before this build (test_import_direction allowlist,
   test_fcc_e5 h5py, test_g9live_live_home ledger; owners named in the eligibility design sec 13).
 - NOT run: the learnability re-run. It waits for S1's reading; seeds are claimed only after that. Results will be
-  labelled "output map planted" (component check, never "composition learned").
+  labelled "output map planted" (component check, never "composition learned"). A result with the guard off
+  (label_band None) also carries "guard OFF" beside it (B 22:29Z).
+- DATED LINE (2026-12-06, B 22:29Z): the bare (non-composite) return rows' read-RPE credit fault stays OWED. This
+  row does not fix it; no live use of bare return-row learning until its own row lands.
+- Routed reds kept listed (A+B 22:29Z): test_import_direction allowlist, test_fcc_e5 (h5py), test_g9live_live_home
+  ledger. All three fail at HEAD before this row.
+- Dev control on spent seed 50110 (A 22:29Z, report only): g10-alpha-rowb-control-50110/READING.md.
 - Owed (unchanged): learned-out arm design; bare return rows' own row; owed lines (a) on-demand fill and (b)
   composite teaching through the trial path; Windows GOLDEN.
