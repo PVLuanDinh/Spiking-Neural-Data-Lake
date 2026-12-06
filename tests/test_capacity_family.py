@@ -183,12 +183,42 @@ def test_masking_keeps_held_lines_held_and_a_line_wrongly_freed_flips_the_verdic
 def test_finding_on_the_stack_on_learner_the_carried_read_cannot_say_separable():
     """FINDING pinned (for A+B): with grown units on a stack-ON learner (the testbed and engine as
     built), the certificate's grown branch returns UNRESOLVED (constraints derived for the stack OFF
-    only), so 3e's pin 1 cannot fire there: the transfer count is 0 by the instrument, not by the
-    learner."""
+    only), so 3e's pin 1 cannot fire there. A+B Dec 6 01:33Z: that is NOT MEASURABLE, never "no
+    transfer" (the silent 0)."""
     learner, items = _with_witness(_served()[0], stack_off=False)
     assert learner.stack is not None
     assert all(
         learner.route_text(t) == y for t, y in items
     )  # the units do solve it on the real reader
     r = cf.masked_reading(learner, items)
-    assert r["carried"] == "UNRESOLVED" and r["label"] == "no transfer"
+    assert r["carried"] == "UNRESOLVED" and r["label"] == "NOT MEASURABLE (stack ON)"
+
+
+def test_the_exact_check_refuses_a_separable_layouts_candidate_witness():
+    """Amendment 2 planted red: the XOR id's exact Farkas multipliers, offered for the same four
+    texts under a separable labelling, are refused by the exact rational check (y >= 0, y != 0,
+    A^T y = 0 from integer keys); a float-rounded copy of the true witness is refused too."""
+    from fractions import Fraction
+
+    from snn_data_lake.growth import capacity_certificate as cc
+
+    learner, items = cf.incumbent(), cf.quad_items(_served()[0])
+    texts = [t for t, _ in items]
+    ys = [learner.responses.index(y) for _, y in items]
+    keys = cc.current_keys(learner, texts, (), None)
+    lam = cc.diagnose(learner, texts, [y for _, y in items]).witness.lam
+    assert cc.check_farkas(keys, ys, lam)
+    sep = [ys[0], ys[0], 1 - ys[0], 1 - ys[0]]
+    assert sep != ys and not cc.check_farkas(keys, sep, lam)
+    assert cc.farkas_witness(keys, sep, len(learner.responses)) is None
+    nudged = {k: v + Fraction(1, 10**9) * (j == 0) for j, (k, v) in enumerate(lam.items())}
+    assert not cc.check_farkas(keys, ys, nudged)
+
+
+def test_the_bucket_distribution_counts_every_served_and_refused_code():
+    """A+B (c): served vs refused code buckets side by side, per world, by band of 11 codes."""
+    lay = cf.layout("cap4r", 0)
+    dist = cf.distribution("cap4r", 0)
+    assert set(dist) == {"served", "refused"} and len(dist["served"]) == len(cf.BANDS)
+    assert sum(dist["served"]) == 4 * len([q for q in lay["problems"] if q])
+    assert sum(dist["refused"]) == 4 * len(lay["refused"])

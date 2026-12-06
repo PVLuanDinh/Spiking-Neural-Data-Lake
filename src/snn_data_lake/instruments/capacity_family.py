@@ -312,8 +312,9 @@ def _kind(d):
 def masked_reading(learner, items):
     """Contract 3e, pin 2: the certificate on the carried learner (protected: its held lines stay held), then
     on a copy with ONLY the grown port removed (every mask kept). transfer = fresh proof CAPACITY, carried
-    SEPARABLE, masked CAPACITY; instrument fault = carried SEPARABLE and masked still SEPARABLE. Both reads
-    are on copies: the learner is never changed."""
+    SEPARABLE, masked CAPACITY; instrument fault = carried SEPARABLE and masked still SEPARABLE; carried
+    UNRESOLVED without a proof = NOT MEASURABLE (on a stack-ON learner until the stack-ON carried certificate
+    exists). Both reads are on copies: the learner is never changed."""
     from snn_data_lake.growth import capacity_certificate as cc
     from snn_data_lake.readout.posed_problem import units_from_rows
 
@@ -332,9 +333,28 @@ def masked_reading(learner, items):
     masked_copy._g9_context = None
     masked = _kind(cc.diagnose(masked_copy, texts, labels))
     label = "no transfer"
-    if fresh == "CAPACITY" and carried == "SEPARABLE":
+    if carried == "UNRESOLVED":  # no proof either way: never the silent 0 (A+B Dec 6 01:33Z)
+        label = "NOT MEASURABLE (stack ON)" if learner.stack is not None else "NOT MEASURABLE"
+    elif fresh == "CAPACITY" and carried == "SEPARABLE":
         label = "transfer" if masked == "CAPACITY" else "instrument fault"
     return {"fresh": fresh, "carried": carried, "masked": masked, "label": label}
+
+
+BANDS = tuple((lo, min(lo + 11, pg.N_IN)) for lo in range(pg.MIN_BUCKET, pg.N_IN, 11))
+
+
+def distribution(family, world):
+    """{served, refused}: code appearances per band of BANDS (A+B Dec 6: printed side by side, so a
+    refusal pattern tied to where codes sit in the rank code is visible)."""
+    lay = layout(family, world)
+
+    def bands(quads):
+        return [sum(lo <= c < hi for q in quads for c in q) for lo, hi in BANDS]
+
+    return {
+        "served": bands([q for q in lay["problems"] if q]),
+        "refused": bands([q for q, _ in lay["refused"]]),
+    }
 
 
 def self_check(worlds=(0, 1)):
@@ -359,6 +379,8 @@ def self_check(worlds=(0, 1)):
                 f"{family} w{world}: served {len(served)}, refused {len(lay['refused'])} {reasons}, "
                 f"end-refused {len(lay['end_refused'])}, digest {digest(family, world)[:12]}"
             )
+            dist = distribution(family, world)
+            print(f"  code bands {BANDS}: served {dist['served']}, refused {dist['refused']}")
     print(
         "capacity_family self-check OK (construction only; out of the registered set; no learner taught)"
     )
