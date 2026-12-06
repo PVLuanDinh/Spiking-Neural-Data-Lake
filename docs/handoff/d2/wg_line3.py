@@ -83,7 +83,9 @@ def main(argv):
     us, rec = stream(argv[0])
     files = {**ww.FILES, "wg_longwake": HERE / "wg_longwake.py",
              "wg_line3": Path(__file__).resolve(), "wg_line3_record": HERE / "wg_line3_record.py"}
-    out = str(Path(argv[1]).resolve())
+    out = Path(argv[1]).resolve()
+    lw._check(not any((p / ".git").exists() for p in out.parents), "OUT_DIR lies in a git worktree")
+    out = str(out)
     wm._per_seed(out, [int(s) for s in argv[2:]], lambda s, f: run_seed(s, f, us, rec, files))
     return 0
 

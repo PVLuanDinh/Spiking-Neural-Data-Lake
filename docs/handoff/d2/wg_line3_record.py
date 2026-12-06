@@ -1,33 +1,46 @@
-"""Owed line 3 recorder (WG-LINE3-PREDATA-DRAFT-1206.md s2): copy the live lake without stopping
-the brain, boot a second copy with every outward connection refused, and record the exact 64-wide
-vectors `_drive_reservoir` hands to `reservoir.percept` on 22,400 wake percepts. Runs on Luan's
-machine only. The recorded array is private (percepts derived from chat): it is never uploaded;
-only the printed facts and hashes leave the machine.
+"""Owed line 3 recorder (WG-LINE3-PREDATA-DRAFT-1206.md s2, s7): copy the live lake, boot a second
+copy with outward connections and child processes refused at the Python layer, and record the exact
+64-wide vectors `_drive_reservoir` hands to `reservoir.percept` on 22,400 wake percepts. Runs on
+Luan's machine only. The recorded array is private (percepts derived from chat): it is never
+uploaded; only the printed facts and hashes leave the machine.
 
-  python -I wg_line3_record.py <LIVE_HOME> <WORK_DIR>
+  python -I wg_line3_record.py <LIVE_HOME> <WORK_DIR> [--cap-min 180]
 
-WORK_DIR must not exist and must not lie inside LIVE_HOME. It receives:
-  copy/       the verified copy (byte-identical to the live lake at a quiet stamp); never booted,
-              so another check (the drift check) may read it afterwards
+WORK_DIR must not exist, must not lie inside LIVE_HOME, and no parent of it may hold a .git. It
+receives:
+  copy/       the verified copy (byte-identical to the live lake at a quiet stamp); never booted
   boot/       a second copy that the recording brain boots and writes into
   percepts.npy, record.json   the recording and its facts (record.json holds no percept values)
 
-Run it with the interpreter and checkout the live brain runs on, so the copy boots the live code.
+The wall-clock cap (C+D, 17:02Z) defaults to 180 minutes (Luan's yes, 17:08Z: up to about 3 h).
+The first 1,000 ticks are timed; if the projection passes the cap the run stops before going on.
+At the cap the run stops cleanly and is marked short, which the pool read refuses.
+
+An audit hook (C+D), installed after the copy and the imports and before the brain boots, stops
+the process at once, exit 3, on: any write, rename, remove, mkdir,
+truncate, chmod or utime under LIVE_HOME; any write outside WORK_DIR (the system temp folder is
+allowed and counted); any non-loopback name lookup, socket connect or send; any child process.
 """
 
-import copy
-import hashlib
-import json
-import os
-import shutil
-import socket
 import sys
-import time
-from pathlib import Path
 
-import numpy as np
+sys.dont_write_bytecode = True  # no .pyc lands in the checkout (a write outside WORK_DIR)
 
-PERCEPTS, TICK_CAP, EXACT, TRIES = 22_400, 4 * 22_400, 100, 5
+import copy  # noqa: E402
+import hashlib  # noqa: E402
+import json  # noqa: E402
+import os  # noqa: E402
+import platform  # noqa: E402
+import shutil  # noqa: E402
+import subprocess  # noqa: E402
+import tempfile  # noqa: E402
+import time  # noqa: E402
+from pathlib import Path  # noqa: E402
+
+import numpy as np  # noqa: E402
+
+PERCEPTS, TICK_CAP, EXACT, TRIES, PROBE = 22_400, 4 * 22_400, 100, 5, 1000
+LOOPBACK = ("127.", "::1", "localhost")
 
 
 def _red(ok, what):
@@ -39,9 +52,112 @@ def _bytes_view(snap):  # (size, digest) per file: a copy keeps bytes, not every
     return {k: (None if v is None else v[1:]) for k, v in snap.items()}
 
 
+def provenance():
+    """C1: which code ran. Taken before the audit hook, which refuses child processes."""
+    import snn_data_lake
+
+    pkg = Path(snn_data_lake.__file__).resolve().parent
+
+    def git(*a):
+        r = subprocess.run(["git", "-C", str(pkg), *a], capture_output=True, text=True)
+        return r.stdout.strip() if r.returncode == 0 else None
+
+    status = git("status", "--porcelain")
+    caches = {}  # the brain's corpus caches: part of its percept sources; absent = it would fetch
+    for name in ("sndl_corpus.txt", "sndl_cmudict.dict"):
+        p = Path(tempfile.gettempdir()) / name
+        _red(p.is_file() and p.stat().st_size > 0, f"corpus cache {p} absent: the brain would "
+             "fetch it from the web; ask C+D before going on")
+        caches[name] = hashlib.sha256(p.read_bytes()).hexdigest()
+    return {"snn_data_lake": str(pkg / "__init__.py"), "git_commit": git("rev-parse", "HEAD"),
+            "git_dirty": None if status is None else bool(status),
+            "python": sys.version.split()[0], "python_impl": platform.python_implementation(),
+            "gil_disabled": not getattr(sys, "_is_gil_enabled", lambda: True)(),
+            "numpy": np.__version__, "corpus_caches_sha256": caches}
+
+
+def daemon_off(where):
+    """C2: the learn daemon holds a machine-wide OS lock while it runs; take it and let it go."""
+    from snn_data_lake.engine.learn_daemon import _lock_one
+
+    lock = os.path.join(tempfile.gettempdir(), "sndl_learn_daemon.default.lock")
+    fh = _lock_one(lock)
+    _red(fh is not None, f"daemon running ({where} check: machine lock {lock} is held)")
+    fh.close()
+    return where
+
+
+def _under(p, root):
+    try:
+        Path(os.path.abspath(p)).relative_to(root)
+        return True
+    except ValueError:
+        return False
+
+
+def install_hook(live, work, counts):
+    """C2/D2/D3/D4: stop at once on the first forbidden event (os._exit: no caller swallows it)."""
+    tmp = Path(os.path.abspath(tempfile.gettempdir()))
+    wflags = os.O_WRONLY | os.O_RDWR | os.O_CREAT | os.O_APPEND | os.O_TRUNC
+
+    def stop(what):
+        print(f"RED (stop): audit hook: {what}", flush=True)
+        os._exit(3)
+
+    def check_write(p, what):
+        if not isinstance(p, (str, bytes, os.PathLike)):
+            return
+        p = os.fsdecode(p)
+        if p == os.devnull:
+            return
+        if _under(p, live):
+            stop(f"{what} under the live lake: {p}")
+        if _under(p, work):
+            return
+        if _under(p, tmp):
+            counts["temp_writes"] += 1
+            return
+        stop(f"{what} outside WORK_DIR: {p}")
+
+    def hook(event, args):
+        if event == "open":
+            path, mode, flags = args
+            writing = (isinstance(mode, str) and any(c in mode for c in "wax+")) or (
+                mode is None and isinstance(flags, int) and flags & wflags)
+            if writing:
+                check_write(path, "write")
+        elif event in ("os.rename", "os.replace", "os.link", "os.symlink"):
+            check_write(args[0], event)
+            check_write(args[1], event)
+        elif event in ("os.remove", "os.rmdir", "os.mkdir", "os.truncate", "os.chmod",
+                       "os.utime", "shutil.rmtree"):
+            check_write(args[0], event)
+        elif event in ("socket.connect", "socket.sendto", "socket.sendmsg", "socket.getaddrinfo",
+                       "socket.gethostbyname", "socket.gethostbyname_ex"):
+            if event.startswith("socket.get"):  # a name lookup is outward traffic (DNS)
+                addr = args[0] if args else None
+            else:
+                addr = args[1] if len(args) > 1 else None
+            host = addr[0] if isinstance(addr, tuple) and addr else addr
+            if isinstance(host, bytes):
+                host = host.decode(errors="replace")
+            if isinstance(host, str) and host.startswith(LOOPBACK):
+                counts["loopback"] += 1
+                return
+            stop(f"{event} to {addr!r}")
+        elif event in ("subprocess.Popen", "os.system", "os.exec", "os.spawn", "os.posix_spawn",
+                       "os.fork", "os.startfile"):
+            import traceback
+
+            traceback.print_stack(limit=40)
+            stop(f"child process ({event}) {args[:2]!r}"[:300])
+
+    sys.addaudithook(hook)
+
+
 def take_copy(live, dst):
-    """s2.1: stamp, copy while the daemon runs, stamp again; accept only if nothing was written
-    during the copy and the copy's bytes equal the stamp's, file for file."""
+    """s2.1: stamp, copy, stamp again; accept only if nothing was written during the copy and the
+    copy's bytes equal the stamp's, file for file."""
     from snn_data_lake.substrate.home import lake_snapshot
 
     for attempt in range(1, TRIES + 1):
@@ -57,27 +173,20 @@ def take_copy(live, dst):
                      "separate yes from Luan (not covered by this ask)")
 
 
-def refuse_network():
-    """Red 3: any outward connection attempt from this process is refused and counted."""
-    tries = []
-
-    def refuse(*a, **k):
-        tries.append(repr(a[:2])[:80])
-        raise OSError("REFUSED: wg_line3_record allows no outward connection")
-
-    socket.socket.connect = refuse
-    socket.socket.connect_ex = refuse
-    socket.create_connection = refuse
-    return tries
-
-
 def main(argv):
+    cap_min = 180.0
+    if "--cap-min" in argv:
+        i = argv.index("--cap-min")
+        cap_min, argv = float(argv[i + 1]), argv[:i] + argv[i + 2 :]
     if len(argv) != 2:
         raise SystemExit(__doc__)
     live, work = Path(argv[0]).resolve(strict=True), Path(argv[1]).resolve()
     _red(not work.exists(), f"{work} exists")
     _red(live not in work.parents and work != live, "WORK_DIR lies inside the live lake")
-    work.mkdir(parents=True)
+    _red(not any((p / ".git").exists() for p in work.parents), "WORK_DIR lies in a git worktree")
+    size = sum(f.stat().st_size for f in live.rglob("*") if f.is_file())
+    free = shutil.disk_usage(work.parent).free
+    _red(free > 3 * size + (1 << 30), f"free disk {free >> 20} MiB < 3 x lake + 1 GiB")
     os.environ["SNDL_LIVE_HOME_GUARD"] = "1"  # a popped NORD_HOME never falls back to a live home
 
     from snn_data_lake.substrate.home import (
@@ -86,15 +195,22 @@ def main(argv):
         live_lake_untouched,
     )
 
-    root = Path(__file__).resolve().parents[3]
-    others = {p: lake_snapshot(p) for p in (root / "models", root / "logs")}  # red 2
-    before, attempts = take_copy(live, work / "copy")
+    code = provenance()
+    checks = [daemon_off("start")]
+    counts = {"temp_writes": 0, "loopback": 0}
+    work.mkdir(parents=True)
+    before, attempts = take_copy(live, work / "copy")  # reads live only; red 1 re-checks it
+    copy_snap = lake_snapshot(work / "copy")  # D5: the drift check may read WORK/copy afterwards
     shutil.copytree(work / "copy", work / "boot", symlinks=True)
     os.environ["NORD_HOME"] = str(assert_not_live_home(str(work / "boot"), live_home=str(live)))
-    tries = refuse_network()
+
+    # imported before the hook: torch's import locates shared libraries with a child process
+    import torch  # noqa: F401
 
     from snn_data_lake.engine import brain as B
     from snn_data_lake.substrate.home import load_state
+
+    install_hook(live, work, counts)  # from here on, the brain's whole session is under the hook
 
     rec = load_state(B.RESERVOIR_STATE, default=None)  # the live pool's record, read on the copy
     _red(isinstance(rec, dict), "red 4: the lake holds no reservoir record")
@@ -116,34 +232,47 @@ def main(argv):
         return out
 
     b.reservoir.percept = percept
-    t0, ticks = time.time(), 0
+    cap_s, t0, ticks, stop_why, projected = cap_min * 60, time.time(), 0, None, None
     while len(got) < PERCEPTS and ticks < TICK_CAP:
         b.tick()
         ticks += 1
+        if ticks == PROBE:
+            projected = (time.time() - t0) / PROBE * ticks / max(len(got), 1) * PERCEPTS
+            if projected > cap_s:
+                stop_why = f"projection {projected / 60:.0f} min > cap {cap_min:.0f} min"
+                break
+        if time.time() - t0 > cap_s:
+            stop_why = f"wall cap {cap_min:.0f} min reached"
+            break
     wall = time.time() - t0
     imap = b._input_map.record()["weights_sha256"] if b._input_map is not None else None
     refusals = b._reservoir_refusals
     b.close()
 
-    _red(not tries, f"red 3: outward connection attempts {tries}")
     for i, x in enumerate(got[:EXACT]):
         start.percept(x)
         _red(start.fingerprint() == fps[i], f"red 5: replayed tick {i + 1} differs")
-    for p, snap in others.items():
-        _red(live_lake_untouched(str(p), snap)[0], f"red 2: {p} changed")
+    _red(live_lake_untouched(str(work / "copy"), copy_snap)[0], "WORK/copy changed")
+    checks.append(daemon_off("end"))
     ok, changed = live_lake_untouched(str(live), before)
-    _red(ok, f"red 1: live lake changed {changed[:5]}")
+    _red(ok, f"red 1: live lake stamp moved (the hook saw no write from here) {changed[:5]}")
 
     us = np.array(got[:PERCEPTS])
-    np.save(work / "percepts.npy", us)
+    short = len(us) < PERCEPTS
+    if not short:
+        np.save(work / "percepts.npy", us)
     facts = {
-        "percepts": len(us), "short": len(us) < PERCEPTS, "brain_ticks": ticks,
-        "wall_s": round(wall), "copy_attempts": attempts, "copy_way": "no-stop, equal stamps",
-        "seed": seed, "params_crc": rec["params_crc"], "restored_ticks": rec["ticks"],
+        "percepts": len(us), "short": short, "stop": stop_why, "brain_ticks": ticks,
+        "wall_s": round(wall),
+        "projected_s_at_1000": None if projected is None else round(projected),
+        "cap_min": cap_min, "copy_attempts": attempts, "copy_way": "equal stamps, bytes equal",
+        "live_stamp_moved": False, "daemon_checks": checks, "seed": seed,
+        "params_crc": rec["params_crc"], "restored_ticks": rec["ticks"],
         "input_map_sha256": imap, "reservoir_refusals": refusals,
         "percepts_sha256": hashlib.sha256(us.tobytes()).hexdigest(),
         "recorder_sha256": hashlib.sha256(Path(__file__).read_bytes()).hexdigest(),
-        "reds": "1-5 held", "outward_attempts": 0,
+        "reds": "1-5 held", "network": "refused at the Python audit layer; loopback counted",
+        "loopback_events": counts["loopback"], "temp_writes": counts["temp_writes"], "code": code,
     }
     (work / "record.json").write_text(json.dumps(facts, indent=1) + "\n")
     print(json.dumps(facts, indent=1))

@@ -187,3 +187,56 @@ The reader's selfcheck passes three cases: flat, NOT HEAVY, and heavy-only drift
   89,600; a short recording is refused by the pool read.
 - The pool read takes 139 s per seed in one process (cloud, fixture stream), so about 40 minutes for 62 seeds on 4
   workers.
+
+### 7.1 C+D build review folds (17:02Z) and Luan's length yes (17:08Z)
+
+C and D confirmed c92de56b with changes, all folded before step 1.
+- **C1, code provenance.** record.json `code` holds:
+  - `snn_data_lake.__file__`;
+  - the git commit and dirty state of its tree;
+  - the Python version, the implementation and whether the GIL is off;
+  - the numpy version;
+  - the sha256 of the brain's two corpus caches.
+
+  The pool rows carry the record, and the reader prints `code`.
+- **C2, the daemon stays off.** The daemon's machine-wide OS lock is taken and released at the start and again
+  before red 1; the record names both checks. A held lock stops the run, and the stop names which check fired.
+- **D2 and D3, audit hook.** A `sys.addaudithook` stops the process at once (exit 3, `os._exit`) on:
+  - any write-mode open, rename, replace, link, remove, rmdir, mkdir, truncate, chmod or utime under LIVE;
+  - any write outside WORK. The system temp folder and `os.devnull` are allowed; temp writes are counted.
+
+  The end snapshot of LIVE is kept as a second check. If it moved, the stop names it as not from this process.
+  The hook is installed after the copy and the imports, so it covers the brain's whole session. The copy phase
+  only reads LIVE, and red 1 re-checks that. torch's import runs `ldconfig` as a child process, so torch is
+  imported before the hook. Bytecode writing is off.
+- **D4, network and child processes.** The hook stops on:
+  - any non-loopback name lookup (`socket.getaddrinfo`, `gethostbyname`);
+  - any connect, `sendto` or `sendmsg`;
+  - any child process (`subprocess.Popen`, `os.system`, exec, spawn, `posix_spawn`, fork, startfile).
+
+  Loopback events are counted, not stopped. Wording: "refused at the Python audit layer" (C); a C extension's own
+  sockets are not seen.
+- **D1, wall cap.** `--cap-min` defaults to 180, per Luan's 17:08Z yes to about 3 hours. The first 1,000 ticks are
+  timed, and a projection past the cap stops the run there. At the cap the run stops cleanly and is marked short.
+  A short run writes no percepts.npy, and the pool read refuses it.
+- **D5.** WORK/copy is snapshotted before the boot and checked unchanged at the end.
+- **D6.** The reader refuses if owed read 4's source label is not found to replace.
+- **D7.** Free disk must exceed 3 x the lake + 1 GiB before copying.
+- **C low.** No `.git` may exist in any parent of WORK or OUT.
+- **Found while folding: the brain fetches a corpus from the web.** `corpus_stream` fetches Pride and Prejudice from
+  gutenberg.org when `<temp>/sndl_corpus.txt` is absent. The hook stopped the cloud smoke on that lookup. The
+  recorder therefore refuses before boot if either corpus cache is absent, so the copy uses the same text as the
+  live brain. Each cache's sha is recorded.
+
+**Reds seen firing in the cloud at the fold**, on a throwaway lake:
+- a write under LIVE (the file is never created);
+- a write outside WORK;
+- a name lookup, by host name and by numeric IP;
+- a child process;
+- the daemon lock held by another process;
+- replay differing at percept 5;
+- wall cap reached, with the run marked short;
+- the projection stop at 1,000 ticks (36 min > a 1 min cap);
+- a corpus cache absent.
+
+A clean smoke ends with reds "1-5 held", temp_writes 5 and loopback 0.

@@ -31,6 +31,7 @@ def read(rows, seeds):
           f"first at tick {r0['first_recur_tick']} (period {r0['period']}), input map "
           f"{r0['record'].get('input_map_sha256')}, heavy share at 1: "
           f"{r0['heavy_nonzero_one']:.3f}")
+    print(f"code that recorded: {json.dumps(r0['record'].get('code'))}")
     out = {}
     for drive in ("live", "heavy"):
         sub = [dict(r, kind="arm") for r in rows if r["kind"] == "arm" and r["drive"] == drive]
@@ -46,8 +47,10 @@ def read(rows, seeds):
         buf = io.StringIO()  # owed read 4's reader, its source label replaced by this stream's
         with contextlib.redirect_stdout(buf):
             out[drive] = lr.read(list(inputs.values()) + sub, seeds)
-        print(buf.getvalue().replace("source 1a, SHD test-split pack",
-                                     f"recorded live mix, {drive} drive"), end="")
+        label = "source 1a, SHD test-split pack"  # D r2: the upstream label must be found
+        if label not in buf.getvalue():
+            raise SystemExit("REFUSED: owed read 4's reader no longer prints its source label")
+        print(buf.getvalue().replace(label, f"recorded live mix, {drive} drive"), end="")
     for r in rows:
         if r["kind"] == "busiest" and r["seed"] == seeds[0]:
             print(f"busiest block {r['block']} (report only, seed {r['seed']}): {r['arm']} N "
@@ -81,7 +84,8 @@ def selfcheck():
         for s in seeds:
             out.append({"seed": s, "kind": "input", "distinct_after_front_end": 21000,
                         "ticks": 22400, "max_step_change": 0.1, "first_recur_tick": None,
-                        "period": None, "record": {}, "heavy_nonzero_one": 0.1})
+                        "period": None, "record": {"code": {"git_commit": "x"}},
+                        "heavy_nonzero_one": 0.1})
             for drive in ("live", "heavy"):
                 for a in ("tuned", "w1"):
                     for n in (256, 2048):
