@@ -301,3 +301,14 @@ Dale option (i) by both).
    learner's identity, so a shared admit's staged copy of xor read the real (unplanted) answer, and the judge
    refused every admit ("held items lost" on c1d and ii.xor) even for a silent unit with a zero column. The
    driver now carries the plant to the staged copy by a mark kept off the learner. No src change.
+
+### 9.11 SEED CLAIM, 2026-12-07 (board line; A 15:38Z + B 15:38Z: clear once head resume reds pass)
+
+- **Seeds 50190-50197 CLAIMED** for the unit-source re-cut (arms GROWTH / SHAM / BARE, P = i.S1C0), under
+  intents r1 d307feb1 + amendments 9.8-9.10. Not yet run; the run waits for A+B GO after the driver sha, the
+  jitter cases and the full dev tier (report-only).
+- Condition met: `tests/test_unit_source_recut_resume.py` 6/6 pass on head 29f6ce3a (kill at cert:2, draw:1,
+  mid-jitter; VOID-RESUME then whole rerun; INVALID; platform-bound refusal).
+- Reading lines folded from the rulings: per-seed table reports every non-lifting admit as HARM, never netted
+  against a solve (B); this path scores admits minus k* = 1, so about one harm per seed is expected, not a
+  fault (A). Seeds 50174-50181 stay HELD (unchanged d9c99be1 re-run).
