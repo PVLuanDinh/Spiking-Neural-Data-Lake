@@ -157,6 +157,14 @@ The per-seed counts of every arm are always reported, whatever the reading.
     SEPARABLE_IN_CONE at margin >= T;
   - "none" if no subset lifts, and then admits minus |S| is reported.
 - The value is written into this file before the claim.
+- **k\* (i.S1C0) = 1** (2026-12-07, pre-data, before any claim; `tests/unit_source_kstar.py`, evidence
+  `unit-source-kstar/`). Licensing read on the base actor: CAPACITY_IN_BAND 14/14, margin 0.1008 < T 0.2112;
+  support S = items 1, 3, 6, 7 (texts "elm owl", "oak fox", "oak owl"; items 6 and 7 share "oak owl", so one
+  indicator each per distinct text, 3 indicators). Each indicator is the P0-1 selective LP row (fires on its
+  text at step 2, silent on every other own text and the solved actors' held texts), sign -1, column from THE
+  producer against the licensing read, each alone. Subsets in combinations order: {"elm owl"} stays
+  CAPACITY_IN_BAND (margin 0.1019); {"oak fox"} reads SEPARABLE_IN_CONE 14/14, margin 0.3071 >= T: judged lift.
+  The run stops at the first lifting size. Harm line: admits - 1.
 
 ### 9.6 Q1-Q4 answers recorded
 
