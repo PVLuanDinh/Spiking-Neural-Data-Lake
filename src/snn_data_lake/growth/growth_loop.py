@@ -1018,9 +1018,21 @@ class GrowthLoop:
 CANONICAL_PROBLEMS = ("ii.xor", "ii.twin", "c1d")
 #: branch K sec 5: a CAPACITY_IN_CONE read licenses no admission until held silence is checked there
 CONE_ADMISSION_WITHHELD = (
-    "CAPACITY_IN_CONE read; admission withheld until the held-silence check at admission is built "
-    "(gate 10 folds, A, blocking)"
+    "cone CAPACITY read (CAPACITY_IN_CONE / CAPACITY_IN_BAND / CAPACITY_AT_RESOLUTION); admission "
+    "withheld until the held-silence check at admission is built (gate 10 folds, A, blocking)"
 )
+#: branch K r2 sec 13 (A+B 05:37Z): every cone CAPACITY kind is withheld the same way
+_CONE_CAPACITY_KINDS = ("CAPACITY_IN_CONE", "CAPACITY_IN_BAND", "CAPACITY_AT_RESOLUTION")
+
+
+def _cone_kind_to_loop(diagnosis):
+    """The bound adapter's map of a branch K kind to the loop's vocabulary."""
+    if diagnosis.kind in _CONE_CAPACITY_KINDS:
+        # no admission on a cone licence until the held-silence check at admission exists
+        # (gate 10 folds, A, BLOCKING; branch K sec 5): read, recorded, growth withheld
+        diagnosis.log["why"] = CONE_ADMISSION_WITHHELD
+        return "UNRESOLVED"
+    return "SEPARABLE" if diagnosis.kind == "SEPARABLE_IN_CONE" else diagnosis.kind
 
 
 #: the posed side's line-set ops (readout widening law R1). Read from readout/posed_problem.py, where
@@ -1612,13 +1624,7 @@ class CanonicalGrowthAdapter:
                 teach_mask=[True] * len(actor.reader.learner.neurons),
             )
             self.last_diagnosis.log["licence"] = POSED_LICENCE
-            kind = self.last_diagnosis.kind
-            if kind == "CAPACITY_IN_CONE":
-                # no admission on the cone licence until the held-silence check at admission exists
-                # (gate 10 folds, A, BLOCKING; branch K sec 5): read, recorded, growth withheld
-                self.last_diagnosis.log["why"] = CONE_ADMISSION_WITHHELD
-                return "UNRESOLVED"
-            return "SEPARABLE" if kind == "SEPARABLE_IN_CONE" else kind
+            return _cone_kind_to_loop(self.last_diagnosis)
         units, afferents = (), None
         if self.learner._g9_context is not None:
             context, units, afferents = _chat_context(self.learner)

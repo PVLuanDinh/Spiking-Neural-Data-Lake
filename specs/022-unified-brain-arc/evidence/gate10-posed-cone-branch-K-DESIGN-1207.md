@@ -330,3 +330,30 @@ until a sparse exact check is designed (owed row only if growth needs it at scal
   CAPACITY for growth"; is CAPACITY_IN_CONE with that why enough, or a separate label?
 - Q2: S_B's margin = r1's threshold max(D1, F x scale) (same as SEPARABLE), rather than D1 alone. OK?
 - Q3: resolution on G columns + base drive (cone-level), as B worded it, rather than on psp rows.
+
+### 13.11 A+B 05:37Z answers (confirmed r2 for build)
+
+- Q1: SEPARATE label CAPACITY_AT_RESOLUTION, "indistinguishable at float resolution; exact feasibility not
+  ruled out" (the merge rests on the pinned rule, not on exact infeasibility); withheld like the others.
+- Q2: yes, T = max(D1, 1e-6 x scale): CAPACITY_IN_BAND is the exact complement of SEPARABLE's step 2.
+- Q3: yes, G columns + base drive.
+- xor re-read prediction on record with both: CAPACITY_IN_BAND, needed |w| ~1e4.
+
+### 13.12 Build record (r2)
+
+- Reds first, own commit 522b2dd0 (9 reds, test_gate10_branch_k.py). Disclosed: three reds were planted
+  with the item axis on rows instead of columns (psp = g^T: the items are g's COLUMNS); fixed before the
+  build commit (r2_3, r2_5 near/far) and each re-checked RED against the pre-build source; r2_8 first
+  passed vacuously and was rewritten to force the over-band path (red before build, green after).
+- capacity_certificate: CONE_BAND_LABEL, CONE_BAND_DISCLOSURE, CONE_RESOLUTION_LABEL, OVER_BAND_START,
+  CONE_RESOLUTION_ULPS = 4; `check_bounded_farkas` (exact Fraction: y >= 0, cone conditions on A^T y,
+  b.y < 0, b exact from the float data), `_resolution_merge`, `_bounded_system` (no c box; constant rows
+  checked for over-band start), `_bounded_check` (auxiliary LP proposes y; only the exact check of y or its
+  10^6/10^9/10^12 snaps licenses), `_needed_w` (min t, no box, report only). `cone_core`: resolution merge
+  first; a degenerate step 1 falls through to step 2; a step-2 miss runs the bounded check ->
+  CAPACITY_IN_BAND or UNRESOLVED with needed_w; SEPARABLE_IN_CONE carries band_edge; every return carries
+  decided_by (resolution / step 1 / step 2 / bounded check). `_branch_k` passes the new kinds and fields.
+- growth_loop: `_cone_kind_to_loop` (all three cone CAPACITY kinds -> UNRESOLVED with
+  CONE_ADMISSION_WITHHELD; SEPARABLE_IN_CONE -> SEPARABLE); the bound adapter calls it.
+- Tests: branch K 25 pass; related certificate / loop / band / gate 10 files 198 pass.
+- xor re-read waits for A+B on this build sha.

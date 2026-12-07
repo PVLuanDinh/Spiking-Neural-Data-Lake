@@ -923,6 +923,13 @@ CONE_SUPERSET = (
     "rule reaches it"
 )
 _CONE_BOUNDS = {"pos": (0.0, None), "neg": (None, 0.0), "free": (None, None), "zero": (0.0, 0.0)}
+#: r2 (dated amendment sec 13, A+B confirmed for build 2026-12-07 05:37Z)
+CONE_BAND_LABEL = "not reachable within the band at a one-deposit margin"
+CONE_BAND_DISCLOSURE = "band borrowed (canonical_out_w_max); Part D itself unclipped (K2)"
+CONE_RESOLUTION_LABEL = "indistinguishable at float resolution; exact feasibility not ruled out"
+OVER_BAND_START = "over-band start: a fixed weight already has |w0| > w_max"
+#: sec 13.5: pinned code resolution, in ulps of float64 at the label's max |G|
+CONE_RESOLUTION_ULPS = 4
 
 
 def cone_signs(arm, ys, n_lab, neuron_mask=None):
@@ -1015,6 +1022,143 @@ def check_cone_farkas(matrix, signs_flat, y):
     return True
 
 
+def check_bounded_farkas(a, b, signs_flat, y):
+    """r2 sec 13.3: exact (Fraction) check that y certifies {c by its signs : A c <= b} empty: y >= 0,
+    (A^T y)_j >= 0 on pos, <= 0 on neg, = 0 on free coordinates (zero coordinates are fixed), and
+    b . y < 0. Then for any c in the cone y.A c >= 0 > y.b >= y.A c, a contradiction."""
+    if any(v < 0 for v in y) or not any(v > 0 for v in y):
+        return False
+    rows = [r for r, v in enumerate(y) if v != 0]
+    for j, kind in enumerate(signs_flat):
+        s = sum((Fraction(float(a[r][j])) * y[r] for r in rows), Fraction(0))
+        if (kind == "pos" and s < 0) or (kind == "neg" and s > 0) or (kind == "free" and s != 0):
+            return False
+    return sum((Fraction(b[r]) * y[r] for r in rows), Fraction(0)) < 0
+
+
+def _resolution_merge(g_rows, base, ys):
+    """r2 sec 13.5: pairs of taught items identical at code resolution (every label's G column and
+    base drive within CONE_RESOLUTION_ULPS ulps of that label's max |G|) with different labels."""
+    res = [
+        CONE_RESOLUTION_ULPS * float(np.spacing(max(float(np.abs(g).max()), 1e-300)))
+        for g in g_rows
+    ]
+    pairs = []
+    for x in range(len(ys)):
+        for x2 in range(x + 1, len(ys)):
+            if ys[x] == ys[x2]:
+                continue
+            if all(
+                float(np.abs(g[:, x] - g[:, x2]).max()) <= res[k]
+                and abs(float(base[x, k] - base[x2, k])) <= res[k]
+                for k, g in enumerate(g_rows)
+            ):
+                pairs.append((x, x2))
+    return pairs
+
+
+def _bounded_system(rows, deltas, threshold, e_rows, w0, w_max, signs):
+    """r2 sec 13.3: S_B as A c <= b with b exact (Fractions of the float data), NO box on c. Returns
+    None when a fixed weight (all-zero signs, or an all-zero E column) is already over the band."""
+    n_lab, nc = len(signs), rows.shape[1] // len(signs)
+    t = Fraction(float(threshold))
+    a = [list(-r) for r in rows]
+    b = [Fraction(float(d)) - t for d in deltas]
+    wm = Fraction(float(w_max))
+    for k in range(n_lab):
+        e = np.asarray(e_rows[k], float)
+        moving = any(s != "zero" for s in signs[k])
+        for i in range(e.shape[1]):
+            w = Fraction(float(w0[k, i]))
+            if not moving or not e[:, i].any():
+                if abs(w) > wm:
+                    return None
+                continue
+            row = np.zeros(n_lab * nc)
+            row[k * nc : (k + 1) * nc] = e[:, i]
+            a += [list(row), list(-row)]
+            b += [wm - w, wm + w]
+    return {"A": np.array(a, float), "b": b, "c_box": None}
+
+
+def _bounded_check(sb, flat, opts):
+    """An auxiliary LP proposes y (y >= 0, sum y = 1, cone conditions on A^T y, minimise b.y); only an
+    exact check of y or its limit_denominator snaps gives a certificate."""
+    from scipy.optimize import linprog
+
+    a, nr = sb["A"], sb["A"].shape[0]
+    a_ub, b_ub, a_eq, b_eq = [], [], [np.ones(nr)], [1.0]
+    for j, kind in enumerate(flat):
+        col = a[:, j]
+        if kind == "pos":
+            a_ub.append(-col)
+            b_ub.append(0.0)
+        elif kind == "neg":
+            a_ub.append(col)
+            b_ub.append(0.0)
+        elif kind == "free":
+            a_eq.append(col)
+            b_eq.append(0.0)
+    r = linprog(
+        np.array([float(v) for v in sb["b"]]),
+        A_ub=np.array(a_ub) if a_ub else None,
+        b_ub=b_ub or None,
+        A_eq=np.array(a_eq),
+        b_eq=b_eq,
+        bounds=(0, None),
+        method="highs",
+        options=opts,
+    )
+    if r.status != 0:
+        return None
+    yf = [max(0.0, float(v)) for v in r.x]
+    for cand in (
+        [Fraction(v) for v in yf],
+        *([Fraction(v).limit_denominator(10**d) for v in yf] for d in (6, 9, 12)),
+    ):
+        if check_bounded_farkas(a, sb["b"], flat, cand):
+            return cand
+    return None
+
+
+def _needed_w(rows, deltas, threshold, e_rows, w0, signs, bounds, opts):
+    """r2 sec 13.4 (report only): min t with every margin >= T and |w_ki| <= t, cone signs, no c box."""
+    from scipy.optimize import linprog
+
+    n_lab, nv = len(signs), rows.shape[1]
+    nc = nv // n_lab
+    a_ub = [np.append(-r, 0.0) for r in rows]
+    b_ub = [float(d) - float(threshold) for d in deltas]
+    fixed = 0.0
+    for k in range(n_lab):
+        e = np.asarray(e_rows[k], float)
+        moving = any(s != "zero" for s in signs[k])
+        for i in range(e.shape[1]):
+            if not moving or not e[:, i].any():
+                fixed = max(fixed, abs(float(w0[k, i])))
+                continue
+            row = np.zeros(nv + 1)
+            row[k * nc : (k + 1) * nc] = e[:, i]
+            row[-1] = -1.0
+            a_ub.append(row)
+            b_ub.append(-float(w0[k, i]))
+            row = -row
+            row[-1] = -1.0
+            a_ub.append(row)
+            b_ub.append(float(w0[k, i]))
+    cost = np.zeros(nv + 1)
+    cost[-1] = 1.0
+    r = linprog(
+        cost,
+        A_ub=np.array(a_ub),
+        b_ub=b_ub,
+        bounds=list(bounds) + [(fixed, None)],
+        method="highs",
+        options=opts,
+    )
+    return (float(r.x[-1]) if r.status == 0 else None), int(r.status)
+
+
 def cone_core(*, w0, e_rows, psp, ys, signs, lr, w_max, base=None):
     """Branch K's two LPs on the cone C = {w_k = w0_k + E_k^T c_k, c by `signs`} (r1 sec 4, 11.2)."""
     from scipy.optimize import linprog
@@ -1024,6 +1168,14 @@ def cone_core(*, w0, e_rows, psp, ys, signs, lr, w_max, base=None):
     g_rows = [np.asarray(e_rows[k], float) @ psp.T for k in range(n_lab)]  # G_k[x', x]
     if base is None:
         base = psp @ np.asarray(w0, float).T  # base[x, k] = w0_k . psp(x)
+    merged = _resolution_merge(g_rows, np.asarray(base, float), ys)
+    if merged:  # r2 sec 13.5: rests on the pinned resolution rule, not on exact infeasibility
+        return {
+            "kind": "CAPACITY_AT_RESOLUTION",
+            "label": CONE_RESOLUTION_LABEL,
+            "code_resolution_merge": merged,
+            "decided_by": "resolution",
+        }
     rows, deltas = _cone_rows(base, g_rows, ys, signs)
     bounds = [_CONE_BOUNDS[s] for k in range(n_lab) for s in signs[k]]
     flat = [s for k in range(n_lab) for s in signs[k]]
@@ -1081,16 +1233,29 @@ def cone_core(*, w0, e_rows, psp, ys, signs, lr, w_max, base=None):
                 *([Fraction(v).limit_denominator(10**d) for v in yf] for d in (6, 9, 12)),
             ):
                 if check_cone_farkas(matrix, signs_flat, cand):
-                    return {**out, "kind": "CAPACITY_IN_CONE", "farkas": cand}
-            return {**out, "kind": "UNRESOLVED", "why": "Farkas candidate failed the exact check"}
-        return {**out, "kind": "UNRESOLVED", "why": "no separator at margin > 0 and no certificate"}
+                    return {
+                        **out,
+                        "kind": "CAPACITY_IN_CONE",
+                        "farkas": cand,
+                        "decided_by": "step 1",
+                    }
+            out["step1_why"] = "Farkas candidate failed the exact check"
+        else:
+            out["step1_why"] = "no separator at margin > 0 and no certificate"
+        # r2 sec 13.2 (A+B 05:33Z): a degenerate step 1 no longer stops; step 2 runs
     # step 2, band: |w_ki| <= w_max and margin >= max(D1, floor x scale)
     d1 = float(lr) * max(float(np.abs(g).max()) for g in g_rows)
     scale = float(max(np.abs(psp).max(), 1e-300))
     threshold = max(d1, READER["margin_floor"] * scale)
     out.update({"D1": d1, "threshold": threshold, "w_max": w_max})
     if w_max is None:
-        return {**out, "kind": "UNRESOLVED", "why": "no band (w_max None)", "gap": [0.0, threshold]}
+        return {
+            **out,
+            "kind": "UNRESOLVED",
+            "why": "no band (w_max None)",
+            "gap": [0.0, threshold],
+            "decided_by": "step 2",
+        }
     a_band, b_band = [], []
     w0 = np.asarray(w0, float)
     for k in range(n_lab):
@@ -1116,23 +1281,39 @@ def cone_core(*, w0, e_rows, psp, ys, signs, lr, w_max, base=None):
     )
     m_band = float(r2.x[-1]) if r2.status == 0 else 0.0
     out["margin"], out["lp_status_band"] = m_band, int(r2.status)
-    if r2.status != 0:
+    if r2.status == 0 and m_band >= threshold:
+        c = r2.x[:-1].reshape(n_lab, nc)
+        w = np.array([w0[k] + c[k] @ np.asarray(e_rows[k], float) for k in range(n_lab)])
+        max_w = float(np.abs(w).max())
         return {
             **out,
-            "kind": "UNRESOLVED",
-            "why": f"band LP status {r2.status}",
-            "gap": [None, threshold],
+            "kind": "SEPARABLE_IN_CONE",
+            "weights": w,
+            "max_abs_w": max_w,
+            "band_edge": max_w >= float(w_max) - READER["tol"],  # r2 sec 13.6
+            "decided_by": "step 2",
         }
-    if m_band < threshold:
+    # r2 sec 13.3: a step-2 miss runs the bounded exact check (S_B, no c box)
+    miss = f"band LP status {r2.status}" if r2.status != 0 else "margin below the band threshold"
+    out["gap"] = [m_band if r2.status == 0 else None, threshold]
+    out["decided_by"] = "bounded check"
+    sb = _bounded_system(rows, deltas, threshold, e_rows, w0, w_max, signs)
+    if sb is None:
+        return {**out, "kind": "UNRESOLVED", "why": OVER_BAND_START}
+    out["bounded"] = {**sb, "signs": flat}
+    y = _bounded_check(sb, flat, opts)
+    if y is not None:
         return {
             **out,
-            "kind": "UNRESOLVED",
-            "why": "margin below the band threshold",
-            "gap": [m_band, threshold],
+            "kind": "CAPACITY_IN_BAND",
+            "farkas_band": y,
+            "label": CONE_BAND_LABEL,
+            "disclosure": CONE_BAND_DISCLOSURE,
         }
-    c = r2.x[:-1].reshape(n_lab, nc)
-    w = np.array([w0[k] + c[k] @ np.asarray(e_rows[k], float) for k in range(n_lab)])
-    return {**out, "kind": "SEPARABLE_IN_CONE", "weights": w, "max_abs_w": float(np.abs(w).max())}
+    out["needed_w"], out["lp_status_needed_w"] = _needed_w(
+        rows, deltas, threshold, e_rows, w0, signs, bounds, opts
+    )
+    return {**out, "kind": "UNRESOLVED", "why": f"{miss}; bounded exact check found no certificate"}
 
 
 def _branch_k(learner, ranks_list, ys, arm, neuron_mask, log, teach_mask=None):
@@ -1171,18 +1352,27 @@ def _branch_k(learner, ranks_list, ys, arm, neuron_mask, log, teach_mask=None):
                 "gap",
                 "why",
                 "max_abs_w",
+                "step1_why",
+                "band_edge",
+                "needed_w",
+                "lp_status_needed_w",
+                "code_resolution_merge",
+                "decided_by",
             )
             if k in r
         }
     )
     log["w_max_source"] = "canonical stack w_max via label_band (borrowed: Part D has no stack)"
     log["teach_mask_held"] = None if teach_mask is None else sum(not b for b in teach_mask)
-    log["decided_by"] = (
-        "step 1 (no box)" if r["kind"] == "CAPACITY_IN_CONE" or "D1" not in r else ("step 2 (band)")
-    )
     if r["kind"] == "CAPACITY_IN_CONE":
         log["label"] = CONE_CAPACITY_LABEL
         return Diagnosis("CAPACITY_IN_CONE", 0, log=log)
+    if r["kind"] == "CAPACITY_IN_BAND":  # r2 sec 13.3
+        log.update({"label": CONE_BAND_LABEL, "disclosure": CONE_BAND_DISCLOSURE})
+        return Diagnosis("CAPACITY_IN_BAND", 0, log=log)
+    if r["kind"] == "CAPACITY_AT_RESOLUTION":  # r2 sec 13.5
+        log["label"] = CONE_RESOLUTION_LABEL
+        return Diagnosis("CAPACITY_AT_RESOLUTION", 0, log=log)
     if (
         r["kind"] == "SEPARABLE_IN_CONE"
         and neuron_mask is None

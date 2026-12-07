@@ -307,7 +307,8 @@ STRUCT2 = [["pos", "neg"], ["neg", "pos"]]
 
 def test_r2_1_bounded_infeasible_reads_capacity_in_band_with_exact_certificate():
     """(A) d.psp0 >= T and -d.psp1 >= T with psp0 = (1, 1), psp1 = (1, 1.001) need d2 <= -200 T/0.1:
-    feasible in the unboxed cone (not CAPACITY_IN_CONE), infeasible at |w| <= 4 (CAPACITY_IN_BAND)."""
+    feasible in the unboxed cone (not CAPACITY_IN_CONE), infeasible at |w| <= 4
+    (CAPACITY_IN_BAND)."""
     r = _core([[1.0, 1.0], [1.0, 1.001]], [0, 1], STRUCT2)
     assert r["kind"] == "CAPACITY_IN_BAND", r
     assert r["decided_by"] == "bounded check"
@@ -326,16 +327,18 @@ def test_r2_2_feasible_at_band_is_not_capacity_in_band():
 
 def test_r2_3_box_only_miss_stays_unresolved_with_needed_w():
     """(A + B no-box) S_B is exactly feasible (|w| ~ 5e-7) but only with |c| ~ 5e5 > READER box: the
-    boxed SEPARABLE step misses, no bounded certificate exists, so UNRESOLVED with needed_w reported."""
+    boxed SEPARABLE step misses, no bounded certificate exists, so UNRESOLVED with needed_w
+    reported."""
     e = [[1.0, 0.0], [1.0, 1e-12]]
-    g = [[0.0, 1.0], [0.0, -1.0]]
+    g = [[0.0, 0.0], [1.0, -1.0]]  # columns are the items' psp: (0, 1) and (0, -1)
     r = _core(g, [0, 1], [["free", "free"], ["free", "free"]], e=e)
     assert r["kind"] == "UNRESOLVED", r
     assert "needed_w" in r and "lp_status_needed_w" in r
 
 
 def test_r2_4_capacity_certificates_are_computed_without_the_c_box():
-    """(B) the bounded system carries no c bounds beyond the cone signs (the box is SEPARABLE-only)."""
+    """(B) the bounded system carries no c bounds beyond the cone signs (the box is SEPARABLE
+    only)."""
     r = _core([[1.0, 1.0], [1.0, 1.001]], [0, 1], STRUCT2)
     assert r["bounded"]["c_box"] is None
     assert cc.READER["box"] not in [abs(float(v)) for v in r["bounded"]["b"]]
@@ -343,12 +346,12 @@ def test_r2_4_capacity_certificates_are_computed_without_the_c_box():
 
 def test_r2_5_code_resolution_merges_sub_ulp_pairs_only():
     x = 0.75
-    one_ulp = [[x, 0.5], [np.nextafter(x, 1.0), 0.5]]
+    one_ulp = [[x, np.nextafter(x, 1.0)], [0.5, 0.5]]  # columns = items
     r = _core(one_ulp, [0, 1], STRUCT2)
     assert r["kind"] == "CAPACITY_AT_RESOLUTION", r
     assert r["code_resolution_merge"] == [(0, 1)]
     assert r["label"] == cc.CONE_RESOLUTION_LABEL
-    far = [[x, 0.5], [x + 1e3 * np.spacing(x), 0.5]]
+    far = [[x, x + 1e3 * np.spacing(x)], [0.5, 0.5]]
     assert _core(far, [0, 1], STRUCT2)["kind"] != "CAPACITY_AT_RESOLUTION"
 
 
@@ -371,23 +374,24 @@ def test_r2_7_adapter_withholds_every_cone_capacity_kind():
 
 
 def test_r2_8_over_band_fixed_weight_reads_unresolved():
+    """Label 1 is fixed (NOTUNE-style) at w0 = (5, 0) > w_max and drives v1(x) = 5 on psp (1, 0):
+    the
+    band step misses and a constant over-band row can never give CAPACITY_IN_BAND."""
     r = cc.cone_core(
         w0=np.array([[0.0, 0.0], [5.0, 0.0]]),
         e_rows=[np.eye(2), np.eye(2)],
-        psp=np.array([[1.0, 1.0], [1.0, 1.001]]).T,
+        psp=np.array([[1.0, 0.0], [1.0, 0.0]]),
         ys=[0, 0],
         signs=[["pos", "pos"], ["zero", "zero"]],
         lr=0.1,
         w_max=4.0,
-        base=np.array([[0.0, 0.0], [0.0, 0.0]]),
     )
-    assert r["kind"] != "CAPACITY_IN_BAND"
-    if r["kind"] == "UNRESOLVED" and r.get("decided_by") == "bounded check":
-        assert r["why"] == cc.OVER_BAND_START
+    assert r["kind"] == "UNRESOLVED" and r["why"] == cc.OVER_BAND_START, r
 
 
 def test_r2_9_band_edge_flag_on_a_separator_at_w_max():
-    """psp = 0.125 I: margin 1.0 (the cap) needs d = 8 = w_max - (-w_max): the separator sits at the edge."""
+    """psp = 0.125 I: margin 1.0 (the cap) needs d = 8 = w_max - (-w_max): the separator sits at
+    the edge."""
     r = _core([[0.125, 0.0], [0.0, 0.125]], [0, 1], STRUCT2)
     assert r["kind"] == "SEPARABLE_IN_CONE"
     assert r["band_edge"] is True
