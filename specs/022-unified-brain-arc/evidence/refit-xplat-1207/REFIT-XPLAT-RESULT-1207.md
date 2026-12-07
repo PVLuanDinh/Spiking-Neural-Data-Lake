@@ -49,3 +49,28 @@ stimuli. Session 2's percepts differ wholesale (design r1 sec 5). This is the pe
 - A portable pin, if chosen later, is its own row: a correctly rounded exp, log, cos, sqrt, ... (also
   `random.gauss`'s internals and numpy SIMD) at every wake-path site. Its cost must be measured at
   Luan's scale, and switching it on live goes into the restart ask.
+
+## Closing record (A CONFIRMED, B SIGNED ee667766; 2026-12-07 ~23:30Z)
+
+- "No flip" holds for seed 15000 only (B). A last-bit difference can flip a spike or a category
+  elsewhere, as the port-golden finding showed. The scope stays same-platform only.
+- `region_wiring.pick_thread_count` (A's check, read from code at a92ccd42):
+  - It returns an integer thread count and nothing else. Its callers are
+    `ConnectomeRouter._lif_update` (faculties/connectome_router.py:184),
+    `GlobalWorkspace` settle (faculties/global_workspace.py:1771) and `region_wiring.charge_all`
+    (infra/region_wiring.py:487). None of them builds regions or sets sizes: wiring is unchanged by it.
+  - `_lif_update`: threads own disjoint row blocks, elementwise, with no cross-row reduction, and the
+    synaptic scatter stays serial. The workspace settle keeps its global inhibitory reduction serial,
+    in ascending chunk order. Both are documented as bit-equal at any thread count.
+  - `charge_all`: on its parallel path the eligible faculties run BEFORE the non-eligible ones,
+    while the serial path runs registration order. That ordering change is safe only because of
+    `same_tick_dependency_map` (no shared conflict group). Disclosed: this is a residual
+    order-dependence, not proven bit-equal.
+  - In this trace both machines chose 1 thread at every call (serial). Only the calibration calls
+    differ (max_threads 4 vs 16, measured overheads), and the `_lif_update` returns are equal.
+  - (B) Any later cross-machine comparison must pin the gate to 1 thread, or show that the gate
+    returned 1 at every call on its path.
+- The row GROWER REFIT CROSS-PLATFORM DIVERGENCE is CLOSED. Still owed elsewhere: the PR 55
+  correction (R2 owner, text in BYTE-DIFF-CORRECTION-1207.md), tier + asset shas on R2 rows with the
+  same refusal (R2 instrument owner), the silent asset fallback finding (perception/boot owner), and
+  the portable pin only if it is chosen (its own row).
