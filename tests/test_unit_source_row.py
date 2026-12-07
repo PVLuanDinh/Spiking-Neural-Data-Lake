@@ -405,3 +405,81 @@ def test_w_in_fixed_before_step0():
     import unit_source_step0 as s0
 
     assert s0.W_IN == 2.0  # = 2 theta; the LP's margin is reported in units of theta
+
+
+# ---- gated_v1 (A+B 2026-12-07 13:28Z; dev-informed, disclosed) -----------------------------------
+def gated_detectors(trace_train, clamp=4.0, pid="i.S1C0", seed=0):
+    """{own text: (own texts the drawn unit fires on, loud held negatives)} for a gated_v1 witness
+    draw per distinct own text of pid (problem seed 0): tau +1 on the text, -1 on every other own
+    text; negatives = the solved forced set's held texts (read-only, unit_source_step0)."""
+    import unit_source_step0 as s0
+
+    from snn_data_lake.growth import growth_loop as gl
+    from snn_data_lake.growth.grown_code import GrownUnit, latency
+    from snn_data_lake.readout import inseparable_problem as ip
+    from snn_data_lake.readout.taught_problems import PROBLEMS
+
+    (epoch,) = PROBLEMS[pid].teach_epochs(seed, 1)
+    own = list(dict.fromkeys(t.text for ep in epoch for t in ep))
+    items = [(tuple(ip.ranks(t)), [0.0] * 9, [1 / 9] * 9) for t in own]
+    neg = [tuple(ip.ranks(t)) for t in s0.negative_texts("forced", seed, exclude=(pid,))]
+    out = {}
+    for text in own:
+        key = f"red:{pid}:{text}"
+        row = trace_train(
+            list(gl.selective_w0(key, 52)),
+            1.0,
+            12,
+            8.0,
+            items,
+            gl.GATED_ETA,
+            gl.GATED_EPOCHS,
+            key,
+            negatives=neg,
+            target=tuple(1 if t == text else -1 for t in own),
+            target_form=gl.GATED_V1,
+            clamp=clamp,
+        )
+        u = GrownUnit(0, row, 1.0, 12, 1, ())
+        fires = [t for t, it in zip(own, items, strict=True) if latency(u, it[0], 8.0) is not None]
+        out[text] = (fires, sum(latency(u, n, 8.0) is not None for n in neg))
+    return out
+
+
+def test_r_gated_v1_draws_one_text_detectors():
+    """Every own text of i.S1C0 gets a detector that fires on it alone and on no held negative
+    (clamp 4.0, 200 epochs, eta 0.05: fixed from the dev probe, never re-tuned)."""
+    from snn_data_lake.growth.growth_loop import trace_train
+
+    got = gated_detectors(trace_train)
+    assert got == {t: ([t], 0) for t in got}
+
+
+def test_r_gated_v1_values_fixed_and_sham_identical():
+    from snn_data_lake.growth import growth_loop as gl
+
+    assert (gl.GATED_EPOCHS, gl.GATED_ETA, gl.GATED_CLAMP) == (200, 0.05, 4.0)
+    t = gl.source_arm_spec("TARGETED", n_support=4, negatives=(), seed=1)
+    s = gl.source_arm_spec("SHAM", n_support=4, negatives=(), seed=1)
+    same = ("caps", "negatives", "draws", "seed", "target_form", "epochs", "eta", "clamp")
+    assert all(t[k] == s[k] for k in same) and (t["target"], s["target"]) == (
+        "witness",
+        "random_feedback",
+    )
+    assert t["target_form"] == gl.GATED_V1 and t["clamp"] == gl.GATED_CLAMP
+
+
+def test_r_gated_v1_sham_form_is_gated_and_clamped():
+    """SHAM's random-feedback target under gated_v1: the gate changes the draw (it is applied) and
+    the clamp holds; target_form None stays the ungated form (replays)."""
+    from snn_data_lake.growth.growth_loop import GATED_V1, trace_train
+
+    items = [
+        ((0, 1, 2) + (12,) * 49, [1.0, 0.0], [0.4, 0.6]),
+        ((2, 1, 0) + (12,) * 49, [0.0, 1.0], [0.7, 0.3]),
+    ]
+    kw = dict(threshold=1.0, window=12, tau=8.0, items=items, eta=0.5, epochs=30, seed="sham-red")
+    plain = trace_train([0.1] * 52, **kw)
+    gated = trace_train([0.1] * 52, **kw, target_form=GATED_V1, clamp=4.0)
+    assert gated != plain and max(abs(v) for v in gated) <= 4.0
+    assert trace_train([0.1] * 52, **kw, target_form=None) == plain

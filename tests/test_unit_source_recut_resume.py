@@ -43,7 +43,7 @@ def _hooks():
         return {"key": f"red:{ordinal}", "item": 3, "w_in": w, "uid": uid, "fires_on_support": []}
 
     def column(brain, seed, cand, kind):
-        return {"column": gl.sham_column(cand["key"], range(256), n=256), "seconds": 0.0}
+        return {"column": gl.sham_column(cand["key"], range(256), n=256, dale=-1), "seconds": 0.0}
 
     return {"certificate": cert, "draw": draw, "column": column}
 

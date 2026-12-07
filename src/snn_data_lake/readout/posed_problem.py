@@ -2865,9 +2865,19 @@ class PosedActor:
         if value["problem_id"] == factory["problem_id"]:
             _need(factory["population_origin"] == "born", "constructed control cannot admit growth")
             factory = self.admit_factory(value, self.segment_ids())
+        # a solved composite's solve-row field is not a bind field: the staged actor is built from
+        # the bind factory and takes the recorded baseline back, as `_effect` writes it (unit-source
+        # re-cut dev finding, 2026-12-07: it refused "factory fields" on every shared admit)
+        mark = factory.get("composite_solved")
         staged = type(self)(
-            copy.deepcopy(factory), birth_records, self.reader.reservoir_of, population, attach=True
+            copy.deepcopy({k: v for k, v in factory.items() if k != "composite_solved"}),
+            birth_records,
+            self.reader.reservoir_of,
+            population,
+            attach=True,
         )
+        if mark is not None:
+            staged.factory = {**staged.factory, "composite_solved": copy.deepcopy(mark)}
         staged.reader.load_state_dict(self.reader.state_dict())
         new_index = {(r["source"], r["target"]): k for k, r in enumerate(staged.port.rows)}
         old_to_new = {}

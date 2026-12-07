@@ -18,7 +18,7 @@ def cert(brain, seed):
 
 def col(brain, seed, cand, kind):
     return {
-        "column": gl.sham_column(cand["key"], range(256), n=256),
+        "column": gl.sham_column(cand["key"], range(256), n=256, dale=-1),
         "seconds": 0.0,
         "nonzero_d": 0,
     }

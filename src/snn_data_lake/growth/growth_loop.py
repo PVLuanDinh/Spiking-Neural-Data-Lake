@@ -508,7 +508,20 @@ class Ledger:
 #   checksum, a metacognitive-signal source and a stop criterion; none trains a candidate unit. The softmax is
 #   REUSED from infra/_mathutils.py, not rewritten.
 def trace_train(
-    w, threshold, window, tau, items, eta, epochs, seed, *, masked=(), negatives=(), target=None
+    w,
+    threshold,
+    window,
+    tau,
+    items,
+    eta,
+    epochs,
+    seed,
+    *,
+    masked=(),
+    negatives=(),
+    target=None,
+    target_form=None,
+    clamp=None,
 ):
     """THE TRACE-TRAINED CANDIDATE SOURCE (2.5; moved here from candidate_lifecycle by cp1 #19: it is the
     PROBLEM consumer's source, so it lives with that consumer, and the live lifecycle no longer
@@ -534,7 +547,13 @@ def trace_train(
     (spent replays and the row's SHAM arm, byte-identical). A tuple tau, one entry per item, = the
     WITNESS form: per item dW_i = +eta * tau * e_i (potentiate the lines before a target item's
     spike, depress them on the other support items; tau 0 = no update); no feedback vector is
-    drawn, so `seed` is not consulted and the seeded w0 (`selective_w0`) is the only randomness."""
+    drawn, so `seed` is not consulted and the seeded w0 (`selective_w0`) is the only randomness.
+
+    `target_form` (A+B 2026-12-07 13:28Z, dev-informed, disclosed): None = the forms above, ungated
+    (replays). "gated_v1" = the same updates, each applied only when it is needed: a potentiating
+    step (tau > 0, or -L > 0 on the random-feedback form) only while the unit is SILENT on that item,
+    a depressing step only when it FIRES on it. `clamp` (gated_v1 runs: 4.0 primary, the canonical
+    value applied to input weights, chosen): |w_i| <= clamp after every epoch."""
     import math
     import random
 
@@ -560,6 +579,10 @@ def trace_train(
                 L = sum(b * (yc - pc) for b, yc, pc in zip(feedback, y, p))
             else:
                 L = -float(target[x])  # witness form: dW = +eta * tau * e
+            if target_form == GATED_V1 and not (
+                (L < 0 and t is None) or (L > 0 and t is not None)  # GATE: silent / fires
+            ):
+                continue
             for i in free:
                 w[i] += -eta * L * e[i]
         for ranks in negatives:
@@ -568,7 +591,15 @@ def trace_train(
                 for i in free:
                     if t > ranks[i]:
                         w[i] -= eta * math.exp(-(t - ranks[i]) / tau)
+        if clamp is not None:
+            w = [min(max(v, -clamp), clamp) for v in w]
     return tuple(w)
+
+
+#: trace_train's gated target form (A+B 13:28Z): recorded on the birth row ("source_form")
+GATED_V1 = "gated_v1"
+#: the gated run's fixed values (A 13:28Z cond. 2: fixed from the dev probe, never re-tuned)
+GATED_EPOCHS, GATED_ETA, GATED_CLAMP, GATED_CLAMP_SENSITIVITY = 200, 0.05, 4.0, 2.0
 
 
 # ---- unit-source row (DESIGN g3-unit-source-row-DESIGN-1207.md r1; A+B 09:07Z, GO 12:10Z) --------
@@ -715,6 +746,11 @@ def source_arm_spec(arm, *, n_support, negatives, seed):
         "draws": caps[1],
         "seed": seed,
         "target": "witness" if arm == "TARGETED" else "random_feedback",
+        # A+B 13:28Z: one gated form, epochs, eta and clamp for both arms; only the target differs
+        "target_form": GATED_V1,
+        "epochs": GATED_EPOCHS,
+        "eta": GATED_ETA,
+        "clamp": GATED_CLAMP,
     }
 
 
@@ -726,26 +762,30 @@ COLUMN_LABEL = "column by witness sensitivity (heuristic); L=8, f0=0.5 chosen, n
 PROJECTIONS_TEST_ONLY = True
 
 
-def column_from_sensitivity(d, *, n, L=COLUMN_L, f0=COLUMN_F0):
+def column_from_sensitivity(d, *, n, L=COLUMN_L, f0=COLUMN_F0, dale=None):
     """4.1: column = f0 * sign(d_l) on the L keyed pool lines of largest |d_l| (ties: lower line),
-    0 elsewhere. `d` maps pool line -> sensitivity; a label key is the BYPASS arm and refused."""
+    0 elsewhere. `d` maps pool line -> sensitivity; a label key is the BYPASS arm and refused.
+    `dale` (the unit's sign; PROPOSED 2026-12-07, pending A+B): only lines whose d_l sign is the
+    unit's Dale sign are eligible, so the column obeys Dale (bind refuses a wrong-sign synapse)."""
     if any(type(k) is not int for k in d):
         raise ValueError("BYPASS refused: a feed column names pool lines, never label neurons")
-    ranked = sorted((k for k in d if d[k] != 0.0), key=lambda k: (-abs(d[k]), k))[:L]
+    ok = [k for k in d if d[k] != 0.0 and (dale is None or (d[k] > 0) == (dale > 0))]
+    ranked = sorted(ok, key=lambda k: (-abs(d[k]), k))[:L]
     col = [0.0] * n
     for k in ranked:
         col[k] = f0 if d[k] > 0 else -f0
     return col
 
 
-def sham_column(key, keyed, *, n, L=COLUMN_L, f0=COLUMN_F0):
+def sham_column(key, keyed, *, n, L=COLUMN_L, f0=COLUMN_F0, dale=None):
     """4.3: SHAM's column: L lines drawn from the keyed lines by crc32("sham-lines:" + stream key),
     random signs from the same stream, the same f0 (same law and count as the witness column)."""
     rng = random.Random(zlib.crc32(("sham-lines:" + key).encode()))
     lines = rng.sample(sorted(keyed), min(L, len(keyed)))
     col = [0.0] * n
     for k in lines:
-        col[k] = f0 * rng.choice((-1.0, 1.0))
+        sgn = rng.choice((-1.0, 1.0))  # drawn either way: the stream is unchanged by `dale`
+        col[k] = f0 * (sgn if dale is None else float(dale))
     return col
 
 
@@ -789,7 +829,7 @@ def licence_multipliers(kind, read, n_rows):
     raise ValueError(f"COLUMN_Y_UNAVAILABLE: the licensing read holds no {src} multipliers")
 
 
-def witness_column(actor, unit, kind, episodes, labels, *, L=COLUMN_L, f0=COLUMN_F0):
+def witness_column(actor, unit, kind, episodes, labels, *, L=COLUMN_L, f0=COLUMN_F0, dale=None):
     """THE src column producer (part 2 sec 4 + 11, layer 2): on the owner actor with `unit` driving
     (zero column), for each pool line the owner reader keys on (its first n_in lines), add the probe
     column f0 * e_l, rebuild the posed keys and the cone system, and take d_l =
@@ -840,7 +880,8 @@ def witness_column(actor, unit, kind, episodes, labels, *, L=COLUMN_L, f0=COLUMN
         actor.port = port
         pop.units, pop.feed = units0, feed0
         actor.rollback(snap)
-    return column_from_sensitivity(d, n=len(pop.feed), L=L, f0=f0), d, time.monotonic() - t0
+    col = column_from_sensitivity(d, n=len(pop.feed), L=L, f0=f0, dale=dale)
+    return col, d, time.monotonic() - t0
 
 
 def label_probabilities(drives):

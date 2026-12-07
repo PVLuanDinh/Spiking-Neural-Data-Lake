@@ -6897,6 +6897,8 @@ class Brain:
 
         registry = self._g9_actors if actors is None else actors
         actor = registry[problem_id]
+        if actor.population.scopes:  # a2 read path: the held read is a read (A 13:26Z)
+            self._g9_scope_tripwire({problem_id: actor})
 
         def bare(ep):
             return [[t.text, t.role, None] for t in ep]
@@ -7187,6 +7189,12 @@ class Brain:
                 or (op != "bind" and pid in self._g9_actors),
                 "binding/admission order",
             )
+            if (
+                op in ("read", "teach")
+                and pid in self._g9_actors
+                and self._g9_actors[pid].population.scopes
+            ):  # a2 read path (A 13:26Z): the structural scope tripwire on every posed read/teach
+                self._g9_scope_tripwire({pid: self._g9_actors[pid]})
             if op == "teach":  # POSED-READER RULE stop (A+B 11:01Z item 1): the bind row's cap
                 capped = self._g9_actors[pid]
                 _need(  # a solved reader is frozen already (G9_SOLVED_FROZEN): the cap meets unsolved
@@ -7229,6 +7237,18 @@ class Brain:
                 refused, unsolved, bound_only = held_silence(
                     self._g9_actors, pid, new, value["attachments"]
                 )
+                if shared_admit:  # a2 (B form, A+B 13:26Z): a scoped unit's silence is judged
+                    # only on actors in its scope; non-owners are protected by step 3's staged
+                    # read (held items + held_out.v1 exact) and the scope tripwire
+                    scope = {
+                        r["unit_id"]: r.get("scope") for r in value["birth_rows"] if "scope" in r
+                    }
+                    refused = {
+                        held: ids
+                        for held, ids in refused.items()
+                        if any(scope.get(i) is None or held in scope[i] for i in ids)
+                    }
+                    bound_only = {h: ids for h, ids in bound_only.items() if h in refused}
                 fires = self._g9_port_counts["admit_fires_on_unsolved_session_only"]
                 for held_pid in unsolved:
                     fires[held_pid] = fires.get(held_pid, 0) + 1

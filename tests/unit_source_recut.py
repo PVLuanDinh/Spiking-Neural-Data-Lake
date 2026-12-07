@@ -128,9 +128,7 @@ class Stepper:
         rec = self.rows.next_recorded(name)
         if rec is not None:
             if rec["platform"] != self.platform:
-                raise ResumeRefused(
-                    f"RESUME_PLATFORM: rows {rec['platform']}, now {self.platform}"
-                )
+                raise ResumeRefused(f"RESUME_PLATFORM: rows {rec['platform']}, now {self.platform}")
             result = rec["result"]
         else:
             result = None if compute is None else compute()
@@ -198,7 +196,8 @@ def _solved_set(home, brain, labels, log, seed):
 
 
 def _bind_p(brain, seed):
-    """P joins with the silent seed unit; the reader marked as 484f33f2 measured it."""
+    """P joins with the silent seed unit, origin "born" (a constructed actor takes no
+    admits); the reader marked as 484f33f2 measured it."""
     from test_g9_posed_actor import _bind
 
     from snn_data_lake.readout import inseparable_problem as ip
@@ -219,7 +218,7 @@ def _bind_p(brain, seed):
     brain.bind_part_d_reader = marked
     try:
         ledger, _, actor = _bind(
-            brain, problem_id=P, origin="constructed", arm=ARM, population=(unit,)
+            brain, n=1, problem_id=P, origin="born", arm=ARM, population=(unit,)
         )
     finally:
         del brain.bind_part_d_reader
@@ -276,9 +275,13 @@ def _negatives(seed):
 
 
 def draw(brain, seed, arm, ordinal, uid, support):
-    """One candidate under the arm (part 1): GROWTH = witness form (one-item target from the crc32
-    order of the support, seeded w0); SHAM = random-feedback form on the residual, same w0, caps,
-    negatives, epochs, eta. Rank code = ip.ranks (Q5), theta 1.0, window 12, tau 8.0, sign -1."""
+    """One candidate under the arm, gated_v1 (A+B 13:28Z): items = P's distinct OWN texts (probe and
+    context turns). GROWTH = per-TEXT witness target (+1 on the text of the support item picked by
+    the crc32 order, -1 on every other own text); SHAM = the random-feedback target, y = the mean
+    one-hot of the episodes where the text is the probe (zeros for a context text), p = the mean
+    reader softmax over the posed keys of the episodes holding the text. Both: the same seeded w0,
+    held negatives (the solved forced set's held texts, read-only), 200 epochs, eta 0.05, clamp 4.0
+    (source_arm_spec). Rank code = ip.ranks (Q5), theta 1.0, window 12, tau 8.0, sign -1."""
     from snn_data_lake.growth import growth_loop as gl
     from snn_data_lake.growth.grown_code import GrownUnit, latency
     from snn_data_lake.readout import inseparable_problem as ip
@@ -287,37 +290,64 @@ def draw(brain, seed, arm, ordinal, uid, support):
     learner = a.reader.learner
     eps, _episodes_, labels = _episodes(seed)
     keys = certificate_keys(a, seed)
+    probs = [
+        gl.label_probabilities([learner._drive(n, list(keys[x])) for n in learner.neurons])
+        for x in range(len(eps))
+    ]
+    own = list(dict.fromkeys(t.text for ep in eps for t in ep))
+    n_lab = len(learner.responses)
     items = []
-    for x, ep in enumerate(eps):
-        drives = [learner._drive(n, list(keys[x])) for n in learner.neurons]
-        onehot = [1.0 if c == labels[x] else 0.0 for c in learner.responses]
-        items.append((tuple(ip.ranks(ep[-1].text)), onehot, gl.label_probabilities(drives)))
+    for text in own:
+        held = [x for x, ep in enumerate(eps) if any(t.text == text for t in ep)]
+        probe = [x for x, ep in enumerate(eps) if ep[-1].text == text]
+        y = [
+            sum(labels[x] == c for x in probe) / len(probe) if probe else 0.0
+            for c in learner.responses
+        ]
+        p = [sum(probs[x][c] for x in held) / len(held) for c in range(n_lab)]
+        items.append((tuple(ip.ranks(text)), y, p))
     key = gl.candidate_stream_key(seed, P, ordinal)
-    w0 = gl.selective_w0(key, len(items[0][0]))
-    item = target = None
+    spec = gl.source_arm_spec(
+        "TARGETED" if arm == "GROWTH" else "SHAM",
+        n_support=len(support),
+        negatives=_negatives(seed),
+        seed=key,
+    )
+    item = target = text = None
     if arm == "GROWTH":
         item = gl.witness_item(support, key, ordinal)
-        target = gl.witness_target(support, len(items), item)
+        text = eps[item][-1].text
+        target = tuple(1 if t == text else -1 for t in own)
     row = gl.trace_train(
-        list(w0),
+        list(gl.selective_w0(key, len(items[0][0]))),
         s0.THETA,
         s0.WINDOW,
         s0.TAU,
         items,
-        0.05,
-        20,
+        spec["eta"],
+        spec["epochs"],
         key,
-        negatives=_negatives(seed),
+        negatives=spec["negatives"],
         target=target,
+        target_form=spec["target_form"],
+        clamp=spec["clamp"],
     )
-    unit = GrownUnit(uid, tuple(row), s0.THETA, s0.WINDOW, -1, (0.0,) * len(learner.responses))
-    fires = [latency(unit, items[x][0], s0.TAU) is not None for x in support]
+    unit = GrownUnit(uid, tuple(row), s0.THETA, s0.WINDOW, -1, (0.0,) * n_lab)
+
+    def fires(text_):
+        return latency(unit, tuple(ip.ranks(text_)), s0.TAU) is not None
+
     return {
         "key": key,
         "item": item,
+        "text": text,
         "w_in": list(row),
         "uid": uid,
-        "fires_on_support": fires,
+        "fires_on": [t for t in own if fires(t)],
+        "fires_on_support": [fires(eps[x][-1].text) for x in support],
+        "loud_negatives": sum(latency(unit, n, s0.TAU) is not None for n in spec["negatives"]),
+        "source_form": spec["target_form"],
+        "clamp": spec["clamp"],
     }
 
 
@@ -338,7 +368,7 @@ def column(brain, seed, cand, kind):
     a = brain._g9_actors[P]
     _, episodes, labels = _episodes(seed)
     col, d, secs = gl.witness_column(
-        a, _unit(cand, len(a.reader.learner.responses)), kind, episodes, labels
+        a, _unit(cand, len(a.reader.learner.responses)), kind, episodes, labels, dale=-1
     )
     return {"column": col, "seconds": secs, "nonzero_d": sum(1 for v in d.values() if v)}
 
@@ -364,7 +394,15 @@ def admit(brain, ledger, cand, col):
     labels, ticket = admission(
         (unit,), P, batch, resolve_problem=lambda p: p == P, known_unit=ledger.known_unit
     )
-    extra = {unit.unit_id: {"feed_column": list(col), "feed_rule": gl.COLUMN_RULE, "scope": [P]}}
+    extra = {
+        unit.unit_id: {
+            "feed_column": list(col),
+            "feed_rule": gl.COLUMN_RULE,
+            "scope": [P],
+            "source_form": cand.get("source_form"),
+            "source_clamp": cand.get("clamp"),
+        }
+    }
     ledger.record_units((unit,), labels, P, batch, extra=extra)
     ledger.record_spend(P, 1, 1)
     seg = actor.segment_units()
@@ -385,7 +423,11 @@ def admit(brain, ledger, cand, col):
                 "op": "admit",
                 "problem_id": P,
                 "units": unit_rows((*seg, unit)),
-                "birth_rows": list(ledger.birth_records().values()),
+                "birth_rows": [  # P's segment and the new unit only: the shared lake holds others'
+                    r
+                    for r in ledger.birth_records().values()
+                    if r["unit_id"] in {u.unit_id for u in (*seg, unit)}
+                ],
                 "w_feed": [r + [c] for r, c in zip(actor.segment_feed(), col, strict=True)],
                 "attachments": attachments,
             },

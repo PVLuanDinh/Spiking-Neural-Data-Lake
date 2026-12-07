@@ -35,6 +35,9 @@ from unit_source_step0 import (
 )
 
 SIGN = -1
+#: argv DALE=1: columns obey the unit's Dale sign (proposed 2026-12-07); default off = the
+#: de611554 read
+DALE = None
 
 
 def _bound(pid, units):
@@ -117,7 +120,7 @@ def main(out, pid="i.S1C0", seed=0):
                 w = tuple(float(v) for v in lp["w"])
                 fires.append(real_check(w, text, silent, SIGN))
                 u = GrownUnit(101 + j, w, THETA, WINDOW, SIGN, (0.0,) * n_out)
-                col, dl, secs = gl.witness_column(a, u, d.kind, episodes, labels)
+                col, dl, secs = gl.witness_column(a, u, d.kind, episodes, labels, dale=DALE)
                 units.append([list(w), u.unit_id])
                 cols.append(
                     {"column": col, "seconds": secs, "nonzero_d": sum(1 for v in dl.values() if v)}
@@ -202,4 +205,11 @@ def main(out, pid="i.S1C0", seed=0):
 
 
 if __name__ == "__main__":
-    main(*sys.argv[1:])
+    args = sys.argv[1:]
+    if "SIGN=+1" in args:  # sensitivity: excitatory indicators (Q3 kept -1; step 0 reads both)
+        args.remove("SIGN=+1")
+        SIGN = 1
+    if "DALE=1" in args:
+        args.remove("DALE=1")
+        DALE = SIGN
+    main(*args)
