@@ -74,3 +74,69 @@ def test_reduction_refuses_an_over_band_constant_line():
     w0 = np.array([[0.0, 0.0, 4.5, 0.0], [0.0, 0.0, 0.0, 0.0]])
     r = _read([[1.0, 0.0], [0.0, 1.0]], [0, 1], STRUCT2, base_w0=w0, n_in=4)
     assert r["kind"] == "UNRESOLVED" and r["why"] == cc.OVER_BAND_START
+
+
+# ---- warm start from the float basis (A+B 2026-12-07 07:49Z), reds before the build ------------
+
+
+def _random_lp(seed, m=12, n=5):
+    """Bounded and feasible: z = 0 satisfies a z <= b (b > 0); a box row caps each coordinate."""
+    import random
+
+    rng = random.Random(seed)
+    a = [[rng.randint(-3, 3) for _ in range(n)] for _ in range(m)]
+    a += [[1 if j == k else 0 for j in range(n)] for k in range(n)]
+    b = [rng.randint(1, 9) for _ in range(m)] + [5] * n
+    g = [rng.randint(-2, 4) for _ in range(n)]
+    kinds = [rng.choice(["pos", "free", "neg"]) for _ in range(n)]
+    for k, kind in enumerate(kinds):  # free/neg coordinates need a lower cap too
+        if kind != "pos":
+            a.append([-1 if j == k else 0 for j in range(n)])
+            b.append(5)
+    return a, b, g, kinds
+
+
+def test_warm_start_from_the_highs_basis_equals_cold_exactly():
+    cases = [([[1, 0], [0, 1], [1, 1]], [1, 2, Fraction(5, 2)], [1, 1], ["pos", "pos"])]
+    cases += [_random_lp(s) for s in range(8)]
+    for a, b, g, kinds in cases:
+        cold = exact_lp_max(a, b, g, kinds)
+        warm = exact_lp_max(a, b, g, kinds, hint="highs")
+        assert warm["status"] == cold["status"], (warm, cold)
+        if cold["status"] == "optimal":
+            assert warm["value"] == cold["value"]
+            assert check_primal(a, b, kinds, warm["z"])
+        assert warm["start"] in ("verified", "primal_phase2", "dual_simplex", "cold_fallback")
+
+
+def test_highs_basis_on_a_nondegenerate_lp_is_verified_exactly_with_no_pivot_after_placement():
+    a, b, g, kinds = [[1, 0], [0, 1], [1, 1]], [1, 2, Fraction(5, 2)], [1, 1], ["pos", "pos"]
+    warm = exact_lp_max(a, b, g, kinds, hint="highs")
+    assert warm["start"] == "verified" and warm["pivots_after_start"] == 0
+
+
+def test_a_forced_wrong_starting_basis_still_converges_to_the_exact_optimum():
+    for s in range(8):
+        a, b, g, kinds = _random_lp(s)
+        cold = exact_lp_max(a, b, g, kinds)
+        m_rows = len(a)
+        wrong = list(range(m_rows))[::-1]  # the last rows' duals: generally not the optimal basis
+        warm = exact_lp_max(a, b, g, kinds, hint=wrong)
+        assert warm["status"] == cold["status"]
+        if cold["status"] == "optimal":
+            assert warm["value"] == cold["value"]
+
+
+def test_warm_start_gives_the_same_exact_cone_verdicts_on_the_planted_reads():
+    for g, ys, signs in (
+        ([[1.0, 0.0], [0.0, 1.0]], [0, 1], STRUCT2),
+        ([[1.0, 2.0], [1.0, 2.0]], [0, 1], STRUCT2),
+        ([[1.0, 1.0], [1.0, 1.001]], [0, 1], STRUCT2),
+    ):
+        g_ = np.asarray(g, float)
+        kw = dict(w0=np.zeros((2, 2)), e_rows=[np.eye(2)] * 2, psp=g_.T, ys=ys, signs=signs, lr=0.1)
+        cold = exact_cone_read(**kw, w_max=4.0)
+        warm = exact_cone_read(**kw, w_max=4.0, warm=True)
+        assert warm["kind"] == cold["kind"], (warm, cold)
+        for key in ("m_cone", "m_band"):
+            assert warm.get(key) == cold.get(key)
