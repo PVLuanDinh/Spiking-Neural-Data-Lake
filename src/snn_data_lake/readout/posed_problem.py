@@ -779,9 +779,25 @@ def posed_source(value):
     need(
         type(value) is dict
         and value.get("op")
-        in {"bind", "teach", "read", "reset", "admit", "retire", *LINE_SET_OPS, *TRACE_OPS},
+        in {
+            "bind",
+            "teach",
+            "read",
+            "reset",
+            "admit",
+            "retire",
+            *LINE_SET_OPS,
+            *TRACE_OPS,
+            *CONSOLIDATE_OPS,
+        },
         "unknown typed posed operation",
     )
+    if value["op"] == "solved" and "provenance" in value:
+        # POSED SLEEP INSTALL (r2, A 21:15Z): an installed reader's solve row names its provenance;
+        # the row is otherwise the plain solve row (one-way door: older builds refuse the field)
+        need(value["provenance"] == INSTALLED_PROVENANCE, "solve row provenance")
+        posed_source({k: v for k, v in value.items() if k != "provenance"})
+        return json.dumps(value, sort_keys=True, separators=(",", ":"), allow_nan=False)
     op = value["op"]
     common = {"op", "problem_id"}
     need(type(value.get("problem_id")) is str and value["problem_id"], "problem identity")
@@ -1222,6 +1238,34 @@ def posed_source(value):
             and frozen == sorted(set(frozen)),
             "solve row freeze set: sorted distinct unit ids",
         )
+    elif op == "consolidate":  # POSED SLEEP INSTALL r2: the night's install, applied by replay
+        rows, cert, guards, over = (
+            value.get("rows"),
+            value.get("certificate"),
+            value.get("guards"),
+            value.get("overwritten"),
+        )
+        need(
+            set(value)
+            == common | {"consolidate_v", "night", "rows", "certificate", "guards", "overwritten"}
+            and value["consolidate_v"] == CONSOLIDATE_V
+            and type(value["night"]) is int
+            and value["night"] >= 0
+            and type(rows) is list
+            and rows
+            and all(
+                type(r) is list and r and all(type(v) is float and math.isfinite(v) for v in r)
+                for r in rows
+            )
+            and type(cert) is dict
+            and cert.get("kind") == "SEPARABLE_IN_CONE"
+            and type(guards) is dict
+            and type(over) is dict
+            and set(over) == {"digest", "replay_position"}
+            and type(over["digest"]) is str
+            and (over["replay_position"] is None or type(over["replay_position"]) is str),
+            "consolidate fields",
+        )
     elif op == "trace":  # eligibility row r1 (B MEDIUM): the marker row, before a first teach
         need(
             set(value) == common | {"trace"} and value["trace"] == TRACE_PER_EVENT,
@@ -1336,6 +1380,17 @@ READER_TEACH_GATED = (READER_TEACH, READER_TEACH_MARGIN, READER_TEACH_RULE, READ
 #: (a teach deposits on its item's cold held-read features) and the teach row's version field
 TEACH_KEY_COLD = "cold_v1"
 COLD_TEACH_V = 2
+#: POSED SLEEP INSTALL (DESIGN posed-sleep-install-DESIGN-1207.md r0 + B sec 9 + A sec 10; Luan's
+#: yes to the build 2026-12-07 21:46Z): at sleep, an unsolved reader at its teach cap whose fresh
+#: certificate is exactly SEPARABLE_IN_CONE (every 1-ulp read too), margin >= T, in band, gets the
+#: certificate's separator INSTALLED, never learned; dormant (CONSOLIDATE_LIVE)
+CONSOLIDATE_OPS = ("consolidate",)
+CONSOLIDATE_V = "certificate_install_v1"
+INSTALLED_PROVENANCE = "certificate-installed, not learned"
+SOLVED_INSTALLED = "SOLVED-INSTALLED"
+SOLVED_LEARNED = "SOLVED-LEARNED"
+#: Q4 (A+B): one install per night until a timing row sizes it
+CONSOLIDATE_PER_NIGHT = 1
 #: teach_cap's registered source (A+B 2026-12-07 11:05Z item 3 owed line 1; per-problem 11:14Z): 400
 #: teach EPOCHS, the L1 cap of amendment A1 (c1040d31, stated before data). The door counts teach
 #: EVENTS (one learn_part_d_episode = one item), so a bind's cap is teach_cap_for(problem, seed)
@@ -1382,6 +1437,81 @@ def reader_d1(learner):
         if dt > 0.0:
             total += learner._psp(dt) * (n.a_plus * math.exp(-dt / n.tau_plus))
     return float(n.lr) * total
+
+
+def reader_weights_digest(neurons):
+    """sha256 of the reader's weights, exact bits (float.hex), row by row (sleep install F3)."""
+    blob = json.dumps([[float(v).hex() for v in n.w] for n in neurons], separators=(",", ":"))
+    return hashlib.sha256(blob.encode()).hexdigest()
+
+
+def cone_sensitivity(learner, keys, ys, arm, reader_teach):
+    """Sleep install condition 3: branch K's float cone question re-decided with every PSP entry one
+    ulp up, one ulp down, and four seeded random +-1 ulp patterns (the a36b0c58 nudges). Rows of
+    [name, kind, margin]."""
+    import random
+
+    import numpy as np
+
+    from snn_data_lake.growth import capacity_certificate as cc
+
+    n_lab = len(learner.neurons)
+    codes = [list(k) for k in keys]
+    psp = np.array([[learner._psp(learner.t_post - t) for t in c] for c in codes])
+    kw = {
+        "w0": np.array([list(n.w) for n in learner.neurons]),
+        "e_rows": [cc._eligibility_rows(learner, k, codes) for k in range(n_lab)],
+        "ys": list(ys),
+        "signs": cc.cone_signs(arm, list(ys), n_lab, None, reader_teach),
+        "lr": max(float(n.lr) for n in learner.neurons),
+        "w_max": canonical_out_w_max(n_lab, learner.seed),
+    }
+    nudged = [("all_up", np.nextafter(psp, np.inf)), ("all_down", np.nextafter(psp, -np.inf))]
+    for s in range(4):
+        rng = random.Random(s)
+        sign = np.array([[rng.choice((-1, 1)) for _ in row] for row in psp])
+        nudged.append((f"random_{s}", np.nextafter(psp, sign * np.inf)))
+    out = []
+    for name, p in nudged:
+        r = cc.cone_core(psp=p, **kw)
+        out.append([name, r["kind"], float(r.get("margin", 0.0))])
+    return out
+
+
+def consolidate_certificate(actor, episodes, labels):
+    """Sleep install: a FRESH branch K certificate on the actor's current state (its own posed keys,
+    digests, arm and rule; every label neuron taught) and, when it is SEPARABLE_IN_CONE, the 1-ulp
+    reads. Returns (diagnosis, record); the record is what the consolidate row carries."""
+    from snn_data_lake.growth import capacity_certificate as cc
+
+    learner = actor.reader.learner
+    r = actor.posed_keys(episodes)
+    d = cc.diagnose_posed(
+        learner,
+        r["keys"],
+        r["turns"],
+        tuple(labels),
+        units=tuple(actor.units),
+        digests=r["digests"],
+        arm=actor.reader.arm,
+        teach_mask=[True] * len(learner.neurons),
+        reader_teach=actor.factory.get("reader_teach"),
+    )
+    log = d.log or {}
+    record = {
+        "kind": d.kind,
+        "margin": None if log.get("margin") is None else float(log["margin"]),
+        "threshold": None if log.get("threshold") is None else float(log["threshold"]),
+        "w_max": canonical_out_w_max(len(learner.neurons), learner.seed),
+        "digests": dict(r["digests"]),
+        "at_resolution": "merged" if d.kind == "CAPACITY_AT_RESOLUTION" else "not merged",
+    }
+    if d.kind == "SEPARABLE_IN_CONE":
+        ys = [learner.responses.index(lab) for lab in labels]
+        record["sensitivity_split"] = cone_sensitivity(
+            learner, r["keys"], ys, actor.reader.arm, actor.factory.get("reader_teach")
+        )
+    return d, record
 
 
 def out_arm_d(arm, *, li, d, target, answer, stats):
@@ -2232,6 +2362,25 @@ class PosedActor:
                 "READOUT_LINE_MAP_MISMATCH: already solved at another line set",
             )
             return
+        if value["op"] == "consolidate":
+            self.consolidate_check()
+            rows = value["rows"]
+            learner = self.reader.learner
+            _need(
+                len(rows) == len(learner.neurons) and all(len(r) == learner.n_in for r in rows),
+                "consolidate rows: one row per label neuron, n_in each",
+            )
+            band = canonical_out_w_max(len(learner.neurons), learner.seed)
+            _need(
+                max(abs(v) for r in rows for v in r) <= band,
+                f"INSTALL_OUT_OF_BAND: an installed weight exceeds w_max {band} (never clipped)",
+            )
+            _need(
+                reader_weights_digest(learner.neurons) == value["overwritten"]["digest"]
+                and self.last_event_id == value["overwritten"]["replay_position"],
+                "CONSOLIDATE_STALE: the reader is not in the state the row was certified on",
+            )
+            return
         if value["op"] == "trace":
             _need(
                 self.port is not None
@@ -2454,7 +2603,41 @@ class PosedActor:
         every other event goes to `_effect` unchanged. The owner path and replay call this."""
         if type(value) is dict and value.get("op") == "teach" and "teach_v" in value:
             return self._cold_teach(value, event_id=event_id)
+        if type(value) is dict and value.get("op") == "consolidate":
+            return self._consolidate(value, event_id=event_id)
         return self._effect(value, event_id=event_id)
+
+    def consolidate_check(self):
+        """Sleep install sec 2 conditions 1-2, by name: unsolved, plain, not installed, at its cap."""
+        f = self.factory
+        _need(
+            "composite" not in f and "answer" not in f, "CONSOLIDATE_COMPOSITE: plain actors only"
+        )
+        _need(self.reader.solved is None, "CONSOLIDATE_SOLVED: the reader is solved")
+        _need("installed" not in f, "CONSOLIDATE_INSTALLED: this reader was installed already")
+        _need(
+            "teach_cap" in f and self.teaches >= f["teach_cap"],
+            "CONSOLIDATE_BELOW_CAP: the learned path first (the reader must reach its teach_cap)",
+        )
+
+    def _consolidate(self, value, *, event_id):
+        """Sleep install sec 3-4: the recorded rows are written into the reader, nothing else; the
+        provenance rides on the factory (carried by state_dict). Replay applies, never re-solves."""
+        posed_source(value)
+        _need(event_id != self.last_event_id, "duplicate actor event")
+        self.validate_effect(value)
+        for n, row in zip(self.reader.learner.neurons, value["rows"], strict=True):
+            n.w = [float(v) for v in row]
+        self.factory = {
+            **self.factory,
+            "installed": {
+                "night": value["night"],
+                "provenance": INSTALLED_PROVENANCE,
+                "consolidate_v": value["consolidate_v"],
+            },
+        }
+        self.last_event_id = event_id
+        return None
 
     def _cold_teach(self, value, *, event_id):
         """Fix (a) (B, 19:50Z): the WARM pass first, so the answer this event returns and the Brain

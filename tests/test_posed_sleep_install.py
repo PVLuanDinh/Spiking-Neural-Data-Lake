@@ -234,13 +234,13 @@ def test_11_an_install_whose_held_read_is_not_ahead_is_refused_and_rolled_back(m
     with _private_brain() as (brain, _):
         a = _bind_capped(brain)
         w, n = _w(a), len(_sources())
-        before = copy.deepcopy(a.snapshot())
+        before = copy.deepcopy(a.state_dict())  # build fix: snapshot() holds the pool object
         zeros = lambda learner: [[0.0] * learner.n_in for _ in learner.neurons]  # noqa: E731
         _plant_diag(monkeypatch, "SEPARABLE_IN_CONE", weights=zeros)
         with pytest.raises(PosedRefused, match="INSTALL_NOT_CONFIRMED"):
             brain.consolidate_posed(TWIN, night=1)
         _unchanged(brain, TWIN, w, n)
-        assert brain._g9_actors[TWIN].snapshot() == before
+        assert brain._g9_actors[TWIN].state_dict() == before
 
 
 # ---- 3 + 4. the staged guards ----------------------------------------------------------------

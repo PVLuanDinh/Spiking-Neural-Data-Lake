@@ -137,3 +137,39 @@ A agrees with Q1-Q4 as answered in sec 9, with these changes. Still design only.
 - **Replay condition, confirmed present.** Sec 4: the journaled `consolidate` op carries the installed
   weights. Replay applies them and never re-solves (red 5 plants a raising certificate). This is B's
   condition 3.
+
+## 11. Build (PR 23; reds 0514d70f in their own commit first; Luan's yes to the build 21:46Z)
+
+- `posed_problem`: `CONSOLIDATE_OPS = ("consolidate",)`, `CONSOLIDATE_V = "certificate_install_v1"`,
+  `INSTALLED_PROVENANCE`, `SOLVED_INSTALLED` / `SOLVED_LEARNED`, `CONSOLIDATE_PER_NIGHT = 1`.
+  `reader_weights_digest` (float.hex rows, F3), `cone_sensitivity` (branch K's float `cone_core` with
+  every PSP entry 1 ulp up, 1 ulp down and four seeded random +-1 ulp patterns, as the a36b0c58 nudges),
+  `consolidate_certificate(actor, episodes, labels)` (a FRESH `diagnose_posed` on the actor's own posed
+  keys, digests, arm and rule, every label neuron taught; the record carries kind, margin, T, w_max,
+  digests, `at_resolution`, `sensitivity_split`).
+- `posed_source`: the `consolidate` row (fields op, problem_id, consolidate_v, night, rows, certificate
+  with kind SEPARABLE_IN_CONE, guards, overwritten {digest, replay_position}); a solve row may carry
+  `provenance` = INSTALLED_PROVENANCE only. Older builds refuse both (unknown op / field set).
+- `PosedActor`: `consolidate_check` (CONSOLIDATE_COMPOSITE, _SOLVED, _INSTALLED, _BELOW_CAP);
+  `validate_effect` on a consolidate row adds the shape, INSTALL_OUT_OF_BAND and CONSOLIDATE_STALE
+  (the reader's weight digest and last event id must equal the row's `overwritten`, live and at replay);
+  the router `effect` sends the op to `_consolidate`, which writes the rows and records
+  `factory["installed"]` (night, provenance). No PR 59 pinned function is edited (`_effect` untouched).
+- `Brain.consolidate_posed(problem_id, *, night)`: the one transaction (CONSOLIDATE_LIVE first; budget
+  counted per night; CAPACITY kinds -> CONSOLIDATE_CAPACITY_TO_GROWTH, counted; CONSOLIDATE_KIND,
+  _SPLIT, _MARGIN, INSTALL_OUT_OF_BAND). The separator is written on the live actor only to judge the
+  guards, then the actor is rolled back (its own snapshot): composite probes (CONSOLIDATE_GUARD_PROBE),
+  every other actor's held_out digest (CONSOLIDATE_GUARD_OTHERS), the installed held read right and
+  ahead by D1 over all labels (INSTALL_NOT_CONFIRMED). A pass journals the row through the one door,
+  whose effect writes the rows (F1: the row is appended before the weights; a crash after it replays
+  whole). The door refuses a consolidate row on the live home and outside this method
+  (CONSOLIDATE_ONE_TRANSACTION), and stamps `provenance` on an installed reader's solve row.
+  `posed_port_report` lists `solved_installed` apart from `solved_learned`, and the `consolidate` counts.
+- After the install the reader takes no teach (its count is at the cap: POSED_TEACH_CAP).
+- Reds: tests/test_posed_sleep_install.py 28 pass. Related: 351 pass across the posed, gate 10, port, shared-admit, digest and alpha files; 1 pre-existing fail (form hash, already sent). One build fix to my own red, disclosed: red 11 compared
+  `actor.snapshot()`, which holds the pool object by identity; it now compares `state_dict()`.
+  Mutants (each restored after): others guard off fails red 3; confirm off fails red 11; stale check off
+  fails red 6; split check off fails the split red.
+- Not built here (owed to the dev gate and the amendment): the driver tallies (GROWTH >= 6/8, SHAM/BARE,
+  L1/L3) counting SOLVED-INSTALLED apart by name; the sleep caller that runs `consolidate_posed` at a night
+  (today it is called directly). The per-night budget counter is session-only.
