@@ -175,3 +175,18 @@ Fixture changes after the intents commit (disclosed, none loosens a bar):
 
 Result: tests/test_posed_reader_band.py 16 pass; related set (13 files + band + rule) 328 pass, after the
 second fixture above.
+
+## 10. Stage A driver (before any stage A row)
+
+`tests/posed_reader_band_stageA.py` imports PR 57's `tests/posed_reader_rule_run.py` unchanged and adds only:
+- one class-level wrapper of `Brain.bind_part_d_reader`: a bind carrying `reader_teach` also gets
+  `reader_band {ratchet_v1, canonical_out_w_max(len(labels), seed)}` (4.0); unmarked C1 binds stay unmarked;
+- `band` and `clipped` in the per-epoch weight stats (L1, L2, C1; RR rows carry no weight stats, as before);
+- L3: the driver's job body with one more asserted single-source substitution, a per-epoch `band_rows` entry
+  (reader max |w|, band, clipped) after the epoch's steps;
+- its own `main`, the driver's job list and resume rule, with the band installed in every spawned worker.
+Seeds 50182-50189 (spent). Output: evidence `posed-reader-band-stageA-dev/`, labelled "dev, spent seeds, not a
+reading". Stop rule as in sec 8 Q3.
+
+Smoke on dev seed 0 (not a result): every job kind ran end to end; L1/L2 rows carry band 4.0, C1 rows band
+null; one L3 job (S-high, 80 epochs) ran in 53 s with checks all true and 80 band rows.
