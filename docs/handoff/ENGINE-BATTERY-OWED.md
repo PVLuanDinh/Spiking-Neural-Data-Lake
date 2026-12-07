@@ -226,6 +226,7 @@ Named by G3 in the eligibility record at PR 23 efc75d44. The final battery on th
 | 2. fcc_e5 | the fcc_e5 test | `h5py` is missing from the cloud environment: an environment issue, not a code defect | the cloud env (install h5py there, or run on the owner's machine) |
 | 3. g9live ledger surface | the g9live ledger surface check | pre-existing at PR 23 HEAD | landing / G9LIVE, in the steps 6-8 thread |
 | 4. test_grower five-arm | `test_grower::test_brain_five_arm_matches_t0` fails in cloud | STDLIB perception tier launch fault; pre-existing (fails on the pre-build tree too); `_native` is present (reported by G3 at PR 23 85ad7b89) | G3 (cloud-environment red; re-check on the owner's machine) |
+| 5. test_stack_on_certificate | the form-hash check in `test_stack_on_certificate` fails on PR 23 | pre-existing: predates the cold-teach build; relayed by the coordinator 2026-12-07 | G3 (PR 23) |
 
 ### 2n. Owed on Luan's Windows machine, relayed 2026-12-07
 
@@ -294,6 +295,7 @@ From GROUNDWORK-1203 section 2 (step 7 rows), the G356 sort, and specs/022 tasks
     FR-037..040): OPEN per CLAUDE.md's combined-plan handoff.
 
 ## 5. Change log
+- 2026-12-07: section 2m red 5 (test_stack_on_certificate form-hash failure on PR 23, predates the cold-teach build; owner G3).
 - 2026-12-07: section 2m red 4 (test_grower five-arm, STDLIB perception tier launch fault, pre-existing; G3 at PR 23 85ad7b89); section 2n: held_out.v1 Check B owed on the Windows machine, joined to the Windows GOLDEN row (recorded 2026-12-07 from the G3 line).
 - 2026-12-06: section 2m: three pre-existing reds (import allowlist posed_problem->g5 cells counts; fcc_e5 h5py missing in cloud env; g9live ledger surface), each with its owner; from the PR 23 efc75d44 eligibility record.
 - 2026-12-05: PR 39 (GAP5) row; G3 C16 line in 2g; heads 14, 18, 23, 31, 36 refreshed; PR 31 freeze 18f32e3.
