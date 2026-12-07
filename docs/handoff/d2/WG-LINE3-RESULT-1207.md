@@ -1,4 +1,4 @@
-# Owed line 3 result: W1 vs TUNED on the brain's own mixed input (2026-12-07, for C+D)
+# Owed line 3 result: W1 vs TUNED on the brain's own mixed input (2026-12-07, SIGNED by C+D; line 3 cleared for this stream)
 
 **Result: W1 0.8125 USABLE at N 256 and N 2,048, under live drive and under heavy drive, on this recorded stream.**
 - **What the stream is (amendment 1).** It is the wake input of the f37dd1bf brain, booted on a copy of today's lake
@@ -95,11 +95,12 @@ probe.
   - Luan's yes.
 - **Changing TUNED** is Luan's decision.
 
-## Claim sentence (C and D signed 04:13Z, merged; 12.5% from the repeat check)
+## Claim sentence (SIGNED by C and D 04:16Z at 7fd311d4, with D's repeat amendment folded)
 
 "On one 22,400-tick recording of the wake input of the main build f37dd1bf, booted on a copy of today's lake with no
-input-map record and a fresh reservoir (not the live brain, which drives no reservoir; one recording; 12.5% of ticks
-lie in an exactly repeating 256-tick loop; its percept sources include the corpus and cmudict caches), a pool at
+input-map record and a fresh reservoir (not the live brain, which drives no reservoir; one recording; 31% of ticks
+repeat an earlier vector (6,982 of 22,400), and 12.5% of all ticks lie in an exactly repeating 256-tick loop;
+other lags were not measured; its percept sources include the corpus and cmudict caches), a pool at
 w 0.8125 is as stable as TUNED at N 256 and N 2,048. That holds under the recorded drive and under x3 drive clipped
 at 1 (heavy confirmed: TUNED saturates 0.14). No W1-TUNED difference in drift, trend or saturation exceeds 0.005,
 and no seed of either arm runs away at any probe (62 seeds). 'As stable as TUNED' is not 'stable': TUNED itself
