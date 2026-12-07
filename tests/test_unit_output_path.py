@@ -240,3 +240,49 @@ def test_r_scoped_cascade_refused_until_threaded():
         refuse_scoped_cascade({2: ("P",)}, [1, 2], att)
     refuse_scoped_cascade({2: ("P",)}, [1, 2], att[:1])
     refuse_scoped_cascade({}, [1, 2], att)
+
+
+def test_r_witness_column_restores_actor():
+    """A's condition (12:59Z): the producer stages a probe unit on the owner actor and leaves it
+    exactly as it found it (snapshot with object addresses masked, pool fingerprint, population
+    state)."""
+    import json
+    import re
+
+    from test_g9_posed_actor import _bind
+    from unit_source_step0 import CHECK3_ARM, THETA, WINDOW, _seed_unit, check3_arm
+
+    from snn_data_lake.engine.brain import make_brain
+    from snn_data_lake.growth import growth_loop as gl
+    from snn_data_lake.growth.grown_code import GrownUnit
+    from snn_data_lake.readout import inseparable_problem as ip
+    from snn_data_lake.readout.taught_problems import PROBLEMS
+    from snn_data_lake.substrate import home
+
+    pid = "i.S1C0"
+    n_out = len(ip._probe().responses)
+    with home.throwaway_home():
+        home.require_isolated_home()
+        b = make_brain(seed=0, persist=True)
+        arm = check3_arm(CHECK3_ARM)
+        _bind(b, problem_id=pid, origin="constructed", arm=arm, population=(_seed_unit(n_out),))
+        a = b._g9_actors[pid]
+        (epoch,) = PROBLEMS[pid].teach_epochs(0, 1)
+        eps = list(epoch)
+        episodes = [[(t.text, t.role, None) for t in ep] for ep in eps]
+        labels = [ep[-1].label for ep in eps]
+
+        def state():
+            raw = json.dumps(a.snapshot(), default=repr, sort_keys=True)
+            return (
+                re.sub(r" at 0x[0-9a-f]+", "", raw),
+                a.reader.drive._pool.fingerprint(),
+                a.population.state(),
+                a.port,
+            )
+
+        before = state()
+        probe = GrownUnit(101, (1.0,) * 52, THETA, WINDOW, -1, (0.0,) * n_out)
+        column, d, _ = gl.witness_column(a, probe, "CAPACITY_IN_BAND", episodes, labels)
+        assert state() == before
+        assert len(column) == len(a.population.feed) and any(d.values())

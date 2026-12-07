@@ -179,3 +179,5 @@ The per-seed counts of every arm are always reported, whatever the reading.
 
 - Every row carries the platform key (held_out.v1 platform/BLAS key). The claim is keyed to that platform.
 - A certificate at every checkpoint is fine for dev. The narrowing row is owed before any live use.
+- (A, 2026-12-07 12:59Z) For the narrowing row, beside the certificate cost: the column producer costs 14.3 s per
+  candidate at 256 lines (output path design sec 14); worst case 4|S| draws x 14.3 s per problem.

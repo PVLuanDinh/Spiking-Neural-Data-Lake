@@ -251,3 +251,9 @@ certificate route, before the pick is re-run unchanged.
   Worst case per checkpoint per arm is 4|S| draws x 14.3 s (|S| = 4 gives about 4 minutes; a GROWTH or SHAM
   run of 16 checkpoints is then at most about an hour). It binds on wall time only, not on correctness. It grows
   with lines x key cost; 2,048 lines is not measured (expected about 8x per candidate).
+- (A's condition, 2026-12-07 12:59Z: reds written after the code must be shown to bite.) New red
+  `test_r_witness_column_restores_actor` (snapshot with addresses masked, pool fingerprint, population state and
+  port object unchanged after the producer). Mutants, one line each (`tests/unit_source_layer2_mutants.py`,
+  `unit-source-column-time/layer2-mutants.jsonl`): drop the G term -> the G-only red fails; drop the delta term ->
+  the delta-only red fails; flip the sign of y -> the finite-difference red fails; skip rollback -> the
+  actor-restore red fails. 4 of 4 bite; every unmutated red passes. 23 layer reds in the file pass.
