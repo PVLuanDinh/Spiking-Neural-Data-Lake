@@ -1576,19 +1576,36 @@ def exact_cone_read(*, w0, e_rows, psp, ys, signs, lr, w_max, reduce=True, warm=
     )
 
 
+#: weakest last: IN_CONE implies IN_BAND; AT_RESOLUTION does not rule exact feasibility out
+CAPACITY_ORDER = ("CAPACITY_IN_CONE", "CAPACITY_IN_BAND", "CAPACITY_AT_RESOLUTION")
+
+
 def sensitivity_verdict(base_kind, perturbed_kinds):
-    """r1 sec 7.1: every perturbed read a CAPACITY kind (flips between CAPACITY kinds reported) ->
-    a CAPACITY base licenses; every perturbed read SEPARABLE -> a SEPARABLE base holds. Anything else
-    is UNRESOLVED-SENSITIVE: no licence, counted apart."""
-    cap = all(k.startswith("CAPACITY") for k in perturbed_kinds)
-    sep = all(k == "SEPARABLE_IN_CONE" for k in perturbed_kinds)
-    if (base_kind.startswith("CAPACITY") and cap) or (base_kind == "SEPARABLE_IN_CONE" and sep):
+    """r1 sec 7.1 as amended 2026-12-07 10:11Z (A+B, pre-data): every read (base and the 14
+    perturbed) on the same side licenses, and the kind reported is the WEAKEST kind that held on any
+    read, with the base kind beside it; any read across sides (or UNRESOLVED) is
+    UNRESOLVED-SENSITIVE: not certified, licenses nothing, counted apart."""
+    kinds = [base_kind, *perturbed_kinds]
+    split = {k: perturbed_kinds.count(k) for k in dict.fromkeys(perturbed_kinds)}  # 14 reads
+    if all(k in CAPACITY_ORDER for k in kinds):
+        weakest = max(kinds, key=CAPACITY_ORDER.index)
+    elif all(k == "SEPARABLE_IN_CONE" for k in kinds):
+        weakest = "SEPARABLE_IN_CONE"
+    else:
         return {
-            "kind": base_kind,
-            "verdict": "licenses",
-            "flips": sum(k != base_kind for k in perturbed_kinds),
+            "kind": "UNRESOLVED",
+            "why": UNRESOLVED_SENSITIVE,
+            "verdict": UNRESOLVED_SENSITIVE,
+            "base_kind": base_kind,
+            "split": split,
         }
-    return {"kind": "UNRESOLVED", "why": UNRESOLVED_SENSITIVE, "verdict": UNRESOLVED_SENSITIVE}
+    return {
+        "kind": weakest,
+        "verdict": "licenses",
+        "base_kind": base_kind,
+        "split": split,
+        "flips": sum(k != base_kind for k in perturbed_kinds),
+    }
 
 
 def _system_digest(w0, e_rows, psp, ys, signs, lr, w_max):
@@ -1636,25 +1653,13 @@ def _perturbations(w0, e_rows, psp, ys, signs, lr, w_max):
     return out
 
 
-def _knife_edge(r):
-    """r1 sec 7.2: |m_cone| or |m_band - T| at or below CONE_RESOLUTION_ULPS x spacing(max(|G|, T))."""
-    if "threshold" not in r or "gmax" not in r:
-        return False
-    res = CONE_RESOLUTION_ULPS * float(np.spacing(max(r["gmax"], r["threshold"])))
-    if "m_cone_exact" in r and abs(Fraction(r["m_cone_exact"])) <= Fraction(res):
-        return True
-    if "m_band_exact" in r:
-        return abs(Fraction(r["m_band_exact"]) - Fraction(r["threshold"])) <= Fraction(res)
-    return False
-
-
 def cone_core(*, w0, e_rows, psp, ys, signs, lr, w_max, base=None, budget=None, t_shift=None):
     """Branch K on the cone C = {w_k = w0_k + E_k^T c_k, c by `signs`} (r1 sec 4, 11.2), decided by the
     exact core (exact design r1): resolution rule first, FREE arms out of scope, then exact step 1 and
     band. A float status or float margin never decides; HiGHS only proposes a starting basis.
 
-    Called without t_shift this is one DECISION: the base read, plus the 14 perturbed reads when the
-    base is knife-edge, all under one `budget` (EXACT_BUDGET by default). t_shift = (sign, magnitude)
+    Called without t_shift this is one DECISION: the base read, plus the 14 perturbed reads on any
+    CAPACITY or SEPARABLE base (amended 10:11Z), all under one `budget` (EXACT_BUDGET by default). t_shift = (sign, magnitude)
     is one perturbed or base read inside a decision (no budget set-up, no sensitivity)."""
     if t_shift is None:
         return _cone_decision(
@@ -1725,7 +1730,7 @@ def cone_core(*, w0, e_rows, psp, ys, signs, lr, w_max, base=None, budget=None, 
 
 
 def _cone_decision(kw, budget):
-    """r1 sec 7.1-7.2: the base read, the knife-edge sensitivity reads, one budget for all of them."""
+    """r1 sec 7.1-7.2 as amended 10:11Z: base read, the 14 perturbed reads, one budget for all."""
     p0, t0 = _STATS["pivots"], time.monotonic()
     outer = _LIMIT["pivots"] is None and _LIMIT["deadline"] is None
     if outer:
@@ -1734,7 +1739,8 @@ def _cone_decision(kw, budget):
     try:
         r = cone_core(**kw, t_shift=(0, "ulp"))
         r["sensitivity"] = None
-        if r["kind"] != "UNRESOLVED" and _knife_edge(r):
+        # amended 10:11Z (A+B): every CAPACITY or SEPARABLE base runs all 14 perturbed reads
+        if r["kind"] in CAPACITY_ORDER or r["kind"] == "SEPARABLE_IN_CONE":
             reads = []
             for d, mag, p, ts, wm in _perturbations(
                 kw["w0"], kw["e_rows"], kw["psp"], kw["ys"], kw["signs"], kw["lr"], kw["w_max"]
@@ -1743,8 +1749,15 @@ def _cone_decision(kw, budget):
                 reads.append({"direction": d, "magnitude": mag, "kind": pr["kind"]})
             v = sensitivity_verdict(r["kind"], [x["kind"] for x in reads])
             r["sensitivity"], r["sensitivity_verdict"] = reads, v["verdict"]
-            if v["kind"] != r["kind"]:
-                r = {**r, "kind": "UNRESOLVED", "why": UNRESOLVED_SENSITIVE, "base_kind": r["kind"]}
+            r["base_kind"], r["sensitivity_split"] = v["base_kind"], v["split"]
+            if v["kind"] == "UNRESOLVED":
+                r = {**r, "kind": "UNRESOLVED", "why": UNRESOLVED_SENSITIVE}
+            elif v["kind"] != r["kind"]:
+                r = {**r, "kind": v["kind"]}
+                if v["kind"] == "CAPACITY_IN_BAND":
+                    r.update(label=CONE_BAND_LABEL, disclosure=CONE_BAND_DISCLOSURE)
+                elif v["kind"] == "CAPACITY_AT_RESOLUTION":
+                    r["label"] = CONE_RESOLUTION_LABEL
         r["over_budget"] = False
     except ExactOverBudget as e:
         r = {
@@ -1835,6 +1848,7 @@ def _branch_k(learner, ranks_list, ys, arm, neuron_mask, log, teach_mask=None):
                 "sensitivity",
                 "sensitivity_verdict",
                 "base_kind",
+                "sensitivity_split",
                 "over_budget",
                 "budget_hit",
                 "exact_pivots",

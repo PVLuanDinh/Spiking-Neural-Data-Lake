@@ -200,3 +200,26 @@ Choices for A+B:
 - (c) Keep r1 as written. xor reads IN_CONE with no sensitivity record, against the signed reading.
 
 Step 0's agreement table waits for this ruling and A+B's go.
+
+## 9. Dated amendment of R-SENS row 1 (A+B ruling via coordinator, 2026-12-07 10:11Z, PRE-DATA)
+
+This section replaces 7.1 and 7.2's trigger. A and B agreed on how a result is reported and what it licenses.
+On when to perturb, A's stricter form was taken: guessing which margins are clear was already wrong once on
+xor.
+- **Always perturb.** Any CAPACITY or SEPARABLE base runs the base read plus all 14 perturbations.
+- **Same side on every read: licenses.** The kind reported is the **weakest** kind seen on any read
+  (CAPACITY_IN_CONE, then CAPACITY_IN_BAND, then CAPACITY_AT_RESOLUTION, weakest last). `base_kind` and
+  `sensitivity_split` (counts over the 14 perturbed reads) go beside it.
+- **Any read crosses sides, or reads UNRESOLVED:** the result is UNRESOLVED-SENSITIVE. It is not certified for
+  c1, licenses nothing and is counted apart.
+- **Budget** covers the perturbations. Going over reads UNRESOLVED "exact certificate over budget".
+- **Reds re-pinned or added:**
+  - R-SENS row 1 becomes IN_CONE + 14 x IN_BAND -> CAPACITY_IN_BAND.
+  - R-CLEAR-NO-PERTURB is replaced by R-ALWAYS-PERTURB.
+  - Added: R-SENS-CROSSING-SIDES and R-BUDGET-INCLUDES-PERTURBATIONS (pivot cap at half the full
+    decision).
+  - R-PARITY-XOR is re-pinned to "CAPACITY_IN_BAND, licenses, base IN_CONE, 9/5 split recorded".
+- **Scale line.** One decision costs about 15 times one read. B's relative trigger, |m| <= 1e-6 x max(|G|,T),
+  goes into the narrowing row as the first candidate for loop-scale cost.
+- **Step 0 stop rule.** If the in-code result and branch_k_exact_lp disagree on side, the row stops. If they
+  disagree on kind only (same side), the difference is reported and explained, and the row goes on.

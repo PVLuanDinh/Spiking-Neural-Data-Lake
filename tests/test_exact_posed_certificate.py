@@ -132,18 +132,14 @@ def _diagnose_real(pid, arm="RSTDP_D"):
         )
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason=(
-        "HELD for A+B (build record 2026-12-07): the exact path reads xor CAPACITY_IN_CONE "
-        "(m_cone -1.98e-10, clear by the r1 sec 7.2 trigger, so no perturbation runs); forced, "
-        "the 14 reads are all CAPACITY (5 IN_BAND) and license, kind stays IN_CONE by R-SENS row 1"
-    ),
-)
 def test_r_parity_xor_capacity_in_band_robust():
+    """Re-pinned by the dated amendment of R-SENS row 1 (A+B 2026-12-07 10:11Z, pre-data):
+    CAPACITY_IN_BAND, licenses, base IN_CONE, 9/5 split recorded."""
     d = _diagnose_real("ii.xor")
     assert d.kind == "CAPACITY_IN_BAND", (d.kind, d.log.get("why"))
-    assert d.log.get("sensitivity_verdict") in (None, "licenses")
+    assert d.log["sensitivity_verdict"] == "licenses"
+    assert d.log["base_kind"] == "CAPACITY_IN_CONE"
+    assert d.log["sensitivity_split"] == {"CAPACITY_IN_BAND": 5, "CAPACITY_IN_CONE": 9}
 
 
 def test_r_parity_twin_separable_margin():
@@ -157,7 +153,8 @@ def test_r_parity_twin_separable_margin():
 @pytest.mark.parametrize(
     "base,perturbed,kind",
     [
-        ("CAPACITY_IN_CONE", ["CAPACITY_IN_BAND"] * 14, "CAPACITY_IN_CONE"),  # cap flip licenses
+        # amended 10:11Z (A+B, pre-data): a CAPACITY flip licenses and reports the WEAKEST kind
+        ("CAPACITY_IN_CONE", ["CAPACITY_IN_BAND"] * 14, "CAPACITY_IN_BAND"),
         ("CAPACITY_IN_BAND", ["CAPACITY_IN_BAND"] * 13 + ["SEPARABLE_IN_CONE"], "UNRESOLVED"),
         ("CAPACITY_IN_BAND", ["CAPACITY_IN_BAND"] * 13 + ["UNRESOLVED"], "UNRESOLVED"),
         ("SEPARABLE_IN_CONE", ["SEPARABLE_IN_CONE"] * 13 + ["CAPACITY_IN_BAND"], "UNRESOLVED"),
@@ -171,10 +168,31 @@ def test_r_sens_licensing_rule(base, perturbed, kind):
         assert out["why"] == "UNRESOLVED-SENSITIVE"
 
 
-# ---- 14. R-CLEAR-NO-PERTURB ----------------------------------------------------------------------
-def test_r_clear_base_runs_no_perturbation():
+# ---- 14. R-CLEAR-NO-PERTURB, replaced by R-ALWAYS-PERTURB (amended 10:11Z, A+B, pre-data) --------
+def test_r_always_perturb_every_capacity_or_separable_base():
     r = _planted([[1.0, 2.0], [1.0, 2.0]], [[-1.0, 0.0], [0.0, 1.0]], [0, 1], STRUCT)
-    assert r["kind"] == "CAPACITY_IN_CONE" and r["sensitivity"] is None
+    assert r["kind"] == "CAPACITY_IN_CONE" and r["sensitivity_verdict"] == "licenses"
+    assert [(x["direction"], x["magnitude"]) for x in r["sensitivity"]] == [
+        (d, m) for m in cc.SENS_MAGNITUDES for d in cc.SENS_DIRECTIONS
+    ]
+    r = _planted([[1.0, 0.0], [0.0, 1.0]], [[0.0, 0.0], [0.0, 0.0]], [0, 1], STRUCT, w_max=10.0)
+    assert r["kind"] == "SEPARABLE_IN_CONE" and len(r["sensitivity"]) == 14
+
+
+def test_r_sens_crossing_sides_is_sensitive():
+    out = cc.sensitivity_verdict(
+        "CAPACITY_IN_CONE", ["CAPACITY_IN_CONE"] * 13 + ["SEPARABLE_IN_CONE"]
+    )
+    assert out["kind"] == "UNRESOLVED" and out["verdict"] == "UNRESOLVED-SENSITIVE"
+
+
+def test_r_budget_includes_perturbations():
+    """A base that fits but whose 14 perturbed reads overrun the cap reads UNRESOLVED (budget)."""
+    kw = ([[1.0, 2.0], [1.0, 2.0]], [[-1.0, 0.0], [0.0, 1.0]], [0, 1], STRUCT)
+    base = _planted(*kw)
+    cap = base["exact_pivots"] // 2  # the base read alone takes about a fifteenth of this
+    r = _planted(*kw, budget={"seconds": 600.0, "pivots": cap})
+    assert r["kind"] == "UNRESOLVED" and r["why"] == "exact certificate over budget", r
 
 
 # ---- 15/16. R-TOOL-SAME-OBJECT / R-CALLERS-IMPORT-SRC --------------------------------------------
