@@ -7039,7 +7039,9 @@ class Brain:
         source = posed_source(value)  # pure primitive validation, no feature extraction/RNG
         pid, op = value["problem_id"], value["op"]
         # H fold: live only, before the append; replay (`_effect` from the journal) accepts v1
-        _need(posed_problem.live_read_ok(value), "G9_READ_V: a live judged read must carry read_v 2")
+        _need(
+            posed_problem.live_read_ok(value), "G9_READ_V: a live judged read must carry read_v 2"
+        )
         _need(
             op not in posed_problem.BRACKET_MARKS,
             "a bracket mark is written by the trial commit only",
@@ -7432,7 +7434,9 @@ class Brain:
         with self._r2_lock:
             _need(self._r2_fault is None, "common all-learning latch is closed")
             _need(self._g9_trial is None and self._g9_bracket is None, "a posed trial is open")
-            _need(not self._g9_unabandoned, "G9_BRACKET_UNABANDONED: an open bracket is unabandoned")
+            _need(
+                not self._g9_unabandoned, "G9_BRACKET_UNABANDONED: an open bracket is unabandoned"
+            )
             _need(
                 problem_id in self._g9_actors and problem_id not in self._g9_refused,
                 "G9_NO_TRIAL: a trial opens on a bound, unrefused problem",
@@ -7504,7 +7508,10 @@ class Brain:
             committed = {p: self._g9_actors[p] for p in trial["slice"]}
             if self._g9_slice_digest(committed, self._g9_population) != trial["open_digest"]:
                 if trial["slice_touched"]:
-                    return ("concurrent", "the committed slice moved under a journaled slice effect")
+                    return (
+                        "concurrent",
+                        "the committed slice moved under a journaled slice effect",
+                    )
                 # VOID detects a committed move only on a span with no slice-touching append
                 return ("committed", "the committed slice moved with no journaled slice effect")
             return None
@@ -7678,6 +7685,16 @@ class Brain:
             return value
         op = value.get("op")
         f = value.get("factory")
+        if op == "bind" and type(f) is dict:
+            # POSED-READER RULE row (A+B 09:07Z, Q5): a NEW bind on the live home carries the one
+            # rule; journal replay never passes here, so old rows replay as written
+            from snn_data_lake.readout.posed_problem import READER_TEACH_RULE
+
+            _need(
+                f.get("reader_teach") == READER_TEACH_RULE or not self._g9_on_live_home(),
+                "READER_RULE_LIVE: a new posed bind on the live home must carry reader_teach "
+                "label_margin_v1",
+            )
         if op == "bind" and type(f) is dict and "trace" not in f:
             f = {**f, "trace": TRACE_PER_EVENT}
             if "composite" in f and "credit" not in f:  # alpha row (b) r1: unit-own credit

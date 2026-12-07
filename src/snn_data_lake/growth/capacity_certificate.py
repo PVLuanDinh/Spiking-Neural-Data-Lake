@@ -910,6 +910,10 @@ PART_D_CONE = "Part D separator not searched: the per-arm cone is unreviewed (ga
 CONE_STRUCT_ARMS = ("RSTDP_D", "RSTDP_BYPASS")
 CONE_FREE_ARMS = ("RSTDP_BRAIN", "RSTDP_BRAIN_SHUF", "RSTDP_BRAIN_PRODNEUTER")
 CONE_NONE_ARMS = ("RSTDP_NOTUNE",)
+#: POSED-READER RULE row (A+B 09:07Z, Q6): a reader bound with this marker deposits label-signed steps
+#: whatever its arm (+1 on the item's label, -1 on a wrong answer; the producer is never invoked), so
+#: it is read with the STRUCT cone; the marker enters the rule digest. Unmarked arms are unchanged.
+CONE_STRUCT_TEACH = ("label_margin_v1",)
 CONE_SEPARABLE_LABEL = "in cone at band margin; reachability not shown"
 CONE_CAPACITY_LABEL = "not reachable under this rule and kernel (rank.v0)"
 #: B (A+B 2026-12-07 05:26Z): a teaching mask that holds neurons, not threaded into the LP (or not
@@ -932,9 +936,9 @@ OVER_BAND_START = "over-band start: a fixed weight already has |w0| > w_max"
 CONE_RESOLUTION_ULPS = 4
 
 
-def cone_signs(arm, ys, n_lab, neuron_mask=None):
+def cone_signs(arm, ys, n_lab, neuron_mask=None, reader_teach=None):
     """signs[k][x] for the deposit coefficient c_k(x), or None when the arm is not derived."""
-    if arm in CONE_STRUCT_ARMS:
+    if arm in CONE_STRUCT_ARMS or (reader_teach in CONE_STRUCT_TEACH and arm == "RSTDP_BRAIN"):
         signs = [["pos" if y == k else "neg" for y in ys] for k in range(n_lab)]
     elif arm in CONE_FREE_ARMS:
         signs = [["free"] * len(ys) for _ in range(n_lab)]
@@ -948,7 +952,7 @@ def cone_signs(arm, ys, n_lab, neuron_mask=None):
     return signs
 
 
-def cone_coverage(learner, arm):
+def cone_coverage(learner, arm, reader_teach=None):
     """None when C contains every weight the rule reaches from w0 (r1 11.1), else the failed condition."""
     from snn_data_lake.plasticity.r_stdp import RSTDPNeuron
     from snn_data_lake.readout.interaction_learning import SpikingInteractionLearner
@@ -963,12 +967,12 @@ def cone_coverage(learner, arm):
         return "K3: NACA corrects the deposit sign; the arm's sign set does not hold"
     if getattr(learner, "_g9_context", None) is not None:
         return "K1: a grown chat context adds drive outside w"
-    if cone_signs(arm, [0], len(learner.neurons)) is None:
+    if cone_signs(arm, [0], len(learner.neurons), reader_teach=reader_teach) is None:
         return f"K3: arm {arm!r} has no derived sign set"
     return None
 
 
-def cone_rule_digest(learner, arm):
+def cone_rule_digest(learner, arm, reader_teach=None):
     """Q4: everything the cone reading depends on besides the keys; a changed value is stale."""
     n = learner.neurons[0]
     consts = [
@@ -984,8 +988,10 @@ def cone_rule_digest(learner, arm):
             float(learner.tau),
             consts,
             arm,
-            cone_signs(arm, [0, 1], 2),
-        ],
+            cone_signs(arm, [0, 1], 2, reader_teach=reader_teach),
+        ]
+        # the marker enters the digest only when present: every unmarked digest is unchanged
+        + ([] if reader_teach is None else [reader_teach]),
         sort_keys=True,
     )
     return hashlib.sha256(blob.encode()).hexdigest()[:16]
@@ -1317,12 +1323,19 @@ def cone_core(*, w0, e_rows, psp, ys, signs, lr, w_max, base=None):
     return {**out, "kind": "UNRESOLVED", "why": f"{miss}; bounded exact check found no certificate"}
 
 
-def _branch_k(learner, ranks_list, ys, arm, neuron_mask, log, teach_mask=None):
+def _branch_k(learner, ranks_list, ys, arm, neuron_mask, log, teach_mask=None, reader_teach=None):
     """r1: coverage, the two LPs, and the real-read verification of a separator on a detached copy."""
     from snn_data_lake.readout.posed_problem import canonical_out_w_max
 
-    why = cone_coverage(learner, arm)
-    log.update({"branch": "K", "arm": arm, "rule_digest": cone_rule_digest(learner, arm)})
+    why = cone_coverage(learner, arm, reader_teach)
+    log.update(
+        {
+            "branch": "K",
+            "arm": arm,
+            "rule_digest": cone_rule_digest(learner, arm, reader_teach),
+            **({} if reader_teach is None else {"reader_teach": reader_teach}),
+        }
+    )
     if why is not None:
         return Diagnosis("UNRESOLVED", 0, log={**log, "why": why})
     n_lab = len(learner.neurons)
@@ -1337,7 +1350,7 @@ def _branch_k(learner, ranks_list, ys, arm, neuron_mask, log, teach_mask=None):
         e_rows=e_rows,
         psp=psp,
         ys=ys,
-        signs=cone_signs(arm, ys, n_lab, neuron_mask),
+        signs=cone_signs(arm, ys, n_lab, neuron_mask, reader_teach),
         lr=lr,
         w_max=w_max,
     )
@@ -1416,6 +1429,7 @@ def diagnose_posed(
     arm=None,
     neuron_mask=None,
     teach_mask=None,
+    reader_teach=None,
 ):
     """Gate 10 (design gate10-posed-certificate-DESIGN-1206.md r1): the diagnosis on the code the
     posed read uses -- `ranks_list` is the reader learner's OWN encode of each taught item's probe-turn
@@ -1448,7 +1462,7 @@ def diagnose_posed(
     if w is not None:
         return Diagnosis("CAPACITY", 0, witness=w, log={**log, "path": w.path})
     if arm is not None:  # branch K (r1): the arm's reachable cone; no arm keeps point 6's reading
-        return _branch_k(learner, ranks_list, ys, arm, neuron_mask, log, teach_mask)
+        return _branch_k(learner, ranks_list, ys, arm, neuron_mask, log, teach_mask, reader_teach)
     return Diagnosis("UNRESOLVED", 0, log={**log, "why": PART_D_CONE})
 
 

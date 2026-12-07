@@ -229,23 +229,30 @@ def test_r_producer_inert_static_the_marked_branch_never_names_the_producer():
     marked = [
         n
         for n in ast.walk(tree)
-        if isinstance(n, ast.If) and "READER_TEACH_RULE" in ast.unparse(n.test)
+        if isinstance(n, ast.If) and "READER_TEACH_GATED" in ast.unparse(n.test)
     ]
-    assert marked, "the marked branch tests READER_TEACH_RULE"
+    assert marked, "the marked branch tests READER_TEACH_GATED (holds READER_TEACH_RULE)"
+    assert posed_problem.READER_TEACH_RULE in posed_problem.READER_TEACH_GATED
     for n in marked:
         assert all("producer" not in ast.unparse(s) for s in n.body)
 
 
 def test_r_producer_inert_dynamic_a_raising_producer_survives_40_epochs(monkeypatch):
-    from snn_data_lake.readout.posed_problem import _encode_state
+    from snn_data_lake.readout.interaction_learning import _encode_state
 
     with _private_brain() as (brain, _):
         _, _, a = _bind_marked(brain, arm="RSTDP_BRAIN")
         assert a.reader.producer is not None
         state = json.dumps(_encode_state(a.reader.producer), sort_keys=True)
 
-        def boom(*_a, **_k):
-            raise AssertionError("producer invoked on a marked reader")
+        mine, real = a.reader.producer, type(a.reader.producer).factor
+
+        def boom(self, *x, **k):
+            # the reader's OWN producer only: the save-time behaviour probe (behaviour_digest)
+            # runs a deepcopy through the arm's reward form on a twin; disclosed in the record
+            if self is mine:
+                raise AssertionError("producer invoked on a marked reader")
+            return real(self, *x, **k)
 
         monkeypatch.setattr(type(a.reader.producer), "factor", boom)
         for _ in range(40):
@@ -275,7 +282,9 @@ def test_r_door_old_refuses_the_previous_build_refuses_marked_plain_and_composit
 
     old = _older(BUILD_BEFORE, "src/snn_data_lake/readout/posed_problem.py")
     with _private_brain() as (brain, _):
-        _, f, _ = _bind_marked(brain)
+        _, _, a = _bind_marked(brain)
+        f = a.factory
+        assert "composite" not in f and f["reader_teach"] == RULE
         with pytest.raises(old.PosedRefused, match="reader_teach"):
             old.posed_source({"op": "bind", "problem_id": f["problem_id"], "factory": f})
         q = {**_q_factory(brain), "reader_teach": RULE, "m_r": D1_PINNED}

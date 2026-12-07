@@ -847,18 +847,22 @@ def posed_source(value):
         )
         need(
             "reader_teach" not in f
+            or f["reader_teach"] == READER_TEACH_RULE
             or (f["reader_teach"] in (READER_TEACH, READER_TEACH_MARGIN) and "composite" in f),
-            "reader_teach: label_1a or label_1a_margin on a composite factory only",
+            "reader_teach: label_margin_v1 on any factory; label_1a or label_1a_margin on a "
+            "composite factory only",
         )
+        # POSED-READER RULE row (A+B 09:07Z): label_margin_v1 carries m_r; its value is checked
+        # equal to the reader's D1 where the reader exists (PosedActor construction)
         need(
-            ("m_r" in f) == (f.get("reader_teach") == READER_TEACH_MARGIN)
+            ("m_r" in f) == (f.get("reader_teach") in (READER_TEACH_MARGIN, READER_TEACH_RULE))
             and (
                 "m_r" not in f
                 or type(f["m_r"]) is float
                 and math.isfinite(f["m_r"])
                 and f["m_r"] > 0.0
             ),
-            "m_r: a finite float > 0, only with reader_teach label_1a_margin",
+            "m_r: a finite float > 0, only with reader_teach label_1a_margin or label_margin_v1",
         )
         need(
             f.get("trace", TRACE_PER_EVENT) == TRACE_PER_EVENT,
@@ -1129,7 +1133,10 @@ def posed_source(value):
             and all(
                 type(p) is str
                 and type(r) is dict
-                and set(r) == ({"solved", "digest", "held_out"} if "digest_v" in base else {"solved", "digest"})
+                and set(r)
+                == (
+                    {"solved", "digest", "held_out"} if "digest_v" in base else {"solved", "digest"}
+                )
                 and r["solved"] is True
                 and type(r["digest"]) is str
                 and (
@@ -1252,6 +1259,32 @@ OUT_RULES = ("1a", "1b", "plain")
 READER_TEACH = "label_1a"
 #: reader margin row r1 (A+B 04:13Z): the same gate, an answer counting as right only by margin m_r
 READER_TEACH_MARGIN = "label_1a_margin"
+#: POSED-READER RULE row (DESIGN posed-reader-rule-DESIGN-1207.md r1, A+B confirmed for build
+#: 2026-12-07 09:07Z): the one answer-learning rule for EVERY posed problem: the label_1a_margin step
+#: with its floor fixed by the reader, m_r = reader_d1(learner). Any factory; one-way door.
+READER_TEACH_RULE = "label_margin_v1"
+#: the label_1a-family markers (one gate, `_reader_label_1a`); the reward path never runs under them
+READER_TEACH_GATED = (READER_TEACH, READER_TEACH_MARGIN, READER_TEACH_RULE)
+
+
+def reader_d1(learner):
+    """D1 = lr x |phi|^2 (design sec 10.2): the drive change one +1 deposit on code i makes on code i,
+    and the largest it makes on any code (Cauchy-Schwarz; rank_code is a permutation, so |phi|^2 is a
+    constant of the reader). Read from the learner's own kernels: PSP and eligibility."""
+    n = learner.neurons[0]
+    _need(
+        all((m.lr, m.a_plus, m.tau_plus) == (n.lr, n.a_plus, n.tau_plus) for m in learner.neurons)
+        and float(n.tau_plus) == float(learner.tau)
+        and learner.stack is None
+        and learner.naca is None,
+        "reader_d1: one deposit kernel per reader, eligibility kernel = PSP kernel, no stack/naca",
+    )
+    total = 0.0
+    for k in range(learner.n_in):
+        dt = learner.t_post - k
+        if dt > 0.0:
+            total += learner._psp(dt) * (n.a_plus * math.exp(-dt / n.tau_plus))
+    return float(n.lr) * total
 
 
 def out_arm_d(arm, *, li, d, target, answer, stats):
@@ -1373,6 +1406,8 @@ def retention_digest(brain, problem_id):
     if getattr(actor, "shared", False):
         return brain.held_output_record(problem_id)["digest"]
     return actor.held_digest()
+
+
 #: the keyed-source separator: never inside a plain label or a part id (namespacing, B)
 SOURCE_SEP = ":"
 
@@ -1720,6 +1755,11 @@ class PosedActor:
             reservoir_of,
         )
         _need(self.reader.labels == tuple(_IXN_INTENTS), "canonical ordered output vocabulary")
+        _need(
+            factory.get("reader_teach") != READER_TEACH_RULE
+            or factory["m_r"] == reader_d1(self.reader.learner),
+            "m_r: label_margin_v1's floor must equal the reader's D1 (lr x |phi|^2)",
+        )
         check_source_namespace(self.reader.labels)
         self.units = units_from_rows(factory["units"], len(_IXN_INTENTS))
         _need(
@@ -1942,7 +1982,9 @@ class PosedActor:
             and sl.factory.get("wiring") == ol.factory.get("wiring"),
             "one return source vocabulary, sign set, rule and wiring per population",
         )
-        _need(not attach or set(os_) <= set(ss), "actor segment differs from the population carrier")
+        _need(
+            not attach or set(os_) <= set(ss), "actor segment differs from the population carrier"
+        )
         own_ids = [u.unit_id for u in own_units]
         if attach:
             by_id = {u.unit_id: u for u in shared.units}
@@ -2146,7 +2188,9 @@ class PosedActor:
             return None
         y = self.factory["labels"].index(value["turns"][-1][2])
         units = {}
-        for u in self.segment_units():  # step 3: the actor's own units (keyed rows target only them)
+        for (
+            u
+        ) in self.segment_units():  # step 3: the actor's own units (keyed rows target only them)
             drives = [_drive(u, ranks, tau, t, afferents=afferents) for t in range(1, u.window + 1)]
             peak = max(drives)
             if self.factory.get("answer") == COMPOSITE_ANSWER:  # path r1: should = role is y
@@ -2173,7 +2217,10 @@ class PosedActor:
         learner = self.reader.learner
         tgt, pred = learner.responses.index(label), learner.responses.index(answer)
         counted = pred
-        if pred == tgt and self.factory.get("reader_teach") == READER_TEACH_MARGIN:
+        if pred == tgt and self.factory.get("reader_teach") in (
+            READER_TEACH_MARGIN,
+            READER_TEACH_RULE,
+        ):
             code = learner.encode(features)
             drives = [learner._drive(n, code) for n in learner.neurons]
             lead = drives[tgt] - max(v for k, v in enumerate(drives) if k != tgt)
@@ -2322,7 +2369,7 @@ class PosedActor:
                 if self.reader.arm == "RSTDP_BRAIN_SHUF"
                 else value["turns"][-1][2]
             )
-            if self.factory.get("reader_teach") in (READER_TEACH, READER_TEACH_MARGIN):
+            if self.factory.get("reader_teach") in READER_TEACH_GATED:  # READER_TEACH_RULE incl.
                 self._reader_label_1a(value, event_id, features, answer, label)
             elif self.reader.arm != "RSTDP_NOTUNE":
                 if self.reader.producer is not None:
@@ -2348,7 +2395,7 @@ class PosedActor:
                 finally:
                     learner._g9_neuron_mask = old_mask
             if (
-                self.factory.get("reader_teach") in (READER_TEACH, READER_TEACH_MARGIN)
+                self.factory.get("reader_teach") in READER_TEACH_GATED
                 or self.reader.arm != "RSTDP_NOTUNE"
             ) and self.factory.get("answer") == COMPOSITE_ANSWER:
                 credit = self._unit_credit(value, ranks, tau, afferents)  # roles before the deposit

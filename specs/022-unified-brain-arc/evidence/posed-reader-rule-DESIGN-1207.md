@@ -287,3 +287,32 @@ R-NO-CLIP (posed reader has stack None and naca None; `label_band` None). Plus s
    CAPACITY certificate sending the problem to growth) ends it; this row adds no stop.
 3. (A) FINDING recorded: "posed reader unclipped; magnitude not bounded by design" (10.8). Logged by the
    coordinator with the band owner (G3) for a deliberate decision; not decided in this row.
+
+## 12. Build record (2026-12-07, cloud)
+
+- Reds first: tests/test_posed_reader_rule.py at c981acfd (before any code). Two reds were corrected to the built
+  names after the first run, disclosed here: R-PRODUCER-INERT-STATIC looks for the branch testing
+  `READER_TEACH_GATED` (the tuple that holds `READER_TEACH_RULE`), and R-DOOR-OLD-REFUSES reads the bound actor's
+  factory (the fixture `_bind` returns the factory from before the marker was added).
+- posed_problem.py: `READER_TEACH_RULE = "label_margin_v1"`, `READER_TEACH_GATED` (label_1a, label_1a_margin,
+  label_margin_v1), `reader_d1(learner)` (sec 10.2, from the learner's own PSP and eligibility kernels; refuses a
+  reader with a stack, naca, or mixed kernels). Bind validation: label_margin_v1 on any factory, `m_r` required
+  with it; PosedActor construction refuses `m_r != reader_d1(reader.learner)`. `_reader_label_1a` takes the
+  margin form for label_margin_v1; `_effect_read_teach` routes all three gated markers to it (the producer branch
+  is never entered).
+- brain.py `_g9_trace_marker` (live door only, never journal replay): a new bind on the live home without
+  label_margin_v1 is refused, "READER_RULE_LIVE".
+- capacity_certificate.py: `CONE_STRUCT_TEACH = ("label_margin_v1",)`; `cone_signs`, `cone_coverage`,
+  `cone_rule_digest`, `_branch_k`, `diagnose_posed` take `reader_teach`; a marked RSTDP_BRAIN reader reads the
+  STRUCT cone; the marker enters the digest only when present (every unmarked digest equals d9c99be1's, red).
+  growth_loop.py passes `reader_teach=actor.factory.get("reader_teach")`.
+- DATED NARROWING (sec 3, "a marked reader refuses learner.replay"): built as a STATIC red
+  (R-NO-UNGATED-REPLAY: no source calls `.replay(` on a posed reader's learner). A dynamic refusal would add an
+  attribute to the learner, and `state_dict` encodes the learner's whole `__dict__` (r2.v1), so it would change
+  every marked reader's checkpoint schema. A caller appearing turns the red.
+- FINDING (disclosed, not changed): the save-time behaviour probe (`behaviour_digest`) runs a DEEPCOPY of a
+  RSTDP_BRAIN reader's producer through the reward form on a twin, also for marked readers. The reader's own
+  producer is never invoked (R-PRODUCER-INERT-DYNAMIC keys on identity). The probe is a code-change fingerprint;
+  it does not exercise the gate (its docstring already says it does not exercise this file's turn loop).
+- Reds: 24 pass. Put-backs: margin form removed from the rule -> R-RULE-EQ-MARGIN fails; D1 check removed ->
+  R-M_R-BOUND[m_r_off] fails.
