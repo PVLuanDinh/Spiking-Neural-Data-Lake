@@ -327,7 +327,7 @@ def test_canary_mismatch_refuses_faults_turns_off_keeps_k_and_reads_retention(mo
         _live_true(monkeypatch)
         k = brain_mod.REACH_FILTER_K
         reach = brain._g9_reach
-        reach["admits"] = k - 1  # the next filtered admit is the canary
+        reach["skipping"] = k - 1  # the next skipping admit is the canary
         # PLANTED: the staged copy of ii.xor loses item 0 (the live one holds every item)
         _plant(monkeypatch, lambda actor, i: actor is live_xor or i > 0)
         # PLANTED earlier loss: the baseline holds a record the live actor no longer matches
@@ -364,11 +364,88 @@ def test_canary_count_is_reported_beside_filtered_admits(monkeypatch):
             "off": None,
             "k": brain_mod.REACH_FILTER_K,
             "admits": 1,
+            "skipping": 1,
             "canary": 0,
             "unsound": 0,
             "fail_closed": 0,
+            "retention_loss": 0,
+            "retention_loss_rows": 0,
         }
 
 
 def test_pin_value_is_a_sha256():
     assert len(brain_mod.REACH_PATH_PIN) == len(hashlib.sha256().hexdigest())
+
+
+# ---- A+B 09:53Z folds --------------------------------------------------------------------------
+
+
+def test_canary_cadence_counts_only_admits_that_skip(monkeypatch):
+    """A LOW: alternate skipping and non-skipping admits (a factory key the filter does not list
+    makes an admit read ii.xor). Counting every admit, the skipping admits all land on odd counts
+    and never meet a multiple of K; counting only skipping admits, the K-th one is the canary."""
+    monkeypatch.setattr(brain_mod, "REACH_FILTER_K", 4)
+    with _port_brain() as (brain, _):
+        _two(brain)
+        _on(brain)
+        _live_true(monkeypatch)
+        a = brain._g9_actors["ii.xor"]
+        plain = a.factory
+        for k in range(8):
+            a = brain._g9_actors["ii.xor"]
+            a.factory = plain if k % 2 == 0 else {**plain, "planted_kind": True}
+            value, ticket = _value_and_ticket(brain, "ii.twin", _unit(12 + k))
+            brain._g9_apply_source(value, ticket=ticket)
+            brain._g9_actors["ii.xor"].factory = plain
+        report = brain.reach_filter_report()
+        assert report["admits"] == 8 and report["skipping"] == 4 and report["canary"] == 1
+
+
+def test_a_retention_loss_under_skipped_admits_writes_a_durable_row_named_at_the_next_boot(
+    monkeypatch, capsys
+):
+    """A MEDIUM: a loss that earlier, committed, skipped admits caused (PLANTED: ii.xor's held
+    drives move once unit 12 is in its population) is found at the canary admit against the
+    actor's last full read. The canary admit refuses (FAULT), writes a durable row naming the
+    actor, the items and the skipped admits since that actor's last full read, the report counts
+    it, and the next boot names it."""
+    from test_g10_shared_admit import _restart
+
+    with _port_brain() as (brain, _):
+        _two(brain)
+        assert brain._flush_interaction_learner()
+        _on(brain)
+        _live_true(monkeypatch)
+        value, ticket = _value_and_ticket(brain, "ii.twin", _unit(12))
+        brain._g9_apply_source(value, ticket=ticket)
+        assert _sources()[-1]["trial"]["skipped"] == ["ii.xor"]
+        real = posed_problem.PosedActor.held_output
+
+        def drifted(self, episodes, parts_list=None):  # PLANTED loss the proof did not see
+            items = real(self, episodes, parts_list)
+            if self.factory["problem_id"] != "ii.xor" or 12 not in [u.unit_id for u in self.units]:
+                return items
+            ans, drives = items[0]
+            return [[ans, [(float.fromhex(drives[0]) + 1e-9).hex(), *drives[1:]]], *items[1:]]
+
+        monkeypatch.setattr(posed_problem.PosedActor, "held_output", drifted)
+        brain._g9_reach["skipping"] = brain_mod.REACH_FILTER_K - 1  # next skipping admit: canary
+        value, ticket = _value_and_ticket(brain, "ii.twin", _unit(13))
+        with pytest.raises(PosedRefused, match="REACH_FILTER_UNSOUND: ii.xor"):
+            brain._g9_apply_source(value, ticket=ticket)
+        rows = [r for r in brain._g9_store.events() if r.get("kind") == "reach_retention_loss"]
+        assert len(rows) == 1
+        row = rows[0]
+        assert row["problem_id"] == "ii.xor" and row["items"] == "drives"
+        assert [a["units"] for a in row["admits_since_last_full_read"]] == [[12]]
+        assert brain.reach_filter_report()["retention_loss"] == 1
+        assert "retention loss found: ii.xor" in capsys.readouterr().err
+        monkeypatch.undo()
+        assert brain._flush_interaction_learner()
+        again = _restart(brain)
+        try:
+            err = capsys.readouterr().err
+            assert "REACH_RETENTION_LOSS on the lake: ii.xor" in err
+            assert again.reach_filter_report() == {"on": False, "retention_loss_rows": 1}
+        finally:
+            again.close()
