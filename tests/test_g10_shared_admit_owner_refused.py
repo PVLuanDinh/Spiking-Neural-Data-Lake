@@ -12,6 +12,7 @@ carrier map after damaging one carrier, then replay every later posed row throug
 
 import json
 
+import pytest
 from test_g10_shared_admit import _live_true, _pop, _unit, _value_and_ticket
 from test_multi_problem_port_2b import _port_brain
 from test_multi_problem_port_2di import _two
@@ -80,3 +81,108 @@ def test_owner_factory_unusable_the_port_is_named_degraded_and_the_boot_complete
         assert brain._g9_refused["ii.xor"]["skipped"] == 1  # the row it could not take
         assert brain._g9_population.state() == before
         assert brain.posed_port_report()["degraded"] == brain._g9_port_degraded
+
+
+# ---- A+B folds (09:18Z): the degraded port on a real restart ----------------------------------
+
+
+def _degraded_restart(brain, monkeypatch):
+    """A real restart (make_brain) that boots into SHARED_ADMIT_REPLAY_DEGRADED: ii.twin's carrier
+    is refused at restore and its kept factory cannot rebuild its shared admit row (both PLANTED for
+    the boot only, disclosed). Returns the restarted brain."""
+    from test_g10_shared_admit import _restart
+
+    from snn_data_lake.readout.posed_problem import PosedActor, PosedRefused
+
+    real_restore = PosedActor.restore.__func__
+
+    def restore(cls, state, *a, **k):
+        if state["factory"]["problem_id"] == "ii.twin":
+            raise PosedRefused("PLANTED: ii.twin's carrier refused at this boot")
+        return real_restore(cls, state, *a, **k)
+
+    def no_factory(self, value, old_ids):
+        raise PosedRefused("PLANTED: the kept factory cannot rebuild the row")
+
+    _two(brain)
+    assert brain._flush_interaction_learner()  # the checkpoint is BEFORE the admit
+    with monkeypatch.context() as m:
+        _live_true(m)
+        value, ticket = _value_and_ticket(brain, "ii.twin", _unit(12))
+        brain._g9_apply_source(value, ticket=ticket)
+    with monkeypatch.context() as m:
+        m.setattr(PosedActor, "restore", classmethod(restore))
+        m.setattr(PosedActor, "admit_factory", no_factory)
+        again = _restart(brain)
+    assert again._r2_fault is None
+    assert again._g9_port_degraded.startswith("SHARED_ADMIT_REPLAY_DEGRADED")
+    assert again._g9_actors == {} and set(again._g9_refused) == {"ii.xor", "ii.twin"}
+    return again
+
+
+def test_a_degraded_port_writes_nothing_for_port_actors(monkeypatch):
+    """B: until cleared, a degraded port appends no posed row and moves no carrier: a teach of a
+    refused actor and a new bind are both refused."""
+    from test_g9_posed_actor import _episode
+    from test_multi_problem_port_2b import _sources
+    from test_multi_problem_port_2di import _bind_b
+
+    from snn_data_lake.readout.posed_problem import PosedRefused
+
+    with _port_brain() as (brain, _):
+        masks = len(brain.brain._ixn.responses)
+        again = _degraded_restart(brain, monkeypatch)
+        try:
+            n = len(_sources())
+            carriers = json.dumps(again._g9_carrier_map(again._g9_actors), sort_keys=True)
+            pop = json.dumps(again._g9_population.state(), sort_keys=True, default=repr)
+            with pytest.raises(PosedRefused):
+                again.learn_part_d_episode(
+                    "ii.xor",
+                    _episode(),
+                    neuron_mask=[True] * masks,
+                    return_mask=[],
+                    return_neutered=False,
+                )
+            with pytest.raises(PosedRefused):
+                _bind_b(again, first=50, problem_id="i.S0C0")
+            assert len(_sources()) == n
+            assert json.dumps(again._g9_carrier_map(again._g9_actors), sort_keys=True) == carriers
+            assert json.dumps(again._g9_population.state(), sort_keys=True, default=repr) == pop
+        finally:
+            again.close()
+
+
+def test_the_rest_of_the_brain_works_while_the_port_is_degraded(monkeypatch, capsys):
+    """A: chat teaching and the sleep path run normally on a degraded port; the boot report names
+    the degraded state and how to recover from it."""
+    with _port_brain() as (brain, _):
+        again = _degraded_restart(brain, monkeypatch)
+        try:
+            err = capsys.readouterr().err
+            assert "posed port SHARED_ADMIT_REPLAY_DEGRADED" in err and "recovery:" in err
+            assert "recovery:" in again.posed_port_report()["degraded_recovery"]
+            seq = again._r2_seq
+            again.brain.teach("hello while degraded", "GREET")
+            assert again._r2_fault is None and again._r2_seq == seq + 1
+            again._enter_sleep()
+            assert again._r2_fault is None and again._reason_acc is not None
+        finally:
+            again.close()
+
+
+def test_the_degraded_state_is_still_named_at_the_next_boot(monkeypatch):
+    """The next boot (from the degraded boot's checkpoint) keeps every actor refused and the port
+    named degraded; nothing replays onto it."""
+    from test_g10_shared_admit import _restart
+
+    with _port_brain() as (brain, _):
+        again = _degraded_restart(brain, monkeypatch)
+        assert again._flush_interaction_learner()
+        third = _restart(again)
+        try:
+            assert third._r2_fault is None and third._g9_actors == {}
+            assert set(third._g9_refused) == {"ii.xor", "ii.twin"}
+            assert third._g9_port_degraded.startswith("SHARED_ADMIT_REPLAY_DEGRADED")
+        finally:
+            third.close()
