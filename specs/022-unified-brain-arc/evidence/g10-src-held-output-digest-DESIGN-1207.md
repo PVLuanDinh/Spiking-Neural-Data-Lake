@@ -142,3 +142,20 @@ CHECK B (owed, Luan's Windows, joined to the Windows GOLDEN item):
 - the same fixture state reads "different key, answers equal, drives within tolerance", never a refusal;
 - the same record across two process restarts there is byte-equal.
 Until check B passes, fail-closed use stays within one platform key.
+
+## 9. Small adds (A+B 08:28Z, confirmed 85ad7b89)
+
+- A: a fail-closed UNREAD is visible. `held_out_check` counts it in `brain._g9_held_out_unread_session_only`
+  {problem: n} and sets `brain._g9_held_out_status = "held_out UNREAD: platform key changed (<pid>: stored
+  <key>, now <key>)"`. These are kept apart from `_g9_port_counts`, so spent drivers' rows still replay
+  byte-identical. The red is extended.
+- B: threadpoolctl is a declared core dependency (pyproject.toml `[project] dependencies`, "THE THREAD-POLICY
+  INSTRUMENT"), not only present in the cloud venv.
+- B, record size beside the scale line: a record holds items x labels hex floats. Each float is about 22 ASCII
+  characters, so a record is about 22 x labels x items bytes plus the answers. Examples with 9 labels:
+  - ii.xor or ii.twin (4 items): about 0.8 KB;
+  - i.S0C0 (8 items): about 1.6 KB;
+  - c1d (32 items): about 6.3 KB.
+  A port composite solve row stores one record per part. The size is independent of population size.
+- Every citation of Check A's xor case says PLANTED: xor's record there used a test-side indicator of the
+  planted answer, not a real read.

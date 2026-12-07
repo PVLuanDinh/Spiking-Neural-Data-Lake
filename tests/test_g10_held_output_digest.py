@@ -220,6 +220,8 @@ def test_a_record_under_another_key_is_never_read_as_a_retention_loss():
         rec = brain.held_output_record("ii.xor")
         other = {"v": rec["v"], "key": "other-platform", "items": rec["items"]}
         assert held_out_check(brain, "ii.xor", other) == "unread"
+        assert brain._g9_held_out_unread_session_only == {"ii.xor": 1}
+        assert brain._g9_held_out_status.startswith(posed_problem.HELD_OUT_UNREAD_STATUS)
         assert held_out_check(brain, "ii.xor", other, {"other-platform", rec["key"]}) == "held"
         flipped = [[("GREET" if a == "GOAL" else "GOAL"), d] for a, d in rec["items"]]
         moved = {"v": rec["v"], "key": rec["key"], "items": flipped}

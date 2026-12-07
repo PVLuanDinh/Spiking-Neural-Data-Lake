@@ -1327,6 +1327,7 @@ def compare_held_out(a, b, known_keys):
 
 
 HELD_OUT_HELD, HELD_OUT_MOVED, HELD_OUT_UNREAD = "held", "moved", "unread"
+HELD_OUT_UNREAD_STATUS = "held_out UNREAD: platform key changed"
 
 
 def held_out_check(brain, problem_id, stored, known_keys=()):
@@ -1336,6 +1337,13 @@ def held_out_check(brain, problem_id, stored, known_keys=()):
     reads UNREAD, never "moved": a platform change is not a retention loss."""
     now = brain.held_output_record(problem_id)
     if stored["key"] != now["key"] and not {stored["key"], now["key"]} <= set(known_keys):
+        # A 08:28Z: a stall on UNREAD after a machine move is visible, never a silent hang
+        # kept apart from _g9_port_counts so spent drivers' rows still replay byte-identical
+        counts = brain.__dict__.setdefault("_g9_held_out_unread_session_only", {})
+        counts[problem_id] = counts.get(problem_id, 0) + 1
+        brain._g9_held_out_status = (
+            f"{HELD_OUT_UNREAD_STATUS} ({problem_id}: stored {stored['key']}, now {now['key']})"
+        )
         return HELD_OUT_UNREAD
     return HELD_OUT_HELD if compare_held_out(stored, now, known_keys) else HELD_OUT_MOVED
 
