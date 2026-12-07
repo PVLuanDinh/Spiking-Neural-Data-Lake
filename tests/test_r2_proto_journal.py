@@ -12,7 +12,11 @@ goes on. Reds:
        flushed, the boot goes on;
   (J)  vision recruits re-added exactly after a kill; a planted unjournaled recruit refuses by name;
        a row that does not land refuses the recruit (write-ahead);
-  (old) an older build's strict reader refuses a lake holding a proto_recruit row (git show).
+  (old) an older build's strict reader refuses a lake holding a proto_recruit row (git show);
+  (c') a crashed tail's transitions are admitted only on a lineage proof: this boot's own exact
+       rebuild, or the accepted arm record's `r2_adopted` entries, voided by any R refusal or
+       drop-back (hole/drop-back, carried across flushes, crash before the first flush, older
+       build round trip).
 Recruitment is PLANTED through the real wake path (one-hot percepts), never seed-dependent.
 Dev seed 15000 (R2's block)."""
 
@@ -45,27 +49,123 @@ def learner(l):
     return {"protos": d["prototypes"], "n": l.n_units,
             "digest": hashlib.sha256(json.dumps(d, sort_keys=True).encode()).hexdigest()}
 
+def grower(b):
+    n = b.neuro
+    m = getattr(n, "_model", None)
+    w = hashlib.sha256(m.W.detach().cpu().numpy().tobytes()).hexdigest() if m is not None else None
+    return {"buf_y": [int(y) for y in n._buf_y], "n_buf": len(n._buf_x),
+            "cats": sorted(int(c) for c in n._categories), "units": int(n._n_units), "W": w,
+            "stale": int(dict(n.transition_refusals).get("stale_proto", 0))}
+
 def snap(b):
+    if spec.get("sleep"):  # B: one more sleep refit on each side before the comparison
+        b.neuro._refit()
     m = getattr(b.neuro, "_model", None) if b.neuro is not None else None
     return {"arm": learner(b.brain.arm.learner), "vis": learner(b._vis_learner),
-            "m_out": int(m.m) if m is not None else None, "fault": getattr(b, "_r2_fault", None)}
+            "m_out": int(m.m) if m is not None else None, "fault": getattr(b, "_r2_fault", None),
+            **({"grower": grower(b)} if spec.get("sleep") else {})}
 
 def done(out):
     print("RESULT " + json.dumps(out), flush=True)
     os._exit(0)
 
+def kinds():
+    from collections import Counter
+    return Counter(str(e.get("kind")) for e in home.load_episodes(all_kinds=True))
+
+def boot_line(b):
+    r = b._r2_proto_rebuild or {}
+    s2 = sum(1 for e in home.load_episodes(all_kinds=True)
+             if e.get("kind") == "percept" and e.get("session") == spec.get("tail_session"))
+    rec = (home.load_state(brain_mod.PROTOTYPES_STATE, default=None) or {}).get("arm") or {}
+    return {"rebuild": r, "stale_line": r.get("stale_proto"), "adopted": r.get("adopted"),
+            "s2_rows": s2, "rec_adopted": rec.get("r2_adopted")}
+
+
+MUT = spec.get("mutant")
+if MUT == "no_rebuild":  # R3 / J re-add mutant: the rebuild never runs
+    brain_mod.Brain._r2_rebuild_prototypes = lambda self, events: None
+if MUT == "rebuild_writes":  # R1 mutant: the rebuild appends an episode
+    _real_rb = brain_mod.Brain._r2_rebuild_prototypes
+    def _rb(self, events):
+        _real_rb(self, events)
+        home.save_episode({"kind": "note", "text": "mutant"})
+    brain_mod.Brain._r2_rebuild_prototypes = _rb
+if MUT == "no_own":  # (c') mutant: this boot's own exact rebuild is no proof
+    _real_ad0 = brain_mod.Brain._r2_adoptions
+    def _ad0(self, events):
+        own, self._r2_adopted_own = self._r2_adopted_own, None
+        try:
+            return _real_ad0(self, events)
+        finally:
+            self._r2_adopted_own = own
+    brain_mod.Brain._r2_adoptions = _ad0
+if MUT == "trust_rows":  # (c') mutant: every journaled session is taken as proven, no lineage
+    def _ad1(self, events):
+        n = int(self.brain.arm.learner.n_units)
+        return {int(e["session"]): n for e in events if e.get("kind") == "percept"}, []
+    brain_mod.Brain._r2_adoptions = _ad1
+if MUT in ("no_drop", "no_carry"):  # (c') mutants: refusals never void / flush never carries
+    import inspect, textwrap
+    fn, old = {"no_drop": ("_r2_rebuild_prototypes", "self._r2_adopted_drop = True"),
+               "no_carry": ("_flush_prototypes", "arm = dict(arm, r2_adopted=adopted)")}[MUT]
+    src = textwrap.dedent(inspect.getsource(getattr(brain_mod.Brain, fn)))
+    assert src.count(old) >= 1, old
+    src = src.replace(old, "pass")
+    ns = {}
+    exec(compile(src, brain_mod.__file__, "exec"), brain_mod.__dict__, ns)
+    setattr(brain_mod.Brain, fn, ns[fn])
+if MUT == "no_stale_line":  # rows-kept mutant: the boot line never names the exclusion
+    import inspect, textwrap
+    src = textwrap.dedent(inspect.getsource(brain_mod.Brain._attach_percept_transitions))
+    assert src.count('_r2_proto_rebuild["stale_proto"]') == 1
+    src = src.replace('_r2_proto_rebuild["stale_proto"]', '_r2_proto_rebuild["x"]')
+    ns = {}
+    exec(compile(src, brain_mod.__file__, "exec"), brain_mod.__dict__, ns)
+    brain_mod.Brain._attach_percept_transitions = ns["_attach_percept_transitions"]
+if MUT == "no_id_check":  # R2 / J-unjournaled mutant: rebuilt ids are never checked
+    import inspect, textwrap
+    src = textwrap.dedent(inspect.getsource(brain_mod.Brain._r2_rebuild_prototypes))
+    for old in ('unit != int(r["category"]) or copy.n_units != int(r["n_protos"])',
+                'int(r["unit"]) != copy.n_units or int(r["n_protos"]) != copy.n_units + 1'):
+        assert src.count(old) == 1, old
+        src = src.replace(old, "False")
+    ns = {}
+    exec(compile(src, brain_mod.__file__, "exec"), brain_mod.__dict__, ns)
+    brain_mod.Brain._r2_rebuild_prototypes = ns["_r2_rebuild_prototypes"]
+
 if spec["mode"] == "restore":
     if spec.get("no_rebuild"):
         brain_mod.Brain._r2_rebuild_prototypes = lambda self, events: None
-    before = lake_sha()
+    before, k0 = lake_sha(), kinds()
     b = brain_mod.make_brain(seed=spec["seed"], persist=True, device="cpu")
+    appended = dict(kinds() - k0)
     st = b.state()
     fields = {k: hashlib.sha256(json.dumps(v, sort_keys=True, default=str).encode()).hexdigest()
               for k, v in st.items()}
     done(dict(snap(b), lake_before=before, lake_after=lake_sha(), fields=fields,
-              rebuild=b._r2_proto_rebuild, note=b._prototypes_restore_note))
+              appended=appended, note=b._prototypes_restore_note, **boot_line(b)))
 
 b = brain_mod.make_brain(seed=spec["seed"], persist=True, device="cpu")
+if spec["mode"] == "close_now":  # construct (rebuild, adopt), flush at once, no new percept
+    b.close()
+    done(dict(snap(b), **boot_line(b)))
+if spec["mode"] == "old_session":  # an older build: one planted arm recruit, one night, close
+    arm = b.brain.arm.learner
+    real_obs, cnt = arm.observe, [0]
+    def obs(p):
+        if cnt[0] < 1:
+            cnt[0] += 1
+            for i in range(len(p)):
+                p[i] = 1.0 if i == 5 else 0.0
+        return real_obs(p)
+    arm.observe = obs
+    nights = b._nights
+    while b._nights == nights:
+        b.tick()
+    b.close()
+    rec = (home.load_state("growing_learners.json", default=None) or {}).get("arm") or {}
+    done({"ok": True, "keys": sorted(rec)})
 if spec["mode"] == "s1":
     nights = b._nights
     while b._nights == nights:
@@ -116,6 +216,11 @@ for _ in range(400):
         break
     b.tick()
 nights = b._nights
+if spec.get("nokill"):  # run through the night's flush and close cleanly
+    while b._nights == nights:
+        b.tick()
+    b.close()
+    done(dict(snap(b), planted=dict(cnt), start_arm=start_arm, **boot_line(b)))
 real_p, real_g = b._flush_prototypes, b._flush_growth
 
 def protos(*a, **k):
@@ -123,7 +228,8 @@ def protos(*a, **k):
         if spec.get("order") == "old":  # a lake the old order left: growth landed, prototypes not
             b.neuro._refit()  # planted: a refit whose output names this session's recruits
             real_g()
-        done(dict(snap(b), planted=dict(cnt), start_arm=start_arm))
+        done(dict(snap(b), planted=dict(cnt), start_arm=start_arm, session=b._session,
+                  **boot_line(b)))
     return real_p(*a, **k)
 
 b._flush_prototypes = protos
@@ -133,10 +239,18 @@ raise RuntimeError("no night flush reached")
 """
 
 
-def _run(home, spec):
+_EVERY_BOOT_MUTANTS = {"no_drop", "no_carry", "no_own", "trust_rows"}  # (c'): act on flushes
+
+
+def _run(home, spec, threads=None, src=None):
+    mut = os.environ.get("R2PJ_MUTANT")  # mutant runs (record logs)
+    if mut and (spec["mode"] == "restore" or mut in _EVERY_BOOT_MUTANTS):
+        spec = dict(spec, mutant=mut)
     env = dict(os.environ, NORD_HOME=str(home), PYTHONUTF8="1")
+    if threads:  # torch reads these at import: the kill, the twin and the restore all run at it
+        env.update(OMP_NUM_THREADS=str(threads), MKL_NUM_THREADS=str(threads))
     env["PYTHONPATH"] = os.pathsep.join(
-        p for p in (os.path.join(os.getcwd(), "src"), env.get("PYTHONPATH", "")) if p
+        p for p in (src or os.path.join(os.getcwd(), "src"), env.get("PYTHONPATH", "")) if p
     )
     proc = subprocess.run(
         [sys.executable, "-c", _CHILD, str(home), json.dumps(dict(spec, seed=SEED))],
@@ -158,21 +272,26 @@ def session1(tmp_path_factory):
     return home
 
 
-def _kill_and_restore(session1, tmp_path, spec, **restore):
+def _kill_and_restore(session1, tmp_path, spec, threads=None, **restore):
     killed = shutil.copytree(session1, tmp_path / "killed")
     twin = shutil.copytree(session1, tmp_path / "twin")
-    at_kill = _run(killed, dict(spec, mode="s2"))
-    at_twin = _run(twin, dict(spec, mode="s2"))  # same schedule: the twin's state
-    assert at_kill == at_twin, "same schedule, same state at the kill point"
-    restored = _run(shutil.copytree(killed, tmp_path / "restored"), dict(restore, mode="restore"))
+    at_kill = _run(killed, dict(spec, mode="s2"), threads)
+    at_twin = _run(twin, dict(spec, mode="s2", sleep=restore.get("sleep")), threads)  # the twin
+    if not restore.get("sleep"):
+        same = {k: v for k, v in at_kill.items() if k != "rebuild"}  # rebuild carries a timing
+        assert same == {k: v for k, v in at_twin.items() if k != "rebuild"}, "same state at kill"
+    restored = _run(
+        shutil.copytree(killed, tmp_path / "restored"), dict(restore, mode="restore"), threads
+    )
     return at_twin, restored
 
 
-@pytest.mark.parametrize("k", [1, 3])
+@pytest.mark.parametrize("k,threads", [(1, None), (3, 1), (3, 4)])
 @pytest.mark.slow
 @pytest.mark.pool
-def test_r3_a_kill_before_the_flush_rebuilds_the_twins_arm_exactly(session1, tmp_path, k):
-    twin, restored = _kill_and_restore(session1, tmp_path, {"arm": k})
+def test_r3_a_kill_before_the_flush_rebuilds_the_twins_arm_exactly(session1, tmp_path, k, threads):
+    """A's condition 3: byte-equal at torch threads 1 and n (each run against its own twin)."""
+    twin, restored = _kill_and_restore(session1, tmp_path, {"arm": k}, threads)
     assert twin["planted"]["arm"] == k and twin["arm"]["n"] >= twin["start_arm"] + k
     assert restored["fault"] is None
     assert restored["arm"] == twin["arm"], "rebuilt prototypes, ids or digest differ from the twin"
@@ -194,19 +313,36 @@ def test_r3_a_landed_growth_record_naming_a_recruit_is_matched(session1, tmp_pat
 
 @pytest.mark.slow
 @pytest.mark.pool
-def test_r1_the_rebuild_writes_nothing_and_moves_only_prototype_fields(session1, tmp_path):
+def test_one_more_sleep_after_the_rebuild_matches_the_twin_that_ran_it(session1, tmp_path):
+    """A (2) + B: kill before the flush, restore through R, one more sleep refit; the restored brain
+    must equal the unkilled twin that ran the same refit (prototypes, ids, grower, output width)."""
+    twin, restored = _kill_and_restore(session1, tmp_path, {"arm": 3}, sleep=1)
+    assert restored["arm"] == twin["arm"]
+    assert restored["m_out"] == twin["m_out"]
+    assert restored["grower"] == twin["grower"], "a crash forks the grower after the rebuild"
+
+
+@pytest.mark.slow
+@pytest.mark.pool
+def test_r1_the_rebuild_writes_nothing_and_moves_only_prototypes_and_tail(session1, tmp_path):
+    """R1 under (c'): construction appends nothing to the lake (the adoption proof rides the arm
+    record at the next flush); only the prototypes, the boot line and the adopted tail move."""
     killed = shutil.copytree(session1, tmp_path / "killed")
     at_kill = _run(killed, {"mode": "s2", "arm": 3})
-    with_r = _run(shutil.copytree(killed, tmp_path / "with"), {"mode": "restore"})
+    with_r = _run(
+        shutil.copytree(killed, tmp_path / "with"),
+        {"mode": "restore", "tail_session": at_kill["session"]},
+    )
     without = _run(
         shutil.copytree(killed, tmp_path / "without"), {"mode": "restore", "no_rebuild": 1}
     )
-    for r in (with_r, without):
-        assert r["lake_after"] == r["lake_before"], "construction appended to the lake"
+    assert without["lake_after"] == without["lake_before"] and without["appended"] == {}
+    assert with_r["appended"] == {} and with_r["lake_after"] == with_r["lake_before"]
     added = with_r["rebuild"]["stores"]["arm"]["added"]
     assert added == at_kill["arm"]["n"] - at_kill["start_arm"] and added >= 3
+    assert int(at_kill["session"]) in with_r["adopted"]
     moved = {k for k in with_r["fields"] if with_r["fields"][k] != without["fields"].get(k)}
-    assert moved <= {"r2_proto_rebuild"}, f"non-prototype state moved: {sorted(moved)}"
+    assert moved <= {"r2_proto_rebuild", "neurogenesis"}, f"other state moved: {sorted(moved)}"
     assert with_r["arm"] != without["arm"]
 
 
@@ -241,6 +377,83 @@ def test_j_an_unjournaled_vision_recruit_is_refused_by_name(session1, tmp_path):
     assert restored["arm"] == twin["arm"], "a refused store never stops another's rebuild"
 
 
+@pytest.mark.slow
+@pytest.mark.pool
+def test_c_drop_back_voids_the_carried_proof_and_reused_ids_admit_nothing(session1, tmp_path):
+    """(c') A's hole red + B's drop-back red. Crash 1; the next boot adopts its tail and flushes
+    r2_adopted. Crash 2 after an unjournaled rule change; the next boot's R refuses that tail, the
+    arm drops back to the record, its recruits reuse the ids and flush: that record carries no
+    r2_adopted, that boot admits nothing, and a later boot admits neither crashed tail."""
+    h = shutil.copytree(session1, tmp_path / "h")
+    k2 = _run(h, {"mode": "s2", "arm": 3})
+    tail = k2["session"]
+    b3 = _run(h, {"mode": "close_now", "tail_session": tail})
+    assert int(tail) in b3["adopted"] and b3["rec_adopted"], "setup: tail adopted and flushed"
+    b4 = _run(h, {"mode": "s2", "vig": 3, "tail_session": tail})
+    assert int(tail) in b4["adopted"], "setup: the loaded proof admits the tail before crash 2"
+    b5 = _run(h, {"mode": "s2", "arm": 3, "nokill": 1, "tail_session": tail})
+    assert b5["rebuild"]["stores"]["arm"]["refused"].startswith("id/count mismatch"), b5["rebuild"]
+    assert b5["arm"]["n"] >= k2["start_arm"] + 3, "setup: the new recruits must reuse the ids"
+    assert b5["adopted"] == [], "a boot whose R refused admitted a tail on the carried proof"
+    assert not b5["rec_adopted"], f"a drop-back flush carried r2_adopted: {b5['rec_adopted']}"
+    b6 = _run(h, {"mode": "restore", "tail_session": tail})
+    assert b6["adopted"] == [], "a crashed tail was admitted against reused ids"
+    assert b6["stale_line"].startswith("stale_proto: "), b6["stale_line"]
+
+
+@pytest.mark.slow
+@pytest.mark.pool
+def test_c_a_crash_before_the_first_flush_re_proves_the_tail(session1, tmp_path):
+    """(c'): the adopting boot dies before any flush, so no r2_adopted landed; the next boot
+    rebuilds the same tail from the old cursor and proves it again on its own rebuild."""
+    h = shutil.copytree(session1, tmp_path / "h")
+    k2 = _run(h, {"mode": "s2", "arm": 3})
+    tail = k2["session"]
+    b3 = _run(h, {"mode": "s2", "arm": 1, "tail_session": tail})  # killed at its first flush
+    assert int(tail) in b3["adopted"] and not b3["rec_adopted"]
+    b4 = _run(h, {"mode": "restore", "tail_session": tail})
+    assert "refused" not in b4["rebuild"]["stores"]["arm"], b4["rebuild"]
+    assert int(tail) in b4["adopted"] and "rows kept" in b4["stale_line"], b4["stale_line"]
+
+
+OLD_SRC = os.environ.get("R2PJ_OLD_SRC", "/home/claude/pin-a92c/src")  # a92ccd42 + its _native
+
+
+@pytest.mark.slow
+@pytest.mark.pool
+@pytest.mark.skipif(not os.path.isdir(OLD_SRC), reason="needs an a92ccd42 checkout with _native")
+def test_c_an_older_build_round_trip_drops_the_proof_and_the_tail_is_excluded(session1, tmp_path):
+    """(c') A: an older build loads the record, recruits, flushes without r2_adopted (and without
+    r2_cursor); the next newer boot finds no proof, admits nothing and names the exclusion."""
+    h = shutil.copytree(session1, tmp_path / "h")
+    k2 = _run(h, {"mode": "s2", "arm": 3})
+    tail = k2["session"]
+    b3 = _run(h, {"mode": "close_now", "tail_session": tail})
+    assert int(tail) in b3["adopted"] and b3["rec_adopted"]
+    old = _run(h, {"mode": "old_session"}, src=OLD_SRC)
+    assert old["ok"] and "r2_adopted" not in old["keys"] and "r2_cursor" not in old["keys"], old
+    b5 = _run(h, {"mode": "restore", "tail_session": tail})
+    assert b5["adopted"] == [] and not b5["rec_adopted"], b5["adopted"]
+    assert b5["stale_line"].startswith("stale_proto: "), b5["stale_line"]
+
+
+@pytest.mark.slow
+@pytest.mark.pool
+def test_c_crashed_tail_rows_are_kept_across_two_more_boots(session1, tmp_path):
+    """A (1)-(2): rows are never deleted or compacted; the boot line names the running total."""
+    h = shutil.copytree(session1, tmp_path / "h")
+    k2 = _run(h, {"mode": "s2", "arm": 3})
+    tail = k2["session"]
+    b3 = _run(h, {"mode": "s2", "nokill": 1, "tail_session": tail})
+    b4 = _run(h, {"mode": "s2", "nokill": 1, "tail_session": tail})
+    b5 = _run(h, {"mode": "restore", "tail_session": tail})
+    assert b3["s2_rows"] == b4["s2_rows"] == b5["s2_rows"] > 0
+    assert b5["stale_line"].startswith("stale_proto: "), b5["stale_line"]
+    # (c'): the lineage proof b3's flush wrote is carried by b4's flush and admits the tail at b5
+    assert b3["rec_adopted"] and b4["rec_adopted"] == b3["rec_adopted"], b4["rec_adopted"]
+    assert int(tail) in b5["adopted"] and "rows kept" in b5["stale_line"], b5["stale_line"]
+
+
 def test_j_write_ahead_a_row_that_does_not_land_refuses_the_recruit():
     from snn_data_lake.engine.brain import make_brain
     from snn_data_lake.substrate import home
@@ -251,6 +464,8 @@ def test_j_write_ahead_a_row_that_does_not_land_refuses_the_recruit():
         try:
             assert b._r2_fault is None
             b._append_learner_event = lambda kind, slots: None
+            if os.environ.get("R2PJ_MUTANT") == "skip_write_ahead":
+                b._journal_recruit = lambda *a: True
             b._real_percept, b._audio_percept = [1.0] + [0.0] * 15, None
             b._consume_perception()
             assert b._vis_learner is not None and b._vis_learner.n_units == 0
@@ -259,22 +474,23 @@ def test_j_write_ahead_a_row_that_does_not_land_refuses_the_recruit():
             b.close()
 
 
-def test_old_build_strict_reader_refuses_a_proto_recruit_row(tmp_path):
+def test_old_build_strict_reader_refuses_the_new_kind(tmp_path, kind="proto_recruit"):
     import types
 
     from snn_data_lake.substrate import home
 
+    rev = "HEAD" if os.environ.get("R2PJ_MUTANT") == "new_reader" else OLD_BUILD
     src = subprocess.run(
-        ["git", "show", f"{OLD_BUILD}:src/snn_data_lake/substrate/learner_events.py"],
+        ["git", "show", f"{rev}:src/snn_data_lake/substrate/learner_events.py"],
         capture_output=True,
         text=True,
         check=True,
     ).stdout
-    assert "proto_recruit" not in src
+    assert kind not in src
     old = types.ModuleType("old_learner_events")
     exec(compile(src, "old_learner_events.py", "exec"), old.__dict__)
     row = {
-        "kind": "proto_recruit",
+        "kind": kind,
         "event_id": "1-1",
         "stream": "wake",
         "session": "1",
@@ -282,13 +498,10 @@ def test_old_build_strict_reader_refuses_a_proto_recruit_row(tmp_path):
         "schema": "r2.v1",
         "valid": "1",
         "split": "train",
-        "store": "vis",
-        "unit": "0",
-        "n_protos": "1",
-        "x": "AAAAAAAAAAA=",
         "provenance": "self",
         "encoder": "growing_learner.v1 prototype",
     }
+    row.update(store="vis", unit="0", n_protos="1", x="AAAAAAAAAAA=")
     with home.throwaway_home():
         home.require_isolated_home()
         assert home.save_episode(row)

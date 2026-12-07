@@ -1,0 +1,25 @@
+F                                                                        [100%]
+=================================== FAILURES ===================================
+___________ test_c_crashed_tail_rows_are_kept_across_two_more_boots ____________
+
+session1 = PosixPath('/tmp/pytest-of-root/pytest-91/r2pj-s10')
+tmp_path = PosixPath('/tmp/pytest-of-root/pytest-91/test_c_crashed_tail_rows_are_k0')
+
+    @pytest.mark.slow
+    @pytest.mark.pool
+    def test_c_crashed_tail_rows_are_kept_across_two_more_boots(session1, tmp_path):
+        """A (1)-(2): rows are never deleted or compacted; the boot line names the running total."""
+        h = shutil.copytree(session1, tmp_path / "h")
+        k2 = _run(h, {"mode": "s2", "arm": 3})
+        tail = k2["session"]
+        b3 = _run(h, {"mode": "s2", "nokill": 1, "tail_session": tail})
+        b4 = _run(h, {"mode": "s2", "nokill": 1, "tail_session": tail})
+        b5 = _run(h, {"mode": "restore", "tail_session": tail})
+        assert b3["s2_rows"] == b4["s2_rows"] == b5["s2_rows"] > 0
+>       assert b5["stale_line"].startswith("stale_proto: "), b5["stale_line"]
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       AttributeError: 'NoneType' object has no attribute 'startswith'
+
+tests/test_r2_proto_journal.py:443: AttributeError
+=========================== short test summary info ============================
+FAILED tests/test_r2_proto_journal.py::test_c_crashed_tail_rows_are_kept_across_two_more_boots

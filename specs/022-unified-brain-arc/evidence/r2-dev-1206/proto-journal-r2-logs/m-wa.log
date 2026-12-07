@@ -1,0 +1,27 @@
+F                                                                        [100%]
+=================================== FAILURES ===================================
+_______ test_j_write_ahead_a_row_that_does_not_land_refuses_the_recruit ________
+
+    def test_j_write_ahead_a_row_that_does_not_land_refuses_the_recruit():
+        from snn_data_lake.engine.brain import make_brain
+        from snn_data_lake.substrate import home
+    
+        with home.throwaway_home():
+            home.require_isolated_home()
+            b = make_brain(seed=SEED, persist=True, device="cpu")
+            try:
+                assert b._r2_fault is None
+                b._append_learner_event = lambda kind, slots: None
+                if os.environ.get("R2PJ_MUTANT") == "skip_write_ahead":
+                    b._journal_recruit = lambda *a: True
+                b._real_percept, b._audio_percept = [1.0] + [0.0] * 15, None
+                b._consume_perception()
+>               assert b._vis_learner is not None and b._vis_learner.n_units == 0
+E               assert (<snn_data_lake.growth.growing_learner.GrowingLearner object at 0x28daea062d0> is not None and 1 == 0)
+E                +  where <snn_data_lake.growth.growing_learner.GrowingLearner object at 0x28daea062d0> = <snn_data_lake.engine.brain.Brain object at 0x28da85b4c90>._vis_learner
+E                +  and   1 = <snn_data_lake.growth.growing_learner.GrowingLearner object at 0x28daea062d0>.n_units
+E                +    where <snn_data_lake.growth.growing_learner.GrowingLearner object at 0x28daea062d0> = <snn_data_lake.engine.brain.Brain object at 0x28da85b4c90>._vis_learner
+
+tests/test_r2_proto_journal.py:463: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_r2_proto_journal.py::test_j_write_ahead_a_row_that_does_not_land_refuses_the_recruit

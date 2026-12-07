@@ -1,0 +1,20 @@
+F                                                                        [100%]
+=================================== FAILURES ===================================
+______ test_r2_a_planted_mismatch_is_refused_by_name_and_the_boot_goes_on ______
+
+session1 = PosixPath('/tmp/pytest-of-root/pytest-87/r2pj-s10')
+tmp_path = PosixPath('/tmp/pytest-of-root/pytest-87/test_r2_a_planted_mismatch_is_0')
+
+    @pytest.mark.slow
+    @pytest.mark.pool
+    def test_r2_a_planted_mismatch_is_refused_by_name_and_the_boot_goes_on(session1, tmp_path):
+        flushed = _run(shutil.copytree(session1, tmp_path / "s1"), {"mode": "restore"})
+        twin, restored = _kill_and_restore(session1, tmp_path, {"vig": 3})
+        arm = restored["rebuild"]["stores"]["arm"]
+>       assert arm["refused"].startswith("id/count mismatch at "), arm
+               ^^^^^^^^^^^^^^
+E       KeyError: 'refused'
+
+tests/test_r2_proto_journal.py:347: KeyError
+=========================== short test summary info ============================
+FAILED tests/test_r2_proto_journal.py::test_r2_a_planted_mismatch_is_refused_by_name_and_the_boot_goes_on

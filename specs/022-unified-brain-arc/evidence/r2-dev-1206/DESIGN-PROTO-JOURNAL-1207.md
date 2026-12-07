@@ -97,3 +97,57 @@ kind count 7 -> 8; tests/r1_c8_fixture.py distractor set gains a proto_recruit r
 the grower's transition hydration takes the RECORD's arm count (captured before the rebuild), not the rebuilt count,
 so a rebuild moves no grower state; the crashed tail stays refused as stale_proto exactly as before.
 The counted T103 blocks ran at a92ccd42, before this build; any later R2 run names the new tree.
+
+## r2: crashed-tail adoption (c'), reviewers A+B 2026-12-07 14:10Z; build on PR 55 (cloud key, same platform)
+
+History: count-only proof (a) refused by both reviewers; (c) (a digest-keyed `proto_adopt` journal row) was built first
+and broke R2 restart equality (the extra row moved the res_K2 cursor: 4 instrument reds in
+tests/test_replay_hydration_instrument.py failed), so the builder proposed (c') and A (14:10:29Z) and B (14:10:33Z)
+both ruled YES, digest dropped. (c) code, the proto_adopt kind and its digest are removed; the kind count stays 8.
+Interim (b), exclusion, stood only until this build.
+- Same boot: an EXACT arm rebuild is this boot's own proof. The grower's vocabulary is the arm as restored (rebuilt
+  count; the r1 build passed the record's count, which refused the rebuilt categories as vocab and starved the grower,
+  found by B's convergence red), so the crashed tail's transitions are admitted now. The durable D2 counts
+  (proto_boot, proto_flushed) stay the record's.
+- Lineage proof, no journal row: the exact rebuild becomes an entry `{"from": [session, seq], "to": [session, seq],
+  "n_protos": n}` (the tail's first and last percept rows, the rebuilt count). Every prototype flush writes
+  `r2_adopted` = the accepted arm record's entries + this boot's own entry into the arm sub-record of
+  growing_learners.json, so it is carried forward flush to flush. A later boot admits a tail session only from an entry
+  of the arm record it ACCEPTED (0 < n_protos <= its arm count) or from its own exact rebuild.
+- B's condition: any R refusal this process (any store, read literally: "any R refusal"), an arm record cursor that is
+  absent or refused while rows exist, or an arm record that was refused at load (fresh arm or a kept copy adopted) sets
+  `_r2_adopted_drop`: the record's entries admit nothing this boot and every later flush of this process omits
+  `r2_adopted`. Loss is bounded: those tails' transitions stay excluded as stale_proto, rows kept.
+- An older build loads the record (GrowingLearner ignores extra keys) and writes it back without `r2_adopted` and
+  without `r2_cursor`; the next newer boot then has no proof (cursor "absent" is an R refusal) and excludes the tail.
+- A crash before the adopting boot's first flush leaves no entry; the next boot rebuilds the same tail from the same
+  cursor and proves it again on its own rebuild.
+- Boot line: `stale_proto: N crashed-tail transitions excluded (permanent, rows kept)`, or `(permanent, adopt proof
+  failed: <entry> ...)`; N is every stale row the boot saw in the lake (running total over all crashes). `adopted`
+  lists the sessions admitted. Rows are never deleted or compacted (no code path does; a red pins it).
+- Finding (scope of convergence): on dev seed 15000 the killed session had no grower refit before the kill, so B's red
+  compares models that start equal. A refit inside the crashed night before the kill is unflushed growth and is lost on
+  any crash (a growth-flush matter, not prototypes); a red for that case is owed if the reviewers want it.
+Reds (tests/test_r2_proto_journal.py; logs in proto-journal-r2-logs/, each with one mutant that turns it red):
+| Red | Mutant (fails the red) |
+|---|---|
+| R3 rebuild equals the unkilled twin: k=1; k=3 at torch threads 1 and 4 (A condition 3; Windows twin owed on the machine list) | no_rebuild |
+| R3 landed growth record names recruits (planted refit at the kill) | no_rebuild |
+| B convergence: kill, restore, adopt, one more refit; prototypes, ids, output width and grower (buffer, categories, units, W digest) equal the unkilled twin's | no_rebuild |
+| R1 under (c'): construction appends nothing (0 lake bytes); only prototypes, boot line and grower (adopted tail) move | rebuild_writes (an extra row) |
+| R2 planted mismatch refused by name, boot goes on | no_id_check |
+| J vision recruits re-added | no_rebuild |
+| J unjournaled vision prototype refused by name | no_id_check |
+| A's hole + B's drop-back (one scenario): adopt, flush r2_adopted; crash after an unjournaled rule change; next boot's R refuses, arm drops back, recruits reuse ids, flush -> that boot admits nothing, its record has no r2_adopted, a later boot admits neither tail | no_drop (refusals never void the carried proof) |
+| A rows kept across two more boots, boot line names the total; the proof is carried by two flushes and admits the tail | no_stale_line; no_carry (flush omits r2_adopted) |
+| crash before the first flush: next boot re-proves the tail on its own rebuild | no_own (own rebuild is no proof) |
+| older build round trip (a92ccd42 child with its _native): record comes back without r2_adopted and r2_cursor; next boot admits nothing, names the exclusion | trust_rows (every journaled session taken as proven) |
+| J write-ahead | skip_write_ahead |
+| older build refuses proto_recruit (git show a92ccd42) | new_reader (fails at the positive-control guard) |
+Mutants that act on a flush (no_drop, no_carry, no_own, trust_rows) are applied to every boot of their red; the others
+to the restore boot only. The older-build red skips where no a92ccd42 checkout with _native exists (R2PJ_OLD_SRC).
+R2 regression after the build: tests/test_replay_hydration_instrument.py (86 incl. the 4 restart reds the (c) row broke)
+and tests/test_r2_*.py, test_r3_structural_hydration, test_g0c_learner_persists, test_r1_static: all pass (cloud key).
+Disclosed: reds written with the code; first mutant pass for no_drop/no_carry did not reach the flushing boots (the
+harness injected mutants into restore boots only) and passed vacuously; fixed and rerun, both now red. The crash-before-
+flush red first stopped in setup (a boot with no planted recruit never reached the guarded flush); it now plants one.

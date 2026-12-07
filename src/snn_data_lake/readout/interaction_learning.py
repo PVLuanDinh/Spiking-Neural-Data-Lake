@@ -952,7 +952,7 @@ class SpikingInteractionLearner:
                 if not before_checkpoint:
                     self._cursor = order
             elif kind == "proto_recruit":
-                # prototype journal r1: read by the Brain's prototype rebuild; same rule as percept.
+                # prototype journal: read by the Brain's prototype rebuild; same rule as percept.
                 if not before_checkpoint:
                     self._cursor = order
             else:
