@@ -320,3 +320,8 @@ re-pointed match above.
   build OLDER than this mark: that boot refuses the lake by design. (iii) matters ONLY once a loss mark
   exists on the lake; until then an older build boots as before. These are three separate yeses, not
   one.
+- LIVE CENSUS LINE (A 11:21Z): before the first live restart on this build, the live census must CHECK
+  (not assume) that Luan's lake holds no partial-slice trial bracket, i.e. no closed
+  `trial_commit_open`..`trial_commit_close` bracket written while a posed actor was refused. Expected
+  none, since trials have never run live; a bracket found would refuse its slice's actors by name at that
+  boot (G9_TRIAL_REPLAY_MISMATCH).
