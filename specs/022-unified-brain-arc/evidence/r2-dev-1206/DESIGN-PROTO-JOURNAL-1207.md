@@ -212,3 +212,6 @@ New reds (tests/test_r2_proto_journal.py):
 | static: arm, vision and audio prototype ids are separate namespaces; only arm ids reach the grower | (static source pin) |
 
 - Run note: m-mirror first passed vacuously (no_id_check reached restore boots only); no_id_check is now an every-boot mutant and m-mirror, m-r2, m-junj were rerun red (summary7). R2 regression rerun green after r3.
+- C 15:36Z CONFIRM and D 15:36Z CONFIRM of 767e3fa1. D's write-side red added (in the drop-back red): the own entry's
+  `from` is the first row after the previous record's arm cursor, its `to` the last row rebuilt, n_protos the rebuilt
+  count. Mutant wide_own (entry starts at [0, 0]) turns it red (summary8). Prototype journal (c') is code-reviewed.

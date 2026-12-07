@@ -1,0 +1,34 @@
+F.                                                                       [100%]
+=================================== FAILURES ===================================
+____ test_c_drop_back_voids_the_carried_proof_and_reused_ids_admit_nothing _____
+
+session1 = PosixPath('/tmp/pytest-of-root/pytest-135/r2pj-s10')
+tmp_path = PosixPath('/tmp/pytest-of-root/pytest-135/test_c_drop_back_voids_the_car0')
+
+    @pytest.mark.slow
+    @pytest.mark.pool
+    def test_c_drop_back_voids_the_carried_proof_and_reused_ids_admit_nothing(session1, tmp_path):
+        """(c') A's hole red + B's drop-back red. Crash 1; the next boot adopts its tail and flushes
+        r2_adopted. Crash 2 after an unjournaled rule change; the next boot's R refuses that tail, the
+        arm drops back to the record, its recruits reuse the ids and flush: that record carries no
+        r2_adopted, that boot admits nothing on a carried proof, a later boot neither; the tail whose
+        ids were reused is excluded and counted on the boot line (the first tail's ids were flushed, so
+        the next session's boot witness proves it under the P3 rule as before, never a reused id)."""
+        h = shutil.copytree(session1, tmp_path / "h")
+        k2 = _run(h, {"mode": "s2", "arm": 3})
+        tail = k2["session"]
+        b3 = _run(h, {"mode": "close_now", "tail_session": tail})
+        assert int(tail) in b3["adopted"] and b3["rec_adopted"], "setup: tail adopted and flushed"
+        # D 15:36Z write side: the own entry spans exactly the rebuilt rows, from the first row after
+        # the record's cursor (session 1 closed on a flush, so its cursor is its last row) to the last
+        own = b3["rec_adopted"][-1]
+>       assert [own["from"], own["to"]] == b3["tail_range"], (own, b3["tail_range"])
+E       AssertionError: ({'from': [0, 0], 'n_protos': 7, 'to': [2, 11]}, [[2, 1], [2, 11]])
+E       assert [[0, 0], [2, 11]] == [[2, 1], [2, 11]]
+E         
+E         At index 0 diff: [0, 0] != [2, 1]
+E         Use -v to get more diff
+
+tests/test_r2_proto_journal.py:453: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_r2_proto_journal.py::test_c_drop_back_voids_the_carried_proof_and_reused_ids_admit_nothing

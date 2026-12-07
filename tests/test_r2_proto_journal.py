@@ -75,14 +75,16 @@ def kinds():
 
 def boot_line(b):
     r = b._r2_proto_rebuild or {}
-    s2 = sum(1 for e in home.load_episodes(all_kinds=True)
-             if e.get("kind") == "percept" and e.get("session") == spec.get("tail_session"))
+    tr = [[int(e["session"]), int(e["seq"])] for e in home.load_episodes(all_kinds=True)
+          if e.get("kind") == "percept" and e.get("session") == spec.get("tail_session")]
+    s2 = len(tr)
     rec = (home.load_state(brain_mod.PROTOTYPES_STATE, default=None) or {}).get("arm") or {}
     n = b.neuro
     hyd = None if n is None else {"buf_y": [int(y) for y in n._buf_y],
                                   "refusals": dict(n.transition_refusals)}
     return {"rebuild": r, "stale_line": r.get("stale_proto"), "adopted": r.get("adopted"),
-            "s2_rows": s2, "rec_adopted": rec.get("r2_adopted"), "hyd": hyd}
+            "s2_rows": s2, "tail_range": [tr[0], tr[-1]] if tr else None,
+            "rec_adopted": rec.get("r2_adopted"), "hyd": hyd}
 
 
 MUT = spec.get("mutant")
@@ -123,6 +125,15 @@ if MUT == "strict_scope":  # A+B scope mutant: a vision/audio refusal voids the 
     assert src.count(old) == 2
     ns = {}
     exec(compile(src.replace(old, "self._r2_adopted_drop = True"), brain_mod.__file__, "exec"),
+         brain_mod.__dict__, ns)
+    brain_mod.Brain._r2_rebuild_prototypes = ns["_r2_rebuild_prototypes"]
+if MUT == "wide_own":  # D write-side mutant: the own entry starts before the rebuilt rows
+    import inspect, textwrap
+    src = textwrap.dedent(inspect.getsource(brain_mod.Brain._r2_rebuild_prototypes))
+    old = '"from": [int(after[0]["session"]), int(after[0]["seq"])]'
+    assert src.count(old) == 1
+    ns = {}
+    exec(compile(src.replace(old, '"from": [0, 0]'), brain_mod.__file__, "exec"),
          brain_mod.__dict__, ns)
     brain_mod.Brain._r2_rebuild_prototypes = ns["_r2_rebuild_prototypes"]
 if MUT == "no_bounds":  # D mutant: a record entry is never bounded
@@ -283,6 +294,7 @@ _EVERY_BOOT_MUTANTS = {
     "strict_scope",
     "no_bounds",
     "no_id_check",
+    "wide_own",
 }  # reach admits
 
 
@@ -435,6 +447,11 @@ def test_c_drop_back_voids_the_carried_proof_and_reused_ids_admit_nothing(sessio
     tail = k2["session"]
     b3 = _run(h, {"mode": "close_now", "tail_session": tail})
     assert int(tail) in b3["adopted"] and b3["rec_adopted"], "setup: tail adopted and flushed"
+    # D 15:36Z write side: the own entry spans exactly the rebuilt rows, from the first row after
+    # the record's cursor (session 1 closed on a flush, so its cursor is its last row) to the last
+    own = b3["rec_adopted"][-1]
+    assert [own["from"], own["to"]] == b3["tail_range"], (own, b3["tail_range"])
+    assert own["n_protos"] == b3["arm"]["n"], own
     b4 = _run(h, {"mode": "s2", "vig": 3, "tail_session": tail})
     assert int(tail) in b4["adopted"], "setup: the loaded proof admits the tail before crash 2"
     b5 = _run(h, {"mode": "s2", "arm": 3, "shift": 1, "nokill": 1, "tail_session": tail})
