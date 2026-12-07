@@ -79,3 +79,16 @@ Open for A+B (r1):
 - Q3. i.S0C0 is a SEPARABLE cell on the delayed-cue family, so 0 admissions is likely ("T1 not
   exercised"). Add P' = i.S0C1 (needs capacity) as a second, beside arm so the population actually
   grows? Recommended yes, beside only.
+
+## 5. r1 fold (A+B 2026-12-07 04:50Z)
+
+- Q1 answered: take r1 now. P shares the parts' population and Q's pool; Q keeps its own population.
+  Report P's admitted units and every changed pool field (A).
+- Scope line (B), carried on every quote: "T1 for Q is held by construction because Q has a private
+  population; retention of a composite inside a shared population is untested."
+- OWED NEXT after (a): the design row that lifts the r1 refusal (composite inside a shared
+  population). Scale line: at millions of neurons a composite cannot keep a private population, so
+  this row is required before any scale claim. The (a) read is re-run inside the shared population
+  once that row lands.
+- Q2/Q3 (door admit op with constructed candidate; beside arm P' = i.S0C1) carried as recommended
+  unless A+B say otherwise before the seed claim.
