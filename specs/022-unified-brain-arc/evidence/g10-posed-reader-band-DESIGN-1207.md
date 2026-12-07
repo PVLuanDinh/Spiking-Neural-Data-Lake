@@ -113,3 +113,34 @@ in band, and on the other 4 only if the clipped path finds a separator inside th
 
 One compare per synapse per deposit (n_in = 52 per reader neuron today): O(n_in) per deposit, no memory. At millions
 of readers it is the same per deposit; the band is one constant per population, read once at bind.
+
+## 8. r1 (A and B CONFIRM FOR STAGE A, 11:04Z, relayed; union folded, pre-data)
+
+- Q1: every write of a MARKED reader's weights, on the label path and the reward path. Placement: the clip runs
+  at the end of `_deposit`'s weight writes (after reward, NACA and the stack; the last two are None on posed
+  readers), with the prior taken at the start of the deposit, so any writer inside a deposit is covered. Added
+  red 11 (static): the source scan lists every writer of a reader neuron's `w` (RSTDPNeuron.reward; `_deposit`'s
+  NACA and stack lines; the restore/load paths, which restore and do not learn). Every learning writer is inside
+  `_deposit` before the clip. A new writer fails the red until it is listed and covered.
+- Q2: `_last` and the returned deltas are the APPLIED change. Added: a per-learner count of clipped synapses
+  (session only, outside every snapshot), read per epoch by the drivers (`clipped` per epoch row). Added red 12:
+  a replayed clipped teach is byte-equal to live.
+- Q3: stage A first, report-only, on PR 57's spent seeds 50182-50189. The stop is written here, before it runs:
+  **if L1 (RSTDP_D) reaches the D1 floor by 400 on fewer than 6 of 8 seeds under the band, stage B is not run** and
+  the order below starts. L3 records the reader's max |w| per epoch this time (and L1, L2 as before), plus the
+  clipped count.
+- Q4, the order, fixed now (D1 stays fixed throughout):
+  1. Centre the thin step: +1 on the target and a matching -1 shared over the other labels (-1/(n-1) each). It is
+     a NEW rule version `label_margin_v2`, with its own pre-data intents, a dev run on the spent seeds under the
+     band, then fresh seeds. Trigger, by dated amendment: L2's measured drift (sum |w| about +0.21 per epoch per
+     moving neuron, max |w| 0.37 -> 4.93-5.69 by 200, PR 57 02e57627).
+  2. If centring also fails, SOLVED-THIN is accepted and labelled as a code finding: "twin's near pairs cannot
+     carry D1 in band". It goes to the encoder/readout rows, with the cost stated.
+  3. No reader-specific w_max (B's stricter form). A bound chosen so that L1 passes would be tuning, and it would
+     break the one shared w_max that branch K certifies against.
+- Q5: PR 57's head 02e57627 is merged into PR 23 (191008d5), branch to branch only. The build sits on PR 23.
+- Exact read: xor RSTDP_BRAIN stopped, recorded UNRESOLVED (out of scope, not read); no checkpoint/resume.
+
+Stage A driver: PR 57's `tests/posed_reader_rule_run.py` with the band marker on and `clipped` plus reader max |w|
+added to the L3 rows. Nothing else changes. The output goes to evidence `posed-reader-band-stageA-dev/`, labelled
+"dev, spent seeds, not a reading".
