@@ -64,3 +64,9 @@ Read ONCE, then SPENT.
 - Reported per run (B): the epoch the role is first learned (out_role not None at an epoch end), the epoch the unit
   first separates (inside its role's polytope at an epoch end), and the epoch the read is first all right (the four
   pre-teach answers of an epoch all right).
+
+## 7. Seed claim (dated 2026-12-07 04:45Z)
+
+SEEDS 50150-50157 (8): G10 alpha (c) learned vote run, intents r1 e97d5e02, build PR 23 52dbc85e, owner G3, cloud.
+Checked: no seed use on any origin branch; follows 50142-50149 (SPENT); clear of 9800-9899, 9920/9921, 9400-9415.
+Used ONCE for 32 runs, then SPENT.
