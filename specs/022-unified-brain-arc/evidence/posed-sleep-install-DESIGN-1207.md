@@ -1,0 +1,107 @@
+# Posed reader: sleep consolidation that installs the certificate's separator (step 3)
+
+Dated 2026-12-07. Design r0, NOT BUILT, design only. Author: G3 thread (PR 23). A asked for it in parallel
+with the PA-I dev gate (21:04Z, relayed). B's five conditions are in `posed-reader-pa1-DESIGN-1207.md`
+sec 6. B records this as the losing option. It goes to Luan **framed as a choice**, never built without
+both reviewers and Luan's yes.
+
+## 1. Why
+
+Step 0 (PA-I design sec 1) installed the certificate's separator into a reader copy at dev seed 0. The
+held read was 8/8 right, 8/8 ahead by D1, min lead 0.37719 and max |w| 4.0. So for that problem the answer
+weights exist and the online rules do not find them within the cap (bound about 41,800 steps against
+3,200). The fallback is the brain's own sleep. It consolidates by **installing** the separator the
+certificate already computed, instead of learning it. That is not learning, and it is labelled so
+everywhere.
+
+## 2. When it fires (all must hold, judged at sleep, per posed actor)
+
+1. The reader is unsolved (`reader.solved is None`). Plain actors only: a composite is refused by name
+   (`CONSOLIDATE_COMPOSITE`) until designed.
+2. The learned path was tried first. The reader's teach count has reached its bind row's `teach_cap`
+   (the POSED_TEACH_CAP state; Q1).
+3. A fresh certificate on the current state, with the exact code kind **SEPARABLE_IN_CONE**:
+   - after the perturbation reads (`sensitivity_split` all SEPARABLE_IN_CONE, and the 4-ulp
+     `at_resolution` read not a CAPACITY kind);
+   - margin >= T (= max(D1, floor));
+   - separator max |w| <= w_max (the canonical band).
+   **CAPACITY_IN_BAND, CAPACITY_AT_RESOLUTION, CAPACITY_IN_CONE, UNRESOLVED and every other kind never
+   install**, each by a red.
+4. A digest check: the certificate's digests (fork, units, feed, afferents, encoding) equal the current
+   state. A stale certificate is refused.
+5. Budget: one certificate per unsolved reader per night, up to a per-night cap. A reader over the budget
+   stays unsolved, counted (`consolidate_over_budget`).
+
+## 3. What it writes
+
+- Only that reader's neuron weights, set to the separator rows. The rows pass through the band: they are
+  already <= w_max (condition 3), and the ratchet check is asserted, not applied.
+- No unit, feed, port row, other reader or population state is touched.
+- **Staged and guarded** (as step 3 of the composite port does). The install is applied on a staged copy,
+  and these are judged before commit:
+  (a) the installing reader's held read on the staged copy: 8/8 right and ahead by D1, in band. Otherwise
+      it is refused and counted (`consolidate_read_failed`). This is a guard against a certificate that does
+      not reach the real read.
+  (b) every other posed actor's held_out.v1 record is byte-equal on the staged copy (the same platform
+      key; an unknown key is unread and refuses).
+  (c) the composite probe (`_g9_composite_probe`) is unchanged for every composite that names this
+      problem as a part.
+  Any failure refuses the whole install. Nothing is written, and the reader stays unsolved.
+- The reader's later solve row carries `provenance: "certificate-installed, not learned"`. That label rides
+  in every report row that names the problem.
+
+## 4. Journal and replay
+
+- A new posed op `consolidate`, appended through the one posed door, holds:
+  - `problem_id`;
+  - the installed rows (exact floats);
+  - the certificate record (kind, margin, T, digests, `sensitivity_split`, `at_resolution`);
+  - the staged guard results;
+  - the night id.
+- Replay **applies the recorded rows and never re-solves**. It checks the recorded digests against the
+  replayed state and refuses by name on a mismatch.
+- Older builds refuse the op: it is an unknown typed posed operation, a one-way door.
+- After an install, the reader takes no teach until its solve row. The normal solve op follows the next
+  held read that solves.
+
+## 5. Dormant
+
+- `CONSOLIDATE_LIVE`: no live caller, and the live home refuses the op by name. Turning it on is Luan's
+  choice, put to Luan as a choice: the brain may install what its certificate proves, labelled "not
+  learned", or keep only learned solutions.
+- It needs no PR 59 pinned function. The install writes `neuron.w` through a new unpinned helper. The
+  guard uses `held_output_record` and `_g9_composite_probe`, which are read-only uses of pinned functions.
+
+## 6. Reds (own commit, before any build)
+
+1. Fires: an unsolved reader at its cap with a SEPARABLE_IN_CONE certificate, margin >= T and in band, is
+   installed. Its held read is 8/8 ahead.
+2. Never fires: one fixture per kind (CAPACITY_IN_BAND, CAPACITY_AT_RESOLUTION, CAPACITY_IN_CONE,
+   UNRESOLVED); a perturbation split; margin < T; separator over band; a solved reader; below the cap; a
+   composite.
+3. Others guarded: a planted change to another actor's held output makes the staged guard refuse.
+   Nothing is written.
+4. A planted composite-probe change refuses.
+5. Journal: replay in a fresh process gives byte-equal reader weights without calling the certificate (a
+   raising certificate survives replay). An older build refuses the op.
+6. Stale: a digest mismatch at replay refuses by name.
+7. Budget: an over-budget reader stays unsolved and is counted.
+8. Label: the solve row and the report rows carry "certificate-installed, not learned".
+9. Dormant: the live home refuses (CONSOLIDATE_LIVE).
+
+## 7. Scale line
+
+There is one certificate LP per unsolved, capped reader per night. The dev seed 0 certificate is a
+SEPARABLE_IN_CONE read with a 14-read sensitivity split; its seconds are recorded in the PR 58 rows. With
+millions of problems the per-night cap bounds the cost, and the rest wait for a later night. The certificate
+size grows with labels x lines; the n_in = 256 reader's LP is small. At 2,048 lines it is owed a timing row
+before any live use.
+
+## 8. Questions for A+B
+
+- Q1: Should it fire only at the teach cap (learned path first), or for any unsolved reader with a
+  licensing certificate? Recommended: at the cap.
+- Q2: Should composites be refused until designed? Recommended: yes.
+- Q3: Install the certificate's separator exactly, or its clipped copy? Recommended: exact. Condition 3
+  already requires it inside the band, so they are equal.
+- Q4: What per-night cap? Recommended: one install per night until a timing row sizes it.
