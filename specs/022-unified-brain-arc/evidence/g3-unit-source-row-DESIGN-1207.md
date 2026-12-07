@@ -336,3 +336,19 @@ negatives, draw count and seeds; only the target differs.
 2. Step 0 tool and P0-1/P0-2/P0-3 for both signs. Report to A+B, then stop.
 3. Only if step 0 does not stop the row: the source change, SHAM, and the loop. Then the dev read, the Q1
    amendment, and A+B's go before the held seeds.
+
+## 14. Build record (r1 CONFIRMED FOR BUILD by A+B, 2026-12-07 09:07Z, at 56776425)
+
+Order: reds, then Step 0, then source, SHAM and loop. Lines from the confirmation:
+1. (A) The 25% jitter-robust judged-lift bar is labelled **"chosen, not derived"**. If only that bar is missed
+   while the end-to-end outcome (13.5) is met, the miss is reported as such and is not read as the row failing.
+2. (B) **Step 0 is a STOP point.** P0-1 per item and per sign, P0-2 k\*, P0-3 door pass, and any CODE-LIMITED or
+   SELECTIVE-BUT-FEED-LIMITED outcome go to the coordinator for A+B before any source code is written.
+3. (B) Judged lift needs both conditions of 13.1, so an UNRESOLVED re-certificate does not lift. The dev read
+   counts UNRESOLVED draws in their own column.
+4. (builder) Container restarts here come about every 45-50 min. Step 0 and the dev read write one JSON line per
+   finished unit of work and resume from the file. A restart is never a reading.
+5. (builder) P0-1 reads input weights only. The Dale sign is the OUTPUT sign, so P0-1's EXISTS/CODE-LIMITED does
+   not depend on sign. "P0-1 per sign" is therefore one input LP, reported under both signs. Sign enters at P0-2
+   (outputs), as 13.6 says. The input-weight box for the LP is |w_in| <= W_IN, with W_IN fixed before the read in
+   the reds commit, and the LP's margin is reported in units of theta.
