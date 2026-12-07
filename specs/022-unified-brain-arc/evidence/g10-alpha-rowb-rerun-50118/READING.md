@@ -47,3 +47,14 @@ Both halves came out as predicted: inside at (2, 2), out at the shifts, reads GR
   No live use.
 - Next: the unit-to-answer path re-run (own intents: PLAIN + band primary, 1a + 1b beside on the same seeds, A's
   1a deadlock prediction with a fixed-epoch DEADLOCK stop, m_out derived with its reason), then its seed claim.
+
+## Signed (A+B, 2026-12-07 00:33Z): LEARNABLE 16/16; both recomputed the margins. Added lines
+
+- (A+B) Same end point on every seed. The outcome is effectively deterministic on this fixture: every seed lands
+  on the same end points per start, with only two S-high GREET values (0.482; 0.429 on 50119, 50123). Seeds vary
+  the teaching order, not the result. The "0 of 8, below about 31%" bound (INTENTS r2) must NOT be read as 8
+  independent tests. This shows the mechanism exists; it is not a reliability estimate.
+- (A) Diff scope of 9f9372a9 (landed before the run, after the claim): tests/alpha_learnability.py only (+86/-14);
+  SEEDS, the planted should-fire map, the credit/trace marker checks, the guard read, the amendment 1/2 judging
+  and the beside fields. No intents value changed (STARTS, EPOCHS, PARTS, Q, COMBOS, unit constants, the order
+  rule are byte-identical).
