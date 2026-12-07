@@ -44,3 +44,14 @@ def test_a_moved_part_answer_reads_not_retained_with_item_detail():
     assert drv._verdict([], p2, [], 0.2) == "RETAINED"
     assert drv._verdict([], p2, [], 2.0) == "BELOW FLOOR"
     assert drv._verdict(["B red"], p2, [], 0.2) == "INSTRUMENT FAULT"
+
+
+def test_a_digest_keyed_refusal_is_flagged_as_a_src_digest_alarm():
+    r = {
+        "p_bind_refused": None,
+        "P_growth": {"checkpoints": [{"reason": "admit waits for its own step"}]},
+        "part_teach": {"ii.twin_reason": "G9_SOLVED_FROZEN: no teach"},
+    }
+    assert drv._digest_alarms(r) == []
+    r["part_teach"]["ii.xor_reason"] = "refused: composite held items changed"
+    assert drv._digest_alarms(r) == ["refused: composite held items changed"]

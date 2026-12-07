@@ -168,3 +168,26 @@ Open for A+B (r3):
   digests unchanged after the refused bind.
 - SEEDS CLAIMED: 50158-50165 (repo scan clean above the last spent 50157), G3, for this re-cut only.
   Board line sent to the coordinator. No seed runs before A+B's go on the driver sha.
+
+### 6.2 Re-run clearance (A+B 07:13Z, relayed) and claim (pre-data)
+
+- 50158-50165 are SPENT (container kill; 7 seen verdicts are disclosed partial output, never pooled).
+- Why-look accepted (cause (c), detector). Driver fixes and reds are in tests/test_alpha_retention_port_driver.py.
+- CONDITION CITE (from code at 4b161679): no src check on the run's path is fail-closed on a move of the
+  population-wide `PosedActor.held_digest`.
+  - `Brain.composite_held_digest` (brain.py ~6848): no src caller; tests only.
+  - The Q solve row `composite_solved.parts[p].digest` (brain.py ~7466): recorded and shape-checked only
+    (posed_problem.py ~1097); never compared.
+  - R-PART-CHANGE (brain.py ~6771-6795): compares PROBE ANSWERS (`_g9_composite_probe`), not digests, and runs
+    only on a retire, which is not on this run's path.
+  - `part_reads` (brain.py ~7573): live-home provenance, shape-checked only (posed_problem.py ~979).
+  - Grower solve-snapshot checks (grower.py ~1690, ~1704): fail-closed, but on Grower-driven learners only.
+    This run marks twin solved through `growth_loop.emit_solved` (~1051), which reads no digest.
+  - `CanonicalGrowthAdapter.held_digest` (growth_loop.py ~1829): no src caller.
+- Run assertion added:
+  - every src call of held_digest is logged by caller path (`src_digest_calls`);
+  - every refusal text naming a digest-keyed check is logged (`src_digest_alarms`);
+  - a run with an alarm is labelled "src digest false alarm" and `judged: false`.
+  - Dev seed 1 (i.S0C1) smoke: the only src calls were `_g9_composite_solved` at Q's solve (record only);
+    0 alarms; 0 answers moved; RETAINED with P "joined but unsolved" (4 of 8).
+- SEEDS CLAIMED: 50166-50173, G3, (a) re-run on the port Brain with the fixed driver. Read once.

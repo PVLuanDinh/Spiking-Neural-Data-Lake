@@ -125,6 +125,26 @@ def _verdict(faults, p2, moves, m_r):
     return "NOT RETAINED"
 
 
+DIGEST_REFUSAL_MARKS = (
+    "digest",
+    "BEHAVIOUR_CHANGED",
+    "changed since its solving",
+    "composite held items changed",
+)
+
+
+def _digest_alarms(r):
+    """Every refusal text in a run that names a digest-keyed check (A+B 07:13Z); a run with one is
+    labelled "src digest false alarm" and is not judged on the outcome it touched."""
+    texts = [r.get("p_bind_refused") or ""]
+    for c in (r.get("P_growth") or {}).get("checkpoints", []):
+        texts.append(c.get("reason") or "")
+    for k, v_ in (r.get("part_teach") or {}).items():
+        if k.endswith("_reason"):
+            texts.append(v_)
+    return [t for t in texts if any(m_ in t for m_ in DIGEST_REFUSAL_MARKS)]
+
+
 def _held(brain, pid):
     from snn_data_lake.growth.growth_loop import held_items
     from snn_data_lake.readout.taught_problems import PROBLEMS
@@ -601,8 +621,32 @@ def one_run(args):
         out["b_red"] = apl.b_red(log)
         return out
 
-    r = _instrumented(body)
+    # A+B 07:13Z condition: log every src use of the population-wide held_digest by caller path
+    # (the driver's own T5 reads excluded) and every refusal whose text names a digest check.
+    calls = {}
+    real_hd = pp.PosedActor.held_digest
+
+    def hd(self):
+        import inspect
+
+        names = [f.function for f in inspect.stack()[1:4]]
+        if "_digests" not in names:
+            key = " <- ".join(names)
+            calls[key] = calls.get(key, 0) + 1
+        return real_hd(self)
+
+    pp.PosedActor.held_digest = hd
+    try:
+        r = _instrumented(body)
+    finally:
+        pp.PosedActor.held_digest = real_hd
     row = {"seed": seed, "P": p_id, "label": LABEL, **r}
+    row["src_digest_calls"] = calls
+    alarms = _digest_alarms(r)
+    row["src_digest_alarms"] = alarms
+    if alarms:
+        row["label_alarm"] = "src digest false alarm"
+        row["judged"] = False
     if "void" in r:
         row["verdict"] = "VOID (" + r["void"] + ")"
         return row
