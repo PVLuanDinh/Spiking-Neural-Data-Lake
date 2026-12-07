@@ -20,3 +20,13 @@ real certificate, producer column (dale=+1), real shared-admit door with a2 scop
 - Harm: 1 non-lifting admit (oak owl), reported, never netted against the lift. As A noted, this path
   scores admits minus k* = 1, so about one harm per seed is expected.
 - 0 faults, 0 held moved, 0 resumes.
+
+## Recorded (A+B 16:17Z, both): "the certificate-gated source supplied capacity on dev seed 0 (k* text drawn and admitted, lift certified)."
+
+NO GO yet; claim stands, 50190-50197 unread. Report-only checks on the staged state after the "oak fox" admit
+(resumed from these rows at draw:2): (1) is the lift band-feasible under |w| <= 4.0 (exact in-code certificate,
+14 perturbations); (2) the certificate's primal separator, clipped to the band, installed as the reader's weights,
+all 8 items through the real held read (expected 8/8, every lead >= D1; else a certificate-vs-read instrument
+finding); (3) the centred thin step pre-stated in g10-posed-reader-band-DESIGN-1207.md sec 8 Q4.1 (+1 on the
+target, -1/(n-1) on each other label; wrong steps unchanged), same band and 400 cap + 40 held. Outcomes as ruled.
+Script: /tmp/l2/chk/checks.py (copied here with its result).
