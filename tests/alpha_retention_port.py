@@ -34,7 +34,7 @@ import alpha_learnability as base
 import alpha_learned_vote as v  # installs (c)'s q_factory (label_1a_margin, m_r) on apl
 import alpha_path_learnability as apl
 
-SEEDS = tuple(range(50158, 50166))  # INTENTS sec 6 claim (A+B 06:18Z): 8, read once, then spent
+SEEDS = tuple(range(50166, 50174))  # INTENTS sec 6 claim (A+B 06:18Z): 8, read once, then spent
 ARMS = ("i.S0C0", "i.S0C1")  # P (primary) and P' (beside)
 ARM_Q, START = "plain", "S-high"
 E0_CAP, E2 = 200, 40
@@ -61,6 +61,68 @@ def _items(pid):
     from snn_data_lake.readout.taught_problems import PROBLEMS
 
     return list(next(iter(PROBLEMS[pid].teach_epochs(0, 1))))
+
+
+def _part_mark(actor):
+    """A part's OWN held-read state (why-look 07:10Z: held_digest digests the whole shared
+    population, so another actor's join moves it with no answer moved = detector defect): learner
+    weights, solved stamp, return-port rows that target the part's own units, its own units, its
+    own feed columns and the reservoir fork's post-reset fingerprint."""
+    from snn_data_lake.readout.posed_problem import reservoir_fork, unit_rows
+
+    own = set(actor.segment_ids())
+    port = getattr(actor.reader, "return_port", None)
+    rows = (
+        []
+        if port is None
+        else [port.weights[k] for k, r in enumerate(port.rows) if r["target"] in own]
+    )
+    pool = reservoir_fork(actor.reader.reservoir_of())
+    pool.reset_carriers()
+    pool.count = 0
+    return _h(
+        [
+            actor.reader.learner._snapshot(),
+            actor.reader.solved,
+            rows,
+            unit_rows(actor.segment_units()),
+            actor.segment_feed(),
+            pool.fingerprint(),
+        ]
+    )
+
+
+def _part_answers(brain, pid):
+    """The part's held answer on every taught item (read_held, learning off, rolled back)."""
+    a = brain._g9_actors[pid]
+    return [a.read_held([[t.text, t.role, None] for t in ep]) for ep in _items(pid)]
+
+
+def _should_offer(held):
+    """A+B 06:59Z item 4: a forced admit is offered only while P's held read is not all right."""
+    return not all(held)
+
+
+def _part_moves(before, after, q_before, q_after):
+    """Per-item answer changes of each part, with Q's composite reads before/after beside."""
+    moves = []
+    for pid in before:
+        for k, (x, y) in enumerate(zip(before[pid], after[pid], strict=True)):
+            if x != y:
+                moves.append({"part": pid, "item": k, "old": x, "new": y})
+    return {"moves": moves, "q_compose_before": q_before, "q_compose_after": q_after}
+
+
+def _verdict(faults, p2, moves, m_r):
+    """A+B 06:59Z (B): RETAINED needs Q's held reads >= m_r AND every part's held answers
+    unchanged; a moved part reads NOT RETAINED (part moved)."""
+    if faults:
+        return "INSTRUMENT FAULT"
+    if moves:
+        return "NOT RETAINED (part moved)"
+    if p2["right_x4"] and p2["polytope_inside"] and p2["spikes_right"]:
+        return "RETAINED" if p2["min_lead"] >= m_r else "BELOW FLOOR"
+    return "NOT RETAINED"
 
 
 def _held(brain, pid):
@@ -164,9 +226,10 @@ def _admit(brain, ledger, pid, unit):
     return ticket.consumed
 
 
-def _digests(brain, q):
+def _digests(home, q):
     from snn_data_lake.readout.posed_problem import unit_rows
 
+    brain = home.brain
     pool = q.reader.reservoir_of()
     w = q.port.weights
     keyed = [k for k, r in enumerate(q.port.rows) if r["target"] in set(q.segment_ids())]
@@ -176,9 +239,12 @@ def _digests(brain, q):
         "T3_pool": _h(pool.fingerprint()),
         "T3_pool_n": pool.n,
         "T4_q_feed": _h(q.segment_feed()),
-        "T5_parts_held": [brain._g9_actors[p].held_digest() for p in base.PARTS],
+        "T5_parts_mark": {p: _part_mark(brain._g9_actors[p]) for p in base.PARTS},
+        "T5_part_answers": {p: _part_answers(brain, p) for p in base.PARTS},
+        "T5_held_digest_population": [brain._g9_actors[p].held_digest() for p in base.PARTS],
         "T6_q_reader": _h(q.reader.learner._snapshot()),
         "q_held_digest": q.held_digest(),
+        "q_compose": {f"{a}+{b}": home.compose(a, b) for a, b in base.COMBOS},
     }
 
 
@@ -419,7 +485,7 @@ def one_run(args):
         q = brain._g9_actors[base.Q]
         out["q_solved_label"] = "marked solved by the test (door op) after PATH SHOWN"
         out["q_frozen"] = brain._g9_population.frozen_by.get(base.Q)
-        before = _digests(brain, q)
+        before = _digests(home, q)
         counts0 = copy.deepcopy(brain._g9_port_counts)
         # phase 2 (i): P joins and is taught; forced threat admits
         seen = {}
@@ -448,7 +514,7 @@ def one_run(args):
                     "before": counts0,
                     "after": copy.deepcopy(brain._g9_port_counts),
                 }
-                out["digests"] = {"before": before, "after": _digests(brain, q)}
+                out["digests"] = {"before": before, "after": _digests(home, q)}
                 return out
             out["p_bind"] = "joined"
             checkpoints, ordinal = [], 1
@@ -458,9 +524,14 @@ def one_run(args):
                 if epoch not in ADMIT_AT:
                     continue
                 held = _held(brain, p_id)
-                row = {"epoch": epoch, "p_held_right": sum(held), "pop_before": None}
+                row = {
+                    "epoch": epoch,
+                    "p_held_right": sum(held),
+                    "p_items": len(held),
+                    "pop_before": None,
+                }
                 row["pop_before"] = len(brain._g9_population.units)
-                if all(held):
+                if not _should_offer(held):
                     row.update({"offered": 0, "joined": 0, "refused": 0})
                     checkpoints.append(row)
                     continue
@@ -489,14 +560,15 @@ def one_run(args):
                 }
                 row["pop_after"] = len(brain._g9_population.units)
                 checkpoints.append(row)
-            out["p_final_held_right"] = sum(_held(brain, p_id))
+            final = _held(brain, p_id)
+            out["p_final_held_right"], out["p_items"] = sum(final), len(final)
         finally:
             pp.held_silence = real_hs
         p_spy = {"q_fired": spy["q_fired"], "calls": spy["calls"]}
         spy.update({"q_fired": 0, "calls": 0})
         joined = sum(r.get("joined", 0) for r in checkpoints)
         offered = sum(r.get("offered", 0) for r in checkpoints)
-        out["P"] = {
+        out["P_growth"] = {
             "id": p_id,
             "growth": GROWTH,
             "checkpoints": checkpoints,
@@ -520,7 +592,7 @@ def one_run(args):
             refusals[pid] = {"refused": n_ref, "accepted": n_ok}
         out["part_teach"] = refusals
         out["port_counts"] = {"before": counts0, "after": copy.deepcopy(brain._g9_port_counts)}
-        after = _digests(brain, q)
+        after = _digests(home, q)
         out["digests"] = {"before": before, "after": after}
         out["f5_q_unit_crossings_during_P"] = p_spy
         spy["on"] = False
@@ -543,30 +615,31 @@ def one_run(args):
         row["verdict"] = "held by refusing P (T1 pressure all refused)"
         row["t2_t6"] = "not exercised for P"
         return row
-    row["p_outcome"] = "solved" if r.get("p_final_held_right") == 4 else "joined but unsolved"
+    solved = r.get("p_final_held_right") == r.get("p_items")
+    row["p_outcome"] = "solved" if solved else "joined but unsolved"
+    row["t1"] = "T1 via forced admits not exercisable on the port Brain (shared-admit step unbuilt)"
     findings, faults = [], []
     b, a = r["digests"]["before"], r["digests"]["after"]
     for key in ("T1_q_unit", "T2_q_port", "T4_q_feed", "T6_q_reader"):
         if b[key] != a[key]:
             findings.append(f"{key} moved (Q carrier field)")
-    if b["T5_parts_held"] != a["T5_parts_held"]:
-        findings.append("part moved")
+    moves = _part_moves(b["T5_part_answers"], a["T5_part_answers"], b["q_compose"], a["q_compose"])
+    row["part_moves"] = moves
+    if b["T5_parts_mark"] != a["T5_parts_mark"]:
+        findings.append("part's own held state moved")
+    if b["T5_held_digest_population"] != a["T5_held_digest_population"]:
+        findings.append("population held_digest moved (detector, not a verdict)")
     if r["f5_q_unit_crossings_during_P"]["q_fired"]:
         findings.append("F5: unit 40 crossed during P's events")
     if r["b_red"]:
         faults.append(f"B red {r['b_red']}")
     p2 = r["phase2"]
-    if faults:
-        verdict = "INSTRUMENT FAULT"
-    elif p2["right_x4"] and p2["polytope_inside"] and p2["spikes_right"]:
-        verdict = "RETAINED" if p2["min_lead"] >= v.M_R else "BELOW FLOOR"
-    else:
-        verdict = "NOT RETAINED"
+    verdict = _verdict(faults, p2, moves["moves"], v.M_R)
     row.update({"findings": findings, "faults": faults, "verdict": verdict})
     if verdict == "RETAINED":
         row["quote"] = (
-            f"RETAINED, held by join silence ({r['P']['refused_for_q']} of P's candidates refused "
-            f"for Q); {LABEL}"
+            f"RETAINED, held by join silence ({r['P_growth']['refused_for_q']} of P's "
+            f"candidates refused for Q); {LABEL}"
         )
     row["moved"] = sorted(k for k in b if b[k] != a[k])
     return row
@@ -600,7 +673,7 @@ def preflight():
 
 def main(out):
     out = pathlib.Path(out)
-    if out.exists():
+    if out.exists() or out.with_suffix(".jsonl").exists():
         sys.exit("REFUSED: read once (OUT exists)")
     pre = preflight()
     print("preflight", pre, flush=True)
@@ -610,9 +683,12 @@ def main(out):
         sys.exit(1)
     jobs = [(s, p) for s in SEEDS for p in ARMS]
     runs = []
+    partial = out.with_suffix(".jsonl")  # crash-safe: one line per finished run
     with multiprocessing.get_context("spawn").Pool(4) as pool:
         for r in pool.imap(one_run, jobs):
             runs.append(r)
+            with partial.open("a") as f:
+                f.write(json.dumps(r, sort_keys=True, default=repr) + "\n")
             print(r["seed"], r["P"], r["verdict"], r.get("findings"), flush=True)
     per_arm = {}
     for p in ARMS:
