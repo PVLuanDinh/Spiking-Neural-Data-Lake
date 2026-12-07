@@ -1,0 +1,208 @@
+"""SRC DIGEST ROW (DESIGN g10-src-held-output-digest-DESIGN-1207.md r0, CONFIRMED by A+B 2026-12-07
+07:49Z in the outputs form held_out.v1; Q1 exact bits + platform/BLAS key, Q2 probe = held items /
+compose_held_read episodes, Q3 port actors only). Reds written before the build.
+
+Note (why-look, disclosed): today no other population unit reaches a PLAIN part's held read, so red
+2 plants that channel (an extra drive tied to the population, own state untouched) to show the
+outputs form sees it where an own-state digest would not."""
+
+import subprocess
+import sys
+import types
+from pathlib import Path
+
+import alpha_retention_port as drv
+import pytest
+from test_g9_posed_actor import _bind
+from test_g10_composite_port import _bind_q, _quiet_parts
+from test_multi_problem_port_2b import _port_brain
+from test_r2_replay_hydration import _private_brain
+
+from snn_data_lake.readout import posed_problem
+from snn_data_lake.readout.posed_problem import HELD_OUT_V, compare_held_out, platform_key
+
+ROOT = Path(__file__).resolve().parents[1]
+#: the last build before this row (exact composite solve-row and part_reads field sets)
+OLD = "1f800e04"
+
+
+def test_a_silent_join_leaves_the_output_digest_unchanged_while_held_digest_moves():
+    with _port_brain() as (brain, _):
+        a, _b = _quiet_parts(brain)
+        out, old = brain.held_output_record("ii.xor"), a.held_digest()
+        _bind_q(brain)
+        a = brain._g9_actors["ii.xor"]
+        assert a.held_digest() != old  # the defect the why-look named
+        assert brain.held_output_record("ii.xor") == out
+        assert posed_problem.retention_digest(brain, "ii.xor") == out["digest"]
+
+
+def test_a_planted_population_drive_on_a_held_item_moves_the_output_digest_not_own_state(
+    monkeypatch,
+):
+    from snn_data_lake.readout.interaction_learning import SpikingInteractionLearner
+
+    with _port_brain() as (brain, _):
+        a, _b = _quiet_parts(brain)
+        before, mark = brain.held_output_record("ii.xor"), drv._part_mark(a)
+        real = SpikingInteractionLearner._drive
+
+        def drive(self, n, code):  # a joined unit's drive into this reader (planted channel)
+            v = real(self, n, code)
+            return v + (0.75 if n is self.neurons[0] else 0.0)
+
+        monkeypatch.setattr(SpikingInteractionLearner, "_drive", drive)
+        assert drv._part_mark(a) == mark
+        assert brain.held_output_record("ii.xor")["digest"] != before["digest"]
+
+
+def test_a_drive_only_move_with_no_answer_flip_moves_the_digest(monkeypatch):
+    from snn_data_lake.readout.interaction_learning import SpikingInteractionLearner
+
+    with _port_brain() as (brain, _):
+        _quiet_parts(brain)
+        before = brain.held_output_record("ii.xor")
+        real = SpikingInteractionLearner._drive
+        monkeypatch.setattr(
+            SpikingInteractionLearner, "_drive", lambda self, n, code: real(self, n, code) + 1e-12
+        )
+        after = brain.held_output_record("ii.xor")
+        assert [i[0] for i in after["items"]] == [i[0] for i in before["items"]]
+        assert after["digest"] != before["digest"]
+
+
+def test_the_capture_seam_leaves_every_held_read_byte_identical():
+    with _port_brain() as (brain, _):
+        a, _b = _quiet_parts(brain)
+        eps = drv._items("ii.xor")
+        plain = [a.read_held([[t.text, t.role, None] for t in ep]) for ep in eps]
+        rec = brain.held_output_record("ii.xor")
+        assert [i[0] for i in rec["items"]] == plain
+        assert "_g9_capture" not in a.reader.learner.__dict__
+        assert [a.read_held([[t.text, t.role, None] for t in ep]) for ep in eps] == plain
+
+
+def test_record_shape_exact_bits_and_platform_key():
+    with _port_brain() as (brain, _):
+        _quiet_parts(brain)
+        rec = brain.held_output_record("ii.xor")
+        assert rec["v"] == HELD_OUT_V == "held_out.v1" and rec["key"] == platform_key()
+        assert all(
+            type(d) is str and d.startswith(("0x", "-0x")) for i in rec["items"] for d in i[1]
+        )
+
+
+def test_compare_same_key_exact_known_keys_tolerant_unknown_key_fails(monkeypatch):
+    rec = {"v": HELD_OUT_V, "key": "K1", "items": [["GOAL", [(1.0).hex(), (2.0).hex()]]]}
+    near = {**rec, "key": "K2", "items": [["GOAL", [(1.0 + 1e-12).hex(), (2.0).hex()]]]}
+    far = {**rec, "key": "K2", "items": [["GOAL", [(1.0 + 1e-6).hex(), (2.0).hex()]]]}
+    flip = {**rec, "key": "K2", "items": [["GREET", [(1.0).hex(), (2.0).hex()]]]}
+    same_key_near = {**near, "key": "K1"}
+    known = {"K1", "K2"}
+    assert compare_held_out(rec, dict(rec), known)
+    assert not compare_held_out(rec, same_key_near, known)  # same key: exact bits
+    assert compare_held_out(rec, near, known)  # known keys: drives within rel 1e-9
+    assert not compare_held_out(rec, far, known)
+    assert not compare_held_out(rec, flip, known)  # answers always exact
+    assert not compare_held_out(rec, near, {"K1"})  # an unknown key fails
+
+
+def test_a_non_port_actors_retention_digest_is_byte_identical_to_held_digest():
+    with _private_brain() as brain:
+        _bind(brain, n=3)
+        a = brain._g9_actors["ii.xor"]
+        assert not a.shared
+        assert posed_problem.retention_digest(brain, "ii.xor") == a.held_digest()
+
+
+def test_the_adapter_uses_the_retention_digest():
+    import inspect
+
+    from snn_data_lake.growth.growth_loop import CanonicalGrowthAdapter
+
+    assert "retention_digest" in inspect.getsource(CanonicalGrowthAdapter.held_digest)
+
+
+def test_a_port_composite_solve_row_carries_held_out_and_names_its_door():
+    from test_g10_alpha_route import PARTS, Q
+
+    with _port_brain() as (brain, _):
+        _quiet_parts(brain)
+        _bind_q(brain, w_target=0.9)
+        rows = []
+        real = brain._g9_door
+
+        def door(value, **kw):
+            rows.append(value)
+            return real(value, **kw)
+
+        brain._g9_door = door
+        for pid in (*PARTS, Q):
+            brain._g9_apply_source({"op": "solved", "problem_id": pid})
+        (row,) = [r for r in rows if r.get("op") == "solved" and "composite_solved" in r]
+        base = row["composite_solved"]
+        assert base["digest_v"] == HELD_OUT_V and base["held_out_key"] == platform_key()
+        for p in PARTS:
+            assert base["parts"][p]["held_out"] == brain.held_output_record(p)["digest"]
+
+
+def _old_posed_problem():
+    src = subprocess.run(
+        ["git", "show", f"{OLD}:src/snn_data_lake/readout/posed_problem.py"],
+        cwd=ROOT,
+        capture_output=True,
+        text=True,
+        check=True,
+    ).stdout
+    mod = types.ModuleType("old_posed_problem_held_out")
+    mod.__dict__["__name__"] = "old_posed_problem_held_out"
+    sys.modules[mod.__name__] = mod
+    exec(compile(src, "old_posed_problem.py", "exec"), mod.__dict__)
+    return mod
+
+
+def _solve_row(door):
+    base = {
+        "parts": {
+            "ii.xor": {"solved": True, "digest": "a" * 64},
+            "ii.twin": {"solved": True, "digest": "b" * 64},
+        },
+        "probe": ["GOAL"],
+    }
+    if door:
+        base["digest_v"] = HELD_OUT_V
+        base["held_out_key"] = "K"
+        for r in base["parts"].values():
+            r["held_out"] = "c" * 64
+    return {"op": "solved", "problem_id": "c1d", "composite_solved": base}
+
+
+def test_one_way_door_old_build_refuses_a_held_out_solve_row_and_new_build_replays_old_rows():
+    old = _old_posed_problem()
+    with pytest.raises(old.PosedRefused):
+        old.posed_source(_solve_row(True))
+    old.posed_source(_solve_row(False))
+    posed_problem.posed_source(_solve_row(False))  # a pre-door row still replays
+    posed_problem.posed_source(_solve_row(True))
+
+
+def test_one_way_door_old_build_refuses_a_four_field_part_reads_row():
+    old = _old_posed_problem()
+    value = {
+        "op": "teach",
+        "problem_id": "c1d",
+        "turns": [["hi", "user", "GOAL"]],
+        "shifted_label": None,
+        "neuron_mask": [True],
+        "return_mask": [],
+        "return_neutered": False,
+        "delivered": [["ii.xor:GOAL", 1], ["ii.twin:GOAL", 2]],
+        "part_reads": [
+            ["ii.xor", "h" * 16, "d" * 16, "o" * 16],
+            ["ii.twin", "h" * 16, "d" * 16, "o" * 16],
+        ],
+        "part_solved": [True, True],
+    }
+    with pytest.raises(old.PosedRefused):
+        old.posed_source(value)
+    posed_problem.posed_source(value)
