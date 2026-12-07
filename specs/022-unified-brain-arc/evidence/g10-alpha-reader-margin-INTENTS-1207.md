@@ -45,3 +45,9 @@ Own commit before the seed claim and the driver (B). Design g10-alpha-reader-mar
 ## 5. Seeds
 
 8 fresh, claimed by G3 (sec 6), board line through the coordinator. Read ONCE, then SPENT.
+
+## 6. Seed claim (dated 2026-12-07 04:30Z)
+
+SEEDS 50142-50149 (8): G10 alpha reader margin run, intents r0 fc393871, build PR 23 52dbc85e, owner G3, cloud. Checked:
+no seed use on any origin branch; follows 50134-50141 (SPENT); clear of 9800-9899, 9920/9921, 9400-9415. Used ONCE
+for 48 runs, then SPENT.
