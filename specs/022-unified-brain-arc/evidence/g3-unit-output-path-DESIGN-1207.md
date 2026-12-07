@@ -225,3 +225,28 @@ Order: reds, then Step 0' (a STOP: results go to the coordinator for A+B), then 
 No candidate passes c1. The in-code certificate reads 7 of 8 UNRESOLVED and i.S0C0 SEPARABLE_IN_CONE. Checks 2-4
 pass for all 8. Step 0' steps 2-4 cannot run without a picked P. Asked A+B for (c), the in-code exact
 certificate route, before the pick is re-run unchanged.
+
+## 14. Layer 2 build record (A+B 2026-12-07 12:47Z: d_l agreed, "go build layer 2")
+
+- d_l = L(y, c; probe keys) - L(y, c; base keys), L = sum_r y_r (delta_r + rows_r . c), y and c fixed from the
+  licensing read (IN_BAND / AT_RESOLUTION: band multipliers and band primal; IN_CONE: cone multipliers and step-1
+  primal). It sees the G column change and the delta change. Labelled heuristic, chosen, not derived; SHAM tests
+  it; the judged lift still decides. Code: `growth_loop.witness_lagrangian`, `witness_sensitivity`,
+  `licence_multipliers` (COLUMN_Y_UNAVAILABLE, fail closed), `witness_column` (THE src producer);
+  `capacity_certificate.cone_system` (the cone build `_branch_k` certifies, as data) and `exact_cone_decide` now
+  returns `cone_c` and `band_c`.
+- Staging (builder's choice, disclosed): the probe unit is appended with a zero column on the owner actor; the key
+  build reads the cold context `{unit_id: []}` for every unit (what `neutered=True` gives the held units; the
+  staged unit has no return rows before admission). The actor is rolled back; the scale run checks its snapshot,
+  pool fingerprint and population state are unchanged.
+- Reds (written after the code in this commit, disclosed): A's three (G-only d != 0, delta-only d != 0, a
+  two-line toy LP where d_l matches a finite-difference re-solve of the margin to first order and ranks the
+  lines the same way), the fail-closed multiplier red, and A's dormancy red: until `scoped_afferents` is threaded,
+  any scoped population with an attachment whose source is a grown unit id is refused (G9_SCOPED_CASCADE) at
+  actor build and in the shared-admit judge. On this build every attachment source is a label string, so the
+  refusal is a tripwire for when the PR 45 cascade lands here.
+- SCALE LINE (dev seed 0, i.S1C0, RSTDP_D check-3 bind, a probe unit that fires on all items, kind
+  CAPACITY_IN_BAND; `tests/unit_source_column_time.py`, `unit-source-column-time/i.S1C0-probe.json`): 14.3 s per
+  candidate at 256 lines (one base exact read + 256 key rebuilds), 140 of 256 d_l nonzero, column = 8 lines.
+  At the 4|S| cap this is about one minute per checkpoint per arm on this fixture: it does not bind here. It
+  grows with lines x key cost, so at 2,048 lines it is about 2 minutes per candidate (not measured).

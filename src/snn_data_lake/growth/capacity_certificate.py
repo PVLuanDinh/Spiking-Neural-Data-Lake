@@ -1484,6 +1484,7 @@ def exact_cone_decide(rows, deltas, threshold, e_rows, w0, w_max, signs, *, redu
     if not check_primal(a1, b1, kinds, r1["z"]):
         return {**out, "kind": "UNRESOLVED", "why": "exact step 1 primal failed check_primal"}
     out["m_cone"] = r1["value"]
+    out["cone_c"] = r1["z"][:-1]  # the step-1 primal (column producer's fixed c, layer 2)
     if r1["value"] <= 0:
         matrix = np.vstack(
             [np.hstack([rows, deltas[:, None]]), np.eye(1, len(flat) + 1, len(flat))]
@@ -1520,6 +1521,7 @@ def exact_cone_decide(rows, deltas, threshold, e_rows, w0, w_max, signs, *, redu
         return {**out, "kind": "UNRESOLVED", "why": "exact band primal failed check_primal"}
     out["m_band"] = r2["value"]
     c = r2["z"][:-1]
+    out["band_c"] = c
     w = [
         [
             Fraction(float(w0[k][i]))
@@ -1831,6 +1833,31 @@ def _needed_w_report(kw, threshold):
     }
     w0 = np.asarray(kw["w0"], float)
     return _needed_w(rows, deltas, threshold, kw["e_rows"], w0, signs, bounds, opts)
+
+
+def cone_system(learner, codes, ys, signs):
+    """The cone build `_branch_k` certifies, as data (unit-source part 2 layer 2: the column
+    producer rebuilds it on staged probe keys): (rows, deltas, inputs) with inputs = the
+    exact_cone_read keywords (w0, e_rows, psp, ys, signs, lr, w_max)."""
+    from snn_data_lake.readout.posed_problem import canonical_out_w_max
+
+    n_lab = len(learner.neurons)
+    codes = [list(c) for c in codes]
+    psp = np.array([[learner._psp(learner.t_post - t) for t in code] for code in codes])
+    e_rows = [_eligibility_rows(learner, k, codes) for k in range(n_lab)]
+    w0 = np.array([list(n.w) for n in learner.neurons])
+    g_rows = [np.asarray(e_rows[k], float) @ psp.T for k in range(n_lab)]
+    rows, deltas = _cone_rows(psp @ w0.T, g_rows, ys, signs)
+    inputs = {
+        "w0": w0,
+        "e_rows": e_rows,
+        "psp": psp,
+        "ys": list(ys),
+        "signs": signs,
+        "lr": max(float(n.lr) for n in learner.neurons),
+        "w_max": canonical_out_w_max(n_lab, learner.seed),
+    }
+    return rows, deltas, inputs
 
 
 def _branch_k(learner, ranks_list, ys, arm, neuron_mask, log, teach_mask=None, reader_teach=None):

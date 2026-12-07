@@ -7034,12 +7034,20 @@ class Brain:
         a scoped unit's scope may take a non-zero feed from it. The non-owner silence and held reads
         above stay as the behavioural tripwires; this is the structural one. a1-era units (no scope)
         are not checked. Refuses by name."""
-        from snn_data_lake.readout.posed_problem import PosedRefused, scoped_feed
+        from snn_data_lake.readout.posed_problem import (
+            PosedRefused,
+            refuse_scoped_cascade,
+            scoped_feed,
+        )
 
         for pid, actor in sorted(registry.items()):
             pop = actor.population
             if not pop.scopes:
                 continue
+            if pop.learned is not None:  # dormancy line: no cascade on a scoped population
+                refuse_scoped_cascade(
+                    pop.scopes, [u.unit_id for u in pop.units], pop.learned.factory["attachments"]
+                )
             scopes = pop.unit_scopes()
             rows = scoped_feed(actor.feed, scopes, pid)
             for j, scope in enumerate(scopes):

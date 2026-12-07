@@ -151,3 +151,92 @@ def test_r_fixture_rule_arm_never_rstdp_brain():
     assert s0.CHECK3_ARM in ("RSTDP_D", "label_margin_v1")
     with pytest.raises(ValueError, match="RSTDP_BRAIN"):
         s0.check3_arm("RSTDP_BRAIN")
+
+
+# ---- LAYER 2 (A+B 2026-12-07 12:47Z): the witness-sensitivity producer and the cascade line ---
+# A's three reds (cover B's): a G-only change moves d_l, a delta-only change moves d_l, and on a
+# toy LP d_l matches a finite-difference re-solve of the margin to first order (envelope theorem).
+def test_r_witness_d_g_only_nonzero():
+    from snn_data_lake.growth.growth_loop import witness_sensitivity
+
+    rows0, deltas = [[1.0, 0.0], [0.0, 1.0]], [0.2, 0.3]
+    rows1 = [[1.5, 0.0], [0.0, 1.0]]  # the probe moves only a G column entry
+    d = witness_sensitivity([0.6, 0.4], [0.5, -0.25], (rows0, deltas), (rows1, deltas))
+    assert d == pytest.approx(0.6 * 0.5 * 0.5) and d != 0.0
+
+
+def test_r_witness_d_delta_only_nonzero():
+    from snn_data_lake.growth.growth_loop import witness_sensitivity
+
+    rows = [[1.0, 0.0], [0.0, 1.0]]
+    d = witness_sensitivity([0.6, 0.4], [0.5, -0.25], (rows, [0.2, 0.3]), (rows, [0.2, 0.1]))
+    assert d == pytest.approx(0.4 * -0.2) and d != 0.0
+
+
+def _toy_margin(rows, deltas):
+    """max m s.t. delta_r + rows_r . c >= m, |c_j| <= 1: (m, c, y) with y the margin-row multipliers
+    (sum y = 1 since m is free)."""
+    import numpy as np
+    from scipy.optimize import linprog
+
+    rows = np.asarray(rows, float)
+    k = rows.shape[1]
+    a_ub = np.hstack([-rows, np.ones((len(rows), 1))])
+    res = linprog(
+        np.r_[np.zeros(k), -1.0],
+        A_ub=a_ub,
+        b_ub=np.asarray(deltas, float),
+        bounds=[(-1.0, 1.0)] * k + [(None, None)],
+        method="highs",
+    )
+    assert res.status == 0
+    return -res.fun, res.x[:k], -res.ineqlin.marginals
+
+
+def test_r_witness_d_matches_finite_difference_two_lines():
+    """Two pool lines, each probe moving BOTH a G column and a delta: d_l agrees with the re-solved
+    margin's change / eps to first order, and the two lines rank the same way."""
+    from snn_data_lake.growth.growth_loop import witness_sensitivity
+
+    rows = [[1.0, 0.2], [-0.3, 1.0], [0.5, -0.7]]
+    deltas = [0.1, 0.4, -0.2]
+    m0, c, y = _toy_margin(rows, deltas)
+    assert y.sum() == pytest.approx(1.0) and (y > 1e-6).sum() >= 2
+    probes = {  # line -> (dG, ddelta) per unit of probe column
+        0: ([[0.3, 0.0], [0.0, 0.0], [0.0, -0.2]], [0.0, 0.1, 0.05]),
+        1: ([[0.0, 0.0], [0.0, 0.4], [-0.1, 0.0]], [0.2, 0.0, 0.0]),
+    }
+    eps = 1e-5
+    d, fd = {}, {}
+    for line, (dg, dd) in probes.items():
+        r1 = [
+            [a + eps * b for a, b in zip(ra, rb, strict=True)]
+            for ra, rb in zip(rows, dg, strict=True)
+        ]
+        t1 = [a + eps * b for a, b in zip(deltas, dd, strict=True)]
+        d[line] = witness_sensitivity(y, c, (rows, deltas), (r1, t1)) / eps
+        fd[line] = (_toy_margin(r1, t1)[0] - m0) / eps
+        assert d[line] == pytest.approx(fd[line], rel=1e-3, abs=1e-6)
+    assert (d[0] > d[1]) == (fd[0] > fd[1])
+
+
+def test_r_licence_multipliers_fail_closed():
+    from snn_data_lake.growth.growth_loop import licence_multipliers
+
+    with pytest.raises(ValueError, match="COLUMN_Y_UNAVAILABLE"):
+        licence_multipliers("CAPACITY_IN_BAND", {"farkas_band": [1.0]}, 1)
+    read = {"farkas_band": [1.0, 2.0, 9.0], "band_c": [3]}
+    y, c = licence_multipliers("CAPACITY_IN_BAND", read, 2)
+    assert (y, c) == ([1.0, 2.0], [3])
+
+
+def test_r_scoped_cascade_refused_until_threaded():
+    """A's dormancy line: with any scoped unit, an attachment whose source is a grown unit id is
+    refused by name; label sources (today's only kind) pass; no scope = no check."""
+    from snn_data_lake.readout.posed_problem import PosedRefused, refuse_scoped_cascade
+
+    att = [{"source": "GOAL", "target": 2}, {"source": 1, "target": 2}]
+    with pytest.raises(PosedRefused, match="G9_SCOPED_CASCADE"):
+        refuse_scoped_cascade({2: ("P",)}, [1, 2], att)
+    refuse_scoped_cascade({2: ("P",)}, [1, 2], att[:1])
+    refuse_scoped_cascade({}, [1, 2], att)

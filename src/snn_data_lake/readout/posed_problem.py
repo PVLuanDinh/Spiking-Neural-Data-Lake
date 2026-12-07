@@ -1610,6 +1610,24 @@ def scoped_afferents(afferents, scopes, *, sources):
     return out
 
 
+#: dormancy line (A+B 2026-12-07 12:47Z): scoped_afferents is not threaded into the read yet, so a
+#: scoped population refuses any cascade (a grown unit reading a grown unit) until it is
+SCOPED_CASCADE_REFUSED = (
+    "G9_SCOPED_CASCADE: a2 scoped units with a grown-to-grown afferent (not threaded)"
+)
+
+
+def refuse_scoped_cascade(scopes, unit_ids, attachments):
+    """Fail closed: with any scoped unit present, an attachment whose source is a grown unit id is
+    refused by name."""
+    if not scopes:
+        return
+    ids = set(unit_ids)
+    bad = [a for a in attachments if a.get("source") in ids]
+    if bad:
+        raise PosedRefused(f"{SCOPED_CASCADE_REFUSED}: {bad[:3]!r}")
+
+
 class GrownPopulation:
     """The multi-problem port's population (design PR 30 b86631ef, build steps 1 and 2a): the grown
     units, the pool-by-unit feed and the LEARNED half of the return port (`learned`, a
@@ -1937,6 +1955,9 @@ class PosedActor:
         self.population.scopes = {
             k: scope_of(r) for k, r in sorted(born.items()) if scope_of(r) is not None
         }
+        refuse_scoped_cascade(
+            self.population.scopes, [u.unit_id for u in self.units], factory["attachments"]
+        )
         feed = np.asarray(factory["w_feed"])
         _need(
             feed.dtype.kind in "fiu"

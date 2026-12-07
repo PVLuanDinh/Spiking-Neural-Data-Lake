@@ -759,6 +759,88 @@ def y_source(kind):
     raise ValueError(f"y_source: {kind!r} licenses no draw")
 
 
+def witness_lagrangian(y, c, rows, deltas):
+    """Layer 2 (A+B 12:47Z): the certificate's Lagrangian over its margin rows at FIXED multipliers
+    y and FIXED cone coefficients c: L = sum_r y_r (delta_r + rows_r . c). Float, report-only."""
+    import numpy as np
+
+    y = np.asarray([float(v) for v in y], float)
+    c = np.asarray([float(v) for v in c], float)
+    return float(y @ (np.asarray(deltas, float) + np.asarray(rows, float) @ c))
+
+
+def witness_sensitivity(y, c, base, probe):
+    """d_l = L(y, c; probe keys) - L(y, c; base keys), each a (rows, deltas) pair from the
+    certificate's own cone build (`capacity_certificate.cone_system`): a column-generation reduced
+    cost that sees both the G-column change and the delta change. Labelled heuristic, chosen, not
+    derived; SHAM tests it; the judged lift (robust re-certificate) still decides."""
+    return witness_lagrangian(y, c, *probe) - witness_lagrangian(y, c, *base)
+
+
+def licence_multipliers(kind, read, n_rows):
+    """(y over the margin rows, c) from the licensing read for `kind` (11.3): band multipliers and the
+    band primal for IN_BAND / AT_RESOLUTION, cone multipliers and the step-1 primal for IN_CONE.
+    Refused by name when the read does not hold them (fail closed)."""
+    src = y_source(kind)
+    if src == "band" and "farkas_band" in read and "band_c" in read:
+        return list(read["farkas_band"][:n_rows]), list(read["band_c"])
+    if src == "cone" and "farkas" in read and "cone_c" in read:
+        return list(read["farkas"][:n_rows]), list(read["cone_c"])
+    raise ValueError(f"COLUMN_Y_UNAVAILABLE: the licensing read holds no {src} multipliers")
+
+
+def witness_column(actor, unit, kind, episodes, labels, *, L=COLUMN_L, f0=COLUMN_F0):
+    """THE src column producer (part 2 sec 4 + 11, layer 2): on the owner actor with `unit` driving
+    (zero column), for each pool line the owner reader keys on (its first n_in lines), add the probe
+    column f0 * e_l, rebuild the posed keys and the cone system, and take d_l =
+    witness_sensitivity at the licensing read's (y, c); column = column_from_sensitivity(d).
+    `episodes` are posed_keys episodes, `labels` each episode's answer. The actor is restored
+    exactly (snapshot / rollback). Returns (column, d, seconds)."""
+    import time
+
+    from snn_data_lake.growth import capacity_certificate as cc
+
+    t0 = time.monotonic()
+    learner = actor.reader.learner
+    ys = [learner.responses.index(y) for y in labels]
+    signs = cc.cone_signs(
+        actor.reader.arm, ys, len(learner.neurons), reader_teach=actor.factory.get("reader_teach")
+    )
+
+    def system():
+        keys = actor.posed_keys(episodes)["keys"]
+        return cc.cone_system(learner, keys, ys, signs)
+
+    class _Cold:  # the staged unit has no return rows before admission; the key build reads the
+        # cold (neutered) context, which is {unit_id: []} for every unit, as the held port gives
+        clock = actor.port.clock if actor.port is not None else 0.0
+
+        @staticmethod
+        def context(units, start, *, neutered=False, delivered=()):
+            assert neutered and not delivered
+            return {u.unit_id: [] for u in units}
+
+    snap = actor.snapshot()
+    pop, port = actor.population, actor.port
+    try:
+        actor.port = _Cold()
+        pop.units = tuple(pop.units) + (unit,)
+        pop.feed = [row + [0.0] for row in pop.feed]
+        rows0, deltas0, inputs = system()
+        read = cc.exact_cone_read(**inputs, warm=True)
+        y, c = licence_multipliers(kind, read, len(rows0))
+        d = {}
+        for line in range(learner.n_in):
+            pop.feed[line][-1] = f0
+            rows1, deltas1, _ = system()
+            pop.feed[line][-1] = 0.0
+            d[line] = witness_sensitivity(y, c, (rows0, deltas0), (rows1, deltas1))
+    finally:
+        actor.port = port
+        actor.rollback(snap)
+    return column_from_sensitivity(d, n=len(pop.feed), L=L, f0=f0), d, time.monotonic() - t0
+
+
 def label_probabilities(drives):
     """p = softmax(drives / T) at the registered T = 1 drive unit (D4), via the shared helper."""
     from snn_data_lake.infra._mathutils import softmax
