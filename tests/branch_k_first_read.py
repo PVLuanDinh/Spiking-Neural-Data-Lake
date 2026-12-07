@@ -1,7 +1,7 @@
-"""Gate 10 branch K FIRST READ (report-only, dev, brain seed 0, no seeds; runs only after A+B look at
-build 66669793). The fixture parts ii.xor and ii.twin, bound as the alpha fixture binds them, read by
-diagnose_posed on the posed keys at bind (w0), under RSTDP_D and RSTDP_BRAIN. B's prediction (recorded
-2026-12-07 05:20Z, before the read): ii.xor CAPACITY_IN_CONE, ii.twin SEPARABLE_IN_CONE.
+"""Gate 10 branch K FIRST READ (report-only, dev, brain seed 0, no seeds; runs only after A+B look
+at build 66669793). The fixture parts ii.xor and ii.twin, bound as the alpha fixture binds them, read
+by diagnose_posed on the posed keys at bind (w0), under RSTDP_D and RSTDP_BRAIN. B's prediction
+(recorded 2026-12-07 05:20Z, before the read): ii.xor CAPACITY_IN_CONE, ii.twin SEPARABLE_IN_CONE.
 
 Usage: PYTHONPATH=src:tests python tests/branch_k_first_read.py OUT.json
 """
@@ -9,11 +9,12 @@ Usage: PYTHONPATH=src:tests python tests/branch_k_first_read.py OUT.json
 import json
 import sys
 
+from test_g9_posed_actor import _bind
+
 from snn_data_lake.engine.brain import make_brain
 from snn_data_lake.growth import capacity_certificate as cc
 from snn_data_lake.readout.taught_problems import PROBLEMS
 from snn_data_lake.substrate import home
-from test_g9_posed_actor import _bind
 
 PREDICTION = {"ii.xor": "CAPACITY_IN_CONE", "ii.twin": "SEPARABLE_IN_CONE"}
 
