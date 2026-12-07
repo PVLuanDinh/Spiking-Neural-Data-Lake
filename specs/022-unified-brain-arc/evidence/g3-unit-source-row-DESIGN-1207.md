@@ -352,3 +352,14 @@ Order: reds, then Step 0, then source, SHAM and loop. Lines from the confirmatio
    not depend on sign. "P0-1 per sign" is therefore one input LP, reported under both signs. Sign enters at P0-2
    (outputs), as 13.6 says. The input-weight box for the LP is |w_in| <= W_IN, with W_IN fixed before the read in
    the reds commit, and the LP's margin is reported in units of theta.
+
+### 14.1 Reds commit (build order step 1)
+
+- `tests/test_unit_source_row.py`: 31 cases. 6 pass now as guards: R-ONE-SOURCE, R-SPENT-REPLAY (old-form row
+  pinned at d61aea55), R-CODE-AGREE (chat encode == `ip.ranks` on every taught text of every registered problem,
+  n_in 52), and R-DRIVER-DIFF. The other 25 are strict xfails. They may fail only by a missing name or keyword
+  (AttributeError, ImportError or TypeError), and building the code must turn each one into a pass.
+- W_IN = 2.0 (= 2 theta) is fixed in the reds (build record line 5) before any Step 0 read.
+- Disclosure: R-DRIVER-DIFF pins **d61aea55**, not d9c99be1. Between them the forced driver changed only its
+  `--dev` arm argument (`__main__` block and usage line). The run path is unchanged (`git diff d9c99be1
+  d61aea55 -- tests/alpha_retention_forced.py`).
