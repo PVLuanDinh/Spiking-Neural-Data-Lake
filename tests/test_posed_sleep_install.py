@@ -83,6 +83,12 @@ def _ahead(brain, pid):
 def _plant_diag(monkeypatch, kind, *, weights=None, margin=1.0, threshold=None):
     def fake(learner, *a, **k):
         log = {"margin": margin, "threshold": _d1() if threshold is None else threshold}
+        if kind == "SEPARABLE_IN_CONE":  # a licensing decision, as capacity_certificate reports it
+            log.update(
+                sensitivity_verdict="licenses",
+                sensitivity_reads_run=14,
+                sensitivity_split={"SEPARABLE_IN_CONE": 14},
+            )
         sep = None
         if weights is not None:
             w = weights(learner)
@@ -110,7 +116,9 @@ def test_1_an_unsolved_capped_reader_with_a_separable_certificate_is_installed_a
         assert max(abs(v) for r in row["rows"] for v in r) <= 4.0
         assert row["certificate"]["kind"] == "SEPARABLE_IN_CONE"
         assert row["certificate"]["margin"] >= row["certificate"]["threshold"]
-        assert all(k == "SEPARABLE_IN_CONE" for _, k, _ in row["certificate"]["sensitivity_split"])
+        cert = row["certificate"]  # A 22:10Z: the certificate's own 14 signed reads licensed it
+        assert cert["sensitivity_verdict"] == "licenses" and cert["sensitivity_reads_run"] == 14
+        assert cert["sensitivity_split"] == {"SEPARABLE_IN_CONE": 14}
         right, ahead, n = _ahead(brain, TWIN)
         assert right == ahead == n
         assert a.factory["installed"]["provenance"] == posed_problem.INSTALLED_PROVENANCE
@@ -130,29 +138,54 @@ def test_12_a_capacity_certificate_never_installs_and_goes_to_growth(monkeypatch
         assert brain.posed_port_report()["consolidate"]["consolidate_to_growth"] == {TWIN: 1}
 
 
-def test_2_an_unresolved_certificate_never_installs():
+def test_12_real_ii_xor_reads_capacity_in_band_and_goes_to_growth():
+    """Build fix (disclosed): with PR 58's exact core merged, ii.xor on this fixture reads
+    CAPACITY_IN_BAND (it read UNRESOLVED under the float LP when the reds were written): a real
+    red 12.
+    """
     with _private_brain() as (brain, _):
-        a = _bind_capped(brain, XOR)  # real: ii.xor reads UNRESOLVED on this fixture
+        a = _bind_capped(brain, XOR)
         w, n = _w(a), len(_sources())
-        with pytest.raises(PosedRefused, match="CONSOLIDATE_KIND: UNRESOLVED"):
+        with pytest.raises(PosedRefused, match="CONSOLIDATE_CAPACITY_TO_GROWTH: CAPACITY_IN_BAND"):
             brain.consolidate_posed(XOR, night=1)
         _unchanged(brain, XOR, w, n)
 
 
-def test_2_a_perturbation_split_never_installs(monkeypatch):
+def test_2_an_unresolved_certificate_never_installs(monkeypatch):
     with _private_brain() as (brain, _):
         a = _bind_capped(brain)
         w, n = _w(a), len(_sources())
-        real = posed_problem.cone_sensitivity
-
-        def split(*args, **kw):
-            rows = real(*args, **kw)
-            return [rows[0], (rows[1][0], "CAPACITY_IN_BAND", rows[1][2]), *rows[2:]]
-
-        monkeypatch.setattr(posed_problem, "cone_sensitivity", split)
-        with pytest.raises(PosedRefused, match="CONSOLIDATE_SPLIT"):
+        _plant_diag(monkeypatch, "UNRESOLVED")
+        with pytest.raises(PosedRefused, match="CONSOLIDATE_KIND: UNRESOLVED"):
             brain.consolidate_posed(TWIN, night=1)
         _unchanged(brain, TWIN, w, n)
+
+
+def test_a_licensed_by_the_six_psp_ulp_reads_but_refused_by_the_fourteen_never_installs(
+    monkeypatch,
+):
+    """A 22:10Z: the 14 signed reads decide, through capacity_certificate's own decision. Here only
+    the T+ read at 1e-9 relative crosses sides; every PSP ulp read (the six of 387ed85c) stays
+    SEPARABLE_IN_CONE. The decision is UNRESOLVED-SENSITIVE, so nothing installs."""
+    with _private_brain() as (brain, _):
+        a = _bind_capped(brain)
+        w, n = _w(a), len(_sources())
+        real, seen = cc.cone_core, []
+
+        def flip(**kw):
+            r = real(**kw)
+            if kw.get("t_shift") is not None:
+                seen.append((kw["t_shift"], r["kind"]))
+                if kw["t_shift"] == (1, "rel1e-9"):
+                    return {**r, "kind": "CAPACITY_IN_BAND"}
+            return r
+
+        monkeypatch.setattr(cc, "cone_core", flip)
+        with pytest.raises(PosedRefused, match="CONSOLIDATE_SENSITIVE"):
+            brain.consolidate_posed(TWIN, night=1)
+        _unchanged(brain, TWIN, w, n)
+        psp_ulp = [k for (ts, k) in seen if ts == (0, "ulp")]  # base + psp+/- at one ulp
+        assert psp_ulp and set(psp_ulp) == {"SEPARABLE_IN_CONE"}
 
 
 def test_2_a_margin_below_t_never_installs(monkeypatch):
@@ -286,6 +319,24 @@ def test_4_a_planted_composite_probe_change_refuses(monkeypatch):
         _unchanged(brain, TWIN, w, n)
 
 
+def test_b_the_guards_never_write_the_live_actor(monkeypatch):
+    """B 22:11Z MEDIUM: the guards are judged on a staged copy; every read the guards make sees the
+    live reader at its pre-install weights, until the row is written."""
+    with _private_brain() as (brain, _):
+        a = _bind_capped(brain)
+        w = _w(a)
+        real, live = type(brain).held_output_record, []
+
+        def spy(self, pid, actors=None):
+            live.append(_w(self._g9_actors[TWIN]))
+            return real(self, pid, actors)
+
+        monkeypatch.setattr(type(brain), "held_output_record", spy)
+        row = brain.consolidate_posed(TWIN, night=1)
+        assert live and all(x == w for x in live)
+        assert _w(brain._g9_actors[TWIN]) == row["rows"] != w
+
+
 # ---- 5 + F1. journal, replay never re-solves, crash safety ----------------------------------
 def _restart(brain):
     from snn_data_lake.engine.brain import make_brain
@@ -403,13 +454,31 @@ def test_7_over_budget_stays_unsolved_and_is_counted():
     with _private_brain() as (brain, _):
         _bind_capped(brain, XOR, first=20)
         a = _bind_capped(brain)
-        with pytest.raises(PosedRefused, match="CONSOLIDATE_KIND"):
+        with pytest.raises(PosedRefused, match="CONSOLIDATE_CAPACITY_TO_GROWTH"):
             brain.consolidate_posed(XOR, night=1)  # the night's one certificate is spent
         w, n = _w(a), len(_sources())
         assert brain.consolidate_posed(TWIN, night=1) is None
         _unchanged(brain, TWIN, w, n)
         assert brain.posed_port_report()["consolidate"]["consolidate_over_budget"] == {TWIN: 1}
         assert brain.consolidate_posed(TWIN, night=2)["op"] == "consolidate"
+
+
+def test_7_the_nights_budget_survives_a_restart():
+    """B 22:11Z LOW: the budget counts the night's journaled installs; a restart keeps it."""
+    with _private_brain() as (brain, _):
+        _bind_capped(brain, XOR, first=20)
+        _bind_capped(brain)
+        assert brain._flush_interaction_learner()
+        brain.consolidate_posed(TWIN, night=1)
+        again = _restart(brain)
+        try:
+            assert again._g9_actors[TWIN].factory["installed"]["night"] == 1
+            assert again.consolidate_posed(XOR, night=1) is None  # spent by the journaled install
+            assert again.posed_port_report()["consolidate"]["consolidate_over_budget"] == {XOR: 1}
+        finally:
+            again.close()
+            del again
+            gc.collect()
 
 
 # ---- 8 + F2 (A's form). label: SOLVED-INSTALLED apart from SOLVED-LEARNED -------------------

@@ -6707,6 +6707,7 @@ class Brain:
         installed held read right and ahead by D1 over all labels), then rolled back; a pass
         journals the `consolidate` row through the one door, and its effect writes the rows. Returns
         the row; None over the night's budget (counted); refusals raise by name, nothing written."""
+        from snn_data_lake.growth import capacity_certificate as cc
         from snn_data_lake.readout import posed_problem as pp
         from snn_data_lake.readout.posed_problem import _need, reader_d1
         from snn_data_lake.readout.taught_problems import PROBLEMS
@@ -6721,7 +6722,13 @@ class Brain:
         actor = self._g9_actors[problem_id]
         actor.consolidate_check()
         counts = self._g9_consolidate_counts()
-        spent = counts["consolidate_nights"].get(night, 0)
+        # B 22:11Z LOW: installs already journaled for this night (their rows set factory["installed"]
+        # on replay, so this survives a restart), or this session's attempts, whichever is larger
+        installed = sum(
+            (a.factory.get("installed") or {}).get("night") == night
+            for a in self._g9_actors.values()
+        )
+        spent = max(counts["consolidate_nights"].get(night, 0), installed)
         if spent >= pp.CONSOLIDATE_PER_NIGHT:  # sec 2 cond 5: stays unsolved, counted
             over = counts["consolidate_over_budget"]
             over[problem_id] = over.get(problem_id, 0) + 1
@@ -6735,14 +6742,19 @@ class Brain:
             grow = counts["consolidate_to_growth"]
             grow[problem_id] = grow.get(problem_id, 0) + 1
             _need(False, f"CONSOLIDATE_CAPACITY_TO_GROWTH: {diag.kind}; the reader goes to growth")
+        _need(
+            record.get("why") != cc.UNRESOLVED_SENSITIVE,
+            "CONSOLIDATE_SENSITIVE: a signed perturbed read crossed sides (UNRESOLVED-SENSITIVE)",
+        )
         _need(diag.kind == "SEPARABLE_IN_CONE", f"CONSOLIDATE_KIND: {diag.kind} never installs")
         threshold = record["threshold"]
         _need(
-            all(
-                k == "SEPARABLE_IN_CONE" and m >= threshold
-                for _, k, m in record["sensitivity_split"]
-            ),
-            "CONSOLIDATE_SPLIT: a 1-ulp read is not SEPARABLE_IN_CONE at margin >= T",
+            record.get("sensitivity_verdict") == "licenses"
+            and record.get("sensitivity_reads_run")
+            == len(cc.SENS_DIRECTIONS) * len(cc.SENS_MAGNITUDES)
+            and record.get("sensitivity_split")
+            == {"SEPARABLE_IN_CONE": record["sensitivity_reads_run"]},
+            "CONSOLIDATE_SPLIT: the certificate's own 14 signed reads did not all license",
         )
         _need(record["margin"] >= threshold, "CONSOLIDATE_MARGIN: margin below T")
         rows = [[float(v) for v in row] for row in diag.separator.weights]
@@ -6766,15 +6778,15 @@ class Brain:
             "digest": pp.reader_weights_digest(learner.neurons),
             "replay_position": actor.last_event_id,
         }
-        snap = actor.snapshot()
-        try:  # staged on the live actor, rolled back whatever happens
-            for n, row in zip(learner.neurons, rows, strict=True):
-                n.w = list(row)
-            probes_after = {q: self._g9_composite_probe(q, {}) for q in composites}
-            others_after = {p: self.held_output_record(p)["digest"] for p in others}
-            items = self.held_output_record(problem_id)["items"]
-        finally:
-            actor.rollback(snap)
+        # B 22:11Z MEDIUM: the guards are judged on a STAGED copy (the actors' own codecs, the trial
+        # fork's copy), never on the live actor, so no read, chat sync or teach can see staged weights
+        copies, _ = self._g9_copy_slice(self._g9_slice_pids(problem_id))
+        for n, row in zip(copies[problem_id].reader.learner.neurons, rows, strict=True):
+            n.w = list(row)
+        staged = {**self._g9_actors, **copies}
+        probes_after = {q: self._g9_composite_probe(q, copies) for q in composites}
+        others_after = {p: self.held_output_record(p, staged)["digest"] for p in others}
+        items = self.held_output_record(problem_id, staged)["items"]
         _need(probes_after == probes, "CONSOLIDATE_GUARD_PROBE: a composite probe moved")
         _need(others_after == others, "CONSOLIDATE_GUARD_OTHERS: another actor's held_out moved")
         names = list(actor.reader.labels)

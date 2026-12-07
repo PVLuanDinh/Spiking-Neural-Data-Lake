@@ -1382,7 +1382,7 @@ TEACH_KEY_COLD = "cold_v1"
 COLD_TEACH_V = 2
 #: POSED SLEEP INSTALL (DESIGN posed-sleep-install-DESIGN-1207.md r0 + B sec 9 + A sec 10; Luan's
 #: yes to the build 2026-12-07 21:46Z): at sleep, an unsolved reader at its teach cap whose fresh
-#: certificate is exactly SEPARABLE_IN_CONE (every 1-ulp read too), margin >= T, in band, gets the
+#: certificate is exactly SEPARABLE_IN_CONE (its 14 signed perturbed reads too), margin >= T, in band, gets the
 #: certificate's separator INSTALLED, never learned; dormant (CONSOLIDATE_LIVE)
 CONSOLIDATE_OPS = ("consolidate",)
 CONSOLIDATE_V = "certificate_install_v1"
@@ -1445,43 +1445,10 @@ def reader_weights_digest(neurons):
     return hashlib.sha256(blob.encode()).hexdigest()
 
 
-def cone_sensitivity(learner, keys, ys, arm, reader_teach):
-    """Sleep install condition 3: branch K's float cone question re-decided with every PSP entry one
-    ulp up, one ulp down, and four seeded random +-1 ulp patterns (the a36b0c58 nudges). Rows of
-    [name, kind, margin]."""
-    import random
-
-    import numpy as np
-
-    from snn_data_lake.growth import capacity_certificate as cc
-
-    n_lab = len(learner.neurons)
-    codes = [list(k) for k in keys]
-    psp = np.array([[learner._psp(learner.t_post - t) for t in c] for c in codes])
-    kw = {
-        "w0": np.array([list(n.w) for n in learner.neurons]),
-        "e_rows": [cc._eligibility_rows(learner, k, codes) for k in range(n_lab)],
-        "ys": list(ys),
-        "signs": cc.cone_signs(arm, list(ys), n_lab, None, reader_teach),
-        "lr": max(float(n.lr) for n in learner.neurons),
-        "w_max": canonical_out_w_max(n_lab, learner.seed),
-    }
-    nudged = [("all_up", np.nextafter(psp, np.inf)), ("all_down", np.nextafter(psp, -np.inf))]
-    for s in range(4):
-        rng = random.Random(s)
-        sign = np.array([[rng.choice((-1, 1)) for _ in row] for row in psp])
-        nudged.append((f"random_{s}", np.nextafter(psp, sign * np.inf)))
-    out = []
-    for name, p in nudged:
-        r = cc.cone_core(psp=p, **kw)
-        out.append([name, r["kind"], float(r.get("margin", 0.0))])
-    return out
-
-
 def consolidate_certificate(actor, episodes, labels):
     """Sleep install: a FRESH branch K certificate on the actor's current state (its own posed keys,
-    digests, arm and rule; every label neuron taught) and, when it is SEPARABLE_IN_CONE, the 1-ulp
-    reads. Returns (diagnosis, record); the record is what the consolidate row carries."""
+    digests, arm and rule; every label neuron taught), decided with its own signed sensitivity rule.
+    Returns (diagnosis, record); the record is what the consolidate row carries."""
     from snn_data_lake.growth import capacity_certificate as cc
 
     learner = actor.reader.learner
@@ -1505,12 +1472,22 @@ def consolidate_certificate(actor, episodes, labels):
         "w_max": canonical_out_w_max(len(learner.neurons), learner.seed),
         "digests": dict(r["digests"]),
         "at_resolution": "merged" if d.kind == "CAPACITY_AT_RESOLUTION" else "not merged",
+        # A 22:10Z fold: the licence is capacity_certificate's OWN decision (PR 58 exact core: base
+        # read + the 14 signed perturbations, weakest kind, any side-crossing UNRESOLVED-SENSITIVE),
+        # so one rule decides both growth and install; recorded as that decision reported it
+        **{
+            k: copy.deepcopy(log[k])
+            for k in (
+                "why",
+                "base_kind",
+                "sensitivity_verdict",
+                "sensitivity_split",
+                "sensitivity_reads_run",
+                "exact_seconds",
+            )
+            if k in log
+        },
     }
-    if d.kind == "SEPARABLE_IN_CONE":
-        ys = [learner.responses.index(lab) for lab in labels]
-        record["sensitivity_split"] = cone_sensitivity(
-            learner, r["keys"], ys, actor.reader.arm, actor.factory.get("reader_teach")
-        )
     return d, record
 
 
