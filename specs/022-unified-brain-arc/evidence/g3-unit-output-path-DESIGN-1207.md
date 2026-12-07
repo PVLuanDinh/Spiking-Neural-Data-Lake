@@ -1,4 +1,4 @@
-# G3 unit-source row, part 2: the OUTPUT PATH of a grown unit + the judged FIXTURE (DESIGN r0, 2026-12-07, TEXT ONLY)
+# G3 unit-source row, part 2: the OUTPUT PATH of a grown unit + the judged FIXTURE (DESIGN r1, 2026-12-07, TEXT ONLY)
 
 **Status:** draft r0 for A+B via the coordinator. Nothing built or run, no seed claimed. Branch
 `claude/project-thread-9fzoz5` (PR 58). Follows the Step 0 STOP (unit-source-step0/README.md, 912c0ea2) and A+B's
@@ -137,3 +137,74 @@ Not composition (that needs S2's scope grant), not the live brain (first live us
   silence path differs?
 - Q6: the engine-level gap (section 1). Does this row's column rule become THE src producer once confirmed, with
   the live use going to Luan?
+
+## 11. r1: A+B union of 2026-12-07 09:24Z on r0 ffce994a (CONFIRM for r1). Where this section differs from sections 1-10, it governs.
+
+### 11.1 Output path = a2 OWNER-SCOPED (both reviewers), with conditions
+
+1. **Scope lives on the journal.** The birth row records `scope: [owner]`. Each later grant is its own journaled
+   row behind a one-way door. Replay rebuilds every unit's scope exactly from birth + grant rows (red
+   R-SCOPE-REPLAY). Nothing in a carrier can widen a scope.
+2. **Non-owner tripwires stay.** The door's step 2 (silence) and step 3 (held items + held_out.v1) still run for
+   every solved non-owner and must pass. They stay in code and are never deleted (R-SCOPE-TRIPWIRE).
+3. **Grants (S2's design, not this row's).** A grant goes only to an UNSOLVED reader, judged by that reader's own
+   certificate, and re-runs silence for that reader only. A solved reader's scope is frozen (R-SCOPE-FROZEN).
+   This row builds no grant op. It only reserves the row kind and the refusal.
+4. **Earlier results keep their a1 labels.** Dated amendments to R-ALL-DRIVE (2d-i) and F5 (shared feed) go into
+   multi-problem-port-design-1205.md / its build record, naming the commit where a2 takes effect. Every earlier
+   shared-population result is quoted with "a1 (shared feed), before <commit>".
+5. **The cost, plainly:** under a2 a grown unit gives **no backward transfer to solved problems** (they can never
+   read it). **Composition waits on S2's grant op**: until then a unit helps only the problem that grew it.
+
+### 11.2 Fixture check 3 under the rule growth will use (MEDIUM, B)
+
+"The bare reader fails at 200 epochs" is judged under the posed answer rule that growth will use: label_margin_v1
+(PR 57) if it is landed on this branch at pick time, else RSTDP_D, and **never RSTDP_BRAIN**. At d61aea55 PR 57 is
+not landed (`git grep label_margin_v1` in src: no hit), so the rule today is RSTDP_D. The pick record names the
+rule and the commit.
+
+### 11.3 Q2: the column target (answered)
+
+- `y . A(keys)` is the **target choice only**, labelled "column by witness sensitivity (heuristic); L=8, f0=0.5
+  chosen, not derived". The judged lift stays part 1's 13.1.
+- y is taken **from the verdict that licensed the draw**: the bounded band multipliers when the licence is
+  CAPACITY_IN_BAND (or CAPACITY_AT_RESOLUTION), the cone multipliers only when the licence is CAPACITY_IN_CONE.
+  Never the knife-edge cone vertex alone.
+- SHAM's random lines (section 4 pin 3) are the test of the heuristic.
+
+### 11.4 Q3: birth-row field (answered)
+
+`feed_column` + `feed_rule` are birth-row fields behind a one-way door. A build without the field refuses a lake
+holding it (R-COLUMN-OLD-BUILD). Only if G7 cannot take the field: a separate immutable column row, written
+FIRST in the same transaction, and replay refuses a birth whose column row is missing (R-COLUMN-ROW-MISSING).
+Which branch applies is settled from G7's code at build time and recorded.
+
+### 11.5 Q4: silent seed unit (answered)
+
+The silent seed unit (w_in 0, column 0) is named in every result row. It is excluded from admitted counts, from
+k\* and from over-growth (R-SEED-UNIT extended).
+
+### 11.6 Q5: candidate list stands
+
+c1d's silence is reported as "trivially held under a2" (it never reads P's units). The tripwire result is shown
+beside it.
+
+### 11.7 Q6: THE src producer (answered)
+
+Once built and confirmed, this column rule is the only src producer of a grown unit's feed column.
+`bind_engine`'s caller-supplied `projections` become test-only (red: a non-test caller passing projections is
+refused). **Existing live grown units have zero columns. No migration happens without Luan.** That goes on the
+first-restart ask, beside the legacy migration.
+
+### 11.8 Reds added in r1
+
+12. R-SCOPE-REPLAY (11.1.1). 13. R-GRANT-RESERVED: a grant row kind exists and every grant is refused until S2
+builds it; a grant to a solved reader is refused by name. 14. R-COLUMN-OLD-BUILD / R-COLUMN-ROW-MISSING
+(11.4, whichever branch applies). 15. R-PROJECTIONS-TEST-ONLY (11.7). 16. R-Y-FROM-LICENCE: the column's y is the
+licensing verdict's multipliers (band when IN_BAND). 17. R-FIXTURE-RULE-ARM: pick check 3 refuses RSTDP_BRAIN and
+records its rule.
+
+### 11.9 Build order after r1 is confirmed
+
+Reds (sections 8 + 11.8), then Step 0' (section 7, a2 only; a1 is reported beside only where cheap), STOP to A+B.
+Then the src build.
