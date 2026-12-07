@@ -208,3 +208,14 @@ records its rule.
 
 Reds (sections 8 + 11.8), then Step 0' (section 7, a2 only; a1 is reported beside only where cheap), STOP to A+B.
 Then the src build.
+
+## 12. Build record (r1 CONFIRMED FOR BUILD by A+B, 2026-12-07 09:25Z, at e962a18c)
+
+Order: reds, then Step 0' (a STOP: results go to the coordinator for A+B), then src.
+- (B) If label_margin_v1 (PR 57) lands before any growth run on the picked P, check 3 is re-run on that P under
+  label_margin_v1. If P then solves on the bare reader, the pick is void and is redone by the same rule on the
+  same list, and the redo is recorded.
+- Live migration of zero-column units is on Luan's first-restart ask (coordinator, 09:25Z).
+- (builder) The pick's checks 1 and 3 read P bound ALONE on dev brain seed 0 (fixture `_bind`, arm RSTDP_D, the
+  silent seed unit as its only unit). Checks 2 and 4 read against the solved set's held texts. Every candidate's
+  four checks are recorded, not only the first pass. The rows are crash-safe (one JSON line per candidate).

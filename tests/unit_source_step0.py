@@ -15,8 +15,8 @@ own `grown_code.latency` on every text (the float truth); a silent text whose ra
 to the target's is CODE-LIMITED by identity (exact, no LP needed). Input weights carry no Dale sign
 (the sign is the output's), so P0-1 is sign-free (build record line 5).
 
-Usage: PYTHONPATH=src:tests python tests/unit_source_step0.py OUT.jsonl   (resumes: finished keys
-skipped)
+Usage: PYTHONPATH=src:tests python tests/unit_source_step0.py [--pick] OUT.jsonl   (resumes:
+finished keys skipped)
 """
 
 import json
@@ -175,5 +175,133 @@ def main(out):
         print(pid, [(r["item"], r["kind"], round(r["m"], 4) if r.get("m") else None) for r in rows])
 
 
+# ---- Step 0' (part 2, output path r1 sec 6/7/12): the judged-fixture pick ------------------------
+#: sec 6, in this order (registered on PR 23 at d61aea55; cap4r ids only if merged before the pick)
+CANDIDATES = ("i.S1C0", "i.S1C1", "aii", "U", "U_S", "ac1d", "i.S0C1", "i.S0C0")
+#: sec 11.2: the answer rule check 3 is judged under (label_margin_v1 not in src at d61aea55)
+CHECK3_ARM = "RSTDP_D"
+CHECK3_EPOCHS = 200
+CAPACITY_KINDS = ("CAPACITY_IN_CONE", "CAPACITY_IN_BAND", "CAPACITY_AT_RESOLUTION", "CAPACITY")
+
+
+def check3_arm(arm):
+    """Check 3's rule: label_margin_v1 if landed, else RSTDP_D; never RSTDP_BRAIN (B, 09:24Z)."""
+    if arm not in ("RSTDP_D", "label_margin_v1"):
+        raise ValueError(f"check 3 is never judged under {arm!r} (RSTDP_BRAIN refused)")
+    return arm
+
+
+def pick_fixture(candidates, checks):
+    """The first candidate, in list order, whose four checks all hold; None if none does."""
+    for pid in candidates:
+        c = checks.get(pid)
+        if c is not None and all(c.get(k) is True for k in ("c1", "c2", "c3", "c4")):
+            return pid
+    return None
+
+
+def _seed_unit(out_n):
+    """The silent seed unit (sec 5 / 11.5): w_in 0, so it never crosses; named in every row."""
+    from snn_data_lake.growth.grown_code import GrownUnit
+
+    return GrownUnit(100, (0.0,) * 52, THETA, WINDOW, -1, (0.0,) * out_n)
+
+
+def candidate_checks(pid, seed=0):
+    """Checks 1-4 for one candidate (P bound alone on dev brain seed 0 for 1 and 3; 2 and 4 against
+    the solved set's held texts). Every check is computed and recorded."""
+    from test_g9_posed_actor import _bind
+
+    from snn_data_lake.engine.brain import make_brain
+    from snn_data_lake.growth import capacity_certificate as cc
+    from snn_data_lake.growth.growth_loop import held_items
+    from snn_data_lake.readout import inseparable_problem as ip
+    from snn_data_lake.readout.taught_problems import PROBLEMS
+    from snn_data_lake.substrate import home
+
+    arm = check3_arm(CHECK3_ARM)
+    row = {"problem": pid, "arm": arm, "seed_unit": "ungated seed unit (silent)", "brain_seed": 0}
+    own = []
+    for ep in episode_texts(pid, seed):
+        for text, _r, _l in ep:
+            if text not in own:
+                own.append(text)
+    held = negative_texts("forced", seed, exclude=(pid,))
+    codes = {tuple(ip.ranks(t)): t for t in held}
+    clash = sorted({t for t in own if t in held} | {t for t in own if tuple(ip.ranks(t)) in codes})
+    row["c2"] = not clash
+    row["c2_clash"] = clash
+    p01 = p0_1_items(pid, seed=seed) if pid not in SOLVED_FORCED else []
+    row["c4"] = bool(p01) and all(r["kind"] == "EXISTS" for r in p01)
+    row["c4_items"] = [(r["item"], r["kind"], r.get("m")) for r in p01]
+    with home.throwaway_home():
+        home.require_isolated_home()
+        b = make_brain(seed=0, persist=True)
+        unit = _seed_unit(len(ip._probe().responses))
+        _bind(b, problem_id=pid, origin="constructed", arm=arm, population=(unit,))
+        a = b._g9_actors[pid]
+        (epoch,) = PROBLEMS[pid].teach_epochs(seed, 1)
+        eps = list(epoch)
+        r = a.posed_keys([[(t.text, t.role, None) for t in ep] for ep in eps])
+        d = cc.diagnose_posed(
+            a.reader.learner,
+            r["keys"],
+            r["turns"],
+            tuple(ep[-1].label for ep in eps),
+            units=tuple(a.units),
+            digests=r["digests"],
+            arm=a.reader.arm,
+            teach_mask=[True] * len(a.reader.learner.neurons),
+        )
+        row["c1"] = d.kind in CAPACITY_KINDS
+        row["c1_kind"] = d.kind
+        row["c1_why"] = (d.log or {}).get("why")
+        masks = {
+            "neuron_mask": [True] * len(a.reader.learner.neurons),
+            "return_mask": [True] * len(a.port.rows),
+            "return_neutered": False,
+        }
+        solved_at = None
+        for e in range(1, CHECK3_EPOCHS + 1):
+            for ep in eps:
+                b.learn_part_d_episode(pid, tuple(ep), **masks)
+            if solved_at is None and all(held_items(b, PROBLEMS[pid], seed)):
+                solved_at = e
+        final = list(held_items(b, PROBLEMS[pid], seed))
+        row["c3"] = not all(final)
+        row["c3_held_final"] = final
+        row["c3_first_all_right_epoch"] = solved_at
+    return row
+
+
+def pick_main(out):
+    """Step 0' step 1: every candidate's four checks (crash-safe, one line each), then the pick."""
+    done = {}
+    if os.path.exists(out):
+        with open(out) as f:
+            for line in f:
+                if line.strip():
+                    r = json.loads(line)
+                    if "problem" in r:
+                        done[r["problem"]] = r
+    for pid in CANDIDATES:
+        if pid in done:
+            continue
+        r = candidate_checks(pid)
+        done[pid] = r
+        with open(out, "a") as f:
+            f.write(json.dumps(r, sort_keys=True, default=repr) + "\n")
+        print(pid, {k: r[k] for k in ("c1", "c1_kind", "c2", "c3", "c4")})
+    pick = pick_fixture(CANDIDATES, done)
+    with open(out, "a") as f:
+        f.write(
+            json.dumps({"pick": pick, "rule": "first in CANDIDATES with c1-c4 all true"}) + "\n"
+        )
+    print("PICK", pick)
+
+
 if __name__ == "__main__":
-    main(sys.argv[1])
+    if sys.argv[1] == "--pick":
+        pick_main(sys.argv[2])
+    else:
+        main(sys.argv[1])
