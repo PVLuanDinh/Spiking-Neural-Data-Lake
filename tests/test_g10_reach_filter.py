@@ -585,3 +585,48 @@ def test_an_older_build_refuses_the_loss_mark_never_skips_it(monkeypatch):
             prior.posed_source(mark[0])
         with pytest.raises(PosedRefused, match="written by its FAULT only"):
             brain._g9_apply_source(mark[0])
+
+
+# ---- A 22:45Z: no filter on a scoped (a2) population until R-B covers one ----------------------
+
+
+def test_enable_refuses_while_any_scoped_unit_exists(monkeypatch):
+    """A 22:45Z fold (B the same). R-B has no scoped-population variant yet, so
+    `enable_reach_filter` refuses by name while the population holds any a2 (scoped) unit; the
+    refusal drops once R-B scoped passes (owed)."""
+    from test_unit_source_scoped_admit import COL, _scoped_value
+
+    with _port_brain() as (brain, _):
+        _two(brain)
+        with monkeypatch.context() as m:  # the held plant ends before enable (R-PIN reads sources)
+            _live_true(m)
+            value, ticket = _scoped_value(brain, "ii.twin", _unit(12, loud=True), COL)
+            brain._g9_apply_source(value, ticket=ticket)
+        assert brain._g9_population.scopes == {12: ("ii.twin",)}
+        why = brain.enable_reach_filter()
+        assert why.startswith("REACH_FILTER_SCOPED") and "[12]" in why
+        assert brain.reach_filter_report()["on"] is False
+
+
+def test_a_filter_on_before_the_first_scoped_admit_skips_nothing_from_then_on(monkeypatch):
+    """A 22:45Z fold, the other door: a filter enabled on an unscoped population skips nothing for
+    a scoped admit (every solved actor is read; counted), nor for any admit after it while the
+    population holds a scoped unit."""
+    from test_unit_source_scoped_admit import COL, _scoped_value
+
+    with _port_brain() as (brain, _):
+        _two(brain)
+        _on(brain)
+        value, ticket = _scoped_value(brain, "ii.twin", _unit(12), COL)
+        assert _skips(brain, value) == []
+        counts = brain.__dict__["_g9_shared_admit_counts"]
+        assert counts["reach_scoped_read_all_session_only"] == 1
+        with monkeypatch.context() as m:
+            _live_true(m)
+            brain._g9_apply_source(value, ticket=ticket)
+        assert brain._g9_population.scopes == {12: ("ii.twin",)}
+        quiet, _ = _value_and_ticket(brain, "ii.twin", _unit(13))
+        quiet["birth_rows"] = [r for r in quiet["birth_rows"] if r["unit_id"] in (10, 11, 12, 13)]
+        assert not any("scope" in r for r in quiet["birth_rows"] if r["unit_id"] == 13)
+        assert _skips(brain, quiet) == []  # an unscoped admit onto a scoped population
+        assert counts["reach_scoped_read_all_session_only"] == 3  # the direct call, the apply, this
