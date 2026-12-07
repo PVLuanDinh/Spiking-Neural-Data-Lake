@@ -162,6 +162,7 @@ def hook(brain, seed):
                     brain._g9_actors[R.P].reader.learner.__dict__.pop("_g9_key_capture", None)
             if BUILT:
                 a = brain._g9_actors[R.P]
+                cap = [c for c in cap if c["pass"] is not None]  # teach passes (not reads)
                 passes = [c["pass"] for c in cap]
                 assert passes and passes == ["warm", "cold"] * (len(passes) // 2), passes[:6]
                 for c in cap:

@@ -1,11 +1,12 @@
 """POSED COLD TEACH sec 5 re-test, the L1 (ii.twin) and L3 (composite AND) half (design
-posed-cold-teach-DESIGN-1207.md sec 12.1 bar 2; A+B GO 19:50Z). Dev, report-only, on SPENT stage A
-dev seeds 50182-50189, compared with stage B's signed numbers (L1 SOLVED-HELD by 360 16/16, L3 16/16).
+posed-cold-teach-DESIGN-1207.md sec 12.1 bar 2; A+B GO 19:50Z). Dev, report-only, on SPENT
+stage A dev seeds 50182-50189, compared with stage B's signed numbers (L1 SOLVED-HELD by 360
+16/16, L3 16/16).
 
-Stage B's driver (band on every marked bind, registered teach cap, L1 judged at 360 with its freeze
-tail) and ONE change: every bind that carries a gated reader_teach also carries teach_key cold_v1, so
-every teach of it is a cold teach (teach_v 2, stamped by learn_part_d_episode). The L1 tail adds the
-KEY_MISMATCH count (posed_keys vs read_held on the held episodes; 0 = they agree).
+Stage B's driver (band on every marked bind, registered teach cap, L1 judged at 360 with its
+freeze tail) and ONE change: every bind that carries a gated reader_teach also carries teach_key
+cold_v1, so every teach of it is a cold teach (teach_v 2, stamped by learn_part_d_episode). The
+L1 tail adds the KEY_MISMATCH count (posed_keys vs read_held on the held episodes; 0 = agree).
 
 Usage (cloud scratch only): PYTHONPATH=src:tests python tests/posed_cold_teach_retest.py OUT
 """

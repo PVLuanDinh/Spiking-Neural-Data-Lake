@@ -292,3 +292,26 @@ pass alone. 23 cases pass.
   roughly doubles its cost.
 - The `test_stack_on_certificate` form-hash failure predates this build. It goes on the battery-owed list
   (through the coordinator).
+
+## 13. Re-test set-up (before any re-test row is read)
+
+- **TEACH_KEY_MISMATCH narrowed.** A composite bound under `teach_key` may now sit over a part on a
+  reward-path arm (one with no gated `reader_teach`). Such a part cannot carry the key, because of
+  TEACH_KEY_GATED, so it keeps warm teaching; any result labels it. A gated part with another key is
+  still refused (r8). A new red shows a cold composite over reward-path parts binds. This was found
+  because the L3 job's parts are unmarked. The exemption is my edit to my own r0 "join" line, not an A+B
+  ruling. Disclosed.
+- **L1/L3 driver** `tests/posed_cold_teach_retest.py`. It is stage B's driver with ONE change: every
+  gated bind also carries `teach_key: cold_v1`. The L1 tail adds the KEY_MISMATCH count and the actor's
+  key. It runs on spent seeds 50182-50189 and is report-only. A dev smoke of L3 on seed 0 read PATH
+  SHOWN-HELD in 47 s; that is not a result.
+- **dev seed 0 runner** `label-margin-v2-diag/l2_v2dev.py.txt`, mode `builtcold`.
+  - It runs in a scratch merge of PR 58 02f46ea5 into this head.
+  - The reader is fresh, and the marker is set on the bind-time factory. That equals a re-bind with the
+    key (disclosed).
+  - The teach stream is unchanged and taught through the built path. The built warm-pass guard wraps
+    whichever rule body runs (v1, centred, (c)).
+  - It counts cold teach keys that are not a held key, and warm ones.
+  - The first launch stopped on the runner's own pass-order assertion, which counted read rows. Fixed
+    (it now filters teach passes) and relaunched. Nothing was read.
+  - The hook's `posed_keys` passed the Q4 check at dev seed 0's checkpoint, so KEY_MISMATCH = 0 there.
