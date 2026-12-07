@@ -1047,7 +1047,14 @@ def posed_source(value):
                 set(value) == fields | {"population_admit", "trial"}
                 and value["population_admit"] == SHARED_ADMIT
                 and type(trial) is dict
-                and set(trial) == {"judged", "items", "lost", "held_out"}
+                # reach filter r1 Q2: `skipped` (actors the filter did not read) is a one-way door
+                and set(trial) - {"skipped"} == {"judged", "items", "lost", "held_out"}
+                and (
+                    "skipped" not in trial
+                    or type(trial["skipped"]) is list
+                    and all(type(p) is str for p in trial["skipped"])
+                    and not set(trial["skipped"]) & set(trial["judged"])
+                )
                 and type(trial["judged"]) is list
                 and all(type(p) is str for p in trial["judged"])
                 and type(trial["items"]) is int

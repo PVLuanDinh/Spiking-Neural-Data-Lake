@@ -7076,10 +7076,26 @@ class Brain:
         for p in solved:
             if p not in PROBLEMS:
                 raise PosedRefused(f"shared admit: no registered held texts for solved {p}")
-        records = {p: self.held_output_record(p) for p in solved}
+        # reach filter r1: skip only actors the admitted units provably cannot reach (fail closed)
+        reach = self.__dict__.get("_g9_reach")
+        skipped, canary = [], False
+        if reach is not None and reach["off"] is None:
+            try:
+                skipped = list(self._g9_reach_skips(actors, value, solved))
+            except Exception:  # fail closed (R-D): every solved actor is read
+                skipped = []
+                reach["fail_closed"] += 1
+                self._g9_shared_admit_count("reach_fail_closed_session_only")
+            reach["admits"] += 1
+            canary = bool(skipped) and reach["admits"] % REACH_FILTER_K == 0
+            if canary:
+                reach["canary"] += 1
+                self._g9_shared_admit_count("reach_canary_session_only")
+        read = [p for p in solved if canary or p not in skipped]
+        records = {p: self.held_output_record(p) for p in read}
         staged = self._g9_population_admit(actors, value, born)
         items, lost, moved, drive_only = 0, {}, [], []
-        for p in solved:
+        for p in read:
             live, copy_ = actors[p], staged[0][p]
             if "composite" in live.factory:
                 before = self._g9_composite_probe(p, {})
@@ -7100,6 +7116,9 @@ class Brain:
                 moved.append(p)
                 if [a for a, _ in records[p]["items"]] == [a for a, _ in now["items"]]:
                     drive_only.append(p)
+        unsound = sorted(p for p in skipped if canary and (p in lost or p in moved))
+        if unsound:  # MEDIUM 2 (B): refuse, turn off, name the FAULT, read retention at once
+            self._g9_reach_fault(reach, unsound)
         for p in sorted(lost) + moved:
             self._g9_shared_admit_count("admit_shared_refused_retention_session_only", p)
         for p in drive_only:  # B MEDIUM 1: a numeric false refusal is visible as such
@@ -7111,8 +7130,135 @@ class Brain:
                 f"shared admit: held_out moved on {moved} (drive only: {drive_only}; same key "
                 "exact, no tolerance)"
             )
-        trial = {"judged": solved, "items": items, "lost": 0, "held_out": "unchanged"}
+        trial = {"judged": read, "items": items, "lost": 0, "held_out": "unchanged"}
+        if reach is not None:
+            not_read = [p for p in skipped if p not in read]
+            trial["skipped"] = not_read  # r1 Q2: the one-way-door field (filter on only)
+            for p in not_read:
+                self._g9_shared_admit_count("reach_skipped_session_only", p)
+            reach["baseline"].update(records)  # the last full read of each actor read
         return staged, trial
+
+    def enable_reach_filter(self):
+        """Reach filter r1: turn the filter on for this session. Returns None, or the reason it stays
+        off: R-GATE (the restated afferent_bound red is named), the 3.12 assertion, R-PIN (the held-read
+        path's sources match the pin). The baseline for a canary FAULT's retention read is every solved
+        actor's held_out.v1 record now."""
+        from snn_data_lake.readout.taught_problems import PROBLEMS
+
+        why = None
+        if REACH_FILTER_GATE is None:
+            why = "REACH_FILTER_GATE: the restated afferent_bound red is not named"
+        elif not _reach_python_ok():
+            why = "the exact-zero argument needs CPython >= 3.12"
+        else:
+            try:
+                digest = reach_path_digest()
+            except (OSError, TypeError) as exc:
+                digest = f"unreadable: {exc}"
+            if digest != REACH_PATH_PIN:
+                why = f"REACH_PATH_PIN: held-read path {digest[:16]} != pin (re-run R-B and R-C)"
+        if why is not None:
+            self.__dict__["_g9_reach"] = None
+            return why
+        with self._r2_lock:
+            baseline = {
+                p: self.held_output_record(p)
+                for p, a in sorted(self._g9_actors.items())
+                if a.reader.solved is not None and p in PROBLEMS
+            }
+            self.__dict__["_g9_reach"] = {
+                "off": None,
+                "admits": 0,
+                "canary": 0,
+                "unsound": 0,
+                "fail_closed": 0,
+                "baseline": baseline,
+            }
+        return None
+
+    def reach_filter_report(self):
+        """The filter's session line, reported beside every run that used it (r1 Q3)."""
+        reach = self.__dict__.get("_g9_reach")
+        if reach is None:
+            return {"on": False}
+        return {
+            "on": reach["off"] is None,
+            "off": reach["off"],
+            "k": REACH_FILTER_K,
+            **{key: reach[key] for key in ("admits", "canary", "unsound", "fail_closed")},
+        }
+
+    def _g9_reach_texts(self, actors, pid, _seen=()):
+        """`reach(A)` (r1 sec 3): every text A's step-3 reads present to units. A plain actor: its first
+        teach epoch's turn texts; a composite: its own, plus `reach` of every part."""
+        from snn_data_lake.readout.posed_problem import _need
+        from snn_data_lake.readout.taught_problems import PROBLEMS
+
+        _need(pid not in _seen, "reach: a composite part cycle")
+        actor = actors[pid]
+        (epoch,) = PROBLEMS[pid].teach_epochs(actor.factory["seed"], 1)
+        texts = {t.text for ep in epoch for t in ep}
+        for part in (actor.factory.get("composite") or {}).get("parts", ()):
+            texts |= self._g9_reach_texts(actors, part, (*_seen, pid))
+        return texts
+
+    def _g9_reach_skips(self, actors, value, solved):
+        """The solved actors step 3 may skip (r1 sec 3, S1-S3): not the admitting actor, a factory of
+        known keys only, and every admitted unit silent under the warm bound on every text in its
+        `reach`. Anything else is read."""
+        from snn_data_lake.readout import _IXN_INTENTS
+        from snn_data_lake.readout.posed_problem import afferent_bound, units_from_rows
+
+        held = {u.unit_id for u in self._g9_population.units}
+        new = [
+            u
+            for u in units_from_rows(value["units"], len(_IXN_INTENTS))
+            if u.unit_id not in held
+        ]
+        if not new:
+            return []
+        skipped = []
+        for p in solved:
+            actor = actors[p]
+            if p == value["problem_id"] or set(actor.factory) - REACH_KNOWN_KEYS:
+                continue
+            tau = actor.reader.learner.tau
+            bound = afferent_bound(new, value["attachments"], tau)
+            if not _reach_loud(new, self._g9_reach_texts(actors, p), bound, tau):
+                skipped.append(p)
+        return skipped
+
+    def _g9_reach_fault(self, reach, unsound):
+        """MEDIUM 2 (B): a canary mismatch. The filter turns off for the session (K is never
+        adjusted), the FAULT is named, and a full retention read of every solved actor runs at once
+        against its baseline (its last full read, or the enable-time record). Then the admit is
+        refused (nothing appended; the ticket is not consumed)."""
+        import sys
+
+        from snn_data_lake.readout.posed_problem import PosedRefused, compare_held_out
+
+        reach["off"] = f"REACH_FILTER_UNSOUND: {', '.join(unsound)}"
+        reach["unsound"] += 1
+        self._g9_shared_admit_count("reach_unsound_session_only")
+        print(f"FAULT {reach['off']} (filter off for this session)", file=sys.stderr)
+        for p, a in sorted(self._g9_actors.items()):
+            base = reach["baseline"].get(p)
+            if a.reader.solved is None:
+                continue
+            now = self.held_output_record(p)
+            if base is None:
+                print(f"retention read: {p} has no baseline", file=sys.stderr)
+            elif base.get("digest") != now["digest"] or not compare_held_out(base, now, ()):
+                lost = [
+                    i
+                    for i, ((b, _), (n, _)) in enumerate(
+                        zip(base["items"], now["items"], strict=True)
+                    )
+                    if b != n
+                ]
+                print(f"retention loss found: {p} items {lost or 'drives'}", file=sys.stderr)
+        raise PosedRefused(reach["off"])
 
     def _g9_apply_source(self, value, *, ticket=None):
         """Append is BEFORE constructor/pool/reader/producer/return/authority mutation."""
@@ -8911,6 +9057,119 @@ def _overlap(a, b):
     if not ta or not tb:
         return 0.0
     return len(ta & tb) / len(ta | tb)
+
+
+# ==================================================================================================
+# SHARED-ADMIT REACH FILTER (design g10-shared-admit-REACH-FILTER-DESIGN-1207.md r1, A+B confirmed for
+# build 2026-12-07 09:30Z). Step 3 of a shared admit skips a solved actor's staged read only when every
+# admitted unit is silent, under the warm bound, on every text that actor's reads present.
+# ==================================================================================================
+#: R-GATE (r1 Q4): the restated afferent_bound red for a shared population. None = filter stays off
+REACH_FILTER_GATE = (
+    "tests/test_g10_shared_afferent_bound.py::"
+    "test_shared_population_queues_are_per_actor_and_arrivals_stay_one_apart"
+)
+#: canary: every K-th filtered admit also reads the skipped actors (r1 Q3, pre-data; never adjusted)
+REACH_FILTER_K = 16
+#: factory keys whose read path the reduction table (r1 sec 9.1) covers; any other key -> read
+REACH_KNOWN_KEYS = frozenset(
+    {
+        "problem_id",
+        "labels",
+        "seed",
+        "arm",
+        "units",
+        "birth_rows",
+        "w_feed",
+        "t_post_g",
+        "source_signs",
+        "attachments",
+        "out_eligible",
+        "population_origin",
+        "out_band",
+        "composite",
+        "composite_port",
+        "credit",
+        "answer",
+        "m_out",
+        "out_rule",
+        "out_w_max",
+        "reader_teach",
+        "m_r",
+        "trace",  # per-event eligibility: the learning path only (held reads learn nothing)
+    }
+)
+#: R-PIN: sha256 over the sources of every function on the held-read path (r1 sec 9.1 rows 1-11).
+#: Any change keeps the filter off until R-B and R-C are re-run at 256 and 2,048 lines and this pin
+#: is updated in the same commit as their results.
+REACH_PATH_PIN = "b3993c93f5723d811ac25b8e870a49f3b9403e8432e3aeaa1f3d0e976db4cbff"
+
+
+def _reach_path():
+    from snn_data_lake.growth import grown_code as g
+    from snn_data_lake.instruments import g5_readout_cells as c
+    from snn_data_lake.readout import interaction_learning as il
+    from snn_data_lake.readout import posed_problem as pp
+    from snn_data_lake.reservoir import recurrent_pool as rp
+
+    return (
+        g._psp,
+        g._drive,
+        g.latency,
+        g.segment_psp,
+        g.GrownReturnPort.context,
+        pp.PosedActor._turn_features,
+        pp.PosedActor.read_held,
+        pp.PosedActor.held_output,
+        pp.PosedActor._effect,
+        pp.PosedActor._effect_read_teach,
+        pp.grown_drives,
+        pp.OwnedPartDReader.lines,
+        c.pool_features,
+        rp.KernelLsmPool.percept_fed,
+        il.SpikingInteractionLearner.encode,
+        il.SpikingInteractionLearner._drive,
+        il.SpikingInteractionLearner.respond,
+        Brain._g9_held,
+        Brain.held_output_record,
+        Brain._g9_composite_probe,
+    )
+
+
+def reach_path_digest():
+    """R-PIN's digest: sha256 over (qualified name, source) of every function on the held-read path,
+    resolved at call time (so a replaced function is seen)."""
+    import inspect
+
+    blob = []
+    for f in _reach_path():
+        f = getattr(f, "__func__", f)
+        blob.append(f"{getattr(f, '__module__', '?')}.{f.__qualname__}\n{inspect.getsource(f)}")
+    return hashlib.sha256("\n".join(blob).encode()).hexdigest()
+
+
+def _reach_python_ok():
+    """r1 sec 9.1: the exact-zero argument (Neumaier-compensated float sum) holds on CPython 3.12+."""
+    import sys
+
+    return sys.version_info >= (3, 12)
+
+
+def _reach_loud(units, texts, bound, tau):
+    """True when any of `units` may cross on any of `texts` under the warm bound `bound`
+    (`may_fire_on_taught`'s expression, over a given text set)."""
+    from snn_data_lake.growth.grown_code import _drive
+    from snn_data_lake.readout import inseparable_problem as ip
+
+    for text in sorted(texts):
+        ranks = ip.ranks(text)
+        for u in units:
+            if u.active and any(
+                _drive(u, ranks, tau, t) + bound[u.unit_id] >= u.threshold
+                for t in range(1, u.window + 1)
+            ):
+                return True
+    return False
 
 
 def make_brain(**kwargs):

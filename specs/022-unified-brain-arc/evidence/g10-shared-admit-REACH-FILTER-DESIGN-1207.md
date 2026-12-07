@@ -201,3 +201,36 @@ every held read, and on every read and teach. Later narrowing row: a per-line pa
 or admit, or computed incrementally. It needs a red that holds it BYTE-equal to the full Python sum
 (Neumaier state included) at 256 and 2,048 lines, over every admit, retire and bind in the shared-admit
 reds. It belongs with the envelope tree, before the first run past 10^3 solved actors.
+
+## 10. Build record (A+B confirmed r1 for build 09:30Z)
+- Step 1, 8b678836: `tests/test_g10_shared_afferent_bound.py`, the afferent_bound premise restated for a
+  shared population. It pins three things: each actor's return queue is its own (another actor's teach
+  never enters it); arrivals on every row stay at least 1.0 apart under interleaved teaching on both
+  actors; a held read's afferents are the reset context whatever the other actor did. It passed on the
+  build as is: a pin, with no code change.
+- Step 2, 1c7b0dda: `tests/test_g10_reach_filter.py`, 19 reds. Changed after that commit (disclosed):
+  - R-A4's planted key is now `planted_kind`: `trace` is a real fixture key, a per-event eligibility
+    marker read only by the learning path, and was added to REACH_KNOWN_KEYS.
+  - R-C's spy now takes `ip.ranks`'s extra arguments.
+  - R-A2 uses (part texts - Q's own texts), with a silent control: in the fixture ii.twin's texts are a
+    subset of ii.xor's.
+  - The enable comes before any plant on the pinned path (`_live_true` replaces `Brain._g9_held`, a
+    pinned function, so R-PIN rightly kept the filter off).
+- Step 3 (this commit), `engine/brain.py`:
+  - Module level: REACH_FILTER_GATE (names the step 1 test), REACH_FILTER_K = 16, REACH_KNOWN_KEYS,
+    REACH_PATH_PIN (sha256 over 20 path functions), `reach_path_digest`, `_reach_python_ok`,
+    `_reach_loud`.
+  - Brain: `enable_reach_filter()` (off by default; refuses on gate, version or pin, then takes the
+    retention baseline), `reach_filter_report()`, `_g9_reach_texts`, `_g9_reach_skips`,
+    `_g9_reach_fault`.
+  - In `_g9_shared_admit_judge`: skips are computed fail-closed; only the actors read take a live
+    record; the canary reads the skipped actors on every K-th filtered admit; a mismatch goes to
+    `_g9_reach_fault` (named FAULT, off for the session, a full retention read against the baseline
+    with "retention loss found", refused).
+  - The row's `trial.skipped` appears only with the filter on.
+  - `posed_problem.posed_source` accepts `trial.skipped` (a list of str, disjoint from `judged`).
+    d9ed86ea's build refuses it (red).
+- R-B ran 64 quiet draws at 256 lines and 8 at 2,048. The "exact-threshold edge" draw is the upper
+  quiet weight (0.0094 x U), not a constructed edge: disclosed.
+- No live caller turns the filter on. A driver opts in per session with `enable_reach_filter()` and
+  reports `reach_filter_report()` beside its result.

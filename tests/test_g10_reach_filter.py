@@ -86,17 +86,18 @@ def test_r_a2_a_composite_is_read_when_the_unit_is_loud_on_a_part_text_only(monk
         _bind_b(brain, first=50, problem_id="i.S0C0")
         reach = brain._g9_reach_texts(brain._g9_actors, Q)
         assert reach >= texts(Q) | texts(PARTS[0]) | texts(PARTS[1])
-        part_only = texts("ii.twin") - texts(Q) - texts("ii.xor")
+        part_only = texts("ii.twin") - texts(Q)  # part texts Q's own epoch never presents
         assert part_only
         # PLANTED: Q carries a solved stamp for this direct call; the loud check fires only on a
-        # text of the unsolved part ii.twin
+        # text of the unsolved part ii.twin that is not one of Q's own texts
         monkeypatch.setattr(q.reader, "solved", q.reader.solved or ("planted",))
+        value, _ = _value_and_ticket(brain, "i.S0C0", _unit(60))
+        monkeypatch.setattr(brain_mod, "_reach_loud", lambda units, ts, bound, tau: False)
+        assert Q in _skips(brain, value)  # control: silent everywhere -> Q skipped
         monkeypatch.setattr(
             brain_mod, "_reach_loud", lambda units, ts, bound, tau: bool(set(ts) & part_only)
         )
-        value, _ = _value_and_ticket(brain, "i.S0C0", _unit(60))
-        skipped = _skips(brain, value)
-        assert Q not in skipped and "ii.xor" in skipped
+        assert Q not in _skips(brain, value)  # loud on a part text only -> Q READ
 
 
 def test_r_a3_silent_cold_but_loud_under_the_warm_bound_is_read():
@@ -114,7 +115,7 @@ def test_r_a4_an_actor_kind_the_filter_does_not_list_is_read(monkeypatch):
     with _port_brain() as (brain, _):
         _two(brain)
         a = brain._g9_actors["ii.xor"]
-        monkeypatch.setattr(a, "factory", {**a.factory, "trace": {"planted": True}})
+        monkeypatch.setattr(a, "factory", {**a.factory, "planted_kind": True})
         value, _ = _value_and_ticket(brain, "ii.twin", _unit(12))
         assert _skips(brain, value) == []
 
@@ -176,9 +177,9 @@ def test_r_c_step_3_reads_present_only_texts_in_reach(monkeypatch):
         reach = brain._g9_reach_texts(brain._g9_actors, "ii.xor")
         seen, real = set(), ip.ranks
 
-        def spy(text):
+        def spy(text, *a, **k):
             seen.add(text)
-            return real(text)
+            return real(text, *a, **k)
 
         monkeypatch.setattr(ip, "ranks", spy)
         _live_true(monkeypatch)
@@ -322,8 +323,8 @@ def test_canary_mismatch_refuses_faults_turns_off_keeps_k_and_reads_retention(mo
     with _port_brain() as (brain, _):
         _two(brain)
         live_xor = brain._g9_actors["ii.xor"]
+        _on(brain)  # before any plant on the pinned path (a plant there keeps it off: R-PIN)
         _live_true(monkeypatch)
-        _on(brain)
         k = brain_mod.REACH_FILTER_K
         reach = brain._g9_reach
         reach["admits"] = k - 1  # the next filtered admit is the canary
@@ -351,8 +352,8 @@ def test_canary_mismatch_refuses_faults_turns_off_keeps_k_and_reads_retention(mo
 def test_canary_count_is_reported_beside_filtered_admits(monkeypatch):
     with _port_brain() as (brain, _):
         _two(brain)
-        _live_true(monkeypatch)
         _on(brain)
+        _live_true(monkeypatch)
         value, ticket = _value_and_ticket(brain, "ii.twin", _unit(12))
         brain._g9_apply_source(value, ticket=ticket)
         c = brain._g9_shared_admit_counts
