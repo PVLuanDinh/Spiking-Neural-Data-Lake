@@ -15,10 +15,10 @@
 |---|---|---|---|---|---|---|
 | i.S1C0 | CAPACITY_IN_BAND, licenses 14/14 | CAPACITY_IN_BAND | 0.100814 = 0.100814 | 65 / 2,220 | 4.2 / 148 | same kind |
 | i.S1C1 | CAPACITY_IN_BAND, licenses 14/14 | CAPACITY_IN_BAND | 0.101154 = 0.101154 | 62 / 2,220 | 3.7 / 148 | same kind |
-| aii | UNRESOLVED (over budget, 600 s, 4,089 pivots) | UNRESOLVED (over 600 s cap) | - | 600 / 4,089 | 600 / - | both undecided |
+| aii | UNRESOLVED (over budget, 600 s, 4,089 pivots) | UNRESOLVED (over 600 s cap) | - | 600 / 4,089 | 600 / - | UNRESOLVED on both, not licensed |
 | U | CAPACITY_IN_BAND, licenses 14/14 | CAPACITY_IN_BAND | 0.100064 = 0.100064 | 72 / 2,220 | 5.1 / 148 | same kind |
 | U_S | CAPACITY_IN_BAND, licenses 14/14 | CAPACITY_IN_BAND | 0.091529 = 0.091529 | 73 / 2,220 | 4.9 / 148 | same kind |
-| ac1d | UNRESOLVED (over budget, 600 s, 3,273 pivots) | CAPACITY_IN_BAND (112 s, 581 pivots) | - | 600 / 3,273 | 112 / 581 | **budget, no in-code verdict** |
+| ac1d | UNRESOLVED (over budget, 600 s, 3,273 pivots) | CAPACITY_IN_BAND (112 s, 581 pivots) | - | 600 / 3,273 | 112 / 581 | **in-code UNRESOLVED (budget); tool CAPACITY_IN_BAND in 112 s for one read**, counted apart, not licensed |
 | i.S0C1 | CAPACITY_IN_BAND, licenses 14/14 | CAPACITY_IN_BAND | 0.083360 = 0.083360 | 64 / 2,220 | 4.0 / 148 | same kind |
 | i.S0C0 | SEPARABLE_IN_CONE, licenses 14/14, real read right | WITNESS_IN_BAND | 2.347525 = 2.347525 | 56 / 2,220 | 4.1 / 148 | same kind |
 
@@ -48,3 +48,6 @@ this counts as a stop.
 - It fails for aii and ac1d (over budget) and for i.S0C0 (SEPARABLE).
 - f47df27d recorded c2-c4 passing on every candidate.
 - So the unchanged rule would pick i.S1C0, the first in the list. That is a prediction, not a pick.
+
+**SIGNED by A+B (2026-12-07 11:12Z).** ac1d is not a stop. The driver's "SIDE DISAGREEMENT (stop)" label
+in agree.jsonl is mechanical: it counts UNRESOLVED as a side, so read the table above instead.

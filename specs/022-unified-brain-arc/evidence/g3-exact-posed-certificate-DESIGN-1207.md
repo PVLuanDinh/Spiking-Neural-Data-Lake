@@ -223,3 +223,30 @@ xor.
   goes into the narrowing row as the first candidate for loop-scale cost.
 - **Step 0 stop rule.** If the in-code result and branch_k_exact_lp disagree on side, the row stops. If they
   disagree on kind only (same side), the difference is reported and explained, and the row goes on.
+
+## 10. Agreement table signed; cost fold (ii); re-pick prediction (2026-12-07 11:12Z, A+B, PRE-DATA)
+
+- **Agreement table SIGNED.** 90504985, labels fixed: ac1d = "in-code UNRESOLVED (budget); tool
+  CAPACITY_IN_BAND in 112 s for one read", counted apart. aii is UNRESOLVED on both. Neither is licensed.
+  ac1d is not a stop.
+- **Cost fold (ii), accepted by both.**
+  - `perturb_until_crossing` stops at the first perturbed read that leaves the base's side. That is a read
+    that is not a CAPACITY kind on a CAPACITY base, or not SEPARABLE on a SEPARABLE base; the licence is
+    gone at that point.
+  - When every read stays on the side, all 14 run, because weakest-kind reporting needs them all.
+  - The row records `sensitivity_reads_run`.
+  - Red R-EARLY-STOP-SAME-VERDICT: the early stop gives the same verdict as the full run, and the same
+    split when nothing crosses.
+- **Refused for this pick.**
+  - (i) Raising the budget: it was fixed before data, so it goes to the narrowing row.
+  - (iii) A's always-perturb stands as ruled at 10:11Z. B's relative trigger stays the first candidate in
+    the narrowing row.
+- **Re-pick, unchanged.** Same rule (first in CANDIDATES with c1-c4 all true), same list and order, same
+  binds, 600 s budget. The step 0 tool now also records a licence row beside c1: base kind, verdict, split,
+  reads run, seconds, pivots, margin and T. This is recording only.
+- **PREDICTION, written before the run:** c1 holds on 5 candidates (i.S1C0, i.S1C1, U, U_S, i.S0C1), and the
+  pick is **i.S1C0**.
+- **Report-only beside the pick.**
+  - ac1d is re-run under (ii), with a note on whether it decides inside 600 s. All 14 of its reads must run
+    if they stay CAPACITY, so the fold alone does not cut its cost.
+  - Would ac1d rank above the winner if it were licensed? The rule ranks by list order, and ac1d is 6th.

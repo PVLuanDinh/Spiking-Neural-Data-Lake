@@ -256,6 +256,20 @@ def candidate_checks(pid, seed=0):
         row["c1"] = d.kind in CAPACITY_KINDS
         row["c1_kind"] = d.kind
         row["c1_why"] = (d.log or {}).get("why")
+        # re-pick 2026-12-07 (A+B 11:12Z): licence row beside c1 (recording only, rule unchanged)
+        lg = d.log or {}
+        for k in (
+            "base_kind",
+            "sensitivity_verdict",
+            "sensitivity_split",
+            "sensitivity_reads_run",
+            "exact_seconds",
+            "exact_pivots",
+            "margin",
+            "threshold",
+            "decided_by",
+        ):
+            row[f"c1_{k}"] = lg.get(k)
         masks = {
             "neuron_mask": [True] * len(a.reader.learner.neurons),
             "return_mask": [True] * len(a.port.rows),

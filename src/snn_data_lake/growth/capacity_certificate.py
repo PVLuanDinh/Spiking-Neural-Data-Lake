@@ -1608,6 +1608,27 @@ def sensitivity_verdict(base_kind, perturbed_kinds):
     }
 
 
+def same_side(base_kind, kind):
+    """A perturbed read keeps the licence only on the base's side (CAPACITY kinds / SEPARABLE)."""
+    if base_kind in CAPACITY_ORDER:
+        return kind in CAPACITY_ORDER
+    return kind == base_kind == "SEPARABLE_IN_CONE"
+
+
+def perturb_until_crossing(base_kind, reads):
+    """Cost fold (ii), A+B 2026-12-07 11:12Z: run the perturbed reads in their fixed order and stop
+    at the first one that leaves the base's side (or is not a CAPACITY kind on a CAPACITY base): the
+    licence is gone then. When every read stays on the side, all of them run (weakest-kind
+    reporting needs them all). `reads` yields (direction, magnitude, thunk -> kind)."""
+    out = []
+    for d, mag, read in reads:
+        kind = read()
+        out.append({"direction": d, "magnitude": mag, "kind": kind})
+        if not same_side(base_kind, kind):
+            break
+    return out
+
+
 def _system_digest(w0, e_rows, psp, ys, signs, lr, w_max):
     h = hashlib.sha256()
     for arr in (w0, psp, *e_rows):
@@ -1741,13 +1762,24 @@ def _cone_decision(kw, budget):
         r["sensitivity"] = None
         # amended 10:11Z (A+B): every CAPACITY or SEPARABLE base runs all 14 perturbed reads
         if r["kind"] in CAPACITY_ORDER or r["kind"] == "SEPARABLE_IN_CONE":
-            reads = []
-            for d, mag, p, ts, wm in _perturbations(
+            pert = _perturbations(
                 kw["w0"], kw["e_rows"], kw["psp"], kw["ys"], kw["signs"], kw["lr"], kw["w_max"]
-            ):
-                pr = cone_core(**{**kw, "psp": p, "w_max": wm}, t_shift=(ts, mag))
-                reads.append({"direction": d, "magnitude": mag, "kind": pr["kind"]})
+            )
+            reads = perturb_until_crossing(
+                r["kind"],
+                (
+                    (
+                        d,
+                        mag,
+                        lambda p=p, ts=ts, mag=mag, wm=wm: cone_core(
+                            **{**kw, "psp": p, "w_max": wm}, t_shift=(ts, mag)
+                        )["kind"],
+                    )
+                    for d, mag, p, ts, wm in pert
+                ),
+            )
             v = sensitivity_verdict(r["kind"], [x["kind"] for x in reads])
+            r["sensitivity_reads_run"] = len(reads)
             r["sensitivity"], r["sensitivity_verdict"] = reads, v["verdict"]
             r["base_kind"], r["sensitivity_split"] = v["base_kind"], v["split"]
             if v["kind"] == "UNRESOLVED":
@@ -1849,6 +1881,7 @@ def _branch_k(learner, ranks_list, ys, arm, neuron_mask, log, teach_mask=None):
                 "sensitivity_verdict",
                 "base_kind",
                 "sensitivity_split",
+                "sensitivity_reads_run",
                 "over_budget",
                 "budget_hit",
                 "exact_pivots",

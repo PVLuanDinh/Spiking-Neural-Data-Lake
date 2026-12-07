@@ -238,3 +238,37 @@ def test_r_exact_certificate_checks_in_fractions():
     assert r["decided_by"] == "exact"
     assert all(isinstance(v, Fraction) for v in r["farkas"])
     assert cc.check_cone_farkas(r["matrix"], r["signs_flat"], r["farkas"])
+
+
+# ---- cost fold (ii), A+B 2026-12-07 11:12Z: early stop at the first read that leaves the side ----
+@pytest.mark.parametrize(
+    "base,kinds",
+    [
+        (
+            "CAPACITY_IN_BAND",
+            ["CAPACITY_IN_BAND"] * 3 + ["SEPARABLE_IN_CONE"] + ["CAPACITY_IN_BAND"] * 10,
+        ),
+        ("CAPACITY_IN_CONE", ["CAPACITY_IN_CONE", "UNRESOLVED"] + ["CAPACITY_IN_BAND"] * 12),
+        ("SEPARABLE_IN_CONE", ["SEPARABLE_IN_CONE"] * 5 + ["CAPACITY_IN_BAND"] * 9),
+        ("CAPACITY_IN_CONE", ["CAPACITY_IN_CONE"] * 9 + ["CAPACITY_IN_BAND"] * 5),
+        ("SEPARABLE_IN_CONE", ["SEPARABLE_IN_CONE"] * 14),
+    ],
+)
+def test_r_early_stop_same_verdict_as_full_run(base, kinds):
+    calls = []
+
+    def thunk(k):
+        def read():
+            calls.append(k)
+            return k
+
+        return read
+
+    reads = cc.perturb_until_crossing(base, (("d", "m", thunk(k)) for k in kinds))
+    early = cc.sensitivity_verdict(base, [x["kind"] for x in reads])
+    full = cc.sensitivity_verdict(base, kinds)
+    assert (early["kind"], early["verdict"]) == (full["kind"], full["verdict"])
+    crossing = next((i for i, k in enumerate(kinds) if not cc.same_side(base, k)), None)
+    assert len(calls) == (14 if crossing is None else crossing + 1)
+    if crossing is None:
+        assert early == full  # weakest kind and split need every read
