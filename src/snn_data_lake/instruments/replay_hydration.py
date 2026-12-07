@@ -263,6 +263,11 @@ P3_ROLES = (
     ("K1g_CROSS", "pre_K1g"),
     ("O_buf", "pre_K1g"),
 ) + tuple((f"K1g_{k}_{side}", "pre_K1g") for k in PERCEPT_PLANTED for side in ("on", "off"))
+#: R2 F2 red (c) (reviewers A-D, 2026-12-07): the same K1g restore with prototype recruitment PLANTED
+#: in session 2 (vigilance raised for its first wake ticks), so every seed exercises a prototype the
+#: killed night's percepts name, never by a seed's luck
+K1G_PLANT = 3
+P3_ROLES += (("pre_K1gP", "pre_K1g0"), ("twin_K1gP", "pre_K1g0"), ("res_K1gP", "pre_K1gP"))
 _PERCEPT_BUFFER = ("buf_x", "buf_y", "cats")
 _PERCEPT_MODEL = ("W", "b", "beta", "units", "traj", "ticks")
 #: planted-fault arms: kind -> the reason the guard must report. The first four are READER faults (the
@@ -1369,7 +1374,7 @@ def run_percept(role, seed, out):
     """One K1g process (2.10), CPU (CUDA refits are not claimed deterministic). `pre_K1g0` runs
     session 1 to a completed night and closes. `pre_K1g` runs session 2 past a refit of its own and
     dies inside the night's `_flush_growth` call (`kill_growth`: the wrapper exits when the call
-    returns, before `_flush_prototypes` and the coverage flush, brain.py:3798-3800); `twin_K1g` runs the same
+    returns, after `_flush_prototypes` since R2 F2 and before the coverage flush); `twin_K1g` runs the same
     schedule, snapshots its buffer there and runs only the grower's sleep step to the next refit;
     `K1g_POS` is that twin with its buffer shuffled across sessions. Every other arm restores a copy
     of the killed home (with its patch or planted percept) and runs the same grower step."""
@@ -1382,7 +1387,7 @@ def run_percept(role, seed, out):
         result["planted"] = _plant(kind, percept=True)
         if role.endswith("_off"):
             _neuter(kind, percept=True)
-    restoring = dict(P3_ROLES)[role] == "pre_K1g"
+    restoring = dict(P3_ROLES)[role] in ("pre_K1g", "pre_K1gP")
     if restoring:
         result["reader"] = _reader_view()
     _track_clock(role, result)
@@ -1397,6 +1402,16 @@ def run_percept(role, seed, out):
         _write(out, result)
         os._exit(0)
     if not restoring:
+        if role in ("pre_K1gP", "twin_K1gP"):  # red (c): K1G_PLANT recruitments, the real wake path
+            learner = brain.brain.arm.learner
+            start, vigilance = learner.n_units, learner.vigilance
+            learner.vigilance = 1.01  # every novel percept recruits
+            for _ in range(400):
+                if learner.n_units >= start + K1G_PLANT:
+                    break
+                brain.tick()
+            learner.vigilance = vigilance
+            result["planted_recruits"] = learner.n_units - start
         rows, real_flush = len(neuro.trajectory), brain._flush_growth
 
         def boundary(*a, **kw):
@@ -1406,7 +1421,7 @@ def run_percept(role, seed, out):
                 if role == "K1g_POS":
                     half = len(neuro._buf_y) // 2
                     neuro._buf_y = neuro._buf_y[half:] + neuro._buf_y[:half]
-                if role != "pre_K1g":
+                if role not in ("pre_K1g", "pre_K1gP"):
                     result["model"] = _next_refit(neuro)
                 _write(out, result)
                 os._exit(0)
@@ -2381,6 +2396,15 @@ def c7_seed(arms):
         and hydrated.get("observed") == 0
         and not hydrated.get("refusals")
     )
+    resp, twinp = get("res_K1gP") or {}, get("twin_K1gP")
+    if _complete(twinp) and not ((twinp or {}).get("model") or {}).get("refit_row"):
+        incomplete.append("twin_K1gP")
+    k1g_planted = (  # red (c): the planted recruitment survives the kill and the restore
+        (get("pre_K1gP") or {}).get("planted_recruits", 0) > 0
+        and percept_equal(resp, twinp)
+        and resp.get("fault") is None
+        and not (resp.get("before") or {}).get("refusals")
+    )
 
     def fired(role):
         arm = get(role)
@@ -2427,6 +2451,7 @@ def c7_seed(arms):
     )
     ok = (
         k1g
+        and k1g_planted
         and all(reds.values())
         and all(all(entry.values()) for entry in planted.values())
         and control
@@ -2435,6 +2460,7 @@ def c7_seed(arms):
     )
     return {
         "K1g": k1g,
+        "K1g_planted": k1g_planted,
         "reds": reds,
         "planted": planted,
         "positive_control": control,

@@ -334,6 +334,8 @@ P3_TABLE = (
     ("K1g_CROSS", "pre_K1g"),
     ("O_buf", "pre_K1g"),
 ) + tuple((f"K1g_{k}_{side}", "pre_K1g") for k in PERCEPT_REASONS for side in ("on", "off"))
+# R2 F2 red (c), 2026-12-07: the planted-recruitment K1g restore
+P3_TABLE += (("pre_K1gP", "pre_K1g0"), ("twin_K1gP", "pre_K1g0"), ("res_K1gP", "pre_K1gP"))
 
 
 def test_p3_licence_admits_its_block_and_reserve_and_names_the_part(monkeypatch):
@@ -498,7 +500,23 @@ def _k1g_arms():
     for kind, reason in PERCEPT_REASONS.items():
         arms[f"K1g_{kind}_on"]["before"]["refusals"] = {reason: 1}
         arms[f"K1g_{kind}_off"]["before"]["buf_y"] = [1, 0]
+    arms["pre_K1gP"]["planted_recruits"] = 3
     return arms
+
+
+def test_f2_red_c_a_lost_planted_prototype_fails_c7():
+    arms = _k1g_arms()
+    arms["res_K1gP"]["before"]["refusals"] = {"vocab": 2}
+    arms["res_K1gP"]["before"]["cats"] = [0]
+    c = rh.c7_seed(arms)
+    assert c["K1g_planted"] is False and c["ok"] is False
+
+
+def test_f2_red_c_no_planted_recruitment_is_never_a_pass():
+    arms = _k1g_arms()
+    arms["pre_K1gP"]["planted_recruits"] = 0
+    c = rh.c7_seed(arms)
+    assert c["K1g_planted"] is False and c["ok"] is False
 
 
 def test_c7_is_met_on_the_registered_arms():
