@@ -430,15 +430,16 @@ def test_k1g_planted_percept_is_refused_on_and_forms_one_pair_off(monkeypatch, k
 
     _keep(monkeypatch)
     events, reason = _lake(), PERCEPT_REASONS[kind]
-    planted = rh._percept_red(kind, events)
+    rows = rh._percept_red(kind, events)  # REORDER: a later percept first (R2 F1), plant last
+    planted = rows[-1]
     twin = _pairs(_hydrate(events))
-    on = _hydrate(events + [copy.deepcopy(planted)])
+    on = _hydrate(events + copy.deepcopy(rows))
     assert on["refusals"].get(reason, 0) >= 1 and _pairs(on) == twin, on["refusals"]
     reader = le._refusal(copy.deepcopy(planted), le.KIND_SPECS["percept"], False)
     if kind in ("HELDOUT", "MISSING", "INSTRUMENT"):  # the shared reader refuses these first
         assert reader == reason
     rh._neuter(kind, percept=True)
-    off = _hydrate(events + [copy.deepcopy(planted)])
+    off = _hydrate(events + copy.deepcopy(rows))
     assert not off["refusals"] and len(_pairs(off)) == len(twin) + 1, off["refusals"]
     assert le._refusal(copy.deepcopy(planted), le.KIND_SPECS["percept"], False) is None
     if kind in ("DUP", "REORDER"):
@@ -899,7 +900,8 @@ def test_minor1_the_instrument_names_itself_the_binding_r2_c7_reading_with_its_d
 def test_minor1_the_k1g_kill_point_is_inside_the_flush_growth_call_not_the_tick_after():
     doc = rh.run_percept.__doc__
     assert "tick after" not in doc and "tick after" not in rh.__doc__
-    assert "_flush_growth" in doc and "before `_flush_prototypes`" in doc
+    # R2 F2 (2026-12-07): the prototypes now flush BEFORE the growth, so the kill follows them
+    assert "_flush_growth" in doc and "after `_flush_prototypes`" in doc
 
 
 # ---- ROUND 4 (A, F): chrono_clean against the restored record, never against 0 -----------------
@@ -1276,7 +1278,9 @@ def test_round4_the_k3_split_says_the_halves_are_not_independent():
 def test_round4_no_text_in_the_instrument_still_names_the_tick_after_as_the_kill_point():
     text = Path(rh.__file__).read_text(encoding="utf-8")
     assert "tick after" not in text
-    assert "3798-3800" in text and "3797-3799" not in text
+    # R2 F2 (2026-12-07): the stale line cite went with the reorder; the kill point is named instead
+    assert "3798-3800" not in text and "3797-3799" not in text
+    assert "after `_flush_prototypes` since R2 F2" in text
 
 
 # ---- ROUND 4 (D, #6926/#6987 MINOR-1): one K1g procedure, the instrument's ---------------------

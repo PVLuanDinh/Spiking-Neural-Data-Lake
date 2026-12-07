@@ -705,10 +705,11 @@ def _plant(kind, percept=False):
     # P3 percepts share this identity sequence and may follow the last sleep event.
     events, _ = read_learner_events(tuple(KIND_SPECS))
     if percept:
-        e = _percept_red(kind, events)
-        if not save_episode(e):
-            raise OSError("instrument: planted percept was not appended")
-        return e["event_id"]
+        rows = _percept_red(kind, events)  # REORDER: a later percept first, then the plant
+        for row in rows:
+            if not save_episode(row):
+                raise OSError("instrument: planted percept was not appended")
+        return rows[-1]["event_id"]
     wake = [e for e in events if e["kind"] in ("teach", "turn")]
     last, base = events[-1], wake[-1]
     session, seq = int(last["session"]), int(last["seq"])
@@ -716,8 +717,17 @@ def _plant(kind, percept=False):
     if kind == "DUP":  # a byte-distinct record repeating a ring event's id
         e = dict(wake[-3])
         e["target"] = "GREET" if e["target"] != "GREET" else "GOAL"
-    elif kind == "REORDER":  # an unused id whose (session, seq) regresses
-        e = dict(base, event_id=f"0-{base['seq']}", session="0", source="instrument reorder line")
+    elif kind == "REORDER":  # an unused id whose (session, seq) regresses INSIDE the uncovered tail
+        # R2 F1 (2026-12-07): a regression below the checkpoint cursor is refused by hydrate's
+        # cursor routing too, so the off arm never isolated the reader guard. One effect-free
+        # percept at seq + 2 first (it moves only the cursor), then the turn at the unused seq + 1:
+        # after the cursor, before the last accepted event; only the reader guard refuses it.
+        later = [ev for ev in events if ev["kind"] == "percept"][-1]
+        tail = dict(later, event_id=f"{session}-{seq + 2}", seq=str(seq + 2), session=str(session))
+        tail["pseq"] = str(int(later["pseq"]) + 1)
+        if not save_episode(tail):
+            raise OSError("instrument: tail percept was not appended")
+        e = dict(base, **nxt, source="instrument reorder line")
     elif kind == "HELDOUT":  # eligible-looking, after everything, but held out
         e = dict(base, **nxt, split="heldout", source="instrument heldout line")
     elif kind == "MISSING":  # no target slot
@@ -748,10 +758,10 @@ def _plant(kind, percept=False):
 
 
 def _percept_red(kind, events):
-    """R2-c7's planted `percept` event (2.10), built from the lake's last percept as one more link of
+    """The rows to append for R2-c7's planted `percept` event (2.10), the plant last, built from the lake's last percept as one more link of
     its session's chain (`pseq` + 1): a guard-OFF arm that admits it forms ONE pair the twin never
-    had. DUP repeats an earlier id of that session, REORDER regresses `(session, seq)` to an unused
-    id, and each other kind breaks the one slot its guard checks."""
+    had. DUP repeats an earlier id of that session, REORDER takes the unused seq just below a percept
+    appended first (inside the uncovered tail, R2 F1), and each other kind breaks the one slot its guard checks."""
     from snn_data_lake.growth.neurogenesis_engine import pack_percept, unpack_percept
 
     percepts = [e for e in events if e["kind"] == "percept"]
@@ -762,8 +772,13 @@ def _percept_red(kind, events):
     if kind == "DUP":
         earlier = [p for p in percepts if p["session"] == session][-2]
         e.update(event_id=earlier["event_id"], seq=earlier["seq"])
-    elif kind == "REORDER":
-        e.update(event_id=f"{session}-0", seq="0")
+    elif kind == "REORDER":  # R2 F1: the unused seq, just below a later percept (see `_plant`)
+        # the later percept breaks the pseq chain (+3), so alone it forms no pair; the planted one
+        # continues ITS chain (+4), so only the regressing event adds a pair the twin never had
+        later = dict(last, event_id=f"{session}-{seq + 1}", seq=str(seq + 1))
+        later["pseq"] = str(int(last["pseq"]) + 3)
+        e["pseq"] = str(int(last["pseq"]) + 4)
+        return [later, e]
     elif kind == "HELDOUT":
         e["split"] = "heldout"
     elif kind == "MISSING":
@@ -777,7 +792,7 @@ def _percept_red(kind, events):
         e["provenance"] = "instrument"
     else:
         raise ValueError(f"unknown planted percept kind {kind}")
-    return e
+    return [e]
 
 
 _HOME_MARK = ".replay-hydration-owner"
@@ -870,6 +885,13 @@ def _plant_bout(kind):
     return ep["event_id"]
 
 
+def _has_target(event):
+    from snn_data_lake.substrate.learner_events import KIND_SPECS
+
+    spec = KIND_SPECS.get(event.get("kind"))
+    return spec is not None and "target" in spec["slots"]
+
+
 def _neuter(kind, percept=False):
     """The guard-OFF arm of a planted fault: the reader or the brain admits what its guard refuses.
     With `percept` (R2-c7, 2.10) the same guard is off on the `percept` path: the shared reader AND
@@ -890,7 +912,9 @@ def _neuter(kind, percept=False):
         real = le._refusal
 
         def faulted(event, spec, allow_instrument):
-            if kind == "MISSING" and "target" not in event:
+            # R2 F1 (2026-12-07): pad only a kind that HAS a target slot; padding sleep/percept
+            # events moved the checkpoint's canonical prefix digest, so the binding refused first
+            if kind == "MISSING" and "target" not in event and _has_target(event):
                 event["target"] = "GREET"  # the reader pads the missing label (the fault)
             if kind == "HELDOUT" and event.get("split") == "heldout":
                 event["split"] = "train"  # the split guard neutered
