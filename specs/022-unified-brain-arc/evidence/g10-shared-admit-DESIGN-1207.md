@@ -276,6 +276,27 @@ re-pointed match above.
   - Disclosed: a trial row on a refusal boot still differs from apply's, because its slice holds
     only the live actors. That is not caused by `retired_over`.
   - Both reds fail on 8bc75e49.
+- A+B 10:56Z confirmed d6564b38 and asked for three trial-slice reds across a refusal boot. Reds
+  0f3fe74c, build 03a372c5.
+  - (1) A trial opened before a restart cannot commit after it. The trial registry is held in
+    memory only (`_g9_trial_open`: "Nothing is written or appended"), so a restart drops it. After a
+    boot that refuses ii.twin, a close is refused by name (G9_NO_TRIAL) and nothing is appended.
+    This red is a code cite and passes on the old build too.
+  - (2) A trial committed on a refusal boot (slice = ii.xor alone) replays at the next boot with
+    the same refusal. ii.xor's carrier and the population are byte-identical to the committing
+    boot's.
+  - (3) CHOICE: REFUSE BY NAME. Each boot now reads every closed trial bracket after the checkpoint
+    against the `trial_digest_masked` its open row recorded, over the boot's own slice (every live
+    shared actor, or the problem alone). Before this, the digest was checked at commit only, and
+    boot never read it.
+    - A mismatch refuses every slice actor by name (G9_TRIAL_REPLAY_MISMATCH), with the carriers as
+      replayed. The close row is counted as held back, so the next boot keeps them refused (re-solve
+      owes it). The boot completes.
+    - The red restores ii.twin at a later boot: the slice becomes (ii.twin, ii.xor), not the
+      (ii.xor) that was recorded, so both are refused by name, and still refused at the boot after.
+    - On the old build this was a silent accept; the red fails there.
+  - Disclosed: the check also fires on any other replay divergence of a closed trial. That is a new
+    loud refusal path on every home that commits trials.
 - A+B 09:30Z: item 1 CONFIRMED (3133e5a0). Adds: the sleep-while-degraded red also holds every port
   carrier and port row byte-unchanged; the recovery note says "(Luan's action)" for the backup restore.
 - LINE FOR LUAN'S LIVE-USE ASK (A 09:30Z): in port mode, ONE refused actor of any kind (a damaged carrier,
