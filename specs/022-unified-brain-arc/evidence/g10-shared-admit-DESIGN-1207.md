@@ -212,3 +212,25 @@ re-pointed match above.
   actors still boot.
 - (2) The 2,048 bit-identity red with a widened port fixture. It also closes before any 2,048 run or any scale
   claim.
+
+### 10.2 First-use items 1 and 2 built (2026-12-07, branch claude/project-thread-gtfq8l off d9c99be1)
+- (1) Reds a7f8bd71 (`tests/test_g10_shared_admit_owner_refused.py`), build 32acd780. A shared admit row
+  whose owner is refused at a later boot no longer stops the boot. Its population half replays as recorded:
+  the owner's KEPT carrier factory (advanced by any earlier such row this boot) is extended by the row's
+  segment fields (`admit_factory` refuses unless the row extends exactly that segment), the new units are
+  appended by `_with_units`, and every live actor is restaged (`admitted_onto`). The owner stays refused
+  and the row is counted in its `skipped`. If no kept factory rebuilds the row (damaged or absent
+  carrier, or a retire of the owner's unit replayed earlier this boot), the port enters the NAMED
+  degraded state `SHARED_ADMIT_REPLAY_DEGRADED`: every live actor is refused by name with its carrier as
+  replayed so far, the population stays at the last row it holds, every later posed row is skipped and
+  counted, and `posed_port_report()["degraded"]` names it. Reds: the other actors boot with the
+  population byte-identical to apply's and the solved actor's held_out.v1 unchanged; the same checkpoint
+  boots to the same bytes twice, and the next boot from that boot's checkpoint keeps the owner refused;
+  the degraded state completes the boot. Disclosed: the factory edit for a retire of a refused owner's
+  unit is not built (that case degrades rather than replays); re-solve stays unbuilt.
+- (2) 8aace25d. Red 11 at 2,048 lines with a widened port fixture (`_wide`: the brain's pool law at
+  n = 2,048 and PD_H = 2,048; `_bind`'s feed rows now follow PD_H, unchanged at 256). held_out.v1 is
+  bit-identical after a silent admit, with non-zero drives in the record. No drift appeared, so no
+  fixed-order summation change was needed. The reach filter design r0 sec 2 gives the reason: a silent
+  unit contributes exact zeros.
+- (3) Reach filter: design r0 only, `g10-shared-admit-REACH-FILTER-DESIGN-1207.md` (c6745acd).
