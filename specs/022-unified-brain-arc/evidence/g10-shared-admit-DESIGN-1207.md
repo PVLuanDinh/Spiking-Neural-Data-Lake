@@ -1,0 +1,109 @@
+# SHARED-ADMIT ROW (y): admission onto a multi-problem port's shared population (DESIGN r0, 2026-12-07)
+
+Owner: G3 (PR 23). Draft only; no build until A+B confirm. It was raised by A's finding on the (a) re-run
+(1f800e04): on the port Brain today, a new problem near a solved composite cannot grow. 40/40 forced admits
+were refused by the door rule below. The unit-source row (selective units) comes after this row, because a
+selective unit cannot be admitted on a port Brain until shared admit exists.
+
+## 1. Today (code at 581850f4)
+
+`Brain._g9_door` (brain.py ~6987-6996): on a port Brain with a population, every `admit` is refused with
+"multi-problem port: admit on a shared population waits for its own step". The comment gives the reason:
+"every unit drives every actor's reads, so neither may change the population yet". Retire got its own
+transaction in 2d-ii (brain.py ~6707-6740). Admit did not.
+
+The private admit path below that guard already does the following:
+- gate 10 held silence against every SOLVED actor (`held_silence`, worst-case warm bound);
+- counters, including the composite pressure counter (step 3);
+- G7 ticket, birth rows and `admit_rows` equality.
+
+## 2. Form: mirror the 2d-ii retire transaction (stage, judge every solved actor, install the staged objects)
+
+An admit on a port Brain becomes one transaction (R-NO-GAP, as retire):
+1. Stage: a new population object with the admitted units appended to the ADMITTING actor's segment (its
+   factory `units` grows by the new rows), its feed columns, and its port rows as the join appends them
+   (`_join`'s order and prefix rules). Every actor is restaged on it. The live registry is untouched until
+   commit.
+2. Silence, before any read:
+   - today's `held_silence` against every solved actor;
+   - the step 3 composite branch (cold for unkeyed units, worst-case bound for keyed);
+   - the step 3 assertion that no cold-path unit holds a keyed row.
+   Refusals are counted as today. The refusal names the actor.
+3. Retention read, on the STAGED objects, for every solved actor:
+   - the held items item by item (as 2d-ii: lost = right before, wrong after);
+   - `held_out_check` against a record taken on the live objects just before staging. Same key: the record
+     must be unchanged, so no drive moves.
+   - every solved composite's probe (`_g9_composite_probe`, R-PART-CHANGE form: any answer change refuses).
+   Any loss refuses: "shared admit: held items lost" with the per-actor items.
+4. Commit: the staged population and actors are installed. The row records
+   `"trial": {"judged": [...], "items": n, "lost": 0, "held_out": "unchanged"}`.
+5. The ticket, birth rows and `admit_rows` checks are unchanged. The admitting actor must be UNSOLVED (a solved
+   actor's learner is frozen; an admit onto it stays refused as today).
+
+Why both the silence check and the retention read (B's outputs form): silence is the worst-case bound on the
+unit's own firing. The staged read sees any other channel, for example arrivals through the port, which the
+code comment says can reach every actor's reads.
+
+## 3. Freeze sets, ledger, replay
+
+- The new units belong to the admitting actor's segment. They are frozen only when that actor is solved
+  (its freeze set), as today.
+- Ledger: the same G7 ticket and birth rows as a private admit; unit ids are lake-unique (`next_unit_id`).
+  The population id order follows `_join` (append at the end).
+- Replay: the admit row gains `"population_admit": "shared_v1"`, a one-way door; an older build refuses the
+  row by field set (git-show red). Replay applies what was decided (no re-judging, as private admit).
+
+## 4. Counters and starvation (A+B 06:17Z line)
+
+- New counters:
+  - `admit_shared_refused_silent_session_only` {actor: n} (refused at step 2);
+  - `admit_shared_refused_retention_session_only` {actor: n} (refused at step 3);
+  - `admit_shared_ok_session_only`.
+- Starvation rule: if refusals dominate (> 80% of offers over a run, pre-data), the vocabulary/cue narrowing
+  row is triggered, not a looser check.
+
+## 5. Where the EMPTY-CUE line plugs in (B's owed design line)
+
+Starvation comes from step 2. In the (a) re-run, all 6 bind refusals were P's unit firing on c1d's held items.
+Q's held items are its cue texts, which share tokens with other actors' texts. An empty or reserved-token cue
+for composites would make Q's held texts silent for every unit drawn from other problems' tokens by
+construction.
+- It plugs in at step 2's composite branch (the cue turns judged) and at join.
+- It does not change step 3.
+- It is its own row, after this one. This row records the refusal split (cue vs part texts) so the cue row
+  can size its effect.
+
+## 6. Reds (written first)
+
+1. A unit silent on every solved actor, with no staged change in any held item or held_out record, is
+   admitted. The population, segment, feed and port rows grow exactly as `_join` appends.
+2. A unit loud on a solved plain actor's text is refused at step 2, naming it; nothing is installed.
+3. A unit loud on a solved composite's cue is refused at step 2, naming the composite; the composite counter
+   moves.
+4. A planted channel that moves a solved actor's staged held read (silence passes) is refused at step 3
+   ("held items lost"). The live objects are untouched.
+5. A staged drive move with no answer flip is refused by `held_out_check` (moved), same key.
+6. An admit onto a solved actor stays refused.
+7. R-NO-GAP: the objects judged are the objects installed (identity check).
+8. Replay of a shared admit row reproduces the population byte-identical. An older build refuses the row
+   (git show).
+9. A non-port Brain's admit path is byte-identical (golden rows unchanged).
+10. The refusal split (cue vs part text) is recorded on every step 2 refusal.
+
+## 7. Scale line
+
+Step 3 re-reads every solved actor's held items per admit: sum over solved actors of (epoch length +
+held_out record). With S solved actors of about 8 items, that is about 16 S held reads per admit. This is
+linear in solved actors, not in population size. At millions of units with thousands of solved problems it
+needs a reach filter (only actors the new unit's port rows or feed can reach), owed as its own row; this r0
+judges every solved actor.
+
+## 8. Open for A+B
+
+- Q1. Judge EVERY solved actor at step 3 (recommended for r0; it is safe), or only actors the new unit can
+  reach (cheaper; needs a proven reach rule)?
+- Q2. held_out record compare at step 3 (exact, same key), or held items only? Recommended: both. Items are
+  the retention claim; held_out catches margin moves.
+- Q3. Starvation trigger: 80% of offers refused, pre-data (proposed), or another value?
+- Q4. Should (a) re-run with forced admits right after this lands (fresh seeds), or wait for the unit-source
+  row? Recommended: right after, as the T1 test; label "forced growth".
