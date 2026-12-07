@@ -134,3 +134,13 @@ Written before any seed claim.
   to the role label against the reader's own margin (its top drive minus its drive for the role label, out term
   excluded).
 - All three predictions (sec 5) stay as written.
+
+## 12. Seed claim (dated 2026-12-07 03:36Z)
+
+SEEDS 50126-50133 (8): G10 alpha unit-to-answer path learnability run, intents r1 d548cf2a, build PR 23 d548cf2a,
+owner G3, cloud. Claimed by G3 on the coordinator's instruction (relay 03:34Z: the replaced coordinator lost the
+claim request; take the next unused dev block above 50110). The canonical board (memory/archive/sndl-board-live/
+SEEDS.md) is not reachable from the cloud: the board line is owed to the coordinator with this exact text. Checked:
+no seed use of 50126-50133 on any origin branch (md/py/json); the block follows 50118-50125 (SPENT) and is clear of
+9800-9899, 9920/9921 and the confirmatory/reserve blocks named in the repo (G3 9400-9415). Used ONCE for the 48 runs;
+then SPENT.
