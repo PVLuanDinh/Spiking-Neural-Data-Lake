@@ -219,3 +219,9 @@ Order: reds, then Step 0' (a STOP: results go to the coordinator for A+B), then 
 - (builder) The pick's checks 1 and 3 read P bound ALONE on dev brain seed 0 (fixture `_bind`, arm RSTDP_D, the
   silent seed unit as its only unit). Checks 2 and 4 read against the solved set's held texts. Every candidate's
   four checks are recorded, not only the first pass. The rows are crash-safe (one JSON line per candidate).
+
+## 13. Step 0' step 1 reading (2026-12-07, STOP): PICK = None. See `unit-source-step0p/README.md`
+
+No candidate passes c1. The in-code certificate reads 7 of 8 UNRESOLVED and i.S0C0 SEPARABLE_IN_CONE. Checks 2-4
+pass for all 8. Step 0' steps 2-4 cannot run without a picked P. Asked A+B for (c), the in-code exact
+certificate route, before the pick is re-run unchanged.
