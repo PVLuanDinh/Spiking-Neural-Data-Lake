@@ -76,3 +76,24 @@ its flush, count not recorded". Owner R2/T103; reason: the SOM learns every wake
 lifelong learner learns only at night inside the persist block.
 
 Replay and restore claims here are same-platform claims (A+B, 2026-12-07 byte-diff ruling).
+
+## Build (2026-12-07, PR 55 066ec949; cloud key, same platform)
+
+Code: engine/brain.py (`_r2_rebuild_prototypes`, `_journal_recruit`, r2_cursor in the arm/vis/aud sub-records, boot line
+`state()["r2_proto_rebuild"]`, counter `proto_recruit_refused`), substrate/learner_events.py (KIND_SPECS proto_recruit),
+substrate/home.py (LEARNER_EVENT_KINDS), readout/interaction_learning.py (cursor-only hydrate branch, its own elif so the
+shipped percept branch the P3 positive control mutates stays intact).
+Reds (tests/test_r2_proto_journal.py, child processes, dev seed 15000, recruits planted as one-hot percepts through the
+real wake path): R3 at k=1 and k=3 (prototypes, ids, state digest equal to the unkilled twin); R3 with a landed growth
+record naming recruits (old-order lake; the refit before it is planted: `neuro._refit()` at the kill point, disclosed);
+R1 (0 lake bytes appended by construction, with and without the rebuild; only `r2_proto_rebuild` and the prototypes
+move); R2 (vigilance plant = unjournaled rule change -> "id/count mismatch at <event>", arm stays as flushed, boot goes
+on); J re-add (3 vision recruits equal the twin); J unjournaled vision prototype -> refused by name, arm still rebuilt;
+J write-ahead (a row that does not land refuses the recruit, learner untouched); git-show red (the a92ccd42 strict reader
+refuses a lake holding a proto_recruit row). All 9 pass; the existing R2 files rerun green (flush order, P3 percept
+transitions, kind dispositions, R1 static, upcast, g0c, reader refusals, replay hydration, instrument, instr fix).
+Disclosed: the reds were written alongside the code; two pins moved with the new kind (tests/test_r2_kind_dispositions.py
+kind count 7 -> 8; tests/r1_c8_fixture.py distractor set gains a proto_recruit row). One change from r1 found by red R1:
+the grower's transition hydration takes the RECORD's arm count (captured before the rebuild), not the rebuilt count,
+so a rebuild moves no grower state; the crashed tail stays refused as stale_proto exactly as before.
+The counted T103 blocks ran at a92ccd42, before this build; any later R2 run names the new tree.
