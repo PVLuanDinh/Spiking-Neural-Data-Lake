@@ -234,3 +234,14 @@ re-pointed match above.
   fixed-order summation change was needed. The reach filter design r0 sec 2 gives the reason: a silent
   unit contributes exact zeros.
 - (3) Reach filter: design r0 only, `g10-shared-admit-REACH-FILTER-DESIGN-1207.md` (c6745acd).
+- A+B 09:18Z: items 1 and 2 CONFIRMED. Item 1 folds: reds 4fdc998b, build 4922a7b7.
+  - B: a degraded port writes nothing for port actors. Building the red found a gap: a port bind with
+    every actor refused took the plain (unjoined) path. It now goes through the join's refused check.
+  - A: the rest of the brain (chat teaching, the sleep path) works while degraded.
+  - A: the boot report and `posed_port_report()["degraded_recovery"]` carry the recovery note.
+  - The degraded state is named again at the next boot (restored from the ledger reasons).
+- Owed before first live use:
+  - (a) the factory edit for a retire of a refused owner's unit (a plausible live sequence; today it
+    degrades);
+  - (b) the restated `afferent_bound` red for a shared population (reach filter r1 Q4), which must land
+    before the reach filter is used.
