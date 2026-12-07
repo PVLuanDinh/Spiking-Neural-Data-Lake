@@ -98,3 +98,26 @@ processes, results written per run to OUT.d/ so a container restart resumes with
   says about 320). (c) RR2's P1 solved predicate = right on all 4 (not floors), floors reported beside.
   (d) The runner-up step (design 10.3 says only by dated amendment "if the saturation read shows a stall"; this
   is slow progress, not a stall, so the builder does not recommend it). Builder's recommendation: (b) + (c).
+
+## 8. DATED PRE-DATA AMENDMENT A1 (2026-12-07, A+B ruling relayed 09:47Z). DEV-INFORMED (sec 7, spent seed 0)
+
+Seeds: 50182-50189 CLAIMED, SEEDS.md line 123 (coordinator, 09:47Z). Not yet read.
+
+Ruling: both reviewers pick (b) and refuse (d). On (c) they split: A refuses it (it lowers the floor after dev);
+B accepts it (RR2 compares output bits, so the floor is not what RR2 judges). Tie goes to the stricter form, A's:
+NO (c). B's reasoning is recorded here as the losing position.
+
+1. The cap goes to 400 for L1 and for RR2's P1 ONLY. L2 (200), L3 (40 + 40) and C1 (200) stay frozen.
+2. Every L1 seed also reports its reading at epoch 200 (tier at 200, right count, min lead). L1 is judged at 400
+   (right x4 and every lead >= D1), held read at 440. RR1 = held_out.v1 record at 400 vs 440.
+3. SOLVED-THIN at 400 is reported as a FINDING ABOUT COST, never relabelled, and never a reason for a runner-up
+   step (design 10.3 needs a stall).
+4. RR2's P1 "solved" stays at the D1 floor (right x4 AND every lead >= D1 at an epoch end). Right x4's first
+   epoch is reported beside. If P1 has not reached the floor by 400, RR2 is VOID for that seed. Every RR2 verdict
+   sentence names P1's minimum lead.
+5. Every result reports epochs-to-floor per seed against the minimum pair distance (PSP space, |phi_i - phi_j|
+   over the held items' posed keys; also the minimum over pairs with different labels). Scale line added: "D1
+   costs most where codes are crowded" (the floor is fixed by the reader, so a problem whose items sit close in
+   code space needs more thin steps to clear it).
+6. The ~320-epoch projection (sec 7) rests on ONE spent seed and is NOT a prediction. The sec 3 L1 prediction
+   (SOLVED-HELD 16/16) stands as written; it is judged at 400 under this amendment.
