@@ -30,3 +30,22 @@ all 8 items through the real held read (expected 8/8, every lead >= D1; else a c
 finding); (3) the centred thin step pre-stated in g10-posed-reader-band-DESIGN-1207.md sec 8 Q4.1 (+1 on the
 target, -1/(n-1) on each other label; wrong steps unchanged), same band and 400 cap + 40 held. Outcomes as ruled.
 Script: /tmp/l2/chk/checks.py (copied here with its result).
+
+### Checks 1-3 result (report-only; `tests/unit_source_preclaim_checks.py <rows-to-draw:2> <out.json>`, `checks-result.json`)
+
+1. **Band-feasible: yes.** In-code exact certificate on the staged state (segment 50, 51, 52): SEPARABLE_IN_CONE
+   14/14 perturbations, exact margin 0.37719 >= T 0.21125, w_max 4.0 (canonical, via label_band), separator
+   max |w| = 4.0 (band edge). SEPARABLE_IN_CONE already is the band-bounded witness (`exact_cone_decide`:
+   WITNESS_IN_BAND, |w| <= w_max, margin verified in Fractions, plus a real read) -- B's reading held.
+2. **Certificate vs read agree.** The LP's primal separator, clipped to the band (no entry moved: max 4.0),
+   installed as P's reader weights: the real held read (held_output_record) gives **8/8, min lead 0.37719 >=
+   D1 0.21125** (leads 0.377-2.20). No instrument finding. State rolled back (read 4/8 after, as before).
+3. **Centred thin step (label_margin_v2 candidate, band DESIGN sec 8 Q4.1)** from the same staged state, same band,
+   cap 400 (+40 held): **NOT SOLVED**. 4-7/8 at every 25-epoch read from 75 to 400 (min lead -0.71 to -1.15),
+   max |w| on the band 4.0 from epoch 175; 662 centred thin steps applied.
+
+**Outcome (B's table): band-feasible, the reader fails under both rules tried -> finding: "capacity supplied; no
+posed reader rule tried reaches it" (label_margin_v1 and the centred thin step, under the band, 400 epochs).
+The block 50190-50197 stays claimed and unspent.** For the posed-reader rule row (owner): a reachable in-band
+separator exists at margin 0.377 on this staged state, and neither rule finds it. Reading, not measured: the
+separator sits on the band edge, and both rules saturate |w| at 4.0 before the margin forms.
