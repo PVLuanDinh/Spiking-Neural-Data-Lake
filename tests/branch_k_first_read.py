@@ -1,5 +1,6 @@
 """Gate 10 branch K FIRST READ (report-only, dev, brain seed 0, no seeds; runs only after A+B look
-at build 66669793). The fixture parts ii.xor and ii.twin, bound as the alpha fixture binds them, read
+at build 66669793). The fixture parts ii.xor and ii.twin, bound as the alpha fixture binds,
+read
 by diagnose_posed on the posed keys at bind (w0), under RSTDP_D and RSTDP_BRAIN. B's prediction
 (recorded 2026-12-07 05:20Z, before the read): ii.xor CAPACITY_IN_CONE, ii.twin SEPARABLE_IN_CONE.
 
