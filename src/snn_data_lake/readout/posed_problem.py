@@ -71,6 +71,9 @@ RANK_RULE = "rank_code v1"
 #: the `trial` of a retire on an UNSOLVED owner (retire guard, C+D 2026-12-05 20:56Z): the retire is
 #: the owner's own growth step, journaled with no trial, and its row says so.
 RETIRE_UNTRIALED = "untrialed: no loss defined: owner unsolved"
+#: SHARED-ADMIT ROW (y) r1 (A+B 2026-12-07 08:35Z): the one-way door on an admit row that grew a
+#: multi-problem port's shared population; an older build refuses the row by its field set
+SHARED_ADMIT = "shared_v1"
 #: gate 10 afferent recording (A+B 2026-12-06 02:29Z): every posed held read (`PosedActor.read_held`:
 #: the retire guard's trial reads, `held_items`, the port's binding reads) clears the return context
 #: before it reads, so it is read under the EMPTY afferent state; the digest of that state is kept on
@@ -1037,10 +1040,25 @@ def posed_source(value):
             "actual circuit masks",
         )
     elif op == "admit":
-        need(
-            set(value) == common | {"units", "birth_rows", "w_feed", "attachments"},
-            "admission fields",
-        )
+        fields = common | {"units", "birth_rows", "w_feed", "attachments"}
+        if "population_admit" in value:  # shared-admit row (y): the staged transaction's record
+            trial = value.get("trial")
+            need(
+                set(value) == fields | {"population_admit", "trial"}
+                and value["population_admit"] == SHARED_ADMIT
+                and type(trial) is dict
+                and set(trial) == {"judged", "items", "lost", "held_out"}
+                and type(trial["judged"]) is list
+                and all(type(p) is str for p in trial["judged"])
+                and type(trial["items"]) is int
+                and trial["items"] >= 0
+                and type(trial["lost"]) is int
+                and trial["lost"] == 0
+                and trial["held_out"] == "unchanged",
+                "shared admission fields: population_admit shared_v1 + a zero-loss trial",
+            )
+        else:
+            need(set(value) == fields, "admission fields")
     elif op == "retire":
         # one-grower T6c piece B (2026-12-05): the unit is named by its ID, never by position.
         # `trial` (retire guard, C+D 2026-12-05 20:56Z): the judged read of a solved owner
@@ -1589,6 +1607,39 @@ def _without(population, uid):
     f["attachments"] = [a for a in f["attachments"] if a["target"] != uid]
     if "wiring_refused" in f:
         f["wiring_refused"] = [p for p in f["wiring_refused"] if p[1] != uid]
+    return out
+
+
+def _with_units(population, own, new_ids):
+    """Shared-admit row (y): a NEW population = `population` plus the units `new_ids` taken from
+    `own` (the admitting actor built on its own segment): their unit rows, feed columns, learned
+    rows with their weights and port-factory entries, appended after every held entry in `_join`'s
+    append order (new ids above every held id). Every held entry keeps its bytes and order."""
+    out = type(population).from_state(population.state())
+    _need(
+        min(new_ids) > max((u.unit_id for u in out.units), default=-1),
+        "port append: new unit ids must exceed every held id (append order = id order)",
+    )
+    cols = {u.unit_id: k for k, u in enumerate(own.units)}
+    _need(all(i in cols for i in new_ids), "the admitting actor's own build holds the new units")
+    _need(len(out.feed) == len(own.feed), "one pool width per population")
+    out.units = tuple(out.units) + tuple(own.units[cols[i]] for i in new_ids)
+    out.feed = [a + [b[cols[i]] for i in new_ids] for a, b in zip(out.feed, own.feed, strict=True)]
+    sl, ol, new = out.learned, own.learned, set(new_ids)
+    _need(
+        set(ol.factory["sources"]) <= set(sl.factory["sources"]),
+        "one return source vocabulary per population (a shared admit adds no source)",
+    )
+    keep = [k for k, r in enumerate(ol.rows) if r["target"] in new]
+    sl.rows.extend(copy.deepcopy(ol.rows[k]) for k in keep)
+    sl.weights.extend(ol.weights[k] for k in keep)
+    for key in ("targets", "birth_rows", "attachments"):
+        pick = {
+            "targets": lambda t: t in new,
+            "birth_rows": lambda p: p[0] in new,
+            "attachments": lambda a: a["target"] in new,
+        }[key]
+        sl.factory[key].extend(copy.deepcopy(x) for x in ol.factory[key] if pick(x))
     return out
 
 
@@ -2530,26 +2581,11 @@ class PosedActor:
 
     def expanded(self, value, birth_records):
         """Stage an admission, preserving every old learned weight/trace/pending arrival."""
-        from snn_data_lake.readout import _IXN_INTENTS
-
         _need(
             self.factory["population_origin"] == "born", "constructed control cannot admit growth"
         )
-        factory = copy.deepcopy(self.factory)
-        for key in ("units", "birth_rows", "w_feed", "attachments"):
-            factory[key] = copy.deepcopy(value[key])
+        factory = self.admit_factory(value, [u.unit_id for u in self.units])
         old_ids = [u.unit_id for u in self.units]
-        new_ids = [r["unit_id"] for r in value["units"]]
-        _need(
-            new_ids[: len(old_ids)] == old_ids and len(new_ids) > len(old_ids),
-            "admission extends the actual ordered segment; no old target replacement",
-        )
-        # New output circuits are explicitly eligible, per owner1038. Existing masks persist.
-        factory["out_eligible"] += [
-            [True] * len(u.out)
-            for u in units_from_rows(value["units"], len(_IXN_INTENTS))
-            if u.unit_id not in old_ids
-        ]
         staged = type(self)(factory, birth_records, self.reader.reservoir_of)
         _need(
             unit_rows(staged.units[: len(old_ids)]) == unit_rows(self.units),
@@ -2585,6 +2621,56 @@ class PosedActor:
         staged.clock, staged.last_event_id = self.clock, self.last_event_id
         staged.reads, staged.teaches = self.reads, self.teaches
         staged.return_neutered = self.return_neutered
+        return staged
+
+    def admit_factory(self, value, old_ids):
+        """The admitting actor's factory after `value` (`old_ids`: its ordered segment): the segment
+        fields from the row, every new output circuit eligible (owner1038), old masks kept."""
+        from snn_data_lake.readout import _IXN_INTENTS
+
+        factory = copy.deepcopy(self.factory)
+        for key in ("units", "birth_rows", "w_feed", "attachments"):
+            factory[key] = copy.deepcopy(value[key])
+        new_ids = [r["unit_id"] for r in value["units"]]
+        _need(
+            new_ids[: len(old_ids)] == list(old_ids) and len(new_ids) > len(old_ids),
+            "admission extends the actual ordered segment; no old target replacement",
+        )
+        factory["out_eligible"] += [
+            [True] * len(u.out)
+            for u in units_from_rows(value["units"], len(_IXN_INTENTS))
+            if u.unit_id not in old_ids
+        ]
+        return factory
+
+    def admitted_onto(self, value, birth_records, population):
+        """Shared-admit row (y): this actor restaged on `population` (the population with the
+        admitted units appended). The admitting actor's factory takes the row as `expanded` does;
+        every actor keeps its reader, its out_stats and its episode entries for every held row,
+        matched by (source, target); the new rows start empty, as a join's do."""
+        factory = self.factory
+        if value["problem_id"] == factory["problem_id"]:
+            _need(factory["population_origin"] == "born", "constructed control cannot admit growth")
+            factory = self.admit_factory(value, self.segment_ids())
+        staged = type(self)(
+            copy.deepcopy(factory), birth_records, self.reader.reservoir_of, population, attach=True
+        )
+        staged.reader.load_state_dict(self.reader.state_dict())
+        new_index = {(r["source"], r["target"]): k for k, r in enumerate(staged.port.rows)}
+        old_to_new = {}
+        for old_k, r in enumerate(self.port.rows):
+            new_k = new_index[(r["source"], r["target"])]
+            old_to_new[old_k] = new_k
+            for attr in ("eligibility", "pre", "post"):
+                getattr(staged.port, attr)[new_k] = getattr(self.port, attr)[old_k]
+        staged.port.pending = [(old_to_new[i], t) for i, t in self.port.pending]
+        for attr in ("clock", "last_event_id", "reset_count"):
+            setattr(staged.port, attr, getattr(self.port, attr))
+        staged.port._validate_state()
+        staged.clock, staged.last_event_id = self.clock, self.last_event_id
+        staged.reads, staged.teaches = self.reads, self.teaches
+        staged.return_neutered = self.return_neutered
+        staged.out_stats = copy.deepcopy(self.out_stats)
         return staged
 
     def retired(self, value, birth_records):

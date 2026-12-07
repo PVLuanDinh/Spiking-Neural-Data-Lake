@@ -5,7 +5,7 @@ held_out.v1 + composite probe), then row append, install, ticket consumed last.
 
 Fixture disclosure (as test_multi_problem_port_2dii): the fixture learner holds no held item after
 one teach, so where a test needs the transaction's held items to hold, the held read is PLANTED
-through test_retire_guard._plant (every read answers by a rule; the transaction's own comparison
+through _plant below (the per-item check answers by a rule; the transaction's own comparison
 runs unchanged). held_out.v1 is never planted except in the drive-move red, where the plant is
 named."""
 
@@ -20,7 +20,6 @@ import pytest
 from test_multi_problem_port_2b import _port_brain, _sources
 from test_multi_problem_port_2di import _bind_b, _two
 from test_r2_replay_hydration import _close_for_restart
-from test_retire_guard import _plant
 
 from snn_data_lake.readout import posed_problem
 from snn_data_lake.readout.posed_problem import PosedActor, PosedRefused
@@ -66,7 +65,7 @@ def _value_and_ticket(brain, pid, unit):
             "source": label,
             "target": unit.unit_id,
             "sign": 1,
-            "weight": 0.2,
+            "weight": 0.001,  # small: the warm afferent bound stays under threshold
             "delay": 0,
             "receipt": "2" * 64,
         }
@@ -95,8 +94,21 @@ def _counts(brain):
     return brain.__dict__.get("_g9_shared_admit_counts", {})
 
 
+def _plant(monkeypatch, rule):
+    """PLANTED held items (disclosed): the transaction's per-item read
+    `Brain._g9_held(actor, epoch)`
+    answers rule(actor, k) for item k. `read_held` itself stays real, so held_out.v1 (which reads
+    through it) is never planted here."""
+    from snn_data_lake.engine.brain import Brain
+
+    def fake(actor, epoch):
+        return tuple(bool(rule(actor, k)) for k in range(len(epoch)))
+
+    monkeypatch.setattr(Brain, "_g9_held", staticmethod(fake))
+
+
 def _live_true(monkeypatch):
-    """PLANTED held read: every read holds (the fixture holds no item after one teach)."""
+    """PLANTED held items: every item holds (the fixture holds no item after one teach)."""
     _plant(monkeypatch, lambda actor, k: True)
 
 
@@ -310,8 +322,9 @@ def test_an_older_build_refuses_the_shared_admit_row_by_its_field_set(monkeypatc
         brain._g9_apply_source(value, ticket=ticket)
         src = _sources()[-1]
         assert posed_problem.posed_source(src)  # this build accepts it
-        with pytest.raises(_old_posed_problem().PosedRefused, match="admission fields"):
-            _old_posed_problem().posed_source(src)
+        old = _old_posed_problem()
+        with pytest.raises(old.PosedRefused, match="admission fields"):
+            old.posed_source(src)
 
 
 # ---- 9. a non-port Brain's admit path is unchanged ---------------------------------------------
@@ -362,8 +375,12 @@ def test_b_crash_between_install_and_ticket_pays_exactly_once_after_restart(monk
             _live_true(m)
             value, ticket = _value_and_ticket(brain, "ii.twin", _unit(12))
 
-            def boom(self, rows):
-                raise RuntimeError("constructed crash before the ticket")
+            real = AdmissionTicket.consume
+
+            def boom(self, rows):  # the door's own final consume only (its check uses a copy)
+                if self is ticket:
+                    raise RuntimeError("constructed crash before the ticket")
+                return real(self, rows)
 
             m.setattr(AdmissionTicket, "consume", boom)
             with pytest.raises(RuntimeError, match="before the ticket"):

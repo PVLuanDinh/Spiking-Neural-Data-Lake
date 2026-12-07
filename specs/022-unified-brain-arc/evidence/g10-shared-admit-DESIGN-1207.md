@@ -161,3 +161,46 @@ precedes the effect, and `ticket.consume` is the last statement (brain.py ~7176)
 13. Order: a crash injected after the append replays the install; a crash before it leaves nothing.
 14. Admit inside a trial, then discard: the live state is byte-unchanged.
 15. Ticket: unconsumed on refusal; consumed exactly once at commit; reuse is refused.
+
+## 10. Build record (A+B confirmed r1 for build 08:35Z, with B's crash add)
+
+Reds first, in their own commit: f7bd202b (`tests/test_g10_shared_admit.py`, 14 tests covering reds 1-16;
+10/11/12 sit inside 2/3, 1 and 5). Fixture plumbing fixed after that commit, disclosed: the admit helper's
+port attachment weight is 0.001 (at 0.2 the warm afferent bound refused the quiet unit at silence); the plant
+is `Brain._g9_held` (the transaction's per-item check), not `read_held`, because held_out.v1 reads through
+`read_held` and a planted read gives the capture seam no drives; the crash plant raises only on the door's own
+final `consume` (the `admit_rows` check consumes a deep copy first); one older-module instance per red.
+
+What was built:
+- `posed_problem`: `SHARED_ADMIT = "shared_v1"`; the admit field set accepts `population_admit` + `trial`
+  {judged, items, lost 0, held_out "unchanged"} only together (older build at dca7473f refuses: red 8b);
+  `PosedActor.admit_factory` (the factory edit, now shared with `expanded`, behaviour unchanged);
+  `PosedActor.admitted_onto` (restage on the grown population: reader, out_stats, episode entries by
+  (source, target); new rows start empty); `_with_units` (copy of the population plus the new units' rows,
+  feed columns, learned rows + weights, factory entries; new ids above every held id; no new source).
+- `brain`: the blanket guard is gone; a port admit still refuses while any actor is refused (condition 1). In
+  the admit branch: admitting actor solved -> `SHARED_ADMIT` refusal; step 2 = today's `held_silence`, plus
+  per-actor counter and the cue / part / other split; ticket checks with the segment (not the population) for
+  `admit_rows`; `G7_TICKET_PAID` when the ticket names units the population already holds (consumption derived
+  from the admit rows: B's add); then `_g9_shared_admit_judge` (stage via `_g9_population_admit`, held items or
+  composite probe, held_out.v1 record per solved actor exact vs a live record taken just before staging);
+  then the row (with the fields), install of the judged staged registry (R-NO-GAP), ticket consumed last.
+  Replay: a `population_admit` row restages every actor as decided. Counters live in
+  `_g9_shared_admit_counts` (apart from `_g9_port_counts`, so spent drivers' reports stay byte-identical).
+  `held_output_record(pid, actors=None)` reads a staged registry.
+- Crash (B): a raise between install and ticket closes the latch and rolls memory back; the row stands; the
+  restart replays it once; the same ticket is then refused `G7_TICKET_PAID` (red 16).
+
+Disclosed limits:
+- 2,048 lines: `make_brain` has no pool-width argument, so red 11 runs at the fixture's 256 only. 2,048 is
+  owed with a widened port fixture.
+- Replaying a shared admit row whose OWNER is refused at a later boot needs the owner's factory from its
+  refused carrier: not built. The boot refuses by name (`SHARED_ADMIT_REPLAY_OWNER_REFUSED`) instead of
+  skipping a population-changing row. Owed, dated 2026-12-07.
+- The old red `test_multi_problem_port_2di::test_admission_on_a_shared_population_is_refused` pinned the
+  blanket guard this row lifts. Its helper names the whole population as the segment, so it is still refused,
+  now by "full actual segment differs from G7 ticket admission"; the match string was changed to that, no row
+  written still asserted.
+
+Runs: 14/14 reds; 298 related tests pass (the /tmp/rel.txt list + the new file), 0 fail after the one
+re-pointed match above.

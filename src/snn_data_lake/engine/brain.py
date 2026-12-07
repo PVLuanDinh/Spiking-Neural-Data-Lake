@@ -6411,6 +6411,15 @@ class Brain:
                 self._g9_population.freeze(pid, value["frozen"])
                 staged._g9_carriers = self._g9_carrier_map(actors)
                 # the solve's actor-local half (its reader's stamp) is skipped below
+            # shared-admit row (y) r1: apply refuses a shared admit while any actor is refused, so
+            # such a row was written while its owner was live. Replaying it needs the owner's
+            # factory, which the refused carrier holds: OWED (dated 2026-12-07); until it is built
+            # the boot refuses by name rather than skip a population-changing row
+            _need(
+                not (value["op"] == "admit" and "population_admit" in value),
+                f"SHARED_ADMIT_REPLAY_OWNER_REFUSED: {pid}'s carrier is refused; its shared admit "
+                "row cannot replay without the owner's factory (owed)",
+            )
         if pid in self._g9_refused:
             # never applied to a refused actor; the event stays in the lake for its re-solve
             entry = self._g9_refused[pid]
@@ -6474,8 +6483,15 @@ class Brain:
                 resolve_problem=lambda p: p in PROBLEMS,
                 known_unit=lambda uid: uid in known,
             )
-            actor = actors[pid].expanded(value, born)
-            actors[pid] = actor
+            if "population_admit" in value:  # shared-admit row (y): as decided at apply
+                _need(self._g9_population is not None, "a shared admit row needs the population")
+                restaged, self._g9_population = self._g9_population_admit(actors, value, born)
+                actors.clear()
+                actors.update(restaged)
+                actor = actors[pid]
+            else:
+                actor = actors[pid].expanded(value, born)
+                actors[pid] = actor
         elif op == "retire":  # one-grower T6c piece B: the unit stays out after every restart
             _need(pid in actors, "retire before actual posed owner binding")
             if self._g9_population is not None:  # step 2d-ii: as recorded, on the population
@@ -6845,15 +6861,17 @@ class Brain:
             for i, ep in enumerate(q_epoch)
         )
 
-    def held_output_record(self, problem_id):
+    def held_output_record(self, problem_id, actors=None):
         """SRC DIGEST ROW (A+B 2026-12-07 07:49Z): the held_out.v1 record of one actor: its held
         read's answer and drives (exact bits) on its held items (Q2: the problem's first teach epoch
         at the actor's seed; a composite: the compose_held_read episodes of `_g9_composite_probe`,
-        with the parts' CURRENT answers), under `platform_key()`, plus its digest."""
+        with the parts' CURRENT answers), under `platform_key()`, plus its digest. `actors` (shared
+        admit's staged read): a registry in place of the live one."""
         from snn_data_lake.readout.posed_problem import HELD_OUT_V, held_out_digest, platform_key
         from snn_data_lake.readout.taught_problems import PROBLEMS
 
-        actor = self._g9_actors[problem_id]
+        registry = self._g9_actors if actors is None else actors
+        actor = registry[problem_id]
 
         def bare(ep):
             return [[t.text, t.role, None] for t in ep]
@@ -6863,12 +6881,12 @@ class Brain:
         parts_list = None
         if comp is not None:
             part_eps = [
-                next(iter(PROBLEMS[p].teach_epochs(self._g9_actors[p].factory["seed"], 1)))
+                next(iter(PROBLEMS[p].teach_epochs(registry[p].factory["seed"], 1)))
                 for p in comp["parts"]
             ]
             parts_list = [
                 [
-                    self._g9_actors[p].read_held(bare(pe[i % len(pe)]))
+                    registry[p].read_held(bare(pe[i % len(pe)]))
                     for p, pe in zip(comp["parts"], part_eps, strict=True)
                 ]
                 for i in range(len(epoch))
@@ -6901,6 +6919,89 @@ class Brain:
         population = _without(self._g9_population, value["unit_id"])
         born = self._g9_birth_records()
         return {p: a.retired_onto(value, born, population) for p, a in actors.items()}, population
+
+    def _g9_population_admit(self, actors, value, born):
+        """Shared-admit row (y) r1: (staged actors, staged population) for an admit onto the shared
+        population: the admitting actor is built on its own new segment, its new units are appended
+        to a copy of the population (`_with_units`, `_join`'s order), and every actor is restaged on
+        it. New objects only; the live registry is untouched until the commit installs them."""
+        from snn_data_lake.readout.posed_problem import (
+            PosedActor,
+            _with_units,
+            population_prefix_holds,
+        )
+
+        pid = value["problem_id"]
+        old = actors[pid]
+        held = {u.unit_id for u in self._g9_population.units}
+        new_ids = [r["unit_id"] for r in value["units"] if r["unit_id"] not in held]
+        own = PosedActor(old.admit_factory(value, old.segment_ids()), born, self._reservoir_of)
+        population = _with_units(self._g9_population, own.population, new_ids)
+        population_prefix_holds(self._g9_population.state(), population)
+        return {p: a.admitted_onto(value, born, population) for p, a in actors.items()}, population
+
+    def _g9_shared_admit_count(self, key, pid=None):
+        """Shared-admit session counters, kept apart from `_g9_port_counts` (whose report spent
+        drivers' rows carry byte-identical)."""
+        counts = self.__dict__.setdefault("_g9_shared_admit_counts", {})
+        if pid is None:
+            counts[key] = counts.get(key, 0) + 1
+        else:
+            slot = counts.setdefault(key, {})
+            slot[pid] = slot.get(pid, 0) + 1
+
+    def _g9_shared_admit_judge(self, value, born):
+        """Shared-admit row (y) r1 steps 1 and 3 (step 2, silence, ran before it in the door): stage,
+        then read every SOLVED actor on the staged objects: a plain actor's held items item by item
+        (lost = right before, wrong after), a composite's probe (any answer change), and every
+        solved actor's held_out.v1 record against one taken on the live objects just before staging
+        (same key: exact, no tolerance). Any loss refuses before the append. Returns (staged
+        registry, the row's trial record)."""
+        from snn_data_lake.readout.posed_problem import PosedRefused, compare_held_out
+        from snn_data_lake.readout.taught_problems import PROBLEMS
+
+        actors = self._g9_actors
+        solved = sorted(p for p, a in actors.items() if a.reader.solved is not None)
+        for p in solved:
+            if p not in PROBLEMS:
+                raise PosedRefused(f"shared admit: no registered held texts for solved {p}")
+        records = {p: self.held_output_record(p) for p in solved}
+        staged = self._g9_population_admit(actors, value, born)
+        items, lost, moved, drive_only = 0, {}, [], []
+        for p in solved:
+            live, copy_ = actors[p], staged[0][p]
+            if "composite" in live.factory:
+                before = self._g9_composite_probe(p, {})
+                after = self._g9_composite_probe(p, staged[0])
+                gone = [i for i, (b, a) in enumerate(zip(before, after, strict=True)) if b != a]
+            else:
+                (epoch,) = PROBLEMS[p].teach_epochs(live.factory["seed"], 1)
+                before = self._g9_held(live, epoch)
+                after = self._g9_held(copy_, epoch)
+                if not any(before):
+                    raise PosedRefused(f"shared admit: held read holds no item ({p})")
+                gone = [i for i, (b, a) in enumerate(zip(before, after, strict=True)) if b > a]
+            items += len(before)
+            now = self.held_output_record(p, staged[0])
+            if gone:
+                lost[p] = gone
+            elif not compare_held_out(records[p], now, ()):
+                moved.append(p)
+                if [a for a, _ in records[p]["items"]] == [a for a, _ in now["items"]]:
+                    drive_only.append(p)
+        for p in sorted(lost) + moved:
+            self._g9_shared_admit_count("admit_shared_refused_retention_session_only", p)
+        for p in drive_only:  # B MEDIUM 1: a numeric false refusal is visible as such
+            self._g9_shared_admit_count("admit_shared_refused_drive_only_session_only", p)
+        if lost:
+            raise PosedRefused(f"shared admit: held items lost {lost} (items {items})")
+        if moved:
+            raise PosedRefused(
+                f"shared admit: held_out moved on {moved} (drive only: {drive_only}; same key "
+                "exact, no tolerance)"
+            )
+        trial = {"judged": solved, "items": items, "lost": 0, "held_out": "unchanged"}
+        return staged, trial
 
     def _g9_apply_source(self, value, *, ticket=None):
         """Append is BEFORE constructor/pool/reader/producer/return/authority mutation."""
@@ -6989,13 +7090,11 @@ class Brain:
                 # step 2d-i: every unit drives every actor's reads, so neither may change the
                 # population yet (retire: 2d-ii; admission onto a shared population: own step);
                 # condition (1): while any actor is refused, every retire is refused
+                # shared-admit row (y) r1 (A+B 2026-12-07 08:35Z): an admit on the shared
+                # population goes through the staged transaction in the admit branch below
                 _need(
-                    self._g9_population is None or op == "retire",
-                    "multi-problem port: admit on a shared population waits for its own step",
-                )
-                _need(
-                    op != "retire" or not self._g9_refused,
-                    "multi-problem port: a posed actor is refused; every retire is refused",
+                    not self._g9_refused,
+                    f"multi-problem port: a posed actor is refused; every {op} is refused",
                 )
             entry = self._g9_refused.get(pid)
             _need(
@@ -7021,6 +7120,12 @@ class Brain:
                 full = units_from_rows(value["units"], len(self.brain._ixn.responses))
                 old_ids = {u.unit_id for u in old.units}
                 new = tuple(u for u in full if u.unit_id not in old_ids)
+                shared_admit = self._g9_port_mode and self._g9_population is not None
+                if shared_admit:  # shared-admit row (y): a solved actor's learner is frozen
+                    _need(
+                        old.reader.solved is None,
+                        "SHARED_ADMIT: the admitting actor is solved (its learner is frozen)",
+                    )
                 _need(
                     not {u.unit_id for u in new} & self._g9_refused_unit_ids(),
                     "G9_UNIT_ID_HELD: a refused posed actor still owns that unit id",
@@ -7042,6 +7147,24 @@ class Brain:
                 if refused:
                     key = "admit_refused_not_silent_session_only"
                     self._g9_port_counts[key] += 1
+                    if shared_admit:  # step 2, per actor, with the cue vs part-text split
+                        for held_pid in refused:
+                            self._g9_shared_admit_count(
+                                "admit_shared_refused_silent_session_only", held_pid
+                            )
+                            kind = (
+                                "cue"
+                                if "composite" in self._g9_actors[held_pid].factory
+                                else "part"
+                                if any(
+                                    held_pid in (a.factory.get("composite") or {}).get("parts", ())
+                                    for a in self._g9_actors.values()
+                                )
+                                else "other"
+                            )
+                            self._g9_shared_admit_count(
+                                "admit_shared_refused_split_session_only", kind
+                            )
                     comp = self._g9_port_counts["composite_refused_not_silent_session_only"]
                     for held_pid in refused:  # G10 step 3: the pressure on composite actors
                         if "composite" in self._g9_actors[held_pid].factory:
@@ -7057,17 +7180,35 @@ class Brain:
                     )
                 consumed_rows = [r for r in value["birth_rows"] if r["unit_id"] not in old_ids]
                 _need(
-                    type(ticket) is AdmissionTicket and ticket._consumed is False and new,
+                    type(ticket) is AdmissionTicket and ticket._consumed is False,
                     "actual unconsumed G7 ticket required",
                 )
+                if shared_admit:
+                    # B (08:35Z): consumption is derived from the admit rows themselves: a unit the
+                    # population holds was paid by its admit row (replayed after a crash between
+                    # the install and the ticket), so this ticket cannot pay again
+                    _need(
+                        not ticket.ids & old_ids,
+                        "G7_TICKET_PAID: an admit row already paid this ticket's units",
+                    )
+                _need(new, "actual unconsumed G7 ticket required")
                 _need(
                     all(born.get(r["unit_id"]) == r for r in consumed_rows),
                     "actual lake births differ from admitted labels",
                 )
+                segment = old.segment_units() if shared_admit else old.units
                 _need(
-                    tuple(admit_rows(old.units, new, consumed_rows, copy.deepcopy(ticket))) == full,
+                    tuple(admit_rows(segment, new, consumed_rows, copy.deepcopy(ticket))) == full,
                     "full actual segment differs from G7 ticket admission",
                 )
+                if shared_admit:  # steps 1 + 3: stage and the staged retention read
+                    shared_staged, shared_trial = self._g9_shared_admit_judge(value, born)
+                    value = {
+                        **value,
+                        "population_admit": posed_problem.SHARED_ADMIT,
+                        "trial": shared_trial,
+                    }
+                    source = posed_source(value)
             else:
                 _need(ticket is None, "ticket belongs only to explicit admission")
                 if op != "bind":
@@ -7096,6 +7237,8 @@ class Brain:
                     raise
             elif op == "bind":
                 staged_actor = PosedActor(value["factory"], born, self._reservoir_of)
+            elif op == "admit" and "population_admit" in value:
+                staged_actor = shared_staged[0][pid]
             elif op == "admit":
                 staged_actor = self._g9_actors[pid].expanded(value, born)
             elif op == "retire":
@@ -7149,6 +7292,11 @@ class Brain:
                 if op == "retire" and self._g9_population is not None:
                     self._g9_actors = dict(staged_registry[0])
                     self._g9_population = staged_registry[1]
+                    actor, answer = staged_actor, None
+                elif op == "admit" and "population_admit" in value:
+                    # shared-admit row (y): the judged staged registry is installed (R-NO-GAP)
+                    self._g9_actors = {**self._g9_actors, **shared_staged[0]}
+                    self._g9_population = shared_staged[1]
                     actor, answer = staged_actor, None
                 elif staged_actor is not None:
                     actor = staged_actor
