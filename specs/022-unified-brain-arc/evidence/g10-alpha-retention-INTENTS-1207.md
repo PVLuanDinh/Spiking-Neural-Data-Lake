@@ -92,3 +92,57 @@ Open for A+B (r1):
   once that row lands.
 - Q2/Q3 (door admit op with constructed candidate; beside arm P' = i.S0C1) carried as recommended
   unless A+B say otherwise before the seed claim.
+
+## 6. r3 RE-CUT on the port Brain (2026-12-07 ~06:25Z, pre-data; build 8ecbd7a8; A+B 06:00Z Q4)
+
+Label on every quote (A+B): "one part real (twin, label arm), one planted (xor); T5 tested for twin only".
+Twin depends on the owed one-rule decision for posed readers (O3 stays composite-only). Scope: retention of
+a composite INSIDE the shared population (step 3 (S)); no live path.
+
+Home: one throwaway Brain, multi_problem_port=True. Bind order: ii.xor (planted, units 0-2), ii.twin (real,
+RSTDP_D label arm, units 10-11), Q = c1d composite (unit 40, (c)'s q_factory: out born 0, label_1a_margin,
+m_r 0.2029078), all in ONE population (step 3). Preflight (no seeds, dev seed 0): the three bind; P binds
+after; if any bind is refused the run stops, nothing substituted.
+
+Phase 0 (twin real): ii.twin taught on its own path with RSTDP_D until its held read is right on all 4
+items (its own solved rule), cap 200 epochs; then the door's solved op (freeze set written). Not solved by
+the cap = run VOID. ii.xor: answers PLANTED exactly as (c) (alpha_learnability's planted respond), marked
+solved through the door's solved op (B1: a real xor needs a selective unit; unit-source row).
+
+Phase 1: (c)'s plain S-high run of Q to epoch 40, Q reading twin's REAL answers (door on-demand fill,
+part_turns) and xor's planted ones. PATH SHOWN at 40 enters phase 2; otherwise the run reports its phase-1
+tier only. After PATH SHOWN, Q is marked solved through the door (every part solved; S4 freezes unit 40).
+
+Phase 2 (Q not taught): P = i.S0C0 binds into the shared population and is taught 40 epochs; beside arm
+P' = i.S0C1 (registered, neither a part nor Q, binds under the port: cited in preflight). Growth = door
+admit at epochs 10/20/30/40, labelled "growth by door admit at epochs 10/20/30/40, not the brain's own
+loop" (Q1 below for the trigger). Each admission row: epoch, certificate kind + why (branch K arm read),
+candidate ids, outcome (admitted / refused + reason), composite_refused_not_silent_session_only after it,
+population size. Then 40 epochs of plain teaching attempted on each part: solved parts are frozen (the
+door refuses a solved learner's teach: G9_SOLVED_FROZEN), refusals counted.
+
+Reads after phase 2: Q's held read on all 4 combos through compose_held_read (twin real, xor planted), Q's
+reader leads vs m_r, unit 40's spikes and role polytope; twin's held reads item by item; F5: unit 40's
+spike count during every P/P' event and held item (expected 0); the free-check field list (T1 Q unit, T2
+Q's keyed rows, T3 pool, T4 Q's feed column, T5 parts' held answers, T6 Q's reader) before vs after.
+
+Verdicts: RETAINED = right x4, every lead >= m_r, role polytope passing ("held by join silence" quoted for
+the feed channel, with the refusal count); BELOW FLOOR = right x4, some lead < m_r; NOT RETAINED =
+otherwise. A twin answer that changed is reported by item with Q's read under it ("part moved", named
+apart). A moved Q carrier field (T1, T2, T4, T6) is a FINDING named by field (no longer held by
+construction), never silently passed. VOID: more than 2 of 8 seeds VOID = INCONCLUSIVE.
+
+Seeds: 8 fresh (proposed 50158-50165, above the last spent 50157; repo scan before the claim), claimed
+after A+B confirm r3 and after the driver sha is sent (B's rule). Cost: phase 0 up to 200 epochs x 4 items
+per seed, plus (c)'s 40 epochs, plus 2 x 40; several minutes per seed and arm.
+
+Open for A+B (r3):
+- Q1. Growth trigger: every posed certificate kind that licenses admission today is withheld (branch K's
+  CAPACITY kinds return UNRESOLVED with CONE_ADMISSION_WITHHELD; point 6 reads UNRESOLVED), so a
+  certificate-gated admit gives 0 admissions ("T1 not exercised"). Options: (i) keep certificate-gated
+  (honest, likely 0 admissions); (ii) FORCED threat admits at 10/20/30/40 whenever P's held read is not
+  right x4, certificate read and reported beside, labelled "forced growth (threat test), not a certificate
+  decision" (recommended: it is the only way the population grows under Q here).
+- Q2. Candidate shape: the grower's draw shape (GrowthLoop.grown_source's trace_train call), as the held r2
+  driver did. OK?
+- Q3. Twin's solved rule: its own held read right x4 (as phase 0 of r1), then the door's solved op. OK?
