@@ -281,3 +281,113 @@ def test_mask_not_threaded_withholds_separable_but_not_capacity(monkeypatch):
         base=np.array([[-1.0, 0.0], [0.0, 1.0]]),
     )
     assert r["kind"] == "CAPACITY_IN_CONE"
+
+
+# --- r2 (dated amendment sec 13, A+B confirmed for build 2026-12-07 05:37Z) ----------------------
+
+
+def _core(g, ys, signs, *, w_max=4.0, base=None, e=None):
+    """cone_core on planted psp = g^T with E = I (w = c on the item lines) unless e is given."""
+    n = len(ys)
+    g = np.asarray(g, float)
+    return cc.cone_core(
+        w0=np.zeros((len(signs), g.shape[0])),
+        e_rows=[np.eye(n) if e is None else np.asarray(e, float)] * len(signs),
+        psp=g.T,
+        ys=ys,
+        signs=signs,
+        lr=0.1,
+        w_max=w_max,
+        base=np.zeros((n, len(signs))) if base is None else np.asarray(base, float),
+    )
+
+
+STRUCT2 = [["pos", "neg"], ["neg", "pos"]]
+
+
+def test_r2_1_bounded_infeasible_reads_capacity_in_band_with_exact_certificate():
+    """(A) d.psp0 >= T and -d.psp1 >= T with psp0 = (1, 1), psp1 = (1, 1.001) need d2 <= -200 T/0.1:
+    feasible in the unboxed cone (not CAPACITY_IN_CONE), infeasible at |w| <= 4 (CAPACITY_IN_BAND)."""
+    r = _core([[1.0, 1.0], [1.0, 1.001]], [0, 1], STRUCT2)
+    assert r["kind"] == "CAPACITY_IN_BAND", r
+    assert r["decided_by"] == "bounded check"
+    assert r["label"] == cc.CONE_BAND_LABEL and r["disclosure"] == cc.CONE_BAND_DISCLOSURE
+    b = r["bounded"]
+    assert cc.check_bounded_farkas(b["A"], b["b"], b["signs"], r["farkas_band"])
+    relaxed = [v + 1000 for v in b["b"]]  # every bound loosened: no longer a certificate
+    assert not cc.check_bounded_farkas(b["A"], relaxed, b["signs"], r["farkas_band"])
+
+
+def test_r2_2_feasible_at_band_is_not_capacity_in_band():
+    r = _core([[1.0, 0.0], [0.0, 1.0]], [0, 1], STRUCT2)
+    assert r["kind"] == "SEPARABLE_IN_CONE"
+    assert r["band_edge"] == (r["max_abs_w"] >= 4.0 - cc.READER["tol"])
+
+
+def test_r2_3_box_only_miss_stays_unresolved_with_needed_w():
+    """(A + B no-box) S_B is exactly feasible (|w| ~ 5e-7) but only with |c| ~ 5e5 > READER box: the
+    boxed SEPARABLE step misses, no bounded certificate exists, so UNRESOLVED with needed_w reported."""
+    e = [[1.0, 0.0], [1.0, 1e-12]]
+    g = [[0.0, 1.0], [0.0, -1.0]]
+    r = _core(g, [0, 1], [["free", "free"], ["free", "free"]], e=e)
+    assert r["kind"] == "UNRESOLVED", r
+    assert "needed_w" in r and "lp_status_needed_w" in r
+
+
+def test_r2_4_capacity_certificates_are_computed_without_the_c_box():
+    """(B) the bounded system carries no c bounds beyond the cone signs (the box is SEPARABLE-only)."""
+    r = _core([[1.0, 1.0], [1.0, 1.001]], [0, 1], STRUCT2)
+    assert r["bounded"]["c_box"] is None
+    assert cc.READER["box"] not in [abs(float(v)) for v in r["bounded"]["b"]]
+
+
+def test_r2_5_code_resolution_merges_sub_ulp_pairs_only():
+    x = 0.75
+    one_ulp = [[x, 0.5], [np.nextafter(x, 1.0), 0.5]]
+    r = _core(one_ulp, [0, 1], STRUCT2)
+    assert r["kind"] == "CAPACITY_AT_RESOLUTION", r
+    assert r["code_resolution_merge"] == [(0, 1)]
+    assert r["label"] == cc.CONE_RESOLUTION_LABEL
+    far = [[x, 0.5], [x + 1e3 * np.spacing(x), 0.5]]
+    assert _core(far, [0, 1], STRUCT2)["kind"] != "CAPACITY_AT_RESOLUTION"
+
+
+def test_r2_6_degenerate_step_1_routes_to_step_2():
+    """Columns 1e-10 apart (xor-like): whatever step 1 reads at tolerance, it never stops there
+    without an exact certificate; step 2 / the bounded check decide (needs |w| ~ 1e9 -> IN_BAND)."""
+    r = _core([[1.0, 1.0], [1.0, 1.0 + 1e-10]], [0, 1], STRUCT2)
+    assert r["kind"] in ("CAPACITY_IN_BAND", "UNRESOLVED")
+    assert "D1" in r and r["decided_by"] in ("step 2", "bounded check")
+
+
+def test_r2_7_adapter_withholds_every_cone_capacity_kind():
+    from snn_data_lake.growth import growth_loop as gl
+
+    for kind in ("CAPACITY_IN_CONE", "CAPACITY_IN_BAND", "CAPACITY_AT_RESOLUTION"):
+        d = cc.Diagnosis(kind, 0, log={})
+        assert gl._cone_kind_to_loop(d) == "UNRESOLVED"
+        assert d.log["why"] == gl.CONE_ADMISSION_WITHHELD
+    assert gl._cone_kind_to_loop(cc.Diagnosis("SEPARABLE_IN_CONE", 0, log={})) == "SEPARABLE"
+
+
+def test_r2_8_over_band_fixed_weight_reads_unresolved():
+    r = cc.cone_core(
+        w0=np.array([[0.0, 0.0], [5.0, 0.0]]),
+        e_rows=[np.eye(2), np.eye(2)],
+        psp=np.array([[1.0, 1.0], [1.0, 1.001]]).T,
+        ys=[0, 0],
+        signs=[["pos", "pos"], ["zero", "zero"]],
+        lr=0.1,
+        w_max=4.0,
+        base=np.array([[0.0, 0.0], [0.0, 0.0]]),
+    )
+    assert r["kind"] != "CAPACITY_IN_BAND"
+    if r["kind"] == "UNRESOLVED" and r.get("decided_by") == "bounded check":
+        assert r["why"] == cc.OVER_BAND_START
+
+
+def test_r2_9_band_edge_flag_on_a_separator_at_w_max():
+    """psp = 0.125 I: margin 1.0 (the cap) needs d = 8 = w_max - (-w_max): the separator sits at the edge."""
+    r = _core([[0.125, 0.0], [0.0, 0.125]], [0, 1], STRUCT2)
+    assert r["kind"] == "SEPARABLE_IN_CONE"
+    assert r["band_edge"] is True
