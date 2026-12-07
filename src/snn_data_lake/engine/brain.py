@@ -6183,6 +6183,8 @@ class Brain:
         actors, refused = {}, {}
         self._g9_refused_logged = set()
         self._g9_recovered = []
+        self._g9_port_degraded = None
+        self._g9_refused_factory = {}
         faults = []  # carriers that failed with a code fault, not a posed refusal
         for pid, state in sorted(saved.items()):
             kept = copy.deepcopy(state)  # before any restore code can touch it
@@ -6390,6 +6392,13 @@ class Brain:
             )
             return
         pid = value["problem_id"]
+        if self._g9_port_degraded is not None and pid not in actors:
+            # shared-admit first-use item 1: the port is degraded (every actor refused by name);
+            # every later posed row is skipped and counted, never applied, never a boot stop
+            self._g9_refused.setdefault(pid, self._g9_refusal_entry(None, self._g9_port_degraded))
+            self._g9_skip(pid, event)
+            staged._g9_carriers = self._g9_carrier_map(actors)
+            return
         if pid in self._g9_refused and self._g9_population is not None:
             # port (A+B 22:51Z): a POPULATION-changing row always replays as recorded, whatever its
             # owner's carrier state; only the refused actor's own state (reader, episode, teaching)
@@ -6403,6 +6412,9 @@ class Brain:
                     self._g9_population.retired_over.setdefault(refused_pid, []).append(
                         value["unit_id"]
                     )
+                # the owner's tracked factory no longer matches its segment: a later shared admit
+                # of it degrades the port (factory retire edit not built; disclosed)
+                self._g9_refused_factory[pid] = None
                 actors.clear()
                 actors.update(restaged)
                 staged._g9_carriers = self._g9_carrier_map(actors)
@@ -6411,22 +6423,18 @@ class Brain:
                 self._g9_population.freeze(pid, value["frozen"])
                 staged._g9_carriers = self._g9_carrier_map(actors)
                 # the solve's actor-local half (its reader's stamp) is skipped below
-            # shared-admit row (y) r1: apply refuses a shared admit while any actor is refused, so
-            # such a row was written while its owner was live. Replaying it needs the owner's
-            # factory, which the refused carrier holds: OWED (dated 2026-12-07); until it is built
-            # the boot refuses by name rather than skip a population-changing row
-            _need(
-                not (value["op"] == "admit" and "population_admit" in value),
-                f"SHARED_ADMIT_REPLAY_OWNER_REFUSED: {pid}'s carrier is refused; its shared admit "
-                "row cannot replay without the owner's factory (owed)",
-            )
+            if value["op"] == "admit" and "population_admit" in value:
+                # shared-admit first-use item 1 (A 08:53Z): apply refuses a shared admit while any
+                # actor is refused, so the row was written while its owner was live. The population
+                # half replays as recorded, built from the owner's KEPT factory and the row's own
+                # segment fields; the owner's own half (its factory) is skipped below and counted.
+                # If no kept factory rebuilds the row, the port degrades BY NAME; never a boot stop
+                self._g9_replay_owner_refused_admit(staged, actors, value, event)
+                if self._g9_port_degraded is not None:
+                    return
         if pid in self._g9_refused:
             # never applied to a refused actor; the event stays in the lake for its re-solve
-            entry = self._g9_refused[pid]
-            entry["skipped"] += 1
-            if entry["first"] is None:
-                entry["first"] = event["event_id"]
-            entry["last"] = event["event_id"]
+            self._g9_skip(pid, event)
             return
         op = value["op"]
         born = self._g9_birth_records()
@@ -6515,6 +6523,80 @@ class Brain:
         actor.last_event_id = event["event_id"]
         self._g9_set_aside(staged, "displaced")
         staged._g9_context = self._g9_actor_context(actor, actor_context)
+        staged._g9_carriers = self._g9_carrier_map(actors)
+
+    @staticmethod
+    def _g9_refusal_entry(carrier, reason):
+        return {
+            "carrier": carrier,
+            "reason": reason,
+            "skipped": 0,
+            "first": None,
+            "last": None,
+            "unsynced": 0,
+            "context": None,
+            "context_state": None,
+        }
+
+    def _g9_skip(self, pid, event):
+        entry = self._g9_refused[pid]
+        entry["skipped"] += 1
+        if entry["first"] is None:
+            entry["first"] = event["event_id"]
+        entry["last"] = event["event_id"]
+
+    def _g9_replay_owner_refused_admit(self, staged, actors, value, event):
+        """Shared-admit first-use item 1: replay a shared admit row whose owner `pid` is refused at
+        this boot. The owner's factory is its kept carrier's (or, after an earlier such row this
+        boot, the one that row advanced); `admit_factory` refuses it unless the row extends exactly
+        its segment. Success: the population grows as recorded, every live actor is restaged on it
+        (as at apply), the owner stays refused. Any failure: the port is DEGRADED by name: every
+        live actor is refused with its carrier as replayed so far, the population stays at the last
+        row it holds, and every later posed row is skipped and counted (re-solve owes them)."""
+        from snn_data_lake.readout.posed_problem import (
+            PosedActor,
+            _need,
+            _with_units,
+            population_prefix_holds,
+        )
+
+        pid = value["problem_id"]
+        carrier = self._g9_refused[pid]["carrier"]
+        factory = self._g9_refused_factory.get(
+            pid, carrier.get("factory") if type(carrier) is dict else None
+        )
+        try:
+            _need(type(factory) is dict, "no kept factory for the refused owner")
+            _need(factory.get("population_origin") == "born", "constructed control cannot admit")
+            born = self._g9_birth_records()
+            kept = PosedActor(copy.deepcopy(factory), born, self._reservoir_of)
+            grown = kept.admit_factory(value, kept.segment_ids())
+            own = PosedActor(grown, born, self._reservoir_of)
+            held = {u.unit_id for u in self._g9_population.units}
+            new_ids = [r["unit_id"] for r in value["units"] if r["unit_id"] not in held]
+            population = _with_units(self._g9_population, own.population, new_ids)
+            population_prefix_holds(self._g9_population.state(), population)
+            restaged = {p: a.admitted_onto(value, born, population) for p, a in actors.items()}
+        except (MemoryError, OSError):
+            raise  # a fault of this boot, not of the row: close, refuse nothing
+        except Exception as exc:
+            self._g9_port_degraded = (
+                f"SHARED_ADMIT_REPLAY_DEGRADED: event {event['event_id']} ({pid}'s shared admit) "
+                f"cannot replay with {pid} refused: {type(exc).__name__}: {exc}"
+            )
+            for p, actor in sorted(actors.items()):
+                self._g9_refused[p] = self._g9_refusal_entry(
+                    actor.state_dict(), self._g9_port_degraded
+                )
+                self._g9_skip(p, event)
+            self._g9_skip(pid, event)
+            actors.clear()
+            staged._g9_carriers = self._g9_carrier_map(actors)
+            return
+        self._g9_refused_factory[pid] = grown
+        self._g9_population = population
+        actors.clear()
+        actors.update(restaged)
         staged._g9_carriers = self._g9_carrier_map(actors)
 
     def _g9_port_join(self, actors, factory, born, *, replay=False):
@@ -6647,6 +6729,7 @@ class Brain:
                 "frozen_by": {} if pop is None else copy.deepcopy(pop.frozen_by),
                 "mid_episode_binds": [] if pop is None else copy.deepcopy(pop.mid_episode_binds),
                 **copy.deepcopy(self._g9_port_counts),
+                **({} if self._g9_port_degraded is None else {"degraded": self._g9_port_degraded}),
             }
 
     def retire_posed_unit(self, problem_id, unit_id, *, ledger):
@@ -7904,6 +7987,10 @@ class Brain:
         }
         self._g9_refused_logged = set()  # refused actors whose refusal a checkpoint recorded
         self._g9_recovered = []  # problem ids back in service at this boot after a refusal
+        # shared-admit first-use item 1: this boot's named degraded port state (None = whole), and
+        # each refused owner's factory as advanced by its replayed shared admits (None = unusable)
+        self._g9_port_degraded = None
+        self._g9_refused_factory = {}
         self._g9_store = None  # the owner-mode goal store; never lent (built below, in the try)
         self._g9_lock_path = None  # the owner lock file; recorded only after a successful build
         self._g9_lock_token = None  # this Brain's hold on the cross-process goal-writer lock

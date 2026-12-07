@@ -1,19 +1,21 @@
-"""Shared-admit row (y) first-use item 1 (design g10-shared-admit-DESIGN-1207.md sec 10.1, A 08:53Z):
-a replay of a shared admit row whose OWNER's carrier is refused at a later boot must never stop the
-boot. The population change replays as recorded (built from the owner's kept factory, the row's own
-segment fields); only the owner's actor-local half is skipped and counted. When the owner's kept
-factory cannot rebuild the row, the port enters a NAMED degraded state (every posed actor refused by
-name, carriers kept, every later posed row skipped and counted); the brain still boots.
+"""Shared-admit row (y) first-use item 1 (design g10-shared-admit-DESIGN-1207.md sec 10.1,
+A 08:53Z): a replay of a shared admit row whose OWNER's carrier is refused at a later boot must
+never stop the boot. The population change replays as recorded (built from the owner's kept
+factory and the row's own segment fields); only the owner's actor-local half is skipped and
+counted. When the owner's kept factory cannot rebuild the row, the port enters a NAMED degraded
+state (every posed actor refused by name, carriers kept, every later posed row skipped and
+counted); the brain still boots.
 
-Boots are driven through `_boot_from` (test_multi_problem_port_2dii): restore a checkpoint's carrier
-map after damaging one carrier, then replay every later posed row through `_g9_replay_event`."""
+Boots are driven through `_boot_from` (test_multi_problem_port_2dii): restore a checkpoint's
+carrier map after damaging one carrier, then replay every later posed row through
+`_g9_replay_event`."""
 
 import json
 
 from test_g10_shared_admit import _live_true, _pop, _unit, _value_and_ticket
 from test_multi_problem_port_2b import _port_brain
-from test_multi_problem_port_2dii import _boot_from, _checkpoint, _damage, _posed_events
 from test_multi_problem_port_2di import _two
+from test_multi_problem_port_2dii import _boot_from, _checkpoint, _damage, _posed_events
 
 
 def _admitted(brain, monkeypatch):
