@@ -105,3 +105,77 @@ for any use of those numbers.
   (about 3.5 h), or only after the reader plateaus (min lead not up in 25 epochs).
 - **Q3 (bar):** 6 of 8 SOLVED-HELD and above both controls. Or report counts only and make no claim at n = 8?
 - **Q4 (seeds):** fresh 50190-50197 (recommended), or a dated amendment to reassign the held block.
+
+## 9. r1: A CONFIRM WITH CHANGES and B CONFIRM FOR r1 WITH CHANGES (2026-12-07 12:35Z). This section governs; freeze on both confirms
+
+### 9.1 MET needs ALL of the following (A's and B's reading rules, conjoint)
+
+1. **6 of 8.** GROWTH is SOLVED-HELD at D1 under the band on at least 6 of the counted seeds ("chosen, not
+   derived"). The bar scales with the counted seeds; see 9.2.
+2. **Paired rule vs SHAM and vs BARE (A).** A seed is discordant when one arm is SOLVED-HELD and the other is
+   not. GROWTH beats a control when at least 6 discordant pairs favour it and none goes against it
+   (one-sided sign test p = 0.016). Fewer than 6 discordant pairs is INCONCLUSIVE, never NOT MET.
+3. **SHAM <= 2/8 (B).** The claim "selective source beats random source on this fixture" is made only if
+   GROWTH >= 6/8 AND SHAM <= 2/8. Otherwise only the paired per-seed counts are reported, with no
+   comparative claim.
+4. **No fault on any run** (9.3).
+
+The per-seed counts of every arm are always reported, whatever the reading.
+
+### 9.2 Certificate precondition per seed (A 2)
+
+- At its first checkpoint, every counted seed must license CAPACITY (any CAPACITY kind, all 14 re-tests on
+  the side).
+- A seed that does not is reported and excluded, never replaced.
+- The bar scales (6 of 8 -> ceil(6/8 x n)) only if at least 7 seeds remain. Otherwise the run is UNREAD.
+
+### 9.3 Faults (each voids its run, recorded, reported)
+
+- A solved actor's held_out record moves. Compared exactly on all three arms (A 3).
+- max |w| > w_max on P's reader.
+- A draw without a licence.
+- A column outside its owner's scope.
+- **BARE reaching SOLVED-HELD at D1 under the band on a licensed seed.** That is an instrument fault (A 2) and
+  a finding against the certificate, which goes back to the reviewers (B 1).
+
+### 9.4 Schedule, stated (A 4, B 3)
+
+- **Checkpoint every 25 epochs** (Q2: both accepted it; plateau-only refused).
+- **Teach epochs continue between checkpoints,** inside the 400-epoch cap.
+- **Draws per licensed checkpoint:** draw candidates one at a time until one is admitted, or until the
+  problem's draw cap (4|S|) is spent. Admissions are capped at |S|.
+- **The teach cap does NOT reset after an admit** (A's recommendation). A late admit gets fewer epochs.
+  Each seed's admit epochs are reported.
+
+### 9.5 Over-growth reported as harm (B 2)
+
+- Per seed and arm, report **admits minus k\***. It is never netted against a solve.
+- **k\* for i.S1C0 is computed pre-data,** after the part 2 build and before the seed claim, by a planted
+  read:
+  - the smallest number of one-item indicator units (one per support item of the licensed certificate,
+    each firing exactly on its item, column from THE producer) whose addition makes the certificate
+    SEPARABLE_IN_CONE at margin >= T;
+  - "none" if no subset lifts, and then admits minus |S| is reported.
+- The value is written into this file before the claim.
+
+### 9.6 Q1-Q4 answers recorded
+
+- **Q1: no fourth arm.** sham_column is column-only, with the same law as THE producer: the red
+  R-SHAM-COLUMN pins 8 lines at |0.5| inside the keyed set, from the candidate's key (tests/
+  test_unit_output_path.py). The draws are matched to GROWTH by `source_arm_spec` (same caps, negatives,
+  draw count and seed; R-SHAM-SAME, which passes at the part 1 build). The code cite is sent with the part 2
+  build sha.
+- **Q2: every 25 epochs,** with the driver crash-safe:
+  - a partial seed reruns whole;
+  - a completed seed never reruns;
+  - before any read, the result bytes are checked against the jsonl;
+  - nothing is read until all 24 runs are done.
+- **Q3:** keep 6/8 ("chosen, not derived") plus the paired rule and B's SHAM <= 2/8 (9.1). Counts are always
+  reported.
+- **Q4: fresh 50190-50197.** Dated line (2026-12-07): **50174-50181 stay held** for the forced-growth
+  retention re-cut (intents 6.5). That is a different driver and question. They are not reassigned here.
+
+### 9.7 Platform and scale
+
+- Every row carries the platform key (held_out.v1 platform/BLAS key). The claim is keyed to that platform.
+- A certificate at every checkpoint is fine for dev. The narrowing row is owed before any live use.
