@@ -191,3 +191,52 @@ Open for A+B (r3):
   - Dev seed 1 (i.S0C1) smoke: the only src calls were `_g9_composite_solved` at Q's solve (record only);
     0 alarms; 0 answers moved; RETAINED with P "joined but unsolved" (4 of 8).
 - SEEDS CLAIMED: 50166-50173, G3, (a) re-run on the port Brain with the fixed driver. Read once.
+
+### 6.3 FORCED-GROWTH re-run on the shared-admit build (r4 DRAFT, 2026-12-07 ~09:20Z, pre-data)
+
+Asked by A+B 08:35Z (design sec 9 Q4): (a) re-runs right after shared admit lands, criteria first, fresh claimed
+seeds. Build: PR 23 d9ed86ea (shared-admit row (y) r1). Nothing below has run.
+
+Label (every quote): "forced growth / starvation baseline", plus the carried lines: "one part real (twin, label
+arm), one planted (xor); T5 tested for twin only"; "forced growth (threat test), not a certificate decision";
+xor and Q "marked solved by the test (door op), not by its own rule".
+
+Protocol: as 6 / 6.1 / 6.2 (driver 405575eb with its digest-alarm assertion), with these changes only:
+1. Forced admits now reach the shared-admit transaction instead of the blanket refusal. Each offer's outcome is
+   one of: admitted; refused at step 2 (silence, with the refused actor and cue / part / other split); refused at
+   step 3 (retention: items lost, or held_out moved, drive-only named); refused for any other reason (text kept).
+2. FIXTURE FIX, needed before any seed: the planted xor gives the held_out capture seam no drives, so every
+   shared admit would refuse with "held_out.v1: the held read produced no drives" (finding at 85ad7b89). The
+   driver's planted respond feeds `_g9_capture` an INDICATOR drive vector (1.0 on the planted answer, 0.0
+   elsewhere), as Check A did. Label: "xor held_out drives are a planted indicator". Twin and Q drives are real.
+3. Offers per checkpoint: see Q1. Draw shape unchanged (grower's trace_train draw, ordinals continue from 1).
+4. Row fields added: the shared-admit counters (`_g9_shared_admit_counts`) after each checkpoint; per offer the
+   population size before and after; the starvation trigger value (design sec 9 Q3: refusals > 80% over the last
+   20 offers, firing only after at least 10 offers in the run; report-only, it never stops a run).
+5. t1 line: "T1 exercised through the shared-admit door" when at least one offer reached step 3 or was admitted;
+   otherwise "T1 pressure all refused at silence".
+
+A's prediction (pre-data, 06:59Z / 08:32Z): most offers are refused at step 2 or step 3, and P stays unsolved in
+most runs.
+
+Readings fixed now:
+- Per arm (i.S0C0, i.S0C1): Q outcome (RETAINED / BELOW FLOOR / NOT RETAINED, as 6) and P outcome (refused at
+  bind / joined unsolved k of n / solved).
+- Unqualified "retained under growth" only if both arms are RETAINED with at least one admitted unit per run in a
+  majority of runs and P bound and taught. If P never learns, the result says retention stayed "without pressure".
+  If P learns with Q held, that is the headline, still under the labels above (one real part, n = 1 twin).
+- The refusal split (cue / part / other) is reported pooled and per arm, for the empty-cue row.
+- Any admitted unit that moves a part answer or Q's held read is impossible by construction (step 3 refuses
+  it); if a moved answer is seen anyway it is a FAULT and stops the read.
+
+Seeds: 8 fresh, proposed 50174-50181 (repo scan clean above the last spent 50173), x 2 arms = 16 runs, crash-safe
+(jsonl per run, resume script as 6.2). Claimed only after A+B confirm this text and the driver sha is sent.
+Cost: about 3-6 min per run at 3 processes (6.2 timing), more if Q1 (b).
+
+Open for A+B (r4):
+- Q1. Offers per checkpoint: (a) one, as before (4 per run; the starvation trigger cannot fire, the pooled rate
+  is reported only); or (b) five (20 per run, ordinals 1-20; the trigger can fire). Recommended (b): the row
+  asked for a starvation reading and (a) cannot give one.
+- Q2. The indicator drives for planted xor (change 2): OK as labelled?
+- Q3. A P bind refusal stays the verdict "held by refusing P (T1 pressure all refused)" (shared admit does not
+  touch the bind path). OK?
