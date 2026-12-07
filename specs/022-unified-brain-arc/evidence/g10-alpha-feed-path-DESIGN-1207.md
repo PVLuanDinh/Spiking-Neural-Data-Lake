@@ -98,3 +98,45 @@ never answered, so under reward-on-answer it is never raised (P3). The margin th
 ## 8. Not claimed
 
 No composition claim. No live use. The probe is report-only on a spent seed.
+
+## 9. r1: A+B CONFIRMED the diagnosis, PICKED O3 (relay 2026-12-07 03:54Z). Union, written before any build
+
+- PROBE FINDING (report only, SPENT 50110): "C1 as worded predicted NOT SHOWN: reward on the reader's own answer
+  cannot learn a never-answered label here (exploration failure)". O2 (the existing label mode, uncentred) is
+  recorded as a second predicted failure. O1 rejected (no fresh seeds spent on a predicted failure).
+- DATED PRE-DATA AMENDMENT to C1 (2026-12-07): no new rule. The one helper `out_arm_d` (arm "1a") gates the
+  composite Q reader's LABEL teaching: on a teach, d_target = out_arm_d("1a", li=target, d=+1, target, answer); if
+  it is 0 (the answer is right) the reader is not touched; otherwise the learner's existing label step runs
+  (`interact(features, label)`: +1 on the taught neuron, -1 on the wrong answer = out_arm_d("1a") on the answer's
+  d = -1). DISCLOSED: the probe on spent seed 50110 informed this change.
+- SCOPE: opt-in marker `"reader_teach": "label_1a"` on a COMPOSITE factory only (refused otherwise), set at bind.
+  Only that Q actor's own reader changes. Every other reader is byte-identical (red); parts' readers are never
+  touched (R-PARTS-HELD). The reward path (producer) is not called on a marked Q teach.
+- P4b / scale: one-way door (the cd1664b2 build refuses the key by factory field set). The reader's deposits are
+  re-executed in journal order on replay, as every posed teach is (red: a fresh process reproduces Q's reader
+  weights byte for byte). Cost: no extra work (one helper call per teach).
+- HONEST CLAIM: a result holds WITH error-gated label teaching on Q's reader, never "under the brain's reward
+  rule".
+- RUN: own intents with the ~13-epoch prediction pre-written (sec 5 O3 arithmetic); verdict = argmax over ALL
+  labels on every combo (GG: GOAL must top every other label, ARM included); beside: Q's GG margin trajectory
+  (GOAL minus the top other label, every GG teach), its first-positive epoch and its end margin. Nothing turned by
+  epoch 40 = NOT SHOWN, no retune, no extension. C4-C6 accepted; fresh seeds (G3 claims; the board line goes
+  through the coordinator).
+
+### 9.1 Red intents (own commit before the reds run, B)
+
+tests/test_g10_feed_path.py:
+- R-READER-1A: on a marked Q, a teach whose pre-teach answer is right leaves the reader's weights unchanged; a wrong
+  answer equals one `interact(features, label)` step (+1 target, -1 answer).
+- R-READER-GATE-GOLDEN: the reader call site's gate equals the S1 golden table's "1a" outputs on every grid row
+  with d = +1 and li = target (the reader call site's slice of R-ARM-EQUALS-S1); static: the gate calls
+  `out_arm_d("1a", ...)` and no other gate exists.
+- R-READER-OPT-IN: without the marker, a Q teach takes the reward path (interact with a float), byte-identical to
+  the cd1664b2 build's reader weights after the same teaches.
+- R-READER-TEACH-REFUSED: the marker on a non-composite factory, or with any value but "label_1a", is refused.
+- R-READER-DOOR: the cd1664b2 build refuses the key ("factory fields").
+- R-PARTS-HELD: both parts' held digests are equal before and after a marked Q teaching epoch.
+- R-BAND-OUT-UNCHANGED: sources of label_band, canonical_out_w_max, grown_out_deposit and out_arm_d equal the
+  cd1664b2 sources; the S1 golden table still matches.
+- R-FEED-EXISTING: static: `_turn_features` is the only place the feed enters Q's features (no new term).
+- R-READER-REPLAY: a fresh process booted from the journal holds Q's reader weights byte-equal after marked teaches.
