@@ -209,3 +209,69 @@ null; one L3 job (S-high, 80 epochs) ran in 53 s with checks all true and 80 ban
    that floored above 4.0 in PR 57 (50182, 50183, 50184, 50186). Zero on any of those = INSTRUMENT FAULT: no
    reading, back to A and B. Checked first, before any other number is read.
 The 6-of-8 stop, the dev label and the Q4 order stand.
+
+## 12. Stage B INTENTS (A+B 14:00-14:06Z, relayed; pre-data, before the seed claim)
+
+**Hypothesis label:** "band removes the pair-mate runaway". It is a hypothesis.
+
+**Build:** PR 23 at 633b3492 or later.
+- The band is in (426f8504) and PR 57's posed-reader rule with its teach cap is merged (ba6017b4).
+- Cap fix 633b3492 (reds 5a42360b): the door's cap check passes a SOLVED reader, so G9_SOLVED_FROZEN refuses
+  it by name. Before the fix, a solved reader at its cap was refused as "POSED_TEACH_CAP: ... unsolved".
+
+**Seeds:** 50198-50205. These are fresh, and claimed after this commit. The coordinator approved the block.
+The repo scan of 50190-50240 hit only 50190 (reserved for the unit-source re-cut), 50235 and 50238.
+
+**Driver:** `tests/posed_reader_band_stageB.py`, written after the claim and sent to A+B before any run.
+- It uses the merged `posed_reader_rule_run.py` (the cap rides every marked bind) and stage A's band wrapper
+  (`band`/`clipped` per epoch, L3 `band_rows`).
+- Changes against stage A, and nothing else:
+  1. **L1 is judged at 360 and held over 361-400** (A+B option (a)).
+     - Why: A's per-problem cap ruling counts held epochs as teaches. 400 + 40 epochs is 1,760 events, past
+       twin's cap of 1,600.
+     - This is dev-informed: stage A's first floors were at 196-240.
+     - Label: "SOLVED-HELD by 360".
+     - RR2's P1 stays at 400 (its teaching ends at the solve).
+  2. **L1 freeze tail**, after epoch 400, on every job whose verdict is SOLVED-HELD or SOLVED-THIN:
+     - take `held_output_record("ii.twin")`;
+     - send the real `{"op":"solved"}` through `_g9_apply_source`;
+     - send one more teach. It must be refused with G9_SOLVED_FROZEN by name, and with no POSED_TEACH_CAP. Under
+       the fix the freeze is the first refusal, at the cap as below it;
+     - one read; `held_output_record` must be byte-identical to the one taken before the solve.
+     - A NOT SOLVED L1 job takes no solve op. Its next teach must be refused with POSED_TEACH_CAP, and it must
+       appear in `unsolved_at_teach_cap`.
+  3. **L2-CAP tail**, after the frozen 200 epochs:
+     - teach epochs 201-400, which brings the reader to 1,600 events, its cap;
+     - one more teach: exactly one POSED_TEACH_CAP;
+     - `posed_port_report()["unsolved_at_teach_cap"]` must hold ii.xor with teaches 1,600 and cap 1,600;
+     - close the home, reopen it in a FRESH PROCESS, and capture the boot stderr line "posed actor ii.xor unsolved
+       at teach cap (1600 teaches, cap 1600); waits on growth".
+  4. **L2 reporting**, per epoch 1-400: max |w|, sum |w| per label neuron against the ceiling n x 4.0 (n = 256
+     synapses, so 1,024), and clipped increments. Saturated share (|w| = 4.0 to 1e-12) at epochs 200 and 400.
+  5. **L2 label for banded readers:** "BOUNDED AT BAND", with GROWTH/CYCLING dropped. The old GROWTH only meant
+     that the max sum |w| over 101-200 exceeds the max over 1-100 by more than 4 x 0.4506 = 1.8025; it is
+     reported beside the label under its old name.
+- Cap counts: POSED_TEACH_CAP refusals are counted per job. They must be 0 on every L1 job in epochs 1-400, and
+  0 on every RR2 job.
+
+**Arms:** L1/L2 carry no arm contrast (stage A and PR 57: both arms give identical rows). Both arms are kept for
+C1 and RR, as before.
+
+**Dev-informed expectations from stage A** (expectations, not derived predictions):
+- L1 SOLVED-HELD by 360 on at least 7/8 seeds.
+- L1 freeze tail clean on every solved job.
+- L3 PATH SHOWN-HELD 16/16, never clipped.
+- RR2 held 16/16 and RR3 held 8/8, with zero loss.
+- C1 CONSTANT 2/4, unmarked.
+- L2 NOT SOLVED and BOUNDED AT BAND on 16/16.
+- The L2-CAP tail behaves as in 3 on 16/16.
+
+**FAULTs (no reading, back to A+B):**
+- any L2 epoch with max |w| > 4.0;
+- no clipping on an L2 job (stage A check, kept);
+- POSED_TEACH_CAP on an L1 job before epoch 400, or on an RR2 job;
+- a freeze-tail refusal that does not name G9_SOLVED_FROZEN;
+- held_out moved across the freeze tail;
+- a missing boot line, or a missing report row.
+
+**One read.** The result goes to A+B. Nothing goes to Luan before their signed sentence.
