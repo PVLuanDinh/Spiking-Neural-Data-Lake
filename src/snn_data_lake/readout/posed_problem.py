@@ -782,7 +782,7 @@ def posed_source(value):
         need(
             type(f) is dict
             and set(f)
-            - {"engine_binding", "out_band", "composite", "trace", "credit"}
+            - {"engine_binding", "out_band", "composite", "trace", "credit", "composite_port"}
             - {"answer", "m_out", "out_rule", "out_w_max", "reader_teach", "m_r"}
             == {
                 "problem_id",
@@ -801,6 +801,12 @@ def posed_source(value):
             "factory fields",
         )
         need(f["population_origin"] in {"born", "constructed"}, "named real population origin")
+        # G10 step 3: the shared-population marker, on a composite's port bind only, exactly
+        need(
+            ("composite_port" in f) == ("composite" in f and value.get("population") is True)
+            and f.get("composite_port", COMPOSITE_PORT) == COMPOSITE_PORT,
+            "composite_port: shared_v1 on a composite's port bind only",
+        )
         # grown output band (DESIGN grown-output-band-DESIGN-1206.md 2.3): present only when ON;
         # a bound-OFF factory keeps today's exact field set
         need(f.get("out_band", True) is True, "out_band: present only as True (bound ON)")
@@ -1071,8 +1077,12 @@ def posed_source(value):
         # alpha route piece 2 fold (A+B 2026-12-06 21:46Z): a composite's solve row records each part's
         # solved status and held digest, and the composite probe's answers: its retention baseline
         base = value["composite_solved"]
+        frozen = value.get("frozen", [])  # step 3: a port Brain's composite solve row also freezes
         need(
-            set(value) == common | {"composite_solved"}
+            set(value) - {"frozen"} == common | {"composite_solved"}
+            and type(frozen) is list
+            and all(type(u) is int and u >= 0 for u in frozen)
+            and frozen == sorted(set(frozen))
             and type(base) is dict
             and set(base) == {"parts", "probe"}
             and type(base["parts"]) is dict
@@ -1233,9 +1243,26 @@ COMPOSITE_OFFSETS = (2, 2)
 COMPOSITE_WINDOW = 12
 
 
+#: G10 step 3 (DESIGN g10-composite-port-brain-DESIGN-1207.md, A+B 2026-12-07 06:00Z): the one-way
+#: door marker a composite bound into a port Brain's shared population carries (older builds refuse
+#: the factory by its exact field set)
+COMPOSITE_PORT = "shared_v1"
+#: the keyed-source separator: never inside a plain label or a part id (namespacing, B)
+SOURCE_SEP = ":"
+
+
+def check_source_namespace(names):
+    """Keyed sources `part:label` can never collide with a plain label: no name holds the separator."""
+    _need(
+        all(type(x) is str and SOURCE_SEP not in x for x in names),
+        f"SOURCE_NAMESPACE: a plain label or part id holds the keyed separator {SOURCE_SEP!r}",
+    )
+
+
 def composite_sources(parts, labels):
     """The keyed return sources of a composite actor, `part:label`, in part then label order."""
-    return tuple(f"{p}:{label}" for p in parts for label in labels)
+    check_source_namespace(list(parts) + list(labels))
+    return tuple(f"{p}{SOURCE_SEP}{label}" for p in parts for label in labels)
 
 
 def label_free_episode(ep):
@@ -1465,14 +1492,21 @@ def population_prefix_holds(before, population):
     after = population.state()
     n, lb, la = len(before["units"]), before["learned"], after["learned"]
     r = len(lb["rows"])
-    grown = ("targets", "birth_rows", "attachments")
+    grown = ("targets", "birth_rows", "attachments", "sources")  # sources: S1 union, prefix kept
+    sb, sa = lb["factory"]["signs"], la["factory"]["signs"]
+    _need(
+        all(sa.get(k) == v for k, v in sb.items()),
+        "guard 2: an append moved a held unit, feed column, row, weight or freeze row",
+    )
     _need(
         after["units"][:n] == before["units"]
         and all(a[:n] == b for a, b in zip(after["feed"], before["feed"], strict=True))
         and la["rows"][:r] == lb["rows"]
         and struct.pack(f"{r}d", *la["weights"][:r]) == struct.pack(f"{r}d", *lb["weights"])
         and all(la["factory"][k][: len(lb["factory"][k])] == lb["factory"][k] for k in grown)
-        and all(la["factory"][k] == v for k, v in lb["factory"].items() if k not in grown)
+        and all(
+            la["factory"][k] == v for k, v in lb["factory"].items() if k not in (*grown, "signs")
+        )
         and after["frozen_by"] == before["frozen_by"],
         "guard 2: an append moved a held unit, feed column, row, weight or freeze row",
     )
@@ -1511,7 +1545,12 @@ class PosedActor:
         from snn_data_lake.readout import _IXN_INTENTS
         from snn_data_lake.readout import taught_problems as tp
 
-        posed_source({"op": "bind", "problem_id": factory["problem_id"], "factory": factory})
+        posed_source(
+            {"op": "bind", "problem_id": factory["problem_id"], "factory": factory}
+            # step 3: the marker is written only by a port Brain's door, whose journaled bind value
+            # carries population True (checked there); this structural re-check mirrors that value
+            | ({"population": True} if "composite_port" in factory else {})
+        )
         _need(factory["problem_id"] in tp.PROBLEMS, "registered problem")
         self.factory = copy.deepcopy(factory)
         self.reader = OwnedPartDReader(
@@ -1522,6 +1561,7 @@ class PosedActor:
             reservoir_of,
         )
         _need(self.reader.labels == tuple(_IXN_INTENTS), "canonical ordered output vocabulary")
+        check_source_namespace(self.reader.labels)
         self.units = units_from_rows(factory["units"], len(_IXN_INTENTS))
         _need(
             type(factory["out_eligible"]) is list
@@ -1603,7 +1643,11 @@ class PosedActor:
                 and all(u.window == COMPOSITE_WINDOW for u in self.units),
                 "composite: registered parts and target units of the gated window (12)",
             )
-            _need(population is None, "composite: no shared-population join (alpha route r1)")
+            # G10 step 3 (S): a composite joins a port population only under its marker
+            _need(
+                population is None or factory.get("composite_port") == COMPOSITE_PORT,
+                "composite: a shared-population join needs composite_port shared_v1 (step 3)",
+            )
         self.population.learned = None if self.port is None else self.port._learned
         if population is not None:
             self._join(population, attach)
@@ -1726,11 +1770,20 @@ class PosedActor:
             "one out_band per population: a join between bound-ON and bound-OFF is refused",
         )
         sl, ol = shared.learned, own._learned
+        # G10 step 3 S1 (A+B 06:00Z): the population's vocabulary is the union of the plain labels
+        # and every composite's keyed sources (keyed rows exist only on composite targets); the
+        # plain prefix, each source's sign, the rule and the wiring stay single
+        ss, os_ = sl.factory["sources"], ol.factory["sources"]
+        plain = [x for x in os_ if SOURCE_SEP not in x]
         _need(
-            all(sl.factory[k] == ol.factory[k] for k in ("sources", "signs", "rule"))
+            ss[: len(plain)] == plain
+            and [x for x in ss if SOURCE_SEP not in x] == plain
+            and all(sl.factory["signs"].get(x, v) == v for x, v in ol.factory["signs"].items())
+            and sl.factory["rule"] == ol.factory["rule"]
             and sl.factory.get("wiring") == ol.factory.get("wiring"),
             "one return source vocabulary, sign set, rule and wiring per population",
         )
+        _need(not attach or set(os_) <= set(ss), "actor segment differs from the population carrier")
         own_ids = [u.unit_id for u in own_units]
         if attach:
             by_id = {u.unit_id: u for u in shared.units}
@@ -1758,6 +1811,10 @@ class PosedActor:
                 sl.factory[key].extend(copy.deepcopy(ol.factory[key]))
             sl.rows.extend(ol.rows)
             sl.weights.extend(ol.weights)
+            for x in os_:  # S1: keyed sources append after every held source (prefix kept)
+                if x not in sl.factory["signs"]:
+                    sl.factory["sources"].append(x)
+                    sl.factory["signs"][x] = ol.factory["signs"][x]
         self.population = shared
         self.port = own.view_on(sl)
         self.shared = True
@@ -1930,7 +1987,7 @@ class PosedActor:
             return None
         y = self.factory["labels"].index(value["turns"][-1][2])
         units = {}
-        for u in self.units:
+        for u in self.segment_units():  # step 3: the actor's own units (keyed rows target only them)
             drives = [_drive(u, ranks, tau, t, afferents=afferents) for t in range(1, u.window + 1)]
             peak = max(drives)
             if self.factory.get("answer") == COMPOSITE_ANSWER:  # path r1: should = role is y
@@ -1979,7 +2036,9 @@ class PosedActor:
         f, labels = self.factory, self.factory["labels"]
         tgt, pred = labels.index(label), labels.index(answer)
         stats = {labels.index(k): list(v) for k, v in self.out_stats.items()}
-        units = list(self.units)
+        # S6 (step 3): the deposit writes only this actor's own units (the segment under the port)
+        mine = set(self.segment_ids())
+        units = list(self.segment_units())
         for li, d in [(tgt, 1.0)] + ([(pred, -1.0)] if pred != tgt else []):
             d = out_arm_d(f["out_rule"], li=li, d=d, target=tgt, answer=pred, stats=stats)
             units = grown_out_deposit(
@@ -1996,7 +2055,8 @@ class PosedActor:
             )
         # learned out lives in the actor's carrier (`out_table`), never in the bind-time factory: a
         # constructed actor's port provenance is derived from the factory's units at bind
-        self.units = tuple(units)
+        new = {u.unit_id: u for u in units}
+        self.units = tuple(new.get(u.unit_id, u) if u.unit_id in mine else u for u in self.units)
         self.out_stats = {labels[li]: [float(v[0]), v[1]] for li, v in sorted(stats.items())}
 
     def stale_trace_learner(self):
@@ -2077,7 +2137,7 @@ class PosedActor:
         learner = self.reader.learner
         if self.factory.get("answer") == COMPOSITE_ANSWER:  # path r1: out on Q's posed read
             learner.__dict__["_g9_posed_out"] = (
-                self.units,
+                self.segment_units(),  # step 3 S6: Q's own units only (the segment under the port)
                 ranks,
                 self.factory["t_post_g"],
                 afferents,
@@ -2192,8 +2252,13 @@ class PosedActor:
           with the crossings recorded inside real held reads).
         - Texts: every epoch of `teach_epochs` is the same teach items in another order (only the
           order, and for U_S the label, changes), so the first epoch holds every distinct taught
-          text (pinned by a red over 8 epochs of every registered problem)."""
-        return self.fires_on_taught(self.units)
+          text (pinned by a red over 8 epochs of every registered problem).
+        G10 step 3 S4 (A+B 06:00Z): a composite's own units fire only on delivered part answers,
+        never under empty arrivals, so its solve row adds its whole segment."""
+        fired = self.fires_on_taught(self.units)
+        if "composite" in self.factory:
+            return sorted(set(fired) | set(self.segment_ids()))
+        return fired
 
     def fires_on_taught(self, units):
         """The ids among `units` that cross on any taught text of this problem under held-read
@@ -2324,7 +2389,7 @@ class PosedActor:
         } | (
             {
                 "out_stats": copy.deepcopy(self.out_stats),
-                "out_table": [list(u.out) for u in self.units],
+                "out_table": [list(u.out) for u in self.segment_units()],
             }
             if self._out_v1()
             else {}

@@ -6840,6 +6840,9 @@ class Brain:
             with self._r2_lock:
                 if value.get("op") == "bind":
                     value = {**value, "population": True}
+                    f = value.get("factory")
+                    if type(f) is dict and "composite" in f:  # G10 step 3 (S): the one-way door
+                        value["factory"] = {**f, "composite_port": posed_problem.COMPOSITE_PORT}
                 actor = (self._g9_actors or {}).get(value.get("problem_id"))
                 if (
                     value.get("op") == "solved"

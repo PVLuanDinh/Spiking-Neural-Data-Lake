@@ -162,10 +162,12 @@ def test_a_solved_composite_freezes_its_own_unit_and_part_teaching_never_moves_i
         rows = [k for k, r in enumerate(q.port.rows) if r["target"] == 40]
         w0 = struct.pack(f"{len(rows)}d", *[q.port.weights[k] for k in rows])
         unit0 = posed_problem.unit_rows(q.segment_units())
-        for pid in ("ii.xor", "ii.twin"):
-            x = brain._g9_actors[pid]
-            for _ in range(3):
-                brain.learn_part_d_episode(pid, _episode(), **_masks(x))
+        from test_multi_problem_port_2di import _bind_b
+
+        _bind_b(brain, first=50, problem_id="i.S0C0")  # P: an unsolved problem joins and teaches
+        p = brain._g9_actors["i.S0C0"]
+        for _ in range(3):
+            brain.learn_part_d_episode("i.S0C0", _episode(), **_masks(p))
         q = brain._g9_actors[Q]
         assert struct.pack(f"{len(rows)}d", *[q.port.weights[k] for k in rows]) == w0
         assert posed_problem.unit_rows(q.segment_units()) == unit0

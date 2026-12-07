@@ -79,3 +79,46 @@ existing join cost.
 - Q4. After the build, (a) r1 re-cut on the port Brain with: real taught ii.twin (label arm, solves at 116 on
   dev) and ii.xor still planted until a selective unit exists (cone branch K or unit-source row)? Or wait
   for both parts real?
+
+## 5. A+B 2026-12-07 06:00Z: CONFIRMED for build with (S)
+
+Q1 build (S) directly. Q2 yes (S1 union). Q3 yes, older builds refuse by exact field set (git-show red).
+Q4 re-cut (a) NOW with real ii.twin (RSTDP_D label arm) + planted ii.xor, labelled "one part real (twin,
+label arm), one planted (xor); T5 tested for twin only"; twin depends on the owed one-rule decision for
+posed readers. Adds: namespacing (B), scale line (A), F5 statement + red (A+B), S4 red (B), free-check
+fields re-read after P/P' teach on the port.
+
+## 6. Build record
+
+- Reds first, own commit ac25c2fb (tests/test_g10_composite_port.py, 10). Disclosed red repairs before the
+  build commit: the out-deposit fixture used out_rule "1-0" (not a valid arm; now "plain"); the private
+  brain fixture yields (brain, home); the S4 red first taught SOLVED parts (refused: G9_SOLVED_FROZEN), so
+  P = i.S0C0 (quiet fixture units, ids 50-51) joins after Q's solve and teaches. "Refused at join" held
+  before the build (the join's silence check runs before construction); kept as a guard. 9 of 10 red on
+  the pre-build source, all 10 green after.
+- posed_problem: COMPOSITE_PORT = "shared_v1", SOURCE_SEP = ":", `check_source_namespace` (plain labels at
+  every actor bind; parts and labels in `composite_sources`). posed_source: "composite_port" allowed in the
+  factory, present iff composite and population True, value shared_v1 (the actor's structural re-check
+  mirrors the port door's value). PosedActor: a composite joins only under the marker. `_join`: the
+  population vocabulary is the union (plain prefix identical, signs agree, rule and wiring single; keyed
+  sources appended after every held source); attach checks own sources within the carrier's. Guard 2:
+  "sources" is prefix-grown, "signs" a superset with held values unchanged. S6: `_out_deposit` writes only
+  the segment's units; the out term on Q's read, `out_table` and `_unit_credit` use the segment (keyed rows
+  target only Q's units). S4: a composite's freeze set adds its whole segment. The composite solve row on
+  a port Brain may carry "frozen" beside "composite_solved".
+- brain: the port door adds "composite_port": "shared_v1" to a composite's bind factory.
+- Tests: 10 step 3 reds pass; 281 pass across the port, alpha, posed actor, band and trace files.
+
+F5 (why S2 passes): Q's unit has w_in = 0 (52 zeros), so its only drive is keyed arrivals, and keyed
+arrivals exist only inside Q's own events (the door's delivered fill); plain actors' arrivals carry plain
+sources and no keyed row exists on a plain target, nor a plain row on Q's unit. So Q's unit is silent in
+every other actor's events and held items (red: 0 spikes over 3 teaches + held items of each part). Any
+later design that gives composite units a frozen input loses this protection and must say so.
+
+Named, not changed: under the port Q's OWN reads take the whole population's feed (other actors' units may
+drive Q's pool lines in Q's episodes); (a) on the port measures it.
+
+Scale line (A): keyed sources grow as composites x parts x labels. They enter: a per-packet membership
+check against the factory's source list (O(V) per delivered or posted packet), the join's vocabulary check
+(O(V) per join), and the state carrier. No per-read O(population x V) path: rows are matched by source per
+event (O(rows)). A narrowing row (set index for sources, or per-composite vocabularies) is owed if V grows.
