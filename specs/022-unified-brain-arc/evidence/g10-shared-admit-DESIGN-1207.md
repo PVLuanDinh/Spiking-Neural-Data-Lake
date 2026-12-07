@@ -297,6 +297,18 @@ re-pointed match above.
     - On the old build this was a silent accept; the red fails there.
   - Disclosed: the check also fires on any other replay divergence of a closed trial. That is a new
     loud refusal path on every home that commits trials.
+- A+B 11:12Z confirmed 03a372c5 with one MEDIUM: recovery became a permanent trap. A trial committed
+  over a partial slice mismatches once the refused actor is restored. A's fix taken (no new field, no
+  one-way door). Reds 5b99b9c9, build f7f2bba0.
+  - On a shared population no trial opens while any actor is refused (G9_TRIAL_REFUSED_ACTOR, the
+    join's rule for binds). Nothing is appended.
+  - A legacy partial-slice bracket (written by an older build) still refuses by name. The text says
+    "a trial committed on a refusal boot (legacy, partial slice), or another replay divergence".
+  - Owner restored with no partial-slice bracket: the boot is clean, and both actors take a live read.
+  - The legacy fixture is PLANTED: the refusal registry is hidden for the trial's span only, so the
+    rows written are the ones an older build wrote.
+  - Boot cost: O(closed brackets after the checkpoint x slice size), one slice digest per close,
+    bounded by the checkpoint cadence.
 - A+B 09:30Z: item 1 CONFIRMED (3133e5a0). Adds: the sleep-while-degraded red also holds every port
   carrier and port row byte-unchanged; the recovery note says "(Luan's action)" for the backup restore.
 - LINE FOR LUAN'S LIVE-USE ASK (A 09:30Z): in port mode, ONE refused actor of any kind (a damaged carrier,
