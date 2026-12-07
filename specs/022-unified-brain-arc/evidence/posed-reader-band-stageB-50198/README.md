@@ -41,3 +41,16 @@ There are none. The script checked:
 Hypothesis label: "band removes the pair-mate runaway". On these seeds the band holds every marked reader's
 |w| at or under 4.0, and twin still solves and holds on all of them. xor is not solved with or without the band.
 The band bounds xor; it does not fix it.
+
+## 3. Signed (reviewer A, 15:31Z, relayed; reviewer B pending)
+
+"On 8 fresh seeds, the label_margin_v1 reader with the ratchet band at 4.0 and the per-problem teach cap: solved
+the twin task solidly by epoch 360 on 16/16 jobs; kept the composite path on 16/16 without ever clipping; lost
+nothing on any retention read (RR2 16/16, RR3 8/8, freeze tail 16/16); on xor, the task it cannot solve, stayed
+within the band at every epoch (max|w| 4.0, sum|w| at most 140 against a ceiling of 1,024) and stopped at its
+teach cap with the stop named in the report and at boot. The band bounds the unsolvable case; it does not make
+it solvable. Not claimed: live use, any problem beyond these fixtures, any contrast between the two arms."
+
+Record note (A): xor's sum |w| still rises from 120 to 140 between epochs 200 and 400. The band caps each
+weight; it is the band and the teach cap TOGETHER that bound the total, not the band alone. Next step: the code
+lands dormant via PR 23. Live use needs Luan's yes in the restart ask.
