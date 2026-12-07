@@ -76,3 +76,34 @@ combos 0.0019-0.0162). Owed before any retention or live claim on composites: (B
 
 No composition claim (vote planted, parts presented in this process, delivery pinned). No live use; the owed
 trial-path line and a retention check under other problems' teaching come before any.
+
+## 7. r1: A+B CONFIRMED FOR BUILD after a debate round (relay 2026-12-07 04:13Z). Union, written before the build
+
+- m_r: TWO arms on the same seeds, each judged alone. PRIMARY (iii) m_r = the largest change in any other item's
+  margin from one +1 label step = lr x max over item pairs with DIFFERENT codes of phi_i . phi_j. Derivation
+  (pre-data; probe on spent 50110, same script, the four end codes): phi_GG . phi_GG = 3.5208; phi_GG . phi_R =
+  3.3818 for R in GR, RG, RR (GR, RG, RR share one code: the unit is silent on all three, same Q text); lr = 0.06;
+  the reader's eligibility is a_plus x exp(-(t_post - t)/tau_plus) with a_plus 1.0 and tau_plus = tau = 8, so one
+  step changes a drive on code j by lr x phi_i . phi_j exactly (no stack on Q's reader). m_r(iii) = 0.06 x 3.381797
+  = 0.2029078. BESIDE (ii) m_r = 0.016 (2 x 0.008, the GG-vs-others difference per step; same probe). BESIDE
+  `label_1a` (read-only baseline). 8 seeds x 2 starts x 3 arms = 48 runs.
+- Prediction (B, pre-data): a step moves every item about 0.19-0.20 while separation grows about 0.008 per step,
+  so (iii) may not clear by epoch 40. If not, the finding is "cosine 0.96 codes cannot give held composite answers
+  at a margin that survives one step". Under (ii) many repairs are expected (B: "because of the reward drift"; see
+  the CORRECTION below).
+- CORRECTION from the code (d7bb5efc), against A+B's expectation: with `reader_teach` on, Q's reward-on-own-answer
+  path does NOT run. `_effect_read_teach` takes the `reader_teach` branch INSTEAD of the producer branch: the
+  producer is not called, `interact` is called only with the label (or not at all), and `reward` stays 0.0 (Q's
+  port rows are all composite keyed rows credited by row (b), which does not read reward). So there is no reward
+  drift on Q's reader under any `label_1a*` arm. Red R-REWARD-PATH-OFF pins it. Whether this changes B's (ii)
+  prediction is A+B's to say; the prediction stays as written.
+- R-NOTHING-DRIFTS covers the label step only; the epoch-80 read is its partner. Reported: the count of corrections
+  (label steps) in epochs 41-80. Many corrections = "kept by repair", not "stable".
+- Wording: only an arm that reaches its floors with few repairs may say "held"; only (iii) may say "held against one
+  own step". N = 40. Every result carries "retention under other problems' teaching owed separately". No retune.
+- Build sha goes to A+B BEFORE the run; G3 claims fresh seeds and sends the board line.
+
+### 7.1 Added red intent
+
+- R-REWARD-PATH-OFF: with `reader_teach` (either value) on a Q teach, the reader's producer is never called and
+  `interact` never receives a float.
