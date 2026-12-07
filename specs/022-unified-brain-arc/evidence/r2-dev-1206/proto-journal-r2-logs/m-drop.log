@@ -1,34 +1,95 @@
-F                                                                        [100%]
-=================================== FAILURES ===================================
-____ test_c_drop_back_voids_the_carried_proof_and_reused_ids_admit_nothing _____
+EE                                                                       [100%]
+==================================== ERRORS ====================================
+_ ERROR at setup of test_c_drop_back_voids_the_carried_proof_and_reused_ids_admit_nothing _
 
-session1 = PosixPath('/tmp/pytest-of-root/pytest-108/r2pj-s10')
-tmp_path = PosixPath('/tmp/pytest-of-root/pytest-108/test_c_drop_back_voids_the_car0')
+tmp_path_factory = TempPathFactory(_given_basetemp=None, _trace=<pluggy._tracing.TagTracerSub object at 0x3bc200e2f90>, _basetemp=PosixPath('/tmp/pytest-of-root/pytest-127'), _retention_count=3, _retention_policy='all')
 
-    @pytest.mark.slow
-    @pytest.mark.pool
-    def test_c_drop_back_voids_the_carried_proof_and_reused_ids_admit_nothing(session1, tmp_path):
-        """(c') A's hole red + B's drop-back red. Crash 1; the next boot adopts its tail and flushes
-        r2_adopted. Crash 2 after an unjournaled rule change; the next boot's R refuses that tail, the
-        arm drops back to the record, its recruits reuse the ids and flush: that record carries no
-        r2_adopted, that boot admits nothing, and a later boot admits neither crashed tail."""
-        h = shutil.copytree(session1, tmp_path / "h")
-        k2 = _run(h, {"mode": "s2", "arm": 3})
-        tail = k2["session"]
-        b3 = _run(h, {"mode": "close_now", "tail_session": tail})
-        assert int(tail) in b3["adopted"] and b3["rec_adopted"], "setup: tail adopted and flushed"
-        b4 = _run(h, {"mode": "s2", "vig": 3, "tail_session": tail})
-        assert int(tail) in b4["adopted"], "setup: the loaded proof admits the tail before crash 2"
-        b5 = _run(h, {"mode": "s2", "arm": 3, "shift": 1, "nokill": 1, "tail_session": tail})
-        assert b5["rebuild"]["stores"]["arm"]["refused"].startswith("id/count mismatch"), b5["rebuild"]
-        assert b5["arm"]["n"] >= b5["start_arm"] + 3, "setup: the new recruits must reuse the ids"
->       assert b5["adopted"] == [], "a boot whose R refused admitted a tail on the carried proof"
-E       AssertionError: a boot whose R refused admitted a tail on the carried proof
-E       assert [2] == []
-E         
-E         Left contains one more item: 2
-E         Use -v to get more diff
+    @pytest.fixture(scope="module")
+    def session1(tmp_path_factory):
+        home = tmp_path_factory.mktemp("r2pj-s1")
+>       assert _run(home, {"mode": "s1"})["ok"]
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^
 
-tests/test_r2_proto_journal.py:405: AssertionError
+tests/test_r2_proto_journal.py:314: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+home = PosixPath('/tmp/pytest-of-root/pytest-127/r2pj-s10')
+spec = {'mode': 's1', 'mutant': 'no_drop'}, threads = None, src = None
+
+    def _run(home, spec, threads=None, src=None):
+        mut = os.environ.get("R2PJ_MUTANT")  # mutant runs (record logs)
+        if mut and (spec["mode"] == "restore" or mut in _EVERY_BOOT_MUTANTS):
+            spec = dict(spec, mutant=mut)
+        env = dict(os.environ, NORD_HOME=str(home), PYTHONUTF8="1")
+        if threads:  # torch reads these at import: the kill, the twin and the restore all run at it
+            env.update(OMP_NUM_THREADS=str(threads), MKL_NUM_THREADS=str(threads))
+        env["PYTHONPATH"] = os.pathsep.join(
+            p for p in (src or os.path.join(os.getcwd(), "src"), env.get("PYTHONPATH", "")) if p
+        )
+        proc = subprocess.run(
+            [sys.executable, "-c", _CHILD, str(home), json.dumps(dict(spec, seed=SEED))],
+            capture_output=True,
+            text=True,
+            env=env,
+            timeout=900,
+        )
+        for line in reversed((proc.stdout or "").splitlines()):
+            if line.startswith("RESULT "):
+                return json.loads(line[len("RESULT ") :])
+>       raise RuntimeError(f"child produced no RESULT.\nstderr:{proc.stderr[-3000:]}")
+E       RuntimeError: child produced no RESULT.
+E       stderr:Traceback (most recent call last):
+E         File "<string>", line 108, in <module>
+E           assert src.count(old) >= 1, old
+E                  ^^^^^^^^^^^^^^^^^^^
+E       AssertionError: self._r2_adopted_drop = True
+
+tests/test_r2_proto_journal.py:308: RuntimeError
+_ ERROR at setup of test_c_vision_drop_back_and_reused_vision_ids_leave_the_arm_unaffected _
+
+tmp_path_factory = TempPathFactory(_given_basetemp=None, _trace=<pluggy._tracing.TagTracerSub object at 0x3bc200e2f90>, _basetemp=PosixPath('/tmp/pytest-of-root/pytest-127'), _retention_count=3, _retention_policy='all')
+
+    @pytest.fixture(scope="module")
+    def session1(tmp_path_factory):
+        home = tmp_path_factory.mktemp("r2pj-s1")
+>       assert _run(home, {"mode": "s1"})["ok"]
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_r2_proto_journal.py:314: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+home = PosixPath('/tmp/pytest-of-root/pytest-127/r2pj-s10')
+spec = {'mode': 's1', 'mutant': 'no_drop'}, threads = None, src = None
+
+    def _run(home, spec, threads=None, src=None):
+        mut = os.environ.get("R2PJ_MUTANT")  # mutant runs (record logs)
+        if mut and (spec["mode"] == "restore" or mut in _EVERY_BOOT_MUTANTS):
+            spec = dict(spec, mutant=mut)
+        env = dict(os.environ, NORD_HOME=str(home), PYTHONUTF8="1")
+        if threads:  # torch reads these at import: the kill, the twin and the restore all run at it
+            env.update(OMP_NUM_THREADS=str(threads), MKL_NUM_THREADS=str(threads))
+        env["PYTHONPATH"] = os.pathsep.join(
+            p for p in (src or os.path.join(os.getcwd(), "src"), env.get("PYTHONPATH", "")) if p
+        )
+        proc = subprocess.run(
+            [sys.executable, "-c", _CHILD, str(home), json.dumps(dict(spec, seed=SEED))],
+            capture_output=True,
+            text=True,
+            env=env,
+            timeout=900,
+        )
+        for line in reversed((proc.stdout or "").splitlines()):
+            if line.startswith("RESULT "):
+                return json.loads(line[len("RESULT ") :])
+>       raise RuntimeError(f"child produced no RESULT.\nstderr:{proc.stderr[-3000:]}")
+E       RuntimeError: child produced no RESULT.
+E       stderr:Traceback (most recent call last):
+E         File "<string>", line 108, in <module>
+E           assert src.count(old) >= 1, old
+E                  ^^^^^^^^^^^^^^^^^^^
+E       AssertionError: self._r2_adopted_drop = True
+
+tests/test_r2_proto_journal.py:308: RuntimeError
 =========================== short test summary info ============================
-FAILED tests/test_r2_proto_journal.py::test_c_drop_back_voids_the_carried_proof_and_reused_ids_admit_nothing
+ERROR tests/test_r2_proto_journal.py::test_c_drop_back_voids_the_carried_proof_and_reused_ids_admit_nothing
+ERROR tests/test_r2_proto_journal.py::test_c_vision_drop_back_and_reused_vision_ids_leave_the_arm_unaffected

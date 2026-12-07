@@ -355,7 +355,7 @@ def hydrate_transitions(events, *, width, n_units, buffer_cap, current_session=N
             proofs = [*proto, later[i], boots.get(session + 1), chat_flushes.get(session)]
             if current_session == session + 1:
                 proofs.append(n_units)
-            # prototype journal (c): a crashed tail whose prototypes a digest-checked adoption
+            # prototype journal (c'): a crashed tail a lineage entry or this boot's exact rebuild
             # proves (the Brain decides; the count it proves for that session)
             proofs.append((adopted or {}).get(session))
             proofs = [v for v in proofs if v is not None]

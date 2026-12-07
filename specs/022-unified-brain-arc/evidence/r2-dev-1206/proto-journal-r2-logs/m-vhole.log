@@ -1,0 +1,31 @@
+F                                                                        [100%]
+=================================== FAILURES ===================================
+____ test_c_vision_drop_back_and_reused_vision_ids_leave_the_arm_unaffected ____
+
+session1 = PosixPath('/tmp/pytest-of-root/pytest-124/r2pj-s10')
+tmp_path = PosixPath('/tmp/pytest-of-root/pytest-124/test_c_vision_drop_back_and_re0')
+
+    @pytest.mark.slow
+    @pytest.mark.pool
+    def test_c_vision_drop_back_and_reused_vision_ids_leave_the_arm_unaffected(session1, tmp_path):
+        """B 15:00Z per-store hole red: vision refuses its tail, the next session's new vision
+        recruits reuse those ids and flush; the old vision tail is never re-added later, and the
+        arm's tail stays admitted on both boots."""
+        h = shutil.copytree(session1, tmp_path / "h")
+        k2 = _run(h, {"mode": "s2", "vis": 2, "arm": 3, "tamper_vis": 1})
+        tail = k2["session"]
+        b3 = _run(h, {"mode": "s2", "vis": 2, "nokill": 1, "tail_session": tail})
+        assert b3["rebuild"]["stores"]["vis"]["refused"].startswith("id/count mismatch")
+        assert b3["vis"]["n"] == 2, "setup: new vision recruits take the refused tail's ids"
+        b4 = _run(h, {"mode": "restore", "tail_session": tail})
+        assert b4["vis"] == b3["vis"], "the refused vision tail came back"
+        assert "vis" not in b4["rebuild"]["stores"], b4["rebuild"]["stores"]
+>       assert int(tail) in b3["adopted"] and int(tail) in b4["adopted"], "arm tail lost"
+E       AssertionError: arm tail lost
+E       assert (2 in [2] and 2 in [])
+E        +  where 2 = int('2')
+E        +  and   2 = int('2')
+
+tests/test_r2_proto_journal.py:523: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_r2_proto_journal.py::test_c_vision_drop_back_and_reused_vision_ids_leave_the_arm_unaffected

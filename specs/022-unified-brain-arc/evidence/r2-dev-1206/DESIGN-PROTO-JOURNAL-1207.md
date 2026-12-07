@@ -171,3 +171,44 @@ Rulings on c458b2dc (A 14:38Z CONFIRM, B 14:38Z CONFIRM):
   in the rule as it already stood: a crashed tail is also proven when the next session's boot witness (its
   `proto_boot`) holds the tail's ids, which is the record lineage the R2 P3 rule already used; (c') adds proof only
   where that witness is missing.
+
+## r3: C+D code review of c458b2dc..4aebb03d, A+B scope ruling 15:00Z (build on PR 55, cloud key, same platform)
+
+- M1 (C and D): a vision/audio refusal set the drop flag while the arm rebuilt exactly, so that boot admitted the arm's
+  tail on its own rebuild, flushed no entry, and the next boot (under the P3 boot-witness rule) differed: buffers
+  differed across two boots (measured: first boot 8 vocab refusals and an empty buffer, next boot 10 pairs).
+  RULED (B, then A): the drop is PER STORE. Only an arm R refusal, an arm cursor absent/refused with rows, or an arm
+  record refused at load sets it; the arm's own entry is carried whenever the arm rebuild was exact. Vision and audio
+  have no grower admission: a refused vision/audio tail stays excluded by the J rule (left as flushed, the live cursor
+  passes it, never re-added).
+- Disjoint id spaces (A+B condition), cited from code: the grower's only feed is brain.py
+  `self.grower.observe(res["percept"], int(res["unit"]))`, whose unit is autonomous_loop.py
+  `unit, _grew = self.learner.observe(pat)` (the arm learner); its write-ahead sink `_record_percept` writes kind
+  `percept`, which is the only kind `hydrate_transitions` reads. Vision and audio learners are separate GrowingLearner
+  instances (`_vis_learner`, `_aud_learner`, brain.py W4a) whose ids are indexes into their own prototype lists,
+  journaled only as `proto_recruit` rows by `_journal_recruit`. No counter is shared. Pinned by a static red.
+- With the per-store scope, D's "own proof under the flag" case cannot occur: the flag means the arm did not rebuild (or
+  dropped back), so there is no own entry and the restored arm count equals the record's. The interim strict code
+  (skip own, pass the record's count) was removed as dead.
+- Medium 2 (D): a record entry proves only if from <= to <= the record's arm cursor (the record took those rows; D's
+  "after the cursor" read as at-or-before, since the record holds the tail) and 0 < n_protos <= the record's count. A bad
+  entry is named on the boot line ("adopt proof failed: record entry ..."). L2 (C): from/to are coerced to int inside
+  the check, so a malformed entry is named, never raising out of hydration.
+- L1 (C): the boot line names the cause: "V beyond the restored arm" plus "; arm dropped back, lost-record rows
+  included" when the arm dropped back.
+- Low (D), pruning rule named, NOT built: an entry may be dropped at a flush once the lake holds a percept row of
+  session to[0] + 1 whose proto_boot >= the entry's n_protos (the P3 boot witness then proves that tail forever).
+  Until then the list grows by at most one entry per crashed-and-adopted boot; prove() is O(entries x percept rows) at
+  boot only.
+- Stale comment in hydrate_transitions fixed ("a lineage entry or this boot's exact rebuild").
+- Restart ask: the new arm-record key `r2_adopted` goes on the one ordered live-restart ask beside proto_recruit.
+New reds (tests/test_r2_proto_journal.py):
+| Red | Mutant (fails the red) |
+|---|---|
+| arm exact + vision refused: arm tail admitted on both boots, buffer and excluded total equal, vision refusal named | strict_scope (any store voids) |
+| mirror: arm refused + vision exact (J): arm tail excluded and counted on both boots, buffers equal, vision re-added | no_id_check |
+| per-store hole: vision refuses, new vision recruits reuse its ids and flush; the old vision tail never returns; arm tail admitted on both boots and its entry carried | strict_scope |
+| malformed or too-wide record entries (from > to, past the cursor, non-int) refused by name; hydration still runs | no_bounds |
+| static: arm, vision and audio prototype ids are separate namespaces; only arm ids reach the grower | (static source pin) |
+
+- Run note: m-mirror first passed vacuously (no_id_check reached restore boots only); no_id_check is now an every-boot mutant and m-mirror, m-r2, m-junj were rerun red (summary7). R2 regression rerun green after r3.

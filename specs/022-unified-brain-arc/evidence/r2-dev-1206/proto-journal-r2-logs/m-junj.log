@@ -2,8 +2,8 @@ F                                                                        [100%]
 =================================== FAILURES ===================================
 ___________ test_j_an_unjournaled_vision_recruit_is_refused_by_name ____________
 
-session1 = PosixPath('/tmp/pytest-of-root/pytest-84/r2pj-s10')
-tmp_path = PosixPath('/tmp/pytest-of-root/pytest-84/test_j_an_unjournaled_vision_r0')
+session1 = PosixPath('/tmp/pytest-of-root/pytest-130/r2pj-s10')
+tmp_path = PosixPath('/tmp/pytest-of-root/pytest-130/test_j_an_unjournaled_vision_r0')
 
     @pytest.mark.slow
     @pytest.mark.pool
@@ -15,6 +15,6 @@ tmp_path = PosixPath('/tmp/pytest-of-root/pytest-84/test_j_an_unjournaled_vision
                ^^^^^^^^^^^^^^
 E       KeyError: 'refused'
 
-tests/test_r2_proto_journal.py:367: KeyError
+tests/test_r2_proto_journal.py:419: KeyError
 =========================== short test summary info ============================
 FAILED tests/test_r2_proto_journal.py::test_j_an_unjournaled_vision_recruit_is_refused_by_name

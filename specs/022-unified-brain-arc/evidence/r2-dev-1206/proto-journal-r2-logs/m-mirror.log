@@ -1,0 +1,23 @@
+F                                                                        [100%]
+=================================== FAILURES ===================================
+____ test_c_arm_refused_and_vision_exact_exclude_the_arm_tail_on_two_boots _____
+
+session1 = PosixPath('/tmp/pytest-of-root/pytest-128/r2pj-s10')
+tmp_path = PosixPath('/tmp/pytest-of-root/pytest-128/test_c_arm_refused_and_vision_0')
+
+    @pytest.mark.slow
+    @pytest.mark.pool
+    def test_c_arm_refused_and_vision_exact_exclude_the_arm_tail_on_two_boots(session1, tmp_path):
+        """A 15:00Z mirror case: the arm refuses (unjournaled rule change) while vision re-adds its
+        recruits exactly (J). The arm's tail is excluded and counted on both boots, buffers equal."""
+        h = shutil.copytree(session1, tmp_path / "h")
+        k2 = _run(h, {"mode": "s2", "vig": 3, "vis": 2})
+        tail = k2["session"]
+        b3 = _run(h, {"mode": "close_now", "tail_session": tail})
+>       assert b3["rebuild"]["stores"]["arm"]["refused"].startswith("id/count mismatch")
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       KeyError: 'refused'
+
+tests/test_r2_proto_journal.py:500: KeyError
+=========================== short test summary info ============================
+FAILED tests/test_r2_proto_journal.py::test_c_arm_refused_and_vision_exact_exclude_the_arm_tail_on_two_boots

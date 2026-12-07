@@ -2,8 +2,8 @@ F                                                                        [100%]
 =================================== FAILURES ===================================
 ______ test_r2_a_planted_mismatch_is_refused_by_name_and_the_boot_goes_on ______
 
-session1 = PosixPath('/tmp/pytest-of-root/pytest-87/r2pj-s10')
-tmp_path = PosixPath('/tmp/pytest-of-root/pytest-87/test_r2_a_planted_mismatch_is_0')
+session1 = PosixPath('/tmp/pytest-of-root/pytest-129/r2pj-s10')
+tmp_path = PosixPath('/tmp/pytest-of-root/pytest-129/test_r2_a_planted_mismatch_is_0')
 
     @pytest.mark.slow
     @pytest.mark.pool
@@ -15,6 +15,6 @@ tmp_path = PosixPath('/tmp/pytest-of-root/pytest-87/test_r2_a_planted_mismatch_i
                ^^^^^^^^^^^^^^
 E       KeyError: 'refused'
 
-tests/test_r2_proto_journal.py:347: KeyError
+tests/test_r2_proto_journal.py:399: KeyError
 =========================== short test summary info ============================
 FAILED tests/test_r2_proto_journal.py::test_r2_a_planted_mismatch_is_refused_by_name_and_the_boot_goes_on

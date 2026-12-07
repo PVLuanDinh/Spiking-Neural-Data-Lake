@@ -78,8 +78,11 @@ def boot_line(b):
     s2 = sum(1 for e in home.load_episodes(all_kinds=True)
              if e.get("kind") == "percept" and e.get("session") == spec.get("tail_session"))
     rec = (home.load_state(brain_mod.PROTOTYPES_STATE, default=None) or {}).get("arm") or {}
+    n = b.neuro
+    hyd = None if n is None else {"buf_y": [int(y) for y in n._buf_y],
+                                  "refusals": dict(n.transition_refusals)}
     return {"rebuild": r, "stale_line": r.get("stale_proto"), "adopted": r.get("adopted"),
-            "s2_rows": s2, "rec_adopted": rec.get("r2_adopted")}
+            "s2_rows": s2, "rec_adopted": rec.get("r2_adopted"), "hyd": hyd}
 
 
 MUT = spec.get("mutant")
@@ -113,6 +116,23 @@ if MUT == "zero_stale":  # boot line mutant: the running total is never counted
     ns = {}
     exec(compile(src, brain_mod.__file__, "exec"), brain_mod.__dict__, ns)
     brain_mod.Brain._attach_percept_transitions = ns["_attach_percept_transitions"]
+if MUT == "strict_scope":  # A+B scope mutant: a vision/audio refusal voids the arm's proofs too
+    import inspect, textwrap
+    src = textwrap.dedent(inspect.getsource(brain_mod.Brain._r2_rebuild_prototypes))
+    old = 'self._r2_adopted_drop |= store == "arm"'
+    assert src.count(old) == 2
+    ns = {}
+    exec(compile(src.replace(old, "self._r2_adopted_drop = True"), brain_mod.__file__, "exec"),
+         brain_mod.__dict__, ns)
+    brain_mod.Brain._r2_rebuild_prototypes = ns["_r2_rebuild_prototypes"]
+if MUT == "no_bounds":  # D mutant: a record entry is never bounded
+    import inspect, textwrap
+    src = textwrap.dedent(inspect.getsource(brain_mod.Brain._r2_adoptions))
+    old = "ok = len(lo) == len(hi) == 2 and lo <= hi and cur is not None and hi <= cur"
+    assert src.count(old) == 1
+    ns = {}
+    exec(compile(src.replace(old, "ok = True"), brain_mod.__file__, "exec"), brain_mod.__dict__, ns)
+    brain_mod.Brain._r2_adoptions = ns["_r2_adoptions"]
 if MUT in ("no_drop", "no_carry"):  # (c') mutants: refusals never void / flush never carries
     import inspect, textwrap
     fn, old = {"no_drop": ("_r2_rebuild_prototypes", "self._r2_adopted_drop = True"),
@@ -142,6 +162,13 @@ if MUT == "no_id_check":  # R2 / J-unjournaled mutant: rebuilt ids are never che
     exec(compile(src, brain_mod.__file__, "exec"), brain_mod.__dict__, ns)
     brain_mod.Brain._r2_rebuild_prototypes = ns["_r2_rebuild_prototypes"]
 
+if spec["mode"] == "plant_entries":  # D red: malformed / too-wide entries planted in the record
+    rec = home.load_state(brain_mod.PROTOTYPES_STATE, default=None)
+    rec["arm"] = dict(rec["arm"], r2_adopted=rec["arm"]["r2_adopted"] + spec["entries"])
+    if rec.get("q"):
+        rec["q"] = dict(rec["q"], arm=brain_mod._record_id(rec["arm"]))
+    assert home.save_state(brain_mod.PROTOTYPES_STATE, rec)
+    done({"ok": True})
 if spec["mode"] == "restore":
     if spec.get("no_rebuild"):
         brain_mod.Brain._r2_rebuild_prototypes = lambda self, events: None
@@ -247,7 +274,16 @@ raise RuntimeError("no night flush reached")
 """
 
 
-_EVERY_BOOT_MUTANTS = {"no_drop", "no_carry", "no_own", "trust_rows", "zero_stale"}  # reach admits
+_EVERY_BOOT_MUTANTS = {
+    "no_drop",
+    "no_carry",
+    "no_own",
+    "trust_rows",
+    "zero_stale",
+    "strict_scope",
+    "no_bounds",
+    "no_id_check",
+}  # reach admits
 
 
 def _run(home, spec, threads=None, src=None):
@@ -427,6 +463,111 @@ def test_c_a_crash_before_the_first_flush_re_proves_the_tail(session1, tmp_path)
     b4 = _run(h, {"mode": "restore", "tail_session": tail})
     assert "refused" not in b4["rebuild"]["stores"]["arm"], b4["rebuild"]
     assert int(tail) in b4["adopted"] and "rows kept" in b4["stale_line"], b4["stale_line"]
+
+
+def _excluded(boot):
+    return int(boot["stale_line"].split()[1])
+
+
+@pytest.mark.slow
+@pytest.mark.pool
+def test_c_arm_exact_and_vision_refused_admit_the_same_set_on_two_boots(session1, tmp_path):
+    """A+B 15:00Z (per-store drop) and C/D M1: the arm rebuilds exactly while vision refuses.
+    The arm's tail is admitted on both boots (own rebuild, then the carried entry), the hydrated
+    buffer and excluded total are equal, and vision's refused tail is named on the boot line."""
+    h = shutil.copytree(session1, tmp_path / "h")
+    k2 = _run(h, {"mode": "s2", "vis": 2, "arm": 1, "tamper_vis": 1})
+    tail = k2["session"]
+    b3 = _run(h, {"mode": "close_now", "tail_session": tail})
+    vis = b3["rebuild"]["stores"]["vis"]
+    assert vis["refused"].startswith("id/count mismatch") and vis["rows"] > 0, vis
+    assert "refused" not in b3["rebuild"]["stores"]["arm"] and b3["arm"]["n"] > k2["start_arm"]
+    b4 = _run(h, {"mode": "restore", "tail_session": tail})
+    assert int(tail) in b3["adopted"] and int(tail) in b4["adopted"] and b3["rec_adopted"]
+    assert b3["hyd"]["buf_y"] == b4["hyd"]["buf_y"], (b3["hyd"], b4["hyd"])
+    assert _excluded(b3) == _excluded(b4), (b3["stale_line"], b4["stale_line"])
+
+
+@pytest.mark.slow
+@pytest.mark.pool
+def test_c_arm_refused_and_vision_exact_exclude_the_arm_tail_on_two_boots(session1, tmp_path):
+    """A 15:00Z mirror case: the arm refuses (unjournaled rule change) while vision re-adds its
+    recruits exactly (J). The arm's tail is excluded and counted on both boots, buffers equal."""
+    h = shutil.copytree(session1, tmp_path / "h")
+    k2 = _run(h, {"mode": "s2", "vig": 3, "vis": 2})
+    tail = k2["session"]
+    b3 = _run(h, {"mode": "close_now", "tail_session": tail})
+    assert b3["rebuild"]["stores"]["arm"]["refused"].startswith("id/count mismatch")
+    assert b3["rebuild"]["stores"]["vis"] == {"rows": 2, "added": 2}, b3["rebuild"]["stores"]
+    assert b3["vis"] == k2["vis"], "vision re-added exactly under J"
+    b4 = _run(h, {"mode": "restore", "tail_session": tail})
+    assert b3["adopted"] == b4["adopted"] == [] and not b3["rec_adopted"]
+    assert b3["hyd"]["buf_y"] == b4["hyd"]["buf_y"], (b3["hyd"], b4["hyd"])
+    assert _excluded(b3) == _excluded(b4) > 0, (b3["stale_line"], b4["stale_line"])
+
+
+@pytest.mark.slow
+@pytest.mark.pool
+def test_c_vision_drop_back_and_reused_vision_ids_leave_the_arm_unaffected(session1, tmp_path):
+    """B 15:00Z per-store hole red: vision refuses its tail, the next session's new vision
+    recruits reuse those ids and flush; the old vision tail is never re-added later, and the
+    arm's tail stays admitted on both boots."""
+    h = shutil.copytree(session1, tmp_path / "h")
+    k2 = _run(h, {"mode": "s2", "vis": 2, "arm": 3, "tamper_vis": 1})
+    tail = k2["session"]
+    b3 = _run(h, {"mode": "s2", "vis": 2, "nokill": 1, "tail_session": tail})
+    assert b3["rebuild"]["stores"]["vis"]["refused"].startswith("id/count mismatch")
+    assert b3["vis"]["n"] == 2, "setup: new vision recruits take the refused tail's ids"
+    b4 = _run(h, {"mode": "restore", "tail_session": tail})
+    assert b4["vis"] == b3["vis"], "the refused vision tail came back"
+    assert "vis" not in b4["rebuild"]["stores"], b4["rebuild"]["stores"]
+    assert int(tail) in b3["adopted"] and int(tail) in b4["adopted"], "arm tail lost"
+    assert b4["rec_adopted"], "a vision refusal voided the arm's carried proof"
+
+
+def test_arm_vision_and_audio_prototype_ids_are_separate_namespaces():
+    """A+B 15:00Z condition (static): the grower's categories (the only ids an admission reads)
+    come from the arm learner alone; vision and audio learners are their own instances whose ids
+    are journaled as proto_recruit rows, never as percept rows."""
+    import inspect
+
+    from snn_data_lake.engine import autonomous_loop, brain
+    from snn_data_lake.growth import neurogenesis_engine
+
+    b = inspect.getsource(brain)
+    assert b.count(".grower.observe(") == 1
+    assert 'self.grower.observe(res["percept"], int(res["unit"]))' in b
+    loop = inspect.getsource(autonomous_loop)
+    assert "unit, _grew = self.learner.observe(pat)" in loop and loop.count('"unit": unit,') == 1
+    sink = inspect.getsource(brain.Brain._record_percept)
+    assert '"percept"' in sink and "_vis_learner" not in sink and "_aud_learner" not in sink
+    rec = inspect.getsource(brain.Brain._journal_recruit)
+    assert '"proto_recruit"' in rec and '"percept"' not in rec
+    hyd = inspect.getsource(neurogenesis_engine.hydrate_transitions)
+    assert 'event.get("kind") != "percept"' in hyd and "proto_recruit" not in hyd
+
+
+@pytest.mark.slow
+@pytest.mark.pool
+def test_c_a_malformed_or_too_wide_record_entry_is_refused_by_name(session1, tmp_path):
+    """D 2026-12-07: an entry proves a tail only if from <= to, to is at or before the record's arm
+    cursor (the record took those rows) and 0 < n_protos <= the record's count; else named."""
+    h = shutil.copytree(session1, tmp_path / "h")
+    k2 = _run(h, {"mode": "s2", "arm": 3})
+    tail = k2["session"]
+    b3 = _run(h, {"mode": "close_now", "tail_session": tail})
+    good = b3["rec_adopted"][0]
+    bad = [
+        dict(good, **{"from": good["to"], "to": good["from"]}),  # from > to
+        dict(good, to=[int(tail) + 7, 1]),  # past the record's cursor
+        dict(good, **{"from": ["a"]}),  # C L2: not an int, named rather than raising
+    ]
+    assert _run(h, {"mode": "plant_entries", "entries": bad})["ok"]
+    b4 = _run(h, {"mode": "restore", "tail_session": tail})
+    assert int(tail) in b4["adopted"], "the good entry still proves its tail"
+    assert "adopt proof failed" in b4["stale_line"], b4["stale_line"]
+    assert b4["stale_line"].count("record entry") == 3, b4["stale_line"]
+    assert b4["hyd"]["buf_y"], "a bad entry must not refuse hydration of every percept"
 
 
 OLD_SRC = os.environ.get("R2PJ_OLD_SRC", "/home/claude/pin-a92c/src")  # a92ccd42 + its _native

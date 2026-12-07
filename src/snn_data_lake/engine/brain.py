@@ -1271,7 +1271,7 @@ class Brain:
         self._r2_cursor_live = {}  # store -> the last journal row the live learner has taken
         self._r2_adopted_rec = []  # (c'): the accepted arm record's r2_adopted lineage entries
         self._r2_adopted_own = None  # (c'): this boot's exact arm rebuild, as an entry
-        self._r2_adopted_drop = False  # (c') B: set by any R refusal or arm drop-back
+        self._r2_adopted_drop = False  # (c') set by an arm R refusal or arm drop-back
         self._r2_proto_rebuild = None  # the boot line: what the rebuild replayed, added, refused
         self._proto_recruit_refused = 0  # vis/aud recruits refused because their row did not land
         if self._persist:
@@ -6444,16 +6444,20 @@ class Brain:
             self._r2_cursor_live[store] = list(_event_order(eid))
             return True
 
-    def _r2_adoptions(self, events):
+    def _r2_adoptions(self, events, held):
         """(c'), reviewers A+B 2026-12-07: which crashed tails the grower may take. Proofs: this
         boot's own exact arm rebuild, and each `r2_adopted` entry the accepted arm record carries
-        (a lineage proof an earlier boot's flush wrote; no digest, no journal row). Any R refusal
-        or arm drop-back this process (`_r2_adopted_drop`) voids the record's entries: nothing is
-        admitted on them and the next flush omits them. Returns ({session: count proven}, [why an
+        (a lineage proof an earlier boot's flush wrote; no digest, no journal row). An ARM R
+        refusal or arm drop-back this process (`_r2_adopted_drop`; per store, A+B 15:00Z: vision
+        and audio ids never feed the grower) voids the record's entries: nothing is admitted on
+        them and the next flush omits them. An entry is bounded (D): from <= to <= the record's
+        arm cursor, 0 < n_protos <= the record's count; a bad one is named. Returns ({session: count proven}, [why an
         entry failed]); an unproven tail stays excluded as stale_proto."""
         from snn_data_lake.readout.interaction_learning import _event_order
 
-        n, adopted, failed = int(self.brain.arm.learner.n_units), {}, []
+        adopted, failed = {}, []
+        cur = self._r2_cursor_rec.get("arm")
+        cur = tuple(cur[:2]) if isinstance(cur, list) else None
         percepts = [e for e in events if e.get("kind") == "percept"]
 
         def prove(lo, hi, count):
@@ -6465,12 +6469,16 @@ class Brain:
         entries = [] if self._r2_adopted_drop else list(self._r2_adopted_rec)
         for e in entries:
             try:
-                lo, hi, count = tuple(e["from"]), tuple(e["to"]), int(e["n_protos"])
-                ok = 0 < count <= n
+                lo = tuple(int(v) for v in e["from"])  # C L2: coerced here, so a bad entry is named
+                hi = tuple(int(v) for v in e["to"])
+                count = int(e["n_protos"])
+                # D 2026-12-07: a well-formed tail the record itself took and holds
+                ok = len(lo) == len(hi) == 2 and lo <= hi and cur is not None and hi <= cur
+                ok = ok and 0 < count <= held
             except (TypeError, KeyError, ValueError):
                 ok = False
             if not ok:
-                failed.append(f"record entry {e!r} (not held by this arm)")
+                failed.append(f"record entry {e!r} (malformed, past the record cursor or not held)")
                 continue
             prove(lo, hi, count)
         mine = self._r2_adopted_own
@@ -6480,7 +6488,7 @@ class Brain:
 
     def _r2_adopted_flushed(self):
         """(c'): the `r2_adopted` list a flush writes into the arm record, or None (key omitted)
-        once any R refusal or drop-back happened this process (B's lineage condition)."""
+        once an arm R refusal or arm drop-back happened this process (B's lineage condition)."""
         if self._r2_adopted_drop:
             return None
         own = [self._r2_adopted_own] if self._r2_adopted_own is not None else []
@@ -6523,7 +6531,8 @@ class Brain:
             if cur in ("absent", "refused"):
                 if rows:
                     stores[store] = {"refused": f"record {cur}: rows not rebuilt", "rows": 0}
-                    self._r2_adopted_drop = True  # (c') B: any R refusal voids carried proofs
+                    # (c') A+B 15:00Z: the drop is per store; only the arm's ids feed the grower
+                    self._r2_adopted_drop |= store == "arm"
                 continue
             after = [
                 r
@@ -6569,7 +6578,7 @@ class Brain:
                 why = f"growth names category {int(model.m) - 1} beyond rebuilt {copy.n_units}"
             if why is not None:
                 stores[store] = {"refused": why, "rows": len(after)}
-                self._r2_adopted_drop = True  # (c') B: any R refusal voids carried proofs
+                self._r2_adopted_drop |= store == "arm"  # (c') per store, A+B 15:00Z
                 continue
             if store == "arm":
                 learner.prototypes = copy.prototypes
@@ -6624,7 +6633,7 @@ class Brain:
                 # rebuild included: that rebuild is this boot's own adoption proof); an older crashed
                 # tail is admitted only by the accepted arm record's r2_adopted lineage entries.
                 # The durable D2 counts below stay the RECORD's.
-                adopted, failed = self._r2_adoptions(events)
+                adopted, failed = self._r2_adoptions(events, held)
                 self.neuro.restore_transitions(
                     events,
                     n_units=int(self.brain.arm.learner.n_units),
@@ -6639,7 +6648,9 @@ class Brain:
                     why = f"adopt proof failed: {'; '.join(failed)}" if failed else "rows kept"
                     self._r2_proto_rebuild["stale_proto"] = (
                         f"stale_proto: {stale + vocab} crashed-tail transitions excluded "
-                        f"({stale} unproven, {vocab} beyond the arm; permanent, {why})"
+                        f"({stale} unproven, {vocab} beyond the restored arm"
+                        + ("; arm dropped back, lost-record rows included" * self._r2_adopted_drop)
+                        + f"; permanent, {why})"
                     )
                     self._r2_proto_rebuild["adopted"] = sorted(adopted)
                 # D2: the durable prototype count, restored here and advanced only by a landed flush
