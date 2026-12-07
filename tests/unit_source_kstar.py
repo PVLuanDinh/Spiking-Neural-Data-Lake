@@ -120,7 +120,9 @@ def main(out, pid="i.S1C0", seed=0):
                 w = tuple(float(v) for v in lp["w"])
                 fires.append(real_check(w, text, silent, SIGN))
                 u = GrownUnit(101 + j, w, THETA, WINDOW, SIGN, (0.0,) * n_out)
-                col, dl, secs = gl.witness_column(a, u, d.kind, episodes, labels, dale=DALE)
+                col, dl, secs = gl.witness_column(
+                    a, u, d.kind, episodes, labels, dale=DALE, signed_probe=SIGN < 0
+                )  # -1: report-only signed probe (A 15:27Z)
                 units.append([list(w), u.unit_id])
                 cols.append(
                     {"column": col, "seconds": secs, "nonzero_d": sum(1 for v in dl.values() if v)}

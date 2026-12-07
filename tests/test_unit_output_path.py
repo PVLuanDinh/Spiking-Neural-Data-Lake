@@ -306,9 +306,11 @@ def test_r_bind_checked_refuses_a_column_the_bind_refuses():
         gl.bind_checked((unit(1),), [[-v for v in row] for row in feed])
 
 
-def test_r_witness_column_refuses_a_probe_the_bind_refuses_and_restores():
+@pytest.mark.parametrize("signed", [False, True])
+def test_r_witness_column_refuses_a_probe_the_bind_refuses_and_restores(signed):
     """The producer's +f0 probe on a sign -1 unit is a synapse the bind refuses: refused before
-    any read, the actor left exactly as found."""
+    any read, the actor left exactly as found. signed=True (report-only, A 15:27Z): the -f0 probe
+    passes the bind's checks and the Dale column is <= 0; the actor is restored."""
     import json
     import re
 
@@ -347,8 +349,14 @@ def test_r_witness_column_refuses_a_probe_the_bind_refuses_and_restores():
 
         before = state()
         probe = GrownUnit(101, (1.0,) * 52, THETA, WINDOW, -1, (0.0,) * n_out)
-        with pytest.raises(ValueError, match="REFUSED: unit 101"):
-            gl.witness_column(a, probe, "CAPACITY_IN_BAND", episodes, labels)
+        if signed:
+            col, d, _ = gl.witness_column(
+                a, probe, "CAPACITY_IN_BAND", episodes, labels, dale=-1, signed_probe=True
+            )
+            assert all(v <= 0.0 for v in col) and any(d.values())
+        else:
+            with pytest.raises(ValueError, match="REFUSED: unit 101"):
+                gl.witness_column(a, probe, "CAPACITY_IN_BAND", episodes, labels)
         assert state() == before
 
 

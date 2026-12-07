@@ -846,14 +846,18 @@ def bind_checked(units, w_feed):
     check_feed(w_feed, units)
 
 
-def witness_column(actor, unit, kind, episodes, labels, *, L=COLUMN_L, f0=COLUMN_F0, dale=None):
+def witness_column(
+    actor, unit, kind, episodes, labels, *, L=COLUMN_L, f0=COLUMN_F0, dale=None, signed_probe=False
+):
     """THE src column producer (part 2 sec 4 + 11, layer 2): on the owner actor with `unit` driving
     (zero column), for each pool line the owner reader keys on (its first n_in lines), add the probe
     column f0 * e_l, rebuild the posed keys and the cone system, and take d_l =
     witness_sensitivity at the licensing read's (y, c); column = column_from_sensitivity(d).
     `episodes` are posed_keys episodes, `labels` each episode's answer. The actor is restored
-    exactly (snapshot / rollback). Every probe passes `bind_checked` first. Returns (column, d,
-    seconds)."""
+    exactly (snapshot / rollback). Every probe passes `bind_checked` first. `signed_probe`
+    (REPORT-ONLY, A 15:27Z: keeps the inhibitory Dale finding runnable on head): the probe is
+    unit.sign * f0, and d_l is reported per +f0 (negated for a -f0 probe, first order). Returns
+    (column, d, seconds)."""
     import time
 
     from snn_data_lake.growth import capacity_certificate as cc
@@ -889,12 +893,14 @@ def witness_column(actor, unit, kind, episodes, labels, *, L=COLUMN_L, f0=COLUMN
         read = cc.exact_cone_read(**inputs, warm=True)
         y, c = licence_multipliers(kind, read, len(rows0))
         d = {}
+        probe = unit.sign * f0 if signed_probe else f0
         for line in range(learner.n_in):
-            pop.feed[line][-1] = f0
-            bind_checked(pop.units, pop.feed)  # the probe is a +f0 synapse: Dale refuses sign -1
+            pop.feed[line][-1] = probe
+            bind_checked(pop.units, pop.feed)  # a +f0 probe on a sign -1 unit: Dale refuses it
             rows1, deltas1, _ = system()
             pop.feed[line][-1] = 0.0
-            d[line] = witness_sensitivity(y, c, (rows0, deltas0), (rows1, deltas1))
+            dl = witness_sensitivity(y, c, (rows0, deltas0), (rows1, deltas1))
+            d[line] = dl if probe > 0 else -dl
     finally:
         actor.port = port
         pop.units, pop.feed = units0, feed0
