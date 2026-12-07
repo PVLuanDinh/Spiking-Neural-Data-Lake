@@ -1935,6 +1935,9 @@ def _branch_k(learner, ranks_list, ys, arm, neuron_mask, log, teach_mask=None, r
     ):  # A 05:43Z: support size + the non-zero entries, for an independent check
         nz = {i: str(v) for i, v in enumerate(r["farkas_band"]) if v != 0}
         log.update({"farkas_band_support": len(nz), "farkas_band_nonzero": nz})
+    if "farkas" in r:  # unit-source re-cut: the cone licence's support, as the band one above
+        nz = {i: str(v) for i, v in enumerate(r["farkas"]) if v != 0}
+        log.update({"farkas_support": len(nz), "farkas_nonzero": nz})
     log["w_max_source"] = "canonical stack w_max via label_band (borrowed: Part D has no stack)"
     log["teach_mask_held"] = None if teach_mask is None else sum(not b for b in teach_mask)
     if r["kind"] == "CAPACITY_IN_CONE":

@@ -1,0 +1,691 @@
+"""Unit-source row: the RE-CUT GROWTH DRIVER (INTENTS g3-unit-source-recut-INTENTS-1207.md r1 sec 9,
+frozen by A+B 12:41Z, amendment 9.8 confirmed 13:15Z). Per (seed, arm), with arm GROWTH / SHAM /
+BARE on the same seeds:
+
+- the solved set is the forced driver's (alpha_retention_forced d9c99be1, phases 0-1 copied
+  unchanged): ii.xor planted (indicator drives into the held_out capture), ii.twin real (RSTDP_D),
+  c1d (Q) after PATH SHOWN, all on ONE port population;
+- P = i.S1C0 joins with the silent seed unit, reader MARKED (label_margin_v1, m_r = D1, teach_cap,
+  reader_band ratchet_v1 at canonical w_max), arm RSTDP_D, problem seed = the judged seed;
+- teach P epoch by epoch to the 400-epoch cap; every 25 epochs with P not SOLVED-HELD, read P's
+  certificate; on a licensed CAPACITY kind GROWTH and SHAM draw one candidate at a time (until one
+  is admitted or the 4|S| draw cap), its column from THE producer, offered through the real
+  shared-admit door with an a2 birth row (scope = [P], feed_column, feed_rule); after an admit the
+  judged re-certificate; at a judged lift the jitter cases (shifts on the unit's distinct support
+  texts, deduplicated by key set); BARE never draws;
+- the judge: SOLVED-HELD = all right and every lead >= D1 at the stop read AND all right after 40
+  held epochs (when the cap allows them); the solved set's held_out.v1 records before/after compared
+  exactly under one platform key.
+
+RESUME (9.8): every step writes one fsynced row with a STATE DIGEST. A resume replays the cheap part
+(setup, teaching, recorded admits through the door), takes recorded results for certificate, draw,
+re-certificate and jitter steps, and compares the digest after every replayed step byte for byte. A
+mismatch is VOID-RESUME (decided before any outcome row is opened): the rows are moved aside and the
+seed reruns whole once; a second mismatch is INVALID (both digests recorded). Resume is refused on a
+different platform key.
+
+Usage (cloud scratch only):
+    PYTHONPATH=src:tests python tests/unit_source_recut.py --dev OUTDIR [ARM]   (brain seed 0 dev)
+"""
+
+import contextlib
+import copy
+import hashlib
+import json
+import os
+import pathlib
+import random
+import re
+import sys
+import zlib
+
+import alpha_retention_port as m
+import posed_reader_rule_run as rr
+import unit_source_step0 as s0
+
+P = "i.S1C0"
+SEEDS = tuple(range(50190, 50198))  # proposed in intents sec 6; claimed only after the resume reds
+ARMS = ("GROWTH", "SHAM", "BARE")
+ARM = "RSTDP_D"
+CHECKPOINT, E_CAP, E_HELD = 25, 400, 40
+LABEL = "selective growth on one fixture (i.S1C0), fixture width, dev brain seed 0 binds"
+JITTER_LABEL = "jitter on the unit's distinct support texts (items sharing a text shift together)"
+SHAM_P = "SHAM y/p: P's reader drives on its posed key per item (random-feedback form)"
+VOID_RESUME, INVALID = "VOID-RESUME", "INVALID"
+
+
+class Kill(Exception):
+    """Raised by the reds' kill hook to stop a run at a named step (a planted crash)."""
+
+
+class ResumeMismatch(Exception):
+    pass
+
+
+# ---- crash-safe rows ----------------------------------------------------------------------------
+class Rows:
+    """One (seed, arm) run's rows: `recorded` from an earlier attempt (in order), `out` the file."""
+
+    def __init__(self, path):
+        self.path = pathlib.Path(path)
+        self.recorded = []
+        if self.path.exists():
+            with open(self.path) as f:
+                self.recorded = [json.loads(line) for line in f if line.strip()]
+        self.i = 0
+
+    def next_recorded(self, name):
+        if self.i < len(self.recorded):
+            row = self.recorded[self.i]
+            if row["step"] != name:
+                raise ResumeMismatch(f"step order: recorded {row['step']!r}, now {name!r}")
+            self.i += 1
+            return row
+        return None
+
+    def write(self, row):
+        self.path.parent.mkdir(parents=True, exist_ok=True)
+        with open(self.path, "a") as f:
+            f.write(json.dumps(row, sort_keys=True, default=str) + "\n")
+            f.flush()
+            os.fsync(f.fileno())
+
+
+def state_digest(brain, ledger, loop):
+    """sha256 over P's actor snapshot (object addresses masked), the pool fingerprint, the shared
+    population state, the ledger's birth rows and the loop state."""
+    a = brain._g9_actors[P]
+    snap = re.sub(r" at 0x[0-9a-f]+", "", json.dumps(a.snapshot(), default=repr, sort_keys=True))
+    blob = json.dumps(
+        {
+            "p": snap,
+            "pool": a.reader.drive._pool.fingerprint(),
+            "pop": brain._g9_population.state(),
+            "births": ledger.birth_records(),
+            "loop": loop,
+        },
+        sort_keys=True,
+        default=repr,
+    )
+    return hashlib.sha256(blob.encode()).hexdigest()
+
+
+class Stepper:
+    """step(name, compute, apply): compute() is the expensive pure part (skipped on replay, its
+    recorded result used); apply(result) mutates (always run). After apply the digest is compared
+    with the recorded one (replay) or written (new)."""
+
+    def __init__(self, rows, digest, platform, kill=None):
+        self.rows, self.digest, self.platform, self.kill = rows, digest, platform, kill
+        self.resumed = []
+        self.last_applied = None
+
+    def step(self, name, compute=None, apply=None):
+        rec = self.rows.next_recorded(name)
+        if rec is not None:
+            if rec["platform"] != self.platform:
+                raise ResumeMismatch(
+                    f"RESUME_PLATFORM: rows {rec['platform']}, now {self.platform}"
+                )
+            result = rec["result"]
+        else:
+            result = None if compute is None else compute()
+        if apply is not None:
+            got = apply(result)
+            if rec is not None and got is not None and got != rec.get("applied"):
+                raise ResumeMismatch(f"{name}: replayed outcome {got!r} != {rec.get('applied')!r}")
+        else:
+            got = None
+        self.last_applied = got if rec is None else rec.get("applied")
+        dig = self.digest()
+        if rec is not None:
+            if dig != rec["digest"]:
+                raise ResumeMismatch(f"{name}: digest {dig} != recorded {rec['digest']}")
+            if self.rows.i == len(self.rows.recorded):
+                self.resumed.append(name)
+            return result
+        self.rows.write(
+            {
+                "step": name,
+                "result": result,
+                "applied": got,
+                "digest": dig,
+                "platform": self.platform,
+            }
+        )
+        if self.kill is not None and self.kill(name):
+            raise Kill(name)
+        return result
+
+
+# ---- solved set (alpha_retention_forced d9c99be1, phases 0-1, unchanged) -------------------------
+def _solved_set(home, brain, labels, log, seed):
+    from snn_data_lake.growth.growth_loop import emit_solved
+
+    base = m.base
+    twin, xor = base.PARTS[1], base.PARTS[0]
+    out = {}
+    e0 = None
+    for epoch in range(1, m.E0_CAP + 1):
+        for ep in m._items(twin):
+            brain.learn_part_d_episode(twin, tuple(ep), **m._masks(brain, twin))
+        if all(m._held(brain, twin)):
+            e0 = epoch
+            break
+    out["twin_solved_at"] = e0
+    if e0 is None:
+        return {**out, "void": "twin not solved by the cap (200)"}
+    out["twin_solve_emitted_by_loop"] = emit_solved(brain, twin)
+    if brain._g9_actors[twin].reader.solved is None:
+        brain._g9_apply_source({"op": "solved", "problem_id": twin})
+    home.plant[xor] = "GOAL"
+    brain._g9_apply_source({"op": "solved", "problem_id": xor})
+    for epoch in range(base.EPOCHS):
+        order = random.Random(zlib.crc32(f"{seed}:alpha-order:{epoch}".encode())).sample(
+            base.COMBOS, len(base.COMBOS)
+        )
+        for a, b in order:
+            home.teach(a, b)
+    out["phase1"] = m._judge(home, log, labels)
+    if not out["phase1"]["path_shown"]:
+        return {**out, "void": "Q not PATH SHOWN (solved set incomplete)"}
+    brain._g9_apply_source({"op": "solved", "problem_id": base.Q})
+    return out
+
+
+def _bind_p(brain, seed):
+    """P joins with the silent seed unit; the reader marked as 484f33f2 measured it."""
+    from test_g9_posed_actor import _bind
+
+    from snn_data_lake.readout import inseparable_problem as ip
+    from snn_data_lake.readout import posed_problem as pp
+
+    d1 = rr._d1()
+    real = brain.bind_part_d_reader
+
+    def marked(f):
+        f = {**f, "seed": seed, "reader_teach": rr.RULE, "m_r": d1}
+        f["teach_cap"] = pp.teach_cap_for(f["problem_id"], seed)
+        wm = pp.canonical_out_w_max(len(f["labels"]), f["seed"])
+        f["reader_band"] = {"form": pp.READER_BAND_FORM, "w_max": wm}
+        return real(f)
+
+    unit = s0._seed_unit(len(ip._probe().responses))
+    unit = type(unit)(m.P_FIRST, unit.w_in, unit.threshold, unit.window, unit.sign, unit.out)
+    brain.bind_part_d_reader = marked
+    try:
+        ledger, _, actor = _bind(
+            brain, problem_id=P, origin="constructed", arm=ARM, population=(unit,)
+        )
+    finally:
+        del brain.bind_part_d_reader
+    return ledger, actor, d1
+
+
+# ---- P's reads ----------------------------------------------------------------------------------
+def _episodes(seed):
+    from snn_data_lake.readout.taught_problems import PROBLEMS
+
+    (epoch,) = PROBLEMS[P].teach_epochs(seed, 1)
+    eps = list(epoch)
+    return eps, [[(t.text, t.role, None) for t in ep] for ep in eps], [ep[-1].label for ep in eps]
+
+
+def certificate(brain, seed):
+    """P's certificate on its posed keys (the pick's c1 read); support = the items whose margin rows
+    carry a nonzero exact multiplier (band for IN_BAND / AT_RESOLUTION, cone for IN_CONE)."""
+    from snn_data_lake.growth import capacity_certificate as cc
+
+    a = brain._g9_actors[P]
+    eps, episodes, labels = _episodes(seed)
+    r = a.posed_keys(episodes)
+    d = cc.diagnose_posed(
+        a.reader.learner,
+        r["keys"],
+        r["turns"],
+        tuple(labels),
+        units=tuple(a.units),
+        digests=r["digests"],
+        arm=a.reader.arm,
+        teach_mask=[True] * len(a.reader.learner.neurons),
+    )
+    lg = d.log or {}
+    n_lab = len(a.reader.learner.neurons)
+    n_rows = len(eps) * (n_lab - 1)
+    nz = lg.get("farkas_band_nonzero") or lg.get("farkas_nonzero") or {}
+    support = sorted({int(i) // (n_lab - 1) for i in nz if int(i) < n_rows})
+    return {
+        "kind": d.kind,
+        "why": lg.get("why"),
+        "margin": lg.get("margin"),
+        "T": lg.get("threshold"),
+        "split": lg.get("sensitivity_split"),
+        "support": support,
+        "keys": [list(k) for k in r["keys"]],
+    }
+
+
+def _negatives(seed):
+    from snn_data_lake.readout import inseparable_problem as ip
+
+    return [tuple(ip.ranks(t)) for t in s0.negative_texts("forced", seed, exclude=(P,))]
+
+
+def draw(brain, seed, arm, ordinal, uid, support):
+    """One candidate under the arm (part 1): GROWTH = witness form (one-item target from the crc32
+    order of the support, seeded w0); SHAM = random-feedback form on the residual, same w0, caps,
+    negatives, epochs, eta. Rank code = ip.ranks (Q5), theta 1.0, window 12, tau 8.0, sign -1."""
+    from snn_data_lake.growth import growth_loop as gl
+    from snn_data_lake.growth.grown_code import GrownUnit, latency
+    from snn_data_lake.readout import inseparable_problem as ip
+
+    a = brain._g9_actors[P]
+    learner = a.reader.learner
+    eps, _episodes_, labels = _episodes(seed)
+    keys = certificate_keys(a, seed)
+    items = []
+    for x, ep in enumerate(eps):
+        drives = [learner._drive(n, list(keys[x])) for n in learner.neurons]
+        onehot = [1.0 if c == labels[x] else 0.0 for c in learner.responses]
+        items.append((tuple(ip.ranks(ep[-1].text)), onehot, gl.label_probabilities(drives)))
+    key = gl.candidate_stream_key(seed, P, ordinal)
+    w0 = gl.selective_w0(key, len(items[0][0]))
+    item = target = None
+    if arm == "GROWTH":
+        item = gl.witness_item(support, key, ordinal)
+        target = gl.witness_target(support, len(items), item)
+    row = gl.trace_train(
+        list(w0),
+        s0.THETA,
+        s0.WINDOW,
+        s0.TAU,
+        items,
+        0.05,
+        20,
+        key,
+        negatives=_negatives(seed),
+        target=target,
+    )
+    unit = GrownUnit(uid, tuple(row), s0.THETA, s0.WINDOW, -1, (0.0,) * len(learner.responses))
+    fires = [latency(unit, items[x][0], s0.TAU) is not None for x in support]
+    return {
+        "key": key,
+        "item": item,
+        "w_in": list(row),
+        "uid": uid,
+        "fires_on_support": fires,
+    }
+
+
+def certificate_keys(a, seed):
+    _, episodes, _ = _episodes(seed)
+    return [list(k) for k in a.posed_keys(episodes)["keys"]]
+
+
+def _unit(cand, n_out):
+    from snn_data_lake.growth.grown_code import GrownUnit
+
+    return GrownUnit(cand["uid"], tuple(cand["w_in"]), s0.THETA, s0.WINDOW, -1, (0.0,) * n_out)
+
+
+def column(brain, seed, cand, kind):
+    from snn_data_lake.growth import growth_loop as gl
+
+    a = brain._g9_actors[P]
+    _, episodes, labels = _episodes(seed)
+    col, d, secs = gl.witness_column(
+        a, _unit(cand, len(a.reader.learner.responses)), kind, episodes, labels
+    )
+    return {"column": col, "seconds": secs, "nonzero_d": sum(1 for v in d.values() if v)}
+
+
+def admit(brain, ledger, cand, col):
+    """The real shared-admit door's admit op with the a2 birth row; returns the outcome kind."""
+    import alpha_retention_forced as f
+
+    from snn_data_lake.growth import growth_loop as gl
+    from snn_data_lake.growth.growth_loop import make_admission
+    from snn_data_lake.growth.placement import DENSITY_FIXTURE_PER_MM2
+    from snn_data_lake.readout.posed_problem import PosedRefused, unit_rows
+
+    actor = brain._g9_actors[P]
+    unit = _unit(cand, len(actor.reader.learner.responses))
+    admission = make_admission(
+        site=(0.5 / 14, 1.5 / 4),
+        centre_um=(0.0, 0.0),
+        density_per_mm2=DENSITY_FIXTURE_PER_MM2,
+        seed=9000,
+    )
+    batch = ledger.next_batch_id()
+    labels, ticket = admission(
+        (unit,), P, batch, resolve_problem=lambda p: p == P, known_unit=ledger.known_unit
+    )
+    extra = {unit.unit_id: {"feed_column": list(col), "feed_rule": gl.COLUMN_RULE, "scope": [P]}}
+    ledger.record_units((unit,), labels, P, batch, extra=extra)
+    ledger.record_spend(P, 1, 1)
+    seg = actor.segment_units()
+    attachments = copy.deepcopy(actor.factory["attachments"]) + [
+        {
+            "source": label,
+            "target": unit.unit_id,
+            "sign": 1,
+            "weight": 0.2,
+            "delay": 0,
+            "receipt": "2" * 64,
+        }
+        for label in actor.reader.labels
+    ]
+    try:
+        brain._g9_apply_source(
+            {
+                "op": "admit",
+                "problem_id": P,
+                "units": unit_rows((*seg, unit)),
+                "birth_rows": list(ledger.birth_records().values()),
+                "w_feed": [r + [c] for r, c in zip(actor.segment_feed(), col, strict=True)],
+                "attachments": attachments,
+            },
+            ticket=ticket,
+        )
+        return "admitted"
+    except PosedRefused as exc:
+        return f._kind(str(exc)) + ": " + str(exc)[:160]
+
+
+def _read_p(brain, seed, d1):
+    _, items = rr._read(brain, P, seed)
+    return {
+        "right": sum(i["got"] == i["want"] for i in items),
+        "n": len(items),
+        "min_lead": min(i["lead"] for i in items),
+        "all_right": all(i["got"] == i["want"] for i in items),
+        "floors": all(i["lead"] >= d1 for i in items),
+    }
+
+
+@contextlib.contextmanager
+def _shifted(cand, support_texts, case):
+    """The candidate's first-spike step shifted by case[j] on support text j (clamped to the
+    window), through grown_code.latency (segment_psp and latencies both read it)."""
+    from snn_data_lake.growth import grown_code
+    from snn_data_lake.readout import inseparable_problem as ip
+
+    shift = {tuple(ip.ranks(t)): d for t, d in zip(support_texts, case, strict=True)}
+    real = grown_code.latency
+
+    def lat(u, ranks, tau, **k):
+        t = real(u, ranks, tau, **k)
+        if u.unit_id == cand["uid"] and t is not None:
+            t = min(max(t + shift.get(tuple(ranks), 0), 1), u.window)
+        return t
+
+    grown_code.latency = lat
+    try:
+        yield
+    finally:
+        grown_code.latency = real
+
+
+# ---- one run ------------------------------------------------------------------------------------
+def run(
+    seed, arm, path, *, e_cap=E_CAP, checkpoint=CHECKPOINT, e_held=E_HELD, kill=None, hooks=None
+):
+    """One (seed, arm) run, resumable from `path`. `hooks` (reds only) replaces the expensive reads:
+    {"certificate": fn(brain, seed), "column": fn(brain, seed, cand, kind),
+     "draw": fn(brain, seed, arm, ordinal, uid, support)}."""
+    from snn_data_lake.growth import growth_loop as gl
+    from snn_data_lake.readout import posed_problem as pp
+    from snn_data_lake.readout.interaction_learning import SpikingInteractionLearner as SIL
+
+    hooks = hooks or {}
+    cert_fn = hooks.get("certificate", certificate)
+    col_fn = hooks.get("column", column)
+    draw_fn = hooks.get("draw", draw)
+
+    def body(make, log, spy):
+        home = make(seed, m.START, m.ARM_Q)
+        brain, labels = home.brain, list(home.labels)
+        planted = SIL.respond
+
+        def respond(self, features):  # the forced driver's INDICATOR capture (6.4)
+            label = planted(self, features)
+            cap = self.__dict__.get("_g9_capture")
+            if cap is not None and any(
+                self is brain._g9_actors[p].reader.learner for p in home.plant
+            ):
+                cap.append([1.0 if c == label else 0.0 for c in self.responses])
+            return label
+
+        SIL.respond = respond
+        try:
+            return _run(home, brain, labels, log)
+        finally:
+            SIL.respond = planted
+
+    def _run(home, brain, labels, log):
+        rows = Rows(path)
+        platform = pp.platform_key()
+        loop = {"epoch": 0, "draws": 0, "admitted": 0, "offers_licensed": 0, "ordinal": 0}
+        ctx = {"ledger": None}
+
+        def digest():
+            if ctx["ledger"] is None:
+                return hashlib.sha256(
+                    json.dumps(brain._g9_population.state(), sort_keys=True, default=repr).encode()
+                ).hexdigest()
+            return state_digest(brain, ctx["ledger"], loop)
+
+        st = Stepper(rows, digest, platform, kill)
+        out = {"seed": seed, "arm": arm, "label": LABEL, "platform": platform}
+
+        def setup(_):
+            r = _solved_set(home, brain, labels, log, seed)
+            return r.get("void") or "ok"
+
+        st.step("setup", apply=setup)
+        if st.last_applied != "ok":
+            return {**out, "void": st.last_applied}
+        held_pids = [p for p in brain._g9_actors]
+        before = {p: brain.held_output_record(p) for p in held_pids}
+
+        def bind(_):
+            ctx["ledger"], _a, ctx["d1"] = _bind_p(brain, seed)
+            return "bound"
+
+        st.step("bind", apply=bind)
+        d1 = ctx["d1"]
+        ledger = ctx["ledger"]
+        checkpoints, solved_at = [], None
+        n_out = len(brain._g9_actors[P].reader.learner.responses)
+        support = None
+        while loop["epoch"] < e_cap:
+
+            def teach(_):
+                rows_ = rr._teach(brain, brain._g9_actors[P], P, seed, 1, start=loop["epoch"])
+                loop["epoch"] += 1
+                r = rows_[-1]
+                return [r["right"], r["min_lead"], max(r["max_abs"])]
+
+            st.step(f"teach:{loop['epoch'] + 1}", apply=teach)
+            t = st.last_applied
+            if loop["epoch"] % checkpoint:
+                continue
+            now = _read_p(brain, seed, d1)
+            if now["all_right"] and now["floors"]:
+                solved_at = loop["epoch"]
+                break
+            cp = {"epoch": loop["epoch"], "teach": t, "read": now}
+            cert = st.step(f"cert:{loop['epoch']}", compute=lambda: cert_fn(brain, seed))
+            cp["certificate"] = {k: v for k, v in cert.items() if k != "keys"}
+            if support is None and gl.source_licensed(cert["kind"]):
+                support = cert["support"]
+            cp["offers"] = []
+            if (
+                arm != "BARE"
+                and not loop.get("stopped")
+                and gl.source_licensed(cert["kind"])
+                and support
+            ):
+                admits_cap, draws_cap = gl.source_caps(len(support))
+                while loop["admitted"] < admits_cap and loop["draws"] < draws_cap:
+                    loop["draws"] += 1
+                    loop["ordinal"] += 1
+                    ordinal = loop["ordinal"]
+                    uid = max(
+                        ledger.next_unit_id(),
+                        max(u.unit_id for u in brain._g9_population.units) + 1,
+                    )
+
+                    def compute(ordinal=ordinal, uid=uid, sup=support, kind=cert["kind"]):
+                        cand = draw_fn(brain, seed, arm, ordinal, uid, sup)
+                        return {"cand": cand, **col_fn(brain, seed, cand, kind)}
+
+                    def offer(res):
+                        outcome = admit(brain, ledger, res["cand"], res["column"])
+                        if outcome == "admitted":
+                            loop["admitted"] += 1
+                        return outcome
+
+                    res = st.step(f"draw:{ordinal}", compute=compute, apply=offer)
+                    outcome = st.last_applied
+                    cp["offers"].append(
+                        {
+                            "ordinal": ordinal,
+                            "uid": res["cand"]["uid"],
+                            "item": res["cand"]["item"],
+                            "fires_on_support": res["cand"]["fires_on_support"],
+                            "column_seconds": res["seconds"],
+                            "outcome": outcome,
+                        }
+                    )
+                    if outcome != "admitted":
+                        continue
+                    recert = st.step(f"recert:{ordinal}", compute=lambda: cert_fn(brain, seed))
+                    judged = gl.judged_lift(recert)
+                    cp["offers"][-1]["recert"] = {k: v for k, v in recert.items() if k != "keys"}
+                    cp["offers"][-1]["judged"] = judged
+                    if judged["lift"]:
+                        cp["offers"][-1]["jitter"] = _jitter(
+                            st, brain, seed, res["cand"], support, cert_fn, ordinal
+                        )
+                        loop["stopped"] = "judged lift"
+                    break
+            checkpoints.append(cp)  # after a judged lift draws stop; teaching continues (9.4)
+        stop = _read_p(brain, seed, d1)
+        held_read = None
+        if stop["all_right"] and stop["floors"]:
+            try:
+                for _ in range(e_held):
+                    rr._teach(brain, brain._g9_actors[P], P, seed, 1, start=loop["epoch"])
+                    loop["epoch"] += 1
+                held_read = _read_p(brain, seed, d1)
+            except pp.PosedRefused as exc:
+                held_read = {"refused": str(exc)[:200]}
+        tier = (
+            "SOLVED-HELD"
+            if stop["all_right"]
+            and stop["floors"]
+            and held_read is not None
+            and held_read.get("all_right")
+            else "SOLVED-THIN"
+            if stop["all_right"]
+            else "NOT SOLVED"
+        )
+        after = {p: brain.held_output_record(p) for p in held_pids}
+        moved = sorted(p for p in held_pids if not pp.compare_held_out(before[p], after[p], ()))
+        w_max = pp.canonical_out_w_max(n_out, seed)
+        max_w = max(max(abs(v) for v in n.w) for n in brain._g9_actors[P].reader.learner.neurons)
+        faults = []
+        if moved:
+            faults.append(f"held_out moved: {moved}")
+        if max_w > w_max:
+            faults.append(f"max|w| {max_w} > w_max {w_max}")
+        out.update(
+            {
+                "tier": tier,
+                "solved_at": solved_at,
+                "stop_read": stop,
+                "held_read": held_read,
+                "checkpoints": checkpoints,
+                "loop": loop,
+                "held_moved": moved,
+                "max_abs_w": max_w,
+                "w_max": w_max,
+                "faults": faults,
+                "resumed_at": st.resumed,
+                "jitter_label": JITTER_LABEL,
+                "sham_label": SHAM_P if arm == "SHAM" else None,
+            }
+        )
+        return out
+
+    return m._instrumented(body)
+
+
+def _jitter(st, brain, seed, cand, support, cert_fn, ordinal):
+    """13.3 on the unit's distinct support texts; cases whose key set equals an earlier case's take
+    its verdict (same input, same read), the count of distinct key sets reported."""
+    from snn_data_lake.growth import growth_loop as gl
+
+    eps, _, _ = _episodes(seed)
+    texts = list(dict.fromkeys(eps[x][-1].text for x in support))
+    cases, label = gl.jitter_cases(len(texts), cand["key"])
+    results, by_keys = {}, {}
+    for c in cases:
+        name = f"jitter:{ordinal}:{','.join(map(str, c))}"
+        with _shifted(cand, texts, c):
+            keys = certificate_keys(brain._g9_actors[P], seed)
+        h = hashlib.sha256(json.dumps(keys).encode()).hexdigest()
+        if h in by_keys:
+            results[c] = by_keys[h]
+            continue
+
+        def compute(c=c):
+            with _shifted(cand, texts, c):
+                return cert_fn(brain, seed)
+
+        r = st.step(name, compute=compute)
+        by_keys[h] = results[c] = gl.judged_lift(r)["lift"]
+    return {
+        "label": label,
+        "texts": texts,
+        "distinct_key_sets": len(by_keys),
+        "reading": gl.jitter_reading(results, label),
+    }
+
+
+# ---- resume policy ------------------------------------------------------------------------------
+def run_resumable(seed, arm, outdir, **kw):
+    """9.8 + A/B folds: resume; a mismatch -> VOID-RESUME (rows moved to .void1, whole rerun); a
+    mismatch with .void1 present -> INVALID (both digests recorded, never replaced)."""
+    out = pathlib.Path(outdir)
+    path = out / f"{seed}-{arm}.rows.jsonl"
+    void1 = out / f"{seed}-{arm}.rows.void1.jsonl"
+    try:
+        return run(seed, arm, path, **kw)
+    except ResumeMismatch as exc:
+        if void1.exists():
+            rec = {"seed": seed, "arm": arm, "status": INVALID, "why": str(exc)}
+            (out / f"{seed}-{arm}.INVALID.json").write_text(json.dumps(rec))
+            return rec
+        path.rename(void1)
+        (out / f"{seed}-{arm}.VOID-RESUME.json").write_text(
+            json.dumps({"seed": seed, "arm": arm, "status": VOID_RESUME, "why": str(exc)})
+        )
+        r = run(seed, arm, path, **kw)
+        r["void_resume"] = str(exc)
+        return r
+
+
+def dev(outdir, arm="GROWTH"):
+    """Dev smoke: one run on an unclaimed dev seed (0) per arm named."""
+    r = run_resumable(0, arm, outdir)
+    pathlib.Path(outdir, f"dev-0-{arm}.json").write_text(json.dumps(r, indent=1, default=str))
+    print(json.dumps({k: r.get(k) for k in ("tier", "faults", "held_moved", "loop")}, default=str))
+
+
+if __name__ == "__main__":
+    if sys.argv[1] == "--dev":
+        dev(*sys.argv[2:])
+    else:
+        raise SystemExit("judged runs wait for the seed claim and A+B GO")

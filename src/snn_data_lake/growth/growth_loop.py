@@ -822,6 +822,7 @@ def witness_column(actor, unit, kind, episodes, labels, *, L=COLUMN_L, f0=COLUMN
 
     snap = actor.snapshot()
     pop, port = actor.population, actor.port
+    units0, feed0 = pop.units, pop.feed  # a shared actor's snapshot holds no units/feed: kept here
     try:
         actor.port = _Cold()
         pop.units = tuple(pop.units) + (unit,)
@@ -837,6 +838,7 @@ def witness_column(actor, unit, kind, episodes, labels, *, L=COLUMN_L, f0=COLUMN
             d[line] = witness_sensitivity(y, c, (rows0, deltas0), (rows1, deltas1))
     finally:
         actor.port = port
+        pop.units, pop.feed = units0, feed0
         actor.rollback(snap)
     return column_from_sensitivity(d, n=len(pop.feed), L=L, f0=f0), d, time.monotonic() - t0
 
