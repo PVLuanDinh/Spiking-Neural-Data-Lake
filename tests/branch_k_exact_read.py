@@ -5,6 +5,10 @@ pivot count, and nothing is reported as decided. Pivots are counted by wrapping 
 (the tool is not edited). Order: ii.twin RSTDP_D control first; if it is not SEPARABLE_IN_CONE with an
 exact witness, margin consistent with 0.5079 and the real read right, xor is NOT read.
 
+Warm start (A+B 07:49Z): each LP starts from HiGHS's float basis, built and checked exactly in
+Fractions (verified / primal phase 2 / dual simplex from it, cold two-phase only as a fallback);
+the row records which start was taken. Cap unchanged (3600 s per system, wall clock).
+
 Usage: PYTHONPATH=src:tests python tests/branch_k_exact_read.py OUTDIR
 """
 
@@ -72,6 +76,7 @@ def child(pid, arm, outdir):
                 signs=cc.cone_signs(arm, ys, n_lab),
                 lr=lr,
                 w_max=w_max,
+                warm=True,  # A+B 07:49Z: start from HiGHS's basis, verified exactly
             )
             row = {
                 "pid": pid,
@@ -83,6 +88,8 @@ def child(pid, arm, outdir):
                 "w_max": w_max,
                 "why": r.get("why"),
                 "step1": r.get("step1"),
+                "start1": r.get("start1"),
+                "start_band": r.get("start_band"),
                 "band": r.get("band"),
                 "m_cone": None if "m_cone" not in r else float(r["m_cone"]),
                 "m_cone_exact": None if "m_cone" not in r else str(r["m_cone"]),

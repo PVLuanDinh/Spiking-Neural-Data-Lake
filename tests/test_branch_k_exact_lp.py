@@ -109,7 +109,8 @@ def test_warm_start_from_the_highs_basis_equals_cold_exactly():
         assert warm["start"] in ("verified", "primal_phase2", "dual_simplex", "cold_fallback")
 
 
-def test_highs_basis_on_a_nondegenerate_lp_is_verified_exactly_with_no_pivot_after_placement():
+def test_highs_basis_with_its_tight_rows_is_verified_exactly_with_no_pivot_after_placement():
+    """Dual-degenerate on purpose (z2 <= 2 tight with a zero multiplier at HiGHS's vertex)."""
     a, b, g, kinds = [[1, 0], [0, 1], [1, 1]], [1, 2, Fraction(5, 2)], [1, 1], ["pos", "pos"]
     warm = exact_lp_max(a, b, g, kinds, hint="highs")
     assert warm["start"] == "verified" and warm["pivots_after_start"] == 0

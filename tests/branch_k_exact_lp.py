@@ -12,6 +12,9 @@ reduced costs and the dual y, both checked exactly by the caller-facing helpers.
 
 from fractions import Fraction
 
+#: pivots done so far by this process (the warm start reports pivots after its start from it)
+_STATS = {"pivots": 0}
+
 
 def _canonical(kinds):
     """Canonical columns: (original index, sign) per variable x >= 0, z_j = sum sign x."""
@@ -29,6 +32,7 @@ def _canonical(kinds):
 
 
 def _pivot(t, obj, p, q):
+    _STATS["pivots"] += 1
     row = t[p]
     piv = row[q]
     if piv != 1:
@@ -63,11 +67,123 @@ def _simplex(t, obj, basis, allowed):
         basis[p] = q
 
 
-def exact_lp_max(a, b, g, kinds):
+def _dual_simplex(t, obj, basis, allowed):
+    """Dual simplex from a dual-feasible basis (every allowed reduced cost >= 0), Bland-style:
+    leaving row = smallest basic index among negative right-hand sides; entering = the allowed
+    column with t[p][j] < 0 minimising obj[j] / -t[p][j], ties to the smallest index. Returns
+    'optimal' or 'infeasible' (no entering column: the minimised LP has no feasible point)."""
+    while True:
+        rows = [r for r, row in enumerate(t) if row[-1] < 0]
+        if not rows:
+            return "optimal"
+        p = min(rows, key=lambda r: basis[r])
+        best, q = None, None
+        for j in allowed:
+            v = t[p][j]
+            if v < 0:
+                ratio = obj[j] / -v
+                if best is None or ratio < best:
+                    best, q = ratio, j
+        if q is None:
+            return "infeasible"
+        _pivot(t, obj, p, q)
+        basis[p] = q
+
+
+def _highs_hint(a, b, g, kinds, cols):
+    """Columns of the dual tableau that HiGHS's float optimum says are basic: dual multipliers
+    y_r > 0 (largest first), then slack u_i for canonical x_i at 0. Floats only CHOOSE columns; the
+    basis is then built and checked in Fractions."""
+    import numpy as np
+    from scipy.optimize import linprog
+
+    bounds = {"pos": (0, None), "neg": (None, 0), "free": (None, None), "zero": (0, 0)}
+    res = linprog(
+        -np.asarray([float(v) for v in g]),
+        A_ub=np.asarray([[float(v) for v in row] for row in a]),
+        b_ub=np.asarray([float(v) for v in b]),
+        bounds=[bounds[k] for k in kinds],
+        method="highs",
+    )
+    if res.status != 0:
+        return []
+    y = -np.asarray(res.ineqlin.marginals, float)
+    tol = 1e-12 * max(1.0, float(np.abs(y).max()) if y.size else 1.0)
+    hint = [int(r) for r in sorted(np.flatnonzero(y > tol), key=lambda r: -y[r])]
+    x = [max(s * float(res.x[j]), 0.0) for j, s in cols]
+    m_rows = len(a)
+    hint += [m_rows + i for i in sorted(range(len(cols)), key=lambda i: x[i]) if x[i] <= 1e-9]
+    # rows tight at the float optimum with a zero multiplier: basic at 0 in a degenerate dual
+    slack = np.asarray(res.ineqlin.residual, float)
+    stol = 1e-9 * max(1.0, float(np.abs(np.asarray([float(v) for v in b])).max()))
+    hint += [int(r) for r in np.flatnonzero((slack <= stol) & (y <= tol))]
+    return hint
+
+
+def _warm_start(t, basis, hint, m_rows, n, b):
+    """Place `hint` columns into the basis in place of the artificials (exact pivots), fill any
+    artificial row left with another real column (or drop it as redundant), then classify the
+    exact basis: 'verified' (primal and dual feasible: optimal as it stands), 'primal_phase2'
+    (feasible, Bland continues from it), 'dual_simplex' (dual feasible) or None (neither: cold)."""
+    allowed = m_rows + n
+    dummy = [Fraction(0)] * (len(t[0]))
+    for q in hint:
+        if q >= allowed or q in basis:
+            continue
+        p = next((r for r in range(len(t)) if basis[r] >= allowed and t[r][q] != 0), None)
+        if p is not None:
+            _pivot(t, dummy, p, q)
+            basis[p] = q
+    for p in range(len(t) - 1, -1, -1):
+        if basis[p] >= allowed:
+            order = list(range(m_rows, allowed)) + list(range(m_rows))
+            q = next((j for j in order if j not in basis and t[p][j] != 0), None)
+            if q is None:
+                del t[p], basis[p]
+                continue
+            _pivot(t, dummy, p, q)
+            basis[p] = q
+    obj = [Fraction(0)] * len(t[0])
+    for r in range(m_rows):
+        obj[r] = b[r]
+    for p, q in enumerate(basis):
+        f = obj[q]
+        if f:
+            obj = [o - f * v for o, v in zip(obj, t[p], strict=False)]
+    feasible = all(row[-1] >= 0 for row in t)
+    optimal = all(obj[j] >= 0 for j in range(allowed))
+    if feasible and optimal:
+        return "verified", obj
+    if feasible:
+        return "primal_phase2", obj
+    if optimal:
+        return "dual_simplex", obj
+    return None, obj
+
+
+def _finish(t, obj, basis, m_rows, n, cols, kinds, b, extra):
+    y = [Fraction(0)] * m_rows
+    for p, q in enumerate(basis):
+        if q < m_rows:
+            y[q] = t[p][-1]
+    # primal x_i = reduced cost of u_i (see module text); z_j = sum of signed canonical parts
+    x = [obj[m_rows + i] for i in range(n)]
+    z = [Fraction(0)] * len(kinds)
+    for (j, s), xi in zip(cols, x, strict=False):
+        z[j] += s * xi
+    value = sum((bb * yy for bb, yy in zip(b, y, strict=False) if yy), Fraction(0))
+    return {"status": "optimal", "value": value, "z": z, "y": y, **extra}
+
+
+def exact_lp_max(a, b, g, kinds, hint=None):
     """Exact max g.z s.t. a z <= b, z by `kinds`. a: rows of numbers (converted exactly to
     Fractions), b, g: numbers or Fractions. Returns {"status", "value", "z", "y"}; status 'optimal',
     'infeasible'
-    (primal; dual unbounded) or 'unbounded_or_infeasible' (dual infeasible)."""
+    (primal; dual unbounded) or 'unbounded_or_infeasible' (dual infeasible).
+
+    `hint` (A+B 07:49Z): None = cold two-phase as before; "highs" = start from HiGHS's float
+    basis; or a list of dual-tableau columns (y_r = r, u_i = len(a) + i). The basis is built and
+    checked exactly; the result carries "start" and "pivots_after_start"."""
     a = [[Fraction(v) for v in row] for row in a]
     b = [Fraction(v) for v in b]
     g = [Fraction(v) for v in g]
@@ -87,6 +203,22 @@ def exact_lp_max(a, b, g, kinds):
         sign.append(sg)
     width = m_rows + 2 * n
     basis = [m_rows + n + i for i in range(n)]
+    if hint is not None:
+        cols_hint = _highs_hint(a, b, g, kinds, cols) if hint == "highs" else list(hint)
+        tw, bw = [list(row) for row in t], list(basis)
+        start, obj = _warm_start(tw, bw, cols_hint, m_rows, n, b)
+        p0 = _STATS["pivots"]
+        allowed = range(m_rows + n)
+        if start is not None:
+            extra = {"start": start}
+            if start == "primal_phase2" and _simplex(tw, obj, bw, allowed) == "unbounded":
+                return {"status": "infeasible", **extra}
+            if start == "dual_simplex" and _dual_simplex(tw, obj, bw, allowed) == "infeasible":
+                return {"status": "unbounded_or_infeasible", **extra}
+            extra["pivots_after_start"] = _STATS["pivots"] - p0
+            return _finish(tw, obj, bw, m_rows, n, cols, kinds, b, extra)
+        out = exact_lp_max(a, b, g, kinds)
+        return {**out, "start": "cold_fallback", "pivots_after_start": _STATS["pivots"] - p0}
     # phase 1: minimise the artificials
     obj = [Fraction(0)] * (width + 1)
     for i in range(n):
@@ -117,17 +249,7 @@ def exact_lp_max(a, b, g, kinds):
             obj = [o - f * v for o, v in zip(obj, t[p], strict=False)]
     if _simplex(t, obj, basis, range(m_rows + n)) == "unbounded":
         return {"status": "infeasible"}
-    y = [Fraction(0)] * m_rows
-    for p, q in enumerate(basis):
-        if q < m_rows:
-            y[q] = t[p][-1]
-    # primal x_i = reduced cost of u_i (see module text); z_j = sum of signed canonical parts
-    x = [obj[m_rows + i] for i in range(n)]
-    z = [Fraction(0)] * len(kinds)
-    for (j, s), xi in zip(cols, x, strict=False):
-        z[j] += s * xi
-    value = sum((bb * yy for bb, yy in zip(b, y, strict=False) if yy), Fraction(0))
-    return {"status": "optimal", "value": value, "z": z, "y": y}
+    return _finish(t, obj, basis, m_rows, n, cols, kinds, b, {})
 
 
 def check_primal(a, b, kinds, z):
@@ -162,7 +284,7 @@ def _full_band_rows(e_rows, w0, w_max, signs, nc):
     return a, b
 
 
-def exact_cone_read(*, w0, e_rows, psp, ys, signs, lr, w_max, reduce=True):
+def exact_cone_read(*, w0, e_rows, psp, ys, signs, lr, w_max, reduce=True, warm=False):
     """Decide the branch K questions exactly on one small system (r2 sec 13 definitions):
     step 1 (no band, margin cap 1): max m over the cone; m* <= 0 -> CAPACITY_IN_CONE with the exact
     dual passed through check_cone_farkas; else a strict witness. Band: max m over S_B's band rows;
@@ -188,8 +310,10 @@ def exact_cone_read(*, w0, e_rows, psp, ys, signs, lr, w_max, reduce=True):
     a1 = [list(-r) + [1.0] for r in rows] + [[0.0] * len(flat) + [1.0]]
     b1 = [Fraction(float(d)) for d in deltas] + [Fraction(1)]
     g = [0] * len(flat) + [1]
-    r1 = exact_lp_max(a1, b1, g, kinds)
+    hint = "highs" if warm else None
+    r1 = exact_lp_max(a1, b1, g, kinds, hint=hint)
     out["step1"] = r1["status"]
+    out["start1"] = r1.get("start")
     if r1["status"] != "optimal":
         return {**out, "kind": "UNRESOLVED", "why": f"exact step 1 {r1['status']}"}
     out["m_cone"] = r1["value"]
@@ -220,8 +344,9 @@ def exact_cone_read(*, w0, e_rows, psp, ys, signs, lr, w_max, reduce=True):
         band_a, band_b = _full_band_rows(e_rows, w0, w_max, signs, nc)
     a2 = [list(-r) + [1.0] for r in rows] + [list(r) + [0.0] for r in band_a]
     b2 = [Fraction(float(d)) for d in deltas] + list(band_b)
-    r2 = exact_lp_max(a2, b2, g, kinds)
+    r2 = exact_lp_max(a2, b2, g, kinds, hint=hint)
     out["band"] = r2["status"]
+    out["start_band"] = r2.get("start")
     if r2["status"] != "optimal":
         return {**out, "kind": "UNRESOLVED", "why": f"exact band LP {r2['status']}"}
     assert check_primal(a2, b2, kinds, r2["z"])
