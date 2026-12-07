@@ -105,3 +105,18 @@ before any live use.
 - Q3: Install the certificate's separator exactly, or its clipped copy? Recommended: exact. Condition 3
   already requires it inside the band, so they are equal.
 - Q4: What per-night cap? Recommended: one install per night until a timing row sizes it.
+
+## 9. r1: B's folds (2026-12-07 21:13Z, relayed by the coordinator). A has not reviewed yet.
+
+B confirms r0 as a design, unbuilt until Luan chooses, with four folds. B still records it as the losing
+option to learning.
+- **F1 (MEDIUM), atomic install.** The install happens inside the night's single atomic commit point, with
+  the `consolidate` row written ahead of the weights. Red: kill between staging, journal and install, then
+  restore. The result is the full install or none, byte-equal to an unkilled twin.
+- **F2 (MEDIUM), never counted as learning.** Installed solves never count toward learning or growth claims.
+  GROWTH >= 6/8, SHAM/BARE, and the L1/L3 tallies count them apart, by name. Red on the reading.
+- **F3 (LOW).** The row records the overwritten weights (or their digest) and the replay position.
+- **F4 (LOW).** Installed readers have no band headroom: the separator sits at |w| = w_max (sec 1 step 0:
+  max |w| 4.0), so any later teaching on them can only move inward.
+- B's answers: Q1 at the cap; Q2 refuse composites; Q3 install the exact separator; Q4 one install per
+  night until a timing row sizes it (all as recommended).
