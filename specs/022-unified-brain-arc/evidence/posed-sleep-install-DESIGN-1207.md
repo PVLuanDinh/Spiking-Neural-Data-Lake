@@ -197,3 +197,15 @@ A agrees with Q1-Q4 as answered in sec 9, with these changes. Still design only.
   two new reds (387ed85c has no PR 58).
 - Dev gate adds: A's second held read after a fresh-process restart (byte-equal), and B's items (rows vs
   step 0's w*, margin, sensitivity, each guard, certificate time, replay of the row gives the same digest).
+
+## 13. Dev-gate finding, fixed before any read (2026-12-07 ~23:05Z)
+
+The first dev-gate attempt stopped at the install step, before any install: `_g9_copy_slice` (the guards'
+staged copy, sec 12) refused "factory fields" on the port Brain, because the slice holds the solved
+composite c1d, whose carrier factory carries `composite_solved`, and every restore re-checks the bind
+factory. The same check would have refused a checkpoint written AFTER an install (`installed` in the
+factory); red 5 had only restarted from a checkpoint before it. Fix: `PosedActor.__init__` checks the bind
+fields only, without `POST_BIND_MARKS = ("composite_solved", "installed")` (the marks later rows write);
+the factory itself is kept whole. New red: a checkpoint after the install restores the installed reader
+and its codec copy round-trips. 32 reds pass. Not covered by a fixture red: the codec copy of a solved
+composite on a port Brain (the dev gate exercises it). Nothing was read from the stopped attempt.

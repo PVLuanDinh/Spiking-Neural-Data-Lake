@@ -370,6 +370,26 @@ def test_5_replay_applies_the_recorded_rows_byte_equal_and_never_re_solves(monke
             gc.collect()
 
 
+def test_5_a_checkpoint_after_the_install_restores_the_installed_reader():
+    """Dev-gate finding (2026-12-07): the carrier's factory holds `installed`, and every restore
+    re-checks the bind factory; a checkpoint written after an install must restore."""
+    with _private_brain() as (brain, _):
+        _bind_capped(brain)
+        row = brain.consolidate_posed(TWIN, night=1)
+        assert brain._flush_interaction_learner()  # the checkpoint is AFTER the install
+        again = _restart(brain)
+        try:
+            assert again._r2_fault is None and again._g9_refused == {}
+            a = again._g9_actors[TWIN]
+            assert _w(a) == row["rows"] and a.factory["installed"]["night"] == 1
+            copies, _ = again._g9_copy_slice((TWIN,))  # the trial fork's codec copy round-trips
+            assert copies[TWIN].factory["installed"] == a.factory["installed"]
+        finally:
+            again.close()
+            del again
+            gc.collect()
+
+
 def test_5_an_older_build_refuses_the_consolidate_row():
     from test_posed_reader_rule import _older
 

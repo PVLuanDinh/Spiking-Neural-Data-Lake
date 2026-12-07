@@ -1391,6 +1391,8 @@ SOLVED_INSTALLED = "SOLVED-INSTALLED"
 SOLVED_LEARNED = "SOLVED-LEARNED"
 #: Q4 (A+B): one install per night until a timing row sizes it
 CONSOLIDATE_PER_NIGHT = 1
+#: factory entries written by rows AFTER the bind (never bind fields)
+POST_BIND_MARKS = ("composite_solved", "installed")
 #: teach_cap's registered source (A+B 2026-12-07 11:05Z item 3 owed line 1; per-problem 11:14Z): 400
 #: teach EPOCHS, the L1 cap of amendment A1 (c1040d31, stated before data). The door counts teach
 #: EVENTS (one learn_part_d_episode = one item), so a bind's cap is teach_cap_for(problem, seed)
@@ -2030,7 +2032,14 @@ class PosedActor:
         from snn_data_lake.readout import taught_problems as tp
 
         posed_source(
-            {"op": "bind", "problem_id": factory["problem_id"], "factory": factory}
+            {
+                "op": "bind",
+                "problem_id": factory["problem_id"],
+                # a carrier's factory may hold the marks its later rows wrote (a composite's solve
+                # row, a sleep install); the bind check reads the bind fields only (sleep install
+                # dev-gate finding 2026-12-07: a restore or codec copy of a marked actor refused)
+                "factory": {k: v for k, v in factory.items() if k not in POST_BIND_MARKS},
+            }
             # step 3: the marker is written only by a port Brain's door, whose journaled bind value
             # carries population True (checked there); this structural re-check mirrors that value
             | ({"population": True} if "composite_port" in factory else {})
