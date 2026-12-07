@@ -173,3 +173,27 @@ A agrees with Q1-Q4 as answered in sec 9, with these changes. Still design only.
 - Not built here (owed to the dev gate and the amendment): the driver tallies (GROWTH >= 6/8, SHAM/BARE,
   L1/L3) counting SOLVED-INSTALLED apart by name; the sleep caller that runs `consolidate_posed` at a night
   (today it is called directly). The per-night budget counter is session-only.
+
+## 12. Folds before the dev gate (A + B, 2026-12-07 22:10-22:11Z, relayed)
+
+- **A: one licensing rule.** PR 58 (02f46ea5, the exact posed certificate with the signed 14-perturbation
+  rule, `_cone_decision`) is merged into PR 23 at de8da74c. `consolidate_certificate` now records the
+  certificate's own decision (`why`, `base_kind`, `sensitivity_verdict`, `sensitivity_split`,
+  `sensitivity_reads_run`, `exact_seconds`); my six-read `cone_sensitivity` is removed. An
+  UNRESOLVED-SENSITIVE decision refuses as `CONSOLIDATE_SENSITIVE`; a SEPARABLE decision must report
+  verdict `licenses` on all 14 reads (`CONSOLIDATE_SPLIT` otherwise). Red: only the T+ read at 1e-9
+  relative crosses sides while every PSP ulp read stays SEPARABLE; the install is refused.
+- **B MEDIUM: guards on a copy, not cited as a lock.** The guards now run on a staged copy made by the
+  trial fork's own codec copy (`_g9_copy_slice`), with the separator written into the copy only; the live
+  actor is never written before the row. Red: every held read the guards make sees the live reader at its
+  pre-install weights.
+- **B LOW: the night's budget survives a restart.** It counts the night's journaled installs (each row sets
+  `factory["installed"]["night"]` on replay) or this session's attempts, whichever is larger. Red: a
+  restart after an install keeps the night spent.
+- **Build fix, disclosed (fixture data moved by the merge).** With PR 58's exact core, real ii.xor on the red
+  fixture reads CAPACITY_IN_BAND, not UNRESOLVED. The UNRESOLVED red is now planted; real ii.xor is a new
+  red 12 (goes to growth); the budget red's first refusal is now CONSOLIDATE_CAPACITY_TO_GROWTH.
+- Reds: 31 pass. Related 389 pass, with the same 1 pre-existing fail. Not run: the old build against the
+  two new reds (387ed85c has no PR 58).
+- Dev gate adds: A's second held read after a fresh-process restart (byte-equal), and B's items (rows vs
+  step 0's w*, margin, sensitivity, each guard, certificate time, replay of the row gives the same digest).
