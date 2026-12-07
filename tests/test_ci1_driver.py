@@ -654,6 +654,20 @@ def test_plant_3_5_refuses_a_home_with_no_growth_record(tmp_path):
         cd.drop_growth_records(str(src))
 
 
+def test_plant_3_5_refuses_the_live_home(tmp_path, monkeypatch):
+    """The R-P1 plant never copies the live home: G1's shared key refuses it."""
+    from snn_data_lake.substrate import home as h
+
+    live = tmp_path / "live"
+    live.mkdir()
+    (live / "brain_lake.bin").write_bytes(b"")
+    monkeypatch.setattr(h, "_default_live_home", lambda: str(live))
+    with pytest.raises(h.LiveHomeRefused):
+        cd.drop_growth_records(str(live))
+    with pytest.raises(h.LiveHomeRefused):
+        cd.drop_growth_records(str(live / "inner"))
+
+
 def test_2_5_e_leak_presents_rs_store_as_live_and_the_ledger_sees_it(home):
     """2.5: E_LEAK (E_SCOPED's body) is fed R's replay store as LIVE pairs at task 2; the run
     completes, the ledger reports past-class inputs, and the scoped head's past columns move."""

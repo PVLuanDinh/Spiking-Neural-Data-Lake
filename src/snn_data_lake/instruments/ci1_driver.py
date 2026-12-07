@@ -233,13 +233,16 @@ def drop_growth_records(src_home):
     rewrite can only ever reach that copy, never a caller-chosen path or the live home) and drop every
     grower/readout lake record (_T_GROWTH and _T_GROWTH_DELTA; the readout state rides inside the growth blob)
     from the copy through BinLog.rewrite. The source home is never touched. Returns (scratch_home, dropped) and
-    refuses 0 (a plant that drops nothing is blind by construction). The caller removes scratch_home."""
+    refuses 0 (a plant that drops nothing is blind by construction). The caller removes scratch_home; a crash
+    between the copy and that removal can leave the scratch dir behind (it holds a copy, never the source).
+    REFUSED (LiveHomeRefused): a src_home that is, contains or sits inside the live home (G1's shared key)."""
     import shutil
     import tempfile
 
     from snn_data_lake.substrate.binlog import BinLog
-    from snn_data_lake.substrate.home import _T_GROWTH, _T_GROWTH_DELTA
+    from snn_data_lake.substrate.home import _T_GROWTH, _T_GROWTH_DELTA, assert_not_live_home
 
+    src_home = assert_not_live_home(src_home)
     dst_home = os.path.join(tempfile.mkdtemp(prefix="ci1_rp1_"), "home")
     shutil.copytree(src_home, dst_home)
     log = BinLog(os.path.join(dst_home, "brain_lake.bin"), dedup=False)
