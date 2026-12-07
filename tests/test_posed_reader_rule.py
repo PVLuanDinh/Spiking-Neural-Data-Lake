@@ -1,0 +1,415 @@
+"""POSED-READER RULE row (DESIGN specs/022-unified-brain-arc/evidence/
+posed-reader-rule-DESIGN-1207.md r1 + sec 11, A+B confirmed for build 2026-12-07 09:07Z): one
+answer-learning rule for every posed problem, `reader_teach: label_margin_v1` with m_r = D1 =
+lr x |phi|^2 (sec 10.2). Reds written before the code (own commit). Fixtures only; no live path,
+no claim."""
+
+import ast
+import inspect
+import json
+import math
+import random
+import re
+import subprocess
+from pathlib import Path
+
+import pytest
+from test_g9_posed_actor import _bind
+from test_r2_replay_hydration import _private_brain
+
+from snn_data_lake.readout import interaction_learning, posed_problem
+from snn_data_lake.readout.posed_problem import PosedRefused, posed_source
+
+ROOT = Path(__file__).resolve().parents[1]
+BUILD_BEFORE = "d9c99be1"
+RULE = "label_margin_v1"
+#: sec 10.2 step 5, written before the code: n_in = t_post = 256, tau 8, lr 0.06
+D1_PINNED = 0.06 * sum(math.exp(-2.0 * k / 8.0) for k in range(1, 257))
+
+
+def _older(sha, rel):
+    import sys
+    import types
+
+    src = subprocess.run(
+        ["git", "show", f"{sha}:{rel}"], cwd=ROOT, capture_output=True, text=True, check=True
+    ).stdout
+    name = "_older_" + rel.replace("/", "_").replace(".", "_") + "_" + sha
+    mod = types.ModuleType(name)
+    mod.__dict__["__package__"] = rel.rsplit("/", 1)[0].replace("src/", "").replace("/", ".")
+    sys.modules[name] = mod
+    exec(compile(src, f"{rel}@{sha}", "exec"), mod.__dict__)
+    return mod
+
+
+def _bind_marked(brain, *, arm="RSTDP_BRAIN", problem_id="ii.twin", rule=RULE, m_r=None, **kw):
+    """The fixture `_bind` with the rule marker added to its factory (no other change)."""
+    real = brain.bind_part_d_reader
+
+    def marked(f):
+        extra = {} if rule is None else {"reader_teach": rule}
+        if rule is not None:
+            extra["m_r"] = D1_PINNED if m_r is None else m_r
+        return real({**f, **extra})
+
+    brain.bind_part_d_reader = marked
+    try:
+        return _bind(brain, problem_id=problem_id, origin="constructed", arm=arm, **kw)
+    finally:
+        del brain.bind_part_d_reader
+
+
+def _masks(a):
+    return {
+        "neuron_mask": [True] * len(a.reader.learner.neurons),
+        "return_mask": [True] * len(a.port.rows),
+        "return_neutered": False,
+    }
+
+
+def _items(pid):
+    from snn_data_lake.readout.taught_problems import PROBLEMS
+
+    return [tuple(ep) for ep in next(iter(PROBLEMS[pid].teach_epochs(0, 1)))]
+
+
+def _epoch(brain, a, pid):
+    for ep in _items(pid):
+        brain.learn_part_d_episode(pid, ep, **_masks(a))
+
+
+def _w(a):
+    return json.dumps([list(n.w) for n in a.reader.learner.neurons])
+
+
+def _spy_interact(monkeypatch, a):
+    calls, cls = [], interaction_learning.SpikingInteractionLearner
+    real = cls.interact
+
+    def spy(self, stimulus, feedback, *args, **kw):
+        if self is a.reader.learner:
+            calls.append(feedback)
+        return real(self, stimulus, feedback, *args, **kw)
+
+    monkeypatch.setattr(cls, "interact", spy)
+    return calls
+
+
+def _plant(monkeypatch, a, *, answer, lead_label, lead):
+    """PLANTED full read (`respond`, out term included) and reader drives (`_drive`, out excluded)
+    of this actor's learner only: `lead_label` leads every other label by `lead`."""
+    learner, cls = a.reader.learner, type(a.reader.learner)
+    real_r, real_d = cls.respond, cls._drive
+    top = learner.neurons[learner.responses.index(lead_label)]
+    monkeypatch.setattr(
+        cls, "respond", lambda self, f: answer if self is learner else real_r(self, f)
+    )
+    monkeypatch.setattr(
+        cls,
+        "_drive",
+        lambda self, n, code: (
+            (lead if n is top else 0.0) if self is learner else real_d(self, n, code)
+        ),
+    )
+
+
+# ---- R-D1-EXACT (sec 10.2) ----
+def test_r_d1_exact_formula_equals_one_measured_deposit_and_bounds_every_other_code():
+    with _private_brain() as (brain, _):
+        _, _, a = _bind_marked(brain)
+        learner = a.reader.learner
+        d1 = posed_problem.reader_d1(learner)
+        assert abs(d1 - D1_PINNED) <= 1e-12 and abs(d1 - 0.2112487) < 1e-7
+        rng = random.Random(7)
+        stim = [rng.random() for _ in range(learner.n_in)]
+        code = learner.encode(stim)
+        others = [learner.encode([rng.random() for _ in range(learner.n_in)]) for _ in range(20)]
+        n = learner.neurons[0]
+        before = [learner._drive(n, c) for c in (code, *others)]
+        learner._deposit(0, code, +1.0)
+        after = [learner._drive(n, c) for c in (code, *others)]
+        moved = [y - x for x, y in zip(before, after, strict=True)]
+        assert abs(moved[0] - d1) <= 1e-12
+        assert all(abs(m) <= d1 + 1e-12 for m in moved[1:])
+
+
+# ---- R-NO-CLIP (sec 10.8) ----
+def test_r_no_clip_the_posed_reader_has_no_stack_no_naca_no_band():
+    from snn_data_lake.growth.grown_code import label_band
+
+    with _private_brain() as (brain, _):
+        _, _, a = _bind_marked(brain)
+        learner = a.reader.learner
+        assert learner.stack is None and learner.naca is None and label_band(learner) is None
+
+
+# ---- R-RULE-EQ-MARGIN (sec 2 / 6) ----
+def test_r_rule_eq_margin_wide_right_nothing_thin_right_target_step_wrong_label_step(monkeypatch):
+    with _private_brain() as (brain, _):
+        _, _, a = _bind_marked(brain)
+        calls = _spy_interact(monkeypatch, a)
+        ep = _items("ii.twin")[0]
+        label = ep[-1].label
+        _plant(monkeypatch, a, answer=label, lead_label=label, lead=D1_PINNED)
+        w0 = _w(a)
+        brain.learn_part_d_episode("ii.twin", ep, **_masks(a))
+        assert calls == [] and _w(a) == w0  # right by D1: nothing
+        _plant(monkeypatch, a, answer=label, lead_label=label, lead=D1_PINNED * 0.999)
+        brain.learn_part_d_episode("ii.twin", ep, **_masks(a))
+        assert calls == [label]  # right but thin: the label step (+1 on the target only)
+        other = next(x for x in a.reader.learner.responses if x != label)
+        _plant(monkeypatch, a, answer=other, lead_label=label, lead=10.0)
+        brain.learn_part_d_episode("ii.twin", ep, **_masks(a))
+        assert calls == [label, label]  # wrong on the full read: the label step
+
+
+# ---- R-OUT-FLIP (MEDIUM 1, sec 10.7) ----
+def test_r_out_flip_a_full_read_flipped_by_the_out_term_is_wrong_and_steps(monkeypatch):
+    """The gate judges "wrong" on the full read (out term included); the lead excludes the out term.
+    Planted: reader lead >= D1 for the target, full read = another label (as an out vote of 0.893
+    can make it). One label step must follow."""
+    with _private_brain() as (brain, _):
+        _, _, a = _bind_marked(brain)
+        calls = _spy_interact(monkeypatch, a)
+        ep = _items("ii.twin")[0]
+        label = ep[-1].label
+        other = next(x for x in a.reader.learner.responses if x != label)
+        _plant(monkeypatch, a, answer=other, lead_label=label, lead=0.893)
+        brain.learn_part_d_episode("ii.twin", ep, **_masks(a))
+        assert calls == [label]
+
+
+def test_r_out_flip_static_the_gate_answer_is_the_pre_teach_full_read():
+    src = inspect.getsource(posed_problem.PosedActor._effect_read_teach)
+    first = src.index("answer = learner.respond(features)")
+    assert first < src.index("_reader_label_1a(value, event_id, features, answer, label)")
+    body = inspect.getsource(posed_problem.PosedActor._reader_label_1a)
+    assert "pred = learner.responses.index(answer)" in body.replace(
+        "tgt, pred = learner.responses.index(label), learner.responses.index(answer)",
+        "pred = learner.responses.index(answer)",
+    )
+
+
+# ---- R-M_R-BOUND ----
+@pytest.mark.parametrize("bad", ["m_r_off", "m_r_missing", "m_r_without_rule"])
+def test_r_m_r_bound_bind_refuses_any_floor_but_d1(bad):
+    with _private_brain() as (brain, _):
+        if bad == "m_r_off":
+            with pytest.raises(PosedRefused, match="m_r"):
+                _bind_marked(brain, m_r=D1_PINNED * 1.01)
+            return
+        _, f, _ = _bind_marked(brain, rule=None)
+        f = {k: v for k, v in f.items() if k not in ("reader_teach", "m_r")}
+        if bad == "m_r_missing":
+            f["reader_teach"] = RULE
+        else:
+            f["m_r"] = D1_PINNED
+        with pytest.raises(PosedRefused, match="m_r"):
+            posed_source({"op": "bind", "problem_id": f["problem_id"], "factory": f})
+
+
+# ---- R-ANY-PROBLEM ----
+@pytest.mark.parametrize("arm", ["RSTDP_BRAIN", "RSTDP_D"])
+def test_r_any_problem_the_marker_binds_on_a_plain_and_a_composite_factory(arm):
+    from test_g10_alpha_route import Q, _q_factory
+
+    with _private_brain() as (brain, _):
+        _, f, a = _bind_marked(brain, arm=arm)
+        assert a.factory["reader_teach"] == RULE and a.factory["m_r"] == D1_PINNED
+        assert "composite" not in f
+        _bind(brain, problem_id="ii.xor", first=0, origin="constructed")
+        q = {**_q_factory(brain), "arm": arm, "reader_teach": RULE, "m_r": D1_PINNED}
+        assert posed_source({"op": "bind", "problem_id": Q, "factory": q})
+
+
+# ---- R-PRODUCER-INERT-STATIC / -DYNAMIC (Q4, sec 10.4) ----
+def test_r_producer_inert_static_the_marked_branch_never_names_the_producer():
+    assert "producer" not in inspect.getsource(posed_problem.PosedActor._reader_label_1a)
+    tree = ast.parse(inspect.getsource(posed_problem.PosedActor._effect_read_teach).lstrip())
+    marked = [
+        n
+        for n in ast.walk(tree)
+        if isinstance(n, ast.If) and "READER_TEACH_RULE" in ast.unparse(n.test)
+    ]
+    assert marked, "the marked branch tests READER_TEACH_RULE"
+    for n in marked:
+        assert all("producer" not in ast.unparse(s) for s in n.body)
+
+
+def test_r_producer_inert_dynamic_a_raising_producer_survives_40_epochs(monkeypatch):
+    from snn_data_lake.readout.posed_problem import _encode_state
+
+    with _private_brain() as (brain, _):
+        _, _, a = _bind_marked(brain, arm="RSTDP_BRAIN")
+        assert a.reader.producer is not None
+        state = json.dumps(_encode_state(a.reader.producer), sort_keys=True)
+
+        def boom(*_a, **_k):
+            raise AssertionError("producer invoked on a marked reader")
+
+        monkeypatch.setattr(type(a.reader.producer), "factor", boom)
+        for _ in range(40):
+            _epoch(brain, a, "ii.twin")
+        assert brain._r2_fault is None
+        assert json.dumps(_encode_state(a.reader.producer), sort_keys=True) == state
+
+
+# ---- R-ARMS-BYTE-EQUAL (Q4) ----
+def test_r_arms_byte_equal_marked_rstdp_brain_and_rstdp_d_hold_the_same_weights_every_epoch():
+    marks = {}
+    for arm in ("RSTDP_BRAIN", "RSTDP_D"):
+        with _private_brain() as (brain, _):
+            _, _, a = _bind_marked(brain, arm=arm)
+            seq = [_w(a)]
+            for _ in range(10):
+                _epoch(brain, a, "ii.twin")
+                seq.append(_w(a))
+            marks[arm] = seq
+    assert marks["RSTDP_BRAIN"] == marks["RSTDP_D"]
+    assert marks["RSTDP_D"][0] != marks["RSTDP_D"][-1]  # the reader moved
+
+
+# ---- R-DOOR-OLD-REFUSES (sec 3) ----
+def test_r_door_old_refuses_the_previous_build_refuses_marked_plain_and_composite_binds():
+    from test_g10_alpha_route import Q, _q_factory
+
+    old = _older(BUILD_BEFORE, "src/snn_data_lake/readout/posed_problem.py")
+    with _private_brain() as (brain, _):
+        _, f, _ = _bind_marked(brain)
+        with pytest.raises(old.PosedRefused, match="reader_teach"):
+            old.posed_source({"op": "bind", "problem_id": f["problem_id"], "factory": f})
+        q = {**_q_factory(brain), "reader_teach": RULE, "m_r": D1_PINNED}
+        assert posed_source({"op": "bind", "problem_id": Q, "factory": q})
+        with pytest.raises(old.PosedRefused, match="reader_teach"):
+            old.posed_source({"op": "bind", "problem_id": Q, "factory": q})
+
+
+# ---- R-OLD-ROWS (sec 3): old forms still validate and take their own paths ----
+def test_r_old_rows_unmarked_and_label_1a_forms_still_validate_off_a_live_home(monkeypatch):
+    from test_g10_alpha_route import Q, _q_factory
+
+    with _private_brain() as (brain, _):
+        _, f, a = _bind_marked(brain, rule=None)
+        assert "reader_teach" not in a.factory
+        calls = _spy_interact(monkeypatch, a)
+        brain.learn_part_d_episode("ii.twin", _items("ii.twin")[0], **_masks(a))
+        assert len(calls) == 1 and type(calls[0]) is float  # unmarked RSTDP_BRAIN: reward path
+        for rt, extra in (("label_1a", {}), ("label_1a_margin", {"m_r": 0.2029078})):
+            q = {**_q_factory(brain), "reader_teach": rt, **extra}
+            assert posed_source({"op": "bind", "problem_id": Q, "factory": q})
+
+
+# ---- R-RULE-REPLAY: a fresh process holds a marked reader's weights byte for byte ----
+def test_r_rule_replay_a_fresh_process_holds_a_marked_readers_weights():
+    import os
+    import sys
+    import time
+
+    from test_r2_replay_hydration import _close_for_restart
+
+    with _private_brain() as (brain, private):
+        _, _, a = _bind_marked(brain)
+        start = a.reader.state_mark()
+        for _ in range(3):
+            _epoch(brain, a, "ii.twin")
+        want = a.reader.state_mark()
+        assert want != start
+        assert brain._flush_interaction_learner()
+        _close_for_restart(brain)
+        child = r"""
+import gc, json
+from snn_data_lake.engine.brain import make_brain
+b = make_brain(seed=0, persist=True)
+try:
+    print("RULE RESTART " + json.dumps({"fault": b._r2_fault,
+          "mark": b._g9_actors["ii.twin"].reader.state_mark()}), flush=True)
+finally:
+    b.close(); del b; gc.collect()
+"""
+        remaining = (int(os.environ["SNDL_R2_CHILD_DEADLINE_NS"]) - time.time_ns()) / 1e9
+        assert remaining > 0
+        res = subprocess.run(
+            [sys.executable, "-B", "-X", "gil=0", "-X", "utf8", "-c", child],
+            capture_output=True,
+            timeout=remaining,
+            env={**os.environ, "NORD_HOME": str(private)},
+        )
+        assert res.returncode == 0, res.stderr.decode()[-2000:]
+        line = next(x for x in res.stdout.decode().splitlines() if x.startswith("RULE RESTART "))
+        got = json.loads(line[len("RULE RESTART ") :])
+        assert got["fault"] is None and got["mark"] == want
+
+
+# ---- R-LIVE-HOME-MARKED (Q5, sec 10.5) ----
+@pytest.mark.parametrize("rule", [None, "label_1a_margin"])
+def test_r_live_home_marked_a_live_home_refuses_a_new_bind_without_the_rule(monkeypatch, rule):
+    from snn_data_lake.engine.brain import Brain
+
+    with _private_brain() as (brain, _):
+        monkeypatch.setattr(Brain, "_g9_on_live_home", lambda self: True)
+        with pytest.raises(PosedRefused, match="READER_RULE_LIVE"):
+            if rule is None:
+                _bind_marked(brain, rule=None)
+            else:
+                _bind_marked(brain, rule=rule, m_r=0.2029078)
+
+
+def test_r_live_home_marked_a_live_home_takes_a_marked_bind(monkeypatch):
+    from snn_data_lake.engine.brain import Brain
+
+    with _private_brain() as (brain, _):
+        monkeypatch.setattr(Brain, "_g9_on_live_home", lambda self: True)
+        _, _, a = _bind_marked(brain)
+        assert a.factory["reader_teach"] == RULE
+
+
+# ---- R-NO-UNGATED-REPLAY (sec 3; narrowed to a static red, build record) ----
+def test_r_no_ungated_replay_no_source_calls_replay_on_a_posed_readers_learner():
+    hits = []
+    for path in (ROOT / "src" / "snn_data_lake").rglob("*.py"):
+        text = path.read_text(encoding="utf-8")
+        hits += [
+            f"{path.name}:{m.group(0)}"
+            for m in re.finditer(r"reader\.learner\.replay\(|reader\.learner,\s*\"replay\"", text)
+        ]
+    assert hits == []
+
+
+# ---- R-CONE-STRUCT / R-CONE-FREE-KEPT (Q6, sec 10.6) ----
+def test_r_cone_struct_a_marked_rstdp_brain_reader_reads_the_struct_cone():
+    from snn_data_lake.growth import capacity_certificate as cc
+
+    ys = [0, 1, 1, 0]
+    assert cc.cone_signs("RSTDP_BRAIN", ys, 3, reader_teach=RULE) == cc.cone_signs("RSTDP_D", ys, 3)
+    with _private_brain() as (brain, _):
+        _, _, a = _bind_marked(brain)
+        learner = a.reader.learner
+        assert cc.cone_coverage(learner, "RSTDP_BRAIN", reader_teach=RULE) is None
+        marked = cc.cone_rule_digest(learner, "RSTDP_BRAIN", reader_teach=RULE)
+        assert marked != cc.cone_rule_digest(learner, "RSTDP_BRAIN")
+        assert marked != cc.cone_rule_digest(learner, "RSTDP_D")
+
+
+def test_r_cone_free_kept_unmarked_rstdp_brain_still_free_and_its_digest_unchanged():
+    from snn_data_lake.growth import capacity_certificate as cc
+
+    old = _older(BUILD_BEFORE, "src/snn_data_lake/growth/capacity_certificate.py")
+    ys = [0, 1, 1, 0]
+    assert cc.cone_signs("RSTDP_BRAIN", ys, 3) == [["free"] * 4] * 3
+    with _private_brain() as (brain, _):
+        _, _, a = _bind_marked(brain, rule=None)
+        for arm in ("RSTDP_BRAIN", "RSTDP_D"):
+            assert cc.cone_rule_digest(a.reader.learner, arm) == old.cone_rule_digest(
+                a.reader.learner, arm
+            )
+
+
+def test_r_cone_marker_passed_the_loop_hands_the_marker_to_the_certificate():
+    src = (ROOT / "src/snn_data_lake/growth/growth_loop.py").read_text(encoding="utf-8")
+    assert 'reader_teach=actor.factory.get("reader_teach")' in src
+
+
+# ---- R-ONE-HELPER ----
+def test_r_one_helper_one_gate_call_site():
+    src = Path(posed_problem.__file__).read_text(encoding="utf-8")
+    assert len(re.findall(r'out_arm_d\(\s*"1a"', src)) == 1
