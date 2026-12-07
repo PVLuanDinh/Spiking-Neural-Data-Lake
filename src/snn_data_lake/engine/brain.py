@@ -6236,7 +6236,21 @@ class Brain:
             raise RuntimeError("every posed carrier failed with a code fault: " + "; ".join(faults))
         # a refusal the checkpoint's own ledger recorded (an earlier boot's), still refused now
         self._g9_refused_logged = {pid for pid in refused if pid in ledger}
+        # a port degraded at an earlier boot stays named degraded (its actors stay refused)
+        self._g9_port_degraded = next(
+            (
+                e["reason"]
+                for _, e in sorted(refused.items())
+                if e["reason"].startswith("SHARED_ADMIT_REPLAY_DEGRADED")
+            ),
+            None,
+        )
         return actors, refused
+
+    _G9_DEGRADED_RECOVERY = (
+        "recovery: restore the lake (brain_lake.bin) from a backup taken before the named event, "
+        "or wait for the re-solve repair (not built; the skipped rows stay in the lake for it)"
+    )
 
     def _g9_report_refusals(self, ixn, only=None):
         """One line per refused posed actor (boot, and a rollback that refuses one mid-session),
@@ -6260,6 +6274,12 @@ class Brain:
                 f"{entry['unsynced']} chat sync call(s) skipped; "
                 f"chat context {where}; lost until re-solve",
                 ValueError(entry["reason"]),
+            )
+        if self._g9_port_degraded is not None and only is None:
+            self._report_ixn_refusal(
+                "posed port SHARED_ADMIT_REPLAY_DEGRADED; every posed actor refused, nothing is "
+                "written for them; " + self._G9_DEGRADED_RECOVERY,
+                ValueError(self._g9_port_degraded),
             )
         for pid in self._g9_recovered if only is None else ():
             import sys
@@ -6729,7 +6749,14 @@ class Brain:
                 "frozen_by": {} if pop is None else copy.deepcopy(pop.frozen_by),
                 "mid_episode_binds": [] if pop is None else copy.deepcopy(pop.mid_episode_binds),
                 **copy.deepcopy(self._g9_port_counts),
-                **({} if self._g9_port_degraded is None else {"degraded": self._g9_port_degraded}),
+                **(
+                    {}
+                    if self._g9_port_degraded is None
+                    else {
+                        "degraded": self._g9_port_degraded,
+                        "degraded_recovery": self._G9_DEGRADED_RECOVERY,
+                    }
+                ),
             }
 
     def retire_posed_unit(self, problem_id, unit_id, *, ledger):
@@ -7312,7 +7339,9 @@ class Brain:
             # A deterministic constructor/expansion refusal must precede the append, or the
             # refusal would leave an immortal event that faults every restart in `reconcile`.
             staged_actor = None
-            if op == "bind" and self._g9_port_mode and self._g9_actors:
+            # A+B 09:18Z (B): every actor refused (a degraded port, a refused population) still
+            # goes through the join, whose first check refuses a bind while any actor is refused
+            if op == "bind" and self._g9_port_mode and (self._g9_actors or self._g9_refused):
                 try:  # the join writes the population: a refusal after it rolls back to `before`
                     staged_actor = self._g9_port_join(self._g9_actors, value["factory"], born)
                 except BaseException:
