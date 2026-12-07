@@ -390,6 +390,19 @@ def test_5_a_checkpoint_after_the_install_restores_the_installed_reader():
             gc.collect()
 
 
+@pytest.mark.parametrize("mark", posed_problem.POST_BIND_MARKS)
+def test_b_a_bind_row_carrying_a_post_bind_mark_is_refused(mark):
+    """B 23:19Z LOW: the marks arrive only through their own rows; a live or replayed bind row
+    carrying one is refused by posed_source (the bind check reads the plain factory field set)."""
+    with _private_brain() as (brain, _):
+        a = _bind_capped(brain)
+        factory = {**a.factory, mark: {"planted": True}}
+        with pytest.raises(PosedRefused, match="factory fields"):
+            posed_problem.posed_source({"op": "bind", "problem_id": TWIN, "factory": factory})
+        with pytest.raises(PosedRefused, match="factory fields"):
+            brain._g9_apply_source({"op": "bind", "problem_id": "ii.xor", "factory": factory})
+
+
 def test_5_an_older_build_refuses_the_consolidate_row():
     from test_posed_reader_rule import _older
 
