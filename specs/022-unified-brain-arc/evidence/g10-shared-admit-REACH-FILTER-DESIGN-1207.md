@@ -1,4 +1,4 @@
-# SHARED-ADMIT REACH FILTER: skip a solved actor's staged read only on a proof (DESIGN r0, 2026-12-07)
+# SHARED-ADMIT REACH FILTER: skip a solved actor's staged read only on a proof (DESIGN r1, 2026-12-07; r0 CONFIRMED for r1 by A+B 09:18Z, folds in sec 9)
 
 Owner: G3 (PR 23). Draft only; nothing is built until A+B confirm. First-use item 3 of the shared-admit
 row (g10-shared-admit-DESIGN-1207.md sec 7, Q1 answer in sec 9): owed before any large-population run.
@@ -133,3 +133,64 @@ read, but it grows. The sound shortcut is an envelope:
   Recommended: the shared-admit row's owed list (it is about the bound, not the filter).
 - Q5. Envelope tree (sec 7) now, or only the exact filter now and the tree before the first run past
   10^3 solved actors? Recommended: exact filter first, tree as its own small row.
+
+## 9. r1 (A+B 09:18Z: r0 CONFIRMED for r1 with changes). Folds
+
+### 9.1 MEDIUM 1 (A+B): every reduction from u's spike to A's answer and held_out record
+Each step on the held-read path is either a Python `sum` in population order (u last), or has a length
+that does not depend on the population. Lines are as read at 4922a7b7.
+
+| # | Step (file:function) | Reduction | Population-dependent length? |
+|---|---|---|---|
+| 1 | `grown_code.latency` / `_drive` | sum over the unit's own 52 inputs, plus its own afferent arrivals | no (one unit) |
+| 2 | `grown_code.segment_psp` | none: one entry per unit, sorted by id; a non-crossing unit gives 0.0 | entries only, independent |
+| 3 | `posed_problem.PosedActor._turn_features`, the `feed` line | `sum(w * p for w, p in zip(row, phi))`, one per pool line, population order, u last | yes: Python sum, sec 2 argument |
+| 4 | same, the zero padding to `pool.n` | none | no |
+| 5 | `g5_readout_cells.pool_features` -> `pool.percept_fed(x, feed)` | pool dynamics over `pool.n` lines; feed enters per line | no (pool width) |
+| 6 | `OwnedPartDReader.lines` | selection of the learner's lines | no |
+| 7 | `SpikingInteractionLearner.encode` / `_drive` / `respond` | `v += w[i] * psp(...)` over the code (n_in) | no |
+| 8 | out_v1 composite: `_g9_posed_out` -> `grown_drives` | sum over the COMPOSITE's own segment units only | no for a non-owner A (u is not in A's segment) |
+| 9 | `PosedActor.held_output` | copies the last drives (`_g9_capture`) | no |
+| 10 | composite `parts=` / `parts_list` | the parts' own held reads (rows 1-9 for each part) | as rows 1-9 |
+| 11 | `GrownReturnPort.context` (afferents) | per target unit; new rows target u only | reaches A only through u (row 1) |
+
+Only row 3 sums over the population, and it is a Python `sum` in population order with u appended last.
+- Python version: the sec 2 argument (Neumaier compensation, no -0.0 from an int-0 start) holds for
+  CPython >= 3.12. The filter asserts `sys.version_info >= (3, 12)` at construction (fail closed: the
+  filter is off below it). Red: a patched version below 3.12 turns the filter off.
+- Static pin (red R-PIN): a test hashes the source (`inspect.getsource`) of every function in rows 1-11.
+  Any change fails it. The filter refuses to run (off, counted) until R-B and R-C have been re-run at 256
+  and 2,048 lines and the pin updated in the same commit as their results.
+- R-B and R-C run at both 256 and 2,048 lines (`_wide` fixture, 8aace25d).
+
+### 9.2 MEDIUM 2 (B): canary mismatch
+On a canary mismatch the filter:
+1. refuses that admit (nothing written; the ticket is not consumed, as any refusal);
+2. turns itself off for the session and reports a named FAULT `REACH_FILTER_UNSOUND: <actor>`;
+3. never adjusts K;
+4. immediately runs a full retention read of EVERY solved actor: held items and held_out.v1 against its
+   snapshot, or against the OR baseline where one is recorded. Any loss is reported as
+   "retention loss found: <actor> <items>".
+
+Red: a planted mismatch triggers all four, and a planted earlier loss is reported by step 4.
+
+### 9.3 LOW (B): F2 reworded
+F2. A composite Q is skipped only if u is silent on Q's own texts AND on every part's texts (`reach(Q)`).
+Red R-A2 pins the loud case: u is silent on Q's cue and loud on an unsolved part's text, so Q is READ.
+
+### 9.4 Answers
+- Q1: yes, with the pins in 9.1.
+- Q2: the `trial.skipped` row field, a one-way door (an older build refuses the row by field set:
+  git-show red, as `population_admit`).
+- Q3: K = 16, pre-data. Every run that used the filter reports the canary count beside its result.
+- Q4: the restated `afferent_bound` red goes on the shared-admit owed list and must land BEFORE the
+  filter is used. Red (R-GATE): the filter refuses to turn on while that red is absent (a named marker
+  the red's commit sets).
+- Q5: exact filter now. The envelope tree is its own row before the first run past 10^3 solved actors,
+  with a soundness red: envelope-silent implies exact-silent on every leaf.
+
+### 9.5 Build order (when built)
+1. The restated `afferent_bound` red (Q4 gate), on the shared-admit owed list.
+2. Reds R-A1..A4, R-B, R-C (both widths), R-D, R-E, R-PIN, R-GATE, the version red and the canary red,
+   in their own commit.
+3. The filter, off by default, then on behind R-GATE.
