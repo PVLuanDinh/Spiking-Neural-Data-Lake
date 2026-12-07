@@ -219,8 +219,31 @@ re-run **unchanged** on the held seeds 50174-50181 (SEEDS.md line 122, held unsp
   excitatory, inhibitory, or carry both signs as two arms?
 - **Q4 (SHAM).** Keep the random-feedback form as a SHAM arm in the dev read (same caps, same negatives), or
   compare only against the signed baseline numbers?
-- **Q5 (input code).** The draw trains on the chat learner's `encode` of the text (as `grown_source` and the
-  driver do), while the certificate reads posed keys through the pool feed. Confirm that a grown unit's own
-  input in the posed read is that same chat-learner rank code (the seam), or name the code it should train on.
+- **Q5 (input code): ANSWERED by G3 (via the coordinator, 2026-12-07 09:05Z, at PR 23 d61aea55).** Same rank
+  code on the current fixture: the posed read's unit input is `ip.ranks(text)` in `PosedActor._turn_features`
+  (= `_probe(52).encode(text_features(text, 52))`), which is the weight-free `rank_code` that `grown_source`
+  trains on; the silence judges (`fires_on_taught`, `may_fire_on_taught`) read the same input; checked equal on
+  all 43 taught texts of a port Brain. Folded as section 12.
 - **Q6 (one-item detectors).** Is a one-item target the right unit of growth, given the AND-not-XOR argument in
   5.2, or should the source try the full tau pattern first and fall back to one item?
+
+## 12. Dated fold, 2026-12-07 (Q5 answer, G3 via the coordinator)
+
+- **Input side = one code.** The candidate trains on, the posed read drives it with, and the door's silence
+  judges read the same weight-free rank code. Nothing asserts that today (`n_in` 52 is hardcoded on the posed
+  path), so a red is added: **R-CODE-AGREE** = for every taught and held text of the fixture, the chat learner's
+  `encode(text_features(text, n_in))` equals `ip.ranks(text)` byte for byte, and `n_in` equals the posed path's
+  52; any mismatch refuses the draw.
+- **Output side = the pool feed, not the rank code.** A grown unit's spikes reach the reader through
+  `segment_psp -> feed -> cells.pool_features` (256-line pool feed). So the unit's selectivity is trained and
+  reported on rank inputs (fires-on-S, held silence), but whether it LIFTS is decided only through the feed:
+  - Lift (section 4) is already computed by recomputing `posed_keys` on a staged actor with the candidate
+    driving, so it goes through the real feed; this is now stated as a requirement, and a red pins it:
+    **R-LIFT-THROUGH-FEED** = a planted unit that fires on item i in S but whose feed reaches no pool line the
+    reader keys on does NOT lift (and is reported "fires-on-S, no lift: feed").
+  - Step 0 P0-2 (k\*) and P0-3 use the P0-1 units as driving units on a staged actor, so k\* is counted through
+    the feed. A new outcome is reported per item: **SELECTIVE-BUT-FEED-LIMITED** = P0-1 EXISTS but the planted
+    unit does not lift through the feed. If that holds for every item, the row stops as in section 6 and the
+    finding goes to the pool-feed / readout rows, not to growth.
+  - The jitter check (section 4) moves the candidate's first-spike step on its rank input and recomputes the
+    keys through the feed.
