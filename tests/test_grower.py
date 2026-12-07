@@ -72,6 +72,9 @@ def test_online_engines_via_grower_are_byte_identical(seed, name):
 _ROOT = Path(__file__).resolve().parents[1]
 _T0_JSON = _ROOT / "specs/022-unified-brain-arc/evidence/g3-t0-baseline.json"
 _CENSUS = ("total", "reachable", "exempt", "dormant")
+# Brain modules retired since T0's capture -> the census keys each counted in AT T0 (P2):
+# gates.native_ratchet (owner, 2026-12-02 "Retire the check"; e16e6fbe) was a dormancy-EXEMPT gate.
+_RETIRED = {"snn_data_lake.gates.native_ratchet": ("total", "exempt")}
 _KEY = "snap.derived.coverage_{}"
 _needs_t0 = pytest.mark.skipif(
     not _T0_JSON.exists(),
@@ -191,11 +194,28 @@ def _census_delta(base):
     added = {dg._mpath(str(_ROOT / p)) for p in out} & dg.BRAIN_MODULES
     reach = dg.reachable()
     exempt = {dg._CANON[m] for m in dg.EXEMPT if m in dg._CANON}
+    deleted = {
+        p[len("src/") : -len(".py")].replace("/", ".")
+        for p in subprocess.run(
+            ["git", "diff", "--name-only", "--diff-filter=D", base, "--", "src/snn_data_lake"],
+            cwd=_ROOT,
+            capture_output=True,
+            text=True,
+            check=True,
+        ).stdout.split()
+        if p.endswith(".py")
+    }
+    # A module deleted since `base` is not on disk to classify, so its class AT BASE is named here;
+    # an undeclared deletion still reds (the assert), never silently moves the census.
+    assert deleted <= set(_RETIRED), (
+        f"brain module deleted since T0 with no _RETIRED row: {deleted - set(_RETIRED)}"
+    )
+    gone = {k: sum(k in _RETIRED[m] for m in deleted) for k in _CENSUS}
     return {
-        "total": len(added),
-        "reachable": len(added & reach),
-        "exempt": len(added & exempt),
-        "dormant": len(added - reach - exempt),
+        "total": len(added) - gone["total"],
+        "reachable": len(added & reach) - gone["reachable"],
+        "exempt": len(added & exempt) - gone["exempt"],
+        "dormant": len(added - reach - exempt) - gone["dormant"],
     }
 
 
