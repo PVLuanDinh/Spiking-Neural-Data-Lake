@@ -293,8 +293,13 @@ From GROUNDWORK-1203 section 2 (step 7 rows), the G356 sort, and specs/022 tasks
 15. **Step 8, G9 (T117)**: prereg draft on claude/g9-prereg-1029 needs its re-cut naming THE reservoir (now ruled).
 16. **specs/022 T101-T107** (B/R/A: Brian2 acceptance, typed replay + earned growth, offline lake-access annealing;
     FR-037..040): OPEN per CLAUDE.md's combined-plan handoff.
+17. **Silent perception-asset fallback (P3-type, UNOWNED; reviewer A finding, relayed 2026-12-07)**: `brain.py:895-965` and
+    `_model_asset` (`brain.py:338`) drop the brain to synthetic "stdlib" stimuli when the e-prop assets are not found, without saying
+    so. Needed: the perception tier and the asset shas named at boot and recorded on rows; a live boot that expects real-frame assets
+    and misses them is named, never silent.
 
 ## 5. Change log
+- 2026-12-07: section 4 item 17 (silent perception-asset fallback, unowned, P3-type; reviewer A).
 - 2026-12-07: section 2m red 5 (test_stack_on_certificate form-hash failure on PR 23, predates the cold-teach build; owner G3).
 - 2026-12-07: section 2m red 4 (test_grower five-arm, STDLIB perception tier launch fault, pre-existing; G3 at PR 23 85ad7b89); section 2n: held_out.v1 Check B owed on the Windows machine, joined to the Windows GOLDEN row (recorded 2026-12-07 from the G3 line).
 - 2026-12-06: section 2m: three pre-existing reds (import allowlist posed_problem->g5 cells counts; fcc_e5 h5py missing in cloud env; g9live ledger surface), each with its owner; from the PR 23 efc75d44 eligibility record.
