@@ -7036,6 +7036,20 @@ class Brain:
         value = self._g9_composite_fill(value, mode)
         value = self._g9_composite_solved(value)
         value = self._g9_trace_marker(value, mode)
+        if (
+            mode == "live"
+            and type(value) is dict
+            and value.get("op") == "bind"
+            and type(value.get("factory")) is dict
+            and value["factory"].get("reader_teach") == posed_problem.READER_TEACH_RULE
+        ):
+            # POSED-READER RULE dormant landing (A+B 11:01Z item 3, A's stricter form): no live posed
+            # caller until the posed-reader band lands (G3 row); first live use is Luan's
+            _need(
+                not self._g9_on_live_home(),
+                "READER_RULE_DORMANT: label_margin_v1 has no live caller until the posed-reader band "
+                "lands (unclipped reader)",
+            )
         source = posed_source(value)  # pure primitive validation, no feature extraction/RNG
         pid, op = value["problem_id"], value["op"]
         # H fold: live only, before the append; replay (`_effect` from the journal) accepts v1

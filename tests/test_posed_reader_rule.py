@@ -378,11 +378,18 @@ def test_r_live_home_marked_a_live_home_refuses_a_new_bind_without_the_rule(monk
                 _bind_marked(brain, rule=rule, m_r=0.2029078)
 
 
-def test_r_live_home_marked_a_live_home_takes_a_marked_bind(monkeypatch):
+def test_r_dormant_a_live_home_refuses_a_marked_bind_too(monkeypatch):
+    """Item 3 (A+B 11:01Z, dated change of R-LIVE-HOME-MARKED's second half): while the rule is
+    dormant, a marked bind on the live home is refused too (no live posed caller); off a live
+    home the marked bind is taken."""
     from snn_data_lake.engine.brain import Brain
 
     with _private_brain() as (brain, _):
         monkeypatch.setattr(Brain, "_g9_on_live_home", lambda self: True)
+        with pytest.raises(PosedRefused, match="READER_RULE_DORMANT"):
+            _bind_marked(brain)
+        assert "ii.twin" not in brain._g9_actors
+        monkeypatch.setattr(Brain, "_g9_on_live_home", lambda self: False)
         _, _, a = _bind_marked(brain)
         assert a.factory["reader_teach"] == RULE
 

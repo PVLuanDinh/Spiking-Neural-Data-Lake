@@ -506,6 +506,10 @@ def test_r_plain_is_refused_on_the_live_home(monkeypatch):
         rule = {"reader_teach": "label_margin_v1", "m_r": d1, "teach_cap": 10_000}
         with pytest.raises(PosedRefused, match="OUT_RULE_PLAIN_DEV_ONLY"):
             brain.bind_part_d_reader({**_marked(brain, "plain"), **rule})
+        # item 3 (A+B 11:01Z): the rule is dormant, so the live home refuses the marked bind as well
+        with pytest.raises(PosedRefused, match="READER_RULE_DORMANT"):
+            brain.bind_part_d_reader({**_marked(brain, "1a"), **rule})
+        monkeypatch.setattr(brain, "_g9_on_live_home", lambda: False)
         brain.bind_part_d_reader({**_marked(brain, "1a"), **rule})
         assert brain._g9_actors[Q].factory["out_rule"] == "1a"
 
