@@ -260,7 +260,7 @@ restart on a build carrying this row), with the note that it changes nothing alr
   is an INSTRUMENT FAULT), max |w| per label neuron, sum |w| per label neuron. If L1 fails and these show a cause
   (for example one label neuron's weights running away), that is the recorded cause, not a retune.
 - L2 (ii.xor) reworded: prediction "CYCLING, not saturation-stuck". Bound (A, number pre-written): one full
-  deposit changes a label neuron's sum |w| by at most lr x sum_{k=1}^{256} exp(-k/8) = 0.06 x 7.5102 = 0.4506.
+  deposit changes a label neuron's sum |w| by at most lr x sum_{k=1}^{256} exp(-k/8) = 0.06 x 7.5104 = 0.4506.
   CYCLING = every label neuron's sum |w| stays within 2 full deposits (+-0.9012) of its epoch-100 value through
   epoch 200, while xor is never solved. Outside that band = GROWTH (finding: the perceptron cycling picture is
   wrong here). Why-look's untraced item 5 (RSTDP_D xor |w| static) is the expected cancellation inside the
