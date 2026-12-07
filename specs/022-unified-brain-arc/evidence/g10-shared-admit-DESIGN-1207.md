@@ -253,4 +253,6 @@ re-pointed match above.
 - LUAN'S YES, named (A+B 09:58Z): (i) enabling the reach filter on the live brain; (ii) the first live
   write of the new IMMORTAL posed row kind `reach_retention_loss` (it can only be written by a canary
   FAULT of an enabled filter, so (ii) is reached only after (i)); (iii) any boot of the live lake on a
-  build OLDER than this mark once one exists: that boot refuses the lake by design.
+  build OLDER than this mark: that boot refuses the lake by design. (iii) matters ONLY once a loss mark
+  exists on the lake; until then an older build boots as before. These are three separate yeses, not
+  one.
