@@ -288,7 +288,7 @@ Dale option (i) by both).
 2. **k* of record:** k* = 1 under +1 (commit 92a50f61, `unit-source-kstar/SUPERSEDED-de611554.md`); de611554
    stays on record, superseded by a Dale fault.
 3. **Finding (not the reading):** "Under Dale, an inhibitory grown unit on the a2 output path cannot lift this
-   fixture: every subset stays CAPACITY_IN_BAND at margin 0.1008."
+   fixture: every subset stays CAPACITY_IN_BAND, margins 0.1007-0.1676 < T 0.2112 on head (f775b38f, Dale-correct -f0 probe)." (Corrected A 15:38Z: the earlier "at margin 0.1008" came from 135da84b's +f0 probe, a probe the bind refuses.)
 4. **Bind validation (B):** every probe, planted and k* read builds its units through `bind_checked` (the
    bind's sign/finite/Dale checks); a unit the bind would refuse cannot be read. The producer's +f0 probe is
    therefore refused on a sign -1 unit. Reds in `tests/test_unit_output_path.py` (3).
