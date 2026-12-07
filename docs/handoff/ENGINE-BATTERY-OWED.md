@@ -297,8 +297,14 @@ From GROUNDWORK-1203 section 2 (step 7 rows), the G356 sort, and specs/022 tasks
     `_model_asset` (`brain.py:338`) drop the brain to synthetic "stdlib" stimuli when the e-prop assets are not found, without saying
     so. Needed: the perception tier and the asset shas named at boot and recorded on rows; a live boot that expects real-frame assets
     and misses them is named, never silent.
+18. **charge_all order differs, parallel vs serial (owner region_wiring; non-blocking; reviewer A, source PR 59 bee886f3 closing record;
+    relayed 2026-12-07)**: `charge_all` runs faculties in a different order on the parallel path (eligible first) than on the serial path
+    (registration order). Safety rests on `same_tick_dependency_map` being complete, which is untested. Needed red: on a fixture with every
+    registered faculty, parallel and serial `charge_all` leave byte-equal state after N ticks; a difference means a missing dependency edge
+    (a real cross-machine behaviour difference).
 
 ## 5. Change log
+- 2026-12-07: section 4 item 18 (charge_all parallel vs serial order, region_wiring, non-blocking; reviewer A).
 - 2026-12-07: section 4 item 17 (silent perception-asset fallback, unowned, P3-type; reviewer A).
 - 2026-12-07: section 2m red 5 (test_stack_on_certificate form-hash failure on PR 23, predates the cold-teach build; owner G3).
 - 2026-12-07: section 2m red 4 (test_grower five-arm, STDLIB perception tier launch fault, pre-existing; G3 at PR 23 85ad7b89); section 2n: held_out.v1 Check B owed on the Windows machine, joined to the Windows GOLDEN row (recorded 2026-12-07 from the G3 line).
