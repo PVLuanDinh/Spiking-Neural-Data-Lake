@@ -9,8 +9,8 @@ restarts before their caps. Per the ruling, those kills are not readings.
 |---|---|---|---|---|
 | ii.twin RSTDP_D (control) | WITNESS_IN_BAND -> SEPARABLE_IN_CONE (real read right); exact m_band 0.50793157... (matches 0.5079) | verified / dual_simplex | 78 | 1.3 |
 | ii.xor RSTDP_D | see the signed label below | dual_simplex / - | 40 | 0.2 |
-| ii.xor RSTDP_BRAIN | running at commit time (free signs: an IN_CONE there is weaker evidence) | | | |
-| ii.twin RSTDP_BRAIN | after it | | | |
+| ii.xor RSTDP_BRAIN | UNRESOLVED (out of scope, not read): see below | - | killed at 21.7k / 7.0k / 11.5k | - |
+| ii.twin RSTDP_BRAIN | not run (stopped before it) | | | |
 
 ## xor RSTDP_D, SIGNED by A+B (08:05Z, relayed by the coordinator)
 
@@ -34,3 +34,10 @@ itself unclipped."
 - Predictions: B's IN_BAND prediction matches the robust reading and missed the exact-data sign. A's earlier
   guess is not credited as proof.
 - Lesson (A): near-collinear support amplifies perturbations, so check sensitivity rather than estimate it.
+
+## BRAIN arms STOPPED (A+B 11:04Z, relayed)
+
+xor RSTDP_BRAIN is an unmarked FREE-sign arm: out of scope, and nothing gates on it. Three attempts (/tmp/bk5,
+/tmp/bk6, /tmp/bk7) were each killed by a container restart before the 3600 s cap, at about 21.7k, 7.0k and
+11.5k pivots (dual simplex, Bland). The fourth was stopped on the ruling. Recorded as UNRESOLVED (out of scope,
+not read). twin RSTDP_BRAIN was never reached. No checkpoint/resume is built.
