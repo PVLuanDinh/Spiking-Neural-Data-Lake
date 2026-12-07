@@ -199,3 +199,38 @@ def test_the_degraded_state_is_still_named_at_the_next_boot(monkeypatch):
             assert third._g9_port_degraded.startswith("SHARED_ADMIT_REPLAY_DEGRADED")
         finally:
             third.close()
+
+
+# ---- first-use owed (a): a retire of the refused owner's unit, then its shared admit -----------
+
+
+def test_a_retire_of_the_refused_owners_unit_then_its_shared_admit_replays_without_degrading(
+    monkeypatch,
+):
+    """Owed before first live use (design sec 10.2 (a)): ii.twin retires unit 11 and then admits
+    unit 12 onto the shared population, both after the checkpoint. At a boot where ii.twin's carrier
+    is refused, its kept factory is advanced by the retire (the same edit `PosedActor.retired`
+    makes) and then by the admit, so the port does NOT degrade: ii.xor boots, and the population
+    equals apply's, byte for byte."""
+    from test_multi_problem_port_2dii import _grower, _publish_xor
+
+    with _port_brain() as (brain, _):
+        _two(brain, solve=False)
+        _publish_xor(brain)
+        carriers, n = _checkpoint(brain)
+        assert brain.retire_posed_unit("ii.twin", 11, ledger=_grower()) is None
+        with monkeypatch.context() as m:
+            _live_true(m)
+            value, ticket = _value_and_ticket(brain, "ii.twin", _unit(12))
+            # the retired unit keeps its immortal birth row; the admit names only live units
+            value["birth_rows"] = [r for r in value["birth_rows"] if r["unit_id"] in (10, 12)]
+            brain._g9_apply_source(value, ticket=ticket)
+        assert brain._g9_actors["ii.twin"].segment_ids() == [10, 12]
+        pop = _pop(brain)
+        actors = _boot_from(brain, carriers, n, _damage("ii.twin"))
+        assert brain._g9_port_degraded is None
+        assert set(actors) == {"ii.xor"} and set(brain._g9_refused) == {"ii.twin"}
+        state, before = json.loads(_pop(brain)), json.loads(pop)
+        assert state.pop("retired_over") == {"ii.twin": [11]}
+        assert before.pop("retired_over") == {} and state == before
+        assert brain._g9_refused["ii.twin"]["skipped"] == 2  # the retire and the admit
