@@ -144,3 +144,34 @@ of readers it is the same per deposit; the band is one constant per population, 
 Stage A driver: PR 57's `tests/posed_reader_rule_run.py` with the band marker on and `clipped` plus reader max |w|
 added to the L3 rows. Nothing else changes. The output goes to evidence `posed-reader-band-stageA-dev/`, labelled
 "dev, spent seeds, not a reading".
+
+## 9. Build record (2026-12-07)
+
+Reds' intents at 6a54f816 (own commit, before the build). Build on PR 23:
+
+- `interaction_learning.py`: `_reader_ratchet(w, prior, band)` gives |w_new| <= max(band, |w_prior|) per synapse.
+  It runs at the end of `_deposit`'s weight writes, with the prior taken at the start of the deposit. `_last`
+  deltas are rewritten to the applied change. `_g9_reader_band` and `_g9_reader_clipped` are class defaults
+  (None and 0) and are left out of `_state_attrs`, so snapshots are byte-identical with the band off or on.
+- `posed_problem.py`: `READER_BAND_FORM = "ratchet_v1"`; factory key `reader_band` (shape checked); the bind
+  refuses a `w_max` that differs from `canonical_out_w_max(len(labels), seed)`; the staged learner on restore
+  copies the band.
+- `brain.py`: READER_BAND_LIVE: a new posed bind on the live home must carry the band (after READER_RULE_LIVE).
+
+Fixture changes after the intents commit (disclosed, none loosens a bar):
+- `_bind_banded` calls `_bind` directly with the rule, m_r and band (nesting `_bind_marked` double-deleted the
+  wrapper).
+- Reds 6/12 and 10 plant the ACCESSOR `canonical_out_w_max` at 0.5 (bind, check and replay all read it), since
+  the canonical 4.0 is reached only after ~150 epochs. Measured before planting: ii.twin's unbanded max |w| is
+  0.372 at bind, 0.579 after 5 epochs, 1.374 after 20. ii.xor's reader does not move after epoch 1 on this
+  fixture (max |w| stays 0.372), so both reds use ii.twin for 20 epochs, not xor for 40. Red 10 is renamed
+  "a growing reader stays bounded"; its unbanded control must cross 0.5 and does.
+- Red 11 (static writers): the actual writer set is RSTDPNeuron.reward, `_deposit`, and `r_stdp.__init__`;
+  `load_state_dict` restores and is not a writer.
+- Red 9 uses `reader.load_state_dict(reader.state_dict())`, the real restore path.
+- Two existing reds now also carry the band on their live-home binds, the same way PR 57 added the rule:
+  `test_posed_reader_rule.py::test_r_live_home_marked_a_live_home_takes_a_marked_bind` and
+  `test_g10_unit_answer_path.py::test_r_plain_is_refused_on_the_live_home`.
+
+Result: tests/test_posed_reader_band.py 16 pass; related set (13 files + band + rule) 328 pass, after the
+second fixture above.

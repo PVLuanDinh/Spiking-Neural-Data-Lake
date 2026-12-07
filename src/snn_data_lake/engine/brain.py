@@ -7695,6 +7695,11 @@ class Brain:
                 "READER_RULE_LIVE: a new posed bind on the live home must carry reader_teach "
                 "label_margin_v1",
             )
+            _need(
+                "reader_band" in f or not self._g9_on_live_home(),
+                "READER_BAND_LIVE: a new posed bind on the live home must carry reader_band "
+                "ratchet_v1 (posed-reader band row)",
+            )
         if op == "bind" and type(f) is dict and "trace" not in f:
             f = {**f, "trace": TRACE_PER_EVENT}
             if "composite" in f and "credit" not in f:  # alpha row (b) r1: unit-own credit

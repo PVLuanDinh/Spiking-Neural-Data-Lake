@@ -375,11 +375,15 @@ def test_r_live_home_marked_a_live_home_refuses_a_new_bind_without_the_rule(monk
 
 
 def test_r_live_home_marked_a_live_home_takes_a_marked_bind(monkeypatch):
+    """POSED-READER BAND row r1: a live-home rule bind must also carry reader_band, so this red
+    binds with the band (test_posed_reader_band.py test_14 holds the refusal without it)."""
+    from test_posed_reader_band import _bind_banded
+
     from snn_data_lake.engine.brain import Brain
 
     with _private_brain() as (brain, _):
         monkeypatch.setattr(Brain, "_g9_on_live_home", lambda self: True)
-        _, _, a = _bind_marked(brain)
+        _, _, a = _bind_banded(brain)
         assert a.factory["reader_teach"] == RULE
 
 

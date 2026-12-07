@@ -4,7 +4,6 @@ confirmed for stage A 2026-12-07 11:04Z). Written before the build. A marked pos
 synapse at max(w_max, |w before the deposit|), at the end of `_deposit`; unmarked readers and the
 chat learner are byte-identical to the build before."""
 
-import math
 import random
 import re
 import subprocess
@@ -30,16 +29,19 @@ def _band_value(seed=0):
 
 
 def _bind_banded(brain, *, w_max=None, problem_id="ii.twin", **kw):
-    """`_bind_marked` (label_margin_v1) with the band marker added to its factory."""
+    """`_bind_marked`'s bind (label_margin_v1) with the band marker added to its factory."""
+    from test_posed_reader_rule import D1, RULE, _bind
+
     real = brain.bind_part_d_reader
 
     def banded(f):
         wm = _band_value(f["seed"]) if w_max is None else w_max
-        return real({**f, "reader_band": {"form": FORM, "w_max": wm}})
+        extra = {"reader_teach": RULE, "m_r": D1, "reader_band": {"form": FORM, "w_max": wm}}
+        return real({**f, **extra})
 
     brain.bind_part_d_reader = banded
     try:
-        return _bind_marked(brain, problem_id=problem_id, **kw)
+        return _bind(brain, problem_id=problem_id, origin="constructed", **kw)
     finally:
         del brain.bind_part_d_reader
 
@@ -143,7 +145,16 @@ def test_5_13_returned_deltas_and_last_are_the_applied_change_and_clips_are_coun
 # ---- 6 / 12. replay byte-equal; older build refuses the marker ---------------------------------
 
 
-def test_6_12_a_replayed_clipped_teach_is_byte_equal_to_live():
+def _small_band(monkeypatch, value=0.5):
+    """PLANTED accessor (disclosed): the canonical w_max is 4.0, which this fixture's readers reach
+    only after ~150 epochs; the band reds plant the ACCESSOR (bind, check and replay all read it)
+    at a value the fixture reaches in a few epochs. Fixture fact (measured before planting):
+    ii.twin's unbanded max |w| is 0.372 at bind, 0.579 after 5 epochs, 1.374 after 20; ii.xor's
+    reader stops moving after epoch 1 on this fixture (max |w| stays 0.372), so it cannot cross."""
+    monkeypatch.setattr(posed_problem, "canonical_out_w_max", lambda n, seed: value)
+
+
+def test_6_12_a_replayed_clipped_teach_is_byte_equal_to_live(monkeypatch):
     import gc
 
     from test_r2_replay_hydration import _close_for_restart
@@ -151,10 +162,12 @@ def test_6_12_a_replayed_clipped_teach_is_byte_equal_to_live():
     from snn_data_lake.engine.brain import make_brain
 
     with _private_brain() as (brain, _):
-        _, _, a = _bind_banded(brain, w_max=0.001)  # tiny band: every teach clips
-        for _ in range(3):
+        _small_band(monkeypatch)
+        _, _, a = _bind_banded(brain, problem_id="ii.twin")
+        assert brain._flush_interaction_learner()  # checkpoint BEFORE the teaching
+        for _ in range(20):
             _epoch(brain, a, "ii.twin")
-        assert a.reader.learner._g9_reader_clipped > 0
+        assert a.reader.learner._g9_reader_clipped > 0, "this fixture must reach the band"
         want = _w(a)
         brain._r2_close("constructed_crash", RuntimeError("before checkpoint"))
         _close_for_restart(brain)
@@ -212,22 +225,25 @@ def test_9_a_restored_marked_reader_keeps_its_band():
         assert a.reader.learner._g9_reader_band == _band_value(a.factory["seed"])
 
 
-# ---- 10. an L2-shaped fixture stays bounded ---------------------------------------------------
+# ---- 10. a growing reader stays bounded ------------------------------------------------------
 
 
-def test_10_l2_shaped_xor_near_the_band_stays_bounded_where_unbanded_crosses_it():
+def test_10_a_growing_reader_stays_bounded_where_unbanded_crosses_the_band(monkeypatch):
+    """Fixture is ii.twin, not xor: xor's reader does not grow on this fixture (see _small_band)."""
+    _small_band(monkeypatch)
+
     def run(banded):
         with _private_brain() as (brain, _):
             bind = _bind_banded if banded else _bind_marked
-            _, _, a = bind(brain, problem_id="ii.xor")
-            for n in a.reader.learner.neurons:  # PLANTED start just under the band (disclosed)
-                n.w = [math.copysign(min(3.99, abs(x) * 10.0), x) for x in n.w]
-            for _ in range(30):
-                _epoch(brain, a, "ii.xor")
+            _, _, a = bind(brain, problem_id="ii.twin")
+            start = max(abs(x) for n in a.reader.learner.neurons for x in n.w)
+            assert start <= 0.5
+            for _ in range(20):
+                _epoch(brain, a, "ii.twin")
             return max(abs(x) for n in a.reader.learner.neurons for x in n.w)
 
-    assert run(False) > 4.0  # control: unbanded crosses the band on this fixture
-    assert run(True) <= 4.0
+    assert run(False) > 0.5  # control: unbanded crosses the (planted) band on this fixture
+    assert run(True) <= 0.5
 
 
 # ---- 11. static: every writer of a reader neuron's weights is listed --------------------------
@@ -237,7 +253,7 @@ WRITERS = {
     # (file, enclosing function): how a reader neuron's `w` is written
     ("r_stdp.py", "reward"),  # w += lr d e, inside _deposit
     ("interaction_learning.py", "_deposit"),  # NACA, stack, the band (end of the deposit)
-    ("interaction_learning.py", "load_state_dict"),  # restore, not learning
+    ("r_stdp.py", "__init__"),  # construction, not learning
 }
 
 

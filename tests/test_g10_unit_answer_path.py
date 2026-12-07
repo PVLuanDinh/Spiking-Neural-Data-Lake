@@ -504,6 +504,10 @@ def test_r_plain_is_refused_on_the_live_home(monkeypatch):
 
         d1 = posed_problem.reader_d1(cells._learner(["A", "B"], cells.PD_H, 0))
         rule = {"reader_teach": "label_margin_v1", "m_r": d1}
+        # POSED-READER BAND row (2026-12-07): a live-home bind must also carry the reader band
+        q = _marked(brain, "plain")
+        band = posed_problem.canonical_out_w_max(len(q["labels"]), q["seed"])
+        rule["reader_band"] = {"form": posed_problem.READER_BAND_FORM, "w_max": band}
         with pytest.raises(PosedRefused, match="OUT_RULE_PLAIN_DEV_ONLY"):
             brain.bind_part_d_reader({**_marked(brain, "plain"), **rule})
         brain.bind_part_d_reader({**_marked(brain, "1a"), **rule})

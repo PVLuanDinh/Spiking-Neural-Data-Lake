@@ -91,6 +91,10 @@ def _state_attrs(obj):
             "_hydrated",
             "_hydration_count",
             "_hydration_refusals",
+            # POSED-READER BAND row: the band is wiring from the bind row (set again at every
+            # construct/restore), the clipped count is session only; neither is learner state
+            "_g9_reader_band",
+            "_g9_reader_clipped",
         }
     elif type(obj).__name__ == "RuleComposer":
         excluded = {"_specs", "_names"}
@@ -356,6 +360,20 @@ GRADIENT_CLAIM = {
 }
 
 
+def _reader_ratchet(w, prior, band):
+    """POSED-READER BAND row (design g10-posed-reader-band-DESIGN-1207.md r1): each synapse's magnitude
+    is capped at max(band, |its value before the deposit|), sign kept. Returns (weights, clipped)."""
+    out, clipped = [], 0
+    for x, p in zip(w, prior, strict=True):
+        cap = max(band, abs(p))
+        if abs(x) > cap:
+            out.append(math.copysign(cap, x))
+            clipped += 1
+        else:
+            out.append(x)
+    return out, clipped
+
+
 class SpikingInteractionLearner:
     """A reward-modulated spike-timing associative learner over a small fixed set of responses.
 
@@ -498,6 +516,12 @@ class SpikingInteractionLearner:
             range(len(drives)), key=lambda k: drives[k]
         )  # ties -> lowest index (deterministic)
 
+    #: POSED-READER BAND row: the ratchet band of a MARKED posed reader (set only by PosedActor from its
+    #: bind row's `reader_band`); None = today's deposit byte for byte (the chat learner, every other)
+    _g9_reader_band = None
+    #: synapses the band clipped on this learner (session only: outside every state and snapshot)
+    _g9_reader_clipped = 0
+
     def _deposit(self, li, code, d):
         """One R-STDP deposit onto response neuron `li`: present the stimulus spike train, fire the
         post spike AFTER it (pre-before-post pairings build a spike-timing eligibility trace), then
@@ -514,6 +538,8 @@ class SpikingInteractionLearner:
             if not mask[li]:
                 return [0.0] * self.n_in
         n = self.neurons[li]
+        band = self._g9_reader_band
+        prior = None if band is None else list(n.w)
         n.e = [0.0] * self.n_in  # fresh trial: clear eligibility + spike history
         n.t_pre = [None] * self.n_in
         n.t_post = None
@@ -547,6 +573,12 @@ class SpikingInteractionLearner:
             n.w = self.stack.stabilize(
                 li, list(n.w), activity
             )  #   bound the live synapses + hold the firing rate
+        if band is not None:  # the ratchet, after every writer of this deposit (band row r1)
+            w, clipped = _reader_ratchet(n.w, prior, band)
+            n.w = w
+            self._g9_reader_clipped += clipped
+            deltas = [x - p for x, p in zip(n.w, prior, strict=True)]  # the APPLIED change (Q2)
+            self._last = (li, self._last[1], list(deltas), self._last[3])
         self._record_synapse_delta(li, code)
         if self._g9_context is not None:
             from snn_data_lake.readout.posed_problem import chat_grown_deposit
