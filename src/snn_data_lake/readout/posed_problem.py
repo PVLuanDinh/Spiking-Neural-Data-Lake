@@ -979,7 +979,8 @@ def posed_source(value):
                 else type(value["part_reads"]) is list
                 and len(value["part_reads"]) == 2
                 and all(
-                    type(r) is list and len(r) == 3 and all(type(x) is str and x for x in r)
+                    # a 4th field = the part's held_out.v1 digest prefix (port Brains; one-way door)
+                    type(r) is list and len(r) in (3, 4) and all(type(x) is str and x for x in r)
                     for r in value["part_reads"]
                 )
             )
@@ -1087,14 +1088,22 @@ def posed_source(value):
             and all(type(u) is int and u >= 0 for u in frozen)
             and frozen == sorted(set(frozen))
             and type(base) is dict
-            and set(base) == {"parts", "probe"}
+            and (
+                set(base) == {"parts", "probe"}
+                # SRC DIGEST ROW one-way door: a port Brain's row names held_out.v1 and its key
+                or set(base) == {"parts", "probe", "digest_v", "held_out_key"}
+                and base["digest_v"] == HELD_OUT_V
+                and type(base["held_out_key"]) is str
+                and base["held_out_key"]
+            )
             and type(base["parts"]) is dict
             and all(
                 type(p) is str
                 and type(r) is dict
-                and set(r) == {"solved", "digest"}
+                and set(r) == ({"solved", "digest", "held_out"} if "digest_v" in base else {"solved", "digest"})
                 and r["solved"] is True
                 and type(r["digest"]) is str
+                and ("digest_v" not in base or type(r["held_out"]) is str and r["held_out"])
                 for p, r in base["parts"].items()
             )
             and type(base["probe"]) is list
@@ -1250,6 +1259,64 @@ COMPOSITE_WINDOW = 12
 #: door marker a composite bound into a port Brain's shared population carries (older builds refuse
 #: the factory by its exact field set)
 COMPOSITE_PORT = "shared_v1"
+#: SRC DIGEST ROW (A+B 2026-12-07 07:49Z): the retention digest of a port actor is a digest of its held
+#: read's OUTPUTS (answer + every label's drive, exact float bits) on its held items, under a
+#: platform/BLAS key; never of its state, which on a shared population covers every actor's rows
+HELD_OUT_V = "held_out.v1"
+#: drives across two KNOWN platform keys agree within this relative tolerance (answers always exact)
+HELD_OUT_CROSS_KEY_RTOL = 1e-9
+
+
+def platform_key():
+    """The platform/BLAS key a held_out.v1 record is taken under (machine, Python, numpy, BLAS)."""
+    import platform
+    import sys
+
+    import numpy as np
+
+    try:
+        blas = np.show_config(mode="dicts")["Build Dependencies"]["blas"]["name"]
+    except Exception:  # a numpy without the dict form: the version alone keys it
+        blas = "unknown-blas"
+    v = sys.version_info
+    return f"{platform.machine()}|py{v.major}.{v.minor}|numpy{np.__version__}|{blas}"
+
+
+def held_out_digest(record):
+    """sha256 of a held_out.v1 record's version, key and items (the digest field excluded)."""
+    blob = json.dumps({k: record[k] for k in ("v", "key", "items")}, sort_keys=True)
+    return hashlib.sha256(blob.encode()).hexdigest()
+
+
+def compare_held_out(a, b, known_keys):
+    """Q1 (A+B 07:49Z, B's stricter form): same key -> exact equality of answers and drive bits;
+    two different keys both in `known_keys` -> answers exact, drives within relative 1e-9; an
+    unknown key on either side fails."""
+    if a.get("v") != HELD_OUT_V or b.get("v") != HELD_OUT_V:
+        return False
+    if a["key"] == b["key"]:
+        return a["items"] == b["items"]
+    if a["key"] not in known_keys or b["key"] not in known_keys:
+        return False
+    if len(a["items"]) != len(b["items"]):
+        return False
+    for (ans_a, da), (ans_b, db) in zip(a["items"], b["items"], strict=True):
+        if ans_a != ans_b or len(da) != len(db):
+            return False
+        for x, y in zip(da, db, strict=True):
+            fx, fy = float.fromhex(x), float.fromhex(y)
+            if abs(fx - fy) > HELD_OUT_CROSS_KEY_RTOL * max(abs(fx), abs(fy)):
+                return False
+    return True
+
+
+def retention_digest(brain, problem_id):
+    """Q3: the digest a retention check compares. A port (shared) actor: its held_out.v1 digest. Any
+    other actor: `held_digest`, byte-identical to before this row."""
+    actor = brain._g9_actors[problem_id]
+    if getattr(actor, "shared", False):
+        return brain.held_output_record(problem_id)["digest"]
+    return actor.held_digest()
 #: the keyed-source separator: never inside a plain label or a part id (namespacing, B)
 SOURCE_SEP = ":"
 
@@ -2319,6 +2386,25 @@ class PosedActor:
             parts.append(self.out_stats)
         blob = json.dumps(parts, sort_keys=True)
         return hashlib.sha256(blob.encode()).hexdigest()
+
+    def held_output(self, episodes, parts_list=None):
+        """held_out.v1 items: per episode, the held read's answer and every label's drive on that read
+        (exact float bits), through `read_held` (learning off, rolled back). The drives are copied
+        out of the read by the learner's `_g9_capture` seam, which changes no answer or state."""
+        learner = self.reader.learner
+        items = []
+        for k, turns in enumerate(episodes):
+            capture = []
+            learner.__dict__["_g9_capture"] = capture
+            try:
+                answer = self.read_held(
+                    turns, parts=None if parts_list is None else parts_list[k]
+                )
+            finally:
+                learner.__dict__.pop("_g9_capture", None)
+            _need(capture, "held_out.v1: the held read produced no drives")
+            items.append([answer, [float(x).hex() for x in capture[-1]]])
+        return items
 
     def read_held(self, turns, *, pool=None, left_units=(), return_neutered=False, parts=None):
         """R4's read: this actor's answer to one label-free episode with learning OFF, on a

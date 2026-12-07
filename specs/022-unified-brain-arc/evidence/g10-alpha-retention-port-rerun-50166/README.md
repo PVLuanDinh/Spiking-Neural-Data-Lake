@@ -30,3 +30,19 @@ is taught beside them. The hold comes from refusing P where its unit fires on Q'
 unbuilt shared-admit step (growth). Where P joined, it stayed unsolved at 4/8. This is "held by refusing P" on
 6 of 16 runs and RETAINED with P joined but unsolved on 10 of 16. It is NOT "combines and remembers": P never
 learned, and T1 growth was not exercised.
+
+## SIGNED by A+B (08:03Z, relayed by the coordinator); the label to quote
+
+"Q HELD on 16/16 (min lead exactly unchanged, carrier unchanged, 0 part answers moved, F5 0). In no run did the
+new problem P learn: refused at bind 6/16, joined but stuck at 4/8 in 10/16. Growth (T1) not exercised (40/40
+forced admits refused by the unbuilt shared-admit door). NOT combines and remembers."
+
+Beside it (B):
+1. Retention was not under pressure. No teaching reached Q and the T1 guard was never exercised. This is not
+   evidence of retention while another problem is being taught.
+2. Twin T5 is n = 1, not 16.
+3. The 6 cue refusals confirm the join-silence starvation finding. Open design line: a composite cue with no
+   tokens shared with other actors.
+
+Finding (A): on the port Brain today, a new problem near a solved composite cannot grow, so retention is bought
+by stopping P. This raises the priority of the shared-admit row and the unit-source row.

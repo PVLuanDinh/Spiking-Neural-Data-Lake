@@ -6845,6 +6845,41 @@ class Brain:
             for i, ep in enumerate(q_epoch)
         )
 
+    def held_output_record(self, problem_id):
+        """SRC DIGEST ROW (A+B 2026-12-07 07:49Z): the held_out.v1 record of one actor: its held
+        read's answer and drives (exact bits) on its held items (Q2: the problem's first teach epoch
+        at the actor's seed; a composite: the compose_held_read episodes of `_g9_composite_probe`,
+        with the parts' CURRENT answers), under `platform_key()`, plus its digest."""
+        from snn_data_lake.readout.posed_problem import HELD_OUT_V, held_out_digest, platform_key
+        from snn_data_lake.readout.taught_problems import PROBLEMS
+
+        actor = self._g9_actors[problem_id]
+
+        def bare(ep):
+            return [[t.text, t.role, None] for t in ep]
+
+        (epoch,) = PROBLEMS[problem_id].teach_epochs(actor.factory["seed"], 1)
+        comp = actor.factory.get("composite")
+        parts_list = None
+        if comp is not None:
+            part_eps = [
+                next(iter(PROBLEMS[p].teach_epochs(self._g9_actors[p].factory["seed"], 1)))
+                for p in comp["parts"]
+            ]
+            parts_list = [
+                [
+                    self._g9_actors[p].read_held(bare(pe[i % len(pe)]))
+                    for p, pe in zip(comp["parts"], part_eps, strict=True)
+                ]
+                for i in range(len(epoch))
+            ]
+        record = {
+            "v": HELD_OUT_V,
+            "key": platform_key(),
+            "items": actor.held_output([bare(ep) for ep in epoch], parts_list),
+        }
+        return {**record, "digest": held_out_digest(record)}
+
     def composite_held_digest(self, problem_id):
         """Alpha route piece 2 (r1 sec 10 item 4): a composite's held digest includes each part's held
         digest, so any part change moves it."""
@@ -7459,16 +7494,20 @@ class Brain:
             return value
         unsolved = [p for p in comp["parts"] if self._g9_actors[p].reader.solved is None]
         _need(not unsolved, f"COMPOSITE_PARTS_UNSOLVED: {unsolved} not solved; the mark waits")
-        return {
-            **value,
-            "composite_solved": {
-                "parts": {
-                    p: {"solved": True, "digest": self._g9_actors[p].held_digest()}
-                    for p in comp["parts"]
-                },
-                "probe": list(self._g9_composite_probe(value["problem_id"], {})),
+        solved = {
+            "parts": {
+                p: {"solved": True, "digest": self._g9_actors[p].held_digest()}
+                for p in comp["parts"]
             },
+            "probe": list(self._g9_composite_probe(value["problem_id"], {})),
         }
+        if actor.shared:  # SRC DIGEST ROW one-way door: a port Brain's row carries held_out.v1
+            from snn_data_lake.readout.posed_problem import HELD_OUT_V, platform_key
+
+            solved["digest_v"], solved["held_out_key"] = HELD_OUT_V, platform_key()
+            for p in comp["parts"]:
+                solved["parts"][p]["held_out"] = self.held_output_record(p)["digest"]
+        return {**value, "composite_solved": solved}
 
     def _g9_trace_marker(self, value, mode):
         """Eligibility row r1 (A+B 2026-12-06 21:42Z). Every live bind carries `"trace": "per_event"`
@@ -7572,6 +7611,8 @@ class Brain:
                         hashlib.sha256(json.dumps(ep).encode()).hexdigest()[:16],
                         part.held_digest()[:16],
                     ]
+                    # SRC DIGEST ROW one-way door: a port part adds its held_out.v1 digest prefix
+                    + ([self.held_output_record(q)["digest"][:16]] if part.shared else [])
                 )
             value["part_reads"] = reads
         else:

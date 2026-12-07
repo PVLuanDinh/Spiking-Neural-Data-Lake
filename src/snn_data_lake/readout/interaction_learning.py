@@ -491,6 +491,9 @@ class SpikingInteractionLearner:
             units, ranks, t_post_g, afferents = posed_out
             grown = grown_drives(units, ranks, self.tau, t_post_g, afferents, len(self.responses))
             drives = [a + b for a, b in zip(drives, grown, strict=True)]
+        capture = self.__dict__.get("_g9_capture")  # held_out.v1 digest seam (read-only copy)
+        if capture is not None:
+            capture.append(list(drives))
         return max(
             range(len(drives)), key=lambda k: drives[k]
         )  # ties -> lowest index (deterministic)

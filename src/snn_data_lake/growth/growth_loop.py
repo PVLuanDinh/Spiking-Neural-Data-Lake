@@ -1824,9 +1824,12 @@ class CanonicalGrowthAdapter:
         return self.held_items()
 
     def held_digest(self):
-        """The bound actor's held-read digest (`PosedActor.held_digest`)."""
-        _, actor = self._require_engine()
-        return actor.held_digest()
+        """The bound actor's retention digest (`posed_problem.retention_digest`, SRC DIGEST ROW
+        A+B 2026-12-07 07:49Z Q3): held_out.v1 on a port actor, else `PosedActor.held_digest`."""
+        from snn_data_lake.readout.posed_problem import retention_digest
+
+        binding, _ = self._require_engine()
+        return retention_digest(binding["owner"], self.problem.id)
 
     def held_items(self, *, pool=None, left_units=()):
         """R4: this problem's held items, read through `pool` (None = the live reservoir)."""

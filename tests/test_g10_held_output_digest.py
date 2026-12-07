@@ -13,7 +13,7 @@ from pathlib import Path
 
 import alpha_retention_port as drv
 import pytest
-from test_g9_posed_actor import _bind
+from test_g9_posed_actor import _bind, _episode
 from test_g10_composite_port import _bind_q, _quiet_parts
 from test_multi_problem_port_2b import _port_brain
 from test_r2_replay_hydration import _private_brain
@@ -108,7 +108,7 @@ def test_compare_same_key_exact_known_keys_tolerant_unknown_key_fails(monkeypatc
 
 
 def test_a_non_port_actors_retention_digest_is_byte_identical_to_held_digest():
-    with _private_brain() as brain:
+    with _private_brain() as (brain, _):
         _bind(brain, n=3)
         a = brain._g9_actors["ii.xor"]
         assert not a.shared
@@ -129,18 +129,9 @@ def test_a_port_composite_solve_row_carries_held_out_and_names_its_door():
     with _port_brain() as (brain, _):
         _quiet_parts(brain)
         _bind_q(brain, w_target=0.9)
-        rows = []
-        real = brain._g9_door
-
-        def door(value, **kw):
-            rows.append(value)
-            return real(value, **kw)
-
-        brain._g9_door = door
         for pid in (*PARTS, Q):
             brain._g9_apply_source({"op": "solved", "problem_id": pid})
-        (row,) = [r for r in rows if r.get("op") == "solved" and "composite_solved" in r]
-        base = row["composite_solved"]
+        base = brain._g9_actors[Q].factory["composite_solved"]  # the applied solve row's record
         assert base["digest_v"] == HELD_OUT_V and base["held_out_key"] == platform_key()
         for p in PARTS:
             assert base["parts"][p]["held_out"] == brain.held_output_record(p)["digest"]
@@ -191,7 +182,7 @@ def test_one_way_door_old_build_refuses_a_four_field_part_reads_row():
     value = {
         "op": "teach",
         "problem_id": "c1d",
-        "turns": [["hi", "user", "GOAL"]],
+        "turns": [[t.text, t.role, t.label] for t in _episode()],
         "shifted_label": None,
         "neuron_mask": [True],
         "return_mask": [],

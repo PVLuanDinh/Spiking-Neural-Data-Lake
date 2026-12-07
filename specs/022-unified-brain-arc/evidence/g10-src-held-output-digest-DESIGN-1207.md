@@ -74,3 +74,35 @@ float bits (`struct.pack('d')`). Hash the list in teach order, under a version t
   resolution? Exact bits make a no-op join a strict test; rounding would hide one-ulp moves.
 - Q2. Probe set = the first teach epoch at the problem's seed (as `held_items`), or every taught epoch?
 - Q3. Grower checks: switch only port actors (recommended) or all learners?
+
+## 7. A+B answers (07:49Z) and build record
+
+- Q1: exact bits plus a platform/BLAS key, never rounding. Same key: exact comparison. Across two known keys:
+  answers exact, drives within relative 1e-9 (`HELD_OUT_CROSS_KEY_RTOL`). An unknown key fails.
+- Q2: the probe set is the actor's held items. For a plain actor that is the problem's first teach epoch at
+  the actor's seed. For a composite it is the compose_held_read episodes of `_g9_composite_probe`, with the
+  parts' CURRENT answers.
+- Q3: port actors only, with a red that a non-port actor's digest is byte-identical to today's.
+
+BUILT (reds ad5103ca, tests/test_g10_held_output_digest.py, 11 reds):
+- posed_problem: `HELD_OUT_V`, `platform_key()`, `held_out_digest`, `compare_held_out`, `retention_digest`,
+  `PosedActor.held_output`.
+- Validator door: the solve row accepts {parts, probe} or {parts, probe, digest_v, held_out_key}, with
+  parts[p] carrying held_out under the door. part_reads rows accept 3 or 4 fields.
+- brain: `held_output_record`. `_g9_composite_solved` adds the door fields on a shared actor. The part_reads 4th
+  field (held_out digest prefix) is added for a shared part.
+- growth_loop: `CanonicalGrowthAdapter.held_digest` -> `retention_digest`.
+- interaction_learning: the `_g9_capture` seam in `_argmax_label` (a list copy of the drives, only while a
+  held_out read sets it).
+
+Disclosure: three reds were fixed for test plumbing after the build, with no assertion loosened.
+- The part_reads red used malformed turns; it now uses `_episode()`.
+- `_private_brain` yields a tuple.
+- The solve-row red now reads the applied row from Q's factory, because the door adds composite_solved inside
+  `_g9_door` after the wrapper saw the value.
+
+Related tests: 620 pass. 1 fail, `test_grower.py::test_brain_five_arm_matches_t0` (STDLIB perception tier
+launch fault). It fails identically on the pre-build tree, so it is pre-existing.
+
+`composite_held_digest` (no src caller) is left as is. Its use in a retention check on a port is refused by
+this record: use `retention_digest` or `held_output_record`.
