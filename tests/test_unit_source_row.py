@@ -384,7 +384,6 @@ def test_r_driver_diff_only_draw_may_change():
 
 
 # ---- 19. R-P0-INPUT (Step 0 tool) ----------------------------------------------------------------
-@UNBUILT_STEP0
 def test_r_p0_input_rows_equal_unit_drive():
     """13.8: P0-1's LP rows (per text and step, the PSP from each line) times any w equal the unit's
     own `grown_code._drive` on `ip.ranks(text)`, exactly, for every support and negative text."""
@@ -421,7 +420,6 @@ def test_r_sham_same_caps_negatives_draws_seeds():
 
 
 # ---- W_IN (build record line 5): fixed here, before any Step 0 read ------------------------------
-@UNBUILT_STEP0
 def test_w_in_fixed_before_step0():
     import unit_source_step0 as s0
 
