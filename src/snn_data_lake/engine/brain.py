@@ -6574,7 +6574,10 @@ class Brain:
         another actor set): every slice actor is REFUSED BY NAME (G9_TRIAL_REPLAY_MISMATCH),
         carriers as replayed, the close counted as held back, so it stays refused (re-solve owes
         it). Never a silent accept, never a boot stop. A problem refused at this boot already had
-        its bracket ops skipped and counted; nothing more is read for it."""
+        its bracket ops skipped and counted; nothing more is read for it. Since A+B 11:12Z no trial
+        opens while any actor is refused, so a partial-slice bracket is legacy only. Boot cost:
+        O(closed brackets after the checkpoint x slice size), one slice digest per close, bounded by
+        the checkpoint cadence."""
         masked, ids = self._g9_replay_open.pop(value["bracket"])
         pid = value["problem_id"]
         if pid not in actors:
@@ -6589,7 +6592,8 @@ class Brain:
         reason = (
             f"G9_TRIAL_REPLAY_MISMATCH: event {event['event_id']} ({pid}'s closed trial bracket "
             f"{value['bracket']}): the slice {list(pids)} at this boot does not match the digest "
-            "its commit recorded"
+            "its commit recorded: a trial committed on a refusal boot (legacy, partial slice), or "
+            "another replay divergence"
         )
         for p in pids:
             self._g9_refused[p] = self._g9_refusal_entry(actors.pop(p).state_dict(), reason)
@@ -7826,6 +7830,14 @@ class Brain:
             _need(
                 problem_id in self._g9_actors and problem_id not in self._g9_refused,
                 "G9_NO_TRIAL: a trial opens on a bound, unrefused problem",
+            )
+            # A+B 11:12Z (A's rule, as the join's for binds): on a shared population the slice is
+            # every LIVE shared actor, so a refused one would leave it partial and its digest would
+            # mismatch once that actor is restored; no trial opens while any actor is refused
+            _need(
+                self._g9_population is None or not self._g9_refused,
+                "G9_TRIAL_REFUSED_ACTOR: a trial waits while a posed actor is refused "
+                f"({', '.join(sorted(self._g9_refused))}); its slice would be partial",
             )
             pids = self._g9_slice_pids(problem_id)
             _need(
