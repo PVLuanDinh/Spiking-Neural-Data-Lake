@@ -194,7 +194,9 @@ def test_reach_boundary_one_ulp_inside_is_skipped_soundly_one_ulp_outside_is_rea
     reach(ii.xor), computed with `_reach_loud`'s expression. INSIDE: threshold = nextafter(M, +inf),
     one ulp above the peak, so the unit cannot cross: ii.xor is skipped, and the skip is SOUND (the
     full step-3 audit: held items and held_out.v1 byte-identical live vs staged). OUTSIDE: threshold
-    = M, so the peak meets it (`>=`): ii.xor is read."""
+    = M, so the peak meets it: ii.xor is read, because a unit's crossing rule is `>=`
+    (`grown_code.latency`: drive >= threshold), the same comparison the silence bound uses
+    (`PosedActor.may_fire_on_taught` and `_reach_loud`: drive + bound >= threshold); B 11:32Z."""
     import dataclasses
     import math
 

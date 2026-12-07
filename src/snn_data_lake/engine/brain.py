@@ -9329,7 +9329,7 @@ REACH_KNOWN_KEYS = frozenset(
 #: R-PIN: sha256 over the sources of every function on the held-read path (r1 sec 9.1 rows 1-11).
 #: Any change keeps the filter off until R-B and R-C are re-run at 256 and 2,048 lines and this pin
 #: is updated in the same commit as their results.
-REACH_PATH_PIN = "b3993c93f5723d811ac25b8e870a49f3b9403e8432e3aeaa1f3d0e976db4cbff"
+REACH_PATH_PIN = "4275408b3c75ac0f6867217a927e3a349c0cfdcb3aa4803a5c00dc04a488c424"
 
 
 def _reach_path():

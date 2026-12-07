@@ -266,6 +266,13 @@ reds. It belongs with the envelope tree, before the first run past 10^3 solved a
   - Threshold M, on the boundary: ii.xor is read.
   - Mutation check: `>=` changed to `>` in `_reach_loud` makes the red fail (the boundary unit is then
     skipped). This replaces the disclosed approximation for the edge.
+  - B 11:32Z: the docstring cites why "exactly at" is read: the crossing rule is `>=`
+    (`grown_code.latency`), the same comparison as the silence bound (`may_fire_on_taught`,
+    `_reach_loud`).
+- Merge of PR 23 head ba6017b4 (d32d490d) changed one pinned function, `PosedActor._effect_read_teach`
+  (its teach gate now reads `READER_TEACH_GATED`, the base's posed-reader rule; the read half is
+  unchanged). As the pin rule requires: R-B (64 draws at both 256 and 2,048) and R-C were re-run on the
+  merged code and pass, then REACH_PATH_PIN moved b3993c93... -> 4275408b... in the same commit.
 - (4) B: the h5py failure is on BATTERY-OWED-PR23.md with its cause.
 - The first enabling run states that it enables the filter and reports `reach_filter_report()` (canary
   count included). Enabling it live is Luan's call.
