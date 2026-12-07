@@ -248,5 +248,6 @@ certificate route, before the pick is re-run unchanged.
 - SCALE LINE (dev seed 0, i.S1C0, RSTDP_D check-3 bind, a probe unit that fires on all items, kind
   CAPACITY_IN_BAND; `tests/unit_source_column_time.py`, `unit-source-column-time/i.S1C0-probe.json`): 14.3 s per
   candidate at 256 lines (one base exact read + 256 key rebuilds), 140 of 256 d_l nonzero, column = 8 lines.
-  At the 4|S| cap this is about one minute per checkpoint per arm on this fixture: it does not bind here. It
-  grows with lines x key cost, so at 2,048 lines it is about 2 minutes per candidate (not measured).
+  Worst case per checkpoint per arm is 4|S| draws x 14.3 s (|S| = 4 gives about 4 minutes; a GROWTH or SHAM
+  run of 16 checkpoints is then at most about an hour). It binds on wall time only, not on correctness. It grows
+  with lines x key cost; 2,048 lines is not measured (expected about 8x per candidate).
