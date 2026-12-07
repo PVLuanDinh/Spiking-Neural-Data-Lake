@@ -10,7 +10,8 @@ the campaign stops. A container kill is a driver restart, never an R2 restart ev
 are the instrument's own os._exit kills).
 
   PYTHONPATH=src python r2_resumable_campaign.py OUT --seeds S,... [--base-src B] [--job r2|base]
-  PYTHONPATH=src python r2_resumable_campaign.py OUT --read --seeds ... [--base-src BASE/src]
+  PYTHONPATH=src python r2_resumable_campaign.py OUT --read --seeds ... --label L [--base-src B]
+  (L names the reading and platform, e.g. 'counted P1, cloud platform'; --read refuses without it)
 """
 
 import json
@@ -103,6 +104,9 @@ def main(argv):
         rh._check_base(base_src)
     rows = load(rows_path)
     if "--read" in argv:  # only when every job of every seed has a row (condition 5)
+        label = opt("--label")  # which reading and which platform; never a hard-coded default
+        if not label:
+            raise SystemExit("not read: --label is required (e.g. 'counted P1, cloud platform')")
         need = [(s, h) for s in seeds for h in (["r2", "base"] if base_src else ["r2"])]
         missing = [k for k in need if k not in rows]
         if missing:
@@ -114,9 +118,9 @@ def main(argv):
         (out / "per_seed.json").write_text(
             json.dumps(per, indent=1, sort_keys=True), encoding="utf-8"
         )
-        v = dict(rh.verdict(per, seeds), reading="dev, cloud platform", stamp=stamp())
+        v = dict(rh.verdict(per, seeds), reading=label, stamp=stamp())
         (out / "verdict.json").write_text(json.dumps(v, indent=2), encoding="utf-8")
-        print(f"R2 dev campaign (cloud platform): {v['verdict']}")
+        print(f"R2 campaign ({label}): {v['verdict']}")
         return
     scratch = out / "scratch"
     scratch.mkdir(exist_ok=True)
