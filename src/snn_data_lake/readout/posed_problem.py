@@ -783,7 +783,7 @@ def posed_source(value):
             type(f) is dict
             and set(f)
             - {"engine_binding", "out_band", "composite", "trace", "credit"}
-            - {"answer", "m_out", "out_rule", "out_w_max"}
+            - {"answer", "m_out", "out_rule", "out_w_max", "reader_teach"}
             == {
                 "problem_id",
                 "labels",
@@ -832,6 +832,10 @@ def posed_source(value):
                 and f["out_w_max"] > 0.0
             ),
             "out_v1: out_rule (1a, 1b, plain) and a finite out_w_max > 0 with it",
+        )
+        need(
+            "reader_teach" not in f or (f["reader_teach"] == READER_TEACH and "composite" in f),
+            "reader_teach: label_1a on a composite factory only (feed-path step r1)",
         )
         need(
             f.get("trace", TRACE_PER_EVENT) == TRACE_PER_EVENT,
@@ -1178,6 +1182,8 @@ def out_role(out, m_out):
 
 #: the out deposit's arms (path piece 2, A+B 23:03Z): S1's two arms and the neither-arm baseline
 OUT_RULES = ("1a", "1b", "plain")
+#: feed-path step r1 (A+B 2026-12-07 03:54Z): a composite Q reader's label teaching gated by out_arm_d 1a
+READER_TEACH = "label_1a"
 
 
 def out_arm_d(arm, *, li, d, target, answer, stats):
@@ -1928,6 +1934,22 @@ class PosedActor:
             "band": label_band(self.reader.learner),
         }
 
+    def _reader_label_1a(self, value, event_id, features, answer, label):
+        """Feed-path step r1 (A+B 03:54Z, O3): this composite Q reader's own label teaching, gated by
+        the ONE helper `out_arm_d` (arm 1a): a right pre-teach answer deposits nothing; a wrong one
+        runs the learner's existing label step (+1 on the taught neuron, -1 on the wrong answer). No
+        reward path, no other reader touched."""
+        learner = self.reader.learner
+        tgt, pred = learner.responses.index(label), learner.responses.index(answer)
+        if out_arm_d("1a", li=tgt, d=1.0, target=tgt, answer=pred, stats={}) == 0.0:
+            return
+        old_mask = learner._g9_neuron_mask
+        learner._g9_neuron_mask = list(value["neuron_mask"])
+        try:
+            learner.interact(features, label, _key=value["turns"][-1][0], _event_id=event_id)
+        finally:
+            learner._g9_neuron_mask = old_mask
+
     def _out_deposit(self, answer, label, ranks, tau, afferents):
         """Path piece 2 (A+B 23:03Z Q1 (i)): an OUT-ONLY target deposit on the taught label with
         label-feedback d (+1 on it; -1 on the answer when wrong), each through S1's arm, by the one
@@ -2060,7 +2082,9 @@ class PosedActor:
                 if self.reader.arm == "RSTDP_BRAIN_SHUF"
                 else value["turns"][-1][2]
             )
-            if self.reader.arm != "RSTDP_NOTUNE":
+            if self.factory.get("reader_teach") == READER_TEACH:  # feed-path step r1
+                self._reader_label_1a(value, event_id, features, answer, label)
+            elif self.reader.arm != "RSTDP_NOTUNE":
                 if self.reader.producer is not None:
                     reward = float(
                         self.reader.producer.factor(
@@ -2083,11 +2107,12 @@ class PosedActor:
                     )
                 finally:
                     learner._g9_neuron_mask = old_mask
-                if self.factory.get("answer") == COMPOSITE_ANSWER:
-                    credit = self._unit_credit(
-                        value, ranks, tau, afferents
-                    )  # roles before the deposit
-                    self._out_deposit(answer, label, ranks, tau, afferents)
+            if (
+                self.factory.get("reader_teach") == READER_TEACH
+                or self.reader.arm != "RSTDP_NOTUNE"
+            ) and self.factory.get("answer") == COMPOSITE_ANSWER:
+                credit = self._unit_credit(value, ranks, tau, afferents)  # roles before the deposit
+                self._out_deposit(answer, label, ranks, tau, afferents)
             self.teaches += 1
         else:
             self.reads += 1

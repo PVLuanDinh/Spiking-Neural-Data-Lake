@@ -140,3 +140,19 @@ tests/test_g10_feed_path.py:
   cd1664b2 sources; the S1 golden table still matches.
 - R-FEED-EXISTING: static: `_turn_features` is the only place the feed enters Q's features (no new term).
 - R-READER-REPLAY: a fresh process booted from the journal holds Q's reader weights byte-equal after marked teaches.
+
+## 10. Build record (2026-12-07, G3)
+
+- Code (posed_problem.py): READER_TEACH = "label_1a"; factory key `reader_teach` (composite only, value
+  label_1a; door "factory fields" refuses it on cd1664b2); `PosedActor._reader_label_1a` = the gate
+  (`out_arm_d("1a", li=target, d=+1, target, answer)` == 0 -> nothing) then the learner's existing
+  `interact(features, label)` under the event's neuron mask. On a marked teach the producer is not called and
+  `reward` stays 0.0 (Q's port rows are all composite keyed rows, credited by row (b), which does not read reward).
+  The out_v1 deposit still runs for a marked out_v1 actor (not used in the feed-path run).
+- Reds: tests/test_g10_feed_path.py 13 pass (9.1 intents, own commit 5e5d6600). Put-back: with the gate removed,
+  R-READER-1A and R-READER-GATE-GOLDEN fail.
+- Dated amendments of two 9.1 intents (written before the reds ran green, disclosed): R-READER-OPT-IN shows
+  byte-identity by the unmarked path never reaching the gate (a planted raise) and taking the reward path, plus the
+  unchanged posed suites, instead of loading the cd1664b2 build; R-READER-1A compares the learner's weights only
+  (row (b) moves the port rows in the same teach); R-READER-REPLAY compares the full state mark.
+- Regression: 839 related pass; 3 routed failures as before.
