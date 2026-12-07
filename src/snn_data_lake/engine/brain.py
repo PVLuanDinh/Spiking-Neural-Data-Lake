@@ -6632,7 +6632,8 @@ class Brain:
         """The multi-problem port's read (step 2d-i condition 2): actors, every refused actor by
         name with its reason (its units stay in the population, frozen per frozen_by; its problem
         cannot teach until restored), the population size, freeze rows, the mid-episode binds and
-        this session's refused joins. Pure."""
+        this session's refused joins, and every label_margin_v1 actor unsolved at its teach cap
+        with its count. Read after a reopen it is the boot report. Pure."""
         with self._r2_lock:
             pop = self._g9_population
             return {
@@ -6646,6 +6647,14 @@ class Brain:
                 "units": None if pop is None else len(pop.units),
                 "frozen_by": {} if pop is None else copy.deepcopy(pop.frozen_by),
                 "mid_episode_binds": [] if pop is None else copy.deepcopy(pop.mid_episode_binds),
+                # item 3 owed line 2: the hand-off to growth, never a silent stall
+                "unsolved_at_teach_cap": {
+                    pid: {"teaches": a.teaches, "teach_cap": a.factory["teach_cap"]}
+                    for pid, a in sorted(self._g9_actors.items())
+                    if "teach_cap" in a.factory
+                    and a.reader.solved is None
+                    and a.teaches >= a.factory["teach_cap"]
+                },
                 **copy.deepcopy(self._g9_port_counts),
             }
 
@@ -7044,9 +7053,16 @@ class Brain:
             and value["factory"].get("reader_teach") == posed_problem.READER_TEACH_RULE
         ):
             # POSED-READER RULE dormant landing (A+B 11:01Z item 3, A's stricter form): no live posed
-            # caller until the posed-reader band lands (G3 row); first live use is Luan's
+            # caller until the posed-reader band lands (G3 row); first live use is Luan's. The cap's
+            # source is judged first (item 3 owed line 1), so it already holds for the first live bind
+            live_home = self._g9_on_live_home()
             _need(
-                not self._g9_on_live_home(),
+                not live_home or value["factory"].get("teach_cap") == posed_problem.TEACH_CAP_V1,
+                f"TEACH_CAP_SOURCE: a live-home bind carries teach_cap TEACH_CAP_V1 "
+                f"{posed_problem.TEACH_CAP_V1} (the registered source)",
+            )
+            _need(
+                not live_home,
                 "READER_RULE_DORMANT: label_margin_v1 has no live caller until the posed-reader band "
                 "lands (unclipped reader)",
             )

@@ -876,8 +876,13 @@ def posed_source(value):
         # teach cap (teach events); an unsolved reader at its cap is refused at the door
         need(
             ("teach_cap" in f) == (f.get("reader_teach") == READER_TEACH_RULE)
-            and ("teach_cap" not in f or type(f["teach_cap"]) is int and f["teach_cap"] > 0),
-            "teach_cap: a positive int, exactly with reader_teach label_margin_v1",
+            and (
+                "teach_cap" not in f
+                or type(f["teach_cap"]) is int
+                and 0 < f["teach_cap"] <= TEACH_CAP_CEILING
+            ),
+            f"teach_cap: a positive int at most TEACH_CAP_CEILING {TEACH_CAP_CEILING}, exactly with "
+            "reader_teach label_margin_v1",
         )
         need(
             f.get("trace", TRACE_PER_EVENT) == TRACE_PER_EVENT,
@@ -1280,6 +1285,12 @@ READER_TEACH_MARGIN = "label_1a_margin"
 READER_TEACH_RULE = "label_margin_v1"
 #: the label_1a-family markers (one gate, `_reader_label_1a`); the reward path never runs under them
 READER_TEACH_GATED = (READER_TEACH, READER_TEACH_MARGIN, READER_TEACH_RULE)
+#: teach_cap's registered source (A+B 2026-12-07 11:05Z, item 3 owed line 1): 400 teach EPOCHS' worth
+#: is the L1 cap of amendment A1 (c1040d31, stated before data); a live bind carries exactly this
+TEACH_CAP_V1 = 400
+#: the ceiling every label_margin_v1 bind's teach_cap sits under (= the L1 cap, amendment A1); raised
+#: only by a dated amendment after the posed-reader band lands
+TEACH_CAP_CEILING = TEACH_CAP_V1
 
 
 def reader_d1(learner):
