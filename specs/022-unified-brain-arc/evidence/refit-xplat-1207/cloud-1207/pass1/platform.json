@@ -5,7 +5,9 @@
  "mode": "pass1",
  "threads": 4,
  "dump": null,
- "tracer": "07e82ede9aa8a9cc",
+ "cr_exp": null,
+ "no_assets": true,
+ "tracer": "ab7f13a75ef0c6a0",
  "machine": "x86_64",
  "system": "Linux-6.18.44-fc-v1300-x86_64-with-glibc2.39",
  "processor": "x86_64",
@@ -45,6 +47,38 @@
   "OMP_NUM_THREADS": "4",
   "OPENBLAS_NUM_THREADS": "4",
   "MKL_NUM_THREADS": "4",
-  "NUMEXPR_NUM_THREADS": "4"
+  "NUMEXPR_NUM_THREADS": "4",
+  "SNN_EPROP_CKPT": "",
+  "SNN_PERCEPTION_PACK": "",
+  "SNN_EPROP_AUDIO_CKPT": "",
+  "SNN_SHD_PACK": "",
+  "SNN_PC_CKPT": ""
+ },
+ "assets": {
+  "SNN_EPROP_CKPT": {
+   "env": "",
+   "path": "",
+   "sha": null
+  },
+  "SNN_PERCEPTION_PACK": {
+   "env": "",
+   "path": "",
+   "sha": null
+  },
+  "SNN_EPROP_AUDIO_CKPT": {
+   "env": "",
+   "path": "",
+   "sha": null
+  },
+  "SNN_SHD_PACK": {
+   "env": "",
+   "path": "",
+   "sha": null
+  },
+  "SNN_PC_CKPT": {
+   "env": "",
+   "path": "",
+   "sha": null
+  }
  }
 }

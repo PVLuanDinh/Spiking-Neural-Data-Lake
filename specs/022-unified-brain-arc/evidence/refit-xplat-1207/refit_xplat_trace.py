@@ -507,7 +507,19 @@ def compare_role(a_dir, b_dir, role):
     return r
 
 
+def _asset_shas(d):
+    p = Path(d) / "platform.json"
+    key = json.loads(p.read_text()) if p.exists() else {}
+    a = key.get("assets")
+    return None if a is None else {k: v.get("sha") for k, v in a.items()}
+
+
 def compare_dir(a_dir, b_dir):
+    """Refuses unless both dirs name their perception assets and the shas are equal (A+B C4: a
+    comparison across perception tiers compares two inputs, not one input on two platforms)."""
+    sa, sb = _asset_shas(a_dir), _asset_shas(b_dir)
+    if sa is None or sb is None or sa != sb:
+        raise SystemExit(f"REFUSED unequal or unnamed perception assets: {a_dir}={sa} {b_dir}={sb}")
     return {role: compare_role(a_dir, b_dir, role) for role, _ in ROLES}
 
 
