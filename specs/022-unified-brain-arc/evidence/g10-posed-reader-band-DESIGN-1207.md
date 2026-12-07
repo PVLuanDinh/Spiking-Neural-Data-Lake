@@ -275,3 +275,9 @@ C1 and RR, as before.
 - a missing boot line, or a missing report row.
 
 **One read.** The result goes to A+B. Nothing goes to Luan before their signed sentence.
+
+### 12.1 Seed claim (after the intents commit d2d287e9)
+
+Seeds **50198-50205** are CLAIMED for stage B of this row. Board check: SEEDS.md is not in the repo, because
+the board is on Luan's machine, so the coordinator enters the line. A repo scan on PR 23 found these seeds in
+no file before this claim. They are used once, read once, and SPENT after the run.
