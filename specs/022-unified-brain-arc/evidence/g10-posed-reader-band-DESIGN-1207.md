@@ -281,3 +281,29 @@ C1 and RR, as before.
 Seeds **50198-50205** are CLAIMED for stage B of this row. Board check: SEEDS.md is not in the repo, because
 the board is on Luan's machine, so the coordinator enters the line. A repo scan on PR 23 found these seeds in
 no file before this claim. They are used once, read once, and SPENT after the run.
+
+### 12.2 L2 wording pin (A+B 14:09Z, relayed; pre-data)
+
+The L2 reading (BOUNDED AT BAND, solved or not, saturation share) is judged at the frozen 200 epochs. Epochs
+201-400 are a cap and boundedness tail and never re-judge "solved". If L2 floors in the tail, that is reported
+as a tail finding. The epoch-400 figures, and the max |w| <= 4.0 fault check through epoch 400, are reported
+as part of the tail.
+
+### 12.3 Stage B driver and dev smoke (before any claimed seed)
+
+`tests/posed_reader_band_stageB.py` does what sec 12 items 1-5 and 12.2 describe, on stage A's wrapper and the
+merged run driver. Fixes made during the smoke:
+- the driver's originals are kept once per process, because a second import had wrapped the wrappers and made
+  the L2 tail recurse;
+- the module installs only on import by name.
+
+Disclosed: the inherited L1 row field names `rr1_held_record_400_eq_440` and `steps_401_440` now cover the
+judged 360 and held 400 epochs. The names are kept unchanged, since the driver is reused and not edited.
+
+Dev smoke, seed 0 (spent, not a result), full horizons:
+- L1 RSTDP_D: "SOLVED-HELD by 360", first floor at epoch 226. Freeze tail: G9_SOLVED_FROZEN by name, teaches
+  stay at 1,600, held_out byte-identical, held_out_check "held".
+- L2 RSTDP_D: NOT SOLVED, BOUNDED AT BAND; max |w| 4.0 at 200 and through 400. Saturated share 0.0017 at 200
+  and 0.0039 at 400. Exactly one POSED_TEACH_CAP at 1,600. The unsolved_at_teach_cap row is present. After a
+  fresh-process reopen: fault None, the boot line is present, and the report row is the same.
+- C1 twin: CONSTANT 2/4. L3 S-high and S-low: PATH SHOWN-HELD. RR2 plain: held. RR3: held.
