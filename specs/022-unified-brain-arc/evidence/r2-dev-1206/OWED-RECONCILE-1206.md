@@ -203,3 +203,19 @@ Counted-seed order (A and B combined, stricter form):
    the read, every rerun listed.
 3. Counted runs on the owner's machine, and any statement about the live brain, need a full machine dev run first
    (queues behind the heavy-run lock; does not hold the cloud result).
+
+Wording ruling (A+B, 2026-12-07 11:47Z, after the seed 15000 byte-diff, machine-15000-diff/BYTE-DIFF-1207.md):
+- R2-c7 reads "equality on the same platform" wherever this record or its results say R2-c7 or exact equality. Cloud K1g
+  bytes are cloud evidence; the owner's machine has its own bytes, each exact within its platform.
+- A live-restart claim leans either on blocks run on the owner's machine, or on "15000 check: criteria
+  platform-invariant on 1 seed", stated as exactly that.
+- Counted blocks run on the pinned tree a92ccd42 unchanged; the driver's --read label is hard-coded ("dev, cloud
+  platform") and each row's platform key is the authority; each block's record names its platform. The label fix lands
+  after P3 or with the next pinned driver.
+- Owed (B), routed by the coordinator to the shared-pool growth thread: the grower refit diverges discretely across
+  platforms, so a lake replayed on another machine diverges after its first refit; find the first differing value inside
+  the refit, then pin that kernel or state replay as same-platform only. Until then every replay or restore claim here
+  says "same platform".
+- P1 launch disclosure: a first P1 launch at 11:47Z ran about one minute from a working checkout (python -I ignored
+  PYTHONPATH; same instrument blob, but brain.py held uncommitted edits; stamp ff89c35d) and was voided before any row;
+  its logs are kept out of the read. P1 relaunched 11:49Z from a clean a92ccd42 worktree (python -P).

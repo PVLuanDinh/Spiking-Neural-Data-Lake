@@ -43,3 +43,36 @@ any lake where nothing was recruited since the last flush (byte-equal).
 
 Live consequence (owner's call at the live-restart ask): J writes a new row kind on the real lake; R changes what a
 restart of the real brain holds when a past kill lost prototypes (it adds them back).
+
+## r1 (2026-12-07, A confirmed r0 for build, B confirmed for r1 with changes; union folded)
+
+Shape accepted: R for the arm learner, J for the vision and audio learners only.
+
+R as built (`Brain._r2_rebuild_prototypes`): the arm sub-record of `growing_learners.json` now carries `r2_cursor`
+= [session, seq, pseq] of the last `percept` row appended before that flush (inside the arm sub-record, so an older
+build's loader ignores it and its next flush drops it; a record without it is named "record absent: rows not rebuilt").
+At boot, after the record is adopted, R re-observes ONLY the percept rows after that cursor, onto the flushed state, in
+lake order, on a copy. Exact means: every row's pseq continues the chain (same session +1, a new session starts at 1),
+every replayed id equals the row's category, every count equals the row's n_protos, and a restored grown model's output
+width (m = max category + 1) is not beyond the rebuilt count; a mismatch refuses that store BY NAME, never re-numbers, and
+the boot goes on with the flushed state. Writes nothing: no journal row, no growth, and the D2 durability counts
+(proto_boot / proto_flushed) stay the record's, so the grower's stale-prototype proof is unchanged. Cost O(rows since the
+last flush), named with its time on `state()["r2_proto_rebuild"]` (the boot line). Known residual: an arm observation that
+reaches no sink attempt (no grower, or the grower refuses before its sink: width/negative category) leaves no row and no
+pseq gap; a recruit there shows as an id mismatch (refused), a refinement there is invisible.
+
+J as built (`proto_recruit` kind; `Brain._journal_recruit`): write-ahead, appended under the R2 lock BEFORE the prototype
+enters the learner; a row that does not land refuses that recruit (counted `proto_recruit_refused`, learner untouched); a
+failed append latches like every learner writer. Slots: store (vis|aud), unit, n_protos, x (base64 float64), provenance.
+Scale: one row per recruit, 8 bytes per input dimension per recruit plus about 200 bytes of slots (a 1,156-wide frame is
+about 9.4 KB per recruit); recruitment is rare by vigilance. Vision/audio sub-records carry `r2_cursor` = [session, seq]
+of their last row; restore re-adds rows after it only when unit == current count and n_protos == unit + 1, else refuses
+that store by name. A new row kind: its first live write is the owner's yes (named in the live-restart ask). Older builds
+refuse it rather than skip it: their strict reader marks a r2.v1 row of an unknown kind critical (git-show red).
+
+Affect SOM and lifelong learner (not journaled), named on the boot line with a count where one exists: "affect: recruits
+since last flush lost (not journaled): N wake ticks" (N = arm rows after the cursor) and "lifelong: night learning before
+its flush, count not recorded". Owner R2/T103; reason: the SOM learns every wake tick and is not recruit-keyed; the
+lifelong learner learns only at night inside the persist block.
+
+Replay and restore claims here are same-platform claims (A+B, 2026-12-07 byte-diff ruling).
