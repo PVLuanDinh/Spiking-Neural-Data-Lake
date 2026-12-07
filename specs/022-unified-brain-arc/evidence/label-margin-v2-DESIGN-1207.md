@@ -99,3 +99,34 @@ t counter grows by one per gated step, with no growth in memory beyond one int p
 - Q3: Confirm the pin reading in sec 3.
 - Q4: G1's horizon is 51-400 from the staged epoch 50, with the registered cap counted from the bind. Is that
   OK, or should it be 400 fresh epochs from the stage?
+
+## 9. r1 (A and B confirmed r0 for dev gates, 17:20Z, relayed; folds, pre-data)
+
+- **Minimality (B).** G1 reads three variants, report-only, in this order:
+  (a) DECAY ONLY: v1's steps scaled by s_t (thin: +s_t on the target; wrong: +s_t target, -s_t answer);
+  (b) RUNNER-UP ONLY: the two-sided step of sec 2, with a fixed step s = 1;
+  (c) BOTH: sec 2 as written.
+  v2 is the first variant that passes G1, then G2, then G3, in that order. If none passes, report and stop.
+  Disclosed: dev-informed.
+- **t0 (A).** t0 = 256 is labelled dev-informed. Report-only sensitivity runs G1 at t0 = 64 and t0 = 1,024 for
+  the picked variant, if it decays. If G1's verdict flips, the reading says "t0-dependent", and t0 is NOT
+  re-chosen.
+- **Q1.** t counts gated steps, per reader (per problem). Red: a restart mid-teach restores t exactly, and the
+  next step's size is byte-equal to the no-restart run.
+- **Q2.** v2 does exactly what v1 does on `_remember`. v1 calls `learner.interact(features, label, _key,
+  _event_id)` only when the gate fires, and interact calls `_remember(stimulus, feedback, key, event_id)` once
+  (interaction_learning.py `interact`, `if _record: self._remember(...)`). So v2 calls `_remember` once per
+  gated step with the same arguments. The centred candidate skipped this, which was a deviation. Red: v1 and v2
+  write byte-identical remembered rows on the same inputs.
+- **Q3.** The pin list is PR 59's `_reach_path()` at d1e38be6. It holds 20 functions: grown_code `_psp`,
+  `_drive`, `latency`, `segment_psp` and `GrownReturnPort.context`; posed_problem `PosedActor._turn_features`,
+  `read_held`, `held_output`, `_effect`, `_effect_read_teach`, `grown_drives` and `OwnedPartDReader.lines`;
+  g5_readout_cells `pool_features`; recurrent_pool `KernelLsmPool.percept_fed`; interaction_learning
+  `SpikingInteractionLearner.encode`, `_drive` and `respond`; and Brain `_g9_held`, `held_output_record` and
+  `_g9_composite_probe`. `_reader_label_1a` is not on the list. Red (once PR 59 is merged into PR 23):
+  reach_path_digest() == REACH_PATH_PIN on the v2 build, and enable_reach_filter accepts.
+- **Q4.** G1 runs on the staged state over epochs 51-400 (the real budget). Also report-only: a FRESH reader
+  with both units present, taught over epochs 0-400.
+- **Order.** The variants run as dev patches first: G1 for (a), (b), (c), then G2 and G3 for the first variant
+  that passes G1. The picked variant is then built under the v2 marker, with the reds in their own commit
+  first. G1-G3 are re-run on the build to confirm byte-equality with the dev patch.
