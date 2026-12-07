@@ -126,10 +126,10 @@ def test_r1_the_cold_pass_teach_key_is_byte_equal_to_the_held_read_key_for_every
         warm_differs = 0
         for ep, rows in zip(items, taught, strict=True):
             passes = [r["pass"] for r in rows]
-            assert passes == ["cold", "warm"], passes
+            assert passes == ["warm", "cold"], passes  # fix (a): warm first
             held = _held_code(brain._g9_actors[pid], ep)
-            assert rows[0]["code"] == held  # byte-equal (tuples of ints)
-            warm_differs += rows[1]["code"] != rows[0]["code"]
+            assert rows[1]["code"] == held  # byte-equal (tuples of ints)
+            warm_differs += rows[0]["code"] != rows[1]["code"]
         assert warm_differs >= 1, "teeth inside the run: the warm pass must see the carry"
 
 
@@ -183,10 +183,10 @@ def test_r2_composite_cold_pass_teach_key_equals_the_held_read_with_cold_part_an
         finally:
             _uncapture(brain._g9_actors[Q])
         q = brain._g9_actors[Q]
-        assert [r["pass"] for r in rows] == ["cold", "warm"]
+        assert [r["pass"] for r in rows] == ["warm", "cold"]  # fix (a): warm first
         held = _held_code(q, _episode(), parts=["GOAL", "GOAL"])
-        assert rows[0]["code"] == held
-        assert rows[1]["afferents"] != rows[0]["afferents"], (
+        assert rows[1]["code"] == held
+        assert rows[0]["afferents"] != rows[1]["afferents"], (
             "the planted carry must reach the warm pass"
         )
 
@@ -303,50 +303,134 @@ def test_r6_keyed_rows_learn_in_the_cold_pass_only_and_other_rows_are_unchanged(
         finally:
             type(q.port).apply = real
         q = brain._g9_actors[Q]
-        assert len(calls) == 2  # cold, then warm
-        assert calls[0]["pending"] == []  # the cold pass sees no carried arrival
+        assert len(calls) == 2  # warm, then cold (fix (a))
+        assert calls[0]["pending"] != []  # the warm pass sees the planted carry
+        assert calls[1]["pending"] == []  # the cold pass sees no carried arrival
         after = list(q.port.weights)
         for k, (w0, w1) in enumerate(zip(before, after, strict=True)):
             if k not in keyed:
                 assert w0 == w1, f"row {k} (not delivered) moved"
 
 
-# ---- R7: the episode advances exactly as the warm pass alone would ----
+# ---- R7: the episode advances exactly as the warm pass alone would (fix (a): warm first) ----
+def _teach_value(a, ep, pid="ii.xor"):
+    return {
+        "op": "teach",
+        "teach_v": 2,
+        "problem_id": pid,
+        "turns": [[t.text, t.role, t.label] for t in ep],
+        "shifted_label": None,
+        **_masks(a),
+    }
+
+
+def _learned(a):
+    return (
+        json.dumps(a.reader.learner.state_dict(), sort_keys=True, default=repr),
+        None if a.port is None else list(a.port.weights),
+        json.dumps([list(u.out) for u in a.units]),
+        json.dumps(getattr(a, "out_stats", None), sort_keys=True, default=repr),
+    )
+
+
 def test_r7_the_episode_half_and_clock_after_a_cold_teach_equal_the_warm_pass_alone():
     with _private_brain() as (brain, _):
         _, a = _bind_cold(brain, n=3, feed=0.5)
         items = _items("ii.xor")
         _warm(brain, "ii.xor", items)
         a = brain._g9_actors["ii.xor"]
-        ep = items[0]
-        value = {
-            "op": "teach",
-            "teach_v": 2,
-            "problem_id": "ii.xor",
-            "turns": [[t.text, t.role, t.label] for t in ep],
-            "shifted_label": None,
-            **_masks(a),
-        }
+        value = _teach_value(a, items[0])
         snap = a.snapshot()
+        teaches = a.teaches
         a.effect(value, event_id="r7 cold teach")
         got = (json.dumps(a.port.episode_state(), sort_keys=True), a.clock, a.last_event_id)
-        learned = (
-            json.dumps(a.reader.learner._snapshot(), sort_keys=True, default=repr),
-            list(a.port.weights),
-        )
-        teaches = a.teaches
+        assert a.teaches == teaches + 1
         a.rollback(snap)
-        a._cold_pass_only(value, event_id="r7 cold teach")  # the cold pass alone
-        assert (
-            json.dumps(a.reader.learner._snapshot(), sort_keys=True, default=repr),
-            list(a.port.weights),
-        ) == learned
-        a._warm_pass_only(value, event_id="r7 cold teach")
+        a._warm_pass_only(value, event_id="r7 cold teach")  # the warm pass alone
         after = (json.dumps(a.port.episode_state(), sort_keys=True), a.clock, a.last_event_id)
-        passes_teaches = a.teaches
         a.rollback(snap)  # off-journal events: the actor ends where its journal is
         assert after == got
-        assert passes_teaches == teaches
+
+
+# ---- R13 (B MEDIUM, fix (a)): the recorded answer is the PRE-teach warm read ----
+def test_r13_the_answer_a_cold_teach_returns_and_records_is_the_pre_teach_warm_read():
+    with _private_brain() as (brain, _):
+        _, a = _bind_cold(brain, n=3, feed=0.5)
+        items = _items("ii.xor")
+        _warm(brain, "ii.xor", items)
+        for ep in items:
+            a = brain._g9_actors["ii.xor"]
+            snap = a.snapshot()
+            plain = dict(_teach_value(a, ep))
+            plain.pop("teach_v")
+            a._teach_pass = "warm"  # today's warm event, learning off: the pre-teach warm answer
+            try:
+                expected = a._effect({**plain, "teach_v": 2}, event_id="r13 pre-teach read")
+            finally:
+                del a._teach_pass
+            a.rollback(snap)
+            answer = brain.learn_part_d_episode("ii.xor", ep, **_masks(a))
+            assert answer == expected
+            recorded = brain._g9_answers[brain._g9_actors["ii.xor"].last_event_id]
+            assert recorded[-1] == answer
+
+
+# ---- R14 (B, owed before signing): the warm pass alone leaves the learned half byte-equal ----
+@pytest.mark.parametrize("kind", ["plain", "composite"])
+def test_r14_the_warm_pass_alone_leaves_every_learned_term_byte_equal(kind, monkeypatch):
+    from snn_data_lake.readout.posed_problem import COMPOSITE_ANSWER
+
+    with _private_brain() as (brain, _):
+        if kind == "plain":
+            pid = "ii.xor"
+            _, a = _bind_cold(brain, n=3, feed=0.5)
+            _warm(brain, pid, _items(pid))
+            a = brain._g9_actors[pid]
+            value = _teach_value(a, _items(pid)[0])
+        else:
+            from test_g10_alpha_route import _read_episode
+            from test_g10_unit_answer_path import _goal_turns
+
+            pid = Q
+            _bind_cold(brain, problem_id=PARTS[0], first=0)
+            _bind_cold(brain, problem_id=PARTS[1], first=10)
+            f = _q_cold_factory(brain)
+            brain.bind_part_d_reader(
+                {**f, "answer": COMPOSITE_ANSWER, "m_out": 0.05, "out_rule": "1a"}
+            )
+            _goal_parts(brain)
+            seen = []
+            real = brain._g9_apply_source
+
+            def spy(v, **kw):
+                seen.append(v)
+                return real(v, **kw)
+
+            brain._g9_apply_source = spy
+            try:
+                brain.learn_part_d_episode(
+                    Q,
+                    _goal_turns(),
+                    part_turns=[_read_episode()] * 2,
+                    **_masks(brain._g9_actors[Q]),
+                )
+            finally:
+                del brain._g9_apply_source
+            a = brain._g9_actors[Q]
+            value = brain._g9_composite_fill(dict(seen[-1]), "live")
+        snap = a.snapshot()
+        before = _learned(a)
+        a._warm_pass_only(value, event_id="r14 warm alone")
+        assert _learned(a) == before
+        a.rollback(snap)
+        if kind == "composite":  # teeth need a wrong pre-teach answer (1a deposits nothing if right)
+            from test_g10_unit_answer_path import _answer
+
+            _answer(monkeypatch, a, lambda: "GREET")
+        a.effect(value, event_id="r14 whole event")  # teeth: the whole event does learn
+        moved = _learned(a) != before
+        a.rollback(snap)
+        assert moved
 
 
 # ---- R8: doors ----
@@ -521,7 +605,7 @@ def test_r11_static_the_cold_pass_clears_equal_the_read_v2_block_and_features_co
         == effect
         == ["self.port.pending.clear()", "self.port.pre.clear()", "self.port.post.clear()"]
     )
-    for name in ("_cold_teach", "_cold_pass_only", "_warm_pass_only"):
+    for name in ("_cold_teach", "_cold_pass_only", "_warm_pass_only"):  # fix (a) order kept
         src = inspect.getsource(getattr(posed_problem.PosedActor, name))
         assert "_turn_features" not in src and "encode(" not in src
 

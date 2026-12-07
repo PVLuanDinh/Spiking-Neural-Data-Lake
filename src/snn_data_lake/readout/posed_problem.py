@@ -2408,18 +2408,31 @@ class PosedActor:
         return self._effect(value, event_id=event_id)
 
     def _cold_teach(self, value, *, event_id):
-        self._cold_pass_only(value, event_id=event_id)
-        return self._warm_pass_only(value, event_id=event_id)
+        """Fix (a) (B, 19:50Z): the WARM pass first, so the answer this event returns and the Brain
+        records (alpha route: a later composite may name it) is the pre-teach warm read, as a warm
+        teach's packet is; then the COLD pass. The cold read does not depend on the actor clock: its
+        afferents are the delivered packets at their relative offsets (pending is cleared), and the
+        pool is reset per event; the clock only stamps the port's interval."""
+        before = (self.last_event_id, None if self.port is None else self.port.last_event_id)
+        answer = self._warm_pass_only(value, event_id=event_id)
+        self._cold_pass_only(value, event_id=event_id, before=before)
+        self.teaches -= 1  # one teach event, counted once
+        return answer
 
-    def _cold_pass_only(self, value, *, event_id):
-        """Pass 1: the event on the cold held read's context (the read_v 2 block's three clears),
+    def _cold_pass_only(self, value, *, event_id, before=None):
+        """Pass 2: the event on the cold held read's context (the read_v 2 block's three clears),
         so every learned term entering the held read learns on its cold features. The episode half
-        of the port and the actor clock are restored after; the learned half is kept."""
+        of the port and the actor clock are restored after; the learned half is kept. `before` = the
+        actor's and port's last event ids before this event (the warm pass already took its id)."""
         episode = None if self.port is None else self.port.episode_state()
         clock, last = self.clock, self.last_event_id
         self._teach_pass = "cold"
         try:
+            if before is not None:
+                self.last_event_id = before[0]
             if self.port is not None:
+                if before is not None:
+                    self.port.last_event_id = before[1]
                 self.port.pending.clear()
                 self.port.pre.clear()
                 self.port.post.clear()
@@ -2431,15 +2444,13 @@ class PosedActor:
             self.clock, self.last_event_id = clock, last
 
     def _warm_pass_only(self, value, *, event_id):
-        """Pass 2: today's warm event with the reader step, the out deposit and the keyed credit off,
-        so it only advances the episode (arrivals, traces, clock); counted once with pass 1."""
+        """Pass 1: today's warm event with the reader step, the out deposit and the keyed credit off,
+        so it only advances the episode (arrivals, traces, clock) and gives the pre-teach answer."""
         self._teach_pass = "warm"
         try:
-            answer = self._effect(value, event_id=event_id)
+            return self._effect(value, event_id=event_id)
         finally:
             del self._teach_pass
-        self.teaches -= 1
-        return answer
 
     def stale_trace_learner(self):
         """A port actor without the per_event marker whose return rows learn (eligibility row r1)."""

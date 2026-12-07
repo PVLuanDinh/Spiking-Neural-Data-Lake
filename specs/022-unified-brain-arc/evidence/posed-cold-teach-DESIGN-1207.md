@@ -244,3 +244,51 @@ Mutant: with the three clears removed from `_cold_pass_only`, five cases fail: r
 and r11. r2 does NOT fail under that mutant. On this fixture, one planted arrival does not move Q's code,
 so r2's byte-equality has no teeth of its own. The composite's cold context is covered by r5
 (the out deposit's afferents equal the held read's) and r6 (the cold pass sees no pending arrival).
+
+## 12. A+B GO for the sec 5 dev re-test (19:50Z, relayed), with conditions
+
+### 12.1 Bars, written before any re-test row is read (A)
+
+1. **dev seed 0's staged units, fresh reader.** The bar is **8/8 held items ahead by D1** (the floor), with
+   |w| inside the band and the teach count within the cap, by epoch 400. Reported per rule (v1, centred,
+   (c)): the held-read min lead and the share of items ahead by D1. Cosine is not used.
+2. **ii.twin (L1) and the L3 composite AND on spent dev seeds 50182-50189.** These are compared with Stage B's
+   signed numbers: L1 SOLVED-HELD by 360 on 16/16, and L3 16/16. Any drop is reported as a **cost of
+   cold teach**.
+3. **KEY_MISMATCH counts per problem**, beside the section 7 finding. This includes how many items'
+   `posed_keys` (neutered) and `read_held` codes differ, and why.
+4. **Decision rule.** If a rule reaches bar 1 on dev seed 0, it goes to its own intents on fresh seeds. If
+   none does, a NEW KIND of rule is justified, not another variant of these three.
+
+### 12.2 Fix (a) (B, MEDIUM; closed before the L3 AND arm reads)
+
+Before this fix, `_cold_teach` returned the warm pass's answer, and that answer was post-teach. Teach
+answers are recorded (`_g9_record_answer`) and can feed composites through the alpha route.
+- Now the **warm pass runs first**. The returned and recorded answer is the pre-teach warm read, as a
+  warm teach's packet is.
+- The cold pass then runs, with the actor's and port's last event ids set back to those before the event,
+  and the post-warm episode half and clock restored after.
+- The cold read does not depend on the actor clock. Pending is cleared, delivered packets sit at relative
+  offsets, and the pool is reset per event; the clock only stamps the port's interval.
+
+New reds:
+- **r13** pins the answer the event returns and the Brain records: it is the pre-teach warm read. Mutant
+  check: putting the cold pass back first fails r13.
+- **r14** is B's red, owed before signing. The warm pass alone leaves the learned half byte-equal: port
+  weights (every row), the reader's state_dict, the units' out and the out_stats. It covers a plain
+  actor and a composite out_v1 actor. Teeth: the whole event does move the learned half. On the
+  composite, that needs a planted wrong pre-teach answer, because 1a deposits nothing when the answer is
+  right.
+
+Disclosed red edits for the new order: r1 and r2 now expect the passes in the order ["warm", "cold"] and
+read the cold row second; r6's apply calls are warm then cold; r7 compares the whole event with the warm
+pass alone. 23 cases pass.
+
+### 12.3 Owed
+
+- Before any counted run or live claim (A and B): an r2 composite fixture where an arrival moves Q's code,
+  and where removing `compose_held_read` fails r2 on its own.
+- Scale line (section 8): `posed_keys` now also runs one `read_held` per episode for the Q4 check. That
+  roughly doubles its cost.
+- The `test_stack_on_certificate` form-hash failure predates this build. It goes on the battery-owed list
+  (through the coordinator).
