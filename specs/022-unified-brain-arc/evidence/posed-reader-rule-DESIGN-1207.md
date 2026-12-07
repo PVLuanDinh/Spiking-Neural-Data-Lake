@@ -164,3 +164,114 @@ rule adds nothing per neuron. The retention read's cost is one held_out.v1 recor
 ## 9. Not claimed
 
 No result until the run. No live use. No composition claim. xor stays with the unit-source row.
+
+## 10. r1: A+B CONFIRMED r0 for r1 WITH CHANGES (relay 2026-12-07 09:05Z). Folds, written before any build
+
+Where this section and sections 1-9 differ, this section holds.
+
+### 10.1 Q1 rule: `label_margin_v1` adopted
+
+- Every result under the rule carries "WITH error-gated label teaching (margin floor D1)", never "under the brain's
+  reward rule". The chat learner (`brain._ixn`) is untouched: the marker exists only on posed factories.
+- Earlier posed results that relied on REWARD learning (reader bound with the fixture `_bind` default arm
+  RSTDP_BRAIN, tests/test_g9_posed_actor.py:19, and no `reader_teach`), located from the drivers: why-look
+  RSTDP_BRAIN rows (d3b5a679); feed-path probe on spent 50110; row (b) dev control 50110 and the row (b) re-run
+  (tests/alpha_learnability.py); path run 50126 (tests/alpha_path_learnability.py). Label-taught (ungated
+  RSTDP_D): parts readers in tests/alpha_retention_port.py and the branch K probes. Gated (`label_1a*`): feed-path
+  run 50134, (c) vote 50150-50157 (tests/alpha_learned_vote.py), reader-margin run 50142. Every one keeps its own
+  label; nothing is re-labelled or re-read by this row.
+
+### 10.2 Q2 floor m_r = D1, with the proof (not 2 x D1)
+
+Claim: for a posed reader, one +1 label deposit made on code i changes any neuron's drive on any code j by
+lr x phi_i . phi_j, and |lr x phi_i . phi_j| <= D1 := lr x |phi|^2, with equality at j = i.
+
+Proof, from the code (build d9c99be1):
+1. Drive (interaction_learning.py `_drive`): v_n(j) = sum_s w_n[s] x psp(t_post - c_j[s]), psp(dt) = exp(-dt/tau)
+   for dt > 0, else 0. Write phi_j[s] = psp(t_post - c_j[s]), so v_n(j) = w_n . phi_j (linear in w).
+2. Deposit (`_deposit` -> `RSTDPNeuron.reward` -> `reward_deltas`): delta w_n[s] = lr x d x e[s], with e[s] the
+   STDP eligibility of synapse s after pre spikes at c_i[s] and the post spike at t_post, a_plus 1.0, tau_plus = tau
+   (interaction_learning.py:400-406), so e[s] = phi_i[s]. The posed reader has no stack and no naca
+   (`g5_part_d_cells._learner` builds `SpikingInteractionLearner(labels, n_in, seed)`, both default None), so
+   nothing else touches w. Hence delta v_n(j) = lr x d x phi_i . phi_j; for the +1 step, d = 1.
+3. `rank_code` (rank_order_coding.py:23) returns a permutation of 0..n_in-1 for every input, so the multiset
+   {phi_j[s]} = {psp(t_post - k) : k = 0..n_in-1} is the same for every code j, and |phi_j|^2 = |phi|^2 is a constant
+   of the reader.
+4. Cauchy-Schwarz: |phi_i . phi_j| <= |phi_i| |phi_j| = |phi|^2, equality iff phi_j = phi_i (j's code = i's code).
+   So |delta v_n(j)| <= lr x |phi|^2 = D1. A margin (target drive minus another label's drive) changes under a +1
+   step on ONE neuron by at most D1. QED.
+5. Number: n_in = t_post = 256, tau = 8, lr = 0.06: |phi|^2 = sum_{k=1}^{256} exp(-2k/8) = 3.5208117,
+   D1 = 0.2112487.
+
+Not 2 x D1 (A+B): once answers are right only the thin step (+1 target only) is left, which moves any margin by
+at most D1.
+
+### 10.3 Q3 thin step: +1 on the target only (P2)
+
+As built. A runner-up step (-1 on the top other label) comes only by a dated amendment, and only if the
+saturation read (10.8) shows a stall.
+
+### 10.4 Q4 RSTDP_BRAIN allowed, producer inert
+
+- The marker binds on either production arm. On RSTDP_BRAIN the BrainProducer is constructed (reader state schema
+  unchanged) and never invoked.
+- Reds: R-PRODUCER-INERT-STATIC (the marked branch of `_effect_read_teach` and `_reader_label_1a` contain no
+  reference to `producer`; AST scan); R-PRODUCER-INERT-DYNAMIC (a producer whose `factor` raises, installed on a
+  marked RSTDP_BRAIN reader, survives 40 teaching epochs; its saved state is byte-equal before and after).
+- L1's "same weights for both arms" becomes red R-ARMS-BYTE-EQUAL: on one fixture and seed, a marked RSTDP_BRAIN
+  reader and a marked RSTDP_D reader hold byte-equal weights after every epoch (the reader seed does not depend on
+  the arm; checked in the red, refused if it does).
+- Every result names the reader arm. Disclosed: a marked RSTDP_BRAIN reader's certificate uses the STRUCT cone
+  (10.6); an UNMARKED RSTDP_BRAIN reader's certificate stays free-sign (CONE_FREE).
+
+### 10.5 Q5 live-home refusal in this row
+
+Built here: on a live home, a NEW bind without `label_margin_v1` (unmarked, `label_1a`, `label_1a_margin`) is
+refused at write time; replay of old rows is unaffected. Goes on Luan's first-restart ask (the live brain's first
+restart on a build carrying this row), with the note that it changes nothing already bound.
+
+### 10.6 Q6 branch K reads the marker
+
+- The marker goes into the rule digest the certificate is taken under (so a certificate taken before marking is
+  stale, refused by the existing stale-digest check).
+- A marked reader is read with CONE_STRUCT_ARMS' cone whatever its arm. Reds: R-CONE-STRUCT (marked RSTDP_BRAIN ->
+  STRUCT cone) and R-CONE-FREE-KEPT (unmarked RSTDP_BRAIN still reads CONE_FREE).
+
+### 10.7 Q7 and MEDIUM 1: which answer the gate judges
+
+- No result at m_r(iii) = 0.2029 carries to D1 without L3. If L3 misses at epoch 40 it is a finding; no
+  extension, no retune.
+- From the code (`_effect_read_teach`, posed_problem.py:2318-2326): `answer = learner.respond(features)` is taken
+  while the actor's `_g9_posed_out` is set, so `_argmax_label` adds the out term (interaction_learning.py
+  `_argmax_label`, posed_out branch). `_reader_label_1a` sets pred = index(answer). So "wrong" is judged on the FULL
+  read, out term included. The lead (the margin test) is computed from `learner._drive` only, out term EXCLUDED.
+  Both stay as built; under `label_margin_v1` the step is: full read wrong -> label step; full read right and
+  reader lead < D1 -> thin step; else nothing.
+- Red R-OUT-FLIP: a planted out vote (up to 0.893, above D1) that flips a full read whose reader lead is >= D1
+  makes the teach a WRONG answer and one label step follows.
+- SOLVED-HELD is judged on the FULL read (right on every item), with the reader lead and the out term reported
+  beside each item.
+
+### 10.8 MEDIUM 2: reader weight clip and saturation
+
+- Stated from code: the posed reader has NO weight clip. No stack (so `label_band` is None, no consolidation
+  w_max, no `stabilize`), no naca, and `RSTDPNeuron.reward` adds lr x d x e with no bound. The drive is linear in w.
+- Reported anyway, every arm, every epoch: share of reader weights at a clip (0 by construction; a non-zero value
+  is an INSTRUMENT FAULT), max |w| per label neuron, sum |w| per label neuron. If L1 fails and these show a cause
+  (for example one label neuron's weights running away), that is the recorded cause, not a retune.
+- L2 (ii.xor) reworded: prediction "CYCLING, not saturation-stuck". Bound (A, number pre-written): one full
+  deposit changes a label neuron's sum |w| by at most lr x sum_{k=1}^{256} exp(-k/8) = 0.06 x 7.5102 = 0.4506.
+  CYCLING = every label neuron's sum |w| stays within 2 full deposits (+-0.9012) of its epoch-100 value through
+  epoch 200, while xor is never solved. Outside that band = GROWTH (finding: the perceptron cycling picture is
+  wrong here). Why-look's untraced item 5 (RSTDP_D xor |w| static) is the expected cancellation inside the
+  near-identical pairs.
+
+### 10.9 LOW: RR2 labels
+
+RR2 on a plain Brain is labelled "near-true by construction (F5: separate readers, shared pool fork only)". The
+port Brain (one shared population) is the real test, and only its verdict is quoted as the retention result.
+
+### 10.10 Reds added by r1
+
+R-PRODUCER-INERT-STATIC, R-PRODUCER-INERT-DYNAMIC, R-ARMS-BYTE-EQUAL, R-CONE-FREE-KEPT, R-OUT-FLIP,
+R-NO-CLIP (posed reader has stack None and naca None; `label_band` None). Plus sec 6's list.
