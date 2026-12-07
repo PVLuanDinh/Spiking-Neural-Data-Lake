@@ -912,6 +912,12 @@ CONE_FREE_ARMS = ("RSTDP_BRAIN", "RSTDP_BRAIN_SHUF", "RSTDP_BRAIN_PRODNEUTER")
 CONE_NONE_ARMS = ("RSTDP_NOTUNE",)
 CONE_SEPARABLE_LABEL = "in cone at band margin; reachability not shown"
 CONE_CAPACITY_LABEL = "not reachable under this rule and kernel (rank.v0)"
+#: B (A+B 2026-12-07 05:26Z): a teaching mask that holds neurons, not threaded into the LP (or not
+#: known), makes C too large on the SEPARABLE side: SEPARABLE_IN_CONE is withheld; CAPACITY stays allowed
+MASK_NOT_THREADED = (
+    "MASK_NOT_THREADED: the teaching mask holds neurons (or is unknown) and no neuron_mask was passed; "
+    "SEPARABLE_IN_CONE withheld"
+)
 CONE_SUPERSET = (
     "SEPARABLE_IN_CONE means a solution exists in the superset C at that margin; it does not show the "
     "rule reaches it"
@@ -1118,7 +1124,7 @@ def cone_core(*, w0, e_rows, psp, ys, signs, lr, w_max, base=None):
     return {**out, "kind": "SEPARABLE_IN_CONE", "weights": w, "max_abs_w": float(np.abs(w).max())}
 
 
-def _branch_k(learner, ranks_list, ys, arm, neuron_mask, log):
+def _branch_k(learner, ranks_list, ys, arm, neuron_mask, log, teach_mask=None):
     """r1: coverage, the two LPs, and the real-read verification of a separator on a detached copy."""
     from snn_data_lake.readout.posed_problem import canonical_out_w_max
 
@@ -1159,10 +1165,22 @@ def _branch_k(learner, ranks_list, ys, arm, neuron_mask, log):
         }
     )
     log["w_max_source"] = "canonical stack w_max via label_band (borrowed: Part D has no stack)"
+    log["teach_mask_held"] = None if teach_mask is None else sum(not b for b in teach_mask)
+    log["decided_by"] = (
+        "step 1 (no box)" if r["kind"] == "CAPACITY_IN_CONE" or "D1" not in r else ("step 2 (band)")
+    )
     if r["kind"] == "CAPACITY_IN_CONE":
         log["label"] = CONE_CAPACITY_LABEL
         return Diagnosis("CAPACITY_IN_CONE", 0, log=log)
+    if (
+        r["kind"] == "SEPARABLE_IN_CONE"
+        and neuron_mask is None
+        and (teach_mask is None or not all(teach_mask))
+    ):
+        log.update({"why": MASK_NOT_THREADED, "real_read_reached": False})
+        return Diagnosis("UNRESOLVED", 0, log=log)
     if r["kind"] == "SEPARABLE_IN_CONE":
+        log["real_read_reached"] = True
         probe = _detached_copy(learner)
         for k, n in enumerate(probe.neurons):
             n.w = [float(v) for v in r["weights"][k]]
@@ -1178,7 +1196,16 @@ def _branch_k(learner, ranks_list, ys, arm, neuron_mask, log):
 
 
 def diagnose_posed(
-    learner, ranks_list, turns_list, labels, *, units=(), digests=None, arm=None, neuron_mask=None
+    learner,
+    ranks_list,
+    turns_list,
+    labels,
+    *,
+    units=(),
+    digests=None,
+    arm=None,
+    neuron_mask=None,
+    teach_mask=None,
 ):
     """Gate 10 (design gate10-posed-certificate-DESIGN-1206.md r1): the diagnosis on the code the
     posed read uses -- `ranks_list` is the reader learner's OWN encode of each taught item's probe-turn
@@ -1211,7 +1238,7 @@ def diagnose_posed(
     if w is not None:
         return Diagnosis("CAPACITY", 0, witness=w, log={**log, "path": w.path})
     if arm is not None:  # branch K (r1): the arm's reachable cone; no arm keeps point 6's reading
-        return _branch_k(learner, ranks_list, ys, arm, neuron_mask, log)
+        return _branch_k(learner, ranks_list, ys, arm, neuron_mask, log, teach_mask)
     return Diagnosis("UNRESOLVED", 0, log={**log, "why": PART_D_CONE})
 
 

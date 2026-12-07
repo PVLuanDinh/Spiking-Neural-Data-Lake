@@ -1608,6 +1608,8 @@ class CanonicalGrowthAdapter:
                 units=tuple(actor.units),
                 digests=read["digests"],
                 arm=actor.reader.arm,  # branch K r1 (A+B 2026-12-07 05:20Z): the arm's cone
+                # the bound loop teaches with every neuron free (its teach rows below), so C is exact
+                teach_mask=[True] * len(actor.reader.learner.neurons),
             )
             self.last_diagnosis.log["licence"] = POSED_LICENCE
             kind = self.last_diagnosis.kind

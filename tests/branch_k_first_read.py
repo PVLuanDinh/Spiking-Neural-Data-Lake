@@ -36,6 +36,8 @@ def read(pid, arm):
                 units=tuple(a.units),
                 digests=r["digests"],
                 arm=arm,
+                # the fixture teaches with every neuron free (alpha Home.masks), so C is exact
+                teach_mask=[True] * len(a.reader.learner.neurons),
             )
             log = {k: v for k, v in (d.log or {}).items() if k != "digests"}
             return {
@@ -54,7 +56,29 @@ def main(out):
     with open(out, "w") as f:
         json.dump(rows, f, indent=1, default=repr)
     for r in rows:
-        print(r["pid"], r["arm"], r["kind"], "predicted", r["prediction"], r["log"].get("why"))
+        lg = r["log"]
+        print(
+            r["pid"],
+            r["arm"],
+            r["kind"],
+            "pred",
+            r["prediction_B_and_A_under_RSTDP_D"],
+            {
+                k: lg.get(k)
+                for k in (
+                    "decided_by",
+                    "margin_no_band",
+                    "margin",
+                    "gap",
+                    "D1",
+                    "threshold",
+                    "max_abs_w",
+                    "real_read_reached",
+                    "teach_mask_held",
+                    "why",
+                )
+            },
+        )
 
 
 if __name__ == "__main__":
