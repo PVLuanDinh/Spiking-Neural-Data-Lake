@@ -261,5 +261,7 @@ Open for A+B (r4):
 - B: the forced-growth retention reading counts ONLY runs with at least one admit installed on P while Q is
   held. The others are reported separately as "held by refusing P / without pressure". If no run installs an
   admit, the result is "forced growth did not reach P (starvation)", not a retention result.
-- SEEDS CLAIMED: 50174-50181, G3, (a) forced-growth re-run only, x 2 arms = 16 runs, read once. Board line sent
-  to the coordinator. No seed runs before A+B's go on the driver sha.
+- SEEDS CLAIMED: 50174-50181 (SEEDS.md line 122), G3, (a) forced-growth re-run only, x 2 arms = 16 runs, read once.
+  No seed runs before A+B's go on the driver sha. Dev smoke (unclaimed dev seed 0, i.S0C1): 20/20 offers refused at
+  silence (c1d, ii.twin, ii.xor each; split cue 20, part 40), starvation trigger fired at offer 10, Q RETAINED, P
+  joined unsolved 4/8. Smoke only; not a reading.
