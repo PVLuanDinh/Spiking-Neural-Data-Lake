@@ -57,3 +57,13 @@ Disclosure: the reader margin is read at the end only (its trajectory is not log
 ## Not claimed
 
 No composition claim. No live use. Owed line (b) (composite teaching through the trial path) is separate.
+
+## Signed (A+B, relay 2026-12-07 03:49Z): CONFIRMED. Added lines
+
+- Verdict confirmed: plain + band UNIT LEARNABLE, PATH NOT SHOWN; 1a and 1b NOT SHOWN; S-low DEADLOCK 24/24.
+- Predictions: A's (1a DEADLOCK) FAILED; B's (1a GOAL role) held 5/8; G3's (plain GREET role, GG read wrong) held
+  8/8. Plain: same end point on every seed (seeds vary teaching order only; not a reliability estimate).
+- A+B pick (2), the feed-path step, and reject (1): even at decay 1 the out term caps at the band (4.0 < the
+  minimum margin 4.96), and raising the band trades a P4b choice.
+- "P-OUT at the canonical band cannot steer Q's read on this family; a grown out vote matters only when the
+  reader's own margins are small." P-OUT stays built and opt-in; it is not the path.
