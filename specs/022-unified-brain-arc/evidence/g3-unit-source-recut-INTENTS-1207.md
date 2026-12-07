@@ -237,3 +237,10 @@ The per-seed counts of every arm are always reported, whatever the reading.
   - Resume is platform-bound: it is refused on a different platform key. A red for this sits beside the
     kill/resume reds.
   - The seed claim is clear on A's side once the resume reds pass. B's answer is pending.
+- **B, 2026-12-07 13:15Z: CONFIRMS** all three. Jitter stays as full judged reads. B's resume line matches A's:
+  - a second mismatch after the one whole rerun is INVALID, recorded with both digests and never replaced;
+  - it counts toward the "< 7 read means UNREAD" rule;
+  - it goes back to the reviewers as an instrument finding.
+
+  The kill/resume reds must include a planted mismatch that reaches VOID-RESUME, and one where the rerun also
+  mismatches (INVALID), plus A's platform-bound red. Both reviewers clear the seed claim once these reds pass.
