@@ -27,7 +27,7 @@ Seeds 50190-50197 stay unread.
 GOAL, item 6 GREET). Item 1 is ahead from epoch 25 on. Items 5 and 6 trade places: the wrong set is {5}
 on 221 epochs, {6} on 156, empty on 8. Per-epoch leads are in `devgate.json` rows[].leads.
 
-**Reading (mine, for A+B):** PA-I takes only the step that lands the stepped item's lead over r on D1, so the
+**A reading, not measured (mine, for A+B):** PA-I takes only the step that lands the stepped item's lead over r on D1, so the
 weights move very little (max |w| 1.3, distance to the separator falls 2.5% over 400 epochs). Items 5 and
 6 are the separator's support pair, and each one's step undoes the other's lead; more than half the steps
 leave another label within D1. No step hit the cap C, so the band is not the limit here.
