@@ -147,3 +147,56 @@ once PR 57 is in this stack.
 overrun the pivot cap reads UNRESOLVED over budget. 14. R-CLEAR-NO-PERTURB: a clear base runs no perturbation.
 15. R-TOOL-SAME-OBJECT, 16. R-CALLERS-IMPORT-SRC (7.3). 17. R-FREE-OUT-OF-SCOPE (7.5).
 18. R-DIRECTIONS-FIXED: the 14 directions and their seed rule equal the list in 7.4.
+
+## 8. Build record (2026-12-07, on r1 ec85fe20, reds 5fd82b52). No run, no seed.
+
+**Built.** The exact core now lives in `capacity_certificate` (exact_lp_max, warm start, checks,
+`exact_cone_decide`, `exact_cone_read`). `cone_core` is one decision: resolution rule, then FREE scope, then
+`exact_cone_decide` (exact step 1, then the exact band). HiGHS only proposes a starting basis. Budget
+`EXACT_BUDGET` = 600 s / 200,000 pivots per decision, checked at every pivot and shared with the perturbed
+reads. Over budget gives UNRESOLVED "exact certificate over budget" with `over_budget` true.
+`sensitivity_verdict` and the 14 perturbations are built as 7.1-7.4 (T is nudged after it is computed; joint
+signs come from `Random(crc32("exact-sens:" + system digest))`). The row records `exact_pivots`,
+`exact_seconds`, `system_size`, `start1`/`start_band`, `m_cone_exact`/`m_band_exact`, `sensitivity` and
+`sensitivity_verdict`. `needed_w` is still a float report, given only beside a band reading that is not a
+witness. tests/branch_k_exact_lp.py is a thin re-export. tests/branch_k_exact_read.py now patches `cc._pivot`
+(disclosed in 7.3).
+
+**Reds.** 17 of 18 pass. That includes R-PARITY-TWIN: SEPARABLE_IN_CONE, decided_by exact, margin
+0.50793157, real read right. R-EXACT-NO-FLOAT-VERDICT also passes with HiGHS returning status 2 everywhere.
+Branch K suites: 3 old reds were changed, each with a dated line in the test:
+- r2_1 and r2_6 now read `decided_by` "exact", where they read "step 2" / "bounded check" before;
+- r2_1's certificate source is now "exact dual", where it was a float snap before;
+- r2_3's planted case used FREE signs and now reads CONE_FREE. The box-only miss it pinned cannot happen any
+  more, because the exact path has no c box.
+
+Related suites: 307 pass and 41 xfail. One failure was already there before this build
+(test_canonical_adapter_ready::test_a_fully_bound..., a SimpleNamespace without `arm`; it fails the same way
+on 5fd82b52).
+
+**FINDING, HELD for A+B: R-PARITY-XOR conflicts with 7.1/7.2 as written.** The red is strict xfail with
+the reason.
+- The exact path reads xor RSTDP_D **CAPACITY_IN_CONE**: m_cone = -1.98e-10 exactly, the same as the dev
+  tool. It took 40 pivots and 0.03 s.
+- The 7.2 trigger (CONE_RESOLUTION_ULPS x spacing(max(|G|, T)), about 1e-15) calls this base clear, so no
+  perturbation runs. That trigger misses a case already measured as sensitive (a36b0c58: 1-ulp psp nudges
+  flip m_cone).
+- Forced with the trigger off (dev, report only), all 14 xor reads are CAPACITY: 9 IN_CONE and 5 IN_BAND
+  (psp+ ulp, psp- ulp, joint ulp, psp+ rel1e-9, joint rel1e-9). The system licenses, but R-SENS row 1 keeps
+  the base kind, so the read stays IN_CONE.
+- The signed reading (270e00df) is "CAPACITY_IN_BAND (IN_CONE knife-edge)". The red expects that, and no
+  rule in r1 produces it.
+- Forced on twin, all 14 reads are SEPARABLE, so it holds.
+- Cost, forced: xor 856 pivots / 11 s; twin 1,170 pivots / 20 s (base 3 s).
+
+Choices for A+B:
+- (a) **Always run the 14 reads** on any CAPACITY or SEPARABLE base, cheap at this size and inside the
+  budget. When reads flip between CAPACITY kinds, report the weakest kind that holds on every read
+  (IN_BAND, because IN_CONE implies IN_BAND) and record the base kind beside it. This amends R-SENS row 1
+  (kind IN_BAND, base IN_CONE recorded) and makes R-PARITY-XOR pass as written. Recommended: it matches
+  the signed reading.
+- (b) Keep the base kind and widen the trigger to a relative one (for example |m| <= 1e-9 x max(|G|, T)).
+  R-PARITY-XOR then changes to "CAPACITY_IN_CONE, licenses, 5 flips".
+- (c) Keep r1 as written. xor reads IN_CONE with no sensitivity record, against the signed reading.
+
+Step 0's agreement table waits for this ruling and A+B's go.

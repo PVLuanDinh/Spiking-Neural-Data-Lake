@@ -45,7 +45,6 @@ STRUCT = [["pos", "neg"], ["neg", "pos"]]
 
 
 # ---- 1. R-EXACT-ONE-PATH -------------------------------------------------------------------------
-@UNBUILT_BEHAVIOR
 def test_r_exact_one_path_no_float_decision():
     """cone_core decides through the exact core: no float status / float margin comparison picks a
     kind (static scan of cone_core's source), and the row says decided_by exact."""
@@ -56,7 +55,6 @@ def test_r_exact_one_path_no_float_decision():
 
 
 # ---- 2. R-EXACT-NO-FLOAT-VERDICT -----------------------------------------------------------------
-@UNBUILT_BEHAVIOR
 def test_r_exact_no_float_verdict_when_highs_fails(monkeypatch):
     """With every HiGHS call returning status 2 (no warm start), the exact path still decides: a
     planted cone-infeasible system reads CAPACITY_IN_CONE and a feasible one is not
@@ -94,7 +92,6 @@ def test_r_exact_resolution_first():
 
 
 # ---- 5. R-EXACT-BUDGET / 13. R-BUDGET-INCLUDES-PERTURBATIONS -------------------------------------
-@UNBUILT
 def test_r_exact_budget_values_and_cap():
     assert cc.EXACT_BUDGET == {"seconds": 600.0, "pivots": 200_000}
     r = _planted(
@@ -135,14 +132,20 @@ def _diagnose_real(pid, arm="RSTDP_D"):
         )
 
 
-@UNBUILT_BEHAVIOR
+@pytest.mark.xfail(
+    strict=True,
+    reason=(
+        "HELD for A+B (build record 2026-12-07): the exact path reads xor CAPACITY_IN_CONE "
+        "(m_cone -1.98e-10, clear by the r1 sec 7.2 trigger, so no perturbation runs); forced, "
+        "the 14 reads are all CAPACITY (5 IN_BAND) and license, kind stays IN_CONE by R-SENS row 1"
+    ),
+)
 def test_r_parity_xor_capacity_in_band_robust():
     d = _diagnose_real("ii.xor")
     assert d.kind == "CAPACITY_IN_BAND", (d.kind, d.log.get("why"))
     assert d.log.get("sensitivity_verdict") in (None, "licenses")
 
 
-@UNBUILT_BEHAVIOR
 def test_r_parity_twin_separable_margin():
     d = _diagnose_real("ii.twin")
     assert d.kind == "SEPARABLE_IN_CONE", (d.kind, d.log.get("why"))
@@ -151,7 +154,6 @@ def test_r_parity_twin_separable_margin():
 
 
 # ---- 8/10-12. R-SENSITIVITY / R-SENS-* -----------------------------------------------------------
-@UNBUILT
 @pytest.mark.parametrize(
     "base,perturbed,kind",
     [
@@ -170,14 +172,12 @@ def test_r_sens_licensing_rule(base, perturbed, kind):
 
 
 # ---- 14. R-CLEAR-NO-PERTURB ----------------------------------------------------------------------
-@UNBUILT
 def test_r_clear_base_runs_no_perturbation():
     r = _planted([[1.0, 2.0], [1.0, 2.0]], [[-1.0, 0.0], [0.0, 1.0]], [0, 1], STRUCT)
     assert r["kind"] == "CAPACITY_IN_CONE" and r["sensitivity"] is None
 
 
 # ---- 15/16. R-TOOL-SAME-OBJECT / R-CALLERS-IMPORT-SRC --------------------------------------------
-@UNBUILT_BEHAVIOR
 def test_r_tool_same_object():
     import branch_k_exact_lp as tool
 
@@ -185,7 +185,6 @@ def test_r_tool_same_object():
     assert tool.exact_lp_max is cc.exact_lp_max
 
 
-@UNBUILT_BEHAVIOR
 def test_r_callers_import_src():
     """No second implementation: the tests/ tool defines no function body of its own."""
     import branch_k_exact_lp as tool
@@ -197,7 +196,6 @@ def test_r_callers_import_src():
 
 
 # ---- 17. R-FREE-OUT-OF-SCOPE ---------------------------------------------------------------------
-@UNBUILT_BEHAVIOR
 def test_r_free_out_of_scope():
     r = _planted(
         [[1.0, 0.0], [0.0, 1.0]],
@@ -210,7 +208,6 @@ def test_r_free_out_of_scope():
 
 
 # ---- 18. R-DIRECTIONS-FIXED ----------------------------------------------------------------------
-@UNBUILT
 def test_r_directions_fixed():
     assert cc.SENS_DIRECTIONS == ("psp+", "psp-", "T+", "T-", "w_max+", "w_max-", "joint")
     assert cc.SENS_MAGNITUDES == ("ulp", "rel1e-9")
@@ -218,7 +215,6 @@ def test_r_directions_fixed():
 
 
 # ---- exactness of a returned certificate ---------------------------------------------------------
-@UNBUILT_BEHAVIOR
 def test_r_exact_certificate_checks_in_fractions():
     r = _planted([[1.0, 2.0], [1.0, 2.0]], [[-1.0, 0.0], [0.0, 1.0]], [0, 1], STRUCT)
     assert r["decided_by"] == "exact"
