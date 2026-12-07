@@ -1,4 +1,4 @@
-# G3 unit-source row: a selective source for new neurons (DESIGN r0, 2026-12-07, TEXT ONLY, NOT BUILT)
+# G3 unit-source row: a selective source for new neurons (DESIGN r1, 2026-12-07, TEXT ONLY, NOT BUILT)
 
 **Status:** draft r0 for reviewers A and B (via the coordinator). Nothing here is built or run. No seed is
 claimed by this text. Branch `claude/project-thread-9fzoz5`, cut from PR 23 head d61aea55.
@@ -247,3 +247,92 @@ re-run **unchanged** on the held seeds 50174-50181 (SEEDS.md line 122, held unsp
     finding goes to the pool-feed / readout rows, not to growth.
   - The jitter check (section 4) moves the candidate's first-spike step on its rank input and recomputes the
     keys through the feed.
+
+## 13. r1: A+B union of 2026-12-07 09:06Z on r0 94084a1a (CONFIRM for r1 with changes). Where this section disagrees with sections 1-12, this section governs.
+
+### 13.1 JUDGED LIFT (HIGH, B; replaces the lift definition in section 4)
+
+After the knife-edge finding (270e00df: almost any move breaks that one vertex), "the exact witness y fails" is
+too weak. B withdraws B's own Dec 6 rule.
+- **Judged lift** = on the staged actor with the candidate driving (keys recomputed through the pool feed, 12),
+  the re-certificate is no longer CAPACITY at the robust level:
+  1. it is NOT CAPACITY_IN_BAND under CONE_RESOLUTION_ULPS = 4 (capacity_certificate), AND
+  2. it IS SEPARABLE_IN_CONE with margin >= T on the real read, where T = max(D1 one deposit, floor), the branch
+     K r2 rule.
+- Reported beside it, never instead of it: "y fails" (the old test), fires-on-S, firing-set lift, jitter.
+- k\* (P0-2) uses the same judged-lift definition. The loop's stop in 5.4 ("not CAPACITY") becomes "judged
+  lift holds on the re-certificate".
+- R-LIFT-EXACT gains a case: a planted unit breaks y but the staged system stays CAPACITY_IN_BAND, so it is
+  reported "y fails, no judged lift".
+
+### 13.2 Forced driver vs the certificate gate (MEDIUM, B)
+
+The source's gate governs (5.1): with no CAPACITY verdict there is no draw and no offer. A checkpoint with no
+licensed offer reads **"no draw licensed"**, never starvation. The starvation trigger (80%) counts only
+licensed offers. This line goes into the Q1 amendment (13.4).
+
+### 13.3 Jitter scale clause (LOW, B), form written before use
+
+- |S| <= 6: enumerate all 3^|S| combinations (at most 729). This is the only case that may say "jitter-robust".
+- |S| > 6: read a fixed set: the 2|S| single-item moves (one item -1 or +1), the two all-items corners (all -1,
+  all +1), and 729 combinations drawn from `random.Random(crc32("jitter:" + stream_key))`. The result is
+  labelled "jitter, sampled (n)", never "robust". The jitter-robust bar (13.5) counts only enumerated cases.
+- Cost per candidate is at most 729 + 2|S| + 2 re-certificates.
+
+### 13.4 Q1: ANSWERED, yes
+
+A dated pre-data amendment to the forced-growth intents changes only the driver's `_draw`
+(tests/alpha_retention_port.py `_draw`, as the forced driver imports it) so that it calls the grower's one
+source. A diff red, R-DRIVER-DIFF, shows that every other line of `tests/alpha_retention_forced.py` and
+`tests/alpha_retention_port.py` is byte-identical to d9c99be1. The amendment also carries the 13.2 gate line.
+Intents 6.3/6.4 labels stay. Seeds 50174-50181 stay held until that amendment and the dev read are signed.
+
+### 13.5 Q2: ANSWERED (replaces the table in 7.1 as the judged outcome)
+
+- **Judged outcome (A): end to end on the forced driver.** Does P solve with Q and the parts held (zero held
+  items lost)? Read on the re-run of 7.2.
+- **Dev bars, beside the judged outcome (B), pre-written:**
+  - binds: jitter-robust judged lift per drawn unit >= 25%;
+  - reported, does not bind: firing-set lift per drawn unit (baseline 2 / 1,476), held-silence pass;
+  - gates: admitted <= k\* on every solved run, and 0 held items lost.
+- TARGETED vs SHAM is reported on every measure.
+
+### 13.6 Q3: ANSWERED
+
+Keep the registered sign (draw sign -1 under the batch shape). Step 0 runs P0-1 and P0-2 for both signs,
+report-only. That includes whether an inhibitory detector can produce the answer through its Dale-signed
+outputs (P0-2 for sign -1 is counted on the outputs it can actually have). A switch to E happens only by dated
+amendment, and only if sign -1 is CODE-LIMITED or has a larger k\* than +1. There is no two-arm dev read.
+
+### 13.7 Q4: ANSWERED, SHAM required
+
+SHAM = the random-feedback form (today's B on the residual) with the same caps (|S| admits, 4|S| draws), the
+same negatives, the same draw count and the same seeds. Only the target differs. This changes section 3: the old
+form stays reachable for replays and as this row's SHAM arm, and for nothing else.
+
+### 13.8 Q5: ANSWERED (section 12), one more red
+
+**R-P0-INPUT** = the input rows of P0-1's LP (per item and per held text: the PSP at each step from each line)
+equal, byte for byte, the drive input the unit actually receives on the fixture (`ip.ranks(text)` through
+`grown_code.latency`'s own PSP). R-CODE-AGREE and R-LIFT-THROUGH-FEED from section 12 stand.
+
+### 13.9 Q6: ANSWERED
+
+One-item detectors first. The full tau pattern comes back only if P0-1 refutes the additive argument of 5.2
+(an XOR-selective single unit EXISTS on the real code).
+
+### 13.10 Reds added in r1 (written before code, with those of section 8 and 12)
+
+12. R-CODE-AGREE (12). 13. R-LIFT-THROUGH-FEED (12). 14. R-LIFT-EXACT extra case (13.1). 15. R-JUDGED-LIFT: a
+planted unit making the staged system SEPARABLE_IN_CONE with margin < T is "no judged lift". 16.
+R-NO-LICENCE-NO-OFFER: a checkpoint under a non-CAPACITY certificate makes no offer, and the row reads "no draw
+licensed", not counted toward the 80% trigger. 17. R-JITTER-SAMPLED: |S| = 7 is labelled sampled, never robust.
+18. R-DRIVER-DIFF (13.4). 19. R-P0-INPUT (13.8). 20. R-SHAM-SAME: SHAM and TARGETED see the same caps,
+negatives, draw count and seeds; only the target differs.
+
+### 13.11 Build order after r1 is confirmed
+
+1. Reds commit (all 20, strict xfail where code is missing).
+2. Step 0 tool and P0-1/P0-2/P0-3 for both signs. Report to A+B, then stop.
+3. Only if step 0 does not stop the row: the source change, SHAM, and the loop. Then the dev read, the Q1
+   amendment, and A+B's go before the held seeds.
