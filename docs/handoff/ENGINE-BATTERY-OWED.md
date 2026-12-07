@@ -231,7 +231,8 @@ Named by G3 in the eligibility record at PR 23 efc75d44. The final battery on th
 
 | item | check | owed |
 |---|---|---|
-| held_out.v1 Check B | the same fixture state gives a different key; answers equal; drives within 1e-9; never a refusal; the same record across two process restarts is byte-equal | run on Luan's Windows machine. Joined to the Windows GOLDEN item (that item is not yet recorded in this list; its owning thread has not sent a line) |
+| held_out.v1 Check B | the same fixture state gives a different key; answers equal; drives within 1e-9; never a refusal; the same record across two process restarts is byte-equal | run on Luan's Windows machine. Joined to the Windows GOLDEN row below: run both in the same Windows session |
+| Windows GOLDEN (port goldens, owner G3, PR 23) | after the eligibility-row re-pin (cloud GOLDEN 24269d38, put-back GOLDEN_PRE_TRACE, PR 23 23e4154e), the Windows platform-keyed pin is still owed | record it on Luan's machine under the platform-keyed pin rule, with discrete fields exact and floats at rel 1e-9, and run the relative reds green there. Joined to held_out.v1 Check B above |
 
 ## 3. Land-and-test order (one composed head, one battery)
 
@@ -293,7 +294,7 @@ From GROUNDWORK-1203 section 2 (step 7 rows), the G356 sort, and specs/022 tasks
     FR-037..040): OPEN per CLAUDE.md's combined-plan handoff.
 
 ## 5. Change log
-- 2026-12-07: section 2m red 4 (test_grower five-arm, STDLIB perception tier launch fault, pre-existing; G3 at PR 23 85ad7b89); section 2n: held_out.v1 Check B owed on the Windows machine, joined to the Windows GOLDEN item.
+- 2026-12-07: section 2m red 4 (test_grower five-arm, STDLIB perception tier launch fault, pre-existing; G3 at PR 23 85ad7b89); section 2n: held_out.v1 Check B owed on the Windows machine, joined to the Windows GOLDEN row (recorded 2026-12-07 from the G3 line).
 - 2026-12-06: section 2m: three pre-existing reds (import allowlist posed_problem->g5 cells counts; fcc_e5 h5py missing in cloud env; g9live ledger surface), each with its owner; from the PR 23 efc75d44 eligibility record.
 - 2026-12-05: PR 39 (GAP5) row; G3 C16 line in 2g; heads 14, 18, 23, 31, 36 refreshed; PR 31 freeze 18f32e3.
 - 2026-12-05: PRs 37, 38 rows; heads refreshed for 22, 24, 27, 28, 30, 31, 32, 34, 36; GAP5 a1b0b15a; G4 Part D seeds (SEEDS.md line 55).
