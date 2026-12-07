@@ -148,7 +148,7 @@ def _quiet_draw(rng, uid):
     return GrownUnit(uid, tuple(w * rng.random() for _ in range(52)), 0.5, 12, 1, (0.0,) * 9)
 
 
-@pytest.mark.parametrize(("width", "draws"), [(256, 64), (2048, 8)])
+@pytest.mark.parametrize(("width", "draws"), [(256, 64), (2048, 64)])  # 2,048 at 64: B 09:53Z (3)
 def test_r_b_every_skipped_actor_reads_byte_identical_staged(monkeypatch, width, draws):
     if width != 256:
         _wide(monkeypatch, width)

@@ -253,6 +253,10 @@ reds. It belongs with the envelope tree, before the first run past 10^3 solved a
   that alternate skipping and reading, with K = 4; one canary at the 4th skipping admit.
 - (3) B, owed: before the first run that enables the filter at 2,048 lines or more, either raise R-B's
   2,048 sweep to 64 draws, or that run's record names 8 draws as the coverage.
+  BUILT (A+B 11:21Z: the 64-draw version): R-B at 2,048 now runs 64 quiet draws, the same as at
+  256. Every skipped actor's held items and held_out.v1 record are byte-identical live vs staged, and at
+  least half the draws skip. Cloud wall time 152 s (256 at 64: 33 s). The exact-threshold edge is still
+  the upper quiet weight (0.0094 x U), not a constructed edge (disclosed, as before).
 - (4) B: the h5py failure is on BATTERY-OWED-PR23.md with its cause.
 - The first enabling run states that it enables the filter and reports `reach_filter_report()` (canary
   count included). Enabling it live is Luan's call.
