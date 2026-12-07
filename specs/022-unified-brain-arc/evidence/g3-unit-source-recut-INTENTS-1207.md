@@ -274,3 +274,30 @@ Dev-informed: every item below comes from dev seed 0 or a red, none from a claim
      with no seeds spent.
 5. **Pre-claim check (B 13:26Z):** on dev seed 0, the gated draws must pass the judged lift through the
    feed. If none lifts, stop and come back. This runs after the ruling on 4.
+
+**A+B 2026-12-07 14:03Z: 9.9 CONFIRMED** (gated_v1; door B form + 7 reds; fix (a); fix (b) with a red owed;
+Dale option (i) by both).
+
+### 9.10 Dated amendment, 2026-12-07 (A+B 14:03Z rulings, pre-data, no seed claimed or read)
+
+1. **Sign (outcome-informed, said in words):** this row's grown units are EXCITATORY (+1) in GROWTH and SHAM
+   (`growth_loop.SOURCE_SIGN`, carried by `source_arm_spec["sign"]`, one value for both arms; columns
+   `dale=+1`). The choice was made AFTER seeing k* under both signs on dev data (step 0 read both signs, no seed
+   claimed). +1 is a **labelled fixture choice, not the live sign rule**. Owed design row (owner G3/H01): does
+   a2 lifting need excitatory units, and how does the E/I sign draw interact with growth.
+2. **k* of record:** k* = 1 under +1 (commit 92a50f61, `unit-source-kstar/SUPERSEDED-de611554.md`); de611554
+   stays on record, superseded by a Dale fault.
+3. **Finding (not the reading):** "Under Dale, an inhibitory grown unit on the a2 output path cannot lift this
+   fixture: every subset stays CAPACITY_IN_BAND at margin 0.1008."
+4. **Bind validation (B):** every probe, planted and k* read builds its units through `bind_checked` (the
+   bind's sign/finite/Dale checks); a unit the bind would refuse cannot be read. The producer's +f0 probe is
+   therefore refused on a sign -1 unit. Reds in `tests/test_unit_output_path.py` (3).
+5. **Fix (b) line (B) + red (A):** the join no longer compares a unit's learned `out`; that field is checked by
+   the held_out.v1 tripwire on the composite's reads at step 3. Red
+   `test_r_planted_out_change_on_a_solved_composite_is_refused_at_step_3[True]` (Q answers by out_v1, unit
+   firing): a planted out change during a shared admit is refused at step 3 and the live carrier is
+   untouched; `[False]` is the control (the same admit is taken).
+6. **Driver fixture fix (dev finding, disclosed):** the forced fixture plants xor's answer on the LIVE
+   learner's identity, so a shared admit's staged copy of xor read the real (unplanted) answer, and the judge
+   refused every admit ("held items lost" on c1d and ii.xor) even for a silent unit with a zero column. The
+   driver now carries the plant to the staged copy by a mark kept off the learner. No src change.

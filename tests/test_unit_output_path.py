@@ -282,7 +282,82 @@ def test_r_witness_column_restores_actor():
             )
 
         before = state()
-        probe = GrownUnit(101, (1.0,) * 52, THETA, WINDOW, -1, (0.0,) * n_out)
+        probe = GrownUnit(101, (1.0,) * 52, THETA, WINDOW, 1, (0.0,) * n_out)  # +1: Dale ruling
         column, d, _ = gl.witness_column(a, probe, "CAPACITY_IN_BAND", episodes, labels)
         assert state() == before
         assert len(column) == len(a.population.feed) and any(d.values())
+
+
+def test_r_bind_checked_refuses_a_column_the_bind_refuses():
+    """B 14:03Z (Dale ruling): a planted / probe / k* unit passes the bind's own validation."""
+    import pytest
+
+    from snn_data_lake.growth import growth_loop as gl
+    from snn_data_lake.growth.grown_code import GrownUnit
+
+    def unit(sign):
+        return GrownUnit(101, (1.0,) * 52, 1.0, 12, sign, (0.0,) * 9)
+
+    feed = [[0.5] if k == 3 else [0.0] for k in range(256)]
+    gl.bind_checked((unit(1),), feed)  # excitatory, +0.5: what the bind takes
+    with pytest.raises(ValueError, match="REFUSED: unit 101 .sign -1.: synapse to pool unit 3"):
+        gl.bind_checked((unit(-1),), feed)
+    with pytest.raises(ValueError, match="REFUSED"):
+        gl.bind_checked((unit(1),), [[-v for v in row] for row in feed])
+
+
+def test_r_witness_column_refuses_a_probe_the_bind_refuses_and_restores():
+    """The producer's +f0 probe on a sign -1 unit is a synapse the bind refuses: refused before
+    any read, the actor left exactly as found."""
+    import json
+    import re
+
+    import pytest
+    from test_g9_posed_actor import _bind
+    from unit_source_step0 import CHECK3_ARM, THETA, WINDOW, _seed_unit, check3_arm
+
+    from snn_data_lake.engine.brain import make_brain
+    from snn_data_lake.growth import growth_loop as gl
+    from snn_data_lake.growth.grown_code import GrownUnit
+    from snn_data_lake.readout import inseparable_problem as ip
+    from snn_data_lake.readout.taught_problems import PROBLEMS
+    from snn_data_lake.substrate import home
+
+    pid = "i.S1C0"
+    n_out = len(ip._probe().responses)
+    with home.throwaway_home():
+        home.require_isolated_home()
+        b = make_brain(seed=0, persist=True)
+        _bind(
+            b,
+            problem_id=pid,
+            origin="constructed",
+            arm=check3_arm(CHECK3_ARM),
+            population=(_seed_unit(n_out),),
+        )
+        a = b._g9_actors[pid]
+        (epoch,) = PROBLEMS[pid].teach_epochs(0, 1)
+        eps = list(epoch)
+        episodes = [[(t.text, t.role, None) for t in ep] for ep in eps]
+        labels = [ep[-1].label for ep in eps]
+
+        def state():
+            raw = json.dumps(a.snapshot(), default=repr, sort_keys=True)
+            return re.sub(r" at 0x[0-9a-f]+", "", raw), a.population.state(), a.port
+
+        before = state()
+        probe = GrownUnit(101, (1.0,) * 52, THETA, WINDOW, -1, (0.0,) * n_out)
+        with pytest.raises(ValueError, match="REFUSED: unit 101"):
+            gl.witness_column(a, probe, "CAPACITY_IN_BAND", episodes, labels)
+        assert state() == before
+
+
+def test_r_kstar_planted_read_goes_through_bind_checked():
+    """The k* tool writes each planted unit's column into the bound feed: the bind's validation
+    runs on that feed before the read (source scan: the write and the check are adjacent)."""
+    import pathlib
+
+    src = pathlib.Path(__file__).with_name("unit_source_kstar.py").read_text()
+    write = src.index("row[k] = float(col[line])")
+    check = src.index("gl.bind_checked(a.population.units, a.population.feed)")
+    assert write < check < src.index("_read(a, episodes, labels)", write)

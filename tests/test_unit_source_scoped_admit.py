@@ -14,13 +14,14 @@ from test_multi_problem_port_2di import _bind_b, _two
 from snn_data_lake.readout.posed_problem import PosedRefused
 
 
-def _solved_q(brain):
+def _solved_q(brain, out_v1=False):
     from test_g9_posed_actor import _teach
     from test_g10_alpha_route import Q
     from test_g10_composite_port import _bind_q, _quiet_parts
+    from test_g10_unit_answer_path import _marked
 
     a, _b = _quiet_parts(brain)
-    _bind_q(brain)
+    _bind_q(brain, factory=_marked(brain, w_target=0.8) if out_v1 else None)
     _teach(brain, a)
     for part in ("ii.xor", "ii.twin", Q):  # the test marks them solved (door op), disclosed
         brain._g9_apply_source({"op": "solved", "problem_id": part})
@@ -199,3 +200,57 @@ def test_r_shared_admit_still_refuses_a_carrier_whose_w_in_moved(monkeypatch):
         with pytest.raises((PosedRefused, ValueError)):  # either guard; no admit
             brain._g9_apply_source(value, ticket=ticket)
         assert not ticket.consumed
+
+
+def _delivered_goal(monkeypatch):
+    """Q's held reads get both parts delivered as GOAL (live and staged alike), so Q's unit fires
+    and its out is on Q's read path; the parts' own reads are untouched."""
+    from snn_data_lake.readout import posed_problem as pp
+
+    read_held = pp.PosedActor.read_held
+
+    def planted(self, turns, **kw):
+        if kw.get("parts") is not None:
+            kw["parts"] = ["GOAL"] * len(kw["parts"])
+        return read_held(self, turns, **kw)
+
+    monkeypatch.setattr(pp.PosedActor, "read_held", planted)
+
+
+@pytest.mark.parametrize("move", [False, True])
+def test_r_planted_out_change_on_a_solved_composite_is_refused_at_step_3(monkeypatch, move):
+    """A 14:03Z (fix (b) accepted): the join no longer compares `out`, so a change to a solved
+    composite's out during a shared admit must be caught by step 3 (held_out.v1 on its reads). Q
+    answers by out_v1 with its unit firing (parts delivered GOAL); move=False is the control: the
+    same admit is taken when nothing moves."""
+    from dataclasses import replace
+
+    from snn_data_lake.readout import posed_problem as pp
+
+    with _port_brain() as (brain, _):
+        q = _solved_q(brain, out_v1=True)
+        _bind_b(brain, first=50, problem_id="i.S0C0")
+        _live_true(monkeypatch)
+        _delivered_goal(monkeypatch)
+        staged_onto = pp.PosedActor.admitted_onto
+
+        def moved_out(self, value, birth_records, population):
+            staged = staged_onto(self, value, birth_records, population)
+            if move and self.factory["problem_id"] == q:
+                staged.units = tuple(
+                    replace(u, out=tuple(v + 1e6 * u.sign * (i == 0) for i, v in enumerate(u.out)))
+                    for u in staged.units
+                )
+            return staged
+
+        monkeypatch.setattr(pp.PosedActor, "admitted_onto", moved_out)
+        live = {u.unit_id: u for u in brain._g9_actors[q].units}
+        value, ticket = _value_and_ticket(brain, "i.S0C0", _unit(60))
+        if not move:
+            brain._g9_apply_source(value, ticket=ticket)
+            assert ticket.consumed
+            return
+        with pytest.raises(PosedRefused, match="shared admit: held (items lost|_out moved)"):
+            brain._g9_apply_source(value, ticket=ticket)
+        assert not ticket.consumed
+        assert {u.unit_id: u for u in brain._g9_actors[q].units} == live  # live carrier untouched

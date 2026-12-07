@@ -483,3 +483,12 @@ def test_r_gated_v1_sham_form_is_gated_and_clamped():
     gated = trace_train([0.1] * 52, **kw, target_form=GATED_V1, clamp=4.0)
     assert gated != plain and max(abs(v) for v in gated) <= 4.0
     assert trace_train([0.1] * 52, **kw, target_form=None) == plain
+
+
+def test_r_source_sign_is_excitatory_and_one_for_both_arms():
+    """A+B 14:03Z Dale ruling: the row's units are +1 in both arms, through source_arm_spec."""
+    from snn_data_lake.growth.growth_loop import SOURCE_SIGN, source_arm_spec
+
+    t = source_arm_spec("TARGETED", n_support=4, negatives=("a",), seed=9920)
+    s = source_arm_spec("SHAM", n_support=4, negatives=("a",), seed=9920)
+    assert SOURCE_SIGN == 1 and t["sign"] == s["sign"] == 1

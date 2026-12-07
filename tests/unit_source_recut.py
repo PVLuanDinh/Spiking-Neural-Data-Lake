@@ -281,7 +281,8 @@ def draw(brain, seed, arm, ordinal, uid, support):
     one-hot of the episodes where the text is the probe (zeros for a context text), p = the mean
     reader softmax over the posed keys of the episodes holding the text. Both: the same seeded w0,
     held negatives (the solved forced set's held texts, read-only), 200 epochs, eta 0.05, clamp 4.0
-    (source_arm_spec). Rank code = ip.ranks (Q5), theta 1.0, window 12, tau 8.0, sign -1."""
+    (source_arm_spec). Rank code = ip.ranks (Q5), theta 1.0, window 12, tau 8.0, sign = spec's
+    (+1 in both arms, A+B 14:03Z)."""
     from snn_data_lake.growth import growth_loop as gl
     from snn_data_lake.growth.grown_code import GrownUnit, latency
     from snn_data_lake.readout import inseparable_problem as ip
@@ -332,7 +333,7 @@ def draw(brain, seed, arm, ordinal, uid, support):
         target_form=spec["target_form"],
         clamp=spec["clamp"],
     )
-    unit = GrownUnit(uid, tuple(row), s0.THETA, s0.WINDOW, -1, (0.0,) * n_lab)
+    unit = GrownUnit(uid, tuple(row), s0.THETA, s0.WINDOW, spec["sign"], (0.0,) * n_lab)
 
     def fires(text_):
         return latency(unit, tuple(ip.ranks(text_)), s0.TAU) is not None
@@ -348,6 +349,7 @@ def draw(brain, seed, arm, ordinal, uid, support):
         "loud_negatives": sum(latency(unit, n, s0.TAU) is not None for n in spec["negatives"]),
         "source_form": spec["target_form"],
         "clamp": spec["clamp"],
+        "sign": spec["sign"],
     }
 
 
@@ -359,7 +361,9 @@ def certificate_keys(a, seed):
 def _unit(cand, n_out):
     from snn_data_lake.growth.grown_code import GrownUnit
 
-    return GrownUnit(cand["uid"], tuple(cand["w_in"]), s0.THETA, s0.WINDOW, -1, (0.0,) * n_out)
+    return GrownUnit(
+        cand["uid"], tuple(cand["w_in"]), s0.THETA, s0.WINDOW, cand["sign"], (0.0,) * n_out
+    )
 
 
 def column(brain, seed, cand, kind):
@@ -368,7 +372,7 @@ def column(brain, seed, cand, kind):
     a = brain._g9_actors[P]
     _, episodes, labels = _episodes(seed)
     col, d, secs = gl.witness_column(
-        a, _unit(cand, len(a.reader.learner.responses)), kind, episodes, labels, dale=-1
+        a, _unit(cand, len(a.reader.learner.responses)), kind, episodes, labels, dale=cand["sign"]
     )
     return {"column": col, "seconds": secs, "nonzero_d": sum(1 for v in d.values() if v)}
 
@@ -495,19 +499,35 @@ def run(
         planted = SIL.respond
 
         def respond(self, features):  # the forced driver's INDICATOR capture (6.4)
-            label = planted(self, features)
+            # the fixture plants xor's answer on the LIVE learner's identity; a shared admit's
+            # staged copy has a new learner (same state), so the plant follows it by the mark
+            # `admitted_onto` records below, kept off the learner (a learner attribute breaks its
+            # carrier save) (dev finding 2026-12-07: without it every staged xor read was the
+            # real, unplanted answer and the judge refused every admit, "held items lost")
+            mark = next((p for x, p in staged_marks if x is self), None)
+            label = home.plant[mark] if mark in home.plant else planted(self, features)
             cap = self.__dict__.get("_g9_capture")
-            if cap is not None and any(
-                self is brain._g9_actors[p].reader.learner for p in home.plant
+            if cap is not None and (
+                mark in home.plant
+                or any(self is brain._g9_actors[p].reader.learner for p in home.plant)
             ):
                 cap.append([1.0 if c == label else 0.0 for c in self.responses])
             return label
 
-        SIL.respond = respond
+        def admitted_onto(self, value, birth_records, population):
+            staged = staged_onto(self, value, birth_records, population)
+            pid = self.factory["problem_id"]
+            if pid in home.plant:
+                staged_marks.append((staged.reader.learner, pid))
+            return staged
+
+        staged_marks = []
+        staged_onto = pp.PosedActor.admitted_onto
+        SIL.respond, pp.PosedActor.admitted_onto = respond, admitted_onto
         try:
             return _run(home, brain, labels, log)
         finally:
-            SIL.respond = planted
+            SIL.respond, pp.PosedActor.admitted_onto = planted, staged_onto
 
     def _run(home, brain, labels, log):
         rows = Rows(path)

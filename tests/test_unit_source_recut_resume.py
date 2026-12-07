@@ -4,7 +4,7 @@ the expensive reads are stubbed: the certificate licenses CAPACITY_IN_BAND (S = 
 holds a grown unit and then reads a judged lift; the draw is the k* "oak fox" indicator
 (unit-source-kstar/), so the door admits it and the jitter cases move the keys; the column is
 sham_column's law; the door's carried-afferent bound is zeroed (blocker 2 of the dev STOP is
-open with A+B; the reds test resume, not silence).
+open with A+B; the reds test resume, not silence); every jitter case gets its own key set.
 
 1. kill at a checkpoint, after a draw, mid-jitter: the resumed rows equal an uninterrupted run's;
 2. a planted digest mismatch reaches VOID-RESUME, the seed reruns whole, rows equal the reference;
@@ -40,12 +40,30 @@ def _hooks():
         return {"kind": "SEPARABLE_IN_CONE", "support": [], "margin": 0.3, "T": 0.2}
 
     def draw(brain, seed, arm, ordinal, uid, support):
-        return {"key": f"red:{ordinal}", "item": 3, "w_in": w, "uid": uid, "fires_on_support": []}
+        return {
+            "key": f"red:{ordinal}",
+            "item": 3,
+            "w_in": w,
+            "uid": uid,
+            "fires_on_support": [],
+            "sign": 1,
+        }
 
     def column(brain, seed, cand, kind):
-        return {"column": gl.sham_column(cand["key"], range(256), n=256, dale=-1), "seconds": 0.0}
+        return {"column": gl.sham_column(cand["key"], range(256), n=256, dale=1), "seconds": 0.0}
 
     return {"certificate": cert, "draw": draw, "column": column}
+
+
+def _distinct_keys(patch):
+    """The stub unit's posed keys do not move under the shifts, so every jitter case would dedupe
+    to one read; a unique key per case gives the mid-jitter kill several steps to cut."""
+    import itertools
+
+    import unit_source_recut as R
+
+    n = itertools.count()
+    patch.setattr(R, "certificate_keys", lambda actor, seed: next(n))
 
 
 @pytest.fixture(autouse=True)
@@ -55,6 +73,7 @@ def _no_carried_bound(monkeypatch):
     monkeypatch.setattr(
         pp, "afferent_bound", lambda units, att, tau: {u.unit_id: 0.0 for u in units}
     )
+    _distinct_keys(monkeypatch)
 
 
 def _run(out, **kw):
@@ -76,6 +95,7 @@ def reference(tmp_path_factory):
     from snn_data_lake.readout import posed_problem as pp
 
     _ref_patch.setattr(pp, "afferent_bound", lambda u, a, t: {x.unit_id: 0.0 for x in u})
+    _distinct_keys(_ref_patch)
     try:
         r = _run(out)
     finally:

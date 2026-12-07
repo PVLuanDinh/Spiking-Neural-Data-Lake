@@ -600,6 +600,10 @@ def trace_train(
 GATED_V1 = "gated_v1"
 #: the gated run's fixed values (A 13:28Z cond. 2: fixed from the dev probe, never re-tuned)
 GATED_EPOCHS, GATED_ETA, GATED_CLAMP, GATED_CLAMP_SENSITIVITY = 200, 0.05, 4.0, 2.0
+#: A+B 2026-12-07 14:03Z (Dale ruling, outcome-informed, pre-data): the unit-source row's grown units
+#: are EXCITATORY in both arms -- a labelled fixture choice, not the live sign rule (owed design row,
+#: G3/H01: does a2 lifting need excitatory units, and how the E/I draw meets growth)
+SOURCE_SIGN = 1
 
 
 # ---- unit-source row (DESIGN g3-unit-source-row-DESIGN-1207.md r1; A+B 09:07Z, GO 12:10Z) --------
@@ -751,6 +755,7 @@ def source_arm_spec(arm, *, n_support, negatives, seed):
         "epochs": GATED_EPOCHS,
         "eta": GATED_ETA,
         "clamp": GATED_CLAMP,
+        "sign": SOURCE_SIGN,  # one sign for both arms (A 14:03Z)
     }
 
 
@@ -829,13 +834,26 @@ def licence_multipliers(kind, read, n_rows):
     raise ValueError(f"COLUMN_Y_UNAVAILABLE: the licensing read holds no {src} multipliers")
 
 
+def bind_checked(units, w_feed):
+    """B 2026-12-07 14:03Z: a unit enters a planted, probe or k* read only through the bind's own
+    validation (sign, finite, Dale on out and on every feed synapse), so a unit the bind would refuse
+    can never be read (the de611554 k* rested on a +0.5 synapse on a sign -1 unit)."""
+    from snn_data_lake.growth.grown_code import _check_unit
+    from snn_data_lake.growth.grown_feed import check_feed
+
+    for u in units:
+        _check_unit(u, u.out)
+    check_feed(w_feed, units)
+
+
 def witness_column(actor, unit, kind, episodes, labels, *, L=COLUMN_L, f0=COLUMN_F0, dale=None):
     """THE src column producer (part 2 sec 4 + 11, layer 2): on the owner actor with `unit` driving
     (zero column), for each pool line the owner reader keys on (its first n_in lines), add the probe
     column f0 * e_l, rebuild the posed keys and the cone system, and take d_l =
     witness_sensitivity at the licensing read's (y, c); column = column_from_sensitivity(d).
     `episodes` are posed_keys episodes, `labels` each episode's answer. The actor is restored
-    exactly (snapshot / rollback). Returns (column, d, seconds)."""
+    exactly (snapshot / rollback). Every probe passes `bind_checked` first. Returns (column, d,
+    seconds)."""
     import time
 
     from snn_data_lake.growth import capacity_certificate as cc
@@ -873,6 +891,7 @@ def witness_column(actor, unit, kind, episodes, labels, *, L=COLUMN_L, f0=COLUMN
         d = {}
         for line in range(learner.n_in):
             pop.feed[line][-1] = f0
+            bind_checked(pop.units, pop.feed)  # the probe is a +f0 synapse: Dale refuses sign -1
             rows1, deltas1, _ = system()
             pop.feed[line][-1] = 0.0
             d[line] = witness_sensitivity(y, c, (rows0, deltas0), (rows1, deltas1))

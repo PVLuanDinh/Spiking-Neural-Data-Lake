@@ -168,6 +168,7 @@ def main(out, pid="i.S1C0", seed=0):
                             col = base["columns"][j]["column"]
                             for line, row in enumerate(a.population.feed):
                                 row[k] = float(col[line])
+                        gl.bind_checked(a.population.units, a.population.feed)  # B 14:03Z
                         d, r = _read(a, episodes, labels)
                     lg = d.log or {}
                     recert = {"kind": d.kind, "margin": lg.get("margin"), "T": lg.get("threshold")}
