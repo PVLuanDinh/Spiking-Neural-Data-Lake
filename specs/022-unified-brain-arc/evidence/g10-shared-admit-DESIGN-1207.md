@@ -245,3 +245,8 @@ re-pointed match above.
     degrades);
   - (b) the restated `afferent_bound` red for a shared population (reach filter r1 Q4), which must land
     before the reach filter is used.
+- A+B 09:30Z: item 1 CONFIRMED (3133e5a0). Adds: the sleep-while-degraded red also holds every port
+  carrier and port row byte-unchanged; the recovery note says "(Luan's action)" for the backup restore.
+- LINE FOR LUAN'S LIVE-USE ASK (A 09:30Z): in port mode, ONE refused actor of any kind (a damaged carrier,
+  a code-change refusal, a degraded port) blocks EVERY new bind and every shared admit until it is
+  resolved. Re-solve, the only resolution short of a lake restore, is not built.

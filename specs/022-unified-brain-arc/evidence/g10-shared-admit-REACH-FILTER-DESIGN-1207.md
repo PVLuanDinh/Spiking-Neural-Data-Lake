@@ -194,3 +194,10 @@ Red R-A2 pins the loud case: u is silent on Q's cue and loud on an unsolved part
 2. Reds R-A1..A4, R-B, R-C (both widths), R-D, R-E, R-PIN, R-GATE, the version red and the canary red,
    in their own commit.
 3. The filter, off by default, then on behind R-GATE.
+
+### 9.6 A+B 09:30Z: CONFIRMED FOR BUILD. Scale add (A, not blocking)
+The one population-spanning reduction (9.1 row 3, the feed line sum) costs O(population) per pool line on
+every held read, and on every read and teach. Later narrowing row: a per-line partial sum cached per bind
+or admit, or computed incrementally. It needs a red that holds it BYTE-equal to the full Python sum
+(Neumaier state included) at 256 and 2,048 lines, over every admit, retire and bind in the shared-admit
+reds. It belongs with the envelope tree, before the first run past 10^3 solved actors.

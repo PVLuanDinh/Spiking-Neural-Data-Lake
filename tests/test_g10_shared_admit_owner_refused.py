@@ -156,17 +156,30 @@ def test_a_degraded_port_writes_nothing_for_port_actors(monkeypatch):
 def test_the_rest_of_the_brain_works_while_the_port_is_degraded(monkeypatch, capsys):
     """A: chat teaching and the sleep path run normally on a degraded port; the boot report names
     the degraded state and how to recover from it."""
+    from test_multi_problem_port_2b import _sources
+
     with _port_brain() as (brain, _):
         again = _degraded_restart(brain, monkeypatch)
         try:
             err = capsys.readouterr().err
             assert "posed port SHARED_ADMIT_REPLAY_DEGRADED" in err and "recovery:" in err
-            assert "recovery:" in again.posed_port_report()["degraded_recovery"]
+            assert "(Luan's action)" in again.posed_port_report()["degraded_recovery"]
             seq = again._r2_seq
             again.brain.teach("hello while degraded", "GREET")
             assert again._r2_fault is None and again._r2_seq == seq + 1
+            port = (
+                json.dumps(again._g9_carrier_map(again._g9_actors), sort_keys=True, default=repr),
+                json.dumps(again._g9_population.state(), sort_keys=True, default=repr),
+                len(_sources()),
+            )
             again._enter_sleep()
             assert again._r2_fault is None and again._reason_acc is not None
+            # B 09:30Z: the sleep path leaves every port carrier and port row byte-unchanged
+            assert port == (
+                json.dumps(again._g9_carrier_map(again._g9_actors), sort_keys=True, default=repr),
+                json.dumps(again._g9_population.state(), sort_keys=True, default=repr),
+                len(_sources()),
+            )
         finally:
             again.close()
 

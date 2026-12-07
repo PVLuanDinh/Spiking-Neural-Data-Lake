@@ -6248,7 +6248,8 @@ class Brain:
         return actors, refused
 
     _G9_DEGRADED_RECOVERY = (
-        "recovery: restore the lake (brain_lake.bin) from a backup taken before the named event, "
+        "recovery: restore the lake (brain_lake.bin) from a backup (Luan's action) taken before "
+        "the named event, "
         "or wait for the re-solve repair (not built; the skipped rows stay in the lake for it)"
     )
 
