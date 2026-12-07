@@ -7163,6 +7163,7 @@ class Brain:
                 capped = self._g9_actors[pid]
                 _need(  # a solved reader is frozen already (G9_SOLVED_FROZEN): the cap meets unsolved
                     "teach_cap" not in capped.factory
+                    or capped.reader.solved is not None  # the freeze refuses it by name (14:06Z)
                     or capped.teaches < capped.factory["teach_cap"],
                     f"POSED_TEACH_CAP: {pid} is unsolved after its {capped.factory.get('teach_cap')}"
                     " teaches (the bind row's cap); refused before the append",
