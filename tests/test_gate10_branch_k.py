@@ -147,8 +147,8 @@ def test_k2_k3_stack_or_naca_learner_is_refused():
 
 
 def test_k2a_no_clip_contact_and_learned_w_in_span_of_e():
-    """40 epochs of the real label deposit on 4 codes: every learned w - w0 lies in span(E) of the taught
-    codes (residual <= 1e-9), so C contains it (r0 red 8)."""
+    """40 epochs of the real label deposit on 4 codes: every learned w - w0 lies in span(E) of the
+    taught codes (residual <= 1e-9), so C contains it (r0 red 8)."""
     learner = _learner()
     codes = _codes4(learner.n_in)
     ys = [0, 1, 1, 0]

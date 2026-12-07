@@ -210,3 +210,24 @@ the learner object, and any failure returns UNRESOLVED with the failed condition
 
 K1, K2a, K2b, K3, Q4 above; plus: a separator inside the cone at margin below D1 reads UNRESOLVED (gap
 reported); a separator needing |w| > w_max reads UNRESOLVED.
+
+## 12. Build record (2026-12-07, A+B confirmed r1 for build 05:20Z)
+
+- Reds first, own commit bf948b09 (tests/test_gate10_branch_k.py, 15).
+- capacity_certificate: `cone_signs` (per-arm sign table, masks), `cone_coverage` (K1 exact classes
+  SpikingInteractionLearner + RSTDPNeuron, no grown chat context; K2 no stack; K3 no NACA, arm derived),
+  `cone_rule_digest` (Q4), `check_cone_farkas` (exact Fraction check on the strict homogenized system:
+  rows (v_y - v_k)(x) > 0 plus t > 0; free coordinates need M^T y = 0 exactly), `cone_core` (step 1: no
+  box, maximise m in [0, cap]; m <= tol -> Farkas LP, exact check of the float y, then of its
+  limit_denominator(10^6/10^9/10^12) snaps; step 2: |w| <= w_max rows, margin >= max(D1, 1e-6 x scale)),
+  `_branch_k` (psp from learner._psp, E from `_eligibility_rows`, w_max = canonical_out_w_max, lr = max
+  neuron lr; SEPARABLE_IN_CONE only after the detached copy's `_argmax_label` reads every taught code
+  right). `diagnose_posed` gains arm= and neuron_mask=; no arm keeps point 6's reading (byte-identical).
+- growth_loop bound adapter passes arm=actor.reader.arm. CAPACITY_IN_CONE is returned to the loop as
+  UNRESOLVED with CONE_ADMISSION_WITHHELD (no admission until held silence is checked at admission);
+  SEPARABLE_IN_CONE is returned as SEPARABLE (stops growth; A_max -> LEARNING_RULE_DEFICIT as before).
+- Disclosed: the adapter passes no neuron_mask (all neurons free = a larger C: CAPACITY stays sound,
+  SEPARABLE optimistic, fail-safe under-growth); threading the teaching mask is owed.
+- Tests: 15 branch K reds pass; related certificate/loop files 141 pass.
+- First read (B's prediction recorded before it, A+B 05:20Z): ii.xor CAPACITY_IN_CONE, ii.twin
+  SEPARABLE_IN_CONE on the fixture parts. Read waits for A+B on this build sha.

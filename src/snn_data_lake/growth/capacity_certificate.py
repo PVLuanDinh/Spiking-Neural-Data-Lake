@@ -902,7 +902,284 @@ PART_D_STATE = (
 PART_D_CONE = "Part D separator not searched: the per-arm cone is unreviewed (gate 10 r1 point 6)"
 
 
-def diagnose_posed(learner, ranks_list, turns_list, labels, *, units=(), digests=None):
+#: Branch K (DESIGN gate10-posed-cone-branch-K-DESIGN-1207.md r1, A+B confirmed for build 2026-12-07
+#: 05:20Z): per-arm sign sets of the deposit factor d, derived from posed_problem._effect_read_teach and
+#: interaction_learning.interact (sec 3 / 11.1 K3). STRUCT: +1 on the item's label, -1 on a wrong answer
+#: (RSTDP_D label teaching; RSTDP_BYPASS d = PD_OUTCOME on the answer). FREE: the BrainProducer factor's
+#: sign is not yet bounded (Q3). NONE: no deposit. Any other arm is refused (not derived).
+CONE_STRUCT_ARMS = ("RSTDP_D", "RSTDP_BYPASS")
+CONE_FREE_ARMS = ("RSTDP_BRAIN", "RSTDP_BRAIN_SHUF", "RSTDP_BRAIN_PRODNEUTER")
+CONE_NONE_ARMS = ("RSTDP_NOTUNE",)
+CONE_SEPARABLE_LABEL = "in cone at band margin; reachability not shown"
+CONE_CAPACITY_LABEL = "not reachable under this rule and kernel (rank.v0)"
+CONE_SUPERSET = (
+    "SEPARABLE_IN_CONE means a solution exists in the superset C at that margin; it does not show the "
+    "rule reaches it"
+)
+_CONE_BOUNDS = {"pos": (0.0, None), "neg": (None, 0.0), "free": (None, None), "zero": (0.0, 0.0)}
+
+
+def cone_signs(arm, ys, n_lab, neuron_mask=None):
+    """signs[k][x] for the deposit coefficient c_k(x), or None when the arm is not derived."""
+    if arm in CONE_STRUCT_ARMS:
+        signs = [["pos" if y == k else "neg" for y in ys] for k in range(n_lab)]
+    elif arm in CONE_FREE_ARMS:
+        signs = [["free"] * len(ys) for _ in range(n_lab)]
+    elif arm in CONE_NONE_ARMS:
+        signs = [["zero"] * len(ys) for _ in range(n_lab)]
+    else:
+        return None
+    for k in range(n_lab):  # K4: a masked-out neuron takes no deposit
+        if neuron_mask is not None and not neuron_mask[k]:
+            signs[k] = ["zero"] * len(ys)
+    return signs
+
+
+def cone_coverage(learner, arm):
+    """None when C contains every weight the rule reaches from w0 (r1 11.1), else the failed condition."""
+    from snn_data_lake.plasticity.r_stdp import RSTDPNeuron
+    from snn_data_lake.readout.interaction_learning import SpikingInteractionLearner
+
+    if type(learner) is not SpikingInteractionLearner or any(
+        type(n) is not RSTDPNeuron for n in learner.neurons
+    ):
+        return "K1: eligibility rows are fixed per item only for RSTDPNeuron on the rank.v0 learner"
+    if getattr(learner, "stack", None) is not None:
+        return "K2: a stack bounds the weights after the deposit (clip); C does not hold"
+    if getattr(learner, "naca", None) is not None:
+        return "K3: NACA corrects the deposit sign; the arm's sign set does not hold"
+    if getattr(learner, "_g9_context", None) is not None:
+        return "K1: a grown chat context adds drive outside w"
+    if cone_signs(arm, [0], len(learner.neurons)) is None:
+        return f"K3: arm {arm!r} has no derived sign set"
+    return None
+
+
+def cone_rule_digest(learner, arm):
+    """Q4: everything the cone reading depends on besides the keys; a changed value is stale."""
+    n = learner.neurons[0]
+    consts = [
+        [float(getattr(m, a)) for a in ("lr", "a_plus", "a_minus", "tau_plus", "tau_minus")]
+        for m in learner.neurons
+    ]
+    blob = json.dumps(
+        [
+            "rank.v0",
+            type(learner).__qualname__,
+            type(n).__qualname__,
+            float(learner.t_post),
+            float(learner.tau),
+            consts,
+            arm,
+            cone_signs(arm, [0, 1], 2),
+        ],
+        sort_keys=True,
+    )
+    return hashlib.sha256(blob.encode()).hexdigest()[:16]
+
+
+def _cone_rows(base, g_rows, ys, signs):
+    """Strict system rows: for item x and k != y, (v_y - v_k)(x) = delta + coeffs . c > 0."""
+    n_lab, nc = len(signs), len(ys)
+    rows, deltas = [], []
+    for x, y in enumerate(ys):
+        for k in range(n_lab):
+            if k == y:
+                continue
+            row = np.zeros(n_lab * nc)
+            row[y * nc : (y + 1) * nc] += g_rows[y][:, x]
+            row[k * nc : (k + 1) * nc] -= g_rows[k][:, x]
+            rows.append(row)
+            deltas.append(float(base[x, y] - base[x, k]))
+    return np.array(rows), np.array(deltas)
+
+
+def check_cone_farkas(matrix, signs_flat, y):
+    """Exact (Fraction) check that y >= 0, y != 0 certifies NO z = (c, t) in K with M z > 0, where K =
+    {c by its signs, t >= 0} and the last row of M is t > 0: (M^T y) . z <= 0 for every z in K."""
+    if any(v < 0 for v in y) or not any(v > 0 for v in y):
+        return False
+    m = [[Fraction(float(a)) for a in row] for row in matrix]
+    cols = len(m[0])
+    for j in range(cols):
+        s = sum((m[r][j] * y[r] for r in range(len(m)) if y[r] != 0), Fraction(0))
+        kind = signs_flat[j]
+        if (kind == "pos" and s > 0) or (kind == "neg" and s < 0) or (kind == "free" and s != 0):
+            return False
+    return True
+
+
+def cone_core(*, w0, e_rows, psp, ys, signs, lr, w_max, base=None):
+    """Branch K's two LPs on the cone C = {w_k = w0_k + E_k^T c_k, c by `signs`} (r1 sec 4, 11.2)."""
+    from scipy.optimize import linprog
+
+    n_lab, nc = len(signs), len(ys)
+    psp = np.asarray(psp, float)
+    g_rows = [np.asarray(e_rows[k], float) @ psp.T for k in range(n_lab)]  # G_k[x', x]
+    if base is None:
+        base = psp @ np.asarray(w0, float).T  # base[x, k] = w0_k . psp(x)
+    rows, deltas = _cone_rows(base, g_rows, ys, signs)
+    bounds = [_CONE_BOUNDS[s] for k in range(n_lab) for s in signs[k]]
+    flat = [s for k in range(n_lab) for s in signs[k]]
+    nvar = n_lab * nc + 1
+    opts = {
+        "primal_feasibility_tolerance": READER["tol"],
+        "dual_feasibility_tolerance": READER["tol"],
+    }
+    # step 1, no box: maximise m in [0, cap] subject to delta + coeffs . c >= m
+    a1 = np.hstack([-rows, np.ones((len(rows), 1))])
+    cost = np.zeros(nvar)
+    cost[-1] = -1.0
+    r1 = linprog(
+        cost,
+        A_ub=a1,
+        b_ub=deltas,
+        bounds=bounds + [(0.0, READER["margin_cap"])],
+        method="highs",
+        options=opts,
+    )
+    m_free = float(r1.x[-1]) if r1.status == 0 else 0.0
+    out = {"margin_no_band": m_free, "lp_status_no_band": int(r1.status)}
+    matrix = np.vstack([np.hstack([rows, deltas[:, None]]), np.eye(1, n_lab * nc + 1, n_lab * nc)])
+    signs_flat = flat + ["pos"]
+    out["matrix"], out["signs_flat"] = matrix, signs_flat
+    if m_free <= READER["tol"]:
+        # a Farkas candidate: y >= 0, sum y = 1, sign conditions on M^T y (exactness decides)
+        nr = matrix.shape[0]
+        a_ub, b_ub, a_eq, b_eq = [], [], [np.ones(nr)], [1.0]
+        for j, kind in enumerate(signs_flat):
+            col = matrix[:, j]
+            if kind == "pos":
+                a_ub.append(col)
+                b_ub.append(0.0)
+            elif kind == "neg":
+                a_ub.append(-col)
+                b_ub.append(0.0)
+            elif kind == "free":
+                a_eq.append(col)
+                b_eq.append(0.0)
+        rf = linprog(
+            np.zeros(nr),
+            A_ub=np.array(a_ub) if a_ub else None,
+            b_ub=b_ub or None,
+            A_eq=np.array(a_eq),
+            b_eq=b_eq,
+            bounds=(0, None),
+            method="highs",
+            options=opts,
+        )
+        if rf.status == 0:
+            yf = [max(0.0, float(v)) for v in rf.x]
+            for cand in (
+                [Fraction(v) for v in yf],
+                *([Fraction(v).limit_denominator(10**d) for v in yf] for d in (6, 9, 12)),
+            ):
+                if check_cone_farkas(matrix, signs_flat, cand):
+                    return {**out, "kind": "CAPACITY_IN_CONE", "farkas": cand}
+            return {**out, "kind": "UNRESOLVED", "why": "Farkas candidate failed the exact check"}
+        return {**out, "kind": "UNRESOLVED", "why": "no separator at margin > 0 and no certificate"}
+    # step 2, band: |w_ki| <= w_max and margin >= max(D1, floor x scale)
+    d1 = float(lr) * max(float(np.abs(g).max()) for g in g_rows)
+    scale = float(max(np.abs(psp).max(), 1e-300))
+    threshold = max(d1, READER["margin_floor"] * scale)
+    out.update({"D1": d1, "threshold": threshold, "w_max": w_max})
+    if w_max is None:
+        return {**out, "kind": "UNRESOLVED", "why": "no band (w_max None)", "gap": [0.0, threshold]}
+    a_band, b_band = [], []
+    w0 = np.asarray(w0, float)
+    for k in range(n_lab):
+        if all(s == "zero" for s in signs[k]):
+            continue
+        e = np.asarray(e_rows[k], float)  # nc x n_in
+        for i in range(e.shape[1]):
+            row = np.zeros(nvar)
+            row[k * nc : (k + 1) * nc] = e[:, i]
+            a_band += [row, -row]
+            b_band += [w_max - w0[k, i], w_max + w0[k, i]]
+    r2 = linprog(
+        cost,
+        A_ub=np.vstack([a1] + ([np.array(a_band)] if a_band else [])),
+        b_ub=np.concatenate([deltas, np.array(b_band)]) if b_band else deltas,
+        bounds=bounds + [(0.0, READER["margin_cap"])],
+        method="highs",
+        options=opts,
+    )
+    m_band = float(r2.x[-1]) if r2.status == 0 else 0.0
+    out["margin"] = m_band
+    if m_band < threshold:
+        return {
+            **out,
+            "kind": "UNRESOLVED",
+            "why": "margin below the band threshold",
+            "gap": [m_band, threshold],
+        }
+    c = r2.x[:-1].reshape(n_lab, nc)
+    w = np.array([w0[k] + c[k] @ np.asarray(e_rows[k], float) for k in range(n_lab)])
+    return {**out, "kind": "SEPARABLE_IN_CONE", "weights": w, "max_abs_w": float(np.abs(w).max())}
+
+
+def _branch_k(learner, ranks_list, ys, arm, neuron_mask, log):
+    """r1: coverage, the two LPs, and the real-read verification of a separator on a detached copy."""
+    from snn_data_lake.readout.posed_problem import canonical_out_w_max
+
+    why = cone_coverage(learner, arm)
+    log.update({"branch": "K", "arm": arm, "rule_digest": cone_rule_digest(learner, arm)})
+    if why is not None:
+        return Diagnosis("UNRESOLVED", 0, log={**log, "why": why})
+    n_lab = len(learner.neurons)
+    codes = [list(r) for r in ranks_list]
+    psp = np.array([[learner._psp(learner.t_post - t) for t in code] for code in codes])
+    e_rows = [_eligibility_rows(learner, k, codes) for k in range(n_lab)]
+    w0 = np.array([list(n.w) for n in learner.neurons])
+    w_max = canonical_out_w_max(n_lab, learner.seed)
+    lr = max(float(n.lr) for n in learner.neurons)
+    r = cone_core(
+        w0=w0,
+        e_rows=e_rows,
+        psp=psp,
+        ys=ys,
+        signs=cone_signs(arm, ys, n_lab, neuron_mask),
+        lr=lr,
+        w_max=w_max,
+    )
+    log.update(
+        {
+            k: r[k]
+            for k in (
+                "margin_no_band",
+                "D1",
+                "threshold",
+                "w_max",
+                "margin",
+                "gap",
+                "why",
+                "max_abs_w",
+            )
+            if k in r
+        }
+    )
+    log["w_max_source"] = "canonical stack w_max via label_band (borrowed: Part D has no stack)"
+    if r["kind"] == "CAPACITY_IN_CONE":
+        log["label"] = CONE_CAPACITY_LABEL
+        return Diagnosis("CAPACITY_IN_CONE", 0, log=log)
+    if r["kind"] == "SEPARABLE_IN_CONE":
+        probe = _detached_copy(learner)
+        for k, n in enumerate(probe.neurons):
+            n.w = [float(v) for v in r["weights"][k]]
+        reads = [probe._argmax_label(code) for code in codes]
+        if reads == list(ys):
+            log.update({"label": CONE_SEPARABLE_LABEL, "superset": CONE_SUPERSET})
+            sep = Separator(
+                [list(map(float, row)) for row in r["weights"]], [probe.responses[i] for i in reads]
+            )
+            return Diagnosis("SEPARABLE_IN_CONE", 0, separator=sep, log=log)
+        log.update({"why": "the band separator failed the real read", "gap": [r["margin"], None]})
+    return Diagnosis("UNRESOLVED", 0, log=log)
+
+
+def diagnose_posed(
+    learner, ranks_list, turns_list, labels, *, units=(), digests=None, arm=None, neuron_mask=None
+):
     """Gate 10 (design gate10-posed-certificate-DESIGN-1206.md r1): the diagnosis on the code the
     posed read uses -- `ranks_list` is the reader learner's OWN encode of each taught item's probe-turn
     features (`PosedActor.posed_keys`), so the lift is over (line, rank) of THAT code. Grown units act
@@ -933,6 +1210,8 @@ def diagnose_posed(learner, ranks_list, turns_list, labels, *, units=(), digests
     w = farkas_witness(keys, ys, len(learner.responses))
     if w is not None:
         return Diagnosis("CAPACITY", 0, witness=w, log={**log, "path": w.path})
+    if arm is not None:  # branch K (r1): the arm's reachable cone; no arm keeps point 6's reading
+        return _branch_k(learner, ranks_list, ys, arm, neuron_mask, log)
     return Diagnosis("UNRESOLVED", 0, log={**log, "why": PART_D_CONE})
 
 

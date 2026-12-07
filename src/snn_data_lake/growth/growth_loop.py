@@ -1016,6 +1016,11 @@ class GrowthLoop:
 #: 2026-12-05 (reviewers A+B) on its C16 pass (g3-c16-port-control-1205.md). ACCEPTANCE IS NOT SOLVABILITY:
 #: C16 passed with the stack OFF; whether the stacked learner solves c1d on the posed path is unmeasured.
 CANONICAL_PROBLEMS = ("ii.xor", "ii.twin", "c1d")
+#: branch K sec 5: a CAPACITY_IN_CONE read licenses no admission until held silence is checked there
+CONE_ADMISSION_WITHHELD = (
+    "CAPACITY_IN_CONE read; admission withheld until the held-silence check at admission is built "
+    "(gate 10 folds, A, blocking)"
+)
 
 
 #: the posed side's line-set ops (readout widening law R1). Read from readout/posed_problem.py, where
@@ -1602,9 +1607,16 @@ class CanonicalGrowthAdapter:
                 self._labels,
                 units=tuple(actor.units),
                 digests=read["digests"],
+                arm=actor.reader.arm,  # branch K r1 (A+B 2026-12-07 05:20Z): the arm's cone
             )
             self.last_diagnosis.log["licence"] = POSED_LICENCE
-            return self.last_diagnosis.kind
+            kind = self.last_diagnosis.kind
+            if kind == "CAPACITY_IN_CONE":
+                # no admission on the cone licence until the held-silence check at admission exists
+                # (gate 10 folds, A, BLOCKING; branch K sec 5): read, recorded, growth withheld
+                self.last_diagnosis.log["why"] = CONE_ADMISSION_WITHHELD
+                return "UNRESOLVED"
+            return "SEPARABLE" if kind == "SEPARABLE_IN_CONE" else kind
         units, afferents = (), None
         if self.learner._g9_context is not None:
             context, units, afferents = _chat_context(self.learner)
