@@ -117,3 +117,101 @@ cold read already pays the same.
 - Q4: `posed_keys` reads with `neutered=True`; `read_held` reads with `return_neutered` (default False)
   after `reset_context`. Red 1 checks that they agree on the fixture. If they do not, which one defines the
   key? Recommended: the held read's.
+
+## 10. r1 (A and B confirmed r0 for build, 19:35Z, relayed; their combined answers folded, pre-data)
+
+### 10.1 Q1 principle (B, with A's addition)
+
+Every learned term that enters the cold held read learns on cold features. Anything the cold read zeroes may
+stay warm. The deposit sites, read from the code at 7446de9a:
+
+| site | what it learns | enters the cold held read? | key under `teach_v: 2` | why |
+|---|---|---|---|---|
+| reader step (`_reader_label_1a`, gated rules) | reader neurons | yes (the answer) | cold `learner.encode(features)` from `_turn_features` under the cold context | principle |
+| out deposit (`_out_deposit`, composite `out_v1`) | grown units' `out` | yes (`_g9_posed_out` term on the read) | cold ranks + cold afferents (delivered only) | principle (A) |
+| unit credit on keyed rows (`_unit_credit` -> `port.apply`, composite) | delivered (keyed) return rows | yes: `GrownReturnPort.context` adds `delivered` rows' weights on a cold read | cold pre (delivered offsets), cold target latencies | principle: delivered rows are NOT zeroed by the cold read |
+| read-RPE on other return rows (`port.apply`) | non-delivered return rows | no: arrivals from `pending` are zeroed on a cold read | warm (unchanged) | may stay warm. Under every gated reader (the only readers the marker allows, 10.5) the reward is 0.0, so these rows take no step at all; recorded, not changed |
+| unit-source witness training (`trace_train`, `gated_v1`, PR 58) | candidate `w_in` before admission | yes (unit crossings on the read) | `ip.ranks(text)` with no afferents | ALREADY the cold key function: `_turn_features` computes each turn's unit input as `ip.ranks(text)` with the event's afferents, and a cold plain read's afferents are all empty. Red 10 pins the held-read side here; PR 58's driver (`draw`) uses `ip.ranks(text)` and `latency(..., afferents)` default none |
+
+PR 58's SHAM arm reads `p` from `certificate_keys` (posed_keys). Under Q4, `posed_keys` now fails closed when
+it disagrees with the held read, so that path inherits the check.
+
+### 10.2 How the build does it (no pinned function changes)
+
+`_effect` and `_effect_read_teach` are on PR 59's `_reach_path()` pin, so the build does not edit them.
+- A new `PosedActor.effect(value, *, event_id)` routes a `teach_v: 2` teach to `_cold_teach` and everything
+  else to `_effect` unchanged. Its two callers move to it: `PosedActor.apply` (owner path) and the Brain's
+  staged effect (`brain.py` ~6534, live and replay). Other `_effect` callers (growth_loop held reads,
+  joint_mask_search) never carry `teach_v`. `validate_effect` refuses `teach_v` reaching `_effect` outside
+  `_cold_teach`.
+- `_cold_teach`:
+  1. **Cold pass.** Snapshot the port's episode half (`PORT_EPISODE_KEYS`) and the actor clock and last
+     event. Clear `pending`, `pre` and `post`: these are the same three clears as `_effect`'s `read_v == 2`
+     block, and static red 11 pins them token-equal. Run `_pose(value)`. This gives the reader step, the
+     out deposit and the keyed-row credit, all on cold features, with the gate on the cold pre-teach answer
+     (Q2). Restore the episode half and the clocks. The learned half (port weights, reader neurons, units'
+     `out`, `out_stats`) is kept.
+  2. **Warm pass.** Run `_pose(value)` with a pass flag that makes `_reader_label_1a` and `_out_deposit`
+     return at once, and `_unit_credit` return None. The pass flag is only consulted in those three unpinned
+     helpers. The episode advances exactly as a warm teach does today: pending arrivals, traces and clock.
+     That is the warm context the live brain answers in. `teaches` counts once: the warm pass's increment is
+     undone.
+- The key capture seam `_g9_key_capture`, in `_pose`, which is unpinned: when present on the learner, it
+  appends `(encode(features), ranks, afferents)` for the event. It is read only by the reds, by `posed_keys`'
+  Q4 check, and by the re-test. It changes no answer or state.
+
+If A or B prefer one physical implementation inside `_effect`, the build changes pinned functions. That needs
+an R-B/R-C re-run and a REACH_PATH_PIN bump on PR 59, routed through the coordinator. Not chosen here.
+
+### 10.3 Q4: the held read defines the key; KEY_MISMATCH
+
+`posed_keys` keeps its body. It then runs `read_held(turns)` per episode with the capture seam and compares
+the codes. Any difference refuses as `GATE10_REFUSED: KEY_MISMATCH`, naming the episodes, and the certificate
+reads UNRESOLVED through its existing refusal path. It is never re-keyed. It is recorded as a finding in the
+re-test. `posed_keys` restores `last_held_afferents` after.
+
+### 10.4 Q3: re-bind and the teach cap
+
+The marker is set at bind only, and actors re-bind to adopt it. A re-bind starts the reader's teach count at
+0. So a re-bind could get round TEACH_CAP_V1. Recorded:
+- The re-test binds once per run, never re-binds, and reports teach events per bind.
+- Any later live use counts teaches across all binds of one problem. That is a line in the live-restart ask
+  and is not built here.
+- Results from warm-bound actors keep the "taught on warm keys" label.
+
+### 10.5 Scope limit (disclosed)
+
+`teach_key: "cold_v1"` is refused at bind unless `reader_teach` is a gated rule (READER_TEACH_GATED). That
+covers v1 (`label_margin_v1`), centred and v2 (c) for the re-test. The reward-path arms (RSTDP_*) keep warm
+teaching. Their reader step runs inside the pinned `_effect_read_teach`, and they are out of this row.
+
+### 10.6 Reds (replace section 4; own commit before the build)
+
+1. Plain actor with a port and queued arrivals (warm): for every held item, the teach key captured in the
+   cold pass is byte-equal to the `read_held` key.
+2. Composite (L3-style AND, delivered from cold part answers): the same.
+3. Teeth: the same fixture without the marker. At least one item's teach key differs from its held key.
+4. Without the marker, a teach is byte-identical to the pre-build head (state_dict, answer).
+5. Out term: in the composite cold pass, the (ranks, afferents) given to `_out_deposit` equal those of the
+   item's held read.
+6. Keyed rows: in the cold pass, the delivered rows' pre times and target latencies equal those of the held
+   read. Non-delivered rows' weights are unchanged by a `teach_v: 2` event under a gated reader.
+7. Episode: after a `teach_v: 2` event, the port's episode half and the actor clock equal those after the
+   same event's warm pass alone, applied to the post-cold learned state.
+8. Doors: the marker is immutable; a mismatched join is refused; `teach_v` without the marker is refused;
+   a marker actor gets no warm teach; `teach_v` reaching `_effect` directly is refused; replay of a v1 teach
+   stays warm; the live home is refused (COLD_TEACH_LIVE); a marker on a non-gated reader is refused.
+9. Q4: a planted disagreement (a held read whose key differs) makes `posed_keys` refuse with KEY_MISMATCH.
+   Without the plant it passes.
+10. `gated_v1` key: on the plain fixture, every turn's captured unit input in `read_held` is `ip.ranks(text)`
+    with all-empty afferents. Each unit's held-read crossing equals `latency(unit, ip.ranks(text), tau)`,
+    the training's function.
+11. Static: `_cold_teach`'s clears are token-equal to `_effect`'s `read_v == 2` block. `_cold_teach` gets
+    features only through `_pose` -> `_turn_features`.
+12. The teach count goes up by exactly 1 per `teach_v: 2` event.
+
+### 10.7 Re-test additions (section 5)
+
+- Per problem: how many items' `posed_keys` (neutered=True) and `read_held` (return_neutered False) codes
+  differ, and why neutered and unneutered keys differ at all. This goes in section 7, beside A's finding.
+- Teach events per bind, with one bind per run (10.4).
