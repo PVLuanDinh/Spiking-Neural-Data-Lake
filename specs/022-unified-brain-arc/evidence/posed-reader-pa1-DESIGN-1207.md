@@ -110,3 +110,42 @@ O(labels x n_in) per event, as v1. There is no new state.
   Recommended: yes. It is one band implementation, and it equals the box for a fresh reader.
 - Q3: Should the competitor be the strongest wrong label even when the answer is right but thin?
   Recommended: yes (it is two-sided).
+
+## 9. r1: folds from A+B (2026-12-07 21:04Z, relayed by the coordinator)
+
+- **Steps 0 and 1 signed (B).** Unit correction to sec 1: the bound counts steps in deposit units. With
+  D1 / lr = 3.52 the figure is about **78,900** steps, not 41,837, against 3,200 teaches. The bound stands
+  as its own finding: "no guarantee of reaching" within the cap. It does not say the rule cannot reach.
+- **Q1 (A, narrowed):** the gate reads the reader's own drives with the out term excluded, and the rule is
+  bound only where the held read carries no out term.
+- **Fold 1 (B): `PA1_OUT_TERM`.** A bind with `pa1_band_v1` is refused where the held read carries an out
+  term (a composite, or `answer` out_v1).
+- **Fold 2 (B), dev gate report adds:** per-epoch leads of the two at-margin items of the step 0
+  separator (one GOAL, one GREET), a cycle flag (a teach sequence that repeats its weights), and the count
+  of steps capped at C.
+- Q2, Q3: as recommended.
+
+## 10. Build (PR 23, after the reds commit b6501239)
+
+- `posed_problem.READER_TEACH_PA1 = "pa1_band_v1"`, in `READER_TEACH_GATED`. `posed_source`: allowed on any
+  factory; refuses `PA1_NEEDS_BAND`, `PA1_NEEDS_COLD_KEY`, `PA1_OUT_TERM`; `m_r` and `teach_cap` are
+  required as for label_margin_v1. Construction checks `m_r == reader_d1(learner)` and sets
+  `reader.rule`, so the probe reads the reader in label form, as with v1.
+- `PosedActor._pa1_step`, called from `_reader_label_1a` after the warm-pass guard: it runs on the cold
+  pass's features only. `|phi|^2 = D1 / lr` (reader_d1's own kernels), `C = w_max / |phi|` with `w_max` =
+  the learner's band. On a step: `_remember` as v1's interact, then `_deposit(y, +tau/lr)` and
+  `_deposit(r, -tau/lr)` under the event's neuron mask. Nothing else is touched.
+- `Brain._g9_door`: `PA1_RULE_LIVE` refuses the marker on the live home (checked before
+  `COLD_TEACH_LIVE`).
+- **Build finding (red r3 corrected, disclosed).** Sec 2's "a full step brings that event's lead exactly
+  to D1" holds for the lead over r, the competitor the step is taken on. A third label within reach of r
+  can become the strongest once r drops. Seen on the r3 fixture: before the step y GREET 2.2691, r EXPLORE
+  2.3539, MEMORY 2.2903; after, y 2.4171, r 2.2059, so the lead over r is D1 but the lead over all is
+  0.1268. Red r3 now pins `z_y - z_r == D1` (and that the event stepped). The rule is as designed (y and r
+  only, as in multiclass PA-I); only the sentence was wrong.
+- Reds: tests/test_posed_reader_pa1.py 13 pass. Mutant (PA-I branch removed, so v1's label step runs):
+  r1, r3, r4 fail. r2 does not tell v1 from PA-I apart on which labels move (both pick y and the strongest
+  wrong label, lowest index), only r1 pins the values. Related: 250 pass across the posed, gate 10,
+  feed-path and alpha-route files; 1 pre-existing fail
+  (`test_stack_on_certificate::test_r_form_the_derived_rule_forms_are_unchanged`, already sent for the
+  battery-owed log).

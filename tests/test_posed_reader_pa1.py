@@ -130,7 +130,7 @@ def test_r1_one_thin_event_steps_tau_on_the_target_and_minus_tau_on_the_stronges
         assert calls[1][1] == pytest.approx(-tau / lr, rel=1e-12)
 
 
-# ---- R2: right and wide -> nothing; wrong -> against the strongest (= the answer); ties lowest ----
+# ---- R2: right+wide -> nothing; wrong -> against the strongest (= answer); ties lowest ----
 def test_r2_right_and_wide_deposits_nothing(monkeypatch):
     with _private_brain() as (brain, _):
         a = _bind_pa1(brain)
@@ -159,12 +159,16 @@ def test_r2_wrong_steps_against_the_strongest_and_a_tie_takes_the_lowest_index(m
         assert [li for li, _ in calls] == [y, others[1]]
 
 
-# ---- R3: an unclipped full step brings that event's lead to D1 exactly (real drives) ----
-def test_r3_an_unclipped_full_step_lands_the_items_lead_on_d1():
+# ---- R3: an unclipped full step brings that event's lead OVER r to D1 exactly (real drives) ----
+# Build finding (disclosed to A+B): the design's "lead exactly to D1" holds against r, the
+# competitor the step is taken on; a third label within reach of r can become the strongest after r
+# drops (this fixture: MEMORY 2.2903 vs r EXPLORE 2.3539). The red pins what the rule guarantees.
+def test_r3_an_unclipped_full_step_lands_the_items_lead_over_r_on_d1():
     with _private_brain() as (brain, _):
         a = _bind_pa1(brain)
         ep = _items("ii.xor")[0]
         learner = a.reader.learner
+        before = [list(n.w) for n in learner.neurons]
         rows = []
         learner.__dict__["_g9_key_capture"] = rows
         try:
@@ -177,9 +181,12 @@ def test_r3_an_unclipped_full_step_lands_the_items_lead_on_d1():
         code = list(cold["code"])
         z = [learner._drive(n, code) for n in learner.neurons]
         y = learner.responses.index(ep[-1].label)
-        lead = z[y] - max(v for k, v in enumerate(z) if k != y)
+        psp = [learner._psp(learner.t_post - t) for t in code]
+        z0 = [sum(w * p for w, p in zip(ws, psp, strict=True)) for ws in before]
+        r = max((k for k in range(len(z0)) if k != y), key=lambda k: z0[k])  # lowest on ties
+        assert z0[y] - z0[r] < _d1()  # the event stepped
         assert max(abs(w) for n in learner.neurons for w in n.w) < 4.0  # unclipped
-        assert lead == pytest.approx(_d1(), abs=1e-9)
+        assert z[y] - z[r] == pytest.approx(_d1(), abs=1e-9)
 
 
 # ---- R4: a huge loss is capped at C exactly ----

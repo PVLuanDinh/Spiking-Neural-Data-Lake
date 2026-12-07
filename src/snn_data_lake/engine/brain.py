@@ -7065,6 +7065,13 @@ class Brain:
             and type(value.get("factory")) is dict
             and "teach_key" in value["factory"]
         ):
+            # POSED READER PA-I r1 (A+B 21:04Z): dormant; the first live use is Luan's
+            _need(
+                value["factory"].get("reader_teach") != posed_problem.READER_TEACH_PA1
+                or not self._g9_on_live_home(),
+                "PA1_RULE_LIVE: reader_teach pa1_band_v1 has no live caller yet (dormant landing; "
+                "the first live use is Luan's)",
+            )
             # POSED COLD TEACH r1 (A+B 19:35Z): dormant; the first live use is Luan's
             _need(
                 not self._g9_on_live_home(),

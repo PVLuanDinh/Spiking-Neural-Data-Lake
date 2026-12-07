@@ -347,7 +347,7 @@ def behaviour_digest(reader):
     # POSED-READER RULE row (A+B 09:28Z fold 3): this probe GATES restores (G9_BEHAVIOUR_CHANGED), so a
     # reader bound with label_margin_v1 is probed in its own form, the label step (its producer is
     # never invoked); every other reader keeps the arm's form, so no saved digest moves
-    label_form = getattr(reader, "rule", None) == READER_TEACH_RULE
+    label_form = getattr(reader, "rule", None) in (READER_TEACH_RULE, READER_TEACH_PA1)
     for i, (outcome, vector) in enumerate(zip(PD_OUTCOME, (vectors[0], vectors[-1]), strict=True)):
         feedback = reader.labels[i % len(reader.labels)]
         if producer is not None and not label_form:
@@ -869,10 +869,21 @@ def posed_source(value):
         need(
             "reader_teach" not in f
             or f["reader_teach"] == READER_TEACH_RULE
+            or f["reader_teach"] == READER_TEACH_PA1
             or (f["reader_teach"] in (READER_TEACH, READER_TEACH_MARGIN) and "composite" in f),
-            "reader_teach: label_margin_v1 on any factory; label_1a or label_1a_margin on a "
-            "composite factory only",
+            "reader_teach: label_margin_v1 or pa1_band_v1 on any factory; label_1a or "
+            "label_1a_margin on a composite factory only",
         )
+        if f.get("reader_teach") == READER_TEACH_PA1:
+            # POSED READER PA-I r1 (A+B 21:04Z): defined on certified keys inside the band, and only
+            # where the held read is the reader's own drives (Fold 1: no out term on that read)
+            need("reader_band" in f, "PA1_NEEDS_BAND: pa1_band_v1 needs reader_band ratchet_v1")
+            need("teach_key" in f, "PA1_NEEDS_COLD_KEY: pa1_band_v1 needs teach_key cold_v1")
+            need(
+                "composite" not in f and "answer" not in f,
+                "PA1_OUT_TERM: pa1_band_v1 is refused where the held read carries an out term "
+                "(composite or answer out_v1)",
+            )
         # POSED COLD TEACH row r1 (A+B 19:35Z): teach as certified, opt-in at bind, one value, gated
         # readers only (sec 10.5: the reward-path arms keep warm teaching)
         need(f.get("teach_key", TEACH_KEY_COLD) == TEACH_KEY_COLD, "teach_key: cold_v1 only")
@@ -883,22 +894,24 @@ def posed_source(value):
         # POSED-READER RULE row (A+B 09:07Z): label_margin_v1 carries m_r; its value is checked
         # equal to the reader's D1 where the reader exists (PosedActor construction)
         need(
-            ("m_r" in f) == (f.get("reader_teach") in (READER_TEACH_MARGIN, READER_TEACH_RULE))
+            ("m_r" in f)
+            == (f.get("reader_teach") in (READER_TEACH_MARGIN, READER_TEACH_RULE, READER_TEACH_PA1))
             and (
                 "m_r" not in f
                 or type(f["m_r"]) is float
                 and math.isfinite(f["m_r"])
                 and f["m_r"] > 0.0
             ),
-            "m_r: a finite float > 0, only with reader_teach label_1a_margin or label_margin_v1",
+            "m_r: a finite float > 0, only with reader_teach label_1a_margin, label_margin_v1 or "
+            "pa1_band_v1",
         )
         # POSED-READER RULE stop (A+B 11:01Z item 1; per problem 11:14Z): every label_margin_v1 bind
         # carries a teach cap in teach events, at most teach_cap_for(problem, seed); an unsolved
         # reader at its cap is refused at the door
         need(
-            ("teach_cap" in f) == (f.get("reader_teach") == READER_TEACH_RULE)
+            ("teach_cap" in f) == (f.get("reader_teach") in (READER_TEACH_RULE, READER_TEACH_PA1))
             and ("teach_cap" not in f or type(f["teach_cap"]) is int and f["teach_cap"] > 0),
-            "teach_cap: a positive int, exactly with reader_teach label_margin_v1",
+            "teach_cap: a positive int, exactly with reader_teach label_margin_v1 or pa1_band_v1",
         )
         if "teach_cap" in f:
             cap = teach_cap_for(f["problem_id"], f["seed"])
@@ -1314,8 +1327,11 @@ READER_TEACH_RULE = "label_margin_v1"
 #: POSED-READER BAND row (DESIGN g10-posed-reader-band-DESIGN-1207.md r1, A+B 11:04Z): the reader's
 #: ratchet at the canonical w_max; a one-way door on the bind factory
 READER_BAND_FORM = "ratchet_v1"
+#: POSED READER PA-I (DESIGN posed-reader-pa1-DESIGN-1207.md r1, A+B 21:04Z): a passive-aggressive
+#: step to the D1 margin on the cold pre-teach drives, capped at C, projected by the band ratchet
+READER_TEACH_PA1 = "pa1_band_v1"
 #: the label_1a-family markers (one gate, `_reader_label_1a`); the reward path never runs under them
-READER_TEACH_GATED = (READER_TEACH, READER_TEACH_MARGIN, READER_TEACH_RULE)
+READER_TEACH_GATED = (READER_TEACH, READER_TEACH_MARGIN, READER_TEACH_RULE, READER_TEACH_PA1)
 #: POSED COLD TEACH row (DESIGN posed-cold-teach-DESIGN-1207.md r1, A+B 19:35Z): the bind marker
 #: (a teach deposits on its item's cold held-read features) and the teach row's version field
 TEACH_KEY_COLD = "cold_v1"
@@ -1840,8 +1856,8 @@ class PosedActor:
             reservoir_of,
         )
         _need(self.reader.labels == tuple(_IXN_INTENTS), "canonical ordered output vocabulary")
-        if factory.get("reader_teach") == READER_TEACH_RULE:
-            self.reader.rule = READER_TEACH_RULE
+        if factory.get("reader_teach") in (READER_TEACH_RULE, READER_TEACH_PA1):
+            self.reader.rule = factory["reader_teach"]
         if "reader_band" in factory:  # band row r1: the one accessor's value, never another
             band = canonical_out_w_max(len(factory["labels"]), factory["seed"])
             _need(
@@ -1850,9 +1866,9 @@ class PosedActor:
             )
             self.reader.learner._g9_reader_band = band
         _need(
-            factory.get("reader_teach") != READER_TEACH_RULE
+            factory.get("reader_teach") not in (READER_TEACH_RULE, READER_TEACH_PA1)
             or factory["m_r"] == reader_d1(self.reader.learner),
-            "m_r: label_margin_v1's floor must equal the reader's D1 (lr x |phi|^2)",
+            "m_r: label_margin_v1's / pa1_band_v1's floor must equal the reader's D1 (lr x |phi|^2)",
         )
         check_source_namespace(self.reader.labels)
         self.units = units_from_rows(factory["units"], len(_IXN_INTENTS))
@@ -2347,6 +2363,9 @@ class PosedActor:
         excluded); a thin right answer then gets the same label step (+1 on the target only)."""
         if self._teach_pass == "warm":  # cold teach r1: the reader learned in the cold pass
             return
+        if self.factory.get("reader_teach") == READER_TEACH_PA1:
+            self._pa1_step(value, event_id, features, label)
+            return
         learner = self.reader.learner
         tgt, pred = learner.responses.index(label), learner.responses.index(answer)
         counted = pred
@@ -2364,6 +2383,36 @@ class PosedActor:
         learner._g9_neuron_mask = list(value["neuron_mask"])
         try:
             learner.interact(features, label, _key=value["turns"][-1][0], _event_id=event_id)
+        finally:
+            learner._g9_neuron_mask = old_mask
+
+    def _pa1_step(self, value, event_id, features, label):
+        """POSED READER PA-I r1 (A+B 21:04Z): on this event's (cold) features, loss = max(0, D1 - (z_y -
+        z_r)) with r the strongest competitor (lowest index on ties), out term excluded; tau =
+        min(C, loss / (2 |phi|^2)), C = w_max / |phi|; +tau phi on y and -tau phi on r through the one
+        deposit body (d = +-tau / lr, e = phi), projected by the band ratchet. |phi|^2 = D1 / lr."""
+        learner = self.reader.learner
+        code = learner.encode(features)
+        z = [learner._drive(n, code) for n in learner.neurons]
+        y = learner.responses.index(label)
+        r = None
+        for k, v in enumerate(z):
+            if k != y and (r is None or v > z[r]):
+                r = k
+        d1 = self.factory["m_r"]
+        loss = max(0.0, d1 - (z[y] - z[r]))
+        if loss == 0.0:
+            return
+        lr = learner.neurons[0].lr
+        phi2 = d1 / lr
+        tau = min(learner._g9_reader_band / math.sqrt(phi2), loss / (2.0 * phi2))
+        learner._require_effect_boundary()
+        learner._remember(features, label, value["turns"][-1][0], event_id)  # as v1's interact
+        old_mask = learner._g9_neuron_mask
+        learner._g9_neuron_mask = list(value["neuron_mask"])
+        try:
+            learner._deposit(y, code, tau / lr)
+            learner._deposit(r, code, -tau / lr)
         finally:
             learner._g9_neuron_mask = old_mask
 
