@@ -236,3 +236,110 @@ def test_a_retire_of_the_refused_owners_unit_then_its_shared_admit_replays_witho
         # the retire replays as a population row (named in retired_over, not skipped); only the
         # admit's owner half is held back and counted, as in item 1
         assert brain._g9_refused["ii.twin"]["skipped"] == 1
+
+
+# ---- A+B 10:49Z: `retired_over` is the one allowed difference between apply and that replay ----
+
+#: every function that names `retired_over` (attribute or key). Writes: the two retire branches of
+#: the replay (a retire replayed over a refused carrier). Codec: the population's own carrier.
+#: Report: the port read's `refused_missing_units`. Digest: `_g9_slice_digest` only DELETES it.
+_RETIRED_OVER_SITES = {
+    ("readout/posed_problem.py", "GrownPopulation.__init__"),
+    ("readout/posed_problem.py", "GrownPopulation.state"),
+    ("readout/posed_problem.py", "GrownPopulation.from_state"),
+    ("readout/posed_problem.py", "GrownPopulation.restore_in_place"),
+    ("engine/brain.py", "Brain._g9_replay_event"),
+    ("engine/brain.py", "Brain.posed_port_report"),
+    ("engine/brain.py", "Brain._g9_slice_digest"),
+}
+
+
+def _retired_over_sites():
+    import ast
+    import pathlib
+
+    import snn_data_lake
+
+    root = pathlib.Path(snn_data_lake.__file__).parent
+    found = set()
+    for path in sorted(root.rglob("*.py")):
+        tree = ast.parse(path.read_text(encoding="utf-8"))
+        stack = [(tree, "")]
+        while stack:
+            node, qual = stack.pop()
+            for child in ast.iter_child_nodes(node):
+                name = qual
+                if isinstance(child, (ast.ClassDef, ast.FunctionDef, ast.AsyncFunctionDef)):
+                    name = f"{qual}.{child.name}" if qual else child.name
+                hit = (isinstance(child, ast.Attribute) and child.attr == "retired_over") or (
+                    isinstance(child, ast.Constant) and child.value == "retired_over"
+                )
+                if hit:
+                    found.add((path.relative_to(root).as_posix(), qual))
+                stack.append((child, name))
+    return found
+
+
+def test_retired_over_is_read_by_no_decision_path_and_no_digest():
+    """Static red (A+B 10:49Z). `retired_over` exists only because an owner was refused at boot:
+    the replay of a retire over a refused carrier writes it, the population carrier keeps it (so
+    the next boot's port read still names the refused carrier's missing units), the port report
+    reads it. No decision path (admit, join, retention read, reach skip) and no digest (held_out.v1,
+    held_digest, population prefix guard, trial slice digest) names it. A new site fails here and
+    must be ruled first. The whole-population consumers of `GrownPopulation.state()` are: the
+    copies (`_without`, `_with_units`), `population_prefix_holds` (named keys only), the rollback
+    snapshot, the checkpoint carrier, the trial copy's round-trip check, and `_g9_slice_digest`
+    (which deletes it)."""
+    assert _retired_over_sites() == _RETIRED_OVER_SITES
+
+
+def test_retired_over_is_the_one_allowed_difference_and_moves_no_read_digest_or_later_row(
+    monkeypatch,
+):
+    """Red (A+B 10:49Z). The one allowed difference between apply and a refused-owner replay is
+    `retired_over` (the refused carrier's missing units). On that boot: (i) poisoning it moves no
+    held_out.v1 item, no held_digest, no trial slice digest and no population prefix guard; (ii) a
+    later shared admit and a later retire append NO posed row (while any actor is refused both are
+    refused by name, at apply as at this boot), so no written row can carry it. A trial row on
+    that boot differs from apply's anyway (its slice holds the live actors only, without the
+    refused one); `retired_over` is not in its digest."""
+    from test_multi_problem_port_2dii import _grower, _publish_xor
+
+    from snn_data_lake.readout.posed_problem import PosedRefused, population_prefix_holds
+
+    with _port_brain() as (brain, _):
+        _two(brain, solve=False)
+        _publish_xor(brain)
+        carriers, n = _checkpoint(brain)
+        assert brain.retire_posed_unit("ii.twin", 11, ledger=_grower()) is None
+        with monkeypatch.context() as m:
+            _live_true(m)
+            value, ticket = _value_and_ticket(brain, "ii.twin", _unit(12))
+            value["birth_rows"] = [r for r in value["birth_rows"] if r["unit_id"] in (10, 12)]
+            brain._g9_apply_source(value, ticket=ticket)
+        brain._g9_actors = _boot_from(brain, carriers, n, _damage("ii.twin"))
+        pop, xor = brain._g9_population, brain._g9_actors["ii.xor"]
+        assert pop.retired_over == {"ii.twin": [11]}
+
+        def reads():
+            before = pop.state()
+            population_prefix_holds(before, pop)
+            return (
+                json.dumps(brain.held_output_record("ii.xor"), sort_keys=True),
+                xor.held_digest(),
+                brain._g9_slice_digest(brain._g9_actors, pop),
+            )
+
+        clean = reads()
+        pop.retired_over = {"ii.twin": [11, 999], "ii.nobody": [7]}
+        assert reads() == clean
+        pop.retired_over = {"ii.twin": [11]}
+
+        k = len(_posed_events())
+        refused = brain.retire_posed_unit("ii.xor", 2, ledger=_grower())
+        assert refused["kind"] == "retire_refused" and refused["refused"] == ["ii.twin"]
+        with monkeypatch.context() as m, pytest.raises(PosedRefused, match="every admit is refused"):
+            _live_true(m)
+            value, ticket = _value_and_ticket(brain, "ii.xor", _unit(13))
+            brain._g9_apply_source(value, ticket=ticket)
+        assert len(_posed_events()) == k
