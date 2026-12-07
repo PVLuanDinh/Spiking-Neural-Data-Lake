@@ -59,7 +59,14 @@ def _older(sha, rel):
 
 
 def _bind_marked(
-    brain, *, arm="RSTDP_BRAIN", problem_id="ii.twin", rule=RULE, m_r=None, teach_cap=400, **kw
+    brain,
+    *,
+    arm="RSTDP_BRAIN",
+    problem_id="ii.twin",
+    rule=RULE,
+    m_r=None,
+    teach_cap=TEACH_CAP_V1,
+    **kw,
 ):
     """The fixture `_bind` with the rule marker added to its factory (no other change)."""
     real = brain.bind_part_d_reader
@@ -238,7 +245,13 @@ def test_r_any_problem_the_marker_binds_on_a_plain_and_a_composite_factory(arm):
         assert a.factory["reader_teach"] == RULE and a.factory["m_r"] == D1
         assert "composite" not in f
         _bind(brain, problem_id="ii.xor", first=0, origin="constructed")
-        q = {**_q_factory(brain), "arm": arm, "reader_teach": RULE, "m_r": D1, "teach_cap": 400}
+        q = {
+            **_q_factory(brain),
+            "arm": arm,
+            "reader_teach": RULE,
+            "m_r": D1,
+            "teach_cap": TEACH_CAP_V1,
+        }
         assert posed_source({"op": "bind", "problem_id": Q, "factory": q})
 
 
@@ -307,7 +320,7 @@ def test_r_door_old_refuses_the_previous_build_refuses_marked_plain_and_composit
         assert "composite" not in f and f["reader_teach"] == RULE
         with pytest.raises(old.PosedRefused, match="factory fields|reader_teach"):
             old.posed_source({"op": "bind", "problem_id": f["problem_id"], "factory": f})
-        q = {**_q_factory(brain), "reader_teach": RULE, "m_r": D1, "teach_cap": 400}
+        q = {**_q_factory(brain), "reader_teach": RULE, "m_r": D1, "teach_cap": TEACH_CAP_V1}
         assert posed_source({"op": "bind", "problem_id": Q, "factory": q})
         with pytest.raises(old.PosedRefused, match="factory fields|reader_teach"):
             old.posed_source({"op": "bind", "problem_id": Q, "factory": q})
@@ -557,7 +570,7 @@ def test_r_teach_cap_bind_refuses_a_marked_bind_without_a_positive_int_cap(bad):
             posed_source({"op": "bind", "problem_id": f["problem_id"], "factory": f})
 
 
-def test_r_teach_cap_an_unsolved_reader_is_refused_at_its_cap_and_the_cap_survives_restart():
+def test_r_teach_cap_an_unsolved_reader_is_refused_at_its_cap_and_the_cap_survives_restart(capsys):
     from snn_data_lake.engine.brain import make_brain
     from snn_data_lake.substrate import home
 
@@ -586,7 +599,10 @@ def test_r_teach_cap_an_unsolved_reader_is_refused_at_its_cap_and_the_cap_surviv
         try:
             b = again._g9_actors["ii.twin"]
             assert b.factory["teach_cap"] == 8 and b.teaches == 8  # the cap rides the bind row
-            assert again.posed_port_report()["unsolved_at_teach_cap"] == at_cap  # boot report
+            assert again.posed_port_report()["unsolved_at_teach_cap"] == at_cap
+            boot = capsys.readouterr().err  # A's boot line (11:11Z): named at boot, one per reader
+            assert boot.count("unsolved at teach cap") == 1
+            assert "posed actor ii.twin unsolved at teach cap (8 teaches, cap 8)" in boot
             with pytest.raises(PosedRefused, match="POSED_TEACH_CAP"):
                 again.learn_part_d_episode("ii.twin", ep, **_masks(b))
         finally:
@@ -594,9 +610,38 @@ def test_r_teach_cap_an_unsolved_reader_is_refused_at_its_cap_and_the_cap_surviv
 
 
 def test_r_teach_cap_ceiling_is_the_registered_l1_cap():
-    """Item 3 owed line 1 (A+B 11:05Z): the cap's source is a registered constant (the L1 cap of
-    amendment A1) and the ceiling sits on it; raised only by dated amendment after the band."""
-    assert TEACH_CAP_V1 == 400 and TEACH_CAP_CEILING == TEACH_CAP_V1
+    """Item 3 owed line 1 (A+B 11:05Z; units 11:11Z): teach_cap counts teach EVENTS, one per item
+    episode, so the registered source is A1's 400 epochs x the L1 twin fixture's 4 items per epoch;
+    the ceiling sits on it; raised only by dated amendment after the band."""
+    from snn_data_lake.readout.taught_problems import PROBLEMS
+
+    (epoch,) = PROBLEMS["ii.twin"].teach_epochs(50182, 1)
+    assert len(epoch) == 4
+    assert TEACH_CAP_V1 == 400 * len(epoch) == 1600 and TEACH_CAP_CEILING == TEACH_CAP_V1
+
+
+def test_r_teach_cap_an_l1_reader_flooring_at_epoch_314_is_not_refused():
+    """The slowest L1 floor measured (epoch 314, run 50182) is inside the cap: the counter is
+    planted at 313 epochs of twin teaches, and the whole 314th epoch is taken."""
+    with _private_brain() as (brain, _):
+        _, _, a = _bind_marked(brain)
+        a.teaches = 313 * 4  # planted counter: the door judges teaches against the cap
+        _epoch(brain, a, "ii.twin")
+        assert a.teaches == 314 * 4 < TEACH_CAP_V1
+        assert brain.posed_port_report()["unsolved_at_teach_cap"] == {}
+
+
+def test_r_teach_cap_a_reader_solved_on_its_last_allowed_teach_is_not_listed():
+    """(b) 11:11Z: listed only while unsolved. Solved stamp PLANTED at the cap (a real solve on
+    exactly the last allowed teach needs a seed search); a refused reader is not in the registry."""
+    with _private_brain() as (brain, _):
+        _, _, a = _bind_marked(brain, teach_cap=4)
+        _epoch(brain, a, "ii.twin")
+        assert brain.posed_port_report()["unsolved_at_teach_cap"] == {
+            "ii.twin": {"teaches": 4, "teach_cap": 4}
+        }
+        a.reader.solved = {"planted": True}
+        assert brain.posed_port_report()["unsolved_at_teach_cap"] == {}
 
 
 def test_r_teach_cap_source_a_live_home_bind_carries_the_registered_cap(monkeypatch):

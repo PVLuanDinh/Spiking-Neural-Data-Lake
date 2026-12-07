@@ -1285,9 +1285,12 @@ READER_TEACH_MARGIN = "label_1a_margin"
 READER_TEACH_RULE = "label_margin_v1"
 #: the label_1a-family markers (one gate, `_reader_label_1a`); the reward path never runs under them
 READER_TEACH_GATED = (READER_TEACH, READER_TEACH_MARGIN, READER_TEACH_RULE)
-#: teach_cap's registered source (A+B 2026-12-07 11:05Z, item 3 owed line 1): 400 teach EPOCHS' worth
-#: is the L1 cap of amendment A1 (c1040d31, stated before data); a live bind carries exactly this
-TEACH_CAP_V1 = 400
+#: teach_cap's registered source (A+B 2026-12-07 11:05Z, item 3 owed line 1; units fixed 11:11Z):
+#: teach_cap counts TEACH EVENTS (one learn_part_d_episode = one item), so A1's 400 EPOCHS (c1040d31,
+#: stated before data) times the L1 twin fixture's 4 items per epoch; a live bind carries exactly this
+TEACH_CAP_L1_EPOCHS = 400
+TEACH_CAP_L1_ITEMS_PER_EPOCH = 4
+TEACH_CAP_V1 = TEACH_CAP_L1_EPOCHS * TEACH_CAP_L1_ITEMS_PER_EPOCH
 #: the ceiling every label_margin_v1 bind's teach_cap sits under (= the L1 cap, amendment A1); raised
 #: only by a dated amendment after the posed-reader band lands
 TEACH_CAP_CEILING = TEACH_CAP_V1

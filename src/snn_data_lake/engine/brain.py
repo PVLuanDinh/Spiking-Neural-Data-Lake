@@ -6236,6 +6236,28 @@ class Brain:
         self._g9_refused_logged = {pid for pid in refused if pid in ledger}
         return actors, refused
 
+    @staticmethod
+    def _g9_at_teach_cap(actors):
+        """Item 3 owed line 2: every registered label_margin_v1 actor still UNSOLVED with
+        teaches >= its teach_cap (a solved reader is frozen and drops off; a refused one is not in
+        the registry). The hand-off to growth, never a silent stall."""
+        return {
+            pid: {"teaches": a.teaches, "teach_cap": a.factory["teach_cap"]}
+            for pid, a in sorted(actors.items())
+            if "teach_cap" in a.factory
+            and a.reader.solved is None
+            and a.teaches >= a.factory["teach_cap"]
+        }
+
+    def _g9_report_teach_caps(self, actors):
+        """The boot line (A's form, A+B 11:11Z): one line per reader unsolved at its teach cap."""
+        for pid, row in self._g9_at_teach_cap(actors).items():
+            self._report_ixn_refusal(
+                f"posed actor {pid} unsolved at teach cap "
+                f"({row['teaches']} teaches, cap {row['teach_cap']}); waits on growth",
+                ValueError("POSED_TEACH_CAP"),
+            )
+
     def _g9_report_refusals(self, ixn, only=None):
         """One line per refused posed actor (boot, and a rollback that refuses one mid-session),
         and one per actor back in service after an earlier refusal."""
@@ -6648,13 +6670,7 @@ class Brain:
                 "frozen_by": {} if pop is None else copy.deepcopy(pop.frozen_by),
                 "mid_episode_binds": [] if pop is None else copy.deepcopy(pop.mid_episode_binds),
                 # item 3 owed line 2: the hand-off to growth, never a silent stall
-                "unsolved_at_teach_cap": {
-                    pid: {"teaches": a.teaches, "teach_cap": a.factory["teach_cap"]}
-                    for pid, a in sorted(self._g9_actors.items())
-                    if "teach_cap" in a.factory
-                    and a.reader.solved is None
-                    and a.teaches >= a.factory["teach_cap"]
-                },
+                "unsolved_at_teach_cap": self._g9_at_teach_cap(self._g9_actors),
                 **copy.deepcopy(self._g9_port_counts),
             }
 
@@ -8061,6 +8077,7 @@ class Brain:
                     if actor.factory["population_origin"] == "born"
                 )
                 self._g9_report_refusals(staged)
+                self._g9_report_teach_caps(staged_actors)
                 moved = {
                     pid: actor.reader
                     for pid, actor in sorted(staged_actors.items())
