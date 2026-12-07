@@ -1,0 +1,343 @@
+# POSED-READER RULE row: one answer-learning rule for ALL posed problems: DESIGN r0 (draft, 2026-12-07)
+
+Owed row from A+B (relay 2026-12-07 05:20Z, recorded in g10 retention-cone notes): "one posed-reader rule for all
+posed problems (label teaching like O3, or an exploration term), plus a retention read and a one-way door for old
+journals. O3 stays composite-only until this row lands." Draft only: no build, no seed, no run until A+B confirm.
+Branch claude/project-thread-583k9p, cut from PR 23 head d9c99be1. "Build the G3 growth runners" owns PR 23 merges.
+
+## 1. Facts (build d9c99be1)
+
+- F1. Two production reader arms (`PRODUCTION_ARMS`, posed_problem.py:32). RSTDP_BRAIN: `interact(features,
+  reward)` with the BrainProducer factor, deposited only on the neuron that answered. RSTDP_D: `interact(features,
+  label)` ungated: +1 on the target EVERY teach, -1 on a wrong answer.
+- F2. Why-look d3b5a679 (g10-alpha-parts-whylook/READING.md): under RSTDP_BRAIN real taught ii.twin and ii.xor stall
+  at 2/4 with a constant answer; label neurons' |w| identical at epochs 50 and 200 (the factor goes quiet once the
+  outcome is predicted; the other label is never answered, so never deposited on). RSTDP_D solves twin at epoch 116,
+  xor never: the posed code pairs items 1~4 and 2~3 (eligibility rows differ <= 1.5e-5 inside pairs), xor gives
+  opposite labels inside each pair. xor is a unit-source problem (another thread), not a rule problem.
+- F3. O3 (d7bb5efc) and its margin form (52dbc85e): composite-only marker `reader_teach` = `label_1a` /
+  `label_1a_margin` + `m_r`. Gate = the ONE helper `out_arm_d("1a", ...)`; wrong -> the existing label step;
+  right but lead < m_r -> the same step (+1 target only); right by m_r -> nothing. Producer never called (red
+  R-REWARD-PATH-OFF). Run 50142: PATH SHOWN-HELD 16/16 at m_r(iii) = 0.2029078, last step epoch 17-29.
+- F4. The reader's code is `rank_code` (rank_order_coding.py:23), always a PERMUTATION of 0..n_in-1. PSP kernel and
+  STDP eligibility kernel are the same exp(-dt/tau) (a_plus 1.0, tau_plus = tau). So for every code,
+  |phi|^2 = sum_{k=0}^{n_in-1} psp(t_post - k)^2 is a constant of the reader, and one +1 deposit on code i moves
+  any neuron's drive on code j by lr x phi_i . phi_j <= lr x |phi|^2 (Cauchy-Schwarz, equality at j = i).
+  Posed reader (n_in 256, t_post 256, tau 8, lr 0.06): |phi|^2 = 3.5208117, so D1 := lr x |phi|^2 = 0.2112487.
+  This is the "D1 one deposit" already used by branch K (twin margin 0.5079 vs D1 0.2112) and the bound that
+  m_r(iii) = 0.2029 sat just under.
+- F5. Each posed problem has its OWN reader (`PosedActor.reader`). Teaching problem B never writes problem A's
+  reader weights. What B can move in A's read is shared state only: pool fork, feeds of shared population units
+  (port Brain), return rows, grown units' out. The reader rule does not touch any of those.
+- F6. Branch K (capacity_certificate.py:910) certifies label-signed arms (CONE_STRUCT_ARMS: RSTDP_D, BYPASS);
+  RSTDP_BRAIN is CONE_FREE (producer factor unconstrained), so its certificate cannot resolve.
+- F7. Posed teaches are re-executed in journal order on replay; nothing in the posed path draws randomness for the
+  reader's step today.
+
+## 2. The rule (choice and reasons)
+
+RULE `label_margin_v1` (recommended): every posed reader learns by ERROR-GATED LABEL TEACHING WITH A MARGIN FLOOR,
+i.e. exactly the built `label_1a_margin` step (F3), with the floor fixed by the reader, not by the problem:
+
+    m_r = D1(reader) = lr x sum_{k=0}^{n_in-1} psp(t_post - k) x elig(t_post - k)      (= 0.2112487 today)
+
+- wrong answer -> `interact(features, label)` (+1 target, -1 answer);
+- right, lead (target drive minus top other label's, out term excluded) < m_r -> same call (+1 target only);
+- right with lead >= m_r -> nothing. The producer is never called. No new step, one helper (P2).
+
+Why this and not an exploration term:
+1. Posed teaching always carries the label (`turns[-1][2]`). Reward-on-answer throws it away and, F2, stalls; an
+   exploration term only works around a signal the brain already has.
+2. Determinism and replay (F7): the label rule draws nothing. An exploration term needs either an RNG (state into
+   every snapshot and journal replay; a new failure surface) or a deterministic schedule, which is a second rule.
+3. Certifiable (F6): the label rule's deposits have label signs (c_y >= 0, c_k <= 0), so branch K's STRUCT cone
+   holds for every marked reader whatever its arm. This is what lets the brain "pick existing neurons first, grow
+   only if needed" (Luan, Dec 6 19:18Z): the certificate can say CAPACITY (grow) vs SEPARABLE (select) only on a
+   certifiable rule. Under RSTDP_BRAIN every posed certificate stays UNRESOLVED.
+4. Retention (sec 4): a problem whose items all clear m_r deposits NOTHING when taught again, so re-teaching a
+   solved problem is a no-op on its reader; reward-on-answer keeps depositing on right answers.
+5. Evidence: twin solved under label teaching (F2), composites PATH SHOWN-HELD (F3); nothing comparable exists for
+   any exploration variant.
+
+Why the floor is D1: it is the largest change ONE thin step (the only step left once every answer is right) can
+make to any item's margin, for EVERY problem (F4), so it is problem-independent and needs no probe on spent seeds
+(m_r(iii) needed one). D1 >= m_r(iii) for every problem.
+
+COST, said plainly: posed readers no longer learn under the brain's reward rule. Every result under this rule says
+"WITH error-gated label teaching (margin floor D1)", never "under the brain's reward rule". RSTDP_BRAIN stays a
+reader arm for instruments and controls (G5 arm comparisons), not as the posed learning rule.
+
+Not claimed by the rule: it cannot make a non-separable code separable (xor, F2). Under the rule, a problem that
+is CAPACITY in branch K's cone needs a unit (grow); the rule only guarantees learning where the code is separable
+by a margin. The run says so (sec 5, xor arm).
+
+## 3. Journal and replay compatibility (one-way door)
+
+- Marker: factory `"reader_teach": "label_margin_v1"` with `"m_r"`, on ANY posed factory (composite or not). Bind
+  validation refuses unless `m_r` == D1 of the reader as constructed (same formula, exact float), so a later change
+  of lr/tau/t_post cannot silently change an old row's floor.
+- Old builds refuse new rows: d9c99be1 and earlier refuse `reader_teach` on a non-composite factory ("composite
+  factory only") and refuse the value `label_margin_v1` on a composite (unknown value). Builds before d7bb5efc
+  refuse the key outright ("factory fields"). Red R-DOOR-OLD-REFUSES runs the d9c99be1 bind validator on a new row.
+- New build replays old rows as written: an unmarked bind replays under its arm (F1); `label_1a` / `label_1a_margin`
+  replay as built. No reader is migrated or rewritten (red R-OLD-JOURNAL-REPLAY: a journal written by d9c99be1
+  boots to byte-equal reader weights and held_out.v1 records on the new build).
+- New binds (write time, not row validation): a bind written on a LIVE home must carry `label_margin_v1`;
+  unmarked, `label_1a` and `label_1a_margin` binds are refused on a live home (`assert_not_live_home` precedent, as
+  "plain" is today). Off a live home (fixtures, instruments, controls) every form stays allowed. Composite binds
+  move to `label_margin_v1` too; `label_1a*` become replay-only on live homes.
+- Learner replay: `SpikingInteractionLearner.replay` re-drives recorded feedback UNGATED. The posed path does not
+  call it today; a marked reader refuses it (red R-NO-UNGATED-REPLAY), until R2/T103 rules otherwise.
+- No live brain change: the live brain holds no posed problem bound under this rule; nothing here restarts or
+  migrates it (that stays Luan's ask).
+
+## 4. Retention of already-solved problems (P4b, held_out.v1)
+
+- What the rule can and cannot move (F5): it writes only the acting reader. So under this rule a solved problem's
+  reader is moved only by its own teaching, and that is a no-op once its floors clear. Shared state (pool, shared
+  units, return rows, out) is moved by OTHER rows; the read below checks the whole held output, not the reader.
+- Retention read (reuses tests/alpha_retention_port.py shape and `held_out_check`, 85ad7b89):
+  - RR1 own: after floors clear, N = 40 more epochs of own teaching; held_out.v1 record byte-equal (deterministic by
+    construction under the gate; labelled so, earns nothing alone).
+  - RR2 others: on one Brain, P1 = ii.twin taught under the rule to floors, record h1 = held_output_record(P1).
+    Then teach, 40 epochs each: P2 = ii.xor (never solves, so its reader deposits every epoch: worst-case stressor)
+    and P3 = c1d. After each, held_out_check(P1, h1). Twice: a plain Brain and a multi_problem_port Brain (one
+    shared population).
+  - Verdicts: HELD everywhere = "solved problems held under others' teaching (this fixture)". Any MOVED = LOSS,
+    P8 finding, no retune; the row does not land on live homes until a loss is explained. UNREAD (platform key
+    changed) = no claim.
+- RR3 rule switch: binding new problems under the rule never changes an old-rule problem's held_out.v1 record
+  (same Brain, one old-rule problem bound first, then a new-rule problem taught 40 epochs).
+
+## 5. Learnability pre-data test on fixtures (intents in their own commit after A+B confirm this design)
+
+Fixtures: the why-look's constructed parts (2 units, w_in 0.1 x 52, theta 0.5, window 12, feed 0.0) and the
+reader-margin run's composite fixture. 8 FRESH seeds, claimed after the intents are confirmed (board line through
+the coordinator). Cap 200 epochs for parts, 40 for the composite (as in 50142). Read once, no retune, no extension.
+
+| arm | problem | arms read | prediction (pre-data) |
+|---|---|---|---|
+| L1 | ii.twin | marked, reader arm RSTDP_BRAIN and RSTDP_D | SOLVED-HELD both (all right, every lead >= D1) by 200; same weights for both arms (the producer is never called) |
+| L2 | ii.xor | marked, both arms | NOT SOLVED at 200 (code not separable); weights stay bounded (perceptron cycling); branch K read beside: CAPACITY or UNRESOLVED, never SEPARABLE |
+| L3 | composite AND (50142 fixture) | marked, m_r = D1 | PATH SHOWN-HELD 16/16 at 40 (50142 cleared 0.2029 by epoch 29; D1 is 4% higher, risk named) |
+| C1 | ii.twin, ii.xor | UNMARKED RSTDP_BRAIN | 2/4 constant answer, byte-equal to why-look rows (old path unchanged) |
+
+Tiers per run: SOLVED-HELD (right x4, every lead >= D1, and right after 40 more epochs) / SOLVED-THIN / NOT SOLVED.
+Beside: first all-right epoch, first floors-cleared epoch, label steps per epoch, min lead per item, label neurons'
+|w| per epoch. Then the retention read (sec 4) on the same seeds.
+
+## 6. Reds (intent list; own commit before code)
+
+- R-RULE-EQ-MARGIN: on a marked reader the step equals the built `label_1a_margin` step with m_r = D1 (golden grid).
+- R-D1-EXACT: D1 from the formula equals the measured drive change of one +1 deposit on code i read on code i
+  (|d| <= 1e-12), and is >= the change on any other code (random permutations).
+- R-M_R-BOUND: bind refuses `m_r` != D1(reader); `m_r` only with `label_margin_v1`.
+- R-ANY-PROBLEM: the marker binds on a non-composite factory and on a composite factory; both arms.
+- R-REWARD-PATH-OFF (extended): producer never called and `interact` never gets a float on a marked teach.
+- R-DOOR-OLD-REFUSES, R-OLD-JOURNAL-REPLAY, R-LIVE-HOME-MARKED, R-NO-UNGATED-REPLAY (sec 3).
+- R-CONE-STRUCT: branch K reads a marked reader with the STRUCT cone whatever its arm.
+- R-ONE-HELPER: static: the gate is the one `out_arm_d("1a", ...)` call site; `label_1a*` code paths unchanged.
+
+## 7. Scale line
+
+Per teach: one extra drive read over the labels (L x n_in multiply-adds) for the lead, the same size as the
+`respond` already done; no new state per reader; D1 computed once at bind in O(n_in). Readers are per problem and
+n_in is fixed (256), so cost grows with problems x teaches, not with total neuron count. At millions of neurons the
+rule adds nothing per neuron. The retention read's cost is one held_out.v1 record per solved problem per check
+(already priced in 85ad7b89's scale line).
+
+## 8. Open questions for A+B
+
+- Q1. Rule: `label_margin_v1` (recommended) vs an exploration term on RSTDP_BRAIN (reasons in sec 2).
+- Q2. Floor: m_r = D1 (recommended: one thin step, problem-independent) vs 2 x D1 (also covers a full wrong-answer
+  step, +1 and -1, which can move another item's margin by up to 2 x D1) vs per-problem m_r(iii).
+- Q3. Thin step: +1 on the target only, as built (recommended, P2) vs also -1 on the runner-up (a true multiclass
+  margin step; a second step form).
+- Q4. Arm under the marker: keep RSTDP_BRAIN allowed with its producer constructed but never called (recommended:
+  no reader state schema change) vs require RSTDP_D.
+- Q5. Live-home write-time refusal of unmarked and `label_1a*` binds: in this row (recommended) or with the landing.
+- Q6. R-CONE-STRUCT (branch K adapter reads the marker) in this row (recommended, one adapter line) or by the cone
+  owner.
+- Q7. Composite results under `label_1a_margin` (0.2029) stay labelled with their own rule; none carries to D1
+  without L3.
+
+## 9. Not claimed
+
+No result until the run. No live use. No composition claim. xor stays with the unit-source row.
+
+## 10. r1: A+B CONFIRMED r0 for r1 WITH CHANGES (relay 2026-12-07 09:05Z). Folds, written before any build
+
+Where this section and sections 1-9 differ, this section holds.
+
+### 10.1 Q1 rule: `label_margin_v1` adopted
+
+- Every result under the rule carries "WITH error-gated label teaching (margin floor D1)", never "under the brain's
+  reward rule". The chat learner (`brain._ixn`) is untouched: the marker exists only on posed factories.
+- Earlier posed results that relied on REWARD learning (reader bound with the fixture `_bind` default arm
+  RSTDP_BRAIN, tests/test_g9_posed_actor.py:19, and no `reader_teach`), located from the drivers: why-look
+  RSTDP_BRAIN rows (d3b5a679); feed-path probe on spent 50110; row (b) dev control 50110 and the row (b) re-run
+  (tests/alpha_learnability.py); path run 50126 (tests/alpha_path_learnability.py). Label-taught (ungated
+  RSTDP_D): parts readers in tests/alpha_retention_port.py and the branch K probes. Gated (`label_1a*`): feed-path
+  run 50134, (c) vote 50150-50157 (tests/alpha_learned_vote.py), reader-margin run 50142. Every one keeps its own
+  label; nothing is re-labelled or re-read by this row.
+
+### 10.2 Q2 floor m_r = D1, with the proof (not 2 x D1)
+
+Claim: for a posed reader, one +1 label deposit made on code i changes any neuron's drive on any code j by
+lr x phi_i . phi_j, and |lr x phi_i . phi_j| <= D1 := lr x |phi|^2, with equality at j = i.
+
+Proof, from the code (build d9c99be1):
+1. Drive (interaction_learning.py `_drive`): v_n(j) = sum_s w_n[s] x psp(t_post - c_j[s]), psp(dt) = exp(-dt/tau)
+   for dt > 0, else 0. Write phi_j[s] = psp(t_post - c_j[s]), so v_n(j) = w_n . phi_j (linear in w).
+2. Deposit (`_deposit` -> `RSTDPNeuron.reward` -> `reward_deltas`): delta w_n[s] = lr x d x e[s], with e[s] the
+   STDP eligibility of synapse s after pre spikes at c_i[s] and the post spike at t_post, a_plus 1.0, tau_plus = tau
+   (interaction_learning.py:400-406), so e[s] = phi_i[s]. The posed reader has no stack and no naca
+   (`g5_part_d_cells._learner` builds `SpikingInteractionLearner(labels, n_in, seed)`, both default None), so
+   nothing else touches w. Hence delta v_n(j) = lr x d x phi_i . phi_j; for the +1 step, d = 1.
+3. `rank_code` (rank_order_coding.py:23) returns a permutation of 0..n_in-1 for every input, so the multiset
+   {phi_j[s]} = {psp(t_post - k) : k = 0..n_in-1} is the same for every code j, and |phi_j|^2 = |phi|^2 is a constant
+   of the reader.
+4. Cauchy-Schwarz: |phi_i . phi_j| <= |phi_i| |phi_j| = |phi|^2, equality iff phi_j = phi_i (j's code = i's code).
+   So |delta v_n(j)| <= lr x |phi|^2 = D1. A margin (target drive minus another label's drive) changes under a +1
+   step on ONE neuron by at most D1. QED.
+5. Number: n_in = t_post = 256, tau = 8, lr = 0.06: |phi|^2 = sum_{k=1}^{256} exp(-2k/8) = 3.5208117,
+   D1 = 0.2112487.
+
+Not 2 x D1 (A+B): once answers are right only the thin step (+1 target only) is left, which moves any margin by
+at most D1.
+
+### 10.3 Q3 thin step: +1 on the target only (P2)
+
+As built. A runner-up step (-1 on the top other label) comes only by a dated amendment, and only if the
+saturation read (10.8) shows a stall.
+
+### 10.4 Q4 RSTDP_BRAIN allowed, producer inert
+
+- The marker binds on either production arm. On RSTDP_BRAIN the BrainProducer is constructed (reader state schema
+  unchanged) and never invoked.
+- Reds: R-PRODUCER-INERT-STATIC (the marked branch of `_effect_read_teach` and `_reader_label_1a` contain no
+  reference to `producer`; AST scan); R-PRODUCER-INERT-DYNAMIC (a producer whose `factor` raises, installed on a
+  marked RSTDP_BRAIN reader, survives 40 teaching epochs; its saved state is byte-equal before and after).
+- L1's "same weights for both arms" becomes red R-ARMS-BYTE-EQUAL: on one fixture and seed, a marked RSTDP_BRAIN
+  reader and a marked RSTDP_D reader hold byte-equal weights after every epoch (the reader seed does not depend on
+  the arm; checked in the red, refused if it does).
+- Every result names the reader arm. Disclosed: a marked RSTDP_BRAIN reader's certificate uses the STRUCT cone
+  (10.6); an UNMARKED RSTDP_BRAIN reader's certificate stays free-sign (CONE_FREE).
+
+### 10.5 Q5 live-home refusal in this row
+
+Built here: on a live home, a NEW bind without `label_margin_v1` (unmarked, `label_1a`, `label_1a_margin`) is
+refused at write time; replay of old rows is unaffected. Goes on Luan's first-restart ask (the live brain's first
+restart on a build carrying this row), with the note that it changes nothing already bound.
+
+### 10.6 Q6 branch K reads the marker
+
+- The marker goes into the rule digest the certificate is taken under (so a certificate taken before marking is
+  stale, refused by the existing stale-digest check).
+- A marked reader is read with CONE_STRUCT_ARMS' cone whatever its arm. Reds: R-CONE-STRUCT (marked RSTDP_BRAIN ->
+  STRUCT cone) and R-CONE-FREE-KEPT (unmarked RSTDP_BRAIN still reads CONE_FREE).
+
+### 10.7 Q7 and MEDIUM 1: which answer the gate judges
+
+- No result at m_r(iii) = 0.2029 carries to D1 without L3. If L3 misses at epoch 40 it is a finding; no
+  extension, no retune.
+- From the code (`_effect_read_teach`, posed_problem.py:2318-2326): `answer = learner.respond(features)` is taken
+  while the actor's `_g9_posed_out` is set, so `_argmax_label` adds the out term (interaction_learning.py
+  `_argmax_label`, posed_out branch). `_reader_label_1a` sets pred = index(answer). So "wrong" is judged on the FULL
+  read, out term included. The lead (the margin test) is computed from `learner._drive` only, out term EXCLUDED.
+  Both stay as built; under `label_margin_v1` the step is: full read wrong -> label step; full read right and
+  reader lead < D1 -> thin step; else nothing.
+- Red R-OUT-FLIP: a planted out vote (up to 0.893, above D1) that flips a full read whose reader lead is >= D1
+  makes the teach a WRONG answer and one label step follows.
+- SOLVED-HELD is judged on the FULL read (right on every item), with the reader lead and the out term reported
+  beside each item.
+
+### 10.8 MEDIUM 2: reader weight clip and saturation
+
+- Stated from code: the posed reader has NO weight clip. No stack (so `label_band` is None, no consolidation
+  w_max, no `stabilize`), no naca, and `RSTDPNeuron.reward` adds lr x d x e with no bound. The drive is linear in w.
+- Reported anyway, every arm, every epoch: share of reader weights at a clip (0 by construction; a non-zero value
+  is an INSTRUMENT FAULT), max |w| per label neuron, sum |w| per label neuron. If L1 fails and these show a cause
+  (for example one label neuron's weights running away), that is the recorded cause, not a retune.
+- L2 (ii.xor) reworded: prediction "CYCLING, not saturation-stuck". Bound (A, number pre-written): one full
+  deposit changes a label neuron's sum |w| by at most lr x sum_{k=1}^{256} exp(-k/8) = 0.06 x 7.5104 = 0.4506.
+  CYCLING = every label neuron's sum |w| stays within 2 full deposits (+-0.9012) of its epoch-100 value through
+  epoch 200, while xor is never solved. Outside that band = GROWTH (finding: the perceptron cycling picture is
+  wrong here). Why-look's untraced item 5 (RSTDP_D xor |w| static) is the expected cancellation inside the
+  near-identical pairs.
+
+### 10.9 LOW: RR2 labels
+
+RR2 on a plain Brain is labelled "near-true by construction (F5: separate readers, shared pool fork only)". The
+port Brain (one shared population) is the real test, and only its verdict is quoted as the retention result.
+
+### 10.10 Reds added by r1
+
+R-PRODUCER-INERT-STATIC, R-PRODUCER-INERT-DYNAMIC, R-ARMS-BYTE-EQUAL, R-CONE-FREE-KEPT, R-OUT-FLIP,
+R-NO-CLIP (posed reader has stack None and naca None; `label_band` None). Plus sec 6's list.
+
+## 11. r1 CONFIRMED FOR BUILD (A+B, relay 2026-12-07 09:07Z). Pre-data folds
+
+1. (B) L2 CYCLING rule replaces 10.8's +-0.9012 band (too tight: 4 wrong steps per epoch can move sum |w| by
+   about 1.80). CYCLING = for every label neuron, max sum |w| over epochs 101-200 <= max sum |w| over epochs 1-100
+   + one epoch's bound (items x 0.4506 = 4 x 0.4506 = 1.8025 for ii.xor). GROWTH = above that (finding). The
+   per-epoch sum |w| trajectory and max |w| are reported beside.
+2. (B) Scale line addition: with no clip, an unsolvable taught problem keeps cycling at a bounded cost per teach
+   (the same one-read-plus-at-most-two-deposits as any teach). The growth loop's own stop (attempt cap, or a
+   CAPACITY certificate sending the problem to growth) ends it; this row adds no stop.
+3. (A) FINDING recorded: "posed reader unclipped; magnitude not bounded by design" (10.8). Logged by the
+   coordinator with the band owner (G3) for a deliberate decision; not decided in this row.
+
+## 12. Build record (2026-12-07, cloud)
+
+- Reds first: tests/test_posed_reader_rule.py at c981acfd (before any code). Two reds were corrected to the built
+  names after the first run, disclosed here: R-PRODUCER-INERT-STATIC looks for the branch testing
+  `READER_TEACH_GATED` (the tuple that holds `READER_TEACH_RULE`), and R-DOOR-OLD-REFUSES reads the bound actor's
+  factory (the fixture `_bind` returns the factory from before the marker was added).
+- posed_problem.py: `READER_TEACH_RULE = "label_margin_v1"`, `READER_TEACH_GATED` (label_1a, label_1a_margin,
+  label_margin_v1), `reader_d1(learner)` (sec 10.2, from the learner's own PSP and eligibility kernels; refuses a
+  reader with a stack, naca, or mixed kernels). Bind validation: label_margin_v1 on any factory, `m_r` required
+  with it; PosedActor construction refuses `m_r != reader_d1(reader.learner)`. `_reader_label_1a` takes the
+  margin form for label_margin_v1; `_effect_read_teach` routes all three gated markers to it (the producer branch
+  is never entered).
+- brain.py `_g9_trace_marker` (live door only, never journal replay): a new bind on the live home without
+  label_margin_v1 is refused, "READER_RULE_LIVE".
+- capacity_certificate.py: `CONE_STRUCT_TEACH = ("label_margin_v1",)`; `cone_signs`, `cone_coverage`,
+  `cone_rule_digest`, `_branch_k`, `diagnose_posed` take `reader_teach`; a marked RSTDP_BRAIN reader reads the
+  STRUCT cone; the marker enters the digest only when present (every unmarked digest equals d9c99be1's, red).
+  growth_loop.py passes `reader_teach=actor.factory.get("reader_teach")`.
+- DATED NARROWING (sec 3, "a marked reader refuses learner.replay"): built as a STATIC red
+  (R-NO-UNGATED-REPLAY: no source calls `.replay(` on a posed reader's learner). A dynamic refusal would add an
+  attribute to the learner, and `state_dict` encodes the learner's whole `__dict__` (r2.v1), so it would change
+  every marked reader's checkpoint schema. A caller appearing turns the red.
+- FINDING (disclosed, not changed): the save-time behaviour probe (`behaviour_digest`) runs a DEEPCOPY of a
+  RSTDP_BRAIN reader's producer through the reward form on a twin, also for marked readers. The reader's own
+  producer is never invoked (R-PRODUCER-INERT-DYNAMIC keys on identity). The probe is a code-change fingerprint;
+  it does not exercise the gate (its docstring already says it does not exercise this file's turn loop).
+- Reds: 24 pass. Put-backs: margin form removed from the rule -> R-RULE-EQ-MARGIN fails; D1 check removed ->
+  R-M_R-BOUND[m_r_off] fails.
+- Related suites (cloud, py3.14.6t): test_branch_k_exact_lp, test_capacity_certificate, test_g10_alpha_route,
+  test_g10_feed_path, test_g10_held_output_digest, test_g10_unit_answer_path, test_g9_posed_actor,
+  test_gate10_branch_k, test_growth_loop: parallel pass + pool/timing serially, one failure, by design:
+  test_r_plain_is_refused_on_the_live_home bound unmarked factories on a planted live home and now meets
+  READER_RULE_LIVE first. Dated edit of that test: both binds carry label_margin_v1 (m_r = reader_d1), so the
+  plain refusal is still the one under test; it passes. Tests use reader_d1 on a fresh reader for the factory
+  value (exact float); the pinned sum differs only in summation order and is checked to 1e-12.
+- Not run: the full battery (test-at-the-end rule).
+
+## 13. A+B CONFIRMED the build 7c1aeabb (relay 2026-12-07 09:28Z); folds (2) and (3), built
+
+- (2) Static replay red accepted; DYNAMIC partner added: R-REPLAY-DYNAMIC (every learner's `replay` raises,
+  class-level; teach, held read, checkpoint, in-process restart from the journal, held read again; throwaway home).
+  Passes: the marked reader restores with byte-equal state mark and held_out.v1 digest.
+- (3) From code: the save-time probe GATES. `OwnedPartDReader._bound` saves `behaviour_digest`; at restore
+  `load_state_dict` recomputes it on a staged twin and refuses "G9_BEHAVIOUR_CHANGED" when it differs (same
+  host), "G9_PROBE_RAISED" when the probe raises. So, per the gating branch: a reader bound with
+  label_margin_v1 is probed in ITS OWN form, the label step (no producer, copy or own, is invoked).
+  `OwnedPartDReader.rule` (None, or READER_TEACH_RULE set by PosedActor from the bind row; never saved, the bind
+  row is the record; copied onto the staged twin at restore) picks the form. Every other reader keeps the arm's
+  form, so no saved digest moves (red against d9c99be1's `behaviour_digest`).
+- Reds added: R-REPLAY-DYNAMIC, R-PROBE-LABEL-FORM (marked digest equals the same reader's with no producer;
+  a raising producer class is never reached; put-back: the old condition fails it), R-PROBE-UNMARKED-UNCHANGED,
+  R-SAVE-BYTE-EQUAL (state_dict, held_out.v1 record and the journal's episodes byte-equal across a probed save).
+  28 pass; posed actor and feed-path suites green.

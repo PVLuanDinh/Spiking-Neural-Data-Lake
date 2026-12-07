@@ -1,0 +1,1353 @@
+{
+ "C1": {
+  "C1-50182-ii.twin": [
+   "CONSTANT 2/4",
+   [
+    "GREET",
+    "GREET",
+    "GREET",
+    "GREET"
+   ]
+  ],
+  "C1-50182-ii.xor": [
+   "CONSTANT 2/4",
+   [
+    "GREET",
+    "GREET",
+    "GREET",
+    "GREET"
+   ]
+  ],
+  "C1-50183-ii.twin": [
+   "CONSTANT 2/4",
+   [
+    "GREET",
+    "GREET",
+    "GREET",
+    "GREET"
+   ]
+  ],
+  "C1-50183-ii.xor": [
+   "CONSTANT 2/4",
+   [
+    "GOAL",
+    "GOAL",
+    "GOAL",
+    "GOAL"
+   ]
+  ],
+  "C1-50184-ii.twin": [
+   "CONSTANT 2/4",
+   [
+    "GREET",
+    "GREET",
+    "GREET",
+    "GREET"
+   ]
+  ],
+  "C1-50184-ii.xor": [
+   "CONSTANT 2/4",
+   [
+    "GREET",
+    "GREET",
+    "GREET",
+    "GREET"
+   ]
+  ],
+  "C1-50185-ii.twin": [
+   "CONSTANT 2/4",
+   [
+    "GREET",
+    "GREET",
+    "GREET",
+    "GREET"
+   ]
+  ],
+  "C1-50185-ii.xor": [
+   "CONSTANT 2/4",
+   [
+    "GOAL",
+    "GOAL",
+    "GOAL",
+    "GOAL"
+   ]
+  ],
+  "C1-50186-ii.twin": [
+   "CONSTANT 2/4",
+   [
+    "GREET",
+    "GREET",
+    "GREET",
+    "GREET"
+   ]
+  ],
+  "C1-50186-ii.xor": [
+   "CONSTANT 2/4",
+   [
+    "GREET",
+    "GREET",
+    "GREET",
+    "GREET"
+   ]
+  ],
+  "C1-50187-ii.twin": [
+   "CONSTANT 2/4",
+   [
+    "GOAL",
+    "GOAL",
+    "GOAL",
+    "GOAL"
+   ]
+  ],
+  "C1-50187-ii.xor": [
+   "CONSTANT 2/4",
+   [
+    "GOAL",
+    "GOAL",
+    "GOAL",
+    "GOAL"
+   ]
+  ],
+  "C1-50188-ii.twin": [
+   "CONSTANT 2/4",
+   [
+    "GREET",
+    "GREET",
+    "GREET",
+    "GREET"
+   ]
+  ],
+  "C1-50188-ii.xor": [
+   "CONSTANT 2/4",
+   [
+    "GREET",
+    "GREET",
+    "GREET",
+    "GREET"
+   ]
+  ],
+  "C1-50189-ii.twin": [
+   "CONSTANT 2/4",
+   [
+    "GOAL",
+    "GOAL",
+    "GOAL",
+    "GOAL"
+   ]
+  ],
+  "C1-50189-ii.xor": [
+   "CONSTANT 2/4",
+   [
+    "GOAL",
+    "GOAL",
+    "GOAL",
+    "GOAL"
+   ]
+  ]
+ },
+ "L1": [
+  {
+   "cone": "SEPARABLE_IN_CONE",
+   "faults": [],
+   "first_all_right": 128,
+   "first_floors": 314,
+   "job": "L1-50182-RSTDP_BRAIN",
+   "min_cross_label_pair_distance": 0.12310452871989494,
+   "min_lead_400": 0.2114173900741605,
+   "min_pair_distance": 1.1831726595537295e-05,
+   "reading_200": {
+    "min_lead": 0.043712890652585656,
+    "right": 4,
+    "tier_at_200": "SOLVED-THIN"
+   },
+   "rr1": "HELD",
+   "steps_401_440": 0,
+   "verdict": "SOLVED-HELD"
+  },
+  {
+   "cone": "SEPARABLE_IN_CONE",
+   "faults": [],
+   "first_all_right": 128,
+   "first_floors": 314,
+   "job": "L1-50182-RSTDP_D",
+   "min_cross_label_pair_distance": 0.12310452871989494,
+   "min_lead_400": 0.2114173900741605,
+   "min_pair_distance": 1.1831726595537295e-05,
+   "reading_200": {
+    "min_lead": 0.043712890652585656,
+    "right": 4,
+    "tier_at_200": "SOLVED-THIN"
+   },
+   "rr1": "HELD",
+   "steps_401_440": 0,
+   "verdict": "SOLVED-HELD"
+  },
+  {
+   "cone": "UNRESOLVED",
+   "faults": [],
+   "first_all_right": 95,
+   "first_floors": null,
+   "job": "L1-50183-RSTDP_BRAIN",
+   "min_cross_label_pair_distance": 0.12310452871989494,
+   "min_lead_400": 0.20051014175167836,
+   "min_pair_distance": 1.1831726595537295e-05,
+   "reading_200": {
+    "min_lead": 0.08321257052308084,
+    "right": 4,
+    "tier_at_200": "SOLVED-THIN"
+   },
+   "rr1": "retention of an unsolved state (not a pass)",
+   "steps_401_440": 48,
+   "verdict": "SOLVED-THIN"
+  },
+  {
+   "cone": "UNRESOLVED",
+   "faults": [],
+   "first_all_right": 95,
+   "first_floors": null,
+   "job": "L1-50183-RSTDP_D",
+   "min_cross_label_pair_distance": 0.12310452871989494,
+   "min_lead_400": 0.20051014175167836,
+   "min_pair_distance": 1.1831726595537295e-05,
+   "reading_200": {
+    "min_lead": 0.08321257052308084,
+    "right": 4,
+    "tier_at_200": "SOLVED-THIN"
+   },
+   "rr1": "retention of an unsolved state (not a pass)",
+   "steps_401_440": 48,
+   "verdict": "SOLVED-THIN"
+  },
+  {
+   "cone": "SEPARABLE_IN_CONE",
+   "faults": [],
+   "first_all_right": 157,
+   "first_floors": 257,
+   "job": "L1-50184-RSTDP_BRAIN",
+   "min_cross_label_pair_distance": 0.12310452871989494,
+   "min_lead_400": 0.21166740497432102,
+   "min_pair_distance": 1.1831726595537295e-05,
+   "reading_200": {
+    "min_lead": 0.1752960650825095,
+    "right": 4,
+    "tier_at_200": "SOLVED-THIN"
+   },
+   "rr1": "HELD",
+   "steps_401_440": 0,
+   "verdict": "SOLVED-HELD"
+  },
+  {
+   "cone": "SEPARABLE_IN_CONE",
+   "faults": [],
+   "first_all_right": 157,
+   "first_floors": 257,
+   "job": "L1-50184-RSTDP_D",
+   "min_cross_label_pair_distance": 0.12310452871989494,
+   "min_lead_400": 0.21166740497432102,
+   "min_pair_distance": 1.1831726595537295e-05,
+   "reading_200": {
+    "min_lead": 0.1752960650825095,
+    "right": 4,
+    "tier_at_200": "SOLVED-THIN"
+   },
+   "rr1": "HELD",
+   "steps_401_440": 0,
+   "verdict": "SOLVED-HELD"
+  },
+  {
+   "cone": "SEPARABLE_IN_CONE",
+   "faults": [],
+   "first_all_right": 166,
+   "first_floors": 211,
+   "job": "L1-50185-RSTDP_BRAIN",
+   "min_cross_label_pair_distance": 0.12310452871989494,
+   "min_lead_400": 0.2112766010459346,
+   "min_pair_distance": 1.1831726595537295e-05,
+   "reading_200": {
+    "min_lead": 0.20536625831003263,
+    "right": 4,
+    "tier_at_200": "SOLVED-THIN"
+   },
+   "rr1": "HELD",
+   "steps_401_440": 0,
+   "verdict": "SOLVED-HELD"
+  },
+  {
+   "cone": "SEPARABLE_IN_CONE",
+   "faults": [],
+   "first_all_right": 166,
+   "first_floors": 211,
+   "job": "L1-50185-RSTDP_D",
+   "min_cross_label_pair_distance": 0.12310452871989494,
+   "min_lead_400": 0.2112766010459346,
+   "min_pair_distance": 1.1831726595537295e-05,
+   "reading_200": {
+    "min_lead": 0.20536625831003263,
+    "right": 4,
+    "tier_at_200": "SOLVED-THIN"
+   },
+   "rr1": "HELD",
+   "steps_401_440": 0,
+   "verdict": "SOLVED-HELD"
+  },
+  {
+   "cone": "SEPARABLE_IN_CONE",
+   "faults": [],
+   "first_all_right": 170,
+   "first_floors": 251,
+   "job": "L1-50186-RSTDP_BRAIN",
+   "min_cross_label_pair_distance": 0.12310452871989494,
+   "min_lead_400": 0.211283269253272,
+   "min_pair_distance": 1.1831726595537295e-05,
+   "reading_200": {
+    "min_lead": 0.1826408390902028,
+    "right": 4,
+    "tier_at_200": "SOLVED-THIN"
+   },
+   "rr1": "HELD",
+   "steps_401_440": 0,
+   "verdict": "SOLVED-HELD"
+  },
+  {
+   "cone": "SEPARABLE_IN_CONE",
+   "faults": [],
+   "first_all_right": 170,
+   "first_floors": 251,
+   "job": "L1-50186-RSTDP_D",
+   "min_cross_label_pair_distance": 0.12310452871989494,
+   "min_lead_400": 0.211283269253272,
+   "min_pair_distance": 1.1831726595537295e-05,
+   "reading_200": {
+    "min_lead": 0.1826408390902028,
+    "right": 4,
+    "tier_at_200": "SOLVED-THIN"
+   },
+   "rr1": "HELD",
+   "steps_401_440": 0,
+   "verdict": "SOLVED-HELD"
+  },
+  {
+   "cone": "SEPARABLE_IN_CONE",
+   "faults": [],
+   "first_all_right": 181,
+   "first_floors": 196,
+   "job": "L1-50187-RSTDP_BRAIN",
+   "min_cross_label_pair_distance": 0.12310452871989494,
+   "min_lead_400": 0.21133294177175443,
+   "min_pair_distance": 1.1831726595537295e-05,
+   "reading_200": {
+    "min_lead": 0.21133294177175443,
+    "right": 4,
+    "tier_at_200": "SOLVED-HELD"
+   },
+   "rr1": "HELD",
+   "steps_401_440": 0,
+   "verdict": "SOLVED-HELD"
+  },
+  {
+   "cone": "SEPARABLE_IN_CONE",
+   "faults": [],
+   "first_all_right": 181,
+   "first_floors": 196,
+   "job": "L1-50187-RSTDP_D",
+   "min_cross_label_pair_distance": 0.12310452871989494,
+   "min_lead_400": 0.21133294177175443,
+   "min_pair_distance": 1.1831726595537295e-05,
+   "reading_200": {
+    "min_lead": 0.21133294177175443,
+    "right": 4,
+    "tier_at_200": "SOLVED-HELD"
+   },
+   "rr1": "HELD",
+   "steps_401_440": 0,
+   "verdict": "SOLVED-HELD"
+  },
+  {
+   "cone": "SEPARABLE_IN_CONE",
+   "faults": [],
+   "first_all_right": 5,
+   "first_floors": 200,
+   "job": "L1-50188-RSTDP_BRAIN",
+   "min_cross_label_pair_distance": 0.12310452871989494,
+   "min_lead_400": 0.2113249518055511,
+   "min_pair_distance": 1.1831726595537295e-05,
+   "reading_200": {
+    "min_lead": 0.2113249518055511,
+    "right": 4,
+    "tier_at_200": "SOLVED-HELD"
+   },
+   "rr1": "HELD",
+   "steps_401_440": 0,
+   "verdict": "SOLVED-HELD"
+  },
+  {
+   "cone": "SEPARABLE_IN_CONE",
+   "faults": [],
+   "first_all_right": 5,
+   "first_floors": 200,
+   "job": "L1-50188-RSTDP_D",
+   "min_cross_label_pair_distance": 0.12310452871989494,
+   "min_lead_400": 0.2113249518055511,
+   "min_pair_distance": 1.1831726595537295e-05,
+   "reading_200": {
+    "min_lead": 0.2113249518055511,
+    "right": 4,
+    "tier_at_200": "SOLVED-HELD"
+   },
+   "rr1": "HELD",
+   "steps_401_440": 0,
+   "verdict": "SOLVED-HELD"
+  },
+  {
+   "cone": "SEPARABLE_IN_CONE",
+   "faults": [],
+   "first_all_right": 178,
+   "first_floors": 196,
+   "job": "L1-50189-RSTDP_BRAIN",
+   "min_cross_label_pair_distance": 0.12310452871989494,
+   "min_lead_400": 0.21147102145306373,
+   "min_pair_distance": 1.1831726595537295e-05,
+   "reading_200": {
+    "min_lead": 0.21147102145306373,
+    "right": 4,
+    "tier_at_200": "SOLVED-HELD"
+   },
+   "rr1": "HELD",
+   "steps_401_440": 0,
+   "verdict": "SOLVED-HELD"
+  },
+  {
+   "cone": "SEPARABLE_IN_CONE",
+   "faults": [],
+   "first_all_right": 178,
+   "first_floors": 196,
+   "job": "L1-50189-RSTDP_D",
+   "min_cross_label_pair_distance": 0.12310452871989494,
+   "min_lead_400": 0.21147102145306373,
+   "min_pair_distance": 1.1831726595537295e-05,
+   "reading_200": {
+    "min_lead": 0.21147102145306373,
+    "right": 4,
+    "tier_at_200": "SOLVED-HELD"
+   },
+   "rr1": "HELD",
+   "steps_401_440": 0,
+   "verdict": "SOLVED-HELD"
+  }
+ ],
+ "L1_arms_rows_identical": {
+  "50182": true,
+  "50183": true,
+  "50184": true,
+  "50185": true,
+  "50186": true,
+  "50187": true,
+  "50188": true,
+  "50189": true
+ },
+ "L1_tally": {
+  "SOLVED-HELD": 14,
+  "SOLVED-THIN": 2
+ },
+ "L1_tally_at_200": {
+  "SOLVED-HELD": 6,
+  "SOLVED-THIN": 10
+ },
+ "L2": [
+  {
+   "bound": 1.8024993492004189,
+   "cone": "UNRESOLVED",
+   "cone_why": "band LP status 2; bounded exact check found no certificate",
+   "excess_over_bound": 19.827492841204645,
+   "faults": [],
+   "job": "L2-50182-RSTDP_BRAIN",
+   "max_101_200": [
+    119.44078857607376,
+    76.50109208907577,
+    119.39262808370226,
+    77.08267669525713,
+    76.87977699899716,
+    76.86249770321018,
+    76.43282402367382,
+    77.02751665696952,
+    76.5815833137614
+   ],
+   "max_1_100": [
+    97.8107963856687,
+    76.50109208907577,
+    97.7626358932972,
+    77.08267669525713,
+    76.87977699899716,
+    76.86249770321018,
+    76.43282402367382,
+    77.02751665696952,
+    76.5815833137614
+   ],
+   "verdict": "NOT SOLVED, GROWTH"
+  },
+  {
+   "bound": 1.8024993492004189,
+   "cone": "UNRESOLVED",
+   "cone_why": "band LP status 2; bounded exact check found no certificate",
+   "excess_over_bound": 19.827492841204645,
+   "faults": [],
+   "job": "L2-50182-RSTDP_D",
+   "max_101_200": [
+    119.44078857607376,
+    76.50109208907577,
+    119.39262808370226,
+    77.08267669525713,
+    76.87977699899716,
+    76.86249770321018,
+    76.43282402367382,
+    77.02751665696952,
+    76.5815833137614
+   ],
+   "max_1_100": [
+    97.8107963856687,
+    76.50109208907577,
+    97.7626358932972,
+    77.08267669525713,
+    76.87977699899716,
+    76.86249770321018,
+    76.43282402367382,
+    77.02751665696952,
+    76.5815833137614
+   ],
+   "verdict": "NOT SOLVED, GROWTH"
+  },
+  {
+   "bound": 1.8024993492004189,
+   "cone": "UNRESOLVED",
+   "cone_why": "band LP status 4; bounded exact check found no certificate",
+   "excess_over_bound": 21.179367353104965,
+   "faults": [],
+   "job": "L2-50183-RSTDP_BRAIN",
+   "max_101_200": [
+    119.79135945517952,
+    76.30189725447396,
+    119.6536245340128,
+    76.96366083583024,
+    76.46835719985114,
+    77.05763119429147,
+    76.99203448498368,
+    76.57307761144564,
+    76.6162361029688
+   ],
+   "max_1_100": [
+    96.80949275287414,
+    76.30189725447396,
+    97.12238266900752,
+    76.96366083583024,
+    76.46835719985114,
+    77.05763119429147,
+    76.99203448498368,
+    76.57307761144564,
+    76.6162361029688
+   ],
+   "verdict": "NOT SOLVED, GROWTH"
+  },
+  {
+   "bound": 1.8024993492004189,
+   "cone": "UNRESOLVED",
+   "cone_why": "band LP status 4; bounded exact check found no certificate",
+   "excess_over_bound": 21.179367353104965,
+   "faults": [],
+   "job": "L2-50183-RSTDP_D",
+   "max_101_200": [
+    119.79135945517952,
+    76.30189725447396,
+    119.6536245340128,
+    76.96366083583024,
+    76.46835719985114,
+    77.05763119429147,
+    76.99203448498368,
+    76.57307761144564,
+    76.6162361029688
+   ],
+   "max_1_100": [
+    96.80949275287414,
+    76.30189725447396,
+    97.12238266900752,
+    76.96366083583024,
+    76.46835719985114,
+    77.05763119429147,
+    76.99203448498368,
+    76.57307761144564,
+    76.6162361029688
+   ],
+   "verdict": "NOT SOLVED, GROWTH"
+  },
+  {
+   "bound": 1.8024993492004189,
+   "cone": "UNRESOLVED",
+   "cone_why": "band LP status 4; bounded exact check found no certificate",
+   "excess_over_bound": 21.179367353104965,
+   "faults": [],
+   "job": "L2-50184-RSTDP_BRAIN",
+   "max_101_200": [
+    122.69836984236287,
+    77.23743524641627,
+    122.2999815720786,
+    76.24392188496654,
+    77.36817402775881,
+    76.61881635375201,
+    76.77186103111045,
+    77.10471359615276,
+    76.63464071674862
+   ],
+   "max_1_100": [
+    99.7165031400575,
+    77.23743524641627,
+    99.31811486977321,
+    76.24392188496654,
+    77.36817402775881,
+    76.61881635375201,
+    76.77186103111045,
+    77.10471359615276,
+    76.63464071674862
+   ],
+   "verdict": "NOT SOLVED, GROWTH"
+  },
+  {
+   "bound": 1.8024993492004189,
+   "cone": "UNRESOLVED",
+   "cone_why": "band LP status 4; bounded exact check found no certificate",
+   "excess_over_bound": 21.179367353104965,
+   "faults": [],
+   "job": "L2-50184-RSTDP_D",
+   "max_101_200": [
+    122.69836984236287,
+    77.23743524641627,
+    122.2999815720786,
+    76.24392188496654,
+    77.36817402775881,
+    76.61881635375201,
+    76.77186103111045,
+    77.10471359615276,
+    76.63464071674862
+   ],
+   "max_1_100": [
+    99.7165031400575,
+    77.23743524641627,
+    99.31811486977321,
+    76.24392188496654,
+    77.36817402775881,
+    76.61881635375201,
+    76.77186103111045,
+    77.10471359615276,
+    76.63464071674862
+   ],
+   "verdict": "NOT SOLVED, GROWTH"
+  },
+  {
+   "bound": 1.8024993492004189,
+   "cone": "UNRESOLVED",
+   "cone_why": "band LP status 4; bounded exact check found no certificate",
+   "excess_over_bound": 21.179367353104965,
+   "faults": [],
+   "job": "L2-50185-RSTDP_BRAIN",
+   "max_101_200": [
+    120.59567586713565,
+    77.45972253401378,
+    121.80853009979846,
+    76.89207754644137,
+    77.19976455109907,
+    77.85737143735722,
+    77.05169510221313,
+    77.45226515488838,
+    76.80081394175306
+   ],
+   "max_1_100": [
+    98.06443400213038,
+    77.45972253401378,
+    98.82666339749308,
+    76.89207754644137,
+    77.19976455109907,
+    77.85737143735722,
+    77.05169510221313,
+    77.45226515488838,
+    76.80081394175306
+   ],
+   "verdict": "NOT SOLVED, GROWTH"
+  },
+  {
+   "bound": 1.8024993492004189,
+   "cone": "UNRESOLVED",
+   "cone_why": "band LP status 4; bounded exact check found no certificate",
+   "excess_over_bound": 21.179367353104965,
+   "faults": [],
+   "job": "L2-50185-RSTDP_D",
+   "max_101_200": [
+    120.59567586713565,
+    77.45972253401378,
+    121.80853009979846,
+    76.89207754644137,
+    77.19976455109907,
+    77.85737143735722,
+    77.05169510221313,
+    77.45226515488838,
+    76.80081394175306
+   ],
+   "max_1_100": [
+    98.06443400213038,
+    77.45972253401378,
+    98.82666339749308,
+    76.89207754644137,
+    77.19976455109907,
+    77.85737143735722,
+    77.05169510221313,
+    77.45226515488838,
+    76.80081394175306
+   ],
+   "verdict": "NOT SOLVED, GROWTH"
+  },
+  {
+   "bound": 1.8024993492004189,
+   "cone": "UNRESOLVED",
+   "cone_why": "band LP status 2; bounded exact check found no certificate",
+   "excess_over_bound": 20.278117678504756,
+   "faults": [],
+   "job": "L2-50186-RSTDP_BRAIN",
+   "max_101_200": [
+    120.26373242293629,
+    76.45664184004586,
+    120.4023083026871,
+    76.01475597545584,
+    76.41806450371828,
+    76.16705662855901,
+    76.79149486565476,
+    76.61450974204418,
+    76.27614457832546
+   ],
+   "max_1_100": [
+    99.08436506983134,
+    76.45664184004586,
+    98.32169127498193,
+    76.01475597545584,
+    76.41806450371828,
+    76.16705662855901,
+    76.79149486565476,
+    76.61450974204418,
+    76.27614457832546
+   ],
+   "verdict": "NOT SOLVED, GROWTH"
+  },
+  {
+   "bound": 1.8024993492004189,
+   "cone": "UNRESOLVED",
+   "cone_why": "band LP status 2; bounded exact check found no certificate",
+   "excess_over_bound": 20.278117678504756,
+   "faults": [],
+   "job": "L2-50186-RSTDP_D",
+   "max_101_200": [
+    120.26373242293629,
+    76.45664184004586,
+    120.4023083026871,
+    76.01475597545584,
+    76.41806450371828,
+    76.16705662855901,
+    76.79149486565476,
+    76.61450974204418,
+    76.27614457832546
+   ],
+   "max_1_100": [
+    99.08436506983134,
+    76.45664184004586,
+    98.32169127498193,
+    76.01475597545584,
+    76.41806450371828,
+    76.16705662855901,
+    76.79149486565476,
+    76.61450974204418,
+    76.27614457832546
+   ],
+   "verdict": "NOT SOLVED, GROWTH"
+  },
+  {
+   "bound": 1.8024993492004189,
+   "cone": "UNRESOLVED",
+   "cone_why": "band LP status 4; bounded exact check found no certificate",
+   "excess_over_bound": 20.278117678504756,
+   "faults": [],
+   "job": "L2-50187-RSTDP_BRAIN",
+   "max_101_200": [
+    118.61931803343195,
+    76.05781555495577,
+    118.77958902697505,
+    77.16153781309964,
+    76.92666604647606,
+    75.94564450909508,
+    76.82668052926589,
+    76.04377877096884,
+    76.49298837438717
+   ],
+   "max_1_100": [
+    96.98932584302689,
+    76.05781555495577,
+    96.69897199926987,
+    77.16153781309964,
+    76.92666604647606,
+    75.94564450909508,
+    76.82668052926589,
+    76.04377877096884,
+    76.49298837438717
+   ],
+   "verdict": "NOT SOLVED, GROWTH"
+  },
+  {
+   "bound": 1.8024993492004189,
+   "cone": "UNRESOLVED",
+   "cone_why": "band LP status 4; bounded exact check found no certificate",
+   "excess_over_bound": 20.278117678504756,
+   "faults": [],
+   "job": "L2-50187-RSTDP_D",
+   "max_101_200": [
+    118.61931803343195,
+    76.05781555495577,
+    118.77958902697505,
+    77.16153781309964,
+    76.92666604647606,
+    75.94564450909508,
+    76.82668052926589,
+    76.04377877096884,
+    76.49298837438717
+   ],
+   "max_1_100": [
+    96.98932584302689,
+    76.05781555495577,
+    96.69897199926987,
+    77.16153781309964,
+    76.92666604647606,
+    75.94564450909508,
+    76.82668052926589,
+    76.04377877096884,
+    76.49298837438717
+   ],
+   "verdict": "NOT SOLVED, GROWTH"
+  },
+  {
+   "bound": 1.8024993492004189,
+   "cone": "UNRESOLVED",
+   "cone_why": "band LP status 4; bounded exact check found no certificate",
+   "excess_over_bound": 18.47561832930434,
+   "faults": [],
+   "job": "L2-50188-RSTDP_BRAIN",
+   "max_101_200": [
+    116.17410134182488,
+    77.31004537544611,
+    116.7618093321474,
+    76.30311510527366,
+    77.17154991311212,
+    77.09869884961256,
+    77.08552639780889,
+    77.09560935559894,
+    76.65149893828291
+   ],
+   "max_1_100": [
+    95.89598366332012,
+    77.31004537544611,
+    97.38494132824286,
+    76.30311510527366,
+    77.17154991311212,
+    77.09869884961256,
+    77.08552639780889,
+    77.09560935559894,
+    76.65149893828291
+   ],
+   "verdict": "NOT SOLVED, GROWTH"
+  },
+  {
+   "bound": 1.8024993492004189,
+   "cone": "UNRESOLVED",
+   "cone_why": "band LP status 4; bounded exact check found no certificate",
+   "excess_over_bound": 18.47561832930434,
+   "faults": [],
+   "job": "L2-50188-RSTDP_D",
+   "max_101_200": [
+    116.17410134182488,
+    77.31004537544611,
+    116.7618093321474,
+    76.30311510527366,
+    77.17154991311212,
+    77.09869884961256,
+    77.08552639780889,
+    77.09560935559894,
+    76.65149893828291
+   ],
+   "max_1_100": [
+    95.89598366332012,
+    77.31004537544611,
+    97.38494132824286,
+    76.30311510527366,
+    77.17154991311212,
+    77.09869884961256,
+    77.08552639780889,
+    77.09560935559894,
+    76.65149893828291
+   ],
+   "verdict": "NOT SOLVED, GROWTH"
+  },
+  {
+   "bound": 1.8024993492004189,
+   "cone": "UNRESOLVED",
+   "cone_why": "band LP status 4; bounded exact check found no certificate",
+   "excess_over_bound": 20.278117678504756,
+   "faults": [],
+   "job": "L2-50189-RSTDP_BRAIN",
+   "max_101_200": [
+    119.44155051250699,
+    77.61922257423278,
+    118.34876570785543,
+    76.82261706982176,
+    77.25547841982869,
+    76.56923680978299,
+    76.66424447937428,
+    76.55202146163268,
+    77.18193132643076
+   ],
+   "max_1_100": [
+    97.36093348480182,
+    77.61922257423278,
+    96.71877351745037,
+    76.82261706982176,
+    77.25547841982869,
+    76.56923680978299,
+    76.66424447937428,
+    76.55202146163268,
+    77.18193132643076
+   ],
+   "verdict": "NOT SOLVED, GROWTH"
+  },
+  {
+   "bound": 1.8024993492004189,
+   "cone": "UNRESOLVED",
+   "cone_why": "band LP status 4; bounded exact check found no certificate",
+   "excess_over_bound": 20.278117678504756,
+   "faults": [],
+   "job": "L2-50189-RSTDP_D",
+   "max_101_200": [
+    119.44155051250699,
+    77.61922257423278,
+    118.34876570785543,
+    76.82261706982176,
+    77.25547841982869,
+    76.56923680978299,
+    76.66424447937428,
+    76.55202146163268,
+    77.18193132643076
+   ],
+   "max_1_100": [
+    97.36093348480182,
+    77.61922257423278,
+    96.71877351745037,
+    76.82261706982176,
+    77.25547841982869,
+    76.56923680978299,
+    76.66424447937428,
+    76.55202146163268,
+    77.18193132643076
+   ],
+   "verdict": "NOT SOLVED, GROWTH"
+  }
+ ],
+ "L2_tally": {
+  "NOT SOLVED, GROWTH": 16
+ },
+ "L3": {
+  "L3-50182-S-high": {
+   "faults": [],
+   "floor_epoch": 11,
+   "min_margin_40": 0.21659938309496374,
+   "min_margin_80": 0.21659938309496374,
+   "repairs_41_80": 0,
+   "verdict": "PATH SHOWN-HELD"
+  },
+  "L3-50182-S-low": {
+   "faults": [],
+   "floor_epoch": 11,
+   "min_margin_40": 0.2165993830949633,
+   "min_margin_80": 0.2165993830949633,
+   "repairs_41_80": 0,
+   "verdict": "PATH SHOWN-HELD"
+  },
+  "L3-50183-S-high": {
+   "faults": [],
+   "floor_epoch": 35,
+   "min_margin_40": 0.21385615480559306,
+   "min_margin_80": 0.21385615480559306,
+   "repairs_41_80": 0,
+   "verdict": "PATH SHOWN-HELD"
+  },
+  "L3-50183-S-low": {
+   "faults": [],
+   "floor_epoch": 36,
+   "min_margin_40": 0.21385615480559306,
+   "min_margin_80": 0.21385615480559306,
+   "repairs_41_80": 0,
+   "verdict": "PATH SHOWN-HELD"
+  },
+  "L3-50184-S-high": {
+   "faults": [],
+   "floor_epoch": 19,
+   "min_margin_40": 0.21764753480840016,
+   "min_margin_80": 0.21764753480840016,
+   "repairs_41_80": 0,
+   "verdict": "PATH SHOWN-HELD"
+  },
+  "L3-50184-S-low": {
+   "faults": [],
+   "floor_epoch": 20,
+   "min_margin_40": 0.2176475348083997,
+   "min_margin_80": 0.2176475348083997,
+   "repairs_41_80": 0,
+   "verdict": "PATH SHOWN-HELD"
+  },
+  "L3-50185-S-high": {
+   "faults": [],
+   "floor_epoch": 20,
+   "min_margin_40": 0.2183074270122458,
+   "min_margin_80": 0.2183074270122458,
+   "repairs_41_80": 0,
+   "verdict": "PATH SHOWN-HELD"
+  },
+  "L3-50185-S-low": {
+   "faults": [],
+   "floor_epoch": 21,
+   "min_margin_40": 0.21830742701224537,
+   "min_margin_80": 0.21830742701224537,
+   "repairs_41_80": 0,
+   "verdict": "PATH SHOWN-HELD"
+  },
+  "L3-50186-S-high": {
+   "faults": [],
+   "floor_epoch": 11,
+   "min_margin_40": 0.21730341469617453,
+   "min_margin_80": 0.21730341469617453,
+   "repairs_41_80": 0,
+   "verdict": "PATH SHOWN-HELD"
+  },
+  "L3-50186-S-low": {
+   "faults": [],
+   "floor_epoch": 11,
+   "min_margin_40": 0.21730341469617453,
+   "min_margin_80": 0.21730341469617453,
+   "repairs_41_80": 0,
+   "verdict": "PATH SHOWN-HELD"
+  },
+  "L3-50187-S-high": {
+   "faults": [],
+   "floor_epoch": 7,
+   "min_margin_40": 0.21627040005290254,
+   "min_margin_80": 0.21627040005290254,
+   "repairs_41_80": 0,
+   "verdict": "PATH SHOWN-HELD"
+  },
+  "L3-50187-S-low": {
+   "faults": [],
+   "floor_epoch": 7,
+   "min_margin_40": 0.2162704000529021,
+   "min_margin_80": 0.2162704000529021,
+   "repairs_41_80": 0,
+   "verdict": "PATH SHOWN-HELD"
+  },
+  "L3-50188-S-high": {
+   "faults": [],
+   "floor_epoch": 13,
+   "min_margin_40": 0.21440349647452628,
+   "min_margin_80": 0.21440349647452628,
+   "repairs_41_80": 0,
+   "verdict": "PATH SHOWN-HELD"
+  },
+  "L3-50188-S-low": {
+   "faults": [],
+   "floor_epoch": 13,
+   "min_margin_40": 0.21440349647452717,
+   "min_margin_80": 0.21440349647452717,
+   "repairs_41_80": 0,
+   "verdict": "PATH SHOWN-HELD"
+  },
+  "L3-50189-S-high": {
+   "faults": [],
+   "floor_epoch": 15,
+   "min_margin_40": 0.2164453952816232,
+   "min_margin_80": 0.2164453952816232,
+   "repairs_41_80": 0,
+   "verdict": "PATH SHOWN-HELD"
+  },
+  "L3-50189-S-low": {
+   "faults": [],
+   "floor_epoch": 15,
+   "min_margin_40": 0.21644539528162277,
+   "min_margin_80": 0.21644539528162277,
+   "repairs_41_80": 0,
+   "verdict": "PATH SHOWN-HELD"
+  }
+ },
+ "L3_tally": {
+  "PATH SHOWN-HELD": 16
+ },
+ "RR2": {
+  "RR2-50182-plain": {
+   "checks": [
+    {
+     "after": "ii.xor",
+     "check": "held"
+    },
+    {
+     "after": "c1d",
+     "check": "held"
+    }
+   ],
+   "p1_min_lead": 0.2114173900741605,
+   "p1_right_x4_at": 128,
+   "p1_solved_at": 314,
+   "verdict": "held (P1 min lead 0.211417 at solve, D1 0.2112487)"
+  },
+  "RR2-50182-port": {
+   "checks": [
+    {
+     "after": "ii.xor",
+     "check": "held"
+    },
+    {
+     "after": "c1d",
+     "check": "held"
+    }
+   ],
+   "p1_min_lead": 0.2114173900741605,
+   "p1_right_x4_at": 128,
+   "p1_solved_at": 314,
+   "verdict": "held (P1 min lead 0.211417 at solve, D1 0.2112487)"
+  },
+  "RR2-50183-plain": {
+   "checks": null,
+   "p1_min_lead": 0.20051014175167836,
+   "p1_right_x4_at": 95,
+   "p1_solved_at": null,
+   "verdict": "VOID (P1 not at the D1 floor by 400; P1 min lead 0.200510)"
+  },
+  "RR2-50183-port": {
+   "checks": null,
+   "p1_min_lead": 0.20051014175167836,
+   "p1_right_x4_at": 95,
+   "p1_solved_at": null,
+   "verdict": "VOID (P1 not at the D1 floor by 400; P1 min lead 0.200510)"
+  },
+  "RR2-50184-plain": {
+   "checks": [
+    {
+     "after": "ii.xor",
+     "check": "held"
+    },
+    {
+     "after": "c1d",
+     "check": "held"
+    }
+   ],
+   "p1_min_lead": 0.21166740497432102,
+   "p1_right_x4_at": 157,
+   "p1_solved_at": 257,
+   "verdict": "held (P1 min lead 0.211667 at solve, D1 0.2112487)"
+  },
+  "RR2-50184-port": {
+   "checks": [
+    {
+     "after": "ii.xor",
+     "check": "held"
+    },
+    {
+     "after": "c1d",
+     "check": "held"
+    }
+   ],
+   "p1_min_lead": 0.21166740497432102,
+   "p1_right_x4_at": 157,
+   "p1_solved_at": 257,
+   "verdict": "held (P1 min lead 0.211667 at solve, D1 0.2112487)"
+  },
+  "RR2-50185-plain": {
+   "checks": [
+    {
+     "after": "ii.xor",
+     "check": "held"
+    },
+    {
+     "after": "c1d",
+     "check": "held"
+    }
+   ],
+   "p1_min_lead": 0.2112766010459346,
+   "p1_right_x4_at": 166,
+   "p1_solved_at": 211,
+   "verdict": "held (P1 min lead 0.211277 at solve, D1 0.2112487)"
+  },
+  "RR2-50185-port": {
+   "checks": [
+    {
+     "after": "ii.xor",
+     "check": "held"
+    },
+    {
+     "after": "c1d",
+     "check": "held"
+    }
+   ],
+   "p1_min_lead": 0.2112766010459346,
+   "p1_right_x4_at": 166,
+   "p1_solved_at": 211,
+   "verdict": "held (P1 min lead 0.211277 at solve, D1 0.2112487)"
+  },
+  "RR2-50186-plain": {
+   "checks": [
+    {
+     "after": "ii.xor",
+     "check": "held"
+    },
+    {
+     "after": "c1d",
+     "check": "held"
+    }
+   ],
+   "p1_min_lead": 0.211283269253272,
+   "p1_right_x4_at": 170,
+   "p1_solved_at": 251,
+   "verdict": "held (P1 min lead 0.211283 at solve, D1 0.2112487)"
+  },
+  "RR2-50186-port": {
+   "checks": [
+    {
+     "after": "ii.xor",
+     "check": "held"
+    },
+    {
+     "after": "c1d",
+     "check": "held"
+    }
+   ],
+   "p1_min_lead": 0.211283269253272,
+   "p1_right_x4_at": 170,
+   "p1_solved_at": 251,
+   "verdict": "held (P1 min lead 0.211283 at solve, D1 0.2112487)"
+  },
+  "RR2-50187-plain": {
+   "checks": [
+    {
+     "after": "ii.xor",
+     "check": "held"
+    },
+    {
+     "after": "c1d",
+     "check": "held"
+    }
+   ],
+   "p1_min_lead": 0.21133294177175443,
+   "p1_right_x4_at": 181,
+   "p1_solved_at": 196,
+   "verdict": "held (P1 min lead 0.211333 at solve, D1 0.2112487)"
+  },
+  "RR2-50187-port": {
+   "checks": [
+    {
+     "after": "ii.xor",
+     "check": "held"
+    },
+    {
+     "after": "c1d",
+     "check": "held"
+    }
+   ],
+   "p1_min_lead": 0.21133294177175443,
+   "p1_right_x4_at": 181,
+   "p1_solved_at": 196,
+   "verdict": "held (P1 min lead 0.211333 at solve, D1 0.2112487)"
+  },
+  "RR2-50188-plain": {
+   "checks": [
+    {
+     "after": "ii.xor",
+     "check": "held"
+    },
+    {
+     "after": "c1d",
+     "check": "held"
+    }
+   ],
+   "p1_min_lead": 0.2113249518055511,
+   "p1_right_x4_at": 5,
+   "p1_solved_at": 200,
+   "verdict": "held (P1 min lead 0.211325 at solve, D1 0.2112487)"
+  },
+  "RR2-50188-port": {
+   "checks": [
+    {
+     "after": "ii.xor",
+     "check": "held"
+    },
+    {
+     "after": "c1d",
+     "check": "held"
+    }
+   ],
+   "p1_min_lead": 0.2113249518055511,
+   "p1_right_x4_at": 5,
+   "p1_solved_at": 200,
+   "verdict": "held (P1 min lead 0.211325 at solve, D1 0.2112487)"
+  },
+  "RR2-50189-plain": {
+   "checks": [
+    {
+     "after": "ii.xor",
+     "check": "held"
+    },
+    {
+     "after": "c1d",
+     "check": "held"
+    }
+   ],
+   "p1_min_lead": 0.21147102145306373,
+   "p1_right_x4_at": 178,
+   "p1_solved_at": 196,
+   "verdict": "held (P1 min lead 0.211471 at solve, D1 0.2112487)"
+  },
+  "RR2-50189-port": {
+   "checks": [
+    {
+     "after": "ii.xor",
+     "check": "held"
+    },
+    {
+     "after": "c1d",
+     "check": "held"
+    }
+   ],
+   "p1_min_lead": 0.21147102145306373,
+   "p1_right_x4_at": 178,
+   "p1_solved_at": 196,
+   "verdict": "held (P1 min lead 0.211471 at solve, D1 0.2112487)"
+  }
+ },
+ "RR2_plain_count": {
+  "held": 7,
+  "loss": 0,
+  "of": 8,
+  "p1_reached_floor": 7
+ },
+ "RR2_port_count": {
+  "held": 7,
+  "loss": 0,
+  "of": 8,
+  "p1_reached_floor": 7
+ },
+ "RR3": {
+  "RR3-50182": "held",
+  "RR3-50183": "held",
+  "RR3-50184": "held",
+  "RR3-50185": "held",
+  "RR3-50186": "held",
+  "RR3-50187": "held",
+  "RR3-50188": "held",
+  "RR3-50189": "held"
+ },
+ "n_jobs": 88
+}
