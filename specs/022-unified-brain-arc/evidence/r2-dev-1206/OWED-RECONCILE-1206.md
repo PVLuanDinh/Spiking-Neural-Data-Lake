@@ -172,3 +172,34 @@ Re-run: all 8 dev seeds 15000-15007, same crash-safe driver and conditions as se
 base e1b3ae3c, platform key cloud, OUT dev-1207-cloud-2/. This is a second dev reading, labelled "dev, cloud platform,
 re-run after F1/F2". Pins for the counted blocks in section 7 move to this tree by this dated line (the section 7 rule
 "same tree pins as the dev run unless a dated amendment says otherwise"); counted seeds still wait on the reviewers and Q2.
+
+## 9. Reviewer A+B rulings on the re-run (2026-12-07, 11:30Z): record fixes and the counted-seed order
+
+Kill points between the flushes in the new order (circadian, reservoir, prototypes, growth, coverage) and the red that
+covers each:
+- after `_flush_prototypes` returns, before `_flush_growth` starts ("after_prototypes"): red (a).
+- inside the growth flush before its rows land ("before_growth"; the lake holds prototypes with no growth naming them):
+  red (a) and red (d) (orphan prototype trips no growth-keyed guard).
+- after `_flush_growth` returns, before coverage ("after_growth"): red (a) and red (b) (lake bytes equal the twin).
+- the instrument's real-session kill at the end of `_flush_growth` (K1g `kill_growth`) with recruitment actually in the
+  killed session: K1gP arm (red (c)), on every dev seed of the re-run.
+A kill before `_flush_prototypes` loses both the night's prototypes and its growth together (the order guarantees no
+growth row without its prototypes); that point was already covered by the K1g arms' clean-session-1 restore.
+
+Resume byte check: in the re-run every reclaim killed jobs before any row was written, so no launch started with rows and
+the built-in pre-read check had nothing to check; the after-read check (15000 base, byte identical) was therefore moot as a
+guard on this reading and is kept only as a driver self-test. Counted blocks run it BEFORE the read (below).
+
+OWED before the first live restart on this build: journal prototype recruitment as a learner event, so a lost prototype
+is visible to replay, not only prevented by flush order. Owner: this R2/T103 thread (PR 55 branch); design note by
+2026-12-09, build with reds before the live-restart ask; the live-restart ask names it.
+
+Counted-seed order (A and B combined, stricter form):
+1. Seed 15000 on the owner's machine, tree a92ccd42, base e1b3ae3c, platform key of that machine, before ANY counted
+   seed. It must pass every criterion; its row is byte-diffed against the cloud 15000 row (exact bytes not required, BLAS);
+   any criterion that flips between machine and cloud stops the counted blocks.
+2. Then P1/P2/P3 (15010-15067, section 7 order and reserves) may run in the cloud on a92ccd42, keyed platform=cloud:
+   partial seed reruns whole, completed seed never rerun, nothing read until all seeds finish, resume byte check before
+   the read, every rerun listed.
+3. Counted runs on the owner's machine, and any statement about the live brain, need a full machine dev run first
+   (queues behind the heavy-run lock; does not hold the cloud result).
