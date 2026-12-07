@@ -1267,10 +1267,21 @@ class Brain:
         self._prototypes_restore_note = None
         self._prototypes_carried = {}
         self._prototypes_kept = 0
+        self._r2_cursor_rec = {}  # prototype journal r1: store -> its record's r2_cursor
+        self._r2_cursor_live = {}  # store -> the last journal row the live learner has taken
+        self._r2_proto_rebuild = None  # the boot line: what the rebuild replayed, added, refused
+        self._proto_recruit_refused = 0  # vis/aud recruits refused because their row did not land
         if self._persist:
             _rec, _ok, _used, _adopted = {}, {}, {}, []
 
             def _accept(key, sub):
+                ok = _accept_store(key, sub)
+                if ok and key in ("arm", "vis", "aud"):
+                    # prototype journal r1: what the record covers ("absent": an older build's)
+                    self._r2_cursor_rec[key] = sub.get("r2_cursor", "absent")
+                return ok
+
+            def _accept_store(key, sub):
                 if key == "arm":
                     _arm_l = self.brain.arm.learner
                     # the arm's width is its producer's; never a record's
@@ -1314,6 +1325,8 @@ class Brain:
                 for _key in ("arm", "vis", "aud", "q", "affect", "lifelong"):
                     if not _rec.get(_key):
                         continue
+                    if _key in ("arm", "vis", "aud"):
+                        self._r2_cursor_rec[_key] = "refused"  # until a record is accepted
                     _ok[_key] = _accept(_key, _rec[_key])
                     if _ok[_key]:
                         continue
@@ -2129,6 +2142,8 @@ class Brain:
                     )
                     learner = GrowingLearner(vigilance=0.86, dim=len(percept))
                     setattr(self, attr, learner)
+            if not self._journal_recruit(attr, learner, percept):
+                continue  # J write-ahead: a recruit whose row did not land never enters the learner
             try:
                 _, grew = learner.observe(percept)  # form/refine a real-stimulus prototype
                 if grew:  # recruitment LIFTS the pseudo-count (an input), no longer overrides it
@@ -4496,6 +4511,8 @@ class Brain:
             "circadian_restored": self._circadian_restored,  # the record's step + phase, or None
             "circadian_flush_failed": self._circadian_flush_failed,  # raised or keep failed
             "prototype_faults": self._prototype_faults,
+            "r2_proto_rebuild": self._r2_proto_rebuild,  # prototype journal r1: the boot line
+            "proto_recruit_refused": self._proto_recruit_refused,
             "evc_cost": self._evc_cost,  # C1 b4: LEARNED cost-of-control (dopamine-gated, replaces fixed 0.1)
             "evc_value": self._evc_value,  # C1 b4: LEARNED value-of-control
             "episode_write_faults": self._episode_write_faults,  # N6: durable writes that raised
@@ -5455,11 +5472,22 @@ class Brain:
                 return False
             durable_units = int(self.brain.arm.learner.n_units)  # before the save: what it holds
             vis, aud, aff = self._vis_learner, self._aud_learner, self._affect_int
-            arm = self.brain.arm.learner.state_dict()
+            cursors = getattr(self, "_r2_cursor_live", {})
+
+            def _covered(store, rec):  # prototype journal r1: the last journal row this record took
+                return dict(rec, r2_cursor=cursors[store]) if store in cursors else rec
+
+            arm = _covered("arm", self.brain.arm.learner.state_dict())
             stores = {  # name: (its record, whether the live store has learned anything)
                 "arm": (arm, self.brain.arm.learner.n_units > 0),
-                "vis": (vis.state_dict() if vis else None, bool(vis and vis.n_units)),
-                "aud": (aud.state_dict() if aud else None, bool(aud and aud.n_units)),
+                "vis": (
+                    _covered("vis", vis.state_dict()) if vis else None,
+                    bool(vis and vis.n_units),
+                ),
+                "aud": (
+                    _covered("aud", aud.state_dict()) if aud else None,
+                    bool(aud and aud.n_units),
+                ),
                 "q": (
                     dict(self.brain.arm.q_state_dict(), arm=_record_id(arm)),
                     bool(self.brain.arm.q),
@@ -6323,7 +6351,9 @@ class Brain:
         event = {
             "kind": kind,
             "event_id": f"{self._session}-{self._r2_seq + 1}",
-            "stream": {"posed_problem": "posed", "percept": "wake"}.get(kind, "chat"),
+            "stream": {"posed_problem": "posed", "percept": "wake", "proto_recruit": "wake"}.get(
+                kind, "chat"
+            ),
             "session": self._session,
             "seq": str(self._r2_seq + 1),
             "schema": SCHEMA,
@@ -6333,6 +6363,8 @@ class Brain:
             if kind == "posed_problem"
             else f"arm.percept gained width={self.brain.arm.learner.dim}"
             if kind == "percept"
+            else "growing_learner.v1 prototype"
+            if kind == "proto_recruit"
             else "text_features n_in=52",
             **slots,
         }
@@ -6354,6 +6386,158 @@ class Brain:
         self._r2_prefix_digest = advance_prefix_digest(self._r2_prefix_digest, event)
         return event["event_id"]
 
+    def _journal_recruit(self, attr, learner, percept):
+        """Prototype journal r1 (J): when this percept would RECRUIT in the vision or audio learner,
+        append its `proto_recruit` row first. True = go on and observe (no recruit, a non-persisting
+        brain, or the row landed); False = the recruit is refused, counted, the learner untouched.
+        Same lock and all-kind latch as every learner writer (owner #1037)."""
+        if not self._persist:
+            return True
+        try:
+            best, sim = learner._best(percept)
+        except Exception:
+            return True  # the observe below raises and counts it, as before
+        if best >= 0 and sim >= learner.vigilance:
+            return True
+        from snn_data_lake.growth.neurogenesis_engine import pack_percept
+        from snn_data_lake.readout.interaction_learning import _event_order
+
+        store = {"_vis_learner": "vis", "_aud_learner": "aud"}[attr]
+        lock = getattr(self, "_r2_lock", None)
+        if lock is None:
+            self._proto_recruit_refused += 1
+            return False
+        with lock:
+            if self._r2_fault is not None:
+                self._proto_recruit_refused += 1
+                return False
+            try:
+                eid = self._append_learner_event(
+                    "proto_recruit",
+                    {
+                        "store": store,
+                        "unit": str(learner.n_units),
+                        "n_protos": str(learner.n_units + 1),
+                        "x": pack_percept(percept),
+                        "provenance": "self",
+                    },
+                )
+            except Exception as exc:
+                self._r2_close("proto_recruit_append", exc)
+                self._report_ixn_refusal("R2 prototype write latched until restart", exc)
+                eid = None
+            if eid is None:
+                self._proto_recruit_refused += 1
+                return False
+            self.brain._ixn._cursor = _event_order(eid)
+            self._r2_cursor_live[store] = list(_event_order(eid))
+            return True
+
+    def _r2_rebuild_prototypes(self, events):
+        """Prototype journal r1 (R2 F2 owed item, reviewers A-D 2026-12-07): rebuild the prototypes a
+        kill before `_flush_prototypes` lost, from the journal rows after the cursor the adopted
+        record names, onto that flushed state, in lake order. The arm learner re-observes its
+        `percept` rows (R: the same vector it saw, its own deterministic rule); the vision and audio
+        learners re-add their write-ahead `proto_recruit` rows (J). A store is rebuilt only EXACTLY:
+        every replayed id equals the row's, every count the row's `n_protos`, and for the arm the
+        pseq chain is unbroken and no grown output names a category beyond the rebuilt set;
+        otherwise that store is refused by name, left as flushed, and the boot goes on. Writes
+        nothing: no journal row, no growth, no counter (the durability counts stay the record's).
+        Cost O(rows since the last flush), named with its time on `state()["r2_proto_rebuild"]`.
+        The affect SOM and lifelong learner are not journaled: named there as known residuals."""
+        import time
+
+        from snn_data_lake.growth.neurogenesis_engine import unpack_percept
+
+        t0 = time.perf_counter()
+        stores, total, wake_ticks = {}, 0, 0
+        for store, attr in (("arm", None), ("vis", "_vis_learner"), ("aud", "_aud_learner")):
+            kind = "percept" if store == "arm" else "proto_recruit"
+            rows = [
+                e
+                for e in events
+                if e.get("kind") == kind and (store == "arm" or e.get("store") == store)
+            ]
+            cur = self._r2_cursor_rec.get(store, "start")
+            # from here the live learner has taken every row this boot saw (rebuilt or refused,
+            # named below); None = no such row exists. Unset (R2 closed) -> the flush omits it.
+            live = cur if isinstance(cur, list) else None
+            if rows:
+                last = rows[-1]
+                live = [int(last["session"]), int(last["seq"])]
+                live += [int(last["pseq"])] if store == "arm" else []
+            self._r2_cursor_live[store] = live
+            if cur in ("absent", "refused"):
+                if rows:
+                    stores[store] = {"refused": f"record {cur}: rows not rebuilt", "rows": 0}
+                continue
+            after = [
+                r
+                for r in rows
+                if cur in ("start", None) or [int(r["session"]), int(r["seq"])] > cur[:2]
+            ]
+            if not after:
+                continue
+            total += len(after)
+            if store == "arm":
+                wake_ticks = len(after)  # every journaled wake tick since the arm's flush
+            learner = self.brain.arm.learner if store == "arm" else getattr(self, attr)
+            dim = learner.dim if learner is not None else len(unpack_percept(after[0]["x"]))
+            copy = GrowingLearner(
+                vigilance=learner.vigilance if learner is not None else 0.86,
+                lr=learner.lr if learner is not None else 0.2,
+                dim=dim,
+            )
+            copy.prototypes = [list(p) for p in learner.prototypes] if learner is not None else []
+            before, why = copy.n_units, None
+            prev = (cur[0], cur[2]) if store == "arm" and isinstance(cur, list) else (None, None)
+            for r in after:
+                x = unpack_percept(r["x"])
+                if len(x) != copy.dim:
+                    why = f"width {len(x)} != {copy.dim} at {r['event_id']}"
+                elif store == "arm":
+                    s, p = int(r["session"]), int(r["pseq"])
+                    if p != (prev[1] + 1 if s == prev[0] else 1):
+                        why = f"pseq gap at {r['event_id']}"
+                    else:
+                        prev = (s, p)
+                        unit, _ = copy.observe(x)
+                        if unit != int(r["category"]) or copy.n_units != int(r["n_protos"]):
+                            why = f"id/count mismatch at {r['event_id']}"
+                elif int(r["unit"]) != copy.n_units or int(r["n_protos"]) != copy.n_units + 1:
+                    why = f"id/count mismatch at {r['event_id']}"
+                else:
+                    copy.prototypes.append(list(x))
+                if why:
+                    break
+            model = getattr(getattr(self, "neuro", None), "_model", None)
+            if why is None and store == "arm" and model is not None and int(model.m) > copy.n_units:
+                why = f"growth names category {int(model.m) - 1} beyond rebuilt {copy.n_units}"
+            if why is not None:
+                stores[store] = {"refused": why, "rows": len(after)}
+                continue
+            if store == "arm":
+                learner.prototypes = copy.prototypes
+            elif learner is None:
+                setattr(self, attr, copy)
+            else:
+                learner.prototypes = copy.prototypes
+            stores[store] = {"rows": len(after), "added": copy.n_units - before}
+        self._r2_proto_rebuild = {
+            "stores": stores,
+            "rows": total,
+            "seconds": round(time.perf_counter() - t0, 6),
+            "residual": {  # not journaled: known residuals (owner R2/T103), never silent
+                "affect": f"recruits since last flush lost (not journaled): {wake_ticks} wake ticks",
+                "lifelong": "recruits since last flush lost (not journaled): night learning "
+                "before its flush, count not recorded",
+            },
+        }
+        if stores:
+            self._real_units = (self._vis_learner.n_units if self._vis_learner else 0) + (
+                self._aud_learner.n_units if self._aud_learner else 0
+            )
+
     def _attach_percept_transitions(self):
         """R2 part P3 (2.10): hydrate the grower's transition buffer from the percept events of the
         ONE strict boot pass (no second lake read), then attach the write-ahead sink. Construction
@@ -6362,6 +6546,9 @@ class Brain:
         was refused or hydration raised (Codex #2844, owner #1037): the sink then refuses every
         observation, so no pair is ever buffered that is not journaled."""
         events, self._r2_percept_events = getattr(self, "_r2_percept_events", []), []
+        held = int(self.brain.arm.learner.n_units)  # the flushed count, before any rebuild
+        if self._persist and getattr(self, "_r2_fault", True) is None:
+            self._r2_rebuild_prototypes(events)
         if not self._persist or self.neuro is None:
             return False
         from snn_data_lake.substrate.learner_events import KIND_SPECS
@@ -6372,7 +6559,8 @@ class Brain:
             and "percept" in KIND_SPECS
         ):
             try:
-                held = int(self.brain.arm.learner.n_units)
+                # prototype journal r1: the grower's proof stays the RECORD's count, so a rebuild
+                # moves no grower state (its stale-prototype rule is unchanged)
                 self.neuro.restore_transitions(
                     events, n_units=held, current_session=int(self._session)
                 )
@@ -6425,6 +6613,7 @@ class Brain:
                 if eid is None:
                     return False
                 self.brain._ixn._cursor = _event_order(eid)
+                self._r2_cursor_live["arm"] = [*_event_order(eid), self._r2_pseq]
                 return True
             except Exception as exc:
                 self._r2_close("percept_append", exc)

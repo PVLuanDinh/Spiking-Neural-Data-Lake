@@ -951,6 +951,10 @@ class SpikingInteractionLearner:
                 # reads it from the same pass. Only the cursor moves, so the final-cursor check holds.
                 if not before_checkpoint:
                     self._cursor = order
+            elif kind == "proto_recruit":
+                # prototype journal r1: read by the Brain's prototype rebuild; same rule as percept.
+                if not before_checkpoint:
+                    self._cursor = order
             else:
                 raise ValueError(f"R2 unbound effect: {kind}")
             if kind != "posed_problem" and effect_actor is not None:

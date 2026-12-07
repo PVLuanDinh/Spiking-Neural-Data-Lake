@@ -32,7 +32,7 @@ def _with(kind, row):
 
 
 def test_real_kind_specs_pass_with_zero_problems():  # control 1
-    assert len(LE.KIND_SPECS) == 7
+    assert len(LE.KIND_SPECS) == 8  # proto_recruit (prototype journal r1, 2026-12-07)
     assert CHECK() == []
 
 

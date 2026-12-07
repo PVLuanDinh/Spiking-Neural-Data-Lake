@@ -1498,7 +1498,7 @@ def save_episode(episode, path=None):
 
 
 LEARNER_EVENT_KINDS = frozenset(
-    {"teach", "turn", "sleep", "sleep_bout", "percept", "ctxread", "posed_problem"}
+    {"teach", "turn", "sleep", "sleep_bout", "percept", "ctxread", "posed_problem", "proto_recruit"}
 )
 
 
