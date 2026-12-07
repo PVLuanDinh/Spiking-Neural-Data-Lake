@@ -233,4 +233,6 @@ def test_a_retire_of_the_refused_owners_unit_then_its_shared_admit_replays_witho
         state, before = json.loads(_pop(brain)), json.loads(pop)
         assert state.pop("retired_over") == {"ii.twin": [11]}
         assert before.pop("retired_over") == {} and state == before
-        assert brain._g9_refused["ii.twin"]["skipped"] == 2  # the retire and the admit
+        # the retire replays as a population row (named in retired_over, not skipped); only the
+        # admit's owner half is held back and counted, as in item 1
+        assert brain._g9_refused["ii.twin"]["skipped"] == 1

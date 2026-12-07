@@ -1710,6 +1710,23 @@ def _population_field(name):
     )
 
 
+
+def retire_factory(factory, uid):
+    """The one retire edit of an actor's factory (unit row, birth row, feed column, attachments,
+    output mask of unit `uid`), on a copy. Used by `PosedActor.retired`, `retired_onto` and the
+    replay of a retire whose owner is refused (shared-admit first-use, owed item (a)), so a refused
+    owner's tracked factory follows its segment exactly as a live actor's would."""
+    ids = [r["unit_id"] for r in factory["units"]]
+    _need(uid in ids, "retire names a unit this factory holds, by its id")
+    k = ids.index(uid)
+    factory = copy.deepcopy(factory)
+    for key in ("units", "birth_rows"):
+        factory[key] = [r for r in factory[key] if r["unit_id"] != uid]
+    factory["w_feed"] = [row[:k] + row[k + 1 :] for row in factory["w_feed"]]
+    factory["attachments"] = [r for r in factory["attachments"] if r["target"] != uid]
+    del factory["out_eligible"][k]
+    return factory
+
 class PosedActor:
     """Real pool, Part D reader, actual grown segment/feed and plastic return state."""
 
@@ -2716,12 +2733,7 @@ class PosedActor:
         ids = [u.unit_id for u in self.units]
         _need(uid in ids, "retire names a unit this actor holds, by its id")
         k = ids.index(uid)
-        factory = copy.deepcopy(self.factory)
-        for key in ("units", "birth_rows"):
-            factory[key] = [r for r in factory[key] if r["unit_id"] != uid]
-        factory["w_feed"] = [row[:k] + row[k + 1 :] for row in factory["w_feed"]]
-        factory["attachments"] = [r for r in factory["attachments"] if r["target"] != uid]
-        del factory["out_eligible"][k]
+        factory = retire_factory(self.factory, uid)
         staged = type(self)(factory, birth_records, self.reader.reservoir_of)
         _need(
             unit_rows(staged.units) == [r for r in unit_rows(self.units) if r["unit_id"] != uid]
@@ -2763,15 +2775,9 @@ class PosedActor:
         reader and its episode entries for every kept row, matched by (source, target)."""
         uid = value["unit_id"]
         factory = copy.deepcopy(self.factory)
-        seg = self.segment_ids()
-        if uid in seg:
+        if uid in self.segment_ids():
             _need(factory["population_origin"] == "born", "constructed control retires nothing")
-            k = seg.index(uid)
-            for key in ("units", "birth_rows"):
-                factory[key] = [r for r in factory[key] if r["unit_id"] != uid]
-            factory["w_feed"] = [row[:k] + row[k + 1 :] for row in factory["w_feed"]]
-            factory["attachments"] = [r for r in factory["attachments"] if r["target"] != uid]
-            del factory["out_eligible"][k]
+            factory = retire_factory(factory, uid)
         staged = type(self)(
             factory, birth_records, self.reader.reservoir_of, population, attach=True
         )

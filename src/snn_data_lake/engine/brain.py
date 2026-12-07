@@ -6444,9 +6444,10 @@ class Brain:
                     self._g9_population.retired_over.setdefault(refused_pid, []).append(
                         value["unit_id"]
                     )
-                # the owner's tracked factory no longer matches its segment: a later shared admit
-                # of it degrades the port (factory retire edit not built; disclosed)
-                self._g9_refused_factory[pid] = None
+                # owed item (a): the owner's tracked factory takes the same retire edit as a live
+                # actor's (retire_factory), so a later shared admit of it replays; a factory that
+                # cannot take it (absent, or not naming the unit) is dropped, and that admit degrades
+                self._g9_refused_factory[pid] = self._g9_refused_retire_factory(pid, value)
                 actors.clear()
                 actors.update(restaged)
                 staged._g9_carriers = self._g9_carrier_map(actors)
@@ -6630,6 +6631,22 @@ class Brain:
         actors.clear()
         actors.update(restaged)
         staged._g9_carriers = self._g9_carrier_map(actors)
+
+    def _g9_refused_retire_factory(self, pid, value):
+        """The refused owner's tracked factory after replaying its retire, or None if it has none
+        or the retire cannot apply to it (the later shared admit then degrades by name)."""
+        from snn_data_lake.readout.posed_problem import retire_factory
+
+        carrier = self._g9_refused[pid]["carrier"]
+        factory = self._g9_refused_factory.get(
+            pid, carrier.get("factory") if type(carrier) is dict else None
+        )
+        try:
+            return retire_factory(factory, value["unit_id"])
+        except (MemoryError, OSError):
+            raise
+        except Exception:
+            return None
 
     def _g9_port_join(self, actors, factory, born, *, replay=False):
         """Multi-problem port step 2d-i (A+B 21:56Z; part 2 plan r1 22:09Z): a second bind JOINS
