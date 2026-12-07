@@ -489,6 +489,7 @@ def one_run(args):
                 }
                 row["pop_after"] = len(brain._g9_population.units)
                 checkpoints.append(row)
+            out["p_final_held_right"] = sum(_held(brain, p_id))
         finally:
             pp.held_silence = real_hs
         p_spy = {"q_fired": spy["q_fired"], "calls": spy["calls"]}
@@ -537,8 +538,12 @@ def one_run(args):
         row["verdict"] = "VOID (phase 1 not PATH SHOWN)"
         return row
     if "p_bind_refused" in r:
-        row["verdict"] = "P REFUSED AT BIND (T1 pressure all refused)"
+        # A+B 06:31Z wording: never plain RETAINED on a bind refusal.
+        row["p_outcome"] = "refused at bind"
+        row["verdict"] = "held by refusing P (T1 pressure all refused)"
+        row["t2_t6"] = "not exercised for P"
         return row
+    row["p_outcome"] = "solved" if r.get("p_final_held_right") == 4 else "joined but unsolved"
     findings, faults = [], []
     b, a = r["digests"]["before"], r["digests"]["after"]
     for key in ("T1_q_unit", "T2_q_port", "T4_q_feed", "T6_q_reader"):
@@ -613,13 +618,18 @@ def main(out):
     for p in ARMS:
         vs = [r["verdict"] for r in runs if r["P"] == p]
         void = sum(x.startswith("VOID") for x in vs)
+        outs = [r.get("p_outcome") for r in runs if r["P"] == p]
         per_arm[p] = {
             "verdicts": {x: vs.count(x) for x in set(vs)},
+            "p_outcomes": {x: outs.count(x) for x in set(outs)},
             "void": void,
             "inconclusive": void > 2,
         }
+    # A+B 06:31Z: unqualified "retained" needs both arms RETAINED with P bound and taught.
+    both = all(r["verdict"] == "RETAINED" and r.get("p_outcome") != "refused at bind" for r in runs)
     doc = {
-        "intents": "sec 6 r3 + A+B 06:18Z; build f73e1910",
+        "unqualified_retained": both,
+        "intents": "sec 6 r3 + A+B 06:18Z + 06:31Z wording; build f73e1910",
         "label": LABEL,
         "per_arm": per_arm,
         "preflight": pre,
