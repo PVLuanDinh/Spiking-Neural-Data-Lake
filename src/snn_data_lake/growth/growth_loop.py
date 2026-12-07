@@ -32,7 +32,9 @@ import copy
 import hashlib
 import json
 import os
+import random
 import statistics
+import zlib
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -505,7 +507,9 @@ class Ledger:
 #   growth/growth_stop.py -- read 2026-10-04 (the duplicate guard's hits): a drive-preference softmax, a table
 #   checksum, a metacognitive-signal source and a stop criterion; none trains a candidate unit. The softmax is
 #   REUSED from infra/_mathutils.py, not rewritten.
-def trace_train(w, threshold, window, tau, items, eta, epochs, seed, *, masked=(), negatives=()):
+def trace_train(
+    w, threshold, window, tau, items, eta, epochs, seed, *, masked=(), negatives=(), target=None
+):
     """THE TRACE-TRAINED CANDIDATE SOURCE (2.5; moved here from candidate_lifecycle by cp1 #19: it is the
     PROBLEM consumer's source, so it lives with that consumer, and the live lifecycle no longer
     references grown_code): one capacity candidate's input row trained on the multiclass
@@ -524,24 +528,38 @@ def trace_train(w, threshold, window, tau, items, eta, epochs, seed, *, masked=(
     `masked` = input lines held at ZERO from the first step, never updated (a fixed input mask on the same
     rule; cell (a)). `negatives` = rank codes of held TEXTS (never a label): after each epoch, in the given
     order, on every one the candidate crosses inside its window, dW_i = -eta * e_i at its crossing step,
-    with the rule's own eta (cell (b); a local heuristic, not a gradient of any stated objective)."""
+    with the rule's own eta (cell (b); a local heuristic, not a gradient of any stated objective).
+
+    `target` (unit-source row r1, 2026-12-07, A+B 09:07Z): None = the random-feedback form above
+    (spent replays and the row's SHAM arm, byte-identical). A tuple tau, one entry per item, = the
+    WITNESS form: per item dW_i = +eta * tau * e_i (potentiate the lines before a target item's
+    spike, depress them on the other support items; tau 0 = no update); no feedback vector is
+    drawn, so `seed` is not consulted and the seeded w0 (`selective_w0`) is the only randomness."""
     import math
     import random
 
     from snn_data_lake.growth.grown_code import GrownUnit, latency
 
-    rng = random.Random(seed)
-    n_labels = len(items[0][1])
-    feedback = [rng.gauss(0.0, 1.0) for _ in range(n_labels)]  # B: fixed at birth, never learned
+    if target is None:
+        rng = random.Random(seed)
+        n_labels = len(items[0][1])
+        feedback = [
+            rng.gauss(0.0, 1.0) for _ in range(n_labels)
+        ]  # B: fixed at birth, never learned
+    elif len(target) != len(items):
+        raise ValueError("trace_train: target needs one tau per item")
     w = [0.0 if i in masked else x for i, x in enumerate(w)]
     free = [i for i in range(len(w)) if i not in masked]
     for _ in range(int(epochs)):
-        for ranks, y, p in items:
+        for x, (ranks, y, p) in enumerate(items):
             unit = GrownUnit(0, tuple(w), threshold, window, 1, ())
             t = latency(unit, ranks, tau)
             t_ref = window if t is None else t
             e = [math.exp(-(t_ref - r) / tau) if t_ref > r else 0.0 for r in ranks]
-            L = sum(b * (yc - pc) for b, yc, pc in zip(feedback, y, p))
+            if target is None:
+                L = sum(b * (yc - pc) for b, yc, pc in zip(feedback, y, p))
+            else:
+                L = -float(target[x])  # witness form: dW = +eta * tau * e
             for i in free:
                 w[i] += -eta * L * e[i]
         for ranks in negatives:
@@ -551,6 +569,153 @@ def trace_train(w, threshold, window, tau, items, eta, epochs, seed, *, masked=(
                     if t > ranks[i]:
                         w[i] -= eta * math.exp(-(t - ranks[i]) / tau)
     return tuple(w)
+
+
+# ---- unit-source row (DESIGN g3-unit-source-row-DESIGN-1207.md r1; A+B 09:07Z, GO 12:10Z) --------
+#: W0 law of a selective candidate (5.3): Gaussian around 0.1, sd 0.05, from its stream key
+SELECTIVE_W0 = (0.1, 0.05)
+#: jitter (13.3): enumerated 3^|S| cases up to this support size, else sampled and never "robust"
+JITTER_ENUMERATED_MAX = 6
+JITTER_SAMPLES = 729
+
+
+def source_licensed(kind):
+    """5.1 / R-NO-DRAW-UNLESS-CAPACITY: a draw is licensed only by a CAPACITY kind of the certificate
+    on the population as it stands; SEPARABLE (selection's job) and UNRESOLVED never license."""
+    return isinstance(kind, str) and kind.startswith("CAPACITY")
+
+
+def witness_target(support, n_items, assigned):
+    """5.2: a one-item detector's tau: +1 on its assigned support item, -1 on the rest of S, 0 off S."""
+    if assigned not in support:
+        raise ValueError("witness_target: the assigned item must be in the support")
+    return tuple(1 if x == assigned else -1 if x in support else 0 for x in range(n_items))
+
+
+def witness_item(support, key, ordinal):
+    """5.2: ordinal j targets the j-th item of S in a crc32-seeded order of its stream key with the
+    ordinal stripped (so one problem's candidates walk one permutation of S, cycling past |S|)."""
+    base = key.rsplit(":", 1)[0]
+    order = sorted(support, key=lambda i: (zlib.crc32(f"{base}:{i}".encode()), i))
+    return order[ordinal % len(order)]
+
+
+def selective_w0(key, n):
+    """5.3: the candidate's seeded starting row (Gaussian 0.1 / 0.05 from Random of its key)."""
+    rng = random.Random(f"w0:{key}")
+    mu, sd = SELECTIVE_W0
+    return [rng.gauss(mu, sd) for _ in range(n)]
+
+
+def judged_lift(recert):
+    """13.1: a staged re-certificate lifts only when it is SEPARABLE_IN_CONE at margin >= T AND the
+    4-ulp merged read is not a CAPACITY kind. UNRESOLVED never lifts (counted apart). 'y fails' is
+    reported beside and never replaces the judged lift."""
+    kind, at_res = recert.get("kind"), recert.get("at_resolution")
+    if isinstance(at_res, str) and at_res.startswith("CAPACITY"):
+        lift, column = False, "capacity_at_resolution"
+    elif source_licensed(kind):
+        lift, column = False, "capacity"
+    elif kind == "SEPARABLE_IN_CONE" and recert.get("margin") is not None:
+        lift = recert["margin"] >= recert["T"]
+        column = "lift" if lift else "below_T"
+    else:
+        lift, column = False, "unresolved"
+    return {"lift": lift, "column": column, "y_fails": bool(recert.get("y_fails", False))}
+
+
+def jitter_cases(n_support, key):
+    """13.3: one-step timing shifts of the support items. |S| <= 6: all 3^|S| cases ("enumerated").
+    Above: the 2|S| single shifts, all -1, all +1, then JITTER_SAMPLES keyed random cases, deduped
+    in that order ("sampled (n)", never "robust")."""
+    import itertools
+
+    if n_support <= JITTER_ENUMERATED_MAX:
+        return list(itertools.product((-1, 0, 1), repeat=n_support)), "enumerated"
+    cases = []
+    for i in range(n_support):
+        for d in (-1, 1):
+            cases.append(tuple(d if j == i else 0 for j in range(n_support)))
+    cases += [(-1,) * n_support, (1,) * n_support]
+    rng = random.Random(f"jitter:{key}")
+    cases += [
+        tuple(rng.choice((-1, 0, 1)) for _ in range(n_support)) for _ in range(JITTER_SAMPLES)
+    ]
+    out = list(dict.fromkeys(cases))
+    return out, f"sampled ({len(out)})"
+
+
+def jitter_reading(results, label):
+    """13.3: `results` maps a shift case to lift True/False. No lift unshifted -> "no lift"; every case
+    lifts -> "robust" (enumerated) or "jitter, sampled (n)"; else "latency-only, not robust"."""
+    zero = next(c for c in results if not any(c))
+    if not results[zero]:
+        return "no lift"
+    if all(results.values()):
+        return "robust" if label == "enumerated" else f"jitter, {label}"
+    return "latency-only, not robust"
+
+
+def source_caps(n_support):
+    """5.4 / R-CAPS: at most |S| admissions and 4|S| draws per problem."""
+    return n_support, 4 * n_support
+
+
+def selective_loop_step(state, recert, *, n_support):
+    """5.4 + 13.1 + r1 'no licence, no offer': one checkpoint of the selective loop. A licensed
+    (CAPACITY) checkpoint under the caps draws one candidate (state "draws", "offers_licensed");
+    the door, not this step, admits. A judged lift stops the problem once; any later unlicensed
+    checkpoint reads "no draw licensed" and is never a starvation offer."""
+    admits_cap, draws_cap = source_caps(n_support)
+    if not source_licensed(recert.get("kind")):
+        lift = judged_lift(recert)["lift"]
+        if lift and not state.get("stopped"):
+            state["stopped"] = "judged lift"
+            return {"action": "stop: judged lift"}
+        return {"action": "no draw licensed"}
+    if state["admitted"] >= admits_cap or state["draws"] >= draws_cap:
+        state["stopped"] = DRY_KIND_SOURCE
+        return {"action": f"stop: {DRY_KIND_SOURCE}"}
+    state["draws"] += 1
+    state["offers_licensed"] += 1
+    return {"action": "draw"}
+
+
+#: 5.4: a problem whose caps are spent ends here, never with more units
+DRY_KIND_SOURCE = "source exhausted"
+
+
+@dataclass(frozen=True)
+class SelectiveDraw:
+    """One selective candidate (the SOURCE's output only; admission is the door's, 5.4 /
+    R-DOOR-JUDGES)."""
+
+    problem_id: str
+    ordinal: int
+    key: str
+    arm: str
+    item: int | None
+    target: tuple | None
+    w0: tuple
+    row: tuple
+    fires_on_support: tuple = ()
+    judged: dict | None = None
+
+
+def source_arm_spec(arm, *, n_support, negatives, seed):
+    """13.7 / R-SHAM-SAME: TARGETED (witness form) and SHAM (random-feedback form) share caps,
+    negatives, draw count and seed; only the target differs."""
+    if arm not in ("TARGETED", "SHAM"):
+        raise ValueError(f"source_arm_spec: unknown arm {arm!r}")
+    caps = source_caps(n_support)
+    return {
+        "arm": arm,
+        "caps": caps,
+        "negatives": tuple(negatives),
+        "draws": caps[1],
+        "seed": seed,
+        "target": "witness" if arm == "TARGETED" else "random_feedback",
+    }
 
 
 def label_probabilities(drives):

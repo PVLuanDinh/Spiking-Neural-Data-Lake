@@ -14,11 +14,6 @@ import subprocess
 
 import pytest
 
-UNBUILT = pytest.mark.xfail(
-    strict=True,
-    raises=(AttributeError, ImportError, TypeError),
-    reason="UNBUILT: unit-source row code (build order 13.11 step 3), reds first",
-)
 UNBUILT_STEP0 = pytest.mark.xfail(
     strict=True,
     raises=(AttributeError, ImportError, TypeError),
@@ -60,7 +55,6 @@ def test_r_one_source_no_second_candidate_function():
 
 
 # ---- 2. R-NO-DRAW-UNLESS-CAPACITY ----------------------------------------------------------------
-@UNBUILT
 @pytest.mark.parametrize(
     "kind,licensed",
     [
@@ -80,7 +74,6 @@ def test_r_no_draw_unless_capacity(kind, licensed):
 
 
 # ---- 3. R-WITNESS-TARGET -------------------------------------------------------------------------
-@UNBUILT
 def test_r_witness_target_one_item():
     """Candidate assigned to support item 2: +1 there, -1 on the other support items, 0 off S."""
     from snn_data_lake.growth.growth_loop import witness_target
@@ -90,7 +83,6 @@ def test_r_witness_target_one_item():
     assert tau == (-1, -1, 1, -1, 0, 0)
 
 
-@UNBUILT
 def test_r_witness_target_assignment_is_seeded_order():
     """Ordinal j targets the j-th item of S in the crc32-seeded order of its stream key; the order
     is a permutation of S and a function of the key only."""
@@ -104,7 +96,6 @@ def test_r_witness_target_assignment_is_seeded_order():
 
 
 # ---- 4. R-DETERMINISTIC --------------------------------------------------------------------------
-@UNBUILT
 def test_r_deterministic_no_feedback_draw():
     """Same key, witness and items -> same row byte for byte; the target form draws no feedback
     vector B (a seeded w0 is the only randomness: two keys give different rows)."""
@@ -122,7 +113,6 @@ def test_r_deterministic_no_feedback_draw():
 
 
 # ---- 5 + 14 + 15. R-LIFT-EXACT / R-JUDGED-LIFT ---------------------------------------------------
-@UNBUILT
 @pytest.mark.parametrize(
     "recert,lift,column",
     [
@@ -176,7 +166,6 @@ def test_r_judged_lift(recert, lift, column):
     assert out["lift"] is lift and out["column"] == column
 
 
-@UNBUILT
 def test_r_lift_exact_y_fails_reported_beside():
     """'y fails' is reported beside the judged lift and never replaces it (13.1)."""
     from snn_data_lake.growth.growth_loop import judged_lift
@@ -194,7 +183,6 @@ def test_r_lift_exact_y_fails_reported_beside():
 
 
 # ---- 6 + 17. R-JITTER / R-JITTER-SAMPLED ---------------------------------------------------------
-@UNBUILT
 def test_r_jitter_enumerated_up_to_six():
     from snn_data_lake.growth.growth_loop import jitter_cases
 
@@ -203,7 +191,6 @@ def test_r_jitter_enumerated_up_to_six():
     assert all(set(c) <= {-1, 0, 1} and len(c) == 4 for c in cases)
 
 
-@UNBUILT
 def test_r_jitter_sampled_above_six_never_robust():
     from snn_data_lake.growth.growth_loop import jitter_cases
 
@@ -215,7 +202,6 @@ def test_r_jitter_sampled_above_six_never_robust():
     assert cases == jitter_cases(7, "key")[0]  # keyed, reproducible
 
 
-@UNBUILT
 def test_r_jitter_latency_only_not_robust():
     """A unit whose lift depends on one item's one-step shift is reported latency-only, not
     robust."""
@@ -229,7 +215,6 @@ def test_r_jitter_latency_only_not_robust():
 
 
 # ---- 7. R-SILENCE-NEGATIVES ----------------------------------------------------------------------
-@UNBUILT
 def test_r_silence_negatives_trained_unit_quiet_on_negatives():
     """On a fixture where a selective unit exists (target item early ranks, negatives disjoint
     lines), the target-form unit crosses on its target and on no negative."""
@@ -249,7 +234,6 @@ def test_r_silence_negatives_trained_unit_quiet_on_negatives():
 
 
 # ---- 8. R-CAPS -----------------------------------------------------------------------------------
-@UNBUILT
 def test_r_caps():
     from snn_data_lake.growth.growth_loop import source_caps
 
@@ -258,7 +242,6 @@ def test_r_caps():
 
 
 # ---- 9. R-STOP-AT-LIFT / 16. R-NO-LICENCE-NO-OFFER (loop-level, planted certificates) ------------
-@UNBUILT
 def test_r_stop_at_lift_and_no_licence_no_offer():
     """A scripted loop: certificates CAPACITY, CAPACITY, then judged lift. The loop draws until the
     lift and then never again; a later checkpoint reads 'no draw licensed' and is not a starvation
@@ -284,7 +267,6 @@ def test_r_stop_at_lift_and_no_licence_no_offer():
 
 
 # ---- 10. R-DOOR-JUDGES ---------------------------------------------------------------------------
-@UNBUILT
 def test_r_door_judges_not_the_source():
     """The source's verdict object carries no admission decision: admission is the door's (5.4)."""
     from snn_data_lake.growth.growth_loop import SelectiveDraw
@@ -406,7 +388,6 @@ def test_r_p0_input_rows_equal_unit_drive():
 
 
 # ---- 20. R-SHAM-SAME -----------------------------------------------------------------------------
-@UNBUILT
 def test_r_sham_same_caps_negatives_draws_seeds():
     """13.7: SHAM and TARGETED see the same caps, negatives, draw count and seeds; only the target
     differs."""
