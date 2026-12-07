@@ -44,7 +44,7 @@ def read(pid, arm):
                 "pid": pid,
                 "arm": arm,
                 "kind": d.kind,
-                "prediction": PREDICTION[pid],
+                "prediction_B_and_A_under_RSTDP_D": PREDICTION[pid],
                 "log": log,
             }
         finally:

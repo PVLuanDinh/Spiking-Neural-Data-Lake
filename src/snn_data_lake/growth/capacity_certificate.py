@@ -1102,16 +1102,27 @@ def cone_core(*, w0, e_rows, psp, ys, signs, lr, w_max, base=None):
             row[k * nc : (k + 1) * nc] = e[:, i]
             a_band += [row, -row]
             b_band += [w_max - w0[k, i], w_max + w0[k, i]]
+    # the SEPARABLE side only: a box on c shrinks the set, so it stays conservative (free signs gave
+    # HiGHS status 4 unboxed on ii.twin, first read 2026-12-07)
+    box = READER["box"]
+    boxed = [(-box if lo is None else lo, box if hi is None else hi) for lo, hi in bounds]
     r2 = linprog(
         cost,
         A_ub=np.vstack([a1] + ([np.array(a_band)] if a_band else [])),
         b_ub=np.concatenate([deltas, np.array(b_band)]) if b_band else deltas,
-        bounds=bounds + [(0.0, READER["margin_cap"])],
+        bounds=boxed + [(0.0, READER["margin_cap"])],
         method="highs",
         options=opts,
     )
     m_band = float(r2.x[-1]) if r2.status == 0 else 0.0
-    out["margin"] = m_band
+    out["margin"], out["lp_status_band"] = m_band, int(r2.status)
+    if r2.status != 0:
+        return {
+            **out,
+            "kind": "UNRESOLVED",
+            "why": f"band LP status {r2.status}",
+            "gap": [None, threshold],
+        }
     if m_band < threshold:
         return {
             **out,

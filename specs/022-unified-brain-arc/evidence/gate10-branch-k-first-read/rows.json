@@ -1,0 +1,108 @@
+[
+ {
+  "pid": "ii.xor",
+  "arm": "RSTDP_D",
+  "kind": "UNRESOLVED",
+  "prediction_B_and_A_under_RSTDP_D": "CAPACITY_IN_CONE",
+  "log": {
+   "code": "posed",
+   "learner": "SpikingInteractionLearner",
+   "n_in": 256,
+   "units": [
+    0,
+    1
+   ],
+   "branch": "K",
+   "arm": "RSTDP_D",
+   "rule_digest": "c6572c171d417f23",
+   "margin_no_band": 0.0,
+   "why": "Farkas candidate failed the exact check",
+   "w_max_source": "canonical stack w_max via label_band (borrowed: Part D has no stack)",
+   "teach_mask_held": 0,
+   "decided_by": "step 1 (no box)"
+  }
+ },
+ {
+  "pid": "ii.xor",
+  "arm": "RSTDP_BRAIN",
+  "kind": "UNRESOLVED",
+  "prediction_B_and_A_under_RSTDP_D": "CAPACITY_IN_CONE",
+  "log": {
+   "code": "posed",
+   "learner": "SpikingInteractionLearner",
+   "n_in": 256,
+   "units": [
+    0,
+    1
+   ],
+   "branch": "K",
+   "arm": "RSTDP_BRAIN",
+   "rule_digest": "b9f2fedea77089ce",
+   "margin_no_band": 0.0,
+   "why": "Farkas candidate failed the exact check",
+   "w_max_source": "canonical stack w_max via label_band (borrowed: Part D has no stack)",
+   "teach_mask_held": 0,
+   "decided_by": "step 1 (no box)"
+  }
+ },
+ {
+  "pid": "ii.twin",
+  "arm": "RSTDP_D",
+  "kind": "SEPARABLE_IN_CONE",
+  "prediction_B_and_A_under_RSTDP_D": "SEPARABLE_IN_CONE",
+  "log": {
+   "code": "posed",
+   "learner": "SpikingInteractionLearner",
+   "n_in": 256,
+   "units": [
+    0,
+    1
+   ],
+   "branch": "K",
+   "arm": "RSTDP_D",
+   "rule_digest": "c6572c171d417f23",
+   "margin_no_band": 1.0,
+   "D1": 0.21124869985126793,
+   "threshold": 0.21124869985126793,
+   "w_max": 4.0,
+   "margin": 0.5079315743755459,
+   "max_abs_w": 4.0,
+   "w_max_source": "canonical stack w_max via label_band (borrowed: Part D has no stack)",
+   "teach_mask_held": 0,
+   "decided_by": "step 2 (band)",
+   "real_read_reached": true,
+   "label": "in cone at band margin; reachability not shown",
+   "superset": "SEPARABLE_IN_CONE means a solution exists in the superset C at that margin; it does not show the rule reaches it"
+  }
+ },
+ {
+  "pid": "ii.twin",
+  "arm": "RSTDP_BRAIN",
+  "kind": "SEPARABLE_IN_CONE",
+  "prediction_B_and_A_under_RSTDP_D": "SEPARABLE_IN_CONE",
+  "log": {
+   "code": "posed",
+   "learner": "SpikingInteractionLearner",
+   "n_in": 256,
+   "units": [
+    0,
+    1
+   ],
+   "branch": "K",
+   "arm": "RSTDP_BRAIN",
+   "rule_digest": "b9f2fedea77089ce",
+   "margin_no_band": 1.0,
+   "D1": 0.21124869985126793,
+   "threshold": 0.21124869985126793,
+   "w_max": 4.0,
+   "margin": 0.5079284254898084,
+   "max_abs_w": 4.00000000000393,
+   "w_max_source": "canonical stack w_max via label_band (borrowed: Part D has no stack)",
+   "teach_mask_held": 0,
+   "decided_by": "step 2 (band)",
+   "real_read_reached": true,
+   "label": "in cone at band margin; reachability not shown",
+   "superset": "SEPARABLE_IN_CONE means a solution exists in the superset C at that margin; it does not show the rule reaches it"
+  }
+ }
+]
