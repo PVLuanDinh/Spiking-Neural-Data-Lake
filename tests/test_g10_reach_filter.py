@@ -1,0 +1,373 @@
+"""SHARED-ADMIT REACH FILTER reds (design g10-shared-admit-REACH-FILTER-DESIGN-1207.md r1, A+B
+CONFIRMED FOR BUILD 09:30Z; build order sec 9.5 step 2). The filter skips a solved actor's staged
+step-3 read only when every admitted unit is silent, under the warm bound, on every text the actor's
+reads present (`reach`); it is off until `Brain.enable_reach_filter()` (R-GATE, the 3.12 assertion
+and R-PIN all hold), fails closed, and audits every REACH_FILTER_K-th filtered admit (canary).
+
+Disclosed plants: `_live_true` (held items hold; as test_g10_shared_admit) and, where named, the
+loud check or a solved stamp on a composite (the solve mark refuses a composite with an unsolved
+part, so R-A2's state is planted on the filter's direct call)."""
+
+import hashlib
+import json
+import random
+import sys
+from pathlib import Path
+
+import pytest
+from test_g10_shared_admit import (
+    _live_true,
+    _old_posed_problem,
+    _plant,
+    _pop,
+    _unit,
+    _value_and_ticket,
+    _wide,
+)
+from test_multi_problem_port_2b import _port_brain, _sources
+from test_multi_problem_port_2di import _two
+
+from snn_data_lake.engine import brain as brain_mod
+from snn_data_lake.readout import posed_problem
+from snn_data_lake.readout.posed_problem import PosedRefused, units_from_rows
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+def _new(value, brain):
+    from snn_data_lake.readout import _IXN_INTENTS
+
+    held = {u.unit_id for u in brain._g9_population.units}
+    return [u for u in units_from_rows(value["units"], len(_IXN_INTENTS)) if u.unit_id not in held]
+
+
+def _skips(brain, value):
+    solved = sorted(p for p, a in brain._g9_actors.items() if a.reader.solved is not None)
+    return brain._g9_reach_skips(brain._g9_actors, value, solved)
+
+
+def _on(brain):
+    assert brain.enable_reach_filter() is None
+    return brain
+
+
+# ---- R-A: a planted reachable actor is never skipped ------------------------------------------
+
+
+def test_r_a0_a_quiet_unit_skips_the_solved_actor():
+    with _port_brain() as (brain, _):
+        _two(brain)
+        value, _ = _value_and_ticket(brain, "ii.twin", _unit(12))
+        assert _skips(brain, value) == ["ii.xor"]
+
+
+def test_r_a1_a_unit_loud_cold_on_a_solved_text_is_read():
+    with _port_brain() as (brain, _):
+        _two(brain)
+        value, _ = _value_and_ticket(brain, "ii.twin", _unit(12, loud=True))
+        assert _skips(brain, value) == []
+
+
+def test_r_a2_a_composite_is_read_when_the_unit_is_loud_on_a_part_text_only(monkeypatch):
+    from test_g10_alpha_route import PARTS, Q
+    from test_g10_composite_port import _bind_q, _quiet_parts
+    from test_multi_problem_port_2di import _bind_b
+
+    from snn_data_lake.readout.taught_problems import PROBLEMS
+
+    def texts(pid):
+        (epoch,) = PROBLEMS[pid].teach_epochs(0, 1)
+        return {t.text for ep in epoch for t in ep}
+
+    with _port_brain() as (brain, _):
+        _quiet_parts(brain)
+        brain._g9_apply_source({"op": "solved", "problem_id": "ii.xor"})
+        q = _bind_q(brain)
+        _bind_b(brain, first=50, problem_id="i.S0C0")
+        reach = brain._g9_reach_texts(brain._g9_actors, Q)
+        assert reach >= texts(Q) | texts(PARTS[0]) | texts(PARTS[1])
+        part_only = texts("ii.twin") - texts(Q) - texts("ii.xor")
+        assert part_only
+        # PLANTED: Q carries a solved stamp for this direct call; the loud check fires only on a
+        # text of the unsolved part ii.twin
+        monkeypatch.setattr(q.reader, "solved", q.reader.solved or ("planted",))
+        monkeypatch.setattr(
+            brain_mod, "_reach_loud", lambda units, ts, bound, tau: bool(set(ts) & part_only)
+        )
+        value, _ = _value_and_ticket(brain, "i.S0C0", _unit(60))
+        skipped = _skips(brain, value)
+        assert Q not in skipped and "ii.xor" in skipped
+
+
+def test_r_a3_silent_cold_but_loud_under_the_warm_bound_is_read():
+    with _port_brain() as (brain, _):
+        _two(brain)
+        value, _ = _value_and_ticket(brain, "ii.twin", _unit(12))
+        for row in value["attachments"]:
+            if row["target"] == 12:
+                row["weight"] = 0.2  # the warm bound refuses the quiet unit at this weight
+        assert not brain._g9_actors["ii.xor"].fires_on_taught(_new(value, brain))
+        assert _skips(brain, value) == []
+
+
+def test_r_a4_an_actor_kind_the_filter_does_not_list_is_read(monkeypatch):
+    with _port_brain() as (brain, _):
+        _two(brain)
+        a = brain._g9_actors["ii.xor"]
+        monkeypatch.setattr(a, "factory", {**a.factory, "trace": {"planted": True}})
+        value, _ = _value_and_ticket(brain, "ii.twin", _unit(12))
+        assert _skips(brain, value) == []
+
+
+# ---- R-B: a skipped actor keeps a byte-identical staged read (both widths) -------------------
+
+
+def _audit(brain, value):
+    """The full step-3 comparison for every actor the filter skips: held items and held_out.v1,
+    live vs staged, byte for byte."""
+    from snn_data_lake.readout.taught_problems import PROBLEMS
+
+    skipped = _skips(brain, value)
+    born = brain._g9_birth_records()
+    staged, _ = brain._g9_population_admit(brain._g9_actors, value, born)
+    for p in skipped:
+        live = brain._g9_actors[p]
+        (epoch,) = PROBLEMS[p].teach_epochs(live.factory["seed"], 1)
+        eps = [[[t.text, t.role, None] for t in ep] for ep in epoch]
+        assert [live.read_held(e) for e in eps] == [staged[p].read_held(e) for e in eps]
+        assert brain.held_output_record(p) == brain.held_output_record(p, staged)
+    return skipped
+
+
+def _quiet_draw(rng, uid):
+    from snn_data_lake.growth.grown_code import GrownUnit
+
+    # quiet draws across the range up to the upper edge used by the port fixture's loud unit / 10
+    w = 0.0094 if rng.random() < 0.1 else rng.uniform(0.0, 0.009)
+    return GrownUnit(uid, tuple(w * rng.random() for _ in range(52)), 0.5, 12, 1, (0.0,) * 9)
+
+
+@pytest.mark.parametrize(("width", "draws"), [(256, 64), (2048, 8)])
+def test_r_b_every_skipped_actor_reads_byte_identical_staged(monkeypatch, width, draws):
+    if width != 256:
+        _wide(monkeypatch, width)
+    rng = random.Random(f"reach.r_b.{width}")
+    with _port_brain() as (brain, _):
+        _two(brain)
+        skipped_any = 0
+        for k in range(draws):
+            value, _ = _value_and_ticket(brain, "ii.twin", _quiet_draw(rng, 12 + k))
+            # each draw is judged alone on the same population (no admit is applied), so only
+            # its own birth row joins the segment's
+            ids = {10, 11, 12 + k}
+            value["birth_rows"] = [r for r in value["birth_rows"] if r["unit_id"] in ids]
+            skipped_any += bool(_audit(brain, value))
+        assert skipped_any >= draws // 2  # the sweep really exercises skips
+
+
+# ---- R-C: coverage; the reads present only reach(A); a planted channel fails the audit -------
+
+
+def test_r_c_step_3_reads_present_only_texts_in_reach(monkeypatch):
+    from snn_data_lake.readout import inseparable_problem as ip
+
+    with _port_brain() as (brain, _):
+        _two(brain)
+        reach = brain._g9_reach_texts(brain._g9_actors, "ii.xor")
+        seen, real = set(), ip.ranks
+
+        def spy(text):
+            seen.add(text)
+            return real(text)
+
+        monkeypatch.setattr(ip, "ranks", spy)
+        _live_true(monkeypatch)
+        value, ticket = _value_and_ticket(brain, "ii.twin", _unit(12))
+        seen.clear()
+        brain._g9_shared_admit_judge(value, brain._g9_birth_records())
+        assert seen and seen <= reach
+
+
+# ---- R-D: fail closed --------------------------------------------------------------------------
+
+
+def test_r_d_an_exception_inside_the_filter_reads_every_solved_actor(monkeypatch):
+    with _port_brain() as (brain, _):
+        _two(brain)
+        _on(brain)
+
+        def boom(*a, **k):
+            raise RuntimeError("planted filter fault")
+
+        monkeypatch.setattr(type(brain), "_g9_reach_skips", boom)
+        _live_true(monkeypatch)
+        value, ticket = _value_and_ticket(brain, "ii.twin", _unit(12))
+        brain._g9_apply_source(value, ticket=ticket)
+        trial = _sources()[-1]["trial"]
+        assert trial["judged"] == ["ii.xor"] and trial["skipped"] == []
+        assert brain._g9_shared_admit_counts["reach_fail_closed_session_only"] == 1
+
+
+# ---- R-E: identity with the filter off; the row names what was not read -----------------------
+
+
+def test_r_e_filter_on_installs_the_same_bytes_and_names_the_skipped(monkeypatch):
+    out = []
+    for on in (False, True):
+        with _port_brain() as (brain, _):
+            _two(brain)
+            if on:
+                _on(brain)
+            with monkeypatch.context() as m:
+                _live_true(m)
+                value, ticket = _value_and_ticket(brain, "ii.twin", _unit(12))
+                brain._g9_apply_source(value, ticket=ticket)
+            carriers = json.dumps(brain._g9_carrier_map(brain._g9_actors), sort_keys=True)
+            out.append((_pop(brain), carriers, _sources()[-1]))
+    (pop0, car0, row0), (pop1, car1, row1) = out
+    assert pop0 == pop1 and car0 == car1
+    assert "skipped" not in row0["trial"] and row0["trial"]["judged"] == ["ii.xor"]
+    assert row1["trial"]["judged"] == [] and row1["trial"]["skipped"] == ["ii.xor"]
+    assert {k: v for k, v in row0.items() if k != "trial"} == {
+        k: v for k, v in row1.items() if k != "trial"
+    }
+
+
+def test_r_e_an_older_build_refuses_the_skipped_field():
+    with _port_brain() as (brain, _):
+        _two(brain)
+        _on(brain)
+        value, ticket = _value_and_ticket(brain, "ii.twin", _unit(12))
+        with pytest.MonkeyPatch.context() as m:
+            _live_true(m)
+            brain._g9_apply_source(value, ticket=ticket)
+        src = _sources()[-1]
+        assert "skipped" in src["trial"] and posed_problem.posed_source(src)
+        old = _old_posed_problem()  # dca7473f: no shared admit at all
+        with pytest.raises(old.PosedRefused):
+            old.posed_source(src)
+        prior = _old_at("d9ed86ea")  # the shared-admit build: trial without `skipped`
+        with pytest.raises(prior.PosedRefused, match="shared admission fields"):
+            prior.posed_source(src)
+
+
+def _old_at(rev):
+    import subprocess
+    import types
+
+    src = subprocess.run(
+        ["git", "show", f"{rev}:src/snn_data_lake/readout/posed_problem.py"],
+        cwd=ROOT,
+        capture_output=True,
+        text=True,
+        check=True,
+    ).stdout
+    mod = types.ModuleType("old_posed_problem_at")
+    mod.__dict__["__name__"] = "snn_data_lake.readout.old_posed_problem_at"
+    mod.__dict__["__package__"] = "snn_data_lake.readout"
+    exec(compile(src, "old_posed_problem_at.py", "exec"), mod.__dict__)
+    return mod
+
+
+# ---- R-PIN, R-GATE, version: the filter turns on only where all three hold -------------------
+
+
+def test_r_pin_the_held_read_path_is_pinned():
+    assert brain_mod.reach_path_digest() == brain_mod.REACH_PATH_PIN
+
+
+def test_r_pin_a_changed_path_function_keeps_the_filter_off(monkeypatch):
+    from snn_data_lake.growth import grown_code
+
+    def segment_psp(units, ranks, tau, t_post_g, *, afferents=None):  # a planted edit
+        return [0.0 for _ in units]
+
+    monkeypatch.setattr(grown_code, "segment_psp", segment_psp)
+    with _port_brain() as (brain, _):
+        assert "REACH_PATH_PIN" in brain.enable_reach_filter()
+        assert brain.__dict__.get("_g9_reach") is None
+
+
+def test_r_gate_names_the_restated_afferent_bound_red_and_without_it_the_filter_stays_off(
+    monkeypatch,
+):
+    path, name = brain_mod.REACH_FILTER_GATE.split("::")
+    assert f"def {name}(" in (ROOT / path).read_text()
+    monkeypatch.setattr(brain_mod, "REACH_FILTER_GATE", None)
+    with _port_brain() as (brain, _):
+        assert "REACH_FILTER_GATE" in brain.enable_reach_filter()
+
+
+def test_version_below_3_12_keeps_the_filter_off(monkeypatch):
+    monkeypatch.setattr(brain_mod, "_reach_python_ok", lambda: False)
+    with _port_brain() as (brain, _):
+        assert "3.12" in brain.enable_reach_filter()
+    assert sys.version_info >= (3, 12) and brain_mod._reach_python_ok.__name__ == "<lambda>"
+
+
+def test_the_filter_is_off_by_default():
+    with _port_brain() as (brain, _):
+        _two(brain)
+        assert brain.__dict__.get("_g9_reach") is None
+
+
+# ---- canary (MEDIUM 2) -------------------------------------------------------------------------
+
+
+def test_canary_mismatch_refuses_faults_turns_off_keeps_k_and_reads_retention(monkeypatch, capsys):
+    """Every K-th filtered admit reads the skipped actors too. A PLANTED staged loss on a skipped
+    actor (a channel the proof does not see) at the canary admit: the admit is refused, the filter
+    turns off, the FAULT is named, K is unchanged, and the full retention read runs at once and
+    reports a PLANTED earlier loss against the enable-time baseline."""
+    with _port_brain() as (brain, _):
+        _two(brain)
+        live_xor = brain._g9_actors["ii.xor"]
+        _live_true(monkeypatch)
+        _on(brain)
+        k = brain_mod.REACH_FILTER_K
+        reach = brain._g9_reach
+        reach["admits"] = k - 1  # the next filtered admit is the canary
+        # PLANTED: the staged copy of ii.xor loses item 0 (the live one holds every item)
+        _plant(monkeypatch, lambda actor, i: actor is live_xor or i > 0)
+        # PLANTED earlier loss: the baseline holds a record the live actor no longer matches
+        reach["baseline"]["ii.xor"] = {**reach["baseline"]["ii.xor"], "digest": "0" * 64}
+        n = len(_sources())
+        value, ticket = _value_and_ticket(brain, "ii.twin", _unit(12))
+        with pytest.raises(PosedRefused, match="REACH_FILTER_UNSOUND: ii.xor"):
+            brain._g9_apply_source(value, ticket=ticket)
+        assert not ticket.consumed and len(_sources()) == n
+        assert reach["off"].startswith("REACH_FILTER_UNSOUND") and brain_mod.REACH_FILTER_K == k
+        c = brain._g9_shared_admit_counts
+        assert c["reach_unsound_session_only"] == 1 and c["reach_canary_session_only"] == 1
+        err = capsys.readouterr().err
+        assert "REACH_FILTER_UNSOUND" in err and "retention loss found: ii.xor" in err
+        # off for the rest of the session: the next admit reads every solved actor
+        monkeypatch.setattr(brain_mod, "_reach_loud", lambda *a: False)
+        _live_true(monkeypatch)
+        brain._g9_apply_source(value, ticket=ticket)
+        assert _sources()[-1]["trial"]["judged"] == ["ii.xor"]
+
+
+def test_canary_count_is_reported_beside_filtered_admits(monkeypatch):
+    with _port_brain() as (brain, _):
+        _two(brain)
+        _live_true(monkeypatch)
+        _on(brain)
+        value, ticket = _value_and_ticket(brain, "ii.twin", _unit(12))
+        brain._g9_apply_source(value, ticket=ticket)
+        c = brain._g9_shared_admit_counts
+        assert c["reach_skipped_session_only"] == {"ii.xor": 1}
+        assert c.get("reach_canary_session_only", 0) == 0
+        assert brain.reach_filter_report() == {
+            "on": True,
+            "off": None,
+            "k": brain_mod.REACH_FILTER_K,
+            "admits": 1,
+            "canary": 0,
+            "unsound": 0,
+            "fail_closed": 0,
+        }
+
+
+def test_pin_value_is_a_sha256():
+    assert len(brain_mod.REACH_PATH_PIN) == len(hashlib.sha256().hexdigest())
