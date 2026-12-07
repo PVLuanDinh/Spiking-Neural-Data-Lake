@@ -365,9 +365,7 @@ line-length = 100
 # reformats nothing and reddens nothing. It TIGHTENS the ruleset; if it ever reddens later that is a
 # real UP finding on new code, not this line misbehaving.
 target-version = "py312"
-# specs/**/evidence holds pre-registered run harnesses whose bytes are pinned by sha256 in their freeze files
-# (e.g. CI1_PYD_SHA12); reformatting them to satisfy lint would break the pin, so they sit with research/.
-extend-exclude = ["research", "integrations", "src/snn_data_lake/training", "training", "scratchpad", "specs"]
+extend-exclude = ["research", "integrations", "src/snn_data_lake/training", "training", "scratchpad"]
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "UP", "B"]
