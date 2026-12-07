@@ -320,7 +320,7 @@ def job_rr2(seed, port):
             }
         h1 = b.held_output_record("ii.twin")
         checks = []
-        # INSTRUMENT FAULT fix (run 1, disclosed): a port Brain appends units in id order, so the later
+        # INSTRUMENT FAULT fix (run 1, disclosed): a port Brain appends units in id order, so later
         # problems take ids above P1's (10-11); the plain Brain uses the same ids
         for pid, first in (("ii.xor", 20), ("c1d", 30)):
             a = _bind(b, pid, seed, "RSTDP_D", RULE, first=first)

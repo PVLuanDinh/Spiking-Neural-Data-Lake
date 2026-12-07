@@ -121,3 +121,11 @@ NO (c). B's reasoning is recorded here as the losing position.
    code space needs more thin steps to clear it).
 6. The ~320-epoch projection (sec 7) rests on ONE spent seed and is NOT a prediction. The sec 3 L1 prediction
    (SOLVED-HELD 16/16) stands as written; it is judged at 400 under this amendment.
+
+## 9. INSTRUMENT FAULT fix during the run (disclosed)
+
+The pool stopped on RR2-port (first seed): "port append: new unit ids must exceed every held id (append order = id
+order)". The driver bound P2 = ii.xor at units 0-1 after P1 = ii.twin at 10-11; a port Brain refuses a lower id.
+Fix (f9422f6a): P2 at 20-21, P3 = c1d at 30-31, on both Brains (sec 5 said 0-1 and 20-21). No RR2 result had been
+written; the finished jobs (one file each) stand and the run resumes. Nothing else changed. (f9422f6a's comment
+line is 103 chars; reflowed in the next commit, no code change.)
