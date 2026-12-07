@@ -6,6 +6,9 @@ from dataclasses import replace
 import pytest
 from test_r2_replay_hydration import _close_for_restart, _private_brain, _restart, _semantic
 
+from snn_data_lake.readout import posed_problem
+from snn_data_lake.readout.posed_problem import PosedRefused
+
 
 def _bind(
     brain,
@@ -17,6 +20,7 @@ def _bind(
     routing=None,
     problem_id="ii.xor",
     first=0,
+    feed=0.0,
 ):
     from snn_data_lake.growth.grown_code import GrownUnit
     from snn_data_lake.growth.growth_loop import BudgetValues, Ledger, make_admission
@@ -64,7 +68,7 @@ def _bind(
         "population_origin": origin,
         "units": unit_rows(units),
         "birth_rows": births,
-        "w_feed": [[0.0] * n for _ in range(256)],
+        "w_feed": [[float(feed) * u.sign if feed else 0.0 for u in units] for _ in range(256)],
         "t_post_g": float(max(u.window for u in units) + 3),
         "source_signs": {label: 1 for label in labels},
         "attachments": [
@@ -1147,6 +1151,30 @@ def test_a_changed_source_file_with_an_equal_probe_keeps_the_actor_and_is_counte
             again.close()
 
 
+@pytest.mark.pool
+def test_a_checkpoint_write_leaves_the_live_learner_byte_identical():
+    """Ruling (a), C+D 2026-12-06: the checkpoint writer stamps the behaviour digest in the
+    payload only. Red before: it assigned the stamped map to the live learner, so in-memory
+    state depended on whether a checkpoint or an event came last."""
+    import json
+
+    from snn_data_lake.substrate import home
+
+    def live(b):
+        return json.dumps(b.brain._ixn.state_dict(), sort_keys=True)
+
+    with _private_brain() as (brain, _):
+        _, _, actor = _bind(brain)
+        _teach(brain, actor)
+        before = live(brain)
+        assert brain._flush_interaction_learner()
+        assert live(brain) == before
+        saved = home.load_state("interaction_learner.json")["tree"]["attrs"]["_g9_carriers"]
+        assert (
+            saved["items"]["ii.xor"]["items"]["reader"]["items"]["behaviour"] is not None
+        )  # the disk copy binds
+
+
 def test_a_learner_that_no_longer_behaves_as_saved_is_refused_with_its_files_unchanged(
     monkeypatch,
 ):
@@ -1499,3 +1527,186 @@ def test_the_brain_site_census_sees_a_planted_site_and_skips_a_pinned_one(tmp_pa
     (tmp_path / "src" / "b.py").write_text("b = make_brain(seed=1, persist=False)\n", "utf-8")
     (tmp_path / "c.py").write_text("b = Brain(**kw)\nx = gc.void_on_crossing(b, h)\n", "utf-8")
     assert _brain_sites(tmp_path) == {"src/a.py": ("env", False), "c.py": ("kw", True)}
+
+
+@pytest.mark.pool
+def test_pin_return_afferents_carry_across_taught_episodes_today():
+    """PIN of today's behaviour, NOT a ruling (A+B 2026-12-06 02:29Z; design row
+    RETURN-EPISODE-BOUNDARY in docs/handoff/BATTERY-OWED-f32.md). F32 resets the POOL per
+    event; the return port is not reset unless a "reset" op is sent, and the teach loop sends
+    none. So after a taught episode the port's pending arrivals feed the NEXT episode's
+    grown-unit drive: F32 holds for the pool only. This test flips (and is rewritten) when the
+    boundary rule lands. Control: an explicit reset op clears the carried arrivals."""
+    with _private_brain() as (brain, _):
+        _, _, actor = _bind(brain)
+        _teach(brain, actor)
+        actor = brain._g9_actors["ii.xor"]
+        assert actor.port is not None and actor.port.pending, (
+            "the taught episode left no return arrivals"
+        )
+        carried = actor.port.context(actor.units, actor.clock)
+        assert any(carried.values()), "the next event would see no carried arrival"
+        brain._g9_apply_source({"op": "reset", "problem_id": "ii.xor"})
+        actor = brain._g9_actors["ii.xor"]
+        assert not actor.port.pending
+        assert not any(actor.port.context(actor.units, actor.clock).values())
+
+
+def _read_source(actor, *, cold=True):
+    value = {
+        "op": "read",
+        "problem_id": actor.factory["problem_id"],
+        "turns": [[t.text, t.role, None] for t in _episode()],
+        "shifted_label": None,
+        "neuron_mask": [True] * len(actor.reader.learner.neurons),
+        "return_mask": [True] * len(actor.port.rows),
+        "return_neutered": False,
+    }
+    return {**value, "read_v": 2} if cold else value
+
+
+@pytest.mark.pool
+def test_a_judged_read_leaves_the_port_byte_identical():
+    """H (A+B 2026-12-06 02:35Z), condition 1: a judged read runs on a copy with pending, pre
+    and post empty and is discarded whole; the port and the actor clock are as they were."""
+    with _private_brain() as (brain, _):
+        _, _, actor = _bind(brain)
+        _teach(brain, actor)
+        actor = brain._g9_actors["ii.xor"]
+        assert actor.port.pending  # carried arrivals exist (the pin's state)
+        before = (copy.deepcopy(actor.port.state_dict()), actor.clock)
+        brain._g9_apply_source(_read_source(actor))
+        actor.read_held([[t.text, t.role, None] for t in _episode()])
+        actor = brain._g9_actors["ii.xor"]
+        assert (actor.port.state_dict(), actor.clock) == before
+        # control: the pre-H read on the same state leaves carry behind (what H removes)
+        snap = actor.snapshot()
+        try:
+            actor._effect(_read_source(actor, cold=False), event_id="control pre-H read")
+            assert (actor.port.state_dict(), actor.clock) != before
+        finally:
+            actor.rollback(snap)
+
+
+@pytest.mark.pool
+def test_a_judged_read_does_not_depend_on_carried_arrivals(monkeypatch):
+    """H, condition 2: the same held read gives the same reader input whatever arrivals the
+    taught episodes left (carried vs none, same weights). Control: the pre-H read on the same
+    two states sees different input, so the comparison is sensitive."""
+    with _private_brain() as (brain, _):
+        # a non-zero, sign-unbalanced feed: the default fixture's zero feed (and a +1/-1 pair with
+        # equal drive) hides the grown drive from the reader, so the comparison would be blind
+        _, _, actor = _bind(brain, n=3, feed=0.5)
+        _teach(brain, actor)
+        learner_cls = type(brain._g9_actors["ii.xor"].reader.learner)
+        seen, respond = [], learner_cls.respond
+        monkeypatch.setattr(
+            learner_cls,
+            "respond",
+            lambda self, f, *a, **k: (seen.append(list(f)), respond(self, f, *a, **k))[1],
+        )
+
+        def features(value, *, journal):
+            seen.clear()
+            a = brain._g9_actors["ii.xor"]
+            if journal:
+                brain._g9_apply_source(value)
+            else:
+                snap = a.snapshot()
+                try:
+                    a._effect(value, event_id=f"control after {a.last_event_id}")
+                finally:
+                    a.rollback(snap)
+            return seen[0]
+
+        a = brain._g9_actors["ii.xor"]
+        carried = (
+            features(_read_source(a), journal=True),
+            features(_read_source(a, cold=False), journal=False),
+        )
+        brain._g9_apply_source(
+            {"op": "reset", "problem_id": "ii.xor"}
+        )  # weights kept, arrivals gone
+        a = brain._g9_actors["ii.xor"]
+        assert not a.port.pending
+        empty = (
+            features(_read_source(a), journal=True),
+            features(_read_source(a, cold=False), journal=False),
+        )
+        assert carried[0] == empty[0], "a cold read saw the carried arrivals"
+        assert carried[1] != empty[1], "control: the pre-H read must see them"
+
+
+@pytest.mark.pool
+def test_a_pre_h_read_replays_with_its_journaled_carried_semantics():
+    """H, condition 3: a read journaled WITHOUT read_v (pre-H) replays with the carried
+    semantics it ran under, so a restart reaches the recorded state."""
+    with _private_brain() as (brain, private):
+        _, _, actor = _bind(brain)
+        _teach(brain, actor)
+        assert brain._flush_interaction_learner()
+        _teach(brain, actor)
+        with pytest.MonkeyPatch.context() as mp:  # the journal a pre-H writer left
+            mp.setattr(posed_problem, "live_read_ok", lambda value: True)
+            brain._g9_apply_source(_read_source(brain._g9_actors["ii.xor"], cold=False))
+        _teach(brain, actor)
+        expected = _semantic(brain)
+        brain._r2_close("constructed_crash", RuntimeError("before checkpoint"))
+        _close_for_restart(brain)
+        restarted = _restart(private)
+        assert restarted["fault"] is None
+        assert restarted["semantic"] == expected
+        assert restarted["redo"] == 3
+
+
+@pytest.mark.pool
+def test_the_live_door_refuses_a_read_without_read_v_2():
+    """H fold (A+B 2026-12-06 03:11Z): a live read with no read_v is refused before the append and
+    changes nothing; a v2 read passes. Control: with the check off (a pre-H writer) the same v1 read
+    is accepted, so the refusal is what blocks it. Replay of v1: the restart test above."""
+    with _private_brain() as (brain, _):
+        _, _, actor = _bind(brain)
+        _teach(brain, actor)
+        actor = brain._g9_actors["ii.xor"]
+        before = (_semantic(brain), actor.reads)
+        with pytest.raises(PosedRefused, match="G9_READ_V"):
+            brain._g9_apply_source(_read_source(actor, cold=False))
+        assert (_semantic(brain), brain._g9_actors["ii.xor"].reads) == before
+        brain._g9_apply_source(_read_source(actor))
+        assert brain._g9_actors["ii.xor"].reads == before[1] + 1
+        with pytest.MonkeyPatch.context() as mp:
+            mp.setattr(posed_problem, "live_read_ok", lambda value: True)
+            brain._g9_apply_source(_read_source(brain._g9_actors["ii.xor"], cold=False))
+        assert brain._g9_actors["ii.xor"].reads == before[1] + 2
+
+
+def _reads_without_v2(tree):
+    import ast
+
+    bad = found = 0
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Dict):
+            pairs = zip(node.keys, node.values, strict=True)
+            kv = {k.value: v for k, v in pairs if isinstance(k, ast.Constant)}
+            op = kv.get("op")
+            if isinstance(op, ast.Constant) and op.value == "read":
+                found += 1
+                rv = kv.get("read_v")
+                bad += not (isinstance(rv, ast.Constant) and rv.value == 2)
+    return found, bad
+
+
+def test_census_every_in_tree_read_literal_carries_read_v_2():
+    """H fold (A's census): `_effect` cannot tell replay from a direct caller, so every judged-read
+    literal under src/ (Part D episode, read_held, growth-loop retention read) carries read_v 2.
+    Control: the detector flags a read literal without it, and finds the known three."""
+    import ast
+    from pathlib import Path
+
+    src = Path(__file__).resolve().parents[1] / "src"
+    found = bad = 0
+    for path in sorted(src.rglob("*.py")):
+        f, b = _reads_without_v2(ast.parse(path.read_text(encoding="utf-8")))
+        found, bad = found + f, bad + b
+    assert found >= 3 and bad == 0, (found, bad)
+    assert _reads_without_v2(ast.parse('x = {"op": "read", "problem_id": "p"}')) == (1, 1)

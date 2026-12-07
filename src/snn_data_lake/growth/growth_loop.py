@@ -889,6 +889,7 @@ class CanonicalGrowthAdapter:
             answer = actor._effect(
                 {
                     "op": "read",
+                    "read_v": 2,
                     "problem_id": pid,
                     "turns": list(turns),
                     "shifted_label": None,

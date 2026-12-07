@@ -1,0 +1,192 @@
+{
+ "bad_units": 0,
+ "one-turn K1": {
+  "K_ZERO_solves_harm": 0,
+  "K_ZERO_vs_K_intact_discordant": 0,
+  "K_ZERO_vs_K_intact_discordant_outside_harm": 0,
+  "cap_epochs": 100,
+  "harm_units": [
+   {
+    "K_ZERO_solves": false,
+    "unit": [
+     "ii.twin",
+     48749,
+     0
+    ]
+   },
+   {
+    "K_ZERO_solves": false,
+    "unit": [
+     "ac1d",
+     48750,
+     0
+    ]
+   },
+   {
+    "K_ZERO_solves": false,
+    "unit": [
+     "ac1d",
+     48750,
+     1
+    ]
+   },
+   {
+    "K_ZERO_solves": false,
+    "unit": [
+     "ac1d",
+     48750,
+     2
+    ]
+   },
+   {
+    "K_ZERO_solves": false,
+    "unit": [
+     "ac1d",
+     48750,
+     3
+    ]
+   },
+   {
+    "K_ZERO_solves": false,
+    "unit": [
+     "ac1d",
+     48752,
+     0
+    ]
+   },
+   {
+    "K_ZERO_solves": false,
+    "unit": [
+     "ac1d",
+     48752,
+     2
+    ]
+   },
+   {
+    "K_ZERO_solves": false,
+    "unit": [
+     "ac1d",
+     48752,
+     3
+    ]
+   }
+  ],
+  "harm_units_n": 8,
+  "label_R1_vs_K_ZERO": {
+   "gain": 0,
+   "label": "CANDIDATE HARM",
+   "loss": 8,
+   "ties": 152
+  },
+  "order_suffix": "none",
+  "shuffled_vs_K_intact": {
+   "K_solves_shuf_not": 0,
+   "brain_seeds": 0,
+   "discordant": 0,
+   "shuf_solves_K_not": 0
+  },
+  "stage1_label_recomputed": {
+   "gain": 0,
+   "label": "CANDIDATE HARM",
+   "loss": 8,
+   "ties": 152
+  },
+  "twin_suffix": "NOT RECURRENT",
+  "units": 160
+ },
+ "one-turn K2": {
+  "K_ZERO_solves_harm": 0,
+  "K_ZERO_vs_K_intact_discordant": 0,
+  "K_ZERO_vs_K_intact_discordant_outside_harm": 0,
+  "cap_epochs": 50,
+  "harm_units": [
+   {
+    "K_ZERO_solves": false,
+    "unit": [
+     "ii.twin",
+     48749,
+     0
+    ]
+   },
+   {
+    "K_ZERO_solves": false,
+    "unit": [
+     "ac1d",
+     48750,
+     0
+    ]
+   },
+   {
+    "K_ZERO_solves": false,
+    "unit": [
+     "ac1d",
+     48750,
+     1
+    ]
+   },
+   {
+    "K_ZERO_solves": false,
+    "unit": [
+     "ac1d",
+     48750,
+     2
+    ]
+   },
+   {
+    "K_ZERO_solves": false,
+    "unit": [
+     "ac1d",
+     48750,
+     3
+    ]
+   },
+   {
+    "K_ZERO_solves": false,
+    "unit": [
+     "ac1d",
+     48752,
+     0
+    ]
+   },
+   {
+    "K_ZERO_solves": false,
+    "unit": [
+     "ac1d",
+     48752,
+     2
+    ]
+   },
+   {
+    "K_ZERO_solves": false,
+    "unit": [
+     "ac1d",
+     48752,
+     3
+    ]
+   }
+  ],
+  "harm_units_n": 8,
+  "label_R1_vs_K_ZERO": {
+   "gain": 0,
+   "label": "CANDIDATE HARM",
+   "loss": 8,
+   "ties": 152
+  },
+  "order_suffix": "none",
+  "shuffled_vs_K_intact": {
+   "K_solves_shuf_not": 0,
+   "brain_seeds": 0,
+   "discordant": 0,
+   "shuf_solves_K_not": 0
+  },
+  "stage1_label_recomputed": {
+   "gain": 0,
+   "label": "CANDIDATE HARM",
+   "loss": 8,
+   "ties": 152
+  },
+  "twin_suffix": "NOT RECURRENT",
+  "units": 160
+ },
+ "void_seeds": []
+}
