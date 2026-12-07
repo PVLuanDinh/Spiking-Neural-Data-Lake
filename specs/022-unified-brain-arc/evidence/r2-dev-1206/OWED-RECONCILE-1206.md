@@ -135,3 +135,40 @@ Counted seeds, only after the dev run's reading is recorded with every dev red f
    INVALID (built at e406196d).
 Each block needs its own coordinator route on the owner's machine under the heavy-run lock, from the same tree pins as the
 dev run unless a dated amendment says otherwise, and the result record names the part, tree, blob and base.
+
+## 8. After the first cloud dev run: fixes F2 and F1, and the re-run (2026-12-07, reviewers A-D rulings of 09:37Z)
+
+The first cloud dev run (RESULT-DEV-CLOUD-1207.md, tree 4e20d5e9's instrument) stays on record as read: NOT MET, halted on
+F1 and F2. Its 8 seeds are spent as dev seeds; nothing below re-reads them.
+
+F2 (real persistence bug, reviewers ruled fix now; first live restart on it rides the next live-restart ask to the owner).
+The night persist block flushed growth before prototypes, so a kill between the two left growth rows naming a category the
+lake never got. Commit 8bdcdc4a swaps the order to circadian, reservoir, prototypes, growth, coverage, and makes the same
+swap in `Brain.close()` (disclosed: the ruling named the night block; close() had the same order and the same hazard).
+Reds in tests/test_r2_flush_order.py (child-process kills, seed 15000, 3 planted recruits): (a) kill after prototypes,
+before growth, after growth: restore refuses nothing and the prototype set and unit count equal the uninterrupted twin;
+(b) kill after both flushes: lake bytes equal; (d) orphan prototype (killed before growth) trips no growth-keyed guard
+(fault None, feed refusals 0). red-old-order.log (3 fail on the old order) and green-new-order.log (5 pass) beside this
+file under f2-fix/. Red (c) is in the instrument: K1g arm with deterministic planted recruitment (pre_K1gP, twin_K1gP,
+res_K1gP; K1G_PLANT = 3; commit e970b854); R2-c7 now also requires res_K1gP percept-equal to twin_K1gP with planted
+recruits > 0, no fault, no refusals ("K1g_planted"); a seed with no planted recruitment is never a pass. Its two reds were
+written together with the code (disclosed). OWED (record only, not built): journal prototype recruitment as a learner
+event, so a lost prototype is visible to replay rather than only to flush order.
+
+F1 (question: does any real path deliver a REORDER or MISSING plant to the reader guard past the checkpoint binding?).
+Answer from code: YES for both, so the off arms were re-constructed there and no amendment or P3 disposition is needed.
+- MISSING: the off arm was refused by the checkpoint's canonical prefix digest only because the instrument's neuter padded
+  a `target` into kinds whose slot has none (sleep, percept), changing a covered event. `_has_target` limits the pad to
+  kinds whose KIND_SPECS slot carries a target; the missing-field plant then reaches the reader.
+- REORDER: the plant sat below the saved cursor, so hydrate routed it cache-only and the final-cursor check refused it
+  before the reader guard. A real reorder can only land in the uncovered tail after the canonical prefix, so the plant now
+  goes there: learner lakes use an unused id at seq+1 with a tail percept at seq+2; K1g lakes (no teach events) write a
+  later percept and then the planted one with a broken pseq chain. `_percept_red` now returns the rows (plant last).
+Commit 606261db (instrument blob cc473d0a). Checked on seeds 15000 and 15001 before the re-run: REORDER and MISSING
+guard_on_ok, guard_on_refused, guard_off_flagged all true for learner and K1g; res_K1g and res_K1gP equal their twins.
+Instrument, F2 and earlier R2 test files: all pass at 606261db (cloud).
+
+Re-run: all 8 dev seeds 15000-15007, same crash-safe driver and conditions as section 5, tree 606261db, blob cc473d0a,
+base e1b3ae3c, platform key cloud, OUT dev-1207-cloud-2/. This is a second dev reading, labelled "dev, cloud platform,
+re-run after F1/F2". Pins for the counted blocks in section 7 move to this tree by this dated line (the section 7 rule
+"same tree pins as the dev run unless a dated amendment says otherwise"); counted seeds still wait on the reviewers and Q2.
