@@ -95,10 +95,10 @@ probe.
   - Luan's yes.
 - **Changing TUNED** is Luan's decision.
 
-## Claim sentence (C and D signed 04:13Z, merged; X filled from the repeat check)
+## Claim sentence (C and D signed 04:13Z, merged; 12.5% from the repeat check)
 
 "On one 22,400-tick recording of the wake input of the main build f37dd1bf, booted on a copy of today's lake with no
-input-map record and a fresh reservoir (not the live brain, which drives no reservoir; one recording; X% of ticks
+input-map record and a fresh reservoir (not the live brain, which drives no reservoir; one recording; 12.5% of ticks
 lie in an exactly repeating 256-tick loop; its percept sources include the corpus and cmudict caches), a pool at
 w 0.8125 is as stable as TUNED at N 256 and N 2,048. That holds under the recorded drive and under x3 drive clipped
 at 1 (heavy confirmed: TUNED saturates 0.14). No W1-TUNED difference in drift, trend or saturation exceeds 0.005,
@@ -112,4 +112,15 @@ back. It runs on Luan's machine against percepts.npy, checked against record.jso
 - C: the ticks inside runs of 256 or more, with and without the first copy, and the distinct count of the first
   7,160 ticks.
 
-**Why the input loops:** unverified. The guess is the brain's idle or corpus cycle on a lake copy with no user.
+**Repeat check result** (run on Luan's machine 04:15Z with `python -I` on d3-work-1206b; sha ok; script
+aaa322f13640; output in `wg_line3_run/repeat_check.out`):
+- **D's numbers.** 13.4% of ticks t >= 256 equal u[t-256] exactly (2,974 ticks). The longest run is 1,713 ticks,
+  starting at tick 7,160.
+- **C's numbers.**
+  - 2 runs last 256 ticks or more. Together they hold 2,289 repeat ticks, or 2,801 ticks with the first copy
+    included: 12.5% of the stream.
+  - The first 7,160 ticks are all distinct (7,160).
+  - The whole stream has 15,418 distinct vectors, so 6,982 ticks repeat an earlier vector. The 256-tick loop
+    accounts for about 2,800 of them. The rest repeat at other lags, which this check does not measure.
+
+ unverified. The guess is the brain's idle or corpus cycle on a lake copy with no user.
