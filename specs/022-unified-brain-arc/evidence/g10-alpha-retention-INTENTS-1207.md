@@ -146,3 +146,25 @@ Open for A+B (r3):
 - Q2. Candidate shape: the grower's draw shape (GrowthLoop.grown_source's trace_train call), as the held r2
   driver did. OK?
 - Q3. Twin's solved rule: its own held read right x4 (as phase 0 of r1), then the door's solved op. OK?
+
+### 6.1 A+B answers (06:18Z, relayed by the coordinator) and seed claim (pre-data)
+
+- Q1 = (ii) forced threat admits, labelled "forced growth (threat test), not a certificate decision",
+  certificate kind beside. Per checkpoint: candidates offered, joined, refused, refusals by actor,
+  population size before and after; 0 joined = "T1 pressure all refused".
+- Q2 = the grower's draw shape, cited: growth_loop.py GrowthLoop.grown_source, `trace_train([0.1] *
+  learner.n_in, 1.0, 12, 8.0, items, 0.05, 20, seed=key)` and `GrownUnit(counter, row, 1.0, 12, sign,
+  responses)`; key = candidate_stream_key(seed, problem_id, ordinal). Here sign -1 and out born 0
+  ("constructed part": the draw is the grower's, the admission is the door's).
+- Q3 = twin is solved by the loop's own predicate (growth_loop.held_items all right, then
+  growth_loop.emit_solved). xor and Q are "marked solved by the test (door op), not by its own rule".
+- PREFLIGHT FINDING (dev seed 0, no claimed seed; driver f77fedef): the fixture `_bind`'s generic units
+  (w_in 0.1 on all 52 lines, theta 0.5) fire on Q's held items, and the composite silence judge refuses
+  P's bind. Change (before any claimed seed): P binds ONE unit in the grower's draw shape (ordinal 0;
+  forced admits continue at ordinal 1). On dev seed 0 that unit is still refused for i.S0C0 (unit 50
+  fires on c1d's held items) and joins for i.S0C1. A bind refusal is the verdict "P REFUSED AT BIND
+  (T1 pressure all refused)" for that run, with digests before/after; it is not a VOID and not a stop.
+  Dev seed 0 also showed: twin solved at epoch 116 by the loop's predicate; phase 1 PATH SHOWN; Q's
+  digests unchanged after the refused bind.
+- SEEDS CLAIMED: 50158-50165 (repo scan clean above the last spent 50157), G3, for this re-cut only.
+  Board line sent to the coordinator. No seed runs before A+B's go on the driver sha.
