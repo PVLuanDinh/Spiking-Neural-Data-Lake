@@ -363,3 +363,10 @@ Order: reds, then Step 0, then source, SHAM and loop. Lines from the confirmatio
 - Disclosure: R-DRIVER-DIFF pins **d61aea55**, not d9c99be1. Between them the forced driver changed only its
   `--dev` arm argument (`__main__` block and usage line). The run path is unchanged (`git diff d9c99be1
   d61aea55 -- tests/alpha_retention_forced.py`).
+
+## 15. Step 0 reading (2026-12-07, dev, STOP point): see `unit-source-step0/README.md`
+
+In short: P0-1 EXISTS on P and P' (margin 0.847 theta). xor is CODE-LIMITED by identity because ii.twin holds the
+same texts. P0-2 found no judged lift and no k\* <= 4: the forced fixture gives grown units zero feed, P is
+already SEPARABLE_IN_CONE, P' is UNRESOLVED, and the in-code certificate reads xor UNRESOLVED. A uniform feed
+does not carry selectivity. P0-3 was not run. The source build is held for A+B.
