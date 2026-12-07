@@ -32,7 +32,9 @@ import copy
 import hashlib
 import json
 import os
+import random
 import statistics
+import zlib
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -505,7 +507,22 @@ class Ledger:
 #   growth/growth_stop.py -- read 2026-10-04 (the duplicate guard's hits): a drive-preference softmax, a table
 #   checksum, a metacognitive-signal source and a stop criterion; none trains a candidate unit. The softmax is
 #   REUSED from infra/_mathutils.py, not rewritten.
-def trace_train(w, threshold, window, tau, items, eta, epochs, seed, *, masked=(), negatives=()):
+def trace_train(
+    w,
+    threshold,
+    window,
+    tau,
+    items,
+    eta,
+    epochs,
+    seed,
+    *,
+    masked=(),
+    negatives=(),
+    target=None,
+    target_form=None,
+    clamp=None,
+):
     """THE TRACE-TRAINED CANDIDATE SOURCE (2.5; moved here from candidate_lifecycle by cp1 #19: it is the
     PROBLEM consumer's source, so it lives with that consumer, and the live lifecycle no longer
     references grown_code): one capacity candidate's input row trained on the multiclass
@@ -524,24 +541,48 @@ def trace_train(w, threshold, window, tau, items, eta, epochs, seed, *, masked=(
     `masked` = input lines held at ZERO from the first step, never updated (a fixed input mask on the same
     rule; cell (a)). `negatives` = rank codes of held TEXTS (never a label): after each epoch, in the given
     order, on every one the candidate crosses inside its window, dW_i = -eta * e_i at its crossing step,
-    with the rule's own eta (cell (b); a local heuristic, not a gradient of any stated objective)."""
+    with the rule's own eta (cell (b); a local heuristic, not a gradient of any stated objective).
+
+    `target` (unit-source row r1, 2026-12-07, A+B 09:07Z): None = the random-feedback form above
+    (spent replays and the row's SHAM arm, byte-identical). A tuple tau, one entry per item, = the
+    WITNESS form: per item dW_i = +eta * tau * e_i (potentiate the lines before a target item's
+    spike, depress them on the other support items; tau 0 = no update); no feedback vector is
+    drawn, so `seed` is not consulted and the seeded w0 (`selective_w0`) is the only randomness.
+
+    `target_form` (A+B 2026-12-07 13:28Z, dev-informed, disclosed): None = the forms above, ungated
+    (replays). "gated_v1" = the same updates, each applied only when it is needed: a potentiating
+    step (tau > 0, or -L > 0 on the random-feedback form) only while the unit is SILENT on that item,
+    a depressing step only when it FIRES on it. `clamp` (gated_v1 runs: 4.0 primary, the canonical
+    value applied to input weights, chosen): |w_i| <= clamp after every epoch."""
     import math
     import random
 
     from snn_data_lake.growth.grown_code import GrownUnit, latency
 
-    rng = random.Random(seed)
-    n_labels = len(items[0][1])
-    feedback = [rng.gauss(0.0, 1.0) for _ in range(n_labels)]  # B: fixed at birth, never learned
+    if target is None:
+        rng = random.Random(seed)
+        n_labels = len(items[0][1])
+        feedback = [
+            rng.gauss(0.0, 1.0) for _ in range(n_labels)
+        ]  # B: fixed at birth, never learned
+    elif len(target) != len(items):
+        raise ValueError("trace_train: target needs one tau per item")
     w = [0.0 if i in masked else x for i, x in enumerate(w)]
     free = [i for i in range(len(w)) if i not in masked]
     for _ in range(int(epochs)):
-        for ranks, y, p in items:
+        for x, (ranks, y, p) in enumerate(items):
             unit = GrownUnit(0, tuple(w), threshold, window, 1, ())
             t = latency(unit, ranks, tau)
             t_ref = window if t is None else t
             e = [math.exp(-(t_ref - r) / tau) if t_ref > r else 0.0 for r in ranks]
-            L = sum(b * (yc - pc) for b, yc, pc in zip(feedback, y, p))
+            if target is None:
+                L = sum(b * (yc - pc) for b, yc, pc in zip(feedback, y, p))
+            else:
+                L = -float(target[x])  # witness form: dW = +eta * tau * e
+            if target_form == GATED_V1 and not (
+                (L < 0 and t is None) or (L > 0 and t is not None)  # GATE: silent / fires
+            ):
+                continue
             for i in free:
                 w[i] += -eta * L * e[i]
         for ranks in negatives:
@@ -550,7 +591,322 @@ def trace_train(w, threshold, window, tau, items, eta, epochs, seed, *, masked=(
                 for i in free:
                     if t > ranks[i]:
                         w[i] -= eta * math.exp(-(t - ranks[i]) / tau)
+        if clamp is not None:
+            w = [min(max(v, -clamp), clamp) for v in w]
     return tuple(w)
+
+
+#: trace_train's gated target form (A+B 13:28Z): recorded on the birth row ("source_form")
+GATED_V1 = "gated_v1"
+#: the gated run's fixed values (A 13:28Z cond. 2: fixed from the dev probe, never re-tuned)
+GATED_EPOCHS, GATED_ETA, GATED_CLAMP, GATED_CLAMP_SENSITIVITY = 200, 0.05, 4.0, 2.0
+#: A+B 2026-12-07 14:03Z (Dale ruling, outcome-informed, pre-data): the unit-source row's grown units
+#: are EXCITATORY in both arms -- a labelled fixture choice, not the live sign rule (owed design row,
+#: G3/H01: does a2 lifting need excitatory units, and how the E/I draw meets growth)
+SOURCE_SIGN = 1
+
+
+# ---- unit-source row (DESIGN g3-unit-source-row-DESIGN-1207.md r1; A+B 09:07Z, GO 12:10Z) --------
+#: W0 law of a selective candidate (5.3): Gaussian around 0.1, sd 0.05, from its stream key
+SELECTIVE_W0 = (0.1, 0.05)
+#: jitter (13.3): enumerated 3^|S| cases up to this support size, else sampled and never "robust"
+JITTER_ENUMERATED_MAX = 6
+JITTER_SAMPLES = 729
+
+
+def source_licensed(kind):
+    """5.1 / R-NO-DRAW-UNLESS-CAPACITY: a draw is licensed only by a CAPACITY kind of the certificate
+    on the population as it stands; SEPARABLE (selection's job) and UNRESOLVED never license."""
+    return isinstance(kind, str) and kind.startswith("CAPACITY")
+
+
+def witness_target(support, n_items, assigned):
+    """5.2: a one-item detector's tau: +1 on its assigned support item, -1 on the rest of S, 0 off S."""
+    if assigned not in support:
+        raise ValueError("witness_target: the assigned item must be in the support")
+    return tuple(1 if x == assigned else -1 if x in support else 0 for x in range(n_items))
+
+
+def witness_item(support, key, ordinal):
+    """5.2: ordinal j targets the j-th item of S in a crc32-seeded order of its stream key with the
+    ordinal stripped (so one problem's candidates walk one permutation of S, cycling past |S|)."""
+    base = key.rsplit(":", 1)[0]
+    order = sorted(support, key=lambda i: (zlib.crc32(f"{base}:{i}".encode()), i))
+    return order[ordinal % len(order)]
+
+
+def selective_w0(key, n):
+    """5.3: the candidate's seeded starting row (Gaussian 0.1 / 0.05 from Random of its key)."""
+    rng = random.Random(f"w0:{key}")
+    mu, sd = SELECTIVE_W0
+    return [rng.gauss(mu, sd) for _ in range(n)]
+
+
+def judged_lift(recert):
+    """13.1: a staged re-certificate lifts only when it is SEPARABLE_IN_CONE at margin >= T AND the
+    4-ulp merged read is not a CAPACITY kind. UNRESOLVED never lifts (counted apart). 'y fails' is
+    reported beside and never replaces the judged lift."""
+    kind, at_res = recert.get("kind"), recert.get("at_resolution")
+    if isinstance(at_res, str) and at_res.startswith("CAPACITY"):
+        lift, column = False, "capacity_at_resolution"
+    elif source_licensed(kind):
+        lift, column = False, "capacity"
+    elif kind == "SEPARABLE_IN_CONE" and recert.get("margin") is not None:
+        lift = recert["margin"] >= recert["T"]
+        column = "lift" if lift else "below_T"
+    else:
+        lift, column = False, "unresolved"
+    return {"lift": lift, "column": column, "y_fails": bool(recert.get("y_fails", False))}
+
+
+def jitter_cases(n_support, key):
+    """13.3: one-step timing shifts of the support items. |S| <= 6: all 3^|S| cases ("enumerated").
+    Above: the 2|S| single shifts, all -1, all +1, then JITTER_SAMPLES keyed random cases, deduped
+    in that order ("sampled (n)", never "robust")."""
+    import itertools
+
+    if n_support <= JITTER_ENUMERATED_MAX:
+        return list(itertools.product((-1, 0, 1), repeat=n_support)), "enumerated"
+    cases = []
+    for i in range(n_support):
+        for d in (-1, 1):
+            cases.append(tuple(d if j == i else 0 for j in range(n_support)))
+    cases += [(-1,) * n_support, (1,) * n_support]
+    rng = random.Random(f"jitter:{key}")
+    cases += [
+        tuple(rng.choice((-1, 0, 1)) for _ in range(n_support)) for _ in range(JITTER_SAMPLES)
+    ]
+    out = list(dict.fromkeys(cases))
+    return out, f"sampled ({len(out)})"
+
+
+def jitter_reading(results, label):
+    """13.3: `results` maps a shift case to lift True/False. No lift unshifted -> "no lift"; every case
+    lifts -> "robust" (enumerated) or "jitter, sampled (n)"; else "latency-only, not robust"."""
+    zero = next(c for c in results if not any(c))
+    if not results[zero]:
+        return "no lift"
+    if all(results.values()):
+        return "robust" if label == "enumerated" else f"jitter, {label}"
+    return "latency-only, not robust"
+
+
+def source_caps(n_support):
+    """5.4 / R-CAPS: at most |S| admissions and 4|S| draws per problem."""
+    return n_support, 4 * n_support
+
+
+def selective_loop_step(state, recert, *, n_support):
+    """5.4 + 13.1 + r1 'no licence, no offer': one checkpoint of the selective loop. A licensed
+    (CAPACITY) checkpoint under the caps draws one candidate (state "draws", "offers_licensed");
+    the door, not this step, admits. A judged lift stops the problem once; any later unlicensed
+    checkpoint reads "no draw licensed" and is never a starvation offer."""
+    admits_cap, draws_cap = source_caps(n_support)
+    if not source_licensed(recert.get("kind")):
+        lift = judged_lift(recert)["lift"]
+        if lift and not state.get("stopped"):
+            state["stopped"] = "judged lift"
+            return {"action": "stop: judged lift"}
+        return {"action": "no draw licensed"}
+    if state["admitted"] >= admits_cap or state["draws"] >= draws_cap:
+        state["stopped"] = DRY_KIND_SOURCE
+        return {"action": f"stop: {DRY_KIND_SOURCE}"}
+    state["draws"] += 1
+    state["offers_licensed"] += 1
+    return {"action": "draw"}
+
+
+#: 5.4: a problem whose caps are spent ends here, never with more units
+DRY_KIND_SOURCE = "source exhausted"
+
+
+@dataclass(frozen=True)
+class SelectiveDraw:
+    """One selective candidate (the SOURCE's output only; admission is the door's, 5.4 /
+    R-DOOR-JUDGES)."""
+
+    problem_id: str
+    ordinal: int
+    key: str
+    arm: str
+    item: int | None
+    target: tuple | None
+    w0: tuple
+    row: tuple
+    fires_on_support: tuple = ()
+    judged: dict | None = None
+
+
+def source_arm_spec(arm, *, n_support, negatives, seed):
+    """13.7 / R-SHAM-SAME: TARGETED (witness form) and SHAM (random-feedback form) share caps,
+    negatives, draw count and seed; only the target differs."""
+    if arm not in ("TARGETED", "SHAM"):
+        raise ValueError(f"source_arm_spec: unknown arm {arm!r}")
+    caps = source_caps(n_support)
+    return {
+        "arm": arm,
+        "caps": caps,
+        "negatives": tuple(negatives),
+        "draws": caps[1],
+        "seed": seed,
+        "target": "witness" if arm == "TARGETED" else "random_feedback",
+        # A+B 13:28Z: one gated form, epochs, eta and clamp for both arms; only the target differs
+        "target_form": GATED_V1,
+        "epochs": GATED_EPOCHS,
+        "eta": GATED_ETA,
+        "clamp": GATED_CLAMP,
+        "sign": SOURCE_SIGN,  # one sign for both arms (A 14:03Z)
+    }
+
+
+# ---- unit-source part 2: THE src column producer (DESIGN g3-unit-output-path r1 sec 4 + 11) ------
+COLUMN_RULE, COLUMN_L, COLUMN_F0 = "witness_lines_v1", 8, 0.5
+COLUMN_LABEL = "column by witness sensitivity (heuristic); L=8, f0=0.5 chosen, not derived"
+#: 11.7: bind_engine's caller-supplied non-zero projections are test-only; the column rule is the
+#: one src producer of a grown unit's feed column
+PROJECTIONS_TEST_ONLY = True
+
+
+def column_from_sensitivity(d, *, n, L=COLUMN_L, f0=COLUMN_F0, dale=None):
+    """4.1: column = f0 * sign(d_l) on the L keyed pool lines of largest |d_l| (ties: lower line),
+    0 elsewhere. `d` maps pool line -> sensitivity; a label key is the BYPASS arm and refused.
+    `dale` (the unit's sign; PROPOSED 2026-12-07, pending A+B): only lines whose d_l sign is the
+    unit's Dale sign are eligible, so the column obeys Dale (bind refuses a wrong-sign synapse)."""
+    if any(type(k) is not int for k in d):
+        raise ValueError("BYPASS refused: a feed column names pool lines, never label neurons")
+    ok = [k for k in d if d[k] != 0.0 and (dale is None or (d[k] > 0) == (dale > 0))]
+    ranked = sorted(ok, key=lambda k: (-abs(d[k]), k))[:L]
+    col = [0.0] * n
+    for k in ranked:
+        col[k] = f0 if d[k] > 0 else -f0
+    return col
+
+
+def sham_column(key, keyed, *, n, L=COLUMN_L, f0=COLUMN_F0, dale=None):
+    """4.3: SHAM's column: L lines drawn from the keyed lines by crc32("sham-lines:" + stream key),
+    random signs from the same stream, the same f0 (same law and count as the witness column)."""
+    rng = random.Random(zlib.crc32(("sham-lines:" + key).encode()))
+    lines = rng.sample(sorted(keyed), min(L, len(keyed)))
+    col = [0.0] * n
+    for k in lines:
+        sgn = rng.choice((-1.0, 1.0))  # drawn either way: the stream is unchanged by `dale`
+        col[k] = f0 * (sgn if dale is None else float(dale))
+    return col
+
+
+def y_source(kind):
+    """11.3: the column's y comes from the verdict that licensed the draw: band multipliers for
+    CAPACITY_IN_BAND / CAPACITY_AT_RESOLUTION, cone multipliers only for CAPACITY_IN_CONE."""
+    if kind in ("CAPACITY_IN_BAND", "CAPACITY_AT_RESOLUTION"):
+        return "band"
+    if kind == "CAPACITY_IN_CONE":
+        return "cone"
+    raise ValueError(f"y_source: {kind!r} licenses no draw")
+
+
+def witness_lagrangian(y, c, rows, deltas):
+    """Layer 2 (A+B 12:47Z): the certificate's Lagrangian over its margin rows at FIXED multipliers
+    y and FIXED cone coefficients c: L = sum_r y_r (delta_r + rows_r . c). Float, report-only."""
+    import numpy as np
+
+    y = np.asarray([float(v) for v in y], float)
+    c = np.asarray([float(v) for v in c], float)
+    return float(y @ (np.asarray(deltas, float) + np.asarray(rows, float) @ c))
+
+
+def witness_sensitivity(y, c, base, probe):
+    """d_l = L(y, c; probe keys) - L(y, c; base keys), each a (rows, deltas) pair from the
+    certificate's own cone build (`capacity_certificate.cone_system`): a column-generation reduced
+    cost that sees both the G-column change and the delta change. Labelled heuristic, chosen, not
+    derived; SHAM tests it; the judged lift (robust re-certificate) still decides."""
+    return witness_lagrangian(y, c, *probe) - witness_lagrangian(y, c, *base)
+
+
+def licence_multipliers(kind, read, n_rows):
+    """(y over the margin rows, c) from the licensing read for `kind` (11.3): band multipliers and the
+    band primal for IN_BAND / AT_RESOLUTION, cone multipliers and the step-1 primal for IN_CONE.
+    Refused by name when the read does not hold them (fail closed)."""
+    src = y_source(kind)
+    if src == "band" and "farkas_band" in read and "band_c" in read:
+        return list(read["farkas_band"][:n_rows]), list(read["band_c"])
+    if src == "cone" and "farkas" in read and "cone_c" in read:
+        return list(read["farkas"][:n_rows]), list(read["cone_c"])
+    raise ValueError(f"COLUMN_Y_UNAVAILABLE: the licensing read holds no {src} multipliers")
+
+
+def bind_checked(units, w_feed):
+    """B 2026-12-07 14:03Z: a unit enters a planted, probe or k* read only through the bind's own
+    validation (sign, finite, Dale on out and on every feed synapse), so a unit the bind would refuse
+    can never be read (the de611554 k* rested on a +0.5 synapse on a sign -1 unit)."""
+    from snn_data_lake.growth.grown_code import _check_unit
+    from snn_data_lake.growth.grown_feed import check_feed
+
+    for u in units:
+        _check_unit(u, u.out)
+    check_feed(w_feed, units)
+
+
+def witness_column(
+    actor, unit, kind, episodes, labels, *, L=COLUMN_L, f0=COLUMN_F0, dale=None, signed_probe=False
+):
+    """THE src column producer (part 2 sec 4 + 11, layer 2): on the owner actor with `unit` driving
+    (zero column), for each pool line the owner reader keys on (its first n_in lines), add the probe
+    column f0 * e_l, rebuild the posed keys and the cone system, and take d_l =
+    witness_sensitivity at the licensing read's (y, c); column = column_from_sensitivity(d).
+    `episodes` are posed_keys episodes, `labels` each episode's answer. The actor is restored
+    exactly (snapshot / rollback). Every probe passes `bind_checked` first. `signed_probe`
+    (REPORT-ONLY, A 15:27Z: keeps the inhibitory Dale finding runnable on head): the probe is
+    unit.sign * f0, and d_l is reported per +f0 (negated for a -f0 probe, first order). Returns
+    (column, d, seconds)."""
+    import time
+
+    from snn_data_lake.growth import capacity_certificate as cc
+
+    t0 = time.monotonic()
+    learner = actor.reader.learner
+    ys = [learner.responses.index(y) for y in labels]
+    signs = cc.cone_signs(
+        actor.reader.arm, ys, len(learner.neurons), reader_teach=actor.factory.get("reader_teach")
+    )
+
+    def system():
+        keys = actor.posed_keys(episodes)["keys"]
+        return cc.cone_system(learner, keys, ys, signs)
+
+    class _Cold:  # the staged unit has no return rows before admission; the key build reads the
+        # cold (neutered) context, which is {unit_id: []} for every unit, as the held port gives
+        clock = actor.port.clock if actor.port is not None else 0.0
+
+        @staticmethod
+        def context(units, start, *, neutered=False, delivered=()):
+            assert neutered and not delivered
+            return {u.unit_id: [] for u in units}
+
+    snap = actor.snapshot()
+    pop, port = actor.population, actor.port
+    units0, feed0 = pop.units, pop.feed  # a shared actor's snapshot holds no units/feed: kept here
+    try:
+        actor.port = _Cold()
+        pop.units = tuple(pop.units) + (unit,)
+        pop.feed = [row + [0.0] for row in pop.feed]
+        rows0, deltas0, inputs = system()
+        read = cc.exact_cone_read(**inputs, warm=True)
+        y, c = licence_multipliers(kind, read, len(rows0))
+        d = {}
+        probe = unit.sign * f0 if signed_probe else f0
+        for line in range(learner.n_in):
+            pop.feed[line][-1] = probe
+            bind_checked(pop.units, pop.feed)  # a +f0 probe on a sign -1 unit: Dale refuses it
+            rows1, deltas1, _ = system()
+            pop.feed[line][-1] = 0.0
+            dl = witness_sensitivity(y, c, (rows0, deltas0), (rows1, deltas1))
+            d[line] = dl if probe > 0 else -dl
+    finally:
+        actor.port = port
+        pop.units, pop.feed = units0, feed0
+        actor.rollback(snap)
+    col = column_from_sensitivity(d, n=len(pop.feed), L=L, f0=f0, dale=dale)
+    return col, d, time.monotonic() - t0
 
 
 def label_probabilities(drives):
@@ -1210,6 +1566,15 @@ class CanonicalGrowthAdapter:
                 and len(entry["feed"]) == 256
                 and type(entry["return"]) is list,
                 "G9_POOL256_WIDTH: explicit projection column required",
+            )
+            # unit-source part 2 (11.7): a caller-supplied NON-ZERO feed column is test-only; the
+            # witness column rule is the one src producer (live grown units keep zero columns until
+            # Luan's first-restart ask)
+            _need(
+                not PROJECTIONS_TEST_ONLY
+                or not any(entry["feed"])
+                or "PYTEST_CURRENT_TEST" in os.environ,
+                "PROJECTIONS_TEST_ONLY: a non-zero caller feed column outside tests",
             )
             _need(
                 all(

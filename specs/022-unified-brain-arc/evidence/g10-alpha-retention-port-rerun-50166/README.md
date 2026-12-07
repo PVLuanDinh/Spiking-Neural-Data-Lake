@@ -46,3 +46,8 @@ Beside it (B):
 
 Finding (A): on the port Brain today, a new problem near a solved composite cannot grow, so retention is bought
 by stopping P. This raises the priority of the shared-admit row and the unit-source row.
+
+## DATED NOTE (2026-12-07 ~09:25Z)
+
+Grown units had zero feed (fixture): no bound or admitted unit could reach P's read in this re-run. See
+g10-alpha-retention-INTENTS-1207.md sec 6.6. The retention reading stands, and nothing here tested growth.

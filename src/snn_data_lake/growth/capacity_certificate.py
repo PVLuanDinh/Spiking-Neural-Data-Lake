@@ -27,6 +27,9 @@ is therefore never truncated at t_post. When the lift admits no witness the cert
 import copy
 import hashlib
 import json
+import random
+import time
+import zlib
 from dataclasses import dataclass, field
 from fractions import Fraction
 
@@ -1165,16 +1168,538 @@ def _needed_w(rows, deltas, threshold, e_rows, w0, signs, bounds, opts):
     return (float(r.x[-1]) if r.status == 0 else None), int(r.status)
 
 
-def cone_core(*, w0, e_rows, psp, ys, signs, lr, w_max, base=None):
-    """Branch K's two LPs on the cone C = {w_k = w0_k + E_k^T c_k, c by `signs`} (r1 sec 4, 11.2)."""
+# ---- exact rational LP (design g3-exact-posed-certificate r1, 2026-12-07): the one decision path ----
+# Moved from the dev tool tests/branch_k_exact_lp.py (A+B 05:47Z, warm start 07:49Z); that file is now
+# a thin import of these names (r1 sec 7.3). Dense Fraction tableau, Bland's rule; HiGHS only proposes a
+# starting basis, which is built and checked in Fractions (cold two-phase is the fallback).
+
+#: r1 sec 7.2: one budget per decision (base read and any perturbed reads), fixed before any run
+EXACT_BUDGET = {"seconds": 600.0, "pivots": 200_000}
+EXACT_OVER_BUDGET = "exact certificate over budget"
+#: r1 sec 7.4: 7 directions x 2 magnitudes, joint signs from Random(crc32(prefix + system digest))
+SENS_DIRECTIONS = ("psp+", "psp-", "T+", "T-", "w_max+", "w_max-", "joint")
+SENS_MAGNITUDES = ("ulp", "rel1e-9")
+SENS_SEED_PREFIX = "exact-sens:"
+UNRESOLVED_SENSITIVE = "UNRESOLVED-SENSITIVE"
+#: r1 sec 7.5: unmarked FREE arms are outside this row (disclosed behaviour change)
+CONE_FREE_OUT = "CONE_FREE: unmarked FREE arm outside the exact row (no claim leans on it)"
+
+#: pivots done so far by this process
+_STATS = {"pivots": 0}
+#: the running decision's caps (pivot count and wall-clock deadline); None outside a budgeted call
+_LIMIT = {"pivots": None, "deadline": None}
+
+
+class ExactOverBudget(Exception):
+    """The running decision passed EXACT_BUDGET (pivots or wall clock)."""
+
+
+def _canonical(kinds):
+    """Canonical columns: (original index, sign) per variable x >= 0, z_j = sum sign x."""
+    cols = []
+    for j, kind in enumerate(kinds):
+        if kind == "pos":
+            cols.append((j, 1))
+        elif kind == "neg":
+            cols.append((j, -1))
+        elif kind == "free":
+            cols += [(j, 1), (j, -1)]
+        elif kind != "zero":
+            raise ValueError(f"unknown sign kind {kind!r}")
+    return cols
+
+
+def _pivot(t, obj, p, q):
+    if _LIMIT["pivots"] is not None and _STATS["pivots"] >= _LIMIT["pivots"]:
+        raise ExactOverBudget("pivots")
+    if _LIMIT["deadline"] is not None and time.monotonic() > _LIMIT["deadline"]:
+        raise ExactOverBudget("seconds")
+    _STATS["pivots"] += 1
+    row = t[p]
+    piv = row[q]
+    if piv != 1:
+        t[p] = row = [v / piv for v in row]
+    for r in range(len(t)):
+        if r != p:
+            f = t[r][q]
+            if f:
+                t[r] = [a - f * b if b else a for a, b in zip(t[r], row, strict=False)]
+    f = obj[q]
+    if f:
+        obj[:] = [a - f * b if b else a for a, b in zip(obj, row, strict=False)]
+
+
+def _simplex(t, obj, basis, allowed):
+    """Minimise: obj holds reduced costs (last entry = -objective). Bland's rule. Returns 'optimal'
+    or 'unbounded'. Columns outside `allowed` never enter."""
+    while True:
+        q = next((j for j in allowed if obj[j] < 0), None)
+        if q is None:
+            return "optimal"
+        best, p = None, None
+        for r, row in enumerate(t):
+            if row[q] > 0:
+                ratio = row[-1] / row[q]
+                if best is None or ratio < best or (ratio == best and basis[r] < basis[p]):
+                    best, p = ratio, r
+        if p is None:
+            return "unbounded"
+        _pivot(t, obj, p, q)
+        basis[p] = q
+
+
+def _dual_simplex(t, obj, basis, allowed):
+    """Dual simplex from a dual-feasible basis (every allowed reduced cost >= 0), Bland-style:
+    leaving row = smallest basic index among negative right-hand sides; entering = the allowed
+    column with t[p][j] < 0 minimising obj[j] / -t[p][j], ties to the smallest index. Returns
+    'optimal' or 'infeasible' (no entering column: the minimised LP has no feasible point)."""
+    while True:
+        rows = [r for r, row in enumerate(t) if row[-1] < 0]
+        if not rows:
+            return "optimal"
+        p = min(rows, key=lambda r: basis[r])
+        best, q = None, None
+        for j in allowed:
+            v = t[p][j]
+            if v < 0:
+                ratio = obj[j] / -v
+                if best is None or ratio < best:
+                    best, q = ratio, j
+        if q is None:
+            return "infeasible"
+        _pivot(t, obj, p, q)
+        basis[p] = q
+
+
+def _highs_hint(a, b, g, kinds, cols):
+    """Columns of the dual tableau that HiGHS's float optimum says are basic: dual multipliers
+    y_r > 0 (largest first), then slack u_i for canonical x_i at 0. Floats only CHOOSE columns; the
+    basis is then built and checked in Fractions."""
     from scipy.optimize import linprog
 
-    n_lab, nc = len(signs), len(ys)
+    res = linprog(
+        -np.asarray([float(v) for v in g]),
+        A_ub=np.asarray([[float(v) for v in row] for row in a]),
+        b_ub=np.asarray([float(v) for v in b]),
+        bounds=[_CONE_BOUNDS[k] for k in kinds],
+        method="highs",
+    )
+    if res.status != 0:
+        return []
+    y = -np.asarray(res.ineqlin.marginals, float)
+    tol = 1e-12 * max(1.0, float(np.abs(y).max()) if y.size else 1.0)
+    hint = [int(r) for r in sorted(np.flatnonzero(y > tol), key=lambda r: -y[r])]
+    x = [max(s * float(res.x[j]), 0.0) for j, s in cols]
+    m_rows = len(a)
+    hint += [m_rows + i for i in sorted(range(len(cols)), key=lambda i: x[i]) if x[i] <= 1e-9]
+    # rows tight at the float optimum with a zero multiplier: basic at 0 in a degenerate dual
+    slack = np.asarray(res.ineqlin.residual, float)
+    stol = 1e-9 * max(1.0, float(np.abs(np.asarray([float(v) for v in b])).max()))
+    hint += [int(r) for r in np.flatnonzero((slack <= stol) & (y <= tol))]
+    return hint
+
+
+def _warm_start(t, basis, hint, m_rows, n, b):
+    """Place `hint` columns into the basis in place of the artificials (exact pivots), fill any
+    artificial row left with another real column (or drop it as redundant), then classify the
+    exact basis: 'verified' (primal and dual feasible: optimal as it stands), 'primal_phase2'
+    (feasible, Bland continues from it), 'dual_simplex' (dual feasible) or None (neither: cold)."""
+    allowed = m_rows + n
+    dummy = [Fraction(0)] * (len(t[0]))
+    for q in hint:
+        if q >= allowed or q in basis:
+            continue
+        p = next((r for r in range(len(t)) if basis[r] >= allowed and t[r][q] != 0), None)
+        if p is not None:
+            _pivot(t, dummy, p, q)
+            basis[p] = q
+    for p in range(len(t) - 1, -1, -1):
+        if basis[p] >= allowed:
+            order = list(range(m_rows, allowed)) + list(range(m_rows))
+            q = next((j for j in order if j not in basis and t[p][j] != 0), None)
+            if q is None:
+                del t[p], basis[p]
+                continue
+            _pivot(t, dummy, p, q)
+            basis[p] = q
+    obj = [Fraction(0)] * len(t[0])
+    for r in range(m_rows):
+        obj[r] = b[r]
+    for p, q in enumerate(basis):
+        f = obj[q]
+        if f:
+            obj = [o - f * v for o, v in zip(obj, t[p], strict=False)]
+    feasible = all(row[-1] >= 0 for row in t)
+    optimal = all(obj[j] >= 0 for j in range(allowed))
+    if feasible and optimal:
+        return "verified", obj
+    if feasible:
+        return "primal_phase2", obj
+    if optimal:
+        return "dual_simplex", obj
+    return None, obj
+
+
+def _finish(t, obj, basis, m_rows, n, cols, kinds, b, extra):
+    y = [Fraction(0)] * m_rows
+    for p, q in enumerate(basis):
+        if q < m_rows:
+            y[q] = t[p][-1]
+    # primal x_i = reduced cost of u_i; z_j = sum of signed canonical parts
+    x = [obj[m_rows + i] for i in range(n)]
+    z = [Fraction(0)] * len(kinds)
+    for (j, s), xi in zip(cols, x, strict=False):
+        z[j] += s * xi
+    value = sum((bb * yy for bb, yy in zip(b, y, strict=False) if yy), Fraction(0))
+    return {"status": "optimal", "value": value, "z": z, "y": y, **extra}
+
+
+def exact_lp_max(a, b, g, kinds, hint=None):
+    """Exact max g.z s.t. a z <= b, z by `kinds` (pos z >= 0, neg z <= 0, free, zero z = 0). a: rows
+    of numbers (converted exactly to Fractions), b, g: numbers or Fractions. Solves the dual (rows =
+    coordinates) by a two-phase tableau simplex. Returns {"status", "value", "z", "y"}; status
+    'optimal', 'infeasible' (primal; dual unbounded) or 'unbounded_or_infeasible' (dual infeasible).
+
+    `hint`: None = cold two-phase; "highs" = start from HiGHS's float basis; or a list of
+    dual-tableau columns (y_r = r, u_i = len(a) + i). The basis is built and checked exactly; the
+    result carries "start" and "pivots_after_start"."""
+    a = [[Fraction(v) for v in row] for row in a]
+    b = [Fraction(v) for v in b]
+    g = [Fraction(v) for v in g]
+    cols = _canonical(kinds)
+    m_rows, n = len(a), len(cols)
+    # dual in standard form: rows i (one per canonical x_i): sum_r a'[r][i] y_r - u_i = g'_i
+    t = []
+    for i, (j, s) in enumerate(cols):
+        coeff = [s * a[r][j] for r in range(m_rows)]
+        rhs = s * g[j]
+        sg = -1 if rhs < 0 else 1
+        u = [Fraction(0)] * n
+        u[i] = Fraction(-sg)
+        art = [Fraction(0)] * n
+        art[i] = Fraction(1)
+        t.append([sg * v for v in coeff] + u + art + [sg * rhs])
+    width = m_rows + 2 * n
+    basis = [m_rows + n + i for i in range(n)]
+    if hint is not None:
+        cols_hint = _highs_hint(a, b, g, kinds, cols) if hint == "highs" else list(hint)
+        tw, bw = [list(row) for row in t], list(basis)
+        start, obj = _warm_start(tw, bw, cols_hint, m_rows, n, b)
+        p0 = _STATS["pivots"]
+        allowed = range(m_rows + n)
+        if start is not None:
+            extra = {"start": start}
+            if start == "primal_phase2" and _simplex(tw, obj, bw, allowed) == "unbounded":
+                return {"status": "infeasible", **extra}
+            if start == "dual_simplex" and _dual_simplex(tw, obj, bw, allowed) == "infeasible":
+                return {"status": "unbounded_or_infeasible", **extra}
+            extra["pivots_after_start"] = _STATS["pivots"] - p0
+            return _finish(tw, obj, bw, m_rows, n, cols, kinds, b, extra)
+        out = exact_lp_max(a, b, g, kinds)
+        return {**out, "start": "cold_fallback", "pivots_after_start": _STATS["pivots"] - p0}
+    # phase 1: minimise the artificials
+    obj = [Fraction(0)] * (width + 1)
+    for i in range(n):
+        obj[m_rows + n + i] = Fraction(1)
+    for row in t:
+        obj = [o - v for o, v in zip(obj, row, strict=False)]
+    for i in range(n):
+        obj[m_rows + n + i] = Fraction(0)
+    _simplex(t, obj, basis, range(m_rows + n))
+    if -obj[-1] != 0:
+        return {"status": "unbounded_or_infeasible"}
+    # drive any artificial left in the basis (at value 0) out, or drop its redundant row
+    for p in range(len(t) - 1, -1, -1):
+        if basis[p] >= m_rows + n:
+            q = next((j for j in range(m_rows + n) if t[p][j] != 0), None)
+            if q is None:
+                del t[p], basis[p]
+                continue
+            _pivot(t, obj, p, q)
+            basis[p] = q
+    # phase 2: minimise b.y
+    obj = [Fraction(0)] * (width + 1)
+    for r in range(m_rows):
+        obj[r] = b[r]
+    for p, q in enumerate(basis):
+        f = obj[q]
+        if f:
+            obj = [o - f * v for o, v in zip(obj, t[p], strict=False)]
+    if _simplex(t, obj, basis, range(m_rows + n)) == "unbounded":
+        return {"status": "infeasible"}
+    return _finish(t, obj, basis, m_rows, n, cols, kinds, b, {})
+
+
+def check_primal(a, b, kinds, z):
+    """Exact: z respects its sign kinds and a z <= b on every row."""
+    for v, kind in zip(z, kinds, strict=False):
+        if (kind == "pos" and v < 0) or (kind == "neg" and v > 0) or (kind == "zero" and v != 0):
+            return False
+    for row, bb in zip(a, b, strict=False):
+        if sum(
+            (Fraction(c) * v for c, v in zip(row, z, strict=False) if v), Fraction(0)
+        ) > Fraction(bb):
+            return False
+    return True
+
+
+def _full_band_rows(e_rows, w0, w_max, signs, nc):
+    """Every (k, i) band row, constant rows included (no reduction): the reduction's control."""
+    n_lab = len(signs)
+    a, b = [], []
+    for k in range(n_lab):
+        e = np.asarray(e_rows[k], float)
+        moving = any(s != "zero" for s in signs[k])
+        for i in range(e.shape[1]):
+            row = np.zeros(n_lab * nc)
+            if moving:
+                row[k * nc : (k + 1) * nc] = e[:, i]
+            w = Fraction(float(w0[k][i]))
+            a += [list(row), list(-row)]
+            b += [Fraction(float(w_max)) - w, Fraction(float(w_max)) + w]
+    return a, b
+
+
+def exact_cone_decide(rows, deltas, threshold, e_rows, w0, w_max, signs, *, reduce=True, warm=True):
+    """The branch K questions decided exactly on one system (r2 sec 13 definitions, exact r1 sec 1).
+    Step 1 (no band, margin cap 1): max m over the cone; m* <= 0 -> CAPACITY_IN_CONE with the exact
+    dual passed through check_cone_farkas. Band (w_max not None): max m over S_B's band rows; m* >= T
+    -> WITNESS_IN_BAND (|w| <= w_max and the margin verified in Fractions; the caller's real read
+    decides SEPARABLE_IN_CONE); m* < T -> CAPACITY_IN_BAND with the exact dual passed through
+    check_bounded_farkas on S_B at T. Anything else reads UNRESOLVED with its reason."""
+    n_lab = len(signs)
+    nc = rows.shape[1] // n_lab
+    w0 = np.asarray(w0, float)
+    flat = [s for k in range(n_lab) for s in signs[k]]
+    kinds = flat + ["free"]
+    out = {"T": threshold, "flat": flat}
+    a1 = [list(-r) + [1.0] for r in rows] + [[0.0] * len(flat) + [1.0]]
+    b1 = [Fraction(float(d)) for d in deltas] + [Fraction(1)]
+    g = [0] * len(flat) + [1]
+    hint = "highs" if warm else None
+    r1 = exact_lp_max(a1, b1, g, kinds, hint=hint)
+    out["step1"], out["start1"] = r1["status"], r1.get("start")
+    if r1["status"] != "optimal":
+        return {**out, "kind": "UNRESOLVED", "why": f"exact step 1 {r1['status']}"}
+    if not check_primal(a1, b1, kinds, r1["z"]):
+        return {**out, "kind": "UNRESOLVED", "why": "exact step 1 primal failed check_primal"}
+    out["m_cone"] = r1["value"]
+    out["cone_c"] = r1["z"][:-1]  # the step-1 primal (column producer's fixed c, layer 2)
+    if r1["value"] <= 0:
+        matrix = np.vstack(
+            [np.hstack([rows, deltas[:, None]]), np.eye(1, len(flat) + 1, len(flat))]
+        )
+        y = r1["y"][: len(rows)] + [Fraction(0)]
+        if check_cone_farkas(matrix, flat + ["pos"], y):
+            return {
+                **out,
+                "kind": "CAPACITY_IN_CONE",
+                "farkas": y,
+                "matrix": matrix,
+                "signs_flat": flat + ["pos"],
+                "support": sum(1 for v in y if v),
+            }
+        return {**out, "kind": "UNRESOLVED", "why": "exact dual failed check_cone_farkas"}
+    out["cone_witness_c"] = r1["z"][:-1]
+    if w_max is None:
+        return {**out, "kind": "UNRESOLVED", "why": "no band (w_max None)"}
+    if reduce:
+        sb0 = _bounded_system(rows, deltas, 0.0, e_rows, w0, w_max, signs)
+        if sb0 is None:
+            return {**out, "kind": "UNRESOLVED", "why": OVER_BAND_START}
+        band_a = [list(r) for r in sb0["A"][len(rows) :]]
+        band_b = sb0["b"][len(rows) :]
+    else:
+        band_a, band_b = _full_band_rows(e_rows, w0, w_max, signs, nc)
+    a2 = [list(-r) + [1.0] for r in rows] + [list(r) + [0.0] for r in band_a]
+    b2 = [Fraction(float(d)) for d in deltas] + list(band_b)
+    r2 = exact_lp_max(a2, b2, g, kinds, hint=hint)
+    out["band"], out["start_band"] = r2["status"], r2.get("start")
+    if r2["status"] != "optimal":
+        return {**out, "kind": "UNRESOLVED", "why": f"exact band LP {r2['status']}"}
+    if not check_primal(a2, b2, kinds, r2["z"]):
+        return {**out, "kind": "UNRESOLVED", "why": "exact band primal failed check_primal"}
+    out["m_band"] = r2["value"]
+    c = r2["z"][:-1]
+    out["band_c"] = c
+    w = [
+        [
+            Fraction(float(w0[k][i]))
+            + sum(
+                (
+                    c[k * nc + x] * Fraction(float(e_rows[k][x][i]))
+                    for x in range(nc)
+                    if c[k * nc + x]
+                ),
+                Fraction(0),
+            )
+            for i in range(len(w0[k]))
+        ]
+        for k in range(n_lab)
+    ]
+    out["max_abs_w"] = max(abs(v) for row in w for v in row)
+    if r2["value"] >= Fraction(float(threshold)):
+        if out["max_abs_w"] > Fraction(float(w_max)):
+            return {**out, "kind": "UNRESOLVED", "why": "exact witness outside the band"}
+        return {**out, "kind": "WITNESS_IN_BAND", "weights": w, "margin": r2["value"]}
+    lam = r2["y"]
+    if reduce:
+        sb = _bounded_system(rows, deltas, threshold, e_rows, w0, w_max, signs)
+        ok = check_bounded_farkas(sb["A"], sb["b"], flat, lam)
+        out["bounded"] = {**sb, "signs": flat}
+    else:
+        t = Fraction(float(threshold))
+        bt = [Fraction(float(d)) - t for d in deltas] + list(band_b)
+        at = [list(-r) for r in rows] + band_a
+        ok = check_bounded_farkas(at, bt, flat, lam)
+    if ok:
+        return {
+            **out,
+            "kind": "CAPACITY_IN_BAND",
+            "farkas_band": lam,
+            "support": sum(1 for v in lam if v),
+        }
+    return {**out, "kind": "UNRESOLVED", "why": "exact dual failed check_bounded_farkas"}
+
+
+def _threshold(lr, g_rows, psp):
+    """T = max(D1 one deposit, floor x scale), unchanged (r2 sec 13 Q2)."""
+    d1 = float(lr) * max(float(np.abs(g).max()) for g in g_rows)
+    scale = float(max(np.abs(psp).max(), 1e-300))
+    return d1, max(d1, READER["margin_floor"] * scale)
+
+
+def exact_cone_read(*, w0, e_rows, psp, ys, signs, lr, w_max, reduce=True, warm=False, base=None):
+    """The dev tool's entry point (r1 sec 7.3: tests/branch_k_exact_lp.py re-exports it): build the
+    cone system from float data and decide it with exact_cone_decide."""
+    n_lab = len(signs)
+    psp = np.asarray(psp, float)
+    w0 = np.asarray(w0, float)
+    g_rows = [np.asarray(e_rows[k], float) @ psp.T for k in range(n_lab)]
+    base = psp @ w0.T if base is None else np.asarray(base, float)
+    rows, deltas = _cone_rows(base, g_rows, ys, signs)
+    _, threshold = _threshold(lr, g_rows, psp)
+    return exact_cone_decide(
+        rows, deltas, threshold, e_rows, w0, w_max, signs, reduce=reduce, warm=warm
+    )
+
+
+#: weakest last: IN_CONE implies IN_BAND; AT_RESOLUTION does not rule exact feasibility out
+CAPACITY_ORDER = ("CAPACITY_IN_CONE", "CAPACITY_IN_BAND", "CAPACITY_AT_RESOLUTION")
+
+
+def sensitivity_verdict(base_kind, perturbed_kinds):
+    """r1 sec 7.1 as amended 2026-12-07 10:11Z (A+B, pre-data): every read (base and the 14
+    perturbed) on the same side licenses, and the kind reported is the WEAKEST kind that held on any
+    read, with the base kind beside it; any read across sides (or UNRESOLVED) is
+    UNRESOLVED-SENSITIVE: not certified, licenses nothing, counted apart."""
+    kinds = [base_kind, *perturbed_kinds]
+    split = {k: perturbed_kinds.count(k) for k in dict.fromkeys(perturbed_kinds)}  # 14 reads
+    if all(k in CAPACITY_ORDER for k in kinds):
+        weakest = max(kinds, key=CAPACITY_ORDER.index)
+    elif all(k == "SEPARABLE_IN_CONE" for k in kinds):
+        weakest = "SEPARABLE_IN_CONE"
+    else:
+        return {
+            "kind": "UNRESOLVED",
+            "why": UNRESOLVED_SENSITIVE,
+            "verdict": UNRESOLVED_SENSITIVE,
+            "base_kind": base_kind,
+            "split": split,
+        }
+    return {
+        "kind": weakest,
+        "verdict": "licenses",
+        "base_kind": base_kind,
+        "split": split,
+        "flips": sum(k != base_kind for k in perturbed_kinds),
+    }
+
+
+def same_side(base_kind, kind):
+    """A perturbed read keeps the licence only on the base's side (CAPACITY kinds / SEPARABLE)."""
+    if base_kind in CAPACITY_ORDER:
+        return kind in CAPACITY_ORDER
+    return kind == base_kind == "SEPARABLE_IN_CONE"
+
+
+def perturb_until_crossing(base_kind, reads):
+    """Cost fold (ii), A+B 2026-12-07 11:12Z: run the perturbed reads in their fixed order and stop
+    at the first one that leaves the base's side (or is not a CAPACITY kind on a CAPACITY base): the
+    licence is gone then. When every read stays on the side, all of them run (weakest-kind
+    reporting needs them all). `reads` yields (direction, magnitude, thunk -> kind)."""
+    out = []
+    for d, mag, read in reads:
+        kind = read()
+        out.append({"direction": d, "magnitude": mag, "kind": kind})
+        if not same_side(base_kind, kind):
+            break
+    return out
+
+
+def _system_digest(w0, e_rows, psp, ys, signs, lr, w_max):
+    h = hashlib.sha256()
+    for arr in (w0, psp, *e_rows):
+        h.update(np.ascontiguousarray(np.asarray(arr, float)).tobytes())
+    h.update(json.dumps([list(ys), signs, float(lr), w_max]).encode())
+    return h.hexdigest()[:16]
+
+
+def _nudge(x, sign, magnitude):
+    """x moved in direction `sign` (+1 / -1 per entry) by one ulp or by a relative 1e-9."""
+    x = np.asarray(x, float)
+    if magnitude == "ulp":
+        return np.nextafter(x, np.asarray(sign, float) * np.inf)
+    return x * (1.0 + np.asarray(sign, float) * 1e-9)
+
+
+def _perturbations(w0, e_rows, psp, ys, signs, lr, w_max):
+    """The 14 fixed perturbations (r1 sec 7.4): (direction, magnitude, psp, T multiplier sign,
+    w_max)."""
+    seed = zlib.crc32(
+        (SENS_SEED_PREFIX + _system_digest(w0, e_rows, psp, ys, signs, lr, w_max)).encode()
+    )
+    rng = random.Random(seed)
+    psp = np.asarray(psp, float)
+    joint_psp = np.array([[rng.choice((-1, 1)) for _ in row] for row in psp])
+    joint_t, joint_w = rng.choice((-1, 1)), rng.choice((-1, 1))
+    one = np.ones_like(psp)
+    out = []
+    for mag in SENS_MAGNITUDES:
+        for d in SENS_DIRECTIONS:
+            p, ts, wm = psp, 0, w_max
+            if d in ("psp+", "psp-"):
+                p = _nudge(psp, one if d == "psp+" else -one, mag)
+            elif d in ("T+", "T-"):
+                ts = 1 if d == "T+" else -1
+            elif d in ("w_max+", "w_max-") and w_max is not None:
+                wm = float(_nudge(w_max, 1 if d == "w_max+" else -1, mag))
+            elif d == "joint":
+                p, ts = _nudge(psp, joint_psp, mag), joint_t
+                if w_max is not None:
+                    wm = float(_nudge(w_max, joint_w, mag))
+            out.append((d, mag, p, ts, wm))
+    return out
+
+
+def cone_core(*, w0, e_rows, psp, ys, signs, lr, w_max, base=None, budget=None, t_shift=None):
+    """Branch K on the cone C = {w_k = w0_k + E_k^T c_k, c by `signs`} (r1 sec 4, 11.2), decided by the
+    exact core (exact design r1): resolution rule first, FREE arms out of scope, then exact step 1 and
+    band. A float status or float margin never decides; HiGHS only proposes a starting basis.
+
+    Called without t_shift this is one DECISION: the base read, plus the 14 perturbed reads on any
+    CAPACITY or SEPARABLE base (amended 10:11Z), all under one `budget` (EXACT_BUDGET by default). t_shift = (sign, magnitude)
+    is one perturbed or base read inside a decision (no budget set-up, no sensitivity)."""
+    if t_shift is None:
+        return _cone_decision(
+            dict(w0=w0, e_rows=e_rows, psp=psp, ys=ys, signs=signs, lr=lr, w_max=w_max, base=base),
+            EXACT_BUDGET if budget is None else budget,
+        )
+    n_lab = len(signs)
     psp = np.asarray(psp, float)
     g_rows = [np.asarray(e_rows[k], float) @ psp.T for k in range(n_lab)]  # G_k[x', x]
-    if base is None:
-        base = psp @ np.asarray(w0, float).T  # base[x, k] = w0_k . psp(x)
-    merged = _resolution_merge(g_rows, np.asarray(base, float), ys)
+    base = psp @ np.asarray(w0, float).T if base is None else np.asarray(base, float)
+    merged = _resolution_merge(g_rows, base, ys)
     if merged:  # r2 sec 13.5: rests on the pinned resolution rule, not on exact infeasibility
         return {
             "kind": "CAPACITY_AT_RESOLUTION",
@@ -1182,114 +1707,33 @@ def cone_core(*, w0, e_rows, psp, ys, signs, lr, w_max, base=None):
             "code_resolution_merge": merged,
             "decided_by": "resolution",
         }
+    if any(s == "free" for row in signs for s in row):  # r1 sec 7.5
+        return {"kind": "UNRESOLVED", "why": CONE_FREE_OUT, "decided_by": "scope"}
     rows, deltas = _cone_rows(base, g_rows, ys, signs)
-    bounds = [_CONE_BOUNDS[s] for k in range(n_lab) for s in signs[k]]
-    flat = [s for k in range(n_lab) for s in signs[k]]
-    nvar = n_lab * nc + 1
-    opts = {
-        "primal_feasibility_tolerance": READER["tol"],
-        "dual_feasibility_tolerance": READER["tol"],
-    }
-    # step 1, no box: maximise m in [0, cap] subject to delta + coeffs . c >= m
-    a1 = np.hstack([-rows, np.ones((len(rows), 1))])
-    cost = np.zeros(nvar)
-    cost[-1] = -1.0
-    r1 = linprog(
-        cost,
-        A_ub=a1,
-        b_ub=deltas,
-        bounds=bounds + [(0.0, READER["margin_cap"])],
-        method="highs",
-        options=opts,
-    )
-    m_free = float(r1.x[-1]) if r1.status == 0 else 0.0
-    out = {"margin_no_band": m_free, "lp_status_no_band": int(r1.status)}
-    matrix = np.vstack([np.hstack([rows, deltas[:, None]]), np.eye(1, n_lab * nc + 1, n_lab * nc)])
-    signs_flat = flat + ["pos"]
-    out["matrix"], out["signs_flat"] = matrix, signs_flat
-    if m_free <= READER["tol"]:
-        # a Farkas candidate: y >= 0, sum y = 1, sign conditions on M^T y (exactness decides)
-        nr = matrix.shape[0]
-        a_ub, b_ub, a_eq, b_eq = [], [], [np.ones(nr)], [1.0]
-        for j, kind in enumerate(signs_flat):
-            col = matrix[:, j]
-            if kind == "pos":
-                a_ub.append(col)
-                b_ub.append(0.0)
-            elif kind == "neg":
-                a_ub.append(-col)
-                b_ub.append(0.0)
-            elif kind == "free":
-                a_eq.append(col)
-                b_eq.append(0.0)
-        rf = linprog(
-            np.zeros(nr),
-            A_ub=np.array(a_ub) if a_ub else None,
-            b_ub=b_ub or None,
-            A_eq=np.array(a_eq),
-            b_eq=b_eq,
-            bounds=(0, None),
-            method="highs",
-            options=opts,
-        )
-        if rf.status == 0:
-            yf = [max(0.0, float(v)) for v in rf.x]
-            for cand in (
-                [Fraction(v) for v in yf],
-                *([Fraction(v).limit_denominator(10**d) for v in yf] for d in (6, 9, 12)),
-            ):
-                if check_cone_farkas(matrix, signs_flat, cand):
-                    return {
-                        **out,
-                        "kind": "CAPACITY_IN_CONE",
-                        "farkas": cand,
-                        "decided_by": "step 1",
-                    }
-            out["step1_why"] = "Farkas candidate failed the exact check"
-        else:
-            out["step1_why"] = "no separator at margin > 0 and no certificate"
-        # r2 sec 13.2 (A+B 05:33Z): a degenerate step 1 no longer stops; step 2 runs
-    # step 2, band: |w_ki| <= w_max and margin >= max(D1, floor x scale)
-    d1 = float(lr) * max(float(np.abs(g).max()) for g in g_rows)
-    scale = float(max(np.abs(psp).max(), 1e-300))
-    threshold = max(d1, READER["margin_floor"] * scale)
-    out.update({"D1": d1, "threshold": threshold, "w_max": w_max})
-    if w_max is None:
+    d1, threshold = _threshold(lr, g_rows, psp)
+    if t_shift[0]:
+        threshold = float(_nudge(threshold, t_shift[0], t_shift[1]))
+    out = {"D1": d1, "threshold": threshold, "w_max": w_max, "decided_by": "exact"}
+    out["gmax"] = max(float(np.abs(g).max()) for g in g_rows)
+    out["system_size"] = [len(rows), rows.shape[1] + 1]
+    r = exact_cone_decide(rows, deltas, threshold, e_rows, w0, w_max, signs)
+    out["start1"], out["start_band"] = r.get("start1"), r.get("start_band")
+    if "m_cone" in r:
+        out["margin_no_band"] = float(r["m_cone"])
+        out["m_cone_exact"] = str(r["m_cone"])
+    if "m_band" in r:
+        out["margin"] = float(r["m_band"])
+        out["m_band_exact"] = str(r["m_band"])
+    if r["kind"] == "CAPACITY_IN_CONE":
         return {
             **out,
-            "kind": "UNRESOLVED",
-            "why": "no band (w_max None)",
-            "gap": [0.0, threshold],
-            "decided_by": "step 2",
+            "kind": "CAPACITY_IN_CONE",
+            "farkas": r["farkas"],
+            "matrix": r["matrix"],
+            "signs_flat": r["signs_flat"],
         }
-    a_band, b_band = [], []
-    w0 = np.asarray(w0, float)
-    for k in range(n_lab):
-        if all(s == "zero" for s in signs[k]):
-            continue
-        e = np.asarray(e_rows[k], float)  # nc x n_in
-        for i in range(e.shape[1]):
-            row = np.zeros(nvar)
-            row[k * nc : (k + 1) * nc] = e[:, i]
-            a_band += [row, -row]
-            b_band += [w_max - w0[k, i], w_max + w0[k, i]]
-    # the SEPARABLE side only: a box on c shrinks the set, so it stays conservative (free signs gave
-    # HiGHS status 4 unboxed on ii.twin, first read 2026-12-07)
-    box = READER["box"]
-    boxed = [(-box if lo is None else lo, box if hi is None else hi) for lo, hi in bounds]
-    r2 = linprog(
-        cost,
-        A_ub=np.vstack([a1] + ([np.array(a_band)] if a_band else [])),
-        b_ub=np.concatenate([deltas, np.array(b_band)]) if b_band else deltas,
-        bounds=boxed + [(0.0, READER["margin_cap"])],
-        method="highs",
-        options=opts,
-    )
-    m_band = float(r2.x[-1]) if r2.status == 0 else 0.0
-    out["margin"], out["lp_status_band"] = m_band, int(r2.status)
-    if r2.status == 0 and m_band >= threshold:
-        c = r2.x[:-1].reshape(n_lab, nc)
-        w = np.array([w0[k] + c[k] @ np.asarray(e_rows[k], float) for k in range(n_lab)])
+    if r["kind"] == "WITNESS_IN_BAND":
+        w = np.array([[float(v) for v in row] for row in r["weights"]])
         max_w = float(np.abs(w).max())
         return {
             **out,
@@ -1297,30 +1741,123 @@ def cone_core(*, w0, e_rows, psp, ys, signs, lr, w_max, base=None):
             "weights": w,
             "max_abs_w": max_w,
             "band_edge": max_w >= float(w_max) - READER["tol"],  # r2 sec 13.6
-            "decided_by": "step 2",
         }
-    # r2 sec 13.3: a step-2 miss runs the bounded exact check (S_B, no c box)
-    miss = f"band LP status {r2.status}" if r2.status != 0 else "margin below the band threshold"
-    out["gap"] = [m_band if r2.status == 0 else None, threshold]
-    out["decided_by"] = "bounded check"
-    sb = _bounded_system(rows, deltas, threshold, e_rows, w0, w_max, signs)
-    if sb is None:
-        return {**out, "kind": "UNRESOLVED", "why": OVER_BAND_START}
-    out["bounded"] = {**sb, "signs": flat}
-    y, source = _bounded_check(sb, flat, opts)
-    out["needed_w"], out["lp_status_needed_w"] = _needed_w(
-        rows, deltas, threshold, e_rows, w0, signs, bounds, opts
-    )  # report only, beside every bounded-check reading (A+B 05:43Z)
-    if y is not None:
+    if "m_band" in r or "bounded" in r:
+        out["gap"] = [out.get("margin"), threshold]
+    if "bounded" in r:
+        out["bounded"] = r["bounded"]
+    if r["kind"] == "CAPACITY_IN_BAND":
         return {
             **out,
             "kind": "CAPACITY_IN_BAND",
-            "farkas_band": y,
-            "farkas_band_source": source,
+            "farkas_band": r["farkas_band"],
+            "farkas_band_source": "exact dual",
             "label": CONE_BAND_LABEL,
             "disclosure": CONE_BAND_DISCLOSURE,
         }
-    return {**out, "kind": "UNRESOLVED", "why": f"{miss}; bounded exact check found no certificate"}
+    return {**out, "kind": "UNRESOLVED", "why": r["why"]}
+
+
+def _cone_decision(kw, budget):
+    """r1 sec 7.1-7.2 as amended 10:11Z: base read, the 14 perturbed reads, one budget for all."""
+    p0, t0 = _STATS["pivots"], time.monotonic()
+    outer = _LIMIT["pivots"] is None and _LIMIT["deadline"] is None
+    if outer:
+        _LIMIT["pivots"] = p0 + int(budget["pivots"])
+        _LIMIT["deadline"] = t0 + float(budget["seconds"])
+    try:
+        r = cone_core(**kw, t_shift=(0, "ulp"))
+        r["sensitivity"] = None
+        # amended 10:11Z (A+B): every CAPACITY or SEPARABLE base runs all 14 perturbed reads
+        if r["kind"] in CAPACITY_ORDER or r["kind"] == "SEPARABLE_IN_CONE":
+            pert = _perturbations(
+                kw["w0"], kw["e_rows"], kw["psp"], kw["ys"], kw["signs"], kw["lr"], kw["w_max"]
+            )
+            reads = perturb_until_crossing(
+                r["kind"],
+                (
+                    (
+                        d,
+                        mag,
+                        lambda p=p, ts=ts, mag=mag, wm=wm: cone_core(
+                            **{**kw, "psp": p, "w_max": wm}, t_shift=(ts, mag)
+                        )["kind"],
+                    )
+                    for d, mag, p, ts, wm in pert
+                ),
+            )
+            v = sensitivity_verdict(r["kind"], [x["kind"] for x in reads])
+            r["sensitivity_reads_run"] = len(reads)
+            r["sensitivity"], r["sensitivity_verdict"] = reads, v["verdict"]
+            r["base_kind"], r["sensitivity_split"] = v["base_kind"], v["split"]
+            if v["kind"] == "UNRESOLVED":
+                r = {**r, "kind": "UNRESOLVED", "why": UNRESOLVED_SENSITIVE}
+            elif v["kind"] != r["kind"]:
+                r = {**r, "kind": v["kind"]}
+                if v["kind"] == "CAPACITY_IN_BAND":
+                    r.update(label=CONE_BAND_LABEL, disclosure=CONE_BAND_DISCLOSURE)
+                elif v["kind"] == "CAPACITY_AT_RESOLUTION":
+                    r["label"] = CONE_RESOLUTION_LABEL
+        r["over_budget"] = False
+    except ExactOverBudget as e:
+        r = {
+            "kind": "UNRESOLVED",
+            "why": EXACT_OVER_BUDGET,
+            "over_budget": True,
+            "budget_hit": str(e),
+            "decided_by": "exact",
+            "sensitivity": None,
+        }
+    finally:
+        if outer:
+            _LIMIT["pivots"] = _LIMIT["deadline"] = None
+    r["exact_pivots"] = _STATS["pivots"] - p0
+    r["exact_seconds"] = round(time.monotonic() - t0, 3)
+    if r["kind"] in ("CAPACITY_IN_BAND", "UNRESOLVED") and "gap" in r:
+        r["needed_w"], r["lp_status_needed_w"] = _needed_w_report(kw, r["threshold"])
+    return r
+
+
+def _needed_w_report(kw, threshold):
+    """r2 sec 13.4, report only (float), beside every band reading that is not a witness."""
+    n_lab, signs = len(kw["signs"]), kw["signs"]
+    psp = np.asarray(kw["psp"], float)
+    g_rows = [np.asarray(kw["e_rows"][k], float) @ psp.T for k in range(n_lab)]
+    base = kw["base"]
+    base = psp @ np.asarray(kw["w0"], float).T if base is None else np.asarray(base, float)
+    rows, deltas = _cone_rows(base, g_rows, kw["ys"], signs)
+    bounds = [_CONE_BOUNDS[s] for k in range(n_lab) for s in signs[k]]
+    opts = {
+        "primal_feasibility_tolerance": READER["tol"],
+        "dual_feasibility_tolerance": READER["tol"],
+    }
+    w0 = np.asarray(kw["w0"], float)
+    return _needed_w(rows, deltas, threshold, kw["e_rows"], w0, signs, bounds, opts)
+
+
+def cone_system(learner, codes, ys, signs):
+    """The cone build `_branch_k` certifies, as data (unit-source part 2 layer 2: the column
+    producer rebuilds it on staged probe keys): (rows, deltas, inputs) with inputs = the
+    exact_cone_read keywords (w0, e_rows, psp, ys, signs, lr, w_max)."""
+    from snn_data_lake.readout.posed_problem import canonical_out_w_max
+
+    n_lab = len(learner.neurons)
+    codes = [list(c) for c in codes]
+    psp = np.array([[learner._psp(learner.t_post - t) for t in code] for code in codes])
+    e_rows = [_eligibility_rows(learner, k, codes) for k in range(n_lab)]
+    w0 = np.array([list(n.w) for n in learner.neurons])
+    g_rows = [np.asarray(e_rows[k], float) @ psp.T for k in range(n_lab)]
+    rows, deltas = _cone_rows(psp @ w0.T, g_rows, ys, signs)
+    inputs = {
+        "w0": w0,
+        "e_rows": e_rows,
+        "psp": psp,
+        "ys": list(ys),
+        "signs": signs,
+        "lr": max(float(n.lr) for n in learner.neurons),
+        "w_max": canonical_out_w_max(n_lab, learner.seed),
+    }
+    return rows, deltas, inputs
 
 
 def _branch_k(learner, ranks_list, ys, arm, neuron_mask, log, teach_mask=None, reader_teach=None):
@@ -1375,6 +1912,20 @@ def _branch_k(learner, ranks_list, ys, arm, neuron_mask, log, teach_mask=None, r
                 "lp_status_no_band",
                 "lp_status_band",
                 "farkas_band_source",
+                "m_cone_exact",
+                "m_band_exact",
+                "start1",
+                "start_band",
+                "system_size",
+                "sensitivity",
+                "sensitivity_verdict",
+                "base_kind",
+                "sensitivity_split",
+                "sensitivity_reads_run",
+                "over_budget",
+                "budget_hit",
+                "exact_pivots",
+                "exact_seconds",
             )
             if k in r
         }
@@ -1384,6 +1935,9 @@ def _branch_k(learner, ranks_list, ys, arm, neuron_mask, log, teach_mask=None, r
     ):  # A 05:43Z: support size + the non-zero entries, for an independent check
         nz = {i: str(v) for i, v in enumerate(r["farkas_band"]) if v != 0}
         log.update({"farkas_band_support": len(nz), "farkas_band_nonzero": nz})
+    if "farkas" in r:  # unit-source re-cut: the cone licence's support, as the band one above
+        nz = {i: str(v) for i, v in enumerate(r["farkas"]) if v != 0}
+        log.update({"farkas_support": len(nz), "farkas_nonzero": nz})
     log["w_max_source"] = "canonical stack w_max via label_band (borrowed: Part D has no stack)"
     log["teach_mask_held"] = None if teach_mask is None else sum(not b for b in teach_mask)
     if r["kind"] == "CAPACITY_IN_CONE":
