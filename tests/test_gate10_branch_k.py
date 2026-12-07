@@ -202,6 +202,7 @@ def test_separable_in_cone_verified_by_the_real_read_and_labelled():
         [((t,),) for t in range(4)],
         ["GREET", "GREET", "GOAL", "GOAL"],
         arm="RSTDP_D",
+        teach_mask=[True] * len(learner.neurons),
     )
     if d.kind == "SEPARABLE_IN_CONE":
         assert d.log["label"] == cc.CONE_SEPARABLE_LABEL
@@ -242,3 +243,41 @@ def test_below_band_margin_reads_unresolved_with_gap(arm):
         base=np.zeros((2, 2)),
     )
     assert r["kind"] != "SEPARABLE_IN_CONE"
+
+
+def test_mask_not_threaded_withholds_separable_but_not_capacity(monkeypatch):
+    """B (05:26Z): a held teaching mask (or an unknown one) with no neuron_mask passed never reads
+    SEPARABLE_IN_CONE; the planted separable case reads UNRESOLVED with MASK_NOT_THREADED."""
+    learner = _learner()
+    codes = _codes4(learner.n_in)
+    labels = ["GREET", "GREET", "GOAL", "GOAL"]
+    turns = [((t,),) for t in range(4)]
+    free = cc.diagnose_posed(
+        learner, codes, turns, labels, arm="RSTDP_D", teach_mask=[True] * len(learner.neurons)
+    )
+    held = cc.diagnose_posed(
+        learner,
+        codes,
+        turns,
+        labels,
+        arm="RSTDP_D",
+        teach_mask=[False] + [True] * (len(learner.neurons) - 1),
+    )
+    unknown = cc.diagnose_posed(learner, codes, turns, labels, arm="RSTDP_D")
+    assert held.log["teach_mask_held"] == 1 and free.log["teach_mask_held"] == 0
+    for d in (held, unknown):
+        assert d.kind != "SEPARABLE_IN_CONE"
+    if free.kind == "SEPARABLE_IN_CONE":
+        assert held.log["why"] == cc.MASK_NOT_THREADED == unknown.log["why"]
+    # CAPACITY stays allowed under a held mask (planted NOTUNE-style infeasible core)
+    r = cc.cone_core(
+        w0=np.zeros((2, 2)),
+        e_rows=[np.eye(2), np.eye(2)],
+        psp=np.eye(2),
+        ys=[0, 1],
+        signs=[["zero", "zero"], ["zero", "zero"]],
+        lr=0.1,
+        w_max=4.0,
+        base=np.array([[-1.0, 0.0], [0.0, 1.0]]),
+    )
+    assert r["kind"] == "CAPACITY_IN_CONE"
