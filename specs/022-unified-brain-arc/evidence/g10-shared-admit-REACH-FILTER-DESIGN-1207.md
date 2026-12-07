@@ -300,6 +300,9 @@ reds. It belongs with the envelope tree, before the first run past 10^3 solved a
 - (4) B: the h5py failure is on BATTERY-OWED-PR23.md with its cause.
 - The first enabling run states that it enables the filter and reports `reach_filter_report()` (canary
   count included). Enabling it live is Luan's call.
+- (B, 22:55Z, with the scoped fold 72a3bd66) The first enabling run's record also carries
+  `_g9_reach_skips`' scoped read-all counter (`reach_scoped_read_all_session_only`) beside the canary
+  count.
 
 ### 11.1 A+B 09:58Z: d45d9cc3 confirmed; three lines closed
 - (2) One-way door. A goal-store row of a new kind is passed through by design

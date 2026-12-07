@@ -1,4 +1,4 @@
-# R2 seed 15000: cross-platform divergence trace, design r0 (2026-12-07)
+# R2 seed 15000: cross-platform divergence trace, design r1 (2026-12-07; r0 + A and B folds + cloud results)
 
 Row: GROWER REFIT CROSS-PLATFORM DIVERGENCE (owed by A and B). Facts: PR 55 ff89c35d,
 `evidence/r2-dev-1206/machine-15000-diff/BYTE-DIFF-1207.md`. Machine row: branch
@@ -97,3 +97,84 @@ Nothing live is touched.
   - Upload OUT (about 10-50 MB gz, to be measured in the cloud) to project files.
 - Compare: `python refit_xplat_trace.py --compare <CLOUD_OUT> <MACHINE_OUT>`
 - Seed 15000 is a spent dev seed. This is a diagnostic trace: nothing in it is a counted result.
+
+## 4. r1 folds (A CONFIRM WITH CHANGES, B CONFIRMED FOR RUN; both 2026-12-07)
+
+- B pass 0 first: `--pass0 N` runs without the profile hook, with OMP/OPENBLAS/MKL/NUMEXPR threads
+  and `torch.set_num_threads` at N; run at 4 and 1. The ledger (percepts into the grower, refits) is
+  kept in every pass.
+- B MEDIUM a: `--compare` gives a per-name view (k-th return of each qualname, the earliest
+  differing (name, k) in process order) beside the sequence view; `views_agree` is reported and the
+  per-name view decides when they disagree.
+- B MEDIUM b: on returns of methods in engine.autonomous_loop, faculties.learned_attention,
+  growth.grower, growth.neurogenesis_engine, growth.ng_snn and growth.growing_learner, the record
+  also carries a digest of self's ndarray, tensor and float attributes.
+- A 1: pass 2 is built: `--dump ROLE:NAME:K` pickles the frame locals and the return of that one
+  call (arrays and floats exact). `--all --against OTHER_OUT` runs it at the decided bracket.
+- A 2: a truncated digest (over 4,096 leaves) is flagged U and compares as UNKNOWN, never equal.
+- A 3: an object-only return (flag O) is not evidence; a bracket comes only from value-carrying
+  (V) records or self-state digests.
+- A 4: C3 also classifies the fan-out: chaotic amplification, or a threshold or argmax flip. A flip
+  caused by a 1-ulp input means "same platform only", whatever the pin.
+- A 5: a pin that changes live behaviour may be tested in the trace, but switching it on live goes
+  into the restart ask (Luan's yes).
+- Added after the cloud results (section 5): `--no-assets` sets every brain model-asset override
+  (`SNN_EPROP_CKPT`, `SNN_PERCEPTION_PACK`, `SNN_EPROP_AUDIO_CKPT`, `SNN_SHD_PACK`, `SNN_PC_CKPT`)
+  to empty, which `brain._model_asset` reads as "no asset". platform.json now records each asset's
+  resolved path and sha. A diagnostic `--cr-exp site|global` swaps `math.exp` for a correctly rounded
+  exp (mpmath, 120 bits) in the population encoder only, or everywhere. It is never a result.
+
+## 5. Cloud results (2026-12-07 ~23:00Z, tracer r1, tree a92ccd42, OUT /home/claude/xpo)
+
+- C1 holds in the cloud. pass0-t4, pass0-t1 and pass1 each give pre_K1g0 and pre_K1g arm records
+  byte-equal to dev-1207-cloud-2's stored row for seed 15000. t4 and t1 are equal to each other, so
+  thread count does not move the cloud result.
+- Session 1 hands the grower ONE percept (its first wake tick). That percept is the 64-wide
+  multimodal pattern, gained by covert attention (gain 0.5 on band 3). Feature 57 is
+  `0.5 * math.exp(-((0.12 - 9/15)**2) / s2)`, from `PopulationEncoder.activations`
+  (sensorimotor/population_encoding.py:40), distance 0.12.
+  - The argument -0x1.9eb851eb851ebp+4 is the same on both platforms (basic IEEE ops only).
+  - The true exp lies 0.498 ulp above 0x1.8576abe296a36p-38 and 0.502 ulp below ...a37p-38: a
+    near-halfway case. glibc returns ...a37 (error 0.502 ulp, inside glibc's stated bound but not
+    correctly rounded); the machine (UCRT) returns ...a36, the correctly rounded value. This is
+    exactly the stored 1-ulp difference (2.767305035850517e-12 vs 2.7673050358505164e-12).
+  - Class (b), libm. Thread count plays no part.
+- With `--cr-exp site` (or global) the cloud's pre_K1g0 arm record equals the MACHINE's stored
+  record, and pre_K1g's buffer row 0 equals the machine's too. Rows 1 onward still differ, and not by
+  rounding. The machine's visual and audio bands in session 2 are averages of many receptive-field
+  responses (real-frame latents); the cloud's are single synthetic stimuli (0.1, 0.9). Session 2's
+  categories differ from its second percept on (machine 1,1,1,1,1,1,2,...; cloud 1,2,0,1,2,0,3,...).
+- Reading, to be tested on the machine: the brain loads the vision and audio e-prop encoders when
+  their gitignored checkpoints exist (`models/eprop_nmnist.pt`, `models/eprop_shd.pt`, or the
+  `SNN_*` env overrides). With an encoder loaded, every wake tick after the first perceives a real
+  frame (`_real_percept`, brain.py:2807). The cloud has no checkpoint (perception tier "stdlib").
+  The machine's worktree was fresh, so its checkpoints, if any, came through `SNN_*` env variables.
+  This would be an ENVIRONMENT difference (which assets the brain finds), not arithmetic.
+- So two sources, both upstream of any refit: (1) one glibc-vs-UCRT exp rounding in session 1's only
+  percept; (2) (to be confirmed) perception assets present on the machine only. The refit itself is
+  not implicated.
+
+## 6. Machine command (r1) and prediction
+
+From a fresh detached worktree of a92ccd42 (core.autocrlf=false) with the 43ddfc0c `_native` .pyd in
+src/snn_data_lake, the tracer copied from project files, after HEAVY-RUN.lock frees:
+`PYTHONPATH=<wt>/src python refit_xplat_trace.py <OUT> --all`
+(pass0-t4 and pass0-t1 with assets as found, pass0-t4-noassets, pass1 with no assets). Upload OUT.
+
+Predictions, fixed now:
+- P-a: the machine's pass0-t4 platform.json shows at least one encoder checkpoint found, and its
+  arm records equal the machine's stored row (C1 on the machine).
+- P-b: pass0-t4 equals pass0-t1 on the machine (no thread effect).
+- P-c: the machine's pass0-t4-noassets arm records are byte-equal to the cloud's
+  `--pass0 4 --no-assets --cr-exp site` records (/home/claude/xpo/diag-crexp-site-noassets).
+  If P-c holds, the two sources above are the whole divergence for seed 15000.
+- If P-c fails, compare the machine's no-assets pass1 with the cloud's pass1 (both asset-less);
+  the per-name view names the next op, and pass 2 dumps it.
+
+Proposal for C4, if P-c holds (for A and B):
+- (2) assets: R2 evidence rows record the perception tier and asset shas, and a cross-platform
+  equality claim requires equal assets. This is a record line, not a pin.
+- (1) exp: same-platform scope for R2-c7, with platforms named (libm: glibc 2.39 vs UCRT). A
+  portable pin would mean a correctly rounded exp (for example CORE-MATH, or the native crate) at
+  every transcendental on the wake path, not just this one site. That is a live-behaviour change and
+  would go into the restart ask.
