@@ -7106,8 +7106,10 @@ class Brain:
             key = value["factory"].get("teach_key")
             for part in value["factory"]["composite"]["parts"]:
                 bound = (self._g9_actors or {}).get(part)
-                _need(
-                    bound is None or bound.factory.get("teach_key") == key,
+                _need(  # a part on a reward-path arm cannot carry the key: exempt (sec 13)
+                    bound is None
+                    or bound.factory.get("reader_teach") not in posed_problem.READER_TEACH_GATED
+                    or bound.factory.get("teach_key") == key,
                     f"TEACH_KEY_MISMATCH: composite {pid} teach_key {key} over part {part} with "
                     f"{None if bound is None else bound.factory.get('teach_key')}",
                 )

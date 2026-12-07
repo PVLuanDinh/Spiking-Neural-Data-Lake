@@ -16,10 +16,18 @@ from snn_data_lake.readout import posed_problem as pp
 BAND, TOL = 4.0, 1e-12
 VARIANT = sys.argv[3]
 T0 = float(sys.argv[4]) if len(sys.argv) > 4 else 256.0
-FRESH = len(sys.argv) > 5 and sys.argv[5] == "fresh"
+BUILT = len(sys.argv) > 5 and sys.argv[5] == "builtcold"  # cold teach sec 5 re-test
+FRESH = len(sys.argv) > 5 and sys.argv[5] in ("fresh", "builtcold")
 HELD_ONLY = len(sys.argv) > 5 and sys.argv[5] in ("heldonly", "coldkeys")
 COLD = len(sys.argv) > 5 and sys.argv[5] == "coldkeys"
-OUT = {"variant": VARIANT, "t0": T0, "fresh": FRESH, "held_only": HELD_ONLY, "cold": COLD}
+OUT = {
+    "variant": VARIANT,
+    "t0": T0,
+    "fresh": FRESH,
+    "held_only": HELD_ONLY,
+    "cold": COLD,
+    "built_cold": BUILT,
+}
 
 
 class Done(Exception):
@@ -102,6 +110,15 @@ def hook(brain, seed):
         pp.PosedActor._reader_label_1a = pc.centred_label_1a()[1]
     elif VARIANT != "v1":
         pp.PosedActor._reader_label_1a = make_step(VARIANT, T0)
+    if BUILT:  # the built path's warm-pass guard wraps whichever rule body runs (sec 10.2)
+        body = pp.PosedActor._reader_label_1a
+
+        def guarded(self, value, event_id, features, answer, label, _body=body):
+            if self._teach_pass == "warm":
+                return None
+            return _body(self, value, event_id, features, answer, label)
+
+        pp.PosedActor._reader_label_1a = guarded
     if COLD:  # check 2b: every teach deposits on the held item's COLD read key (posed_keys)
         cold = {}
         for ep, k in zip(episodes, r["keys"], strict=True):
@@ -128,10 +145,31 @@ def hook(brain, seed):
             n.w = list(m.w)
         a.teaches, epoch = 0, 0
         OUT["fresh_start"] = geo()
+    if BUILT:  # disclosed: the marker set on the bind-time factory = a re-bind with teach_key
+        a.factory["teach_key"] = pp.TEACH_KEY_COLD
+        held_keys = {tuple(int(x) for x in k) for k in r["keys"]}
+        OUT.update({"cold_teach_rows": 0, "cold_key_not_held": 0, "warm_key_not_held": 0})
     try:
         while epoch < 400:
             t_before = a.__dict__.get("_v2_t", 0)
-            rr._teach(brain, a, R.P, seed, 1, start=0 if HELD_ONLY else epoch)
+            if BUILT:
+                cap = []
+                a.reader.learner.__dict__["_g9_key_capture"] = cap
+            try:
+                rr._teach(brain, a, R.P, seed, 1, start=0 if HELD_ONLY else epoch)
+            finally:
+                if BUILT:
+                    brain._g9_actors[R.P].reader.learner.__dict__.pop("_g9_key_capture", None)
+            if BUILT:
+                a = brain._g9_actors[R.P]
+                passes = [c["pass"] for c in cap]
+                assert passes and passes == ["warm", "cold"] * (len(passes) // 2), passes[:6]
+                for c in cap:
+                    if c["pass"] == "cold":
+                        OUT["cold_teach_rows"] += 1
+                        OUT["cold_key_not_held"] += c["code"] not in held_keys
+                    else:
+                        OUT["warm_key_not_held"] += c["code"] not in held_keys
             epoch += 1
             now = R._read_p(brain, seed, d1)
             _, its = rr._read(brain, R.P, seed)

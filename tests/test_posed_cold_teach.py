@@ -423,7 +423,9 @@ def test_r14_the_warm_pass_alone_leaves_every_learned_term_byte_equal(kind, monk
         a._warm_pass_only(value, event_id="r14 warm alone")
         assert _learned(a) == before
         a.rollback(snap)
-        if kind == "composite":  # teeth need a wrong pre-teach answer (1a deposits nothing if right)
+        if (
+            kind == "composite"
+        ):  # teeth need a wrong pre-teach answer (1a deposits nothing if right)
             from test_g10_unit_answer_path import _answer
 
             _answer(monkeypatch, a, lambda: "GREET")
@@ -617,3 +619,14 @@ def test_r12_a_cold_teach_event_counts_one_teach():
         items = _items("ii.xor")
         _warm(brain, "ii.xor", items)
         assert brain._g9_actors["ii.xor"].teaches == len(items)
+
+
+def test_r8_a_cold_composite_over_a_reward_path_part_is_allowed_and_the_part_stays_warm():
+    """sec 13: a part on a reward-path arm cannot carry teach_key (TEACH_KEY_GATED), so it is exempt
+    from TEACH_KEY_MISMATCH; it keeps warm teaching (labelled in any result)."""
+    with _private_brain() as (brain, _):
+        _bind(brain, problem_id=PARTS[0], first=0, origin="constructed")
+        _bind(brain, problem_id=PARTS[1], first=10, origin="constructed")
+        brain.bind_part_d_reader(_q_cold_factory(brain))
+        assert brain._g9_actors[Q].factory["teach_key"] == COLD
+        assert "teach_key" not in brain._g9_actors[PARTS[0]].factory
