@@ -315,6 +315,8 @@ def test_r2_1_bounded_infeasible_reads_capacity_in_band_with_exact_certificate()
     assert r["label"] == cc.CONE_BAND_LABEL and r["disclosure"] == cc.CONE_BAND_DISCLOSURE
     b = r["bounded"]
     assert cc.check_bounded_farkas(b["A"], b["b"], b["signs"], r["farkas_band"])
+    assert r["farkas_band_source"] in ("raw", "snap 1e6", "snap 1e9", "snap 1e12")
+    assert "needed_w" in r  # report only, beside the certificate (A+B 05:43Z)
     relaxed = [v + 1000 for v in b["b"]]  # every bound loosened: no longer a certificate
     assert not cc.check_bounded_farkas(b["A"], relaxed, b["signs"], r["farkas_band"])
 

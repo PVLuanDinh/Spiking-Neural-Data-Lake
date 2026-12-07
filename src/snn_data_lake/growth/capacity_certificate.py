@@ -1110,15 +1110,15 @@ def _bounded_check(sb, flat, opts):
         options=opts,
     )
     if r.status != 0:
-        return None
+        return None, None
     yf = [max(0.0, float(v)) for v in r.x]
-    for cand in (
-        [Fraction(v) for v in yf],
-        *([Fraction(v).limit_denominator(10**d) for v in yf] for d in (6, 9, 12)),
+    for source, cand in (
+        ("raw", [Fraction(v) for v in yf]),
+        *((f"snap 1e{d}", [Fraction(v).limit_denominator(10**d) for v in yf]) for d in (6, 9, 12)),
     ):
         if check_bounded_farkas(a, sb["b"], flat, cand):
-            return cand
-    return None
+            return cand, source
+    return None, None
 
 
 def _needed_w(rows, deltas, threshold, e_rows, w0, signs, bounds, opts):
@@ -1301,18 +1301,19 @@ def cone_core(*, w0, e_rows, psp, ys, signs, lr, w_max, base=None):
     if sb is None:
         return {**out, "kind": "UNRESOLVED", "why": OVER_BAND_START}
     out["bounded"] = {**sb, "signs": flat}
-    y = _bounded_check(sb, flat, opts)
+    y, source = _bounded_check(sb, flat, opts)
+    out["needed_w"], out["lp_status_needed_w"] = _needed_w(
+        rows, deltas, threshold, e_rows, w0, signs, bounds, opts
+    )  # report only, beside every bounded-check reading (A+B 05:43Z)
     if y is not None:
         return {
             **out,
             "kind": "CAPACITY_IN_BAND",
             "farkas_band": y,
+            "farkas_band_source": source,
             "label": CONE_BAND_LABEL,
             "disclosure": CONE_BAND_DISCLOSURE,
         }
-    out["needed_w"], out["lp_status_needed_w"] = _needed_w(
-        rows, deltas, threshold, e_rows, w0, signs, bounds, opts
-    )
     return {**out, "kind": "UNRESOLVED", "why": f"{miss}; bounded exact check found no certificate"}
 
 
@@ -1358,10 +1359,18 @@ def _branch_k(learner, ranks_list, ys, arm, neuron_mask, log, teach_mask=None):
                 "lp_status_needed_w",
                 "code_resolution_merge",
                 "decided_by",
+                "lp_status_no_band",
+                "lp_status_band",
+                "farkas_band_source",
             )
             if k in r
         }
     )
+    if (
+        "farkas_band" in r
+    ):  # A 05:43Z: support size + the non-zero entries, for an independent check
+        nz = {i: str(v) for i, v in enumerate(r["farkas_band"]) if v != 0}
+        log.update({"farkas_band_support": len(nz), "farkas_band_nonzero": nz})
     log["w_max_source"] = "canonical stack w_max via label_band (borrowed: Part D has no stack)"
     log["teach_mask_held"] = None if teach_mask is None else sum(not b for b in teach_mask)
     if r["kind"] == "CAPACITY_IN_CONE":
