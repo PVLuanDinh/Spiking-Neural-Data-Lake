@@ -62,6 +62,10 @@ class ResumeMismatch(Exception):
     pass
 
 
+class ResumeRefused(Exception):
+    """A resume on another platform key (A 13:15Z): refused, never a VOID-RESUME or a rerun here."""
+
+
 # ---- crash-safe rows ----------------------------------------------------------------------------
 class Rows:
     """One (seed, arm) run's rows: `recorded` from an earlier attempt (in order), `out` the file."""
@@ -124,7 +128,7 @@ class Stepper:
         rec = self.rows.next_recorded(name)
         if rec is not None:
             if rec["platform"] != self.platform:
-                raise ResumeMismatch(
+                raise ResumeRefused(
                     f"RESUME_PLATFORM: rows {rec['platform']}, now {self.platform}"
                 )
             result = rec["result"]
@@ -432,7 +436,7 @@ def run(
 ):
     """One (seed, arm) run, resumable from `path`. `hooks` (reds only) replaces the expensive reads:
     {"certificate": fn(brain, seed), "column": fn(brain, seed, cand, kind),
-     "draw": fn(brain, seed, arm, ordinal, uid, support)}."""
+     "draw": fn(brain, seed, arm, ordinal, uid, support), "admit": fn(brain, ledger, cand, col)}."""
     from snn_data_lake.growth import growth_loop as gl
     from snn_data_lake.readout import posed_problem as pp
     from snn_data_lake.readout.interaction_learning import SpikingInteractionLearner as SIL
@@ -441,6 +445,7 @@ def run(
     cert_fn = hooks.get("certificate", certificate)
     col_fn = hooks.get("column", column)
     draw_fn = hooks.get("draw", draw)
+    admit_fn = hooks.get("admit", admit)
 
     def body(make, log, spy):
         home = make(seed, m.START, m.ARM_Q)
@@ -541,7 +546,7 @@ def run(
                         return {"cand": cand, **col_fn(brain, seed, cand, kind)}
 
                     def offer(res):
-                        outcome = admit(brain, ledger, res["cand"], res["column"])
+                        outcome = admit_fn(brain, ledger, res["cand"], res["column"])
                         if outcome == "admitted":
                             loop["admitted"] += 1
                         return outcome

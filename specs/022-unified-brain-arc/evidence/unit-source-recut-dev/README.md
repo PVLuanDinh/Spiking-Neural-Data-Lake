@@ -21,3 +21,20 @@ Two blockers. Neither changes any reading, because nothing was claimed and no ru
    attachments at weight 0.2 (the forced driver's `_admit` form). `afferent_bound` = 1.8 / (1 - exp(-1/8)),
    about 15.3, above threshold 1.0, so every unit "may fire" whatever its w_in. This is the forced run's
    "starves at silence" finding, unchanged.
+
+## Ruled fix (A+B 13:26Z) measured on dev seed 0: STOP again (report-only, no seeds)
+
+`tests/unit_source_pertext_probe.py` (`pertext-probe.txt`): the per-TEXT witness target (+1 on the assigned text,
+-1 on every other own text, "elm fox" included) under trace_train's witness form, |w| clamped after each epoch.
+- **Primary clamp 4.0: no draw fires on ANY own text.** This holds at 20, 50, 100 and 400 epochs (eta 0.05)
+  and at eta 0.2 / 100 epochs; max |w| sits on the clamp. Under the ruling: stop and come back; not switched
+  to 2.0.
+- Sensitivity line, 2.0: the same pattern (nothing fires). The pattern does not differ between 2.0 and 4.0.
+- Why (reading of the rule, not measured): the witness form potentiates and depresses unconditionally, on
+  the eligibility at the window end when the unit is silent. Every own text shares a word with two others,
+  so the -1 updates on 3 texts outweigh the +1 on the target.
+
+`tests/unit_source_gated_probe.py` (`gated-probe.txt`), beside, NOT a ruled rule: a spike-gated local rule on the
+same eligibility (potentiate the target text only while the unit is silent on it; depress another own text
+or a held negative only when the unit fires on it; 200 epochs, eta 0.05). It gives a one-text detector for
+EVERY own text, silent on all other own texts and on all held negatives, at both 4.0 and 2.0.
