@@ -503,7 +503,7 @@ def test_r_plain_is_refused_on_the_live_home(monkeypatch):
         from snn_data_lake.instruments import g5_part_d_cells as cells
 
         d1 = posed_problem.reader_d1(cells._learner(["A", "B"], cells.PD_H, 0))
-        rule = {"reader_teach": "label_margin_v1", "m_r": d1}
+        rule = {"reader_teach": "label_margin_v1", "m_r": d1, "teach_cap": 10_000}
         with pytest.raises(PosedRefused, match="OUT_RULE_PLAIN_DEV_ONLY"):
             brain.bind_part_d_reader({**_marked(brain, "plain"), **rule})
         brain.bind_part_d_reader({**_marked(brain, "1a"), **rule})

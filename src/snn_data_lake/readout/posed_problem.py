@@ -797,7 +797,7 @@ def posed_source(value):
             type(f) is dict
             and set(f)
             - {"engine_binding", "out_band", "composite", "trace", "credit", "composite_port"}
-            - {"answer", "m_out", "out_rule", "out_w_max", "reader_teach", "m_r"}
+            - {"answer", "m_out", "out_rule", "out_w_max", "reader_teach", "m_r", "teach_cap"}
             == {
                 "problem_id",
                 "labels",
@@ -871,6 +871,13 @@ def posed_source(value):
                 and f["m_r"] > 0.0
             ),
             "m_r: a finite float > 0, only with reader_teach label_1a_margin or label_margin_v1",
+        )
+        # POSED-READER RULE stop (A+B 11:01Z item 1): every label_margin_v1 bind carries a per-problem
+        # teach cap (teach events); an unsolved reader at its cap is refused at the door
+        need(
+            ("teach_cap" in f) == (f.get("reader_teach") == READER_TEACH_RULE)
+            and ("teach_cap" not in f or type(f["teach_cap"]) is int and f["teach_cap"] > 0),
+            "teach_cap: a positive int, exactly with reader_teach label_margin_v1",
         )
         need(
             f.get("trace", TRACE_PER_EVENT) == TRACE_PER_EVENT,

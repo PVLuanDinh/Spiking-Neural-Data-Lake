@@ -341,3 +341,19 @@ R-NO-CLIP (posed reader has stack None and naca None; `label_band` None). Plus s
   a raising producer class is never reached; put-back: the old condition fails it), R-PROBE-UNMARKED-UNCHANGED,
   R-SAVE-BYTE-EQUAL (state_dict, held_out.v1 record and the journal's episodes byte-equal across a probed save).
   28 pass; posed actor and feed-path suites green.
+
+## 14. STOP for unsolved problems (A+B 11:01Z item 1, B's; a one-line rule, no design round). Built
+
+- Every `label_margin_v1` bind carries `teach_cap` (a positive int, teach events, exactly with the marker; refused
+  otherwise, "teach_cap"). The cap is journaled in the bind row and restored with it; the actor's `teaches` count is
+  in its carrier. At the door (all modes, before the append): a teach on an actor with `teaches >= teach_cap` is
+  refused, "POSED_TEACH_CAP". A solved reader is already frozen (G9_SOLVED_FROZEN), so the cap only meets unsolved
+  readers. Reads are not capped. Unmarked readers carry no cap (unchanged).
+- Why not branch K as the stop: it reads UNRESOLVED on xor (run 50182, 16/16).
+- Door: d9c99be1 now refuses a marked factory already at "factory fields" (unknown key teach_cap), earlier than
+  "reader_teach"; R-DOOR-OLD-REFUSES matches either.
+- Reds (tests/test_posed_reader_rule.py): R-TEACH-CAP bind refusals x4 (missing, zero, float, without the marker),
+  R-TEACH-CAP refused at the cap (weights and count unchanged, reads still allowed) AND after an in-process restart
+  from the journal, R-TEACH-CAP unmarked has none. Put-back: the cap check removed -> the cap red fails.
+- The value of the cap is the caller's (every bind names it); no live caller exists (landing is dormant, item 3).
+  The spent run's driver (5656151a) binds without a cap and would now be refused; it is a record, not re-run.

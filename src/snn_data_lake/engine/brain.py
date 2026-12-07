@@ -7109,6 +7109,14 @@ class Brain:
                 or (op != "bind" and pid in self._g9_actors),
                 "binding/admission order",
             )
+            if op == "teach":  # POSED-READER RULE stop (A+B 11:01Z item 1): the bind row's cap
+                capped = self._g9_actors[pid]
+                _need(  # a solved reader is frozen already (G9_SOLVED_FROZEN): the cap meets unsolved
+                    "teach_cap" not in capped.factory
+                    or capped.teaches < capped.factory["teach_cap"],
+                    f"POSED_TEACH_CAP: {pid} is unsolved after its {capped.factory.get('teach_cap')}"
+                    " teaches (the bind row's cap); refused before the append",
+                )
             if op == "admit" or (op == "bind" and value["factory"]["population_origin"] == "born"):
                 # An unsettled batch (birth without its spend row) is refused by name BEFORE
                 # the common writer appends or any actor is installed; nothing is guessed.
