@@ -226,8 +226,8 @@ re-pointed match above.
   counted, and `posed_port_report()["degraded"]` names it. Reds: the other actors boot with the
   population byte-identical to apply's and the solved actor's held_out.v1 unchanged; the same checkpoint
   boots to the same bytes twice, and the next boot from that boot's checkpoint keeps the owner refused;
-  the degraded state completes the boot. Disclosed: the factory edit for a retire of a refused owner's
-  unit is not built (that case degrades rather than replays); re-solve stays unbuilt.
+  the degraded state completes the boot. Disclosed at the time: the factory edit for a retire of a refused owner's
+  unit is not built (that case degraded rather than replayed; built later as owed item (a)); re-solve stays unbuilt.
 - (2) 8aace25d. Red 11 at 2,048 lines with a widened port fixture (`_wide`: the brain's pool law at
   n = 2,048 and PD_H = 2,048; `_bind`'s feed rows now follow PD_H, unchanged at 256). held_out.v1 is
   bit-identical after a silent admit, with non-zero drives in the record. No drift appeared, so no
@@ -245,6 +245,17 @@ re-pointed match above.
     degrades);
   - (b) the restated `afferent_bound` red for a shared population (reach filter r1 Q4), which must land
     before the reach filter is used.
+- Owed item (b): BUILT at 8b678836 (A+B confirmed with the filter build).
+- Owed item (a): BUILT. Red 8a4b1a95, build 8bc75e49. A retire of a refused owner's unit now gives the
+  owner's tracked factory the same edit a live actor's factory takes. The edit is one helper,
+  `posed_problem.retire_factory`; `PosedActor.retired` and `retired_onto` now call it too, with
+  behaviour unchanged. So the owner's later shared admit replays without degrading. The red: retire
+  unit 11, then a shared admit of unit 12, then a boot with the owner's carrier damaged. Results: the
+  port is not degraded; the population equals apply's except `retired_over == {"ii.twin": [11]}`;
+  only the admit's owner half is skipped (count 1, as in item 1). The retire replays as a population
+  row and is not counted. A factory that cannot take the edit (absent, or not naming the unit) is
+  dropped, and the later admit degrades by name as before. None of the functions changed is on the
+  reach filter's pinned path, so REACH_PATH_PIN is unchanged.
 - A+B 09:30Z: item 1 CONFIRMED (3133e5a0). Adds: the sleep-while-degraded red also holds every port
   carrier and port row byte-unchanged; the recovery note says "(Luan's action)" for the backup restore.
 - LINE FOR LUAN'S LIVE-USE ASK (A 09:30Z): in port mode, ONE refused actor of any kind (a damaged carrier,
