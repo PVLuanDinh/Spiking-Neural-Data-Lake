@@ -45,14 +45,23 @@ printed; that text's owner reads them.
 ## Stage 2
 
 The reader printed `stage2_only: ["K1", "K2"]`. Stage 2 (cause suffix only, same seeds, no new label:
-taught zeroed twins and order-shuffled carried reruns) was launched at 14:35Z as
-`drive.py run <seed> /tmp/rl/out --stage 2 --only K1,K2` (176 units per seed). Its records and a
-second read are added here when it finishes; it cannot change a label above.
+taught zeroed twins and order-shuffled carried reruns) ran as
+`drive.py run <seed> /tmp/rl/out --stage 2 --only K1,K2` from 2026-12-06 14:29:49Z (first launch; an
+earlier line here said 14:35Z) to 2026-12-07 05:56Z: 176 units per seed, 1,408 in all, 0 error rows,
+same pinned checkout and hashes. Every cap cut and its single re-run is in `CUTS.md`; no unit was cut
+twice, so no unit is void.
+
+Second read (`python read.py /tmp/rl/out`, all 2,904 files, output verbatim in
+`READ-FULL-OUTPUT.json`): identical to the stage-1 output except `stage2_units: 1408`. The answers block
+is byte-identical, so every label above stands. read.py tabulates no stage-2 cause table; the stage-2
+records are here for the read-length text's owner (PR 48).
 
 ## Files
 
 - `READ-STAGE1-OUTPUT.json`: reader output, verbatim.
 - `stage1-records.tar.gz`: the 1,496 stage-1 unit files (sha256 `45eaf1c9...3ada`).
+- `stage2-records.tar.gz`: the 1,408 stage-2 unit files (sha256 `e29473ec...a8ed`).
+- `READ-FULL-OUTPUT.json`: second read over both stages, verbatim.
 - `CUTS.md`: the cut log.
 
 ## Signed (C+D, 2026-12-06 14:34Z)

@@ -46,3 +46,32 @@ Rule (C+D 23:00Z): a cut-off unit is re-run once with a dated note; a second cut
   re-run once at the 13:27:46Z relaunch. No unit cut twice so far.
 - 2026-12-06 13:43:27Z: 6,900 s cap (11:48:21 + 6,900 s) ended 48752. Cut unit: U-b48752-l3-K2 (intact),
   re-run once at the 13:43:27Z relaunch. No unit cut twice so far.
+
+# Stage 2 (--stage 2 --only K1,K2), launched 2026-12-06 14:35Z, keeper /tmp/rl/check3.sh
+- 2026-12-06 16:25:00Z: 6,900 s caps of the first stage-2 launch ended 48745-48748. Cut unit on each:
+  c1d-b<seed>-l2-K1-intact-shuf, re-run once at the 16:25:00Z relaunch. No unit cut twice so far.
+- 2026-12-06 18:20:29Z: 6,900 s caps (16:25:00 + 6,900 s) ended 48745-48748. Cut units: ac1d-b48745-l3-K2-ZERO,
+  ac1d-b48746-l3-K2-ZERO, ac1d-b48747-l3-K1-intact-shuf, ac1d-b48748-l3-K2-ZERO, each re-run once at the
+  18:20:29Z relaunch. No unit cut twice so far.
+- 2026-12-06 20:15:32-33Z: 6,900 s caps (18:20:29 + 6,900 s) ended 48745-48748. Cut units:
+  i.S0C1-b48745-l2-K1-intact-shuf, i.S0C1-b48746-l2-K2-ZERO, i.S1C1-b48747-l0-K1-ZERO,
+  i.S0C1-b48748-l2-K1-intact-shuf, each re-run once at the 20:15:32-33Z relaunch. No unit cut twice so far.
+- 2026-12-06 22:10:36Z: 6,900 s caps (20:15:32-33 + 6,900 s) ended 48745-48748. Cut units:
+  U_S-b48745-l2-K2-ZERO, U_S-b48746-l2-K1-ZERO, U_S-b48747-l3-K2-intact-shuf, U_S-b48748-l2-K2-ZERO, each
+  re-run once at the 22:10:36Z relaunch. No unit cut twice so far. 48749 started 22:13:07Z.
+- 2026-12-07 00:08:18Z: 6,900 s cap (22:13:07 + 6,900 s) ended 48749. Cut unit: c1d-b48749-l3-K1-ZERO, re-run
+  once at the 00:08:18Z relaunch. No unit cut twice so far.
+- 2026-12-07 00:22:07Z / 00:24:08Z: 6,900 s caps (22:26:57 / 22:28:57 + 6,900 s) ended 48750-48752. Cut unit on
+  each: c1d-b<seed>-l3-K1-ZERO, re-run once at the relaunch the same minute. No unit cut twice so far.
+- 2026-12-07 02:03:21Z: 6,900 s cap (00:08:18 + 6,900 s) ended 48749. Cut unit: i.S0C0-b48749-l0-K1-intact-shuf,
+  re-run once at the 02:03:21Z relaunch. No unit cut twice so far.
+- 2026-12-07 02:17:33Z: 6,900 s caps (00:22:07 + 6,900 s) ended 48750 and 48751. Cut unit on each:
+  i.S0C0-b<seed>-l0-K1-intact-shuf, re-run once at the 02:17:33Z relaunch. No unit cut twice so far.
+- 2026-12-07 02:19:21Z: 6,900 s cap (00:24:08 + 6,900 s) ended 48752. Cut unit: i.S0C0-b48752-l0-K1-intact-shuf,
+  re-run once at the 02:19:21Z relaunch. No unit cut twice so far.
+- 2026-12-07 03:58:37Z: 6,900 s cap (02:03:21 + 6,900 s) ended 48749. Cut unit: i.S1C1-b48749-l1-K2-ZERO, re-run
+  once at the 03:58:37Z relaunch. No unit cut twice so far.
+- 2026-12-07 04:12:56Z: 6,900 s caps (02:17:33 + 6,900 s) ended 48750 and 48751. Cut units: i.S1C1-b48750-l1-K1-ZERO,
+  i.S1C1-b48751-l1-K2-ZERO, each re-run once at the 04:12:56Z relaunch. No unit cut twice so far.
+- 2026-12-07 04:14:34Z: 6,900 s cap (02:19:21 + 6,900 s) ended 48752. Cut unit: i.S1C1-b48752-l1-K2-ZERO, re-run
+  once at the 04:14:34Z relaunch. No unit cut twice so far.
