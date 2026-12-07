@@ -78,3 +78,23 @@ weights at a clip (design 10.8: "0 by construction; a non-zero value is an INSTR
 Intents (this commit) -> driver commit -> board line + driver sha to the coordinator -> claim -> ONE run (4
 processes, results written per run to OUT.d/ so a container restart resumes without re-reading a finished run)
 -> READING.md. No change to intents or driver after the claim except an INSTRUMENT FAULT fix, disclosed.
+
+## 7. Driver and dev observations BEFORE the claim (spent dev seed 0 only; report only, nothing judged)
+
+- Driver tests/posed_reader_rule_run.py (this commit). Instrument smoke (--smoke, seed 0, 3/2/2/2 epochs): every job
+  kind runs end to end; no fault. C1-dev (--dev): the why-look RSTDP_BRAIN rows at seed 0 are reproduced EXACTLY on
+  this build for both parts (posed-reader-rule-dev/c1-dev-whylook-equal.json): the old reward path is unchanged.
+- DEV OBSERVATION that bears on L1's prediction, disclosed before any claim (posed-reader-rule-dev/
+  l1-dev-seed0-RSTDP_D.json; one full L1 run on seed 0, RSTDP_D marked): right on all 4 from epoch 134, but
+  SOLVED-THIN at 200: min reader lead 0.113 (epoch 151) -> 0.142 (epoch 200), about +0.0006 per epoch, so the
+  floor D1 = 0.2112 would be reached near epoch 320 at that pace. Leads sit in the two near-identical pairs
+  (items 1~4 low, 2~3 high), so each thin +1 target step on a low item also raises the same label on its
+  pair-mates' codes; separation grows slowly, not a stall (no weight at a clip, sum |w| flat). RR2 on seed 0 was
+  VOID (P1 not floored by 200) for the same reason.
+- This is a dev reading, so any change it prompts is a disclosed, dated pre-data amendment for A+B, not a
+  retune by the builder. Nothing in sections 1-6 is changed here. Options sent to A+B (via the coordinator):
+  (a) run as written: L1 predicted mostly SOLVED-THIN, the finding being "the D1 floor is not reached by 200
+  under the +1-only thin step on this code"; RR2 mostly VOID. (b) Cap 400 for L1 and for RR2's P1 (the dev pace
+  says about 320). (c) RR2's P1 solved predicate = right on all 4 (not floors), floors reported beside.
+  (d) The runner-up step (design 10.3 says only by dated amendment "if the saturation read shows a stall"; this
+  is slow progress, not a stall, so the builder does not recommend it). Builder's recommendation: (b) + (c).
