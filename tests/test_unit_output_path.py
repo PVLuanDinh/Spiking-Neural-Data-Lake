@@ -8,15 +8,8 @@ into a pass. The fixture-rule reds exercise the Step 0' pick function in tests/u
 
 import pytest
 
-UNBUILT = pytest.mark.xfail(
-    strict=True,
-    raises=(AttributeError, ImportError, TypeError),
-    reason="UNBUILT: output-path src build (build order sec 11.9), reds first",
-)
-
 
 # ---- 1. R-SCOPE-DEFAULT / 9. R-SEED-UNIT / 12. R-SCOPE-REPLAY ------------------------------------
-@UNBUILT
 def test_r_scope_default_owner_only():
     """A new unit's scope is [owner] at birth; a non-owner actor's feed for it reads as zero."""
     from snn_data_lake.readout.posed_problem import scope_of
@@ -25,7 +18,6 @@ def test_r_scope_default_owner_only():
     assert scope_of({"unit_id": 7, "problem_id": "P"}) is None  # a1-era row: no scope field
 
 
-@UNBUILT
 def test_r_scope_feed_masks_non_owner():
     """feed_for(actor) zeroes every column whose unit's scope excludes the actor."""
     from snn_data_lake.readout.posed_problem import scoped_feed
@@ -36,7 +28,6 @@ def test_r_scope_feed_masks_non_owner():
     assert scoped_feed(feed, scopes, "Q") == [[0.0, 0.25], [0.0, -0.25]]
 
 
-@UNBUILT
 def test_r_scope_replay_rebuilds_exactly():
     """Scope = birth row scope + grant rows, in journal order; a carrier cannot widen it."""
     from snn_data_lake.readout.posed_problem import replay_scopes
@@ -46,7 +37,6 @@ def test_r_scope_replay_rebuilds_exactly():
 
 
 # ---- 2. R-SCOPE-TRIPWIRE / 3. R-SCOPE-FROZEN / 13. R-GRANT-RESERVED ------------------------------
-@UNBUILT
 def test_r_grant_reserved_and_frozen():
     """The grant row kind exists; every grant is refused until S2 builds it; a grant to a solved
     reader is refused by name."""
@@ -59,7 +49,6 @@ def test_r_grant_reserved_and_frozen():
         refuse_grant({"unit_id": 1, "reader": "Q"}, solved=True)
 
 
-@UNBUILT
 def test_r_scope_tripwire_kept():
     """The door keeps non-owner step 2/3 checks as tripwires: a planted leak (scope bypassed) is
     refused."""
@@ -69,7 +58,6 @@ def test_r_scope_tripwire_kept():
 
 
 # ---- 4. R-CASCADE-SCOPE --------------------------------------------------------------------------
-@UNBUILT
 def test_r_cascade_scope():
     from snn_data_lake.readout.posed_problem import scoped_afferents
 
@@ -78,7 +66,6 @@ def test_r_cascade_scope():
 
 
 # ---- 5/11. R-COLUMN-FROM-CERT / R-NO-LABEL-LINES, 16. R-Y-FROM-LICENCE ---------------------------
-@UNBUILT
 def test_r_column_rule_constants_and_label():
     from snn_data_lake.growth import growth_loop as gl
 
@@ -88,7 +75,6 @@ def test_r_column_rule_constants_and_label():
     )
 
 
-@UNBUILT
 def test_r_column_top_l_by_sensitivity():
     """column = f0*sign(d_l) on the L lines of largest |d_l| among keyed lines, 0 elsewhere; ties by
     line."""
@@ -99,7 +85,6 @@ def test_r_column_top_l_by_sensitivity():
     assert col[5] == -0.5 and col[7] == 0.5 and sum(1 for x in col if x) == 2
 
 
-@UNBUILT
 def test_r_no_label_lines():
     """A column request naming label neurons (the BYPASS form) is refused."""
     from snn_data_lake.growth.growth_loop import column_from_sensitivity
@@ -108,7 +93,6 @@ def test_r_no_label_lines():
         column_from_sensitivity({"GOAL": 1.0}, n=16, L=1, f0=0.5)
 
 
-@UNBUILT
 @pytest.mark.parametrize(
     "kind,source",
     [
@@ -124,7 +108,6 @@ def test_r_y_from_licence(kind, source):
 
 
 # ---- 6. R-COLUMN-ONE-SOURCE / 15. R-PROJECTIONS-TEST-ONLY ----------------------------------------
-@UNBUILT
 def test_r_projections_test_only():
     from snn_data_lake.growth.growth_loop import PROJECTIONS_TEST_ONLY
 
@@ -132,7 +115,6 @@ def test_r_projections_test_only():
 
 
 # ---- 7/14. R-COLUMN-BIRTH-ROW / R-COLUMN-OLD-BUILD -----------------------------------------------
-@UNBUILT
 def test_r_column_birth_fields():
     from snn_data_lake.growth.grower import COLUMN_BIRTH_FIELDS
 
@@ -140,7 +122,6 @@ def test_r_column_birth_fields():
 
 
 # ---- 8. R-SHAM-COLUMN ----------------------------------------------------------------------------
-@UNBUILT
 def test_r_sham_column_same_law():
     from snn_data_lake.growth.growth_loop import sham_column
 

@@ -7025,8 +7025,28 @@ class Brain:
                 f"shared admit: held_out moved on {moved} (drive only: {drive_only}; same key "
                 "exact, no tolerance)"
             )
+        self._g9_scope_tripwire(staged[0])
         trial = {"judged": solved, "items": items, "lost": 0, "held_out": "unchanged"}
         return staged, trial
+
+    def _g9_scope_tripwire(self, registry):
+        """Unit-source part 2, a2 (11.1.2, R-SCOPE-TRIPWIRE): on a (staged) registry, no reader outside
+        a scoped unit's scope may take a non-zero feed from it. The non-owner silence and held reads
+        above stay as the behavioural tripwires; this is the structural one. a1-era units (no scope)
+        are not checked. Refuses by name."""
+        from snn_data_lake.readout.posed_problem import PosedRefused, scoped_feed
+
+        for pid, actor in sorted(registry.items()):
+            pop = actor.population
+            if not pop.scopes:
+                continue
+            scopes = pop.unit_scopes()
+            rows = scoped_feed(actor.feed, scopes, pid)
+            for j, scope in enumerate(scopes):
+                if scope is not None and pid not in scope and any(r[j] for r in rows):
+                    raise PosedRefused(
+                        f"G9_SCOPE_LEAK: {pid} reads unit {pop.units[j].unit_id} outside {scope}"
+                    )
 
     def _g9_apply_source(self, value, *, ticket=None):
         """Append is BEFORE constructor/pool/reader/producer/return/authority mutation."""

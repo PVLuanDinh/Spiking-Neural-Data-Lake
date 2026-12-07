@@ -1072,6 +1072,9 @@ DRY_KIND = "taught_source_exhausted"  # the run ended because the source had no 
 #: threshold after birth, and grown_code already refuses a restored unit whose threshold differs from its
 #: birth row; an adapting grown threshold would be its own dated design with journaled changes.
 TAUGHT_BIRTH_FIELDS = ("unit_id", "w_in", "threshold", "window", "sign")
+#: unit-source part 2 (11.4): a2 birth-row fields, written only on a2 births (a build without them
+#: refuses a lake holding them); never changed after birth
+COLUMN_BIRTH_FIELDS = ("feed_column", "feed_rule", "scope")
 
 
 @dataclasses.dataclass(frozen=True)

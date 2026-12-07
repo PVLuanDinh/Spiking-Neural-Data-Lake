@@ -1561,6 +1561,55 @@ def _composite_lines(x, tau, window, role, exact):
     return out
 
 
+# ---- unit-source part 2: a2 OWNER-SCOPED output path (DESIGN g3-unit-output-path r1 sec 11) -------
+#: the grant row kind: reserved; every grant is refused until S2 builds the op (11.1.3)
+GRANT_KIND = "unit_scope_grant"
+
+
+def scope_of(birth_row):
+    """A unit's scope from its birth row: the tuple of reader ids its column feeds, or None for an
+    a1-era row (no scope field: the unit drives every read, as before a2)."""
+    scope = birth_row.get("scope")
+    return None if scope is None else tuple(scope)
+
+
+def replay_scopes(births, grants):
+    """11.1.1: every unit's scope rebuilt from birth rows plus grant rows in journal order. No grant
+    can exist before S2 builds the op, so any grant row is refused; nothing else can widen a scope."""
+    for g in grants:
+        refuse_grant(g, solved=False)
+    return {b["unit_id"]: scope_of(b) for b in births}
+
+
+def refuse_grant(grant, *, solved):
+    """11.1.3 / R-GRANT-RESERVED: a grant to a solved reader is refused by name; every other grant is
+    refused until S2 builds the judged, one-way grant op."""
+    if solved:
+        raise PosedRefused(f"SOLVED_SCOPE_FROZEN: {grant!r} names a solved reader")
+    raise PosedRefused(f"{GRANT_KIND} refused: the grant op is S2's and not built ({grant!r})")
+
+
+def scoped_feed(feed, scopes, actor):
+    """A2: the feed `actor` reads. Column j (unit j) is zeroed when its scope excludes the actor;
+    a None scope (a1-era unit) keeps its column."""
+    keep = [s is None or actor in s for s in scopes]
+    return [[v if k else 0.0 for v, k in zip(row, keep, strict=True)] for row in feed]
+
+
+def scoped_afferents(afferents, scopes, *, sources):
+    """A2 + PR 45 cascade: an afferent from unit u counts only inside scope(u). Unit d keeps the
+    afferent from source u only when u is unscoped, or d's scope lies inside u's."""
+    out = {}
+    for d, entries in afferents.items():
+        kept = []
+        for entry, u in zip(entries, sources.get(d, ()), strict=True):
+            su, sd = scopes.get(u), scopes.get(d)
+            if su is None or (sd is not None and set(sd) <= set(su)):
+                kept.append(entry)
+        out[d] = tuple(kept)
+    return out
+
+
 class GrownPopulation:
     """The multi-problem port's population (design PR 30 b86631ef, build steps 1 and 2a): the grown
     units, the pool-by-unit feed and the LEARNED half of the return port (`learned`, a
@@ -1583,6 +1632,13 @@ class GrownPopulation:
         self.retired_over = {}
         #: grown output band (DESIGN 2.3): ONE value per population, set once before it holds units
         self._out_band = False
+        #: a2 (unit-source part 2): {unit_id: (reader ids)} from birth rows; a unit not named here
+        #: is a1-era and drives every read. Empty = the build before a2, byte-identical carrier
+        self.scopes = {}
+
+    def unit_scopes(self):
+        """Per unit in `units` order: its scope tuple or None (a1)."""
+        return tuple(self.scopes.get(u.unit_id) for u in self.units)
 
     @property
     def out_band(self):
@@ -1621,6 +1677,8 @@ class GrownPopulation:
         }
         if self.out_band:  # DESIGN 2.3: bound ON = schema v2, refused by older builds (fail-closed)
             saved.update(schema="g9.posed.population.v2", out_band=True)
+        if self.scopes:  # a2: an older build refuses the unknown field (fail-closed, 11.4)
+            saved["scopes"] = {str(k): list(v) for k, v in sorted(self.scopes.items())}
         return saved
 
     @classmethod
@@ -1637,6 +1695,10 @@ class GrownPopulation:
             "mid_episode_binds",
             "retired_over",
         }
+        scopes = saved.get("scopes") if type(saved) is dict else None
+        if scopes is not None:
+            _need(type(scopes) is dict and scopes, "a2 scopes: a non-empty dict")
+            saved = {k: v for k, v in saved.items() if k != "scopes"}
         _need(
             type(saved) is dict
             and (
@@ -1666,6 +1728,7 @@ class GrownPopulation:
             out.freeze(pid, ids)
         out.mid_episode_binds = copy.deepcopy(saved["mid_episode_binds"])
         out.retired_over = copy.deepcopy(saved["retired_over"])
+        out.scopes = {int(k): tuple(v) for k, v in (scopes or {}).items()}
         return out
 
     def restore_in_place(self, saved):
@@ -1673,7 +1736,7 @@ class GrownPopulation:
         (every actor's view holds it)."""
         other = type(self).from_state(saved)
         _need(other.out_band == self.out_band, "out_band is fixed per population")
-        self.units, self.feed = other.units, other.feed
+        self.units, self.feed, self.scopes = other.units, other.feed, other.scopes
         if self.learned is not None and other.learned is not None:
             self.learned.factory.clear()
             self.learned.factory.update(other.learned.factory)
@@ -1724,6 +1787,7 @@ def _with_units(population, own, new_ids):
     _need(len(out.feed) == len(own.feed), "one pool width per population")
     out.units = tuple(out.units) + tuple(own.units[cols[i]] for i in new_ids)
     out.feed = [a + [b[cols[i]] for i in new_ids] for a, b in zip(out.feed, own.feed, strict=True)]
+    out.scopes.update({i: own.scopes[i] for i in new_ids if i in own.scopes})  # a2
     sl, ol, new = out.learned, own.learned, set(new_ids)
     _need(
         set(ol.factory["sources"]) <= set(sl.factory["sources"]),
@@ -1869,6 +1933,10 @@ class PosedActor:
                 u.unit_id: {**row, "origin": "constructed"}
                 for u, row in zip(self.units, unit_rows(self.units), strict=True)
             }
+        # a2: a birth row's scope (birth + grants rebuild it; no grant exists before S2)
+        self.population.scopes = {
+            k: scope_of(r) for k, r in sorted(born.items()) if scope_of(r) is not None
+        }
         feed = np.asarray(factory["w_feed"])
         _need(
             feed.dtype.kind in "fiu"
@@ -2081,6 +2149,7 @@ class PosedActor:
             _need(len(shared.feed) == len(own_feed), "one pool width per population")
             shared.units = tuple(shared.units) + tuple(own_units)
             shared.feed = [a + b for a, b in zip(shared.feed, own_feed, strict=True)]
+            shared.scopes.update(self.population.scopes)  # a2: scopes ride the append
             for key in ("targets", "birth_rows", "attachments"):
                 sl.factory[key].extend(copy.deepcopy(ol.factory[key]))
             sl.rows.extend(ol.rows)
@@ -2243,7 +2312,10 @@ class PosedActor:
                 )
             )
             phi = segment_psp(self.units, ranks, tau, self.factory["t_post_g"], afferents=afferents)
-            feed = [sum(w * p for w, p in zip(row, phi, strict=True)) for row in self.feed]
+            rows = self.feed
+            if self.population.scopes:  # a2: a column feeds only the readers in its unit's scope
+                rows = scoped_feed(rows, self.population.unit_scopes(), self.factory["problem_id"])
+            feed = [sum(w * p for w, p in zip(row, phi, strict=True)) for row in rows]
             # a line joined after this actor's feed was drawn takes no drive from it: the zero
             # row join_fed_unit gives every other feed (growable.grow_rows)
             feed += [0.0] * (pool.n - len(feed))

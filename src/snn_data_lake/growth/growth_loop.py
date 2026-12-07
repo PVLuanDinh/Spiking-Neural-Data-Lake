@@ -718,6 +718,47 @@ def source_arm_spec(arm, *, n_support, negatives, seed):
     }
 
 
+# ---- unit-source part 2: THE src column producer (DESIGN g3-unit-output-path r1 sec 4 + 11) ------
+COLUMN_RULE, COLUMN_L, COLUMN_F0 = "witness_lines_v1", 8, 0.5
+COLUMN_LABEL = "column by witness sensitivity (heuristic); L=8, f0=0.5 chosen, not derived"
+#: 11.7: bind_engine's caller-supplied non-zero projections are test-only; the column rule is the
+#: one src producer of a grown unit's feed column
+PROJECTIONS_TEST_ONLY = True
+
+
+def column_from_sensitivity(d, *, n, L=COLUMN_L, f0=COLUMN_F0):
+    """4.1: column = f0 * sign(d_l) on the L keyed pool lines of largest |d_l| (ties: lower line),
+    0 elsewhere. `d` maps pool line -> sensitivity; a label key is the BYPASS arm and refused."""
+    if any(type(k) is not int for k in d):
+        raise ValueError("BYPASS refused: a feed column names pool lines, never label neurons")
+    ranked = sorted((k for k in d if d[k] != 0.0), key=lambda k: (-abs(d[k]), k))[:L]
+    col = [0.0] * n
+    for k in ranked:
+        col[k] = f0 if d[k] > 0 else -f0
+    return col
+
+
+def sham_column(key, keyed, *, n, L=COLUMN_L, f0=COLUMN_F0):
+    """4.3: SHAM's column: L lines drawn from the keyed lines by crc32("sham-lines:" + stream key),
+    random signs from the same stream, the same f0 (same law and count as the witness column)."""
+    rng = random.Random(zlib.crc32(("sham-lines:" + key).encode()))
+    lines = rng.sample(sorted(keyed), min(L, len(keyed)))
+    col = [0.0] * n
+    for k in lines:
+        col[k] = f0 * rng.choice((-1.0, 1.0))
+    return col
+
+
+def y_source(kind):
+    """11.3: the column's y comes from the verdict that licensed the draw: band multipliers for
+    CAPACITY_IN_BAND / CAPACITY_AT_RESOLUTION, cone multipliers only for CAPACITY_IN_CONE."""
+    if kind in ("CAPACITY_IN_BAND", "CAPACITY_AT_RESOLUTION"):
+        return "band"
+    if kind == "CAPACITY_IN_CONE":
+        return "cone"
+    raise ValueError(f"y_source: {kind!r} licenses no draw")
+
+
 def label_probabilities(drives):
     """p = softmax(drives / T) at the registered T = 1 drive unit (D4), via the shared helper."""
     from snn_data_lake.infra._mathutils import softmax
@@ -1375,6 +1416,15 @@ class CanonicalGrowthAdapter:
                 and len(entry["feed"]) == 256
                 and type(entry["return"]) is list,
                 "G9_POOL256_WIDTH: explicit projection column required",
+            )
+            # unit-source part 2 (11.7): a caller-supplied NON-ZERO feed column is test-only; the
+            # witness column rule is the one src producer (live grown units keep zero columns until
+            # Luan's first-restart ask)
+            _need(
+                not PROJECTIONS_TEST_ONLY
+                or not any(entry["feed"])
+                or "PYTEST_CURRENT_TEST" in os.environ,
+                "PROJECTIONS_TEST_ONLY: a non-zero caller feed column outside tests",
             )
             _need(
                 all(
