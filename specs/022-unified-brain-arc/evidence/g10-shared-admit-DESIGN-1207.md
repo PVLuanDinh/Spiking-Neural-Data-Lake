@@ -250,3 +250,7 @@ re-pointed match above.
 - LINE FOR LUAN'S LIVE-USE ASK (A 09:30Z): in port mode, ONE refused actor of any kind (a damaged carrier,
   a code-change refusal, a degraded port) blocks EVERY new bind and every shared admit until it is
   resolved. Re-solve, the only resolution short of a lake restore, is not built.
+- LUAN'S YES, named (A+B 09:58Z): (i) enabling the reach filter on the live brain; (ii) the first live
+  write of the new IMMORTAL posed row kind `reach_retention_loss` (it can only be written by a canary
+  FAULT of an enabled filter, so (ii) is reached only after (i)); (iii) any boot of the live lake on a
+  build OLDER than this mark once one exists: that boot refuses the lake by design.

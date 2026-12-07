@@ -6375,6 +6375,7 @@ class Brain:
         """Uses the SAME effect body, only after hydrate validates its full same-pass receipt."""
         from snn_data_lake.readout.posed_problem import (
             BRACKET_MARKS,
+            REACH_LOSS_OP,
             PosedActor,
             _need,
             actor_context,
@@ -6389,6 +6390,9 @@ class Brain:
             posed_source(value) == event["source"] and value["problem_id"] == event["target"],
             "noncanonical persisted posed source",
         )
+        if value["op"] == REACH_LOSS_OP:  # no effect; named at every boot (A+B 09:53Z)
+            self._g9_reach_marks.append(value)
+            return
         if value["op"] in BRACKET_MARKS:  # fork r1: marks carry no effect; a close is recorded
             if value["op"] == "trial_commit_close":
                 self._g9_closed_commits.setdefault(value["problem_id"], []).append(value["commit"])
@@ -7086,7 +7090,10 @@ class Brain:
         # reach filter r1: skip only actors the admitted units provably cannot reach (fail closed)
         reach = self.__dict__.get("_g9_reach")
         skipped, canary = [], False
-        if reach is not None and reach["off"] is None:
+        # live admits only: an open trial or bracket reads every solved actor (no mark could be
+        # written there)
+        quiet = getattr(self, "_g9_trial", None) is None and self._g9_bracket is None
+        if reach is not None and reach["off"] is None and quiet:
             try:
                 skipped = list(self._g9_reach_skips(actors, value, solved))
             except Exception:  # fail closed (R-D): every solved actor is read
@@ -7232,12 +7239,9 @@ class Brain:
         }
 
     def _g9_reach_loss_rows(self):
-        """The durable reach_retention_loss rows on this lake (A 09:53Z: a P4b breach already
-        happened; named at every boot)."""
-        store = getattr(self, "_g9_store", None)
-        if store is None:
-            return []
-        return [r for r in store.events() if r.get("kind") == "reach_retention_loss"]
+        """The durable reach_retention_loss marks on this lake (A 09:53Z: a P4b breach already
+        happened; named at every boot): every mark the boot replayed plus this session's."""
+        return list(getattr(self, "_g9_reach_marks", ()))
 
     def _g9_reach_texts(self, actors, pid, _seen=()):
         """`reach(A)` (r1 sec 3): every text A's step-3 reads present to units. A plain actor: its first
@@ -7286,7 +7290,11 @@ class Brain:
         refused (nothing appended; the ticket is not consumed)."""
         import sys
 
-        from snn_data_lake.readout.posed_problem import PosedRefused, compare_held_out
+        from snn_data_lake.readout.posed_problem import (
+            REACH_LOSS_OP,
+            PosedRefused,
+            compare_held_out,
+        )
 
         reach["off"] = f"REACH_FILTER_UNSOUND: {', '.join(unsound)}"
         reach["unsound"] += 1
@@ -7310,15 +7318,15 @@ class Brain:
                 print(f"retention loss found: {p} items {lost or 'drives'}", file=sys.stderr)
                 # A 09:53Z MEDIUM: the loss came from admits already committed: a durable row
                 reach["retention_loss"] += 1
-                self._g9_store.append_event(
-                    {
-                        "kind": "reach_retention_loss",
-                        "problem_id": p,
-                        "items": lost or "drives",
-                        "admits_since_last_full_read": copy.deepcopy(reach["since"].get(p, [])),
-                        "fault": reach["off"],
-                    }
-                )
+                mark = {
+                    "op": REACH_LOSS_OP,
+                    "problem_id": p,
+                    "items": lost or "drives",
+                    "admits_since_last_full_read": copy.deepcopy(reach["since"].get(p, [])),
+                    "fault": reach["off"],
+                }
+                self._g9_mark_append(mark)  # the common writer: durable when it returns
+                self._g9_reach_marks.append(mark)
         raise PosedRefused(reach["off"])
 
     def _g9_apply_source(self, value, *, ticket=None):
@@ -7362,6 +7370,7 @@ class Brain:
             op not in posed_problem.BRACKET_MARKS,
             "a bracket mark is written by the trial commit only",
         )
+        _need(op != posed_problem.REACH_LOSS_OP, "a reach loss mark is written by its FAULT only")
         _need(("bracket" in value) == (mode == "bracket"), "a bracket tag is the door's own")
         if mode != "live":  # fork r1 change 5: the bracket/trial op rule lives in the DOOR
             _need(
@@ -8240,6 +8249,7 @@ class Brain:
         # bracket is open only its own appends pass the common writer (ruling 5D)
         self._g9_trial = None
         self._g9_bracket = None
+        self._g9_reach_marks = []  # reach_retention_loss marks on this lake (boot + this session)
         self._g9_bracket_own = False
         self._g9_bracket_ids = []
         self._g9_bracket_skip = set()
@@ -8313,6 +8323,7 @@ class Brain:
 
                 # fork r1 change 4: membership by TAG, decided over the whole list first
                 self._g9_bracket_skip, open_brackets, _ = bracket_scan(events)
+                self._g9_reach_marks = []  # refilled by the replay below, every mark in the lake
                 report = staged.hydrate(
                     events,
                     receipt=receipt,

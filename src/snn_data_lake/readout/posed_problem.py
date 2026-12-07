@@ -162,6 +162,10 @@ POOL_RETIRED = (
 TRIAL_OPS = ("teach", "read", "admit")
 #: the three bracket marks; written only by the door's trial commit and the boot's abandon
 BRACKET_MARKS = ("trial_commit_open", "trial_commit_close", "trial_commit_abandoned")
+#: reach filter (A+B 09:53Z/09:58Z): the durable record of a retention loss found under skipped
+#: admits. A posed journal mark with an exact field set, so an older build REFUSES it at boot
+#: ("unknown typed posed operation"), never skips it. Written only by the filter's FAULT.
+REACH_LOSS_OP = "reach_retention_loss"
 #: the close carries the grower's `taught_commit` row body field for field (R-CLOSE-BODY)
 COMMIT_FIELDS = frozenset(
     {"problem_id", "unit_ids", "epochs", "solved", "report", "held_gained", "held_gained_then_lost"}
@@ -762,6 +766,27 @@ def posed_source(value):
         # fork r1: a tagged trial op is the untagged op plus its bracket id, nothing else
         need(type(value["bracket"]) is str and value["bracket"], "bracket tag")
         posed_source({k: v for k, v in value.items() if k != "bracket"})
+        return json.dumps(value, sort_keys=True, separators=(",", ":"), allow_nan=False)
+    if type(value) is dict and value.get("op") == REACH_LOSS_OP:
+        items = value.get("items")
+        admits = value.get("admits_since_last_full_read")
+        need(
+            set(value) == {"op", "problem_id", "items", "admits_since_last_full_read", "fault"}
+            and type(value["problem_id"]) is str
+            and value["problem_id"]
+            and (items == "drives" or type(items) is list and all(_count(i) for i in items))
+            and type(admits) is list
+            and all(
+                type(a) is dict
+                and set(a) == {"problem_id", "units"}
+                and type(a["problem_id"]) is str
+                and type(a["units"]) is list
+                and all(_count(u) for u in a["units"])
+                for a in admits
+            )
+            and type(value["fault"]) is str,
+            "reach_retention_loss fields",
+        )
         return json.dumps(value, sort_keys=True, separators=(",", ":"), allow_nan=False)
     if type(value) is dict and value.get("op") in BRACKET_MARKS:
         need(type(value.get("problem_id")) is str and value["problem_id"], "problem identity")

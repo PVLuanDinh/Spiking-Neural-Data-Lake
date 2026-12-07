@@ -336,7 +336,10 @@ def test_canary_mismatch_refuses_faults_turns_off_keeps_k_and_reads_retention(mo
         value, ticket = _value_and_ticket(brain, "ii.twin", _unit(12))
         with pytest.raises(PosedRefused, match="REACH_FILTER_UNSOUND: ii.xor"):
             brain._g9_apply_source(value, ticket=ticket)
-        assert not ticket.consumed and len(_sources()) == n
+        # no admit row; the only row written is the durable loss mark (A+B 09:53Z/09:58Z)
+        assert not ticket.consumed and [s["op"] for s in _sources()[n:]] == [
+            posed_problem.REACH_LOSS_OP
+        ]
         assert reach["off"].startswith("REACH_FILTER_UNSOUND") and brain_mod.REACH_FILTER_K == k
         c = brain._g9_shared_admit_counts
         assert c["reach_unsound_session_only"] == 1 and c["reach_canary_session_only"] == 1
@@ -452,3 +455,73 @@ def test_a_retention_loss_under_skipped_admits_writes_a_durable_row_named_at_the
             assert again.reach_filter_report() == {"on": False, "retention_loss_rows": 1}
         finally:
             again.close()
+
+
+# ---- A+B 09:58Z: durability at the fault, and the one-way door ---------------------------------
+
+
+def _loss_fault(brain, monkeypatch, after):
+    """Enable, one skipped admit (unit 12), then a PLANTED drift on ii.xor and the canary admit
+    (unit 13), which FAULTs and writes the loss mark. `after(brain)` runs at once after the fault,
+    with the plants still on and nothing closed or flushed."""
+    _on(brain)
+    with monkeypatch.context() as m:
+        _live_true(m)
+        value, ticket = _value_and_ticket(brain, "ii.twin", _unit(12))
+        brain._g9_apply_source(value, ticket=ticket)
+        real = posed_problem.PosedActor.held_output
+
+        def drifted(self, episodes, parts_list=None):
+            items = real(self, episodes, parts_list)
+            ids = [u.unit_id for u in self.units]
+            if self.factory["problem_id"] != "ii.xor" or 12 not in ids:
+                return items
+            ans, drives = items[0]
+            moved = (float.fromhex(drives[0]) + 1e-9).hex()
+            return [[ans, [moved, *drives[1:]]], *items[1:]]
+
+        m.setattr(posed_problem.PosedActor, "held_output", drifted)
+        brain._g9_reach["skipping"] = brain_mod.REACH_FILTER_K - 1
+        value, ticket = _value_and_ticket(brain, "ii.twin", _unit(13))
+        with pytest.raises(PosedRefused, match="REACH_FILTER_UNSOUND"):
+            brain._g9_apply_source(value, ticket=ticket)
+        return after(brain)
+
+
+def test_the_loss_mark_is_durable_at_the_fault_kill_style(monkeypatch, tmp_path):
+    """09:58Z (1): the home's bytes are copied the instant the fault returns, as a crash would leave
+    them (no close, no flush, no context exit); a brain booted on that copy names the mark."""
+    import shutil
+
+    from snn_data_lake.engine.brain import make_brain
+
+    with _port_brain() as (brain, private):
+        _two(brain)
+        crash = tmp_path / "crash_home"
+        _loss_fault(brain, monkeypatch, lambda b: shutil.copytree(private, crash))
+    with monkeypatch.context() as m:
+        m.setenv("NORD_HOME", str(crash))
+        booted = make_brain(seed=0, persist=True, multi_problem_port=True)
+        try:
+            rows = booted._g9_reach_loss_rows()
+            assert [r["problem_id"] for r in rows] == ["ii.xor"]
+            assert rows[0]["admits_since_last_full_read"][0]["units"] == [12]
+            assert booted.reach_filter_report()["retention_loss_rows"] == 1
+        finally:
+            booted.close()
+
+
+def test_an_older_build_refuses_the_loss_mark_never_skips_it(monkeypatch):
+    """09:58Z (2): the mark is a posed journal row; replay checks every posed row through
+    posed_source (`_g9_replay_event`: "noncanonical persisted posed source"), and the build before
+    the mark (d45d9cc3) refuses its op, so an older boot refuses the lake rather than hide it."""
+    with _port_brain() as (brain, _):
+        _two(brain)
+        _loss_fault(brain, monkeypatch, lambda b: None)
+        mark = [s for s in _sources() if s["op"] == posed_problem.REACH_LOSS_OP]
+        assert len(mark) == 1 and posed_problem.posed_source(mark[0])
+        prior = _old_at("d45d9cc3")
+        with pytest.raises(prior.PosedRefused, match="unknown typed posed operation"):
+            prior.posed_source(mark[0])
+        with pytest.raises(PosedRefused, match="written by its FAULT only"):
+            brain._g9_apply_source(mark[0])

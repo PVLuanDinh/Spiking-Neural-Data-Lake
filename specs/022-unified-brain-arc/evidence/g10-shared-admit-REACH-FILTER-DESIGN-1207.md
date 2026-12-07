@@ -256,3 +256,24 @@ reds. It belongs with the envelope tree, before the first run past 10^3 solved a
 - (4) B: the h5py failure is on BATTERY-OWED-PR23.md with its cause.
 - The first enabling run states that it enables the filter and reports `reach_filter_report()` (canary
   count included). Enabling it live is Luan's call.
+
+### 11.1 A+B 09:58Z: d45d9cc3 confirmed; three lines closed
+- (2) One-way door. A goal-store row of a new kind is passed through by design
+  (`learning_progress` "unknown-kind PASS-THROUGH"), so an older build would have skipped it and hidden
+  the breach. The record therefore moved from the goal store to a POSED JOURNAL MARK,
+  `posed_problem.REACH_LOSS_OP = "reach_retention_loss"`, with an exact field set. Replay checks every
+  posed row through `posed_source` (`_g9_replay_event`: "noncanonical persisted posed source"), and the
+  build before the mark (d45d9cc3) refuses the op ("unknown typed posed operation"): git-show red. An
+  older boot refuses the lake, never skips the mark. The door refuses the op from any other writer
+  (red). Replay collects every mark in the lake into `_g9_reach_marks`, before or after the checkpoint,
+  and every boot names each one.
+- (1) Durability. The mark goes through the door's common writer (`_g9_mark_append` ->
+  `_append_learner_event`, the write-ahead journal) before the admit is refused. Kill-style red: the
+  home's bytes are copied the instant the fault returns (no close, no flush, plants still on), and a
+  brain booted on that copy names the mark. The earlier no-flush restart red went through a clean
+  `close()`, so on its own it did not prove durability at the fault; the kill-style red does.
+- The filter runs on LIVE admits only: with a trial or bracket open, every solved actor is read (an
+  untagged mark inside an open bracket would be refused by `bracket_scan`).
+- The reds were written with this change (same commit), not before it. The one-way door red fails on
+  d45d9cc3's code; the kill-style red would also pass with the earlier goal-store row (that append was
+  write-ahead as well).
