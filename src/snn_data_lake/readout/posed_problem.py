@@ -799,7 +799,7 @@ def posed_source(value):
             and set(f)
             - {"engine_binding", "out_band", "composite", "trace", "credit", "composite_port"}
             - {"answer", "m_out", "out_rule", "out_w_max", "reader_teach", "m_r", "teach_cap"}
-            - {"reader_band"}
+            - {"reader_band", "teach_key"}
             == {
                 "problem_id",
                 "labels",
@@ -872,6 +872,13 @@ def posed_source(value):
             or (f["reader_teach"] in (READER_TEACH, READER_TEACH_MARGIN) and "composite" in f),
             "reader_teach: label_margin_v1 on any factory; label_1a or label_1a_margin on a "
             "composite factory only",
+        )
+        # POSED COLD TEACH row r1 (A+B 19:35Z): teach as certified, opt-in at bind, one value, gated
+        # readers only (sec 10.5: the reward-path arms keep warm teaching)
+        need(f.get("teach_key", TEACH_KEY_COLD) == TEACH_KEY_COLD, "teach_key: cold_v1 only")
+        need(
+            "teach_key" not in f or f.get("reader_teach") in READER_TEACH_GATED,
+            "TEACH_KEY_GATED: teach_key cold_v1 needs a gated reader_teach (label_1a family)",
         )
         # POSED-READER RULE row (A+B 09:07Z): label_margin_v1 carries m_r; its value is checked
         # equal to the reader's D1 where the reader exists (PosedActor construction)
@@ -1008,7 +1015,13 @@ def posed_source(value):
             or op == "read"
             and base == pose | {"read_v"}
             and type(value["read_v"]) is int
-            and value["read_v"] == 2,
+            and value["read_v"] == 2
+            # POSED COLD TEACH (r1): `teach_v: 2` = a teach on the cold held-read key; a teach
+            # without it is the warm teach and replays as journaled (one-way door)
+            or op == "teach"
+            and base == pose | {"teach_v"}
+            and type(value["teach_v"]) is int
+            and value["teach_v"] == COLD_TEACH_V,
             "pose fields",
         )
         need(
@@ -1303,6 +1316,10 @@ READER_TEACH_RULE = "label_margin_v1"
 READER_BAND_FORM = "ratchet_v1"
 #: the label_1a-family markers (one gate, `_reader_label_1a`); the reward path never runs under them
 READER_TEACH_GATED = (READER_TEACH, READER_TEACH_MARGIN, READER_TEACH_RULE)
+#: POSED COLD TEACH row (DESIGN posed-cold-teach-DESIGN-1207.md r1, A+B 19:35Z): the bind marker
+#: (a teach deposits on its item's cold held-read features) and the teach row's version field
+TEACH_KEY_COLD = "cold_v1"
+COLD_TEACH_V = 2
 #: teach_cap's registered source (A+B 2026-12-07 11:05Z item 3 owed line 1; per-problem 11:14Z): 400
 #: teach EPOCHS, the L1 cap of amendment A1 (c1040d31, stated before data). The door counts teach
 #: EVENTS (one learn_part_d_episode = one item), so a bind's cap is teach_cap_for(problem, seed)
@@ -1780,6 +1797,10 @@ def _population_field(name):
 class PosedActor:
     """Real pool, Part D reader, actual grown segment/feed and plastic return state."""
 
+    #: POSED COLD TEACH r1: which pass of a `teach_v: 2` event is running ("cold", "warm"), else None.
+    #: Set only by `_cold_pass_only` / `_warm_pass_only` for the duration of one `_effect`.
+    _teach_pass = None
+
     # the actor's units and feed live in its GrownPopulation (port build step 1); its return
     # port is its own EPISODE view whose learned half is `population.learned` (step 2a)
     units = _population_field("units")
@@ -1978,6 +1999,36 @@ class PosedActor:
         _need(
             len(post_reset) <= 1, "GATE10_REFUSED: the fork's post-reset state differs per episode"
         )
+        # cold teach r1 Q4 (A+B 19:35Z): the HELD READ defines the key. Each key is checked against
+        # the code `read_held` encodes for the same episode; any difference fails closed by name and
+        # is never re-keyed. Nothing on the actor changes (read_held rolls back; its afferent record
+        # is put back as it was).
+        had = "last_held_afferents" in self.__dict__
+        kept = self.__dict__.get("last_held_afferents")
+        prior = learner.__dict__.get("_g9_key_capture")
+        held = []
+        try:
+            for episode in episodes:
+                rows = []
+                learner.__dict__["_g9_key_capture"] = rows
+                self.read_held([[t[0], t[1], None] for t in episode])
+                held.append(rows[-1]["code"] if rows else None)
+        finally:
+            learner = self.reader.learner
+            if prior is None:
+                learner.__dict__.pop("_g9_key_capture", None)
+            else:
+                learner.__dict__["_g9_key_capture"] = prior
+            if had:
+                self.last_held_afferents = kept
+            else:
+                self.__dict__.pop("last_held_afferents", None)
+        bad = [k for k, (x, y) in enumerate(zip(keys, held, strict=True)) if tuple(x) != y]
+        _need(
+            not bad,
+            f"GATE10_REFUSED: KEY_MISMATCH on episodes {bad}: posed_keys differs from the held "
+            "read's code (the held read defines the key; recorded as a finding, never re-keyed)",
+        )
 
         def digest(value):
             return hashlib.sha256(
@@ -2150,7 +2201,7 @@ class PosedActor:
             },
             "no owner/common-writer admitted-effect binding",
         )
-        return self._effect(value, event_id=event_id)
+        return self.effect(value, event_id=event_id)
 
     def validate_effect(self, value):
         # distinct-from: gates/selfcheck_cache.py -- that reads source-file inputs; this is the
@@ -2178,6 +2229,11 @@ class PosedActor:
         _need(
             value["op"] == "read" or self.reader.solved is None,
             "G9_SOLVED_FROZEN: a solved problem's learner takes no teach",
+        )
+        _need(  # POSED COLD TEACH r1: a marked actor takes only cold teaches, an unmarked one none
+            value["op"] == "read"
+            or ("teach_v" in value) == (self.factory.get("teach_key") == TEACH_KEY_COLD),
+            "TEACH_V: teach_v 2 exactly on a teach_key cold_v1 actor",
         )
         _need(
             value["op"] == "read" or not self.stale_trace_learner(),
@@ -2259,6 +2315,8 @@ class PosedActor:
 
         if self.factory.get("credit") != COMPOSITE_CREDIT or value["op"] != "teach":
             return None
+        if self._teach_pass == "warm":  # cold teach r1: the keyed rows learned in the cold pass
+            return None
         y = self.factory["labels"].index(value["turns"][-1][2])
         units = {}
         for (
@@ -2287,6 +2345,8 @@ class PosedActor:
         reward path, no other reader touched. Reader margin row r1 (`label_1a_margin`): a right answer
         counts as right only if the target's drive leads every other label's by m_r (out term
         excluded); a thin right answer then gets the same label step (+1 on the target only)."""
+        if self._teach_pass == "warm":  # cold teach r1: the reader learned in the cold pass
+            return
         learner = self.reader.learner
         tgt, pred = learner.responses.index(label), learner.responses.index(answer)
         counted = pred
@@ -2312,6 +2372,8 @@ class PosedActor:
         label-feedback d (+1 on it; -1 on the answer when wrong), each through S1's arm, by the one
         deposit body (`grown_out_deposit`) on this event's ranks and afferents, Q's reader neuron's
         own rule constants, the canonical band. The reader neurons are not touched."""
+        if self._teach_pass == "warm":  # cold teach r1: the out term learned in the cold pass
+            return
         f, labels = self.factory, self.factory["labels"]
         tgt, pred = labels.index(label), labels.index(answer)
         stats = {labels.index(k): list(v) for k, v in self.out_stats.items()}
@@ -2337,6 +2399,47 @@ class PosedActor:
         new = {u.unit_id: u for u in units}
         self.units = tuple(new.get(u.unit_id, u) if u.unit_id in mine else u for u in self.units)
         self.out_stats = {labels[li]: [float(v[0]), v[1]] for li, v in sorted(stats.items())}
+
+    def effect(self, value, *, event_id):
+        """The router (cold teach r1 sec 10.2): a `teach_v: 2` teach runs its cold and warm passes;
+        every other event goes to `_effect` unchanged. The owner path and replay call this."""
+        if type(value) is dict and value.get("op") == "teach" and "teach_v" in value:
+            return self._cold_teach(value, event_id=event_id)
+        return self._effect(value, event_id=event_id)
+
+    def _cold_teach(self, value, *, event_id):
+        self._cold_pass_only(value, event_id=event_id)
+        return self._warm_pass_only(value, event_id=event_id)
+
+    def _cold_pass_only(self, value, *, event_id):
+        """Pass 1: the event on the cold held read's context (the read_v 2 block's three clears),
+        so every learned term entering the held read learns on its cold features. The episode half
+        of the port and the actor clock are restored after; the learned half is kept."""
+        episode = None if self.port is None else self.port.episode_state()
+        clock, last = self.clock, self.last_event_id
+        self._teach_pass = "cold"
+        try:
+            if self.port is not None:
+                self.port.pending.clear()
+                self.port.pre.clear()
+                self.port.post.clear()
+            self._effect(value, event_id=event_id)
+        finally:
+            del self._teach_pass
+            if episode is not None:
+                self.port.load_episode_state(episode)
+            self.clock, self.last_event_id = clock, last
+
+    def _warm_pass_only(self, value, *, event_id):
+        """Pass 2: today's warm event with the reader step, the out deposit and the keyed credit off,
+        so it only advances the episode (arrivals, traces, clock); counted once with pass 1."""
+        self._teach_pass = "warm"
+        try:
+            answer = self._effect(value, event_id=event_id)
+        finally:
+            del self._teach_pass
+        self.teaches -= 1
+        return answer
 
     def stale_trace_learner(self):
         """A port actor without the per_event marker whose return rows learn (eligibility row r1)."""
@@ -2412,8 +2515,22 @@ class PosedActor:
                 self.units, self.clock, neutered=value["return_neutered"], delivered=delivered
             )
         )
+        _need(
+            "teach_v" not in value or self._teach_pass is not None,
+            "TEACH_V: a cold teach runs only through PosedActor.effect (its two passes)",
+        )
         features, ranks, crossing = self._turn_features(pool, value["turns"], tau, afferents)
         learner = self.reader.learner
+        capture = learner.__dict__.get("_g9_key_capture")
+        if capture is not None:  # cold teach r1 key seam: read by reds, posed_keys and the re-test
+            capture.append(
+                {
+                    "pass": self._teach_pass,
+                    "code": tuple(int(r) for r in learner.encode(features)),
+                    "ranks": tuple(ranks),
+                    "afferents": copy.deepcopy(afferents),
+                }
+            )
         if self.factory.get("answer") == COMPOSITE_ANSWER:  # path r1: out on Q's posed read
             learner.__dict__["_g9_posed_out"] = (
                 self.segment_units(),  # step 3 S6: Q's own units only (the segment under the port)

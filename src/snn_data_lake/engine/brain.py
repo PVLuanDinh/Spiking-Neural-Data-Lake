@@ -6531,7 +6531,7 @@ class Brain:
         else:
             _need(pid in actors, "effect before actual posed owner binding")
             actor = actors[pid]
-            answer = actor._effect(value, event_id=event["event_id"])
+            answer = actor.effect(value, event_id=event["event_id"])
             if op in ("teach", "read"):  # alpha route: a later composite event may name it
                 self._g9_record_answer(event["event_id"], pid, answer)
         actor.last_event_id = event["event_id"]
@@ -7058,6 +7058,19 @@ class Brain:
                     and actor.reader.solved is None
                 ):
                     value = {**value, "frozen": actor.freeze_set()}
+        if (
+            mode == "live"
+            and type(value) is dict
+            and value.get("op") == "bind"
+            and type(value.get("factory")) is dict
+            and "teach_key" in value["factory"]
+        ):
+            # POSED COLD TEACH r1 (A+B 19:35Z): dormant; the first live use is Luan's
+            _need(
+                not self._g9_on_live_home(),
+                "COLD_TEACH_LIVE: teach_key cold_v1 has no live caller yet (dormant landing; the "
+                "first live use is Luan's)",
+            )
         value = self._g9_composite_fill(value, mode)
         value = self._g9_composite_solved(value)
         value = self._g9_trace_marker(value, mode)
@@ -7088,6 +7101,16 @@ class Brain:
             )
         source = posed_source(value)  # pure primitive validation, no feature extraction/RNG
         pid, op = value["problem_id"], value["op"]
+        if op == "bind" and "composite" in value["factory"]:
+            # cold teach r1: a composite and its bound parts are taught under one key definition
+            key = value["factory"].get("teach_key")
+            for part in value["factory"]["composite"]["parts"]:
+                bound = (self._g9_actors or {}).get(part)
+                _need(
+                    bound is None or bound.factory.get("teach_key") == key,
+                    f"TEACH_KEY_MISMATCH: composite {pid} teach_key {key} over part {part} with "
+                    f"{None if bound is None else bound.factory.get('teach_key')}",
+                )
         # H fold: live only, before the append; replay (`_effect` from the journal) accepts v1
         _need(
             posed_problem.live_read_ok(value), "G9_READ_V: a live judged read must carry read_v 2"
@@ -7927,6 +7950,11 @@ class Brain:
             value["part_events"] = list(part_events)
         if part_turns is not None:  # owed line (a): parts read on demand by the door
             value["part_turns"] = [[[t.text, t.role, t.label] for t in ep] for ep in part_turns]
+        from snn_data_lake.readout import posed_problem
+
+        actor = (self._g9_actors or {}).get(problem_id)
+        if actor is not None and actor.factory.get("teach_key") == posed_problem.TEACH_KEY_COLD:
+            value["teach_v"] = posed_problem.COLD_TEACH_V  # cold teach r1: the marked actor's form
         return self._g9_apply_source(value)
 
     def read_part_d_episode(

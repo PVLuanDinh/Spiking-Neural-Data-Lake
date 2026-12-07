@@ -239,6 +239,7 @@ def test_r4_dormant_without_the_marker_teach_rows_carry_no_teach_v_and_state_mat
         a.rollback(snap)
         y = a._effect(value, event_id="r4 routed")
         s2 = json.dumps(a.state_dict(), sort_keys=True, default=repr)
+        a.rollback(snap)  # off-journal events: the actor ends where its journal is
         assert x == y and s1 == s2
 
 
@@ -257,7 +258,8 @@ def test_r5_the_out_deposit_reads_the_held_reads_ranks_and_afferents():
         got, real = [], posed_problem.PosedActor._out_deposit
 
         def spy(self, answer, label, ranks, tau, afferents):
-            got.append((tuple(ranks), json.dumps(afferents, sort_keys=True)))
+            if self._teach_pass != "warm":  # the warm pass returns before depositing (r7)
+                got.append((tuple(ranks), json.dumps(afferents, sort_keys=True)))
             return real(self, answer, label, ranks, tau, afferents)
 
         posed_problem.PosedActor._out_deposit = spy
@@ -340,8 +342,11 @@ def test_r7_the_episode_half_and_clock_after_a_cold_teach_equal_the_warm_pass_al
             list(a.port.weights),
         ) == learned
         a._warm_pass_only(value, event_id="r7 cold teach")
-        assert (json.dumps(a.port.episode_state(), sort_keys=True), a.clock, a.last_event_id) == got
-        assert a.teaches == teaches
+        after = (json.dumps(a.port.episode_state(), sort_keys=True), a.clock, a.last_event_id)
+        passes_teaches = a.teaches
+        a.rollback(snap)  # off-journal events: the actor ends where its journal is
+        assert after == got
+        assert passes_teaches == teaches
 
 
 # ---- R8: doors ----

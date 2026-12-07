@@ -215,3 +215,32 @@ teaching. Their reader step runs inside the pinned `_effect_read_teach`, and the
 - Per problem: how many items' `posed_keys` (neutered=True) and `read_held` (return_neutered False) codes
   differ, and why neutered and unneutered keys differ at all. This goes in section 7, beside A's finding.
 - Teach events per bind, with one bind per run (10.4).
+
+## 11. Build record (dormant)
+
+The reds were committed first, at 88821501. The build makes all 20 cases pass (`tests/test_posed_cold_teach.py`).
+Across 33 related posed, G9, G10, gate 10 and certificate files, 444 tests pass and 1 fails. That failure,
+`test_stack_on_certificate::test_r_form_the_derived_rule_forms_are_unchanged`, also fails on the
+pre-build head (stash check).
+
+Built as section 10.2 specifies. No `_reach_path()` function was edited; the PR 59 pin is unchanged.
+- `posed_problem`: `TEACH_KEY_COLD`, `COLD_TEACH_V`; `teach_key` bind field, one value, gated readers only
+  (TEACH_KEY_GATED); `teach_v: 2` teach rows; `validate_effect` TEACH_V pairing; `PosedActor.effect`,
+  `_cold_teach`, `_cold_pass_only`, `_warm_pass_only`; `_teach_pass` flag consulted in `_reader_label_1a`,
+  `_out_deposit` and `_unit_credit`; key capture seam and the TEACH_V guard in `_pose`; `posed_keys` Q4
+  check (KEY_MISMATCH).
+- `brain`: replay calls `actor.effect`; `PosedActor.apply` calls `self.effect`; `learn_part_d_episode`
+  stamps `teach_v: 2` on a marked actor; COLD_TEACH_LIVE (first in the door); TEACH_KEY_MISMATCH at a
+  composite bind over a bound part with another key.
+- `interaction_learning._state_attrs`: `_g9_key_capture` is excluded from learner state. It is a
+  session-only seam, like `_g9_reader_clipped`.
+
+Red fixes after the intents commit, all disclosed. Each one keeps its red's assertion.
+- r4 and r7 drive off-journal events, so each now rolls the actor back at the end. The teardown guard
+  otherwise refused the save.
+- r5's spy records only non-warm calls. The warm pass returns before depositing, and r7 checks that.
+
+Mutant: with the three clears removed from `_cold_pass_only`, five cases fail: r1 for both problems, r5, r6
+and r11. r2 does NOT fail under that mutant. On this fixture, one planted arrival does not move Q's code,
+so r2's byte-equality has no teeth of its own. The composite's cold context is covered by r5
+(the out deposit's afferents equal the held read's) and r6 (the cold pass sees no pending arrival).
