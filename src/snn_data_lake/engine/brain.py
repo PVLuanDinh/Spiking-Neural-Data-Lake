@@ -7751,6 +7751,12 @@ class Brain:
                 attrs["_last_drawn"] = [r(e) for e in attrs["_last_drawn"]]
             tree[pid] = st
         tree["__population__"] = None if population is None else population.state()
+        if population is not None:
+            # A+B 10:49Z: `retired_over` is refusal bookkeeping (a refused carrier's missing units,
+            # written only when a retire REPLAYS over a refused carrier), read by the port report
+            # alone; no digest reads it (red: test_g10_shared_admit_owner_refused, the one allowed
+            # difference between apply and a refused-owner replay)
+            del tree["__population__"]["retired_over"]
         blob = json.dumps(tree, sort_keys=True, separators=(",", ":"), default=repr)
         return hashlib.sha256(blob.encode()).hexdigest()
 
