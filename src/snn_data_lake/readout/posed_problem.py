@@ -872,18 +872,20 @@ def posed_source(value):
             ),
             "m_r: a finite float > 0, only with reader_teach label_1a_margin or label_margin_v1",
         )
-        # POSED-READER RULE stop (A+B 11:01Z item 1): every label_margin_v1 bind carries a per-problem
-        # teach cap (teach events); an unsolved reader at its cap is refused at the door
+        # POSED-READER RULE stop (A+B 11:01Z item 1; per problem 11:14Z): every label_margin_v1 bind
+        # carries a teach cap in teach events, at most teach_cap_for(problem, seed); an unsolved
+        # reader at its cap is refused at the door
         need(
             ("teach_cap" in f) == (f.get("reader_teach") == READER_TEACH_RULE)
-            and (
-                "teach_cap" not in f
-                or type(f["teach_cap"]) is int
-                and 0 < f["teach_cap"] <= TEACH_CAP_CEILING
-            ),
-            f"teach_cap: a positive int at most TEACH_CAP_CEILING {TEACH_CAP_CEILING}, exactly with "
-            "reader_teach label_margin_v1",
+            and ("teach_cap" not in f or type(f["teach_cap"]) is int and f["teach_cap"] > 0),
+            "teach_cap: a positive int, exactly with reader_teach label_margin_v1",
         )
+        if "teach_cap" in f:
+            cap = teach_cap_for(f["problem_id"], f["seed"])
+            need(
+                f["teach_cap"] <= cap,
+                f"teach_cap: at most TEACH_CAP_V1 x the problem's items per epoch ({cap})",
+            )
         need(
             f.get("trace", TRACE_PER_EVENT) == TRACE_PER_EVENT,
             "trace: present only as per_event (eligibility row r1)",
@@ -1285,15 +1287,24 @@ READER_TEACH_MARGIN = "label_1a_margin"
 READER_TEACH_RULE = "label_margin_v1"
 #: the label_1a-family markers (one gate, `_reader_label_1a`); the reward path never runs under them
 READER_TEACH_GATED = (READER_TEACH, READER_TEACH_MARGIN, READER_TEACH_RULE)
-#: teach_cap's registered source (A+B 2026-12-07 11:05Z, item 3 owed line 1; units fixed 11:11Z):
-#: teach_cap counts TEACH EVENTS (one learn_part_d_episode = one item), so A1's 400 EPOCHS (c1040d31,
-#: stated before data) times the L1 twin fixture's 4 items per epoch; a live bind carries exactly this
-TEACH_CAP_L1_EPOCHS = 400
-TEACH_CAP_L1_ITEMS_PER_EPOCH = 4
-TEACH_CAP_V1 = TEACH_CAP_L1_EPOCHS * TEACH_CAP_L1_ITEMS_PER_EPOCH
-#: the ceiling every label_margin_v1 bind's teach_cap sits under (= the L1 cap, amendment A1); raised
-#: only by a dated amendment after the posed-reader band lands
-TEACH_CAP_CEILING = TEACH_CAP_V1
+#: teach_cap's registered source (A+B 2026-12-07 11:05Z item 3 owed line 1; per-problem 11:14Z): 400
+#: teach EPOCHS, the L1 cap of amendment A1 (c1040d31, stated before data). The door counts teach
+#: EVENTS (one learn_part_d_episode = one item), so a bind's cap is teach_cap_for(problem, seed)
+TEACH_CAP_V1 = 400
+
+
+def teach_cap_for(problem_id, seed):
+    """A label_margin_v1 bind's teach cap in teach events: TEACH_CAP_V1 epochs x the item count of
+    the problem's own first teach epoch from the registered texts, never from the caller. Raised
+    only by a dated amendment after the posed-reader band lands."""
+    from snn_data_lake.readout import taught_problems as tp
+
+    _need(
+        problem_id in tp.PROBLEMS, "teach_cap: a registered problem (its texts give the item count)"
+    )
+    _need(type(seed) is int, "teach_cap: an int factory seed")
+    (epoch,) = tp.PROBLEMS[problem_id].teach_epochs(seed, 1)
+    return TEACH_CAP_V1 * len(epoch)
 
 
 def reader_d1(learner):

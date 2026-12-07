@@ -19,10 +19,10 @@ from test_r2_replay_hydration import _private_brain
 
 from snn_data_lake.readout import interaction_learning, posed_problem
 from snn_data_lake.readout.posed_problem import (
-    TEACH_CAP_CEILING,
     TEACH_CAP_V1,
     PosedRefused,
     posed_source,
+    teach_cap_for,
 )
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -65,7 +65,7 @@ def _bind_marked(
     problem_id="ii.twin",
     rule=RULE,
     m_r=None,
-    teach_cap=TEACH_CAP_V1,
+    teach_cap="registered",
     **kw,
 ):
     """The fixture `_bind` with the rule marker added to its factory (no other change)."""
@@ -76,7 +76,8 @@ def _bind_marked(
         if rule is not None:
             extra["m_r"] = D1 if m_r is None else m_r
         if rule == RULE and teach_cap is not None:
-            extra["teach_cap"] = teach_cap
+            registered = teach_cap_for(f["problem_id"], f["seed"])
+            extra["teach_cap"] = registered if teach_cap == "registered" else teach_cap
         return real({**f, **extra})
 
     brain.bind_part_d_reader = marked
@@ -250,8 +251,8 @@ def test_r_any_problem_the_marker_binds_on_a_plain_and_a_composite_factory(arm):
             "arm": arm,
             "reader_teach": RULE,
             "m_r": D1,
-            "teach_cap": TEACH_CAP_V1,
         }
+        q["teach_cap"] = teach_cap_for(Q, q["seed"])
         assert posed_source({"op": "bind", "problem_id": Q, "factory": q})
 
 
@@ -320,7 +321,8 @@ def test_r_door_old_refuses_the_previous_build_refuses_marked_plain_and_composit
         assert "composite" not in f and f["reader_teach"] == RULE
         with pytest.raises(old.PosedRefused, match="factory fields|reader_teach"):
             old.posed_source({"op": "bind", "problem_id": f["problem_id"], "factory": f})
-        q = {**_q_factory(brain), "reader_teach": RULE, "m_r": D1, "teach_cap": TEACH_CAP_V1}
+        q = {**_q_factory(brain), "reader_teach": RULE, "m_r": D1}
+        q["teach_cap"] = teach_cap_for(Q, q["seed"])
         assert posed_source({"op": "bind", "problem_id": Q, "factory": q})
         with pytest.raises(old.PosedRefused, match="factory fields|reader_teach"):
             old.posed_source({"op": "bind", "problem_id": Q, "factory": q})
@@ -565,7 +567,7 @@ def test_r_teach_cap_bind_refuses_a_marked_bind_without_a_positive_int_cap(bad):
         elif bad == "without_rule":
             f["teach_cap"] = 8
         elif bad == "over_ceiling":
-            f["teach_cap"] = TEACH_CAP_CEILING + 1
+            f["teach_cap"] = teach_cap_for(f["problem_id"], f["seed"]) + 1
         with pytest.raises(PosedRefused, match="teach_cap"):
             posed_source({"op": "bind", "problem_id": f["problem_id"], "factory": f})
 
@@ -609,15 +611,22 @@ def test_r_teach_cap_an_unsolved_reader_is_refused_at_its_cap_and_the_cap_surviv
             again.close()
 
 
-def test_r_teach_cap_ceiling_is_the_registered_l1_cap():
-    """Item 3 owed line 1 (A+B 11:05Z; units 11:11Z): teach_cap counts teach EVENTS, one per item
-    episode, so the registered source is A1's 400 epochs x the L1 twin fixture's 4 items per epoch;
-    the ceiling sits on it; raised only by dated amendment after the band."""
-    from snn_data_lake.readout.taught_problems import PROBLEMS
+def test_r_teach_cap_is_400_epochs_times_the_problem_items():
+    """Per problem (A+B 11:14Z): TEACH_CAP_V1 = A1's 400 epochs; a bind's cap in teach events is
+    400 x the item count of the problem's own teach epoch (registered texts)."""
+    assert TEACH_CAP_V1 == 400
+    assert teach_cap_for("ii.twin", 0) == teach_cap_for("ii.xor", 0) == 1600
+    assert teach_cap_for("c1d", 0) == 12_800
 
-    (epoch,) = PROBLEMS["ii.twin"].teach_epochs(50182, 1)
-    assert len(epoch) == 4
-    assert TEACH_CAP_V1 == 400 * len(epoch) == 1600 and TEACH_CAP_CEILING == TEACH_CAP_V1
+
+def test_r_teach_cap_an_unregistered_problem_is_refused_at_bind():
+    with _private_brain() as (brain, _):
+        _, _, a = _bind_marked(brain)
+        f = {**a.factory, "problem_id": "no.such"}
+        with pytest.raises(PosedRefused, match="teach_cap: a registered problem"):
+            posed_source({"op": "bind", "problem_id": "no.such", "factory": f})
+        with pytest.raises(PosedRefused, match="teach_cap: a registered problem"):
+            teach_cap_for("no.such", 0)
 
 
 def test_r_teach_cap_an_l1_reader_flooring_at_epoch_314_is_not_refused():
@@ -627,7 +636,7 @@ def test_r_teach_cap_an_l1_reader_flooring_at_epoch_314_is_not_refused():
         _, _, a = _bind_marked(brain)
         a.teaches = 313 * 4  # planted counter: the door judges teaches against the cap
         _epoch(brain, a, "ii.twin")
-        assert a.teaches == 314 * 4 < TEACH_CAP_V1
+        assert a.teaches == 314 * 4 < a.factory["teach_cap"] == 1600
         assert brain.posed_port_report()["unsolved_at_teach_cap"] == {}
 
 
@@ -645,16 +654,18 @@ def test_r_teach_cap_a_reader_solved_on_its_last_allowed_teach_is_not_listed():
 
 
 def test_r_teach_cap_source_a_live_home_bind_carries_the_registered_cap(monkeypatch):
-    """Item 3 owed line 1: a live-home bind's teach_cap must equal TEACH_CAP_V1, judged before the
-    dormant refusal so it already holds for the first live bind."""
+    """Item 3 owed line 1 (per problem 11:14Z): a live-home bind's teach_cap must equal
+    teach_cap_for(problem, seed), judged before the dormant refusal so it holds for the first live
+    bind; off the live home a smaller cap is taken."""
     from snn_data_lake.engine.brain import Brain
 
     with _private_brain() as (brain, _):
         monkeypatch.setattr(Brain, "_g9_on_live_home", lambda self: True)
-        with pytest.raises(PosedRefused, match="TEACH_CAP_SOURCE"):
-            _bind_marked(brain, teach_cap=8)
+        for cap in (8, 1599):
+            with pytest.raises(PosedRefused, match="TEACH_CAP_SOURCE"):
+                _bind_marked(brain, teach_cap=cap)
         with pytest.raises(PosedRefused, match="READER_RULE_DORMANT"):
-            _bind_marked(brain, teach_cap=TEACH_CAP_V1)
+            _bind_marked(brain)
 
 
 def test_r_teach_cap_an_unmarked_reader_has_no_cap():

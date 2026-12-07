@@ -7073,9 +7073,13 @@ class Brain:
             # source is judged first (item 3 owed line 1), so it already holds for the first live bind
             live_home = self._g9_on_live_home()
             _need(
-                not live_home or value["factory"].get("teach_cap") == posed_problem.TEACH_CAP_V1,
-                f"TEACH_CAP_SOURCE: a live-home bind carries teach_cap TEACH_CAP_V1 "
-                f"{posed_problem.TEACH_CAP_V1} (the registered source)",
+                not live_home
+                or value["factory"].get("teach_cap")
+                == posed_problem.teach_cap_for(
+                    value["factory"].get("problem_id"), value["factory"].get("seed")
+                ),
+                "TEACH_CAP_SOURCE: a live-home bind carries teach_cap = TEACH_CAP_V1 x the problem's "
+                "items per epoch (the registered source)",
             )
             _need(
                 not live_home,
