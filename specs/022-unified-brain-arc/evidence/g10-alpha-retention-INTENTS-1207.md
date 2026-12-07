@@ -250,3 +250,16 @@ Open for A+B (r4):
 - Q2. The indicator drives for planted xor (change 2): OK as labelled?
 - Q3. A P bind refusal stays the verdict "held by refusing P (T1 pressure all refused)" (shared admit does not
   touch the bind path). OK?
+
+### 6.4 A+B confirmed r4 (08:53Z, relayed) with folds, and seed claim (pre-data)
+- Q1 = (b): 5 offers per checkpoint (20 per run). Per checkpoint the row reports offers, joins (admits
+  installed) and refusals, with each offer's outcome.
+- Q2: indicator drives for the planted xor ONLY, labelled. The T-table and the reading say that xor's held_out
+  compare checks only the indicator; the real drive checks are twin and Q.
+- Q3: a P bind refusal stays "held by refusing P", with P's outcome beside it; such runs are reported as "T1 not
+  reached (bind refused)".
+- B: the forced-growth retention reading counts ONLY runs with at least one admit installed on P while Q is
+  held. The others are reported separately as "held by refusing P / without pressure". If no run installs an
+  admit, the result is "forced growth did not reach P (starvation)", not a retention result.
+- SEEDS CLAIMED: 50174-50181, G3, (a) forced-growth re-run only, x 2 arms = 16 runs, read once. Board line sent
+  to the coordinator. No seed runs before A+B's go on the driver sha.

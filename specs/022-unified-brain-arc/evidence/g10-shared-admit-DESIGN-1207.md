@@ -206,8 +206,9 @@ Runs: 14/14 reds; 298 related tests pass (the /tmp/rel.txt list + the new file),
 re-pointed match above.
 
 ### 10.1 A+B confirmed the build (08:52Z, relayed). First-use list (owed before any live use, not before (a))
-- (i) The 2,048 bit-identity red with a widened port fixture. It also closes before any 2,048 run or any scale
+- (1, TOP, A 08:53Z) Owner refused at a later boot: today the boot refuses by name
+  (`SHARED_ADMIT_REPLAY_OWNER_REFUSED`), which is not acceptable for live use. It must refuse only that actor's
+  replay or put the port in a NAMED degraded state, and never stop the whole brain from booting. Red: the other
+  actors still boot.
+- (2) The 2,048 bit-identity red with a widened port fixture. It also closes before any 2,048 run or any scale
   claim.
-- (ii) Owner refused at a later boot: today the boot refuses by name (`SHARED_ADMIT_REPLAY_OWNER_REFUSED`),
-  which is not acceptable for live use. It must refuse only that actor's replay or put the port in a NAMED
-  degraded state, and never stop the whole brain from booting. Red: the other actors still boot.
