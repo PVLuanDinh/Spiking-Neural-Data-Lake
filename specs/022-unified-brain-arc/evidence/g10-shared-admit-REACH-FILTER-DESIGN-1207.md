@@ -234,3 +234,25 @@ reds. It belongs with the envelope tree, before the first run past 10^3 solved a
   quiet weight (0.0094 x U), not a constructed edge: disclosed.
 - No live caller turns the filter on. A driver opts in per session with `enable_reach_filter()` and
   reports `reach_filter_report()` beside its result.
+
+## 11. A+B 09:53Z: build CONFIRMED with changes (it may merge into the branch). Before any caller enables the filter
+- (1) A MEDIUM, built: a retention loss found by the canary's drift check or by the FAULT's full read
+  came from admits already committed, so it is a P4b breach that has already happened.
+  - At every canary, each skipped actor's live record is compared with its last full read (baseline). A
+    mismatch is a FAULT.
+  - The FAULT's retention read writes a durable `reach_retention_loss` row to the owner goal store
+    (`_g9_store.append_event`, IMMORTAL class). The row holds the actor, the item indices (or
+    "drives"), the skipped admits since that actor's last full read (owner + unit ids; an upper bound,
+    because a later check of an admit may still refuse it), and the fault.
+  - `reach_filter_report()` counts it (`retention_loss` this session, `retention_loss_rows` on the
+    lake, also with the filter off), and every boot names each row ("REACH_RETENTION_LOSS on the lake
+    ... P4b breach, Luan's ruling owed").
+  - Red: a planted drift under a skipped admit; the canary admit writes the row, and the next boot names
+    it.
+- (2) A LOW, built: the canary counts only admits that skip (`skipping`), not every admit. Red: admits
+  that alternate skipping and reading, with K = 4; one canary at the 4th skipping admit.
+- (3) B, owed: before the first run that enables the filter at 2,048 lines or more, either raise R-B's
+  2,048 sweep to 64 draws, or that run's record names 8 draws as the coverage.
+- (4) B: the h5py failure is on BATTERY-OWED-PR23.md with its cause.
+- The first enabling run states that it enables the filter and reports `reach_filter_report()` (canary
+  count included). Enabling it live is Luan's call.

@@ -389,14 +389,15 @@ def test_canary_cadence_counts_only_admits_that_skip(monkeypatch):
         _two(brain)
         _on(brain)
         _live_true(monkeypatch)
-        a = brain._g9_actors["ii.xor"]
-        plain = a.factory
+        known = brain_mod.REACH_KNOWN_KEYS
+        assert "trace" in brain._g9_actors["ii.xor"].factory
         for k in range(8):
-            a = brain._g9_actors["ii.xor"]
-            a.factory = plain if k % 2 == 0 else {**plain, "planted_kind": True}
+            # odd admits: the filter does not list one of ii.xor's keys, so it reads ii.xor
+            monkeypatch.setattr(
+                brain_mod, "REACH_KNOWN_KEYS", known if k % 2 == 0 else known - {"trace"}
+            )
             value, ticket = _value_and_ticket(brain, "ii.twin", _unit(12 + k))
             brain._g9_apply_source(value, ticket=ticket)
-            brain._g9_actors["ii.xor"].factory = plain
         report = brain.reach_filter_report()
         assert report["admits"] == 8 and report["skipping"] == 4 and report["canary"] == 1
 
@@ -415,33 +416,35 @@ def test_a_retention_loss_under_skipped_admits_writes_a_durable_row_named_at_the
         _two(brain)
         assert brain._flush_interaction_learner()
         _on(brain)
-        _live_true(monkeypatch)
-        value, ticket = _value_and_ticket(brain, "ii.twin", _unit(12))
-        brain._g9_apply_source(value, ticket=ticket)
-        assert _sources()[-1]["trial"]["skipped"] == ["ii.xor"]
-        real = posed_problem.PosedActor.held_output
-
-        def drifted(self, episodes, parts_list=None):  # PLANTED loss the proof did not see
-            items = real(self, episodes, parts_list)
-            if self.factory["problem_id"] != "ii.xor" or 12 not in [u.unit_id for u in self.units]:
-                return items
-            ans, drives = items[0]
-            return [[ans, [(float.fromhex(drives[0]) + 1e-9).hex(), *drives[1:]]], *items[1:]]
-
-        monkeypatch.setattr(posed_problem.PosedActor, "held_output", drifted)
-        brain._g9_reach["skipping"] = brain_mod.REACH_FILTER_K - 1  # next skipping admit: canary
-        value, ticket = _value_and_ticket(brain, "ii.twin", _unit(13))
-        with pytest.raises(PosedRefused, match="REACH_FILTER_UNSOUND: ii.xor"):
+        with monkeypatch.context() as m:
+            _live_true(m)
+            value, ticket = _value_and_ticket(brain, "ii.twin", _unit(12))
             brain._g9_apply_source(value, ticket=ticket)
-        rows = [r for r in brain._g9_store.events() if r.get("kind") == "reach_retention_loss"]
-        assert len(rows) == 1
-        row = rows[0]
-        assert row["problem_id"] == "ii.xor" and row["items"] == "drives"
-        assert [a["units"] for a in row["admits_since_last_full_read"]] == [[12]]
-        assert brain.reach_filter_report()["retention_loss"] == 1
-        assert "retention loss found: ii.xor" in capsys.readouterr().err
-        monkeypatch.undo()
-        assert brain._flush_interaction_learner()
+            assert _sources()[-1]["trial"]["skipped"] == ["ii.xor"]
+            real = posed_problem.PosedActor.held_output
+
+            def drifted(self, episodes, parts_list=None):  # PLANTED loss the proof did not see
+                items = real(self, episodes, parts_list)
+                ids = [u.unit_id for u in self.units]
+                if self.factory["problem_id"] != "ii.xor" or 12 not in ids:
+                    return items
+                ans, drives = items[0]
+                moved = (float.fromhex(drives[0]) + 1e-9).hex()
+                return [[ans, [moved, *drives[1:]]], *items[1:]]
+
+            m.setattr(posed_problem.PosedActor, "held_output", drifted)
+            # the next skipping admit is the canary
+            brain._g9_reach["skipping"] = brain_mod.REACH_FILTER_K - 1
+            value, ticket = _value_and_ticket(brain, "ii.twin", _unit(13))
+            with pytest.raises(PosedRefused, match="REACH_FILTER_UNSOUND: ii.xor"):
+                brain._g9_apply_source(value, ticket=ticket)
+            rows = brain._g9_reach_loss_rows()
+            assert len(rows) == 1
+            row = rows[0]
+            assert row["problem_id"] == "ii.xor" and row["items"] == "drives"
+            assert [a["units"] for a in row["admits_since_last_full_read"]] == [[12]]
+            assert brain.reach_filter_report()["retention_loss"] == 1
+            assert "retention loss found: ii.xor" in capsys.readouterr().err
         again = _restart(brain)
         try:
             err = capsys.readouterr().err

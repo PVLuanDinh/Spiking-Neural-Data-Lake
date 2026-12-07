@@ -6276,6 +6276,13 @@ class Brain:
                 f"chat context {where}; lost until re-solve",
                 ValueError(entry["reason"]),
             )
+        for row in self._g9_reach_loss_rows() if only is None else ():
+            self._report_ixn_refusal(
+                f"REACH_RETENTION_LOSS on the lake: {row['problem_id']} items {row['items']} "
+                f"after skipped admits {row['admits_since_last_full_read']}; P4b breach, "
+                "Luan's ruling owed",
+                ValueError(row["fault"]),
+            )
         if self._g9_port_degraded is not None and only is None:
             self._report_ixn_refusal(
                 "posed port SHARED_ADMIT_REPLAY_DEGRADED; every posed actor refused, nothing is "
@@ -7087,12 +7094,22 @@ class Brain:
                 reach["fail_closed"] += 1
                 self._g9_shared_admit_count("reach_fail_closed_session_only")
             reach["admits"] += 1
-            canary = bool(skipped) and reach["admits"] % REACH_FILTER_K == 0
+            if skipped:  # A 09:53Z LOW: the cadence counts only admits that skip
+                reach["skipping"] += 1
+            canary = bool(skipped) and reach["skipping"] % REACH_FILTER_K == 0
             if canary:
                 reach["canary"] += 1
                 self._g9_shared_admit_count("reach_canary_session_only")
         read = [p for p in solved if canary or p not in skipped]
         records = {p: self.held_output_record(p) for p in read}
+        if canary:  # A 09:53Z MEDIUM: a skipped actor's live read vs its last full read
+            drift = sorted(
+                p
+                for p in skipped
+                if reach["baseline"].get(p, {}).get("digest") != records[p]["digest"]
+            )
+            if drift:
+                self._g9_reach_fault(reach, drift)
         staged = self._g9_population_admit(actors, value, born)
         items, lost, moved, drive_only = 0, {}, [], []
         for p in read:
@@ -7134,8 +7151,18 @@ class Brain:
         if reach is not None:
             not_read = [p for p in skipped if p not in read]
             trial["skipped"] = not_read  # r1 Q2: the one-way-door field (filter on only)
+            new_ids = sorted(
+                {r["unit_id"] for r in value["units"]}
+                - {u.unit_id for u in self._g9_population.units}
+            )
             for p in not_read:
                 self._g9_shared_admit_count("reach_skipped_session_only", p)
+                # an upper bound: a later check of this admit may still refuse it (disclosed)
+                reach["since"].setdefault(p, []).append(
+                    {"problem_id": value["problem_id"], "units": new_ids}
+                )
+            for p in read:
+                reach["since"].pop(p, None)
             reach["baseline"].update(records)  # the last full read of each actor read
         return staged, trial
 
@@ -7170,24 +7197,47 @@ class Brain:
             self.__dict__["_g9_reach"] = {
                 "off": None,
                 "admits": 0,
+                "skipping": 0,
                 "canary": 0,
                 "unsound": 0,
                 "fail_closed": 0,
+                "retention_loss": 0,
                 "baseline": baseline,
+                "since": {},  # {actor: [skipped admits since its last full read]}
             }
         return None
 
     def reach_filter_report(self):
         """The filter's session line, reported beside every run that used it (r1 Q3)."""
         reach = self.__dict__.get("_g9_reach")
+        rows = len(self._g9_reach_loss_rows())
         if reach is None:
-            return {"on": False}
+            return {"on": False, "retention_loss_rows": rows}
         return {
             "on": reach["off"] is None,
             "off": reach["off"],
             "k": REACH_FILTER_K,
-            **{key: reach[key] for key in ("admits", "canary", "unsound", "fail_closed")},
+            **{
+                key: reach[key]
+                for key in (
+                    "admits",
+                    "skipping",
+                    "canary",
+                    "unsound",
+                    "fail_closed",
+                    "retention_loss",
+                )
+            },
+            "retention_loss_rows": rows,
         }
+
+    def _g9_reach_loss_rows(self):
+        """The durable reach_retention_loss rows on this lake (A 09:53Z: a P4b breach already
+        happened; named at every boot)."""
+        store = getattr(self, "_g9_store", None)
+        if store is None:
+            return []
+        return [r for r in store.events() if r.get("kind") == "reach_retention_loss"]
 
     def _g9_reach_texts(self, actors, pid, _seen=()):
         """`reach(A)` (r1 sec 3): every text A's step-3 reads present to units. A plain actor: its first
@@ -7258,6 +7308,17 @@ class Brain:
                     if b != n
                 ]
                 print(f"retention loss found: {p} items {lost or 'drives'}", file=sys.stderr)
+                # A 09:53Z MEDIUM: the loss came from admits already committed: a durable row
+                reach["retention_loss"] += 1
+                self._g9_store.append_event(
+                    {
+                        "kind": "reach_retention_loss",
+                        "problem_id": p,
+                        "items": lost or "drives",
+                        "admits_since_last_full_read": copy.deepcopy(reach["since"].get(p, [])),
+                        "fault": reach["off"],
+                    }
+                )
         raise PosedRefused(reach["off"])
 
     def _g9_apply_source(self, value, *, ticket=None):
