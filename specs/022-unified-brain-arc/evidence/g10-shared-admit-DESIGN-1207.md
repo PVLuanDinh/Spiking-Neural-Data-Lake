@@ -256,6 +256,26 @@ re-pointed match above.
   row and is not counted. A factory that cannot take the edit (absent, or not naming the unit) is
   dropped, and the later admit degrades by name as before. None of the functions changed is on the
   reach filter's pinned path, so REACH_PATH_PIN is unchanged.
+- A+B 10:49Z confirmed 8bc75e49 and asked where the `retired_over` difference lives. Reds 204e3eee,
+  build 65fbe274.
+  - Which side: REPLAY only. Both `_g9_replay_event` retire branches append to it, for each actor
+    refused at that boot ("its kept carrier predates the retire"). At apply, a retire with any actor
+    refused is itself refused (step 2d-i condition (1)), so apply never writes it.
+  - Readers before the fix: the port report (`refused_missing_units`), the population codec, and
+    `_g9_slice_digest` (the trial slice digest, through the whole `population.state()`). That digest
+    is journaled in `trial_commit_open` rows, so a trial on a refusal boot carried it.
+  - Fix: `_g9_slice_digest` deletes it. It is now refusal bookkeeping, read by the report alone. The
+    checkpoint keeps it (persistence), as it keeps the refusal ledger and the refused owner's stale
+    carrier, which also differ from apply's.
+  - Static red: the exact set of functions that name it (codec, the two replay writes, the report,
+    the digest's delete). No decision path names it (admit, join, retention read, reach skip), and no
+    digest does (held_out.v1, held_digest, prefix guard, slice digest).
+  - Poison red: on that boot, poisoning it moves none of those reads.
+  - Later rows: on that boot, a later retire and a later shared admit append NO posed row. Both are
+    refused by name while any actor is refused, at apply as here.
+  - Disclosed: a trial row on a refusal boot still differs from apply's, because its slice holds
+    only the live actors. That is not caused by `retired_over`.
+  - Both reds fail on 8bc75e49.
 - A+B 09:30Z: item 1 CONFIRMED (3133e5a0). Adds: the sleep-while-degraded red also holds every port
   carrier and port row byte-unchanged; the recovery note says "(Luan's action)" for the backup restore.
 - LINE FOR LUAN'S LIVE-USE ASK (A 09:30Z): in port mode, ONE refused actor of any kind (a damaged carrier,
