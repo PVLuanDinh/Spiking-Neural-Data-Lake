@@ -9,7 +9,7 @@ every phase and helper; only phase 2's forced admits, the planted-xor capture an
   the shared-admit counters per checkpoint; the starvation trigger (sec 9 Q3, report-only).
 
 Usage: PYTHONPATH=../src:. python alpha_retention_forced.py OUT.json  (read once; jsonl per run)
-       PYTHONPATH=../src:. python alpha_retention_forced.py --dev 0    (unclaimed dev seed, i.S0C1)
+       PYTHONPATH=../src:. python alpha_retention_forced.py --dev 0    (unclaimed dev seed; arm optional)
 """
 
 import copy
@@ -387,7 +387,7 @@ def write_read(out, runs):
 
 if __name__ == "__main__":
     if sys.argv[1] == "--dev":
-        r = one_run((int(sys.argv[2]), "i.S0C1"))
+        r = one_run((int(sys.argv[2]), sys.argv[3] if len(sys.argv) > 3 else "i.S0C1"))
         keys = ("verdict", "p_outcome", "t1", "P_growth")
         print(json.dumps({k: r.get(k) for k in keys}, default=repr))
     else:

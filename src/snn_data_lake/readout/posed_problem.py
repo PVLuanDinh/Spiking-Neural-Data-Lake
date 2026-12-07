@@ -627,6 +627,7 @@ class OwnedPartDReader:
             tp.PROBLEMS[self.problem_id], self.labels, self.seed, self.arm, self.reservoir_of
         )
         staged.rule = self.rule  # the bound rule picks the probe's form (behaviour_digest)
+        staged.learner._g9_reader_band = self.learner._g9_reader_band  # band row: the probe too
         staged.learner._restore_snapshot(saved["learner"])
         _merge_state(staged.producer, saved["producer"])
         probe = None
@@ -798,6 +799,7 @@ def posed_source(value):
             and set(f)
             - {"engine_binding", "out_band", "composite", "trace", "credit", "composite_port"}
             - {"answer", "m_out", "out_rule", "out_w_max", "reader_teach", "m_r", "teach_cap"}
+            - {"reader_band"}
             == {
                 "problem_id",
                 "labels",
@@ -815,6 +817,17 @@ def posed_source(value):
             "factory fields",
         )
         need(f["population_origin"] in {"born", "constructed"}, "named real population origin")
+        rb = f.get("reader_band")  # POSED-READER BAND row r1: the ratchet marker, exact shape
+        need(
+            rb is None
+            or type(rb) is dict
+            and set(rb) == {"form", "w_max"}
+            and rb["form"] == READER_BAND_FORM
+            and type(rb["w_max"]) is float
+            and math.isfinite(rb["w_max"])
+            and rb["w_max"] > 0.0,
+            "reader_band: {form ratchet_v1, w_max finite float > 0}",
+        )
         # G10 step 3: the shared-population marker, on a composite's port bind only, exactly
         need(
             ("composite_port" in f) == ("composite" in f and value.get("population") is True)
@@ -1285,12 +1298,17 @@ READER_TEACH_MARGIN = "label_1a_margin"
 #: 2026-12-07 09:07Z): the one answer-learning rule for EVERY posed problem: the label_1a_margin step
 #: with its floor fixed by the reader, m_r = reader_d1(learner). Any factory; one-way door.
 READER_TEACH_RULE = "label_margin_v1"
+#: POSED-READER BAND row (DESIGN g10-posed-reader-band-DESIGN-1207.md r1, A+B 11:04Z): the reader's
+#: ratchet at the canonical w_max; a one-way door on the bind factory
+READER_BAND_FORM = "ratchet_v1"
 #: the label_1a-family markers (one gate, `_reader_label_1a`); the reward path never runs under them
 READER_TEACH_GATED = (READER_TEACH, READER_TEACH_MARGIN, READER_TEACH_RULE)
 #: teach_cap's registered source (A+B 2026-12-07 11:05Z item 3 owed line 1; per-problem 11:14Z): 400
 #: teach EPOCHS, the L1 cap of amendment A1 (c1040d31, stated before data). The door counts teach
 #: EVENTS (one learn_part_d_episode = one item), so a bind's cap is teach_cap_for(problem, seed)
 TEACH_CAP_V1 = 400
+#: epochs teach_cap_for compares for one item count
+TEACH_CAP_EPOCHS_CHECKED = 4
 
 
 def teach_cap_for(problem_id, seed):
@@ -1303,8 +1321,14 @@ def teach_cap_for(problem_id, seed):
         problem_id in tp.PROBLEMS, "teach_cap: a registered problem (its texts give the item count)"
     )
     _need(type(seed) is int, "teach_cap: an int factory seed")
-    (epoch,) = tp.PROBLEMS[problem_id].teach_epochs(seed, 1)
-    return TEACH_CAP_V1 * len(epoch)
+    # A 11:18Z: the cap assumes every epoch has one item count (teach_epochs samples the same item
+    # list each epoch); refused if the first TEACH_CAP_EPOCHS_CHECKED epochs disagree
+    sizes = {len(e) for e in tp.PROBLEMS[problem_id].teach_epochs(seed, TEACH_CAP_EPOCHS_CHECKED)}
+    _need(
+        len(sizes) == 1,
+        f"teach_cap: {problem_id}'s teach epochs differ in item count {sorted(sizes)}",
+    )
+    return TEACH_CAP_V1 * sizes.pop()
 
 
 def reader_d1(learner):
@@ -1797,6 +1821,13 @@ class PosedActor:
         _need(self.reader.labels == tuple(_IXN_INTENTS), "canonical ordered output vocabulary")
         if factory.get("reader_teach") == READER_TEACH_RULE:
             self.reader.rule = READER_TEACH_RULE
+        if "reader_band" in factory:  # band row r1: the one accessor's value, never another
+            band = canonical_out_w_max(len(factory["labels"]), factory["seed"])
+            _need(
+                factory["reader_band"]["w_max"] == band,
+                f"reader_band: w_max must equal the canonical accessor's ({band})",
+            )
+            self.reader.learner._g9_reader_band = band
         _need(
             factory.get("reader_teach") != READER_TEACH_RULE
             or factory["m_r"] == reader_d1(self.reader.learner),

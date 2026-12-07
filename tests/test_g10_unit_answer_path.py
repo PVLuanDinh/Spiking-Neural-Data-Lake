@@ -506,6 +506,9 @@ def test_r_plain_is_refused_on_the_live_home(monkeypatch):
         plain = _marked(brain, "plain")
         cap = posed_problem.teach_cap_for(plain["problem_id"], plain["seed"])
         rule = {"reader_teach": "label_margin_v1", "m_r": d1, "teach_cap": cap}
+        # POSED-READER BAND row (2026-12-07): a live-home bind must also carry the reader band
+        band = posed_problem.canonical_out_w_max(len(plain["labels"]), plain["seed"])
+        rule["reader_band"] = {"form": posed_problem.READER_BAND_FORM, "w_max": band}
         with pytest.raises(PosedRefused, match="OUT_RULE_PLAIN_DEV_ONLY"):
             brain.bind_part_d_reader({**_marked(brain, "plain"), **rule})
         # item 3 (A+B 11:01Z): the rule is dormant, so the live home refuses the marked bind as well

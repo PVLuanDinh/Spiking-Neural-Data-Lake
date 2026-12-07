@@ -379,3 +379,14 @@ R-NO-CLIP (posed reader has stack None and naca None; `label_band` None). Plus s
 - c1d was never run to 400 epochs, so its cap is a stop, not a measured floor.
 - Scale line: the effort bound grows with item count. Per-synapse magnitude is bounded by the band row (G3), not by this cap. Until the band lands, every result names its cap in both epochs and events.
 - Reds: `test_r_teach_cap_is_400_epochs_times_the_problem_items` (1,600 / 1,600 / 12,800); `test_r_teach_cap_an_unregistered_problem_is_refused_at_bind`; `over_ceiling` = the product + 1, refused everywhere; live home refuses 8 and 1,599 (TEACH_CAP_SOURCE) and takes the product up to the dormant refusal. The epoch-314 red now reads the bound cap of 1,600. Items 2 and 3 stand as built at 85869d2c. The retired-reader case is dropped.
+
+### 15.3 Item-count check + merge of PR 23's band head (dated 2026-12-07, A 11:18Z low; base 0d1b5f82)
+
+- `teach_cap_for` reads the first `TEACH_CAP_EPOCHS_CHECKED = 4` teach epochs and refuses if their item counts differ ("teach epochs differ in item count"). Reds: a sweep over every registered problem (seeds 0-3, 16 epochs each) finds one count per epoch and checks `teach_cap_for == 400 x` that count; a planted ragged `teach_epochs` is refused. By construction `teach_epochs` samples the same item list every epoch.
+- Merged PR 23 head 0d1b5f82 (posed-reader band r1 build + stage A driver) into this branch. Conflict resolutions:
+  - The factory field set takes both `teach_cap` and `reader_band`.
+  - The live-home reds bind banded, because READER_BAND_LIVE in `_g9_trace_marker` is judged before TEACH_CAP_SOURCE and READER_RULE_DORMANT.
+  - `_bind_banded` carries the registered cap and takes an optional `teach_cap`.
+  - DATED CHANGE to band red `test_14b`: the live home now refuses a banded rule bind with READER_RULE_DORMANT, and the bind is taken off the live home.
+  - The dormant message no longer says "until the band lands", since the band is on PR 23. It now reads "no live caller yet (dormant landing; the first live use is Luan's)".
+  - Drivers: `tests/posed_reader_rule_run.py` (spent record) and `tests/posed_reader_band_stageA.py` now add the registered cap to their marked binds. Both changes are post-run and recorded here. Run 50182 ran before the cap existed. The values match its frozen caps: L1 400 epochs = 1,600 events; L3 on c1d is 12,800, above its frozen epochs.

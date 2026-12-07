@@ -402,12 +402,14 @@ def test_r_dormant_a_live_home_refuses_a_marked_bind_too(monkeypatch):
     """Item 3 (A+B 11:01Z, dated change of R-LIVE-HOME-MARKED's second half): while the rule is
     dormant, a marked bind on the live home is refused too (no live posed caller); off a live
     home the marked bind is taken."""
+    from test_posed_reader_band import _bind_banded
+
     from snn_data_lake.engine.brain import Brain
 
     with _private_brain() as (brain, _):
         monkeypatch.setattr(Brain, "_g9_on_live_home", lambda self: True)
         with pytest.raises(PosedRefused, match="READER_RULE_DORMANT"):
-            _bind_marked(brain)
+            _bind_banded(brain)  # the band row also needs reader_band on the live home
         assert "ii.twin" not in brain._g9_actors
         monkeypatch.setattr(Brain, "_g9_on_live_home", lambda self: False)
         _, _, a = _bind_marked(brain)
@@ -619,6 +621,32 @@ def test_r_teach_cap_is_400_epochs_times_the_problem_items():
     assert teach_cap_for("c1d", 0) == 12_800
 
 
+def test_r_teach_cap_every_registered_problem_has_one_item_count_per_epoch():
+    """A 11:18Z (low): the cap is 400 x ONE item count, so every epoch of every registered problem
+    must have the same count (seeds 0-3, 16 epochs each); teach_cap_for refuses otherwise."""
+    from snn_data_lake.readout.taught_problems import PROBLEMS
+
+    for pid, problem in sorted(PROBLEMS.items()):
+        for seed in range(4):
+            assert len({len(e) for e in problem.teach_epochs(seed, 16)}) == 1, (pid, seed)
+            assert teach_cap_for(pid, seed) == 400 * len(next(iter(problem.teach_epochs(seed, 1))))
+
+
+def test_r_teach_cap_refuses_a_problem_whose_epochs_differ(monkeypatch):
+    from snn_data_lake.readout.taught_problems import PROBLEMS
+
+    twin = PROBLEMS["ii.twin"]
+    real = type(twin).teach_epochs
+
+    def ragged(self, seed, epochs):
+        for k, e in enumerate(real(self, seed, epochs)):
+            yield e[:-1] if k == 1 else e
+
+    monkeypatch.setattr(type(twin), "teach_epochs", ragged)
+    with pytest.raises(PosedRefused, match="teach epochs differ in item count"):
+        teach_cap_for("ii.twin", 0)
+
+
 def test_r_teach_cap_an_unregistered_problem_is_refused_at_bind():
     with _private_brain() as (brain, _):
         _, _, a = _bind_marked(brain)
@@ -657,15 +685,17 @@ def test_r_teach_cap_source_a_live_home_bind_carries_the_registered_cap(monkeypa
     """Item 3 owed line 1 (per problem 11:14Z): a live-home bind's teach_cap must equal
     teach_cap_for(problem, seed), judged before the dormant refusal so it holds for the first live
     bind; off the live home a smaller cap is taken."""
+    from test_posed_reader_band import _bind_banded
+
     from snn_data_lake.engine.brain import Brain
 
     with _private_brain() as (brain, _):
         monkeypatch.setattr(Brain, "_g9_on_live_home", lambda self: True)
-        for cap in (8, 1599):
+        for cap in (8, 1599):  # banded: READER_BAND_LIVE (PR 23 band row) is judged before
             with pytest.raises(PosedRefused, match="TEACH_CAP_SOURCE"):
-                _bind_marked(brain, teach_cap=cap)
+                _bind_banded(brain, teach_cap=cap)
         with pytest.raises(PosedRefused, match="READER_RULE_DORMANT"):
-            _bind_marked(brain)
+            _bind_banded(brain)
 
 
 def test_r_teach_cap_an_unmarked_reader_has_no_cap():

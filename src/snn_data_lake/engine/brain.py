@@ -7083,8 +7083,8 @@ class Brain:
             )
             _need(
                 not live_home,
-                "READER_RULE_DORMANT: label_margin_v1 has no live caller until the posed-reader band "
-                "lands (unclipped reader)",
+                "READER_RULE_DORMANT: label_margin_v1 has no live caller yet (dormant landing; the "
+                "first live use is Luan's)",
             )
         source = posed_source(value)  # pure primitive validation, no feature extraction/RNG
         pid, op = value["problem_id"], value["op"]
@@ -7752,6 +7752,11 @@ class Brain:
                 f.get("reader_teach") == READER_TEACH_RULE or not self._g9_on_live_home(),
                 "READER_RULE_LIVE: a new posed bind on the live home must carry reader_teach "
                 "label_margin_v1",
+            )
+            _need(
+                "reader_band" in f or not self._g9_on_live_home(),
+                "READER_BAND_LIVE: a new posed bind on the live home must carry reader_band "
+                "ratchet_v1 (posed-reader band row)",
             )
         if op == "bind" and type(f) is dict and "trace" not in f:
             f = {**f, "trace": TRACE_PER_EVENT}
