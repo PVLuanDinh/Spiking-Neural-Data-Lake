@@ -1,0 +1,75 @@
+{
+  "seeds": [
+    15000
+  ],
+  "part": "dev",
+  "invalid_seeds": [],
+  "incomplete_seeds": [],
+  "halted": false,
+  "red_fires_on_no_seed": [],
+  "R2-c1": "PASS",
+  "R2-c2": "PASS",
+  "R2-c3": "PASS",
+  "R2-c4": "PASS",
+  "R2-c6": "PASS",
+  "R2-c7": "PASS",
+  "R2-c8": "PASS",
+  "FAILWRITE": "PASS",
+  "reds": {
+    "O_wm": true,
+    "O_hyd": true,
+    "O_rng": true,
+    "O_w": true,
+    "O_stack": true,
+    "O_rw": true,
+    "O_sleepskip": true,
+    "O_cursor": true,
+    "O_bout": true,
+    "CHRONO": true,
+    "MOTOR": true,
+    "FW:RED-KIND-teach": true,
+    "FW:RED-KIND-bout": true,
+    "FW:RED-RETRY": true,
+    "FW:RED-COUNT": true,
+    "FW:RED-CKPT": true,
+    "FW:RED-POSED": true,
+    "FW:RED-GATE": true,
+    "FW:RED-PARTIAL": true,
+    "FW:RED-ORACLE": true
+  },
+  "planted": {
+    "DUP": true,
+    "REORDER": true,
+    "HELDOUT": true,
+    "MISSING": true,
+    "CTXREAD": true,
+    "SLEEPDIGEST": true,
+    "BOUTDIGEST": true,
+    "BOUTPROGRESS": true
+  },
+  "verdict": "PASS",
+  "codex14": {
+    "memory_unit_unreconstructible": "UNVERIFIED",
+    "named_in": [],
+    "ctxread_producer": "absent on main"
+  },
+  "scope": "same-code restarts at K0-K4 and the staged bout; the interaction learner and the sleep carriers that touch it; the #1037 latch (FAILWRITE); K1g (R2-c7), the grower's percept transitions on CPU after a clean session 1; R2-c5 is pytest; I arms at base e1b3ae3c compare only to their own twins; sleep replay is retired on main (owner1039); the CTXREAD off arm filters its event out of `hydrate`, so it shows the guard is the only refuser, not a reachable fault effect (A10)",
+  "reading": "dev, cloud platform",
+  "stamp": {
+    "tree": "a92ccd420ec71b9964fd54dfb4a791ee1b42b379",
+    "instrument_blob": "cc473d0a66b77116d3bb1125f98279d3690eba89",
+    "platform": "cloud",
+    "machine": "AMD64",
+    "system": "Windows-11-10.0.26300-SP0",
+    "python": "3.14.6",
+    "numpy": "2.5.1",
+    "blas": [
+      [
+        "openblas",
+        "0.3.33.112.0",
+        24
+      ]
+    ],
+    "cpu_count": 28
+  }
+}
