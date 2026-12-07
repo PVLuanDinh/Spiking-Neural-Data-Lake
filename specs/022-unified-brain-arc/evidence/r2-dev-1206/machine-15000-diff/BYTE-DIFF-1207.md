@@ -40,3 +40,29 @@ kept as written; where it differs, this section wins.
   with unequal or unnamed records (seed_comparisons marks the seed incomplete, a P3 seed too; verdict refuses seeds on
   unequal tiers). Reds: tests/test_r2_perception_tier.py. Rows written before this build (all counted cloud blocks,
   this machine row) carry no record: they are named in the readings, never compared by the new code.
+
+### Review of faaece7d and the follow-up build (A, B, D CONFIRM; C CHALLENGE H1, fixed), 2026-12-07 ~23:20Z
+- (A) The live brain runs the real-frame tier. The counted run backing any live-restart claim is therefore the
+  machine run on the REAL tier, with its own counted read and claim. Before it starts, its record states which run it
+  is: a real-tier claim, or a synthetic-tier cross-platform check. The silent asset fallback (brain boots stdlib
+  when assets are missing, unnamed) is owed-list item 17, unowned.
+- (B) The pre-build counted P1-P3 cloud rows stay pinned to a92ccd42 / cc473d0a; their tier (synthetic stdlib) is
+  fixed only by the dated statement above, and they are never code-comparable to new rows (no record: refused).
+  The machine counted run uses tree a92ccd42 + ONLY the new instrument blob (git tree hash in the proof file
+  PROOF-RECORDING-ONLY-1207.md). Its record must show the diff from a92ccd42 is recording-only (perception fields +
+  refusal, no arm-path change), proven by re-running one spent cloud seed on that tree with rows byte-equal apart from
+  the new fields: done for dev seed 15000, both heads (proof file).
+- (C H1, fixed) The base head e1b3ae3c has no `_model_asset`, so faaece7d's `_perception` would have raised in every
+  base process (every I arm an error row, every seed INVALID). Now: `_model_asset` where it exists, else the base
+  build's own rule (env, else the path relative to the working directory) with `asset_rule` named on the row. Base
+  rows are written by THIS instrument file (run_seed runs this file with PYTHONPATH on the base tree), so they carry a
+  perception record; the tier is the base brain's own `_perception_tier` (present at e1b3ae3c). Reds: a child on the
+  base tree records a named tier with asset_rule env-or-cwd; a base row with no record, or another sha, refuses the
+  seed by name (D item 1).
+- (C L1) verdict refuses a per_seed record carrying neither a perception record nor a refusal ("perception not
+  recorded"). (C L2, disclosed) asset shas are compared on every tier, stdlib included: stricter than tier equality
+  (a machine-stdlib vs cloud-stdlib pair with different packs refuses). (C L3) torch and numpy versions are not on the
+  perception record (the driver's platform key carries numpy and BLAS, not torch): not covered.
+- (D cost) each job hashes each asset file once: the shas are cached per (path, size, mtime) in the job's scratch
+  directory (R2_ASSET_SHA_CACHE) and reused by every process of that job.
+

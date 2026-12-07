@@ -241,6 +241,7 @@ def test_chrono_clean_flags_a_tick_or_a_motor_call():
 
 def _per_seed(**over):
     c = {
+        "perception": PER,
         "c1": {"K1": True},
         "c6": {"K3": True},
         "chrono": {"r": True},

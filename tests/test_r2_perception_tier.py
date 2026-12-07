@@ -48,10 +48,15 @@ def test_a_seed_with_one_arm_on_another_tier_is_incomplete_never_read():
     assert (c.get("c7") or {}).get("arms_complete") is False, "a P3 seed must refuse too"
 
 
-def test_base_arms_on_another_asset_sha_refuse_the_seed():
+@pytest.mark.parametrize(
+    "base_rec", [{"perception": dict(STD, assets={"SNN_EPROP_CKPT": "ef" * 32})}, {}]
+)
+def test_base_arms_on_another_asset_sha_or_with_no_record_refuse_the_seed(base_rec):
+    """D: a base-head row (base checkout e1b3ae3c, run by THIS instrument file) with another sha
+    than its own head's other rows, or with no perception record at all, refuses the seed."""
     arms = {"res_K1": {"perception": STD}}
-    base = {"res_K1": {"perception": dict(STD, assets={"SNN_EPROP_CKPT": "ef" * 32})}}
-    assert "perception_refused" in rh.seed_comparisons(arms, base)
+    c = rh.seed_comparisons(arms, {"res_K1": base_rec, "twin_K1": {"perception": STD}})
+    assert "base:" in c.get("perception_refused", ""), c.get("perception_refused")
 
 
 def test_seeds_on_unequal_tiers_are_never_read_together(monkeypatch):
@@ -74,6 +79,7 @@ def test_every_row_records_the_tier_and_asset_shas_the_brain_booted_on(tmp_path,
     monkeypatch.setenv("SNN_PERCEPTION_PACK", str(pack))
     monkeypatch.setenv("SNN_EPROP_CKPT", str(tmp_path / "absent.pt"))
     monkeypatch.setattr(rh, "_PERCEPTION", None)
+    monkeypatch.setenv("R2_ASSET_SHA_CACHE", str(tmp_path / "shas.json"))
     with home.throwaway_home():
         home.require_isolated_home()
         b = rh._made(make_brain(seed=15000, persist=False, device="cpu"))
@@ -85,6 +91,63 @@ def test_every_row_records_the_tier_and_asset_shas_the_brain_booted_on(tmp_path,
     import json
 
     per = json.loads(out.read_text(encoding="utf-8"))["perception"]
+    cache = json.loads((tmp_path / "shas.json").read_text(encoding="utf-8"))
+    present = [v for v in per["assets"].values() if v]
+    assert sorted(cache.values()) == sorted(present), "every present asset hashed once, cached"
+    assert per["asset_rule"] == "model_asset"
     assert per["tier"] == "stdlib" and per["real"] is False
     assert per["assets"]["SNN_EPROP_CKPT"] is None
     assert per["assets"]["SNN_PERCEPTION_PACK"] == hashlib.sha256(b"not a real pack").hexdigest()
+
+
+def test_a_per_seed_record_without_perception_is_never_read():
+    """C L1: an old per_seed.json (no perception key, no refusal) is refused, not read as named."""
+    seeds = list(rh.DEV_SEEDS)[:1]
+    with pytest.raises(ValueError, match="perception not recorded"):
+        rh.verdict({seeds[0]: {"c1": {}}}, seeds)
+
+
+def test_the_base_head_records_its_tier_without_model_asset(tmp_path):
+    """C H1: the base checkout e1b3ae3c has no `_model_asset`; under its PYTHONPATH `_perception`
+    must still return a named tier (env-or-cwd rule), never raise. Runs this instrument file in a
+    child on the base tree when one is present (R2_BASE_SRC, default the cloud checkout)."""
+    import subprocess
+    import sys
+
+    base = os.environ.get("R2_BASE_SRC", "/home/claude/base-e1b3/src")
+    if not os.path.isdir(base):
+        pytest.skip("needs a checkout of the base head e1b3ae3c")
+    code = (
+        "import importlib.util, json, sys\n"
+        "spec = importlib.util.spec_from_file_location('rhx', sys.argv[1])\n"
+        "rh = importlib.util.module_from_spec(spec); spec.loader.exec_module(rh)\n"
+        "from snn_data_lake.engine import brain\n"
+        "assert not hasattr(brain, '_model_asset'), 'not the base head'\n"
+        "b = brain.make_brain(seed=15000, persist=False)\n"
+        "print('PER ' + json.dumps(rh._perception(b)))\n"
+    )
+    env = dict(os.environ, PYTHONPATH=base, NORD_HOME=str(tmp_path), PYTHONUTF8="1")
+    proc = subprocess.run(
+        [sys.executable, "-c", code, rh.__file__],
+        capture_output=True,
+        text=True,
+        env=env,
+        timeout=600,
+        cwd=str(tmp_path),
+    )
+    line = [x for x in proc.stdout.splitlines() if x.startswith("PER ")]
+    assert line, proc.stderr[-2000:]
+    import json
+
+    per = json.loads(line[0][4:])
+    assert per["tier"] and per["asset_rule"] == "env-or-cwd", per
+
+
+def test_heads_may_resolve_assets_differently_but_never_run_another_tier():
+    """Proof-run finding: the base build hashes other asset paths (env-or-cwd), so across heads only
+    the tier and real/audio flags must agree; within a head the full record must."""
+    base_std = dict(STD, assets={"SNN_EPROP_CKPT": None, "SNN_SHD_PACK": None})
+    ok = rh.seed_comparisons({"res_K1": {"perception": STD}}, {"res_K1": {"perception": base_std}})
+    assert "perception_refused" not in ok, ok.get("perception_refused")
+    bad = rh.seed_comparisons({"res_K1": {"perception": STD}}, {"res_K1": {"perception": EPROP}})
+    assert "perception_refused" in bad

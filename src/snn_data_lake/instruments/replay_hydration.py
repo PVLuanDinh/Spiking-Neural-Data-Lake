@@ -1361,28 +1361,53 @@ _PERCEPTION_ASSETS = (
     ("SNN_SHD_PACK", "models/shd_pack.npz"),
 )
 _PERCEPTION = None  # this process's brain's perception record, written onto every row
+_TIER_KEYS = ("tier", "real", "audio")  # what must agree across the R2 and base heads
 
 
 def _perception(brain):
-    """The tier the brain booted on, whether real frames/audio flow, and each asset's sha256 (None:
-    absent), resolved exactly as the brain resolves them (`_model_asset`)."""
-    from snn_data_lake.engine.brain import _model_asset
+    """The tier the brain booted on (its own `_perception_tier`, present on every head incl. the
+    base e1b3ae3c), whether real frames/audio flow, and each asset's sha256 (None: absent), resolved
+    exactly as THIS checkout's brain resolves them: `_model_asset` (env, else the repo root) where it
+    exists; on an older build without it (the base head, C H1) the env, else the path relative to
+    the working directory, which is what that build's boot reads."""
+    try:
+        from snn_data_lake.engine.brain import _model_asset
+
+        rule = "model_asset"
+    except ImportError:
+        rule = "env-or-cwd"
+
+        def _model_asset(env, rel):
+            return os.environ.get(env, rel)
+
+    cache_path = os.environ.get("R2_ASSET_SHA_CACHE")  # one job's processes hash each file once (D)
+    cache = {}
+    if cache_path and os.path.isfile(cache_path):
+        cache = json.loads(Path(cache_path).read_text(encoding="utf-8"))
 
     def sha(path):
         if not path or not os.path.isfile(path):
             return None
-        h = hashlib.sha256()
-        with open(path, "rb") as f:
-            for chunk in iter(lambda: f.read(1 << 20), b""):
-                h.update(chunk)
-        return h.hexdigest()
+        st = os.stat(path)
+        key = f"{os.path.abspath(path)}|{st.st_size}|{st.st_mtime_ns}"
+        if key not in cache:
+            h = hashlib.sha256()
+            with open(path, "rb") as f:
+                for chunk in iter(lambda: f.read(1 << 20), b""):
+                    h.update(chunk)
+            cache[key] = h.hexdigest()
+        return cache[key]
 
-    return {
+    per = {
         "tier": getattr(brain, "_perception_tier", None),
         "real": bool(getattr(brain, "_perceiving_real", False)),
         "audio": bool(getattr(brain, "_perceiving_audio", False)),
         "assets": {env: sha(_model_asset(env, rel)) for env, rel in _PERCEPTION_ASSETS},
+        "asset_rule": rule,
     }
+    if cache_path:
+        Path(cache_path).write_text(json.dumps(cache, sort_keys=True), encoding="utf-8")
+    return per
 
 
 def _made(brain):
@@ -2673,8 +2698,21 @@ def seed_comparisons(arms, base=None):
             "I_K1_equal": whole and eq(base.get("res_K1"), base.get("twin_K1"), _BASE_SKIP),
             "I_K2_differs": whole and not eq(base.get("res_K2"), base.get("twin_K2"), _BASE_SKIP),
         }
-    rows = [(r, a) for r, a in arms.items()] + [(f"base:{r}", a) for r, a in (base or {}).items()]
-    why = perception_mismatch(rows)  # C4: never compare rows of unequal or unnamed tiers
+    # C4: never compare rows of unequal or unnamed perception. Arms are compared only within their
+    # head (an I arm only with its own twin), so the full record must agree WITHIN each head; across
+    # heads only the tier and the real-frame/audio flags must agree, because the base build resolves
+    # its assets by another rule (env-or-cwd) and so hashes other paths (proof run, 2026-12-07).
+    rows = list(arms.items())
+    base_rows = [(f"base:{r}", a) for r, a in (base or {}).items()]
+    why = perception_mismatch(rows) or perception_mismatch(base_rows)
+    if why is None and base_rows:
+        heads = [
+            (n, {"perception": {k: (a.get("perception") or {}).get(k) for k in _TIER_KEYS}})
+            for n, a in rows + base_rows
+            if isinstance(a, dict) and "error" not in a
+        ]
+        why = perception_mismatch(heads)
+    rows += base_rows
     if why is not None:
         incomplete.append(f"perception: {why}")
         c["perception_refused"] = why
@@ -2716,7 +2754,10 @@ def verdict(per_seed, seeds):
     positive control does not move is INVALID for P3, while O_buf stays a red."""
     part = check_seeds(seeds)
     tiers = {json.dumps(per_seed[s].get("perception"), sort_keys=True) for s in seeds}
-    tiers.discard("null")  # an unnamed seed is already INVALID by its own refusal
+    tiers.discard("null")  # a refused seed is already INVALID by its own refusal
+    unread = [s for s in seeds if not ({"perception", "perception_refused"} & set(per_seed[s]))]
+    if unread:  # C L1: a per_seed record from before tier recording is never read as if named
+        raise ValueError(f"not read: perception not recorded for seeds {unread}")
     if len(tiers) > 1:  # C4: seeds on unequal perception tiers are never read together
         raise ValueError(f"not read: seeds ran on unequal perception tiers/asset shas {tiers}")
     c7_of = lambda s: per_seed[s].get("c7") or {}  # noqa: E731
@@ -2901,6 +2942,7 @@ def run_seed(seed, out_dir, head="r2", src=None, roles=None):
                         os.environ,
                         NORD_HOME=str(home),
                         PYTHONPATH=str(src),
+                        R2_ASSET_SHA_CACHE=str(scratch / "asset-shas.json"),
                         PYTHONUTF8="1",
                     ),
                     capture_output=True,
@@ -2956,6 +2998,7 @@ def _selfcheck():
     assert not _complete({"role": "O_rng", "error": "exit 1"}), "a crashed arm is never complete"
     entry = {"guard_on_ok": True, "guard_on_refused": True, "guard_off_flagged": True}
     one = {
+        "perception": {"tier": "stdlib", "real": False, "audio": False, "assets": {}},
         "c1": {"K": True},
         "c6": {"K": True},
         "chrono": {"r": True},
