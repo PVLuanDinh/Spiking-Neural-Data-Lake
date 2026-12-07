@@ -16,7 +16,10 @@ from snn_data_lake.readout import posed_problem as pp
 BAND, TOL = 4.0, 1e-12
 VARIANT = sys.argv[3]
 T0 = float(sys.argv[4]) if len(sys.argv) > 4 else 256.0
-OUT = {"variant": VARIANT, "t0": T0}
+FRESH = len(sys.argv) > 5 and sys.argv[5] == "fresh"
+HELD_ONLY = len(sys.argv) > 5 and sys.argv[5] in ("heldonly", "coldkeys")
+COLD = len(sys.argv) > 5 and sys.argv[5] == "coldkeys"
+OUT = {"variant": VARIANT, "t0": T0, "fresh": FRESH, "held_only": HELD_ONLY, "cold": COLD}
 
 
 class Done(Exception):
@@ -93,19 +96,52 @@ def hook(brain, seed):
         }
 
     real = pp.PosedActor._reader_label_1a
-    pp.PosedActor._reader_label_1a = make_step(VARIANT, T0)
+    if VARIANT == "centred":
+        import unit_source_preclaim_checks as pc
+
+        pp.PosedActor._reader_label_1a = pc.centred_label_1a()[1]
+    elif VARIANT != "v1":
+        pp.PosedActor._reader_label_1a = make_step(VARIANT, T0)
+    if COLD:  # check 2b: every teach deposits on the held item's COLD read key (posed_keys)
+        cold = {}
+        for ep, k in zip(episodes, r["keys"], strict=True):
+            cold[tuple(t[0] for t in ep)] = list(k)
+        inner = pp.PosedActor._reader_label_1a
+
+        def cold_step(self, value, event_id, features, answer, label):
+            key = cold[tuple(t[0] for t in value["turns"])]
+            lr_ = self.reader.learner
+            lr_.encode = lambda f, _k=key: list(_k)
+            try:
+                return inner(self, value, event_id, features, answer, label)
+            finally:
+                del lr_.encode
+
+        pp.PosedActor._reader_label_1a = cold_step
+        OUT["cold_map_n"] = len(cold)
     rows, epoch, solved_at = [], 50, None
+    if FRESH:  # B's report-only fresh reader: bind-time weights, units kept, teach count reset
+        from snn_data_lake.instruments import g5_part_d_cells as cells
+
+        twin = cells._learner(a.reader.labels, cells.PD_H, a.reader.seed)
+        for n, m in zip(learner.neurons, twin.neurons, strict=True):
+            n.w = list(m.w)
+        a.teaches, epoch = 0, 0
+        OUT["fresh_start"] = geo()
     try:
         while epoch < 400:
             t_before = a.__dict__.get("_v2_t", 0)
-            rr._teach(brain, a, R.P, seed, 1, start=epoch)
+            rr._teach(brain, a, R.P, seed, 1, start=0 if HELD_ONLY else epoch)
             epoch += 1
             now = R._read_p(brain, seed, d1)
+            _, its = rr._read(brain, R.P, seed)
+            ahead = sum(i["got"] == i["want"] and i["lead"] >= d1 for i in its)
             rows.append(
                 {
                     "epoch": epoch,
                     "steps": a.__dict__.get("_v2_t", 0) - t_before,
                     "right": now["right"],
+                    "ahead_d1": ahead,
                     "min_lead": now["min_lead"],
                     "floors": now["floors"],
                     "teaches": a.teaches,

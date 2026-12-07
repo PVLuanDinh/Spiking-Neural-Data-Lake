@@ -58,3 +58,43 @@ What the rows show (dev, report-only):
 
 Not run yet: B's report-only fresh reader with both units present from epoch 0 to 400. It is cheap, and it waits
 on A+B saying it is still wanted.
+
+## A+B report-only checks (Dec 7, dev seed 0 staged state, next to B's fresh reader)
+
+No fourth rule was written. All rows are dev, report-only. Script `l2_v2dev.py.txt` (now with `fresh`,
+`heldonly`, `coldkeys` modes) and `l2_check1.py.txt`. Rows: `check1-certify-taught.json`,
+`{fresh,held,cold}-<variant>.json.gz`. "Ahead" = held items whose lead is at least D1 (0.2112); "min lead" =
+smallest held-read lead over the 8 items.
+
+**Check 1, certify what is taught.** A spy records the code the reader is actually taught at each teach
+(epochs 51-400 of v1, 2,800 events). Only 9 distinct taught codes; 1 equals a held-read key; 1 teach event in
+2,800 lands on a held key; no code is taught two labels. The held keys alone certify SEPARABLE_IN_CONE (margin
+0.3772, n 8). Held keys plus taught codes (all, or the last 25 epochs) certify CAPACITY_IN_BAND (margin 0.1772,
+n 16). **The gap is confirmed:** the certificate and the teaching see different codes, and the union does not
+separate inside the band.
+
+| run (epochs to 400) | verdict | right at 400 | ahead at 400 | min lead at 400 | best right | best ahead | max \|w\| (on band) |
+|---|---|---|---|---|---|---|---|
+| check 2, held items only, v1 | NOT SOLVED | 4 | 4 | -0.827 | 7 | 6 | 4.0 (33) |
+| check 2, held items only, centred | NOT SOLVED | 4 | 4 | -0.867 | 7 | 6 | 4.0 (28) |
+| check 2, held items only, (c) | NOT SOLVED | 7 | 5 | -0.785 | 7 | 6 | 2.35 (0) |
+| check 2b, cold held keys, v1 | NOT SOLVED | 7 | 2 | -0.003 | 8 | 7 | 4.0 (38) |
+| check 2b, cold held keys, centred | NOT SOLVED | 8 | 2 | +0.032 | 8 | 7 | 4.0 (21) |
+| check 2b, cold held keys, (c) | NOT SOLVED | 7 | 7 | -0.120 | 7 | 7 | 2.39 (0) |
+| B fresh reader 0-400, v1 | NOT SOLVED | 5 | - | -0.395 | 6 | - | 4.0 (14) |
+| B fresh reader 0-400, (a) | NOT SOLVED | 3 | - | -0.416 | 6 | - | 4.0 (25) |
+| B fresh reader 0-400, (b) | NOT SOLVED | 6 | - | -1.021 | 6 | - | 1.46 (0) |
+| B fresh reader 0-400, (c) | NOT SOLVED | 6 | - | -0.698 | 6 | - | 1.26 (0) |
+
+(The fresh-reader rows were run before "ahead" was added to the script, so that column is blank there.)
+
+**Check 2 as specified (teach only the held items) is confounded.** The held items are still taught through the
+port's teach path, so they arrive with warm, context-dependent codes, not the cold keys the certificate uses.
+It fails for all three rules. Check 2b removes the confound: each held item is taught on its own cold held-read
+key (matched by turn texts, all 8 mapped), from the staged weights.
+
+**Check 2b, read:** with teaching and certificate on the same keys, v1 and centred reach 8/8 right but settle at
+zero lead (min lead about 0, 2 of 8 ahead by D1), with many weights on the band. (c) keeps 7/8 ahead by D1 but
+leaves one item wrong (lead -0.12) with weights well under the band and 2 gated steps every epoch. None reaches
+the certified margin 0.377 inside the band. So the key gap is real, but closing it is not enough on its own for
+these rules from the staged weights.
