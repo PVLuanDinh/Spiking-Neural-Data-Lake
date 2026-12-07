@@ -6254,6 +6254,28 @@ class Brain:
         "or wait for the re-solve repair (not built; the skipped rows stay in the lake for it)"
     )
 
+    @staticmethod
+    def _g9_at_teach_cap(actors):
+        """Item 3 owed line 2: every registered label_margin_v1 actor still UNSOLVED with
+        teaches >= its teach_cap (a solved reader is frozen and drops off; a refused one is not in
+        the registry). The hand-off to growth, never a silent stall."""
+        return {
+            pid: {"teaches": a.teaches, "teach_cap": a.factory["teach_cap"]}
+            for pid, a in sorted(actors.items())
+            if "teach_cap" in a.factory
+            and a.reader.solved is None
+            and a.teaches >= a.factory["teach_cap"]
+        }
+
+    def _g9_report_teach_caps(self, actors):
+        """The boot line (A's form, A+B 11:11Z): one line per reader unsolved at its teach cap."""
+        for pid, row in self._g9_at_teach_cap(actors).items():
+            self._report_ixn_refusal(
+                f"posed actor {pid} unsolved at teach cap "
+                f"({row['teaches']} teaches, cap {row['teach_cap']}); waits on growth",
+                ValueError("POSED_TEACH_CAP"),
+            )
+
     def _g9_report_refusals(self, ixn, only=None):
         """One line per refused posed actor (boot, and a rollback that refuses one mid-session),
         and one per actor back in service after an earlier refusal."""
@@ -6805,7 +6827,8 @@ class Brain:
         """The multi-problem port's read (step 2d-i condition 2): actors, every refused actor by
         name with its reason (its units stay in the population, frozen per frozen_by; its problem
         cannot teach until restored), the population size, freeze rows, the mid-episode binds and
-        this session's refused joins. Pure."""
+        this session's refused joins, and every label_margin_v1 actor unsolved at its teach cap
+        with its count. Read after a reopen it is the boot report. Pure."""
         with self._r2_lock:
             pop = self._g9_population
             return {
@@ -6819,6 +6842,8 @@ class Brain:
                 "units": None if pop is None else len(pop.units),
                 "frozen_by": {} if pop is None else copy.deepcopy(pop.frozen_by),
                 "mid_episode_binds": [] if pop is None else copy.deepcopy(pop.mid_episode_binds),
+                # item 3 owed line 2: the hand-off to growth, never a silent stall
+                "unsolved_at_teach_cap": self._g9_at_teach_cap(self._g9_actors),
                 **copy.deepcopy(self._g9_port_counts),
                 **(
                     {}
@@ -7421,10 +7446,37 @@ class Brain:
         value = self._g9_composite_fill(value, mode)
         value = self._g9_composite_solved(value)
         value = self._g9_trace_marker(value, mode)
+        if (
+            mode == "live"
+            and type(value) is dict
+            and value.get("op") == "bind"
+            and type(value.get("factory")) is dict
+            and value["factory"].get("reader_teach") == posed_problem.READER_TEACH_RULE
+        ):
+            # POSED-READER RULE dormant landing (A+B 11:01Z item 3, A's stricter form): no live posed
+            # caller until the posed-reader band lands (G3 row); first live use is Luan's. The cap's
+            # source is judged first (item 3 owed line 1), so it already holds for the first live bind
+            live_home = self._g9_on_live_home()
+            _need(
+                not live_home
+                or value["factory"].get("teach_cap")
+                == posed_problem.teach_cap_for(
+                    value["factory"].get("problem_id"), value["factory"].get("seed")
+                ),
+                "TEACH_CAP_SOURCE: a live-home bind carries teach_cap = TEACH_CAP_V1 x the problem's "
+                "items per epoch (the registered source)",
+            )
+            _need(
+                not live_home,
+                "READER_RULE_DORMANT: label_margin_v1 has no live caller yet (dormant landing; the "
+                "first live use is Luan's)",
+            )
         source = posed_source(value)  # pure primitive validation, no feature extraction/RNG
         pid, op = value["problem_id"], value["op"]
         # H fold: live only, before the append; replay (`_effect` from the journal) accepts v1
-        _need(posed_problem.live_read_ok(value), "G9_READ_V: a live judged read must carry read_v 2")
+        _need(
+            posed_problem.live_read_ok(value), "G9_READ_V: a live judged read must carry read_v 2"
+        )
         _need(
             op not in posed_problem.BRACKET_MARKS,
             "a bracket mark is written by the trial commit only",
@@ -7493,6 +7545,14 @@ class Brain:
                 or (op != "bind" and pid in self._g9_actors),
                 "binding/admission order",
             )
+            if op == "teach":  # POSED-READER RULE stop (A+B 11:01Z item 1): the bind row's cap
+                capped = self._g9_actors[pid]
+                _need(  # a solved reader is frozen already (G9_SOLVED_FROZEN): the cap meets unsolved
+                    "teach_cap" not in capped.factory
+                    or capped.teaches < capped.factory["teach_cap"],
+                    f"POSED_TEACH_CAP: {pid} is unsolved after its {capped.factory.get('teach_cap')}"
+                    " teaches (the bind row's cap); refused before the append",
+                )
             if op == "admit" or (op == "bind" and value["factory"]["population_origin"] == "born"):
                 # An unsettled batch (birth without its spend row) is refused by name BEFORE
                 # the common writer appends or any actor is installed; nothing is guessed.
@@ -7826,7 +7886,9 @@ class Brain:
         with self._r2_lock:
             _need(self._r2_fault is None, "common all-learning latch is closed")
             _need(self._g9_trial is None and self._g9_bracket is None, "a posed trial is open")
-            _need(not self._g9_unabandoned, "G9_BRACKET_UNABANDONED: an open bracket is unabandoned")
+            _need(
+                not self._g9_unabandoned, "G9_BRACKET_UNABANDONED: an open bracket is unabandoned"
+            )
             _need(
                 problem_id in self._g9_actors and problem_id not in self._g9_refused,
                 "G9_NO_TRIAL: a trial opens on a bound, unrefused problem",
@@ -7906,7 +7968,10 @@ class Brain:
             committed = {p: self._g9_actors[p] for p in trial["slice"]}
             if self._g9_slice_digest(committed, self._g9_population) != trial["open_digest"]:
                 if trial["slice_touched"]:
-                    return ("concurrent", "the committed slice moved under a journaled slice effect")
+                    return (
+                        "concurrent",
+                        "the committed slice moved under a journaled slice effect",
+                    )
                 # VOID detects a committed move only on a span with no slice-touching append
                 return ("committed", "the committed slice moved with no journaled slice effect")
             return None
@@ -8080,6 +8145,21 @@ class Brain:
             return value
         op = value.get("op")
         f = value.get("factory")
+        if op == "bind" and type(f) is dict:
+            # POSED-READER RULE row (A+B 09:07Z, Q5): a NEW bind on the live home carries the one
+            # rule; journal replay never passes here, so old rows replay as written
+            from snn_data_lake.readout.posed_problem import READER_TEACH_RULE
+
+            _need(
+                f.get("reader_teach") == READER_TEACH_RULE or not self._g9_on_live_home(),
+                "READER_RULE_LIVE: a new posed bind on the live home must carry reader_teach "
+                "label_margin_v1",
+            )
+            _need(
+                "reader_band" in f or not self._g9_on_live_home(),
+                "READER_BAND_LIVE: a new posed bind on the live home must carry reader_band "
+                "ratchet_v1 (posed-reader band row)",
+            )
         if op == "bind" and type(f) is dict and "trace" not in f:
             f = {**f, "trace": TRACE_PER_EVENT}
             if "composite" in f and "credit" not in f:  # alpha row (b) r1: unit-own credit
@@ -8415,6 +8495,7 @@ class Brain:
                     if actor.factory["population_origin"] == "born"
                 )
                 self._g9_report_refusals(staged)
+                self._g9_report_teach_caps(staged_actors)
                 moved = {
                     pid: actor.reader
                     for pid, actor in sorted(staged_actors.items())

@@ -265,3 +265,13 @@ Open for A+B (r4):
   No seed runs before A+B's go on the driver sha. Dev smoke (unclaimed dev seed 0, i.S0C1): 20/20 offers refused at
   silence (c1d, ii.twin, ii.xor each; split cue 20, part 40), starvation trigger fired at offer 10, Q RETAINED, P
   joined unsolved 4/8. Smoke only; not a reading.
+
+### 6.5 Block HELD, dev finding (A+B 08:58-08:59Z, relayed)
+- Second dev smoke (unclaimed dev seed 0, arm i.S0C0, driver d9c99be1 with an arm argument only): P's bind unit
+  was refused at bind (as at preflight), so no offer was made: "held by refusing P", "T1 not reached (bind
+  refused)". Nothing was admitted in either smoke.
+- Ruling: 50174-50181 (SEEDS.md line 122) stay UNCLAIMED-HELD, not spent. They are reserved for an unchanged
+  d9c99be1 re-run once selective units exist (unit-source row).
+- DEV FINDING (two smokes, not a reading): "shared admit at fixture width starves at silence; grower-drawn units
+  fire on the solved actors' own part texts 2:1 over the cue" (i.S0C1: 20/20 offers refused at step 2, split
+  part 40 : cue 20; i.S0C0: the bind unit itself refused).

@@ -498,9 +498,24 @@ def test_r_plain_is_refused_on_the_live_home(monkeypatch):
         _bind(brain, problem_id="ii.xor", first=0, origin="constructed")
         _bind(brain, problem_id="ii.twin", first=10, origin="constructed")
         monkeypatch.setattr(brain, "_g9_on_live_home", lambda: True)
+        # POSED-READER RULE row (2026-12-07, Q5): a live-home bind must carry the one reader rule,
+        # so both binds carry it; the plain refusal is still the one under test
+        from snn_data_lake.instruments import g5_part_d_cells as cells
+
+        d1 = posed_problem.reader_d1(cells._learner(["A", "B"], cells.PD_H, 0))
+        plain = _marked(brain, "plain")
+        cap = posed_problem.teach_cap_for(plain["problem_id"], plain["seed"])
+        rule = {"reader_teach": "label_margin_v1", "m_r": d1, "teach_cap": cap}
+        # POSED-READER BAND row (2026-12-07): a live-home bind must also carry the reader band
+        band = posed_problem.canonical_out_w_max(len(plain["labels"]), plain["seed"])
+        rule["reader_band"] = {"form": posed_problem.READER_BAND_FORM, "w_max": band}
         with pytest.raises(PosedRefused, match="OUT_RULE_PLAIN_DEV_ONLY"):
-            brain.bind_part_d_reader(_marked(brain, "plain"))
-        brain.bind_part_d_reader(_marked(brain, "1a"))
+            brain.bind_part_d_reader({**_marked(brain, "plain"), **rule})
+        # item 3 (A+B 11:01Z): the rule is dormant, so the live home refuses the marked bind as well
+        with pytest.raises(PosedRefused, match="READER_RULE_DORMANT"):
+            brain.bind_part_d_reader({**_marked(brain, "1a"), **rule})
+        monkeypatch.setattr(brain, "_g9_on_live_home", lambda: False)
+        brain.bind_part_d_reader({**_marked(brain, "1a"), **rule})
         assert brain._g9_actors[Q].factory["out_rule"] == "1a"
 
 

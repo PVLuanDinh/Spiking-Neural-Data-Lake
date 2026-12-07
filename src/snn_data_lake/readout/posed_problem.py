@@ -348,9 +348,13 @@ def behaviour_digest(reader):
     # two teach steps, never chosen by the twin's own answer: the first on a continuous vector,
     # the second on a pool-form mask. "One per outcome (right, wrong)" is exact for the producer
     # and bypass arms only; the label-taught arms take two fixed labels, and NOTUNE takes none.
+    # POSED-READER RULE row (A+B 09:28Z fold 3): this probe GATES restores (G9_BEHAVIOUR_CHANGED), so a
+    # reader bound with label_margin_v1 is probed in its own form, the label step (its producer is
+    # never invoked); every other reader keeps the arm's form, so no saved digest moves
+    label_form = getattr(reader, "rule", None) == READER_TEACH_RULE
     for i, (outcome, vector) in enumerate(zip(PD_OUTCOME, (vectors[0], vectors[-1]), strict=True)):
         feedback = reader.labels[i % len(reader.labels)]
-        if producer is not None:
+        if producer is not None and not label_form:
             feedback = float(producer.factor(f"g9.probe.{i}", outcome))
         elif reader.arm == "RSTDP_BYPASS":
             feedback = float(outcome)
@@ -429,6 +433,9 @@ class OwnedPartDReader:
         #: None while the problem is open; the line set it was solved at, once solved (R1)
         self.solved = None
         self.producer = None
+        #: POSED-READER RULE row: READER_TEACH_RULE when the actor's factory binds it, else None; set by
+        #: PosedActor from the bind row (never saved: the bind row is the record); picks the probe form
+        self.rule = None
         if arm in ("RSTDP_BRAIN", "RSTDP_BRAIN_SHUF", "RSTDP_BRAIN_PRODNEUTER"):
             self.producer = BrainProducer(seed, neutered=arm == "RSTDP_BRAIN_PRODNEUTER")
 
@@ -623,6 +630,8 @@ class OwnedPartDReader:
         staged = type(self)(
             tp.PROBLEMS[self.problem_id], self.labels, self.seed, self.arm, self.reservoir_of
         )
+        staged.rule = self.rule  # the bound rule picks the probe's form (behaviour_digest)
+        staged.learner._g9_reader_band = self.learner._g9_reader_band  # band row: the probe too
         staged.learner._restore_snapshot(saved["learner"])
         _merge_state(staged.producer, saved["producer"])
         probe = None
@@ -814,7 +823,8 @@ def posed_source(value):
             type(f) is dict
             and set(f)
             - {"engine_binding", "out_band", "composite", "trace", "credit", "composite_port"}
-            - {"answer", "m_out", "out_rule", "out_w_max", "reader_teach", "m_r"}
+            - {"answer", "m_out", "out_rule", "out_w_max", "reader_teach", "m_r", "teach_cap"}
+            - {"reader_band"}
             == {
                 "problem_id",
                 "labels",
@@ -832,6 +842,17 @@ def posed_source(value):
             "factory fields",
         )
         need(f["population_origin"] in {"born", "constructed"}, "named real population origin")
+        rb = f.get("reader_band")  # POSED-READER BAND row r1: the ratchet marker, exact shape
+        need(
+            rb is None
+            or type(rb) is dict
+            and set(rb) == {"form", "w_max"}
+            and rb["form"] == READER_BAND_FORM
+            and type(rb["w_max"]) is float
+            and math.isfinite(rb["w_max"])
+            and rb["w_max"] > 0.0,
+            "reader_band: {form ratchet_v1, w_max finite float > 0}",
+        )
         # G10 step 3: the shared-population marker, on a composite's port bind only, exactly
         need(
             ("composite_port" in f) == ("composite" in f and value.get("population") is True)
@@ -872,19 +893,37 @@ def posed_source(value):
         )
         need(
             "reader_teach" not in f
+            or f["reader_teach"] == READER_TEACH_RULE
             or (f["reader_teach"] in (READER_TEACH, READER_TEACH_MARGIN) and "composite" in f),
-            "reader_teach: label_1a or label_1a_margin on a composite factory only",
+            "reader_teach: label_margin_v1 on any factory; label_1a or label_1a_margin on a "
+            "composite factory only",
         )
+        # POSED-READER RULE row (A+B 09:07Z): label_margin_v1 carries m_r; its value is checked
+        # equal to the reader's D1 where the reader exists (PosedActor construction)
         need(
-            ("m_r" in f) == (f.get("reader_teach") == READER_TEACH_MARGIN)
+            ("m_r" in f) == (f.get("reader_teach") in (READER_TEACH_MARGIN, READER_TEACH_RULE))
             and (
                 "m_r" not in f
                 or type(f["m_r"]) is float
                 and math.isfinite(f["m_r"])
                 and f["m_r"] > 0.0
             ),
-            "m_r: a finite float > 0, only with reader_teach label_1a_margin",
+            "m_r: a finite float > 0, only with reader_teach label_1a_margin or label_margin_v1",
         )
+        # POSED-READER RULE stop (A+B 11:01Z item 1; per problem 11:14Z): every label_margin_v1 bind
+        # carries a teach cap in teach events, at most teach_cap_for(problem, seed); an unsolved
+        # reader at its cap is refused at the door
+        need(
+            ("teach_cap" in f) == (f.get("reader_teach") == READER_TEACH_RULE)
+            and ("teach_cap" not in f or type(f["teach_cap"]) is int and f["teach_cap"] > 0),
+            "teach_cap: a positive int, exactly with reader_teach label_margin_v1",
+        )
+        if "teach_cap" in f:
+            cap = teach_cap_for(f["problem_id"], f["seed"])
+            need(
+                f["teach_cap"] <= cap,
+                f"teach_cap: at most TEACH_CAP_V1 x the problem's items per epoch ({cap})",
+            )
         need(
             f.get("trace", TRACE_PER_EVENT) == TRACE_PER_EVENT,
             "trace: present only as per_event (eligibility row r1)",
@@ -1161,7 +1200,10 @@ def posed_source(value):
             and all(
                 type(p) is str
                 and type(r) is dict
-                and set(r) == ({"solved", "digest", "held_out"} if "digest_v" in base else {"solved", "digest"})
+                and set(r)
+                == (
+                    {"solved", "digest", "held_out"} if "digest_v" in base else {"solved", "digest"}
+                )
                 and r["solved"] is True
                 and type(r["digest"]) is str
                 and (
@@ -1284,6 +1326,61 @@ OUT_RULES = ("1a", "1b", "plain")
 READER_TEACH = "label_1a"
 #: reader margin row r1 (A+B 04:13Z): the same gate, an answer counting as right only by margin m_r
 READER_TEACH_MARGIN = "label_1a_margin"
+#: POSED-READER RULE row (DESIGN posed-reader-rule-DESIGN-1207.md r1, A+B confirmed for build
+#: 2026-12-07 09:07Z): the one answer-learning rule for EVERY posed problem: the label_1a_margin step
+#: with its floor fixed by the reader, m_r = reader_d1(learner). Any factory; one-way door.
+READER_TEACH_RULE = "label_margin_v1"
+#: POSED-READER BAND row (DESIGN g10-posed-reader-band-DESIGN-1207.md r1, A+B 11:04Z): the reader's
+#: ratchet at the canonical w_max; a one-way door on the bind factory
+READER_BAND_FORM = "ratchet_v1"
+#: the label_1a-family markers (one gate, `_reader_label_1a`); the reward path never runs under them
+READER_TEACH_GATED = (READER_TEACH, READER_TEACH_MARGIN, READER_TEACH_RULE)
+#: teach_cap's registered source (A+B 2026-12-07 11:05Z item 3 owed line 1; per-problem 11:14Z): 400
+#: teach EPOCHS, the L1 cap of amendment A1 (c1040d31, stated before data). The door counts teach
+#: EVENTS (one learn_part_d_episode = one item), so a bind's cap is teach_cap_for(problem, seed)
+TEACH_CAP_V1 = 400
+#: epochs teach_cap_for compares for one item count
+TEACH_CAP_EPOCHS_CHECKED = 4
+
+
+def teach_cap_for(problem_id, seed):
+    """A label_margin_v1 bind's teach cap in teach events: TEACH_CAP_V1 epochs x the item count of
+    the problem's own first teach epoch from the registered texts, never from the caller. Raised
+    only by a dated amendment after the posed-reader band lands."""
+    from snn_data_lake.readout import taught_problems as tp
+
+    _need(
+        problem_id in tp.PROBLEMS, "teach_cap: a registered problem (its texts give the item count)"
+    )
+    _need(type(seed) is int, "teach_cap: an int factory seed")
+    # A 11:18Z: the cap assumes every epoch has one item count (teach_epochs samples the same item
+    # list each epoch); refused if the first TEACH_CAP_EPOCHS_CHECKED epochs disagree
+    sizes = {len(e) for e in tp.PROBLEMS[problem_id].teach_epochs(seed, TEACH_CAP_EPOCHS_CHECKED)}
+    _need(
+        len(sizes) == 1,
+        f"teach_cap: {problem_id}'s teach epochs differ in item count {sorted(sizes)}",
+    )
+    return TEACH_CAP_V1 * sizes.pop()
+
+
+def reader_d1(learner):
+    """D1 = lr x |phi|^2 (design sec 10.2): the drive change one +1 deposit on code i makes on code i,
+    and the largest it makes on any code (Cauchy-Schwarz; rank_code is a permutation, so |phi|^2 is a
+    constant of the reader). Read from the learner's own kernels: PSP and eligibility."""
+    n = learner.neurons[0]
+    _need(
+        all((m.lr, m.a_plus, m.tau_plus) == (n.lr, n.a_plus, n.tau_plus) for m in learner.neurons)
+        and float(n.tau_plus) == float(learner.tau)
+        and learner.stack is None
+        and learner.naca is None,
+        "reader_d1: one deposit kernel per reader, eligibility kernel = PSP kernel, no stack/naca",
+    )
+    total = 0.0
+    for k in range(learner.n_in):
+        dt = learner.t_post - k
+        if dt > 0.0:
+            total += learner._psp(dt) * (n.a_plus * math.exp(-dt / n.tau_plus))
+    return float(n.lr) * total
 
 
 def out_arm_d(arm, *, li, d, target, answer, stats):
@@ -1405,6 +1502,8 @@ def retention_digest(brain, problem_id):
     if getattr(actor, "shared", False):
         return brain.held_output_record(problem_id)["digest"]
     return actor.held_digest()
+
+
 #: the keyed-source separator: never inside a plain label or a part id (namespacing, B)
 SOURCE_SEP = ":"
 
@@ -1769,6 +1868,20 @@ class PosedActor:
             reservoir_of,
         )
         _need(self.reader.labels == tuple(_IXN_INTENTS), "canonical ordered output vocabulary")
+        if factory.get("reader_teach") == READER_TEACH_RULE:
+            self.reader.rule = READER_TEACH_RULE
+        if "reader_band" in factory:  # band row r1: the one accessor's value, never another
+            band = canonical_out_w_max(len(factory["labels"]), factory["seed"])
+            _need(
+                factory["reader_band"]["w_max"] == band,
+                f"reader_band: w_max must equal the canonical accessor's ({band})",
+            )
+            self.reader.learner._g9_reader_band = band
+        _need(
+            factory.get("reader_teach") != READER_TEACH_RULE
+            or factory["m_r"] == reader_d1(self.reader.learner),
+            "m_r: label_margin_v1's floor must equal the reader's D1 (lr x |phi|^2)",
+        )
         check_source_namespace(self.reader.labels)
         self.units = units_from_rows(factory["units"], len(_IXN_INTENTS))
         _need(
@@ -1991,7 +2104,9 @@ class PosedActor:
             and sl.factory.get("wiring") == ol.factory.get("wiring"),
             "one return source vocabulary, sign set, rule and wiring per population",
         )
-        _need(not attach or set(os_) <= set(ss), "actor segment differs from the population carrier")
+        _need(
+            not attach or set(os_) <= set(ss), "actor segment differs from the population carrier"
+        )
         own_ids = [u.unit_id for u in own_units]
         if attach:
             by_id = {u.unit_id: u for u in shared.units}
@@ -2195,7 +2310,9 @@ class PosedActor:
             return None
         y = self.factory["labels"].index(value["turns"][-1][2])
         units = {}
-        for u in self.segment_units():  # step 3: the actor's own units (keyed rows target only them)
+        for (
+            u
+        ) in self.segment_units():  # step 3: the actor's own units (keyed rows target only them)
             drives = [_drive(u, ranks, tau, t, afferents=afferents) for t in range(1, u.window + 1)]
             peak = max(drives)
             if self.factory.get("answer") == COMPOSITE_ANSWER:  # path r1: should = role is y
@@ -2222,7 +2339,10 @@ class PosedActor:
         learner = self.reader.learner
         tgt, pred = learner.responses.index(label), learner.responses.index(answer)
         counted = pred
-        if pred == tgt and self.factory.get("reader_teach") == READER_TEACH_MARGIN:
+        if pred == tgt and self.factory.get("reader_teach") in (
+            READER_TEACH_MARGIN,
+            READER_TEACH_RULE,
+        ):
             code = learner.encode(features)
             drives = [learner._drive(n, code) for n in learner.neurons]
             lead = drives[tgt] - max(v for k, v in enumerate(drives) if k != tgt)
@@ -2371,7 +2491,7 @@ class PosedActor:
                 if self.reader.arm == "RSTDP_BRAIN_SHUF"
                 else value["turns"][-1][2]
             )
-            if self.factory.get("reader_teach") in (READER_TEACH, READER_TEACH_MARGIN):
+            if self.factory.get("reader_teach") in READER_TEACH_GATED:  # READER_TEACH_RULE incl.
                 self._reader_label_1a(value, event_id, features, answer, label)
             elif self.reader.arm != "RSTDP_NOTUNE":
                 if self.reader.producer is not None:
@@ -2397,7 +2517,7 @@ class PosedActor:
                 finally:
                     learner._g9_neuron_mask = old_mask
             if (
-                self.factory.get("reader_teach") in (READER_TEACH, READER_TEACH_MARGIN)
+                self.factory.get("reader_teach") in READER_TEACH_GATED
                 or self.reader.arm != "RSTDP_NOTUNE"
             ) and self.factory.get("answer") == COMPOSITE_ANSWER:
                 credit = self._unit_credit(value, ranks, tau, afferents)  # roles before the deposit
