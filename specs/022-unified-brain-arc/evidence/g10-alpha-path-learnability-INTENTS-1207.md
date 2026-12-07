@@ -1,4 +1,4 @@
-# G10 alpha UNIT-TO-ANSWER PATH learnability run: INTENTS r0 (pre-data, 2026-12-07, G3)
+# G10 alpha UNIT-TO-ANSWER PATH learnability run: INTENTS r1 (pre-data, 2026-12-07, G3; r1 = sec 11, A+B 00:37Z)
 
 Draft for A+B. Committed on its own, before any seed (B). Seeds: claimed by the coordinator ONLY after A+B confirm
 this file; G3 proposes no numbers. Nothing here runs on a live home (throwaway homes only; the live home refuses
@@ -105,3 +105,32 @@ Overall, per arm:
 
 No composition claim. The parts are planted; the parts are presented in this process; delivery is pinned; Q's
 reader feed path is unlearned. No live use. Owed line (b) (composite teaching through the trial path) is separate.
+
+## 11. r1: A+B CONFIRMED WITH CHANGES (relay 2026-12-07 00:37Z), union. Replaces r0 text where they differ
+
+Written before any seed claim.
+
+- Q1: E_D = 10 (sec 6 stands). Reported per run: the epoch at which out first turns positive, and the out
+  trajectory per label at every epoch end for every arm, so "positive, then pressed back to 0" shows.
+- Q2: S-high is the ONLY judged start. Every S-low run must come out DEADLOCK ("learning needs a firing start");
+  any other S-low outcome is an INSTRUMENT FAULT.
+- Q3: A's tiered labels (written before the run). For a judged run (S-high, not DEADLOCK):
+  - PATH SHOWN: the learned role's polytope passes at exact (2, 2), the unit's own spikes agree, AND Q's end-to-end
+    read answers the AND label right on all 4 combos.
+  - UNIT LEARNABLE, PATH NOT SHOWN: the polytope passes and the spikes agree, but Q's read is wrong on at least one
+    combo.
+  - NOT SHOWN: no role at the end, or the polytope fails.
+  - DEADLOCK: max(out) <= 0 at the end of epoch E_D (not judged on any polytope).
+  - Per arm, the label is the weakest over the 8 S-high runs (order: PATH SHOWN > UNIT LEARNABLE, PATH NOT SHOWN >
+    NOT SHOWN; DEADLOCK named apart). Polytope and spikes must agree (as in the re-run); disagreement = FAULT.
+- Sec 7's agreement fault check ("where the unit fires, Q answers the role's label") is WITHDRAWN. Replaced by:
+  - (B) Instrument red inside the run: on every Q read, the out term recorded in the read equals out[k] x the unit's
+    spike PSP (the `grown_drives` value) for that unit and label, recomputed independently by the driver.
+  - (A) Fixture red before the first seed: a planted large out (2.0 on the role label, other labels 0) flips Q's
+    read to that label on a firing combo.
+  - Either failing = INSTRUMENT FAULT, stops the read.
+- Reported result "out steers the read" (every run, not judged): the count of firing trials (teach and read) where
+  Q's read answers the role's label, out of the firing trials; and per combo at the end, the out-term contribution
+  to the role label against the reader's own margin (its top drive minus its drive for the role label, out term
+  excluded).
+- All three predictions (sec 5) stay as written.
