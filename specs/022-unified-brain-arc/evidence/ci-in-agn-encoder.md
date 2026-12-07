@@ -28,3 +28,12 @@ MARGIN while its lower bound is not above 0 is decided null. Cap: 30 seeds; unde
 look 1: SD 0.046 (a) / 0.034 (b), mde 0.053 (a) / 0.040 (b); (b) decided null by futility.
 
 NULL-RECORD: ci-in-agn-encoder | units=64 | ticks=30 | seeds=10 | mde=0.04000 | retest=PENDING since ce73e828f009b4a8cea068e0a63bc0e182c89044
+
+Retest owed (dated 2026-12-07, split by reviewers C+D option B): this file and the per-step option it
+judges moved off the CI-IN landing branch to `claude/agn-perstep-640`, which lands only with the
+640-unit RETEST-RECORD (prereg `ci1-prereg/agn-retest640/PREREG-CI-IN-AGN-RETEST640-DRAFT.md`, r4,
+not frozen). The NULL-RECORD above is unchanged. State on 2026-12-07: the pre-freeze range check
+HALTED (both arms in band, UNT 0.228 / AGN 0.221 vs band [0.115, 0.458]; the x0.1 planted red left the
+band, the x10 red did not: rate 0.432, saturating below the top), so the prereg owes a fold of that red
+before freeze; the 1-epoch timing probe took 1,118 s (UNT) and 1,154 s (AGN). Still owed: that fold,
+the ceiling check, both reviewers' acks on the frozen sha, then the scored seeds from 9420.
