@@ -324,3 +324,20 @@ R-NO-CLIP (posed reader has stack None and naca None; `label_band` None). Plus s
   plain refusal is still the one under test; it passes. Tests use reader_d1 on a fresh reader for the factory
   value (exact float); the pinned sum differs only in summation order and is checked to 1e-12.
 - Not run: the full battery (test-at-the-end rule).
+
+## 13. A+B CONFIRMED the build 7c1aeabb (relay 2026-12-07 09:28Z); folds (2) and (3), built
+
+- (2) Static replay red accepted; DYNAMIC partner added: R-REPLAY-DYNAMIC (every learner's `replay` raises,
+  class-level; teach, held read, checkpoint, in-process restart from the journal, held read again; throwaway home).
+  Passes: the marked reader restores with byte-equal state mark and held_out.v1 digest.
+- (3) From code: the save-time probe GATES. `OwnedPartDReader._bound` saves `behaviour_digest`; at restore
+  `load_state_dict` recomputes it on a staged twin and refuses "G9_BEHAVIOUR_CHANGED" when it differs (same
+  host), "G9_PROBE_RAISED" when the probe raises. So, per the gating branch: a reader bound with
+  label_margin_v1 is probed in ITS OWN form, the label step (no producer, copy or own, is invoked).
+  `OwnedPartDReader.rule` (None, or READER_TEACH_RULE set by PosedActor from the bind row; never saved, the bind
+  row is the record; copied onto the staged twin at restore) picks the form. Every other reader keeps the arm's
+  form, so no saved digest moves (red against d9c99be1's `behaviour_digest`).
+- Reds added: R-REPLAY-DYNAMIC, R-PROBE-LABEL-FORM (marked digest equals the same reader's with no producer;
+  a raising producer class is never reached; put-back: the old condition fails it), R-PROBE-UNMARKED-UNCHANGED,
+  R-SAVE-BYTE-EQUAL (state_dict, held_out.v1 record and the journal's episodes byte-equal across a probed save).
+  28 pass; posed actor and feed-path suites green.

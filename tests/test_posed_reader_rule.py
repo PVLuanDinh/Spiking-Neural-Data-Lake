@@ -433,3 +433,89 @@ def test_r_cone_marker_passed_the_loop_hands_the_marker_to_the_certificate():
 def test_r_one_helper_one_gate_call_site():
     src = Path(posed_problem.__file__).read_text(encoding="utf-8")
     assert len(re.findall(r'out_arm_d\(\s*"1a"', src)) == 1
+
+
+# ---- A+B 09:28Z folds (2) and (3): reds before the probe change's run ----
+def test_r_replay_dynamic_a_raising_replay_survives_teach_held_read_restart_and_replay(monkeypatch):
+    """(2, A) test-time DYNAMIC partner of R-NO-UNGATED-REPLAY: every learner's `replay` raises
+    (class-level; the stricter form), then a full teach, held read, checkpoint, in-process restart
+    from the journal, and held read again. Throwaway home: nothing persists."""
+    from snn_data_lake.engine.brain import make_brain
+    from snn_data_lake.substrate import home
+
+    def boom(self, *a, **k):
+        raise AssertionError("learner.replay called")
+
+    with _private_brain() as (brain, _):
+        _, _, a = _bind_marked(brain)
+        monkeypatch.setattr(interaction_learning.SpikingInteractionLearner, "replay", boom)
+        for _ in range(3):
+            _epoch(brain, a, "ii.twin")
+        held = brain.held_output_record("ii.twin")
+        want = a.reader.state_mark()
+        assert brain._flush_interaction_learner()
+        brain.close()
+        brain._r2_draft_closed = True
+        home.require_isolated_home()
+        again = make_brain(seed=0, persist=True)
+        try:
+            assert again._r2_fault is None
+            b = again._g9_actors["ii.twin"]
+            assert b.reader.rule == RULE and b.reader.state_mark() == want
+            assert again.held_output_record("ii.twin")["digest"] == held["digest"]
+        finally:
+            again.close()
+
+
+def test_r_probe_label_form_a_marked_reader_is_probed_in_its_own_form(monkeypatch):
+    """(3) behaviour_digest GATES restores (G9_BEHAVIOUR_CHANGED, load_state_dict), so a marked
+    reader is probed in the label form: its digest equals the same reader's with no producer, and no
+    producer (copy or own) is invoked."""
+    import copy
+
+    with _private_brain() as (brain, _):
+        _, _, a = _bind_marked(brain, arm="RSTDP_BRAIN")
+        assert a.reader.rule == RULE and a.reader.producer is not None
+        bare = copy.copy(a.reader)
+        bare.producer = None
+
+        def boom(*_a, **_k):
+            raise AssertionError("producer invoked by the probe on a marked reader")
+
+        monkeypatch.setattr(type(a.reader.producer), "factor", boom)
+        assert posed_problem.behaviour_digest(a.reader) == posed_problem.behaviour_digest(bare)
+
+
+def test_r_probe_unmarked_digest_unchanged_against_the_previous_build():
+    old = _older(BUILD_BEFORE, "src/snn_data_lake/readout/posed_problem.py")
+    with _private_brain() as (brain, _):
+        _, _, a = _bind_marked(brain, rule=None, arm="RSTDP_BRAIN")
+        assert a.reader.rule is None
+        assert posed_problem.behaviour_digest(a.reader) == old.behaviour_digest(a.reader)
+
+
+def test_r_save_byte_equal_state_held_record_and_journal_unchanged_by_a_probed_save():
+    """(3, B): a save that runs the probe leaves the marked reader's state, its held_out.v1 record
+    and the journal rows byte-equal."""
+    from snn_data_lake.substrate.home import load_episodes
+
+    def journal():
+        return json.dumps(list(load_episodes()), sort_keys=True, default=repr)
+
+    with _private_brain() as (brain, _):
+        _, _, a = _bind_marked(brain, arm="RSTDP_BRAIN")
+        for _ in range(3):
+            _epoch(brain, a, "ii.twin")
+        before = (
+            json.dumps(a.state_dict(), sort_keys=True, default=repr),
+            brain.held_output_record("ii.twin"),
+            journal(),
+        )
+        assert a.reader._bound() is not None  # the probe runs (not UNBOUND)
+        assert brain._flush_interaction_learner()
+        after = (
+            json.dumps(a.state_dict(), sort_keys=True, default=repr),
+            brain.held_output_record("ii.twin"),
+            journal(),
+        )
+        assert after == before

@@ -344,9 +344,13 @@ def behaviour_digest(reader):
     # two teach steps, never chosen by the twin's own answer: the first on a continuous vector,
     # the second on a pool-form mask. "One per outcome (right, wrong)" is exact for the producer
     # and bypass arms only; the label-taught arms take two fixed labels, and NOTUNE takes none.
+    # POSED-READER RULE row (A+B 09:28Z fold 3): this probe GATES restores (G9_BEHAVIOUR_CHANGED), so a
+    # reader bound with label_margin_v1 is probed in its own form, the label step (its producer is
+    # never invoked); every other reader keeps the arm's form, so no saved digest moves
+    label_form = getattr(reader, "rule", None) == READER_TEACH_RULE
     for i, (outcome, vector) in enumerate(zip(PD_OUTCOME, (vectors[0], vectors[-1]), strict=True)):
         feedback = reader.labels[i % len(reader.labels)]
-        if producer is not None:
+        if producer is not None and not label_form:
             feedback = float(producer.factor(f"g9.probe.{i}", outcome))
         elif reader.arm == "RSTDP_BYPASS":
             feedback = float(outcome)
@@ -425,6 +429,9 @@ class OwnedPartDReader:
         #: None while the problem is open; the line set it was solved at, once solved (R1)
         self.solved = None
         self.producer = None
+        #: POSED-READER RULE row: READER_TEACH_RULE when the actor's factory binds it, else None; set by
+        #: PosedActor from the bind row (never saved: the bind row is the record); picks the probe form
+        self.rule = None
         if arm in ("RSTDP_BRAIN", "RSTDP_BRAIN_SHUF", "RSTDP_BRAIN_PRODNEUTER"):
             self.producer = BrainProducer(seed, neutered=arm == "RSTDP_BRAIN_PRODNEUTER")
 
@@ -619,6 +626,7 @@ class OwnedPartDReader:
         staged = type(self)(
             tp.PROBLEMS[self.problem_id], self.labels, self.seed, self.arm, self.reservoir_of
         )
+        staged.rule = self.rule  # the bound rule picks the probe's form (behaviour_digest)
         staged.learner._restore_snapshot(saved["learner"])
         _merge_state(staged.producer, saved["producer"])
         probe = None
@@ -1755,6 +1763,8 @@ class PosedActor:
             reservoir_of,
         )
         _need(self.reader.labels == tuple(_IXN_INTENTS), "canonical ordered output vocabulary")
+        if factory.get("reader_teach") == READER_TEACH_RULE:
+            self.reader.rule = READER_TEACH_RULE
         _need(
             factory.get("reader_teach") != READER_TEACH_RULE
             or factory["m_r"] == reader_d1(self.reader.learner),
