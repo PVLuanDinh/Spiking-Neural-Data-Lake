@@ -4037,8 +4037,10 @@ class Brain:
             # P4b (iii): the clock FIRST, so a kill right after the growth flush (R2's K1g) keeps it
             self._flush_circadian()
             self._flush_reservoir()  # D14: beside the clock, so a restart's pool and step agree
-            self._flush_growth()
+            # R2 F2 (A-D, 2026-12-07): the prototypes BEFORE the growth keyed to them, so a kill
+            # between the two keeps every category the night's percepts name
             self._flush_prototypes()  # rank 2b: the prototypes the growth is keyed to
+            self._flush_growth()
             self._flush_coverage()  # T038: the coverage ledger rides the same cadence
             try:
                 from snn_data_lake.substrate.home import save_state
@@ -6744,8 +6746,8 @@ class Brain:
                 pass
         # BEFORE the other saves: this is the one that was missing entirely, and a later failure in
         # this method must not be what decides whether the brain keeps what it grew.
+        self._flush_prototypes()  # rank 2b; R2 F2: before the growth keyed to them
         self._flush_growth()
-        self._flush_prototypes()  # rank 2b
         # P4b (iii): after growth -- a graceful close finishes every flush, so the night block's
         # clock-first order is not needed here
         self._flush_circadian()
