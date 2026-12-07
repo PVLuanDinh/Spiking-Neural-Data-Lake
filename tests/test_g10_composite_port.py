@@ -248,5 +248,40 @@ def test_keyed_sources_never_collide_with_plain_labels():
         posed_problem.check_source_namespace(["GOAL", "GO:AL"])
 
 
+# ---- 6. join / admit silence covers composite actors (A+B 06:12Z MEDIUM) ------------------------
+
+
+def _loud(first):
+    from snn_data_lake.growth.grown_code import GrownUnit
+
+    return tuple(GrownUnit(first + i, (0.1,) * 52, 0.5, 12, 1, (0.0,) * 9) for i in range(2))
+
+
+def test_a_joining_unit_that_fires_on_an_unsolved_composites_items_is_refused_naming_it():
+    """Q unsolved: the old join check walked SOLVED actors only, so a loud P joined silently."""
+    from test_multi_problem_port_2di import _bind_b
+
+    with _port_brain() as (brain, _):
+        _quiet_parts(brain)
+        _bind_q(brain)
+        assert brain._g9_actors[Q].reader.solved is None
+        assert brain._g9_actors[Q].fires_on_taught(_loud(50))  # the planted unit is loud on Q
+        with pytest.raises(PosedRefused, match=f"composite {Q}"):
+            _bind_b(brain, quiet=False, first=50, problem_id="i.S0C0")
+        assert brain._g9_port_counts["composite_refused_not_silent_session_only"] == {Q: 1}
+        assert "i.S0C0" not in brain._g9_actors
+
+
+def test_admission_silence_refuses_a_unit_loud_on_an_unsolved_composite():
+    from test_multi_problem_port_2di import _bind_b
+
+    with _port_brain() as (brain, _):
+        _quiet_parts(brain)
+        _bind_q(brain)
+        _bind_b(brain, first=50, problem_id="i.S0C0")
+        refused, unsolved, _ = posed_problem.held_silence(brain._g9_actors, "i.S0C0", _loud(60), [])
+        assert Q in refused and Q not in unsolved
+
+
 if __name__ == "__main__":
     sys.exit(pytest.main([__file__, "-q"]))
