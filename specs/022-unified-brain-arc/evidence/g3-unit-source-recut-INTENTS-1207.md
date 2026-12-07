@@ -189,3 +189,42 @@ The per-seed counts of every arm are always reported, whatever the reading.
 - A certificate at every checkpoint is fine for dev. The narrowing row is owed before any live use.
 - (A, 2026-12-07 12:59Z) For the narrowing row, beside the certificate cost: the column producer costs 14.3 s per
   candidate at 256 lines (output path design sec 14); worst case 4|S| draws x 14.3 s per problem.
+
+### 9.8 Code cite and wall time (2026-12-07; the wall-time amendment is PROPOSED, pending A+B, before the claim)
+
+- **sham_column cite (Q1):** `growth_loop.sham_column` built at 3331a28f (part 2 layer 1); THE producer
+  `growth_loop.witness_column` at 197bf8a7 (layer 2); both apply `column_from_sensitivity`'s law (8 lines,
+  |f0| = 0.5). k\* = 1 at de611554 (sec 9.5).
+- **Wall time per seed on the cloud box (B, 12:59Z), i.S1C0, |S| = 4** (caps per problem: 4 admits, 16 draws).
+  Measured: teaching 0.16 s/epoch (400 epochs about 65 s); one certificate read 65-70 s (14 re-reads
+  included); one column 14.3 s. Not measured: the door's judge per draw (assumed a few seconds).
+
+  | part | GROWTH worst | GROWTH no lift | SHAM | BARE |
+  |---|---|---|---|---|
+  | teaching | 1 min | 1 min | 1 min | 1 min |
+  | certificate per unsolved checkpoint (16 max) | 19 min | 19 min | 19 min | 19 min |
+  | draws (16 max: column + door) | 5 min | 5 min | 5 min | 0 |
+  | judged re-certificate per admit (4 max) | 5 min | 5 min | 5 min | 0 |
+  | jitter at the lift: 3^4 = 81 cases x one judged read | 95 min | 0 | 95 min if it lifts | 0 |
+  | total | about 2 h 5 min | about 30 min | 30 min to 2 h 5 min | about 20 min |
+
+  The worst case passes the box's ~45-minute life. With k\* = 1 a lift is plausible, so the jitter branch is the
+  expected one for GROWTH. SHAM and BARE are not cheap on certificates (about 20 min each); BARE fits one box life.
+- **Proposed amendment (resumable in-seed checkpoints; replaces "a partial seed reruns whole" for all arms):**
+  1. After every checkpoint, every draw, every admit and every jitter case, one fsynced row is written per
+     (seed, arm). It holds what was done, its result, and a STATE DIGEST: sha256 over the actor's snapshot (object
+     addresses masked), the pool fingerprint, the population state and the loop state (counts, ids and ordinals
+     spent, caps).
+  2. Resume = deterministic replay of the cheap part only. It runs a fresh bind and the same teaching epochs,
+     re-applies each written admit (unit row + column from its row) and the spent ids. Recorded certificate,
+     draw and jitter results are read from their rows, not recomputed. Then the replayed state digest is compared
+     BYTE FOR BYTE with the last written row's digest.
+  3. If they are equal, the run continues from the next step. If they differ, the seed is VOID-RESUME: it is
+     disclosed, never pooled, and rerun whole once from nothing. A second mismatch is a fault.
+  4. Reds before the driver runs:
+     - kill-and-resume at a checkpoint, after a draw and mid-jitter gives byte-identical rows and digests to an
+       uninterrupted dev run;
+     - a planted state change between kill and resume is refused (VOID-RESUME).
+- **Q (A+B):** jitter costs 95 min because each case is a full judged read (14 re-reads). Keep it as is
+  (recommended: the rule is frozen, and resume makes the cost safe), or read jitter cases on the base exact read
+  only (about 5 s each, 7 min total) and label it so?
