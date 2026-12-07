@@ -107,3 +107,16 @@ trial-path line and a retention check under other problems' teaching come before
 
 - R-REWARD-PATH-OFF: with `reader_teach` (either value) on a Q teach, the reader's producer is never called and
   `interact` never receives a float.
+
+## 8. Build record (2026-12-07, G3)
+
+- Code (posed_problem.py): READER_TEACH_MARGIN = "label_1a_margin"; factory key `m_r` (finite float > 0, only with
+  that value; d7bb5efc refuses both by factory field set). `_reader_label_1a`: on the margin value a right answer
+  counts as right only if the target's drive leads every other label's by m_r (learner drives, out term excluded);
+  otherwise `counted` = -1 (never the target), so the one `out_arm_d("1a", ...)` call returns +1 and the existing
+  label step runs (+1 on the target only, since the answer is the target). label_1a unchanged.
+- Reds: tests/test_g10_feed_path.py 23 pass (13 feed-path + 10 margin: R-READER-MARGIN, one helper, 4 refusals,
+  door, R-REWARD-PATH-OFF x2, R-NOTHING-DRIFTS). Put-back: with the margin test removed (counted = target),
+  R-READER-MARGIN fails.
+- Regression: 849 related pass; 3 routed failures as before.
+- NOT RUN: the 48-run read waits for A+B on this sha (B, 04:10Z).

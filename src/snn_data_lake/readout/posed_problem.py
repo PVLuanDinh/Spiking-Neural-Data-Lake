@@ -783,7 +783,7 @@ def posed_source(value):
             type(f) is dict
             and set(f)
             - {"engine_binding", "out_band", "composite", "trace", "credit"}
-            - {"answer", "m_out", "out_rule", "out_w_max", "reader_teach"}
+            - {"answer", "m_out", "out_rule", "out_w_max", "reader_teach", "m_r"}
             == {
                 "problem_id",
                 "labels",
@@ -834,8 +834,19 @@ def posed_source(value):
             "out_v1: out_rule (1a, 1b, plain) and a finite out_w_max > 0 with it",
         )
         need(
-            "reader_teach" not in f or (f["reader_teach"] == READER_TEACH and "composite" in f),
-            "reader_teach: label_1a on a composite factory only (feed-path step r1)",
+            "reader_teach" not in f
+            or (f["reader_teach"] in (READER_TEACH, READER_TEACH_MARGIN) and "composite" in f),
+            "reader_teach: label_1a or label_1a_margin on a composite factory only",
+        )
+        need(
+            ("m_r" in f) == (f.get("reader_teach") == READER_TEACH_MARGIN)
+            and (
+                "m_r" not in f
+                or type(f["m_r"]) is float
+                and math.isfinite(f["m_r"])
+                and f["m_r"] > 0.0
+            ),
+            "m_r: a finite float > 0, only with reader_teach label_1a_margin",
         )
         need(
             f.get("trace", TRACE_PER_EVENT) == TRACE_PER_EVENT,
@@ -1184,6 +1195,8 @@ def out_role(out, m_out):
 OUT_RULES = ("1a", "1b", "plain")
 #: feed-path step r1 (A+B 2026-12-07 03:54Z): a composite Q reader's label teaching gated by out_arm_d 1a
 READER_TEACH = "label_1a"
+#: reader margin row r1 (A+B 04:13Z): the same gate, an answer counting as right only by margin m_r
+READER_TEACH_MARGIN = "label_1a_margin"
 
 
 def out_arm_d(arm, *, li, d, target, answer, stats):
@@ -1938,10 +1951,18 @@ class PosedActor:
         """Feed-path step r1 (A+B 03:54Z, O3): this composite Q reader's own label teaching, gated by
         the ONE helper `out_arm_d` (arm 1a): a right pre-teach answer deposits nothing; a wrong one
         runs the learner's existing label step (+1 on the taught neuron, -1 on the wrong answer). No
-        reward path, no other reader touched."""
+        reward path, no other reader touched. Reader margin row r1 (`label_1a_margin`): a right answer
+        counts as right only if the target's drive leads every other label's by m_r (out term
+        excluded); a thin right answer then gets the same label step (+1 on the target only)."""
         learner = self.reader.learner
         tgt, pred = learner.responses.index(label), learner.responses.index(answer)
-        if out_arm_d("1a", li=tgt, d=1.0, target=tgt, answer=pred, stats={}) == 0.0:
+        counted = pred
+        if pred == tgt and self.factory.get("reader_teach") == READER_TEACH_MARGIN:
+            code = learner.encode(features)
+            drives = [learner._drive(n, code) for n in learner.neurons]
+            lead = drives[tgt] - max(v for k, v in enumerate(drives) if k != tgt)
+            counted = tgt if lead >= self.factory["m_r"] else -1  # -1: never the target
+        if out_arm_d("1a", li=tgt, d=1.0, target=tgt, answer=counted, stats={}) == 0.0:
             return
         old_mask = learner._g9_neuron_mask
         learner._g9_neuron_mask = list(value["neuron_mask"])
@@ -2082,7 +2103,7 @@ class PosedActor:
                 if self.reader.arm == "RSTDP_BRAIN_SHUF"
                 else value["turns"][-1][2]
             )
-            if self.factory.get("reader_teach") == READER_TEACH:  # feed-path step r1
+            if self.factory.get("reader_teach") in (READER_TEACH, READER_TEACH_MARGIN):
                 self._reader_label_1a(value, event_id, features, answer, label)
             elif self.reader.arm != "RSTDP_NOTUNE":
                 if self.reader.producer is not None:
@@ -2108,7 +2129,7 @@ class PosedActor:
                 finally:
                     learner._g9_neuron_mask = old_mask
             if (
-                self.factory.get("reader_teach") == READER_TEACH
+                self.factory.get("reader_teach") in (READER_TEACH, READER_TEACH_MARGIN)
                 or self.reader.arm != "RSTDP_NOTUNE"
             ) and self.factory.get("answer") == COMPOSITE_ANSWER:
                 credit = self._unit_credit(value, ranks, tau, afferents)  # roles before the deposit

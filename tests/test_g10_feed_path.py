@@ -235,3 +235,107 @@ finally:
         line = next(x for x in res.stdout.decode().splitlines() if x.startswith("READER RESTART "))
         got = json.loads(line[len("READER RESTART ") :])
         assert got["fault"] is None and got["mark"] == want
+
+
+# ---- reader margin row r1 (DESIGN g10-alpha-reader-margin-DESIGN-1207.md secs 5 + 7.1;
+# intents 381a6950 + 578ce90a, own commits before these reds ran) ----
+def _margin_marked(brain, m_r, **kw):
+    return {**_q_factory(brain, **kw), "reader_teach": "label_1a_margin", "m_r": m_r}
+
+
+def _plant_lead(monkeypatch, q, label, lead):
+    """PLANTED reader drives of Q's learner only: `label` leads every other label by `lead`."""
+    learner, cls = q.reader.learner, type(q.reader.learner)
+    top, real = learner.neurons[learner.responses.index(label)], cls._drive
+    monkeypatch.setattr(
+        cls,
+        "_drive",
+        lambda self, n, code: (
+            (lead if n is top else 0.0) if self is learner else real(self, n, code)
+        ),
+    )
+
+
+def test_r_reader_margin_thin_right_is_one_target_step_wide_right_is_nothing_wrong_as_1a(
+    monkeypatch,
+):
+    with _private_brain() as (brain, _):
+        a, b, q = _bound(brain, _margin_marked(brain, 0.5, w_target=0.8))
+        calls = _spy_interact(monkeypatch, q)
+        _gg(a, b)
+        _plant_lead(monkeypatch, q, "GOAL", 0.4)  # right by 0.4 < m_r 0.5: thin
+        before = _mark(q)
+        _teach_gg(brain, q)
+        assert calls == ["GOAL"] and _mark(q) != before
+        _plant_lead(monkeypatch, q, "GOAL", 0.6)  # right by 0.6 >= m_r: nothing
+        before = _mark(q)
+        _teach_gg(brain, q)
+        assert calls == ["GOAL"] and _mark(q) == before
+        _plant_lead(monkeypatch, q, "GREET", 5.0)  # wrong: the 1a label step
+        _teach_gg(brain, q)
+        assert calls == ["GOAL", "GOAL"]
+
+
+def test_r_reader_margin_one_helper_and_label_1a_unchanged():
+    src = inspect.getsource(posed_problem.PosedActor._reader_label_1a)
+    assert src.count("out_arm_d(") == 1 and 'out_arm_d("1a",' in src
+    assert posed_problem.READER_TEACH == "label_1a"
+
+
+@pytest.mark.parametrize("bad", ["no_m_r", "m_r_without_margin", "zero", "int"])
+def test_r_reader_margin_refusals(bad):
+    with _private_brain() as (brain, _):
+        f = _margin_marked(brain, 0.2029078)
+        if bad == "no_m_r":
+            del f["m_r"]
+        elif bad == "m_r_without_margin":
+            f["reader_teach"] = READER_TEACH
+        elif bad == "zero":
+            f["m_r"] = 0.0
+        else:
+            f["m_r"] = 1
+        with pytest.raises(PosedRefused, match="m_r"):
+            posed_source({"op": "bind", "problem_id": Q, "factory": f})
+
+
+def test_r_reader_margin_door_the_feed_path_build_refuses_it():
+    old = _older_posed("d7bb5efc")
+    with _private_brain() as (brain, _):
+        f = _margin_marked(brain, 0.2029078)
+        assert posed_source({"op": "bind", "problem_id": Q, "factory": f})
+        with pytest.raises(old.PosedRefused):
+            old.posed_source({"op": "bind", "problem_id": Q, "factory": f})
+
+
+@pytest.mark.parametrize("marker", ["label_1a", "label_1a_margin"])
+def test_r_reward_path_off_the_producer_never_runs_under_reader_teach(monkeypatch, marker):
+    with _private_brain() as (brain, _):
+        f = _marked(brain, w_target=0.8)
+        if marker == "label_1a_margin":
+            f = _margin_marked(brain, 0.2029078, w_target=0.8)
+        a, b, q = _bound(brain, f)
+        assert q.reader.producer is not None  # the reward path exists on this reader
+        produced = []
+        cls = type(q.reader.producer)
+        real = cls.factor
+        monkeypatch.setattr(
+            cls, "factor", lambda self, *x, **k: produced.append(1) or real(self, *x, **k)
+        )
+        calls = _spy_interact(monkeypatch, q)
+        _gg(a, b)
+        for ans in ("GREET", "GOAL", "GREET"):
+            _answer(monkeypatch, q, lambda ans=ans: ans)
+            _teach_gg(brain, q)
+        assert produced == [] and all(type(c) is str for c in calls) and calls
+
+
+def test_r_nothing_drifts_the_label_step_rests_once_every_item_clears_m_r(monkeypatch):
+    with _private_brain() as (brain, _):
+        a, b, q = _bound(brain, _margin_marked(brain, 0.2029078, w_target=0.8))
+        _gg(a, b)
+        _plant_lead(monkeypatch, q, "GOAL", 1.0)  # clears m_r
+        before = (_mark(q), a.held_digest(), b.held_digest())
+        calls = _spy_interact(monkeypatch, q)
+        for _ in range(10):
+            _teach_gg(brain, q)
+        assert calls == [] and (_mark(q), a.held_digest(), b.held_digest()) == before
