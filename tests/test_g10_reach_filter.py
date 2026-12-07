@@ -166,6 +166,64 @@ def test_r_b_every_skipped_actor_reads_byte_identical_staged(monkeypatch, width,
         assert skipped_any >= draws // 2  # the sweep really exercises skips
 
 
+# ---- reach boundary (A 11:26Z): one ulp inside and one ulp outside reach --------------------
+
+
+def _peak(brain, value, unit):
+    """The largest left side `_reach_loud` computes for `unit` on ii.xor's reach: drive + warm bound,
+    with the same float operations in the same order."""
+    from snn_data_lake.growth.grown_code import _drive
+    from snn_data_lake.readout import inseparable_problem as ip
+
+    tau = brain._g9_actors["ii.xor"].reader.learner.tau
+    bound = posed_problem.afferent_bound([unit], value["attachments"], tau)[unit.unit_id]
+    texts = brain._g9_reach_texts(brain._g9_actors, "ii.xor")
+    return max(
+        _drive(unit, ip.ranks(text), tau, t) + bound
+        for text in sorted(texts)
+        for t in range(1, unit.window + 1)
+    )
+
+
+@pytest.mark.parametrize("width", [256, 2048])
+def test_reach_boundary_one_ulp_inside_is_skipped_soundly_one_ulp_outside_is_read(
+    monkeypatch, width
+):
+    """A 11:26Z, before the live enabling ask. A unit with a real drive on ii.xor's reach (weights
+    0.01, not a quiet draw) gets its threshold set from its own peak M = max(drive + bound) over
+    reach(ii.xor), computed with `_reach_loud`'s expression. INSIDE: threshold = nextafter(M, +inf),
+    one ulp above the peak, so the unit cannot cross: ii.xor is skipped, and the skip is SOUND (the
+    full step-3 audit: held items and held_out.v1 byte-identical live vs staged). OUTSIDE: threshold
+    = M, so the peak meets it (`>=`): ii.xor is read."""
+    import dataclasses
+    import math
+
+    from snn_data_lake.growth.grown_code import GrownUnit
+
+    if width != 256:
+        _wide(monkeypatch, width)
+    with _port_brain() as (brain, _):
+        _two(brain)
+        probe = GrownUnit(12, (0.01,) * 52, 1.0, 12, 1, (0.0,) * 9)
+        value, _ = _value_and_ticket(brain, "ii.twin", probe)
+        peak = _peak(brain, value, probe)
+        bound = _peak(brain, value, dataclasses.replace(probe, w_in=(0.0,) * 52))
+        assert bound > 0.0 and peak - bound > 0.0  # a real drive and a real warm bound, not zeros
+
+        inside = dataclasses.replace(probe, unit_id=13, threshold=math.nextafter(peak, math.inf))
+        value, _ = _value_and_ticket(brain, "ii.twin", inside)
+        value["birth_rows"] = [r for r in value["birth_rows"] if r["unit_id"] in (10, 11, 13)]
+        assert _peak(brain, value, inside) == peak < inside.threshold
+        assert _skips(brain, value) == ["ii.xor"]
+        assert _audit(brain, value) == ["ii.xor"]  # skipped soundly
+
+        outside = dataclasses.replace(probe, unit_id=14, threshold=peak)
+        value, _ = _value_and_ticket(brain, "ii.twin", outside)
+        value["birth_rows"] = [r for r in value["birth_rows"] if r["unit_id"] in (10, 11, 14)]
+        assert _peak(brain, value, outside) == peak == outside.threshold
+        assert _skips(brain, value) == []  # read
+
+
 # ---- R-C: coverage; the reads present only reach(A); a planted channel fails the audit -------
 
 

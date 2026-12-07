@@ -257,6 +257,15 @@ reds. It belongs with the envelope tree, before the first run past 10^3 solved a
   256. Every skipped actor's held items and held_out.v1 record are byte-identical live vs staged, and at
   least half the draws skip. Cloud wall time 152 s (256 at 64: 33 s). The exact-threshold edge is still
   the upper quiet weight (0.0094 x U), not a constructed edge (disclosed, as before).
+- A 11:26Z, constructed reach boundary (before the live enabling ask), at 256 and 2,048 lines. Red
+  `test_reach_boundary_one_ulp_inside_is_skipped_soundly_one_ulp_outside_is_read`.
+  - The unit has a real drive (weights 0.01) and a real warm bound. Its peak M = max(drive + bound)
+    over reach(ii.xor) is computed with `_reach_loud`'s expression.
+  - Threshold nextafter(M, +inf), one ulp inside: ii.xor is skipped, and the skip is sound (full
+    step-3 audit byte-identical live vs staged).
+  - Threshold M, on the boundary: ii.xor is read.
+  - Mutation check: `>=` changed to `>` in `_reach_loud` makes the red fail (the boundary unit is then
+    skipped). This replaces the disclosed approximation for the edge.
 - (4) B: the h5py failure is on BATTERY-OWED-PR23.md with its cause.
 - The first enabling run states that it enables the filter and reports `reach_filter_report()` (canary
   count included). Enabling it live is Luan's call.
