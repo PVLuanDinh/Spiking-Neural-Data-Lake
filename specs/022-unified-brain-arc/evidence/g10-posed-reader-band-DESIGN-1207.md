@@ -1,0 +1,115 @@
+# POSED-READER BAND ROW: a ratchet clip on posed readers' weights at the borrowed w_max (DESIGN r0, 2026-12-07)
+
+Owner: G3 (band owner, PR 23). Draft only; nothing built, nothing run. Raised by the posed-reader rule run (PR 57
+02e57627, signed by A and B): on the unsolvable L2 (ii.xor), reader weights grow without bound (16/16; sum |w| about
++0.21 per epoch per moving neuron, max |w| 0.37 -> 5.3 over 200 epochs). Earlier finding (PR 57 cbbdcf57): "posed
+reader unclipped; magnitude not bounded by design". A and B asked for the grown band's form: a ratchet at the
+borrowed w_max that branch K already uses, so reader states are certifiable in band. A live posed caller of the
+rule waits for this row; the rule's code may land dormant once its teach-cap stop is in.
+
+## 1. Code facts (PR 23 d61aea55 and PR 57 02e57627)
+
+- Every write of a posed reader's weights goes through `SpikingInteractionLearner._deposit`
+  (readout/interaction_learning.py ~501-548): `n.reward(d)` (w += lr x d x e), then NACA and the stack, both None
+  on posed readers (PR 57's `reader_d1` asserts it). Two callers on the posed path: the label-gated path
+  (`PosedActor._reader_label_1a` -> `learner.interact`, PR 57 ~2220-2245) and the legacy reward path (unmarked arms,
+  producer feedback). No posed reader write is clipped today.
+- The borrowed band: `canonical_out_w_max(n_labels, seed)` (posed_problem.py ~1274) = `label_band` of the canonical
+  stack = 4.0 (read just now for seeds 0, 1, 50182). Branch K's SEPARABLE needs |w| <= this w_max and margin >=
+  max(D1, 1e-6 x scale); D1 = 0.2112487 on these readers.
+- The ratchet form exists: `grown_code.clip_to_sign(..., band=, prior=)` caps each synapse at max(band, |prior|).
+  Reader weights are signed and carry no Dale sign, so the reader clip is the magnitude half only.
+
+## 2. Measured from PR 57's spent job files (no new run; read from jobs.tar.gz rows' max_abs)
+
+L1 (ii.twin, label_margin_v1), RSTDP_D rows (the two arms are identical):
+
+| seed | first epoch at the D1 floor | max |w| at that epoch | first epoch with max |w| > 4.0 |
+|---|---|---|---|
+| 50182 | 314 | 14.123 | 164 |
+| 50183 | none by 400 (THIN) | (22.727 at 400) | 126 |
+| 50184 | 257 | 7.942 | 204 |
+| 50185 | 211 | 3.996 | never |
+| 50186 | 251 | 6.504 | 215 |
+| 50187 | 196 | 2.098 | never |
+| 50188 | 200 | 2.174 | never |
+| 50189 | 196 | 2.101 | never |
+
+So on 4 of 8 seeds twin reached the floor only after its weights passed 4.0 (to 6.5-14.1). L2 passed 4.0 on every
+seed (4.93-5.69 by 200). L3 (composite) rows record no reader |w|: unknown.
+
+**Pre-data risk, said now:** under a clip at 4.0, the four seeds that floored above the band may not reach the D1
+floor. If that happens it is a DESIGN CONFLICT (w_max against D1 x scale) for A and B, never a threshold change.
+
+## 3. Rule
+
+- One opt-in learner attribute, set only by `PosedActor` from its bind row: `learner._g9_reader_band` = the band
+  (float) or None. None (the default, the chat learner, every unmarked reader) = today's code byte for byte.
+- In `_deposit`, right after `n.reward(d)` and before `_record_synapse_delta`: when the band is set, each synapse
+  i takes `copysign(min(|w_new[i]|, max(band, |w_old[i]|)), w_new[i])`, `w_old` being its value before this
+  deposit. Inside the band a weight stays inside; above it (an over-band start) it never grows and may shrink.
+- The band value is read by the one accessor (`canonical_out_w_max(len(labels), seed)` -> `label_band`), recorded
+  in the bind factory as `reader_band` = {"form": "ratchet_v1", "w_max": 4.0}, and refused at bind if it differs
+  from the accessor's value (as `out_w_max` is for out_v1).
+- One-way door: the factory field `reader_band` is refused by older builds (exact field set). Replay recomputes
+  every deposit with the recorded band, so a marked actor replays byte-identical; unmarked rows replay unchanged.
+- Live: once this row lands, a new live posed bind carrying `reader_teach label_margin_v1` must also carry
+  `reader_band` (the same live-home check as READER_RULE_LIVE). Live use still needs Luan's yes.
+- Certificate: a marked reader whose every weight started in band stays in band, so branch K's |w| <= w_max holds
+  by construction; over-band starts keep today's OVER_BAND_START label.
+
+What the clip does NOT do: it treats the magnitude, not the cause. The cause (PR 57 finding 2) is the uncentred
++1-only thin step on items already right, which never balances on an unsolvable code. Centring that step is a rule
+change and belongs to the posed-reader rule row; this row only bounds the magnitude.
+
+## 4. Measurement (pre-registered before any seed)
+
+Stage A, dev only, report-only, on PR 57's SPENT seeds 50182-50189 (labelled "dev, spent seeds, not a reading"): re-run
+L1 (both arms), L2 and L3 (S-high and S-low) with the clip on, unchanged otherwise. Report per seed: epoch at the
+D1 floor (or none by 400), max |w| per epoch, share of deposits that touched the band, min lead at 400. Purpose:
+size the conflict in section 2 before fresh seeds are claimed. If L1 floors on fewer than 6 of 8 seeds under the
+clip, stage B is not run; the conflict goes to A and B first (options listed in section 6, none chosen here).
+
+Stage B, judged, on 8 fresh seeds (asked of the coordinator after A+B confirm), driver = PR 57's
+`posed_reader_rule_run.py` with the marker on and nothing else changed:
+- L1 twin, RSTDP_D primary, RSTDP_BRAIN beside: SOLVED-HELD / SOLVED-THIN / NOT SOLVED by 400, as PR 57.
+- L3 composite AND, S-high and S-low: PATH SHOWN-HELD at D1, as PR 57.
+- L2 xor: the boundedness check, max |w| <= max(4.0, max |w0|) at every epoch (exact, every synapse). Any breach
+  is a FAULT.
+- Retention RR1-RR3 re-read as PR 57 (held_out.v1 byte-equal), on the clipped runs.
+Predictions (pre-data): L2 bounded 16/16 (by construction); L1 floors on the 4 seeds whose unclipped path stayed
+in band, and on the other 4 only if the clipped path finds a separator inside the band (unknown); L3 unknown.
+
+## 5. Reds (to be written first, their intents in their own commit)
+
+1. Band None: `_deposit` is byte-identical to today (golden weights over a fixed deposit sequence, chat learner and
+   an unmarked posed reader).
+2. Band set: after any deposit (label +1, label -1, thin +1, reward-path d), every synapse |w| <= max(band, |w_old|).
+3. A deposit that stays inside the band is bit-equal to the unclipped one.
+4. An over-band synapse never grows and may shrink.
+5. `_last` and the returned deltas are the APPLIED change under a band (Q2), so recorded synapse deltas match the
+   weights.
+6. Replay of a marked bind + teach rows is byte-identical after restart; an older build refuses the bind factory
+   by its field set (git show).
+7. A bind whose `reader_band.w_max` differs from the accessor is refused.
+8. The band equals branch K's borrowed w_max (`canonical_out_w_max`) on the same reader (pinned equality).
+9. `reader_d1` and `behaviour_digest` are unchanged for unmarked readers; a marked reader's probe uses the band.
+10. An L2-shaped fixture taught 200 epochs: max |w| stays <= 4.0 at every epoch.
+
+## 6. Open for A and B
+
+- Q1. Scope: every posed reader write (label path and legacy reward path) when marked (recommended: one rule for
+  every posed reader), or the label_margin_v1 path only?
+- Q2. Report the applied (clipped) delta in `_last` / the returned deltas (recommended: the record must match the
+  weights), or keep the raw delta and record the clip apart?
+- Q3. Stage A on spent seeds as the sizing step before fresh seeds (recommended), or go straight to stage B?
+- Q4. If stage A shows the conflict, the options to put to you (none chosen): (a) centre the thin step (rule row);
+  (b) a reader band derived on its own (its own design, preregistered, as the grown band's section 4 required);
+  (c) accept SOLVED-THIN under the band as the honest state and label it. The threshold D1 is not on the list.
+- Q5. Where it is built: the rule code is on PR 57's branch, not yet in PR 23. Recommended: merge PR 57's head into
+  PR 23 first (I own PR 23's merges), then build this row on PR 23.
+
+## 7. Scale line
+
+One compare per synapse per deposit (n_in = 52 per reader neuron today): O(n_in) per deposit, no memory. At millions
+of readers it is the same per deposit; the band is one constant per population, read once at bind.
