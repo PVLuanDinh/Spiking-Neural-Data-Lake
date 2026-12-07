@@ -1,4 +1,4 @@
-# (c) In-code EXACT posed certificate: one path inside diagnose_posed (DESIGN r0, 2026-12-07, TEXT ONLY)
+# (c) In-code EXACT posed certificate: one path inside diagnose_posed (DESIGN r1, 2026-12-07, TEXT ONLY)
 
 **Status:** draft r0 for A+B via the coordinator. Nothing built or run, no seed. Branch `claude/project-thread-9fzoz5`
 (PR 58). This follows the Step 0' pick (PICK = None, f47df27d) and A+B's 09:55Z choice of route (c). Both reviewers
@@ -95,3 +95,55 @@ Interim (8): until this lands, the dev tool may be cited beside the pick as repo
 - Q4: the RSTDP_BRAIN arm (free signs) made the dev tool's exact read exceed 25 min on xor. Does this row cover
   only STRUCT arms (RSTDP_D, RSTDP_BYPASS) under the budget and leave FREE arms on the budget's UNRESOLVED, or
   must FREE arms fit too?
+
+## 7. r1: A confirmed r0 for build, B confirmed for r1 with changes (2026-12-07 09:57Z). This section governs.
+
+### 7.1 What a sensitive verdict licenses (B MEDIUM 1)
+
+- The perturbed reads all give a CAPACITY kind (a flip between CAPACITY kinds, e.g. cone to band, is reported):
+  the system **licenses**.
+- Any perturbed read gives SEPARABLE_IN_CONE or UNRESOLVED: the verdict is **UNRESOLVED-SENSITIVE**. It gives no
+  licence and is counted apart. A knife-edge SEPARABLE base that flips is UNRESOLVED-SENSITIVE as well.
+- Reds R-SENS-CAP-FLIP-LICENSES, R-SENS-TO-SEPARABLE, R-SENS-TO-UNRESOLVED.
+
+### 7.2 Budget covers the whole decision (B MEDIUM 2, Q1)
+
+- One budget per decision: **600 s wall and 200,000 pivots at width 256**, perturbations included. Fixed in the
+  reds commit before any candidate runs.
+- Perturbations run only when the base is knife-edge: |m_cone| or |m_band - T| is at or below the resolution
+  threshold, `CONE_RESOLUTION_ULPS x spacing(max(|G|max, T))`. A clear base verdict stands alone.
+- Time and pivots per decision are reported as a distribution (min / median / max over the agreement table).
+- A budget UNRESOLVED is never read as CAPACITY or SEPARABLE and never licenses a draw.
+- Scale row (one line, owed): warm-started reuse, reached units only, or a reach-style envelope, before any live
+  caller or any run with more than a handful of decisions.
+
+### 7.3 Q2: the tool stays as a thin import (A's form; earlier records cite it by path)
+
+tests/branch_k_exact_lp.py re-exports the src core. Red R-TOOL-SAME-OBJECT: `tool.exact_cone_read is
+cc.exact_cone_read` (and `exact_lp_max`). Red R-CALLERS-IMPORT-SRC (B): every current caller (branch_k_exact_read,
+branch_k_xor_sensitivity, unit_source_step0, test_branch_k_exact_lp) reaches the src function. Disclosed:
+branch_k_exact_read's pivot counter patched `tool._pivot`; after the move it patches the src module's `_pivot`
+(spent reads' rows stay as recorded).
+
+### 7.4 Q3: the 14 directions (named, seeded, recorded, fixed in the reds commit)
+
+Two magnitudes, (a) 1 ulp per coordinate (`numpy.nextafter`) and (b) relative 1e-9, times 7 directions:
+1. phi rows (psp) up; 2. phi rows down; 3. margin target T up; 4. T down; 5. w_max up; 6. w_max down;
+7. one random joint direction over psp, T and w_max, signs drawn from `random.Random(crc32("exact-sens:" +
+digest of the system))`.
+Every perturbed read records its direction, magnitude and kind in the result.
+
+### 7.5 Q4: FREE arms
+
+Unmarked FREE arms (RSTDP_BRAIN, RSTDP_BRAIN_SHUF, RSTDP_BRAIN_PRODNEUTER) are out of scope. They read UNRESOLVED
+with `why: "CONE_FREE: unmarked FREE arm outside the exact row (no claim leans on it)"` without running the exact
+core, counted apart. This changes what those arms read today (the float path could say SEPARABLE_IN_CONE on
+them), and the change is disclosed. A marked RSTDP_BRAIN reads STRUCT under PR 57. One parity case is owed for it
+once PR 57 is in this stack.
+
+### 7.6 Reds added in r1
+
+10-12. R-SENS-* (7.1). 13. R-BUDGET-INCLUDES-PERTURBATIONS: a knife-edge planted system whose perturbations
+overrun the pivot cap reads UNRESOLVED over budget. 14. R-CLEAR-NO-PERTURB: a clear base runs no perturbation.
+15. R-TOOL-SAME-OBJECT, 16. R-CALLERS-IMPORT-SRC (7.3). 17. R-FREE-OUT-OF-SCOPE (7.5).
+18. R-DIRECTIONS-FIXED: the 14 directions and their seed rule equal the list in 7.4.
