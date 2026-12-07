@@ -6547,6 +6547,16 @@ class Brain:
                 }
                 cold = [u for u in new_units if u.unit_id not in keyed]
                 warm = [u for u in new_units if u.unit_id in keyed]
+                # B 06:17Z: the cold path is the held read's condition ONLY for a unit with no
+                # keyed row; anything else goes to the worst-case path
+                _need(
+                    not any(
+                        r["target"] in {u.unit_id for u in cold}
+                        and posed_problem.SOURCE_SEP in r["source"]
+                        for r in factory["attachments"]
+                    ),
+                    "composite join silence: a unit on the cold path holds a keyed row",
+                )
                 loud = sorted(
                     set(a.fires_on_taught(cold))
                     | set(

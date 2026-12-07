@@ -283,5 +283,57 @@ def test_admission_silence_refuses_a_unit_loud_on_an_unsolved_composite():
         assert Q in refused and Q not in unsolved
 
 
+def _literal_vs_cold(brain, p_ids):
+    """Test-only (A+B 06:17Z): Q's LITERAL held reads (compose_held_read over every pair of part
+    items and every Q teach episode, parts' real answers) on a staged population that holds P's
+    units, against the cold check the join uses. Returns (literal fired ids, cold fired ids)."""
+    from snn_data_lake.readout.taught_problems import PROBLEMS
+
+    q = brain._g9_actors[Q]
+    p_units = [u for u in q.population.units if u.unit_id in p_ids]
+
+    def eps(pid):
+        (epoch,) = PROBLEMS[pid].teach_epochs(0, 1)
+        return [[[t.text, t.role, None] for t in ep] for ep in epoch]
+
+    fired = set()
+    real = grown_code.latencies
+
+    def spy(units, *args, **kwargs):
+        out = real(units, *args, **kwargs)
+        fired.update(
+            u.unit_id
+            for u, t in zip(units, out, strict=True)
+            if u.unit_id in p_ids and t is not None
+        )
+        return out
+
+    grown_code.latencies = spy
+    try:
+        for qa in eps(Q):
+            for pa in eps(PARTS[0]):
+                for pb in eps(PARTS[1]):
+                    brain.compose_held_read(Q, [pa, pb], qa)
+    finally:
+        grown_code.latencies = real
+    return sorted(fired), q.fires_on_taught(p_units)
+
+
+@pytest.mark.parametrize("quiet", [True, False])
+def test_cold_join_check_equals_a_literal_composite_held_read_on_a_staged_port(monkeypatch, quiet):
+    from test_multi_problem_port_2di import _bind_b
+
+    with _port_brain() as (brain, _):
+        _quiet_parts(brain)
+        _bind_q(brain)
+        # stage: the loud plant joins only because the check is bypassed for this staging
+        with monkeypatch.context() as m:
+            m.setattr(posed_problem.PosedActor, "fires_on_taught", lambda self, units: [])
+            _bind_b(brain, quiet=quiet, first=50, problem_id="i.S0C0")
+        literal, cold = _literal_vs_cold(brain, {50, 51})
+        assert literal == cold
+        assert (cold == []) is quiet
+
+
 if __name__ == "__main__":
     sys.exit(pytest.main([__file__, "-q"]))

@@ -141,3 +141,9 @@ Fix (reds first, own commit): every composite actor is judged, solved or not.
   same counter is incremented per composite refused.
 - (a) reports the counter (how many of P's candidates were refused for firing on Q's items); RETAINED is
   quoted with "held by join silence" for the feed channel.
+- A+B 06:17Z confirmed (no staged literal call at runtime). Added: a join-time assertion that no unit on the
+  cold path holds a keyed row (B); a test-only equivalence red: on a staged port (the check bypassed only to
+  stage), Q's literal compose_held_read over every Q teach episode x every pair of part items fires exactly
+  the ids the cold check names, on a silent plant ([] = []) and a loud plant. Starvation: (a) and later runs
+  report composite_refused_not_silent_session_only beside admissions and how many of P's were refused for Q;
+  if refusals dominate, a narrowing row is owed (e.g. unsolved composites judged on held-out cue items only).
