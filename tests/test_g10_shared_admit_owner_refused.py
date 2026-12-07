@@ -406,21 +406,28 @@ def test_a_trial_opened_before_a_restart_cannot_commit_after_a_refusal_boot(monk
 
 
 def _committed_on_refusal_boot(brain, monkeypatch):
-    """ii.twin refused at boot 1; a trial on ii.xor (slice: the live shared actors, ii.xor alone)
-    commits there. Returns the boot-1 brain, ii.xor's carrier and the population after commit."""
+    """LEGACY bracket: ii.twin refused at boot 1; a trial on ii.xor (slice: the live shared actors,
+    ii.xor alone) commits there, as builds before A+B 11:12Z allowed. PLANTED (disclosed): the
+    refusal registry is hidden for the trial's span only, so this build's open rule does not fire;
+    the rows written are those an older build wrote. Returns the boot-1 brain, ii.xor's carrier
+    and the population after commit."""
     _two(brain, solve=False)
     assert brain._flush_interaction_learner()  # the checkpoint is before the bracket
     boot1 = _refusing_restart(brain, monkeypatch)
     assert set(boot1._g9_refused) == {"ii.twin"}
     assert boot1._g9_slice_pids("ii.xor") == ("ii.xor",)
-    _trial_on_xor(boot1)
-    boot1._g9_trial_commit(_commit_body())
+    refused, boot1._g9_refused = boot1._g9_refused, {}
+    try:
+        _trial_on_xor(boot1)
+        boot1._g9_trial_commit(_commit_body())
+    finally:
+        boot1._g9_refused = refused
     assert boot1._r2_fault is None and boot1._g9_trial is None
     xor = json.dumps(boot1._g9_actors["ii.xor"].state_dict(), sort_keys=True, default=repr)
     return boot1, xor, _pop(boot1)
 
 
-def test_a_trial_committed_on_a_refusal_boot_replays_byte_identically_with_the_same_refusals(
+def test_a_legacy_trial_committed_on_a_refusal_boot_replays_byte_identically_with_the_same_refusals(
     monkeypatch,
 ):
     """(2), B. The closed bracket replays at boot 2 (same refusal) and is read against the digest
@@ -440,7 +447,7 @@ def test_a_trial_committed_on_a_refusal_boot_replays_byte_identically_with_the_s
 
 
 def test_a_later_boot_with_the_refused_owner_restored_refuses_the_trial_slice_by_name(monkeypatch):
-    """(3), B, the choice: REFUSE BY NAME. At boot 2 ii.twin's carrier restores, so ii.xor's slice
+    """(3), B; A+B 11:12Z: a LEGACY partial-slice bracket still refuses by name. At boot 2 ii.twin's carrier restores, so ii.xor's slice
     is (ii.twin, ii.xor), not the (ii.xor,) its commit recorded: the digest does not match. Every
     slice actor is refused by name (G9_TRIAL_REPLAY_MISMATCH), the close counted as held back, so
     the next boot keeps them refused; the boot completes. Never a silent accept."""
@@ -453,6 +460,7 @@ def test_a_later_boot_with_the_refused_owner_restored_refuses_the_trial_slice_by
             for pid in ("ii.twin", "ii.xor"):
                 entry = boot2._g9_refused[pid]
                 assert entry["reason"].startswith("G9_TRIAL_REPLAY_MISMATCH")
+                assert "trial committed on a refusal boot (legacy, partial slice)" in entry["reason"]
                 assert "['ii.twin', 'ii.xor']" in entry["reason"] and entry["skipped"] == 1
             report = boot2.posed_port_report()
             assert all(r.startswith("G9_TRIAL_REPLAY_MISMATCH") for r in report["refused"].values())
@@ -464,3 +472,48 @@ def test_a_later_boot_with_the_refused_owner_restored_refuses_the_trial_slice_by
             assert boot3._g9_actors == {} and set(boot3._g9_refused) == {"ii.twin", "ii.xor"}
         finally:
             boot3.close()
+
+
+def test_a_trial_cannot_open_on_a_refusal_boot_and_nothing_is_appended(monkeypatch):
+    """A+B 11:12Z (A's rule, as the join's for binds): on a shared population no trial opens while
+    any actor is refused (its slice would be partial). Refused by name; no trial, no row."""
+    from snn_data_lake.readout.posed_problem import PosedRefused
+
+    with _port_brain() as (brain, _):
+        _two(brain, solve=False)
+        assert brain._flush_interaction_learner()
+        boot1 = _refusing_restart(brain, monkeypatch)
+        try:
+            assert set(boot1._g9_refused) == {"ii.twin"}
+            n = len(_posed_events())
+            with pytest.raises(PosedRefused, match="G9_TRIAL_REFUSED_ACTOR.*ii.twin"):
+                boot1._g9_trial_open("ii.xor")
+            assert boot1._g9_trial is None and len(_posed_events()) == n
+        finally:
+            boot1.close()
+
+
+def test_the_owner_restored_with_no_partial_slice_bracket_boots_clean_and_both_read(monkeypatch):
+    """A+B 11:12Z: ii.twin refused at boot 1 (no trial, since none can open), restored at boot 2:
+    the boot is clean (nothing refused) and both actors take a live read."""
+    from test_g9_posed_actor import _read_source
+
+    with _port_brain() as (brain, _):
+        _two(brain, solve=False)
+        assert brain._flush_interaction_learner()
+        boot1 = _refusing_restart(brain, monkeypatch)
+        assert set(boot1._g9_refused) == {"ii.twin"}
+        boot2 = _refusing_restart(boot1, monkeypatch, refuse=())
+        try:
+            assert boot2._g9_refused == {} and set(boot2._g9_actors) == {"ii.twin", "ii.xor"}
+            n = len(_posed_events())
+            for pid in ("ii.twin", "ii.xor"):
+                boot2._g9_apply_source(_read_source(boot2._g9_actors[pid]))
+            rows = [json.loads(e["source"]) for e in _posed_events()[n:]]
+            assert [(v["op"], v["problem_id"]) for v in rows] == [
+                ("read", "ii.twin"),
+                ("read", "ii.xor"),
+            ]
+            assert boot2._r2_fault is None and boot2._g9_refused == {}
+        finally:
+            boot2.close()
