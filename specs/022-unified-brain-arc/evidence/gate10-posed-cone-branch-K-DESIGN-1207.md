@@ -384,7 +384,7 @@ adds w_max -/+ w0_ki >= 0 to b.y, so an optimal dual never needs them); if |w0_k
 infeasible for a reason that is not about the cone, and the read is UNRESOLVED (OVER_BAND_START), never a
 CAPACITY label. Red: reduced == full verdict and margin on a planted case with zero-E lines.
 
-Reds (own commit first, 98c... see build record): known-optimum LP + duality; planted feasible -> witness;
+Reds (own commit first, 6bde080a): known-optimum LP + duality; planted feasible -> witness;
 planted cone-infeasible (psp(x1) = 2 psp(x0), struct and free signs) -> CAPACITY_IN_CONE; planted band-only
 infeasible -> CAPACITY_IN_BAND; reduction lossless; over-band constant line refused.
 
