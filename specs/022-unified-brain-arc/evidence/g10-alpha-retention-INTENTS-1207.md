@@ -30,3 +30,52 @@ remembers" line goes to Luan until this passes. No live home.
 - P's identity (i.S0C0 proposed) and whether P shares the pool only, or also a population (port step 2b).
 - Whether phase 2 (ii) teaches the parts with real readers (then the parts' answers may change, T5) or keeps them
   planted (then T5 is untested).
+
+## 4. r1 (2026-12-07 ~04:55Z, pre-data): A+B 04:37Z answers folded, plus two code facts
+
+Code facts found while folding (both checked on build 52dbc85e, report-only probe, no seeds):
+
+- F1. A composite cannot join a shared population: `PosedActor.__init__` refuses it
+  ("composite: no shared-population join (alpha route r1)"). Probe on a Brain built with
+  multi_problem_port=True: ii.xor and ii.twin bind under the port; Q's bind is refused.
+- F2. There is no Brain-level "normal loop with growth" for a posed problem yet (that is T6's posed
+  loop on the one grower, still owed). On a Brain a posed problem grows only through the door's admit
+  op (`_g9_apply_source` admit), as test_g9_posed_actor._admit drives it.
+
+Protocol r1 (replaces sec 2 where they differ):
+
+- Home: one throwaway Brain with multi_problem_port=True. ii.xor, ii.twin and P share ONE population
+  (port step 2b) and the pool; Q shares the pool and keeps its own population (F1). So for Q, T1 is
+  held by construction (refusal), reported as such with unit 40's fingerprint before/after; P's growth
+  can reach Q only through the parts' answers (T5) and the pool (T3).
+- P by a written rule (A+B: "i.S0C0 if it fits, cited"): P = i.S0C0 if it is registered in
+  taught_problems.PROBLEMS (it is), is neither a part nor Q, and binds under the port beside the parts
+  (checked in preflight; if the bind is refused the run stops, nothing substituted).
+- Parts get REAL taught readers (planted answers off): phase 0 teaches ii.xor and ii.twin on their own
+  path until each is solved (their own solved rule), cap E_P = 200 epochs each; a part not solved by
+  the cap = run VOID (reported, no Q read). Then phase 1 = (c)'s plain S-high run to epoch 40 with Q
+  reading the parts' real answers (out born 0, label_1a_margin, m_r 0.2029078); PATH SHOWN at 40 is
+  required to enter phase 2, otherwise the run is reported at its phase-1 tier only.
+- Phase 2, Q not taught: P runs 40 epochs of its own teaching, then the parts 40 more epochs each on
+  their own path. P's growth (F2): at the end of epochs 10, 20, 30 and 40, if P's held read is not right
+  on every item, the posed certificate (P's own posed_keys + capacity certificate) is read; CAPACITY
+  admits ONE unit through the door's admit op into the shared population, under the existing admission
+  gates (ticket, ledger, band OFF as in every run so far). Candidate = the door's existing constructed
+  shape (disclosed: not a learned source). Reported: admissions, retire attempts (none are made by this
+  protocol; any made by the code are listed), population size before/after, pool fields
+  (fingerprint, n), feed digests. 0 admissions = "T1 not exercised" (never "T1 held").
+- Reads after phase 2: Q's held read on all 4 combos through the parts' REAL answers, Q's reader leads
+  vs m_r, unit 40's spikes and its role polytope; the parts' own held reads; T1-T6 digests.
+- Verdicts (A+B): RETAINED = right x4, every lead >= m_r, role polytope passing; BELOW FLOOR = right x4,
+  some lead < m_r; NOT RETAINED = otherwise. A part whose answers changed in phase 2 is reported by
+  item with Q's read under it (a Q change caused by a part change is "part moved", named apart). A
+  "held by construction" threat whose digest moves = INSTRUMENT FAULT.
+- Seeds: 8 fresh, claimed after A+B confirm r1 and after the build sha (if any) is sent (B's rule).
+
+Open for A+B (r1):
+- Q1. F1: accept Q in its own population (recommended; lifting the r1 refusal is its own design row)?
+- Q2. F2: P's growth through the door admit op with the constructed candidate shape (recommended), or
+  hold (a) until T6 gives a Brain loop with growth?
+- Q3. i.S0C0 is a SEPARABLE cell on the delayed-cue family, so 0 admissions is likely ("T1 not
+  exercised"). Add P' = i.S0C1 (needs capacity) as a second, beside arm so the population actually
+  grows? Recommended yes, beside only.
