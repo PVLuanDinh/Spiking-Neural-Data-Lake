@@ -316,3 +316,11 @@ R-NO-CLIP (posed reader has stack None and naca None; `label_band` None). Plus s
   it does not exercise the gate (its docstring already says it does not exercise this file's turn loop).
 - Reds: 24 pass. Put-backs: margin form removed from the rule -> R-RULE-EQ-MARGIN fails; D1 check removed ->
   R-M_R-BOUND[m_r_off] fails.
+- Related suites (cloud, py3.14.6t): test_branch_k_exact_lp, test_capacity_certificate, test_g10_alpha_route,
+  test_g10_feed_path, test_g10_held_output_digest, test_g10_unit_answer_path, test_g9_posed_actor,
+  test_gate10_branch_k, test_growth_loop: parallel pass + pool/timing serially, one failure, by design:
+  test_r_plain_is_refused_on_the_live_home bound unmarked factories on a planted live home and now meets
+  READER_RULE_LIVE first. Dated edit of that test: both binds carry label_margin_v1 (m_r = reader_d1), so the
+  plain refusal is still the one under test; it passes. Tests use reader_d1 on a fresh reader for the factory
+  value (exact float); the pinned sum differs only in summation order and is checked to 1e-12.
+- Not run: the full battery (test-at-the-end rule).

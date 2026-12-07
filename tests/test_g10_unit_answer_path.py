@@ -498,9 +498,15 @@ def test_r_plain_is_refused_on_the_live_home(monkeypatch):
         _bind(brain, problem_id="ii.xor", first=0, origin="constructed")
         _bind(brain, problem_id="ii.twin", first=10, origin="constructed")
         monkeypatch.setattr(brain, "_g9_on_live_home", lambda: True)
+        # POSED-READER RULE row (2026-12-07, Q5): a live-home bind must carry the one reader rule,
+        # so both binds carry it; the plain refusal is still the one under test
+        from snn_data_lake.instruments import g5_part_d_cells as cells
+
+        d1 = posed_problem.reader_d1(cells._learner(["A", "B"], cells.PD_H, 0))
+        rule = {"reader_teach": "label_margin_v1", "m_r": d1}
         with pytest.raises(PosedRefused, match="OUT_RULE_PLAIN_DEV_ONLY"):
-            brain.bind_part_d_reader(_marked(brain, "plain"))
-        brain.bind_part_d_reader(_marked(brain, "1a"))
+            brain.bind_part_d_reader({**_marked(brain, "plain"), **rule})
+        brain.bind_part_d_reader({**_marked(brain, "1a"), **rule})
         assert brain._g9_actors[Q].factory["out_rule"] == "1a"
 
 

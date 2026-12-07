@@ -27,6 +27,17 @@ RULE = "label_margin_v1"
 D1_PINNED = 0.06 * sum(math.exp(-2.0 * k / 8.0) for k in range(1, 257))
 
 
+def _reader_d1():
+    """The bind-time floor: reader_d1 on a learner built as the posed reader is (exact float; the
+    pinned sum above differs from it only by summation order, checked to 1e-12 in R-D1-EXACT)."""
+    from snn_data_lake.instruments import g5_part_d_cells as cells
+
+    return posed_problem.reader_d1(cells._learner(["A", "B"], cells.PD_H, 0))
+
+
+D1 = _reader_d1()
+
+
 def _older(sha, rel):
     import sys
     import types
@@ -49,7 +60,7 @@ def _bind_marked(brain, *, arm="RSTDP_BRAIN", problem_id="ii.twin", rule=RULE, m
     def marked(f):
         extra = {} if rule is None else {"reader_teach": rule}
         if rule is not None:
-            extra["m_r"] = D1_PINNED if m_r is None else m_r
+            extra["m_r"] = D1 if m_r is None else m_r
         return real({**f, **extra})
 
     brain.bind_part_d_reader = marked
@@ -150,11 +161,11 @@ def test_r_rule_eq_margin_wide_right_nothing_thin_right_target_step_wrong_label_
         calls = _spy_interact(monkeypatch, a)
         ep = _items("ii.twin")[0]
         label = ep[-1].label
-        _plant(monkeypatch, a, answer=label, lead_label=label, lead=D1_PINNED)
+        _plant(monkeypatch, a, answer=label, lead_label=label, lead=D1)
         w0 = _w(a)
         brain.learn_part_d_episode("ii.twin", ep, **_masks(a))
         assert calls == [] and _w(a) == w0  # right by D1: nothing
-        _plant(monkeypatch, a, answer=label, lead_label=label, lead=D1_PINNED * 0.999)
+        _plant(monkeypatch, a, answer=label, lead_label=label, lead=D1 * 0.999)
         brain.learn_part_d_episode("ii.twin", ep, **_masks(a))
         assert calls == [label]  # right but thin: the label step (+1 on the target only)
         other = next(x for x in a.reader.learner.responses if x != label)
@@ -196,14 +207,14 @@ def test_r_m_r_bound_bind_refuses_any_floor_but_d1(bad):
     with _private_brain() as (brain, _):
         if bad == "m_r_off":
             with pytest.raises(PosedRefused, match="m_r"):
-                _bind_marked(brain, m_r=D1_PINNED * 1.01)
+                _bind_marked(brain, m_r=D1 * 1.01)
             return
         _, f, _ = _bind_marked(brain, rule=None)
         f = {k: v for k, v in f.items() if k not in ("reader_teach", "m_r")}
         if bad == "m_r_missing":
             f["reader_teach"] = RULE
         else:
-            f["m_r"] = D1_PINNED
+            f["m_r"] = D1
         with pytest.raises(PosedRefused, match="m_r"):
             posed_source({"op": "bind", "problem_id": f["problem_id"], "factory": f})
 
@@ -215,10 +226,10 @@ def test_r_any_problem_the_marker_binds_on_a_plain_and_a_composite_factory(arm):
 
     with _private_brain() as (brain, _):
         _, f, a = _bind_marked(brain, arm=arm)
-        assert a.factory["reader_teach"] == RULE and a.factory["m_r"] == D1_PINNED
+        assert a.factory["reader_teach"] == RULE and a.factory["m_r"] == D1
         assert "composite" not in f
         _bind(brain, problem_id="ii.xor", first=0, origin="constructed")
-        q = {**_q_factory(brain), "arm": arm, "reader_teach": RULE, "m_r": D1_PINNED}
+        q = {**_q_factory(brain), "arm": arm, "reader_teach": RULE, "m_r": D1}
         assert posed_source({"op": "bind", "problem_id": Q, "factory": q})
 
 
@@ -287,7 +298,7 @@ def test_r_door_old_refuses_the_previous_build_refuses_marked_plain_and_composit
         assert "composite" not in f and f["reader_teach"] == RULE
         with pytest.raises(old.PosedRefused, match="reader_teach"):
             old.posed_source({"op": "bind", "problem_id": f["problem_id"], "factory": f})
-        q = {**_q_factory(brain), "reader_teach": RULE, "m_r": D1_PINNED}
+        q = {**_q_factory(brain), "reader_teach": RULE, "m_r": D1}
         assert posed_source({"op": "bind", "problem_id": Q, "factory": q})
         with pytest.raises(old.PosedRefused, match="reader_teach"):
             old.posed_source({"op": "bind", "problem_id": Q, "factory": q})
