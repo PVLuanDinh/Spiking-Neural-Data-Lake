@@ -122,9 +122,13 @@ def _walk():
     return {"class": "L", "fields": {"w": [[0.5, 0.25], [0.125, 0.0625]], "n": 3}}
 
 
+PER = {"tier": "stdlib", "real": False, "audio": False, "assets": dict.fromkeys(("a", "b"))}
+
+
 def _record(**over):
     rec = {
         "role": "x",
+        "perception": PER,
         "stack_present": True,
         "seed": 15000,
         "fault": None,
@@ -165,7 +169,7 @@ def _arms():
     }
     for role, _ in rh.R2_ROLES:
         if role.startswith("pre_"):
-            arms[role] = {"role": role}  # a pre process writes only its construction facts
+            arms[role] = {"role": role, "perception": PER}  # only its construction facts
     off = copy.deepcopy(base)
     off["rows"][-1]["weights"][0][0] += 1.0  # structural-off moves the observable
     arms["twin_off"] = off

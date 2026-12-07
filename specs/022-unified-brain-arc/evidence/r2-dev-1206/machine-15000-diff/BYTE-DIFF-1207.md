@@ -20,3 +20,23 @@ cloud K1g bytes do not transfer to the owner's machine. Nothing here was read as
 
 Disclosed: the reader stamps the fixed label "dev, cloud platform" even on the machine run (driver --read
 hard-codes it); the rows' own platform key is the authority. To fix in the driver before the counted blocks.
+
+## DATED CORRECTION 2026-12-07 ~23:15Z (grower-replay trace, PR 59 e337498a; A+B confirmed the reading)
+
+Source: specs/022-unified-brain-arc/evidence/refit-xplat-1207/BYTE-DIFF-CORRECTION-1207.md (PR 59). The text above is
+kept as written; where it differs, this section wins.
+- The divergence is NOT the refit ("the refit is torch/BLAS float work" above is withdrawn). Refit not implicated
+  (trace f3bedaee). Sources: (1) one glibc-vs-UCRT `math.exp` rounding (a 0.502-ulp near-halfway case) in session 1's
+  only grower percept (PopulationEncoder.activations, population_encoding.py:40, feature 57); (2) the perception tier:
+  the machine boot found e-prop perception checkpoints and perceived real frames from the second wake tick; the cloud
+  found none and ran the synthetic "stdlib" tier (to be confirmed on the machine by the `--all` asset record and P-c).
+- So "criteria NONE FLIPS" compared two DIFFERENT perception tiers: it shows the R2 criteria hold on two tiers, not that
+  one input replays alike on two platforms.
+- R2-c7 scope = same platform (glibc vs UCRT, named). Replaying the owner's lake in the cloud is not bit-guaranteed.
+- Owed row retitled: "R2 seed 15000 cross-platform divergence: refit not implicated (trace f3bedaee); sources = libm
+  exp + perception tier" (was "grower refit cross-platform divergence").
+- C4 built on PR 55 (this branch): every R2 row now records its perception tier (`tier`, real frames, real audio) and
+  the sha256 of each perception asset as the brain resolves it; `perception_mismatch` refuses any comparison of rows
+  with unequal or unnamed records (seed_comparisons marks the seed incomplete, a P3 seed too; verdict refuses seeds on
+  unequal tiers). Reds: tests/test_r2_perception_tier.py. Rows written before this build (all counted cloud blocks,
+  this machine row) carry no record: they are named in the readings, never compared by the new code.

@@ -219,3 +219,7 @@ Wording ruling (A+B, 2026-12-07 11:47Z, after the seed 15000 byte-diff, machine-
 - P1 launch disclosure: a first P1 launch at 11:47Z ran about one minute from a working checkout (python -I ignored
   PYTHONPATH; same instrument blob, but brain.py held uncommitted edits; stamp ff89c35d) and was voided before any row;
   its logs are kept out of the read. P1 relaunched 11:49Z from a clean a92ccd42 worktree (python -P).
+
+- DATED 2026-12-07 ~23:15Z (PR 59 trace, A+B): the owed row (B) above is retitled "R2 seed 15000 cross-platform
+  divergence: refit not implicated (trace f3bedaee); sources = libm exp + perception tier". R2 rows now record the
+  perception tier and asset shas; comparisons refuse unequal or unnamed ones (BYTE-DIFF-1207.md dated correction).

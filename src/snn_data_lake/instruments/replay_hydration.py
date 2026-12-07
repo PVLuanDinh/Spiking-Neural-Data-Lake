@@ -1310,7 +1310,7 @@ def run_process(role, seed, home, out, head="r2", *, nonce=None, k3_rest=None):
 
         Brain._flush_interaction_learner = sample_before_checkpoint
     seen = _track_clock(role, result)
-    brain = make_brain(seed=seed, persist=True)
+    brain = _made(make_brain(seed=seed, persist=True))
     result["construct_motor"] = motor.n
     result["construct_chrono"] = _chrono(brain)
     # the record the construction adopted (circadian_restored, brain.py:4270 of the circadian fix); read
@@ -1351,7 +1351,65 @@ def run_process(role, seed, home, out, head="r2", *, nonce=None, k3_rest=None):
     os._exit(0)
 
 
+# Perception tier (refit-xplat trace, PR 59, A+B 2026-12-07 C4): the perception tier a row ran on
+# and the sha of every perception asset it could load. Two rows are compared only on equal, named
+# tiers and shas; the seed-15000 machine/cloud diff compared two different tiers.
+_PERCEPTION_ASSETS = (
+    ("SNN_EPROP_CKPT", "models/eprop_nmnist.pt"),
+    ("SNN_PERCEPTION_PACK", "models/nmnist_pack.npz"),
+    ("SNN_EPROP_AUDIO_CKPT", "models/eprop_shd.pt"),
+    ("SNN_SHD_PACK", "models/shd_pack.npz"),
+)
+_PERCEPTION = None  # this process's brain's perception record, written onto every row
+
+
+def _perception(brain):
+    """The tier the brain booted on, whether real frames/audio flow, and each asset's sha256 (None:
+    absent), resolved exactly as the brain resolves them (`_model_asset`)."""
+    from snn_data_lake.engine.brain import _model_asset
+
+    def sha(path):
+        if not path or not os.path.isfile(path):
+            return None
+        h = hashlib.sha256()
+        with open(path, "rb") as f:
+            for chunk in iter(lambda: f.read(1 << 20), b""):
+                h.update(chunk)
+        return h.hexdigest()
+
+    return {
+        "tier": getattr(brain, "_perception_tier", None),
+        "real": bool(getattr(brain, "_perceiving_real", False)),
+        "audio": bool(getattr(brain, "_perceiving_audio", False)),
+        "assets": {env: sha(_model_asset(env, rel)) for env, rel in _PERCEPTION_ASSETS},
+    }
+
+
+def _made(brain):
+    global _PERCEPTION
+    _PERCEPTION = _perception(brain)
+    return brain
+
+
+def perception_mismatch(records):
+    """None when every record carries the SAME named perception record (tier + asset shas), else
+    why not. A comparison across rows, seeds, runs or platforms refuses on a reason (C4)."""
+    seen = {}
+    for name, rec in records:
+        if not isinstance(rec, dict) or "error" in rec:
+            continue
+        per = rec.get("perception")
+        if not isinstance(per, dict) or not per.get("tier"):
+            return f"{name}: perception tier not named"
+        seen.setdefault(json.dumps(per, sort_keys=True), name)
+    if len(seen) > 1:
+        return f"unequal perception tiers/asset shas: {sorted(seen.values())}"
+    return None
+
+
 def _write(out, result):
+    if isinstance(result, dict) and _PERCEPTION is not None:
+        result = dict(result, perception=_PERCEPTION)
     Path(out).write_text(json.dumps(result, ensure_ascii=True), encoding="utf-8")
 
 
@@ -1415,7 +1473,7 @@ def run_percept(role, seed, out):
     if restoring:
         result["reader"] = _reader_view()
     _track_clock(role, result)
-    brain = make_brain(seed=seed, persist=True, device="cpu")
+    brain = _made(make_brain(seed=seed, persist=True, device="cpu"))
     neuro = brain.neuro
     result["construct_chrono"] = _chrono(brain)
     result["construct_circadian_restored"] = getattr(brain, "_circadian_restored", None)
@@ -1539,7 +1597,7 @@ def _fw_reference(role, seed, result):
     of `turn` events the same `respond` call appends in a never-faulted brain."""
     from snn_data_lake.engine.brain import make_brain
 
-    brain = make_brain(seed=seed, persist=True)
+    brain = _made(make_brain(seed=seed, persist=True))
     _fw_a(brain, result)
     if role == "fw_ref_AB":
         brain.brain.teach(*FW_K2)
@@ -1659,7 +1717,7 @@ def _fw_survivor(role, seed, result, out):
     arm = role.rsplit("_", 1)[1] if role.startswith(("fw_t_", "fw_b_", "fw_p_")) else "absent"
     red = "PARTIAL" if role.startswith("fw_p_") else _FW_RED_OF.get(role)
     result.update(kind=kind, arm=arm, red=red)
-    brain = make_brain(seed=seed, persist=True)
+    brain = _made(make_brain(seed=seed, persist=True))
     ixn = brain.brain._ixn
     _fw_a(brain, result)
     a = result["a"]
@@ -1757,7 +1815,7 @@ def _fw_kill_point(role, seed, result, out):
     from snn_data_lake.engine.brain import make_brain
     from snn_data_lake.substrate import home
 
-    brain = make_brain(seed=seed, persist=True)
+    brain = _made(make_brain(seed=seed, persist=True))
     if role == "fw_k_ckpt":
         real = home.save_state
 
@@ -1806,7 +1864,7 @@ def _fw_restart(role, seed, result):
         "prefix_sha": hashlib.sha256(raw0[:end]).hexdigest(),
         "tail": len(raw0) - end,
     }
-    brain = make_brain(seed=seed, persist=True)
+    brain = _made(make_brain(seed=seed, persist=True))
     ixn = brain.brain._ixn
     result["fault"] = brain._r2_fault
     result["hydrations"] = ixn._hydration_count
@@ -2615,6 +2673,15 @@ def seed_comparisons(arms, base=None):
             "I_K1_equal": whole and eq(base.get("res_K1"), base.get("twin_K1"), _BASE_SKIP),
             "I_K2_differs": whole and not eq(base.get("res_K2"), base.get("twin_K2"), _BASE_SKIP),
         }
+    rows = [(r, a) for r, a in arms.items()] + [(f"base:{r}", a) for r, a in (base or {}).items()]
+    why = perception_mismatch(rows)  # C4: never compare rows of unequal or unnamed tiers
+    if why is not None:
+        incomplete.append(f"perception: {why}")
+        c["perception_refused"] = why
+        if isinstance(c.get("c7"), dict):
+            c["c7"]["arms_complete"] = False
+    else:
+        c["perception"] = next((a["perception"] for _, a in rows if "perception" in a), None)
     c["incomplete"] = incomplete
     c["arms_complete"] = not incomplete
     return c
@@ -2648,6 +2715,10 @@ def verdict(per_seed, seeds):
     never P1"; A11.4); P3's load-bearing arm is K1g_POS (reviewer B, 2026-12-06): a seed whose
     positive control does not move is INVALID for P3, while O_buf stays a red."""
     part = check_seeds(seeds)
+    tiers = {json.dumps(per_seed[s].get("perception"), sort_keys=True) for s in seeds}
+    tiers.discard("null")  # an unnamed seed is already INVALID by its own refusal
+    if len(tiers) > 1:  # C4: seeds on unequal perception tiers are never read together
+        raise ValueError(f"not read: seeds ran on unequal perception tiers/asset shas {tiers}")
     c7_of = lambda s: per_seed[s].get("c7") or {}  # noqa: E731
     if part == "P3":
         incomplete = [s for s in seeds if not c7_of(s).get("arms_complete")]
@@ -2737,6 +2808,7 @@ def verdict(per_seed, seeds):
         "planted": planted,
         "verdict": "PASS" if ok else ("NOT MET" if invalid else "RED"),
         "codex14": codex14_status(),
+        "perception": json.loads(tiers.pop()) if tiers else None,
         "scope": "same-code restarts at K0-K4 and the staged bout; the interaction learner and the "
         "sleep carriers that touch it; the #1037 latch (FAILWRITE); K1g (R2-c7), the grower's percept "
         "transitions on CPU after a clean session 1; R2-c5 is pytest; I arms at base "
