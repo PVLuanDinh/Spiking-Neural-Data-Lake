@@ -219,6 +219,16 @@ Protocol: as 6 / 6.1 / 6.2 (driver 405575eb with its digest-alarm assertion), wi
 A's prediction (pre-data, 06:59Z / 08:32Z): most offers are refused at step 2 or step 3, and P stays unsolved in
 most runs.
 
+r4 fold (A+B 08:52Z, relayed), pre-data:
+- Forced growth goes through the REAL shared-admit door (build d9ed86ea), nothing planted in the door.
+- Width: the fixture's 256-line pool. Label added to every quote: "shared admit at fixture width; 2,048
+  unverified".
+- B, said beforehand: "most offers refused at step 2 (silence)" is a likely result (the warm afferent bound
+  already tripped at attachment weight 0.2 in the reds' fixture). If it happens it reads as STARVATION (it opens
+  the narrowing / empty-cue row), not as retention evidence.
+- The refusal split is reported two ways: silence (step 2) vs retention read (step 3, drive-only named apart),
+  and cue vs part vs other.
+
 Readings fixed now:
 - Per arm (i.S0C0, i.S0C1): Q outcome (RETAINED / BELOW FLOOR / NOT RETAINED, as 6) and P outcome (refused at
   bind / joined unsolved k of n / solved).
