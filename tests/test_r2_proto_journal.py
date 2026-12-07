@@ -105,6 +105,14 @@ if MUT == "trust_rows":  # (c') mutant: every journaled session is taken as prov
         n = int(self.brain.arm.learner.n_units)
         return {int(e["session"]): n for e in events if e.get("kind") == "percept"}, []
     brain_mod.Brain._r2_adoptions = _ad1
+if MUT == "zero_stale":  # boot line mutant: the running total is never counted
+    import inspect, textwrap
+    src = textwrap.dedent(inspect.getsource(brain_mod.Brain._attach_percept_transitions))
+    assert src.count("f\"stale_proto: {stale + vocab} crashed") == 1
+    src = src.replace("f\"stale_proto: {stale + vocab} crashed", "f\"stale_proto: {0} crashed")
+    ns = {}
+    exec(compile(src, brain_mod.__file__, "exec"), brain_mod.__dict__, ns)
+    brain_mod.Brain._attach_percept_transitions = ns["_attach_percept_transitions"]
 if MUT in ("no_drop", "no_carry"):  # (c') mutants: refusals never void / flush never carries
     import inspect, textwrap
     fn, old = {"no_drop": ("_r2_rebuild_prototypes", "self._r2_adopted_drop = True"),
@@ -184,7 +192,7 @@ def obs(p):  # the arm's percept becomes a fresh one-hot: a recruit, journaled o
         j = cnt["arm"]
         cnt["arm"] += 1
         for i in range(len(p)):
-            p[i] = 1.0 if i == (7 * j + 3) % len(p) else 0.0
+            p[i] = 1.0 if i == (7 * j + 3 + spec.get("shift", 0)) % len(p) else 0.0
     return real_obs(p)
 
 arm.observe = obs
@@ -239,7 +247,7 @@ raise RuntimeError("no night flush reached")
 """
 
 
-_EVERY_BOOT_MUTANTS = {"no_drop", "no_carry", "no_own", "trust_rows"}  # (c'): act on flushes
+_EVERY_BOOT_MUTANTS = {"no_drop", "no_carry", "no_own", "trust_rows", "zero_stale"}  # reach admits
 
 
 def _run(home, spec, threads=None, src=None):
@@ -383,7 +391,9 @@ def test_c_drop_back_voids_the_carried_proof_and_reused_ids_admit_nothing(sessio
     """(c') A's hole red + B's drop-back red. Crash 1; the next boot adopts its tail and flushes
     r2_adopted. Crash 2 after an unjournaled rule change; the next boot's R refuses that tail, the
     arm drops back to the record, its recruits reuse the ids and flush: that record carries no
-    r2_adopted, that boot admits nothing, and a later boot admits neither crashed tail."""
+    r2_adopted, that boot admits nothing on a carried proof, a later boot neither; the tail whose
+    ids were reused is excluded and counted on the boot line (the first tail's ids were flushed, so
+    the next session's boot witness proves it under the P3 rule as before, never a reused id)."""
     h = shutil.copytree(session1, tmp_path / "h")
     k2 = _run(h, {"mode": "s2", "arm": 3})
     tail = k2["session"]
@@ -391,14 +401,17 @@ def test_c_drop_back_voids_the_carried_proof_and_reused_ids_admit_nothing(sessio
     assert int(tail) in b3["adopted"] and b3["rec_adopted"], "setup: tail adopted and flushed"
     b4 = _run(h, {"mode": "s2", "vig": 3, "tail_session": tail})
     assert int(tail) in b4["adopted"], "setup: the loaded proof admits the tail before crash 2"
-    b5 = _run(h, {"mode": "s2", "arm": 3, "nokill": 1, "tail_session": tail})
+    b5 = _run(h, {"mode": "s2", "arm": 3, "shift": 1, "nokill": 1, "tail_session": tail})
     assert b5["rebuild"]["stores"]["arm"]["refused"].startswith("id/count mismatch"), b5["rebuild"]
-    assert b5["arm"]["n"] >= k2["start_arm"] + 3, "setup: the new recruits must reuse the ids"
+    assert b5["arm"]["n"] >= b5["start_arm"] + 3, "setup: the new recruits must reuse the ids"
     assert b5["adopted"] == [], "a boot whose R refused admitted a tail on the carried proof"
     assert not b5["rec_adopted"], f"a drop-back flush carried r2_adopted: {b5['rec_adopted']}"
     b6 = _run(h, {"mode": "restore", "tail_session": tail})
     assert b6["adopted"] == [], "a crashed tail was admitted against reused ids"
     assert b6["stale_line"].startswith("stale_proto: "), b6["stale_line"]
+    # A 14:38Z: after the drop the excluded tail shows in the boot line's running total
+    n4, n5, n6 = (int(x["stale_line"].split()[1]) for x in (b4, b5, b6))
+    assert n5 > n4 and n6 >= n5, (b4["stale_line"], b5["stale_line"], b6["stale_line"])
 
 
 @pytest.mark.slow

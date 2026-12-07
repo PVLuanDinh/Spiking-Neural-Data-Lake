@@ -6631,11 +6631,15 @@ class Brain:
                     current_session=int(self._session),
                     adopted=adopted,
                 )
-                stale = int(dict(self.neuro.transition_refusals).get("stale_proto", 0))
+                # the running total names every crashed-tail row excluded: unproven (stale) and
+                # beyond the restored arm (vocab: a lost recruit's id), A 2026-12-07 14:38Z
+                tally = dict(self.neuro.transition_refusals)
+                stale, vocab = int(tally.get("stale_proto", 0)), int(tally.get("vocab", 0))
                 if self._r2_proto_rebuild is not None:
                     why = f"adopt proof failed: {'; '.join(failed)}" if failed else "rows kept"
                     self._r2_proto_rebuild["stale_proto"] = (
-                        f"stale_proto: {stale} crashed-tail transitions excluded (permanent, {why})"
+                        f"stale_proto: {stale + vocab} crashed-tail transitions excluded "
+                        f"({stale} unproven, {vocab} beyond the arm; permanent, {why})"
                     )
                     self._r2_proto_rebuild["adopted"] = sorted(adopted)
                 # D2: the durable prototype count, restored here and advanced only by a landed flush

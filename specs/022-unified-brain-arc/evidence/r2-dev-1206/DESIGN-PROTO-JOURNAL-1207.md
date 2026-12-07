@@ -138,10 +138,11 @@ Reds (tests/test_r2_proto_journal.py; logs in proto-journal-r2-logs/, each with 
 | R2 planted mismatch refused by name, boot goes on | no_id_check |
 | J vision recruits re-added | no_rebuild |
 | J unjournaled vision prototype refused by name | no_id_check |
-| A's hole + B's drop-back (one scenario): adopt, flush r2_adopted; crash after an unjournaled rule change; next boot's R refuses, arm drops back, recruits reuse ids, flush -> that boot admits nothing, its record has no r2_adopted, a later boot admits neither tail | no_drop (refusals never void the carried proof) |
+| A's hole + B's drop-back (one scenario): adopt, flush r2_adopted; crash after an unjournaled rule change; next boot's R refuses, arm drops back, recruits reuse ids, flush -> that boot admits nothing on a carried proof, its record has no r2_adopted, a later boot neither; the reused-id tail is excluded and counted (the first tail stays proven by the next session's boot witness, P3 rule, its ids flushed) | no_drop (refusals never void the carried proof) |
 | A rows kept across two more boots, boot line names the total; the proof is carried by two flushes and admits the tail | no_stale_line; no_carry (flush omits r2_adopted) |
 | crash before the first flush: next boot re-proves the tail on its own rebuild | no_own (own rebuild is no proof) |
 | older build round trip (a92ccd42 child with its _native): record comes back without r2_adopted and r2_cursor; next boot admits nothing, names the exclusion | trust_rows (every journaled session taken as proven) |
+| A 14:38Z: after a drop the excluded tail appears in the boot line's running total (N > 0 at the dropping boot, not smaller at the next; in the drop-back scenario) | zero_stale (the line never counts) |
 | J write-ahead | skip_write_ahead |
 | older build refuses proto_recruit (git show a92ccd42) | new_reader (fails at the positive-control guard) |
 Mutants that act on a flush (no_drop, no_carry, no_own, trust_rows) are applied to every boot of their red; the others
@@ -151,3 +152,22 @@ and tests/test_r2_*.py, test_r3_structural_hydration, test_g0c_learner_persists,
 Disclosed: reds written with the code; first mutant pass for no_drop/no_carry did not reach the flushing boots (the
 harness injected mutants into restore boots only) and passed vacuously; fixed and rerun, both now red. The crash-before-
 flush red first stopped in setup (a boot with no planted recruit never reached the guarded flush); it now plants one.
+
+Rulings on c458b2dc (A 14:38Z CONFIRM, B 14:38Z CONFIRM):
+- Exclusion (b) is retired as the default and stays the NAMED FALLBACK after a drop-back, an R refusal or an
+  older-build round trip: rows kept and never deleted, the running total named on the boot line, at most buffer_cap
+  transitions per drop. P4b leak finding (stale_proto): closed as "recovered by lineage proof" on the default path (B);
+  the drop-back and older-build exclusions remain as this named fallback (A, B).
+- Cause of the vacuous mutant runs: the harness applied every mutant to restore boots only, while no_drop and
+  no_carry act on the flushing boots, so they never ran. Rule now in force: every mutant must reach the boot that
+  admits (and, for lineage mutants, every boot that flushes); flush-acting mutants are listed in _EVERY_BOOT_MUTANTS.
+- Found while building A's running-total red (fixed, same commit): the boot line counted only `stale_proto`, but a
+  dropped tail whose ids lie beyond the restored arm is refused earlier as `vocab` (a lost recruit's id), so the
+  dropping boot showed 0. The line now reads `stale_proto: N crashed-tail transitions excluded (S unproven, V beyond
+  the arm; permanent, ...)` with N = S + V. Also found: in the (c) hole red and the first (c') drop-back red, the
+  "reused ids" boot planted the same one-hots as the first crash, so it matched existing prototypes and recruited
+  nothing new (the setup assert compared against the wrong start count and passed). That boot now plants shifted
+  one-hots and the assert uses its own start count, so its recruits really reuse the dropped ids. A further finding,
+  in the rule as it already stood: a crashed tail is also proven when the next session's boot witness (its
+  `proto_boot`) holds the tail's ids, which is the record lineage the R2 P3 rule already used; (c') adds proof only
+  where that witness is missing.

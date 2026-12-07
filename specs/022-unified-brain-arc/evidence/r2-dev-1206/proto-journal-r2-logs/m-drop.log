@@ -2,8 +2,8 @@ F                                                                        [100%]
 =================================== FAILURES ===================================
 ____ test_c_drop_back_voids_the_carried_proof_and_reused_ids_admit_nothing _____
 
-session1 = PosixPath('/tmp/pytest-of-root/pytest-94/r2pj-s10')
-tmp_path = PosixPath('/tmp/pytest-of-root/pytest-94/test_c_drop_back_voids_the_car0')
+session1 = PosixPath('/tmp/pytest-of-root/pytest-108/r2pj-s10')
+tmp_path = PosixPath('/tmp/pytest-of-root/pytest-108/test_c_drop_back_voids_the_car0')
 
     @pytest.mark.slow
     @pytest.mark.pool
@@ -19,9 +19,9 @@ tmp_path = PosixPath('/tmp/pytest-of-root/pytest-94/test_c_drop_back_voids_the_c
         assert int(tail) in b3["adopted"] and b3["rec_adopted"], "setup: tail adopted and flushed"
         b4 = _run(h, {"mode": "s2", "vig": 3, "tail_session": tail})
         assert int(tail) in b4["adopted"], "setup: the loaded proof admits the tail before crash 2"
-        b5 = _run(h, {"mode": "s2", "arm": 3, "nokill": 1, "tail_session": tail})
+        b5 = _run(h, {"mode": "s2", "arm": 3, "shift": 1, "nokill": 1, "tail_session": tail})
         assert b5["rebuild"]["stores"]["arm"]["refused"].startswith("id/count mismatch"), b5["rebuild"]
-        assert b5["arm"]["n"] >= k2["start_arm"] + 3, "setup: the new recruits must reuse the ids"
+        assert b5["arm"]["n"] >= b5["start_arm"] + 3, "setup: the new recruits must reuse the ids"
 >       assert b5["adopted"] == [], "a boot whose R refused admitted a tail on the carried proof"
 E       AssertionError: a boot whose R refused admitted a tail on the carried proof
 E       assert [2] == []
@@ -29,6 +29,6 @@ E
 E         Left contains one more item: 2
 E         Use -v to get more diff
 
-tests/test_r2_proto_journal.py:393: AssertionError
+tests/test_r2_proto_journal.py:405: AssertionError
 =========================== short test summary info ============================
 FAILED tests/test_r2_proto_journal.py::test_c_drop_back_voids_the_carried_proof_and_reused_ids_admit_nothing

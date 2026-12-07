@@ -2,8 +2,8 @@ F                                                                        [100%]
 =================================== FAILURES ===================================
 ___________ test_c_crashed_tail_rows_are_kept_across_two_more_boots ____________
 
-session1 = PosixPath('/tmp/pytest-of-root/pytest-91/r2pj-s10')
-tmp_path = PosixPath('/tmp/pytest-of-root/pytest-91/test_c_crashed_tail_rows_are_k0')
+session1 = PosixPath('/tmp/pytest-of-root/pytest-110/r2pj-s10')
+tmp_path = PosixPath('/tmp/pytest-of-root/pytest-110/test_c_crashed_tail_rows_are_k0')
 
     @pytest.mark.slow
     @pytest.mark.pool
@@ -20,6 +20,6 @@ tmp_path = PosixPath('/tmp/pytest-of-root/pytest-91/test_c_crashed_tail_rows_are
                ^^^^^^^^^^^^^^^^^^^^^^^^^^^
 E       AttributeError: 'NoneType' object has no attribute 'startswith'
 
-tests/test_r2_proto_journal.py:443: AttributeError
+tests/test_r2_proto_journal.py:462: AttributeError
 =========================== short test summary info ============================
 FAILED tests/test_r2_proto_journal.py::test_c_crashed_tail_rows_are_kept_across_two_more_boots
