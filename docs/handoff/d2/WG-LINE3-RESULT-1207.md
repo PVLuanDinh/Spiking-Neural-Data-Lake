@@ -11,9 +11,10 @@
 
 The steps ran on Luan's machine under the frozen text WG-LINE3-PREDATA-DRAFT-1206.md with amendment 1 (sections 8,
 8.1, 8.2). Seeds were 49988-50049 (62, board sha b2d843df), read once. Files are in `wg_line3_run/`:
-- `wg_line3_read.out` (sha256 bcba08a64f33), the reader's full output;
-- `record.json` (b4b713098ce8), step 1's facts with local paths masked and no percept values;
-- `RUN-NOTE-1206.md` (43196fd1e963), the machine session's note.
+- `wg_line3_read.out` (sha256 b4b713098ce8), the reader's full output;
+- `record.json` (43196fd1e963), step 1's facts with local paths masked and no percept values;
+- `RUN-NOTE-1206.md` (bcba08a64f33), the machine session's note. (Hash labels corrected at C's fold; the first
+  version had them swapped.)
 
 `percepts.npy` (sha256 8b3a822bc755...) and the rows stay on Luan's machine.
 
@@ -69,7 +70,10 @@ probe.
 
 ## Disclosures
 
-1. **Not the live brain's input** (amendment 1, above). Re-record from the live brain once it runs a D14 build.
+1. **Not the live brain's input** (amendment 1, above). The f37dd1bf brain booted with no input-map record (input
+   map None) and a fresh reservoir, so the stream is that build's input path without a map. Its percept sources
+   include the Gutenberg corpus and cmudict caches (shas in record.json). Re-record from the live brain once it
+   runs a D14 build.
 2. **One recording.** Seeds vary the pool, not the input.
 3. **Stability only.** No memory read, and the T131 slot is still gated.
 4. **Vacuous machine guard.** The machine session's own step-2 start guard tested a top-level `_r2_fault` key that
@@ -91,10 +95,21 @@ probe.
   - Luan's yes.
 - **Changing TUNED** is Luan's decision.
 
-## Proposed claim sentence (for C+D to amend)
+## Claim sentence (C and D signed 04:13Z, merged; X filled from the repeat check)
 
-"On one 22,400-tick recording of the wake input of the main build f37dd1bf booted on a copy of today's lake (not
-the live brain, which drives no reservoir; one recording, with a repeating 256-tick segment from tick 7,160 at the
-latest), a pool at w 0.8125 is as stable as TUNED at N 256 and N 2,048. That holds under the recorded drive and
-under x3 drive clipped at 1 (heavy confirmed: TUNED saturates 0.14). No drift, trend or saturation difference
-exceeds 0.005, and no seed runs away at any probe (62 seeds). Stability only: no memory was read on this stream."
+"On one 22,400-tick recording of the wake input of the main build f37dd1bf, booted on a copy of today's lake with no
+input-map record and a fresh reservoir (not the live brain, which drives no reservoir; one recording; X% of ticks
+lie in an exactly repeating 256-tick loop; its percept sources include the corpus and cmudict caches), a pool at
+w 0.8125 is as stable as TUNED at N 256 and N 2,048. That holds under the recorded drive and under x3 drive clipped
+at 1 (heavy confirmed: TUNED saturates 0.14). No W1-TUNED difference in drift, trend or saturation exceeds 0.005,
+and no seed of either arm runs away at any probe (62 seeds). 'As stable as TUNED' is not 'stable': TUNED itself
+drifts more than 0.02 on 21 of 62 seeds at N 256 under recorded drive (8 at N 2,048; 11 and 9 under heavy drive).
+Stability only: no memory was read on this stream."
+
+**Repeat check (report only, C+D).** The script is `repeat_check.py`, copied into wg_line3_run/ when the numbers come
+back. It runs on Luan's machine against percepts.npy, checked against record.json's sha, and prints numbers only:
+- D: the share of ticks t >= 256 with u[t] == u[t-256] exactly, and the longest such run;
+- C: the ticks inside runs of 256 or more, with and without the first copy, and the distinct count of the first
+  7,160 ticks.
+
+**Why the input loops:** unverified. The guess is the brain's idle or corpus cycle on a lake copy with no user.
