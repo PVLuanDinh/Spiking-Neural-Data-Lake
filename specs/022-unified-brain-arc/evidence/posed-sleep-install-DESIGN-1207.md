@@ -120,3 +120,20 @@ option to learning.
   max |w| 4.0), so any later teaching on them can only move inward.
 - B's answers: Q1 at the cap; Q2 refuse composites; Q3 install the exact separator; Q4 one install per
   night until a timing row sizes it (all as recommended).
+
+## 10. r2: A's review (2026-12-07 21:15Z, relayed). A confirms this as the version for Luan.
+
+A agrees with Q1-Q4 as answered in sec 9, with these changes. Still design only.
+- **F2 reworded.** Not "never counted as learning". The solve carries its own label, **SOLVED-INSTALLED**,
+  kept apart from SOLVED-LEARNED and from growth. Every reading reports the two separately. Red on that
+  split (it replaces sec 9's F2 red).
+- **Red 10, exact or refused.** Q3's exact install is refused by name (`INSTALL_OUT_OF_BAND`) when any
+  separator weight lies outside the band. It is never clipped.
+- **Red 11, confirm before stamp.** After the install, a held read must show 8/8 ahead by D1 before the
+  solved stamp is written. Otherwise the install is refused by name (`INSTALL_NOT_CONFIRMED`) and rolled
+  back.
+- **Red 12, capacity goes to growth.** No install on any CAPACITY certificate; that reader goes to growth.
+  (This sharpens red 2 to name the routing.)
+- **Replay condition, confirmed present.** Sec 4: the journaled `consolidate` op carries the installed
+  weights. Replay applies them and never re-solves (red 5 plants a raising certificate). This is B's
+  condition 3.
