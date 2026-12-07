@@ -40,7 +40,11 @@ from snn_data_lake.sensorimotor.spike_preprocessing import N
 def _cosine(a, b):
     """Cosine similarity of two equal-length vectors; 0 if either has zero norm.
     Inputs are [0,1]^N (non-negative) so this stays in [0,1]."""
-    dot, na, nb = math.sumprod(a, b), math.sumprod(a, a), math.sumprod(b, b)  # C loops (CI1 profile)
+    dot, na, nb = (
+        math.sumprod(a, b),
+        math.sumprod(a, a),
+        math.sumprod(b, b),
+    )  # C loops (CI1 profile)
     if na <= 0.0 or nb <= 0.0:
         return 0.0
     return dot / math.sqrt(na * nb)
