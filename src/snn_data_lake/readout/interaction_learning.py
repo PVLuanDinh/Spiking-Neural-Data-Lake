@@ -95,6 +95,8 @@ def _state_attrs(obj):
             # construct/restore), the clipped count is session only; neither is learner state
             "_g9_reader_band",
             "_g9_reader_clipped",
+            # POSED COLD TEACH r1: the key capture seam (reds, posed_keys' Q4 check, the re-test)
+            "_g9_key_capture",
         }
     elif type(obj).__name__ == "RuleComposer":
         excluded = {"_specs", "_names"}

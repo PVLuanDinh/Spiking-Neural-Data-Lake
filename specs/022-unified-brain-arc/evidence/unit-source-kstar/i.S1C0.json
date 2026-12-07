@@ -1,0 +1,66 @@
+{
+ "problem": "i.S1C0",
+ "arm": "RSTDP_D",
+ "licence": {
+  "kind": "CAPACITY_IN_BAND",
+  "margin": 0.10081381644695282,
+  "T": 0.21124869985126793,
+  "support_items": [
+   1,
+   3,
+   6,
+   7
+  ],
+  "support_texts": [
+   "elm owl",
+   "oak fox",
+   "oak owl"
+  ]
+ },
+ "k_star": 1,
+ "lifting_subset": "subset:1",
+ "reads": [
+  {
+   "step": "subset:0",
+   "size": 1,
+   "texts": [
+    "elm owl"
+   ],
+   "kind": "CAPACITY_IN_BAND",
+   "why": null,
+   "margin": 0.10187788002917769,
+   "T": 0.2112486998512679,
+   "sensitivity_split": {
+    "CAPACITY_IN_BAND": 14
+   },
+   "keys_distinct": 8,
+   "judged": {
+    "lift": false,
+    "column": "capacity",
+    "y_fails": false
+   },
+   "seconds": 70.34013838099963
+  },
+  {
+   "step": "subset:1",
+   "size": 1,
+   "texts": [
+    "oak fox"
+   ],
+   "kind": "SEPARABLE_IN_CONE",
+   "why": null,
+   "margin": 0.30709373883582863,
+   "T": 0.21124869985126793,
+   "sensitivity_split": {
+    "SEPARABLE_IN_CONE": 14
+   },
+   "keys_distinct": 8,
+   "judged": {
+    "lift": true,
+    "column": "lift",
+    "y_fails": false
+   },
+   "seconds": 64.81943043399951
+  }
+ ]
+}

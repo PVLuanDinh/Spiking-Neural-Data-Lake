@@ -6579,7 +6579,7 @@ class Brain:
         else:
             _need(pid in actors, "effect before actual posed owner binding")
             actor = actors[pid]
-            answer = actor._effect(value, event_id=event["event_id"])
+            answer = actor.effect(value, event_id=event["event_id"])
             if op in ("teach", "read"):  # alpha route: a later composite event may name it
                 self._g9_record_answer(event["event_id"], pid, answer)
         actor.last_event_id = event["event_id"]
@@ -6844,6 +6844,22 @@ class Brain:
                 "mid_episode_binds": [] if pop is None else copy.deepcopy(pop.mid_episode_binds),
                 # item 3 owed line 2: the hand-off to growth, never a silent stall
                 "unsolved_at_teach_cap": self._g9_at_teach_cap(self._g9_actors),
+                # sleep install r2 (A 21:15Z): installed solves apart from learned ones, always
+                "solved_installed": sorted(
+                    p
+                    for p, a in self._g9_actors.items()
+                    if a.reader.solved is not None and "installed" in a.factory
+                ),
+                "solved_learned": sorted(
+                    p
+                    for p, a in self._g9_actors.items()
+                    if a.reader.solved is not None and "installed" not in a.factory
+                ),
+                "consolidate": {
+                    k: dict(v)
+                    for k, v in self._g9_consolidate_counts().items()
+                    if k != "consolidate_nights"
+                },
                 **copy.deepcopy(self._g9_port_counts),
                 **(
                     {}
@@ -6854,6 +6870,144 @@ class Brain:
                     }
                 ),
             }
+
+    def _g9_consolidate_counts(self):
+        """Session counters of the sleep install (outside every state and snapshot)."""
+        return self.__dict__.setdefault(
+            "_g9_consolidate",
+            {"consolidate_over_budget": {}, "consolidate_to_growth": {}, "consolidate_nights": {}},
+        )
+
+    def consolidate_posed(self, problem_id, *, night):
+        """POSED SLEEP INSTALL (DESIGN posed-sleep-install-DESIGN-1207.md r0 + B sec 9 + A sec 10;
+        Luan's yes to the build 2026-12-07 21:46Z; dormant): ONE transaction at sleep. An unsolved,
+        plain reader at its teach cap gets a FRESH certificate; only the exact kind
+        SEPARABLE_IN_CONE (every 1-ulp read too), margin >= T and inside the band, installs. A
+        CAPACITY kind goes to growth (counted). The separator is written on the live actor only to
+        judge the staged guards (composite probes and every other actor's held_out unchanged; the
+        installed held read right and ahead by D1 over all labels), then rolled back; a pass
+        journals the `consolidate` row through the one door, and its effect writes the rows. Returns
+        the row; None over the night's budget (counted); refusals raise by name, nothing written."""
+        from snn_data_lake.growth import capacity_certificate as cc
+        from snn_data_lake.readout import posed_problem as pp
+        from snn_data_lake.readout.posed_problem import _need, reader_d1
+        from snn_data_lake.readout.taught_problems import PROBLEMS
+
+        _need(
+            not self._g9_on_live_home(),
+            "CONSOLIDATE_LIVE: the sleep install has no live caller yet (dormant landing; the first "
+            "live use is Luan's)",
+        )
+        _need(type(night) is int and night >= 0, "consolidate: night is an int >= 0")
+        _need(problem_id in (self._g9_actors or {}), "consolidate: no such posed actor")
+        actor = self._g9_actors[problem_id]
+        actor.consolidate_check()
+        counts = self._g9_consolidate_counts()
+        # B 22:11Z LOW: installs already journaled for this night (their rows set factory["installed"]
+        # on replay, so this survives a restart), or this session's attempts, whichever is larger
+        installed = sum(
+            (a.factory.get("installed") or {}).get("night") == night
+            for a in self._g9_actors.values()
+        )
+        spent = max(counts["consolidate_nights"].get(night, 0), installed)
+        if spent >= pp.CONSOLIDATE_PER_NIGHT:  # sec 2 cond 5: stays unsolved, counted
+            over = counts["consolidate_over_budget"]
+            over[problem_id] = over.get(problem_id, 0) + 1
+            return None
+        counts["consolidate_nights"][night] = spent + 1
+        (epoch,) = PROBLEMS[problem_id].teach_epochs(actor.factory["seed"], 1)
+        episodes = [[(t.text, t.role, None) for t in ep] for ep in epoch]
+        labels = [ep[-1].label for ep in epoch]
+        diag, record = pp.consolidate_certificate(actor, episodes, labels)
+        if diag.kind.startswith("CAPACITY"):  # r2 red 12: never installs; the reader goes to growth
+            grow = counts["consolidate_to_growth"]
+            grow[problem_id] = grow.get(problem_id, 0) + 1
+            _need(False, f"CONSOLIDATE_CAPACITY_TO_GROWTH: {diag.kind}; the reader goes to growth")
+        _need(
+            record.get("why") != cc.UNRESOLVED_SENSITIVE,
+            "CONSOLIDATE_SENSITIVE: a signed perturbed read crossed sides (UNRESOLVED-SENSITIVE)",
+        )
+        _need(diag.kind == "SEPARABLE_IN_CONE", f"CONSOLIDATE_KIND: {diag.kind} never installs")
+        threshold = record["threshold"]
+        _need(
+            record.get("sensitivity_verdict") == "licenses"
+            and record.get("sensitivity_reads_run")
+            == len(cc.SENS_DIRECTIONS) * len(cc.SENS_MAGNITUDES)
+            and record.get("sensitivity_split")
+            == {"SEPARABLE_IN_CONE": record["sensitivity_reads_run"]},
+            "CONSOLIDATE_SPLIT: the certificate's own 14 signed reads did not all license",
+        )
+        _need(record["margin"] >= threshold, "CONSOLIDATE_MARGIN: margin below T")
+        rows = [[float(v) for v in row] for row in diag.separator.weights]
+        _need(
+            max(abs(v) for row in rows for v in row) <= record["w_max"],
+            f"INSTALL_OUT_OF_BAND: a separator weight exceeds w_max {record['w_max']} "
+            "(never clipped)",
+        )
+        learner = actor.reader.learner
+        d1 = reader_d1(learner)
+        composites = sorted(
+            q
+            for q, a in self._g9_actors.items()
+            if problem_id in (a.factory.get("composite") or {}).get("parts", ())
+        )
+        probes = {q: self._g9_composite_probe(q, {}) for q in composites}
+        others = {
+            p: self.held_output_record(p)["digest"] for p in self._g9_actors if p != problem_id
+        }
+        overwritten = {
+            "digest": pp.reader_weights_digest(learner.neurons),
+            "replay_position": actor.last_event_id,
+        }
+        # B 22:11Z MEDIUM: the guards are judged on a STAGED copy (the actors' own codecs, the trial
+        # fork's copy), never on the live actor, so no read, chat sync or teach can see staged weights
+        copies, _ = self._g9_copy_slice(self._g9_slice_pids(problem_id))
+        for n, row in zip(copies[problem_id].reader.learner.neurons, rows, strict=True):
+            n.w = list(row)
+        staged = {**self._g9_actors, **copies}
+        probes_after = {q: self._g9_composite_probe(q, copies) for q in composites}
+        others_after = {p: self.held_output_record(p, staged)["digest"] for p in others}
+        items = self.held_output_record(problem_id, staged)["items"]
+        _need(probes_after == probes, "CONSOLIDATE_GUARD_PROBE: a composite probe moved")
+        _need(others_after == others, "CONSOLIDATE_GUARD_OTHERS: another actor's held_out moved")
+        names = list(actor.reader.labels)
+        leads, right = [], 0
+        for want, (ans, drives) in zip(labels, items, strict=True):
+            d = [float.fromhex(v) if type(v) is str else float(v) for v in drives]
+            i = names.index(want)
+            right += ans == want
+            leads.append(d[i] - max(v for k, v in enumerate(d) if k != i) if ans == want else None)
+        ahead = sum(v is not None and v >= d1 for v in leads)
+        _need(
+            right == ahead == len(items),
+            f"INSTALL_NOT_CONFIRMED: the installed held read is {right} right, {ahead} ahead by D1 "
+            f"of {len(items)}; rolled back",
+        )
+        value = {
+            "op": "consolidate",
+            "problem_id": problem_id,
+            "consolidate_v": pp.CONSOLIDATE_V,
+            "night": night,
+            "rows": rows,
+            "certificate": record,
+            "guards": {
+                "held_read": {
+                    "right": right,
+                    "ahead": ahead,
+                    "n": len(items),
+                    "min_lead": min(leads),
+                },
+                "others_held_out": "byte-equal",
+                "composite_probe": "unchanged" if composites else "none",
+            },
+            "overwritten": overwritten,
+        }
+        self._g9_consolidate_pass = problem_id
+        try:
+            self._g9_apply_source(value)
+        finally:
+            del self._g9_consolidate_pass
+        return value
 
     def retire_posed_unit(self, problem_id, unit_id, *, ledger):
         """The retire guard (C+D 2026-12-05 20:56Z, rule Q; chat leg 21:00Z; folds 21:09Z; row in
@@ -7078,6 +7232,8 @@ class Brain:
 
         registry = self._g9_actors if actors is None else actors
         actor = registry[problem_id]
+        if actor.population.scopes:  # a2 read path: the held read is a read (A 13:26Z)
+            self._g9_scope_tripwire({problem_id: actor})
 
         def bare(ep):
             return [[t.text, t.role, None] for t in ep]
@@ -7238,6 +7394,7 @@ class Brain:
                 f"shared admit: held_out moved on {moved} (drive only: {drive_only}; same key "
                 "exact, no tolerance)"
             )
+        self._g9_scope_tripwire(staged[0])
         trial = {"judged": read, "items": items, "lost": 0, "held_out": "unchanged"}
         if reach is not None:
             not_read = [p for p in skipped if p not in read]
@@ -7413,6 +7570,33 @@ class Brain:
                 self._g9_reach_marks.append(mark)
         raise PosedRefused(reach["off"])
 
+    def _g9_scope_tripwire(self, registry):
+        """Unit-source part 2, a2 (11.1.2, R-SCOPE-TRIPWIRE): on a (staged) registry, no reader outside
+        a scoped unit's scope may take a non-zero feed from it. The non-owner silence and held reads
+        above stay as the behavioural tripwires; this is the structural one. a1-era units (no scope)
+        are not checked. Refuses by name."""
+        from snn_data_lake.readout.posed_problem import (
+            PosedRefused,
+            refuse_scoped_cascade,
+            scoped_feed,
+        )
+
+        for pid, actor in sorted(registry.items()):
+            pop = actor.population
+            if not pop.scopes:
+                continue
+            if pop.learned is not None:  # dormancy line: no cascade on a scoped population
+                refuse_scoped_cascade(
+                    pop.scopes, [u.unit_id for u in pop.units], pop.learned.factory["attachments"]
+                )
+            scopes = pop.unit_scopes()
+            rows = scoped_feed(actor.feed, scopes, pid)
+            for j, scope in enumerate(scopes):
+                if scope is not None and pid not in scope and any(r[j] for r in rows):
+                    raise PosedRefused(
+                        f"G9_SCOPE_LEAK: {pid} reads unit {pop.units[j].unit_id} outside {scope}"
+                    )
+
     def _g9_apply_source(self, value, *, ticket=None):
         """Append is BEFORE constructor/pool/reader/producer/return/authority mutation."""
         return self._g9_door(value, ticket=ticket, mode="live")
@@ -7443,6 +7627,47 @@ class Brain:
                     and actor.reader.solved is None
                 ):
                     value = {**value, "frozen": actor.freeze_set()}
+        if value.get("op") == "solved":  # sleep install r2 (A): an installed solve names it
+            actor = (self._g9_actors or {}).get(value.get("problem_id"))
+            if (
+                actor is not None
+                and actor.reader.solved is None
+                and "installed" in actor.factory
+                and "provenance" not in value
+            ):
+                value = {**value, "provenance": posed_problem.INSTALLED_PROVENANCE}
+        if value.get("op") in posed_problem.CONSOLIDATE_OPS:
+            # POSED SLEEP INSTALL: dormant (the first live use is Luan's), and only through the one
+            # transaction `consolidate_posed`, which judges the staged guards before this append
+            _need(
+                not self._g9_on_live_home(),
+                "CONSOLIDATE_LIVE: the sleep install has no live caller yet (dormant landing; the "
+                "first live use is Luan's)",
+            )
+            _need(
+                getattr(self, "_g9_consolidate_pass", None) == value.get("problem_id"),
+                "CONSOLIDATE_ONE_TRANSACTION: a consolidate row goes through consolidate_posed",
+            )
+        if (
+            mode == "live"
+            and type(value) is dict
+            and value.get("op") == "bind"
+            and type(value.get("factory")) is dict
+            and "teach_key" in value["factory"]
+        ):
+            # POSED READER PA-I r1 (A+B 21:04Z): dormant; the first live use is Luan's
+            _need(
+                value["factory"].get("reader_teach") != posed_problem.READER_TEACH_PA1
+                or not self._g9_on_live_home(),
+                "PA1_RULE_LIVE: reader_teach pa1_band_v1 has no live caller yet (dormant landing; "
+                "the first live use is Luan's)",
+            )
+            # POSED COLD TEACH r1 (A+B 19:35Z): dormant; the first live use is Luan's
+            _need(
+                not self._g9_on_live_home(),
+                "COLD_TEACH_LIVE: teach_key cold_v1 has no live caller yet (dormant landing; the "
+                "first live use is Luan's)",
+            )
         value = self._g9_composite_fill(value, mode)
         value = self._g9_composite_solved(value)
         value = self._g9_trace_marker(value, mode)
@@ -7473,6 +7698,18 @@ class Brain:
             )
         source = posed_source(value)  # pure primitive validation, no feature extraction/RNG
         pid, op = value["problem_id"], value["op"]
+        if op == "bind" and "composite" in value["factory"]:
+            # cold teach r1: a composite and its bound parts are taught under one key definition
+            key = value["factory"].get("teach_key")
+            for part in value["factory"]["composite"]["parts"]:
+                bound = (self._g9_actors or {}).get(part)
+                _need(  # a part on a reward-path arm cannot carry the key: exempt (sec 13)
+                    bound is None
+                    or bound.factory.get("reader_teach") not in posed_problem.READER_TEACH_GATED
+                    or bound.factory.get("teach_key") == key,
+                    f"TEACH_KEY_MISMATCH: composite {pid} teach_key {key} over part {part} with "
+                    f"{None if bound is None else bound.factory.get('teach_key')}",
+                )
         # H fold: live only, before the append; replay (`_effect` from the journal) accepts v1
         _need(
             posed_problem.live_read_ok(value), "G9_READ_V: a live judged read must carry read_v 2"
@@ -7545,10 +7782,17 @@ class Brain:
                 or (op != "bind" and pid in self._g9_actors),
                 "binding/admission order",
             )
+            if (
+                op in ("read", "teach")
+                and pid in self._g9_actors
+                and self._g9_actors[pid].population.scopes
+            ):  # a2 read path (A 13:26Z): the structural scope tripwire on every posed read/teach
+                self._g9_scope_tripwire({pid: self._g9_actors[pid]})
             if op == "teach":  # POSED-READER RULE stop (A+B 11:01Z item 1): the bind row's cap
                 capped = self._g9_actors[pid]
                 _need(  # a solved reader is frozen already (G9_SOLVED_FROZEN): the cap meets unsolved
                     "teach_cap" not in capped.factory
+                    or capped.reader.solved is not None  # the freeze refuses it by name (14:06Z)
                     or capped.teaches < capped.factory["teach_cap"],
                     f"POSED_TEACH_CAP: {pid} is unsolved after its {capped.factory.get('teach_cap')}"
                     " teaches (the bind row's cap); refused before the append",
@@ -7587,6 +7831,18 @@ class Brain:
                 refused, unsolved, bound_only = held_silence(
                     self._g9_actors, pid, new, value["attachments"]
                 )
+                if shared_admit:  # a2 (B form, A+B 13:26Z): a scoped unit's silence is judged
+                    # only on actors in its scope; non-owners are protected by step 3's staged
+                    # read (held items + held_out.v1 exact) and the scope tripwire
+                    scope = {
+                        r["unit_id"]: r.get("scope") for r in value["birth_rows"] if "scope" in r
+                    }
+                    refused = {
+                        held: ids
+                        for held, ids in refused.items()
+                        if any(scope.get(i) is None or held in scope[i] for i in ids)
+                    }
+                    bound_only = {h: ids for h, ids in bound_only.items() if h in refused}
                 fires = self._g9_port_counts["admit_fires_on_unsolved_session_only"]
                 for held_pid in unsolved:
                     fires[held_pid] = fires.get(held_pid, 0) + 1
@@ -8328,6 +8584,11 @@ class Brain:
             value["part_events"] = list(part_events)
         if part_turns is not None:  # owed line (a): parts read on demand by the door
             value["part_turns"] = [[[t.text, t.role, t.label] for t in ep] for ep in part_turns]
+        from snn_data_lake.readout import posed_problem
+
+        actor = (self._g9_actors or {}).get(problem_id)
+        if actor is not None and actor.factory.get("teach_key") == posed_problem.TEACH_KEY_COLD:
+            value["teach_v"] = posed_problem.COLD_TEACH_V  # cold teach r1: the marked actor's form
         return self._g9_apply_source(value)
 
     def read_part_d_episode(

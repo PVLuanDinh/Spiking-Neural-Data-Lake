@@ -40,7 +40,7 @@ def child(pid, arm, outdir):
 
     prog = os.path.join(outdir, f"{pid}-{arm}.progress")
     count = [0]
-    orig = tool._pivot
+    orig = cc._pivot  # exact r1 sec 7.3: the core moved to src; patch it there
 
     def counted(*a):
         count[0] += 1
@@ -49,7 +49,7 @@ def child(pid, arm, outdir):
                 f.write(str(count[0]))
         return orig(*a)
 
-    tool._pivot = counted
+    cc._pivot = counted
     with home.throwaway_home():
         home.require_isolated_home()
         b = make_brain(seed=0, persist=True)

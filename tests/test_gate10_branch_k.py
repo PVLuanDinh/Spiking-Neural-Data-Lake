@@ -311,11 +311,12 @@ def test_r2_1_bounded_infeasible_reads_capacity_in_band_with_exact_certificate()
     (CAPACITY_IN_BAND)."""
     r = _core([[1.0, 1.0], [1.0, 1.001]], [0, 1], STRUCT2)
     assert r["kind"] == "CAPACITY_IN_BAND", r
-    assert r["decided_by"] == "bounded check"
+    # exact design r1 (2026-12-07): the exact core decides; was "bounded check" (disclosed)
+    assert r["decided_by"] == "exact"
     assert r["label"] == cc.CONE_BAND_LABEL and r["disclosure"] == cc.CONE_BAND_DISCLOSURE
     b = r["bounded"]
     assert cc.check_bounded_farkas(b["A"], b["b"], b["signs"], r["farkas_band"])
-    assert r["farkas_band_source"] in ("raw", "snap 1e6", "snap 1e9", "snap 1e12")
+    assert r["farkas_band_source"] == "exact dual"  # exact r1: the exact band dual, no float snap
     assert "needed_w" in r  # report only, beside the certificate (A+B 05:43Z)
     relaxed = [v + 1000 for v in b["b"]]  # every bound loosened: no longer a certificate
     assert not cc.check_bounded_farkas(b["A"], relaxed, b["signs"], r["farkas_band"])
@@ -328,14 +329,14 @@ def test_r2_2_feasible_at_band_is_not_capacity_in_band():
 
 
 def test_r2_3_box_only_miss_stays_unresolved_with_needed_w():
-    """(A + B no-box) S_B is exactly feasible (|w| ~ 5e-7) but only with |c| ~ 5e5 > READER box: the
-    boxed SEPARABLE step misses, no bounded certificate exists, so UNRESOLVED with needed_w
-    reported."""
+    """(A + B no-box) S_B is exactly feasible (|w| ~ 5e-7) but only with |c| ~ 5e5 > READER box.
+    Exact design r1 (2026-12-07, disclosed): the exact path has no c box, and this planted case uses
+    FREE signs, now out of scope (r1 sec 7.5): it reads UNRESOLVED CONE_FREE and no LP runs."""
     e = [[1.0, 0.0], [1.0, 1e-12]]
     g = [[0.0, 0.0], [1.0, -1.0]]  # columns are the items' psp: (0, 1) and (0, -1)
     r = _core(g, [0, 1], [["free", "free"], ["free", "free"]], e=e)
     assert r["kind"] == "UNRESOLVED", r
-    assert "needed_w" in r and "lp_status_needed_w" in r
+    assert r["why"] == cc.CONE_FREE_OUT and r["decided_by"] == "scope"
 
 
 def test_r2_4_capacity_certificates_are_computed_without_the_c_box():
@@ -362,7 +363,7 @@ def test_r2_6_degenerate_step_1_routes_to_step_2():
     without an exact certificate; step 2 / the bounded check decide (needs |w| ~ 1e9 -> IN_BAND)."""
     r = _core([[1.0, 1.0], [1.0, 1.0 + 1e-10]], [0, 1], STRUCT2)
     assert r["kind"] in ("CAPACITY_IN_BAND", "UNRESOLVED")
-    assert "D1" in r and r["decided_by"] in ("step 2", "bounded check")
+    assert "D1" in r and r["decided_by"] == "exact"  # exact r1 (2026-12-07): was step 2 / bounded
 
 
 def test_r2_7_adapter_withholds_every_cone_capacity_kind():

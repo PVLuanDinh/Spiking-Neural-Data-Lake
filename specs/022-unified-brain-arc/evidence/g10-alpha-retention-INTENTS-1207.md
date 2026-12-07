@@ -275,3 +275,18 @@ Open for A+B (r4):
 - DEV FINDING (two smokes, not a reading): "shared admit at fixture width starves at silence; grower-drawn units
   fire on the solved actors' own part texts 2:1 over the cue" (i.S0C1: 20/20 offers refused at step 2, split
   part 40 : cue 20; i.S0C0: the bind unit itself refused).
+
+
+### 6.6 DATED NOTE (2026-12-07 ~09:25Z, unit-source Step 0, PR 58 912c0ea2; A+B 09:19Z, relayed)
+
+**No admitted or bound unit could reach P's read in any (a) run.** P binds through the fixture `_bind`
+(tests/test_g9_posed_actor.py: `feed=0.0` default, `w_feed` all zero) and every forced admit appends a 0.0 feed
+column (tests/alpha_retention_port.py `_admit`: `"w_feed": [row + [0.0] for row in actor.segment_feed()]`). With
+a zero column the posed keys are byte-identical with and without the unit (unit-source-step0/p0-2.jsonl). Label
+on every earlier (a) quote that mentions growth: **"grown units had zero feed (fixture)"**. The retention lines
+(Q held, parts unmoved) stand as written. No (a) result tested growth, and no wording may imply that it did.
+Source of the zero: src generates no feed column for a grown unit anywhere. `CanonicalGrowthAdapter.bind_engine`
+takes caller-supplied projections ("No schedule or projection is generated here", growth_loop.py), and every
+test caller supplies `[0.0] * 256`. So the zero is the fixture's choice, and the missing producer is an
+engine-level gap (to Luan via the coordinator). The re-cut driver gets its own intents version, and 50174-50181
+are reassigned to it only by a dated pre-data amendment.

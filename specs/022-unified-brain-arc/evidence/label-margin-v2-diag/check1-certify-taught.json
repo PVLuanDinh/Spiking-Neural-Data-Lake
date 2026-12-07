@@ -1,0 +1,27 @@
+{
+ "window_epochs": 25,
+ "held_n": 8,
+ "held_distinct": 8,
+ "held_cert": {
+  "kind": "SEPARABLE_IN_CONE",
+  "margin": 0.3771933768538476,
+  "n": 8
+ },
+ "taught_events": 2800,
+ "taught_distinct": 9,
+ "taught_equal_to_a_held_key": 1,
+ "taught_events_on_held_keys": 1,
+ "taught_codes_with_two_labels": 0,
+ "union_n": 16,
+ "union_cert": {
+  "kind": "CAPACITY_IN_BAND",
+  "margin": 0.17719099872265118,
+  "n": 16
+ },
+ "window_n": 16,
+ "window_cert": {
+  "kind": "CAPACITY_IN_BAND",
+  "margin": 0.17719099872265118,
+  "n": 16
+ }
+}
