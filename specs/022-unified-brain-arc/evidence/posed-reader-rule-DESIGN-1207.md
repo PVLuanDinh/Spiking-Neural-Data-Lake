@@ -275,3 +275,15 @@ port Brain (one shared population) is the real test, and only its verdict is quo
 
 R-PRODUCER-INERT-STATIC, R-PRODUCER-INERT-DYNAMIC, R-ARMS-BYTE-EQUAL, R-CONE-FREE-KEPT, R-OUT-FLIP,
 R-NO-CLIP (posed reader has stack None and naca None; `label_band` None). Plus sec 6's list.
+
+## 11. r1 CONFIRMED FOR BUILD (A+B, relay 2026-12-07 09:07Z). Pre-data folds
+
+1. (B) L2 CYCLING rule replaces 10.8's +-0.9012 band (too tight: 4 wrong steps per epoch can move sum |w| by
+   about 1.80). CYCLING = for every label neuron, max sum |w| over epochs 101-200 <= max sum |w| over epochs 1-100
+   + one epoch's bound (items x 0.4506 = 4 x 0.4506 = 1.8025 for ii.xor). GROWTH = above that (finding). The
+   per-epoch sum |w| trajectory and max |w| are reported beside.
+2. (B) Scale line addition: with no clip, an unsolvable taught problem keeps cycling at a bounded cost per teach
+   (the same one-read-plus-at-most-two-deposits as any teach). The growth loop's own stop (attempt cap, or a
+   CAPACITY certificate sending the problem to growth) ends it; this row adds no stop.
+3. (A) FINDING recorded: "posed reader unclipped; magnitude not bounded by design" (10.8). Logged by the
+   coordinator with the band owner (G3) for a deliberate decision; not decided in this row.
