@@ -20,10 +20,13 @@ import multiprocessing
 import pathlib
 import sys
 
-SEEDS = tuple(range(50182, 50190))  # intents sec 1: proposed; read once only after the board claim
+SEEDS = tuple(range(50182, 50190))  # intents sec 8: CLAIMED (SEEDS.md line 123), read once
 ARMS = ("RSTDP_BRAIN", "RSTDP_D")
 RULE = "label_margin_v1"
 E_JUDGE, E_HELD, E_OTHER, E_RR3 = 200, 40, 40, 10
+#: dated pre-data amendment A1 (intents sec 8, A+B 09:47Z, dev-informed): L1 + RR2 P1 cap 400; the
+#: epoch-200 reading is reported beside; L2, L3 and C1 stay at their frozen caps
+E_L1 = 400
 DEPOSIT = 0.06 * sum(__import__("math").exp(-k / 8.0) for k in range(1, 257))  # 0.4506, sec 10.8
 
 
@@ -153,10 +156,23 @@ def _cone(a, pid, seed):
         teach_mask=[True] * len(a.reader.learner.neurons),
         reader_teach=a.factory.get("reader_teach"),
     )
+    learner = a.reader.learner
+    phi = [[learner._psp(learner.t_post - t) for t in code] for code in read["keys"]]
+    labels = [ep[-1].label for ep in epoch]
+
+    def dist(i, j):
+        return sum((x - y) ** 2 for x, y in zip(phi[i], phi[j], strict=True)) ** 0.5
+
+    pairs = [(i, j) for i in range(len(phi)) for j in range(i + 1, len(phi))]
     return {
         "kind": d.kind,
         "why": (d.log or {}).get("why"),
         "rule_digest": (d.log or {}).get("rule_digest"),
+        # A1 item 5: epochs-to-floor is reported against the minimum pair distance (PSP space)
+        "min_pair_distance": min(dist(i, j) for i, j in pairs),
+        "min_cross_label_pair_distance": min(
+            (dist(i, j) for i, j in pairs if labels[i] != labels[j]), default=None
+        ),
     }
 
 
@@ -190,19 +206,34 @@ def job_part(kind, pid, seed, arm, rule):
         judged = _teach(b, a, pid, seed, E_JUDGE)
         rec200, items200 = _read(b, pid, seed)
         out = {"kind": kind, "pid": pid, "seed": seed, "arm": arm, "rule": rule, "d1": d1}
-        if kind == "L1":
-            held = _teach(b, a, pid, seed, E_HELD, start=E_JUDGE)
-            rec240, items240 = _read(b, pid, seed)
-            right200 = all(i["got"] == i["want"] for i in items200)
-            floors = all(i["lead"] >= d1 for i in items200)
-            right240 = all(i["got"] == i["want"] for i in items240)
-            out["verdict"] = (
+
+        def tier(items_j, items_h):
+            right = all(i["got"] == i["want"] for i in items_j)
+            floors = all(i["lead"] >= d1 for i in items_j)
+            right_h = items_h is not None and all(i["got"] == i["want"] for i in items_h)
+            return (
                 "SOLVED-HELD"
-                if right200 and floors and right240
+                if right and floors and right_h
                 else "SOLVED-THIN"
-                if right200
+                if right
                 else "NOT SOLVED"
             )
+
+        if kind == "L1":
+            # A1: judged at 400 (+ 40 held); the epoch-200 reading beside (no held read at 200)
+            out["reading_200"] = {
+                "tier_at_200": tier(items200, items200),
+                "right": sum(i["got"] == i["want"] for i in items200),
+                "min_lead": min(i["lead"] for i in items200),
+            }
+            judged += _teach(b, a, pid, seed, E_L1 - E_JUDGE, start=E_JUDGE)
+            rec400, items400 = _read(b, pid, seed)
+            held = _teach(b, a, pid, seed, E_HELD, start=E_L1)
+            rec440, items440 = _read(b, pid, seed)
+            out["verdict"] = tier(items400, items440)
+            out["min_lead_400"] = min(i["lead"] for i in items400)
+            if out["verdict"] == "SOLVED-THIN":
+                out["note"] = "finding about cost (A1 item 3); never relabelled; no runner-up step"
             first_floor = next(
                 (
                     r["epoch"]
@@ -215,8 +246,8 @@ def job_part(kind, pid, seed, arm, rule):
                 {
                     "first_all_right": next((r["epoch"] for r in judged if r["right"] == 4), None),
                     "first_floors": first_floor,
-                    "rr1_held_record_200_eq_240": rec200["digest"] == rec240["digest"],
-                    "steps_201_240": sum(r["steps"] for r in held),
+                    "rr1_held_record_400_eq_440": rec400["digest"] == rec440["digest"],
+                    "steps_401_440": sum(r["steps"] for r in held),
                     "rows": judged + held,
                 }
             )
@@ -264,9 +295,13 @@ def job_rr2(seed, port):
     with _home(port=port) as b:
         p1 = _bind(b, "ii.twin", seed, "RSTDP_D", RULE, first=10)
         solved_at = None
-        for e in range(1, E_JUDGE + 1):
+        min_lead, right_x4_at = None, None
+        for e in range(1, E_L1 + 1):  # A1 item 1: cap 400; item 4: solved stays at the D1 floor
             _teach(b, p1, "ii.twin", seed, 1, start=e - 1)
             _, items = _read(b, "ii.twin", seed)
+            min_lead = min(i["lead"] for i in items)
+            if right_x4_at is None and all(i["got"] == i["want"] for i in items):
+                right_x4_at = e  # reported beside (B's losing (c)); never the solved predicate
             if all(i["got"] == i["want"] and i["lead"] >= d1 for i in items):
                 solved_at = e
                 break
@@ -275,9 +310,14 @@ def job_rr2(seed, port):
             "seed": seed,
             "brain": "port" if port else "plain",
             "p1_solved_at": solved_at,
+            "p1_right_x4_at": right_x4_at,
+            "p1_min_lead": min_lead,
         }
         if solved_at is None:
-            return {**out, "verdict": "VOID (P1 not solved by 200)"}
+            return {
+                **out,
+                "verdict": f"VOID (P1 not at the D1 floor by {E_L1}; P1 min lead {min_lead:.6f})",
+            }
         h1 = b.held_output_record("ii.twin")
         checks = []
         for pid, first in (("ii.xor", 0), ("c1d", 20)):
@@ -286,7 +326,8 @@ def job_rr2(seed, port):
             checks.append({"after": pid, "check": held_out_check(b, "ii.twin", h1)})
         verdicts = [c["check"] for c in checks]
         out["checks"] = checks
-        out["verdict"] = "LOSS" if any("MOVED" in str(v) for v in verdicts) else verdicts[-1]
+        v = "LOSS" if any("MOVED" in str(x) for x in verdicts) else verdicts[-1]
+        out["verdict"] = f"{v} (P1 min lead {min_lead:.6f} at solve, D1 {d1:.7f})"
         out["label"] = "retention result" if port else "near-true by construction (F5)"
         return out
 
@@ -388,8 +429,8 @@ def main(outdir):
 def smoke(outdir):
     """Instrument smoke on dev seed 0 (spent by the why-look; no claimed seed), 3/2/2/2 epochs:
     every job kind runs end to end. Nothing here is a result."""
-    global E_JUDGE, E_HELD, E_OTHER, E_RR3
-    E_JUDGE, E_HELD, E_OTHER, E_RR3 = 3, 2, 2, 2
+    global E_JUDGE, E_HELD, E_OTHER, E_RR3, E_L1
+    E_JUDGE, E_HELD, E_OTHER, E_RR3, E_L1 = 3, 2, 2, 2, 4
     outdir = pathlib.Path(outdir)
     outdir.mkdir(exist_ok=True)
     for name, fn, args in jobs((0,)):
