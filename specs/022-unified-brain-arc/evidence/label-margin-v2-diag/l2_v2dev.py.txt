@@ -1,0 +1,148 @@
+"""label_margin_v2 dev gate G1 (design r1 sec 9; report-only, dev seed 0 staged state, epochs 51-400).
+Variant dev patches of PosedActor._reader_label_1a:
+  a = DECAY ONLY (v1's steps x s_t), b = RUNNER-UP ONLY (two-sided, s = 1), c = BOTH.
+Usage: PYTHONPATH=src:tests python l2_v2dev.py CUT_ROWS OUT.json VARIANT [T0]"""
+
+import json
+import math
+import sys
+
+import posed_reader_rule_run as rr
+import unit_source_recut as R
+
+from snn_data_lake.growth import capacity_certificate as cc
+from snn_data_lake.readout import posed_problem as pp
+
+BAND, TOL = 4.0, 1e-12
+VARIANT = sys.argv[3]
+T0 = float(sys.argv[4]) if len(sys.argv) > 4 else 256.0
+OUT = {"variant": VARIANT, "t0": T0}
+
+
+class Done(Exception):
+    pass
+
+
+def make_step(variant, t0):
+    def step(self, value, event_id, features, answer, label):
+        learner = self.reader.learner
+        code = learner.encode(features)
+        z = [learner._drive(n, code) for n in learner.neurons]
+        tgt = learner.responses.index(label)
+        r = max((k for k in range(len(z)) if k != tgt), key=lambda k: (z[k], -k))
+        if z[tgt] - z[r] >= self.factory["m_r"]:
+            return
+        t = self.__dict__.get("_v2_t", 0)
+        s = 1.0 if variant == "b" else 1.0 / math.sqrt(1.0 + t / t0)
+        old = learner._g9_neuron_mask
+        learner._g9_neuron_mask = list(value["neuron_mask"])
+        try:
+            learner._remember(features, label, value["turns"][-1][0], event_id)  # as v1's interact
+            learner._deposit(tgt, code, +s)
+            if variant == "a":
+                pred = learner.responses.index(answer)
+                if pred != tgt:
+                    learner._deposit(pred, code, -s)
+            else:
+                learner._deposit(r, code, -s)
+        finally:
+            learner._g9_neuron_mask = old
+        self.__dict__["_v2_t"] = t + 1
+
+    return step
+
+
+def hook(brain, seed):
+    a = brain._g9_actors[R.P]
+    d1 = a.factory["m_r"]
+    _, episodes, labels = R._episodes(seed)
+    r = a.posed_keys(episodes)
+    d = cc.diagnose_posed(
+        a.reader.learner,
+        r["keys"],
+        r["turns"],
+        tuple(labels),
+        units=tuple(a.units),
+        digests=r["digests"],
+        arm=a.reader.arm,
+        teach_mask=[True] * len(a.reader.learner.neurons),
+    )
+    sep = d.separator
+    w = sep.weights if hasattr(sep, "weights") else sep[0]
+    star = [[max(-BAND, min(BAND, float(v))) for v in row] for row in w]
+    learner = a.reader.learner
+    OUT.update({"kind": d.kind, "margin": (d.log or {}).get("margin"), "d1": d1})
+
+    def geo():
+        W = [list(n.w) for n in learner.neurons]
+        dist = math.sqrt(sum((x - y) ** 2 for p, q in zip(W, star) for x, y in zip(p, q)))
+        dot = sum(x * y for p, q in zip(W, star) for x, y in zip(p, q))
+        nw = math.sqrt(sum(x * x for p in W for x in p))
+        ns = math.sqrt(sum(x * x for p in star for x in p))
+        stuck = sum(
+            abs(abs(x) - BAND) <= TOL and abs(s) > 1e-9 and (x > 0) != (s > 0)
+            for p, q in zip(W, star)
+            for x, s in zip(p, q)
+        )
+        return {
+            "dist": dist,
+            "cos": dot / (nw * ns),
+            "stuck": stuck,
+            "on_band": sum(abs(abs(x) - BAND) <= TOL for p in W for x in p),
+            "max_abs": max(abs(x) for p in W for x in p),
+        }
+
+    real = pp.PosedActor._reader_label_1a
+    pp.PosedActor._reader_label_1a = make_step(VARIANT, T0)
+    rows, epoch, solved_at = [], 50, None
+    try:
+        while epoch < 400:
+            t_before = a.__dict__.get("_v2_t", 0)
+            rr._teach(brain, a, R.P, seed, 1, start=epoch)
+            epoch += 1
+            now = R._read_p(brain, seed, d1)
+            rows.append(
+                {
+                    "epoch": epoch,
+                    "steps": a.__dict__.get("_v2_t", 0) - t_before,
+                    "right": now["right"],
+                    "min_lead": now["min_lead"],
+                    "floors": now["floors"],
+                    "teaches": a.teaches,
+                    **geo(),
+                }
+            )
+            if solved_at is None and epoch <= 360 and now["all_right"] and now["floors"]:
+                solved_at = epoch
+            if epoch % 25 == 0:
+                print(epoch, {k: rows[-1][k] for k in ("steps", "right", "min_lead", "dist")},
+                      flush=True)
+    except Exception as exc:  # e.g. the teach cap
+        OUT["stopped"] = f"{type(exc).__name__}: {exc}"[:300]
+    finally:
+        pp.PosedActor._reader_label_1a = real
+    last = rows[-1] if rows else {}
+    held = solved_at is not None and last.get("epoch") == 400 and last.get("right") == 8
+    OUT.update(
+        {
+            "solved_at": solved_at,
+            "right_400": last.get("right"),
+            "floors_400": last.get("floors"),
+            "verdict": "SOLVED-HELD"
+            if held
+            else "SOLVED-THIN"
+            if solved_at is not None
+            else "NOT SOLVED",
+            "t_end": a.__dict__.get("_v2_t", 0),
+            "rows": rows,
+        }
+    )
+    json.dump(OUT, open(sys.argv[2], "w"), indent=1, default=str)
+    raise Done
+
+
+if __name__ == "__main__":
+    try:
+        R.run(0, "GROWTH", sys.argv[1], hooks={"certificate": hook})
+    except Done:
+        print("DONE", OUT.get("verdict"), OUT.get("solved_at"))

@@ -32,3 +32,29 @@ synapses sit on the band. Then, from epoch 51 to epoch 400, under the same band 
 
 This is consistent with A+B's candidate: a two-sided step, potentiating the target and depressing the strongest
 wrong label, with a decaying step size projected onto the band. It is not evidence for it.
+
+## G1 on the three r1 variants (dev, report-only, design sec 9 minimality order)
+
+Same staged state, epochs 51-400, band 4.0, registered cap. Teaches reach 3,200 at epoch 400, below the cap.
+Script `l2_v2dev.py.txt`; rows in `g1-variant-{a,b,c}.json.gz`. t0 = 256 where the variant decays.
+
+| variant | G1 verdict | held read right (epochs at 4/5/6/7 of 8) | right at 400 | gated steps t | cosine to separator | distance | stuck | max \|w\| at 400 |
+|---|---|---|---|---|---|---|---|---|
+| (a) decay only | NOT SOLVED | 99 / 127 / 92 / 32 | 4 | 2,084 | 0.44 -> 0.39 | 25.6 -> 31.4 | 0 | 4.0 (25 on band) |
+| (b) runner-up only | NOT SOLVED | 3 / 27 / 228 / 92 | 6 | 1,206 | 0.44 -> 0.38 | 25.6 -> 26.9 | 0 | 2.34 (never on band) |
+| (c) both | NOT SOLVED | 2 / 0 / 317 / 31 | 6 | 1,337 | 0.44 -> 0.40 | 25.6 -> 26.4 | 0 | 2.34 (never on band) |
+
+**No variant passes G1, so by the pre-stated rule none goes to G2 or G3, and the row stops here.** The t0
+sensitivity was owed only for a picked variant, so it was not run.
+
+What the rows show (dev, report-only):
+- The two-sided step (b, c) settles: the held read stays at 6/8 for most epochs and the weights never reach the
+  band.
+- None of the three moves toward the band-clipped separator. Cosine falls for all three; only the centred step
+  in the diagnosis raised it (to 0.81).
+- So the trouble is not the step size alone. With the error gate on the teach stream, the rules settle at a
+  point that does not separate all 8 held items. The separator from the certificate is fitted on the held read's
+  own keys (epoch 0's episodes). The rules are taught on each epoch's stream.
+
+Not run yet: B's report-only fresh reader with both units present from epoch 0 to 400. It is cheap, and it waits
+on A+B saying it is still wanted.
