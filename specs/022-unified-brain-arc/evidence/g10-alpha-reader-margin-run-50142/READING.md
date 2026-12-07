@@ -46,3 +46,14 @@ one reader code; the reader cannot tell part order.
 
 No composition claim (vote planted, parts presented in this process, delivery pinned, part order not readable). No
 retention claim under other problems' teaching. No live use; the owed trial-path line comes before any.
+
+## Signed (A+B, relay 2026-12-07 04:35Z): reading CONFIRMED. Wording fixes
+
+- label_1a reads "right, no floor", NOT "PATH SHOWN-HELD" (B). The table's label_1a tier is replaced by that
+  wording; (iii) and (ii) keep PATH SHOWN-HELD in the sec 7 scope.
+- (A) "Epoch 80 = 40" is by construction: it shows that the floor stops the label step, not stability under outside
+  pressure.
+- B's failed prediction "(iii) may not clear by 40" is recorded as a good result for the unit: the 0.96-cosine codes
+  DO give composite answers at a margin that survives one own step.
+- Next (joint): (c) learned vote first; (a) retention intents written now, run straight after (c); (b) trial path
+  after (a), before any live use.
