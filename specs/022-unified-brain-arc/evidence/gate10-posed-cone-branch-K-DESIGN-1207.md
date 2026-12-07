@@ -357,3 +357,42 @@ until a sparse exact check is designed (owed row only if growth needs it at scal
   CONE_ADMISSION_WITHHELD; SEPARABLE_IN_CONE -> SEPARABLE); the bound adapter calls it.
 - Tests: branch K 25 pass; related certificate / loop / band / gate 10 files 198 pass.
 - xor re-read waits for A+B on this build sha.
+
+## 14. Exact rational LP DEV TOOL for ii.xor (A+B 2026-12-07 05:47Z picked option 1)
+
+Signed before this: the r2 re-read (xor UNRESOLVED, soundness held). Failed predictions recorded: xor
+CAPACITY_IN_CONE (first read, A+B) and CAPACITY_IN_BAND with needed |w| ~1e4 (re-read, A+B and G3); the
+"feasible only at huge |c|" line was an estimate never verified (A: a shared miss).
+
+Tool: tests/branch_k_exact_lp.py (kept under tests/, not a src module; NOT wired into the loop or
+`diagnose_posed`). `exact_lp_max` solves max g.z, A z <= b, z by sign kinds, through its dual (rows =
+coordinates: 36 c + 2 for a free margin on xor under RSTDP_D) with a two-phase tableau simplex, Bland's
+rule, all in Fractions of the float data (taken exactly). `exact_cone_read` asks:
+- step 1 (no band, margin cap 1, margin free): m_cone* <= 0 -> CAPACITY_IN_CONE, and the exact dual on the
+  item rows is passed through check_cone_farkas (homogenized matrix, t multiplier 0). Proof: the m column
+  gives sum lambda + mu = 1 and value = deltas.lambda + mu <= 0, so deltas.lambda <= 0 and lambda != 0.
+- band (S_B rows, margin free): m_band* >= T -> an exact witness (primal checked exactly; |w| and margin in
+  Fractions); the caller's real read decides SEPARABLE_IN_CONE (only if margin >= T and |w| <= w_max).
+  m_band* < T -> CAPACITY_IN_BAND, the exact dual passed through check_bounded_farkas on S_B at T.
+  Proof: sum over item rows of lambda = 1 (free margin column), so b_T.lambda = m_band* - T < 0.
+- Any non-optimal exact status reads UNRESOLVED and names it.
+
+Lossless reduction (dropping S_B lines whose E column is all zero, and lines of a fixed label): such a line's
+weight is the constant w0_ki; its two rows read 0.c <= w_max -/+ w0_ki. If |w0_ki| <= w_max both rows hold
+for every c, so they remove no point of the feasible set and cannot bind (and a dual multiplier on them only
+adds w_max -/+ w0_ki >= 0 to b.y, so an optimal dual never needs them); if |w0_ki| > w_max the system is
+infeasible for a reason that is not about the cone, and the read is UNRESOLVED (OVER_BAND_START), never a
+CAPACITY label. Red: reduced == full verdict and margin on a planted case with zero-E lines.
+
+Reds (own commit first, 98c... see build record): known-optimum LP + duality; planted feasible -> witness;
+planted cone-infeasible (psp(x1) = 2 psp(x0), struct and free signs) -> CAPACITY_IN_CONE; planted band-only
+infeasible -> CAPACITY_IN_BAND; reduction lossless; over-band constant line refused.
+
+Scale line (owed, A+B): an exact LP does not scale (dense Fraction tableau). Live degenerate cases stay
+UNRESOLVED until better unit codes (cause A, unit-source row) remove the near-collinearity; the live
+certificate path needs a numerically robust form (column scaling / preconditioning, or an exact fallback
+with a size cap) before branch K decides growth on larger problems. The unit-source row owns the real fix.
+
+Read (after A+B see the tool sha; report-only, dev, same fixture, ii.xor under RSTDP_D and RSTDP_BRAIN, ii.twin
+beside as a control): B predicts CAPACITY_IN_BAND (low confidence). If xor reads exactly feasible within the
+band at margin >= T, that is a finding against the float certificate path.
