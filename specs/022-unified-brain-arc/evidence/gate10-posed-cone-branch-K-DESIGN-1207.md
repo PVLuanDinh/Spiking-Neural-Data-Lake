@@ -150,3 +150,63 @@ Checked: which earlier results used `diagnose_posed` (the posed certificate) or 
 - Q3. RSTDP_BRAIN: free signs until the nucleus bound is proven (recommended), or prove it first?
 - Q4. Branch K is rank.v0-specific; at reader adoption it is re-derived for the adopted reader (named owed
   dependency, as the lift rules are). Confirm.
+
+## 11. r1 (2026-12-07 ~05:15Z): A+B 05:08Z union folded (r0 sections stand where not changed here)
+
+### 11.1 Q1: C contains every reachable weight, proven per covered learner (else refused, UNRESOLVED)
+
+Covered learner = the Part D reader exactly as built today; each condition is checked at diagnosis time on
+the learner object, and any failure returns UNRESOLVED with the failed condition named (Branch K refused).
+
+- K1 fixed rows (A, B low). `SpikingInteractionLearner._deposit` (interaction_learning.py 498-551) clears
+  n.e and the spike history, delivers the pre spikes at the code's ranks, then ONE post spike at the fixed
+  `self.t_post`; `RSTDPNeuron.pre_spike/post_spike` (r_stdp.py 242-259) accumulate e from those times and
+  the neuron's constants only. So E_k(x) depends on the item's code and the constants (a_plus, a_minus,
+  tau_plus, tau_minus), never on w and never on a learned post time. Check: type(neuron) is RSTDPNeuron
+  exactly and the learner class is SpikingInteractionLearner exactly (rank.v0, as gate 10's encoding
+  field). Red K1: a planted neuron subclass whose eligibility reads w is refused.
+- K2 no clip (B medium). `RSTDPNeuron.reward` adds `reward_deltas` = lr*d*e (r_stdp.py 187-199, 265-274)
+  with no clamp; the only post-deposit writers on this learner are the stack's `stabilize` (bounds) and
+  NACA's modulation, both absent when stack is None and naca is None (the Part D reader:
+  g5_part_d_cells.py 264 passes neither; defaults None, interaction_learning.py 376-377). Check: stack is
+  None and naca is None, else UNRESOLVED. Red K2a: during a 40-epoch planted teach the count of clip
+  contacts is 0 and every learned w - w0 lies in span(E) to 1e-9 (r0 red 8); red K2b: a learner with a
+  stack is refused.
+- K3 sign factors (B medium, PR 43 sec 8). The deposit factor d reaches `reward` unchanged when stack is
+  None (no pre_gain) and naca is None (no -f*delta correction). Per arm: label arms d in {+1, -1};
+  RSTDP_BYPASS d = PD_OUTCOME (+1, -1); RSTDP_BRAIN d = BrainProducer.factor = to_signed(...) in [-1, 1],
+  sign NOT yet bounded (free signs, Q3); composite label_1a d = +1 on the target only. Any learner with
+  NACA or a stack factor reads UNRESOLVED (red K3, a planted NACA learner).
+- K4 masked neurons fixed (r0): c_k = 0 for neuron_mask False.
+
+### 11.2 Q2: the two thresholds
+
+- CAPACITY_IN_CONE: exact Farkas infeasibility over C, no box, no eps (infeasibility is scale-free).
+- SEPARABLE_IN_CONE (stops growth) only at a real margin, BOTH conditions:
+  (a) |w_ki| <= w_max for every weight of the separator (band form, A). The Part D reader has no stack, so
+      w_max is the canonical stack's w_max read by the one accessor `label_band` (the value the composite
+      out band uses, `canonical_out_w_max`), disclosed as borrowed;
+  (b) margin >= max(D1, F x scale), with D1 = one maximum single deposit at this learner's constants (B):
+      D1 = lr x max over (k, x, x') of |E_k(x) . psp(x')| (|d| <= 1 on every covered arm), and F x scale the
+      band floor (READER margin_floor 1e-6 x the feature scale, as the band-keyed stop).
+  Verified through the REAL `respond` of a detached copy on every taught item.
+- Margins in (0, max(D1, F x scale)) or separators needing |w| > w_max read UNRESOLVED, with the gap and the
+  needed |w| reported.
+- Label: "in cone at band margin; reachability not shown". Disclosure on every row: SEPARABLE_IN_CONE means
+  a solution exists in the superset C at that margin; it does not show the rule reaches it (a wrong
+  SEPARABLE gives under-growth, the LEARNING_RULE_DEFICIT case, fail-safe for P4b).
+- Re-read (A): a problem stopped at SEPARABLE_IN_CONE that is not solved within the loop's pre-written
+  attempt budget is re-diagnosed on its current state, never left stopped; after A_max attempts it ends
+  LEARNING_RULE_DEFICIT as the loop already does (growth_loop terminal map).
+
+### 11.3 Q3, Q4
+
+- Q3 yes: RSTDP_BRAIN free signs until the nucleus bound is proven (own dated line when proven).
+- Q4 yes: Branch K is rank.v0-specific. Every reading carries a digest of (learner class, neuron class,
+  t_post, tau, a_plus, a_minus, tau_plus, tau_minus, lr, arm sign set, encoding field); red Q4: a reading
+  under a changed rule, kernel or reader is refused as stale (posed_stale), never reused.
+
+### 11.4 Reds added to section 6
+
+K1, K2a, K2b, K3, Q4 above; plus: a separator inside the cone at margin below D1 reads UNRESOLVED (gap
+reported); a separator needing |w| > w_max reads UNRESOLVED.
