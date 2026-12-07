@@ -51,3 +51,10 @@ r1 sec 9 (A+B 03:54Z, O3), built d7bb5efc (sec 10). Nothing here runs on a live 
 
 No composition claim (parts planted, should-fire planted, delivery pinned, parts presented in this process). No
 live use; the owed trial-path line (composite teaching through the trial path) is still required before any.
+
+## 7. Seed claim (dated 2026-12-07 04:10Z)
+
+SEEDS 50134-50141 (8): G10 alpha feed-path run, intents r0 4d52bd76, build PR 23 d7bb5efc, owner G3, cloud. Claimed by G3
+(coordinator 03:54Z: claim own fresh dev seeds; board line through the coordinator). Checked: no seed use of
+50134-50141 on any origin branch; follows 50126-50133 (SPENT); clear of 9800-9899, 9920/9921, 9400-9415. Used ONCE
+for 16 runs, then SPENT.
