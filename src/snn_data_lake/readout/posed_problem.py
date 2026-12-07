@@ -2149,11 +2149,23 @@ class PosedActor:
         )
         own_ids = [u.unit_id for u in own_units]
         if attach:
+            from dataclasses import fields
+
+            def bind_fields(u):
+                return {f.name: getattr(u, f.name) for f in fields(u) if f.name != "out"}
+
             by_id = {u.unit_id: u for u in shared.units}
             col = {u.unit_id: k for k, u in enumerate(shared.units)}
             held = {r["target"] for r in sl.rows}
+            # a unit's learned `out` is carrier state (out_v1 deposits move it after bind; the factory
+            # keeps the bind out): the segment check compares every other field, and the attaching
+            # actor reads the carrier's units (unit-source re-cut dev finding, 2026-12-07: every
+            # shared admit refused once a composite's out had learned)
             _need(
-                all(by_id.get(u.unit_id) == u for u in own_units)
+                all(
+                    u.unit_id in by_id and bind_fields(by_id[u.unit_id]) == bind_fields(u)
+                    for u in own_units
+                )
                 and set(own_ids) <= held
                 and all(r in sl.rows for r in ol.rows)
                 and all(

@@ -244,3 +244,33 @@ The per-seed counts of every arm are always reported, whatever the reading.
 
   The kill/resume reds must include a planted mismatch that reaches VOID-RESUME, and one where the rerun also
   mismatches (INVALID), plus A's platform-bound red. Both reviewers clear the seed claim once these reds pass.
+
+### 9.9 PROPOSED, 2026-12-07 (G3, pre-data, no seeds claimed or read): source form, door B, Dale. Waits for A+B.
+
+Dev-informed: every item below comes from dev seed 0 or a red, none from a claimed seed.
+1. **gated_v1 target form** (the third source change; ruled by A+B 13:26Z as a candidate with conditions).
+   `trace_train(target_form="gated_v1", clamp=4.0)`: per-text tau, potentiate only while the unit is silent on
+   the target text, depress only when it fires on another own text or a held negative; 200 epochs, eta 0.05,
+   |w| <= 4.0 after each epoch (2.0 = sensitivity line). Identical for GROWTH and SHAM. Reds
+   `tests/test_unit_source_row.py::test_r_gated_v1_*` (3); both gate mutants bite
+   (`tests/unit_source_gate_mutants.py`). No further change to the source once any seed is read; if it fails,
+   the reading is (c) "the output path does not lift on this fixture".
+2. **Door B form** (A+B 13:26Z): on a shared admit, step 2 silence is judged only on actors in the unit's a2
+   scope; non-owners are protected by step 3's staged held_out read, byte-for-byte. Read-path scope tripwire
+   on read/teach ops and held_output_record. Reds `tests/test_unit_source_scoped_admit.py` (7). Finding: at the
+   fixture weight 0.2 the warm carried bound alone (~15.3 > theta) makes every unscoped (a1) shared admission
+   starve by construction.
+3. **Two src fixes found by the driver, each with a red:** (a) a shared admit onto a population holding a
+   SOLVED composite refused "factory fields" (composite_solved rode into the staged bind check); (b) a shared
+   admit refused "actor segment differs" once a composite's out had learned (out is carrier state; the join's
+   segment check now compares every field except `out`; a moved `w_in` is still refused).
+4. **Dale (needs a ruling):** see `unit-source-kstar/dale-1207/README.md`. Sign -1 units with Dale-correct
+   columns lift on no subset (k* = none); sign +1 lifts at k* = 1 ("oak fox", 0.3049). The de611554 k* = 1
+   is corrected: it used +0.5 entries the bind refuses. Options:
+   - (i) **recommended:** this row's units are excitatory (sign +1), columns `dale=+1`, both arms. Q3 kept -1
+     with step 0 reading both signs; under Dale only +1 lifts.
+   - (ii) mixed-sign columns: refused by Dale at bind; not proposed.
+   - (iii) keep -1 and record "the output path cannot lift under Dale with inhibitory units" as the reading,
+     with no seeds spent.
+5. **Pre-claim check (B 13:26Z):** on dev seed 0, the gated draws must pass the judged lift through the
+   feed. If none lifts, stop and come back. This runs after the ruling on 4.

@@ -156,3 +156,46 @@ def test_r_read_path_tripwire_after_the_units_return_weights_move(monkeypatch):
                 return_mask=[True] * len(xor.port.rows),
                 return_neutered=False,
             )
+
+
+def _plant_out(brain, q, w_in=False):
+    """Move one of Q's units on the shared carrier as an out_v1 deposit would (out only), or, with
+    w_in, a field the factory owns."""
+    from dataclasses import replace
+
+    pop = brain._g9_actors[q].population
+    uid = brain._g9_actors[q].segment_ids()[0]
+    k = [u.unit_id for u in pop.units].index(uid)
+    u = pop.units[k]
+    moved = (
+        replace(u, w_in=tuple(v + 0.125 for v in u.w_in))
+        if w_in
+        else replace(u, out=(0.5 * u.sign,) + tuple(u.out[1:]))
+    )
+    pop.units = tuple(pop.units[:k]) + (moved,) + tuple(pop.units[k + 1 :])
+    return uid, moved
+
+
+def test_r_shared_admit_restages_a_composite_whose_out_learned(monkeypatch):
+    with _port_brain() as (brain, _):
+        q = _solved_q(brain)
+        uid, moved = _plant_out(brain, q)
+        _bind_b(brain, first=50, problem_id="i.S0C0")
+        _live_true(monkeypatch)
+        value, ticket = _value_and_ticket(brain, "i.S0C0", _unit(60))
+        brain._g9_apply_source(value, ticket=ticket)
+        assert ticket.consumed and 60 in brain._g9_actors["i.S0C0"].segment_ids()
+        after = {u.unit_id: u for u in brain._g9_actors[q].units}[uid]
+        assert after == moved  # the learned out rides the restage unchanged
+
+
+def test_r_shared_admit_still_refuses_a_carrier_whose_w_in_moved(monkeypatch):
+    with _port_brain() as (brain, _):
+        q = _solved_q(brain)
+        _bind_b(brain, first=50, problem_id="i.S0C0")
+        _plant_out(brain, q, w_in=True)
+        _live_true(monkeypatch)
+        value, ticket = _value_and_ticket(brain, "i.S0C0", _unit(60))
+        with pytest.raises((PosedRefused, ValueError)):  # either guard; no admit
+            brain._g9_apply_source(value, ticket=ticket)
+        assert not ticket.consumed
