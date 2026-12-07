@@ -28,7 +28,7 @@ def _band_value(seed=0):
     return posed_problem.canonical_out_w_max(9, seed)
 
 
-def _bind_banded(brain, *, w_max=None, problem_id="ii.twin", **kw):
+def _bind_banded(brain, *, w_max=None, problem_id="ii.twin", teach_cap=None, **kw):
     """`_bind_marked`'s bind (label_margin_v1) with the band marker added to its factory."""
     from test_posed_reader_rule import D1, RULE, _bind
 
@@ -37,6 +37,8 @@ def _bind_banded(brain, *, w_max=None, problem_id="ii.twin", **kw):
     def banded(f):
         wm = _band_value(f["seed"]) if w_max is None else w_max
         extra = {"reader_teach": RULE, "m_r": D1, "reader_band": {"form": FORM, "w_max": wm}}
+        registered = posed_problem.teach_cap_for(f["problem_id"], f["seed"])  # PR 57 item 3
+        extra["teach_cap"] = registered if teach_cap is None else teach_cap
         return real({**f, **extra})
 
     brain.bind_part_d_reader = banded
@@ -284,9 +286,15 @@ def test_14_live_home_refuses_a_rule_bind_without_the_band(monkeypatch):
 
 
 def test_14b_live_home_takes_a_banded_rule_bind(monkeypatch):
+    """Dated change at the PR 57 merge (item 3, A+B 11:01Z): the rule lands DORMANT, so the live
+    home refuses even a banded rule bind (READER_RULE_DORMANT, after READER_BAND_LIVE passes); the
+    banded bind is taken off the live home. Lifting the dormancy is Luan's first live use."""
     from snn_data_lake.engine.brain import Brain
 
     with _private_brain() as (brain, _):
         monkeypatch.setattr(Brain, "_g9_on_live_home", lambda self: True)
+        with pytest.raises(PosedRefused, match="READER_RULE_DORMANT"):
+            _bind_banded(brain)
+        monkeypatch.setattr(Brain, "_g9_on_live_home", lambda self: False)
         _, _, a = _bind_banded(brain)
         assert a.factory["reader_band"]["form"] == FORM

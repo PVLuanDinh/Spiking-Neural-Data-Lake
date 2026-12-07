@@ -66,3 +66,10 @@ retention claim: two other problems, 40 epochs each, constructed units, feed 0.0
 
 No live use. No composition claim. No general retention claim (one fixture family, constructed units). xor stays
 with the unit-source row; this rule does not solve it and, unclipped, grows weights on it (finding 2).
+
+## Signed (A+B, relay 2026-12-07 11:01Z), with A's line
+
+- A: "Under label_margin_v1 the two L1 arms are the same arm, so L1 shows nothing about RSTDP_BRAIN vs RSTDP_D. The
+  50183 tail is the item-density cost, not a fault."
+- Every result here, and every result before the posed-reader band lands (G3 row), carries the label "unclipped
+  reader".
