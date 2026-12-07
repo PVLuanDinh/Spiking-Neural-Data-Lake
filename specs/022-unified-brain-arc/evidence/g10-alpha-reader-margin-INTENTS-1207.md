@@ -51,3 +51,19 @@ Own commit before the seed claim and the driver (B). Design g10-alpha-reader-mar
 SEEDS 50142-50149 (8): G10 alpha reader margin run, intents r0 fc393871, build PR 23 52dbc85e, owner G3, cloud. Checked:
 no seed use on any origin branch; follows 50134-50141 (SPENT); clear of 9800-9899, 9920/9921, 9400-9415. Used ONCE
 for 48 runs, then SPENT.
+
+## 7. Pre-data text changes (A+B GO, relay 2026-12-07 04:24Z; written before the run). SEEDS.md line 118
+
+- (iii) derivation, what it guarantees (A+B): "a repair never makes another item wrong" covers the THIN-RIGHT +1
+  steps, the only steps once every item is right; each moves another item's lead by at most lr x phi.phi = 0.2029.
+  A WRONG-answer step (+1 / -1) can move another lead by up to 2 x lr x phi.phi (about 0.41), but it fires only
+  while some item is wrong, so it does not touch the held phase. NOTE: nobody should later "correct" m_r(iii) to
+  2 x lr x phi.phi by analogy with m_out (path intents sec 3); the two bound different steps.
+- Scope (B): under reader_teach the reward path is off (R-REWARD-PATH-OFF), so epochs 41-80 are a determinism
+  check by construction. FEW repairs there earns no "held" wording on its own: "held" means the floors cleared,
+  with the margin facts reported. Retention under other problems' teaching stays owed.
+- Scope (A): GR, RG and RR share one reader code, so the reader cannot tell part order. An order-sensitive
+  composite needs distinct codes.
+- Predictions: B WITHDRAWS the (ii) reward-drift prediction. New (A+B): (ii) and (iii) differ only in whether and
+  when the floors clear by epoch 40 ((iii) slower or misses); epoch 80 is unchanged from 40 in both. A drops the
+  drift point. B's (iii) prediction (may not clear by 40) and G3's (label_1a unchanged at 80) stand.
