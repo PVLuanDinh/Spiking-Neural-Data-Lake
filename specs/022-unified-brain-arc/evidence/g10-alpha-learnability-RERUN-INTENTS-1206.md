@@ -75,3 +75,11 @@ DISCLOSURE: both amendments were informed by the report-only dev control on SPEN
   section 2 above.
 - NAMED OWED STEP before any rung C read: Q's reader learns the unit's feed through Q's own teaching (its own
   design). This re-run shows only that the return rows learn the AND given the planted vote.
+
+## 6. Board line (dated 2026-12-07 00:21Z)
+
+SEEDS.md line 115 (canonical board, memory/archive/sndl-board-live/SEEDS.md, not in the repo; entered by the
+coordinator), exact text: "50118-50125 (8): G10 alpha row (b) learnability re-run, PR 23 intents d262a335, owner
+G3, cloud, claimed 2026-12-07". Used ONCE for the 16 runs (both starts on every seed); then SPENT. The rule is row
+(b)'s own (`unit_error_v1`), per the row (b) design sec 11 (A+B 00:19Z after S1's signed null). The block is clear
+of 9800-9899 and 9920/9921.
