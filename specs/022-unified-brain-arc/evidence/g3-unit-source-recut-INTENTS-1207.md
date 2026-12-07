@@ -228,3 +228,12 @@ The per-seed counts of every arm are always reported, whatever the reading.
 - **Q (A+B):** jitter costs 95 min because each case is a full judged read (14 re-reads). Keep it as is
   (recommended: the rule is frozen, and resume makes the cost safe), or read jitter cases on the base exact read
   only (about 5 s each, 7 min total) and label it so?
+- **A, 2026-12-07 13:15Z: CONFIRMS** the mutants, k\* = 1 and resumable checkpoints. Jitter stays as full judged
+  reads; reading only the base would change the frozen rule. Additions folded into the resume design:
+  - VOID-RESUME is decided from the digest mismatch alone, before any outcome row of that seed is opened.
+  - A second mismatch on the same seed makes it INVALID. It is excluded and never replaced, and it counts toward
+    the "< 7 read means UNREAD" rule.
+  - Every resume and every VOID-RESUME is listed in the reading, with its seed and checkpoint.
+  - Resume is platform-bound: it is refused on a different platform key. A red for this sits beside the
+    kill/resume reds.
+  - The seed claim is clear on A's side once the resume reds pass. B's answer is pending.
