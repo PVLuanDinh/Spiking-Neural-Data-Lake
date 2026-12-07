@@ -51,3 +51,16 @@ PRIMARY out_rule "plain" + band (A, as ruled before); BESIDE "1a" (B). 8 seeds x
 
 8 fresh, claimed by G3 after A+B confirm these intents and have the build sha; board line via the coordinator.
 Read ONCE, then SPENT.
+
+## 6. r1 folds (A+B CONFIRMED for the run, relay 2026-12-07 04:37Z; pre-data, before the claim)
+
+- Label (A): nothing is planted (out born 0). "should-fire planted" is DROPPED with its every-seed condition. Each
+  run is tiered on its own: a learned role is judged as a learned vote; no role at 40 = UNIT ONLY / NOT SHOWN for
+  that seed (UNIT ONLY cannot occur without a role, so no role = NOT SHOWN unless DEADLOCK).
+- Prediction (B), refined: under 1a, GG read errors continue while the unit fires on all four; the 1a out deposits
+  push out[GOAL] past m_out (GOAL role); then row (b) shapes the unit and the reader follows. Named risk: the reader
+  steps repeatedly before the unit separates. Seeds where the read is right x4 with NO role are counted separately
+  as "read without role" (the unit was not needed).
+- Reported per run (B): the epoch the role is first learned (out_role not None at an epoch end), the epoch the unit
+  first separates (inside its role's polytope at an epoch end), and the epoch the read is first all right (the four
+  pre-teach answers of an epoch all right).
