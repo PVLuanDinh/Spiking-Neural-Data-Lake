@@ -6514,6 +6514,7 @@ class Brain:
         apply refuses a bind then). `replay=True` (boot) applies the recorded bind as decided at
         apply: the refused-actor and silence checks are not taken again (A+B 22:33Z); the
         structural checks (id order, one vocabulary, guard 2) still hold."""
+        from snn_data_lake.readout import posed_problem
         from snn_data_lake.readout.posed_problem import (
             PosedActor,
             _need,
@@ -6532,6 +6533,42 @@ class Brain:
         _need(all(a.population is shared for a in actors.values()), "one population per Brain")
         new_units = units_from_rows(factory["units"], len(self.brain._ixn.responses))
         for pid, a in sorted(actors.items()) if not replay else ():
+            # G10 step 3 (A+B 06:12Z MEDIUM): a composite's held read (compose_held_read) takes the
+            # whole population's feed, so a joining unit is judged on every composite's cue texts,
+            # solved or not. Its arrivals there are exactly empty: delivered packets carry keyed
+            # sources and only composite targets hold keyed rows (S1), so the cold check below is
+            # that read's condition for a non-composite unit; a joining unit that holds a keyed
+            # row is judged under the worst-case afferent bound instead.
+            if "composite" in a.factory:
+                keyed = {
+                    r["target"]
+                    for r in factory["attachments"]
+                    if posed_problem.SOURCE_SEP in r["source"]
+                }
+                cold = [u for u in new_units if u.unit_id not in keyed]
+                warm = [u for u in new_units if u.unit_id in keyed]
+                loud = sorted(
+                    set(a.fires_on_taught(cold))
+                    | set(
+                        a.may_fire_on_taught(
+                            warm,
+                            posed_problem.afferent_bound(
+                                warm, factory["attachments"], a.reader.learner.tau
+                            ),
+                        )
+                        if warm
+                        else []
+                    )
+                )
+                if loud:
+                    counts = self._g9_port_counts["composite_refused_not_silent_session_only"]
+                    counts[pid] = counts.get(pid, 0) + 1
+                    _need(
+                        False,
+                        f"multi-problem port: unit(s) {loud} fire on composite {pid}'s held items "
+                        f"(composite_refused_not_silent_session_only = {counts})",
+                    )
+                continue
             if a.reader.solved is None:
                 continue
             _need(pid in shared.frozen_by, "a solved problem lacks its freeze row")
@@ -6960,6 +6997,10 @@ class Brain:
                 if refused:
                     key = "admit_refused_not_silent_session_only"
                     self._g9_port_counts[key] += 1
+                    comp = self._g9_port_counts["composite_refused_not_silent_session_only"]
+                    for held_pid in refused:  # G10 step 3: the pressure on composite actors
+                        if "composite" in self._g9_actors[held_pid].factory:
+                            comp[held_pid] = comp.get(held_pid, 0) + 1
                     # refused by the warm bound ALONE: no unit is cold-loud on any solved actor
                     # (A 02:50Z, counted per admission; fix 02:53Z)
                     if bound_only == refused:
@@ -7654,6 +7695,8 @@ class Brain:
             "admit_refused_not_silent_session_only": 0,  # gate 10 held silence
             "admit_fires_on_unsolved_session_only": {},  # gate 10: {unsolved actor: admissions}
             "admit_refused_bound_only_session_only": 0,  # gate 10: refused warm, silent cold
+            # G10 step 3 (A+B 06:12Z): {composite: refusals} at join or admission (the pressure)
+            "composite_refused_not_silent_session_only": {},
         }
         self._g9_refused_logged = set()  # refused actors whose refusal a checkpoint recorded
         self._g9_recovered = []  # problem ids back in service at this boot after a refusal

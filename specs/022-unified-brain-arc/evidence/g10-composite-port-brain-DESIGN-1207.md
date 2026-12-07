@@ -122,3 +122,22 @@ Scale line (A): keyed sources grow as composites x parts x labels. They enter: a
 check against the factory's source list (O(V) per delivered or posted packet), the join's vocabulary check
 (O(V) per join), and the state carrier. No per-read O(population x V) path: rows are matched by source per
 event (O(rows)). A narrowing row (set index for sources, or per-composite vocabularies) is owed if V grows.
+
+## 7. A+B 06:12Z MEDIUM: join / admission silence over composite actors (cite + fix)
+
+Cite (build 2c070710): the bind path `Brain._g9_port_join` judged only SOLVED actors (`if a.reader.solved
+is None: continue`), by `fires_on_taught` (cold, afferents {}) on their teach texts. The admission path
+`held_silence` refused only for SOLVED actors (worst-case afferent bound); unsolved actors were counted
+only. Neither ran a composite's held read. So a joining unit loud on an UNSOLVED composite's cue texts
+joined silently (red: Q unsolved, a loud P joined).
+
+Fix (reds first, own commit): every composite actor is judged, solved or not.
+- Bind path: a joining unit with no keyed row is judged cold on the composite's teach texts; that IS the
+  condition of the composite's held read (compose_held_read) for it, because delivered packets carry keyed
+  sources and only composite targets hold keyed rows (S1), so its arrivals there are exactly empty. A
+  joining unit that holds a keyed row is judged under the worst-case afferent bound. Refused naming the
+  composite; counted in composite_refused_not_silent_session_only {composite: refusals}.
+- Admission path: `held_silence` treats every composite actor as solved (refused, worst-case bound); the
+  same counter is incremented per composite refused.
+- (a) reports the counter (how many of P's candidates were refused for firing on Q's items); RETAINED is
+  quoted with "held by join silence" for the feed channel.

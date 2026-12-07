@@ -108,6 +108,8 @@ def afferent_bound(units, attachments, tau):
 
 def held_silence(actors, problem_id, new, attachments):
     """Gate 10 held silence on the admission path (A+B, 2026-12-06 02:44Z). Walks only the actors
+    whose population the admitted units reach; every COMPOSITE actor counts as solved here (G10 step
+    3, A+B 06:12Z: a composite's held read takes the whole population's feed). Walks only the actors
     whose population the admitted units reach (the owner, and every actor sharing its population).
     Returns (refused, unsolved, bound_only): `refused` = {solved actor: unit ids that may fire on its
     taught texts under any carried afferents} (refuse when non-empty); `unsolved` = {other unsolved
@@ -118,7 +120,8 @@ def held_silence(actors, problem_id, new, attachments):
     for pid, actor in sorted(actors.items()):
         if actor is not owner and actor.population is not owner.population:
             continue
-        if actor.reader.solved is not None:
+        # G10 step 3 (A+B 06:12Z): a composite actor is judged like a solved one, solved or not
+        if actor.reader.solved is not None or "composite" in actor.factory:
             loud = actor.may_fire_on_taught(
                 new, afferent_bound(new, attachments, actor.reader.learner.tau)
             )
