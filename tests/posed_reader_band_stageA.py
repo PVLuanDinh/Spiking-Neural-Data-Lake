@@ -89,7 +89,10 @@ def job_l3(seed, start):
 
         f = base.q_factory(labels, seed_, start_)
         f["units"][0]["out"] = [1.0 if k == "GOAL" else 0.0 for k in labels]
-        return {**f, "reader_teach": run.RULE, "m_r": d1}
+        from snn_data_lake.readout.posed_problem import teach_cap_for
+
+        cap = teach_cap_for(f["problem_id"], f["seed"])  # PR 57 item 3 merge
+        return {**f, "reader_teach": run.RULE, "m_r": d1, "teach_cap": cap}
 
     arm_mod.q_factory = apl.q_factory = q_factory
     r = ns["one_run"]((seed, start, "d1"))

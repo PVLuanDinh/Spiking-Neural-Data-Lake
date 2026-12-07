@@ -341,3 +341,52 @@ R-NO-CLIP (posed reader has stack None and naca None; `label_band` None). Plus s
   a raising producer class is never reached; put-back: the old condition fails it), R-PROBE-UNMARKED-UNCHANGED,
   R-SAVE-BYTE-EQUAL (state_dict, held_out.v1 record and the journal's episodes byte-equal across a probed save).
   28 pass; posed actor and feed-path suites green.
+
+## 14. STOP for unsolved problems (A+B 11:01Z item 1, B's; a one-line rule, no design round). Built
+
+- Every `label_margin_v1` bind carries `teach_cap` (a positive int, teach events, exactly with the marker; refused
+  otherwise, "teach_cap"). The cap is journaled in the bind row and restored with it; the actor's `teaches` count is
+  in its carrier. At the door (all modes, before the append): a teach on an actor with `teaches >= teach_cap` is
+  refused, "POSED_TEACH_CAP". A solved reader is already frozen (G9_SOLVED_FROZEN), so the cap only meets unsolved
+  readers. Reads are not capped. Unmarked readers carry no cap (unchanged).
+- Why not branch K as the stop: it reads UNRESOLVED on xor (run 50182, 16/16).
+- Door: d9c99be1 now refuses a marked factory already at "factory fields" (unknown key teach_cap), earlier than
+  "reader_teach"; R-DOOR-OLD-REFUSES matches either.
+- Reds (tests/test_posed_reader_rule.py): R-TEACH-CAP bind refusals x4 (missing, zero, float, without the marker),
+  R-TEACH-CAP refused at the cap (weights and count unchanged, reads still allowed) AND after an in-process restart
+  from the journal, R-TEACH-CAP unmarked has none. Put-back: the cap check removed -> the cap red fails.
+- The value of the cap is the caller's (every bind names it); no live caller exists (landing is dormant, item 3).
+  The spent run's driver (5656151a) binds without a cap and would now be refused; it is a record, not re-run.
+
+## 15. Item 3: dormant landing + the two owed lines (dated 2026-12-07, A+B 11:01Z / 11:05Z)
+
+- **Dormant.** `_g9_door` refuses a live-door bind carrying `reader_teach = label_margin_v1` on the live home (`READER_RULE_DORMANT`). Off a live home (fixtures, private homes) the bind is taken. Replay is not touched. R-LIVE-HOME-MARKED's second half is replaced by `test_r_dormant_a_live_home_refuses_a_marked_bind_too` (dated change). Lifted only after the posed-reader band (G3 row); the first live use is Luan's. Every pre-band result stays labelled "unclipped reader".
+- **Owed line 1, the cap's source.** `posed_problem.TEACH_CAP_V1 = 400` is the registered source: the L1 cap of amendment A1 (c1040d31), stated before data. `TEACH_CAP_CEILING = TEACH_CAP_V1`; `posed_source` refuses any `teach_cap` above it at bind. On the live home the door judges `teach_cap == TEACH_CAP_V1` (`TEACH_CAP_SOURCE`) BEFORE the dormant refusal, so the check already stands for the first live bind. The ceiling is raised only by a dated amendment after the band lands. Every result names the cap it ran under.
+- **Owed line 2, at-cap visible.** `posed_port_report()["unsolved_at_teach_cap"]` = `{pid: {teaches, teach_cap}}` for every label_margin_v1 actor unsolved with `teaches >= teach_cap`. There is no separate boot report in the build: the port report read after a reopen is the boot report (the red reads it before and after a fresh-process restart). This is the hand-off to growth, never a silent stall.
+- Reds (tests/test_posed_reader_rule.py): over-ceiling bind refusal (param `over_ceiling`), `test_r_teach_cap_ceiling_is_the_registered_l1_cap`, `test_r_teach_cap_source_a_live_home_bind_carries_the_registered_cap`, at-cap report lines in the cap-and-restart red, empty report line on the unmarked red. Fixture default caps 10,000 -> 400 (10,000 is now over the ceiling).
+
+### 15.1 Folds (dated 2026-12-07, A+B 11:11Z)
+
+- **Units (A, medium).** CORRECTION of sec 15's first owed-line bullet: one teach event = one `learn_part_d_episode` = one item (`PosedActor.teaches += 1` per teach op), and an epoch is 4 events on ii.twin and ii.xor (32 on c1d). So `TEACH_CAP_V1 = TEACH_CAP_L1_EPOCHS (400, A1) x TEACH_CAP_L1_ITEMS_PER_EPOCH (4) = 1600` events. It is still pre-data because it carries A1's 400. The 400-event value at 1f6f8d80 equalled 100 epochs, below every L1 floor epoch (196-314). That value was never used in a run. Red: an L1 twin reader with its counter planted at 313 epochs takes its whole 314th epoch. OPEN: the cap counts events, so a c1d bind gets 50 epochs under 1600.
+- **Boot line (A's form).** At boot, after replay and next to the refusal lines, `_g9_report_teach_caps` prints one stderr line per reader: "posed actor <pid> unsolved at teach cap (<n> teaches, cap <c>); waits on growth". It uses the `_report_ixn_refusal` form. The cap red reads the line itself after a fresh-process reopen.
+- **Unsolved only.** A reader is listed only while `reader.solved is None`. Red: a reader at its cap has a solved stamp PLANTED and drops off. A real solve on exactly the last allowed teach would need a seed search. A refused reader is not in the registry, so it is not listed. No op today removes a reader from the registry other than a boot refusal.
+
+### 15.2 Per-problem cap (dated 2026-12-07, A+B 11:14Z; supersedes 15.1's 1600-for-all)
+
+- `TEACH_CAP_V1 = 400` EPOCHS, the value A1 registered (c1040d31). `teach_cap_for(problem_id, seed)` = 400 x the item count of the problem's own first teach epoch, taken from the registered texts (`taught_problems.PROBLEMS`), never from the caller. An unregistered problem is refused ("teach_cap: a registered problem"). `TEACH_CAP_CEILING` and the L1 items constant are removed. Item counts do not depend on the seed (checked on seeds 0, 1, 7 and 50182).
+- At bind, `posed_source` refuses `teach_cap > teach_cap_for(...)` everywhere. On the live home the door requires `teach_cap == teach_cap_for(...)` (TEACH_CAP_SOURCE), and that check comes before READER_RULE_DORMANT. The cap rides in the bind row's factory, and the door counts events against it.
+- Values: ii.twin and ii.xor get 1,600; c1d (and every composite Q on c1d) gets 12,800.
+- c1d was never run to 400 epochs, so its cap is a stop, not a measured floor.
+- Scale line: the effort bound grows with item count. Per-synapse magnitude is bounded by the band row (G3), not by this cap. Until the band lands, every result names its cap in both epochs and events.
+- Reds: `test_r_teach_cap_is_400_epochs_times_the_problem_items` (1,600 / 1,600 / 12,800); `test_r_teach_cap_an_unregistered_problem_is_refused_at_bind`; `over_ceiling` = the product + 1, refused everywhere; live home refuses 8 and 1,599 (TEACH_CAP_SOURCE) and takes the product up to the dormant refusal. The epoch-314 red now reads the bound cap of 1,600. Items 2 and 3 stand as built at 85869d2c. The retired-reader case is dropped.
+
+### 15.3 Item-count check + merge of PR 23's band head (dated 2026-12-07, A 11:18Z low; base 0d1b5f82)
+
+- `teach_cap_for` reads the first `TEACH_CAP_EPOCHS_CHECKED = 4` teach epochs and refuses if their item counts differ ("teach epochs differ in item count"). Reds: a sweep over every registered problem (seeds 0-3, 16 epochs each) finds one count per epoch and checks `teach_cap_for == 400 x` that count; a planted ragged `teach_epochs` is refused. By construction `teach_epochs` samples the same item list every epoch.
+- Merged PR 23 head 0d1b5f82 (posed-reader band r1 build + stage A driver) into this branch. Conflict resolutions:
+  - The factory field set takes both `teach_cap` and `reader_band`.
+  - The live-home reds bind banded, because READER_BAND_LIVE in `_g9_trace_marker` is judged before TEACH_CAP_SOURCE and READER_RULE_DORMANT.
+  - `_bind_banded` carries the registered cap and takes an optional `teach_cap`.
+  - DATED CHANGE to band red `test_14b`: the live home now refuses a banded rule bind with READER_RULE_DORMANT, and the bind is taken off the live home.
+  - The dormant message no longer says "until the band lands", since the band is on PR 23. It now reads "no live caller yet (dormant landing; the first live use is Luan's)".
+  - Drivers: `tests/posed_reader_rule_run.py` (spent record) and `tests/posed_reader_band_stageA.py` now add the registered cap to their marked binds. Both changes are post-run and recorded here. Run 50182 ran before the cap existed. The values match its frozen caps: L1 400 epochs = 1,600 events; L3 on c1d is 12,800, above its frozen epochs.

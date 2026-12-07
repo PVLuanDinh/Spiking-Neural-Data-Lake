@@ -46,6 +46,10 @@ def _bind(brain, pid, seed, arm, rule, first):
         f = {**f, "seed": seed}
         if rule is not None:
             f = {**f, "reader_teach": rule, "m_r": _d1()}
+            if rule == RULE:  # item 3 (after the spent run): the cap rides every marked bind
+                from snn_data_lake.readout.posed_problem import teach_cap_for
+
+                f["teach_cap"] = teach_cap_for(f["problem_id"], f["seed"])
         return real(f)
 
     brain.bind_part_d_reader = marked
@@ -366,7 +370,10 @@ def job_l3(seed, start):
 
         f = base.q_factory(labels, seed_, start_)
         f["units"][0]["out"] = [1.0 if k == "GOAL" else 0.0 for k in labels]
-        return {**f, "reader_teach": RULE, "m_r": d1}
+        from snn_data_lake.readout.posed_problem import teach_cap_for
+
+        cap = teach_cap_for(f["problem_id"], f["seed"])  # item 3, after the run
+        return {**f, "reader_teach": RULE, "m_r": d1, "teach_cap": cap}
 
     arm_mod.q_factory = apl.q_factory = q_factory
     r = ns["one_run"]((seed, start, "d1"))

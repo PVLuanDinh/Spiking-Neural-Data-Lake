@@ -798,7 +798,8 @@ def posed_source(value):
             type(f) is dict
             and set(f)
             - {"engine_binding", "out_band", "composite", "trace", "credit", "composite_port"}
-            - {"answer", "m_out", "out_rule", "out_w_max", "reader_teach", "m_r", "reader_band"}
+            - {"answer", "m_out", "out_rule", "out_w_max", "reader_teach", "m_r", "teach_cap"}
+            - {"reader_band"}
             == {
                 "problem_id",
                 "labels",
@@ -884,6 +885,20 @@ def posed_source(value):
             ),
             "m_r: a finite float > 0, only with reader_teach label_1a_margin or label_margin_v1",
         )
+        # POSED-READER RULE stop (A+B 11:01Z item 1; per problem 11:14Z): every label_margin_v1 bind
+        # carries a teach cap in teach events, at most teach_cap_for(problem, seed); an unsolved
+        # reader at its cap is refused at the door
+        need(
+            ("teach_cap" in f) == (f.get("reader_teach") == READER_TEACH_RULE)
+            and ("teach_cap" not in f or type(f["teach_cap"]) is int and f["teach_cap"] > 0),
+            "teach_cap: a positive int, exactly with reader_teach label_margin_v1",
+        )
+        if "teach_cap" in f:
+            cap = teach_cap_for(f["problem_id"], f["seed"])
+            need(
+                f["teach_cap"] <= cap,
+                f"teach_cap: at most TEACH_CAP_V1 x the problem's items per epoch ({cap})",
+            )
         need(
             f.get("trace", TRACE_PER_EVENT) == TRACE_PER_EVENT,
             "trace: present only as per_event (eligibility row r1)",
@@ -1288,6 +1303,32 @@ READER_TEACH_RULE = "label_margin_v1"
 READER_BAND_FORM = "ratchet_v1"
 #: the label_1a-family markers (one gate, `_reader_label_1a`); the reward path never runs under them
 READER_TEACH_GATED = (READER_TEACH, READER_TEACH_MARGIN, READER_TEACH_RULE)
+#: teach_cap's registered source (A+B 2026-12-07 11:05Z item 3 owed line 1; per-problem 11:14Z): 400
+#: teach EPOCHS, the L1 cap of amendment A1 (c1040d31, stated before data). The door counts teach
+#: EVENTS (one learn_part_d_episode = one item), so a bind's cap is teach_cap_for(problem, seed)
+TEACH_CAP_V1 = 400
+#: epochs teach_cap_for compares for one item count
+TEACH_CAP_EPOCHS_CHECKED = 4
+
+
+def teach_cap_for(problem_id, seed):
+    """A label_margin_v1 bind's teach cap in teach events: TEACH_CAP_V1 epochs x the item count of
+    the problem's own first teach epoch from the registered texts, never from the caller. Raised
+    only by a dated amendment after the posed-reader band lands."""
+    from snn_data_lake.readout import taught_problems as tp
+
+    _need(
+        problem_id in tp.PROBLEMS, "teach_cap: a registered problem (its texts give the item count)"
+    )
+    _need(type(seed) is int, "teach_cap: an int factory seed")
+    # A 11:18Z: the cap assumes every epoch has one item count (teach_epochs samples the same item
+    # list each epoch); refused if the first TEACH_CAP_EPOCHS_CHECKED epochs disagree
+    sizes = {len(e) for e in tp.PROBLEMS[problem_id].teach_epochs(seed, TEACH_CAP_EPOCHS_CHECKED)}
+    _need(
+        len(sizes) == 1,
+        f"teach_cap: {problem_id}'s teach epochs differ in item count {sorted(sizes)}",
+    )
+    return TEACH_CAP_V1 * sizes.pop()
 
 
 def reader_d1(learner):
