@@ -351,7 +351,7 @@ def job_l3(seed, start):
     import alpha_reader_margin as arm_mod
 
     d1 = _d1()
-    # INSTRUMENT FAULT fix 2 (disclosed): a pool worker reused for a second L3 job held the substituted
+    # INSTRUMENT FAULT fix 2 (disclosed): a worker reused for a second L3 job held the substituted
     # one_run; the substitution always starts from the module's ORIGINAL function, kept on first use
     orig = vars(arm_mod).setdefault("_prr_original_one_run", arm_mod.one_run)
     src = inspect.getsource(orig)

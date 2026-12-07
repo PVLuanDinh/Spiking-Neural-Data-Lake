@@ -129,3 +129,7 @@ order)". The driver bound P2 = ii.xor at units 0-1 after P1 = ii.twin at 10-11; 
 Fix (f9422f6a): P2 at 20-21, P3 = c1d at 30-31, on both Brains (sec 5 said 0-1 and 20-21). No RR2 result had been
 written; the finished jobs (one file each) stand and the run resumes. Nothing else changed. (f9422f6a's comment
 line is 103 chars; reflowed in the next commit, no code change.)
+- INSTRUMENT FAULT 2 (fix 73ba0aaf): the pool stopped on an L3 job: "reader-margin driver changed: L3 substitution
+  refused". A pool worker reused for a second L3 job read the source of the already-substituted `one_run`. Fix: the
+  substitution always starts from the module's original function (kept on first use). The guard refused and
+  nothing was written. Finished jobs stand; the run resumes. (Comment reflow in the next commit, no code change.)
