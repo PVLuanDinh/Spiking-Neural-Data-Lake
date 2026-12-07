@@ -44,3 +44,33 @@ PATH SHOWN on 16/16 (overall PATH SHOWN). On every run:
 - Does NOT show composition learned end to end: the unit's vote is planted, the parts are presented in this
   process, delivery is pinned at (2, 2), and the reader rule is the error-gated label rule (not the brain's reward
   rule). Thin margins. No live use; the owed trial-path line is still required before any.
+
+## Signed (A+B, relay 2026-12-07 04:10Z): PATH SHOWN 16/16 under its labels. Added lines
+
+- B accepts the build as built, though it ran before review (next time the build sha goes to A+B before the run).
+  The 9.1 amendments are accepted. The failed 13-epoch prediction stays (50137; held 14/16).
+- FULL LABELS: "WITH error-gated label teaching on Q's reader", "should-fire planted", "parts presented in this
+  process", one level, two parts, AND family, window 12, exact delivery at (2, 2), guard OFF.
+- THIN-MARGIN LABEL: "PATH SHOWN (smallest read margin over all 4 combos per run 0.0019-0.0162; 6/16 dipped to
+  <= 0 on GG and recovered)". Correction of the relay's wording: 0.29 is the largest end margin of any combo; the
+  per-run MINIMUM over the four combos ranges 0.0019-0.0162. Per run (min, where):
+
+  | seed | S-high | S-low |
+  |---|---|---|
+  | 50134 | 0.0162 others | 0.0162 others |
+  | 50135 | 0.0027 others | 0.0110 others |
+  | 50136 | 0.0040 GG | 0.0040 GG |
+  | 50137 | 0.0058 GG | 0.0141 GG |
+  | 50138 | 0.0019 GG | 0.0102 GG |
+  | 50139 | 0.0104 GG | 0.0021 GG |
+  | 50140 | 0.0132 others | 0.0048 others |
+  | 50141 | 0.0038 others | 0.0038 others |
+
+  ("others" = GR/RG/RR, which share one end margin per run.) B's point holds: the minimum is on the non-GG items on
+  8 of 16 runs.
+- A's QUESTION, why S-low is not DEADLOCK here (it was DEADLOCK by construction in the path run): the should-fire
+  is PLANTED here (out[GOAL] = +1 from bind), and the start is the same (0.40). In the path run out was born 0, so
+  the unit had no role (B1: no row (b) credit) and, never firing at 0.40 (GG peak 0.706), out could never learn:
+  nothing moved. Here row (b) has should = True on every GG teach from the first epoch; GG's peak 0.706 < theta + m,
+  so the GG rows are potentiated from the arrivals' eligibility until GG fires (inside by epoch 4, as in the row (b)
+  re-run's S-low). The feed plays no part: it runs from the unit into Q's pool, never into the unit.
