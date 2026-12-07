@@ -273,6 +273,18 @@ reds. It belongs with the envelope tree, before the first run past 10^3 solved a
   (its teach gate now reads `READER_TEACH_GATED`, the base's posed-reader rule; the read half is
   unchanged). As the pin rule requires: R-B (64 draws at both 256 and 2,048) and R-C were re-run on the
   merged code and pass, then REACH_PATH_PIN moved b3993c93... -> 4275408b... in the same commit.
+- Merge of PR 23's unit-source scopes (85f1978f, Dec 7 22:3xZ) changed the held-read path again:
+  - `PosedActor._turn_features` now reads `scoped_feed` rows when the population has scopes;
+  - `Brain.held_output_record` now runs `_g9_scope_tripwire` on a scoped population.
+  - Both new functions joined `_reach_path` (`posed_problem.scoped_feed`, `Brain._g9_scope_tripwire`),
+    since they are now on the held-read path.
+  - R-B (64 draws at 256 and at 2,048), R-C and the boundary red were re-run on the merged code, and
+    they pass. Then REACH_PATH_PIN moved 4275408b... -> 8b8d4bec... in the same commit.
+  - The filter's skip basis is unchanged: on an unscoped population `scoped_feed` is not called, and on
+    a scoped one it only zeroes columns. A silent admitted unit still adds exact zeros. Scoped
+    populations themselves are not yet covered by R-B (disclosed).
+  - In the conflict resolution, `_g9_scope_tripwire(staged[0])` runs before the reach filter's
+    trial bookkeeping, as on the base, so a scope refusal leaves every reach counter untouched.
 - (4) B: the h5py failure is on BATTERY-OWED-PR23.md with its cause.
 - The first enabling run states that it enables the filter and reports `reach_filter_report()` (canary
   count included). Enabling it live is Luan's call.
