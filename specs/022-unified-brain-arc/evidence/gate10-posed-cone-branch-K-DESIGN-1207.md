@@ -231,3 +231,102 @@ reported); a separator needing |w| > w_max reads UNRESOLVED.
 - Tests: 15 branch K reds pass; related certificate/loop files 141 pass.
 - First read (B's prediction recorded before it, A+B 05:20Z): ii.xor CAPACITY_IN_CONE, ii.twin
   SEPARABLE_IN_CONE on the fixture parts. Read waits for A+B on this build sha.
+
+## 13. r2 DESIGN AMENDMENT (dated 2026-12-07 ~05:45Z, after the first read; A+B 05:33Z signed the read + fix)
+
+A+B signed the first read (004a3057) and the band-step fix, said yes to routing a degenerate step 1 to
+step 2, and asked for a NEW label CAPACITY_IN_BAND (cone), a no-box rule for every CAPACITY certificate,
+"at band edge" on twin, and (B) a settlement of the xor differences first. Nothing below changes r1's
+CAPACITY_IN_CONE or SEPARABLE_IN_CONE definitions.
+
+### 13.1 Settled first (B): the xor differences are REAL code differences, not float noise
+
+Script /tmp/xor_noise.py (scratch, the probe's own bind; numbers go in the re-read record):
+- Code times are Python ints (ranks 0..255, t_post 256.0, tau 8.0); psp = exp(-(t_post - t)/tau), and
+  under RSTDP_D every eligibility row equals its psp row exactly (max |E - P| = 0.0), so G = P P^T.
+- Exact dot on the float arrays (Fraction): G column differences 1~4 = 1.15402e-10, 2~3 = 8.98776e-11.
+- 50-digit recomputation from the integer times (mpmath): the same values to 12 significant digits.
+- 1.154e-10 at |G| ~ 3.52 is ~2.6e5 ulps of float64 (spacing 4.4e-16), far above a few-ulp resolution.
+- Source: paired items carry the same token sequence shifted by ONE tick on 131 (1~4) / 152 (2~3) of the
+  lines (wrap at the end). The differing lines sit 90-200 ticks before t_post, where psp is ~1.3e-5 down to
+  ~1.4e-11; so the distinguishing features are real but weak.
+- Treatment: exact feasibility on them is a real property of the model, not an artefact. It is unusable
+  within the band, and that is exactly what CAPACITY_IN_BAND states. B's resolution rule (13.5) is still
+  built; it does not fire on xor (differences are 2.6e5 ulps).
+
+### 13.2 Step routing (proposal signed 05:33Z)
+
+Step 1 margin <= tol and the exact Farkas check fails -> no longer stops: step 2 runs. A step-2 miss
+(margin below the threshold, or the band LP infeasible / non-zero status) runs the bounded exact check
+(13.3). If that fails too: UNRESOLVED, with the needed |w| (13.4) and the why.
+
+### 13.3 CAPACITY_IN_BAND (cone): definition
+
+Bounded system S_B over the cone's c (r1 signs per arm and masks; NO box on c):
+  (i)  every taught item x: v_y(x) - v_k(x) >= T for every k != y, T = r1's threshold max(D1, F x scale);
+  (ii) |w0_ki + (E_k^T c_k)_i| <= w_max for every (k, i) with any non-zero sign in row k.
+CAPACITY_IN_BAND iff S_B is infeasible, shown by an EXACT rational Farkas certificate on S_B: y >= 0 over
+the rows of (i)+(ii) with the sign conditions on A^T y per c coordinate (pos: >= 0, neg: <= 0, free: = 0)
+and b^T y < 0, all checked in Fraction arithmetic on the float data converted exactly. Candidates: the
+auxiliary LP's y (as in step 1), then its limit_denominator(10^6/10^9/10^12) snaps. A float LP status
+alone never yields the label. Meaning: "not reachable within the band at a one-deposit margin".
+Disclosure on every row: "band borrowed (canonical_out_w_max); Part D itself unclipped (K2)".
+- Over-band start: if a weight with all-zero signs (fixed) already has |w0| > w_max, (ii) for it is a
+  constant violation; read UNRESOLVED "over-band start" (no CAPACITY_IN_BAND from a fixed row).
+- Loop: the adapter returns CAPACITY_IN_BAND to the loop as UNRESOLVED with CONE_ADMISSION_WITHHELD, the
+  same as CAPACITY_IN_CONE, until the held-silence check at admission exists.
+
+### 13.4 Needed |w| (report only)
+
+LP: minimise t subject to (i) and |w_ki| <= t on the (ii) rows, cone signs, NO c box. Reported as
+needed_w with its LP status (non-zero status reports the status, no number). Never decides a label.
+
+### 13.5 Code resolution (B)
+
+res_k = 4 x np.spacing(max |G_k|) (4 ulps of float64 at that label's scale; pinned). Two taught items x, x'
+are identical at code resolution when, for every label k, |G_k[:, x] - G_k[:, x']| <= res_k elementwise
+AND |base[x, k] - base[x', k]| <= res_k. Such pairs are merged before both certificates. A merged pair with
+different labels reads CAPACITY_IN_CONE with why "items x, x' identical at code resolution (4 ulp)" and
+the log field code_resolution_merge = [(x, x')]; no LP runs. (Q1 below.)
+
+### 13.6 "At band edge" (B)
+
+SEPARABLE_IN_CONE with max|w| >= w_max - READER tol carries band_edge = True and the wording "at band edge"
+(the same caution as N-B box contact). The first read's twin rows are restated with it in the re-read
+record.
+
+### 13.7 Reds (own commit, before the build)
+
+1. (A) planted bounded-infeasible case: CAPACITY_IN_CONE does not hold (feasible at big |w|), S_B infeasible
+   -> CAPACITY_IN_BAND, and the stored certificate passes the exact check; a doubled-b mutant fails it.
+2. (A) planted case feasible at |w| = 4.0 -> not CAPACITY_IN_BAND (SEPARABLE_IN_CONE).
+3. (A) planted degenerate case where the bounded exact check fails -> UNRESOLVED with needed_w reported.
+4. (B) no-box: both CAPACITY kinds are computed with c unboxed (a planted case feasible only at
+   |c| > READER box reads NOT CAPACITY_IN_CONE; a box-only infeasibility never yields either label).
+5. (B) resolution: a planted pair differing by 1 ulp with different labels -> merged, CAPACITY_IN_CONE
+   "identical at code resolution"; a pair differing by 1e3 ulps -> not merged.
+6. Step routing: a degenerate step 1 reaches step 2 (decided_by "step 2" or "bounded check").
+7. Adapter: CAPACITY_IN_BAND -> "UNRESOLVED" with CONE_ADMISSION_WITHHELD.
+8. Over-band fixed weight -> UNRESOLVED "over-band start".
+9. band_edge set on a separator at w_max; not set at w_max / 2.
+
+### 13.8 Re-read (after build, report-only, dev, same fixture, both arms) and predictions
+
+ii.xor: B predicts CAPACITY_IN_BAND (and CAPACITY at code level if noise; 13.1 says not noise, so
+CAPACITY_IN_BAND). G3 predicts CAPACITY_IN_BAND, needed |w| of order T / 1.5e-5 ~ 1e4 (report only).
+ii.twin: SEPARABLE_IN_CONE at band edge, unchanged. Under RSTDP_BRAIN (free signs) the same expectations,
+weaker evidence.
+
+### 13.9 Scale line
+
+S_B adds 2 x (labels with a free sign) x n_in rows; rows whose E column is all zero are constants and are
+dropped (checked w0 in band). The exact check is O(rows x vars) Fractions per problem: fine at today's 2-4
+labels x 256 lines; at 1e4 labels x 1e5 lines it is not, and Branch K stays a per-problem dev certificate
+until a sparse exact check is designed (owed row only if growth needs it at scale).
+
+### 13.10 Questions for A+B
+
+- Q1: merged-pair label = CAPACITY_IN_CONE (identical at code resolution). B said "DATA at code level and
+  CAPACITY for growth"; is CAPACITY_IN_CONE with that why enough, or a separate label?
+- Q2: S_B's margin = r1's threshold max(D1, F x scale) (same as SEPARABLE), rather than D1 alone. OK?
+- Q3: resolution on G columns + base drive (cone-level), as B worded it, rather than on psp rows.
