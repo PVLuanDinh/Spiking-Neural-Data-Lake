@@ -1091,10 +1091,21 @@ def posed_source(value):
             and (
                 set(base) == {"parts", "probe"}
                 # SRC DIGEST ROW one-way door: a port Brain's row names held_out.v1 and its key
-                or set(base) == {"parts", "probe", "digest_v", "held_out_key"}
+                or set(base) == {"parts", "probe", "digest_v", "held_out_key", "held_out_records"}
                 and base["digest_v"] == HELD_OUT_V
                 and type(base["held_out_key"]) is str
                 and base["held_out_key"]
+                # B MEDIUM fold: the full records, named by digest, so a cross-key check can run
+                and type(base["held_out_records"]) is dict
+                and all(
+                    type(d) is str
+                    and type(r) is dict
+                    and set(r) == {"v", "key", "items"}
+                    and r["v"] == HELD_OUT_V
+                    and r["key"] == base["held_out_key"]
+                    and held_out_digest(r) == d
+                    for d, r in base["held_out_records"].items()
+                )
             )
             and type(base["parts"]) is dict
             and all(
@@ -1103,7 +1114,11 @@ def posed_source(value):
                 and set(r) == ({"solved", "digest", "held_out"} if "digest_v" in base else {"solved", "digest"})
                 and r["solved"] is True
                 and type(r["digest"]) is str
-                and ("digest_v" not in base or type(r["held_out"]) is str and r["held_out"])
+                and (
+                    "digest_v" not in base
+                    or type(r["held_out"]) is str
+                    and r["held_out"] in base["held_out_records"]
+                )
                 for p, r in base["parts"].items()
             )
             and type(base["probe"]) is list
@@ -1279,7 +1294,8 @@ def platform_key():
     except Exception:  # a numpy without the dict form: the version alone keys it
         blas = "unknown-blas"
     v = sys.version_info
-    return f"{platform.machine()}|py{v.major}.{v.minor}|numpy{np.__version__}|{blas}"
+    # held_out reads run with BLAS pinned to one thread (B low 2), so the key names that pin
+    return f"{platform.machine()}|py{v.major}.{v.minor}|numpy{np.__version__}|{blas}|blas1"
 
 
 def held_out_digest(record):
@@ -1308,6 +1324,20 @@ def compare_held_out(a, b, known_keys):
             if abs(fx - fy) > HELD_OUT_CROSS_KEY_RTOL * max(abs(fx), abs(fy)):
                 return False
     return True
+
+
+HELD_OUT_HELD, HELD_OUT_MOVED, HELD_OUT_UNREAD = "held", "moved", "unread"
+
+
+def held_out_check(brain, problem_id, stored, known_keys=()):
+    """B MEDIUM fold (A+B 08:16Z): judge a stored held_out.v1 RECORD (not a bare digest) against the
+    actor now. The record is re-taken under the CURRENT key and compared by `compare_held_out`.
+    A stored record under another key that is not in `known_keys` (together with the current key)
+    reads UNREAD, never "moved": a platform change is not a retention loss."""
+    now = brain.held_output_record(problem_id)
+    if stored["key"] != now["key"] and not {stored["key"], now["key"]} <= set(known_keys):
+        return HELD_OUT_UNREAD
+    return HELD_OUT_HELD if compare_held_out(stored, now, known_keys) else HELD_OUT_MOVED
 
 
 def retention_digest(brain, problem_id):
@@ -2391,19 +2421,22 @@ class PosedActor:
         """held_out.v1 items: per episode, the held read's answer and every label's drive on that read
         (exact float bits), through `read_held` (learning off, rolled back). The drives are copied
         out of the read by the learner's `_g9_capture` seam, which changes no answer or state."""
+        from threadpoolctl import threadpool_limits
+
         learner = self.reader.learner
         items = []
-        for k, turns in enumerate(episodes):
-            capture = []
-            learner.__dict__["_g9_capture"] = capture
-            try:
-                answer = self.read_held(
-                    turns, parts=None if parts_list is None else parts_list[k]
-                )
-            finally:
-                learner.__dict__.pop("_g9_capture", None)
-            _need(capture, "held_out.v1: the held read produced no drives")
-            items.append([answer, [float(x).hex() for x in capture[-1]]])
+        with threadpool_limits(limits=1):  # B low 2: the key's "blas1"
+            for k, turns in enumerate(episodes):
+                capture = []
+                learner.__dict__["_g9_capture"] = capture
+                try:
+                    answer = self.read_held(
+                        turns, parts=None if parts_list is None else parts_list[k]
+                    )
+                finally:
+                    learner.__dict__.pop("_g9_capture", None)
+                _need(capture, "held_out.v1: the held read produced no drives")
+                items.append([answer, [float(x).hex() for x in capture[-1]]])
         return items
 
     def read_held(self, turns, *, pool=None, left_units=(), return_neutered=False, parts=None):

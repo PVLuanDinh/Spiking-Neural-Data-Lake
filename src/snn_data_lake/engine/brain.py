@@ -7505,8 +7505,13 @@ class Brain:
             from snn_data_lake.readout.posed_problem import HELD_OUT_V, platform_key
 
             solved["digest_v"], solved["held_out_key"] = HELD_OUT_V, platform_key()
+            solved["held_out_records"] = {}
             for p in comp["parts"]:
-                solved["parts"][p]["held_out"] = self.held_output_record(p)["digest"]
+                rec = self.held_output_record(p)
+                solved["parts"][p]["held_out"] = rec["digest"]
+                solved["held_out_records"][rec["digest"]] = {
+                    k: rec[k] for k in ("v", "key", "items")
+                }
         return {**value, "composite_solved": solved}
 
     def _g9_trace_marker(self, value, mode):

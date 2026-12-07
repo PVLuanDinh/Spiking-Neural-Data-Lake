@@ -106,3 +106,39 @@ launch fault). It fails identically on the pre-build tree, so it is pre-existing
 
 `composite_held_digest` (no src caller) is left as is. Its use in a retention check on a port is refused by
 this record: use `retention_digest` or `held_output_record`.
+
+## 8. Fold (A CONFIRMS, B CONFIRMS WITH CHANGES, 08:16Z)
+
+- B MEDIUM (a): a port composite solve row keeps the FULL records as `held_out_records` {digest: {v, key,
+  items}}. The validator checks each record against its digest and the row's key; parts[p].held_out must name
+  one of them. part_reads keeps the 16-char prefix as provenance only.
+- B MEDIUM (b), the rule: a digest compare across different keys is UNREAD, never "lost". The comparer is
+  `posed_problem.held_out_check(brain, pid, stored_record, known_keys)`. It re-takes the record under the
+  current key and runs `compare_held_out`, returning held / moved / unread. Red: a different-key record of the
+  same read reads unread (unknown key) or held (both keys known), never moved. A mutant without the unread rule
+  fails the red.
+- B low 1: red that every recorded answer is the argmax of its captured drives (ties to the lowest index), on
+  xor, twin, the composite and the 3-turn i.S0C0.
+- B low 2: the held_out read runs under `threadpool_limits(1)`, and the key ends in `|blas1`.
+- B low 3, scale: a record costs one held read per probe item. A composite record also re-reads each part per
+  probe item (parts x epoch length extra reads, e.g. 2 x 32 for c1d). A solve row on a port takes one record per
+  part. The cost is independent of population size.
+- B low 4: `test_grower.py::test_brain_five_arm_matches_t0` (STDLIB perception tier launch fault) fails on the
+  pre-build tree too. `snn_data_lake._native` was present (cpython-314t .so) when it failed. It belongs in
+  ENGINE-BATTERY-OWED, which lives on PR 21, not on this branch; the coordinator was asked to add the line.
+- Fixture finding: a reader whose `respond` is planted (test plant, no `_argmax_label`) gives the capture seam
+  no drives, so held_out.v1 refuses ("produced no drives", fail-closed, kept). Drivers that plant a part must
+  feed the seam before they run on this build. Check A used a test-side indicator for the planted xor part,
+  labelled.
+
+CHECK A (cloud, no seeds; tests/held_out_check_a.py; `g10-src-held-output-digest/check-a-50166-S0C1.json`):
+- The spent run 50166 i.S0C1 replays BYTE-IDENTICAL to its stored line. The planted-indicator wrapper was
+  installed for both replays.
+- held_out.v1 is UNCHANGED across P's join and teaching for xor (planted indicator), twin (real) and Q (real).
+- The old population held_digest MOVED for all three.
+- Key `x86_64|py3.14|numpy2.5.5|scipy-openblas|blas1`.
+
+CHECK B (owed, Luan's Windows, joined to the Windows GOLDEN item):
+- the same fixture state reads "different key, answers equal, drives within tolerance", never a refusal;
+- the same record across two process restarts there is byte-equal.
+Until check B passes, fail-closed use stays within one platform key.

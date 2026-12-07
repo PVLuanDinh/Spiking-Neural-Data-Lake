@@ -19,7 +19,13 @@ from test_multi_problem_port_2b import _port_brain
 from test_r2_replay_hydration import _private_brain
 
 from snn_data_lake.readout import posed_problem
-from snn_data_lake.readout.posed_problem import HELD_OUT_V, compare_held_out, platform_key
+from snn_data_lake.readout.posed_problem import (
+    HELD_OUT_V,
+    compare_held_out,
+    held_out_check,
+    held_out_digest,
+    platform_key,
+)
 
 ROOT = Path(__file__).resolve().parents[1]
 #: the last build before this row (exact composite solve-row and part_reads field sets)
@@ -134,7 +140,11 @@ def test_a_port_composite_solve_row_carries_held_out_and_names_its_door():
         base = brain._g9_actors[Q].factory["composite_solved"]  # the applied solve row's record
         assert base["digest_v"] == HELD_OUT_V and base["held_out_key"] == platform_key()
         for p in PARTS:
-            assert base["parts"][p]["held_out"] == brain.held_output_record(p)["digest"]
+            rec = brain.held_output_record(p)
+            assert base["parts"][p]["held_out"] == rec["digest"]
+            stored = base["held_out_records"][rec["digest"]]  # B MEDIUM fold: the full record
+            assert stored == {k: rec[k] for k in ("v", "key", "items")}
+            assert held_out_check(brain, p, stored) == "held"
 
 
 def _old_posed_problem():
@@ -161,10 +171,12 @@ def _solve_row(door):
         "probe": ["GOAL"],
     }
     if door:
+        rec = {"v": HELD_OUT_V, "key": "K", "items": [["GOAL", [(1.0).hex()]]]}
         base["digest_v"] = HELD_OUT_V
         base["held_out_key"] = "K"
+        base["held_out_records"] = {held_out_digest(rec): rec}
         for r in base["parts"].values():
-            r["held_out"] = "c" * 64
+            r["held_out"] = held_out_digest(rec)
     return {"op": "solved", "problem_id": "c1d", "composite_solved": base}
 
 
@@ -197,3 +209,49 @@ def test_one_way_door_old_build_refuses_a_four_field_part_reads_row():
     with pytest.raises(old.PosedRefused):
         old.posed_source(value)
     posed_problem.posed_source(value)
+
+
+def test_a_record_under_another_key_is_never_read_as_a_retention_loss():
+    """B MEDIUM (A+B 08:16Z): the same read stored under a different platform key is UNREAD when
+    the key is not known, and HELD (answers exact, drives within rel 1e-9) when both keys are known;
+    never "moved"."""
+    with _port_brain() as (brain, _):
+        _quiet_parts(brain)
+        rec = brain.held_output_record("ii.xor")
+        other = {"v": rec["v"], "key": "other-platform", "items": rec["items"]}
+        assert held_out_check(brain, "ii.xor", other) == "unread"
+        assert held_out_check(brain, "ii.xor", other, {"other-platform", rec["key"]}) == "held"
+        flipped = [[("GREET" if a == "GOAL" else "GOAL"), d] for a, d in rec["items"]]
+        moved = {"v": rec["v"], "key": rec["key"], "items": flipped}
+        assert held_out_check(brain, "ii.xor", moved) == "moved"
+
+
+def test_every_recorded_answer_is_the_argmax_of_its_captured_drives_multi_turn_included():
+    """B low 1: answer == responses[argmax(capture[-1])] (ties to the lowest index) on every item of
+    the plain parts, the composite, and a multi-turn problem (i.S0C0: 3 turns per episode)."""
+    from test_g10_alpha_route import Q
+    from test_multi_problem_port_2di import _bind_b
+
+    def check(brain, pids):
+        labels = list(brain.brain._ixn.responses)
+        for pid in pids:
+            for answer, drives in brain.held_output_record(pid)["items"]:
+                d = [float.fromhex(x) for x in drives]
+                assert answer == labels[max(range(len(d)), key=lambda k: d[k])]
+
+    with _port_brain() as (brain, _):
+        _quiet_parts(brain)
+        _bind_q(brain, w_target=0.9)
+        check(brain, ("ii.xor", "ii.twin", Q))
+    with _port_brain() as (brain, _):
+        _quiet_parts(brain)
+        _bind_b(brain, first=50, problem_id="i.S0C0")
+        eps = list(next(iter(posed_problem_problems()["i.S0C0"].teach_epochs(0, 1))))
+        assert all(len(ep) == 3 for ep in eps)  # multi-turn episodes
+        check(brain, ("i.S0C0",))
+
+
+def posed_problem_problems():
+    from snn_data_lake.readout.taught_problems import PROBLEMS
+
+    return PROBLEMS
