@@ -31,6 +31,18 @@ Every path from an admitted unit u into actor A's held read goes through u's own
    held_out.v1, `_g9_composite_probe`). Those are the parts' own held reads on the parts' texts, so u
    reaches the composite if it fires on any part's texts, solved or not.
 
+5. Scope (unit-source a2, merged from PR 23; B 22:45Z) can only NARROW reach, never widen it.
+   - `posed_problem.scoped_feed` (posed_problem.py:1767-1768, `keep = [s is None or actor in s ...]`,
+     then `v if k else 0.0`) only replaces feed entries with 0.0. It never adds a column or a non-zero
+     entry. `_turn_features` applies it at posed_problem.py:2597.
+   - `scoped_afferents` (posed_problem.py:1771) only drops afferent entries.
+   - So a unit silent on reach(A) stays silent and adds exact zeros, scoped or not.
+   - Until R-B has a scoped-population variant (owed: 64 draws at 256 and 2,048 with a2 units present,
+     both halves byte-identical, at least half skipped), the filter does not skip on a scoped
+     population. `enable_reach_filter` refuses (REACH_FILTER_SCOPED), and a filter already on reads
+     every actor for any admit while a scoped unit exists, or for a scoped admit (counted). A and B
+     22:45Z; reds in tests/test_g10_reach_filter.py.
+
 So: if u provably never crosses on any text any of A's step-3 reads presents, under any afferent state
 those reads can produce, A's staged read is byte-identical to its live read. Step 3 cannot change its
 answer or its held_out record for A.

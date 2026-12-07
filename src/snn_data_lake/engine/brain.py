@@ -7433,6 +7433,14 @@ class Brain:
                 digest = f"unreadable: {exc}"
             if digest != REACH_PATH_PIN:
                 why = f"REACH_PATH_PIN: held-read path {digest[:16]} != pin (re-run R-B and R-C)"
+        pop = self._g9_population
+        if why is None and pop is not None and pop.scopes:
+            # A 22:45Z: R-B has no scoped-population variant yet; until it passes, no filter while
+            # any a2 (scoped) unit exists (the refusal drops once R-B scoped passes)
+            why = (
+                f"REACH_FILTER_SCOPED: the population holds scoped (a2) units "
+                f"{sorted(pop.scopes)}; R-B scoped variant owed"
+            )
         if why is not None:
             self.__dict__["_g9_reach"] = None
             return why
@@ -7505,6 +7513,11 @@ class Brain:
         from snn_data_lake.readout import _IXN_INTENTS
         from snn_data_lake.readout.posed_problem import afferent_bound, units_from_rows
 
+        if self._g9_population.scopes or any("scope" in r for r in value["birth_rows"]):
+            # A 22:45Z: no skip on a scoped population or for a scoped admit until R-B scoped
+            # passes (a filter enabled before the first a2 unit reads everyone from then on)
+            self._g9_shared_admit_count("reach_scoped_read_all_session_only")
+            return []
         held = {u.unit_id for u in self._g9_population.units}
         new = [
             u
