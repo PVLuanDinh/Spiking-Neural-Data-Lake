@@ -287,20 +287,11 @@ def test_an_open_actor_refuses_a_held_read_on_a_wider_copy():
 
 
 @pytest.mark.pool
-@pytest.mark.xfail(
-    strict=True,
-    reason=(
-        "NAMED HAZARD, not intended behaviour (ruled A+B 2026-12-06 00:40Z): chat teaching after"
-        " a solve moves the solved, published actor's grown out weights through"
-        " _g9_sync_context -> sync_actor_context, which has no solved gate. Owner: thread"
-        " 'engine steps 6-8'. Expiry: the solved gate on the chat-sync path (design row"
-        " SOLVED-SYNC-GATE in docs/handoff/BATTERY-OWED-f32.md) lands, or 2027-01-06, whichever"
-        " is first; then this marker is removed and the test must pass."
-    ),
-)
 def test_chat_teaching_after_a_solve_leaves_the_solved_actor_byte_identical():
-    """Red for the chat-sync hazard: solve, keep the problem published, teach chat, then the
-    solved actor's grown out weights and its held answers must be byte-identical."""
+    """SOLVED-SYNC-GATE red (was the strict-xfail hazard 9d41aa33; form B, A+B 2026-12-06):
+    solve, keep the problem published, teach chat; the solved actor's WHOLE state and its held
+    answers stay byte-identical, and chat's published context still equals actor_context(actor)."""
+    from snn_data_lake.readout.posed_problem import actor_context
     from snn_data_lake.readout.taught_problems import PROBLEMS
 
     with _private_brain() as (brain, _):
@@ -313,10 +304,123 @@ def test_chat_teaching_after_a_solve_leaves_the_solved_actor_byte_identical():
         episodes = [
             [[t.text, t.role, None] for t in e] for e, *_ in PROBLEMS["ii.xor"].teach_epochs(0, 1)
         ][:4]
-        held = [actor.read_held(e) for e in episodes]
-        out = [list(u.out) for u in actor.units]
+        held, state = [actor.read_held(e) for e in episodes], actor.state_dict()
         for _ in range(4):
             brain.brain.teach("hello private r2", "GREET")
         actor = brain._g9_actors["ii.xor"]
-        after = ([list(u.out) for u in actor.units], [actor.read_held(e) for e in episodes])
-        assert after == (out, held), {"out_moved": after[0] != out, "held": [held, after[1]]}
+        assert actor.state_dict() == state
+        assert [actor.read_held(e) for e in episodes] == held
+        assert brain.brain._ixn._g9_context == actor_context(actor)  # context agrees with owner
+
+
+@pytest.mark.pool
+def test_chat_teaching_still_moves_an_open_published_actor():
+    """Control (P8): the same teaches on an OPEN published actor move its grown out weights, so
+    the gate is solved-specific and the deposit path is not dead."""
+    with _private_brain() as (brain, _):
+        _, _, actor = _bind(brain)
+        _teach(brain, actor)
+        actor = brain._g9_actors["ii.xor"]
+        assert actor.reader.solved is None
+        assert brain.brain._ixn._g9_context["problem_id"] == "ii.xor"
+        assert any(any(r) for r in brain.brain._ixn._g9_context["out_eligible"])
+        out = [list(u.out) for u in actor.units]
+        for _ in range(4):
+            brain.brain.teach("hello private r2", "GREET")
+        assert [list(u.out) for u in brain._g9_actors["ii.xor"].units] != out
+
+
+@pytest.mark.pool
+def test_the_solved_mask_changes_no_chat_drive(monkeypatch):
+    """Condition 4: chat's drives on a solved published actor are identical whether the masked
+    copy or the factory's own mask is published; only deposits may differ."""
+    from snn_data_lake.readout import posed_problem
+
+    seen, real = [], posed_problem.chat_grown_drives
+
+    def recording(ixn, code):
+        out = real(ixn, code)
+        c = ixn._g9_context
+        swapped = dict(c, out_eligible=brain._g9_actors[c["problem_id"]].factory["out_eligible"])
+        ixn._g9_context = swapped
+        try:
+            seen.append((out, real(ixn, code)))
+        finally:
+            ixn._g9_context = c
+        return out
+
+    with _private_brain() as (brain, _):
+        _, _, actor = _bind(brain)
+        _teach(brain, actor)
+        _solve(brain)
+        mask = brain.brain._ixn._g9_context["out_eligible"]
+        assert mask != brain._g9_actors["ii.xor"].factory["out_eligible"]  # the copy is masked
+        monkeypatch.setattr(posed_problem, "chat_grown_drives", recording)
+        for _ in range(4):
+            brain.brain.teach("hello private r2", "GREET")
+    assert seen and all(a == b for a, b in seen)
+
+
+@pytest.mark.pool
+def test_the_masked_copy_is_never_persisted():
+    """Condition 3: the carrier and the factory's out_eligible are byte-identical before and after
+    teaching a solved actor through chat, across a checkpoint and a restart."""
+    from snn_data_lake.engine.brain import make_brain
+
+    with _private_brain() as (brain, _):
+        _, _, actor = _bind(brain)
+        _teach(brain, actor)
+        _solve(brain)
+        actor = brain._g9_actors["ii.xor"]
+        eligible, carrier = copy.deepcopy(actor.factory["out_eligible"]), actor.state_dict()
+        assert any(any(r) for r in eligible)
+        for _ in range(4):
+            brain.brain.teach("hello private r2", "GREET")
+        assert brain._flush_interaction_learner()
+        _close_for_restart(brain)
+        again = make_brain(seed=0, persist=True)
+        try:
+            kept = again._g9_actors["ii.xor"]
+            assert kept.factory["out_eligible"] == eligible
+            assert kept.state_dict() == carrier
+        finally:
+            again.close()
+
+
+@pytest.mark.pool
+@pytest.mark.parametrize("cut", ["before_solve", "after_solve"])
+def test_a_restart_across_the_solve_boundary_replays_the_live_carrier(cut):
+    """Fold (A, 2026-12-06): chat teaches before the solve, the solve, chat teaches after it, then a
+    restart. The replayed actor's grown out weights and its carrier are byte-equal to live, with
+    the checkpoint cut once before the solve and once after (replay then re-runs the gate)."""
+    from snn_data_lake.engine.brain import make_brain
+    from snn_data_lake.readout.posed_problem import actor_context
+
+    with _private_brain() as (brain, _):
+        _, _, actor = _bind(brain)
+        _teach(brain, actor)
+        for _ in range(2):
+            brain.brain.teach("hello private r2", "GREET")
+        if cut == "before_solve":
+            assert brain._flush_interaction_learner()
+        _solve(brain)
+        at_solve = [list(u.out) for u in brain._g9_actors["ii.xor"].units]
+        if cut == "after_solve":
+            assert brain._flush_interaction_learner()
+        for _ in range(2):
+            brain.brain.teach("hello private r2", "GREET")
+        live = brain._g9_actors["ii.xor"]
+        out, carrier = [list(u.out) for u in live.units], live.state_dict()
+        assert out == at_solve  # the gate: post-solve teaches moved nothing, live
+        _close_for_restart(brain)
+        again = make_brain(seed=0, persist=True)
+        try:
+            assert again._r2_fault is None and not again._g9_refused
+            kept = again._g9_actors["ii.xor"]
+            assert kept.reader.solved is not None
+            assert [list(u.out) for u in kept.units] == out
+            assert kept.state_dict() == carrier
+            ctx = again.brain._ixn._g9_context
+            assert ctx is None or ctx == actor_context(kept)
+        finally:
+            again.close()
