@@ -42,7 +42,7 @@ Hypothesis label: "band removes the pair-mate runaway". On these seeds the band 
 |w| at or under 4.0, and twin still solves and holds on all of them. xor is not solved with or without the band.
 The band bounds xor; it does not fix it.
 
-## 3. Signed (reviewer A, 15:31Z, relayed; reviewer B pending)
+## 3. Signed (reviewer A, 15:31Z, relayed; reviewer B, 15:33Z, below)
 
 "On 8 fresh seeds, the label_margin_v1 reader with the ratchet band at 4.0 and the per-problem teach cap: solved
 the twin task solidly by epoch 360 on 16/16 jobs; kept the composite path on 16/16 without ever clipping; lost
@@ -54,3 +54,22 @@ it solvable. Not claimed: live use, any problem beyond these fixtures, any contr
 Record note (A): xor's sum |w| still rises from 120 to 140 between epochs 200 and 400. The band caps each
 weight; it is the band and the teach cap TOGETHER that bound the total, not the band alone. Next step: the code
 lands dormant via PR 23. Live use needs Luan's yes in the restart ask.
+
+### Reviewer B (signed 15:33Z; committed by reviewer B with Luan's 15:51Z yes)
+
+"On 8 fresh seeds (16 jobs per problem, both arms identical), the posed reader under error-gated label teaching
+with a weight band at 4.0 solved the twin fixture to the D1 floor by epoch 360 on all 16 jobs and held it through
+the freeze and through other problems' teaching (RR2 16/16, zero loss; RR3 8/8). The xor fixture it cannot
+separate stayed unsolved, with weights bounded at the band at every epoch (max|w| 4.0, sum|w| at most 140 of
+1,024 by epoch 400) and the teach cap stopping it exactly once, by name, across a restart. The band bounds an
+unsolvable problem's cost but does not solve it; xor still needs a unit. Fixtures at 256 lines, cloud platform,
+unclipped-reader results superseded only for banded binds; not live, not composition."
+
+Record notes (B):
+- The band binds where it should: 6 of 8 seeds clipped on L1 and still reached the floor; L3 never clipped
+  (max 1.64), so the band costs nothing on problems the reader can solve.
+- The old GROWTH test is still "true" on all 16 xor jobs (shown beside, as pinned). Under the band that means
+  only that the bounded sum still rises slowly (119.9 at 200, 140.2 at 400), not unbounded growth. A's note
+  stands: the band and the teach cap together bound the total.
+- Rule plus band, teach cap and freeze tail are now measured together, which is the combination a live posed bind
+  must carry. First live use stays Luan's.
