@@ -6185,6 +6185,7 @@ class Brain:
         self._g9_recovered = []
         self._g9_port_degraded = None
         self._g9_refused_factory = {}
+        self._g9_replay_open = {}  # closed-bracket check: open id -> (masked digest, op ids)
         faults = []  # carriers that failed with a code fault, not a posed refusal
         for pid, state in sorted(saved.items()):
             kept = copy.deepcopy(state)  # before any restore code can touch it
@@ -6394,14 +6395,20 @@ class Brain:
             self._g9_reach_marks.append(value)
             return
         if value["op"] in BRACKET_MARKS:  # fork r1: marks carry no effect; a close is recorded
+            if value["op"] == "trial_commit_open" and not before_checkpoint:
+                self._g9_replay_open[event["event_id"]] = (value["trial_digest_masked"], [])
             if value["op"] == "trial_commit_close":
                 self._g9_closed_commits.setdefault(value["problem_id"], []).append(value["commit"])
+                if not before_checkpoint:
+                    self._g9_replay_trial_check(staged, actors, event, value)
             return
         if value.get("bracket") in self._g9_bracket_skip:
             # an unclosed (or abandoned) bracket's op: never decided, so never applied (P4b: the
             # row stays in the journal; an audit reader shows it)
             self._g9_trial_counts["bracket_ops_skipped"] += 1
             return
+        if value.get("bracket") in self._g9_replay_open:
+            self._g9_replay_open[value["bracket"]][1].append(event["event_id"])
         if value["op"] == "bind":
             # port step 2b: one value per home; a mismatch is refused, never repaired
             _need(
@@ -6556,6 +6563,37 @@ class Brain:
         actor.last_event_id = event["event_id"]
         self._g9_set_aside(staged, "displaced")
         staged._g9_context = self._g9_actor_context(actor, actor_context)
+        staged._g9_carriers = self._g9_carrier_map(actors)
+
+    def _g9_replay_trial_check(self, staged, actors, event, value):
+        """A+B 10:56Z (refusal-boot trial slice, B): a closed bracket replayed after the checkpoint
+        is read against the slice digest its open row recorded (`trial_digest_masked`, the masked
+        digest the commit checked). The boot's slice is every live shared actor (or the problem
+        alone without a population), as at commit. Equal: the bracket replays as committed. Not
+        equal (e.g. an actor refused at the committing boot is restored now, so the slice holds
+        another actor set): every slice actor is REFUSED BY NAME (G9_TRIAL_REPLAY_MISMATCH),
+        carriers as replayed, the close counted as held back, so it stays refused (re-solve owes
+        it). Never a silent accept, never a boot stop. A problem refused at this boot already had
+        its bracket ops skipped and counted; nothing more is read for it."""
+        masked, ids = self._g9_replay_open.pop(value["bracket"])
+        pid = value["problem_id"]
+        if pid not in actors:
+            return
+        if self._g9_population is None:
+            pids = (pid,)
+        else:
+            pids = tuple(sorted(p for p, a in actors.items() if a.shared))
+        digest = self._g9_slice_digest({p: actors[p] for p in pids}, self._g9_population, ids)
+        if digest == masked:
+            return
+        reason = (
+            f"G9_TRIAL_REPLAY_MISMATCH: event {event['event_id']} ({pid}'s closed trial bracket "
+            f"{value['bracket']}): the slice {list(pids)} at this boot does not match the digest "
+            "its commit recorded"
+        )
+        for p in pids:
+            self._g9_refused[p] = self._g9_refusal_entry(actors.pop(p).state_dict(), reason)
+            self._g9_skip(p, event)
         staged._g9_carriers = self._g9_carrier_map(actors)
 
     @staticmethod
@@ -8276,6 +8314,7 @@ class Brain:
         self._g9_bracket_own = False
         self._g9_bracket_ids = []
         self._g9_bracket_skip = set()
+        self._g9_replay_open = {}
         self._g9_closed_commits = {}
         self._g9_trial_counts = {"bracket_ops_skipped": 0}
         # open brackets this boot could not abandon (no home write lock): every posed op is
