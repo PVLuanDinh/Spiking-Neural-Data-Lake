@@ -1,0 +1,89 @@
+{
+ "arms": {
+  "1-0": {
+   "READ": "READ",
+   "clips": {
+    "band_clipped": 1674535,
+    "clipped": 223768
+   },
+   "crashes": 0,
+   "faults": 0,
+   "lift_count": 44,
+   "lifting_out_end": {
+    "median_max_abs": 4.0,
+    "runs": 44
+   },
+   "max_abs_out": 4.0,
+   "mismatches": 0,
+   "red_1a_pre_deposit": true,
+   "red_1b_causal": true,
+   "solved_42": 0,
+   "solved_64": 0
+  },
+  "1a": {
+   "READ": "READ",
+   "clips": {
+    "band_clipped": 0,
+    "clipped": 1815667
+   },
+   "crashes": 0,
+   "faults": 0,
+   "label": "NO MOVEMENT SHOWN (dev)",
+   "lift_count": 43,
+   "lifting_out_end": {
+    "median_max_abs": 0.021616942059856807,
+    "runs": 43
+   },
+   "max_abs_out": 3.643071450487939,
+   "mismatches": 0,
+   "paired_42": {
+    "same": 42
+   },
+   "paired_64": {
+    "same": 64
+   },
+   "red_1a_pre_deposit": true,
+   "red_1b_causal": true,
+   "solved_42": 0,
+   "solved_64": 0
+  },
+  "1b": {
+   "READ": "READ",
+   "clips": {
+    "band_clipped": 4226,
+    "clipped": 172254
+   },
+   "crashes": 0,
+   "faults": 0,
+   "label": "NO MOVEMENT SHOWN (dev)",
+   "lift_count": 44,
+   "lifting_out_end": {
+    "median_max_abs": 2.2291506152119545,
+    "runs": 44
+   },
+   "max_abs_out": 4.0,
+   "mismatches": 0,
+   "paired_42": {
+    "same": 42
+   },
+   "paired_64": {
+    "same": 64
+   },
+   "red_1a_pre_deposit": true,
+   "red_1b_causal": true,
+   "solved_42": 0,
+   "solved_64": 0
+  }
+ },
+ "band_plus_tree_effect_1_0_vs_nb": {
+  "nb_solved": 2,
+  "paired": {
+   "same": 62,
+   "worse": 2
+  }
+ },
+ "denominators": {
+  "beside": 42,
+  "primary": 64
+ }
+}
