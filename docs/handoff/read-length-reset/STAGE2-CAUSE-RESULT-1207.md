@@ -34,3 +34,13 @@ Disclosures:
 - K2 is judged at its equal-ticks cap (50 epochs), as its label is; K1 at 100.
 - The harm sits on 3 brain seeds and mostly on one problem (ac1d), the same seeds where the answers
   re-read counted ac1d cells. Nothing here licenses any live change; stage 2 creates no label.
+
+## Signed (C+D, 2026-12-07 06:05Z; C recomputed, output identical)
+
+Cause not found by stage 2: neither recurrence nor presentation order (zeroing recurrence and shuffling
+each changed 0 of 160 one-turn units in both cells, so on these problems the readout's answers do not
+depend on reservoir recurrence at all, consistent with HELD BY STRUCTURE and with the earlier finding
+that the reservoir adds almost nothing on this route). The harm sits in ac1d (7 of 8) on 3 brain seeds,
+at the label's floor. A look at what K carries between epochs on ac1d is owed before any claim about
+the carry form. D: consistent with F32's RESET choice. The recurrence-reach work should cite this.
+Labels stay CANDIDATE HARM.
