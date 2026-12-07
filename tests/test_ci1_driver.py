@@ -3,6 +3,7 @@ E_SCOPED and task 2 of R on one home each, reopening per task. Synthetic SHD-sha
 (10-frame recordings, raw spike counts), seed 741_001; no SHD file is read."""
 
 import os
+import shutil
 
 import numpy as np
 import pytest
@@ -406,7 +407,7 @@ def test_planted_red_lt3_a_future_class_recording_in_the_front_end_fit(home, mon
 
 def test_planted_red_a_blind_tick_counter_voids_via_probe_b(home, monkeypatch):
     """2.11: probe B must count once; a probe that never ticks VOIDs the task."""
-    monkeypatch.setattr(cd, "probe_b", lambda: None)
+    monkeypatch.setattr(cd, "planted_tick_b", lambda: None)
     labels, speakers, frames_of = _data()
     with pytest.raises(ValueError, match="VOID: probe B"):
         cd.run_task(
@@ -426,7 +427,7 @@ def test_probe_b_counts_once_and_the_counter_releases_its_tool_id():
     import sys
 
     with cd.TickCounter() as c:
-        cd.probe_b()
+        cd.planted_tick_b()
     assert c.n == 1 and sys.monitoring.get_tool(cd.TickCounter.TOOL) is None
     with cd.TickCounter() as c2:
         pass
@@ -616,11 +617,14 @@ def test_plant_3_5_r_p1_dropping_the_growth_records_loses_old_classes(tmp_path, 
     old-class accuracy must fall on the dropped copy (the lake carries what task 1 learned)."""
     for var in ("SNN_EPROP_CKPT", "SNN_PERCEPTION_PACK", "SNN_EPROP_AUDIO_CKPT", "SNN_SHD_PACK"):
         monkeypatch.setenv(var, os.path.join(str(tmp_path), "absent"))
-    kept, dropped = str(tmp_path / "kept"), str(tmp_path / "dropped")
+    kept = str(tmp_path / "kept")
     os.makedirs(kept)
     monkeypatch.setenv("NORD_HOME", kept)
     _run("E_SCOPED", 1)
-    assert cd.drop_growth_records(kept, dropped) > 0
+    dropped, n_dropped = cd.drop_growth_records(kept)
+    assert n_dropped > 0 and not dropped.startswith(
+        str(tmp_path)
+    )  # the copy is the plant's own scratch
     old = sorted(cs.task_classes(SEED, 1))
     labels, speakers, frames_of = _data()
     dev = [r for r in cs.dev_recordings(speakers) if int(labels[r]) in old][:8]
@@ -638,6 +642,7 @@ def test_plant_3_5_r_p1_dropping_the_growth_records_loses_old_classes(tmp_path, 
             max_recordings=4,
         )["accuracy"]
         accs[name] = np.mean([acc[c] for c in old if c in acc])
+    shutil.rmtree(os.path.dirname(dropped), ignore_errors=True)
     assert accs["dropped"] < accs["kept"], accs
 
 
@@ -646,7 +651,7 @@ def test_plant_3_5_refuses_a_home_with_no_growth_record(tmp_path):
     src.mkdir()
     (src / "brain_lake.bin").write_bytes(b"")
     with pytest.raises(ValueError, match="R-P1 plant"):
-        cd.drop_growth_records(str(src), str(tmp_path / "copy"))
+        cd.drop_growth_records(str(src))
 
 
 def test_2_5_e_leak_presents_rs_store_as_live_and_the_ledger_sees_it(home):

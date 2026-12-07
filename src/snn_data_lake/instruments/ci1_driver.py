@@ -25,6 +25,13 @@ from snn_data_lake.instruments.ci1_ledger import Ledger
 
 M_PER_CLASS = 20
 MAX_IDLE_TICKS = 4000
+GRADIENT_CLAIM = {
+    "update_replay_store": (
+        "NOT_A_RULE",
+        "reservoir-samples M stored recordings per class into the replay buffer; moves no weight and takes no "
+        "gradient (the word 'update' names the buffer, not a learning step)",
+    ),
+}
 
 
 class _Feed:
@@ -170,7 +177,7 @@ class TickCounter:
         return False
 
 
-def probe_b():
+def planted_tick_b():
     """2.11 planted direct call B: ONE tick on a separate 1-unit throwaway KernelTick, never in the pool's tick_index."""
     import numpy as np
 
@@ -221,25 +228,29 @@ def past_columns(model, seed, t, rows=None):
     )
 
 
-def drop_growth_records(src_home, dst_home):
-    """Plant 3.5 / R-P1: copy the cell home and drop every grower/readout lake record (_T_GROWTH and
-    _T_GROWTH_DELTA; the readout state rides inside the growth blob). The lake has no delete API, so the
-    COPY is rewritten through BinLog.rewrite; the source home is never touched. Returns the number of
-    records dropped and refuses 0 (a plant that drops nothing is blind by construction)."""
+def drop_growth_records(src_home):
+    """Plant 3.5 / R-P1: copy the cell home into a FRESH scratch dir (tempfile.mkdtemp, made here, so the
+    rewrite can only ever reach that copy, never a caller-chosen path or the live home) and drop every
+    grower/readout lake record (_T_GROWTH and _T_GROWTH_DELTA; the readout state rides inside the growth blob)
+    from the copy through BinLog.rewrite. The source home is never touched. Returns (scratch_home, dropped) and
+    refuses 0 (a plant that drops nothing is blind by construction). The caller removes scratch_home."""
     import shutil
+    import tempfile
 
     from snn_data_lake.substrate.binlog import BinLog
     from snn_data_lake.substrate.home import _T_GROWTH, _T_GROWTH_DELTA
 
+    dst_home = os.path.join(tempfile.mkdtemp(prefix="ci1_rp1_"), "home")
     shutil.copytree(src_home, dst_home)
     log = BinLog(os.path.join(dst_home, "brain_lake.bin"), dedup=False)
     payloads = list(log.replay())
     keep = [p for p in payloads if p[:1] not in (_T_GROWTH, _T_GROWTH_DELTA)]
     dropped = len(payloads) - len(keep)
     if not dropped:
+        shutil.rmtree(os.path.dirname(dst_home), ignore_errors=True)
         raise ValueError("R-P1 plant: no grower/readout record to drop (blind by construction)")
     log.rewrite(keep)
-    return dropped
+    return dst_home, dropped
 
 
 def pool_digest(brain, seed):
@@ -613,7 +624,7 @@ def run_task(
             )
         p2, kt2 = brain.state()["reservoir_ticks"], brain.reservoir._kt.tick_index
         c2 = counter.n
-        probe_b()
+        planted_tick_b()
         b_count = counter.n - c2
         counter.__exit__(None, None, None)
         if (
