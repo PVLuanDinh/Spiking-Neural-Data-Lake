@@ -1,0 +1,80 @@
+# POSED-READER RULE row: learnability + retention RUN INTENTS r0 (pre-data, 2026-12-07)
+
+Design posed-reader-rule-DESIGN-1207.md r1 + secs 11-13 (A+B confirmed the build 7c1aeabb at 09:28Z; folds built
+1a108982). This file is written and committed BEFORE any seed is read. Driver tests/posed_reader_rule_run.py
+(sha sent with the board line). Cloud scratch only, every run its own throwaway home, never a live home.
+
+## 1. Seeds
+
+8 fresh: proposed 50182-50189 (repo scan of the 40 most recent origin branches: no claim above 50181; 50182
+appears only as the exclusive end of range(50174, 50182)). Claimed only by the coordinator's SEEDS.md board line.
+Read ONCE; then spent. The factory `seed` = the seed (reader init + the problem's teach/held item streams); brain
+seed 0. No retune, no extension, no re-read.
+
+## 2. Arms (every result names the reader arm)
+
+| arm | problem | reader arm(s) | marker | epochs |
+|---|---|---|---|---|
+| L1 | ii.twin | RSTDP_BRAIN, RSTDP_D | label_margin_v1, m_r = D1 | 200 judged + 40 held |
+| L2 | ii.xor | RSTDP_BRAIN, RSTDP_D | label_margin_v1, m_r = D1 | 200 |
+| L3 | composite AND (reader-margin run fixture, both starts) | RSTDP_BRAIN | label_margin_v1, m_r = D1 | 40 judged + 40 held |
+| C1 | ii.twin, ii.xor | RSTDP_BRAIN | none (reward path) | 200 |
+| RR | ii.twin then ii.xor then c1d, plain and port Brain | RSTDP_D (all three) | label_margin_v1 | see sec 5 |
+
+Constructed parts as in the why-look (2 units, w_in 0.1 x 52, theta 0.5, window 12, feed 0.0). D1 = reader_d1 of
+the bound reader (0.2112487).
+
+## 3. Verdicts (pre-data, quoted verbatim from the design where so marked)
+
+Per L1 run, judged on the FULL read (held_out.v1 record, out term included; reader lead reported beside each item):
+- SOLVED-HELD = right on all 4 items AND every reader lead >= D1 at epoch 200 AND right on all 4 at epoch 240.
+- SOLVED-THIN = right on all 4 at 200, some lead < D1. NOT SOLVED otherwise.
+- Prediction: SOLVED-HELD 16/16 (8 seeds x 2 arms). R-ARMS-BYTE-EQUAL predicts the two arms' rows identical.
+
+L2 (ii.xor), design sec 11.1 verbatim: "CYCLING = for every label neuron, max sum |w| over epochs 101-200 <= max
+sum |w| over epochs 1-100 + one epoch's bound (items x 0.4506 = 4 x 0.4506 = 1.8025 for ii.xor). GROWTH = above
+that (finding)." Prediction: NOT SOLVED and CYCLING on 16/16; branch K read beside (marked: STRUCT cone):
+CAPACITY or UNRESOLVED, never SEPARABLE.
+
+L3 (composite): "PATH SHOWN-HELD 16/16 at 40 (50142 cleared 0.2029 by epoch 29; D1 is 4% higher, risk named)"
+with D1 = 0.2112 and the stop (design 10.7): "If L3 misses at epoch 40 it is a finding; no extension, no
+retune." Tiers as in the reader-margin driver (tests/alpha_reader_margin.py), judged on the full read.
+
+C1: predicted 2/4 constant answer on every seed (exploration failure, why-look d3b5a679). Plus C1-dev (no seed):
+the why-look protocol at seed 0 re-run on this build; its answers and |w| norms must equal
+g10-alpha-parts-whylook/rows.json for the RSTDP_BRAIN rows (old path unchanged; else INSTRUMENT FAULT).
+
+Beside, every arm, every epoch: label steps, min lead, per label neuron sum |w| and max |w|, share of reader
+weights at a clip (design 10.8: "0 by construction; a non-zero value is an INSTRUMENT FAULT").
+
+## 4. Pre-data lines carried verbatim
+
+- Scale (design 7 + 11.2): "Per teach: one extra drive read over the labels (L x n_in multiply-adds) for the lead,
+  the same size as the `respond` already done; no new state per reader; D1 computed once at bind in O(n_in)."
+  "with no clip, an unsolvable taught problem keeps cycling at a bounded cost per teach (the same
+  one-read-plus-at-most-two-deposits as any teach). The growth loop's own stop (attempt cap, or a CAPACITY
+  certificate sending the problem to growth) ends it; this row adds no stop."
+- Finding (11.3): "posed reader unclipped; magnitude not bounded by design". Owned by the band owner (G3).
+- Claim wording: "WITH error-gated label teaching (margin floor D1)", never "under the brain's reward rule".
+
+## 5. Retention read (design sec 4 + 10.9)
+
+- RR1 own (from L1): held_out.v1 record at 240 vs at the first epoch where every lead >= D1: byte-equal expected;
+  labelled "deterministic by construction under the gate".
+- RR2 others, per seed, on a PLAIN Brain and on a multi_problem_port Brain (one shared population): P1 = ii.twin
+  (units 10-11) taught under the rule until SOLVED-HELD's epoch-200 condition holds at an epoch end (cap 200, else
+  VOID for that seed); h1 = held_output_record(P1). Then P2 = ii.xor (units 0-1) bound and taught 40 epochs;
+  held_out_check(P1, h1). Then P3 = c1d (units 20-21) bound and taught 40 epochs; held_out_check(P1, h1).
+  Verdicts per check: HELD / MOVED / UNREAD. Any MOVED = LOSS (P8 finding, no retune; the row does not land on
+  live homes until explained). Quoted retention result = the PORT Brain's only (design 10.9: "RR2 on a plain Brain
+  is labelled 'near-true by construction (F5: separate readers, shared pool fork only)'. The port Brain (one shared
+  population) is the real test, and only its verdict is quoted as the retention result.").
+- RR3 rule switch, per seed, plain Brain: ii.xor bound UNMARKED (RSTDP_D) and taught 10 epochs; h0 =
+  held_output_record(ii.xor); then ii.twin bound with the rule and taught 40 epochs; held_out_check(ii.xor, h0):
+  HELD expected.
+
+## 6. Order
+
+Intents (this commit) -> driver commit -> board line + driver sha to the coordinator -> claim -> ONE run (4
+processes, results written per run to OUT.d/ so a container restart resumes without re-reading a finished run)
+-> READING.md. No change to intents or driver after the claim except an INSTRUMENT FAULT fix, disclosed.
