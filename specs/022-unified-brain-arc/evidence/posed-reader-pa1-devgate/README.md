@@ -31,3 +31,9 @@ on 221 epochs, {6} on 156, empty on 8. Per-epoch leads are in `devgate.json` row
 weights move very little (max |w| 1.3, distance to the separator falls 2.5% over 400 epochs). Items 5 and
 6 are the separator's support pair, and each one's step undoes the other's lead; more than half the steps
 leave another label within D1. No step hit the cap C, so the band is not the limit here.
+
+## Reviewers' signs (pointers; each reviewer wrote its own)
+
+- A: `/mnt/project-files/reviews/A-sign-pa1-devgate-1207.md` (project files), sha256 prefix d5b82326.
+- B: branch `claude/project-thread-t7m6uy` at fcf5b9dc22b314ac95cd7892ad6e0abd08280da9,
+  `docs/reviews/REVIEWER-B-PA1-DEVGATE-1207.md`.
