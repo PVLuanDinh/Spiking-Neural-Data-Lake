@@ -107,3 +107,57 @@ judges every solved actor.
 - Q3. Starvation trigger: 80% of offers refused, pre-data (proposed), or another value?
 - Q4. Should (a) re-run with forced admits right after this lands (fresh seeds), or wait for the unit-source
   row? Recommended: right after, as the T1 test; label "forced growth".
+
+## 9. r1 (A CONFIRMS for build, B CONFIRMS for r1 with changes; 08:32Z)
+
+### MEDIUM 1 (B): numeric false refusals
+Red 1 runs at realistic widths: the 256-line pool (the port fixture's pool; Check A at 85ad7b89 already showed
+held_out.v1 bit-identical across a JOIN at n = 256) and at 2,048 lines if the fixture accepts that width. After
+a silent admit, every solved actor's held_out.v1 must be BIT-identical. If it is not, the cause is written down
+and the remedy is fixed-order summation, or per-segment held reads summed in a fixed order. Never a tolerance.
+
+Step 3 refusals with every answer unchanged and only drives moved are counted apart
+(`admit_shared_refused_drive_only_session_only`), so a numeric false refusal is visible as such.
+
+### MEDIUM 2 (B): order and crash behaviour
+The order is judge (stage, silence, staged retention read), then write the admit row (common writer append),
+then install the staged objects, then consume the ticket last. This is the door's existing order: the append
+precedes the effect, and `ticket.consume` is the last statement (brain.py ~7176).
+- A crash before the row: nothing written, nothing installed, the ticket unconsumed.
+- A crash after the row: boot replays the row and installs. Replay applies what was decided and never
+  re-judges.
+- A refusal writes NO posed row. It raises before the append and moves only the session counters.
+- Inside an open trial bracket, the admit carries the bracket tag (mode "trial"/"bracket"): it is staged on the
+  trial's registry only. Red: admit inside a trial, then discard: the live population, segment, feed, port
+  rows and every held_out record are byte-unchanged.
+
+### LOW (B): ids, ordinals, ticket
+- Refused units spend their ordinal and unit id (ruling (b), grower.py ~1507). Their birth and spend rows are
+  written by the caller before the door and stand.
+- R-TRIAL-EQ's no-fork path carries the same refused births.
+- A refused admit does NOT consume the held ticket. The ticket is consumed exactly once, at commit, as the last
+  step. A ticket is bound to its birth rows by the `admit_rows` equality, so it cannot pay for different units.
+  Red: refuse, then admit the same units with the same ticket (consumed once); a second commit with it is
+  refused ("actual unconsumed G7 ticket required").
+
+### Q answers (both)
+- Q1: judge every solved actor now. The reach filter is its own later row, owed before any large-population
+  run. It must be sound: a red that a planted reachable actor is never skipped (A), and a red that a skipped
+  actor keeps a byte-identical staged read (B).
+- Q2: held_out + items at step 3.
+- Q3: the starvation trigger is pre-data: refusals > 80% over the last 20 offers, firing only after at least 10
+  offers in the run. It is reported per admitting actor and per refusal kind (silent / retention /
+  drive-only), with the cue vs part-text split. It only opens the narrowing/cue row. It never stops a run and
+  never loosens a check.
+- Q4: (a) re-runs right after this lands, on fresh claimed seeds, criteria first, labelled "forced growth /
+  starvation baseline", carrying the earlier (a) lines.
+  - A's prediction goes in pre-data: most admits refused at step 2 or 3, P unsolved in most runs.
+  - If P still never learns, retention stays "without pressure" and the result says so.
+  - If P learns with Q held, that is the headline.
+
+### Reds added in r1 (to section 6)
+11. Red 1 at n = 256, and 2,048 if feasible: held_out bit-identical after a silent admit.
+12. A drive-only step 3 refusal is counted apart.
+13. Order: a crash injected after the append replays the install; a crash before it leaves nothing.
+14. Admit inside a trial, then discard: the live state is byte-unchanged.
+15. Ticket: unconsumed on refusal; consumed exactly once at commit; reuse is refused.
