@@ -5,14 +5,13 @@ The ticket folder stays the working copy.
 
 **MOVED 2026-12-07 (landing hygiene):** the review copies listed below are no longer on the landing branch. They live
 unchanged on branch `claude/ci1-prereg-mirror` at a57f8ffb (byte-identical; every sha cited below still holds there),
-and the working copies stay in `D:\AI-project\lanes	ickets\`. Reason: they are review mirrors of sha-pinned files, so the
+and the working copies stay in `D:\AI-project\lanes\tickets\`. Reason: they are review mirrors of sha-pinned files, so the
 landing gates (P4c's specs zone for the seven runner .py, P1's sample-size gate for the drafts and reviews) cannot be met by
 editing them without breaking their pins. BATTERY-OWED.md and this README stay here.
 
 LINE ENDINGS (cloud reviewers A and B, 2026-12-05): the shas cited in FREEZE-CI1-v6.md and the A-sections are of the
 Windows working-copy bytes (CRLF); git stores LF blobs, so a Linux checkout hashes them differently. Text is identical.
-To verify on LF, convert to CRLF first (e.g. `sed 's/$/
-/' f | sha256sum`). Both forms:
+To verify on LF, convert to CRLF first (e.g. `sed 's/$/\r/' f | sha256sum`). Both forms:
 
 | file | cited (CRLF) | git blob (LF) |
 |---|---|---|
