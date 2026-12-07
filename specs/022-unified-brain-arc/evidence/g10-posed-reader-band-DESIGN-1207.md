@@ -190,3 +190,22 @@ reading". Stop rule as in sec 8 Q3.
 
 Smoke on dev seed 0 (not a result): every job kind ran end to end; L1/L2 rows carry band 4.0, C1 rows band
 null; one L3 job (S-high, 80 epochs) ran in 53 s with checks all true and 80 band rows.
+
+## 11. A+B GO for stage A (11:19Z, relayed), lines recorded before the run
+
+1. "No teach cap in this stack (pre-merge); the cap is 400 epochs, equal to the driver's L1/RR2 teach length; L2
+   shows the band alone." Stage B on fresh seeds runs with PR 57's cap merged.
+2. The xor difference between the reds and PR 57's L2 rows, named. It is the EPOCH CONTENT. The reds' `_epoch`
+   (test_posed_reader_rule `_items`) replays epoch 0 of seed 0's teach stream, in the same order, every epoch.
+   The driver walks `teach_epochs(seed, N)`, whose item order changes each epoch. Measured on the reds' own
+   bind (seed 0, RSTDP_BRAIN, marked, unbanded), 4 label steps per epoch in both forms:
+   - fixed epoch 0 repeated: max |w| 0.3725 at epochs 1, 10, 20, 30, 40 (the epoch's deposits return the
+     weights to the same point; max change from bind 0.0529 at epochs 1, 5, 20, 60);
+   - the seed's stream: 0.3725, 0.3817, 0.4206 (epochs 1-3), 0.685 (10), 1.003 (20), 1.546 (40).
+   Marker, lr, horizon and seed are not needed to explain it: the stream alone reproduces growth on seed 0.
+   Both forms reach weights only through `_deposit`, so the reds and the run exercise the same write path; the
+   band reds use ii.twin, which grows under the fixed epoch too.
+3. Built-in check (B): stage A must show clipped > 0 on L2 on every seed and arm, and on L1 for the four seeds
+   that floored above 4.0 in PR 57 (50182, 50183, 50184, 50186). Zero on any of those = INSTRUMENT FAULT: no
+   reading, back to A and B. Checked first, before any other number is read.
+The 6-of-8 stop, the dev label and the Q4 order stand.
