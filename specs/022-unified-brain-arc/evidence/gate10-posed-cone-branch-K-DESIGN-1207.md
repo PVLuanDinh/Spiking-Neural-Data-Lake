@@ -241,7 +241,7 @@ CAPACITY_IN_CONE or SEPARABLE_IN_CONE definitions.
 
 ### 13.1 Settled first (B): the xor differences are REAL code differences, not float noise
 
-Script /tmp/xor_noise.py (scratch, the probe's own bind; numbers go in the re-read record):
+Script tests/branch_k_xor_noise_check.py (report-only, the probe's own bind):
 - Code times are Python ints (ranks 0..255, t_post 256.0, tau 8.0); psp = exp(-(t_post - t)/tau), and
   under RSTDP_D every eligibility row equals its psp row exactly (max |E - P| = 0.0), so G = P P^T.
 - Exact dot on the float arrays (Fraction): G column differences 1~4 = 1.15402e-10, 2~3 = 8.98776e-11.
