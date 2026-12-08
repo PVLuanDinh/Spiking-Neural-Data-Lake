@@ -480,6 +480,61 @@ def _shifted(cand, support_texts, case):
 
 
 # ---- one run ------------------------------------------------------------------------------------
+@contextlib.contextmanager
+def _without_units(brain, unit_ids):
+    """Sec 9.12.2 (B HIGH): the feed with `unit_ids`' columns removed (zeroed after the a2 scope
+    filter, in the population's unit order), for the ablation certificate only."""
+    from snn_data_lake.readout import posed_problem as pp
+
+    real = pp.scoped_feed
+    drop = [u.unit_id in set(unit_ids) for u in brain._g9_population.units]
+
+    def scoped(feed, scopes, actor):
+        rows = real(feed, scopes, actor)
+        return [[0.0 if d else v for v, d in zip(row, drop, strict=True)] for row in rows]
+
+    pp.scoped_feed = scoped
+    try:
+        yield
+    finally:
+        pp.scoped_feed = real
+
+
+def ablation(brain, seed, w0, unit_ids):
+    """Sec 9.12.2: the ablation certificate, one more `consolidate_certificate` (the install's own
+    decision: base read + the 14 signed perturbations, same budget) on the same state with the
+    same w0 (the reader's weights before the install), the seed's admitted units removed from
+    the feed. Live weights are restored; nothing is journaled."""
+    from snn_data_lake.readout import posed_problem as pp
+
+    a = brain._g9_actors[P]
+    neurons = a.reader.learner.neurons
+    live = [list(n.w) for n in neurons]
+    _, episodes, labels = _episodes(seed)
+    try:
+        for n, row in zip(neurons, w0, strict=True):
+            n.w = list(row)
+        with _without_units(brain, unit_ids):
+            _, record = pp.consolidate_certificate(a, episodes, labels)
+    finally:
+        for n, row in zip(neurons, live, strict=True):
+            n.w = row
+    return {k: v for k, v in record.items() if k != "digests"}
+
+
+def necessary(record):
+    """A2 00:31Z: growth is proven necessary only by a ROBUST CAPACITY read (every one of the 14
+    perturbed reads licenses on the CAPACITY side); SEPARABLE, SENSITIVE or UNRESOLVED (budget
+    included) is not proven, and the install is cone-moved."""
+    from snn_data_lake.growth import capacity_certificate as cc
+
+    return (
+        record.get("kind") in cc.CAPACITY_ORDER
+        and record.get("sensitivity_verdict") == "licenses"
+        and record.get("sensitivity_reads_run") == len(cc.SENS_DIRECTIONS) * len(cc.SENS_MAGNITUDES)
+    )
+
+
 def _night(brain, night):
     """One night: the sleep install's one transaction (sec 9.12 item 1)."""
     return brain.consolidate_posed(P, night=night)
@@ -500,7 +555,8 @@ def run(
     """One (seed, arm) run, resumable from `path`. `hooks` (reds only) replaces the expensive reads:
     {"certificate": fn(brain, seed), "column": fn(brain, seed, cand, kind),
      "draw": fn(brain, seed, arm, ordinal, uid, support), "admit": fn(brain, ledger, cand, col),
-     "consolidate": fn(brain, night), "read": fn(brain, seed, d1), "teach_draws": False}."""
+     "consolidate": fn(brain, night), "read": fn(brain, seed, d1), "teach_draws": False,
+     "ablation": fn(brain, seed, w0, unit_ids)}."""
     from snn_data_lake.growth import growth_loop as gl
     from snn_data_lake.readout import posed_problem as pp
     from snn_data_lake.readout.interaction_learning import SpikingInteractionLearner as SIL
@@ -512,6 +568,7 @@ def run(
     admit_fn = hooks.get("admit", admit)
     night_fn = hooks.get("consolidate", _night)
     read_fn = hooks.get("read", _read_p)
+    ablation_fn = hooks.get("ablation", ablation)
     teach_draws = hooks.get("teach_draws", True)
 
     def body(make, log, spy):
@@ -662,7 +719,7 @@ def run(
             if teach_draws:
                 offers(cp, cert["kind"])
             checkpoints.append(cp)  # after a judged lift draws stop; teaching continues (9.4)
-        nights, install_night, night_stop = [], None, None
+        nights, install_night, night_stop, abl = [], None, None, None
         faults = []
         if solved_at is None:  # sec 9.12 item 1: nights only after the teach phase ends unsolved
             prev = None
@@ -670,6 +727,7 @@ def run(
                 others = {p: brain.held_output_record(p) for p in held_pids if p != P}
                 draws_before = loop["draws"]
                 night = {"night": k, "offers": []}
+                w0 = [list(n.w) for n in brain._g9_actors[P].reader.learner.neurons]
 
                 def sleep(_, k=k, night=night):
                     t0 = time.monotonic()
@@ -685,6 +743,23 @@ def run(
                 night["outcome"] = outcome = st.last_applied
                 if outcome == "installed":
                     install_night = k
+                    uids = [
+                        o["uid"]
+                        for c in [*checkpoints, *nights, night]
+                        for o in c.get("offers", ())
+                        if o["outcome"] == "admitted"
+                    ]
+                    # B HIGH 01:31Z: with no admit the ablation IS the install's own certificate
+                    # (SEPARABLE), so it is not recomputed
+                    abl = (
+                        {"kind": "SEPARABLE_IN_CONE", "why": "no admitted unit: the install's own"}
+                        if not uids
+                        else st.step(
+                            f"ablation:{k}",
+                            compute=lambda w0=w0, uids=uids: ablation_fn(brain, seed, w0, uids),
+                        )
+                    )
+                    abl = {**abl, "removed": uids}
                     moved_k = sorted(
                         p
                         for p in others
@@ -731,9 +806,10 @@ def run(
                 if stop["all_right"]
                 else "NOT SOLVED"
             )
-        # sec 9.12.1 (B MEDIUM): every CAPACITY kind reads w0, so an install with no admit (BARE
-        # always) is "cone moved by teaching": reported apart, never a counted solve
-        cone_moved = install_night is not None and loop["admitted"] == 0
+        # sec 9.12.2 (B HIGH + A 01:31Z): an install counts only when the ablation certificate
+        # (admitted units removed, same w0) reads a ROBUST CAPACITY kind; otherwise it is "cone
+        # moved by teaching" (BARE always), reported apart, never counted, never a fault
+        cone_moved = install_night is not None and not necessary(abl or {})
         provenance = (
             "INSTALLED"
             if install_night is not None
@@ -761,6 +837,7 @@ def run(
                 "night_stop": night_stop,
                 "provenance": provenance,
                 "cone_moved_by_teaching": cone_moved,
+                "ablation": abl,
                 "counted_solve": tier == "SOLVED-HELD" and not cone_moved,
                 "loop": loop,
                 "held_moved": moved,

@@ -407,3 +407,30 @@ epochs (the cap allows none).
   after the first build run, disclosed: N4 and N6 used a stub read that was right from the start, so the
   seed solved in the teach phase and never reached a night; they now read wrong until the stub install
   (`_installed_read`). No assertion changed.
+
+#### 9.12.2 Ablation rule (B HIGH + A pin, 2026-12-08 01:31Z, relayed; A and B confirmed the cite and the night driver at fa19a9fe3). Pre-data, before the seed claim. Replaces 9.12.1's "zero admits" rule and its "same rule on every arm" proposal
+
+- **counted_solve = install confirmed AND the ablation certificate reads a CAPACITY kind ROBUSTLY.** The
+  ablation certificate is one more `consolidate_certificate` (the install's own decision: base read plus
+  the 14 signed perturbations, same budget rules) on the same state with the same w0 (the reader's
+  weights before that night's install), with the seed's admitted units removed from the feed (their
+  columns zeroed after the a2 scope filter). It journals nothing; live weights are restored.
+- **Robust (A):** kind in CAPACITY_ORDER, sensitivity verdict "licenses", 14 reads run. SEPARABLE,
+  UNRESOLVED-SENSITIVE, UNRESOLVED (budget) or fewer reads = not proven necessary: the install is
+  `cone_moved_by_teaching`, reported, not counted, never a FAULT.
+- **Every arm alike.** With no admitted unit the ablation IS the install's own certificate (SEPARABLE),
+  so it is not recomputed and the install is cone-moved: every BARE install is cone-moved (no longer a
+  FAULT; 9.12 item 3 and 9.3's BARE line are replaced for installs by this rule).
+- **Readings:** MET counts and the paired sign rule run on `counted_solve`. Every arm also reports raw
+  installs and cone-moved installs. If BARE's cone-moved rate is above zero, the reading says so beside
+  the GROWTH count.
+- **A, headline row:** the per-arm count of seeds solved through a cone-moved install gets its own row
+  beside MET. If it happens on several seeds, the reading also states that "needs growth" held at the
+  first checkpoint and not in general.
+- Driver fields: `ablation` (record + `removed` unit ids), `cone_moved_by_teaching`, `counted_solve`.
+  Reds N9-N12 in `tests/test_unit_source_recut_nights.py`: a robust CAPACITY ablation gives a counted
+  solve (and the ablation got the pre-install w0 and the admitted ids); a SEPARABLE ablation gives
+  cone-moved; SENSITIVE, budget-UNRESOLVED and short reads give cone-moved; the ablation feed zeroes exactly
+  the removed columns and restores the real function. Mutant (`necessary` always true) fails N10.
+- Disclosure: the ablation reds and the build were written in the same sitting; the reds were committed
+  first.
