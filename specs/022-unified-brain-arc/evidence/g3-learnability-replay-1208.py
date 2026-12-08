@@ -7,7 +7,11 @@ and the replay is VOID. While teaching runs past the first admit, a read-only ov
 the stimulus code, the taught label, the learner's own answer, and per deposit li, d, the neuron mask bit,
 the applied delta (sum |dw|, max |dw|), the band clips added, and a weight digest after.
 
-usage: python g3-learnability-replay-1208.py SEED ARM OUT.jsonl [STOP_EPOCH]
+usage: python g3-learnability-replay-1208.py SEED ARM OUT.jsonl [STOP_EPOCH] [MODE]
+MODE (round 3, A+B 2026-12-08): replay (default, every step from stored rows); warm / cold = stored rows
+through `bind` only, then LIVE: warm keeps the counted bind (identity replay: each live step's applied
+outcome is logged beside the stored one), cold adds `teach_key: cold_v1` to P's bind (the ONE change);
+warm-bare = warm with the overlay OFF (only the read-only digest log), for the overlay-inert red.
 Run from the repo root; it needs tests/ and src/ on the path (added below).
 """
 
@@ -35,13 +39,22 @@ def wdig(learner):
     return hashlib.sha256(json.dumps(learner.weights()).encode()).hexdigest()[:16]
 
 
-def main(seed, arm, out, stop_epoch=52):
+def main(seed, arm, out, stop_epoch=52, mode="replay"):
     seed, stop_epoch = int(seed), int(stop_epoch)
+    assert mode in ("replay", "warm", "warm-bare", "cold"), mode
+    live = mode != "replay"
     tmp = pathlib.Path(tempfile.mkdtemp(prefix="learnability-"))
     rows = tmp / f"{seed}-{arm}.rows.jsonl"
     with gzip.open(ROWS / f"{seed}-{arm}.rows.jsonl.gz", "rt") as f, open(rows, "w") as g:
         shutil.copyfileobj(f, g)
-    log, state = [], {"step": None, "brain": None, "first_admit": arm == "BARE"}
+    stored = {}
+    with open(rows) as f:
+        stored = {r["step"]: r.get("applied") for r in map(json.loads, f)}
+    if live:  # keep the rows through `bind`; every later step runs live
+        lines = rows.read_text().splitlines(keepends=True)
+        k = next(i for i, ln in enumerate(lines) if json.loads(ln)["step"] == "bind")
+        rows.write_text("".join(lines[: k + 1]))
+    log, state = [], {"step": None, "brain": None, "first_admit": arm == "BARE" or live}
 
     real_step, real_interact, real_deposit = R.Stepper.step, il.SpikingInteractionLearner.interact, il.SpikingInteractionLearner._deposit
 
@@ -61,8 +74,10 @@ def main(seed, arm, out, stop_epoch=52):
         finally:
             self.digest = local
         log.append({"kind": "digest", "step": name, "local": local()})
+        if name.startswith(("night:", "ablation:")):
+            raise Stop(name)  # teach phase only
         if name.startswith("teach:"):
-            log.append({"kind": "epoch_end", "step": name, "applied": self.last_applied})
+            log.append({"kind": "epoch_end", "step": name, "applied": self.last_applied, "stored": stored.get(name)})
             if int(name.split(":")[1]) >= stop_epoch:
                 raise Stop(name)
         return r
@@ -71,6 +86,11 @@ def main(seed, arm, out, stop_epoch=52):
 
     def bind(brain, seed_):
         state["brain"] = brain
+        if mode == "cold":  # _bind_p captures this as its `real` and deletes it after the bind
+            from snn_data_lake.readout import posed_problem as pp_
+
+            orig = brain.bind_part_d_reader
+            brain.bind_part_d_reader = lambda f: orig({**f, "teach_key": pp_.TEACH_KEY_COLD})
         return real_bind(brain, seed_)
 
     def is_p(learner):
@@ -177,11 +197,14 @@ def main(seed, arm, out, stop_epoch=52):
             )
         return rec, items
 
-    R.rr._read = read
     R.Stepper.step, R._bind_p = step, bind
-    il.SpikingInteractionLearner.interact = interact
-    il.SpikingInteractionLearner._deposit = deposit
-    verdict = "REPRODUCED"
+    if mode != "warm-bare":
+        R.rr._read = read
+        il.SpikingInteractionLearner.interact = interact
+        il.SpikingInteractionLearner._deposit = deposit
+    else:
+        pp2.PosedActor._reader_label_1a = real_1a
+    verdict = "STOPPED" if live else "REPRODUCED"
     try:
         R.run(seed, arm, rows)
         verdict = "RAN_TO_END"
@@ -196,7 +219,7 @@ def main(seed, arm, out, stop_epoch=52):
         R.rr._read = real_read
         il.SpikingInteractionLearner._deposit = real_deposit
     with open(out, "w") as f:
-        f.write(json.dumps({"kind": "header", "seed": seed, "arm": arm, "verdict": verdict, "stop": stop_epoch, "platform_now": real_platform(), "platform_rows": recorded_platform}) + "\n")
+        f.write(json.dumps({"kind": "header", "seed": seed, "arm": arm, "verdict": verdict, "stop": stop_epoch, "mode": mode, "platform_now": real_platform(), "platform_rows": recorded_platform}) + "\n")
         for r in log:
             f.write(json.dumps(r, default=str) + "\n")
     print(seed, arm, verdict, len(log))
