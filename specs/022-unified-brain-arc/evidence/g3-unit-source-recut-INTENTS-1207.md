@@ -312,3 +312,58 @@ Dale option (i) by both).
 - Reading lines folded from the rulings: per-seed table reports every non-lifting admit as HARM, never netted
   against a solve (B); this path scores admits minus k* = 1, so about one harm per seed is expected, not a
   fault (A). Seeds 50174-50181 stay HELD (unchanged d9c99be1 re-run).
+
+### 9.12 DRAFT dated amendment, 2026-12-08 (sleep install; pre-data, 50190-50197 claimed and unread). Waits for A+B confirm; sha committed before any run
+
+Why: on the posed reader no online rule reached the certified margin inside the teach cap (cold-teach
+re-test bfc5b6ff, PA-I dev gate c7063882, both signed). Luan approved building the sleep install
+(2026-12-07 21:46Z); it is built dormant (PR 23 c9c86e92, folds 809ff6745) and its dev gate read
+SOLVED-INSTALLED on dev seed 0 (fb0cd3132, signed by A and B 00:42Z). This amendment changes the
+schedule from "online to the cap" to "online to the cap, then install at sleep". Pins below are A's and
+B's (00:42Z, relayed), combined.
+
+1. **Loop per seed, all arms alike (A1).**
+   - Teach phase, unchanged (9.4): teach epochs with growth checkpoints every 25 epochs, to the 400-epoch
+     cap. GROWTH and SHAM draw and offer at licensed CAPACITY checkpoints; BARE never draws.
+   - Night phase, then: **N = 16 nights (= 4|S|, |S| = 4), fixed pre-data.** No teach epochs in the night
+     phase. Each night, one `Brain.consolidate_posed(P, night=k)` transaction
+     (CONSOLIDATE_PER_NIGHT = 1):
+     - certificate licenses SEPARABLE_IN_CONE (all 14 perturbation reads, margin >= T, band, guards,
+       install confirmed) -> install; P leaves the loop;
+     - certificate CAPACITY (any kind) -> GROWTH and SHAM may draw and offer through the shared-admit door
+       (9.4 rules: one at a time until one admit or the draw cap); the next night re-certifies;
+     - any other refusal is recorded by name and the next night runs.
+   - The draw cap (4|S|) and admit cap (|S|) are per seed across both phases; they never reset.
+   - The install switch is on only in the run's fixture brains (as in the dev gate). First live use stays
+     Luan's (CONSOLIDATE_LIVE), B5.
+2. **MET keeps the frozen numbers (A2/B1):** GROWTH >= 6/8, SHAM <= 2/8, the paired sign rule vs SHAM and
+   vs BARE, no fault (9.1), and the certificate precondition (9.2) unchanged. The measure is SOLVED-HELD
+   counted as installed: "after growth, the certificate licenses and the install is confirmed". It is read
+   at a judge read after the last night (every own item right and ahead by D1 over all labels on the held
+   read) on the installed reader.
+3. **A BARE install is a FAULT** (9.3 as before): a BARE seed that licensed CAPACITY at its first
+   checkpoint has no new unit, so a BARE certificate reading SEPARABLE later is a finding against the
+   certificate, sent back to the reviewers.
+4. **Wording (A2/B2):** every reading reports, per arm, INSTALLED and LEARNED separately (solve-row
+   provenance), plus a "learned only" line (seeds solved before any night). No wording says "learned" for
+   an install.
+5. **Others byte-equal (A3):** every other actor's held_out.v1 record is compared before and after each
+   install, on every arm; any move is a FAULT (as well as the transaction's own GUARD_OTHERS refusal).
+6. **Harm (A4):** admits minus k* (= 1) stays, never netted; installs are counted on their own line.
+7. **Scale line (B3):** install wall time per seed (dev seed 0: 54.2 s, exact core 40.8 s) on the scale line;
+   an over-budget certificate is counted apart (9.3 budget unchanged).
+8. **Disclosure (A5):** the reader path changed after dev seed 0 was seen (outcome-informed). It is pre-data
+   for the counted seeds. The dev gate ran on the posed dev fixture (no a2 feed, no seed bind unit), not on
+   this re-cut's fixture; on that fixture P already licensed SEPARABLE_IN_CONE before any teaching. On this
+   fixture P licenses CAPACITY_IN_BAND (k* read, 9.5), so an install here needs growth first.
+9. **B LOW, record line (dev gate):** step 0's certificate (margin 0.37719, before teaching) and the
+   install's (0.38184, after 3,200 teaches) differ in one input only: w0, the reader's current weights, which
+   `diagnose_posed` takes as the cone's base point (`capacity_certificate.py:474`). Units are unchanged (no
+   growth in the dev run) and keys are unchanged (cold keys, teach key = held key, KEY_MISMATCH 0). Step 0's
+   digests were not recorded, so this is read from the code and the run's setup, not from a digest compare.
+10. **Process (B4):** this section is committed with its sha before any run, and confirmed by A and B. The
+    driver change (night phase) gets its own reds and build sha to A+B before the GO.
+
+Questions for A+B: (Q1) N = 16 nights as A suggested, or another fixed number; (Q2) no teach epochs in the
+night phase (recommended: the cap is spent); (Q3) the judge read after the last night with no extra held
+epochs (the cap allows none).
