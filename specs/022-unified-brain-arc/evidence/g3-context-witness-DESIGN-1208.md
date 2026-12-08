@@ -1,6 +1,7 @@
-# G3 context-keyed witness target (unit-source row): DESIGN r0, 2026-12-08
+# G3 context-keyed witness target (unit-source row): DESIGN r1 (FROZEN pending R5's empirical half), 2026-12-08
 
-Status: DRAFT for A and B (debate outcome 17:48Z: this row first; the reader multi-constraint row waits until
+Status: r1 folds A (e3235ff8) and B (on 9ddfea236), both CONFIRM WITH CHANGES 17:50Z; D1 settled = TEXT-level
+first, episode-level `trace_train` only as fallback if a red or the dev gate fails. (Debate outcome 17:48Z: this row first; the reader multi-constraint row waits until
 this row leaves a gap, B's order). Report-only until signed. Nothing built; when built, ships dormant
 (`source_form` unchanged unless the new marker is bound).
 
@@ -11,19 +12,26 @@ this row leaves a gap, B's order). Report-only until signed. Nothing built; when
   separates the pair (B), not a different first-order rule.
 - No admitted GROWTH unit separates a conflicting pair (0 of 32, 8 seeds): today's witness target is per TEXT
   (`tests/unit_source_recut.py::draw`: `target = +1 on the witness item's probe text, -1 on every other own text`),
-  so the unit fires on the probe text, which both members of the pair share. Every SHAM run whose units separate
-  the pairs is where all 4 teach-phase learners are (4 of 7); none of the 9 runs without separation learned.
+  so the unit fires on the probe text, which both members of the pair share. Of the SHAM runs whose units
+  separate the pairs, 4 of 7 learned in the teach phase; none of the 9 runs without separation did.
 
 ## 2. The one change
 The witness target is keyed on the witness item's CONFLICTING PAIR, not on its probe text:
-- witness item x (picked as today by `gl.witness_item(support, key, ordinal)`), its partner x' = the held item
-  with the same probe text and a different label (ties: lowest index; none: fall back to today's target, counted);
+- witness item x (picked as today by `gl.witness_item(support, key, ordinal)`), its partner x' = an item of P's
+  OWN support with the same probe text and a different label (A: solved actors' held items are never targets;
+  ties: lowest index; none: fall back to today's target, counted);
 - over P's own texts t: target(t) = +1 if t is in x's context and not in x''s; -1 if t is in x''s context and
   not in x's; -1 on the shared probe text; -1 on every other own text (as today).
 Everything else unchanged: `gl.trace_train` (one source), the seeded w0, eta, epochs, clamp, negatives, sign, the
 licence, the admission door, install, the reader, held silence, the exact door check.
 
-Open (D1 for A and B): this is the TEXT-level form (the unit still reads one text at a time). The episode-level
+**Why a context text can reach the key (B HIGH).** `PosedActor._turn_features` drives every turn of the episode in
+order through the same pool, feeding each turn's grown-unit PSP (`segment_psp`) into it; `posed_keys` resets the
+pool once per EPISODE, not per turn, and `g5_readout_cells.pool_features` says "the caller owns episode-boundary
+resets". So a unit crossing on an earlier (context) turn changes the pool state the probe turn is read from.
+R5 checks this empirically before any build; if it fails, D1 flips to the episode-level form.
+
+D1 (settled): this is the TEXT-level form (the unit still reads one text at a time). The episode-level
 form (a target on the whole cold episode key, the unit integrating across turns) is a bigger change to
 `trace_train`; r0 proposes the text form first because the pair check shows text-level firing differences are
 what separates pairs in SHAM.
@@ -34,15 +42,24 @@ what separates pairs in SHAM.
 - Endpoint: SOLVED-LEARNED inside the teach cap, installs off or counted apart; `counted_solve` as a guard.
 - Arms: CONTEXT (this target) vs TEXT (today's target, same everything else) = the control that is not the method.
   SHAM report-only.
-- Pre-data acceptance (B's scope): a minimum pair separation (unit share of |dphi|) set from the feature-level
-  measure now running on 8 GROWTH and 8 SHAM counted runs, before any seed is drawn.
-- Sized by simulation before any seed claim; power < 0.8 closes UNSIZED.
+- Installs settled pre-data (A): the teach phase runs with no nights; nights only after the cap.
+- Reported per run: lead change on items outside the pair; admits minus k* (A); door refusals with reason and draws
+  per admit, per arm (B: context texts are more often shared with solved actors); how often the chosen partner is
+  the actually stuck pair (the pair holding the lowest cold lead) (B).
+- Dev gate on cold 50193 at the same pin as the cold replays; it reports the unit's share of the pair's |dphi|
+  beside the binary "fires differently" (A, B).
+- Pre-data acceptance (B's scope): a minimum pair separation, a NUMBER plus the rule that derives it from the
+  feature-level measure (8 GROWTH and 8 SHAM counted runs, running), fixed before any seed is drawn.
+- Sized by simulation before any seed claim; power < 0.8 closes UNSIZED. Anchors disclosed (A): CONTEXT 4/7 (the
+  SHAM proxy), TEXT 0/8 read cold; the TEXT anchor is updated if the 50191/50193/50196 cold runs show TEXT learning.
 - Scale cost: targets grow with conflicting pairs, at most one per witness item; per problem <= n_items / 2
   pairs (4 here). Named, not hidden.
 - Reds: R1 a fixture with no conflicting pair: byte-identical to TEXT. R2 a pair whose contexts are identical
   (no separating text): the fallback fires and is counted, never a silent TEXT draw. R3 the new unit fires on a
   solved actor's held text: the existing door refuses it. R4 CONTEXT with the marker absent is today's draw byte
-  for byte.
+  for byte. R5 (B): a unit firing only on a text in x's context changes x's cold key and leaves x''s key
+  byte-equal. R6 (A): a partner whose context is a strict superset of x's gives no +1 text; the fallback fires
+  and is counted.
 
 ## 4. Order
 Feature-level measure (running) -> fold A and B on r0 -> freeze -> build dormant -> dev gate on cold 50193 ->
