@@ -6446,10 +6446,11 @@ class Brain:
             held = (learner.n_units if learner else 0) or carried in self._prototypes_carried
             if held and not flowing:
                 miss.append({"kind": kind, "asset": kind, "why": "home", "path": None})
+        shas = " ".join(f"{e}={(s or 'absent')[:12]}" for e, s in rec["assets"].items())
         self._perception_frozen = {m["kind"] for m in miss if m["why"] in ("home", "failed")}
         self._perception_refused = {}
-        shas = " ".join(f"{e}={(s or 'absent')[:12]}" for e, s in rec["assets"].items())
-        line = f"tier={rec['tier']} real={rec['real']} audio={rec['audio']} {shas}"
+        frozen = sorted(self._perception_frozen)
+        line = f"tier={rec['tier']} real={rec['real']} audio={rec['audio']} frozen={frozen} {shas}"
         if self._persist:
             print(f"perception boot: {line}", file=sys.stderr)
         if miss:
@@ -6458,9 +6459,8 @@ class Brain:
                 + (f" {m['error']}" if "error" in m else "")
                 for m in miss
             )
-            frozen = sorted(self._perception_frozen) or "none"
             print(
-                f"PERCEPTION DEGRADED: expected and missing: {why}; frozen: {frozen} -- {line}",
+                f"PERCEPTION DEGRADED: expected and missing: {why} -- {line}",
                 file=sys.stderr,
             )
         return rec
@@ -6818,6 +6818,12 @@ class Brain:
         if self._closed:
             return
         self._closed = True
+        if getattr(self, "_perception_refused", None):  # item 17: the frozen counter, A+B Q4
+            import sys
+
+            print(
+                f"PERCEPTION FROZEN at close: refused {self._perception_refused}", file=sys.stderr
+            )
         try:
             self._close_rest()
         finally:
