@@ -47,6 +47,7 @@ import unit_source_step0 as s0
 P = "i.S1C0"
 SEEDS = tuple(range(50190, 50198))  # proposed in intents sec 6; claimed only after the resume reds
 ARMS = ("GROWTH", "SHAM", "BARE")
+BIRTH_ARMS = ("FILTERED", "POOL")  # dormant (filtered births r1): not in ARMS, explicit runs only
 ARM = "RSTDP_D"
 CHECKPOINT, E_CAP, E_HELD = 25, 400, 40
 N_NIGHTS = 16  # sec 9.12 item 1 (= 4|S|, |S| = 4), fixed pre-data (A+B 00:45Z Q1)
@@ -277,7 +278,7 @@ def _negatives(seed):
     return [tuple(ip.ranks(t)) for t in s0.negative_texts("forced", seed, exclude=(P,))]
 
 
-def draw(brain, seed, arm, ordinal, uid, support):
+def draw(brain, seed, arm, ordinal, uid, support, birth=None):
     """One candidate under the arm, gated_v1 (A+B 13:28Z): items = P's distinct OWN texts (probe and
     context turns). GROWTH = per-TEXT witness target (+1 on the text of the support item picked by
     the crc32 order, -1 on every other own text); SHAM = the random-feedback target, y = the mean
@@ -311,6 +312,8 @@ def draw(brain, seed, arm, ordinal, uid, support):
         p = [sum(probs[x][c] for x in held) / len(held) for c in range(n_lab)]
         items.append((tuple(ip.ranks(text)), y, p))
     key = gl.candidate_stream_key(seed, P, ordinal)
+    if birth is not None:  # filtered births r1 (FILTERED / POOL): birth j's own stream
+        key = gl.birth_key(key, birth)
     spec = gl.source_arm_spec(
         "TARGETED" if arm in ("GROWTH", "CONTEXT") else "SHAM",
         n_support=len(support),
@@ -362,6 +365,57 @@ def draw(brain, seed, arm, ordinal, uid, support):
         "clamp": spec["clamp"],
         "sign": spec["sign"],
         **({} if ctx is None else {"context": ctx}),
+        **({} if birth is None else {"birth": birth}),
+    }
+
+
+def _stage_births(brain, seed, arm, ordinal, uid, support, kind, draw_fn, col_fn):
+    """Filtered births r1: the stuck pair (lowest cold lead at this checkpoint, read before the
+    draw), the no-candidate |dphi| per conflicting pair, then per birth j its candidate, column,
+    staged |dphi|, the two clauses and held silence (report-only). The live actor is unchanged."""
+    from snn_data_lake.growth import growth_loop as gl
+    from snn_data_lake.readout import posed_problem as pp
+
+    a = brain._g9_actors[P]
+    eps, episodes, labels = _episodes(seed)
+    pairs = gl.conflicting_pairs([[t.text for t in ep] for ep in eps], labels)
+    leads = [i["lead"] for i in rr._read(brain, P, seed)[1]]
+    stuck = gl.stuck_pair(pairs, leads)
+    base = gl.staged_pair_dphi(a, episodes, pairs)
+    births = []
+    for j in range(gl.SURVIVE_K):
+        cand = draw_fn(brain, seed, arm, ordinal, uid, support, birth=j)
+        col = col_fn(brain, seed, cand, kind)
+        unit = _unit(cand, len(a.reader.learner.responses))
+        t0 = time.monotonic()
+        staged = gl.staged_pair_dphi(a, episodes, pairs, unit, col["column"])
+        secs = time.monotonic() - t0
+        c1, c2, trivial = gl.pair_clauses(pairs, base, staged, stuck)
+        attach = [
+            {"source": lab, "target": uid, "sign": 1, "weight": 0.2, "delay": 0}
+            for lab in a.reader.labels
+        ]
+        refused, _, _ = pp.held_silence(brain._g9_actors, P, (unit,), attach)
+        births.append(
+            {
+                "j": j,
+                "cand": cand,
+                **col,
+                "dphi": {f"{i},{k}": v for (i, k), v in staged.items()},
+                "stuck_dphi": None if stuck is None else staged[stuck],
+                "clause1": c1,
+                "clause2": c2,
+                "held_silence_refused": sorted(refused),
+                "measure_seconds": secs,
+            }
+        )
+    return {
+        "key": gl.candidate_stream_key(seed, P, ordinal),
+        "stuck": stuck,
+        "trivial": trivial,
+        "leads": leads,
+        "base": {f"{i},{k}": v for (i, k), v in base.items()},
+        "births": births,
     }
 
 
@@ -657,6 +711,11 @@ def run(
                 return
             admits_cap, draws_cap = gl.source_caps(len(support))
             while loop["admitted"] < admits_cap and loop["draws"] < draws_cap:
+                if arm in BIRTH_ARMS:  # dormant (filtered births r1): one draw = k staged births
+                    _births(cp, kind)
+                    if loop.get("stopped") or not cp["offers"][-1]["admitted"]:
+                        break  # all refused: grow nothing, no redraw; the next checkpoint proceeds
+                    continue
                 loop["draws"] += 1
                 loop["ordinal"] += 1
                 ordinal = loop["ordinal"]
@@ -699,6 +758,89 @@ def run(
                     )
                     loop["stopped"] = "judged lift"
                 break
+
+        def _births(cp, kind):
+            """Filtered births r1: k = SURVIVE_K births on their own streams, each staged ALONE
+            for the pair measure (clauses 1 + 2) and held silence (report-only); FILTERED offers
+            the passing ones in j order until the door admits one, POOL offers random picks from
+            all k (no filter)."""
+            loop["draws"] += 1
+            loop["ordinal"] += 1
+            ordinal = loop["ordinal"]
+            uid = max(ledger.next_unit_id(), max(u.unit_id for u in brain._g9_population.units) + 1)
+
+            def compute(ordinal=ordinal, uid=uid, sup=support, kind=kind):
+                return _stage_births(brain, seed, arm, ordinal, uid, sup, kind, draw_fn, col_fn)
+
+            def offer(res):
+                ok = [b["j"] for b in res["births"] if b["clause1"] and b["clause2"]]
+                order = []
+                if arm == "FILTERED":
+                    order = ok
+                else:
+                    left = [b["j"] for b in res["births"]]
+                    while left:
+                        j = gl.survive_pick(
+                            [(x, None, 0.0) for x in left],
+                            "POOL-RANDOM",
+                            f"{res['key']}:{len(order)}",
+                        )
+                        order.append(j)
+                        left.remove(j)
+                tried = []
+                for j in order:
+                    b = res["births"][j]
+                    outcome = admit_fn(brain, ledger, b["cand"], b["column"])
+                    tried.append({"j": j, "outcome": outcome})
+                    if outcome == "admitted":
+                        loop["admitted"] += 1
+                        return {"admitted": j, "tried": tried}
+                return {"admitted": None, "tried": tried}
+
+            res = st.step(f"draw:{ordinal}", compute=compute, apply=offer)
+            got = st.last_applied
+            births_log = [
+                {
+                    k: b[k]
+                    for k in ("j", "clause1", "clause2", "held_silence_refused", "measure_seconds")
+                }
+                | {"fires_on": b["cand"]["fires_on"], "stuck_dphi": b["stuck_dphi"]}
+                for b in res["births"]
+            ]
+            cp["offers"].append(
+                {
+                    "ordinal": ordinal,
+                    "uid": uid,
+                    "stuck": res["stuck"],
+                    "trivial": res["trivial"],
+                    "births": births_log,
+                    "tried": got["tried"],
+                    "admitted": got["admitted"],
+                    "best_rejected": None
+                    if got["admitted"] is not None
+                    else gl.best_rejected(
+                        [
+                            (
+                                b["j"],
+                                "CLAUSE" if not (b["clause1"] and b["clause2"]) else "DOOR",
+                                b["stuck_dphi"],
+                            )
+                            for b in res["births"]
+                        ]
+                    ),
+                }
+            )
+            if got["admitted"] is None:
+                return
+            cand = res["births"][got["admitted"]]["cand"]
+            recert = st.step(f"recert:{ordinal}", compute=lambda: cert_fn(brain, seed))
+            judged = gl.judged_lift(recert)
+            cp["offers"][-1]["judged"] = judged
+            if judged["lift"]:
+                cp["offers"][-1]["jitter"] = _jitter(
+                    st, brain, seed, cand, support, cert_fn, ordinal
+                )
+                loop["stopped"] = "judged lift"
 
         checkpoints, solved_at = [], None
         n_out = len(brain._g9_actors[P].reader.learner.responses)

@@ -779,6 +779,112 @@ def source_arm_spec(arm, *, n_support, negatives, seed):
     }
 
 
+# ---- filtered births (DESIGN g3-filtered-births-DESIGN-1208.md r1, A+B 19:13Z), dormant ----------------
+# Only the counted-run driver's FILTERED / POOL arms call these (not in its ARMS). birth_key, survive_pick and
+# best_rejected are restored from b7b9f19dc (reverted in 123d58e74) by citation; survival_licence stays out.
+SURVIVE_K = (
+    4  # k births per draw: CHOSEN (the most draws any cold SHAM run used, 50191: 4), not derived
+)
+PAIR_FLOOR = (
+    0.35  # clause 1 floor: CHOSEN at the smallest cold SHAM learner (50193: 0.3508), not derived
+)
+
+
+def birth_key(key, j):
+    """Birth j's own draw stream: the checkpoint's candidate key plus ':b<j>' (design r3 sec 3)."""
+    return f"{key}:b{int(j)}"
+
+
+def survive_pick(staged, arm, key):
+    """staged = [(j, refusal_or_None, margin)]. POOL-RANDOM keeps a licensed birth drawn on its own stream.
+    None: grow nothing. (b7b9f19dc's SURVIVE branch, the night-licence survivor, is not restored: unused.)"""
+    ok = sorted((j, m) for j, code, m in staged if code is None)
+    if not ok:
+        return None
+    if arm == "POOL-RANDOM":
+        return random.Random(f"pool-random:{key}").choice(ok)[0]
+    raise ValueError(f"survive_pick: unknown arm {arm!r}")
+
+
+def best_rejected(staged):
+    """The best rejected birth for the empty-checkpoint log (r3: no re-draw), or None."""
+    bad = [(j, code, m) for j, code, m in staged if code is not None]
+    if not bad:
+        return None
+    j, code, m = min(bad, key=lambda t: (-(t[2] if t[2] is not None else float("-inf")), t[0]))
+    return {"j": j, "margin": m, "refusal": code}
+
+
+def conflicting_pairs(texts, labels):
+    """P's conflicting pairs (i < j): the same probe text (last turn), different labels."""
+    n = len(texts)
+    return [
+        (i, j)
+        for i in range(n)
+        for j in range(i + 1, n)
+        if texts[i][-1] == texts[j][-1] and labels[i] != labels[j]
+    ]
+
+
+def stuck_pair(pairs, leads):
+    """The conflicting pair holding the lowest-lead item that has a partner (ties: lowest item, then the
+    lowest pair); None when no item has one (filtered births r1, A 4 + B 19:12Z)."""
+    for x in sorted(range(len(leads)), key=lambda x: (leads[x], x)):
+        mine = [p for p in pairs if x in p]
+        if mine:
+            return mine[0]
+    return None
+
+
+def pair_clauses(pairs, base, staged, stuck, floor=PAIR_FLOOR):
+    """Clause 1: the stuck pair reaches `floor` with the candidate (trivial when no stuck pair or no pair is
+    below `floor` without it). Clause 2: no other pair falls below its no-candidate |dphi|, exact compare.
+    `base` / `staged` map pair -> |dphi|. Returns (clause1, clause2, trivial)."""
+    trivial = stuck is None or all(base[p] >= floor for p in pairs)
+    c1 = trivial or staged[stuck] >= floor
+    c2 = all(staged[p] >= base[p] for p in pairs if p != stuck)
+    return c1, c2, trivial
+
+
+def _cold_port(actor):
+    """The staged unit has no return rows before admission; the key build reads the cold (neutered) context,
+    which is {unit_id: []} for every unit, as the held port gives."""
+
+    class _Cold:
+        clock = actor.port.clock if actor.port is not None else 0.0
+
+        @staticmethod
+        def context(units, start, *, neutered=False, delivered=()):
+            assert neutered and not delivered
+            return {u.unit_id: [] for u in units}
+
+    return _Cold()
+
+
+def staged_pair_dphi(actor, episodes, pairs, unit=None, col=None):
+    """Feature-level |dphi| per pair on the reader's own features (PSP(t_post - rank)), with `unit` and its
+    feed column `col` staged on (None: the population as it stands). The actor is restored exactly
+    (snapshot / rollback), so the live digest is unchanged (r1 R5)."""
+    import math
+
+    learner = actor.reader.learner
+    snap = actor.snapshot()
+    pop, port = actor.population, actor.port
+    units0, feed0 = pop.units, pop.feed
+    try:
+        actor.port = _cold_port(actor)
+        if unit is not None:
+            pop.units = tuple(pop.units) + (unit,)
+            pop.feed = [row + [c] for row, c in zip(pop.feed, col, strict=True)]
+        keys = actor.posed_keys(episodes, held_check=False)["keys"]
+    finally:
+        actor.port = port
+        pop.units, pop.feed = units0, feed0
+        actor.rollback(snap)
+    phi = [[learner._psp(learner.t_post - t) for t in k] for k in keys]
+    return {(i, j): math.dist(phi[i], phi[j]) for i, j in pairs}
+
+
 # ---- unit-source part 2: THE src column producer (DESIGN g3-unit-output-path r1 sec 4 + 11) ------
 COLUMN_RULE, COLUMN_L, COLUMN_F0 = "witness_lines_v1", 8, 0.5
 COLUMN_LABEL = "column by witness sensitivity (heuristic); L=8, f0=0.5 chosen, not derived"
@@ -894,20 +1000,11 @@ def witness_column(
         keys = actor.posed_keys(episodes, held_check=False)["keys"]
         return cc.cone_system(learner, keys, ys, signs)
 
-    class _Cold:  # the staged unit has no return rows before admission; the key build reads the
-        # cold (neutered) context, which is {unit_id: []} for every unit, as the held port gives
-        clock = actor.port.clock if actor.port is not None else 0.0
-
-        @staticmethod
-        def context(units, start, *, neutered=False, delivered=()):
-            assert neutered and not delivered
-            return {u.unit_id: [] for u in units}
-
     snap = actor.snapshot()
     pop, port = actor.population, actor.port
     units0, feed0 = pop.units, pop.feed  # a shared actor's snapshot holds no units/feed: kept here
     try:
-        actor.port = _Cold()
+        actor.port = _cold_port(actor)
         pop.units = tuple(pop.units) + (unit,)
         pop.feed = [row + [0.0] for row in pop.feed]
         rows0, deltas0, inputs = system()
