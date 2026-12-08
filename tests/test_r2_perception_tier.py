@@ -143,11 +143,30 @@ def test_the_base_head_records_its_tier_without_model_asset(tmp_path):
     assert per["tier"] and per["asset_rule"] == "env-or-cwd", per
 
 
-def test_heads_may_resolve_assets_differently_but_never_run_another_tier():
-    """Proof-run finding: the base build hashes other asset paths (env-or-cwd), so across heads only
-    the tier and real/audio flags must agree; within a head the full record must."""
-    base_std = dict(STD, assets={"SNN_EPROP_CKPT": None, "SNN_SHD_PACK": None})
-    ok = rh.seed_comparisons({"res_K1": {"perception": STD}}, {"res_K1": {"perception": base_std}})
+def test_same_files_at_other_paths_match_across_heads_used_assets_must_agree():
+    """D's fold (23:52Z): content shas are path-independent, so the same used files resolved by
+    another rule compare equal; with real frames flowing, one vision sha changed (or absent on one
+    head) refuses; an asset the tier does not use may differ and is reported."""
+    vis = {"SNN_EPROP_CKPT": "aa" * 32, "SNN_PERCEPTION_PACK": "bb" * 32, "SNN_SHD_PACK": "cc" * 32}
+    r2 = dict(EPROP, asset_rule="model_asset", assets=vis)
+    same = dict(r2, asset_rule="env-or-cwd", assets=dict(vis, SNN_SHD_PACK=None))
+    ok = rh.seed_comparisons({"res_K1": {"perception": r2}}, {"res_K1": {"perception": same}})
     assert "perception_refused" not in ok, ok.get("perception_refused")
-    bad = rh.seed_comparisons({"res_K1": {"perception": STD}}, {"res_K1": {"perception": EPROP}})
-    assert "perception_refused" in bad
+    assert ok["perception_unused_assets_differ"] == ["SNN_SHD_PACK"]
+    for other in ("dd" * 32, None):
+        base = dict(same, assets=dict(vis, SNN_PERCEPTION_PACK=other))
+        bad = rh.seed_comparisons({"res_K1": {"perception": r2}}, {"res_K1": {"perception": base}})
+        assert "perception_refused" in bad, other
+
+
+def test_an_unreadable_sha_cache_is_treated_as_empty(tmp_path, monkeypatch):
+    class B:
+        _perception_tier, _perceiving_real, _perceiving_audio = "stdlib", False, False
+
+    cache = tmp_path / "shas.json"
+    cache.write_text("{not json", encoding="utf-8")
+    monkeypatch.setenv("R2_ASSET_SHA_CACHE", str(cache))
+    assert rh._perception(B())["tier"] == "stdlib"
+    import json
+
+    assert isinstance(json.loads(cache.read_text(encoding="utf-8")), dict)

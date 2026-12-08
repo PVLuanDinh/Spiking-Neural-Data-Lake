@@ -1361,7 +1361,22 @@ _PERCEPTION_ASSETS = (
     ("SNN_SHD_PACK", "models/shd_pack.npz"),
 )
 _PERCEPTION = None  # this process's brain's perception record, written onto every row
-_TIER_KEYS = ("tier", "real", "audio")  # what must agree across the R2 and base heads
+_TIER_KEYS = ("tier", "real", "audio")  # must agree across heads, with the USED assets' shas
+_VISION_ASSETS = ("SNN_EPROP_CKPT", "SNN_PERCEPTION_PACK")
+_AUDIO_ASSETS = ("SNN_EPROP_AUDIO_CKPT", "SNN_SHD_PACK")
+
+
+def _used_assets(per):
+    """The assets this boot's tier actually uses (D 2026-12-07 23:52Z): the vision checkpoint on
+    the e-prop tier, the vision pack when real frames flow, both audio assets when audio flows."""
+    used = set()
+    if per.get("tier") == "eprop-snn":
+        used.add("SNN_EPROP_CKPT")
+    if per.get("real"):
+        used.update(_VISION_ASSETS)
+    if per.get("audio"):
+        used.update(_AUDIO_ASSETS)
+    return used
 
 
 def _perception(brain):
@@ -1383,7 +1398,10 @@ def _perception(brain):
     cache_path = os.environ.get("R2_ASSET_SHA_CACHE")  # one job's processes hash each file once (D)
     cache = {}
     if cache_path and os.path.isfile(cache_path):
-        cache = json.loads(Path(cache_path).read_text(encoding="utf-8"))
+        try:  # C low: an unreadable cache is an empty one, never a failed row
+            cache = dict(json.loads(Path(cache_path).read_text(encoding="utf-8")))
+        except (OSError, ValueError, TypeError):
+            cache = {}
 
     def sha(path):
         if not path or not os.path.isfile(path):
@@ -1405,8 +1423,10 @@ def _perception(brain):
         "assets": {env: sha(_model_asset(env, rel)) for env, rel in _PERCEPTION_ASSETS},
         "asset_rule": rule,
     }
-    if cache_path:
-        Path(cache_path).write_text(json.dumps(cache, sort_keys=True), encoding="utf-8")
+    if cache_path:  # temp + rename, so a reader never sees a half-written cache
+        tmp = f"{cache_path}.{os.getpid()}.tmp"
+        Path(tmp).write_text(json.dumps(cache, sort_keys=True), encoding="utf-8")
+        os.replace(tmp, cache_path)
     return per
 
 
@@ -2698,20 +2718,42 @@ def seed_comparisons(arms, base=None):
             "I_K1_equal": whole and eq(base.get("res_K1"), base.get("twin_K1"), _BASE_SKIP),
             "I_K2_differs": whole and not eq(base.get("res_K2"), base.get("twin_K2"), _BASE_SKIP),
         }
-    # C4: never compare rows of unequal or unnamed perception. Arms are compared only within their
-    # head (an I arm only with its own twin), so the full record must agree WITHIN each head; across
-    # heads only the tier and the real-frame/audio flags must agree, because the base build resolves
-    # its assets by another rule (env-or-cwd) and so hashes other paths (proof run, 2026-12-07).
+    # C4: never compare rows of unequal or unnamed perception. The full record must agree WITHIN
+    # each head. Across heads (D's fold of A/B/C, 2026-12-07 23:52Z): tier and real/audio flags
+    # equal, and for every asset the tier USES the content sha (path-independent) equal and present
+    # on both; assets the tier does not use may differ and are reported. The base head's `assets`
+    # are what that boot found from its own working directory (env-or-cwd rule).
     rows = list(arms.items())
     base_rows = [(f"base:{r}", a) for r, a in (base or {}).items()]
     why = perception_mismatch(rows) or perception_mismatch(base_rows)
     if why is None and base_rows:
+        live = [a["perception"] for _, a in rows + base_rows if "error" not in a]
+        used = set().union(*(_used_assets(p) for p in live))
         heads = [
-            (n, {"perception": {k: (a.get("perception") or {}).get(k) for k in _TIER_KEYS}})
+            (
+                n,
+                {
+                    "perception": {
+                        **{k: a["perception"].get(k) for k in _TIER_KEYS},
+                        "used": {k: a["perception"]["assets"].get(k) for k in sorted(used)},
+                    }
+                },
+            )
             for n, a in rows + base_rows
-            if isinstance(a, dict) and "error" not in a
+            if "error" not in a
         ]
         why = perception_mismatch(heads)
+        if why is None and any(
+            None in h[1]["perception"]["used"].values() for h in heads
+        ):  # the tier uses an asset that a head did not find
+            why = f"a used perception asset is absent on a head: {sorted(used)}"
+        unused = sorted(
+            k
+            for k in {k for p in live for k in p.get("assets", {})} - used
+            if len({json.dumps(p.get("assets", {}).get(k)) for p in live}) > 1
+        )
+        if unused:
+            c["perception_unused_assets_differ"] = unused
     rows += base_rows
     if why is not None:
         incomplete.append(f"perception: {why}")

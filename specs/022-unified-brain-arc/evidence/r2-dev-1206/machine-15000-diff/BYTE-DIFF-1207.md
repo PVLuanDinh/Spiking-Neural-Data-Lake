@@ -66,3 +66,15 @@ kept as written; where it differs, this section wins.
 - (D cost) each job hashes each asset file once: the shas are cached per (path, size, mtime) in the job's scratch
   directory (R2_ASSET_SHA_CACHE) and reused by every process of that job.
 
+### Cross-head rule, final (A objection; B, C, D confirmed 0da67c6a; D's fold built at 7b8f5def), 2026-12-08 ~00:10Z
+- Within a head the full perception record must agree. Across heads: tier and real/audio flags equal, and for every
+  asset the tier USES (the vision checkpoint on the e-prop tier, the vision pack when real frames flow, both audio
+  assets when audio flows) the content sha (path-independent) must be equal and present on both heads; a used asset
+  absent on one head refuses. Assets the tier does not use may differ and are reported
+  (`perception_unused_assets_differ`). Reds: same files at different paths compare equal; real=true with one vision
+  sha changed, or absent on one head, refuses.
+- The base head's `assets` field is what that boot found from its own working directory (env-or-cwd rule), not what
+  this checkout holds (C, disclosed). An unreadable sha cache is treated as empty; the cache is written temp + rename.
+- No change to what either head boots on (an interim build that handed the base head this checkout's asset paths was
+  dropped before push in favour of D's rule, which leaves the base arms untouched).
+
