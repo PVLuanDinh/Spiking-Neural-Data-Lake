@@ -442,3 +442,29 @@ epochs (the cap allows none).
   resumes under 9.8). 24 jobs, three at a time, out dir /tmp/usr_counted (rows + one json per job).
   Every result carries the guard label "fixture plants by live identity". One read after all 24 jobs and
   the resume check; every re-run is listed.
+
+### 9.14 Launch of 01:52Z VOID; rerun whole on 89d6019ee (A+B ruling relayed 02:02Z)
+
+- **VOID launch:** pin a9c518670 (dd7d28d4a + `--judged`), started 01:52Z, stopped 02:03Z by me. Cause:
+  `growth_loop.witness_column` built keys through `posed_keys` on a staged unit with a stub port, and since
+  the cold-teach build 7f9c35bc `posed_keys` also takes a held read (KEY_MISMATCH check), which the stub
+  port cannot serve (AttributeError `episode_state`). GROWTH and SHAM on 50190 and 50191 crashed inside
+  draw:1's compute (no draw row written); the rest were killed. No result json, never read for results.
+  Rows kept at /mnt/project-files/g3/usr-void-0152/ (sha256 prefixes): 50190-BARE 7eefc630a36851b4,
+  50190-GROWTH 886e3b651e2e5a87, 50190-SHAM 886e3b651e2e5a87, 50191-BARE bdecfd9d57a7934c, 50191-GROWTH
+  e2be9622d37d0456, 50191-SHAM e2be9622d37d0456, 50192-GROWTH ad58dbbc7f9e2f94 (partial).
+- **Fix 89d6019ee** (A and B confirmed): `posed_keys(held_check=True)` by default; only `witness_column`
+  passes False. Disclosed miss: the 3 witness_column reds in `tests/test_unit_output_path.py` had failed
+  since 7f9c35bc.
+- **Related tests (B), derived by grepping callers of the changed functions** (`posed_keys`,
+  `witness_column`; src callers growth_loop.py and posed_problem.py `consolidate_certificate`): ran
+  test_exact_posed_certificate.py, test_g10_alpha_route.py, test_gate10_posed_certificate.py,
+  test_posed_cold_teach.py, test_unit_output_path.py, test_posed_sleep_install.py on the pin: 158 passed.
+  (Other callers are dev scripts, not test files.)
+- **Unstubbed licensed draw (A), dev seed 0, real driver at 89d6019ee, stopped after recert:1**
+  (/mnt/project-files/g3/usr-devA-0205/): cert:25 CAPACITY_IN_BAND 14/14, margin 0.1008 < T 0.2112,
+  support 1,3,6,7; draw:1 candidate on item 6 (fires on support item 6 only), column 21.5 s, 130 nonzero
+  sensitivities, door ADMITTED; recert:1 CAPACITY_IN_BAND 14/14, margin 0.1110, support 1,3,5,7 (no lift).
+- **Rerun:** all 24 jobs from fresh rows, one pin /home/claude/pin-usr2 at 89d6019ee, out /tmp/usr_counted,
+  started 02:09Z. BARE check (B): a watcher compares the new 50190/50191 BARE rows with the VOID BARE rows
+  over their common prefix every 30 s; any difference stops the run.
