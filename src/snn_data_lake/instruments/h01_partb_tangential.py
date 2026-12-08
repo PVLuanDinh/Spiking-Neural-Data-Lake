@@ -31,8 +31,8 @@ from typing import NamedTuple
 
 import numpy as np
 
+from snn_data_lake.infra.paired_statistic import contrast
 from snn_data_lake.instruments import h01_distance_kernel as t3
-from snn_data_lake.instruments.paired_contrast import contrast
 from snn_data_lake.reservoir.cortical_microcircuit import CONN_PROB
 
 N_CLASS = 14  # 7 bands x 2 signs
@@ -699,6 +699,7 @@ IMPLEMENTATION = (
     "src/snn_data_lake/instruments/h01_partb_tangential.py",
     "src/snn_data_lake/instruments/h01_distance_kernel.py",
     "src/snn_data_lake/instruments/paired_contrast.py",
+    "src/snn_data_lake/infra/paired_statistic.py",
 )
 
 
@@ -1056,6 +1057,7 @@ HARNESS = (
     "src/snn_data_lake/instruments/h01_partb_tangential.py",
     "src/snn_data_lake/instruments/h01_distance_kernel.py",
     "src/snn_data_lake/instruments/paired_contrast.py",
+    "src/snn_data_lake/infra/paired_statistic.py",
     "src/snn_data_lake/growth/wiring_prior.py",
     "tests/test_h01_partb_tangential.py",
     "tests/test_wiring_prior.py",

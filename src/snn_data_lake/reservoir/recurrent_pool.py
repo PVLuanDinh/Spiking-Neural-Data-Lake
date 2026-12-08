@@ -1883,6 +1883,72 @@ def _percepted(pool, drives):
     return [(*_row(pool, pool.percept_drive(u)), pool.count) for u in drives]
 
 
+# ---- manifest ------------------------------------------------------------------------------------
+
+
+def declare_ports(manifest):
+    """FCC E5 registrant: the pool's transport sink (encoder_in + edge), activity source, feed sink."""
+    from snn_data_lake.engine.wiring_manifest import Port
+
+    # Owner drawing connection 3 (transport): the brain's carried encoder block lands here.
+    # arbitrate: replace_encoder swaps W_in wholesale (above) -- two encoders cannot sum; a
+    # second carrier must win, not add. Shape from THIS module's pinned birth constants.
+    manifest.declare_port(
+        "recurrent_pool",
+        Port(
+            name="encoder_in",
+            region="cortex",
+            shape=(N, N_IN),
+            dtype="f4",
+            unit="weight",
+            encoding="VEC_DENSE",
+            kind="IN",
+            declaring_module="recurrent_pool",
+            join_policy="arbitrate",
+        ),
+    )
+    manifest.declare_edge("brain", "carried_encoder_out", "recurrent_pool", "encoder_in")
+    # Owner drawing connection 4 (reservoir): the pool's mean per-unit activity
+    # (percept_drive's `total / t_in`; percept/percept_fed are its two front doors) is the
+    # readout's feature vector. The CONSUMER (interaction_learning.declare_ports) declares
+    # that edge -- this half is only the typed source.
+    manifest.declare_port(
+        "recurrent_pool",
+        Port(
+            name="activity_out",
+            region="cortex",
+            shape=(N,),
+            dtype="f4",
+            unit="activity",
+            encoding="VEC_DENSE",
+            kind="OUT",
+            declaring_module="recurrent_pool",
+            delivery_policy="all-or-none",
+        ),
+    )
+    # Owner drawing connection 2 (feed), phase 3: the grown units' drive lands here. percept_fed
+    # ADDS the feed to the encoder drive (`W_in @ x`), so join_policy="sum" is the LITERAL
+    # mechanism, not a choice. The source (grown_feed.feed_drive_out) rides in grown_feed's
+    # REGISTRANTS row; this consumer declares its subscription and THE edge (the registrant
+    # convention). grown_feed's label comes from the annex (brain_atlas.GROWN_NEURON_ANNEX,
+    # owner D-543), so region_check resolves both endpoints without either inventing anatomy.
+    manifest.declare_port(
+        "recurrent_pool",
+        Port(
+            name="feed_in",
+            region="cortex",
+            shape=(N,),
+            dtype="f4",
+            unit="drive",
+            encoding="VEC_DENSE",
+            kind="IN",
+            declaring_module="recurrent_pool",
+            join_policy="sum",
+        ),
+    )
+    manifest.declare_edge("grown_feed", "feed_drive_out", "recurrent_pool", "feed_in")
+
+
 # ---- the self-check ------------------------------------------------------------------------------
 
 

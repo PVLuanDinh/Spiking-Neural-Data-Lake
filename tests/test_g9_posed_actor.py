@@ -10,8 +10,8 @@ from test_r2_replay_hydration import _close_for_restart, _private_brain, _restar
 def _bind(brain, *, n=2, origin="born", arm="RSTDP_BRAIN", population=None, routing=None):
     from snn_data_lake.growth.grown_code import GrownUnit
     from snn_data_lake.growth.growth_loop import BudgetValues, Ledger, make_admission
-    from snn_data_lake.instruments.taught_problems import PROBLEMS
     from snn_data_lake.readout.posed_problem import unit_rows
+    from snn_data_lake.readout.taught_problems import PROBLEMS
     from snn_data_lake.substrate import home
 
     problem = PROBLEMS["ii.xor"]
@@ -77,7 +77,7 @@ def _bind(brain, *, n=2, origin="born", arm="RSTDP_BRAIN", population=None, rout
 
 
 def _episode():
-    from snn_data_lake.instruments.taught_problems import PROBLEMS
+    from snn_data_lake.readout.taught_problems import PROBLEMS
 
     return next(iter(PROBLEMS["ii.xor"].teach_epochs(0, 1)))[0]
 
@@ -150,7 +150,7 @@ def test_posed_checkpoint_and_pending_event_survive_real_restart():
 
 
 def test_learning_off_read_preserves_weights_and_traces():
-    from snn_data_lake.instruments.taught_problems import Turn
+    from snn_data_lake.readout.taught_problems import Turn
 
     with _private_brain() as (brain, _):
         _, _, actor = _bind(brain)
@@ -532,7 +532,7 @@ def test_learned_return_changes_brains_own_next_answer_untrained_and_random_do_n
 
 def _malformed_teaches(actor):
     """Deterministic input errors that the actor itself refuses (finding A1)."""
-    from snn_data_lake.instruments.taught_problems import Turn
+    from snn_data_lake.readout.taught_problems import Turn
 
     width, rows = len(actor.reader.learner.neurons), len(actor.port.rows)
     episode = _episode()
@@ -575,3 +575,49 @@ def test_malformed_effect_is_refused_before_append_and_restart_recovers():
         restarted = _restart(private)
         assert restarted["fault"] is None
         assert restarted["semantic"] == expected
+
+
+def test_unit_rows_refuses_a_linked_unit_and_restore_refuses_link_keys():
+    """Rows carry no links yet, so a linked unit would be saved as an unlinked one and restore
+    cleanly with different behaviour (reviewer D, 2026-12-05). Both sides fail closed until rows
+    carry links."""
+    from types import SimpleNamespace
+
+    from snn_data_lake.growth.grown_code import GrownUnit
+    from snn_data_lake.readout.posed_problem import PosedRefused, unit_rows, units_from_rows
+
+    unit = GrownUnit(1, (0.0,) * 52, 1.0, 12, 1, (0.0,) * 6)
+    rows = unit_rows((unit,))
+    assert units_from_rows(rows, 6) == (unit,)  # control: an unlinked unit still round-trips
+    fields = {name: getattr(unit, name) for name in unit.__dataclass_fields__}
+    # control: an EMPTY link tuple is an unlinked unit, same rows
+    assert unit_rows((SimpleNamespace(**{**fields, "pre": ()}),)) == rows
+    linked = SimpleNamespace(**{**fields, "unit_id": 2, "pre": ("a link",)})
+    with pytest.raises(PosedRefused, match="linked unit"):
+        unit_rows((unit, linked))
+    with pytest.raises(PosedRefused, match="unit carrier fields"):
+        units_from_rows([{**rows[0], "pre": []}], 6)
+
+
+def test_unlinked_unit_rows_bytes_are_pinned():
+    """The saved form of an unlinked unit, pinned on the code of 2026-12-05 (no link keys):
+    seven keys in this order, units sorted by id. A format change that adds optional link keys must
+    leave these bytes alone. The digest was computed on the parent of the refusal commit."""
+    import hashlib
+    import json
+
+    from snn_data_lake.growth.grown_code import GrownUnit
+    from snn_data_lake.readout.posed_problem import unit_rows
+
+    w_in, out = tuple(i / 64 for i in range(52)), (0.5, -0.25, 0.0, 1.0, 0.125, 2.0)
+    units = (
+        GrownUnit(3, w_in, 0.75, 12, -1, out, False),
+        GrownUnit(1, (0.1,) * 52, 0.5, 12, 1, (0.0,) * 6),
+    )
+    rows = unit_rows(units)
+    assert [r["unit_id"] for r in rows] == [1, 3]
+    assert list(rows[0]) == ["unit_id", "w_in", "threshold", "window", "sign", "out", "active"]
+    digest = hashlib.sha256(json.dumps(rows).encode()).hexdigest()
+    assert digest == "f1e8d826a181437280f217bd911b2142e86b997f35eca151c0627a6bdc6b7069"
+    rows[1]["depth"] = 0  # control: one extra key moves the digest
+    assert hashlib.sha256(json.dumps(rows).encode()).hexdigest() != digest

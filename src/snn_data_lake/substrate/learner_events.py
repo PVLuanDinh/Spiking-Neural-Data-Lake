@@ -34,18 +34,38 @@ _IDENTITY = ("kind", "event_id", "stream", "session", "seq", "schema", "valid", 
 
 #: Per learner kind: the slots an event must carry (never padded) and the encoders it may name. A kind
 #: absent here is not yet written by any writer; asking for it is a caller error, not a refusal.
+#: R2 T103 dispositions, per kind, two declared fields: `upcaster` (a name in UPCASTERS, or "none") and
+#: `disposition` (a non-empty statement that must name `read-as-is` or the upcaster). Retention and the
+#: migration class are NOT declared here: every learner event is an _T_EPISODE row, so both are read from
+#: lake_engine.RETENTION / lake_migrate.TAG_DISPOSITIONS (tag 0x04). `lake_migrate.kind_disposition_problems`
+#: refuses a kind with no (or an empty, or an inconsistent) row.
 KIND_SPECS = {
     "posed_problem": {
         "slots": _IDENTITY + ("source", "target", "provenance", "encoder"),
         "encoders": frozenset({"g5.pool_features n_in=256"}),
+        "upcaster": "none",
+        "disposition": (
+            "read-as-is: posed_problem rows are _T_EPISODE records (IMMORTAL); no legacy schema, "
+            "so no upcaster"
+        ),
     },
     "teach": {
         "slots": _IDENTITY + ("source", "target", "provenance", "encoder"),
         "encoders": frozenset({"text_features n_in=52"}),
+        "upcaster": "g0c_teach",
+        "disposition": (
+            "upcast g0c_teach: legacy g0c.v1 teach rows are upcast to r2.v1 on read (adds "
+            "split=train, nothing else); _T_EPISODE record (IMMORTAL), bytes never rewritten"
+        ),
     },
     "turn": {
         "slots": _IDENTITY + ("source", "target", "provenance", "encoder"),
         "encoders": frozenset({"text_features n_in=52"}),
+        "upcaster": "none",
+        "disposition": (
+            "read-as-is: turn rows are _T_EPISODE records (IMMORTAL); no legacy schema, "
+            "so no upcaster"
+        ),
     },
     # G3's context-read journal (g3-growth-loop.md state-branch amendment): one row per stepped
     # turn of a live memory unit, written before the step. episode_id / turn_index / grown_version
@@ -54,6 +74,11 @@ KIND_SPECS = {
         "slots": _IDENTITY
         + ("episode_id", "turn_index", "encoded_ranks_digest", "grown_version", "encoder"),
         "encoders": frozenset({"text_features n_in=52"}),
+        "upcaster": "none",
+        "disposition": (
+            "read-as-is: ctxread rows are _T_EPISODE records (IMMORTAL); no legacy schema, "
+            "so no upcaster"
+        ),
     },
     # P2 (2.8 + the 2026-10-06 amendment): one row at the end of every learner-affecting sleep tick,
     # carrying digests of the state it left, so a restart can re-execute the tick and verify it.
@@ -76,6 +101,11 @@ KIND_SPECS = {
             "encoder",
         ),
         "encoders": frozenset({"text_features n_in=52"}),
+        "upcaster": "none",
+        "disposition": (
+            "read-as-is: sleep rows are _T_EPISODE records (IMMORTAL); no legacy schema, "
+            "so no upcaster"
+        ),
     },
     # R2 part P3 (2.10): the grower's percept-transition record, written BEFORE the observation is
     # buffered. `x` is base64 of little-endian float64, `pseq` the per-session attempt counter,
@@ -94,6 +124,11 @@ KIND_SPECS = {
         ),
         # CI1 v6 0b item 2c: the 700-wide CI1 learner (raw stretch frames) beside the default 64
         "encoders": frozenset({"arm.percept gained width=64", "arm.percept gained width=700"}),
+        "upcaster": "none",
+        "disposition": (
+            "read-as-is: percept rows are _T_EPISODE records (IMMORTAL); no legacy schema, "
+            "so no upcaster"
+        ),
     },
     # POST-DATA 2026-10-13, owner2105/2106: one durable aggregate bout, never REM items.
     "sleep_bout": {
@@ -108,6 +143,11 @@ KIND_SPECS = {
             "encoder",
         ),
         "encoders": frozenset({"text_features n_in=52"}),
+        "upcaster": "none",
+        "disposition": (
+            "read-as-is: sleep_bout rows are _T_EPISODE records (IMMORTAL); no legacy schema, "
+            "so no upcaster"
+        ),
     },
 }
 
@@ -217,13 +257,25 @@ def _is_production(path):
     return os.path.normcase(os.path.realpath(a)) == os.path.normcase(os.path.realpath(b))
 
 
+def _upcast_g0c_teach(event):
+    """A `g0c.v1` teach event as `r2.v1`: the same slots, plus `split="train"`."""
+    out = dict(event)
+    out["schema"] = SCHEMA
+    out.setdefault("split", "train")
+    return out
+
+
+#: The ONE registry of legacy-schema upcasters: name -> (legacy schema, kind, function). `_upcast` reads
+#: only this, so the legacy schemas the reader accepts are exactly its rows; KIND_SPECS' `upcaster` field
+#: must name each one (checked by `lake_migrate.kind_disposition_problems`).
+UPCASTERS = {"g0c_teach": (LEGACY_SCHEMA, "teach", _upcast_g0c_teach)}
+
+
 def _upcast(event):
-    """A `g0c.v1` teach event as `r2.v1`: the same slots, plus `split="train"`. Anything else as is."""
-    if event.get("schema") == LEGACY_SCHEMA and event.get("kind") == "teach":
-        out = dict(event)
-        out["schema"] = SCHEMA
-        out.setdefault("split", "train")
-        return out
+    """A legacy-schema event as `r2.v1` through UPCASTERS (today only `g0c.v1` teach). Anything else as is."""
+    for legacy_schema, kind, fn in UPCASTERS.values():
+        if event.get("schema") == legacy_schema and event.get("kind") == kind:
+            return fn(event)
     return event
 
 

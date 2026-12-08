@@ -18,7 +18,7 @@ import snn_data_lake.reservoir.recurrent_pool as rp
 from snn_data_lake.growth.growable import grow_rows
 from snn_data_lake.growth.grown_code import apply_unit_row, latencies
 from snn_data_lake.growth.grown_feed import check_feed, feed_drive, random_feed
-from snn_data_lake.instruments.paired_contrast import T_BAR, contrast
+from snn_data_lake.infra.paired_statistic import T_BAR, contrast
 from snn_data_lake.reservoir.recurrent_pool import KernelLsmPool
 
 

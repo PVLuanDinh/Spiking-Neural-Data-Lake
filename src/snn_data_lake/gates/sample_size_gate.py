@@ -258,6 +258,14 @@ NOT_PREREGISTRATIONS: frozenset[str] = frozenset(
         # D9 STRUCTURAL null record (ARC7): names its out-of-tree PREREG but registers no run, 0 ticks; its own text says it
         # is not a pre-registration. Found R-NO-SECTION by the ARC7 closing battery (S1, 2026-11-30), unseen by unit 1.
         _EV + "d9-copy-init-structural-null.md",
+        # Lane E2/E2b/E5 phase reports and E2b's build design, brought to main by the int3 compose (landing 2026-12-03).
+        # R2 matches them only because they QUOTE other pre-registrations (G3's 2.5; the Rust phase-0 report's "Phase 1a"
+        # criteria) or say "pre-registered batch"; each records design + tests or a measured result and registers no run.
+        # Unlike the rows above they do not say so of themselves in those words (disclosed): their titles name them reports.
+        _EV + "DESIGN-E2b.md",
+        _EV + "LANE-REPORT-E2.md",
+        _EV + "LANE-REPORT-E2b.md",
+        _EV + "LANE-REPORT-E5.md",
     }
 )
 
