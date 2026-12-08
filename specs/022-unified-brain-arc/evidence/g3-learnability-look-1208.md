@@ -430,3 +430,38 @@ Cold rows of the three cold SHAM runs, pair measure at the last draw step (feed 
   1 fails and did not). n = 3, measured after all draws, not per candidate: which 50191 unit caused the spill is
   not separated here. Evidence for B's "draw several, keep those passing clauses 1 and 2"; not a claim.
 - Contrast with CONTEXT: its units fire on ONE context text each, which is what lets a shared text spill.
+
+### Filtered births dev gate, cold 50191 / 50193 / 50196 (2026-12-08)
+
+Build 20d639a9e (+ 184f75957). Planted reds through the real stager (`g3-filtered-births-planted-1208.py`,
+cold SHAM rows replayed to just before the draw, the recorded candidate and column planted):
+
+| red | seed, unit | stuck pair | clause 1 | clause 2 | live unchanged (R5) | want |
+|---|---|---|---|---|---|---|
+| R1 spill | 50191 u53 | 2,3 | pass (0.815) | FAIL (1,4: 1.043 to 0.007) | yes | refuse: OK |
+| R2 silent | 50191 u51, u52, u54 | 0,5 / 0,5 / 1,4 | FAIL (no change) | pass | yes | refuse: OK |
+| R7 broad | 50196 u51 | 2,3 | pass (0.639) | pass | yes | admit: OK |
+| R7 broad | 50193 u51 | 1,5 | pass (0.529) | pass | yes | admit: OK |
+
+R6: FILTERED and POOL draw:1 births (candidate and column) byte-identical on all three seeds.
+
+Correction to design r1's stuck-pair reason: at the draw's checkpoint (epoch 25) the lowest-lead item on cold
+50193 sits in pair 1,5, not 0,7. Round 3's 0,7 was read at later epochs. So on this seed the lead rule and B's
+smallest-no-unit rule pick the same pair at the draw, and A's 0.0008 knife-edge (0,7 at 0.3508) is not the
+clause-1 read there (1,5 reaches 0.529).
+
+Fresh births, report-only (SOLVED-LEARNED under cold teach, exposed dev seeds):
+
+| seed | FILTERED | POOL | (cold TEXT / SHAM / BARE) |
+|---|---|---|---|
+| 50191 | solved, 8/8 from 61; draw 1 refused all 4 (3 spill like u53, 1 silent), draw 2 admitted j2 | solved, 54; draw 1 admitted a spill unit, draw 2 a passing one | no / no / no |
+| 50193 | solved, 30 (held from 37); j0 admitted | solved, 26 (held from 31); 2 admits (1 spill) | no / yes / no |
+| 50196 | solved, 26; j0 | solved, 26; same j0 | no / yes / no |
+
+- Draws growing nothing: FILTERED 1 of 4 (25%), under the 50% episode-row trigger. POOL 0.
+- FILTERED 3/3 and POOL 3/3 against cold TEXT 0/3: the k = 4 births help on these seeds; the filter shows no
+  gain over POOL (50191: POOL solved earlier while admitting a spill unit). FILTERED >= POOL may be unsizable.
+- Held silence: the first build logged the UNSCOPED bound, which refused every birth on every seed (c1d,
+  ii.twin, ii.xor) including births the door admitted. The door judges a [P]-scoped birth only on P; fixed in
+  184f75957, which logs both. The unscoped bound gives no breadth signal here: silent births were refused too.
+- Timing: the staged pair measure is 0.06 to 0.08 s per candidate (column build not included).
