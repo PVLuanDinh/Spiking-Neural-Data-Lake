@@ -192,3 +192,31 @@ def test_a_used_asset_absent_on_both_heads_refuses_never_equal(tmp_path, monkeyp
     gone = dict(EPROP, assets={"SNN_EPROP_CKPT": None, "SNN_PERCEPTION_PACK": None})
     c = rh.seed_comparisons({"res_K1": {"perception": gone}}, {"res_K1": {"perception": gone}})
     assert "absent on a head" in c.get("perception_refused", ""), c.get("perception_refused")
+
+
+def test_the_used_asset_rule_matches_the_brain_boot():
+    """C 00:07Z: `_used_assets` against brain.py's perception boot (static pin). The e-prop tier is
+    set only when the vision checkpoint loads; the vision pack is read only under that encoder and
+    `_perceiving_real` only from its frames; `_perceiving_audio` only from the audio pack read
+    under the audio checkpoint. So real => vision ckpt + pack used, audio => both audio assets used;
+    an encoder whose pack carries no frames never perceives (its checkpoint shapes no row)."""
+    import inspect
+
+    from snn_data_lake.engine import brain
+
+    src = inspect.getsource(brain.Brain.__init__)
+    order = [
+        '_model_asset("SNN_EPROP_CKPT", "models/eprop_nmnist.pt")',
+        'self._perception_tier = "eprop-snn"',
+        "self._perception_enc is not None",
+        '_model_asset("SNN_PERCEPTION_PACK", "models/nmnist_pack.npz")',
+        "self._perceiving_real = bool(self._real_frames.size)",
+        '_model_asset("SNN_EPROP_AUDIO_CKPT", "models/eprop_shd.pt")',
+        '_model_asset("SNN_SHD_PACK", "models/shd_pack.npz")',
+        "self._perceiving_audio = bool(self._audio_frames.size)",
+    ]
+    at = [src.find(x) for x in order]
+    assert -1 not in at and at == sorted(at), dict(zip(order, at, strict=True))
+    used = rh._used_assets({"tier": "eprop-snn", "real": True, "audio": True})
+    assert used == {"SNN_EPROP_CKPT", "SNN_PERCEPTION_PACK", "SNN_EPROP_AUDIO_CKPT", "SNN_SHD_PACK"}
+    assert rh._used_assets({"tier": "stdlib", "real": False, "audio": False}) == set()

@@ -78,3 +78,7 @@ kept as written; where it differs, this section wins.
 - No change to what either head boots on (an interim build that handed the base head this checkout's asset paths was
   dropped before push in favour of D's rule, which leaves the base arms untouched).
 
+- 2026-12-08 ~00:10Z: A, B, C, D all CONFIRM 3a6f8e3e (machine counted run cites tree a2d0791e). Added reds, tests only
+  (instrument blob unchanged, 7b8f5def): a used asset absent on both heads refuses, never "equal" (A; mutant no_used);
+  `_used_assets` pinned against the brain's perception boot order (C). Known limit: an audio encoder whose pack carries
+  no frames is loaded but never perceives, so its checkpoint is not a used asset.
