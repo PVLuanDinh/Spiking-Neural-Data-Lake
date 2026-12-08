@@ -49,6 +49,11 @@ Pass only if every row's `perception` reads tier "eprop-snn" and real true, on b
 frames, audio must read true as well. The used-asset shas must be equal across heads. The `--read` of the preflight
 must show no `perception_refused`. Its r2 job time sets the projection below. Stop and report if any check fails.
 
+B (2026-12-08 00:11Z, MEDIUM): this preflight is also the first real-tier machine dev run. Its `--read` verdict must
+be PASS on EVERY criterion, beside the perception checks. Any criterion failure stops the run and goes back to both
+reviewers. It is not counted and is never retried on a counted seed. The per-criterion values are reported together
+with the projection. (B's LOW is A's item 1 below.)
+
 Added by A (2026-12-08 00:11Z, before queueing):
 1. The live brain's own assets. Hash the files the live brain actually loads, read-only, in its own models\ directory.
    The preflight compares them with the run's used-asset shas. If any differ, the claim names the assets it ran on and
@@ -60,7 +65,12 @@ Added by A (2026-12-08 00:11Z, before queueing):
 3. Lock. Take HEAVY-RUN.lock for the counted blocks once the PR 14 battery releases it. Record its start and stop in
    the driver logs (driver-log.jsonl).
 
-## Seeds (A CONFIRMED 2026-12-08 00:11Z; B pending)
+## Seeds (A and B CONFIRMED 2026-12-08 00:11Z)
+
+Seed board, BEFORE the preflight: the machine session appends to SEEDS.md (the board on the owner's machine, R2's block
+line 35) the line "R2/T103 machine counted run, real tier: P1 15020-15027, P2 15040-15047, P3 15060-15067, dev 15000
+preflight; spec MACHINE-COUNTED-RUN-SPEC-1208.md at PR 55 <this commit>". Board confirmation goes through the
+coordinator.
 
 Use the RESERVE half of each part's licensed block: P1 15020-15027, P2 15040-15047, P3 15060-15067. These seeds have
 never been read, and the pinned tree licenses them (`R2_CONFIRMATORY_GO=P1|P2|P3`). The alternative is the cloud's own
