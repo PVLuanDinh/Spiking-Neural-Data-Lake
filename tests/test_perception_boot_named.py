@@ -116,3 +116,120 @@ def test_a_live_boot_logs_its_tier(no_assets, capfd):
     is missing; a hermetic persist=False brain stays quiet (gates and pytest compare outputs)."""
     _boot(persist=True)
     assert "perception boot: tier=stdlib" in capfd.readouterr().err
+
+
+# ---- Q1 (A+B joint, 2026-12-08): a learner whose real percepts are expected-and-missing (why home
+# or failed) is READ-ONLY for the whole boot: no recruit, no prototype update, its record flushed
+# byte-equal to what was restored; each refused percept is counted by kind. "configured" with no
+# home prototypes of that kind boots degraded as built (not frozen).
+
+
+def _home_with_vision(dim=8):
+    from snn_data_lake.engine.brain import PROTOTYPES_STATE
+    from snn_data_lake.growth.growing_learner import GrowingLearner
+    from snn_data_lake.substrate.home import save_state
+
+    vis = GrowingLearner(vigilance=0.86, dim=dim)
+    vis.observe([0.5] * dim)
+    save_state(PROTOTYPES_STATE, {"vis": vis.state_dict()})
+    return vis.state_dict()
+
+
+def test_a_degraded_vision_learner_is_read_only_and_flushes_byte_equal(no_assets):
+    """THE RED for Q1: synthetic percepts reaching a frozen vision learner neither recruit nor
+    refine; the refusal is counted; the flushed record equals the restored one."""
+    import json
+
+    from snn_data_lake.engine.brain import PROTOTYPES_STATE, make_brain
+    from snn_data_lake.substrate.home import load_state
+
+    restored = _home_with_vision()
+    b = make_brain(seed=0, persist=True)
+    try:
+        assert b._perception_frozen == {"vision"}
+        b._real_percept = [0.0, 1.0] * 4  # novel: would recruit a second prototype
+        b._consume_perception()
+        b._real_percept = [0.4] * 8  # familiar: would refine the first
+        b._consume_perception()
+        assert b._vis_learner.n_units == 1
+        assert b._perception_refused == {"vision": 2}
+    finally:
+        b.close()
+    saved = load_state(PROTOTYPES_STATE, default=None)
+    assert json.dumps(saved["vis"], sort_keys=True) == json.dumps(restored, sort_keys=True)
+
+
+def test_a_frozen_vision_learner_leaves_audio_learning(no_assets):
+    """CONTROL: the freeze is per kind -- an audio percept on the same degraded boot learns."""
+    from snn_data_lake.engine.brain import make_brain
+
+    _home_with_vision()
+    b = make_brain(seed=0, persist=True)
+    try:
+        b._audio_percept = [0.5] * 8
+        b._consume_perception()
+        assert b._aud_learner is not None and b._aud_learner.n_units == 1
+        assert b._perception_refused == {}
+    finally:
+        b.close()
+
+
+def test_configured_without_home_prototypes_is_not_frozen(no_assets, monkeypatch):
+    """CONTROL: a configured-but-absent checkpoint with no home prototypes of that kind boots
+    degraded as built -- named, not frozen -- so a percept still learns."""
+    from snn_data_lake.engine.brain import make_brain
+
+    monkeypatch.setenv("SNN_EPROP_CKPT", str(no_assets / "absent.pt"))
+    b = make_brain(seed=0, persist=False)
+    try:
+        assert b._perception_frozen == set()
+        b._real_percept = [0.5] * 8
+        b._consume_perception()
+        assert b._vis_learner.n_units == 1
+    finally:
+        b.close()
+
+
+def test_a_corrupt_pack_behind_a_good_checkpoint_names_the_pack(no_assets, monkeypatch):
+    """THE RED for C+D: the vision except also wraps the pack load, so a good checkpoint with a
+    corrupt pack used to be reported as "SNN_EPROP_CKPT failed". The failing stage's file is named,
+    with the exception, and the vision learner is frozen."""
+    from snn_data_lake.sensorimotor import eprop_nmnist
+
+    monkeypatch.setattr(eprop_nmnist.EpropEncoder, "load", staticmethod(lambda p, device: object()))
+    ckpt, pack = no_assets / "good.pt", no_assets / "bad.npz"
+    ckpt.write_bytes(b"stands in for a checkpoint; load is patched")
+    pack.write_bytes(b"not an npz")
+    monkeypatch.setenv("SNN_EPROP_CKPT", str(ckpt))
+    monkeypatch.setenv("SNN_PERCEPTION_PACK", str(pack))
+    from snn_data_lake.engine.brain import make_brain
+
+    b = make_brain(seed=0, persist=False)
+    try:
+        miss = b._perception_boot["missing"]
+        assert [(m["kind"], m["asset"], m["why"]) for m in miss] == [
+            ("vision", "SNN_PERCEPTION_PACK", "failed")
+        ]
+        assert miss[0]["error"] and b._perception_frozen == {"vision"}
+    finally:
+        b.close()
+
+
+def test_an_encoder_without_its_pack_is_named(no_assets, monkeypatch):
+    """C's Q3: an encoder on disk with no pack is named (why "pack"), not frozen (B)."""
+    from snn_data_lake.sensorimotor import eprop_nmnist
+
+    monkeypatch.setattr(eprop_nmnist.EpropEncoder, "load", staticmethod(lambda p, device: object()))
+    ckpt = no_assets / "good.pt"
+    ckpt.write_bytes(b"stands in for a checkpoint; load is patched")
+    monkeypatch.setenv("SNN_EPROP_CKPT", str(ckpt))
+    from snn_data_lake.engine.brain import make_brain
+
+    b = make_brain(seed=0, persist=False)
+    try:
+        rec = b._perception_boot
+        assert rec["tier"] == "eprop-snn" and rec["real"] is False
+        assert [(m["asset"], m["why"]) for m in rec["missing"]] == [("SNN_PERCEPTION_PACK", "pack")]
+        assert b._perception_frozen == set()
+    finally:
+        b.close()
