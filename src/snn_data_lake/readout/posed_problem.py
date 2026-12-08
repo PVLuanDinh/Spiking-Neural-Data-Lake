@@ -2180,7 +2180,7 @@ class PosedActor:
         comp = self.factory.get("composite")
         return () if comp is None else composite_sources(comp["parts"], self.reader.labels)
 
-    def posed_keys(self, episodes):
+    def posed_keys(self, episodes, *, held_check=True):
         """Gate 10 (design gate10-posed-certificate-DESIGN-1206.md r1, sections 2-4): the code the posed
         read actually uses, for each episode (a list of [text, role, target] turns): the reader
         learner's OWN `encode` of the probe turn's features, computed by `_turn_features` (the read's one
@@ -2223,13 +2223,15 @@ class PosedActor:
         # cold teach r1 Q4 (A+B 19:35Z): the HELD READ defines the key. Each key is checked against
         # the code `read_held` encodes for the same episode; any difference fails closed by name and
         # is never re-keyed. Nothing on the actor changes (read_held rolls back; its afferent record
-        # is put back as it was).
+        # is put back as it was). `held_check=False`: ONLY `growth_loop.witness_column`, whose staged
+        # unit has no return rows, so no held read can be taken on it (2026-12-08 counted-run
+        # finding); its column is design-time, and the licence it serves is read with the check on.
         had = "last_held_afferents" in self.__dict__
         kept = self.__dict__.get("last_held_afferents")
         prior = learner.__dict__.get("_g9_key_capture")
         held = []
         try:
-            for episode in episodes:
+            for episode in episodes if held_check else ():
                 rows = []
                 learner.__dict__["_g9_key_capture"] = rows
                 self.read_held([[t[0], t[1], None] for t in episode])
@@ -2244,7 +2246,8 @@ class PosedActor:
                 self.last_held_afferents = kept
             else:
                 self.__dict__.pop("last_held_afferents", None)
-        bad = [k for k, (x, y) in enumerate(zip(keys, held, strict=True)) if tuple(x) != y]
+        pairs = zip(keys, held, strict=True) if held_check else ()
+        bad = [k for k, (x, y) in enumerate(pairs) if tuple(x) != y]
         _need(
             not bad,
             f"GATE10_REFUSED: KEY_MISMATCH on episodes {bad}: posed_keys differs from the held "

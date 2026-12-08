@@ -870,7 +870,8 @@ def witness_column(
     )
 
     def system():
-        keys = actor.posed_keys(episodes)["keys"]
+        # no held read on the staged unit (no return rows): key check off, here only
+        keys = actor.posed_keys(episodes, held_check=False)["keys"]
         return cc.cone_system(learner, keys, ys, signs)
 
     class _Cold:  # the staged unit has no return rows before admission; the key build reads the

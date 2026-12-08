@@ -630,3 +630,23 @@ def test_r8_a_cold_composite_over_a_reward_path_part_is_allowed_and_the_part_sta
         brain.bind_part_d_reader(_q_cold_factory(brain))
         assert brain._g9_actors[Q].factory["teach_key"] == COLD
         assert "teach_key" not in brain._g9_actors[PARTS[0]].factory
+
+
+def test_held_check_off_has_one_caller_witness_column_and_is_on_by_default():
+    """2026-12-08 counted-run finding: `posed_keys(held_check=False)` exists only for
+    `growth_loop.witness_column` (its staged unit has no return rows, so no held read); every other
+    caller keeps the KEY_MISMATCH check, which is on by default."""
+    import inspect
+    import pathlib
+
+    from snn_data_lake.readout import posed_problem as pp
+
+    src = pathlib.Path(pp.__file__).parents[1]
+    hits = [
+        (p.relative_to(src).as_posix(), line.strip())
+        for p in src.rglob("*.py")
+        for line in p.read_text().splitlines()
+        if "posed_keys(" in line and "held_check=False" in line
+    ]
+    assert [h[0] for h in hits] == ["growth/growth_loop.py"], hits
+    assert inspect.signature(pp.PosedActor.posed_keys).parameters["held_check"].default is True
