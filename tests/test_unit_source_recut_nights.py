@@ -90,6 +90,15 @@ def _bad_read(brain, seed, d1):
     return {"right": 3, "n": 8, "min_lead": -1.0, "all_right": False, "floors": False}
 
 
+def _installed_read(brain, seed, d1):
+    """Bad until the stub install, good after: the seed reaches the nights unsolved."""
+    import unit_source_recut as R
+
+    if "installed" in brain._g9_actors[R.P].factory:
+        return _good_read(brain, seed, d1)
+    return _bad_read(brain, seed, d1)
+
+
 def _grown(brain):
     import unit_source_recut as R
 
@@ -143,7 +152,8 @@ def test_n3_after_an_install_later_nights_are_no_ops(tmp_path):
 def test_n4_bare_never_draws_and_its_install_is_cone_moved_not_counted(tmp_path):
     calls = []
     plan = {1: "refuse", 2: "install"}
-    r = _run(tmp_path, "BARE", hooks=_night_hooks(calls, lambda b, k: plan[k], read=_good_read))
+    hooks = _night_hooks(calls, lambda b, k: plan[k], read=_installed_read)
+    r = _run(tmp_path, "BARE", hooks=hooks)
     assert r["loop"]["draws"] == 0 and all(not n["offers"] for n in r["nights"])
     assert r["install_night"] == 2 and r["tier"] == "SOLVED-HELD"
     assert r["cone_moved_by_teaching"] is True and r["counted_solve"] is False
@@ -172,9 +182,8 @@ def test_n6_another_actor_moving_across_an_install_is_a_fault(tmp_path):
         q.held_output = moved  # the install "moves" c1d
         return "install"
 
-    r = _run(
-        tmp_path, "BARE", hooks={**_night_hooks(calls, plan, read=_good_read), "teach_draws": False}
-    )
+    hooks = {**_night_hooks(calls, plan, read=_installed_read), "teach_draws": False}
+    r = _run(tmp_path, "BARE", hooks=hooks)
     assert any("held_out moved at install night 1" in f for f in r["faults"]), r["faults"]
 
 

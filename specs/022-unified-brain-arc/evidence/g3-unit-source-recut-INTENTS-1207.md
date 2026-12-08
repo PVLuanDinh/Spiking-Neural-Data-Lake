@@ -367,3 +367,43 @@ B's (00:42Z, relayed), combined.
 Questions for A+B: (Q1) N = 16 nights as A suggested, or another fixed number; (Q2) no teach epochs in the
 night phase (recommended: the cap is spent); (Q3) the judge read after the last night with no extra held
 epochs (the cap allows none).
+
+#### 9.12.1 Folds (A CONFIRM, B CONFIRM with one cite owed, 2026-12-08 00:45Z, relayed). Pre-data
+
+- **Q1-Q3 answered yes:** N = 16 nights fixed pre-data; no teach epochs in the night phase; one judge read
+  after the last night, or straight after the install when P leaves the loop, with no extra epochs.
+- **A1:** every run records its install night, or "none" (`install_night`), per seed and arm.
+- **A2:** once P is installed, later nights are no-ops for it: no re-install, no further draw on its behalf
+  (the loop ends; `night_stop` = "installed: later nights are no-ops"). Red N3.
+- **B MEDIUM, the cite: every CAPACITY kind depends on w0.** `diagnose_posed` reads w0 as the reader's
+  current weights (`capacity_certificate.py:474`, and :1848/:1882 for the posed path). The base drive is
+  `base = psp @ w0.T` (:1701), and every decision reads it:
+  - CAPACITY_AT_RESOLUTION: `_resolution_merge(g_rows, base, ys)` (:1702);
+  - CAPACITY_IN_CONE: the cone rows' deltas `base[x, y] - base[x, k]` (`_cone_rows`, :1015), checked by
+    the exact Farkas over those deltas (`exact_cone_decide`, step 1);
+  - CAPACITY_IN_BAND: the same deltas plus the band rows `w_max - w0`, `w_max + w0` (`_bounded_system`,
+    :1081, :1089).
+  No CAPACITY kind is w0-independent, so **item 3 is split as B wrote it, and only its second branch can
+  occur: an install after teaching alone is "cone moved by teaching", reported apart and never counted as
+  a solve.** It is not a FAULT. (A w0-independent CAPACITY kind followed by a later SEPARABLE would stay
+  a FAULT; none exists in this certificate.) Teaching runs only in the teach phase, so w0 is fixed
+  across the nights of a seed that draws nothing.
+- **Same rule on every arm (proposed here, pre-data; confirm):** an install on GROWTH or SHAM with zero
+  admits is also "cone moved by teaching" and not a counted solve, so no arm counts a solve that growth
+  did not touch. (`counted_solve` = SOLVED-HELD and not cone-moved.)
+- **B LOW, taken:** the night loop stops early when the night drew nothing and the state digest equals
+  the previous night's (nothing can change in later nights: no teaching, no draw, the same certificate
+  inputs). The reason is recorded in `night_stop`. Red N5.
+- **A3 in the driver:** every other actor's held_out.v1 record is read before each night and compared
+  after an install; a move is a FAULT naming the night. Red N6.
+- An install whose judge read is not all right and ahead by D1 is a FAULT ("install not held at the
+  judge read"); the transaction's own INSTALL_NOT_CONFIRMED makes this unreachable unless something moves
+  between the install and the read.
+- Driver: `tests/unit_source_recut.py` night phase; reds `tests/test_unit_source_recut_nights.py` N1-N8
+  (intents committed first, d9651d4b1). N8 calls the real `consolidate_posed` on BARE with P's teach cap
+  shortened to the reds' teach phase.
+- Build record: N1-N8 pass; the 6 resume reds pass on the refactored driver (the teach-phase offer loop
+  moved into one `offers` function used by checkpoints and nights, behaviour unchanged). Red fixture fix
+  after the first build run, disclosed: N4 and N6 used a stub read that was right from the start, so the
+  seed solved in the teach phase and never reached a night; they now read wrong until the stub install
+  (`_installed_read`). No assertion changed.
