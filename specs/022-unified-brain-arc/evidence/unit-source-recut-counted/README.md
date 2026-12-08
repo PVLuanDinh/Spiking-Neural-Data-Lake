@@ -51,3 +51,8 @@ held_out against planted answers; ii.twin's is a learned answer.
   items. The online-learning half above (4 SHAM seeds solved in teaching, 0 GROWTH) is therefore
   confounded by warm-key teaching. The INCONCLUSIVE verdict, the install counts and the signatures
   are unaffected. A cold-key replay (report-only) is the next measurement.
+- 2026-12-08 (digest masking, report-only): `state_digest` masks repr addresses with lowercase hex only. All 24
+  records ran on x86_64 Linux (lowercase reprs, fully masked), so the night early-stop compares (11 records) and the
+  never-used resume compare were on address-free content; no record is void. On Windows the digest is unstable run
+  to run, so a Windows resume needs the case-insensitive mask and a red first. Details:
+  g3-learnability-look-1208.md, Round 3.

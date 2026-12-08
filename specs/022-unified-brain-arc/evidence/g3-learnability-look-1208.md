@@ -218,3 +218,52 @@ training on image benchmarks; it says nothing about whether a grown unit becomes
 **Disposition.** It is a candidate for a later, separately pre-registered row: local-signal-placed connection
 growth with plastic-from-birth newborns and sleep pruning. That row comes after the teach-versus-read gap is
 resolved, because without an error signal on the failing item there is nothing to place growth by.
+
+## Round 3: cold-key replay, seed 50193 (report-only, 2026-12-08)
+
+Harness: `g3-learnability-replay-1208.py` MODE `cold` (stored rows through `bind`, then live; the one change is
+`teach_key: cold_v1` on P's bind). Logs in the session scratchpad; summariser and step-attribution scripts beside them.
+
+| arm (cold) | first 8/8 | held? | end state (epoch 400 or stop) | gate saw a wrong answer |
+|---|---|---|---|---|
+| GROWTH | 40 (min lead +0.006) | no | 7/8, item 0 lead -0.17, max abs w 3.38 | every epoch to 400 |
+| SHAM | 30 | yes, solved (RAN_TO_END at 75, lead +0.21) | 8/8 | to 46 |
+| BARE | 234 (min lead +0.005) | no | cycles 4-8 right; at the band (4.0) from 125 | every epoch to 400 |
+
+Warm GROWTH (same harness, live): no wrong answer at the gate after epoch 28, as in rounds 1-2.
+
+**Read (A and B confirmed):** the warm key explains the starvation, not GROWTH's failure. One seed: a lead until
+50191 and 50196 agree.
+
+**Checks asked by A and B:**
+- *Per-step item attribution, cold GROWTH, epochs 40-400 (A 2, B 1).* 598 steps: item 0 ('oak owl' -> GREET) 278,
+  item 7 ('oak owl' -> GOAL, same probe text, other label) 288, all other items 32. Item 0's own steps raise its
+  lead by +60,670 (raw score units: the codes are unnormalised time ranks); item 7's steps lower it by -62,773; the
+  others together add +2,000. Net -0.28 per epoch on item 0. The steps interleave 0 and 7 with no fixed period
+  (none of length 12 or less at 90%). This is **C4, a two-item cancellation at fixed step size, below the band**
+  (max abs w 3.38 < 4.0, so not the C2 clamp). Cold BARE from epoch 125 trades all eight items at the band.
+- *(R/gamma)^2 beside it.* Cold GROWTH's re-certificate is SEPARABLE_IN_CONE, margin 0.289 (T = 0.211), held at
+  every later checkpoint (0.2893 at 50, 225, 250): (1.876 / 0.289)^2 = 42.1. A separating solution inside the cone
+  exists at all times; the reader's step does not reach it in 360 epochs. C3 does not explain this; C4 does.
+- *BARE 8/8 at 234 and GROWTH 8/8 at 40 against the certificates (A 3).* BARE's certificate stays CAPACITY_IN_BAND
+  with margin 0.100 < T at every checkpoint, so a lead of +0.005 is consistent: below T, below the certified
+  maximum. No INSTRUMENT check is raised. Neither 8/8 counts as a solve: the driver reads only at checkpoints (every
+  25 epochs) and requires floors (lead >= T). Epochs 40 and 234 are not checkpoints, and both leads are under T.
+- *A's leakage guess:* tested, not supported. The episode before each cold-gate 'oak owl' teach is spread (elm fox
+  210, elm owl 199, oak fox 187, oak owl 105). The warm-gap mechanism stays unnamed; the cold key removes it.
+- *Identity replay:* live Windows reproduces the counted run's applied outcomes on 60 of 60 warm epochs.
+- *Overlay-inert red:* the local digest was unstable run to run (finding below). With case-insensitive masking
+  (7a16a390d), three 2-epoch runs (overlay on, overlay off twice) give identical digests. The 60-epoch pair is
+  rerunning.
+
+**Digest masking finding (A 4, B 2).** `tests/unit_source_recut.py::state_digest` masks `" at 0x[0-9a-f]+"`, lowercase
+only. Windows reprs carry uppercase hex, so on Windows the digest changes run to run (it was also the round-1 bind
+mismatch). The one object repr in the digest is `KernelLsmPool` inside P's snapshot (type only once masked; the
+pool's state enters through `fingerprint()`). Checks that used the digest in the counted run: the Stepper's resume
+compare (never used: `resumed_at` is empty on all 24 records, none VOID) and the night early-stop (11 records stop
+on "the state digest equals night k-1's"). All 24 records ran on `x86_64` Linux, where reprs are lowercase and fully
+masked, so every digest compare there was on address-free content. None is void. Before any Windows resume, the
+counted driver needs the case-insensitive mask plus a red (two reprs differing only in hex case give one digest).
+
+**Next (B):** if 50191 and 50196 show the same two-item cancellation, the next row is the reader rule, with the
+Dec 7 multi-constraint step as the first candidate. It also covers cold BARE cycling at the band.
