@@ -77,3 +77,40 @@ next row is the episode-level target A proposed. Floor CHOSEN, not derived.
 - The context-witness CONTEXT arm (addccb547) is not reused by this row and retires under P3 when this row's
   build lands.
 - One exposed dev set; no claim at scale until the counted run.
+
+## Amendment r2, 2026-12-08 19:41Z (pre-data; A CONFIRMED, B pending): cut B, rule B, n = 24
+
+Dated, before any counted seed. Reason: the dev gate (look doc, "Filtered births dev gate") showed the gain
+comes from the k = 4 births, not the filter: FILTERED 3/3 and POOL 3/3 solved against cold TEXT 0/3, with 0
+discordant FILTERED-POOL pairs. FILTERED vs POOL is unsizable from dev (n = 3, 0 discordant): a scale
+statement, not a null.
+
+- **Primary (adoption):** POOL vs TEXT on SOLVED-LEARNED under cold teach, cap 400, no nights in teach. If POOL
+  wins, the record reads "random-feedback births beat today's per-text witness target".
+- **FILTERED is no longer an arm.** The filter's clause 1, clause 2 and spill are logged report-only beside each
+  POOL admit (the staged read already runs per birth). Single-draw SHAM stays report-only beside POOL (cold
+  2/3); if it equals POOL, the simpler single draw is adopted by a later amendment.
+- **Harm endpoint (A), report-only, not sized:** per seed, whether any POOL admit drops a pair below its no-unit
+  |dphi|. **Filter comeback rule (A, chosen):** if that happens on >= 3 of 24 seeds, the adopted form carries the
+  filter (the dormant code, about 0.07 s per candidate).
+- **Decision rule (B), one look:** exact one-sided binomial (McNemar) on discordant pairs, POOL wins iff
+  P(X >= fav | d, 1/2) <= 0.025. This leaves INTENTS-1207's ">= 6 of 8" bar, because that bar's "none against"
+  form loses most of its power at any nonzero TEXT rate (g3-filtered-births-power-sim-1208.py: 0.53 at
+  p_text 0.05, p_arm 0.45, n = 20).
+- **n = 24 fresh seeds per arm**, sized at p_text = 0.05 (cold TEXT 0/11 bounds its rate only below about 0.24)
+  and p_arm = 0.45: power 0.87. Fallback, decided and written before any claim, only if 24 fresh seeds can't be
+  had: rule A (p <= 0.05 plus >= 6 favouring) at n = 20, power 0.83 at the same anchor.
+- **Power table** (g3-pool-births-power-sim-rules-1208.py, 20k runs, INDEPENDENT SEEDS, OPTIMISTIC):
+
+| n | rule B, p_text .05 (p_arm .45 / .6) | rule B, p_text .125 | rule A, p_text .05 |
+|---|---|---|---|
+| 20 | 0.76 / 0.96 | 0.47 / 0.82 | 0.83 / 0.98 |
+| 24 | 0.87 / 0.99 | 0.58 / 0.91 | 0.92 / 1.00 |
+
+  Null false-win at n = 20 (p = 0.1 / 0.3 / 0.5): rule B 0.2% / 0.9% / 1.1%; rule A 0.2% / 1.8% / 2.1%.
+- **Held silence:** the scoped door read is the guard; the unscoped bound must not gate (it refused every birth,
+  silent ones included; 184f75957). **Owed before any live use, not before this run:** the breadth-vs-held-
+  silence scale signal is unmeasured; it needs a report-only fixture where several solved actors' held texts
+  overlap P's.
+- The episode-level row stays parked (its trigger did not fire: 1 of 4 FILTERED draws grew nothing).
+- Seeds: 24 fresh, claimed through the coordinator. First live use is Luan's.
