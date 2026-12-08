@@ -175,6 +175,63 @@ EXEMPT = {
         "This row is an instrument row like pool_ir, not the dormancy EXEMPT the owner ruled out for the nulled implementation "
         "(D-472, (d)). Retire this row when the G1C-NEW record (NULL-RECORD, RUN-RECORD or PASS) is closed and no replay needs it.",
     ),
+    "ci1_driver": (
+        "permanent",
+        "CI1's per-task driver (CI1 PREREG v6, frozen sha256 1ee6d48e...d408, s3, s4, 0b 8c): builds one task's brain from "
+        "the arm table, feeds recordings with break_chain then set_class_target, interleaves arm R's replay, waits for a "
+        "refit and evaluates last. A governed measurement instrument, not a mechanism, never reached from a live root. "
+        "Consumers: tests/test_ci1_driver.py, run_selfchecks and the CI1 campaign (T130). Retire with CI1's terminal record.",
+    ),
+    "ci1_preseed": (
+        "permanent",
+        "CI1's pre-seed case harness (CALIBRATION-EXPECTED s1-s2): maps each pre-seed case and red tag to its planted test "
+        "and prints anchored OK/FAIL/OWED lines plus one summary. A governed measurement instrument, not a mechanism, never "
+        "reached from a live root. Consumers: tests/test_ci1_preseed.py, run_selfchecks and the CI1 calibration script. "
+        "Retire with CI1's terminal record.",
+    ),
+    "ci1_store_audit": (
+        "permanent",
+        "CI1's closed store-audit census (CI1 PREREG v6, frozen sha256 1ee6d48e...d408, s3.8): enumerates sequence-holding "
+        "attributes on a ticking CI1 brain against a disposition table; OWED rows block data until adjudicated. A governed "
+        "measurement instrument, not a mechanism, never reached from a live root. Consumers: tests/test_ci1_store_audit.py, "
+        "run_selfchecks and the CI1 harness (T130). Retire this row when CI1's terminal record is closed.",
+    ),
+    "ci1_census": (
+        "permanent",
+        "CI1's R-L5 census (CI1 PREREG v6, frozen sha256 1ee6d48e...d408, s3.3): an AST walk counting readers of the "
+        "four past-episode stores per (enclosing function, attribute), pinned. A governed measurement instrument, not a "
+        "mechanism, never reached from a live root. Consumers: tests/test_ci1_census.py, run_selfchecks and the CI1 harness "
+        "(T130). Retire this row when CI1's terminal record is closed.",
+    ),
+    "ci1_ledger": (
+        "permanent",
+        "CI1's origin-tagged ledger (CI1 PREREG v6, frozen sha256 1ee6d48e...d408, s3.3): taps the grower's observe and "
+        "refit and reads CI0's buffered_pairs to check every item's class against the current task (R's replay exempt). "
+        "A governed measurement instrument, not a mechanism, never reached from a live root. Consumers: "
+        "tests/test_ci1_ledger.py, run_selfchecks and the CI1 harness (T130). Retire this row when CI1's terminal record is closed.",
+    ),
+    "ci1_eval": (
+        "permanent",
+        "CI1's one eval path (CI1 PREREG v6, frozen sha256 1ee6d48e...d408, s3.5 K2): per-bin pool step through "
+        "Brain._drive_reservoir and grower scores summed over a recording, never observe, never a journal write. A governed "
+        "measurement instrument, not a mechanism, never reached from a live root. Consumers: tests/test_ci1_eval.py, "
+        "run_selfchecks and the CI1 harness (T130). Retire this row when CI1's terminal record is closed.",
+    ),
+    "ci1_arms": (
+        "permanent",
+        "CI1's arm table (CI1 PREREG v6, frozen sha256 1ee6d48e...d408, s4, 0b 8c): maps the six arm names to CI0's "
+        "grower_kwargs and the shared make_brain kwargs. A governed measurement instrument, not a mechanism: no learning rule, "
+        "no tick path, never reached from a live root. Consumers: tests/test_ci1_arms.py, run_selfchecks and the CI1 harness "
+        "(T130). Retire this row when CI1's terminal record is closed and no replay needs it.",
+    ),
+    "ci1_stream": (
+        "permanent",
+        "CI1's class-incremental task stream (CI1 PREREG v6, frozen sha256 1ee6d48e...d408, 0b items 1, 4, 8b): the class "
+        "order, task recordings, seed blocks and the in-stream PROJ front-end fit. A governed measurement instrument, not a "
+        "mechanism: pure functions over SHD indices, no learning rule, no tick path, never reached from a live root. "
+        "Consumers: tests/test_ci1_stream.py, run_selfchecks and the CI1 harness (T130). Retire this row when CI1's terminal "
+        "record is closed and no replay needs the stream.",
+    ),
     "ci_in_readout": (
         "permanent",
         "G1C-NEW's pool-free reference readout, Gate 1's e1 / e2 contrast and the registered known answers (PREREG-NEW.md "
