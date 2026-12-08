@@ -185,3 +185,36 @@ taught on and what it is read on, for the items whose context or probe the unit 
 never sees the wrong held read. This is a teach-versus-read input inconsistency created by growth, so the open
 question is how the teach-time features are built differently from the held key (`_reader_label_1a`'s `features`
 versus `posed_keys`).
+
+## Literature Luan sent: Huang et al. 2023, NDSNN (arXiv 2304.12214), read 2026-12-08
+
+**What it does.** "Neurogenesis dynamics" here is drop-and-grow of CONNECTIONS in a sparse SNN, not of neurons.
+Every ΔT iterations it:
+- drops the weights closest to zero, with a cosine-annealed death ratio;
+- grows new connections where the loss GRADIENT magnitude is largest (RigL-style);
+- drops more than it grows, so the network gets sparser over training (cubic sparsity schedule).
+
+New connections are trained by the same rule as every other active weight from the moment they appear. Training
+is BPTT with surrogate gradients.
+
+**Results.** Higher accuracy than LTH, SET and RigL at 90-99% sparsity on CIFAR-10, CIFAR-100 and Tiny-ImageNet
+(for example +20.5 points over LTH on Tiny-ImageNet at 99% sparsity with ResNet-19), at 31-41% of LTH's training
+cost.
+
+**What maps onto this row:**
+1. **Growth placed by the learning signal.** It grows where the error signal is largest. Our reader's error signal
+   is silent on the stuck item (the teach-versus-read gap above), so any error-directed growth would see nothing
+   there. The gap has to be closed first.
+2. **New units plastic from birth.** Grown connections learn under the same rule from the moment they exist. This
+   is the C6 contrast: our `GrownUnit.w_in` is frozen at admission.
+3. **Drop smallest, net shrink under a budget.** This matches P4d's "grow while unsolved, pause at a budget, sleep
+   prunes".
+
+**What does not map.** Its training rule is backprop (BPTT). Under the e-prop invariant and P7 ("adopt the
+library, not its training rule"), only the placement idea could be ported. Its gradient score would be replaced by
+a local score: eligibility times the reader's own error on that input. It is evidence about sparse-connection
+training on image benchmarks; it says nothing about whether a grown unit becomes learnable by a local rule.
+
+**Disposition.** It is a candidate for a later, separately pre-registered row: local-signal-placed connection
+growth with plastic-from-birth newborns and sleep pruning. That row comes after the teach-versus-read gap is
+resolved, because without an error signal on the failing item there is nothing to place growth by.
