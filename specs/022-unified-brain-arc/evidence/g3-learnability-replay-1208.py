@@ -83,6 +83,25 @@ def main(seed, arm, out, stop_epoch=52, mode="replay"):
         return r
 
     real_bind = R._bind_p
+    # Finding (2026-12-08): R.state_digest masks " at 0x[0-9a-f]+" (lowercase); Windows reprs carry uppercase hex
+    # (e.g. "object at 0x000001DB...") so the digest is NOT stable run to run on Windows. The local digest logged
+    # here masks case-insensitively; the stored rows' digests are untouched and still never compared.
+    import re as _re
+
+    real_sd = R.state_digest
+
+    def sd(brain, ledger, loop):
+        a = brain._g9_actors[R.P]
+        real_snap = a.snapshot
+        snap = _re.sub(r" at 0x[0-9a-fA-F]+", "", json.dumps(real_snap(), default=repr, sort_keys=True))
+        blob = json.dumps(
+            {"p": snap, "pool": a.reader.drive._pool.fingerprint(), "pop": brain._g9_population.state(),
+             "births": ledger.birth_records(), "loop": loop},
+            sort_keys=True, default=repr,
+        )
+        return hashlib.sha256(_re.sub(r" at 0x[0-9a-fA-F]+", "", blob).encode()).hexdigest()
+
+    R.state_digest = sd
 
     def bind(brain, seed_):
         state["brain"] = brain
@@ -215,6 +234,7 @@ def main(seed, arm, out, stop_epoch=52, mode="replay"):
     finally:
         R.Stepper.step, il.SpikingInteractionLearner.interact = real_step, real_interact
         pp.platform_key, R._bind_p = real_platform, real_bind
+        R.state_digest = real_sd
         pp2.PosedActor._reader_label_1a = real_1a
         R.rr._read = real_read
         il.SpikingInteractionLearner._deposit = real_deposit
