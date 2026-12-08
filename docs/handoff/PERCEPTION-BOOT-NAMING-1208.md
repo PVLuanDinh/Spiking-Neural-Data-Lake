@@ -1,0 +1,60 @@
+# Perception boot naming (owed item 17, reviewer A) -- design note for A+B, code lens C+D
+
+Branch `claude/project-thread-2jk1gf` on the landing branch (PR 18, 223940e7). Reds 4b31b34e
+(`tests/test_perception_boot_named.py`, 6 tests), build d56b58b3 (`engine/brain.py` only). Cloud,
+stdlib tier, nothing on the live brain, no new lake write.
+
+## What is built
+
+`Brain._perception_boot`, computed once in `__init__` right after the prototype restore:
+
+```
+{"tier", "real", "audio",                  # as R2's _perception (PR 55 blob 7b8f5def)
+ "assets": {SNN_EPROP_CKPT, SNN_PERCEPTION_PACK, SNN_EPROP_AUDIO_CKPT, SNN_SHD_PACK: sha256|None},
+ "asset_rule": "model_asset",               # _model_asset(env, rel): env as given, else repo root
+ "missing": [{"asset", "why", "path"}]}
+```
+
+Same asset table and rule as the R2 instrument; the table now lives in `brain.py`
+(`_PERCEPTION_ASSETS`, `_asset_sha`). R2 is not changed (its tree is pinned).
+
+`missing` = an asset this boot EXPECTED and did not get:
+
+| why | when |
+|---|---|
+| configured | an `SNN_*` override is set NON-EMPTY and its path is not a file (empty = deliberate no asset, unchanged) |
+| failed | a checkpoint file is there but its encoder did not load (was the blanket `except`, no trace) |
+| home | the home holds vision/audio prototypes (restored, or carried after a refusal) but this boot has no real percepts of that kind |
+
+Logging: a persisting boot prints `perception boot: tier=... real=... audio=... <env>=<sha12|absent>`
+to stderr. Any `missing` prints `PERCEPTION DEGRADED: expected and missing: ...` on every boot
+(persisting or not). Hermetic `persist=False` brains with nothing missing stay quiet.
+
+Tests: 6/6 green in the cloud; `test_perception_assets_root` unchanged (3 pass, 3 skip, no
+encoders here). Neighbouring brain tests (9 files): the same 16 failures on the base and on the build
+(`test_grower` byte-identity vs machine-pinned traces, `test_binding_instrument` faulted binder), none
+new.
+
+## Asked of A+B
+
+1. **Refuse or boot degraded-and-named?** Built: degraded-and-named. Reasons: a missing `models/`
+   file would otherwise stop the always-on daemon; nothing is lost (home prototypes stay restored or
+   carried and are flushed back unchanged); every row/record can carry the tier and shas, and R2's
+   `perception_mismatch` already refuses comparisons across unequal tiers. Alternative: refuse when
+   `persist` and `missing` is non-empty, with a named override to boot degraded. Your call.
+2. **The "home" signal.** It reads existing home data (real-percept prototypes), so no new write.
+   The stronger signal, a home record of the last boot's tier and shas compared at the next boot,
+   needs a new lake write each boot; not built. Want it?
+3. **Encoder present, pack absent.** Not counted as expected today (tier `eprop-snn`, `real` False,
+   nothing in `missing`). An encoder on disk arguably means real frames were intended. Count it?
+4. **state() exposure.** Kept on the brain only; adding a `state()` key changes the pinned leaf-path
+   count. Leave it, or add it with the count change?
+5. **Boot cost.** Each boot hashes the files that exist (repo packs 0.75 + 1.6 MB; machine
+   checkpoint sizes not measured here). Acceptable, or cache like R2's `R2_ASSET_SHA_CACHE`?
+
+## Asked of C+D (code)
+
+`brain.py` `_PERCEPTION_ASSETS`/`_asset_sha` (after `_model_asset`), `Brain._name_perception_boot`
+(before `_attach_percept_transitions`), one call line after the prototype restore. Check the
+`failed` rule (`loaded[env] is None` with the file present), and the `home` rule
+(`n_units` or a carried `vis`/`aud` record).
