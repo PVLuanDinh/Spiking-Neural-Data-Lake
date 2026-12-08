@@ -43,9 +43,10 @@ def main(seed, arm, out, stop_epoch=52, mode="replay"):
     seed, stop_epoch = int(seed), int(stop_epoch)
     assert mode in ("replay", "warm", "warm-bare", "cold"), mode
     live = mode != "replay"
-    # CONTEXT (context-witness r1 dev gate) has no counted rows: it borrows GROWTH's, which are live after bind
-    src = "GROWTH" if arm == "CONTEXT" else arm
-    assert live or src == arm, "CONTEXT runs live only"
+    # arms with no counted rows (context-witness CONTEXT, retired; filtered births FILTERED / POOL) borrow
+    # GROWTH's rows, which are live after bind
+    src = "GROWTH" if arm in ("CONTEXT", "FILTERED", "POOL") else arm
+    assert live or src == arm, f"{arm} runs live only"
     tmp = pathlib.Path(tempfile.mkdtemp(prefix="learnability-"))
     rows = tmp / f"{seed}-{arm}.rows.jsonl"
     with gzip.open(ROWS / f"{seed}-{src}.rows.jsonl.gz", "rt") as f, open(rows, "w") as g:
