@@ -4200,6 +4200,7 @@ class Brain:
         """Telemetry for /api/state. Adds a COMPACT self_state view of the evolving self-model."""
         from snn_data_lake.engine.report_channel import snapshot as _report_snapshot
         from snn_data_lake.instruments.report_order_probe import _t081_top_margin
+        from snn_data_lake.substrate.binlog import CAP_EVENTS as _binlog_cap_events
 
         # T081 (2026-09-16, evidence/t081-report-order.md 2.6 PASS): the ARM's bus, bound ONCE so
         # `workspace_report` and `report_order_margin` below are two readings of the SAME object
@@ -4253,6 +4254,10 @@ class Brain:
             # not a reading about the brain.
             "append_floods": self._append_floods,
             "append_flood_last": self._append_flood_last,
+            # Torn-tail fix (2026-12-05): saves this process refused for exceeding the lake's frame cap
+            # (state lost, so never only on stderr), and saves above 1/8 of the cap (revisit the cap).
+            "lake_cap_refused": _binlog_cap_events["refused"],
+            "lake_cap_warned": _binlog_cap_events["warned"],
             # ---- diffuse neuromodulator levels (stepped EVERY wake tick; previously live but unexposed) ----
             # Raw levels only. Derived quantities (distance travelled, place error) are the reader's job --
             # state() must not carry two representations of the same fact.
