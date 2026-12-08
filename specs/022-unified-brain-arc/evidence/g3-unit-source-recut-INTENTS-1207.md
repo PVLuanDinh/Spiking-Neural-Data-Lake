@@ -468,3 +468,20 @@ epochs (the cap allows none).
 - **Rerun:** all 24 jobs from fresh rows, one pin /home/claude/pin-usr2 at 89d6019ee, out /tmp/usr_counted,
   started 02:09Z. BARE check (B): a watcher compares the new 50190/50191 BARE rows with the VOID BARE rows
   over their common prefix every 30 s; any difference stops the run.
+
+### 9.15 Read script (pre-data; B confirmed abf004abf, A cleared it with fixes, relayed 03:41Z)
+
+- `tests/unit_source_recut_read.py`, run once after all 24 jobs. Folds: (A1) fewer than 6 discordant pairs =
+  INCONCLUSIVE; 6 or more with any pair against GROWTH = NOT SHOWN for that comparison, never
+  INCONCLUSIVE. (A2) SHAM <= 2/8 counts counted_solve; raw SHAM installs are reported beside it. (B1) the
+  SHAM bound is floor(2/8 x n): 2 at n = 8, **1 at n = 7**.
+- (A3) Preflight of record: the unstubbed licensed draw on dev seed 0 through draw:1 and recert:1 at
+  89d6019ee (9.14, 02:05Z).
+- (A4) The BARE byte-check (9.14) compared row bytes only (`cmp` over the common prefix); no outcome
+  field of any row or result was looked at. It passed: 50190-BARE equal on all 105 common rows, 50191-BARE
+  on all 16.
+- (B2) Guard label in full: "fixture plants by live identity" means the solved set's ii.xor answers are
+  planted on its live learner (the driver's indicator plant) and reach c1d as a part answer, so
+  GUARD_OTHERS (and the per-install held_out compare) proves byte-equality of ii.xor's and c1d's held_out
+  against PLANTED answers. B's reading is right for those two; ii.twin's held_out is a learned (RSTDP_D)
+  answer, so for twin the guard is against a learned answer.

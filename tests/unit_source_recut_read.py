@@ -9,8 +9,14 @@
    kind, 14/14 re-tests on that side) on every arm; excluded seeds are reported, never replaced;
    the bar is ceil(6/8 x n) with n >= 7, else UNREAD.
 3. MET (9.1 + 9.12.2): GROWTH counted solves >= bar; the paired sign rule on counted_solve vs SHAM
-   and vs BARE (>= 6 discordant pairs favouring GROWTH and none against; fewer than 6 discordant =
-   INCONCLUSIVE); SHAM <= 2/8 for the comparative claim; no fault on any run.
+   and vs BARE (>= 6 discordant pairs favouring GROWTH and none against). Two outcomes stay distinct
+   (A1): fewer than 6 discordant pairs = INCONCLUSIVE; 6 or more with any pair against GROWTH = NOT
+   SHOWN for that comparison, never INCONCLUSIVE. SHAM <= 2/8 for the comparative claim counts
+   counted_solve, raw SHAM installs reported beside it (A2); the bound is floor(2/8 x n), so at
+   n = 7 it is 1 (B1). No fault on any run.
+5. Guard label (B2): "fixture plants by live identity" = the solved set's ii.xor answers are planted
+   on its live learner (and reach c1d as a part answer), so GUARD_OTHERS proves byte-equality of
+   ii.xor's and c1d's held_out against PLANTED answers; ii.twin's is a learned (RSTDP_D) answer.
 4. Per arm: counted solves, raw installs, cone-moved installs, learned-only solves, install nights,
    harm (admits - k*, k* = 1), install seconds; A's headline row (seeds solved through a cone-moved
    install); BARE's cone-moved rate beside the GROWTH count when above zero.
@@ -24,6 +30,11 @@ import sys
 SEEDS = tuple(range(50190, 50198))
 ARMS = ("GROWTH", "SHAM", "BARE")
 KSTAR = 1
+GUARD_LABEL = (
+    "fixture plants by live identity: the solved set's ii.xor answers are planted on its live "
+    "learner and reach c1d as a part answer, so GUARD_OTHERS proves byte-equality of ii.xor's "
+    "and c1d's held_out against planted answers; ii.twin's is a learned answer"
+)
 CAPACITY = ("CAPACITY_IN_CONE", "CAPACITY_IN_BAND", "CAPACITY_AT_RESOLUTION")
 
 
@@ -67,7 +78,7 @@ def _sign(pairs):
     against = sum(1 for g, x in pairs if x and not g)
     if favour + against < 6:
         return "INCONCLUSIVE", favour, against
-    return ("GROWTH BEATS" if favour >= 6 and against == 0 else "NOT MET"), favour, against
+    return ("GROWTH BEATS" if favour >= 6 and against == 0 else "NOT SHOWN"), favour, against
 
 
 def read(out):
@@ -163,6 +174,9 @@ def read(out):
             "paired": {
                 a: {"verdict": v[0], "favour": v[1], "against": v[2]} for a, v in vs.items()
             },
+            "sham_bound": math.floor(2 / 8 * n),
+            "sham_counted_solves": per_arm["SHAM"]["counted_solve"],
+            "sham_raw_installs": per_arm["SHAM"]["raw_installs"],
             "sham_at_most_2_of_8": sham_ok,
             "reading": "MET"
             if met
@@ -175,7 +189,7 @@ def read(out):
             ),
             "comparative_claim": bool(met and sham_ok),
             "bare_cone_moved_rate": per_arm["BARE"]["cone_moved_installs"] / n,
-            "guard_label": "fixture plants by live identity",
+            "guard_label": GUARD_LABEL,
         }
     )
     return report
