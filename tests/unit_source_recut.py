@@ -199,9 +199,10 @@ def _solved_set(home, brain, labels, log, seed):
     return out
 
 
-def _bind_p(brain, seed):
+def _bind_p(brain, seed, cold=False):
     """P joins with the silent seed unit, origin "born" (a constructed actor takes no
-    admits); the reader marked as 484f33f2 measured it."""
+    admits); the reader marked as 484f33f2 measured it. `cold` (POOL counted run, filtered
+    births amendment r2): P's teach gate keys cold (teach_key cold_v1), every arm alike."""
     from test_g9_posed_actor import _bind
 
     from snn_data_lake.readout import inseparable_problem as ip
@@ -215,6 +216,8 @@ def _bind_p(brain, seed):
         f["teach_cap"] = pp.teach_cap_for(f["problem_id"], seed)
         wm = pp.canonical_out_w_max(len(f["labels"]), f["seed"])
         f["reader_band"] = {"form": pp.READER_BAND_FORM, "w_max": wm}
+        if cold:
+            f["teach_key"] = pp.TEACH_KEY_COLD
         return real(f)
 
     unit = s0._seed_unit(len(ip._probe().responses))
@@ -608,6 +611,7 @@ def run(
     n_nights=N_NIGHTS,
     kill=None,
     hooks=None,
+    cold=False,
 ):
     """One (seed, arm) run, resumable from `path`. `hooks` (reds only) replaces the expensive reads:
     {"certificate": fn(brain, seed), "column": fn(brain, seed, cand, kind),
@@ -691,7 +695,7 @@ def run(
         before = {p: brain.held_output_record(p) for p in held_pids}
 
         def bind(_):
-            ctx["ledger"], _a, ctx["d1"] = _bind_p(brain, seed)
+            ctx["ledger"], _a, ctx["d1"] = _bind_p(brain, seed, **({"cold": True} if cold else {}))
             return "bound"
 
         st.step("bind", apply=bind)
@@ -1080,10 +1084,36 @@ def judged(outdir, seed, arm):
     os.replace(tmp, done)
 
 
+# filtered births amendment r2 (A+B 19:41Z): POOL vs TEXT (GROWTH), SHAM report-only;
+# cold teach, no nights
+POOL_SEEDS = tuple(range(50206, 50230))  # 24 fresh, size = cap; SEEDS.md claim line names the block
+POOL_JOB_ARMS = ("POOL", "GROWTH", "SHAM")
+
+
+def judged_pool(outdir, seed, arm):
+    """One POOL-row judged job: cold teach, no nights (installs off), endpoint SOLVED-LEARNED
+    (tier SOLVED-HELD, provenance LEARNED). A finished job never reruns. Nothing is read here."""
+    seed = int(seed)
+    if seed not in POOL_SEEDS or arm not in POOL_JOB_ARMS:
+        raise SystemExit(f"not a POOL-row job: {seed} {arm}")
+    done = pathlib.Path(outdir, f"{seed}-{arm}.json")
+    if done.exists():
+        return
+    r = run_resumable(seed, arm, outdir, cold=True, n_nights=0)
+    r["guard_label"] = GUARD_LABEL
+    tmp = done.with_suffix(".tmp")
+    tmp.write_text(json.dumps(r, indent=1, default=str))
+    os.replace(tmp, done)
+
+
 if __name__ == "__main__":
     if sys.argv[1] == "--dev":
         dev(*sys.argv[2:])
     elif sys.argv[1] == "--judged":
         judged(*sys.argv[2:])
+    elif sys.argv[1] == "--pool-judged":
+        judged_pool(*sys.argv[2:])
     else:
-        raise SystemExit("usage: --dev OUTDIR [ARM] | --judged OUTDIR SEED ARM")
+        raise SystemExit(
+            "usage: --dev OUTDIR [ARM] | --judged OUTDIR SEED ARM | --pool-judged OUTDIR SEED ARM"
+        )
