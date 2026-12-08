@@ -386,7 +386,7 @@ def _stage_births(brain, seed, arm, ordinal, uid, support, kind, draw_fn, col_fn
             {"source": lab, "target": uid, "sign": 1, "weight": 0.2, "delay": 0}
             for lab in a.reader.labels
         ]
-        refused, _, _ = pp.held_silence(brain._g9_actors, P, (unit,), attach)
+        refused, _, _ = pp.held_silence(brain._g9_actors, P, (unit,), attach)  # unscoped bound
         births.append(
             {
                 "j": j,
@@ -396,7 +396,10 @@ def _stage_births(brain, seed, arm, ordinal, uid, support, kind, draw_fn, col_fn
                 "stuck_dphi": None if stuck is None else staged[stuck],
                 "clause1": c1,
                 "clause2": c2,
-                "held_silence_refused": sorted(refused),
+                # the door judges a scoped birth only on actors in its scope ([P]): that is the
+                # refusal; the unscoped bound is kept as the breadth-vs-silence scale signal
+                "held_silence_refused": sorted(h for h in refused if h == P),
+                "held_silence_unscoped": sorted(refused),
                 "measure_seconds": secs,
             }
         )
