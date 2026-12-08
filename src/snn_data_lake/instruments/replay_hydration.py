@@ -1109,7 +1109,9 @@ def _patch_restore(role):
             proof["cursor_prefix_digest"] = binding if learner._cursor is not None else None
             receipt = json.dumps(proof, sort_keys=True, separators=(",", ":"), allow_nan=False)
             return real_hydrate(
-                learner, events, **{**kw, "receipt": receipt.encode(), "checkpoint_prefix_digest": binding}
+                learner,
+                events,
+                **{**kw, "receipt": receipt.encode(), "checkpoint_prefix_digest": binding},
             )
 
         Learner.hydrate = wake_cursor
