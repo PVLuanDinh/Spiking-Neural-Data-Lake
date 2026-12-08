@@ -859,6 +859,7 @@ class Brain:
         # the tier. Value/representation-only -- an encoder, no actuator route. state()["perception_tier"].
         self._perception_enc = None
         self._perception_tier = "stdlib"
+        self._perception_fail = {}  # kind -> (asset env of the failing stage, repr(exc)); item 17
         self._real_frames = None  # W3b: a pack of REAL N-MNIST event frames (numpy at runtime)
         self._real_labels = None
         self._real_ptr = 0
@@ -928,6 +929,7 @@ class Brain:
             # SHARED setup above (os, the device probe, _load_enc): if that fails neither tier can
             # load, and rolling back both is then correct rather than collateral.
             try:
+                _vstage = "SNN_EPROP_CKPT"  # the file the vision except below names (D, C)
                 _eprop = _model_asset("SNN_EPROP_CKPT", "models/eprop_nmnist.pt")
                 # The ONE vision perception encoder. The surrogate-BPTT fallback that used to sit in
                 # an `else:` here was RETIRED 2026-08-13 (specs/013): two encoders selected by
@@ -935,7 +937,7 @@ class Brain:
                 # extra steps, and the surviving one is the brain-native (e-prop, no backprop) half.
                 # Honest cost: a machine holding only the surrogate checkpoint now gets NO encoder
                 # rather than a working one, and the tier falls to stdlib.
-                if os.path.exists(_eprop):
+                if os.path.isfile(_eprop):
                     from snn_data_lake.sensorimotor.eprop_nmnist import EpropEncoder
 
                     self._perception_enc = _load_enc(EpropEncoder.load, _eprop)
@@ -945,8 +947,9 @@ class Brain:
                 ):  # load the REAL event-frame pack (numpy only at runtime)
                     import numpy as _np
 
+                    _vstage = "SNN_PERCEPTION_PACK"
                     _pack = _model_asset("SNN_PERCEPTION_PACK", "models/nmnist_pack.npz")
-                    if os.path.exists(_pack):
+                    if os.path.isfile(_pack):
                         _d = _np.load(_pack)
                         self._real_frames, self._real_labels = _d["frames"], _d["labels"]
                         # a pack that LOADS is not a pack that carries rows. An empty .npz used to
@@ -958,14 +961,16 @@ class Brain:
                         # pinned contract shape fail-closes EVERY frame at the door (percepts 0,
                         # acc None, this flag still True -- rows exist, they just never validate).
                         self._perceiving_real = bool(self._real_frames.size)
-            except Exception:  # VISION only. The auditory tier below is untouched by this.
+            except Exception as _e:  # VISION only. The auditory tier below is untouched by this.
+                self._perception_fail["vision"] = (_vstage, repr(_e))
                 self._perception_enc = None
                 self._perception_tier = "stdlib"
                 self._perceiving_real = False
 
             try:
+                _astage = "SNN_EPROP_AUDIO_CKPT"
                 _audio = _model_asset("SNN_EPROP_AUDIO_CKPT", "models/eprop_shd.pt")
-                if os.path.exists(
+                if os.path.isfile(
                     _audio
                 ):  # AUDITORY tier (brain-native): e-prop SHD encoder, parallel to vision
                     from snn_data_lake.sensorimotor.eprop_shd import EpropAudioEncoder
@@ -973,16 +978,19 @@ class Brain:
                     self._audio_enc = _load_enc(EpropAudioEncoder.load, _audio)
                     import numpy as _np2
 
+                    _astage = "SNN_SHD_PACK"
                     _apack = _model_asset("SNN_SHD_PACK", "models/shd_pack.npz")
-                    if os.path.exists(_apack):
+                    if os.path.isfile(_apack):
                         _ad = _np2.load(_apack)
                         self._audio_frames, self._audio_labels = _ad["frames"], _ad["labels"]
                         # same counted claim as vision above: loadable != carries rows.
                         self._perceiving_audio = bool(self._audio_frames.size)
-            except Exception:  # AUDIO only. The vision tier above keeps whatever it loaded.
+            except Exception as _e:  # AUDIO only. The vision tier above keeps whatever it loaded.
+                self._perception_fail["audio"] = (_astage, repr(_e))
                 self._audio_enc = None
                 self._perceiving_audio = False
-        except Exception:  # SHARED setup failed -> neither tier can exist. Both roll back.
+        except Exception as _e:  # SHARED setup failed -> neither tier can exist. Both roll back.
+            self._perception_fail = {k: ("setup", repr(_e)) for k in ("vision", "audio")}
             self._perception_enc = None
             self._perception_tier = "stdlib"
             self._perceiving_real = False
@@ -2132,6 +2140,10 @@ class Brain:
             (self._audio_percept, "_aud_learner"),
         ):
             if not percept:
+                continue
+            kind = "vision" if attr == "_vis_learner" else "audio"
+            if kind in self._perception_frozen:  # item 17 Q1: read-only while degraded, counted
+                self._perception_refused[kind] = self._perception_refused.get(kind, 0) + 1
                 continue
             learner = getattr(self, attr)
             if learner is None:
@@ -6380,14 +6392,23 @@ class Brain:
     def _name_perception_boot(self):
         """Owed item 17 (reviewer A): the perception tier this boot landed on and the content sha256
         of each asset `_model_asset` resolves (None: absent), in the R2 instrument's record shape,
-        plus `missing`: every real-frame asset this boot EXPECTED and did not get. Expected =
-        an override set non-empty to a non-file ("configured"), a checkpoint file whose encoder did
-        not load ("failed"), or a home holding prototypes learned from real percepts of a kind this
-        boot does not perceive ("home"). Any miss boots DEGRADED and is named on stderr, never
-        silent; a persisting boot also prints its tier line. Pending A+B: refuse vs degraded."""
+        plus `missing`: every real-frame asset this boot EXPECTED and did not get, by kind
+        (vision/audio). Expected = an override set non-empty to a non-file ("configured"); a stage
+        whose load raised, naming that stage's file and the exception ("failed", C+D); an encoder
+        loaded without its pack ("pack", C); a home holding prototypes learned from real percepts
+        of a kind this boot does not perceive ("home"). Any miss boots DEGRADED and is named on
+        stderr, never silent; a persisting boot also prints its tier line. A+B Q1: a kind missing
+        for "home" or "failed" is FROZEN for the whole boot (`_consume_perception` refuses its
+        percepts, counted in `_perception_refused`), so its restored prototypes flush unchanged."""
         import os
         import sys
 
+        kind_of = {
+            "SNN_EPROP_CKPT": "vision",
+            "SNN_PERCEPTION_PACK": "vision",
+            "SNN_EPROP_AUDIO_CKPT": "audio",
+            "SNN_SHD_PACK": "audio",
+        }
         paths = {env: _model_asset(env, rel) for env, rel in _PERCEPTION_ASSETS}
         rec = {
             "tier": self._perception_tier,
@@ -6397,26 +6418,51 @@ class Brain:
             "asset_rule": "model_asset",
             "missing": [],
         }
-        loaded = {"SNN_EPROP_CKPT": self._perception_enc, "SNN_EPROP_AUDIO_CKPT": self._audio_enc}
+        miss = rec["missing"]
         for env, p in paths.items():
             if os.environ.get(env) and rec["assets"][env] is None:
-                rec["missing"].append({"asset": env, "why": "configured", "path": p})
-            elif env in loaded and rec["assets"][env] is not None and loaded[env] is None:
-                rec["missing"].append({"asset": env, "why": "failed", "path": p})
+                miss.append({"kind": kind_of[env], "asset": env, "why": "configured", "path": p})
+        for kind, (stage, err) in sorted(self._perception_fail.items()):
+            miss.append(
+                {
+                    "kind": kind,
+                    "asset": stage,
+                    "why": "failed",
+                    "path": paths.get(stage),
+                    "error": err,
+                }
+            )
+        listed = {m["asset"] for m in miss}
+        for kind, enc, pack in (
+            ("vision", self._perception_enc, "SNN_PERCEPTION_PACK"),
+            ("audio", self._audio_enc, "SNN_SHD_PACK"),
+        ):
+            if enc is not None and rec["assets"][pack] is None and pack not in listed:
+                miss.append({"kind": kind, "asset": pack, "why": "pack", "path": paths[pack]})
         for kind, learner, carried, flowing in (
             ("vision", self._vis_learner, "vis", rec["real"]),
             ("audio", self._aud_learner, "aud", rec["audio"]),
         ):
             held = (learner.n_units if learner else 0) or carried in self._prototypes_carried
             if held and not flowing:
-                rec["missing"].append({"asset": kind, "why": "home", "path": None})
+                miss.append({"kind": kind, "asset": kind, "why": "home", "path": None})
+        self._perception_frozen = {m["kind"] for m in miss if m["why"] in ("home", "failed")}
+        self._perception_refused = {}
         shas = " ".join(f"{e}={(s or 'absent')[:12]}" for e, s in rec["assets"].items())
         line = f"tier={rec['tier']} real={rec['real']} audio={rec['audio']} {shas}"
         if self._persist:
             print(f"perception boot: {line}", file=sys.stderr)
-        if rec["missing"]:
-            why = "; ".join(f"{m['asset']} {m['why']} ({m['path']})" for m in rec["missing"])
-            print(f"PERCEPTION DEGRADED: expected and missing: {why} -- {line}", file=sys.stderr)
+        if miss:
+            why = "; ".join(
+                f"{m['kind']} {m['asset']} {m['why']} ({m['path']})"
+                + (f" {m['error']}" if "error" in m else "")
+                for m in miss
+            )
+            frozen = sorted(self._perception_frozen) or "none"
+            print(
+                f"PERCEPTION DEGRADED: expected and missing: {why}; frozen: {frozen} -- {line}",
+                file=sys.stderr,
+            )
         return rec
 
     def _attach_percept_transitions(self):
