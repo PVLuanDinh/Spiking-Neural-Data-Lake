@@ -209,3 +209,21 @@ fields only, without `POST_BIND_MARKS = ("composite_solved", "installed")` (the 
 the factory itself is kept whole. New red: a checkpoint after the install restores the installed reader
 and its codec copy round-trips. 32 reds pass. Not covered by a fixture red: the codec copy of a solved
 composite on a port Brain (the dev gate exercises it). Nothing was read from the stopped attempt.
+
+## 14. Dev-gate second attempt: the guard refused for its own copy; fixed (2026-12-08 ~00:10Z)
+
+- The second attempt (8e11efe1) taught the fresh reader to its cap (3,200 teaches; epoch 400: 5/8 right,
+  4/8 ahead, max |w| 4.0) and then `consolidate_posed` refused with CONSOLIDATE_GUARD_OTHERS after 49 s.
+  Nothing was installed.
+- Check (report-only, the same staged state at its start, no weights changed): with EVERY actor of the
+  shared slice staged as codec copies, the records of c1d and ii.xor already differ from the live ones;
+  with only P's copy staged, every record is equal. ii.xor's answer is planted by the dev fixture on the
+  LIVE learner's identity (unit_source_recut `respond`), so a copy reads xor's real answer, and c1d
+  composes from it. The refusal measured the copy, not the install.
+- Fix: only the installing actor is staged (its install changes its reader weights and nothing else), and
+  a null check first: the staged registry, unchanged, must read exactly as the live actors (held_out digests
+  and composite probes), else `CONSOLIDATE_GUARD_UNSOUND`. New red for it; reds 3 and 4 now plant their
+  change keyed on the staged reader holding the installed weights (they keyed on call counts, which the
+  null check shifts). 35 reds pass.
+- The second attempt's rows are kept for the record beside the third (attempt 2 refused, not read as a
+  result of the install).

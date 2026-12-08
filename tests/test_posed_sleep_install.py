@@ -283,14 +283,11 @@ def test_3_a_planted_change_to_another_actors_held_output_refuses(monkeypatch):
         a = _bind_capped(brain)
         w, n = _w(a), len(_sources())
         real = type(brain).held_output_record
-        calls = {"n": 0}
 
-        def moved(self, pid, actors=None):
+        def moved(self, pid, actors=None):  # planted: xor's record moves once TWIN is installed
             rec = real(self, pid, actors)
-            if pid == XOR:
-                calls["n"] += 1
-                if calls["n"] > 1:
-                    rec = {**rec, "digest": "planted"}
+            if pid == XOR and actors is not None and _w(actors[TWIN]) != w:
+                rec = {**rec, "digest": "planted"}
             return rec
 
         monkeypatch.setattr(type(brain), "held_output_record", moved)
@@ -307,11 +304,9 @@ def test_4_a_planted_composite_probe_change_refuses(monkeypatch):
         a = _bind_capped(brain, key=False, first=10)
         brain.bind_part_d_reader(_q_factory(brain))
         w, n = _w(a), len(_sources())
-        calls = {"n": 0}
 
-        def probe(self, pid, copies):
-            calls["n"] += 1
-            return ["GREET"] if calls["n"] == 1 else ["GOAL"]
+        def probe(self, pid, copies):  # planted: the probe moves once TWIN is installed
+            return ["GOAL"] if TWIN in copies and _w(copies[TWIN]) != w else ["GREET"]
 
         monkeypatch.setattr(type(brain), "_g9_composite_probe", probe)
         with pytest.raises(PosedRefused, match="CONSOLIDATE_GUARD_PROBE"):
@@ -335,6 +330,25 @@ def test_b_the_guards_never_write_the_live_actor(monkeypatch):
         row = brain.consolidate_posed(TWIN, night=1)
         assert live and all(x == w for x in live)
         assert _w(brain._g9_actors[TWIN]) == row["rows"] != w
+
+
+def test_b_a_staged_copy_that_reads_differently_before_any_change_refuses(monkeypatch):
+    """Dev-gate finding (2026-12-07): the guard is sound only if the staged copy, unchanged, reads
+    as the live actors do. A planted difference on the staged registry alone refuses by name."""
+    with _private_brain() as (brain, _):
+        _bind(brain, problem_id=XOR, origin="constructed", first=20)
+        a = _bind_capped(brain)
+        w, n = _w(a), len(_sources())
+        real = type(brain).held_output_record
+
+        def staged_differs(self, pid, actors=None):
+            rec = real(self, pid, actors)
+            return rec if actors is None or pid != XOR else {**rec, "digest": "copy artefact"}
+
+        monkeypatch.setattr(type(brain), "held_output_record", staged_differs)
+        with pytest.raises(PosedRefused, match="CONSOLIDATE_GUARD_UNSOUND"):
+            brain.consolidate_posed(TWIN, night=1)
+        _unchanged(brain, TWIN, w, n)
 
 
 # ---- 5 + F1. journal, replay never re-solves, crash safety ----------------------------------

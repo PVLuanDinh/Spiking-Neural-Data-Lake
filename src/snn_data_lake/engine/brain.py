@@ -6780,10 +6780,23 @@ class Brain:
         }
         # B 22:11Z MEDIUM: the guards are judged on a STAGED copy (the actors' own codecs, the trial
         # fork's copy), never on the live actor, so no read, chat sync or teach can see staged weights
+        # Only the installing actor is staged (its install changes its reader weights and nothing
+        # else). Dev-gate finding 2026-12-07: staging EVERY actor of a shared slice moved c1d's and
+        # ii.xor's records with no weight changed (the dev fixture plants xor's answer by learner
+        # identity), so the guard refused for the copy, not the install. The null check below
+        # refuses by name whenever the staged copy, unchanged, does not read as the live actors do.
         copies, _ = self._g9_copy_slice(self._g9_slice_pids(problem_id))
+        copies = {problem_id: copies[problem_id]}
+        staged = {**self._g9_actors, **copies}
+        null = {p: self.held_output_record(p, staged)["digest"] for p in self._g9_actors}
+        _need(
+            null[problem_id] == self.held_output_record(problem_id)["digest"]
+            and all(null[p] == others[p] for p in others)
+            and all(self._g9_composite_probe(q, copies) == probes[q] for q in composites),
+            "CONSOLIDATE_GUARD_UNSOUND: the staged copy reads differently before any change",
+        )
         for n, row in zip(copies[problem_id].reader.learner.neurons, rows, strict=True):
             n.w = list(row)
-        staged = {**self._g9_actors, **copies}
         probes_after = {q: self._g9_composite_probe(q, copies) for q in composites}
         others_after = {p: self.held_output_record(p, staged)["digest"] for p in others}
         items = self.held_output_record(problem_id, staged)["items"]
