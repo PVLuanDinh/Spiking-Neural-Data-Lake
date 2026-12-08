@@ -49,7 +49,18 @@ Pass only if every row's `perception` reads tier "eprop-snn" and real true, on b
 frames, audio must read true as well. The used-asset shas must be equal across heads. The `--read` of the preflight
 must show no `perception_refused`. Its r2 job time sets the projection below. Stop and report if any check fails.
 
-## Seeds (recommendation; A+B to confirm before the start)
+Added by A (2026-12-08 00:11Z, before queueing):
+1. The live brain's own assets. Hash the files the live brain actually loads, read-only, in its own models\ directory.
+   The preflight compares them with the run's used-asset shas. If any differ, the claim names the assets it ran on and
+   does NOT back a live-restart claim.
+2. Scratch homes only. The instrument gives every job process a fresh private NORD_HOME under the job's scratch
+   directory in `<OUT>` (`run_seed`, `_create_private_home`). The preflight checks that no job path resolves to the
+   owner's live home or to its brain_lake.bin: the live NORD_HOME, the default home and every per-role home in the
+   preflight's stderr and logs. Stop if one does.
+3. Lock. Take HEAVY-RUN.lock for the counted blocks once the PR 14 battery releases it. Record its start and stop in
+   the driver logs (driver-log.jsonl).
+
+## Seeds (A CONFIRMED 2026-12-08 00:11Z; B pending)
 
 Use the RESERVE half of each part's licensed block: P1 15020-15027, P2 15040-15047, P3 15060-15067. These seeds have
 never been read, and the pinned tree licenses them (`R2_CONFIRMATORY_GO=P1|P2|P3`). The alternative is the cloud's own
