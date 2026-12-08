@@ -18,6 +18,8 @@ EPROP = {"tier": "eprop-snn", "real": True, "audio": False, "assets": {"SNN_EPRO
 
 if os.environ.get("R2PT_MUTANT") == "no_refusal":
     rh.perception_mismatch = lambda records: None
+if os.environ.get("R2PT_MUTANT") == "no_used":  # the tier's used assets are never checked
+    rh._used_assets = lambda per: set()
 
 
 def test_equal_named_tiers_are_comparable_and_error_rows_are_skipped():
@@ -170,3 +172,23 @@ def test_an_unreadable_sha_cache_is_treated_as_empty(tmp_path, monkeypatch):
     import json
 
     assert isinstance(json.loads(cache.read_text(encoding="utf-8")), dict)
+
+
+def test_a_used_asset_absent_on_both_heads_refuses_never_equal(tmp_path, monkeypatch):
+    """A 00:06Z: an unreadable cache never turns a used asset into "absent on both, so equal". The
+    cache is only a memo: a present file is re-hashed (never None); a used asset that is None on
+    both heads (real tier) still refuses, since "present on both" fails."""
+
+    class B:
+        _perception_tier, _perceiving_real, _perceiving_audio = "eprop-snn", True, False
+
+    ckpt = tmp_path / "e.pt"
+    ckpt.write_bytes(b"ckpt")
+    cache = tmp_path / "shas.json"
+    cache.write_text("{broken", encoding="utf-8")
+    monkeypatch.setenv("R2_ASSET_SHA_CACHE", str(cache))
+    monkeypatch.setenv("SNN_EPROP_CKPT", str(ckpt))
+    assert rh._perception(B())["assets"]["SNN_EPROP_CKPT"] == hashlib.sha256(b"ckpt").hexdigest()
+    gone = dict(EPROP, assets={"SNN_EPROP_CKPT": None, "SNN_PERCEPTION_PACK": None})
+    c = rh.seed_comparisons({"res_K1": {"perception": gone}}, {"res_K1": {"perception": gone}})
+    assert "absent on a head" in c.get("perception_refused", ""), c.get("perception_refused")
