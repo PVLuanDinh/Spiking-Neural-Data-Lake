@@ -32,3 +32,15 @@ that choosing the neurons beats adding them at random."
   not a re-read of these seeds.
 - Guard label as recorded: GUARD_OTHERS proves ii.xor's and c1d's held_out against planted answers;
   ii.twin's is learned.
+
+## Dated line (reviewer B, 2026-12-08 16:38Z)
+
+The counted run bound P without `teach_key: cold_v1` (tests/unit_source_recut.py at 89d6019ee, `_bind_p`,
+lines 211-216), so every teach took the warm path. After an admit, the warm teach context carries the admitted
+unit's arrivals and traces while the held read clears them; the learnability replay on 50193 (de6716133) shows
+the stuck item taught on an input that differs from its read key. So the online-learning half of this run
+(SHAM 4 learned, GROWTH 0 learned) was taught on warm keys and says nothing yet about which units are learnable;
+the "Notes (B)" observation that selected units only lift to the band edge while random units made the problem
+learnable is withdrawn as a reading until a cold-key replay answers it. The INCONCLUSIVE reading and the install
+counts (installs read cold keys) are unaffected. In the sentence for Luan, "4 of them by ordinary learning" is
+taught-on-warm-keys learning. Author's matching line: d90ee1c3e.
