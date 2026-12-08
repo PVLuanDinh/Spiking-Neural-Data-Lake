@@ -1,0 +1,6 @@
+m-drop rc=1
+m-zero rc=1
+green-c rc=0
+green-e rc=0
+m-kept rc=1
+ALLDONE

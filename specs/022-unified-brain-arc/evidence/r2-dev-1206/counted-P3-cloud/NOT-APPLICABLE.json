@@ -1,0 +1,5 @@
+{
+ "block": "P3",
+ "not_run": ["O_bout", "CTXREAD", "SLEEPDIGEST", "BOUTDIGEST", "BOUTPROGRESS"],
+ "why": "P3 runs only the 24 K1g arms (OWED-RECONCILE-1206.md section 7, PART_BARS P3 = R2-c7); these are R2-c3 tallies over arms P3 does not run. verdict.json is left as written."
+}

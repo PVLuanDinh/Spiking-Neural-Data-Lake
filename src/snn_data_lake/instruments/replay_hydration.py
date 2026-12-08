@@ -263,6 +263,11 @@ P3_ROLES = (
     ("K1g_CROSS", "pre_K1g"),
     ("O_buf", "pre_K1g"),
 ) + tuple((f"K1g_{k}_{side}", "pre_K1g") for k in PERCEPT_PLANTED for side in ("on", "off"))
+#: R2 F2 red (c) (reviewers A-D, 2026-12-07): the same K1g restore with prototype recruitment PLANTED
+#: in session 2 (vigilance raised for its first wake ticks), so every seed exercises a prototype the
+#: killed night's percepts name, never by a seed's luck
+K1G_PLANT = 3
+P3_ROLES += (("pre_K1gP", "pre_K1g0"), ("twin_K1gP", "pre_K1g0"), ("res_K1gP", "pre_K1gP"))
 _PERCEPT_BUFFER = ("buf_x", "buf_y", "cats")
 _PERCEPT_MODEL = ("W", "b", "beta", "units", "traj", "ticks")
 #: planted-fault arms: kind -> the reason the guard must report. The first four are READER faults (the
@@ -700,10 +705,11 @@ def _plant(kind, percept=False):
     # P3 percepts share this identity sequence and may follow the last sleep event.
     events, _ = read_learner_events(tuple(KIND_SPECS))
     if percept:
-        e = _percept_red(kind, events)
-        if not save_episode(e):
-            raise OSError("instrument: planted percept was not appended")
-        return e["event_id"]
+        rows = _percept_red(kind, events)  # REORDER: a later percept first, then the plant
+        for row in rows:
+            if not save_episode(row):
+                raise OSError("instrument: planted percept was not appended")
+        return rows[-1]["event_id"]
     wake = [e for e in events if e["kind"] in ("teach", "turn")]
     last, base = events[-1], wake[-1]
     session, seq = int(last["session"]), int(last["seq"])
@@ -711,8 +717,17 @@ def _plant(kind, percept=False):
     if kind == "DUP":  # a byte-distinct record repeating a ring event's id
         e = dict(wake[-3])
         e["target"] = "GREET" if e["target"] != "GREET" else "GOAL"
-    elif kind == "REORDER":  # an unused id whose (session, seq) regresses
-        e = dict(base, event_id=f"0-{base['seq']}", session="0", source="instrument reorder line")
+    elif kind == "REORDER":  # an unused id whose (session, seq) regresses INSIDE the uncovered tail
+        # R2 F1 (2026-12-07): a regression below the checkpoint cursor is refused by hydrate's
+        # cursor routing too, so the off arm never isolated the reader guard. One effect-free
+        # percept at seq + 2 first (it moves only the cursor), then the turn at the unused seq + 1:
+        # after the cursor, before the last accepted event; only the reader guard refuses it.
+        later = [ev for ev in events if ev["kind"] == "percept"][-1]
+        tail = dict(later, event_id=f"{session}-{seq + 2}", seq=str(seq + 2), session=str(session))
+        tail["pseq"] = str(int(later["pseq"]) + 1)
+        if not save_episode(tail):
+            raise OSError("instrument: tail percept was not appended")
+        e = dict(base, **nxt, source="instrument reorder line")
     elif kind == "HELDOUT":  # eligible-looking, after everything, but held out
         e = dict(base, **nxt, split="heldout", source="instrument heldout line")
     elif kind == "MISSING":  # no target slot
@@ -743,10 +758,10 @@ def _plant(kind, percept=False):
 
 
 def _percept_red(kind, events):
-    """R2-c7's planted `percept` event (2.10), built from the lake's last percept as one more link of
+    """The rows to append for R2-c7's planted `percept` event (2.10), the plant last, built from the lake's last percept as one more link of
     its session's chain (`pseq` + 1): a guard-OFF arm that admits it forms ONE pair the twin never
-    had. DUP repeats an earlier id of that session, REORDER regresses `(session, seq)` to an unused
-    id, and each other kind breaks the one slot its guard checks."""
+    had. DUP repeats an earlier id of that session, REORDER takes the unused seq just below a percept
+    appended first (inside the uncovered tail, R2 F1), and each other kind breaks the one slot its guard checks."""
     from snn_data_lake.growth.neurogenesis_engine import pack_percept, unpack_percept
 
     percepts = [e for e in events if e["kind"] == "percept"]
@@ -757,8 +772,13 @@ def _percept_red(kind, events):
     if kind == "DUP":
         earlier = [p for p in percepts if p["session"] == session][-2]
         e.update(event_id=earlier["event_id"], seq=earlier["seq"])
-    elif kind == "REORDER":
-        e.update(event_id=f"{session}-0", seq="0")
+    elif kind == "REORDER":  # R2 F1: the unused seq, just below a later percept (see `_plant`)
+        # the later percept breaks the pseq chain (+3), so alone it forms no pair; the planted one
+        # continues ITS chain (+4), so only the regressing event adds a pair the twin never had
+        later = dict(last, event_id=f"{session}-{seq + 1}", seq=str(seq + 1))
+        later["pseq"] = str(int(last["pseq"]) + 3)
+        e["pseq"] = str(int(last["pseq"]) + 4)
+        return [later, e]
     elif kind == "HELDOUT":
         e["split"] = "heldout"
     elif kind == "MISSING":
@@ -772,7 +792,7 @@ def _percept_red(kind, events):
         e["provenance"] = "instrument"
     else:
         raise ValueError(f"unknown planted percept kind {kind}")
-    return e
+    return [e]
 
 
 _HOME_MARK = ".replay-hydration-owner"
@@ -865,6 +885,13 @@ def _plant_bout(kind):
     return ep["event_id"]
 
 
+def _has_target(event):
+    from snn_data_lake.substrate.learner_events import KIND_SPECS
+
+    spec = KIND_SPECS.get(event.get("kind"))
+    return spec is not None and "target" in spec["slots"]
+
+
 def _neuter(kind, percept=False):
     """The guard-OFF arm of a planted fault: the reader or the brain admits what its guard refuses.
     With `percept` (R2-c7, 2.10) the same guard is off on the `percept` path: the shared reader AND
@@ -885,7 +912,9 @@ def _neuter(kind, percept=False):
         real = le._refusal
 
         def faulted(event, spec, allow_instrument):
-            if kind == "MISSING" and "target" not in event:
+            # R2 F1 (2026-12-07): pad only a kind that HAS a target slot; padding sleep/percept
+            # events moved the checkpoint's canonical prefix digest, so the binding refused first
+            if kind == "MISSING" and "target" not in event and _has_target(event):
                 event["target"] = "GREET"  # the reader pads the missing label (the fault)
             if kind == "HELDOUT" and event.get("split") == "heldout":
                 event["split"] = "train"  # the split guard neutered
@@ -1281,7 +1310,7 @@ def run_process(role, seed, home, out, head="r2", *, nonce=None, k3_rest=None):
 
         Brain._flush_interaction_learner = sample_before_checkpoint
     seen = _track_clock(role, result)
-    brain = make_brain(seed=seed, persist=True)
+    brain = _made(make_brain(seed=seed, persist=True))
     result["construct_motor"] = motor.n
     result["construct_chrono"] = _chrono(brain)
     # the record the construction adopted (circadian_restored, brain.py:4270 of the circadian fix); read
@@ -1322,7 +1351,110 @@ def run_process(role, seed, home, out, head="r2", *, nonce=None, k3_rest=None):
     os._exit(0)
 
 
+# Perception tier (refit-xplat trace, PR 59, A+B 2026-12-07 C4): the perception tier a row ran on
+# and the sha of every perception asset it could load. Two rows are compared only on equal, named
+# tiers and shas; the seed-15000 machine/cloud diff compared two different tiers.
+_PERCEPTION_ASSETS = (
+    ("SNN_EPROP_CKPT", "models/eprop_nmnist.pt"),
+    ("SNN_PERCEPTION_PACK", "models/nmnist_pack.npz"),
+    ("SNN_EPROP_AUDIO_CKPT", "models/eprop_shd.pt"),
+    ("SNN_SHD_PACK", "models/shd_pack.npz"),
+)
+_PERCEPTION = None  # this process's brain's perception record, written onto every row
+_TIER_KEYS = ("tier", "real", "audio")  # must agree across heads, with the USED assets' shas
+_VISION_ASSETS = ("SNN_EPROP_CKPT", "SNN_PERCEPTION_PACK")
+_AUDIO_ASSETS = ("SNN_EPROP_AUDIO_CKPT", "SNN_SHD_PACK")
+
+
+def _used_assets(per):
+    """The assets this boot's tier actually uses (D 2026-12-07 23:52Z): the vision checkpoint on
+    the e-prop tier, the vision pack when real frames flow, both audio assets when audio flows."""
+    used = set()
+    if per.get("tier") == "eprop-snn":
+        used.add("SNN_EPROP_CKPT")
+    if per.get("real"):
+        used.update(_VISION_ASSETS)
+    if per.get("audio"):
+        used.update(_AUDIO_ASSETS)
+    return used
+
+
+def _perception(brain):
+    """The tier the brain booted on (its own `_perception_tier`, present on every head incl. the
+    base e1b3ae3c), whether real frames/audio flow, and each asset's sha256 (None: absent), resolved
+    exactly as THIS checkout's brain resolves them: `_model_asset` (env, else the repo root) where it
+    exists; on an older build without it (the base head, C H1) the env, else the path relative to
+    the working directory, which is what that build's boot reads."""
+    try:
+        from snn_data_lake.engine.brain import _model_asset
+
+        rule = "model_asset"
+    except ImportError:
+        rule = "env-or-cwd"
+
+        def _model_asset(env, rel):
+            return os.environ.get(env, rel)
+
+    cache_path = os.environ.get("R2_ASSET_SHA_CACHE")  # one job's processes hash each file once (D)
+    cache = {}
+    if cache_path and os.path.isfile(cache_path):
+        try:  # C low: an unreadable cache is an empty one, never a failed row
+            cache = dict(json.loads(Path(cache_path).read_text(encoding="utf-8")))
+        except (OSError, ValueError, TypeError):
+            cache = {}
+
+    def sha(path):
+        if not path or not os.path.isfile(path):
+            return None
+        st = os.stat(path)
+        key = f"{os.path.abspath(path)}|{st.st_size}|{st.st_mtime_ns}"
+        if key not in cache:
+            h = hashlib.sha256()
+            with open(path, "rb") as f:
+                for chunk in iter(lambda: f.read(1 << 20), b""):
+                    h.update(chunk)
+            cache[key] = h.hexdigest()
+        return cache[key]
+
+    per = {
+        "tier": getattr(brain, "_perception_tier", None),
+        "real": bool(getattr(brain, "_perceiving_real", False)),
+        "audio": bool(getattr(brain, "_perceiving_audio", False)),
+        "assets": {env: sha(_model_asset(env, rel)) for env, rel in _PERCEPTION_ASSETS},
+        "asset_rule": rule,
+    }
+    if cache_path:  # temp + rename, so a reader never sees a half-written cache
+        tmp = f"{cache_path}.{os.getpid()}.tmp"
+        Path(tmp).write_text(json.dumps(cache, sort_keys=True), encoding="utf-8")
+        os.replace(tmp, cache_path)
+    return per
+
+
+def _made(brain):
+    global _PERCEPTION
+    _PERCEPTION = _perception(brain)
+    return brain
+
+
+def perception_mismatch(records):
+    """None when every record carries the SAME named perception record (tier + asset shas), else
+    why not. A comparison across rows, seeds, runs or platforms refuses on a reason (C4)."""
+    seen = {}
+    for name, rec in records:
+        if not isinstance(rec, dict) or "error" in rec:
+            continue
+        per = rec.get("perception")
+        if not isinstance(per, dict) or not per.get("tier"):
+            return f"{name}: perception tier not named"
+        seen.setdefault(json.dumps(per, sort_keys=True), name)
+    if len(seen) > 1:
+        return f"unequal perception tiers/asset shas: {sorted(seen.values())}"
+    return None
+
+
 def _write(out, result):
+    if isinstance(result, dict) and _PERCEPTION is not None:
+        result = dict(result, perception=_PERCEPTION)
     Path(out).write_text(json.dumps(result, ensure_ascii=True), encoding="utf-8")
 
 
@@ -1369,7 +1501,7 @@ def run_percept(role, seed, out):
     """One K1g process (2.10), CPU (CUDA refits are not claimed deterministic). `pre_K1g0` runs
     session 1 to a completed night and closes. `pre_K1g` runs session 2 past a refit of its own and
     dies inside the night's `_flush_growth` call (`kill_growth`: the wrapper exits when the call
-    returns, before `_flush_prototypes` and the coverage flush, brain.py:3798-3800); `twin_K1g` runs the same
+    returns, after `_flush_prototypes` since R2 F2 and before the coverage flush); `twin_K1g` runs the same
     schedule, snapshots its buffer there and runs only the grower's sleep step to the next refit;
     `K1g_POS` is that twin with its buffer shuffled across sessions. Every other arm restores a copy
     of the killed home (with its patch or planted percept) and runs the same grower step."""
@@ -1382,11 +1514,11 @@ def run_percept(role, seed, out):
         result["planted"] = _plant(kind, percept=True)
         if role.endswith("_off"):
             _neuter(kind, percept=True)
-    restoring = dict(P3_ROLES)[role] == "pre_K1g"
+    restoring = dict(P3_ROLES)[role] in ("pre_K1g", "pre_K1gP")
     if restoring:
         result["reader"] = _reader_view()
     _track_clock(role, result)
-    brain = make_brain(seed=seed, persist=True, device="cpu")
+    brain = _made(make_brain(seed=seed, persist=True, device="cpu"))
     neuro = brain.neuro
     result["construct_chrono"] = _chrono(brain)
     result["construct_circadian_restored"] = getattr(brain, "_circadian_restored", None)
@@ -1397,6 +1529,16 @@ def run_percept(role, seed, out):
         _write(out, result)
         os._exit(0)
     if not restoring:
+        if role in ("pre_K1gP", "twin_K1gP"):  # red (c): K1G_PLANT recruitments, the real wake path
+            learner = brain.brain.arm.learner
+            start, vigilance = learner.n_units, learner.vigilance
+            learner.vigilance = 1.01  # every novel percept recruits
+            for _ in range(400):
+                if learner.n_units >= start + K1G_PLANT:
+                    break
+                brain.tick()
+            learner.vigilance = vigilance
+            result["planted_recruits"] = learner.n_units - start
         rows, real_flush = len(neuro.trajectory), brain._flush_growth
 
         def boundary(*a, **kw):
@@ -1406,7 +1548,7 @@ def run_percept(role, seed, out):
                 if role == "K1g_POS":
                     half = len(neuro._buf_y) // 2
                     neuro._buf_y = neuro._buf_y[half:] + neuro._buf_y[:half]
-                if role != "pre_K1g":
+                if role not in ("pre_K1g", "pre_K1gP"):
                     result["model"] = _next_refit(neuro)
                 _write(out, result)
                 os._exit(0)
@@ -1500,7 +1642,7 @@ def _fw_reference(role, seed, result):
     of `turn` events the same `respond` call appends in a never-faulted brain."""
     from snn_data_lake.engine.brain import make_brain
 
-    brain = make_brain(seed=seed, persist=True)
+    brain = _made(make_brain(seed=seed, persist=True))
     _fw_a(brain, result)
     if role == "fw_ref_AB":
         brain.brain.teach(*FW_K2)
@@ -1620,7 +1762,7 @@ def _fw_survivor(role, seed, result, out):
     arm = role.rsplit("_", 1)[1] if role.startswith(("fw_t_", "fw_b_", "fw_p_")) else "absent"
     red = "PARTIAL" if role.startswith("fw_p_") else _FW_RED_OF.get(role)
     result.update(kind=kind, arm=arm, red=red)
-    brain = make_brain(seed=seed, persist=True)
+    brain = _made(make_brain(seed=seed, persist=True))
     ixn = brain.brain._ixn
     _fw_a(brain, result)
     a = result["a"]
@@ -1718,7 +1860,7 @@ def _fw_kill_point(role, seed, result, out):
     from snn_data_lake.engine.brain import make_brain
     from snn_data_lake.substrate import home
 
-    brain = make_brain(seed=seed, persist=True)
+    brain = _made(make_brain(seed=seed, persist=True))
     if role == "fw_k_ckpt":
         real = home.save_state
 
@@ -1767,7 +1909,7 @@ def _fw_restart(role, seed, result):
         "prefix_sha": hashlib.sha256(raw0[:end]).hexdigest(),
         "tail": len(raw0) - end,
     }
-    brain = make_brain(seed=seed, persist=True)
+    brain = _made(make_brain(seed=seed, persist=True))
     ixn = brain.brain._ixn
     result["fault"] = brain._r2_fault
     result["hydrations"] = ixn._hydration_count
@@ -2381,6 +2523,15 @@ def c7_seed(arms):
         and hydrated.get("observed") == 0
         and not hydrated.get("refusals")
     )
+    resp, twinp = get("res_K1gP") or {}, get("twin_K1gP")
+    if _complete(twinp) and not ((twinp or {}).get("model") or {}).get("refit_row"):
+        incomplete.append("twin_K1gP")
+    k1g_planted = (  # red (c): the planted recruitment survives the kill and the restore
+        (get("pre_K1gP") or {}).get("planted_recruits", 0) > 0
+        and percept_equal(resp, twinp)
+        and resp.get("fault") is None
+        and not (resp.get("before") or {}).get("refusals")
+    )
 
     def fired(role):
         arm = get(role)
@@ -2427,6 +2578,7 @@ def c7_seed(arms):
     )
     ok = (
         k1g
+        and k1g_planted
         and all(reds.values())
         and all(all(entry.values()) for entry in planted.values())
         and control
@@ -2435,6 +2587,7 @@ def c7_seed(arms):
     )
     return {
         "K1g": k1g,
+        "K1g_planted": k1g_planted,
         "reds": reds,
         "planted": planted,
         "positive_control": control,
@@ -2565,6 +2718,50 @@ def seed_comparisons(arms, base=None):
             "I_K1_equal": whole and eq(base.get("res_K1"), base.get("twin_K1"), _BASE_SKIP),
             "I_K2_differs": whole and not eq(base.get("res_K2"), base.get("twin_K2"), _BASE_SKIP),
         }
+    # C4: never compare rows of unequal or unnamed perception. The full record must agree WITHIN
+    # each head. Across heads (D's fold of A/B/C, 2026-12-07 23:52Z): tier and real/audio flags
+    # equal, and for every asset the tier USES the content sha (path-independent) equal and present
+    # on both; assets the tier does not use may differ and are reported. The base head's `assets`
+    # are what that boot found from its own working directory (env-or-cwd rule).
+    rows = list(arms.items())
+    base_rows = [(f"base:{r}", a) for r, a in (base or {}).items()]
+    why = perception_mismatch(rows) or perception_mismatch(base_rows)
+    if why is None and base_rows:
+        live = [a["perception"] for _, a in rows + base_rows if "error" not in a]
+        used = set().union(*(_used_assets(p) for p in live))
+        heads = [
+            (
+                n,
+                {
+                    "perception": {
+                        **{k: a["perception"].get(k) for k in _TIER_KEYS},
+                        "used": {k: a["perception"]["assets"].get(k) for k in sorted(used)},
+                    }
+                },
+            )
+            for n, a in rows + base_rows
+            if "error" not in a
+        ]
+        why = perception_mismatch(heads)
+        if why is None and any(
+            None in h[1]["perception"]["used"].values() for h in heads
+        ):  # the tier uses an asset that a head did not find
+            why = f"a used perception asset is absent on a head: {sorted(used)}"
+        unused = sorted(
+            k
+            for k in {k for p in live for k in p.get("assets", {})} - used
+            if len({json.dumps(p.get("assets", {}).get(k)) for p in live}) > 1
+        )
+        if unused:
+            c["perception_unused_assets_differ"] = unused
+    rows += base_rows
+    if why is not None:
+        incomplete.append(f"perception: {why}")
+        c["perception_refused"] = why
+        if isinstance(c.get("c7"), dict):
+            c["c7"]["arms_complete"] = False
+    else:
+        c["perception"] = next((a["perception"] for _, a in rows if "perception" in a), None)
     c["incomplete"] = incomplete
     c["arms_complete"] = not incomplete
     return c
@@ -2595,12 +2792,20 @@ def verdict(per_seed, seeds):
     sides are identical reads NOT MET (ruling 9). Scoring a seed reads it, so the licence holds here,
     and it names the part: a P1, P2 or P3 verdict joins only that part's lines (PART_BARS); the dev
     block joins them all. A P3 seed is INVALID only by its own K1g arms (2.3: "a P3 red reverts P3,
-    never P1"; A11.4); which P3 arm is D4's load-bearing one is OWED, so none replaces a seed yet."""
+    never P1"; A11.4); P3's load-bearing arm is K1g_POS (reviewer B, 2026-12-06): a seed whose
+    positive control does not move is INVALID for P3, while O_buf stays a red."""
     part = check_seeds(seeds)
+    tiers = {json.dumps(per_seed[s].get("perception"), sort_keys=True) for s in seeds}
+    tiers.discard("null")  # a refused seed is already INVALID by its own refusal
+    unread = [s for s in seeds if not ({"perception", "perception_refused"} & set(per_seed[s]))]
+    if unread:  # C L1: a per_seed record from before tier recording is never read as if named
+        raise ValueError(f"not read: perception not recorded for seeds {unread}")
+    if len(tiers) > 1:  # C4: seeds on unequal perception tiers are never read together
+        raise ValueError(f"not read: seeds ran on unequal perception tiers/asset shas {tiers}")
     c7_of = lambda s: per_seed[s].get("c7") or {}  # noqa: E731
     if part == "P3":
         incomplete = [s for s in seeds if not c7_of(s).get("arms_complete")]
-        invalid = list(incomplete)
+        invalid = [s for s in seeds if s in incomplete or not c7_of(s).get("positive_control")]
     else:
         incomplete = [s for s in seeds if not per_seed[s].get("arms_complete", True)]
         invalid = [
@@ -2686,6 +2891,7 @@ def verdict(per_seed, seeds):
         "planted": planted,
         "verdict": "PASS" if ok else ("NOT MET" if invalid else "RED"),
         "codex14": codex14_status(),
+        "perception": json.loads(tiers.pop()) if tiers else None,
         "scope": "same-code restarts at K0-K4 and the staged bout; the interaction learner and the "
         "sleep carriers that touch it; the #1037 latch (FAILWRITE); K1g (R2-c7), the grower's percept "
         "transitions on CPU after a clean session 1; R2-c5 is pytest; I arms at base "
@@ -2778,6 +2984,7 @@ def run_seed(seed, out_dir, head="r2", src=None, roles=None):
                         os.environ,
                         NORD_HOME=str(home),
                         PYTHONPATH=str(src),
+                        R2_ASSET_SHA_CACHE=str(scratch / "asset-shas.json"),
                         PYTHONUTF8="1",
                     ),
                     capture_output=True,
@@ -2833,6 +3040,7 @@ def _selfcheck():
     assert not _complete({"role": "O_rng", "error": "exit 1"}), "a crashed arm is never complete"
     entry = {"guard_on_ok": True, "guard_on_refused": True, "guard_off_flagged": True}
     one = {
+        "perception": {"tier": "stdlib", "real": False, "audio": False, "assets": {}},
         "c1": {"K": True},
         "c6": {"K": True},
         "chrono": {"r": True},

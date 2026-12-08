@@ -129,6 +129,19 @@ KIND_SPECS = {
             "so no upcaster"
         ),
     },
+    # R2 F2 owed item (prototype journal r1, 2026-12-07): one write-ahead row per prototype the
+    # vision or audio learner recruits, appended BEFORE the prototype enters the learner (their
+    # inputs are not journaled, so only this row can show a recruit a kill lost). `store` is
+    # `vis` or `aud`, `unit` the new id, `n_protos` the count after it, `x` base64 float64.
+    "proto_recruit": {
+        "slots": _IDENTITY + ("store", "unit", "n_protos", "x", "provenance", "encoder"),
+        "encoders": frozenset({"growing_learner.v1 prototype"}),
+        "upcaster": "none",
+        "disposition": (
+            "read-as-is: proto_recruit rows are _T_EPISODE records (IMMORTAL); no legacy schema, "
+            "so no upcaster"
+        ),
+    },
     # POST-DATA 2026-10-13, owner2105/2106: one durable aggregate bout, never REM items.
     "sleep_bout": {
         "slots": _IDENTITY

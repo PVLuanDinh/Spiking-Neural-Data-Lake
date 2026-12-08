@@ -1,0 +1,19 @@
+green-b rc=0
+green-a rc=0
+green-c rc=0
+green-d rc=1
+m-r1 rc=1
+m-r3 rc=1
+m-growth rc=1
+m-sleep rc=1
+m-jre rc=1
+m-junj rc=1
+m-r2 rc=1
+m-drop rc=0
+m-trust rc=1
+m-carry rc=0
+m-kept rc=1
+m-own rc=1
+m-old rc=1
+m-wa rc=1
+ALLDONE

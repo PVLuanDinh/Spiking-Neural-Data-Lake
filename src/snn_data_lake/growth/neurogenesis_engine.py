@@ -254,7 +254,7 @@ def _percept_refusal(event, width, n_units, seen, last):
     return None, x, category, (int(event["proto_boot"]), int(event["proto_flushed"]))
 
 
-def hydrate_transitions(events, *, width, n_units, buffer_cap, current_session=None):
+def hydrate_transitions(events, *, width, n_units, buffer_cap, current_session=None, adopted=None):
     """PURE (2.10, 2.11 D2): the training pairs `(x_{t-1}, category_t)` the `percept` events
     describe.
 
@@ -355,6 +355,9 @@ def hydrate_transitions(events, *, width, n_units, buffer_cap, current_session=N
             proofs = [*proto, later[i], boots.get(session + 1), chat_flushes.get(session)]
             if current_session == session + 1:
                 proofs.append(n_units)
+            # prototype journal (c'): a crashed tail a lineage entry or this boot's exact rebuild
+            # proves (the Brain decides; the count it proves for that session)
+            proofs.append((adopted or {}).get(session))
             proofs = [v for v in proofs if v is not None]
             if not proofs or category >= max(proofs):
                 reason = "stale_proto"
@@ -587,7 +590,7 @@ class NeurogenesisSelfImprove:
         self.observed += 1
         return cat
 
-    def restore_transitions(self, events, *, n_units=None, current_session=None):
+    def restore_transitions(self, events, *, n_units=None, current_session=None, adopted=None):
         """CONSTRUCTION ONLY (2.10): refill the transition buffer from the `percept` events of the
         ONE shared read pass. Touches `_buf_x`, `_buf_y`, `_categories`, `transitions_buffered`
         (set once here, then advanced by observe) and nothing the live chronology owns (`_prev`,
@@ -604,6 +607,7 @@ class NeurogenesisSelfImprove:
             n_units=n_units,
             buffer_cap=self.buffer_cap,
             current_session=current_session,
+            adopted=adopted,
         )
         self._buf_x, self._buf_y = out["x"], out["y"]
         self.transitions_buffered = len(self._buf_x)  # C restarts from the buffer it now holds

@@ -122,9 +122,13 @@ def _walk():
     return {"class": "L", "fields": {"w": [[0.5, 0.25], [0.125, 0.0625]], "n": 3}}
 
 
+PER = {"tier": "stdlib", "real": False, "audio": False, "assets": dict.fromkeys(("a", "b"))}
+
+
 def _record(**over):
     rec = {
         "role": "x",
+        "perception": PER,
         "stack_present": True,
         "seed": 15000,
         "fault": None,
@@ -165,7 +169,7 @@ def _arms():
     }
     for role, _ in rh.R2_ROLES:
         if role.startswith("pre_"):
-            arms[role] = {"role": role}  # a pre process writes only its construction facts
+            arms[role] = {"role": role, "perception": PER}  # only its construction facts
     off = copy.deepcopy(base)
     off["rows"][-1]["weights"][0][0] += 1.0  # structural-off moves the observable
     arms["twin_off"] = off
@@ -237,6 +241,7 @@ def test_chrono_clean_flags_a_tick_or_a_motor_call():
 
 def _per_seed(**over):
     c = {
+        "perception": PER,
         "c1": {"K1": True},
         "c6": {"K3": True},
         "chrono": {"r": True},
@@ -341,6 +346,30 @@ def _sleep_ev(seq, tick):
     return e
 
 
+def _percept_ev(seq):
+    import base64
+    import struct
+
+    return {
+        "kind": "percept",
+        "event_id": f"1-{seq}",
+        "stream": "arm",
+        "session": "1",
+        "seq": str(seq),
+        "schema": "r2.v1",
+        "valid": "1",
+        "split": "train",
+        "x": base64.b64encode(struct.pack("<64d", *([0.25] * 64))).decode("ascii"),
+        "category": "0",
+        "n_protos": "1",
+        "proto_boot": "1",
+        "proto_flushed": "1",
+        "pseq": "1",
+        "provenance": "live",
+        "encoder": "arm.percept gained width=64",
+    }
+
+
 def _scan():
     return scan_learner_events(tuple(KIND_SPECS), strict=True, return_receipt=True)
 
@@ -363,6 +392,8 @@ def lake(monkeypatch):
 def test_planted_reader_faults_are_refused_and_the_neutered_guard_admits(lake, kind):
     _, clean, _, _ = _scan()
     assert not clean or True
+    if kind == "REORDER":  # R2 F1: the plant needs a percept to re-identify as the later tail row
+        assert home.save_episode(_percept_ev(7))
     planted = rh._plant(kind)
     events, refusals, _, receipt = _scan()
     assert refusals.get(rh.PLANTED[kind], 0) >= 1, (kind, refusals)

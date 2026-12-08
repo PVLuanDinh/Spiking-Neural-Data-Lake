@@ -1,0 +1,7 @@
+green-a rc=0
+green-c rc=0
+green-b rc=1
+green-d rc=0
+m-flag rc=1
+m-bounds rc=1
+ALLDONE

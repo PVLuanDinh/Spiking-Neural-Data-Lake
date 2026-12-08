@@ -1,0 +1,14 @@
+{"blas": [["openblas", "0.3.34.237.2", 4]], "cpu_count": 4, "event": "driver_start", "instrument_blob": "cc473d0a66b77116d3bb1125f98279d3690eba89", "machine": "x86_64", "numpy": "2.5.5", "pid": 1265, "platform": "cloud", "python": "3.14.6", "rows_at_start": 0, "system": "Linux-6.18.44-fc-v1300-x86_64-with-glibc2.39", "t": 1796647239.971008, "tree": "a92ccd420ec71b9964fd54dfb4a791ee1b42b379"}
+{"blas": [["openblas", "0.3.34.237.2", 4]], "cpu_count": 4, "event": "driver_start", "instrument_blob": "cc473d0a66b77116d3bb1125f98279d3690eba89", "machine": "x86_64", "numpy": "2.5.5", "pid": 1263, "platform": "cloud", "python": "3.14.6", "rows_at_start": 0, "system": "Linux-6.18.44-fc-v1300-x86_64-with-glibc2.39", "t": 1796647239.9822469, "tree": "a92ccd420ec71b9964fd54dfb4a791ee1b42b379"}
+{"blas": [["openblas", "0.3.34.237.2", 4]], "cpu_count": 4, "event": "driver_start", "instrument_blob": "cc473d0a66b77116d3bb1125f98279d3690eba89", "machine": "x86_64", "numpy": "2.5.5", "pid": 1264, "platform": "cloud", "python": "3.14.6", "rows_at_start": 0, "system": "Linux-6.18.44-fc-v1300-x86_64-with-glibc2.39", "t": 1796647240.0100482, "tree": "a92ccd420ec71b9964fd54dfb4a791ee1b42b379"}
+{"blas": [["openblas", "0.3.34.237.2", 4]], "cpu_count": 4, "event": "driver_start", "instrument_blob": "cc473d0a66b77116d3bb1125f98279d3690eba89", "machine": "x86_64", "numpy": "2.5.5", "pid": 1266, "platform": "cloud", "python": "3.14.6", "rows_at_start": 0, "system": "Linux-6.18.44-fc-v1300-x86_64-with-glibc2.39", "t": 1796647240.0380094, "tree": "a92ccd420ec71b9964fd54dfb4a791ee1b42b379"}
+{"event": "job_done", "head": "r2", "seconds": 170.5, "seed": 15056, "t": 1796647410.5277433}
+{"event": "job_done", "head": "r2", "seconds": 185.6, "seed": 15052, "t": 1796647425.648354}
+{"event": "job_done", "head": "r2", "seconds": 197.9, "seed": 15054, "t": 1796647437.9558027}
+{"event": "job_done", "head": "r2", "seconds": 198.7, "seed": 15050, "t": 1796647438.7174602}
+{"event": "job_done", "head": "r2", "seconds": 189.6, "seed": 15057, "t": 1796647600.142739}
+{"event": "job_done", "head": "r2", "seconds": 185.8, "seed": 15053, "t": 1796647611.5591297}
+{"event": "job_done", "head": "r2", "seconds": 178.0, "seed": 15055, "t": 1796647616.0249143}
+{"event": "job_done", "head": "r2", "seconds": 177.3, "seed": 15051, "t": 1796647616.0451207}
+{"blas": [["openblas", "0.3.34.237.2", 4]], "cpu_count": 4, "event": "driver_start", "instrument_blob": "cc473d0a66b77116d3bb1125f98279d3690eba89", "machine": "x86_64", "numpy": "2.5.5", "pid": 5315, "platform": "cloud", "python": "3.14.6", "rows_at_start": 8, "system": "Linux-6.18.44-fc-v1300-x86_64-with-glibc2.39", "t": 1796647646.150129, "tree": "a92ccd420ec71b9964fd54dfb4a791ee1b42b379"}
+{"byte_identical": true, "event": "resume_check", "head": "r2", "seed": 15050, "t": 1796647732.4887567}
