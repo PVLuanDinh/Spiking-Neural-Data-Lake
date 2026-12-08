@@ -6,28 +6,96 @@ file magic, then a sequence of length-prefixed records -- [u32 little-endian len
 Every append is flushed + fsync'd, so a learned fact survives a crash / power loss; replay() streams
 every record back at the next boot, so a fresh PROCESS reconstructs everything learned in every prior
 run (cross-process never-forget). A torn trailing record (crash mid-append) is detected and ignored, so
-the log always reloads cleanly. A dedup instance keeps its payloads resident and serves replay() from
-memory while stale() finds the file's stat and last frame unchanged (Phase 1a, 2026-10-17; hardened
-2026-10-18; what that check cannot see is stated in stale()).
+the log always reloads cleanly. Nothing but a 16-byte fingerprint per record is kept in memory: replay()
+always reads the disk, in 4 MiB chunks with no file handle held while a record is handed out (bounded boot
+piece 2, docs/JOURNAL_OUT_OF_MEMORY_DESIGN.md, 2026-12-05; it retired the Phase 1a resident copy of
+2026-10-17). stale() still compares the file's stat and last frame (hardened 2026-10-18; what that check
+cannot see is stated there).
 
 Payloads are arbitrary bytes -- the caller serializes. For the Spike Chat / developmental-loop fact
 schema {cue:[str], answer:str, triple?:[s,r,o], src?:str}, pack_fact / unpack_fact give a compact binary
 serialization (a u8 count + length-prefixed UTF-8 fields, struct-packed -- NOT JSON). So all learned
 knowledge is written to the SSD as raw binary.
 
-Zero runtime deps (stdlib only). dedup=True skips a byte-identical record so the SSD stays lean.
+dedup=True skips a record whose 128-bit fingerprint (sha256, first 16 bytes) is already in the log, so the SSD
+stays lean; see `_Fingerprints` for what that costs and what it can get wrong. Stdlib plus numpy (a core
+dependency) for the sorted fingerprint array.
 
   python -m snn_data_lake.substrate.binlog   # self-check incl. a REAL cross-process binary never-forget proof
 """
 
+import contextlib
+import hashlib
 import os
 import struct
 import tempfile
 import threading
 import time
 
+import numpy as np
+
 _MAGIC = b"SNDLBIN1"  # 8-byte file magic: a raw-binary knowledge log, format v1
 _LEN = struct.Struct("<I")  # u32 little-endian per-record length prefix
+# Bytes per disk read of a walk (D2): no handle is held while a record is out, so every chunk reopens the
+# file. Kept at 4 MiB: raised to 64 MiB on 2026-12-05 on the guess that reopens were the owner machine's
+# cost, and that guess was refuted the same day (walk_bench.py on the 8M-record lake: open+fstat+close
+# 0.03-0.05 ms; a full framing walk 3.6-3.8 s at 4 MiB, 3.1-3.8 s at 64 MiB, 2.3-5.0 s on one handle).
+_CHUNK = 1 << 22
+_BOOT_BUF = 1 << 22  # read buffer of the boot pass, which holds its one handle for the whole pass
+_FP = 16  # bytes of sha256 kept per record for dedup (D1)
+
+
+def _fp(payload):
+    return hashlib.sha256(payload).digest()[:_FP]
+
+
+class LakeChanged(RuntimeError):
+    """A walk found the file replaced (new inode) or shorter than when the walk began: it refuses rather
+    than hand out bytes from two different files."""
+
+
+class _Fingerprints:
+    """D1: the dedup set as 16-byte sha256 prefixes, never the payloads. A sorted numpy `V16` base (16 B per
+    record) plus a Python set of the fingerprints added since the last merge (about 80 B each), merged
+    into the base once the set reaches max(1M, len(base) / 16): a merge briefly holds about 32 B per
+    record. Two different payloads with the same fingerprint make the second look like a duplicate and it
+    is not written: about n^2 / 2^129, 1.5e-21 at 1e9 records -- the stated cost of not keeping payloads
+    (design section 0 item 1)."""
+
+    MERGE_MIN = 1_000_000
+
+    def __init__(self, base=None):
+        self._base = np.empty(0, dtype="V16") if base is None else base
+        self._delta = set()
+
+    @classmethod
+    def from_buffer(cls, buf):
+        """`buf` is a bytearray of concatenated fingerprints; it is sorted in place, no copy."""
+        base = np.frombuffer(buf, dtype="V16") if buf else np.empty(0, dtype="V16")
+        base.sort()
+        return cls(base)
+
+    def __contains__(self, fp):
+        if fp in self._delta:
+            return True
+        base = self._base
+        i = int(base.searchsorted(np.void(fp)))
+        return i < len(base) and base[i].tobytes() == fp
+
+    def add(self, fp):
+        self._delta.add(fp)
+        if len(self._delta) >= max(self.MERGE_MIN, len(self._base) // 16):
+            self.merge()
+
+    def merge(self):
+        if not self._delta:
+            return
+        new = np.concatenate([self._base, np.frombuffer(b"".join(self._delta), dtype="V16")])
+        new.sort()
+        self._base, self._delta = new, set()
+
+    def __len__(self):
+        return len(self._base) + len(self._delta)
 
 
 class BinLog:
@@ -41,31 +109,37 @@ class BinLog:
         # snapshots under it and home.load_episodes freezes writers with `with log._lock:` around a
         # replay() -- a plain Lock deadlocks that caller on its own thread.
         self._lock = threading.RLock()
-        self._payloads = None  # None until the boot pass below has run: replay() reads the disk
+        fps, n, tags, last = (bytearray() if self.dedup else None), 0, [0] * 256, None
         if not os.path.exists(path) or os.path.getsize(path) == 0:
             with open(path, "wb") as f:  # create: write the magic header once
                 f.write(_MAGIC)
                 f.flush()
                 os.fsync(f.fileno())
+            self._stamp = self._fingerprint()
         else:
             with open(path, "rb") as f:  # trust boundary: reject a non-binlog file
                 if f.read(len(_MAGIC)) != _MAGIC:
                     raise ValueError(f"{path}: not a {_MAGIC!r} raw-binary log")
-            self._repair_torn_tail()  # a crash mid-append must not orphan future records
-        self._stamp = self._fingerprint()  # see stale(): taken BEFORE the one boot pass, so any
-        payloads = list(self.replay())  # write landing during the pass leaves this instance stale
-        self._seen = set(payloads) if self.dedup else None
-        self._count = len(payloads)  # maintained -> count() is O(1), not a re-replay
-        # THE RESIDENT COPY (Phase 1a of the Rust port, 2026-10-17). A dedup instance already holds
-        # every payload in `_seen`; keeping the same objects in append ORDER costs one pointer per
-        # record (8 bytes x 8.0M = 64 MB on the 3.46 GB operator lake) and lets replay() serve the
-        # log from memory while stale() says the file is unchanged. Before this, every consumer
-        # paid a full disk pass: MEASURED on the operator lake (7,998,985 records, 3,456,242,033 B,
-        # warm page cache) a disk replay() costs 2.9-3.5 s and a pass over this list 0.2-0.6 s, and
-        # a boot ran 7 full passes, a consolidation night 9 plus the rewrite. Not kept for
-        # dedup=False (nothing is resident there, so keeping it would ADD 3.46 GB, not 64 MB):
-        # those instances keep reading the disk, exactly as before.
-        self._payloads = payloads if self.dedup else None
+            # THE ONE BOOT PASS, fused with the torn-tail repair (2026-12-05, piece 2 fold): one handle,
+            # one sequential read of the file, ending at the size stamped first, so a write landing
+            # during the pass leaves this instance stale (see stale()). It keeps no payload: a
+            # fingerprint per record (dedup only), the count, per-tag counts and the last payload.
+            # Fused because the first build walked the file twice (the repair scan, then a chunked
+            # replay that reopened the file every 4 MiB), and on the owner's machine that cost 145.7 s
+            # against the resident build's 37.9 s on the 8M-record lake (2026-12-05).
+            self._stamp = self._fingerprint()
+            valid, n, fps, tags, last = self._repair_torn_tail(self._stamp[0])
+            if valid < self._stamp[0]:  # a torn frame inside the stamped size: cut it, then restamp
+                with open(path, "r+b") as f:
+                    f.truncate(valid)
+                self._stamp = self._fingerprint()
+        st = os.stat(path)
+        if st.st_ino == 0:  # stale(), catch_up() and the walk's file check all key on the inode
+            raise ValueError(f"{path}: the filesystem reports no inode number; BinLog needs one")
+        self._seen = _Fingerprints.from_buffer(fps) if self.dedup else None
+        self._count = n  # maintained -> count() is O(1), not a re-replay
+        self._tags = tags  # C2: per first byte, so a tag count is O(1) too
+        self._last = last  # D3: the one payload stale() compares the tail frame against
 
     def stale(self):
         """True if the file changed underneath this instance, so its state can no longer be trusted.
@@ -117,18 +191,18 @@ class BinLog:
         home), shrinks the file or changes its tail and is caught. Closing the residual for good
         means a writer-side generation counter in the format, not more stat fields.
         """
-        return self._stale(self._payloads, self._stamp)
+        with self._lock:  # ONE generation: the last payload and the stamp a writer set together
+            last, stamp = self._last, self._stamp
+        return self._stale(last, stamp)
 
-    def _stale(self, resident, stamp):
-        """stale() for ONE (resident list, stamp) pair. replay() snapshots the pair under `_lock` and
-        validates exactly what it yields: judged separately, a rewrite landing between the two swaps
-        both and the NEW pair blesses the OLD list (Codex B2 p1a-fix MAJOR 1, 2026-10-18)."""
+    def _stale(self, last, stamp):
+        """stale() for ONE (last payload, stamp) pair (D3: the last payload replaced the resident list,
+        whose last element this used to read)."""
         try:
             if self._fingerprint() != stamp:
                 return True
-            if not resident:  # None: nothing resident (dedup=False); []: a magic-only file
+            if last is None:  # a magic-only file
                 return False
-            last = resident[-1]
             with open(self.path, "rb") as f:
                 f.seek(stamp[0] - _LEN.size - len(last))
                 return f.read(_LEN.size) != _LEN.pack(len(last)) or f.read(len(last)) != last
@@ -163,8 +237,10 @@ class BinLog:
                 time.sleep(0.01)
         os.replace(tmp, self.path)
 
-    def _repair_torn_tail(self):
-        """A crash mid-append can leave a partial length/payload frame at the end. replay() stops at it
+    def _repair_torn_tail(self, end):
+        """THE BOOT PASS: returns `(valid, count, fingerprints, tag_counts, last_payload)` for the
+        complete frames inside the first `end` bytes; the caller truncates to `valid` when it is short
+        of `end`. A crash mid-append can leave a partial length/payload frame at the end. replay() stops at it
         (short read), but a later append() writes at physical EOF -- BEHIND the torn frame -- so every
         future record would be orphaned on replay. Truncate to the last COMPLETE frame so appends land
         in a readable position. Never-forget must survive a crash, not just a clean exit.
@@ -195,23 +271,29 @@ class BinLog:
         payload with `f.seek()` instead of reading it is SLOWER (2.13-2.57x, because each seek
         discards the read-ahead buffer), and merging this scan with `replay()` into one pass is
         faster still (2.3x on construction) but restructures the crash-recovery path, which is not
-        a change to make in passing -- it is recorded as available, not taken."""
-        valid = len(_MAGIC)
-        with open(self.path, "rb") as f:
+        a change to make in passing -- it is recorded as available, not taken. TAKEN 2026-12-05 (piece
+        2 fold, the owner-machine boot regression): the replay pass now happens here, and the
+        truncation in `__init__`. The read buffer is `_BOOT_BUF` (4 MiB), not the default 8 KiB."""
+        valid, n, tags, last = len(_MAGIC), 0, [0] * 256, None
+        fps = bytearray() if self.dedup else None
+        with open(self.path, "rb", buffering=_BOOT_BUF) as f:
             f.seek(len(_MAGIC))
-            while True:
+            while valid + _LEN.size <= end:
                 head = f.read(_LEN.size)
                 if len(head) < _LEN.size:
                     break
-                (n,) = _LEN.unpack(head)
-                if (
-                    n == 0 or len(f.read(n)) < n
-                ):  # zero-length or torn payload -> stop (both undecodable)
+                (k,) = _LEN.unpack(head)
+                if k == 0 or valid + _LEN.size + k > end:
+                    break  # zero-length or torn payload -> stop (both undecodable)
+                payload = f.read(k)
+                if len(payload) < k:
                     break
-                valid += _LEN.size + n  # == f.tell(); see the docstring for why it is not f.tell()
-        if valid < os.path.getsize(self.path):
-            with open(self.path, "r+b") as f:
-                f.truncate(valid)
+                valid += _LEN.size + k  # == f.tell(); see the docstring for why it is not f.tell()
+                if fps is not None:
+                    fps += _fp(payload)
+                tags[payload[0]] += 1
+                n, last = n + 1, payload
+        return valid, n, fps, tags, last
 
     def append(self, payload):
         """Durably append one raw-binary record (skipped if dedup and byte-identical to a stored one).
@@ -237,7 +319,8 @@ class BinLog:
         # threads can both miss the same payload in `_seen` and write it twice, which is exactly
         # the duplicate `dedup` exists to prevent.
         with self._lock:
-            if self.dedup and payload in self._seen:
+            fp = _fp(payload) if self.dedup else None
+            if fp is not None and fp in self._seen:
                 return False
             was_current = not self.stale()  # see _restamp(): a write never blesses a stale copy
             with open(self.path, "ab") as f:
@@ -246,10 +329,11 @@ class BinLog:
                 )  # ONE write: a second process cannot interleave
                 f.flush()  # between the length and the payload and tear a frame
                 os.fsync(f.fileno())  # durable past process death
-            if self.dedup:
-                self._seen.add(payload)
-                self._payloads.append(payload)  # the resident copy follows the disk, in order
+            if fp is not None:
+                self._seen.add(fp)
             self._count += 1
+            self._tags[payload[0]] += 1
+            self._last = payload
             if was_current:  # keep stale() honest about our own writes
                 self._restamp(self._stamp[2], self._stamp[0] + _LEN.size + len(payload))
         return True
@@ -336,14 +420,16 @@ class BinLog:
                             "BinLog.extend: every payload must be non-empty (a 0 length is a torn frame)"
                         )
                     payload = bytes(payload)
-                    if self.dedup and payload in self._seen:
+                    fp = _fp(payload) if self.dedup else None
+                    if fp is not None and fp in self._seen:
                         continue
                     f.write(
                         _LEN.pack(len(payload)) + payload
                     )  # ONE write per record (atomic-append friendly)
-                    if self.dedup:
-                        self._seen.add(payload)
-                        self._payloads.append(payload)  # resident copy follows the disk
+                    if fp is not None:
+                        self._seen.add(fp)
+                    self._tags[payload[0]] += 1
+                    self._last = payload
                     written += 1
                     grown += _LEN.size + len(payload)
                 if written:
@@ -354,7 +440,7 @@ class BinLog:
                 self._restamp(self._stamp[2], self._stamp[0] + grown)
         return written
 
-    def replay(self):
+    def replay(self, upto=None):
         """Yield every stored record's payload bytes, in append order. A torn trailing record (a crash
         mid-append) is detected by a short read and stops the replay cleanly -- the log never corrupts.
 
@@ -376,64 +462,82 @@ class BinLog:
         same process, and a per-thread start/stop witness recorded up to 27 genuinely concurrent
         workers during the replay runs. The pool runs; the work does not divide.
 
-        SERVED FROM THE RESIDENT COPY WHILE THE FILE IS UNCHANGED (Phase 1a, 2026-10-17). A
-        constructed dedup instance holds every payload in order (see `__init__`); if `stale()` says
-        the file on disk is still the one this instance wrote, that list IS the log and is yielded
-        as-is -- the same append order, the same objects, no disk pass (since the 2026-10-18 fold
-        `stale()` reads one tail frame to say so). Validity is the one rule `substrate/home._log`
-        already trusts to hand out a cached instance (`stale()`: fingerprint and tail unchanged by
-        any writer but this one), applied to the (list, stamp) pair snapshotted together under
-        `_lock`, so a rewrite racing this call either lands before the snapshot (its list is yielded)
-        or after it (the old stamp fails and the disk is read) -- never the new stamp blessing the old
-        list; a stale instance, an undedup'd one, or a bare `BinLog.__new__` falls
-        through to the disk scan below, which is unchanged. The disk is the source of truth and the
-        list is a cache over it (P4b's own wording), so an external truncation, restore or append
-        reaches every reader through the same `stale()` (stat + tail frame) that already
-        invalidates `_seen` and `_count`."""
-        if getattr(self, "_payloads", None) is not None:  # a bare __new__ instance has no copy
-            with self._lock:  # ONE generation: the list and the stamp a writer published together
-                resident, stamp = self._payloads, self._stamp
-            if not self._stale(resident, stamp):  # outside the lock: a reader never blocks a writer
-                yield from resident
-                return
-        # ONE framing walk (R1 P3 S2): the located reader, location dropped. Same bytes, same order,
-        # same torn-frame stop, no repair side effect.
-        for _offset, payload in self.replay_located():
+        ALWAYS FROM DISK (piece 2, 2026-12-05). The resident copy that served this from memory while
+        `stale()` held (Phase 1a, 2026-10-17) is retired: it cost 594 B/record for the process's life.
+        The walk is `replay_located`'s chunked read, so no file handle is open while a record is handed
+        out, and a file replaced or shortened mid-walk raises `LakeChanged`."""
+        # ONE framing walk (R1 P3 S2): the located reader, location dropped.
+        for _offset, payload in self.replay_located(upto=upto):
             yield payload
 
     # distinct-from: substrate/lake_bridge.py::located_records -- it constructs a SECOND BinLog and yields
     #   seq=None for a BinLog record (no offsets), so it can neither supply offsets nor run live;
     #   substrate/streaming_hub.py -- reads a byte RANGE of per-channel telemetry. Sites read.
-    def replay_located(self, start=None):
+    def replay_located(self, start=None, upto=None):
         """Yield `(offset, payload)` for every stored record, in append order, where `offset` is the
         byte position of the record's FRAME (its u32 length prefix), the address `read_at` takes.
         `start` resumes at a frame boundary previously yielded (None = the first record); an offset
         that is not a boundary is the caller's error and reads garbage frames, which stop the walk
         at the first short or zero length. Same torn-frame rule as replay(): a short head, a zero
         length (a torn frame, not an empty record: pack_fact never emits 0 bytes) or a short payload
-        stops cleanly, and nothing is repaired or written."""
+        stops cleanly, and nothing is repaired or written. `upto` = a `snapshot()` (size, inode): the
+        walk ends at that size and raises LakeChanged unless the file still carries that inode and at
+        least that many bytes (a compaction's passes all read the one snapshot it carries over from)."""
         if start is not None and start < len(_MAGIC):  # read_at refuses the same offset
             raise ValueError(f"start {start} is inside the {_MAGIC!r} header")
         if not os.path.exists(self.path):
             return
-        with open(self.path, "rb") as f:
-            if f.read(len(_MAGIC)) != _MAGIC:
-                return
-            if start is not None:
-                f.seek(start)
-            pos = f.tell()
-            while True:
-                head = f.read(_LEN.size)
-                if len(head) < _LEN.size:
-                    break
-                (n,) = _LEN.unpack(head)
+        # D2 (piece 2): CHUNKED, and no handle is open while a record is handed out. Each chunk is read
+        # under `_lock` (re-entrant; `rewrite` holds it around `os.replace`), with the file opened, its
+        # identity checked, read and closed before any record of the chunk is yielded -- so on Windows a
+        # compaction can never meet an open walk on this instance, a caller that raises mid-walk leaves
+        # no handle behind, and nested walks hold nothing. The walk ends at the size seen when it began
+        # (the snapshot the retired resident list gave readers); records appended meanwhile are left for
+        # the next walk. A replaced file (new inode) or one now shorter than that (an in-place
+        # truncation, e.g. another process's torn-tail repair) raises LakeChanged rather than mixing
+        # bytes from two files. Torn-frame rule unchanged: a short head, a zero length or a short payload
+        # inside the snapshot stops cleanly. Residual: an in-place edit that keeps the inode and the
+        # size (stale()'s own residual).
+        lock = getattr(self, "_lock", None) or contextlib.nullcontext()  # bare __new__: no lock
+        end = inode = None
+        pos = buf_at = None
+        buf = b""
+        while True:
+            with lock:
+                try:
+                    with open(self.path, "rb") as f:
+                        st = os.fstat(f.fileno())
+                        if inode is None:
+                            if f.read(len(_MAGIC)) != _MAGIC:
+                                return
+                            inode, end = st.st_ino, st.st_size
+                            if upto is not None:
+                                if st.st_ino != upto[1] or st.st_size < upto[0]:
+                                    raise LakeChanged(f"{self.path}: not the snapshot's file")
+                                end = upto[0]
+                            pos = buf_at = len(_MAGIC) if start is None else start
+                        elif st.st_ino != inode or st.st_size < end:
+                            raise LakeChanged(f"{self.path}: replaced or truncated during a walk")
+                        f.seek(buf_at + len(buf))
+                        more = f.read(max(0, min(_CHUNK, end - buf_at - len(buf))))
+                except FileNotFoundError:
+                    if inode is None:
+                        return
+                    raise LakeChanged(f"{self.path}: removed during a walk") from None
+            buf = buf + more if buf else more
+            i, n_buf = pos - buf_at, len(buf)
+            while i + _LEN.size <= n_buf:
+                (n,) = _LEN.unpack_from(buf, i)
                 if n == 0:
-                    break
-                payload = f.read(n)
-                if len(payload) < n:
-                    break
-                yield pos, payload
+                    return  # a torn frame, not an empty record
+                if i + _LEN.size + n > n_buf:
+                    break  # the frame continues in the next chunk
+                yield pos, buf[i + _LEN.size : i + _LEN.size + n]
                 pos += _LEN.size + n
+                i += _LEN.size + n
+            if not more:
+                return  # end of the snapshot: whatever is left is a torn frame
+            buf, buf_at = buf[i:], pos
 
     def read_at(self, offset):
         """The payload of the frame starting at byte `offset` (a `replay_located` offset), or None
@@ -455,7 +559,61 @@ class BinLog:
         """Number of records stored (O(1) maintained counter -- polled per round/request by daemons)."""
         return self._count
 
-    def rewrite(self, survivors):
+    def tag_count(self, tag):
+        """C2: records whose first byte is `tag` (an int), O(1): maintained by construction, writes,
+        catch_up() and rewrite(), so a view need not walk the lake to count its own records."""
+        return self._tags[tag]
+
+    def snapshot(self):
+        """(size, inode) of the file now: the bound a compaction walks to and carries over from."""
+        st = os.stat(self.path)
+        return st.st_size, st.st_ino
+
+    def catch_up(self):
+        """C4: adopt records another writer APPENDED instead of rebuilding the whole instance. True only
+        if the file kept its inode, grew, still holds this instance's last frame exactly at the old end,
+        and the new bytes are whole frames ending exactly at the new end; then their fingerprints, counts
+        and the last payload are taken and the stamp moves. Anything else (a rewrite, an in-place edit, a
+        shrink, a torn or half-written tail, a change while reading) returns False and the caller
+        rebuilds, so `_repair_torn_tail` runs exactly as before. Residual: stale()'s own (an in-place edit
+        of an earlier record that keeps inode and size)."""
+        with self._lock:
+            try:
+                first = self._fingerprint()
+                size0, _mt0, ino0 = self._stamp
+                if first[2] != ino0 or first[0] <= size0:
+                    return False
+                last = self._last
+                with open(self.path, "rb") as f:
+                    if last is not None:
+                        f.seek(size0 - _LEN.size - len(last))
+                        if f.read(_LEN.size) != _LEN.pack(len(last)) or f.read(len(last)) != last:
+                            return False
+                    f.seek(size0)
+                    tail = f.read(first[0] - size0)
+                if self._fingerprint() != first:
+                    return False
+            except OSError:
+                return False
+            new, i = [], 0
+            while i < len(tail):
+                if i + _LEN.size > len(tail):
+                    return False
+                (n,) = _LEN.unpack_from(tail, i)
+                if n == 0 or i + _LEN.size + n > len(tail):
+                    return False  # torn or half-written: the rebuild repairs it
+                new.append(tail[i + _LEN.size : i + _LEN.size + n])
+                i += _LEN.size + n
+            for payload in new:
+                if self.dedup:
+                    self._seen.add(_fp(payload))
+                self._tags[payload[0]] += 1
+            self._count += len(new)
+            self._last = new[-1]
+            self._stamp = first
+            return True
+
+    def rewrite(self, survivors, *, since=None):
         """LOG COMPACTION -- atomically rewrite the whole log to exactly `survivors` (an iterable of payload
         bytes, in the order given). This is the mechanism the brain's SLEEP consolidation uses to PRUNE +
         CONSOLIDATE the durable lake: replay -> a policy selects/merges survivors -> rewrite. Atomic (temp
@@ -470,48 +628,88 @@ class BinLog:
         it was built from are gone, and has to drop it itself; `home.KnowledgeLog.consolidate` does
         exactly that for its `_snn_state_index`. Clearing it here instead would be the wrong side of
         the boundary -- a payload is opaque bytes to BinLog, and it stays that way."""
-        survivors = [bytes(p) for p in survivors]
-        if not all(survivors):  # same torn-frame refusal as append()/extend(); see PROPERTY 9
-            raise ValueError(
-                "BinLog.rewrite: every payload must be non-empty (a 0 length is a torn frame)"
-            )
-        # a private name per call: a fixed name lets a concurrent rewrite publish its bytes under
-        # another's inode
+        # M1 (piece 2, 2026-12-05): STREAMED. `survivors` may be any iterable, a walk of this log
+        # included; nothing is listed. Fingerprints, counts and the last payload are built as the temp
+        # file is written; the old ones serve dedup until the swap succeeds (peak about 32 B/record).
+        #
+        # since=None: written under `_lock` start to finish, as before (an append waits and lands on
+        # the new file). since=snapshot(): the caller's survivors were read from the file as it stood at
+        # that (size, inode); they are written WITHOUT the lock (a compaction must not stall every write
+        # for a whole walk), and then, under `_lock`, every whole frame appended past that size -- by this
+        # instance, another instance (GoalStore's dedup=False one) or another process -- is copied onto
+        # the end of the new file before the swap (TAIL CARRY-OVER). That closes the hole where a record
+        # appended between the read and the replace was durably written and then dropped. A file that
+        # changed inode or shrank since the snapshot aborts the compaction (LakeChanged, lake untouched).
         fd, tmp = tempfile.mkstemp(
             dir=os.path.dirname(self.path) or ".",
             prefix=os.path.basename(self.path) + ".",
             suffix=".compact.tmp",
         )
-        # UNDER THE SAME LOCK as append()/extend(), added 2026-08-04. This ran unlocked on a SHARED
-        # instance while the sleep tick calls it (engine/brain.py, `klog.consolidate(survivors)`).
-        # An append that landed between building `tmp` and the os.replace was written to the file
-        # this call is about to REPLACE, so the record was durably written and then durably
-        # destroyed -- on the one lake, which is the store P4b says is part of the brain. Today
-        # every lake writer runs on the daemon's tick thread, so this was latent rather than live;
-        # it is the kind of latency that ends the moment a second writer is added, and append()'s
-        # own docstring already assumes request threads write here.
-        with self._lock:
-            try:
-                with os.fdopen(fd, "wb") as f:
-                    f.write(_MAGIC)
-                    for p in survivors:
-                        f.write(_LEN.pack(len(p)) + p)
-                    f.flush()
-                    os.fsync(f.fileno())
-                    published = os.fstat(f.fileno())  # the identity and extent the path will carry
+        fps = bytearray() if self.dedup else None
+        acc = {"n": 0, "tags": [0] * 256, "last": None}
+
+        def write_all(f, items):
+            for p in items:
+                p = bytes(p)
+                if not p:  # same torn-frame refusal as append()/extend(); see PROPERTY 9
+                    raise ValueError(
+                        "BinLog.rewrite: every payload must be non-empty (a 0 length is a torn frame)"
+                    )
+                f.write(_LEN.pack(len(p)) + p)
+                if fps is not None:
+                    fps.extend(_fp(p))
+                acc["tags"][p[0]] += 1
+                acc["n"] += 1
+                acc["last"] = p
+
+        def carried_tail():
+            st = os.stat(self.path)
+            if st.st_ino != since[1] or st.st_size < since[0]:
+                raise LakeChanged(f"{self.path}: replaced or truncated during a compaction")
+            with open(self.path, "rb") as g:
+                g.seek(since[0])
+                tail = g.read(st.st_size - since[0])
+            i = 0
+            while i + _LEN.size <= len(tail):
+                (n,) = _LEN.unpack_from(tail, i)
+                if n == 0 or i + _LEN.size + n > len(tail):
+                    return  # a torn final frame is what _repair_torn_tail would cut: not copied
+                yield tail[i + _LEN.size : i + _LEN.size + n]
+                i += _LEN.size + n
+
+        f = os.fdopen(fd, "wb")
+        try:
+            f.write(_MAGIC)
+            if since is not None:
+                write_all(f, survivors)  # outside the lock
+            # UNDER THE SAME LOCK as append()/extend(), added 2026-08-04: an append landing between
+            # building `tmp` and the os.replace was written to the file this call REPLACES, so it was
+            # durably written and then durably destroyed. since=None closes that by holding the lock
+            # for the whole write; since=snapshot() by the carry-over below.
+            with self._lock:
+                if since is None:
+                    write_all(f, survivors)
+                else:
+                    write_all(f, carried_tail())
+                f.flush()
+                os.fsync(f.fileno())
+                published = os.fstat(f.fileno())  # the identity and extent the path will carry
+                f.close()
                 self._replace(tmp)
-            # BaseException: ENOSPC, a refused swap or an interrupt must not leave a lake-sized temp
-            # file behind (unique names pile up)
-            except BaseException:
-                try:
-                    os.remove(tmp)
-                except OSError:
-                    pass
-                raise
-            self._seen = set(survivors) if self.dedup else None
-            self._payloads = survivors if self.dedup else None  # the resident copy IS the new log
-            self._count = len(survivors)
-            self._restamp(published.st_ino, published.st_size)
+                self._seen = _Fingerprints.from_buffer(fps) if self.dedup else None
+                self._count = acc["n"]
+                self._tags = acc["tags"]
+                self._last = acc["last"]
+                self._restamp(published.st_ino, published.st_size)
+        # BaseException: ENOSPC, a refused swap or an interrupt must not leave a lake-sized temp
+        # file behind (unique names pile up)
+        except BaseException:
+            f.close()
+            try:
+                os.remove(tmp)
+            except OSError:
+                pass
+            raise
         return self._count
 
 
@@ -564,6 +762,32 @@ def unpack_episode(payload):
         v, i = _read_s(payload, i)
         out[k] = v
     return out
+
+
+def episode_slot(payload, key):
+    """The value of slot `key` in a pack_episode payload, or None if absent, WITHOUT decoding the other
+    slots: pack_episode writes slots sorted by key, and UTF-8 byte order is code-point order, so the
+    scan stops at the first key past `key`. Raises like unpack_episode on malformed bytes."""
+    want = key.encode("utf-8")
+    i = 0
+    (n,) = struct.unpack_from("<B", payload, i)
+    i += 1
+    for _ in range(n):
+        (kn,) = _LEN.unpack_from(payload, i)
+        k = payload[i + _LEN.size : i + _LEN.size + kn]
+        if len(k) != kn:
+            raise ValueError("truncated episode slot")
+        i += _LEN.size + kn
+        (vn,) = _LEN.unpack_from(payload, i)
+        if k == want:
+            v = payload[i + _LEN.size : i + _LEN.size + vn]
+            if len(v) != vn:
+                raise ValueError("truncated episode slot")
+            return v.decode("utf-8")
+        if k > want:
+            return None
+        i += _LEN.size + vn
+    return None
 
 
 def unpack_fact(payload):

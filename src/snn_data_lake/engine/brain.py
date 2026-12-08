@@ -3838,7 +3838,14 @@ class Brain:
 
             want = dict(cue) if isinstance(cue, dict) else None
             if want:
-                for ep in reversed(load_episodes()):  # newest first: the likelier match
+                from snn_data_lake.substrate.binlog import LakeChanged
+
+                try:
+                    episodes = load_episodes()
+                # piece 2: a compaction swapped the file mid-walk; read it again
+                except LakeChanged:
+                    episodes = load_episodes()
+                for ep in reversed(episodes):  # newest first: the likelier match
                     if is_subcue(want, ep):
                         return {
                             "episode": ep,
@@ -5805,18 +5812,31 @@ class Brain:
             return False
 
     def _g9_birth_records(self):
+        import os
+
         from snn_data_lake.growth.learning_progress import GoalStore
         from snn_data_lake.readout.posed_problem import _need
         from snn_data_lake.substrate.home import knowledge_path, require_isolated_home
 
         require_isolated_home()
+        # C5 (piece 2): each posed bind/admit event replayed at boot asked for this, and each ask built
+        # a GoalStore, i.e. a full walk of the lake. The answer is reused while the lake file's
+        # (path, size, mtime, inode) is unchanged; any write, a birth row included, changes it and the walk
+        # runs again (residual: stale()'s in-place-edit blind spot). Holds the born-unit rows between
+        # calls: the GoalStore rows the design names as the next memory row.
+        st = os.stat(lake := knowledge_path())
+        key = (str(lake), st.st_size, st.st_mtime_ns, st.st_ino)
+        cache = getattr(self, "_g9_birth_cache", None)
+        if cache is not None and cache[0] == key:
+            return dict(cache[1])
         records = {}
         for row in GoalStore(knowledge_path()).events():
             if row.get("kind") == "unit" and row.get("origin") == "born":
                 uid = row.get("unit_id")
                 _need(type(uid) is int and uid not in records, "duplicate/malformed real birth")
                 records[uid] = row
-        return records
+        self._g9_birth_cache = (key, records)
+        return dict(records)
 
     def _g9_reconcile(self, problem_ids):
         """Run the G3 reconciler (named refusal, no repair append) for these born populations."""
@@ -5884,7 +5904,8 @@ class Brain:
         return actors
 
     def _g9_replay_event(self, staged, actors, event, before_checkpoint):
-        """Uses the SAME effect body, only after hydrate validates its full same-pass receipt."""
+        """Uses the SAME effect body, only after hydrate validates its full same-pass receipt (bounded
+        boot: the receipt by chain in hydrate's verify walk, under the log lock the brain holds)."""
         from snn_data_lake.readout.posed_problem import (
             PosedActor,
             _need,
@@ -6110,11 +6131,6 @@ class Brain:
                 live = self.brain._ixn
                 self._r2_supported(live)
                 staged = self._r2_fresh_learner(live)
-                events, refusals, session, receipt = scan_learner_events(
-                    tuple(KIND_SPECS),
-                    strict=True,
-                    return_receipt=True,
-                )
                 checkpoint = load_state("interaction_learner.json")
                 rewirer, saved_observations = None, None
                 checkpoint_prefix_digest = None
@@ -6149,16 +6165,31 @@ class Brain:
                     saved_observations = self._r2_validate_observations(
                         checkpoint["sleep_observations"]
                     )
-                staged_actors = self._g9_stage_registry(staged)
-                report = staged.hydrate(
-                    events,
-                    receipt=receipt,
-                    sleep_step={"rewirer": rewirer, "step": self._r2_sleep_step},
-                    effect_actor=lambda ixn, row, before: self._g9_replay_event(
-                        ixn, staged_actors, row, before
-                    ),
-                    checkpoint_prefix_digest=checkpoint_prefix_digest,
+                # Bounded boot: the scan runs after the checkpoint so its one verifying pass also
+                # checks the saved cursor and the prefix digest there (design r2 B-add 1).
+                events, refusals, session, receipt = scan_learner_events(
+                    tuple(KIND_SPECS),
+                    strict=True,
+                    return_receipt=True,
+                    cursor=staged._cursor,
                 )
+                staged_actors = self._g9_stage_registry(staged)
+                # Bounded boot: hydrate re-reads the lake; writers stay frozen from here to its end, so
+                # every walk (and every replayed effect) sees the bytes the scan verified. The scan
+                # itself took the lock for its own pass; a sleep rewrite between the two would make
+                # the apply walk refuse at its end, and a staged learner that fails is discarded.
+                from snn_data_lake.substrate.home import _log
+
+                with _log()._lock:
+                    report = staged.hydrate(
+                        events,
+                        receipt=receipt,
+                        sleep_step={"rewirer": rewirer, "step": self._r2_sleep_step},
+                        effect_actor=lambda ixn, row, before: self._g9_replay_event(
+                            ixn, staged_actors, row, before
+                        ),
+                        checkpoint_prefix_digest=checkpoint_prefix_digest,
+                    )
                 if not self._r2_may_rearm(report):
                     raise ValueError("R2 closed: incomplete reconciliation")
                 self._g9_reconcile(
@@ -6224,9 +6255,10 @@ class Brain:
 
     @staticmethod
     def _r2_may_rearm(report):
-        return report.get("complete") is True and report.get("processed_ids") == report.get(
-            "eligible_ids"
-        )
+        return report.get("complete") is True and (
+            report.get("processed_chain"),
+            report.get("processed_count"),
+        ) == (report.get("eligible_chain"), report.get("eligible_count"))
 
     def _r2_close(self, phase, cause):
         self._r2_fault = {"phase": phase, "cause": f"{type(cause).__name__}: {cause}"}
@@ -6364,7 +6396,8 @@ class Brain:
 
     def _attach_percept_transitions(self):
         """R2 part P3 (2.10): hydrate the grower's transition buffer from the percept events of the
-        ONE strict boot pass (no second lake read), then attach the write-ahead sink. Construction
+        ONE strict boot pass (bounded boot: re-read as exactly the prefix that pass verified, by count
+        and payload digest, never a held list), then attach the write-ahead sink. Construction
         only. A NON-persisting brain (or none with a grower) is a no-op: the grower is byte-identical
         to the one without P3. A PERSISTING brain always gets the sink, even when boot reconciliation
         was refused or hydration raised (Codex #2844, owner #1037): the sink then refuses every
