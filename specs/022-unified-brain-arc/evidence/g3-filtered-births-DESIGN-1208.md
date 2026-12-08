@@ -22,7 +22,9 @@ read on all k staged births, report-only.
   checkpoint, ties to the lowest pair index (A, 4). Clause 1 targets that one pair; a later checkpoint handles
   another. Chosen over B's smallest-no-unit-|dphi| rule for a measured reason: on cold 50193 the smallest
   no-unit pair is 1,5 (0.0211), but the pair the reader is stuck on is 0,7 (0.0596; round 3). The lead rule
-  targets the pair that blocks learning. Clause 1: it reaches |dphi| >= 0.35 with the candidate. Same
+  targets the pair that blocks learning. Operationally (B, 19:12Z): the stuck pair is the conflicting pair
+  containing the lowest-lead item; if that item has no partner, take the next-lowest item that has one; if none
+  has a partner, clause 1 is trivial. The lead is read before the draw, on that checkpoint's cold reader. Clause 1: it reaches |dphi| >= 0.35 with the candidate. Same
   chosen floor as the context-witness row; disclosed that cold SHAM 50193 sits at 0.3508. If no pair is below
   0.35, clause 1 holds trivially and only clause 2 filters; that is logged per draw.
 - Clause 2: no other conflicting pair in P falls below its no-candidate |dphi|, compared exactly, no
