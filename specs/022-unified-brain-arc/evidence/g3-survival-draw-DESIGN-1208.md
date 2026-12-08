@@ -1,6 +1,7 @@
-# G3 survival draw: new neurons are born varied and kept by competition (DESIGN r1, 2026-12-08, TEXT ONLY, NOT BUILT)
+# G3 survival draw: new neurons are born varied and kept by competition (DESIGN r2, 2026-12-08, TEXT ONLY, NOT BUILT)
 
-**Status:** r1 for reviewers A and B (via the coordinator). Nothing here is built. No seed is claimed by this text.
+**Status:** r2: folds A's and B's reads of r1 (1336acbb, both CONFIRM WITH CHANGES, relays 15:16Z); the two
+points they disagree on are put to debate in section 8. Nothing here is built. No seed is claimed by this text.
 Branch `claude/project-thread-20muvq` (local; its push waits on the battery hook), cut from PR 23 head 929c64a1d.
 A NEW design row: it restores no T13 code, and it inherits as EXPOSED the spent blocks 9752-9767 (T13) and
 50190-50197 (unit-source re-cut). The only run behind this text is a report-only read of the exposed 50190-50197
@@ -70,6 +71,14 @@ residual (y - p, with p from the live drives) or the staged certificate can see.
 probe could not use it. So the score in r0 (Eq. 6 against the label residual) is BLIND on this fixture, and r1
 changes section 4 accordingly.
 
+### 2.3a Why a staged "robust" lift later met refusing nights (B's HIGH line)
+
+Not different perturbation sets: the state moved. SHAM 50194's offer at epoch 50 staged SEPARABLE_IN_CONE on all 14
+reads (2.639, jitter robust). Teaching went on to epoch 400 after the admit, and by then the checkpoint read 12
+SEPARABLE_IN_CONE + 1 UNRESOLVED, which the nights refused as CONSOLIDATE_SENSITIVE. 50197 (2.918 at epoch 100) ended
+UNRESOLVED and the nights refused it as CONSOLIDATE_KIND. So a staged lift is a statement about the state at the
+offer; this rule's licence (step 3) is read on the same staged state, and the nights still re-judge.
+
 ### 2.4 A prior result on best-of-k (PR 28, d6a36461, A+B signed 2026-12-06)
 
 The taught learner's `targeted_source` (k = 4 trace-trained candidates, the one with the largest Eq. 6 contribution
@@ -104,15 +113,22 @@ At each licensed CAPACITY checkpoint (licence unchanged, `source_licensed`):
    random-feedback form (Q1), with the counted run's arguments; candidate j has stream key
    `candidate_stream_key(seed, problem, ordinal) + ":b<j>"` (its own w0 and B). No new trainer (R-ONE-SOURCE).
 2. **Elimination.** A candidate that crosses on any held negative after training dies (held silence).
-3. **Competitive survival.** Each survivor of step 2 is staged; the one whose staged re-certificate has the
-   largest margin survives (ties: lowest j). This is the door's own measure, read before the offer, so it is not
-   a proxy that 2.3 shows can be blind. Only the winner is offered; the door judges it unchanged.
-4. **Death spends ids.** Losers spend their ids and count as births.
-5. **Caps** stay `|S|` admissions and `4|S|` offers; births are reported beside them.
+3. **Licensing filter (A and B, HIGH).** Each candidate left after step 2 is staged. It is ELIGIBLE only if its
+   staged re-certificate passes the night's own licence: the robust licensing kind on all 14 perturbation reads
+   (the same decision the ablation uses), margin >= T, in band.
+4. **Competitive survival.** Among the eligible, the largest staged margin survives; ties go to the lowest j.
+   Margin only ranks licensed candidates (B: it is a tie-break among them, never a licence). This is the door's own
+   measure read before the offer, not a proxy that 2.3 shows can be blind. Only the winner is offered; the door
+   judges it unchanged.
+5. **None eligible (in debate, section 8).** Proposed (A): grow nothing at this checkpoint; the 4 births are
+   spent and logged with the best rejected margin and its kind; no re-draw until the next licensed checkpoint.
+6. **Death spends ids.** A losing or ineligible candidate's staging leaves the actor byte-equal and spends only
+   its own id (red R-LOSER-INERT). Losers count as births.
+7. **Caps** stay `|S|` admissions; the draw cap `4|S|` counts licensed checkpoints that drew a pool; births are
+   reported beside it.
 
-Alternative for Q2: Eq. 6 on the reader's actual residual (live p) instead of staging. Cheaper, but untested here
-(2.3 could not read p) and the PR 28 precedent is negative. Proposed only after a report-only dev probe shows an
-AUC clearly above 0.5 on exposed seeds.
+Eq. 6 on the live residual is OUT of this row (A and B on Q2): it may come back only as its own row, after its
+own dev probe shows an AUC clearly above 0.5 on exposed seeds.
 
 What this is not: no change to the licence, the door, the column producer, the reader or the sleep install.
 
@@ -125,7 +141,7 @@ score is the only argument, and the incumbent GROWTH draw is compared and the lo
 - **P4b.** Every candidate trains against every solved actor's held texts; one that still fires on any dies before
   staging; the door's held_out.v1 exact check stays the only judge; an admitted unit's `w_in` is frozen after
   admission (`grown_code.GrownUnit`). A loser never enters the brain.
-- **Cost.** Per licensed checkpoint: k trainings plus up to k staged re-certificates (each about 22-26 s of column
+- **Cost.** Per licensed checkpoint: k trainings plus k = 4 staged re-certificates (scale line, A) (each about 22-26 s of column
   work in the counted run) instead of 1. That is up to 4 times the staging of one draw, against fewer offers per
   lift (SHAM needed 2.9 offers per lift here). Nothing in the draw grows with the brain's total neuron count; the
   staged certificate's cost grows with the problem's support and the actor's units, not the whole brain. The
@@ -140,27 +156,33 @@ score is the only argument, and the incumbent GROWTH draw is compared and the lo
 
 **Arms (paired, same seeds):**
 - SURVIVE: section 4.
-- POOL-RANDOM (control, not the method): the same k births, training and elimination; the survivor is drawn
-  uniformly by the key's own stream, then staged and offered. It neuters exactly step 3.
+- POOL-RANDOM (control, not the method): the same k births, training, elimination AND licensing filter; the
+  survivor is drawn uniformly among the eligible by the key's own stream. It neuters exactly step 4. Assumption,
+  stated (B, LOW): without the filter, a random survivor of k births lifts per offer like SHAM's one draw; with the
+  filter it does not, so SHAM's figures are a planning proxy only.
 - GROWTH: the incumbent, for the P2 comparison.
 
-**Endpoints (lead question Q4; proposed):**
-1. **counted_solve** (SOLVED-HELD by the frozen read), SURVIVE vs POOL-RANDOM and SURVIVE vs GROWTH, the paired
-   sign rule of the counted run (6 discordant pairs needed).
-2. **Margin of the final solution** (A's next-row finding: certified margin and max |w| of the installed or learned
-   solution), SURVIVE minus GROWTH, paired; unsolved = 0.
-3. Reported beside, never a reading: offers to first lift, births per lift, solves by learning vs install (B's
-   learned-route question), admits minus k*, nights refused, wall time.
+**Endpoints (written pre-data; endpoint 2 in debate, section 8):**
+1. **counted_solve** (SOLVED-HELD by the frozen read), SURVIVE vs POOL-RANDOM, the counted run's paired sign rule
+   (6 discordant pairs). SURVIVE vs GROWTH on counted_solve is a GUARD only (A): GROWTH is 8/8 here, so it can tie
+   or lose, never win.
+2. **Proposed (B): SOLVED-LEARNED**, a solve by online learning with no install, SURVIVE vs GROWTH, the same paired
+   sign rule. This is the adoption endpoint over the incumbent.
+3. **Proposed (A), reported and pre-written:** the solved solution's normalised margin, `band_margin` = staged
+   re-certificate margin / (w_max x feature scale) as `capacity_certificate`'s report-only band_margin computes it
+   (BATTERY-OWED-PR23 lines 161 and 170), unsolved = 0, SURVIVE minus GROWTH paired; with max |w| beside it.
+4. Reported beside, never a reading, per arm: solved-by-install vs solved-by-learning (A and B), offers to first
+   lift, births per lift, checkpoints that grew nothing, admits minus k*, nights refused, wall time.
 
-**Sample size (P1).** Endpoint 1 is a count with GROWTH at 8/8 on this fixture, so SURVIVE vs GROWTH can only tie
-or lose on solves here; its claim is "not worse". The claim that can be won is SURVIVE vs POOL-RANDOM. Planning
+**Sample size (P1).** Planning
 from the counted run (SHAM 5/8 as the POOL-RANDOM proxy; disclosed, it is not this rule's control): to show
 8/8 vs 5/8 with the sign rule needs at least 6 discordant pairs; at a discordance of 3/8 per seed that has power
-.59 at 16 seeds, .82 at 20 and .93 at 24 (exact binomial). Endpoint 2's
-planning SD from SHAM minus GROWTH on first-lift margin is 1.00 (the final-solution margin is not in the stored
-rows; disclosed). Looks at 8, 16 and 24 seeds, O'Brien-Fleming spending, non-binding futility, cap 24; the
-simulation check of the boundaries is owed before seeds are claimed. If a pilot puts the cap under power .8, the
-row closes UNSIZED, as T13 did.
+.59 at 16 seeds, .82 at 20 and .93 at 24 (exact binomial). Endpoint 2, sized separately (B): GROWTH learned 0
+of 8 and SHAM 4 of 8, so the proxy discordance is about 4/8 (disclosed: SHAM, not SURVIVE); 6 discordant pairs at
+1/2 per seed has power .90 at 16 and .98 at 20. **n = 20 (A).** One look at 20, no early stop; the planned n is
+fixed before data. Owed before any seed claim (A): a simulation of the adoption reading at n = 20, including a
+SURVIVE/GROWTH tie at 8/8 on endpoint 1, a planted null (POOL-RANDOM = SURVIVE) and a planted effect of the sizes
+above; if it puts power under .8, the row closes UNSIZED, as T13 did.
 
 **Reachable reds (built before any seed):**
 - R-SURVIVOR-PLANTED: a pool whose staged margins are planted must keep the largest; a reversed order must pick the
@@ -168,9 +190,15 @@ row closes UNSIZED, as T13 did.
 - R-ELIMINATE: a candidate planted to fire on one held text is never staged.
 - R-POOL-SAME: SURVIVE and POOL-RANDOM produce byte-identical births on one seed.
 - R-NO-WIN-AT-K1: with k = 1, SURVIVE and POOL-RANDOM are byte-identical (the score has nothing to choose).
+- R-LICENCE-BEATS-MARGIN (B): a planted largest-margin candidate whose staged reads include a SENSITIVE one must
+  lose to a licensed candidate with a smaller margin.
+- R-NONE-ELIGIBLE (A): when all 4 fail the filter, nothing is offered, the 4 ids are spent, the log names the
+  best rejected margin, and no second pool is drawn at that checkpoint.
+- R-LOSER-INERT (A): staging a losing candidate leaves the actor's digest byte-equal and spends only its own id.
 
 **Readings.** SURVIVE replaces the incumbent only if it beats POOL-RANDOM on endpoint 1 AND is not worse than
-GROWTH on endpoint 1 AND beats GROWTH on endpoint 2. A miss at a powered look is a null at this scale (P8
+GROWTH on endpoint 1 (the guard) AND beats GROWTH on the adoption endpoint settled in section 8. Endpoint 1 alone
+supports only "choosing by survival beats choosing at random among the same births". A miss at a powered look is a null at this scale (P8
 amendment): NULL-RECORD, axis pool size times input width, one 10x re-test before any deletion.
 
 **Ambition record (raising-ambition, self-applied).** Axis: how the brain chooses its new neurons. Rungs:
@@ -179,12 +207,28 @@ fixture; (3) the same rule across the G10 problem family with the selection row 
 are tested together. Picked: rung 2. Rung 3 is ruled out by P4c's amendment and the selection row's state: G10 S2
 is not built, so there is nothing to test it with. Outside judge: POOL-RANDOM (P8 item 2), plus reviewers A and B.
 
-## 7. Questions for A and B
+## 7. Settled by A and B on r1
 
-- **Q4 (lead).** Endpoints as in section 6 (solve first, final-solution margin second), or something else?
-- **Q1.** Births in the random-feedback form (proposed: the biology puts the choice at survival, and SHAM's units
-  are the ones that gave room for learning) or the witness form ("best of 4 GROWTH")?
-- **Q2.** Staged certificate as the survival score (exact, up to 4 times the staging), or Eq. 6 on the live
-  residual after a dev probe?
-- **Q3.** k = 4 reuses `K_CANDIDATES`; chosen, not derived. A report-only sweep of k in {2, 4, 8} on exposed
-  seeds, or freeze 4?
+- **Q1:** random-feedback births (B: witness births are near-identical, 0.289-0.302).
+- **Q2:** the staged certificate, with the licensing filter of section 4 step 3; Eq. 6 out of this row.
+- **Q3:** k = 4 FROZEN, labelled chosen, not derived; births per lift reported; no sweep. A k sweep becomes the
+  NULL-RECORD's re-test axis only if this row reads null.
+- **Q4:** counted_solve vs POOL-RANDOM first; vs GROWTH a guard; solved-by-install vs solved-by-learning split per
+  arm; adoption endpoint in section 8.
+- First live use, and the literal-vs-survival reading of "not random", stay Luan's.
+
+## 8. Debate, round 1 (author's position; A and B to answer)
+
+**D1. All 4 candidates fail the filter.** A: grow nothing, logged, no re-draw. B: keep the largest-margin lift,
+labelled. Author's position: **A's.** The filter exists because a staged lift that is not robustly licensed is what
+the nights refused on 50194 and 50197 (2.3a); admitting it anyway re-creates that failure and adds to admits minus
+k*. B's information need is kept: the log carries the best rejected candidate's margin and kind, and the per-arm
+count of checkpoints that grew nothing is reported. If B holds that starving a problem is the larger harm, the
+fallback could be restricted to a candidate that passes every read except margin >= T; the author would accept that
+narrower form, not an unlicensed lift.
+
+**D2. Adoption endpoint over GROWTH.** A: normalised margin. B: SOLVED-LEARNED. Author's position: **B's as the
+deciding endpoint, A's pre-written and reported beside it.** Reason: in 2.1 a big margin did not mean a solve (two
+SHAM lifts at 2.6-2.9 ended NOT SOLVED), so a margin win could adopt a rule that solves less; SOLVED-LEARNED is a
+solve, and it is the route A and B both flagged (GROWTH 0/8 learned, SHAM 4/8). It is also the better-powered
+endpoint at n = 20 (.98). band_margin stays pre-written so the margin question is answered on the same seeds.
