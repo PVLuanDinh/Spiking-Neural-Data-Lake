@@ -351,6 +351,30 @@ def _model_asset(env, rel):
     return v if v is not None else str(REPO / rel)
 
 
+# The four perception assets and their defaults, as the boot below reads them. Same table and rule
+# as the R2 instrument's perception record (PR 55, replay_hydration.py `_PERCEPTION_ASSETS`).
+_PERCEPTION_ASSETS = (
+    ("SNN_EPROP_CKPT", "models/eprop_nmnist.pt"),
+    ("SNN_PERCEPTION_PACK", "models/nmnist_pack.npz"),
+    ("SNN_EPROP_AUDIO_CKPT", "models/eprop_shd.pt"),
+    ("SNN_SHD_PACK", "models/shd_pack.npz"),
+)
+
+
+def _asset_sha(path):
+    """Content sha256 of an asset file, None when it is not a file."""
+    import hashlib
+    import os
+
+    if not path or not os.path.isfile(path):
+        return None
+    h = hashlib.sha256()
+    with open(path, "rb") as f:
+        for chunk in iter(lambda: f.read(1 << 20), b""):
+            h.update(chunk)
+    return h.hexdigest()
+
+
 def _lvl(mod, default=0.0):
     """Read a diffuse modulator's .level, tolerating a module that failed to construct.
 
@@ -1336,6 +1360,7 @@ class Brain:
                 self._prototypes_restore_note = f"restore raised: {_e}"
             if isinstance(_rec, dict):
                 self._prototypes_carried = {k: v for k, v in _rec.items() if v and not _ok.get(k)}
+        self._perception_boot = self._name_perception_boot()
         self._attach_percept_transitions()
 
         # C1 batch-3: whole-brain integration + learned perception faculties (numpy allowed now,
@@ -6351,6 +6376,48 @@ class Brain:
             raise OSError("R2 learner append returned False")
         self._r2_prefix_digest = advance_prefix_digest(self._r2_prefix_digest, event)
         return event["event_id"]
+
+    def _name_perception_boot(self):
+        """Owed item 17 (reviewer A): the perception tier this boot landed on and the content sha256
+        of each asset `_model_asset` resolves (None: absent), in the R2 instrument's record shape,
+        plus `missing`: every real-frame asset this boot EXPECTED and did not get. Expected =
+        an override set non-empty to a non-file ("configured"), a checkpoint file whose encoder did
+        not load ("failed"), or a home holding prototypes learned from real percepts of a kind this
+        boot does not perceive ("home"). Any miss boots DEGRADED and is named on stderr, never
+        silent; a persisting boot also prints its tier line. Pending A+B: refuse vs degraded."""
+        import os
+        import sys
+
+        paths = {env: _model_asset(env, rel) for env, rel in _PERCEPTION_ASSETS}
+        rec = {
+            "tier": self._perception_tier,
+            "real": bool(self._perceiving_real),
+            "audio": bool(self._perceiving_audio),
+            "assets": {env: _asset_sha(p) for env, p in paths.items()},
+            "asset_rule": "model_asset",
+            "missing": [],
+        }
+        loaded = {"SNN_EPROP_CKPT": self._perception_enc, "SNN_EPROP_AUDIO_CKPT": self._audio_enc}
+        for env, p in paths.items():
+            if os.environ.get(env) and rec["assets"][env] is None:
+                rec["missing"].append({"asset": env, "why": "configured", "path": p})
+            elif env in loaded and rec["assets"][env] is not None and loaded[env] is None:
+                rec["missing"].append({"asset": env, "why": "failed", "path": p})
+        for kind, learner, carried, flowing in (
+            ("vision", self._vis_learner, "vis", rec["real"]),
+            ("audio", self._aud_learner, "aud", rec["audio"]),
+        ):
+            held = (learner.n_units if learner else 0) or carried in self._prototypes_carried
+            if held and not flowing:
+                rec["missing"].append({"asset": kind, "why": "home", "path": None})
+        shas = " ".join(f"{e}={(s or 'absent')[:12]}" for e, s in rec["assets"].items())
+        line = f"tier={rec['tier']} real={rec['real']} audio={rec['audio']} {shas}"
+        if self._persist:
+            print(f"perception boot: {line}", file=sys.stderr)
+        if rec["missing"]:
+            why = "; ".join(f"{m['asset']} {m['why']} ({m['path']})" for m in rec["missing"])
+            print(f"PERCEPTION DEGRADED: expected and missing: {why} -- {line}", file=sys.stderr)
+        return rec
 
     def _attach_percept_transitions(self):
         """R2 part P3 (2.10): hydrate the grower's transition buffer from the percept events of the
