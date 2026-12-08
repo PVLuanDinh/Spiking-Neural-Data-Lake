@@ -413,3 +413,20 @@ with no power simulation. No claim at scale. Named flaws: (a) the +1 target text
 item ('jar' is also in item 4's context, so pair 4,6 narrows 1.04 to 0.71); (b) over-growth: units 51 and 52 both
 fire on 'jar', 3 admits for 1 pair. The dormant CONTEXT code is retired under P3 unless the next row reuses its
 marker, in which case it is kept and that is said. The thin gate sample stays disclosed (cold TEXT 0/3, SHAM 2/3).
+
+### B's report-only look: what cold SHAM units fire on, pair separation and spill (2026-12-08)
+
+Cold rows of the three cold SHAM runs, pair measure at the last draw step (feed on / all units' feed zeroed):
+
+| seed (cold SHAM) | learned | admits | fires on | pairs: dphi (no-unit) | clause 1 | clause 2 |
+|---|---|---|---|---|---|---|
+| 50193 | yes | 1 | all 7 texts (3 context, 4 probes) | 0,7 0.351 (0.060); 1,5 0.529 (0.021); 2,3 1.255 (1.058); 4,6 1.255 (1.043) | at floor | pass |
+| 50196 | yes | 1 | all context texts (jar, box, pen), no probe | 2,3 0.639 (0.060); 6,7 0.641 (0.021); 0,4 1.075 (1.043); 1,5 1.075 (1.058) | pass | pass |
+| 50191 | no | 4 | 51, 52, 54 nothing; 53 the four probes | 0,5 0.726 (0.060); 2,3 0.815 (0.021); 1,4 0.007 (1.043); 6,7 0.209 (1.058) | pass | FAIL (2 pairs spill) |
+
+- The learners' units fire BROADLY (all texts, or all context texts) and widen every pair, both hard pairs
+  together; none spills. The non-learner grew 4 units, 3 of which fire on nothing, and two easy pairs collapse.
+- So clauses 1 and 2, as a filter on what was drawn, sort 3 of 3 cold SHAM runs correctly (2 pass and learned,
+  1 fails and did not). n = 3, measured after all draws, not per candidate: which 50191 unit caused the spill is
+  not separated here. Evidence for B's "draw several, keep those passing clauses 1 and 2"; not a claim.
+- Contrast with CONTEXT: its units fire on ONE context text each, which is what lets a shared text spill.
