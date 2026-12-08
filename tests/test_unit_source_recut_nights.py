@@ -16,6 +16,15 @@ N5 (B LOW) the loop stops early, reason recorded, when the night drew nothing an
 N6 (A3) another actor's held_out moving across an install is a FAULT;
 N7 resume: a kill at a night step, resumed, gives rows byte-equal to the uninterrupted run;
 N8 the real night transaction on BARE: every night names its refusal; the loop stops early.
+Sec 9.12.2 (B HIGH + A, 01:31Z), the ablation rule:
+N9 an install whose ablation (admitted units removed, same w0) reads a robust CAPACITY kind is a
+   counted solve (the planted unit was necessary); the ablation got the pre-install w0 and the
+   admitted unit ids;
+N10 an ablation reading SEPARABLE (the cone already separates) is cone-moved, not counted;
+N11 an ablation SENSITIVE, UNRESOLVED (budget) or short of 14 licensing reads is not proven
+   necessary: cone-moved, not counted;
+N12 the ablation feed: `_without_units` zeroes exactly the removed units' columns of the scoped feed
+   and restores the real function after.
 """
 
 import json
@@ -55,9 +64,19 @@ def _install(brain, night):
     return {"op": "consolidate", "night": night}
 
 
-def _night_hooks(calls, plan, base=None, read=None):
-    """`plan(brain, night)` -> "install" | "refuse" | "none"; every call is logged in `calls`."""
+ROBUST_CAP = {
+    "kind": "CAPACITY_IN_BAND",
+    "sensitivity_verdict": "licenses",
+    "sensitivity_reads_run": 14,
+    "sensitivity_split": {"CAPACITY_IN_BAND": 14},
+}
+
+
+def _night_hooks(calls, plan, base=None, read=None, ablation=ROBUST_CAP):
+    """`plan(brain, night)` -> "install" | "refuse" | "none"; every call is logged in `calls`.
+    The ablation certificate is stubbed to `ablation` (default: a robust CAPACITY read)."""
     hooks = dict(base or _hooks())
+    hooks["ablation"] = lambda brain, seed, w0, uids: dict(ablation)
 
     def night(brain, k):
         calls.append(k)
@@ -218,3 +237,90 @@ def test_n8_the_real_night_transaction_on_bare_names_its_refusal(tmp_path, monke
     assert outcomes and all(o.startswith("CONSOLIDATE_") for o in outcomes), outcomes
     assert r["night_stop"].startswith("early stop") and len(outcomes) == 2
     assert all(n["seconds"] > 0 for n in r["nights"])
+
+
+def _growth_install_at_2(tmp_path, ablation, seen=None):
+    def plan(brain, k):
+        return "install" if _grown(brain) else "refuse"
+
+    hooks = {**_night_hooks([], plan, read=_installed_read, ablation=ablation)}
+    hooks["teach_draws"] = False
+    if seen is not None:
+
+        def abl(brain, seed, w0, uids):
+            seen.append(
+                (w0, uids, [list(n.w) for n in brain._g9_actors["i.S1C0"].reader.learner.neurons])
+            )
+            return dict(ablation)
+
+        hooks["ablation"] = abl
+    return _run(tmp_path, hooks=hooks)
+
+
+def test_n9_a_robust_capacity_ablation_makes_a_counted_solve(tmp_path):
+    seen = []
+    r = _growth_install_at_2(tmp_path, ROBUST_CAP, seen)
+    assert r["install_night"] == 2 and r["tier"] == "SOLVED-HELD"
+    assert r["counted_solve"] is True and r["cone_moved_by_teaching"] is False
+    ((w0, uids, live),) = seen
+    admitted = [o["uid"] for o in r["nights"][0]["offers"] if o["outcome"] == "admitted"]
+    assert uids == admitted == r["ablation"]["removed"] and uids
+    assert w0 == live  # the stub install writes no weights: w0 is the reader's weights at the night
+
+
+def test_n10_an_ablation_that_already_separates_is_cone_moved(tmp_path):
+    sep = {
+        "kind": "SEPARABLE_IN_CONE",
+        "sensitivity_verdict": "licenses",
+        "sensitivity_reads_run": 14,
+    }
+    r = _growth_install_at_2(tmp_path, sep)
+    assert r["install_night"] == 2 and r["tier"] == "SOLVED-HELD"
+    assert r["cone_moved_by_teaching"] is True and r["counted_solve"] is False
+    assert not r["faults"]
+
+
+@pytest.mark.parametrize(
+    "abl",
+    [
+        {
+            "kind": "UNRESOLVED",
+            "why": "UNRESOLVED-SENSITIVE",
+            "sensitivity_verdict": "UNRESOLVED-SENSITIVE",
+        },
+        {"kind": "UNRESOLVED", "why": "exact core over budget"},
+        {**ROBUST_CAP, "sensitivity_reads_run": 13},
+    ],
+    ids=["sensitive", "budget", "short"],
+)
+def test_n11_an_ablation_not_robustly_capacity_is_cone_moved(abl):
+    import unit_source_recut as R
+
+    assert R.necessary(abl) is False and R.necessary(ROBUST_CAP) is True
+
+
+def test_n12_the_ablation_feed_zeroes_exactly_the_removed_columns():
+    import unit_source_recut as R
+
+    from snn_data_lake.readout import posed_problem as pp
+
+    class U:
+        def __init__(self, uid):
+            self.unit_id = uid
+
+    class Pop:
+        units = [U(7), U(8), U(9)]
+
+    class B:
+        _g9_population = Pop()
+
+    feed = [[1.0, 2.0, 3.0], [4.0, 5.0, 6.0]]
+    real = pp.scoped_feed
+    with R._without_units(B(), [8]):
+        got = pp.scoped_feed(feed, (None, None, ("i.S1C0",)), "i.S1C0")
+    assert got == [[1.0, 0.0, 3.0], [4.0, 0.0, 6.0]]
+    assert pp.scoped_feed is real
+    assert pp.scoped_feed(feed, (None, None, ("x",)), "i.S1C0") == [
+        [1.0, 2.0, 0.0],
+        [4.0, 5.0, 0.0],
+    ]
