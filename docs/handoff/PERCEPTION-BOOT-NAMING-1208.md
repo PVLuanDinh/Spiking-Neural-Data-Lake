@@ -76,3 +76,24 @@ new.
 - **C low:** boot and `_asset_sha` both use `os.path.isfile` now.
 - **Not built, noted:** D's T052-iii contract-shape check (`why: "contract"`); C's table-equality red
   between brain.py and R2's `_PERCEPTION_ASSETS`, owed when PR 55 and this branch meet.
+
+## Joint A+B answer (2026-12-08 00:29Z) and owed rows
+
+A and B agreed the reconciled proposal: Q2, Q4, Q5 as proposed. Q4 condition (built, red first):
+both boot lines carry tier, the degraded reason and `frozen=[kinds]`; `close()` prints
+`PERCEPTION FROZEN at close: refused {...}` when any percept was refused.
+
+Owed rows (to the battery-owed list):
+
+1. **Q1-wide, PRECONDITION of the first live restart on any build carrying PR 61** (A+B joint): while
+   degraded, grower observe, arm-learner recruitment and proto_recruit rows are refused by name and
+   red-tested (boot degraded, run wake ticks, zero percept-keyed rows / prototype changes, refusal
+   counter rises). Built and red-tested before that restart, not only named in the ask. Until it is
+   built, the restart ask must say plainly that it is missing (B's alternative: a persisting
+   home/failed boot refuses the grower's observe).
+2. **Q2 perception field**: the existing `growing_learners.json` flush carries `perception` (tier,
+   real/audio, used-asset shas); a home without it reads "tier unknown, first naming boot", not
+   degraded. Built before any degraded boot of the live home; its live switch-on goes in the restart
+   ask.
+3. **Q5 machine hash timing**: measure real checkpoint hashing on Luan's machine at a lock turn
+   (seconds/GB on the boot line); adopt R2's (path, size, mtime) cache only if over ~1 s per boot.
