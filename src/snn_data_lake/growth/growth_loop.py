@@ -635,26 +635,6 @@ def witness_item(support, key, ordinal):
     return order[ordinal % len(order)]
 
 
-def context_witness_target(texts, labels, own, x):
-    """Context-keyed witness target (DESIGN g3-context-witness-DESIGN-1208.md r1, A+B 17:50Z), dormant: only a
-    CONTEXT draw calls it. `texts[i]` = item i's turn texts (probe last), `labels[i]` its label, `own` the
-    problem's own texts in draw order, `x` the witness item. Partner = the lowest-index item of the SAME problem
-    with x's probe text and another label. Target over `own`: +1 on texts in x's context and not the partner's,
-    -1 on every other text (partner-only, the shared probe, the rest). Returns (target, partner, fallback);
-    fallback names why today's per-text target is used instead (counted by the caller, never silent)."""
-    text_target = tuple(1 if t == texts[x][-1] else -1 for t in own)
-    partners = [
-        j for j in range(len(texts)) if texts[j][-1] == texts[x][-1] and labels[j] != labels[x]
-    ]
-    if not partners:
-        return text_target, None, "NO_PARTNER"
-    j = partners[0]
-    plus = set(texts[x][:-1]) - set(texts[j][:-1])
-    if not plus:
-        return text_target, j, "NO_SEPARATING_TEXT"
-    return tuple(1 if t in plus else -1 for t in own), j, None
-
-
 def selective_w0(key, n):
     """5.3: the candidate's seeded starting row (Gaussian 0.1 / 0.05 from Random of its key)."""
     rng = random.Random(f"w0:{key}")
