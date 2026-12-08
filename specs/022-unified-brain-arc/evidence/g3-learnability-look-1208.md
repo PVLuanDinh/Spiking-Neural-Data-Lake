@@ -406,3 +406,10 @@ partner 4, fires on 'pen'). Pair measure at the last draw step (units' feed on v
 - Endpoint: not solved. Touched 8/8 at 190; 6/8 at 400, wrong on elm fox GREET and elm owl GREET. Cold TEXT
   ended 7/8. Lead outside the stuck pair got worse.
 - Not run: the power simulation. It sizes a seed claim, and the mechanism gate it would size failed.
+
+Status (reviewer A, 18:59Z; B pending): STOPPED AT DEV GATE (mechanism criterion red on both clauses, cold
+50193). Not a P8 null and no 10x re-test owed: P8 binds a powered counted read, and this was one exposed dev seed
+with no power simulation. No claim at scale. Named flaws: (a) the +1 target text is not exclusive to the witness
+item ('jar' is also in item 4's context, so pair 4,6 narrows 1.04 to 0.71); (b) over-growth: units 51 and 52 both
+fire on 'jar', 3 admits for 1 pair. The dormant CONTEXT code is retired under P3 unless the next row reuses its
+marker, in which case it is kept and that is said. The thin gate sample stays disclosed (cold TEXT 0/3, SHAM 2/3).
