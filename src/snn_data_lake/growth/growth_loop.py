@@ -759,6 +759,71 @@ def source_arm_spec(arm, *, n_support, negatives, seed):
     }
 
 
+# ---- survival draw (DESIGN g3-survival-draw-DESIGN-1208.md r3, FROZEN by A+B 2026-12-08) ------------
+# distinct-from: instruments/growth_campaign.py -- targeted_source keeps the best of k by Eq. 6 contribution
+# before admission; here the survivor is the one the NIGHT'S OWN install licence passes on a staged
+# certificate, largest margin first. Switched off for live use: only the counted-run driver calls it.
+# distinct-from: instruments/report_order_probe.py -- t081 determinism compare, no draw or licence.
+# distinct-from: instruments/pool_selection.py -- G1(b) campaign step costing, no survivor choice.
+# distinct-from: gates/amdahl_gate.py -- repeatability red arm, unrelated.
+# distinct-from: growth/neurogenesis_engine.py -- GAP4 admission slot on refit, not a pool of births.
+# distinct-from: instruments/binding_instrument.py -- t080 binder decomposition, unrelated.
+SURVIVE_K = 4
+SURVIVE_ARMS = ("SURVIVE", "POOL-RANDOM")
+
+
+def birth_key(key, j):
+    """Birth j's own draw stream: the checkpoint's candidate key plus ':b<j>' (design r3 sec 3)."""
+    return f"{key}:b{int(j)}"
+
+
+def survival_licence(kind, record, separator_rows):
+    """The night install licence, in Brain.consolidate_posed's order and with its codes, read off one
+    staged pp.consolidate_certificate (diag.kind, record, diag.separator.weights). None when licensed."""
+    from snn_data_lake.growth import capacity_certificate as cc
+
+    if kind.startswith("CAPACITY"):
+        return "CONSOLIDATE_CAPACITY_TO_GROWTH"
+    if record.get("why") == cc.UNRESOLVED_SENSITIVE:
+        return "CONSOLIDATE_SENSITIVE"
+    if kind != "SEPARABLE_IN_CONE":
+        return "CONSOLIDATE_KIND"
+    reads = len(cc.SENS_DIRECTIONS) * len(cc.SENS_MAGNITUDES)
+    if not (
+        record.get("sensitivity_verdict") == "licenses"
+        and record.get("sensitivity_reads_run") == reads
+        and record.get("sensitivity_split") == {"SEPARABLE_IN_CONE": reads}
+    ):
+        return "CONSOLIDATE_SPLIT"
+    if record["margin"] < record["threshold"]:
+        return "CONSOLIDATE_MARGIN"
+    if max(abs(float(v)) for row in separator_rows for v in row) > record["w_max"]:
+        return "INSTALL_OUT_OF_BAND"
+    return None
+
+
+def survive_pick(staged, arm, key):
+    """staged = [(j, refusal_or_None, margin)]. SURVIVE keeps the licensed birth with the largest margin
+    (ties to the lowest j); POOL-RANDOM keeps a licensed birth drawn on its own stream. None: grow nothing."""
+    ok = sorted((j, m) for j, code, m in staged if code is None)
+    if not ok:
+        return None
+    if arm == "SURVIVE":
+        return min(ok, key=lambda jm: (-jm[1], jm[0]))[0]
+    if arm == "POOL-RANDOM":
+        return random.Random(f"pool-random:{key}").choice(ok)[0]
+    raise ValueError(f"survive_pick: unknown arm {arm!r}")
+
+
+def best_rejected(staged):
+    """The best rejected birth for the empty-checkpoint log (r3: no re-draw), or None."""
+    bad = [(j, code, m) for j, code, m in staged if code is not None]
+    if not bad:
+        return None
+    j, code, m = min(bad, key=lambda t: (-(t[2] if t[2] is not None else float("-inf")), t[0]))
+    return {"j": j, "margin": m, "refusal": code}
+
+
 # ---- unit-source part 2: THE src column producer (DESIGN g3-unit-output-path r1 sec 4 + 11) ------
 COLUMN_RULE, COLUMN_L, COLUMN_F0 = "witness_lines_v1", 8, 0.5
 COLUMN_LABEL = "column by witness sensitivity (heuristic); L=8, f0=0.5 chosen, not derived"
