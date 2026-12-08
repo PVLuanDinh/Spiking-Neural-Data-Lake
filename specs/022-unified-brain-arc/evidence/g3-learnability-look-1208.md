@@ -34,38 +34,63 @@ The reader's rule finds a solution when the grown unit makes the problem separab
 find one at the band edge where GROWTH's one-item witness units put it. Three named causes, each testable on
 exposed seeds before any counted run:
 
-- **(C1) No update signal on the stuck item.** The frozen seeds show exactly zero movement while an item is
-  wrong, which points to an eligibility or error gate that is silent on that item. One example is the output that
-  should fire never spiking, so the rule has no trace to change.
-- **(C2) The clamp binds first (5 creeping/capped seeds ONLY, A).** It cannot explain the 3 frozen seeds, whose max |w| stays below 4.0. The narrow-margin solution may need a direction that the rule's path reaches only
-  after weights saturate at w_max = 4.0.
+- **(C1) The error gate is silent on the stuck item.** dw is exactly zero on the stuck item's steps. Eligibility
+  cannot be zero: B notes that the rank-code ||phi|| is constant at 1.876, so only the error gate could be silent.
+- **(C2) The clamp binds first.** This covers only the 5 creeping or capped seeds (A). It cannot explain the 3
+  frozen seeds, whose max |w| stays below 4.0.
 - **(C3) Margin scale.** GROWTH's witness target (+1 on one text, -1 on the rest) produces units that lift at the
-  band edge. Wide-margin units (SHAM's) are learnable; narrow ones are installable only.
+  band edge. The report-only check is below.
+- **(C4) An exact cycle between items (A and B).** The stuck item's step is undone by a rival item's step each
+  epoch, so the 25-epoch rows cannot tell it from zero updates. The PA-I gate already showed items 5 and 6 trading.
+  B thinks C4 fits the frozen seeds better than C1.
+- **(C5) Feature mismatch (A).** The reader may learn on a different input than the certificate reads. Log the
+  stuck item's reader input beside its certificate key, and check that the cold-teach key equals the held key.
+- **(C6) Newborn units are frozen at birth (Luan, 16:05Z: "Especially when neurogenesis exists").** In the brain,
+  adult-born neurons help learning during a plastic, hyperexcitable window of weeks (Schmidt-Hieber 2004; Ge 2007).
+  Here `GrownUnit.w_in` is fixed at admission. Logged in the same replay with the output label "unit silent on the stuck item".
+  B: that label is NOT a cause until a separate plasticity test. A's condition on any C6 fix: a plastic newborn window is its own pre-registered row. That row
+  re-reads the certificate and re-checks held silence every time a young unit's w_in moves, and it closes the
+  window before the unit counts toward a solve (never-forget). B adds an exact held_out guard on every solved
+  actor during the window, plus dated amendments to the freeze set, PORT-ADMIT-SHARED held silence, the reach
+  filter skip proof and staged retention. None of this goes inside the reader-rule fix.
 
-- **(C4) Newborn units are frozen at birth (added after Luan, 16:05Z: "Especially when neurogenesis exists").**
-  In the brain, adult-born neurons help learning during an immature window of weeks: they are hyperexcitable,
-  they have a lower LTP threshold, and their inputs keep rewiring (Schmidt-Hieber 2004; Ge 2007). Here
-  `GrownUnit.w_in` is fixed at admission, so the new unit cannot adapt toward the item the reader keeps missing.
-  Only the reader's weights move. Testable in the same replay by logging whether the stuck item's text drives
-  the admitted unit at all.
+## C3 check (report-only, no run; B's (R/gamma)^2)
 
-- **(C5) Cancelling steps / limit cycle (A; A called it C4, renumbered because C4 was taken).** Updates happen
-  but cancel within an epoch, so the per-epoch reads look frozen. Distinguished from C1 only by per-STEP logs with a
-  full weight-vector digest at each step.
-- **(C6) Feature mismatch (A).** The reader may learn on a different input than the one the certificate reads for
-  the stuck item. Log the stuck item's reader input beside its certificate key, and check that the cold-teach key
-  equals the held key for that item.
+R = 1.876 (B). gamma is the lifting re-certificate margin.
 
-## Replay plan (r1, A's changes folded; B's read pending)
+| arm | gamma | (R/gamma)^2 | outcome |
+|---|---|---|---|
+| GROWTH, 8 seeds | 0.289-0.377 | 24.8-42.0 | 0/8 learned |
+| SHAM, 7 lifted seeds | 1.647-2.995 | 0.4-1.3 | 4/7 learned |
 
-1. **Reproduction first.** Replay seed 50193 GROWTH from its stored rows. At the first post-admit checkpoint,
-   `right`, `min_lead` and `max |w|` must equal the stored row byte for byte, else INSTRUMENT FAULT and stop.
-2. **Logging.** Per teach STEP (not per epoch), for at least 2 epochs past that checkpoint, per item: the reader's
-   input, the eligibility and error per output, dw before and after the clamp, a full weight-vector digest, and
-   whether the item's text drives the admitted unit (C4).
-3. **Controls.** The main control is SHAM on the same seed 50193. BARE 50193 is the second control.
-4. **Two reds.**
+The predicted step ratio is about 20-100 times, as B expected. But the bound for every GROWTH seed (at most 42
+mistakes) sits far under the 400 epochs x 8 items = 3,200 cap, so **margin scale alone does not explain the
+stall.** A perceptron-like rule at these margins should have converged within the run.
+
+Caveat: the bound assumes an unclamped perceptron-type update on the certificate's own key. The clamp (C2), a
+different input (C5) or a non-perceptron step can each void it. C3 is therefore demoted to a contributing factor;
+the replay decides between C1, C4 and C5, and C2 covers the creeping seeds.
+
+## Replay plan (r3, CONFIRMED by A and B 2026-12-08 16:07Z, all changes folded)
+
+1. **Reproduction first.** Replay seed 50193 GROWTH and its BARE twin from the pinned tree. At the first post-admit checkpoint,
+   `right`, `min_lead` and `max |w|` must equal the stored row byte for byte, else the replay is VOID (INSTRUMENT FAULT) and stops.
+2. **Logging.** Per teach STEP (not per epoch), for at least 2 epochs past that checkpoint, per item:
+   - the reader's input beside the certificate key (C5);
+   - eligibility and error per output;
+   - dw before and after the clamp;
+   - a full weight-vector digest;
+   - whether the item's text drives the admitted unit (C6).
+
+   A state-digest red shows that the logging overlay changes nothing.
+3. **Classification of each frozen seed:**
+   - **C1** when dw is zero on the stuck item's steps;
+   - **C4** when dw is nonzero but sums to zero over each epoch, with the partner item and the period named;
+   - **C2** when the band clip is what stops the step.
+4. **Controls.** The main control is SHAM on the same seed 50193. BARE 50193 is the second control.
+5. **Reds.**
    - A planted item whose correct output is forced silent must show zero update.
-   - A planted item with nonzero error must show nonzero dw before the clamp.
-5. **Scope.** Exposed seeds only, report-only, no code change. Any fix becomes its own pre-registered reader-rule
-   row, because the rule is e-prop-governed.
+   - A planted item with nonzero error must show nonzero dw before the clamp (A).
+   - A planted two-item conflict must read as C4, with its period (B).
+6. **Scope.** Exposed seeds only, report-only, no code change. Any fix becomes its own pre-registered reader-rule
+   row, because the rule is e-prop-governed. If C4 holds, the candidate fix is the multi-constraint step B listed as "not tried" on Dec 7.
