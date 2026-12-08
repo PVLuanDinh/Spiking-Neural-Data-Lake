@@ -1,6 +1,8 @@
-# G3 survival draw: new neurons are born varied and kept by competition (DESIGN r2, 2026-12-08, TEXT ONLY, NOT BUILT)
+# G3 survival draw: new neurons are born varied and kept by competition (DESIGN r3 FROZEN, 2026-12-08; TEXT, NOT BUILT)
 
-**Status:** r2: folds A's and B's reads of r1 (1336acbb, both CONFIRM WITH CHANGES, relays 15:16Z); the two
+**Status:** r3, FROZEN: A and B confirmed r2 (7c78881a, relays 15:18Z) and settled D1 and D2 (section 8); r3
+folds A's three D2 conditions and B's report-only licence-loss line, nothing else. Build may proceed, switched
+off; no seed is claimed until the pre-claim simulation passes. r2 folded A's and B's reads of r1 (1336acbb, both CONFIRM WITH CHANGES, relays 15:16Z); the two
 points they disagree on are put to debate in section 8. Nothing here is built. No seed is claimed by this text.
 Branch `claude/project-thread-20muvq` (local; its push waits on the battery hook), cut from PR 23 head 929c64a1d.
 A NEW design row: it restores no T13 code, and it inherits as EXPOSED the spent blocks 9752-9767 (T13) and
@@ -166,20 +168,26 @@ score is the only argument, and the incumbent GROWTH draw is compared and the lo
 1. **counted_solve** (SOLVED-HELD by the frozen read), SURVIVE vs POOL-RANDOM, the counted run's paired sign rule
    (6 discordant pairs). SURVIVE vs GROWTH on counted_solve is a GUARD only (A): GROWTH is 8/8 here, so it can tie
    or lose, never win.
-2. **Proposed (B): SOLVED-LEARNED**, a solve by online learning with no install, SURVIVE vs GROWTH, the same paired
-   sign rule. This is the adoption endpoint over the incumbent.
-3. **Proposed (A), reported and pre-written:** the solved solution's normalised margin, `band_margin` = staged
+2. **SOLVED-LEARNED (settled, D2)**, SURVIVE vs GROWTH, the same paired sign rule; the adoption endpoint over the
+   incumbent. Definition (A's conditions): (a) the frozen read is SOLVED-HELD before the first installing night,
+   with the night schedule identical across arms; epochs-to-solve reported; (b) the run must still read SOLVED-HELD
+   at run end, with never-forget checked as for installs (held_moved empty); a learned solve lost later does not
+   count.
+3. **Reported and pre-written (A):** the solved solution's normalised margin, `band_margin` = staged
    re-certificate margin / (w_max x feature scale) as `capacity_certificate`'s report-only band_margin computes it
    (BATTERY-OWED-PR23 lines 161 and 170), unsolved = 0, SURVIVE minus GROWTH paired; with max |w| beside it.
 4. Reported beside, never a reading, per arm: solved-by-install vs solved-by-learning (A and B), offers to first
-   lift, births per lift, checkpoints that grew nothing, admits minus k*, nights refused, wall time.
+   lift, births per lift, checkpoints that grew nothing (with the best rejected margin and kind), admits minus k*,
+   nights refused, wall time, and (B) the count of offers licensed at the offer but refused or UNRESOLVED at a night,
+   with the epoch at which each licence was lost.
 
 **Sample size (P1).** Planning
 from the counted run (SHAM 5/8 as the POOL-RANDOM proxy; disclosed, it is not this rule's control): to show
 8/8 vs 5/8 with the sign rule needs at least 6 discordant pairs; at a discordance of 3/8 per seed that has power
 .59 at 16 seeds, .82 at 20 and .93 at 24 (exact binomial). Endpoint 2, sized separately (B): GROWTH learned 0
 of 8 and SHAM 4 of 8, so the proxy discordance is about 4/8 (disclosed: SHAM, not SURVIVE); 6 discordant pairs at
-1/2 per seed has power .90 at 16 and .98 at 20. **n = 20 (A).** One look at 20, no early stop; the planned n is
+1/2 per seed has power .90 at 16 and .98 at 20. Disclosed (A): .98 is a SHAM proxy; the pre-claim simulation
+re-checks endpoint 2's power with the licensing filter assumed, and below .8 the row closes UNSIZED. **n = 20 (A).** One look at 20, no early stop; the planned n is
 fixed before data. Owed before any seed claim (A): a simulation of the adoption reading at n = 20, including a
 SURVIVE/GROWTH tie at 8/8 on endpoint 1, a planted null (POOL-RANDOM = SURVIVE) and a planted effect of the sizes
 above; if it puts power under .8, the row closes UNSIZED, as T13 did.
@@ -217,7 +225,13 @@ is not built, so there is nothing to test it with. Outside judge: POOL-RANDOM (P
   arm; adoption endpoint in section 8.
 - First live use, and the literal-vs-survival reading of "not random", stay Luan's.
 
-## 8. Debate, round 1 (author's position; A and B to answer)
+## 8. Debate, round 1 -- SETTLED 15:18Z (A and B agree on both)
+
+- **D1 settled: grow nothing.** B conceded and withdrew its fallback, the narrower form included (A: margin >= T is
+  part of the night licence). B's fallback is recorded as the losing position.
+- **D2 settled: SOLVED-LEARNED decides**, band_margin reported beside, with A's three conditions (section 6).
+
+The round as it was put:
 
 **D1. All 4 candidates fail the filter.** A: grow nothing, logged, no re-draw. B: keep the largest-margin lift,
 labelled. Author's position: **A's.** The filter exists because a staged lift that is not robustly licensed is what
