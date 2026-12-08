@@ -1,0 +1,74 @@
+{
+ "cert": {
+  "kind": "SEPARABLE_IN_CONE",
+  "margin": 0.3771933768538476,
+  "d1": 0.2112486998512679,
+  "max_abs_sep": 4.0,
+  "clipped_entries": 0,
+  "out_term": "none (plain actor, no out_v1)"
+ },
+ "step0": {
+  "right": 8,
+  "n": 8,
+  "min_lead": 0.37719337685382115,
+  "all_right": true,
+  "floors": true,
+  "ahead_d1": 8,
+  "items": [
+   {
+    "got": "GOAL",
+    "want": "GOAL",
+    "lead": 0.43006517663298993
+   },
+   {
+    "got": "GOAL",
+    "want": "GOAL",
+    "lead": 0.3771933768538229
+   },
+   {
+    "got": "GREET",
+    "want": "GREET",
+    "lead": 1.5644886700741072
+   },
+   {
+    "got": "GREET",
+    "want": "GREET",
+    "lead": 2.201967197636238
+   },
+   {
+    "got": "GREET",
+    "want": "GREET",
+    "lead": 1.5683870805787858
+   },
+   {
+    "got": "GOAL",
+    "want": "GOAL",
+    "lead": 0.37719337685382115
+   },
+   {
+    "got": "GREET",
+    "want": "GREET",
+    "lead": 0.37719337685383714
+   },
+   {
+    "got": "GOAL",
+    "want": "GOAL",
+    "lead": 0.48892898763508796
+   }
+  ],
+  "max_abs_w": 4.0
+ },
+ "step1": {
+  "max_phi": 1.876382600694165,
+  "min_phi": 1.876382600694165,
+  "R_kesler": 2.653605722102588,
+  "w_star_sq": 797.4605808268907,
+  "gamma": 0.37719337685382115,
+  "bound_mistakes": 41836.92565018923,
+  "lr": 0.06,
+  "a_plus": 1.0,
+  "teach_events_spent": 3200,
+  "cap_events": 3200,
+  "note": "bound counts mistake/margin steps from w=0 at unit step; the reader starts at bind-time weights, not 0"
+ }
+}

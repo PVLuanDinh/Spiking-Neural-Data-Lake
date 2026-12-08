@@ -91,6 +91,12 @@ def _state_attrs(obj):
             "_hydrated",
             "_hydration_count",
             "_hydration_refusals",
+            # POSED-READER BAND row: the band is wiring from the bind row (set again at every
+            # construct/restore), the clipped count is session only; neither is learner state
+            "_g9_reader_band",
+            "_g9_reader_clipped",
+            # POSED COLD TEACH r1: the key capture seam (reds, posed_keys' Q4 check, the re-test)
+            "_g9_key_capture",
         }
     elif type(obj).__name__ == "RuleComposer":
         excluded = {"_specs", "_names"}
@@ -356,6 +362,20 @@ GRADIENT_CLAIM = {
 }
 
 
+def _reader_ratchet(w, prior, band):
+    """POSED-READER BAND row (design g10-posed-reader-band-DESIGN-1207.md r1): each synapse's magnitude
+    is capped at max(band, |its value before the deposit|), sign kept. Returns (weights, clipped)."""
+    out, clipped = [], 0
+    for x, p in zip(w, prior, strict=True):
+        cap = max(band, abs(p))
+        if abs(x) > cap:
+            out.append(math.copysign(cap, x))
+            clipped += 1
+        else:
+            out.append(x)
+    return out, clipped
+
+
 class SpikingInteractionLearner:
     """A reward-modulated spike-timing associative learner over a small fixed set of responses.
 
@@ -375,8 +395,6 @@ class SpikingInteractionLearner:
         t_post=None,
         naca=None,
         stack=None,
-        readout_zoo=None,
-        readout_kinds=None,
     ):
         self.responses = list(responses)  # response label names (intents / actions)
         self.n_in = int(n_in)
@@ -453,11 +471,11 @@ class SpikingInteractionLearner:
         # OFF -> the learning path is BYTE-IDENTICAL to today. It stabilizes plasticity only and adds NO
         # actuator route (this router stays intent-recognition only).
         self.stack = stack
-        # OPT-IN heterogeneous spiking readout (NeuronZoo, duck-typed): feeds each neuron's membrane read
-        # through a small point-neuron POOL. None -> the linear membrane read is BYTE-IDENTICAL. The
-        # enabled path is NOT byte-identical (re-baseline routing before enabling); intent-recognition only.
-        self.readout_zoo = readout_zoo
-        self.readout_kinds = readout_kinds
+        # RETIRED 2026-12-05 (Luan's yes, docs/handoff/phase-b/G8-ARM-II-RETIREMENT-1205.md): the opt-in
+        # zoo readout is deleted. These two fields stay, inert and always None, ONLY to keep the saved
+        # G0(c) checkpoint's attribute set (_merge_state requires it equal to a fresh learner's).
+        self.readout_zoo = None
+        self.readout_kinds = None
 
     def encode(self, stimulus):
         """Spike-encode a stimulus into a SPIKE TRAIN: one spike per input synapse at a discrete
@@ -478,26 +496,7 @@ class SpikingInteractionLearner:
         v = 0.0
         for i, t in enumerate(code):
             v += neuron.w[i] * self._psp(self.t_post - t)
-        if self.readout_zoo is None:
-            return v  # BYTE-IDENTICAL linear membrane read (default)
-        # OPT-IN heterogeneous spiking readout: pass the membrane read v through a small cached pool of
-        # point neurons; the pool's total spike count is the decision variable. Not byte-identical.
-        pool = getattr(neuron, "_zoo_pool", None)
-        if pool is None:
-            from snn_data_lake.growth.neuron_zoo import SAFE_KINDS, sample_population
-
-            pool = sample_population(
-                8,
-                seed=self.seed * 7919 + self.neurons.index(neuron),
-                kinds=self.readout_kinds or SAFE_KINDS,
-            )
-            neuron._zoo_pool = pool
-        total = 0
-        for cell in pool:
-            cell.reset_state()
-            for _ in range(32):
-                total += cell.step(v)
-        return float(total)
+        return v  # BYTE-IDENTICAL linear membrane read (default)
 
     def _argmax_label(self, code):
         drives = [self._drive(n, code) for n in self.neurons]
@@ -505,9 +504,25 @@ class SpikingInteractionLearner:
             from snn_data_lake.readout.posed_problem import chat_grown_drives
 
             drives = [a + b for a, b in zip(drives, chat_grown_drives(self, code), strict=True)]
+        posed_out = self.__dict__.get("_g9_posed_out")  # unit-to-answer path r1 (out_v1 actor)
+        if posed_out is not None:  # set only inside that actor's own posed event, never carried
+            from snn_data_lake.readout.posed_problem import grown_drives
+
+            units, ranks, t_post_g, afferents = posed_out
+            grown = grown_drives(units, ranks, self.tau, t_post_g, afferents, len(self.responses))
+            drives = [a + b for a, b in zip(drives, grown, strict=True)]
+        capture = self.__dict__.get("_g9_capture")  # held_out.v1 digest seam (read-only copy)
+        if capture is not None:
+            capture.append(list(drives))
         return max(
             range(len(drives)), key=lambda k: drives[k]
         )  # ties -> lowest index (deterministic)
+
+    #: POSED-READER BAND row: the ratchet band of a MARKED posed reader (set only by PosedActor from its
+    #: bind row's `reader_band`); None = today's deposit byte for byte (the chat learner, every other)
+    _g9_reader_band = None
+    #: synapses the band clipped on this learner (session only: outside every state and snapshot)
+    _g9_reader_clipped = 0
 
     def _deposit(self, li, code, d):
         """One R-STDP deposit onto response neuron `li`: present the stimulus spike train, fire the
@@ -525,6 +540,8 @@ class SpikingInteractionLearner:
             if not mask[li]:
                 return [0.0] * self.n_in
         n = self.neurons[li]
+        band = self._g9_reader_band
+        prior = None if band is None else list(n.w)
         n.e = [0.0] * self.n_in  # fresh trial: clear eligibility + spike history
         n.t_pre = [None] * self.n_in
         n.t_post = None
@@ -558,6 +575,12 @@ class SpikingInteractionLearner:
             n.w = self.stack.stabilize(
                 li, list(n.w), activity
             )  #   bound the live synapses + hold the firing rate
+        if band is not None:  # the ratchet, after every writer of this deposit (band row r1)
+            w, clipped = _reader_ratchet(n.w, prior, band)
+            n.w = w
+            self._g9_reader_clipped += clipped
+            deltas = [x - p for x, p in zip(n.w, prior, strict=True)]  # the APPLIED change (Q2)
+            self._last = (li, self._last[1], list(deltas), self._last[3])
         self._record_synapse_delta(li, code)
         if self._g9_context is not None:
             from snn_data_lake.readout.posed_problem import chat_grown_deposit
@@ -792,6 +815,10 @@ class SpikingInteractionLearner:
             for name in set(fresh) - set(attrs):
                 attrs[name] = fresh[name]
             tree = {"__cls__": tree["__cls__"], "attrs": attrs}
+        saved = tree.get("attrs") if type(tree.get("attrs")) is dict else {}
+        if any(saved.get(k) is not None for k in ("readout_zoo", "readout_kinds")):
+            # G8 arm (ii) retirement 2026-12-05: a zoo learner's weights must not answer linearly
+            raise ValueError("REFUSED: checkpoint carries the retired readout_zoo state")
         _merge_state(self, tree)
         return {"schema": d["schema"], "ring_dropped": dropped}
 

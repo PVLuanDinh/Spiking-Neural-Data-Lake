@@ -56,6 +56,7 @@ import base64
 import random
 import re
 import struct
+import time
 from collections import Counter
 
 import torch
@@ -74,6 +75,12 @@ GRADIENT_CLAIM = {
         "POLICIES.md adjudicates as a DIRECT SOLVE -- non-local, but propagating no gradient and "
         "transporting no weight. It inherits that disposition rather than LOCAL, because LOCAL would "
         "assert a locality the adjudication explicitly denies",
+    ),
+    "NeurogenesisSelfImprove._refit_record": (
+        "NOT_A_RULE",
+        "bookkeeping (GAP4 step 7's per-refit record): appends one dict of counts (added, pruned, "
+        "cause, held, pending, zero rows) to a list the flip-rate report reads. It carries the learn "
+        "verb 'fit' in its name only; it reads no error signal and moves no weight",
     ),
 }
 
@@ -254,7 +261,14 @@ def _percept_refusal(event, width, n_units, seen, last):
     return None, x, category, (int(event["proto_boot"]), int(event["proto_flushed"]))
 
 
-def hydrate_transitions(events, *, width, n_units, buffer_cap, current_session=None):
+#: GAP4 step 11 (D-1 record section 18): the row a boot writes when the count C cannot be read from the
+#: journal alone. It lives on the standing problem's ledger, i.e. on GoalStore's _T_GOAL record class,
+#: which is IMMORTAL (no new lake tag): later boots count from it. An older build must not be booted
+#: on a home that holds one (it would count from the start again): a one-way door, stated.
+RESYNC_KIND = "percept_resync"
+
+
+def hydrate_transitions(events, *, width, n_units, buffer_cap, current_session=None, after=None):
     """PURE (2.10, 2.11 D2): the training pairs `(x_{t-1}, category_t)` the `percept` events
     describe.
 
@@ -275,8 +289,14 @@ def hydrate_transitions(events, *, width, n_units, buffer_cap, current_session=N
     A11.3: absent counts supply no proof; present malformed counts invalidate the session.
 
     Returns `{"x", "y", "categories", "refusals"}`: the last `buffer_cap` pairs, every eligible
-    category, and a count per reason."""
+    category, and a count per reason; and for GAP4 step 11 `"total"` (every admitted pair, above the
+    cap too), `"key"` ([session, seq] of the last percept event that passed its own checks, None with
+    none), `"trailing"` (refused percept events after that key), `"refused_events"` (all of them) and `"since"`: over the events AFTER the key `after` (a `"key"` of an earlier fold; None =
+    the start of history), `{"pairs", "refused"}`, or None when that key is not in these events. A
+    pair belongs to its LATER event, so the pair that straddles the key is counted after it, once.
+    `refused` counts refused percept EVENTS; a session-level witness conflict shows as its rows."""
     refusals, seen, last = Counter(), set(), None
+    marks, loose, bad, pair_at = [], [], set(), []  # step 11 bookkeeping, by row index
     witness_counts, conflicts, witnesses = {}, {}, []
     rows = []  # every percept event in lake order: [reason, session, pseq, x, category, proto]
     for event in events:
@@ -310,6 +330,7 @@ def hydrate_transitions(events, *, width, n_units, buffer_cap, current_session=N
         reason, x, category, proto = _percept_refusal(event, width, n_units, seen, last)
         if reason in ("duplicate_id", "seq_regression"):
             refusals[reason] += 1  # not a percept: no row, no chain break
+            loose.append(len(rows))
             continue
         if reason is None:
             seen.add(event["event_id"])
@@ -320,6 +341,7 @@ def hydrate_transitions(events, *, width, n_units, buffer_cap, current_session=N
             refusals[reason] += 1
         session = int(event["session"]) if str(event.get("session", "")).isdigit() else None
         pseq = int(event["pseq"]) if reason is None else None
+        marks.append(last if reason is None else None)
         rows.append([reason, session, pseq, x, category, proto])
     # A11.1: use the shared reader's sequence order. A contradiction invalidates ALL
     # session witnesses; a non-decreasing flush count retains the latest landed proof.
@@ -360,14 +382,32 @@ def hydrate_transitions(events, *, width, n_units, buffer_cap, current_session=N
                 reason = "stale_proto"
                 refusals[reason] += 1
         if reason is not None:
+            bad.add(i)
             prev = None
             continue
         if prev is not None and prev[0] == session and prev[1] + 1 == pseq:
             pairs.append((prev[2], category))
+            pair_at.append(i)
         prev = (session, pseq, x)
         categories.add(category)
     keep = pairs[-int(buffer_cap) :] if buffer_cap > 0 else []
+    known = [m for m in marks if m is not None]
+    at = -1 if after is None else next((i for i, m in enumerate(marks) if m == tuple(after)), None)
+    since = (
+        None
+        if at is None
+        else {
+            "pairs": sum(i > at for i in pair_at),
+            "refused": sum(i > at for i in bad) + sum(p > at for p in loose),
+        }
+    )
+    tail = max((i for i, m in enumerate(marks) if m is not None), default=-1)
     return {
+        "total": len(pairs),
+        "key": list(known[-1]) if known else None,
+        "trailing": sum(i > tail for i in bad) + sum(p > tail for p in loose),
+        "refused_events": len(bad) + len(loose),
+        "since": since,
         "x": [p[0] for p in keep],
         "y": [p[1] for p in keep],
         "categories": categories,
@@ -444,8 +484,8 @@ class NeurogenesisSelfImprove:
         #: GAP4 step 3b: C, the cumulative count of transitions appended to the buffer (the append
         #: in observe), so one number places every later boundary of the standing family. It is
         #: not len(buffer): the buffer is capped. Kept out of state(), so no telemetry key moves.
-        #: restore_transitions sets it to the hydrated buffer length (the buffer is filled
-        #: without passing the append). Nothing reads it yet.
+        #: restore_transitions sets it to C as read (GAP4 step 11: the last resync row's corrected
+        #: count plus the pairs after its key). Read by the standing problem's slot (grower.py).
         #: P3 DISPOSITION: EXEMPT (owner: decision row D-712; date 2026-11-29),
         #: expires 2026-12-31 (decision row D-716; moved from 2026-12-13 by the owner, 2026-12-05), written on the live path at every append,
         #: read by tests only (P3 shape 4), until r11 section 12 step 5 (the standing family's
@@ -467,7 +507,50 @@ class NeurogenesisSelfImprove:
         #: n_added is pinned by test for the first fit only; the inherited-unit pin is owed
         #: before step 5 or 6 reads it.
         self.admission = None
+        #: ONE-GROWER T2 + T3 (growth/grower.py; record one-grower-t2t3-admission-1205.md r3): the
+        #: grower's ledger (None = journal nothing; the persisting Brain binds a view over its owner
+        #: store), each active row's unit id (aligned with W rows), the live journal {unit_id: row
+        #: digest} guard 2 checks against, migrated pre-ledger ids, and the last admission's report.
+        #: Only growth/grower.py writes _model / _unit_ids (static rule, unit_label_gate).
+        self.unit_ledger = None
+        self._unit_ids = []
+        self._unit_labels = {}  # {unit_id: label record} for the admitted active units
+        self._journal = {}
+        self._legacy_ids = set()
+        self._next_batch = 0
+        self._next_uid = 0
+        self.last_admission = None
+        self.last_restore = (
+            None  # rows restored, ledger units the lagging blob does not hold, legacy
+        )
+        #: a refused restart (guard 2 or a pre-ledger blob without the owner's migration go): growth
+        #: stays CLOSED for this process and the reason is named here; no repair row is written
+        self.growth_refused = None
+        self.growth_restore_faults = 0
+        # one-grower T5 (O-C, record one-grower-d1-standing-renewal-1205.md section 4): candidates are
+        # drawn at sleep k and committed or pruned only by a LATER sleep, on transitions buffered after
+        # their birth. A sleep begins at the first tick() after an observe(); `_sleep_n` numbers them
+        # (never reused across restarts: the restore folds the ledger's highest). `_appended` counts the
+        # buffer appends of THIS process; `_pending` maps a candidate's id to its birth sleep and the
+        # `_appended` value at its birth (0 for a candidate restored PENDING: only rows buffered after
+        # the restart are certainly post-birth).
+        self._awake = False
+        self._sleep_n = 0
+        self._appended = 0
+        self._pending = {}
+        self.last_commit = None
+        # T5: callable(kept candidate ids) -> bool over the solved problems
+        self.retention_probe = None
+        self.refit_records = []  # GAP4 step 7/8 per-refit records (instrument; see _refit_record)
+        self.slot_cause = None  # the slot's named reason for its last refusal, if it gave one
+        self._commit_pruned = 0  # this refit's T5 commit prunes (for the per-refit record)
+        self.floors_tick_refused = (
+            None  # OD-9 (c): a saved floors tick that named no trajectory row
+        )
         self.transition_refusals = {}  # the last hydration's refusal tally, by reason
+        #: GAP4 step 11: what the boot fold read of C, for the standing problem's slot alone (kept
+        #: out of state()): {"base", "found", "pairs", "refused", "key", "trailing", "total", "refused_events", "resync", "c_read"}; None = no fold ran
+        self.transition_origin = None
         self.transition_write_refusals = 0  # observations refused because the sink did not land
         self._transitions_hydrated = False
         self._prev = None  # the last percept observed, paired with the NEXT category
@@ -494,6 +577,10 @@ class NeurogenesisSelfImprove:
         #: reindexed by the model's `last_keep`), because a placement that stops tracking its unit
         #: is worse than no placement: it looks like structure and describes a different neuron.
         self._placement = []
+        # one-grower T4 (record one-grower-t4-sign-1205.md): Dale signs bind the readout. False is the
+        # unconstrained TWIN of the A/B only (section 2), never a live setting
+        self._signed = True
+        self._zero_rows, self._sign_solve_s = 0, 0.0  # T4: the last adoption's all-zero rows, cost
         self.trajectory = []  # (tick, n_units, acc) per refit
 
     # ---- the percept stream (WAKE) and the sleep step ----------------------------------------
@@ -533,6 +620,7 @@ class NeurogenesisSelfImprove:
         cat = int(category)
         if cat < 0:
             raise ValueError(f"a category is a prototype id, never negative (got {cat})")
+        self._awake = True  # the next tick() begins a new sleep (T5)
         feats = [float(v) for v in features]
         if self._buf_x and len(feats) != len(self._buf_x[0]):
             raise ValueError(
@@ -556,6 +644,7 @@ class NeurogenesisSelfImprove:
             self._buf_x.append(self._prev)
             self._buf_y.append(cat)
             self.transitions_buffered += 1
+            self._appended += 1
             if len(self._buf_x) > self.buffer_cap:
                 self._buf_x.pop(0)
                 self._buf_y.pop(0)
@@ -590,7 +679,9 @@ class NeurogenesisSelfImprove:
     def restore_transitions(self, events, *, n_units=None, current_session=None):
         """CONSTRUCTION ONLY (2.10): refill the transition buffer from the `percept` events of the
         ONE shared read pass. Touches `_buf_x`, `_buf_y`, `_categories`, `transitions_buffered`
-        (set once here, then advanced by observe) and nothing the live chronology owns (`_prev`,
+        (set once here to C AS READ, GAP4 step 11: the last resync row's corrected count plus the
+        pairs folded after its key, or the whole-history fold with no such row; then advanced by
+        observe), `transition_origin`, and nothing the live chronology owns (`_prev`,
         `_prev_cat`, `observed`, `live_n`, `live_correct`). A second call, or a call on an engine
         that has already observed, is refused: a second redo would deposit the same pairs twice.
         Returns the pair count."""
@@ -598,15 +689,35 @@ class NeurogenesisSelfImprove:
             raise RuntimeError("transition hydration is construction-only and runs once")
         model = self._model
         width = int(model.d_in) if model is not None and model.d_in else None
+        resync = None
+        if self.unit_ledger is not None:  # bound before this pass (Brain._make_neuro)
+            resync = next(
+                (r for r in reversed(self.unit_ledger.rows()) if r.get("kind") == RESYNC_KIND), None
+            )
         out = hydrate_transitions(
             events,
             width=width,
             n_units=n_units,
             buffer_cap=self.buffer_cap,
             current_session=current_session,
+            after=None if resync is None else resync["key"],
         )
         self._buf_x, self._buf_y = out["x"], out["y"]
-        self.transitions_buffered = len(self._buf_x)  # C restarts from the buffer it now holds
+        base, since = (0 if resync is None else int(resync["corrected"])), out["since"]
+        self.transition_origin = {
+            "base": base,
+            "found": since is not None,
+            "pairs": 0 if since is None else since["pairs"],
+            "refused": 0 if since is None else since["refused"],
+            "key": out["key"],
+            "trailing": out["trailing"],
+            "total": out["total"],
+            "refused_events": out["refused_events"],
+            "resync": resync,  # the last resync row (what it already added is not added again)
+        }
+        # a key that is not in the journal counts nothing after it: never a count from the start
+        self.transition_origin["c_read"] = base + self.transition_origin["pairs"]
+        self.transitions_buffered = self.transition_origin["c_read"]
         self._categories = set(out["categories"])
         self.transition_refusals = out["refusals"]
         self._transitions_hydrated = True
@@ -617,6 +728,9 @@ class NeurogenesisSelfImprove:
         nothing -- an engine that has been shown no percepts has nothing to grow on, and says so
         through an empty trajectory rather than a fabricated stimulus. Returns the sleep tick."""
         self.ticks += 1
+        if self._awake:  # the first sleep tick after a wake: a new sleep (T5, O-C)
+            self._awake = False
+            self._sleep_n += 1
         if self.ticks % self.refit_every == 0:
             self._refit()
         return self.ticks
@@ -655,10 +769,29 @@ class NeurogenesisSelfImprove:
     #   refit consults. distinct-from: faculties/percept_surprise.py -- records an A/B attribution.
     #   distinct-from: readout/growable_readout.py -- re-seeds an optimizer. Phrase overlap
     #   on 'measure'/'held-out'/'fresh' only. All sites read.
+    def _next_unit_id(self):
+        """One past every unit id this engine issued and every id in its ledger (births and migrated
+        legacy rows), so a percept id never collides with a taught unit on the same lake.
+        ponytail: a full ledger scan per refit (the Ledger's own known-id check scans the same rows)."""
+        hi = max(self._next_uid, max(self._journal, default=-1) + 1)
+        if self.unit_ledger is not None:
+            ids = [r["unit_id"] for r in self.unit_ledger.rows() if "unit_id" in r]
+            hi = max(hi, max(ids, default=-1) + 1)
+        return hi
+
+    def _batch_cursor(self):
+        """The next admission's batch id: advanced by EVERY admission (zero-birth refits too), and
+        never below the ledger's next batch id (taught births share the ledger's batch ids)."""
+        if self.unit_ledger is None:
+            return self._next_batch
+        return max(self._next_batch, self.unit_ledger.next_batch_id())
+
     def _refit(self):
         """Grow a fresh NG-SNN on the buffer (percept_{t-1} -> category_t) and measure next-category
         prediction accuracy on a HELD-OUT recent slice (never used in the fit), beside the
         slice's own majority and persistence floors."""
+        if self.growth_refused is not None:  # a refused restart closes growth (fails safe)
+            return
         n = len(self._buf_x)
         holdout = refit_holdout(n)
         # a prediction needs at least two categories to tell apart, and at least as many
@@ -676,6 +809,28 @@ class NeurogenesisSelfImprove:
         tr_list, va_list = marginal_holdout(self._buf_y, holdout)
         if len(va_list) < REFIT_MIN_HOLDOUT or len(tr_list) < n_cat:
             return
+        # The growth gate is read ONCE per refit, here, and both the T5 commit and the
+        # measurement-only branch below act on that one reading (reviewers A+B on f83b6e39; the
+        # commit does not change the trajectory the gate reads, so reading it first is safe).
+        closed = (
+            self._model is not None
+            and self._growth_gate is not None
+            and not self._growth_gate(self.trajectory)
+        )
+        # T5 (O-C, record section 4 item 5): earlier sleeps' candidates are judged BEFORE this refit,
+        # whose fit and readout solve take in the same post-birth rows that judge them. While the
+        # gate is CLOSED the commit is skipped (T047: a closed gate freezes units, measurement
+        # continues): due candidates stay PENDING, and every row since their birth is still
+        # post-birth when the gate reopens, so the verdict stays valid (D-1 record section 16)
+        from snn_data_lake.growth.grower import _refuse, commit_percept
+
+        self._commit_pruned = 0
+        try:
+            crep = None if closed else commit_percept(self)
+            self._commit_pruned = 0 if crep is None else int(crep["pruned"])
+        except Exception as exc:  # a failed commit write closes growth (fails safe; reviewer A C1)
+            _refuse(self, exc)
+            return
         x_tr, y_tr = x[tr_list], y[tr_list]
         x_te, y_te = x[va_list], y[va_list]
         self.baselines.append((self.ticks, *self._heldout_baselines(y, tr_list, va_list)))
@@ -685,15 +840,21 @@ class NeurogenesisSelfImprove:
         # motion) and that evidence IS this stream -- a gate that stopped the measurement
         # would weld itself shut. An engine that has never grown ignores a closed gate:
         # the criterion has no evidence about a substrate that does not exist.
+        # GAP4 step 8 (r21 1.3, OPEN-1 (b) as ruled): the existing gate consult runs FIRST and unchanged;
+        # the slot's pre-fit ask (the standing problem's predicate) is made at EVERY refit that gets here,
+        # whatever the gate answered, so the flip count misses no refit; either refusal takes the ONE
+        # measurement-only branch; a never-grown refusal returns with one floors row and no trajectory row.
+        self.slot_cause = None
         refused = self.admission is not None and not self.admission("pre", 0)
+        cause = (self.slot_cause or "slot") if refused else ("gate" if closed else None)
         if self._model is None:
             if refused:  # nothing grown, nothing to measure: the refusal grows nothing
+                self._refit_record(cause, n_tr=len(tr_list), added=0, pruned=0, replaced=False)
                 return
-        else:
-            closed = self._growth_gate is not None and not self._growth_gate(self.trajectory)
-            if refused or closed:
-                self._row_for_kept_model(x_te, y_te, va_list)
-                return
+        elif refused or closed:
+            self._row_for_kept_model(x_te, y_te, va_list)
+            self._refit_record(cause, n_tr=len(tr_list), added=0, pruned=0, replaced=False)
+            return
         # MEASURED ROUTING, not availability routing (P5a, 2026-08-05). `self.device` is
         # "cuda if a card exists" -- decided by `torch.cuda.is_available()` at construction, before
         # anything knows how big the work is. This refit's element count is not a guess: it is
@@ -714,8 +875,19 @@ class NeurogenesisSelfImprove:
         # different device from the retained model is safe rather than merely unlikely.
         pin = self.device if self.device == "cpu" else None
         dev = select("neurogenesis_refit", n=int(x_tr.numel()), explicit=pin)
+        # PER-REFIT CANDIDATE SEED (record one-grower-t2t3-admission-1205.md section 10): seeding every
+        # refit with self.seed replayed one candidate stream, so an adopted row could be drawn and win
+        # again (identical units). The seed now advances with the admission's batch id, which the
+        # ledger (or the growth blob's next_batch) carries across restarts.
+        import zlib
+
+        batch = self._batch_cursor()
         model = NGSNN(
-            l_max=self._l_max, eps_tol=self._eps_tol, T=self._T, device=dev, seed=self.seed
+            l_max=self._l_max,
+            eps_tol=self._eps_tol,
+            T=self._T,
+            device=dev,
+            seed=zlib.crc32(f"ngsnn-refit:{self.seed}:{batch}".encode()),
         )
         # GROW-ON-TOP (2026-07-30). Seed from the substrate this engine already earned, so a refit
         # EXTENDS it instead of replacing it. Until now `fit` always started from zero units, which is
@@ -725,58 +897,82 @@ class NeurogenesisSelfImprove:
         prev = self._model
         seed_W = prev.W if (prev is not None and prev.W is not None) else None
         seed_b = prev.b if (prev is not None and prev.b is not None) else None
+        if seed_W is not None and self._signed:  # T4: inherited rows keep their Dale signs in fit
+            model.signs = [int(p[2]) for p in self._placement[: int(seed_W.shape[0])]]
         model.fit(x_tr, y_tr, init_W=seed_W, init_b=seed_b)
         # EARN-YOUR-PLACE PRUNE, on the same held-out discipline that admits a unit. Only meaningful
         # now that units are inherited: previously every refit began empty, so there was nothing old
         # to drop. Without it, seeding makes the substrate monotonically grow -- accumulation with no
         # way out is the unbounded-growth failure this project has hit three times, so the prune ships
         # WITH the growth rather than after it.
-        # PLACEMENT, part 1 of 2: the units this refit ADDED get a cortical home. `fit(init_W=...)`
-        # keeps the inherited units as the LEADING rows, so index identity survives growth and the
-        # new units are exactly the tail. Each is born into a layer drawn from H01's measured
-        # occupancy with a Dale sign fixed at birth (growth/placement).
-        placed_before = list(self._placement)
+        # PLACEMENT AND IDENTITY now ride with ADMISSION (one-grower T3, growth/grower.py): the fit's
+        # NEW survivors are labelled by `place_labeled` with the incumbent seed (roles=None gives
+        # exactly the `place` draw this block used to make), gated, journaled and installed by
+        # `admit_percept`, which also FOLLOWS THE SURVIVORS (placement and unit ids re-indexed by the
+        # prune's mask). `fit(init_W=...)` keeps the inherited units as the LEADING rows, so the new
+        # units are exactly the tail; NGSNN.n_seeded says how many were inherited (0 on a cold start).
+        from snn_data_lake.growth.grower import admit_percept, label_percept
+
         pruned_before = getattr(self, "_pruned", 0)  # a refused post slot restores it too
         n_before = len(self._placement)
         n_after_fit = int(model.n_units)
-        if n_after_fit > n_before:
-            from snn_data_lake.growth.placement import place
-
-            # seed varies with the engine seed AND how many units already exist, so successive
-            # births are not carbon copies of the first batch while staying deterministic
-            self._placement.extend(
-                place(n_after_fit - n_before, seed=(self.seed * 1_000_003) + n_before)
-            )
-        elif n_after_fit < n_before:  # cold start / width mismatch -> the substrate was replaced
-            self._placement = self._placement[:n_after_fit]
-
-        self._pruned = model.prune_unearned(x_tr, y_tr)
-        # PLACEMENT, part 2 of 2: FOLLOW THE SURVIVORS. `prune_unearned` drops columns, so without
-        # this every placement after the first prune would describe a DIFFERENT neuron -- a Dale
-        # sign assigned at birth would silently migrate, which is the integrity failure this whole
-        # structure exists to prevent. The count alone (`self._pruned`) cannot do it; the survivor
-        # mask can.
+        inherited = min(int(getattr(model, "n_seeded", 0)), n_before)
+        # pending candidates (T5) are not this prune's to judge: it scores them on the rows that fit them
+        protect = [i for i, u in enumerate(self._unit_ids[:inherited]) if u in self._pending]
+        self._pruned = model.prune_unearned(x_tr, y_tr, protect=protect)
         keep = getattr(model, "last_keep", None)
-        if keep is not None and len(self._placement) >= max(keep, default=-1) + 1:
-            self._placement = [self._placement[i] for i in keep]
+        survivors = list(keep) if keep is not None else list(range(n_after_fit))
         if self.admission is not None:
-            survivors = keep if keep is not None else range(n_after_fit)
             n_added = sum(1 for i in survivors if i >= n_before)
             # n_added counts the fit's NEW survivors only (index >= n_before); an inherited unit the
             # prune drops is not subtracted. Pinned for the first fit only; a test with an inherited
             # unit pruned is owed before step 5 or 6 reads n_added.
+            self.slot_cause = None
             if not self.admission("post", n_added):  # refused whole: the fit is not adopted
-                self._placement = placed_before
                 self._pruned = pruned_before
                 if self._model is not None:
                     self._row_for_kept_model(x_te, y_te, va_list)
+                self._refit_record(
+                    self.slot_cause or "slot", n_tr=len(tr_list), added=0, pruned=0, replaced=False
+                )
                 return
+        labels, ticket, batch_id = label_percept(
+            self,
+            n_before=n_before,
+            n_after_fit=n_after_fit,
+            survivors=survivors,
+            inherited=inherited,
+        )
+        admit_percept(
+            self,
+            model,
+            labels,
+            ticket,
+            batch_id=batch_id,
+            survivors=survivors,
+            inherited=inherited,
+            placed=list(self._placement),
+        )
+        if (
+            self._signed
+        ):  # T4 (design D C3): the DEPOSIT -- every row signed, readout re-solved, checked
+            t0 = time.perf_counter()
+            self._zero_rows = model.sign_resolve(x_tr, y_tr, [int(p[2]) for p in self._placement])
+            self._sign_solve_s = time.perf_counter() - t0
         pred = model.predict(x_te)
         self._record_decide(model, len(va_list))
         acc = (pred == y_te.to(model.device)).float().mean().item()
         self._n_units = model.n_units
         self._acc = acc
         self.trajectory.append((self.ticks, model.n_units, acc))
+        rep = self.last_admission or {}
+        self._refit_record(
+            None,
+            n_tr=len(tr_list),
+            added=int(rep.get("admitted", 0)),
+            pruned=int(rep.get("retired", 0)),
+            replaced=True,
+        )
         # RETAIN the grown model (owner decision 2026-07-30, P0 amended to match). Until now this
         # method read n_units and acc off `model` and let it fall out of scope, so the substrate was
         # discarded at the end of EVERY refit -- not merely on restart -- and `grown_units` was a
@@ -792,8 +988,8 @@ class NeurogenesisSelfImprove:
         # therefore a BOUNDED hold (one model, not a growing list) but a NEW resident cost, and the
         # per-refit replacement is what keeps it bounded. Do NOT accumulate models here: the
         # accumulation question belongs to the persistence layer, where it can be measured, and P1
-        # forbids answering it with a magic cap.
-        self._model = model
+        # forbids answering it with a magic cap. (one-grower T3: the model was INSTALLED above by
+        # growth/grower.admit_percept, the one writer, before scoring.)
         self._batch_beta = model.beta.detach().clone() if model.beta is not None else None
 
     # distinct-from: faculties/jepa_world_model.py -- predictor bound on a latent model.
@@ -801,6 +997,36 @@ class NeurogenesisSelfImprove:
     #   arm_config.py -- joint limits. distinct-from: growth/neuron_zoo.py -- neuron cell adapters.
     #   distinct-from: reservoir/recurrent_pool.py -- synapse table. This is the closed-gate branch
     #   of _refit moved verbatim so the refused-admission exits share it. All sites read.
+    def _refit_record(self, cause, *, n_tr, added, pruned, replaced):
+        """GAP4 step 7's per-refit record (r21 1.4 and r7, built with step 8): units added and units
+        pruned (both branches; 0 and 0 on the measurement-only branch), the refusal cause (None, "gate",
+        or the slot's: "predicate", "unmatched", "budget", "label"), whether a retained model was
+        present, whether the substrate was replaced, the recorded n_tr and the units held after it.
+        An instrument (P3 benchmark harness): read by the flip-rate report, never by a rule."""
+        self.refit_records.append(
+            {
+                "tick": int(self.ticks),
+                "added": int(added),
+                "pruned": int(pruned) + int(self._commit_pruned),  # the T5 commit's prunes too
+                "cause": cause,
+                "retained": self._model is not None,
+                "replaced": bool(replaced),
+                "n_tr": int(n_tr),
+                "n": len(self._buf_x),  # the recorded n (r21 3.3: the starvation check reads it)
+                "held": 0 if self._model is None else int(self._model.W.shape[0]),
+                # reviewer A (3): how long candidates wait, in sleeps (a closed gate is one cause);
+                # the field the OD-1 per-turnover trace reads once it is built
+                # T4 (reviewers A+B): adopted rows all-zero after the signed re-solve, and its cost
+                "zero_rows": int(self._zero_rows) if replaced else 0,
+                "sign_solve_s": float(self._sign_solve_s) if replaced else 0.0,
+                "pending": len(self._pending),
+                "pending_max_age": max(
+                    (int(self._sleep_n) - int(p["sleep"]) for p in self._pending.values()),
+                    default=0,
+                ),
+            }
+        )
+
     def _row_for_kept_model(self, x_te, y_te, va_list):
         m = self._model
         beta_inst = self._batch_beta if self._batch_beta is not None else m.beta
@@ -905,6 +1131,12 @@ class NeurogenesisSelfImprove:
         "no substrate" as though it were substrate."""
         if self._model is None:
             return None
+        if self.growth_refused is not None:
+            # reviewer A F1 on T5: a closed grower writes no new record. A refused restore or a commit
+            # that failed after some rows holds a model the ledger no longer matches; saving it would put
+            # those rows under a watermark past their retirements and brick every later restart. The last
+            # good record stays, and the rows after its watermark are honoured at the next restart.
+            return None
         import io
 
         import numpy as np
@@ -920,9 +1152,29 @@ class NeurogenesisSelfImprove:
         from snn_data_lake.growth.placement import LAYER_NAMES
 
         placed = self._placement[: int(self._n_units)]
+        # one-grower T3: each row's unit id, OPTIONAL (same additive contract). Every blob an admitted
+        # engine writes carries it, which is how a restart tells pre-ledger growth apart; a model
+        # installed outside the admission (a test poking _model) has no ids and writes none.
+        ids = self._unit_ids if len(self._unit_ids) == int(m.W.shape[0]) else None
+        extra = {} if ids is None else {"unit_ids": np.array(ids, dtype=np.int64)}
+        # one-grower T2 (record r4 section 9): the ledger row count this save covers (the WATERMARK a
+        # restart checks exactly up to), and the next batch id (the refit seed's durable cursor)
+        if self.unit_ledger is not None:
+            extra["ledger_watermark"] = np.array(len(self.unit_ledger.rows()), dtype=np.int64)
+        extra["next_batch"] = np.array(int(self._next_batch), dtype=np.int64)
+        # T4: the blob's format (4 = written by T4 or later; absent = pre-T4), and whether this beta
+        # was solved under its signs. A format-4 blob without beta_signed on a signed engine is refused
+        extra["blob_format"] = np.array(4, dtype=np.int64)
+        if getattr(m, "signs", None) is not None:
+            extra["beta_signed"] = np.array(1, dtype=np.int64)
+        # OD-9 (d), reviewer B low note: the floors row saved is the one matching trajectory[-1]
+        t_last = int(self.trajectory[-1][0]) if self.trajectory else None
+        matched = next((b for b in reversed(self.baselines) if b[0] == t_last), None)
+        floors = matched or (self.baselines[-1] if self.baselines else None)
         buf = io.BytesIO()
         np.savez(
             buf,
+            **extra,
             fmt=np.array(self.GROWTH_FORMAT),
             W=m.W.detach().cpu().numpy(),
             b=m.b.detach().cpu().numpy(),
@@ -968,12 +1220,13 @@ class NeurogenesisSelfImprove:
             prior_class=np.array(
                 -1 if m.prior_class_ is None else int(m.prior_class_), dtype=np.int64
             ),
-            base_majority=np.array(
-                [self.baselines[-1][1]] if self.baselines else [], dtype=np.float64
-            ),
-            base_persistence=np.array(
-                [self.baselines[-1][2]] if self.baselines else [], dtype=np.float64
-            ),
+            base_majority=np.array([floors[1]] if floors else [], dtype=np.float64),
+            base_persistence=np.array([floors[2]] if floors else [], dtype=np.float64),
+            # GAP4 OD-9 (d) (r21 1.5, step 7, required before T2): the tick of the floors row that
+            # matches trajectory[-1] (the row percept_reading reads), so a save off a refit tick
+            # restores a matched pair (OPTIONAL member, same additive contract; empty when no floors
+            # row matches, and an old blob, restore and take OD-9 (b))
+            floors_tick=np.array([floors[0]] if matched else [], dtype=np.int64),
             # L1c (2026-09-06): the DECOUPLED INSTRUMENT -- the last open-gate solve's beta -- rides
             # beside the online beta as an OPTIONAL member (same additive contract, no format bump).
             # Without it a relaunch would re-couple the growth gate to the online readout (the
@@ -986,13 +1239,48 @@ class NeurogenesisSelfImprove:
         )
         return buf.getvalue()
 
-    def restore_growth_state(self, blob):
+    def restore_growth_state(self, blob, *, position=None, migrate_legacy=False, ledger_start=None):
+        """`_restore_growth_state`, failing CLOSED when the ledger holds active percept units.
+
+        Reviewer A C1 on 729333e3: a missing, foreign or malformed blob (or any error in the rebuild)
+        returned False and left growth open on an empty model while the ledger still held active
+        units; the next refit then journalled births beside them and the next save wrote a blob that
+        the following restart's exact check refuses for good. Now a restore that does not install,
+        on an engine whose ledger holds any active percept unit, closes growth (growth_refused). An
+        engine with no ledger, or a ledger with no active percept unit (a first boot), stays open."""
+        try:
+            ok = self._restore_growth_state(
+                blob, position=position, migrate_legacy=migrate_legacy, ledger_start=ledger_start
+            )
+        except Exception as exc:  # any rebuild error is a refusal, never a silent half-state
+            ok, why = False, f"restore error {type(exc).__name__}: {exc}"
+        else:
+            why = "the growth record is missing or unreadable"
+        if not ok and self.unit_ledger is not None and self.growth_refused is None:
+            from snn_data_lake.growth.grower import AdmissionRefused, _refuse, fold_percept_journal
+
+            try:
+                active = fold_percept_journal(self.unit_ledger)[0]
+            except Exception as exc:  # an unreadable ledger cannot vouch for an open grower
+                active, why = True, f"ledger unreadable at restore: {type(exc).__name__}: {exc}"
+            if active:
+                _refuse(self, AdmissionRefused(f"guard 2: {why}; the ledger holds active units"))
+        return ok
+
+    def _restore_growth_state(
+        self, blob, *, position=None, migrate_legacy=False, ledger_start=None
+    ):
         """Rebuild the retained substrate from `growth_state_bytes`. True if restored.
 
         Refuses rather than half-restores: a wrong format tag, a missing array or a shape that does
         not agree with itself leaves the engine exactly as it was. A persistence path that silently
         produces a partly-populated model is worse than one that does nothing, because the accuracy
-        beside it would then describe weights that are not there."""
+        beside it would then describe weights that are not there.
+
+        One-grower T2: the install goes through growth/grower.restore_percept (guard 2 against the
+        ledger when one is bound; a refusal fails safe and closes growth). `position` is the growth
+        record's lake position (recorded on migrated legacy rows); `migrate_legacy` is the owner's
+        explicit go for the one-time pre-ledger migration (HARD STOP: copies only until then)."""
         if not blob:
             return False
         import io
@@ -1017,9 +1305,14 @@ class NeurogenesisSelfImprove:
                 # optional -- absent in every blob written before rank 2's floors
                 z_bm = z["base_majority"] if "base_majority" in z else None
                 z_bp = z["base_persistence"] if "base_persistence" in z else None
+                z_ft = z["floors_tick"] if "floors_tick" in z else None  # OD-9 (d)
                 z_bb = z["batch_beta"] if "batch_beta" in z else None  # L1c: OPTIONAL
                 # optional -- absent in every blob written before `decide` had a prior to restore
                 z_pc = z["prior_class"] if "prior_class" in z else None
+                z_ids = z["unit_ids"] if "unit_ids" in z else None  # absent before the T3 cutover
+                z_wm = z["ledger_watermark"] if "ledger_watermark" in z else None
+                z_nb = z["next_batch"] if "next_batch" in z else None
+                z_names = set(z.files)  # T4: which optional members the blob carries
         except Exception:
             return False
         if W.ndim != 2 or beta.ndim != 2 or b.ndim != 1:
@@ -1042,23 +1335,15 @@ class NeurogenesisSelfImprove:
         # stays None rather than becoming class 0 -- absence is a fact, not a default.
         if z_pc is not None and int(z_pc) >= 0:
             model.prior_class_ = int(z_pc)
-        self._model = model
-        # the instrument: the persisted batch beta when the blob carries it (L1c), else the only
-        # beta there is (a legacy blob: the online beta becomes the instrument until the next
-        # open-gate solve -- disclosed in the record)
-        if z_bb is not None and tuple(z_bb.shape) == tuple(beta.shape):
-            self._batch_beta = torch.tensor(z_bb, dtype=torch.float32, device=model.device)
-        else:
-            self._batch_beta = model.beta.detach().clone()
-        self._n_units = n_units
-        self._acc = acc
-        self.ticks = max(self.ticks, ticks)
-
-        # PLACEMENT comes back with the substrate, or is DERIVED when the blob predates it. Deriving
-        # rather than leaving it empty is deliberate: a restored brain whose units have weights but
-        # no laminar identity is half-restored, which this method's own docstring refuses to do. The
-        # derived placement is deterministic in `seed`, so the same old blob always reconstitutes the
-        # same structure -- it is a first assignment, not a guess that drifts per restart.
+        blob_ids = None
+        if z_ids is not None:
+            if len(z_ids) != W.shape[0]:
+                return (
+                    False  # ids that do not describe the rows: refuse whole, like any shape fault
+                )
+            blob_ids = [int(u) for u in z_ids]
+        # PLACEMENT from the blob (or DERIVED when the blob predates it): the no-ledger and legacy
+        # paths keep it; a ledger-bound restore takes each born unit's placement from its birth row.
         from snn_data_lake.growth.placement import LAYER_NAMES, place
 
         placed = None
@@ -1071,7 +1356,57 @@ class NeurogenesisSelfImprove:
                 ]
         except Exception:
             placed = None  # a malformed placement is DERIVED afresh, never half-applied
-        self._placement = placed if placed is not None else place(n_units, seed=self.seed)
+        if placed is None:
+            placed = place(n_units, seed=self.seed)
+        import hashlib
+
+        from snn_data_lake.growth.grower import restore_percept
+
+        # the instrument: the persisted batch beta when the blob carries it (L1c), else the only
+        # beta there is (a legacy blob: the online beta becomes the instrument until the next
+        # open-gate solve -- disclosed in the record); restore_percept keeps it row-aligned
+        if z_bb is not None and tuple(z_bb.shape) == tuple(beta.shape):
+            batch_beta = torch.tensor(z_bb, dtype=torch.float32, device=model.device)
+        else:
+            batch_beta = model.beta.detach().clone()
+        if z_nb is not None:
+            self._next_batch = max(self._next_batch, int(z_nb))
+        if not restore_percept(
+            self,
+            model,
+            blob_ids,
+            placed,
+            batch_beta,
+            watermark=None if z_wm is None else int(z_wm),
+            blob_sha256=hashlib.sha256(blob).hexdigest(),
+            blob_position=position,
+            migrate=migrate_legacy,
+            ledger_start=ledger_start,
+        ):
+            return False
+        # T4 (record section 1 item 5): a T4 blob's readout must be on its Dale sides (a violation is
+        # REFUSED: the wrapper fails closed); a pre-T4 blob's unconstrained readout is projected once
+        if self._signed and self._model is not None:
+            from snn_data_lake.growth.ng_snn import check_signed_rows, project_to_signs
+
+            signs = [int(p[2]) for p in self._placement]
+            if "beta_signed" in z_names:
+                check_signed_rows(self._model.beta, signs)
+            elif "blob_format" in z_names:  # written by T4, yet its readout is not marked signed
+                raise ValueError("T4: a format-4 growth blob lost its beta_signed member")
+            else:  # pre-T4 (no format member): the one-time projection (owner's go on the live lake)
+                self._model.beta = project_to_signs(self._model.beta, signs)
+                if self._batch_beta is not None:
+                    self._batch_beta = project_to_signs(self._batch_beta, signs)
+            self._model.signs = signs
+        # rows after the ledger watermark may have been dropped or reinstalled (one-grower T2): the
+        # count is the installed model's; `acc` is the blob model's until the next refit (disclosed)
+        self._n_units = int(self._model.W.shape[0])
+        self._acc = acc
+        self.ticks = max(self.ticks, ticks)
+        # (PLACEMENT came back above, through restore_percept: from the blob, DERIVED when the blob
+        # predates it -- a restored brain whose units have weights but no laminar identity is
+        # half-restored -- or, ledger-bound, from each born unit's birth row.)
         # T047: the gate's evidence comes back with the substrate it governs (P4b -- a
         # restart is not amnesia). A malformed tail is DROPPED whole, never half-applied;
         # a pre-T047 blob restores with an empty trajectory, exactly today's behaviour.
@@ -1086,7 +1421,17 @@ class NeurogenesisSelfImprove:
         # them (a pre-rank-2 blob carries none, and nothing is fabricated in their place)
         try:
             if z_bm is not None and z_bp is not None and len(z_bm) == len(z_bp) == 1:
-                self.baselines = [(int(ticks), float(z_bm[0]), float(z_bp[0]))]
+                # OD-9 (d): stamp the floors row with its saved own tick when that tick names a
+                # restored trajectory row; a member that matches no trajectory tick is REFUSED (the
+                # named (c) case: the member is dropped, never trusted) and the save tick is used,
+                # which takes OD-9 (b) at the first refit, as an old blob does
+                ft = int(ticks)
+                if z_ft is not None and len(z_ft) == 1:
+                    if self.trajectory and int(z_ft[0]) == int(self.trajectory[-1][0]):
+                        ft = int(z_ft[0])
+                    else:
+                        self.floors_tick_refused = int(z_ft[0])
+                self.baselines = [(ft, float(z_bm[0]), float(z_bp[0]))]
         except Exception:
             pass
         return True
@@ -1162,6 +1507,10 @@ class NeurogenesisSelfImprove:
             "live_accuracy": (self.live_correct / self.live_n) if self.live_n else None,
             "live_persistence": (self.live_persist / self.live_n) if self.live_n else None,
             "live_n": self.live_n,
+            # one-grower T3: the last admission's report (admitted, retired, identical rows, candidates
+            # drawn, migrated legacy units), and a refused restart's named reason (None = none)
+            "admission": self.last_admission,
+            "growth_refused": self.growth_refused,
         }
 
 

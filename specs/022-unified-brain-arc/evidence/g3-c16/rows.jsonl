@@ -1,0 +1,144 @@
+{"cell": "WITNESS", "diagnosis": "UNRESOLVED", "epochs": 21, "future_solved": true, "problem": "c1d", "seed": 9900, "state": "SOLVED"}
+{"cell": "MASKED", "diagnosis": "CAPACITY", "epochs": 400, "future_solved": false, "problem": "c1d", "seed": 9900, "state": "UNSOLVED"}
+{"cell": "INCAPABLE", "diagnosis": "CAPACITY", "epochs": 400, "future_solved": false, "problem": "c1d", "seed": 9900, "state": "UNSOLVED"}
+{"cell": "NONE", "epochs": 400, "future_solved": false, "problem": "c1d", "seed": 9900, "state": "UNSOLVED"}
+{"cell": "DECOY", "problem": "c1d", "seed": 9900, "state": "REFUSED", "why": "unit 1: no threshold separates firing from non-firing taught texts"}
+{"cell": "WITNESS_STACK", "diagnosis": "UNRESOLVED", "epochs": 16, "future_solved": true, "problem": "c1d", "seed": 9900, "state": "SOLVED"}
+{"cell": "WITNESS", "diagnosis": "UNRESOLVED", "epochs": 29, "future_solved": true, "problem": "c1d", "seed": 9901, "state": "SOLVED"}
+{"cell": "MASKED", "diagnosis": "CAPACITY", "epochs": 400, "future_solved": false, "problem": "c1d", "seed": 9901, "state": "UNSOLVED"}
+{"cell": "INCAPABLE", "diagnosis": "CAPACITY", "epochs": 400, "future_solved": false, "problem": "c1d", "seed": 9901, "state": "UNSOLVED"}
+{"cell": "NONE", "epochs": 400, "future_solved": false, "problem": "c1d", "seed": 9901, "state": "UNSOLVED"}
+{"cell": "DECOY", "problem": "c1d", "seed": 9901, "state": "REFUSED", "why": "unit 0: no threshold separates firing from non-firing taught texts"}
+{"cell": "WITNESS_STACK", "diagnosis": "UNRESOLVED", "epochs": 22, "future_solved": true, "problem": "c1d", "seed": 9901, "state": "SOLVED"}
+{"cell": "WITNESS", "diagnosis": "UNRESOLVED", "epochs": 22, "future_solved": true, "problem": "c1d", "seed": 9902, "state": "SOLVED"}
+{"cell": "MASKED", "diagnosis": "CAPACITY", "epochs": 400, "future_solved": false, "problem": "c1d", "seed": 9902, "state": "UNSOLVED"}
+{"cell": "INCAPABLE", "diagnosis": "CAPACITY", "epochs": 400, "future_solved": false, "problem": "c1d", "seed": 9902, "state": "UNSOLVED"}
+{"cell": "NONE", "epochs": 400, "future_solved": false, "problem": "c1d", "seed": 9902, "state": "UNSOLVED"}
+{"cell": "DECOY", "problem": "c1d", "seed": 9902, "state": "REFUSED", "why": "unit 1: no threshold separates firing from non-firing taught texts"}
+{"cell": "WITNESS_STACK", "diagnosis": "UNRESOLVED", "epochs": 14, "future_solved": true, "problem": "c1d", "seed": 9902, "state": "SOLVED"}
+{"cell": "WITNESS", "diagnosis": "UNRESOLVED", "epochs": 21, "future_solved": true, "problem": "c1d", "seed": 9903, "state": "SOLVED"}
+{"cell": "MASKED", "diagnosis": "CAPACITY", "epochs": 400, "future_solved": false, "problem": "c1d", "seed": 9903, "state": "UNSOLVED"}
+{"cell": "INCAPABLE", "diagnosis": "CAPACITY", "epochs": 400, "future_solved": false, "problem": "c1d", "seed": 9903, "state": "UNSOLVED"}
+{"cell": "NONE", "epochs": 400, "future_solved": false, "problem": "c1d", "seed": 9903, "state": "UNSOLVED"}
+{"cell": "DECOY", "problem": "c1d", "seed": 9903, "state": "REFUSED", "why": "unit 0: no threshold separates firing from non-firing taught texts"}
+{"cell": "WITNESS_STACK", "diagnosis": "UNRESOLVED", "epochs": 24, "future_solved": true, "problem": "c1d", "seed": 9903, "state": "SOLVED"}
+{"cell": "WITNESS", "diagnosis": "UNRESOLVED", "epochs": 19, "future_solved": true, "problem": "c1d", "seed": 9904, "state": "SOLVED"}
+{"cell": "MASKED", "diagnosis": "CAPACITY", "epochs": 400, "future_solved": false, "problem": "c1d", "seed": 9904, "state": "UNSOLVED"}
+{"cell": "INCAPABLE", "diagnosis": "CAPACITY", "epochs": 400, "future_solved": false, "problem": "c1d", "seed": 9904, "state": "UNSOLVED"}
+{"cell": "NONE", "epochs": 400, "future_solved": false, "problem": "c1d", "seed": 9904, "state": "UNSOLVED"}
+{"cell": "DECOY", "problem": "c1d", "seed": 9904, "state": "REFUSED", "why": "unit 0: no threshold separates firing from non-firing taught texts"}
+{"cell": "WITNESS_STACK", "diagnosis": "UNRESOLVED", "epochs": 16, "future_solved": true, "problem": "c1d", "seed": 9904, "state": "SOLVED"}
+{"cell": "WITNESS", "diagnosis": "UNRESOLVED", "epochs": 17, "future_solved": true, "problem": "c1d", "seed": 9905, "state": "SOLVED"}
+{"cell": "MASKED", "diagnosis": "CAPACITY", "epochs": 400, "future_solved": false, "problem": "c1d", "seed": 9905, "state": "UNSOLVED"}
+{"cell": "INCAPABLE", "diagnosis": "CAPACITY", "epochs": 400, "future_solved": false, "problem": "c1d", "seed": 9905, "state": "UNSOLVED"}
+{"cell": "NONE", "epochs": 400, "future_solved": false, "problem": "c1d", "seed": 9905, "state": "UNSOLVED"}
+{"cell": "DECOY", "problem": "c1d", "seed": 9905, "state": "REFUSED", "why": "unit 0: no threshold separates firing from non-firing taught texts"}
+{"cell": "WITNESS_STACK", "diagnosis": "UNRESOLVED", "epochs": 17, "future_solved": true, "problem": "c1d", "seed": 9905, "state": "SOLVED"}
+{"cell": "WITNESS", "diagnosis": "UNRESOLVED", "epochs": 21, "future_solved": true, "problem": "c1d", "seed": 9906, "state": "SOLVED"}
+{"cell": "MASKED", "diagnosis": "CAPACITY", "epochs": 400, "future_solved": false, "problem": "c1d", "seed": 9906, "state": "UNSOLVED"}
+{"cell": "INCAPABLE", "diagnosis": "CAPACITY", "epochs": 400, "future_solved": false, "problem": "c1d", "seed": 9906, "state": "UNSOLVED"}
+{"cell": "NONE", "epochs": 400, "future_solved": false, "problem": "c1d", "seed": 9906, "state": "UNSOLVED"}
+{"cell": "DECOY", "problem": "c1d", "seed": 9906, "state": "REFUSED", "why": "unit 1: no threshold separates firing from non-firing taught texts"}
+{"cell": "WITNESS_STACK", "diagnosis": "UNRESOLVED", "epochs": 15, "future_solved": true, "problem": "c1d", "seed": 9906, "state": "SOLVED"}
+{"cell": "WITNESS", "diagnosis": "UNRESOLVED", "epochs": 23, "future_solved": true, "problem": "c1d", "seed": 9907, "state": "SOLVED"}
+{"cell": "MASKED", "diagnosis": "CAPACITY", "epochs": 400, "future_solved": false, "problem": "c1d", "seed": 9907, "state": "UNSOLVED"}
+{"cell": "INCAPABLE", "diagnosis": "CAPACITY", "epochs": 400, "future_solved": false, "problem": "c1d", "seed": 9907, "state": "UNSOLVED"}
+{"cell": "NONE", "epochs": 400, "future_solved": false, "problem": "c1d", "seed": 9907, "state": "UNSOLVED"}
+{"cell": "DECOY", "problem": "c1d", "seed": 9907, "state": "REFUSED", "why": "unit 0: no threshold separates firing from non-firing taught texts"}
+{"cell": "WITNESS_STACK", "diagnosis": "UNRESOLVED", "epochs": 14, "future_solved": true, "problem": "c1d", "seed": 9907, "state": "SOLVED"}
+{"cell": "WITNESS", "diagnosis": "UNRESOLVED", "epochs": 57, "future_solved": true, "problem": "i.S0C1", "seed": 9900, "state": "SOLVED"}
+{"cell": "MASKED", "diagnosis": "CAPACITY", "epochs": 400, "future_solved": false, "problem": "i.S0C1", "seed": 9900, "state": "UNSOLVED"}
+{"cell": "INCAPABLE", "diagnosis": "CAPACITY", "epochs": 400, "future_solved": false, "problem": "i.S0C1", "seed": 9900, "state": "UNSOLVED"}
+{"cell": "NONE", "epochs": 400, "future_solved": false, "problem": "i.S0C1", "seed": 9900, "state": "UNSOLVED"}
+{"cell": "DECOY", "diagnosis": "CAPACITY", "epochs": 400, "future_solved": false, "problem": "i.S0C1", "seed": 9900, "state": "UNSOLVED"}
+{"cell": "WITNESS_STACK", "diagnosis": "UNRESOLVED", "epochs": 47, "future_solved": true, "problem": "i.S0C1", "seed": 9900, "state": "SOLVED"}
+{"cell": "WITNESS", "diagnosis": "UNRESOLVED", "epochs": 50, "future_solved": true, "problem": "i.S0C1", "seed": 9901, "state": "SOLVED"}
+{"cell": "MASKED", "diagnosis": "CAPACITY", "epochs": 400, "future_solved": false, "problem": "i.S0C1", "seed": 9901, "state": "UNSOLVED"}
+{"cell": "INCAPABLE", "diagnosis": "CAPACITY", "epochs": 400, "future_solved": false, "problem": "i.S0C1", "seed": 9901, "state": "UNSOLVED"}
+{"cell": "NONE", "epochs": 400, "future_solved": false, "problem": "i.S0C1", "seed": 9901, "state": "UNSOLVED"}
+{"cell": "DECOY", "diagnosis": "CAPACITY", "epochs": 400, "future_solved": false, "problem": "i.S0C1", "seed": 9901, "state": "UNSOLVED"}
+{"cell": "WITNESS_STACK", "diagnosis": "UNRESOLVED", "epochs": 37, "future_solved": true, "problem": "i.S0C1", "seed": 9901, "state": "SOLVED"}
+{"cell": "WITNESS", "diagnosis": "UNRESOLVED", "epochs": 58, "future_solved": true, "problem": "i.S0C1", "seed": 9902, "state": "SOLVED"}
+{"cell": "MASKED", "diagnosis": "CAPACITY", "epochs": 400, "future_solved": false, "problem": "i.S0C1", "seed": 9902, "state": "UNSOLVED"}
+{"cell": "INCAPABLE", "diagnosis": "CAPACITY", "epochs": 400, "future_solved": false, "problem": "i.S0C1", "seed": 9902, "state": "UNSOLVED"}
+{"cell": "NONE", "epochs": 400, "future_solved": false, "problem": "i.S0C1", "seed": 9902, "state": "UNSOLVED"}
+{"cell": "DECOY", "diagnosis": "CAPACITY", "epochs": 400, "future_solved": false, "problem": "i.S0C1", "seed": 9902, "state": "UNSOLVED"}
+{"cell": "WITNESS_STACK", "diagnosis": "UNRESOLVED", "epochs": 43, "future_solved": true, "problem": "i.S0C1", "seed": 9902, "state": "SOLVED"}
+{"cell": "WITNESS", "diagnosis": "UNRESOLVED", "epochs": 70, "future_solved": true, "problem": "i.S0C1", "seed": 9903, "state": "SOLVED"}
+{"cell": "MASKED", "diagnosis": "CAPACITY", "epochs": 400, "future_solved": false, "problem": "i.S0C1", "seed": 9903, "state": "UNSOLVED"}
+{"cell": "INCAPABLE", "diagnosis": "CAPACITY", "epochs": 400, "future_solved": false, "problem": "i.S0C1", "seed": 9903, "state": "UNSOLVED"}
+{"cell": "NONE", "epochs": 400, "future_solved": false, "problem": "i.S0C1", "seed": 9903, "state": "UNSOLVED"}
+{"cell": "DECOY", "diagnosis": "UNRESOLVED", "epochs": 254, "future_solved": true, "problem": "i.S0C1", "seed": 9903, "state": "SOLVED"}
+{"cell": "WITNESS_STACK", "diagnosis": "UNRESOLVED", "epochs": 45, "future_solved": true, "problem": "i.S0C1", "seed": 9903, "state": "SOLVED"}
+{"cell": "WITNESS", "diagnosis": "UNRESOLVED", "epochs": 64, "future_solved": true, "problem": "i.S0C1", "seed": 9904, "state": "SOLVED"}
+{"cell": "MASKED", "diagnosis": "CAPACITY", "epochs": 400, "future_solved": false, "problem": "i.S0C1", "seed": 9904, "state": "UNSOLVED"}
+{"cell": "INCAPABLE", "diagnosis": "CAPACITY", "epochs": 400, "future_solved": false, "problem": "i.S0C1", "seed": 9904, "state": "UNSOLVED"}
+{"cell": "NONE", "epochs": 400, "future_solved": false, "problem": "i.S0C1", "seed": 9904, "state": "UNSOLVED"}
+{"cell": "DECOY", "diagnosis": "CAPACITY", "epochs": 400, "future_solved": false, "problem": "i.S0C1", "seed": 9904, "state": "UNSOLVED"}
+{"cell": "WITNESS_STACK", "diagnosis": "UNRESOLVED", "epochs": 47, "future_solved": true, "problem": "i.S0C1", "seed": 9904, "state": "SOLVED"}
+{"cell": "WITNESS", "diagnosis": "UNRESOLVED", "epochs": 61, "future_solved": true, "problem": "i.S0C1", "seed": 9905, "state": "SOLVED"}
+{"cell": "MASKED", "diagnosis": "CAPACITY", "epochs": 400, "future_solved": false, "problem": "i.S0C1", "seed": 9905, "state": "UNSOLVED"}
+{"cell": "INCAPABLE", "diagnosis": "CAPACITY", "epochs": 400, "future_solved": false, "problem": "i.S0C1", "seed": 9905, "state": "UNSOLVED"}
+{"cell": "NONE", "epochs": 400, "future_solved": false, "problem": "i.S0C1", "seed": 9905, "state": "UNSOLVED"}
+{"cell": "DECOY", "diagnosis": "CAPACITY", "epochs": 400, "future_solved": false, "problem": "i.S0C1", "seed": 9905, "state": "UNSOLVED"}
+{"cell": "WITNESS_STACK", "diagnosis": "UNRESOLVED", "epochs": 38, "future_solved": true, "problem": "i.S0C1", "seed": 9905, "state": "SOLVED"}
+{"cell": "WITNESS", "diagnosis": "UNRESOLVED", "epochs": 73, "future_solved": true, "problem": "i.S0C1", "seed": 9906, "state": "SOLVED"}
+{"cell": "MASKED", "diagnosis": "CAPACITY", "epochs": 400, "future_solved": false, "problem": "i.S0C1", "seed": 9906, "state": "UNSOLVED"}
+{"cell": "INCAPABLE", "diagnosis": "CAPACITY", "epochs": 400, "future_solved": false, "problem": "i.S0C1", "seed": 9906, "state": "UNSOLVED"}
+{"cell": "NONE", "epochs": 400, "future_solved": false, "problem": "i.S0C1", "seed": 9906, "state": "UNSOLVED"}
+{"cell": "DECOY", "diagnosis": "UNRESOLVED", "epochs": 400, "future_solved": false, "problem": "i.S0C1", "seed": 9906, "state": "UNSOLVED"}
+{"cell": "WITNESS_STACK", "diagnosis": "UNRESOLVED", "epochs": 41, "future_solved": true, "problem": "i.S0C1", "seed": 9906, "state": "SOLVED"}
+{"cell": "WITNESS", "diagnosis": "UNRESOLVED", "epochs": 49, "future_solved": true, "problem": "i.S0C1", "seed": 9907, "state": "SOLVED"}
+{"cell": "MASKED", "diagnosis": "CAPACITY", "epochs": 400, "future_solved": false, "problem": "i.S0C1", "seed": 9907, "state": "UNSOLVED"}
+{"cell": "INCAPABLE", "diagnosis": "CAPACITY", "epochs": 400, "future_solved": false, "problem": "i.S0C1", "seed": 9907, "state": "UNSOLVED"}
+{"cell": "NONE", "epochs": 400, "future_solved": false, "problem": "i.S0C1", "seed": 9907, "state": "UNSOLVED"}
+{"cell": "DECOY", "diagnosis": "UNRESOLVED", "epochs": 400, "future_solved": false, "problem": "i.S0C1", "seed": 9907, "state": "UNSOLVED"}
+{"cell": "WITNESS_STACK", "diagnosis": "UNRESOLVED", "epochs": 40, "future_solved": true, "problem": "i.S0C1", "seed": 9907, "state": "SOLVED"}
+{"cell": "WITNESS", "problem": "ii.xor", "seed": 9900, "state": "REFUSED", "why": "unit 0: no threshold separates firing from non-firing taught texts"}
+{"cell": "MASKED", "problem": "ii.xor", "seed": 9900, "state": "REFUSED", "why": "unit 0: no threshold separates firing from non-firing taught texts"}
+{"cell": "INCAPABLE", "problem": "ii.xor", "seed": 9900, "state": "REFUSED", "why": "unit 0: no threshold separates firing from non-firing taught texts"}
+{"cell": "NONE", "epochs": 400, "future_solved": false, "problem": "ii.xor", "seed": 9900, "state": "UNSOLVED"}
+{"cell": "DECOY", "problem": "ii.xor", "seed": 9900, "state": "REFUSED", "why": "unit 0: no threshold separates firing from non-firing taught texts"}
+{"cell": "WITNESS_STACK", "problem": "ii.xor", "seed": 9900, "state": "REFUSED", "why": "unit 0: no threshold separates firing from non-firing taught texts"}
+{"cell": "WITNESS", "problem": "ii.xor", "seed": 9901, "state": "REFUSED", "why": "unit 0: no threshold separates firing from non-firing taught texts"}
+{"cell": "MASKED", "problem": "ii.xor", "seed": 9901, "state": "REFUSED", "why": "unit 0: no threshold separates firing from non-firing taught texts"}
+{"cell": "INCAPABLE", "problem": "ii.xor", "seed": 9901, "state": "REFUSED", "why": "unit 0: no threshold separates firing from non-firing taught texts"}
+{"cell": "NONE", "epochs": 400, "future_solved": false, "problem": "ii.xor", "seed": 9901, "state": "UNSOLVED"}
+{"cell": "DECOY", "problem": "ii.xor", "seed": 9901, "state": "REFUSED", "why": "unit 1: no threshold separates firing from non-firing taught texts"}
+{"cell": "WITNESS_STACK", "problem": "ii.xor", "seed": 9901, "state": "REFUSED", "why": "unit 0: no threshold separates firing from non-firing taught texts"}
+{"cell": "WITNESS", "problem": "ii.xor", "seed": 9902, "state": "REFUSED", "why": "unit 0: no threshold separates firing from non-firing taught texts"}
+{"cell": "MASKED", "problem": "ii.xor", "seed": 9902, "state": "REFUSED", "why": "unit 0: no threshold separates firing from non-firing taught texts"}
+{"cell": "INCAPABLE", "problem": "ii.xor", "seed": 9902, "state": "REFUSED", "why": "unit 0: no threshold separates firing from non-firing taught texts"}
+{"cell": "NONE", "epochs": 400, "future_solved": false, "problem": "ii.xor", "seed": 9902, "state": "UNSOLVED"}
+{"cell": "DECOY", "problem": "ii.xor", "seed": 9902, "state": "REFUSED", "why": "unit 1: no threshold separates firing from non-firing taught texts"}
+{"cell": "WITNESS_STACK", "problem": "ii.xor", "seed": 9902, "state": "REFUSED", "why": "unit 0: no threshold separates firing from non-firing taught texts"}
+{"cell": "WITNESS", "problem": "ii.xor", "seed": 9903, "state": "REFUSED", "why": "unit 0: no threshold separates firing from non-firing taught texts"}
+{"cell": "MASKED", "problem": "ii.xor", "seed": 9903, "state": "REFUSED", "why": "unit 0: no threshold separates firing from non-firing taught texts"}
+{"cell": "INCAPABLE", "problem": "ii.xor", "seed": 9903, "state": "REFUSED", "why": "unit 0: no threshold separates firing from non-firing taught texts"}
+{"cell": "NONE", "epochs": 400, "future_solved": false, "problem": "ii.xor", "seed": 9903, "state": "UNSOLVED"}
+{"cell": "DECOY", "problem": "ii.xor", "seed": 9903, "state": "REFUSED", "why": "unit 1: no threshold separates firing from non-firing taught texts"}
+{"cell": "WITNESS_STACK", "problem": "ii.xor", "seed": 9903, "state": "REFUSED", "why": "unit 0: no threshold separates firing from non-firing taught texts"}
+{"cell": "WITNESS", "problem": "ii.xor", "seed": 9904, "state": "REFUSED", "why": "unit 0: no threshold separates firing from non-firing taught texts"}
+{"cell": "MASKED", "problem": "ii.xor", "seed": 9904, "state": "REFUSED", "why": "unit 0: no threshold separates firing from non-firing taught texts"}
+{"cell": "INCAPABLE", "problem": "ii.xor", "seed": 9904, "state": "REFUSED", "why": "unit 0: no threshold separates firing from non-firing taught texts"}
+{"cell": "NONE", "epochs": 400, "future_solved": false, "problem": "ii.xor", "seed": 9904, "state": "UNSOLVED"}
+{"cell": "DECOY", "diagnosis": "CAPACITY", "epochs": 400, "future_solved": false, "problem": "ii.xor", "seed": 9904, "state": "UNSOLVED"}
+{"cell": "WITNESS_STACK", "problem": "ii.xor", "seed": 9904, "state": "REFUSED", "why": "unit 0: no threshold separates firing from non-firing taught texts"}
+{"cell": "WITNESS", "problem": "ii.xor", "seed": 9905, "state": "REFUSED", "why": "unit 0: no threshold separates firing from non-firing taught texts"}
+{"cell": "MASKED", "problem": "ii.xor", "seed": 9905, "state": "REFUSED", "why": "unit 0: no threshold separates firing from non-firing taught texts"}
+{"cell": "INCAPABLE", "problem": "ii.xor", "seed": 9905, "state": "REFUSED", "why": "unit 0: no threshold separates firing from non-firing taught texts"}
+{"cell": "NONE", "epochs": 400, "future_solved": false, "problem": "ii.xor", "seed": 9905, "state": "UNSOLVED"}
+{"cell": "DECOY", "problem": "ii.xor", "seed": 9905, "state": "REFUSED", "why": "unit 1: no threshold separates firing from non-firing taught texts"}
+{"cell": "WITNESS_STACK", "problem": "ii.xor", "seed": 9905, "state": "REFUSED", "why": "unit 0: no threshold separates firing from non-firing taught texts"}
+{"cell": "WITNESS", "problem": "ii.xor", "seed": 9906, "state": "REFUSED", "why": "unit 0: no threshold separates firing from non-firing taught texts"}
+{"cell": "MASKED", "problem": "ii.xor", "seed": 9906, "state": "REFUSED", "why": "unit 0: no threshold separates firing from non-firing taught texts"}
+{"cell": "INCAPABLE", "problem": "ii.xor", "seed": 9906, "state": "REFUSED", "why": "unit 0: no threshold separates firing from non-firing taught texts"}
+{"cell": "NONE", "epochs": 400, "future_solved": false, "problem": "ii.xor", "seed": 9906, "state": "UNSOLVED"}
+{"cell": "DECOY", "problem": "ii.xor", "seed": 9906, "state": "REFUSED", "why": "unit 0: no threshold separates firing from non-firing taught texts"}
+{"cell": "WITNESS_STACK", "problem": "ii.xor", "seed": 9906, "state": "REFUSED", "why": "unit 0: no threshold separates firing from non-firing taught texts"}
+{"cell": "WITNESS", "problem": "ii.xor", "seed": 9907, "state": "REFUSED", "why": "unit 0: no threshold separates firing from non-firing taught texts"}
+{"cell": "MASKED", "problem": "ii.xor", "seed": 9907, "state": "REFUSED", "why": "unit 0: no threshold separates firing from non-firing taught texts"}
+{"cell": "INCAPABLE", "problem": "ii.xor", "seed": 9907, "state": "REFUSED", "why": "unit 0: no threshold separates firing from non-firing taught texts"}
+{"cell": "NONE", "epochs": 400, "future_solved": false, "problem": "ii.xor", "seed": 9907, "state": "UNSOLVED"}
+{"cell": "DECOY", "problem": "ii.xor", "seed": 9907, "state": "REFUSED", "why": "unit 1: no threshold separates firing from non-firing taught texts"}
+{"cell": "WITNESS_STACK", "problem": "ii.xor", "seed": 9907, "state": "REFUSED", "why": "unit 0: no threshold separates firing from non-firing taught texts"}

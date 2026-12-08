@@ -55,6 +55,34 @@ def _view(brain):
     return {k: _plain(json.loads(json.dumps(v, default=repr))) for k, v in flat.items()}
 
 
+#: NEUTER CONSTRUCTION, dated pre-data amendment 2026-12-06 (g3-t0-baseline.md "NEUTER AMENDMENT";
+#: A+B relay 11:21Z): depth, layer and the tangential position (x, y) go to one constant; each
+#: unit KEEPS the sign drawn by the same `place` call (T4's Dale bound consumes it), so every RNG
+#: stream is consumed exactly as in live. Site, region and problem are already constants of the
+#: percept path.
+NEUTER_DEPTH_LAYER = (0.2, "Layer 2")
+
+
+def _neuter_place(real_place):
+    def place(n_units, seed=0, region="cortex"):
+        return [(*NEUTER_DEPTH_LAYER, sign) for _d, _l, sign in real_place(n_units, seed, region)]
+
+    return place
+
+
+def _neuter_place_labeled(real_labeled):
+    def place_labeled(n_units, **kw):
+        out = real_labeled(n_units, **kw)  # draws through the (neutered) module `place`
+        cx, cy = kw["centre_um"]
+        for rec in out:
+            ap, dv = rec["position"][:2]
+            rec["position"] = (ap, dv, float(cx), float(cy), NEUTER_DEPTH_LAYER[0])
+            rec["layer"] = NEUTER_DEPTH_LAYER[1]
+        return out
+
+    return place_labeled
+
+
 def _run_arm(arm, seed):
     """One Brain for one arm under a throwaway home; returns the section 4 record."""
     import snn_data_lake.growth.placement as placement
@@ -63,12 +91,12 @@ def _run_arm(arm, seed):
     from snn_data_lake.growth.neurogenesis_engine import growth_fingerprint
 
     real_place, real_select = placement.place, candidate_lifecycle.select_block
+    real_labeled = placement.place_labeled
     t0 = time.time()
     try:
         if arm == "neuter_place":
-            placement.place = lambda n_units, seed=0, region="cortex": (
-                [(0.5, "Layer 2", 1)] * n_units
-            )
+            placement.place = _neuter_place(real_place)
+            placement.place_labeled = _neuter_place_labeled(real_labeled)
         if arm == "reverse_tiebreak":
             candidate_lifecycle.select_block = lambda *a, **k: real_select(
                 *a, **{**k, "reverse": True}
@@ -109,6 +137,7 @@ def _run_arm(arm, seed):
             return rec
     finally:
         placement.place, candidate_lifecycle.select_block = real_place, real_select
+        placement.place_labeled = real_labeled
 
 
 def _bare_pins():
@@ -277,3 +306,52 @@ def test_bare_engine_pins_match_the_committed_values():
         assert pins[f"stream:{seed}:{ticks}"] == [fp, grown, TRAJ[(seed, ticks)]]
     for (seed, name), (fp, traj, grown) in ONLINE.items():
         assert pins[f"online:{seed}:{name}"] == [fp, grown, traj]
+
+
+def test_neuter_keeps_each_drawn_sign_and_every_rng_stream():
+    """NEUTER AMENDMENT red (B): per unit, the neuter's sign equals live's, and the RNG state after
+    placement is equal (the module RNG and torch's are untouched; place/place_labeled use local
+    streams, consumed identically)."""
+    import random
+
+    import torch
+
+    import snn_data_lake.growth.placement as placement
+
+    real_place, real_labeled = placement.place, placement.place_labeled
+    neuter_place = _neuter_place(real_place)
+    kw = dict(
+        region="cortex",
+        site=(0.5, 0.5),
+        problem_id="percept",
+        batch_id=0,
+        centre_um=(100.0, 200.0),
+        density_per_mm2=1.1e5,
+    )
+    for seed in (0, 1, 2, 9000):
+        live = real_place(12, seed)
+        assert [s for *_, s in neuter_place(12, seed)] == [s for *_, s in live]
+        assert (
+            -1 in [s for *_, s in live] or seed == 9000
+        )  # the plant has an inhibitory unit to keep
+        random.seed(seed)
+        torch.manual_seed(seed)
+        st = (random.getstate(), torch.get_rng_state())
+        lab_live = real_labeled(12, unit_ids=list(range(12)), seed=seed, **kw)
+        after_live = (random.getstate(), torch.get_rng_state())
+        random.seed(seed)
+        torch.manual_seed(seed)
+        placement.place = neuter_place
+        try:
+            lab_neut = _neuter_place_labeled(real_labeled)(
+                12, unit_ids=list(range(12)), seed=seed, **kw
+            )
+        finally:
+            placement.place = real_place
+        after_neut = (random.getstate(), torch.get_rng_state())
+        assert after_live[0] == after_neut[0] == st[0]
+        assert torch.equal(after_live[1], after_neut[1])
+        assert [r["sign"] for r in lab_neut] == [r["sign"] for r in lab_live]
+        assert {(r["layer"], r["position"][2:]) for r in lab_neut} == {
+            ("Layer 2", (100.0, 200.0, 0.2))
+        }

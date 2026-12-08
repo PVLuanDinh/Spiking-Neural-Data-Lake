@@ -429,6 +429,19 @@ EXEMPT = {
         "__main__ + GENN_RUN=1 on a GeNN box; nothing on the live tick trains MNIST. The gate "
         "self-check covers its codegen integrity on every box, toolchain or not",
     ),
+    "block_rank": (
+        "wire",
+        "DATED 2026-12-05, DRAFT BRANCH ONLY (PR 33, claude/project-thread-mk8trc; must not head for main, P3): the "
+        "readout widening law's BlockRankLearner (R2.1, reachable red FAILED, strict xfail) and PlacementLearner (the "
+        "one placement attempt, FAILED; docs/handoff/phase-b/widening/RESULT-1205.md). No caller. EXPIRES when the "
+        "readout encoding row (READOUT-WIDENING-LAW-DESIGN-1205.md R7) decides: wire under its rule or delete; the "
+        "tasks.md expiry id is owed when that row gets one (C+D 2026-12-05)",
+    ),
+    "hodgkin_huxley": (
+        "permanent",
+        "equation owner kept by D4 section 3 (2026-12-05: 'hh DROP ... equation owner stays'; the zoo's "
+        "HH cell is retired, so the package re-export is its only importer; A22.10 dated correction)",
+    ),
     "heterogeneous_microcircuit": (
         "permanent",
         "PALETTE EXAMPLE: a worked demo of the basic_components composition palette (itself permanent). "
@@ -1089,11 +1102,11 @@ EXEMPT = {
         "sleep/circadian_clock.py + Brain.tick after the deciding test (C13), or the input is deleted "
         "on its null and this harness with it",
     ),
-    "column_batch": (
-        "wire",
-        "specs/022 T111 (G3) P4a: the growth-unit arms COL / SINGLE / BATCH9. Its only consumer shape is "
-        "GrowthLoop(source=column_source(..), batch=batch_size(..)); this row retires at the first live-root "
-        "GrowthLoop construction that passes column_source/batch_size (an import from growth_campaign does not)",
+    "g4_part_d": (
+        "permanent",
+        "specs/022 T112 (G4) Part D / T2: a governed measurement instrument (DRAFT amendment "
+        "g4-part-d-amendment-DRAFT-1205.md): the W1 afferent draw and T2's positive control; consumers: "
+        "run_selfchecks (bare self-check, synthetic record) and tests/test_g4_part_d.py; never on a tick",
     ),
     "growth_campaign": (
         "permanent",
@@ -1124,16 +1137,9 @@ EXEMPT = {
     ),
     # 2026-10-13 owner2106: staged_sleep_bout (now engine/staged_sleep_bout, GAP7 commit 4) is now reachable through Brain's common R2
     # bout boundary; its instrument-only exemption is retired. Automatic R3 sleep is unchanged.
-    "sleep_mask_apply": (
-        "wire",
-        "specs/022 G6 (T114) P4, evidence g6-sleep-durable-memory.md 2.16 A12 + the dated pre-data "
-        "amendment 2026-10-03 item 3 + DEPENDENCIES ruling 33: the transactional mask application -- "
-        "the `sleep_mask_prepared` producer (A12 step 1), the `sleep_mask_commit` row (step 5) and "
-        "`check_applied_mask`, whose four O_mask refusals give R2's `applied_mask_digest` sentinel "
-        "its live input. Retires when R2's learner_events imports the check (R2 is held per the 2026-10-09 "
-        "wave-1 launch #311) and the mask rows reach the live sleep path; lake-free apart from rows "
-        "written through G3's one Ledger.record_event",
-    ),
+    # 2026-12-05 one-grower T5: sleep_mask_apply's EXEMPT row is retired under its own condition -- the
+    # mask rows reach the live sleep path (growth/grower.commit_percept writes the prepared and commit
+    # rows from the percept refit). R2's learner_events import of check_applied_mask is still owed.
 }
 
 

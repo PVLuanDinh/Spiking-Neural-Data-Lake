@@ -26,35 +26,140 @@ from snn_data_lake.growth.neurogenesis_engine import (  # noqa: E402
     growth_fingerprint,
 )
 
-# (seed, ticks) -> (growth_fingerprint, trajectory crc, grown units); measured before the refactor
+# (seed, ticks) -> (growth_fingerprint, grown units); TRAJ = trajectory crc. T0-ERA = the values the
+# committed T0 capture's bare_pins hold. DATED 2026-12-06: re-taken from the in-place Windows T0
+# re-capture at d7448c3a (A+B option 1; causes c2418a74, bf9ca458 tie order + float64 Eq. 6).
 STREAM = {
-    (9000, 200): (452866023, 11),
-    (9001, 200): (3078134973, 7),
-    (9002, 200): (97899718, 10),
-    (9003, 200): (3362449400, 7),
-    (9000, 600): (4153597545, 12),
-    (9001, 600): (3409593730, 15),
-    (9002, 600): (2073996705, 14),
-    (9003, 600): (1976927636, 21),
+    (9000, 200): (576464067, 9),
+    (9001, 200): (909017423, 7),
+    (9002, 200): (76480767, 6),
+    (9003, 200): (2366633575, 6),
+    (9000, 600): (2080115693, 10),
+    (9001, 600): (2961438152, 16),
+    (9002, 600): (418956266, 24),
+    (9003, 600): (4272750455, 19),
 }
 TRAJ = {
-    (9000, 200): 869405703,
-    (9001, 200): 1746441905,
-    (9002, 200): 3364797868,
-    (9003, 200): 1141811203,
-    (9000, 600): 1455820575,
-    (9001, 600): 1991505230,
-    (9002, 600): 2287058612,
-    (9003, 600): 1128170985,
+    (9000, 200): 1041115726,
+    (9001, 200): 3837557761,
+    (9002, 200): 671248868,
+    (9003, 200): 2084886332,
+    (9000, 600): 750104831,
+    (9001, 600): 380487219,
+    (9002, 600): 1753983118,
+    (9003, 600): 2773109005,
 }
 ONLINE = {
-    (0, "batch"): (3259111491, 3695338077, 5),
-    (0, "delta"): (3452081889, 3695338077, 5),
-    (0, "delta_open"): (3249242654, 320847952, 13),
-    (1, "batch"): (1808905792, 4245214917, 2),
-    (1, "delta"): (459976505, 4245214917, 2),
-    (1, "delta_open"): (2441742469, 934839829, 7),
+    (0, "batch"): (4290088416, 1531891427, 3),
+    (0, "delta"): (1607202356, 1531891427, 3),
+    (0, "delta_open"): (3953485737, 575691801, 10),
+    (1, "batch"): (3296287203, 1269393900, 5),
+    (1, "delta"): (2033933268, 1269393900, 5),
+    (1, "delta_open"): (3375851156, 2507604359, 7),
 }
+
+
+# ---- CURRENT values, platform-keyed (pin rule A+B 2026-12-06 05:34Z; trace_compare.keyed_pin) ----
+#: DATED 2026-12-06 (G3 thread, coordinator relay 09:21Z; cause named per B 09:32Z): MOVED BY
+#: c2418a74 (Dec 5, pre-registered row in one-grower-t2t3-admission-1205.md section 10), mechanism:
+#: `NeurogenesisSelfImprove._refit` builds each refit's NGSNN with
+#: seed = crc32("ngsnn-refit:{seed}:{batch}") (batch = `_batch_cursor()`, advanced by every
+#: admission) instead of `self.seed`, so refits stop replaying one candidate stream (identical units
+#: at adoption: up to 2 per refit before, 0 after). It is in the ENGINE, so the bare engine moved
+#: too, on every platform; the grower adds nothing (relative red in test_grower).
+#: STREAM/TRAJ/ONLINE above are the T0-era values (re-taken 2026-12-06, see their dated line)
+#: (test_g3_t0_baseline reads them against the committed T0 capture). The byte checks read the
+#: CURRENT values below, keyed by platform; an unknown platform FAILS. Luan's Windows values were
+#: recorded at PR 23 d07ff07b (via test_grower; the grower equals the bare engine, red there). The
+#: Windows percept TRAJ crcs were not recorded in that run: None = OWED, the percept test fails on
+#: that key until they are. Cloud vs Windows: 9 of 14 equal byte for byte; 5 differ (online
+#: delta_open both seeds, units 17/17 and 9 vs 7; percept 9001-200, 9001-600, 9002-600, same
+#: unit counts) -- one discrete difference (online[1-delta_open] grows 9 units in the cloud, 7 on
+#: Windows), logged as a finding, not absorbed: it does not block these pins (A+B 09:32Z); a
+#: first-differing-decision trace is owed before PR 23 heads for main (BATTERY-OWED-PR23).
+#: RE-PINNED 2026-12-06 (G3 thread; A+B 09:39Z + 10:13Z): MOVED BY THE TIE-ORDER FIX bf9ca458
+#: (DESIGN topk-tie-order-DESIGN-1206.md sec 5-7), two causes: (1) tie order -- the float32
+#: `score + passes * 1e12` rank tied every passing candidate and torch.topk took the lowest index;
+#: now (passes, score, pool index); (2) float32 resolution -- the score itself could not separate
+#: a 9e-8 gap (the Windows trace's decision 59); the ranking score is now float64. Closing evidence
+#: (sec 7 (a)): decision traces at a786ff6b on cloud and Windows, 9 cases (online[1-delta_open],
+#: stream 9000-9003 x 200/600), zero differing decisions, equal unit counts. The Windows values
+#: below come from the bare_pins of the ONE Windows T0 re-capture at d7448c3a (evidence/
+#: g3-t0-recapture-windows-d7448c3a.json; .venv-lake, CPython 3.14.6t, torch 2.11.0+cu128,
+#: throwaway home, threads 1). Cloud vs Windows: units and TRAJ equal on all 14; fingerprints
+#: differ on 4 (online 0/1 batch, stream 9002-600, 9003-200: the solve's BLAS bytes).
+PINS = {
+    "linux|native:62bb43d42ca5|blas:scipy-openblas 0.3.34.237.2": {  # the cloud key, at a786ff6b
+        "STREAM": {
+            (9000, 200): (576464067, 9),
+            (9001, 200): (909017423, 7),
+            (9002, 200): (76480767, 6),
+            (9003, 200): (4153746549, 6),
+            (9000, 600): (2080115693, 10),
+            (9001, 600): (2961438152, 16),
+            (9002, 600): (1106462253, 24),
+            (9003, 600): (4272750455, 19),
+        },
+        "TRAJ": {
+            (9000, 200): 1041115726,
+            (9001, 200): 3837557761,
+            (9002, 200): 671248868,
+            (9003, 200): 2084886332,
+            (9000, 600): 750104831,
+            (9001, 600): 380487219,
+            (9002, 600): 1753983118,
+            (9003, 600): 2773109005,
+        },
+        "ONLINE": {
+            (0, "batch"): (179578759, 1531891427, 3),
+            (0, "delta"): (1607202356, 1531891427, 3),
+            (0, "delta_open"): (3953485737, 575691801, 10),
+            (1, "batch"): (3003843623, 1269393900, 5),
+            (1, "delta"): (2033933268, 1269393900, 5),
+            (1, "delta_open"): (3375851156, 2507604359, 7),
+        },
+    },
+    # Luan's Windows machine (the authority): bare_pins of the T0 re-capture at d7448c3a
+    "win32|native:918dabe93a8c|blas:scipy-openblas 0.3.33.112.0": {
+        "STREAM": {
+            (9000, 200): (576464067, 9),
+            (9001, 200): (909017423, 7),
+            (9002, 200): (76480767, 6),
+            (9003, 200): (2366633575, 6),
+            (9000, 600): (2080115693, 10),
+            (9001, 600): (2961438152, 16),
+            (9002, 600): (418956266, 24),
+            (9003, 600): (4272750455, 19),
+        },
+        "TRAJ": {
+            (9000, 200): 1041115726,
+            (9001, 200): 3837557761,
+            (9002, 200): 671248868,
+            (9003, 200): 2084886332,
+            (9000, 600): 750104831,
+            (9001, 600): 380487219,
+            (9002, 600): 1753983118,
+            (9003, 600): 2773109005,
+        },
+        "ONLINE": {
+            (0, "batch"): (4290088416, 1531891427, 3),
+            (0, "delta"): (1607202356, 1531891427, 3),
+            (0, "delta_open"): (3953485737, 575691801, 10),
+            (1, "batch"): (3296287203, 1269393900, 5),
+            (1, "delta"): (2033933268, 1269393900, 5),
+            (1, "delta_open"): (3375851156, 2507604359, 7),
+        },
+    },
+}
+
+
+def current(table, key):
+    """The current pin `table`[`key`] for this platform (unknown platform or OWED value fails)."""
+    from trace_compare import keyed_pin
+
+    value = keyed_pin(PINS, table)[key]
+    assert value is not None, f"{table}{key}: this platform's value is OWED (not recorded yet)"
+    return value
 
 
 def _traj(engine):
@@ -71,8 +176,8 @@ def _stream(seed, ticks):
 @pytest.mark.parametrize("seed,ticks", sorted(STREAM))
 def test_percept_consumer_is_byte_identical(seed, ticks):
     eng = _stream(seed, ticks)
-    assert (growth_fingerprint(eng), int(eng.grown_units)) == STREAM[(seed, ticks)]
-    assert _traj(eng) == TRAJ[(seed, ticks)]
+    assert (growth_fingerprint(eng), int(eng.grown_units)) == current("STREAM", (seed, ticks))
+    assert _traj(eng) == current("TRAJ", (seed, ticks))
 
 
 @pytest.mark.parametrize("seed,name", sorted(ONLINE))
@@ -83,7 +188,9 @@ def test_online_readout_engines_are_byte_identical(seed, name):
     readout = None if name == "batch" else OnlineReadout("delta")
     gate = None if name == "delta_open" else ClosingGate(3)
     eng = _run(seed, readout, gate)
-    assert (growth_fingerprint(eng), _traj(eng), int(eng.grown_units)) == ONLINE[(seed, name)]
+    assert (growth_fingerprint(eng), _traj(eng), int(eng.grown_units)) == current(
+        "ONLINE", (seed, name)
+    )
 
 
 def test_reversed_admission_tie_break_changes_the_fingerprint(monkeypatch):
@@ -98,7 +205,7 @@ def test_reversed_admission_tie_break_changes_the_fingerprint(monkeypatch):
     changed = [
         s
         for s in (9000, 9001, 9002, 9003)
-        if growth_fingerprint(_stream(s, 200)) != STREAM[(s, 200)][0]
+        if growth_fingerprint(_stream(s, 200)) != current("STREAM", (s, 200))[0]
     ]
     assert changed, "reversing the tie-break changed no fingerprint: the equivalence check is blind"
 
@@ -242,3 +349,90 @@ def test_select_unearned_refuses_a_threshold_that_overflows_to_inf():
     # Codex b2 p2p3 m2: finite base and tol whose SUM is inf bypassed the guard (1e308 + 1e308)
     with pytest.raises(ValueError, match="finite"):
         candidate_lifecycle.select_unearned(1e308, [float("inf"), 0.5], tol=1e308)
+
+
+# R-TIE-ORDER / R-PASS-FIRST (DESIGN topk-tie-order-DESIGN-1206.md r1, A+B 09:39Z): the admitted
+# block is ranked lexicographically by (passes, float64 score, pool position); planted pools only.
+def _pool(score, passes, dtype=torch.float32):
+    n = len(score)
+    return candidate_lifecycle.Pool(
+        W=torch.zeros(n, 2),
+        b=torch.zeros(n),
+        score=torch.tensor(score, dtype=dtype),
+        passes=torch.tensor(passes, dtype=torch.bool),
+        zero=torch.zeros(n, dtype=torch.bool),
+    )
+
+
+def _reference(score, passes, k):
+    s = torch.tensor(score, dtype=torch.float32).double().tolist()
+    return sorted(range(len(s)), key=lambda j: (-bool(passes[j]), -s[j], j))[:k]
+
+
+def test_r_tie_order_a_exact_ties_pick_lowest_position_in_either_order():
+    score, passes = [3.0] * 6, [True] * 6
+    pool = _pool(score, passes)
+    assert candidate_lifecycle.select_block(pool, 2, 10, 1) == [0, 1]
+    assert candidate_lifecycle.select_block(pool, 2, 10, 1, reverse=True) == [5, 4]
+    for _ in range(3):  # deterministic run to run
+        assert candidate_lifecycle.select_block(pool, 2, 10, 1) == [0, 1]
+
+
+@pytest.mark.parametrize("threads", [1, max(2, torch.get_num_threads())])
+def test_r_tie_order_b_pick_equals_the_reference_rank(threads):
+    old = torch.get_num_threads()
+    torch.set_num_threads(threads)
+    try:
+        g = torch.Generator().manual_seed(9950)
+        for trial in range(20):
+            n = 40
+            base = (torch.rand(n, generator=g) * 5.0).tolist()
+            # exact ties and sub-65,536-ulp gaps among passing candidates
+            score = [round(x, 1) if trial % 2 else x for x in base]
+            passes = (torch.rand(n, generator=g) < 0.5).tolist()
+            k = 1 + trial % 7
+            pick = candidate_lifecycle.select_block(_pool(score, passes), k, 100, 1)
+            assert pick == [j for j in _reference(score, passes, k) if score[j] > 0 or passes[j]]
+            perm = torch.randperm(n, generator=g).tolist()
+            ps, pp = [score[p] for p in perm], [passes[p] for p in perm]
+            ppick = candidate_lifecycle.select_block(_pool(ps, pp), k, 100, 1)
+            ref = [j for j in _reference(ps, pp, k) if ps[j] > 0 or pp[j]]
+            assert [perm[j] for j in ppick] == [perm[j] for j in ref]
+    finally:
+        torch.set_num_threads(old)
+
+
+def test_r_tie_order_c_sub_spacing_gaps_pick_the_highest_score():
+    # 5.06 + 1e12 and 4.0 + 1e12 are one float32 value (spacing 65,536): the old additive bonus
+    # picks index 0; the lexicographic rank picks the higher score at index 3.
+    score, passes = [4.0, 4.5, 3.9, 5.06, 4.8], [True] * 5
+    assert candidate_lifecycle.select_block(_pool(score, passes), 1, 10, 1) == [3]
+    assert candidate_lifecycle.select_block(_pool(score, passes), 3, 10, 1) == [3, 4, 1]
+
+
+def test_r_tie_order_float64_score_separates_a_sub_float32_gap():
+    # the Windows trace case (decision 59): a 9e-8 gap below float32 resolution is ranked in float64
+    score = [19.28571426052923, 19.28571417006859]
+    pool = _pool(score, [False, False], dtype=torch.float64)
+    assert candidate_lifecycle.select_block(pool, 1, 10, 1) == [0]
+    pool = _pool(score[::-1], [False, False], dtype=torch.float64)
+    assert candidate_lifecycle.select_block(pool, 1, 10, 1) == [1]
+
+
+def test_r_pass_first_any_passing_candidate_outranks_every_non_passing_one():
+    score, passes = [50.0, 0.01, 40.0, 0.02], [False, True, False, True]
+    assert set(candidate_lifecycle.select_block(_pool(score, passes), 2, 10, 1)) == {1, 3}
+    pick = candidate_lifecycle.select_block(_pool(score, passes), 3, 10, 1)
+    assert set(pick[:2]) == {1, 3} and pick[2] == 0
+
+
+def test_r_tie_order_draw_ranks_on_a_float64_score_and_float32_passes():
+    from snn_data_lake.growth.ng_snn import NGSNN
+
+    model = NGSNN(device="cpu")
+    g = torch.Generator().manual_seed(9950)
+    X = torch.rand(30, 4, generator=g)
+    E = torch.rand(30, 2, generator=g) - 0.5
+    pool = candidate_lifecycle.draw_and_score(model, 4, X, E, (E * E).sum(0), 0.0, 0)
+    assert pool.score.dtype == torch.float64
+    assert pool.passes.dtype == torch.bool

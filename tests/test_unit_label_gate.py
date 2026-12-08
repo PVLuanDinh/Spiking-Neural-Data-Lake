@@ -14,9 +14,10 @@ import math
 import pytest
 
 from snn_data_lake.growth import placement as P
+from snn_data_lake.growth.placement import DENSITY_FIXTURE_PER_MM2
 
 # per mm^2 -- a FIXTURE value (G4's projection, 2.7); G4's Part B supplies the real one
-FIXTURE_DENSITY = 2.7e4
+FIXTURE_DENSITY = DENSITY_FIXTURE_PER_MM2
 SITE = (0.5 / 14, 1.5 / 4)  # ('sp', 'alar'): the cortex cell
 
 
@@ -606,8 +607,11 @@ def test_real_tree_scans_are_clean_against_their_debt_tables():
     assert G.label_creation_findings() == []
     assert G.row_growth_findings() == []
     assert G.stale_known() == []
-    # the debt tables are not empty today, so the sentence is printed FALSE
-    assert G.KNOWN_UNGATED_CREATION_SITES and G.KNOWN_UNGATED_ROW_GROWTH
+    # one-grower T3: the row-growth debt is empty (NGSNN.fit is the one named candidate-computation
+    # exemption); one creation-debt row stays (restore re-derives placement for old blobs),
+    # so the sentence is still printed FALSE
+    assert G.KNOWN_UNGATED_CREATION_SITES and not G.KNOWN_UNGATED_ROW_GROWTH
+    assert set(G.CANDIDATE_COMPUTATION) == {"snn_data_lake/growth/ng_snn.py::NGSNN.fit"}
     assert "is FALSE" in G.report()
 
 
@@ -618,6 +622,7 @@ def test_out_of_scope_row_growth_is_a_printed_scope_rule_not_debt():
     assert set(oos) == {
         "snn_data_lake/readout/growable_readout.py::GrowableReadout._grow_one",
         "snn_data_lake/readout/laminar_local_readout.py::LaminarLocalReadout.grow",
+        "snn_data_lake/growth/ng_snn.py::_novelty_control",
     }
     assert not set(oos) & set(G.KNOWN_UNGATED_ROW_GROWTH)
     text = G.report()
@@ -662,7 +667,7 @@ def test_bare_main_fires_its_constructed_reds_and_assert_is_clean(capsys):
     assert G.main(["--assert"]) == 0
 
 
-def test_r12_census_counts_todays_refit_as_legacy_and_reds_without_its_debt_row():
+def test_r12_census_counts_the_admitted_refit_as_born_and_reds_a_bare_row():
     from pathlib import Path
 
     from snn_data_lake.growth.neurogenesis_engine import (
@@ -677,13 +682,15 @@ def test_r12_census_counts_todays_refit_as_legacy_and_reds_without_its_debt_row(
         eng = NeurogenesisSelfImprove(device="cpu", seed=13014)
         SyntheticPerceptStream(seed=13014).drive(eng, 200)
         rows = G.engine_rows(eng)
+        journal = dict(eng._unit_labels)
     n = len(rows)
     assert n > 0, "the positive control grew nothing -- the census claim would be about nothing"
-    out = G.census({"neurogenesis_engine": rows}, journal={}, open_debt={"neurogenesis_engine"})
-    assert out["neurogenesis_engine"]["legacy"] == n and out["neurogenesis_engine"]["born"] == 0
-    assert out["neurogenesis_engine"]["red"] is False
-    census = G.census({"neurogenesis_engine": rows}, journal={}, open_debt=set())
-    assert census["neurogenesis_engine"]["red"]
+    # one-grower T3: every adopted row is an admitted, labelled unit -- born, with no debt needed
+    out = G.census({"neurogenesis_engine": rows}, journal=journal, open_debt=set())
+    assert out["neurogenesis_engine"]["born"] == n and out["neurogenesis_engine"]["red"] is False
+    # the red: one bare (unlabelled) row reds the segment when it has no open debt
+    census = G.census({"neurogenesis_engine": rows + [{}]}, journal=journal, open_debt=set())
+    assert census["neurogenesis_engine"]["legacy"] == 1 and census["neurogenesis_engine"]["red"]
     assert (live.stat().st_mtime if live.exists() else None) == before
 
 

@@ -1,0 +1,71 @@
+"""Bottleneck steps 0 + 1 (A+B joint order 20:57Z; report-only, dev seed 0 staged state).
+Step 0: install the certificate's separator (clipped to band) into the reader; real held read.
+Step 1: margin-perceptron bound (R^2 + 2 D1) ||w*||^2 / gamma^2, R = sqrt(2) max||phi|| (Kesler)."""
+import json
+import math
+import sys
+
+import posed_reader_rule_run as rr
+import unit_source_recut as R
+
+from snn_data_lake.growth import capacity_certificate as cc
+
+OUT = {}
+
+
+class Done(Exception):
+    pass
+
+
+def hook(brain, seed):
+    a = brain._g9_actors[R.P]
+    learner = a.reader.learner
+    d1 = a.factory["m_r"]
+    _, episodes, labels = R._episodes(seed)
+    r = a.posed_keys(episodes)  # Q4 check runs inside (KEY_MISMATCH would refuse)
+    d = cc.diagnose_posed(learner, r["keys"], r["turns"], tuple(labels), units=tuple(a.units),
+                          digests=r["digests"], arm=a.reader.arm,
+                          teach_mask=[True] * len(learner.neurons))
+    lg = d.log or {}
+    sep = d.separator
+    w = sep.weights if hasattr(sep, "weights") else sep[0]
+    band = 4.0
+    star = [[max(-band, min(band, float(v))) for v in row] for row in w]
+    OUT["cert"] = {"kind": d.kind, "margin": lg.get("margin"), "d1": d1,
+                   "max_abs_sep": max(abs(v) for row in w for v in row),
+                   "clipped_entries": sum(abs(float(v)) > band for row in w for v in row),
+                   "out_term": "none (plain actor, no out_v1)"}
+    snap = a.snapshot()
+    try:
+        for n, row in zip(learner.neurons, star, strict=True):
+            n.w = list(row)
+        rec = R._read_p(brain, seed, d1)
+        _, items = rr._read(brain, R.P, seed)
+        OUT["step0"] = {**rec, "ahead_d1": sum(i["got"] == i["want"] and i["lead"] >= d1 for i in items),
+                        "items": [{k: i.get(k) for k in ("got", "want", "lead")} for i in items],
+                        "max_abs_w": max(abs(v) for row in star for v in row)}
+    finally:
+        a.rollback(snap)
+    phis = [[learner._psp(learner.t_post - t) for t in k] for k in r["keys"]]
+    norms = [math.sqrt(sum(x * x for x in p)) for p in phis]
+    R_k = math.sqrt(2.0) * max(norms)
+    wstar2 = sum(v * v for row in star for v in row)
+    gamma = OUT["step0"]["min_lead"]
+    bound = (R_k ** 2 + 2.0 * d1) * wstar2 / gamma ** 2
+    # the reader's own step is lr * a_plus * e (e = phi here): rescale to unit steps
+    n0 = learner.neurons[0]
+    OUT["step1"] = {"max_phi": max(norms), "min_phi": min(norms), "R_kesler": R_k,
+                    "w_star_sq": wstar2, "gamma": gamma, "bound_mistakes": bound,
+                    "lr": n0.lr, "a_plus": n0.a_plus, "teach_events_spent": 3200, "cap_events": 3200,
+                    "note": "bound counts mistake/margin steps from w=0 at unit step; the reader "
+                            "starts at bind-time weights, not 0"}
+    print(json.dumps(OUT, default=str, indent=1)[:3000], flush=True)
+    json.dump(OUT, open(sys.argv[2], "w"), indent=1, default=str)
+    raise Done
+
+
+if __name__ == "__main__":
+    try:
+        R.run(0, "GROWTH", sys.argv[1], hooks={"certificate": hook})
+    except Done:
+        print("DONE")

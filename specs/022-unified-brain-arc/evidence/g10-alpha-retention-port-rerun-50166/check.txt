@@ -1,0 +1,1 @@
+CHECK (50166, 'i.S0C0') byte-identical

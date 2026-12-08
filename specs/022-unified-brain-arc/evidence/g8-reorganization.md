@@ -4248,3 +4248,5 @@ the panel's three folds and the closing report's record. Disclosed and not claim
 BROAD line is not an independent forecast (3.37 (a)). `so101_arm.py` keeps its comment citations of moved modules (F11),
 for the owner. The daemon stays stopped; no poll. G8 (T116) is complete with this push; G1(c) is next in the G order,
 after the trainer-retirement arc and the T096 call at this seam.
+
+(Dated pointer, 2026-12-05, Phase B draft branch PR 33 only: R-L1 arm (ii) and the readout_zoo option retired on Luan's yes; this closed record is not edited. See docs/handoff/phase-b/G8-ARM-II-RETIREMENT-1205.md.)

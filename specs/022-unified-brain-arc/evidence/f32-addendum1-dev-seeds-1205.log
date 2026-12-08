@@ -1,0 +1,66 @@
+seed 9060 S0C0  reset 0.500 carried 0.625 diff +0.125  factory 1.000 fork-factory -0.500
+seed 9060 S0C1  reset 0.625 carried 0.500 diff -0.125  factory 1.000 fork-factory -0.375
+seed 9060 S1C0  reset 0.750 carried 0.625 diff -0.125  factory 0.875 fork-factory -0.125
+seed 9060 S1C1  reset 0.500 carried 0.500 diff +0.000  factory 0.625 fork-factory -0.125
+seed 9060 AII   reset 0.500 carried 0.500 diff +0.000  factory 0.500 fork-factory +0.000
+seed 9061 S0C0  reset 0.875 carried 0.719 diff -0.156  factory 1.000 fork-factory -0.125
+seed 9061 S0C1  reset 0.875 carried 0.750 diff -0.125  factory 1.000 fork-factory -0.125
+seed 9061 S1C0  reset 0.625 carried 0.469 diff -0.156  factory 1.000 fork-factory -0.375
+seed 9061 S1C1  reset 0.625 carried 0.500 diff -0.125  factory 0.875 fork-factory -0.250
+seed 9061 AII   reset 0.500 carried 0.500 diff +0.000  factory 0.500 fork-factory +0.000
+seed 9062 S0C0  reset 1.000 carried 0.531 diff -0.469  factory 0.625 fork-factory +0.375
+seed 9062 S0C1  reset 0.625 carried 0.500 diff -0.125  factory 0.625 fork-factory +0.000
+seed 9062 S1C0  reset 1.000 carried 0.938 diff -0.062  factory 0.875 fork-factory +0.125
+seed 9062 S1C1  reset 1.000 carried 0.594 diff -0.406  factory 0.625 fork-factory +0.375
+seed 9062 AII   reset 0.500 carried 0.500 diff +0.000  factory 0.500 fork-factory +0.000
+seed 9063 S0C0  reset 0.500 carried 0.562 diff +0.062  factory 0.750 fork-factory -0.250
+seed 9063 S0C1  reset 0.500 carried 0.500 diff +0.000  factory 0.750 fork-factory -0.250
+seed 9063 S1C0  reset 0.500 carried 0.500 diff +0.000  factory 1.000 fork-factory -0.500
+seed 9063 S1C1  reset 0.500 carried 0.500 diff +0.000  factory 0.625 fork-factory -0.125
+seed 9063 AII   reset 0.500 carried 0.500 diff +0.000  factory 0.500 fork-factory +0.000
+seed 9064 S0C0  reset 0.625 carried 0.625 diff +0.000  factory 0.750 fork-factory -0.125
+seed 9064 S0C1  reset 0.500 carried 0.500 diff +0.000  factory 0.625 fork-factory -0.125
+seed 9064 S1C0  reset 0.625 carried 0.531 diff -0.094  factory 1.000 fork-factory -0.375
+seed 9064 S1C1  reset 0.625 carried 0.406 diff -0.219  factory 0.750 fork-factory -0.125
+seed 9064 AII   reset 1.000 carried 0.500 diff -0.500  factory 0.500 fork-factory +0.500
+seed 9065 S0C0  reset 0.500 carried 0.500 diff +0.000  factory 0.750 fork-factory -0.250
+seed 9065 S0C1  reset 1.000 carried 0.500 diff -0.500  factory 0.500 fork-factory +0.500
+seed 9065 S1C0  reset 0.625 carried 0.500 diff -0.125  factory 0.750 fork-factory -0.125
+seed 9065 S1C1  reset 0.625 carried 0.500 diff -0.125  factory 0.500 fork-factory +0.125
+seed 9065 AII   reset 0.500 carried 0.500 diff +0.000  factory 0.500 fork-factory +0.000
+seed 9066 S0C0  reset 1.000 carried 1.000 diff +0.000  factory 1.000 fork-factory +0.000
+seed 9066 S0C1  reset 0.750 carried 0.500 diff -0.250  factory 0.875 fork-factory -0.125
+seed 9066 S1C0  reset 0.500 carried 0.500 diff +0.000  factory 0.875 fork-factory -0.375
+seed 9066 S1C1  reset 0.750 carried 0.594 diff -0.156  factory 0.750 fork-factory +0.000
+seed 9066 AII   reset 0.500 carried 0.500 diff +0.000  factory 0.500 fork-factory +0.000
+seed 9067 S0C0  reset 1.000 carried 1.000 diff +0.000  factory 0.875 fork-factory +0.125
+seed 9067 S0C1  reset 0.625 carried 0.500 diff -0.125  factory 0.500 fork-factory +0.125
+seed 9067 S1C0  reset 0.750 carried 0.688 diff -0.062  factory 0.500 fork-factory +0.250
+seed 9067 S1C1  reset 0.750 carried 0.500 diff -0.250  factory 0.500 fork-factory +0.250
+seed 9067 AII   reset 0.500 carried 0.438 diff -0.062  factory 1.000 fork-factory -0.500
+seed 9068 S0C0  reset 0.625 carried 0.594 diff -0.031  factory 0.750 fork-factory -0.125
+seed 9068 S0C1  reset 0.500 carried 0.500 diff +0.000  factory 0.500 fork-factory +0.000
+seed 9068 S1C0  reset 1.000 carried 0.500 diff -0.500  factory 0.875 fork-factory +0.125
+seed 9068 S1C1  reset 0.500 carried 0.500 diff +0.000  factory 0.500 fork-factory +0.000
+seed 9068 AII   reset 1.000 carried 0.500 diff -0.500  factory 0.500 fork-factory +0.500
+seed 9069 S0C0  reset 0.750 carried 0.750 diff +0.000  factory 0.875 fork-factory -0.125
+seed 9069 S0C1  reset 0.875 carried 0.719 diff -0.156  factory 0.625 fork-factory +0.250
+seed 9069 S1C0  reset 0.875 carried 0.719 diff -0.156  factory 0.625 fork-factory +0.250
+seed 9069 S1C1  reset 0.625 carried 0.531 diff -0.094  factory 0.500 fork-factory +0.125
+seed 9069 AII   reset 0.750 carried 0.500 diff -0.250  factory 0.500 fork-factory +0.250
+seed 9070 S0C0  reset 0.625 carried 0.500 diff -0.125  factory 0.625 fork-factory +0.000
+seed 9070 S0C1  reset 0.875 carried 0.500 diff -0.375  factory 0.500 fork-factory +0.375
+seed 9070 S1C0  reset 0.500 carried 0.469 diff -0.031  factory 0.750 fork-factory -0.250
+seed 9070 S1C1  reset 0.750 carried 0.500 diff -0.250  factory 0.875 fork-factory -0.125
+seed 9070 AII   reset 0.500 carried 0.500 diff +0.000  factory 0.500 fork-factory +0.000
+pairs 55  mean(carried-reset) -0.1205  SE 0.0212  2SE 0.0425
+  S0C0  mean diff -0.0540
+  S0C1  mean diff -0.1619
+  S1C0  mean diff -0.1193
+  S1C1  mean diff -0.1477
+  AII   mean diff -0.1193
+deepcopy(pool) at N=256: 0.00315 s
+BY SEED n 11  mean(carried-reset) -0.1205  SE 0.0210  2SE 0.0421
+BY SEED n 11  mean(fork-factory) -0.0227  SE 0.0434  2SE 0.0867
+DECISION: RESET
+RETIREMENT A/B: PROCEED

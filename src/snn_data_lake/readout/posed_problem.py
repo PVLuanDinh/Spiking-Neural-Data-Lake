@@ -5,6 +5,7 @@ the deciding rule/control path; this owner wrapper cannot choose a winning rule.
 """
 
 import copy
+import functools
 import hashlib
 import importlib
 import json
@@ -18,7 +19,7 @@ GRADIENT_CLAIM = {
     ),
     "chat_grown_deposit": (
         "LOCAL",
-        "Calls canonical accumulate_causal and reward_deltas on each grown output with its own pre/post trace and scalar reward, preserving Dale sign.",
+        "Calls canonical accumulate_causal and reward_deltas on each grown output with its own pre/post trace and scalar reward, preserving Dale sign; with the population's out_band ON, the ratchet clip caps each output at max(label band w_max, its prior magnitude).",
     ),
 }
 
@@ -31,8 +32,236 @@ GRADIENT_CLAIM = {
 PRODUCTION_ARMS = ("RSTDP_D", "RSTDP_BRAIN")
 
 
+def reservoir_fork(reservoir):
+    """F32 (owner 2026-12-05 04:56Z): one posed episode's pool, a RESET fork of THE reservoir.
+    copy.deepcopy keeps every parameter, grown or not (restore_reservoir would re-run the factory);
+    the fork's carriers are reset (RESET won the registered probe, 92af39d4), and the live pool is
+    never driven, so a posed read neither shifts the brain's ongoing state nor reaches the lake.
+    The percept count is zeroed too (reset_carriers keeps it): a fork's continuation depends on
+    the pool's structure alone, never on how many live ticks preceded the episode."""
+    # A posed carrier saves the structure only, so the fork's continuation must depend on nothing
+    # else: window 0 and form "carried" make the percept count inert (no adaptation phase, no
+    # boundary crossing), and a lesion (front_end's boundary act) would shift params unjournaled.
+    _need(
+        reservoir.window == 0 and reservoir.form == "carried" and reservoir.lesion_record is None,
+        "G9_POSED_POOL_FORM: a posed fork is a window-0 carried pool with no lesion",
+    )
+    fork = copy.deepcopy(reservoir)
+    fork.reset_carriers()
+    fork.count = 0
+    fork.posed_fork = True  # every pool a posed door holds carries this tag (G9 R-ONE-POOL)
+    _need(
+        fork.params_fingerprint() == reservoir.params_fingerprint(),
+        "the fork carries the live reservoir's parameters",
+    )
+    return fork
+
+
+#: Posed ops that fix or change a learner's line set (readout widening law R1). A consumer checks
+#: membership before emitting one. No "reopen": nothing can emit it, and a reopen on a wider pool
+#: is a widened learning learner (R2, HELD).
+LINE_SET_OPS = ("solved",)
+#: eligibility row r1 (A+B 2026-12-06 21:42Z): the bind factory's marker for the one-trace-per-event
+#: return rule, and the op that adopts it on a pre-marker port actor with no port history
+TRACE_PER_EVENT = "per_event"
+TRACE_OPS = ("trace",)
+RANK_RULE = "rank_code v1"
+
+
+#: the `trial` of a retire on an UNSOLVED owner (retire guard, C+D 2026-12-05 20:56Z): the retire is
+#: the owner's own growth step, journaled with no trial, and its row says so.
+RETIRE_UNTRIALED = "untrialed: no loss defined: owner unsolved"
+#: SHARED-ADMIT ROW (y) r1 (A+B 2026-12-07 08:35Z): the one-way door on an admit row that grew a
+#: multi-problem port's shared population; an older build refuses the row by its field set
+SHARED_ADMIT = "shared_v1"
+#: gate 10 afferent recording (A+B 2026-12-06 02:29Z): every posed held read (`PosedActor.read_held`:
+#: the retire guard's trial reads, `held_items`, the port's binding reads) clears the return context
+#: before it reads, so it is read under the EMPTY afferent state; the digest of that state is kept on
+#: the actor (`last_held_afferents`). The teaching/validation reads carry afferents across episodes.
+HELD_AFFERENTS = "reset: the return context is cleared before every held read"
+
+
+def afferent_digest(afferents):
+    """sha256 of an afferent context ({unit_id: [(arrival, weight)]}), order-stable."""
+    return hashlib.sha256(
+        json.dumps({str(k): v for k, v in afferents.items()}, sort_keys=True).encode()
+    ).hexdigest()
+
+
+def afferent_bound(units, attachments, tau):
+    """Gate 10 warm bound (A, 2026-12-06 02:44Z): the most carried return arrivals can add to each
+    unit's drive at any step. Only positive-weight rows onto the unit count.
+
+    KERNEL PREMISE (pinned by test_one_rows_arrivals_are_at_least_one_step_apart_on_real_timing):
+    an arrival adds weight * exp(-dt/tau) for dt > 0 (`grown_code._psp`, peak 1); one packet per
+    event, emitted at the event's start + t_post; an event lasts more than 1.0 (`_effect`'s `end`);
+    so a row's successive arrivals are at least 1.0 apart and they sum to at most
+    weight / (1 - exp(-1/tau)). The spacing is ONE actor's clock: on a shared population two actors'
+    events could land on one row closer together (restate with a red when shared admit is lifted).
+    Weights as they stand at the admission (rows that learn later are not bounded here). The rows
+    are the admit's `attachments`: the port is built from exactly these (`PosedActor.__init__`,
+    factory["attachments"]); a wiring hook can only drop rows, so the bound never misses one."""
+    gain = 1.0 / (1.0 - math.exp(-1.0 / tau))
+    return {
+        u.unit_id: gain
+        * sum(r["weight"] for r in attachments if r["target"] == u.unit_id and r["weight"] > 0)
+        for u in units
+    }
+
+
+def held_silence(actors, problem_id, new, attachments):
+    """Gate 10 held silence on the admission path (A+B, 2026-12-06 02:44Z). Walks only the actors
+    whose population the admitted units reach; every COMPOSITE actor counts as solved here (G10 step
+    3, A+B 06:12Z: a composite's held read takes the whole population's feed). Walks only the actors
+    whose population the admitted units reach (the owner, and every actor sharing its population).
+    Returns (refused, unsolved, bound_only): `refused` = {solved actor: unit ids that may fire on its
+    taught texts under any carried afferents} (refuse when non-empty); `unsolved` = {other unsolved
+    actor: unit ids that fire on its taught texts cold} (report only: interference may be transfer);
+    `bound_only` = the part of `refused` that is silent cold (the bound's over-refusal, counted)."""
+    owner = actors[problem_id]
+    refused, unsolved, bound_only = {}, {}, {}
+    for pid, actor in sorted(actors.items()):
+        if actor is not owner and actor.population is not owner.population:
+            continue
+        # G10 step 3 (A+B 06:12Z): a composite actor is judged like a solved one, solved or not
+        if actor.reader.solved is not None or "composite" in actor.factory:
+            loud = actor.may_fire_on_taught(
+                new, afferent_bound(new, attachments, actor.reader.learner.tau)
+            )
+            if loud:
+                refused[pid] = loud
+                cold = set(actor.fires_on_taught(new))
+                if any(uid not in cold for uid in loud):
+                    bound_only[pid] = [uid for uid in loud if uid not in cold]
+        elif actor is not owner:
+            loud = actor.fires_on_taught(new)
+            if loud:
+                unsolved[pid] = loud
+    return refused, unsolved, bound_only
+
+
+#: the sentence every retire row carries (chat leg, C+D 2026-12-05 21:00Z)
+RETIRE_RECOVERY = (
+    "the unit's learned out weights and feed column leave the carrier and are recoverable only by"
+    " deterministic journal replay (the retire value carries only unit_id)"
+)
+
+
 class PosedRefused(ValueError):
     pass
+
+
+POOL_RETIRED = (
+    "POSED_POOL_RETIRED: a posed reader reads THE reservoir through a provider; "
+    "it builds no pool of its own"
+)
+
+
+#: posed trial fork (design r1, A+B 2026-12-06): the ops a trial runs and a bracket re-executes;
+#: an op inside a bracket carries `bracket` = the open mark's event id (membership by TAG)
+TRIAL_OPS = ("teach", "read", "admit")
+#: the three bracket marks; written only by the door's trial commit and the boot's abandon
+BRACKET_MARKS = ("trial_commit_open", "trial_commit_close", "trial_commit_abandoned")
+#: the close carries the grower's `taught_commit` row body field for field (R-CLOSE-BODY)
+COMMIT_FIELDS = frozenset(
+    {"problem_id", "unit_ids", "epochs", "solved", "report", "held_gained", "held_gained_then_lost"}
+)
+
+
+def _count(v):
+    return type(v) is int and v >= 0
+
+
+def _bracket_mark_ok(value):
+    """Field shapes of the three marks (posed_source's exact-set rule; an older build refuses them)."""
+    op, keys = value["op"], set(value)
+    common = {"op", "problem_id"}
+    if op == "trial_commit_open":
+        d = value.get("trial_digest_masked")
+        return (
+            keys == common | {"n_ops", "trial_digest_masked"}
+            and _count(value["n_ops"])
+            and type(d) is str
+            and len(d) == 64
+            and all(c in "0123456789abcdef" for c in d)
+        )
+    tagged = type(value.get("bracket")) is str and value["bracket"]
+    if op == "trial_commit_abandoned":
+        return keys == common | {"bracket"} and tagged
+    c = value.get("commit")
+
+    def held(m):
+        return type(m) is dict and all(
+            type(k) is str and type(ids) is list and all(_count(i) for i in ids)
+            for k, ids in m.items()
+        )
+
+    return (
+        keys == common | {"bracket", "n_ops", "commit"}
+        and tagged
+        and _count(value["n_ops"])
+        and type(c) is dict
+        and set(c) == COMMIT_FIELDS
+        and c["problem_id"] == value["problem_id"]
+        and type(c["unit_ids"]) is list
+        and all(_count(u) for u in c["unit_ids"])
+        and _count(c["epochs"])
+        and type(c["solved"]) is bool
+        and type(c["report"]) is dict
+        and held(c["held_gained"])
+        and held(c["held_gained_then_lost"])
+    )
+
+
+def bracket_scan(events):
+    """R-BRACKET pre-scan (fork r1 sec 3.6, 9 change 4, 12 point 1), over the whole boot event list.
+
+    Membership is by TAG. Returns (skip, open_ids, closed): `skip` = bracket ids whose tagged ops
+    replay never applies (open, or abandoned); `open_ids` = {id: problem} with no close and no
+    abandon row (the boot writes their abandon row); `closed` = {id: commit body}. Refused, fail
+    closed: a nested open, an orphan or repeated close/abandon, a tagged op outside its own open
+    span, and an UNTAGGED posed event after an open bracket that has no close or abandon (the door
+    lock makes that impossible live, so seeing it means a writer broke the lock). Chat and other
+    non-posed events are never skipped, wherever they fall."""
+    current, opened, ended, closed = None, {}, set(), {}
+    for event in events:
+        if event.get("kind") != "posed_problem":
+            continue
+        value, eid = json.loads(event["source"]), event["event_id"]
+        op = value.get("op")
+        if op == "trial_commit_open":
+            _need(current is None, f"BRACKET_NESTED: {eid} opens inside open bracket {current}")
+            current, opened[eid] = eid, value["problem_id"]
+        elif op in ("trial_commit_close", "trial_commit_abandoned"):
+            b = value["bracket"]
+            _need(
+                b in opened and b not in ended and opened[b] == value["problem_id"],
+                f"BRACKET_ORPHAN: {op} {eid} names no open bracket of its problem ({b})",
+            )
+            ended.add(b)
+            if op == "trial_commit_close":
+                closed[b] = value["commit"]
+            if b == current:
+                current = None
+        elif "bracket" in value:
+            _need(
+                value["bracket"] == current,
+                f"BRACKET_TAG: {eid} is tagged {value['bracket']} outside that bracket's open span",
+            )
+        else:
+            _need(
+                current is None,
+                f"BRACKET_INCONSISTENT: untagged posed event {eid} after open bracket {current} "
+                "with no close or abandon row",
+            )
+    skip = set(opened) - set(closed)
+    return skip, {b: pid for b, pid in opened.items() if b not in ended}, closed
+
+
+def live_read_ok(value):
+    """H fold (A+B 2026-12-06): a judged read entering at the LIVE door carries read_v 2. Replay is
+    not a door: a journaled pre-H read (no read_v) replays with its carried semantics."""
+    return value["op"] != "read" or value.get("read_v") == 2
 
 
 def _need(ok, reason):
@@ -59,6 +288,80 @@ def _source_receipt():
     return result
 
 
+PROBE_VECTORS = 4  # frozen with carrier item 2; a change is a new carrier schema
+#: 0/1 vectors in the pool's own form (T_in = 1 fired mask), one line in ten set: real inputs are
+#: these, almost every line ties, and the tie order in rank_code decides the answer
+PROBE_MASKS = 2
+#: (problem_id, exception type) of the first UNBOUND_CAP carriers saved UNBOUND in this process;
+#: tests count it. Capped so an always-on daemon cannot grow it without bound (stderr has all).
+UNBOUND_SAVES = []
+UNBOUND_CAP = 64
+
+
+def _probe_host():
+    import platform
+    import sys
+
+    return [sys.platform, platform.machine(), platform.python_version()]
+
+
+def behaviour_digest(reader):
+    """Carrier binding item 2: what this reader's learner DOES, hashed. Runs on a twin built by
+    the factory and loaded from the learner's snapshot, never on the learner that serves. Fixed
+    seeded vectors (not pool output) are encoded and driven through every label neuron, one teach
+    step is applied in the arm's own form, and the drives and weights after it are read again.
+
+    Necessary, never sufficient. Of the nine receipt files it exercises interaction_learning,
+    plasticity.r_stdp, g5_part_d_cells (the learner factory) and g5_readout_cells (the outcome
+    values; on a producer arm the producer's factor). It does NOT exercise recurrent_pool, replay_gate,
+    grown_code, grown_feed, or this file's own turn loop: a change there with these four
+    unchanged reads "probe equal" (pinned by a test).
+
+    Two limits, disclosed. The host list carries no numpy or libm version, so a library upgrade
+    that moves one float gives a false G9_BEHAVIOUR_CHANGED (fails closed). The twin is built at
+    PD_H: once the learner is built wider or the reader's form changes, every save goes UNBOUND
+    and every restore raises G9_PROBE_RAISED until this probe is rebuilt (readout encoding row)."""
+    import random
+
+    from snn_data_lake.instruments import g5_part_d_cells as cells
+    from snn_data_lake.instruments.g5_readout_cells import PD_OUTCOME
+
+    twin = cells._learner(reader.labels, cells.PD_H, reader.seed)
+    twin._restore_snapshot(reader.learner._snapshot())
+    producer = copy.deepcopy(reader.producer)
+    rng = random.Random(f"g9.probe.v3.{cells.PD_H}")
+    vectors = [[rng.random() for _ in range(cells.PD_H)] for _ in range(PROBE_VECTORS)]
+    vectors += [[float(rng.random() < 0.1) for _ in range(cells.PD_H)] for _ in range(PROBE_MASKS)]
+    out = []
+
+    def read():
+        for v in vectors:
+            code = twin.encode(v)
+            out.append([float(t) for t in code])
+            out.append([float(twin._drive(n, code)) for n in twin.neurons])
+
+    read()
+    # two teach steps, never chosen by the twin's own answer: the first on a continuous vector,
+    # the second on a pool-form mask. "One per outcome (right, wrong)" is exact for the producer
+    # and bypass arms only; the label-taught arms take two fixed labels, and NOTUNE takes none.
+    # POSED-READER RULE row (A+B 09:28Z fold 3): this probe GATES restores (G9_BEHAVIOUR_CHANGED), so a
+    # reader bound with label_margin_v1 is probed in its own form, the label step (its producer is
+    # never invoked); every other reader keeps the arm's form, so no saved digest moves
+    label_form = getattr(reader, "rule", None) in (READER_TEACH_RULE, READER_TEACH_PA1)
+    for i, (outcome, vector) in enumerate(zip(PD_OUTCOME, (vectors[0], vectors[-1]), strict=True)):
+        feedback = reader.labels[i % len(reader.labels)]
+        if producer is not None and not label_form:
+            feedback = float(producer.factor(f"g9.probe.{i}", outcome))
+        elif reader.arm == "RSTDP_BYPASS":
+            feedback = float(outcome)
+        if reader.arm != "RSTDP_NOTUNE":
+            twin._g9_neuron_mask = [True] * len(twin.neurons)
+            twin.interact(vector, feedback, _record=False)
+    read()
+    out.append([[float(w) for w in n.w] for n in twin.neurons])
+    return hashlib.sha256(json.dumps(out, separators=(",", ":")).encode()).hexdigest()
+
+
 class OwnedPartDReader:
     """An actual Brain-owned Part D label reader; no second neural rule or encoder.
 
@@ -67,7 +370,7 @@ class OwnedPartDReader:
     DELTA comparators stay in pd_cell until their OWN full carriers are provided.
     """
 
-    def __init__(self, problem, labels, seed, arm):
+    def __init__(self, problem, labels, seed, arm, reservoir_of):
         from snn_data_lake.instruments import g5_part_d_cells as cells
         from snn_data_lake.instruments.g5_readout_cells import PD_POOL_MODES, BrainProducer
         from snn_data_lake.readout import taught_problems as tp
@@ -94,25 +397,109 @@ class OwnedPartDReader:
             "label order must be explicit and unique",
         )
         self.problem_id, self.labels, self.seed, self.arm = problem.id, tuple(labels), seed, arm
-        self.drive = cells._Drive(seed, mode, problem)
+        # THE reservoir, through a reset fork (F32). The posed door's own factory pool is
+        # retired (owner ruling 2026-12-05): no provider, no reader; never a private pool.
+        _need(callable(reservoir_of), POOL_RETIRED)
+        _need(mode == "carry", "a reservoir fork serves the carried Part D mode only")
+        self.drive = object.__new__(cells._Drive)  # no factory call (P4)
+        self.drive.mode, self.drive._front = mode, None
+        self.drive._pool = reservoir_fork(reservoir_of())
+        # a zero-argument provider of the brain's CURRENT pool (`_restore_reservoir` swaps the
+        # object), so each episode's fork is taken from the live reservoir, not a stale one
+        self.reservoir_of = reservoir_of
         _need(
             isinstance(self.drive._pool, (KernelLsmPool, LsmPool))
             and isinstance(self.drive._pool, KernelLsmPool),
             "noncanonical pool host",
         )
         self.learner = cells._learner(self.labels, cells.PD_H, self.seed)
+        # restores that found the reservoir's structure changed since the save (carrier design
+        # note item 3): the actor resumed on a fresh reset fork instead of being refused
+        self.structure_resumes = 0
+        #: None, or the oldest unresolved resume: {"params": [saved, now], "input": [saved, now]}.
+        #: ponytail: nothing clears it yet; the retention read that may is PR 23's, and no
+        #: "solved" state exists on a posed actor here for it to gate.
+        self.reread_owed = None
+        #: receipt files whose hash differed at the last restore (a refusal unless the boot
+        #: opted in), and what the behaviour probe said then: None, "equal" or "host changed"
+        self.code_changed, self.probe = [], None
+        #: restores this actor was KEPT across with a receipt file changed; saved in the carrier,
+        #: so a crossing survives the next flush. A campaign driver refuses on non-zero.
+        self.code_crossings = 0
+        #: None while the problem is open; the line set it was solved at, once solved (R1)
+        self.solved = None
         self.producer = None
+        #: POSED-READER RULE row: READER_TEACH_RULE when the actor's factory binds it, else None; set by
+        #: PosedActor from the bind row (never saved: the bind row is the record); picks the probe form
+        self.rule = None
         if arm in ("RSTDP_BRAIN", "RSTDP_BRAIN_SHUF", "RSTDP_BRAIN_PRODNEUTER"):
             self.producer = BrainProducer(seed, neutered=arm == "RSTDP_BRAIN_PRODNEUTER")
 
-    def state_dict(self):
+    def line_stamp(self):
+        """The line set this learner ranks over (R1): its first `n_in` pool lines, the read time
+        and the rank rule. While R2 is held a learner is exactly as wide as the pool it was bound
+        on, so every line is a born one and the stamp is a function of the learner alone (a replay
+        on a later, wider pool stamps the same set). `joined` ([unit_id, "live" | "left"] rows)
+        is empty until a widened learner exists."""
+        pool, n = self.drive._pool, self.learner.n_in
+        _need(
+            pool.n >= n and not any(i in pool._joined for i in range(n)),
+            "READOUT_LINE_MAP_MISMATCH: the learner's lines are not the pool's first born lines",
+        )
+        stamp = {"born": n, "joined": [], "t_post": float(self.learner.t_post), "rule": RANK_RULE}
+        return {**stamp, "digest": _stamp_digest(stamp)}
+
+    @property
+    def line_map(self):
+        """None while the problem is open; once solved, one (unit_id, state) per line in order:
+        (None, "live") for a born pool line, (unit_id, "live" | "left") for a joined one."""
+        s = self.solved
+        return s and ((None, "live"),) * s["born"] + tuple((u, state) for u, state in s["joined"])
+
+    def mark_left(self, unit_id):
+        """R4: mark joined line `unit_id` left (never removed). True only if it is one of this
+        learner's lines; False, and nothing changes, otherwise (today always: no line set holds
+        a joined unit while R2 is held)."""
+        for row in (self.solved or {}).get("joined", ()):
+            if row[0] == unit_id:
+                row[1] = "left"
+                stamp = {k: v for k, v in self.solved.items() if k != "digest"}
+                self.solved["digest"] = _stamp_digest(stamp)
+                return True
+        return False
+
+    def state_mark(self):
+        """A digest of every weight this reader's answer depends on, for a caller's retry key:
+        the learner's, the solved stamp, and its actor's return port's (it shapes the feed; the
+        port's running context is not a weight and is left out, so a read does not move it)."""
+        port = getattr(self, "return_port", None)
+        blob = json.dumps(
+            [self.learner._snapshot(), self.solved, None if port is None else port.weights],
+            sort_keys=True,
+        )
+        return hashlib.sha256(blob.encode()).hexdigest()
+
+    def lines(self, features):
+        """`features` (one value per pool unit) cut to this learner's line set. A pool wider than
+        the learner is read only by a SOLVED learner, over the set it was solved at; an open one
+        is refused (R2, the widened learning learner, is held)."""
+        n = self.learner.n_in
+        if len(features) != n:
+            _need(
+                self.solved is not None and len(features) > n,
+                "G9_POOL_WIDTH_CHANGED: an open learner on a pool of another width (R2 held)",
+            )
+        return list(features[:n])
+
+    def state_dict(self, bind=False):
         """Canonical learner codec + the existing replay gate's kernel carrier.
+
+        `bind=True` (the checkpoint writer only, never per event) stamps the behaviour digest.
 
         Parameters/encoder are fixed factory inputs in THIS slice. Transferred/
         grown pool tables require their own actual transport carrier extension.
         Never encode a CRC alone as though it contains the weights.
         """
-        from snn_data_lake.gates.replay_gate import capture
         from snn_data_lake.readout.interaction_learning import _encode_state
         from snn_data_lake.reservoir.recurrent_pool import _crc_arrays
 
@@ -125,30 +512,59 @@ class OwnedPartDReader:
             "optional external reader effect unbound",
         )
         return {
-            "schema": "g9.part_d.owner.v1",
+            # v1 is refused, not upcast: a read-only byte scan of the live lake on 2026-12-05
+            # (brain_lake.bin, 3456242033 bytes, mtime 2026-10-15, opened "rb" only) found 0
+            # carriers at any posed schema; the same scan found the one carrier on a scratch home.
+            # v2 (file-hash equality, no behaviour field) is refused the same way.
+            "schema": "g9.part_d.owner.v4",
             "source_receipt": _source_receipt(),
+            "behaviour": self._bound() if bind else None,
             "problem_id": self.problem_id,
             "labels": list(self.labels),
             "seed": self.seed,
             "arm": self.arm,
             "learner": self.learner._snapshot(),
             "producer": _encode_state(self.producer),
+            # The STRUCTURE the held fork was taken at, never its running state: every teach or
+            # read resets the fork's carriers and a `reset` takes a fresh fork, so the running
+            # state is reproducible from the structure alone (v1 saved it and refused every
+            # carrier after any reservoir change).
             "pool": {
                 "params_crc": pool.params_fingerprint(),
                 "input_crc": _crc_arrays({"w_in": pool.w_in}),
                 "host": [pool.frac_bits, pool.p_parts, pool.threads],
-                "count": pool.count,
-                "boundary": pool.boundary,
-                "lesion_record": _encode_state(pool.lesion_record),
-                "fired": pool._s.tolist(),
-                "kernel_hex": capture(pool._kt, {}).hex(),
-                "fingerprint": pool.fingerprint(),
+                "n": pool.n,
             },
+            "resumes": self.structure_resumes,
+            "crossings": self.code_crossings,
+            "reread_owed": copy.deepcopy(self.reread_owed),
+            "solved": copy.deepcopy(self.solved),
         }
 
-    def load_state_dict(self, saved):
-        """Stage whole real instances before installing any of them."""
-        from snn_data_lake.gates.replay_gate import restore
+    def _bound(self):
+        """The behaviour binding for a checkpoint. A fault in the probe itself must not stop
+        checkpointing: the carrier is written UNBOUND and said so, and an unbound carrier is
+        refused at restore only if a source file changed."""
+        try:
+            return {"digest": behaviour_digest(self), "host": _probe_host()}
+        except (MemoryError, OSError):  # a host fault is not a probe fault (reviewer C's rule)
+            raise
+        except Exception as exc:
+            import sys
+
+            if len(UNBOUND_SAVES) < UNBOUND_CAP:
+                UNBOUND_SAVES.append((self.problem_id, type(exc).__name__))
+            print(
+                f"posed carrier {self.problem_id} saved UNBOUND, behaviour probe raised: "
+                f"{type(exc).__name__}: {exc}",
+                file=sys.stderr,
+            )
+            return None
+
+    def load_state_dict(self, saved, accept_code_change=False):
+        """Stage whole real instances before installing any of them. A changed receipt file
+        refuses by default on every home (the restore runs inside the Brain's own boot, so no
+        driver check covers every entry); `accept_code_change` is the one named opt-in."""
         from snn_data_lake.readout import taught_problems as tp
         from snn_data_lake.readout.interaction_learning import _merge_state
         from snn_data_lake.reservoir.recurrent_pool import _crc_arrays
@@ -159,6 +575,7 @@ class OwnedPartDReader:
             == {
                 "schema",
                 "source_receipt",
+                "behaviour",
                 "problem_id",
                 "labels",
                 "seed",
@@ -166,58 +583,134 @@ class OwnedPartDReader:
                 "learner",
                 "producer",
                 "pool",
+                "resumes",
+                "crossings",
+                "reread_owed",
+                "solved",
             },
             "malformed posed carrier",
         )
         _need(
-            saved["schema"] == "g9.part_d.owner.v1"
-            and saved["source_receipt"] == _source_receipt()
+            saved["schema"] == "g9.part_d.owner.v4"
             and (saved["problem_id"], saved["labels"], saved["seed"], saved["arm"])
             == (self.problem_id, list(self.labels), self.seed, self.arm),
             "posed factory/label identity changed",
         )
-        staged = type(self)(tp.PROBLEMS[self.problem_id], self.labels, self.seed, self.arm)
+        was_files, bound = saved["source_receipt"], saved["behaviour"]
+        _need(
+            type(was_files) is dict
+            and all(type(k) is str and type(v) is str for k, v in was_files.items())
+            and (
+                bound is None
+                or type(bound) is dict
+                and set(bound) == {"digest", "host"}
+                and type(bound["digest"]) is str
+                and type(bound["host"]) is list
+            ),
+            "malformed code binding",
+        )
+        now_files = _source_receipt()
+        changed = sorted(
+            k for k in set(was_files) | set(now_files) if was_files.get(k) != now_files.get(k)
+        )
+        _need(
+            accept_code_change or not changed,
+            f"G9_CODE_CHANGED: source files changed since the save ({', '.join(changed)})",
+        )
+        # an in-process rollback carries no digest and can see no code change; a disk checkpoint
+        # always carries one, so stripping it is not a way past a changed file
+        _need(
+            bound is not None or not changed,
+            "G9_CODE_CHANGED_UNBOUND: source files changed and no behaviour digest was saved",
+        )
+        staged = type(self)(
+            tp.PROBLEMS[self.problem_id], self.labels, self.seed, self.arm, self.reservoir_of
+        )
+        staged.rule = self.rule  # the bound rule picks the probe's form (behaviour_digest)
+        staged.learner._g9_reader_band = self.learner._g9_reader_band  # band row: the probe too
         staged.learner._restore_snapshot(saved["learner"])
         _merge_state(staged.producer, saved["producer"])
+        probe = None
+        if bound is not None:
+            try:
+                digest = behaviour_digest(staged)
+            except (MemoryError, OSError):  # a host fault closes the latch, as at restore
+                raise
+            except Exception as exc:  # the probe's own fault is named apart from a real change
+                raise PosedRefused(f"G9_PROBE_RAISED: {type(exc).__name__}: {exc}") from exc
+            if bound["host"] != _probe_host():
+                # floats are bit-stable on ONE host only, so the digest cannot be compared.
+                # With the files as saved that is a named disposition, counted and printed at
+                # boot. With a file changed too, nothing says the learner still behaves as
+                # saved: refused, exactly as an unbound carrier is.
+                _need(
+                    not changed,
+                    "G9_HOST_AND_CODE_CHANGED: source files changed and the saved behaviour "
+                    "digest is from another host",
+                )
+                probe = "host changed"
+            else:
+                _need(
+                    digest == bound["digest"],
+                    "G9_BEHAVIOUR_CHANGED: the saved learner no longer answers the probe as saved",
+                )
+                probe = "equal"
         p = saved["pool"]
         _need(
             type(p) is dict
-            and set(p)
-            == {
-                "params_crc",
-                "input_crc",
-                "host",
-                "count",
-                "boundary",
-                "lesion_record",
-                "fired",
-                "kernel_hex",
-                "fingerprint",
-            },
+            and set(p) == {"params_crc", "input_crc", "host", "n"}
+            and type(saved["resumes"]) is int
+            and saved["resumes"] >= 0
+            and type(saved["crossings"]) is int
+            and saved["crossings"] >= 0,
             "malformed pool carrier",
         )
-        pool = staged.drive._pool
+        owed = saved["reread_owed"]
         _need(
-            p["params_crc"] == pool.params_fingerprint()
-            and p["input_crc"] == _crc_arrays({"w_in": pool.w_in})
-            and p["host"] == [pool.frac_bits, pool.p_parts, pool.threads],
-            "pool parameters/transport/encoder are not reconstructible by this frozen factory",
+            owed is None
+            or type(owed) is dict
+            and set(owed) == {"params", "input"}
+            and all(
+                type(v) is list and len(v) == 2 and all(type(x) is int for x in v)
+                for v in owed.values()
+            ),
+            "malformed re-read record",
         )
+        pool = staged.drive._pool  # a fresh reset fork of the CURRENT reservoir
         _need(
-            type(p["count"]) is int
-            and p["count"] >= 0
-            and (p["boundary"] is None or type(p["boundary"]) is int)
-            and type(p["fired"]) is list
-            and len(p["fired"]) == pool.n
-            and all(type(x) is bool for x in p["fired"])
-            and type(p["kernel_hex"]) is str,
-            "invalid count/fired/runtime carrier",
+            p["host"] == [pool.frac_bits, pool.p_parts, pool.threads],
+            "pool host is not reconstructible by this frozen factory",
         )
-        restore(bytes.fromhex(p["kernel_hex"]), pool._kt)
-        pool._s[:] = p["fired"]
-        pool.count, pool.boundary = p["count"], p["boundary"]
-        pool.lesion_record = _merge_state(None, p["lesion_record"])
-        _need(pool.fingerprint() == p["fingerprint"], "whole pool continuation differs")
+        solved = saved["solved"]
+        if solved is None:
+            # an open learner reads the whole pool; a widened learning learner is R2 (held)
+            _need(p["n"] == pool.n, "G9_POOL_WIDTH_CHANGED: an open learner, R2 is held")
+        else:
+            # R1: never padded or cut. The saved line set must be the leading lines of the pool
+            # as rebuilt, with the same digest, read time and rank rule.
+            _need(
+                type(solved) is dict
+                and set(solved) == {"born", "joined", "t_post", "rule", "digest"}
+                and solved["digest"]
+                == _stamp_digest({k: solved[k] for k in solved if k != "digest"})
+                and solved == staged.line_stamp(),
+                "READOUT_LINE_MAP_MISMATCH: the solved line set, its digest, t_post or rank rule "
+                "is not this pool's and learner's",
+            )
+        staged.solved = copy.deepcopy(solved)
+        was = [p["params_crc"], p["input_crc"]]
+        now = [pool.params_fingerprint(), _crc_arrays({"w_in": pool.w_in})]
+        if was != now:
+            # A wiring OR an encoder change: what this actor learned was read off the old pool,
+            # so it is owed a re-read. The record keeps the OLDEST unresolved saved digests.
+            first = was if owed is None else [owed["params"][0], owed["input"][0]]
+            owed = {"params": [first[0], now[0]], "input": [first[1], now[1]]}
+        staged.structure_resumes = saved["resumes"] + int(was != now)
+        staged.reread_owed = owed
+        self.structure_resumes, self.reread_owed = staged.structure_resumes, owed
+        self.code_changed, self.probe = changed, probe
+        self.code_crossings = saved["crossings"] + int(bool(changed))
+        self.solved = staged.solved
         self.drive, self.learner, self.producer = staged.drive, staged.learner, staged.producer
 
     def snapshot(self):
@@ -232,6 +725,7 @@ class OwnedPartDReader:
             "pool": copy.deepcopy(self.drive._pool),
             "learner": self.learner._snapshot(),
             "producer": _encode_state(self.producer),
+            "solved": copy.deepcopy(self.solved),
         }
 
     def rollback(self, saved):
@@ -246,6 +740,24 @@ class OwnedPartDReader:
         # A14 restores this SAME snapshot before and after the set. Installing
         # its pool object directly would mutate the saved pre-read reference.
         self.drive._pool = copy.deepcopy(saved["pool"])
+        self.solved = copy.deepcopy(saved["solved"])
+
+
+def _stamp_digest(stamp):
+    return hashlib.sha256(json.dumps(stamp, sort_keys=True).encode()).hexdigest()
+
+
+def pool_readers(owner):
+    """Every POSED reader of the owner's reservoir, one entry per reader (never per problem).
+    Readers that are not posed actors are not here; a caller judging the whole pool names them."""
+    return [actor.reader for actor in owner._g9_actors.values()]
+
+
+def line_owner(owner, unit_id):
+    """The problem whose growth made `unit_id` (its birth row), or None. R3: that problem's
+    learner takes no line for the unit."""
+    row = owner._g9_birth_records().get(unit_id)
+    return None if row is None else row["problem_id"]
 
 
 def posed_source(value):
@@ -255,19 +767,55 @@ def posed_source(value):
         if not v:
             raise PosedRefused(m)
 
+    if type(value) is dict and "bracket" in value and value.get("op") in TRIAL_OPS:
+        # fork r1: a tagged trial op is the untagged op plus its bracket id, nothing else
+        need(type(value["bracket"]) is str and value["bracket"], "bracket tag")
+        posed_source({k: v for k, v in value.items() if k != "bracket"})
+        return json.dumps(value, sort_keys=True, separators=(",", ":"), allow_nan=False)
+    if type(value) is dict and value.get("op") in BRACKET_MARKS:
+        need(type(value.get("problem_id")) is str and value["problem_id"], "problem identity")
+        need(_bracket_mark_ok(value), f"{value['op']} fields")
+        return json.dumps(value, sort_keys=True, separators=(",", ":"), allow_nan=False)
     need(
-        type(value) is dict and value.get("op") in {"bind", "teach", "read", "reset", "admit"},
+        type(value) is dict
+        and value.get("op")
+        in {
+            "bind",
+            "teach",
+            "read",
+            "reset",
+            "admit",
+            "retire",
+            *LINE_SET_OPS,
+            *TRACE_OPS,
+            *CONSOLIDATE_OPS,
+        },
         "unknown typed posed operation",
     )
+    if value["op"] == "solved" and "provenance" in value:
+        # POSED SLEEP INSTALL (r2, A 21:15Z): an installed reader's solve row names its provenance;
+        # the row is otherwise the plain solve row (one-way door: older builds refuse the field)
+        need(value["provenance"] == INSTALLED_PROVENANCE, "solve row provenance")
+        posed_source({k: v for k, v in value.items() if k != "provenance"})
+        return json.dumps(value, sort_keys=True, separators=(",", ":"), allow_nan=False)
     op = value["op"]
     common = {"op", "problem_id"}
     need(type(value.get("problem_id")) is str and value["problem_id"], "problem identity")
     if op == "bind":
-        need(set(value) == common | {"factory"}, "bind fields")
+        # `population` (port step 2b, A+B 2026-12-05 21:36Z): present, and True, only on a bind made
+        # by a Brain constructed with multi_problem_port=True; a flag-off bind row is unchanged
+        need(
+            set(value) == common | {"factory"}
+            or (set(value) == common | {"factory", "population"} and value["population"] is True),
+            "bind fields",
+        )
         f = value["factory"]
         need(
             type(f) is dict
-            and set(f) - {"engine_binding"}
+            and set(f)
+            - {"engine_binding", "out_band", "composite", "trace", "credit", "composite_port"}
+            - {"answer", "m_out", "out_rule", "out_w_max", "reader_teach", "m_r", "teach_cap"}
+            - {"reader_band", "teach_key"}
             == {
                 "problem_id",
                 "labels",
@@ -285,6 +833,112 @@ def posed_source(value):
             "factory fields",
         )
         need(f["population_origin"] in {"born", "constructed"}, "named real population origin")
+        rb = f.get("reader_band")  # POSED-READER BAND row r1: the ratchet marker, exact shape
+        need(
+            rb is None
+            or type(rb) is dict
+            and set(rb) == {"form", "w_max"}
+            and rb["form"] == READER_BAND_FORM
+            and type(rb["w_max"]) is float
+            and math.isfinite(rb["w_max"])
+            and rb["w_max"] > 0.0,
+            "reader_band: {form ratchet_v1, w_max finite float > 0}",
+        )
+        # G10 step 3: the shared-population marker, on a composite's port bind only, exactly
+        need(
+            ("composite_port" in f) == ("composite" in f and value.get("population") is True)
+            and f.get("composite_port", COMPOSITE_PORT) == COMPOSITE_PORT,
+            "composite_port: shared_v1 on a composite's port bind only",
+        )
+        # grown output band (DESIGN grown-output-band-DESIGN-1206.md 2.3): present only when ON;
+        # a bound-OFF factory keeps today's exact field set
+        need(f.get("out_band", True) is True, "out_band: present only as True (bound ON)")
+        need(
+            "credit" not in f or (f["credit"] == COMPOSITE_CREDIT and "composite" in f),
+            "credit: unit_error_v1 on a composite factory only (alpha row (b))",
+        )
+        # unit-to-answer path r1 (A+B 22:57Z): out on Q's posed read, opt-in, with the role margin
+        need(
+            ("answer" in f) == ("m_out" in f)
+            and (
+                "answer" not in f
+                or f["answer"] == COMPOSITE_ANSWER
+                and f.get("credit") == COMPOSITE_CREDIT
+                and type(f["m_out"]) is float
+                and math.isfinite(f["m_out"])
+                and f["m_out"] > 0.0
+            ),
+            "answer: out_v1 with a finite m_out > 0 on a composite credit factory only",
+        )
+        # path piece 2 (A+B 23:03Z): the out deposit's arm and band ride with the marker
+        need(
+            ("answer" in f) == ("out_rule" in f) == ("out_w_max" in f)
+            and (
+                "answer" not in f
+                or f["out_rule"] in OUT_RULES
+                and type(f["out_w_max"]) is float
+                and math.isfinite(f["out_w_max"])
+                and f["out_w_max"] > 0.0
+            ),
+            "out_v1: out_rule (1a, 1b, plain) and a finite out_w_max > 0 with it",
+        )
+        need(
+            "reader_teach" not in f
+            or f["reader_teach"] == READER_TEACH_RULE
+            or f["reader_teach"] == READER_TEACH_PA1
+            or (f["reader_teach"] in (READER_TEACH, READER_TEACH_MARGIN) and "composite" in f),
+            "reader_teach: label_margin_v1 or pa1_band_v1 on any factory; label_1a or "
+            "label_1a_margin on a composite factory only",
+        )
+        if f.get("reader_teach") == READER_TEACH_PA1:
+            # POSED READER PA-I r1 (A+B 21:04Z): defined on certified keys inside the band, and only
+            # where the held read is the reader's own drives (Fold 1: no out term on that read)
+            need("reader_band" in f, "PA1_NEEDS_BAND: pa1_band_v1 needs reader_band ratchet_v1")
+            need("teach_key" in f, "PA1_NEEDS_COLD_KEY: pa1_band_v1 needs teach_key cold_v1")
+            need(
+                "composite" not in f and "answer" not in f,
+                "PA1_OUT_TERM: pa1_band_v1 is refused where the held read carries an out term "
+                "(composite or answer out_v1)",
+            )
+        # POSED COLD TEACH row r1 (A+B 19:35Z): teach as certified, opt-in at bind, one value, gated
+        # readers only (sec 10.5: the reward-path arms keep warm teaching)
+        need(f.get("teach_key", TEACH_KEY_COLD) == TEACH_KEY_COLD, "teach_key: cold_v1 only")
+        need(
+            "teach_key" not in f or f.get("reader_teach") in READER_TEACH_GATED,
+            "TEACH_KEY_GATED: teach_key cold_v1 needs a gated reader_teach (label_1a family)",
+        )
+        # POSED-READER RULE row (A+B 09:07Z): label_margin_v1 carries m_r; its value is checked
+        # equal to the reader's D1 where the reader exists (PosedActor construction)
+        need(
+            ("m_r" in f)
+            == (f.get("reader_teach") in (READER_TEACH_MARGIN, READER_TEACH_RULE, READER_TEACH_PA1))
+            and (
+                "m_r" not in f
+                or type(f["m_r"]) is float
+                and math.isfinite(f["m_r"])
+                and f["m_r"] > 0.0
+            ),
+            "m_r: a finite float > 0, only with reader_teach label_1a_margin, label_margin_v1 or "
+            "pa1_band_v1",
+        )
+        # POSED-READER RULE stop (A+B 11:01Z item 1; per problem 11:14Z): every label_margin_v1 bind
+        # carries a teach cap in teach events, at most teach_cap_for(problem, seed); an unsolved
+        # reader at its cap is refused at the door
+        need(
+            ("teach_cap" in f) == (f.get("reader_teach") in (READER_TEACH_RULE, READER_TEACH_PA1))
+            and ("teach_cap" not in f or type(f["teach_cap"]) is int and f["teach_cap"] > 0),
+            "teach_cap: a positive int, exactly with reader_teach label_margin_v1 or pa1_band_v1",
+        )
+        if "teach_cap" in f:
+            cap = teach_cap_for(f["problem_id"], f["seed"])
+            need(
+                f["teach_cap"] <= cap,
+                f"teach_cap: at most TEACH_CAP_V1 x the problem's items per epoch ({cap})",
+            )
+        need(
+            f.get("trace", TRACE_PER_EVENT) == TRACE_PER_EVENT,
+            "trace: present only as per_event (eligibility row r1)",
+        )
         if "engine_binding" in f:
             config = f["engine_binding"]
             need(
@@ -348,9 +1002,23 @@ def posed_source(value):
             and f["t_post_g"] > max((u["window"] for u in f["units"]), default=0),
             "source-bound grown read time",
         )
+        comp = f.get("composite")
+        need(
+            comp is None
+            or type(comp) is dict
+            and set(comp) == {"parts", "offsets"}
+            and type(comp["parts"]) is list
+            and len(comp["parts"]) == 2
+            and all(type(q) is str and q for q in comp["parts"])
+            and len(set(comp["parts"])) == 2
+            and f["problem_id"] not in comp["parts"]
+            and comp["offsets"] == list(COMPOSITE_OFFSETS),
+            "composite: two distinct other parts at the pinned offsets (alpha route r1 scope)",
+        )
+        keyed = () if comp is None else composite_sources(comp["parts"], _IXN_INTENTS)
         need(
             type(f["source_signs"]) is dict
-            and set(f["source_signs"]) == set(_IXN_INTENTS)
+            and set(f["source_signs"]) == set(_IXN_INTENTS) | set(keyed)
             and all(type(v) is int and v in (-1, 1) for v in f["source_signs"].values()),
             "explicit readout source-sign projection contract",
         )
@@ -359,10 +1027,62 @@ def posed_source(value):
             "typed attachment and output-mask lists",
         )
     elif op in {"teach", "read"}:
+        pose = common | {"turns", "shifted_label", "neuron_mask", "return_mask", "return_neutered"}
+        # `read_v: 2` = a COLD judged read (RETURN-EPISODE-BOUNDARY, H, A+B 2026-12-06): it starts
+        # from an empty-arrival port and leaves the port as it found it. A read without it is the
+        # pre-H read and replays with the carried semantics it was journaled under.
+        # alpha route: `part_events` (the part events whose answers feed this composite event) and
+        # `delivered` (the door's fill from those answers) travel together, or not at all
+        # owed line (a) (A+B 22:36Z): the on-demand form carries `part_reads` (provenance of the door's
+        # cold part reads) instead of `part_events`; a composite teach also carries `part_solved`
+        form = [k for k in ("part_events", "part_reads") if k in value]
+        composite = "delivered" in value and len(form) == 1
+        extra = {"delivered", *form, "part_solved"} if composite else set()
+        base = set(value) - extra
         need(
-            set(value)
-            == common | {"turns", "shifted_label", "neuron_mask", "return_mask", "return_neutered"},
+            base == pose
+            or op == "read"
+            and base == pose | {"read_v"}
+            and type(value["read_v"]) is int
+            and value["read_v"] == 2
+            # POSED COLD TEACH (r1): `teach_v: 2` = a teach on the cold held-read key; a teach
+            # without it is the warm teach and replays as journaled (one-way door)
+            or op == "teach"
+            and base == pose | {"teach_v"}
+            and type(value["teach_v"]) is int
+            and value["teach_v"] == COLD_TEACH_V,
             "pose fields",
+        )
+        need(
+            not composite
+            or (
+                type(value["part_events"]) is list
+                and len(value["part_events"]) == 2
+                and all(type(e) is str and e for e in value["part_events"])
+                if form == ["part_events"]
+                else type(value["part_reads"]) is list
+                and len(value["part_reads"]) == 2
+                and all(
+                    # a 4th field = the part's held_out.v1 digest prefix (port Brains; one-way door)
+                    type(r) is list and len(r) in (3, 4) and all(type(x) is str and x for x in r)
+                    for r in value["part_reads"]
+                )
+            )
+            and (op == "teach") == ("part_solved" in value)
+            and (
+                "part_solved" not in value
+                or type(value["part_solved"]) is list
+                and len(value["part_solved"]) == 2
+                and all(type(b) is bool for b in value["part_solved"])
+            )
+            and type(value["delivered"]) is list
+            and len(value["delivered"]) == 2
+            and all(
+                type(d) is list and len(d) == 2 and type(d[0]) is str and type(d[1]) is int
+                for d in value["delivered"]
+            ),
+            "composite pose: two part events or part reads, two delivered (source, offset) packets, and "
+            "part_solved on a teach",
         )
         turns = value["turns"]
         need(
@@ -401,12 +1121,158 @@ def posed_source(value):
             "actual circuit masks",
         )
     elif op == "admit":
+        fields = common | {"units", "birth_rows", "w_feed", "attachments"}
+        if "population_admit" in value:  # shared-admit row (y): the staged transaction's record
+            trial = value.get("trial")
+            need(
+                set(value) == fields | {"population_admit", "trial"}
+                and value["population_admit"] == SHARED_ADMIT
+                and type(trial) is dict
+                and set(trial) == {"judged", "items", "lost", "held_out"}
+                and type(trial["judged"]) is list
+                and all(type(p) is str for p in trial["judged"])
+                and type(trial["items"]) is int
+                and trial["items"] >= 0
+                and type(trial["lost"]) is int
+                and trial["lost"] == 0
+                and trial["held_out"] == "unchanged",
+                "shared admission fields: population_admit shared_v1 + a zero-loss trial",
+            )
+        else:
+            need(set(value) == fields, "admission fields")
+    elif op == "retire":
+        # one-grower T6c piece B (2026-12-05): the unit is named by its ID, never by position.
+        # `trial` (retire guard, C+D 2026-12-05 20:56Z): the judged read of a solved owner
+        # (zero lost), or UNTRIALED on an unsolved owner, so a later reader tells them apart.
+        trial, leg = value.get("trial"), value.get("chat_leg")
         need(
-            set(value) == common | {"units", "birth_rows", "w_feed", "attachments"},
-            "admission fields",
+            set(value) == common | {"unit_id", "trial", "chat_leg"}
+            and type(value["unit_id"]) is int
+            and value["unit_id"] >= 0,
+            "retire names one unit by its id",
+        )
+        need(
+            trial == RETIRE_UNTRIALED
+            or (
+                type(trial) is dict
+                and set(trial) == {"judged", "items", "lost"}
+                and type(trial["judged"]) is list
+                and all(type(p) is str for p in trial["judged"])
+                and type(trial["items"]) is int
+                and trial["items"] > 0
+                and trial["lost"] == 0
+                and type(trial["lost"]) is int
+            ),
+            "retire trial is a zero-loss judged read or untrialed on an unsolved owner",
+        )
+        need(
+            type(leg) is dict
+            and set(leg) == {"published", "out_norm", "recovery"}
+            and (leg["published"] is None or type(leg["published"]) is str)
+            and leg["published"] != value["problem_id"]
+            and type(leg["out_norm"]) is float
+            and math.isfinite(leg["out_norm"])
+            and leg["out_norm"] >= 0.0
+            and leg["recovery"] == RETIRE_RECOVERY,
+            "retire names the chat leg (published problem, out-weight norm, recovery sentence)",
+        )
+    elif op == "solved" and "composite_solved" in value:
+        # alpha route piece 2 fold (A+B 2026-12-06 21:46Z): a composite's solve row records each part's
+        # solved status and held digest, and the composite probe's answers: its retention baseline
+        base = value["composite_solved"]
+        frozen = value.get("frozen", [])  # step 3: a port Brain's composite solve row also freezes
+        need(
+            set(value) - {"frozen"} == common | {"composite_solved"}
+            and type(frozen) is list
+            and all(type(u) is int and u >= 0 for u in frozen)
+            and frozen == sorted(set(frozen))
+            and type(base) is dict
+            and (
+                set(base) == {"parts", "probe"}
+                # SRC DIGEST ROW one-way door: a port Brain's row names held_out.v1 and its key
+                or set(base) == {"parts", "probe", "digest_v", "held_out_key", "held_out_records"}
+                and base["digest_v"] == HELD_OUT_V
+                and type(base["held_out_key"]) is str
+                and base["held_out_key"]
+                # B MEDIUM fold: the full records, named by digest, so a cross-key check can run
+                and type(base["held_out_records"]) is dict
+                and all(
+                    type(d) is str
+                    and type(r) is dict
+                    and set(r) == {"v", "key", "items"}
+                    and r["v"] == HELD_OUT_V
+                    and r["key"] == base["held_out_key"]
+                    and held_out_digest(r) == d
+                    for d, r in base["held_out_records"].items()
+                )
+            )
+            and type(base["parts"]) is dict
+            and all(
+                type(p) is str
+                and type(r) is dict
+                and set(r)
+                == (
+                    {"solved", "digest", "held_out"} if "digest_v" in base else {"solved", "digest"}
+                )
+                and r["solved"] is True
+                and type(r["digest"]) is str
+                and (
+                    "digest_v" not in base
+                    or type(r["held_out"]) is str
+                    and r["held_out"] in base["held_out_records"]
+                )
+                for p, r in base["parts"].items()
+            )
+            and type(base["probe"]) is list
+            and all(type(a) is str for a in base["probe"]),
+            "composite solve row: every part solved, its digest, the probe answers",
+        )
+    elif op == "solved" and "frozen" in value:
+        # port step 2b: the freeze set written on the solve row (flag-on Brains only); read, never
+        # recomputed, by every later deposit check
+        frozen = value["frozen"]
+        need(
+            set(value) == common | {"frozen"}
+            and type(frozen) is list
+            and all(type(u) is int and u >= 0 for u in frozen)
+            and frozen == sorted(set(frozen)),
+            "solve row freeze set: sorted distinct unit ids",
+        )
+    elif op == "consolidate":  # POSED SLEEP INSTALL r2: the night's install, applied by replay
+        rows, cert, guards, over = (
+            value.get("rows"),
+            value.get("certificate"),
+            value.get("guards"),
+            value.get("overwritten"),
+        )
+        need(
+            set(value)
+            == common | {"consolidate_v", "night", "rows", "certificate", "guards", "overwritten"}
+            and value["consolidate_v"] == CONSOLIDATE_V
+            and type(value["night"]) is int
+            and value["night"] >= 0
+            and type(rows) is list
+            and rows
+            and all(
+                type(r) is list and r and all(type(v) is float and math.isfinite(v) for v in r)
+                for r in rows
+            )
+            and type(cert) is dict
+            and cert.get("kind") == "SEPARABLE_IN_CONE"
+            and type(guards) is dict
+            and type(over) is dict
+            and set(over) == {"digest", "replay_position"}
+            and type(over["digest"]) is str
+            and (over["replay_position"] is None or type(over["replay_position"]) is str),
+            "consolidate fields",
+        )
+    elif op == "trace":  # eligibility row r1 (B MEDIUM): the marker row, before a first teach
+        need(
+            set(value) == common | {"trace"} and value["trace"] == TRACE_PER_EVENT,
+            "trace row: the per_event marker only",
         )
     else:
-        need(set(value) == common, "reset fields")
+        need(set(value) == common, "reset/solved fields")
     return json.dumps(value, sort_keys=True, separators=(",", ":"), allow_nan=False)
 
 
@@ -464,18 +1330,720 @@ def units_from_rows(rows, label_count):
     return tuple(units)
 
 
+#: an actor carrier on a shared population (step 2d-i P1): its segment and its episode view only
+SHARED_ACTOR_SCHEMA = "g9.posed.actor.shared.v1"
+
+# ---- G10 rung C alpha route (DESIGN g10-composition-alpha-route-DESIGN-1206.md r1, A+B confirmed
+# 1404bca4 for build): a composite actor Q reads the answers its parts gave, delivered at pinned
+# offsets inside its target units' window. Scope (r1 section 10): 2 parts, AND of one shared target
+# label, window 12. Opt-in by the factory's `composite` field; every other actor is unchanged.
+#: a composite actor's carrier schema; an older build refuses it (and its bind) by exact field set
+COMPOSITE_SCHEMA = "g9.posed.actor.composite.v1"
+#: alpha row (b) r1 (A+B 2026-12-06 22:15Z): the composite keyed rows' unit-own credit rule, and its
+#: margin = the learnability polytope's own m (pinned equal to composite_polytope_misses' default)
+COMPOSITE_CREDIT = "unit_error_v1"
+COMPOSITE_MARGIN = 0.031
+#: unit-to-answer path r1 (A+B 2026-12-06 22:57Z): the grown units' out on Q's posed read; the role
+#: margin m_out is the factory's own value (pinned by the row's intents, never a code default)
+COMPOSITE_ANSWER = "out_v1"
+
+
+def out_role(out, m_out):
+    """The label index a unit votes for: its LARGEST out, ahead of every other by at least m_out and
+    positive. None = no role (no positive out, or a tie within m_out): no credit (B1, B's tie rule)."""
+    top = max(range(len(out)), key=lambda k: out[k])  # ties -> lowest index, then refused below
+    rest = max((v for k, v in enumerate(out) if k != top), default=float("-inf"))
+    if out[top] <= 0.0 or out[top] - rest < m_out:
+        return None
+    return top
+
+
+#: the out deposit's arms (path piece 2, A+B 23:03Z): S1's two arms and the neither-arm baseline
+OUT_RULES = ("1a", "1b", "plain")
+#: feed-path step r1 (A+B 2026-12-07 03:54Z): a composite Q reader's label teaching gated by out_arm_d 1a
+READER_TEACH = "label_1a"
+#: reader margin row r1 (A+B 04:13Z): the same gate, an answer counting as right only by margin m_r
+READER_TEACH_MARGIN = "label_1a_margin"
+#: POSED-READER RULE row (DESIGN posed-reader-rule-DESIGN-1207.md r1, A+B confirmed for build
+#: 2026-12-07 09:07Z): the one answer-learning rule for EVERY posed problem: the label_1a_margin step
+#: with its floor fixed by the reader, m_r = reader_d1(learner). Any factory; one-way door.
+READER_TEACH_RULE = "label_margin_v1"
+#: POSED-READER BAND row (DESIGN g10-posed-reader-band-DESIGN-1207.md r1, A+B 11:04Z): the reader's
+#: ratchet at the canonical w_max; a one-way door on the bind factory
+READER_BAND_FORM = "ratchet_v1"
+#: POSED READER PA-I (DESIGN posed-reader-pa1-DESIGN-1207.md r1, A+B 21:04Z): a passive-aggressive
+#: step to the D1 margin on the cold pre-teach drives, capped at C, projected by the band ratchet
+READER_TEACH_PA1 = "pa1_band_v1"
+#: the label_1a-family markers (one gate, `_reader_label_1a`); the reward path never runs under them
+READER_TEACH_GATED = (READER_TEACH, READER_TEACH_MARGIN, READER_TEACH_RULE, READER_TEACH_PA1)
+#: POSED COLD TEACH row (DESIGN posed-cold-teach-DESIGN-1207.md r1, A+B 19:35Z): the bind marker
+#: (a teach deposits on its item's cold held-read features) and the teach row's version field
+TEACH_KEY_COLD = "cold_v1"
+COLD_TEACH_V = 2
+#: POSED SLEEP INSTALL (DESIGN posed-sleep-install-DESIGN-1207.md r0 + B sec 9 + A sec 10; Luan's
+#: yes to the build 2026-12-07 21:46Z): at sleep, an unsolved reader at its teach cap whose fresh
+#: certificate is exactly SEPARABLE_IN_CONE (its 14 signed perturbed reads too), margin >= T, in band, gets the
+#: certificate's separator INSTALLED, never learned; dormant (CONSOLIDATE_LIVE)
+CONSOLIDATE_OPS = ("consolidate",)
+CONSOLIDATE_V = "certificate_install_v1"
+INSTALLED_PROVENANCE = "certificate-installed, not learned"
+SOLVED_INSTALLED = "SOLVED-INSTALLED"
+SOLVED_LEARNED = "SOLVED-LEARNED"
+#: Q4 (A+B): one install per night until a timing row sizes it
+CONSOLIDATE_PER_NIGHT = 1
+#: factory entries written by rows AFTER the bind (never bind fields)
+POST_BIND_MARKS = ("composite_solved", "installed")
+#: teach_cap's registered source (A+B 2026-12-07 11:05Z item 3 owed line 1; per-problem 11:14Z): 400
+#: teach EPOCHS, the L1 cap of amendment A1 (c1040d31, stated before data). The door counts teach
+#: EVENTS (one learn_part_d_episode = one item), so a bind's cap is teach_cap_for(problem, seed)
+TEACH_CAP_V1 = 400
+#: epochs teach_cap_for compares for one item count
+TEACH_CAP_EPOCHS_CHECKED = 4
+
+
+def teach_cap_for(problem_id, seed):
+    """A label_margin_v1 bind's teach cap in teach events: TEACH_CAP_V1 epochs x the item count of
+    the problem's own first teach epoch from the registered texts, never from the caller. Raised
+    only by a dated amendment after the posed-reader band lands."""
+    from snn_data_lake.readout import taught_problems as tp
+
+    _need(
+        problem_id in tp.PROBLEMS, "teach_cap: a registered problem (its texts give the item count)"
+    )
+    _need(type(seed) is int, "teach_cap: an int factory seed")
+    # A 11:18Z: the cap assumes every epoch has one item count (teach_epochs samples the same item
+    # list each epoch); refused if the first TEACH_CAP_EPOCHS_CHECKED epochs disagree
+    sizes = {len(e) for e in tp.PROBLEMS[problem_id].teach_epochs(seed, TEACH_CAP_EPOCHS_CHECKED)}
+    _need(
+        len(sizes) == 1,
+        f"teach_cap: {problem_id}'s teach epochs differ in item count {sorted(sizes)}",
+    )
+    return TEACH_CAP_V1 * sizes.pop()
+
+
+def reader_d1(learner):
+    """D1 = lr x |phi|^2 (design sec 10.2): the drive change one +1 deposit on code i makes on code i,
+    and the largest it makes on any code (Cauchy-Schwarz; rank_code is a permutation, so |phi|^2 is a
+    constant of the reader). Read from the learner's own kernels: PSP and eligibility."""
+    n = learner.neurons[0]
+    _need(
+        all((m.lr, m.a_plus, m.tau_plus) == (n.lr, n.a_plus, n.tau_plus) for m in learner.neurons)
+        and float(n.tau_plus) == float(learner.tau)
+        and learner.stack is None
+        and learner.naca is None,
+        "reader_d1: one deposit kernel per reader, eligibility kernel = PSP kernel, no stack/naca",
+    )
+    total = 0.0
+    for k in range(learner.n_in):
+        dt = learner.t_post - k
+        if dt > 0.0:
+            total += learner._psp(dt) * (n.a_plus * math.exp(-dt / n.tau_plus))
+    return float(n.lr) * total
+
+
+def reader_weights_digest(neurons):
+    """sha256 of the reader's weights, exact bits (float.hex), row by row (sleep install F3)."""
+    blob = json.dumps([[float(v).hex() for v in n.w] for n in neurons], separators=(",", ":"))
+    return hashlib.sha256(blob.encode()).hexdigest()
+
+
+def consolidate_certificate(actor, episodes, labels):
+    """Sleep install: a FRESH branch K certificate on the actor's current state (its own posed keys,
+    digests, arm and rule; every label neuron taught), decided with its own signed sensitivity rule.
+    Returns (diagnosis, record); the record is what the consolidate row carries."""
+    from snn_data_lake.growth import capacity_certificate as cc
+
+    learner = actor.reader.learner
+    r = actor.posed_keys(episodes)
+    d = cc.diagnose_posed(
+        learner,
+        r["keys"],
+        r["turns"],
+        tuple(labels),
+        units=tuple(actor.units),
+        digests=r["digests"],
+        arm=actor.reader.arm,
+        teach_mask=[True] * len(learner.neurons),
+        reader_teach=actor.factory.get("reader_teach"),
+    )
+    log = d.log or {}
+    record = {
+        "kind": d.kind,
+        "margin": None if log.get("margin") is None else float(log["margin"]),
+        "threshold": None if log.get("threshold") is None else float(log["threshold"]),
+        "w_max": canonical_out_w_max(len(learner.neurons), learner.seed),
+        "digests": dict(r["digests"]),
+        "at_resolution": "merged" if d.kind == "CAPACITY_AT_RESOLUTION" else "not merged",
+        # A 22:10Z fold: the licence is capacity_certificate's OWN decision (PR 58 exact core: base
+        # read + the 14 signed perturbations, weakest kind, any side-crossing UNRESOLVED-SENSITIVE),
+        # so one rule decides both growth and install; recorded as that decision reported it
+        **{
+            k: copy.deepcopy(log[k])
+            for k in (
+                "why",
+                "base_kind",
+                "sensitivity_verdict",
+                "sensitivity_split",
+                "sensitivity_reads_run",
+                "exact_seconds",
+            )
+            if k in log
+        },
+    }
+    return d, record
+
+
+def out_arm_d(arm, *, li, d, target, answer, stats):
+    """S1's arm on one label-feedback d (a line-for-line copy of g10_selection_s1.Rule.d, PR 44
+    46094d50; disclosed P2 debt: Rule.d imports this once PR 23 and PR 44 meet). `stats` (arm 1b
+    only): {li: [sum, n]} of EARLIER d per label, updated in place (causal: the current d excluded)."""
+    if arm == "1a":
+        return 0.0 if (li == target and answer == target) else d
+    if arm == "1b":
+        total, n = stats.get(li, (0.0, 0))
+        mean = total / n if n else 0.0
+        stats[li] = [total + d, n + 1]
+        return d - mean
+    if arm == "plain":
+        return d
+    raise ValueError(f"unknown out arm {arm!r}; arms are {OUT_RULES}")
+
+
+@functools.lru_cache(maxsize=64)
+def canonical_out_w_max(n_labels, seed):
+    """The out band of an out_v1 actor (A+B 23:03Z Q2): the canonical stack's w_max, read by the one
+    accessor (`label_band`) from the stack `canonical_incumbent` attaches. Q's reader gets no stack."""
+    from types import SimpleNamespace
+
+    from snn_data_lake.growth.grown_code import label_band
+    from snn_data_lake.plasticity.plasticity_rule_stack import PlasticityRuleStack
+
+    return label_band(SimpleNamespace(stack=PlasticityRuleStack(n_neurons=n_labels, seed=seed)))
+
+
+#: the pinned delivery offsets (a_A, a_B) (r1 section 2, A+B Q2), relative to the event start
+COMPOSITE_OFFSETS = (2, 2)
+#: the window the offsets were gated for (alpha gate, PR 28 ae85d6a8); any other re-runs the gate
+COMPOSITE_WINDOW = 12
+
+
+#: G10 step 3 (DESIGN g10-composite-port-brain-DESIGN-1207.md, A+B 2026-12-07 06:00Z): the one-way
+#: door marker a composite bound into a port Brain's shared population carries (older builds refuse
+#: the factory by its exact field set)
+COMPOSITE_PORT = "shared_v1"
+#: SRC DIGEST ROW (A+B 2026-12-07 07:49Z): the retention digest of a port actor is a digest of its held
+#: read's OUTPUTS (answer + every label's drive, exact float bits) on its held items, under a
+#: platform/BLAS key; never of its state, which on a shared population covers every actor's rows
+HELD_OUT_V = "held_out.v1"
+#: drives across two KNOWN platform keys agree within this relative tolerance (answers always exact)
+HELD_OUT_CROSS_KEY_RTOL = 1e-9
+
+
+def platform_key():
+    """The platform/BLAS key a held_out.v1 record is taken under (machine, Python, numpy, BLAS)."""
+    import platform
+    import sys
+
+    import numpy as np
+
+    try:
+        blas = np.show_config(mode="dicts")["Build Dependencies"]["blas"]["name"]
+    except Exception:  # a numpy without the dict form: the version alone keys it
+        blas = "unknown-blas"
+    v = sys.version_info
+    # held_out reads run with BLAS pinned to one thread (B low 2), so the key names that pin
+    return f"{platform.machine()}|py{v.major}.{v.minor}|numpy{np.__version__}|{blas}|blas1"
+
+
+def held_out_digest(record):
+    """sha256 of a held_out.v1 record's version, key and items (the digest field excluded)."""
+    blob = json.dumps({k: record[k] for k in ("v", "key", "items")}, sort_keys=True)
+    return hashlib.sha256(blob.encode()).hexdigest()
+
+
+def compare_held_out(a, b, known_keys):
+    """Q1 (A+B 07:49Z, B's stricter form): same key -> exact equality of answers and drive bits;
+    two different keys both in `known_keys` -> answers exact, drives within relative 1e-9; an
+    unknown key on either side fails."""
+    if a.get("v") != HELD_OUT_V or b.get("v") != HELD_OUT_V:
+        return False
+    if a["key"] == b["key"]:
+        return a["items"] == b["items"]
+    if a["key"] not in known_keys or b["key"] not in known_keys:
+        return False
+    if len(a["items"]) != len(b["items"]):
+        return False
+    for (ans_a, da), (ans_b, db) in zip(a["items"], b["items"], strict=True):
+        if ans_a != ans_b or len(da) != len(db):
+            return False
+        for x, y in zip(da, db, strict=True):
+            fx, fy = float.fromhex(x), float.fromhex(y)
+            if abs(fx - fy) > HELD_OUT_CROSS_KEY_RTOL * max(abs(fx), abs(fy)):
+                return False
+    return True
+
+
+HELD_OUT_HELD, HELD_OUT_MOVED, HELD_OUT_UNREAD = "held", "moved", "unread"
+HELD_OUT_UNREAD_STATUS = "held_out UNREAD: platform key changed"
+
+
+def held_out_check(brain, problem_id, stored, known_keys=()):
+    """B MEDIUM fold (A+B 08:16Z): judge a stored held_out.v1 RECORD (not a bare digest) against the
+    actor now. The record is re-taken under the CURRENT key and compared by `compare_held_out`.
+    A stored record under another key that is not in `known_keys` (together with the current key)
+    reads UNREAD, never "moved": a platform change is not a retention loss."""
+    now = brain.held_output_record(problem_id)
+    if stored["key"] != now["key"] and not {stored["key"], now["key"]} <= set(known_keys):
+        # A 08:28Z: a stall on UNREAD after a machine move is visible, never a silent hang
+        # kept apart from _g9_port_counts so spent drivers' rows still replay byte-identical
+        counts = brain.__dict__.setdefault("_g9_held_out_unread_session_only", {})
+        counts[problem_id] = counts.get(problem_id, 0) + 1
+        brain._g9_held_out_status = (
+            f"{HELD_OUT_UNREAD_STATUS} ({problem_id}: stored {stored['key']}, now {now['key']})"
+        )
+        return HELD_OUT_UNREAD
+    return HELD_OUT_HELD if compare_held_out(stored, now, known_keys) else HELD_OUT_MOVED
+
+
+def retention_digest(brain, problem_id):
+    """Q3: the digest a retention check compares. A port (shared) actor: its held_out.v1 digest. Any
+    other actor: `held_digest`, byte-identical to before this row."""
+    actor = brain._g9_actors[problem_id]
+    if getattr(actor, "shared", False):
+        return brain.held_output_record(problem_id)["digest"]
+    return actor.held_digest()
+
+
+#: the keyed-source separator: never inside a plain label or a part id (namespacing, B)
+SOURCE_SEP = ":"
+
+
+def check_source_namespace(names):
+    """Keyed sources `part:label` can never collide with a plain label: no name holds the separator."""
+    _need(
+        all(type(x) is str and SOURCE_SEP not in x for x in names),
+        f"SOURCE_NAMESPACE: a plain label or part id holds the keyed separator {SOURCE_SEP!r}",
+    )
+
+
+def composite_sources(parts, labels):
+    """The keyed return sources of a composite actor, `part:label`, in part then label order."""
+    check_source_namespace(list(parts) + list(labels))
+    return tuple(f"{p}{SOURCE_SEP}{label}" for p in parts for label in labels)
+
+
+def label_free_episode(ep):
+    """Owed line (a): a part episode the door may read on demand: a non-empty list of [text, role,
+    None] turns. It only REFUSES a label; no label ever reaches a part's answer (R-NO-EXPECTED-LABEL)."""
+    return (
+        type(ep) is list
+        and bool(ep)
+        and all(type(t) is list and len(t) == 3 and t[2] is None for t in ep)
+    )
+
+
+def composite_polytope_misses(
+    x, *, m=0.031, theta=1.0, tau=8.0, window=COMPOSITE_WINDOW, role="AND", exact=False, tol=0.0
+):
+    """Learnability INTENTS section 3 (pre-data): the inequalities of the joint feasible polytope at
+    the nine shifts of COMPOSITE_OFFSETS (`exact=True`: the pinned shift only, re-run amendment 1),
+    frozen drive 0, evaluated at the learned point x = (w_GA, w_GB, w_RA, w_RB), with tolerance `tol`.
+    `role` (unit-to-answer path r1): "AND" (a GOAL vote: GG fires, GR/RG/RR silent) or "NOT_AND" (a
+    GREET vote: GG silent, GR/RG/RR fire); each single arrival silent in both. Returns the list of
+    failed inequalities ([] = inside)."""
+    return [
+        (name, a, b, t)
+        for name, a, b, t, lhs, fires in _composite_lines(x, tau, window, role, exact)
+        if (not lhs >= theta + m - tol if fires else not lhs <= theta - m + tol)
+    ]
+
+
+def composite_polytope_margin(
+    x, *, theta=1.0, tau=8.0, window=COMPOSITE_WINDOW, role="AND", exact=False
+):
+    """The achieved margin of x (re-run amendment 1): the largest m' with every inequality holding."""
+    return min(
+        lhs - theta if fires else theta - lhs
+        for _n, _a, _b, _t, lhs, fires in _composite_lines(x, tau, window, role, exact)
+    )
+
+
+def _composite_lines(x, tau, window, role, exact):
+    """Every line of the polytope as (name, a, b, t, lhs, fires), in the r2 order."""
+    if role not in ("AND", "NOT_AND"):
+        raise ValueError(f"role must be AND or NOT_AND, got {role!r}")
+    w_ga, w_gb, w_ra, w_rb = x
+
+    def psp(d):
+        return math.exp(-d / tau) if d > 0 else 0.0
+
+    combos = (("GG", w_ga, w_gb), ("GR", w_ga, w_rb), ("RG", w_ra, w_gb), ("RR", w_ra, w_rb))
+    fire = {"GG"} if role == "AND" else {"GR", "RG", "RR"}
+    out = []
+    a0, b0 = COMPOSITE_OFFSETS
+    shifts = (0,) if exact else (-1, 0, 1)
+    for a in (a0 + d for d in shifts):
+        for b in (b0 + d for d in shifts):
+            f = max(a, b) + 1
+            for name, wa, wb in combos:
+                if name in fire:
+                    out.append((name + " fires", a, b, f, wa * psp(f - a) + wb * psp(f - b), True))
+            for t in range(1, window + 1):
+                for name, wa, wb in combos:
+                    if name not in fire:
+                        lhs = wa * psp(t - a) + wb * psp(t - b)
+                        out.append((name + " silent", a, b, t, lhs, False))
+                for name, w, d in (
+                    ("G_A", w_ga, t - a),
+                    ("G_B", w_gb, t - b),
+                    ("R_A", w_ra, t - a),
+                    ("R_B", w_rb, t - b),
+                ):
+                    out.append((name + " alone silent", a, b, t, w * psp(d), False))
+    return out
+
+
+# ---- unit-source part 2: a2 OWNER-SCOPED output path (DESIGN g3-unit-output-path r1 sec 11) -------
+#: the grant row kind: reserved; every grant is refused until S2 builds the op (11.1.3)
+GRANT_KIND = "unit_scope_grant"
+
+
+def scope_of(birth_row):
+    """A unit's scope from its birth row: the tuple of reader ids its column feeds, or None for an
+    a1-era row (no scope field: the unit drives every read, as before a2)."""
+    scope = birth_row.get("scope")
+    return None if scope is None else tuple(scope)
+
+
+def replay_scopes(births, grants):
+    """11.1.1: every unit's scope rebuilt from birth rows plus grant rows in journal order. No grant
+    can exist before S2 builds the op, so any grant row is refused; nothing else can widen a scope."""
+    for g in grants:
+        refuse_grant(g, solved=False)
+    return {b["unit_id"]: scope_of(b) for b in births}
+
+
+def refuse_grant(grant, *, solved):
+    """11.1.3 / R-GRANT-RESERVED: a grant to a solved reader is refused by name; every other grant is
+    refused until S2 builds the judged, one-way grant op."""
+    if solved:
+        raise PosedRefused(f"SOLVED_SCOPE_FROZEN: {grant!r} names a solved reader")
+    raise PosedRefused(f"{GRANT_KIND} refused: the grant op is S2's and not built ({grant!r})")
+
+
+def scoped_feed(feed, scopes, actor):
+    """A2: the feed `actor` reads. Column j (unit j) is zeroed when its scope excludes the actor;
+    a None scope (a1-era unit) keeps its column."""
+    keep = [s is None or actor in s for s in scopes]
+    return [[v if k else 0.0 for v, k in zip(row, keep, strict=True)] for row in feed]
+
+
+def scoped_afferents(afferents, scopes, *, sources):
+    """A2 + PR 45 cascade: an afferent from unit u counts only inside scope(u). Unit d keeps the
+    afferent from source u only when u is unscoped, or d's scope lies inside u's."""
+    out = {}
+    for d, entries in afferents.items():
+        kept = []
+        for entry, u in zip(entries, sources.get(d, ()), strict=True):
+            su, sd = scopes.get(u), scopes.get(d)
+            if su is None or (sd is not None and set(sd) <= set(su)):
+                kept.append(entry)
+        out[d] = tuple(kept)
+    return out
+
+
+#: dormancy line (A+B 2026-12-07 12:47Z): scoped_afferents is not threaded into the read yet, so a
+#: scoped population refuses any cascade (a grown unit reading a grown unit) until it is
+SCOPED_CASCADE_REFUSED = (
+    "G9_SCOPED_CASCADE: a2 scoped units with a grown-to-grown afferent (not threaded)"
+)
+
+
+def refuse_scoped_cascade(scopes, unit_ids, attachments):
+    """Fail closed: with any scoped unit present, an attachment whose source is a grown unit id is
+    refused by name."""
+    if not scopes:
+        return
+    ids = set(unit_ids)
+    bad = [a for a in attachments if a.get("source") in ids]
+    if bad:
+        raise PosedRefused(f"{SCOPED_CASCADE_REFUSED}: {bad[:3]!r}")
+
+
+class GrownPopulation:
+    """The multi-problem port's population (design PR 30 b86631ef, build steps 1 and 2a): the grown
+    units, the pool-by-unit feed and the LEARNED half of the return port (`learned`, a
+    grown_code.ReturnLearned: rows and weights), in ONE object. The episode state of the return
+    port is the actor's own view (`actor.port`), never here. Each actor still builds its own
+    population, with the port's default wiring, so one problem is byte-identical to the build
+    before it (R-SINGLE-IDENTICAL); step 2b makes the Brain own one population that every actor
+    reads. Nothing here branches on a problem id."""
+
+    def __init__(self):
+        self.units, self.feed, self.learned = (), [], None
+        #: unit ids frozen by solve rows (port step 2b; flag-on Brains only, empty otherwise)
+        self.frozen = frozenset()
+        #: {problem_id: [ids]} per solve row (step 2d-i); `frozen` is their union
+        self.frozen_by = {}
+        #: [[new problem, [unsolved problems mid-episode at that bind]]] (step 2d-i, counted)
+        self.mid_episode_binds = []
+        #: {refused problem: [unit ids]} retires replayed while that problem's carrier was refused
+        #: (step 2d-ii, B): its kept carrier predates them, so the port read names them
+        self.retired_over = {}
+        #: grown output band (DESIGN 2.3): ONE value per population, set once before it holds units
+        self._out_band = False
+        #: a2 (unit-source part 2): {unit_id: (reader ids)} from birth rows; a unit not named here
+        #: is a1-era and drives every read. Empty = the build before a2, byte-identical carrier
+        self.scopes = {}
+
+    def unit_scopes(self):
+        """Per unit in `units` order: its scope tuple or None (a1)."""
+        return tuple(self.scopes.get(u.unit_id) for u in self.units)
+
+    @property
+    def out_band(self):
+        return self._out_band
+
+    @out_band.setter
+    def out_band(self, value):
+        _need(type(value) is bool, "out_band is a bool")
+        _need(
+            value == self._out_band or not self.units,
+            "out_band is fixed once the population holds units (immutable before any deposit)",
+        )
+        self._out_band = value
+
+    def freeze(self, problem_id, ids):
+        self.frozen_by[problem_id] = list(ids)
+        self.frozen = frozenset(u for v in self.frozen_by.values() for u in v)
+
+    def state(self):
+        """The ONE population carrier (step 2d-i P1): units, feed, the learned half, frozen_by."""
+        learned = self.learned
+        saved = {
+            "schema": "g9.posed.population.v1",
+            "units": unit_rows(self.units),
+            "feed": copy.deepcopy(self.feed),
+            "learned": None
+            if learned is None
+            else {
+                "factory": copy.deepcopy(learned.factory),
+                "rows": copy.deepcopy(learned.rows),
+                "weights": list(learned.weights),
+            },
+            "frozen_by": copy.deepcopy(self.frozen_by),
+            "mid_episode_binds": copy.deepcopy(self.mid_episode_binds),
+            "retired_over": copy.deepcopy(self.retired_over),
+        }
+        if self.out_band:  # DESIGN 2.3: bound ON = schema v2, refused by older builds (fail-closed)
+            saved.update(schema="g9.posed.population.v2", out_band=True)
+        if self.scopes:  # a2: an older build refuses the unknown field (fail-closed, 11.4)
+            saved["scopes"] = {str(k): list(v) for k, v in sorted(self.scopes.items())}
+        return saved
+
+    @classmethod
+    def from_state(cls, saved):
+        from snn_data_lake.growth.grown_code import ReturnLearned
+        from snn_data_lake.readout import _IXN_INTENTS
+
+        fields = {
+            "schema",
+            "units",
+            "feed",
+            "learned",
+            "frozen_by",
+            "mid_episode_binds",
+            "retired_over",
+        }
+        scopes = saved.get("scopes") if type(saved) is dict else None
+        if scopes is not None:
+            _need(type(scopes) is dict and scopes, "a2 scopes: a non-empty dict")
+            saved = {k: v for k, v in saved.items() if k != "scopes"}
+        _need(
+            type(saved) is dict
+            and (
+                set(saved) == fields
+                and saved["schema"] == "g9.posed.population.v1"
+                or set(saved) == fields | {"out_band"}
+                and saved["schema"] == "g9.posed.population.v2"
+                and saved["out_band"] is True
+            )
+            and type(saved["frozen_by"]) is dict
+            and type(saved["mid_episode_binds"]) is list,
+            "complete population carrier",
+        )
+        out = cls()
+        out.out_band = saved.get("out_band", False)
+        out.units = units_from_rows(saved["units"], len(_IXN_INTENTS))
+        out.feed = copy.deepcopy(saved["feed"])
+        lr = saved["learned"]
+        out.learned = (
+            None
+            if lr is None
+            else ReturnLearned(
+                copy.deepcopy(lr["factory"]), copy.deepcopy(lr["rows"]), list(lr["weights"])
+            )
+        )
+        for pid, ids in sorted(saved["frozen_by"].items()):
+            out.freeze(pid, ids)
+        out.mid_episode_binds = copy.deepcopy(saved["mid_episode_binds"])
+        out.retired_over = copy.deepcopy(saved["retired_over"])
+        out.scopes = {int(k): tuple(v) for k, v in (scopes or {}).items()}
+        return out
+
+    def restore_in_place(self, saved):
+        """Roll the population back to `saved` (a `state()`), keeping the learned half's identity
+        (every actor's view holds it)."""
+        other = type(self).from_state(saved)
+        _need(other.out_band == self.out_band, "out_band is fixed per population")
+        self.units, self.feed, self.scopes = other.units, other.feed, other.scopes
+        if self.learned is not None and other.learned is not None:
+            self.learned.factory.clear()
+            self.learned.factory.update(other.learned.factory)
+            self.learned.rows[:] = other.learned.rows
+            self.learned.weights[:] = other.learned.weights
+        else:
+            _need(self.learned is None and other.learned is None, "population learned half")
+        self.frozen_by, self.frozen = other.frozen_by, other.frozen
+        self.mid_episode_binds = other.mid_episode_binds
+        self.retired_over = other.retired_over
+
+
+def _without(population, uid):
+    """Port step 2d-ii: a NEW population without unit `uid`. Its unit row, feed column, return
+    rows (with their weights) and port-factory entries leave together; every other entry keeps its
+    bytes and order. `frozen_by` is the solve rows' record and stays as written."""
+    out = type(population).from_state(population.state())
+    ids = [u.unit_id for u in out.units]
+    _need(uid in ids, "retire names a unit the population holds, by its id")
+    k = ids.index(uid)
+    out.units = out.units[:k] + out.units[k + 1 :]
+    out.feed = [row[:k] + row[k + 1 :] for row in out.feed]
+    lr = out.learned
+    keep = [i for i, r in enumerate(lr.rows) if r["target"] != uid]
+    lr.rows[:] = [lr.rows[i] for i in keep]
+    lr.weights[:] = [lr.weights[i] for i in keep]
+    f = lr.factory
+    f["targets"] = [t for t in f["targets"] if t != uid]
+    f["birth_rows"] = [p for p in f["birth_rows"] if p[0] != uid]
+    f["attachments"] = [a for a in f["attachments"] if a["target"] != uid]
+    if "wiring_refused" in f:
+        f["wiring_refused"] = [p for p in f["wiring_refused"] if p[1] != uid]
+    return out
+
+
+def _with_units(population, own, new_ids):
+    """Shared-admit row (y): a NEW population = `population` plus the units `new_ids` taken from
+    `own` (the admitting actor built on its own segment): their unit rows, feed columns, learned
+    rows with their weights and port-factory entries, appended after every held entry in `_join`'s
+    append order (new ids above every held id). Every held entry keeps its bytes and order."""
+    out = type(population).from_state(population.state())
+    _need(
+        min(new_ids) > max((u.unit_id for u in out.units), default=-1),
+        "port append: new unit ids must exceed every held id (append order = id order)",
+    )
+    cols = {u.unit_id: k for k, u in enumerate(own.units)}
+    _need(all(i in cols for i in new_ids), "the admitting actor's own build holds the new units")
+    _need(len(out.feed) == len(own.feed), "one pool width per population")
+    out.units = tuple(out.units) + tuple(own.units[cols[i]] for i in new_ids)
+    out.feed = [a + [b[cols[i]] for i in new_ids] for a, b in zip(out.feed, own.feed, strict=True)]
+    out.scopes.update({i: own.scopes[i] for i in new_ids if i in own.scopes})  # a2
+    sl, ol, new = out.learned, own.learned, set(new_ids)
+    _need(
+        set(ol.factory["sources"]) <= set(sl.factory["sources"]),
+        "one return source vocabulary per population (a shared admit adds no source)",
+    )
+    keep = [k for k, r in enumerate(ol.rows) if r["target"] in new]
+    sl.rows.extend(copy.deepcopy(ol.rows[k]) for k in keep)
+    sl.weights.extend(ol.weights[k] for k in keep)
+    for key in ("targets", "birth_rows", "attachments"):
+        pick = {
+            "targets": lambda t: t in new,
+            "birth_rows": lambda p: p[0] in new,
+            "attachments": lambda a: a["target"] in new,
+        }[key]
+        sl.factory[key].extend(copy.deepcopy(x) for x in ol.factory[key] if pick(x))
+    return out
+
+
+def population_prefix_holds(before, population):
+    """Guard 2 over the whole population (step 2d-i P5): after an append, every held unit, feed
+    column, return row, weight (bit for bit), factory entry and freeze row is unchanged."""
+    import struct
+
+    after = population.state()
+    n, lb, la = len(before["units"]), before["learned"], after["learned"]
+    r = len(lb["rows"])
+    grown = ("targets", "birth_rows", "attachments", "sources")  # sources: S1 union, prefix kept
+    sb, sa = lb["factory"]["signs"], la["factory"]["signs"]
+    _need(
+        all(sa.get(k) == v for k, v in sb.items()),
+        "guard 2: an append moved a held unit, feed column, row, weight or freeze row",
+    )
+    _need(
+        after["units"][:n] == before["units"]
+        and all(a[:n] == b for a, b in zip(after["feed"], before["feed"], strict=True))
+        and la["rows"][:r] == lb["rows"]
+        and struct.pack(f"{r}d", *la["weights"][:r]) == struct.pack(f"{r}d", *lb["weights"])
+        and all(la["factory"][k][: len(lb["factory"][k])] == lb["factory"][k] for k in grown)
+        and all(
+            la["factory"][k] == v for k, v in lb["factory"].items() if k not in (*grown, "signs")
+        )
+        and after["frozen_by"] == before["frozen_by"],
+        "guard 2: an append moved a held unit, feed column, row, weight or freeze row",
+    )
+
+
+def _population_field(name):
+    return property(
+        lambda self: getattr(self.population, name),
+        lambda self, value: setattr(self.population, name, value),
+    )
+
+
 class PosedActor:
     """Real pool, Part D reader, actual grown segment/feed and plastic return state."""
 
-    def __init__(self, factory, birth_records):
+    #: POSED COLD TEACH r1: which pass of a `teach_v: 2` event is running ("cold", "warm"), else None.
+    #: Set only by `_cold_pass_only` / `_warm_pass_only` for the duration of one `_effect`.
+    _teach_pass = None
+
+    # the actor's units and feed live in its GrownPopulation (port build step 1); its return
+    # port is its own EPISODE view whose learned half is `population.learned` (step 2a)
+    units = _population_field("units")
+    feed = _population_field("feed")
+
+    def __init__(self, factory, birth_records, reservoir_of, population=None, *, attach=False):
+        """`population` (multi-problem port step 2d-i, flag-on Brains only): the Brain's shared
+        population. The actor is built on its own segment as before, then JOINS it: appended
+        (`attach=False`, a bind) or checked already present (`attach=True`, a restore)."""
         import numpy as np
+
+        self.population = GrownPopulation()
+        self.population.out_band = factory.get("out_band", False)
+        #: True once this actor's segment sits in a population another actor joined (step 2d-i):
+        #: its carrier then holds its segment and episode view only (P1), its rollback leaves the
+        #: population to the Brain's one snapshot (P3)
+        self.shared = False
 
         from snn_data_lake.growth.grown_code import GrownReturnPort
         from snn_data_lake.growth.grown_feed import check_feed
         from snn_data_lake.readout import _IXN_INTENTS
         from snn_data_lake.readout import taught_problems as tp
 
-        posed_source({"op": "bind", "problem_id": factory["problem_id"], "factory": factory})
+        posed_source(
+            {
+                "op": "bind",
+                "problem_id": factory["problem_id"],
+                # a carrier's factory may hold the marks its later rows wrote (a composite's solve
+                # row, a sleep install); the bind check reads the bind fields only (sleep install
+                # dev-gate finding 2026-12-07: a restore or codec copy of a marked actor refused)
+                "factory": {k: v for k, v in factory.items() if k not in POST_BIND_MARKS},
+            }
+            # step 3: the marker is written only by a port Brain's door, whose journaled bind value
+            # carries population True (checked there); this structural re-check mirrors that value
+            | ({"population": True} if "composite_port" in factory else {})
+        )
         _need(factory["problem_id"] in tp.PROBLEMS, "registered problem")
         self.factory = copy.deepcopy(factory)
         self.reader = OwnedPartDReader(
@@ -483,8 +2051,24 @@ class PosedActor:
             tuple(factory["labels"]),
             factory["seed"],
             factory["arm"],
+            reservoir_of,
         )
         _need(self.reader.labels == tuple(_IXN_INTENTS), "canonical ordered output vocabulary")
+        if factory.get("reader_teach") in (READER_TEACH_RULE, READER_TEACH_PA1):
+            self.reader.rule = factory["reader_teach"]
+        if "reader_band" in factory:  # band row r1: the one accessor's value, never another
+            band = canonical_out_w_max(len(factory["labels"]), factory["seed"])
+            _need(
+                factory["reader_band"]["w_max"] == band,
+                f"reader_band: w_max must equal the canonical accessor's ({band})",
+            )
+            self.reader.learner._g9_reader_band = band
+        _need(
+            factory.get("reader_teach") not in (READER_TEACH_RULE, READER_TEACH_PA1)
+            or factory["m_r"] == reader_d1(self.reader.learner),
+            "m_r: label_margin_v1's / pa1_band_v1's floor must equal the reader's D1 (lr x |phi|^2)",
+        )
+        check_source_namespace(self.reader.labels)
         self.units = units_from_rows(factory["units"], len(_IXN_INTENTS))
         _need(
             type(factory["out_eligible"]) is list
@@ -520,9 +2104,18 @@ class PosedActor:
                 u.unit_id: {**row, "origin": "constructed"}
                 for u, row in zip(self.units, unit_rows(self.units), strict=True)
             }
+        # a2: a birth row's scope (birth + grants rebuild it; no grant exists before S2)
+        self.population.scopes = {
+            k: scope_of(r) for k, r in sorted(born.items()) if scope_of(r) is not None
+        }
+        refuse_scoped_cascade(
+            self.population.scopes, [u.unit_id for u in self.units], factory["attachments"]
+        )
         feed = np.asarray(factory["w_feed"])
         _need(
-            feed.dtype.kind in "fiu" and feed.shape == (self.reader.drive._pool.n, len(self.units)),
+            feed.dtype.kind in "fiu"
+            and feed.shape == (self.reader.learner.n_in, len(self.units))
+            and self.reader.drive._pool.n >= self.reader.learner.n_in,
             "real pool x unit feed matrix; no shape coercion",
         )
         check_feed(feed, self.units)
@@ -550,38 +2143,283 @@ class PosedActor:
             self.port = GrownReturnPort(
                 self.units,
                 born,
-                self.reader.labels,
+                self.reader.labels + self.composite_keys(),
                 factory["source_signs"],
                 factory["attachments"],
                 rule,
             )
         else:
             _need(not factory["attachments"], "empty pre-growth segment cannot have return targets")
+        if "composite" in factory:  # alpha route r1: scope pins, before the actor exists
+            _need(
+                self.port is not None
+                and all(q in tp.PROBLEMS for q in factory["composite"]["parts"])
+                and all(u.window == COMPOSITE_WINDOW for u in self.units),
+                "composite: registered parts and target units of the gated window (12)",
+            )
+            # G10 step 3 (S): a composite joins a port population only under its marker
+            _need(
+                population is None or factory.get("composite_port") == COMPOSITE_PORT,
+                "composite: a shared-population join needs composite_port shared_v1 (step 3)",
+            )
+        self.population.learned = None if self.port is None else self.port._learned
+        if population is not None:
+            self._join(population, attach)
+        self.reader.return_port = self.port  # state_mark's digest covers the port's weights
         self.clock = 0.0
         self.last_event_id = None
         self.return_neutered = False
+        self.last_held_afferents = None  # gate 10: digest of the last held read's afferents
         self.reads = self.teaches = 0
+        # path piece 2 (A+B 23:12Z fold 2): S1 arm 1b's per-label sums, LEARNED state (carrier,
+        # held digest, snapshot); empty unless an out_v1 actor runs arm 1b
+        self.out_stats = {}
+
+    def composite_keys(self):
+        """The keyed return sources (`part:label`) of a composite actor; () for every other."""
+        comp = self.factory.get("composite")
+        return () if comp is None else composite_sources(comp["parts"], self.reader.labels)
+
+    def posed_keys(self, episodes, *, held_check=True):
+        """Gate 10 (design gate10-posed-certificate-DESIGN-1206.md r1, sections 2-4): the code the posed
+        read actually uses, for each episode (a list of [text, role, target] turns): the reader
+        learner's OWN `encode` of the probe turn's features, computed by `_turn_features` (the read's one
+        implementation) on a COPY of this actor's fork, reset per episode exactly as an event resets it,
+        with every driving unit and an empty-arrival port (ruling H: the cold read's input). Nothing on the actor, its fork or
+        its port changes. Returns {"keys", "turns", "digests"}; the digests name every input of the key
+        (r1 point 2 + the reader's encoding, A+B 02:16Z), so any change reads STALE."""
+        _need(self.reader.reread_owed is None, "GATE10_REFUSED: a structure resume is outstanding")
+        _need(
+            "composite" not in self.factory,
+            "GATE10_REFUSED: composite actor, no composite gate-10 key (alpha route r1, A+B Q4)",
+        )
+        learner = self.reader.learner
+        from snn_data_lake.readout.interaction_learning import SpikingInteractionLearner
+
+        _need(
+            type(learner) is SpikingInteractionLearner,
+            "GATE10_REFUSED: no known encoding for this reader learner class (rank.v0 names "
+            "SpikingInteractionLearner only)",
+        )
+        pool = copy.deepcopy(self.reader.drive._pool)  # the actor's fork is never driven here
+        # ruling H (A+B 02:35Z, merged from PR 48): a judged read starts from an empty-arrival port,
+        # so the key reads the cold code: no queued arrival reaches it, whatever teaching left.
+        # (neutered=True = the port's empty context: same validation, same dict as a cold read)
+        afferents = (
+            {} if self.port is None else self.port.context(self.units, self.clock, neutered=True)
+        )
+        keys, turns_out, post_reset = [], [], set()
+        for episode in episodes:
+            turns = [[t[0], t[1], None] for t in episode]
+            pool.reset_carriers()  # as `_effect` resets before every event
+            pool.count = 0
+            post_reset.add(pool.fingerprint())
+            features, _, _ = self._turn_features(pool, turns, learner.tau, afferents)
+            keys.append(tuple(int(r) for r in learner.encode(features)))
+            turns_out.append(tuple((t[0], t[1]) for t in turns))
+        _need(
+            len(post_reset) <= 1, "GATE10_REFUSED: the fork's post-reset state differs per episode"
+        )
+        # cold teach r1 Q4 (A+B 19:35Z): the HELD READ defines the key. Each key is checked against
+        # the code `read_held` encodes for the same episode; any difference fails closed by name and
+        # is never re-keyed. Nothing on the actor changes (read_held rolls back; its afferent record
+        # is put back as it was). `held_check=False`: ONLY `growth_loop.witness_column`, whose staged
+        # unit has no return rows, so no held read can be taken on it (2026-12-08 counted-run
+        # finding); its column is design-time, and the licence it serves is read with the check on.
+        had = "last_held_afferents" in self.__dict__
+        kept = self.__dict__.get("last_held_afferents")
+        prior = learner.__dict__.get("_g9_key_capture")
+        held = []
+        try:
+            for episode in episodes if held_check else ():
+                rows = []
+                learner.__dict__["_g9_key_capture"] = rows
+                self.read_held([[t[0], t[1], None] for t in episode])
+                held.append(rows[-1]["code"] if rows else None)
+        finally:
+            learner = self.reader.learner
+            if prior is None:
+                learner.__dict__.pop("_g9_key_capture", None)
+            else:
+                learner.__dict__["_g9_key_capture"] = prior
+            if had:
+                self.last_held_afferents = kept
+            else:
+                self.__dict__.pop("last_held_afferents", None)
+        pairs = zip(keys, held, strict=True) if held_check else ()
+        bad = [k for k, (x, y) in enumerate(pairs) if tuple(x) != y]
+        _need(
+            not bad,
+            f"GATE10_REFUSED: KEY_MISMATCH on episodes {bad}: posed_keys differs from the held "
+            "read's code (the held read defines the key; recorded as a finding, never re-keyed)",
+        )
+
+        def digest(value):
+            return hashlib.sha256(
+                json.dumps(value, sort_keys=True, default=repr).encode()
+            ).hexdigest()
+
+        return {
+            "keys": keys,
+            "turns": turns_out,
+            "digests": {
+                "fork": digest([sorted(post_reset), sorted(getattr(pool, "_left", ()))]),
+                "units": digest(
+                    [
+                        [
+                            u.unit_id,
+                            list(u.w_in),
+                            u.threshold,
+                            u.window,
+                            u.sign,
+                            list(u.out),
+                            u.active,
+                        ]
+                        for u in sorted(self.units, key=lambda u: u.unit_id)
+                    ]
+                ),
+                "feed": digest(self.feed),
+                "afferents": afferent_digest(afferents),
+                # A+B 02:26Z: the certificate supplies "rank.v0" for the incumbent class named
+                # exactly (refused otherwise, above); OWED: read the learners' ENCODING constant
+                # once the reader-adoption build adds it, and drop this default
+                "encoding": digest(
+                    [
+                        "rank.v0",
+                        type(learner).__qualname__,
+                        learner.n_in,
+                        learner.t_post,
+                        learner.tau,
+                    ]
+                ),
+            },
+        }
+
+    def segment_ids(self):
+        """This actor's own units (its factory segment; bookkeeping under the port)."""
+        return [r["unit_id"] for r in self.factory["units"]]
+
+    def segment_units(self):
+        ids = set(self.segment_ids())
+        return tuple(u for u in self.units if u.unit_id in ids)
+
+    def segment_feed(self):
+        ids = set(self.segment_ids())
+        cols = [k for k, u in enumerate(self.units) if u.unit_id in ids]
+        return [[row[k] for k in cols] for row in self.feed]
+
+    def _join(self, shared, attach):
+        """Step 2d-i P5: every check BEFORE any write; then append (or verify on restore)."""
+        own_units, own_feed, own = self.population.units, self.population.feed, self.port
+        _need(own is not None and shared.learned is not None, "port actors hold units")
+        _need(
+            shared.out_band == self.population.out_band,
+            "one out_band per population: a join between bound-ON and bound-OFF is refused",
+        )
+        sl, ol = shared.learned, own._learned
+        # G10 step 3 S1 (A+B 06:00Z): the population's vocabulary is the union of the plain labels
+        # and every composite's keyed sources (keyed rows exist only on composite targets); the
+        # plain prefix, each source's sign, the rule and the wiring stay single
+        ss, os_ = sl.factory["sources"], ol.factory["sources"]
+        plain = [x for x in os_ if SOURCE_SEP not in x]
+        _need(
+            ss[: len(plain)] == plain
+            and [x for x in ss if SOURCE_SEP not in x] == plain
+            and all(sl.factory["signs"].get(x, v) == v for x, v in ol.factory["signs"].items())
+            and sl.factory["rule"] == ol.factory["rule"]
+            and sl.factory.get("wiring") == ol.factory.get("wiring"),
+            "one return source vocabulary, sign set, rule and wiring per population",
+        )
+        _need(
+            not attach or set(os_) <= set(ss), "actor segment differs from the population carrier"
+        )
+        own_ids = [u.unit_id for u in own_units]
+        if attach:
+            from dataclasses import fields
+
+            def bind_fields(u):
+                return {f.name: getattr(u, f.name) for f in fields(u) if f.name != "out"}
+
+            by_id = {u.unit_id: u for u in shared.units}
+            col = {u.unit_id: k for k, u in enumerate(shared.units)}
+            held = {r["target"] for r in sl.rows}
+            # a unit's learned `out` is carrier state (out_v1 deposits move it after bind; the factory
+            # keeps the bind out): the segment check compares every other field, and the attaching
+            # actor reads the carrier's units (unit-source re-cut dev finding, 2026-12-07: every
+            # shared admit refused once a composite's out had learned)
+            _need(
+                all(
+                    u.unit_id in by_id and bind_fields(by_id[u.unit_id]) == bind_fields(u)
+                    for u in own_units
+                )
+                and set(own_ids) <= held
+                and all(r in sl.rows for r in ol.rows)
+                and all(
+                    [row[col[i]] for i in own_ids] == mine
+                    for row, mine in zip(shared.feed, own_feed, strict=True)
+                ),
+                "actor segment differs from the population carrier",
+            )
+        else:
+            _need(
+                min(own_ids) > max((u.unit_id for u in shared.units), default=-1),
+                "port append: new unit ids must exceed every held id (append order = id order)",
+            )
+            _need(len(shared.feed) == len(own_feed), "one pool width per population")
+            shared.units = tuple(shared.units) + tuple(own_units)
+            shared.feed = [a + b for a, b in zip(shared.feed, own_feed, strict=True)]
+            shared.scopes.update(self.population.scopes)  # a2: scopes ride the append
+            for key in ("targets", "birth_rows", "attachments"):
+                sl.factory[key].extend(copy.deepcopy(ol.factory[key]))
+            sl.rows.extend(ol.rows)
+            sl.weights.extend(ol.weights)
+            for x in os_:  # S1: keyed sources append after every held source (prefix kept)
+                if x not in sl.factory["signs"]:
+                    sl.factory["sources"].append(x)
+                    sl.factory["signs"][x] = ol.factory["signs"][x]
+        self.population = shared
+        self.port = own.view_on(sl)
+        self.shared = True
+
+    def grow_view(self):
+        """After an append, this actor's episode view spans the new rows (sparse: no memory)."""
+        if self.port is not None:
+            for v in (self.port.eligibility, self.port.pre, self.port.post):
+                v.n = len(self.port.rows)
 
     def snapshot(self):
+        if self.shared:  # P3: the population (units, feed, learned half) is the Brain's snapshot
+            port = self.port.episode_state()
+            units = feed = None
+        else:
+            port = None if self.port is None else self.port.state_dict()
+            units, feed = self.units, copy.deepcopy(self.feed)
         return {
+            "shared": self.shared,
             "factory": copy.deepcopy(self.factory),
             "neutered": self.return_neutered,
             "reader": self.reader.snapshot(),
-            "port": None if self.port is None else self.port.state_dict(),
-            "units": self.units,
-            "feed": copy.deepcopy(self.feed),
+            "port": port,
+            "units": units,
+            "feed": feed,
             "clock": self.clock,
             "event": self.last_event_id,
             "reads": self.reads,
             "teaches": self.teaches,
+            "out_stats": copy.deepcopy(self.out_stats),
         }
 
     def rollback(self, snap):
         self.factory, self.return_neutered = snap["factory"], snap["neutered"]
+        self.out_stats = copy.deepcopy(snap["out_stats"])
         self.reader.rollback(snap["reader"])
-        if self.port is not None:
-            self.port.load_state_dict(snap["port"])
-        self.units, self.feed = snap["units"], snap["feed"]
+        self.shared = snap["shared"]  # a failed join rolls an actor back to its own population
+        if self.shared:
+            self.port.load_episode_state(snap["port"])
+        else:
+            if self.port is not None:
+                self.port.load_state_dict(snap["port"])
+            self.units, self.feed = snap["units"], snap["feed"]
         self.clock, self.last_event_id = snap["clock"], snap["event"]
         self.reads, self.teaches = snap["reads"], snap["teaches"]
 
@@ -600,7 +2438,7 @@ class PosedActor:
             },
             "no owner/common-writer admitted-effect binding",
         )
-        return self._effect(value, event_id=event_id)
+        return self.effect(value, event_id=event_id)
 
     def validate_effect(self, value):
         # distinct-from: gates/selfcheck_cache.py -- that reads source-file inputs; this is the
@@ -608,12 +2446,82 @@ class PosedActor:
         # The owner runs it BEFORE the common writer appends (a deterministic input error must
         # not become an immortal unreplayable event); replay runs it again through `_effect`.
         posed_source(value)
+        if value["op"] == "solved":
+            # idempotent on the same line set; a different one never replaces it
+            _need(
+                self.reader.solved in (None, self.reader.line_stamp()),
+                "READOUT_LINE_MAP_MISMATCH: already solved at another line set",
+            )
+            return
+        if value["op"] == "consolidate":
+            self.consolidate_check()
+            rows = value["rows"]
+            learner = self.reader.learner
+            _need(
+                len(rows) == len(learner.neurons) and all(len(r) == learner.n_in for r in rows),
+                "consolidate rows: one row per label neuron, n_in each",
+            )
+            band = canonical_out_w_max(len(learner.neurons), learner.seed)
+            _need(
+                max(abs(v) for r in rows for v in r) <= band,
+                f"INSTALL_OUT_OF_BAND: an installed weight exceeds w_max {band} (never clipped)",
+            )
+            _need(
+                reader_weights_digest(learner.neurons) == value["overwritten"]["digest"]
+                and self.last_event_id == value["overwritten"]["replay_position"],
+                "CONSOLIDATE_STALE: the reader is not in the state the row was certified on",
+            )
+            return
+        if value["op"] == "trace":
+            _need(
+                self.port is not None
+                and self.factory.get("trace") != TRACE_PER_EVENT
+                and self.teaches == 0,
+                "trace row: a pre-marker port actor with no port history only",
+            )
+            return
         if value["op"] not in {"teach", "read"}:
             return
+        _need(
+            value["op"] == "read" or self.reader.solved is None,
+            "G9_SOLVED_FROZEN: a solved problem's learner takes no teach",
+        )
+        _need(  # POSED COLD TEACH r1: a marked actor takes only cold teaches, an unmarked one none
+            value["op"] == "read"
+            or ("teach_v" in value) == (self.factory.get("teach_key") == TEACH_KEY_COLD),
+            "TEACH_V: teach_v 2 exactly on a teach_key cold_v1 actor",
+        )
+        _need(
+            value["op"] == "read" or not self.stale_trace_learner(),
+            "G9_RETURN_TRACE_PREFIX: return rows would learn under the stale trace (pre-marker "
+            "port actor; eligibility row r1)",
+        )
+        _need(
+            self.reader.solved is not None or self.reader.drive._pool.n == self.reader.learner.n_in,
+            "G9_POOL_WIDTH_CHANGED: an open learner on a pool of another width (R2 held)",
+        )
         _need(
             len(value["neuron_mask"]) == len(self.reader.learner.neurons)
             and len(value["return_mask"]) == (0 if self.port is None else len(self.port.rows)),
             "complete actual readout and return circuit masks",
+        )
+        comp = self.factory.get("composite")
+        if comp is None:
+            _need("delivered" not in value, "delivered packets on a non-composite actor")
+        else:  # alpha route r1: one packet per part, keyed to it, at its pinned offset
+            _need(
+                "delivered" in value
+                and [d[0].rpartition(":")[0] for d in value["delivered"]] == comp["parts"]
+                and all(d[0].rpartition(":")[2] in self.reader.labels for d in value["delivered"])
+                and [d[1] for d in value["delivered"]] == comp["offsets"],
+                "COMPOSITE_PART_MISSING: one delivered answer per part, keyed, at the pinned offset",
+            )
+        # path piece 2 (A+B 23:03Z Q2): the out band is the canonical stack's w_max, nothing else
+        _need(
+            self.factory.get("answer") != COMPOSITE_ANSWER
+            or self.factory["out_w_max"]
+            == canonical_out_w_max(len(self.factory["labels"]), self.factory["seed"]),
+            "OUT_BAND_MISMATCH: out_w_max is the canonical stack's w_max",
         )
         if value["op"] == "teach":
             label = (
@@ -627,35 +2535,17 @@ class PosedActor:
                 "registered target/shuffle vocabulary",
             )
 
-    def _effect(self, value, *, event_id):
-        """One effect implementation; live caller admits first, boot caller validates full receipt."""
+    def _turn_features(self, pool, turns, tau, afferents):
+        """The posed read's features: every turn of the event in order through `pool` (already reset by
+        the caller), the grown units driving it through the feed. ONE implementation, used by the
+        effect and by the gate 10 key read (`posed_keys`), so the certified code is the read's code.
+        Returns (the last turn's features, its ranks, its unit crossings)."""
         from snn_data_lake.growth.grown_code import latencies, segment_psp
         from snn_data_lake.instruments import g5_readout_cells as cells
         from snn_data_lake.readout import inseparable_problem as ip
 
-        posed_source(value)
-        _need(event_id != self.last_event_id, "duplicate actor event")
-        if value["op"] == "reset":
-            self.reader.drive._pool.reset_carriers()
-            if self.port is not None:
-                self.port.reset_context()
-            self.last_event_id = event_id
-            return None
-        _need(
-            value["op"] in {"teach", "read"}, "bind/admit belongs to owner atomic registry staging"
-        )
-        self.return_neutered = value["return_neutered"]
-        self.validate_effect(value)
-        pool = self.reader.drive._pool
-        pool.reset_carriers()  # actual G5 episode reset, return continuation is explicitly separate.
-        tau = self.reader.learner.tau
-        afferents = (
-            {}
-            if self.port is None
-            else self.port.context(self.units, self.clock, neutered=value["return_neutered"])
-        )
         features, ranks, crossing = None, None, None
-        for text, _role, _target in value["turns"]:
+        for text, _role, _target in turns:
             ranks = ip.ranks(text)
             crossing = dict(
                 zip(
@@ -665,18 +2555,350 @@ class PosedActor:
                 )
             )
             phi = segment_psp(self.units, ranks, tau, self.factory["t_post_g"], afferents=afferents)
-            feed = [sum(w * p for w, p in zip(row, phi, strict=True)) for row in self.feed]
-            features = cells.pool_features(pool, text, feed=feed).tolist()
+            rows = self.feed
+            if self.population.scopes:  # a2: a column feeds only the readers in its unit's scope
+                rows = scoped_feed(rows, self.population.unit_scopes(), self.factory["problem_id"])
+            feed = [sum(w * p for w, p in zip(row, phi, strict=True)) for row in rows]
+            # a line joined after this actor's feed was drawn takes no drive from it: the zero
+            # row join_fed_unit gives every other feed (growable.grow_rows)
+            feed += [0.0] * (pool.n - len(feed))
+            features = self.reader.lines(cells.pool_features(pool, text, feed=feed).tolist())
+        return features, ranks, crossing
+
+    def _unit_credit(self, value, ranks, tau, afferents):
+        """Alpha row (b) r1: on a composite actor carrying the credit marker, a teach's keyed rows learn
+        from each target unit's OWN error: should = its out-weight toward the taught label > 0 (never
+        wiring, never the read); peak drive and its EARLIEST step over the window, from the same
+        `_drive`, ranks and afferents as the crossing. None = the read-RPE rule (everything else)."""
+        from snn_data_lake.growth.grown_code import _drive, label_band
+
+        if self.factory.get("credit") != COMPOSITE_CREDIT or value["op"] != "teach":
+            return None
+        if self._teach_pass == "warm":  # cold teach r1: the keyed rows learned in the cold pass
+            return None
+        y = self.factory["labels"].index(value["turns"][-1][2])
+        units = {}
+        for (
+            u
+        ) in self.segment_units():  # step 3: the actor's own units (keyed rows target only them)
+            drives = [_drive(u, ranks, tau, t, afferents=afferents) for t in range(1, u.window + 1)]
+            peak = max(drives)
+            if self.factory.get("answer") == COMPOSITE_ANSWER:  # path r1: should = role is y
+                role = out_role(u.out, self.factory["m_out"])
+                should = None if role is None else role == y
+            else:
+                should = u.out[y] > 0.0
+            units[u.unit_id] = (should, peak, drives.index(peak) + 1, u.threshold)
+        keyed = set(self.composite_keys())
+        return {
+            "rows": tuple(k for k, r in enumerate(self.port.rows) if r["source"] in keyed),
+            "units": units,
+            "m": COMPOSITE_MARGIN,
+            "band": label_band(self.reader.learner),
+        }
+
+    def _reader_label_1a(self, value, event_id, features, answer, label):
+        """Feed-path step r1 (A+B 03:54Z, O3): this composite Q reader's own label teaching, gated by
+        the ONE helper `out_arm_d` (arm 1a): a right pre-teach answer deposits nothing; a wrong one
+        runs the learner's existing label step (+1 on the taught neuron, -1 on the wrong answer). No
+        reward path, no other reader touched. Reader margin row r1 (`label_1a_margin`): a right answer
+        counts as right only if the target's drive leads every other label's by m_r (out term
+        excluded); a thin right answer then gets the same label step (+1 on the target only)."""
+        if self._teach_pass == "warm":  # cold teach r1: the reader learned in the cold pass
+            return
+        if self.factory.get("reader_teach") == READER_TEACH_PA1:
+            self._pa1_step(value, event_id, features, label)
+            return
         learner = self.reader.learner
-        answer = learner.respond(features)
-        reward = 0.0
+        tgt, pred = learner.responses.index(label), learner.responses.index(answer)
+        counted = pred
+        if pred == tgt and self.factory.get("reader_teach") in (
+            READER_TEACH_MARGIN,
+            READER_TEACH_RULE,
+        ):
+            code = learner.encode(features)
+            drives = [learner._drive(n, code) for n in learner.neurons]
+            lead = drives[tgt] - max(v for k, v in enumerate(drives) if k != tgt)
+            counted = tgt if lead >= self.factory["m_r"] else -1  # -1: never the target
+        if out_arm_d("1a", li=tgt, d=1.0, target=tgt, answer=counted, stats={}) == 0.0:
+            return
+        old_mask = learner._g9_neuron_mask
+        learner._g9_neuron_mask = list(value["neuron_mask"])
+        try:
+            learner.interact(features, label, _key=value["turns"][-1][0], _event_id=event_id)
+        finally:
+            learner._g9_neuron_mask = old_mask
+
+    def _pa1_step(self, value, event_id, features, label):
+        """POSED READER PA-I r1 (A+B 21:04Z): on this event's (cold) features, loss = max(0, D1 - (z_y -
+        z_r)) with r the strongest competitor (lowest index on ties), out term excluded; tau =
+        min(C, loss / (2 |phi|^2)), C = w_max / |phi|; +tau phi on y and -tau phi on r through the one
+        deposit body (d = +-tau / lr, e = phi), projected by the band ratchet. |phi|^2 = D1 / lr."""
+        learner = self.reader.learner
+        code = learner.encode(features)
+        z = [learner._drive(n, code) for n in learner.neurons]
+        y = learner.responses.index(label)
+        r = None
+        for k, v in enumerate(z):
+            if k != y and (r is None or v > z[r]):
+                r = k
+        d1 = self.factory["m_r"]
+        loss = max(0.0, d1 - (z[y] - z[r]))
+        if loss == 0.0:
+            return
+        lr = learner.neurons[0].lr
+        phi2 = d1 / lr
+        tau = min(learner._g9_reader_band / math.sqrt(phi2), loss / (2.0 * phi2))
+        learner._require_effect_boundary()
+        learner._remember(features, label, value["turns"][-1][0], event_id)  # as v1's interact
+        old_mask = learner._g9_neuron_mask
+        learner._g9_neuron_mask = list(value["neuron_mask"])
+        try:
+            learner._deposit(y, code, tau / lr)
+            learner._deposit(r, code, -tau / lr)
+        finally:
+            learner._g9_neuron_mask = old_mask
+
+    def _out_deposit(self, answer, label, ranks, tau, afferents):
+        """Path piece 2 (A+B 23:03Z Q1 (i)): an OUT-ONLY target deposit on the taught label with
+        label-feedback d (+1 on it; -1 on the answer when wrong), each through S1's arm, by the one
+        deposit body (`grown_out_deposit`) on this event's ranks and afferents, Q's reader neuron's
+        own rule constants, the canonical band. The reader neurons are not touched."""
+        if self._teach_pass == "warm":  # cold teach r1: the out term learned in the cold pass
+            return
+        f, labels = self.factory, self.factory["labels"]
+        tgt, pred = labels.index(label), labels.index(answer)
+        stats = {labels.index(k): list(v) for k, v in self.out_stats.items()}
+        # S6 (step 3): the deposit writes only this actor's own units (the segment under the port)
+        mine = set(self.segment_ids())
+        units = list(self.segment_units())
+        for li, d in [(tgt, 1.0)] + ([(pred, -1.0)] if pred != tgt else []):
+            d = out_arm_d(f["out_rule"], li=li, d=d, target=tgt, answer=pred, stats=stats)
+            units = grown_out_deposit(
+                units,
+                li,
+                ranks,
+                tau,
+                f["t_post_g"],
+                afferents,
+                f["out_eligible"],
+                self.reader.learner.neurons[li],
+                d,
+                f["out_w_max"],
+            )
+        # learned out lives in the actor's carrier (`out_table`), never in the bind-time factory: a
+        # constructed actor's port provenance is derived from the factory's units at bind
+        new = {u.unit_id: u for u in units}
+        self.units = tuple(new.get(u.unit_id, u) if u.unit_id in mine else u for u in self.units)
+        self.out_stats = {labels[li]: [float(v[0]), v[1]] for li, v in sorted(stats.items())}
+
+    def effect(self, value, *, event_id):
+        """The router (cold teach r1 sec 10.2): a `teach_v: 2` teach runs its cold and warm passes;
+        every other event goes to `_effect` unchanged. The owner path and replay call this."""
+        if type(value) is dict and value.get("op") == "teach" and "teach_v" in value:
+            return self._cold_teach(value, event_id=event_id)
+        if type(value) is dict and value.get("op") == "consolidate":
+            return self._consolidate(value, event_id=event_id)
+        return self._effect(value, event_id=event_id)
+
+    def consolidate_check(self):
+        """Sleep install sec 2 conditions 1-2, by name: unsolved, plain, not installed, at its cap."""
+        f = self.factory
+        _need(
+            "composite" not in f and "answer" not in f, "CONSOLIDATE_COMPOSITE: plain actors only"
+        )
+        _need(self.reader.solved is None, "CONSOLIDATE_SOLVED: the reader is solved")
+        _need("installed" not in f, "CONSOLIDATE_INSTALLED: this reader was installed already")
+        _need(
+            "teach_cap" in f and self.teaches >= f["teach_cap"],
+            "CONSOLIDATE_BELOW_CAP: the learned path first (the reader must reach its teach_cap)",
+        )
+
+    def _consolidate(self, value, *, event_id):
+        """Sleep install sec 3-4: the recorded rows are written into the reader, nothing else; the
+        provenance rides on the factory (carried by state_dict). Replay applies, never re-solves."""
+        posed_source(value)
+        _need(event_id != self.last_event_id, "duplicate actor event")
+        self.validate_effect(value)
+        for n, row in zip(self.reader.learner.neurons, value["rows"], strict=True):
+            n.w = [float(v) for v in row]
+        self.factory = {
+            **self.factory,
+            "installed": {
+                "night": value["night"],
+                "provenance": INSTALLED_PROVENANCE,
+                "consolidate_v": value["consolidate_v"],
+            },
+        }
+        self.last_event_id = event_id
+        return None
+
+    def _cold_teach(self, value, *, event_id):
+        """Fix (a) (B, 19:50Z): the WARM pass first, so the answer this event returns and the Brain
+        records (alpha route: a later composite may name it) is the pre-teach warm read, as a warm
+        teach's packet is; then the COLD pass. The cold read does not depend on the actor clock: its
+        afferents are the delivered packets at their relative offsets (pending is cleared), and the
+        pool is reset per event; the clock only stamps the port's interval."""
+        before = (self.last_event_id, None if self.port is None else self.port.last_event_id)
+        answer = self._warm_pass_only(value, event_id=event_id)
+        self._cold_pass_only(value, event_id=event_id, before=before)
+        self.teaches -= 1  # one teach event, counted once
+        return answer
+
+    def _cold_pass_only(self, value, *, event_id, before=None):
+        """Pass 2: the event on the cold held read's context (the read_v 2 block's three clears),
+        so every learned term entering the held read learns on its cold features. The episode half
+        of the port and the actor clock are restored after; the learned half is kept. `before` = the
+        actor's and port's last event ids before this event (the warm pass already took its id)."""
+        episode = None if self.port is None else self.port.episode_state()
+        clock, last = self.clock, self.last_event_id
+        self._teach_pass = "cold"
+        try:
+            if before is not None:
+                self.last_event_id = before[0]
+            if self.port is not None:
+                if before is not None:
+                    self.port.last_event_id = before[1]
+                self.port.pending.clear()
+                self.port.pre.clear()
+                self.port.post.clear()
+            self._effect(value, event_id=event_id)
+        finally:
+            del self._teach_pass
+            if episode is not None:
+                self.port.load_episode_state(episode)
+            self.clock, self.last_event_id = clock, last
+
+    def _warm_pass_only(self, value, *, event_id):
+        """Pass 1: today's warm event with the reader step, the out deposit and the keyed credit off,
+        so it only advances the episode (arrivals, traces, clock) and gives the pre-teach answer."""
+        self._teach_pass = "warm"
+        try:
+            return self._effect(value, event_id=event_id)
+        finally:
+            del self._teach_pass
+
+    def stale_trace_learner(self):
+        """A port actor without the per_event marker whose return rows learn (eligibility row r1)."""
+        return (
+            self.port is not None
+            and self.factory.get("trace") != TRACE_PER_EVENT
+            and self.reader.arm != "RSTDP_NOTUNE"
+        )
+
+    def _effect(self, value, *, event_id):
+        """One effect implementation; live caller admits first, boot caller validates full receipt."""
+        posed_source(value)
+        _need(event_id != self.last_event_id, "duplicate actor event")
+        if value["op"] == "trace":  # eligibility row r1: adopt the marker (factory is carried)
+            self.validate_effect(value)
+            self.factory = {**self.factory, "trace": TRACE_PER_EVENT}
+            self.last_event_id = event_id
+            return None
+        if value["op"] == "reset":  # the episode boundary
+            # a fresh fork per posed episode, never the live pool (F32)
+            self.reader.drive._pool = reservoir_fork(self.reader.reservoir_of())
+            if self.port is not None:
+                self.port.reset_context()
+            self.last_event_id = event_id
+            return None
+        if value["op"] == "solved":
+            self.validate_effect(value)
+            if "composite_solved" in value:  # piece 2 fold: the recorded baseline, never recomputed
+                _need("composite" in self.factory, "composite solve row on a non-composite actor")
+                self.factory = {**self.factory, "composite_solved": value["composite_solved"]}
+            self.reader.solved = self.reader.line_stamp()
+            if "frozen" in value:  # port step 2b: the recorded set, never recomputed
+                self.population.freeze(self.factory["problem_id"], value["frozen"])
+            self.last_event_id = event_id
+            return None
+        _need(
+            value["op"] in {"teach", "read"}, "bind/admit belongs to owner atomic registry staging"
+        )
+        self.return_neutered = value["return_neutered"]
+        self.validate_effect(value)
+        cold = None
+        if value["op"] == "read" and value.get("read_v") == 2 and self.port is not None:
+            # H: taught episodes carry return arrivals by design; a judged read is cold. It runs on
+            # the port with pending, pre and post empty, and the port (weights, eligibility, clock,
+            # last event) and the actor clock are restored after, so it neither sees nor leaves carry.
+            cold = (copy.deepcopy(self.port.state_dict()), self.clock)
+            self.port.pending.clear()
+            # merge with port step 2d-i: pre/post are SparseRows; clear() = every row None, same length
+            self.port.pre.clear()
+            self.port.post.clear()
+        try:
+            return self._pose(value, event_id=event_id)
+        finally:
+            if cold is not None:
+                self.port.load_state_dict(cold[0])
+                self.clock = cold[1]
+
+    def _pose(self, value, *, event_id):
+        """The teach/read body of `_effect` (split out so a cold read can restore around it)."""
+        pool = self.reader.drive._pool
+        pool.reset_carriers()  # actual G5 episode reset, return continuation is explicitly separate.
+        # reset_carriers keeps the percept count; zeroed so the fork's whole state after an event
+        # is a function of structure + this event (a restored carrier continues like its twin).
+        # Sound because of the door's turn check (posed_source): every event is a prefix from
+        # its episode's FIRST turn, so no event continues another event's carriers.
+        pool.count = 0
+        tau = self.reader.learner.tau
+        delivered = value.get("delivered", ())  # alpha route: the door's recorded fill
+        afferents = (
+            {}
+            if self.port is None
+            else self.port.context(
+                self.units, self.clock, neutered=value["return_neutered"], delivered=delivered
+            )
+        )
+        _need(
+            "teach_v" not in value or self._teach_pass is not None,
+            "TEACH_V: a cold teach runs only through PosedActor.effect (its two passes)",
+        )
+        features, ranks, crossing = self._turn_features(pool, value["turns"], tau, afferents)
+        learner = self.reader.learner
+        capture = learner.__dict__.get("_g9_key_capture")
+        if capture is not None:  # cold teach r1 key seam: read by reds, posed_keys and the re-test
+            capture.append(
+                {
+                    "pass": self._teach_pass,
+                    "code": tuple(int(r) for r in learner.encode(features)),
+                    "ranks": tuple(ranks),
+                    "afferents": copy.deepcopy(afferents),
+                }
+            )
+        if self.factory.get("answer") == COMPOSITE_ANSWER:  # path r1: out on Q's posed read
+            learner.__dict__["_g9_posed_out"] = (
+                self.segment_units(),  # step 3 S6: Q's own units only (the segment under the port)
+                ranks,
+                self.factory["t_post_g"],
+                afferents,
+            )
+        try:
+            return self._effect_read_teach(
+                value, event_id, features, ranks, crossing, tau, afferents, delivered
+            )
+        finally:
+            learner.__dict__.pop("_g9_posed_out", None)
+
+    def _effect_read_teach(
+        self, value, event_id, features, ranks, crossing, tau, afferents, delivered
+    ):
+        from snn_data_lake.instruments import g5_readout_cells as cells
+
+        learner = self.reader.learner
+        answer = learner.respond(features)  # out_v1: the pre-teach posed read, out term included
+        reward, credit = 0.0, False
         if value["op"] == "teach":
             label = (
                 value["shifted_label"]
                 if self.reader.arm == "RSTDP_BRAIN_SHUF"
                 else value["turns"][-1][2]
             )
-            if self.reader.arm != "RSTDP_NOTUNE":
+            if self.factory.get("reader_teach") in READER_TEACH_GATED:  # READER_TEACH_RULE incl.
+                self._reader_label_1a(value, event_id, features, answer, label)
+            elif self.reader.arm != "RSTDP_NOTUNE":
                 if self.reader.producer is not None:
                     reward = float(
                         self.reader.producer.factor(
@@ -699,6 +2921,12 @@ class PosedActor:
                     )
                 finally:
                     learner._g9_neuron_mask = old_mask
+            if (
+                self.factory.get("reader_teach") in READER_TEACH_GATED
+                or self.reader.arm != "RSTDP_NOTUNE"
+            ) and self.factory.get("answer") == COMPOSITE_ANSWER:
+                credit = self._unit_credit(value, ranks, tau, afferents)  # roles before the deposit
+                self._out_deposit(answer, label, ranks, tau, afferents)
             self.teaches += 1
         else:
             self.reads += 1
@@ -731,50 +2959,208 @@ class PosedActor:
                 end=end,
                 reward=reward,
                 learn=value["op"] == "teach" and self.reader.arm != "RSTDP_NOTUNE",
-                eligible=tuple(value["return_mask"]),
+                eligible=tuple(
+                    m and r["target"] not in self.population.frozen
+                    for m, r in zip(value["return_mask"], self.port.rows, strict=True)
+                )
+                if self.population.frozen
+                else tuple(value["return_mask"]),
                 neutered=value["return_neutered"],
+                delivered=delivered,
+                per_event=self.factory.get("trace") == TRACE_PER_EVENT,
+                unit_credit=credit
+                if credit is not False
+                else self._unit_credit(value, ranks, tau, afferents),
             )
         self.clock, self.last_event_id = end, event_id
         return answer
 
-    def state_dict(self):
+    def freeze_set(self):
+        """Port step 2b (A+B 21:22Z; folds 21:52Z): the unit ids that fire on any taught text of
+        this problem under the conditions a held read uses, by the same latency function the reads
+        use. Pure: no state moves. Written on the solve row; never recomputed.
+        - Return context: a held read (`read_held`) calls `port.reset_context()` first, and `_effect`
+          reads the afferents ONCE per event, before its turn loop, so every held read runs with
+          empty arrivals; `afferents={}` is that condition (pinned by a red that compares this set
+          with the crossings recorded inside real held reads).
+        - Texts: every epoch of `teach_epochs` is the same teach items in another order (only the
+          order, and for U_S the label, changes), so the first epoch holds every distinct taught
+          text (pinned by a red over 8 epochs of every registered problem).
+        G10 step 3 S4 (A+B 06:00Z): a composite's own units fire only on delivered part answers,
+        never under empty arrivals, so its solve row adds its whole segment."""
+        fired = self.fires_on_taught(self.units)
+        if "composite" in self.factory:
+            return sorted(set(fired) | set(self.segment_ids()))
+        return fired
+
+    def fires_on_taught(self, units):
+        """The ids among `units` that cross on any taught text of this problem under held-read
+        conditions (freeze_set's function; also step 2d-i's admission assertion: a second bind's
+        units must be silent on every solved problem's taught texts)."""
+        from snn_data_lake.growth.grown_code import latencies
+        from snn_data_lake.readout import inseparable_problem as ip
+        from snn_data_lake.readout import taught_problems as tp
+
+        if not units:
+            return []
+        (epoch,) = tp.PROBLEMS[self.factory["problem_id"]].teach_epochs(self.factory["seed"], 1)
+        tau, fired = self.reader.learner.tau, set()
+        for episode in epoch:
+            for turn in episode:
+                crossing = latencies(units, ip.ranks(turn.text), tau, afferents={})
+                fired |= {u.unit_id for u, t in zip(units, crossing, strict=True) if t is not None}
+        return sorted(fired)
+
+    def may_fire_on_taught(self, units, bound):
+        """Gate 10 warm check (A, 2026-12-06 02:44Z, form (a)): the ids among `units` whose frozen-code
+        drive plus `bound[unit_id]` (the most any carried afferents can add, `afferent_bound`) reaches
+        threshold at some step of the window on some taught text of this problem. A superset of
+        `fires_on_taught` (the bound is >= 0), so it covers cold (judged) and carried reads alike.
+        Ranks are computed once per distinct text."""
+        from snn_data_lake.growth.grown_code import _drive
+        from snn_data_lake.readout import inseparable_problem as ip
+        from snn_data_lake.readout import taught_problems as tp
+
+        (epoch,) = tp.PROBLEMS[self.factory["problem_id"]].teach_epochs(self.factory["seed"], 1)
+        texts = dict.fromkeys(turn.text for episode in epoch for turn in episode)
+        tau, fired = self.reader.learner.tau, set()
+        for text in texts:
+            ranks = ip.ranks(text)
+            for u in units:
+                if u.active and u.unit_id not in fired:
+                    if any(
+                        _drive(u, ranks, tau, t) + bound[u.unit_id] >= u.threshold
+                        for t in range(1, u.window + 1)
+                    ):
+                        fired.add(u.unit_id)
+        return sorted(fired)
+
+    def held_digest(self):
+        """Posed solve snapshot (A+B 2026-12-06 02:53Z): a digest of everything a held read's answer
+        depends on: the reader's state mark (learner weights, solved stamp, return-port weights),
+        the units, the feed, and the post-reset fingerprint of a fork of THE reservoir (what
+        `read_held` reads through). The held read's return context is not in it: it is always the
+        reset (empty) context. `read_held` rolls everything back, so a held read leaves it unchanged."""
+        pool = reservoir_fork(self.reader.reservoir_of())
+        pool.reset_carriers()
+        pool.count = 0
+        parts = [self.reader.state_mark(), unit_rows(self.units), self.feed, pool.fingerprint()]
+        if self.factory.get("answer") == COMPOSITE_ANSWER:  # path piece 2: learned 1b sums
+            parts.append(self.out_stats)
+        blob = json.dumps(parts, sort_keys=True)
+        return hashlib.sha256(blob.encode()).hexdigest()
+
+    def held_output(self, episodes, parts_list=None):
+        """held_out.v1 items: per episode, the held read's answer and every label's drive on that read
+        (exact float bits), through `read_held` (learning off, rolled back). The drives are copied
+        out of the read by the learner's `_g9_capture` seam, which changes no answer or state."""
+        from threadpoolctl import threadpool_limits
+
+        learner = self.reader.learner
+        items = []
+        with threadpool_limits(limits=1):  # B low 2: the key's "blas1"
+            for k, turns in enumerate(episodes):
+                capture = []
+                learner.__dict__["_g9_capture"] = capture
+                try:
+                    answer = self.read_held(
+                        turns, parts=None if parts_list is None else parts_list[k]
+                    )
+                finally:
+                    learner.__dict__.pop("_g9_capture", None)
+                _need(capture, "held_out.v1: the held read produced no drives")
+                items.append([answer, [float(x).hex() for x in capture[-1]]])
+        return items
+
+    def read_held(self, turns, *, pool=None, left_units=(), return_neutered=False, parts=None):
+        """R4's read: this actor's answer to one label-free episode with learning OFF, on a
+        reset fork of `pool` (a staged copy, e.g. one with a leave applied) or of THE reservoir.
+        No event, no journal row; every carrier it touched is rolled back. `left_units` names
+        the units the copy has left: the read is taken as if each were already marked left
+        (the leave wrapper judges BEFORE it commits mark_left), and the marks roll back too.
+        `parts` (alpha route r1 section 4, a composite actor only): the parts' own cold held
+        answers, in part order, delivered at the pinned offsets; required on a composite actor."""
+        snap = self.snapshot()
+        afferents = None
+        try:
+            for unit_id in left_units:
+                self.reader.mark_left(unit_id)
+            self.reader.drive._pool = reservoir_fork(
+                self.reader.reservoir_of() if pool is None else pool
+            )
+            if self.port is not None:
+                self.port.reset_context()
+            # gate 10 afferent recording (A+B 02:29Z): the afferent state this held read is read
+            # under -- always the RESET return context, by the line above (HELD_AFFERENTS)
+            afferents = afferent_digest(
+                {}
+                if self.port is None
+                else self.port.context(self.units, self.clock, neutered=return_neutered)
+            )
+            value = {
+                "op": "read",
+                "problem_id": self.factory["problem_id"],
+                "turns": [list(t) for t in turns],
+                "shifted_label": None,
+                "neuron_mask": [True] * len(self.reader.learner.neurons),
+                "return_mask": [True] * (0 if self.port is None else len(self.port.rows)),
+                "return_neutered": return_neutered,
+                "read_v": 2,
+            }
+            comp = self.factory.get("composite")
+            _need((comp is None) == (parts is None), "composite held read needs the parts' answers")
+            if comp is not None:
+                value["part_events"] = [f"held:{q}" for q in comp["parts"]]
+                value["delivered"] = [
+                    [f"{q}:{a}", o]
+                    for q, a, o in zip(comp["parts"], parts, comp["offsets"], strict=True)
+                ]
+            return self._effect(value, event_id=f"held-read after {self.last_event_id}")
+        finally:
+            self.rollback(snap)
+            self.last_held_afferents = afferents
+
+    def state_dict(self, bind=False):
+        if self.shared:  # step 2d-i P1: segment + episode view; the population rides once beside
+            schema, units, feed = SHARED_ACTOR_SCHEMA, self.segment_units(), self.segment_feed()
+            port = self.port.episode_state()
+        else:
+            schema, units, feed = "g9.posed.actor.v1", self.units, copy.deepcopy(self.feed)
+            if "composite" in self.factory:  # alpha route r1: its own schema (one-way door)
+                schema = COMPOSITE_SCHEMA
+            port = None if self.port is None else self.port.state_dict()
         return {
-            "schema": "g9.posed.actor.v1",
+            "schema": schema,
             "factory": copy.deepcopy(self.factory),
-            "units": unit_rows(self.units),
-            "feed": copy.deepcopy(self.feed),
-            "reader": self.reader.state_dict(),
-            "port": None if self.port is None else self.port.state_dict(),
+            "units": unit_rows(units),
+            "feed": feed,
+            "reader": self.reader.state_dict(bind=bind),
+            "port": port,
             "clock": self.clock,
             "event": self.last_event_id,
             "neutered": self.return_neutered,
             "reads": self.reads,
             "teaches": self.teaches,
-        }
+        } | (
+            {
+                "out_stats": copy.deepcopy(self.out_stats),
+                "out_table": [list(u.out) for u in self.segment_units()],
+            }
+            if self._out_v1()
+            else {}
+        )
+
+    def _out_v1(self):
+        return self.factory.get("answer") == COMPOSITE_ANSWER
 
     def expanded(self, value, birth_records):
         """Stage an admission, preserving every old learned weight/trace/pending arrival."""
-        from snn_data_lake.readout import _IXN_INTENTS
-
         _need(
             self.factory["population_origin"] == "born", "constructed control cannot admit growth"
         )
-        factory = copy.deepcopy(self.factory)
-        for key in ("units", "birth_rows", "w_feed", "attachments"):
-            factory[key] = copy.deepcopy(value[key])
+        factory = self.admit_factory(value, [u.unit_id for u in self.units])
         old_ids = [u.unit_id for u in self.units]
-        new_ids = [r["unit_id"] for r in value["units"]]
-        _need(
-            new_ids[: len(old_ids)] == old_ids and len(new_ids) > len(old_ids),
-            "admission extends the actual ordered segment; no old target replacement",
-        )
-        # New output circuits are explicitly eligible, per owner1038. Existing masks persist.
-        factory["out_eligible"] += [
-            [True] * len(u.out)
-            for u in units_from_rows(value["units"], len(_IXN_INTENTS))
-            if u.unit_id not in old_ids
-        ]
-        staged = type(self)(factory, birth_records)
+        staged = type(self)(factory, birth_records, self.reader.reservoir_of)
         _need(
             unit_rows(staged.units[: len(old_ids)]) == unit_rows(self.units),
             "admission cannot erase old learned outputs, active flags or immutable fields",
@@ -811,8 +3197,158 @@ class PosedActor:
         staged.return_neutered = self.return_neutered
         return staged
 
+    def admit_factory(self, value, old_ids):
+        """The admitting actor's factory after `value` (`old_ids`: its ordered segment): the segment
+        fields from the row, every new output circuit eligible (owner1038), old masks kept."""
+        from snn_data_lake.readout import _IXN_INTENTS
+
+        factory = copy.deepcopy(self.factory)
+        for key in ("units", "birth_rows", "w_feed", "attachments"):
+            factory[key] = copy.deepcopy(value[key])
+        new_ids = [r["unit_id"] for r in value["units"]]
+        _need(
+            new_ids[: len(old_ids)] == list(old_ids) and len(new_ids) > len(old_ids),
+            "admission extends the actual ordered segment; no old target replacement",
+        )
+        factory["out_eligible"] += [
+            [True] * len(u.out)
+            for u in units_from_rows(value["units"], len(_IXN_INTENTS))
+            if u.unit_id not in old_ids
+        ]
+        return factory
+
+    def admitted_onto(self, value, birth_records, population):
+        """Shared-admit row (y): this actor restaged on `population` (the population with the
+        admitted units appended). The admitting actor's factory takes the row as `expanded` does;
+        every actor keeps its reader, its out_stats and its episode entries for every held row,
+        matched by (source, target); the new rows start empty, as a join's do."""
+        factory = self.factory
+        if value["problem_id"] == factory["problem_id"]:
+            _need(factory["population_origin"] == "born", "constructed control cannot admit growth")
+            factory = self.admit_factory(value, self.segment_ids())
+        # a solved composite's solve-row field is not a bind field: the staged actor is built from
+        # the bind factory and takes the recorded baseline back, as `_effect` writes it (unit-source
+        # re-cut dev finding, 2026-12-07: it refused "factory fields" on every shared admit)
+        mark = factory.get("composite_solved")
+        staged = type(self)(
+            copy.deepcopy({k: v for k, v in factory.items() if k != "composite_solved"}),
+            birth_records,
+            self.reader.reservoir_of,
+            population,
+            attach=True,
+        )
+        if mark is not None:
+            staged.factory = {**staged.factory, "composite_solved": copy.deepcopy(mark)}
+        staged.reader.load_state_dict(self.reader.state_dict())
+        new_index = {(r["source"], r["target"]): k for k, r in enumerate(staged.port.rows)}
+        old_to_new = {}
+        for old_k, r in enumerate(self.port.rows):
+            new_k = new_index[(r["source"], r["target"])]
+            old_to_new[old_k] = new_k
+            for attr in ("eligibility", "pre", "post"):
+                getattr(staged.port, attr)[new_k] = getattr(self.port, attr)[old_k]
+        staged.port.pending = [(old_to_new[i], t) for i, t in self.port.pending]
+        for attr in ("clock", "last_event_id", "reset_count"):
+            setattr(staged.port, attr, getattr(self.port, attr))
+        staged.port._validate_state()
+        staged.clock, staged.last_event_id = self.clock, self.last_event_id
+        staged.reads, staged.teaches = self.reads, self.teaches
+        staged.return_neutered = self.return_neutered
+        staged.out_stats = copy.deepcopy(self.out_stats)
+        return staged
+
+    def retired(self, value, birth_records):
+        """Stage a retire (one-grower T6c piece B): the named unit comes OUT in one step, its unit row,
+        its feed column, its output mask and its return-port entries together, so the feed stays
+        (pool rows x units). Staged like an admission (the actor's shape changes; `_effect` refuses
+        it by its own line). Every other unit keeps its learned outputs, feed column and port state.
+        The birth row in the lake is immortal and stays; only the actor's carrier drops it."""
+        _need(self.factory["population_origin"] == "born", "constructed control retires nothing")
+        uid = value["unit_id"]
+        ids = [u.unit_id for u in self.units]
+        _need(uid in ids, "retire names a unit this actor holds, by its id")
+        k = ids.index(uid)
+        factory = copy.deepcopy(self.factory)
+        for key in ("units", "birth_rows"):
+            factory[key] = [r for r in factory[key] if r["unit_id"] != uid]
+        factory["w_feed"] = [row[:k] + row[k + 1 :] for row in factory["w_feed"]]
+        factory["attachments"] = [r for r in factory["attachments"] if r["target"] != uid]
+        del factory["out_eligible"][k]
+        staged = type(self)(factory, birth_records, self.reader.reservoir_of)
+        _need(
+            unit_rows(staged.units) == [r for r in unit_rows(self.units) if r["unit_id"] != uid]
+            and staged.feed == [row[:k] + row[k + 1 :] for row in self.feed],
+            "retire removes exactly the named unit; no other learned output or feed column moves",
+        )
+        staged.reader.load_state_dict(self.reader.state_dict())
+        if staged.port is not None:
+            old_index = {(r["source"], r["target"]): i for i, r in enumerate(self.port.rows)}
+            _need(
+                all(
+                    self.port.rows[old_index[(r["source"], r["target"])]] == r
+                    for r in staged.port.rows
+                ),
+                "retire cannot replace a kept attachment or receipt",
+            )
+            new_index = {}
+            for new_k, r in enumerate(staged.port.rows):
+                old_k = old_index[(r["source"], r["target"])]
+                new_index[old_k] = new_k
+                for attr in ("weights", "eligibility", "pre", "post"):
+                    getattr(staged.port, attr)[new_k] = copy.deepcopy(
+                        getattr(self.port, attr)[old_k]
+                    )
+            staged.port.pending = [
+                (new_index[i], t) for i, t in self.port.pending if i in new_index
+            ]
+            for attr in ("clock", "last_event_id", "reset_count"):
+                setattr(staged.port, attr, getattr(self.port, attr))
+            staged.port._validate_state()
+        staged.clock, staged.last_event_id = self.clock, self.last_event_id
+        staged.reads, staged.teaches = self.reads, self.teaches
+        staged.return_neutered = self.return_neutered
+        return staged
+
+    def retired_onto(self, value, birth_records, population):
+        """Port step 2d-ii: this actor restaged on `population` (the population without the retired
+        unit). The owner's factory drops the unit exactly as `retired` does; every actor keeps its
+        reader and its episode entries for every kept row, matched by (source, target)."""
+        uid = value["unit_id"]
+        factory = copy.deepcopy(self.factory)
+        seg = self.segment_ids()
+        if uid in seg:
+            _need(factory["population_origin"] == "born", "constructed control retires nothing")
+            k = seg.index(uid)
+            for key in ("units", "birth_rows"):
+                factory[key] = [r for r in factory[key] if r["unit_id"] != uid]
+            factory["w_feed"] = [row[:k] + row[k + 1 :] for row in factory["w_feed"]]
+            factory["attachments"] = [r for r in factory["attachments"] if r["target"] != uid]
+            del factory["out_eligible"][k]
+        staged = type(self)(
+            factory, birth_records, self.reader.reservoir_of, population, attach=True
+        )
+        staged.reader.load_state_dict(self.reader.state_dict())
+        old_index = {(r["source"], r["target"]): i for i, r in enumerate(self.port.rows)}
+        new_index = {}
+        for new_k, r in enumerate(staged.port.rows):
+            old_k = old_index[(r["source"], r["target"])]
+            new_index[old_k] = new_k
+            for attr in ("eligibility", "pre", "post"):
+                getattr(staged.port, attr)[new_k] = getattr(self.port, attr)[old_k]
+        staged.port.pending = [(new_index[i], t) for i, t in self.port.pending if i in new_index]
+        for attr in ("clock", "last_event_id", "reset_count"):
+            setattr(staged.port, attr, getattr(self.port, attr))
+        staged.port._validate_state()
+        staged.clock, staged.last_event_id = self.clock, self.last_event_id
+        staged.reads, staged.teaches = self.reads, self.teaches
+        staged.return_neutered = self.return_neutered
+        return staged
+
     @classmethod
-    def restore(cls, saved, birth_records):
+    def restore(cls, saved, birth_records, reservoir_of, accept_code_change=False, population=None):
+        """`population` (step 2d-i P2): the restored shared population; the actor ATTACHES to it
+        (its segment must already be there) and its carrier must be the shared form, and the
+        shared form restores only with one."""
 
         _need(
             type(saved) is dict
@@ -830,17 +3366,59 @@ class PosedActor:
                 "reads",
                 "teaches",
             }
-            and saved["schema"] == "g9.posed.actor.v1",
+            | (
+                {"out_stats", "out_table"}
+                if type(saved.get("factory")) is dict
+                and saved["factory"].get("answer") == COMPOSITE_ANSWER
+                else set()
+            )
+            and saved["schema"]
+            == (
+                SHARED_ACTOR_SCHEMA
+                if population is not None
+                else COMPOSITE_SCHEMA
+                if type(saved.get("factory")) is dict and "composite" in saved["factory"]
+                else "g9.posed.actor.v1"
+            ),
             "complete actor carrier",
         )
-        staged = cls(saved["factory"], birth_records)
+        if population is None:
+            staged = cls(saved["factory"], birth_records, reservoir_of)
+            if "out_table" in saved:  # path piece 2: the learned out, typed, over the bind units
+                table = saved["out_table"]
+                _need(
+                    type(table) is list
+                    and len(table) == len(staged.units)
+                    and all(
+                        type(row) is list
+                        and len(row) == len(u.out)
+                        and all(type(v) is float and math.isfinite(v) for v in row)
+                        for row, u in zip(table, staged.units, strict=False)
+                    ),
+                    "out_v1 out_table carrier",
+                )
+                from dataclasses import replace
+
+                from snn_data_lake.growth.grown_code import _check_unit
+
+                staged.units = tuple(
+                    replace(u, out=tuple(row)) for u, row in zip(staged.units, table, strict=True)
+                )
+                for u in staged.units:
+                    _check_unit(u, u.out)  # Dale side, finite
+            units, feed = staged.units, staged.feed
+        else:
+            staged = cls(saved["factory"], birth_records, reservoir_of, population, attach=True)
+            units, feed = staged.segment_units(), staged.segment_feed()
         _need(
-            unit_rows(staged.units) == saved["units"] and staged.feed == saved["feed"],
+            unit_rows(units) == saved["units"] and feed == saved["feed"],
             "admitted population/feed differs from the saved factory",
         )
-        staged.reader.load_state_dict(saved["reader"])
+        staged.reader.load_state_dict(saved["reader"], accept_code_change=accept_code_change)
         _need((staged.port is None) == (saved["port"] is None), "missing actual return carrier")
-        if staged.port is not None:
+        if staged.shared:
+            staged.port.load_episode_state(saved["port"])
+        elif staged.port is not None:
             staged.port.load_state_dict(saved["port"])
         _need(
             type(saved["neutered"]) is bool
@@ -855,29 +3433,61 @@ class PosedActor:
             "invalid actor continuation identity",
         )
         staged.clock, staged.last_event_id = saved["clock"], saved["event"]
+        if "out_stats" in saved:  # path piece 2: learned 1b sums, typed
+            labels = staged.factory["labels"]
+            _need(
+                type(saved["out_stats"]) is dict
+                and (staged.factory["out_rule"] == "1b" or not saved["out_stats"])
+                and all(
+                    k in labels
+                    and type(v) is list
+                    and len(v) == 2
+                    and type(v[0]) is float
+                    and math.isfinite(v[0])
+                    and type(v[1]) is int
+                    and v[1] > 0
+                    for k, v in saved["out_stats"].items()
+                ),
+                "out_v1 out_stats carrier",
+            )
+            staged.out_stats = copy.deepcopy(saved["out_stats"])
         _need(
             staged.port is None or staged.port.clock == staged.clock,
             "G9_RETURN_CLOCK_JOIN: actor and return carrier differ",
         )
         staged.return_neutered = saved["neutered"]
         staged.reads, staged.teaches = saved["reads"], saved["teaches"]
+        _need(
+            not (staged.stale_trace_learner() and staged.teaches > 0),
+            "G9_RETURN_TRACE_PREFIX: a carrier whose return rows learned under the stale trace "
+            "(eligibility row r1: refused, never replayed under the new rule)",
+        )
         return staged
 
 
 def actor_context(actor):
     """Primitive learned carrier shared with the ACTUAL 52-input Brain chat learner."""
+    _need(
+        "composite" not in actor.factory,
+        "PUBLISH_COMPOSITE_REFUSED: no chat context of a composite",
+    )
+    seg = actor.segment_units()  # the operated actor's SEGMENT (port step 2d-i P4; = all, flag off)
     aff = (
         {}
         if actor.port is None
         else actor.port.context(actor.units, actor.clock, neutered=actor.return_neutered)
     )
-    return {
+    aff = {u.unit_id: aff[u.unit_id] for u in seg if u.unit_id in aff}
+    context = {
         "problem_id": actor.factory["problem_id"],
-        "units": unit_rows(actor.units),
+        "units": unit_rows(seg),
         "afferents": [[uid, [[t, w] for t, w in aff[uid]]] for uid in sorted(aff)],
         "t_post_g": actor.factory["t_post_g"],
         "out_eligible": copy.deepcopy(actor.factory["out_eligible"]),
     }
+    if actor.population.out_band:  # DESIGN 2.3: the key exists only when the bound is ON
+        context["out_band"] = True
+    return context
 
 
 def sync_actor_context(ixn, actors):
@@ -889,20 +3499,28 @@ def sync_actor_context(ixn, actors):
     pid = context["problem_id"]
     _need(pid in actors, "live context lacks its real owner actor")
     actor = actors[pid]
-    updated = units_from_rows(context["units"], len(ixn.responses))
+    # backstop (A+B 23:26Z): the chat deposit's write-back never lands on a composite / out_v1 actor
     _need(
-        len(updated) == len(actor.units)
+        "composite" not in actor.factory and actor.factory.get("answer") != COMPOSITE_ANSWER,
+        "PUBLISH_COMPOSITE_REFUSED: the chat deposit never writes a composite actor's out",
+    )
+    updated = units_from_rows(context["units"], len(ixn.responses))
+    seg = actor.segment_units()
+    _need(
+        len(updated) == len(seg)
         and all(
             (a.unit_id, a.w_in, a.threshold, a.window, a.sign, a.active)
             == (b.unit_id, b.w_in, b.threshold, b.window, b.sign, b.active)
-            for a, b in zip(actor.units, updated, strict=True)
+            for a, b in zip(seg, updated, strict=True)
         ),
         "chat changed immutable population",
     )
-    actor.units = updated
+    # written back per unit id (port step 2d-i P4; the whole population when the flag is off)
+    by_id = {u.unit_id: u for u in updated}
+    actor.units = tuple(by_id.get(u.unit_id, u) for u in actor.units)
     actor.factory["units"] = unit_rows(updated)
     if actor.port is not None:
-        actor.port.validate_population(updated)
+        actor.port.validate_population(actor.units)
 
 
 def _chat_context(ixn):
@@ -911,7 +3529,9 @@ def _chat_context(ixn):
     c = ixn._g9_context
     _need(
         type(c) is dict
-        and set(c) == {"problem_id", "units", "afferents", "t_post_g", "out_eligible"}
+        and set(c) - {"out_band"}
+        == {"problem_id", "units", "afferents", "t_post_g", "out_eligible"}
+        and c.get("out_band", True) is True
         and ixn.n_in == 52
         and tuple(ixn.responses) == _IXN_INTENTS,
         "typed Brain chat52/grown return context",
@@ -956,42 +3576,70 @@ def _chat_context(ixn):
     return c, units, aff
 
 
-def chat_grown_drives(ixn, code):
+def grown_drives(units, ranks, tau, t_post_g, afferents, n_labels):
+    """The grown units' drive toward each label at the read time: sum over units of out[k] x PSP of
+    the unit's spike (unit-to-answer path r1: the ONE expression, used by the chat read and by an
+    out_v1 actor's posed read through its own ranks and afferents)."""
     from snn_data_lake.growth.grown_code import segment_psp
 
+    phi = segment_psp(units, ranks, tau, t_post_g, afferents=afferents)
+    return [sum(u.out[k] * p for u, p in zip(units, phi, strict=True)) for k in range(n_labels)]
+
+
+def chat_grown_drives(ixn, code):
     if ixn._g9_context is None:
         return [0.0] * len(ixn.responses)
     c, units, aff = _chat_context(ixn)
-    phi = segment_psp(units, code, ixn.tau, c["t_post_g"], afferents=aff)
-    return [
-        sum(u.out[k] * p for u, p in zip(units, phi, strict=True))
-        for k in range(len(ixn.responses))
-    ]
+    return grown_drives(units, code, ixn.tau, c["t_post_g"], aff, len(ixn.responses))
 
 
-def chat_grown_deposit(ixn, li, code, reward):
-    """The existing trial-local R-STDP deposit extended to actual G3 out synapses."""
+def grown_out_deposit(units, li, ranks, tau, t_post_g, afferents, eligible, neuron, reward, band):
+    """The trial-local R-STDP deposit on the grown units' out synapses toward label `li` (the ONE
+    body: the chat deposit and an out_v1 actor's posed deposit both call it). Returns the units."""
     from dataclasses import replace
 
     from snn_data_lake.growth.grown_code import clip_to_sign, latency
     from snn_data_lake.plasticity.r_stdp import accumulate_causal, reward_deltas
 
-    if ixn._g9_context is None:
-        return
-    c, units, aff = _chat_context(ixn)
-    n = ixn.neurons[li]
     updated = []
     for k, unit in enumerate(units):
-        t = latency(unit, code, ixn.tau, afferents=aff) if unit.active else None
-        if t is None or not c["out_eligible"][k][li]:
+        t = latency(unit, ranks, tau, afferents=afferents) if unit.active else None
+        if t is None or not eligible[k][li]:
             updated.append(unit)
             continue
         e = [0.0]
-        accumulate_causal(e, ((0, c["t_post_g"] - t),), n.a_plus, n.tau_plus)
-        delta = reward_deltas(e, float(reward), n.lr)[0]
+        accumulate_causal(e, ((0, t_post_g - t),), neuron.a_plus, neuron.tau_plus)
+        delta = reward_deltas(e, float(reward), neuron.lr)[0]
         out = list(unit.out)
-        out[li] = clip_to_sign([out[li] + delta], unit.sign, unit.unit_id)[0]
+        out[li] = clip_to_sign(
+            [out[li] + delta], unit.sign, unit.unit_id, band=band, prior=[out[li]]
+        )[0]
         updated.append(replace(unit, out=tuple(out)))
+    return updated
+
+
+def chat_grown_deposit(ixn, li, code, reward):
+    """The existing trial-local R-STDP deposit extended to actual G3 out synapses."""
+    from snn_data_lake.growth.grown_code import label_band
+
+    if ixn._g9_context is None:
+        return
+    c, units, aff = _chat_context(ixn)
+    # grown output band (DESIGN 2.1-2.3): the ratchet clip when the population's bound is ON; NO
+    # BAND (no stack consolidation) behaves as OFF
+    band = label_band(ixn) if c.get("out_band") else None
+    updated = grown_out_deposit(
+        units,
+        li,
+        code,
+        ixn.tau,
+        c["t_post_g"],
+        aff,
+        c["out_eligible"],
+        ixn.neurons[li],
+        reward,
+        band,
+    )
     c["units"] = unit_rows(updated)
 
 
