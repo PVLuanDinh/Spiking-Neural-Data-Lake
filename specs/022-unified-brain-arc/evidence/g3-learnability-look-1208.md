@@ -237,9 +237,11 @@ Warm GROWTH (same harness, live): no wrong answer at the gate after epoch 28, as
 
 **Checks asked by A and B:**
 - *Per-step item attribution, cold GROWTH, epochs 40-400 (A 2, B 1).* 598 steps: item 0 ('oak owl' -> GREET) 278,
-  item 7 ('oak owl' -> GOAL, same probe text, other label) 288, all other items 32. Item 0's own steps raise its
-  lead by +60,670 (raw score units: the codes are unnormalised time ranks); item 7's steps lower it by -62,773; the
-  others together add +2,000. Net -0.28 per epoch on item 0. The steps interleave 0 and 7 with no fixed period
+  item 7 ('oak owl' -> GOAL, same probe text, other label) 288, all other items 32. In the learner's own feature
+  space (PSP(t_post - t), tau 8, t_post 256; checked: it gives R = 1.8764 on every key), item 0's own steps raise
+  its lead by +114.9 and item 7's lower it by -119.1; the others together add +3.8. Net -0.0011 per epoch on item 0.
+  (Corrected 2026-12-08: the first version of this line multiplied the deposits by raw rank values, not features;
+  the 97% cancellation held either way.) The steps interleave 0 and 7 with no fixed period
   (none of length 12 or less at 90%). This is **C4, a two-item cancellation at fixed step size, below the band**
   (max abs w 3.38 < 4.0, so not the C2 clamp). Cold BARE from epoch 125 trades all eight items at the band.
 - *(R/gamma)^2 beside it.* Cold GROWTH's re-certificate is SEPARABLE_IN_CONE, margin 0.289 (T = 0.211), held at
@@ -267,3 +269,16 @@ counted driver needs the case-insensitive mask plus a red (two reprs differing o
 
 **Next (B):** if 50191 and 50196 show the same two-item cancellation, the next row is the reader rule, with the
 Dec 7 multi-constraint step as the first candidate. It also covers cold BARE cycling at the band.
+
+### Round 3, A's objection (17:19Z): C4 is a symptom until the bound break is explained
+
+A: 598 non-converging steps break the ~42-mistake bound with a stable separator, so C4 is not yet a cause.
+- *(c) done: context-separating part of items 0 and 7.* Their certificate keys (identical to the cold teach codes,
+  checked on item 0) have cos 0.9995 in feature space. The part that separates them, phi0 - phi7, has norm 0.0596;
+  the shared part has norm 1.8761; R = 1.8764. **The context that decides items 0 and 7 is 3% of the input.**
+  The reader's whole-vector step on one item therefore moves the other almost equally (A's mechanism). With two
+  labels, lead0 + lead7 = (w_GREET - w_GOAL) . (phi0 - phi7) <= |w_GREET - w_GOAL| x 0.0596, so both leads at T = 0.211
+  need |w_GREET - w_GOAL| >= 7.1 on that 3% direction alone, unless the grown unit's column carries it.
+- *(a) and (b) owed:* write the cone separator into the reader (and unit column) and run the held read; if it
+  represents, neuter each departure of label_margin_v1 from a plain perceptron (band clip, teach-cap gating, step
+  scale, winner/runner-up updates) on this seed. Not run yet.
