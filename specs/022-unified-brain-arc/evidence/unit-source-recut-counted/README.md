@@ -33,3 +33,12 @@ held_out against planted answers; ii.twin's is a learned answer.
   CONSOLIDATE_KIND (UNRESOLVED).
 - No GROWTH seed solved in the teach phase after its lift; 4 SHAM seeds did. Not explained here.
 - One SHAM seed (50196) ended with max |w| 1.747; every other run reached the band (4.0).
+
+## Reviewers' signatures (by pointer; each reviewer wrote its own file)
+- Reviewer A signed INCONCLUSIVE, as read: /mnt/project-files/reviews/A-sign-unit-source-counted-1208.md
+  (sha256 prefix d163bb30), with its signed sentence and a report-only next-row finding (GROWTH vs SHAM
+  certified margin and max |w|).
+- Reviewer B signed INCONCLUSIVE, as read: branch claude/project-thread-t7m6uy at 22f01cf2, copy at
+  /mnt/project-files/reviews/REVIEWER-B-UNIT-SOURCE-COUNTED-1208.md. B: a learned-route question needs a
+  pre-registered learned-only comparison of the two unit sets, not a re-read.
+- First live use of the sleep install stays Luan's (CONSOLIDATE_LIVE).
