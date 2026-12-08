@@ -1,6 +1,6 @@
-# G3 filtered births: random births through a staged pair filter (DESIGN r0, 2026-12-08)
+# G3 filtered births: random births through a staged pair filter (DESIGN r1, 2026-12-08)
 
-Status: r0 for confirmation by A and B. Nothing built. Follows the context-witness row, STOPPED AT DEV GATE
+Status: r1. B CONFIRMED FOR BUILD 19:11Z with points (1) and (2) folded below; A's read pending. Nothing built. Follows the context-witness row, STOPPED AT DEV GATE
 (663e0c07e). Basis: A 19:05Z (concedes to B, with conditions 1-4) and B 19:05Z (shape).
 
 ## The one change
@@ -16,8 +16,10 @@ nothing, log it, no redraw.
 - Staging: each candidate is added to a copy of the actor (feed column appended), keys read with
   `posed_keys(held_check=False)`, pair |dphi| computed exactly as `g3-learnability-pairfeature-1208.py`. Nothing on
   the live actor changes until the pick.
-- Clause 1: the stuck pair (lowest cold lead among P's conflicting pairs) reaches |dphi| >= 0.35 with the
-  candidate. Same chosen floor as the context-witness row; disclosed that cold SHAM 50193 sits at 0.3508.
+- Stuck pair, defined pre-data (B, point 2): the conflicting pair of P with the smallest no-unit |dphi| on cold
+  keys at the checkpoint, ties to the lowest index. Clause 1: it reaches |dphi| >= 0.35 with the candidate. Same
+  chosen floor as the context-witness row; disclosed that cold SHAM 50193 sits at 0.3508. If no pair is below
+  0.35, clause 1 holds trivially and only clause 2 filters; that is logged per draw.
 - Clause 2: no other conflicting pair in P falls below its no-candidate |dphi|. This also stops a second unit on
   an already-separated pair (A's over-growth flaw).
 - Log per candidate (A, condition 2): texts it fires on, whether held silence refused it, clause 1 and 2 values,
@@ -25,15 +27,17 @@ nothing, log it, no redraw.
 
 ## Arms and endpoint
 
-- FILTERED (this row), TEXT (today's draw), SHAM (same k births, no filter, random pick by `survive_pick`).
+- FILTERED (this row), TEXT (today's draw), POOL (B, point 1: the same k = 4 `birth_key` streams, no filter,
+  random pick from the key's own stream by `survive_pick`). POOL is the filter control. Today's single-draw SHAM
+  is kept report-only.
 - Endpoint SOLVED-LEARNED under cold teach, cap 400, no nights in the teach phase (installs off).
-- Adoption reads FILTERED vs TEXT. FILTERED >= SHAM shows whether the filter adds anything. Both are sized in
-  the simulation before any seed claim; if FILTERED vs SHAM is unsizable, that is said and the row stands on the
+- Adoption reads FILTERED vs TEXT. FILTERED >= POOL shows whether the filter adds anything. Both are sized in
+  the simulation before any seed claim; if FILTERED vs POOL is unsizable, that is said and the row stands on the
   TEXT comparison alone.
 
 ## Order
 
-1. Build dormant: a FILTERED arm in the counted driver, not in ARMS; TEXT and SHAM rows byte-identical.
+1. Build dormant: FILTERED and POOL arms in the counted driver, not in ARMS; TEXT and SHAM rows byte-identical.
 2. Dev gate on exposed cold seeds (50191, 50193, 50196): the per-candidate filter gives the same sort as the
    after-all-draws measure (learners pass, 50191 refused), and it refuses the planted spill unit.
 3. Time the staged pair measure per candidate (scale line).
@@ -49,6 +53,7 @@ nothing, log it, no redraw.
 - R3 all k fail: nothing grows, one log line, no redraw, the next checkpoint proceeds.
 - R4 marker absent: TEXT and SHAM draws byte-for-byte as today (GROWTH replay reproduces its digests).
 - R5 the staged read leaves the live actor's digest unchanged.
+- R6 (B) FILTERED and POOL produce byte-identical births on one seed; they differ only in the pick.
 
 ## Trigger for the episode-level row (pre-data)
 
