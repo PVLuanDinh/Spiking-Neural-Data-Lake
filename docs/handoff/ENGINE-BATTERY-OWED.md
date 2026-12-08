@@ -297,13 +297,24 @@ From GROUNDWORK-1203 section 2 (step 7 rows), the G356 sort, and specs/022 tasks
     `_model_asset` (`brain.py:338`) drop the brain to synthetic "stdlib" stimuli when the e-prop assets are not found, without saying
     so. Needed: the perception tier and the asset shas named at boot and recorded on rows; a live boot that expects real-frame assets
     and misses them is named, never silent.
+    **BUILT on PR 61 (perception boot naming, head d2b68ba4, reviewers A+B agreed; note docs/handoff/PERCEPTION-BOOT-NAMING-1208.md);
+    what is still owed on it is items 19-21 below.**
 18. **charge_all order differs, parallel vs serial (owner region_wiring; non-blocking; reviewer A, source PR 59 bee886f3 closing record;
     relayed 2026-12-07)**: `charge_all` runs faculties in a different order on the parallel path (eligible first) than on the serial path
     (registration order). Safety rests on `same_tick_dependency_map` being complete, which is untested. Needed red: on a fixture with every
     registered faculty, parallel and serial `charge_all` leave byte-equal state after N ticks; a difference means a missing dependency edge
     (a real cross-machine behaviour difference).
+19. **Q1-wide freeze (PRECONDITION of the first live restart on any build carrying PR 61; from PR 61, relayed 2026-12-08)**: grower observe,
+    arm-learner recruitment and proto_recruit rows are refused by name while the perception tier is degraded, red-tested with wake ticks. It
+    must be built and red-tested first; until then the restart ask says plainly that it is missing.
+20. **Q2 perception field on the growing_learners.json flush (PR 61)**: a "perception" field (tier, real/audio, used-asset shas). A home
+    without it reads "tier unknown, first naming boot". Build before any degraded boot of the live home; the live switch-on goes in the
+    restart ask.
+21. **Q5 checkpoint hashing time (PR 61)**: time real checkpoint hashing on Luan's machine at a lock turn; adopt R2's (path, size, mtime)
+    cache only if it costs over about 1 s per boot.
 
 ## 5. Change log
+- 2026-12-08: section 4 item 17 marked BUILT on PR 61 (d2b68ba4); items 19-21 added (Q1-wide freeze precondition, Q2 perception field, Q5 hash timing).
 - 2026-12-07: section 4 item 18 (charge_all parallel vs serial order, region_wiring, non-blocking; reviewer A).
 - 2026-12-07: section 4 item 17 (silent perception-asset fallback, unowned, P3-type; reviewer A).
 - 2026-12-07: section 2m red 5 (test_stack_on_certificate form-hash failure on PR 23, predates the cold-teach build; owner G3).
