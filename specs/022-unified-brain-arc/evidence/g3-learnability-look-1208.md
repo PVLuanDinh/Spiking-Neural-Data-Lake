@@ -282,3 +282,41 @@ A: 598 non-converging steps break the ~42-mistake bound with a stable separator,
 - *(a) and (b) owed:* write the cone separator into the reader (and unit column) and run the held read; if it
   represents, neuter each departure of label_margin_v1 from a plain perceptron (band clip, teach-cap gating, step
   scale, winner/runner-up updates) on this seed. Not run yet.
+
+### Round 3, (a) and (c'): the separator, its norm, and where the pair's progress goes (report-only)
+
+Script: `g3-learnability-separator-1208.py` (cold GROWTH 50193, live to the checkpoint; the cone separator kept
+from `diagnose_posed`, planted clipped to the band as in `tests/unit_source_preclaim_checks.py` check 2, real held
+read, rolled back). Run at cert:50 and cert:250; the two agree to 3 decimals.
+
+- **(a) It represents.** Planted W* gives 8/8 on the real held read, min lead 0.289 (= the cone margin) on items
+  0, 5 and 7, at both checkpoints. Reader and certificate are in the same space.
+- **The bound was mis-scaled (B's correction holds).** ||W*||_F = 31.2, max |w*| = 4.0 (at the band edge),
+  ||W_now|| = 16.2 (epoch 50) / 17.8 (epoch 250). Normalised: (R ||W*|| / gamma)^2 = 41,000 mistakes
+  (Kesler multiclass form 82,000) against a cap of 3,200 teach events. **"C3 does not explain it" is withdrawn:
+  at this scale the rule is not expected to converge inside the cap.**
+- **Where W* puts the pair's margin.** 30 of 256 lines carry phi0 - phi7 (above 1% of its max). W*'s lead on
+  item 0 is +0.350 from those lines and -0.061 from the shared lines; on item 7, +0.229 and +0.061.
+  (w_GREET - w_GOAL) . dphi_hat is 9.71 for W*, against 0.29 at epoch 50 and 1.39 at epoch 250 for the live
+  reader. The separator is reader weights only (branch K plants on the reader's neurons), so in this cone the
+  reader's pair lines carry the margin, not a grown column. A's expectation (the column carries most) is not
+  supported here. Not shown: whether any of those 30 lines is driven by the grown unit's afferent.
+- **(c') B's split, per epoch, of the change of (w_GREET - w_GOAL) . dphi_hat** (lr 0.06 inferred from an
+  unclipped deposit):
+
+| epochs | item 0 steps | item 7 steps | other items | band clip | net |
+|---|---|---|---|---|---|
+| 1-39 | +0.0019 | +0.0031 | -0.0012 | 0.0000 | +0.0038 |
+| 40-100 | +0.0026 | +0.0030 | -0.0005 | 0.0000 | +0.0052 |
+| 101-200 | +0.0028 | +0.0028 | -0.0000 | 0.0000 | +0.0056 |
+| 201-300 | +0.0028 | +0.0028 | -0.0000 | 0.0000 | +0.0055 |
+| 301-400 | +0.0026 | +0.0026 | -0.0000 | 0.0000 | +0.0051 |
+
+  Along the separating direction both items' steps ADD; nothing cancels there and the clip never acts. The
+  cancellation seen on item 0's lead (Round 3) is in the shared component. At about +0.0055 per epoch, reaching
+  W*'s 9.71 takes about 1,700 epochs, four times the cap. **Reading: slow learning on a near-duplicate pair
+  (B), not a fault in the rule.** The band clip, the first departure B asked to neuter in (b), contributes exactly
+  0 on this direction, so neutering it cannot change this result; (b) is held pending the reviewers' call.
+- **Hypothesis for the next row, not tested:** the GROWTH draw's witness target is per TEXT; items 0 and 7 share
+  the probe text 'oak owl' and differ only by context. A text-keyed unit cannot separate them, which may be why
+  growth does not help on this pair while SHAM's unit (lift margin 2.3-3.0) does.
