@@ -434,3 +434,11 @@ epochs (the cap allows none).
   the removed columns and restores the real function. Mutant (`necessary` always true) fails N10.
 - Disclosure: the ablation reds and the build were written in the same sitting; the reds were committed
   first.
+
+### 9.13 RUN, 2026-12-08 (A+B GO, relayed 01:48Z, on dd7d28d4a)
+
+- Seeds 50190-50197 (claimed in 9.11) are run under intents r1 + 9.8-9.12.2 at driver head dd7d28d4a plus
+  the `--judged` entry point only (one job per seed and arm; a finished job never reruns; a partial one
+  resumes under 9.8). 24 jobs, three at a time, out dir /tmp/usr_counted (rows + one json per job).
+  Every result carries the guard label "fixture plants by live identity". One read after all 24 jobs and
+  the resume check; every re-run is listed.

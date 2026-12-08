@@ -916,8 +916,29 @@ def dev(outdir, arm="GROWTH"):
     print(json.dumps({k: r.get(k) for k in ("tier", "faults", "held_moved", "loop")}, default=str))
 
 
+GUARD_LABEL = "fixture plants by live identity"  # design posed-sleep-install sec 15 (A 2)
+
+
+def judged(outdir, seed, arm):
+    """One judged job (A+B GO 2026-12-08 01:48Z at dd7d28d4a): a finished job never reruns; a
+    partial one resumes under the 9.8 policy. Nothing is read here."""
+    seed = int(seed)
+    if seed not in SEEDS or arm not in ARMS:
+        raise SystemExit(f"not a judged job: {seed} {arm}")
+    done = pathlib.Path(outdir, f"{seed}-{arm}.json")
+    if done.exists():
+        return
+    r = run_resumable(seed, arm, outdir)
+    r["guard_label"] = GUARD_LABEL
+    tmp = done.with_suffix(".tmp")
+    tmp.write_text(json.dumps(r, indent=1, default=str))
+    os.replace(tmp, done)
+
+
 if __name__ == "__main__":
     if sys.argv[1] == "--dev":
         dev(*sys.argv[2:])
+    elif sys.argv[1] == "--judged":
+        judged(*sys.argv[2:])
     else:
-        raise SystemExit("judged runs wait for the seed claim and A+B GO")
+        raise SystemExit("usage: --dev OUTDIR [ARM] | --judged OUTDIR SEED ARM")
