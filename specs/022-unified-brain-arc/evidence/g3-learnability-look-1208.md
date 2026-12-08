@@ -42,6 +42,13 @@ exposed seeds before any counted run:
 - **(C3) Margin scale.** GROWTH's witness target (+1 on one text, -1 on the rest) produces units that lift at the
   band edge. Wide-margin units (SHAM's) are learnable; narrow ones are installable only.
 
+- **(C4) Newborn units are frozen at birth (added after Luan, 16:05Z: "Especially when neurogenesis exists").**
+  In the brain, adult-born neurons help learning during an immature window of weeks: they are hyperexcitable,
+  they have a lower LTP threshold, and their inputs keep rewiring (Schmidt-Hieber 2004; Ge 2007). Here
+  `GrownUnit.w_in` is fixed at admission, so the new unit cannot adapt toward the item the reader keeps missing.
+  Only the reader's weights move. Testable in the same replay by logging whether the stuck item's text drives
+  the admitted unit at all.
+
 ## Proposed next step (for A and B, then Luan)
 
 Report-only again, with exposed seeds only. Replay one frozen GROWTH seed (50193) from its stored rows to the
