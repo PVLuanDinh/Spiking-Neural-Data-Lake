@@ -53,6 +53,13 @@ what separates pairs in SHAM.
 - Pre-data acceptance (B's scope): the new unit raises the stuck pair's |dphi| to >= 0.35, and no other pair falls
   below its no-unit value. Rule: the smallest hard-pair separation among SHAM runs that learned in the teach phase
   (50193: 0.3508); the second clause from SHAM 50191, whose units collapsed an easy pair to 0.0068.
+  Folded 18:07Z (A, B): 0.35 is chosen at the smallest SHAM learner (50193, 0.3508), not derived. It is a
+  mechanism gate, not a success gate; adoption stays with SOLVED-LEARNED. The learner/non-learner labels behind it
+  come from the warm-key counted run, so 0.35 is a necessary-looking floor from dev data, not a predictive
+  threshold (3 SHAM runs passed 0.82 without learning). The cold-50193 dev gate is the first evidence on the
+  right keys.
+- Build deviation, disclosed: the partner is taken from all of P's own items, not the certificate support. On
+  50193 the support is [0, 1, 5, 6], so the stuck pair's partner 7 would otherwise be excluded.
 - Sized by simulation before any seed claim; power < 0.8 closes UNSIZED. Anchors disclosed (A): CONTEXT 4/7 (the
   SHAM proxy), TEXT 0/8 read cold; the TEXT anchor is updated if the 50191/50193/50196 cold runs show TEXT learning.
 - Scale cost: targets grow with conflicting pairs, at most one per witness item; per problem <= n_items / 2
