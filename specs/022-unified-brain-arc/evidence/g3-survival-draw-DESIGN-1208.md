@@ -274,3 +274,25 @@ selection; it names its scale (n = 20, the r3 rule, the counted run's anchors). 
 Built and kept on this branch only: the pure pieces (`growth_loop.birth_key`, `survival_licence`, `survive_pick`,
 `best_rejected`) with 16 tests (b7b9f19dc). They have no live caller; under P3 they are retired with the row unless
 A and B re-size it (a different endpoint with a denser signal, e.g. per-checkpoint licence survival, not a larger n).
+
+## 11. Closing record (2026-12-08, A and B both chose (a))
+
+**CLOSED UNSIZED** at n = 20 under the r3 rule and the counted run's anchors. This is not a null on survival
+selection and not a NULL-RECORD. Evidence kept: this text and `g3-survival-draw-power-sim-1208.py`. A re-ran the
+simulation at 4,000 runs per cell: design check 0.81, measured anchors 0.000-0.012, best cell 0.236, planted-null
+false wins 0.000-0.001. B added that margin order showed no link to durability in the counted run: SHAM 2.393
+installed, while 2.639 and 2.918 lost their licence.
+
+**Retired under P3:** `growth_loop.birth_key`, `survival_licence`, `survive_pick`, `best_rejected` and
+`tests/test_survival_draw.py` (16 tests). They had no live caller and are removed by revert 123d58e74. They can be
+recovered from b7b9f19dc by its sha.
+
+**No re-size on a denser endpoint (B).** That would be post-hoc hunting over clustered data.
+
+**Re-open trigger (A):** a problem family where GROWTH counted_solve is 6/8 or lower, or where admits minus k*
+is high.
+
+**Proposed next, its own row, waiting on Luan's direction (B):** what makes a lifted problem learnable by the
+reader's rule, not only installable (GROWTH learned 0/8 vs random 4/8; 2.3a licence wear). The first step would
+be a report-only look at exposed seeds 50190-50197, comparing per admitted unit the reader-rule margin against
+the certificate margin.
