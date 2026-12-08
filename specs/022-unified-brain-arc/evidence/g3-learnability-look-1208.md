@@ -37,7 +37,7 @@ exposed seeds before any counted run:
 - **(C1) No update signal on the stuck item.** The frozen seeds show exactly zero movement while an item is
   wrong, which points to an eligibility or error gate that is silent on that item. One example is the output that
   should fire never spiking, so the rule has no trace to change.
-- **(C2) The clamp binds first.** The narrow-margin solution may need a direction that the rule's path reaches only
+- **(C2) The clamp binds first (5 creeping/capped seeds ONLY, A).** It cannot explain the 3 frozen seeds, whose max |w| stays below 4.0. The narrow-margin solution may need a direction that the rule's path reaches only
   after weights saturate at w_max = 4.0.
 - **(C3) Margin scale.** GROWTH's witness target (+1 on one text, -1 on the rest) produces units that lift at the
   band edge. Wide-margin units (SHAM's) are learnable; narrow ones are installable only.
@@ -49,14 +49,23 @@ exposed seeds before any counted run:
   Only the reader's weights move. Testable in the same replay by logging whether the stuck item's text drives
   the admitted unit at all.
 
-## Proposed next step (for A and B, then Luan)
+- **(C5) Cancelling steps / limit cycle (A; A called it C4, renumbered because C4 was taken).** Updates happen
+  but cancel within an epoch, so the per-epoch reads look frozen. Distinguished from C1 only by per-STEP logs with a
+  full weight-vector digest at each step.
+- **(C6) Feature mismatch (A).** The reader may learn on a different input than the one the certificate reads for
+  the stuck item. Log the stuck item's reader input beside its certificate key, and check that the cold-teach key
+  equals the held key for that item.
 
-Report-only again, with exposed seeds only. Replay one frozen GROWTH seed (50193) from its stored rows to the
-first post-admit checkpoint. Per teach step, log the per-item update the reader's rule computes: eligibility and
-error per output, per item, and the weight change before and after the clamp. Use the BARE twin as the control.
+## Replay plan (r1, A's changes folded; B's read pending)
 
-- **Reachable red for C1:** a planted item whose correct output is forced silent must show zero update.
-- **If C1 holds,** the fix is in the reader's learning rule, not in the draw. That is a separate pre-registered
-  row, because the rule is e-prop-governed.
-
-No change to any code in this look.
+1. **Reproduction first.** Replay seed 50193 GROWTH from its stored rows. At the first post-admit checkpoint,
+   `right`, `min_lead` and `max |w|` must equal the stored row byte for byte, else INSTRUMENT FAULT and stop.
+2. **Logging.** Per teach STEP (not per epoch), for at least 2 epochs past that checkpoint, per item: the reader's
+   input, the eligibility and error per output, dw before and after the clamp, a full weight-vector digest, and
+   whether the item's text drives the admitted unit (C4).
+3. **Controls.** The main control is SHAM on the same seed 50193. BARE 50193 is the second control.
+4. **Two reds.**
+   - A planted item whose correct output is forced silent must show zero update.
+   - A planted item with nonzero error must show nonzero dw before the clamp.
+5. **Scope.** Exposed seeds only, report-only, no code change. Any fix becomes its own pre-registered reader-rule
+   row, because the rule is e-prop-governed.
