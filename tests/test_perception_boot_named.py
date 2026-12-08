@@ -233,3 +233,18 @@ def test_an_encoder_without_its_pack_is_named(no_assets, monkeypatch):
         assert b._perception_frozen == set()
     finally:
         b.close()
+
+
+def test_the_frozen_counter_is_named_at_close(no_assets, capfd):
+    """A+B Q4 condition: the loud lines carry tier, degraded reason and the frozen counter. The
+    counter only rises after boot, so close() names it when any percept was refused."""
+    from snn_data_lake.engine.brain import make_brain
+
+    _home_with_vision()
+    b = make_brain(seed=0, persist=True)
+    b._real_percept = [0.5] * 8
+    b._consume_perception()
+    b.close()
+    err = capfd.readouterr().err
+    assert "frozen=['vision']" in err
+    assert "PERCEPTION FROZEN at close: refused {'vision': 1}" in err
