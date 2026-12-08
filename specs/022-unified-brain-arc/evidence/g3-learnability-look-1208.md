@@ -149,3 +149,39 @@ replayed.
 for 2 of the 8 episodes. A fix would make the reader learn on what it is read on, so a wrong held read reaches the
 rule. That is its own pre-registered reader-rule row, and possibly a teach-key row (A's "cold-teach key == held
 key" check fails here for 2 of 8 items). The neurogenesis question (C6) stays open.
+
+## Replay round 2, seed 50193 (all 3 arms through teach:40, held read and real-learner encoder logged)
+
+All three arms came back REPRODUCED, on applied outcomes as in round 1. This round observes the stuck item
+directly; nothing here is inferred.
+
+- **Stuck item, observed.** In the held read at teach:40, item k = 7 (probe `oak owl`, wants GOAL) answers GREET
+  with lead -0.73; the other 7 are right. The read key for `oak owl` is unchanged by the admit (the cert:25 and
+  cert:50 keys are equal), because the GROWTH unit fires only on `oak fox` (draw:1 `fires_on`). So for C6: the
+  unit is silent on the stuck item. This is a label, not a cause (B).
+- **Teach input versus read input, per item (P's own learner encoder).**
+  - The 6 items whose read key the unit leaves alone, or whose read the unit changes the same way it changes the
+    teach input, are taught exactly as read: k = 1-6, with teach equal to the cert:50 key.
+  - The two `oak owl` items (k = 0 and 7) are taught on an input that differs from their read key in 211-223 of
+    256 rank-code dims. It also differs from their pre-admit key. Both differ in every epoch.
+- **Control.** BARE (no unit) teaches all 8 items exactly on their keys, with no gap. The gap appears only after
+  the admit.
+- **Mechanism, as observed.** Because the teach input for `oak owl` is not the read input, the teach-time answer
+  is right with margin while the held read is wrong. The `label_margin_v1` gate then deposits nothing, and the
+  reader is starved from epoch 33.
+- **Teach key.** `teach_key` is None on every call (not the cold-teach form).
+
+**Deviations from plan r3, disclosed:**
+1. Reproduction was checked by applied outcomes under a platform-label override, not by state digest. The digests
+   are not comparable across platforms.
+2. The overlay-inert red (two local runs, with and without the overlay, digest per step) is not done.
+3. `classify()` cannot see starvation (zero steps means no stuck rows), so it was not used for the verdict. The
+   verdict is read from the counts above.
+4. Red 3 asserts a weight period, not a C4 reading.
+5. One seed only. 50191 and 50196 (frozen) and the five creeping seeds are not replayed.
+
+**Lead, one seed (not a cause until A and B read it):** the admitted unit opens a gap between what the reader is
+taught on and what it is read on, for the items whose context or probe the unit touches. The reader's error gate
+never sees the wrong held read. This is a teach-versus-read input inconsistency created by growth, so the open
+question is how the teach-time features are built differently from the held key (`_reader_label_1a`'s `features`
+versus `posed_keys`).

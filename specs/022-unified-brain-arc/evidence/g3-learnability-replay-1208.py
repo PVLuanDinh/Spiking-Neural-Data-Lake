@@ -147,11 +147,37 @@ def main(seed, arm, out, stop_epoch=52):
                     "pass": getattr(self, "_teach_pass", None),
                     "reader_teach": self.factory.get("reader_teach"),
                     "features": [round(float(v), 6) for v in features],
+                    "code": [
+                        None if t is None else round(float(t), 6)
+                        for t in self.reader.learner.encode(features)
+                    ],
+                    "teach_key": self.factory.get("teach_key"),
                 }
             )
         return real_1a(self, value, event_id, features, answer, label)
 
     pp2.PosedActor._reader_label_1a = label_1a
+    real_read = R.rr._read
+
+    def read(brain, pid, seed_):
+        rec, items = real_read(brain, pid, seed_)
+        if pid == R.P and state["first_admit"]:
+            from snn_data_lake.readout.taught_problems import PROBLEMS
+
+            (epoch,) = PROBLEMS[pid].teach_epochs(seed_, 1)
+            log.append(
+                {
+                    "kind": "held_read",
+                    "step": state["step"],
+                    "items": [
+                        {**it, "probe": ep[-1].text, "k": k}
+                        for k, (it, ep) in enumerate(zip(items, epoch, strict=True))
+                    ],
+                }
+            )
+        return rec, items
+
+    R.rr._read = read
     R.Stepper.step, R._bind_p = step, bind
     il.SpikingInteractionLearner.interact = interact
     il.SpikingInteractionLearner._deposit = deposit
@@ -167,6 +193,7 @@ def main(seed, arm, out, stop_epoch=52):
         R.Stepper.step, il.SpikingInteractionLearner.interact = real_step, real_interact
         pp.platform_key, R._bind_p = real_platform, real_bind
         pp2.PosedActor._reader_label_1a = real_1a
+        R.rr._read = real_read
         il.SpikingInteractionLearner._deposit = real_deposit
     with open(out, "w") as f:
         f.write(json.dumps({"kind": "header", "seed": seed, "arm": arm, "verdict": verdict, "stop": stop_epoch, "platform_now": real_platform(), "platform_rows": recorded_platform}) + "\n")
