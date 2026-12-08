@@ -39,7 +39,7 @@ EXPECTED = {
     ("Brain._wake_tick", "buffer"): 1,
     ("Brain.recall_episode_durable", "_episode_consolidator"): 2,
     ("Brain.recall_episode_durable", "_episode_window"): 3,
-    ("Brain.recall_episode_durable", "load_episodes"): 1,
+    ("Brain.recall_episode_durable", "load_episodes"): 2,  # piece 2: the LakeChanged re-read
     ("Brain.respond", "_episode_consolidator"): 3,
     ("Brain.respond", "_episodic"): 2,
     ("Brain.respond", "recall_episode_durable"): 1,

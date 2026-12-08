@@ -385,7 +385,7 @@ class AutonomousArm:
         if self.workspace is not None:
             self._coalition_ring = SignalRing(slots=256)
             _coalition_log = _log()
-            _n0 = sum(1 for p in _coalition_log.replay() if p[:1] == _T_COALITION)
+            _n0 = _coalition_log.tag_count(_T_COALITION[0])  # piece 2 C2: a counter, not a walk
             self.workspace.attach_ring(self._coalition_ring, base_ordinal=_n0)
             self._coalition_journal = LakeJournaller(self._coalition_ring, _coalition_log)
             self._coalition_drained = 0  # records the lake actually wrote (accounting)

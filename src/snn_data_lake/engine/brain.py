@@ -3838,7 +3838,14 @@ class Brain:
 
             want = dict(cue) if isinstance(cue, dict) else None
             if want:
-                for ep in reversed(load_episodes()):  # newest first: the likelier match
+                from snn_data_lake.substrate.binlog import LakeChanged
+
+                try:
+                    episodes = load_episodes()
+                # piece 2: a compaction swapped the file mid-walk; read it again
+                except LakeChanged:
+                    episodes = load_episodes()
+                for ep in reversed(episodes):  # newest first: the likelier match
                     if is_subcue(want, ep):
                         return {
                             "episode": ep,
@@ -5805,18 +5812,31 @@ class Brain:
             return False
 
     def _g9_birth_records(self):
+        import os
+
         from snn_data_lake.growth.learning_progress import GoalStore
         from snn_data_lake.readout.posed_problem import _need
         from snn_data_lake.substrate.home import knowledge_path, require_isolated_home
 
         require_isolated_home()
+        # C5 (piece 2): each posed bind/admit event replayed at boot asked for this, and each ask built
+        # a GoalStore, i.e. a full walk of the lake. The answer is reused while the lake file's
+        # (path, size, mtime, inode) is unchanged; any write, a birth row included, changes it and the walk
+        # runs again (residual: stale()'s in-place-edit blind spot). Holds the born-unit rows between
+        # calls: the GoalStore rows the design names as the next memory row.
+        st = os.stat(lake := knowledge_path())
+        key = (str(lake), st.st_size, st.st_mtime_ns, st.st_ino)
+        cache = getattr(self, "_g9_birth_cache", None)
+        if cache is not None and cache[0] == key:
+            return dict(cache[1])
         records = {}
         for row in GoalStore(knowledge_path()).events():
             if row.get("kind") == "unit" and row.get("origin") == "born":
                 uid = row.get("unit_id")
                 _need(type(uid) is int and uid not in records, "duplicate/malformed real birth")
                 records[uid] = row
-        return records
+        self._g9_birth_cache = (key, records)
+        return dict(records)
 
     def _g9_reconcile(self, problem_ids):
         """Run the G3 reconciler (named refusal, no repair append) for these born populations."""
