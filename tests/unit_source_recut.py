@@ -312,7 +312,7 @@ def draw(brain, seed, arm, ordinal, uid, support):
         items.append((tuple(ip.ranks(text)), y, p))
     key = gl.candidate_stream_key(seed, P, ordinal)
     spec = gl.source_arm_spec(
-        "TARGETED" if arm == "GROWTH" else "SHAM",
+        "TARGETED" if arm in ("GROWTH", "CONTEXT") else "SHAM",
         n_support=len(support),
         negatives=_negatives(seed),
         seed=key,
@@ -322,6 +322,14 @@ def draw(brain, seed, arm, ordinal, uid, support):
         item = gl.witness_item(support, key, ordinal)
         text = eps[item][-1].text
         target = tuple(1 if t == text else -1 for t in own)
+    ctx = None
+    if arm == "CONTEXT":  # dormant (context-witness r1): not in ARMS, only an explicit CONTEXT run
+        item = gl.witness_item(support, key, ordinal)
+        text = eps[item][-1].text
+        target, partner, fallback = gl.context_witness_target(
+            [[t.text for t in ep] for ep in eps], labels, own, item
+        )
+        ctx = {"partner": partner, "fallback": fallback}
     row = gl.trace_train(
         list(gl.selective_w0(key, len(items[0][0]))),
         s0.THETA,
@@ -353,6 +361,7 @@ def draw(brain, seed, arm, ordinal, uid, support):
         "source_form": spec["target_form"],
         "clamp": spec["clamp"],
         "sign": spec["sign"],
+        **({} if ctx is None else {"context": ctx}),
     }
 
 
