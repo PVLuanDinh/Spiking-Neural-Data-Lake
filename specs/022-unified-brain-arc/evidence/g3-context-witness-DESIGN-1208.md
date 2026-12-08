@@ -1,4 +1,4 @@
-# G3 context-keyed witness target (unit-source row): DESIGN r1 (FROZEN pending R5's empirical half), 2026-12-08
+# G3 context-keyed witness target (unit-source row): DESIGN r1 FROZEN, 2026-12-08
 
 Status: r1 folds A (e3235ff8) and B (on 9ddfea236), both CONFIRM WITH CHANGES 17:50Z; D1 settled = TEXT-level
 first, episode-level `trace_train` only as fallback if a red or the dev gate fails. (Debate outcome 17:48Z: this row first; the reader multi-constraint row waits until
@@ -29,7 +29,9 @@ licence, the admission door, install, the reader, held silence, the exact door c
 order through the same pool, feeding each turn's grown-unit PSP (`segment_psp`) into it; `posed_keys` resets the
 pool once per EPISODE, not per turn, and `g5_readout_cells.pool_features` says "the caller owns episode-boundary
 resets". So a unit crossing on an earlier (context) turn changes the pool state the probe turn is read from.
-R5 checks this empirically before any build; if it fails, D1 flips to the episode-level form.
+Empirical half (feature measure, learnability look Round 3): SHAM's units raise the hard pair's key separation from
+0.0596 to 0.35-0.90 on 8 of 8 seeds, and the pair shares its probe text, so the difference comes from context turns.
+The premise holds; D1 stays TEXT-level. R5 is still built as a red.
 
 D1 (settled): this is the TEXT-level form (the unit still reads one text at a time). The episode-level
 form (a target on the whole cold episode key, the unit integrating across turns) is a bigger change to
@@ -48,8 +50,9 @@ what separates pairs in SHAM.
   the actually stuck pair (the pair holding the lowest cold lead) (B).
 - Dev gate on cold 50193 at the same pin as the cold replays; it reports the unit's share of the pair's |dphi|
   beside the binary "fires differently" (A, B).
-- Pre-data acceptance (B's scope): a minimum pair separation, a NUMBER plus the rule that derives it from the
-  feature-level measure (8 GROWTH and 8 SHAM counted runs, running), fixed before any seed is drawn.
+- Pre-data acceptance (B's scope): the new unit raises the stuck pair's |dphi| to >= 0.35, and no other pair falls
+  below its no-unit value. Rule: the smallest hard-pair separation among SHAM runs that learned in the teach phase
+  (50193: 0.3508); the second clause from SHAM 50191, whose units collapsed an easy pair to 0.0068.
 - Sized by simulation before any seed claim; power < 0.8 closes UNSIZED. Anchors disclosed (A): CONTEXT 4/7 (the
   SHAM proxy), TEXT 0/8 read cold; the TEXT anchor is updated if the 50191/50193/50196 cold runs show TEXT learning.
 - Scale cost: targets grow with conflicting pairs, at most one per witness item; per problem <= n_items / 2
@@ -62,5 +65,5 @@ what separates pairs in SHAM.
   and is counted.
 
 ## 4. Order
-Feature-level measure (running) -> fold A and B on r0 -> freeze -> build dormant -> dev gate on cold 50193 ->
+Feature measure done, r1 frozen -> build dormant -> dev gate on cold 50193 ->
 power sim -> counted run. First live use is Luan's.

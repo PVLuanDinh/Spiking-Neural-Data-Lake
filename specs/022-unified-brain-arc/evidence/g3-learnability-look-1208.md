@@ -341,3 +341,30 @@ separate every pair learned. **B's prediction holds at this level: the GROWTH wi
 apart, and separating the pair looks necessary but not sufficient.** Disclosed: this is a text-level proxy
 (binary "fires on a text"), not B's feature-level measure (the unit line's value on item 0 vs item 7 and its share
 of |dphi|). That needs the live state and is the next cheap step if the reviewers want it before choosing.
+
+### Round 3, feature-level pair measure (B, report-only; g3-learnability-pairfeature-1208.py)
+
+Each counted run (8 GROWTH, 8 SHAM) is replayed exactly from its stored rows to just after its last draw step. For
+each of its 4 conflicting pairs: |dphi| on the reader's cold keys with every unit's feed on, and with every feed
+row zeroed (all units removed, the solved set's included). The fixture's 4 pair types have the same no-unit
+separation on every seed: 1.0583, 1.0427 (the reservoir already separates them), 0.0211 and 0.0596 (hard).
+
+| pair type (no units) | GROWTH, with units | SHAM, with units |
+|---|---|---|
+| 0.0211 | 0.81-0.82 on 8 of 8 (the solved set's units already separate it) | 0.53-0.90 |
+| 0.0596 (the stuck pair on 50193) | **0.0596 on 7 of 8 (unchanged); 0.0865 on 50194** | **0.35-0.90 on 8 of 8** |
+| 1.04 / 1.06 | unchanged | 0.0068-1.26 (SHAM units sometimes collapse an easy pair: 50191 (1,4) 0.0068) |
+
+- **B's prediction holds at feature level:** the GROWTH unit leaves the hard pair's separation where it was
+  (unit share 0 on 7 of 8); SHAM's units raise it 6x to 15x on every seed (unit share 0.83-0.93).
+- **The text proxy was wrong once:** SHAM 50191 separates no pair at the text level but raises the hard pair to
+  0.73 here. Units feed sub-threshold PSP into the pool (`segment_psp`) even when they do not cross, so the binary
+  "fires on" proxy misses part of the effect. The feature-level number is the one to use.
+- **Separation is not sufficient:** SHAM 50191 did not learn and has an easy pair collapsed to 0.0068; SHAM 50190,
+  50194, 50197 did not learn with the hard pair at 0.82-0.88.
+- **R5's premise (context reaches the key) holds empirically:** both members of a pair share the probe text, so any
+  unit-made difference between their keys comes from context turns. SHAM's units move the hard pair from 0.0596 to
+  0.35-0.90.
+- **Proposed pre-data minimum separation (B):** 0.35 on the stuck pair's |dphi|, by the rule "the smallest hard-pair
+  separation among SHAM runs that learned in the teach phase" (50193: 0.3508). Plus: no other pair may fall below
+  its no-unit value (the 50191 collapse).
