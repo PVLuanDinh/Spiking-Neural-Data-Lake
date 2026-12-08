@@ -312,8 +312,14 @@ From GROUNDWORK-1203 section 2 (step 7 rows), the G356 sort, and specs/022 tasks
     restart ask.
 21. **Q5 checkpoint hashing time (PR 61)**: time real checkpoint hashing on Luan's machine at a lock turn; adopt R2's (path, size, mtime)
     cache only if it costs over about 1 s per boot.
+22. **test_agn_split has no linux pin (PR 14, ccd11412; relayed 2026-12-08)**: the pins are keyed by platform and only win32 is pinned (measured
+    at 1 torch thread); an unknown platform fails, so the test reds on ubuntu CI until a cloud thread measures a linux pin at 1 thread.
+23. **A test leaks `torch.set_num_threads` (PR 14, relayed 2026-12-08)**: a test in the same xdist worker leaves `torch.set_num_threads(1)`
+    behind (20 threads give the old digests, 1 thread gives the battery's). Unidentified; candidates: test_candidate_lifecycle,
+    test_g3_t0_baseline, test_grower, test_online_readout. Needed: find it and restore the count in a finally block.
 
 ## 5. Change log
+- 2026-12-08: section 4 items 22-23 (test_agn_split linux pin; torch thread-count leak, unidentified test).
 - 2026-12-08: section 4 item 17 marked BUILT on PR 61 (d2b68ba4); items 19-21 added (Q1-wide freeze precondition, Q2 perception field, Q5 hash timing).
 - 2026-12-07: section 4 item 18 (charge_all parallel vs serial order, region_wiring, non-blocking; reviewer A).
 - 2026-12-07: section 4 item 17 (silent perception-asset fallback, unowned, P3-type; reviewer A).
