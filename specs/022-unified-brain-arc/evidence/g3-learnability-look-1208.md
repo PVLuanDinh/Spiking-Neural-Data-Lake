@@ -368,3 +368,20 @@ separation on every seed: 1.0583, 1.0427 (the reservoir already separates them),
 - **Proposed pre-data minimum separation (B):** 0.35 on the stuck pair's |dphi|, by the rule "the smallest hard-pair
   separation among SHAM runs that learned in the teach phase" (50193: 0.3508). Plus: no other pair may fall below
   its no-unit value (the 50191 collapse).
+
+### Cold runs 50191 and 50196, and the overlay-inert pair (2026-12-08)
+
+Cold key, cap 400, same pin as cold 50193. Solved = the teach phase ran to its end with the floors met.
+
+| seed | GROWTH (TEXT) | SHAM | BARE |
+|---|---|---|---|
+| 50191 | no; touched 8/8 at 177, 7/8 at 400, 2 draws | no; 7/8 at 400, 4 draws | no; touched 8/8 at 175, 5/8 at 400 |
+| 50193 | no (round 3) | yes, epoch 30 | no |
+| 50196 | no; touched 8/8 at 38, 7/8 at 400 | yes, epoch 26 | no; touched 8/8 at 224, 5/8 at 400 |
+
+TEXT reads 0/3 cold, so the TEXT anchor for the power simulation stays 0. SHAM learns 2/3 cold. No run voided
+(applied != stored after bind is expected: every later step is live).
+
+Overlay-inert pair, 50193 GROWTH to epoch 60: warm (overlay on) and warm-bare (overlay off) agree read for read
+at every logged epoch (same right count, lead and max |w|), and both match the stored outcomes on all 60 epochs.
+The overlay changes nothing.
