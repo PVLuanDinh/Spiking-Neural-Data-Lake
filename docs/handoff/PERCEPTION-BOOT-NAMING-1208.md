@@ -58,3 +58,21 @@ new.
 (before `_attach_percept_transitions`), one call line after the prototype restore. Check the
 `failed` rule (`loaded[env] is None` with the file present), and the `home` rule
 (`n_units` or a carried `vis`/`aud` record).
+
+## Round 1 answers folded (2026-12-08, reds 59756e00, build f04d3d4b)
+
+- **Q1 (A+B agree): freeze.** A kind missing for `home` or `failed` is read-only for the whole boot:
+  `_consume_perception` refuses its percepts, counted in `_perception_refused[kind]`; its restored
+  prototypes flush byte-equal (red). The other kind keeps learning (red). `configured` with no home
+  prototypes boots degraded as built, not frozen (red). Callers that force stdlib with absent paths
+  (test_ci1_driver, test_perception_assets_root) now get the DEGRADED line only; nothing refuses
+  them (C). A's wider freeze (grower observe, arm recruitment, proto_recruit rows) is in the
+  reconciled proposal below, not built.
+- **failed attribution (C+D MEDIUM): fixed.** Each except keeps the failing stage's asset and
+  `repr(exc)`; `missing` names that file, its kind and the error (red: good checkpoint + corrupt pack
+  names the pack). Shared setup failure names stage `setup` for both kinds.
+- **Q3 (C, compatible with A/B/D):** encoder loaded with no pack = `why: "pack"`, named, not frozen;
+  tier `eprop-snn` with `real=False` printed side by side (red).
+- **C low:** boot and `_asset_sha` both use `os.path.isfile` now.
+- **Not built, noted:** D's T052-iii contract-shape check (`why: "contract"`); C's table-equality red
+  between brain.py and R2's `_PERCEPTION_ASSETS`, owed when PR 55 and this branch meet.
