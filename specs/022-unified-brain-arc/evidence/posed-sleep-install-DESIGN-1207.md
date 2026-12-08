@@ -250,3 +250,8 @@ composite on a port Brain (the dev gate exercises it). Nothing was read from the
   all together. Nothing planted. So attempt 2's difference was the fixture's live-identity plant, not
   codec loss.
 - 37 reds pass in tests/test_posed_sleep_install.py.
+- A + B confirmed 809ff6745 (00:26-00:27Z, relayed). A: the dependent red proves routing, not a real
+  composite's response; the owed copy-invariant fixture row also covers "a composite whose unit actually
+  reads", so the guard is shown once on a computing composite. B: HIGH closed by (i); in the dev-gate
+  record attempt 2's GUARD_OTHERS refusal is an instrument artefact (fixture plant on a copy, this
+  section), listed as a stopped attempt with nothing read.
