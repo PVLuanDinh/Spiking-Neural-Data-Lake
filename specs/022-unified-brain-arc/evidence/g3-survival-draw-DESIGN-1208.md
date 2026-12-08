@@ -246,3 +246,31 @@ deciding endpoint, A's pre-written and reported beside it.** Reason: in 2.1 a bi
 SHAM lifts at 2.6-2.9 ended NOT SOLVED), so a margin win could adopt a rule that solves less; SOLVED-LEARNED is a
 solve, and it is the route A and B both flagged (GROWTH 0/8 learned, SHAM 4/8). It is also the better-powered
 endpoint at n = 20 (.98). band_margin stays pre-written so the margin question is answered on the same seeds.
+
+## 10. Pre-claim simulation result (2026-12-08, after the r3 freeze): the row closes UNSIZED
+
+The owed simulation (`g3-survival-draw-power-sim-1208.py`, seed 1208, 20,000 runs per cell) models one seed pair
+as: a shared learned solve with probability L (the arms see the same teaching stream); C licensed checkpoints; at
+each, k = 4 births, each eligible under the night licence with probability p_e, staged margins uniform on the
+counted run's SHAM lift range 1.6-3.0; an admitted survivor reaches SOLVED-HELD with durability b = 1/7 (SHAM:
+1 of 7 lifts installed). Planted effect: the largest-margin eligible birth is durable with probability `top`.
+Planted null: durability does not depend on margin. Reading: the counted run's rule (6 or more discordant pairs
+for SURVIVE, none against). Design check: discordance 3/8 all favouring reproduces .82.
+
+| anchors | E1 power at n = 20, best case (top = 1) |
+|---|---|
+| measured: L = 0.5 (SHAM learned 4/8), p_e = 0.35 (7/20), C = 1-3 | 0.000-0.013 |
+| p_e = 0.6, L = 0.5 | 0.000-0.250 |
+| L = 0 (no learned solve), p_e = 0.35 | 0.023-0.217 |
+| L = 0, p_e >= 0.6, C = 1 only | 0.92-1.00 (the only cells above .8) |
+
+Planted null false wins: 0.000-0.004 in every cell (the rule is safe; it is blind). Why: the licensing filter
+makes POOL-RANDOM offer only licensed births too, so the two arms differ only when two or more births are eligible
+AND they pick differently AND that choice changes the solve; learned solves are concordant; one reverse pair voids
+a win. Endpoint 1 is a reading of SURVIVE (adoption requires it), so under r3's own rule ("below .8 the row closes
+UNSIZED, as T13 did") **the row closes UNSIZED before any seed or driver build.** This is not a null on survival
+selection; it names its scale (n = 20, the r3 rule, the counted run's anchors). No seed is requested.
+
+Built and kept on this branch only: the pure pieces (`growth_loop.birth_key`, `survival_licence`, `survive_pick`,
+`best_rejected`) with 16 tests (b7b9f19dc). They have no live caller; under P3 they are retired with the row unless
+A and B re-size it (a different endpoint with a denser signal, e.g. per-checkpoint licence survival, not a larger n).
