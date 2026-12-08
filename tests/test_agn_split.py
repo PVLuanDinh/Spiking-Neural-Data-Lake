@@ -9,6 +9,7 @@ or names the per-step option or the AGN harness."""
 import hashlib
 import pathlib
 import re
+import sys
 
 import torch
 
@@ -16,9 +17,16 @@ from snn_data_lake.plasticity.eprop_kernel import bptt_grads
 from snn_data_lake.sensorimotor.eprop_shd import EpropAudioNet, eprop_grads
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
+# Port-golden pin rule: keyed by platform, the owner's machine is the authority, an unknown key
+# fails. Pinned at ONE torch thread: the CPU reduction order (so the last float bits) moves with
+# torch.get_num_threads() -- measured on 97e62bc4 and on this branch, win32 torch 2.11.0+cu128:
+# 20 threads gives eprop 23100ec3 / bptt e3746154, 1 thread gives the pins below, on BOTH heads.
+# A test elsewhere in a pytest worker leaving set_num_threads(1) made the 2026-12-07 battery red.
 PRE_SPLIT = {  # measured on 97e62bc4 (per-step option present), [B] label, seed 3, hidden 64
-    "eprop": "23100ec32bf5585468017bf1a4e12194713102ebcb4559cf2d62ab5906fe6889",
-    "bptt": "e374615471a9239af1780aa5dc13bb73a52f89abe9d50133d6b8cdb1deb13eb5",
+    "win32": {
+        "eprop": "0b80c94cf7c4d56d108ea3fa333c2019cba757c0bfaa205f3981b468bca8de50",
+        "bptt": "4b4f50ebfaa15a82435f259f19d91aafbf6224b0f4d997f552c4f10603982b31",
+    },
 }
 
 
@@ -31,12 +39,19 @@ def _digest(grads):
 
 
 def test_a_label_step_gives_the_pre_split_grads():
-    g = torch.Generator().manual_seed(3)
-    x = (torch.rand(4, 30, 700, generator=g) < 0.05).float()
-    y = torch.tensor([1, 5, 0, 20])
-    net = EpropAudioNet(channels=700, num_classes=21, hidden=64, seed=0)
-    assert _digest(eprop_grads(net, x, y)[0]) == PRE_SPLIT["eprop"]
-    assert _digest(bptt_grads(net, x, y)) == PRE_SPLIT["bptt"]
+    assert sys.platform in PRE_SPLIT, f"no pre-split pin for platform {sys.platform!r}"
+    pin = PRE_SPLIT[sys.platform]
+    threads = torch.get_num_threads()
+    torch.set_num_threads(1)
+    try:
+        g = torch.Generator().manual_seed(3)
+        x = (torch.rand(4, 30, 700, generator=g) < 0.05).float()
+        y = torch.tensor([1, 5, 0, 20])
+        net = EpropAudioNet(channels=700, num_classes=21, hidden=64, seed=0)
+        assert _digest(eprop_grads(net, x, y)[0]) == pin["eprop"]
+        assert _digest(bptt_grads(net, x, y)) == pin["bptt"]
+    finally:
+        torch.set_num_threads(threads)
 
 
 _SPLIT_NAMES = re.compile(
