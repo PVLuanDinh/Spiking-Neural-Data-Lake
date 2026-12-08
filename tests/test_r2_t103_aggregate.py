@@ -41,3 +41,26 @@ def test_an_owned_criterion_that_does_not_pass_is_refused():
     blocks["P2"][0]["R2-c6"] = "RED"
     with pytest.raises(ValueError, match="R2-c6: P2 owns it"):
         agg.aggregate(blocks)
+
+
+def test_blocks_on_unequal_or_partly_unnamed_perception_are_never_joined():
+    """C4 (PR 59 trace): a block's verdict carries the perception record its seeds shared; blocks
+    whose records differ, or where one block names one and another does not, are refused."""
+    real = {"tier": "eprop-snn", "real": True, "audio": False, "assets": {}}
+    for other in (dict(real, tier="stdlib"), None):
+        blocks = agg.load(DIRS)
+        for part in blocks:
+            blocks[part][0]["perception"] = real
+        blocks["P2"][0]["perception"] = other
+        with pytest.raises(ValueError, match="perception"):
+            agg.aggregate(blocks, "machine platform, real tier")
+
+
+def test_the_reading_names_the_platform_and_the_shared_perception():
+    real = {"tier": "eprop-snn", "real": True, "audio": False, "assets": {}}
+    blocks = agg.load(DIRS)
+    for part in blocks:
+        blocks[part][0]["perception"] = real
+    r = agg.aggregate(blocks, "machine platform (win32), real tier eprop-snn")
+    assert r["verdict"].startswith("T103 MET, machine platform (win32), real tier eprop-snn")
+    assert r["perception"] == real

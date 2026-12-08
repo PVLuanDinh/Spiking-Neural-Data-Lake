@@ -28,12 +28,21 @@ OWNERS = {
 NOT_RUN = "not run in this block"
 
 
-def aggregate(blocks):
+CLOUD = "cloud platform"
+
+
+def aggregate(blocks, platform=CLOUD):
     """`blocks`: {part: (verdict dict, tally names not applicable to it)}. Returns the reading,
-    or raises ValueError naming the first line it refuses."""
+    or raises ValueError naming the first line it refuses. `platform` names the run (the recorded
+    cloud reading is the default); blocks that carry a perception record (built after the counted
+    cloud blocks) must all carry the SAME one, and a block without one cannot join them."""
     if sorted(blocks) != ["P1", "P2", "P3"]:
         raise ValueError(f"T103 needs exactly P1, P2 and P3, got {sorted(blocks)}")
     reading = {"criteria": {}, "tallies": {}}
+    pers = {json.dumps(v.get("perception"), sort_keys=True) for v, _ in blocks.values()}
+    if len(pers) > 1:  # C4: never join blocks of unequal or partly unnamed perception
+        raise ValueError(f"blocks ran on unequal or unnamed perception records: {sorted(pers)}")
+    reading["perception"] = json.loads(pers.pop())
     for part, (v, _) in blocks.items():
         if v.get("part") != part:
             raise ValueError(f"{part}: verdict.json names part {v.get('part')!r}")
@@ -59,7 +68,7 @@ def aggregate(blocks):
                 else:
                     raise ValueError(f"{part}: {kind} {name} is false and not named not-applicable")
         reading["tallies"][part] = shown
-    reading["verdict"] = "T103 MET, cloud platform (P1-P3, 24 seeds), same platform"
+    reading["verdict"] = f"T103 MET, {platform} (P1-P3, 24 seeds), same platform"
     return reading
 
 
@@ -76,4 +85,8 @@ def load(dirs):
 
 
 if __name__ == "__main__":
-    print(json.dumps(aggregate(load(sys.argv[1:])), indent=1, sort_keys=True))
+    args = sys.argv[1:]
+    platform = CLOUD
+    if args[:1] == ["--platform"]:
+        platform, args = args[1], args[2:]
+    print(json.dumps(aggregate(load(args), platform), indent=1, sort_keys=True))
