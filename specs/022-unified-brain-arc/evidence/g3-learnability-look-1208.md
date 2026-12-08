@@ -94,3 +94,58 @@ the replay decides between C1, C4 and C5, and C2 covers the creeping seeds.
    - A planted two-item conflict must read as C4, with its period (B).
 6. **Scope.** Exposed seeds only, report-only, no code change. Any fix becomes its own pre-registered reader-rule
    row, because the rule is e-prop-governed. If C4 holds, the candidate fix is the multi-constraint step B listed as "not tried" on Dec 7.
+
+## Replay result, seed 50193 (2026-12-08, report-only)
+
+Scripts: `g3-learnability-replay-1208.py` (overlay plus replay) and `g3-learnability-classify-1208.py` (classifier
+plus reds). All three arms were replayed from the stored rows through teach:52.
+
+**Reproduction.** All three runs came back REPRODUCED: every step's applied outcome (teach right / min_lead /
+max |w|, the admit outcome) equals the stored row exactly. This was on a different platform: Windows, numpy
+2.5.1, against the rows' Linux numpy 2.5.5. The platform label was overridden so the resume refusal would not
+fire; the override is disclosed in the script.
+
+The recorded state digest is NOT comparable across platforms: bind already differs on Windows. That makes the
+state-digest overlay red OWED, not done. It needs two local runs, one with and one without the overlay, compared
+step by step.
+
+**Reds.**
+- Planted silent output reads C1.
+- A planted nonzero-error item moves the weights.
+- A planted two-item conflict reads a weight period of 1.
+- All three are green on a real learner.
+
+**Finding 1: the GROWTH reader is starved, not cycling.** After epoch 32, P's reader receives ZERO learning steps
+through epoch 52. The rows show `min_lead` -0.732 and max |w| 1.88 held constant. SHAM and BARE on the same seed
+keep receiving 1 to 6 steps per epoch.
+- **Not C4:** nothing moves, so nothing cancels.
+- **Not C2:** max |w| is 1.88, well under the 4.0 band.
+
+**Finding 2: the reason is the teach-time gate, which reads a different input than the held read (C5).**
+- **What the gate does:** in `label_margin_v1` (`PosedActor._reader_label_1a`), a right teach-time answer whose
+  lead clears m_r deposits nothing.
+- **What the GROWTH reader shows:** from epoch 27 to epoch 52 it answers all 8 teach episodes right, and with
+  margin from epoch 33. The held read meanwhile stays 7/8.
+- **The input mismatch:** mapping each teach input (encoded) onto the certificate's 8 keys shows that 6 keys are
+  taught exactly, every epoch. Keys 0 and 7 are NEVER taught as read; 2 teach inputs per epoch are not any
+  certificate key.
+- **Which item is stuck:** for the 6 taught keys, a right-with-margin teach answer implies a right read, because
+  the weights are frozen. So the stuck item is one of the two untaught keys. This is inferred; the per-item read
+  was not logged.
+- **So:** the error gate is silent (C1-shaped) because the reader is taught on a different input than the one it
+  fails on.
+
+**SHAM on the same seed** has the same kind of mismatch: keys 1 and 3 are not taught as read, and 80 teach inputs
+are not keys. It still learned 8/8 by epoch 39. Its wide-margin unit (1.65 against GROWTH's 0.29) let the
+solution on the taught inputs carry over to the untaught read keys. This links C3 and C5: a narrow margin does
+not transfer across the teach and read gap.
+
+**C6 (unit silent on the stuck item)** was not logged in this pass and is OWED.
+
+**Scope.** One seed (50193). The other two frozen seeds (50191, 50196) and the five creeping seeds are not yet
+replayed.
+
+**What this points to (not a claim, not a fix):** the teach path and the held read do not present the same input
+for 2 of the 8 episodes. A fix would make the reader learn on what it is read on, so a wrong held read reaches the
+rule. That is its own pre-registered reader-rule row, and possibly a teach-key row (A's "cold-teach key == held
+key" check fails here for 2 of 8 items). The neurogenesis question (C6) stays open.
