@@ -74,6 +74,8 @@ process-global torch RNG -- see `train_and_eval`. GPU is not bit-exact.
 """
 
 import argparse
+import hashlib
+import math
 import os
 import sys
 import tempfile
@@ -391,6 +393,31 @@ class EpropAudioEncoder(EpropEncoderBase):
         _, latent = self.net(x)
         return latent[0] if single else latent
 
+    def reset_stream(self):
+        """CI-IN (T128): forget the streaming state; the next `step_frame` starts a new recording."""
+        self._stream = None
+
+    @torch.no_grad()
+    def step_frame(self, frame):
+        """CI-IN (T128): ONE frame [C] of a streamed recording -> the hidden layer's kappa-filtered spike
+        trace zbar [hidden] (a list), carrying v, z and zbar to the next call. The per-step input drive
+        (x_t @ W_in.T) matches `eprop_grads`' forward half and the CI-IN confirmatory harness, which
+        `forward` does not (it precomputes x @ W_in.T for the whole window; not bit-identical)."""
+        net = self.net
+        x = torch.as_tensor(frame, dtype=torch.float32, device=self.device).reshape(1, -1)
+        if x.shape[1] != net.n_in:
+            raise ValueError(f"REFUSED: frame width {x.shape[1]}, encoder expects {net.n_in}")
+        if getattr(self, "_stream", None) is None:
+            zeros = torch.zeros(1, net.hidden, device=self.device)
+            self._stream = (zeros, zeros, zeros)
+        v, z, zbar = self._stream
+        cur = x @ net.W_in.t() + z @ (net.W_rec * net.offdiag_mask(self.device)).t()
+        v = net.alpha * v - net.v_th * z + cur
+        z = (v >= net.v_th).float()
+        zbar = net.kappa * zbar + z
+        self._stream = (v, z, zbar)
+        return zbar[0].tolist()
+
     @torch.no_grad()
     def classify(self, audio_frame):
         x, single = self._prep(audio_frame, "classify")
@@ -404,6 +431,147 @@ class EpropAudioEncoder(EpropEncoderBase):
 # reasoning/snn_ssm_shd.load_shd: ToFrame(sensor_size=SHD.sensor_size, n_time_bins=T) -> frames per sample,
 # reshaped to [T, channels]. Streamed through a torch DataLoader (no in-memory cap; the full dataset flows).
 # ----------------------------------------------------------------------------
+class EncoderInput:
+    """CI-IN's input map (RESULT-CI-IN-PROJ-1202: ENC replaced the fixed projection, P2). One raw frame
+    x (700 SHD channels) per tick -> u in [0, 1]^hidden for the reservoir, in the frozen r5.1 order:
+
+      x_n = (x - mean) / sd      per channel; a channel whose training sd is 0 maps to 0
+      zbar = encoder.step_frame(x_n)   the frozen e-prop layer's kappa-filtered spike trace
+      u   = clip(c * zbar, 0, 1)
+
+    mean, sd and c are fitted ONCE by the caller on its training set, then frozen. `reset()` starts a new
+    recording (Brain.break_chain calls it). `record()` is the lake record (P4b): the normaliser, c, the
+    net's config and every weight, with the sha256 of the weights' exact bits; `from_record()` rebuilds it
+    and REFUSES a foreign schema, a malformed record or a weight hash mismatch. Ported from the retired
+    reservoir/input_projection (its normaliser rule, clip, record schema discipline and refusals).
+
+    SECOND SCHEMA (CI1 PREREG v6 0b item 1, P2 ruling: one class, schema-dispatched from_record, one
+    restore): `EncoderInput.projection(P, mean, sd, c)` is the fixed label-free projection r5 measured,
+    u = clip(c * max(P x_n, 0), 0, 1) with P (hidden x d_in) frozen, no state; its record
+    "ci_in.projection.v1" carries P with the sha256 of its exact bits. The retired input_projection.py is
+    NOT restored: its formula lives here as this schema."""
+
+    SCHEMA = "ci_in.encoder.v1"
+    PROJECTION_SCHEMA = "ci_in.projection.v1"
+
+    def __init__(self, encoder, mean, sd, c):
+        m, sdv = [float(v) for v in mean], [float(v) for v in sd]
+        if len(m) != encoder.net.n_in or len(sdv) != len(m):
+            raise ValueError(
+                f"REFUSED: normaliser widths {len(m)}/{len(sdv)} vs encoder {encoder.net.n_in}"
+            )
+        if any(not math.isfinite(v) for v in m + sdv) or any(v < 0 for v in sdv):
+            raise ValueError("REFUSED: normaliser holds a non-finite or negative value")
+        if not (math.isfinite(c) and c > 0):
+            raise ValueError(f"REFUSED: non-positive c ({c})")
+        self.encoder, self.mean, self.sd, self.c = encoder, m, sdv, float(c)
+        self.d_in, self.out = len(m), encoder.net.hidden
+        self.P = None
+
+    @classmethod
+    def projection(cls, P, mean, sd, c):
+        """The projection schema: a frozen P (hidden x d_in), no encoder, no state."""
+        rows = [[float(v) for v in row] for row in P]
+        if not rows or any(len(r) != len(rows[0]) for r in rows):
+            raise ValueError("REFUSED: the projection must be a non-empty rectangular matrix")
+        if not all(math.isfinite(v) for r in rows for v in r):
+            raise ValueError("REFUSED: the projection holds a non-finite value")
+        stub = type(
+            "_Width", (), {"net": type("_N", (), {"n_in": len(rows[0]), "hidden": len(rows)})}
+        )
+        out = cls(stub, mean, sd, c)  # the same normaliser and c checks as the encoder schema
+        out.encoder, out.P = None, rows
+        return out
+
+    def reset(self):
+        if self.encoder is not None:  # a projection carries no state
+            self.encoder.reset_stream()
+
+    def apply(self, frame):
+        x = [float(v) for v in frame]
+        if len(x) != self.d_in:
+            raise ValueError(f"REFUSED: frame width {len(x)}, input map expects {self.d_in}")
+        if not all(math.isfinite(v) for v in x):
+            raise ValueError("REFUSED: frame holds a non-finite value")
+        xn = [
+            (v - mu) / sd if sd > 0 else 0.0
+            for v, mu, sd in zip(x, self.mean, self.sd, strict=True)
+        ]
+        if self.P is not None:
+            return [
+                min(
+                    1.0,
+                    max(0.0, self.c * max(0.0, math.sumprod(row, xn))),
+                )
+                for row in self.P
+            ]
+        return [min(1.0, max(0.0, self.c * v)) for v in self.encoder.step_frame(xn)]
+
+    @staticmethod
+    def _weights(net):
+        return {k: v.detach().cpu().tolist() for k, v in sorted(net.state_dict().items())}
+
+    @staticmethod
+    def _sha(weights):
+        h = hashlib.sha256()
+        for k in sorted(weights):
+            h.update(k.encode("ascii"))
+            h.update(repr(_flat_hex(weights[k])).encode("ascii"))
+        return h.hexdigest()
+
+    def record(self):
+        if self.P is not None:
+            return {
+                "schema": self.PROJECTION_SCHEMA,
+                "c": self.c,
+                "mean": list(self.mean),
+                "sd": list(self.sd),
+                "P": [list(r) for r in self.P],
+                "P_sha256": self._sha({"P": self.P}),
+            }
+        w = self._weights(self.encoder.net)
+        return {
+            "schema": self.SCHEMA,
+            "config": self.encoder.net.config(),
+            "c": self.c,
+            "mean": list(self.mean),
+            "sd": list(self.sd),
+            "weights": w,
+            "weights_sha256": self._sha(w),
+        }
+
+    @classmethod
+    def from_record(cls, rec):
+        """Dispatch on the record's schema (the ONE restore path); anything else is REFUSED."""
+        if isinstance(rec, dict) and rec.get("schema") == cls.PROJECTION_SCHEMA:
+            try:
+                if cls._sha({"P": rec["P"]}) != rec["P_sha256"]:
+                    raise ValueError("projection does not match its recorded sha256")
+                return cls.projection(rec["P"], rec["mean"], rec["sd"], rec["c"])
+            except (KeyError, TypeError, AttributeError, ValueError) as exc:
+                raise ValueError(f"REFUSED: input-map record unreadable: {exc}") from None
+        try:
+            if rec.get("schema") != cls.SCHEMA:
+                raise ValueError(f"foreign schema {rec.get('schema')!r}")
+            if cls._sha(rec["weights"]) != rec["weights_sha256"]:
+                raise ValueError("weights do not match their recorded sha256")
+            net = EpropAudioNet(**rec["config"])
+            net.load_state_dict({k: torch.tensor(v) for k, v in rec["weights"].items()})
+            out = cls(EpropAudioEncoder(net), rec["mean"], rec["sd"], rec["c"])
+        except (KeyError, TypeError, AttributeError, ValueError, RuntimeError) as exc:
+            raise ValueError(f"REFUSED: input-map record unreadable: {exc}") from None
+        if cls._sha(cls._weights(out.encoder.net)) != rec["weights_sha256"]:
+            raise ValueError("REFUSED: rebuilt encoder does not match its recorded sha256")
+        return out
+
+
+def _flat_hex(v):
+    """Every float of a nested list as float.hex(), flattened (exact bits, no struct)."""
+    if isinstance(v, list):
+        return [h for item in v for h in _flat_hex(item)]
+    return [float(v).hex()]
+
+
 def _shd_collate(batch):
     """Stack a list of (frame, label) into (x [B, T, channels], y [B] long). Each tonic frame comes back
     as [T, 700, 1, 1]; reshape to [T, 700]."""
