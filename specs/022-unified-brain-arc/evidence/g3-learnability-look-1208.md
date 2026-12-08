@@ -320,3 +320,24 @@ read, rolled back). Run at cert:50 and cert:250; the two agree to 3 decimals.
 - **Hypothesis for the next row, not tested:** the GROWTH draw's witness target is per TEXT; items 0 and 7 share
   the probe text 'oak owl' and differ only by context. A text-keyed unit cannot separate them, which may be why
   growth does not help on this pair while SHAM's unit (lift margin 2.3-3.0) does.
+
+### Round 3, per-unit pair check (A and B, report-only, from the stored counted rows)
+
+(b) not run: explained by the normalised bound (A, B). Recorded.
+
+For every admitted unit in all 8 GROWTH and 8 SHAM counted runs: each draw row records the texts the unit fires
+on (`fires_on`). Each fixture has 4 conflicting pairs (same probe text, opposite labels, different context).
+A unit "separates" a pair when the set of its firing texts present in the two episodes differs.
+
+| arm | pairs any admitted unit separates | learned in the teach phase (counted) |
+|---|---|---|
+| GROWTH, 8 seeds | 0 of 32 (every admitted unit fires on one text: 'oak fox' x7, 'elm owl', 'oak owl') | 0 of 8 |
+| SHAM 50192, 50193, 50195, 50196 | 16 of 16 | 4 of 4 |
+| SHAM 50190, 50194, 50197 | 12 of 12 | 0 of 3 |
+| SHAM 50191 | 0 of 4 | 0 of 1 |
+
+Across both arms: no run whose units separate no conflicting pair learned (0 of 9); 4 of 7 runs whose units
+separate every pair learned. **B's prediction holds at this level: the GROWTH witness unit does not tell the pair
+apart, and separating the pair looks necessary but not sufficient.** Disclosed: this is a text-level proxy
+(binary "fires on a text"), not B's feature-level measure (the unit line's value on item 0 vs item 7 and its share
+of |dphi|). That needs the live state and is the next cheap step if the reviewers want it before choosing.
