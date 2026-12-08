@@ -244,9 +244,19 @@ def test_legacy_layer_holds_exactly_the_moved_modules_and_the_provider_returns_i
     # 341 + 4 - 1 = 344 (measured by import).
     # 2026-12-02: instruments.g1c_real_pool (v26 real-pool arms), one more REGIONS-only
     # row: 344 + 1 = 345.
+    # 2026-12-03: instruments.ci1_stream (CI1 v6 task stream), one more REGIONS-only row: 346.
+    # 2026-12-04: instruments.ci1_arms (CI1 v6 arm table), one more REGIONS-only row: 347.
+    # 2026-12-04: instruments.ci1_eval (CI1 v6 eval path), one more REGIONS-only row: 348.
+    # 2026-12-04: instruments.ci1_ledger (CI1 v6 ledger), one more REGIONS-only row: 349.
+    # 2026-12-04: instruments.ci1_census (CI1 v6 R-L5), one more REGIONS-only row: 350.
+    # 2026-12-04: instruments.ci1_store_audit (CI1 v6 s3.8), one more REGIONS-only row: 351.
+    # 2026-12-04: instruments.ci1_driver (CI1 v6 per-task driver), one more REGIONS-only row: 352.
+    # 2026-12-07: instruments.ci1_preseed (CI1 v6 pre-seed case table) was registered
+    # without its bump;
+    # one more REGIONS-only row: 353 (measured by import on the PR 14 merge head).
     # 2026-12-05/piece 3 commit 1: substrate.boot_checkpoint, a REGIONS-only row differing from its
-    # region: 345 + 1 = 346 (measured by import).
-    assert len(S._MOVED) == 346 and "claustrum" not in S._MOVED
+    # region: 353 + 1 = 354 (measured by import on the merge of the PR 22 restack).
+    assert len(S._MOVED) == 354 and "claustrum" not in S._MOVED
     assert {"grower", "organoid_ingest", "p5b_gate", "rpe_charge", "readout_staleness"} <= set(
         S._MOVED
     )  # A-m2

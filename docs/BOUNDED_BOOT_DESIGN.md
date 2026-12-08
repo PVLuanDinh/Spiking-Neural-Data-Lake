@@ -206,7 +206,12 @@ tamper or mismatch still refuses boot. Tests and the replay-hydration instrument
 - **F1 retired** (d44635c8): the per-pass string memo and its test are gone.
 - **Mixed journal (A1/B2), tracemalloc above R, fresh process:** 8k events: 452 vs 2,911 B/event held (new vs old);
   80k: held 45.2 vs 1,287.6 B/event, boot peak 135.9 vs 2,924.2 B/event, receipt 30.5 KB vs 23.2 MB, both
-  restoring 1,000 grower pairs. 800k (new only): pending. The held bound is O(sessions + id gaps + refusals ever +
+  restoring 1,000 grower pairs. 800k (new only, 692e52c9): held 6.9 B/event (about 5.5 MB total vs 3.6 MB at
+  80k, so about 2.6 B per added event), boot peak 128.7 B/event, receipt 304 KB. The PEAK stays near 130 B/event
+  because every walk re-runs the classifier, whose seen-ids (gaps) and sleep-key sets grow with id gaps and sleep
+  ticks during that walk and are freed at its end (traced with tracemalloc at 60k of 80k: decoded sleep_id strings
+  held by the sleep keys, plus the run-length set). This synthetic journal is sleep-tick heavy, so it is close to
+  the worst case of that term. The held bound is O(sessions + id gaps + refusals ever +
   sleep ticks), not O(1): a journal with many id gaps or refusals grows with them.
 - **Identity, old vs new by value:** IDENTICAL on clean50k, dirty2k, dup, mixed, percept, trunc, including the
   checkpoint and bad-digest cases, after every change above.
