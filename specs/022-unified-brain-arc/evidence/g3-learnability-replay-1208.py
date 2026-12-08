@@ -43,9 +43,12 @@ def main(seed, arm, out, stop_epoch=52, mode="replay"):
     seed, stop_epoch = int(seed), int(stop_epoch)
     assert mode in ("replay", "warm", "warm-bare", "cold"), mode
     live = mode != "replay"
+    # CONTEXT (context-witness r1 dev gate) has no counted rows: it borrows GROWTH's, which are live after bind
+    src = "GROWTH" if arm == "CONTEXT" else arm
+    assert live or src == arm, "CONTEXT runs live only"
     tmp = pathlib.Path(tempfile.mkdtemp(prefix="learnability-"))
     rows = tmp / f"{seed}-{arm}.rows.jsonl"
-    with gzip.open(ROWS / f"{seed}-{arm}.rows.jsonl.gz", "rt") as f, open(rows, "w") as g:
+    with gzip.open(ROWS / f"{seed}-{src}.rows.jsonl.gz", "rt") as f, open(rows, "w") as g:
         shutil.copyfileobj(f, g)
     stored = {}
     with open(rows) as f:
@@ -165,7 +168,7 @@ def main(seed, arm, out, stop_epoch=52, mode="replay"):
     # per-step state digest check still runs, so any platform difference shows up as a VOID, never a pass.
     from snn_data_lake.readout import posed_problem as pp
 
-    with gzip.open(ROWS / f"{seed}-{arm}.rows.jsonl.gz", "rt") as f:
+    with gzip.open(ROWS / f"{seed}-{src}.rows.jsonl.gz", "rt") as f:
         recorded_platform = json.loads(f.readline())["platform"]
     real_platform = pp.platform_key
     pp.platform_key = lambda: recorded_platform

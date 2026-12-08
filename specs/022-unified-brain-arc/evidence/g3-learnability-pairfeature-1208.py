@@ -7,7 +7,9 @@ Replays one counted (seed, arm) from its stored rows (warm, exact) to just after
   unit_share = 1 - |dphi_nofeed| / |dphi| (the part of the pair's separation the grown units put there).
 Keys are read with posed_keys(held_check=False) on a copy of the fork (nothing on the actor changes).
 
-usage: python g3-learnability-pairfeature-1208.py SEED ARM OUT.json   (from the repo root)
+usage: python g3-learnability-pairfeature-1208.py SEED ARM OUT.json [ROWS.jsonl] [cold]   (from the repo root)
+ROWS.jsonl + cold (context-witness r1 dev gate): replay a LIVE cold run's own rows (e.g. the CONTEXT rows the
+learnability replay wrote) with `teach_key: cold_v1` added at bind, as that run had it.
 """
 
 import gzip
@@ -28,13 +30,16 @@ class Stop(Exception):
     pass
 
 
-def main(seed, arm, out):
+def main(seed, arm, out, rows_path=None, mode="warm"):
     seed = int(seed)
     from snn_data_lake.readout import posed_problem as pp
 
     tmp = pathlib.Path(tempfile.mkdtemp(prefix="pairfeat-")) / f"{seed}-{arm}.rows.jsonl"
-    with gzip.open(ROWS / f"{seed}-{arm}.rows.jsonl.gz", "rt") as f, open(tmp, "w") as g:
-        shutil.copyfileobj(f, g)
+    if rows_path:
+        shutil.copyfile(rows_path, tmp)
+    else:
+        with gzip.open(ROWS / f"{seed}-{arm}.rows.jsonl.gz", "rt") as f, open(tmp, "w") as g:
+            shutil.copyfileobj(f, g)
     steps = [json.loads(x)["step"] for x in open(tmp)]
     platform = json.loads(open(tmp).readline())["platform"]
     last = max(i for i, s in enumerate(steps) if s.startswith(("draw:", "recert:", "jitter")))
@@ -45,6 +50,9 @@ def main(seed, arm, out):
 
     def bind(brain, s):
         state["brain"] = brain
+        if mode == "cold":  # as in g3-learnability-replay-1208.py
+            orig = brain.bind_part_d_reader
+            brain.bind_part_d_reader = lambda f: orig({**f, "teach_key": pp.TEACH_KEY_COLD})
         return real_bind(brain, s)
 
     def step(self, name, compute=None, apply=None):
