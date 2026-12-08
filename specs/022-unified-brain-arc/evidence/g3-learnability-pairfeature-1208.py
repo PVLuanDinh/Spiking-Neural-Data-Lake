@@ -92,6 +92,13 @@ def main(seed, arm, out, rows_path=None, mode="warm"):
         nofeed = phis()
     finally:
         a.feed = feed
+    per_unit = {}  # column k of feed = unit k (posed_problem's unit-removal check); zero one unit at a time
+    for k, u in enumerate(a.units):
+        a.feed = [[0.0 if c == k else x for c, x in enumerate(row)] for row in feed]
+        try:
+            per_unit[u.unit_id] = phis()
+        finally:
+            a.feed = feed
     texts = [[t.text for t in ep] for ep in eps]
     pairs = [
         (i, j) for i in range(len(eps)) for j in range(i + 1, len(eps))
@@ -109,6 +116,7 @@ def main(seed, arm, out, rows_path=None, mode="warm"):
                 "ctx_i": texts[i][:-1], "ctx_j": texts[j][:-1],
                 "dphi": dist(full, i, j), "dphi_nofeed": dist(nofeed, i, j),
                 "unit_share": 1 - dist(nofeed, i, j) / dist(full, i, j) if dist(full, i, j) else None,
+                "without_unit": {u: dist(p, i, j) for u, p in per_unit.items()},
             }
             for i, j in pairs
         ],
