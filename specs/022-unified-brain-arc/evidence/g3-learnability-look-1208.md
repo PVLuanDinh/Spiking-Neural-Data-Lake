@@ -385,3 +385,24 @@ TEXT reads 0/3 cold, so the TEXT anchor for the power simulation stays 0. SHAM l
 Overlay-inert pair, 50193 GROWTH to epoch 60: warm (overlay on) and warm-bare (overlay off) agree read for read
 at every logged epoch (same right count, lead and max |w|), and both match the stored outcomes on all 60 epochs.
 The overlay changes nothing.
+
+### Context-witness dev gate, cold 50193 (2026-12-08): RED on both clauses
+
+CONTEXT arm (addccb547), cold key, cap 400, same pin. Three draws, all admitted, no fallback, no door refusal:
+uid 51 (item 5, partner 1, fires on 'jar'), uid 52 (item 0, partner 7, fires on 'jar'), uid 53 (item 6,
+partner 4, fires on 'pen'). Pair measure at the last draw step (units' feed on vs zeroed):
+
+| pair | probe | contexts | dphi | no-unit | share |
+|---|---|---|---|---|---|
+| 0,7 (stuck) | oak owl | jar box / pen box | 0.2122 | 0.0596 | 0.72 |
+| 1,5 | oak fox | pen box / jar box | 0.1304 | 0.0211 | 0.84 |
+| 2,3 | elm fox | pen box / jar box | 1.0591 | 1.0583 | 0.00 |
+| 4,6 | elm owl | jar box / pen box | 0.7087 | 1.0427 | -0.47 |
+
+- Clause 1 RED: the stuck pair rises 3.6x (0.0596 to 0.2122) but stays under the 0.35 floor. TEXT left it at
+  0.0596 (control above), so the context key does move the mechanism the right way, not far enough.
+- Clause 2 RED: pair 4,6 falls from 1.0427 to 0.7087. Units 51 and 52 both fire on 'jar', which sits in item 4's
+  context, so they pull a pair they were not drawn for.
+- Endpoint: not solved. Touched 8/8 at 190; 6/8 at 400, wrong on elm fox GREET and elm owl GREET. Cold TEXT
+  ended 7/8. Lead outside the stuck pair got worse.
+- Not run: the power simulation. It sizes a seed claim, and the mechanism gate it would size failed.
