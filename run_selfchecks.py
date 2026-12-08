@@ -515,6 +515,14 @@ CORE = [
     "instruments.port_charge_probe",  # 022 T021: sensitivity flip + specificity hold + margin varied-vs-frozen separation
     "instruments.pool_ir",  # G1C-NEW POOL-IR: l_ir, the 80% rule, the 0.02 cut, floor-half-up counts, three-element seeds; controls pinned by tests
     "instruments.g1c_real_pool",  # G1C-NEW v26 real pool: pin refusal, red (i) identical arms, red (ii) Settled derivation, no-impulse twin, leak-only zero drive
+    "instruments.ci1_driver",  # CI1 v6 driver: R schedule at E's count, replay store M per class deterministic
+    "instruments.ci1_preseed",  # CI1 v6 s2 pre-seed table: every row names an existing planted test, OWED rows disclosed
+    "instruments.ci1_store_audit",  # CI1 v6 s3.8 census: unlisted stores and missing known positives reported
+    "instruments.ci1_census",  # CI1 v6 R-L5 census: holds on the tree, a planted wake-tick reader reds
+    "instruments.ci1_ledger",  # CI1 v6 ledger: past-class items red at all 3 sites, R replay exempt, replay outside R red
+    "instruments.ci1_eval",  # CI1 v6 eval: an unfitted grower yields None, never a default class
+    "instruments.ci1_arms",  # CI1 v6 arms: six arms, one body, fixed-size arms need L_peak, refusals
+    "instruments.ci1_stream",  # CI1 v6 stream: 10 disjoint tasks over 20 classes, seed blocks inside the cap, learner-only recordings
     "instruments.ci_in_readout",  # G1C-NEW readout: category, rounded argmax, SD = 0 rule, control recurrence, fresh ridge; known answers pinned by tests
     "instruments.g1c_sequential",  # G1C-NEW design: registered boundaries, the cap null rule, the pilot cut and its one output field, futility mdes
     "instruments.g1c_records",  # G1C-NEW records: bare gate-literal lines, bad sha/units/disposition refused; every line also run through the real gate parsers by its tests

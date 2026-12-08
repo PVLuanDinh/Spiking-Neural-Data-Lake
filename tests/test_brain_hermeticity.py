@@ -318,9 +318,21 @@ def _absent_assets(prefix=""):
     ]
 
 
+# A pack is opened only after its encoder loads (`Brain.__init__`), so an absent encoder makes its
+# tracked pack unreadable too: a fresh clone carries the packs but not the gitignored encoders.
+_PACK_NEEDS = {
+    "models/nmnist_pack.npz": "models/eprop_nmnist.pt",
+    "models/shd_pack.npz": "models/eprop_shd.pt",
+}
+
+
 def _stale(opened, absent):
     """Allowlisted assets present on disk that no Brain opened (an absent one cannot be opened)."""
-    return [k for k in ASSETS if k not in absent and k not in opened]
+    return [
+        k
+        for k in ASSETS
+        if k not in absent and _PACK_NEEDS.get(k) not in absent and k not in opened
+    ]
 
 
 @pytest.fixture(scope="module")
@@ -370,6 +382,19 @@ def test_a_checkout_without_the_encoders_skips_only_their_staleness_check():
     opened = {k: False for k in ASSETS if k not in models}
     assert _stale(opened, absent=models) == []
     assert _stale(opened, absent=[]) == models
+
+
+def test_a_tracked_pack_whose_encoder_is_absent_is_not_stale():
+    """A fresh clone: the packs are TRACKED (.gitignore's `!models/*_pack.npz`), the encoders are
+    not, and the Brain opens a pack only after its encoder loads (`Brain.__init__`)."""
+    encoders = ["models/eprop_nmnist.pt", "models/eprop_shd.pt", "models/pc_cortex_nmnist.json"]
+    opened = {k: False for k in ASSETS if not k.startswith("models/")}
+    assert _stale(opened, absent=encoders) == []
+    # one encoder present and its pack unread is still stale
+    assert _stale(opened, absent=encoders[1:]) == [
+        "models/eprop_nmnist.pt",
+        "models/nmnist_pack.npz",
+    ]
 
 
 @pytest.mark.pool  # D-176: spawns a brain child python (>= 1.5 GB); never beside xdist
