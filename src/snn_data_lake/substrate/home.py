@@ -1522,102 +1522,138 @@ def next_session(episodes=None, path=None):
     return 1 + max((n for n in map(session_number, episodes) if n is not None), default=0)
 
 
-def load_episodes(
-    path=None, limit=None, kinds=None, *, all_kinds=False, strict=False, return_receipt=False
-):
-    """Compatibility read, or an opt-in same-pass complete-frame/canonical-episode receipt."""
-    if return_receipt and (not strict or not all_kinds or limit is not None or kinds is not None):
-        raise ValueError("R2 receipt requires a complete strict all-kinds pass")
-    if not strict:
-        out = []
-        for payload in _log(path).replay():
-            if payload[:1] != _T_EPISODE:
-                continue
-            try:
-                episode = unpack_episode(payload[1:])
-                if all_kinds or (
-                    is_autobiographical_episode(episode)
-                    if kinds is None
-                    else episode.get("kind") in kinds
-                ):
-                    out.append(episode)
-            except Exception:
-                continue
-        return out[-limit:] if limit else out
+def load_episodes(path=None, limit=None, kinds=None, *, all_kinds=False):
+    """Compatibility read: decoded episodes, undecodable records skipped. The R2 strict boot read
+    is `strict_episode_pass` / `strict_episode_replay` (bounded boot: streamed, never a list)."""
+    out = []
+    for payload in _log(path).replay():
+        if payload[:1] != _T_EPISODE:
+            continue
+        try:
+            episode = unpack_episode(payload[1:])
+            if all_kinds or (
+                is_autobiographical_episode(episode)
+                if kinds is None
+                else episode.get("kind") in kinds
+            ):
+                out.append(episode)
+        except Exception:
+            continue
+    return out[-limit:] if limit else out
 
-    import hashlib
+
+def chain_digest(digest, item):
+    """Bounded boot: one step of a running sha256 chain over canonical JSON items. A receipt keeps
+    the chain and a count in place of the per-record list it fingerprints."""
+    item = json.dumps(item, sort_keys=True, separators=(",", ":"), allow_nan=False).encode()
+    return hashlib.sha256(bytes.fromhex(digest) + item).hexdigest()
+
+
+EMPTY_CHAIN = hashlib.sha256(b"").hexdigest()
+
+
+def _strict_record(ordinal, payload, byte_end):
+    """One record of the R2 strict pass: (row, episode or None). A refused episode carries its cause."""
+    row = {
+        "ordinal": ordinal,
+        "tag": payload[:1].hex(),
+        "length": len(payload),
+        "sha256": hashlib.sha256(payload).hexdigest(),
+        "byte_end": byte_end,
+        "reason": "foreign_tag",
+    }
+    if payload[:1] != _T_EPISODE:
+        return row, None
+    try:
+        episode = unpack_episode(payload[1:])
+        if pack_episode(episode) != payload[1:]:
+            raise ValueError("noncanonical episode bytes")
+    # F29: struct.error is a truncated payload; refuse it like any decode failure
+    except (TypeError, ValueError, IndexError, OverflowError, UnicodeError, struct.error) as exc:
+        row["reason"] = "episode_decode_refused"
+        row["cause"] = f"{type(exc).__name__}: {exc}"
+        return row, None
+    row.update({k: episode.get(k) for k in ("kind", "schema", "event_id", "session")})
+    row["reason"] = "decoded"
+    return row, episode
+
+
+def strict_episode_pass(sink):
+    """R2 strict boot read, PASS 1 of bounded boot: every record goes to `sink(row, episode)` in lake
+    order, writers frozen under the log lock; nothing is collected. Returns the receipt proof: the
+    per-record rows as `rows_chain`/`rows_count`, refused rows and critical ordinals in full, and
+    `prefix_sha256` over the payloads read, which `strict_episode_replay` re-checks."""
     from pathlib import Path
 
     from snn_data_lake.substrate.binlog import _LEN, _MAGIC
 
-    selected = Path(path or knowledge_path()).resolve()
-    bound = Path(knowledge_path()).resolve()
-    if selected != bound:
-        raise ValueError("R2 strict read must bind the active canonical home lake")
+    selected = Path(knowledge_path()).resolve()
 
     def stat_record():
         s = selected.stat() if selected.exists() else None
         return (
-            None
-            if s is None
-            else {
-                "size": s.st_size,
-                "mtime_ns": s.st_mtime_ns,
-                "inode": s.st_ino,
-            }
+            None if s is None else {"size": s.st_size, "mtime_ns": s.st_mtime_ns, "inode": s.st_ino}
         )
 
     before_log = stat_record()
     log = _log()  # same canonical cache key as the common writer
-    out, rows, critical = [], [], []
-    byte_end = len(_MAGIC)
+    rows_chain, count, refused, critical = EMPTY_CHAIN, 0, [], []
+    prefix, byte_end = hashlib.sha256(), len(_MAGIC)
     with log._lock:
         start = stat_record()
         for ordinal, payload in enumerate(log.replay()):
             byte_end += _LEN.size + len(payload)
-            row = {
-                "ordinal": ordinal,
-                "tag": payload[:1].hex(),
-                "length": len(payload),
-                "sha256": hashlib.sha256(payload).hexdigest(),
-                "byte_end": byte_end,
-                "reason": "foreign_tag",
-            }
-            if payload[:1] == _T_EPISODE:
-                try:
-                    episode = unpack_episode(payload[1:])
-                    if pack_episode(episode) != payload[1:]:
-                        raise ValueError("noncanonical episode bytes")
-                    row.update(
-                        {k: episode.get(k) for k in ("kind", "schema", "event_id", "session")}
-                    )
-                    row["reason"] = "decoded"
-                    out.append(episode)
-                except (TypeError, ValueError, IndexError, OverflowError, UnicodeError) as exc:
-                    row["reason"] = "episode_decode_refused"
-                    row["cause"] = f"{type(exc).__name__}: {exc}"
-                    critical.append(ordinal)
-            rows.append(row)
+            prefix.update(_LEN.pack(len(payload)) + payload)  # framed: a re-split cannot match
+            row, episode = _strict_record(ordinal, payload, byte_end)
+            rows_chain, count = chain_digest(rows_chain, row), count + 1
+            if row["reason"] == "episode_decode_refused":
+                refused.append(row)
+                critical.append(ordinal)
+            sink(row, episode)
         end = stat_record()
     complete = start == end and end is not None and byte_end == end["size"] and not critical
-    proof = {
-        "home": str(bound.parent),
+    return {
+        "home": str(selected.parent),
         "lake": str(selected),
         "before_log": before_log,
         "start": start,
         "end": end,
         "complete_byte_end": byte_end,
-        "rows": rows,
+        "rows_chain": rows_chain,
+        "rows_count": count,
+        "refused_rows": refused,
+        "prefix_sha256": prefix.hexdigest(),
         "critical_ordinals": critical,
         "complete": complete,
         "canonical_log_may_have_repaired_torn_tail": before_log != start,
     }
-    receipt = json.dumps(proof, sort_keys=True, separators=(",", ":"), allow_nan=False).encode()
-    if return_receipt:
-        return out, receipt
-    if not complete:
-        raise ValueError("R2 strict episode prefix is incomplete")
-    return out
+
+
+def strict_episode_replay(proof):
+    """PASS 2 of bounded boot: yield `(ordinal, episode or None)` for exactly the records pass 1
+    read, lock-free (a writer may append meanwhile; only the verified prefix is read). The bytes are
+    proven to be pass 1's by `prefix_sha256`, so the per-record work pass 1 already did (row digest,
+    canonical re-encode) is not repeated, and the records it refused are skipped by ordinal. Raises
+    at the end unless the prefix is the one pass 1 fingerprinted, so a consumer whose first walk
+    only verifies is refused before it changes anything."""
+    from snn_data_lake.substrate.binlog import _LEN
+
+    n, prefix, read = proof["rows_count"], hashlib.sha256(), 0
+    refused = {row["ordinal"] for row in proof["refused_rows"]}
+    for payload in _log().replay():
+        if read == n:
+            break
+        prefix.update(_LEN.pack(len(payload)) + payload)
+        read += 1
+        episode = None
+        if payload[:1] == _T_EPISODE and read - 1 not in refused:
+            try:
+                episode = unpack_episode(payload[1:])
+            except Exception as exc:  # pass 1 decoded these bytes, so they are not the same bytes
+                raise ValueError("R2 lake prefix changed since the verified pass") from exc
+        yield read - 1, episode
+    if read != n or prefix.hexdigest() != proof["prefix_sha256"]:
+        raise ValueError("R2 lake prefix changed since the verified pass")
 
 
 def save_selfbuild(blob, path=None):
