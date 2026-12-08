@@ -351,6 +351,59 @@ def test_b_a_staged_copy_that_reads_differently_before_any_change_refuses(monkey
         _unchanged(brain, TWIN, w, n)
 
 
+def test_a_an_install_that_moves_a_dependent_composite_is_refused_by_the_others_guard():
+    """A 00:05Z (1): dependents read through the STAGED P. A composite over (ii.xor, ii.twin). The
+    install on ii.twin is real (twin's held answers go GOAL GOAL GOAL GOAL -> GOAL GREET GREET
+    GOAL). The composite's own held read is PLANTED as a join of its delivered part answers (the
+    fixture composite's unit reads nothing, as in the part-change reds), so its held_out moves only
+    if `held_output_record(c, staged)` delivers staged twin's answers. GUARD_OTHERS refuses."""
+    from test_g10_alpha_route import Q, _q_factory
+
+    with _private_brain() as (brain, _):
+        _bind(brain, problem_id=XOR, first=0, origin="constructed")
+        a = _bind_capped(brain, key=False, first=10)
+        brain.bind_part_d_reader(_q_factory(brain))
+        q = brain._g9_actors[Q]
+        real = q.read_held
+
+        def joined(turns, parts=None, **kw):
+            real(turns, parts=parts, **kw)  # the capture seam still records drives
+            return "+".join(parts)
+
+        q.read_held = joined
+        before = brain.held_output_record(Q)
+        w, n = _w(a), len(_sources())
+        with pytest.raises(PosedRefused, match="CONSOLIDATE_GUARD_OTHERS"):
+            brain.consolidate_posed(TWIN, night=1)
+        _unchanged(brain, TWIN, w, n)
+        assert brain.held_output_record(Q) == before
+
+
+def test_b_codec_copies_of_unplanted_really_taught_and_solved_actors_read_byte_equal():
+    """B 00:05Z HIGH (i): on a port Brain, codec copies (the guard's `_g9_copy_slice`) of a really
+    taught and solved ii.xor, a solved ii.twin and a solved composite read held_out byte-equal to
+    the live actors, staged one at a time and all together. Nothing planted."""
+    from test_g10_composite_port import Q, _bind_q, _quiet_parts
+    from test_multi_problem_port_2b import _port_brain
+    from test_multi_problem_port_2di import _teach
+
+    with _port_brain() as (brain, _):
+        a, _b = _quiet_parts(brain)
+        _teach(brain, a)
+        _bind_q(brain, w_target=0.9)
+        for pid in (XOR, TWIN, Q):
+            brain._g9_apply_source({"op": "solved", "problem_id": pid})
+        assert "composite_solved" in brain._g9_actors[Q].factory
+        live = {p: brain.held_output_record(p)["digest"] for p in brain._g9_actors}
+        copies, _ = brain._g9_copy_slice(brain._g9_slice_pids(Q))
+        assert set(copies) == {XOR, TWIN, Q}
+        staged_all = {**brain._g9_actors, **copies}
+        assert {p: brain.held_output_record(p, staged_all)["digest"] for p in live} == live
+        for one in copies:
+            staged = {**brain._g9_actors, one: copies[one]}
+            assert {p: brain.held_output_record(p, staged)["digest"] for p in live} == live
+
+
 # ---- 5 + F1. journal, replay never re-solves, crash safety ----------------------------------
 def _restart(brain):
     from snn_data_lake.engine.brain import make_brain

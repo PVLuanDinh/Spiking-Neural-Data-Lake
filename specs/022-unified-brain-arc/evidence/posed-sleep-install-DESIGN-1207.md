@@ -227,3 +227,26 @@ composite on a port Brain (the dev gate exercises it). Nothing was read from the
   null check shifts). 35 reds pass.
 - The second attempt's rows are kept for the record beside the third (attempt 2 refused, not read as a
   result of the install).
+
+## 15. A + B conditions on c9c86e92 (2026-12-08 00:05Z, relayed), answered before attempt 3 is read
+
+- A (1), code: `consolidate_posed` builds `staged = {**live, P: copy}` and reads every other actor with
+  `held_output_record(p, staged)`, which reads a composite's parts through `registry[part].read_held`
+  on that staged registry, so a dependent of P reads the staged copy carrying the installed rows.
+  `_g9_composite_probe(q, copies)` reads parts from `{**live, **copies}` the same way. GUARD_OTHERS is
+  now judged before GUARD_PROBE (comment in brain.py), so the held_out red names the guard that fires.
+- A (1), red `test_a_an_install_that_moves_a_dependent_composite_is_refused_by_the_others_guard`: a
+  composite c1d over (ii.xor, ii.twin) on a private brain. The twin install is real (twin's held
+  answers go GOAL GOAL GOAL GOAL -> GOAL GREET GREET GOAL). The composite's own held read is PLANTED as a
+  join of its delivered part answers, because the fixture composite's unit reads nothing (its held_out
+  did not move under the real install with the unit as built: found, disclosed). GUARD_OTHERS refuses;
+  twin's weights, the source journal and c1d's held_out are unchanged. Mutant: reading others from the
+  live registry instead of `staged` fails the red.
+- A (2): owed row, a copy-invariant fixture plant. Until it lands, every guard result on this fixture
+  carries the label "fixture plants by live identity".
+- B HIGH (i), red `test_b_codec_copies_of_unplanted_really_taught_and_solved_actors_read_byte_equal`:
+  on a port Brain, codec copies (`_g9_copy_slice`) of a really taught and solved ii.xor, a solved
+  ii.twin and a solved composite read held_out byte-equal to the live actors, staged one at a time and
+  all together. Nothing planted. So attempt 2's difference was the fixture's live-identity plant, not
+  codec loss.
+- 37 reds pass in tests/test_posed_sleep_install.py.
