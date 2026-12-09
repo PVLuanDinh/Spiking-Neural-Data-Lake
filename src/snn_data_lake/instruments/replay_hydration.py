@@ -83,11 +83,31 @@ GRADIENT_CLAIM = {
 
 DEV_SEEDS = tuple(range(15000, 15008))
 #: each part's confirmatory block plus its reserve (2.6, 2.10 Seeds)
+#: A12.5 (2026-12-09): P2 and P3 are RERUN on fresh blocks -- 8 seeds then 2 reserves, in order. The
+#: old P2/P3 blocks (15030-47, 15050-67) were read on 2026-12-07 and are in SPENT_SEEDS.
 PART_SEEDS = {
-    "P1": tuple(range(15010, 15018)) + tuple(range(15020, 15028)),
-    "P2": tuple(range(15030, 15038)) + tuple(range(15040, 15048)),
-    "P3": tuple(range(15050, 15058)) + tuple(range(15060, 15068)),
+    "P1": tuple(
+        range(15010, 15018)
+    ),  # its reserve 15020-27 is the counted block, spent (SPENT_SEEDS)
+    "P2": tuple(range(15100, 15110)),
+    "P3": tuple(range(15110, 15120)),
 }
+#: every seed already read once on the R2 confirmatory/reserve side: never run again (A12.5)
+SPENT_SEEDS = (
+    tuple(range(15020, 15028))
+    + tuple(range(15030, 15038))
+    + tuple(range(15040, 15048))
+    + tuple(range(15050, 15058))
+    + tuple(range(15060, 15068))
+)
+#: what `verdict` may READ per part: the execution blocks plus the spent blocks' recorded data
+READABLE_SEEDS = {
+    "P1": PART_SEEDS["P1"] + tuple(range(15020, 15028)),
+    "P2": tuple(range(15030, 15048)) + PART_SEEDS["P2"],
+    "P3": tuple(range(15050, 15068)) + PART_SEEDS["P3"],
+}
+#: a P2/P3 block carries BLOCK_SEEDS seeds plus MAX_RESERVES reserves, run in order (A12.5)
+BLOCK_SEEDS, MAX_RESERVES = 8, 2
 #: the verdict lines each part's own verdict joins (2.3 Disposition: R2-c6 is P2's own; A3 runs
 #: FAILWRITE on "the P1 seeds"). R2-c3 is read per part (`_RED_PART`); R2-c8 joins BOTH parts until
 #: the integrator rules which part the bout check belongs to (OWED, r2-instr-fix REPORT): stricter.
@@ -317,20 +337,25 @@ _BASE_SKIP = (
 )  # absent at the base head
 
 
-def check_seeds(seeds):
+def check_seeds(seeds, reading=False):
     """The licence: only the dev block runs here. A confirmatory or reserve seed is read ONCE, by the
     integrator's go, and reading one destroys the pre-data licence -- so it needs R2_CONFIRMATORY_GO
     set to ONE part (P1, P2 or P3) with every seed in that part's block or reserve (2.6, 2.10).
-    Returns the part the seeds are read for: "dev", "P1", "P2" or "P3"."""
+    `reading=True` (verdict) also admits the part's spent blocks' RECORDED data (READABLE_SEEDS);
+    the execution path (reading=False) refuses any SPENT_SEED (A12.5). Returns the part the seeds
+    are read for: "dev", "P1", "P2" or "P3"."""
     seeds = list(seeds)
     if all(s in DEV_SEEDS for s in seeds):
         return "dev"
     part = os.environ.get("R2_CONFIRMATORY_GO")
-    if part not in PART_SEEDS or any(s not in PART_SEEDS[part] for s in seeds):
+    table = READABLE_SEEDS if reading else PART_SEEDS
+    spent = [s for s in seeds if s in SPENT_SEEDS and not reading]
+    note = f"; seeds {spent} are SPENT (read once already, A12.5): never run again" if spent else ""
+    if part not in PART_SEEDS or any(s not in table[part] for s in seeds):
         stray = [s for s in seeds if s not in DEV_SEEDS]
         raise ValueError(
             f"seeds {stray} are outside the dev block 15000-15007 and not all in the block that "
-            f"R2_CONFIRMATORY_GO={part!r} names (P1, P2 or P3): no confirmatory licence"
+            f"R2_CONFIRMATORY_GO={part!r} names (P1, P2 or P3): no confirmatory licence{note}"
         )
     return part
 
@@ -2729,7 +2754,12 @@ def seed_comparisons(arms, base=None):
             c["reds"][role] &= not foreign
         if role == "O_cursor":
             c["reds"][role] &= probe.get("binding_valid") is True and probe.get("redo_steps", 0) > 0
-            if arm.get("fault") is None:  # A12.1: a fire with no latch names what it moved
+            # A12.1: a fire with no latch names what it moved. The rule is NOT unconditional: a fire BY the
+            # arm's own latch (probe attributed, below) carries an empty attribution by construction. Two
+            # tests fire that way and broke when the rule was unconditional (deviation 2, 2026-12-09):
+            # test_cursor_completed_step_intended_mismatch_still_fires and
+            # test_r3_omission_fault_provenance[mismatch-O_cursor]. A FOREIGN latch is cut above.
+            if arm.get("fault") is None:
                 c["reds"][role] &= bool(c["attribution"][role])
     for kind in _READER_KINDS:  # A11.2: a neutered reader guard cannot latch; another guard did
         role = f"{kind}_off"
@@ -2860,6 +2890,73 @@ def _precondition_report(part, seeds, per_seed, no_move):
     return out
 
 
+def _reserve_block(part, seeds):
+    """A12.5: True when `seeds` are a rerun P2/P3 block read under the reserve rule: BLOCK_SEEDS seeds
+    then up to MAX_RESERVES reserves, in PART_SEEDS order. A partial or out-of-order list raises."""
+    block, seeds = PART_SEEDS.get(part, ()), list(seeds)
+    if part not in ("P2", "P3") or not set(seeds) & set(block):
+        return False  # the dev block, P1, and the spent blocks' recorded data keep their own rules
+    if seeds != list(block[: len(seeds)]) or not BLOCK_SEEDS <= len(seeds) <= len(block):
+        raise ValueError(
+            f"not read: a {part} block is its {BLOCK_SEEDS} seeds then reserves in order "
+            f"{list(block)}, got {seeds}"
+        )
+    return True
+
+
+def _preconditions(per_seed, seeds, part, reserve):
+    """The per-seed INVALID reads: (incomplete, invalid, sat, no_move). `invalid` is the existing rules'
+    (an incomplete arm, I_K2 equal to its twin; P3: a positive control that does not move). Under the
+    reserve rule a SATURATED twin (A12.2) is INVALID for R2-c7 only (`sat`), and `no_move` (A12.1) for
+    the structural reds only; neither is in `invalid`, so a reserve replaces them without NOT MET."""
+    c7_of = lambda s: per_seed[s].get("c7") or {}  # noqa: E731
+    sat = []
+    if part == "P3":
+        incomplete = [s for s in seeds if not c7_of(s).get("arms_complete")]
+        if reserve:
+            sat = [
+                s for s in seeds if s not in incomplete and c7_of(s).get("positive_control_invalid")
+            ]
+        invalid = [
+            s
+            for s in seeds
+            if s in incomplete or (not c7_of(s).get("positive_control") and s not in sat)
+        ]
+    else:
+        incomplete = [s for s in seeds if not per_seed[s].get("arms_complete", True)]
+        invalid = [
+            s for s in seeds if s in incomplete or not per_seed[s].get("c2", {}).get("I_K2_differs")
+        ]
+    structural = [r for r in STRUCTURAL_REDS if _joins(r, part)]
+    # A12.1: a seed whose structural-ON twin never moved is neither a fired nor a missed O_cursor/O_rw
+    no_move = [
+        s for s in seeds if structural and not per_seed[s].get("c3_moves", {}).get("valid", True)
+    ]
+    return incomplete, invalid, sat, no_move
+
+
+def reserves_needed(per_seed, seeds):
+    """A12.5: how many more reserves a rerun block must run before it can be read: 0 (every bar has
+    BLOCK_SEEDS valid seeds among the seeds run so far, or `seeds` is not a rerun block), 1 or 2, or
+    MAX_RESERVES + 1 = 3 when the deficit cannot be filled by the reserves left (UNREAD). A bar's
+    valid seeds: O_cursor/O_rw, those with a structural move (A12.1); R2-c7, those whose twin is
+    neither saturated nor incomplete (A12.2); every other bar, those not INVALID by the existing rules.
+    A reserve that ran counts for every bar."""
+    part = check_seeds(seeds, reading=True)
+    if not _reserve_block(part, seeds):
+        return 0
+    seeds = list(seeds)
+    incomplete, invalid, sat, no_move = _preconditions(per_seed, seeds, part, True)
+    if part == "P3":
+        counts = [len(seeds) - len(incomplete) - len(sat)]
+    else:
+        counts = [len(seeds) - len(invalid), len(seeds) - len(no_move)]
+    deficit = BLOCK_SEEDS - min(counts)
+    if deficit <= 0:
+        return 0
+    return deficit if len(seeds) - BLOCK_SEEDS + deficit <= MAX_RESERVES else MAX_RESERVES + 1
+
+
 def verdict(per_seed, seeds):
     """2.3 + 2.11 D4 + #2797 over the seeds: c1 on EVERY valid seed, c2 load-bearing (an I_K2 that
     equals its twin makes that seed INVALID; R2-c3 still counts it and reads NOT MET), R2-c3 = EVERY red fires on EVERY counted
@@ -2871,7 +2968,7 @@ def verdict(per_seed, seeds):
     block joins them all. A P3 seed is INVALID only by its own K1g arms (2.3: "a P3 red reverts P3,
     never P1"; A11.4); P3's load-bearing arm is K1g_POS (reviewer B, 2026-12-06): a seed whose
     positive control does not move is INVALID for P3, while O_buf stays a red."""
-    part = check_seeds(seeds)
+    part = check_seeds(seeds, reading=True)
     tiers = {json.dumps(per_seed[s].get("perception"), sort_keys=True) for s in seeds}
     tiers.discard("null")  # a refused seed is already INVALID by its own refusal
     unread = [s for s in seeds if not ({"perception", "perception_refused"} & set(per_seed[s]))]
@@ -2880,20 +2977,15 @@ def verdict(per_seed, seeds):
     if len(tiers) > 1:  # C4: seeds on unequal perception tiers are never read together
         raise ValueError(f"not read: seeds ran on unequal perception tiers/asset shas {tiers}")
     c7_of = lambda s: per_seed[s].get("c7") or {}  # noqa: E731
-    if part == "P3":
-        incomplete = [s for s in seeds if not c7_of(s).get("arms_complete")]
-        invalid = [s for s in seeds if s in incomplete or not c7_of(s).get("positive_control")]
-    else:
-        incomplete = [s for s in seeds if not per_seed[s].get("arms_complete", True)]
-        invalid = [
-            s for s in seeds if s in incomplete or not per_seed[s].get("c2", {}).get("I_K2_differs")
-        ]
+    reserve = _reserve_block(part, seeds)
+    need = reserves_needed(per_seed, seeds) if reserve else 0
+    if 0 < need <= MAX_RESERVES:  # A12.5: a partial block is never read
+        raise ValueError(
+            f"not read: needs reserve: {need} more of {list(PART_SEEDS[part][len(seeds) :])[:need]} "
+            f"(a bar has fewer than {BLOCK_SEEDS} valid seeds among the {len(seeds)} run)"
+        )
+    incomplete, invalid, sat, no_move = _preconditions(per_seed, seeds, part, reserve)
     valid = [s for s in seeds if s not in invalid]
-    structural = [r for r in STRUCTURAL_REDS if _joins(r, part)]
-    # A12.1: a seed whose structural-ON twin never moved is neither a fired nor a missed O_cursor/O_rw
-    no_move = [
-        s for s in seeds if structural and not per_seed[s].get("c3_moves", {}).get("valid", True)
-    ]
     counted = list(seeds)  # R2-c3 counts EVERY seed: an INVALID one is never dropped or replaced
     every = lambda f, over=None: (
         bool(valid if over is None else over)
@@ -2934,7 +3026,10 @@ def verdict(per_seed, seeds):
     failwrite = every(lambda c: bool(c.get("failwrite")) and c["failwrite"]["ok"], counted)
     c8 = every(lambda c: all(c["c8"].values()))
     # 2.10, on EVERY seed, no tolerance: an INVALID seed is counted and never dropped
-    c7 = every(lambda c: (c.get("c7") or {}).get("ok") is True, counted)
+    # A12.5: a saturated seed is INVALID for this bar only (the reserve that replaced it counts here)
+    c7 = every(
+        lambda c: (c.get("c7") or {}).get("ok") is True, [s for s in counted if s not in sat]
+    )
     never = [r for r, hit in fired_somewhere.items() if not hit] if part != "P3" else []
     if part in ("dev", "P3"):  # a K1g red that fires on no seed halts P3 (2.3 R2-c3's rule, P8)
         k1g_reds = dict.fromkeys(r for s in counted for r in c7_of(s).get("reds", {}))
@@ -2945,7 +3040,12 @@ def verdict(per_seed, seeds):
         ]
     halted = len(invalid) > 2 or bool(never) or not counted
     # A12.1 / A12.2: more than MAX_INVALID seeds INVALID by a precondition is no reading at all
-    no_reading = len(no_move) > MAX_INVALID or (part == "P3" and len(invalid) > MAX_INVALID)
+    no_reading = (
+        need
+        > MAX_RESERVES  # A12.5: a bar still under BLOCK_SEEDS valid seeds once the reserves ran
+        if reserve
+        else len(no_move) > MAX_INVALID or (part == "P3" and len(invalid) > MAX_INVALID)
+    )
     bars = {
         "R2-c1": c1,
         "R2-c2": c2,

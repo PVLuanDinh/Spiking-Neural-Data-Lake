@@ -103,9 +103,12 @@ def test_the_licence_names_the_part_it_admits(monkeypatch):
     monkeypatch.delenv("R2_CONFIRMATORY_GO", raising=False)
     assert rh.check_seeds(rh.DEV_SEEDS) == "dev"
     monkeypatch.setenv("R2_CONFIRMATORY_GO", "P1")
-    assert rh.check_seeds(P1_BLOCK) == "P1" and rh.check_seeds(P1_RESERVE[:1]) == "P1"
+    assert rh.check_seeds(P1_BLOCK) == "P1"
+    assert rh.check_seeds(P1_RESERVE[:1], reading=True) == "P1"  # spent: read, never run
     monkeypatch.setenv("R2_CONFIRMATORY_GO", "P2")
-    assert rh.check_seeds(P2_BLOCK) == "P2" and rh.check_seeds(P2_RESERVE[-1:]) == "P2"
+    assert rh.check_seeds(P2_BLOCK, reading=True) == "P2"
+    assert rh.check_seeds(P2_RESERVE[-1:], reading=True) == "P2"
+    assert rh.check_seeds(rh.PART_SEEDS["P2"]) == "P2"  # the A12.5 rerun block and its reserves
 
 
 def _part_verdict(monkeypatch, part, seeds, **over):
@@ -340,7 +343,10 @@ P3_TABLE += (("pre_K1gP", "pre_K1g0"), ("twin_K1gP", "pre_K1g0"), ("res_K1gP", "
 
 def test_p3_licence_admits_its_block_and_reserve_and_names_the_part(monkeypatch):
     monkeypatch.setenv("R2_CONFIRMATORY_GO", "P3")
-    assert rh.check_seeds(P3_BLOCK) == "P3" and rh.check_seeds(P3_RESERVE) == "P3"
+    # the spent blocks are READ (reading=True); only the A12.5 rerun block is admitted to run
+    assert rh.check_seeds(P3_BLOCK, reading=True) == "P3"
+    assert rh.check_seeds(P3_RESERVE, reading=True) == "P3"
+    assert rh.check_seeds(rh.PART_SEEDS["P3"]) == "P3"
 
 
 @pytest.mark.parametrize("arm", P3_TABLE, ids=[r for r, _ in P3_TABLE])
@@ -871,14 +877,14 @@ def _launched_roles(tmp_path, monkeypatch, seed, go):
     return launched
 
 
-@pytest.mark.parametrize(("seed", "go"), [(15010, "P1"), (15030, "P2")])
+@pytest.mark.parametrize(("seed", "go"), [(15010, "P1"), (15100, "P2")])
 def test_minor3_a_p1_or_p2_read_runs_no_k1g_arm(tmp_path, monkeypatch, seed, go):
     launched = _launched_roles(tmp_path, monkeypatch, seed, go)
     assert launched == [r for r, _ in rh.R2_ROLES]
 
 
 def test_minor3_a_p3_read_runs_only_the_k1g_arms(tmp_path, monkeypatch):
-    launched = _launched_roles(tmp_path, monkeypatch, 15050, "P3")
+    launched = _launched_roles(tmp_path, monkeypatch, 15110, "P3")
     assert launched == [r for r, _ in rh.P3_ROLES]
 
 
@@ -1251,7 +1257,7 @@ def _campaign_calls(tmp_path, monkeypatch, seeds, go):
 
 
 def test_round4_a_p3_campaign_launches_no_base_role(tmp_path, monkeypatch):
-    heads, v = _campaign_calls(tmp_path, monkeypatch, (15050, 15051), "P3")
+    heads, v = _campaign_calls(tmp_path, monkeypatch, (15110, 15111), "P3")
     assert heads == ["r2", "r2"]
     assert v["provenance"]["base_src"] is None, "no base head ran, and the provenance says so"
 

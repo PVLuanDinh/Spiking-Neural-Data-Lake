@@ -5,6 +5,7 @@ stamp. Synthetic records; the recorded-data checks skip when the counted-run dir
 
 import copy
 import importlib.util
+import inspect
 import json
 import os
 import sys
@@ -291,3 +292,272 @@ def test_the_aggregate_refuses_a_platform_that_does_not_match_the_records_stamp(
     unstamped = {**blocks, "P2": _block("P2", None)}
     with pytest.raises(ValueError, match="does not match"):
         aggregate(unstamped, "win32")
+
+
+# ---- A12.5 (2026-12-09): the reserve rule, the spent-seed refusal, the attribution reds ----------
+
+P2_RERUN, P3_RERUN = rh.PART_SEEDS["P2"], rh.PART_SEEDS["P3"]
+
+
+def _p2_rerun(monkeypatch, n, still=(), **over):
+    """`n` seeds of the P2 rerun block (8 + reserves in order); the seeds at `still` never moved."""
+    monkeypatch.setenv("R2_CONFIRMATORY_GO", "P2")
+    seeds = list(P2_RERUN[:n])
+    per = {
+        s: _per_seed(c3_moves=rh.c3_moves(_twin_rw(STILL if i in still else MOVED)), **over)
+        for i, s in enumerate(seeds)
+    }
+    for i in still:
+        per[seeds[i]]["reds"]["O_cursor"] = False  # the INVALID seed's red cannot fire
+    return per, seeds
+
+
+def _p3_rerun(monkeypatch, n, saturated=()):
+    monkeypatch.setenv("R2_CONFIRMATORY_GO", "P3")
+    seeds = list(P3_RERUN[:n])
+    per = {
+        s: _per_seed(c7=rh.c7_seed(_saturated_arms() if i in saturated else _k1g_arms()))
+        for i, s in enumerate(seeds)
+    }
+    return per, seeds
+
+
+def test_the_rerun_ranges_are_eight_plus_two_reserves_and_none_is_spent():
+    assert P2_RERUN == tuple(range(15100, 15110)) and P3_RERUN == tuple(range(15110, 15120))
+    assert rh.BLOCK_SEEDS == 8 and rh.MAX_RESERVES == 2
+    for part, seeds in rh.PART_SEEDS.items():
+        assert not set(seeds) & set(rh.SPENT_SEEDS), part
+    assert set(rh.SPENT_SEEDS) == (
+        set(range(15020, 15028)) | set(range(15030, 15038)) | set(range(15040, 15048))
+        | set(range(15050, 15058)) | set(range(15060, 15068))
+    )  # fmt: skip
+    for part, old in (("P2", range(15030, 15048)), ("P3", range(15050, 15068))):
+        assert set(old) <= set(rh.READABLE_SEEDS[part]), part  # recorded data stays readable
+
+
+def test_one_planted_invalid_seed_pulls_exactly_one_reserve_and_the_block_then_reads(monkeypatch):
+    per, seeds = _p2_rerun(monkeypatch, 8, still=(3,))
+    assert rh.reserves_needed(per, seeds) == 1
+    with pytest.raises(ValueError, match="not read: needs reserve: 1 more"):
+        rh.verdict(per, seeds)
+    per, seeds = _p2_rerun(monkeypatch, 9, still=(3,))  # the reserve runs, and counts for every bar
+    assert rh.reserves_needed(per, seeds) == 0
+    v = rh.verdict(per, seeds)
+    assert v["verdict"] == "PASS" and not v["unread"] and v["seeds"] == seeds, v
+    block = v["structural_precondition"]
+    assert block["invalid_seeds"] == [seeds[3]]  # it stays in the record ...
+    assert seeds[3] not in block["moves"] and seeds[8] in block["moves"]
+    assert not v["invalid_seeds"]  # ... excluded only from the bars where it is INVALID
+    per[seeds[8]]["reds"]["O_cursor"] = False  # the reserve is a VALID seed: its miss is a RED
+    assert rh.verdict(per, seeds)["verdict"] == "RED"
+    per[seeds[8]]["reds"]["O_cursor"] = True
+    per[seeds[8]]["c6"] = {"K3": False}  # and it counts for every OTHER bar too (c6 is every seed)
+    assert rh.verdict(per, seeds)["R2-c6"] == "RED"
+
+
+def test_a_mutant_reserves_needed_that_ignores_the_move_count_pulls_no_reserve(monkeypatch):
+    per, seeds = _p2_rerun(monkeypatch, 8, still=(3,))
+    assert rh.reserves_needed(per, seeds) == 1
+    monkeypatch.setattr(rh, "_c3_precondition", _mutant)
+    per, seeds = _p2_rerun(monkeypatch, 8, still=(3,))  # c3_moves is recomputed under the mutant
+    assert rh.reserves_needed(per, seeds) == 0, "the mutant must read differently: red is blind"
+
+
+def test_a_block_is_never_read_partial_or_out_of_order(monkeypatch):
+    per, seeds = _p2_rerun(monkeypatch, 8)
+    assert rh.reserves_needed(per, seeds) == 0 and rh.verdict(per, seeds)["verdict"] == "PASS"
+    spent_mixed = list(P2_BLOCK[:4]) + seeds[:4]  # a spent block never mixes into a rerun
+    for bad in (seeds[:5], seeds[:7] + [P2_RERUN[9]], seeds[1:] + seeds[:1], spent_mixed):
+        with pytest.raises(ValueError, match="not read: a P2 block"):
+            rh.verdict({s: _per_seed() for s in bad}, bad)
+
+
+@pytest.mark.parametrize("n, still, want", [(8, (0, 1), 2), (9, (0, 1), 1), (10, (0, 1), 0)])
+def test_two_invalid_seeds_need_both_reserves_and_then_read(monkeypatch, n, still, want):
+    per, seeds = _p2_rerun(monkeypatch, n, still=still)
+    assert rh.reserves_needed(per, seeds) == want
+    if want:
+        with pytest.raises(ValueError, match="needs reserve"):
+            rh.verdict(per, seeds)
+    else:
+        assert rh.verdict(per, seeds)["verdict"] == "PASS"
+
+
+@pytest.mark.parametrize("n", [8, 9, 10])
+def test_three_invalid_seeds_are_unread_even_with_both_reserves(monkeypatch, n):
+    per, seeds = _p2_rerun(monkeypatch, n, still=(0, 1, 2))
+    assert rh.reserves_needed(per, seeds) == rh.MAX_RESERVES + 1
+    v = rh.verdict(per, seeds)
+    assert v["verdict"] == "UNREAD" and v["unread"] and v["R2-c3"] == "UNREAD", v
+
+
+def test_an_invalid_reserve_counts_too_so_two_plus_one_is_unread(monkeypatch):
+    per, seeds = _p2_rerun(monkeypatch, 10, still=(0, 1, 9))  # 7 valid of 10 for O_cursor
+    assert rh.reserves_needed(per, seeds) == 3
+    assert rh.verdict(per, seeds)["verdict"] == "UNREAD"
+
+
+def test_an_invalid_by_the_existing_rules_seed_is_not_valid_for_the_other_bars(monkeypatch):
+    per, seeds = _p2_rerun(monkeypatch, 8)
+    per[seeds[2]]["c2"] = {"I_K1_equal": True, "I_K2_differs": False}  # the I_K2 twin never differs
+    assert rh.reserves_needed(per, seeds) == 1
+    per, seeds = _p2_rerun(monkeypatch, 9)
+    per[seeds[2]]["c2"] = {"I_K1_equal": True, "I_K2_differs": False}
+    v = rh.verdict(per, seeds)  # a reserve covers it, but the seed stays counted: NOT MET stands
+    assert v["invalid_seeds"] == [seeds[2]] and v["verdict"] == "NOT MET", v
+
+
+def test_p3_one_saturated_seed_pulls_one_reserve_and_the_block_then_reads(monkeypatch):
+    per, seeds = _p3_rerun(monkeypatch, 8, saturated=(0,))
+    assert rh.reserves_needed(per, seeds) == 1
+    with pytest.raises(ValueError, match="needs reserve"):
+        rh.verdict(per, seeds)
+    per, seeds = _p3_rerun(monkeypatch, 9, saturated=(0,))
+    assert rh.reserves_needed(per, seeds) == 0
+    v = rh.verdict(per, seeds)
+    assert v["verdict"] == "PASS" and v["R2-c7"] == "PASS" and not v["invalid_seeds"], v
+    assert v["positive_control_precondition"]["invalid_seeds"] == [seeds[0]]
+    per, seeds = _p3_rerun(monkeypatch, 10, saturated=(0, 8, 9))  # saturated reserves leave 7
+    assert rh.reserves_needed(per, seeds) == 3 and rh.verdict(per, seeds)["verdict"] == "UNREAD"
+
+
+def test_p3_three_saturated_seeds_are_unread_even_with_both_reserves(monkeypatch):
+    for n in (8, 10):
+        per, seeds = _p3_rerun(monkeypatch, n, saturated=(0, 1, 2))
+        assert rh.reserves_needed(per, seeds) == rh.MAX_RESERVES + 1
+        assert rh.verdict(per, seeds)["verdict"] == "UNREAD"
+
+
+def test_p3_a_mutant_that_ignores_the_saturation_pulls_no_reserve(monkeypatch):
+    monkeypatch.setattr(rh, "_saturated", lambda model: False)
+    per, seeds = _p3_rerun(monkeypatch, 8, saturated=(0,))  # c7_seed recomputed under the mutant
+    assert rh.reserves_needed(per, seeds) == 0, "the mutant must read differently"
+
+
+def test_the_dev_block_and_the_spent_blocks_keep_their_own_rules(monkeypatch):
+    monkeypatch.delenv("R2_CONFIRMATORY_GO", raising=False)
+    per = {s: _per_seed() for s in rh.DEV_SEEDS}
+    assert rh.reserves_needed(per, list(rh.DEV_SEEDS)) == 0
+    monkeypatch.setenv("R2_CONFIRMATORY_GO", "P2")
+    assert rh.reserves_needed({s: _per_seed() for s in P2_BLOCK}, list(P2_BLOCK)) == 0
+
+
+# ---- A12.5: a spent seed is never run again ---------------------------------------------------
+
+
+@pytest.mark.parametrize("part, seed", [("P2", 15030), ("P2", 15047), ("P3", 15050), ("P3", 15067)])
+def test_a_spent_seed_is_refused_by_every_execution_path(monkeypatch, tmp_path, part, seed):
+    monkeypatch.setenv("R2_CONFIRMATORY_GO", part)
+    boom = lambda *a, **k: pytest.fail("the execution path went past the spent-seed refusal")  # noqa: E731
+    monkeypatch.setattr(rh, "run_process", boom)
+    monkeypatch.setattr(rh, "_fw_reference", boom)
+    with pytest.raises(ValueError, match=f"SPENT.*{seed}|{seed}.*SPENT"):
+        rh.check_seeds([seed])
+    with pytest.raises(ValueError, match=str(seed)):
+        rh.run_seed(seed, tmp_path)
+    with pytest.raises(ValueError, match=str(seed)):
+        rh.run_campaign(tmp_path, [seed])
+    with pytest.raises(ValueError, match=str(seed)):
+        rh.run_failwrite("fw_ref_A", seed, str(tmp_path / "o.json"))
+
+
+def test_a_spent_p1_block_is_refused_to_run_but_its_data_stays_readable(monkeypatch):
+    monkeypatch.setenv("R2_CONFIRMATORY_GO", "P1")
+    spent = tuple(range(15020, 15028))
+    with pytest.raises(ValueError, match="licence"):  # no longer in the P1 execution list at all
+        rh.check_seeds(spent)
+    assert rh.check_seeds(spent, reading=True) == "P1"
+    assert rh.check_seeds(rh.PART_SEEDS["P1"]) == "P1"  # P1's unspent 15010-17 is unchanged
+
+
+def test_reading_recorded_spent_data_is_unaffected(monkeypatch):
+    for part, block in (("P2", P2_BLOCK), ("P3", P3_BLOCK)):
+        monkeypatch.setenv("R2_CONFIRMATORY_GO", part)
+        assert rh.verdict({s: _per_seed() for s in block}, list(block))["part"] == part
+
+
+def test_the_driver_reads_spent_data_but_never_runs_it(monkeypatch, tmp_path):
+    driver = _load("r2_resumable_campaign")
+    monkeypatch.setenv("R2_CONFIRMATORY_GO", "P2")
+    seeds = ",".join(map(str, P2_BLOCK))
+    with pytest.raises(ValueError, match="SPENT"):
+        driver.main([str(tmp_path), "--seeds", seeds])
+    with pytest.raises(SystemExit, match="not read: jobs without a row"):  # past the check: reading
+        driver.main([str(tmp_path), "--read", "--seeds", seeds, "--label", "x"])
+
+
+def test_the_campaign_runs_the_block_then_only_the_reserves_asked_for(monkeypatch, tmp_path):
+    driver = _load("r2_resumable_campaign")
+    monkeypatch.setenv("R2_CONFIRMATORY_GO", "P2")
+    ran, still = [], {P2_RERUN[3]}
+
+    def fake_jobs(out, seeds, heads, base_src, resume_check=True):
+        ran.append(list(seeds))
+
+    def fake_per(out, seeds, base_src):
+        return {
+            s: _per_seed(c3_moves=rh.c3_moves(_twin_rw(STILL if s in still else MOVED)))
+            for s in seeds
+        }
+
+    read = []
+    monkeypatch.setattr(driver, "run_jobs", fake_jobs)
+    monkeypatch.setattr(driver, "per_seed_of", fake_per)
+    monkeypatch.setattr(driver, "read", lambda out, seeds, base, label: read.append(list(seeds)))
+    driver.campaign(tmp_path, list(P2_RERUN), ["r2"], None, "x")
+    assert ran == [list(P2_RERUN[:8]), list(P2_RERUN[:9])] and read == [list(P2_RERUN[:9])]
+    ran.clear()
+    read.clear()
+    still.clear()  # no invalid seed: the reserves are never run
+    driver.campaign(tmp_path, list(P2_RERUN), ["r2"], None, "x")
+    assert ran == [list(P2_RERUN[:8])] and read == [list(P2_RERUN[:8])]
+    still.update(P2_RERUN[:3])  # three invalid: UNREAD with no reserve run at all
+    ran.clear()
+    read.clear()
+    driver.campaign(tmp_path, list(P2_RERUN), ["r2"], None, "x")
+    assert ran == [list(P2_RERUN[:8])] and read == [list(P2_RERUN[:8])]
+
+
+# ---- A12.5: the attribution rule's reds (deviation 2) ------------------------------------------
+# The rule "a fire with no fault latch must name what it moved" is conditional on the ABSENCE of the
+# arm's own latch. Unconditional, it broke test_cursor_completed_step_intended_mismatch_still_fires
+# and test_r3_omission_fault_provenance[mismatch-O_cursor], which fire by the arm's own latch.
+
+OWN_PROBE = {"binding_valid": True, "redo_steps": 1, "mismatch_verified": True}
+FOREIGN_PROBE = {"binding_valid": True, "redo_steps": 1, "foreign_exception": "OSError: x"}
+
+
+def _latched(probe):
+    arms = _arms()  # the O_cursor arm equals its twin on every compared record: empty attribution
+    arms["O_cursor"].update(
+        fault={"phase": "restore", "cause": "ValueError: R2 sleep redo digest/progress mismatch"},
+        cursor_probe=dict(probe),
+    )
+    return arms
+
+
+def _mutated(old, new):
+    src = inspect.getsource(rh.seed_comparisons)
+    assert old in src, "the mutation target moved"
+    namespace = dict(vars(rh))
+    exec(src.replace(old, new), namespace)  # noqa: S102
+    return namespace["seed_comparisons"]
+
+
+def test_the_arms_own_latch_firing_with_empty_attribution_counts_as_fired():
+    c = rh.seed_comparisons(_latched(OWN_PROBE))
+    assert c["attribution"]["O_cursor"] == [] and c["reds"]["O_cursor"] is True
+    unconditional = _mutated('if arm.get("fault") is None:', "if True:")
+    assert unconditional(_latched(OWN_PROBE))["reds"]["O_cursor"] is False, "the red is blind"
+
+
+def test_a_foreign_latch_with_empty_attribution_reads_not_fired():
+    c = rh.seed_comparisons(_latched(FOREIGN_PROBE))
+    assert c["attribution"]["O_cursor"] == [] and c["reds"]["O_cursor"] is False
+    assert "O_cursor" in c["incomplete"]  # a foreign fault makes the seed incomplete, never a fire
+    unattributed = _latched({"binding_valid": True, "redo_steps": 1})  # no mismatch_verified
+    assert rh.seed_comparisons(unattributed)["reds"]["O_cursor"] is False
+    blind = _mutated('arm.get("fault") is not None and not attributed', "False")
+    assert blind(_latched(unattributed["O_cursor"]["cursor_probe"]))["reds"]["O_cursor"] is True, (
+        "the mutant that ignores the latch's provenance must fire, or the red is blind"
+    )

@@ -12,6 +12,8 @@ are the instrument's own os._exit kills).
   PYTHONPATH=src python r2_resumable_campaign.py OUT --seeds S,... [--base-src B] [--job r2|base]
   PYTHONPATH=src python r2_resumable_campaign.py OUT --read --seeds ... --label L [--base-src B]
   (L names the reading and platform, e.g. 'counted P1, win32'; --read refuses without it)
+  PYTHONPATH=src python r2_resumable_campaign.py OUT --campaign --seeds <block+reserves> --label L
+  (A12.5: runs the 8 block seeds, then only the reserves reserves_needed() asks for; reads once)
 """
 
 import json
@@ -99,39 +101,10 @@ def append(path, obj):
         os.fsync(fh.fileno())
 
 
-def main(argv):
-    out = Path(argv[0]).resolve()
-    opt = lambda n: argv[argv.index(n) + 1] if n in argv else None  # noqa: E731
-    seeds = [int(s) for s in opt("--seeds").split(",")] if opt("--seeds") else list(rh.DEV_SEEDS)
-    base_src = opt("--base-src")
-    rh.check_seeds(seeds)
-    out.mkdir(parents=True, exist_ok=True)
+def run_jobs(out, seeds, heads, base_src, resume_check=True):
+    """Every (seed, head) job of `seeds` that has no row yet, each appended when it completes."""
     rows_path, log = out / "rows.jsonl", out / "driver-log.jsonl"
-    heads = ["r2", "base"] if base_src else ["r2"]
-    if opt("--job"):
-        heads = [opt("--job")]
-    if base_src:
-        rh._check_base(base_src)
     rows = load(rows_path)
-    if "--read" in argv:  # only when every job of every seed has a row (condition 5)
-        label = opt("--label")  # which reading and which platform; never a hard-coded default
-        if not label:
-            raise SystemExit("not read: --label is required (e.g. 'counted P1, win32')")
-        need = [(s, h) for s in seeds for h in (["r2", "base"] if base_src else ["r2"])]
-        missing = [k for k in need if k not in rows]
-        if missing:
-            raise SystemExit(f"not read: jobs without a row {missing}")
-        per = {
-            s: rh.seed_comparisons(rows[(s, "r2")]["arms"], rows.get((s, "base"), {}).get("arms"))
-            for s in seeds
-        }
-        (out / "per_seed.json").write_text(
-            json.dumps(per, indent=1, sort_keys=True), encoding="utf-8"
-        )
-        v = dict(rh.verdict(per, seeds), reading=label, stamp=stamp())
-        (out / "verdict.json").write_text(json.dumps(v, indent=2), encoding="utf-8")
-        print(f"R2 campaign ({label}): {v['verdict']}")
-        return
     scratch = out / "scratch"
     scratch.mkdir(exist_ok=True)
     st = stamp()
@@ -147,7 +120,7 @@ def main(argv):
     )
     mine = [(s, h) for s in seeds for h in heads]
     done = [k for k in mine if k in rows]
-    if done:  # resume byte check (condition 2): the cheapest completed job of this driver's set
+    if done and resume_check:  # resume byte check (condition 2): the cheapest completed job
         s, h = sorted(done, key=lambda k: (k[1] != "base", k[0]))[0]
         again = run_job(s, h, base_src, scratch)
         same = row_bytes(again) == row_bytes(rows[(s, h)])
@@ -180,6 +153,67 @@ def main(argv):
             },
         )
         print(f"job ({s}, {h}) done in {row['seconds']} s", flush=True)
+
+
+def per_seed_of(out, seeds, base_src):
+    """seed_comparisons of every seed, only when every job of every seed has a row (condition 5)."""
+    rows = load(out / "rows.jsonl")
+    need = [(s, h) for s in seeds for h in (["r2", "base"] if base_src else ["r2"])]
+    missing = [k for k in need if k not in rows]
+    if missing:
+        raise SystemExit(f"not read: jobs without a row {missing}")
+    return {
+        s: rh.seed_comparisons(rows[(s, "r2")]["arms"], rows.get((s, "base"), {}).get("arms"))
+        for s in seeds
+    }
+
+
+def read(out, seeds, base_src, label):
+    per = per_seed_of(out, seeds, base_src)
+    (out / "per_seed.json").write_text(json.dumps(per, indent=1, sort_keys=True), encoding="utf-8")
+    v = dict(rh.verdict(per, seeds), reading=label, stamp=stamp())
+    (out / "verdict.json").write_text(json.dumps(v, indent=2), encoding="utf-8")
+    print(f"R2 campaign ({label}): {v['verdict']}")
+
+
+def campaign(out, seeds, heads, base_src, label):
+    """A12.5: a P2/P3 rerun block runs its BLOCK_SEEDS seeds first; only then, for k =
+    reserves_needed(...), the next k reserves in order -- run for every bar, never for one -- and
+    the block is read once. `seeds` is the block plus its reserves; none runs unneeded."""
+    if not rh._reserve_block(rh.check_seeds(seeds), seeds):  # the block in order; the licence
+        raise SystemExit("--campaign reads a P2 or P3 rerun block with its reserves, in order")
+    run_seeds = list(seeds[: rh.BLOCK_SEEDS])
+    run_jobs(out, run_seeds, heads, base_src)
+    while True:
+        k = rh.reserves_needed(per_seed_of(out, run_seeds, base_src), run_seeds)
+        if not 0 < k <= rh.MAX_RESERVES:  # 0: read it; MAX_RESERVES + 1: UNREAD, no more to run
+            break
+        run_seeds = list(seeds[: len(run_seeds) + k])
+        run_jobs(out, run_seeds, heads, base_src, resume_check=False)
+    read(out, run_seeds, base_src, label)
+
+
+def main(argv):
+    out = Path(argv[0]).resolve()
+    opt = lambda n: argv[argv.index(n) + 1] if n in argv else None  # noqa: E731
+    seeds = [int(s) for s in opt("--seeds").split(",")] if opt("--seeds") else list(rh.DEV_SEEDS)
+    base_src = opt("--base-src")
+    # reading recorded data may name a spent block (A12.5); only the execution path refuses it
+    rh.check_seeds(seeds, reading="--read" in argv)
+    out.mkdir(parents=True, exist_ok=True)
+    heads = ["r2", "base"] if base_src else ["r2"]
+    if opt("--job"):
+        heads = [opt("--job")]
+    if base_src:
+        rh._check_base(base_src)
+    if "--read" in argv or "--campaign" in argv:
+        label = opt("--label")  # which reading and which platform; never a hard-coded default
+        if not label:
+            raise SystemExit("not read: --label is required (e.g. 'counted P1, win32')")
+        if "--campaign" in argv:
+            return campaign(out, seeds, heads, base_src, label)
+        return read(out, seeds, base_src, label)  # only when every job has a row (condition 5)
+    run_jobs(out, seeds, heads, base_src)
 
 
 if __name__ == "__main__":

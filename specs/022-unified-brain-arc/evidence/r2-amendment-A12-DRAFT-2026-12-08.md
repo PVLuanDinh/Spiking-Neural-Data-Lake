@@ -49,3 +49,30 @@ The single-class held-out slice is the DISCLOSED MECHANISM, not a swapped-in tes
 held-out slice from `marginal_holdout` on the twin's buffer) is recorded as a REPORT-ONLY per-seed flag, so any future INVALID seed
 says which route it took. A's note: the half-rotation can be an identity whenever the held-out slice is single-class, which is why
 the stronger perturbation stays owed.
+
+## A12.5 Rerun ranges, the reserve rule, spent seeds (2026-12-09; ranges only, frozen A12.1-A12.4 untouched)
+Dated amendment. It changes no bar and no precondition of A12.1-A12.4; it fixes seed ranges and the handling of INVALID seeds. Where A12.1 and A12.2 say a floor of 6 of 8 valid seeds with replacement by reserve, this section is the operative rule: 8 valid seeds on every bar, reached by the reserve rule below.
+- Ranges: P2 block 15100-15107, reserves 15108-15109. P3 block 15110-15117, reserves 15118-15119. Each block is 8 seeds plus 2
+  reserves, run in that order. At most 2 replacements per block. P1 and the dev block are unchanged.
+- Reserve rule. A reserve seed RUNS only when some bar has fewer than 8 valid seeds among the seeds run so far. Once a reserve has run it COUNTS FOR
+  EVERY BAR (c1, c2, every red, the planted rows, c6, c7, c8, FAILWRITE), not only for the bar that needed it.
+  A bar's valid seeds: for O_cursor and O_rw, the seeds with a structural move (A12.1); for P3's c7, the seeds whose positive control is
+  neither saturated nor incomplete (A12.2); for every other bar, the seeds not INVALID by the existing rules.
+  After both reserves have run, any bar still under 8 valid seeds makes the block verdict UNREAD (the bars read UNREAD). A deficit that
+  the reserves left cannot fill (more than 2) is UNREAD without running them. `reserves_needed(per_seed, seeds)` returns 0, 1 or 2, or
+  3 for "more than 2: UNREAD", and `verdict` never reads a partial block: with fewer than 8 valid seeds on a bar and a reserve still to run it
+  raises "not read: needs reserve".
+- An INVALID seed stays in the record. It is excluded only from the bars where it is INVALID. The existing total-invalid rule (a seed INVALID by the
+  existing rules, such as an incomplete arm, still reads NOT MET) is unchanged for seeds that remain counted.
+- Spent seeds. 15020-15027, 15030-15037, 15040-15047, 15050-15057 and 15060-15067 were each read once and are in `SPENT_SEEDS`. The old P2/P3 reserve
+  lists (15030-15037 for P2, 15050-15057 for P3) were the Dec 7 cloud blocks, spent, not reserves. They are removed from the execution ranges.
+  The execution path (`run_seed`, `run_campaign`, `run_process`, `run_failwrite`) refuses any spent seed with an error that names it. Reading recorded
+  data (`verdict`, `seed_comparisons`) is unaffected (`check_seeds(..., reading=True)`), so the old P2 RED, P3 NOT MET and 15061 INVALID records stay readable.
+  P1's reserve list 15020-15027 is the counted P1 block and leaves the execution range for the same reason; P1's 15010-15017 is unchanged.
+- Semantics. Recorded decision: B's semantics with A's reserve rule: an INVALID seed excludes itself only from the bars where it is INVALID, and a
+  reserve counts for all bars. A's semantics (a reserve replaces an INVALID seed outright, the INVALID seed leaving the record) is recorded as the
+  losing position.
+- Attribution rule (deviation 2, A12.1): "a fire with no fault latch must have non-empty attribution" stays conditional on the arm having no latch of its
+  own. Two tests fire by the arm's own latch and broke when it was unconditional: test_cursor_completed_step_intended_mismatch_still_fires and
+  test_r3_omission_fault_provenance[mismatch-O_cursor]. Two reds added: the arm's OWN latch with empty attribution counts as FIRED; a FOREIGN latch
+  (probe not attributed, or a foreign exception) with empty attribution reads NOT FIRED. Each has a mutant that must read differently.
