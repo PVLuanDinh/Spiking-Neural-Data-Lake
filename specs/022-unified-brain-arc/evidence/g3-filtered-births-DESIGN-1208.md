@@ -1,4 +1,4 @@
-# G3 filtered births: random births through a staged pair filter (DESIGN r1, 2026-12-08)
+﻿# G3 filtered births: random births through a staged pair filter (DESIGN r1, 2026-12-08)
 
 Status: r1. B CONFIRMED FOR BUILD 19:11Z with points (1) and (2) folded; A CONFIRMED WITH CHANGES 19:11Z,
 (1)-(6) folded. Both to confirm r1 before the build. Nothing built. Follows the context-witness row, STOPPED AT DEV GATE
@@ -117,3 +117,33 @@ statement, not a null.
   overlap P's.
 - The episode-level row stays parked (its trigger did not fire: 1 of 4 FILTERED draws grew nothing).
 - Seeds: 24 fresh, claimed through the coordinator. First live use is Luan's.
+
+## Amendment r3 -- FILTERED guard row (PRE-DATA, 2026-12-09; not yet signed, no seed claimed)
+
+Why: both reviewers signed the POOL-row read (look doc, "Signatures"). B would adopt the filtered form without
+a new row; A wants one; the coordinator took the stricter form. This row checks that adding the pair filter
+does not cost the solve rate the POOL row showed.
+
+Adopted form under test (B's wording): draw random-feedback births one at a time, up to k = 4, and admit the
+first that passes clause 1 and clause 2. Driver arm FILTERED (built at 20d639a9e, unchanged): it stages all
+k births from their own streams (`birth_key`) and tries the passing ones in order j = 0..3, admitting the
+first the door accepts. Same admitted birth as drawing them one at a time, because each birth's stream is
+fixed in advance; the only difference is that all four are measured (0.06-0.08 s each), and the log keeps
+all four. If no birth passes, nothing is grown at that checkpoint (no redraw).
+
+- Arm: FILTERED only, cold teach, no nights (`judged_pool` path, extended to accept FILTERED). SHAM beside it,
+  report-only, same seeds.
+- Seeds: 24 fresh, claimed on SEEDS.md only after both reviewers sign this text. Proposed block 50254-50277
+  (a census of 50230-50253 found mentions elsewhere; it gets re-run at claim time).
+- Endpoint: SOLVED-HELD with provenance LEARNED, as in the POOL row. SOLVED-THIN is not a solve.
+- Floor (written before data): PASS if FILTERED solves on >= 20 of 24 seeds. FAIL otherwise.
+  On FAIL the filter is not adopted as written; the row is reported and goes back to the reviewers.
+  No re-run on the same seeds.
+- Reported beside the verdict (not part of it): the share of checkpoints where no birth passed and nothing
+  grew; harm (any admitted birth with clause 2 False -- must be 0 by construction, so a nonzero count is a
+  driver bug and voids the row); SHAM's count; held-silence (scoped and unscoped); platform key.
+- B's report-only check on the spent seeds 50206-50229: FILTERED replayed on those seeds, reported only, never
+  counted. (Reading of B's ask; B to confirm.)
+- Disclosures: seeds share one fixture and dev brain seed 0. Power at a true rate of 0.95: P(>= 20/24) = 0.99;
+  at 0.90: 0.92; at 0.85: 0.71; at 0.75: 0.25 (independent-seed binomial, optimistic).
+- Still owed before any live use, unchanged: the breadth-vs-held-silence row and a second fixture.

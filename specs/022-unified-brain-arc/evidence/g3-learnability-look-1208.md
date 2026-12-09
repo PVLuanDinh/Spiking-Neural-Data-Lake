@@ -488,3 +488,17 @@ Report-only, disclosed unprompted:
   (50206, 50209, 50211, 50215, 50217, 50220, 50222, 50223, 50224). That is >= 3, so the
   pre-registered comeback rule brings the pair filter back.
 - Independence caveat from the power sim stands: seeds share fixture and dev brain seed 0.
+
+### Signatures (2026-12-09 04:37Z, relayed by the coordinator)
+
+- A: PASS, signed sentence, verbatim from `A-sign-pool-births-counted-1209.md` (sha256 prefix FFC7DD07):
+  "On 24 fresh seeds of one fixture (i.S1C0, cold-key teaching, no nights in the teach phase, dev brain seed 0),
+  growing new neurons from random-feedback births with a random pick let the brain's own reader learn and hold
+  the problem on 23 of 24 seeds, against 0 of 24 for today's per-text witness target (exact one-sided McNemar
+  p = 1.2e-7). Not shown: that these births beat a single random birth (SHAM, report-only, also 23/24); any other
+  fixture or scale; live use."
+- B: PASS. SHAM equalled POOL, so the claim is about the birth form (random-feedback target), not the pool or any
+  selection. Never "brain-like selection beats random". The 4 SOLVED-THIN TEXT seeds are not solves.
+- Both: no TEXT diagnosis; TEXT (per-text witness target) retires as the default draw (P2); the comeback rule
+  fired, so the adopted form carries the pair filter (a chosen safety trigger).
+- Platform key, identical on all 72 jobs: `AMD64|py3.14|numpy2.5.1|scipy-openblas|blas1`.
