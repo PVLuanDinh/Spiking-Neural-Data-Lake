@@ -127,6 +127,7 @@ def _record(**over):
         "role": "x",
         "stack_present": True,
         "seed": 15000,
+        "perception": {"tier": "stdlib", "real": False, "audio": False, "assets": {}},
         "fault": None,
         "construct_motor": 0,
         "construct_chrono": {"step": 0, "nights": 0, "observed": None, "live_n": None},
@@ -165,7 +166,8 @@ def _arms():
     }
     for role, _ in rh.R2_ROLES:
         if role.startswith("pre_"):
-            arms[role] = {"role": role}  # a pre process writes only its construction facts
+            # a pre process writes only its construction facts (and the perception tier it ran on)
+            arms[role] = {"role": role, "perception": copy.deepcopy(base["perception"])}
     off = copy.deepcopy(base)
     off["rows"][-1]["weights"][0][0] += 1.0  # structural-off moves the observable
     arms["twin_off"] = off
@@ -252,6 +254,7 @@ def _per_seed(**over):
         "incomplete": [],
         "failwrite": {"ok": True, "reds": {}},
         "c8": {"a": True, "b": True, "c": True, "d": True},
+        "perception": {"tier": "stdlib", "real": False, "audio": False, "assets": {}},
     }
     c.update(over)
     return c
