@@ -1,0 +1,3435 @@
+{
+ "15020": {
+  "arms_complete": true,
+  "attribution": {
+   "O_bout": [
+    "before.walk",
+    "before.cursor",
+    "rows.weights"
+   ],
+   "O_cursor": [
+    "before.walk",
+    "before.ring",
+    "before.ring_ids",
+    "before.cursor",
+    "before.rewirer",
+    "rows.weights",
+    "rows.rewirer"
+   ],
+   "O_hyd": [
+    "before.walk",
+    "before.ring",
+    "before.ring_ids",
+    "before.cursor",
+    "rows.weights"
+   ],
+   "O_rng": [
+    "before.walk",
+    "before.rng",
+    "before.replay_counts",
+    "rows.weights",
+    "rows.drawn_ids",
+    "rows.rng",
+    "rows.replay_counts"
+   ],
+   "O_rw": [
+    "before.rewirer",
+    "rows.weights",
+    "rows.rewirer"
+   ],
+   "O_sleepskip": [
+    "before.walk",
+    "before.cursor",
+    "before.rewirer",
+    "rows.rewirer"
+   ],
+   "O_stack": [
+    "before.walk",
+    "rows.weights"
+   ],
+   "O_w": [
+    "before.walk",
+    "rows.weights"
+   ],
+   "O_wm": [
+    "before.walk",
+    "before.ring",
+    "before.ring_ids",
+    "before.cursor",
+    "before.rewirer",
+    "rows.weights",
+    "rows.rewirer"
+   ]
+  },
+  "c1": {
+   "K0": true,
+   "K1": true,
+   "K2": true,
+   "rw": true
+  },
+  "c2": {
+   "I_K1_equal": true,
+   "I_K2_differs": true
+  },
+  "c3_controls": {
+   "O_rng_lone_replay_equal": true
+  },
+  "c4_comparator": true,
+  "c4_rewirer_reported": true,
+  "c4_structural_moves": true,
+  "c6": {
+   "B": true,
+   "K3": true,
+   "K3_phase": true,
+   "K4": true
+  },
+  "c6_k3_split": {
+   "night": true,
+   "rest": true
+  },
+  "c7": {
+   "K1g": false,
+   "K1g_planted": false,
+   "arms_complete": false,
+   "chrono": {
+    "refused": "K1g chronology not read: pre_K1g flushed no circadian record, so this head has no clock to resume (lifted by claude/circadian-p4b-1029; circadian-p4b #6952 A-1)",
+    "scored": false
+   },
+   "incomplete": [
+    "twin_K1g",
+    "K1g_POS",
+    "res_K1g",
+    "K1g_CROSS",
+    "O_buf",
+    "K1g_DUP_on",
+    "K1g_DUP_off",
+    "K1g_REORDER_on",
+    "K1g_REORDER_off",
+    "K1g_HELDOUT_on",
+    "K1g_HELDOUT_off",
+    "K1g_MISSING_on",
+    "K1g_MISSING_off",
+    "K1g_WIDTH_on",
+    "K1g_WIDTH_off",
+    "K1g_VOCAB_on",
+    "K1g_VOCAB_off",
+    "K1g_INSTRUMENT_on",
+    "K1g_INSTRUMENT_off",
+    "twin_K1gP",
+    "res_K1gP",
+    "pre_K1g0",
+    "pre_K1g",
+    "pre_K1gP"
+   ],
+   "ok": false,
+   "planted": {
+    "DUP": {
+     "guard_off_flagged": false,
+     "guard_on_ok": false,
+     "guard_on_refused": false
+    },
+    "HELDOUT": {
+     "guard_off_flagged": false,
+     "guard_on_ok": false,
+     "guard_on_refused": false
+    },
+    "INSTRUMENT": {
+     "guard_off_flagged": false,
+     "guard_on_ok": false,
+     "guard_on_refused": false
+    },
+    "MISSING": {
+     "guard_off_flagged": false,
+     "guard_on_ok": false,
+     "guard_on_refused": false
+    },
+    "REORDER": {
+     "guard_off_flagged": false,
+     "guard_on_ok": false,
+     "guard_on_refused": false
+    },
+    "VOCAB": {
+     "guard_off_flagged": false,
+     "guard_on_ok": false,
+     "guard_on_refused": false
+    },
+    "WIDTH": {
+     "guard_off_flagged": false,
+     "guard_on_ok": false,
+     "guard_on_refused": false
+    }
+   },
+   "positive_control": false,
+   "reds": {
+    "CROSS": false,
+    "DUP": false,
+    "HELDOUT": false,
+    "INSTRUMENT": false,
+    "MISSING": false,
+    "O_buf": false,
+    "REORDER": false,
+    "VOCAB": false,
+    "WIDTH": false
+   }
+  },
+  "c8": {
+   "a": true,
+   "b": true,
+   "c": true,
+   "d": true
+  },
+  "chrono": {
+   "res_B": true,
+   "res_Bpost": true,
+   "res_Bpre": true,
+   "res_K0": true,
+   "res_K1": true,
+   "res_K2": true,
+   "res_K3": true,
+   "res_K4": true,
+   "res_rw": true
+  },
+  "failwrite": {
+   "arms": {
+    "b_absent": {
+     "restart": [],
+     "survivor": []
+    },
+    "b_landed": {
+     "restart": [],
+     "survivor": []
+    },
+    "b_torn": {
+     "restart": [],
+     "survivor": []
+    },
+    "k_ckpt": {
+     "restart": []
+    },
+    "k_evt": {
+     "restart": []
+    },
+    "k_post": {
+     "restart": []
+    },
+    "k_rs2": {
+     "restart": []
+    },
+    "t_absent": {
+     "restart": [],
+     "survivor": []
+    },
+    "t_landed": {
+     "restart": [],
+     "survivor": []
+    },
+    "t_torn": {
+     "restart": [],
+     "survivor": []
+    }
+   },
+   "bout_ok": true,
+   "incomplete": [],
+   "ok": true,
+   "partial": {
+    "b_absent": {
+     "fired": true,
+     "prefix_moves": false
+    },
+    "b_landed": {
+     "fired": true,
+     "prefix_moves": false
+    },
+    "b_torn": {
+     "fired": true,
+     "prefix_moves": true
+    },
+    "t_absent": {
+     "fired": true,
+     "prefix_moves": false
+    },
+    "t_landed": {
+     "fired": true,
+     "prefix_moves": false
+    },
+    "t_torn": {
+     "fired": true,
+     "prefix_moves": true
+    }
+   },
+   "phases": {
+    "b_absent": {
+     "i": "bout_append_or_preview",
+     "ii": "bout_append_or_preview",
+     "iii": "bout_append_or_preview",
+     "iv": "bout_append_or_preview",
+     "v": "bout_append_or_preview",
+     "vi": "bout_append_or_preview",
+     "vii": "bout_append_or_preview"
+    },
+    "b_landed": {
+     "i": "bout_append_or_preview",
+     "ii": "bout_append_or_preview",
+     "iii": "bout_append_or_preview",
+     "iv": "bout_append_or_preview",
+     "v": "bout_append_or_preview",
+     "vi": "bout_append_or_preview",
+     "vii": "bout_append_or_preview"
+    },
+    "b_torn": {
+     "i": "bout_append_or_preview",
+     "ii": "bout_append_or_preview",
+     "iii": "bout_append_or_preview",
+     "iv": "bout_append_or_preview",
+     "v": "bout_append_or_preview",
+     "vi": "bout_append_or_preview",
+     "vii": "bout_append_or_preview"
+    },
+    "t_absent": {
+     "i": "append",
+     "ii": "append",
+     "iii": "append",
+     "iv": "append",
+     "v": "append",
+     "vi": "append",
+     "vii": "append"
+    },
+    "t_landed": {
+     "i": "append",
+     "ii": "append",
+     "iii": "append",
+     "iv": "append",
+     "v": "append",
+     "vi": "append",
+     "vii": "append"
+    },
+    "t_torn": {
+     "i": "append",
+     "ii": "append",
+     "iii": "append",
+     "iv": "append",
+     "v": "append",
+     "vi": "append",
+     "vii": "append"
+    }
+   },
+   "posed": "VERIFIED",
+   "prefix_reading": {
+    "b_absent": [],
+    "b_landed": [],
+    "b_torn": [],
+    "t_absent": [],
+    "t_landed": [],
+    "t_torn": []
+   },
+   "reds": {
+    "RED-CKPT": true,
+    "RED-COUNT": true,
+    "RED-GATE": true,
+    "RED-KIND-bout": true,
+    "RED-KIND-teach": true,
+    "RED-ORACLE": true,
+    "RED-PARTIAL": true,
+    "RED-POSED": true,
+    "RED-RETRY": true
+   },
+   "survivor_raw_changed": {
+    "b_absent": false,
+    "b_landed": false,
+    "b_torn": false,
+    "t_absent": false,
+    "t_landed": false,
+    "t_torn": false
+   },
+   "torn_tail_bytes": {
+    "b_absent": 0,
+    "b_landed": 0,
+    "b_torn": 1663,
+    "t_absent": 0,
+    "t_landed": 0,
+    "t_torn": 255
+   }
+  },
+  "incomplete": [],
+  "perception": {
+   "asset_rule": "model_asset",
+   "assets": {
+    "SNN_EPROP_AUDIO_CKPT": "6b32f9eb38beeca391e8e95cfa3f3821f1213e1a286f2301066d6816f04b97d5",
+    "SNN_EPROP_CKPT": "9b471619e39acfa03731b5817e324218ec2eac525844ab9dd528dc2f872cf9d3",
+    "SNN_PERCEPTION_PACK": "9863a50ead6190ae94673c9687284b834a3e2de8aea2cb0c2c8d60faf06d385d",
+    "SNN_SHD_PACK": "295eef1755e2993ab5a77dcfb8f7f8cf3624181b50772d1fe4ca1bfc66e87c3a"
+   },
+   "audio": true,
+   "real": true,
+   "tier": "eprop-snn"
+  },
+  "planted": {
+   "BOUTDIGEST": {
+    "guard_off_flagged": true,
+    "guard_on_ok": true,
+    "guard_on_refused": true
+   },
+   "BOUTPROGRESS": {
+    "guard_off_flagged": true,
+    "guard_on_ok": true,
+    "guard_on_refused": true
+   },
+   "CTXREAD": {
+    "guard_off_flagged": true,
+    "guard_on_ok": true,
+    "guard_on_refused": true
+   },
+   "DUP": {
+    "guard_off_flagged": true,
+    "guard_on_ok": true,
+    "guard_on_refused": true
+   },
+   "HELDOUT": {
+    "guard_off_flagged": true,
+    "guard_on_ok": true,
+    "guard_on_refused": true
+   },
+   "MISSING": {
+    "guard_off_flagged": true,
+    "guard_on_ok": true,
+    "guard_on_refused": true
+   },
+   "REORDER": {
+    "guard_off_flagged": true,
+    "guard_on_ok": true,
+    "guard_on_refused": true
+   },
+   "SLEEPDIGEST": {
+    "guard_off_flagged": true,
+    "guard_on_ok": true,
+    "guard_on_refused": true
+   }
+  },
+  "reds": {
+   "CHRONO": true,
+   "FW:RED-CKPT": true,
+   "FW:RED-COUNT": true,
+   "FW:RED-GATE": true,
+   "FW:RED-KIND-bout": true,
+   "FW:RED-KIND-teach": true,
+   "FW:RED-ORACLE": true,
+   "FW:RED-PARTIAL": true,
+   "FW:RED-POSED": true,
+   "FW:RED-RETRY": true,
+   "MOTOR": true,
+   "O_bout": true,
+   "O_cursor": true,
+   "O_hyd": true,
+   "O_rng": true,
+   "O_rw": true,
+   "O_sleepskip": true,
+   "O_stack": true,
+   "O_w": true,
+   "O_wm": true
+  }
+ },
+ "15021": {
+  "arms_complete": true,
+  "attribution": {
+   "O_bout": [
+    "before.walk",
+    "before.cursor",
+    "rows.weights"
+   ],
+   "O_cursor": [
+    "before.walk",
+    "before.ring",
+    "before.ring_ids",
+    "before.cursor",
+    "before.rewirer",
+    "rows.weights",
+    "rows.rewirer"
+   ],
+   "O_hyd": [
+    "before.walk",
+    "before.ring",
+    "before.ring_ids",
+    "before.cursor",
+    "rows.weights"
+   ],
+   "O_rng": [
+    "before.walk",
+    "before.rng",
+    "before.replay_counts",
+    "rows.weights",
+    "rows.drawn_ids",
+    "rows.rng",
+    "rows.replay_counts"
+   ],
+   "O_rw": [
+    "before.rewirer",
+    "rows.weights",
+    "rows.rewirer"
+   ],
+   "O_sleepskip": [
+    "before.walk",
+    "before.cursor",
+    "before.rewirer",
+    "rows.rewirer"
+   ],
+   "O_stack": [
+    "before.walk",
+    "rows.weights"
+   ],
+   "O_w": [
+    "before.walk",
+    "rows.weights"
+   ],
+   "O_wm": [
+    "before.walk",
+    "before.ring",
+    "before.ring_ids",
+    "before.cursor",
+    "before.rewirer",
+    "rows.weights",
+    "rows.rewirer"
+   ]
+  },
+  "c1": {
+   "K0": true,
+   "K1": true,
+   "K2": true,
+   "rw": true
+  },
+  "c2": {
+   "I_K1_equal": true,
+   "I_K2_differs": true
+  },
+  "c3_controls": {
+   "O_rng_lone_replay_equal": true
+  },
+  "c4_comparator": true,
+  "c4_rewirer_reported": true,
+  "c4_structural_moves": true,
+  "c6": {
+   "B": true,
+   "K3": true,
+   "K3_phase": true,
+   "K4": true
+  },
+  "c6_k3_split": {
+   "night": true,
+   "rest": true
+  },
+  "c7": {
+   "K1g": false,
+   "K1g_planted": false,
+   "arms_complete": false,
+   "chrono": {
+    "refused": "K1g chronology not read: pre_K1g flushed no circadian record, so this head has no clock to resume (lifted by claude/circadian-p4b-1029; circadian-p4b #6952 A-1)",
+    "scored": false
+   },
+   "incomplete": [
+    "twin_K1g",
+    "K1g_POS",
+    "res_K1g",
+    "K1g_CROSS",
+    "O_buf",
+    "K1g_DUP_on",
+    "K1g_DUP_off",
+    "K1g_REORDER_on",
+    "K1g_REORDER_off",
+    "K1g_HELDOUT_on",
+    "K1g_HELDOUT_off",
+    "K1g_MISSING_on",
+    "K1g_MISSING_off",
+    "K1g_WIDTH_on",
+    "K1g_WIDTH_off",
+    "K1g_VOCAB_on",
+    "K1g_VOCAB_off",
+    "K1g_INSTRUMENT_on",
+    "K1g_INSTRUMENT_off",
+    "twin_K1gP",
+    "res_K1gP",
+    "pre_K1g0",
+    "pre_K1g",
+    "pre_K1gP"
+   ],
+   "ok": false,
+   "planted": {
+    "DUP": {
+     "guard_off_flagged": false,
+     "guard_on_ok": false,
+     "guard_on_refused": false
+    },
+    "HELDOUT": {
+     "guard_off_flagged": false,
+     "guard_on_ok": false,
+     "guard_on_refused": false
+    },
+    "INSTRUMENT": {
+     "guard_off_flagged": false,
+     "guard_on_ok": false,
+     "guard_on_refused": false
+    },
+    "MISSING": {
+     "guard_off_flagged": false,
+     "guard_on_ok": false,
+     "guard_on_refused": false
+    },
+    "REORDER": {
+     "guard_off_flagged": false,
+     "guard_on_ok": false,
+     "guard_on_refused": false
+    },
+    "VOCAB": {
+     "guard_off_flagged": false,
+     "guard_on_ok": false,
+     "guard_on_refused": false
+    },
+    "WIDTH": {
+     "guard_off_flagged": false,
+     "guard_on_ok": false,
+     "guard_on_refused": false
+    }
+   },
+   "positive_control": false,
+   "reds": {
+    "CROSS": false,
+    "DUP": false,
+    "HELDOUT": false,
+    "INSTRUMENT": false,
+    "MISSING": false,
+    "O_buf": false,
+    "REORDER": false,
+    "VOCAB": false,
+    "WIDTH": false
+   }
+  },
+  "c8": {
+   "a": true,
+   "b": true,
+   "c": true,
+   "d": true
+  },
+  "chrono": {
+   "res_B": true,
+   "res_Bpost": true,
+   "res_Bpre": true,
+   "res_K0": true,
+   "res_K1": true,
+   "res_K2": true,
+   "res_K3": true,
+   "res_K4": true,
+   "res_rw": true
+  },
+  "failwrite": {
+   "arms": {
+    "b_absent": {
+     "restart": [],
+     "survivor": []
+    },
+    "b_landed": {
+     "restart": [],
+     "survivor": []
+    },
+    "b_torn": {
+     "restart": [],
+     "survivor": []
+    },
+    "k_ckpt": {
+     "restart": []
+    },
+    "k_evt": {
+     "restart": []
+    },
+    "k_post": {
+     "restart": []
+    },
+    "k_rs2": {
+     "restart": []
+    },
+    "t_absent": {
+     "restart": [],
+     "survivor": []
+    },
+    "t_landed": {
+     "restart": [],
+     "survivor": []
+    },
+    "t_torn": {
+     "restart": [],
+     "survivor": []
+    }
+   },
+   "bout_ok": true,
+   "incomplete": [],
+   "ok": true,
+   "partial": {
+    "b_absent": {
+     "fired": true,
+     "prefix_moves": false
+    },
+    "b_landed": {
+     "fired": true,
+     "prefix_moves": false
+    },
+    "b_torn": {
+     "fired": true,
+     "prefix_moves": true
+    },
+    "t_absent": {
+     "fired": true,
+     "prefix_moves": false
+    },
+    "t_landed": {
+     "fired": true,
+     "prefix_moves": false
+    },
+    "t_torn": {
+     "fired": true,
+     "prefix_moves": true
+    }
+   },
+   "phases": {
+    "b_absent": {
+     "i": "bout_append_or_preview",
+     "ii": "bout_append_or_preview",
+     "iii": "bout_append_or_preview",
+     "iv": "bout_append_or_preview",
+     "v": "bout_append_or_preview",
+     "vi": "bout_append_or_preview",
+     "vii": "bout_append_or_preview"
+    },
+    "b_landed": {
+     "i": "bout_append_or_preview",
+     "ii": "bout_append_or_preview",
+     "iii": "bout_append_or_preview",
+     "iv": "bout_append_or_preview",
+     "v": "bout_append_or_preview",
+     "vi": "bout_append_or_preview",
+     "vii": "bout_append_or_preview"
+    },
+    "b_torn": {
+     "i": "bout_append_or_preview",
+     "ii": "bout_append_or_preview",
+     "iii": "bout_append_or_preview",
+     "iv": "bout_append_or_preview",
+     "v": "bout_append_or_preview",
+     "vi": "bout_append_or_preview",
+     "vii": "bout_append_or_preview"
+    },
+    "t_absent": {
+     "i": "append",
+     "ii": "append",
+     "iii": "append",
+     "iv": "append",
+     "v": "append",
+     "vi": "append",
+     "vii": "append"
+    },
+    "t_landed": {
+     "i": "append",
+     "ii": "append",
+     "iii": "append",
+     "iv": "append",
+     "v": "append",
+     "vi": "append",
+     "vii": "append"
+    },
+    "t_torn": {
+     "i": "append",
+     "ii": "append",
+     "iii": "append",
+     "iv": "append",
+     "v": "append",
+     "vi": "append",
+     "vii": "append"
+    }
+   },
+   "posed": "VERIFIED",
+   "prefix_reading": {
+    "b_absent": [],
+    "b_landed": [],
+    "b_torn": [],
+    "t_absent": [],
+    "t_landed": [],
+    "t_torn": []
+   },
+   "reds": {
+    "RED-CKPT": true,
+    "RED-COUNT": true,
+    "RED-GATE": true,
+    "RED-KIND-bout": true,
+    "RED-KIND-teach": true,
+    "RED-ORACLE": true,
+    "RED-PARTIAL": true,
+    "RED-POSED": true,
+    "RED-RETRY": true
+   },
+   "survivor_raw_changed": {
+    "b_absent": false,
+    "b_landed": false,
+    "b_torn": false,
+    "t_absent": false,
+    "t_landed": false,
+    "t_torn": false
+   },
+   "torn_tail_bytes": {
+    "b_absent": 0,
+    "b_landed": 0,
+    "b_torn": 1663,
+    "t_absent": 0,
+    "t_landed": 0,
+    "t_torn": 255
+   }
+  },
+  "incomplete": [],
+  "perception": {
+   "asset_rule": "model_asset",
+   "assets": {
+    "SNN_EPROP_AUDIO_CKPT": "6b32f9eb38beeca391e8e95cfa3f3821f1213e1a286f2301066d6816f04b97d5",
+    "SNN_EPROP_CKPT": "9b471619e39acfa03731b5817e324218ec2eac525844ab9dd528dc2f872cf9d3",
+    "SNN_PERCEPTION_PACK": "9863a50ead6190ae94673c9687284b834a3e2de8aea2cb0c2c8d60faf06d385d",
+    "SNN_SHD_PACK": "295eef1755e2993ab5a77dcfb8f7f8cf3624181b50772d1fe4ca1bfc66e87c3a"
+   },
+   "audio": true,
+   "real": true,
+   "tier": "eprop-snn"
+  },
+  "planted": {
+   "BOUTDIGEST": {
+    "guard_off_flagged": true,
+    "guard_on_ok": true,
+    "guard_on_refused": true
+   },
+   "BOUTPROGRESS": {
+    "guard_off_flagged": true,
+    "guard_on_ok": true,
+    "guard_on_refused": true
+   },
+   "CTXREAD": {
+    "guard_off_flagged": true,
+    "guard_on_ok": true,
+    "guard_on_refused": true
+   },
+   "DUP": {
+    "guard_off_flagged": true,
+    "guard_on_ok": true,
+    "guard_on_refused": true
+   },
+   "HELDOUT": {
+    "guard_off_flagged": true,
+    "guard_on_ok": true,
+    "guard_on_refused": true
+   },
+   "MISSING": {
+    "guard_off_flagged": true,
+    "guard_on_ok": true,
+    "guard_on_refused": true
+   },
+   "REORDER": {
+    "guard_off_flagged": true,
+    "guard_on_ok": true,
+    "guard_on_refused": true
+   },
+   "SLEEPDIGEST": {
+    "guard_off_flagged": true,
+    "guard_on_ok": true,
+    "guard_on_refused": true
+   }
+  },
+  "reds": {
+   "CHRONO": true,
+   "FW:RED-CKPT": true,
+   "FW:RED-COUNT": true,
+   "FW:RED-GATE": true,
+   "FW:RED-KIND-bout": true,
+   "FW:RED-KIND-teach": true,
+   "FW:RED-ORACLE": true,
+   "FW:RED-PARTIAL": true,
+   "FW:RED-POSED": true,
+   "FW:RED-RETRY": true,
+   "MOTOR": true,
+   "O_bout": true,
+   "O_cursor": true,
+   "O_hyd": true,
+   "O_rng": true,
+   "O_rw": true,
+   "O_sleepskip": true,
+   "O_stack": true,
+   "O_w": true,
+   "O_wm": true
+  }
+ },
+ "15022": {
+  "arms_complete": true,
+  "attribution": {
+   "O_bout": [
+    "before.walk",
+    "before.cursor",
+    "rows.weights"
+   ],
+   "O_cursor": [
+    "before.walk",
+    "before.ring",
+    "before.ring_ids",
+    "before.cursor",
+    "before.rewirer",
+    "rows.weights",
+    "rows.rewirer"
+   ],
+   "O_hyd": [
+    "before.walk",
+    "before.ring",
+    "before.ring_ids",
+    "before.cursor",
+    "rows.weights"
+   ],
+   "O_rng": [
+    "before.walk",
+    "before.rng",
+    "before.replay_counts",
+    "rows.weights",
+    "rows.drawn_ids",
+    "rows.rng",
+    "rows.replay_counts"
+   ],
+   "O_rw": [
+    "before.rewirer",
+    "rows.weights",
+    "rows.rewirer"
+   ],
+   "O_sleepskip": [
+    "before.walk",
+    "before.cursor",
+    "before.rewirer",
+    "rows.rewirer"
+   ],
+   "O_stack": [
+    "before.walk",
+    "rows.weights"
+   ],
+   "O_w": [
+    "before.walk",
+    "rows.weights"
+   ],
+   "O_wm": [
+    "before.walk",
+    "before.ring",
+    "before.ring_ids",
+    "before.cursor",
+    "before.rewirer",
+    "rows.weights",
+    "rows.rewirer"
+   ]
+  },
+  "c1": {
+   "K0": true,
+   "K1": true,
+   "K2": true,
+   "rw": true
+  },
+  "c2": {
+   "I_K1_equal": true,
+   "I_K2_differs": true
+  },
+  "c3_controls": {
+   "O_rng_lone_replay_equal": true
+  },
+  "c4_comparator": true,
+  "c4_rewirer_reported": true,
+  "c4_structural_moves": true,
+  "c6": {
+   "B": true,
+   "K3": true,
+   "K3_phase": true,
+   "K4": true
+  },
+  "c6_k3_split": {
+   "night": true,
+   "rest": true
+  },
+  "c7": {
+   "K1g": false,
+   "K1g_planted": false,
+   "arms_complete": false,
+   "chrono": {
+    "refused": "K1g chronology not read: pre_K1g flushed no circadian record, so this head has no clock to resume (lifted by claude/circadian-p4b-1029; circadian-p4b #6952 A-1)",
+    "scored": false
+   },
+   "incomplete": [
+    "twin_K1g",
+    "K1g_POS",
+    "res_K1g",
+    "K1g_CROSS",
+    "O_buf",
+    "K1g_DUP_on",
+    "K1g_DUP_off",
+    "K1g_REORDER_on",
+    "K1g_REORDER_off",
+    "K1g_HELDOUT_on",
+    "K1g_HELDOUT_off",
+    "K1g_MISSING_on",
+    "K1g_MISSING_off",
+    "K1g_WIDTH_on",
+    "K1g_WIDTH_off",
+    "K1g_VOCAB_on",
+    "K1g_VOCAB_off",
+    "K1g_INSTRUMENT_on",
+    "K1g_INSTRUMENT_off",
+    "twin_K1gP",
+    "res_K1gP",
+    "pre_K1g0",
+    "pre_K1g",
+    "pre_K1gP"
+   ],
+   "ok": false,
+   "planted": {
+    "DUP": {
+     "guard_off_flagged": false,
+     "guard_on_ok": false,
+     "guard_on_refused": false
+    },
+    "HELDOUT": {
+     "guard_off_flagged": false,
+     "guard_on_ok": false,
+     "guard_on_refused": false
+    },
+    "INSTRUMENT": {
+     "guard_off_flagged": false,
+     "guard_on_ok": false,
+     "guard_on_refused": false
+    },
+    "MISSING": {
+     "guard_off_flagged": false,
+     "guard_on_ok": false,
+     "guard_on_refused": false
+    },
+    "REORDER": {
+     "guard_off_flagged": false,
+     "guard_on_ok": false,
+     "guard_on_refused": false
+    },
+    "VOCAB": {
+     "guard_off_flagged": false,
+     "guard_on_ok": false,
+     "guard_on_refused": false
+    },
+    "WIDTH": {
+     "guard_off_flagged": false,
+     "guard_on_ok": false,
+     "guard_on_refused": false
+    }
+   },
+   "positive_control": false,
+   "reds": {
+    "CROSS": false,
+    "DUP": false,
+    "HELDOUT": false,
+    "INSTRUMENT": false,
+    "MISSING": false,
+    "O_buf": false,
+    "REORDER": false,
+    "VOCAB": false,
+    "WIDTH": false
+   }
+  },
+  "c8": {
+   "a": true,
+   "b": true,
+   "c": true,
+   "d": true
+  },
+  "chrono": {
+   "res_B": true,
+   "res_Bpost": true,
+   "res_Bpre": true,
+   "res_K0": true,
+   "res_K1": true,
+   "res_K2": true,
+   "res_K3": true,
+   "res_K4": true,
+   "res_rw": true
+  },
+  "failwrite": {
+   "arms": {
+    "b_absent": {
+     "restart": [],
+     "survivor": []
+    },
+    "b_landed": {
+     "restart": [],
+     "survivor": []
+    },
+    "b_torn": {
+     "restart": [],
+     "survivor": []
+    },
+    "k_ckpt": {
+     "restart": []
+    },
+    "k_evt": {
+     "restart": []
+    },
+    "k_post": {
+     "restart": []
+    },
+    "k_rs2": {
+     "restart": []
+    },
+    "t_absent": {
+     "restart": [],
+     "survivor": []
+    },
+    "t_landed": {
+     "restart": [],
+     "survivor": []
+    },
+    "t_torn": {
+     "restart": [],
+     "survivor": []
+    }
+   },
+   "bout_ok": true,
+   "incomplete": [],
+   "ok": true,
+   "partial": {
+    "b_absent": {
+     "fired": true,
+     "prefix_moves": false
+    },
+    "b_landed": {
+     "fired": true,
+     "prefix_moves": false
+    },
+    "b_torn": {
+     "fired": true,
+     "prefix_moves": true
+    },
+    "t_absent": {
+     "fired": true,
+     "prefix_moves": false
+    },
+    "t_landed": {
+     "fired": true,
+     "prefix_moves": false
+    },
+    "t_torn": {
+     "fired": true,
+     "prefix_moves": true
+    }
+   },
+   "phases": {
+    "b_absent": {
+     "i": "bout_append_or_preview",
+     "ii": "bout_append_or_preview",
+     "iii": "bout_append_or_preview",
+     "iv": "bout_append_or_preview",
+     "v": "bout_append_or_preview",
+     "vi": "bout_append_or_preview",
+     "vii": "bout_append_or_preview"
+    },
+    "b_landed": {
+     "i": "bout_append_or_preview",
+     "ii": "bout_append_or_preview",
+     "iii": "bout_append_or_preview",
+     "iv": "bout_append_or_preview",
+     "v": "bout_append_or_preview",
+     "vi": "bout_append_or_preview",
+     "vii": "bout_append_or_preview"
+    },
+    "b_torn": {
+     "i": "bout_append_or_preview",
+     "ii": "bout_append_or_preview",
+     "iii": "bout_append_or_preview",
+     "iv": "bout_append_or_preview",
+     "v": "bout_append_or_preview",
+     "vi": "bout_append_or_preview",
+     "vii": "bout_append_or_preview"
+    },
+    "t_absent": {
+     "i": "append",
+     "ii": "append",
+     "iii": "append",
+     "iv": "append",
+     "v": "append",
+     "vi": "append",
+     "vii": "append"
+    },
+    "t_landed": {
+     "i": "append",
+     "ii": "append",
+     "iii": "append",
+     "iv": "append",
+     "v": "append",
+     "vi": "append",
+     "vii": "append"
+    },
+    "t_torn": {
+     "i": "append",
+     "ii": "append",
+     "iii": "append",
+     "iv": "append",
+     "v": "append",
+     "vi": "append",
+     "vii": "append"
+    }
+   },
+   "posed": "VERIFIED",
+   "prefix_reading": {
+    "b_absent": [],
+    "b_landed": [],
+    "b_torn": [],
+    "t_absent": [],
+    "t_landed": [],
+    "t_torn": []
+   },
+   "reds": {
+    "RED-CKPT": true,
+    "RED-COUNT": true,
+    "RED-GATE": true,
+    "RED-KIND-bout": true,
+    "RED-KIND-teach": true,
+    "RED-ORACLE": true,
+    "RED-PARTIAL": true,
+    "RED-POSED": true,
+    "RED-RETRY": true
+   },
+   "survivor_raw_changed": {
+    "b_absent": false,
+    "b_landed": false,
+    "b_torn": false,
+    "t_absent": false,
+    "t_landed": false,
+    "t_torn": false
+   },
+   "torn_tail_bytes": {
+    "b_absent": 0,
+    "b_landed": 0,
+    "b_torn": 1663,
+    "t_absent": 0,
+    "t_landed": 0,
+    "t_torn": 255
+   }
+  },
+  "incomplete": [],
+  "perception": {
+   "asset_rule": "model_asset",
+   "assets": {
+    "SNN_EPROP_AUDIO_CKPT": "6b32f9eb38beeca391e8e95cfa3f3821f1213e1a286f2301066d6816f04b97d5",
+    "SNN_EPROP_CKPT": "9b471619e39acfa03731b5817e324218ec2eac525844ab9dd528dc2f872cf9d3",
+    "SNN_PERCEPTION_PACK": "9863a50ead6190ae94673c9687284b834a3e2de8aea2cb0c2c8d60faf06d385d",
+    "SNN_SHD_PACK": "295eef1755e2993ab5a77dcfb8f7f8cf3624181b50772d1fe4ca1bfc66e87c3a"
+   },
+   "audio": true,
+   "real": true,
+   "tier": "eprop-snn"
+  },
+  "planted": {
+   "BOUTDIGEST": {
+    "guard_off_flagged": true,
+    "guard_on_ok": true,
+    "guard_on_refused": true
+   },
+   "BOUTPROGRESS": {
+    "guard_off_flagged": true,
+    "guard_on_ok": true,
+    "guard_on_refused": true
+   },
+   "CTXREAD": {
+    "guard_off_flagged": true,
+    "guard_on_ok": true,
+    "guard_on_refused": true
+   },
+   "DUP": {
+    "guard_off_flagged": true,
+    "guard_on_ok": true,
+    "guard_on_refused": true
+   },
+   "HELDOUT": {
+    "guard_off_flagged": true,
+    "guard_on_ok": true,
+    "guard_on_refused": true
+   },
+   "MISSING": {
+    "guard_off_flagged": true,
+    "guard_on_ok": true,
+    "guard_on_refused": true
+   },
+   "REORDER": {
+    "guard_off_flagged": true,
+    "guard_on_ok": true,
+    "guard_on_refused": true
+   },
+   "SLEEPDIGEST": {
+    "guard_off_flagged": true,
+    "guard_on_ok": true,
+    "guard_on_refused": true
+   }
+  },
+  "reds": {
+   "CHRONO": true,
+   "FW:RED-CKPT": true,
+   "FW:RED-COUNT": true,
+   "FW:RED-GATE": true,
+   "FW:RED-KIND-bout": true,
+   "FW:RED-KIND-teach": true,
+   "FW:RED-ORACLE": true,
+   "FW:RED-PARTIAL": true,
+   "FW:RED-POSED": true,
+   "FW:RED-RETRY": true,
+   "MOTOR": true,
+   "O_bout": true,
+   "O_cursor": true,
+   "O_hyd": true,
+   "O_rng": true,
+   "O_rw": true,
+   "O_sleepskip": true,
+   "O_stack": true,
+   "O_w": true,
+   "O_wm": true
+  }
+ },
+ "15023": {
+  "arms_complete": true,
+  "attribution": {
+   "O_bout": [
+    "before.walk",
+    "before.cursor",
+    "rows.weights"
+   ],
+   "O_cursor": [
+    "before.walk",
+    "before.ring",
+    "before.ring_ids",
+    "before.cursor",
+    "before.rewirer",
+    "rows.weights",
+    "rows.rewirer"
+   ],
+   "O_hyd": [
+    "before.walk",
+    "before.ring",
+    "before.ring_ids",
+    "before.cursor",
+    "rows.weights"
+   ],
+   "O_rng": [
+    "before.walk",
+    "before.rng",
+    "before.replay_counts",
+    "rows.weights",
+    "rows.drawn_ids",
+    "rows.rng",
+    "rows.replay_counts"
+   ],
+   "O_rw": [
+    "before.rewirer",
+    "rows.weights",
+    "rows.rewirer"
+   ],
+   "O_sleepskip": [
+    "before.walk",
+    "before.cursor",
+    "before.rewirer",
+    "rows.rewirer"
+   ],
+   "O_stack": [
+    "before.walk",
+    "rows.weights"
+   ],
+   "O_w": [
+    "before.walk",
+    "rows.weights"
+   ],
+   "O_wm": [
+    "before.walk",
+    "before.ring",
+    "before.ring_ids",
+    "before.cursor",
+    "before.rewirer",
+    "rows.weights",
+    "rows.rewirer"
+   ]
+  },
+  "c1": {
+   "K0": true,
+   "K1": true,
+   "K2": true,
+   "rw": true
+  },
+  "c2": {
+   "I_K1_equal": true,
+   "I_K2_differs": true
+  },
+  "c3_controls": {
+   "O_rng_lone_replay_equal": true
+  },
+  "c4_comparator": true,
+  "c4_rewirer_reported": true,
+  "c4_structural_moves": true,
+  "c6": {
+   "B": true,
+   "K3": true,
+   "K3_phase": true,
+   "K4": true
+  },
+  "c6_k3_split": {
+   "night": true,
+   "rest": true
+  },
+  "c7": {
+   "K1g": false,
+   "K1g_planted": false,
+   "arms_complete": false,
+   "chrono": {
+    "refused": "K1g chronology not read: pre_K1g flushed no circadian record, so this head has no clock to resume (lifted by claude/circadian-p4b-1029; circadian-p4b #6952 A-1)",
+    "scored": false
+   },
+   "incomplete": [
+    "twin_K1g",
+    "K1g_POS",
+    "res_K1g",
+    "K1g_CROSS",
+    "O_buf",
+    "K1g_DUP_on",
+    "K1g_DUP_off",
+    "K1g_REORDER_on",
+    "K1g_REORDER_off",
+    "K1g_HELDOUT_on",
+    "K1g_HELDOUT_off",
+    "K1g_MISSING_on",
+    "K1g_MISSING_off",
+    "K1g_WIDTH_on",
+    "K1g_WIDTH_off",
+    "K1g_VOCAB_on",
+    "K1g_VOCAB_off",
+    "K1g_INSTRUMENT_on",
+    "K1g_INSTRUMENT_off",
+    "twin_K1gP",
+    "res_K1gP",
+    "pre_K1g0",
+    "pre_K1g",
+    "pre_K1gP"
+   ],
+   "ok": false,
+   "planted": {
+    "DUP": {
+     "guard_off_flagged": false,
+     "guard_on_ok": false,
+     "guard_on_refused": false
+    },
+    "HELDOUT": {
+     "guard_off_flagged": false,
+     "guard_on_ok": false,
+     "guard_on_refused": false
+    },
+    "INSTRUMENT": {
+     "guard_off_flagged": false,
+     "guard_on_ok": false,
+     "guard_on_refused": false
+    },
+    "MISSING": {
+     "guard_off_flagged": false,
+     "guard_on_ok": false,
+     "guard_on_refused": false
+    },
+    "REORDER": {
+     "guard_off_flagged": false,
+     "guard_on_ok": false,
+     "guard_on_refused": false
+    },
+    "VOCAB": {
+     "guard_off_flagged": false,
+     "guard_on_ok": false,
+     "guard_on_refused": false
+    },
+    "WIDTH": {
+     "guard_off_flagged": false,
+     "guard_on_ok": false,
+     "guard_on_refused": false
+    }
+   },
+   "positive_control": false,
+   "reds": {
+    "CROSS": false,
+    "DUP": false,
+    "HELDOUT": false,
+    "INSTRUMENT": false,
+    "MISSING": false,
+    "O_buf": false,
+    "REORDER": false,
+    "VOCAB": false,
+    "WIDTH": false
+   }
+  },
+  "c8": {
+   "a": true,
+   "b": true,
+   "c": true,
+   "d": true
+  },
+  "chrono": {
+   "res_B": true,
+   "res_Bpost": true,
+   "res_Bpre": true,
+   "res_K0": true,
+   "res_K1": true,
+   "res_K2": true,
+   "res_K3": true,
+   "res_K4": true,
+   "res_rw": true
+  },
+  "failwrite": {
+   "arms": {
+    "b_absent": {
+     "restart": [],
+     "survivor": []
+    },
+    "b_landed": {
+     "restart": [],
+     "survivor": []
+    },
+    "b_torn": {
+     "restart": [],
+     "survivor": []
+    },
+    "k_ckpt": {
+     "restart": []
+    },
+    "k_evt": {
+     "restart": []
+    },
+    "k_post": {
+     "restart": []
+    },
+    "k_rs2": {
+     "restart": []
+    },
+    "t_absent": {
+     "restart": [],
+     "survivor": []
+    },
+    "t_landed": {
+     "restart": [],
+     "survivor": []
+    },
+    "t_torn": {
+     "restart": [],
+     "survivor": []
+    }
+   },
+   "bout_ok": true,
+   "incomplete": [],
+   "ok": true,
+   "partial": {
+    "b_absent": {
+     "fired": true,
+     "prefix_moves": false
+    },
+    "b_landed": {
+     "fired": true,
+     "prefix_moves": false
+    },
+    "b_torn": {
+     "fired": true,
+     "prefix_moves": true
+    },
+    "t_absent": {
+     "fired": true,
+     "prefix_moves": false
+    },
+    "t_landed": {
+     "fired": true,
+     "prefix_moves": false
+    },
+    "t_torn": {
+     "fired": true,
+     "prefix_moves": true
+    }
+   },
+   "phases": {
+    "b_absent": {
+     "i": "bout_append_or_preview",
+     "ii": "bout_append_or_preview",
+     "iii": "bout_append_or_preview",
+     "iv": "bout_append_or_preview",
+     "v": "bout_append_or_preview",
+     "vi": "bout_append_or_preview",
+     "vii": "bout_append_or_preview"
+    },
+    "b_landed": {
+     "i": "bout_append_or_preview",
+     "ii": "bout_append_or_preview",
+     "iii": "bout_append_or_preview",
+     "iv": "bout_append_or_preview",
+     "v": "bout_append_or_preview",
+     "vi": "bout_append_or_preview",
+     "vii": "bout_append_or_preview"
+    },
+    "b_torn": {
+     "i": "bout_append_or_preview",
+     "ii": "bout_append_or_preview",
+     "iii": "bout_append_or_preview",
+     "iv": "bout_append_or_preview",
+     "v": "bout_append_or_preview",
+     "vi": "bout_append_or_preview",
+     "vii": "bout_append_or_preview"
+    },
+    "t_absent": {
+     "i": "append",
+     "ii": "append",
+     "iii": "append",
+     "iv": "append",
+     "v": "append",
+     "vi": "append",
+     "vii": "append"
+    },
+    "t_landed": {
+     "i": "append",
+     "ii": "append",
+     "iii": "append",
+     "iv": "append",
+     "v": "append",
+     "vi": "append",
+     "vii": "append"
+    },
+    "t_torn": {
+     "i": "append",
+     "ii": "append",
+     "iii": "append",
+     "iv": "append",
+     "v": "append",
+     "vi": "append",
+     "vii": "append"
+    }
+   },
+   "posed": "VERIFIED",
+   "prefix_reading": {
+    "b_absent": [],
+    "b_landed": [],
+    "b_torn": [],
+    "t_absent": [],
+    "t_landed": [],
+    "t_torn": []
+   },
+   "reds": {
+    "RED-CKPT": true,
+    "RED-COUNT": true,
+    "RED-GATE": true,
+    "RED-KIND-bout": true,
+    "RED-KIND-teach": true,
+    "RED-ORACLE": true,
+    "RED-PARTIAL": true,
+    "RED-POSED": true,
+    "RED-RETRY": true
+   },
+   "survivor_raw_changed": {
+    "b_absent": false,
+    "b_landed": false,
+    "b_torn": false,
+    "t_absent": false,
+    "t_landed": false,
+    "t_torn": false
+   },
+   "torn_tail_bytes": {
+    "b_absent": 0,
+    "b_landed": 0,
+    "b_torn": 1663,
+    "t_absent": 0,
+    "t_landed": 0,
+    "t_torn": 255
+   }
+  },
+  "incomplete": [],
+  "perception": {
+   "asset_rule": "model_asset",
+   "assets": {
+    "SNN_EPROP_AUDIO_CKPT": "6b32f9eb38beeca391e8e95cfa3f3821f1213e1a286f2301066d6816f04b97d5",
+    "SNN_EPROP_CKPT": "9b471619e39acfa03731b5817e324218ec2eac525844ab9dd528dc2f872cf9d3",
+    "SNN_PERCEPTION_PACK": "9863a50ead6190ae94673c9687284b834a3e2de8aea2cb0c2c8d60faf06d385d",
+    "SNN_SHD_PACK": "295eef1755e2993ab5a77dcfb8f7f8cf3624181b50772d1fe4ca1bfc66e87c3a"
+   },
+   "audio": true,
+   "real": true,
+   "tier": "eprop-snn"
+  },
+  "planted": {
+   "BOUTDIGEST": {
+    "guard_off_flagged": true,
+    "guard_on_ok": true,
+    "guard_on_refused": true
+   },
+   "BOUTPROGRESS": {
+    "guard_off_flagged": true,
+    "guard_on_ok": true,
+    "guard_on_refused": true
+   },
+   "CTXREAD": {
+    "guard_off_flagged": true,
+    "guard_on_ok": true,
+    "guard_on_refused": true
+   },
+   "DUP": {
+    "guard_off_flagged": true,
+    "guard_on_ok": true,
+    "guard_on_refused": true
+   },
+   "HELDOUT": {
+    "guard_off_flagged": true,
+    "guard_on_ok": true,
+    "guard_on_refused": true
+   },
+   "MISSING": {
+    "guard_off_flagged": true,
+    "guard_on_ok": true,
+    "guard_on_refused": true
+   },
+   "REORDER": {
+    "guard_off_flagged": true,
+    "guard_on_ok": true,
+    "guard_on_refused": true
+   },
+   "SLEEPDIGEST": {
+    "guard_off_flagged": true,
+    "guard_on_ok": true,
+    "guard_on_refused": true
+   }
+  },
+  "reds": {
+   "CHRONO": true,
+   "FW:RED-CKPT": true,
+   "FW:RED-COUNT": true,
+   "FW:RED-GATE": true,
+   "FW:RED-KIND-bout": true,
+   "FW:RED-KIND-teach": true,
+   "FW:RED-ORACLE": true,
+   "FW:RED-PARTIAL": true,
+   "FW:RED-POSED": true,
+   "FW:RED-RETRY": true,
+   "MOTOR": true,
+   "O_bout": true,
+   "O_cursor": true,
+   "O_hyd": true,
+   "O_rng": true,
+   "O_rw": true,
+   "O_sleepskip": true,
+   "O_stack": true,
+   "O_w": true,
+   "O_wm": true
+  }
+ },
+ "15024": {
+  "arms_complete": true,
+  "attribution": {
+   "O_bout": [
+    "before.walk",
+    "before.cursor",
+    "rows.weights"
+   ],
+   "O_cursor": [
+    "before.walk",
+    "before.ring",
+    "before.ring_ids",
+    "before.cursor",
+    "before.rewirer",
+    "rows.weights",
+    "rows.rewirer"
+   ],
+   "O_hyd": [
+    "before.walk",
+    "before.ring",
+    "before.ring_ids",
+    "before.cursor",
+    "rows.weights"
+   ],
+   "O_rng": [
+    "before.walk",
+    "before.rng",
+    "before.replay_counts",
+    "rows.weights",
+    "rows.drawn_ids",
+    "rows.rng",
+    "rows.replay_counts"
+   ],
+   "O_rw": [
+    "before.rewirer",
+    "rows.weights",
+    "rows.rewirer"
+   ],
+   "O_sleepskip": [
+    "before.walk",
+    "before.cursor",
+    "before.rewirer",
+    "rows.rewirer"
+   ],
+   "O_stack": [
+    "before.walk",
+    "rows.weights"
+   ],
+   "O_w": [
+    "before.walk",
+    "rows.weights"
+   ],
+   "O_wm": [
+    "before.walk",
+    "before.ring",
+    "before.ring_ids",
+    "before.cursor",
+    "before.rewirer",
+    "rows.weights",
+    "rows.rewirer"
+   ]
+  },
+  "c1": {
+   "K0": true,
+   "K1": true,
+   "K2": true,
+   "rw": true
+  },
+  "c2": {
+   "I_K1_equal": true,
+   "I_K2_differs": true
+  },
+  "c3_controls": {
+   "O_rng_lone_replay_equal": true
+  },
+  "c4_comparator": true,
+  "c4_rewirer_reported": true,
+  "c4_structural_moves": true,
+  "c6": {
+   "B": true,
+   "K3": true,
+   "K3_phase": true,
+   "K4": true
+  },
+  "c6_k3_split": {
+   "night": true,
+   "rest": true
+  },
+  "c7": {
+   "K1g": false,
+   "K1g_planted": false,
+   "arms_complete": false,
+   "chrono": {
+    "refused": "K1g chronology not read: pre_K1g flushed no circadian record, so this head has no clock to resume (lifted by claude/circadian-p4b-1029; circadian-p4b #6952 A-1)",
+    "scored": false
+   },
+   "incomplete": [
+    "twin_K1g",
+    "K1g_POS",
+    "res_K1g",
+    "K1g_CROSS",
+    "O_buf",
+    "K1g_DUP_on",
+    "K1g_DUP_off",
+    "K1g_REORDER_on",
+    "K1g_REORDER_off",
+    "K1g_HELDOUT_on",
+    "K1g_HELDOUT_off",
+    "K1g_MISSING_on",
+    "K1g_MISSING_off",
+    "K1g_WIDTH_on",
+    "K1g_WIDTH_off",
+    "K1g_VOCAB_on",
+    "K1g_VOCAB_off",
+    "K1g_INSTRUMENT_on",
+    "K1g_INSTRUMENT_off",
+    "twin_K1gP",
+    "res_K1gP",
+    "pre_K1g0",
+    "pre_K1g",
+    "pre_K1gP"
+   ],
+   "ok": false,
+   "planted": {
+    "DUP": {
+     "guard_off_flagged": false,
+     "guard_on_ok": false,
+     "guard_on_refused": false
+    },
+    "HELDOUT": {
+     "guard_off_flagged": false,
+     "guard_on_ok": false,
+     "guard_on_refused": false
+    },
+    "INSTRUMENT": {
+     "guard_off_flagged": false,
+     "guard_on_ok": false,
+     "guard_on_refused": false
+    },
+    "MISSING": {
+     "guard_off_flagged": false,
+     "guard_on_ok": false,
+     "guard_on_refused": false
+    },
+    "REORDER": {
+     "guard_off_flagged": false,
+     "guard_on_ok": false,
+     "guard_on_refused": false
+    },
+    "VOCAB": {
+     "guard_off_flagged": false,
+     "guard_on_ok": false,
+     "guard_on_refused": false
+    },
+    "WIDTH": {
+     "guard_off_flagged": false,
+     "guard_on_ok": false,
+     "guard_on_refused": false
+    }
+   },
+   "positive_control": false,
+   "reds": {
+    "CROSS": false,
+    "DUP": false,
+    "HELDOUT": false,
+    "INSTRUMENT": false,
+    "MISSING": false,
+    "O_buf": false,
+    "REORDER": false,
+    "VOCAB": false,
+    "WIDTH": false
+   }
+  },
+  "c8": {
+   "a": true,
+   "b": true,
+   "c": true,
+   "d": true
+  },
+  "chrono": {
+   "res_B": true,
+   "res_Bpost": true,
+   "res_Bpre": true,
+   "res_K0": true,
+   "res_K1": true,
+   "res_K2": true,
+   "res_K3": true,
+   "res_K4": true,
+   "res_rw": true
+  },
+  "failwrite": {
+   "arms": {
+    "b_absent": {
+     "restart": [],
+     "survivor": []
+    },
+    "b_landed": {
+     "restart": [],
+     "survivor": []
+    },
+    "b_torn": {
+     "restart": [],
+     "survivor": []
+    },
+    "k_ckpt": {
+     "restart": []
+    },
+    "k_evt": {
+     "restart": []
+    },
+    "k_post": {
+     "restart": []
+    },
+    "k_rs2": {
+     "restart": []
+    },
+    "t_absent": {
+     "restart": [],
+     "survivor": []
+    },
+    "t_landed": {
+     "restart": [],
+     "survivor": []
+    },
+    "t_torn": {
+     "restart": [],
+     "survivor": []
+    }
+   },
+   "bout_ok": true,
+   "incomplete": [],
+   "ok": true,
+   "partial": {
+    "b_absent": {
+     "fired": true,
+     "prefix_moves": false
+    },
+    "b_landed": {
+     "fired": true,
+     "prefix_moves": false
+    },
+    "b_torn": {
+     "fired": true,
+     "prefix_moves": true
+    },
+    "t_absent": {
+     "fired": true,
+     "prefix_moves": false
+    },
+    "t_landed": {
+     "fired": true,
+     "prefix_moves": false
+    },
+    "t_torn": {
+     "fired": true,
+     "prefix_moves": true
+    }
+   },
+   "phases": {
+    "b_absent": {
+     "i": "bout_append_or_preview",
+     "ii": "bout_append_or_preview",
+     "iii": "bout_append_or_preview",
+     "iv": "bout_append_or_preview",
+     "v": "bout_append_or_preview",
+     "vi": "bout_append_or_preview",
+     "vii": "bout_append_or_preview"
+    },
+    "b_landed": {
+     "i": "bout_append_or_preview",
+     "ii": "bout_append_or_preview",
+     "iii": "bout_append_or_preview",
+     "iv": "bout_append_or_preview",
+     "v": "bout_append_or_preview",
+     "vi": "bout_append_or_preview",
+     "vii": "bout_append_or_preview"
+    },
+    "b_torn": {
+     "i": "bout_append_or_preview",
+     "ii": "bout_append_or_preview",
+     "iii": "bout_append_or_preview",
+     "iv": "bout_append_or_preview",
+     "v": "bout_append_or_preview",
+     "vi": "bout_append_or_preview",
+     "vii": "bout_append_or_preview"
+    },
+    "t_absent": {
+     "i": "append",
+     "ii": "append",
+     "iii": "append",
+     "iv": "append",
+     "v": "append",
+     "vi": "append",
+     "vii": "append"
+    },
+    "t_landed": {
+     "i": "append",
+     "ii": "append",
+     "iii": "append",
+     "iv": "append",
+     "v": "append",
+     "vi": "append",
+     "vii": "append"
+    },
+    "t_torn": {
+     "i": "append",
+     "ii": "append",
+     "iii": "append",
+     "iv": "append",
+     "v": "append",
+     "vi": "append",
+     "vii": "append"
+    }
+   },
+   "posed": "VERIFIED",
+   "prefix_reading": {
+    "b_absent": [],
+    "b_landed": [],
+    "b_torn": [],
+    "t_absent": [],
+    "t_landed": [],
+    "t_torn": []
+   },
+   "reds": {
+    "RED-CKPT": true,
+    "RED-COUNT": true,
+    "RED-GATE": true,
+    "RED-KIND-bout": true,
+    "RED-KIND-teach": true,
+    "RED-ORACLE": true,
+    "RED-PARTIAL": true,
+    "RED-POSED": true,
+    "RED-RETRY": true
+   },
+   "survivor_raw_changed": {
+    "b_absent": false,
+    "b_landed": false,
+    "b_torn": false,
+    "t_absent": false,
+    "t_landed": false,
+    "t_torn": false
+   },
+   "torn_tail_bytes": {
+    "b_absent": 0,
+    "b_landed": 0,
+    "b_torn": 1663,
+    "t_absent": 0,
+    "t_landed": 0,
+    "t_torn": 255
+   }
+  },
+  "incomplete": [],
+  "perception": {
+   "asset_rule": "model_asset",
+   "assets": {
+    "SNN_EPROP_AUDIO_CKPT": "6b32f9eb38beeca391e8e95cfa3f3821f1213e1a286f2301066d6816f04b97d5",
+    "SNN_EPROP_CKPT": "9b471619e39acfa03731b5817e324218ec2eac525844ab9dd528dc2f872cf9d3",
+    "SNN_PERCEPTION_PACK": "9863a50ead6190ae94673c9687284b834a3e2de8aea2cb0c2c8d60faf06d385d",
+    "SNN_SHD_PACK": "295eef1755e2993ab5a77dcfb8f7f8cf3624181b50772d1fe4ca1bfc66e87c3a"
+   },
+   "audio": true,
+   "real": true,
+   "tier": "eprop-snn"
+  },
+  "planted": {
+   "BOUTDIGEST": {
+    "guard_off_flagged": true,
+    "guard_on_ok": true,
+    "guard_on_refused": true
+   },
+   "BOUTPROGRESS": {
+    "guard_off_flagged": true,
+    "guard_on_ok": true,
+    "guard_on_refused": true
+   },
+   "CTXREAD": {
+    "guard_off_flagged": true,
+    "guard_on_ok": true,
+    "guard_on_refused": true
+   },
+   "DUP": {
+    "guard_off_flagged": true,
+    "guard_on_ok": true,
+    "guard_on_refused": true
+   },
+   "HELDOUT": {
+    "guard_off_flagged": true,
+    "guard_on_ok": true,
+    "guard_on_refused": true
+   },
+   "MISSING": {
+    "guard_off_flagged": true,
+    "guard_on_ok": true,
+    "guard_on_refused": true
+   },
+   "REORDER": {
+    "guard_off_flagged": true,
+    "guard_on_ok": true,
+    "guard_on_refused": true
+   },
+   "SLEEPDIGEST": {
+    "guard_off_flagged": true,
+    "guard_on_ok": true,
+    "guard_on_refused": true
+   }
+  },
+  "reds": {
+   "CHRONO": true,
+   "FW:RED-CKPT": true,
+   "FW:RED-COUNT": true,
+   "FW:RED-GATE": true,
+   "FW:RED-KIND-bout": true,
+   "FW:RED-KIND-teach": true,
+   "FW:RED-ORACLE": true,
+   "FW:RED-PARTIAL": true,
+   "FW:RED-POSED": true,
+   "FW:RED-RETRY": true,
+   "MOTOR": true,
+   "O_bout": true,
+   "O_cursor": true,
+   "O_hyd": true,
+   "O_rng": true,
+   "O_rw": true,
+   "O_sleepskip": true,
+   "O_stack": true,
+   "O_w": true,
+   "O_wm": true
+  }
+ },
+ "15025": {
+  "arms_complete": true,
+  "attribution": {
+   "O_bout": [
+    "before.walk",
+    "before.cursor",
+    "rows.weights"
+   ],
+   "O_cursor": [
+    "before.walk",
+    "before.ring",
+    "before.ring_ids",
+    "before.cursor",
+    "before.rewirer",
+    "rows.weights",
+    "rows.rewirer"
+   ],
+   "O_hyd": [
+    "before.walk",
+    "before.ring",
+    "before.ring_ids",
+    "before.cursor",
+    "rows.weights"
+   ],
+   "O_rng": [
+    "before.walk",
+    "before.rng",
+    "before.replay_counts",
+    "rows.weights",
+    "rows.drawn_ids",
+    "rows.rng",
+    "rows.replay_counts"
+   ],
+   "O_rw": [
+    "before.rewirer",
+    "rows.weights",
+    "rows.rewirer"
+   ],
+   "O_sleepskip": [
+    "before.walk",
+    "before.cursor",
+    "before.rewirer",
+    "rows.rewirer"
+   ],
+   "O_stack": [
+    "before.walk",
+    "rows.weights"
+   ],
+   "O_w": [
+    "before.walk",
+    "rows.weights"
+   ],
+   "O_wm": [
+    "before.walk",
+    "before.ring",
+    "before.ring_ids",
+    "before.cursor",
+    "before.rewirer",
+    "rows.weights",
+    "rows.rewirer"
+   ]
+  },
+  "c1": {
+   "K0": true,
+   "K1": true,
+   "K2": true,
+   "rw": true
+  },
+  "c2": {
+   "I_K1_equal": true,
+   "I_K2_differs": true
+  },
+  "c3_controls": {
+   "O_rng_lone_replay_equal": true
+  },
+  "c4_comparator": true,
+  "c4_rewirer_reported": true,
+  "c4_structural_moves": true,
+  "c6": {
+   "B": true,
+   "K3": true,
+   "K3_phase": true,
+   "K4": true
+  },
+  "c6_k3_split": {
+   "night": true,
+   "rest": true
+  },
+  "c7": {
+   "K1g": false,
+   "K1g_planted": false,
+   "arms_complete": false,
+   "chrono": {
+    "refused": "K1g chronology not read: pre_K1g flushed no circadian record, so this head has no clock to resume (lifted by claude/circadian-p4b-1029; circadian-p4b #6952 A-1)",
+    "scored": false
+   },
+   "incomplete": [
+    "twin_K1g",
+    "K1g_POS",
+    "res_K1g",
+    "K1g_CROSS",
+    "O_buf",
+    "K1g_DUP_on",
+    "K1g_DUP_off",
+    "K1g_REORDER_on",
+    "K1g_REORDER_off",
+    "K1g_HELDOUT_on",
+    "K1g_HELDOUT_off",
+    "K1g_MISSING_on",
+    "K1g_MISSING_off",
+    "K1g_WIDTH_on",
+    "K1g_WIDTH_off",
+    "K1g_VOCAB_on",
+    "K1g_VOCAB_off",
+    "K1g_INSTRUMENT_on",
+    "K1g_INSTRUMENT_off",
+    "twin_K1gP",
+    "res_K1gP",
+    "pre_K1g0",
+    "pre_K1g",
+    "pre_K1gP"
+   ],
+   "ok": false,
+   "planted": {
+    "DUP": {
+     "guard_off_flagged": false,
+     "guard_on_ok": false,
+     "guard_on_refused": false
+    },
+    "HELDOUT": {
+     "guard_off_flagged": false,
+     "guard_on_ok": false,
+     "guard_on_refused": false
+    },
+    "INSTRUMENT": {
+     "guard_off_flagged": false,
+     "guard_on_ok": false,
+     "guard_on_refused": false
+    },
+    "MISSING": {
+     "guard_off_flagged": false,
+     "guard_on_ok": false,
+     "guard_on_refused": false
+    },
+    "REORDER": {
+     "guard_off_flagged": false,
+     "guard_on_ok": false,
+     "guard_on_refused": false
+    },
+    "VOCAB": {
+     "guard_off_flagged": false,
+     "guard_on_ok": false,
+     "guard_on_refused": false
+    },
+    "WIDTH": {
+     "guard_off_flagged": false,
+     "guard_on_ok": false,
+     "guard_on_refused": false
+    }
+   },
+   "positive_control": false,
+   "reds": {
+    "CROSS": false,
+    "DUP": false,
+    "HELDOUT": false,
+    "INSTRUMENT": false,
+    "MISSING": false,
+    "O_buf": false,
+    "REORDER": false,
+    "VOCAB": false,
+    "WIDTH": false
+   }
+  },
+  "c8": {
+   "a": true,
+   "b": true,
+   "c": true,
+   "d": true
+  },
+  "chrono": {
+   "res_B": true,
+   "res_Bpost": true,
+   "res_Bpre": true,
+   "res_K0": true,
+   "res_K1": true,
+   "res_K2": true,
+   "res_K3": true,
+   "res_K4": true,
+   "res_rw": true
+  },
+  "failwrite": {
+   "arms": {
+    "b_absent": {
+     "restart": [],
+     "survivor": []
+    },
+    "b_landed": {
+     "restart": [],
+     "survivor": []
+    },
+    "b_torn": {
+     "restart": [],
+     "survivor": []
+    },
+    "k_ckpt": {
+     "restart": []
+    },
+    "k_evt": {
+     "restart": []
+    },
+    "k_post": {
+     "restart": []
+    },
+    "k_rs2": {
+     "restart": []
+    },
+    "t_absent": {
+     "restart": [],
+     "survivor": []
+    },
+    "t_landed": {
+     "restart": [],
+     "survivor": []
+    },
+    "t_torn": {
+     "restart": [],
+     "survivor": []
+    }
+   },
+   "bout_ok": true,
+   "incomplete": [],
+   "ok": true,
+   "partial": {
+    "b_absent": {
+     "fired": true,
+     "prefix_moves": false
+    },
+    "b_landed": {
+     "fired": true,
+     "prefix_moves": false
+    },
+    "b_torn": {
+     "fired": true,
+     "prefix_moves": true
+    },
+    "t_absent": {
+     "fired": true,
+     "prefix_moves": false
+    },
+    "t_landed": {
+     "fired": true,
+     "prefix_moves": false
+    },
+    "t_torn": {
+     "fired": true,
+     "prefix_moves": true
+    }
+   },
+   "phases": {
+    "b_absent": {
+     "i": "bout_append_or_preview",
+     "ii": "bout_append_or_preview",
+     "iii": "bout_append_or_preview",
+     "iv": "bout_append_or_preview",
+     "v": "bout_append_or_preview",
+     "vi": "bout_append_or_preview",
+     "vii": "bout_append_or_preview"
+    },
+    "b_landed": {
+     "i": "bout_append_or_preview",
+     "ii": "bout_append_or_preview",
+     "iii": "bout_append_or_preview",
+     "iv": "bout_append_or_preview",
+     "v": "bout_append_or_preview",
+     "vi": "bout_append_or_preview",
+     "vii": "bout_append_or_preview"
+    },
+    "b_torn": {
+     "i": "bout_append_or_preview",
+     "ii": "bout_append_or_preview",
+     "iii": "bout_append_or_preview",
+     "iv": "bout_append_or_preview",
+     "v": "bout_append_or_preview",
+     "vi": "bout_append_or_preview",
+     "vii": "bout_append_or_preview"
+    },
+    "t_absent": {
+     "i": "append",
+     "ii": "append",
+     "iii": "append",
+     "iv": "append",
+     "v": "append",
+     "vi": "append",
+     "vii": "append"
+    },
+    "t_landed": {
+     "i": "append",
+     "ii": "append",
+     "iii": "append",
+     "iv": "append",
+     "v": "append",
+     "vi": "append",
+     "vii": "append"
+    },
+    "t_torn": {
+     "i": "append",
+     "ii": "append",
+     "iii": "append",
+     "iv": "append",
+     "v": "append",
+     "vi": "append",
+     "vii": "append"
+    }
+   },
+   "posed": "VERIFIED",
+   "prefix_reading": {
+    "b_absent": [],
+    "b_landed": [],
+    "b_torn": [],
+    "t_absent": [],
+    "t_landed": [],
+    "t_torn": []
+   },
+   "reds": {
+    "RED-CKPT": true,
+    "RED-COUNT": true,
+    "RED-GATE": true,
+    "RED-KIND-bout": true,
+    "RED-KIND-teach": true,
+    "RED-ORACLE": true,
+    "RED-PARTIAL": true,
+    "RED-POSED": true,
+    "RED-RETRY": true
+   },
+   "survivor_raw_changed": {
+    "b_absent": false,
+    "b_landed": false,
+    "b_torn": false,
+    "t_absent": false,
+    "t_landed": false,
+    "t_torn": false
+   },
+   "torn_tail_bytes": {
+    "b_absent": 0,
+    "b_landed": 0,
+    "b_torn": 1663,
+    "t_absent": 0,
+    "t_landed": 0,
+    "t_torn": 255
+   }
+  },
+  "incomplete": [],
+  "perception": {
+   "asset_rule": "model_asset",
+   "assets": {
+    "SNN_EPROP_AUDIO_CKPT": "6b32f9eb38beeca391e8e95cfa3f3821f1213e1a286f2301066d6816f04b97d5",
+    "SNN_EPROP_CKPT": "9b471619e39acfa03731b5817e324218ec2eac525844ab9dd528dc2f872cf9d3",
+    "SNN_PERCEPTION_PACK": "9863a50ead6190ae94673c9687284b834a3e2de8aea2cb0c2c8d60faf06d385d",
+    "SNN_SHD_PACK": "295eef1755e2993ab5a77dcfb8f7f8cf3624181b50772d1fe4ca1bfc66e87c3a"
+   },
+   "audio": true,
+   "real": true,
+   "tier": "eprop-snn"
+  },
+  "planted": {
+   "BOUTDIGEST": {
+    "guard_off_flagged": true,
+    "guard_on_ok": true,
+    "guard_on_refused": true
+   },
+   "BOUTPROGRESS": {
+    "guard_off_flagged": true,
+    "guard_on_ok": true,
+    "guard_on_refused": true
+   },
+   "CTXREAD": {
+    "guard_off_flagged": true,
+    "guard_on_ok": true,
+    "guard_on_refused": true
+   },
+   "DUP": {
+    "guard_off_flagged": true,
+    "guard_on_ok": true,
+    "guard_on_refused": true
+   },
+   "HELDOUT": {
+    "guard_off_flagged": true,
+    "guard_on_ok": true,
+    "guard_on_refused": true
+   },
+   "MISSING": {
+    "guard_off_flagged": true,
+    "guard_on_ok": true,
+    "guard_on_refused": true
+   },
+   "REORDER": {
+    "guard_off_flagged": true,
+    "guard_on_ok": true,
+    "guard_on_refused": true
+   },
+   "SLEEPDIGEST": {
+    "guard_off_flagged": true,
+    "guard_on_ok": true,
+    "guard_on_refused": true
+   }
+  },
+  "reds": {
+   "CHRONO": true,
+   "FW:RED-CKPT": true,
+   "FW:RED-COUNT": true,
+   "FW:RED-GATE": true,
+   "FW:RED-KIND-bout": true,
+   "FW:RED-KIND-teach": true,
+   "FW:RED-ORACLE": true,
+   "FW:RED-PARTIAL": true,
+   "FW:RED-POSED": true,
+   "FW:RED-RETRY": true,
+   "MOTOR": true,
+   "O_bout": true,
+   "O_cursor": true,
+   "O_hyd": true,
+   "O_rng": true,
+   "O_rw": true,
+   "O_sleepskip": true,
+   "O_stack": true,
+   "O_w": true,
+   "O_wm": true
+  }
+ },
+ "15026": {
+  "arms_complete": true,
+  "attribution": {
+   "O_bout": [
+    "before.walk",
+    "before.cursor",
+    "rows.weights"
+   ],
+   "O_cursor": [
+    "before.walk",
+    "before.ring",
+    "before.ring_ids",
+    "before.cursor",
+    "before.rewirer",
+    "rows.weights",
+    "rows.rewirer"
+   ],
+   "O_hyd": [
+    "before.walk",
+    "before.ring",
+    "before.ring_ids",
+    "before.cursor",
+    "rows.weights"
+   ],
+   "O_rng": [
+    "before.walk",
+    "before.rng",
+    "before.replay_counts",
+    "rows.weights",
+    "rows.drawn_ids",
+    "rows.rng",
+    "rows.replay_counts"
+   ],
+   "O_rw": [
+    "before.rewirer",
+    "rows.weights",
+    "rows.rewirer"
+   ],
+   "O_sleepskip": [
+    "before.walk",
+    "before.cursor",
+    "before.rewirer",
+    "rows.rewirer"
+   ],
+   "O_stack": [
+    "before.walk",
+    "rows.weights"
+   ],
+   "O_w": [
+    "before.walk",
+    "rows.weights"
+   ],
+   "O_wm": [
+    "before.walk",
+    "before.ring",
+    "before.ring_ids",
+    "before.cursor",
+    "before.rewirer",
+    "rows.weights",
+    "rows.rewirer"
+   ]
+  },
+  "c1": {
+   "K0": true,
+   "K1": true,
+   "K2": true,
+   "rw": true
+  },
+  "c2": {
+   "I_K1_equal": true,
+   "I_K2_differs": true
+  },
+  "c3_controls": {
+   "O_rng_lone_replay_equal": true
+  },
+  "c4_comparator": true,
+  "c4_rewirer_reported": true,
+  "c4_structural_moves": true,
+  "c6": {
+   "B": true,
+   "K3": true,
+   "K3_phase": true,
+   "K4": true
+  },
+  "c6_k3_split": {
+   "night": true,
+   "rest": true
+  },
+  "c7": {
+   "K1g": false,
+   "K1g_planted": false,
+   "arms_complete": false,
+   "chrono": {
+    "refused": "K1g chronology not read: pre_K1g flushed no circadian record, so this head has no clock to resume (lifted by claude/circadian-p4b-1029; circadian-p4b #6952 A-1)",
+    "scored": false
+   },
+   "incomplete": [
+    "twin_K1g",
+    "K1g_POS",
+    "res_K1g",
+    "K1g_CROSS",
+    "O_buf",
+    "K1g_DUP_on",
+    "K1g_DUP_off",
+    "K1g_REORDER_on",
+    "K1g_REORDER_off",
+    "K1g_HELDOUT_on",
+    "K1g_HELDOUT_off",
+    "K1g_MISSING_on",
+    "K1g_MISSING_off",
+    "K1g_WIDTH_on",
+    "K1g_WIDTH_off",
+    "K1g_VOCAB_on",
+    "K1g_VOCAB_off",
+    "K1g_INSTRUMENT_on",
+    "K1g_INSTRUMENT_off",
+    "twin_K1gP",
+    "res_K1gP",
+    "pre_K1g0",
+    "pre_K1g",
+    "pre_K1gP"
+   ],
+   "ok": false,
+   "planted": {
+    "DUP": {
+     "guard_off_flagged": false,
+     "guard_on_ok": false,
+     "guard_on_refused": false
+    },
+    "HELDOUT": {
+     "guard_off_flagged": false,
+     "guard_on_ok": false,
+     "guard_on_refused": false
+    },
+    "INSTRUMENT": {
+     "guard_off_flagged": false,
+     "guard_on_ok": false,
+     "guard_on_refused": false
+    },
+    "MISSING": {
+     "guard_off_flagged": false,
+     "guard_on_ok": false,
+     "guard_on_refused": false
+    },
+    "REORDER": {
+     "guard_off_flagged": false,
+     "guard_on_ok": false,
+     "guard_on_refused": false
+    },
+    "VOCAB": {
+     "guard_off_flagged": false,
+     "guard_on_ok": false,
+     "guard_on_refused": false
+    },
+    "WIDTH": {
+     "guard_off_flagged": false,
+     "guard_on_ok": false,
+     "guard_on_refused": false
+    }
+   },
+   "positive_control": false,
+   "reds": {
+    "CROSS": false,
+    "DUP": false,
+    "HELDOUT": false,
+    "INSTRUMENT": false,
+    "MISSING": false,
+    "O_buf": false,
+    "REORDER": false,
+    "VOCAB": false,
+    "WIDTH": false
+   }
+  },
+  "c8": {
+   "a": true,
+   "b": true,
+   "c": true,
+   "d": true
+  },
+  "chrono": {
+   "res_B": true,
+   "res_Bpost": true,
+   "res_Bpre": true,
+   "res_K0": true,
+   "res_K1": true,
+   "res_K2": true,
+   "res_K3": true,
+   "res_K4": true,
+   "res_rw": true
+  },
+  "failwrite": {
+   "arms": {
+    "b_absent": {
+     "restart": [],
+     "survivor": []
+    },
+    "b_landed": {
+     "restart": [],
+     "survivor": []
+    },
+    "b_torn": {
+     "restart": [],
+     "survivor": []
+    },
+    "k_ckpt": {
+     "restart": []
+    },
+    "k_evt": {
+     "restart": []
+    },
+    "k_post": {
+     "restart": []
+    },
+    "k_rs2": {
+     "restart": []
+    },
+    "t_absent": {
+     "restart": [],
+     "survivor": []
+    },
+    "t_landed": {
+     "restart": [],
+     "survivor": []
+    },
+    "t_torn": {
+     "restart": [],
+     "survivor": []
+    }
+   },
+   "bout_ok": true,
+   "incomplete": [],
+   "ok": true,
+   "partial": {
+    "b_absent": {
+     "fired": true,
+     "prefix_moves": false
+    },
+    "b_landed": {
+     "fired": true,
+     "prefix_moves": false
+    },
+    "b_torn": {
+     "fired": true,
+     "prefix_moves": true
+    },
+    "t_absent": {
+     "fired": true,
+     "prefix_moves": false
+    },
+    "t_landed": {
+     "fired": true,
+     "prefix_moves": false
+    },
+    "t_torn": {
+     "fired": true,
+     "prefix_moves": true
+    }
+   },
+   "phases": {
+    "b_absent": {
+     "i": "bout_append_or_preview",
+     "ii": "bout_append_or_preview",
+     "iii": "bout_append_or_preview",
+     "iv": "bout_append_or_preview",
+     "v": "bout_append_or_preview",
+     "vi": "bout_append_or_preview",
+     "vii": "bout_append_or_preview"
+    },
+    "b_landed": {
+     "i": "bout_append_or_preview",
+     "ii": "bout_append_or_preview",
+     "iii": "bout_append_or_preview",
+     "iv": "bout_append_or_preview",
+     "v": "bout_append_or_preview",
+     "vi": "bout_append_or_preview",
+     "vii": "bout_append_or_preview"
+    },
+    "b_torn": {
+     "i": "bout_append_or_preview",
+     "ii": "bout_append_or_preview",
+     "iii": "bout_append_or_preview",
+     "iv": "bout_append_or_preview",
+     "v": "bout_append_or_preview",
+     "vi": "bout_append_or_preview",
+     "vii": "bout_append_or_preview"
+    },
+    "t_absent": {
+     "i": "append",
+     "ii": "append",
+     "iii": "append",
+     "iv": "append",
+     "v": "append",
+     "vi": "append",
+     "vii": "append"
+    },
+    "t_landed": {
+     "i": "append",
+     "ii": "append",
+     "iii": "append",
+     "iv": "append",
+     "v": "append",
+     "vi": "append",
+     "vii": "append"
+    },
+    "t_torn": {
+     "i": "append",
+     "ii": "append",
+     "iii": "append",
+     "iv": "append",
+     "v": "append",
+     "vi": "append",
+     "vii": "append"
+    }
+   },
+   "posed": "VERIFIED",
+   "prefix_reading": {
+    "b_absent": [],
+    "b_landed": [],
+    "b_torn": [],
+    "t_absent": [],
+    "t_landed": [],
+    "t_torn": []
+   },
+   "reds": {
+    "RED-CKPT": true,
+    "RED-COUNT": true,
+    "RED-GATE": true,
+    "RED-KIND-bout": true,
+    "RED-KIND-teach": true,
+    "RED-ORACLE": true,
+    "RED-PARTIAL": true,
+    "RED-POSED": true,
+    "RED-RETRY": true
+   },
+   "survivor_raw_changed": {
+    "b_absent": false,
+    "b_landed": false,
+    "b_torn": false,
+    "t_absent": false,
+    "t_landed": false,
+    "t_torn": false
+   },
+   "torn_tail_bytes": {
+    "b_absent": 0,
+    "b_landed": 0,
+    "b_torn": 1663,
+    "t_absent": 0,
+    "t_landed": 0,
+    "t_torn": 255
+   }
+  },
+  "incomplete": [],
+  "perception": {
+   "asset_rule": "model_asset",
+   "assets": {
+    "SNN_EPROP_AUDIO_CKPT": "6b32f9eb38beeca391e8e95cfa3f3821f1213e1a286f2301066d6816f04b97d5",
+    "SNN_EPROP_CKPT": "9b471619e39acfa03731b5817e324218ec2eac525844ab9dd528dc2f872cf9d3",
+    "SNN_PERCEPTION_PACK": "9863a50ead6190ae94673c9687284b834a3e2de8aea2cb0c2c8d60faf06d385d",
+    "SNN_SHD_PACK": "295eef1755e2993ab5a77dcfb8f7f8cf3624181b50772d1fe4ca1bfc66e87c3a"
+   },
+   "audio": true,
+   "real": true,
+   "tier": "eprop-snn"
+  },
+  "planted": {
+   "BOUTDIGEST": {
+    "guard_off_flagged": true,
+    "guard_on_ok": true,
+    "guard_on_refused": true
+   },
+   "BOUTPROGRESS": {
+    "guard_off_flagged": true,
+    "guard_on_ok": true,
+    "guard_on_refused": true
+   },
+   "CTXREAD": {
+    "guard_off_flagged": true,
+    "guard_on_ok": true,
+    "guard_on_refused": true
+   },
+   "DUP": {
+    "guard_off_flagged": true,
+    "guard_on_ok": true,
+    "guard_on_refused": true
+   },
+   "HELDOUT": {
+    "guard_off_flagged": true,
+    "guard_on_ok": true,
+    "guard_on_refused": true
+   },
+   "MISSING": {
+    "guard_off_flagged": true,
+    "guard_on_ok": true,
+    "guard_on_refused": true
+   },
+   "REORDER": {
+    "guard_off_flagged": true,
+    "guard_on_ok": true,
+    "guard_on_refused": true
+   },
+   "SLEEPDIGEST": {
+    "guard_off_flagged": true,
+    "guard_on_ok": true,
+    "guard_on_refused": true
+   }
+  },
+  "reds": {
+   "CHRONO": true,
+   "FW:RED-CKPT": true,
+   "FW:RED-COUNT": true,
+   "FW:RED-GATE": true,
+   "FW:RED-KIND-bout": true,
+   "FW:RED-KIND-teach": true,
+   "FW:RED-ORACLE": true,
+   "FW:RED-PARTIAL": true,
+   "FW:RED-POSED": true,
+   "FW:RED-RETRY": true,
+   "MOTOR": true,
+   "O_bout": true,
+   "O_cursor": true,
+   "O_hyd": true,
+   "O_rng": true,
+   "O_rw": true,
+   "O_sleepskip": true,
+   "O_stack": true,
+   "O_w": true,
+   "O_wm": true
+  }
+ },
+ "15027": {
+  "arms_complete": true,
+  "attribution": {
+   "O_bout": [
+    "before.walk",
+    "before.cursor",
+    "rows.weights"
+   ],
+   "O_cursor": [
+    "before.walk",
+    "before.ring",
+    "before.ring_ids",
+    "before.cursor",
+    "before.rewirer",
+    "rows.weights",
+    "rows.rewirer"
+   ],
+   "O_hyd": [
+    "before.walk",
+    "before.ring",
+    "before.ring_ids",
+    "before.cursor",
+    "rows.weights"
+   ],
+   "O_rng": [
+    "before.walk",
+    "before.rng",
+    "before.replay_counts",
+    "rows.weights",
+    "rows.drawn_ids",
+    "rows.rng",
+    "rows.replay_counts",
+    "rows.rewirer"
+   ],
+   "O_rw": [
+    "before.rewirer",
+    "rows.weights",
+    "rows.rewirer"
+   ],
+   "O_sleepskip": [
+    "before.walk",
+    "before.cursor",
+    "before.rewirer",
+    "rows.rewirer"
+   ],
+   "O_stack": [
+    "before.walk",
+    "rows.weights"
+   ],
+   "O_w": [
+    "before.walk",
+    "rows.weights"
+   ],
+   "O_wm": [
+    "before.walk",
+    "before.ring",
+    "before.ring_ids",
+    "before.cursor",
+    "before.rewirer",
+    "rows.weights",
+    "rows.rewirer"
+   ]
+  },
+  "c1": {
+   "K0": true,
+   "K1": true,
+   "K2": true,
+   "rw": true
+  },
+  "c2": {
+   "I_K1_equal": true,
+   "I_K2_differs": true
+  },
+  "c3_controls": {
+   "O_rng_lone_replay_equal": true
+  },
+  "c4_comparator": true,
+  "c4_rewirer_reported": true,
+  "c4_structural_moves": true,
+  "c6": {
+   "B": true,
+   "K3": true,
+   "K3_phase": true,
+   "K4": true
+  },
+  "c6_k3_split": {
+   "night": true,
+   "rest": true
+  },
+  "c7": {
+   "K1g": false,
+   "K1g_planted": false,
+   "arms_complete": false,
+   "chrono": {
+    "refused": "K1g chronology not read: pre_K1g flushed no circadian record, so this head has no clock to resume (lifted by claude/circadian-p4b-1029; circadian-p4b #6952 A-1)",
+    "scored": false
+   },
+   "incomplete": [
+    "twin_K1g",
+    "K1g_POS",
+    "res_K1g",
+    "K1g_CROSS",
+    "O_buf",
+    "K1g_DUP_on",
+    "K1g_DUP_off",
+    "K1g_REORDER_on",
+    "K1g_REORDER_off",
+    "K1g_HELDOUT_on",
+    "K1g_HELDOUT_off",
+    "K1g_MISSING_on",
+    "K1g_MISSING_off",
+    "K1g_WIDTH_on",
+    "K1g_WIDTH_off",
+    "K1g_VOCAB_on",
+    "K1g_VOCAB_off",
+    "K1g_INSTRUMENT_on",
+    "K1g_INSTRUMENT_off",
+    "twin_K1gP",
+    "res_K1gP",
+    "pre_K1g0",
+    "pre_K1g",
+    "pre_K1gP"
+   ],
+   "ok": false,
+   "planted": {
+    "DUP": {
+     "guard_off_flagged": false,
+     "guard_on_ok": false,
+     "guard_on_refused": false
+    },
+    "HELDOUT": {
+     "guard_off_flagged": false,
+     "guard_on_ok": false,
+     "guard_on_refused": false
+    },
+    "INSTRUMENT": {
+     "guard_off_flagged": false,
+     "guard_on_ok": false,
+     "guard_on_refused": false
+    },
+    "MISSING": {
+     "guard_off_flagged": false,
+     "guard_on_ok": false,
+     "guard_on_refused": false
+    },
+    "REORDER": {
+     "guard_off_flagged": false,
+     "guard_on_ok": false,
+     "guard_on_refused": false
+    },
+    "VOCAB": {
+     "guard_off_flagged": false,
+     "guard_on_ok": false,
+     "guard_on_refused": false
+    },
+    "WIDTH": {
+     "guard_off_flagged": false,
+     "guard_on_ok": false,
+     "guard_on_refused": false
+    }
+   },
+   "positive_control": false,
+   "reds": {
+    "CROSS": false,
+    "DUP": false,
+    "HELDOUT": false,
+    "INSTRUMENT": false,
+    "MISSING": false,
+    "O_buf": false,
+    "REORDER": false,
+    "VOCAB": false,
+    "WIDTH": false
+   }
+  },
+  "c8": {
+   "a": true,
+   "b": true,
+   "c": true,
+   "d": true
+  },
+  "chrono": {
+   "res_B": true,
+   "res_Bpost": true,
+   "res_Bpre": true,
+   "res_K0": true,
+   "res_K1": true,
+   "res_K2": true,
+   "res_K3": true,
+   "res_K4": true,
+   "res_rw": true
+  },
+  "failwrite": {
+   "arms": {
+    "b_absent": {
+     "restart": [],
+     "survivor": []
+    },
+    "b_landed": {
+     "restart": [],
+     "survivor": []
+    },
+    "b_torn": {
+     "restart": [],
+     "survivor": []
+    },
+    "k_ckpt": {
+     "restart": []
+    },
+    "k_evt": {
+     "restart": []
+    },
+    "k_post": {
+     "restart": []
+    },
+    "k_rs2": {
+     "restart": []
+    },
+    "t_absent": {
+     "restart": [],
+     "survivor": []
+    },
+    "t_landed": {
+     "restart": [],
+     "survivor": []
+    },
+    "t_torn": {
+     "restart": [],
+     "survivor": []
+    }
+   },
+   "bout_ok": true,
+   "incomplete": [],
+   "ok": true,
+   "partial": {
+    "b_absent": {
+     "fired": true,
+     "prefix_moves": false
+    },
+    "b_landed": {
+     "fired": true,
+     "prefix_moves": false
+    },
+    "b_torn": {
+     "fired": true,
+     "prefix_moves": true
+    },
+    "t_absent": {
+     "fired": true,
+     "prefix_moves": false
+    },
+    "t_landed": {
+     "fired": true,
+     "prefix_moves": false
+    },
+    "t_torn": {
+     "fired": true,
+     "prefix_moves": true
+    }
+   },
+   "phases": {
+    "b_absent": {
+     "i": "bout_append_or_preview",
+     "ii": "bout_append_or_preview",
+     "iii": "bout_append_or_preview",
+     "iv": "bout_append_or_preview",
+     "v": "bout_append_or_preview",
+     "vi": "bout_append_or_preview",
+     "vii": "bout_append_or_preview"
+    },
+    "b_landed": {
+     "i": "bout_append_or_preview",
+     "ii": "bout_append_or_preview",
+     "iii": "bout_append_or_preview",
+     "iv": "bout_append_or_preview",
+     "v": "bout_append_or_preview",
+     "vi": "bout_append_or_preview",
+     "vii": "bout_append_or_preview"
+    },
+    "b_torn": {
+     "i": "bout_append_or_preview",
+     "ii": "bout_append_or_preview",
+     "iii": "bout_append_or_preview",
+     "iv": "bout_append_or_preview",
+     "v": "bout_append_or_preview",
+     "vi": "bout_append_or_preview",
+     "vii": "bout_append_or_preview"
+    },
+    "t_absent": {
+     "i": "append",
+     "ii": "append",
+     "iii": "append",
+     "iv": "append",
+     "v": "append",
+     "vi": "append",
+     "vii": "append"
+    },
+    "t_landed": {
+     "i": "append",
+     "ii": "append",
+     "iii": "append",
+     "iv": "append",
+     "v": "append",
+     "vi": "append",
+     "vii": "append"
+    },
+    "t_torn": {
+     "i": "append",
+     "ii": "append",
+     "iii": "append",
+     "iv": "append",
+     "v": "append",
+     "vi": "append",
+     "vii": "append"
+    }
+   },
+   "posed": "VERIFIED",
+   "prefix_reading": {
+    "b_absent": [],
+    "b_landed": [],
+    "b_torn": [],
+    "t_absent": [],
+    "t_landed": [],
+    "t_torn": []
+   },
+   "reds": {
+    "RED-CKPT": true,
+    "RED-COUNT": true,
+    "RED-GATE": true,
+    "RED-KIND-bout": true,
+    "RED-KIND-teach": true,
+    "RED-ORACLE": true,
+    "RED-PARTIAL": true,
+    "RED-POSED": true,
+    "RED-RETRY": true
+   },
+   "survivor_raw_changed": {
+    "b_absent": false,
+    "b_landed": false,
+    "b_torn": false,
+    "t_absent": false,
+    "t_landed": false,
+    "t_torn": false
+   },
+   "torn_tail_bytes": {
+    "b_absent": 0,
+    "b_landed": 0,
+    "b_torn": 1663,
+    "t_absent": 0,
+    "t_landed": 0,
+    "t_torn": 255
+   }
+  },
+  "incomplete": [],
+  "perception": {
+   "asset_rule": "model_asset",
+   "assets": {
+    "SNN_EPROP_AUDIO_CKPT": "6b32f9eb38beeca391e8e95cfa3f3821f1213e1a286f2301066d6816f04b97d5",
+    "SNN_EPROP_CKPT": "9b471619e39acfa03731b5817e324218ec2eac525844ab9dd528dc2f872cf9d3",
+    "SNN_PERCEPTION_PACK": "9863a50ead6190ae94673c9687284b834a3e2de8aea2cb0c2c8d60faf06d385d",
+    "SNN_SHD_PACK": "295eef1755e2993ab5a77dcfb8f7f8cf3624181b50772d1fe4ca1bfc66e87c3a"
+   },
+   "audio": true,
+   "real": true,
+   "tier": "eprop-snn"
+  },
+  "planted": {
+   "BOUTDIGEST": {
+    "guard_off_flagged": true,
+    "guard_on_ok": true,
+    "guard_on_refused": true
+   },
+   "BOUTPROGRESS": {
+    "guard_off_flagged": true,
+    "guard_on_ok": true,
+    "guard_on_refused": true
+   },
+   "CTXREAD": {
+    "guard_off_flagged": true,
+    "guard_on_ok": true,
+    "guard_on_refused": true
+   },
+   "DUP": {
+    "guard_off_flagged": true,
+    "guard_on_ok": true,
+    "guard_on_refused": true
+   },
+   "HELDOUT": {
+    "guard_off_flagged": true,
+    "guard_on_ok": true,
+    "guard_on_refused": true
+   },
+   "MISSING": {
+    "guard_off_flagged": true,
+    "guard_on_ok": true,
+    "guard_on_refused": true
+   },
+   "REORDER": {
+    "guard_off_flagged": true,
+    "guard_on_ok": true,
+    "guard_on_refused": true
+   },
+   "SLEEPDIGEST": {
+    "guard_off_flagged": true,
+    "guard_on_ok": true,
+    "guard_on_refused": true
+   }
+  },
+  "reds": {
+   "CHRONO": true,
+   "FW:RED-CKPT": true,
+   "FW:RED-COUNT": true,
+   "FW:RED-GATE": true,
+   "FW:RED-KIND-bout": true,
+   "FW:RED-KIND-teach": true,
+   "FW:RED-ORACLE": true,
+   "FW:RED-PARTIAL": true,
+   "FW:RED-POSED": true,
+   "FW:RED-RETRY": true,
+   "MOTOR": true,
+   "O_bout": true,
+   "O_cursor": true,
+   "O_hyd": true,
+   "O_rng": true,
+   "O_rw": true,
+   "O_sleepskip": true,
+   "O_stack": true,
+   "O_w": true,
+   "O_wm": true
+  }
+ }
+}

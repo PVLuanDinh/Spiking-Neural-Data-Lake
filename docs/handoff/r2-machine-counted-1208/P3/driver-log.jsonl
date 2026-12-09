@@ -1,0 +1,11 @@
+{"blas": [["openblas", "0.3.33.112.0", 24]], "cpu_count": 28, "event": "driver_start", "instrument_blob": "7b8f5def8763eb689c9416c356628b553cadcb65", "machine": "AMD64", "numpy": "2.5.1", "pid": 34696, "platform": "cloud", "python": "3.14.6", "rows_at_start": 0, "system": "Windows-11-10.0.26300-SP0", "t": 1796739787.729759, "tree": "cd5745e11a787cc40328ef8671f1c386aeb29f57"}
+{"blas": [["openblas", "0.3.33.112.0", 24]], "cpu_count": 28, "event": "driver_start", "instrument_blob": "7b8f5def8763eb689c9416c356628b553cadcb65", "machine": "AMD64", "numpy": "2.5.1", "pid": 10812, "platform": "cloud", "python": "3.14.6", "rows_at_start": 0, "system": "Windows-11-10.0.26300-SP0", "t": 1796739787.7305229, "tree": "cd5745e11a787cc40328ef8671f1c386aeb29f57"}
+{"blas": [["openblas", "0.3.33.112.0", 24]], "cpu_count": 28, "event": "driver_start", "instrument_blob": "7b8f5def8763eb689c9416c356628b553cadcb65", "machine": "AMD64", "numpy": "2.5.1", "pid": 22684, "platform": "cloud", "python": "3.14.6", "rows_at_start": 0, "system": "Windows-11-10.0.26300-SP0", "t": 1796739787.7304246, "tree": "cd5745e11a787cc40328ef8671f1c386aeb29f57"}
+{"event": "job_done", "head": "r2", "seconds": 154.2, "seed": 15062, "t": 1796739941.9615917}
+{"event": "job_done", "head": "r2", "seconds": 154.3, "seed": 15064, "t": 1796739942.1066842}
+{"event": "job_done", "head": "r2", "seconds": 161.9, "seed": 15060, "t": 1796739949.6323764}
+{"event": "job_done", "head": "r2", "seconds": 162.3, "seed": 15066, "t": 1796739950.0576637}
+{"event": "job_done", "head": "r2", "seconds": 202.5, "seed": 15063, "t": 1796740144.5221162}
+{"event": "job_done", "head": "r2", "seconds": 200.0, "seed": 15061, "t": 1796740149.654401}
+{"event": "job_done", "head": "r2", "seconds": 207.6, "seed": 15065, "t": 1796740149.784834}
+{"event": "job_done", "head": "r2", "seconds": 202.9, "seed": 15067, "t": 1796740153.0058494}

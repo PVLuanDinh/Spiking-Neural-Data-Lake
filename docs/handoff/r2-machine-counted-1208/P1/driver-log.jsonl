@@ -1,0 +1,18 @@
+{"blas": [["openblas", "0.3.33.112.0", 24]], "cpu_count": 28, "event": "driver_start", "instrument_blob": "7b8f5def8763eb689c9416c356628b553cadcb65", "machine": "AMD64", "numpy": "2.5.1", "pid": 34744, "platform": "cloud", "python": "3.14.6", "rows_at_start": 0, "system": "Windows-11-10.0.26300-SP0", "t": 1796737125.5569856, "tree": "cd5745e11a787cc40328ef8671f1c386aeb29f57"}
+{"blas": [["openblas", "0.3.33.112.0", 24]], "cpu_count": 28, "event": "driver_start", "instrument_blob": "7b8f5def8763eb689c9416c356628b553cadcb65", "machine": "AMD64", "numpy": "2.5.1", "pid": 30708, "platform": "cloud", "python": "3.14.6", "rows_at_start": 0, "system": "Windows-11-10.0.26300-SP0", "t": 1796737125.5576277, "tree": "cd5745e11a787cc40328ef8671f1c386aeb29f57"}
+{"event": "job_done", "head": "r2", "seconds": 543.5, "seed": 15026, "t": 1796737669.3294566}
+{"event": "job_done", "head": "r2", "seconds": 555.1, "seed": 15020, "t": 1796737680.9337769}
+{"event": "job_done", "head": "base", "seconds": 55.2, "seed": 15026, "t": 1796737724.5913763}
+{"event": "job_done", "head": "base", "seconds": 61.3, "seed": 15020, "t": 1796737742.3011334}
+{"event": "job_done", "head": "r2", "seconds": 648.1, "seed": 15024, "t": 1796737773.950524}
+{"event": "job_done", "head": "r2", "seconds": 648.3, "seed": 15022, "t": 1796737774.09119}
+{"event": "job_done", "head": "base", "seconds": 51.8, "seed": 15022, "t": 1796737825.9765997}
+{"event": "job_done", "head": "base", "seconds": 53.0, "seed": 15024, "t": 1796737826.9975271}
+{"event": "job_done", "head": "r2", "seconds": 548.8, "seed": 15027, "t": 1796738273.658646}
+{"event": "job_done", "head": "r2", "seconds": 563.4, "seed": 15021, "t": 1796738305.9587867}
+{"event": "job_done", "head": "base", "seconds": 57.0, "seed": 15027, "t": 1796738330.724133}
+{"event": "job_done", "head": "r2", "seconds": 525.7, "seed": 15025, "t": 1796738353.011708}
+{"event": "job_done", "head": "base", "seconds": 60.5, "seed": 15021, "t": 1796738366.4600902}
+{"event": "job_done", "head": "r2", "seconds": 563.6, "seed": 15023, "t": 1796738389.8146222}
+{"event": "job_done", "head": "base", "seconds": 38.0, "seed": 15025, "t": 1796738391.041527}
+{"event": "job_done", "head": "base", "seconds": 50.3, "seed": 15023, "t": 1796738440.1185951}

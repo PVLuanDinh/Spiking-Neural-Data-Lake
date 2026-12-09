@@ -1,0 +1,8 @@
+2026-12-08T07:38:44.9751428-06:00 counted run start (lock held)
+2026-12-08T08:00:40.1574406-06:00 P1 drivers done, exit codes 0,0,0,0
+2026-12-08T08:00:42.2214077-06:00 P1 read exit 0
+2026-12-08T08:23:05.3776783-06:00 P2 drivers done, exit codes 0,0,0,0
+2026-12-08T08:23:07.4604560-06:00 P2 read exit 0
+2026-12-08T08:29:13.0258325-06:00 P3 drivers done, exit codes 0,0,0,0
+2026-12-08T08:29:13.4091980-06:00 P3 read exit 0
+2026-12-08T08:29:13.4692757-06:00 counted run end (lock released)
