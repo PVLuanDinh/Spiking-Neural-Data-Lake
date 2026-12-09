@@ -76,3 +76,10 @@ Dated amendment. It changes no bar and no precondition of A12.1-A12.4; it fixes 
   own. Two tests fire by the arm's own latch and broke when it was unconditional: test_cursor_completed_step_intended_mismatch_still_fires and
   test_r3_omission_fault_provenance[mismatch-O_cursor]. Two reds added: the arm's OWN latch with empty attribution counts as FIRED; a FOREIGN latch
   (probe not attributed, or a foreign exception) with empty attribution reads NOT FIRED. Each has a mutant that must read differently.
+
+### A12.5 follow-up (2026-12-09, reviewers A and B, binding): block identity and the refusal of spent seeds
+Appended; the A12.5 text above stands.
+- The old semantics stay only for reads already recorded. The dev block, P1 15010-15017 and 15020-15027, P2 15030-15037 and 15040-15047, and P3 15050-15057 and 15060-15067 are registered in `BLOCKS` with semantics "recorded" (no reserve rule). Re-reading the recorded P1 PASS, P2 RED and P3 NOT MET blocks gives their recorded `verdict.json` fields byte for byte. "recorded" never licenses execution; that is `PART_SEEDS` and `SPENT_SEEDS`.
+- The reserve rule is keyed to block identity, not seed arithmetic. `BLOCKS` holds each block's seeds, its reserves and a `semantics` tag; `verdict` and `reserves_needed` take the rule from the entry the seeds belong to (`_block_entry`). P2 15100-15109 (8 + reserves 15108-15109) and P3 15110-15119 are tagged "A12.5". A block added after A12.5 is registered with that tag.
+- Unmarked blocks fail closed. A block with no registry entry, seeds spanning two blocks, or an entry with no tag or an unknown tag raises ValueError naming the seeds or block; no read falls back to a rule. Readable-but-unregistered seeds (15038-15039, 15058-15059; never run) fail closed in `verdict` for the same reason.
+- Execute-refusal in every part. Any attempt to EXECUTE a spent seed (15020-15027 included) raises ValueError naming it, in whichever part R2_CONFIRMATORY_GO names, before the licence is consulted: `check_seeds(reading=False)`, `run_seed`, `run_campaign`, `run_process`, `run_failwrite` and the driver's run path. Only `check_seeds(reading=True)` reads spent data.

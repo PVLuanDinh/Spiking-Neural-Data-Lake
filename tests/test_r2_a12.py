@@ -368,7 +368,11 @@ def test_a_block_is_never_read_partial_or_out_of_order(monkeypatch):
     assert rh.reserves_needed(per, seeds) == 0 and rh.verdict(per, seeds)["verdict"] == "PASS"
     spent_mixed = list(P2_BLOCK[:4]) + seeds[:4]  # a spent block never mixes into a rerun
     for bad in (seeds[:5], seeds[:7] + [P2_RERUN[9]], seeds[1:] + seeds[:1], spent_mixed):
-        with pytest.raises(ValueError, match="not read: a P2 block"):
+        # a mixed list spans two registered blocks: fail closed by identity, not the order message
+        word = (
+            "not in exactly one registered block" if bad is spent_mixed else "not read: a P2 block"
+        )
+        with pytest.raises(ValueError, match=word):
             rh.verdict({s: _per_seed() for s in bad}, bad)
 
 
@@ -464,7 +468,7 @@ def test_a_spent_seed_is_refused_by_every_execution_path(monkeypatch, tmp_path, 
 def test_a_spent_p1_block_is_refused_to_run_but_its_data_stays_readable(monkeypatch):
     monkeypatch.setenv("R2_CONFIRMATORY_GO", "P1")
     spent = tuple(range(15020, 15028))
-    with pytest.raises(ValueError, match="licence"):  # no longer in the P1 execution list at all
+    with pytest.raises(ValueError, match="SPENT"):  # explicit, not the licence error
         rh.check_seeds(spent)
     assert rh.check_seeds(spent, reading=True) == "P1"
     assert rh.check_seeds(rh.PART_SEEDS["P1"]) == "P1"  # P1's unspent 15010-17 is unchanged
@@ -561,3 +565,190 @@ def test_a_foreign_latch_with_empty_attribution_reads_not_fired():
     assert blind(_latched(unattributed["O_cursor"]["cursor_probe"]))["reds"]["O_cursor"] is True, (
         "the mutant that ignores the latch's provenance must fire, or the red is blind"
     )
+
+
+# ---- A12.5 binding review: execute-refusal, block identity -----
+
+RECORDED = {  # part -> recorded counted dir (per_seed.json, verdict.json) the verdict must re-read
+    "P1": (COUNTED / "P1", range(15020, 15028)),
+    "P2": (COUNTED / "P2", range(15040, 15048)),
+    "P3": (COUNTED / "P3", range(15060, 15068)),
+}
+SPENT_BLOCKS = [
+    range(15020, 15028),
+    range(15030, 15038),
+    range(15040, 15048),
+    range(15050, 15058),
+    range(15060, 15068),
+]
+
+
+@pytest.mark.parametrize("go", ["P1", "P2", "P3"])
+@pytest.mark.parametrize("block", SPENT_BLOCKS, ids=lambda b: f"{b[0]}-{b[-1]}")
+def test_every_spent_seed_is_refused_to_execute_in_every_part(monkeypatch, tmp_path, go, block):
+    monkeypatch.setenv("R2_CONFIRMATORY_GO", go)
+    out = (str(tmp_path / "h"), str(tmp_path / "o.json"))
+    for seed in (block[0], block[-1]):
+        calls = (  # the real run_process: check_seeds is its first line, nothing is mocked
+            lambda s=seed: rh.check_seeds([s]),
+            lambda s=seed: rh.check_seeds([s], reading=False),
+            lambda s=seed: rh.run_process("r2_K1", s, *out),
+            lambda s=seed: rh.run_seed(s, tmp_path),
+            lambda s=seed: rh.run_campaign(tmp_path, [s]),
+            lambda s=seed: rh.run_failwrite("fw_ref_A", s, out[1]),
+        )
+        for call in calls:
+            with pytest.raises(ValueError, match=rf"seeds \[[^\]]*{seed}[^\]]*\] are SPENT"):
+                call()
+
+
+def test_a_spent_seed_mixed_into_a_live_block_is_refused_naming_it(monkeypatch):
+    monkeypatch.setenv("R2_CONFIRMATORY_GO", "P2")
+    with pytest.raises(ValueError, match=r"\[15047\] are SPENT"):
+        rh.check_seeds([15100, 15047])
+
+
+def test_the_driver_main_refuses_a_spent_seed_on_its_run_path(monkeypatch, tmp_path):
+    driver = _load("r2_resumable_campaign")
+    monkeypatch.setenv("R2_CONFIRMATORY_GO", "P1")
+    with pytest.raises(ValueError, match=r"\[15020\] are SPENT"):
+        driver.main([str(tmp_path), "--seeds", "15020"])
+
+
+def test_the_registry_covers_every_readable_seed_and_is_tagged():
+    for part, entries in rh.BLOCKS.items():
+        for label, e in entries.items():
+            assert e["semantics"] in rh.SEMANTICS, (part, label)
+    unregistered = {  # readable by the licence but in no block: `verdict` fails closed on them
+        (part, s)
+        for part, seeds in rh.READABLE_SEEDS.items()
+        for s in seeds
+        if not any(s in e["seeds"] or s in e["reserves"] for e in rh.BLOCKS[part].values())
+    }
+    assert unregistered == {("P2", 15038), ("P2", 15039), ("P3", 15058), ("P3", 15059)}
+    tags = {(p, k): e["semantics"] for p, es in rh.BLOCKS.items() for k, e in es.items()}
+    assert {k for k, t in tags.items() if t == "A12.5"} == {
+        ("P2", "15100-15109"),
+        ("P3", "15110-15119"),
+    }
+    assert tags[("dev", "15000-15007")] == tags[("P1", "15010-15017")] == "recorded"
+    assert [e["reserves"] for e in rh.BLOCKS["P2"].values()][-1] == (15108, 15109)
+
+
+def _read_recorded(part):
+    d, seeds = RECORDED[part]
+    per = {int(k): v for k, v in json.loads((d / "per_seed.json").read_text("utf-8")).items()}
+    rec = json.loads((d / "verdict.json").read_text("utf-8"))
+    return per, list(seeds), rec
+
+
+def _bytes(v):
+    return json.dumps(v, sort_keys=True).encode()
+
+
+def _assert_recorded_identity(part):
+    """The recorded block re-reads byte-identical to its verdict.json, under the old semantics."""
+    per, seeds, rec = _read_recorded(part)
+    assert rh.check_seeds(seeds, reading=True) == part
+    assert rh._reserve_block(part, seeds) is False  # registered "recorded": the old rule
+    v = rh.verdict(per, seeds)
+    assert v["verdict"] == rec["verdict"]
+    for k in (set(rec) - {"reading", "stamp"}) | {"invalid_seeds"}:
+        assert _bytes(v[k]) == _bytes(rec[k]), k  # bars, lines, reds, invalid_seeds, scope ...
+
+
+_NO_P1 = not (COUNTED / "P1" / "per_seed.json").exists()
+
+
+@pytest.mark.skipif(_NO_P1, reason="no recorded counted data")
+@pytest.mark.parametrize("part, word", [("P1", "PASS"), ("P2", "RED"), ("P3", "NOT MET")])
+def test_recorded_blocks_reread_byte_identical_to_their_recorded_verdict(monkeypatch, part, word):
+    monkeypatch.setenv("R2_CONFIRMATORY_GO", part)
+    _assert_recorded_identity(part)
+    assert _read_recorded(part)[2]["verdict"] == word
+    if part == "P3":
+        assert _read_recorded(part)[2]["invalid_seeds"] == [15061]
+
+
+@pytest.mark.skipif(_NO_P1, reason="no recorded counted data")
+@pytest.mark.parametrize(
+    "part, label", [("P1", "15020-15027"), ("P2", "15040-15047"), ("P3", "15060-15067")]
+)
+def test_mutant_a_recorded_entry_retagged_a12_5_fails_the_byte_identity_test(
+    monkeypatch, part, label
+):
+    monkeypatch.setenv("R2_CONFIRMATORY_GO", part)
+    _assert_recorded_identity(part)  # green on the real registry
+    bad = copy.deepcopy(rh.BLOCKS)
+    bad[part][label]["semantics"] = "A12.5"
+    monkeypatch.setattr(rh, "BLOCKS", bad)
+    with pytest.raises(AssertionError):  # the semantics came from the entry, so the identity breaks
+        _assert_recorded_identity(part)
+
+
+def test_the_dev_block_reads_under_the_recorded_semantics(monkeypatch):
+    monkeypatch.delenv("R2_CONFIRMATORY_GO", raising=False)
+    seeds = list(rh.DEV_SEEDS)
+    per = {s: _per_seed() for s in seeds}
+    assert rh._reserve_block("dev", seeds) is False
+    assert rh.reserves_needed(per, seeds) == 0
+    assert rh.verdict(per, seeds)["part"] == "dev"
+
+
+def test_a_planted_invalid_seed_in_15100_pulls_exactly_one_reserve_on_eight_valid(monkeypatch):
+    per, seeds = _p2_rerun(monkeypatch, 8, still=(2,))
+    assert rh._block_entry("P2", seeds)[0] == "15100-15109"
+    assert rh._reserve_block("P2", seeds) is True
+    assert rh.reserves_needed(per, seeds) == 1
+    per, seeds = _p2_rerun(monkeypatch, 9, still=(2,))
+    assert rh.reserves_needed(per, seeds) == 0
+    assert rh.verdict(per, seeds)["part"] == "P2"
+
+
+def test_mutant_retagging_the_dev_block_changes_what_verdict_decides(monkeypatch):
+    monkeypatch.delenv("R2_CONFIRMATORY_GO", raising=False)
+    bad = copy.deepcopy(rh.BLOCKS)
+    bad["dev"]["15000-15007"]["semantics"] = "A12.5"
+    monkeypatch.setattr(rh, "BLOCKS", bad)
+    assert rh._reserve_block("dev", list(rh.DEV_SEEDS)) is True
+
+
+@pytest.mark.parametrize("bad_tag", [None, "", "A12.4", "reserve"])
+def test_an_untagged_or_unknown_entry_fails_closed(monkeypatch, bad_tag):
+    per, seeds = _p2_rerun(monkeypatch, 8)
+    bad = copy.deepcopy(rh.BLOCKS)
+    if bad_tag is None:
+        del bad["P2"]["15100-15109"]["semantics"]
+    else:
+        bad["P2"]["15100-15109"]["semantics"] = bad_tag
+    monkeypatch.setattr(rh, "BLOCKS", bad)
+    for call in (
+        lambda: rh._reserve_block("P2", seeds),
+        lambda: rh.reserves_needed(per, seeds),
+        lambda: rh.verdict(per, seeds),
+    ):
+        with pytest.raises(ValueError, match="unmarked block fails closed"):
+            call()
+
+
+def test_a_block_missing_from_the_registry_fails_closed_naming_it(monkeypatch):
+    per, seeds = _p2_rerun(monkeypatch, 8)
+    bad = copy.deepcopy(rh.BLOCKS)
+    del bad["P2"]["15100-15109"]
+    monkeypatch.setattr(rh, "BLOCKS", bad)
+    with pytest.raises(ValueError, match="15100.*no registry entry"):
+        rh.verdict(per, seeds)
+    with pytest.raises(ValueError, match="no registry entry"):
+        rh.reserves_needed(per, seeds)
+
+
+def test_the_semantics_is_not_a_numeric_range_test(monkeypatch):
+    # a new block with the A12.5 tag in an arbitrary range gets the reserve rule; the same range
+    # registered "recorded" does not: identity of the entry, not seed arithmetic, decides
+    monkeypatch.setenv("R2_CONFIRMATORY_GO", "P2")
+    new = tuple(range(16000, 16008))
+    for tag, want in (("A12.5", True), ("recorded", False)):
+        bad = copy.deepcopy(rh.BLOCKS)
+        bad["P2"]["16000-16009"] = {"seeds": new, "reserves": (16008, 16009), "semantics": tag}
+        monkeypatch.setattr(rh, "BLOCKS", bad)
+        assert rh._reserve_block("P2", list(new)) is want

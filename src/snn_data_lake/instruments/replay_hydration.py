@@ -100,7 +100,60 @@ SPENT_SEEDS = (
     + tuple(range(15050, 15058))
     + tuple(range(15060, 15068))
 )
-#: what `verdict` may READ per part: the execution blocks plus the spent blocks' recorded data
+#: the registry of blocks (A12.5, binding review): each entry carries its verdict SEMANTICS, and `verdict`
+#: decides which rule a block is read under from its entry, never from seed arithmetic. "recorded" is
+#: the pre-A12.5 rule, valid only for reads already recorded (it never licenses execution: that is
+#: PART_SEEDS/SPENT_SEEDS); "A12.5" is the reserve rule. A block missing from here, or an entry with no
+#: tag or an unknown one, FAILS CLOSED (`_block_entry`). A block added after A12.5 is tagged "A12.5".
+SEMANTICS = ("recorded", "A12.5")
+BLOCKS = {
+    "dev": {"15000-15007": {"seeds": DEV_SEEDS, "reserves": (), "semantics": "recorded"}},
+    "P1": {
+        "15010-15017": {"seeds": PART_SEEDS["P1"], "reserves": (), "semantics": "recorded"},
+        "15020-15027": {
+            "seeds": tuple(range(15020, 15028)),
+            "reserves": (),
+            "semantics": "recorded",
+        },
+    },
+    "P2": {
+        "15030-15037": {
+            "seeds": tuple(range(15030, 15038)),
+            "reserves": (),
+            "semantics": "recorded",
+        },
+        "15040-15047": {
+            "seeds": tuple(range(15040, 15048)),
+            "reserves": (),
+            "semantics": "recorded",
+        },
+        "15100-15109": {
+            "seeds": PART_SEEDS["P2"][:8],
+            "reserves": PART_SEEDS["P2"][8:],
+            "semantics": "A12.5",
+        },
+    },
+    "P3": {
+        "15050-15057": {
+            "seeds": tuple(range(15050, 15058)),
+            "reserves": (),
+            "semantics": "recorded",
+        },
+        "15060-15067": {
+            "seeds": tuple(range(15060, 15068)),
+            "reserves": (),
+            "semantics": "recorded",
+        },
+        "15110-15119": {
+            "seeds": PART_SEEDS["P3"][:8],
+            "reserves": PART_SEEDS["P3"][8:],
+            "semantics": "A12.5",
+        },
+    },
+}
+#: what `verdict` may READ per part: the execution blocks plus the spent blocks' recorded data. A
+#: readable seed in no registered block (15038-15039, 15058-15059: never run) still FAILS CLOSED in
+#: `verdict` (`_block_entry`): the semantics come from the registry or the read is refused.
 READABLE_SEEDS = {
     "P1": PART_SEEDS["P1"] + tuple(range(15020, 15028)),
     "P2": tuple(range(15030, 15048)) + PART_SEEDS["P2"],
@@ -349,13 +402,18 @@ def check_seeds(seeds, reading=False):
         return "dev"
     part = os.environ.get("R2_CONFIRMATORY_GO")
     table = READABLE_SEEDS if reading else PART_SEEDS
-    spent = [s for s in seeds if s in SPENT_SEEDS and not reading]
-    note = f"; seeds {spent} are SPENT (read once already, A12.5): never run again" if spent else ""
+    spent = [s for s in seeds if s in SPENT_SEEDS]
+    if spent and not reading:  # A12.5: explicit, in every part, before any licence is consulted
+        raise ValueError(
+            f"seeds {spent} are SPENT (read once already, A12.5): never run again, and no "
+            f"confirmatory licence covers them (R2_CONFIRMATORY_GO={part!r}); reading their "
+            f"recorded data is check_seeds(reading=True)"
+        )
     if part not in PART_SEEDS or any(s not in table[part] for s in seeds):
         stray = [s for s in seeds if s not in DEV_SEEDS]
         raise ValueError(
             f"seeds {stray} are outside the dev block 15000-15007 and not all in the block that "
-            f"R2_CONFIRMATORY_GO={part!r} names (P1, P2 or P3): no confirmatory licence{note}"
+            f"R2_CONFIRMATORY_GO={part!r} names (P1, P2 or P3): no confirmatory licence"
         )
     return part
 
@@ -2890,12 +2948,39 @@ def _precondition_report(part, seeds, per_seed, no_move):
     return out
 
 
+def _block_entry(part, seeds):
+    """The registered block (BLOCKS) that `seeds` belong to: (label, entry). FAILS CLOSED (ValueError
+    naming the seeds) for a block that is not registered, an entry with no or an unknown semantics tag,
+    or seeds spanning two blocks: the semantics are never guessed from the seed numbers."""
+    seeds = list(seeds)
+    hits = [
+        (label, e)
+        for label, e in BLOCKS.get(part, {}).items()
+        if seeds and set(seeds) <= set(e.get("seeds", ())) | set(e.get("reserves", ()))
+    ]
+    if len(hits) != 1:
+        raise ValueError(
+            f"not read: seeds {seeds} are not in exactly one registered block of part {part!r} "
+            f"(found {[h[0] for h in hits]}): a block with no registry entry fails closed"
+        )
+    label, entry = hits[0]
+    if entry.get("semantics") not in SEMANTICS:
+        raise ValueError(
+            f"not read: block {part} {label} has semantics {entry.get('semantics')!r}, not one of "
+            f"{SEMANTICS}: an unmarked block fails closed"
+        )
+    return label, entry
+
+
 def _reserve_block(part, seeds):
-    """A12.5: True when `seeds` are a rerun P2/P3 block read under the reserve rule: BLOCK_SEEDS seeds
-    then up to MAX_RESERVES reserves, in PART_SEEDS order. A partial or out-of-order list raises."""
-    block, seeds = PART_SEEDS.get(part, ()), list(seeds)
-    if part not in ("P2", "P3") or not set(seeds) & set(block):
-        return False  # the dev block, P1, and the spent blocks' recorded data keep their own rules
+    """A12.5: True when `seeds` are a block registered with semantics "A12.5": BLOCK_SEEDS seeds then
+    up to MAX_RESERVES reserves, in registry order. A partial or out-of-order list raises. A block
+    registered "recorded" (the dev block, P1, the spent P2/P3 blocks) keeps the old rule: False."""
+    seeds = list(seeds)
+    label, entry = _block_entry(part, seeds)
+    if entry["semantics"] != "A12.5":
+        return False
+    block = tuple(entry["seeds"]) + tuple(entry["reserves"])
     if seeds != list(block[: len(seeds)]) or not BLOCK_SEEDS <= len(seeds) <= len(block):
         raise ValueError(
             f"not read: a {part} block is its {BLOCK_SEEDS} seeds then reserves in order "
@@ -2981,7 +3066,7 @@ def verdict(per_seed, seeds):
     need = reserves_needed(per_seed, seeds) if reserve else 0
     if 0 < need <= MAX_RESERVES:  # A12.5: a partial block is never read
         raise ValueError(
-            f"not read: needs reserve: {need} more of {list(PART_SEEDS[part][len(seeds) :])[:need]} "
+            f"not read: needs reserve: {need} more of {list(_block_entry(part, seeds)[1]['reserves'][len(seeds) - BLOCK_SEEDS :])[:need]} "
             f"(a bar has fewer than {BLOCK_SEEDS} valid seeds among the {len(seeds)} run)"
         )
     incomplete, invalid, sat, no_move = _preconditions(per_seed, seeds, part, reserve)
