@@ -1,6 +1,6 @@
-# R2 amendment A12 -- FREEZE CANDIDATE v3 for reviewers A and B (2026-12-08; pre-rerun; no fresh-seed data read)
+# R2 amendment A12 -- FROZEN 2026-12-09 (reviewers A and B accepted v3 at 39c8b552e; pre-rerun; no fresh-seed data read)
 
-Not frozen until A and B accept. v3 adds the three-role replay result (below) to v2, which folded the reconciled A+B ruling
+FROZEN 2026-12-09 by the accepted ruling (coordinator relay 04:37Z). v3 adds the three-role replay result (below) to v2, which folded the reconciled A+B ruling
 (relayed 2026-12-09 00:11Z). Amends 2.3 (R2-c3, R2-c7) and the stamp.
 
 ## A12.1 R2-c3 precondition for the structural reds (O_cursor, O_rw)
@@ -43,8 +43,9 @@ twin and POS; both trajectories [[20, 2, 1.0], [40, 2, 1.0]], identical to the r
 (single-class held-out slice, identical train and held-out index sets under the rotation, on 15061 only) this confirms
 saturation as the cause: no other cause appeared. It does not run the stronger perturbation (that stays owed, A's gate).
 
-## Freeze candidate (c7 wording)
-The frozen text stays the reviewers' measurable precondition: a seed whose twin refit scores 1.0 at the minimum model reads INVALID
-for the positive control. Disclosed mechanism, not a second precondition: on 15061 the held-out slice is single-class. If the
-reviewers prefer the cause as the test (single-class held-out slice from `marginal_holdout` on the twin's buffer, computable before the
-arms are compared), say so; both select 15061 and none of the other 7 spent seeds.
+## Frozen c7 wording (reviewers A and B, 2026-12-09)
+The precondition stays the score test: a seed whose twin refit scores 1.0 at the minimum model reads INVALID for the positive control.
+The single-class held-out slice is the DISCLOSED MECHANISM, not a swapped-in test. B's addition: the cause-as-test (single-class
+held-out slice from `marginal_holdout` on the twin's buffer) is recorded as a REPORT-ONLY per-seed flag, so any future INVALID seed
+says which route it took. A's note: the half-rotation can be an identity whenever the held-out slice is single-class, which is why
+the stronger perturbation stays owed.
