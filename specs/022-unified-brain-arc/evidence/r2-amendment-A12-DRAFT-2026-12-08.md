@@ -1,7 +1,7 @@
-# R2 amendment A12 -- DRAFT v2 for reviewers A and B (2026-12-08; pre-rerun; no fresh-seed data read)
+# R2 amendment A12 -- FREEZE CANDIDATE v3 for reviewers A and B (2026-12-08; pre-rerun; no fresh-seed data read)
 
-Not frozen. v2 folds the reconciled A+B ruling (relayed 2026-12-09 00:11Z). A12 does NOT freeze before the three-role
-replay of seed 15061 returns. Amends 2.3 (R2-c3, R2-c7) and the stamp.
+Not frozen until A and B accept. v3 adds the three-role replay result (below) to v2, which folded the reconciled A+B ruling
+(relayed 2026-12-09 00:11Z). Amends 2.3 (R2-c3, R2-c7) and the stamp.
 
 ## A12.1 R2-c3 precondition for the structural reds (O_cursor, O_rw)
 - A seed whose structural-ON twin (`twin_rw`) reports zero pruned and zero regenerated over every night of the window reads
@@ -36,6 +36,15 @@ Fresh seeds (blocks plus 2 reserves each) are claimed in SEEDS.md only after the
 The old blocks stay spent: P2 RED, P3 NOT MET, 15061 INVALID by the pre-registered rule. The live restart cannot cite R2 until a
 valid P2 and P3 exist.
 
-## Owed before freeze
-Three-role replay of seed 15061 (pre_K1g0, twin_K1g, K1g_POS) with the refit score logged on the rotated and unrotated buffer; runs
-when HEAVY-RUN.lock frees (held by the G3 POOL run). Result and freeze candidate go to both reviewers.
+## Replay result (2026-12-09, report-only, tree cd5745e11, win32, real tier, under HEAVY-RUN.lock)
+Three roles of seed 15061 (pre_K1g0, twin_K1g, K1g_POS) rerun through `run_seed(roles=...)`, record in
+`docs/handoff/r2-machine-counted-1208/replay-15061/`. Result: the replay is bit-deterministic against the counted run. W equal and beta equal between
+twin and POS; both trajectories [[20, 2, 1.0], [40, 2, 1.0]], identical to the recorded rows. Together with the offline holdout probe
+(single-class held-out slice, identical train and held-out index sets under the rotation, on 15061 only) this confirms
+saturation as the cause: no other cause appeared. It does not run the stronger perturbation (that stays owed, A's gate).
+
+## Freeze candidate (c7 wording)
+The frozen text stays the reviewers' measurable precondition: a seed whose twin refit scores 1.0 at the minimum model reads INVALID
+for the positive control. Disclosed mechanism, not a second precondition: on 15061 the held-out slice is single-class. If the
+reviewers prefer the cause as the test (single-class held-out slice from `marginal_holdout` on the twin's buffer, computable before the
+arms are compared), say so; both select 15061 and none of the other 7 spent seeds.

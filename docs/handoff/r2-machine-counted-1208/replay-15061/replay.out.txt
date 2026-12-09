@@ -1,0 +1,5 @@
+R2 r2 seed 15061 pre_K1g0: ok
+R2 r2 seed 15061 twin_K1g: ok
+R2 r2 seed 15061 K1g_POS: ok
+W_equal True beta_equal True twin traj [[20, 2, 1.0], [40, 2, 1.0]] pos traj [[20, 2, 1.0], [40, 2, 1.0]]
+exit 0
