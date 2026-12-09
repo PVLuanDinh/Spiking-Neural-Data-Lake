@@ -1088,13 +1088,21 @@ def judged(outdir, seed, arm):
 # cold teach, no nights
 POOL_SEEDS = tuple(range(50206, 50230))  # 24 fresh, size = cap; SEEDS.md claim line names the block
 POOL_JOB_ARMS = ("POOL", "GROWTH", "SHAM")
+# FILTERED guard row r3 (A+B 04:39Z Dec 9): FILTERED counted on fresh seeds,
+# SHAM report-only beside it;
+# FILTERED replayed on the spent POOL seeds as a report-only dev check
+GUARD_SEEDS = tuple(range(50254, 50278))  # 24 fresh; SEEDS.md claim line names the block
+GUARD_JOB_ARMS = ("FILTERED", "SHAM")
 
 
 def judged_pool(outdir, seed, arm):
     """One POOL-row judged job: cold teach, no nights (installs off), endpoint SOLVED-LEARNED
     (tier SOLVED-HELD, provenance LEARNED). A finished job never reruns. Nothing is read here."""
     seed = int(seed)
-    if seed not in POOL_SEEDS or arm not in POOL_JOB_ARMS:
+    ok = (seed in POOL_SEEDS and arm in POOL_JOB_ARMS + ("FILTERED",)) or (
+        seed in GUARD_SEEDS and arm in GUARD_JOB_ARMS
+    )
+    if not ok:
         raise SystemExit(f"not a POOL-row job: {seed} {arm}")
     done = pathlib.Path(outdir, f"{seed}-{arm}.json")
     if done.exists():

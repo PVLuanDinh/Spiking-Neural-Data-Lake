@@ -1,4 +1,4 @@
-﻿# G3 filtered births: random births through a staged pair filter (DESIGN r1, 2026-12-08)
+# G3 filtered births: random births through a staged pair filter (DESIGN r1, 2026-12-08)
 
 Status: r1. B CONFIRMED FOR BUILD 19:11Z with points (1) and (2) folded; A CONFIRMED WITH CHANGES 19:11Z,
 (1)-(6) folded. Both to confirm r1 before the build. Nothing built. Follows the context-witness row, STOPPED AT DEV GATE
@@ -147,3 +147,15 @@ all four. If no birth passes, nothing is grown at that checkpoint (no redraw).
 - Disclosures: seeds share one fixture and dev brain seed 0. Power at a true rate of 0.95: P(>= 20/24) = 0.99;
   at 0.90: 0.92; at 0.85: 0.71; at 0.75: 0.25 (independent-seed binomial, optimistic).
 - Still owed before any live use, unchanged: the breadth-vs-held-silence row and a second fixture.
+
+### r3 folds (A+B CONFIRM FOR CLAIM, 2026-12-09 04:39Z; A checked power 0.994/0.915/0.713/0.247)
+
+1. Door rule from r1, carried forward: a door refusal offers the next passing birth in order, with no new
+   births. If none is left, nothing grows at that checkpoint; it is logged and counted in the grew-nothing share.
+2. An unsolved seed where the filter left nothing to grow is a FAIL seed, not INVALID.
+3. The 20/24 floor is CHOSEN, a guard set against POOL's 23/24. Power is 0.71 at a true rate of 0.85, so a FAIL
+   is stated as "the filter may cost solves", and it is weak evidence against a true rate in the mid-80s.
+   No re-run.
+4. Harm is impossible by construction under FILTERED: a nonzero count is an instrument fault, not a finding.
+5. B's spent-seed check is confirmed: FILTERED replayed on 50206-50229, report-only, run as a dev check BEFORE
+   the fresh claim.
