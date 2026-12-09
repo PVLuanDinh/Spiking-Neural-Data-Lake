@@ -465,3 +465,26 @@ Fresh births, report-only (SOLVED-LEARNED under cold teach, exposed dev seeds):
   ii.twin, ii.xor) including births the door admitted. The door judges a [P]-scoped birth only on P; fixed in
   184f75957, which logs both. The unscoped bound gives no breadth signal here: silent births were refused too.
 - Timing: the staged pair measure is 0.06 to 0.08 s per candidate (column build not included).
+
+## POOL-row counted run, seeds 50206-50229 (read once, 2026-12-08 evening)
+
+Driver 98be0f543, amendment e9dfbef66, outputs `out-pool-50206` (72 of 72, 0 VOID/INVALID, 0 faults).
+Endpoint: tier SOLVED-HELD with provenance LEARNED.
+
+| arm | solved-learned |
+|---|---|
+| POOL | 23 / 24 (50209 not solved) |
+| GROWTH (= TEXT) | 0 / 24 (20 NOT SOLVED, 4 SOLVED-THIN with no provenance) |
+| SHAM (report-only) | 23 / 24 (50226 not solved) |
+
+Rule B, POOL vs TEXT: discordant 23 POOL-only, 0 TEXT-only; exact one-sided McNemar p = 1.19e-7 <= 0.025. **PASS as pre-registered.**
+
+Report-only, disclosed unprompted:
+- SHAM (random-feedback reader drive on today's draw) matches POOL at 23/24. So the run does not
+  separate random births from any non-text drive: what it shows is that TEXT under the cold key
+  almost never holds. The win is POOL over TEXT, not POOL over SHAM. This was foreshadowed by the
+  3-seed cold baseline (SHAM 2/3, TEXT 0/3).
+- Harm endpoint (an admitted POOL birth with clause 2 False): 9 of 24 seeds
+  (50206, 50209, 50211, 50215, 50217, 50220, 50222, 50223, 50224). That is >= 3, so the
+  pre-registered comeback rule brings the pair filter back.
+- Independence caveat from the power sim stands: seeds share fixture and dev brain seed 0.
