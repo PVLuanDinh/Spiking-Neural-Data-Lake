@@ -2416,6 +2416,51 @@ def _c4_moves(off, rw):
     return bool(pairs) and any(a.get("weights") != b.get("weights") for a, b in pairs)
 
 
+#: A12.1: the reds a structural move is the precondition of; a seed with no move reads INVALID for both
+STRUCTURAL_REDS = ("O_cursor", "O_rw")
+#: A12.2: the named reason a seed's positive control reads INVALID (never a fired or a missed red)
+K1G_POS_SATURATED = "K1G_POS_SATURATED"
+#: A12.1 / A12.2: a block with more than this many INVALID seeds reads UNREAD (6 of 8 valid)
+MAX_INVALID = 2
+
+
+def _c3_precondition(pruned, regenerated):
+    """A12.1: the structural-ON twin made at least one move (a prune or a regeneration) in the window."""
+    return sum(pruned) + sum(regenerated) > 0
+
+
+def c3_moves(twin_rw):
+    """A12.1: per night the structural-ON twin's pruned and regenerated slot counts (its rewirer
+    `_last`, recorded as [repr-key, value] pairs), and whether the seed is VALID for O_cursor and O_rw."""
+    pruned, regenerated = [], []
+    for row in (twin_rw or {}).get("rows") or []:
+        last = dict(dict(row.get("rewirer") or ()).get("'_last'") or ())
+        pruned.append(last.get("'pruned'", 0))
+        regenerated.append(last.get("'regenerated'", 0))
+    return {
+        "pruned": pruned,
+        "regenerated": regenerated,
+        "valid": _c3_precondition(pruned, regenerated),
+    }
+
+
+def _saturated(model):
+    """A12.2: the refit scored 1.0 at the minimum model the trajectory shows ([ticks, units, score])."""
+    traj = (model or {}).get("traj") or []
+    return bool(traj) and traj[-1][2] == 1.0 and traj[-1][1] == min(r[1] for r in traj)
+
+
+def _heldout_single_class(twin):
+    """A12.2, REPORT-ONLY (never a verdict input): the twin's held-out slice holds one class."""
+    y = ((twin or {}).get("before") or {}).get("buf_y")
+    if not y:
+        return None
+    from snn_data_lake.growth.neurogenesis_engine import refit_holdout
+    from snn_data_lake.growth.ng_snn import marginal_holdout
+
+    return len({y[i] for i in marginal_holdout(y, refit_holdout(len(y)))[1]}) == 1
+
+
 def percept_equal(a, b):
     """R2-c7's equality (2.10, no tolerance): the hydrated `_buf_x`/`_buf_y`/`_categories` and the
     model after the next refit. An incomplete, differently latched or refit-failed record is never
@@ -2576,6 +2621,8 @@ def c7_seed(arms):
         and "error" not in pos_model
         and any(pos_model.get(k) != twin_model.get(k) for k in ("W", "beta"))
     )
+    saturated = _saturated(twin_model)  # A12.2: a saturated fit has no headroom to perturb
+    control = control and not saturated
     ok = (
         k1g
         and k1g_planted
@@ -2591,6 +2638,8 @@ def c7_seed(arms):
         "reds": reds,
         "planted": planted,
         "positive_control": control,
+        "positive_control_invalid": K1G_POS_SATURATED if saturated else None,
+        "heldout_single_class": _heldout_single_class(twin),
         "chrono": chrono,
         "incomplete": incomplete,
         "arms_complete": not incomplete,
@@ -2654,6 +2703,7 @@ def seed_comparisons(arms, base=None):
             and eq(get("O_rngv"), get("twin_rwv"))
         },
         "c4_structural_moves": _c4_moves(get("twin_off"), get("twin_rw")),
+        "c3_moves": c3_moves(get("twin_rw")),
         "c4_rewirer_reported": any(
             a.get("rewirer") != b.get("rewirer")
             for a, b in zip(
@@ -2679,6 +2729,8 @@ def seed_comparisons(arms, base=None):
             c["reds"][role] &= not foreign
         if role == "O_cursor":
             c["reds"][role] &= probe.get("binding_valid") is True and probe.get("redo_steps", 0) > 0
+            if arm.get("fault") is None:  # A12.1: a fire with no latch names what it moved
+                c["reds"][role] &= bool(c["attribution"][role])
     for kind in _READER_KINDS:  # A11.2: a neutered reader guard cannot latch; another guard did
         role = f"{kind}_off"
         if (get(role) or {}).get("fault") is not None and role not in incomplete:
@@ -2783,6 +2835,31 @@ def codex14_status():
     return {name: "UNVERIFIED", "named_in": named, "ctxread_producer": "absent on main"}
 
 
+def _precondition_report(part, seeds, per_seed, no_move):
+    """A12.1 / A12.2: per block, the vacuity rate (INVALID seeds over seeds drawn) and the move counts
+    of each valid seed (structural), and the positive control's INVALID seeds and held-out flags (P3)."""
+    out = {}
+    if any(_joins(r, part) for r in STRUCTURAL_REDS):
+        out["structural_precondition"] = {
+            "invalid_seeds": no_move,
+            "vacuity_rate": len(no_move) / len(seeds) if seeds else 0.0,
+            "moves": {
+                s: {k: per_seed[s]["c3_moves"][k] for k in ("pruned", "regenerated")}
+                for s in seeds
+                if s not in no_move and "c3_moves" in per_seed[s]
+            },
+        }
+    if part in ("dev", "P3"):
+        c7 = {s: per_seed[s].get("c7") or {} for s in seeds}
+        bad = [s for s in seeds if c7[s].get("positive_control_invalid")]
+        out["positive_control_precondition"] = {
+            "invalid_seeds": bad,
+            "vacuity_rate": len(bad) / len(seeds) if seeds else 0.0,
+            "heldout_single_class": {s: c7[s].get("heldout_single_class") for s in seeds},
+        }
+    return out
+
+
 def verdict(per_seed, seeds):
     """2.3 + 2.11 D4 + #2797 over the seeds: c1 on EVERY valid seed, c2 load-bearing (an I_K2 that
     equals its twin makes that seed INVALID; R2-c3 still counts it and reads NOT MET), R2-c3 = EVERY red fires on EVERY counted
@@ -2812,6 +2889,11 @@ def verdict(per_seed, seeds):
             s for s in seeds if s in incomplete or not per_seed[s].get("c2", {}).get("I_K2_differs")
         ]
     valid = [s for s in seeds if s not in invalid]
+    structural = [r for r in STRUCTURAL_REDS if _joins(r, part)]
+    # A12.1: a seed whose structural-ON twin never moved is neither a fired nor a missed O_cursor/O_rw
+    no_move = [
+        s for s in seeds if structural and not per_seed[s].get("c3_moves", {}).get("valid", True)
+    ]
     counted = list(seeds)  # R2-c3 counts EVERY seed: an INVALID one is never dropped or replaced
     every = lambda f, over=None: (
         bool(valid if over is None else over)
@@ -2826,9 +2908,10 @@ def verdict(per_seed, seeds):
     plant_keys = dict.fromkeys(
         k for s in counted for k in per_seed[s]["planted"] if _joins(k, part)
     )
-    reds = {r: every(lambda c, r=r: c["reds"].get(r) is True, counted) for r in red_keys}
+    scope = lambda r: [s for s in counted if r not in STRUCTURAL_REDS or s not in no_move]  # noqa: E731
+    reds = {r: every(lambda c, r=r: c["reds"].get(r) is True, scope(r)) for r in red_keys}
     fired_somewhere = {
-        r: any(per_seed[s]["reds"].get(r) is True for s in counted) for r in red_keys
+        r: any(per_seed[s]["reds"].get(r) is True for s in scope(r)) for r in red_keys
     }
     planted = {
         k: every(
@@ -2861,6 +2944,8 @@ def verdict(per_seed, seeds):
             if not any(c7_of(s).get("reds", {}).get(r) is True for s in counted)
         ]
     halted = len(invalid) > 2 or bool(never) or not counted
+    # A12.1 / A12.2: more than MAX_INVALID seeds INVALID by a precondition is no reading at all
+    no_reading = len(no_move) > MAX_INVALID or (part == "P3" and len(invalid) > MAX_INVALID)
     bars = {
         "R2-c1": c1,
         "R2-c2": c2,
@@ -2872,13 +2957,15 @@ def verdict(per_seed, seeds):
         "FAILWRITE": failwrite,
     }
     own = PART_BARS.get(part, tuple(bars))
-    ok = all(bars[b] for b in own) and not halted and not invalid
+    ok = all(bars[b] for b in own) and not halted and not invalid and not no_reading
     verdict_of = lambda b: "PASS" if b and not halted else "RED"  # noqa: E731
     lines = {b: verdict_of(v) if b in own else f"not {part}'s verdict" for b, v in bars.items()}
     if invalid and "R2-c3" in own:
         lines["R2-c3"] = "NOT MET"
     if invalid and part == "P3":
         lines["R2-c7"] = "NOT MET"
+    if no_reading:
+        lines.update({b: "UNREAD" for b in own})
     return {
         "seeds": list(seeds),
         "part": part,
@@ -2889,7 +2976,9 @@ def verdict(per_seed, seeds):
         **lines,
         "reds": reds,
         "planted": planted,
-        "verdict": "PASS" if ok else ("NOT MET" if invalid else "RED"),
+        "verdict": "UNREAD" if no_reading else "PASS" if ok else ("NOT MET" if invalid else "RED"),
+        "unread": no_reading,
+        **_precondition_report(part, seeds, per_seed, no_move),
         "codex14": codex14_status(),
         "perception": json.loads(tiers.pop()) if tiers else None,
         "scope": "same-code restarts at K0-K4 and the staged bout; the interaction learner and the "
@@ -3063,6 +3152,11 @@ def _selfcheck():
     per[s1]["reds"]["O_w"] = False
     assert verdict(per, [s1, s2])["R2-c3"] == "RED"
     assert codex14_status()["memory_unit_unreconstructible"] == "UNVERIFIED"
+    still = {"rows": [{"rewirer": [["'_last'", [["'pruned'", 0], ["'regenerated'", 0]]]]}]}
+    moved = {"rows": [{"rewirer": [["'_last'", [["'pruned'", 1], ["'regenerated'", 1]]]]}]}
+    assert not c3_moves(still)["valid"] and c3_moves(moved)["valid"], "A12.1: no move is INVALID"
+    assert _saturated({"traj": [[20, 2, 1.0], [40, 2, 1.0]]})
+    assert not _saturated({"traj": [[20, 2, 1.0], [40, 2, 0.9]]}), "A12.2: only a saturated twin"
     print(
         "replay_hydration selfcheck: OK -- equal/ulp/swap/latched/chronology/INVALID-seed reds fire"
     )
