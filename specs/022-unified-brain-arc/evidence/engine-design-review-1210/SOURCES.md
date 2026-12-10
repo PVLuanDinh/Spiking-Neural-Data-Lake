@@ -31,3 +31,26 @@ Fetched with webgrab and read in full unless noted. Notes are in `research-round
 13. Progressive networks: https://ar5iv.labs.arxiv.org/html/1606.04671
 14. Dynamically expandable networks: https://ar5iv.labs.arxiv.org/html/1708.01547
 15. Neurogenesis deep learning (ABSTRACT ONLY; the full-text mirror returned the abstract page): https://ar5iv.labs.arxiv.org/html/1612.03770
+
+## Round 3 (2026-12-10, after the design draft)
+
+Full text fetched with the webgrab skill's Rust fetcher, called directly (no Python process, no hidden-element
+stripping). Read by passage, not end to end. Notes are in `research-round3-digest.md`, numbered as below.
+
+16. Weight aligning (Zhao et al. 2020): https://ar5iv.labs.arxiv.org/html/1911.07053
+17. Separated softmax, SS-IL (Ahn et al. 2021): https://ar5iv.labs.arxiv.org/html/2003.13947
+18. Bias correction, BiC (Wu et al. 2019): https://ar5iv.labs.arxiv.org/html/1905.13260
+19. iCaRL (Rebuffi et al. 2017): https://ar5iv.labs.arxiv.org/html/1611.07725
+20. Orthogonal weights modification (Zeng et al. 2019): https://ar5iv.labs.arxiv.org/html/1810.01256
+21. Gradient projection memory (Saha et al. 2021): https://ar5iv.labs.arxiv.org/html/2103.09762
+22. Sparse distributed memory is a continual learner (Bricken et al. 2023): https://ar5iv.labs.arxiv.org/html/2303.11934
+23. GradMax (Evci et al. 2022): https://ar5iv.labs.arxiv.org/html/2201.05125
+24. Firefly neural architecture descent (Wu et al. 2020): https://ar5iv.labs.arxiv.org/html/2102.08574
+25. A theoretical study on solving continual learning (Kim et al. 2022): https://ar5iv.labs.arxiv.org/html/2211.02633
+26. Context-dependent gating (Masse et al. 2018): https://ar5iv.labs.arxiv.org/html/1802.01569
+27. Supermasks in superposition (Wortsman et al. 2020): https://ar5iv.labs.arxiv.org/html/2006.14769
+28. Continual learning with echo state networks (Cossu et al. 2021): https://ar5iv.labs.arxiv.org/html/2105.07674
+29. Editing a classifier by rewriting its prediction rules (Santurkar et al. 2021): https://ar5iv.labs.arxiv.org/html/2112.01008
+
+- Litwin-Kumar et al. 2017 (optimal degrees of synaptic connectivity): two fetch attempts failed (a browser
+  check, then a server error); not cited.
