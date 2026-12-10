@@ -315,3 +315,32 @@ pass alone. 23 cases pass.
   - The first launch stopped on the runner's own pass-order assertion, which counted read rows. Fixed
     (it now filters teach passes) and relaunched. Nothing was read.
   - The hook's `posed_keys` passed the Q4 check at dev seed 0's checkpoint, so KEY_MISMATCH = 0 there.
+
+## 14. Owed r2 teeth red built (2026-12-10, G3 runners thread)
+
+Owed by 12.3 (A and B): an r2 composite fixture where an arrival moves Q's code, and where removing the
+compose fill fails r2 on its own.
+- Red `test_r2b_composite_an_arrival_moves_the_warm_code_and_the_cold_key_still_equals_held`, intents
+  commit 287f0f4db; the fixture was then fixed before its mutant checks (disclosed below).
+- Fixture: r2's three cold actors; parts' cold held answers planted GREET GREET, so Q's AND unit does
+  not fire on what is delivered. Two pending GOAL arrivals on Q's port: one at clock + 2 (due in the warm
+  pass; it moves the warm code), one at clock + SPAN + 2 (due in the cold pass; only the clears stop it).
+  SPAN = 257, one composite teach event's clock span here, asserted in the red.
+- Dev probe finding (scratch, nothing counted), why the intents-commit fixture had no teeth for the
+  clears: an arrival due inside the warm pass's span is stale by the time the cold pass runs (the cold
+  pass runs at the post-warm clock), so removing the clears changed nothing. The second arrival fixes
+  that.
+- Asserts: warm code != held code (teeth); cold code == held code with parts GREET GREET.
+- Mutants (manual source edits, reverted; r2 and r2b run under each):
+
+  | mutant | r2 | r2b |
+  |---|---|---|
+  | all three clears removed from `_cold_pass_only` | pass | FAIL |
+  | only `pending.clear()` removed | pass | FAIL |
+  | only `pre.clear()` and `post.clear()` removed | pass | pass |
+  | the door's on-demand fill takes "GOAL" instead of the part's `read_held` | pass | FAIL |
+
+- So r2b has teeth for the pending clear and for the compose fill. The pre/post trace clears are not
+  exercised by r2b (r5 and r6 cover the cold context: the out deposit's afferents and no pending
+  arrival). r2 is kept as it is.
+- tests/test_posed_cold_teach.py: 26 pass.

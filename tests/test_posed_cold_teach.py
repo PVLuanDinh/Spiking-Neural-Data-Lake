@@ -191,24 +191,34 @@ def test_r2_composite_cold_pass_teach_key_equals_the_held_read_with_cold_part_an
         )
 
 
+SPAN = 257.0  # one composite teach event's clock span on this fixture (asserted in r2b)
+
+
 def test_r2b_composite_an_arrival_moves_the_warm_code_and_the_cold_key_still_equals_held():
     """Owed (design posed-cold-teach sec 12.3, A+B): r2 with teeth of its own. Parts' cold held
-    answers planted GREET GREET (Q's AND unit does not fire on what is delivered); one pending GOAL
-    arrival planted on Q's port. The arrival MOVES the warm pass's code (teeth: warm != held), and
-    the cold pass's code equals the held read with the parts' answers (the compose fill). Mutants
-    (manual, recorded in the design): the cold pass's three clears removed, and the door's delivered
-    fill not taken from the parts' held reads, each fail this red on its own."""
+    answers planted GREET GREET (Q's AND unit does not fire on what is delivered); pending GOAL
+    arrivals planted on Q's port, one due in the warm pass and one due in the cold pass. The first
+    MOVES the warm pass's code (teeth: warm != held); the cold pass's code equals the held read with
+    the parts' answers (the compose fill). Mutants (manual, recorded in the design sec 14): the cold
+    pass's pending clear removed, and the door's delivered fill not taken from the parts' held
+    reads, each fail this red on its own; r2 passes under both."""
     with _private_brain() as (brain, _):
         q = _three_cold(brain)
         for pid in PARTS:  # planted: both parts' cold held answers are GREET
             brain._g9_actors[pid].read_held = lambda turns, **kw: "GREET"
-        _plant_pending(q)
+        # two planted GOAL arrivals: one due inside the warm pass (it moves the warm code), one due
+        # just after the warm pass's span, i.e. inside the cold pass, which only the clears stop
+        # (dev probe 2026-12-10: an arrival due in the warm span is stale by the cold pass)
+        k = next(i for i, r in enumerate(q.port.rows) if r["source"].endswith(":GOAL"))
+        c0 = q.clock
+        q.port.pending.extend([(k, c0 + 2.0), (k, c0 + SPAN + 2.0)])
         rows = _capture(q)
         try:
             _teach_q(brain)
         finally:
             _uncapture(brain._g9_actors[Q])
         q = brain._g9_actors[Q]
+        assert q.clock - c0 == SPAN, "the event span this fixture's timing rests on"
         assert [r["pass"] for r in rows] == ["warm", "cold"]
         held = _held_code(q, _episode(), parts=["GREET", "GREET"])
         assert rows[0]["code"] != held, "teeth: the planted arrival must move the warm code"
