@@ -47,3 +47,19 @@ until the readout-encoding row decides. Its decision will most likely change the
 The binding is taken in the same dated amendment that lifts AMD-5 and names the readout row's decision, on the bytes
 that carry the new reader. It is one re-run of this record. Until then, this record shows that main's landing did not move
 the D1 pool.
+
+## Reviewer C's conditions (2026-12-10)
+
+C confirmed keeping `SOURCE_BINDING` None, with the binding going in the amendment that lifts AMD-5, on two conditions:
+
+1. **Owed at binding time:** re-run `pool_pin()` on the binding bytes on all 32 registered seeds and attach the table to
+   that amendment. This record's table is NOT reused.
+2. **D1 dev or SD numbers taken on pre-6380fd80 bytes.** Read from the campaign's ledger and the frozen plan:
+   - No D1 dev run on the AMD-4 block 11510-11525 was ever taken. `EXPOSED = ()`; DEV_PAUSE has refused them since AMD-5.
+   - No SD or pilot number exists for sizing. The Part E pilot block 11600-11607 (SD of d, k, Delta*, the P-E0 margin) is
+     "NEEDS A RUN" in the frozen plan and has not run.
+   - Numbers that do exist on older bytes are the SPENT blocks in `g5_part_d_campaign.SPENT`: 11400-11407 (D1 dev,
+     exposed, notes (b)/(d)), 11456-11463 (PD-P1 attempt 1), 11472-11479 (PD-P1 attempt 2, post-data) and 11500-11507
+     (the clean PD-P1 read). All were taken before this branch, on pre-6380fd80 bytes and on the binary-feature reader
+     AMD-5 names. None sizes D1, and none is re-run (spent seeds are never run again). Under AMD-5 any of their
+     reader-dependent numbers are read as that instrument's, not the reservoir's capacity.
