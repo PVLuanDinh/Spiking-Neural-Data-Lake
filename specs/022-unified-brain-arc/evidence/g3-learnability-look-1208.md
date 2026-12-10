@@ -502,3 +502,14 @@ Report-only, disclosed unprompted:
 - Both: no TEXT diagnosis; TEXT (per-text witness target) retires as the default draw (P2); the comeback rule
   fired, so the adopted form carries the pair filter (a chosen safety trigger).
 - Platform key, identical on all 72 jobs: `AMD64|py3.14|numpy2.5.1|scipy-openblas|blas1`.
+
+## FILTERED spent-seed dev check (r3 fold 5, report-only, never counted; 2026-12-09)
+
+FILTERED replayed on the spent POOL seeds 50206-50229, driver 4ff56ffac, outputs `out-filtered-spent`.
+- SOLVED-HELD-LEARNED on 24 of 24. 0 faults. Platform key identical: `AMD64|py3.14|numpy2.5.1|scipy-openblas|blas1`.
+- Birth offers 25; grew nothing on 1 (50211 at epoch 25: no birth passed both clauses; it grew at epoch 50).
+- Harm 0, as construction requires.
+- Disclosed: the first attempt was stopped at 11:22 CST to yield the heavy lock. Six seeds (50206-50211)
+  had started, and their resume refused on a bind-digest mismatch (VOID-RESUME files kept beside the rows).
+  Each then reran from scratch and finished with no resume. These are spent seeds, so nothing is counted.
+- The counted guard row on 50254-50277 is claimed (SEEDS.md) and queued behind the heavy lock.
