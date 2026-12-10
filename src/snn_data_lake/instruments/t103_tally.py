@@ -1,5 +1,7 @@
 """T103 aggregate reading over the counted blocks (reviewers A+B, 2026-12-07 12:49Z). Promoted
-2026-12-10 under P4c from specs/022 evidence r2-counted-1208/t103_aggregate.py.
+2026-12-10 under P4c from specs/022 evidence r2-counted-1208/t103_aggregate.py, and
+named t103_tally because "aggregate" contains "gate": the policy_manifest gate-name census reads
+any module named *gate* as an unclaimed policy gate (battery 20261210-060959 halted on it).
 
 Each R2 criterion is read ONLY from the block(s) OWED-RECONCILE-1206.md section 7 assigns it
 (the pinned instrument's PART_BARS): c1, c2, c4, FAILWRITE from P1; c6 from P2; c7 from P3; c3
@@ -9,8 +11,8 @@ planted tally that is false in a block where its arms do not run (the block's NO
 APPLICABLE.json sidecar) is shown as "not run in this block", never as "false"; a false anywhere
 else is refused.
 
-  python -m snn_data_lake.instruments.t103_aggregate --platform win32 counted-P1 counted-P2 counted-P3
-  python -m snn_data_lake.instruments.t103_aggregate   (bare: the brain-free self-check)
+  python -m snn_data_lake.instruments.t103_tally --platform win32 counted-P1 counted-P2 counted-P3
+  python -m snn_data_lake.instruments.t103_tally   (bare: the brain-free self-check)
 (--platform is required and must equal every block's stamp platform, A12.3; a mismatch is refused)
 """
 
@@ -119,7 +121,7 @@ def _selfcheck():
             assert why in str(exc), exc
         else:
             raise AssertionError(f"not refused: {why}")
-    print("t103_aggregate self-check OK: MET reading, not-run tally, three refusals")
+    print("t103_tally self-check OK: MET reading, not-run tally, three refusals")
 
 
 if __name__ == "__main__":

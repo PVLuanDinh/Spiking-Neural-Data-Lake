@@ -265,7 +265,7 @@ def test_legacy_layer_holds_exactly_the_moved_modules_and_the_provider_returns_i
     # Then the GAP4 lane merge (490de9a3) adds instruments.gap4_cap_printer, a REGIONS-only moved
     # name: measured by import 344, set difference exactly gap4_cap_printer: 343 + 1 = 344.
     # 2026-12-10 (P4c): the R2 driver and aggregate are promoted from specs/022 evidence as
-    # REGIONS-only instruments (r2_campaign, t103_aggregate): 344 + 2 = 346, measured by import.
+    # REGIONS-only instruments (r2_campaign, t103_tally): 344 + 2 = 346, measured by import.
     assert len(S._MOVED) == 346 and "claustrum" not in S._MOVED
     assert {"grower", "organoid_ingest", "p5b_gate", "rpe_charge", "readout_staleness"} <= set(
         S._MOVED

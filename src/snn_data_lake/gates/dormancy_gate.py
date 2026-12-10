@@ -1090,12 +1090,12 @@ EXEMPT = {
         "licensed by replay_hydration.check_seeds; it measures the brain's R2 mechanism and is never "
         "on the live tick by design -- the replay_hydration disposition",
     ),
-    "t103_aggregate": (
+    "t103_tally": (
         "permanent",
         "specs/022 R2 (T103): the aggregate reading over the counted P1-P3 blocks' verdict.json files "
         "(each criterion read only from the part that owns it, platform and perception must agree). "
         "PROMOTED 2026-12-10 from specs/022 evidence r2-counted-1208 under P4c. Run by hand once the "
-        "three blocks are read (python -m snn_data_lake.instruments.t103_aggregate --platform P DIRS); "
+        "three blocks are read (python -m snn_data_lake.instruments.t103_tally --platform P DIRS); "
         "it reads recorded verdicts, constructs no brain and is never on the live tick by design -- "
         "the replay_hydration disposition",
     ),

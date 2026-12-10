@@ -379,7 +379,7 @@ REGIONS = {
         # specs/022 R2 (T103): the crash-safe campaign driver over replay_hydration (rows, resume check, platform stamp, A12.5 reserves, A12.7 sequential block); PROMOTED 2026-12-10 from specs/022 evidence under P4c; bare == brain-free self-check
         "r2_campaign",
         # specs/022 R2 (T103): the aggregate reading over the counted P1-P3 verdicts; PROMOTED 2026-12-10 from specs/022 evidence under P4c; bare == brain-free self-check
-        "t103_aggregate",
+        "t103_tally",
         # specs/022 W3: the world-red instrument -- two-chain liveness at 4dp, category entropy, the derived refit gap (P8 #9)
         "world_red_probe",
     ],

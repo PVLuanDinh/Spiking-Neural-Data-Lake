@@ -275,7 +275,7 @@ def _block(part, platform):
 
 
 def test_the_aggregate_refuses_a_platform_that_does_not_match_the_records_stamp():
-    aggregate = _load("t103_aggregate").aggregate
+    aggregate = _load("t103_tally").aggregate
     blocks = {p: _block(p, "win32") for p in ("P1", "P2", "P3")}
     assert "win32" in aggregate(blocks, "win32")["verdict"]
     with pytest.raises(ValueError, match="does not match"):

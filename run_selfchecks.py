@@ -523,7 +523,7 @@ CORE = [
     "engine.staged_sleep_bout",  # G6 T114 (e): one-RNG redo, C16, C17, C19, pauses, carriers
     "instruments.replay_hydration",  # R2 T103: verdict rules + every-seed reds + INVALID-seed refusal on planted records, no brain
     "instruments.r2_campaign",  # R2 T103 driver: row identity, append/load, missing-row + spent-seed refusals; no brain, no run
-    "instruments.t103_aggregate",  # R2 T103 aggregate: MET reading, not-run tally, platform/owner/unnamed-false refusals
+    "instruments.t103_tally",  # R2 T103 aggregate: MET reading, not-run tally, platform/owner/unnamed-false refusals
     "instruments.sleep_mask_apply",  # G6 T114 P4: sleep_mask_prepared producer + commit + the applied_mask check's four O_mask reds
     # G6 (owner answer #1038): the STATIC all-eligible-circuit census. Bare invocation is its own source-only self-check -- AST over the three driver classes, eight in-src P8 criteria, no Brain, no home, no lake
     "instruments.eligible_circuit_census",
