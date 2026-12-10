@@ -89,7 +89,7 @@ row's finding. Twin B balanced 0.995, teeth hold.
 ## Reviewer C's signature and ruled wording (2026-12-10 08:39Z, as relayed by the coordinator; D to come)
 
 C SIGNED the read at 1c166d2e with the report-arm sentence fixed (above) and this ruled wording, which replaces the
-author's item 4:
+author's item 4 (SUPERSEDED by the merged wording below):
 
 "FkK64 lost no taught item, and no held-out A item, in the cells where no new label is taught after A (ladder; doses
 0.65 to 0.90; volumes 200 to 400; 20 of 20 dev seeds, maximum drop 0.0). When a third task brings new labels it loses A
@@ -100,7 +100,7 @@ C's condition is answered above: held-out A is disjoint from A's taught items. N
 
 ## Reviewer D's confirmation and the merged wording (2026-12-10 08:40Z, as relayed by the coordinator)
 
-D CONFIRMS the read. Merged wording (C's numbers plus D's "below chance"), sent back to both:
+D CONFIRMS the read. **FINAL wording, signed by C and D at d14af8c3** (C's numbers plus D's "below chance"):
 
 "FkK64 lost no taught item, and no held-out A item, in the cells where no new label is taught after A on the same lines
 (ladder; doses 0.65 to 0.90; volumes 200 to 400; 20 of 20 dev seeds, maximum drop 0.0). When a third task brings new
