@@ -225,6 +225,28 @@ def test_r2b_composite_an_arrival_moves_the_warm_code_and_the_cold_key_still_equ
         assert rows[1]["code"] == held
 
 
+def test_r2c_composite_only_the_fill_makes_the_unit_fire_and_the_cold_key_follows_it():
+    """B 12-10 (sec 14): the literal 12.3 mutant. Parts' cold held answers planted GOAL GOAL, no
+    pending arrival, so only the door's fill (the parts' held reads delivered to Q) makes Q's unit
+    fire. The cold pass's code equals the held read with the parts' answers, and that code differs
+    from the held read with no parts delivered (the fill is what moves it). Mutant (manual, sec 14):
+    the fill removed (no part answer delivered) fails this red."""
+    with _private_brain() as (brain, _):
+        q = _three_cold(brain)
+        _goal_parts(brain)
+        assert not q.port.pending
+        rows = _capture(q)
+        try:
+            _teach_q(brain)
+        finally:
+            _uncapture(brain._g9_actors[Q])
+        q = brain._g9_actors[Q]
+        assert [r["pass"] for r in rows] == ["warm", "cold"]
+        held = _held_code(q, _episode(), parts=["GOAL", "GOAL"])
+        assert rows[1]["code"] == held
+        assert _held_code(q, _episode()) != held, "teeth: without the fill the code must differ"
+
+
 # ---- R3: teeth, the same plain fixture without the marker ----
 def test_r3_teeth_without_the_marker_a_teach_key_differs_from_its_held_key():
     with _private_brain() as (brain, _):
