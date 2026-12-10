@@ -87,3 +87,80 @@ the label in full (GUARD_LABEL in tests/unit_source_recut.py).
 
 Design r0 -> A+B -> reds' intents in their own commit -> helper + reds -> sha to A+B. Cloud only; no
 measuring run; no seeds.
+
+## 6. r1: A + B confirmations folded (2026-12-10 08:32Z, relayed), and the dev probe
+
+A and B both confirmed r0 (48f347fe8) with changes: Q1 2a yes; Q2 the alpha port home is acceptable
+with the claim scoped; Q3 wordings below. Everything below is folded.
+
+### 6.1 The plant (2a) as built
+
+- Fail closed (A 1): while the helper is active, `respond` called with no problem id in the context
+  RAISES (`PLANT_NO_CONTEXT`). A counter `posed_plant.unscoped` counts such calls before the raise
+  (B MEDIUM: context variables do not cross threads or processes); red: 0 across the C1 guard run, and
+  the certificate and `consolidate_posed` paths run under the helper with no raise.
+- P2 claims an in-process restore only. A child process sees the plant only if it installs the helper
+  itself; nothing here crosses a process.
+- Nesting (B LOW): an exception inside a nested part read restores the composite's id. Red on the
+  helper's `scoped` wrapper with stand-in actors (P6).
+- What the plant reaches (B MEDIUM). The plant applies to ANSWERS (and the indicator drives written to
+  `_g9_capture`); weight and key reads see xor's real learner. Per guard check:
+
+  | check | reads | plant applies |
+  |---|---|---|
+  | null check (`CONSOLIDATE_GUARD_UNSOUND`) | held_out records (answers + capture drives) and composite probes | yes (answer-read) |
+  | GUARD_OTHERS | held_out records of every other actor | yes (answer-read) |
+  | GUARD_PROBE | `_g9_composite_probe`: parts' answers through `read_held` | yes (answer-read) |
+  | the install certificate (`consolidate_certificate` on P) | P's reader weights, pool features | no (weight-read; P is never planted) |
+  | the re-cut ablation read | P's pre-install w0 and unit feed columns | no (weight-read) |
+  | `posed_keys` / held-key check | the reader's key capture | no (key-read) |
+
+- Label on runs that use the helper: "fixture plants by problem id: ii.xor's own held reads cannot move
+  (planted); the plant applies to answers; weight and key reads see xor's real learner; ii.twin's
+  answers are learned".
+
+### 6.2 Dev probe (2026-12-10, scratch /tmp/plantprobe, private brain, seed 0, nothing counted)
+
+- Fixture: xor bound and planted; twin a capped (8 teaches) label_margin_v1 reader, unsolved, held
+  answers GOAL GOAL GOAL GOAL; Q = c1d with the (c) learned-vote factory, S-high, plain, taught 40
+  epochs over the 4 combos with BOTH parts' answers planted per combo (as in the alpha homes); after
+  teaching only xor stays planted (GOAL).
+- Q reads the 4 combos right (GOAL GREET GREET GREET).
+- With the guard: `consolidate_posed(twin)` refuses `CONSOLIDATE_GUARD_OTHERS: ... moved: ['c1d']`.
+  The guard message now names the actors that moved (src change, one line, brain.py; A+B asked that
+  the refusal name Q).
+- GUARD_OTHERS off (mutant): `CONSOLIDATE_GUARD_PROBE` refuses instead. So the "install goes through"
+  mutant needs BOTH guards off; the red takes both off and reports that the probe guard alone also
+  catches it.
+- Q's unit silenced (out AND its feed into the reader zeroed, the ablation's A1), guards on: the twin
+  install goes through (twin GOAL GREET GREET GOAL) and Q's held_out does not move.
+
+### 6.3 Scope found by the probe (asked of A + B, item S1)
+
+- c1d's held items are its own 32 teach episodes, read through `held_output_record`; on those Q is
+  NOT right (its held answers do not match c1d's labels). The alpha (c) notion of solved is the 4
+  combos through compose/read with the parts' answers presented. So "Q truly solved via real held read
+  on all items" cannot be asserted on c1d's held items. r1 asserts instead: Q right x4 on the 4 combos
+  (real reads through its unit, parts planted per combo), and Q's held_out (32 items) is the object
+  the guard compares. Claim wording: "computing composite = alpha port home (alpha Q, c1d id), Q taught
+  over the parts' planted answers, right on the 4 combos, not solved on c1d's held items".
+- Q's teaching used twin's PLANTED answers (as the alpha homes do), not twin's unsolved answers as B's
+  label says: a capped twin answers GOAL on every item, so Q would never see twin = GREET. The install
+  then moves twin's REAL answers. B's label is changed to "Q taught over planted part answers; twin
+  real (unsolved, capped) at the install".
+
+### 6.4 Reds C0-C2 (private brain; the alpha port fixture above)
+
+- C0 control: Q absent, the same twin install goes through (row returned, SOLVED-INSTALLED).
+- C1: guard on -> `CONSOLIDATE_GUARD_OTHERS` naming exactly ['c1d']; twin's weights, the source
+  journal and c1d's held_out unchanged; `posed_plant.unscoped == 0` over the run; before the install
+  Q reads right x4 on the combos and twin's held answers are GOAL x4. Mutant (both guards off): the
+  install goes through, twin's held answers change (GOAL GREET GREET GOAL) and c1d's held_out moves
+  with at least one held ANSWER changed (B), not drives only; if only drives move, the red fails and
+  the row reports it.
+- C2: Q's unit silenced (A1), guards on: the install goes through and c1d's held_out is unchanged. With
+  A2 (out only) and A3 (feed only) silenced, each reported beside (moved or not), no assertion.
+- Wording by C2 (A Q3 / B Q3): C2 unchanged -> "the guard is shown on a composite whose grown unit
+  carries the move: the install moves a dependent composite's answer through its grown unit"; else B's
+  sentence and the "computes" debt stays open. c1d's own taught-unit composite stays owed before any
+  Part D composite claim.
