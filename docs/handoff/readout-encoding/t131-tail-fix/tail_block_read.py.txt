@@ -1,6 +1,7 @@
 """T131 tail fix: read of a dev block by dated lines d0-2, d0-3 and d0-4.
 Usage: python tail_block_read.py ROWDIR [FIRST_SEED] [CANDS]   (default block 49968-49987; d0-4 block: 50050;
-d0-5 block: 50070 with CANDS=E0,FkK64,FkK16,FkK256,Fk1st,FkS; only FkK64 is judged there, the other Fk arms report)
+d0-5 block: 50070 with CANDS=E0,FkK64,FkK16,FkK256,Fk1st,FkS; only FkK64 is judged there, the other Fk arms report;
+g1 block: 50090 with CANDS=GEa,GEb,GF2a,GF2b,GEs,GF2s,GEa64,GEb64,GF2a64,GF2b64,E0,F2; GEs/GF2s and the 64 forms report)
 Rows with twin_form "same_texts_reversed" (d0-4) take the new teeth rule: teeth only where mean twin B balanced >= 0.90,
 else the ladder cell is NOT READ."""
 import glob, json, math, os, statistics as st, sys
@@ -112,9 +113,23 @@ for c in CANDS:
             if p[0].get("triggers") is not None:
                 o[d]["triggers_mean"] = st.fmean(len(x["triggers"]) for x in p)
                 o[d]["store_size_max"] = max((t[1] for x in p for t in x["triggers"]), default=0)
+    # growth rows (g1): stable-code red over every row of the candidate, grown lines and skipped selected slots
+    gr = [x for k, x in rows.items() if k[0] == c and "growth" in x.get("plain", {})]
+    if gr:
+        o["growth"] = {"rows": len(gr), "codes_stable_all": all(x["plain"]["growth"]["codes_stable_at_end"] for x in gr),
+                       "grown_lines_mean": st.fmean(x["plain"]["growth"]["grown_lines"] for x in gr),
+                       "skipped_slots": sum(e.get("skipped", False) for x in gr for e in x["plain"]["growth"]["line_log"])}
     o["missing_rows"] = sorted(f"{d}:{s}" for (cc, d, s) in [(c, d, s) for d in {k[1] for k in rows if k[0] == c} for s in SEEDS] if (cc, d, s) not in rows)
     judged = [o.get(k, {}).get("pass") for k in ("ladder", "dose65", "dose75")] + [o.get("three_bar") == "PASS"]
     o["every_judged_bar"] = bool(all(judged)) if all(j is not None for j in judged) else False
     out[c] = o
+# g1: a pairing passes only if it passes every judged bar on BOTH stand-ins (a) and (b), and the stable-code red holds
+for name, (ca, cb) in {"E.S1+growth": ("GEa", "GEb"), "F2+growth": ("GF2a", "GF2b")}.items():
+    if ca in out and cb in out:
+        red = all(out[x].get("growth", {}).get("codes_stable_all", False) for x in (ca, cb))
+        out[f"pairing {name}"] = ("RED FAILS (codes not stable)" if not red else
+                                  "PASS" if out[ca]["every_judged_bar"] and out[cb]["every_judged_bar"] else "FAIL")
+out["wording (D)"] = ("The judged stand-ins add lines without selection. A fail on (a) or (b) does not show that real, "
+                      "selected joins fail. That needs the live re-read.")
 json.dump(out, open(os.path.join(os.path.dirname(os.path.abspath(rowdir)), f"block_read_{FIRST}.json"), "w"), indent=1, sort_keys=True)
 print(json.dumps(out, indent=1, sort_keys=True))
