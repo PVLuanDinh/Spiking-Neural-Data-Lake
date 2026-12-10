@@ -2102,6 +2102,27 @@ and `Brain._sleep_caps` holds `structural` only. The sleep tick keeps `Structura
   - **Excluded:** KCL figshare.
   - **Order:** independent of G9's order; Arc 1 = Stages 0-1. It claims E4's stream half only.
 
+- **G10 / T141: recursive self-improvement, the arc after the engine.** *(Added 2026-12-10. Owner, 2026-12-10, verbatim, approving the engine design review's proposed plan changes (`evidence/engine-design-review-1210/engine-design-review-2026-12-10.md`, section 9): "Add row G10 (decision 4).")* The owner made this the engine plan's most important goal on 2026-12-05 and added
+  composition to it on 2026-12-06 (the owner's words are quoted in the records below). Its design belongs to the G10
+  thread and was decided there in reviewed rounds. This row adopts that record as it stands and writes no second
+  design. The records, all under `evidence/` on branch `claude/project-thread-zyf1rq` (draft PR 28) and none on
+  `main`, so nothing in this row is claimable yet (POLICIES P4c's amendment):
+  - `rsi-top-goal-amendment-DRAFT-2026-12-05.md` (r4.3): decisions D1 to D8. Three rungs, each with its own word and
+    a higher word never used for a lower rung (compounding, self-improving, recursive); self-directed multi-step
+    problem solving, never reported as reasoning like a language model; no forgetting tolerated in any generation;
+    a short bounded list of writable values; code self-edit off in every arm; a MET G9 closes the engine and G10 is
+    the arc after it.
+  - `g10-prereg-DRAFT.md` (r22, not frozen): the campaign.
+  - `g10-INDEX-after-r22-2026-12-10.md`: the signed rulings since, which those two files do not carry (the
+    shared-weights testbed, the capacity family contract, rung C composition, which is blocked on routing, and the
+    selection row, whose next step waits on G3's unit source).
+
+  Task id: those drafts say T128, which `main` gave to CI-IN on 2026-12-01. The five `brainstem/` files are never a
+  target of any rung (POLICIES P0, P8). Proposed by the 2026-12-10 design review and not yet read by G10's
+  reviewers: the compounding rung should also read G3's shuffled-label twin and SC-012b's equal-count silencing,
+  and should wait for G9's presized read, since kept knowledge says nothing about growth if a presized brain keeps
+  as much. Its reds enter Part F when its pre-registration freezes, before any seed. Not yet pre-registered.
+
 **Order and limits.**
 - **Order:** G0; G1 alongside it (the session's call on "R0 first", since G1 needs no chat repair);
   then G2; then G3; then G4 and G5; then G6, after R2/R3. G3 waits for G2's capacity cell.
