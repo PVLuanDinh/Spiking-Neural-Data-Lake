@@ -26,6 +26,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import re
 import subprocess
 import sys
@@ -396,6 +397,23 @@ def certification_fresh(record: dict, heads: list[str]) -> tuple[bool, str]:
     )
 
 
+def close_refusal(record: dict) -> str | None:
+    """Reviewers A and B, condition 1 (2026-12-10): a CLOSING execution record must rest on a FULL
+    battery. `--certify` stamps `battery_mode` from the battery's BATTERY_MODE; a selected battery
+    measures no coverage and runs only part of the suite, so a record it wrote never closes an arc.
+    None when the record may close; else the refusal. A record with no stamp (written before
+    the stamp existed) is refused too: re-certify inside a full battery."""
+    if not record.get("certified"):
+        return "certification record is not certified"
+    mode = record.get("battery_mode")
+    if mode != "full":
+        return (
+            f"closing record refused: battery_mode={mode!r} -- a certification close rests on a FULL "
+            "battery only (coverage: NOT MEASURED in a selected battery)"
+        )
+    return None
+
+
 def cross_check(policies: list[Policy]) -> list[Policy]:
     """Fill in_ci / in_selfchecks on every derived command. The selfcheck runner
     is itself a CI step in every matrix job, so a registered module counts as
@@ -651,6 +669,8 @@ def certify(policies: list[Policy], full: bool) -> int:
         "tree": _tree_state(),
         "certified": certified,
         "full": full,
+        # condition 1: the battery that wrote this record (unset = the full battery's default)
+        "battery_mode": os.environ.get("BATTERY_MODE", "full"),
         "results": [
             {"policy": r.policy_id, "verdict": r.verdict, "detail": r.detail} for r in results
         ],
@@ -791,6 +811,15 @@ def self_check() -> int:
     dirty = certification_fresh(
         {"certified": True, "tree": {"commit": "b" * 40, "dirty": True}}, heads
     )[0]
+    # condition 1 reds: a selected (or unstamped) record never closes; a full one does
+    if (
+        close_refusal({"certified": True, "battery_mode": "selected"}) is None
+        or close_refusal({"certified": True}) is None
+        or close_refusal({"certified": True, "battery_mode": "full"}) is not None
+    ):
+        failures.append(
+            "close refusal reds unreachable (selected/unstamped close, or full refused)"
+        )
     if stale or uncert or dirty or not parent:
         failures.append(
             "certification freshness reds unreachable "
@@ -839,7 +868,7 @@ def self_check() -> int:
         return 1
     print(
         "policy_manifest self-check OK -- FAIL, CANNOT_RUN, NO_GATE, empty-walk, "
-        "reconciliation, certify and post-G8 census reds all reachable"
+        "reconciliation, certify, close and post-G8 census reds all reachable"
     )
     return 0
 
@@ -856,7 +885,21 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--full", action="store_true")
     ap.add_argument("--assert", dest="assert_", action="store_true")
     ap.add_argument("--self-check", dest="self_check", action="store_true")
+    ap.add_argument("--close", action="store_true")
     args = ap.parse_args(argv)
+
+    if args.close:  # the certification close: the record --certify just wrote must be a FULL one
+        try:
+            record = json.loads(CERTIFICATION_JSON.read_text(encoding="utf-8"))
+        except (OSError, ValueError) as e:
+            print(f"CLOSE REFUSED: no readable certification record ({e})")
+            return 1
+        why = close_refusal(record)
+        if why:
+            print(f"CLOSE REFUSED: {why}")
+            return 1
+        print("policy_manifest close OK -- the record rests on a full battery")
+        return 0
 
     if args.manifest:
         try:
