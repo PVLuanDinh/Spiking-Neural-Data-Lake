@@ -9,6 +9,11 @@ import contextlib
 import contextvars
 
 _PID = contextvars.ContextVar("posed_plant_pid", default=None)
+LABEL = (  # design sec 8 (A + B 2026-12-10): the label every guard result on this helper carries
+    "fixture plants by problem id: ii.xor's own held reads cannot move (planted); the plant "
+    "applies "
+    "to answers; weight and key reads see xor's real learner; ii.twin's answers are learned"
+)
 unscoped = 0  # respond calls with no actor in the context while `planted` is active (r1 sec 6.1)
 
 

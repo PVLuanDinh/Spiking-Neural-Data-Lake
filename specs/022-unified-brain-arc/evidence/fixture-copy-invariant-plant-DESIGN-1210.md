@@ -188,3 +188,19 @@ with the claim scoped; Q3 wordings below. Everything below is folded.
   (through its vote or its feed into the reader, either alone); with the unit silenced the same install
   goes through and c1d does not move." Scope (sec 6.3): alpha Q, taught over planted part answers,
   right on the 4 combos, not solved on c1d's held items; c1d's taught-unit Part D composite stays owed.
+
+## 8. A + B confirmed the build d387d69da (2026-12-10 08:57Z, relayed); wording folded
+
+- S1 (a) and (b) accepted. The night-2 mutant, the GUARD_OTHERS message change, the report that
+  GUARD_PROBE alone catches the mutant, and the read table (6.1) are accepted.
+- Claim (A): "the guard refuses an install that would move a dependent composite's recorded held
+  answers (alpha Q on c1d's id, right on the 4 combos, not solved on its held items)". Sec 7's sentence
+  stands otherwise.
+- Label (B clause added; (b) as proposed): "fixture plants by problem id: ii.xor's own held reads cannot
+  move (planted); the plant applies to answers; weight and key reads see xor's real learner; ii.twin's
+  answers are learned. Q taught over planted part answers; twin real (unsolved, capped) at the install.
+  The protected held_out is c1d's 32 items, on which Q is not right; the guard compares bytes, not
+  correctness."
+- C2's first-case wording accepted: the "computes" debt CLOSES FOR THIS FIXTURE ONLY. Still owed before
+  any Part D composite claim: c1d's own Part D composite with a taught unit.
+- Row DONE.
