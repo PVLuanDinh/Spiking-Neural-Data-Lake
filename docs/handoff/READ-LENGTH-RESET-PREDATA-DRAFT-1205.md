@@ -208,7 +208,7 @@ is the coordinator's and Luan's call.
 
 ## r5: stages, the carried conditions and the driver as built (C and D, 19:52Z)
 
-- **Driver**: `docs/handoff/read-length-reset/drive.py` with `reach_run.py`, a copy of the join
+- **Driver**: drive.py with reach_run.py (retired 2026-12-10; pinned at f517a617fbc7, see docs/handoff/read-length-reset/README.md), a copy of the join
   thread's run.py at PR 31 379e2caf (git blob 2f0a2807) with one change: `bind()` takes the learner
   seed. Its sha256 goes to C and D with this text; every unit file carries it and the tree's commit.
 - **Stage 1**: R1, R2, K1, K2 on every unit, plus the encoder-zero control on learner seed 0 only.
@@ -272,7 +272,7 @@ is the coordinator's and Luan's call.
   relaunch retries that unit. Every other error is an error row = NOT BOUND for its cell.
 - **Resuming a killed unit is allowed here**, unlike T4's one-attempt rule: every unit is
   deterministic (SAME checks it per unit) and nothing is read until every unit file exists.
-- **Reader**: `docs/handoff/read-length-reset/read.py`, committed with planted rows before any seed.
+- **Reader**: read.py (retired 2026-12-10; pinned at f517a617fbc7, see docs/handoff/read-length-reset/README.md), committed with planted rows before any seed.
   It aggregates unit files into both texts' tables; applies the count rule in the equal-ticks view
   (R1 at 100 epochs, two-tick cells at 50) and the equal-epochs view; treats an error row as NOT
   BOUND for its cell; voids a unit whose fault latch closed; voids a brain seed for every problem

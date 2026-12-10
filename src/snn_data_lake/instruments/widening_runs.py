@@ -1,7 +1,8 @@
-"""Runner for PLACEMENT-TEST-AND-DIAGNOSTICS-1205.md (frozen text). Usage:
-  python widening_runs.py diag OUT.json     # diagnostics 1 and 2, seeds 47400-47404
-  python widening_runs.py place OUT.json    # the one placement test, seeds 47410-47419
-Fixture seeds only; never opens a lake."""
+"""Runner for docs/handoff/phase-b/widening/PLACEMENT-TEST-AND-DIAGNOSTICS-1205.md (frozen text). Usage:
+  python -m snn_data_lake.instruments.widening_runs diag OUT.json   # diagnostics 1 and 2, seeds 47400-47404
+  python -m snn_data_lake.instruments.widening_runs place OUT.json  # the placement test, seeds 47410-47419
+Bare invocation is the self-check. Fixture seeds only; never opens a lake. Promoted 2026-12-10 from
+docs/handoff/phase-b/widening (P4c); the copy the recorded runs used is pinned at f517a617fbc7."""
 
 import json
 import random
@@ -197,5 +198,19 @@ def main():
         json.dump(rows, f, indent=1)
 
 
+def _selfcheck():
+    """One diagnostic cell on the first diagnostic seed: the widening's line counts are measured
+    before and after, and the after-side never reads more lines than the before-side."""
+    row = diag_one(DIAG_SEEDS[0], 1)
+    assert row["seed"] == DIAG_SEEDS[0] and {"before", "after"} <= set(row), row
+    assert row["after"]["lines95_max"] <= row["before"]["lines95_max"], row
+    print(
+        "widening_runs self-check OK:",
+        row["before"]["lines95_max"],
+        "->",
+        row["after"]["lines95_max"],
+    )
+
+
 if __name__ == "__main__":
-    main()
+    main() if sys.argv[1:] else _selfcheck()

@@ -625,6 +625,10 @@ TORCH_GATED = [
     "plasticity.eprop_kernel",  # NEW 2026-08-13 (specs/013 C4): the ONE e-prop engine both encoders import; two demonstrated reds
     "reasoning.schema_induction",
     "instruments.gap4_cap_printer",  # GAP4 step 7: planted check, then the cap 28 via pool_selection (imports torch)
+    "instruments.growth_stop_copy_read",  # promoted 2026-12-10: planted twin replay (engine -> torch)
+    "instruments.g3_learnability_classify",  # promoted 2026-12-10: its three reds (learner -> torch)
+    "instruments.retention_fresh_block",  # promoted 2026-12-10: go refusal + one-object switch (torch)
+    "instruments.widening_runs",  # promoted 2026-12-10: one diagnostic cell on seed 47400 (pool -> torch)
     "instruments.gap4_refusal_count",  # GAP4 step 11: planted lake census + torn tail untouched (imports neurogenesis_engine -> torch)
 ]
 # NENGO-GATED -- the Nengo bridge (infra.nengo_bridge) exposes the NEF/LIF/spiking substrate to

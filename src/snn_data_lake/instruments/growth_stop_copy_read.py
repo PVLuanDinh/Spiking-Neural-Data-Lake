@@ -2,7 +2,7 @@
 """Growth-stop COPY READ (growth-stop-eps-design-1205.md section 10.2; pre-data plan
 growth-stop-copy-read-PLAN-DRAFT-1205.md r1). A twin replay, read-only, on a COPY of a home:
 
-    PYTHONPATH=src python growth_stop_copy_read_1205.py PATH/TO/COPY/OF/brain_lake.bin OUT_DIR \
+    python -m snn_data_lake.instruments.growth_stop_copy_read PATH/TO/COPY/OF/brain_lake.bin OUT_DIR \
         [--seed S] [--refit-every N] [--buffer-cap N] [--eps-tol X] [--T N] [--max-learner-bytes N]
 
 The construction values default to the live Brain's (Brain(refit_every=20) -> NeurogenesisSelfImprove(
@@ -333,5 +333,24 @@ def main(argv):
             raise
 
 
+def _selfcheck():
+    """Bare invocation (promoted 2026-12-10, P4c): a planted stream through the twin replay. The
+    absolute path equals the untwinned loop byte for byte, and the read names no a3-fewer refit."""
+    import random
+
+    r = random.Random(0)
+    percepts = []
+    for _ in range(81):
+        c = r.randrange(3)
+        percepts.append(([float(c == k) + 0.5 * r.random() for k in range(6)], c))
+    pairs = [(percepts[i - 1][0], percepts[i][1]) for i in range(1, len(percepts))]
+    cfg = {"seed": 3, "refit_every": 20, "buffer_cap": 200, "eps_tol": 0.28, "T": 15}
+    twinned, rows = twin_replay(pairs, **cfg)
+    plain, _ = twin_replay(pairs, twin=False, **cfg)
+    assert rows and twinned.trajectory == plain.trajectory, "the twin moved the engine's own fit"
+    assert summary(rows)["read"] == "READ", summary(rows)
+    print(f"growth_stop_copy_read self-check OK: {len(rows)} twinned refits")
+
+
 if __name__ == "__main__":
-    main(sys.argv[1:])
+    main(sys.argv[1:]) if sys.argv[1:] else _selfcheck()

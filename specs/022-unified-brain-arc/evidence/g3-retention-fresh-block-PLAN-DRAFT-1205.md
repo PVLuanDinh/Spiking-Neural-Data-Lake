@@ -173,7 +173,7 @@ the first step, no update) on the held texts' silent tie lines only, never a hel
 assertion still runs in (a). Cell (b)'s rule: after each epoch, on every held text the candidate crosses
 on, dW_i = -eta x e_i with the rule's own eta, label-free, counted in the search cost; a local heuristic,
 not a gradient. F, (a), (b) and L run only with the own-lines readout switch on; C1 and T only without.
-The driver is `retention_fresh_block_1205.py` (record section 30).
+The driver is `retention_fresh_block_1205.py` (record section 30; promoted 2026-12-10 to `snn_data_lake.instruments.retention_fresh_block`, the frozen copy pinned at f517a617fbc7).
 
 (f) Dated 2026-12-05 17:57Z (A+B on fc173e80; written before the block is read).
 

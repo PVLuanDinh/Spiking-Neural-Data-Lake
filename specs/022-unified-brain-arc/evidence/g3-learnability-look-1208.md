@@ -97,7 +97,7 @@ the replay decides between C1, C4 and C5, and C2 covers the creeping seeds.
 
 ## Replay result, seed 50193 (2026-12-08, report-only)
 
-Scripts: `g3-learnability-replay-1208.py` (overlay plus replay) and `g3-learnability-classify-1208.py` (classifier
+Scripts: `g3-learnability-replay-1208.py` (overlay plus replay) and `g3-learnability-classify-1208.py` (promoted 2026-12-10 to `snn_data_lake.instruments.g3_learnability_classify`; the copy used here pinned at f517a617fbc7) (classifier
 plus reds). All three arms were replayed from the stored rows through teach:52.
 
 **Reproduction.** All three runs came back REPRODUCED: every step's applied outcome (teach right / min_lead /

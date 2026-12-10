@@ -35,8 +35,8 @@ The admission is the one fixture placement the tests use (site (0.5/14, 1.5/4), 
 positions are provisional and have no consumer (one-grower-t2t3-admission-1205.md).
 
 Usage:
-  python retention_fresh_block_1205.py OUT.jsonl --go "<the written go>"     the block 9440-9447
-  python retention_fresh_block_1205.py --smoke SEED CELL [EPOCHS]             a seed of 9900-9999 only;
+  python -m snn_data_lake.instruments.retention_fresh_block OUT.jsonl --go "<the written go>"  9440-9447
+  python -m snn_data_lake.instruments.retention_fresh_block --smoke SEED CELL [EPOCHS]  9900-9999 only;
         does it run; prints the row, writes nothing
 """
 
@@ -259,5 +259,22 @@ def main(argv):
                     fh.write(json.dumps(row, sort_keys=True) + "\n")
 
 
+def _selfcheck():
+    """Bare invocation (promoted 2026-12-10 from specs/022 evidence, P4c; the copy the plan froze is
+    pinned at f517a617fbc7): the block refuses without the written go, and the switch goes on ONE
+    learner object, never on its class."""
+    try:
+        gc.preflight(gc.RETENTION_SEEDS, go=None)
+    except PermissionError:
+        pass
+    else:
+        raise AssertionError("the block ran without the written go")
+    learner = build(min(gc.RED_SEEDS), "C0")
+    base = type(learner)
+    own_lines(learner)
+    assert type(learner) is not base and not hasattr(base, gc.OWN_LINES_ATTR)
+    print("retention_fresh_block self-check OK")
+
+
 if __name__ == "__main__":
-    main(sys.argv[1:])
+    main(sys.argv[1:]) if sys.argv[1:] else _selfcheck()

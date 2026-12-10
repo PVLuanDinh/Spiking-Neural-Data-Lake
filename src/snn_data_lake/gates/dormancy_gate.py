@@ -1239,6 +1239,22 @@ EXEMPT = {
         "main report is recorded, or the pre-registration is withdrawn; then the module is deleted with "
         "its reds",
     ),
+    "growth_stop_copy_read": (
+        "permanent",
+        "the growth-stop COPY READ (growth-stop-copy-read-PLAN-DRAFT-1205.md r1): a twin replay of a COPY of a home's percept pairs, read-only (`python -m snn_data_lake.instruments.growth_stop_copy_read COPY OUT --seed S --seed-source ...`; bare invocation is its planted self-check; reds in tests/test_growth_stop_copy_read.py). RETIRE CONDITION: the growth-stop eps rule is decided (adopted or withdrawn) and its read is recorded; then the module is deleted with its reds. Promoted 2026-12-10 under P4c (A+B compose ruling); an operator/evidence tool, never on the live tick (P3).",
+    ),
+    "g3_learnability_classify": (
+        "permanent",
+        "the G3 learnability look's classifier (g3-learnability-look-1208.md, plan r3): classifies a replay log's stuck teaching codes C1/C2/C4/MOVING (`python -m snn_data_lake.instruments.g3_learnability_classify LOG.jsonl`; bare invocation runs its three reds). RETIRE CONDITION: the filtered-births row (g3-filtered-births-DESIGN-1208.md) is closed; then the module is deleted. Promoted 2026-12-10 under P4c (A+B compose ruling); an operator/evidence tool, never on the live tick (P3).",
+    ),
+    "retention_fresh_block": (
+        "permanent",
+        "the retention fresh-block plan's driver (g3-retention-fresh-block-PLAN-DRAFT-1205.md r2, A+B): refuses the block 9440-9447 without the written go (growth_campaign.preflight); smoke on 9900-9999 only. Bare invocation is its self-check; reds in tests/test_one_grower_retention.py. RETIRE CONDITION: the block's rows are read and recorded, or the plan is withdrawn; then the module is deleted with its reds. Promoted 2026-12-10 under P4c (A+B compose ruling); an operator/evidence tool, never on the live tick (P3).",
+    ),
+    "widening_runs": (
+        "permanent",
+        "the runner for docs/handoff/phase-b/widening/PLACEMENT-TEST-AND-DIAGNOSTICS-1205.md (frozen text; RESULT-1205.md records its runs, copy pinned at f517a617fbc7): fixture seeds only, never opens a lake. Bare invocation is its self-check. RETIRE CONDITION: the widening row is closed in PLAN-FINAL; then the module is deleted. Promoted 2026-12-10 under P4c (A+B compose ruling); an operator/evidence tool, never on the live tick (P3).",
+    ),
     "gap4_refusal_count": (
         "permanent",
         "GAP4 build step 11 (r21-FROZEN 3.3a item 12, reviewers A and B 2026-12-05): the READ-ONLY count "

@@ -325,6 +325,13 @@ REGIONS = {
         "gap4_cap_printer",
         # GAP4 build step 11 (r21-FROZEN 3.3a item 12): the read-only refusal count of the percept transition fold on a COPY of a lake; promoted 2026-12-10 from specs/022 evidence (P4c); bare invocation is its self-check
         "gap4_refusal_count",
+        # promoted 2026-12-10 from specs/022 evidence and docs/handoff (P4c, A+B compose ruling): evidence
+        # drivers and readers run on a copy, a fixture or a log, never on the live tick; bare invocation is
+        # each one's self-check
+        "growth_stop_copy_read",
+        "g3_learnability_classify",
+        "retention_fresh_block",
+        "widening_runs",
         # specs/022 T111 (G3) P4b: the growth campaign's learner-independent instrument (restricted score, G-R3 verdict, seed preflight, 2.12a isolation)
         "growth_campaign",
         # specs/022 T112 (G4) T3: H01 connection probability vs soma distance -- flat / Gaussian / exponential / mixture,

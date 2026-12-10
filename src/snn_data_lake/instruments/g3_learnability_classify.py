@@ -7,7 +7,8 @@ Per stuck teaching code (taught wrong at every occurrence over epochs >= FROM), 
   MOVING otherwise (the weights keep changing; none of the three)
 C5 is reported beside: whether the stuck code is one of the certificate's keys for the problem.
 
-usage: python g3-learnability-classify-1208.py LOG.jsonl [FROM_EPOCH]     (reds: --reds)
+usage: python -m snn_data_lake.instruments.g3_learnability_classify LOG.jsonl [FROM_EPOCH]
+(bare invocation runs the reds; promoted 2026-12-10 from specs/022 evidence, P4c)
 """
 
 import json
@@ -151,8 +152,7 @@ def reds():
 
 
 if __name__ == "__main__":
-    sys.path[:0] = ["src"]
-    if sys.argv[1] == "--reds":
+    if sys.argv[1:] in ([], ["--reds"]):
         reds()
     else:
         log = [json.loads(line) for line in open(sys.argv[1])]

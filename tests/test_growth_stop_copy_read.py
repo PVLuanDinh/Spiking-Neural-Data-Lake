@@ -1,25 +1,18 @@
 """Growth-stop copy read driver (plan growth-stop-copy-read-PLAN-DRAFT-1205.md r1, section 7 reds).
 Planted streams only; nothing here reads a home or is a measurement."""
 
-import importlib.util
 import json
 import random
-from pathlib import Path
 
 import pytest
 
-DRIVER = (
-    Path(__file__).resolve().parents[1]
-    / "specs/022-unified-brain-arc/evidence/growth_stop_copy_read_1205.py"
-)
+from snn_data_lake.instruments import growth_stop_copy_read  # promoted 2026-12-10 (P4c)
+
 CFG = {"seed": 3, "refit_every": 20, "buffer_cap": 200, "eps_tol": 0.28, "T": 15}
 
 
 def _driver():
-    spec = importlib.util.spec_from_file_location("growth_stop_copy_read", DRIVER)
-    mod = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(mod)
-    return mod
+    return growth_stop_copy_read
 
 
 def _percepts(kind, n=201, d=8, seed=0):

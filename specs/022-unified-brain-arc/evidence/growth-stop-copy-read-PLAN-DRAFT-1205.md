@@ -74,7 +74,8 @@ re-run with different settings.
 
 ## 8. Driver BUILT (2026-12-05, after port step 2 closed; not run on any home)
 
-Driver: specs/022-unified-brain-arc/evidence/growth_stop_copy_read_1205.py
+Driver: specs/022-unified-brain-arc/evidence/growth_stop_copy_read_1205.py (promoted 2026-12-10 to
+src/snn_data_lake/instruments/growth_stop_copy_read.py; run it as `python -m snn_data_lake.instruments.growth_stop_copy_read`; the frozen copy is pinned at f517a617fbc7)
 (`PYTHONPATH=src python growth_stop_copy_read_1205.py COPY OUT_DIR --seed S [--refit-every 20 --buffer-cap 1000
 --eps-tol 0.28 --T 15]`). Reds: tests/test_growth_stop_copy_read.py.
 How the plan is met, and the choices the text did not fix (for A+B):

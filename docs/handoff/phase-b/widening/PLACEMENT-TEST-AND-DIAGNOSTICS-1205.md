@@ -67,7 +67,7 @@ readout encoding row decides; it lifts no live hold and is never cited as eviden
 leaves the law as it is. A different bar or k afterwards is a new dated text and counts as the one attempt.
 
 ## Disclosure before freezing
-One smoke run of the runner (docs/handoff/phase-b/widening/widening_runs.py) was made before this text was committed,
+One smoke run of the runner (docs/handoff/phase-b/widening/widening_runs.py; promoted 2026-12-10 to src/snn_data_lake/instruments/widening_runs.py, the copy used here pinned at f517a617fbc7) was made before this text was committed,
 on the already exposed fixture seed 7300 (not a seed of this test), to check that the code runs: placement k = 4 gave
 neutral True, accuracy 0.47, joined drive share 0.41; diagnostic 1 at 256 gave a binary share of 1.0. Nothing above
 was changed after it; the bars are as first written. C and D should weigh this smoke read when reading the result.
