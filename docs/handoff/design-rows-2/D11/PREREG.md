@@ -712,3 +712,4 @@ Append-only; nothing above is edited. Read on origin/main 6380fd80 (the certifie
    KP1 re-count reports, and for D11 until its own arm B runs on main, nothing cites a default-path claim for D11.
 5. **P8:** none. D11's claim is byte identity, not a null. No NULL-RECORD applies.
 - **Wording fix (reviewer D, 2026-12-10; append-only):** in line 2 above, read "PARTIAL" as **"REACHES (structurally; row not landed)"**. The facts are unchanged.
+- **Correction (reviewer C, 2026-12-10; append-only):** item 3's "F32 has since changed posed reads to a fork of the pool" is false of main. F32 is on PR 30, not on main; the re-count is of main as is.

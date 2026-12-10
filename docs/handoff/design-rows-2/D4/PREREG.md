@@ -1131,3 +1131,4 @@ Append-only; nothing above is edited. Read on origin/main 6380fd80 (the certifie
 5. **P8:** none. No null was recorded. The s7 W2 outcomes are INCONCLUSIVE-BY-INSTRUMENT (k* 29 and 31 > 25), not nulls,
    so no NULL-RECORD applies. Phase A's claim is byte identity.
 - **Wording fix (reviewer D, 2026-12-10; append-only):** in line 2 above, read "PARTIAL" as **"REACHES (structurally; row not landed)"**. The facts are unchanged.
+- **Correction (reviewer C, 2026-12-10; append-only):** item 3's "F32 has since changed posed reads to a fork of the pool" is false of main. F32 is on PR 30, not on main; the re-count is of main as is.
