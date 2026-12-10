@@ -505,6 +505,25 @@ def test_r8_teach_key_is_a_bind_field_with_one_value():
         posed_source(base)
 
 
+def test_r15_a_cold_key_bind_outside_the_per_event_pairing_mode_is_refused():
+    """A + B 12-10 (sec 14.1): the pre/post clears have no reachable effect on per_event posed
+    actors, so cold_v1 binds only in that mode. A bind whose factory carries teach_key cold_v1 and
+    no `trace` (the decay pairing mode of a pre-marker port actor; the live door adds the marker,
+    trials and replays of a factory as written do not) is refused by name, TEACH_KEY_PER_EVENT; the
+    same factory with trace per_event passes."""
+    from snn_data_lake.readout.posed_problem import TRACE_PER_EVENT
+
+    with _private_brain() as (brain, _):
+        f, a = _bind_cold(brain)
+        assert a.factory.get("trace") == TRACE_PER_EVENT
+    bare = {k: v for k, v in f.items() if k != "trace"}
+    with pytest.raises(PosedRefused, match="TEACH_KEY_PER_EVENT"):
+        posed_source({"op": "bind", "problem_id": "ii.xor", "factory": bare})
+    posed_source(
+        {"op": "bind", "problem_id": "ii.xor", "factory": {**bare, "trace": TRACE_PER_EVENT}}
+    )
+
+
 def test_r8_a_non_gated_reader_refuses_the_marker():
     with _private_brain() as (brain, _):
         real = brain.bind_part_d_reader
