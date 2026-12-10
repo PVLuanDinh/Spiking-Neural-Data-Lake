@@ -1,17 +1,20 @@
-"""Red for conftest._restore_torch_threads (owed item 23): a thread count one test sets does not
-reach the next test. One xdist group keeps the two tests on one worker, in file order."""
+"""Red for conftest._restore_torch_threads (owed item 23), order- and dist-mode-free: the restore
+generator is driven by hand, and the autouse fixture must be active on every test."""
 
-import pytest
 import torch
 
-pytestmark = pytest.mark.xdist_group("torch_threads_restored")
-_START = torch.get_num_threads()
+from tests.conftest import torch_threads_kept
 
 
-def test_a_sets_another_thread_count():
-    torch.set_num_threads(_START + 1)
-    assert torch.get_num_threads() == _START + 1
+def test_the_restore_generator_puts_the_thread_count_back():
+    start = torch.get_num_threads()
+    gen = torch_threads_kept()
+    next(gen)
+    torch.set_num_threads(start + 1)
+    assert torch.get_num_threads() == start + 1
+    assert next(gen, None) is None
+    assert torch.get_num_threads() == start
 
 
-def test_b_sees_the_count_from_before_test_a():
-    assert torch.get_num_threads() == _START
+def test_the_restore_fixture_runs_on_every_test(request):
+    assert "_restore_torch_threads" in request.fixturenames
