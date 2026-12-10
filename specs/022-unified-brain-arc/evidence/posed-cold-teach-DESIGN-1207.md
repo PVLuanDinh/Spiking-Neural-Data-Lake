@@ -401,3 +401,10 @@ compose fill fails r2 on its own.
   `teach_key` the bind hook adds, so it never exercised the check; it now takes the bound actor's
   factory. Verified both ways: r15 passes with the refusal and fails with it removed. With the refusal
   in, 102 other cases pass (cold teach, PA-I, sleep install, plant, re-cut nights).
+- Replay check (A + B 2026-12-10 09:29Z; checked 2026-12-10): no committed fixture, home, journal or
+  spent-run home holds a bind with `teach_key` and no `trace: per_event`, so nothing starts refusing at
+  replay. Searched: every tracked file (`git grep teach_key`: code, reds, design notes, the dev scripts
+  l2_v2dev.py.txt and tests/posed_cold_teach_retest.py, no data file), every tracked .gz/.json/.jsonl/
+  .bin decompressed, and the shared spent-run rows under /mnt/project-files/g3/ and /r2/ (no hit). The
+  dev scripts and the retest driver bind through the live door on private brains, which adds the marker;
+  the 103 posed reds pass with the refusal in. No intended TEACH_KEY_PER_EVENT refusal exists today.
