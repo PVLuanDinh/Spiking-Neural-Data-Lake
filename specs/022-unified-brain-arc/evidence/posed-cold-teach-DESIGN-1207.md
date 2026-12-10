@@ -344,3 +344,37 @@ compose fill fails r2 on its own.
   exercised by r2b (r5 and r6 cover the cold context: the out deposit's afferents and no pending
   arrival). r2 is kept as it is.
 - tests/test_posed_cold_teach.py: 26 pass.
+
+### 14.1 A + B follow-ups (2026-12-10 09:02Z, relayed): the literal 12.3 mutant, r2c, pre/post clears
+
+- r2c `test_r2c_composite_only_the_fill_makes_the_unit_fire_and_the_cold_key_follows_it` (intents
+  a0215e710): parts planted GOAL GOAL, no pending arrival (asserted), so only the door's fill fires Q's
+  unit. Asserts: cold code == held code with GOAL GOAL; and that code != the held code with GREET GREET
+  delivered. Disclosed edit after the intents commit: the intents compared against a held read with NO
+  parts, which `read_held` refuses by name ("composite held read needs the parts' answers"), so the
+  teeth compare a fill that does not fire the unit.
+- Mutant table (manual source edits, reverted; r2, r2b, r2c under each):
+
+  | mutant | r2 | r2b | r2c |
+  |---|---|---|---|
+  | M3 fill REMOVED (door delivers no packets) | refused | refused | refused |
+  | M3b fill not from the parts' reads, "GREET" constant | FAIL | pass | FAIL |
+  | M2 fill not from the parts' reads, "GOAL" constant (sec 14) | pass | FAIL | not run |
+  | pending clear removed (sec 14) | pass | FAIL | not run |
+
+  "refused": the literal removal cannot reach the cold pass; the composite pose validator refuses the
+  event by name ("composite pose: two part events or part reads, two delivered (source, offset)
+  packets, and part_solved on a teach"), so every composite teach red fails by that refusal, not by an
+  assertion. The well-formed removals (M3b, M2) are the ones that reach the key; between r2b and r2c
+  each fails under one of them.
+- Pre/post clears removed (A + B item 2): r5 and r6 PASS. Over tests/test_posed_cold_teach.py,
+  tests/test_posed_reader_pa1.py and tests/test_posed_sleep_install.py (77 cases) the only failure is
+  the static r11 (the cold pass's clears equal the read_v2 block). Dev probe (scratch, nothing counted):
+  on the per_event cold composite, planted pre/post traces stamped inside the cold pass's window leave
+  the port weights and the unit's out byte-equal with and without the clears. Reading of the code
+  (grown_code `apply`): a per_event actor pairs only times >= the event's start, and the cold pass
+  overwrites `pre` for delivered rows and `post` for firing targets before any pairing, so a stale or
+  planted trace does not reach the learned half here. Behavioural teeth for the pre/post clears are not
+  reachable on this fixture; r11 is the only red that pins them. Asked of A + B: accept r11 as their pin
+  (the clears kept as the read_v2 block's equality), or name a fixture where a trace reaches.
+- tests/test_posed_cold_teach.py: 27 pass.

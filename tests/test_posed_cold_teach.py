@@ -229,8 +229,9 @@ def test_r2c_composite_only_the_fill_makes_the_unit_fire_and_the_cold_key_follow
     """B 12-10 (sec 14): the literal 12.3 mutant. Parts' cold held answers planted GOAL GOAL, no
     pending arrival, so only the door's fill (the parts' held reads delivered to Q) makes Q's unit
     fire. The cold pass's code equals the held read with the parts' answers, and that code differs
-    from the held read with no parts delivered (the fill is what moves it). Mutant (manual, sec 14):
-    the fill removed (no part answer delivered) fails this red."""
+    from the held read with GREET GREET delivered (the fill's content is what moves it). Mutants
+    (manual, sec 14.1): a well-formed fill not from the parts' reads ("GREET") fails this red; the
+    literal removal is refused by the composite pose validator."""
     with _private_brain() as (brain, _):
         q = _three_cold(brain)
         _goal_parts(brain)
@@ -244,7 +245,10 @@ def test_r2c_composite_only_the_fill_makes_the_unit_fire_and_the_cold_key_follow
         assert [r["pass"] for r in rows] == ["warm", "cold"]
         held = _held_code(q, _episode(), parts=["GOAL", "GOAL"])
         assert rows[1]["code"] == held
-        assert _held_code(q, _episode()) != held, "teeth: without the fill the code must differ"
+        # a held read with no parts is refused ("needs the parts' answers"), so the teeth compare a
+        # fill that does not fire the unit (disclosed edit after the intents commit)
+        quiet = _held_code(q, _episode(), parts=["GREET", "GREET"])
+        assert quiet != held, "teeth: the delivered answers must move the code"
 
 
 # ---- R3: teeth, the same plain fixture without the marker ----
