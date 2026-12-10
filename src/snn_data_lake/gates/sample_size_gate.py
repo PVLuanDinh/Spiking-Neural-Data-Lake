@@ -232,6 +232,25 @@ OWES_AT_FREEZE: Mapping[str, str] = {
     # 2026-11-15 = two weeks, one ARC 7 build window; renewal only by a dated integrator commit with the reason (D-74).
     _EV + "aii-stack-repair-prereg-DRAFT.md": "2026-12-31",  # was 2026-11-15
     _EV + "p4b-learner-persistence-DRAFT.md": "2026-12-31",  # was 2026-11-15
+    # G3 ONTO MAIN 2026-12-10 (lane-set; integrator to ratify): eight pre-data registrations carried by the G3 tip, red
+    # R-NO-SECTION there too (3426012c3), none run. Each says so of itself (quoted); a section now would invent the numbers
+    # its own power sim or freeze owes. The forcing date matches the four rows above.
+    # "Nothing is frozen and nothing has run" (line 3)
+    "docs/handoff/JOIN-CONTRAST-PREREG-DRAFT-1205.md": "2026-12-31",
+    # "PREREG TEXT ONLY, no data" (lines 3-4)
+    "docs/handoff/phase-b/D4-A22-DRAFT.md": "2026-12-31",
+    # "Draft only; nothing built, nothing run" (line 3)
+    _EV + "g10-posed-reader-band-DESIGN-1207.md": "2026-12-31",
+    # "DRAFT (NOT FROZEN)" (line 1); "Pre-data: no Part D or T2 number exists" (line 5)
+    _EV + "g4-part-d-amendment-DRAFT-1205.md": "2026-12-31",
+    # "PRE-DATA ... No seed is claimed, nothing has run" (lines 3-4)
+    _EV + "g3-retention-fresh-block-PLAN-DRAFT-1205.md": "2026-12-31",
+    # "Nothing built"; "power sim -> counted run" (lines 5, 76): the design text froze, its sample is owed to the sim
+    _EV + "g3-context-witness-DESIGN-1208.md": "2026-12-31",
+    # "Nothing built"; "Power: simulate before any seed claim" (lines 4, 103): as the row above
+    _EV + "g3-newborn-window-DESIGN-1208.md": "2026-12-31",
+    # "PRE-DATA ... Nothing here has been run; no data has been read for it" (lines 3-4)
+    _EV + "one-grower-d1-standing-renewal-1205.md": "2026-12-31",
 }
 # Matched by R1 or R2, but say of themselves they are not a pre-registration. Reasons:
 NOT_PREREGISTRATIONS: frozenset[str] = frozenset(
@@ -266,6 +285,21 @@ NOT_PREREGISTRATIONS: frozenset[str] = frozenset(
         _EV + "LANE-REPORT-E2.md",
         _EV + "LANE-REPORT-E2b.md",
         _EV + "LANE-REPORT-E5.md",
+        # G3 ONTO MAIN 2026-12-10, carried by the G3 tip (red there too, 3426012c3). Two say so of themselves:
+        # "a report-only look at the EXPOSED counted run ... no seed was claimed" (lines 3-4); its counted rows are registered
+        # in g3-filtered-births-DESIGN-1208.md, which carries the section
+        _EV + "g3-learnability-look-1208.md",
+        # "Measuring plan (report only; after the build; its own prereg ...)" (line 176): the measurement is registered elsewhere
+        _EV + "grown-output-band-DESIGN-1206.md",
+        # The other four only CITE a pre-registration, like the E2/E5 rows above (disclosed: not in those words of themselves):
+        # a reviewer's sign of the POOL-births counted read, quoting its "pre-registered comeback rule" (line 15)
+        _EV + "A-sign-pool-births-counted-1209.md",
+        # PR 23's battery-owed log ("Each line: part | commit(s) | checks owed", line 4); it names prereg files
+        _EV + "BATTERY-OWED-PR23.md",
+        # a reader-disposition record ("It adds no rule", line 4); its table names prereg files by path
+        _EV + "WAKE-STORE-ROTATION-READERS-1205.md",
+        # "a measured finding plus a proposed fix" (line 3); line 132 quotes "pre-registration wording" of a FAILED CONTROL
+        _EV + "topk-tie-order-DESIGN-1206.md",
     }
 )
 
