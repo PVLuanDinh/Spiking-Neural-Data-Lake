@@ -514,9 +514,10 @@ def test_r15_a_cold_key_bind_outside_the_per_event_pairing_mode_is_refused():
     from snn_data_lake.readout.posed_problem import TRACE_PER_EVENT
 
     with _private_brain() as (brain, _):
-        f, a = _bind_cold(brain)
-        assert a.factory.get("trace") == TRACE_PER_EVENT
-    bare = {k: v for k, v in f.items() if k != "trace"}
+        _, a = _bind_cold(brain)
+        assert a.factory.get("trace") == TRACE_PER_EVENT and a.factory["teach_key"] == COLD
+        # the actor's factory, as bound (`_bind`'s own factory lacks the marker the hook adds)
+        bare = {k: v for k, v in a.factory.items() if k != "trace"}
     with pytest.raises(PosedRefused, match="TEACH_KEY_PER_EVENT"):
         posed_source({"op": "bind", "problem_id": "ii.xor", "factory": bare})
     posed_source(

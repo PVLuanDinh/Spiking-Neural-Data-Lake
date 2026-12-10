@@ -378,3 +378,26 @@ compose fill fails r2 on its own.
   reachable on this fixture; r11 is the only red that pins them. Asked of A + B: accept r11 as their pin
   (the clears kept as the read_v2 block's equality), or name a fixture where a trace reaches.
 - tests/test_posed_cold_teach.py: 27 pass.
+
+### 14.2 12.3 closed (A + B 2026-12-10 09:10Z, relayed); dated line and the pairing-mode refusal
+
+- DATED LINE (2026-12-10): the cold pass's `pre.clear()` and `post.clear()` are DEFENSIVE. They have
+  no reachable effect on per_event posed actors (dev probe sec 14.1: planted traces inside the cold
+  window leave the learned half byte-equal; a per_event actor pairs only times at or after the event
+  start, and the cold pass overwrites `pre` for delivered rows and `post` for firing targets before any
+  pairing). Their pin is the static red r11. The pending clear has behavioural teeth (r2b).
+- Other pairing modes in the tree: one, the DECAY mode of a pre-marker port actor (factory without
+  `trace`: `decay_eligibility` over `tau_e`, pairings across events; `stale_trace_learner`). The live
+  door adds `trace: per_event` to every live bind, but a trial bind or a replayed factory as written
+  could carry `teach_key cold_v1` without it, and no check refused that. Built (B's first option):
+  bind validation refuses `teach_key` without `trace: per_event` by name, TEACH_KEY_PER_EVENT; red r15
+  (intents 816a18fa4, before the refusal; it failed before the build). So no cold teach can run in the
+  decay mode, and no decay-mode fixture is possible (A's ask, answered by the refusal). Any future
+  pairing mode that wants cold_v1 needs this refusal lifted by its own row, with a behavioural red for
+  the trace clears first.
+- A + B accepted as built: the validator refusing the literal fill removal by name; r2c with its
+  disclosed edit; r11 as the pin of the pre/post clears.
+- Disclosed red fix after the intents commit: r15 took `_bind`'s own factory, which lacks the
+  `teach_key` the bind hook adds, so it never exercised the check; it now takes the bound actor's
+  factory. Verified both ways: r15 passes with the refusal and fails with it removed. With the refusal
+  in, 102 other cases pass (cold teach, PA-I, sleep install, plant, re-cut nights).

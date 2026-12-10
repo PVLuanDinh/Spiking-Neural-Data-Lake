@@ -907,6 +907,12 @@ def posed_source(value):
             "teach_key" not in f or f.get("reader_teach") in READER_TEACH_GATED,
             "TEACH_KEY_GATED: teach_key cold_v1 needs a gated reader_teach (label_1a family)",
         )
+        # cold teach 14.1 (A+B 2026-12-10): the cold pass's pre/post clears are shown only for the
+        # per_event pairing mode; a cold key binds in that mode only (no decay-mode cold teach)
+        need(
+            "teach_key" not in f or f.get("trace") == TRACE_PER_EVENT,
+            "TEACH_KEY_PER_EVENT: teach_key cold_v1 needs trace per_event at bind",
+        )
         # POSED-READER RULE row (A+B 09:07Z): label_margin_v1 carries m_r; its value is checked
         # equal to the reader's D1 where the reader exists (PosedActor construction)
         need(
