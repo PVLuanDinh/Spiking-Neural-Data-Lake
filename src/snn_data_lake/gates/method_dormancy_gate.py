@@ -187,6 +187,16 @@ EXEMPT_METHOD = {
         "module-qualified form to the class-qualified one on 2026-07-31, so every disposition in this "
         "table names a class and none can reach a sibling",
     ),
+    "engine.brain.Brain.consolidate_posed": (
+        "wire",
+        "POSED SLEEP INSTALL, landed DORMANT by design (387ed85ca, 2026-12-07; Luan's yes to the build "
+        "21:46Z). specs/022-unified-brain-arc/evidence/posed-sleep-install-DESIGN-1207.md sec 5: "
+        "CONSOLIDATE_LIVE -- no live caller, and the live home refuses the op by name; turning it on is "
+        "Luan's choice. Sec 11 names the designed caller as unbuilt: the sleep caller that runs "
+        "consolidate_posed at a night (today tests call it directly), owed with the dev gate's driver "
+        "tallies. Owner of the wire: Luan. Retire this row when that sleep caller lands and its charge "
+        "control passes; a call site alone is not charge",
+    ),
 }
 
 # STILL OPEN, and deliberately not exempted: LatentQ.update (faculties/latent_q.py:102). The module
