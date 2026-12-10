@@ -557,3 +557,11 @@ lock at 03:18 CST.
 - Where the rows were read (until the branch is pushed): `/mnt/project-files/g3-counted-jobs-1210.zip`. The
   same JSONs are committed at `evidence/g3-counted-jobs-1210/` (b2ba15165).
 - Owed before any live use: the breadth-vs-held-silence row, a second fixture, and the planted resume check.
+### Planted resume check of the IGNORECASE mask (A's ask, 2026-12-10)
+
+Spent seed 50206, arm FILTERED, driver 253695ed4, scratch dir `out-resume-check`. The job was killed after
+27 rows (planted yield), then rerun with the same command. It **resumed at `teach:25` with no VOID-RESUME**,
+which means every replayed step's digest matched, the bind included (the step that refused all six dev-check
+resumes on 4ff56ffac). The finished result equals the dev-check reference for 50206 in every field except
+timings, `resumed_at`, and the reference's own `void_resume` note: SOLVED-HELD, LEARNED, solved at 50. The mask fix
+is verified on one real resume. That supports, without proving, the uppercase-hex cause of the earlier VOIDs.
