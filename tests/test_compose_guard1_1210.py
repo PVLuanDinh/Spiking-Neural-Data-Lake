@@ -98,3 +98,75 @@ def test_a_build_refuses_a_prune_mode_it_does_not_know():
     assert GR._fold_final(births, [7, 8, 9]) == {7}
     with pytest.raises(GR.AdmissionRefused, match="unknown prune mode 'a_newer_mode'"):
         GR._fold_final({7: {"prune": "a_newer_mode"}}, [7])
+
+
+# ---- DEVIATION (A+B 2026-12-10): the one-way-door marker -------------------------------------
+# Measured on the old builds (record in the commit and on GROWTH_FORMAT_FINAL): 3426012c3 restored
+# a v1 home holding a no-prune birth as COMMITTED, and a planted prune then journalled unit_retire
+# for that final unit; main 6380fd807 restored its row with no identity at all. Both refuse a tag
+# they do not name, so the marker is the tag. The reds below stand in for an old, v1-only reader.
+
+
+class _V1OnlyReader(NeurogenesisSelfImprove):
+    # what every pre-compose build accepts
+    GROWTH_FORMATS = (NeurogenesisSelfImprove.GROWTH_FORMAT,)
+
+
+def _fmt(blob):
+    import io
+
+    import numpy as np
+
+    with np.load(io.BytesIO(blob), allow_pickle=False) as z:
+        return str(z["fmt"])
+
+
+def test_a_home_with_a_final_unit_is_tagged_v2_final_and_a_pruned_home_stays_v1(tmp_path):
+    eng = _scoped(tmp_path, scoped_refit=True)
+    _feed(eng, [5, 6], 150, SEED)
+    eng._refit()
+    assert _fmt(eng.growth_state_bytes()) == NeurogenesisSelfImprove.GROWTH_FORMAT_FINAL
+    ctl = NeurogenesisSelfImprove(refit_every=5, seed=SEED, device="cpu")
+    ctl.unit_ledger = Ledger(str(tmp_path / "ctl.bin"), None)
+    _feed(ctl, [0, 1, 2], 150, SEED)
+    ctl._refit()
+    assert _fmt(ctl.growth_state_bytes()) == NeurogenesisSelfImprove.GROWTH_FORMAT
+
+
+def test_the_marker_survives_the_lake_and_this_build_restores_it(tmp_path):
+    from snn_data_lake.substrate.home import load_growth, save_growth
+
+    eng = _scoped(tmp_path, scoped_refit=True)
+    _feed(eng, [5, 6], 150, SEED)
+    eng._refit()
+    lake = str(tmp_path / "brain_lake.bin")
+    assert save_growth(eng.growth_state_bytes(), path=lake)
+    blob = load_growth(path=lake)
+    assert _fmt(blob) == NeurogenesisSelfImprove.GROWTH_FORMAT_FINAL
+    again = NeurogenesisSelfImprove(
+        refit_every=5, seed=SEED, device="cpu", task_scope=1, prune=False
+    )
+    again.unit_ledger = Ledger(str(tmp_path / "ledger.bin"), None)
+    assert again.restore_growth_state(blob) is True
+    assert again._final_units == eng._final_units and again.growth_refused is None
+
+
+def test_red_an_old_reader_refuses_the_marked_home_and_closes_growth(tmp_path):
+    eng = _scoped(tmp_path, scoped_refit=True)
+    _feed(eng, [5, 6], 150, SEED)
+    eng._refit()
+    blob = eng.growth_state_bytes()
+    old = _V1OnlyReader(refit_every=5, seed=SEED, device="cpu")
+    old.unit_ledger = Ledger(str(tmp_path / "ledger.bin"), None)
+    assert old.restore_growth_state(blob) is False
+    assert old.growth_refused == (
+        "guard 2: the growth record is missing or unreadable; the ledger holds active units"
+    )
+    # reachable: with the tag forced back to v1 the same reader accepts the home (the tag is all
+    # an old build checks; 3426012c3 then reads the unit as committed and may prune it, measured)
+    eng._final_units, keep = set(), set(eng._final_units)
+    unmarked = eng.growth_state_bytes()
+    eng._final_units = keep
+    old2 = _V1OnlyReader(refit_every=5, seed=SEED, device="cpu")
+    old2.unit_ledger = Ledger(str(tmp_path / "ledger.bin"), None)
+    assert old2.restore_growth_state(unmarked) is True and old2.growth_refused is None

@@ -1350,6 +1350,18 @@ class NeurogenesisSelfImprove:
     # `_T_GROWTH_DELTA` chain; the opaque-blob contract at THIS boundary is unchanged) without
     # either side knowing the other's format.
     GROWTH_FORMAT = "ngsnn.growth.v1"
+    # ONE-WAY-DOOR MARKER (A+B DEVIATION ruling 2026-12-10). A blob whose engine holds any no-prune
+    # admitted (final) unit is tagged v2-final, and ONLY then: a pruned-only home stays v1, readable by
+    # every older build. Why a tag bump and not an additive array: the builds before the compose
+    # (3426012c3, measured) read a birth row with no birth_sleep as COMMITTED, so the unit is neither
+    # pending nor protected and their prune may drop it and journal a unit_retire for a unit the
+    # compose declared final -- a one-way door. Main (6380fd807) carries no unit ids at all and would
+    # prune its row silently. Both trees already refuse a tag they do not name (`fmt != v1` returns
+    # False): 3426012c3 then closes growth (growth_refused, "guard 2: the growth record is missing or
+    # unreadable; the ledger holds active units"), and main starts ungrown, its documented contract
+    # for an unreadable record. Neither can name a format it predates; the refusal is the tag itself.
+    GROWTH_FORMAT_FINAL = "ngsnn.growth.v2-final"
+    GROWTH_FORMATS = (GROWTH_FORMAT, GROWTH_FORMAT_FINAL)
 
     # distinct-from: hjepa_arm_torch.py -- coarse-transition windows, unrelated. Site read.
     # distinct-from: hjepa_torch.py -- same family, unrelated. Site read.
@@ -1415,7 +1427,7 @@ class NeurogenesisSelfImprove:
         np.savez(
             buf,
             **extra,
-            fmt=np.array(self.GROWTH_FORMAT),
+            fmt=np.array(self.GROWTH_FORMAT_FINAL if self._final_units else self.GROWTH_FORMAT),
             W=m.W.detach().cpu().numpy(),
             b=m.b.detach().cpu().numpy(),
             beta=m.beta.detach().cpu().numpy(),
@@ -1529,7 +1541,7 @@ class NeurogenesisSelfImprove:
 
         try:
             with np.load(io.BytesIO(blob), allow_pickle=False) as z:
-                if str(z["fmt"]) != self.GROWTH_FORMAT:
+                if str(z["fmt"]) not in self.GROWTH_FORMATS:
                     return False
                 W, b, beta = z["W"], z["b"], z["beta"]
                 d_in, m_out = int(z["d_in"]), int(z["m_out"])
