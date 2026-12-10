@@ -1509,6 +1509,9 @@ def test_every_persisting_brain_caller_is_listed_with_its_campaign_disposition()
         s + "infra/brain_telemetry.py": ("env", False),
         s + "infra/device.py": ("env", False),
         s + "infra/nengo_bridge.py": ("env", False),
+        s + "instruments/ci1_driver.py": ("kw", False),  # main CI1 driver (compose 2026-12-10):
+        # persist=True (ci1_arms.brain_kwargs), a scratch home per seed and arm, reopened per task;
+        # it reads its own restored model, no G9 campaign numbers
         s + "instruments/g5_readout_cells.py": ("env", False),
         s + "instruments/replay_hydration.py": ("true", False),
         s + "instruments/sleep_plasticity_ab.py": ("env", False),
