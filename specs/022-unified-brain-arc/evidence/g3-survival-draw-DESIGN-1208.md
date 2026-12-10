@@ -249,7 +249,9 @@ endpoint at n = 20 (.98). band_margin stays pre-written so the margin question i
 
 ## 10. Pre-claim simulation result (2026-12-08, after the r3 freeze): the row closes UNSIZED
 
-**DATED 2026-12-10 (A+B compose ruling at 45a73a1f3): UNSIZED_CLOSED.** Not run, no seed claimed, no claim.
+Sample-size status (dated 2026-12-10): UNSIZED_CLOSED
+
+**DATED 2026-12-10 (A+B compose ruling at 45a73a1f3): UNSIZED_CLOSED.** Not run, no seed spent, no claim.
 The closed record is this section (power sim `g3-survival-draw-power-sim-1208.py`: "CLOSED UNSIZED at n =
 20" below). Any reopening is a new row with its own Sample size (P1) section.
 

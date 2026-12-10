@@ -223,6 +223,10 @@ pinned to the operator's machine; they fail in the cloud container even on the u
 
 ## 10. PRE-REGISTERED ROW (written before the change is measured): per-refit candidate seed
 
+Sample-size status (dated 2026-12-10): DEV_MEASUREMENT, section 10
+
+2026-12-10: dev seeds, no counted claim.
+
 **DATED 2026-12-10 (A+B compose ruling at 45a73a1f3): DEV_MEASUREMENT, no claim.** This section measured a
 mechanism on DEV seeds (7, 9000-9003, 600 ticks); it has no sample-size statement and is not a counted row. The
 "Before"/"After" tables and the "Read" line below are dev measurements, not a result; text citing this section says
