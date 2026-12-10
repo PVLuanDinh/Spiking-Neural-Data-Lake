@@ -240,6 +240,18 @@ Named by G3 in the eligibility record at PR 23 efc75d44. The final battery on th
 - Section 4 item 22 (test_agn_split): linux pin added. Owes the full battery; the linux digest is checked only on a linux runner.
 - Section 4 item 23 (torch.set_num_threads leak): a restore fixture resets the thread count after every test. Owed: the final battery may surface a test that only passed under the leaked thread count; any such red is a finding, not a fixture fault.
 
+### 2p. D-row restatements (claude/drow-restate-d5-d6-1210 @ bc15d20f), relayed 2026-12-10
+- D5-PRE: restated DOES NOT REACH / NOT MEASURED.
+- D5-TRACE: restated NOT MEASURED. Owed red: KP1 trains are byte-identical with the trace OFF.
+- D6: restated NOT CARRIED. Owed: E3 bytes on make_reservoir(0), and byte-identical trains over 800 ticks.
+- D3: restated NOT CARRIED, under PR 34's NULL-RECORD.
+- D14: a dated A-section re-pinning d14_reach.py (eecec49b8c31), then the KP1 re-count on main (make_brain(0), 800 ticks, under HEAVY-RUN.lock).
+- D11 and D4 lines: to follow.
+
+### 2q. PR 63 parts, relayed 2026-12-10
+- 3 order-dependent test failures: owed a fix or an order pin before the battery that lands PR 63.
+- Merge red where PR 55 meets PRs 61/63: the frozen kind writes zero proto_recruit rows while the healthy kind still writes. Owed: resolve in the composed head before its battery.
+
 ## 3. Land-and-test order (one composed head, one battery)
 
 The PRs form two stacks plus three independent rows; they were cut from different heads, so "stacked on" in a PR title
@@ -324,6 +336,7 @@ From GROUNDWORK-1203 section 2 (step 7 rows), the G356 sort, and specs/022 tasks
     test_g3_t0_baseline, test_grower, test_online_readout. Needed: find it and restore the count in a finally block.
 
 ## 5. Change log
+- 2026-12-10: sections 2p (D-row restatements D5-PRE, D5-TRACE, D6, D3, D14; bc15d20f) and 2q (PR 63 order-dependent failures; PR 55 x 61/63 merge red).
 - 2026-12-10: section 2o (PR 62, b1fd2d93: items 18, 22, 23).
 - 2026-12-08: section 4 items 22-23 (test_agn_split linux pin; torch thread-count leak, unidentified test).
 - 2026-12-08: section 4 item 17 marked BUILT on PR 61 (d2b68ba4); items 19-21 added (Q1-wide freeze precondition, Q2 perception field, Q5 hash timing).
