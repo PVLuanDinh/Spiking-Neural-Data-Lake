@@ -267,8 +267,8 @@ def _after_walk(monkeypatch, action):
     lands AFTER the walk, before the torn check)."""
     real_walk, fired = BinLog.replay_located, []
 
-    def walk(self, start=None):
-        yield from real_walk(self, start)
+    def walk(self, start=None, upto=None):  # main adds upto (compose 2026-12-10)
+        yield from real_walk(self, start, upto)
         if not fired:
             fired.append(True)
             action()
