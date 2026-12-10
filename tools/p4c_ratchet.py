@@ -191,15 +191,15 @@ EXCLUDE = (
 
 _EV = "specs/022-unified-brain-arc/evidence/"
 #: Evidence scripts KEPT where they are, BY NAME (A+B compose ruling 2026-12-10, round 3 item 3): each is the
-#: record of results already written, pinned to the tree sha its results came from (the last commit that
-#: changed it); promoting it would make the runnable copy drift from the one the record describes. A name whose
+#: record of results already written, pinned to the last commit that changed it, with every earlier version
+#: listed (the look doc's rounds ran on the version current at their date; it names no single results tree); promoting it would make the runnable copy drift from the one the record describes. A name whose
 #: file is gone reds --assert (the list only shrinks). Never a home for a NEW build: those land governed.
 EVIDENCE_KEPT = {
     _EV + "g3-learnability-pairfeature-1208.py": (
-        "2026-12-10; pinned 6fdbb7c68; results in g3-learnability-look-1208.md round 3 and the filtered-births dev gate"
+        "2026-12-10; pinned 6fdbb7c68 (versions 9ddfea236, cc8ad37ab, 6fdbb7c68: each round used the one current at its date); results in g3-learnability-look-1208.md round 3 and the filtered-births dev gate"
     ),
     _EV + "g3-learnability-replay-1208.py": (
-        "2026-12-10; pinned 9ae2a7f28; results in g3-learnability-look-1208.md (replay rounds, dev checks)"
+        "2026-12-10; pinned 9ae2a7f28 (versions 36c4aa35e, de6716133, d90ee1c3e, 1ee412885, cc8ad37ab, 9ae2a7f28: each round used the one current at its date); results in g3-learnability-look-1208.md (replay rounds, dev checks)"
     ),
     _EV + "g3-learnability-separator-1208.py": (
         "2026-12-10; pinned f21bc9c2a; results in g3-learnability-look-1208.md round 3 (a)"

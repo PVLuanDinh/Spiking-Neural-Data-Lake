@@ -4,7 +4,8 @@ Promoted 2026-12-10 under P4c (A+B compose ruling) from the two evidence scripts
 force: g3-filtered-births-power-sim-1208.py (r1: the ">= 6 favour, none against" bar, rule BAR6, n = 20; its 0.53
 is why r2 left that bar) and g3-pool-births-power-sim-rules-1208.py (r2 cut B: rule B, exact one-sided McNemar at
 <= 0.025, n = 24 power 0.87; fallback rule A, <= 0.05 plus >= 6 favouring, n = 20 power 0.83). The copies the
-recorded tables came from are pinned at bb36e2be0 (git show bb36e2be0:specs/022-unified-brain-arc/evidence/...).
+recorded tables came from are pinned at bb36e2be0 (the FILTERED guard row's 20/24 floor had no script: A
+checked it as an exact binomial; `floor_power` is that check, asserted to A's three decimals) (git show bb36e2be0:specs/022-unified-brain-arc/evidence/...).
 Same model, same seed (1208), same 20,000 runs per cell: every cell reseeds, so a cell's value does not depend on
 which other cells run. Seeds are drawn INDEPENDENTLY per arm (OPTIMISTIC, stated beside every figure).
 
@@ -65,7 +66,29 @@ RECORDED = {
     ("B", 24, 0.6, 0.125): 0.91,
     ("A", 20, 0.45, 0.05): 0.83,
     ("A", 20, 0.6, 0.05): 0.98,
+    ("B", 20, 0.45, 0.125): 0.47,
+    ("B", 20, 0.6, 0.125): 0.82,
+    ("A", 24, 0.45, 0.05): 0.92,
+    ("A", 24, 0.6, 0.05): 1.00,
+    # null false-win at n = 20, recorded as percentages to one decimal (0.2% / 0.9% / 1.1%; 0.2% / 1.8% / 2.1%)
+    ("B", 20, 0.1, 0.1): 0.002,
+    ("B", 20, 0.3, 0.3): 0.009,
+    ("B", 20, 0.5, 0.5): 0.011,
+    ("A", 20, 0.1, 0.1): 0.002,
+    ("A", 20, 0.3, 0.3): 0.018,
+    ("A", 20, 0.5, 0.5): 0.021,
 }
+#: the FILTERED guard row's floor (r3: PASS iff >= 20 of 24 seeds solve), exact binomial, no simulation:
+#: true rate -> power as A checked it (r3 folds: 0.994 / 0.915 / 0.713 / 0.247)
+FLOOR = (20, 24)
+FLOOR_RECORDED = {0.95: 0.994, 0.90: 0.915, 0.85: 0.713, 0.75: 0.247}
+
+
+def floor_power(rate, k=FLOOR[0], n=FLOOR[1]):
+    """P(X >= k) for X ~ Binomial(n, rate): the guard row's PASS probability at a true solve rate."""
+    return sum(math.comb(n, i) * rate**i * (1 - rate) ** (n - i) for i in range(k, n + 1))
+
+
 TOL = 0.0055
 
 
@@ -100,6 +123,9 @@ def self_check():
         got = power(rule, n, pa, pt)
         if abs(got - want) > TOL:
             bad.append(f"{rule} n={n} p_arm={pa} p_text={pt}: {got:.4f} vs recorded {want}")
+    for rate, want in FLOOR_RECORDED.items():  # exact: A's three decimals, so tolerance 0.0005
+        if abs(floor_power(rate) - want) > 0.0005:
+            bad.append(f"floor 20/24 at rate {rate}: {floor_power(rate):.4f} vs recorded {want}")
     try:  # red: an unknown rule must refuse, never score
         win("C", 6, 0)
         bad.append("an unknown rule scored instead of refusing")

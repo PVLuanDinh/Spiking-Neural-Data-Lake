@@ -1257,7 +1257,7 @@ EXEMPT = {
     ),
     "g3_births_power_sim": (
         "permanent",
-        "the pre-claim power simulations that sized the G3 births rows in force (g3-filtered-births-DESIGN-1208.md r2: rule B n = 24, fallback rule A n = 20, and the r1 >= 6 bar's 0.53); stdlib only (`python -m snn_data_lake.instruments.g3_births_power_sim table`; bare invocation asserts the 9 recorded cells at seed 1208 within 0.0055). RETIRE CONDITION: the filtered-births rows (POOL and the FILTERED guard row) are closed and read; then the module is deleted. Promoted 2026-12-10 under P4c (A+B compose ruling, round 3); an evidence tool, never on the live tick (P3).",
+        "the pre-claim power simulations that sized the G3 births rows in force (g3-filtered-births-DESIGN-1208.md r2: rule B n = 24, fallback rule A n = 20, and the r1 >= 6 bar's 0.53); stdlib only (`python -m snn_data_lake.instruments.g3_births_power_sim table`; bare invocation asserts the 19 recorded cells at seed 1208 within 0.0055 and the FILTERED guard row's 20/24 floor as an exact binomial). RETIRE CONDITION: the filtered-births rows (POOL and the FILTERED guard row) are closed and read; then the module is deleted. Promoted 2026-12-10 under P4c (A+B compose ruling, round 3); an evidence tool, never on the live tick (P3).",
     ),
     "gap4_refusal_count": (
         "permanent",
