@@ -528,3 +528,21 @@ FILTERED replayed on the spent POOL seeds 50206-50229, driver 4ff56ffac, outputs
   (the gauss-flat and mix-flat entries of one result row). It is a value, not a seed, so the census clear stands.
 - B, platform: the counted read will state whether its platform key matches the dev check's
   (`AMD64|py3.14|numpy2.5.1|scipy-openblas|blas1`).
+## FILTERED guard row r3, counted, seeds 50254-50277 (read once, 2026-12-10)
+
+Driver 4ff56ffac, outputs `out-guard-50254`, 48 of 48 jobs, finished 02:22 CST. The lock was held through every
+job with no yield. The runner then hung idle after its parent session died, and its own thread released the
+lock at 03:18 CST.
+
+- FILTERED, SOLVED-HELD-LEARNED: **24 / 24**. The floor is >= 20 / 24 (chosen, a guard set against POOL's
+  23/24). **PASS.**
+- Grew nothing on 3 of 27 birth offers (11%). Each of those seeds still solved at a later checkpoint (50266 on
+  draw 2, 50269 on draw 3).
+- Harm 0, as construction requires. Faults 0.
+- VOID-RESUME: none. INVALID: none. No job resumed, so nothing is reused from a partial run.
+- Platform key `AMD64|py3.14|numpy2.5.1|scipy-openblas|blas1`, identical on all 48 jobs. It matches the dev
+  check and the POOL row.
+- SHAM (report-only): 24 / 24. As in the POOL row, the single random-feedback birth equals the filtered form;
+  the row shows that the filter costs no solves, not that it adds any.
+- Still owed before any live use: the breadth-vs-held-silence row and a second fixture. The driver
+  digest-mask fix lands next as its own commit.
