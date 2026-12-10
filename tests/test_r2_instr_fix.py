@@ -108,7 +108,9 @@ def test_the_licence_names_the_part_it_admits(monkeypatch):
     monkeypatch.setenv("R2_CONFIRMATORY_GO", "P2")
     assert rh.check_seeds(P2_BLOCK, reading=True) == "P2"
     assert rh.check_seeds(P2_RESERVE[-1:], reading=True) == "P2"
-    assert rh.check_seeds(rh.PART_SEEDS["P2"]) == "P2"  # the A12.5 rerun block and its reserves
+    assert rh.check_seeds(rh.PART_SEEDS["P2"], reading=True) == "P2"  # the spent A12.5 rerun block
+    with pytest.raises(ValueError, match="SPENT"):  # read once 2026-12-09: never run again
+        rh.check_seeds(rh.PART_SEEDS["P2"])
 
 
 def _part_verdict(monkeypatch, part, seeds, **over):
@@ -879,13 +881,15 @@ def _launched_roles(tmp_path, monkeypatch, seed, go):
 
 @pytest.mark.parametrize(("seed", "go"), [(15010, "P1"), (15100, "P2")])
 def test_minor3_a_p1_or_p2_read_runs_no_k1g_arm(tmp_path, monkeypatch, seed, go):
+    # P2 has no fresh block since 2026-12-10: its spent check is lifted for this role test only
+    monkeypatch.setattr(rh, "SPENT_SEEDS", tuple(s for s in rh.SPENT_SEEDS if s != 15100))
     launched = _launched_roles(tmp_path, monkeypatch, seed, go)
     assert launched == [r for r, _ in rh.R2_ROLES]
 
 
 def test_minor3_a_p3_read_runs_only_the_k1g_arms(tmp_path, monkeypatch):
-    launched = _launched_roles(tmp_path, monkeypatch, 15110, "P3")
-    assert launched == [r for r, _ in rh.P3_ROLES]
+    launched = _launched_roles(tmp_path, monkeypatch, 15120, "P3")
+    assert launched == [r for r, _ in rh.P3_ROLES_A126]  # the fresh block is A12.6 (K1g_PERM)
 
 
 def test_minor3_the_dev_block_still_runs_both_tables(tmp_path, monkeypatch):
@@ -1257,7 +1261,7 @@ def _campaign_calls(tmp_path, monkeypatch, seeds, go):
 
 
 def test_round4_a_p3_campaign_launches_no_base_role(tmp_path, monkeypatch):
-    heads, v = _campaign_calls(tmp_path, monkeypatch, (15110, 15111), "P3")
+    heads, v = _campaign_calls(tmp_path, monkeypatch, (15120, 15121), "P3")
     assert heads == ["r2", "r2"]
     assert v["provenance"]["base_src"] is None, "no base head ran, and the provenance says so"
 

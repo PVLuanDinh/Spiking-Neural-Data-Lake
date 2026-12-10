@@ -86,12 +86,15 @@ DEV_SEEDS = tuple(range(15000, 15008))
 #: each part's confirmatory block plus its reserve (2.6, 2.10 Seeds)
 #: A12.5 (2026-12-09): P2 and P3 are RERUN on fresh blocks -- 8 seeds then 2 reserves, in order. The
 #: old P2/P3 blocks (15030-47, 15050-67) were read on 2026-12-07 and are in SPENT_SEEDS.
+#: 2026-12-10 (A12.6 freeze confirmed by A and B at 0ae657f0e): both rerun blocks were read once on
+#: 2026-12-09 (P2 PASS, P3 UNREAD) and are SPENT; P3 runs the fresh A12.6 block 15120-15129. P2 has
+#: no executable fresh seeds: its entry stays the spent rerun block, refused by the spent check.
 PART_SEEDS = {
     "P1": tuple(
         range(15010, 15018)
     ),  # its reserve 15020-27 is the counted block, spent (SPENT_SEEDS)
     "P2": tuple(range(15100, 15110)),
-    "P3": tuple(range(15110, 15120)),
+    "P3": tuple(range(15120, 15130)),
 }
 #: every seed already read once on the R2 confirmatory/reserve side: never run again (A12.5)
 SPENT_SEEDS = (
@@ -100,6 +103,7 @@ SPENT_SEEDS = (
     + tuple(range(15040, 15048))
     + tuple(range(15050, 15058))
     + tuple(range(15060, 15068))
+    + tuple(range(15100, 15120))  # the A12.5 rerun blocks, read once on 2026-12-09
 )
 #: the registry of blocks (A12.5, binding review): each entry carries its verdict SEMANTICS, and `verdict`
 #: decides which rule a block is read under from its entry, never from seed arithmetic. "recorded" is
@@ -148,9 +152,14 @@ BLOCKS = {
             "semantics": "recorded",
         },
         "15110-15119": {
+            "seeds": tuple(range(15110, 15118)),
+            "reserves": (15118, 15119),
+            "semantics": "A12.5",
+        },
+        "15120-15129": {
             "seeds": PART_SEEDS["P3"][:8],
             "reserves": PART_SEEDS["P3"][8:],
-            "semantics": "A12.5",
+            "semantics": "A12.6",
         },
     },
 }
@@ -160,7 +169,7 @@ BLOCKS = {
 READABLE_SEEDS = {
     "P1": PART_SEEDS["P1"] + tuple(range(15020, 15028)),
     "P2": tuple(range(15030, 15048)) + PART_SEEDS["P2"],
-    "P3": tuple(range(15050, 15068)) + PART_SEEDS["P3"],
+    "P3": tuple(range(15050, 15068)) + tuple(range(15110, 15120)) + PART_SEEDS["P3"],
 }
 #: a P2/P3 block carries BLOCK_SEEDS seeds plus MAX_RESERVES reserves, run in order (A12.5)
 BLOCK_SEEDS, MAX_RESERVES = 8, 2

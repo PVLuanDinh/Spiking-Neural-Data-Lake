@@ -296,7 +296,9 @@ def test_the_aggregate_refuses_a_platform_that_does_not_match_the_records_stamp(
 
 # ---- A12.5 (2026-12-09): the reserve rule, the spent-seed refusal, the attribution reds ----------
 
-P2_RERUN, P3_RERUN = rh.PART_SEEDS["P2"], rh.PART_SEEDS["P3"]
+#: the A12.5 rerun blocks, read once on 2026-12-09 and SPENT since 2026-12-10: their recorded data
+#: stays readable, so these reds read them (`verdict`); P3 now runs 15120-15129 (A12.6)
+P2_RERUN, P3_RERUN = tuple(range(15100, 15110)), tuple(range(15110, 15120))
 
 
 def _p2_rerun(monkeypatch, n, still=(), **over):
@@ -322,16 +324,21 @@ def _p3_rerun(monkeypatch, n, saturated=()):
     return per, seeds
 
 
-def test_the_rerun_ranges_are_eight_plus_two_reserves_and_none_is_spent():
-    assert P2_RERUN == tuple(range(15100, 15110)) and P3_RERUN == tuple(range(15110, 15120))
+def test_the_rerun_ranges_are_eight_plus_two_reserves_and_only_p2s_is_spent():
+    assert rh.PART_SEEDS["P3"] == tuple(range(15120, 15130))  # the fresh A12.6 block (2026-12-10)
+    assert rh.PART_SEEDS["P2"] == P2_RERUN  # P2 has no executable fresh seeds: all spent
     assert rh.BLOCK_SEEDS == 8 and rh.MAX_RESERVES == 2
-    for part, seeds in rh.PART_SEEDS.items():
-        assert not set(seeds) & set(rh.SPENT_SEEDS), part
+    assert set(rh.PART_SEEDS["P2"]) <= set(rh.SPENT_SEEDS)
+    for part in ("P1", "P3"):
+        assert not set(rh.PART_SEEDS[part]) & set(rh.SPENT_SEEDS), part
     assert set(rh.SPENT_SEEDS) == (
         set(range(15020, 15028)) | set(range(15030, 15038)) | set(range(15040, 15048))
-        | set(range(15050, 15058)) | set(range(15060, 15068))
+        | set(range(15050, 15058)) | set(range(15060, 15068)) | set(range(15100, 15120))
     )  # fmt: skip
-    for part, old in (("P2", range(15030, 15048)), ("P3", range(15050, 15068))):
+    for part, old in (("P2", range(15030, 15048)), ("P3", range(15050, 15068))) + (
+        ("P2", P2_RERUN),
+        ("P3", P3_RERUN),
+    ):
         assert set(old) <= set(rh.READABLE_SEEDS[part]), part  # recorded data stays readable
 
 
@@ -493,6 +500,9 @@ def test_the_driver_reads_spent_data_but_never_runs_it(monkeypatch, tmp_path):
 def test_the_campaign_runs_the_block_then_only_the_reserves_asked_for(monkeypatch, tmp_path):
     driver = _load("r2_resumable_campaign")
     monkeypatch.setenv("R2_CONFIRMATORY_GO", "P2")
+    # P2 has no fresh block since 2026-12-10: the mechanism is pinned on the spent rerun block with
+    # its spent check lifted for this test only (the P3 A12.6 block's run: test_r2_a126.py)
+    monkeypatch.setattr(rh, "SPENT_SEEDS", tuple(s for s in rh.SPENT_SEEDS if s not in P2_RERUN))
     ran, still = [], {P2_RERUN[3]}
 
     def fake_jobs(out, seeds, heads, base_src, resume_check=True):
@@ -603,9 +613,9 @@ def test_every_spent_seed_is_refused_to_execute_in_every_part(monkeypatch, tmp_p
 
 
 def test_a_spent_seed_mixed_into_a_live_block_is_refused_naming_it(monkeypatch):
-    monkeypatch.setenv("R2_CONFIRMATORY_GO", "P2")
-    with pytest.raises(ValueError, match=r"\[15047\] are SPENT"):
-        rh.check_seeds([15100, 15047])
+    monkeypatch.setenv("R2_CONFIRMATORY_GO", "P3")  # the live block is P3's 15120-15129 now
+    with pytest.raises(ValueError, match=r"\[15067\] are SPENT"):
+        rh.check_seeds([15120, 15067])
 
 
 def test_the_driver_main_refuses_a_spent_seed_on_its_run_path(monkeypatch, tmp_path):
@@ -631,6 +641,7 @@ def test_the_registry_covers_every_readable_seed_and_is_tagged():
         ("P2", "15100-15109"),
         ("P3", "15110-15119"),
     }
+    assert {k for k, t in tags.items() if t == "A12.6"} == {("P3", "15120-15129")}
     assert tags[("dev", "15000-15007")] == tags[("P1", "15010-15017")] == "recorded"
     assert [e["reserves"] for e in rh.BLOCKS["P2"].values()][-1] == (15108, 15109)
 
