@@ -97,3 +97,42 @@ Owed rows (to the battery-owed list):
    ask.
 3. **Q5 machine hash timing**: measure real checkpoint hashing on Luan's machine at a lock turn
    (seconds/GB on the boot line); adopt R2's (path, size, mtime) cache only if over ~1 s per boot.
+
+## Owed rows 1 and 2 built (2026-12-10, branch `claude/perception-freeze-1210` off d2b68ba4)
+
+Reds d6a16d9f (`tests/test_perception_boot_named.py`, 4 new: 2 reds + 2 controls), build in the
+next commit (`engine/brain.py`, `engine/autonomous_loop.py`). Cloud, nothing on the live brain.
+
+**Row 1 (Q1-wide).** On a boot with any frozen kind (`why` home or failed):
+- the grower's feed in `_wake_tick` is refused, counted at `_perception_refused["grower_observe"]`;
+- `AutonomousArm.recruit_frozen` is set at boot; `step()` then calls `learner.classify` (no
+  recruit, no refine), counted at `arm.recruit_refused`, mirrored to
+  `_perception_refused["arm_recruit"]`. An EMPTY arm learner has nothing to recognise against, so
+  that tick holds (`unit None`, `action None`, `frozen True`): no category, no new q row.
+- "proto_recruit rows": no code in this tree, PR 18 or PR 23 writes a row by that name. Read here as
+  the vision/audio prototype recruitment, which the Q1 freeze already refuses per kind; the new red
+  checks the arm learner's prototypes are byte-equal after wake ticks. Reviewers: say if a row kind
+  was meant.
+- Not frozen: the arm's q values still update on recognised units (the spec names recruitment
+  only), the reservoir still takes the percept. Both are reviewer calls.
+- Dormant in the sense the restart ask needs: it acts only on a degraded-and-frozen boot, and the
+  live brain runs none of this until its first restart on a build carrying PR 61 (Luan's ask).
+- Changed claim (named): `test_growing_learner_restart::test_a_width_mismatched_record_never_reaches_a_wake_tick`
+  plants a vision record with no real frames, so that boot is home-frozen; its last line now asserts
+  the freeze (zero arm units, refusals counted) on a frozen boot and recruitment otherwise.
+
+**Row 2 (Q2).** `_flush_prototypes` writes `perception = {tier, real, audio, assets}` where
+`assets` holds the sha256 of each asset USED (an encoder that loaded; its pack when that kind's
+frames are real); the stdlib tier writes `assets {}`. Restore pops the home's `perception` out of the
+carried set (so an old value is never written back over this boot's) and `_perception_boot["home"]`
+holds it, or "tier unknown, first naming boot" for an older home (not degraded, red). Its live
+switch-on is the same first restart.
+
+Owed at the final battery (ENGINE-BATTERY-OWED items 19 + 20; that file is not on this branch):
+full suite (every `make_brain` / `AutonomousArm` consumer, P4b restart tests, arm self-check),
+run_selfchecks (autonomous_loop), dormancy/import gates; reviewers A+B (design) and C+D (code).
+
+Cloud 2026-12-10: test_perception_boot_named 16 passed. 40 files that build a brain or an arm:
+459 passed, 28 failed; 25 of the 28 fail the same on d2b68ba4 (test_grower machine-pinned bytes and
+census, eligible_circuit_census, binding_instrument faulted binder). The other 3 (g9 home recorder,
+g9live fixture) depend on which tests ran earlier in the process; run as whole modules they pass (15).

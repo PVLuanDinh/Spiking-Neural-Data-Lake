@@ -281,6 +281,10 @@ class AutonomousArm:
         self.learner = GrowingLearner()
         self.cort = Cortisol(tau=40.0)
         self.q = {}  # unit_id -> {action: value}; grows alongside the learner
+        # PR 61 owed row 1 (A+B Q1-wide): set by the Brain on a degraded-and-frozen perception
+        # boot; the learner then recognises only (no recruit, no refine), each refusal counted
+        self.recruit_frozen = False
+        self.recruit_refused = 0
         # COMPETENCE FLOOR + its gate. The oscillator is SNDL's own (Matsuoka 1985 / Ijspeert 2008),
         # self-checked in cpg_oscillator; it simply had no caller on the brain's path until now.
         # Slow constants (tau_r=0.5, tau_a=6.0) are the ones cpg_sweep already uses for smooth sweeps.
@@ -2031,7 +2035,13 @@ class AutonomousArm:
                 percept = [
                     min(1.0, pattern[i] * g[min(i // per, nb - 1)]) for i in range(len(pattern))
                 ]
-        unit, grew = self.learner.observe(percept)
+        if self.recruit_frozen:
+            self.recruit_refused += 1
+            unit, grew = self.learner.classify(percept), False
+            if unit < 0:  # nothing to recognise against: hold, no category, no new row
+                return {"unit": None, "action": None, "reflex": False, "frozen": True}
+        else:
+            unit, grew = self.learner.observe(percept)
         if unit not in self.q:
             self.q[unit] = dict.fromkeys(ACTIONS, 0.0)  # new unit -> its own row to learn
         if self._jepa_on and self.jepa is None:  # lazily sized on the first tick

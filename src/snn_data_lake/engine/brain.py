@@ -1299,6 +1299,7 @@ class Brain:
         self._prototypes_restore_note = None
         self._prototypes_carried = {}
         self._prototypes_kept = 0
+        self._perception_home = None  # the home's last flushed `perception` (PR 61 owed row 2)
         if self._persist:
             _rec, _ok, _used, _adopted = {}, {}, {}, []
 
@@ -1368,6 +1369,9 @@ class Brain:
                 self._prototypes_restore_note = f"restore raised: {_e}"
             if isinstance(_rec, dict):
                 self._prototypes_carried = {k: v for k, v in _rec.items() if v and not _ok.get(k)}
+                # PR 61 owed row 2: the last boot's perception is read, never carried back over
+                # this boot's own (the flush writes the current one)
+                self._perception_home = self._prototypes_carried.pop("perception", None)
         self._perception_boot = self._name_perception_boot()
         self._attach_percept_transitions()
 
@@ -2789,11 +2793,18 @@ class Brain:
         # unit=None and feeds nothing (a stop is not a percept). Refusals are COUNTED and surfaced
         # on state() rather than swallowed silently: a feed that dies inside this except would
         # otherwise read as "the brain perceives nothing" forever.
+        arm = self.brain.arm
+        if arm.recruit_refused:  # PR 61 owed row 1: the arm's refused recruitments, by name
+            self._perception_refused["arm_recruit"] = arm.recruit_refused
         if self.neuro is not None and res.get("unit") is not None:
-            try:
-                self.grower.observe(res["percept"], int(res["unit"]))
-            except Exception:
-                self._neuro_feed_refusals += 1
+            if self._perception_frozen:  # owed row 1: no percept-keyed growth while degraded
+                n = self._perception_refused.get("grower_observe", 0) + 1
+                self._perception_refused["grower_observe"] = n
+            else:
+                try:
+                    self.grower.observe(res["percept"], int(res["unit"]))
+                except Exception:
+                    self._neuro_feed_refusals += 1
         if res.get("unit") is not None:  # D14: the same percept drives the liquid reservoir
             self._drive_reservoir(res["percept"])
         pcs = float(res.get("pc_surprise", 0.0) or 0.0)  # live generative-percept prediction-error
@@ -5506,6 +5517,7 @@ class Brain:
                 ),
             }
             rec = {k: state for k, (state, _) in stores.items()}
+            rec["perception"] = self._perception_used()  # PR 61 owed row 2 (Q2)
             carried = self._prototypes_carried
             superseded = {k for k in carried if k in stores and stores[k][1]}
             if "arm" in superseded and "q" in carried:
@@ -5529,6 +5541,23 @@ class Brain:
             return saved
         except Exception:
             return False
+
+    def _perception_used(self):
+        """PR 61 owed row 2 (A+B Q2): this boot's tier, real/audio and the content sha256 of each
+        asset it USED (an encoder that loaded; its pack when that kind's frames are real)."""
+        boot = self._perception_boot
+        used = []
+        for enc, real, ckpt, pack in (
+            (self._perception_enc, boot["real"], "SNN_EPROP_CKPT", "SNN_PERCEPTION_PACK"),
+            (self._audio_enc, boot["audio"], "SNN_EPROP_AUDIO_CKPT", "SNN_SHD_PACK"),
+        ):
+            used += ([ckpt] if enc is not None else []) + ([pack] if real else [])
+        return {
+            "tier": boot["tier"],
+            "real": boot["real"],
+            "audio": boot["audio"],
+            "assets": {env: boot["assets"][env] for env in used},
+        }
 
     @staticmethod
     def _keep_refused(store, sub, prefix=REFUSED_PREFIX):
@@ -6417,6 +6446,8 @@ class Brain:
             "assets": {env: _asset_sha(p) for env, p in paths.items()},
             "asset_rule": "model_asset",
             "missing": [],
+            # owed row 2 (Q2): the home's last flushed perception; an older home has none
+            "home": self._perception_home or "tier unknown, first naming boot",
         }
         miss = rec["missing"]
         for env, p in paths.items():
@@ -6449,6 +6480,9 @@ class Brain:
         shas = " ".join(f"{e}={(s or 'absent')[:12]}" for e, s in rec["assets"].items())
         self._perception_frozen = {m["kind"] for m in miss if m["why"] in ("home", "failed")}
         self._perception_refused = {}
+        # owed row 1 (A+B Q1-wide): a frozen kind also stops the arm learner's recruitment; the
+        # grower's observe is refused at its feed (`_wake_tick`). Both counted by name.
+        self.brain.arm.recruit_frozen = bool(self._perception_frozen)
         frozen = sorted(self._perception_frozen)
         line = f"tier={rec['tier']} real={rec['real']} audio={rec['audio']} frozen={frozen} {shas}"
         if self._persist:
