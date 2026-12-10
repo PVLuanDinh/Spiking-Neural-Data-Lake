@@ -682,3 +682,34 @@ reservoir, so every KernelTick.tick this row touches is reached on the default f
 This row has NOT landed on origin/main (f37dd1bf). Before its build lands, its reach claim is restated to include the
 default feed tick, and any charge measured on the posed path only is labelled so. Evidence of the default reach:
 KP1: counted run 2026-11-11 05:15 -06:00 on a clean worktree of e0958ec3 (driver d14_reach.py sha12 eecec49b8c31), PASS rc 0, A 5211, B 1, KT 3145, P 393, TI 3144, KT-1 == TI == 8 x P, 800 ticks; log D14-RESERVOIR-DEFAULT/kp1_run.log sha256 f9b11e8784d292893016...; record D14-EVIDENCE.md s4 (A26.10). Gap, disclosed: e0958ec3 is the pre-merge branch tip, not an ancestor of origin/main (D14 landed as 6701022e/70f7c2cd/382e43b8/8873e7ba); KP1 has not been re-counted on main, and F32 has since changed posed reads to a fork of the pool.
+
+## Default-path restatement (1a), 2026-12-10
+Append-only; nothing above is edited. Read on origin/main 6380fd80 (the certified record of 2026-12-08); no code was run.
+1. **Original claim.** Section 1: "every engine and instrument output is byte-identical to int3 2f5a9c22, with the flag
+   both off and on". The charge is by design zero engine change. It is carried by its consumers' parity checks (D4 Phase A,
+   then D6 c1; A1.Q1(b), A5 C1). Numbers measured: A4's arm B, on commit 28428086's worktree (p3_runtime.log sha
+   6A273265...D0E92622), counted KernelTick.tick = 0 on a default make_brain(seed=0) run of 800 ticks and 9 ticks on the
+   POSED path (one OwnedPartDReader, seed 9001). A5 C2's gate logs are on the D11 branch: e9561930, all gates RC=0,
+   461 passed; paired D4 86ad4451, 583 passed. Golden ca2a78de967e. Every number is posed-path or fixture-only;
+   none is from the default tick.
+2. **Default reach today: PARTIAL.** The tick D11 hooks is reached on the default wake tick on main:
+   `engine/brain.py:4159` Brain.tick -> `:4175` _wake_tick (def `:2728`) -> `:2771` _drive_reservoir (def `:2846`; only
+   when the percept has a unit) -> `:2866` reservoir.percept -> `reservoir/recurrent_pool.py:593` percept_drive ->
+   `:608` _tick -> `:823` KernelLsmPool.step -> `:825` self._kt.tick -> `reservoir/kernel_tick.py:282` KernelTick.tick.
+   This is the same chain D3's restatement cites (D3/PREREG.md, "Default-path restatement (D14 s8 / D-411(2))").
+   D11's own lines are NOT on main. `kernel_state.py` has no `observer`, `kernel_tick.py` has no observer call, and the
+   call site D11 retires is still live at `recurrent_pool.py:608-611` (`ReservoirPool._tick`'s observer pair; the
+   brain's pool installs no observer). D11 sits only on claude/b1-d11-recflag-1106 (886274a4). A4's "reached ONLY on
+   the posed-problem path" is superseded for the tick by D14's landing, not for D11.
+3. **KP1 on main: OWED.** The counted KP1 ran on pre-merge tip e0958ec3 (d14_reach.py sha12 eecec49b8c31; D14-EVIDENCE.md
+   s4, A26.10), and F32 has since changed posed reads to a fork of the pool. The re-count is the D14 KP1 driver
+   `d14_reach.py` (pinned sha12 eecec49b8c31, or its dated re-pin) on a clean worktree of origin/main 6380fd80, with
+   make_brain(seed=0) and 800 ticks as frozen in D14 PREREG:64. It runs on Luan's PC under HEAVY-RUN.lock and belongs to
+   the "Finish the remaining engine builds" thread. Any further seed block is claimed from the board (SEEDS.md) by that
+   thread; none is named or invented here. D11's own arm B (observer calls on the default tick) can only be counted
+   after D11 is rebased onto main. That is a second owed run, after D11 lands.
+4. **Status on the default path: NOT MEASURED.** D11 is unlanded, so no default-tick number exists for it. Until the
+   KP1 re-count reports, and for D11 until its own arm B runs on main, nothing cites a default-path claim for D11.
+5. **P8:** none. D11's claim is byte identity, not a null. No NULL-RECORD applies.
+- **Wording fix (reviewer D, 2026-12-10; append-only):** in line 2 above, read "PARTIAL" as **"REACHES (structurally; row not landed)"**. The facts are unchanged.
+- **Correction (reviewer C, 2026-12-10; append-only):** item 3's "F32 has since changed posed reads to a fork of the pool" is false of main. F32 is on PR 30, not on main; the re-count is of main as is.
