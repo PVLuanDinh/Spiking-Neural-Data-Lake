@@ -40,6 +40,9 @@ DEV block, exposed seeds, read once. This is an author's reading. Nothing here g
 - Three-task: held-out A goes 1.0 to 0.02.
 
 When FkK64 keeps its taught items it also keeps held-out A items. In the three-task cell it loses both.
+**Held-out A is disjoint from A's taught items:** 200 A-form items built on texts 600-799 (taught cells use texts 0-599),
+with their own label and block draws (Random(seed + 51), Random(seed + 50)). They are never taught and never stored or
+replayed (`heldout_a` in tail_fix_k.py.txt).
 
 ## Report arms (cannot rescue; d0-5 fold)
 
@@ -50,8 +53,9 @@ When FkK64 keeps its taught items it also keeps held-out A items. In the three-t
 | Fk1st | PASS (twin B 1.00) | 20/20 | 0/20 (1.00 / 1.00; 0.00) | 2 |
 | FkS | PASS (twin B 0.93) | 20/20 | 0/20 (0.70 / 0.72; 0.22) | 24 |
 
-No arm keeps A and B in the three-task cell. The arms that replay **less** often lose a little less (FkS, FkK256), but
-every arm loses far beyond the bar.
+Every arm loses A and B far beyond the bar, whatever its replay rate (4 to 2,100 triggers). The loss does not follow
+replay frequency, which points at the C/D learning on shared output lines rather than too little replay (C's ruled
+sentence; it corrects the author's "less replay, a little less loss", which Fk1st contradicts).
 
 ## Store and cost (d0-5 folds)
 
@@ -81,3 +85,15 @@ row's finding. Twin B balanced 0.995, teeth hold.
    50090-50109 is 1,104 of 1,240 done on Luan's machine, queued behind the G3 guard row.
 4. Owed (wording): FkK64 "keeps the taught items it has seen" only in cells without a new-label task. It is not a
    never-forget mechanism on shared lines.
+
+## Reviewer C's signature and ruled wording (2026-12-10 08:39Z, as relayed by the coordinator; D to come)
+
+C SIGNED the read at 1c166d2e with the report-arm sentence fixed (above) and this ruled wording, which replaces the
+author's item 4:
+
+"FkK64 lost no taught item, and no held-out A item, in the cells where no new label is taught after A (ladder; doses
+0.65 to 0.90; volumes 200 to 400; 20 of 20 dev seeds, maximum drop 0.0). When a third task brings new labels it loses A
+and B almost entirely (0 of 20 seeds; drops 0.90 and 0.88; held-out A 1.0 to 0.02). It is not a never-forget mechanism
+on shared output lines."
+
+C's condition is answered above: held-out A is disjoint from A's taught items. Next step: growth g1 (block 50090).
