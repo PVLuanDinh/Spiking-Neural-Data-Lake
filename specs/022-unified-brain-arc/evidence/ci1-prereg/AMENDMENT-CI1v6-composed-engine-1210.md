@@ -129,11 +129,16 @@ own calibration sets every size.
 PENDING-LOCK rows. The wrapper refuses a dirty land-g3-1210 tree, logs that tree's HEAD sha to
 out_dev_compose_1210/HEAD.log before any cell, and VOIDs the run if HEAD moves during it:
 
-```
-bash /d/AI-project/lanes/tickets/CI1-CLASS-INCREMENTAL/compose-amendment-evidence-1210/run_pending_lock.sh ""
-# then, with E_SCOPED's peak L from that run:
-bash /d/AI-project/lanes/tickets/CI1-CLASS-INCREMENTAL/compose-amendment-evidence-1210/run_pending_lock.sh <peak L>
-```
+The launcher `run_pending_lock.ps1` in the same folder makes the run self-contained (2026-12-10). It:
+1. waits for pid 692 (the R2 battery waiter) to exit;
+2. takes `Lock-Heavy`, and on a leak-guard refusal logs it and exits without retrying;
+3. runs the E pass;
+4. derives E_SCOPED's peak L from the `l_peak` field of out_dev_compose_1210/990101_E_SCOPED.json and logs that source;
+5. runs the P_NAIVE pass at that L;
+6. samples each run_ci1.py process's peak working set every 10 s;
+7. releases the lock in `finally`.
+
+Everything is logged to out_dev_compose_1210/launcher.log.
 
 It runs `run_ci1.py arm --seed 990101 --tasks 10` for E_SCOPED and E_DEFAULT, and P_NAIVE with `--l-peak <peak L>`.
 
@@ -170,4 +175,5 @@ Evidence (outside git, in lanes/tickets/CI1-CLASS-INCREMENTAL/compose-amendment-
 | derive.py | reduced dev run (s3) | 09f5bb5d6726fba2f8ca0b0cd97903b258c3ee014f01b1c32772bef5c4d69c23 |
 | derive.jsonl | its output (s3) | c00e7cfcfe5d31da4e3c789e292e55c21b6dad2faa08a289d5df1fe213ea4994 |
 | bis.py | the third-cause bisect probe (s1) | d9a8209375cb5629459d07c33575a0ed3ae7c59cc2b3c4d6cfb7bfe4c7ea9440 |
-| run_pending_lock.sh | the PENDING-LOCK wrapper (s3) | cbb71caf42323facfd32842cdd94f5919c1890d8b8b3cb8afe02cf564512d354 |
+| run_pending_lock.sh | the PENDING-LOCK cells (s3); skips a cell whose result exists | d20cc8067effdb2e595c5a23c69836a66cbbd5e6868bf0965ba5e5977b56079a |
+| run_pending_lock.ps1 | the PENDING-LOCK launcher (s3) | ba3e0293b60a562b14a0f72c9bfc8c4f3b54618f5be3db43299720795752141e |
