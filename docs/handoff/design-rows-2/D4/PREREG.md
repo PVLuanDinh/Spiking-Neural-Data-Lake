@@ -1093,3 +1093,40 @@ Written by t1110-builder at the orchestrator's D-480 request (#10997; owner 15:1
 **A21.7 What this section does not change.** No bar, endpoint, tick count, K_MAX, effect, boundary, red or arm; the A7.6 disposition, the K-landing rule and D-255 stand. If run4 reads PASS or FAIL it is judged as A11.3/A12.2 say; if W2 step-0 k* > 25 again, W2 is INCONCLUSIVE-BY-INSTRUMENT, K does not land, and there is no further try (A21.1).
 
 **A21.8 Acks asked on the NEW sha, text before code (D-467).** t1110-reviewer and t1110-reviewer-b, blind first read, on this PREREG's new sha AND on `s7_run4.ps1`'s sha (A12.1), before anything is stopped, edited or started; prefix proof of A20's 0e85ab014d32 / 142,491 B in the post. D-480 puts these acks ahead of the review queue.
+
+## Default-path restatement (1a), 2026-12-10
+Append-only; nothing above is edited. Read on origin/main 6380fd80 (the certified record of 2026-12-08); no code was run.
+1. **Original claim.** Section 1.1 (Phase A): "with the default model assignment (every unit LIF) every observable of
+   the tick ... is **byte-identical** to HEAD 2f5a9c22 on the recorded fixtures". Section E: the engine outcome is
+   credited only by Phase B's held-out score of the Brain-owned readout "on a posed problem". Numbers measured:
+   - A4.1: 199 passed at D11 28428086. A5 C2 (in D11/PREREG.md): D4 86ad4451 on D11 e9561930, all gates RC=0, 583
+     passed. Both were run on fixtures F1-F3: bench KernelTick nets, KernelLsmPool at PD_POOL_CONFIG seeds 9101/9102
+     on a pre-drawn drive, and the h01 population (section 4).
+   - Section 7 tick cost, s7 runs 2-4 on the K stack c0a45dfc vs HEAD f93f94f9 (arms PD9101, PD9102, W2):
+     - run 2 VOID (W2 INCONCLUSIVE-BY-INSTRUMENT, k* 29 > 25);
+     - run 3 a spent try, sealed;
+     - run 4 VOID (PD9102 planted window; W2 INCONCLUSIVE, k* 31 > 25).
+     K is PARKED and not landed (RUN2/RUN3/RUN4-RECORD.md, D-470/D-479/D-484). Phase B never ran.
+   Every number is from fixtures or pool-level arms. None is from the Brain's default tick, and none credits an
+   engine outcome.
+2. **Default reach today: PARTIAL.** The function D4 changes, `KernelTick._propagate` (`reservoir/kernel_tick.py:206`,
+   called from tick `:282`, `:293-295`), is reached on the default wake tick on main. The chain is
+   `engine/brain.py:4159` Brain.tick -> `:4175` _wake_tick -> `:2771` _drive_reservoir (only when the percept has a
+   unit) -> `:2866` reservoir.percept -> `reservoir/recurrent_pool.py:593` percept_drive -> `:608` _tick -> `:823`
+   KernelLsmPool.step -> `:825` self._kt.tick. This is the same chain D3's restatement and D11's (this date) cite.
+   D4 itself is NOT on main: `_propagate` is still the hard-coded LIF update, and kernel_state has no `model` field. D4
+   sits on claude/b1-d4-dynamics-1106 (641fc38b) and claude/b1-d4-on53-1107 (d66b23b0); the K stack c0a45dfc is parked.
+   On main the brain's pool is built by `make_reservoir` (`engine/brain.py:129`) with no `models=`, so no non-LIF unit
+   could reach the default tick even after D4 Phase A lands, until Phase B's `models=` wire exists (ARC8 row 2).
+3. **KP1 on main: OWED.** The counted KP1 ran on pre-merge tip e0958ec3 (d14_reach.py sha12 eecec49b8c31; D14-EVIDENCE.md
+   s4, A26.10), and F32 has since changed posed reads to a fork of the pool. The re-count is `d14_reach.py` (pinned sha12
+   eecec49b8c31, or its dated re-pin) on a clean worktree of origin/main 6380fd80, with make_brain(seed=0) and 800 ticks
+   per D14 PREREG:64. It runs on Luan's PC under HEAVY-RUN.lock and belongs to the "Finish the remaining engine builds"
+   thread. Any further seed block is claimed from the board (SEEDS.md) by that thread; none is named or invented here.
+   D4's own byte-identity on the default tick (its R1 through TickTrace on a default-driven Brain pool) is a second owed
+   run, after K is un-parked and lands. The s7 tick cost has no try left without a new owner ruling (RUN4-RECORD.md).
+4. **Status on the default path: NOT MEASURED.** D4 is unlanded and parked, and Phase B never ran. No default-tick number
+   exists, and Phase A credits no engine outcome by its own text. Until the KP1 re-count reports, and for D4 until its
+   own R1 runs on a default-driven pool on main, nothing cites a default-path claim for D4.
+5. **P8:** none. No null was recorded. The s7 W2 outcomes are INCONCLUSIVE-BY-INSTRUMENT (k* 29 and 31 > 25), not nulls,
+   so no NULL-RECORD applies. Phase A's claim is byte identity.
