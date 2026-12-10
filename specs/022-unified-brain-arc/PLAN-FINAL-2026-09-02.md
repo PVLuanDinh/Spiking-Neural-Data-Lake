@@ -2058,6 +2058,23 @@ and `Brain._sleep_caps` holds `structural` only. The sleep tick keeps `Structura
 
   G-R9.
 
+  *DATED 2026-12-10, the retention read (Owner, 2026-12-10, verbatim, approving the engine design review's proposed plan changes (`evidence/engine-design-review-1210/engine-design-review-2026-12-10.md`, section 9): "Add a retention endpoint to row G9 (decision 3)."):*
+  the red already exists. G-R9 (v) fails the engine when an earlier solved problem regresses past its bound, and the
+  campaign draft counts it as a constructed red (`evidence/g9-campaign-prereg-DRAFT.md`, section 3.1, on branch
+  `claude/g9-recut-1205`, not on `main`). The deciding path also measures forgetting on the brain as built before G9
+  runs (README steps 4 to 6; CI1, T130). What this row lacked is the procedure and a reading per arm:
+  - **Procedure.** The registered problems are taught to one scratch brain in a registered order, each solved or
+    paused at its budget and followed by its sleep and save. After the last one a fresh process answers the FIRST
+    problem again, with learning OFF, no regrowth and no new teaching.
+  - **Reading.** That held-out score is reported for every arm, the presized growth-OFF arm included, beside (v)'s
+    count. The engine-against-presized difference on it is a REPORTED contrast whose readings are written before data
+    in the campaign pre-registration. It is not a G-R9 clause and it gates nothing: what growth has earned if a
+    presized brain keeps as much is the owner's question, on that evidence.
+
+  The bound is the one (v) names, fixed in G9's pre-registration. Cost: one more fresh-process read per arm per seed,
+  at the end of the registered sequence; S is unchanged. No seed is read under this note before the campaign
+  pre-registration carries it.
+
 - **OG1 / T118: public organoid recordings as the first input stream with measured succession.** *(Added
   2026-10-23. Owner, verbatim: "Approve OG1 as written, including the KCL exclusion. Register it and freeze it on
   int3, then start Arc 1.")*
