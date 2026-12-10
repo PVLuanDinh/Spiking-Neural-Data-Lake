@@ -80,6 +80,12 @@ GRADIENT_CLAIM = {
         "instrument computes no update of its own, so there is no rule to classify (ARC 6 integrator "
         "declaration, 2026-11-01)",
     ),
+    "_refit_slice": (
+        "NOT_A_RULE",
+        "returns the held-out slice the grower's own refit would score (refit_holdout / "
+        "marginal_holdout over the buffer labels) for the K1g_PERM headroom check; it computes no "
+        "update, so there is no rule to classify (A12.6, 2026-12-10)",
+    ),
 }
 
 DEV_SEEDS = tuple(range(15000, 15008))
