@@ -1,358 +1,429 @@
 # SNDL Engine design, part by part (2026-12-10)
 
-Status: DRAFT d1, written for debate. Docs only. UNCERTIFIED. Nothing here is built, run, frozen or adopted,
-and no seed is claimed. It edits no policy, plan row, frozen text or code.
+Status: DRAFT d2, rewritten after debate round 1. Docs only. UNCERTIFIED. Nothing here is built, run, frozen or
+adopted, and no seed is claimed. It edits no policy, plan row, frozen text or code. Draft d1 is commit b5289081d.
 
-Why it exists: the review of the same day (`engine-design-review-2026-12-10.md`) ended with no design chosen.
-Luan then wrote (2026-12-10): "Keep going through research (use /webgrab) and debate rounds until the full SNDL
-Engine design is settled". This file is that design. Research round 2 is in `research-round2-digest.md`.
+Why it exists: Luan wrote on 2026-12-10, "Keep going through research (use /webgrab) and debate rounds until the full
+SNDL Engine design is settled". Round 1 (four reviewers, eight blocking findings, all upheld) is in `debate/`, with one
+row per finding in `debate/d1-round1-fold.md`.
 
-## 0. What "settled" means here
+How d2 differs from d1: it is shorter on purpose. Three drafts in a row were overturned on content this thread wrote
+itself. d2 carries signed sentences, policy lines and plan lines. It writes no reading for a read another thread owns,
+and it withdraws this thread's own reader proposal (section 8).
 
-1. Every engine part carries one tag.
-   - **FIXED**: `docs/POLICIES.md` P4d or the plan of record fixes it.
-   - **DECIDED**: a project result or a recorded ruling decides it. The record is named.
-   - **OPEN**: named candidates, the one read that picks between them, and what each outcome means, written
-     before the read.
-2. A paper never moves a part to DECIDED. A paper adds a candidate. The review's first two drafts were each
-   overturned for arguing a design from sources (review, section 4).
-3. A decision that is Luan's is a branch. Nothing below assumes an answer.
-4. This is a diff against the plan (`PLAN-FINAL-2026-09-02.md`, rows G0 to G11) and the README's deciding path.
-   It adds no second plan and no new row.
-5. It is finished when a fresh debate round finds no blocker.
+## 0. What "settled" means here (changed from d1, openly)
 
-By that rule the engine is settled in shape and open in five named places (section 3). It is not settled in the
-sense of "every mechanism chosen", and this file does not pretend otherwise.
+1. Every row of the register in section 3 carries exactly one tag.
+   - **FIXED**: `docs/POLICIES.md` or the plan of record fixes it. The line is cited.
+   - **DECIDED**: a signed project result or a recorded ruling decides it, at the scope its own sentence states. The
+     sentence is quoted with its own "not shown" clause, and nothing is added.
+   - **OPEN**: its owner has named the read that closes it, and the owner's record or the plan says what the outcomes
+     mean. Both are quoted.
+   - **OWED**: no record names the read, or none says what its outcomes mean. The row says what is owed and by whom.
+     This design does not write it for them. (New in d2.)
+   - **LUAN**: the closing act is a decision that is Luan's. It is a branch, and nothing here assumes an answer.
+2. A paper never moves a row to DECIDED.
+3. This is a diff against the plan (`PLAN-FINAL-2026-09-02.md`, rows G0 to G11) and the README's deciding path. It adds
+   no second plan and no new row.
+4. The document is finished when a fresh debate round finds no blocker in it. A blocker is a wrong tag, a quote that
+   its source does not carry, a row with neither a record nor an owner, or a sentence that decides something this
+   thread does not own.
 
-## 1. The engine in one page
+A finished document is not a settled engine. Of the 44 rows, 21 are FIXED or DECIDED. 13 are OPEN and close only when
+their owners run the named reads. 6 are OWED. 4 are Luan's, and section 5 adds one more decision that is no single
+part. No further debate round in this thread can close any of those 23 rows.
+
+## 1. The finding to lead with: never-forget across problems has no decided mechanism
+
+Three round-1 reviewers reached this separately, and the records agree with them.
+
+**Decided, inside one problem only.** Reviewer A's signed sentence for the filtered-birth row ends "with no admitted
+neuron narrowing another pair" (full text in section 3.2). That count is zero by construction: "Harm is impossible by
+construction under FILTERED: a nonzero count is an instrument fault, not a finding" (filter design, r3 fold 4).
+Reviewer B's signed wording: "the row shows the filter costs no solves, not that it adds any."
+
+**Fixed as criteria, not yet run.** The plan's reds fail the engine when "an earlier solved problem regresses past its
+bound" (G-R9 (v)), when "a mask that unsolves the problem is accepted" (G-R6), and when "the old mapping regresses
+past its bound" (G-R3). The lake never drops a record (P4b). The README's steps 4 to 6 measure forgetting on the brain
+as built.
+
+**Not decided, across problems.**
+
+1. Admission of a new unit. "the scoped door read is the guard; the unscoped bound must not gate (it refused every
+   birth, silent ones included; 184f75957)" (filter design, r2). The door therefore judges a birth on its own problem.
+   The cross-problem row is owed "before any live use": "the breadth-vs-held-silence row (several solved actors whose
+   held texts overlap P's) and a second fixture" (reviewer A, 12-10).
+2. Teaching a reader on shared lines. The one signed sentence about it says the bounded-replay reader "is not a
+   never-forget mechanism on shared output lines" (section 4, K1).
+3. Joins. As built, "The judged object is not the saved object" (join design). No live join before the J2 against J3
+   contrast (row P6c).
+4. The guards for first live use. "Fork first-live-use guards: retention read over every solved actor", an
+   "out-of-trial deposit guard", and a third row: "Nominal owner G3, not started" (census of 12-06, item 3).
+5. The install guard. Its design asks that "every other posed actor's held_out.v1 record is byte-equal on the staged
+   copy". That design is a first draft and its switch is Luan's (row P13d).
+6. Sleep plasticity and pruning. Row G6's reads (row P13c). P4d lists "a sleep-pruning or sleep-plasticity benefit"
+   under "Not claimed".
+7. Luan's decision 2 (row P20b) is open.
+
+d1's rule B said never-forget "is kept by guards at the door" and that a change is "refused if it moves" a solved
+answer. That was one option of decision 2 written as a rule. It is withdrawn.
+
+## 2. The engine in one page
 
 P4d, in short: the brain is one network that lives in the one lake. For a problem it cannot solve it grows new
 neurons, feeds them into a separate spiking reservoir, and may copy weights into it. Readout neurons read the
 reservoir, are tuned by the brain with a learning rule, and return their answer to the brain. Growth happens only
-while the problem's solved test fails and stops at a budget. After a solve, sleep prunes and saves.
+while the problem's solved test fails and pauses at a budget. After a solve, sleep prunes and saves.
 
-Six rules hold the parts together. Each is already in policy or in a project record; none is new.
+The life of one problem, with the register rows that carry each step:
 
-| Rule | Tag | Where it comes from |
+1. **Posed.** The problem, its solved test and its budget are fixed when it is posed (P2).
+2. **Attempted.** The problem's reader is taught (P9b).
+3. **Diagnosed.** A certificate reads the taught items on the current code (P3a). G3's frozen pre-registration (2.4)
+   has five outcomes, not the three d1 gave: contradictory data (no growth; the problem is kept open for new
+   teaching); a state deficit (memory-kind candidates); a capacity deficit (growth licensed); a separating witness (no
+   growth; attempts under a cap, then the state LEARNING-RULE DEFICIT); and unresolved (no growth; attempts under the
+   same cap).
+4. **Grown**, when licensed (P4, P14b), **and guarded** (P5a, P5b). The new units feed the reservoir (P6a, P6e), and
+   the brain may transport weights into it (P8a, P8b).
+5. **Taught again; repeat or pause** (P3b, P12).
+6. **Slept.** Prune and save (P13a, P13c). A kept unit joins the reservoir (P6b, P6c). A certified answer is installed
+   only if Luan says so (P13d).
+7. **Returned** to the brain (P11, P11c).
+8. **Restarted.** A fresh process answers from lake rows alone (P1).
+
+Luan's four goals for the engine, and the rows that hold them:
+
+- **Never forget.** Section 1 and rows P20a to P20c.
+- **Recursive self-improvement and self-directed problem solving.** Row P17. Plan row G10 adopts the G10 thread's
+  record as it stands: "none on `main`, so nothing in this row is claimable yet", and "Not yet pre-registered."
+- **Compose first, grow only when needed.** Growth needs a certificate (P3a). Composition is rung C of G10, which the
+  plan row records as "blocked on routing". Which growth form survives is owed (P9e).
+- **Scale to millions and billions.** Row P16. Plan row G11 is "Not yet pre-registered."
+
+## 3. The register: 44 rows, one tag each
+
+### 3.1 FIXED (15)
+
+| Row | Part | What fixes it |
 |---|---|---|
-| A. One lake. Every durable change (a grown unit, a join, a leave, an install, a prune) is one journaled row through one door. A restart replays rows and never solves again. | FIXED | P4b, P4d. Row forms exist for joins and leaves (join design r3) and for installs (sleep-install design, section 4). |
-| B. Never-forget is kept by guards at the door, not by trusting a learning rule. A change is staged, checked against what solved problems already answer, and refused if it moves them. | DECIDED in form on one fixture; scale OPEN | Admission: counted row, 24 of 24, harm 0 (`pack/A-sign-filtered-guard-counted-1210.md`). Install: built, switched off. Prune: plan red G-R6. |
-| C. Growth is licensed by an exact certificate, not by a count of failed attempts. | DECIDED in form; built, not live | G3's frozen design and the exact posed certificate (branch `claude/project-thread-20muvq`). |
-| D. One reservoir, one grower, one stop rule, one tuning rule per readout job. | FIXED | P4d. Which pool: the 12-05 ruling (`Brain.reservoir`). |
-| E. Sleep is where structure changes: a kept unit joins the reservoir, an install is written, a prune is applied. | DECIDED by reviewers under Luan's standing delegation | Join design r3; sleep-install design, section 2. |
-| F. Nothing is claimed before its failing case is reachable and its control has run. A null never deletes a part Luan drew. | FIXED | P8, P4d. |
+| P1 | One lake, one journal, restart from rows | P4b. P4d: "Units are journaled into the lake when grown"; the reservoir's "seed, learned deltas, transport record and fed-in neurons are lake records, and a restart rebuilds it exactly". Reds G-R9 (iv) and (vi). |
+| P2 | A problem, its solved test, its budget | P4d: the solved test is "fixed when the problem is posed and scored on data the growth did not fit". Plan row G2: "Each problem pre-registers its SOLVED predicate and its growth budget before any run." |
+| P3a | First growth needs a certificate; contradictory labels never grow | Plan row G3, "Trigger": "A MULTICLASS inseparability certificate matched to the learner's argmax", and "Contradictory labels are a data diagnosis, not growth." P4d: "Grow only while a problem's solved predicate fails". |
+| P6a | Fed units go into the one reservoir | P4d: the brain "feeds them into the LIQUID RESERVOIR". Status on 12-05: "today no grown unit drives `Brain.reservoir` at all" (join design). |
+| P7a | The reservoir, as a part | P4d. It is owner-drawn, so a null never deletes it (quoted in section 4, K2). |
+| P8a | Weight transport is permitted | P4d: "Weight transport into the reservoir (copied values or driving activity) feeds its activations; the e-prop invariant's transport stays forbidden." |
+| P9a | Readout neurons, as a part | P4d. Plan row G5, "Readout neurons (connections 4-5)". |
+| P11 | The return path, as a part | P4d. Plan row G5: readout neurons project back "through a declared port (FR-012) with plastic synapses, never into the action gate". Unbuilt: it "Needs G3's feed (a solved posed population) and the D10 Path X/Y ruling" (census of 12-06, item 7). |
+| P12 | Pause at the budget | P4d: "at the limit the brain reports UNSOLVED, stops growing, and keeps the problem OPEN to retry after sleep or new teaching". |
+| P13a | After a solve, sleep prunes and saves | P4d: "a prune removes a unit from the active network, never its lake record"; "the solve requests sleep from the daemon's one scheduler". Plan row G6 (d). |
+| P14a | Organizing unit: grown columns on an anatomical map | P4d, "owner decision C". Plan row G7. |
+| P14e | An unlabeled grown neuron is refused | P4d's provenance check: "an unlabeled unit is refused". Red G-R7. |
+| P18 | Order of experiments | README, "The deciding path", steps 1 to 8, ending "The full-engine test (G9), last". Two standing pauses. Step 3: "PAUSED 2026-12-02 (owner, verbatim: \"Pause step 3 and go to step 4\")" (tasks.md, T129). G9: "G9 does not freeze and spends no confirmatory seed until the new readout-encoding row (\"Redesign how posed problems read the reservoir\") decides" (G9 re-cut, R1.21, "reviewers C and D, reversible"). |
+| P19 | The engine's own gates | P4d, "Gate specification": an engine-works red, a reservoir rebuild check, a provenance check, and the drawn connections as manifest ports. "Count each before promoting". |
+| P20a | Retention is a pass-or-fail criterion | Reds G-R9 (v), G-R6 and G-R3, quoted in section 1. |
 
-The life of one problem, with the tag of each step:
+### 3.2 DECIDED (6), each in its record's own words
 
-1. **Posed.** The problem, its solved test and its held-out items are fixed when it is posed. FIXED (P4d).
-2. **Attempted.** The problem's own reader is taught on the current lines up to a teach cap. The reader's rule is
-   OPEN (knot K1).
-3. **Diagnosed.** An exact certificate reads the taught items on the current code. It returns one of three
-   answers: a separating set of weights exists, no such set exists (a capacity deficit), or unresolved. DECIDED
-   in form.
-4. **Grown, only on a capacity deficit.** Up to four random-feedback births are staged on a copy. DECIDED for the
-   default draw on one fixture. Whether such a unit beats a unit that was there from the start is OPEN (knot K2).
-5. **Guarded.** A birth is admitted only if it separates the stuck pair, narrows no other pair, and is silent on
-   the held texts of other solved problems. DECIDED in form; how often this refuses as solved problems pile up is
-   not measured.
-6. **Taught again**, then **slept.** At sleep a kept unit joins the reservoir, a certified answer may be
-   installed, unused units are pruned, and everything is saved. Join timing DECIDED; join form OPEN (knot K3);
-   install is Luan's choice; prune rows are G6's.
-7. **Returned.** The answer goes back to the brain. FIXED as a part; unbuilt (knot K4).
-8. **Restarted.** A fresh process answers again from lake rows alone. FIXED (P4b, G-R9 iv).
-
-## 2. Part by part
-
-Each part: its tag, what decides it or what exists, and what is still open. "Read" means read by this thread on
-2026-12-10; a line marked "not read" was taken from an index or a title and is not a finding.
-
-**P1. Lake, journal and restart. FIXED.** P4b and P4d. Open: boot and read cost at scale, owned by the compact
-reader and journal-reading threads, and by plan row G11 (added 12-10).
-
-**P2. Problems, solved test, budget. FIXED in form.** P4d. The taught problems of row G2 exist, each with a
-held-out record. Open: (a) a problem whose answer needs memory over more than one turn (G9 re-cut, R1.17 and
-R1.22); (b) a problem that a same-size network built in advance fails (knot K2); (c) the budget multiplier
-(`g3/G3-OPEN-VALUES-1205.md` in the project library, not read).
-
-**P3. Growth trigger. DECIDED in form.** The certificate's three answers decide: grow on a capacity deficit, do
-not grow when a separating set exists, cap the attempts when unresolved (G3's frozen design, read). Built and not
-live. Open: what the exact check costs as items and lines grow (knot K5).
-
-**P4. Unit source. DECIDED for the default draw on one fixture.** On 24 fresh seeds, random-feedback births let
-the reader learn and hold the problem on 23, against 0 of 24 for the earlier per-text target, which retires
-(`pack/A-sign-pool-births-counted-1209.md`). The earlier target made units that separate one item from the rest;
-they lifted the problem only to the edge of the allowed margin, where the reader's rule does not learn
-(`pack/g3-learnability-look-1208.md`). Open: a single random birth scored the same (23 of 24, and 24 of 24 beside
-the filtered row), so by P2 the simpler draw may be adopted by amendment; a second fixture and the
-breadth-against-held-silence row are owed before any live use.
-
-**P5. Guards at admission. DECIDED in form.** The pair filter was carried by a pre-stated safety trigger (an
-unfiltered birth narrowed another pair on 9 of 24 seeds); the filtered form solved 24 of 24 with harm 0 by
-construction. Held silence is read through the scoped door; the unscoped bound refused every birth. Open: the
-scale signal named in the filter design, "breadth against held silence": broad units are the learnable ones, and
-broad units are the ones most likely to fire on another problem's held texts.
-
-**P6. Feeding and joining the reservoir. Part FIXED, part DECIDED, part OPEN.** FIXED: fed units go into the one
-reservoir (P4d, 12-05 ruling). DECIDED by reviewers C and D under delegation: a unit joins at the first sleep
-review that keeps it; a leave row undoes a join by a reversible mask (join design r3). OPEN: the join form. As
-built (J1), a join adds a fresh random pool unit and carries nothing the grown unit learned; the join design says
-so and does not defend it. J2 (the joined unit keeps its learned input and gets recurrent out-edges) against J3
-(no join, units stay feed-only) is a drafted contrast, not run. Two recorded gaps: no grown unit drove
-`Brain.reservoir` as of 12-05, and the join draw is uniform random with no layer or distance rule, which is not
-what decision C says (join design r6, reported to Luan by the coordinator). Luan's branch: decision 5.
-
-**P7. The reservoir. FIXED as a part Luan drew.** DECIDED: which pool, and its form (the G1(b) selection record:
-LSM with k 8, w 0.25, lambda 0.9, g 4, T_in 1, at N = 256). OPEN (knot K3): whether its carried state changes any
-answer. The plan records live D near -0.006 for every candidate, inside the noise band. The re-cut of that test
-on the raw-frame stream (task T129) is paused until input widening (census of 12-06).
-
-**P8. Weight transport. FIXED as permitted.** P4d. Open: its form, chosen by the keep rule in the G9 campaign
-draft (transport arms). It lapses only on its own measured failure.
-
-**P9. Readout and its tuning rule. OPEN (knot K1).** What exists: the event-code reader E.S1 (pinned by the
-reader thread), its requirement list R1 to R7, the posed path's own rule row (`label_margin_v1`, a planned centred
-step, the PA-I variant, a weight band), cold-key teaching, and the sleep install.
-
-**P10. Correction rule. OPEN.** Decision 6, not yet answered. One fact from the reader thread bears on it:
-replaying stored answers cannot accept a correction (tail-fix design, block 50050 reading).
-
-**P11. Return path. FIXED as a part Luan drew; unbuilt.** The census of 12-06 lists it as waiting on a solved
-posed population and the D10 ruling. Its charge is read by the G9 campaign's return-neuter arm.
-
-**P12. Loop and stop rule. FIXED.** P4d: grow, attempt, repeat; pause at the budget and keep the problem open.
-
-**P13. Sleep. Part FIXED, part DECIDED, part OPEN.** FIXED: a prune removes a unit from the active network and
-never its lake record; a solve requests sleep. DECIDED: join timing; automatic sleep-owned replay is retired
-(owner record 1039, as cited in the reader thread's dated line d0-1). Built and off: the install. OPEN: row G6's
-own reads (pruners, longer sleep against equal-compute controls), not read today.
-
-**P14. Organizing unit, decision C. FIXED by Luan; its four tests are OPEN.** T1 is knot K2. The wiring half meets
-the join-draw gap in P6. Luan's branch: decision 7.
-
-**P15. Input.** Pointer only: raw-frame input is owner-ruled (deciding path, step 2). Not read today.
-
-**P16. Cost and scale. OPEN.** Plan row G11 and task T142, added 12-10. Knot K5 lists what this design adds to its
-list of things to time.
-
-**P17. Recursive self-improvement.** Pointer only: plan row G10 and task T141, added 12-10, adopt the G10 thread's
-decided record. Nothing in this file changes it.
-
-**P18. Order of experiments. FIXED.** The README's deciding path, steps 1 to 8, with G9 last. The G9 campaign is on
-hold behind the reader row (G9 re-cut, R1.21).
-
-## 3. The five open knots
-
-### K1. The reader's rule when label sets share lines
-
-**Measured (reader thread; dev reads on spent or exposed seeds, 20 per cell; the bounded-store wording is signed by
-reviewers C and D).**
-- E.S1 and both count-balanced variants keep tasks A and B and never learn a third task with new labels
-  (accuracy 0.0 on 20 of 20). The mistake-gated variant F2 learns the third task and then answers the new labels
-  everywhere (A and B fall to 0.0). The thread's own words: "one cannot learn new answers, the other forgets old
-  ones when it does."
-- Storing every taught item and replaying it passes the three-task bar, but it keeps the taught items and not the
-  rule (held-out A 1.0 before, 0.465 after, on the old twin), it grows with everything taught, and it cannot
-  accept a correction.
-- A bounded store of 16 items per label fixes the lopsided-label tail and fails three tasks on 0 of 20 seeds;
-  signed wording: the old labels are overwritten.
-- In that cell the third task is 160 items with random labels, so it can only be memorised on the pool's lines.
-- On the posed path, the reader's rule learns a problem only when the margin is wide; a narrow-margin problem
-  that the certificate proves solvable was solved only by the sleep install (learnability look).
-
-**Candidates.**
-- (a) **New lines for new labels**: the reader thread's growth row g1, with new lines that are not silent on old
-  items. Its block 50090-50109 had 1,104 of 1,240 runs done when the last block was read; the last 136 were
-  started at 18:43Z, and the block is not read. This is the next read by that thread's own stop rule.
-- (b) **A mean reader** (new, from research round 2; a proposal to the reader thread, not seen by C or D).
-  Two changes to E.S1, each readable alone: (1) no deposit ever goes to a neuron other than the taught label's;
-  (2) each label neuron's drive is divided by that label's deposit count, so its weights act as a running mean.
-  Optional third factor, needed only once lines are added: subtract each line's baseline, fixed when the line is
-  born, so that lines an old label never saw give it no disadvantage.
-  How it differs from every arm already read: all of them keep the minus deposit to the wrong answer, and none
-  divides a neuron's drive by its deposit count. F1 scales deposits by label share; F2 and Fb gate the plus
-  deposit by mistakes and margin; Fa and Fk replay stored items. "Centring" in the posed band row means a
-  zero-sum step across labels, which is a different change. A sweep of both reader branches' documents for a
-  class-mean, prototype or count-normalised reader found none as a candidate. A ridge fit exists there as a
-  ceiling reference and an online ridge readout exists in the CI-IN instrument; (b) is neither, and it keeps the
-  local rule form that requirement R5 demands (no least squares).
-- (c) **The posed rule row's own next versions** (a centred step, the passive-aggressive variant). Owned by the
-  G3 thread; not judged here.
-- (d) **The sleep install** of the certificate's separating weights, under its guard that every other solved
-  problem's held-out record stays byte-equal. Built, off; that thread's design reserves the switch for Luan as a
-  choice (install what the certificate proves and label it "not learned", or keep only learned answers).
-- (e) **One answer set per posed problem.** The posed path already gives each problem its own reader. That
-  removes this knot wherever the door names the problem, and moves it to knot K4 wherever it does not.
-
-**My reading (labelled mine).** The reader thread found a trade inside one rule family. Sources 1 and 2 of the
-digest say the trade is expected: a rule that subtracts from other labels forgets them, and a rule that only adds
-keeps them but lets the old labels' piled-up weight block every new label. That second half is the reader
-thread's own reading of E.S1. A mean removes the piled-up advantage without subtracting from anyone.
-
-**Predictions for (b), written before any read, on the cells as the reader thread defines them.**
-
-| Cell | Prediction | Why, and what would show it wrong |
+| Row | Part | The record |
 |---|---|---|
-| ladder, doses, volume | pass | A mean does not grow with presentations. The twin must still show teeth. |
-| `inter` with the random-label third task | UNCERTAIN; this decides | A mean stores arbitrary items only as a Hebbian memory, with rough signal to noise sqrt(independent lines / items per label). The number of independent lines in the pool code is not measured. A fail makes the three-task bar VOID for (b), as it was for E.S1. |
-| `three`, if `inter` passes | A and B drop at most 0.05 | No deposit touches A's or B's neuron during task 3, but C and D now compete at the read. Reachable failing case: raise the third task's item count until C or D out-drive A. |
-| `threes` (third task on its own planted block) | pass, held-out A stays 1.0 | The mean carries the block rule. I propose this as the judged cell, with held-out A, B and C' beside an interleaved twin. |
-| largest weight | bounded with no clip | A mean of bounded traces is bounded. A planted unbounded deposit must trip the band check. |
-| same-size pool built in advance | identical to the grown pool | A mean ignores order. With random births, a grown pool and a pool of the same final lines are then the same object. So (b) cannot win the engine's comparison in K2 by itself. |
-| cost | labels x lines weights, one count per label | Work per deposit follows active lines. No matrix is inverted. |
+| P4 | Unit source: the default draw, on one fixture | Reviewer A, 2026-12-09: "On 24 fresh seeds of one fixture (i.S1C0, cold-key teaching, no nights in the teach phase, dev brain seed 0), growing new neurons from random-feedback births with a random pick let the brain's own reader learn and hold the problem on 23 of 24 seeds, against 0 of 24 for today's per-text witness target (exact one-sided McNemar p = 1.2e-7). Not shown: that these births beat a single random birth (SHAM, report-only, also 23/24); any other fixture or scale; live use." Consequence, same file: the per-text target "loses the P2 comparison and retires as the default draw". Not on `main`. |
+| P5a | Guard inside one problem: the pair filter, on one fixture | Reviewer A, 2026-12-10: "On 24 fresh seeds of one fixture (i.S1C0, cold-key teaching, no nights in the teach phase), growing new neurons from random-feedback births, keeping only a birth that separates the stuck pair without narrowing any other pair, let the brain's own reader learn and hold the problem on 24 of 24 seeds, with no admitted neuron narrowing another pair. Growth was refused at 3 of 27 offers and those seeds solved at a later draw. Not shown: that the filter adds solves over unfiltered random births (SHAM, report-only, also 24/24); any other fixture or scale; live use." Reviewer B: "On this fixture and platform key, filtered births keep the learned solve on 24 of 24 seeds; SHAM (report-only) also reads 24 of 24, so the row shows the filter costs no solves, not that it adds any." Not on `main`. |
+| P6b | When a fed unit joins, and that it can leave | Join design r3, "DECIDED (reviewers C and D, two rounds, each argued the other's side)", a "Reviewer-level decision under Luan's standing debate rule of 2026-12-05 08:39Z (reported to Luan after)": "A fed unit joins at the first sleep review that keeps it." And: "Leaving exists. An append-only \"leave\" row applies a reversible mask." Not on `main`. |
+| P7b | Which pool, and its form | Luan, 2026-12-05 04:56Z: "I approve all 3 as recommended", read in that record as: posed problems "run on a per-episode `copy.deepcopy(brain.reservoir)` with the live pool and the lake unchanged". Form, plan row G1: "selection record 0bd1de7: winner g1 LSM {k 8, w 0.25, lambda 0.9, g 4, T_in 1}". |
+| P13b | No automatic replay at sleep | Plan row G6 (a), dated 2026-10-28 "(owner #1039)": "the three capabilities retired on 2026-10-13 (automatic replay/deposit, Benna-Fusi rest/rebind, automatic `attractor.sleep` learning) are not incumbents to measure here". |
+| P15 | Input: raw frames | README step 2: "A fixed 700-channel frame source on a dedicated brain, an owner-ruled change that also versions the lake's percept encoding." This thread did not read its records. |
 
-"Cannot forget by construction" is not offered as a criterion, because it has no reachable failing case (P8).
-What (b) will not do: learn a mapping that means cannot separate on the current code. That is a capacity
-deficit, and the certificate routes it to growth.
+### 3.3 OPEN (13): the owner's read, and the outcome readings already written
 
-A check that costs no fresh seed and could end (b) early: in the reader thread's dev script, on spent seeds, read
-`inter` and `three` as a 3 x 2: three ways of holding weight (E.S1's sum, F2's thin margin, a mean) by the minus
-deposit kept or removed. The F2 arm with the minus removed is the arm the review's step 3 left unwritten: it tells
-weight damage (A and B kept once the minus is gone) from competition at the read (A and B still lost). The pinned
-reader is not changed.
+| Row | Part | Owner | Candidates | The read, and where it stands | What its outcomes mean, quoted |
+|---|---|---|---|---|---|
+| P3b | Repeat rule inside the loop | G3 thread | "the literal loop (grow after every unsolved attempt, the owner's rule) and a certificate-gated loop (grow only while the certificate still fires on the augmented code, otherwise attempt again)" | G3's loop arms, "each against the presized and random arms at matched final size" (plan row G3; pre-registration 2.6, frozen on `main` by commit 1d99ff461). Not run. | Plan: "a literal-loop gain that the presized twin matches is L2's null again, not a growth gain." Red G-R3: "the loop reports solved on a constructed unsolvable problem or does not pause at its budget". |
+| P6c | Join form | Join-caller thread | "J2, inheriting join" and "J3, no join". "J1 is not a candidate, because it judges one object and saves another." | "a deciding A/B, J2 vs J3 (feed-only kept) at matched unit count, on build or dev seeds only, under its own short pre-registration". Drafted, not run. This thread read r3's items 1 and 2 only, and r3 "supersedes the recommendations above where they differ". | "If J2 does not beat J3, the seam is deleted (P8: no reachable red, no criterion; P2: one mechanism survives)." |
+| P6e | Feed charge (connection 2) | G3 thread | "fed; the same neurons read directly by the readout (no reservoir); a feed from norm-matched random units" | Plan row G3's feed arms. Not run. | Red G-R3: "the fed arm (connection 2) does not beat the same neurons read directly and a norm-matched random feed". |
+| P7c | What carried state or recurrence changes | Section 4, K3 | Section 4, K3 | Section 4, K3 | Section 4, K3 |
+| P8b | Transport form and charge | G9 campaign | Copied values, or driving activity: "both forms as arms" | G9's arm: "the transport neutered (a norm-matched random matrix for the copy form; the brain's drive time-shuffled for the activity form)". G9 is on hold (P18). | "P2 keeps one transport form." Transport "lapses only on its own measured failure, the whole engine failing G-R9 (i) or G-R9 (ii)'s transport neuter changing nothing" (P4d). |
+| P9b | Reader rule when label sets share lines | Section 4, K1 | Section 4, K1 | Section 4, K1 | Section 4, K1 |
+| P9c | Tuning port (connection 5) | G5 thread | None named | "a neuter-A/B on that port shows the brain's tuning charges the readout (P3)" (plan row G5). The G5 designs are pre-data (census, item 7). | Red G-R5: "neutering the brain's tuning port leaves the readout unchanged". P4d: "A connection that charges nothing is reverted, reported, and stays build work (P0)". |
+| P9d | Which tuning rule | G5 thread | Each "an arm against `OnlineReadout` (delta)": a trace-delta challenger; STDP with L1b's controls; predictive coding "by ADOPTING `readout/predictive_coding.py` (P2)"; topographical clustering by adopting `reasoning/spiking_som.py` | Plan row G5's arms. Not run. | Red G-R5: "the challenger loses to the delta readout, or its gain survives a shuffled teaching signal or neutered coupling". P4d: "one tuning rule per readout job". |
+| P11c | Return path charge (connection 6) | G5 thread; G9 campaign | None named | "neuter the return path, and the brain's own next answer and next attempt must change, measured against a time-shuffled return" (plan row G5). Unbuilt (P11). | Red G-R5: "neutering the return path leaves the brain's own next answer and attempt unchanged against its time-shuffled twin". |
+| P13c | Pruners, mask search, sleep trigger, longer sleep | G6 thread | Plan row G6, (a) to (e) | Row G6's arms, "after R2/R3". The R2 sleep replay test "blocks G6's deciding read, so blocks G9" (census, item 1). Not read by this thread. | Red G-R6, for example "a mask that unsolves the problem is accepted" and "extended sleep gives no registered held-out capability gain over equal-compute replay/plasticity controls". |
+| P14b | T1: a column batch against single neurons, a presized network and random attachment | Section 4, K2 | Section 4, K2 | Section 4, K2 | Section 4, K2 |
+| P14c | T2, T3, and T4's wiring half | G4 thread | The H01 prior against shuffled positions; a Gaussian against the exponential and flat models; rule-grown wiring against random attachment | Plan row G4. Not read by this thread. | Red G-R4, for example T2: "growth with the H01 prior does not beat the same prior with positions shuffled (the H01 prior is then reverted and the map part of C deleted, the owner told; POLICIES P4d)". |
+| P14d | T4's task-score half | G9 campaign | Rule-grown wiring, imposed columns, random attachment | G9. On hold (P18). | Red G-R9 (vii): "rule-grown wiring scores below imposed columns (a decision-C red, under POLICIES P4d's null rule)". |
 
-**The read that picks, and what each outcome means.**
-1. g1 passes with new lines that are not silent on old items: new labels are learned by growing lines while the
-   pinned reader keeps old ones. K1 closes in favour of (a), and K2 becomes the main question.
-2. g1 passes only with silent lines: new units must be silent on old items. That is the held-silence guard at
-   scale, and it pulls against P4's finding that broad units are the learnable ones. (b) with the baseline factor
-   is then the candidate to read, because it removes the mean drive of lines that are not silent.
-3. g1 fails in every cell: growth does not rescue this reader. C and D choose among (b), (c) and (d).
+### 3.4 OWED (6): no record names the read, or none says what its outcomes mean
 
-### K2. Growth against a network built at full size
-
-**Measured.** Without a new unit the reader never learns the counted fixture (0 of 8, 0 of 3). With one random
-unit it does (23 of 24, 24 of 24). The pick of four and the filtered pick score the same. Row G2's own control,
-on two dev seeds: a frozen random layer of 32 or 64 units, median-centred, solves every capacity cell; uncentred,
-it fails XOR at every size tried. **Not measured:** any network built in advance against a grown one (test T1),
-and any second fixture.
-
-**What follows, stated plainly.** On the one counted fixture a single random unit is enough. Growth there means
-"add one random unit when the certificate fires". A pool that already held such units would be expected to match
-it. Part F's red for row G3 (test T1) says what a match means: growth earns nothing. P4d then deletes that
-part of decision C after one re-test ten times larger, and Luan is told.
-
-**What the sources add (expectations only).** A wide fixed network is a strong rival that still forgets (source
-6). Growing methods report economy of parameters (source 14) or safety bought with size (source 13), not higher
-accuracy at equal final size. A fixed random projection with a good reader works with no growth at all (source
-5).
-
-**Three things growth could still earn, each with its failing case.**
-- **Economy.** Fewer unit-ticks over a stream of problems, for the same problems solved, than a pool sized in
-  advance. Fails if a pool sized by the stream's final need solves as much for no more unit-ticks. Needs row
-  G11's instrument.
-- **No advance size.** A pool must be sized before the stream is known. Fails if a pool sized when the first
-  problem is posed also solves the later ones. Note that such a pool is P4d's "current network".
-- **Selection.** At equal admitted units, picked births beat unpicked ones. So far a tie at the ceiling. Needs a
-  fixture where single random births often fail.
-
-**The read that picks.** T1 as the plan defines it, on the second fixture that P4 already owes, chosen so that
-random units of the same count fail at a measured rate. Before that read, both readings of a tie should be
-written into T1's text. That is decision 1, and it is Luan's.
-
-### K3. What the reservoir adds
-
-**Measured.** Carried state against a reset twin shows no advantage on the live stream (D near -0.006, inside the
-band). Posed problems are one turn long, so recurrence cannot show in them (G9 re-cut, R1.17). No grown unit drove
-the reservoir as of 12-05.
-
-**From the sources.** A driven system's total capacity is bounded by its number of independent state variables;
-recurrence buys memory over time and pays for it in nonlinearity (source 7). On a one-turn problem a recurrent
-pool has no capacity edge over a feed-forward layer of the same size.
-
-**Candidates and reads.** (1) A problem family whose answer depends on an earlier turn, read with carried state
-against a reset twin and against a feed-forward layer of equal size. Row G2 already has cells that need state;
-whether a posed read lets carried state reach the answer is what R1.17 says it does not, today. (2) The join
-contrast J2 against J3 from P6. (3) The G9 campaign's reservoir-removed and feed-neutered arms, which count only on
-a problem labelled as reaching answers (R1.22).
-
-**What each outcome means.** If carried state changes no answer on a problem that needs history, the reservoir's
-implementation is reverted and not claimed, and Luan decides on the evidence; P4d never deletes it on a null.
-Luan's branches here: decision 2 (may a later join, sleep plasticity or prune disturb what a saved answer reads)
-and decision 5.
-
-### K4. Who answers when no problem is named
-
-The posed door names the problem, so its own reader answers. Chat input names nothing. The return path that
-would carry an answer back, and the choice between readers, are unbuilt (P11). Sources: a computed "is this mine"
-score works without a task label but trails a label-aware choice (source 11); a trained router does not recover
-the right split (source 12). So the candidate, when row G5 reaches this, is a computed gate (each reader's
-normalised lead, or the certificate's margin), not a trained one. Not designed here; it needs a solved posed
-population first.
-
-### K5. What the guards and the certificate cost
-
-Rule B puts never-forget in checks that read every solved problem. Their cost grows with what the brain knows.
-To time under row G11: the staged pair read per candidate birth (0.06 to 0.08 s at today's size, filter design);
-the held-out guard over all solved problems at each install or admission; the exact certificate per unsolved
-reader per night; the share of births refused as solved problems accumulate. Source 10 is the candidate for the
-read path: compute only the lines that fire.
-
-## 4. Order of work
-
-No change to the README's deciding path. Inside its step 7 ("remaining engine parts"), the open reads in the
-order their inputs become available:
-
-1. The reader thread reads growth block g1 (running). It decides K1's branch.
-2. The G3 thread writes T1's two readings of a tie, and picks the second fixture so that same-count random units
-   fail at a measured rate. One fixture then serves P4's owed second fixture, K2 and the selection claim.
-3. The breadth-against-held-silence row (owed, P5). It also gives K5 its refusal rate.
-4. The join contrast J2 against J3 (drafted). It needs decision 5's answer for anything past a scratch brain.
-5. Row G5's return path, once a solved posed population exists.
-6. The G9 campaign leaves its hold when the reader row decides (R1.21).
-
-If C and D open it, candidate (b)'s offline check runs beside step 1 and costs no seed.
-
-## 5. Decisions
-
-**Luan's, from the review (numbers unchanged).**
-
-| # | Decision | Status | What this design adds |
+| Row | Part | What is owed | By whom |
 |---|---|---|---|
-| 1 | What a tie with a same-size network built in advance means for growth | open; recommended: decide when the result is in | K2: write both readings into T1 first. Reading A: a tie deletes growth as decision C's mechanism. Reading B: equal final size is the wrong rival for an open-ended stream, and the claim moves to economy and to no advance size. |
-| 2 | May later feeding, sleep plasticity or pruning disturb what a saved answer reads | open; recommended: measure first | Rule B is how the project already answers this at admission and install: refuse on any change. A join has no such guard yet. |
-| 5 | May the pool grow | open; recommended: ratify for scratch brains only | The join design decided when a unit joins, under delegation. The plan sentence still waits for Luan to ratify a growth target. The G9 campaign draft already reads the pool's size after a join. |
-| 6 | Does a correction change one item or the rule | asked 12-10, no answer yet | P10. |
-| 7 | Must decision C hold in the first slice | open; recommended: wait | The join draw gap (P6) is the concrete case. |
+| P5b | Guard across problems | "Still owed before any live use: the breadth-vs-held-silence row (several solved actors whose held texts overlap P's) and a second fixture." No record says what that row's outcomes mean. | G3 thread, reviewers A and B. "First live use is Luan's." |
+| P9e | One reader and one growth form (P2) | Two reader lines exist on branches: the reader thread's event-code reader E.S1, and the posed path's rule `label_margin_v1`. This thread found no record of how they combine or which survives. Three growth forms answer one finding: a reader widened by joined units, grown units inside the readout, and G10's rung C. The growth draft lists "O1: mechanism choice with G3 and G10 rung C (coordinator)." No A/B is written. | The review of 12-10: "needs an owner: one thread to run the A/B that reduces the three growth forms to one (P2)." The coordinator assigns it. |
+| P11b | Who answers when no problem is named (K4) | No record this thread read designs the choice among posed readers for an input that names no problem. | No owner named. Nearest: the G5 thread's return-path design (census, item 7). |
+| P16 | Cost per unit and per answer at scale (K5) | Plan row G11: "Not yet pre-registered." Its red is written: "the instrument must flag a planted dense path and a planted size-refusing restore." | No thread owns row G11 yet. |
+| P17 | Recursive self-improvement | Plan row G10 adopts the G10 thread's record: "Not yet pre-registered." | G10 thread and its reviewers. |
+| P20c | The mechanism that keeps answers across problems | Section 1. No record decides one. | G3 thread (section 1, items 1 and 4), reader thread (item 2), join-caller thread (item 3), G6 thread (item 6), after Luan's decision 2. |
 
-**Reserved for Luan in other threads' records; this design depends on them and does not ask again.** Whether the
-sleep install may run live, labelled "not learned" (sleep-install design, section 5). The join-draw gap against
-decision C's wiring rules (join design r6, which says the coordinator reports it to Luan).
+### 3.5 LUAN (4)
 
-## 6. What research round 2 added
+| Row | Part | The decision | Record |
+|---|---|---|---|
+| P6d | Pool growth, and the join draw | May the reservoir grow past N = 256 (review decision 5)? Must decision C's wiring rules hold in the first slice (decision 7)? | Plan row G3: the arm that grows the reservoir "waits for the owner to ratify a growth target inside the reservoir". Join design r6: "`KernelLsmPool.draw_join` draws a uniform random row with a sign and no layer", and "The coordinator reports the gap to Luan." |
+| P10 | Correction rule | "When a teacher corrects an answer, does the correction change that one item or the rule?" (review decision 6; asked 12-10, not yet answered) | Signed, block 50050: "Fa cannot accept a correction." And: "Any future replay design or adoption text must say how a deliberate re-teach of the same item replaces the stored one." Plan row G0 (a) landed a correction path for chat only. |
+| P13d | Sleep install of a certified answer | "the brain may install what its certificate proves, labelled \"not learned\", or keep only learned solutions" | Install design r0: "B records this as the losing option. It goes to Luan framed as a choice, never built without both reviewers and Luan's yes." Reviewer B, 12-08: "the install's first live use is Luan's". |
+| P20b | May a saved answer be disturbed by what comes later | "(a) saved answers are protected, and feeding, sleep plasticity and pruning are barred from the units those answers read; (b) nothing is barred, and old answers are re-checked and repaired after each sleep; (c) measure the damage first." | Review of 12-10, decision 2. |
 
-Fifteen sources, 14 read in full, in `research-round2-digest.md`. It added one reader candidate (K1 b), a reason
-weight-protection fixes are weak here (K1), a condition for the reservoir to matter (K3), and a warning that a
-wide fixed network is a strong rival (K2). It decided nothing. Three of its strongest sources rest on pretrained
-features that SNDL does not have.
+## 4. Five open questions in more detail
 
-## 7. What would overturn this design
+### K1. The reader's rule when label sets share lines (row P9b)
 
-- g1 fails everywhere and the mean reader fails `inter`: neither growth nor a rule change lets one reader take
-  new labels. K1 then needs separate readers per label set and K4 becomes the first thing to build.
-- The breadth row shows that held silence refuses most births once a few dozen problems are solved: rule B does
-  not scale as a refusal, and decision 2's option of re-checking and repairing after sleep is reopened.
-- T1 reads a tie and Luan takes reading A: the engine keeps its two networks and its reader, and decision C's
-  growth mechanism goes.
-- A posed read cannot be made to see carried state: the reservoir can be credited only on streams, not on posed
-  problems, and the G9 campaign's problem family has to change.
+Owner: the reader thread, reviewers C and D. There is no plan row for it: "T131" is a task id used on branches only
+(section 7). Nothing below is on `main`.
 
-## 8. What this thread did not read
+**Signed.**
+- Block 50070 (C and D, at d14af8c3): "FkK64 lost no taught item, and no held-out A item, in the cells where no new
+  label is taught after A on the same lines (ladder; doses 0.65 to 0.90; volumes 200 to 400; 20 of 20 dev seeds, maximum
+  drop 0.0). When a third task brings new labels on the same lines, it loses A and B almost entirely and falls below
+  chance, which means the old labels are overwritten (0 of 20 seeds; drops 0.90 and 0.88; held-out A 1.0 to 0.02). It is
+  not a never-forget mechanism on shared output lines."
+- Block 50050 (C and D): "Fa keeps the taught items, not the rule." And: "Fa cannot accept a correction."
 
-The project has several hundred evidence files across about fifty threads. This design read the plan's G rows
-and reds, the README path, the files in `pack/`, and the excerpts in `pack/EXCERPTS-other-branches-1210.md`. It
-did not read: row G5's drafts, row G6's amendments, row G4's drafts, the input rows, the G10 record beyond its
-index, the one-grower rulings, G3's open-values list, or the posed path's cold-teach, context-witness,
-newborn-window and survival-draw designs beyond their titles. Each owning thread should check its own part above;
-a correction from an owning thread replaces the line it corrects.
+**Dev rows, in the thread's words, not signed as a mechanism.** A third task with two new labels on the same lines:
+"E.S1, F1L and F1E never learn it in 60 epochs (accuracy 0.0 on 20 of 20 seeds) and keep A and B"; "F2 learns it on 20
+of 20 seeds and then answers C/D everywhere, so A and B fall to 0.0". The thread labels its explanation "not a tested
+mechanism". Its stop rule then fired: "this reader family on shared pool lines cannot both keep and learn on this
+fixture, and the row goes to the growth mechanism as a structural row."
 
-## 9. Ambition record
+**The read.** The growth row g1, block 50090-50109 (20 seeds, dev, exposed). Judged pairings: E.S1 + growth and F2 +
+growth. "A pairing passes only if it passes every bar on both (a) and (b), never on either one alone". Not published
+when this was written (reader branch head 3fcbafc00, fetched 2026-12-10 14:50 CST).
 
-Axis: depth, with altitude. Rung picked: a design written as a diff, each open part carrying its candidates, the
-read that picks and the readings in advance. The rung above is a frozen, sized set of deciding experiments. It
-was not picked because sample size is measured and frozen by the owning threads and their reviewers (P1
-amendment), not by a design note. Outside judge: the project's own counted rows and signed readings, the plan's
-reds, and a fresh debate round on this file.
+**What its outcomes mean, written by that thread before the block (dated line g1-1).**
+- Reviewer C: "If inters passes while GE learns no C, the limit is E.S1's surplus margin on old labels drowning a new
+  label, not line capacity. In that case F2 + growth is the real candidate." And: "If inters fails, generic grown lines
+  add no usable capacity on this fixture, and what makes a line task-specific is the join rule's job."
+- Reviewer D, for every result note: "The judged stand-ins add lines without selection. A fail on (a) or (b) does not
+  show that real, selected joins fail. That needs the live re-read."
+- In every result: "Real joined units need their own re-read on this row's bars on the live join path before any live
+  claim. This row's results are dev results on fixture stand-ins; adoption waits for joins being on and for that
+  re-read."
 
-## 10. Debate record
+By those sentences the block cannot adopt a reader and cannot show that joins fail. It chooses what that thread reads
+next.
 
-To be added after each round, with the reports kept verbatim in `debate/`.
+**Owed, and not this thread's to write.** Which live path needs one reader to hold several label sets. On the posed
+path a reader belongs to one posed actor (the install design writes "Only that reader's neuron weights"), and the
+three-task cell is a dev fixture. The answer decides whether K1 blocks the engine or one fixture. Owner: the reader
+thread or the coordinator.
+
+**One idea passed on.** Two round-1 reviewers, working apart, noted that accuracy below chance does not tell
+overwritten weights from old labels being out-voted at the read, and that a read restricted to the old labels' neurons
+would. It is in `note-reader-thread-restricted-read-1210.md`, unsigned, for C and D to take or leave.
+
+### K2. Growth against a network built in advance (rows P14b and P4)
+
+Owner: the G3 thread (reviewers A and B) for T1's arms, and the G9 campaign for the engine-level read.
+
+**Signed.** The two sentences in section 3.2, each with its own "Not shown". And reviewer B's sentence for Luan on the
+earlier 8-seed run, whose signed reading against random units is INCONCLUSIVE: "On one small test problem, over 8 fresh
+seeds, growing new neurons let the brain solve a problem it could not solve without them (8 of 8 against 0 of 8). In
+every one of those 8 the answer weights were installed at sleep from the brain's own proof that a solution exists, not
+learned step by step. Adding random neurons instead also worked on 5 of 8, 4 of them by ordinary learning, so this run
+does not show that choosing the neurons beats adding them at random." B's dated line adds that those 4 were
+"taught-on-warm-keys learning".
+
+**What kind of problem the counted fixture is.** The G10 generator contract calls i.S1C0 "The state problem". The G2
+record reads the same cell this way: "S1C0 plain max 0.5 over 150 epochs", and "S1C0 with explicit history solved after
+1 epoch". The presized control of that record "must NOT solve S1C0 plain (no state; exact bound)". So on this fixture
+a presized stateless layer is defined to fail, and the counted rows hold no arm with explicit history in the key.
+
+**Not measured.** Growth against any network that held its final units from the first presentation; any second
+fixture; live use. (Reviewer A's two "Not shown" clauses; ledger rows I3 and C-e4.)
+
+**The read, and the reds that judge it (plan, Part F).** T1's arms in row G3, "a column-sized batch vs single neurons
+grown next to the worst readouts vs a presized network of the final size vs random attachment, at the same neuron
+budget", and row G9's arm "growth OFF at the engine's final size". Not run.
+- G-R3: "targeted growth does not beat presized-selected features and random growth on the new mapping
+  prospectively". And: "G7's T1, the column-sized batch needs 20% or more extra neurons than single-neuron growth at
+  equal accuracy or forgets more (a presized network matching both means growth earns nothing)".
+- G-R9: "(i) the engine does not prospectively solve, at the bar, a problem its presized growth-OFF twin fails".
+
+**What a red or a tie means, in P4d's and the plan's words.** "A measured null never deletes an owner-drawn part (the
+two networks, the reservoir, the return path): its implementation is reverted, it is not claimed, and the owner decides
+on the evidence; a part of decision C whose deciding test reds (plan G7: T1-T4) is deleted and the owner told, as the
+brief the owner chose C from states, after the one 10x re-test the P8 null-scale amendment requires" (P4d). On
+retention: "what growth has earned if a presized brain keeps as much is the owner's question, on that evidence" (plan
+row G9, note of 12-10). Still the owner's: "whether a G-R9 null on an owner-drawn part changes the directive (asked
+when one lands)" (plan, the owner-reserved list).
+
+d1 wrote its own tie sentences here. They are cut (section 8). Decision 1 is in section 5. Round 1's proposals for the
+missing comparison are in the reports (ledger rows I3, C-e4 and C-g), unsigned, for the G3 thread.
+
+### K3. What the reservoir adds (row P7c)
+
+Owners: the thread that holds task T129 (the stream test), and reviewers C and D (the G9 campaign's posed arms).
+Candidates: carried state against a reset twin, and recurrent wiring against none.
+
+**On the live stream.** Plan row G1 records "live D near -0.006 for every candidate, inside band_D", and cautions that
+"G1(b)'s candidate comparison did not show live D sensitive to a carrying defect". The README says of it: "The earlier
+result on this question was a null on a stream with no usable history." Red G-R1 carries the consequence: "on a null,
+\"carried state helps\" is refused; the reservoir is claimed only by G-R9".
+
+**On posed problems (G9 re-cut, reviewers C and D, 2026-12-05).**
+- One-turn problems: "On those problems the reservoir is a fixed random threshold layer over the encoder." They are
+  "BLIND on 8 of 8 seeds".
+- Three-turn problems: "The i.* and U families are three turns." There "recurrence reaches the read lines; whether it
+  changes their answers is NOT YET MEASURED, since no learner solved them."
+- Which arms can be read where: "A reservoir-crediting arm counts only on a problem labelled REACHES ANSWERS", and that
+  term "means an arm whose contrast is the recurrent wiring, a join or leave, or carried state." An arm that removes or
+  swaps the whole pool "stays readable on one-turn problems, but its claim sentence credits the projection, not the
+  recurrence."
+- "NOT YET REACHABLE is a structural not-read. It carries no null record and deletes nothing (P8's deletion on a null
+  does not apply). It re-opens when the read-length row lands or when the three-turn answers are re-read with a solved
+  learner."
+
+**An owed link.** Since that ruling a learner does solve a three-turn problem: i.S1C0, 24 of 24 (section 3.2). That is
+the condition the ruling's second fold names for a re-read, and its labels are "bound to the posed reader at 9ae29fd4
+and to one-tick reset reads". This thread found no record that anyone has re-read them. Owner: reviewers C and D. One
+related line from the G3 thread, on i.S1C0 with every grown unit removed, gives the pair separations as "1.0583, 1.0427
+(the reservoir already separates them), 0.0211 and 0.0596 (hard)". The file does not say whether that carry is
+recurrent wiring.
+
+**The reads, and where each stands.**
+1. README step 3, "A new carried-versus-settled test" on the raw-frame stream. Task T129 is paused by Luan (row P18):
+   "Re-open after the reservoir / encoder input-widening row, with a new version." Its own prior: "a null is expected;
+   it is recorded with its scale and owes one 10x re-test before any deletion."
+2. Luan's ruling of 12-05, item 3: "keep-state versus reset on that copy is measured (with replay determinism) before
+   the F32 build." The ruling was routed to the G5 instrument thread and the steps 6-8 thread. Not run, as far as this
+   thread read.
+3. The G9 campaign's arms, on hold (row P18).
+4. The join contrast (row P6c).
+
+**What a null means.** The reservoir is owner-drawn, so P4d's sentence in K2 applies: its implementation is reverted,
+it is not claimed, and Luan decides.
+
+### K4. Who answers when no problem is named (row P11b)
+
+The posed door names the problem. Chat input names none. Plan row G0 landed "The learned route consumed by the reply",
+and "The repaired learner is the incumbent every later G row must beat." No record this thread read designs the choice
+among posed readers for an unnamed input. Nothing is designed here.
+
+### K5. What the guards and the certificate cost (row P16)
+
+Measured: the staged pair read costs "0.06 to 0.08 s per candidate" (learnability look). Debts written by their owners:
+the certificate at 2,048 lines "is owed a timing row before any live use" (install design, section 7); and for a reader
+widened per label, "weight memory is labels x total lines", which is "about 2.6 x 10^10 weights" at 10^4 labels with
+256 lines each (growth draft, g1 item 7). Row G11 is the instrument and is not pre-registered. Nothing is added here.
+
+## 5. What is Luan's
+
+Nothing in this design assumes an answer to any of these.
+
+1. **A tie with a presized network (review decision 1).** "If a presized twin ties the growing engine on learning,
+   retention and cost, what happens to growth?" The reds are written (K2). What Luan does with a tie is not. The
+   review recommended deciding when the result is in. A round-1 reviewer argued the reading should be fixed before the
+   data. Both are Luan's options.
+2. **May a saved answer be disturbed by what comes later (decision 2).** Row P20b. Section 1 shows what depends on it.
+3. **May the pool grow, and must decision C's wiring hold in the first slice (decisions 5 and 7).** Row P6d.
+4. **Does a correction change one item or the rule (decision 6).** Row P10. Asked on 12-10, not yet answered. The
+   plan change Luan approved for row G5 waits on it.
+5. **May the brain install an answer its certificate proves, labelled "not learned".** Row P13d.
+6. **First live use.** Of filtered births: "First live use is Luan's." Of the install: "the install's first live use is
+   Luan's".
+
+Decisions 3 and 4 of the review were answered by Luan on 12-10 and are in the plan (rows G9 and G10).
+
+Not Luan's, and without an owner: the A/B that leaves one growth form and one reader (row P9e). The coordinator
+assigns it.
+
+## 6. What closes the open rows
+
+No change to the README's deciding path, and no new order. The reads below are the ones the rows name, grouped by who
+runs them.
+
+| Who | Reads | Where each stands |
+|---|---|---|
+| Reader thread | Growth block g1 (K1) | Run; not published when this was written |
+| G3 thread | The breadth-against-held-silence row and a second fixture (P5b); the loop arms (P3b); T1's arms (P14b); the feed arms (P6e); the first-live-use guards (section 1, item 4) | Owed; arms not run; guards "not started" on 12-06 |
+| Join-caller thread | J2 against J3 (P6c) | Drafted |
+| G5 instrument thread and steps 6-8 thread | Keep-state against reset on the posed copy (K3, read 2) | Not run, as far as this thread read |
+| Whoever holds T129 | The step 3 re-cut (K3, read 1) | Paused by Luan until input widening |
+| Reviewers C and D | A re-read of the recurrence labels, now that a three-turn problem is solved (K3) | No record found |
+| G5 thread | Tuning port, rule arms, return path (P9c, P9d, P11c) | Pre-data; needs a solved posed population and the D10 ruling |
+| G4 thread | T2, T3, T4 wiring (P14c) | Not read by this thread |
+| G6 thread | Sleep reads (P13c) | After R2/R3 |
+| G9 campaign | Engine arms (P8b, P14d, K2, K3) | On hold behind the reader row |
+| Nobody yet | Row G11's pre-registration (P16); the one-growth-form A/B (P9e); who answers an unnamed input (P11b) | Owed |
+
+## 7. What this thread did not read, and what it could not reconcile
+
+**Not read.** Row G4's drafts. Row G5's drafts. Row G6's pre-registration and amendments. The input rows and the
+raw-frame records. The G10 record beyond its index. The one-grower rulings. G3's open-values list
+(`g3/G3-OPEN-VALUES-1205.md` in the project library), which holds the budget multiplier. The join design's r3 beyond
+items 1 and 2. The posed path's cold-teach, context-witness, newborn-window and survival-draw designs, beyond what the
+learnability look quotes. `evidence/g7-organizing-unit.md`. Each owning thread should check its own rows; a correction
+from an owning thread replaces the line it corrects.
+
+**Not reconciled.**
+
+1. Two certificates. G3's frozen pre-registration (2.4) defines one. The counted rows report kinds from another, the
+   posed path's exact certificate (SEPARABLE_IN_CONE, CAPACITY_IN_BAND and others). This thread did not read how the
+   second maps onto the first's five outcomes, or whether both stay.
+2. The install. Its design header reads "Design r0, NOT BUILT, design only" (12-07). Reviewer B's note of 12-08 records
+   that "all 8 GROWTH solves are certificate INSTALLS on night 1". This thread did not read the build record between
+   the two.
+3. Two gates. Plan row G7 says "Still owed: the label gate". A `gates/unit_label_gate.py` is on `main`, and the policy
+   manifest lists it under P4 beside `gates/lake_rebuild_gate.py`. This thread did not read what either covers of
+   P4d's gate specification (row P19).
+4. G3's pre-registration. Its title on `main` still reads as a draft that is not frozen. Commit 1d99ff461, "docs(g3):
+   freeze the T111 pre-registration", is the freeze record this design cites.
+5. Claimability. T131 has no plan row and no row in `main`'s tasks.md. The join design, the install design, the filter
+   design and its counted rows, the reader thread's blocks and the G9 re-cut are on branches. Under P4c's amendment a
+   build that has not reached `main` cannot be claimed. Every "not on main" quote here is a record of a decision or a
+   result on a branch, not a project claim.
+
+## 8. Withdrawn from d1
+
+- **The mean reader (d1's candidate (b)), with its prediction table.** Why, in this thread's own check of the design
+  critic's finding. The reader thread's twin re-teaches the same texts with the labels swapped. Under d1's rule a
+  label's neuron holds the mean of every code deposited to it. Write S1 and S2 for the summed codes of the texts first
+  taught as label 1 and label 2, T for the epochs of the first teaching, and t for the epochs of the swap. Neuron 1
+  then holds (T S1 + t S2) / (T + t) and neuron 2 holds (T S2 + t S1) / (T + t), over the same item count. On a text x
+  first taught as label 1, the lead of neuron 1 over neuron 2 is ((T - t) / (T + t)) times (S1 - S2) . x. It reaches
+  zero only at t = T. With equal epochs the swapped labels end at chance, the twin's task is not learned, and the cell
+  reads NOT READ, "which is not a pass" by that thread's rule. A target-only mean cannot take a correction. The same
+  reviewer showed that two other predictions held by construction, and that a problem can be separable by some
+  weights and not by means, in which case no growth is licensed and the mean reader never learns it.
+- **The 3 x 2 offline check.** It could not tell its two factors apart (ledger row C-c).
+- **K1's three outcomes** for the growth block. The reader thread wrote its own before the block.
+- **K2's tie sentences** ("growth earns nothing. P4d then deletes"), its three things "growth could still earn", and
+  its own choice of a second fixture.
+- **K3's premise** that posed problems are one turn long, and its sentence on which arms count.
+- **K4's "a computed gate, not a trained one".**
+- **Rule B as decided; the single tags on rules C and E; life step 5's "silent on the held texts of other solved
+  problems".**
+- **Mechanism stories**: the band edge, "broad units are the learnable ones", "a single random unit is enough". Their
+  sources call them hypotheses or report-only.
+- **Paper-based expectations inside the knots**, and d1's section 7. The two research rounds stay as background in
+  `research-round2-digest.md` and `research-round3-digest.md` (29 sources, URLs in `SOURCES.md`). By rule 2 of section 0
+  they decide nothing.
+
+## 9. Debate record and ambition record
+
+**Round 1, on d1 (2026-12-10).** Reports are verbatim in `debate/`; the fold is `debate/d1-round1-fold.md`.
+
+| Reviewer | Saw | Result |
+|---|---|---|
+| Scope | d1, the pack, plan and policy | "Not settled by its own section 0": 2 blockers, 7 majors |
+| Accuracy | d1 sections 1, 2, 3 and 5 against their sources | 14 claims wrong or overstated, 3 of them blocking |
+| Independent analyst | Nine pack files, never the design | Out-voting and overwriting are not told apart; growth against a full-size network is "Not shown" |
+| Design critic | d1 and eight pack files | 3 blockers: the mean reader's ladder row, rule B, and a growth test that could not fail growth |
+
+All eight blocking findings were re-checked against the records by this thread and hold.
+
+**Round 2, on d2.** To be added.
+
+**Ambition record.** Axis: depth. Rung picked: a register in which every row is backed by a quoted record or says what
+is owed, checked by reviewers who re-derive each quote from its source. The rung above is pre-registering the owed
+reads themselves. It was not picked because sample size and seeds belong to the owning threads' pre-registrations and
+their reviewers (P1 amendment), not to a design note. Outside judge: the quoted records, and a fresh debate round held
+to the blocker definition in section 0.
