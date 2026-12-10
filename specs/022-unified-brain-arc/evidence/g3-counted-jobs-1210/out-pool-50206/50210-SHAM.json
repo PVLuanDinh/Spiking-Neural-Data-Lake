@@ -1,0 +1,117 @@
+{
+ "seed": 50210,
+ "arm": "SHAM",
+ "label": "selective growth on one fixture (i.S1C0), fixture width, dev brain seed 0 binds",
+ "platform": "AMD64|py3.14|numpy2.5.1|scipy-openblas|blas1",
+ "tier": "SOLVED-HELD",
+ "solved_at": 50,
+ "stop_read": {
+  "right": 8,
+  "n": 8,
+  "min_lead": 0.2172850937138655,
+  "all_right": true,
+  "floors": true
+ },
+ "held_read": {
+  "right": 8,
+  "n": 8,
+  "min_lead": 0.2172850937138655,
+  "all_right": true,
+  "floors": true
+ },
+ "checkpoints": [
+  {
+   "epoch": 25,
+   "teach": [
+    6,
+    -0.2591101935356308,
+    1.447491215927491
+   ],
+   "read": {
+    "right": 6,
+    "n": 8,
+    "min_lead": -0.2591101935356308,
+    "all_right": false,
+    "floors": false
+   },
+   "certificate": {
+    "kind": "CAPACITY_IN_BAND",
+    "why": null,
+    "margin": 0.10036285337130359,
+    "T": 0.21124869985126793,
+    "split": {
+     "CAPACITY_IN_BAND": 14
+    },
+    "support": [
+     0,
+     1,
+     4,
+     5
+    ]
+   },
+   "offers": [
+    {
+     "ordinal": 1,
+     "uid": 51,
+     "item": null,
+     "fires_on_support": [
+      false,
+      false,
+      false,
+      false
+     ],
+     "column_seconds": 18.44642200000817,
+     "outcome": "admitted",
+     "recert": {
+      "kind": "SEPARABLE_IN_CONE",
+      "why": null,
+      "margin": 2.8651268119773334,
+      "T": 0.21124869985126793,
+      "split": {
+       "SEPARABLE_IN_CONE": 14
+      },
+      "support": []
+     },
+     "judged": {
+      "lift": true,
+      "column": "lift",
+      "y_fails": false
+     },
+     "jitter": {
+      "label": "enumerated",
+      "texts": [
+       "oak owl",
+       "oak fox",
+       "elm owl"
+      ],
+      "distinct_key_sets": 1,
+      "reading": "robust"
+     }
+    }
+   ]
+  }
+ ],
+ "nights": [],
+ "install_night": "none",
+ "night_stop": null,
+ "provenance": "LEARNED",
+ "cone_moved_by_teaching": false,
+ "ablation": null,
+ "counted_solve": true,
+ "loop": {
+  "epoch": 90,
+  "draws": 1,
+  "admitted": 1,
+  "offers_licensed": 0,
+  "ordinal": 1,
+  "stopped": "judged lift"
+ },
+ "held_moved": [],
+ "max_abs_w": 1.9921278652431822,
+ "w_max": 4.0,
+ "faults": [],
+ "resumed_at": [],
+ "jitter_label": "jitter on the unit's distinct support texts (items sharing a text shift together)",
+ "sham_label": "SHAM y/p: P's reader drives on its posed key per item (random-feedback form)",
+ "guard_label": "fixture plants by live identity"
+}
