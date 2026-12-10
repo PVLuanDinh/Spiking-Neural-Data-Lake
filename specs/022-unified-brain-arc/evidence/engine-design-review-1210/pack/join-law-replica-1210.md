@@ -11,9 +11,11 @@ quantity the project's test computes with a dense solver (excerpt B5). Nothing h
 
 How to read the output: each value is the mean over 16 runs, plus or minus its standard error. "law" is the
 closed-form value for the same sign pattern, evaluated exactly. Sixty comparisons of a mean with its law are
-printed; the largest gap is about 2.4 standard errors (positive-weight entries at N = 512 under the 8 to 1 mix),
-which is within what sixty comparisons produce by chance. "|mean weight|" is the absolute value of each run's mean,
-as in the project's test, so it has a noise floor of about 0.002 where the law says 0.
+printed. Fifty-three are within 2.4 standard errors (the largest is positive-weight entries at N = 512 under the
+8 to 1 mix), which is within what that many comparisons produce by chance. The other seven are all "|mean weight|"
+at settings where the law is about 0. That value is the absolute value of each run's mean, as in the project's
+test, so it has a noise floor of about 0.002 there, and those seven sit 3 to 6 standard errors above the law.
+(Corrected 2026-12-10 after debate round 1: this paragraph first said that all sixty were within 2.4.)
 
 ## The script
 
@@ -167,6 +169,86 @@ all E
   N 4096 | born entries still on their original source 0.5054 +- 0.0021 (law 0.5019); positive-weight 0.0048 +- 0.0007 (law 0.0039); negative-weight 1.0000 +- 0.0000 (law 1.0000)
          | |mean weight| 0.0955 +- 0.0002 (law 0.0955) | top |eigenvalue| 0.886 +- 0.001; seeds whose top mode is real positive 1.00, real negative 0.00 | share of all entries whose source is a joined unit 0.867 +- 0.000
          | re-pointed per join 12.50 +- 0.02 | coin draws so far 55,207,725 (row draws so far 61,440)
+
+skip sampler over M = 2000 matched entries, p = 2/501 (law: mean 7.984, variance 7.952):
+  hits mean: coin 7.998, skip 8.021 | variance: coin 7.857, skip 7.929 | first hit index mean: coin 248.694, skip 247.233 | draws per join: coin 2000.000, skip 9.021
+````
+
+## Second run: the coin switched off (node coin-off-check.js 16)
+
+Added 2026-12-10 after debate round 1, for finding D6 of the note. The script is the one above with one line
+changed: `const chance = 2 / (n + 1);` became `const chance = 0; // COIN OFF: no existing entry is re-pointed`.
+
+How to read this run:
+
+- Everything else is the same, the random numbers included. The coin's random numbers are still drawn and thrown
+  away, so both runs draw the same rows and the same weights. "coin draws so far" therefore counts random draws
+  consumed. None of them re-points an entry: "re-pointed per join" is 0.00 everywhere.
+- The "law" printed beside "born entries still on their original source" is still the law of the coin as built.
+  With the coin off every born entry stays where it was (1.0000), so those columns are expected to differ from
+  their law. They are not failed checks.
+- "|mean weight|" is the same as in the first run, digit for digit, because no weight differs between the runs.
+- What to compare with the first run: "top |eigenvalue|" and "share of all entries whose source is a joined unit".
+  Here the top eigenvalue is 0.421 at every size and for every sign mix. In the first run it rises to 0.691 under
+  the 8 to 1 mix and to 0.886 with only excitatory joiners.
+- Why it does not rise here: when no old row is changed, each joiner listens only to earlier units and to itself.
+  In order of joining the matrix is block lower-triangular, so its eigenvalues are those of the born block plus
+  each joiner's summed weight onto itself.
+- The limits of the first run apply unchanged. Nothing here is a project measurement.
+
+````text
+born pool N0 = 256, k = 8, w = 0.25; predicted bulk 0.4082; the ruled outlier line 1.5 x bulk = 0.6124; mean-drift line 0.0510; 16 seeds; value +- standard error
+
+COL mix, 8 E then 1 I (the test file's _col_sign)
+  N  257 | born entries still on their original source 1.0000 +- 0.0000 (law 0.9961); positive-weight 1.0000 +- 0.0000 (law 0.9922); negative-weight 1.0000 +- 0.0000 (law 1.0000)
+         | |mean weight| 0.0019 +- 0.0003 (law 0.0000) | top |eigenvalue| 0.421 +- 0.003; seeds whose top mode is real positive 0.31, real negative 0.06 | share of all entries whose source is a joined unit 0.000 +- 0.000
+         | re-pointed per join 0.00 +- 0.00 | coin draws so far 1,018 (row draws so far 16)
+  N  512 | born entries still on their original source 1.0000 +- 0.0000 (law 0.5751); positive-weight 1.0000 +- 0.0000 (law 0.2901); negative-weight 1.0000 +- 0.0000 (law 0.8600)
+         | |mean weight| 0.0147 +- 0.0005 (law 0.0151) | top |eigenvalue| 0.421 +- 0.002; seeds whose top mode is real positive 0.31, real negative 0.06 | share of all entries whose source is a joined unit 0.154 +- 0.001
+         | re-pointed per join 0.00 +- 0.00 | coin draws so far 410,412 (row draws so far 4,096)
+  N 1024 | born entries still on their original source 1.0000 +- 0.0000 (law 0.4108); positive-weight 1.0000 +- 0.0000 (law 0.0846); negative-weight 1.0000 +- 0.0000 (law 0.7370)
+         | |mean weight| 0.0393 +- 0.0004 (law 0.0394) | top |eigenvalue| 0.421 +- 0.002; seeds whose top mode is real positive 0.31, real negative 0.06 | share of all entries whose source is a joined unit 0.403 +- 0.001
+         | re-pointed per join 0.00 +- 0.00 | coin draws so far 2,272,827 (row draws so far 12,288)
+  N 2048 | born entries still on their original source 1.0000 +- 0.0000 (law 0.3282); positive-weight 1.0000 +- 0.0000 (law 0.0247); negative-weight 1.0000 +- 0.0000 (law 0.6317)
+         | |mean weight| 0.0597 +- 0.0003 (law 0.0599) | top |eigenvalue| 0.421 +- 0.002; seeds whose top mode is real positive 0.31, real negative 0.06 | share of all entries whose source is a joined unit 0.615 +- 0.001
+         | re-pointed per join 0.00 +- 0.00 | coin draws so far 10,603,433 (row draws so far 28,672)
+  N 4096 | born entries still on their original source 1.0000 +- 0.0000 (law 0.2745); positive-weight 1.0000 +- 0.0000 (law 0.0072); negative-weight 1.0000 +- 0.0000 (law 0.5417)
+         | |mean weight| 0.0742 +- 0.0002 (law 0.0744) | top |eigenvalue| 0.421 +- 0.002; seeds whose top mode is real positive 0.31, real negative 0.06 | share of all entries whose source is a joined unit 0.764 +- 0.000
+         | re-pointed per join 0.00 +- 0.00 | coin draws so far 46,575,275 (row draws so far 61,440)
+
+alternating E / I
+  N  257 | born entries still on their original source 1.0000 +- 0.0000 (law 0.9961); positive-weight 1.0000 +- 0.0000 (law 0.9922); negative-weight 1.0000 +- 0.0000 (law 1.0000)
+         | |mean weight| 0.0019 +- 0.0003 (law 0.0000) | top |eigenvalue| 0.421 +- 0.003; seeds whose top mode is real positive 0.31, real negative 0.06 | share of all entries whose source is a joined unit 0.000 +- 0.000
+         | re-pointed per join 0.00 +- 0.00 | coin draws so far 1,018 (row draws so far 16)
+  N  512 | born entries still on their original source 1.0000 +- 0.0000 (law 0.4995); positive-weight 1.0000 +- 0.0000 (law 0.4990); negative-weight 1.0000 +- 0.0000 (law 0.5000)
+         | |mean weight| 0.0013 +- 0.0002 (law 0.0001) | top |eigenvalue| 0.421 +- 0.002; seeds whose top mode is real positive 0.31, real negative 0.06 | share of all entries whose source is a joined unit 0.155 +- 0.001
+         | re-pointed per join 0.00 +- 0.00 | coin draws so far 392,705 (row draws so far 4,096)
+  N 1024 | born entries still on their original source 1.0000 +- 0.0000 (law 0.2496); positive-weight 1.0000 +- 0.0000 (law 0.2493); negative-weight 1.0000 +- 0.0000 (law 0.2500)
+         | |mean weight| 0.0011 +- 0.0002 (law 0.0001) | top |eigenvalue| 0.421 +- 0.002; seeds whose top mode is real positive 0.31, real negative 0.06 | share of all entries whose source is a joined unit 0.403 +- 0.001
+         | re-pointed per join 0.00 +- 0.00 | coin draws so far 1,964,548 (row draws so far 12,288)
+  N 2048 | born entries still on their original source 1.0000 +- 0.0000 (law 0.1248); positive-weight 1.0000 +- 0.0000 (law 0.1246); negative-weight 1.0000 +- 0.0000 (law 0.1250)
+         | |mean weight| 0.0007 +- 0.0002 (law 0.0001) | top |eigenvalue| 0.421 +- 0.002; seeds whose top mode is real positive 0.31, real negative 0.06 | share of all entries whose source is a joined unit 0.615 +- 0.001
+         | re-pointed per join 0.00 +- 0.00 | coin draws so far 8,253,967 (row draws so far 28,672)
+  N 4096 | born entries still on their original source 1.0000 +- 0.0000 (law 0.0624); positive-weight 1.0000 +- 0.0000 (law 0.0623); negative-weight 1.0000 +- 0.0000 (law 0.0625)
+         | |mean weight| 0.0007 +- 0.0002 (law 0.0000) | top |eigenvalue| 0.421 +- 0.003; seeds whose top mode is real positive 0.31, real negative 0.06 | share of all entries whose source is a joined unit 0.764 +- 0.001
+         | re-pointed per join 0.00 +- 0.00 | coin draws so far 33,415,708 (row draws so far 61,440)
+
+all E
+  N  257 | born entries still on their original source 1.0000 +- 0.0000 (law 0.9961); positive-weight 1.0000 +- 0.0000 (law 0.9922); negative-weight 1.0000 +- 0.0000 (law 1.0000)
+         | |mean weight| 0.0019 +- 0.0003 (law 0.0000) | top |eigenvalue| 0.421 +- 0.003; seeds whose top mode is real positive 0.31, real negative 0.06 | share of all entries whose source is a joined unit 0.000 +- 0.000
+         | re-pointed per join 0.00 +- 0.00 | coin draws so far 1,018 (row draws so far 16)
+  N  512 | born entries still on their original source 1.0000 +- 0.0000 (law 0.6248); positive-weight 1.0000 +- 0.0000 (law 0.2495); negative-weight 1.0000 +- 0.0000 (law 1.0000)
+         | |mean weight| 0.0193 +- 0.0004 (law 0.0192) | top |eigenvalue| 0.421 +- 0.002; seeds whose top mode is real positive 0.31, real negative 0.06 | share of all entries whose source is a joined unit 0.153 +- 0.001
+         | re-pointed per join 0.00 +- 0.00 | coin draws so far 421,526 (row draws so far 4,096)
+  N 1024 | born entries still on their original source 1.0000 +- 0.0000 (law 0.5312); positive-weight 1.0000 +- 0.0000 (law 0.0623); negative-weight 1.0000 +- 0.0000 (law 1.0000)
+         | |mean weight| 0.0503 +- 0.0004 (law 0.0505) | top |eigenvalue| 0.421 +- 0.002; seeds whose top mode is real positive 0.31, real negative 0.06 | share of all entries whose source is a joined unit 0.402 +- 0.001
+         | re-pointed per join 0.00 +- 0.00 | coin draws so far 2,476,383 (row draws so far 12,288)
+  N 2048 | born entries still on their original source 1.0000 +- 0.0000 (law 0.5078); positive-weight 1.0000 +- 0.0000 (law 0.0156); negative-weight 1.0000 +- 0.0000 (law 1.0000)
+         | |mean weight| 0.0767 +- 0.0002 (law 0.0769) | top |eigenvalue| 0.421 +- 0.002; seeds whose top mode is real positive 0.31, real negative 0.06 | share of all entries whose source is a joined unit 0.614 +- 0.001
+         | re-pointed per join 0.00 +- 0.00 | coin draws so far 12,147,781 (row draws so far 28,672)
+  N 4096 | born entries still on their original source 1.0000 +- 0.0000 (law 0.5019); positive-weight 1.0000 +- 0.0000 (law 0.0039); negative-weight 1.0000 +- 0.0000 (law 1.0000)
+         | |mean weight| 0.0955 +- 0.0002 (law 0.0955) | top |eigenvalue| 0.421 +- 0.002; seeds whose top mode is real positive 0.31, real negative 0.06 | share of all entries whose source is a joined unit 0.764 +- 0.000
+         | re-pointed per join 0.00 +- 0.00 | coin draws so far 55,207,725 (row draws so far 61,440)
 
 skip sampler over M = 2000 matched entries, p = 2/501 (law: mean 7.984, variance 7.952):
   hits mean: coin 7.998, skip 8.021 | variance: coin 7.857, skip 7.929 | first hit index mean: coin 248.694, skip 247.233 | draws per join: coin 2000.000, skip 9.021
