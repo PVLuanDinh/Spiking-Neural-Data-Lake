@@ -1649,7 +1649,12 @@ def _refit_slice(neuro, buf_y):
     early returns end that refit (the same conditions, in the same order)."""
     import torch
 
-    from snn_data_lake.growth.ng_snn import REFIT_MIN_HOLDOUT, marginal_holdout, refit_holdout
+    from snn_data_lake.growth import ng_snn
+    from snn_data_lake.growth.ng_snn import marginal_holdout, refit_holdout
+
+    # The engine's refit floor: named REFIT_MIN_HOLDOUT once ENFORCER-GAP4 lands (490de9a3a),
+    # the literal 3 in NeurogenesisSelfImprove._refit until then. Same value either way.
+    REFIT_MIN_HOLDOUT = getattr(ng_snn, "REFIT_MIN_HOLDOUT", 3)
 
     n = len(neuro._buf_x)
     holdout, n_cat = refit_holdout(n), len(set(buf_y))
