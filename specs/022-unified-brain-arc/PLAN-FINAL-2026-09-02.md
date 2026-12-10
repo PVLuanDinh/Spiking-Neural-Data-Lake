@@ -1855,6 +1855,16 @@ and `Brain._sleep_caps` holds `structural` only. The sleep tick keeps `Structura
     an A+B composition task, shared collaborating batches must beat task-exclusive batches in held-out transfer
     without crossing the old-task retention bound; neuter cross-batch projections as the causal control. Compare
     every added mechanism with its simpler equal-capacity and equal-compute arm before crediting it.
+    *DATED 2026-12-10, two reuse controls (Owner, 2026-12-10, verbatim, approving the engine design review's proposed plan changes (`evidence/engine-design-review-1210/engine-design-review-2026-12-10.md`, section 9): "Add the two reuse controls
+    to row G3's reuse contract. That contract was saved by Luan on 2026-09-27, so this is Luan's to approve."):*
+    a reuse claim on the A+B task also reads (i) a shuffled-label twin: a brain given the same number of batches per
+    task, grown by the same procedure from the same inputs with the task labels shuffled, so that unit count and
+    threshold calibration alone cannot pass; and (ii) SC-012b's equal-count silencing on the A+B solve: silencing the
+    batches the solve reuses must cost its held-out score more than silencing an equal number it does not reuse.
+    Red: the shared arm does not beat the twin, or the two silencings cost the same. G3's pre-registration
+    (`evidence/g3-growth-loop.md`) is frozen and this note does not edit it: the two controls enter it by its own
+    dated amendment, with their wording for G-R3, before any seed of the reuse cell. This wording has not been
+    through a review round.
   - **Feed (connection 2).** Every admitted new neuron keeps its identity and its lineage to its problem, and projects
     into the G1 reservoir through declared input synapses, so its spikes drive the reservoir. Arms: fed; the same
     neurons read directly by the readout (no reservoir); a feed from norm-matched random units. A separate arm lets a
