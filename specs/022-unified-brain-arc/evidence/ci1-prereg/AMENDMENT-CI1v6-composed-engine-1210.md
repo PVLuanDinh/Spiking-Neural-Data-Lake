@@ -1,6 +1,7 @@
 # CI1 v6 amendment: the composed engine (DRAFT, dated 2026-12-10, pre-data)
 
-Status: DRAFT 2026-12-10, for A and B to freeze. A and B ruled option (b) on the A4 stop: a dated, pre-data amendment
+Status: DRAFT 2026-12-10. A and B confirmed it with changes (folded below); it stays a DRAFT until the third cause
+is bisected (DONE 2026-12-10: bf9ca4581, intended; see s1) and the PENDING-LOCK values have landed. A and B ruled option (b) on the A4 stop: a dated, pre-data amendment
 to CI1 v6 (frozen sha256 1ee6d48e...). Until A and B freeze it, no CI1 calibration or counted run starts on the
 composed tree.
 
@@ -60,6 +61,24 @@ Result:
   differ from pre-compose, and E_DEFAULT's task-2 count is 7 against 8. That cause lies elsewhere in the compose range
   and is **not isolated here**. It is named, not guessed.
 
+**Dated addition 2026-12-10: the third cause is bf9ca4581.** "G3 tie-order fix: rank admission by (passes, float64
+score, pool index)", 2026-12-06, ruled by A and B (topk-tie-order-DESIGN-1206.md r1, 09:39Z). It is an intended compose
+change, not a defect.
+
+Mechanism: select_block used to rank candidates by the float32 sum `score + passes * 1e12`, which tied every passing
+candidate, so torch.topk's unspecified order picked among them. It now ranks lexicographically by (passes, float64
+score, pool position), so a different block of drawn candidates is admitted from the same pool.
+
+How it was found: the fit inputs are identical (same rows, labels and refit tick on both trees, with seed and sign
+reverted), and W first differs inside NGSNN.fit. candidate_lifecycle.py changed in only three compose commits, and
+bf9ca4581 is the one touching admission order. A full-range git bisect was abandoned: older G3-side commits lack the
+prune switch and skip.
+
+**Revert check:** on 6ab76fd6e, apply `git revert --no-commit bf9ca4581`, and revert seed and sign as above
+(bis.py). J's W (b34e995b), E_DEFAULT's task-1 W (ed11cf46) and its task-2 count (8) then equal pre-compose byte for
+byte. So the three causes (T4 sign, per-refit seed c2418a74, tie order bf9ca4581) account for the whole difference in
+these arms. No other compose commit is needed to explain it.
+
 ## 2. E_REFIT and E_DEFAULT: 3 vs 25 units
 
 At seed 750_090, task 1, pre-compose 6380fd807 grows 3 units and the composed tree grows 25. Traced: on the composed
@@ -77,6 +96,9 @@ One disclosure goes with the description. "The default-path grower" now means th
 and per-refit seed. v6's wording "not today's unmodified brain" stays true. No arm description changes, so nothing goes
 back to A and B before calibration on this item. A and B may rule otherwise.
 
+Report-only (A+B 2026-12-10, not a v6 change): calibration reports the unit count per arm per seed, because the count
+is seed-sensitive (3 to 25 here at one seed).
+
 ## 3. Every v6 value that depends on engine behaviour, re-derived
 
 **Reduction and tolerance.** The full CI1 cell (brain, PROJ front end, pool, 10 tasks) is a heavy run. The leak guard
@@ -90,6 +112,9 @@ It measures the direction and the mechanism, not CI1's numbers: features are syn
 features. So no reduced value below replaces a v6 number. Each one is either "rule unchanged, value measured by
 calibration" or PENDING-LOCK.
 
+The proxy max moving 31 -> 37 is a rules check on a synthetic stream, NOT a calibration value (A+B 2026-12-10). CI1's
+own calibration sets every size.
+
 | v6 value | old | composed (reduced dev run) | disposition |
 |---|---|---|---|
 | arm sizes, growing arms (E_*) | proxy peaks 31 / 16 / 20 | proxy peaks 37 / 7 / 32 | rule unchanged (data-driven peak); value moves both ways, by seed. Measured in calibration Phase 1 |
@@ -100,17 +125,17 @@ calibration" or PENDING-LOCK.
 | RAM per run | 3.22 GiB peak reopen, under the 4 GiB cap (journal-dominated) | bound: the grower's W and S at the buffer cap (L <= 1000, width 956, float64) are about 15.3 MB. The bounded solve's working memory is not measured | **PENDING-LOCK** (CALIBRATION-EXPECTED 2.20 / 5.4 read it, and the cap is asserted per cell) |
 | ~4-day wall budget (the lock queue) | owner 2026-12-05: about 4 days | grower refit time composed/pre summed: 3.73/3.35, 1.42/1.01, 5.13/1.43 s (x1.11 to x3.59, about x1.78 pooled) | **PENDING-LOCK**: if refits take a fraction f of a cell's wall, the wall scales by about 1 + 0.78f, and f is not known |
 
-**PENDING-LOCK command.** Run inside the heavy lock only, never outside it. It covers all three PENDING-LOCK rows on one
-dev seed:
+**PENDING-LOCK command.** Run inside the heavy lock only, never outside it. One dev seed covers all three
+PENDING-LOCK rows. The wrapper refuses a dirty land-g3-1210 tree, logs that tree's HEAD sha to
+out_dev_compose_1210/HEAD.log before any cell, and VOIDs the run if HEAD moves during it:
 
 ```
-cd /d/AI-project/lanes/tickets/CI1-CLASS-INCREMENTAL
-export PYTHONPATH='D:/AI-project/lanes/land-g3-1210/src' PYTHONHASHSEED=0 OMP_NUM_THREADS=2 MKL_NUM_THREADS=2
-PY=/d/AI-project/spiking-neural-data-lake/.venv-lake/Scripts/python.exe
-$PY run_ci1.py arm --seed 990101 --arm E_SCOPED  --tasks 10 --out out_dev_compose_1210
-$PY run_ci1.py arm --seed 990101 --arm E_DEFAULT --tasks 10 --out out_dev_compose_1210
-$PY run_ci1.py arm --seed 990101 --arm P_NAIVE   --tasks 10 --l-peak <E_SCOPED peak L> --out out_dev_compose_1210
+bash /d/AI-project/lanes/tickets/CI1-CLASS-INCREMENTAL/compose-amendment-evidence-1210/run_pending_lock.sh ""
+# then, with E_SCOPED's peak L from that run:
+bash /d/AI-project/lanes/tickets/CI1-CLASS-INCREMENTAL/compose-amendment-evidence-1210/run_pending_lock.sh <peak L>
 ```
+
+It runs `run_ci1.py arm --seed 990101 --tasks 10` for E_SCOPED and E_DEFAULT, and P_NAIVE with `--l-peak <peak L>`.
 
 Read from it:
 - wall per cell, scaled by the calibration cell count, against the 4-day budget;
@@ -118,6 +143,12 @@ Read from it:
 - the peak L.
 
 One dev seed gives no SD, so the plant bar stays on calibration's s_pilot.
+
+**Dispositions, fixed before any lock run reads anything (A+B 2026-12-10):**
+1. Plant not visible at the frozen ~6 pp bar on the composed engine: back to A and B. The plant is NOT re-tuned, and
+   the bar stays on calibration's s_pilot.
+2. Peak reopen RSS over the 4 GiB cap: fails CALIBRATION-EXPECTED 2.20 / 5.4 and goes back to A and B.
+3. Wall over the 4-day budget: lock scheduling only.
 
 ## 4. Nothing else changes
 
@@ -129,6 +160,14 @@ AMENDMENT-CI0v3-CI1v6-control-no-prune-1210.md. No re-derived value above forces
 One thing is named separately for A and B: **if the PENDING-LOCK wall reading exceeds the 4-day budget, the lock-queue
 plan changes. That is a scheduling change, not a v6 change.**
 
-Evidence (outside git, in lanes/tickets/CI1-CLASS-INCREMENTAL/compose-amendment-evidence-1210/):
-- a4probe.py / trace2.py: the attribution tables;
-- derive.py / derive.jsonl: section 3.
+Evidence (outside git, in lanes/tickets/CI1-CLASS-INCREMENTAL/compose-amendment-evidence-1210/), pinned by sha256:
+
+| file | role | sha256 |
+|---|---|---|
+| a4probe.py | dry-run table (s1) | 0f379e0c1dcef4ef360a563ba1591fa0fb5c07fbfab9c241c7226ba23bcc6e28 |
+| trace2.py | per-cause attribution (s1) | 820560962a7631f0f895b1d9fcd5177d5120d57499448fe4a1906495fa6dcb1f |
+| trace.py | the 3 vs 25 trace (s2) | e130ab9e01236eb11412b5fc90d94e5498b4cdee5d18b559f49a95958f33b057 |
+| derive.py | reduced dev run (s3) | 09f5bb5d6726fba2f8ca0b0cd97903b258c3ee014f01b1c32772bef5c4d69c23 |
+| derive.jsonl | its output (s3) | c00e7cfcfe5d31da4e3c789e292e55c21b6dad2faa08a289d5df1fe213ea4994 |
+| bis.py | the third-cause bisect probe (s1) | d9a8209375cb5629459d07c33575a0ed3ae7c59cc2b3c4d6cfb7bfe4c7ea9440 |
+| run_pending_lock.sh | the PENDING-LOCK wrapper (s3) | cbb71caf42323facfd32842cdd94f5919c1890d8b8b3cb8afe02cf564512d354 |
