@@ -190,3 +190,23 @@ g9live fixture) depend on which tests ran earlier in the process; run as whole m
 Cloud 2026-12-10 after the fold: test_perception_boot_named 19 passed, test_growing_learner_restart
 3 passed + 1 base red (packs absent); autonomous_loop self-check OK; 40 neighbour files: the same 25
 base reds plus the order-dependent g9 set above, nothing else.
+
+## A+B additions on e449f8cb (2026-12-10; both CONFIRM)
+
+1. (8) Covered by `test_a_frozen_boot_refuses_grower_observe_and_arm_recruitment`: its arm keeps the
+   healthy boot's restored units, so recognised percepts reach the feed and are refused
+   (`grower_observe > 0`, zero grower calls); it now also checks the grower unchanged
+   (`transitions_buffered`, `len(_buf_x)`, `grown_units` equal before and after).
+2. (1) A zero q row made while frozen is recorded in `AutonomousArm._frozen_rows` and left out of
+   `q_state_dict()`, the one path `_flush_prototypes` persists q through. Red
+   `test_frozen_ticks_leave_the_persisted_q_byte_equal`: a home whose q record holds no rows for its
+   restored arm units; after frozen wake ticks the persisted q record is byte-equal (it was red
+   before: the zero rows were flushed).
+3. (B) The moved `_postural_recovery` body is byte-identical to the old block in `step` at
+   d2b68ba4 (779 bytes, same indentation; checked by slicing both files), and `step` now calls it in
+   the old block's place. Existing recovery tests (test_coverage_stall, test_agency_monitor) pass
+   on d2b68ba4 and here, 14 and 14. The frozen-hold site is covered by
+   `test_a_frozen_empty_arm_holds_and_still_recovers_posture`.
+
+Cloud: test_perception_boot_named 20 passed; test_growing_learner_restart 3 passed + 1 base red
+(packs absent).

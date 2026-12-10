@@ -287,6 +287,7 @@ class AutonomousArm:
         self.recruit_frozen = False
         self.recruit_refused = 0
         self.q_refused = 0
+        self._frozen_rows = set()  # zero q rows made while frozen: acted from, never persisted
         # COMPETENCE FLOOR + its gate. The oscillator is SNDL's own (Matsuoka 1985 / Ijspeert 2008),
         # self-checked in cpg_oscillator; it simply had no caller on the brain's path until now.
         # Slow constants (tau_r=0.5, tau_a=6.0) are the ones cpg_sweep already uses for smooth sweeps.
@@ -802,8 +803,10 @@ class AutonomousArm:
     #   carried_state_report.py, pool_selection.py -- report tables. Sites read.
     def q_state_dict(self):
         """The Q-table over the context learner's unit ids, JSON-able: a format tag and
-        {str(unit): {action: v}} rows."""
-        return {"fmt": Q_STATE_FMT, "rows": {str(u): dict(row) for u, row in self.q.items()}}
+        {str(unit): {action: v}} rows. A zero row made while perception was frozen is left out
+        (PR 61 owed row 1, A+B): the arm acted from it, it learned nothing, it is not persisted."""
+        rows = {str(u): dict(row) for u, row in self.q.items() if u not in self._frozen_rows}
+        return {"fmt": Q_STATE_FMT, "rows": rows}
 
     def load_q_state_dict(self, d):
         """Adopt `q_state_dict()` WHOLESALE, or refuse and leave `q` exactly as it was. True if
@@ -2070,6 +2073,8 @@ class AutonomousArm:
         else:
             unit, grew = self.learner.observe(percept)
         if unit not in self.q:
+            if self.recruit_frozen:  # A+B: a frozen arm's zero row is never flushed
+                self._frozen_rows.add(unit)
             self.q[unit] = dict.fromkeys(ACTIONS, 0.0)  # new unit -> its own row to learn
         if self._jepa_on and self.jepa is None:  # lazily sized on the first tick
             self.jepa = JepaWorldModel(

@@ -303,8 +303,13 @@ def test_a_frozen_boot_refuses_grower_observe_and_arm_recruitment(no_assets):
     try:
         assert b._perception_frozen == {"vision"}
         calls, q = _spy_grower(b), b.brain.arm.q_state_dict()
+        eng = b.neuro
+        grower_before = (eng.transitions_buffered, len(eng._buf_x), eng.grown_units)
         _wake(b, 6)
         assert calls == []
+        # A+B (8): the arm keeps restored units, so recognised percepts reach the feed and are
+        # refused there; the grower is unchanged
+        assert (eng.transitions_buffered, len(eng._buf_x), eng.grown_units) == grower_before
         assert json.dumps(b.brain.arm.learner.state_dict(), sort_keys=True) == json.dumps(
             arm, sort_keys=True
         )
@@ -457,3 +462,26 @@ def test_an_older_build_boots_a_home_carrying_the_perception_key(no_assets, tmp_
     assert out.returncode == 0, out.stderr[-2000:]
     note, n = json.loads([x for x in out.stdout.splitlines() if x.startswith("@@")][-1][2:])
     assert note is None and n == units
+
+
+def test_frozen_ticks_leave_the_persisted_q_byte_equal(no_assets):
+    """A+B (1): a recognised unit with no restored q row gets an in-memory zero row while frozen;
+    that row is never flushed. The home's q record (keys and bytes) is equal before and after."""
+    import json
+
+    from snn_data_lake.engine.brain import PROTOTYPES_STATE, make_brain
+    from snn_data_lake.substrate.home import load_state, save_state
+
+    _home_with_arm_and_vision()
+    rec = load_state(PROTOTYPES_STATE, default=None)
+    rec["q"] = dict(rec["q"], rows={})  # every arm unit restored, none with a q row
+    save_state(PROTOTYPES_STATE, rec)
+    before = json.dumps(rec["q"], sort_keys=True)
+    b = make_brain(seed=0, persist=True)
+    try:
+        assert b._perception_frozen == {"vision"} and b.brain.arm.learner.n_units > 0
+        _wake(b, 6)
+        assert b._perception_refused["arm_recruit"] > 0
+    finally:
+        b.close()
+    assert json.dumps(load_state(PROTOTYPES_STATE, default=None)["q"], sort_keys=True) == before
