@@ -109,10 +109,14 @@ next commit (`engine/brain.py`, `engine/autonomous_loop.py`). Cloud, nothing on 
   recruit, no refine), counted at `arm.recruit_refused`, mirrored to
   `_perception_refused["arm_recruit"]`. An EMPTY arm learner has nothing to recognise against, so
   that tick holds (`unit None`, `action None`, `frozen True`): no category, no new q row.
-- "proto_recruit rows": no code in this tree, PR 18 or PR 23 writes a row by that name. Read here as
-  the vision/audio prototype recruitment, which the Q1 freeze already refuses per kind; the new red
-  checks the arm learner's prototypes are byte-equal after wake ticks. Reviewers: say if a row kind
-  was meant.
+- "proto_recruit rows" are PR 55's R2 prototype journal rows (066ec949, branch
+  claude/project-thread-rxmtbu; not in this tree). Checked there: `_consume_perception` calls
+  `_journal_recruit` (which appends the row) only after this tree's per-kind frozen `continue`, so a
+  frozen kind writes no `proto_recruit` row once the two meet; the unfrozen kind keeps writing its
+  own (A+B Q1: it keeps learning). Its arm-side `percept` rows come from the grower's
+  `transition_sink`, reached only through `grower.observe`, which row 1 refuses. No code change
+  here; the row-level red (zero `proto_recruit`/`percept` rows on a frozen boot) is owed where
+  PR 55 meets PR 61/63.
 - Not frozen: the arm's q values still update on recognised units (the spec names recruitment
   only), the reservoir still takes the percept. Both are reviewer calls.
 - Dormant in the sense the restart ask needs: it acts only on a degraded-and-frozen boot, and the
