@@ -117,8 +117,7 @@ next commit (`engine/brain.py`, `engine/autonomous_loop.py`). Cloud, nothing on 
   `transition_sink`, reached only through `grower.observe`, which row 1 refuses. No code change
   here; the row-level red (zero `proto_recruit`/`percept` rows on a frozen boot) is owed where
   PR 55 meets PR 61/63.
-- Not frozen: the arm's q values still update on recognised units (the spec names recruitment
-  only), the reservoir still takes the percept. Both are reviewer calls.
+- Not frozen (first build; see the A+B fold below for what changed).
 - Dormant in the sense the restart ask needs: it acts only on a degraded-and-frozen boot, and the
   live brain runs none of this until its first restart on a build carrying PR 61 (Luan's ask).
 - Changed claim (named): `test_growing_learner_restart::test_a_width_mismatched_record_never_reaches_a_wake_tick`
@@ -140,3 +139,54 @@ Cloud 2026-12-10: test_perception_boot_named 16 passed. 40 files that build a br
 459 passed, 28 failed; 25 of the 28 fail the same on d2b68ba4 (test_grower machine-pinned bytes and
 census, eligible_circuit_census, binding_instrument faulted binder). The other 3 (g9 home recorder,
 g9live fixture) depend on which tests ran earlier in the process; run as whole modules they pass (15).
+
+## A+B fold on 5e38058e (2026-12-10; both CONFIRM WITH CHANGES)
+
+1. **Q values freeze** under `recruit_frozen`: the tabular / latent-Q / MLP-Q update and the SWR
+   replay are skipped; the arm acts on its existing Q. Counted at `arm.q_refused`, mirrored to
+   `_perception_refused["arm_q"]` (red: the frozen test checks `arm_q > 0` and `q_state_dict()`
+   unchanged). A recognised unit without a restored q row still gets a zero row in memory (the
+   existing `if unit not in self.q` line), never updated.
+2. **Empty-learner hold** goes through `SAFE_ACTION` (`apply_observed`, tapped) and then the
+   postural recovery reflex, now `AutonomousArm._postural_recovery` (moved out of `step` unchanged,
+   called from both sites). Red: a frozen empty arm on three ground-contact ticks returns
+   SAFE_ACTION each tick and fires one recovery. Threat/interoceptive caution only biases selection
+   toward SAFE_ACTION, which the hold already is. No brainstem file is touched (CONTACT is imported).
+3. **Reservoir drive keeps running and takes degraded percepts (disclosed).** On this tree
+   `_drive_reservoir` changes no learned state: the Brain's pool is form "carried", window 0
+   (`make_reservoir`), so `percept_drive` never reaches `_at_boundary`'s lesion; only carried
+   dynamics (membranes, spikes, the kernel's adaptive threshold state) move, and they are restored
+   from the lake record, not learned. **OWED (dated 2026-12-10):** D3's adaptive reservoir threshold
+   (PR 34) and any reservoir plasticity must join this freeze when they land.
+4. **proto_recruit: merge-time red, owed to whichever of PR 55 and PR 61/63 lands second.** On a
+   frozen boot: zero `proto_recruit` and zero `percept` rows for the frozen kind; the healthy kind
+   still writes its own `proto_recruit` rows; restore replay recruits nothing new. Healthy-kind rows
+   are NOT covered (A+B confirmed). Checked here: no healthy-kind prototype learner reads a joint or
+   cross-modal percept. `_vis_learner` reads `_real_percept` only, `_aud_learner` `_audio_percept`
+   only; a frozen kind's percept is None on this tree (`_perceive_real` / `_perceive_audio` return
+   None unless that kind is flowing), so `_xmodal.register/bind` (needs both) and `_learned_attn`
+   (vision) never run on it. The arm's context pattern mixes both channels, which is why the whole
+   arm freezes (item 7).
+5. **One-way door red:** `test_an_older_build_boots_a_home_carrying_the_perception_key` exports
+   d2b68ba4's `src` + `tools` by `git archive`, boots it in a child process over a home whose
+   `growing_learners.json` carries `perception`: restore note None, arm units restored. (The older
+   build carries the key back unchanged; it only iterates its known stores.)
+6. **Home vs boot tier** is reported on the boot line, never refused: `home tier X, boot tier Y`,
+   plus "(used asset shas differ)" when only the shas differ (red).
+7. `recruit_frozen = bool(frozen)`: **the whole arm freezes when any ONE kind is frozen**, because
+   its context pattern carries both the visual and audio channels.
+8. Restart test (c) accepted. Its frozen branch cannot show `grower_observe > 0`: the planted arm
+   record is width-refused, the arm is empty, so every tick holds with no category and nothing
+   reaches the grower feed. It asserts that instead (`grower_observe` absent). The cloud ran the
+   FROZEN branch (stdlib tier, no real frames); a machine with the packs runs the other one.
+9. **Owed list, order-dependent failures:** in the 40-file neighbour run the g9 home-recorder /
+   g9live fixture tests fail or pass depending on which tests ran earlier in the process (first run:
+   test_g9_growth_adapter::test_no_g9_test_leaves_its_home_behind, test_g9live_live_home::
+   test_require_isolated_home_and_the_decoy_check_stay_green, ::test_the_fixture_declares_the_temp_home_live;
+   second run: ::test_an_instrument_is_still_refused_on_the_live_home_after_the_opening,
+   ::test_patching_the_wrong_binding_leaves_the_refusal_in_place). Both modules pass whole (28).
+   The final battery must run them as CI does (loadgroup, whole modules) and name any that stay red.
+
+Cloud 2026-12-10 after the fold: test_perception_boot_named 19 passed, test_growing_learner_restart
+3 passed + 1 base red (packs absent); autonomous_loop self-check OK; 40 neighbour files: the same 25
+base reds plus the order-dependent g9 set above, nothing else.

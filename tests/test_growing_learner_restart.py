@@ -238,5 +238,7 @@ def test_a_width_mismatched_record_never_reaches_a_wake_tick():
             assert b._vis_learner is not None and b._vis_learner.dim != 512
         if b._perception_frozen:  # PR 61 owed row 1: a vision home with no real frames is frozen
             assert b.brain.arm.learner.n_units == 0 and b._perception_refused["arm_recruit"] > 0
+            # the arm is empty, so every tick holds (no category): nothing reaches the grower feed
+            assert "grower_observe" not in b._perception_refused
         else:
             assert b.brain.arm.learner.n_units >= 1, "the arm learner recruits normally afterwards"

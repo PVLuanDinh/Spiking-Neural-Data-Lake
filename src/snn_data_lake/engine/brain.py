@@ -2796,6 +2796,8 @@ class Brain:
         arm = self.brain.arm
         if arm.recruit_refused:  # PR 61 owed row 1: the arm's refused recruitments, by name
             self._perception_refused["arm_recruit"] = arm.recruit_refused
+        if arm.q_refused:  # A+B fold 1: its refused value updates, by name
+            self._perception_refused["arm_q"] = arm.q_refused
         if self.neuro is not None and res.get("unit") is not None:
             if self._perception_frozen:  # owed row 1: no percept-keyed growth while degraded
                 n = self._perception_refused.get("grower_observe", 0) + 1
@@ -5542,10 +5544,10 @@ class Brain:
         except Exception:
             return False
 
-    def _perception_used(self):
+    def _perception_used(self, boot=None):
         """PR 61 owed row 2 (A+B Q2): this boot's tier, real/audio and the content sha256 of each
         asset it USED (an encoder that loaded; its pack when that kind's frames are real)."""
-        boot = self._perception_boot
+        boot = self._perception_boot if boot is None else boot
         used = []
         for enc, real, ckpt, pack in (
             (self._perception_enc, boot["real"], "SNN_EPROP_CKPT", "SNN_PERCEPTION_PACK"),
@@ -6485,6 +6487,11 @@ class Brain:
         self.brain.arm.recruit_frozen = bool(self._perception_frozen)
         frozen = sorted(self._perception_frozen)
         line = f"tier={rec['tier']} real={rec['real']} audio={rec['audio']} frozen={frozen} {shas}"
+        home, now = rec["home"], self._perception_used(rec)
+        if isinstance(home, dict) and home != now:  # A+B fold 6: reported, never refused
+            line += f" home tier {home.get('tier')}, boot tier {now['tier']}"
+            if home.get("tier") == now["tier"]:
+                line += " (used asset shas differ)"
         if self._persist:
             print(f"perception boot: {line}", file=sys.stderr)
         if miss:
