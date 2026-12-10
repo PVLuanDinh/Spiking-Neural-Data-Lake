@@ -645,7 +645,7 @@ def test_held_check_off_has_one_caller_witness_column_and_is_on_by_default():
     hits = [
         (p.relative_to(src).as_posix(), line.strip())
         for p in src.rglob("*.py")
-        for line in p.read_text().splitlines()
+        for line in p.read_text(encoding="utf-8").splitlines()
         if "posed_keys(" in line and "held_check=False" in line
     ]
     assert [h[0] for h in hits] == ["growth/growth_loop.py"], hits
