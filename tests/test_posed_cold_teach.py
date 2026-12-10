@@ -191,6 +191,30 @@ def test_r2_composite_cold_pass_teach_key_equals_the_held_read_with_cold_part_an
         )
 
 
+def test_r2b_composite_an_arrival_moves_the_warm_code_and_the_cold_key_still_equals_held():
+    """Owed (design posed-cold-teach sec 12.3, A+B): r2 with teeth of its own. Parts' cold held
+    answers planted GREET GREET (Q's AND unit does not fire on what is delivered); one pending GOAL
+    arrival planted on Q's port. The arrival MOVES the warm pass's code (teeth: warm != held), and
+    the cold pass's code equals the held read with the parts' answers (the compose fill). Mutants
+    (manual, recorded in the design): the cold pass's three clears removed, and the door's delivered
+    fill not taken from the parts' held reads, each fail this red on its own."""
+    with _private_brain() as (brain, _):
+        q = _three_cold(brain)
+        for pid in PARTS:  # planted: both parts' cold held answers are GREET
+            brain._g9_actors[pid].read_held = lambda turns, **kw: "GREET"
+        _plant_pending(q)
+        rows = _capture(q)
+        try:
+            _teach_q(brain)
+        finally:
+            _uncapture(brain._g9_actors[Q])
+        q = brain._g9_actors[Q]
+        assert [r["pass"] for r in rows] == ["warm", "cold"]
+        held = _held_code(q, _episode(), parts=["GREET", "GREET"])
+        assert rows[0]["code"] != held, "teeth: the planted arrival must move the warm code"
+        assert rows[1]["code"] == held
+
+
 # ---- R3: teeth, the same plain fixture without the marker ----
 def test_r3_teeth_without_the_marker_a_teach_key_differs_from_its_held_key():
     with _private_brain() as (brain, _):
