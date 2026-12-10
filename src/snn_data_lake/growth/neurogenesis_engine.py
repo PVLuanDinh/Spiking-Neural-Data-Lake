@@ -1091,8 +1091,9 @@ class NeurogenesisSelfImprove:
         ):  # CI0 1b: the first refit is seeded with L drawn units (the ONE seeded-start path)
             seed_W, seed_b = self._presize_draw(model, int(x_tr.shape[1]))
         model.fit(x_tr, y_tr, init_W=seed_W, init_b=seed_b, m=m_vocab)
+        frozen = None  # the columns T4's sign_resolve keeps as constants (A+B 2026-12-10)
         if self._scoped_refit and self._scope is not None:
-            self._freeze_past_columns(model, prev, set(buf_y))
+            frozen = self._freeze_past_columns(model, prev, set(buf_y))
         if presized:
             S = model._rates(
                 x_tr.to(model.device).float(), model.W[: self._presize], model.b[: self._presize]
@@ -1156,7 +1157,9 @@ class NeurogenesisSelfImprove:
             self._signed
         ):  # T4 (design D C3): the DEPOSIT -- every row signed, readout re-solved, checked
             t0 = time.perf_counter()
-            self._zero_rows = model.sign_resolve(x_tr, y_tr, [int(p[2]) for p in self._placement])
+            self._zero_rows = model.sign_resolve(
+                x_tr, y_tr, [int(p[2]) for p in self._placement], frozen=frozen
+            )
             self._sign_solve_s = time.perf_counter() - t0
         pred = model.predict(x_te)
         self._record_decide(model, len(va_list))
@@ -1250,8 +1253,10 @@ class NeurogenesisSelfImprove:
         """CI0 commit 5, R-6b: every column of a class NOT in the current scope's buffer is restored
         to its value before this refit on the inherited unit rows (the leading rows, grow-on-top) and
         is 0 on the rows this refit added. The ridge solve is column-wise independent, so this equals
-        solving the current columns only. Requires prune off (no row remap)."""
+        solving the current columns only. Requires prune off (no row remap). Returns the frozen
+        column indices (T4's sign_resolve keeps them fixed)."""
         beta = model.beta
+        frozen = []
         n0 = int(prev.W.shape[0]) if prev is not None and prev.W is not None else 0
         old = prev.beta if prev is not None and prev.beta is not None else None
         for c in sorted(self._categories - current):
@@ -1260,6 +1265,8 @@ class NeurogenesisSelfImprove:
             beta[:, c] = 0.0
             if old is not None and c < int(old.shape[1]) and n0:
                 beta[:n0, c] = old[:n0, c].to(beta.device)
+            frozen.append(c)
+        return frozen
 
     def _presize_draw(self, model, d):
         """CI0 1b: `presize` units from the grower's own candidate distribution (uniform in

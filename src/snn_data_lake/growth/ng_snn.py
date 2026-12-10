@@ -468,16 +468,39 @@ class NGSNN:
         A = S.t() @ S + torch.diag(gamma)  # (L, L)
         return torch.linalg.solve(A, S.t() @ Y)  # (L, m) closed form (Eq. 12)
 
-    def sign_resolve(self, X, y, signs):
+    def sign_resolve(self, X, y, signs, frozen=None):
         """T4's DEPOSIT at adoption: every row signed, the readout re-solved on (X, y) under the
-        bounds, then each row checked on its Dale side (refused, never clipped, if one is not)."""
+        bounds, then each row checked on its Dale side (refused, never clipped, if one is not).
+
+        `frozen` (A+B ruled 2026-12-10, compose of G3 onto main): the columns CI0's scoped refit froze
+        (`_freeze_past_columns`). They enter as fixed constants: checked FIRST to already sit on every
+        signed row's Dale side (refused by name if one does not -- never fixed here), and only the
+        other columns are solved. The objective is separable by column (the ridge system shares its
+        left side but each column has its own right side; the bounded solve is BVLS per column), so
+        the current columns equal a whole solve's current columns; there is no shared normalisation.
+        `frozen=None` is the unscoped path, unchanged."""
         self.signs = [int(v) for v in signs]
         X = X.to(self.device).float()
         y = y.to(self.device)
         m = int(self.beta.shape[1])
         Y = torch.zeros(int(X.shape[0]), m, device=self.device)
         Y[torch.arange(int(X.shape[0]), device=self.device), y] = 1.0
-        self.beta = self._solve_beta(self._rates(X, self.W, self.b), Y)
+        if frozen is None:
+            self.beta = self._solve_beta(self._rates(X, self.W, self.b), Y)
+        else:
+            fixed = sorted({int(c) for c in frozen if 0 <= int(c) < m})
+            for c in fixed:
+                try:
+                    check_signed_rows(self.beta[:, c : c + 1], self.signs)
+                except ValueError as exc:
+                    raise ValueError(
+                        f"T4: frozen column {c} is off its Dale sign ({exc})"
+                    ) from None
+            cur = [c for c in range(m) if c not in set(fixed)]
+            beta = self.beta.clone()
+            if cur:
+                beta[:, cur] = self._solve_beta(self._rates(X, self.W, self.b), Y[:, cur])
+            self.beta = beta
         check_signed_rows(self.beta, self.signs)
         # reviewers A+B on 0a121553: a sign drawn without regard to what the unit does can clip its
         # whole row to zero; reported per refit (the row stays, silent, until a prune judges it)
