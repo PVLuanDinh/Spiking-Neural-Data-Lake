@@ -546,3 +546,14 @@ lock at 03:18 CST.
   the row shows that the filter costs no solves, not that it adds any.
 - Still owed before any live use: the breadth-vs-held-silence row and a second fixture. The driver
   digest-mask fix lands next as its own commit.
+### Signatures on the guard row (2026-12-10 09:19-09:21Z, relayed by the coordinator)
+
+- A: PASS. The sign file is `A-sign-filtered-guard-counted-1210.md`, sha256 prefix 9CD75C66. A also owes a
+  planted yield-and-resume on a spent seed, to check the IGNORECASE mask (253695ed4).
+- B: PASS, recomputed independently from the per-job JSONs. Signed wording: "On this fixture and platform key,
+  filtered births keep the learned solve on 24 of 24 seeds; SHAM (report-only) also reads 24 of 24, so the
+  row shows the filter costs no solves, not that it adds any." Beside it: 3 of 27 offers grew nothing (50266
+  at epoch 25; 50269 at epochs 25 and 50), and both seeds solved later. The claim holds on the same platform only.
+- Where the rows were read (until the branch is pushed): `/mnt/project-files/g3-counted-jobs-1210.zip`. The
+  same JSONs are committed at `evidence/g3-counted-jobs-1210/` (b2ba15165).
+- Owed before any live use: the breadth-vs-held-silence row, a second fixture, and the planted resume check.
