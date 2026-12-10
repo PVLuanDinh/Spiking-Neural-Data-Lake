@@ -248,3 +248,123 @@ def test_the_frozen_counter_is_named_at_close(no_assets, capfd):
     err = capfd.readouterr().err
     assert "frozen=['vision']" in err
     assert "PERCEPTION FROZEN at close: refused {'vision': 1}" in err
+
+
+# ---- owed row 1 (Q1-wide, A+B joint, 2026-12-08): PRECONDITION of the first live restart on a
+# build carrying PR 61. While a boot is degraded-and-frozen, the grower's observe and the arm
+# learner's recruitment are refused by name too: no percept-keyed growth and no arm prototype
+# change, each refusal counted in `_perception_refused`. Row 2 (Q2): `growing_learners.json`
+# carries the boot's `perception`; a home without it reads "tier unknown, first naming boot",
+# not degraded.
+
+
+def _spy_grower(b):
+    """Count the grower's observe calls on this brain (forwarded unchanged)."""
+    calls, observe = [], b.grower.observe
+
+    def spy(*a, **k):
+        calls.append(1)
+        return observe(*a, **k)
+
+    b.grower.observe = spy
+    return calls
+
+
+def _wake(b, n):
+    for _ in range(n):
+        b.clock.phase = 0.25
+        b.tick()
+
+
+def _home_with_arm_and_vision():
+    """A home whose arm learned over a few wake ticks (a healthy boot), plus a vision record."""
+    from snn_data_lake.engine.brain import PROTOTYPES_STATE, make_brain
+    from snn_data_lake.substrate.home import load_state, save_state
+
+    a = make_brain(seed=0, persist=True)
+    _wake(a, 6)
+    a.close()
+    rec = load_state(PROTOTYPES_STATE, default=None)
+    assert rec["arm"]["prototypes"], "the healthy boot must leave arm prototypes"
+    vis = _home_with_vision()
+    save_state(PROTOTYPES_STATE, dict(rec, vis=vis))
+    return rec["arm"]
+
+
+def test_a_frozen_boot_refuses_grower_observe_and_arm_recruitment(no_assets):
+    """THE RED for owed row 1: wake ticks on a frozen boot change no arm prototype and feed the
+    grower nothing; both refusals are counted by name and rise."""
+    import json
+
+    from snn_data_lake.engine.brain import make_brain
+
+    arm = _home_with_arm_and_vision()
+    b = make_brain(seed=0, persist=True)
+    try:
+        assert b._perception_frozen == {"vision"}
+        calls = _spy_grower(b)
+        _wake(b, 6)
+        assert calls == []
+        assert json.dumps(b.brain.arm.learner.state_dict(), sort_keys=True) == json.dumps(
+            arm, sort_keys=True
+        )
+        assert b._perception_refused["grower_observe"] > 0
+        assert b._perception_refused["arm_recruit"] > 0
+    finally:
+        b.close()
+
+
+def test_a_healthy_boot_still_feeds_the_grower_and_recruits(no_assets):
+    """CONTROL: nothing frozen -> the grower is fed and the arm learner recruits."""
+    from snn_data_lake.engine.brain import make_brain
+
+    b = make_brain(seed=0, persist=False)
+    try:
+        assert b._perception_frozen == set()
+        calls = _spy_grower(b)
+        _wake(b, 6)
+        assert calls
+        assert b.brain.arm.learner.n_units > 0
+        assert "arm_recruit" not in b._perception_refused
+        assert "grower_observe" not in b._perception_refused
+    finally:
+        b.close()
+
+
+def test_the_prototype_flush_carries_the_boot_perception(no_assets):
+    """THE RED for owed row 2: the flush writes tier, real/audio and the USED assets' shas (none on
+    the stdlib tier); the next boot reads it back as the home's last tier."""
+    from snn_data_lake.engine.brain import PROTOTYPES_STATE, make_brain
+    from snn_data_lake.substrate.home import load_state
+
+    a = make_brain(seed=0, persist=True)
+    assert a._perception_boot["home"] == "tier unknown, first naming boot"
+    _wake(a, 3)
+    a.close()
+    want = {"tier": "stdlib", "real": False, "audio": False, "assets": {}}
+    assert load_state(PROTOTYPES_STATE, default=None)["perception"] == want
+    b = make_brain(seed=0, persist=True)
+    try:
+        assert b._perception_boot["home"] == want
+        assert b._perception_boot["missing"] == []
+    finally:
+        b.close()
+
+
+def test_a_home_without_the_field_is_not_degraded(no_assets):
+    """CONTROL: an older home (no `perception` field) is named "tier unknown", not degraded."""
+    from snn_data_lake.engine.brain import PROTOTYPES_STATE, make_brain
+    from snn_data_lake.substrate.home import load_state, save_state
+
+    a = make_brain(seed=0, persist=True)
+    _wake(a, 3)
+    a.close()
+    rec = load_state(PROTOTYPES_STATE, default=None)
+    rec.pop("perception", None)
+    save_state(PROTOTYPES_STATE, rec)
+    b = make_brain(seed=0, persist=True)
+    try:
+        assert b._perception_boot["home"] == "tier unknown, first naming boot"
+        assert b._perception_boot["missing"] == [] and b._perception_frozen == set()
+    finally:
+        b.close()
