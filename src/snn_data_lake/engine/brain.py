@@ -648,8 +648,9 @@ class Brain:
                 f"unknown grower_kwargs keys {sorted(unknown)}; allowed {sorted(GROWER_KWARGS)}"
             )
         self._grower_kwargs = dict(grower_kwargs or {})
-        if not isinstance(self._grower_kwargs.get("prune", True), bool):
-            raise ValueError("grower_kwargs['prune'] must be a bool")
+        _pr = self._grower_kwargs.get("prune", True)
+        if not isinstance(_pr, bool) and getattr(_pr, "mode", None) != "control_no_prune":
+            raise ValueError("grower_kwargs['prune'] must be a bool or ci1_arms.ControlNoPrune")
         _ts = self._grower_kwargs.get("task_scope")
         if _ts is not None and (type(_ts) is not int or _ts < 0):  # _make_neuro would swallow it
             raise ValueError("grower_kwargs['task_scope'] must be None or an int >= 0")

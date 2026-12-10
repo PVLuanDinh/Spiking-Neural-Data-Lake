@@ -43,8 +43,9 @@ SCOPED_HEAD = ("E_SCOPED", "P_SCOPED", "F", "PERMUTED", "E_NOGROWTH")
 CLASS_VOCAB, LEARNER_DIM = 20, 700
 
 
-def grower_kwargs(arm, t, l_peak=None):
-    """CI0's grower_kwargs for `arm` during task t (1..10)."""
+def frozen_kwargs(arm, t, l_peak=None):
+    """The arm table exactly as CI1 v6 froze it (a bare `prune: False` on every arm). Read by
+    `grower_kwargs`, which declares the unscoped no-prune arms' mode (AMENDMENT-CI0v3-CI1v6-1210)."""
     if arm not in ARMS:
         raise ValueError(f"REFUSED: unknown arm {arm!r}")
     if not 1 <= int(t) <= 10:
@@ -71,6 +72,69 @@ def grower_kwargs(arm, t, l_peak=None):
         kw.update(l_max=int(l_peak))
     elif arm == "E_NOGROWTH":
         kw.update(l_max=1)
+    return kw
+
+
+class ControlNoPrune:
+    """The declared no-prune mode of an UNSCOPED CI1 control arm (AMENDMENT-CI0v3-CI1v6-1210, A1).
+
+    Built only for an arm in CONTROL_NO_PRUNE_ARMS (derived from the frozen table, never typed). It is
+    falsy, so every "prune off" reading of the kwargs stays as frozen. The engine that receives it at
+    construction asks for a seal (`seal`), and admission accepts the mode only for a seal this token
+    issued to that engine: a flag set on an engine after it was built, or a token handed to it later,
+    has no seal and is refused (R-P8c). Python attributes stay writable; forging needs both the token's
+    private record and the engine's seal, which is deliberate, not a slip (disclosed)."""
+
+    mode = "control_no_prune"
+    __slots__ = ("arm", "_issued")
+
+    def __init__(self, arm):
+        if arm not in CONTROL_NO_PRUNE_ARMS:
+            raise ValueError(
+                f"REFUSED: control_no_prune is only for the unscoped no-prune arms "
+                f"{sorted(CONTROL_NO_PRUNE_ARMS)}, not {arm!r}"
+            )
+        self.arm, self._issued = arm, set()
+
+    def __bool__(self):
+        return False  # prune OFF, as frozen
+
+    def __repr__(self):
+        return f"ControlNoPrune({self.arm!r})"
+
+    def seal(self):
+        """A fresh seal for the engine being built with this token (called by its constructor)."""
+        import secrets
+
+        s = secrets.token_hex(16)
+        self._issued.add(s)
+        return s
+
+    def issued(self, seal):
+        return isinstance(seal, str) and seal in self._issued
+
+
+def _control_arms():
+    """The arms whose frozen kwargs set a bare prune=False WITHOUT scoped_refit, in any task."""
+    out = set()
+    for arm in ARMS:
+        for t in range(1, 11):
+            kw = frozen_kwargs(arm, t, 4)
+            if kw.get("prune") is False and not kw.get("scoped_refit", False):
+                out.add(arm)
+    return frozenset(out)
+
+
+#: DERIVED from the frozen table (red: tests/test_amendment_control_no_prune_1210.py).
+CONTROL_NO_PRUNE_ARMS = _control_arms()
+
+
+def grower_kwargs(arm, t, l_peak=None):
+    """CI0's grower_kwargs for `arm` during task t (1..10): the frozen table, with an unscoped
+    no-prune arm's `prune` declared as its ControlNoPrune mode (amendment A1)."""
+    kw = frozen_kwargs(arm, t, l_peak)
+    if kw.get("prune") is False and not kw.get("scoped_refit", False):
+        kw["prune"] = ControlNoPrune(arm)
     return kw
 
 

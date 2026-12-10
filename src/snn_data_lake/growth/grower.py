@@ -148,6 +148,19 @@ def label_percept(engine, *, n_before, n_after_fit, survivors, inherited):
     return labels, ticket, batch_id
 
 
+def _control_sealed(engine):
+    """AMENDMENT-CI0v3-CI1v6-1210 A1: the engine was BUILT with a CI1 control arm's ControlNoPrune
+    and holds the seal that token issued to it at construction (R-P8c: a flag set later is refused)."""
+    token = getattr(engine, "_prune_token", None)
+    return (
+        token is not None
+        and getattr(token, "mode", None) == "control_no_prune"
+        and not getattr(engine, "_prune", True)
+        and not getattr(engine, "_scoped_refit", False)
+        and token.issued(getattr(engine, "_prune_seal", None))
+    )
+
+
 def admit_percept(engine, model, labels, ticket, *, batch_id, survivors, inherited, placed):
     """THE percept admission (one-grower T3): the only code that installs a refit's model.
 
@@ -159,7 +172,9 @@ def admit_percept(engine, model, labels, ticket, *, batch_id, survivors, inherit
 
     GUARD 1 MEANS "THE UNIT SET IS FINAL" (A+B ruled 2026-12-10, compose of G3 onto main): a fit
     passes when it was pruned (mode "pruned"), or when the engine declares CI0's scoped_refit, which
-    is constructed with prune=False (mode "scoped_no_prune"). Under scopes units only ACCUMULATE
+    is constructed with prune=False (mode "scoped_no_prune"), or when the engine was BUILT with an
+    unscoped CI1 control arm's ci1_arms.ControlNoPrune and holds its seal (mode "control_no_prune",
+    AMENDMENT-CI0v3-CI1v6-1210 A1; final in the same way). Under scopes units only ACCUMULATE
     (CI0's frozen design): a no-prune-admitted unit is FINAL, so no later prune may drop it -- not a
     pruned refit here (its retirements are refused) and not the T5 commit (`commit_percept`). Each
     birth row records the mode in `prune`; a no-prune birth carries no `birth_sleep`, so it is never
@@ -171,6 +186,8 @@ def admit_percept(engine, model, labels, ticket, *, batch_id, survivors, inherit
         mode = "pruned"
     elif getattr(engine, "_scoped_refit", False) and not getattr(engine, "_prune", True):
         mode = "scoped_no_prune"
+    elif _control_sealed(engine):
+        mode = "control_no_prune"
     else:
         raise AdmissionRefused("guard 1: adoption before the earn-your-place prune")
     if not isinstance(getattr(model, "candidates_drawn", None), int):
@@ -615,7 +632,7 @@ def _fold_pending(ledger, births, ids):
 
 #: the `prune` values a percept birth row may carry (guard 1, A+B 2026-12-10); absent = a row
 #: written before the field (pruned by construction then). Any other value refuses the restore.
-PRUNE_MODES = ("pruned", "scoped_no_prune")
+PRUNE_MODES = ("pruned", "scoped_no_prune", "control_no_prune")
 
 
 def _fold_final(births, ids):
@@ -625,7 +642,9 @@ def _fold_final(births, ids):
         mode = births.get(u, {}).get("prune", "pruned")
         if mode not in PRUNE_MODES:
             raise AdmissionRefused(f"guard 1: unit {u} birth row has unknown prune mode {mode!r}")
-    return {u for u in ids if births.get(u, {}).get("prune") == "scoped_no_prune"}
+    return {
+        u for u in ids if births.get(u, {}).get("prune") in ("scoped_no_prune", "control_no_prune")
+    }
 
 
 def _refuse(engine, exc):

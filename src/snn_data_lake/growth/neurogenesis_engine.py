@@ -540,6 +540,15 @@ class NeurogenesisSelfImprove:
         self.presize_waits = (
             0  # presized refits skipped because the buffer held fewer training rows than L
         )
+        # AMENDMENT-CI0v3-CI1v6-1210 A1: an unscoped CI1 control arm declares its no-prune mode with
+        # ci1_arms.ControlNoPrune (falsy: prune OFF). The mode is fixed HERE, at construction, by a
+        # seal the token issues to this engine; admission reads the seal, never a settable flag.
+        self._prune_token, self._prune_seal = None, None
+        if getattr(prune, "mode", None) == "control_no_prune" and not isinstance(prune, bool):
+            if scoped_refit:
+                raise ValueError("control_no_prune is for UNSCOPED arms; scoped_refit has its own")
+            self._prune_token, self._prune_seal = prune, prune.seal()
+            prune = False
         if not isinstance(prune, bool):
             raise ValueError(f"prune must be a bool, got {prune!r}")
         self._prune = prune
