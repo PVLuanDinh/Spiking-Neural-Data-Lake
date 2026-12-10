@@ -103,7 +103,9 @@ def state_digest(brain, ledger, loop):
     """sha256 over P's actor snapshot (object addresses masked), the pool fingerprint, the shared
     population state, the ledger's birth rows and the loop state."""
     a = brain._g9_actors[P]
-    snap = re.sub(r" at 0x[0-9a-f]+", "", json.dumps(a.snapshot(), default=repr, sort_keys=True))
+    snap = re.sub(
+        r" at 0x[0-9a-f]+", "", json.dumps(a.snapshot(), default=repr, sort_keys=True), flags=re.I
+    )
     blob = json.dumps(
         {
             "p": snap,
