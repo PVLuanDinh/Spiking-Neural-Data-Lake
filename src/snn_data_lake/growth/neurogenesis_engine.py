@@ -519,6 +519,9 @@ class NeurogenesisSelfImprove:
         presize=0,
         # CI0 commit 5: with a scope set, the refit solves only the current classes' readout columns;
         # every past class column stays byte-identical on existing units and 0 on new ones.
+        # Under scopes units only ACCUMULATE (CI0's frozen design): the admission records
+        # `prune: scoped_no_prune` and those units are final -- no later prune may drop them
+        # (grower.admit_percept guard 1, A+B ruled 2026-12-10).
         scoped_refit=False,
     ):
         if not isinstance(scoped_refit, bool):
@@ -640,6 +643,8 @@ class NeurogenesisSelfImprove:
         self._sleep_n = 0
         self._appended = 0
         self._pending = {}
+        # guard 1 (A+B 2026-12-10): units admitted by a no-prune scoped_refit are FINAL (never pruned)
+        self._final_units = set()
         self.last_commit = None
         # T5: callable(kept candidate ids) -> bool over the solved problems
         self.retention_probe = None

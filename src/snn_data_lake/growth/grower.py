@@ -155,11 +155,23 @@ def admit_percept(engine, model, labels, ticket, *, batch_id, survivors, inherit
     rows the fit inherited (NGSNN.n_seeded), `placed` the engine's placement before the refit. The
     ticket is spent first; then guard 1 (a scratch, pruned fit), the write-ahead journal (birth rows
     for the new survivors, retire rows for the inherited units the prune dropped), guard 2 against the
-    journal, and only then the install. Returns the admission report."""
+    journal, and only then the install. Returns the admission report.
+
+    GUARD 1 MEANS "THE UNIT SET IS FINAL" (A+B ruled 2026-12-10, compose of G3 onto main): a fit
+    passes when it was pruned (mode "pruned"), or when the engine declares CI0's scoped_refit, which
+    is constructed with prune=False (mode "scoped_no_prune"). Under scopes units only ACCUMULATE
+    (CI0's frozen design): a no-prune-admitted unit is FINAL, so no later prune may drop it -- not a
+    pruned refit here (its retirements are refused) and not the T5 commit (`commit_percept`). Each
+    birth row records the mode in `prune`; a no-prune birth carries no `birth_sleep`, so it is never
+    a T5 candidate (and a build that predates the field reads it as committed: never pruned)."""
     ticket.consume(labels)
     if model is engine._model:
         raise AdmissionRefused("guard 1: the fit was handed the live model instance")
-    if not getattr(model, "pruned", False):
+    if getattr(model, "pruned", False):
+        mode = "pruned"
+    elif getattr(engine, "_scoped_refit", False) and not getattr(engine, "_prune", True):
+        mode = "scoped_no_prune"
+    else:
         raise AdmissionRefused("guard 1: adoption before the earn-your-place prune")
     if not isinstance(getattr(model, "candidates_drawn", None), int):
         raise AdmissionRefused("guard 4: the fit did not count the candidates it drew")
@@ -186,9 +198,7 @@ def admit_percept(engine, model, labels, ticket, *, batch_id, survivors, inherit
         units.append(GrownUnit(uid, tuple(w), float(model.b[row]), int(engine._T), lab["sign"], ()))
         extra[uid] = {
             "row_digest": digests[row],
-            "birth_sleep": int(
-                engine._sleep_n
-            ),  # T5 (O-C): the sleep that drew it may not judge it
+            "prune": mode,
             "placement_source": PLACEMENT_SOURCE,
             "placement_inputs": {
                 "site": list(PERCEPT_SITE),
@@ -197,9 +207,17 @@ def admit_percept(engine, model, labels, ticket, *, batch_id, survivors, inherit
                 "density_source": DENSITY_ASSUMED_SOURCE,
             },
         }
+        if mode == "pruned":  # T5 (O-C): the sleep that drew it may not judge it
+            extra[uid]["birth_sleep"] = int(engine._sleep_n)
     kept = set(survivors)
     retired = [old_ids[i] for i in range(min(inherited, len(old_ids))) if i not in kept]
     retired += old_ids[inherited:]  # a cold start (width change) replaced every inherited unit
+    final = set(getattr(engine, "_final_units", ()))
+    if final & set(retired):
+        raise AdmissionRefused(
+            f"guard 1: a prune after a no-prune admission would retire final units "
+            f"{sorted(final & set(retired))}"
+        )
     ledger = engine.unit_ledger
     if ledger is not None and units:  # WRITE-AHEAD (guard 3): durable before the install
         ledger.record_units(
@@ -234,9 +252,16 @@ def admit_percept(engine, model, labels, ticket, *, batch_id, survivors, inherit
     engine._unit_ids = ids
     engine._placement = placement
     engine._pending = {k: v for k, v in engine._pending.items() if k not in set(retired)}
-    for u in units:  # T5: every admitted unit is a CANDIDATE until a later sleep commits it
-        engine._pending[u.unit_id] = {"sleep": int(engine._sleep_n), "mark": int(engine._appended)}
+    if mode == "pruned":  # T5: every admitted unit is a CANDIDATE until a later sleep commits it
+        for u in units:
+            engine._pending[u.unit_id] = {
+                "sleep": int(engine._sleep_n),
+                "mark": int(engine._appended),
+            }
+    else:  # a no-prune admission is final at once (guard 1)
+        engine._final_units = final | {u.unit_id for u in units}
     report = {
+        "prune": mode,
         "admitted": len(units),
         "retired": len(retired),
         "duplicate_rows": duplicates,
@@ -277,6 +302,11 @@ def commit_percept(engine):
     m = engine._model
     now = int(engine._sleep_n)
     due = [u for u, p in engine._pending.items() if p["sleep"] < now and u in engine._unit_ids]
+    final = set(getattr(engine, "_final_units", ())) & set(due)
+    if final:  # guard 1 (A+B 2026-12-10): a no-prune-admitted unit is final, never a candidate
+        raise AdmissionRefused(
+            f"guard 1: a prune after a no-prune admission: units {sorted(final)}"
+        )
     if m is None or m.W is None or not due:
         return None
     import torch
@@ -584,6 +614,21 @@ def _fold_pending(ledger, births, ids):
     return pending, max(seen, default=0)
 
 
+#: the `prune` values a percept birth row may carry (guard 1, A+B 2026-12-10); absent = a row
+#: written before the field (pruned by construction then). Any other value refuses the restore.
+PRUNE_MODES = ("pruned", "scoped_no_prune")
+
+
+def _fold_final(births, ids):
+    """The active units admitted without a prune (guard 1: final, never pruned). Refuses a birth
+    row whose `prune` value this build does not know, so a newer mode is never read as an older one."""
+    for u in ids:
+        mode = births.get(u, {}).get("prune", "pruned")
+        if mode not in PRUNE_MODES:
+            raise AdmissionRefused(f"guard 1: unit {u} birth row has unknown prune mode {mode!r}")
+    return {u for u in ids if births.get(u, {}).get("prune") == "scoped_no_prune"}
+
+
 def _refuse(engine, exc):
     ok = isinstance(exc, AdmissionRefused)
     engine.growth_refused = str(exc) if ok else f"restore error {type(exc).__name__}: {exc}"
@@ -711,10 +756,12 @@ def restore_percept(
             ]
             next_batch = max(engine._next_batch, ledger.next_batch_id())
             pending, sleep_n = _fold_pending(ledger, births, ids)
+            final = _fold_final(births, ids)
         except Exception as exc:  # reviewer A C1: any rebuild error refuses
             return _refuse(engine, exc)
         engine._next_batch = next_batch
         engine._pending = pending
+        engine._final_units = final
         engine._sleep_n = max(engine._sleep_n, sleep_n)
     engine.last_restore = report
     engine._journal = journal
