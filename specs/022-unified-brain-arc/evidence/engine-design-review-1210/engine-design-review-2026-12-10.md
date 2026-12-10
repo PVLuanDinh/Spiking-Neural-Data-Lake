@@ -6,6 +6,31 @@ verbatim. This is a research plan and a set of questions for Luan (the project o
 the debate showed that the evidence does not yet support choosing one. Nothing here is built, run,
 pre-registered or adopted, and it edits no policy, plan or code.
 
+**Correction, 2026-12-10, later the same day.** Luan approved the plan changes in section 9. Each was then checked
+against what the project already has, and this review turned out to have read too little: the September plan file
+and the evidence copies in `pack/`, and not the README's deciding path, the task rows after T118, the ticket folders
+or the drafts on other branches. What it missed:
+
+- **Gap 2 was overstated.** Part F's G-R9 (v) already fails the engine when an earlier solved problem regresses past
+  its bound. The G9 campaign draft (`g9-campaign-prereg-DRAFT.md` on branch `claude/g9-recut-1205`) counts it as a
+  constructed red. The README's deciding path measures forgetting on the brain as built at steps 4 to 6 (CI1, task
+  T130, and CI0) before G9 runs. What the G9 row really lacked is a procedure and a reading per arm.
+- **Gap 1 was right that no row is on main, and section 6 was wrong about the design.** The G10 design was decided on
+  2026-12-05 by two reviewers: `rsi-top-goal-amendment-DRAFT-2026-12-05.md` (r4.3), `g10-prereg-DRAFT.md` (r22) and the
+  later signed rulings listed in `g10-INDEX-after-r22-2026-12-10.md`, all on branch `claude/project-thread-zyf1rq`.
+  Its rungs are not section 6's: rung 2 is the brain setting its own learning settings, rung 3 is its chooser
+  improving, and "reasoning with itself" has a designed test (self-directed multi-step problem solving). Section 6 is
+  withdrawn.
+- **Gap 4 ignored Phase 3.** The plan already measures bytes per unit by a slope method (S2, task T065), and it
+  built paging and deleted it on a cost null (S5, task T068). Step 7's remark that most units would be kept on disk
+  re-opens that null without saying so.
+- **Section 5 proposed an order without the deciding path.** The project's order of experiments is the README's eight
+  steps. Section 5 has to be re-cut against it.
+- **Finding 7 is out of date.** The filter's check row has been read.
+
+The plan changes were entered as short pointers to those records (branch commits `8b00e24a2` to `980444916`). A
+corrected revision of this document replaces this one.
+
 Luan asked (2026-12-10) for research and design for the whole engine, a check that the plan makes sense, and a
 debate to settle the best design.
 
