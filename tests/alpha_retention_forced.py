@@ -9,7 +9,8 @@ every phase and helper; only phase 2's forced admits, the planted-xor capture an
   the shared-admit counters per checkpoint; the starvation trigger (sec 9 Q3, report-only).
 
 Usage: PYTHONPATH=../src:. python alpha_retention_forced.py OUT.json  (read once; jsonl per run)
-       PYTHONPATH=../src:. python alpha_retention_forced.py --dev 0    (unclaimed dev seed; arm optional)
+       PYTHONPATH=../src:. python alpha_retention_forced.py --dev 0    (unclaimed dev seed; arm
+       optional)
 """
 
 import copy

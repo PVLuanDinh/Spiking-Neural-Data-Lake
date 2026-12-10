@@ -1,16 +1,25 @@
-"""G3 learnability replay (plan r3 in g3-learnability-look-1208.md, CONFIRMED by A+B 2026-12-08 16:07Z).
+"""G3 learnability replay (plan r3 in g3-learnability-look-1208.md, CONFIRMED by A+B 2026-12-08
+16:07Z).
 
-Report-only. Replays one exposed counted (seed, arm) from its stored rows through `teach:<STOP>`. Every step is
-a recorded step, so the Stepper checks the state digest at every step against the stored row: a match is both
-the reproduction check (plan step 1) and the overlay-inert red (logging changed nothing). Any mismatch raises
-and the replay is VOID. While teaching runs past the first admit, a read-only overlay logs per teach STEP:
-the stimulus code, the taught label, the learner's own answer, and per deposit li, d, the neuron mask bit,
+Report-only. Replays one exposed counted (seed, arm) from its stored rows through `teach:<STOP>`.
+Every step is
+a recorded step, so the Stepper checks the state digest at every step against the stored row: a
+match is both
+the reproduction check (plan step 1) and the overlay-inert red (logging changed nothing). Any
+mismatch raises
+and the replay is VOID. While teaching runs past the first admit, a read-only overlay logs per
+teach STEP:
+the stimulus code, the taught label, the learner's own answer, and per deposit li, d, the neuron
+mask bit,
 the applied delta (sum |dw|, max |dw|), the band clips added, and a weight digest after.
 
 usage: python g3-learnability-replay-1208.py SEED ARM OUT.jsonl [STOP_EPOCH] [MODE]
-MODE (round 3, A+B 2026-12-08): replay (default, every step from stored rows); warm / cold = stored rows
-through `bind` only, then LIVE: warm keeps the counted bind (identity replay: each live step's applied
-outcome is logged beside the stored one), cold adds `teach_key: cold_v1` to P's bind (the ONE change);
+MODE (round 3, A+B 2026-12-08): replay (default, every step from stored rows); warm / cold = stored
+rows
+through `bind` only, then LIVE: warm keeps the counted bind (identity replay: each live step's
+applied
+outcome is logged beside the stored one), cold adds `teach_key: cold_v1` to P's bind (the ONE
+change);
 warm-bare = warm with the overlay OFF (only the read-only digest log), for the overlay-inert red.
 Run from the repo root; it needs tests/ and src/ on the path (added below).
 """
@@ -43,7 +52,8 @@ def main(seed, arm, out, stop_epoch=52, mode="replay"):
     seed, stop_epoch = int(seed), int(stop_epoch)
     assert mode in ("replay", "warm", "warm-bare", "cold"), mode
     live = mode != "replay"
-    # arms with no counted rows (context-witness CONTEXT, retired; filtered births FILTERED / POOL) borrow
+    # arms with no counted rows (context-witness CONTEXT, retired; filtered births FILTERED / POOL)
+    # borrow
     # GROWTH's rows, which are live after bind
     src = "GROWTH" if arm in ("CONTEXT", "FILTERED", "POOL") else arm
     assert live or src == arm, f"{arm} runs live only"
@@ -60,16 +70,22 @@ def main(seed, arm, out, stop_epoch=52, mode="replay"):
         rows.write_text("".join(lines[: k + 1]))
     log, state = [], {"step": None, "brain": None, "first_admit": arm == "BARE" or live}
 
-    real_step, real_interact, real_deposit = R.Stepper.step, il.SpikingInteractionLearner.interact, il.SpikingInteractionLearner._deposit
+    real_step, real_interact, real_deposit = (
+        R.Stepper.step,
+        il.SpikingInteractionLearner.interact,
+        il.SpikingInteractionLearner._deposit,
+    )
 
     def step(self, name, compute=None, apply=None):
         state["step"] = name
         if name.startswith("draw:"):
             state["first_admit"] = True
-        # Cross-platform: the state digest hashes reprs that differ by platform (bind already differs on
+        # Cross-platform: the state digest hashes reprs that differ by platform (bind already
+        # differs on
         # Windows), so the recorded digest is NOT compared; the local digest is logged instead (the
         # overlay-inert red compares two local runs). Every step's APPLIED outcome is still compared
-        # exactly with the stored row by the Stepper (teach: right, min_lead, max |w|) -- plan step 1.
+        # exactly with the stored row by the Stepper (teach: right, min_lead, max |w|) -- plan step
+        # 1.
         rec = self.rows.recorded[self.rows.i] if self.rows.i < len(self.rows.recorded) else None
         local = self.digest
         self.digest = (lambda: rec["digest"]) if rec is not None else local
@@ -81,15 +97,25 @@ def main(seed, arm, out, stop_epoch=52, mode="replay"):
         if name.startswith(("night:", "ablation:")):
             raise Stop(name)  # teach phase only
         if name.startswith("teach:"):
-            log.append({"kind": "epoch_end", "step": name, "applied": self.last_applied, "stored": stored.get(name)})
+            log.append(
+                {
+                    "kind": "epoch_end",
+                    "step": name,
+                    "applied": self.last_applied,
+                    "stored": stored.get(name),
+                }
+            )
             if int(name.split(":")[1]) >= stop_epoch:
                 raise Stop(name)
         return r
 
     real_bind = R._bind_p
-    # Finding (2026-12-08): R.state_digest masks " at 0x[0-9a-f]+" (lowercase); Windows reprs carry uppercase hex
-    # (e.g. "object at 0x000001DB...") so the digest is NOT stable run to run on Windows. The local digest logged
-    # here masks case-insensitively; the stored rows' digests are untouched and still never compared.
+    # Finding (2026-12-08): R.state_digest masks " at 0x[0-9a-f]+" (lowercase); Windows reprs carry
+    # uppercase hex
+    # (e.g. "object at 0x000001DB...") so the digest is NOT stable run to run on Windows. The local
+    # digest logged
+    # here masks case-insensitively; the stored rows' digests are untouched and still never
+    # compared.
     import re as _re
 
     real_sd = R.state_digest
@@ -97,11 +123,19 @@ def main(seed, arm, out, stop_epoch=52, mode="replay"):
     def sd(brain, ledger, loop):
         a = brain._g9_actors[R.P]
         real_snap = a.snapshot
-        snap = _re.sub(r" at 0x[0-9a-fA-F]+", "", json.dumps(real_snap(), default=repr, sort_keys=True))
+        snap = _re.sub(
+            r" at 0x[0-9a-fA-F]+", "", json.dumps(real_snap(), default=repr, sort_keys=True)
+        )
         blob = json.dumps(
-            {"p": snap, "pool": a.reader.drive._pool.fingerprint(), "pop": brain._g9_population.state(),
-             "births": ledger.birth_records(), "loop": loop},
-            sort_keys=True, default=repr,
+            {
+                "p": snap,
+                "pool": a.reader.drive._pool.fingerprint(),
+                "pop": brain._g9_population.state(),
+                "births": ledger.birth_records(),
+                "loop": loop,
+            },
+            sort_keys=True,
+            default=repr,
         )
         return hashlib.sha256(_re.sub(r" at 0x[0-9a-fA-F]+", "", blob).encode()).hexdigest()
 
@@ -122,7 +156,11 @@ def main(seed, arm, out, stop_epoch=52, mode="replay"):
         return b is not None and learner is b._g9_actors[R.P].reader.learner
 
     def interact(self, stimulus, feedback, *a, **k):
-        if not (state["step"] or "").startswith("teach:") or not state["first_admit"] or not is_p(self):
+        if (
+            not (state["step"] or "").startswith("teach:")
+            or not state["first_admit"]
+            or not is_p(self)
+        ):
             return real_interact(self, stimulus, feedback, *a, **k)
         code = self.encode(stimulus)
         pred = self.responses[self._argmax_label(code)]
@@ -164,9 +202,12 @@ def main(seed, arm, out, stop_epoch=52, mode="replay"):
             )
         return deltas
 
-    # Disclosed: the counted run ran on Linux (x86_64, numpy 2.5.5); this replay may run elsewhere. The
-    # platform label is overridden to the rows' own, so the Stepper's resume refusal does not fire; the
-    # per-step state digest check still runs, so any platform difference shows up as a VOID, never a pass.
+    # Disclosed: the counted run ran on Linux (x86_64, numpy 2.5.5); this replay may run elsewhere.
+    # The
+    # platform label is overridden to the rows' own, so the Stepper's resume refusal does not fire;
+    # the
+    # per-step state digest check still runs, so any platform difference shows up as a VOID, never
+    # a pass.
     from snn_data_lake.readout import posed_problem as pp
 
     with gzip.open(ROWS / f"{seed}-{src}.rows.jsonl.gz", "rt") as f:
@@ -178,7 +219,8 @@ def main(seed, arm, out, stop_epoch=52, mode="replay"):
     real_1a = pp2.PosedActor._reader_label_1a
 
     def label_1a(self, value, event_id, features, answer, label):
-        # the teach-time gate (a right pre-teach answer deposits nothing): log every call, gated or not
+        # the teach-time gate (a right pre-teach answer deposits nothing): log every call, gated or
+        # not
         if state["first_admit"] and self.factory.get("problem_id") == R.P:
             log.append(
                 {
@@ -243,7 +285,21 @@ def main(seed, arm, out, stop_epoch=52, mode="replay"):
         R.rr._read = real_read
         il.SpikingInteractionLearner._deposit = real_deposit
     with open(out, "w") as f:
-        f.write(json.dumps({"kind": "header", "seed": seed, "arm": arm, "verdict": verdict, "stop": stop_epoch, "mode": mode, "platform_now": real_platform(), "platform_rows": recorded_platform}) + "\n")
+        f.write(
+            json.dumps(
+                {
+                    "kind": "header",
+                    "seed": seed,
+                    "arm": arm,
+                    "verdict": verdict,
+                    "stop": stop_epoch,
+                    "mode": mode,
+                    "platform_now": real_platform(),
+                    "platform_rows": recorded_platform,
+                }
+            )
+            + "\n"
+        )
         for r in log:
             f.write(json.dumps(r, default=str) + "\n")
     print(seed, arm, verdict, len(log))

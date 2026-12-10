@@ -1,4 +1,5 @@
-"""Gate 10 branch K r2 RE-READ (report-only, dev, brain seed 0, no seeds; A+B GO 2026-12-07 05:43Z on
+"""Gate 10 branch K r2 RE-READ (report-only, dev, brain seed 0, no seeds; A+B GO 2026-12-07 05:43Z
+on
 build ac01c7c3). Same fixture and reads as tests/branch_k_first_read.py. Prediction (A+B and G3, on
 record 05:37Z, before the read): ii.xor CAPACITY_IN_BAND with needed |w| ~1e4; ii.twin
 SEPARABLE_IN_CONE at band edge.
