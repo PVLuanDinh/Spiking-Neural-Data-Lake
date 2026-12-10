@@ -1,0 +1,9 @@
+T131 machine rows (tb3 FkK64 block + tg growth block), Windows host
+python  3.14.6 free-threading build (main, Jun 11 2026, 04:06:03) [MSC v.1944 64 bit (AMD64)], GIL off
+        interpreter: D:\AI-project\spiking-neural-data-lake\.venv-lake\Scripts\python.exe
+numpy   2.5.1
+OS      Windows-11-10.0.26300-SP0 (Windows 11 Home)
+code    worktree D:\AI-project\lanes\t131-runs, detached at be3afe42d8eeafe569fad5fe3d2f80ed0324bba9, PYTHONPATH=src
+native  src\snn_data_lake\_native.cp314t-win_amd64.pyd (221184 bytes, provisioned into the worktree)
+kit     docs\handoff\readout-encoding\t131-run-kit, all 6 files match SHA256SUMS
+cloud   rows from cloud-done.tar.gz (Linux): tb3 135, tg 14; every other fix_*.json here ran on this machine

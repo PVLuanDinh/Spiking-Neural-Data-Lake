@@ -129,7 +129,8 @@ for name, (ca, cb) in {"E.S1+growth": ("GEa", "GEb"), "F2+growth": ("GF2a", "GF2
         red = all(out[x].get("growth", {}).get("codes_stable_all", False) for x in (ca, cb))
         out[f"pairing {name}"] = ("RED FAILS (codes not stable)" if not red else
                                   "PASS" if out[ca]["every_judged_bar"] and out[cb]["every_judged_bar"] else "FAIL")
-out["wording (D)"] = ("The judged stand-ins add lines without selection. A fail on (a) or (b) does not show that real, "
-                      "selected joins fail. That needs the live re-read.")
+if any(k.startswith("pairing") for k in out):
+    out["wording (D)"] = ("The judged stand-ins add lines without selection. A fail on (a) or (b) does not show that real, "
+                          "selected joins fail. That needs the live re-read.")
 json.dump(out, open(os.path.join(os.path.dirname(os.path.abspath(rowdir)), f"block_read_{FIRST}.json"), "w"), indent=1, sort_keys=True)
 print(json.dumps(out, indent=1, sort_keys=True))
