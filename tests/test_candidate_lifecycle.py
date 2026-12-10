@@ -61,7 +61,7 @@ ONLINE = {
 
 # ---- CURRENT values, platform-keyed (pin rule A+B 2026-12-06 05:34Z; trace_compare.keyed_pin) ----
 #: DATED 2026-12-06 (G3 thread, coordinator relay 09:21Z; cause named per B 09:32Z): MOVED BY
-#: c2418a74 (Dec 5, pre-registered row in one-grower-t2t3-admission-1205.md section 10), mechanism:
+#: c2418a74 (Dec 5; dev seeds, one-grower-t2t3-admission-1205.md section 10), mechanism:
 #: `NeurogenesisSelfImprove._refit` builds each refit's NGSNN with
 #: seed = crc32("ngsnn-refit:{seed}:{batch}") (batch = `_batch_cursor()`, advanced by every
 #: admission) instead of `self.seed`, so refits stop replaying one candidate stream (identical units

@@ -73,7 +73,7 @@ sized and makes no counted claim may declare one IN ITS OWN TEXT instead of carr
                    scoped) with a claim word (evidence for/that, shows, confirms, supports, proves, PASS).
   DEV_MEASUREMENT  the row measured a mechanism on dev seeds and makes no counted claim. Its text carries a dated
                    line saying "dev seeds, no counted claim" (R-DEV-FIELD); every line of another file naming it
-                   (and its section, when scoped) says "dev seeds" and no claim word (R-DEV-CITED): a sized row is
+                   (and its section, when scoped; `*.md` and `*.py` both) says "dev seeds" and no claim word (R-DEV-CITED): a sized row is
                    owed before any confirmatory claim.
 Neither status may be applied to a row with a counted run (R-STATUS-COUNTED): a grandfathered (executed) file, a
 file that carries a complete Sample size (P1) section (a sized row), or a line in the status's scope saying seeds
@@ -161,9 +161,16 @@ CLAIM_RE = re.compile(
     re.I,
 )
 COUNTED_RE = re.compile(
-    r"\bseeds? (?:were |was )?(?:ran|run|spent)\b|\bcounted (?:read|result|seeds?)\b|\bconfirmatory read\b",
+    r"\bseeds? (?:were |was )?(?:ran|run|spent)\b|\bcounted (?:read|result|seeds?|runs?)\b|\bconfirmatory read\b",
     re.I,
 )
+#: the STRUCTURED field a row with a counted run carries (A+B 2026-12-10): `counted_seeds: <list or range>`
+COUNTED_FIELD_RE = re.compile(r"^\W*counted_seeds\s*:", re.I)
+#: rows whose "counted run" words name ANOTHER row's run, exempt by name AND the file's sha256 over LF line ends (any edit voids
+#: the exemption, so the words are re-read): survival-draw cites the unit-source re-cut's counted run throughout
+COUNTED_WORDS_EXEMPT = {
+    "specs/022-unified-brain-arc/evidence/g3-survival-draw-DESIGN-1208.md": "6758e458aeb25ad0dbf77c7a7c3ab114e7d9309746dfb6c6f446744ab2c6ff89",
+}
 NEG_RE = re.compile(r"\b(?:no|not|never|none|nothing)\b", re.I)
 
 _EV = "specs/022-unified-brain-arc/evidence/"
@@ -348,6 +355,9 @@ NOT_PREREGISTRATIONS: frozenset[str] = frozenset(
         # of itself and names g3-unit-source-recut-INTENTS-1207.md as the counted run's pre-registration (seeds chosen,
         # not derived; the INCONCLUSIVE read stands, labelled not sized)
         _EV + "g3-unit-source-row-DESIGN-1207.md",
+        # A+B 2026-12-10 (round 3): an AMENDMENT to CI0 v3 / CI1 v6 that changes no sample size (its correction 1
+        # says so); the sizes stay the amended registrations'
+        _EV + "ci1-prereg/AMENDMENT-CI0v3-CI1v6-control-no-prune-1210.md",
     }
 )
 
@@ -479,14 +489,20 @@ def _scoped(lines, section):
     return []
 
 
-def _status_reds(rel, lines, status, section, cites, sized) -> list[Red]:
+def _sim_exists(root, rel, name) -> bool:
+    """A cited power-sim file exists in the tree: beside the row, or by its repo path."""
+    return (root / rel).parent.joinpath(name).is_file() or (root / name).is_file()
+
+
+def _status_reds(rel, lines, status, section, cites, sized, root=REPO) -> list[Red]:
     """The reds a declared status owes (its own text, its counted-run guard, the text citing it)."""
     reds = []
     body = [ln.text for ln in lines if not ln.fenced]
+    sims = [m.group(0) for t in body for m in POWER_SIM_RE.finditer(t)]
     if status == "UNSIZED_CLOSED" and not (
-        any(POWER_SIM_RE.search(t) for t in body) and any(NO_SEED_RE.search(t) for t in body)
+        any(_sim_exists(root, rel, n) for n in sims) and any(NO_SEED_RE.search(t) for t in body)
     ):
-        msg = 'UNSIZED_CLOSED owes a cited power sim (*power-sim*.py) and the words "no seed spent"'
+        msg = 'UNSIZED_CLOSED owes a cited power sim that EXISTS in the tree and the words "no seed spent"'
         reds.append(Red("R-UNSIZED-FIELD", rel, msg))
     if status == "DEV_MEASUREMENT" and not any(
         DEV_LINE_RE.search(t) and DATE_RE.search(t) for t in body
@@ -498,13 +514,26 @@ def _status_reds(rel, lines, status, section, cites, sized) -> list[Red]:
                 'DEV_MEASUREMENT owes a dated line "dev seeds, no counted claim"',
             )
         )
+    import hashlib
+
+    words_exempt = (
+        COUNTED_WORDS_EXEMPT.get(rel)
+        == hashlib.sha256((root / rel).read_bytes().replace(b"\r\n", b"\n")).hexdigest()
+    )
     counted = [
         ln.text
         for ln in _scoped(lines, section)
         if not ln.fenced
-        and (m := COUNTED_RE.search(ln.text))
-        and not NEG_RE.search(ln.text[: m.start()])
+        and (
+            COUNTED_FIELD_RE.match(ln.text)
+            or (
+                not words_exempt
+                and (m := COUNTED_RE.search(ln.text))
+                and not NEG_RE.search(ln.text[: m.start()])
+            )
+        )
     ]
+    counted += [ln.text for ln in lines if not ln.fenced and COUNTED_FIELD_RE.match(ln.text)]
     if sized or counted:
         why = (
             "it is grandfathered or carries a sized section"
@@ -529,6 +558,21 @@ def _status_reds(rel, lines, status, section, cites, sized) -> list[Red]:
             msg = f'{where} cites this dev measurement without "dev seeds", or as a claim'
             reds.append(Red("R-DEV-CITED", rel, msg))
     return reds
+
+
+def _sources(root: Path) -> list[str]:
+    """Repo-relative `*.py` paths (git's tracked view, else a walk): code comments cite rows too."""
+    if (root / ".git").exists():
+        try:
+            out = _git("ls-files", "-z", "--", "*.py", root=root)
+            return sorted(r for r in out.split("\0") if r and (root / r).is_file())
+        except (subprocess.CalledProcessError, OSError):
+            pass
+    return sorted(
+        p.relative_to(root).as_posix()
+        for p in root.rglob("*.py")
+        if not any(part.startswith(".") or part in SKIP_DIRS for part in p.relative_to(root).parts)
+    )
 
 
 def _citations(root, paths, rel, section) -> list[tuple[str, str]]:
@@ -577,8 +621,8 @@ def check(
         if st := _status(lines):
             statused += 1
             sized = rel in grandfathered or _problem(lines) is None
-            cites = _citations(root, paths, rel, st[1])
-            report.reds += _status_reds(rel, lines, st[0], st[1], cites, sized)
+            cites = _citations(root, paths + _sources(root), rel, st[1])
+            report.reds += _status_reds(rel, lines, st[0], st[1], cites, sized, root)
             continue
         if rel in grandfathered:
             continue
@@ -691,19 +735,45 @@ def _planted() -> dict[str, tuple[dict[str, str], dict]]:
         "R-UNSIZED-CITED": (
             {
                 f"{_EVT}a.md": head + _UNSIZED,
+                f"{_EVT}x-power-sim-1.py": "#\n",
                 f"{_EVT}b.md": "# b\n\na.md shows the draw works.\n",
             },
             {},
         ),
         "R-DEV-FIELD": ({f"{_EVT}a.md": head + _DEV.replace("no counted claim", "")}, {}),
         "R-DEV-CITED": (
-            {f"{_EVT}a.md": head + _DEV, f"{_EVT}b.md": "# b\n\nsee a.md section 2.\n"},
+            {f"{_EVT}a.md": head + _DEV, "src/b.py": "# see a.md section 2.\n"},
             {},
         ),
         "R-STATUS-COUNTED": (
             {f"{_EVT}a.md": head + _DEV + "\nEight counted seeds ran, read below.\n"},
             {},
         ),
+        "R-STATUS-COUNTED field": (
+            {
+                f"{_EVT}a.md": head + _UNSIZED + "\ncounted_seeds: 50190-50197\n",
+                "x-power-sim-1.py": "#\n",
+            },
+            {},
+        ),
+        "R-STATUS-COUNTED words": (
+            {
+                f"{_EVT}a.md": head + _UNSIZED + "\nThe counted run read 6 of 8.\n",
+                "x-power-sim-1.py": "#\n",
+            },
+            {},
+        ),
+        # the name-and-hash exemption: the exempt row's PATH with any other content is not exempt
+        "R-STATUS-COUNTED exempt-edited": (
+            {
+                next(iter(COUNTED_WORDS_EXEMPT)): head
+                + _UNSIZED
+                + "\nThe counted run read 6 of 8.\n",
+                "specs/022-unified-brain-arc/evidence/x-power-sim-1.py": "#\n",
+            },
+            {},
+        ),
+        "R-UNSIZED-FIELD missing-sim": ({f"{_EVT}a.md": head + _UNSIZED}, {}),
         "R-STATUS-COUNTED sized": ({f"{_EVT}a.md": head + _UNSIZED + "\n" + _SECTION}, {}),
         "R-LIST-CONFLICT unlisted": (
             {
@@ -721,6 +791,7 @@ def self_check() -> int:
     clean = {
         f"{_EVT}a.md": "# t -- pre-registration\n\n" + _SECTION + "\n",
         f"{_EVT}u.md": "# u -- pre-registration\n\n" + _UNSIZED,
+        f"{_EVT}x-power-sim-1.py": "#\n",
         f"{_EVT}d.md": "# d -- pre-registration\n\n" + _DEV,
         f"{_EVT}c.md": "# c\n\nu.md is closed; d.md section 2 is dev seeds only.\n",
     }
