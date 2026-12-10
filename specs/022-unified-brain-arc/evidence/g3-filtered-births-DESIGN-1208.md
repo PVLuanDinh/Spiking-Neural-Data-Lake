@@ -96,12 +96,12 @@ statement, not a null.
   if carried, it keeps that label until a later row measures it (B).
 - **Decision rule (B), one look:** exact one-sided binomial (McNemar) on discordant pairs, POOL wins iff
   P(X >= fav | d, 1/2) <= 0.025. This leaves INTENTS-1207's ">= 6 of 8" bar, because that bar's "none against"
-  form loses most of its power at any nonzero TEXT rate (g3-filtered-births-power-sim-1208.py: 0.53 at
+  form loses most of its power at any nonzero TEXT rate (g3-filtered-births-power-sim-1208.py, promoted 2026-12-10 to snn_data_lake.instruments.g3_births_power_sim rule BAR6, original pinned at bb36e2be0: 0.53 at
   p_text 0.05, p_arm 0.45, n = 20).
 - **n = 24 fresh seeds per arm, which is both the size and the cap (B)**, sized at p_text = 0.05 (cold TEXT 0/11 bounds its rate only below about 0.24)
   and p_arm = 0.45: power 0.87. Fallback, decided and written before any claim, only if 24 fresh seeds can't be
   had: rule A (p <= 0.05 plus >= 6 favouring) at n = 20, power 0.83 at the same anchor.
-- **Power table** (g3-pool-births-power-sim-rules-1208.py, 20k runs, INDEPENDENT SEEDS, OPTIMISTIC):
+- **Power table** (g3-pool-births-power-sim-rules-1208.py, promoted 2026-12-10 to snn_data_lake.instruments.g3_births_power_sim, original pinned at bb36e2be0; 20k runs, INDEPENDENT SEEDS, OPTIMISTIC):
 
 | n | rule B, p_text .05 (p_arm .45 / .6) | rule B, p_text .125 | rule A, p_text .05 |
 |---|---|---|---|

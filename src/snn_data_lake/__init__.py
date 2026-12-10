@@ -332,6 +332,7 @@ REGIONS = {
         "g3_learnability_classify",
         "retention_fresh_block",
         "widening_runs",
+        "g3_births_power_sim",
         # specs/022 T111 (G3) P4b: the growth campaign's learner-independent instrument (restricted score, G-R3 verdict, seed preflight, 2.12a isolation)
         "growth_campaign",
         # specs/022 T112 (G4) T3: H01 connection probability vs soma distance -- flat / Gaussian / exponential / mixture,
