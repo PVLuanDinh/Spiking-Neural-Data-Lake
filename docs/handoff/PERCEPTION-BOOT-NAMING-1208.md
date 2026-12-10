@@ -210,3 +210,7 @@ base reds plus the order-dependent g9 set above, nothing else.
 
 Cloud: test_perception_boot_named 20 passed; test_growing_learner_restart 3 passed + 1 base red
 (packs absent).
+
+A+B CLOSED PR 63 at 1ab57975 (2026-12-10 09:02Z). Note (A, non-blocking): `_frozen_rows` is
+boot-scoped, since the freeze is decided at boot and never lifts mid-process. Any future mid-process
+unfreeze must clear or re-admit those rows.
