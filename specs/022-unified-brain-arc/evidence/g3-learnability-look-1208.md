@@ -513,3 +513,18 @@ FILTERED replayed on the spent POOL seeds 50206-50229, driver 4ff56ffac, outputs
   had started, and their resume refused on a bind-digest mismatch (VOID-RESUME files kept beside the rows).
   Each then reran from scratch and finished with no resume. These are spent seeds, so nothing is counted.
 - The counted guard row on 50254-50277 is claimed (SEEDS.md) and queued behind the heavy lock.
+### Reviewer items on the dev check (A+B ack, 2026-12-10 06:25Z)
+
+- OPEN FINDING (A's check): the counted driver does NOT carry the case-insensitive address mask.
+  7a16a390d fixed only the replay harness (`g3-learnability-replay-1208.py`) and is not an ancestor of
+  4ff56ffac. `state_digest` in `tests/unit_source_recut.py` masks `" at 0x[0-9a-f]+"` case-sensitively.
+  This is the likely cause of the six dev-check VOID-RESUMEs (Windows reprs print uppercase hex), but that is
+  not verified. The guard row had already started on 4ff56ffac (lock 00:25 CST) when this was found, so the
+  driver is left unchanged for the run. Mixing two drivers inside one counted row would be worse. Effect: a
+  resume can refuse spuriously. Resume stays refusable as pre-registered: VOID-RESUME, then a whole rerun from
+  scratch, and a second mismatch counts as INVALID. A whole rerun never resumes, so the spurious path can cost
+  time but not a seed. The fix (add `re.IGNORECASE`) lands after the row, as its own commit.
+- B, census: the hit in `tools/g4_t3_campaign.json` is the float 50259.815..., a computed campaign statistic
+  (the gauss-flat and mix-flat entries of one result row). It is a value, not a seed, so the census clear stands.
+- B, platform: the counted read will state whether its platform key matches the dev check's
+  (`AMD64|py3.14|numpy2.5.1|scipy-openblas|blas1`).
