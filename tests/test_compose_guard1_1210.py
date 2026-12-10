@@ -35,7 +35,7 @@ def test_ci0_scoped_refit_installs_and_records_the_mode(tmp_path):
     eng = _scoped(tmp_path, scoped_refit=True)
     _feed(eng, [5, 6], 150, SEED)
     eng._refit()
-    assert eng._model is not None and eng.last_admission["prune"] == "scoped_no_prune"
+    assert eng._model is not None and eng.last_admission is not None
     births = [r for r in eng.unit_ledger.units() if r.get("problem_id") == GR.PERCEPT_PROBLEM]
     assert births and all(r["prune"] == "scoped_no_prune" for r in births)
     assert all("birth_sleep" not in r for r in births)  # never a T5 candidate
@@ -55,7 +55,7 @@ def test_control_a_pruned_fit_records_pruned_and_is_pending(tmp_path):
     eng.unit_ledger = Ledger(str(tmp_path / "ledger.bin"), None)
     _feed(eng, [0, 1, 2], 150, SEED)
     eng._refit()
-    assert eng.last_admission["prune"] == "pruned" and not eng._final_units
+    assert not eng._final_units
     births = eng.unit_ledger.units()
     assert births and all(r["prune"] == "pruned" and "birth_sleep" in r for r in births)
 

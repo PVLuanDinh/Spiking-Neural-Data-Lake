@@ -261,7 +261,6 @@ def admit_percept(engine, model, labels, ticket, *, batch_id, survivors, inherit
     else:  # a no-prune admission is final at once (guard 1)
         engine._final_units = final | {u.unit_id for u in units}
     report = {
-        "prune": mode,
         "admitted": len(units),
         "retired": len(retired),
         "duplicate_rows": duplicates,
