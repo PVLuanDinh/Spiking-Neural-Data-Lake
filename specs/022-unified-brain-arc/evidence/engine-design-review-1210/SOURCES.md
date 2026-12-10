@@ -54,3 +54,29 @@ stripping). Read by passage, not end to end. Notes are in `research-round3-diges
 
 - Litwin-Kumar et al. 2017 (optimal degrees of synaptic connectivity): two fetch attempts failed (a browser
   check, then a server error); not cited.
+
+## Round 4 (2026-12-10, connection-picking at a join)
+
+Fetched with the webgrab skill's Rust fetcher, called directly. Only the gaps the project's own 2026-10-29 research
+left open were fetched. Notes are in `join-connection-picking-research-1210.md` section 7, numbered as below.
+
+30. Recurrent stochastic configuration networks with incremental blocks (Dang, Wang 2024), full text, read by
+    passage: https://ar5iv.labs.arxiv.org/html/2411.11303
+31. Hippocampal neurogenesis and forgetting (Frankland, Kohler, Josselyn 2013), ABSTRACT ONLY: https://pubmed.ncbi.nlm.nih.gov/23768770/
+32. Neurogenesis interferes with the retrieval of remote memories (Weisz, Argibay 2012), ABSTRACT ONLY: https://pubmed.ncbi.nlm.nih.gov/22841299/
+33. A functional hypothesis for adult hippocampal neurogenesis: avoidance of catastrophic interference in the dentate
+    gyrus (Wiskott, Rasch, Kempermann 2006), ABSTRACT ONLY: https://pubmed.ncbi.nlm.nih.gov/16435309/
+34. Hippocampal neurogenesis regulates forgetting during adulthood and infancy (Akers et al. 2014), ABSTRACT ONLY: https://pubmed.ncbi.nlm.nih.gov/24812394/
+35. Adult-born neurons modify excitatory synaptic transmission to existing neurons (Adlaf et al. 2017), ABSTRACT
+    AND PLAIN-LANGUAGE SUMMARY ONLY: https://pubmed.ncbi.nlm.nih.gov/28135190/
+36. Efficient generation of large random networks (Batagelj, Brandes 2005), ABSTRACT ONLY: https://doi.org/10.1103/PhysRevE.71.036113
+37. Reservoir computing quality: connectivity and topology (Dale et al. 2021), open access, abstract, topology
+    section and conclusion read: https://link.springer.com/article/10.1007/s11047-020-09823-1
+38. Simulating structural plasticity of the brain more scalable than expected (Czappa, Geiss, Wolf 2022), ABSTRACT
+    ONLY: https://arxiv.org/abs/2210.05267
+
+- Progressive networks is item 13 above (full text); its abstract page was fetched again this round.
+- Growing echo-state network with multiple subreservoirs (Qiao et al. 2017) and Minimum complexity echo state
+  network (Rodan, Tino 2011): the index records came back with the abstract withheld; not read, not cited for content.
+- A first fetch for Akers et al. 2014 used a wrong record number and returned an unrelated paper; the entry above is
+  the corrected record, found by title search.
