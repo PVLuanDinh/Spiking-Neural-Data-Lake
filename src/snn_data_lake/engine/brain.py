@@ -454,6 +454,14 @@ GRADIENT_CLAIM = {
         "G0(b): READS the interaction learner's current intent label (LiveBrain.route, pure inference) "
         "before chat() teaches the turn. Nothing is updated; the learning stays in learn_turn's R-STDP",
     ),
+    "Brain._g9_consolidate_counts": (
+        "NOT_A_RULE",
+        "returns the sleep install's session counters (over-budget, to-growth, nights) from the instance dict; no weight is read or written",
+    ),
+    "Brain.consolidate_posed": (
+        "DIRECT_SOLVE",
+        "posed sleep install: the reader's weights become the separator that capacity_certificate's exact LP certificate solved (scipy linprog, checked in Fractions), staged on a copy, judged, then journaled; no error is propagated and no weight is transported, and the install is labelled not learned",
+    ),
 }
 
 SAFE_DISTANCE = CONTACT * 3.0  # perception-only distance band; never in a reflex/danger zone

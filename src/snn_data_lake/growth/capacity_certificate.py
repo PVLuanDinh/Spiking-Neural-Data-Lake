@@ -43,6 +43,14 @@ GRADIENT_CLAIM = {
         "lists the multiclass constraint index pairs (item, competitor label) in a fixed order for the "
         "Farkas check; it reads labels and returns a list, changes no weight and computes no update",
     ),
+    "_bounded_system": (
+        "NOT_A_RULE",
+        "assembles the bounded LP system A c <= b (exact Fractions) for the Farkas check; returns matrices, changes no weight and computes no update",
+    ),
+    "_full_band_rows": (
+        "NOT_A_RULE",
+        "lists every band row (the reduction's control) as constraint rows; returns matrices, changes no weight and computes no update",
+    ),
 }
 
 _TOL = 1e-9  # LP support threshold: a multiplier below it is treated as zero before the exact check

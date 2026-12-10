@@ -21,6 +21,22 @@ GRADIENT_CLAIM = {
         "LOCAL",
         "Calls canonical accumulate_causal and reward_deltas on each grown output with its own pre/post trace and scalar reward, preserving Dale sign; with the population's out_band ON, the ratchet clip caps each output at max(label band w_max, its prior magnitude).",
     ),
+    "PosedActor._consolidate": (
+        "NOT_A_RULE",
+        "the consolidate row's effect: writes the recorded separator rows into the reader verbatim and stamps the provenance; replay applies, never re-solves (the solve is Brain.consolidate_posed, DIRECT_SOLVE)",
+    ),
+    "PosedActor.consolidate_check": (
+        "NOT_A_RULE",
+        "a refusal predicate over the actor's factory and teach count (plain, unsolved, not installed, at cap); changes no weight",
+    ),
+    "PosedActor.stale_trace_learner": (
+        "NOT_A_RULE",
+        "a boolean: does this port actor lack the per-event trace marker while its return rows learn; reads three fields and changes no weight",
+    ),
+    "consolidate_certificate": (
+        "NOT_A_RULE",
+        "builds the sleep install's record: calls capacity_certificate.diagnose_posed on the actor's own keys and copies its decision; it decides, it writes no weight",
+    ),
 }
 
 
