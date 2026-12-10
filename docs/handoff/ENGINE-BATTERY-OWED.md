@@ -251,6 +251,7 @@ Named by G3 in the eligibility record at PR 23 efc75d44. The final battery on th
 ### 2q. PR 63 parts, relayed 2026-12-10
 - 3 order-dependent test failures: owed a fix or an order pin before the battery that lands PR 63.
 - Merge red where PR 55 meets PRs 61/63: the frozen kind writes zero proto_recruit rows while the healthy kind still writes. Owed: resolve in the composed head before its battery.
+- R2 P3 finding (2026-12-10, A12.6 counted block 15120-15127 + 18-state replay): about 19% of real-tier percept buffers are degenerate (5 of 26 states, e.g. 34+1), so the grower's own held-out slice can be single-class; it then scores 1.0 trivially and cannot learn the minority class. This makes the owed grower-held-out row (reviewer B, 2026-12-09) more pressing. Owner: R2 thread / G3 grower.
 
 ## 3. Land-and-test order (one composed head, one battery)
 
@@ -336,6 +337,7 @@ From GROUNDWORK-1203 section 2 (step 7 rows), the G356 sort, and specs/022 tasks
     test_g3_t0_baseline, test_grower, test_online_readout. Needed: find it and restore the count in a finally block.
 
 ## 5. Change log
+- 2026-12-10: 2q line: R2 P3 degenerate-buffer finding (about 19% of real-tier states) and the grower held-out row.
 - 2026-12-10: sections 2p (D-row restatements D5-PRE, D5-TRACE, D6, D3, D14; bc15d20f) and 2q (PR 63 order-dependent failures; PR 55 x 61/63 merge red).
 - 2026-12-10: section 2o (PR 62, b1fd2d93: items 18, 22, 23).
 - 2026-12-08: section 4 items 22-23 (test_agn_split linux pin; torch thread-count leak, unidentified test).
