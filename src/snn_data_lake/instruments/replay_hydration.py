@@ -2888,6 +2888,12 @@ def c7_seed(arms, semantics="recorded"):
         "incomplete": incomplete,
         "arms_complete": not incomplete,
         "ok": ok,
+        # A12.7 only (A+B incomplete-arm ruling 2026-12-10): the first incomplete arm, as recorded
+        **(
+            {"incomplete_detail": _incomplete_detail(arms, incomplete)}
+            if semantics == "A12.7"
+            else {}
+        ),
         # A12.6 only: a recorded or A12.5 record is byte-identical to what it was
         **(
             {
@@ -2903,6 +2909,21 @@ def c7_seed(arms, semantics="recorded"):
             if a126
             else {}
         ),
+    }
+
+
+def _incomplete_detail(arms, incomplete):
+    """The first incomplete arm of a seed as its record left it: the arm, its last row written, its
+    error and the tail of its log (the stderr `run_seed` keeps on a failed arm). None when complete."""
+    if not incomplete:
+        return None
+    rec = arms.get(incomplete[0]) or {}
+    rows = rec.get("rows") or []
+    return {
+        "arm": incomplete[0],
+        "last_row": rows[-1] if rows else None,
+        "error": rec.get("error") if rec else "no record",
+        "log_tail": (rec.get("stderr") or "")[-2000:] or None,
     }
 
 
@@ -3280,28 +3301,35 @@ def a127_sequence(per_seed, block, run):
     `read` (the non-degenerate seeds, at most A127_VALID), `degenerate`, `state` ("running": run
     `next` and check again; "stopped": the A127_VALID-th non-degenerate seed is `stop_seed`;
     "stopped_no_headroom": the first NO_HEADROOM seed is `stop_seed` and the block reads UNREAD, c7
-    back to both reviewers (B's frozen wording); "cap": the block ran out first), and `unspent` (the
-    seeds never run once the block ended: they return to the pool). A seed run past either stop, or
-    out of order, raises ValueError."""
+    back to both reviewers (B's frozen wording); "stopped_incomplete": the first seed with an
+    incomplete arm is `stop_seed`, read UNREAD the same way (A+B incomplete-arm ruling 2026-12-10);
+    "cap": the block ran out first), and `unspent` (the seeds never run once the block ended: they
+    return to the pool; after a stop they stay claimed and unspent). A seed run past any stop, or
+    out of order, raises ValueError. An incomplete seed counts neither as read nor as degenerate."""
     run, block = list(run), list(block)
     if run != block[: len(run)]:
         raise ValueError(f"not read: an A12.7 block runs in seed order {block}, got {run}")
-    read, degenerate, no_headroom = [], [], None
+    read, degenerate, no_headroom, incomplete = [], [], None, None
     for i, s in enumerate(run):
-        if len(read) == A127_VALID or no_headroom is not None:
+        if len(read) == A127_VALID or no_headroom is not None or incomplete is not None:
             raise ValueError(
                 f"not read: seeds {run[i:]} ran past the A12.7 stop at {run[i - 1]}: "
                 "a seed after the stop never runs"
             )
         c7 = per_seed[s].get("c7") or {}
         _a127_check(s, c7)
+        if not c7.get("arms_complete", False):  # the ruling: an incomplete arm stops the block
+            incomplete = s
+            continue
         (degenerate if _a127_degenerate(c7) else read).append(s)
         if c7.get("positive_control_invalid") == K1G_PERM_NO_HEADROOM:
             no_headroom = s
-    stopped = len(read) == A127_VALID or no_headroom is not None
+    stopped = len(read) == A127_VALID or no_headroom is not None or incomplete is not None
     done = stopped or len(run) == len(block)
     state = "running"
-    if no_headroom is not None:
+    if incomplete is not None:
+        state = "stopped_incomplete"
+    elif no_headroom is not None:
         state = "stopped_no_headroom"
     elif stopped:
         state = "stopped"
@@ -3336,16 +3364,21 @@ def _a127_report(seq, per_seed):
     """A12.7's report-only lines: the degeneracy rate of this block and the running rate over every
     real-tier P3 state (P3_REAL_TIER_DEGENERATE before this block), the UNSPENT seeds, and the A12.6
     block's valid seeds that stand beside it unread. A NO_HEADROOM stop also names the seed with its
-    draw count and per-draw prior scores, from its K1g_PERM record (A's addition)."""
+    draw count and per-draw prior scores, from its K1g_PERM record (A's addition); an incomplete stop
+    names the seed, the arm, its last row, its error and its log tail (`incomplete`)."""
     k, n = len(seq["degenerate"]), len(seq["run"])
     k0, n0 = P3_REAL_TIER_DEGENERATE
-    nh = None
+    nh = inc = None
+    stop_c7 = (per_seed[seq["stop_seed"]].get("c7") or {}) if seq["stop_seed"] is not None else {}
     if seq["state"] == "stopped_no_headroom":
-        perm = (per_seed[seq["stop_seed"]].get("c7") or {}).get("perm") or {}
+        perm = stop_c7.get("perm") or {}
         nh = {"seed": seq["stop_seed"], "draws": perm.get("draws"), "prior_scores": perm.get("log")}
+    if seq["state"] == "stopped_incomplete":
+        inc = {"seed": seq["stop_seed"], **(stop_c7.get("incomplete_detail") or {})}
     return {
         **seq,
         "no_headroom": nh,
+        "incomplete": inc,
         "cap": A127_CAP,
         "degeneracy_block": f"{k} of {n}",
         "degeneracy_running": f"{k0 + k} of {n0 + n}",

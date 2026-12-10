@@ -2,6 +2,8 @@
 block stops at its A127_VALID-th non-degenerate seed; R2-c7 is read on exactly those. Synthetic
 records only (no process runs): a fresh block is registered here as the claim will register it."""
 
+import json
+
 import pytest
 from test_r2_a12 import _load, _per_seed
 from test_r2_a126 import _a126_arms, _counts, _no_prior
@@ -28,7 +30,8 @@ def a127_block(monkeypatch):
 
 def _rec(kind, seed):
     """One seed's record: "ok" (valid, fired), "deg" (HOLDOUT_DEGENERATE, zero draws), "nh"
-    (NO_HEADROOM after 64 draws), "miss" (valid, the control did not move: NOT MET)."""
+    (NO_HEADROOM after 64 draws), "miss" (valid, the control did not move: NOT MET), "inc" (an
+    incomplete arm: O_buf exited 1)."""
     arms = _a126_arms()
     if kind == "deg":
         arms["K1g_PERM"] = {
@@ -47,6 +50,8 @@ def _rec(kind, seed):
                 "log": [1.0] * 64,
             },
         }
+    elif kind == "inc":  # an arm that died: exit 1 with its stderr tail, no row
+        arms["O_buf"] = {"role": "O_buf", "error": "exit 1", "stderr": "Traceback\nboom"}
     elif kind == "miss":
         arms["K1g_PERM"]["model"]["W"] = arms["twin_K1g"]["model"]["W"]
     return _per_seed(c7=rh.c7_seed(arms, "A12.7"))
@@ -200,3 +205,147 @@ def test_the_claimed_a127_block_is_registered_executable_and_sequential(monkeypa
     assert set(range(15120, 15130)) <= set(rh.READABLE_SEEDS["P3"])
     with pytest.raises(ValueError, match="SPENT"):
         rh.check_seeds([15128])
+
+
+# ---- A12.7 incomplete-arm ruling (A+B, 2026-12-10) -----------------------------------------------
+
+
+def test_an_incomplete_arm_stops_the_block_unread_and_names_it(a127_block):
+    per = _per(a127_block, ["ok", "ok", "inc"] + ["ok"] * 6)
+    seq = rh.a127_sequence(per, a127_block, a127_block[:3])
+    assert seq["state"] == "stopped_incomplete" and seq["stop_seed"] == a127_block[2]
+    assert seq["next"] is None and seq["unspent"] == a127_block[3:]
+    assert a127_block[2] not in seq["read"] + seq["degenerate"]
+    with pytest.raises(ValueError, match="ran past the A12.7 stop"):
+        rh.a127_sequence(per, a127_block, a127_block[:4])
+    v = rh.verdict(per, a127_block[:3])
+    assert v["verdict"] == "UNREAD" and v["R2-c7"] == "UNREAD" and v["unread"], v
+    inc = v["sequential"]["incomplete"]
+    assert inc["seed"] == a127_block[2] and inc["arm"] == "O_buf" and inc["error"] == "exit 1"
+    assert inc["last_row"] is None and inc["log_tail"].endswith("boom")
+
+
+def test_the_driver_stops_at_an_incomplete_seed_and_runs_or_reads_nothing_after_it(
+    a127_block, monkeypatch, tmp_path
+):
+    driver = _load("r2_campaign")
+    kinds = ["ok", "deg", "inc"] + ["ok"] * 17
+    ran, read = [], []
+    monkeypatch.setattr(
+        driver, "run_jobs", lambda o, s, h, b, resume_check=True: ran.append(list(s))
+    )
+    monkeypatch.setattr(driver, "per_seed_of", lambda o, s, b: _per(s, kinds))
+    monkeypatch.setattr(driver, "read", lambda o, s, b, label: read.append(list(s)))
+    with pytest.raises(SystemExit, match=rf"seed {a127_block[2]} has an incomplete arm"):
+        driver.campaign(tmp_path, a127_block, ["r2"], None, "counted P3 A12.7, win32")
+    assert ran == [a127_block[: n + 1] for n in range(3)] and read == []
+
+
+@pytest.fixture
+def jobs(a127_block, monkeypatch):
+    """The real driver over fake jobs: `plan[seed]` lists the kind of each attempt in turn (its last
+    kind repeats); a row's arms carry only the kind, scored by `_rec`."""
+    driver = _load("r2_campaign")
+    plan, calls = {}, {}
+
+    def run_job(seed, head, base_src, scratch):
+        n = calls[seed] = calls.get(seed, 0) + 1
+        kinds = plan.get(seed, ["ok"])
+        return {"seed": seed, "head": head, "arms": {"kind": kinds[min(n, len(kinds)) - 1]}}
+
+    monkeypatch.setattr(driver, "run_job", run_job)
+    monkeypatch.setattr(driver, "stamp", dict)
+    seeds_of = {}
+
+    def comparisons(arms, base=None):
+        return _rec(arms["kind"], seeds_of["s"])
+
+    def per_seed_of(out, seeds, base_src, real=driver.per_seed_of):
+        out_ = {}
+        for s in seeds:
+            seeds_of["s"] = s
+            out_.update(real(out, [s], base_src))
+        return out_
+
+    monkeypatch.setattr(rh, "seed_comparisons", comparisons)
+    monkeypatch.setattr(driver, "per_seed_of", per_seed_of)
+    return driver, plan
+
+
+def _campaign(driver, out, block):
+    return driver.campaign(out, block, ["r2"], None, "counted P3 A12.7, win32")
+
+
+def test_an_outside_kill_reruns_the_seed_once_from_scratch_and_the_verdict_discloses_it(
+    a127_block, jobs, tmp_path
+):
+    driver, plan = jobs
+    killed = a127_block[1]
+    plan[killed] = ["inc", "ok"]
+    with pytest.raises(SystemExit, match="incomplete arm"):
+        _campaign(driver, tmp_path, a127_block)
+    driver.outside_kill(tmp_path, killed, "machine restart at 03:10", ["r2"], None)
+    rows = driver.load(tmp_path / "rows.jsonl")
+    assert rows[(killed, "r2")]["attempt"] == 2 and rows[(killed, "r2")]["arms"]["kind"] == "ok"
+    gone = (tmp_path / "discarded-rows.jsonl").read_text(encoding="utf-8")
+    assert '"inc"' in gone and '"inc"' not in (tmp_path / "rows.jsonl").read_text("utf-8")
+    _campaign(driver, tmp_path, a127_block)
+    v = json.loads((tmp_path / "verdict.json").read_text(encoding="utf-8"))
+    assert v["verdict"] == "PASS" and v["seeds"] == a127_block[:8], v
+    events = [(e["event"], e["seed"]) for e in v["outside_kills"]]
+    assert events == [("cause", killed), ("discarded", killed)]
+    assert v["outside_kills"][0]["cause"] == "machine restart at 03:10"
+
+
+def test_a_second_incomplete_run_after_the_flag_stops_the_block_and_the_flag_is_refused(
+    a127_block, jobs, tmp_path
+):
+    driver, plan = jobs
+    killed = a127_block[1]
+    plan[killed] = ["inc"]
+    with pytest.raises(SystemExit, match="incomplete arm"):
+        _campaign(driver, tmp_path, a127_block)
+    driver.outside_kill(tmp_path, killed, "lock yield", ["r2"], None)
+    with pytest.raises(SystemExit, match=rf"seed {killed} has an incomplete arm"):
+        _campaign(driver, tmp_path, a127_block)
+    with pytest.raises(SystemExit, match="already reran once"):
+        driver.outside_kill(tmp_path, killed, "lock yield again", ["r2"], None)
+    driver.read(tmp_path, a127_block[:2], None, "counted P3 A12.7, win32")
+    v = json.loads((tmp_path / "verdict.json").read_text(encoding="utf-8"))
+    assert v["verdict"] == "UNREAD" and v["sequential"]["incomplete"]["seed"] == killed
+    assert [e["event"] for e in v["outside_kills"]] == ["cause", "discarded"]
+
+
+def test_the_flag_is_refused_on_a_complete_seed_without_a_cause_and_after_a_read(
+    a127_block, jobs, tmp_path, monkeypatch
+):
+    driver, plan = jobs
+    plan[a127_block[2]] = ["inc"]
+    with pytest.raises(SystemExit, match="incomplete arm"):
+        _campaign(driver, tmp_path, a127_block)
+    before = (tmp_path / "rows.jsonl").read_text(encoding="utf-8")
+    with pytest.raises(SystemExit, match="last attempt is complete"):
+        driver.outside_kill(tmp_path, a127_block[0], "power loss", ["r2"], None)
+    assert (tmp_path / "rows.jsonl").read_text(encoding="utf-8") == before
+    assert [e["event"] for e in driver.kill_log(tmp_path)] == ["cause", "refused_complete"]
+    block = ",".join(map(str, a127_block))
+    with pytest.raises(SystemExit, match="needs --cause"):
+        driver.main([str(tmp_path), "--outside-kill", str(a127_block[2]), "--seeds", block])
+    driver.read(tmp_path, a127_block[:3], None, "counted P3 A12.7, win32")
+    with pytest.raises(SystemExit, match="cause comes before a read"):
+        driver.outside_kill(tmp_path, a127_block[2], "controller deadline", ["r2"], None)
+
+
+def test_a_mutant_that_keeps_the_discarded_rows_is_caught_before_any_read(
+    a127_block, jobs, tmp_path, monkeypatch
+):
+    driver, plan = jobs
+    killed = a127_block[1]
+    plan[killed] = ["inc", "ok"]
+    with pytest.raises(SystemExit, match="incomplete arm"):
+        _campaign(driver, tmp_path, a127_block)
+    monkeypatch.setattr(driver, "_discard_rows", lambda out, seed: 0)
+    driver.outside_kill(tmp_path, killed, "machine restart", ["r2"], None)
+    with pytest.raises(SystemExit, match="an outside kill discarded"):
+        _campaign(driver, tmp_path, a127_block)
+    assert not (tmp_path / "verdict.json").exists()

@@ -16,6 +16,8 @@ are the instrument's own os._exit kills).
   python -m snn_data_lake.instruments.r2_campaign OUT --campaign --seeds <block+reserves> --label L
   (A12.5: runs the 8 block seeds, then only the reserves reserves_needed() asks for; reads once.
    A12.7: an "A12.7" block runs one seed at a time and stops at the 8th non-degenerate seed)
+  python -m snn_data_lake.instruments.r2_campaign OUT --outside-kill S --cause TEXT --seeds <block>
+  (A12.7 rule 2: an arm of S was killed from outside; record why, discard S's rows, rerun S once)
   python -m snn_data_lake.instruments.r2_campaign   (bare: the brain-free self-check)
 """
 
@@ -122,6 +124,7 @@ def run_jobs(out, seeds, heads, base_src, resume_check=True):
         },
     )
     mine = [(s, h) for s in seeds for h in heads]
+    kills = discards(out)
     done = [k for k in mine if k in rows]
     if done and resume_check:  # resume byte check (condition 2): the cheapest completed job
         s, h = sorted(done, key=lambda k: (k[1] != "base", k[0]))[0]
@@ -144,6 +147,8 @@ def run_jobs(out, seeds, heads, base_src, resume_check=True):
             continue
         t0 = time.time()
         row = dict(run_job(s, h, base_src, scratch), seconds=round(time.time() - t0, 1), **st)
+        if kills.get(s):  # an outside-kill rerun: which attempt this row is (absent = the first)
+            row["attempt"] = 1 + kills[s]
         append(rows_path, row)
         append(
             log,
@@ -165,6 +170,10 @@ def per_seed_of(out, seeds, base_src):
     missing = [k for k in need if k not in rows]
     if missing:
         raise SystemExit(f"not read: jobs without a row {missing}")
+    kills = discards(out)
+    stale = [k for k in need if rows[k].get("attempt", 1) != 1 + kills.get(k[0], 0)]
+    if stale:  # the ruling: nothing of a discarded attempt reaches a read
+        raise SystemExit(f"not read: rows {stale} are from an attempt an outside kill discarded")
     return {
         s: rh.seed_comparisons(rows[(s, "r2")]["arms"], rows.get((s, "base"), {}).get("arms"))
         for s in seeds
@@ -175,6 +184,9 @@ def read(out, seeds, base_src, label):
     per = per_seed_of(out, seeds, base_src)
     (out / "per_seed.json").write_text(json.dumps(per, indent=1, sort_keys=True), encoding="utf-8")
     v = dict(rh.verdict(per, seeds), reading=label, stamp=stamp())
+    killed = [e for e in kill_log(out) if e["seed"] in seeds]
+    if killed:  # disclosed: every recorded outside kill of a seed read here, cause first
+        v["outside_kills"] = killed
     (out / "verdict.json").write_text(json.dumps(v, indent=2), encoding="utf-8")
     print(f"R2 campaign ({label}): {v['verdict']}")
 
@@ -210,11 +222,89 @@ def sequential(out, seeds, heads, base_src, label):
     run_seeds = []
     while True:
         seq = rh.a127_sequence(per_seed_of(out, run_seeds, base_src), block, run_seeds)
+        if seq["state"] == "stopped_incomplete":  # stop unread: a kill's cause comes before a read
+            s = seq["stop_seed"]
+            append(
+                out / "driver-log.jsonl",
+                {"event": "stopped_incomplete", "seed": s, "t": time.time()},
+            )
+            raise SystemExit(
+                f"A12.7: seed {s} has an incomplete arm, so the block stops UNREAD (rule 1): read "
+                f"it with --read --seeds {','.join(map(str, run_seeds))} --label L. Only if an arm "
+                f"was killed from outside: --outside-kill {s} --cause TEXT first (rule 2, once)"
+            )
         if seq["next"] is None:
             break
         run_seeds.append(seq["next"])
         run_jobs(out, run_seeds, heads, base_src, resume_check=len(run_seeds) == 1)
     read(out, run_seeds, base_src, label)
+
+
+def kill_log(out):
+    """The outside-kill records (A+B incomplete-arm ruling 2026-12-10), in the order written."""
+    path = out / "outside-kills.jsonl"
+    if not path.exists():
+        return []
+    return [json.loads(x) for x in path.read_text(encoding="utf-8").splitlines() if x.strip()]
+
+
+def discards(out):
+    """seed -> how many attempts of it an outside kill discarded."""
+    n = {}
+    for e in kill_log(out):
+        if e["event"] == "discarded":
+            n[e["seed"]] = n.get(e["seed"], 0) + 1
+    return n
+
+
+def _discard_rows(out, seed):
+    """Moves every row of `seed` out of rows.jsonl (atomic rewrite) into discarded-rows.jsonl,
+    where nothing reads it."""
+    path = out / "rows.jsonl"
+    keep, gone = [], []
+    for line in path.read_text(encoding="utf-8").splitlines():
+        if line.strip():
+            (gone if json.loads(line)["seed"] == seed else keep).append(line)
+    for line in gone:
+        append(out / "discarded-rows.jsonl", json.loads(line))
+    tmp = path.with_suffix(".tmp")
+    tmp.write_text("".join(x + "\n" for x in keep), encoding="utf-8")
+    os.replace(tmp, path)
+    return len(gone)
+
+
+def outside_kill(out, seed, cause, heads, base_src):
+    """Rule 2 (B's exception, A+B 2026-12-10): an arm of `seed` was killed from OUTSIDE (machine
+    restart, power loss, lock yield, controller deadline). Never inferred: only this explicit call.
+    Refused on a second use for the seed and once the block is read. The cause is written FIRST;
+    then the seed's last attempt must be incomplete (else refused), its rows are discarded and it
+    reruns once from scratch. A second incomplete run stops the block (rule 1)."""
+    if not cause:
+        raise SystemExit("--outside-kill needs --cause TEXT (what killed the arm)")
+    if rh._p3_semantics([seed]) != "A12.7":
+        raise SystemExit(f"--outside-kill is an A12.7 rule: seed {seed} is not in an A12.7 block")
+    if discards(out).get(seed):
+        raise SystemExit(f"--outside-kill refused: seed {seed} already reran once after one")
+    if (out / "verdict.json").exists():
+        raise SystemExit(
+            "--outside-kill refused: the block was read; the cause comes before a read"
+        )
+    append(
+        out / "outside-kills.jsonl",
+        {"event": "cause", "seed": seed, "cause": cause, "t": time.time()},
+    )
+    if (per_seed_of(out, [seed], base_src)[seed].get("c7") or {}).get("arms_complete", False):
+        append(
+            out / "outside-kills.jsonl",
+            {"event": "refused_complete", "seed": seed, "t": time.time()},
+        )
+        raise SystemExit(f"--outside-kill refused: seed {seed}'s last attempt is complete")
+    n = _discard_rows(out, seed)
+    append(
+        out / "outside-kills.jsonl",
+        {"event": "discarded", "seed": seed, "rows": n, "t": time.time()},
+    )
+    run_jobs(out, [seed], heads, base_src, resume_check=False)
 
 
 def main(argv):
@@ -230,6 +320,10 @@ def main(argv):
         heads = [opt("--job")]
     if base_src:
         rh._check_base(base_src)
+    if opt("--outside-kill"):  # rule 2, then whatever else was asked
+        outside_kill(out, int(opt("--outside-kill")), opt("--cause"), heads, base_src)
+        if "--read" not in argv and "--campaign" not in argv:
+            return None
     if "--read" in argv or "--campaign" in argv:
         label = opt("--label")  # which reading and which platform; never a hard-coded default
         if not label:
