@@ -2146,10 +2146,14 @@ class Grower:
             )
         return rec
 
-    def observe(self, features, category):
+    def observe(self, features, category, origin="live"):
         if self.percept is None:
             raise AdmissionRefused("a ledger-only grower has no percept engine")
-        return self.percept.engine.observe(features, category)
+        # CI0 4b: one path. A live pair keeps today's two-argument call (callers that wrap the
+        # engine's observe see no change); only a replayed pair passes its origin through.
+        if origin == "live":
+            return self.percept.engine.observe(features, category)
+        return self.percept.engine.observe(features, category, origin=origin)
 
     def tick(self):
         if self.percept is None:
@@ -2161,7 +2165,7 @@ def main():
     calls = []
 
     class _Engine:
-        def observe(self, f, c):
+        def observe(self, f, c, origin="live"):
             calls.append(("observe", f, c))
 
         def tick(self):

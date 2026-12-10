@@ -57,6 +57,7 @@ import random
 import re
 import struct
 import time
+import zlib
 from collections import Counter
 
 import torch
@@ -193,17 +194,31 @@ class SyntheticPerceptStream:
 _PERCEPT_WIDTH = re.compile(r"arm\.percept gained width=(\d+)")
 
 
+#: CI-IN (D-450 / D-453): the journal's ONE percept codec version. Its tag holds ':' -- outside the
+#: base64 alphabet -- so a v0-only reader's `b64decode(validate=True)` raises and never reads v1 as floats.
+PERCEPT_CODEC = "v1:"
+
+
 def pack_percept(features):
-    """A percept's exact bytes as a lake string: base64 of little-endian float64."""
+    """A percept's exact bytes as a lake string, v1: "v1:" + base64(zlib(little-endian float64)).
+    Lossless (bit-exact round trip). Measured on 1,000 real SHD frames: 56.8x smaller than v0
+    (tickets/CI-IN-RAW-FRAME-INPUT/CODEC-MEASURE-1201.md)."""
     values = [float(v) for v in features]
-    return base64.b64encode(struct.pack(f"<{len(values)}d", *values)).decode("ascii")
+    raw = zlib.compress(struct.pack(f"<{len(values)}d", *values), 9)
+    return PERCEPT_CODEC + base64.b64encode(raw).decode("ascii")
 
 
 def unpack_percept(text):
-    """Inverse of `pack_percept`; None when the string is not whole float64s."""
+    """Inverse of `pack_percept`, reading v1 and the pre-CI-IN v0 (bare base64 of float64). None
+    when the string is not whole float64s, carries an unknown tag, or its v1 payload is corrupt."""
     try:
-        raw = base64.b64decode(text.encode("ascii"), validate=True)
-    except (ValueError, AttributeError):
+        if text.startswith(PERCEPT_CODEC):
+            raw = zlib.decompress(
+                base64.b64decode(text[len(PERCEPT_CODEC) :].encode("ascii"), validate=True)
+            )
+        else:
+            raw = base64.b64decode(text.encode("ascii"), validate=True)
+    except (ValueError, AttributeError, zlib.error):
         return None
     if not raw or len(raw) % 8:
         return None
@@ -252,6 +267,8 @@ def _percept_refusal(event, width, n_units, seen, last):
     declared = _PERCEPT_WIDTH.fullmatch(str(event["encoder"]))
     declared = None if declared is None else int(declared.group(1))
     want = width if width is not None else declared
+    if x is None and ":" in str(event["x"]):  # a tagged payload that no reader here decodes
+        return ("codec", *none)
     if x is None or want is None or len(x) != want or declared not in (None, want):
         return ("width", *none)
     category = int(event["category"])
@@ -268,7 +285,9 @@ def _percept_refusal(event, width, n_units, seen, last):
 RESYNC_KIND = "percept_resync"
 
 
-def hydrate_transitions(events, *, width, n_units, buffer_cap, current_session=None, after=None):
+def hydrate_transitions(
+    events, *, width, n_units, buffer_cap, current_session=None, after=None, scope=None
+):
     """PURE (2.10, 2.11 D2): the training pairs `(x_{t-1}, category_t)` the `percept` events
     describe.
 
@@ -294,13 +313,46 @@ def hydrate_transitions(events, *, width, n_units, buffer_cap, current_session=N
     none), `"trailing"` (refused percept events after that key), `"refused_events"` (all of them) and `"since"`: over the events AFTER the key `after` (a `"key"` of an earlier fold; None =
     the start of history), `{"pairs", "refused"}`, or None when that key is not in these events. A
     pair belongs to its LATER event, so the pair that straddles the key is counted after it, once.
-    `refused` counts refused percept EVENTS; a session-level witness conflict shows as its rows."""
-    refusals, seen, last = Counter(), set(), None
-    marks, loose, bad, pair_at = [], [], set(), []  # step 11 bookkeeping, by row index
-    witness_counts, conflicts, witnesses = {}, {}, []
-    rows = []  # every percept event in lake order: [reason, session, pseq, x, category, proto]
+    `refused` counts refused percept EVENTS; a session-level witness conflict shows as its rows.
+    Merge 2026-12-10: the step-11 counts are kept in pass 2 of the bounded boot as running counters
+    (O(1), no per-row lists). Under a scope (A+B ruling 2026-12-10) a percept event of another scope
+    counts only in `"out_of_scope"`, in none of total / since / refused / trailing."""
+    from collections import deque
+    from collections.abc import Iterator
+
+    from snn_data_lake.substrate.learner_events import KIND_SPECS, AcceptedIds, _refusal
+
+    if isinstance(events, Iterator):  # two passes: a one-shot iterator gives pass 2 nothing
+        raise TypeError("hydrate_transitions needs a re-iterable event source")
+    count_slots = ("proto_boot", "proto_flushed")
+
+    def classify(event, seen, last):
+        """One percept against the pass's identity state: (reason, x, category, proto)."""
+        reason, x, category, proto = _percept_refusal(event, width, n_units, seen, last)
+        if reason is None and "scope" in event:  # CI0 A-section 1: a malformed scope is refused
+            from snn_data_lake.substrate.learner_events import canonical_scope
+
+            if not canonical_scope(event["scope"]):
+                reason = "bad_scope"
+        return reason, x, category, proto
+
+    # BOUNDED BOOT, pass 1 of 2 over the SAME events: the session-level proof only (witness
+    # counts, conflicts), in O(sessions). It reproduces the former single pass exactly: witnesses are
+    # folded in lake order, the order the former post-loop fold used.
+    refusals, seen, last = Counter(), AcceptedIds(), None
+    witness_counts, conflicts = {}, {}
+
+    def witness(session, boot, flushed):
+        # A11.1: a contradiction invalidates ALL session witnesses; a non-decreasing flush count
+        # retains the latest landed proof.
+        previous = witness_counts.setdefault(session, (boot, flushed))
+        if previous[0] != boot:
+            conflicts.setdefault(session, set()).add("session_boot_conflict")
+        if flushed < previous[1]:
+            conflicts.setdefault(session, set()).add("session_flushed_conflict")
+        witness_counts[session] = (previous[0], flushed)
+
     for event in events:
-        count_slots = ("proto_boot", "proto_flushed")
         malformed = any(
             k in event and not (type(event[k]) is str and event[k].isascii() and event[k].isdigit())
             for k in count_slots
@@ -309,8 +361,6 @@ def hydrate_transitions(events, *, width, n_units, buffer_cap, current_session=N
             # These are the SAME eligible records the shared reader gave learner hydration.
             # A chat-only session's boot proves the preceding session, never an older reused id.
             if event.get("kind") in ("teach", "turn"):
-                from snn_data_lake.substrate.learner_events import KIND_SPECS, _refusal
-
                 if (
                     _refusal(event, KIND_SPECS[event["kind"]], False) is None
                     and event.get("split") == "train"
@@ -319,7 +369,7 @@ def hydrate_transitions(events, *, width, n_units, buffer_cap, current_session=N
                     if malformed:
                         conflicts.setdefault(session, set()).add("session_witness_malformed")
                     elif all(k in event for k in count_slots):
-                        witnesses.append((session, *(int(event[k]) for k in count_slots)))
+                        witness(session, *(int(event[k]) for k in count_slots))
             continue
         if malformed:
             # Test the other eligibility checks independently of the broken counts.
@@ -327,88 +377,102 @@ def hydrate_transitions(events, *, width, n_units, buffer_cap, current_session=N
             without_counts = dict(event, proto_boot="0", proto_flushed="0")
             if _percept_refusal(without_counts, width, n_units, seen, last)[0] is None:
                 conflicts.setdefault(int(event["session"]), set()).add("session_witness_malformed")
-        reason, x, category, proto = _percept_refusal(event, width, n_units, seen, last)
-        if reason in ("duplicate_id", "seq_regression"):
-            refusals[reason] += 1  # not a percept: no row, no chain break
-            loose.append(len(rows))
-            continue
+        reason, _x, _c, proto = classify(event, seen, last)
         if reason is None:
             seen.add(event["event_id"])
             last = (int(event["session"]), int(event["seq"]))
-            session = int(event["session"])
-            witnesses.append((session, *proto))
-        else:
-            refusals[reason] += 1
-        session = int(event["session"]) if str(event.get("session", "")).isdigit() else None
-        pseq = int(event["pseq"]) if reason is None else None
-        marks.append(last if reason is None else None)
-        rows.append([reason, session, pseq, x, category, proto])
-    # A11.1: use the shared reader's sequence order. A contradiction invalidates ALL
-    # session witnesses; a non-decreasing flush count retains the latest landed proof.
-    for session, boot, flushed in witnesses:
-        previous = witness_counts.setdefault(session, (boot, flushed))
-        if previous[0] != boot:
-            conflicts.setdefault(session, set()).add("session_boot_conflict")
-        if flushed < previous[1]:
-            conflicts.setdefault(session, set()).add("session_flushed_conflict")
-        witness_counts[session] = (previous[0], flushed)
+            witness(int(event["session"]), *proto)
     for reasons in conflicts.values():
         refusals.update(sorted(reasons))
-    boots = {
-        session: proto[0] for session, proto in witness_counts.items() if session not in conflicts
-    }
-    chat_flushes = {
-        session: proto[1] for session, proto in witness_counts.items() if session not in conflicts
-    }
-    for row in rows:
-        if row[0] is None and row[1] in conflicts:
-            row[0] = "session_witness_conflict"
-            refusals[row[0]] += 1
-    # the durability proof of each eligible event, from its eligible neighbours only
-    later, run = [None] * len(rows), {}
-    for i in reversed(range(len(rows))):
-        reason, session, _p, _x, _c, proto = rows[i]
-        later[i] = run.get(session)
+    boots = {s: p[0] for s, p in witness_counts.items() if s not in conflicts}
+    chat_flushes = {s: p[1] for s, p in witness_counts.items() if s not in conflicts}
+
+    # Pass 2: each percept settled as it streams. The former `later[i]` (the largest flushed count
+    # of a later eligible event of the same session) never exceeds `chat_flushes[session]` in a
+    # session without conflict (flushed counts are non-decreasing there, and the last witness is
+    # the maximum), and a session with a conflict refuses every row, so dropping `later` leaves
+    # max(proofs) unchanged. Held: the last `buffer_cap` pairs as PAYLOAD strings (decoded once,
+    # at the end) and the eligible categories -- bounded by buffer_cap and the vocabulary.
+    seen, last = AcceptedIds(), None
+    prev, categories = None, set()
+    keep = deque(maxlen=int(buffer_cap)) if buffer_cap > 0 else None
+    # GAP4 step 11, streamed: every admitted pair, refused percept events, the last key, the refused
+    # events after it, and the pairs/refused after the key `after` (found = that key's row passed)
+    total, refused_events, trailing, key, out_of_scope = 0, 0, 0, None, 0
+    want = None if after is None else tuple(after)
+    found = after is None
+    since_pairs, since_refused = 0, 0
+    for event in events:
+        if event.get("kind") != "percept":
+            continue
+        reason, _x, category, proto = classify(event, seen, last)
+        # A+B ruling 2026-12-10: under a scope, every percept event of another (or no) scope is
+        # tallied ONLY in `out_of_scope`, never in total / since / refused / trailing, so a scoped
+        # fold's refused count is the unscoped count of refused events within the scope.
+        other = scope is not None and event.get("scope") != str(scope)
+        out_of_scope += other
+        if reason in ("duplicate_id", "seq_regression"):
+            refusals[reason] += 1  # not a percept: no row, no chain break
+            if not other:
+                refused_events, trailing = refused_events + 1, trailing + 1
+                since_refused += found
+            continue
+        oos = False
+        mark = None
         if reason is None:
-            run[session] = max(run.get(session, -1), proto[1])
-    prev, pairs, categories = None, [], set()
-    for i, (reason, session, pseq, x, category, proto) in enumerate(rows):
+            seen.add(event["event_id"])
+            last = (int(event["session"]), int(event["seq"]))
+            mark = last
+            # CI0 commit 4/7: an eligible event of another (or no) task scope is a refused endpoint;
+            # refused AFTER the durability (stale_proto) and session checks, so only a TRUSTED
+            # out-of-scope event joins the vocabulary (seen-set).
+            oos = scope is not None and event.get("scope") != str(scope)
+        else:
+            refusals[reason] += 1
+        session = int(event["session"]) if reason is None else None
+        pseq = int(event["pseq"]) if reason is None else None
+        if reason is None and session in conflicts:
+            reason = "session_witness_conflict"
+            refusals[reason] += 1
         if reason is None:
-            proofs = [*proto, later[i], boots.get(session + 1), chat_flushes.get(session)]
+            proofs = [*proto, boots.get(session + 1), chat_flushes.get(session)]
             if current_session == session + 1:
                 proofs.append(n_units)
             proofs = [v for v in proofs if v is not None]
             if not proofs or category >= max(proofs):
                 reason = "stale_proto"
                 refusals[reason] += 1
-        if reason is not None:
-            bad.add(i)
+        if reason is None and oos:  # CI0 commit 7: refused out_of_scope, but SEEN (the vocabulary)
+            refusals["out_of_scope"] += 1
+            categories.add(category)
             prev = None
-            continue
-        if prev is not None and prev[0] == session and prev[1] + 1 == pseq:
-            pairs.append((prev[2], category))
-            pair_at.append(i)
-        prev = (session, pseq, x)
-        categories.add(category)
-    keep = pairs[-int(buffer_cap) :] if buffer_cap > 0 else []
-    known = [m for m in marks if m is not None]
-    at = -1 if after is None else next((i for i, m in enumerate(marks) if m == tuple(after)), None)
-    since = (
-        None
-        if at is None
-        else {
-            "pairs": sum(i > at for i in pair_at),
-            "refused": sum(i > at for i in bad) + sum(p > at for p in loose),
-        }
-    )
-    tail = max((i for i, m in enumerate(marks) if m is not None), default=-1)
+        elif reason is not None:
+            prev = None
+        else:
+            if prev is not None and prev[0] == session and prev[1] + 1 == pseq:
+                if keep is not None:
+                    keep.append((prev[2], category))
+                total += 1
+                since_pairs += found
+            prev = (session, pseq, event["x"])
+            categories.add(category)
+        if reason is not None and not other:
+            refused_events += 1
+            trailing += 1
+            since_refused += found
+        if mark is not None:  # the row that holds a key: the counts AFTER it start from here
+            key, trailing = mark, 0
+            if not found and mark == want:
+                found = True
+    keep = list(keep) if keep is not None else []
     return {
-        "total": len(pairs),
-        "key": list(known[-1]) if known else None,
-        "trailing": sum(i > tail for i in bad) + sum(p > tail for p in loose),
-        "refused_events": len(bad) + len(loose),
-        "since": since,
-        "x": [p[0] for p in keep],
+        "total": total,
+        "key": list(key) if key is not None else None,
+        "trailing": trailing,
+        "refused_events": refused_events,
+        "out_of_scope": out_of_scope,
+        "since": {"pairs": since_pairs, "refused": since_refused} if found else None,
+        "x": [unpack_percept(p[0]) for p in keep],  # decode the kept tail only
         "y": [p[1] for p in keep],
         "categories": categories,
         "refusals": dict(refusals),
@@ -444,7 +508,45 @@ class NeurogenesisSelfImprove:
         # own; this engine can consult it, never constrain it.
         growth_gate=None,
         online_readout=None,
+        # CI0 commit 3a: the earn-your-place prune switch. True = today's engine; False = no refit
+        # drops a unit (CI1 runs every arm with it off, D-437; presized controls need it off).
+        prune=True,
+        # CI0 commit 4: the task-scope TOKEN (an int, or None = today's unscoped engine). Data, not
+        # a mode: ONE predicate (`_in_scope`) decides membership for observe, hydration and refit.
+        task_scope=None,
+        # CI0 commit 1b: presize the FIRST refit with this many units drawn from the grower's own
+        # candidate distribution on a SEPARATE generator. 0 = today's engine (no draw, no state).
+        presize=0,
+        # CI0 commit 5: with a scope set, the refit solves only the current classes' readout columns;
+        # every past class column stays byte-identical on existing units and 0 on new ones.
+        scoped_refit=False,
     ):
+        if not isinstance(scoped_refit, bool):
+            raise ValueError(f"scoped_refit must be a bool, got {scoped_refit!r}")
+        if (
+            scoped_refit and prune
+        ):  # the prune re-solves beta over remapped rows; CI1 never pairs them
+            raise ValueError("scoped_refit needs prune=False")
+        self._scoped_refit = scoped_refit
+        if not isinstance(presize, int) or isinstance(presize, bool) or presize < 0:
+            raise ValueError(f"presize must be an int >= 0, got {presize!r}")
+        self._presize = presize
+        self.presize_report = (
+            None  # {L, live, dead} after the presized refit (dead units: reported, never redrawn)
+        )
+        self.presize_waits = (
+            0  # presized refits skipped because the buffer held fewer training rows than L
+        )
+        if not isinstance(prune, bool):
+            raise ValueError(f"prune must be a bool, got {prune!r}")
+        self._prune = prune
+        if task_scope is not None and (
+            not isinstance(task_scope, int) or isinstance(task_scope, bool) or task_scope < 0
+        ):
+            raise ValueError(f"task_scope must be None or an int >= 0, got {task_scope!r}")
+        self._scope = task_scope
+        self._buf_s = []  # CI0: the scope token each buffered pair was observed under
+        self._buf_o = []  # CI0 4b: each buffered pair's origin: live / hydrated / replay
         self.refit_every = int(refit_every)
         # L1c (2026-09-06): the online readout rule (readout/online_readout.OnlineReadout) or None
         # (the incumbent: beta solved only at open-gate sleep refits, stale between them). Moves the
@@ -605,7 +707,7 @@ class NeurogenesisSelfImprove:
         self._pending_prediction = (model, self._prev, rates[0], decision, fallback)
         return decision
 
-    def observe(self, features, category):
+    def observe(self, features, category, origin="live"):
         """WAKE: one percept the brain just had, with the brain's own category of it. Records the
         transition (previous percept -> this category): the engine's task is to predict, from
         what the brain perceived a tick ago, what it will perceive next -- in the brain's own
@@ -617,6 +719,8 @@ class NeurogenesisSelfImprove:
         category from the PREVIOUS percept before the transition is buffered -- the percept it
         predicts from was seen by the model one tick earlier (unsupervised, no label leak, not
         unseen)."""
+        if origin not in ("live", "replay"):  # CI0 4b: "hydrated" is hydration's alone
+            raise ValueError(f"an observed pair's origin is live or replay, got {origin!r}")
         cat = int(category)
         if cat < 0:
             raise ValueError(f"a category is a prototype id, never negative (got {cat})")
@@ -645,9 +749,13 @@ class NeurogenesisSelfImprove:
             self._buf_y.append(cat)
             self.transitions_buffered += 1
             self._appended += 1
+            self._buf_s.append(self._scope)
+            self._buf_o.append(origin)
             if len(self._buf_x) > self.buffer_cap:
                 self._buf_x.pop(0)
                 self._buf_y.pop(0)
+                self._buf_s.pop(0)
+                self._buf_o.pop(0)
             # the LIVE instrument (scored before any learning on this tick)
             if (
                 self._model is not None
@@ -668,13 +776,65 @@ class NeurogenesisSelfImprove:
                 self.live_correct += int(pred == cat)
                 self.live_persist += int(self._prev_cat == cat)
                 if self.online_readout is not None:  # L1c: learn from the pair just scored
-                    self._readout_charge += self.online_readout.learn(m, S[0], cat)
+                    frozen = None
+                    if self._scoped_refit and self._scope is not None:  # CI0 commit 6 (R-6e)
+                        current = {
+                            y
+                            for y, s in zip(self._buf_y, self._buf_s, strict=True)
+                            if s == self._scope
+                        }
+                        frozen = sorted(self._categories - current - {cat})
+                    if frozen is None:  # today's three-argument call, unchanged on the default path
+                        self._readout_charge += self.online_readout.learn(m, S[0], cat)
+                    else:
+                        self._readout_charge += self.online_readout.learn(
+                            m, S[0], cat, frozen=frozen
+                        )
         self._prev = feats
         self._pending_prediction = None
         self._prev_cat = cat
         self._categories.add(cat)
         self.observed += 1
         return cat
+
+    def break_chain(self):
+        """CI-IN K1 (D-442 item 2): forget the previous percept at a recording boundary, so the next
+        `observe` buffers no (last percept of the old recording -> first category of the new) pair.
+        Without it a class-incremental task boundary pairs a past-class percept with a current label
+        (rehearsal by construction). Clears the live chain only: the buffer, the counters and the
+        model are untouched. Called by the CI1 harness at every recording start; CI0's scope reset
+        reuses it (one reset, P2).
+        distinct-from: the refused-write reset in `observe` above, which clears `_prev` and the
+        pending prediction but keeps `_prev_cat` (a write gap is not a recording boundary)."""
+        self._prev = None
+        self._pending_prediction = None
+        self._prev_cat = None
+
+    def _in_scope(self, s):
+        """CI0: THE one membership predicate (observe tags, hydration refuses, refit selects by it)."""
+        return self._scope is None or s == self._scope
+
+    @property
+    def scope_violations(self):
+        """CI0 R-2: buffered pairs the predicate rejects (0 on every clean path)."""
+        return sum(not self._in_scope(s) for s in self._buf_s)
+
+    def begin_scope(self, token):
+        """CI0: start task scope `token`: drop every buffered pair of another scope and break the
+        chain (CI-IN's `break_chain`, the ONE reset), so no pair spans the boundary."""
+        if not isinstance(token, int) or isinstance(token, bool) or token < 0:
+            raise ValueError(f"a scope token is an int >= 0, got {token!r}")
+        self._scope = token
+        keep = [i for i, s in enumerate(self._buf_s) if self._in_scope(s)]
+        self._buf_x = [self._buf_x[i] for i in keep]
+        self._buf_y = [self._buf_y[i] for i in keep]
+        self._buf_s = [self._buf_s[i] for i in keep]
+        self._buf_o = [self._buf_o[i] for i in keep]
+        self.break_chain()
+
+    def buffered_pairs(self):
+        """CI0 4b: (scope, class, origin) of every buffered pair, oldest first (CI1's R-L2 ledger)."""
+        return list(zip(self._buf_s, self._buf_y, self._buf_o, strict=True))
 
     def restore_transitions(self, events, *, n_units=None, current_session=None):
         """CONSTRUCTION ONLY (2.10): refill the transition buffer from the `percept` events of the
@@ -701,6 +861,7 @@ class NeurogenesisSelfImprove:
             buffer_cap=self.buffer_cap,
             current_session=current_session,
             after=None if resync is None else resync["key"],
+            scope=self._scope,
         )
         self._buf_x, self._buf_y = out["x"], out["y"]
         base, since = (0 if resync is None else int(resync["corrected"])), out["since"]
@@ -713,12 +874,17 @@ class NeurogenesisSelfImprove:
             "trailing": out["trailing"],
             "total": out["total"],
             "refused_events": out["refused_events"],
+            "out_of_scope": out["out_of_scope"],
             "resync": resync,  # the last resync row (what it already added is not added again)
         }
         # a key that is not in the journal counts nothing after it: never a count from the start
         self.transition_origin["c_read"] = base + self.transition_origin["pairs"]
         self.transitions_buffered = self.transition_origin["c_read"]
-        self._categories = set(out["categories"])
+        self._buf_s = [self._scope] * len(self._buf_x)
+        self._buf_o = ["hydrated"] * len(self._buf_x)
+        # CI0 commit 7: UNION, never assign (the construction-time set is empty today, so None is
+        # unchanged; a scoped reopen keeps the seen-set's past classes)
+        self._categories |= set(out["categories"])
         self.transition_refusals = out["refusals"]
         self._transitions_hydrated = True
         return len(self._buf_x)
@@ -792,21 +958,27 @@ class NeurogenesisSelfImprove:
         slice's own majority and persistence floors."""
         if self.growth_refused is not None:  # a refused restart closes growth (fails safe)
             return
-        n = len(self._buf_x)
+        buf_x, buf_y = self._buf_x, self._buf_y
+        if (
+            self._scope is not None
+        ):  # CI0 R-5: train on in-scope pairs only (None: every pair, as today)
+            keep = [i for i, s in enumerate(self._buf_s) if self._in_scope(s)]
+            buf_x, buf_y = [buf_x[i] for i in keep], [buf_y[i] for i in keep]
+        n = len(buf_x)
         holdout = refit_holdout(n)
         # a prediction needs at least two categories to tell apart, and at least as many
         # training rows as there are categories to tell them apart WITH
-        n_cat = len(set(self._buf_y))
+        n_cat = len(set(buf_y))
         if holdout < REFIT_MIN_HOLDOUT or n_cat < 2 or (n - holdout) < n_cat:
             return
-        x = torch.tensor(self._buf_x, dtype=torch.float32)
-        y = torch.tensor(self._buf_y, dtype=torch.long)
+        x = torch.tensor(buf_x, dtype=torch.float32)
+        y = torch.tensor(buf_y, dtype=torch.long)
         # L1a (2026-09-05): the measurement slice COVERS THE CATEGORY MARGINAL (recency-mixed), not the
         # most recent third -- growth/ng_snn.marginal_holdout, the ONE window this engine and NGSNN
         # share; the floors are computed against each held-out row's true stream predecessor.
         from snn_data_lake.growth.ng_snn import marginal_holdout
 
-        tr_list, va_list = marginal_holdout(self._buf_y, holdout)
+        tr_list, va_list = marginal_holdout(buf_y, holdout)
         if len(va_list) < REFIT_MIN_HOLDOUT or len(tr_list) < n_cat:
             return
         # The growth gate is read ONCE per refit, here, and both the T5 commit and the
@@ -830,6 +1002,11 @@ class NeurogenesisSelfImprove:
             self._commit_pruned = 0 if crep is None else int(crep["pruned"])
         except Exception as exc:  # a failed commit write closes growth (fails safe; reviewer A C1)
             _refuse(self, exc)
+            return
+        # CI0 1b, BUILD-PLAN P4(a): a presized first fit needs at least L training rows, else the readout
+        # is underdetermined; it WAITS (no fit, counted) rather than fitting fewer rows than units.
+        if self._presize and self._model is None and len(tr_list) < self._presize:
+            self.presize_waits += 1
             return
         x_tr, y_tr = x[tr_list], y[tr_list]
         x_te, y_te = x[va_list], y[va_list]
@@ -899,7 +1076,24 @@ class NeurogenesisSelfImprove:
         seed_b = prev.b if (prev is not None and prev.b is not None) else None
         if seed_W is not None and self._signed:  # T4: inherited rows keep their Dale signs in fit
             model.signs = [int(p[2]) for p in self._placement[: int(seed_W.shape[0])]]
-        model.fit(x_tr, y_tr, init_W=seed_W, init_b=seed_b)
+        presized = bool(self._presize) and prev is None
+        # CI0 commit 5 (variant (a)): with a scope set, the readout is as wide as the vocabulary
+        m_vocab = (
+            max(self._categories) + 1 if self._scope is not None and self._categories else None
+        )
+        if (
+            presized
+        ):  # CI0 1b: the first refit is seeded with L drawn units (the ONE seeded-start path)
+            seed_W, seed_b = self._presize_draw(model, int(x_tr.shape[1]))
+        model.fit(x_tr, y_tr, init_W=seed_W, init_b=seed_b, m=m_vocab)
+        if self._scoped_refit and self._scope is not None:
+            self._freeze_past_columns(model, prev, set(buf_y))
+        if presized:
+            S = model._rates(
+                x_tr.to(model.device).float(), model.W[: self._presize], model.b[: self._presize]
+            )
+            live = int((S.sum(dim=0) > 0).sum().item())
+            self.presize_report = {"L": self._presize, "live": live, "dead": self._presize - live}
         # EARN-YOUR-PLACE PRUNE, on the same held-out discipline that admits a unit. Only meaningful
         # now that units are inherited: previously every refit began empty, so there was nothing old
         # to drop. Without it, seeding makes the substrate monotonically grow -- accumulation with no
@@ -919,8 +1113,8 @@ class NeurogenesisSelfImprove:
         inherited = min(int(getattr(model, "n_seeded", 0)), n_before)
         # pending candidates (T5) are not this prune's to judge: it scores them on the rows that fit them
         protect = [i for i, u in enumerate(self._unit_ids[:inherited]) if u in self._pending]
-        self._pruned = model.prune_unearned(x_tr, y_tr, protect=protect)
-        keep = getattr(model, "last_keep", None)
+        self._pruned = model.prune_unearned(x_tr, y_tr, protect=protect) if self._prune else 0
+        keep = getattr(model, "last_keep", None) if self._prune else None
         survivors = list(keep) if keep is not None else list(range(n_after_fit))
         if self.admission is not None:
             n_added = sum(1 for i in survivors if i >= n_before)
@@ -1046,6 +1240,40 @@ class NeurogenesisSelfImprove:
         self._n_units = m.n_units
         self._acc = acc
         self.trajectory.append((self.ticks, m.n_units, acc))
+
+    def _freeze_past_columns(self, model, prev, current):
+        """CI0 commit 5, R-6b: every column of a class NOT in the current scope's buffer is restored
+        to its value before this refit on the inherited unit rows (the leading rows, grow-on-top) and
+        is 0 on the rows this refit added. The ridge solve is column-wise independent, so this equals
+        solving the current columns only. Requires prune off (no row remap)."""
+        beta = model.beta
+        n0 = int(prev.W.shape[0]) if prev is not None and prev.W is not None else 0
+        old = prev.beta if prev is not None and prev.beta is not None else None
+        for c in sorted(self._categories - current):
+            if c >= int(beta.shape[1]):
+                continue
+            beta[:, c] = 0.0
+            if old is not None and c < int(old.shape[1]) and n0:
+                beta[:n0, c] = old[:n0, c].to(beta.device)
+
+    def _presize_draw(self, model, d):
+        """CI0 1b: `presize` units from the grower's own candidate distribution (uniform in
+        [-Lam, Lam] per scale, `candidate_lifecycle.draw_and_score`), scales cycled in order, on a
+        generator of its own (SeedSequence(seed, spawn_key=(0xC10, 1))) so the grower's stream is
+        untouched."""
+        import numpy as np
+
+        g = torch.Generator().manual_seed(
+            int(np.random.SeedSequence(self.seed, spawn_key=(0xC10, 1)).generate_state(1)[0])
+        )
+        lams = list(model.lambdas)
+        W = torch.empty(self._presize, d)
+        b = torch.empty(self._presize)
+        for i in range(self._presize):
+            lam = lams[i % len(lams)]
+            W[i] = (torch.rand(d, generator=g) * 2 - 1) * lam
+            b[i] = (torch.rand(1, generator=g)[0] * 2 - 1) * lam
+        return W, b
 
     # ---- read-only state ---------------------------------------------------------------------
     # REUSE, not a second mechanism: both accessors return what `growth/placement.place` produced

@@ -100,6 +100,9 @@ _ADDED_KEYS = {
     "snap.cognition.sleep_faults": "34e87b75",
     "state.sleep_faults": "34e87b75",
 }
+# Brain modules retired since T0's capture -> the census keys each counted in AT T0 (P2):
+# gates.native_ratchet (owner, 2026-12-02 "Retire the check"; e16e6fbe) was a dormancy-EXEMPT gate.
+_RETIRED = {"snn_data_lake.gates.native_ratchet": ("total", "exempt")}
 _KEY = "snap.derived.coverage_{}"
 
 
@@ -311,11 +314,32 @@ def _census_delta(base):
         if m in dg._CANON and dg._CANON[m] in reach and dg._CANON[m] not in exempt
     } - added
     gone = {m for m in _DELETED_REACHABLE if m not in dg.BRAIN_MODULES}
+    deleted = {
+        p[len("src/") : -len(".py")].replace("/", ".")
+        for p in subprocess.run(
+            ["git", "diff", "--name-only", "--diff-filter=D", base, "--", "src/snn_data_lake"],
+            cwd=_ROOT,
+            capture_output=True,
+            text=True,
+            check=True,
+        ).stdout.split()
+        if p.endswith(".py")
+    } - set(_DELETED_REACHABLE)  # a declared merge-and-delete is counted once, above
+    # A module deleted since `base` is not on disk to classify, so its class AT BASE is named here;
+    # an undeclared deletion still reds (the assert), never silently moves the census.
+    assert deleted <= set(_RETIRED), (
+        f"brain module deleted since T0 with no _RETIRED row: {deleted - set(_RETIRED)}"
+    )
+    retired = {k: sum(k in _RETIRED[m] for m in deleted) for k in _CENSUS}
     return {
-        "total": len(added) - len(gone),
-        "reachable": len(added & reach) - len(flipped) + len(wired) - len(gone),
-        "exempt": len(added & exempt) + len(flipped) - len(wired),
-        "dormant": len(added - reach - exempt),
+        "total": len(added) - len(gone) - retired["total"],
+        "reachable": len(added & reach)
+        - len(flipped)
+        + len(wired)
+        - len(gone)
+        - retired["reachable"],
+        "exempt": len(added & exempt) + len(flipped) - len(wired) - retired["exempt"],
+        "dormant": len(added - reach - exempt) - retired["dormant"],
     }
 
 

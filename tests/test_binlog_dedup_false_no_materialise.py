@@ -13,12 +13,15 @@ import tracemalloc
 
 import pytest
 
-from snn_data_lake.substrate.binlog import _LEN, _MAGIC, BinLog
+from snn_data_lake.substrate.binlog import _BOOT_BUF, _LEN, _MAGIC, BinLog
 
 N = 2000
 SIZE = 4096
 FILE_BYTES = N * SIZE  # the payload bytes a materialised list would hold: about 8 MB
-BOUND = 2 * 1024 * 1024  # a quarter of FILE_BYTES; one frame plus a read buffer is far below it
+# compose 2026-12-10: the boot pass (piece 2) reads through ONE _BOOT_BUF (4 MiB) buffer, so the
+# no-list bound is that buffer plus 1 MiB (was 2 MiB, set before the 4 MiB buffer existed); a list
+# of the payloads (FILE_BYTES, about 8 MB) is still far above it.
+BOUND = _BOOT_BUF + 1024 * 1024
 TORN = _LEN.pack(500) + b"abc"
 
 
@@ -53,16 +56,24 @@ def test_a_dedup_false_construction_holds_no_list_of_the_payloads(lake):
     tracemalloc counts exact Python allocations, so the bound is deterministic."""
     log, peak = _construct_peak(lake, dedup=False)
     assert log.count() == N
-    assert log._payloads is None and log._seen is None
+    # compose 2026-12-10 (A+B shape A, condition 5): the resident `_payloads` is retired outright
+    assert not hasattr(log, "_payloads") and log._seen is None
     assert peak < BOUND, f"construction peaked at {peak} bytes (a list would hold {FILE_BYTES})"
 
 
 def test_control_dedup_true_still_holds_the_resident_copy(lake):
-    """CONTROL (green on both): the measurement is not blind; dedup=True keeps the whole list
-    (its resident copy and `_seen`), so its peak exceeds the bound and its state is unchanged."""
-    log, peak = _construct_peak(lake, dedup=True)
-    assert peak >= FILE_BYTES // 2
-    assert log._payloads == _payloads() and len(log._seen) == N and log.count() == N
+    """CONTROL: the measurement is not blind. Compose 2026-12-10 (A+B shape A, condition 5): the
+    dedup=True resident copy this control used to point at is retired, so the positive is now an
+    explicit list of the payloads, whose peak must exceed the bound; the instance holds none."""
+    log, _peak = _construct_peak(lake, dedup=True)
+    tracemalloc.start()
+    try:
+        held = list(log.replay())
+        peak = tracemalloc.get_traced_memory()[1]
+    finally:
+        tracemalloc.stop()
+    assert peak >= FILE_BYTES // 2 and held == _payloads()
+    assert not hasattr(log, "_payloads") and len(log._seen) == N and log.count() == N
 
 
 def test_control_dedup_true_behaviour_is_unchanged(lake):

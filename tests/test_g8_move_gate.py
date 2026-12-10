@@ -268,7 +268,27 @@ def test_legacy_layer_holds_exactly_the_moved_modules_and_the_provider_returns_i
     # row, no caller): measured by import 345, set difference exactly block_rank: 344 + 1 = 345.
     # 2026-12-05/G4 Part D (PR 36 merging PR 23): instruments.g4_part_d is a REGIONS row only,
     # differing from its region, so _MOVED gains exactly that name: 345 + 1 = 346.
-    assert len(S._MOVED) == 346 and "claustrum" not in S._MOVED
+    # 2026-12-01/CI-IN (T128): reservoir.input_projection was a REGIONS row (342), then RETIRED
+    # by P2 when ENC replaced the projection (RESULT-CI-IN-PROJ-1202): 342 - 1 = 341.
+    # 2026-12-02: the merge of claude/g1c-new-build adds four REGIONS-only instrument rows (pool_ir,
+    # ci_in_readout, g1c_sequential, g1c_records) and the owner retires gates.native_ratchet:
+    # 341 + 4 - 1 = 344 (measured by import).
+    # 2026-12-02: instruments.g1c_real_pool (v26 real-pool arms), one more REGIONS-only
+    # row: 344 + 1 = 345.
+    # 2026-12-03: instruments.ci1_stream (CI1 v6 task stream), one more REGIONS-only row: 346.
+    # 2026-12-04: instruments.ci1_arms (CI1 v6 arm table), one more REGIONS-only row: 347.
+    # 2026-12-04: instruments.ci1_eval (CI1 v6 eval path), one more REGIONS-only row: 348.
+    # 2026-12-04: instruments.ci1_ledger (CI1 v6 ledger), one more REGIONS-only row: 349.
+    # 2026-12-04: instruments.ci1_census (CI1 v6 R-L5), one more REGIONS-only row: 350.
+    # 2026-12-04: instruments.ci1_store_audit (CI1 v6 s3.8), one more REGIONS-only row: 351.
+    # 2026-12-04: instruments.ci1_driver (CI1 v6 per-task driver), one more REGIONS-only row: 352.
+    # 2026-12-07: instruments.ci1_preseed (CI1 v6 pre-seed case table) was registered
+    # without its bump;
+    # one more REGIONS-only row: 353 (measured by import on the PR 14 merge head).
+    # 2026-12-10, landing the G3 filtered-births stack (3426012c, ours 346 above) onto origin/main
+    # 6380fd80 (theirs 353 above): both histories are kept. Measured by import on the merged
+    # tree: 358 (the arithmetic 346 + 353 - 341 agrees; the sets were not diffed).
+    assert len(S._MOVED) == 358 and "claustrum" not in S._MOVED
     assert {"grower", "organoid_ingest", "p5b_gate", "rpe_charge", "readout_staleness"} <= set(
         S._MOVED
     )  # A-m2

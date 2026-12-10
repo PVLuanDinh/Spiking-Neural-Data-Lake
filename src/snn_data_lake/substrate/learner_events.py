@@ -31,6 +31,27 @@ EMPTY_PREFIX_DIGEST = hashlib.sha256(b"").hexdigest()
 LEGACY_SCHEMA = "g0c.v1"
 
 _IDENTITY = ("kind", "event_id", "stream", "session", "seq", "schema", "valid", "split")
+#: Reviewers A+B 2026-12-06: the brain's own diary episode (engine/brain.py wake tick) is exactly
+#: these slots, plus the boot `session` slot since R1 F3 (older lakes hold the shape without it); any
+#: other kind-less record carrying a learner marker is refused as critical.
+AUTOBIOGRAPHICAL_FIELDS = frozenset({"affect", "what", "when", "where", "who"})
+_AUTOBIOGRAPHICAL_SHAPES = (AUTOBIOGRAPHICAL_FIELDS, AUTOBIOGRAPHICAL_FIELDS | {"session"})
+_LEARNER_MARKERS = frozenset({"event_id", "session", "seq", "schema", "split", "src"})
+
+
+# distinct-from: replay_hydration.py -- that instrument lists the kinds of frames appended after an
+# offset for a test; this sorts a strict pass's non-learner episodes into receipt buckets by shape
+# distinct-from: episode_consolidation.py -- _demo_episodes MAKES diary-shaped episodes for a demo;
+# this CLASSIFIES a decoded episode against that shape (brain.py ~:205, sleep_pruner_census.py,
+# structural_rewiring.py matched on wording only: asset paths, a workload, carrier validation)
+def census_bucket(episode):
+    """'autobiographical' / 'autobiographical+session' for the two closed kind-less diary shapes,
+    else the field-set key it is counted under as foreign (never refused)."""
+    keys = frozenset(episode)
+    if "kind" not in episode and keys in _AUTOBIOGRAPHICAL_SHAPES:
+        return "autobiographical+session" if "session" in keys else "autobiographical"
+    return "fields:" + ",".join(sorted(keys))
+
 
 #: Per learner kind: the slots an event must carry (never padded) and the encoders it may name. A kind
 #: absent here is not yet written by any writer; asking for it is a caller error, not a refusal.
@@ -122,7 +143,8 @@ KIND_SPECS = {
             "provenance",
             "encoder",
         ),
-        "encoders": frozenset({"arm.percept gained width=64"}),
+        # CI1 v6 0b item 2c: the 700-wide CI1 learner (raw stretch frames) beside the default 64
+        "encoders": frozenset({"arm.percept gained width=64", "arm.percept gained width=700"}),
         "upcaster": "none",
         "disposition": (
             "read-as-is: percept rows are _T_EPISODE records (IMMORTAL); no legacy schema, "
@@ -207,6 +229,18 @@ def sleep_digests(learner, rewirer):
         "weights_digest": _sha(_state_without_counters(learner)),
         "rewirer_digest": NONE_SLOT if rewirer is None else _sha(rewirer.state_dict()),
     }
+
+
+#: CI0 A-section 1 (bound 536826611f52): CALLER-supplied optional slots per kind, accepted by the ONE
+#: writer beside the kind's listed slots and omitted when unset (default bytes unchanged). Writer-owned
+#: metadata (`proto_boot`/`proto_flushed` on teach/turn) is not caller-supplied and is not listed here.
+OPTIONAL_SLOTS = {"percept": frozenset({"scope"})}
+
+
+def canonical_scope(value):
+    """CI0: a task-scope value as journaled: a canonical non-negative decimal string ("7", never
+    "", "-1", "1.5" or "007")."""
+    return type(value) is str and value.isascii() and value.isdigit() and str(int(value)) == value
 
 
 #: Refusal reasons, in the order the reader tests them (one reason per refused event).
@@ -312,6 +346,53 @@ def _refusal(event, spec, allow_instrument):
     return None
 
 
+def _canonical_decimal(s):
+    return s.isascii() and s.isdigit() and str(int(s)) == s
+
+
+class AcceptedIds:
+    """Bounded boot: membership of the event ids a pass ACCEPTED, in O(sessions + gaps) instead of
+    O(events). A canonical id "<session>-<seq>" whose seq extends its session's last run is held as
+    a seq run; any other id (another spelling, or out of run order) is held as is. Exact membership."""
+
+    def __init__(self):
+        self._starts, self._ends, self._other = {}, {}, set()
+
+    @staticmethod
+    def _order(eid):
+        if type(eid) is not str:
+            return None
+        a, sep, b = eid.partition("-")
+        return (int(a), int(b)) if sep and _canonical_decimal(a) and _canonical_decimal(b) else None
+
+    def add(self, eid):
+        order = self._order(eid)
+        if order is None:
+            self._other.add(eid)
+            return
+        session, seq = order
+        starts, ends = self._starts.setdefault(session, []), self._ends.setdefault(session, [])
+        if ends and seq == ends[-1] + 1:
+            ends[-1] = seq
+        elif not ends or seq > ends[-1]:
+            starts.append(seq)
+            ends.append(seq)
+        else:
+            self._other.add(eid)
+
+    def __contains__(self, eid):
+        if eid in self._other:
+            return True
+        order = self._order(eid)
+        if order is None or order[0] not in self._starts:
+            return False
+        from bisect import bisect_right
+
+        starts, ends = self._starts[order[0]], self._ends[order[0]]
+        i = bisect_right(starts, order[1]) - 1
+        return i >= 0 and order[1] <= ends[i]
+
+
 # distinct-from: faculties/theta_gamma_code.py, instruments/carried_state_controls.py, sleep/nightly_skills.py, engine/brain.py, faculties/global_workspace.py, sleep/lake_consolidation.py, sleep/episode_consolidation.py -- word overlap on "key" only (a repr char-sum, a replay diff, an RNG-state tuple, an event writer, a workspace contest, a recall-count content crc, an assembly content crc); none refuses a repeated learner event (all read 2026-10-07)
 def _sleep_key(event):
     # A sleep event's redo key (r2 prereg 2.8 amendment): one re-execution per (sleep_id, tick).
@@ -330,6 +411,68 @@ def _identity_refusal(event, seen, last):
     return None
 
 
+class _Classifier:
+    """One pass's learner-event classification, record by record in lake order: eligibility plus
+    identity against what THIS pass accepted (bounded: run-length ids, sleep keys). Pass 1 and pass 2
+    of the strict boot read each run their own, so pass 2 re-derives eligibility from the bytes."""
+
+    def __init__(self, kinds, allow_instrument, strict):
+        self.kinds, self.allow_instrument, self.strict = kinds, allow_instrument, strict
+        self.seen, self.last, self.refusals, self.max_session = AcceptedIds(), None, Counter(), 0
+
+    def step(self, raw, ordinal=None):
+        """(event or None, classified row or None) for one decoded episode."""
+        n = _home.session_number(raw)
+        if n is not None and n > self.max_session:
+            self.max_session = n
+        kind = raw.get("kind")
+        if kind not in self.kinds:
+            if self.strict and (
+                kind in _home.LEARNER_EVENT_KINDS or raw.get("schema") in (SCHEMA, LEGACY_SCHEMA)
+            ):
+                return None, {"ordinal": ordinal, "reason": "unbound_kind"}
+            if (
+                self.strict
+                and kind is None
+                and _LEARNER_MARKERS & raw.keys()
+                and not census_bucket(raw).startswith("autobiographical")
+            ):
+                return None, {"ordinal": ordinal, "reason": "kindless_marker"}
+            return None, None
+        event = _upcast(raw)
+        reason = _refusal(event, KIND_SPECS[kind], self.allow_instrument)
+        if reason is None and event["split"] != "train":
+            reason = "unknown_split"
+        if reason is None:
+            reason = _identity_refusal(event, self.seen, self.last)
+        if reason is not None:
+            self.refusals[reason] += 1
+            return None, {"ordinal": ordinal, "reason": reason}
+        self.seen.add(event["event_id"])
+        if kind == "sleep":
+            self.seen.add(_sleep_key(event))
+        self.last = _order(event)
+        return event, {"ordinal": ordinal, "reason": "eligible", "event_id": event["event_id"]}
+
+
+class StrictEvents:
+    """The eligible learner events of one verified strict pass, as a RE-ITERABLE: each walk re-reads
+    exactly the verified lake prefix (`home.strict_episode_replay`) and re-classifies it, so no event
+    list is held. A walk raises at its end if the prefix changed since pass 1."""
+
+    def __init__(self, proof, kinds):
+        self._proof, self._kinds = proof, kinds
+
+    def __iter__(self):
+        c = _Classifier(self._kinds, False, True)
+        kinds = frozenset(self._kinds)  # piece 2: other kinds are skipped before decoding
+        for ordinal, episode in _home.strict_episode_replay(self._proof, kinds):
+            if episode is not None:
+                event, _ = c.step(episode, ordinal)
+                if event is not None:
+                    yield event
+
+
 def scan_learner_events(
     kinds,
     *,
@@ -339,8 +482,13 @@ def scan_learner_events(
     allow_instrument=False,
     strict=False,
     return_receipt=False,
+    cursor=None,
 ):
-    """Compatibility reader, or one immutable complete eligible-prefix receipt."""
+    """Compatibility reader (a list), or the strict boot read: PASS 1 streams the lake once into a
+    receipt (per-record lists kept as chains + counts, refusals in full) and the events come back as
+    a `StrictEvents` re-iterable, never a list. `cursor` (strict only) is the learner checkpoint's
+    saved order: the receipt then also carries the prefix digest at it (None if absent), so the
+    learner checks its checkpoint without a walk of its own."""
     kinds = tuple(kinds)
     if any(k not in KIND_SPECS for k in kinds):
         raise ValueError("no learner-event schema for requested kind")
@@ -355,71 +503,86 @@ def scan_learner_events(
         raise ValueError("R2 complete recovery cannot omit kinds/sessions or admit instruments")
     if allow_instrument and _is_production(path):
         raise ValueError("allow_instrument=True refused on production lake")
-    if strict:
-        episodes, raw_receipt = _home.load_episodes(
-            path=path, all_kinds=True, strict=True, return_receipt=True
-        )
-        proof = json.loads(raw_receipt)
-        decoded_rows = [r for r in proof["rows"] if r["reason"] == "decoded"]
-        if len(decoded_rows) != len(episodes):
-            raise ValueError("R2 episode receipt correspondence mismatch")
-    else:
-        episodes = _home.load_episodes(path=path, all_kinds=True)
-        decoded_rows, proof = [None] * len(episodes), None
-    nxt = _home.next_session(episodes)
-    refusals = Counter()
-    seen, events, last, classified, critical = set(), [], None, [], []
-    for raw, row in zip(episodes, decoded_rows, strict=True):
-        kind = raw.get("kind")
-        required = kind in _home.LEARNER_EVENT_KINDS
-        if kind not in kinds:
-            if strict and (required or raw.get("schema") in (SCHEMA, LEGACY_SCHEMA)):
-                critical.append(row["ordinal"])
-                classified.append({"ordinal": row["ordinal"], "reason": "unbound_kind"})
-            continue
-        event = _upcast(raw)
-        reason = _refusal(event, KIND_SPECS[kind], allow_instrument)
-        if reason is None and event["split"] != "train":
-            reason = "unknown_split"
-        if reason is None:
-            reason = _identity_refusal(event, seen, last)
-        if reason is not None:
-            refusals[reason] += 1
-            if strict:
-                classified.append({"ordinal": row["ordinal"], "reason": reason})
-                if reason not in ("invalid", "heldout", "instrument"):
-                    critical.append(row["ordinal"])
-            continue
-        seen.add(event["event_id"])
-        if kind == "sleep":
-            seen.add(_sleep_key(event))
-        last = _order(event)
-        events.append(event)
-        if strict:
-            classified.append(
-                {"ordinal": row["ordinal"], "reason": "eligible", "event_id": event["event_id"]}
-            )
-    if strict:
-        proof.update(
-            {
-                "eligible_ids": [e["event_id"] for e in events],
-                "final_cursor": last,
-                "next_session": nxt,
-                "classified_rows": classified,
-                "critical_event_ordinals": critical,
-                "complete": proof["complete"] and not critical,
-            }
-        )
-        receipt = json.dumps(proof, sort_keys=True, separators=(",", ":"), allow_nan=False).encode()
-        if return_receipt:
-            return events, dict(refusals), nxt, receipt
-        if not proof["complete"]:
-            raise ValueError("R2 critical eligible prefix refused")
-    if include_sessions is not None:
-        events = [e for e in events if e["session"] in {str(s) for s in include_sessions}]
-    if exclude_sessions is not None:
-        events = [e for e in events if e["session"] not in {str(s) for s in exclude_sessions}]
-    return events, dict(refusals), nxt
+    c = _Classifier(kinds, allow_instrument, strict)
+    if not strict:
+        events = []
+        for raw in _home.load_episodes(path=path, all_kinds=True):
+            event, _ = c.step(raw)
+            if event is not None:
+                events.append(event)
+        if include_sessions is not None:
+            events = [e for e in events if e["session"] in {str(s) for s in include_sessions}]
+        if exclude_sessions is not None:
+            events = [e for e in events if e["session"] not in {str(s) for s in exclude_sessions}]
+        return events, dict(c.refusals), c.max_session + 1
+    from pathlib import Path
+
+    if path is not None and Path(path).resolve() != Path(_home.knowledge_path()).resolve():
+        raise ValueError("R2 strict read must bind the active canonical home lake")
+    acc = {"classified": _home.EMPTY_CHAIN, "n_classified": 0, "eligible": _home.EMPTY_CHAIN}
+    acc.update(n_eligible=0, refused=[], critical=[], digest=EMPTY_PREFIX_DIGEST, at_cursor=None)
+    acc.update(auto=Counter(), n_other_tag=0, foreign=Counter())
+
+    def sink(row, episode):
+        if episode is None:
+            acc["n_other_tag"] += row["reason"] == "foreign_tag"
+            return
+        event, crow = c.step(episode, row["ordinal"])
+        if crow is None:  # no learner kind, schema or marker
+            bucket = census_bucket(episode)
+            if bucket.startswith("autobiographical"):
+                acc["auto"][bucket] += 1
+            else:
+                # ponytail: one key per distinct shape; a lake of many shapes grows the receipt
+                acc["foreign"][bucket] += 1
+            return
+        acc["classified"] = _home.chain_digest(acc["classified"], crow)
+        acc["n_classified"] += 1
+        if event is not None:
+            acc["eligible"] = _home.chain_digest(acc["eligible"], event["event_id"])
+            acc["n_eligible"] += 1
+            if cursor is not None and acc["at_cursor"] is None:
+                acc["digest"] = advance_prefix_digest(acc["digest"], event)
+                if _order(event) == cursor:
+                    acc["at_cursor"] = acc["digest"]
+            return
+        acc["refused"].append(crow)
+        if crow["reason"] not in ("invalid", "heldout", "instrument"):
+            acc["critical"].append(row["ordinal"])
+
+    proof = _home.strict_episode_pass(sink)
+    nxt = c.max_session + 1
+    proof.update(
+        {
+            "eligible_chain": acc["eligible"],
+            "eligible_count": acc["n_eligible"],
+            "final_cursor": c.last,
+            "next_session": nxt,
+            "classified_chain": acc["classified"],
+            "classified_count": acc["n_classified"],
+            # rows_count == classified + autobiographical + foreign + other_tag + len(refused_rows)
+            "autobiographical_count": sum(acc["auto"].values()),
+            "autobiographical_by_shape": {
+                "with_session": acc["auto"]["autobiographical+session"],
+                "without_session": acc["auto"]["autobiographical"],
+            },
+            "foreign_count": sum(acc["foreign"].values()),
+            "foreign_fields": dict(sorted(acc["foreign"].items())),
+            "other_tag_count": acc["n_other_tag"],
+            "refused_classified_rows": acc["refused"],
+            "critical_event_ordinals": acc["critical"],
+            "cursor": cursor,
+            "cursor_prefix_digest": acc["at_cursor"],
+            "complete": proof["complete"] and not acc["critical"],
+        }
+    )
+    receipt = json.dumps(proof, sort_keys=True, separators=(",", ":"), allow_nan=False).encode()
+    events = StrictEvents(proof, kinds)
+    if return_receipt:
+        return events, dict(c.refusals), nxt, receipt
+    if not proof["complete"]:
+        raise ValueError("R2 critical eligible prefix refused")
+    return events, dict(c.refusals), nxt
 
 
 def read_learner_events(
