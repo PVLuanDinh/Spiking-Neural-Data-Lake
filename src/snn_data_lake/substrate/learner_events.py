@@ -483,12 +483,15 @@ def scan_learner_events(
     strict=False,
     return_receipt=False,
     cursor=None,
+    observe=None,
 ):
     """Compatibility reader (a list), or the strict boot read: PASS 1 streams the lake once into a
     receipt (per-record lists kept as chains + counts, refusals in full) and the events come back as
     a `StrictEvents` re-iterable, never a list. `cursor` (strict only) is the learner checkpoint's
     saved order: the receipt then also carries the prefix digest at it (None if absent), so the
-    learner checks its checkpoint without a walk of its own."""
+    learner checks its checkpoint without a walk of its own. `observe` (strict only) is called with
+    each eligible event of pass 1, in lake order, so a caller's own pre-scan rides that pass instead of
+    a walk of its own (the boot's bracket scan; compose of G3 onto main, A+B ruled 2026-12-10)."""
     kinds = tuple(kinds)
     if any(k not in KIND_SPECS for k in kinds):
         raise ValueError("no learner-event schema for requested kind")
@@ -539,6 +542,8 @@ def scan_learner_events(
         acc["classified"] = _home.chain_digest(acc["classified"], crow)
         acc["n_classified"] += 1
         if event is not None:
+            if observe is not None:
+                observe(event)
             acc["eligible"] = _home.chain_digest(acc["eligible"], event["event_id"])
             acc["n_eligible"] += 1
             if cursor is not None and acc["at_cursor"] is None:

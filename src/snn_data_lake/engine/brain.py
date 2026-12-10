@@ -8476,6 +8476,21 @@ class Brain:
                     saved_observations = self._r2_validate_observations(
                         checkpoint["sleep_observations"]
                     )
+                from snn_data_lake.readout.posed_problem import BracketScan
+
+                # fork r1 change 4: membership by TAG, decided over the whole list first. The scan
+                # rides the strict pass below (A+B 2026-12-10: no walk of its own); its first refusal
+                # is held and raised after that pass, where the list form raised.
+                brackets, bracket_error = BracketScan(), []
+
+                def bracket_step(event):
+                    if bracket_error:
+                        return
+                    try:
+                        brackets.step(event)
+                    except Exception as exc:  # re-raised below, after the pass
+                        bracket_error.append(exc)
+
                 # Bounded boot: the scan runs after the checkpoint so its one verifying pass also
                 # checks the saved cursor and the prefix digest there (design r2 B-add 1).
                 events, refusals, session, receipt = scan_learner_events(
@@ -8483,12 +8498,12 @@ class Brain:
                     strict=True,
                     return_receipt=True,
                     cursor=staged._cursor,
+                    observe=bracket_step,
                 )
                 staged_actors = self._g9_stage_registry(staged)
-                from snn_data_lake.readout.posed_problem import bracket_scan
-
-                # fork r1 change 4: membership by TAG, decided over the whole list first
-                self._g9_bracket_skip, open_brackets, _ = bracket_scan(events)
+                if bracket_error:
+                    raise bracket_error[0]
+                self._g9_bracket_skip, open_brackets, _ = brackets.result()
                 # Bounded boot: hydrate re-reads the lake; writers stay frozen from here to its end, so
                 # every walk (and every replayed effect) sees the bytes the scan verified. The scan
                 # itself took the lock for its own pass; a sleep rewrite between the two would make

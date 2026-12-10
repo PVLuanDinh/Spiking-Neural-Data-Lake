@@ -213,6 +213,56 @@ def _bracket_mark_ok(value):
     )
 
 
+class BracketScan:
+    """The R-BRACKET pre-scan as a stepper (compose of G3 onto main, A+B ruled 2026-12-10): `step`
+    takes one boot event at a time, so the strict scan's own pass can carry it (no extra lake walk);
+    `result()` is `bracket_scan`'s answer. Refusals raise from `step`, exactly where the list form
+    raised."""
+
+    def __init__(self):
+        self._current, self._opened, self._ended, self._closed = None, {}, set(), {}
+
+    def step(self, event):
+        if event.get("kind") != "posed_problem":
+            return
+        value, eid = json.loads(event["source"]), event["event_id"]
+        op = value.get("op")
+        if op == "trial_commit_open":
+            _need(
+                self._current is None,
+                f"BRACKET_NESTED: {eid} opens inside open bracket {self._current}",
+            )
+            self._current, self._opened[eid] = eid, value["problem_id"]
+        elif op in ("trial_commit_close", "trial_commit_abandoned"):
+            b = value["bracket"]
+            _need(
+                b in self._opened
+                and b not in self._ended
+                and self._opened[b] == value["problem_id"],
+                f"BRACKET_ORPHAN: {op} {eid} names no open bracket of its problem ({b})",
+            )
+            self._ended.add(b)
+            if op == "trial_commit_close":
+                self._closed[b] = value["commit"]
+            if b == self._current:
+                self._current = None
+        elif "bracket" in value:
+            _need(
+                value["bracket"] == self._current,
+                f"BRACKET_TAG: {eid} is tagged {value['bracket']} outside that bracket's open span",
+            )
+        else:
+            _need(
+                self._current is None,
+                f"BRACKET_INCONSISTENT: untagged posed event {eid} after open bracket {self._current} "
+                "with no close or abandon row",
+            )
+
+    def result(self):
+        skip = set(self._opened) - set(self._closed)
+        return skip, {b: p for b, p in self._opened.items() if b not in self._ended}, self._closed
+
+
 def bracket_scan(events):
     """R-BRACKET pre-scan (fork r1 sec 3.6, 9 change 4, 12 point 1), over the whole boot event list.
 
@@ -223,39 +273,10 @@ def bracket_scan(events):
     span, and an UNTAGGED posed event after an open bracket that has no close or abandon (the door
     lock makes that impossible live, so seeing it means a writer broke the lock). Chat and other
     non-posed events are never skipped, wherever they fall."""
-    current, opened, ended, closed = None, {}, set(), {}
+    scan = BracketScan()
     for event in events:
-        if event.get("kind") != "posed_problem":
-            continue
-        value, eid = json.loads(event["source"]), event["event_id"]
-        op = value.get("op")
-        if op == "trial_commit_open":
-            _need(current is None, f"BRACKET_NESTED: {eid} opens inside open bracket {current}")
-            current, opened[eid] = eid, value["problem_id"]
-        elif op in ("trial_commit_close", "trial_commit_abandoned"):
-            b = value["bracket"]
-            _need(
-                b in opened and b not in ended and opened[b] == value["problem_id"],
-                f"BRACKET_ORPHAN: {op} {eid} names no open bracket of its problem ({b})",
-            )
-            ended.add(b)
-            if op == "trial_commit_close":
-                closed[b] = value["commit"]
-            if b == current:
-                current = None
-        elif "bracket" in value:
-            _need(
-                value["bracket"] == current,
-                f"BRACKET_TAG: {eid} is tagged {value['bracket']} outside that bracket's open span",
-            )
-        else:
-            _need(
-                current is None,
-                f"BRACKET_INCONSISTENT: untagged posed event {eid} after open bracket {current} "
-                "with no close or abandon row",
-            )
-    skip = set(opened) - set(closed)
-    return skip, {b: pid for b, pid in opened.items() if b not in ended}, closed
+        scan.step(event)
+    return scan.result()
 
 
 def live_read_ok(value):
