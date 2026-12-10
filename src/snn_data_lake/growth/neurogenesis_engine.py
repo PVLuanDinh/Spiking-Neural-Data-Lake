@@ -547,7 +547,10 @@ class NeurogenesisSelfImprove:
         if getattr(prune, "mode", None) == "control_no_prune" and not isinstance(prune, bool):
             if scoped_refit:
                 raise ValueError("control_no_prune is for UNSCOPED arms; scoped_refit has its own")
-            self._prune_token, self._prune_seal = prune, prune.seal()
+            self._prune_token = prune
+            self._prune_seal = prune.seal(
+                task_scope=task_scope, scoped_refit=scoped_refit, presize=presize, l_max=l_max
+            )
             prune = False
         if not isinstance(prune, bool):
             raise ValueError(f"prune must be a bool, got {prune!r}")
@@ -1066,7 +1069,7 @@ class NeurogenesisSelfImprove:
         # different device from the retained model is safe rather than merely unlikely.
         pin = self.device if self.device == "cpu" else None
         dev = select("neurogenesis_refit", n=int(x_tr.numel()), explicit=pin)
-        # PER-REFIT CANDIDATE SEED (record one-grower-t2t3-admission-1205.md section 10): seeding every
+        # PER-REFIT CANDIDATE SEED (one-grower-t2t3-admission-1205.md section 10, dev seeds): seeding every
         # refit with self.seed replayed one candidate stream, so an adopted row could be drawn and win
         # again (identical units). The seed now advances with the admission's batch id, which the
         # ledger (or the growth blob's next_batch) carries across restarts.

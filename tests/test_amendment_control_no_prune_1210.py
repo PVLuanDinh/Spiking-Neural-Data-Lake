@@ -76,7 +76,7 @@ def test_r_p8c_the_mode_planted_after_construction_is_refused(tmp_path):
     eng = _engine(tmp_path, "plant", prune=False)  # built outside ci1_arms
     eng._prune_mode = "control_no_prune"  # a flag anyone can set
     eng._prune_token = ca.ControlNoPrune("E_REFIT")  # a real token, handed over late: no seal
-    other = _engine(tmp_path, "other", prune=ca.ControlNoPrune("E_REFIT"))
+    other = _engine(tmp_path, "other", task_scope=1, prune=ca.ControlNoPrune("E_REFIT"))
     _feed(eng)
     with pytest.raises(GR.AdmissionRefused, match="adoption before the earn-your-place prune"):
         eng._refit()
@@ -86,6 +86,38 @@ def test_r_p8c_the_mode_planted_after_construction_is_refused(tmp_path):
     with pytest.raises(ValueError, match="UNSCOPED"):
         NeurogenesisSelfImprove(
             task_scope=1, scoped_refit=True, prune=ca.ControlNoPrune("E_REFIT"), device="cpu"
+        )
+
+
+def test_r_p8c_a_look_alike_token_or_another_arms_keys_is_refused(tmp_path):
+    class LookAlike:  # every field the real token has, not the real class
+        mode = "control_no_prune"
+
+        def __bool__(self):
+            return False
+
+        def seal(self, **kw):
+            return "s"
+
+        def issued(self, seal):
+            return True
+
+    eng = _engine(tmp_path, "alike", prune=LookAlike())
+    _feed(eng)
+    with pytest.raises(GR.AdmissionRefused, match="adoption before the earn-your-place prune"):
+        eng._refit()
+    # a REAL token on an engine whose keys are not its arm's frozen keys: refused at construction
+    with pytest.raises(ValueError, match="frozen keys"):  # E_REFIT is scoped by token, unsized
+        NeurogenesisSelfImprove(device="cpu", prune=ca.ControlNoPrune("E_REFIT"))
+    with pytest.raises(ValueError, match="frozen keys"):  # P_NAIVE's sizes on E_REFIT's token
+        NeurogenesisSelfImprove(
+            device="cpu", task_scope=1, presize=4, l_max=4, prune=ca.ControlNoPrune("E_REFIT")
+        )
+    with pytest.raises(ValueError, match="frozen keys"):  # E_DEFAULT carries no scope token
+        NeurogenesisSelfImprove(device="cpu", task_scope=1, prune=ca.ControlNoPrune("E_DEFAULT"))
+    with pytest.raises(ValueError, match="frozen keys"):  # P_DEFAULT's presize must equal l_max
+        NeurogenesisSelfImprove(
+            device="cpu", presize=4, l_max=5, prune=ca.ControlNoPrune("P_DEFAULT")
         )
 
 

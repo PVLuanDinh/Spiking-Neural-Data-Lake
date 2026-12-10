@@ -90,3 +90,23 @@ of the six control arms over two tasks (the second reopening on the first's subs
 amended kwargs, and with the frozen bare kwargs admitted under the pre-compose reading (guard 1
 told to accept the bare engine), and asserts W, b, beta, trajectory and unit ids byte-equal, and 0
 prunes in every task. A dry run on synthetic streams, not the CI0 fixture: no CI0/CI1 datum read.
+
+## Dated corrections (2026-12-10, same day, after the freeze; nothing above is rewritten)
+
+1. NOT A PRE-REGISTRATION. This file amends two registrations and changes no sample size: the sizes
+   stay those of CI0 v3 and CI1 v6. Listed by name in sample_size_gate NOT_PREREGISTRATIONS.
+2. A1's binding, hardened (the "forging needs the private record AND the seal" sentence is
+   withdrawn). Guard 1 accepts only an instance of the real `ci1_arms.ControlNoPrune` class (a
+   look-alike with the same fields is refused), and the token issues a seal only to an engine whose
+   own keys are its arm's frozen keys: the scope token present iff the arm is scoped, presize and
+   l_max present iff the arm sets them, presize == l_max where it sets both. Reds:
+   test_r_p8c_a_look_alike_token_or_another_arms_keys_is_refused. What stays possible: building
+   the real token by hand for a matching engine; the token is a declaration, not a capability.
+3. A4 PRE- vs POST-COMPOSE: MEASURED, NOT EQUAL. A two-task dry run (one control arm, synthetic
+   stream, seed 750_090) at 6380fd807 (pre-compose, bare prune=False) and at this tree (the
+   declared mode) differs for every control arm from task 1 on: E_REFIT/E_DEFAULT 3 units vs 25;
+   P_NAIVE/P_DEFAULT/R same W and b, different beta; J different W. The amendment itself changes
+   no byte (amended vs frozen kwargs on this tree: the per-arm red). The difference comes from the
+   compose of G3 onto main (one-grower T4's Dale-signed readout, the per-refit candidate seed
+   c2418a74, and the rest of that range), not from this amendment. So A4 ("nothing else changes")
+   holds for the amendment and NOT for the compose: returned to A and B before any CI1 run.

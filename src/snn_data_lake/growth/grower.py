@@ -151,10 +151,17 @@ def label_percept(engine, *, n_before, n_after_fit, survivors, inherited):
 def _control_sealed(engine):
     """AMENDMENT-CI0v3-CI1v6-1210 A1: the engine was BUILT with a CI1 control arm's ControlNoPrune
     and holds the seal that token issued to it at construction (R-P8c: a flag set later is refused)."""
+    import sys
+
     token = getattr(engine, "_prune_token", None)
+    arms = sys.modules.get(
+        "snn_data_lake.instruments.ci1_arms"
+    )  # loaded: a real token exists only then
     return (
         token is not None
-        and getattr(token, "mode", None) == "control_no_prune"
+        and arms is not None
+        and type(token)
+        is arms.ControlNoPrune  # the real class, never a look-alike with the same fields
         and not getattr(engine, "_prune", True)
         and not getattr(engine, "_scoped_refit", False)
         and token.issued(getattr(engine, "_prune_seal", None))

@@ -102,10 +102,31 @@ class ControlNoPrune:
     def __repr__(self):
         return f"ControlNoPrune({self.arm!r})"
 
-    def seal(self):
-        """A fresh seal for the engine being built with this token (called by its constructor)."""
+    def seal(self, *, task_scope, scoped_refit, presize, l_max):
+        """A fresh seal for the engine being built with this token (called by its constructor), issued only
+        when the engine's own keys are this arm's frozen keys: the scope token present iff the arm is scoped,
+        presize and l_max present iff the arm sets them, presize == l_max where it sets both. An engine
+        built with another arm's keys (or none of a control's) is refused here, at construction."""
         import secrets
 
+        frz = frozen_kwargs(self.arm, task_scope if task_scope is not None else 1, 4)
+        got = {
+            "task_scope": task_scope is not None,
+            "scoped_refit": bool(scoped_refit),
+            "presize": bool(presize),
+            "l_max": l_max is not None,
+        }
+        want = {
+            "task_scope": "task_scope" in frz,
+            "scoped_refit": bool(frz.get("scoped_refit", False)),
+            "presize": "presize" in frz,
+            "l_max": "l_max" in frz,
+        }
+        if got != want or (want["presize"] and want["l_max"] and presize != l_max):
+            raise ValueError(
+                f"control_no_prune: the engine's keys {got} (presize {presize}, l_max {l_max}) are not "
+                f"arm {self.arm}'s frozen keys {want}"
+            )
         s = secrets.token_hex(16)
         self._issued.add(s)
         return s
