@@ -65,7 +65,8 @@ ONLINE = {
 #: `NeurogenesisSelfImprove._refit` builds each refit's NGSNN with
 #: seed = crc32("ngsnn-refit:{seed}:{batch}") (batch = `_batch_cursor()`, advanced by every
 #: admission) instead of `self.seed`, so refits stop replaying one candidate stream (identical units
-#: at adoption: up to 2 per refit before, 0 after). It is in the ENGINE, so the bare engine moved
+#: at adoption on the DEV seeds 7, 9000-9003: up to 2 per refit before, 0 after; a dev measurement,
+#: no claim, dated 2026-12-10). It is in the ENGINE, so the bare engine moved
 #: too, on every platform; the grower adds nothing (relative red in test_grower).
 #: STREAM/TRAJ/ONLINE above are the T0-era values (re-taken 2026-12-06, see their dated line)
 #: (test_g3_t0_baseline reads them against the committed T0 capture). The byte checks read the

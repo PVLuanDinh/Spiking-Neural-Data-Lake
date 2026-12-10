@@ -300,6 +300,10 @@ NOT_PREREGISTRATIONS: frozenset[str] = frozenset(
         _EV + "WAKE-STORE-ROTATION-READERS-1205.md",
         # "a measured finding plus a proposed fix" (line 3); line 132 quotes "pre-registration wording" of a FAILED CONTROL
         _EV + "topk-tie-order-DESIGN-1206.md",
+        # A+B compose ruling 2026-12-10: the row's DESIGN, not its registration. Its dated correction (line 6) says so
+        # of itself and names g3-unit-source-recut-INTENTS-1207.md as the counted run's pre-registration (seeds chosen,
+        # not derived; the INCONCLUSIVE read stands, labelled not sized)
+        _EV + "g3-unit-source-row-DESIGN-1207.md",
     }
 )
 

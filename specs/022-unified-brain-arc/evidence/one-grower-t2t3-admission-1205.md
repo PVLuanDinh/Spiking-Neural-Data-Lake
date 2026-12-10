@@ -223,6 +223,11 @@ pinned to the operator's machine; they fail in the cloud container even on the u
 
 ## 10. PRE-REGISTERED ROW (written before the change is measured): per-refit candidate seed
 
+**DATED 2026-12-10 (A+B compose ruling at 45a73a1f3): DEV_MEASUREMENT, no claim.** This section measured a
+mechanism on DEV seeds (7, 9000-9003, 600 ticks); it has no sample-size statement and is not a counted row. The
+"Before"/"After" tables and the "Read" line below are dev measurements, not a result; text citing this section says
+"dev seeds". If a claim is ever made from it, a sized row (Sample size (P1)) is owed at that freeze.
+
 - **Defect.** `_refit` builds `NGSNN(seed=self.seed)` at every refit, so every refit replays the same candidate stream
   and a candidate equal to an already-adopted row can win again (identical units: no capacity, counted as admitted).
 - **Change.** The fit's seed becomes `zlib.crc32(f"ngsnn-refit:{seed}:{batch}")`, batch = the admission's batch id
@@ -245,7 +250,7 @@ pinned to the operator's machine; they fail in the cloud container even on the u
   9001: [1253253905, 6, 0.6] / [417022654, 13, 0.6333]; 0; 0.
   9002: [2329612558, 9, 0.7] / [1447872635, 20, 0.75]; 0; 0.
   9003: [2930927942, 12, 0.5167] / [761903924, 20, 0.7167]; 0; 0.
-- **Read.** The prediction held: no identical rows at any adoption on any of the five seeds; every fingerprint moved. Unit counts and accuracy moved both ways (no claim). The batch cursor advances at every admission (zero-birth refits too) and never falls below the ledger's next batch id. Found while testing: a ledger-less engine could reuse a retired unit id (its id high-water mark was never advanced); fixed. T0/T1 and every pinned percept fingerprint must be re-pinned on the operator's machine.
+- **Read (DEV seeds only; dated 2026-12-10: a dev measurement, no claim).** The prediction held: no identical rows at any adoption on any of the five seeds; every fingerprint moved. Unit counts and accuracy moved both ways (no claim). The batch cursor advances at every admission (zero-birth refits too) and never falls below the ledger's next batch id. Found while testing: a ledger-less engine could reuse a retired unit id (its id high-water mark was never advanced); fixed. T0/T1 and every pinned percept fingerprint must be re-pinned on the operator's machine.
 - **Test touched by the seed change:** two GAP4 slot reds (`test_gap4_refit_admission_slot.py`, red 3 and red 8)
   asserted `growth_fingerprint` unchanged across refused refits. The fingerprint covers `acc`, which a refused refit
   legitimately re-measures on a fresh slice; it matched only by coincidence on the old stream. The reds now assert the

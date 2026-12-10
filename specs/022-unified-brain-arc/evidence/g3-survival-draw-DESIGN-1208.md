@@ -249,6 +249,10 @@ endpoint at n = 20 (.98). band_margin stays pre-written so the margin question i
 
 ## 10. Pre-claim simulation result (2026-12-08, after the r3 freeze): the row closes UNSIZED
 
+**DATED 2026-12-10 (A+B compose ruling at 45a73a1f3): UNSIZED_CLOSED.** Not run, no seed claimed, no claim.
+The closed record is this section (power sim `g3-survival-draw-power-sim-1208.py`: "CLOSED UNSIZED at n =
+20" below). Any reopening is a new row with its own Sample size (P1) section.
+
 The owed simulation (`g3-survival-draw-power-sim-1208.py`, seed 1208, 20,000 runs per cell) models one seed pair
 as: a shared learned solve with probability L (the arms see the same teaching stream); C licensed checkpoints; at
 each, k = 4 births, each eligible under the night licence with probability p_e, staged margins uniform on the

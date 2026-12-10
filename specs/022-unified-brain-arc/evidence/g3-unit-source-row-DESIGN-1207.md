@@ -3,6 +3,13 @@
 **Status:** draft r0 for reviewers A and B (via the coordinator). Nothing here is built or run. No seed is
 claimed by this text. Branch `claude/project-thread-9fzoz5`, cut from PR 23 head d61aea55.
 
+**DATED CORRECTION 2026-12-10 (A+B compose ruling at 45a73a1f3).** This file is the row's DESIGN; it registers
+no run of its own. The counted run's pre-registration is `g3-unit-source-recut-INTENTS-1207.md` (r1 plus its
+dated sections; run and read in `unit-source-recut-counted/`). Disclosed: the counted seeds 50190-50197 were
+CHOSEN (a fresh block proposed in the intents' section 6 and confirmed at Q4), not derived from a power
+calculation, and the "6 of 8" bar is "chosen, not derived" (intents Q3). The intents carry no sample-size
+statement, so the counted read stands as INCONCLUSIVE, labelled **not sized**.
+
 **Owner of the source code path:** G3 (growth_loop.py `trace_train` / `GrowthLoop.grown_source`). PR 23's
 thread owns merges into PR 23; this branch only proposes.
 
