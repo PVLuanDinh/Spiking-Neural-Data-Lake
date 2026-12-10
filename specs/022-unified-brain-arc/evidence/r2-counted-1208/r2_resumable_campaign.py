@@ -13,7 +13,8 @@ are the instrument's own os._exit kills).
   PYTHONPATH=src python r2_resumable_campaign.py OUT --read --seeds ... --label L [--base-src B]
   (L names the reading and platform, e.g. 'counted P1, win32'; --read refuses without it)
   PYTHONPATH=src python r2_resumable_campaign.py OUT --campaign --seeds <block+reserves> --label L
-  (A12.5: runs the 8 block seeds, then only the reserves reserves_needed() asks for; reads once)
+  (A12.5: runs the 8 block seeds, then only the reserves reserves_needed() asks for; reads once.
+   A12.7: an "A12.7" block runs one seed at a time and stops at the 8th non-degenerate seed)
 """
 
 import json
@@ -179,8 +180,12 @@ def read(out, seeds, base_src, label):
 def campaign(out, seeds, heads, base_src, label):
     """A12.5: a P2/P3 rerun block runs its BLOCK_SEEDS seeds first; only then, for k =
     reserves_needed(...), the next k reserves in order -- run for every bar, never for one -- and
-    the block is read once. `seeds` is the block plus its reserves; none runs unneeded."""
-    if not rh._reserve_block(rh.check_seeds(seeds), seeds):  # the block in order; the licence
+    the block is read once. `seeds` is the block plus its reserves; none runs unneeded.
+    A12.7: a block registered "A12.7" runs SEQUENTIALLY instead (`sequential`)."""
+    part = rh.check_seeds(seeds)  # the licence
+    if part == "P3" and rh._p3_semantics(seeds) == "A12.7":
+        return sequential(out, seeds, heads, base_src, label)
+    if not rh._reserve_block(part, seeds):  # the block in order
         raise SystemExit("--campaign reads a P2 or P3 rerun block with its reserves, in order")
     run_seeds = list(seeds[: rh.BLOCK_SEEDS])
     run_jobs(out, run_seeds, heads, base_src)
@@ -190,6 +195,23 @@ def campaign(out, seeds, heads, base_src, label):
             break
         run_seeds = list(seeds[: len(run_seeds) + k])
         run_jobs(out, run_seeds, heads, base_src, resume_check=False)
+    read(out, run_seeds, base_src, label)
+
+
+def sequential(out, seeds, heads, base_src, label):
+    """A12.7: one seed at a time, in block order, checking `a127_sequence` after each; it stops at
+    the A127_VALID-th non-degenerate seed (or the cap) and reads once. A seed after the stop never
+    runs: the verdict lists it UNSPENT. `seeds` is the whole registered block, in order."""
+    block = list(rh._block_entry("P3", seeds)[1]["seeds"])
+    if list(seeds) != block:
+        raise SystemExit(f"--campaign runs an A12.7 block whole and in order: {block}")
+    run_seeds = []
+    while True:
+        seq = rh.a127_sequence(per_seed_of(out, run_seeds, base_src), block, run_seeds)
+        if seq["next"] is None:
+            break
+        run_seeds.append(seq["next"])
+        run_jobs(out, run_seeds, heads, base_src, resume_check=len(run_seeds) == 1)
     read(out, run_seeds, base_src, label)
 
 

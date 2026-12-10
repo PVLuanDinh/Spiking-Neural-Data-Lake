@@ -87,14 +87,15 @@ DEV_SEEDS = tuple(range(15000, 15008))
 #: A12.5 (2026-12-09): P2 and P3 are RERUN on fresh blocks -- 8 seeds then 2 reserves, in order. The
 #: old P2/P3 blocks (15030-47, 15050-67) were read on 2026-12-07 and are in SPENT_SEEDS.
 #: 2026-12-10 (A12.6 freeze confirmed by A and B at 0ae657f0e): both rerun blocks were read once on
-#: 2026-12-09 (P2 PASS, P3 UNREAD) and are SPENT; P3 runs the fresh A12.6 block 15120-15129. P2 has
+#: 2026-12-09 (P2 PASS, P3 UNREAD) and are SPENT; the A12.6 block 15120-15129 was read once on
+#: 2026-12-10 (UNREAD) and is SPENT too; P3 runs the A12.7 block (A127_BLOCK). P2 has
 #: no executable fresh seeds: its entry stays the spent rerun block, refused by the spent check.
 PART_SEEDS = {
     "P1": tuple(
         range(15010, 15018)
     ),  # its reserve 15020-27 is the counted block, spent (SPENT_SEEDS)
     "P2": tuple(range(15100, 15110)),
-    "P3": tuple(range(15120, 15130)),
+    "P3": tuple(range(15120, 15130)),  # A12.6, spent 2026-12-10; replaced below by A127_BLOCK
 }
 #: every seed already read once on the R2 confirmatory/reserve side: never run again (A12.5)
 SPENT_SEEDS = (
@@ -104,6 +105,9 @@ SPENT_SEEDS = (
     + tuple(range(15050, 15058))
     + tuple(range(15060, 15068))
     + tuple(range(15100, 15120))  # the A12.5 rerun blocks, read once on 2026-12-09
+    # the A12.6 block, read once on 2026-12-10 (UNREAD); 15128-15129 never ran but are seeds of a
+    # spent block, so they are spent by rule (A12.5)
+    + tuple(range(15120, 15130))
 )
 #: the registry of blocks (A12.5, binding review): each entry carries its verdict SEMANTICS, and `verdict`
 #: decides which rule a block is read under from its entry, never from seed arithmetic. "recorded" is
@@ -112,7 +116,10 @@ SPENT_SEEDS = (
 #: tag or an unknown one, FAILS CLOSED (`_block_entry`). A block added after A12.5 is tagged "A12.5".
 #: "A12.6" (2026-12-09) is the A12.5 reserve rule with the K1g_PERM positive control in place of K1g_POS
 #: (P3 only): a fresh P3 block is registered with one line, `"semantics": "A12.6"`.
-SEMANTICS = ("recorded", "A12.5", "A12.6")
+#: "A12.7" (2026-12-10) reads K1g_PERM too, on a sequential block (A127_BLOCK below), P3 only.
+SEMANTICS = ("recorded", "A12.5", "A12.6", "A12.7")
+#: the semantics whose P3 positive control is K1g_PERM
+PERM_SEMANTICS = ("A12.6", "A12.7")
 BLOCKS = {
     "dev": {"15000-15007": {"seeds": DEV_SEEDS, "reserves": (), "semantics": "recorded"}},
     "P1": {
@@ -157,8 +164,8 @@ BLOCKS = {
             "semantics": "A12.5",
         },
         "15120-15129": {
-            "seeds": PART_SEEDS["P3"][:8],
-            "reserves": PART_SEEDS["P3"][8:],
+            "seeds": tuple(range(15120, 15128)),
+            "reserves": (15128, 15129),
             "semantics": "A12.6",
         },
     },
@@ -169,8 +176,28 @@ BLOCKS = {
 READABLE_SEEDS = {
     "P1": PART_SEEDS["P1"] + tuple(range(15020, 15028)),
     "P2": tuple(range(15030, 15048)) + PART_SEEDS["P2"],
-    "P3": tuple(range(15050, 15068)) + tuple(range(15110, 15120)) + PART_SEEDS["P3"],
+    "P3": tuple(range(15050, 15068)) + tuple(range(15110, 15130)),
 }
+#: A12.7 (2026-12-10, joint A+B): the SEQUENTIAL P3 block. Up to A127_CAP seeds run in seed order and
+#: the block stops at its A127_VALID-th non-degenerate seed; R2-c7 is read on exactly those
+#: (`a127_sequence`, `verdict`); the first NO_HEADROOM seed stops it UNREAD. Registered by the ONE line
+#: below (A and B froze the text, the range was claimed 2026-12-10); `()` would register nothing.
+A127_CAP, A127_VALID = 20, 8
+A127_BLOCK = tuple(range(15130, 15150))  # claimed 2026-12-10 after the A and B freeze
+if A127_BLOCK:  # the block executes and reads (the spent A12.6 block is in SPENT_SEEDS)
+    BLOCKS["P3"][f"{A127_BLOCK[0]}-{A127_BLOCK[-1]}"] = {
+        "seeds": A127_BLOCK,
+        "reserves": (),
+        "semantics": "A12.7",
+    }
+    PART_SEEDS["P3"] = A127_BLOCK
+    READABLE_SEEDS["P3"] += A127_BLOCK
+#: A12.7: the running degeneracy count over ALL real-tier P3 states read so far, (degenerate, states),
+#: before the A12.7 block (5 of 26, as A and B state it; A12.6's block P3-A126 contributed 3 of 8)
+P3_REAL_TIER_DEGENERATE = (5, 26)
+#: A12.7: the A12.6 block's valid seeds (5 of 5 fired; 15120, 15124, 15127 were degenerate), report-only
+#: beside the A12.7 block, never read into it
+A126_REPORT_ONLY = (15121, 15122, 15123, 15125, 15126)
 #: a P2/P3 block carries BLOCK_SEEDS seeds plus MAX_RESERVES reserves, run in order (A12.5)
 BLOCK_SEEDS, MAX_RESERVES = 8, 2
 #: the verdict lines each part's own verdict joins (2.3 Disposition: R2-c6 is P2's own; A3 runs
@@ -1601,6 +1628,8 @@ K1G_PERM_ONE_CLASS = "K1G_PERM_ONE_CLASS"
 K1G_PERM_NO_HEADROOM = "K1G_PERM_NO_HEADROOM"
 #: A12.6 addendum (2026-12-10, joint A+B): a named data reason, not a third strengthening
 K1G_PERM_HOLDOUT_DEGENERATE = "K1G_PERM_HOLDOUT_DEGENERATE"
+#: A12.7: the degenerate reasons, both read from class counts before any draw; NO_HEADROOM is not one
+A127_DEGENERATE = (K1G_PERM_ONE_CLASS, K1G_PERM_HOLDOUT_DEGENERATE)
 
 
 def _holdout_degenerate(y):
@@ -1660,7 +1689,7 @@ def _k1g_perm(neuro, seed):
     refit has everything to earn). Reads no outcome of any refit. INVALID, by name and with `_buf_y`
     untouched, in this order: the whole buffer holds one class (every permutation is the identity);
     the buffer is otherwise holdout-degenerate (`_holdout_degenerate`: zero draws, no refit); or 64
-    draws found no headroom (so NO_HEADROOM is only ever read on a non-degenerate buffer). Returns the record: draws, the prior's held-out score after the permutation, `invalid`."""
+    draws found no headroom (so NO_HEADROOM is only ever read on a non-degenerate buffer). Returns the record: draws, the prior's held-out score after the permutation, `invalid`, and (A12.7) `log`, each draw's prior score."""
     import zlib
 
     y = list(neuro._buf_y)
@@ -1672,13 +1701,16 @@ def _k1g_perm(neuro, seed):
         rec["invalid"] = K1G_PERM_HOLDOUT_DEGENERATE
         return rec
     rng = random.Random(zlib.crc32(f"{seed}|K1g_PERM".encode()))
+    rec["log"] = []  # A12.7: each draw's prior score; None where the draw never reached scoring
     for draw in range(1, K1G_PERM_DRAWS + 1):
         perm = list(y)
         rng.shuffle(perm)
         rec["draws"] = draw
         if perm == y or _refit_slice(neuro, perm) is None:
+            rec["log"].append(None)
             continue
         score = _prior_heldout_score(neuro, perm)
+        rec["log"].append(score)
         if score is None or score < 1.0:
             neuro._buf_y = perm
             rec["prior_score"], rec["perm"] = score, perm
@@ -2746,7 +2778,7 @@ def c7_seed(arms, semantics="recorded"):
     differs. Its own incomplete list: a P1/P2 arm never makes a P3 seed INVALID (2.3, A6).
     `semantics` "A12.6": the positive control is K1g_PERM (`_k1g_perm`), INVALID by its own three named
     reasons and never by the twin's saturation, which is reported only."""
-    a126 = semantics == "A12.6"
+    a126 = semantics in PERM_SEMANTICS
     roles = P3_ROLES_A126 if a126 else P3_ROLES
     get, twin = arms.get, arms.get("twin_K1g")
     incomplete = [r for r, _ in roles if not r.startswith("pre_") and not _complete(get(r))]
@@ -2857,7 +2889,8 @@ def c7_seed(arms, semantics="recorded"):
                 "positive_control_role": pos_role,
                 "saturated": saturated,  # report-only
                 "perm": {
-                    k: (perm or {}).get(k) for k in ("draws", "prior_score", "invalid", "classes")
+                    k: (perm or {}).get(k)
+                    for k in ("draws", "prior_score", "invalid", "classes", "log")
                 }
                 if isinstance(perm, dict)
                 else None,
@@ -3121,8 +3154,10 @@ def _block_entry(part, seeds):
             f"not read: block {part} {label} has semantics {entry.get('semantics')!r}, not one of "
             f"{SEMANTICS}: an unmarked block fails closed"
         )
-    if entry["semantics"] == "A12.6" and part != "P3":
-        raise ValueError(f"not read: semantics 'A12.6' is P3's (K1g_PERM), not part {part!r}'s")
+    if entry["semantics"] in PERM_SEMANTICS and part != "P3":
+        raise ValueError(
+            f"not read: semantics {entry['semantics']!r} is P3's (K1g_PERM), not part {part!r}'s"
+        )
     return label, entry
 
 
@@ -3181,7 +3216,7 @@ def _one_control(per_seed, seeds, part):
     it is K1g_POS's); a mismatch raises ValueError naming the seeds and the control."""
     if part not in ("dev", "P3"):
         return
-    want = "K1g_PERM" if _block_entry(part, seeds)[1]["semantics"] == "A12.6" else "K1g_POS"
+    want = "K1g_PERM" if _block_entry(part, seeds)[1]["semantics"] in PERM_SEMANTICS else "K1g_POS"
     got = {s: (per_seed[s].get("c7") or {}).get("positive_control_role", "K1g_POS") for s in seeds}
     wrong = {s: r for s, r in got.items() if r != want}
     if wrong:
@@ -3214,6 +3249,105 @@ def reserves_needed(per_seed, seeds):
     return deficit if len(seeds) - BLOCK_SEEDS + deficit <= MAX_RESERVES else MAX_RESERVES + 1
 
 
+# distinct-from: sleep_plasticity_ab.py -- its run_ladder stops at the first qualifying W of an
+#   AT-NONE ladder; this stops a seed block on a class-count fact. paired_contrast.py -- a paired t.
+def _a127_degenerate(c7):
+    """A12.7: the seed's buffer is degenerate (ONE_CLASS or HOLDOUT_DEGENERATE, A12.6), a fact of its
+    class counts that `_k1g_perm` names before any draw. The stopping rule's only input."""
+    return c7.get("positive_control_invalid") in A127_DEGENERATE
+
+
+def _a127_check(seed, c7):
+    """A12.7's guard on the stopping rule: a seed counts as degenerate exactly when its K1g_PERM record
+    names a class-count reason with ZERO draws, so the stop can never be decided by a control outcome
+    (a draw, a refit, a fire). Raises ValueError naming the seed."""
+    perm = c7.get("perm") or {}
+    by_counts = perm.get("invalid") in A127_DEGENERATE and perm.get("draws") == 0
+    if _a127_degenerate(c7) != by_counts:
+        raise ValueError(
+            f"not read: seed {seed}: A12.7 stops on class counts only, but its degeneracy "
+            f"({_a127_degenerate(c7)}) disagrees with its K1g_PERM record {perm}"
+        )
+
+
+def a127_sequence(per_seed, block, run):
+    """A12.7: the sequential stop over `run` (the block's seeds run so far, in block order). Returns
+    `read` (the non-degenerate seeds, at most A127_VALID), `degenerate`, `state` ("running": run
+    `next` and check again; "stopped": the A127_VALID-th non-degenerate seed is `stop_seed`;
+    "stopped_no_headroom": the first NO_HEADROOM seed is `stop_seed` and the block reads UNREAD, c7
+    back to both reviewers (B's frozen wording); "cap": the block ran out first), and `unspent` (the
+    seeds never run once the block ended: they return to the pool). A seed run past either stop, or
+    out of order, raises ValueError."""
+    run, block = list(run), list(block)
+    if run != block[: len(run)]:
+        raise ValueError(f"not read: an A12.7 block runs in seed order {block}, got {run}")
+    read, degenerate, no_headroom = [], [], None
+    for i, s in enumerate(run):
+        if len(read) == A127_VALID or no_headroom is not None:
+            raise ValueError(
+                f"not read: seeds {run[i:]} ran past the A12.7 stop at {run[i - 1]}: "
+                "a seed after the stop never runs"
+            )
+        c7 = per_seed[s].get("c7") or {}
+        _a127_check(s, c7)
+        (degenerate if _a127_degenerate(c7) else read).append(s)
+        if c7.get("positive_control_invalid") == K1G_PERM_NO_HEADROOM:
+            no_headroom = s
+    stopped = len(read) == A127_VALID or no_headroom is not None
+    done = stopped or len(run) == len(block)
+    state = "running"
+    if no_headroom is not None:
+        state = "stopped_no_headroom"
+    elif stopped:
+        state = "stopped"
+    elif done:
+        state = "cap"
+    return {
+        "run": run,
+        "read": read,
+        "degenerate": degenerate,
+        "state": state,
+        "stop_seed": run[-1] if stopped else None,
+        "next": None if done else block[len(run)],
+        "unspent": block[len(run) :] if done else [],
+    }
+
+
+def _a127_read(per_seed, seeds, part):
+    """The sequence of an A12.7 block (None for every other block); a block that has not stopped yet
+    is never read."""
+    if part != "P3" or _p3_semantics(seeds) != "A12.7":
+        return None
+    seq = a127_sequence(per_seed, _block_entry(part, seeds)[1]["seeds"], seeds)
+    if seq["state"] == "running":
+        raise ValueError(
+            f"not read: the A12.7 block has not stopped ({len(seq['read'])} of {A127_VALID} "
+            f"non-degenerate seeds): run {seq['next']} next"
+        )
+    return seq
+
+
+def _a127_report(seq, per_seed):
+    """A12.7's report-only lines: the degeneracy rate of this block and the running rate over every
+    real-tier P3 state (P3_REAL_TIER_DEGENERATE before this block), the UNSPENT seeds, and the A12.6
+    block's valid seeds that stand beside it unread. A NO_HEADROOM stop also names the seed with its
+    draw count and per-draw prior scores, from its K1g_PERM record (A's addition)."""
+    k, n = len(seq["degenerate"]), len(seq["run"])
+    k0, n0 = P3_REAL_TIER_DEGENERATE
+    nh = None
+    if seq["state"] == "stopped_no_headroom":
+        perm = (per_seed[seq["stop_seed"]].get("c7") or {}).get("perm") or {}
+        nh = {"seed": seq["stop_seed"], "draws": perm.get("draws"), "prior_scores": perm.get("log")}
+    return {
+        **seq,
+        "no_headroom": nh,
+        "cap": A127_CAP,
+        "degeneracy_block": f"{k} of {n}",
+        "degeneracy_running": f"{k0 + k} of {n0 + n}",
+        "report_only_a126": list(A126_REPORT_ONLY),
+    }
+
+
 def verdict(per_seed, seeds):
     """2.3 + 2.11 D4 + #2797 over the seeds: c1 on EVERY valid seed, c2 load-bearing (an I_K2 that
     equals its twin makes that seed INVALID; R2-c3 still counts it and reads NOT MET), R2-c3 = EVERY red fires on EVERY counted
@@ -3234,9 +3368,17 @@ def verdict(per_seed, seeds):
     if len(tiers) > 1:  # C4: seeds on unequal perception tiers are never read together
         raise ValueError(f"not read: seeds ran on unequal perception tiers/asset shas {tiers}")
     c7_of = lambda s: per_seed[s].get("c7") or {}  # noqa: E731
-    reserve = _reserve_block(part, seeds)
-    _one_control(per_seed, seeds, part)
-    need = reserves_needed(per_seed, seeds) if reserve else 0
+    seq = _a127_read(per_seed, seeds, part)  # None unless an A12.7 block
+    if seq is not None:  # A12.7: read exactly the non-degenerate seeds up to the stop, no reserve
+        _one_control(per_seed, seq["run"], part)
+        seeds, reserve = seq["read"], True
+        inc, _, nh, _ = _preconditions(per_seed, seeds, part, True)
+        enough = seq["state"] == "stopped" and len(seeds) - len(inc) - len(nh) >= A127_VALID
+        need = 0 if enough else MAX_RESERVES + 1  # a NO_HEADROOM stop or the cap: UNREAD
+    else:
+        reserve = _reserve_block(part, seeds)
+        _one_control(per_seed, seeds, part)
+        need = reserves_needed(per_seed, seeds) if reserve else 0
     if 0 < need <= MAX_RESERVES:  # A12.5: a partial block is never read
         raise ValueError(
             f"not read: needs reserve: {need} more of {list(_block_entry(part, seeds)[1]['reserves'][len(seeds) - BLOCK_SEEDS :])[:need]} "
@@ -3337,6 +3479,7 @@ def verdict(per_seed, seeds):
         "verdict": "UNREAD" if no_reading else "PASS" if ok else ("NOT MET" if invalid else "RED"),
         "unread": no_reading,
         **_precondition_report(part, seeds, per_seed, no_move),
+        **({"sequential": _a127_report(seq, per_seed)} if seq is not None else {}),
         "codex14": codex14_status(),
         "perception": json.loads(tiers.pop()) if tiers else None,
         "scope": "same-code restarts at K0-K4 and the staged bout; the interaction learner and the "
@@ -3404,7 +3547,7 @@ def run_seed(seed, out_dir, head="r2", src=None, roles=None, semantics=None):
     # the R2 arms, the dev block both
     table = BASE_ROLES
     if head == "r2":
-        a126 = (semantics or _p3_semantics([seed])) == "A12.6"
+        a126 = (semantics or _p3_semantics([seed])) in PERM_SEMANTICS
         p3_table = P3_ROLES_A126 if a126 else P3_ROLES
         table = {"P3": p3_table, "P1": R2_ROLES, "P2": R2_ROLES}.get(part, R2_ROLES + P3_ROLES)
     if roles is not None:

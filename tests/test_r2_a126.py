@@ -528,7 +528,7 @@ def test_a_recorded_block_reports_no_degenerate_share(monkeypatch):
     assert "degenerate_share" not in pre, "a recorded or A12.5 reading is unchanged"
 
 
-# ---- 2026-12-10: the fresh P3 block 15120-15129 (A12.6 freeze confirmed by A and B) ------------
+# ---- 2026-12-10: the A12.6 block 15120-15129, read once (UNREAD), SPENT at the A12.7 claim -----
 
 
 @pytest.mark.parametrize("go", ["P2", "P3"])
@@ -543,25 +543,22 @@ def test_the_rerun_blocks_15100_15119_are_refused_to_execute_and_still_readable(
     assert rh._block_entry(go, block[:8])[1]["semantics"] == "A12.5"
 
 
-def test_the_fresh_p3_block_resolves_to_a126_with_the_k1g_perm_role(monkeypatch, tmp_path):
+def test_the_spent_a126_block_reads_a126_with_the_k1g_perm_control_and_never_executes(monkeypatch):
+    """The A12.6 block 15120-15129 was read once on 2026-12-10 (UNREAD) and is SPENT since the A12.7
+    claim, its never-run reserves 15128-15129 included (block seeds are spent by rule); its recorded
+    data stays readable under its own tag."""
     monkeypatch.setenv("R2_CONFIRMATORY_GO", "P3")
     seeds = tuple(range(15120, 15130))
-    assert rh.PART_SEEDS["P3"] == seeds and not set(seeds) & set(rh.SPENT_SEEDS)
-    assert rh.check_seeds(seeds) == "P3", "the fresh block executes"
+    assert rh.PART_SEEDS["P3"] == rh.A127_BLOCK and set(seeds) <= set(rh.SPENT_SEEDS)
+    for seed in (15120, 15128):
+        with pytest.raises(ValueError, match=rf"\[{seed}\] are SPENT"):
+            rh.check_seeds([seed])
+    assert rh.check_seeds(seeds, reading=True) == "P3", "the recorded A12.6 data stays readable"
     label, entry = rh._block_entry("P3", seeds[:8])
     assert label == "15120-15129" and entry["semantics"] == "A12.6"
     assert entry["seeds"] == seeds[:8] and entry["reserves"] == (15128, 15129)
     assert rh._reserve_block("P3", list(seeds))
     assert rh._p3_semantics([15120]) == "A12.6"
-    launched = []
-
-    def child(args, **kwargs):
-        launched.append(args[3])
-        return rh.subprocess.CompletedProcess(args, 0, stdout="", stderr="")
-
-    monkeypatch.setattr(rh.subprocess, "run", child)
-    rh.run_seed(15120, tmp_path)
-    assert launched == [r for r, _ in rh.P3_ROLES_A126] and "K1g_PERM" in launched
     per = {s: _per_seed(c7=rh.c7_seed(_a126_arms(), "A12.6")) for s in seeds[:8]}
     assert rh.verdict(per, list(seeds[:8]))["verdict"] == "PASS"
     pos = {s: _per_seed(c7=rh.c7_seed(_k1g_arms())) for s in seeds[:8]}
@@ -569,37 +566,13 @@ def test_the_fresh_p3_block_resolves_to_a126_with_the_k1g_perm_role(monkeypatch,
         rh.verdict(pos, list(seeds[:8]))
 
 
-def test_the_campaign_driver_runs_the_fresh_block_unchanged(monkeypatch, tmp_path):
-    """The driver needs no change for A12.6: it runs the 8 block seeds, then the reserve a
-    HOLDOUT_DEGENERATE seed pulls, and reads once (run_seed and verdict take the registry's tag)."""
+def test_the_campaign_driver_refuses_to_rerun_the_spent_a126_block(monkeypatch, tmp_path):
     from test_r2_a12 import _load
 
     driver = _load("r2_resumable_campaign")
     monkeypatch.setenv("R2_CONFIRMATORY_GO", "P3")
-    seeds = list(range(15120, 15130))
-    ran, read = [], []
-
-    def fake_per(out, run, base_src):
-        out = {}
-        for s in run:
-            arms = _a126_arms()
-            if s == 15122:
-                arms["K1g_PERM"] = {
-                    "role": "K1g_PERM",
-                    "before": _k1g_rec("K1g_PERM")["before"],
-                    "perm": rh._k1g_perm(_no_prior(_counts(34, 1)), s),
-                }
-            out[s] = _per_seed(c7=rh.c7_seed(arms, "A12.6"))
-        return out
-
+    ran = []
     monkeypatch.setattr(driver, "run_jobs", lambda o, s, h, b, resume_check=True: ran.append(s))
-    monkeypatch.setattr(driver, "per_seed_of", fake_per)
-    monkeypatch.setattr(driver, "read", lambda o, s, b, label: read.append((list(s), label)))
-    driver.campaign(tmp_path, seeds, ["r2"], None, "counted P3 A12.6, win32")
-    assert ran == [seeds[:8], seeds[:9]]
-    assert read == [(seeds[:9], "counted P3 A12.6, win32")]
-    v = rh.verdict(fake_per(None, seeds[:9], None), seeds[:9])
-    assert (
-        v["verdict"] == "PASS"
-        and v["positive_control_precondition"]["degenerate_share"] == "1 of 9"
-    )
+    with pytest.raises(ValueError, match="are SPENT"):
+        driver.campaign(tmp_path, list(range(15120, 15130)), ["r2"], None, "counted P3 A12.6")
+    assert ran == []

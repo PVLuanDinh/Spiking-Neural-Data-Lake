@@ -888,8 +888,8 @@ def test_minor3_a_p1_or_p2_read_runs_no_k1g_arm(tmp_path, monkeypatch, seed, go)
 
 
 def test_minor3_a_p3_read_runs_only_the_k1g_arms(tmp_path, monkeypatch):
-    launched = _launched_roles(tmp_path, monkeypatch, 15120, "P3")
-    assert launched == [r for r, _ in rh.P3_ROLES_A126]  # the fresh block is A12.6 (K1g_PERM)
+    launched = _launched_roles(tmp_path, monkeypatch, 15130, "P3")
+    assert launched == [r for r, _ in rh.P3_ROLES_A126]  # the A12.7 block reads K1g_PERM too
 
 
 def test_minor3_the_dev_block_still_runs_both_tables(tmp_path, monkeypatch):
@@ -1261,7 +1261,7 @@ def _campaign_calls(tmp_path, monkeypatch, seeds, go):
 
 
 def test_round4_a_p3_campaign_launches_no_base_role(tmp_path, monkeypatch):
-    heads, v = _campaign_calls(tmp_path, monkeypatch, (15120, 15121), "P3")
+    heads, v = _campaign_calls(tmp_path, monkeypatch, (15130, 15131), "P3")
     assert heads == ["r2", "r2"]
     assert v["provenance"]["base_src"] is None, "no base head ran, and the provenance says so"
 
