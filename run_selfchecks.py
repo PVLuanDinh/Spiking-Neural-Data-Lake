@@ -227,6 +227,7 @@ CORE = [
     "engine.live_brain",
     "readout.inseparable_problem",  # GAP7 c5: the problem vocabulary + encoder moved out of instruments.inseparable_mapping; NO __main__ -- import smoke only; instruments.inseparable_mapping's self-check and tests/test_inseparable_mapping.py pin it
     "readout.interaction_learning",
+    "readout.block_rank",  # readout widening R2.1 BlockRankLearner (opt-in subclass; dated dormancy EXEMPT row); NO __main__ -- import smoke only; tests/test_block_rank_widening.py pins k=0 identity and the widen neutrality red
     "readout.posed_problem",
     "sensorimotor.recognizer_bank",
     "growth.neuron_zoo",
