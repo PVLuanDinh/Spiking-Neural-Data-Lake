@@ -569,7 +569,7 @@ def test_the_spent_a126_block_reads_a126_with_the_k1g_perm_control_and_never_exe
 def test_the_campaign_driver_refuses_to_rerun_the_spent_a126_block(monkeypatch, tmp_path):
     from test_r2_a12 import _load
 
-    driver = _load("r2_resumable_campaign")
+    driver = _load("r2_campaign")
     monkeypatch.setenv("R2_CONFIRMATORY_GO", "P3")
     ran = []
     monkeypatch.setattr(driver, "run_jobs", lambda o, s, h, b, resume_check=True: ran.append(s))

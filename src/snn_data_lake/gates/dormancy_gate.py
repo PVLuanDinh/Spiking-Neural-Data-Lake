@@ -1081,6 +1081,24 @@ EXEMPT = {
         "refused unless R2_CONFIRMATORY_GO names ONE part, P1, P2 or P3, and every seed is in that part's "
         "block or reserve); it measures the brain's R2 mechanism and is never on the live tick by design",
     ),
+    "r2_campaign": (
+        "permanent",
+        "specs/022 R2 (T103): the crash-safe campaign DRIVER over replay_hydration (one fsynced row per "
+        "(seed, head) job, the resume byte check, the platform stamp, the A12.5 reserve campaign and "
+        "the A12.7 sequential block). PROMOTED 2026-12-10 from specs/022 evidence r2-counted-1208 under "
+        "P4c. Run by hand as an entrypoint (python -m snn_data_lake.instruments.r2_campaign OUT ...), "
+        "licensed by replay_hydration.check_seeds; it measures the brain's R2 mechanism and is never "
+        "on the live tick by design -- the replay_hydration disposition",
+    ),
+    "t103_aggregate": (
+        "permanent",
+        "specs/022 R2 (T103): the aggregate reading over the counted P1-P3 blocks' verdict.json files "
+        "(each criterion read only from the part that owns it, platform and perception must agree). "
+        "PROMOTED 2026-12-10 from specs/022 evidence r2-counted-1208 under P4c. Run by hand once the "
+        "three blocks are read (python -m snn_data_lake.instruments.t103_aggregate --platform P DIRS); "
+        "it reads recorded verdicts, constructs no brain and is never on the live tick by design -- "
+        "the replay_hydration disposition",
+    ),
     "sleep_pressure": (
         "wire",
         "specs/022 G6 (T114) part (c), evidence g6-sleep-durable-memory.md 2.5/2.16 A6/A7: the "

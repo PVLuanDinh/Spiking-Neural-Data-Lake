@@ -95,7 +95,7 @@ def test_no_seed_past_the_stop_is_ever_run_or_read(a127_block, monkeypatch, tmp_
         rh.a127_sequence(per, a127_block, a127_block[:9])
     with pytest.raises(ValueError, match="ran past the A12.7 stop"):
         rh.verdict(per, a127_block[:9])
-    driver = _load("r2_resumable_campaign")
+    driver = _load("r2_campaign")
     kinds = ["ok", "deg"] + ["ok"] * 18
     ran, read = [], []
 
@@ -155,7 +155,7 @@ def test_no_seed_after_a_no_headroom_stop_is_ever_run_or_read(a127_block, monkey
         rh.a127_sequence(per, a127_block, a127_block[:3])
     with pytest.raises(ValueError, match="ran past the A12.7 stop"):
         rh.verdict(per, a127_block[:3])
-    driver = _load("r2_resumable_campaign")
+    driver = _load("r2_campaign")
     kinds = ["ok", "deg", "nh"] + ["ok"] * 17
     ran, read = [], []
     monkeypatch.setattr(

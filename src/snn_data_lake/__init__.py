@@ -376,6 +376,10 @@ REGIONS = {
         "taught_campaign",
         # specs/022 R2 (T103): the typed-replay-hydration campaign instrument -- K0-K4 twins, base-head I_K1/I_K2, the 2.4 reds, FAILWRITE (evidence r2-typed-replay-hydration.md 2.2 + the 2026-10-15 amendment)
         "replay_hydration",
+        # specs/022 R2 (T103): the crash-safe campaign driver over replay_hydration (rows, resume check, platform stamp, A12.5 reserves, A12.7 sequential block); PROMOTED 2026-12-10 from specs/022 evidence under P4c; bare == brain-free self-check
+        "r2_campaign",
+        # specs/022 R2 (T103): the aggregate reading over the counted P1-P3 verdicts; PROMOTED 2026-12-10 from specs/022 evidence under P4c; bare == brain-free self-check
+        "t103_aggregate",
         # specs/022 W3: the world-red instrument -- two-chain liveness at 4dp, category entropy, the derived refit gap (P8 #9)
         "world_red_probe",
     ],

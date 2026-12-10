@@ -1,4 +1,5 @@
-"""Crash-safe driver for the R2 dev campaign (A+B conditions, 2026-12-07; platform stamp per A12.3).
+"""Crash-safe driver for the R2 campaigns (A+B conditions, 2026-12-07; platform stamp per A12.3).
+Promoted 2026-12-10 under P4c from specs/022 evidence r2-counted-1208/r2_resumable_campaign.py.
 
 Orchestration only: each job is the instrument's own run_seed (all of one seed's processes for one
 head, its exact arguments, environment and timeout), and the scoring is the instrument's
@@ -9,12 +10,13 @@ job, ONE completed job is re-run and its row (minus the run stamp) must be byte-
 the campaign stops. A container kill is a driver restart, never an R2 restart event (R2's restarts
 are the instrument's own os._exit kills).
 
-  PYTHONPATH=src python r2_resumable_campaign.py OUT --seeds S,... [--base-src B] [--job r2|base]
-  PYTHONPATH=src python r2_resumable_campaign.py OUT --read --seeds ... --label L [--base-src B]
+  python -m snn_data_lake.instruments.r2_campaign OUT --seeds S,... [--base-src B] [--job r2|base]
+  python -m snn_data_lake.instruments.r2_campaign OUT --read --seeds ... --label L [--base-src B]
   (L names the reading and platform, e.g. 'counted P1, win32'; --read refuses without it)
-  PYTHONPATH=src python r2_resumable_campaign.py OUT --campaign --seeds <block+reserves> --label L
+  python -m snn_data_lake.instruments.r2_campaign OUT --campaign --seeds <block+reserves> --label L
   (A12.5: runs the 8 block seeds, then only the reserves reserves_needed() asks for; reads once.
    A12.7: an "A12.7" block runs one seed at a time and stops at the 8th non-degenerate seed)
+  python -m snn_data_lake.instruments.r2_campaign   (bare: the brain-free self-check)
 """
 
 import json
@@ -238,5 +240,40 @@ def main(argv):
     run_jobs(out, seeds, heads, base_src)
 
 
+def _selfcheck():
+    """Brain-free, no process runs: a row's identity bytes drop its run stamp (the resume check
+    compares seed, head and arms only); rows round-trip through append/load keyed (seed, head); a
+    read with a missing job row refuses, naming it; the execution licence refuses a spent seed
+    before any job runs; the stamped platform is one the pin rule names."""
+    assert platform_name() in PLATFORMS
+    row = {"seed": 1, "head": "r2", "arms": {"a": [1]}}
+    assert row_bytes(row) == row_bytes(dict(row, seconds=9.5, tree="x"))
+    assert row_bytes(row) != row_bytes(dict(row, arms={"a": [2]}))
+    with tempfile.TemporaryDirectory() as tmp:
+        out = Path(tmp)
+        append(out / "rows.jsonl", dict(row, seconds=1.0))
+        append(out / "rows.jsonl", dict(row, head="base"))
+        assert set(load(out / "rows.jsonl")) == {(1, "r2"), (1, "base")}
+        try:
+            per_seed_of(out, [1, 2], None)
+        except SystemExit as exc:
+            assert "(2, 'r2')" in str(exc), exc
+        else:
+            raise AssertionError("a read with a missing job row must refuse")
+        try:
+            campaign(out, [rh.SPENT_SEEDS[0]], ["r2"], None, "self-check")
+        except ValueError as exc:
+            assert "SPENT" in str(exc), exc
+        else:
+            raise AssertionError("a spent seed must never run")
+        assert not (out / "scratch").exists(), "the refusal comes before any job"
+    print(
+        "r2_campaign self-check OK: row identity, append/load, missing-row and spent-seed refusals"
+    )
+
+
 if __name__ == "__main__":
-    main(sys.argv[1:])
+    if sys.argv[1:]:
+        main(sys.argv[1:])
+    else:
+        _selfcheck()

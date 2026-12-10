@@ -4,7 +4,7 @@ A12.2 the R2-c7 positive-control precondition and its report-only held-out flag,
 stamp. Synthetic records; the recorded-data checks skip when the counted-run directory is absent."""
 
 import copy
-import importlib.util
+import importlib
 import inspect
 import json
 import os
@@ -19,9 +19,6 @@ from test_replay_hydration_instrument import _per_seed as _bare_per_seed
 from snn_data_lake.instruments import replay_hydration as rh
 
 COUNTED = Path(os.environ.get("R2_COUNTED_DIR", r"D:\AI-project\lanes\r2-machine-counted-1208"))
-EVIDENCE = (
-    Path(__file__).resolve().parents[1] / "specs/022-unified-brain-arc/evidence/r2-counted-1208"
-)
 
 
 PERCEPTION = {"tier": "stdlib", "real": False, "audio": False, "assets": {}}
@@ -247,14 +244,12 @@ def test_the_recorded_p3_block_reads_exactly_15061_invalid_and_flags_only_it():
 
 
 def _load(name):
-    spec = importlib.util.spec_from_file_location(f"a12_{name}", EVIDENCE / f"{name}.py")
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module
+    """The R2 campaign tools, promoted into the governed tree under P4c (2026-12-10)."""
+    return importlib.import_module(f"snn_data_lake.instruments.{name}")
 
 
 def test_the_stamp_is_sys_platform_and_an_unknown_platform_raises(monkeypatch):
-    driver = _load("r2_resumable_campaign")
+    driver = _load("r2_campaign")
     assert driver.platform_key()["platform"] == sys.platform
     for unknown in ("darwin", "cloud", ""):
         monkeypatch.setattr(driver.sys, "platform", unknown)
@@ -488,7 +483,7 @@ def test_reading_recorded_spent_data_is_unaffected(monkeypatch):
 
 
 def test_the_driver_reads_spent_data_but_never_runs_it(monkeypatch, tmp_path):
-    driver = _load("r2_resumable_campaign")
+    driver = _load("r2_campaign")
     monkeypatch.setenv("R2_CONFIRMATORY_GO", "P2")
     seeds = ",".join(map(str, P2_BLOCK))
     with pytest.raises(ValueError, match="SPENT"):
@@ -498,7 +493,7 @@ def test_the_driver_reads_spent_data_but_never_runs_it(monkeypatch, tmp_path):
 
 
 def test_the_campaign_runs_the_block_then_only_the_reserves_asked_for(monkeypatch, tmp_path):
-    driver = _load("r2_resumable_campaign")
+    driver = _load("r2_campaign")
     monkeypatch.setenv("R2_CONFIRMATORY_GO", "P2")
     # P2 has no fresh block since 2026-12-10: the mechanism is pinned on the spent rerun block with
     # its spent check lifted for this test only (the P3 A12.6 block's run: test_r2_a126.py)
@@ -619,7 +614,7 @@ def test_a_spent_seed_mixed_into_a_live_block_is_refused_naming_it(monkeypatch):
 
 
 def test_the_driver_main_refuses_a_spent_seed_on_its_run_path(monkeypatch, tmp_path):
-    driver = _load("r2_resumable_campaign")
+    driver = _load("r2_campaign")
     monkeypatch.setenv("R2_CONFIRMATORY_GO", "P1")
     with pytest.raises(ValueError, match=r"\[15020\] are SPENT"):
         driver.main([str(tmp_path), "--seeds", "15020"])
