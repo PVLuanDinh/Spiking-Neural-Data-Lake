@@ -2123,6 +2123,20 @@ and `Brain._sleep_caps` holds `structural` only. The sleep tick keeps `Structura
   and should wait for G9's presized read, since kept knowledge says nothing about growth if a presized brain keeps
   as much. Its reds enter Part F when its pre-registration freezes, before any seed. Not yet pre-registered.
 
+- **G11 / T142: what a unit and an answer cost as the engine grows.** *(Added 2026-12-10. Owner, 2026-12-10, verbatim, approving the engine design review's proposed plan changes (`evidence/engine-design-review-1210/engine-design-review-2026-12-10.md`, section 9): "Add one cost row (gap 4).")* An instrument, not a mechanism and not a width target (X1).
+  Phase 3 already measured the substrate: S2's slope method separates bytes per unit from the fixed overhead, with
+  the label count stated, and records through `perf_baseline`; and paging was built and then deleted on its cost
+  null (S5 / T068: 26 times the resident tick against a bound of 3). This row applies S2's method to the parts built
+  since: the reservoir, the reader, and the save and restore step. In scratch brains, on pools CONSTRUCTED at each
+  size (today's restore refuses a pool whose size changed; the row reports that and does not work around it): wall
+  time and memory per added unit, per taught item and per answer at 1e4, 1e5 and 1e6 units, as slopes. A size that
+  cannot be constructed is reported as a finding. It names what on today's path cannot reach the owner's scale
+  (millions to billions of neurons): a reader held as a dense labels-by-lines matrix, the size-refusing restore, and
+  any cost per answer that follows the units that exist and not the units that are active. A design that keeps most
+  units on disk re-opens T068 and owes that row's bound. Red: the instrument must flag a planted dense path and a
+  planted size-refusing restore. It decides nothing by itself. Independent of G9's order; it never writes the live
+  lake. Not yet pre-registered.
+
 **Order and limits.**
 - **Order:** G0; G1 alongside it (the session's call on "R0 first", since G1 needs no chat repair);
   then G2; then G3; then G4 and G5; then G6, after R2/R3. G3 waits for G2's capacity cell.
