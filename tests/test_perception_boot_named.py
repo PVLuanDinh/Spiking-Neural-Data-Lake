@@ -248,3 +248,240 @@ def test_the_frozen_counter_is_named_at_close(no_assets, capfd):
     err = capfd.readouterr().err
     assert "frozen=['vision']" in err
     assert "PERCEPTION FROZEN at close: refused {'vision': 1}" in err
+
+
+# ---- owed row 1 (Q1-wide, A+B joint, 2026-12-08): PRECONDITION of the first live restart on a
+# build carrying PR 61. While a boot is degraded-and-frozen, the grower's observe and the arm
+# learner's recruitment are refused by name too: no percept-keyed growth and no arm prototype
+# change, each refusal counted in `_perception_refused`. Row 2 (Q2): `growing_learners.json`
+# carries the boot's `perception`; a home without it reads "tier unknown, first naming boot",
+# not degraded.
+
+
+def _spy_grower(b):
+    """Count the grower's observe calls on this brain (forwarded unchanged)."""
+    calls, observe = [], b.grower.observe
+
+    def spy(*a, **k):
+        calls.append(1)
+        return observe(*a, **k)
+
+    b.grower.observe = spy
+    return calls
+
+
+def _wake(b, n):
+    for _ in range(n):
+        b.clock.phase = 0.25
+        b.tick()
+
+
+def _home_with_arm_and_vision():
+    """A home whose arm learned over a few wake ticks (a healthy boot), plus a vision record."""
+    from snn_data_lake.engine.brain import PROTOTYPES_STATE, make_brain
+    from snn_data_lake.substrate.home import load_state, save_state
+
+    a = make_brain(seed=0, persist=True)
+    _wake(a, 6)
+    a.close()
+    rec = load_state(PROTOTYPES_STATE, default=None)
+    assert rec["arm"]["prototypes"], "the healthy boot must leave arm prototypes"
+    vis = _home_with_vision()
+    save_state(PROTOTYPES_STATE, dict(rec, vis=vis))
+    return rec["arm"]
+
+
+def test_a_frozen_boot_refuses_grower_observe_and_arm_recruitment(no_assets):
+    """THE RED for owed row 1: wake ticks on a frozen boot change no arm prototype and feed the
+    grower nothing; both refusals are counted by name and rise."""
+    import json
+
+    from snn_data_lake.engine.brain import make_brain
+
+    arm = _home_with_arm_and_vision()
+    b = make_brain(seed=0, persist=True)
+    try:
+        assert b._perception_frozen == {"vision"}
+        calls, q = _spy_grower(b), b.brain.arm.q_state_dict()
+        eng = b.neuro
+        grower_before = (eng.transitions_buffered, len(eng._buf_x), eng.grown_units)
+        _wake(b, 6)
+        assert calls == []
+        # A+B (8): the arm keeps restored units, so recognised percepts reach the feed and are
+        # refused there; the grower is unchanged
+        assert (eng.transitions_buffered, len(eng._buf_x), eng.grown_units) == grower_before
+        assert json.dumps(b.brain.arm.learner.state_dict(), sort_keys=True) == json.dumps(
+            arm, sort_keys=True
+        )
+        assert b._perception_refused["grower_observe"] > 0
+        assert b._perception_refused["arm_recruit"] > 0
+        assert b._perception_refused["arm_q"] > 0  # A+B fold 1: Q updates refused, counted
+        assert b.brain.arm.q_state_dict() == q  # the arm acts on its existing Q
+    finally:
+        b.close()
+
+
+def test_a_healthy_boot_still_feeds_the_grower_and_recruits(no_assets):
+    """CONTROL: nothing frozen -> the grower is fed and the arm learner recruits."""
+    from snn_data_lake.engine.brain import make_brain
+
+    b = make_brain(seed=0, persist=False)
+    try:
+        assert b._perception_frozen == set()
+        calls = _spy_grower(b)
+        _wake(b, 6)
+        assert calls
+        assert b.brain.arm.learner.n_units > 0
+        assert "arm_recruit" not in b._perception_refused
+        assert "grower_observe" not in b._perception_refused
+    finally:
+        b.close()
+
+
+def test_the_prototype_flush_carries_the_boot_perception(no_assets):
+    """THE RED for owed row 2: the flush writes tier, real/audio and the USED assets' shas (none on
+    the stdlib tier); the next boot reads it back as the home's last tier."""
+    from snn_data_lake.engine.brain import PROTOTYPES_STATE, make_brain
+    from snn_data_lake.substrate.home import load_state
+
+    a = make_brain(seed=0, persist=True)
+    assert a._perception_boot["home"] == "tier unknown, first naming boot"
+    _wake(a, 3)
+    a.close()
+    want = {"tier": "stdlib", "real": False, "audio": False, "assets": {}}
+    assert load_state(PROTOTYPES_STATE, default=None)["perception"] == want
+    b = make_brain(seed=0, persist=True)
+    try:
+        assert b._perception_boot["home"] == want
+        assert b._perception_boot["missing"] == []
+    finally:
+        b.close()
+
+
+def test_a_home_without_the_field_is_not_degraded(no_assets):
+    """CONTROL: an older home (no `perception` field) is named "tier unknown", not degraded."""
+    from snn_data_lake.engine.brain import PROTOTYPES_STATE, make_brain
+    from snn_data_lake.substrate.home import load_state, save_state
+
+    a = make_brain(seed=0, persist=True)
+    _wake(a, 3)
+    a.close()
+    rec = load_state(PROTOTYPES_STATE, default=None)
+    rec.pop("perception", None)
+    save_state(PROTOTYPES_STATE, rec)
+    b = make_brain(seed=0, persist=True)
+    try:
+        assert b._perception_boot["home"] == "tier unknown, first naming boot"
+        assert b._perception_boot["missing"] == [] and b._perception_frozen == set()
+    finally:
+        b.close()
+
+
+def test_a_frozen_empty_arm_holds_and_still_recovers_posture():
+    """A+B fold 2 (B MEDIUM): a frozen arm with no unit to recognise holds through SAFE_ACTION
+    and the postural recovery reflex still fires on ground contact. No brainstem file is touched."""
+    from snn_data_lake.brainstem.arm_config import CONTACT
+    from snn_data_lake.engine import autonomous_loop as al
+
+    arm = al.AutonomousArm()
+    arm.recruit_frozen = True
+    sent = []
+
+    def observed(command, **k):
+        sent.append(command)
+        return {"collision": "GROUND", "stopped": False}
+
+    arm.apply_observed = observed
+    ctx = {"visual": [0.5] * 4, "temperature": [0.5], "audio": [0.5] * 4, "distance": CONTACT * 3}
+    res = [arm.step(**ctx) for _ in range(al._GROUND_RECOVER_TICKS)]
+    assert [r["action"] for r in res] == [al.SAFE_ACTION] * al._GROUND_RECOVER_TICKS
+    assert all(r["unit"] is None and r["frozen"] for r in res)
+    assert arm._recoveries == 1 and len(sent) == al._GROUND_RECOVER_TICKS + 1
+    assert arm.learner.n_units == 0 and arm.q == {} and arm.recruit_refused == 3
+
+
+def test_the_boot_line_reports_a_home_tier_that_differs(no_assets, capfd):
+    """A+B fold 6: a home whose last flushed tier differs from this boot's is reported on the boot
+    line ("home tier X, boot tier Y"), never refused."""
+    from snn_data_lake.engine.brain import PROTOTYPES_STATE, make_brain
+    from snn_data_lake.substrate.home import load_state, save_state
+
+    a = make_brain(seed=0, persist=True)
+    _wake(a, 3)
+    a.close()
+    rec = load_state(PROTOTYPES_STATE, default=None)
+    rec["perception"] = {"tier": "eprop-snn", "real": True, "audio": False, "assets": {"x": "y"}}
+    save_state(PROTOTYPES_STATE, rec)
+    capfd.readouterr()
+    b = make_brain(seed=0, persist=True)
+    try:
+        err = capfd.readouterr().err
+        assert "home tier eprop-snn, boot tier stdlib" in err
+        assert b._perception_boot["missing"] == []
+    finally:
+        b.close()
+
+
+def test_an_older_build_boots_a_home_carrying_the_perception_key(no_assets, tmp_path):
+    """A+B fold 5 (one-way door): the build before this field (d2b68ba4, via git archive) boots a
+    home whose growing_learners.json carries `perception` with no fault and restores the arm."""
+    import json
+    import os
+    import shutil
+    import subprocess
+    import sys
+    from pathlib import Path
+
+    root = Path(__file__).resolve().parents[1]
+    old = tmp_path / "old"
+    old.mkdir()
+    tar = subprocess.run(
+        ["git", "archive", "d2b68ba4", "src", "tools"], cwd=root, capture_output=True, check=True
+    ).stdout
+    subprocess.run(["tar", "-x", "-C", str(old)], input=tar, check=True)
+    for so in (root / "src" / "snn_data_lake").glob("_native*"):
+        shutil.copy(so, old / "src" / "snn_data_lake" / so.name)
+    from snn_data_lake.engine.brain import PROTOTYPES_STATE, make_brain
+    from snn_data_lake.substrate.home import load_state
+
+    a = make_brain(seed=0, persist=True)
+    _wake(a, 3)
+    a.close()
+    assert "perception" in load_state(PROTOTYPES_STATE, default=None)
+    units = a.brain.arm.learner.n_units
+    child = (
+        "import json; from snn_data_lake.engine.brain import make_brain\n"
+        "b = make_brain(seed=0, persist=True)\n"
+        "print('@@' + json.dumps([b.state()['prototypes_restore'], b.brain.arm.learner.n_units]))\n"
+        "b.close()\n"
+    )
+    env = dict(os.environ, PYTHONPATH=str(old / "src"), PYTHONUTF8="1")
+    out = subprocess.run(
+        [sys.executable, "-c", child], capture_output=True, text=True, env=env, cwd=old
+    )
+    assert out.returncode == 0, out.stderr[-2000:]
+    note, n = json.loads([x for x in out.stdout.splitlines() if x.startswith("@@")][-1][2:])
+    assert note is None and n == units
+
+
+def test_frozen_ticks_leave_the_persisted_q_byte_equal(no_assets):
+    """A+B (1): a recognised unit with no restored q row gets an in-memory zero row while frozen;
+    that row is never flushed. The home's q record (keys and bytes) is equal before and after."""
+    import json
+
+    from snn_data_lake.engine.brain import PROTOTYPES_STATE, make_brain
+    from snn_data_lake.substrate.home import load_state, save_state
+
+    _home_with_arm_and_vision()
+    rec = load_state(PROTOTYPES_STATE, default=None)
+    rec["q"] = dict(rec["q"], rows={})  # every arm unit restored, none with a q row
+    save_state(PROTOTYPES_STATE, rec)
+    before = json.dumps(rec["q"], sort_keys=True)
+    b = make_brain(seed=0, persist=True)
+    try:
+        assert b._perception_frozen == {"vision"} and b.brain.arm.learner.n_units > 0
+        _wake(b, 6)
+        assert b._perception_refused["arm_recruit"] > 0
+    finally:
+        b.close()
+    assert json.dumps(load_state(PROTOTYPES_STATE, default=None)["q"], sort_keys=True) == before

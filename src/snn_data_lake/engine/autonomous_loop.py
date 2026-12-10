@@ -281,6 +281,13 @@ class AutonomousArm:
         self.learner = GrowingLearner()
         self.cort = Cortisol(tau=40.0)
         self.q = {}  # unit_id -> {action: value}; grows alongside the learner
+        # PR 61 owed row 1 (A+B Q1-wide): set by the Brain on a degraded-and-frozen perception
+        # boot; the learner then recognises only (no recruit, no refine) and the arm acts on its
+        # existing Q (no value update, no replay), each refusal counted
+        self.recruit_frozen = False
+        self.recruit_refused = 0
+        self.q_refused = 0
+        self._frozen_rows = set()  # zero q rows made while frozen: acted from, never persisted
         # COMPETENCE FLOOR + its gate. The oscillator is SNDL's own (Matsuoka 1985 / Ijspeert 2008),
         # self-checked in cpg_oscillator; it simply had no caller on the brain's path until now.
         # Slow constants (tau_r=0.5, tau_a=6.0) are the ones cpg_sweep already uses for smooth sweeps.
@@ -796,8 +803,10 @@ class AutonomousArm:
     #   carried_state_report.py, pool_selection.py -- report tables. Sites read.
     def q_state_dict(self):
         """The Q-table over the context learner's unit ids, JSON-able: a format tag and
-        {str(unit): {action: v}} rows."""
-        return {"fmt": Q_STATE_FMT, "rows": {str(u): dict(row) for u, row in self.q.items()}}
+        {str(unit): {action: v}} rows. A zero row made while perception was frozen is left out
+        (PR 61 owed row 1, A+B): the arm acted from it, it learned nothing, it is not persisted."""
+        rows = {str(u): dict(row) for u, row in self.q.items() if u not in self._frozen_rows}
+        return {"fmt": Q_STATE_FMT, "rows": rows}
 
     def load_q_state_dict(self, d):
         """Adopt `q_state_dict()` WHOLESALE, or refuse and leave `q` exactly as it was. True if
@@ -1927,6 +1936,23 @@ class AutonomousArm:
             return untried[0]
         return max(_MOTOR, key=lambda a: self._climb[a])
 
+    def _postural_recovery(self, state):
+        """The postural recovery reflex on this tick's arm state (see its site in `step`); returns
+        the state after it. Shared with the frozen hold (PR 61 owed row 1, A+B fold 2)."""
+        if state.get("collision") == "GROUND" and not state.get("stopped"):
+            self._ground_ticks += 1
+            if self._ground_ticks >= _GROUND_RECOVER_TICKS:
+                # Stand back up WHERE IT FELL (HOME measured net negative for recovery: it destroys
+                # the explored position). Which token climbs is the BODY'S call -- see
+                # _recovery_command: the fixed +A this site fired until 2026-08-22 pointed into the
+                # floor on this body, which is how five of eight seeds ended a run underground.
+                state = self.apply_observed(self._recovery_command())  # tapped (T037): a passage
+                self._ground_ticks = 0
+                self._recoveries += 1
+        else:
+            self._ground_ticks = 0
+        return state
+
     def step(self, visual, temperature, audio, distance, reward_fn=None, homeostatic_load=0.0):
         """One autonomous tick. distance is the proximity scalar; reward_fn(unit, action)->[-1,1].
         homeostatic_load (>=0) is the body's interoceptive load for the opt-in interoception path."""
@@ -2031,8 +2057,24 @@ class AutonomousArm:
                 percept = [
                     min(1.0, pattern[i] * g[min(i // per, nb - 1)]) for i in range(len(pattern))
                 ]
-        unit, grew = self.learner.observe(percept)
+        if self.recruit_frozen:
+            self.recruit_refused += 1
+            unit, grew = self.learner.classify(percept), False
+            if unit < 0:  # nothing to recognise against: SAFE_ACTION, no category, no new row,
+                # and the postural recovery reflex still runs (A+B fold 2)
+                state = self._postural_recovery(self.apply_observed(SAFE_ACTION))
+                return {
+                    "unit": None,
+                    "action": SAFE_ACTION,
+                    "reflex": False,
+                    "frozen": True,
+                    "state": state,
+                }
+        else:
+            unit, grew = self.learner.observe(percept)
         if unit not in self.q:
+            if self.recruit_frozen:  # A+B: a frozen arm's zero row is never flushed
+                self._frozen_rows.add(unit)
             self.q[unit] = dict.fromkeys(ACTIONS, 0.0)  # new unit -> its own row to learn
         if self._jepa_on and self.jepa is None:  # lazily sized on the first tick
             self.jepa = JepaWorldModel(
@@ -2119,18 +2161,7 @@ class AutonomousArm:
         # SAFETY: gated on `not stopped`. So101Arm.apply("HOME") clears `stopped`, so firing this while
         # E-STOPPED would un-freeze an emergency-stopped arm. It must never run in that state, and the
         # E-STOP early-return at the top of step() means a stopped arm normally never reaches here.
-        if state.get("collision") == "GROUND" and not state.get("stopped"):
-            self._ground_ticks += 1
-            if self._ground_ticks >= _GROUND_RECOVER_TICKS:
-                # Stand back up WHERE IT FELL (HOME measured net negative for recovery: it destroys
-                # the explored position). Which token climbs is the BODY'S call -- see
-                # _recovery_command: the fixed +A this site fired until 2026-08-22 pointed into the
-                # floor on this body, which is how five of eight seeds ended a run underground.
-                state = self.apply_observed(self._recovery_command())  # tapped (T037): a passage
-                self._ground_ticks = 0
-                self._recoveries += 1
-        else:
-            self._ground_ticks = 0
+        state = self._postural_recovery(state)
         goal_val = (
             self.pfc.goal if self.pfc is not None else None
         )  # the prefrontal working-memory goal
@@ -2267,7 +2298,9 @@ class AutonomousArm:
                         1.0, max(0.1, self.pfc_gain + self._pfc_lr * (self._r_ovr - self._r_hab))
                     )
             r = r_ext + r_int  # external task reward + intrinsic curiosity reward
-            if qsub is not None and z_lq is not None:
+            if self.recruit_frozen:  # PR 61 owed row 1 (A+B fold 1): act on the existing Q only
+                self.q_refused += 1
+            elif qsub is not None and z_lq is not None:
                 qsub.update(
                     z_lq, action, r
                 )  # SHARED substrate update (linear latent_q OR nonlinear mlp_q) -> transfer
@@ -2334,7 +2367,7 @@ class AutonomousArm:
                 reward_fn is not None
             ):  # the task-reward-only paths (replay + latent goals), unchanged
                 if (
-                    self.replay and qsub is None
+                    self.replay and qsub is None and not self.recruit_frozen
                 ):  # SWR consolidation: TABULAR value table ONLY, no motor command
                     self.buffer.add(unit, action, r_ext)
                     if not grew:  # quiescent (familiar) tick -> replay past experience
