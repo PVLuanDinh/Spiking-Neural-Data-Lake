@@ -379,6 +379,7 @@ GOOD_D14 = {
     "d": 64,
     "obs": 50,
     "obs_read": 50,
+    "same_pool": True,
 }
 
 
@@ -408,7 +409,8 @@ def test_d14_extras_fail_on_a_refused_feed_or_a_wrong_feature_width_and_void_whe
     assert dr.d14_extras({**GOOD_D14, "res_refusals": 1})[0] == "FAIL"  # v4: a refused drive
     assert dr.d14_extras({**GOOD_D14, "obs_widths": [64 + 256]})[0] == "FAIL"  # v3's pool-fed feed
     assert dr.d14_extras({**GOOD_D14, "obs_widths": [64, 320]})[0] == "FAIL"  # a mixed feed
-    for key in ("refusals", "res_refusals", "obs_widths", "d"):
+    assert dr.d14_extras({**GOOD_D14, "same_pool": False})[0] == "VOID"  # v4 (D): pool swapped
+    for key in ("refusals", "res_refusals", "obs_widths", "d", "same_pool"):
         assert dr.d14_extras({**GOOD_D14, key: None})[0] == "VOID", key
         assert dr.d14_extras({k: v for k, v in GOOD_D14.items() if k != key})[0] == "VOID", key
 
@@ -488,7 +490,14 @@ def test_run_hands_the_observe_count_and_the_widths_read_to_the_verdict():
 def _ns(**over):
     import argparse
 
-    base = {"role": "d14", "red": None, "ticks": 800, "insert_src": None, "pool_attr": "p.q"}
+    base = {
+        "role": "d14",
+        "red": None,
+        "ticks": 800,
+        "insert_src": None,
+        "pool_attr": "p.q",
+        "expect_head": "6380fd8078e44599109345bc46aa370f76065e17",
+    }
     return argparse.Namespace(**{**base, **over})
 
 
@@ -499,6 +508,8 @@ def test_a_counted_run_takes_800_ticks_its_own_role_flags_and_no_blind_filter():
     assert "--planted-only" in dr.arg_refusal(_ns(red="blind-filter"), True)  # RED on v2 (d14)
     assert "--pool-attr" in dr.arg_refusal(_ns(role="base"), True)  # RED on v2: P filter narrowed
     assert dr.arg_refusal(_ns(role="base", pool_attr=None), True) is None
+    assert "--expect-head" in dr.arg_refusal(_ns(expect_head=None), True)  # v4 (C+D)
+    assert dr.arg_refusal(_ns(expect_head=None), False) is None  # header-only keeps it optional
     assert "--pool-attr" in dr.arg_refusal(_ns(pool_attr=None), True)  # d14 needs its pool
     assert "--insert-src" in dr.arg_refusal(_ns(insert_src="X"), True)
     assert dr.arg_refusal(_ns(red="over-count", ticks=100), True) is None  # a planted D14 red
@@ -606,3 +617,21 @@ def test_no_planted_red_exits_zero_on_a_dead_known_positive_or_a_bad_planted_b()
         assert not dr.red_cause(red, {k: v for k, v in shape.items() if k != "A"}), red
         for verdict in dr.D14_REDS[red]:
             assert dr.red_exit(verdict, red, {**shape, "A": 0}) == 4, red
+
+
+# ---- driver v4 (C+D 2026-12-10): the head pin, the same-pool check, the scope sentence ----------
+def test_main_voids_a_counted_run_whose_tree_head_is_not_expect_head_before_any_tick():
+    import inspect
+
+    src = inspect.getsource(dr.main)
+    i = src.index('if a.expect_head and header["head"] != a.expect_head:')
+    assert i < src.index("return _run(")  # refused before the brain is built
+    assert "raise Void(" in src[i : i + 200]
+
+
+def test_the_record_carries_the_scope_sentence_and_the_same_pool_reading():
+    import inspect
+
+    src = inspect.getsource(dr._run)
+    assert '"scope": SCOPE,' in src and '"same_pool": same_pool,' in src
+    assert "kernel-reach clause only" in dr.SCOPE and "NOT MEASURED" in dr.SCOPE

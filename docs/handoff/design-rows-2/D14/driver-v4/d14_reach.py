@@ -44,6 +44,11 @@ T_IN = 1  # v4: main's TUNED T_in (carried_state_campaign.TUNED); v3 read 8 on t
 S_SETTLE = 64  # recurrent_pool.S_SETTLE: the settled form's ticks before each percept
 POOL_COLS = 0  # v4: main's pool output feeds no grower (UNCONSUMED); v3 read d + 256
 P_CALLER = "_drive_reservoir"  # v4: main's one caller of pool.percept (v3: _wake_tick)
+SCOPE = (  # v4 (C+D 2026-12-10): what a PASS on main carries, said in the record itself
+    "KP1 on main carries the kernel-reach clause only; the observe() width rule checks that the "
+    "grower sees a percept as wide as the pool's input, not that the grower reads the pool. "
+    "Any 'grower/learner reads the reservoir' claim stays NOT MEASURED."
+)
 # the planted reds of the plan (s5) and A10.2b (N1-N3), each in its OWN process, with the
 # verdicts that prove the probe can tell them from a healthy run (the control must PASS)
 D14_REDS = {
@@ -205,9 +210,11 @@ def d14_extras(c: dict) -> tuple[str, str] | None:
     """After the reach claim (A1.3, plan s3 OBS): a missing measurement is VOID; then a refused feed
     is FAIL; then a width not read for every observe() call (obs_read == obs > 0) is VOID; then a
     width other than d + 256 is FAIL. Returns that reading, or None when all hold."""
-    for key in ("refusals", "res_refusals", "obs_widths", "d", "obs", "obs_read"):
+    for key in ("refusals", "res_refusals", "obs_widths", "d", "obs", "obs_read", "same_pool"):
         if c.get(key) is None:
             return "VOID", f"{key} was not measured: the D14 feed cannot be certified"
+    if c["same_pool"] is not True:  # v4 (D): a restore (brain.py:5709) swapped the pool mid-run
+        return "VOID", "the brain's pool at the end is not the pool counted at the start"
     if c["refusals"] != 0:
         return "FAIL", f"_neuro_feed_refusals == {c['refusals']}, not 0"
     if c["res_refusals"] != 0:
@@ -387,6 +394,8 @@ def arg_refusal(a, counted: bool) -> str | None:
         return "--role base refuses --pool-attr: it would narrow the P filter"
     if a.red is None and a.ticks != TICKS:
         return f"a counted run without --red takes exactly {TICKS} ticks, got {a.ticks}"
+    if a.role == "d14" and not a.expect_head:  # v4 (C+D): the tree pin is checked in the driver
+        return "--role d14 needs --expect-head (the full sha the tree must be at)"
     return None
 
 
@@ -421,6 +430,7 @@ def main(argv=None) -> int:
         "positive control, or with --red blind-filter its red",
     )
     ap.add_argument("--ticks", type=int, default=TICKS)
+    ap.add_argument("--expect-head", help="v4: the full sha --tree's HEAD must equal (else VOID)")
     a = ap.parse_args(argv)
     counted = not (a.header_only or a.planted_only)
     refusal = arg_refusal(a, counted)
@@ -454,6 +464,7 @@ def main(argv=None) -> int:
         files[name] = str(Path(mod.__file__).resolve())
     header = build_header(tree, a.role, home, files)
     header["args"] = {"ticks": a.ticks, "pool_attr": a.pool_attr, "red": a.red}
+    header["args"]["expect_head"] = a.expect_head
     print(json.dumps(header, sort_keys=True))
     if a.header_out:
         Path(a.header_out).write_text(json.dumps(header, sort_keys=True), encoding="utf-8")
@@ -476,6 +487,8 @@ def main(argv=None) -> int:
             refusal = porcelain_refusal(header["porcelain_src"])
             if refusal:
                 raise Void(refusal)
+            if a.expect_head and header["head"] != a.expect_head:  # v4: before the first tick
+                raise Void(f"tree head {header['head']} is not --expect-head {a.expect_head}")
     except Void as exc:
         void_exit(str(exc))
     if a.header_only:
@@ -572,6 +585,12 @@ def _run(a, tree, kernel_tick, recurrent_pool, brain_mod) -> int:
                     copy.deepcopy(holder["pool"]).step(np.zeros(holder["pool"].n))
     finally:
         prof.uninstall()
+    same_pool = None
+    if a.pool_attr and holder["pool"] is not None:  # v4 (D): the same pool object at the end
+        obj = brain
+        for part in a.pool_attr.split("."):
+            obj = getattr(obj, part, None)
+        same_pool = obj is holder["pool"]
     ti = (
         holder["pool"]._kt.tick_index
         if holder["pool"] is not None and hasattr(holder["pool"], "_kt")
@@ -590,6 +609,7 @@ def _run(a, tree, kernel_tick, recurrent_pool, brain_mod) -> int:
         "obs_widths": sorted(set(prof.obs_widths)),
         "obs": prof.counts["OBS"],
         "obs_read": len(prof.obs_widths),
+        "same_pool": same_pool,
     }
     verdict, why, a_loop = finalize(a.role, counts, before, red)
     record = {
@@ -607,6 +627,7 @@ def _run(a, tree, kernel_tick, recurrent_pool, brain_mod) -> int:
         "planted": planted,
         "verdict": verdict,
         "why": why,
+        "scope": SCOPE,
         "wall_s": round(time.perf_counter() - t0, 1),
     }
     print("D14REACH " + json.dumps(record, sort_keys=True))

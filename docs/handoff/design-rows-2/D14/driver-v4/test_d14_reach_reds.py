@@ -21,7 +21,8 @@ import pytest
 HERE = Path(__file__).resolve().parent
 TREE = Path(os.environ.get("D14_REACH_D14_TREE", r"D:\AI-project\lanes\d14-build-1110"))
 RED_TICKS = "120"  # enough for >= 2 feed ticks and a few nights' worth of observe() calls
-ARGS = ["--tree", str(TREE), "--role", "d14", "--pool-attr", "reservoir"]
+HEAD = "6380fd8078e44599109345bc46aa370f76065e17"  # main, the A-section's pin
+ARGS = ["--tree", str(TREE), "--role", "d14", "--pool-attr", "reservoir", "--expect-head", HEAD]
 
 
 def _run(*extra):
@@ -44,6 +45,7 @@ def test_control_the_unmodified_carried_run_passes_the_exact_certificate():
     assert c["P"] > 0 and c["TI"] == c["KT"] - 1 == 1 * c["P"] and c["B"] == 1 and c["A"] > 0
     assert c["refusals"] == 0 and c["res_refusals"] == 0 and c["ticks_done"] == 800
     assert c["obs_widths"] == [c["d"]]  # v4: main's grower sees the percept alone
+    assert c["same_pool"] is True and "kernel-reach clause only" in rec["scope"]
     assert rec["A_loop"] > 0 and rec["red"] is None
 
 

@@ -118,3 +118,33 @@ Step 2's control is itself an 800-tick run of the same command; step 3 is the on
    in arg_refusal and main if wanted.
 4. The D5-TRACE and D6 same-session int64 train comparisons are not in this run: D5-TRACE is not
    built and D6 sits on a Nov 7 branch. They are owed separately.
+
+## 8. C+D fold, 2026-12-10 (C and D CONFIRMED sections 1-7 at 8526ac13)
+
+Sections 1-7 stand as confirmed; this section supersedes them where it differs. The pinned bytes
+are now v4.1:
+
+| file | sha256 |
+|---|---|
+| d14_reach.py (v4.1) | 6ec7f0a66128fdd3efcea40b8ae1379e56f37d5de15334ec97e77142a5449102 |
+| test_d14_reach.py (v4.1) | e552030caf3f40991ac8c66f17c7b05a97f2cf769a546c87a1fc4faf2b643a95 |
+| test_d14_reach_reds.py (v4.1) | 0486cbe43205fcee994251d7ff5c840f92645cafa000df853157c47a1580da71 |
+
+1. Head pin in the driver (C+D, item 7.3): `--expect-head <full sha>`. A counted `--role d14` run
+   without it is refused by arg_refusal (exit 2); in main, a header head other than it is VOID
+   (exit 3) before the brain is built. The run command is now
+   `python -I -B d14_reach.py --tree <W> --role d14 --pool-attr reservoir --expect-head 6380fd8078e44599109345bc46aa370f76065e17`.
+2. Same pool (D, low): at the end of the run the driver resolves `--pool-attr` again; d14_extras
+   reads VOID unless it is the very object counted from the start (`same_pool`), which covers a
+   restore swapping the pool mid-run (brain.py:5709). Missing is VOID.
+3. Section 6 wording (C, low): the observe() width rule checks that the grower sees a percept as
+   wide as the pool's input (d = 64), not that the grower reads the pool.
+4. Scope in the record (C+D): every D14REACH record carries `scope` = "KP1 on main carries the
+   kernel-reach clause only; the observe() width rule checks that the grower sees a percept as wide
+   as the pool's input, not that the grower reads the pool. Any 'grower/learner reads the
+   reservoir' claim stays NOT MEASURED."
+
+Tests (cloud): 37 of 42 pass; the same 5 need the PC tree's pyd. Two new tests: the head check sits
+before `_run` in main, and the record carries `scope` and `same_pool`; arg_refusal refuses a counted
+d14 run without `--expect-head`. The reds file passes `--expect-head` and asserts `same_pool` and
+the scope sentence on the control. D5-TRACE / D6 int64 comparisons stay owed separately.
