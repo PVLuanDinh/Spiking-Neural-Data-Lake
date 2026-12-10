@@ -63,3 +63,12 @@ C confirmed keeping `SOURCE_BINDING` None, with the binding going in the amendme
      (the clean PD-P1 read). All were taken before this branch, on pre-6380fd80 bytes and on the binary-feature reader
      AMD-5 names. None sizes D1, and none is re-run (spent seeds are never run again). Under AMD-5 any of their
      reader-dependent numbers are read as that instrument's, not the reservoir's capacity.
+
+## Reviewer D's conditions (2026-12-10)
+
+D confirmed keeping `SOURCE_BINDING` None, with the binding going in the amendment that lifts AMD-5, on three conditions:
+
+1. That amendment re-runs this re-take on the bytes as they are then, with the pool pin equal on all 32 seeds. It also
+   pins the readout-encoding row's decision and the sha256 of the adopted reader file.
+2. Until then, D1 seeds stay held under AMD-5: none read, none counted.
+3. The LF sha256 table above is provenance only and is never cited as a binding.
