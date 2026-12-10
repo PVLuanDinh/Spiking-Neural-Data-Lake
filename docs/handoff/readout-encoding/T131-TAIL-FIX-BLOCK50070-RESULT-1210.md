@@ -97,3 +97,20 @@ and B almost entirely (0 of 20 seeds; drops 0.90 and 0.88; held-out A 1.0 to 0.0
 on shared output lines."
 
 C's condition is answered above: held-out A is disjoint from A's taught items. Next step: growth g1 (block 50090).
+
+## Reviewer D's confirmation and the merged wording (2026-12-10 08:40Z, as relayed by the coordinator)
+
+D CONFIRMS the read. Merged wording (C's numbers plus D's "below chance"), sent back to both:
+
+"FkK64 lost no taught item, and no held-out A item, in the cells where no new label is taught after A on the same lines
+(ladder; doses 0.65 to 0.90; volumes 200 to 400; 20 of 20 dev seeds, maximum drop 0.0). When a third task brings new
+labels on the same lines, it loses A and B almost entirely and falls below chance, which means the old labels are
+overwritten (0 of 20 seeds; drops 0.90 and 0.88; held-out A 1.0 to 0.02). It is not a never-forget mechanism on shared
+output lines."
+
+Record notes (D):
+- No cross-platform parity was measured. Cloud and machine ran different seeds, and only verdicts are compared.
+- The tail win is modest: E0 fails the ladder on only 2 of 20 seeds in this block.
+- The FkK64 `threew` store-width crash must be fixed or refused by name before any growth pairing that carries an Fk
+  store. It does not block g1 (owed row in the battery-owed log).
+- Stop rule accepted. Next: growth g1, block 50090-50109.

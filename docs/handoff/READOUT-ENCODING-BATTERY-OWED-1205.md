@@ -111,3 +111,6 @@ merge. Base: landing branch claude/project-thread-1sesx2 at fae307ec (PR 18).
 - **2026-12-06 (C and D, block 50050-50069): owed by any replay reader design or adoption text.** (1) No-loss wording
   says "taught items" with held-out accuracy beside it (Fa: held-out A 1.0 -> 0.502). (2) A rule for how a deliberate
   re-teach of the same item replaces the stored one (Fa's stored answers fought a reversal, about 0.47 both ways).
+- (2026-12-10, D) Fk store width: FkK64 `threew` crashed 20/20 (store keeps base-width items; planted widening not
+  applied, 2,560 vs 2,816 dims), as Fa `threew` did. Fix (widen stored items with the cell) or refuse by name before any
+  growth pairing that carries an Fk store. Does not block g1.
