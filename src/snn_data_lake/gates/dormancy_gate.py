@@ -154,6 +154,117 @@ EXEMPT = {
         "disposition deleted the `_plan_w` rule it measured (T125), not this harness. Retire this row when no E1b/E1c/E1d record "
         "still needs a replay on its pinned base (the records are closed, or T126's replacement row supersedes them).",
     ),
+    "pool_ir": (
+        "permanent",
+        "G1C-NEW's POOL-IR delay-line controls and trace rule (PREREG-NEW.md section 4, frozen sha256 555fe10d...20e8 (v26)): a governed "
+        "measurement instrument, not a mechanism. It builds two feed-forward banks on a harness-built Synapses (delays 8..40 ticks, "
+        "which KernelLsmPool cannot carry) and reads the 0.02 / 80% impulse-response rule, so the registered controls can fire "
+        "before any CI-IN datum; it adds no learning rule and no tick path and is never reached from a live root. Consumers: "
+        "tests/test_pool_ir.py, run_selfchecks (its brain-free self-check) and the G1C-NEW campaign harness "
+        "(the production POOL-IR measurement on KernelLsmPool: NOT BUILT yet, it is built in the following commits and does not exist at the commit that adds this row). This row is an instrument "
+        "row, not the dormancy EXEMPT the owner ruled out for the nulled implementation (D-472, (d)). Retire this row when "
+        "the G1C-NEW record (NULL-RECORD, RUN-RECORD or PASS) is closed and no replay needs the controls.",
+    ),
+    "g1c_real_pool": (
+        "permanent",
+        "G1C-NEW's measurement on the brain's own pool (PREREG-NEW v26, frozen sha256 555fe10d...20e8, sections 0a, 4, 6): the "
+        "Carried / Settled / NoRec arms driven by the CI-IN input map, the real-pool POOL-IR (zero-start and warmed, zero-drive and "
+        "driven) and ENCODER-IR. A governed measurement instrument, not a mechanism: it builds pools through make_reservoir / "
+        "make_pool and adds no learning rule and no tick path, and is never reached from a live root. Consumers: "
+        "tests/test_g1c_real_pool.py, run_selfchecks (its synthetic-drive self-check) and the G1C-NEW campaign run (T129). "
+        "This row is an instrument row like pool_ir, not the dormancy EXEMPT the owner ruled out for the nulled implementation "
+        "(D-472, (d)). Retire this row when the G1C-NEW record (NULL-RECORD, RUN-RECORD or PASS) is closed and no replay needs it.",
+    ),
+    "ci1_driver": (
+        "permanent",
+        "CI1's per-task driver (CI1 PREREG v6, frozen sha256 1ee6d48e...d408, s3, s4, 0b 8c): builds one task's brain from "
+        "the arm table, feeds recordings with break_chain then set_class_target, interleaves arm R's replay, waits for a "
+        "refit and evaluates last. A governed measurement instrument, not a mechanism, never reached from a live root. "
+        "Consumers: tests/test_ci1_driver.py, run_selfchecks and the CI1 campaign (T130). Retire with CI1's terminal record.",
+    ),
+    "ci1_preseed": (
+        "permanent",
+        "CI1's pre-seed case harness (CALIBRATION-EXPECTED s1-s2): maps each pre-seed case and red tag to its planted test "
+        "and prints anchored OK/FAIL/OWED lines plus one summary. A governed measurement instrument, not a mechanism, never "
+        "reached from a live root. Consumers: tests/test_ci1_preseed.py, run_selfchecks and the CI1 calibration script. "
+        "Retire with CI1's terminal record.",
+    ),
+    "ci1_store_audit": (
+        "permanent",
+        "CI1's closed store-audit census (CI1 PREREG v6, frozen sha256 1ee6d48e...d408, s3.8): enumerates sequence-holding "
+        "attributes on a ticking CI1 brain against a disposition table; OWED rows block data until adjudicated. A governed "
+        "measurement instrument, not a mechanism, never reached from a live root. Consumers: tests/test_ci1_store_audit.py, "
+        "run_selfchecks and the CI1 harness (T130). Retire this row when CI1's terminal record is closed.",
+    ),
+    "ci1_census": (
+        "permanent",
+        "CI1's R-L5 census (CI1 PREREG v6, frozen sha256 1ee6d48e...d408, s3.3): an AST walk counting readers of the "
+        "four past-episode stores per (enclosing function, attribute), pinned. A governed measurement instrument, not a "
+        "mechanism, never reached from a live root. Consumers: tests/test_ci1_census.py, run_selfchecks and the CI1 harness "
+        "(T130). Retire this row when CI1's terminal record is closed.",
+    ),
+    "ci1_ledger": (
+        "permanent",
+        "CI1's origin-tagged ledger (CI1 PREREG v6, frozen sha256 1ee6d48e...d408, s3.3): taps the grower's observe and "
+        "refit and reads CI0's buffered_pairs to check every item's class against the current task (R's replay exempt). "
+        "A governed measurement instrument, not a mechanism, never reached from a live root. Consumers: "
+        "tests/test_ci1_ledger.py, run_selfchecks and the CI1 harness (T130). Retire this row when CI1's terminal record is closed.",
+    ),
+    "ci1_eval": (
+        "permanent",
+        "CI1's one eval path (CI1 PREREG v6, frozen sha256 1ee6d48e...d408, s3.5 K2): per-bin pool step through "
+        "Brain._drive_reservoir and grower scores summed over a recording, never observe, never a journal write. A governed "
+        "measurement instrument, not a mechanism, never reached from a live root. Consumers: tests/test_ci1_eval.py, "
+        "run_selfchecks and the CI1 harness (T130). Retire this row when CI1's terminal record is closed.",
+    ),
+    "ci1_arms": (
+        "permanent",
+        "CI1's arm table (CI1 PREREG v6, frozen sha256 1ee6d48e...d408, s4, 0b 8c): maps the six arm names to CI0's "
+        "grower_kwargs and the shared make_brain kwargs. A governed measurement instrument, not a mechanism: no learning rule, "
+        "no tick path, never reached from a live root. Consumers: tests/test_ci1_arms.py, run_selfchecks and the CI1 harness "
+        "(T130). Retire this row when CI1's terminal record is closed and no replay needs it.",
+    ),
+    "ci1_stream": (
+        "permanent",
+        "CI1's class-incremental task stream (CI1 PREREG v6, frozen sha256 1ee6d48e...d408, 0b items 1, 4, 8b): the class "
+        "order, task recordings, seed blocks and the in-stream PROJ front-end fit. A governed measurement instrument, not a "
+        "mechanism: pure functions over SHD indices, no learning rule, no tick path, never reached from a live root. "
+        "Consumers: tests/test_ci1_stream.py, run_selfchecks and the CI1 harness (T130). Retire this row when CI1's terminal "
+        "record is closed and no replay needs the stream.",
+    ),
+    "ci_in_readout": (
+        "permanent",
+        "G1C-NEW's pool-free reference readout, Gate 1's e1 / e2 contrast and the registered known answers (PREREG-NEW.md "
+        "sections 1b, 3 and 5, frozen sha256 555fe10d...20e8 (v26)): a governed measurement instrument, not a mechanism. It reuses "
+        "memory_diagnostic.ReferenceReadout (G1B 2.2's online ridge) with the registered rounded argmax and reads category sequences only (never the pool), so the "
+        "TAG 202 / 242 / 101 known answers can be reproduced before any CI-IN datum; it adds no learning rule and no tick path and "
+        "is never reached from a live root. Consumers: tests/test_ci_in_readout.py, run_selfchecks (its brain-free self-check) and "
+        "the G1C-NEW campaign harness (the production Gate 1 / Gate 2 reads: NOT BUILT yet, built in the following commits). An instrument row "
+        "like pool_ir, not the dormancy EXEMPT the owner ruled out for the nulled implementation (D-472, (d)). Retire this row "
+        "when the G1C-NEW record (NULL-RECORD, RUN-RECORD or PASS) is closed and no replay needs the readout.",
+    ),
+    "g1c_sequential": (
+        "permanent",
+        "G1C-NEW's sequential decision rule, SD pilot and cap null rule (PREREG-NEW.md section 8, frozen sha256 555fe10d...20e8 (v26)): "
+        "the four registered looks and final boundaries, the pilot's single SD_pilot output with its STOP cut, the mde_cap rule at the "
+        "cap and the futility mdes, as pure functions so the registered numbers can be asserted before any CI-IN datum; it adds no "
+        "learning rule and no tick path and is never reached from a live root. Consumers: tests/test_g1c_sequential.py, run_selfchecks "
+        "(its brain-free self-check) and the G1C-NEW campaign harness (NOT BUILT yet: it is built in the following commits and does not exist at the commit that adds this row). An instrument row like "
+        "pool_ir, not the dormancy EXEMPT the owner ruled out for the nulled implementation (D-472, (d)). Retire this row when the "
+        "G1C-NEW record (NULL-RECORD, RUN-RECORD or PASS) is closed and no replay needs the rule.",
+    ),
+    "g1c_records": (
+        "permanent",
+        "G1C-NEW's record-line writers (PREREG-NEW.md section 9, frozen sha256 555fe10d...20e8 (v26)): the NULL-RECORD (retest=PENDING "
+        "since the arc's base commit), NULL-DETAIL, the 10 x N unit RETEST-RECORD, the PENDING-to-REF rewrite, RUN-RECORD and "
+        "GATE2-DRAW lines in the null_scale_gate's literal form (every line is run through the real gate parsers in its tests, and every "
+        "free-text field refuses text that could smuggle a second record); it adds no learning "
+        "rule and no tick path and is never reached from a live root. Consumers: tests/test_g1c_records.py, run_selfchecks (its "
+        "brain-free self-check) and the G1C-NEW campaign harness (NOT BUILT yet: it is built in the following commits and does not "
+        "exist at the commit that adds this row). An instrument "
+        "row like pool_ir, not the dormancy EXEMPT the owner ruled out for the nulled implementation (D-472, (d)). Retire this row "
+        "when the G1C-NEW record (NULL-RECORD, RUN-RECORD or PASS) is closed and no replay needs the writers.",
+    ),
     "g5_part_d_reading": (
         "permanent",
         "G5 / T113 Part D D1's reader (a governed benchmark instrument; record evidence/g5-readout-variants.md D.4 and notes (c)-(f)): "
@@ -676,13 +787,6 @@ EXEMPT = {
         "a tick -- the policy_manifest disposition. RETIRES when a tick faculty reads the "
         "register, which nothing should: a claim is about the brain, not an input to it",
     ),
-    "native_ratchet": (
-        "permanent",
-        "plan section 10 R0.3: the C/C++ -> Rust migration meter -- distinct src/ importers per "
-        "C/C++-backed library, per package and as a union, may only fall. A CI/run_selfchecks "
-        "instrument, never on a tick -- the policy_manifest / capability_bar disposition. RETIRES "
-        "with the migration (every count at zero and the libraries gone), never by a tick reading it",
-    ),
     "sample_size_gate": (
         "permanent",
         "POLICIES P1 amendment: every pre-registration carries its Sample size (P1) section (planted-missing "
@@ -693,7 +797,7 @@ EXEMPT = {
         "permanent",
         "POLICIES P5b: every native Rust module cites a pre-registration recording all six criteria with "
         "their numbers (planted-missing red, closed GRANDFATHERED table). A CI/run_selfchecks instrument, "
-        "never on a tick -- the native_ratchet / policy_manifest disposition. RETIRES only with P5b "
+        "never on a tick -- the policy_manifest disposition. RETIRES only with P5b "
         "itself (the PROVISIONAL marker already retired), never by a tick reading it",
     ),
     "native_build": (

@@ -67,7 +67,8 @@ def sigmoid(x):
 
 
 def dot(a, b):
-    return sum(x * y for x, y in zip(a, b))
+    # ponytail: C sumprod (2026-12-04, CI1 profile: dot was ~10% of a tick); extended precision, so the last bit may differ from the old naive sum
+    return math.sumprod(a, b)
 
 
 def unit(v):

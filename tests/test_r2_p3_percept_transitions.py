@@ -360,19 +360,24 @@ def _durability_witness(kind, seq, *, boot="0", flushed="1"):
 
 
 def _read_witness_history(events, monkeypatch):
-    """Use the shipped strict reader, then the grower's actual restore path."""
+    """Use the shipped strict reader (its lake passes stubbed to these exact events, which a real
+    lake round trip would not keep for the malformed values), then the grower's actual restore."""
     from snn_data_lake.growth.neurogenesis_engine import NeurogenesisSelfImprove
     from snn_data_lake.substrate import home, learner_events
 
-    receipt = {
-        "complete": True,
-        "rows": [{"ordinal": i, "reason": "decoded"} for i in range(len(events))],
-    }
-    monkeypatch.setattr(home, "load_episodes", lambda **kw: (events, json.dumps(receipt).encode()))
+    rows = [{"ordinal": i, "reason": "decoded"} for i in range(len(events))]
+
+    def strict_pass(sink):
+        for row, event in zip(rows, events, strict=True):
+            sink(row, event)
+        return {"complete": True, "rows_count": len(events)}
+
+    monkeypatch.setattr(home, "strict_episode_pass", strict_pass)
+    monkeypatch.setattr(home, "strict_episode_replay", lambda proof, kinds=None: enumerate(events))
     got, refusals, session, proof = learner_events.scan_learner_events(
         tuple(learner_events.KIND_SPECS), strict=True, return_receipt=True
     )
-    assert got == events and not refusals and json.loads(proof)["complete"]
+    assert list(got) == events and not refusals and json.loads(proof)["complete"]
     engine = NeurogenesisSelfImprove(device="cpu", seed=DEV_SEED)
     engine.restore_transitions(got, n_units=1, current_session=session)
     return engine

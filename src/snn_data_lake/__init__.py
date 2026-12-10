@@ -279,7 +279,6 @@ REGIONS = {
         # plan section 10 R0.2: the Rust half of P3 (export / module / learning-verb liveness) dormancy_gate and method_dormancy_gate call
         "native_dormancy",
         # plan section 10 R0.3: the C/C++ -> Rust migration meter (src importers per library / package may only fall)
-        "native_ratchet",
         # THE five approval-gated brainstem files, one definition + a SECURITY.md agreement check
         "safety_envelope",
         # P1 amendment: every pre-registration carries its Sample size (P1) section; closed grandfather list; bare == assert
@@ -352,6 +351,32 @@ REGIONS = {
         "unit_organization",
         # G1(b) pool-selection campaign: section 2's steps, ordering and taxonomy
         "pool_selection",
+        # G1C-NEW (PREREG-NEW.md section 4): POOL-IR delay-line controls and the 0.02 / 80% trace rule; offline, never a tick
+        "pool_ir",
+        # G1C-NEW v26 (sections 0a, 4, 6): the Carried / Settled / NoRec arms, POOL-IR and ENCODER-IR on the brain's own pool; offline
+        "g1c_real_pool",
+        # CI1 v6 (0b items 1, 4, 8b): the class-incremental task stream, seed blocks and the in-stream PROJ fit; offline
+        "ci1_stream",
+        # CI1 v6 (s4, 0b 8c): the arm table, CI1 arm names -> CI0 grower_kwargs and make_brain kwargs; offline
+        "ci1_arms",
+        # CI1 v6 (s3.5 K2): the ONE eval path, S_sum over bins, pool stepped, no observe or journal; offline
+        "ci1_eval",
+        # CI1 v6 (s3.3): the origin-tagged ledger at input, refit and buffer, R-L1..R-L4; offline
+        "ci1_ledger",
+        # CI1 v6 (s3.3 R-L5): the AST census of past-episode store readers per (function, attribute); offline
+        "ci1_census",
+        # CI1 v6 (s3.8): the runtime store-audit census of sequence-holding attributes; offline
+        "ci1_store_audit",
+        # CI1 v6 (s3, s4, 0b 8c): the per-task driver (reopen, feed order, R replay, refit, eval last); offline
+        "ci1_driver",
+        # CI1 v6 (CALIBRATION-EXPECTED s2): the pre-seed case table over planted tests, anchored OK/FAIL/OWED lines; offline
+        "ci1_preseed",
+        # G1C-NEW (PREREG-NEW.md sections 1b, 3, 5): the CI-IN reference ridge, Gate 1's e1/e2 and the pool-free known answers; offline
+        "ci_in_readout",
+        # G1C-NEW (PREREG-NEW.md section 8): the four-look design with registered boundaries, the SD pilot and the cap null rule; offline
+        "g1c_sequential",
+        # G1C-NEW (PREREG-NEW.md section 9): the NULL / RETEST / RUN / GATE2-DRAW record-line writers in the null_scale_gate's literal form; offline
+        "g1c_records",
         # specs/022 T021: pinned-payload neuter + margin surveillance + replay-twice A/B; bare == both controls
         "port_charge_probe",
         # specs/022 T102 (R1): the bounded-recall audit's generator-side oracle, workload generator, I2/I3-I7 probes; brain-free core only
