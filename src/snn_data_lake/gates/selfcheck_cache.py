@@ -83,7 +83,7 @@ THE KEY (all of it, or no carry) -- v3, ENVELOPE PRECISION (2026-08-21):
     is exempt: a listing of substrate.home() or of an environment-named directory scans like
     any other. The landing rule keyed only roots derived from `__file__` IN THE SAME FILE,
     and the Opus B3 review measured the hole: an impact_analysis.py override left
-    replication_guard, native_ratchet and rust_facts UNCHANGED although each walks the
+    replication_guard, growth_coverage_gate and rust_facts UNCHANGED although each walks the
     package. The carryfix replaced it with a root RESOLVER (home() and env-read roots
     exempt, through every bind of a name); the B4 closing review found it changed no
     module's class on the real tree and failed open on constructed shapes -- an env value
@@ -238,7 +238,7 @@ _RELPATH = re.compile(r"[\w.\-]+(?:[\\/][\w.\-]+)+")
 # red (n)'s subjects, shared with tests/test_selfcheck_cache_unflagged_scanners.py: the three
 # walkers the Opus B3 review measured carrying (parameter-rooted walks, `git ls-files`), the
 # rust_facts reader that already flipped, and the two files whose override must flip them
-_WALKERS = ("gates.replication_guard", "gates.native_ratchet", "gates.rust_facts")
+_WALKERS = ("gates.replication_guard", "gates.growth_coverage_gate", "gates.rust_facts")
 _RUST_FACTS_READER = "gates.native_dormancy"
 _IMPACT_FILE = ("src", _PKG, "reasoning", "impact_analysis.py")
 _LIB_RS_FILE = (_rf.NATIVE_DIR, "sndl-core", "src", "lib.rs")
@@ -1576,7 +1576,7 @@ def self_check() -> int:
         native/ tree: a `.rs` byte change, a Cargo.toml change and an extension-bytes change
         each flip the probe's key; the same flips leave the uninjected plain probe alone;
         the real tree's status (ABSENT today) is printed distinctly;
-    (n) UNFLAGGED TREE-WALKERS -- a parameter-rooted walk (replication_guard, native_ratchet)
+    (n) UNFLAGGED TREE-WALKERS -- a parameter-rooted walk (replication_guard, growth_coverage_gate)
         and a `git ls-files` lister (rust_facts) flip on a file no closure names / a .rs
         edit, and the plain probe holds under both;
     (o) LITERAL RELPATH READS (B4 C4) -- an engine/brain.py change flips
@@ -1915,7 +1915,7 @@ def _self_check(store):
     )
 
     # (n) UNFLAGGED TREE-WALKERS (carryfix, Opus B3 M1): a listing whose root enters as a
-    # parameter (replication_guard's os.walk(pkg_dir), native_ratchet's src.rglob) or through
+    # parameter (replication_guard's os.walk(pkg_dir), growth_coverage_gate's rglob; native_ratchet held this slot until its retirement, owner 2026-12-02) or through
     # `git ls-files` (rust_facts) is keyed to the tree; the Rust surface flips every rust_facts
     # reader; the plain probe moves under neither. Like (i): constructible only with git (without
     # it every scanner key is a per-instance nonce and the flip would be vacuous)
@@ -1940,7 +1940,7 @@ def _self_check(store):
         if (r := unchanged(rs_fork, "a lib.rs change")) is not None:
             return r
         fired.append(
-            "impact_analysis.py -> replication_guard, native_ratchet flipped; lib.rs -> rust_facts, "
+            "impact_analysis.py -> replication_guard, growth_coverage_gate flipped; lib.rs -> rust_facts, "
             "native_dormancy flipped (parameter-rooted / ls-files walkers)"
         )
     else:

@@ -489,7 +489,6 @@ CORE = [
     "gates.unit_label_gate",  # G7 T115 (G-R7): R6 positive control + ten constructed reds, both scans vs their debt tables
     "gates.rust_facts",  # R0.2: the shared Rust reader -- fixture + edge controls, export map, unparseable-Rust red (needs cargo)
     "gates.native_dormancy",  # R0.2: Rust half of P3 -- D1/D2/M1 RED arm 3, GREEN twin 0, fail-closed (needs cargo)
-    "gates.native_ratchet",  # R0.3: C/C++-library src importers may only fall; bare == self-check + assert
     "gates.conclusion_protocol",  # C5: row reds, the verdict/aggregate refusals, the prose control  # POLICIES.md manifest: derivation reconciles, committed copy in sync, drift never worsens
     "gates.perf_baseline",  # 022 T001 wiring check: baseline parses + scorer discriminates (cheap; never measures)
     "gates.amdahl_gate",  # specs/008 Gate Zero / 022 S6: the three reds, then the neuter-and-measure ceiling reading
@@ -515,6 +514,19 @@ CORE = [
     "sensorimotor.afferent_boundary",  # 022 T036: sentinel->MISSING + 014-normalizer reuse + proprio neuter A/B
     "sensorimotor.efferent_boundary",  # 022 T037: passage counting + paired copy-cut charge + missing-body honesty
     "instruments.port_charge_probe",  # 022 T021: sensitivity flip + specificity hold + margin varied-vs-frozen separation
+    "instruments.pool_ir",  # G1C-NEW POOL-IR: l_ir, the 80% rule, the 0.02 cut, floor-half-up counts, three-element seeds; controls pinned by tests
+    "instruments.g1c_real_pool",  # G1C-NEW v26 real pool: pin refusal, red (i) identical arms, red (ii) Settled derivation, no-impulse twin, leak-only zero drive
+    "instruments.ci1_driver",  # CI1 v6 driver: R schedule at E's count, replay store M per class deterministic
+    "instruments.ci1_preseed",  # CI1 v6 s2 pre-seed table: every row names an existing planted test, OWED rows disclosed
+    "instruments.ci1_store_audit",  # CI1 v6 s3.8 census: unlisted stores and missing known positives reported
+    "instruments.ci1_census",  # CI1 v6 R-L5 census: holds on the tree, a planted wake-tick reader reds
+    "instruments.ci1_ledger",  # CI1 v6 ledger: past-class items red at all 3 sites, R replay exempt, replay outside R red
+    "instruments.ci1_eval",  # CI1 v6 eval: an unfitted grower yields None, never a default class
+    "instruments.ci1_arms",  # CI1 v6 arms: six arms, one body, fixed-size arms need L_peak, refusals
+    "instruments.ci1_stream",  # CI1 v6 stream: 10 disjoint tasks over 20 classes, seed blocks inside the cap, learner-only recordings
+    "instruments.ci_in_readout",  # G1C-NEW readout: category, rounded argmax, SD = 0 rule, control recurrence, fresh ridge; known answers pinned by tests
+    "instruments.g1c_sequential",  # G1C-NEW design: registered boundaries, the cap null rule, the pilot cut and its one output field, futility mdes
+    "instruments.g1c_records",  # G1C-NEW records: bare gate-literal lines, bad sha/units/disposition refused; every line also run through the real gate parsers by its tests
     "instruments.rpe_charge",  # E1b: planted-learning/harm/null controls, MET/VOID status, 3 fixtures, exact mde, neuter scope; no brain
     "instruments.sleep_pruner_census",  # G6 T114 (a): static census = section 1 table + C1 reds, C2, decision branches, C25
     "instruments.joint_mask_search",  # G6 T114 (b): mask_digest, C7-C10, C22, C26 on the planted fixture
