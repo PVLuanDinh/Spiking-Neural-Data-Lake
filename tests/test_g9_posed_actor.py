@@ -1499,7 +1499,10 @@ def test_every_persisting_brain_caller_is_listed_with_its_campaign_disposition()
     from pathlib import Path
 
     s = "src/snn_data_lake/"
-    listed = {  # file: (kind, reads campaign numbers across a restart)
+    # the second field is NOT persist: it says whether the site reads G9 campaign numbers across a
+    # restart (every listed site may persist; the kind says how)
+    NO_CAMPAIGN = False
+    listed = {  # file: (how it may persist, reads campaign numbers across a restart)
         s + "engine/autonomous_loop.py": ("env", False),
         s + "engine/learn_daemon.py": ("env", False),  # the live boot: strict, the owner's opt-in
         s + "gates/move_gate.py": ("true", False),
@@ -1509,9 +1512,11 @@ def test_every_persisting_brain_caller_is_listed_with_its_campaign_disposition()
         s + "infra/brain_telemetry.py": ("env", False),
         s + "infra/device.py": ("env", False),
         s + "infra/nengo_bridge.py": ("env", False),
-        s + "instruments/ci1_driver.py": ("kw", False),  # main CI1 driver (compose 2026-12-10):
-        # persist=True (ci1_arms.brain_kwargs), a scratch home per seed and arm, reopened per task;
-        # it reads its own restored model, no G9 campaign numbers
+        # main CI1 driver (compose 2026-12-10, renamed per A+B): kind "kw" = it PERSISTS, through
+        # **ci1_arms.brain_kwargs, whose "persist" is True (ci1_arms.py), and the driver refuses a
+        # brain whose _persist is not True (R-PERSIST). NO_CAMPAIGN: a scratch home per seed and
+        # arm, reopened per task; it reads its own restored model, no G9 campaign numbers.
+        s + "instruments/ci1_driver.py": ("kw", NO_CAMPAIGN),
         s + "instruments/g5_readout_cells.py": ("env", False),
         s + "instruments/replay_hydration.py": ("true", False),
         s + "instruments/sleep_plasticity_ab.py": ("env", False),
@@ -1852,3 +1857,13 @@ def test_census_door_calls_pass_literals_and_no_dynamic_read_builder():
     assert flags('v.update(op="read")') == ['op="read" keyword without read_v=2']
     assert flags('v["op"] = "read"') == ['"read" assigned to an "op" key']
     assert flags('v["op"] = "teach"') == []
+
+
+def test_the_ci1_driver_listed_as_kw_persists():
+    """The census lists the CI1 driver as kind "kw": it persists through ci1_arms.brain_kwargs, not
+    through a literal. Red if that kwarg ever stops persisting (the listing would then misread)."""
+    from snn_data_lake.instruments import ci1_arms as ca
+
+    for arm in ca.ARMS:
+        kw = ca.brain_kwargs(arm, 1, input_map=None, percept_source=None, l_peak=4)
+        assert kw["persist"] is True, arm
