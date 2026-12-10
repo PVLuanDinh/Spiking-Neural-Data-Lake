@@ -1,5 +1,6 @@
 """T131 tail fix: read of a dev block by dated lines d0-2, d0-3 and d0-4.
-Usage: python tail_block_read.py ROWDIR [FIRST_SEED]   (default block 49968-49987; d0-4 block: 50050)
+Usage: python tail_block_read.py ROWDIR [FIRST_SEED] [CANDS]   (default block 49968-49987; d0-4 block: 50050;
+d0-5 block: 50070 with CANDS=E0,FkK64,FkK16,FkK256,Fk1st,FkS; only FkK64 is judged there, the other Fk arms report)
 Rows with twin_form "same_texts_reversed" (d0-4) take the new teeth rule: teeth only where mean twin B balanced >= 0.90,
 else the ladder cell is NOT READ."""
 import glob, json, math, os, statistics as st, sys
@@ -7,6 +8,7 @@ import glob, json, math, os, statistics as st, sys
 rowdir = sys.argv[1]
 FIRST = int(sys.argv[2]) if len(sys.argv) > 2 else 49968
 SEEDS = list(range(FIRST, FIRST + 20))
+CANDS = sys.argv[3].split(",") if len(sys.argv) > 3 else ["Fa", "Fb", "F2", "E0"]
 rows = {}
 for f in glob.glob(os.path.join(rowdir, "fix_*.json")):
     r = json.load(open(f))
@@ -33,7 +35,7 @@ def inter_ok(p):
 
 
 out = {}
-for c in ("Fa", "Fb", "F2", "E0"):
+for c in CANDS:
     o = {}
     got = lambda d: [rows[(c, d, s)] for s in SEEDS] if all((c, d, s) in rows for s in SEEDS) else None
     r = got("ladder")
@@ -94,6 +96,23 @@ for c in ("Fa", "Fb", "F2", "E0"):
         o["ladderho_report"] = {"heldout_a_before_b": st.fmean(x["twin"]["heldout_a_before_b"] for x in r),
                                 "heldout_a_after_b": st.fmean(x["twin"]["heldout_a_after_b"] for x in r),
                                 "taught_a_drop": st.fmean(x["twin"]["drop60"] for x in r)}
+    # d0-5 report fields (rows that carry them): held-out A beside the bars, wall time, store at the end, missing rows
+    for d in ("ladder", "three", "dose75"):
+        r = [rows[(c, d, s)] for s in SEEDS if (c, d, s) in rows]
+        if r and d in o:
+            p = [x["plain"] for x in r]
+            if "heldout_a_before_b" in p[0]:
+                o[d]["heldout_a_before"] = st.fmean(x["heldout_a_before_b"] for x in p)
+                o[d]["heldout_a_after"] = st.fmean(x["heldout_a_after_b"] for x in p)
+            if "heldout_a_before_c" in p[0]:
+                o[d]["heldout_a_before"] = st.fmean(x["heldout_a_before_c"] for x in p)
+                o[d]["heldout_a_after"] = st.fmean(x["heldout_a_after_c"] for x in p)
+            if p[0].get("wall_s") is not None:
+                o[d]["wall_s_mean"] = st.fmean(x["wall_s"] for x in p)
+            if p[0].get("triggers") is not None:
+                o[d]["triggers_mean"] = st.fmean(len(x["triggers"]) for x in p)
+                o[d]["store_size_max"] = max((t[1] for x in p for t in x["triggers"]), default=0)
+    o["missing_rows"] = sorted(f"{d}:{s}" for (cc, d, s) in [(c, d, s) for d in {k[1] for k in rows if k[0] == c} for s in SEEDS] if (cc, d, s) not in rows)
     judged = [o.get(k, {}).get("pass") for k in ("ladder", "dose65", "dose75")] + [o.get("three_bar") == "PASS"]
     o["every_judged_bar"] = bool(all(judged)) if all(j is not None for j in judged) else False
     out[c] = o
