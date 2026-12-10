@@ -235,6 +235,11 @@ Named by G3 in the eligibility record at PR 23 efc75d44. The final battery on th
 | held_out.v1 Check B | the same fixture state gives a different key; answers equal; drives within 1e-9; never a refusal; the same record across two process restarts is byte-equal | run on Luan's Windows machine. Joined to the Windows GOLDEN row below: run both in the same Windows session |
 | Windows GOLDEN (port goldens, owner G3, PR 23) | after the eligibility-row re-pin (cloud GOLDEN 24269d38, put-back GOLDEN_PRE_TRACE, PR 23 23e4154e), the Windows platform-keyed pin is still owed | record it on Luan's machine under the platform-keyed pin rule, with discrete fields exact and floats at rel 1e-9, and run the relative reds green there. Joined to held_out.v1 Check B above |
 
+### 2o. PR 62 parts (draft, claude/project-thread-rzvmg5 @ b1fd2d93, test-only), relayed 2026-12-10
+- Section 4 item 18 (charge_all order): order reds added. Owes the full battery with the reds green.
+- Section 4 item 22 (test_agn_split): linux pin added. Owes the full battery; the linux digest is checked only on a linux runner.
+- Section 4 item 23 (torch.set_num_threads leak): a restore fixture resets the thread count after every test. Owed: the final battery may surface a test that only passed under the leaked thread count; any such red is a finding, not a fixture fault.
+
 ## 3. Land-and-test order (one composed head, one battery)
 
 The PRs form two stacks plus three independent rows; they were cut from different heads, so "stacked on" in a PR title
@@ -319,6 +324,7 @@ From GROUNDWORK-1203 section 2 (step 7 rows), the G356 sort, and specs/022 tasks
     test_g3_t0_baseline, test_grower, test_online_readout. Needed: find it and restore the count in a finally block.
 
 ## 5. Change log
+- 2026-12-10: section 2o (PR 62, b1fd2d93: items 18, 22, 23).
 - 2026-12-08: section 4 items 22-23 (test_agn_split linux pin; torch thread-count leak, unidentified test).
 - 2026-12-08: section 4 item 17 marked BUILT on PR 61 (d2b68ba4); items 19-21 added (Q1-wide freeze precondition, Q2 perception field, Q5 hash timing).
 - 2026-12-07: section 4 item 18 (charge_all parallel vs serial order, region_wiring, non-blocking; reviewer A).
