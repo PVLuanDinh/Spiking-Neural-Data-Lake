@@ -321,3 +321,203 @@ Source: `origin/claude/g9-recut-1205`, the re-cut draft as read on 2026-12-10 (s
 698:### R1.12 Join timing settled (PR 31: a join happens at the first sleep review that keeps the unit)
 717:### R1.14 No wake-tick feed for grown units (reviewers C and D, confirmed 2026-12-05)
 ````
+
+## G9 campaign draft (re-cut): R1.17, one-turn posed problems hide recurrence
+
+Source: `origin/claude/g9-recut-1205:specs/022-unified-brain-arc/evidence/g9-campaign-prereg-DRAFT.md`, lines 747,770 (commit 20a6612ae).
+
+````text
+### R1.17 One-turn posed problems make the reservoir's recurrence invisible (reviewers C and D, 2026-12-05; pre-data)
+
+**Fact (C and D read the episode construction, the reset and per-turn call, and the config; the fixture below is the reporting thread's, not re-run by them).** Every pinned one-turn posed problem (c1d, ac1d, ii.xor, ii.twin;
+`taught_problems._episode` builds a combo episode as ONE probe turn) resets the fork's carriers and calls
+`pool_features` once per turn (`readout/posed_problem.py` about :684-705); the pool config is TUNED with T_in = 1 and
+every pool synapse has delay 1. The pool runs one tick from rest and no recurrent synapse delivers before the read.
+On those problems the reservoir is a fixed random threshold layer over the encoder. Fixture: 0 of 8,192 born feature
+cells changed across 12 join configurations; a two-turn sequence without reset shows changes. The i.* and U families
+are three turns.
+
+**What changes in G9.**
+- **R1's "RESET means ... test the pool's STRUCTURE" is narrowed:** on a one-turn problem the readable structure is the
+  input map only (encoder rows, thresholds, and a joined unit's own encoder row as a new feature cell). Recurrent wiring
+  is NOT readable there.
+- **Structural-null legs.** Any arm or leg whose difference from A0 lies only in the reservoir's recurrent wiring is a
+  structural null on one-turn problems: A8 (rule-grown vs imposed vs random wiring) where the wiring is inside the pool,
+  A6/A7 where grown units differ only in their recurrent attachment, and section 3.3's drift reads of pool structure.
+  Since R1.16 leaves c1d (one turn) as the only growable posed problem, each such leg either (a) moves to a three-turn
+  family (i.* or U), named in its own dated pre-data line, or (b) is declared NOT READ on c1d in that line. Silence is
+  not allowed: an unlined leg on c1d VOIDs that contrast. A1 (reservoir removed) and A2 (feed neutered) change the
+  one-tick input map and stay readable on c1d.
+- **New red R-RECURRENT-VISIBLE** (added to 3.4): before a leg reads recurrent structure on a problem, a planted
+  recurrent-only change (one join, wiring only) must move at least one feature cell on that problem's episode. Planted
+  case for its red: the same change on a one-turn c1d episode must move none (the fixture's 0 of 8,192).
+````
+
+## G9 campaign draft (re-cut): R1.21, the hold behind the reader row
+
+Source: `origin/claude/g9-recut-1205:specs/022-unified-brain-arc/evidence/g9-campaign-prereg-DRAFT.md`, lines 817,828 (commit 20a6612ae).
+
+````text
+### R1.21 HOLD, dated 2026-12-05: G9 waits on the posed-problem readout row (reviewers C and D, reversible)
+
+Finding (PR 33 `claude/project-thread-mk8trc` at cd4a1ec5, `docs/handoff/phase-b/widening/RESULT-1205.md`): the
+rank-coded learner that reads the reservoir for posed problems gets binary features, so its rank code is almost all
+ties broken by index. 12-13 lines carry 95% of the drive after teaching at 256, 1,024 and 2,048 inputs alike (the
+highest-index silent units); zeroing weights outside the last 32 ranks changes 0-3 answers of 200. A wider pool cannot
+help this readout as configured.
+- **G9 does not freeze and spends no confirmatory seed** until the new readout-encoding row ("Redesign how posed
+  problems read the reservoir") decides. Its decision reaches G9 only through a dated amendment of these pins (R1.1-R1.20,
+  especially R1.4's width rule, R1.17-R1.19's recurrence legs and R1.18's widening law).
+- **The c1d population dev check (seeds 9960, 9961) still runs**, and its record carries: *"a problem may be unsolved
+  because of the read window, so units grown to fix it may be fixing the reader."*
+````
+
+## G9 campaign draft (re-cut): R1.22, the recurrence census ruling and its folds
+
+Source: `origin/claude/g9-recut-1205:specs/022-unified-brain-arc/evidence/g9-campaign-prereg-DRAFT.md`, lines 830,856 (commit 20a6612ae).
+
+````text
+### R1.22 Recurrence census ruling, dated 2026-12-05 (reviewers C and D; doc only, nothing run)
+
+Finding (PR 31 at 063b6f3e, posed code 9ae29fd4, seeds 100-107, read by C and D): the reservoir's recurrent wiring
+cannot affect any one-turn posed problem as built. ii.xor, ii.twin, aii, c1d and ac1d are BLIND on 8 of 8 seeds,
+because the read is the first tick after a reset. On the three-turn problems (i.*, U, U_S) recurrence reaches the read
+lines; whether it changes their answers is NOT YET MEASURED, since no learner solved them.
+- **A reservoir-crediting arm counts only on a problem labelled REACHES ANSWERS.** So G9 needs at least one multi-turn
+  problem with that label before any reservoir-crediting arm can be read.
+- **Any leg that needs recurrence or a join to change a one-turn posed answer is NOT YET REACHABLE** and says so in
+  the claim sentence (R1.19), beside the legs already NOT READ under R1.20.
+- **Second dependency:** the T131 contest showed part of the "needs growth" diagnosis on c1d and i.S0C1 may come from
+  the old reader's 13-line window. The c1d eligibility screen is rerun under whichever reader R1.21's readout row
+  adopts, and the 9960/9961 dev check record carries R1.21's read-window caveat until then.
+
+**R1.22 folds (reviewers C and D confirmed 0e44ac9b, dated 2026-12-05; doc only):**
+1. **"Reservoir-crediting arm" means an arm whose contrast is the recurrent wiring, a join or leave, or carried
+   state.** An arm that removes or swaps the whole pool still changes one-turn answers, because on the first tick the
+   pool is a feed-forward projection. Such an arm stays readable on one-turn problems, but its claim sentence credits
+   the projection, not the recurrence.
+2. **NOT YET REACHABLE is a structural not-read.** It carries no null record and deletes nothing (P8's deletion on a
+   null does not apply). It re-opens when the read-length row lands or when the three-turn answers are re-read with a
+   solved learner.
+3. **The BLIND / REACHES labels are bound to the posed reader at 9ae29fd4 and to one-tick reset reads.** Any change to
+   the reader, the read length or the carry reopens them. The pinning red is PR 31's
+   `test_held_by_structure_is_pinned_to_one_turn_one_tick_reset_reads`.
+4. **NOT YET REACHABLE covers reservoir and join legs only.** A leg where a grown unit reaches the owner through its
+   feed or return port is outside this census and keeps its own status under R1.20.
+````
+
+## Sleep install design: sections 5 to 7 (dormant, reds, scale line)
+
+Source: `673d69ebd:specs/022-unified-brain-arc/evidence/posed-sleep-install-DESIGN-1207.md`, lines 67,98 (commit 673d69ebd).
+
+````text
+## 5. Dormant
+
+- `CONSOLIDATE_LIVE`: no live caller, and the live home refuses the op by name. Turning it on is Luan's
+  choice, put to Luan as a choice: the brain may install what its certificate proves, labelled "not
+  learned", or keep only learned solutions.
+- It needs no PR 59 pinned function. The install writes `neuron.w` through a new unpinned helper. The
+  guard uses `held_output_record` and `_g9_composite_probe`, which are read-only uses of pinned functions.
+
+## 6. Reds (own commit, before any build)
+
+1. Fires: an unsolved reader at its cap with a SEPARABLE_IN_CONE certificate, margin >= T and in band, is
+   installed. Its held read is 8/8 ahead.
+2. Never fires: one fixture per kind (CAPACITY_IN_BAND, CAPACITY_AT_RESOLUTION, CAPACITY_IN_CONE,
+   UNRESOLVED); a perturbation split; margin < T; separator over band; a solved reader; below the cap; a
+   composite.
+3. Others guarded: a planted change to another actor's held output makes the staged guard refuse.
+   Nothing is written.
+4. A planted composite-probe change refuses.
+5. Journal: replay in a fresh process gives byte-equal reader weights without calling the certificate (a
+   raising certificate survives replay). An older build refuses the op.
+6. Stale: a digest mismatch at replay refuses by name.
+7. Budget: an over-budget reader stays unsolved and is counted.
+8. Label: the solve row and the report rows carry "certificate-installed, not learned".
+9. Dormant: the live home refuses (CONSOLIDATE_LIVE).
+
+## 7. Scale line
+
+There is one certificate LP per unsolved, capped reader per night. The dev seed 0 certificate is a
+SEPARABLE_IN_CONE read with a 14-read sensitivity split; its seconds are recorded in the PR 58 rows. With
+millions of problems the per-night cap bounds the cost, and the rest wait for a later night. The certificate
+size grows with labels x lines; the n_in = 256 reader's LP is small. At 2,048 lines it is owed a timing row
+before any live use.
+````
+
+## G3 pre-registration (frozen on main by commit 1d99ff461; the file's title still reads 'not frozen'): 2.4, the trigger
+
+Source: `origin/main:specs/022-unified-brain-arc/evidence/g3-growth-loop.md`, lines 166,191 (commit 6380fd807).
+
+````text
+### 2.4 The trigger: a three-way diagnosis matched to the learner's argmax
+
+Over the problem's taught items, on the learner's CURRENT code (frozen segment + grown segment):
+- **k** = the number of taught items whose full current code equals another item's code under a different label (the
+  contradiction count). **[Reading of the plan's "k = 0 on clean data"; a session call, owner question O1.]**
+- **k > 0, and k = 0 once each item's code is augmented with its explicit episode history** (G2(i)'s explicit-history
+  control) -> a STATE deficit: candidates are memory kinds from `growth/neuron_zoo.py` (ALIF, autapse).
+- **k > 0 with history too** -> a DATA diagnosis: no growth; the problem is reported "contradictory" and kept OPEN for
+  new teaching.
+- **Same pass (D-G2-5):** the capacity certificate also runs on the history-augmented code, so a cell needing both
+  (G2's S1C1) reads STATE AND CAPACITY and licenses both candidate kinds; no second pass after memory growth.
+- **k = 0 and a Farkas witness** -> a CAPACITY deficit, growth licensed. The witness is multipliers lambda >= 0 (sum > 0)
+  over the multiclass constraints `w_y.phi_i - w_c.phi_i >= 1` (all c != y_i) whose combination vanishes on the
+  (synapse, latency) one-hot lift. Checked independently of the LP that found it, in exact `Fraction` arithmetic. A
+  lift witness implies inseparability for ANY PSP kernel (the PSP code is a linear map of the lift), so it is sound;
+  when the lift admits no witness the certificate does not fire (conservative).
+- **k = 0 and a separating witness** -> NOT a capacity deficit: a weight setting that reads every taught item right
+  through the real `route_text` (G2's witness pattern). The certificate-gated loop uses this direction to stop growing.
+- **k = 0, no lift witness AND no verified real-reader separator -> UNRESOLVED (Codex b1 G3 #8).** The certificate is
+  conservative (no lift witness does not imply a separator exists for the fixed PSP projection), so this branch is
+  registered explicitly: growth is NOT licensed, the loop attempts without growth under the attempt cap (2.6, A_max),
+  and on reaching it persists the terminal state UNRESOLVED in the ledger (never solved, problem kept OPEN).
+- **Every no-growth path is finite and persisted.** DATA ("contradictory": no attempts, OPEN); separating witness
+  (attempts without growth, cap -> LEARNING-RULE DEFICIT); UNRESOLVED (attempts without growth, cap -> UNRESOLVED).
+  Each terminal state is a ledger row; none reports solved.
+
+````
+
+## G3 pre-registration: 2.6, the loop, its two arms, the attempt cap and the budget
+
+Source: `origin/main:specs/022-unified-brain-arc/evidence/g3-growth-loop.md`, lines 219,247 (commit 6380fd807).
+
+````text
+### 2.6 The loop and the budget pause (owner 2026-09-25)
+
+Grow one batch -> freeze growth -> attempt (teach the problem's items, learning ON, matched exposure E per attempt)
+-> test `solved` on validation -> solved: stop, record the spend; unsolved: grow again, until the budget.
+- **The attempt (G2's values, D-G2-7).** E = 400 epochs of the problem's `teaching_sequence` (G2's one value for every
+  problem and arm, a projection there), validation read at every epoch end with learning OFF (G2's B12: a validation
+  leaves the learner byte-identical, so reading it often changes nothing). An attempt SOLVES under G2's own definition:
+  `solved` at each of STABLE = 10 consecutive epoch-end validation reads; it ends early at the first such run, otherwise
+  at E. Growth granularity is set by the batch, not by E.
+- **Two loop arms.** LITERAL (grow after every unsolved attempt; the owner's rule) and CERTIFICATE-GATED (grow only while
+  the capacity certificate still fires on the augmented code; otherwise attempt again without growth). L2's
+  grow-on-plateau null (`evidence/l2-grow-on-plateau.md` 6.5) is disclosed: a literal-loop gain the presized twin
+  matches is L2's null again, not a growth gain. G3 does NOT discharge L2's re-proposal debt.
+- **Lead read 2026-10-03 -- D3, the attempt cap.** Units are not the only spend: the
+  certificate-gated loop, finding a SEPARATING witness, attempts again without growth, and with no cap it would
+  re-attempt for ever if the learner's rule cannot reach a separator that exists. Registered: at most A_max = 3
+  consecutive no-growth attempts per budget (each a full attempt of E epochs with G2's stable-10 early end). Reaching
+  A_max stops the loop with the state LEARNING-RULE DEFICIT: never reported solved, growth not resumed by it, the problem
+  kept OPEN, the ledger recording attempts and the witness. The same cap binds the UNRESOLVED branch (2.4), whose
+  terminal state is UNRESOLVED. The literal loop never attempts without growth, so the cap binds the gated arm only.
+  A_max = 3 is a session call fixed now (matched to K = 3 budgets), disclosed. Its red is C18.
+- **Budget: G3 owns the MECHANISM, G2's Problem record owns the VALUES (P2, D-G2-2).** A problem's growth spend (units
+  admitted, plus candidate evaluations reported beside it) is capped at `beta * median(spend of SOLVED problems with
+  POSITIVE spend)` from a persisted running baseline (P1). A paused problem never enters the baseline (it spends up to
+  its budget, D5) and neither does a zero-spend solve (task A solves without growth; counting it would collapse B's budget
+  to 0 -- G2's refutation). Values as G2 registers them: first problem (no baseline) = the frozen code's width, 52
+  units (spend / n_in = 1, P1 case (a)) [O3]; `beta` **[PROJECTION; fixed on dev seeds]**. At problem open the ledger
+  asserts budget >= N_codes (the distinct taught codes: 4 for (ii), 8 for (i), 8 with history), so a pause never
+  starves a problem below the size at which a memorizing solution exists.
+````
+
+## tasks.md on main: T129, the paused step 3 re-cut
+
+Source: `origin/main:specs/022-unified-brain-arc/tasks.md`, lines 270,270 (commit 6380fd807).
+
+````text
+- [ ] T129 [G1C-NEW] 2026-12-02 step 3 re-cut for the brain as built (owner, verbatim: "Re-cut the test for the brain as built"): PREREG-NEW v26 (lanes/tickets/G1C-RETEST, frozen sha256 555fe10d) on the CI-IN stream through the pinned seed-9300 encoder into the live pool (T_in 1, lambda 0.9). Built: instruments/pool_ir.py re-pinned to v26 0a item 4; instruments/g1c_real_pool.py (Carried / Settled / NoRec arms, real-pool POOL-IR zero-start + warmed, ENCODER-IR, section 6 reds (i) and (ii)). Owed: red (a) draw (TAG 222) on the pinned harness, the A-section with both acks, the SD pilot, then the readings and ONE terminal record. Honest prior (0a item 6): a null is expected; it is recorded with its scale and owes one 10x re-test before any deletion. PAUSED 2026-12-02 (owner, verbatim: "Pause step 3 and go to step 4"): red (a)'s planted look-ahead reads NOT MET through the ENC input map (TAG 232, n 26, t 0.270 on 0284f12e) while a category-carrying drive reads MET (t 106.07), so the miss is pin-caused (0a item 2: the encoder output does not carry 1b's raw-frame category) and v26 is not run as written (lanes/tickets/G1C-RETEST/FINDING-LOOKAHEAD-1202.md). No registered datum was read. Re-open after the reservoir / encoder input-widening row, with a new version. OPEN (paused).
+````
