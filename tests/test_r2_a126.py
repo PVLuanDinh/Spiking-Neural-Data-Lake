@@ -4,9 +4,12 @@ prior model has headroom on the slice the refit holds out) in place of K1g_POS f
 "A12.6", each rule with its own red. The engine fixtures are real `NeurogenesisSelfImprove` buffers
 (CPU, a few refits); the record-level fixtures are synthetic arms as in test_r2_a12.py."""
 
+import collections
 import copy
+import itertools
 import json
 import random
+import types
 
 import pytest
 import torch
@@ -91,21 +94,23 @@ def test_a_saturated_prior_on_a_multi_class_heldout_slice_the_half_rotation_is_t
 
 
 @pytest.mark.parametrize("seed", [0, 1, 3])
-def test_a_perfect_prior_on_a_single_class_heldout_slice_k1g_perm_moves_w_or_beta(seed):
-    """Seeds 0, 1 and 3 are fixtures whose prior HAS a permutation with headroom (picked for that:
-    on a sweep of 40 single-class fixtures 24 have none, see the NO_HEADROOM red below). The toy's half
-    rotation also moves W and beta here, so this red does not claim the rotation is vacuous."""
+def test_a_single_class_heldout_slice_from_one_row_minorities_is_holdout_degenerate(seed):
+    """A12.6 addendum (2026-12-10): seeds 0, 1 and 3 were the fixtures whose prior HAD a permutation
+    with headroom under A12.6 as built (38 + 1 + 1: one class with 2 or more rows). The joint
+    rule names them HOLDOUT_DEGENERATE from the class counts, before any draw: zero draws, the
+    buffer untouched, whatever a permutation would have scored (a named data reason, not a third
+    strengthening)."""
     eng = _single_class_heldout(seed)
     assert _prior_scores_1(eng) and _heldout_classes(eng) == {0}
-    twin, _ = _arm(eng, None)
-    new, rec = _arm(eng, "perm")
-    assert rec["invalid"] is None and rec["prior_score"] < 1.0 and rec["draws"] >= 1
-    assert _moved(new, twin)
+    y0 = list(eng._buf_y)
+    rec = rh._k1g_perm(eng, 15111)
+    assert rec["invalid"] == rh.K1G_PERM_HOLDOUT_DEGENERATE == "K1G_PERM_HOLDOUT_DEGENERATE"
+    assert rec["draws"] == 0 and eng._buf_y == y0 and "perm" not in rec
 
 
 def test_an_unperturbed_refit_equals_the_twin_so_only_the_permutation_moves_it():
     """The on/off red: the headroom search without applying the permutation leaves W, beta equal."""
-    eng = _single_class_heldout(0)
+    eng = _periodic_multi_class()
     twin, _ = _arm(eng, None)
     off = copy.deepcopy(eng)
     rec = rh._k1g_perm(off, 15111)
@@ -114,10 +119,12 @@ def test_an_unperturbed_refit_equals_the_twin_so_only_the_permutation_moves_it()
     assert not _moved(rh._next_refit(off), twin)
 
 
-def test_the_15061_shape_a_one_row_minority_leaves_no_headroom_and_reads_no_headroom_by_name():
-    """A prior that answers the majority class on every row (an x that says nothing of the label), one
-    minority row early in the buffer: every permutation's held-out slice is majority rows, all
-    answered right, so no draw has headroom. The recorded 15061 and 15111 are this shape."""
+def test_red1_the_15061_shape_34_plus_1_is_holdout_degenerate_never_no_headroom():
+    """A12.6 addendum red 1. A prior that answers the majority class on every row (an x that says
+    nothing of the label), one minority row early in the buffer: every permutation's held-out slice
+    is majority rows (marginal_holdout gives the one-row class quota 0). The recorded 15061 and
+    15111 are this shape (34 + 1, 11 held-out rows, 35 of 35 placements single-class): named
+    HOLDOUT_DEGENERATE before any draw, where A12.6 as built drew 64 times and read NO_HEADROOM."""
     rnd = random.Random(0)
     ys = [1] * 35
     ys[4] = 2
@@ -127,7 +134,7 @@ def test_the_15061_shape_a_one_row_minority_leaves_no_headroom_and_reads_no_head
     assert "error" not in rh._next_refit(eng) and _heldout_classes(eng) == {1}
     assert _prior_scores_1(eng)
     rec = rh._k1g_perm(eng, 15061)
-    assert rec["invalid"] == rh.K1G_PERM_NO_HEADROOM and rec["draws"] == rh.K1G_PERM_DRAWS
+    assert rec["invalid"] == rh.K1G_PERM_HOLDOUT_DEGENERATE and rec["draws"] == 0
     assert eng._buf_y == ys, "an INVALID seed leaves the buffer untouched"
 
 
@@ -146,30 +153,28 @@ def test_the_record_level_fixture_old_control_vacuous_new_control_reads_valid():
 
 
 def test_the_redraw_finds_headroom_and_a_mutant_that_skips_it_does_not(monkeypatch):
-    """Condition (b) is what the redraw pins: a fixture whose FIRST permutation leaves the prior
-    perfect on its slice is redrawn until the prior scores below 1.0; the mutant (no headroom
-    check) keeps the first permutation, on which the prior still scores 1.0. (On the toy engine the refit moves under
-    ANY permutation, so this red pins the headroom condition, not the move.)"""
-    redrawn = None
-    for seed in range(40):
-        cand = _single_class_heldout(seed)
-        rec = rh._k1g_perm(copy.deepcopy(cand), 15111)
-        if rec["invalid"] is None and rec["draws"] >= 2:
-            redrawn = (cand, rec)
-            break
-    assert redrawn, "the sweep must contain a fixture that needs a redraw, or the red is blind"
-    cand, rec = redrawn
-    assert rec["prior_score"] < 1.0 and rec["draws"] >= 2
+    """Condition (b) is what the redraw pins: a first permutation that leaves the prior perfect on
+    its slice is redrawn until the prior scores below 1.0; the mutant (no headroom check) keeps the
+    first.
+    DISCLOSED (A12.6 addendum): the real-prior fixtures this red used (38 + 1 + 1) are now
+    HOLDOUT_DEGENERATE, and a 60-seed sweep of non-degenerate 36 + 2 + 2 buffers on the toy engine
+    found no fixture needing a redraw, so the first score is forced to 1.0 here
+    and every later one is the real prior's."""
+    cand = _periodic_multi_class()
+    real_score, calls = rh._prior_heldout_score, []
+
+    def first_perfect(neuro, buf_y):
+        calls.append(1)
+        return 1.0 if len(calls) == 1 else real_score(neuro, buf_y)
+
+    monkeypatch.setattr(rh, "_prior_heldout_score", first_perfect)
+    eng = copy.deepcopy(cand)
+    rec = rh._k1g_perm(eng, 15111)
+    assert rec["invalid"] is None and rec["draws"] >= 2 and rec["prior_score"] < 1.0
     twin, _ = _arm(cand, None)
-    real, _ = _arm(cand, "perm")
-    assert _moved(real, twin)
+    assert _moved(rh._next_refit(eng), twin)
     monkeypatch.setattr(rh, "_prior_heldout_score", lambda neuro, buf_y: None)  # no headroom check
-    mutant = copy.deepcopy(cand)
-    assert rh._k1g_perm(mutant, 15111)["draws"] == 1  # the mutant stops at the first permutation
-    monkeypatch.undo()
-    assert rh._prior_heldout_score(mutant, mutant._buf_y) == 1.0, (
-        "the mutant's first permutation leaves the prior perfect: the control would be vacuous"
-    )
+    assert rh._k1g_perm(copy.deepcopy(cand), 15111)["draws"] == 1, "the mutant keeps the first"
 
 
 def test_the_prior_is_scored_by_the_refits_own_function_on_the_refits_own_slice():
@@ -249,11 +254,83 @@ def test_the_saturation_test_no_longer_makes_a_k1g_perm_seed_invalid_but_is_repo
     assert "heldout_single_class" in c, "the held-out flag stays a report-only field"
 
 
+# ---- A12.6 addendum (2026-12-10): K1G_PERM_HOLDOUT_DEGENERATE, joint A+B wording -------------
+
+
+def _counts(*ms):
+    return [c for c, m in enumerate(ms) for _ in range(m)]
+
+
+def _no_prior(y):
+    """A buffer with no prior model: a draw that reaches the scoring is headroom by construction."""
+    return types.SimpleNamespace(
+        _buf_x=[[float(i)] for i in range(len(y))], _buf_y=list(y), _model=None
+    )
+
+
+def _red2(y):
+    """Red 2's check: `y` is NOT degenerate and goes through the normal draw."""
+    ns = _no_prior(y)
+    rec = rh._k1g_perm(ns, 15111)
+    assert rec["invalid"] is None and rec["draws"] >= 1 and ns._buf_y != list(y), rec
+    return rec
+
+
+@pytest.mark.parametrize("ms", [(30, 3, 1, 1), (30, 4, 1), (31, 2, 2), (2, 2, 31)])
+def test_red2_at_least_two_classes_with_two_rows_is_not_degenerate_and_draws(ms):
+    y = _counts(*ms)
+    assert not rh._holdout_degenerate(y)
+    held = rh._refit_slice(_no_prior(y), y)
+    assert held is not None and len(set(held[1].tolist())) >= 2, (
+        "the engine's slice holds two classes"
+    )
+    _red2(y)
+
+
+def test_red3_a_one_class_buffer_stays_one_class_ahead_of_degenerate():
+    y = _counts(35)
+    assert rh._holdout_degenerate(y), "a one-class buffer is degenerate too: the ORDER names it"
+    rec = rh._k1g_perm(_no_prior(y), 15111)
+    assert rec["invalid"] == rh.K1G_PERM_ONE_CLASS and rec["draws"] == 0
+
+
+def test_red4_the_over_broad_rule_fails_red2(monkeypatch):
+    """Mutant "any class with fewer than 2 rows" calls 30 + 3 + 1 + 1 degenerate: red 2 fails."""
+    monkeypatch.setattr(
+        rh, "_holdout_degenerate", lambda y: min(collections.Counter(y).values()) < 2
+    )
+    with pytest.raises(AssertionError):
+        _red2(_counts(30, 3, 1, 1))
+    monkeypatch.undo()
+    _red2(_counts(30, 3, 1, 1))  # the joint rule passes the same check
+
+
+def test_red5_no_headroom_is_never_assigned_to_a_degenerate_buffer(monkeypatch):
+    """Even where no draw could ever find headroom (every score 1.0), a degenerate buffer reads
+    HOLDOUT_DEGENERATE with zero draws; NO_HEADROOM appears only on non-degenerate buffers. Swept
+    over every class-count vector of 2 to 4 classes summing to 12 or 35."""
+    monkeypatch.setattr(rh, "_prior_heldout_score", lambda neuro, buf_y: 1.0)
+    seen = collections.Counter()
+    for n in (12, 35):
+        for k in (2, 3, 4):
+            for cut in itertools.combinations(range(1, n), k - 1):
+                ms = [b - a for a, b in zip((0, *cut), (*cut, n), strict=True)]
+                y = _counts(*ms)
+                rec = rh._k1g_perm(_no_prior(y), 7)
+                degenerate = sum(m >= 2 for m in ms) < 2
+                seen[rec["invalid"]] += 1
+                if degenerate:
+                    assert rec["invalid"] == rh.K1G_PERM_HOLDOUT_DEGENERATE and rec["draws"] == 0
+                else:
+                    assert rec["invalid"] == rh.K1G_PERM_NO_HEADROOM, (ms, rec)
+    assert seen[rh.K1G_PERM_HOLDOUT_DEGENERATE] and seen[rh.K1G_PERM_NO_HEADROOM], seen
+
+
 # ---- determinism --------------------------------------------------------------------------------
 
 
 def test_the_same_seed_gives_a_byte_identical_permutation_and_draw_count():
-    eng = _single_class_heldout(0)
+    eng = _periodic_multi_class()
     a, b = copy.deepcopy(eng), copy.deepcopy(eng)
     ra, rb = rh._k1g_perm(a, 15111), rh._k1g_perm(b, 15111)
     assert json.dumps(ra, sort_keys=True) == json.dumps(rb, sort_keys=True)
@@ -264,7 +341,7 @@ def test_the_same_seed_gives_a_byte_identical_permutation_and_draw_count():
 
 
 def test_k1g_perm_consumes_no_draw_of_any_other_stream():
-    eng = _single_class_heldout(0)
+    eng = _periodic_multi_class()
     py_state, torch_state = random.getstate(), torch.get_rng_state()
     rh._k1g_perm(eng, 15111)
     assert random.getstate() == py_state, "the global `random` stream gave up a draw"
@@ -396,3 +473,47 @@ def test_the_default_path_reads_the_seeds_block_from_the_registry(a126_block):
     per[a126_block[1]] = _per_seed(c7=rh.c7_seed(_k1g_arms()))  # reserves_needed refuses it too
     with pytest.raises(ValueError, match="K1g_POS"):
         rh.reserves_needed(per, list(a126_block[:8]))
+
+
+def test_holdout_degenerate_is_a_named_invalid_under_a126_floor_and_reserves_unchanged(a126_block):
+    """Verdict side: HOLDOUT_DEGENERATE is a named INVALID reason; one pulls one reserve, three read
+    UNREAD (8 valid seeds, 2 reserves); the per-block degenerate share is a report-only field."""
+    seeds = list(a126_block)
+
+    def per(degenerate, n):
+        out = _a126_per(seeds, n=n)
+        for i in degenerate:
+            arms = _a126_arms()
+            arms["K1g_PERM"] = {
+                "role": "K1g_PERM",
+                "before": _k1g_rec("K1g_PERM")["before"],
+                "perm": rh._k1g_perm(_no_prior(_counts(34, 1)), seeds[i]),
+            }
+            c = rh.c7_seed(arms, "A12.6")
+            assert c["positive_control_invalid"] == rh.K1G_PERM_HOLDOUT_DEGENERATE
+            assert "K1g_PERM" not in c["incomplete"] and c["positive_control"] is False
+            out[seeds[i]] = _per_seed(c7=c)
+        return out
+
+    v = rh.verdict(per((), 8), seeds[:8])
+    assert v["verdict"] == "PASS"
+    assert v["positive_control_precondition"]["degenerate_share"] == "0 of 8"
+    assert rh.reserves_needed(per((2,), 8), seeds[:8]) == 1
+    v = rh.verdict(per((2,), 9), seeds[:9])
+    assert v["verdict"] == "PASS" and not v["invalid_seeds"], v
+    assert v["positive_control_precondition"]["degenerate_share"] == "1 of 9"
+    assert v["positive_control_precondition"]["invalid_seeds"] == [seeds[2]]
+    p = per((0, 1, 2), 10)
+    assert rh.reserves_needed(p, seeds) == rh.MAX_RESERVES + 1
+    v = rh.verdict(p, seeds)
+    assert (
+        v["verdict"] == "UNREAD"
+        and v["positive_control_precondition"]["degenerate_share"] == "3 of 10"
+    )
+
+
+def test_a_recorded_block_reports_no_degenerate_share(monkeypatch):
+    monkeypatch.setenv("R2_CONFIRMATORY_GO", "P3")
+    per = {s: _per_seed(c7=rh.c7_seed(_k1g_arms())) for s in P3_BLOCK}
+    pre = rh.verdict(per, list(P3_BLOCK))["positive_control_precondition"]
+    assert "degenerate_share" not in pre, "a recorded or A12.5 reading is unchanged"

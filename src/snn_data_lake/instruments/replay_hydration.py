@@ -1590,6 +1590,19 @@ def _next_refit(neuro):
 K1G_PERM_DRAWS = 64
 K1G_PERM_ONE_CLASS = "K1G_PERM_ONE_CLASS"
 K1G_PERM_NO_HEADROOM = "K1G_PERM_NO_HEADROOM"
+#: A12.6 addendum (2026-12-10, joint A+B): a named data reason, not a third strengthening
+K1G_PERM_HOLDOUT_DEGENERATE = "K1G_PERM_HOLDOUT_DEGENERATE"
+
+
+def _holdout_degenerate(y):
+    """A12.6 addendum (2026-12-10, joint A+B wording): DEGENERATE when fewer than 2 classes have at
+    least 2 rows, exactly when `marginal_holdout` cannot build a two-class held-out slice (it gives a
+    class with fewer than 2 rows quota 0). Class counts only: a permutation keeps them, so the check
+    is made once, before any draw or refit."""
+    counts = {}
+    for c in y:
+        counts[c] = counts.get(c, 0) + 1
+    return sum(m >= 2 for m in counts.values()) < 2
 
 
 def _refit_slice(neuro, buf_y):
@@ -1636,14 +1649,18 @@ def _k1g_perm(neuro, seed):
     K1G_PERM_DRAWS times, until (a) the permutation differs from the original and (b) the prior model
     scores below 1.0 on the slice the refit would hold out from the PERMUTED labels (no prior model: the
     refit has everything to earn). Reads no outcome of any refit. INVALID, by name and with `_buf_y`
-    untouched: the whole buffer holds one class (every permutation is the identity) or 64 draws found no
-    headroom. Returns the record: draws, the prior's held-out score after the permutation, `invalid`."""
+    untouched, in this order: the whole buffer holds one class (every permutation is the identity);
+    the buffer is otherwise holdout-degenerate (`_holdout_degenerate`: zero draws, no refit); or 64
+    draws found no headroom (so NO_HEADROOM is only ever read on a non-degenerate buffer). Returns the record: draws, the prior's held-out score after the permutation, `invalid`."""
     import zlib
 
     y = list(neuro._buf_y)
     rec = {"draws": 0, "prior_score": None, "invalid": None, "classes": len(set(y))}
     if len(set(y)) < 2:
         rec["invalid"] = K1G_PERM_ONE_CLASS
+        return rec
+    if _holdout_degenerate(y):  # A12.6 addendum: before any draw, from the class counts
+        rec["invalid"] = K1G_PERM_HOLDOUT_DEGENERATE
         return rec
     rng = random.Random(zlib.crc32(f"{seed}|K1g_PERM".encode()))
     for draw in range(1, K1G_PERM_DRAWS + 1):
@@ -2718,7 +2735,7 @@ def c7_seed(arms, semantics="recorded"):
     (no, yes) FAIL by name (`K1G_CHRONO_NO_LINEAGE`); (no, no) refused by name; CROSS and O_buf each move it; each planted
     percept red reads as `_percept_planted_entry`; the shuffled-buffer positive control's refit
     differs. Its own incomplete list: a P1/P2 arm never makes a P3 seed INVALID (2.3, A6).
-    `semantics` "A12.6": the positive control is K1g_PERM (`_k1g_perm`), INVALID by its own two named
+    `semantics` "A12.6": the positive control is K1g_PERM (`_k1g_perm`), INVALID by its own three named
     reasons and never by the twin's saturation, which is reported only."""
     a126 = semantics == "A12.6"
     roles = P3_ROLES_A126 if a126 else P3_ROLES
@@ -3064,6 +3081,13 @@ def _precondition_report(part, seeds, per_seed, no_move):
             "vacuity_rate": len(bad) / len(seeds) if seeds else 0.0,
             "heldout_single_class": {s: c7[s].get("heldout_single_class") for s in seeds},
         }
+        if any(c7[s].get("positive_control_role") == "K1g_PERM" for s in seeds):  # A12.6 only
+            k = sum(
+                c7[s].get("positive_control_invalid") == K1G_PERM_HOLDOUT_DEGENERATE for s in seeds
+            )
+            out["positive_control_precondition"]["degenerate_share"] = (
+                f"{k} of {len(seeds)}"  # report-only
+            )
     return out
 
 
@@ -3496,6 +3520,8 @@ def _selfcheck():
     assert not _saturated({"traj": [[20, 2, 1.0], [40, 2, 0.9]]}), "A12.2: only a saturated twin"
     one_class = _k1g_perm(types.SimpleNamespace(_buf_y=[1, 1, 1]), 0)
     assert one_class["invalid"] == K1G_PERM_ONE_CLASS, "A12.6: a one-class buffer is named INVALID"
+    degenerate = _k1g_perm(types.SimpleNamespace(_buf_y=[1] * 34 + [2]), 0)
+    assert degenerate["invalid"] == K1G_PERM_HOLDOUT_DEGENERATE and degenerate["draws"] == 0
     print(
         "replay_hydration selfcheck: OK -- equal/ulp/swap/latched/chronology/INVALID-seed reds fire"
     )
