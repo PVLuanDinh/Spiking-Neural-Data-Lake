@@ -69,6 +69,7 @@ import sys
 import tempfile
 import textwrap
 import traceback
+import types
 from pathlib import Path
 
 #: Gradient-claim declaration (gates/gradient_claim_gate.py, FR-002d): module-scope, literal, never imported.
@@ -105,7 +106,9 @@ SPENT_SEEDS = (
 #: the pre-A12.5 rule, valid only for reads already recorded (it never licenses execution: that is
 #: PART_SEEDS/SPENT_SEEDS); "A12.5" is the reserve rule. A block missing from here, or an entry with no
 #: tag or an unknown one, FAILS CLOSED (`_block_entry`). A block added after A12.5 is tagged "A12.5".
-SEMANTICS = ("recorded", "A12.5")
+#: "A12.6" (2026-12-09) is the A12.5 reserve rule with the K1g_PERM positive control in place of K1g_POS
+#: (P3 only): a fresh P3 block is registered with one line, `"semantics": "A12.6"`.
+SEMANTICS = ("recorded", "A12.5", "A12.6")
 BLOCKS = {
     "dev": {"15000-15007": {"seeds": DEV_SEEDS, "reserves": (), "semantics": "recorded"}},
     "P1": {
@@ -341,6 +344,9 @@ P3_ROLES = (
 #: killed night's percepts name, never by a seed's luck
 K1G_PLANT = 3
 P3_ROLES += (("pre_K1gP", "pre_K1g0"), ("twin_K1gP", "pre_K1g0"), ("res_K1gP", "pre_K1gP"))
+#: A12.6: a block tagged "A12.6" runs K1g_PERM where a recorded or A12.5 block runs K1g_POS, never both
+P3_ROLES_A126 = tuple(("K1g_PERM", p) if r == "K1g_POS" else (r, p) for r, p in P3_ROLES)
+_P3_PARENT = {**dict(P3_ROLES), **dict(P3_ROLES_A126)}
 _PERCEPT_BUFFER = ("buf_x", "buf_y", "cats")
 _PERCEPT_MODEL = ("W", "b", "beta", "units", "traj", "ticks")
 #: planted-fault arms: kind -> the reason the guard must report. The first four are READER faults (the
@@ -1349,7 +1355,7 @@ def run_process(role, seed, home, out, head="r2", *, nonce=None, k3_rest=None):
     os.environ["NORD_HOME"] = str(private)
     if role.startswith("fw_"):
         return run_failwrite(role, seed, out)
-    if role in dict(P3_ROLES):
+    if role in _P3_PARENT:
         return run_percept(role, seed, out)
     result = {"role": role, "seed": seed, "head": head}
     motor = _MotorCount()
@@ -1580,6 +1586,81 @@ def _next_refit(neuro):
     }
 
 
+#: A12.6: K1g_PERM draws at most this many whole-label permutations looking for headroom
+K1G_PERM_DRAWS = 64
+K1G_PERM_ONE_CLASS = "K1G_PERM_ONE_CLASS"
+K1G_PERM_NO_HEADROOM = "K1G_PERM_NO_HEADROOM"
+
+
+def _refit_slice(neuro, buf_y):
+    """The held-out slice (x, y) that `NeurogenesisSelfImprove._refit` would score from the labels
+    `buf_y`: the engine's own `refit_holdout` / `marginal_holdout` over the buffer, and None where its
+    early returns end that refit (the same conditions, in the same order)."""
+    import torch
+
+    from snn_data_lake.growth.ng_snn import REFIT_MIN_HOLDOUT, marginal_holdout, refit_holdout
+
+    n = len(neuro._buf_x)
+    holdout, n_cat = refit_holdout(n), len(set(buf_y))
+    if holdout < REFIT_MIN_HOLDOUT or n_cat < 2 or (n - holdout) < n_cat:
+        return None
+    tr_list, va_list = marginal_holdout(buf_y, holdout)
+    if len(va_list) < REFIT_MIN_HOLDOUT or len(tr_list) < n_cat:
+        return None
+    x = torch.tensor(neuro._buf_x, dtype=torch.float32)
+    y = torch.tensor(buf_y, dtype=torch.long)
+    return x[va_list], y[va_list]
+
+
+def _prior_heldout_score(neuro, buf_y):
+    """A12.6: the pre-refit `_model` scored on the slice `_refit_slice` picks from `buf_y`, by the
+    refit's own scoring (`NGSNN.predict`, then the mean of `pred == y`). None when there is no prior
+    model or that labelling ends the refit early. Reads only pre-refit state; `decide`'s two
+    disclosure counters are put back, so nothing of the model moves."""
+    model, held = neuro._model, _refit_slice(neuro, buf_y)
+    if model is None or held is None:
+        return None
+    x_te, y_te = held
+    counters = {k: getattr(model, k, 0) for k in ("last_abstentions_", "last_unanswerable_")}
+    try:
+        pred = model.predict(x_te)
+        return (pred == y_te.to(model.device)).float().mean().item()
+    finally:
+        for k, v in counters.items():
+            setattr(model, k, v)
+
+
+def _k1g_perm(neuro, seed):
+    """A12.6: ONE seeded whole-label permutation of `_buf_y` (training and held-out rows), applied in
+    place. Its own RNG, keyed (seed, "K1g_PERM"), so no other stream gives up a draw. It redraws, up to
+    K1G_PERM_DRAWS times, until (a) the permutation differs from the original and (b) the prior model
+    scores below 1.0 on the slice the refit would hold out from the PERMUTED labels (no prior model: the
+    refit has everything to earn). Reads no outcome of any refit. INVALID, by name and with `_buf_y`
+    untouched: the whole buffer holds one class (every permutation is the identity) or 64 draws found no
+    headroom. Returns the record: draws, the prior's held-out score after the permutation, `invalid`."""
+    import zlib
+
+    y = list(neuro._buf_y)
+    rec = {"draws": 0, "prior_score": None, "invalid": None, "classes": len(set(y))}
+    if len(set(y)) < 2:
+        rec["invalid"] = K1G_PERM_ONE_CLASS
+        return rec
+    rng = random.Random(zlib.crc32(f"{seed}|K1g_PERM".encode()))
+    for draw in range(1, K1G_PERM_DRAWS + 1):
+        perm = list(y)
+        rng.shuffle(perm)
+        rec["draws"] = draw
+        if perm == y or _refit_slice(neuro, perm) is None:
+            continue
+        score = _prior_heldout_score(neuro, perm)
+        if score is None or score < 1.0:
+            neuro._buf_y = perm
+            rec["prior_score"], rec["perm"] = score, perm
+            return rec
+    rec["invalid"] = K1G_PERM_NO_HEADROOM
+    return rec
+
+
 def run_percept(role, seed, out):
     """One K1g process (2.10), CPU (CUDA refits are not claimed deterministic). `pre_K1g0` runs
     session 1 to a completed night and closes. `pre_K1g` runs session 2 past a refit of its own and
@@ -1597,7 +1678,7 @@ def run_percept(role, seed, out):
         result["planted"] = _plant(kind, percept=True)
         if role.endswith("_off"):
             _neuter(kind, percept=True)
-    restoring = dict(P3_ROLES)[role] in ("pre_K1g", "pre_K1gP")
+    restoring = _P3_PARENT[role] in ("pre_K1g", "pre_K1gP")
     if restoring:
         result["reader"] = _reader_view()
     _track_clock(role, result)
@@ -1631,7 +1712,10 @@ def run_percept(role, seed, out):
                 if role == "K1g_POS":
                     half = len(neuro._buf_y) // 2
                     neuro._buf_y = neuro._buf_y[half:] + neuro._buf_y[:half]
-                if role not in ("pre_K1g", "pre_K1gP"):
+                if role == "K1g_PERM":
+                    result["perm"] = _k1g_perm(neuro, seed)
+                invalid = (result.get("perm") or {}).get("invalid")
+                if role not in ("pre_K1g", "pre_K1gP") and not invalid:  # INVALID: no refit read
                     result["model"] = _next_refit(neuro)
                 _write(out, result)
                 os._exit(0)
@@ -2625,7 +2709,7 @@ K3_PHASE_REFUSED = (
 )
 
 
-def c7_seed(arms):
+def c7_seed(arms, semantics="recorded"):
     """R2-c7 (2.10, part P3) on one seed: K1g's restore equals the uninterrupted twin (the buffer and
     the next refit) and leaves the chronology untouched, read as a four-cell table on (pre_K1g
     WROTE a circadian record (a truthy `_flush_circadian` return, never a mere call), the restore
@@ -2633,11 +2717,15 @@ def c7_seed(arms):
     (`K1G_CHRONO_FLUSH_FAILED`), whatever the restore carries; (yes, yes) scored; (yes, no) FAIL;
     (no, yes) FAIL by name (`K1G_CHRONO_NO_LINEAGE`); (no, no) refused by name; CROSS and O_buf each move it; each planted
     percept red reads as `_percept_planted_entry`; the shuffled-buffer positive control's refit
-    differs. Its own incomplete list: a P1/P2 arm never makes a P3 seed INVALID (2.3, A6)."""
+    differs. Its own incomplete list: a P1/P2 arm never makes a P3 seed INVALID (2.3, A6).
+    `semantics` "A12.6": the positive control is K1g_PERM (`_k1g_perm`), INVALID by its own two named
+    reasons and never by the twin's saturation, which is reported only."""
+    a126 = semantics == "A12.6"
+    roles = P3_ROLES_A126 if a126 else P3_ROLES
     get, twin = arms.get, arms.get("twin_K1g")
-    incomplete = [r for r, _ in P3_ROLES if not r.startswith("pre_") and not _complete(get(r))]
+    incomplete = [r for r, _ in roles if not r.startswith("pre_") and not _complete(get(r))]
     incomplete += [
-        r for r, _ in P3_ROLES if r.startswith("pre_") and (not get(r) or "error" in get(r))
+        r for r, _ in roles if r.startswith("pre_") and (not get(r) or "error" in get(r))
     ]
     twin_model = (twin or {}).get("model") or {}
     if _complete(twin) and not twin_model.get("refit_row"):
@@ -2695,8 +2783,14 @@ def c7_seed(arms):
     else:  # it did, so the restore must carry it: a dropped record is a FAIL, never a refusal
         chrono_ok = _clock_clean(res, pre)
         chrono = {"scored": True, "clean": chrono_ok}
-    pos = get("K1g_POS") or {}
+    pos_role = "K1g_PERM" if a126 else "K1g_POS"
+    pos = get(pos_role) or {}
     pos_model = pos.get("model") or {}
+    perm = pos.get("perm") if a126 else None
+    if a126 and _complete(pos) and not isinstance(perm, dict):
+        incomplete.append(pos_role)  # a K1g_PERM record that names no permutation reading
+    saturated = _saturated(twin_model)  # A12.2: a saturated fit has no headroom to perturb
+    perm_invalid = (perm or {}).get("invalid")
     control = (
         _complete(pos)
         and _complete(twin)
@@ -2704,8 +2798,10 @@ def c7_seed(arms):
         and "error" not in pos_model
         and any(pos_model.get(k) != twin_model.get(k) for k in ("W", "beta"))
     )
-    saturated = _saturated(twin_model)  # A12.2: a saturated fit has no headroom to perturb
-    control = control and not saturated
+    if a126:  # A12.6: the twin's saturation is report-only; a named INVALID reason is never a fire
+        control = control and not perm_invalid
+    else:
+        control = control and not saturated
     ok = (
         k1g
         and k1g_planted
@@ -2721,13 +2817,36 @@ def c7_seed(arms):
         "reds": reds,
         "planted": planted,
         "positive_control": control,
-        "positive_control_invalid": K1G_POS_SATURATED if saturated else None,
+        "positive_control_invalid": (
+            (perm_invalid or None) if a126 else (K1G_POS_SATURATED if saturated else None)
+        ),
         "heldout_single_class": _heldout_single_class(twin),
         "chrono": chrono,
         "incomplete": incomplete,
         "arms_complete": not incomplete,
         "ok": ok,
+        # A12.6 only: a recorded or A12.5 record is byte-identical to what it was
+        **(
+            {
+                "positive_control_role": pos_role,
+                "saturated": saturated,  # report-only
+                "perm": {
+                    k: (perm or {}).get(k) for k in ("draws", "prior_score", "invalid", "classes")
+                }
+                if isinstance(perm, dict)
+                else None,
+            }
+            if a126
+            else {}
+        ),
     }
+
+
+def _arms_semantics(arms):
+    """The semantics of the registered P3 block the seed of `twin_K1g` belongs to ("recorded" when it
+    names none): the block's registry entry decides which positive control a seed's arms were read by."""
+    seed = (arms.get("twin_K1g") or {}).get("seed")
+    return "recorded" if seed is None else _p3_semantics([seed])
 
 
 def seed_comparisons(arms, base=None):
@@ -2797,7 +2916,7 @@ def seed_comparisons(arms, base=None):
         ),
         "c4_comparator": comparator_controls(get("twin_K2")),
         "c8": c8_seed(arms),
-        "c7": c7_seed(arms),
+        "c7": c7_seed(arms, _arms_semantics(arms)),
     }
     for role in (*_RED_TWIN, "O_rngv"):
         arm = get(role) or {}
@@ -2969,16 +3088,19 @@ def _block_entry(part, seeds):
             f"not read: block {part} {label} has semantics {entry.get('semantics')!r}, not one of "
             f"{SEMANTICS}: an unmarked block fails closed"
         )
+    if entry["semantics"] == "A12.6" and part != "P3":
+        raise ValueError(f"not read: semantics 'A12.6' is P3's (K1g_PERM), not part {part!r}'s")
     return label, entry
 
 
 def _reserve_block(part, seeds):
-    """A12.5: True when `seeds` are a block registered with semantics "A12.5": BLOCK_SEEDS seeds then
-    up to MAX_RESERVES reserves, in registry order. A partial or out-of-order list raises. A block
-    registered "recorded" (the dev block, P1, the spent P2/P3 blocks) keeps the old rule: False."""
+    """A12.5: True when `seeds` are a block registered with semantics "A12.5" or "A12.6" (the same
+    reserve rule): BLOCK_SEEDS seeds then up to MAX_RESERVES reserves, in registry order. A partial or
+    out-of-order list raises. A block registered "recorded" (the dev block, P1, the spent P2/P3 blocks)
+    keeps the old rule: False."""
     seeds = list(seeds)
     label, entry = _block_entry(part, seeds)
-    if entry["semantics"] != "A12.5":
+    if entry["semantics"] not in ("A12.5", "A12.6"):
         return False
     block = tuple(entry["seeds"]) + tuple(entry["reserves"])
     if seeds != list(block[: len(seeds)]) or not BLOCK_SEEDS <= len(seeds) <= len(block):
@@ -3020,6 +3142,22 @@ def _preconditions(per_seed, seeds, part, reserve):
     return incomplete, invalid, sat, no_move
 
 
+def _one_control(per_seed, seeds, part):
+    """A12.6: a block reads under ONE positive control, never the other's. A block tagged "A12.6" reads
+    K1g_PERM records, every other block K1g_POS records (a record from before A12.6 carries no role:
+    it is K1g_POS's); a mismatch raises ValueError naming the seeds and the control."""
+    if part not in ("dev", "P3"):
+        return
+    want = "K1g_PERM" if _block_entry(part, seeds)[1]["semantics"] == "A12.6" else "K1g_POS"
+    got = {s: (per_seed[s].get("c7") or {}).get("positive_control_role", "K1g_POS") for s in seeds}
+    wrong = {s: r for s, r in got.items() if r != want}
+    if wrong:
+        raise ValueError(
+            f"not read: the block's semantics read {want}, but seeds {sorted(wrong)} carry "
+            f"{sorted(set(wrong.values()))} records: a block never reads the other control"
+        )
+
+
 def reserves_needed(per_seed, seeds):
     """A12.5: how many more reserves a rerun block must run before it can be read: 0 (every bar has
     BLOCK_SEEDS valid seeds among the seeds run so far, or `seeds` is not a rerun block), 1 or 2, or
@@ -3030,6 +3168,7 @@ def reserves_needed(per_seed, seeds):
     part = check_seeds(seeds, reading=True)
     if not _reserve_block(part, seeds):
         return 0
+    _one_control(per_seed, list(seeds), part)
     seeds = list(seeds)
     incomplete, invalid, sat, no_move = _preconditions(per_seed, seeds, part, True)
     if part == "P3":
@@ -3063,6 +3202,7 @@ def verdict(per_seed, seeds):
         raise ValueError(f"not read: seeds ran on unequal perception tiers/asset shas {tiers}")
     c7_of = lambda s: per_seed[s].get("c7") or {}  # noqa: E731
     reserve = _reserve_block(part, seeds)
+    _one_control(per_seed, seeds, part)
     need = reserves_needed(per_seed, seeds) if reserve else 0
     if 0 < need <= MAX_RESERVES:  # A12.5: a partial block is never read
         raise ValueError(
@@ -3205,9 +3345,19 @@ def _check_base(src):
     return head
 
 
-def run_seed(seed, out_dir, head="r2", src=None, roles=None):
+def _p3_semantics(seeds):
+    """The semantics tag of the registered P3 block holding `seeds`; "recorded" where none does."""
+    try:
+        return _block_entry("P3", seeds)[1]["semantics"]
+    except ValueError:
+        return "recorded"
+
+
+def run_seed(seed, out_dir, head="r2", src=None, roles=None, semantics=None):
     """All of one seed's processes for one head, each on its own home; restoring arms get a copy of
-    their parent's home. Returns {role: record}. `roles` selects a subset (parents included)."""
+    their parent's home. Returns {role: record}. `roles` selects a subset (parents included). A P3
+    seed of a block tagged "A12.6" runs K1g_PERM where every other P3 seed runs K1g_POS (`semantics`
+    overrides the registry's tag: the report-only replay of spent states)."""
     part = check_seeds([seed])
     if head == "base":  # the I arms run the base tree, never this one relabelled
         if not src:
@@ -3221,7 +3371,9 @@ def run_seed(seed, out_dir, head="r2", src=None, roles=None):
     # the R2 arms, the dev block both
     table = BASE_ROLES
     if head == "r2":
-        table = {"P3": P3_ROLES, "P1": R2_ROLES, "P2": R2_ROLES}.get(part, R2_ROLES + P3_ROLES)
+        a126 = (semantics or _p3_semantics([seed])) == "A12.6"
+        p3_table = P3_ROLES_A126 if a126 else P3_ROLES
+        table = {"P3": p3_table, "P1": R2_ROLES, "P2": R2_ROLES}.get(part, R2_ROLES + P3_ROLES)
     if roles is not None:
         parent_of, roles = dict(table), set(roles)
         for role in list(roles):
@@ -3342,6 +3494,8 @@ def _selfcheck():
     assert not c3_moves(still)["valid"] and c3_moves(moved)["valid"], "A12.1: no move is INVALID"
     assert _saturated({"traj": [[20, 2, 1.0], [40, 2, 1.0]]})
     assert not _saturated({"traj": [[20, 2, 1.0], [40, 2, 0.9]]}), "A12.2: only a saturated twin"
+    one_class = _k1g_perm(types.SimpleNamespace(_buf_y=[1, 1, 1]), 0)
+    assert one_class["invalid"] == K1G_PERM_ONE_CLASS, "A12.6: a one-class buffer is named INVALID"
     print(
         "replay_hydration selfcheck: OK -- equal/ulp/swap/latched/chronology/INVALID-seed reds fire"
     )
