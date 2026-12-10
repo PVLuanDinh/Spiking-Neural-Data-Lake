@@ -230,6 +230,10 @@ ENGINE_IMPORTERS = {
     "growth/growth_stop.py",
     "growth/neurogenesis_engine.py",
     "infra/device.py",
+    "instruments/ci1_eval.py",  # DATED 2026-12-10 (compose, A+B): a label only -- the class is
+    # named in the file's `# distinct-from:` line, never imported or called. Expires when T6 retires
+    # NeurogenesisSelfImprove (the class leaves the tree, so the label goes with it).
+    "instruments/ci1_ledger.py",  # DATED 2026-12-10, same reason and expiry as ci1_eval.py
     "instruments/g5_readout_cells.py",
     "instruments/memory_diagnostic.py",
     "instruments/replay_hydration.py",
