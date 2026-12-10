@@ -1,0 +1,14 @@
+B6-dormancy_gate start=2026-11-06 20:31:18 -0600 end=2026-11-06 20:31:49 -0600 rc=0 log=D:/AI-project/lanes/tickets/DESIGN-ROWS-1106/D3/logs/B6-dormancy_gate.log sha12=9e67916d3640
+B6-method_dormancy_gate start=2026-11-06 20:31:50 -0600 end=2026-11-06 20:32:19 -0600 rc=0 log=D:/AI-project/lanes/tickets/DESIGN-ROWS-1106/D3/logs/B6-method_dormancy_gate.log sha12=2cd3f239e513
+B6-import_manifest start=2026-11-06 20:32:19 -0600 end=2026-11-06 20:32:26 -0600 rc=0 log=D:/AI-project/lanes/tickets/DESIGN-ROWS-1106/D3/logs/B6-import_manifest.log sha12=6d4ce71fc9f2
+B6-replication_guard start=2026-11-06 20:32:26 -0600 end=2026-11-06 20:32:30 -0600 rc=0 log=D:/AI-project/lanes/tickets/DESIGN-ROWS-1106/D3/logs/B6-replication_guard.log sha12=69d790b0aa08
+B6-p4c_ratchet start=2026-11-06 20:32:31 -0600 end=2026-11-06 20:32:31 -0600 rc=0 log=D:/AI-project/lanes/tickets/DESIGN-ROWS-1106/D3/logs/B6-p4c_ratchet.log sha12=6fdcdb169f52
+B6-p5b_gate start=2026-11-06 20:32:32 -0600 end=2026-11-06 20:32:33 -0600 rc=0 log=D:/AI-project/lanes/tickets/DESIGN-ROWS-1106/D3/logs/B6-p5b_gate.log sha12=cd37b1758991
+B6-p6_gate start=2026-11-06 20:32:33 -0600 end=2026-11-06 20:32:43 -0600 rc=0 log=D:/AI-project/lanes/tickets/DESIGN-ROWS-1106/D3/logs/B6-p6_gate.log sha12=9468d011f2d7
+B6-dependency_ledger start=2026-11-06 20:32:44 -0600 end=2026-11-06 20:32:54 -0600 rc=0 log=D:/AI-project/lanes/tickets/DESIGN-ROWS-1106/D3/logs/B6-dependency_ledger.log sha12=4e81f3b8a45f
+B6-red_reachability start=2026-11-06 20:32:55 -0600 end=2026-11-06 20:32:58 -0600 rc=0 log=D:/AI-project/lanes/tickets/DESIGN-ROWS-1106/D3/logs/B6-red_reachability.log sha12=d09cd8a916d2
+B6-null_scale_gate start=2026-11-06 20:32:59 -0600 end=2026-11-06 20:33:00 -0600 rc=0 log=D:/AI-project/lanes/tickets/DESIGN-ROWS-1106/D3/logs/B6-null_scale_gate.log sha12=b00087cc76d1
+B6-eprop_transport_gate start=2026-11-06 20:33:01 -0600 end=2026-11-06 20:33:39 -0600 rc=0 log=D:/AI-project/lanes/tickets/DESIGN-ROWS-1106/D3/logs/B6-eprop_transport_gate.log sha12=e1e2cf28e373
+B6-gradient_claim_gate start=2026-11-06 20:33:40 -0600 end=2026-11-06 20:33:44 -0600 rc=1 log=D:/AI-project/lanes/tickets/DESIGN-ROWS-1106/D3/logs/B6-gradient_claim_gate.log sha12=b5e24658d83d
+B6-determinism_gate start=2026-11-06 20:33:45 -0600 end=2026-11-06 20:33:52 -0600 rc=0 log=D:/AI-project/lanes/tickets/DESIGN-ROWS-1106/D3/logs/B6-determinism_gate.log sha12=bde3443ec727
+B6-replay_gate start=2026-11-06 20:33:53 -0600 end=2026-11-06 20:33:54 -0600 rc=0 log=D:/AI-project/lanes/tickets/DESIGN-ROWS-1106/D3/logs/B6-replay_gate.log sha12=3c6336e04ab8

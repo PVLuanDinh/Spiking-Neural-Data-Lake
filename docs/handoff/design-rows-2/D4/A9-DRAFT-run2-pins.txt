@@ -1,0 +1,17 @@
+
+## A9. Amendment HEADER_TIME (D-239; append-only; PREREG TEXT ONLY, no code, no data)
+
+DRAFT by builder-1, NOT APPENDED. Fill every <FILL> from the integrator's 'K re-pointed onto the landed head' line and from git.exe reads at that moment; append only when none is left. Names the shas s7 run2 measures (A8.6: "the A7 run2 text must name that K sha") and freezes the driver. Base file sha12 <FILL: PREREG.md sha12 at append time> (<FILL> B, 0 CR), pure append. Nothing else moves.
+
+**A9.1 The two arms (full 40-hex, read with git.exe at append time).**
+- HEAD arm = int3 head = <FILL 40-hex> (short <FILL 8-hex>), what `git rev-parse claude/int3` reads at run2 preflight (A6.1 / A7.5).
+- D4 arm = K, re-replayed onto that head, descending from it, containing the A8 probe fold = <FILL 40-hex> (short <FILL 8-hex>). It contains the widened probe (kernel_tick.py `PROBE_V_RESET = -0.3`) and tests/test_kernel_fp_widen.py; the preflight refuses a K that lacks either (review #9557 M1).
+- Identity chain: the K replay is '=' to d66b23b0 (range-diff all '='), acks <FILL: review numbers>; the K fold d66b23b0 gate: gate-d66b23b0.log sha12 99bc2563c438, 21/21 RC=0, pinned pyd 81e1208d4041.
+
+**A9.2 The worktrees and the asset.** NEW detached worktrees `lanes\s7-head-<HEAD8>` and `lanes\s7-k-<K8>`, each at exactly its sha, `git status --porcelain -- src` = 0. The pyd is copied from `lanes\s7-k-0cc96377` (sha12 81e1208d4041), NOT from the main checkout (main's is 918dabe93a8c).
+
+**A9.3 The driver.** `lanes\tickets\D4-DYNAMICS\s7_run2.ps1`, sha12 <FILL>, params `-HeadSha <HEAD8> -KSha <K8>`; argv per A7.2 verbatim (`--heavy-window --ticks PD9101=16000,PD9102=16000,W2=16000`), `--out tickcost_out\run2` (A7.4). Its PREREG pin is the sha12 this append produces (<FILL: post-A9 sha12>), a value the script reads from this section; the harness pins stay driver 54ce06289be3, child 35b372c8039f, analyze b5b901ca040d, README 4132ddfd63f7.
+
+**A9.4 Unchanged, stated.** A7.2-A7.7 and A8.1-A8.6 stand as written; the A7.6 disposition applies unchanged (W2 step-0 k* > 25 again = INCONCLUSIVE-BY-INSTRUMENT, no third try).
+
+**A9.5 Acks asked on the NEW sha, before the run.** reviewer-3, g5-reviewer, reviewer-2 on this text and on s7_run2.ps1 <FILL sha12>; the integrator runs it in W1 only after those and under HEAVY-RUN.lock.

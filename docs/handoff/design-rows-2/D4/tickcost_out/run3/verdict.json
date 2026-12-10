@@ -1,0 +1,24 @@
+{
+ "bar": 0.05,
+ "cpu_other_max_pct": 12.0,
+ "widths": {
+  "PD9101": {
+   "verdict": "VOID",
+   "error": "AssertionError('no rows')"
+  }
+ },
+ "monitor_known_positive": {
+  "loaded_max_other": 85.09,
+  "loaded_fired": true,
+  "load_threads": 8,
+  "pass": true
+ },
+ "overall": "VOID",
+ "void_counts": {
+  "PD9101": {
+   "step0": null,
+   "counted": null
+  }
+ },
+ "analyzer_sha256": "b5b901ca040d974fa4e2db7d62ae33949a07056b8587d8c1fb52017899568657"
+}

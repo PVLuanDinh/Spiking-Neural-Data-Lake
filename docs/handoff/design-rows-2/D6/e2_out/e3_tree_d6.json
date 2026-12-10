@@ -1,0 +1,14 @@
+{
+ "live_pool": {
+  "B_per_edge": 29.890625,
+  "bytes": 244864,
+  "edges": 8192
+ },
+ "pkg": "D:\\AI-project\\lanes\\b1-d6-int8-1106\\src\\snn_data_lake\\__init__.py",
+ "singleton": {
+  "B_per_edge": 722.79696,
+  "bytes": 36139848,
+  "edges": 50000
+ },
+ "tag": "d6"
+}

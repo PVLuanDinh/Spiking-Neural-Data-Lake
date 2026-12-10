@@ -1,0 +1,147 @@
+{
+ "int3": "2f5a9c22dd305da70651921a5a1ce9c896d7142e",
+ "items": {
+  "a": {
+   "aa": true,
+   "control_9002": "08bcb0d604005766a739ef97674d6509709eff40cd8ba6b103c50a36ad0ba271",
+   "control_aa": true,
+   "control_differs": true,
+   "golden_t1": "8a3bdfef96cef0cd4fd553bd2e75abf6ee0c587d2c0e40bc83964d2b8f3c5650",
+   "golden_t2": "8a3bdfef96cef0cd4fd553bd2e75abf6ee0c587d2c0e40bc83964d2b8f3c5650",
+   "spikes": 4511,
+   "threads_equal": true
+  },
+  "b": {
+   "carried": {
+    "aa": true,
+    "control": "c0747daa2d95d0a61265dd1b4d85377866194ed51fc8bb9e5dfd282dbb9b2092",
+    "control_aa": true,
+    "control_differs": true,
+    "golden": "f88a6876f221bd87665a0bfb1bebc381e895736a494e49de0394fd10f234a29a",
+    "nonzero_outputs": 298
+   },
+   "forms_all_equal": true,
+   "reset": {
+    "aa": true,
+    "control": "c0747daa2d95d0a61265dd1b4d85377866194ed51fc8bb9e5dfd282dbb9b2092",
+    "control_aa": true,
+    "control_differs": true,
+    "golden": "f88a6876f221bd87665a0bfb1bebc381e895736a494e49de0394fd10f234a29a",
+    "nonzero_outputs": 298
+   },
+   "settled": {
+    "aa": true,
+    "control": "c0747daa2d95d0a61265dd1b4d85377866194ed51fc8bb9e5dfd282dbb9b2092",
+    "control_aa": true,
+    "control_differs": true,
+    "golden": "f88a6876f221bd87665a0bfb1bebc381e895736a494e49de0394fd10f234a29a",
+    "nonzero_outputs": 298
+   },
+   "window": 256
+  },
+  "c": {
+   "aa": true,
+   "control": "b0bf5eb01f566367d41623b61e91c932a8ef4d8dccfe9f0123e35dfea3414d49",
+   "control_aa": true,
+   "control_differs": true,
+   "forward": {
+    "activity_crc": 3094334830,
+    "phi_crc": 3094334830,
+    "state": 3774079814,
+    "steps": 8
+   },
+   "golden": "d792f06477514f3475b74a8bd0e1c993140dc3405c9e51a793c9a32e2cf3f45e",
+   "hosted": {
+    "activity_crc": 3635716220,
+    "phi_crc": 3635716220,
+    "state": 4205322370,
+    "steps": 8
+   },
+   "unseeded_steps": 8
+  },
+  "d": {
+   "aa": true,
+   "control_aa": true,
+   "control_differs": false,
+   "control_roll_x": [
+    1,
+    null,
+    null
+   ],
+   "golden": [
+    1,
+    null,
+    null
+   ],
+   "golden_sha": "d767b5d2f36b308b41b36b8f6e5a4eebd836021eeb11558080716a90bff1f84a",
+   "informational_roll_feed_NOT_a_registered_control": [
+    null,
+    1,
+    null
+   ]
+  },
+  "e": {
+   "aa_members": true,
+   "aa_members_after_2_5s": true,
+   "aa_raw_after_2_5s": true,
+   "aa_raw_back_to_back": true,
+   "control_differs": true,
+   "control_members": "9f8e6d3b106cc2dbac618a653edfbb4bfdd9d79332db6de4249ed101afbb3861",
+   "members_golden": "82c3360c7eddd45f6142874d4e783b30535bad6414b6ecf8a21ae9adab79eadf",
+   "raw_golden": "f87808ff2b4b574aae1819e02067f2ff11bc066a128f27d8a09f1178475d4e29",
+   "zip_dates": [
+    [
+     [
+      1980,
+      1,
+      1,
+      0,
+      0,
+      0
+     ]
+    ],
+    [
+     [
+      1980,
+      1,
+      1,
+      0,
+      0,
+      0
+     ]
+    ]
+   ]
+  },
+  "f": {
+   "aa_members": true,
+   "aa_members_after_2_5s": true,
+   "aa_raw_after_2_5s": true,
+   "aa_raw_back_to_back": true,
+   "control_differs": true,
+   "control_members_51": "e2c78bc8763e721ce3847a9ee4d82d6d134550b32bea9286b84739fa42c2e2cc",
+   "members_golden": "d4add9b9476fe974afc2b94073e255e29543000db334c308f55abcd70f5128a9",
+   "raw_golden": "d02f9c153a756b0883d77025f5779d354e68a237932029ac8365e7f16ba91600"
+  },
+  "g": {
+   "aa_canonical": true,
+   "aa_raw": true,
+   "control_9002": {
+    "canonical_sha": "99ecbab18c6c3af7697ffe2f51f3a5d47a845ae8998f29c14883941d6d866b47",
+    "fired_now": 0,
+    "pool_count": 3,
+    "raw_sha": "590948c2d49eb5b46f3b84ac4cd9ff97d6806a3b94b81d506b3582049cfbaf5c"
+   },
+   "control_differs": true,
+   "golden": {
+    "canonical_sha": "15264351e3379dfebd3fcaec4f6528791f630c2a0778243f8f0299d9ba38d680",
+    "fired_now": 0,
+    "pool_count": 3,
+    "raw_sha": "2cf19e30108d1ad188fcf73315850acc11c0a5a44768f87bcc2699de083dc56c"
+   },
+   "seconds": 0.05
+  }
+ },
+ "peak_working_set_mb": 536.8,
+ "preregistration_sha256": "06ef6952d1df2e2ff0b5d1a89edb73517d8655292ab2f5801d8d0819103762c9",
+ "wall_seconds": 7.49
+}

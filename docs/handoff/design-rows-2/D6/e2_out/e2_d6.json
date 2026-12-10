@@ -1,0 +1,68 @@
+{
+ "E7_b16": {
+  "live_edges_equal": true,
+  "params_fp_equal": true
+ },
+ "T10": "refused: REFUSED: empty record: was the flag ON?",
+ "T14": "refused: ValueError: REFUSED: one install point per pool: a state-level recorder is present",
+ "binding": {
+  "carried": "trains EQUAL",
+  "reset": "trains EQUAL",
+  "settled": "trains EQUAL"
+ },
+ "forms": {
+  "carried": {
+   "acc_dtype": "int32",
+   "descriptive": {
+    "activity_crc": 2547229255,
+    "phi_crc": 3065246923,
+    "state": 977504894,
+    "state_chain": 2673884131,
+    "steps": 256
+   },
+   "final_fp": 977504894,
+   "rows": 256,
+   "rows_sha256": "44a6160f39633873f5aef43052f35e3ccd26b0d584c020be6a27437c72d66141",
+   "state_chain": 2673884131,
+   "storage": [
+    "int16"
+   ]
+  },
+  "reset": {
+   "acc_dtype": "int32",
+   "descriptive": {
+    "activity_crc": 2257140883,
+    "phi_crc": 43719709,
+    "state": 3445266216,
+    "state_chain": 1767097051,
+    "steps": 256
+   },
+   "final_fp": 3445266216,
+   "rows": 256,
+   "rows_sha256": "bda8e9a376a723383e38aefb9b5103fbd7316b68d25c49e4c2db2c422a0890ef",
+   "state_chain": 1767097051,
+   "storage": [
+    "int16"
+   ]
+  },
+  "settled": {
+   "acc_dtype": "int32",
+   "descriptive": {
+    "activity_crc": 3133180870,
+    "phi_crc": 2536526036,
+    "state": 3746081988,
+    "state_chain": 1629502622,
+    "steps": 2048
+   },
+   "final_fp": 3746081988,
+   "rows": 2048,
+   "rows_sha256": "8b19343c96ee8069dbff4de434cd7832a8bc0f9c3d66207a706151a875072717",
+   "state_chain": 1629502622,
+   "storage": [
+    "int16"
+   ]
+  }
+ },
+ "pkg": "D:\\AI-project\\lanes\\b1-d6-int8-1106\\src\\snn_data_lake\\__init__.py",
+ "tag": "d6"
+}

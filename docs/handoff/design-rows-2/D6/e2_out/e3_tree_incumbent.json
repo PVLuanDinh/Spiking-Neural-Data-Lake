@@ -1,0 +1,14 @@
+{
+ "live_pool": {
+  "B_per_edge": 35.890625,
+  "bytes": 294016,
+  "edges": 8192
+ },
+ "pkg": "D:\\AI-project\\lanes\\b1-d4-dynamics-1106\\src\\snn_data_lake\\__init__.py",
+ "singleton": {
+  "B_per_edge": 728.79696,
+  "bytes": 36439848,
+  "edges": 50000
+ },
+ "tag": "incumbent"
+}

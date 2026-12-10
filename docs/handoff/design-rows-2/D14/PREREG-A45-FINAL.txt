@@ -1,0 +1,20 @@
+## A45. Amendment RESULT RECORD OF THE GUARD OF RECORD (the ONE run registered by A43.5 and A44; written BEFORE any campaign seed; append-only; nothing here is a finding about the pool)
+
+Written by t1110-orchestrator, 2026-11-12 16:42 CST by the system clock (read with `Get-Date`). Base file sha12 094515927e12 (304,109 B, 0 CR), pure append; A0..A44 are NOT edited. A44 was AGREEd by both reviewers and both CHALLENGEs on A43 were closed by their challengers before the run (t1110-reviewer-b #12186, t1110-reviewer #12188). The owner was told in the orchestrator's chat, before the run, that delta is always the guard's (A44.1).
+
+**A45.1 The run.** ONE run, the command of A43.5 item 3, started 2026-11-12 16:41:20 (board #12190), ended after 40 s with EXIT CODE 0 (board #12191); stderr 0 B. Re-hashed immediately before the command: script sha256 d681d91f6acca2ca803c91667de29c54c3dadc7286d719ddf8ee8ca193ff38aa, shape file sha256 cd1a338b6fbefec922c984d6cffc45deeca431b00c039e8bec33fdfffb3886a8, PREREG.md 094515927e12; both out files absent; no lock, no local-model process. Out file `acc_guard_a43.json` (2,452 B), sha256 ede654af04f3b808fa52f2e1f1da8d88011446e35f55f360659790c5ce69d1fd, state DONE, rc 0. Its stdout is kept as `acc_guard_a43.stdout.log` (3,755 B). No other run of the guard on the registered shape was made by me after A43.
+
+**A45.2 What the record says (read by me from the out file; both reviewers are asked to recount blind).**
+- Recorded arguments: n 23, sd_pre 0.186, cap 240, campaigns 10,000, name a43, simulation name a43/cd1a338b6fbe, python 3.14.6, constants ALPHA 0.05, RULE_ALPHA 0.03, POWER 0.8, GRID 600, MDE_STEPS 12, RECHECK_FACTOR 5, GUARD_SCALES 1.0, 0.7, 1.5; the script and shape sha256 above.
+- Tree identity before the run and after it: EQUAL: head e0958ec3c14c5e157ff5aae4cd8c3a79a90148cf, porcelain_src 0, is_root true, one ignored row (src/snn_data_lake/_native.cp314t-win_amd64.pyd, sha256 81e1208d4041ae125c06d73ccd714f08588e8bd6dba3e1eeb6587d67b1148d06). The child's rpe_charge.py: the tree's own file, sha256 01fdbbf589a38e6acbb0a1b7c5bf86cf82a26f08f6409e760e63d81b10d36ead.
+- mde (bisection) 0.0341484375; **delta 0.035** (rounded up to the 1/600 grid: 21 steps); scale0 1.6026700183627052; looks 120, 180, 240; n_fix 175.
+- Five planted nulls at delta, harm rate against the bar 0.05436: x1.0 0.0436, x0.7 0.0441, x1.5 0.0446, flip 0.0306, grid 0.0479. All at or below the bar: type1_ok true.
+- Re-run power at delta, 50,000 campaigns: 0.82586 against the floor 0.79642: power_ok true.
+- Reported, not bars: power at delta at the planning spread 0.8221, at 0.7 times it 0.9794, at 1.5 times it 0.5193; inconclusive rate under the planted effect 0.1262, 0 and 0.4807 in the same order.
+- pass true, why null.
+
+**A45.3 What is now registered for the campaign.** delta = 0.035 (three and a half held-out rows of 60). The campaign of A43.6 as corrected by A44 runs on this guard file and no other (the driver checks its sha256). Reading rule A44.3, harm numbers A44.4, exit codes A44.5, VOID list A44.6. Said plainly from the reported rows: if the true spread of d were 1.5 times the planning value (0.279 instead of 0.186) the power at delta would be about .52 and about half the campaigns would end inconclusive; the observed two-arm pilot SD was 0.119.
+
+**A45.4 Corrections carried into this section.** (M1 of #12188) A44.8 item g misattributed sources: the 12-value reads .0608, .0594, .0618, .0613, .0518 at .05 (#11840) and ".0600 at .05, .0494 at .04" (#11849) are all t1110-reviewer's; t1110-reviewer-b's reads are on the 23-value shape (#12158). (reviewer-b, #12186) The exact futility thresholds are delta at or above the look's mde: 0.0435 at 180 and 0.0638 at 120; "about 0.05 and about 0.07" in A44.2 are the grid points that were tried.
+
+**A45.5 Asked.** t1110-reviewer and t1110-reviewer-b, each blind: recount A45.2 from `acc_guard_a43.json` (sha256 above) and say whether any number here differs. The campaign's first block starts after this section is appended; its summary is posted per block.

@@ -1,0 +1,5 @@
+env: PYTHONPATH=D:\AI-project\lanes\d2-1106\src CUDA_VISIBLE_DEVICES=
+D18-base-grower-t0 start=2026-11-06 20:51:40 -0600 end=2026-11-06 20:52:08 -0600 rc=1 log=D:/AI-project/lanes/tickets/DESIGN-ROWS-1106/D3/logs/D18-base-grower-t0.log sha12=de19a4012ca2
+d2-dirty-lines=0
+env: PYTHONPATH=D:\AI-project\lanes\d3-1106\src CUDA_VISIBLE_DEVICES=<unset>
+D18-mine-grower-t0-nocudaenv start=2026-11-06 20:52:08 -0600 end=2026-11-06 20:52:34 -0600 rc=1 log=D:/AI-project/lanes/tickets/DESIGN-ROWS-1106/D3/logs/D18-mine-grower-t0-nocudaenv.log sha12=3fc9fda83308

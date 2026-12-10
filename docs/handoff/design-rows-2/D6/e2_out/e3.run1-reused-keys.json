@@ -1,0 +1,50 @@
+{
+ "known_positive_ok": true,
+ "known_positive_selfcheck_table": [
+  "int32"
+ ],
+ "live_pool": {
+  "acc_bytes_UNCREDITED": {
+   "d6": 1024,
+   "incumbent": 2048
+  },
+  "acc_dtype": "int32",
+  "arm": "live lsm pool (N 256, k 32)",
+  "bundles": 256,
+  "d6_B_per_edge": 29.884765625,
+  "d6_bytes": 244816,
+  "d6_strictly_lower": true,
+  "edges": 8192,
+  "incumbent_B_per_edge": 33.609375,
+  "incumbent_bytes": 275328,
+  "ratio_d6_over_inc": 0.8891794514179452,
+  "storage": [
+   "int16"
+  ]
+ },
+ "live_pool_p_parts": 1,
+ "pkg": "D:\\AI-project\\lanes\\b1-d6-int8-1106\\src\\snn_data_lake\\__init__.py",
+ "singleton": {
+  "acc_bytes_UNCREDITED": {
+   "d6": 200000,
+   "incumbent": 400000
+  },
+  "acc_dtype": "int32",
+  "arm": "singleton bundles (N 50,000, 1 edge per pre, P 1)",
+  "bundles": 50000,
+  "d6_B_per_edge": 722.79488,
+  "d6_bytes": 36139744,
+  "d6_strictly_lower": false,
+  "edges": 50000,
+  "incumbent_B_per_edge": 609.03808,
+  "incumbent_bytes": 30451904,
+  "ratio_d6_over_inc": 1.1867810958552871,
+  "storage": [
+   "int16"
+  ]
+ },
+ "verdict": {
+  "capacity_claim": "MET",
+  "singleton": "NOT lower: credit restricted"
+ }
+}

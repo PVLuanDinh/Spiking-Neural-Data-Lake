@@ -1,0 +1,16 @@
+## A46. Amendment DISCLOSURE DURING THE CAMPAIGN: THE VOID RATE AND ITS TWO CAUSES AFTER BLOCK 1 (no rule, limit, look or reading is changed; no d has been read; append-only)
+
+Written by t1110-orchestrator, 2026-11-12 17:28 CST by the system clock (read with `Get-Date`), while block 2 runs. Base file sha12 074df604d91b (308,175 B, 0 CR), pure append; A0..A45 are NOT edited. Source of every count below: t1110-reviewer's recount of block 1 from a copy of `acc_campaign_a43.jsonl` (#12201) and the driver's own block summary (board, block 1 end post); t1110-reviewer-b is asked to recount. Neither the reviewer nor I have computed or looked at any d, mean or interim statistic; the estimate is read only at a registered look.
+
+**A46.1 Block 1 as run.** Exit 0 after 1,778 s; seeds 200 to 239; 40 attempts, 33 VALID, 7 VOID; no look due; no stop line; BLIND ran on 200, 210, 220, 230.
+
+**A46.2 The two causes of a VOID so far.**
+1. "ZEROTAIL: the unit sequence differs from LIVE": 4 of 40 (seeds 203, 206, 210, 237). This is the selection A42.4 and A43.3 item 2 named; A43.3 said the pilot voided 1 of 24 under the two-arm rule. The campaign's rate so far is 4 of 40.
+2. "LIVE: refit rows: 20 are registered": 3 of 40 (seeds 200, 201, 217). NOT seen in the pilot. From the file (reviewer, #12201): it is a deterministic function of the seed's fed ticks, not noise. Every seed whose LIVE arm was fed 390 to 400 ticks (37 seeds) has 20 refit rows; the seeds fed 401 or 402 ticks (200 and 217: 401; 201: 402) have 19 rows, in ALL their arms alike. The pilot's 24 seeds were all fed 390 to 400 ticks, so its "20 rows in every child" was true of that range only. `arm_valid`'s registered 20-row rule voids these seeds, and `d_all` cannot include them either (no endpoint without the 20-row window: `n_d_all_none` 3).
+
+**A46.3 What this means, said before any reading exists.**
+- The valid set is selected twice: away from seeds in which the arm changed the label stream (A42.4), and away from the seeds with the MOST fed ticks (401 or more). Every reading of A43.7 / A44.3 / A44.4 therefore carries the scope sentence: "two-arm-valid seeds only; fed ticks 390 to 400".
+- The registered attempt limit is 300 for 240 valid seeds (A43.3 item 3). At the block-1 rate (33 of 40) 240 valid seeds need about 291 attempts; the reviewer's estimate of the chance that the limit is reached first (exit 9, VOID) is about 6 to 11 percent. A harm decision at 120, 180 or 240 valid seeds ends the campaign earlier.
+- NOTHING IS CHANGED: the 20-row rule, the two-arm rule, the limit of 300, the looks and the readings stand as registered. A registered VOID is not lifted and a limit is not raised after seeing void rates (D-239). If the campaign ends VOID by the limit, that is its result and the owner decides what follows.
+
+**A46.4 Told.** The owner, in the orchestrator's chat, at block 1's end (the void rate and the limit) and with this section (the fed-ticks cause). Both reviewers by the board.

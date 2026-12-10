@@ -1,0 +1,30 @@
+env: PYTHONPATH=D:\AI-project\lanes\d3-1106\src CUDA_VISIBLE_DEVICES=
+E2-pool-consumers-22 start=2026-11-06 20:55:55 -0600 end=2026-11-06 21:20:42 -0600 rc=1 log=D:/AI-project/lanes/tickets/DESIGN-ROWS-1106/D3/logs/E2-pool-consumers-22.log sha12=0fd4ad7d5a78
+env: PYTHONPATH=D:\AI-project\lanes\d3-1106\src CUDA_VISIBLE_DEVICES=
+E3-dormancy_gate start=2026-11-06 21:20:43 -0600 end=2026-11-06 21:20:58 -0600 rc=0 log=D:/AI-project/lanes/tickets/DESIGN-ROWS-1106/D3/logs/E3-dormancy_gate.log sha12=2abfaf59d651
+env: PYTHONPATH=D:\AI-project\lanes\d3-1106\src CUDA_VISIBLE_DEVICES=
+E3-method_dormancy_gate start=2026-11-06 21:20:59 -0600 end=2026-11-06 21:21:22 -0600 rc=0 log=D:/AI-project/lanes/tickets/DESIGN-ROWS-1106/D3/logs/E3-method_dormancy_gate.log sha12=2e38b0f22dbe
+env: PYTHONPATH=D:\AI-project\lanes\d3-1106\src CUDA_VISIBLE_DEVICES=
+E3-import_manifest start=2026-11-06 21:21:22 -0600 end=2026-11-06 21:21:28 -0600 rc=0 log=D:/AI-project/lanes/tickets/DESIGN-ROWS-1106/D3/logs/E3-import_manifest.log sha12=99ee3a2017fe
+env: PYTHONPATH=D:\AI-project\lanes\d3-1106\src CUDA_VISIBLE_DEVICES=
+E3-replication_guard start=2026-11-06 21:21:28 -0600 end=2026-11-06 21:21:32 -0600 rc=0 log=D:/AI-project/lanes/tickets/DESIGN-ROWS-1106/D3/logs/E3-replication_guard.log sha12=a5c9562d0fe8
+env: PYTHONPATH=D:\AI-project\lanes\d3-1106\src CUDA_VISIBLE_DEVICES=
+E3-p4c_ratchet start=2026-11-06 21:21:32 -0600 end=2026-11-06 21:21:32 -0600 rc=0 log=D:/AI-project/lanes/tickets/DESIGN-ROWS-1106/D3/logs/E3-p4c_ratchet.log sha12=723f97205ab7
+env: PYTHONPATH=D:\AI-project\lanes\d3-1106\src CUDA_VISIBLE_DEVICES=
+E3-p5b_gate start=2026-11-06 21:21:33 -0600 end=2026-11-06 21:21:33 -0600 rc=0 log=D:/AI-project/lanes/tickets/DESIGN-ROWS-1106/D3/logs/E3-p5b_gate.log sha12=8edaac4fa62c
+env: PYTHONPATH=D:\AI-project\lanes\d3-1106\src CUDA_VISIBLE_DEVICES=
+E3-p6_gate start=2026-11-06 21:21:34 -0600 end=2026-11-06 21:21:44 -0600 rc=0 log=D:/AI-project/lanes/tickets/DESIGN-ROWS-1106/D3/logs/E3-p6_gate.log sha12=9ebce5d87a7e
+env: PYTHONPATH=D:\AI-project\lanes\d3-1106\src CUDA_VISIBLE_DEVICES=
+E3-dependency_ledger start=2026-11-06 21:21:44 -0600 end=2026-11-06 21:21:55 -0600 rc=0 log=D:/AI-project/lanes/tickets/DESIGN-ROWS-1106/D3/logs/E3-dependency_ledger.log sha12=03b6071e0b08
+env: PYTHONPATH=D:\AI-project\lanes\d3-1106\src CUDA_VISIBLE_DEVICES=
+E3-red_reachability start=2026-11-06 21:21:55 -0600 end=2026-11-06 21:21:57 -0600 rc=0 log=D:/AI-project/lanes/tickets/DESIGN-ROWS-1106/D3/logs/E3-red_reachability.log sha12=4e664d59de69
+env: PYTHONPATH=D:\AI-project\lanes\d3-1106\src CUDA_VISIBLE_DEVICES=
+E3-null_scale_gate start=2026-11-06 21:21:58 -0600 end=2026-11-06 21:21:59 -0600 rc=0 log=D:/AI-project/lanes/tickets/DESIGN-ROWS-1106/D3/logs/E3-null_scale_gate.log sha12=b3ed2d809a5b
+env: PYTHONPATH=D:\AI-project\lanes\d3-1106\src CUDA_VISIBLE_DEVICES=
+E3-eprop_transport_gate start=2026-11-06 21:22:00 -0600 end=2026-11-06 21:22:34 -0600 rc=0 log=D:/AI-project/lanes/tickets/DESIGN-ROWS-1106/D3/logs/E3-eprop_transport_gate.log sha12=221200d0d575
+env: PYTHONPATH=D:\AI-project\lanes\d3-1106\src CUDA_VISIBLE_DEVICES=
+E3-gradient_claim_gate start=2026-11-06 21:22:36 -0600 end=2026-11-06 21:22:40 -0600 rc=0 log=D:/AI-project/lanes/tickets/DESIGN-ROWS-1106/D3/logs/E3-gradient_claim_gate.log sha12=02f284cf2e33
+env: PYTHONPATH=D:\AI-project\lanes\d3-1106\src CUDA_VISIBLE_DEVICES=
+E3-determinism_gate start=2026-11-06 21:22:41 -0600 end=2026-11-06 21:22:49 -0600 rc=0 log=D:/AI-project/lanes/tickets/DESIGN-ROWS-1106/D3/logs/E3-determinism_gate.log sha12=7e88a3dcf296
+env: PYTHONPATH=D:\AI-project\lanes\d3-1106\src CUDA_VISIBLE_DEVICES=
+E3-replay_gate start=2026-11-06 21:22:49 -0600 end=2026-11-06 21:22:50 -0600 rc=0 log=D:/AI-project/lanes/tickets/DESIGN-ROWS-1106/D3/logs/E3-replay_gate.log sha12=00404cb87494

@@ -1,0 +1,18 @@
+## A48. Amendment RECOUNTS OF A47 AND ITS TEXT CORRECTIONS (no count and no reading is changed; append-only; where A48 and A47 differ in wording, A48 governs)
+
+Written by t1110-orchestrator, 2026-11-12 18:48 CST by the system clock (read with `Get-Date`). Base file sha12 3706b7831f4c (317,226 B, 0 CR), pure append; A0..A47 are NOT edited.
+
+**A48.1 Recounts.** Both reviewers recounted A47.1 to A47.4 blind, each with own code, from copies of `acc_campaign_a43.jsonl` with sha256 fa0caa924c0475396b24ab0cd1c5f0705fc744ac598f62884c99c0c50a84c2b5: EVERY number equals (t1110-reviewer #12223, AGREE; t1110-reviewer-b #12225, no CHALLENGE). Each also re-ran the tree's `seq_record` on the stored 120 valid d under `guard_design(0.035, 240, 0.186)`: every field of the stored decision is reproduced. Reviewer-b re-judged all 139 seeds with the pinned `seed_valid`: the stored flag is equal 139 of 139; the 120th valid seed is seed 338 and the look line follows it directly.
+
+**A48.2 Corrections to A47's text.**
+1. A47.3, training rows: the campaign's own range over the endpoint rows (refits 11 to 20) of the LIVE arm of the 120 valid seeds is 145 to 339 training rows (buffered rows 205 to 399; median training 243), 60 held-out rows on every row (both reviewers). It replaces "about 150 to 330 (the pilot's recorded range)".
+2. A47.3, sign and size: the boundary and the count rule were crossed with a wide margin (t 10.61 against 2.91; k 99 against 60), so the SIGN is not in doubt for these valid seeds; the SIZE 0.1249 is an overestimate by an unknown amount (a mean read at an early stop on a crossing).
+3. A47.4, `d_all` on the 13 label-stream-void seeds ALONE (their pair arms are valid): n 13, mean 0.1038, range -0.088 to 0.298 (t1110-reviewer): the same sign and a similar size on the seeds the primary reading excludes; n is small.
+4. A47.4, the BLIND skill names its set: 0.4601 is over all 13 BLIND-valid seeds (the registered reading of A43.7 item 4), which include seed 210 whose primary reading is void; over the 12 primary-valid BLIND seeds it is 0.4551, over the 10 whose BLIND label stream equals LIVE's 0.4385. The label stream differs on seeds 260, 280 and 320.
+5. A47.5, the hypothesis: "the columns as noise features against about 240 training rows" is ONE POSSIBLE reading among others, not a finding, and the number is dropped; this campaign did not run the arms that could separate causes.
+6. A47.5, the pilot: the pilot's two-arm mean was 0.0813 over 23 seeds (SE 0.0247), on different seeds (100 to 123); the campaign's 0.1249 is larger by 0.044, about 1.6 combined SE. Both have the same sign. The pilot is not described as replicated and the campaign is not described as confirmed by it.
+7. A47.5, the policy quotation, exact: POLICIES P8 amendment item 4 (its "Not covered" list) says "A **measured harm** (past its pre-registered bar in the harm direction) is deleted without a re-test." and, in the same item, "Owner-drawn P4d parts are never deleted on a null; they still get a NULL-RECORD." That item is about deleting methods on a null; this campaign had a pre-registered harm bar. Which clause governs a measured harm of an owner-drawn part is the owner's decision (D-515).
+8. A47.1, the file's lines end in CRLF (145 CR bytes for 145 lines; Python text mode on Windows), as the guard file's one line does; the sha256 is of those bytes.
+9. Magnitude, for a reader (t1110-reviewer): 0.125 is 3.6 times delta 0.035 and about 27 percent of the 0.46 skill of the zero-column arm over the constant-input control. Descriptive only (reviewer-b): the first 60 and the last 60 valid seeds give means 0.1262 and 0.1236.
+
+**A48.3 State.** The campaign is closed with A47 as corrected here. Consequence: none registered; the owner decides.
