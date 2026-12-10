@@ -28,8 +28,9 @@ or the drafts on other branches. What it missed:
   steps. Section 5 has to be re-cut against it.
 - **Finding 7 is out of date.** The filter's check row has been read.
 
-The plan changes were entered as short pointers to those records (branch commits `8b00e24a2` to `980444916`). A
-corrected revision of this document replaces this one.
+The plan changes were entered as short pointers to those records (branch commits `8b00e24a2` to `980444916`). The
+design that follows this review is `engine-design-2026-12-10.md` in this folder; it re-cuts section 5 against the
+deciding path. This file stays as the record of the review and its three debate rounds.
 
 Luan asked (2026-12-10) for research and design for the whole engine, a check that the plan makes sense, and a
 debate to settle the best design.
