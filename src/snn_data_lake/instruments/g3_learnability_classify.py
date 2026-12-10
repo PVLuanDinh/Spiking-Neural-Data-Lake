@@ -78,7 +78,7 @@ def classify(log, from_epoch=26, cert_keys=None):
 
 # ---- reds (plan r3 step 5), on a small real learner ----------------------------------------------
 def _toy_log(learner, schedule):
-    """Run (code, label) teach steps by epoch on a real learner; log them like the replay."""
+    """Run (code, label) teach steps grouped by epoch on a real learner and log them like the replay."""
     import hashlib
 
     def wd():

@@ -1,22 +1,14 @@
 """G3 learnability, feature-level pair measure (B, report-only, 2026-12-08).
 
-Replays one counted (seed, arm) from its stored rows (warm, exact) to just after its LAST
-draw-related step
-(draw/recert/jitter), then for each conflicting pair of P's held items (same probe text, opposite
-labels):
-  |dphi| = || phi(key_i) - phi(key_j) || on the reader's features (PSP(t_post - rank), the
-  learner's own),
-  |dphi_nofeed| = the same with every grown unit's feed row zeroed (the units' drive removed from
-  the pool),
-  unit_share = 1 - |dphi_nofeed| / |dphi| (the part of the pair's separation the grown units put
-  there).
-Keys are read with posed_keys(held_check=False) on a copy of the fork (nothing on the actor
-changes).
+Replays one counted (seed, arm) from its stored rows (warm, exact) to just after its LAST draw-related step
+(draw/recert/jitter), then for each conflicting pair of P's held items (same probe text, opposite labels):
+  |dphi| = || phi(key_i) - phi(key_j) || on the reader's features (PSP(t_post - rank), the learner's own),
+  |dphi_nofeed| = the same with every grown unit's feed row zeroed (the units' drive removed from the pool),
+  unit_share = 1 - |dphi_nofeed| / |dphi| (the part of the pair's separation the grown units put there).
+Keys are read with posed_keys(held_check=False) on a copy of the fork (nothing on the actor changes).
 
-usage: python g3-learnability-pairfeature-1208.py SEED ARM OUT.json [ROWS.jsonl] [cold]   (from the
-repo root)
-ROWS.jsonl + cold (context-witness r1 dev gate): replay a LIVE cold run's own rows (e.g. the
-CONTEXT rows the
+usage: python g3-learnability-pairfeature-1208.py SEED ARM OUT.json [ROWS.jsonl] [cold]   (from the repo root)
+ROWS.jsonl + cold (context-witness r1 dev gate): replay a LIVE cold run's own rows (e.g. the CONTEXT rows the
 learnability replay wrote) with `teach_key: cold_v1` added at bind, as that run had it.
 """
 
@@ -66,9 +58,7 @@ def main(seed, arm, out, rows_path=None, mode="warm"):
     def step(self, name, compute=None, apply=None):
         rec = self.rows.recorded[self.rows.i] if self.rows.i < len(self.rows.recorded) else None
         local = self.digest
-        self.digest = (
-            (lambda: rec["digest"]) if rec is not None else local
-        )  # cross-platform repr (disclosed)
+        self.digest = (lambda: rec["digest"]) if rec is not None else local  # cross-platform repr (disclosed)
         try:
             r = real_step(self, name, compute, apply)
         finally:
@@ -102,8 +92,7 @@ def main(seed, arm, out, rows_path=None, mode="warm"):
         nofeed = phis()
     finally:
         a.feed = feed
-    # column k of feed = unit k (posed_problem's unit-removal check); zero one unit at a time
-    per_unit = {}
+    per_unit = {}  # column k of feed = unit k (posed_problem's unit-removal check); zero one unit at a time
     for k, u in enumerate(a.units):
         a.feed = [[0.0 if c == k else x for c, x in enumerate(row)] for row in feed]
         try:
@@ -112,43 +101,29 @@ def main(seed, arm, out, rows_path=None, mode="warm"):
             a.feed = feed
     texts = [[t.text for t in ep] for ep in eps]
     pairs = [
-        (i, j)
-        for i in range(len(eps))
-        for j in range(i + 1, len(eps))
+        (i, j) for i in range(len(eps)) for j in range(i + 1, len(eps))
         if texts[i][-1] == texts[j][-1] and labels[i] != labels[j]
     ]
 
     def dist(p, i, j):
-        return math.sqrt(sum((x - y) ** 2 for x, y in zip(p[i], p[j], strict=False)))
+        return math.sqrt(sum((x - y) ** 2 for x, y in zip(p[i], p[j])))
 
     res = {
-        "seed": seed,
-        "arm": arm,
-        "verdict": verdict,
-        "units": [u.unit_id for u in a.units],
+        "seed": seed, "arm": arm, "verdict": verdict, "units": [u.unit_id for u in a.units],
         "pairs": [
             {
-                "i": i,
-                "j": j,
-                "probe": texts[i][-1],
-                "ctx_i": texts[i][:-1],
-                "ctx_j": texts[j][:-1],
-                "dphi": dist(full, i, j),
-                "dphi_nofeed": dist(nofeed, i, j),
-                "unit_share": 1 - dist(nofeed, i, j) / dist(full, i, j)
-                if dist(full, i, j)
-                else None,
+                "i": i, "j": j, "probe": texts[i][-1],
+                "ctx_i": texts[i][:-1], "ctx_j": texts[j][:-1],
+                "dphi": dist(full, i, j), "dphi_nofeed": dist(nofeed, i, j),
+                "unit_share": 1 - dist(nofeed, i, j) / dist(full, i, j) if dist(full, i, j) else None,
                 "without_unit": {u: dist(p, i, j) for u, p in per_unit.items()},
             }
             for i, j in pairs
         ],
     }
     json.dump(res, open(out, "w"), indent=1)
-    print(
-        json.dumps({k: res[k] for k in ("seed", "arm", "verdict", "units")}),
-        [(p["i"], p["j"], round(p["dphi"], 4), round(p["dphi_nofeed"], 4)) for p in res["pairs"]],
-        flush=True,
-    )
+    print(json.dumps({k: res[k] for k in ("seed", "arm", "verdict", "units")}),
+          [(p["i"], p["j"], round(p["dphi"], 4), round(p["dphi_nofeed"], 4)) for p in res["pairs"]], flush=True)
 
 
 if __name__ == "__main__":
