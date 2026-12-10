@@ -8,8 +8,8 @@ API pinned here (the build follows it):
   answers the planted label from `SpikingInteractionLearner.respond`, whatever object it is (live,
   staged, codec copy, restored); when the learner carries `_g9_capture`, the indicator drives of the
   planted label are appended. Every other actor reads unchanged.
-- `posed_plant.identity_planted(brain, plant)`: the OLD plant (keyed on the live learner object), kept
-  only as the mutant these reds must catch."""
+- `posed_plant.identity_planted(brain, plant)`: the OLD plant (keyed on the live learner object),
+  kept only as the mutant these reds must catch."""
 
 import copy
 
@@ -73,7 +73,9 @@ def test_p2_a_restored_actor_outside_the_registry_reads_the_plant():
                 brain._g9_birth_records(),
                 brain._reservoir_of,
                 accept_code_change=brain._g9_accept_code_change,
-                population=None if pop is None else type(pop).from_state(copy.deepcopy(pop.state())),
+                population=(
+                    None if pop is None else type(pop).from_state(copy.deepcopy(pop.state()))
+                ),
             )
             assert copy_ is not live and copy_.reader.learner is not live.reader.learner
             assert brain.held_output_record(XOR, {**brain._g9_actors, XOR: copy_})["digest"] == want
@@ -258,7 +260,7 @@ def test_c1_an_install_that_moves_a_computing_composite_is_refused_naming_it():
 
             bm.Brain.held_output_record, bm.Brain._g9_composite_probe = hor, probe
             try:
-                assert brain.consolidate_posed(TWIN, night=1) is not None
+                assert brain.consolidate_posed(TWIN, night=2) is not None  # night 1 spent
             finally:
                 bm.Brain.held_output_record, bm.Brain._g9_composite_probe = real_hor, real_probe
             assert _answers(brain, TWIN) != ["GOAL"] * 4

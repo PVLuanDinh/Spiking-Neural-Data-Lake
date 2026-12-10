@@ -164,3 +164,27 @@ with the claim scoped; Q3 wordings below. Everything below is folded.
   carries the move: the install moves a dependent composite's answer through its grown unit"; else B's
   sentence and the "computes" debt stays open. c1d's own taught-unit composite stays owed before any
   Part D composite claim.
+
+## 7. Build (2026-12-10)
+
+- tests/posed_plant.py: `planted` (problem-id key, fail closed with `PLANT_NO_CONTEXT`, counter
+  `unscoped`), `scoped` (the wrapper), `identity_planted` (the old plant, mutant only).
+- src/snn_data_lake/engine/brain.py, `consolidate_posed`: GUARD_OTHERS's message names the actors
+  that moved (`... moved: ['c1d']`). No other src change; no pinned function touched.
+- Reds: tests/test_posed_plant.py, 11 pass (P1-P6, C0, C1, C2 x3). tests/test_posed_sleep_install.py
+  37 pass after the message change.
+- Disclosed red fix after the intents commit: C1's mutant install now runs on night 2, because the
+  refused night-1 attempt spends night 1's budget (`consolidate_posed` returned None).
+- C1 mutant (both guards blind): the install goes through, twin GOAL x4 -> changed, c1d's held_out
+  moves with at least one held ANSWER changed (not drives only).
+- C2 outcomes:
+  - A1 (unit out AND its feed into the reader zeroed): installs; c1d unchanged (asserted).
+  - A2 (out only zeroed): CONSOLIDATE_GUARD_OTHERS naming ['c1d'] (c1d still moves).
+  - A3 (feed only zeroed): CONSOLIDATE_GUARD_OTHERS naming ['c1d'] (c1d still moves).
+  So the move needs the grown unit, and either of the unit's two routes (its vote on the answer, its
+  feed into the reader's lines) carries it alone. Pool features without the unit do not move it.
+- Proposed wording (A Q3, first case): "On the alpha port fixture the guard is shown on a composite
+  whose grown unit carries the move: the twin install moves c1d's answer through c1d's grown unit
+  (through its vote or its feed into the reader, either alone); with the unit silenced the same install
+  goes through and c1d does not move." Scope (sec 6.3): alpha Q, taught over planted part answers,
+  right on the 4 combos, not solved on c1d's held items; c1d's taught-unit Part D composite stays owed.

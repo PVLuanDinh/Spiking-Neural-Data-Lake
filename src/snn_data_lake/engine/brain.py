@@ -6803,7 +6803,8 @@ class Brain:
         # every dependent reads through the staged P: `held_output_record(p, staged)` reads a
         # composite's parts from `staged` (registry[p].read_held), `_g9_composite_probe(q, copies)`
         # from {live, **copies}; so an install that moves a dependent is seen here (A 00:05Z red)
-        _need(others_after == others, "CONSOLIDATE_GUARD_OTHERS: another actor's held_out moved")
+        moved = sorted(p for p in others if others_after[p] != others[p])  # A+B 12-10: name them
+        _need(not moved, f"CONSOLIDATE_GUARD_OTHERS: another actor's held_out moved: {moved}")
         _need(probes_after == probes, "CONSOLIDATE_GUARD_PROBE: a composite probe moved")
         names = list(actor.reader.labels)
         leads, right = [], 0
