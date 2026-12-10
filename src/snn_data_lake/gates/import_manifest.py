@@ -192,9 +192,16 @@ ENGINE_INSTRUMENTS_ALLOWLIST = {
     # PR 23; precedent: the D14 row above). It retires with commit 9, when the mask transaction's
     # write half and joint_mask_search.mask_digest move governed-side together.
     ("growth.grower", "instruments.sleep_mask_apply"): 1,  # commit 9: with the retention cut
-    # readout/posed_problem.py -- 4 statements, all function-local
-    ("readout.posed_problem", "instruments.g5_part_d_cells"): 2,  # commit 8: -> readout
-    ("readout.posed_problem", "instruments.g5_readout_cells"): 2,  # commit 8: -> readout
+    # readout/posed_problem.py -- 7 statements, all function-local. GROWN 2026-12-10 by the G3-onto-main
+    # compose, against "the list may only shrink": disclosed (precedent: the D14 and T5 rows above).
+    # da17959fb (2026-12-05, carrier binding item 2) added _behaviour_probe's `g5_part_d_cells as
+    # cells` + `g5_readout_cells.PD_OUTCOME` (the twin learner is built from the cells' own
+    # constructor and PD_H, so a behaviour digest binds the saved learner); 7a951ce32 (2026-12-06,
+    # unit-to-answer path piece 1) added _effect_read_teach's `g5_readout_cells as cells`. Genuine
+    # uses of the instruments' learner constructor and constants; they retire with commit 8 (both
+    # modules -> readout), with the two pairs they join.
+    ("readout.posed_problem", "instruments.g5_part_d_cells"): 3,  # commit 8: -> readout
+    ("readout.posed_problem", "instruments.g5_readout_cells"): 4,  # commit 8: -> readout
 }
 
 
