@@ -188,6 +188,7 @@ def test_hydrating_a_capped_engine_reads_the_live_count_not_the_capped_buffer():
         "refused_events": 0,
         "resync": None,
         "c_read": 2 * (SESSION_LEN - 1),
+        "out_of_scope": 0,  # CI0's scope tally, joined by the G3-onto-main compose (2026-12-10)
     }
 
 

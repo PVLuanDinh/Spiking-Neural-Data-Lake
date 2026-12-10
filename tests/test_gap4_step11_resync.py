@@ -180,6 +180,7 @@ def test_a_refusal_after_the_key_resyncs_with_two_per_refused_event_counted_once
         "refused_events": 1,
         "resync": second,
         "c_read": second["corrected"] + 99,
+        "out_of_scope": 0,  # CI0's scope tally, joined by the G3-onto-main compose (2026-12-10)
     }
 
 
