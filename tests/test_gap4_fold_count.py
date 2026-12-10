@@ -221,19 +221,11 @@ def test_the_refusal_count_tool_reads_a_torn_lake_without_touching_it(tmp_path, 
     with a torn tail it leaves every byte as it was, reports the torn bytes, and its fold equals
     the fold over the same events; under a cap smaller than the events it gives a census only."""
     import hashlib
-    import importlib.util
     import json
-    from pathlib import Path
 
+    from snn_data_lake.instruments import gap4_refusal_count as tool
     from snn_data_lake.substrate import home
 
-    spec = importlib.util.spec_from_file_location(
-        "step11_count",
-        Path(__file__).parents[1]
-        / "specs/022-unified-brain-arc/evidence/gap4_step11_refusal_count_1205.py",
-    )
-    tool = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(tool)
     _eng, events = _drive(ABOVE, 2)
     lake = tmp_path / "copy.bin"
     for event in events:

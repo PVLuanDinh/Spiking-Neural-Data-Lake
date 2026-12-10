@@ -1239,6 +1239,17 @@ EXEMPT = {
         "main report is recorded, or the pre-registration is withdrawn; then the module is deleted with "
         "its reds",
     ),
+    "gap4_refusal_count": (
+        "permanent",
+        "GAP4 build step 11 (r21-FROZEN 3.3a item 12, reviewers A and B 2026-12-05): the READ-ONLY count "
+        "of what the percept transition fold refuses on a COPY of a real lake (D-1 record section 18, rule "
+        "3a). An operator tool run on a lake copy "
+        "(`python -m snn_data_lake.instruments.gap4_refusal_count COPY.bin`; bare invocation is its "
+        "planted self-check; the fold is pinned by tests/test_gap4_fold_count.py), never on the live "
+        "tick (P3). Promoted 2026-12-10 from specs/022 evidence under P4c. RETIRE CONDITION: the boot's "
+        "own strict scan reports the same refusals by reason, or GAP4 step 11 is withdrawn; then the "
+        "module is deleted with its reds",
+    ),
     # 2026-10-13 owner2106: staged_sleep_bout (now engine/staged_sleep_bout, GAP7 commit 4) is now reachable through Brain's common R2
     # bout boundary; its instrument-only exemption is retired. Automatic R3 sleep is unchanged.
     # 2026-12-05 one-grower T5: sleep_mask_apply's EXEMPT row is retired under its own condition -- the

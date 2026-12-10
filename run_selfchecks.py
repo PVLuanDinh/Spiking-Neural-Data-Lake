@@ -625,6 +625,7 @@ TORCH_GATED = [
     "plasticity.eprop_kernel",  # NEW 2026-08-13 (specs/013 C4): the ONE e-prop engine both encoders import; two demonstrated reds
     "reasoning.schema_induction",
     "instruments.gap4_cap_printer",  # GAP4 step 7: planted check, then the cap 28 via pool_selection (imports torch)
+    "instruments.gap4_refusal_count",  # GAP4 step 11: planted lake census + torn tail untouched (imports neurogenesis_engine -> torch)
 ]
 # NENGO-GATED -- the Nengo bridge (infra.nengo_bridge) exposes the NEF/LIF/spiking substrate to
 # Nengo (sim + NengoLoihi deploy target); it imports `nengo` (optional). Run only where nengo is

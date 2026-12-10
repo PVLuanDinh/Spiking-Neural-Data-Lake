@@ -36,7 +36,6 @@ crashed row and the read is unread, never re-run with other settings."""
 import argparse
 import copy
 import hashlib
-import importlib.util
 import json
 import os
 import subprocess
@@ -49,11 +48,9 @@ SENSITIVITY_CADENCE = 40
 
 
 def _step11_walk():
-    spec = importlib.util.spec_from_file_location(
-        "gap4_step11_count", Path(__file__).with_name("gap4_step11_refusal_count_1205.py")
-    )
-    mod = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(mod)
+    # the step 11 count was promoted to instruments/gap4_refusal_count (2026-12-10, P4c)
+    from snn_data_lake.instruments import gap4_refusal_count as mod
+
     return mod.walk, mod.MAX_LEARNER_BYTES
 
 

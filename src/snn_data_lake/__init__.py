@@ -323,6 +323,8 @@ REGIONS = {
         "g4_part_d",
         # GAP4 build step 7 (PREREG-GAP4-STANDING-PROBLEM r11 9.2a): the cap printer, an entrypoint-only sample-size tool run before data; reuses pool_selection.t_quantile
         "gap4_cap_printer",
+        # GAP4 build step 11 (r21-FROZEN 3.3a item 12): the read-only refusal count of the percept transition fold on a COPY of a lake; promoted 2026-12-10 from specs/022 evidence (P4c); bare invocation is its self-check
+        "gap4_refusal_count",
         # specs/022 T111 (G3) P4b: the growth campaign's learner-independent instrument (restricted score, G-R3 verdict, seed preflight, 2.12a isolation)
         "growth_campaign",
         # specs/022 T112 (G4) T3: H01 connection probability vs soma distance -- flat / Gaussian / exponential / mixture,

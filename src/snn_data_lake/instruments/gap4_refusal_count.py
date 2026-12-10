@@ -1,10 +1,15 @@
-# ruff: noqa: E501
 """GAP4 build step 11, MEASURE FIRST (r21-FROZEN 3.3a item 12; reviewers A and B, 2026-12-05 18:37Z):
 a READ-ONLY count of what the percept transition fold refuses on a real lake.
 
-Run it on a COPY of the lake file:
+PROMOTED 2026-12-10 (P4c, G3 onto main) from
+specs/022-unified-brain-arc/evidence/gap4_step11_refusal_count_1205.py (last there at d021c844);
+the walk, the fold and the output are unchanged. Run it on a COPY of the lake file:
 
-    python gap4_step11_refusal_count_1205.py PATH/TO/COPY/OF/brain_lake.bin [MAX_LEARNER_BYTES]
+    python -m snn_data_lake.instruments.gap4_refusal_count PATH/TO/COPY/OF/brain_lake.bin [MAX_LEARNER_BYTES]
+
+With no argument it runs its self-check instead: a planted lake in a temp dir (two episodes and a
+torn tail) whose census, torn-byte count, cap fallback and untouched bytes are known in advance.
+The fold over real percept events is pinned by tests/test_gap4_fold_count.py.
 
 BOUNDED MEMORY, NO REPAIR (r2, 2026-12-05 after the device thread's hold). It never constructs a BinLog:
 no dedup replay of every payload into memory and no `_repair_torn_tail` (which can truncate a torn
@@ -132,5 +137,34 @@ def main(argv):
     print(json.dumps(out, sort_keys=True))
 
 
+def _selfcheck():
+    """Planted: two non-learner episodes and an 8-byte torn tail. The census counts 2 frames and the
+    8 torn bytes, the bytes are untouched, and a 1-byte cap still walks (no learner events kept)."""
+    import hashlib
+    import tempfile
+
+    with tempfile.TemporaryDirectory() as tmp:
+        lake = os.path.join(tmp, "copy.bin")
+        for i in (1, 2):
+            assert home.save_episode(
+                {"kind": "note", "session": str(i), "text": f"n{i}"}, path=lake
+            )
+        with open(lake, "ab") as f:
+            f.write(b"\x40\x00\x00\x00torn")  # a frame that promises 64 bytes and holds 4
+        before = hashlib.sha256(open(lake, "rb").read()).hexdigest()
+        census, kept, nxt = walk(lake, MAX_LEARNER_BYTES)
+        assert census["frames"] == 2 and census["bytes_after_last_whole_frame"] == 8, census
+        assert kept == [] and nxt == 3, (kept, nxt)
+        census_capped, kept_capped, _ = walk(lake, 1)
+        assert census_capped == census and kept_capped == [], kept_capped
+        assert hashlib.sha256(open(lake, "rb").read()).hexdigest() == before
+    print(
+        "gap4_refusal_count self-check OK: census 2 frames, 8 torn bytes untouched, cap path walks"
+    )
+
+
 if __name__ == "__main__":
-    main(sys.argv[1:])
+    if sys.argv[1:]:
+        main(sys.argv[1:])
+    else:
+        _selfcheck()
