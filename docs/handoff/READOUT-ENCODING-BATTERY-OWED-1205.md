@@ -30,6 +30,8 @@ merge. Base: landing branch claude/project-thread-1sesx2 at fae307ec (PR 18).
 | ladder block result (244 seed files + markers, reading, piece logs, note) | fca738ff..this commit | ASCII check | doc gates; full battery |
 | tail row: freeze, part A criteria + dev script, part B seed line, part B runner (tail_seed, tail_reading, clopper_pearson_upper, tail_run_main; ladder_one/ladder_drive take kind), pin 4de81a48 | b7431cb5..this commit | tests/test_event_code.py (12 pass, new: Clopper-Pearson 12/13 of 400, pass / fail / no teeth / B not learned / VOID, report rung, candidate refusal); ruff OK | full battery |
 | tail part A controls, dose read, R dose read (dev, spent seeds; rows + reads), 65,536 timing lines, live-path R owed row, fix design d0 | 4de81a48..this commit | ASCII check; dev script smoke on 7300 | doc gates; full battery |
+| tail fix dev (950 rows at 2,048, F2 at 16,384 subset), dated lines d0-1 to d0-5, dev blocks 49968 and 50050 (rows, reads, notes), Fa/Fb/Fk/twin/held-out modes in the dev script | c5268f26..3e92fb03 | dev script smokes on 7300; reads checked against row counts | doc gates; full battery; the dev script is a .txt (P4c: no .py under docs), never imported |
+| growth row g0, g1, g1-1 (Grow mixin, stand-ins a/b/s, width + taught asserts, stable-code red grow_red.py.txt), run kit for Luan's machine (t131-run-kit/), block read script (candidate list, d0-5 fields, g1 pairing rule) | 0b4587d8..this commit | grow_red.py.txt passes (stable, mutation found, width and no-taught asserts fire, selected lines meet the margin); kit sha256 checked on the machine; read script smoke-run on incomplete subsets only (no cell read) | doc gates; full battery |
 
 ## Reds seen at the build, and whose they are
 
