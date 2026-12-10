@@ -1142,3 +1142,7 @@ Append-only; adds the 2026-12-10 1a format's missing lines to the section above,
 3. KP1 on main: OWED. The counted KP1 ran on e0958ec3 (pre-merge tip, not an ancestor of main). Re-count: `d14_reach.py` (sha12 eecec49b8c31, on Luan's PC under lanes/tickets/D14-RESERVOIR-DEFAULT, not in git) on a clean worktree of origin/main 6380fd80, `make_brain(seed=0)` on a throwaway NORD_HOME, 800 ticks, the frozen REACH-PROBE-PLAN rules (`TI == KT - 1`, `KT - 1 == 8 x P`). Seed 0 is KP1's own frozen seed (structural count), so no board block is claimed. The driver's head-moved rule VOIDs a run off its pinned tree, so a dated D14 A-section re-pins it to main first. Runs on Luan's PC through HEAVY-RUN.lock. F32 (posed reads a reset fork of the pool) is on PR 30, not on main; the re-count is of main as is.
 4. Status on the default path: NOT CARRIED (no D3 charge exists; the twin is off the live path).
 5. P8: NULL-RECORD d3-ext-only-twin (32 seeds, mde 0.037) in PR 34's d3-per-tick-null-record.md, with its >= 2,560-unit scale re-test owed; that record governs, not this file.
+
+### C+D fold, 2026-12-10 (append-only; supersedes the wording above where it differs)
+- Line 3 (C+D): the dated D14 A-section that re-pins d14_reach.py commits the driver's bytes with their full sha256 beside the re-pin, since the driver is not in git.
+- Line 2 term (D, all six rows): read "REACHES (structurally; row not landed)".

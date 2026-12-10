@@ -851,3 +851,8 @@ Append-only; format of the 2026-12-10 1a split. Read on origin/main 6380fd80.
 3. KP1 on main: OWED. The counted KP1 ran on e0958ec3 (pre-merge tip, not an ancestor of main). Re-count: `d14_reach.py` (sha12 eecec49b8c31, on Luan's PC under lanes/tickets/D14-RESERVOIR-DEFAULT, not in git) on a clean worktree of origin/main 6380fd80, `make_brain(seed=0)` on a throwaway NORD_HOME, 800 ticks, the frozen REACH-PROBE-PLAN rules (`TI == KT - 1`, `KT - 1 == 8 x P`). Seed 0 is KP1's own frozen seed (structural count), so no board block is claimed. The driver's head-moved rule VOIDs a run off its pinned tree, so a dated D14 A-section re-pins it to main first. Runs on Luan's PC through HEAVY-RUN.lock. F32 (posed reads a reset fork of the pool) is on PR 30, not on main; the re-count is of main as is.
 4. Status on the default path: NOT MEASURED (row not built; A1.B1 keeps the trace OFF by default until a claim, so landing changes no default tick). Before any build lands, its reds must also run with the trace OFF on the default tick (byte-identical KP1 trains), which this line adds as owed.
 5. P8: none.
+
+### C+D fold, 2026-12-10 (append-only; supersedes the wording above where it differs)
+- Line 3 (C+D): the dated D14 A-section that re-pins d14_reach.py commits the driver's bytes with their full sha256 beside the re-pin, since the driver is not in git.
+- Line 2 term (D, all six rows): read "REACHES (structurally; row not landed)".
+- Line 3 owed red (D): trace-OFF trains are compared against main's own int64 trains over the KP1 800 ticks, recorded in the same session on the same machine, never against a pre-recorded trace.
