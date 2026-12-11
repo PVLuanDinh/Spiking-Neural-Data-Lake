@@ -1118,6 +1118,12 @@ rule too." Three things in this document are older than those two sentences and 
 
 No tag is moved by this note, and no reviewer has read it.
 
+Added 2026-12-11, 03:47 CST. Two statements in the note above are already older. Reviewers C and D have signed their
+options file, as relayed (note N33). They have also given a joint recommendation on decision 2, and the coordinator
+settled it under the same rule: saved answers are protected as an outcome rule, by a trial on a copy and not by
+barring units. It is a dated note in the plan on this branch, placed before the paragraph on order and limits. Row
+P20b is older than that and is not rewritten here.
+
 **Research round 5 (2026-12-10, during round 3).** Luan wrote at 22:50 CST: "Consider external sources as well using
 /webgrab". Round 3 worked from the project's records only. This thread then read nine
 published sources on the rows that are still OPEN, OWED or Luan's, where the earlier rounds had left a gap. The notes
