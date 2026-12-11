@@ -8067,12 +8067,18 @@ class Brain:
         """Owed line (a) (A+B 22:36Z): True when this brain persists to the LIVE home, resolved by the
         one shared guard (`assert_not_live_home(home())`); a check that raises counts as live
         (fail-closed). A non-persisting brain writes no home, so it is never live."""
+        import os
+
         from snn_data_lake.substrate.home import assert_not_live_home, home
 
         if not self._persist:
             return False
         try:
-            assert_not_live_home(home())
+            where = home()
+            assert_not_live_home(where)
+            # B MEDIUM (2026-12-11): the shared guard's default reads expanduser("~"), which a
+            # decoy HOME/USERPROFILE moves; the OS-resolved profile's lake is checked too
+            assert_not_live_home(where, os.path.join(_os_profile_dir(), ".snn_data_lake"))
         except Exception:
             return True
         return False
@@ -9161,6 +9167,43 @@ def _overlap(a, b):
     if not ta or not tb:
         return 0.0
     return len(ta & tb) / len(ta | tb)
+
+
+def _os_profile_dir():
+    """The account's profile directory from the OS, never from HOME/USERPROFILE (B MEDIUM
+    2026-12-11): the account database on POSIX, the shell's Profile known folder on Windows. Raises
+    if it cannot be read; the live-home predicate counts a raise as live (fail-closed)."""
+    import os
+    import sys
+
+    if sys.platform == "win32":
+        import ctypes
+        import uuid
+        from ctypes import wintypes
+
+        class _GUID(ctypes.Structure):
+            _fields_ = [("data", ctypes.c_ubyte * 16)]
+
+        folder = _GUID()
+        folder.data[:] = uuid.UUID("5E6C858F-0E22-4760-9AFE-EA3317B67173").bytes_le  # Profile
+        out = ctypes.c_wchar_p()
+        shell = ctypes.windll.shell32
+        shell.SHGetKnownFolderPath.argtypes = [
+            ctypes.POINTER(_GUID),
+            wintypes.DWORD,
+            wintypes.HANDLE,
+            ctypes.POINTER(ctypes.c_wchar_p),
+        ]
+        hr = shell.SHGetKnownFolderPath(ctypes.byref(folder), 0, None, ctypes.byref(out))
+        try:
+            if hr != 0 or not out.value:
+                raise OSError(f"SHGetKnownFolderPath(Profile) failed: {hr}")
+            return out.value
+        finally:
+            ctypes.windll.ole32.CoTaskMemFree(out)
+    import pwd
+
+    return pwd.getpwuid(os.getuid()).pw_dir
 
 
 def make_brain(**kwargs):
