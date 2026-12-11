@@ -4,7 +4,9 @@ readout over every pair ever buffered (float64 statistics of evicted pairs + the
 reads evicted pairs from the lake when the unit set changes, and protects any unit an archived
 answer needs. The flag is off by default."""
 
+import copy
 import random
+import shutil
 import tempfile
 
 import numpy as np
@@ -702,6 +704,12 @@ def test_r2_a_store_past_its_disk_share_refuses_births_loudly(monkeypatch, capsy
     rows = e._rows(sorted(refused))
     assert float(e._model.beta[rows].abs().sum()) == 0.0  # out of every solve
     assert e._arch["ids"] == [u for u in filled if u in e._arch["ids"]]  # never filled
+    # A (2026-12-11): stuck filling is COUNTED, report only, in every full-history refit record
+    _teach(e, [2, 3], 10, rng, prev)
+    e.tick()
+    rec = e.refit_records[-1]
+    assert rec["births_refused"] == len(e.births_refused) >= len(refused)
+    assert rec["filling"] >= len(refused) and rec["filling_max_age"] >= 1, rec
 
 
 def test_r2_a_slow_batch_keeps_the_hold_within_budget_plus_one_batch(monkeypatch):
@@ -733,3 +741,92 @@ def test_r2_a_slow_batch_keeps_the_hold_within_budget_plus_one_batch(monkeypatch
     assert all(
         sum(s[k] for k in parts) <= s["hold"] + 1e-6 for s in sp
     )  # the split is inside the hold
+
+
+def _hydrated(e, lake, root):
+    """A restart: a fresh engine restores `blob`-less state from `e`'s save, then holds what
+    hydration gives (the last `cap` journal pairs; the reader/hydration parity is pinned above)."""
+    blob = e.growth_state_bytes()
+    r = _engine(e.buffer_cap, True, 3, lake, root=root)
+    assert r.restore_growth_state(blob)
+    return r
+
+
+def _hydrate(r, lake):
+    pairs = lake.pairs(len(lake.log) - 1)
+    tail = pairs[-r.buffer_cap :]
+    r._buf_x = [list(unpack_percept(t)) for t, _ in tail]
+    r._buf_y = [c for _, c in tail]
+    return len(pairs)
+
+
+_BASE_UNRESTORED = (
+    "_prev_cat",
+    "live_n",
+    "live_correct",
+    "live_persist",
+    "transitions_buffered",
+    "_unit_labels",
+    "last_admission",
+    "_sleep_n",
+    "_appended",
+    "_pending",
+    "last_commit",
+    "refit_records",
+    "_prev",
+    "observed",
+    "baselines",
+    "_heldout_n",
+    "_zero_rows",
+    "_sign_solve_s",
+    "_pruned",
+)
+
+
+def test_r2_c7_restart_hydrated_buffer_and_next_refit_equal_the_uninterrupted_twin():
+    """A's R2-c7 with full history on: killed at a save, the restart's hydrated buffer, archive and
+    next refit equal the uninterrupted twin's byte for byte, and the archive state rides in
+    growth_state_bytes (no rebuild: the store vouches for itself)."""
+    e, lake, _, _ = _two_phase(60, True)
+    while e._stage is not None:
+        e._fh_advance()
+    assert e._n_evicted > 0, "the bar must cover evicted pairs"
+    root = tempfile.mkdtemp(prefix="fh-c7-")
+    shutil.copytree(e.count_store_root, root, dirs_exist_ok=True)
+    r = _hydrated(e, lake, root)
+    total = _hydrate(r, lake)
+    assert r.reconcile_archive(total) == e._n_evicted and not r._need_rebuild
+    assert r._buf_x == [list(map(float, x)) for x in e._buf_x] and r._buf_y == e._buf_y
+    r._categories = set(e._categories)
+    # The BASE engine does not restore these (flag off too: its next refit differs from the twin's,
+    # and the Brain-level R2-c7 red fails on the base head; owed to G3, not this row). Copied from
+    # the twin so the bar reads what full history adds: its archive, store and solve.
+    for k in _BASE_UNRESTORED:
+        setattr(r, k, copy.deepcopy(getattr(e, k)))
+    e.tick(), r.tick()
+    assert not r.store_rebuilds
+    for k in ("W", "b", "beta"):
+        assert getattr(r._model, k).numpy().tobytes() == getattr(e._model, k).numpy().tobytes(), k
+    assert r.trajectory[-1] == e.trajectory[-1]
+    for k in ("G", "H", "u"):
+        assert r._arch[k].tobytes() == e._arch[k].tobytes(), k
+
+
+def test_r2_c7_pairs_evicted_after_the_save_are_backfilled_never_skipped():
+    """Killed AFTER more pairs were evicted than the last save counts: the journal's count wins, a
+    rebuild backfills them (one pass, bounded chunks), and the statistics then equal the twin's."""
+    e, lake, _, _ = _two_phase(60, True)
+    while e._stage is not None:
+        e._fh_advance()
+    blob_n = e._n_evicted
+    r = _hydrated(e, lake, tempfile.mkdtemp(prefix="fh-c7b-"))
+    _teach(e, [0, 1, 2, 3], 30, random.Random(9), lake.log[-1][1])  # evicts 30 more, no refit
+    assert e._n_evicted == blob_n + 30
+    total = _hydrate(r, lake)
+    assert r.reconcile_archive(total) == e._n_evicted and r._need_rebuild
+    assert r._fh_gate() == "count_store_rebuild"  # no refit on an archive it cannot vouch for
+    while r._stage is not None:
+        r._fh_advance()
+    assert r.store_rebuilds == ["backfill"] and r._arch["n"] == e._arch["n"]
+    for k in ("G", "H", "u"):
+        np.testing.assert_allclose(r._arch[k], e._arch[k], rtol=1e-12, atol=1e-12, err_msg=k)

@@ -438,8 +438,92 @@ build (35 grower files, -n 4: 775 pass, 8 fail):
 6. tests/test_grower.py five_arm
 7. tests/test_import_direction.py allowlist
 8. tests/test_ng_snn_decide.py prior round trip
-(The earlier pre-existing red test_r2_p3_percept_transitions.py::test_restart_hydrated_buffer_and_next_refit_equal_the_uninterrupted_twin
-passes on this head after the PR 23 705dc644 merge.) Owed to the final battery.
+CORRECTION (same day): an earlier line here said the R2-c7 red
+test_r2_p3_percept_transitions.py::test_restart_hydrated_buffer_and_next_refit_equal_the_uninterrupted_twin
+passes on this head. It was wrong: that red is marked `pool` and the -m "not pool" run deselected it.
+Run alone, it FAILS on 7dba7ae2 with and without this build's changes (see the next section). Owed to the final battery.
 
 ### Not a blocker here
 The 417 s base refit goes to Luan's catch-up list; its lever is the Gram refit row (PR 23 705dc644).
+
+## Owed items before switch-on (A+B, 2026-12-11 12:13Z)
+
+### 1. Live wiring (A): built, dormant
+- `Brain._make_neuro` passes `full_history = persist and NORD_FULL_HISTORY == "1"` (default off, so
+  the live brain is unchanged until the switch-on restart sets it).
+- `Brain._attach_percept_transitions`, after hydration: `_wire_full_history(held)` sets
+  `archive_reader = journal_archive_reader(knowledge_path(), width, n_units=held, current_session)`
+  (the same pairs, order and checks as hydration), `count_store_root = <home>/full_history_counts`,
+  and calls `engine.reconcile_archive(transition_origin["total"])`.
+- `reconcile_archive(total)`: the journal decides how many pairs lie before the buffer
+  (`total - len(buffer)`). When the blob counts otherwise (first switch-on, or pairs evicted after
+  the last save) the archive is backfilled by a rebuild stage. The store is never patched.
+
+### 2. Backfill at boot on a copy of a lake (A): dev run, cloud
+Script /tmp/dr/bf (dev only, buffer_cap forced to 20 so evictions happen in minutes; seed 15001;
+throwaway home; real Brain, persist on):
+- s1, flag off (today's brain): 163 ticks, 80 pairs journaled, 4 refits.
+- Home copied; source hashed before and after: UNTOUCHED.
+- s2 on the copy, flag on: hydration total 80, buffer 20, so 60 pairs before the buffer; `reconcile`
+  backfilled them (rebuilds ["backfill"]); the rebuild ran in sleep chunks (max hold 0.021 s at
+  this size); refits after it had cause None; store files beside the lake; evicted 101 at close.
+- s3, restart on the copy, flag on: the blob carried the archive (n 101 = the journal's count), the
+  store vouched for itself (no rebuild), refits cause None; evicted 136 at close.
+- FINDING: switching the flag OFF after it was on boots the engine UNGROWN. A flag-off restore
+  refuses a blob that carries an archive, by design (the archive is never dropped), so no grown
+  model loads; the lake keeps everything. A switch-off needs its own reviewed path before switch-on.
+
+### 3. R2-c7 (A)
+- Brain-level red (K1g, dev seed 15000) FAILS on the base, flag off and flag on alike: the restored
+  arm's next refit holds 5 units where the twin holds 4. Pre-existing (also on c3725af3); not caused
+  by this row; G3/PR 23 owns it. At this seed only 35 pairs are buffered, so no pair is evicted and
+  full history adds nothing there (flag-on beta differs from flag-off by float32 ulps on the
+  restored arm only: the full-history solve path).
+- The engine-level cause, measured: growth_state_bytes does not carry 19 engine fields (_sleep_n,
+  _pending, _appended, _unit_labels, live_* and others); with the flag OFF, a restored engine's next
+  refit differs from the twin's. With those fields copied from the twin, flag ON is byte-equal.
+- New reds (tests/test_full_history_refit.py), with evictions:
+  `test_r2_c7_restart_hydrated_buffer_and_next_refit_equal_the_uninterrupted_twin`: killed at a
+  save, the restart's hydrated buffer, archive (G, H, u bytes), store (no rebuild) and next refit
+  (W, b, beta bytes) equal the twin's; the base's 19 unrestored fields are copied and named.
+  `test_r2_c7_pairs_evicted_after_the_save_are_backfilled_never_skipped`: 30 pairs evicted after
+  the save; reconcile backfills, no refit runs on the unvouched archive, and after the rebuild the
+  statistics equal the twin's (rtol 1e-12; summation order differs). It FAILS with the backfill
+  removed.
+
+### 4. Stuck filling (A): every full-history refit record carries `filling`, `filling_max_age`
+(sleeps) and `births_refused`. Report only, read by no rule. Age counts from boot for units
+restored filling. Red: added to the disk-guard test.
+
+### 5. Sleep issues no motion (B): read-only cite
+`Brain.tick` (brain.py, `def tick`) runs `_sleep_tick` OR `_wake_tick`, never both. `_sleep_tick`'s
+body calls grower.tick, drives.tick("rest"), the episode consolidator's replay, `_r2_sleep_learning`,
+the attractor's downscale_prune, `buffer.replay(q, lr)` (value table only) and
+`_observe_self_sleep`; none calls `arm.apply`/`apply_observed`. Every `arm.apply` call site in
+src (outside brainstem): faculties ring_attractor, spiking_pid, cpg_oscillator; sensorimotor
+live_arm, wavefront_planner; autonomous_loop :1851 (wake step) and :2870; live_brain :517 (the
+reflex E-STOP). None is reached from `_sleep_tick`.
+
+### 6. Is a queued E-STOP handled before any motion after sleep? (B): yes for the stop alone,
+with TWO FINDINGS (both outside this row, both flag-independent)
+- Daemon loop order, pinned by a red: `b.tick()` -> `turns.pump` -> `acts.pump`, one item each per
+  tick. A stop pressed during a sleep tick runs right after that tick, before the next tick's
+  motion.
+- FINDING 1: `Acts` is one FIFO queue, one command per tick. A motion queued BEFORE the E-STOP runs
+  first. Strict-xfail red `test_a_motion_queued_before_the_estop_does_not_run_first`.
+- FINDING 2: the chat pump runs before the arm pump, and a human chat turn routes an arm command
+  through the gated arm (`respond`). A chat motion queued with the stop runs first. Strict-xfail
+  red `test_a_chat_motion_does_not_run_before_a_pending_estop`.
+- Possible fix, for A+B and the cockpit's owner, not built: the E-STOP jumps the queue (a priority
+  slot in `Acts.submit`) and the daemon pumps a pending stop before the chat pump. Neither file is
+  a brainstem file.
+
+### 7. Red: E-STOP during a stage chunk (B)
+tests/test_full_history_estop.py: the real Acts/Turns queues and a real rebuild chunk; the press is
+planted inside the chunk's LIF step; the daemon order replayed as pinned. The first command the
+gated arm receives is EMERGENCY_STOP and nothing moves after it. It FAILS with the arm pump
+removed.
+
+### Checks
+35 + 5 reds pass (2 strict xfail = the findings). Grower files (-n 4): 282 pass, 6 fail = the same
+pre-existing set (five test_grower, ng_snn_decide prior round trip).

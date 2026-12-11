@@ -829,6 +829,7 @@ class NeurogenesisSelfImprove:
         # units (`ids`), whose count columns cover every evicted pair
         self._arch = None
         self._filling = []  # r2 9.3: units whose columns a stage is writing; in no solve, never pruned
+        self._filling_since = {}  # report only (A, 2026-12-11): unit -> the sleep it began filling
         self._stage = None  # the running birth or rebuild stage (in-process; restarts from 0)
         self._store = None  # the validated CountStore, once per process
         self._need_rebuild = (
@@ -1551,6 +1552,7 @@ class NeurogenesisSelfImprove:
         """r2 9.3 (ruling (a)): a born unit is FILLING until its column covers every archived pair;
         only then does it become a T5 pending candidate. It is in no solve and never pruned."""
         self._filling.append(int(uid))
+        self._filling_since[int(uid)] = int(self._sleep_n)
         self._pending.pop(int(uid), None)
 
     #: owed scale row (A+B, 2026-12-11): a stage that would take the store past this share of the
@@ -1894,6 +1896,16 @@ class NeurogenesisSelfImprove:
             raise ValueError("backfill_archive needs full_history=True")
         self._n_evicted, self._store, self._need_rebuild = int(n_evicted), None, True
 
+    def reconcile_archive(self, total):
+        """Boot, after hydration (the Brain's live wiring): the journal holds `total` admitted pairs and
+        the buffer the last of them, so `total - len(buffer)` lie before it. When the restored blob
+        counts otherwise (a first switch-on, or pairs evicted after the last save) the archive is
+        backfilled by a rebuild stage. Returns the journal's count."""
+        evicted = int(total) - len(self._buf_x)
+        if evicted != self._n_evicted:
+            self.backfill_archive(evicted)
+        return evicted
+
     def _refit_record(self, cause, *, n_tr, added, pruned, replaced):
         """GAP4 step 7's per-refit record (r21 1.4 and r7, built with step 8): units added and units
         pruned (both branches; 0 and 0 on the measurement-only branch), the refusal cause (None, "gate",
@@ -1923,6 +1935,18 @@ class NeurogenesisSelfImprove:
                 ),
             }
         )
+        if self.full_history:  # report only (A): units stuck filling, read by no rule
+            self.refit_records[-1].update(
+                filling=len(self._filling),
+                filling_max_age=max(
+                    (
+                        int(self._sleep_n) - self._filling_since.get(u, int(self._sleep_n))
+                        for u in self._filling
+                    ),
+                    default=0,
+                ),
+                births_refused=len(self.births_refused),
+            )
 
     def _row_for_kept_model(self, x_te, y_te, va_list):
         m = self._model
@@ -2360,6 +2384,7 @@ class NeurogenesisSelfImprove:
             self._need_rebuild = bool(int(z_arch["arch_dirty"]))
             # r2: a filling stage does not resume across a restart; it starts again from pair 0
             self._filling = [int(v) for v in z_arch.get("arch_filling", [])]
+            self._filling_since = dict.fromkeys(self._filling, int(self._sleep_n))  # age from boot
             self._store, self._stage = None, None
             self._arch = None
             if "arch_G" in z_arch:
