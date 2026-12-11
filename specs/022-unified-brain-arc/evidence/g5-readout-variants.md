@@ -2705,3 +2705,21 @@ reaches beyond that arm is this row's and the owner's to say. This note adds no 
   ruling; it stays until its replacement passes its reds; no live change made by this note. Until the replacement
   switches on, it is a disclosed P4b finding. The opt-in homeostatic `stack.stabilize` gets the same reproducing red
   before anything turns it on.
+- **DATED 2026-12-11, reds measured (correction and finding).**
+  - *Correction.* The note above calls the homeostatic stack "opt-in". That holds for the learner class, but the live
+    Brain attaches a `PlasticityRuleStack` (a superset of `HomeostaticPlasticityStack`) to its interaction learner by
+    default (`engine/brain.py:531-538`; R2 rebuilds carry it, :6236-6242, :6570-6578). The D1 label arms build the
+    learner with no stack (`g5_part_d_cells.py:273-276`). So `stack.stabilize` is already on in the live path.
+  - *DELTA refit red* (`tests/test_delta_refit_no_forget.py`). Teach classes 0 and 1 (50 pairs), refit, then teach
+    classes 2 and 3 (buffer_cap + 20 pairs, buffer_cap 60), refit. Measured: old classes after the second refit
+    (0.0, 0.0) with the cap, and (1.0, 0.8) on the same stream with a buffer larger than the stream. The red asks the
+    capped refit to match the full-history refit and is a strict xfail until the non-forgetting refit lands. The
+    uncapped control passes.
+  - *Stack red* (`tests/test_label_neuron_stabilize_no_forget.py`). Teach labels a and b (60 events), then c and d.
+    The stack must not lose more of a and b than the same learner with no stack. It passes: at 60 later events,
+    stack (0.0, 0.0) and no stack (0.0, 0.0); at 600 later events, stack (0.8, 1.0) and no stack (0.0, 0.0). On this
+    fixture the stack adds no forgetting.
+  - *Finding.* On the same fixture, later teaching erases the earlier labels with no stack at all: the R-STDP label
+    learner alone gives (0.0, 0.0) after 60 later events. This is forgetting in effect, not by design, so it belongs to
+    G-R9 (v), and it is a never-forget hazard on the posed incumbent. It is recorded as a strict-xfail red. One
+    fixture only (disjoint 4-of-16 patterns, rank-coded); not yet measured on real problems.
