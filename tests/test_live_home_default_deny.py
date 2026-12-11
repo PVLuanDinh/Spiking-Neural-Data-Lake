@@ -120,6 +120,10 @@ def test_r6_r8_a_persist_false_brain_leaves_its_whole_home_unchanged(tmp_path, m
 
     monkeypatch.delenv("NORD_PERSIST", raising=False)
     homedir = pathlib.Path(os.environ["NORD_HOME"])
+    # The lake EXISTS first, as it does on every real home: with no lake the scope hands out the
+    # empty stand-in and BinLog's own funnel is never exercised (the first R9 mutant run, 12-11,
+    # removed the funnel and this red stayed green -- the lake was never there to write to).
+    H._log().append(H._T_COALITION + b"seed-record-before-the-session")
     before = _census(homedir)
     b = make_brain(seed=0, persist=False, day_period=4)
     for _ in range(10):
@@ -378,3 +382,37 @@ def test_the_shared_pools_cannot_reach_a_home_writer():
     assert region_wiring._WIRED == [], (
         "a faculty registered into the shared pool: re-argue the scope"
     )
+
+
+def test_a_decoy_profile_env_cannot_unlock_the_real_profile_lake(tmp_path):
+    """Reviewer B, 12-11: `_default_live_home()` reads expanduser, which a decoy HOME/USERPROFILE
+    moves. With the decoy set and NORD_HOME at the OS profile's lake, home() must still refuse.
+    The OS profile is PLANTED in the child (os_profile_dir patched before any call), so this red
+    never resolves the real lake even if the check regressed."""
+    planted = tmp_path / "real_profile"
+    (planted / ".snn_data_lake").mkdir(parents=True)
+    env, _decoy = _decoy_env(tmp_path, NORD_HOME=str(planted / ".snn_data_lake"))
+    code = (
+        "import snn_data_lake.substrate.home as h\n"
+        f"h.os_profile_dir = lambda: {str(planted)!r}\n"
+        "h.home()\n"
+    )
+    r = _run(code, env)
+    assert r.returncode != 0 and "LiveHomeRefused" in r.stderr, r.stderr[-2000:]
+
+
+def test_the_os_profile_resolver_ignores_the_profile_env(tmp_path):
+    env, decoy = _decoy_env(tmp_path)
+    r = _run("import snn_data_lake.substrate.home as h; print(h.os_profile_dir())", env)
+    assert r.returncode == 0, r.stderr[-2000:]
+    got = os.path.normcase(r.stdout.strip())
+    assert got and got != os.path.normcase(str(decoy.parent)), got
+
+
+def test_an_unreadable_os_profile_refuses(monkeypatch, tmp_path):
+    def boom():
+        raise OSError("no profile")
+
+    monkeypatch.setattr(H, "os_profile_dir", boom)
+    with pytest.raises(H.LiveHomeRefused, match="fail-closed"):
+        H.assert_not_live_home(str(tmp_path))
