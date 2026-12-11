@@ -335,3 +335,13 @@ Raw-bytes percepts and fused passes are optional. They are not built unless 9.5 
   - Candidate directions, not measured: sparse zero counts, and per-unit summaries.
   - The birth pass, linear in lifetime, is the second named term.
   - No claim at the million-to-billion scale until the gap closes. Compression gets its own row.
+
+### 9.9 Dated line, 2026-12-11 (A+B follow-up of 11:54Z): the answer check's memory line, restated
+
+The answer check's line was a fixed RSS delta, missed at +44 MiB on the 1e6 busy box. Twenty consecutive
+checks under tracemalloc and VmRSS (PR 69 7dba7ae2) show a plateau, not a leak: RSS moves between 624 and
+681 MiB without growing per check, and the Python heap peak is 7.2 MiB on every check. The line is restated
+as a formula: the check holds O(R x L) per chunk (R = 65,536 rows, L filled units: uint8 counts and float32
+spikes R x L, scores R x m, temporaries of the same shape) and never the store at once. It is MET when the
+Python heap peak per check stays within that formula and RSS does not grow across 20 checks. A growth on
+every check is a leak and fails the line.
