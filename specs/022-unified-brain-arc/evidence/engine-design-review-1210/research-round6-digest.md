@@ -206,6 +206,6 @@ relays its result, and the result file is on pull request 31 (head 12079f804, fe
 read no signed record of the lean, it has now read the result of the read the lean asked for. It read no signature in
 that file. N19 and what this thread read of the file are in `pack/RELAYS-coordinator-1211.md`.
 
-Added 2026-12-11, 00:45 CST. Two sentences above say that the design is not edited for this round. They were true
+Added 2026-12-11, 00:42 CST. Two sentences above say that the design is not edited for this round. They were true
 when written. Design d2.5 (commit 4a44df28a) later added one paragraph under its section 0 table, on the moved head
 of pull request 31. No row or tag changed for this round.

@@ -456,6 +456,6 @@ drift re-read with fixed reader (FAIL stands, 36 breaches; no depth-0 breach lef
 So the join thread's own later commit changes one sentence of N19, the one on breaches at depth 0, and keeps the
 verdict. This thread read that subject line. It did not read the changed result file again.
 
-Added 2026-12-11, 00:45 CST. Two sentences above say that the design is not edited for N17 to N19. They were true
+Added 2026-12-11, 00:42 CST. Two sentences above say that the design is not edited for N17 to N19. They were true
 when written. Design d2.5 (commit 4a44df28a) later added one paragraph under its section 0 table, on the moved head
 of pull request 31. Its rows and tags are unchanged.
