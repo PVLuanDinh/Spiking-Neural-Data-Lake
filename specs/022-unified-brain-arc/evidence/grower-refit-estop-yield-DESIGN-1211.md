@@ -157,3 +157,51 @@ Cited at PR 23 705dc644b:
 (learn_daemon.py step (2), `respond()` under a budget) between 20-tick cycles, so that holds the thread too. Each
 stage's max hold, measured on Luan's machine under the usual load, is owed as a dated row before the build is
 called done. Any stage over 2.0 s gets the same yield treatment or is named. None of them has been measured yet.
+
+## 7. A+B CONFIRM r1 (relay 2026-12-11 12:24Z) and the build's reds (intents, committed before the build)
+
+Q2' joint ruling: the yield stays armed and the resync row is kept and disclosed, provided the row is idempotent (it
+records state that would be written anyway). If it is not idempotent, the arming question goes back to A+B. A (low):
+the tail grows with L, so the dated measurement records L, and Y6 is re-checked once L passes about 1,000. The
+queue-order row goes to the steps 6-8 owner, who owns acts, cockpit and the daemon loop.
+
+**Build facts found while writing the intents, disclosed:**
+- The refit has TWO abortable halves. Half 1 is `commit_percept`'s judging, up to its first write. Half 2 runs from
+  after the commit through `prune_unearned`. A yield in half 2 keeps the commit, which is its own durable transaction
+  (A12 order), so Y8's "before" for half 2 is the state just after the commit, not the state at the start of the refit.
+- The pre ask can write more than the resync row. `_opening_rule` -> `_open` can also write an opening row at pre.
+  One rule covers both. If the pre ask wrote any ledger row in this refit (ledger row count before vs after),
+  the slot's in-memory state is KEPT, so it stays consistent with the durable row and the next refit's pre writes
+  no second row. If it wrote none, the slot's in-memory state (readings, events, mode, allowance, spend, _last_k,
+  _last_r, _c0, _resumed, the GrowthStop) is restored to its value before the ask. Rollback applies to the standing
+  slot (`PerceptProblem`) only. Any other `admission` callable gets no rollback, disclosed.
+- Q1 form. The callback is threaded as an explicit argument at the solve, `_bounded_solve(..., yield_check=None)`,
+  once per BVLS column (and once before an unsigned closed-form solve). It reaches `_solve_beta` through the solving
+  model's `yield_check` attribute. `_refit` sets that attribute on the model being solved (the retained model for the
+  commit's judging, the fresh model for fit and prune) and clears it before every write and before the tail. There is
+  no module-level or global state. `fit` / `prune_unearned` / `heldout_prune` signatures stay as they are.
+- Daemon wiring. learn_daemon.py belongs to the steps 6-8 owner, so this build ships the engine API
+  (`abort_check`, `refit_abandoned`, the log line) and a read-only helper, `grower.estop_queued(acts)`. The one wiring
+  line in the daemon, and its red (r1's Y5), are handed to that owner.
+
+**Reds** (tests/test_grower_refit_estop_yield.py):
+- Y0: `abort_check` None gives a refit, blob bytes and trajectory byte-identical to today (crc pin as Gram S1, cloud
+  platform), and `refit_abandoned` stays 0.
+- Y1: check true at the k-th BVLS column in fit (half 2). `_model` is the same object with the same beta bytes, the
+  blob bytes equal the pre-refit blob, no ledger row is written, `refit_abandoned` is 1, and the log line is printed.
+- Y2: check true at a judging solve in `commit_percept` (half 1). No commit row is written, the due candidates stay
+  PENDING, and the blob is unchanged.
+- Y3: the tail is unarmed. A check that turns true once `prune_unearned` has returned does not abort; the refit
+  completes. The next refit's first armed solve aborts.
+- Y6: on the reduced-size fixture (`timing`), a check that turns true at a planted moment returns within 2.0 s,
+  tail included. The full-size number is recorded with L.
+- Y7: abandon, kill, restart. After the abort, the blob plus the ledger restored into a fresh engine with the same
+  buffer gives a next refit equal, byte for byte, to a twin whose same refit was never asked.
+- Y8 (per half): the digest (blob bytes + engine refit fields + slot state) after an abort equals the digest at the
+  start of that half, except `refit_abandoned`. A mutant that skips the rollback fails it.
+- Y9 (Q2', idempotent row): a pre ask that writes a row, then an abort, then the next refit gives exactly one such
+  row, equal to the row the unaborted path writes.
+- Y10 (Q2'): abort, restart, finish. The result equals a twin that wrote the row and completed normally.
+- Y11: `grower.estop_queued(acts)` is true for a queued EMERGENCY_STOP and false otherwise, and the queue's contents
+  and order are byte-equal before and after the peek.
+- Mutant: drop the per-column call; Y1 and Y6 fail.
