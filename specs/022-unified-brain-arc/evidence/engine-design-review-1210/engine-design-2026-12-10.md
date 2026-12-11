@@ -1,7 +1,8 @@
 # SNDL Engine design, part by part (2026-12-10)
 
-Status: DRAFT d2, rewritten after debate round 1. Docs only. UNCERTIFIED. Nothing here is built, run, frozen or
-adopted, and no seed is claimed. It edits no policy, plan row, frozen text or code. Draft d1 is commit b5289081d.
+Status: DRAFT d2.1. Docs only. UNCERTIFIED. Nothing here is built, run, frozen or adopted, and no seed is claimed. It
+edits no policy, plan row, frozen text or code. Draft d1 is commit b5289081d. Draft d2, rewritten after debate round
+1, is commit fa64f8110.
 
 Why it exists: Luan wrote on 2026-12-10, "Keep going through research (use /webgrab) and debate rounds until the full
 SNDL Engine design is settled". Round 1 (four reviewers, eight blocking findings, all upheld) is in `debate/`, with one
@@ -10,6 +11,12 @@ row per finding in `debate/d1-round1-fold.md`.
 How d2 differs from d1: it is shorter on purpose. Three drafts in a row were overturned on content this thread wrote
 itself. d2 carries signed sentences, policy lines and plan lines. It writes no reading for a read another thread owns,
 and it withdraws this thread's own reader proposal (section 8).
+
+What d2.1 changes, and nothing else. Luan's ruling of 2026-12-10 21:03Z moves pool growth to DECIDED (row P6d), and the
+wiring question it leaves open becomes its own row (P6f). The join rows (section 1 item 3, rows P6a to P6c, section 6)
+now quote the join design's decided third round and the lane ruling of 2026-10-29. d2 had read two items of that round
+and quoted the second round as if it stood. Row P14c gains what this thread has since read. Sections 5 and 7 follow.
+The background is `join-connection-picking-research-1210.md`, which decides nothing.
 
 ## 0. What "settled" means here (changed from d1, openly)
 
@@ -29,7 +36,7 @@ and it withdraws this thread's own reader proposal (section 8).
    its source does not carry, a row with neither a record nor an owner, or a sentence that decides something this
    thread does not own.
 
-A finished document is not a settled engine. Of the 44 rows, 21 are FIXED or DECIDED. 13 are OPEN and close only when
+A finished document is not a settled engine. Of the 45 rows, 22 are FIXED or DECIDED. 13 are OPEN and close only when
 their owners run the named reads. 6 are OWED. 4 are Luan's, and section 5 adds one more decision that is no single
 part. No further debate round in this thread can close any of those 23 rows.
 
@@ -55,8 +62,14 @@ as built.
    held texts overlap P's) and a second fixture" (reviewer A, 12-10).
 2. Teaching a reader on shared lines. The one signed sentence about it says the bounded-replay reader "is not a
    never-forget mechanism on shared output lines" (section 4, K1).
-3. Joins. As built, "The judged object is not the saved object" (join design). No live join before the J2 against J3
-   contrast (row P6c).
+3. Joins. Under the lane ruling of 2026-10-29 a join re-points entries of the existing pool: "each such entry is
+   retargeted to pre = N with probability 2/(N+1)". The decided join design (r3, reviewer level; row P6b) guards
+   earlier problems by design: "The join is applied first on a copy inside the sleep transaction and commits only if
+   the solved predicate and the retention bound on earlier problems hold." It also stages the join: "If the join shows
+   nothing, it is not built into the live path (P8)." This thread found no record that the guard or the contrast has
+   run. The contrast draft says "Nothing is frozen and nothing has run", and the ruling's two deciding comparisons
+   "each owe a Sample size (P1) section ... before either can decide" (its Amendment 1). A leave is a mask, and "No
+   path reverses a leave yet" (r5). "First run on the live brain stays Luan's own yes." (Rows P6b, P6c, P6d and P6f.)
 4. The guards for first live use. "Fork first-live-use guards: retention read over every solved actor", an
    "out-of-trial deposit guard", and a third row: "Nominal owner G3, not started" (census of 12-06, item 3).
 5. The install guard. Its design asks that "every other posed actor's held_out.v1 record is byte-equal on the staged
@@ -87,8 +100,8 @@ The life of one problem, with the register rows that carry each step:
 4. **Grown**, when licensed (P4, P14b), **and guarded** (P5a, P5b). The new units feed the reservoir (P6a, P6e), and
    the brain may transport weights into it (P8a, P8b).
 5. **Taught again; repeat or pause** (P3b, P12).
-6. **Slept.** Prune and save (P13a, P13c). A kept unit joins the reservoir (P6b, P6c). A certified answer is installed
-   only if Luan says so (P13d).
+6. **Slept.** Prune and save (P13a, P13c). A kept unit joins the reservoir (P6b, P6c, P6d, P6f). A certified answer is
+   installed only if Luan says so (P13d).
 7. **Returned** to the brain (P11, P11c).
 8. **Restarted.** A fresh process answers from lake rows alone (P1).
 
@@ -101,7 +114,7 @@ Luan's four goals for the engine, and the rows that hold them:
   plan row records as "blocked on routing". Which growth form survives is owed (P9e).
 - **Scale to millions and billions.** Row P16. Plan row G11 is "Not yet pre-registered."
 
-## 3. The register: 44 rows, one tag each
+## 3. The register: 45 rows, one tag each
 
 ### 3.1 FIXED (15)
 
@@ -110,10 +123,10 @@ Luan's four goals for the engine, and the rows that hold them:
 | P1 | One lake, one journal, restart from rows | P4b. P4d: "Units are journaled into the lake when grown"; the reservoir's "seed, learned deltas, transport record and fed-in neurons are lake records, and a restart rebuilds it exactly". Reds G-R9 (iv) and (vi). |
 | P2 | A problem, its solved test, its budget | P4d: the solved test is "fixed when the problem is posed and scored on data the growth did not fit". Plan row G2: "Each problem pre-registers its SOLVED predicate and its growth budget before any run." |
 | P3a | First growth needs a certificate; contradictory labels never grow | Plan row G3, "Trigger": "A MULTICLASS inseparability certificate matched to the learner's argmax", and "Contradictory labels are a data diagnosis, not growth." P4d: "Grow only while a problem's solved predicate fails". |
-| P6a | Fed units go into the one reservoir | P4d: the brain "feeds them into the LIQUID RESERVOIR". Status on 12-05: "today no grown unit drives `Brain.reservoir` at all" (join design). |
+| P6a | Fed units go into the one reservoir | P4d: the brain "feeds them into the LIQUID RESERVOIR". Status on 12-05: "today no grown unit drives `Brain.reservoir` at all" (join design, second round). The confirmations after its third round add: "What is still missing is F32 landing and the posed-door pools retiring." |
 | P7a | The reservoir, as a part | P4d. It is owner-drawn, so a null never deletes it (quoted in section 4, K2). |
 | P8a | Weight transport is permitted | P4d: "Weight transport into the reservoir (copied values or driving activity) feeds its activations; the e-prop invariant's transport stays forbidden." |
-| P9a | Readout neurons, as a part | P4d. Plan row G5, "Readout neurons (connections 4-5)". |
+| P9a | Readout neurons, as a part | P4d. Plan row G5, "Readout neurons (connections 4-5; added 2026-09-25)". |
 | P11 | The return path, as a part | P4d. Plan row G5: readout neurons project back "through a declared port (FR-012) with plastic synapses, never into the action gate". Unbuilt: it "Needs G3's feed (a solved posed population) and the D10 Path X/Y ruling" (census of 12-06, item 7). |
 | P12 | Pause at the budget | P4d: "at the limit the brain reports UNSOLVED, stops growing, and keeps the problem OPEN to retry after sleep or new teaching". |
 | P13a | After a solve, sleep prunes and saves | P4d: "a prune removes a unit from the active network, never its lake record"; "the solve requests sleep from the daemon's one scheduler". Plan row G6 (d). |
@@ -123,13 +136,14 @@ Luan's four goals for the engine, and the rows that hold them:
 | P19 | The engine's own gates | P4d, "Gate specification": an engine-works red, a reservoir rebuild check, a provenance check, and the drawn connections as manifest ports. "Count each before promoting". |
 | P20a | Retention is a pass-or-fail criterion | Reds G-R9 (v), G-R6 and G-R3, quoted in section 1. |
 
-### 3.2 DECIDED (6), each in its record's own words
+### 3.2 DECIDED (7), each in its record's own words
 
 | Row | Part | The record |
 |---|---|---|
 | P4 | Unit source: the default draw, on one fixture | Reviewer A, 2026-12-09: "On 24 fresh seeds of one fixture (i.S1C0, cold-key teaching, no nights in the teach phase, dev brain seed 0), growing new neurons from random-feedback births with a random pick let the brain's own reader learn and hold the problem on 23 of 24 seeds, against 0 of 24 for today's per-text witness target (exact one-sided McNemar p = 1.2e-7). Not shown: that these births beat a single random birth (SHAM, report-only, also 23/24); any other fixture or scale; live use." Consequence, same file: the per-text target "loses the P2 comparison and retires as the default draw". Not on `main`. |
 | P5a | Guard inside one problem: the pair filter, on one fixture | Reviewer A, 2026-12-10: "On 24 fresh seeds of one fixture (i.S1C0, cold-key teaching, no nights in the teach phase), growing new neurons from random-feedback births, keeping only a birth that separates the stuck pair without narrowing any other pair, let the brain's own reader learn and hold the problem on 24 of 24 seeds, with no admitted neuron narrowing another pair. Growth was refused at 3 of 27 offers and those seeds solved at a later draw. Not shown: that the filter adds solves over unfiltered random births (SHAM, report-only, also 24/24); any other fixture or scale; live use." Reviewer B: "On this fixture and platform key, filtered births keep the learned solve on 24 of 24 seeds; SHAM (report-only) also reads 24 of 24, so the row shows the filter costs no solves, not that it adds any." Not on `main`. |
-| P6b | When a fed unit joins, and that it can leave | Join design r3, "DECIDED (reviewers C and D, two rounds, each argued the other's side)", a "Reviewer-level decision under Luan's standing debate rule of 2026-12-05 08:39Z (reported to Luan after)": "A fed unit joins at the first sleep review that keeps it." And: "Leaving exists. An append-only \"leave\" row applies a reversible mask." Not on `main`. |
+| P6b | When a fed unit joins, and that it can leave | Join design r3, "DECIDED (reviewers C and D, two rounds, each argued the other's side)", a "Reviewer-level decision under Luan's standing debate rule of 2026-12-05 08:39Z (reported to Luan after)": "A fed unit joins at the first sleep review that keeps it." And: "Leaving exists. An append-only \"leave\" row applies a reversible mask." Its fifth round adds: "No path reverses a leave yet." Its third round ends: "First run on the live brain stays Luan's own yes." Not on `main`. |
+| P6d | Pool size: the reservoir may grow past 256 units by joins | Luan, 2026-12-10 21:03Z, in the project chat, relayed to this thread by the coordinator: "The reservoir may grow past its current 256 units when new neurons join it". This thread reads it as the answer to the review's decision 5 for growth by joins. Plan row G3 had held that arm, "A separate arm lets a fed neuron also become a reservoir unit, so the reservoir grows past G1's N = 256", for the owner "to ratify a growth target inside the reservoir". Not stated by the sentence: a size or a cap; a scratch-only or a live scope (the review had recommended "ratify for the scratch slice only"); units born inside the reservoir without a join; how a joined unit is wired (row P6f). On the cap, a lane record of 2026-10-29 read earlier owner words as "steady, uncapped"; that reading is the lane's. The sentence is in no plan row and in no repository file outside this folder. |
 | P7b | Which pool, and its form | Luan, 2026-12-05 04:56Z: "I approve all 3 as recommended", read in that record as: posed problems "run on a per-episode `copy.deepcopy(brain.reservoir)` with the live pool and the lake unchanged". Form, plan row G1: "selection record 0bd1de7: winner g1 LSM {k 8, w 0.25, lambda 0.9, g 4, T_in 1}". |
 | P13b | No automatic replay at sleep | Plan row G6 (a), dated 2026-10-28 "(owner #1039)": "the three capabilities retired on 2026-10-13 (automatic replay/deposit, Benna-Fusi rest/rebind, automatic `attractor.sleep` learning) are not incumbents to measure here". |
 | P15 | Input: raw frames | README step 2: "A fixed 700-channel frame source on a dedicated brain, an owner-ruled change that also versions the lake's percept encoding." This thread did not read its records. |
@@ -139,7 +153,7 @@ Luan's four goals for the engine, and the rows that hold them:
 | Row | Part | Owner | Candidates | The read, and where it stands | What its outcomes mean, quoted |
 |---|---|---|---|---|---|
 | P3b | Repeat rule inside the loop | G3 thread | "the literal loop (grow after every unsolved attempt, the owner's rule) and a certificate-gated loop (grow only while the certificate still fires on the augmented code, otherwise attempt again)" | G3's loop arms, "each against the presized and random arms at matched final size" (plan row G3; pre-registration 2.6, frozen on `main` by commit 1d99ff461). Not run. | Plan: "a literal-loop gain that the presized twin matches is L2's null again, not a growth gain." Red G-R3: "the loop reports solved on a constructed unsolvable problem or does not pause at its budget". |
-| P6c | Join form | Join-caller thread | "J2, inheriting join" and "J3, no join". "J1 is not a candidate, because it judges one object and saves another." | "a deciding A/B, J2 vs J3 (feed-only kept) at matched unit count, on build or dev seeds only, under its own short pre-registration". Drafted, not run. This thread read r3's items 1 and 2 only, and r3 "supersedes the recommendations above where they differ". | "If J2 does not beat J3, the seam is deleted (P8: no reachable red, no criterion; P2: one mechanism survives)." |
+| P6c | Join form: joined, or kept feed-only | Join-caller thread | "joined vs kept feed-only" (r3 item 6). The contrast draft's arms are FEED, JOIN and JOIN-RAND, "the control that is not the method". The second round's options J1, J2 and J3 are not quoted here: r3 "supersedes the recommendations above where they differ". | r3 item 6: "The join is staged behind a named, pre-registered dev-seed contrast (joined vs kept feed-only, plus a same-process re-read)." That contrast's pre-registration is draft r1: "Nothing is frozen and nothing has run." Unsigned proposals for that draft (one more arm and a retention read) are in the connection-picking note, section 9. | r3 item 6: "If the join shows nothing, it is not built into the live path (P8)." The draft's rule: "Otherwise: NOT MET; the join is not wired live; the seam's deletion is proposed (P8)." |
 | P6e | Feed charge (connection 2) | G3 thread | "fed; the same neurons read directly by the readout (no reservoir); a feed from norm-matched random units" | Plan row G3's feed arms. Not run. | Red G-R3: "the fed arm (connection 2) does not beat the same neurons read directly and a norm-matched random feed". |
 | P7c | What carried state or recurrence changes | Section 4, K3 | Section 4, K3 | Section 4, K3 | Section 4, K3 |
 | P8b | Transport form and charge | G9 campaign | Copied values, or driving activity: "both forms as arms" | G9's arm: "the transport neutered (a norm-matched random matrix for the copy form; the brain's drive time-shuffled for the activity form)". G9 is on hold (P18). | "P2 keeps one transport form." Transport "lapses only on its own measured failure, the whole engine failing G-R9 (i) or G-R9 (ii)'s transport neuter changing nothing" (P4d). |
@@ -149,7 +163,7 @@ Luan's four goals for the engine, and the rows that hold them:
 | P11c | Return path charge (connection 6) | G5 thread; G9 campaign | None named | "neuter the return path, and the brain's own next answer and next attempt must change, measured against a time-shuffled return" (plan row G5). Unbuilt (P11). | Red G-R5: "neutering the return path leaves the brain's own next answer and attempt unchanged against its time-shuffled twin". |
 | P13c | Pruners, mask search, sleep trigger, longer sleep | G6 thread | Plan row G6, (a) to (e) | Row G6's arms, "after R2/R3". The R2 sleep replay test "blocks G6's deciding read, so blocks G9" (census, item 1). Not read by this thread. | Red G-R6, for example "a mask that unsolves the problem is accepted" and "extended sleep gives no registered held-out capability gain over equal-compute replay/plasticity controls". |
 | P14b | T1: a column batch against single neurons, a presized network and random attachment | Section 4, K2 | Section 4, K2 | Section 4, K2 | Section 4, K2 |
-| P14c | T2, T3, and T4's wiring half | G4 thread | The H01 prior against shuffled positions; a Gaussian against the exponential and flat models; rule-grown wiring against random attachment | Plan row G4. Not read by this thread. | Red G-R4, for example T2: "growth with the H01 prior does not beat the same prior with positions shuffled (the H01 prior is then reverted and the map part of C deleted, the owner told; POLICIES P4d)". |
+| P14c | T2, T3, and T4's wiring half | G4 thread | The H01 prior against shuffled positions; a Gaussian against the exponential and flat models; rule-grown wiring against random attachment | Plan row G4. Read in part for the connection-picking note (pack part D of `EXCERPTS-join-picking-1210.md`). A closing record of 2026-12-05: "G4 Part B ends REFUSED", read there as "REFUSED. This is a blind instrument, not a null (P8 item 4). Nothing is said about H01's wiring." The Part D design, second round: W1 "passes NO partner sets, so the shared-partner term is OFF (beta inert) until Part B2's record". The rest of row G4's drafts is not read. | Red G-R4, for example T2: "growth with the H01 prior does not beat the same prior with positions shuffled (the H01 prior is then reverted and the map part of C deleted, the owner told; POLICIES P4d)". |
 | P14d | T4's task-score half | G9 campaign | Rule-grown wiring, imposed columns, random attachment | G9. On hold (P18). | Red G-R9 (vii): "rule-grown wiring scores below imposed columns (a decision-C red, under POLICIES P4d's null rule)". |
 
 ### 3.4 OWED (6): no record names the read, or none says what its outcomes mean
@@ -167,10 +181,10 @@ Luan's four goals for the engine, and the rows that hold them:
 
 | Row | Part | The decision | Record |
 |---|---|---|---|
-| P6d | Pool growth, and the join draw | May the reservoir grow past N = 256 (review decision 5)? Must decision C's wiring rules hold in the first slice (decision 7)? | Plan row G3: the arm that grows the reservoir "waits for the owner to ratify a growth target inside the reservoir". Join design r6: "`KernelLsmPool.draw_join` draws a uniform random row with a sign and no layer", and "The coordinator reports the gap to Luan." |
+| P6f | The wiring rule, for the first slice and for a join | "Does decision C have to hold in the first slice?" (review decision 7, not answered). The review adds: "Using plain units first would be a waiver for the slice only". A second question is new and unsigned (the connection-picking note, section 4, question S): does decision C's wiring rule apply to connections inside the reservoir? | The draw as built follows a lane ruling of 2026-10-29 (the lane integrator's, accepted by the launcher; not a ruling by Luan). Join design r6, a gap named by reviewer C: "`KernelLsmPool.draw_join` draws a uniform random row with a sign and no layer", "The join design as built and decided does not meet that owner decision", "The draw is not changed here: changing it needs its own debated design", and "The coordinator reports the gap to Luan." Background that decides nothing: `join-connection-picking-research-1210.md`. |
 | P10 | Correction rule | "When a teacher corrects an answer, does the correction change that one item or the rule?" (review decision 6; asked 12-10, not yet answered) | Signed, block 50050: "Fa cannot accept a correction." And: "Any future replay design or adoption text must say how a deliberate re-teach of the same item replaces the stored one." Plan row G0 (a) landed a correction path for chat only. |
 | P13d | Sleep install of a certified answer | "the brain may install what its certificate proves, labelled \"not learned\", or keep only learned solutions" | Install design r0: "B records this as the losing option. It goes to Luan framed as a choice, never built without both reviewers and Luan's yes." Reviewer B, 12-08: "the install's first live use is Luan's". |
-| P20b | May a saved answer be disturbed by what comes later | "(a) saved answers are protected, and feeding, sleep plasticity and pruning are barred from the units those answers read; (b) nothing is barred, and old answers are re-checked and repaired after each sleep; (c) measure the damage first." | Review of 12-10, decision 2. |
+| P20b | May a saved answer be disturbed by what comes later | "(a) saved answers are protected, and feeding, sleep plasticity and pruning are barred from the units those answers read; (b) nothing is barred, and old answers are re-checked and repaired after each sleep; (c) measure the damage first." | Review of 12-10, decision 2. Put to Luan again on 12-10 with two readings of option (a), which are set out, unsigned, in the connection-picking note (sections 5.3 and 10). |
 
 ## 4. Five open questions in more detail
 
@@ -323,14 +337,16 @@ Nothing in this design assumes an answer to any of these.
    review recommended deciding when the result is in. A round-1 reviewer argued the reading should be fixed before the
    data. Both are Luan's options.
 2. **May a saved answer be disturbed by what comes later (decision 2).** Row P20b. Section 1 shows what depends on it.
-3. **May the pool grow, and must decision C's wiring hold in the first slice (decisions 5 and 7).** Row P6d.
+3. **Must decision C's wiring hold in the first slice (decision 7), and does it apply inside the reservoir (question S
+   of the connection-picking note, new and unsigned).** Row P6f.
 4. **Does a correction change one item or the rule (decision 6).** Row P10. Asked on 12-10, not yet answered. The
    plan change Luan approved for row G5 waits on it.
 5. **May the brain install an answer its certificate proves, labelled "not learned".** Row P13d.
 6. **First live use.** Of filtered births: "First live use is Luan's." Of the install: "the install's first live use is
-   Luan's".
+   Luan's". Of a join: "First run on the live brain stays Luan's own yes."
 
-Decisions 3 and 4 of the review were answered by Luan on 12-10 and are in the plan (rows G9 and G10).
+Decisions 3 and 4 of the review were answered by Luan on 12-10 and are in the plan (rows G9 and G10). Decision 5 was
+answered on 12-10 for growth by joins (row P6d). No plan row records that answer yet, and this design edits none.
 
 Not Luan's, and without an owner: the A/B that leaves one growth form and one reader (row P9e). The coordinator
 assigns it.
@@ -344,24 +360,25 @@ runs them.
 |---|---|---|
 | Reader thread | Growth block g1 (K1) | Run; not published when this was written |
 | G3 thread | The breadth-against-held-silence row and a second fixture (P5b); the loop arms (P3b); T1's arms (P14b); the feed arms (P6e); the first-live-use guards (section 1, item 4) | Owed; arms not run; guards "not started" on 12-06 |
-| Join-caller thread | J2 against J3 (P6c) | Drafted |
+| Join-caller thread | Joined against kept feed-only, with the same-process re-read (P6c) | Draft r1: "Nothing is frozen and nothing has run." |
 | G5 instrument thread and steps 6-8 thread | Keep-state against reset on the posed copy (K3, read 2) | Not run, as far as this thread read |
 | Whoever holds T129 | The step 3 re-cut (K3, read 1) | Paused by Luan until input widening |
 | Reviewers C and D | A re-read of the recurrence labels, now that a three-turn problem is solved (K3) | No record found |
 | G5 thread | Tuning port, rule arms, return path (P9c, P9d, P11c) | Pre-data; needs a solved posed population and the D10 ruling |
-| G4 thread | T2, T3, T4 wiring (P14c) | Not read by this thread |
+| G4 thread | T2, T3, T4 wiring (P14c) | Read in part: Part B "ends REFUSED"; the rest is not read by this thread |
 | G6 thread | Sleep reads (P13c) | After R2/R3 |
 | G9 campaign | Engine arms (P8b, P14d, K2, K3) | On hold behind the reader row |
 | Nobody yet | Row G11's pre-registration (P16); the one-growth-form A/B (P9e); who answers an unnamed input (P11b) | Owed |
 
 ## 7. What this thread did not read, and what it could not reconcile
 
-**Not read.** Row G4's drafts. Row G5's drafts. Row G6's pre-registration and amendments. The input rows and the
-raw-frame records. The G10 record beyond its index. The one-grower rulings. G3's open-values list
-(`g3/G3-OPEN-VALUES-1205.md` in the project library), which holds the budget multiplier. The join design's r3 beyond
-items 1 and 2. The posed path's cold-teach, context-witness, newborn-window and survival-draw designs, beyond what the
-learnability look quotes. `evidence/g7-organizing-unit.md`. Each owning thread should check its own rows; a correction
-from an owning thread replaces the line it corrects.
+**Not read.** Row G4's drafts, beyond the excerpts in pack part D of `EXCERPTS-join-picking-1210.md`. Row G5's drafts.
+Row G6's pre-registration and amendments. The input rows and the raw-frame records. The G10 record beyond its index.
+The one-grower rulings. G3's open-values list (`g3/G3-OPEN-VALUES-1205.md` in the project library), which holds the
+budget multiplier. The posed path's cold-teach, context-witness, newborn-window and survival-draw designs, beyond what
+the learnability look quotes. `evidence/g7-organizing-unit.md`, beyond the excerpt in pack block D1. The join's code
+and tests, beyond the excerpts in pack part B. Each owning thread should check its own rows; a correction from an
+owning thread replaces the line it corrects.
 
 **Not reconciled.**
 
@@ -413,7 +430,7 @@ from an owning thread replaces the line it corrects.
 
 | Reviewer | Saw | Result |
 |---|---|---|
-| Scope | d1, the pack, plan and policy | "Not settled by its own section 0": 2 blockers, 7 majors |
+| Scope | d1, the pack, plan and policy | "not settled by its own section 0": 2 blockers, 7 majors |
 | Accuracy | d1 sections 1, 2, 3 and 5 against their sources | 14 claims wrong or overstated, 3 of them blocking |
 | Independent analyst | Nine pack files, never the design | Out-voting and overwriting are not told apart; growth against a full-size network is "Not shown" |
 | Design critic | d1 and eight pack files | 3 blockers: the mean reader's ladder row, rule B, and a growth test that could not fail growth |
