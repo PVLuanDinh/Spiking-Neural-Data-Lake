@@ -136,8 +136,11 @@ What the folds are. Each one writes the reviewers' conditions, as relayed, into 
 have not read the folded wording. Each note still enters its row's pre-registration only by that row's own dated
 amendment, and rows G9 and G11 still owe their pre-registrations before any seed or run.
 
-Two lines above are now out of date. Under the heading on where the goal is saved, the plan has the goal line on this
-branch (not on `main`). In group 1, item 4 has reviewers: C and D.
+Four statements above are now out of date. Under the heading on where the goal is saved, the plan has the goal line on
+this branch (not on `main`). In group 1, item 4 has reviewers: C and D. The first table's counts for this branch are
+now plan +120 lines, spec +1, tasks +2 and 1 changed. The paragraph on review so far quotes row G10's note as unread
+by its reviewers; the note on this branch no longer says that, since commit 214b8b551. The trial merge with pull
+request 66 was run again at this branch's new head and is still clean.
 
 Nothing is on `main`. The notes say "then items 1 and 3 can land" (N29) and "Make the folds and land them." (N30),
 and N28 ends: "Once Luan's latest rule takes effect, the plan landing goes ahead as recommended without asking Luan."
