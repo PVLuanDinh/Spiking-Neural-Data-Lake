@@ -12,7 +12,7 @@ Branch `claude/refit-no-forget-1211`, cut from PR 23 `claude/project-thread-sc86
 - `growth/ng_snn.py`: `bounded_solve_gram(G, H, gamma, signs)`. This is `_bounded_solve`'s objective from statistics:
   Cholesky of G + diag(gamma), then BVLS on L' b = L^-1 h. Unsigned, it is `solve(A, H)`. float64.
 - `growth/neurogenesis_engine.py`:
-  - `NeurogenesisSelfImprove(full_history=...)` and `evicted_reader` (callable(n) -> the first n evicted pairs as
+  - `NeurogenesisSelfImprove(full_history=...)` and `archive_reader` (callable(n) -> the first n evicted pairs as
     `(pack_percept(x), category)` from the lake).
   - `_archive_evicted` folds each evicted pair into float64 G, H, u, n under the current units, or marks the archive
     dirty.
@@ -91,7 +91,7 @@ The flag stays off, so nothing live changes.
 
 ## Owed (not done here)
 
-- Live wiring: `evicted_reader` bound to the journal's `percept` events (slot `x`). The eviction count at boot comes
+- Live wiring: `archive_reader` bound to the journal's `percept` events (slot `x`). The eviction count at boot comes
   from hydration (pairs older than the buffer), then `backfill_archive`. Switch-on follows section 7 of the row: run on
   a lake copy first, R-EXACT against a direct solve, time recorded, verified backup, named in the restart record.
 - R2-c7 reds re-run with the flag on (a dev run; heavy).
@@ -101,3 +101,17 @@ The flag stays off, so nothing live changes.
   scoped refit merges.
 - `gradient_claim_gate --assert` fails identically before and after this change (MISSING_DECLARATION=1,
   UNDETERMINABLE=7; pre-existing on f9492207).
+
+## Checks run (cloud, the G3 thread's list)
+
+- `python -m snn_data_lake.instruments.memory_diagnostic`: "memory_diagnostic self-check OK".
+- `tests/test_memory_diagnostic.py`: all pass except rb6 (`test_rb6_through_replay_reads_both_learners_as_the_design_probes_did`).
+  That is the known cloud failure; it also fails on f9492207.
+- The 31 test files that name the grower, plus the new reds: 1145 passed, 12 failed. 10 of the 12 fail identically on
+  base f9492207, re-run in a clean worktree: rb6, `test_g3_t0_baseline[H0d]`, five in `test_grower.py` (including
+  `test_brain_five_arm_matches_t0`), `test_growth_stop_copy_read` balanced 5-class, `test_import_direction`
+  allowlist, and `test_ng_snn_decide` prior round trip.
+- The other 2, `test_sleep_pruner_census` x2, were caused by this build: the census's prune vocabulary matched the
+  hook's first name (`evict*`). Fixed by naming the hook `archive_reader` (it reads, it does not evict). Both pass now.
+- ruff check and format: clean. Dormancy gate: OK. `gradient_claim_gate --assert`: the same pre-existing failure as
+  base.

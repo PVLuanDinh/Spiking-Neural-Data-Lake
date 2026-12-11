@@ -455,7 +455,7 @@ class NeurogenesisSelfImprove:
         self.full_history = bool(full_history)
         #: full_history: callable(n) -> the first n evicted pairs, in eviction order, as
         #: [(pack_percept(x) string, category)], read from the lake (the `percept` slot `x`)
-        self.evicted_reader = None
+        self.archive_reader = None
         self._n_evicted = 0  # pairs dropped from the buffer (full_history only)
         self._arch = None  # {"G", "H", "u", "n", "ids", "crc"}: float64 statistics of evicted pairs
         self._arch_dirty = False  # an eviction or a restore the statistics could not fold
@@ -811,7 +811,7 @@ class NeurogenesisSelfImprove:
         slice's own majority and persistence floors."""
         if self.growth_refused is not None:  # a refused restart closes growth (fails safe)
             return
-        if self.full_history and self._n_evicted and self.evicted_reader is None:
+        if self.full_history and self._n_evicted and self.archive_reader is None:
             self._refit_record("archive_reader", n_tr=0, added=0, pruned=0, replaced=False)
             return  # never solve without the archive (design r1.1 section 2)
         n = len(self._buf_x)
@@ -1050,7 +1050,7 @@ class NeurogenesisSelfImprove:
 
     def _reread(self):
         """The evicted pairs from the lake, decoded from their stored bytes (never re-encoded)."""
-        rows = list(self.evicted_reader(self._n_evicted))
+        rows = list(self.archive_reader(self._n_evicted))
         if len(rows) != self._n_evicted:
             raise RuntimeError(f"archive re-read returned {len(rows)} of {self._n_evicted} pairs")
         xs = [unpack_percept(text) for text, _ in rows]
@@ -1136,7 +1136,7 @@ class NeurogenesisSelfImprove:
 
     def backfill_archive(self, n_evicted):
         """Switch-on (design r1.1 section 7): the lake holds `n_evicted` pairs older than the buffer;
-        the next refit re-reads all of them through `evicted_reader`."""
+        the next refit re-reads all of them through `archive_reader`."""
         if not self.full_history:
             raise ValueError("backfill_archive needs full_history=True")
         self._n_evicted, self._arch, self._arch_dirty = int(n_evicted), None, True

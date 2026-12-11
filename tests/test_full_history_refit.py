@@ -51,7 +51,7 @@ def _engine(cap, full_history, eseed=3, lake=None):
     )
     if lake is not None:
         e.transition_sink = lake.sink
-        e.evicted_reader = lake.pairs
+        e.archive_reader = lake.pairs
     return e
 
 
