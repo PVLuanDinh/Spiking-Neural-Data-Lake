@@ -1271,6 +1271,16 @@ def _http_get(brain, path):
 
 
 def main():
+    """Self-check, under a throwaway home (2026-12-11): it builds a brain, and a brain appends to
+    home()'s lake even with persist=False, so `python -m snn_data_lake.infra.cockpit` run by hand
+    with NORD_HOME unset wrote coalition records into the live lake. Same rule as brain.main."""
+    from snn_data_lake.substrate.home import throwaway_home
+
+    with throwaway_home():
+        _main()
+
+
+def _main():
     """Self-check: the page is served, the contract holds, and a chat turn round-trips via the queue."""
     import urllib.request
 
