@@ -135,9 +135,10 @@ four as the plan's with no place of reading. d2.4 says so in section 0's table a
 ## D. The read of what d2.4 changed
 
 In at 00:07 CST on 2026-12-11: no blocker, 17 notes. The report as typed is `d2-round3-changed-lines.md`. By the
-design's section 9, written before the result, the notes are listed here and not folded. This thread did not
-re-derive them from the records. Each row gives the reviewer's point in short, in this thread's words. The report has
-the reviewer's own words and its sources.
+design's section 9, written before the result, the notes are listed here and not folded. This thread did not re-derive
+them from the records. Each row gives the reviewer's point in short, in this thread's words. The report has the
+reviewer's own words and its sources. The line numbers are those of the design as the reviewer read it (commit
+6da850e19). The design has gained lines since: add one to a line number above 7, two above 69, and ten above 999.
 
 | Point | Design line (d2.4) | The reviewer's note, in short |
 |---|---|---|
@@ -160,6 +161,18 @@ the reviewer's own words and its sources.
 | D17 | 184 | The quoted sentences limit five legs, not two. |
 
 Not rated by the reviewer: the git statements in the changed text, which it could not check with read-only tools.
+
+Two notes were then read against the blocker definition, because the reviewer tied each to a blocker of round 3. D3
+(tied to C1): the last cell of row P20c lists the join-caller thread for items 3 and 6, and the join design's own
+record says of item 6 that it is another pull request's code and that the build waits on that owner's answer (block C5
+of `pack/EXCERPTS-join-picking-1210.md`). The note holds. It is one wrong name in a list of where each guard's read
+stands. The row's tag, its quotes, its record and its other owners are not touched by it, and row P6b of the same
+design says the blocker is not the join design's own to clear. Not a blocker by section 0's definition. D16 (tied to
+C3): the two sentences say that the owner's answer of 2026-10-29 does not answer decision 1 and that the decision is
+open. They are this thread's reading and are wider than the records (blocks Y11 and Y12 of
+`pack/EXCERPTS-after-d21-1210.md`), as the note says. They leave the decision with Luan and decide nothing for Luan.
+Deciding it for Luan is what made C3 a blocker in d2.3. Not a blocker by the same definition. Both stay listed and
+unfolded. The other 15 ratings rest on the reviewer.
 
 What this leaves. The design carries these 17 sentences as d2.4 wrote them, and its head and section 9 now say so.
 No further read follows in this thread. If Luan asks for the notes to be folded, the fix for each is to cut the
