@@ -1,0 +1,4 @@
+{
+ "note": "Dated per-host exception entries for the Phase B sine GENERATOR red (C+D 2026-12-11 16:46Z): an exact list of (label, sample, signed ulp delta) the host's libm produces against the stored inputs. Keyed to sys_platform + CRT/libc version + Python build + numpy; any change falls off the key and fails, forcing a new dated entry. Never a wider bound.",
+ "entries": []
+}

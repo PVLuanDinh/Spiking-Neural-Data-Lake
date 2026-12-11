@@ -218,12 +218,89 @@ def test_the_sine_drives_are_the_stored_inputs():
         assert DRIVES["resonate"][lab] == _stored(lab) and len(_stored(lab)) == REF["steps"]
 
 
-def _ulp_gap(a, b):
-    """Largest per-sample gap in units of the stored value's ulp."""
-    return max(
-        abs(x - y) / float(np.spacing(abs(y))) if y else abs(x - y)
-        for x, y in zip(a, b, strict=True)
+def _ordered(x):
+    """IEEE-754 double -> an integer that orders like the value (adjacent doubles differ by 1)."""
+    import struct
+
+    i = struct.unpack("<q", struct.pack("<d", float(x)))[0]
+    return i if i >= 0 else -(i & 0x7FFFFFFFFFFFFFFF)
+
+
+def _ulp_delta(generated, stored):
+    """Signed distance in ulp steps from the stored value to the generated one (exact integer)."""
+    return _ordered(generated) - _ordered(stored)
+
+
+def _deviations(generated):
+    """Sorted [label, sample, signed ulp delta] for each generated sine sample != the stored."""
+    return sorted(
+        [lab, i, _ulp_delta(g, s)]
+        for lab in SINE_LABELS
+        for i, (g, s) in enumerate(zip(generated[lab], _stored(lab), strict=True))
+        if g != s
     )
+
+
+def _sha(obj):
+    return hashlib.sha256(json.dumps(obj, separators=(",", ":")).encode()).hexdigest()
+
+
+def _ucrt_version():
+    """ucrtbase.dll's file version on win32 (the CRT that supplies math.sin); else None."""
+    import sys
+
+    if sys.platform != "win32":
+        return None
+    try:
+        import ctypes
+        from ctypes import wintypes
+
+        k32, ver = ctypes.windll.kernel32, ctypes.windll.version
+        k32.GetModuleHandleW.restype = ctypes.c_void_p
+        k32.GetModuleHandleW.argtypes = [wintypes.LPCWSTR]
+        k32.GetModuleFileNameW.argtypes = [ctypes.c_void_p, wintypes.LPWSTR, wintypes.DWORD]
+        ver.GetFileVersionInfoSizeW.argtypes = [wintypes.LPCWSTR, ctypes.c_void_p]
+        ver.GetFileVersionInfoW.argtypes = [
+            wintypes.LPCWSTR,
+            wintypes.DWORD,
+            wintypes.DWORD,
+            ctypes.c_void_p,
+        ]
+        ver.VerQueryValueW.argtypes = [
+            ctypes.c_void_p,
+            wintypes.LPCWSTR,
+            ctypes.POINTER(ctypes.c_void_p),
+            ctypes.POINTER(wintypes.UINT),
+        ]
+        buf = ctypes.create_unicode_buffer(1024)
+        k32.GetModuleFileNameW(k32.GetModuleHandleW("ucrtbase.dll"), buf, 1024)
+        size = ver.GetFileVersionInfoSizeW(buf.value, None)
+        data = ctypes.create_string_buffer(size)
+        ver.GetFileVersionInfoW(buf.value, 0, size, data)
+        ptr, n = ctypes.c_void_p(), wintypes.UINT()
+        ver.VerQueryValueW(data, "\\", ctypes.byref(ptr), ctypes.byref(n))
+        ms = ctypes.c_uint32.from_address(ptr.value + 8).value
+        ls = ctypes.c_uint32.from_address(ptr.value + 12).value
+        return f"{ms >> 16}.{ms & 0xFFFF}.{ls >> 16}.{ls & 0xFFFF}"
+    except Exception as exc:  # an unreadable CRT version keys nothing: the entry cannot match
+        return f"unreadable: {type(exc).__name__}"
+
+
+def _host_key():
+    """What an exception entry is keyed to: platform, CRT/libc, Python build, numpy."""
+    import platform
+    import sys
+
+    gil = getattr(sys, "_is_gil_enabled", lambda: True)()
+    return {
+        "sys_platform": sys.platform,
+        "crt": _ucrt_version() if sys.platform == "win32" else list(platform.libc_ver()),
+        "python": platform.python_version() + ("" if gil else " free-threaded"),
+        "numpy": np.__version__,
+    }
+
+
+EXCEPTIONS = json.loads((FIX / "phase_b_sine_exceptions.json").read_text())
 
 
 def _record_host():
@@ -234,26 +311,66 @@ def _record_host():
     return h["sys_platform"] == sys.platform and list(platform.libc_ver()) == h["libc"]
 
 
-def _generator_red(generated, exact):
-    """GENERATOR: exact on the record's own platform and libm, else <= 1 ulp per sample
-    (generator only). Returns the largest gap; raises on a breach."""
-    worst = 0.0
-    for lab in SINE_LABELS:
-        gap = _ulp_gap(generated[lab], _stored(lab))
-        worst = max(worst, gap)
-        if exact:
-            assert generated[lab] == _stored(lab), (lab, gap)
-        assert gap <= 1.0, (
-            lab,
-            gap,
-        )  # a platform truly 2 ulp off: a dated note, never a wider bound
+def _generator_red(generated, exact, entry=None):
+    """GENERATOR (C+D): with a dated exception ENTRY for this host, the observed deviations must
+    equal the stored list EXACTLY (and its sha); else exact on the record's own platform and libm,
+    else <= 1 ulp per sample (generator only). Returns the largest |delta|; raises on a breach.
+    A host truly further off gets a dated entry, never a wider bound."""
+    dev = _deviations(generated)
+    worst = max((abs(d) for _l, _i, d in dev), default=0)
+    if entry is not None:
+        assert dev == entry["deviations"], ("deviations differ from the dated entry", dev)
+        assert _sha(dev) == entry["deviations_sha256"]
+    elif exact:
+        assert dev == [], dev[:10]
+    else:
+        assert worst <= 1, ("> 1 ulp with no dated entry for this host", dev[:10])
     return worst
 
 
+def _entry_for(key):
+    return next((e for e in EXCEPTIONS["entries"] if e["key"] == key), None)
+
+
 def test_the_generator_matches_the_stored_inputs():
-    exact = _record_host()
-    worst = _generator_red(GENERATED["resonate"], exact)
-    print(f"sine generator vs stored inputs: largest gap {worst} ulp (exact required: {exact})")
+    key = _host_key()
+    entry, exact = _entry_for(key), _record_host()
+    worst = _generator_red(GENERATED["resonate"], exact, entry)
+    print(
+        f"sine generator vs stored inputs: largest gap {worst} ulp; exact required: {exact}; "
+        f"dated entry: {entry['dated'] if entry else None}; key {key}"
+    )
+
+
+def test_every_exception_entry_is_complete_and_self_consistent():
+    for e in EXCEPTIONS["entries"]:
+        assert {"dated", "cites", "cause", "key", "deviations", "deviations_sha256"} <= set(e)
+        assert set(e["key"]) == {"sys_platform", "crt", "python", "numpy"}
+        assert (
+            e["deviations"] == sorted(e["deviations"])
+            and _sha(e["deviations"]) == e["deviations_sha256"]
+        )
+        assert all(d != 0 and lab in SINE_LABELS for lab, _i, d in e["deviations"])
+
+
+def _entry_under_test():
+    """The matching real entry on its host; elsewhere a synthetic one built from this host's
+    generator (so the teeth run on every platform)."""
+    key = _host_key()
+    entry = _entry_for(key)
+    if entry is None:
+        dev = _deviations(GENERATED["resonate"])
+        entry = {"deviations": dev, "deviations_sha256": _sha(dev)}
+    return entry
+
+
+def _planted(label, index, steps):
+    out = {lab: list(GENERATED["resonate"][lab]) for lab in SINE_LABELS}
+    x = out[label][index]
+    for _ in range(abs(steps)):
+        x = float(np.nextafter(x, np.inf if steps > 0 else -np.inf))
+    out[label][index] = x
+    return out
 
 
 def test_teeth_a_one_ulp_inputs_move_the_final_state():
@@ -269,12 +386,33 @@ def test_teeth_a_one_ulp_inputs_move_the_final_state():
 
 
 def test_teeth_b_a_two_ulp_generator_change_fails_the_generator_red():
-    planted = {lab: list(_stored(lab)) for lab in SINE_LABELS}
-    x = planted["sine5"][17]
-    planted["sine5"][17] = float(np.nextafter(np.nextafter(x, np.inf), np.inf))
+    """(b) under the entry: +2 ulp at sample 17 fails; with no entry, the <= 1 ulp rule fails it."""
+    planted = _planted("sine5", 17, 2)
     with pytest.raises(AssertionError):
-        _generator_red(planted, exact=False)
+        _generator_red(planted, exact=False, entry=_entry_under_test())
+    with pytest.raises(AssertionError):
+        _generator_red(
+            {lab: _stored(lab) for lab in SINE_LABELS} | {"sine5": _planted_stored(17, 2)}, False
+        )
     _generator_red({lab: _stored(lab) for lab in SINE_LABELS}, exact=False)  # unplanted passes
+
+
+def _planted_stored(index, steps):
+    x = list(_stored("sine5"))
+    for _ in range(steps):
+        x[index] = float(np.nextafter(x[index], np.inf))
+    return x
+
+
+def test_teeth_c_prime_one_extra_ulp_at_an_unlisted_sample_fails_the_entry():
+    """C's tooth (2026-12-11): under the entry, one more 1-ulp change at a sample the entry does
+    not list fails."""
+    entry = _entry_under_test()
+    listed = {(lab, i) for lab, i, _d in entry["deviations"]}
+    idx = next(i for i in range(REF["steps"]) if ("sine10", i) not in listed)
+    with pytest.raises(AssertionError):
+        _generator_red(_planted("sine10", idx, 1), exact=False, entry=entry)
+    _generator_red(GENERATED["resonate"], exact=False, entry=entry)  # unplanted passes
 
 
 def test_teeth_c_a_spike_moving_perturbation_moves_the_spikes():
