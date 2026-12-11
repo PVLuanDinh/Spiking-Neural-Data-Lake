@@ -475,8 +475,9 @@ def _hold(kind, ledger, unit_id, pool_tag, params, judged, digest, lost, n):
 
 #: C+D 2026-12-11 (connection-picking checks, PR 31 c919c183), item 1: a live join re-points no old
 #: entry until a read attributes a gain to re-pointing itself (read (b), the NOCOIN arm). The live
-#: caller joins with coin=False, so a joined unit gets its feed's place and row N only, no incoming
-#: recurrent entries; every such row carries this text.
+#: caller joins with coin=False, so a joined unit gets its feed's place and row N (its own k drawn
+#: inputs) only; no existing unit's entry is re-pointed at it, so no born unit hears it (a later
+#: joiner's row may draw it). Every such row carries this text.
 REPOINT_RULE = "OFF 2026-12-11 (C+D): no live re-pointing until a read attributes a gain to it"
 #: C+D 2026-12-11 (owed gap): mean |J| drift from AMENDMENT 1's sign forcing under COL's 8:1 mix
 #: crosses 0.051 between 1,024 and 2,048 units. Live joins hold here until the drift ruling, never a

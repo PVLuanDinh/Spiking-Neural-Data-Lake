@@ -117,10 +117,11 @@ Owed when the join contrast moves to a PR 23 head at or after e8e4abd2 (T6c piec
   recurrent-pool join and spectrum tests pass in the cloud; full battery owed.
 - OWED (C+D 2026-12-11), the first-live-join ask to Luan must say in plain words: joins go live WITHOUT
   the coin until read (b) (the NOCOIN arm) says otherwise, so a joined unit gets only its feed's place
-  and its own drawn row, and NO incoming recurrent entries.
+  and its own drawn row (its k inputs), and no existing unit's entry is re-pointed at it: no born unit
+  hears it (wording fixed 2026-12-11; "NO incoming recurrent entries" was wrong).
 - OWED (C+D 2026-12-11), drift ruling: mean |J| drift from AMENDMENT 1's sign forcing under COL's 8:1
-  mix crosses 0.051 between 1,024 and 2,048 units (the coin rescale does not touch it). Live joins stop
-  at JOIN_GROWTH_LIMIT = 1,024 until a ruling: change the sign forcing under 8:1, or accept it on a
+  mix crosses 0.051 between 1,024 and 2,048 units (the coin rescale does not touch it). Live joins hold
+  at JOIN_GROWTH_LIMIT = 1,024 (a dated safety hold, never a capacity bound) until a ruling: change the sign forcing under 8:1, or accept it on a
   measured read of mean weight vs N that shows no harm.
 - OWED (C+D 2026-12-11): coin rescale to (1/(N+1)) / matched share under its own dated pre-data
   amendment (draft docs/handoff/JOIN-COIN-RESCALE-AMENDMENT-1211.md), signed by C+D before code;

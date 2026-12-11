@@ -1271,8 +1271,8 @@ class KernelLsmPool(LsmPool):
         its weight. A row with no entry of that sign takes no edge from N: counted, never forced.
         No cap: N is any size; the pace is the caller's (GrowthLoop's admission, P4d budget).
         `coin=False` (C+D 2026-12-11, the live caller's rule): the coin is not tossed, so no old
-        entry moves and unit N takes no incoming recurrent entry; row N is drawn exactly as with the
-        coin (it comes first from the stream)."""
+        entry moves and no existing unit's entry points at unit N (it still takes its own k drawn
+        inputs, row N); row N is drawn exactly as with the coin (it comes first from the stream)."""
         sign = _dale(sign)
         bound = self.config.get("w")
         if bound is None:
