@@ -16,17 +16,18 @@ committed from BORN reads alone at 8914df0f (rank1 0.0212, multi 0.0444).
 4. **The disclosure binds the claim.** Every claim says "re-pointing toward seed-law joiners at input
    gain ...", never re-pointing in general. The joiners' firing-rate distribution (quantiles 0, 10,
    50, 90 and 100%) is reported at each mark and gain (`joiner_rate_quantiles_by_gain`). The read is an
-   upper-side estimate for sparse grown units; NOCOIN's bystander read on grown units is the matching
-   check.
+   amended wording (C+D, 2026-12-11 ~00:51Z, D's sentence) replaces "upper-side estimate for sparse
+   grown units":
 
-   **Correction to the pilot's disclosure (found writing this line, for C+D):** "seed-law joiners fire
-   on nearly every tick" was generalised from one unit (unit 301 of dev seed 0, 600 of 600 ticks). The
-   distribution over the pilot seeds (`pilot/JOINER-RATES.json`, median over seed and stream) at input
-   gain 1.0 is min 0, p10 0, median 0.04-0.13, p90 0.88-0.89, max 0.94-0.98, against a born mean
-   rate of 0.41. At gain 0.1 the median is 0 and the p90 is 0.24-0.27. So roughly one joiner in ten
-   fires on most ticks, and most fire less than the born units. The "acts like a bias input" reading
-   holds only for that top tenth. Whether the read is still an upper-side estimate for sparse grown
-   units is C+D's to re-rule; the scope words in item 4 stand either way.
+   "Seed-law joiners fire unevenly at input gain 1.0. The median joiner fires on 4-13% of ticks and
+   the top tenth on 88-98%, against a born mean of 0.41 (pilot/JOINER-RATES.json). Grown units'
+   rates on this pool are not measured, so this read gives no bound, upper or lower, on the cost for
+   grown joiners. The NOCOIN arm's bystander read on grown units is the check."
+
+   Background: the pilot's first disclosure ("fire on nearly every tick") was generalised from one
+   unit (unit 301 of dev seed 0, 600 of 600 ticks); the pilot distribution is above. C's optional
+   report-only split by joiner rate (above or below p90) is NOT added: MC is a pool-level read, and
+   no split was defined before the run.
 
 ## Run
 
