@@ -102,7 +102,7 @@ Built on this branch: reds d1a06820 (before the build), Acts d320badc, daemon 84
 2. Several E-STOPs: the earliest is applied. Each later queued stop is recorded as
    "folded into E-STOP ticket <id>; no-op" (red O4). None is dropped silently.
 3. No silent drops: every dropped or folded entry gets its own `_done` record, which
-   `/api/act/<ticket>` returns to the cockpit. Chat-origin motion does not go through `Acts`
+   `/api/act?id=<ticket>` returns to the cockpit. Chat-origin motion does not go through `Acts`
    (respond() routes it through the gated arm directly), so there is no chat ticket to report to.
    The bound is unchanged: records are kept for the last `_REPLY_KEEP` (64) tickets.
 4. HIGH finding, reported 12-11 (read-only; no brainstem change): `_estop_self_clear` clears an
