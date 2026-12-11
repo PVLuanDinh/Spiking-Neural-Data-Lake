@@ -794,3 +794,12 @@ def test_gate4_delta_rule_prefers_both_streams_then_rank1_then_none():
     # sensitive multi but never both at one delta: no delta*, never a silent fall back to rank1
     odd = row({0.1: {"rank1": 0.2, "multi": 0.0}, 0.2: {"rank1": 0.05, "multi": 0.06}})
     assert fr.gate4_delta([odd], grid) == {"delta": None, "basis": None, "multi_sensitive": True}
+
+
+def test_gate4_structure_carries_the_float_plant_not_x3():
+    # found at the dev-seed smoke: `plant and arm != "BASE"` turned a float delta into True (x3)
+    s, snaps = fr.gate2_structure(0, (512,), ("MAG_RMS",), plant=0.4)
+    pool, pre, w, _ = s[512]["MAG_RMS"]
+    base_pre, base_w, _ = fr.force_arm_arrays(snaps[512], 0, "MAG_RMS")
+    want, _ = fr.plant_shift(base_pre, base_w, snaps[512].signs, "MAG_RMS", 0.4, 0.25)
+    assert np.array_equal(np.asarray(pool.w), want)

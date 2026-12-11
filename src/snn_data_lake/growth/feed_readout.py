@@ -3217,7 +3217,9 @@ def gate2_structure(seed, marks=DRIFT_MARKS, arms=GATE2_ARMS, plant=False):
     for mark in marks:
         out[mark] = {}
         for arm in arms:
-            pool, pre, w, _ = force_arm_pool(snaps[mark], seed, arm, plant=plant and arm != "BASE")
+            pool, pre, w, _ = force_arm_pool(
+                snaps[mark], seed, arm, plant=plant if arm != "BASE" else False
+            )
             merged, _ = drift_bands(joiner_depths(pool)[0])
             out[mark][arm] = (pool, pre, w, merged)
     return out, snaps
