@@ -62,3 +62,14 @@ joiners carry more spikes than their mean-zero weights suggest. The rate-weighte
 zero, though, so this would have to act through the tail, not the mean. The design note (early-join
 law, inhibitory unit parameters, or a sleep-time homeostatic rescale) should start from: residual
 real at large N, deep band, mean input balanced, no E/I rate asymmetry.
+
+## Dated correction (07:29Z, C+D)
+
+Reading (1) "real at 2,048 and 4,096" is **corrected**. It held only against a null that treats
+born p90 as exact. With born's own 256-unit sampling error included (two-sample null .062-.090 at
+3,840), every candidate overall gap on these three seeds is inside reference noise, while BASE stays
+above it at 2,048 and 4,096. Evidence: ../RESIDUAL-DESIGN-NOTE-1211.md (62ce454f), section 2.
+
+Recorded losing positions: C's correlation-driven variance mechanism and D's chain-spread mechanism,
+both withdrawn on the desk measures (variance ratio 1.00-1.01). C also withdrew the E/I-rate
+hypothesis (07:18Z), reading (3).
