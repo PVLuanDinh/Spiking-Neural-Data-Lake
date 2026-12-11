@@ -27,7 +27,37 @@ def _posed_rows():
     return [e for e in rows if e["kind"] == "posed_problem"]
 
 
-def test_a_pose_append_lands_on_a_declared_live_home_only_through_the_owner(live_x):
+@pytest.fixture
+def rule_off_live(monkeypatch):
+    """DATED 2026-12-11 (A+B 23:00Z). The posed-reader rule (PR 57 item 3) refuses EVERY new posed
+    bind on the live home while dormant (READER_RULE_LIVE unmarked, READER_RULE_DORMANT marked;
+    pinned in test_posed_reader_rule). So that step 7's apply logic stays exercised, the three
+    tests below read `_g9_on_live_home()` as False -- the answer a scratch home that is NOT declared
+    live gives -- while the declared-live home X, the guard, the latch and the owner append path
+    stay exactly as before (CONTROL A still meets LiveHomeRefused from home() itself). Disclosed:
+    the live-home-only posed checks keyed on `_g9_on_live_home` are not exercised here; the live
+    refusal itself is pinned by test_a_declared_live_home_bind_is_refused_and_appends_nothing."""
+    from snn_data_lake.engine.brain import Brain
+
+    monkeypatch.setattr(Brain, "_g9_on_live_home", lambda self: False)
+
+
+def test_a_declared_live_home_bind_is_refused_and_appends_nothing(live_x):
+    """A+B 23:00Z: while the reader rule is dormant, a bind on the declared live home is refused
+    (READER_RULE_*), nothing is appended, lake size and _r2_seq are unchanged, no actor exists."""
+    from snn_data_lake.readout.posed_problem import PosedRefused
+
+    with _live_brain(SEED) as brain:
+        factory = _factory(brain, "ii.xor")
+        size, seq = os.path.getsize(_lake(live_x)), brain._r2_seq
+        with unarmed():
+            with pytest.raises(PosedRefused, match="READER_RULE_"):
+                brain.bind_part_d_reader(factory)
+        assert os.path.getsize(_lake(live_x)) == size and brain._r2_seq == seq
+        assert "ii.xor" not in brain._g9_actors and _posed_rows() == []
+
+
+def test_a_pose_append_lands_on_a_declared_live_home_only_through_the_owner(live_x, rule_off_live):
     """RED 4. RED on base: _g9_apply_source's require_isolated_home() raises LiveHomeRefused
     before any append. GREEN leg (runs FIRST): the born bind with an empty population appends one
     posed_problem row whose source is exactly posed_source(value), and the prefix digest advances.
@@ -64,7 +94,7 @@ def test_a_pose_append_lands_on_a_declared_live_home_only_through_the_owner(live
         assert brain._r2_seq == seq and os.path.getsize(_lake(live_x)) == size
 
 
-def test_a_bound_adapter_can_exist_on_a_declared_live_home(live_x):
+def test_a_bound_adapter_can_exist_on_a_declared_live_home(live_x, rule_off_live):
     """RED 3 STAGE 1. RED on base: the bind raises LiveHomeRefused at _g9_apply_source's guard,
     so no bound adapter can exist on a live home. Green at step 7."""
     with _live_brain(SEED) as brain:
@@ -75,7 +105,9 @@ def test_a_bound_adapter_can_exist_on_a_declared_live_home(live_x):
         assert adapter._engine_binding["owner"] is brain
 
 
-def test_the_metered_final_read_consumes_once_on_a_declared_live_home(live_x, monkeypatch):
+def test_the_metered_final_read_consumes_once_on_a_declared_live_home(
+    live_x, monkeypatch, rule_off_live
+):
     """RED 3 STAGE 2 (NOT red on base: unreachable there). The first read consumes through the
     lent handle; a rebound adapter with a fresh Meter is refused BY THE RECORD. CONTROL: after the
     owner is gone a from-disk fold holds EXACTLY ONE retention_final row for the key."""
