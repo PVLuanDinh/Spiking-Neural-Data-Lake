@@ -111,3 +111,7 @@ Do the same for P2, and for P3 without `--base-src`. Then:
 The aggregate refuses blocks whose perception records differ. A P3 sidecar NOT-APPLICABLE.json names the P1/P2 reds
 that are not run in P3, as in the cloud reading. The result goes to A+B. The live-restart claim may cite this reading
 only (same platform: Windows/UCRT).
+
+DATED 2026-12-11: this run's claim covers tree a2d0791e (a92ccd42, no one-grower T5) only. Carrying T103 to the
+landing head or to live needs RS4 on the machine tier at the landing head, and any counted R2 run at a PR 23 pin uses
+the A12.6 instrument, not 7b8f5def (OWED-RECONCILE-1206.md, dated 2026-12-11).

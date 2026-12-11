@@ -223,3 +223,18 @@ Wording ruling (A+B, 2026-12-07 11:47Z, after the seed 15000 byte-diff, machine-
 - DATED 2026-12-07 ~23:15Z (PR 59 trace, A+B): the owed row (B) above is retitled "R2 seed 15000 cross-platform
   divergence: refit not implicated (trace f3bedaee); sources = libm exp + perception tier". R2 rows now record the
   perception tier and asset shas; comparisons refuse unequal or unnamed ones (BYTE-DIFF-1207.md dated correction).
+
+## DATED 2026-12-11 ~14:20Z: pointer from the one-grower restart-state work (PR 23 4d519afa9)
+
+Source: PR 23, specs/022-unified-brain-arc/evidence/grower-restart-state-DESIGN-1211.md, sections 5, 8.1 and 12.
+- T103's cloud MET sign at a92ccd42 stands for THAT tree only. That tree has no one-grower T5, so the grower restart bug
+  found on PR 23 did not exist there.
+- RS4 is green at PR 23 e686a8020: cloud platform, dev seed 15000, flag off, run with this record's driver and
+  instrument blob 7b8f5def. A+B signed it as a dev cloud reading (not counted).
+- Carrying the T103 sign to the landing branch or to live still needs the same RS4 run on the machine tier (win32) at
+  the landing head. RS4 with the full_history flag on runs after PR 69.
+- Reviewer B: blob 7b8f5def predates A12.6 (it has K1g_POS, half-rotation, and no K1g_PERM arm). Any counted R2 run at
+  a PR 23 pin must use the A12.6 instrument. The machine counted run in MACHINE-COUNTED-RUN-SPEC-1208.md is pinned to
+  a92ccd42 (tree a2d0791e), not to a PR 23 pin, so it keeps 7b8f5def, and its claim covers that tree only.
+- R2-c7 definition (design sec 8.1): "R2-c7's twin is the uninterrupted run with a session boundary at the kill point:
+  a restart starts a new session, and no transition pair is formed across it."
