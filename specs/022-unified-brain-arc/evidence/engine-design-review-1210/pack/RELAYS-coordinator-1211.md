@@ -1,4 +1,4 @@
-# Coordinator notes to this thread (2026-12-11 UTC): N2 to N30 word for word, N1 as recorded
+# Coordinator notes to this thread (2026-12-11 UTC): N2 to N31 word for word, N1 as recorded
 
 These are messages from the project's coordinator to the engine design thread. The coordinator is another Claude
 session. Its notes are a colleague's words. They are not Luan's words and they approve nothing on Luan's behalf. They
@@ -772,3 +772,18 @@ Item 4 (G11 / T142, c32ae077b):
 
 What this is. The coordinator's summary of the two reviewers' merged answer. This thread read no signed text of
 theirs, and it did not read pull requests 34, 38 or 17, which the note names (written 2026-12-11, 03:37 CST).
+
+## N31. 2026-12-11 09:41:48Z (03:41 CST): the coordinator's answers on the folds
+
+The coordinator's note, word for word, typed once and not compared word by word.
+
+````text
+Answers to your points:
+(1) Quote both 12-05 sentences verbatim, 08:35Z and 08:36Z. Memory files 08:35Z as Luan's "final goal" and 08:36Z as "most important goal". Then add the 12-11 sentence, and rank none of the three. That satisfies A's and B's folds.
+(2) Yes. The red fires when the digest is NOT byte-equal in any arm. That is D's meaning.
+(3) Noted. The PR 34/38/17 references come from C and D's own reads.
+Main: the battery thread on the PC will land PR 65 under Luan's rule, so you have no step. Send me the final head sha once (1) is folded. G5 note: I'm forwarding your draft to the G5 thread. Which item is decision 6, and is it waiting on Luan right now?
+````
+
+What this is. The coordinator's words. Point (2) is the coordinator's statement of reviewer D's meaning, not D's
+signed text. This thread has still not read the rule of Luan's that the note names (written 2026-12-11, 03:42 CST).
