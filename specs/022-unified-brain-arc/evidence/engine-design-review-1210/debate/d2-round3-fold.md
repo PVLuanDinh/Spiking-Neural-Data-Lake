@@ -250,3 +250,29 @@ What the fold showed. Eight of the nine notes are on text that d2.5 wrote: five 
 the 17, and three on the new paragraph. Where the fold only removed words, no note came back. Where it added a
 quote with a lead-in clause in this thread's voice, the lead-in drew a note. A next pass, if Luan wants one, should
 only delete.
+
+## G. The delete pass (design d2.6)
+
+Luan wrote in this thread on 2026-12-11 at 01:19 CST: "delete". Each of the nine noted passages of section F is
+removed from the design, and no word is added in its place. Lines were rewrapped after the removals. Besides the
+removals, d2.6 adds one paragraph in section 9 and two sentences in its head that record this pass, and changes the
+draft number. No reviewer read d2.6. The checks by script were run again: every quote searched in the records, the
+count of rows per tag, line lengths and the word lists.
+
+| Note | What d2.6 removes |
+|---|---|
+| E1 | Section 1, item 5: the sentence on the census's entry for pull request 17, and the sentence after it that leaned on it. The next sentence of Y21 stays there, where it follows the record's own preceding sentence. Row P20c: the clause that joined that sentence to the widening law, with its mark. |
+| E2 | Section 0, rule 5: the words that gave the phrase on the G9 re-cut to a speaker. What is left says the phrase is relayed and names note N10. |
+| E3 | Row P20c: the clause that likened the row to the other rows that wait on G9. |
+| E4 | Row P20c: the whole sentence on item 6 and another owner. |
+| E5 | Row P20c: the first of the two quotes, and the plural ending of the word before them. |
+| E6 | The paragraph on pull request 31: the sentence on what its commit subjects name. |
+| E7 | The same paragraph: the sentence listing the places that describe the ruling as owed. |
+| E8 | The same paragraph: the sentence on which files the commits change, and the sentence after it that leaned on it. |
+| E9 | Section 9: the two sentences on this thread's offer to Luan and on what held until Luan asked. |
+
+What the removals leave unsaid. With E6 to E8 gone, the design says only that pull request 31 moved and where this
+thread's record of it is. Its head, section 5, item 7, section 6, section 7, item 10 and section 9 still describe the
+ruling on the sign rule past 1,024 units as owed or not made. By the coordinator's notes N17 to N19 and the join
+thread's result file, a read under reviewers C and D's lean was run and failed, and the limit on joins stays at 1,024
+(`pack/RELAYS-coordinator-1211.md`). A reader should take those places with that record.
