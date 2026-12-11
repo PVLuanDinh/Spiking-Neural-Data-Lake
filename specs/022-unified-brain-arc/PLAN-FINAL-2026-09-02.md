@@ -2221,6 +2221,26 @@ and `Brain._sleep_caps` holds `structural` only. The sleep tick keeps `Structura
   Status: read by reviewers C and D on 2026-12-11. Its pre-registration goes to them and is owed before any seed or
   run.
 
+**Saved answers are protected, as an outcome rule (review decision 2).** *DATED 2026-12-11 (Owner, 2026-12-11 03:31
+CST, in the project chat, verbatim: "I approve of any decision as recommended, save that as a rule too."):* decision
+2 of the engine design review asked: "May a saved problem's answer be disturbed by what comes later?" Reviewers C
+and D gave a joint recommendation, and under the owner's rule the coordinator settled the decision on it. This
+plan cites their recommendation as the coordinator relayed it (note N33 in
+`evidence/engine-design-review-1210/pack/RELAYS-coordinator-1211.md`):
+- Saved answers are protected as an outcome rule, enforced by a trial on a copy, not by barring units.
+- Every change that could move a saved answer is tried on a copy at sleep first. That covers feeding, sleep
+  plasticity, prune, join, re-teach and a correction's rule step.
+- If any saved answer outside the change's own declared scope reads wrong afterwards, the change is refused and
+  journaled. This is the form `join_in_transaction` and G6's prune bar already use.
+- The review's option (b), nothing barred and answers repaired after each sleep, is not licensed. Its option (c)
+  becomes the owed measurement: how often trials refuse and what each costs.
+- Also owed: the held read that defines "saved answer" (`read_held`, with recall and held-out named honestly), and
+  a scale-cost line, because a full held read per change is O(saved items) and a scope-limited read becomes its own
+  design row.
+- Later, a dated line may allow a measured, fully recoverable repair path for a single mechanism only.
+
+Nothing here is built, run or pre-registered. Reviewers C and D have not read this wording.
+
 **Order and limits.**
 - **Order:** G0; G1 alongside it (the session's call on "R0 first", since G1 needs no chat repair);
   then G2; then G3; then G4 and G5; then G6, after R2/R3. G3 waits for G2's capacity cell.
