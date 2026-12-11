@@ -2,7 +2,11 @@
 refit solved in Gram form behind `gram_refit` (default off, byte-identical), gated by float64
 cond(A) <= COND_CAP with fallback."""
 
+import io
+import platform
 import random
+import sys
+import zlib
 
 import numpy as np
 import pytest
@@ -173,3 +177,23 @@ def test_gate_constant_is_inside_the_bar():
     """The cap stays inside the 1e-9 bar: eps x COND_CAP <= 1e-9 (A+B's 4.5e6 bound)."""
     assert np.finfo(np.float64).eps * COND_CAP <= 1e-9
     assert ng_snn.COND_CAP == 1e6
+
+
+#: crc32 of the flag-off refit fixture's growth_state_bytes, measured on PR 23 611850094 (BEFORE
+#: this build) and on 853dae324+ in the cloud box (Linux x86_64, CPython 3.14t): equal (A, 12-11)
+PRE_BUILD_BLOB_CRC = 2774131907
+
+
+@pytest.mark.skipif(
+    not (sys.platform == "linux" and platform.machine() == "x86_64"),
+    reason="crc pinned on the cloud platform only (float bytes are platform-keyed)",
+)
+def test_S1_flag_off_state_bytes_equal_pre_build():
+    assert zlib.crc32(_engine().growth_state_bytes()) == PRE_BUILD_BLOB_CRC
+
+
+def test_S2_gram_state_is_not_persisted():
+    """gram_refit and gram_counts are NOT in the growth blob: a restart starts the counters at
+    zero and the flag comes from the constructor."""
+    with np.load(io.BytesIO(_engine(gram=True).growth_state_bytes()), allow_pickle=False) as z:
+        assert not [k for k in z.files if "gram" in k]
