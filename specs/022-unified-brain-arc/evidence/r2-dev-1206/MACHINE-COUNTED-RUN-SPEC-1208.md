@@ -115,3 +115,10 @@ only (same platform: Windows/UCRT).
 DATED 2026-12-11: this run's claim covers tree a2d0791e (a92ccd42, no one-grower T5) only. Carrying T103 to the
 landing head or to live needs RS4 on the machine tier at the landing head, and any counted R2 run at a PR 23 pin uses
 the A12.6 instrument, not 7b8f5def (OWED-RECONCILE-1206.md, dated 2026-12-11).
+
+DATED 2026-12-11 ~14:21Z, before launch (A+B merged ruling): this run stays FROZEN as specified, on tree a2d0791e with
+instrument blob 7b8f5def, and its claim covers that tree only. Label (B): its K1g positive control (K1g_POS,
+half-rotation) is the "pre-A12.6 control". It counts toward nothing c7-related in any later reading, and the P3 RESULT
+file and the aggregate reading say so by name. Separately, after the landing fixes, RS4 runs at the landing head on
+win32 with the A12.6 instrument as a dev-seed gate in its own queue entry. That run, not this one, carries T103 to the
+landing branch.
