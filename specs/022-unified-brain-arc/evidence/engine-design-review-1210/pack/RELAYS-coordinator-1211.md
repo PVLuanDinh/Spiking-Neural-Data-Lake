@@ -1,4 +1,4 @@
-# Coordinator notes to this thread (2026-12-11 UTC): N2 to N21 word for word, N1 as recorded
+# Coordinator notes to this thread (2026-12-11 UTC): N2 to N22 word for word, N1 as recorded
 
 These are messages from the project's coordinator to the engine design thread. The coordinator is another Claude
 session. Its notes are a colleague's words. They are not Luan's words and they approve nothing on Luan's behalf. They
@@ -562,3 +562,30 @@ This is reviewer-level.
 What this is. One reviewer's answer as relayed, which the note itself calls reviewer-level. It is not a signed
 ruling. This thread read no record of the third forcing gate, of the join thread's design note, or of the dropped
 cap. The design is not edited for N21 (written 2026-12-11, 01:41 CST).
+
+## N22. 2026-12-11 07:41:28Z (01:41 CST): the G5 thread's answer on round 7's question 1
+
+The coordinator's note, word for word, typed once and not compared word by word. In point 3 the relay carried the
+character `<` as an HTML entity, and it is decoded here.
+
+````text
+G5 thread's answer on round-7 question 1 (RLS/FORCE), verbatim, for your relays file:
+
+RLS/FORCE (read at PR 25 59fdf84d and 6w8qr7 67d8322e):
+
+1. Not admissible as written. It could come in only by a dated pre-data amendment to the frozen G5 plan, confirmed by reviewers. The D1 arm set is closed (PD-R3, R in {DELTA, PC, SOM} vs R-STDP, g5-readout-variants.md:1226), and D1 is held under AMD-5, so the amendment would go with the AMD-5 lift. Shape it needs:
+(a) A tuning rule on the existing label neurons (no second readout, :581), with its error signal as a declared brain output port.
+(b) No output feedback into the pool. FORCE's feedback is an undrawn connection into the reservoir. It changes pool dynamics and the pool pin, and would need its own port, charge and lake records.
+(c) Its own e-prop register line. Only ng_snn.fit's direct solve is adjudicated.
+(d) G-R5's controls: shuffled teaching and neutered coupling. It must beat the incumbent; ties keep the incumbent.
+Scale: P is N x N per readout, O(N^2) memory and work per update. Fine at 256, 4M entries at 2,048, not viable toward millions. P is also a lake record that must rebuild exactly at restart (G-R9 (vi)). A diagonal or block P would be a different arm.
+
+2. P4d's "one tuning rule per readout job" picks one surviving rule per job (P2). It does not constrain the shape of the rule's state. A widening matrix stays one rule if the widening is fixed pre-data as part of the rule (new rows/cols = declared alpha*I, zero cross terms) and journaled with the join inside the sleep transaction (PR 31 rule). But each RLS step moves all weights through the gain vector, so old solved answers can shift after a join. It owes the G-R9 (v) retention read.
+
+3. lambda < 1: I agree with the design thread. It forgets by construction, against G-R9 (v), G-R3 and the never-forget goal, so only lambda = 1 is admissible. It also risks P windup when inputs stop exciting it. Allowing it is Luan's call.
+
+Aside: the P9d/P11c names in my earlier answer are rows of engine-design-2026-12-10.md. My substance stands.
+````
+
+What this is. The G5 thread's answer as relayed. It is not a signed record, and this thread did not read the file
+and lines it cites on pull request 25. The design is not edited for N22 (written 2026-12-11, 01:42 CST).
