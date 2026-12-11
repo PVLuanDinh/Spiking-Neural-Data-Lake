@@ -205,3 +205,29 @@ queue-order row goes to the steps 6-8 owner, who owns acts, cockpit and the daem
 - Y11: `grower.estop_queued(acts)` is true for a queued EMERGENCY_STOP and false otherwise, and the queue's contents
   and order are byte-equal before and after the peek.
 - Mutant: drop the per-column call; Y1 and Y6 fail.
+
+## 8. Build record (2026-12-11)
+
+- `ng_snn`: `RefitAbandoned` and `_yield(check)`. `_bounded_solve(..., yield_check=None)` yields once before the Gram
+  path and before every BVLS column after the first. `NGSNN.yield_check` defaults to None; `_solve_beta` passes it in
+  and also yields once before the unsigned closed-form solve.
+- `grower`: `commit_percept` disarms (`m.yield_check = None`) right before its first write. `estop_queued(acts)` is a
+  read-only peek under the queue mutex. The daemon wiring line is owed by the steps 6-8 owner.
+- `neurogenesis_engine`: `abort_check` and `refit_abandoned`. `_refit` wraps `_refit_once` and is unchanged when
+  `abort_check` is None.
+  - Half 1 arms the retained model for the commit's judging.
+  - Half 2's rollback point is taken right after the commit, before the baseline append. It arms the fresh model for
+    fit + prune and disarms it after `prune_unearned`.
+  - The slot's state is captured before its pre ask and restored only if that ask wrote no ledger row.
+  - The rollback restores `baselines`, `_pruned`, `slot_cause` and `_commit_pruned`, counts the abort and prints
+    one line.
+- Found while building, disclosed: the growth blob carries `ticks`, which the tick itself advances. Y8's digest
+  therefore compares the blob without `ticks`, since a twin's tick advances it too.
+- Reds tests/test_grower_refit_estop_yield.py: 10 pass (Y0, Y1, Y2, Y3, Y6 [timing, serial], Y7+Y10, Y8 mutant, Y9,
+  Y11, and the no-per-column-yield mutant). The Y7/Y10 harness restart rebuilds from the ledger and the journal;
+  the blob is compared before the kill. The blob round trip itself is the separate 19-field row.
+- Related run (-n 4, not timing/pool): grower, Gram, full-history, gap4 step 11, T4 sign, T5 commit, growth stop
+  wire, standing problem pause, ng_snn*: 135 pass. 2 fail, both pre-existing: five_arm, and the
+  test_ng_snn_decide restore round trip (fails on f9492207b).
+- Owed: the dated tail measurement with L recorded (Y6 re-check at L ~1,000); the Brain._sleep_tick stage holds on
+  Luan's machine; the daemon wiring + Y5 (steps 6-8 owner).

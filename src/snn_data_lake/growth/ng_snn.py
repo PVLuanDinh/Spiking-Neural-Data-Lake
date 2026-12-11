@@ -269,16 +269,31 @@ def marginal_holdout(y, n_val):
 COND_CAP = 1e6
 
 
-def _bounded_solve(S, Y, gamma, signs, gram=False, counts=None):
+class RefitAbandoned(Exception):
+    """A refit's armed solve saw its yield check true (grower-refit-estop-yield-DESIGN-1211.md r1): the
+    refit gives up before its next durable write and the engine keeps what it had."""
+
+
+def _yield(check):
+    """One yield point: raise RefitAbandoned when the threaded check (None = unarmed) answers true."""
+    if check is not None and check():
+        raise RefitAbandoned("yield check true")
+
+
+def _bounded_solve(S, Y, gamma, signs, gram=False, counts=None, yield_check=None):
     """T4: the ridge objective of Eq. 12 under per-row Dale bounds, exact per output column (bounded
     least squares, BVLS, on the augmented system [S; sqrt(diag gamma)] beta_c = [Y_c; 0]).
 
     gram=True (default off; grower-gram-bvls-DESIGN-1211.md): the same objective, same gamma, solved by
     `bounded_solve_gram` on A = S'S + diag(gamma) when float64 cond(A) <= COND_CAP and the Cholesky holds;
-    otherwise the path below, counted in `counts["fallback"]`."""
+    otherwise the path below, counted in `counts["fallback"]`.
+
+    yield_check (default None): called once before the Gram path and once per BVLS column of the path
+    below; true raises RefitAbandoned (grower-refit-estop-yield-DESIGN-1211.md r1)."""
     import numpy as np
     from scipy.optimize import lsq_linear
 
+    _yield(yield_check)
     if gram:
         Sd = S.detach().cpu().double().numpy()
         gd = gamma.detach().cpu().double().numpy()
@@ -303,10 +318,13 @@ def _bounded_solve(S, Y, gamma, signs, gram=False, counts=None):
     ub = np.array([0.0 if v < 0 else np.inf for v in signs])
     Yn = Y.detach().cpu().double().numpy()
     zeros = np.zeros(int(S.shape[1]))
-    cols = [
-        lsq_linear(A, np.concatenate([Yn[:, c], zeros]), bounds=(lb, ub), method="bvls").x
-        for c in range(Yn.shape[1])
-    ]
+    cols = []
+    for c in range(Yn.shape[1]):
+        if c:
+            _yield(yield_check)
+        cols.append(
+            lsq_linear(A, np.concatenate([Yn[:, c], zeros]), bounds=(lb, ub), method="bvls").x
+        )
     beta = np.stack(cols, axis=1) if cols else np.zeros((int(S.shape[1]), 0))
     return project_to_signs(torch.tensor(beta, dtype=S.dtype, device=S.device), signs)
 
@@ -406,6 +424,9 @@ class NGSNN:
         # OFF for the whole CI1 counted run (switching it on there needs its own dated amendment)
         self.gram_refit = bool(gram_refit)
         self.gram_counts = {"gram": 0, "fallback": 0}
+        # grower-refit-estop-yield-DESIGN-1211.md r1: the yield check the engine's _refit threads into this
+        # model's solves while they are abortable (None = unarmed; cleared before every write and the tail)
+        self.yield_check = None
         self.tau_m, self.v_th, self.dt = float(tau_m), float(v_th), float(dt)
         self.T = int(T)  # LIF integration window (feature mode)
         self.lam = self.dt / self.tau_m  # LIF leak-integrate coefficient
@@ -517,7 +538,10 @@ class NGSNN:
         if signs is None and self.signs is not None:
             signs = list(self.signs[:L]) + [0] * max(0, L - len(self.signs))
         if signs is not None and any(signs):
-            return _bounded_solve(S, Y, gamma, signs, self.gram_refit, self.gram_counts)
+            return _bounded_solve(
+                S, Y, gamma, signs, self.gram_refit, self.gram_counts, self.yield_check
+            )
+        _yield(self.yield_check)
         A = S.t() @ S + torch.diag(gamma)  # (L, L)
         return torch.linalg.solve(A, S.t() @ Y)  # (L, m) closed form (Eq. 12)
 
