@@ -1,6 +1,7 @@
 # Never-forget on posed problems: pre-data text r0 for the judged read (2026-12-11)
 
-Owner: T131 thread. Status: **DRAFT r0 for reviewers A and B to freeze. Nothing built, nothing run, no seed claimed.**
+Owner: T131 thread. Status: **FROZEN 2026-12-11 (r0 with A and B's merged folds, relayed by the coordinator 10:09Z; both reviewers freeze
+on these folds, no further round). Nothing built, nothing run, no seed claimed.**
 Finding and dev evidence: NEVER-FORGET-POSED-STACK-1211.md, sections 1-6. The arm set merges A's and B's positions as
 the coordinator relayed them (Dec 11 09:58Z).
 
@@ -83,25 +84,37 @@ pre-data text by a dated amendment once g1 is read and signed, before any C3 see
   - If any answer differs, the event is **refused**: the live learner is not changed, and the refusal is counted.
   - Otherwise the copy becomes the live learner.
 
-**FLAG F1 (needs a ruling):** the backstop checks the same split that bar (i) reads. With the backstop ON, bar (i)
-therefore holds by construction, and the weight falls on bar (ii) and the refusal count.
-- **Proposed:** keep it so, and add a held-out bar (i'): P1 is read on its `future` split. Only P1s solved there at the
-  start of the P2 phase count for (i').
-- **Alternative:** judge bar (i) on the backstop-OFF variants.
+**F1 (RULED by A and B):** the backstop checks the same split that bar (i) reads, so with the backstop ON bar (i)
+holds by construction. Two claims are therefore made:
+- **System claim (backstop ON):** a candidate passes on (i), (i'), (ii) and (iii) (section 6), with the refusal count
+  beside them. (i') reads P1's `future` split and counts only P1s solved there at the start of the P2 phase.
+- **Mechanism claim (backstop OFF):** bar (i) is judged on the OFF variant, with its own seed bound, **for wording
+  only**. "C2's stabilizer keeps P1 without the backstop" may be written only if OFF passes. Otherwise the wording is
+  "zero loss held by the backstop, with N refusals per pair".
+
+**Backstop scale line (named, not a fail):** each event costs one copy of the learner plus a read of every saved
+answer. That is O(saved problems) per event, which grows without bound against the millions-scale target. The
+result states this line beside the refusal count.
 
 ## 6. Bars (co-primary; each reported with its opportunity count n)
 
 - **(i) Zero solved P1 lost**, over clean pairs. Read separately for **shared** and **new** labels. n = clean
-  (P1, P2) pairs in the arm across seeds.
+  (P1, P2) pairs in the arm across seeds. **Answering a never-taught label counts as a loss** under (i) and (i').
+- **(i') Zero P1 lost on P1's `future` split** (backstop-ON system claim). Counted only for P1s solved on `future` at
+  the start of the P2 phase. Same conditions and n reporting as (i).
 - **(ii) P2 still learned.** Every clean pair whose P2 the ANCHOR-NONE learner learns (on that seed, after the same P1)
   is still learned under the candidate, to `STABLE` within the P2 phase. n = those pairs.
   - **Report-only:** P2 epochs-to-stable under the candidate, against a fresh learner of the same arm on the same seed
     (median ratio and IQR).
-  - **Scale line:** a median ratio above 7x is named in the result as a scale problem. This is the author's reading of
-    "the scale line at about 7x"; A and B to confirm.
+  - **Scale line 7x: chosen; named in the result, not a fail** (confirmed by A and B). ANCHOR-DEF's ratio is reported
+    beside each candidate's.
 - **(iii) The self-teach sham keeps P1** under the candidate (zero lost). n = P1s across seeds.
+- **Report-only, drive bound:** for each arm and each P2 epoch, max|w| over all rows and the row drive on P1's probes,
+  against the band (w_max 4.0, the consolidation bound). Any breach is named in the result.
+- **Report-only, P1 sets:** each arm's P1 set per seed, and the paired subset common to all arms, with bars (i) and
+  (ii) also read on that paired subset.
 
-A candidate **passes** if (i), (ii) and (iii) all hold, and (i') too if F1 is taken. The claim states:
+A candidate **passes** (system claim) if (i), (i'), (ii) and (iii) all hold with the backstop ON. The claim states:
 - the loss-rate bound at 95% with its unit;
 - the platform;
 - "posed problems the incumbent solves today".
@@ -110,7 +123,10 @@ It never says "never forgets".
 
 ## 7. Seeds and sizing
 
-- **Unit:** the seed. A seed "loses" under an arm if any counted opportunity on it loses.
+- **Unit:** the seed. A seed "loses" under an arm if any counted opportunity on it loses. Bar (ii) is read per seed
+  too (a seed fails (ii) if any counted P2 is not learned).
+- **Bounds per condition:** the seed bound is given separately for shared and new labels, and separately for the
+  backstop-OFF mechanism read.
 - **Bound:** with zero losing seeds out of S, the one-sided 95% Clopper-Pearson upper bound on the per-seed loss rate is
   1 − 0.05^(1/S). This is B's sizing rule.
   - At **S = 24**, the bound is about **12%**, and the claim states it.
@@ -124,11 +140,11 @@ It never says "never forgets".
 
 ## 8. Order
 
-1. A and B freeze this text, with F1 ruled and §6's scale-line reading confirmed.
+1. A and B freeze this text (done 2026-12-11, folds above).
 2. Build C2 and C1+C2 (share-weighted stabilizers, behind a stack flag, off by default) with the reds of §3, plus the
    backstop and the driver with its own pin. A and B review the build.
 3. Timing check on 8000. Then the coordinator claims the block, and the block runs on the PC.
 4. One read, then the result note goes to the coordinator for A and B first. Nothing goes to Luan before they sign.
 
-Nothing in this row changes the live stack. A live change goes through the standing rule (reviewers' recommendation,
-reported after).
+Nothing in this row changes the live stack. A live change ships only as a reviewed recommendation at a restart, with a
+verified backup first, and is reported to Luan after.
