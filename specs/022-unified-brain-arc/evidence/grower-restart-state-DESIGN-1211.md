@@ -100,3 +100,105 @@ routed to BATTERY-OWED, and not one of the 19 fields.
 - Q3: `_prev`: is a restart a session boundary for R2-c7 (today's hydration rule; the bar is then the session-cut
   twin), or must the restart pair across it (a change to hydration's rule)?
 - Q4: the 16 report and instrument fields stay per-process and named. Accept?
+
+## 8. A+B round 1 (relay 2026-12-11 12:46Z): r1
+
+A and B confirmed r0 for r1 with the changes below. Each answer cites PR 23 dd86af095.
+
+### 8.1 `_prev` (Q3): shown, not assumed
+
+- Rule as it stands: `restore_transitions` restores "nothing the live chronology owns (`_prev`, `_prev_cat`,
+  `observed`, `live_n`, `live_correct`)" (neurogenesis_engine.py ~825), so a restart is a session boundary: hydration
+  forms no pair across sessions, and the first percept after a restart pairs with nothing. The hydration rule is NOT
+  changed.
+- Red **RS0**: the session-cut twin is the live engine with `_prev = None` set at the kill point (exactly what a new
+  session does). With F1+F2 built and nothing copied by hand, the restarted engine's next refit equals that twin's at
+  every RS1 kill point. If RS0 fails with F1+F2 in, `_prev` is restored too and the result comes back to A+B.
+- R2-c7 definition line (to be written into the R2-c7 text; PR 55 owner, pointer sent): "R2-c7's twin is the
+  uninterrupted run with a session boundary at the kill point: a restart starts a new session, and no
+  transition pair is formed across it (today's hydration rule)."
+
+### 8.2 F1: every `_appended` increment and its journal row
+
+- `_appended` is written in exactly two places: `= 0` at construction (~677) and `+= 1` in `observe` (~785). The
+  increment runs only when `_prev is not None`, after the transition sink returned True for this percept. A refused
+  write raises before the append and sets `_prev = None` (~776-779), so the next percept pairs with nothing. Each
+  increment is one percept event that has a predecessor in the same session with no refused write between them.
+- Hydration's `total` (`hydrate_transitions`, ~293 and ~407) counts exactly those pairs: each admitted pair is one
+  percept event with an eligible predecessor in the same session, a refusal breaking the chain at the gap in `pseq`
+  "exactly as" live (~765). Refused, skipped and other-session events form no pair in either path.
+- F1 (unchanged): at construction, after hydration, `_appended = transition_origin["total"]`.
+- Red **RS5**: a journal with refused writes (sink returns False on chosen percepts), a gap in `pseq`, and two
+  session boundaries. After every restart, `_appended` equals the live twin's count, with no drift of even one.
+
+### 8.3 F2: `birth_mark`, a one-way door (Q1)
+
+- New optional birth-row field `birth_mark` = `_appended` at admission (F1's global count). It is written only by
+  builds at or after this row. OLDER BUILDS REFUSE IT: a percept birth row with an unknown field is refused at restore
+  by those builds (to be confirmed in the build; if an older build would silently ignore it, that is disclosed and
+  the door is recorded as one-way by policy).
+- Legacy rows (`birth_sleep` present, `birth_mark` absent) are derived by an exact rule, never guessed as 0: their
+  mark is the number of journal pairs admitted before the birth row in lake order. In the live brain the ledger is
+  `Ledger._over_owner_store` on the one lake (brain.py ~1964), so births and percept events share one order. If the
+  order is not available (no shared lake, or an unreadable position), the restore REFUSES by name
+  (`PENDING_MARK_UNDERIVABLE`) instead of guessing. A refusal closes growth fail-safe; it does not boot ungrown
+  quietly.
+- Red **RS3** (replaces r0's RS3): a legacy-row fixture. Derived marks equal the live marks, and an underivable row
+  refuses by name.
+- Restart report: whether Luan's lake holds legacy T5 birth rows (birth_sleep without birth_mark) is checked and named
+  before the live restart. Not checked yet: the lake is on Luan's machine.
+
+### 8.4 `sleep_n` (Q2): it feeds decisions; fold vs live
+
+- Reads: `commit_percept` due set `p["sleep"] < now` (grower.py ~287-289, a DECISION); `_sleep_id(now)` names the
+  sleep's rows (~290, ~365, row content); the pending birth `"sleep"` (~238); and the stuck-filling age report (~1397,
+  report only).
+- The fold (`_fold_pending`, ~600-607) gives the highest sleep with a row. Live counts every sleep, including sleeps
+  that write none. So the fold CANNOT equal the live count exactly. A sleep with no row leaves no trace, and the
+  blob would lose sleeps after the last save.
+- Why the decision still agrees: after a restart the engine is not awake (`_awake = False`, ~675). The first
+  `observe` sets it, and the next tick starts a sleep with `now = fold + 1`, which is greater than every pending
+  `birth_sleep`. The live twin's due set at its next sleep is the same, because every pending birth_sleep is at most
+  the fold. Edge: a refit on the first tick with no `observe` after a restart. There, `now = fold`, and the newest
+  pending is not due while live's might be.
+- Proposal (Q2' to A+B): the bar is equal DECISIONS, not an equal count. Red **RS6**: the due set at every refit
+  after a restart equals the twin's, including the no-observe first-tick edge. If the edge differs, the fix is that a
+  restart counts its first tick as a new sleep (`_awake = True` at construction when a fold ran). That is one line,
+  and it needs A+B's ruling because it moves sleep numbering. Sleep-id VALUES in rows differ from the twin's but
+  stay unique, increasing, and never reused. That is disclosed: the ids are labels, not decision inputs.
+
+### 8.5 The 16 per-process fields, one cite each
+
+| field | read by (outside its own writes) | feeds a decision after restart? |
+|---|---|---|
+| `_prev_cat` | `observe` only, for `live_persist` (~809) | no: instrument |
+| `live_n`, `live_correct`, `live_persist` | `state()` (~1912-1914); metacognitive_monitor ~1139-1141 (per-tick deltas, and the monitor restarts with them); memory_diagnostic, sleep_plasticity_ab (instruments) | no: per-process instruments |
+| `transitions_buffered` | slot's count C (grower.py ~1006, a decision) | restored by hydration (~821): fold-derived, not per-process |
+| `_unit_labels` | admit (grower.py ~226, label rows); unit_label_gate ~811 | rebuilt by `restore_percept` from birth rows (fold-derived). It DIFFERS at restart in the probe: OWED in the build as red RS7 (restored labels equal live labels), fixed if not |
+| `last_admission` | `_refit_once` record (~1196), `state()` | no: per-refit report |
+| `last_commit` | none | no |
+| `refit_records` | `starvation_reading` (grower.py ~791-798, report "SEEN"/"NOT SEEN"); online_readout ~301 (a test harness sum) | no: report |
+| `observed` | memory_diagnostic | no: instrument |
+| `baselines` | blob floors (~1556) | partly blob-carried (the last matched floors); no refit decision |
+| `_heldout_n` | `state()`, sleep_pruner_census | no: instrument |
+| `_zero_rows`, `_sign_solve_s` | refit record (~1393-1394) | no: report |
+| `_pruned` | the yield snapshot (~953), readout_staleness (instrument) | no: per-refit report |
+
+### 8.6 Census red (Q4, A)
+
+`ENGINE_STATE` in neurogenesis_engine.py maps EVERY instance attribute of `NeurogenesisSelfImprove` (after
+construction, after a refit and after a restore) to one of `blob`, `fold` (ledger or journal) or `process` (with a
+one-line reason). Red **RS8** fails on any attribute that is not in the map, and on any `blob` entry that a blob
+round trip does not reproduce. A new field cannot go missing silently again.
+
+### 8.7 Standing items
+
+- The T103 line in section 5 stands. A pointer goes to PR 55 (coordinator).
+- test_ng_snn_decide goes to BATTERY-OWED as its own T4 format-4 cause.
+
+### 8.8 Reds (r1 set; intents commit before the build)
+
+RS0 (`_prev` as a session boundary), RS1 (four kill points, flag off; flag on after the PR 69 merge), RS2 (kill
+between a birth and its verdict), RS3 (legacy rows derived or refused by name), RS4 (the brain-level R2-c7, cited by
+sha), RS5 (`_appended` with refused writes, gaps and sessions), RS6 (due set, incl. the first-tick edge), RS7
+(`_unit_labels`), RS8 (census), and the mutant (drop `birth_mark` from the fold; RS1 at T=160 and RS2 fail).
