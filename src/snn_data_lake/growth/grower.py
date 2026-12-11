@@ -324,6 +324,12 @@ def commit_percept(engine):
     retention = engine.retention_probe is None or bool(engine.retention_probe(list(kept)))
     if not retention:
         pruned, kept = pruned + kept, []
+    # design r1.1 decision 2 (owner 2026-12-11). Skipped when the retention probe failed: that prune
+    # is the probe's own authority over every solved problem (reviewer A on PR 67)
+    if getattr(engine, "full_history", False) and pruned and retention:
+        held = {engine._unit_ids[j] for j in engine._answer_protect(m, len(engine._unit_ids))}
+        kept = kept + [u for u in pruned if u in held]  # an archived answer needs it: committed
+        pruned = [u for u in pruned if u not in held]
     sid = _sleep_id(now)
     keep_rows = [i for i in range(len(engine._unit_ids)) if engine._unit_ids[i] not in set(pruned)]
     ids = [engine._unit_ids[i] for i in keep_rows]
