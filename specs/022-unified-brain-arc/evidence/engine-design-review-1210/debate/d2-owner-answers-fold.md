@@ -16,8 +16,8 @@ for no change.
 | Label | The owner's answer | Change in the design | Source used | State |
 |---|---|---|---|---|
 | C-a | Correct | None to the three rows. Section 9 records the confirmation. | N6 | DONE |
-| C-b | Correct: no signed file yet | Row P10 and section 5 item 4 point at the new file `decision-6-options-relayed-1211.md`, written because reviewers C and D asked for it (N10). It is unsigned. | N6, N10, N4 | DONE |
-| C-c | Both stay under "What is Luan's" | Section 5 item 7 no longer says "The record does not say whose ruling it is". It prints the join thread's sentence and the coordinator's sentence side by side, word for word. | Z50, N6 | DONE |
+| C-b | Correct: no signed file yet | Row P10 and section 5 item 4 point at the new file `decision-6-options-relayed-1211.md`, written because reviewers C and D asked for it (N10). It is unsigned. Since note N13 it holds the reviewers' own text in place of the coordinator's shortened relay (the table of two later notes, below). | N6, N10, N4, N13 | DONE |
+| C-c | Both stay under "What is Luan's" | Section 5 item 7 no longer says "The record does not say whose ruling it is". It prints the join thread's sentence and the coordinator's sentence, word for word. Since note N12 it also prints the coordinator's second note, which says the ruling is the reviewers' to make and is not made yet. | Z50, N6, N12 | DONE |
 | R-a | STALE: the sized read is the tail row's part B | Row P9b moves from OWED to OPEN, with the frozen read, its hold and its expiry quoted, and with what the frozen cell does not cover. K1's paragraph "Why the row is OWED and not OPEN" is replaced. | W1, W2; N7 for the candidates that failed a dev bar | DONE |
 | R-b | STALE: the growth block is further on, nothing pushed | K1 and section 6 print the pushed record's count and, marked as relayed, the newer count. | W26, N7 | DONE |
 | R-c | STALE in its second half: the build is confirmed and some seeds have run, unread | K1's last paragraph quotes the confirmation of the build and prints the run status as relayed. | Z20, N7 | DONE |
@@ -34,7 +34,7 @@ for no change.
 | G9-b | Correct; a dated line is owed | Section 7 item 7 is marked confirmed and prints what reviewers C and D say is owed, as relayed. | N10 | DONE |
 | G3-a | Correct | The sentence under section 3.2 records the confirmation. | N11 | DONE |
 | G3-b | Correct | Row P5b records the confirmation. | N11 | DONE |
-| G3-c | Correct | Rows P3b and P6e, and K2, print the G3 thread's own line, as relayed, beside "this thread read no run record". | N11 | DONE |
+| G3-c | Correct | Rows P3b and P6e, and K2, print the G3 thread's own line, as relayed, beside this thread's statement that it read no run record. | N11 | DONE |
 | G3-d | STALE: partly built, all dormant | Section 1 (the guards, and item 4 of its list) quotes the refusal lines of the built guards and the shared admit's condition, and prints the two guards listed as not built, as relayed. Section 6 points there. Section 5 gains item 9 for the guard whose build needs Luan's yes. | W20 to W25, N11, the census of 12-06 | DONE |
 | G3-e | STALE: the third dev-gate attempt was read; the install ran in a counted run | Row P13d, section 1, section 5 item 5 and section 6 quote the dev-gate record and the counted re-cut. K2 names the same run, so the three places agree. | W4, W18, W19, W24, W27, N11 | DONE |
 | G3-f | No conflict, different layers | Section 1 and section 7 item 2 print the answer as relayed. Item 2 is marked answered. | N11 | DONE |
@@ -76,20 +76,49 @@ This thread found no record that carries these, so the design prints each one as
   ancestor of pull request 23's head; this thread did not read its code.
 - The two guards N11 lists as "Not built". The census of 12-06 lists both as not started and says of the first
   "build needs Luan's yes (c)". No later record of either was read.
+- That the ruling on the drift past 1,024 units is reviewers C and D's to make and is not made yet, and that the ask
+  about the out-of-trial deposit guard has not reached Luan (N12). The join thread's record carries only that the
+  drift is "still unruled" (Z50).
+- Reviewers C and D's text for decision 6. This thread holds it only as the coordinator carried it (N13), and
+  "D has already confirmed the content." rests on the same note.
 
-## Checks run on d2.3 after the fold (2026-12-10 21:53 CST)
+## Two notes after d2.3's first push (N12 and N13, 2026-12-11 03:54Z and 03:55Z)
 
-- Quote check against every record in this folder, the plan, the policies, the README, tasks.md and Luan's messages:
-  529 quotes, all found (524 directly, and the 5 that hold escaped inner quote marks by a second checker).
+d2.3 was first pushed as commit 7af5fcfc0 and went to the coordinator with the first decision 6 file (commit
+6a5a88952). Two notes came back within a minute. Both are copied word for word in `pack/RELAYS-coordinator-1211.md`.
+
+| Note | What it says, in short | Change | State |
+|---|---|---|---|
+| N12, item 4 | The ruling on the drift past 1,024 units is reviewers C and D's to make and is not made yet. Until it is made, the drift gates any live join above 1,024, and every live join also needs Luan's yes. | Section 5 item 7 prints the note after the two sentences it had printed without reconciling them, and says which part is Luan's. | DONE |
+| N12, item 5 | The ask about the out-of-trial deposit guard has not reached Luan yet, and the item stays under what is Luan's. | Section 5 item 9 prints the note in place of this thread's sentence that it had not read whether the ask was put. | DONE |
+| N13 | Reviewer C would not sign the first decision 6 file, because it held the coordinator's shortened relay (N4). The note carries reviewers C and D's own text of 01:00:48Z. | `decision-6-options-relayed-1211.md` is rebuilt by script from note N13, with the coordinator's routing line outside the reviewers' text. Row P10 and section 5 item 4 quote the reviewers' text. The review's decision 6 gains a dated pointer to the file. | DONE |
+
+What this thread got wrong. It committed a file for signature that held a summary of the signers' text, and said so
+in the file. Saying so did not make it signable. It should have asked for the reviewers' own text before committing
+anything for them to sign.
+
+## Checks run on d2.3 after the folds (2026-12-10 22:15 CST)
+
+- Quote check of the design against every record in this folder, the plan, the policies, the README, tasks.md and
+  Luan's messages: 541 quotes, all found (536 directly, and the 5 that hold escaped inner quote marks by a second
+  checker).
 - Owner-only check: the same quotes against owners' records alone (the fenced text of the five excerpt packs and the
-  whole-file copies). 74 quotes are not in an owner's record. 52 of them are in the coordinator's relays, and the
+  whole-file copies). 85 quotes are not in an owner's record. 63 of them are in the coordinator's relays, and the
   design marks each as relayed or as the coordinator's words. 12 are from this thread's own review and debate reports
   and are attributed to them. The last 10 are Luan's message in this thread, three quotes of draft d1, one commit
   subject, and the 5 escaped quotes counted above.
-- Negative-claim sweep: 111 phrases in this thread's own voice that say something is absent. Each was read. They say
+- Negative-claim sweep: 113 phrases in this thread's own voice that say something is absent. Each was read. They say
   that this thread read no such record, or they cite the note they rest on, or they are about `main` or this thread's
-  own work. Four that did none of these were reworded.
+  own work. Four that did none of these were reworded before the first push of d2.3, and two more after note N12.
 - Row count: 17 FIXED, 6 DECIDED, 13 OPEN, 6 OWED, 4 LUAN, 46 in all.
+- This ledger's own quotes, against the records and draft d2.2 only: 27, all found. The decision 6 file's quotes,
+  against the records only: 8, all found. An earlier run of these two checks had the file under test in its own
+  evidence list, so it could not fail. It was rerun without it.
+- Notes N12 and N13 in the relays file: each was typed twice, from two renderings of the same message, and the two
+  typings were compared by script. Identical (389 and 3,654 characters).
+- The reviewers' text in the decision 6 file: copied by script from note N13 and compared with its source.
+  Identical: 30 lines, 3,314 characters, sha256 68f3bde8ea07da2f665da8cb818456176f6133c4ac5058b7513a9354cbcaef31
+  (line ends LF, one final LF).
 
 What these checks cannot see is an omission. A quote check proves that a printed sentence exists in a record. It does
 not prove that the record's other sentences were read. Seven of d2.2's lines were stale for that reason.

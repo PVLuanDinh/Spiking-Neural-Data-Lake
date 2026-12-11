@@ -2,7 +2,8 @@
 
 Status: DRAFT d2.3. Docs only. UNCERTIFIED. Nothing here is built, run, frozen or adopted, and no seed is claimed. It
 edits no policy, plan row, frozen text or code. Draft d1 is commit b5289081d. Draft d2, rewritten after debate round
-1, is commit fa64f8110. Draft d2.1 is commit b6137fa12. Draft d2.2 is commit 28f40d326.
+1, is commit fa64f8110. Draft d2.1 is commit b6137fa12. Draft d2.2 is commit 28f40d326. Draft d2.3 was first pushed
+as commit 7af5fcfc0, and two notes that came after it are folded in here (item 6 of the last list below).
 
 Why it exists: Luan wrote on 2026-12-10, "Keep going through research (use /webgrab) and debate rounds until the full
 SNDL Engine design is settled". Round 1 (four reviewers, eight blocking findings, all upheld) is in `debate/`, with one
@@ -54,6 +55,10 @@ records are in `pack/EXCERPTS-owner-answers-1211.md` (blocks W1 to W27; a tag su
 4. Three questions of section 7 are answered by their owners (items 2, 8 and 9), and item 7 is confirmed.
 5. Rows that rest on G4, G6, R2 and G10 are marked unconfirmed. The coordinator reports that those four have no
    running owner.
+6. Two notes from the coordinator came after d2.3's first push and are folded in (N12 and N13). By N12, the ruling
+   on the sign rule past 1,024 units is reviewers C and D's to make and is not made yet (section 5, item 7), and the
+   ask about one guard's build has not reached Luan (section 5, item 9). By N13, reviewers C and D's own text for
+   decision 6 is in `decision-6-options-relayed-1211.md`, in place of the coordinator's shortened relay (row P10).
 
 ## 0. What "settled" means here (changed from d1, openly)
 
@@ -341,7 +346,7 @@ running owner: it is unconfirmed, owner idle (rule 5).
 | Row | Part | The decision | Record |
 |---|---|---|---|
 | P6f | The wiring rule, for the first slice and for a join | "Does decision C have to hold in the first slice?" (review decision 7, not answered). The review adds: "Using plain units first would be a waiver for the slice only". The slice it means is the review's step 4, "a two-connection slice", which this design does not carry as a row. The question stands for whichever slice is built first. A second question is new and unsigned (the connection-picking note, question S): does decision C's wiring rule apply to connections inside the reservoir? | The G7 record says of the feed (pack block D1): "The reservoir needs no position; the label travels with the neuron, so a fed population is attributable per column batch and per label." The draw as built follows a lane ruling of 2026-10-29, the lane integrator's, "ACCEPTED by the launcher (D-86, 2026-10-29 ~19:55), with one condition". It is not a ruling by Luan. Join design r6, a gap named by reviewer C: "`KernelLsmPool.draw_join` draws a uniform random row with a sign and no layer", "The join design as built and decided does not meet that owner decision", "The draw is not changed here: changing it needs its own debated design", and "The coordinator reports the gap to Luan." r7 counts that gap among "Two owner-level items" that "stand between the decided design and a live join", and r8 keeps it: "Item 2 (the layer-blind draw against P4d's wiring rules) stands." (pull request 31; Y3). Background that decides nothing: `join-connection-picking-research-1210.md`. |
-| P10 | Correction rule | "When a teacher corrects an answer, does the correction change that one item or the rule?" (review decision 6). The options exist now. As relayed by the coordinator on 2026-12-11 (note N4), they are "AGREED by C+D": A, item only; B, rule; "C (recommended). Item now, rule by evidence."; and D, "The teacher's scope mark: a later hint into C only." The review's decision 6 carries them in full. The same note says Luan "answers decision 6 with decision 2". Reviewers C and D said on 2026-12-11, as relayed (N10): "no signed file exists." At their request the relayed text is in this folder as `decision-6-options-relayed-1211.md`, unsigned, for them to confirm. | Signed, block 50050: "Fa cannot accept a correction." And: "Any future replay design or adoption text must say how a deliberate re-teach of the same item replaces the stored one." Plan row G0 (a) landed a correction path for chat only. |
+| P10 | Correction rule | "When a teacher corrects an answer, does the correction change that one item or the rule?" (review decision 6). The options exist now. Reviewers C and D's joint text, as the coordinator carried it on 2026-12-11 (note N13), says of itself: "D's three points are folded in, and C accepts all three. There is no remaining disagreement." Its four options are "A. A correction changes that one item only.", "B. A correction changes the rule.", "C. Item now, rule by evidence (recommended)." and "D. The teacher marks the scope.", the last being "A later hint feeding C's proposal only, never the mechanism." Its reason for C: "A alone cannot fix a wrong rule. B alone breaks saved answers without decision 2's leave." It ties a rule change to decision 2: "Until decision 2 is answered, a rule change may only change answers that are not saved." And it lists what is "Owed before any build, under C:", namely "the supersede rows, with the measured item read on the reader as built, including the case where it fails;" and "the pre-data line fixing k, the held-out probe key and the scope definition." The coordinator's routing line (N4) says Luan "answers decision 6 with decision 2". Reviewers C and D said on 2026-12-11, as relayed (N10): "no signed file exists." At their request their text is in this folder as `decision-6-options-relayed-1211.md`, copied by script from note N13, unsigned, for them to sign. The review's decision 6 carries the coordinator's shortened version (N4). | Signed, block 50050: "Fa cannot accept a correction." And: "Any future replay design or adoption text must say how a deliberate re-teach of the same item replaces the stored one." Plan row G0 (a) landed a correction path for chat only. |
 | P13d | Sleep install of a certified answer | "the brain may install what its certificate proves, labelled \"not learned\", or keep only learned solutions" | The design (G3 thread, pull request 23; Z16 to Z18): "B records this as the losing option. It goes to Luan framed as a choice, never built without both reviewers and Luan's yes." It has since been built. Section 11 is headed "Build (PR 23; reds 0514d70f in their own commit first; Luan's yes to the build 21:46Z)". The solve it writes carries its own label, "**SOLVED-INSTALLED**, kept apart from SOLVED-LEARNED and from growth". As built: "The door refuses a consolidate row on the live home and outside this method (CONSOLIDATE_ONE_TRANSACTION)". And "the sleep caller that runs `consolidate_posed` at a night" is listed under "Not built here". Its dev gate, as read: at the second attempt "Nothing was installed", and "The refusal measured the copy, not the install." The third attempt was read on dev seed 0 (W4): "Certificate: SEPARABLE_IN_CONE, margin 0.38184 vs threshold D1 0.21125, w_max 4.0", "Label SOLVED-INSTALLED.", a replay that "reaches a byte-equal weight digest", and a fresh process that restarts "from the lake, no fault, no refusal". That record is "Dev only, no counted seed." The G3 thread calls the attempt "read and signed", as relayed (N11); the copy this thread took carries the read and no signature line. The install then ran in a counted run of 8 seeds, "GROWTH 8 raw, 8 counted", "all on night 1", which reviewers A and B each "signed INCONCLUSIVE, as read" on its registered endpoint (W18; section 1). Still open, as relayed (N11): "the live night caller is not built; first live use is Luan's." Reviewer B, 12-08: "the install's first live use is Luan's". |
 | P20b | May a saved answer be disturbed by what comes later | "(a) saved answers are protected, and feeding, sleep plasticity and pruning are barred from the units those answers read; (b) nothing is barred, and old answers are re-checked and repaired after each sleep; (c) measure the damage first." | Review of 12-10, decision 2. Put to Luan again on 12-10 with two readings of option (a) (the connection-picking note, sections 5.3 and 10). One kind of disturbance has been measured since, on the join branch (pull request 31; reviewers C and D, 2026-12-11): re-pointing at a join. With the reader left frozen the read is "HARM in all four cells" (Z1). A refit of the reader on its whole training set "RECOVERS (NO-HARM in all four cells)" (Z40), and with half that set or less "a refit holds no more than leaving the readout frozen" (Z45). The ruling (Z50): "Retired permanently: the coin with a frozen readout, and the coin with a refit on fewer rows than features. The live path allows the coin only with a full-coverage refit." Full coverage "cannot be met live while sleep replay keeps no percept records in the lake". What is left to Luan, in the dose read's words: "Under decision 2, a retention cost of re-pointing is Luan's trade." Not measured, by the same records: grown joiners, and what re-pointing buys. |
 
@@ -580,11 +585,11 @@ Nothing in this design assumes an answer to any of these.
 3. **Must decision C's wiring hold in the first slice (decision 7), and does it apply inside the reservoir (question S
    of the connection-picking note, new and unsigned).** Row P6f. The join design's r7 lists the layer-blind draw among
    the "owner-level items" before a live join, and r8 keeps it.
-4. **Does a correction change one item or the rule (decision 6).** Row P10. The reviewers' four options and their
-   recommendation are in the review now, as relayed. The coordinator's note says Luan "answers decision 6 with
-   decision 2". The plan change Luan approved for row G5 waits on it. The options have no signed file yet. At the
-   reviewers' request the relayed text is in this folder as `decision-6-options-relayed-1211.md`, unsigned, for them
-   to confirm (row P10).
+4. **Does a correction change one item or the rule (decision 6).** Row P10. Reviewers C and D's four options and
+   their recommendation, option C, are in this folder as `decision-6-options-relayed-1211.md`. That file holds their
+   joint text as the coordinator carried it (note N13), copied by script, and it is unsigned until they sign it. The
+   coordinator's routing line says Luan "answers decision 6 with decision 2" (N4). The plan change Luan approved for
+   row G5 waits on the answer.
 5. **May the brain install an answer its certificate proves, labelled "not learned".** Row P13d. The install is built
    on a branch with "Luan's yes to the build", and as built its door refuses the live home. Its third dev-gate attempt
    installed a certified answer on a dev seed, and it ran in one counted run of 8 seeds (row P13d). Its first live use
@@ -600,16 +605,19 @@ Nothing in this design assumes an answer to any of these.
    teaching: "Live use needs Luan's yes (it joins the live-restart ask)."
 7. **The sign rule past 1,024 units.** "Live joins hold at JOIN_GROWTH_LIMIT = 1,024 (a dated safety hold, never a
    capacity bound) until a ruling: change the sign forcing under 8:1, or accept it on a measured read of mean weight
-   vs N that shows no harm." (Z46). Two later sentences are printed here word for word, and this thread does not
-   reconcile them. The join thread, 2026-12-11 (Z50): "The drift past 1,024 is still unruled and still gates any live
-   join above 1,024." The coordinator, the same day (N6): "The drift past 1,024 is ruled by C+D, and live joins still
-   need Luan's yes." The coordinator's note says that this item and the next one both belong in this section.
+   vs N that shows no harm." (Z46). The join thread, 2026-12-11 (Z50): "The drift past 1,024 is still unruled and
+   still gates any live join above 1,024." The coordinator's note of the same day (N6) worded it differently: "The
+   drift past 1,024 is ruled by C+D, and live joins still need Luan's yes." The coordinator then said what that
+   meant (N12): "The ruling on the drift past 1,024 is C and D's to make, and it hasn't been made yet. Until it is,
+   the drift gates any live join above 1,024, and every live join also needs Luan's yes." So the ruling on the sign
+   rule is the reviewers' and is not made. What is Luan's in this item is the yes that every live join needs (item
+   6). Note N6 says that this item and the next one both belong in this section.
 8. **Whether the re-pointing code is deleted.** The reviewers' line for Luan: "The coin=True code stays only as a dev
    arm; deleting it is your call." (Z50).
 9. **The build of one guard.** The census of 12-06 says of the out-of-trial deposit guard: "build needs Luan's yes
    (c)". The G3 thread listed it on 2026-12-11 among the guards that are not built, as relayed (N11): "out-of-trial
-   deposit guard (gap iii, needs Luan's yes)". This thread did not read the ask that the census calls (c), or whether
-   it has been put to Luan. (New in d2.3.)
+   deposit guard (gap iii, needs Luan's yes)". This thread did not read the ask that the census calls (c). The
+   coordinator, 2026-12-11 (N12): "the out-of-trial deposit guard ask has not reached Luan yet." (New in d2.3.)
 
 Decisions 3 and 4 of the review were answered by Luan on 12-10 and are in the plan (rows G9 and G10). Decision 5 is
 closed. The G3 pre-registration on `main` had recorded the owner's answer on 2026-10-29 (row P6d), this thread had not
@@ -782,8 +790,8 @@ copied. It cannot see what was never copied, and only the owning thread can (rul
 - **Row P9b's OWED tag.** The sized read is named and frozen, so the row is OPEN (section 3.3).
 - **A status line printed as a quote.** d2.2 printed this thread's own status line about the join's posed rung as the
   join thread's sentence, in row P6c and in K3. The join branch's own sentence is quoted now (Y23c).
-- **Section 5, item 7's sentence** that the record does not say whose ruling the sign rule needs. Two sentences are
-  printed there in its place.
+- **Section 5, item 7's sentence** that the record does not say whose ruling the sign rule needs. The join thread's
+  sentence and the coordinator's two notes are printed there in its place, and the second note says whose it is.
 - **The not-reconciled status of section 7's items 2 and 8.** Their owners answered.
 
 ## 9. Debate record and ambition record
@@ -840,6 +848,12 @@ Two things this round showed. Every record that made a line stale was on a head 
 the cause was reading too little of each branch, not reading it too early. And several parts of the answers rest on
 the relay alone, because this thread found no record that carries them. `debate/d2-owner-answers-fold.md` lists them,
 and the design marks each one as relayed.
+
+**Two notes after d2.3's first push (N12 and N13).** d2.3 (commit 7af5fcfc0) went to the coordinator with the first
+decision 6 file. N12 says whose ruling the sign rule past 1,024 units is, and that the ask about one guard's build
+has not reached Luan (section 5, items 7 and 9). N13 says reviewer C would not sign the first decision 6 file: "it
+holds my shortened relay, not their text." That file had said what it held, and that was not enough. A file for
+signature has to hold the signers' own words. It now holds the reviewers' text as N13 carried it (row P10).
 
 **Ambition record.** Axis: depth. Rung picked: a register in which every row is backed by a quoted record or says what
 is owed, checked by reviewers who re-derive each quote from its source. The rung above is pre-registering the owed

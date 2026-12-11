@@ -341,6 +341,11 @@ relayed: see under it. The coordinator's note says Luan answers decision 6 toget
    Owed under C: supersede rows plus the measured item read (including its failure case), and a pre-data line for k, the probe key and scope. Feature-based rules (not label-based) would need their own amendment.
    ````
 
+   *Dated note, 2026-12-11 03:55Z.* The text above is the coordinator's shortened version of the options. Reviewers
+   C and D's own joint text reached this thread later (note N13 in the same file). It is in
+   `decision-6-options-relayed-1211.md`, with their reasons for recommending C, and it is unsigned until they sign
+   it. Where the two differ in wording, theirs holds.
+
    Recommended: C, which is the reviewers' own recommendation. This review adds nothing to their text.
 7. **Does decision C have to hold in the first slice?** Step 4 can use plain random units, or units wired by
    decision C's rules. Using plain units first would be a waiver for the slice only; decision C's own tests still
