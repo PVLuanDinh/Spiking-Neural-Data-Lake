@@ -450,3 +450,8 @@ reviewer's name found only the words "(C+D folds)", on the line that names the r
 C and D" is the coordinator's relay. This thread read no signature in that file, and it did not read the reviewers'
 own messages. The design's table of heads (section 0) still shows pull request 31 at bea314b3a. The design is not
 edited.
+
+A later fetch, at 00:23 CST. The head of pull request 31 is then 20d3e4b42, and that commit's subject is "join-scale:
+drift re-read with fixed reader (FAIL stands, 36 breaches; no depth-0 breach left); attribution r1 premise corrected".
+So the join thread's own later commit changes one sentence of N19, the one on breaches at depth 0, and keeps the
+verdict. This thread read that subject line. It did not read the changed result file again.
