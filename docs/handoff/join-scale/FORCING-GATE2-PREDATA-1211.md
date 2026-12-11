@@ -1,4 +1,7 @@
-# Forcing rule, second gate: pre-data DRAFT r0 (Dec 11)
+# Forcing rule, second gate: pre-data r1 (Dec 11)
+
+r0 freeze-acked by C; D blocked on multiplicity; C and D agreed the fix (07:01Z), folded here as
+sections 2a-2d. r1 goes to D for the freeze ack.
 
 **Disclosure first.** This line changes the band rule **after a FAIL**: stage 2 (forcing-stage2/
 RESULT-1211.md, b70c8440; C+D signed 06:59Z) failed both candidates, mostly on multi gain 0.1 in
@@ -34,17 +37,58 @@ For each seed, gated stream/gain (rank1 at 1.0, multi at 0.1) and band size n:
   and only then runs any candidate raster. Born rates are byte-equal across arms (coin off), which the
   run checks per seed (else that seed is VOID).
 
+## 2a. Count rule (D's option b, C agrees)
+
+Each band cell is still judged at its 97.5% null slack. An arm **fails the band gate only if its
+breach count B exceeds c(M)**, the exact 97.5% upper bound of Binomial(M, 0.025): the smallest c with
+P(X <= c) >= 0.975, computed exactly (scipy.stats.binom.ppf, checked against binom.cdf at c and c-1).
+Expected M is about 100-120 (8 seeds x 2 streams x up to 7 distinct cells); the table, printed now:
+
+| M | 60-64 | 68-88 | 92-112 | 116-124 |
+|---|---|---|---|---|
+| c(M) | 4 | 5 | 6 | 7 |
+
+(exact per M: 60 4, 64 4, 68 5, 72 5, 76 5, 80 5, 84 5, 88 5, 92 6, 96 6, 100 6, 104 6, 108 6, 112 6,
+116 7, 120 7, 124 7). The arm's own M and c(M) are computed exactly at run time and printed in the
+null file before any candidate raster.
+
+## 2b. M, deduplicated (C)
+
+M = the number of **distinct (seed, stream, band unit set) cells** for that arm. With the coin off,
+joiners never feed earlier units and bands 0-7 hold the same units at every mark, so such a cell is
+counted once across marks (and a repeated breach of it counts once); only the 8+ band (and a merged
+band that reaches it) changes with N and counts per mark. M is fixed from each arm's band structure
+(structure, not values) in the null step, before any candidate raster; BASE's M is printed beside.
+
+## 2c. Disclosures (C+D)
+
+- Within a band, joiner rates are correlated through shared inputs, so their true p90 spread is wider
+  than the independent-sample null; and cells within a seed share inputs, so the breach-count variance
+  is wider than binomial. Both err toward FAIL.
+- The null holds born p90 fixed (it resamples only the band side), slightly too narrow: errs toward
+  FAIL.
+
+## 2d. Quantile method
+
+The gate's p90 and the null's p90 both use numpy.quantile with its default method "linear" (numpy
+2.5.5 on the run host), named here and checked in a red.
+
 ## 3. Overall cells (unchanged fixed slacks)
 
 The overall cell per stream keeps the fixed slack: joiner p90 <= born p90 + 0.05 (rank1) and + 0.025
-(multi), so a whole-population shift like seed 50402's still fails.
+(multi), so a whole-population shift like seed 50402's still fails. **Any overall breach fails the
+mark** (no count rule for overall cells).
+
+A mark passes for an arm if no overall cell breaches at it and the arm's band breach count B (over the
+whole read, 2a) is at most c(M). lift_to: the largest mark with every mark up to it passing.
 
 ## 4. Everything else as stage 2
 
 - Instrument: BASE must FAIL rank1 at one mark or more, else VOID (multi's BASE result reported only).
 - Multi gain 0.1 gated for every candidate at every mark where born p90 < 0.95 on every seed.
-- x3 plant on each candidate's joiner rows must FAIL at 1,024 on both streams (judged by the same
-  band rule, with nulls from the plant seed's BASE born pool), else that candidate is VOID.
+- x3 plant on each candidate's joiner rows must FAIL at 1,024 on both streams, under the same rule
+  (overall cells, or a band count above c(M) with M from the plant seed's structure and nulls from
+  its BASE born pool), else that candidate is VOID.
 - 48487 anchor: BASE reproduces the signed drift file's gain 1.0 gaps within 1e-9, else VOID.
 - Same marks (1,024 / 2,048 / 4,096), gains, cells, merged bands (20+ joiners, fixed merge), lift_to
   (largest mark with every mark up to it passing), born byte-equal checks.

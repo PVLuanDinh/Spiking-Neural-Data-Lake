@@ -111,4 +111,4 @@ count is unchanged: PRES = 1. G3's owner signed B for stage 2 eligibility, with 
   because a redrawn self-entry can draw self again from its class.
 - The static eigenvalue red's self-weight bound is to be re-checked on PRES pools (forcing gate 2 line).
 - Stage 2 FAILED both candidates (forcing-stage2/RESULT-1211.md, b70c8440); neither amendment is in
-  effect. A second gate on fresh seeds is drafted in FORCING-GATE2-PREDATA-DRAFT-1211.md.
+  effect. A second gate on fresh seeds is drafted in FORCING-GATE2-PREDATA-1211.md.
