@@ -225,3 +225,17 @@ What it changes in this file:
    join the writable set, given that the reach of P1 over them is not settled.
 
 No reviewer has read this section.
+
+## Added 2026-12-11, 03:19 CST: Luan's answer
+
+Luan wrote in this thread on 2026-12-11 at 03:19 CST: "I approve as recommended". The recommendation Luan had in
+front of them is the section above headed Recommendation, as pushed at commit b5d6f0dd6. This thread reads the
+approval as covering that section and no more:
+
+1. The offline search loop is not adopted in the form the advice gives it.
+2. Nothing is added to the plan for a search used as an instrument. A thread that owns a comparison may ask for
+   one, under the conditions listed above.
+3. No new line is written for the brain's own search over its settings. That stays with the G10 thread's draft.
+
+It approves no run and no build, and this thread starts none. The design and the plan are not edited for it. The
+design's draft 2.7 already points here for this half of Luan's earlier message.
