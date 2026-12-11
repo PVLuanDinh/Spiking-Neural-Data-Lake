@@ -17,6 +17,7 @@ The owning thread's own record is the authority, and a later commit there replac
 |---|---|---|---|
 | Join-caller thread | 31 | e8739c2e5 | 19:22 |
 | Join-caller thread, read again for Part 10 | 31 | 5b483172f | 19:41 |
+| Join-caller thread, read again for Part 11 | 31 | eeb06db64 | 19:59 |
 | G3 thread | 23 | f9492207b | 19:22 |
 | G3 landing branch `claude/land-g3-main-1210` | none | 2d709726d | 19:10 |
 | Reader thread | 46 | 33ca19cd0 | 19:22 |
@@ -32,7 +33,8 @@ Pull request 66 moved twice between the first build of this file (785fca46e, 19:
 and Z27 are from the newer head. The join branch's 56-seed refit read had not been published at 19:22. It was committed
 there at 19:26, and a replay-coverage read followed by 19:40. Both are in Part 10, read at 5b483172f. Between the two
 join heads no file that Parts 1 and 9 copy was changed (only `read.py`, `feed_readout.py` and `tests/test_join_dose.py`
-were modified; everything else was added).
+were modified; everything else was added). One more commit at 19:42 added the reviewers' signature and a note for Luan
+to the replay-coverage result. It is in Part 11, read at eeb06db64.
 
 # Part 1: the join thread (pull request 31) after f55cbc925
 
@@ -1788,4 +1790,32 @@ Source: `pull/31:src/snn_data_lake/growth/feed_readout.py`, lines 480,480 (commi
 
 ````text
 REPOINT_RULE = "OFF 2026-12-11 (C+D): no live re-pointing until a read attributes a gain to it"
+````
+
+# Part 11: one more commit on the join branch, read at eeb06db64 (fetched 19:59 CST)
+
+Committed at 19:42 CST. It adds lines to the end of the replay-coverage result and changes no other file: the
+signature of reviewers C and D, and their joint note for Luan. Block Z43 above is the same file one commit earlier.
+
+## Z45. Replay-coverage read: the signature and the joint note for Luan, added to the result
+
+Source: `pull/31:docs/handoff/join-dose/cov-confirm/RESULT-1211.md`, lines 54,69 (commit eeb06db64).
+
+````text
+Signed by C and D (2026-12-11 ~01:42Z); both reproduced f* = 1.0.
+
+## Note for Luan (C+D joint text)
+
+"The refit wins the join's loss back only on the readout's whole training set (f = 1.0, NO-HARM on both
+streams). At 90% it stays within the margin on multi and loses up to the margin on rank1, and that loss
+comes from the reduced data, not from the join. At half the training set or less, a refit holds no more
+than leaving the readout frozen, and on multi it loses up to twice as much (−0.15 to −0.22 against
+−0.11). So a sleep refit after a join should run only when the readout's replayed training data has
+more rows than the readout has features. Full coverage wins the loss back within margin on both
+streams; 90% wins back nearly all of it, with the residual from the reduced data, not the join. With
+fewer rows than features, the readout should stay frozen. The rows-to-features boundary (about 0.86
+here) rests on the tested points 0.9 (wins) and 0.5 (loses); coverage between them was not tested."
+
+- Tail: multi at f 0.9 has a minimum recovered fraction of −0.03, with 7 seeds below 0.5.
+- Scope: seed-law joiners, born lines, ridge 1e-2, 299 training rows, stationary streams.
 ````
