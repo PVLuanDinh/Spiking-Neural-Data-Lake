@@ -136,8 +136,8 @@ What the folds are. Each one writes the reviewers' conditions, as relayed, into 
 have not read the folded wording. Each note still enters its row's pre-registration only by that row's own dated
 amendment, and rows G9 and G11 still owe their pre-registrations before any seed or run.
 
-Two lines above are now out of date. Under the heading on where the goal is saved, the plan has the goal line on this branch (not
-on `main`). In group 1, item 4 has reviewers: C and D.
+Two lines above are now out of date. Under the heading on where the goal is saved, the plan has the goal line on this
+branch (not on `main`). In group 1, item 4 has reviewers: C and D.
 
 Nothing is on `main`. The notes say "then items 1 and 3 can land" (N29) and "Make the folds and land them." (N30),
 and N28 ends: "Once Luan's latest rule takes effect, the plan landing goes ahead as recommended without asking Luan."
