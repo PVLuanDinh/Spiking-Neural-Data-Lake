@@ -13,6 +13,7 @@ import pytest
 from test_full_history_refit import _engine, _Lake, _teach
 
 from snn_data_lake.brainstem.arm_config import command_for
+from snn_data_lake.engine import learn_daemon
 from snn_data_lake.growth.neurogenesis_engine import NeurogenesisSelfImprove
 from snn_data_lake.infra.cockpit import Acts, Turns
 
@@ -20,12 +21,29 @@ MOTION = command_for("shoulder_pan", 5)
 SRC = Path(__file__).resolve().parents[1] / "src" / "snn_data_lake" / "engine" / "learn_daemon.py"
 
 
-def test_the_daemon_loop_order_is_tick_then_chat_then_arm():
-    """The order the reds below replay, pinned to the daemon's own loop body."""
+_PUMP = getattr(learn_daemon, "_pump_cockpit", None)  # PR 70 r1.1 (stacked) or None (this base)
+
+
+def test_the_daemon_loop_order_is_what_the_reds_replay():
+    """The order the reds below replay, pinned to the daemon's own source. Intent: the reds replay
+    EXACTLY what the daemon does after a tick. Base: the loop body runs b.tick(), turns.pump,
+    then acts.pump. Under PR 70 r1.1 that pin is WRONG by design (a queued stop is pumped
+    BEFORE chat): the pumps moved into `_pump_cockpit`, so the loop must call it after the
+    tick, and its body must pump a queued stop before any chat turn. The reds call
+    `_pump_cockpit` itself when present."""
     body = SRC.read_text(encoding="utf-8")
     loop = body[body.index("while True:") :]
-    at = [loop.index(s) for s in ("b.tick()", "turns.pump(b, budget=1)", "acts.pump(b, budget=1)")]
-    assert at == sorted(at), at
+    if _PUMP is None:
+        at = [
+            loop.index(s) for s in ("b.tick()", "turns.pump(b, budget=1)", "acts.pump(b, budget=1)")
+        ]
+        assert at == sorted(at), at
+        return
+    assert loop.index("b.tick()") < loop.index("_pump_cockpit(b, turns, acts)")
+    fn = body[body.index("def _pump_cockpit") :]
+    fn = fn[: fn.index("\ndef ")]
+    stop = fn.index("if acts.has_estop():")
+    assert stop < fn.index("acts.pump(b, budget=1)") < fn.index("turns.pump(b, budget=1)"), fn
 
 
 class _Arm:
@@ -33,6 +51,7 @@ class _Arm:
 
     def __init__(self):
         self.log, self.stopped = [], False
+        self.arm = self  # PR 70's Acts reads brain.brain.arm.arm.stopped
 
     def apply_observed(self, cmd, deliberate=False):
         if cmd == "EMERGENCY_STOP":
@@ -81,8 +100,11 @@ def _mid_stage():
 def _daemon(b, turns, acts, ticks):
     for _ in range(ticks):  # learn_daemon's loop body, in its pinned order
         b.tick()
-        turns.pump(b, budget=1)
-        acts.pump(b, budget=1)
+        if _PUMP is not None:
+            _PUMP(b, turns, acts)
+        else:
+            turns.pump(b, budget=1)
+            acts.pump(b, budget=1)
         b.brain.arm.apply_observed(MOTION)  # the next tick's own motion attempt
 
 

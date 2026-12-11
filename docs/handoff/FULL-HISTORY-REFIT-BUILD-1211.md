@@ -540,3 +540,14 @@ pre-existing set (five test_grower, ng_snn_decide prior round trip).
   raise planted out; the engine red covers that.
 - Dev check on the earlier backfill copy: flag-off boot -> REFUSED FullHistoryStatePresent.
 - Switch-off path: design drafted on PR 25 (DELTA-REFIT-NO-FORGET-ROW-1211.md section 10), not built.
+
+## E-STOP harness folded for PR 70 r1.1 (coordinator + A, 2026-12-11 12:37Z)
+- `_daemon` calls `learn_daemon._pump_cockpit` when it exists (PR 70 stacked), else the base's two
+  pumps. The `_Arm` stub carries `self.arm = self` (PR 70's Acts reads brain.brain.arm.arm.stopped).
+- Order pin, intent kept: the reds must replay EXACTLY what the daemon does after a tick. The old
+  pin (loop body: tick, then turns.pump, then acts.pump) is WRONG under PR 70 r1.1 by design: a
+  queued stop is now pumped BEFORE chat, and both pumps moved into `_pump_cockpit`. The re-pin, used
+  when `_pump_cockpit` exists: the loop calls it after `b.tick()`, and its body checks
+  `acts.has_estop()` and pumps the stop before `turns.pump`. On the base the old pin stays.
+- Checked on a scratch stack (this head + PR 70 a1d86a7f): the pin and the chunk red pass, and both
+  strict xfails XPASS (they flip, as intended, once PR 70 lands under this branch).
