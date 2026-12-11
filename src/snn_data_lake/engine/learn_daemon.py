@@ -313,7 +313,7 @@ def _acquire_singleton():
     return True
 
 
-def _wire_refit_yield(b, acts):
+def _wire_estop_yield(b, acts):
     """grower-refit-estop-yield-DESIGN-1211.md r1: the sleep refit yields while the cockpit queue
     holds an E-STOP. The refit engine is `b.neuro` (the NeurogenesisSelfImprove the brain ticks);
     without the torch tier it is None and there is no refit to yield."""
@@ -401,7 +401,7 @@ def main():
     # chat typed into the cockpit; drained BELOW, on this thread. See pump() note. It reads the arm
     # queue's stop epoch, so arm intents typed while stopped are refused after the clear (r1.2).
     turns = Turns(acts)
-    _wire_refit_yield(b, acts)
+    _wire_estop_yield(b, acts)
     try:
         serve(b, port=tele_port, turns=turns, acts=acts, block=False)
     except (

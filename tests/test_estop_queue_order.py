@@ -271,12 +271,12 @@ def test_r12_chat_motion_typed_while_stopped_is_refused_after_the_clear(brain):
 
 
 def test_y5_the_daemon_wires_the_refit_yield_to_a_queued_stop(brain):
-    from snn_data_lake.engine.learn_daemon import _wire_refit_yield
+    from snn_data_lake.engine.learn_daemon import _wire_estop_yield
 
     if brain.neuro is None:
         pytest.skip("no torch tier: no refit engine")
     acts = Acts()
-    _wire_refit_yield(brain, acts)
+    _wire_estop_yield(brain, acts)
     acts.submit(MOVE_A)
     assert brain.neuro.abort_check() is False
     acts.submit("EMERGENCY_STOP")

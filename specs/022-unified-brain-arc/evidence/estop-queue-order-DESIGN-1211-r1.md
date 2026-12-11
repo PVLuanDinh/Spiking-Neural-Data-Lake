@@ -184,7 +184,7 @@ Red: `test_r12_chat_motion_typed_while_stopped_is_refused_after_the_clear` check
   - `b.brain` has no `grower`.
   - `b.grower` is the `Grower` wrapper, which has no `abort_check`.
   - The refit engine that reads `abort_check` is `b.neuro` (NeurogenesisSelfImprove).
-- The daemon calls `_wire_refit_yield(b, acts)`, which sets
+- The daemon calls `_wire_estop_yield(b, acts)`, which sets
   `b.neuro.abort_check = lambda: GR.estop_queued(acts)`. Without the torch tier it does nothing.
 - `grower.estop_queued` used to peek `acts._q.mutex` and `acts._q.queue`. A `queue.Queue` has
   those; r1.1's deque does not. It now returns `acts.has_estop()`: the same read-only peek,
