@@ -135,3 +135,169 @@ def test_r6_r8_a_persist_false_brain_leaves_its_whole_home_unchanged(tmp_path, m
     after = _census(homedir)
     changed = [k for k in _changed(before, after) if k not in _CENSUS_EXEMPT]
     assert changed == [], f"a persist=False session wrote into its home: {changed}"
+
+
+def test_a_worker_thread_inherits_the_scope_it_was_started_in(tmp_path):
+    """A+B r1 build check 1: writes_off is a ContextVar, never a process flag. A thread started
+    inside a persist-off scope inherits it (CPython 3.14t: sys.flags.thread_inherit_context), and a
+    thread started outside does not. On an interpreter that does not inherit, this goes red."""
+    import threading
+
+    from snn_data_lake.substrate.binlog import BinLog
+
+    log, out = BinLog(str(tmp_path / "l.bin")), []
+
+    def w(p):
+        out.append(log.append(p))
+
+    with H.writes_off(True):
+        t = threading.Thread(target=w, args=(b"x-in-scope",))
+        t.start()
+        t.join()
+    t = threading.Thread(target=w, args=(b"x-out-of-scope",))
+    t.start()
+    t.join()
+    assert out == [False, True], out
+    assert log.count() == 1 and log.skipped_writes == 1
+
+
+def test_a_missing_lake_is_created_as_today_outside_the_scope(tmp_path, monkeypatch):
+    """A+B r1 build check 3: the empty stand-in is ONLY a persist-off thing. Outside the scope,
+    `_log()` on a fresh home creates `brain_lake.bin` exactly as before this row."""
+    monkeypatch.setenv("NORD_HOME", str(tmp_path / "fresh"))
+    lake = tmp_path / "fresh" / "brain_lake.bin"
+    with H.writes_off(True):
+        assert type(H._log()).__name__ == "_AbsentLog" and not lake.exists()
+    assert type(H._log()).__name__ == "BinLog" and lake.exists()
+
+
+@pytest.mark.timing
+def test_two_brains_in_one_process_keep_their_own_setting(monkeypatch):
+    """A+B r1 build check 1: a persist=True and a persist=False brain used in alternation. The
+    persist=False brain's calls never grow the lake; the persist=True brain's do; and neither call
+    leaves the funnel set for the other (checked between calls)."""
+    from snn_data_lake.engine.brain import make_brain
+    from snn_data_lake.substrate.binlog import WRITES_OFF
+
+    monkeypatch.delenv("NORD_PERSIST", raising=False)
+    lake = pathlib.Path(os.environ["NORD_HOME"]) / "brain_lake.bin"
+
+    def size():
+        return lake.stat().st_size if lake.exists() else 0
+
+    on = make_brain(seed=0, persist=True)
+    off = make_brain(seed=1, persist=False)
+    grew_on = 0
+    for k in range(6):
+        s = size()
+        off.tick()
+        off.respond(f"tell me about item {k}", human=True)
+        assert size() == s, f"the persist=False brain wrote {size() - s} bytes (call {k})"
+        assert WRITES_OFF.get() is False
+        s = size()
+        on.tick()
+        on.respond(f"remember item {k}", human=True)
+        grew_on += size() > s
+        assert WRITES_OFF.get() is False
+    assert grew_on > 0, "the persist=True brain wrote nothing: its writes were swallowed"
+
+
+#: Every place in src that runs code OUTSIDE a Brain method call (threads, pools, atexit,
+#: finalizers; no `__del__` exists), with why it cannot leak a persist=False brain's writes into
+#: its home (A+B r1 build check 2). A new site turns this red until it is given a disposition.
+_OFF_CALL_SITES = {
+    ("snn_data_lake/engine/learn_daemon.py", "main", "register"): "daemon only (persist=True)",
+    ("snn_data_lake/engine/live_brain.py", "LiveBrain._reasoning_reply", "register"): (
+        "closes LakeChat's LakeMemory(path=None): a temp .spkl, never the home"
+    ),
+    ("snn_data_lake/engine/signal_ring.py", "main", "Thread"): "self-check",
+    ("snn_data_lake/faculties/connectome_router.py", "ConnectomeRouter._lif_update", "Thread"): (
+        "compute; started inside the calling Brain method, inherits its scope"
+    ),
+    (
+        "snn_data_lake/faculties/global_workspace.py",
+        "GlobalWorkspace._simulate_parallel",
+        "Thread",
+    ): "compute; started inside the calling Brain method, inherits its scope",
+    ("snn_data_lake/faculties/global_workspace.py", "main._slot_trial", "Thread"): "self-check",
+    ("snn_data_lake/growth/brian2_backend.py", "conjunct_p", "ThreadPoolExecutor"): "compute",
+    ("snn_data_lake/growth/h01_ingest.py", "ingest", "ThreadPoolExecutor"): (
+        "offline ingest driver, not a Brain"
+    ),
+    (
+        "snn_data_lake/growth/neuron_zoo.py",
+        "_PopulationGate.next_candidate",
+        "ThreadPoolExecutor",
+    ): ("compute"),
+    ("snn_data_lake/growth/neuron_zoo.py", "main", "ThreadPoolExecutor"): "self-check",
+    ("snn_data_lake/infra/brain_telemetry.py", "Recorder._start_compaction", "Thread"): (
+        "telemetry files of a Recorder; only the daemon (persist=True) and instruments build one"
+    ),
+    ("snn_data_lake/infra/cockpit.py", "serve", "Thread"): "daemon only (persist=True)",
+    ("snn_data_lake/infra/region_wiring.py", "_pool", "ThreadPoolExecutor"): (
+        "SHARED pool, so its workers keep the context they were created in: compute only, never "
+        "writes; a writer submitted here would bypass the scope"
+    ),
+    ("snn_data_lake/infra/region_wiring.py", "parallel_overhead_s.once", "Thread"): "calibration",
+    ("snn_data_lake/instruments/h01_partb_tangential.py", "_fan", "ThreadPoolExecutor"): "compute",
+    ("snn_data_lake/instruments/memory_diagnostic.py", "main", "ThreadPoolExecutor"): "self-check",
+    ("snn_data_lake/instruments/pool_selection.py", "run_jobs", "ThreadPoolExecutor"): (
+        "campaign driver: each worker's brains scope their own calls"
+    ),
+    ("snn_data_lake/instruments/replay_hydration.py", "run_campaign", "ThreadPoolExecutor"): (
+        "campaign driver: each worker's brains scope their own calls"
+    ),
+    ("snn_data_lake/plasticity/r_stdp.py", "_FanOut.__init__", "Thread"): (
+        "persistent compute fan-out; runs numeric jobs, never writes"
+    ),
+    ("snn_data_lake/plasticity/r_stdp.py", "main._bounded", "Thread"): "self-check",
+    ("snn_data_lake/readout/interaction_learning.py", "g0_campaign", "ThreadPoolExecutor"): (
+        "campaign driver: each worker's brains scope their own calls"
+    ),
+    ("snn_data_lake/readout/interaction_learning.py", "g0b_campaign", "ThreadPoolExecutor"): (
+        "campaign driver: each worker's brains scope their own calls"
+    ),
+    ("snn_data_lake/readout/interaction_learning.py", "g0c_campaign", "ThreadPoolExecutor"): (
+        "campaign driver: each worker's brains scope their own calls"
+    ),
+    ("snn_data_lake/reservoir/kernel_tick.py", "KernelTick.tick", "ThreadPoolExecutor"): (
+        "compute; pool created per call inside the calling Brain method"
+    ),
+    ("snn_data_lake/substrate/binlog.py", "main", "Thread"): "self-check",
+    ("snn_data_lake/substrate/home.py", "main", "Thread"): "self-check",
+    ("snn_data_lake/substrate/proximity_index.py", "ProximityIndex._build_disk", "finalize"): (
+        "removes its own temp store dir, never the home"
+    ),
+}
+
+
+def test_every_off_call_site_has_a_disposition():
+    import ast
+
+    found = set()
+
+    def walk(node, scope, rel):
+        for c in ast.iter_child_nodes(node):
+            defs = (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)
+            inner = [*scope, c.name] if isinstance(c, defs) else scope
+            if isinstance(c, ast.FunctionDef) and c.name == "__del__":
+                found.add((rel, ".".join(inner), "__del__"))
+            if isinstance(c, ast.Call):
+                f = c.func
+                nm = f.attr if isinstance(f, ast.Attribute) else getattr(f, "id", "")
+                base = (
+                    f.value.id
+                    if isinstance(f, ast.Attribute) and isinstance(f.value, ast.Name)
+                    else ""
+                )
+                if nm in ("Thread", "ThreadPoolExecutor") or (nm, base) in (
+                    ("register", "atexit"),
+                    ("finalize", "weakref"),
+                ):
+                    found.add((rel, ".".join(scope), nm))
+            walk(c, inner, rel)
+
+    src = pathlib.Path(_SRC)
+    for p in (src / "snn_data_lake").rglob("*.py"):
+        walk(ast.parse(p.read_text(encoding="utf-8")), [], p.relative_to(src).as_posix())
+    assert found == set(_OFF_CALL_SITES), sorted(found ^ set(_OFF_CALL_SITES))
