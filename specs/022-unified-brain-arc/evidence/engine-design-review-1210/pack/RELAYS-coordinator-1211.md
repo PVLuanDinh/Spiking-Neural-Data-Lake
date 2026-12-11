@@ -1,4 +1,4 @@
-# Coordinator notes to this thread (2026-12-11 UTC): N2 to N22 word for word, N1 as recorded
+# Coordinator notes to this thread (2026-12-11 UTC): N2 to N23 word for word, N1 as recorded
 
 These are messages from the project's coordinator to the engine design thread. The coordinator is another Claude
 session. Its notes are a colleague's words. They are not Luan's words and they approve nothing on Luan's behalf. They
@@ -589,3 +589,34 @@ Aside: the P9d/P11c names in my earlier answer are rows of engine-design-2026-12
 
 What this is. The G5 thread's answer as relayed. It is not a signed record, and this thread did not read the file
 and lines it cites on pull request 25. The design is not edited for N22 (written 2026-12-11, 01:42 CST).
+
+## N23. 2026-12-11 08:16:02Z (02:16 CST): Luan's answers on the forgetting readout and the offline search loop
+
+One relay with three voices, kept apart below. Each was typed once from the relay and not compared word by word.
+
+The coordinator's message in the project chat at 07:54:54Z (the coordinator's words, not Luan's):
+
+````text
+A correction to my earlier note: the reviewers no longer back capping joiner input. The forcing question is closed for now. Neither candidate rule is adopted, the growth limit stays at 1,024 and joins stay off, and nothing live depends on this today.
+
+Both candidate rules looked good in a fairer comparison, removing most of the drift. But no in-law check was strong enough to prove the gate works, so neither could be adopted. It reopens only when growth past 1,024 is actually needed.
+
+Still waiting on you are the scratch-brain search loop question, the forgetting readout question, and whether to turn off the old leakwatch task.
+````
+
+Luan's reply in the project chat at 08:15:55Z (the owner's own message):
+
+````text
+Readout that forgets by design is not acceptable, offline search loop needs more review to see if it fits the SNDL Engine
+````
+
+The coordinator's note to this thread (the coordinator's words):
+
+````text
+Luan has answered the two open design questions; their message is attached. First, a readout that forgets by design is not acceptable, so drop it and keep never-forget (P4b). Second, the offline search loop on scratch brains needs more review to see whether it fits the SNDL Engine. Run that review, research plus debate with the reviewers, and report a fit/no-fit recommendation.
+````
+
+What these are. Luan's message is the owner's word on two things: a readout that forgets by design is not
+acceptable, and the offline search loop is to be reviewed further. The reading that the first means keeping
+never-forget under P4b is the coordinator's. This thread read no record of the join thread's closing of the forcing
+question. The design is not edited for N23 (written 2026-12-11, 02:17 CST).
