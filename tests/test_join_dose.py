@@ -194,3 +194,40 @@ def test_the_halfperm_plant_costs_the_refit(born):
     half = fr.dose_arm(SEED, "HALFPERM", snaps, meta, fits, rasters, raster_plant=halfperm_plant)
     for a, b in zip(clean, half, strict=True):
         assert all(y < x for x, y in zip(a["mc_refit_by_gain"], b["mc_refit_by_gain"], strict=True))
+
+
+def test_a_plant_that_does_not_fire_voids_the_whole_refit_read():
+    def cell(seed, arm, n, mc, refit):
+        return {
+            "seed": seed,
+            "arm": arm,
+            "stream": s,
+            "n": n,
+            "gains": [1.0],
+            "mc": mc,
+            "mc_by_gain": [mc],
+            "mc_refit": refit,
+            "mc_refit_by_gain": [refit],
+            "mc_refit_all": refit,
+            "mc_refit_all_by_gain": [refit],
+            "spike_diff_by_gain": [0 if arm == "NOCOIN" else 1],
+            "law_not_met": [],
+        }
+
+    cells, born = [], []
+    for s in fr.DOSE_STREAMS:
+        for seed in range(4):
+            born.append({"seed": seed, "stream": s, "mc_by_gain": [1.0]})
+            for n in fr.DOSE_MARKS:
+                cells += [
+                    cell(seed, "NOCOIN", n, 1.0, 1.0),
+                    cell(seed, "COIN", n, 0.5, 1.0 - 0.001 * seed),
+                    cell(seed, "PERMUTE", n, 0.5 + 0.001 * seed, 1.0 - 0.001 * seed),  # no fall
+                    cell(seed, "HALFPERM", n, 1.0, 0.2 + 0.001 * seed),
+                ]
+    r = fr.refit_reading(
+        born, cells, {"rank1": 0.02, "multi": 0.04}, permute="PERMUTE", halfperm="HALFPERM"
+    )
+    assert r["plants_fire"] is False and r["read_void"] == "PLANTS_DID_NOT_FIRE"
+    assert r["cells"] == {} and r["recovers_to_1024"] is None
+    assert r["recovered"]["rank1@512"]["below_half"] == 0

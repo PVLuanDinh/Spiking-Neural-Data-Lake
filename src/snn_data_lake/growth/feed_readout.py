@@ -2068,6 +2068,7 @@ def refit_reading(born_cells, cells, margins, *, permute=None, halfperm=None):
                 "median": float(np.median(fr_)) if fr_ else None,
                 "quartiles": [float(q) for q in np.quantile(fr_, (0.25, 0.75))] if fr_ else None,
                 "min": float(min(fr_)) if fr_ else None,
+                "below_half": sum(x < 0.5 for x in fr_),
             }
     out["recovers_to_1024"] = len(out["cells"]) == 4 and all(
         v == "NO-HARM" for v in out["cells"].values()
@@ -2103,6 +2104,12 @@ def refit_reading(born_cells, cells, margins, *, permute=None, halfperm=None):
         out["plants_fire"] = all(
             v["frozen"] == "HARM" and v["refit_equal"] for v in out["plant_permute"].values()
         ) and all(v == "HARM" for v in out["plant_halfperm"].values())
+        if not out[
+            "plants_fire"
+        ]:  # confirmatory line 2026-12-11: the whole read is VOID, unlabelled
+            out["read_void"] = "PLANTS_DID_NOT_FIRE"
+            out["cells"] = {}
+            out["recovers_to_1024"] = out["any_harm"] = None
     return out
 
 
