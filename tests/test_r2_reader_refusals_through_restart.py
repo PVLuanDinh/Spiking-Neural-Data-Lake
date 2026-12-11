@@ -131,7 +131,7 @@ def test_refused_row_is_named_by_the_reader_and_closes_the_restarted_brain_fresh
         events, refusals, proof = _scan()
         assert refusals == {reason: 1}, f"reader reported {refusals}, expected only {reason}"
         assert [e["event_id"] for e in events] == [f"1-{ANCHOR_SEQ}"]
-        # main's bounded-boot reader keeps only the refused rows (refused_classified_rows) plus counts;
+        # main's bounded-boot reader keeps only the refused rows (refused_classified_rows) + counts;
         # the full classified_rows list is gone (compose fix, land-g3-main-1210)
         assert (proof["eligible_count"], proof["classified_count"]) == (1, 2)
         assert [r["reason"] for r in proof["refused_classified_rows"]] == [reason]
@@ -166,7 +166,7 @@ def test_heldout_row_never_trains_the_restarted_learner(kind):
         events, refusals, proof = _scan()
         assert refusals == {"heldout": 1}, f"reader reported {refusals}, expected only heldout"
         assert [e["event_id"] for e in events] == [f"1-{ANCHOR_SEQ}"]
-        # main's bounded-boot reader keeps only the refused rows (refused_classified_rows) plus counts;
+        # main's bounded-boot reader keeps only the refused rows (refused_classified_rows) + counts;
         # the full classified_rows list is gone (compose fix, land-g3-main-1210)
         assert (proof["eligible_count"], proof["classified_count"]) == (1, 2)
         assert [r["reason"] for r in proof["refused_classified_rows"]] == ["heldout"]
