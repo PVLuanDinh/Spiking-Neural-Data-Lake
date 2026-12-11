@@ -12,10 +12,11 @@ S30 and S37 = the saved pages of sources 30 and 37 (local, not committed).
 
 **Outcome.** Five blocking findings, all upheld. Seven notes, all upheld. The independent reviewer's positions are
 adopted, except the cause it gave for one inference, which a derivation and the replica refute (row B3). A senior
-review of this fold, made before r2 was written, added seven points (rows S1 to S7). Draft r2 changes the note's
-main recommendation. r1 recommended keeping the coin's law for now. r2 says that no live join should re-point an
-old connection until a measured read shows that the re-pointing itself earns it, and it names two such reads.
-Nobody ran anything on the project's pool in this round.
+review of this fold, made before r2 was written, added seven points (rows S1 to S7). A second senior review, of r2 as
+committed, added six more (rows T1 to T6), folded in draft r2.1. Draft r2 changes the note's main recommendation. r1
+recommended keeping the coin's law for now. r2 says that no live join should re-point an old connection until a
+measured read shows that the re-pointing itself earns it, and it names two such reads. Nobody ran anything on the
+project's pool in this round.
 
 ## Accuracy reviewer: blocking findings
 
@@ -83,9 +84,30 @@ Found while checking S2: the dose read needs no change to project source. The la
 in a test-only subclass (`_BiasedCoin` overrides `_retarget_p`, EXC 684-688). A subclass that returns 0 is the
 coin-off twin, and it consumes the same random draws.
 
+## Second senior review (of r2 as committed at 999b824f1)
+
+The same kind of reviewer as rows S1 to S7, this time reading r2 after it was committed. Six points, each checked
+before use. The changes are draft r2.1 of the note.
+
+| id | Point | Checked against | Change in r2.1 |
+|---|---|---|---|
+| T1 | R2 lacked the branch it exists for: what follows if JOIN and JOIN-NOCOIN read the same on reuse. | POLICIES P8 amendment, items 1 to 3: a null names its scale, deleting it waits for one re-test at least 10x larger, and until then the method is off the live path. POLICIES P4d: a measured null "never deletes an owner-drawn part". The ruling's abandonment test, written for a feed-kept twin (EXC 71-73). | R2 gains three branches. A null for the re-pointing as one part, and what the policy then asks. The owner-drawn clause, if Luan's answer to the fourth question of section 10 makes the re-pointing part of the drawn feed. A retention breach in the dose read, where the ruling's own consequence was written for a different twin, so its reach is the integrator's call. |
+| T2 | The comparison JOIN minus JOIN-NOCOIN had no red. The contrast draft plants its reuse effect in the joined units' input slots, and the readout can read those units directly in both arms. | The draft's red R1: "B's labels made a function of the joined units' input slots; JOIN must beat FEED." (EXC 1112-1113). | R5 (b) names the red the arm owes: a planted effect that can reach the readout only through re-pointed entries, on which JOIN must beat JOIN-NOCOIN. It leaves the decision rule to the join thread, and it states the precondition of both exact-zero predictions (Z's readout reads only units that existed when Z was saved). |
+| T3 | The quote check proves the words, not whose words they are. | A second script maps each quote to the pack block that holds it and compares that with the label cited beside it. Its first run flagged 30 of 121 quotes; each was read by eye. Its last run, over r2.1, leaves one flag in 127: a one-word quote from POLICIES P2 that also occurs in a pack block. | Three attributions sharpened. "The judged object is not the saved object." and "Otherwise no join row is written and the unit stays feed-only." are the join design's second round (EXC 874-875, 909), not its decided third round. The scale clause is a first-round recommendation that the second round records as confirmed by reviewer C (EXC 845-853, 865); r3's scale item does not repeat it (EXC 986-987). Three quotes gained the label of the block that holds them. |
+| T4 | A label clash: A1 to A4 and B1 are 10-29 option names and also pack blocks. | Section 1 of r2. | Section 1 says how each is written. The same pass found two more clashes of the same kind. D1 to D6 named both the results of section 6 and blocks of the pack's part D; the pack's are now written pack D1 to pack D8. R0 to R6 named both this note's recommendations and items of the design's second round; the design's are now written as the design's R0 and the design's R2. |
+| T5 | For the report to Luan: lead with the fact that no method has been measured as best; do not call re-pointing the only threat to never-forget, because the feed's retirement hits the unit's own problem under every join form; say what is new against r3; make one ask. | Section 5.3 of the note. | Section 0 item 3 reworded: one pick changes an existing connection, and the feed's retirement is named beside it as a separate risk. |
+| T6 | Housekeeping after the push: the project memory, the route ledger, the observation log. | Not a record question. | Outside this folder. |
+
+Found while checking T3. The builder's own list defines option A3 as "zero output edges at birth ..., grown later by
+plasticity" (EXC 744). So at birth a join that re-points nothing has option A3's output side. Rows C7 and B2 above say
+that such a joiner is not A3; the independent reviewer's own words were "not A3 as judged", which is the exact form.
+Section 5.4 of r2.1 now says which part of the ruling's reason carries over (no old unit ever hears the new one) and
+which does not (the reason was an edge that stays zero, and this unit's outputs arrive as later joiners draw it).
+
 ## Left open by this round
 
-- The parts that are new in r2 have been read by no reviewer. They go to debate round 2.
+- The parts that are new since r1 have been through no debate round. A senior review read r2 once (rows T1 to T6), and
+  nobody has reviewed what r2.1 adds. All of it goes to debate round 2.
 - The accuracy reviewer did not check the eigenvalue columns beyond its own three-population estimate, whether any gate
   redraws from a journaled seed, whether a leave changes the weight table, or source 13 beyond its abstract.
 - Whether a re-pointed entry changes a saved answer on the spiking host is still unmeasured. Every number in the note

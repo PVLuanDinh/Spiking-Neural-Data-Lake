@@ -1,15 +1,17 @@
 # Connection-picking when a new neuron joins the reservoir: research note
 
-2026-12-10, DRAFT r2, after debate round 1. Asked by Luan in the project chat at 21:03Z (3:03 PM CST) and relayed to
-this thread by the coordinator: "Research the best method for connection-picking using /webgrab". The coordinator added
-the scope: the join's draw, weighed against growth to millions of neurons and against never-forget. Nothing here is
-decided. No project code was run and none was changed.
+2026-12-10, DRAFT r2.1, after debate round 1 and two senior reviews. Asked by Luan in the project chat at 21:03Z
+(3:03 PM CST) and relayed to this thread by the coordinator:
+"Research the best method for connection-picking using /webgrab". The coordinator added the scope: the join's draw,
+weighed against growth to millions of neurons and against never-forget. Nothing here is decided. No project code was
+run and none was changed.
 
 Debate round 1: two reviewers read the evidence, one of them without ever seeing this note. Their reports are saved
 word for word in `debate/join-round1-accuracy.md` and `debate/join-round1-independent.md`, and
 `debate/join-round1-fold.md` has one row per finding. All five blocking findings and all seven notes were upheld and
 are folded in below, with seven points from a senior review of the fold. The main recommendation of r1 changed
-(section 9, R2). The parts that are new in r2 have not been through a debate round yet (section 11).
+(section 9, R2). A second senior review read r2 as committed and added six points; r2.1 folds them (the same ledger,
+rows T1 to T6). The parts that are new since r1 have not been through a debate round yet (section 11).
 
 Every claim carries one tag:
 
@@ -32,7 +34,7 @@ Every claim carries one tag:
 2. **The project answered this question once already.** [RECORD] On 2026-10-29 it was researched, argued by two
    advocates and ruled by the lane integrator, and the 2026-12-05 join design kept that ruling's draw (section 3).
    Today's research filled only the gaps those records named (section 7).
-3. **A join makes three picks at random, and one of them carries the risk** (sections 2, 5, 6).
+3. **A join makes three picks at random, and only one of them changes an existing connection** (sections 2, 5, 6).
    - *Who the new neuron listens to* (8 sources, uniform over every unit). Keep it. It changes no existing connection
      and costs 16 random draws at any pool size.
    - *Which existing connections are re-pointed so that they now come from the new neuron* (a coin over every existing
@@ -41,6 +43,8 @@ Every claim carries one tag:
      grows (D6). [DERIVED] With the mix the project's test uses for grown units, 8 excitatory to 1 inhibitory, 71% of
      the born pool's positive-weight connections have been re-pointed by the time the pool has doubled, and 92% by the
      time it has quadrupled. What that does to a saved answer has never been measured. Neither has what it buys.
+     A join also retires the unit's feed column, whatever it picks. That separate risk, to the unit's own problem, is
+     in section 5.3.
    - *The weights.* Keep as ruled.
 4. **Recommendation** [UNSIGNED] (section 9). Apply the join design's own staging rule to the re-pointing as one part:
    no live join re-points an old connection until a measured read shows that the re-pointing itself earns it. Two
@@ -78,6 +82,14 @@ Every claim carries one tag:
   map). The join design's encoder-row choice is called **option (c)**. **Decision 7** is quoted as the review of 12-10
   wrote it (section 4). **Question S** is new in this note: whether decision C's wiring rule applies to connections
   inside the reservoir.
+- **Labels.** (A1) to (E2) in brackets are blocks of the excerpt pack. The 10-29 records use some of the same letters
+  for their design options. In this note an option is named in words, and its 10-29 name appears only inside a quote
+  or after the word option. Option A1 turns the feed column into extra output edges. Option A3 gives a new unit zero
+  output edges at birth. Option A4 is the coin. The option called A1-swap is the takeover chosen by activity. Option
+  B1 is the uniform row, and option B2 a row of zero weights.
+- **Two more labels that could be confused.** D1 to D6 with no other word are the numbered results of section 6; a
+  block of the pack's part D is always written pack D1 to pack D8. R1 to R6 are this note's recommendations
+  (section 9); an item of the join design's second round is written as the design's R0 or the design's R2.
 
 ## 2. What a join picks today
 
@@ -93,7 +105,7 @@ Every claim carries one tag:
   `random.Random` over the string `g3-join|<join_seed>|<n>`), and the encoder row (an argument; the join design chose
   the unit's own trained input row, option (c), with a fallback: C6, r3 item 5).
 - Fixed by construction: every row keeps exactly k entries. A row with no entry of the joiner's sign gives it none:
-  "counted, never forced".
+  "counted, never forced" (B2).
 - Tuned values: k = 8, w = 0.25 (A1 item 4).
 
 ## 3. What the project has already decided, and what has run
@@ -112,7 +124,8 @@ Every claim carries one tag:
   - Its reasons for the coin are three. It is the control the reserved activity criterion needs, so it "is built
     first on either path". "A4 claims only that the drawing law is kept; its debt is small". And matching signs
     removes the wrong-signed outputs and the drift both advocates computed.
-  - Rejected: edges born at zero weight, because "nothing writes the compiled table ..., so a zero edge stays zero
+  - Rejected: zero-init, which is a new unit with zero output edges at birth (option A3) or with zero-weight inputs
+    (option B2), because "nothing writes the compiled table ..., so a zero edge stays zero
     (P3 dormancy; both advocates)". The launcher's condition: "zero-init was rejected on a STATIC read only, and it is
     the only function-preserving option", so a runtime test was ordered. That test is on main and asserts that such
     edges stay zero (B3). I did not run it.
@@ -134,8 +147,9 @@ Every claim carries one tag:
   earlier problems hold." The encoder row is option (c). The join is staged behind a contrast: "If the join shows
   nothing, it is not built into the live path (P8)." "First run on the live brain stays Luan's own yes."
   - It names the cost: "At 10^6 units this is out of reach" (F6).
-  - It names what a joined unit inherits as built, "**the id and the Dale sign only**", and says "The judged object is
-    not the saved object." (R0).
+  - Its second round named what a joined unit inherited as built then, "**the id and the Dale sign only**", and said
+    "The judged object is not the saved object." (C5, the design's R0). r3 answers part of that with the encoder row
+    of option (c). The outputs stay a random re-pointing.
   - It names the gap this note was asked about (r6): "P4d says wiring follows rules (layer target, distance, shared
     partners), but `KernelLsmPool.draw_join` draws a uniform random row with a sign and no layer."
 - **2026-12-05, contrast draft (C7).** Arms FEED, JOIN and JOIN-RAND; the primary measure is reuse on a second problem;
@@ -147,12 +161,13 @@ What has run:
 
 - [RECORD] The comparisons that would decide the coin have not run. The build report listed them as "NOT run;
   descriptive until a P1 section sizes them" (A5), and the contrast draft says nothing has run (C7).
-- [RECORD] Of the join's guards, only the leave reds have run, on a draft branch: "Fixed, each with a red that fails on
+- [RECORD] Of the join design's own guards (the transaction, the contrast, the leave), only the leave reds are
+  reported as run, on a draft branch: "Fixed, each with a red that fails on
   8df6b749 and passes after" (C6, r5).
 - [RECORD] The spectrum measurement exists as a test on main at N = 257 and 512 (B5). It prints one line per size and
-  records it as a test property. [UNSIGNED] My search of `specs` and `docs` on main and on the join branch for that printed line
-  found none. The same search finds the line's template in the test file, so the search itself works; still, a zero
-  from a search is a statement about the search.
+  records it as a test property. [UNSIGNED] My search of `specs` and `docs` on main and on the join branch for that
+  printed line found none. The same search finds the line's template in the test file, so the search itself works;
+  still, a zero from a search is a statement about the search.
 
 ## 4. The question as asked: can P4d's wiring rule pick the connections?
 
@@ -160,26 +175,26 @@ What has run:
 The same paragraph ties the rule to evidence: "anatomical data is a fitted prior that must beat a shuffled copy; each
 part stands on its deciding test (plan G7: T1-T4)".
 
-**What the rule needs (D2).** As code it is `growth/wiring_prior.py`: "p(attach u -> v) = layer_target(u, v) x
+**What the rule needs (pack D2).** As code it is `growth/wiring_prior.py`: "p(attach u -> v) = layer_target(u, v) x
 kernel(tangential distance) x (1 + beta x shared partners)". It needs each unit's layer and its position inside one
 map cell, a Part B record for the kernel, and a Part B2 record for beta. "No hand width exists here: a record is
 required."
 
 **What exists.**
 
-1. The kernel record: none. G4 Part B "ends REFUSED ... This is a blind instrument, not a null" (D4).
+1. The kernel record: none. G4 Part B "ends REFUSED ... This is a blind instrument, not a null" (pack D4).
 2. Positions: "Positions keep their provisional mark and have no reader." The adopted density is "assumed, not
    measured". The one reader of distance between grown units refuses every link, because `MEASURED_PLACEMENT_SOURCES`
-   "is empty" (D4, D8).
+   "is empty" (pack D4, pack D8).
 3. The shared-partner term: off. W1 "passes NO partner sets, so the shared-partner term is OFF (beta inert) until
-   Part B2's record" (D6).
+   Part B2's record" (pack D6).
 4. The reservoir side: the born pool is drawn as indices and weights only (B1). A born unit has no position, no layer
    and no sign ("0 for a born (unsigned) unit", B2). So for 256 of a joiner's possible partners, two of the rule's
    three factors are undefined.
 
 So the rule cannot be computed for a join today. To make it computable would take a placement for the born units (a
 new design), a tangential record (the instrument that was refused), and, for scale, "a kernel cutoff ... is owed ...
-before any brain-scale use" (D6).
+before any brain-scale use" (pack D6).
 
 **Whether it has to apply.** [LUAN] Two questions, kept apart.
 
@@ -188,7 +203,7 @@ before any brain-scale use" (D6).
   and plain random wiring is the departure that needs a waiver.
 - **Question S, new in this note.** Does decision C's wiring rule apply to connections inside the reservoir, or only to
   the brain's grown neurons on the map? Two records read P4d differently.
-  - G7 section 4 (D1): "The reservoir needs no position; the label travels with the neuron, so a fed population is
+  - G7 section 4 (pack D1): "The reservoir needs no position; the label travels with the neuron, so a fed population is
     attributable per column batch and per label." It was written for the feed, before the join existed.
   - Join design r6 (C6): "The join design as built and decided does not meet that owner decision. The draw is not
     changed here: changing it needs its own debated design. The coordinator reports the gap to Luan."
@@ -221,9 +236,9 @@ read on the pool as it stood when the problem was saved.
 | Form | What it changes in old rows | Where the records stand |
 |---|---|---|
 | The coin: take over about k old entries, chosen at random among sign-matched ones | about k entries per join (8 to 14 under the 8 to 1 mix, D2) | Ruled 2026-10-29 by the integrator (A1); kept by the 2026-12-05 join design (C6) |
-| Take over entries chosen by activity (A1-swap) | the same number, chosen by a criterion | Reserved on 2026-10-29 as a later pre-registered method with its own reds (A1) |
-| Append the unit's feed column as new entries (A1; J2's output half) | every old row it feeds grows | "**A1 as written does not**" keep the fixed fan-in (A2). r3 keeps re-pointing (item 2) and takes J2's input half as option (c) (item 5); it does not mention J2's output half (C5, C6) |
-| Re-point nothing (JOIN-NOCOIN): the joiner listens, and later joiners and readouts read it | nothing | No record proposes it. It is not the zero-weight birth rejected on 2026-10-29 (section 5.4). The one growing-reservoir paper read today builds its reservoir this way (section 7.1), and the grown cascade decided the same shape for links between grown units (D8) |
+| Take over entries chosen by activity (the option called A1-swap) | the same number, chosen by a criterion | Reserved on 2026-10-29 as a later pre-registered method with its own reds (A1) |
+| Append the unit's feed column as new entries (option A1; J2's output half) | every old row it feeds grows | "**A1 as written does not**" keep the fixed fan-in (A2). r3 keeps re-pointing (item 2) and takes J2's input half as option (c) (item 5); it does not mention J2's output half (C5, C6) |
+| Re-point nothing (JOIN-NOCOIN): the joiner listens, and later joiners and readouts read it | nothing | No record proposes it under that name. At birth it has option A3's output side with the ruled row; the ruling rejected A3 for a reason that carries over only in part (section 5.4). The one growing-reservoir paper read today builds its reservoir this way (section 7.1), and the grown cascade decided the same shape for links between grown units (pack D8) |
 | Re-point nothing, and wire the joiners of one sleep among themselves | nothing | [UNSIGNED] From the block form of the same paper (section 7.1), raised by the accuracy reviewer. No record |
 | Re-point, and read each saved problem on the pool as it stood at its save | old rows change, but a saved problem's read masks later joiners and uses the prior sources the join row stores | [UNSIGNED] The accuracy reviewer's idea. A new mechanism; no record. The parts it needs are the leave's (C6, r3 item 2 and r5) |
 | No join: the unit stays feed-only (J3) | nothing on any other problem's turns | The control arm of the contrast draft, and "what G3's fed arm measures today" (C5, C7) |
@@ -243,12 +258,13 @@ join can change that (the independent reviewer's list, checked against the recor
 2. the retired feed column, on the turns of the unit's own problem only;
 3. a later leave, which puts the prior sources back.
 
-The decided guard is the join transaction (C6, r3 item 3), with the rule from r2: "Otherwise no join row is written and
-the unit stays feed-only." None of it has run except the leave reds.
+The decided guard is the join transaction (C6, r3 item 3). What follows a failed check is in the design's second
+round, which r3 does not change on this point: "Otherwise no join row is written and the unit stays feed-only."
+(C5, the design's R2). None of it has run except the leave reds.
 
 - **The coin.** Every join changes the source of about k entries somewhere in the pool, and the effect can spread
-  through the recurrent connections. So the transaction has to re-read "the retention bound on earlier problems":
-  every earlier problem, at every sleep that joins a unit.
+  through the recurrent connections. So the transaction has to re-read "the retention bound on earlier problems"
+  (C6, r3 item 3): every earlier problem, at every sleep that joins a unit.
 - **A join that re-points nothing.** [DERIVED] No old row changes. The new unit's activity reaches no old unit, and the
   transaction reads the readout "with a zero weight for the new unit, by name". So on a bystander problem's turns the
   old units should fire exactly as they would in a pool that never joined anything, and the saved answer should be
@@ -259,11 +275,11 @@ the unit stays feed-only." None of it has run except the leave reds.
   born units' spike trains equal a never-joined twin's on the same input, and a left unit never fires" (C6, r5).
 - **Feed-only.** Nothing in the old pool changes on another problem's turns (section 5.2, last row).
 - **The unit's own problem, under every join form.** The feed column the unit was judged on is retired at the join
-  (A1 item 5), and the unit's new outputs, if it has any, are unrelated to that column. The join design says so:
-  "The judged object is not the saved object." (C5, R0). The contrast draft's same-process re-read measures exactly
-  this (C7 section 4). A prediction to check, not a finding: a unit is kept at sleep because its problem needs it, so
-  the re-read of its own problem right after the join is where a join is most likely to fail, whether or not it
-  re-points anything.
+  (A1 item 5), and the unit's new outputs, if it has any, are unrelated to that column. The join design's second round
+  said so: "The judged object is not the saved object." (C5, the design's R0). The contrast draft's same-process
+  re-read measures exactly this (C7 section 4). A prediction to check, not a finding: a unit is kept at sleep because
+  its problem needs it, so the re-read of its own problem right after the join is where a join is most likely to
+  fail, whether or not it re-points anything.
 
 **The re-read is the cost that grows fastest.** [UNSIGNED] If every sleep that joins a unit re-reads every earlier
 problem, the number of re-reads grows with the square of the number of saved problems. If the prediction above is
@@ -277,9 +293,9 @@ sleep plasticity and pruning are barred from the units those answers read; (b) n
 re-checked and repaired after each sleep; (c) measure the damage first." [UNSIGNED] Option (a) can be read two ways,
 and the reading decides what is left.
 
-- *Read literally*, (a) bars the feed first. "`w_feed` holds one entry per pool unit" (A3), a saved answer's readout
-  reads the pool's units, and every unit feeds before it joins: "until then it drives the pool through its feed column"
-  (C3). So the literal reading leaves no form of the table in 5.2, not even feed-only.
+- *Read literally*, (a) bars the feed first. "`w_feed` holds one entry per pool unit" (A3, advocate 1), a saved
+  answer's readout reads the pool's units, and every unit feeds before it joins: "until then it drives the pool
+  through its feed column" (C3). So the literal reading leaves no form of the table in 5.2, not even feed-only.
 - *Read per turn*, an answer is disturbed only if the pool's activity on that problem's own turns changes. The feed
   acts only on its own problem's turns, so feed-only survives, and so does a join that re-points nothing, for every
   bystander problem. The coin and the activity swap do not survive it.
@@ -289,15 +305,27 @@ decided at reviewer level, already works the way (b) and (c) would. Which readin
 
 ### 5.4 The join that re-points nothing: what speaks for it, and what it costs
 
-[UNSIGNED] r1 did not propose this form. Both reviewers showed that r1's first reason against it was wrong, and the
-independent reviewer reached the form on its own. It is still only a candidate.
+[UNSIGNED] r1 did not propose this form. Both reviewers showed that r1's first reason against it was too quick, and
+the independent reviewer reached the form on its own. It is still only a candidate.
 
-**It is not what the 10-29 process rejected.** That process rejected edges born at zero weight (option A3): "nothing
-writes the compiled table ..., so a zero edge stays zero (P3 dormancy; both advocates)" (A1). A joiner that re-points
-nothing has no zero edges. Its own row has real weights, and its outputs arrive as later joiners draw it as a source:
-Amendment 1 itself counts that by 512 "a unit joined at 257 gains ~k ln(512/257) ~ 5.5 such edges" (A1). The
-launcher's reopen clause does not cover it either: "If zero-init proves trainable, the choice REOPENS with a retention
-comparison (zero-init vs A4, same f_bound twin)" (A1). A join that trains nothing never meets that trigger.
+**How it relates to what the 10-29 process rejected.** At birth the form has option A3's output side, with the ruled
+uniform row. The builder's list describes A3 as "zero output edges at birth ..., grown later by plasticity" (C1). The
+ruling rejected it together with the zero-weight row: "Zero-init (A3/B2) is rejected: nothing writes the compiled
+table ..., so a zero edge stays zero (P3 dormancy; both advocates)" (A1). Both reviewers said that this form is not
+A3 as it was judged. The records bear that out in part.
+
+- What does not carry over. A3 as judged waited for plasticity to grow its outputs, and nothing on this host writes
+  the table. This form does not wait. Its own row is drawn with real weights (the ruled row, not the zero-weight row
+  of option B2), so it takes real input from its first tick. Its outputs arrive as later joiners draw it as a
+  source: Amendment 1 itself counts that by 512 "a unit joined at 257 gains ~k ln(512/257) ~ 5.5 such edges" (A1).
+  So "a zero edge stays zero" does not describe it.
+- What carries over. Nothing writes the table here either, so no old unit ever gets an edge from the new one (the
+  third cost below), and the form fails the law test's red by design (the fifth cost).
+
+The ruling did not weigh the form in those terms. Whether such a unit charges anything has not been measured; the
+reads of R5 would show it. The launcher's reopen clause does not cover it either: "If zero-init proves trainable, the
+choice REOPENS with a retention comparison (zero-init vs A4, same f_bound twin)" (A1). A join that trains nothing
+never meets that trigger.
 
 **What speaks for it.**
 
@@ -308,7 +336,7 @@ comparison (zero-init vs A4, same f_bound twin)" (A1). A join that trains nothin
 4. [SOURCE a, 30] The one growing-reservoir paper read today builds its reservoir this way (section 7.1).
 5. [RECORD] The grown cascade decided the same shape for links between grown units: "Links run between nodes and are
    acyclic", "Kept sources only", and the losing position was "B, a journaled link table with cycles: unbounded cost,
-   and no pre-registered need for recurrence." (D8).
+   and no pre-registered need for recurrence." (pack D8).
 
 **What it costs.** Reasons 2 to 4 of r1 stand.
 
@@ -317,7 +345,7 @@ comparison (zero-init vs A4, same f_bound twin)" (A1). A join that trains nothin
    column would keep the judged object, but it leaves one id with two bodies, a fed unit and a pool unit, which is
    what "One identity, one path (no A2)" excludes.
 2. *It overlaps a decided design.* Grown-cascade option A already gives a grown unit frozen, acyclic links to earlier
-   kept units (D8). Two mechanisms for one job is the defect P2 names.
+   kept units (pack D8). Two mechanisms for one job is the defect P2 names.
 3. *No old unit ever hears a new one.* The recurrent wiring among existing units is frozen for good, and the joiners
    form a feed-forward extension of the born pool (unless the joiners of one sleep are wired among themselves, the
    fifth row of 5.2). P4d says the brain "feeds them into the LIQUID RESERVOIR". After such a join the unit no longer
@@ -331,7 +359,7 @@ comparison (zero-init vs A4, same f_bound twin)" (A1). A join that trains nothin
 
 One cost is the same for every join form and absent from feed-only: each joined unit is one more input for every
 later learner. [RECORD] On the one fixture where that was read, "eight irrelevant units beside two useful ones already
-cost the learner a quarter of its seeds, and fifty-two cost all of them" (D7).
+cost the learner a quarter of its seeds, and fifty-two cost all of them" (pack D7).
 
 ## 6. Numbers for the law as built
 
@@ -393,8 +421,10 @@ the 8 to 1 mix: 410 thousand coin draws to grow from 256 to 512 units against 4,
 units. For a balanced mix the total is k N^2 / 4: 2 x 10^8 draws to reach 10,000 units, 2 x 10^10 to reach 100,000,
 2 x 10^12 to reach a million. Under the 8 to 1 mix the same arithmetic gives 1.6 times that, 3.2 x 10^12 (it
 reproduces the replica's four counts within 0.2%). The join design says it in its own words: "At 10^6 units this is
-out of reach" (C3, F6). Its scale clause keeps "the per-row result bit-identical" (C4). That removes the scan but
-keeps every draw, because the same draws must be consumed in the same order.
+out of reach" (C3, F6). Its scale clause keeps "the per-row result bit-identical" (C4). That clause is a
+recommendation of the design's first round; the second round records that reviewer C confirmed it (C5), and r3's own
+scale item lists other work and does not repeat it (C6). It removes the scan but keeps every draw, because the same
+draws must be consumed in the same order.
 
 [RECORD] Three more costs grow with the pool under every join form (C3, C6): the whole table is recompiled at each
 join and at each replayed row at boot; the readout gains a weight per unit; and the transaction re-reads earlier
@@ -420,8 +450,8 @@ against 2,000. [SOURCE a, 36] Generators of this kind run in time linear in the 
   its biased-coin red.
 
 **D5. The mean weight and the top eigenvalue under growth, with the coin as built.** Law: born rows keep mean zero, so
-the ruling's "no mean drift by construction" is right for them. A joined row's entry from a joined source has mean
-(net sign of the joined units) x w/2.
+the ruling's "no mean drift by construction" (A1 item 1) is right for them. A joined row's entry from a joined
+source has mean (net sign of the joined units) x w/2.
 
 | Pool size | abs(mean weight), 8 to 1 | top eigenvalue, 8 to 1 | abs(mean weight), all E | top eigenvalue, all E | top eigenvalue, alternating E and I |
 |---|---|---|---|---|---|
@@ -556,16 +586,16 @@ it does for the reservoir's quality. It needs positions too.
 [RECORD] In the records read today. Section 11 lists the threads not read.
 
 - **G4 Part D** tried to test the wiring kernel downstream with W1, a kernel-weighted draw of a new unit's afferents
-  (D5), "an INSTRUMENT ARM in G3's runner, not the engine's live join rule" (D6). Its positive control failed: "PC-R:
-  FAIL, so the positive control reads REFUSED (insensitive instrument)". After the dilution sweep, "T2 cannot be read
-  with G3's present learner at any dilution the W1 world produces" (D7), and the test itself never ran. So there is no
-  reading either way: a blind instrument, not a null.
+  (pack D5), "an INSTRUMENT ARM in G3's runner, not the engine's live join rule" (pack D6). Its positive control
+  failed: "PC-R: FAIL, so the positive control reads REFUSED (insensitive instrument)". After the dilution sweep,
+  "T2 cannot be read with G3's present learner at any dilution the W1 world produces" (pack D7), and the test itself
+  never ran. So there is no reading either way: a blind instrument, not a null.
 - **G3 births** (E1) compared which new units to admit, not which connections to draw: "growing new neurons from
   random-feedback births with a random pick let the brain's own reader learn and hold the problem on 23 of 24 seeds,
   against 0 of 24 for today's per-text witness target". The designed target lost and "retires as the default draw".
   The same record adds "Not shown: that these births beat a single random birth (SHAM, report-only, also 23/24)", and
   the pair filter was carried as "a pre-stated safety trigger, not a measured gain" (E2).
-- **G4 T3** (D3) read which kernel shape fits the H01 anatomy data. It says nothing about a network doing better with
+- **G4 T3** (pack D3) read which kernel shape fits the H01 anatomy data. It says nothing about a network doing better with
   that kernel.
 - **The join itself**: nothing has run (section 3).
 
@@ -592,19 +622,34 @@ the join and its contrast; proposals go to it through the coordinator.
     contrast's own endpoints. Looked for: in part. The outside evidence is mixed (section 7.3), and the project has
     no such measurement (section 8).
 - **R2. The joiner's outputs (P-out): apply the join design's staging rule to the re-pointing as one part.** This
-  replaces r1's recommendation to keep the coin's law for now. The join design already says: "The join is staged behind a named,
-  pre-registered dev-seed contrast (joined vs kept feed-only, plus a same-process re-read). If the join shows nothing,
-  it is not built into the live path (P8)." (C6, r3 item 6). P8 asks for attribution of "which part of the invention
-  produced the gain, by per-item neuter rather than by the total moving". A join is three parts at once: the unit
-  enters the pool with its row and its encoder row, its feed column is retired, and old entries are re-pointed. The
-  contrast as drafted moves all three together. So: no live join re-points an old entry until a read attributes a gain
-  to the re-pointing itself (R5).
+  replaces r1's recommendation to keep the coin's law for now. The join design already says: "The join is staged
+  behind a named, pre-registered dev-seed contrast (joined vs kept feed-only, plus a same-process re-read). If the
+  join shows nothing, it is not built into the live path (P8)." (C6, r3 item 6). P8 asks for attribution of "which
+  part of the invention produced the gain, by per-item neuter rather than by the total moving". A join is three parts
+  at once: the unit enters the pool with its row and its encoder row, its feed column is retired, and old entries are
+  re-pointed. The contrast as drafted moves all three together. So: no live join re-points an old entry until a read
+  attributes a gain to the re-pointing itself (R5).
   - This is not a new default and not a pick. The standing ruling (A1) and r3 keep the coin. A join that re-points
     nothing is a candidate with costs of its own (section 5.4).
   - If the reads come out underpowered, the result is "INCONCLUSIVE, not a null" (POLICIES P8 amendment) and licenses
     nothing in either direction. Seeds and sizing are the join thread's, under P1.
   - If the join shows nothing at all, the later records already say what follows: "Otherwise: NOT MET; the join is
     not wired live; the seam's deletion is proposed (P8)." (C7).
+  - If JOIN and JOIN-NOCOIN read the same on reuse, in a comparison whose planted case has shown that it can see an
+    effect (R5 b) and that is sized to see the claimed gain, that is a null for the re-pointing as one part. The
+    policy then applies as written: the null is recorded with the scale it was measured at, the re-pointing stays
+    off the live path, and deleting it waits for one re-test at least ten times larger (POLICIES P8 amendment, items
+    1 to 3). A live join without the coin would depart from item 1 of the standing ruling, so that call belongs to
+    the join thread and the integrator.
+  - If Luan's answer to the fourth question of section 10 makes the re-pointing part of the drawn feed, another clause
+    would be the one to read: a measured null "never deletes an owner-drawn part", "its implementation is reverted,
+    it is not claimed, and the owner decides on the evidence" (POLICIES P4d). That clause names the two networks, the
+    reservoir and the return path. Whether the feed belongs with them is also Luan's to say.
+  - If the dose read shows a retention breach under the coin while the coin-off twin holds: the standing ruling wrote
+    its abandonment test for a different twin, one that keeps the feed, and gave the consequence as "Then function
+    preservation is load-bearing and the criterion is built first" (A1). Whether that sentence covers a breach read
+    against a coin-off twin is the integrator's call. The criterion it names is the reserved takeover by activity,
+    which still changes old rows; a join that re-points nothing is not on that path.
   - If re-pointing shows both a reuse gain and a retention cost, the trade is decision 2, which is Luan's.
 - **R3. The weights (P-w): keep as ruled.** Ask the join thread to add sizes past 512 to the spectrum test (for example
   1,024, 2,048 and 4,096), because the law puts the first crossing at about 1,480 units and the test's last point is
@@ -616,8 +661,9 @@ the join and its contrast; proposals go to it through the coordinator.
     any growth that goes past the first doubling, the dose read of R5 included.
   - *The sampler* (D4). On the scale clause's own timing, as a replacement, gated on the law test.
 - **R5. Two reads to add.** Both are proposals to the join thread.
-  - **(a) A retention dose read.** This is the measurement the 10-29 abandonment test asked for, at the size where
-    the arithmetic says the damage would be. Take one saved problem Z whose readout was fitted on the 256-unit pool. Let seed-law joins under
+  - **(a) A retention dose read.** This is the kind of measurement the 10-29 abandonment test asked for (retention on
+    already-solved problems as joins accumulate), with a different twin, at the size where the arithmetic says the
+    damage would be. Take one saved problem Z whose readout was fitted on the 256-unit pool. Let seed-law joins under
     the test's sign mix take the pool to its first doubling at least; the tests' own helper already does this for the
     table (B4). Run two arms on the same seeds: the coin as built, and the same joins with an empty re-point list.
     Re-read Z's held-out accuracy at marks along the way, learning off, on a reset copy.
@@ -628,10 +674,10 @@ the join and its contrast; proposals go to it through the coordinator.
     - Why a dose: the contrast joins m units onto 256, so it re-points about 8m of 2,048 entries. A clean result at
       that dose says nothing about 512 units, where the law leaves 29% of the positive born entries in place
       ("Every null names its scale", POLICIES P8 amendment).
-    - Cost: it needs no grown unit and no teaching after Z is saved, and by the excerpts no change to project source. The law test
-      already swaps the coin's rate in a test-only subclass (`_BiasedCoin` overrides `_retarget_p`, B6). A subclass
-      that returns 0 is the coin-off twin: it consumes the same random draws, so both arms draw the same rows and
-      the same weights. An empty re-point list is also what a drawn join gives by chance about once in three
+    - Cost: it needs no grown unit and no teaching after Z is saved, and by the excerpts no change to project source.
+      The law test already swaps the coin's rate in a test-only subclass (`_BiasedCoin` overrides `_retarget_p`, B6).
+      A subclass that returns 0 is the coin-off twin: it consumes the same random draws, so both arms draw the same
+      rows and the same weights. An empty re-point list is also what a drawn join gives by chance about once in three
       thousand, and the refusals that `apply_join`'s docstring lists do not include it (B2). I did not run it.
     - Reading: this is the build report's item 2, `retention_ok` "before vs after each join", with the coin-off twin
       in place of the feed-kept twin (A5). "It can stop a join; it decides nothing" until it is sized.
@@ -643,6 +689,15 @@ the join and its contrast; proposals go to it through the coordinator.
     - The read: a bystander problem Z, re-read in every arm right after the joins and before the same-process re-read
       of problem A. JOIN minus FEED on Z is the cost of re-pointing at the contrast's dose. JOIN-NOCOIN minus FEED on
       Z is predicted to be exactly zero, which checks the instrument.
+    - A red the arm owes. The draft's planted reuse effect makes B's labels "a function of the joined units' input
+      slots" (C7). The readout can read the joined units directly in JOIN and in JOIN-NOCOIN alike, so that plant
+      cannot tell the two arms apart. The new comparison needs a planted effect that can reach the readout only
+      through re-pointed entries, on which JOIN must beat JOIN-NOCOIN. One possible form: the draft's plant, read with
+      the readout held at zero weight on the joined units. Without such a red, a zero difference is a blind
+      instrument, the failure of section 8.
+    - How the arm enters the draft's decision rule is the join thread's to write.
+    - A precondition for both exact-zero predictions, here and in (a): Z's readout reads only units that existed when
+      Z was saved, with zero weight on later joiners by name.
   - **(c) A caution about the draft's stop rule.** "a drop beyond V-M is reported and stops that seed's JOIN arm
     (recorded as a miss)" (C7). If the prediction of section 5.3 holds, a kept unit's own problem drops when its feed
     column is retired, in JOIN and in JOIN-NOCOIN alike. Then both arms stop before problem B is taught and the reuse
@@ -673,7 +728,7 @@ the join and its contrast; proposals go to it through the coordinator.
 
 Not pending, listed so it is not a surprise: if old entries are re-pointed, growth under the test's mix crosses the
 spectrum test's lines somewhere past 1,000 units (D5). The accepted record says a crossing is reported and is "never a
-reason to drop Dale's sign".
+reason to drop Dale's sign" (A1).
 
 ## 11. Limits of this note
 
@@ -691,8 +746,13 @@ reason to drop Dale's sign".
 - I did not check whether any join has run on a real brain. The records of 12-05 say the first one is Luan's own yes.
 - The accuracy reviewer did not check the eigenvalue columns beyond its own estimate, whether any gate redraws from a
   journaled seed, or whether a leave changes the weight table.
-- The parts that are new in r2 (D6, the baseline in D2, sections 5.3 and 5.4, and R2, R4 and R5) have been read by no
-  reviewer. They go to debate round 2 together with the engine design draft.
+- The parts that are new since r1 (D6, the baseline in D2, sections 5.3 and 5.4, and R2, R4 and R5) have been through
+  no debate round: neither debate reviewer saw them. One senior review read them as committed in r2 and found the two
+  gaps that r2.1 closes (the branches of R2, and the red that R5 (b) owes). Nobody has reviewed those two additions.
+  All of it goes to debate round 2 together with the engine design draft.
+- Whose words each quote is was checked a second way for r2.1. A script maps every quote to the pack block that holds
+  it, and each mismatch with the label cited beside it was read by eye. Three attributions were sharpened: the
+  design's second round against its decided third round, twice, and the standing of the scale clause.
 
 ## 12. Ambition record
 
