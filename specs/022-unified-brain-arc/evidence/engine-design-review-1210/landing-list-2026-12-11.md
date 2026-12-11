@@ -151,3 +151,7 @@ Added 2026-12-11, 03:42 CST. The coordinator answered three points (note N31). T
 sentences, two of 2026-12-05 and one of 2026-12-11, and ranks none; that commit follows e47b937f9 on this branch. The
 G9 red's direction is confirmed as relayed. The note says another thread will land pull request 65 under a rule of
 Luan's, and that this thread has no step there.
+
+Added 2026-12-11, 03:45 CST. Item c of group 3 is written: the correction rule is in plan row G5 on this branch, on
+Luan's rule of 03:31 CST as the coordinator applied it (note N32). Reviewers C and D and the G5 thread have not read
+its wording. Item b's draft is with the coordinator, who is forwarding it to the G5 thread.
