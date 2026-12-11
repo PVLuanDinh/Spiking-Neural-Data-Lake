@@ -6,7 +6,7 @@
         "-m",
         "snn_data_lake.gates.dormancy_gate"
       ],
-      "seconds": 13.54,
+      "seconds": 17.69,
       "verdict": "PASS"
     },
     {
@@ -14,7 +14,7 @@
         "-m",
         "snn_data_lake.gates.method_dormancy_gate"
       ],
-      "seconds": 16.23,
+      "seconds": 17.73,
       "verdict": "PASS"
     },
     {
@@ -22,7 +22,7 @@
         "-m",
         "snn_data_lake.gates.import_manifest"
       ],
-      "seconds": 6.16,
+      "seconds": 7.83,
       "verdict": "PASS"
     },
     {
@@ -30,7 +30,7 @@
         "-m",
         "snn_data_lake.gates.replication_guard"
       ],
-      "seconds": 3.64,
+      "seconds": 3.02,
       "verdict": "PASS"
     },
     {
@@ -38,7 +38,7 @@
         "-m",
         "snn_data_lake.gates.lake_rebuild_gate"
       ],
-      "seconds": 0.08,
+      "seconds": 0.09,
       "verdict": "PASS"
     },
     {
@@ -46,7 +46,7 @@
         "-m",
         "snn_data_lake.gates.reservoir_rebuild_gate"
       ],
-      "seconds": 3.16,
+      "seconds": 4.35,
       "verdict": "PASS"
     },
     {
@@ -54,7 +54,7 @@
         "-m",
         "snn_data_lake.gates.unit_label_gate"
       ],
-      "seconds": 60.82,
+      "seconds": 77.56,
       "verdict": "PASS"
     },
     {
@@ -62,7 +62,7 @@
         "tools/p6_gate.py",
         "--assert"
       ],
-      "seconds": 10.98,
+      "seconds": 11.5,
       "verdict": "PASS"
     },
     {
@@ -70,7 +70,7 @@
         "tools/dependency_ledger.py",
         "--assert"
       ],
-      "seconds": 9.51,
+      "seconds": 12.75,
       "verdict": "PASS"
     },
     {
@@ -78,7 +78,7 @@
         "tools/red_reachability.py",
         "--assert"
       ],
-      "seconds": 2.25,
+      "seconds": 3.73,
       "verdict": "PASS"
     },
     {
@@ -86,7 +86,7 @@
         "-m",
         "snn_data_lake.gates.null_scale_gate"
       ],
-      "seconds": 1.14,
+      "seconds": 1.28,
       "verdict": "PASS"
     },
     {
@@ -94,7 +94,7 @@
         "-m",
         "snn_data_lake.gates.eprop_transport_gate"
       ],
-      "seconds": 31.75,
+      "seconds": 35.64,
       "verdict": "PASS"
     },
     {
@@ -102,7 +102,7 @@
         "-m",
         "snn_data_lake.gates.gradient_claim_gate"
       ],
-      "seconds": 4.09,
+      "seconds": 4.05,
       "verdict": "PASS"
     },
     {
@@ -119,7 +119,7 @@
         "snn_data_lake.gates.p5b_gate",
         "--assert"
       ],
-      "seconds": 0.16,
+      "seconds": 0.21,
       "verdict": "PASS"
     }
   ],
@@ -236,7 +236,7 @@
     "P8 amendment"
   ],
   "tree": {
-    "commit": "917b1c9b1a77c5b26cc2c392094f55dd38cfa019",
+    "commit": "f70d4bbc961e22d83e31d2cd94b26a27203eb635",
     "dirty": false
   }
 }
