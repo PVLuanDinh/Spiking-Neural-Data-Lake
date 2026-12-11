@@ -227,6 +227,7 @@ Named by G3 in the eligibility record at PR 23 efc75d44. The final battery on th
 | 3. g9live ledger surface | the g9live ledger surface check | pre-existing at PR 23 HEAD | landing / G9LIVE, in the steps 6-8 thread |
 | 4. test_grower five-arm | `test_grower::test_brain_five_arm_matches_t0` fails in cloud | STDLIB perception tier launch fault; pre-existing (fails on the pre-build tree too); `_native` is present (reported by G3 at PR 23 85ad7b89) | G3 (cloud-environment red; re-check on the owner's machine) |
 | 5. test_stack_on_certificate | the form-hash check in `test_stack_on_certificate` fails on PR 23 | pre-existing: predates the cold-teach build; relayed by the coordinator 2026-12-07 | G3 (PR 23) |
+| 6. test_ng_snn_decide prior round trip | `tests/test_ng_snn_decide.py::test_the_prior_survives_the_engine_persistence_round_trip` fails on PR 23 | pre-existing: already fails at f9492207b, so it predates PR 67/68 and the Gram build; relayed by the coordinator 2026-12-11 | G3 (PR 23) |
 
 ### 2n. Owed on Luan's Windows machine, relayed 2026-12-07
 
