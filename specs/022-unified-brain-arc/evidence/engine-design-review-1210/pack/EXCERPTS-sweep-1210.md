@@ -18,6 +18,7 @@ The owning thread's own record is the authority, and a later commit there replac
 | Join-caller thread | 31 | e8739c2e5 | 19:22 |
 | Join-caller thread, read again for Part 10 | 31 | 5b483172f | 19:41 |
 | Join-caller thread, read again for Part 11 | 31 | eeb06db64 | 19:59 |
+| Join-caller thread, read again for Part 12 | 31 | bea314b3a | 20:19 |
 | G3 thread | 23 | f9492207b | 19:22 |
 | G3 landing branch `claude/land-g3-main-1210` | none | 2d709726d | 19:10 |
 | Reader thread | 46 | 33ca19cd0 | 19:22 |
@@ -34,7 +35,8 @@ and Z27 are from the newer head. The join branch's 56-seed refit read had not be
 there at 19:26, and a replay-coverage read followed by 19:40. Both are in Part 10, read at 5b483172f. Between the two
 join heads no file that Parts 1 and 9 copy was changed (only `read.py`, `feed_readout.py` and `tests/test_join_dose.py`
 were modified; everything else was added). One more commit at 19:42 added the reviewers' signature and a note for Luan
-to the replay-coverage result. It is in Part 11, read at eeb06db64.
+to the replay-coverage result. It is in Part 11, read at eeb06db64. Two more commits, at 20:11 and 20:14, answer questions
+this thread sent through the coordinator. They are in Part 12, read at bea314b3a.
 
 # Part 1: the join thread (pull request 31) after f55cbc925
 
@@ -1818,4 +1820,124 @@ here) rests on the tested points 0.9 (wins) and 0.5 (loses); coverage between th
 
 - Tail: multi at f 0.9 has a minimum recovered fraction of −0.03, with 7 seeds below 0.5.
 - Scope: seed-law joiners, born lines, ridge 1e-2, 299 training rows, stationary streams.
+````
+
+# Part 12: two more commits on the join branch, read at bea314b3a (fetched 20:19 CST)
+
+Both answer questions this thread sent through the coordinator at 20:12 CST. The first (bdfc508d0, 20:11 CST) replaces
+the wording "NO incoming recurrent entries" in three files and changes no behaviour. The second (bea314b3a, 20:14 CST)
+adds the reviewers' dated ruling on those questions, a refusal in the live join, and two tests. Blocks Y6 and Z8 are the
+same lines before the wording fix. The owed log and the pool file are the same at both commits.
+
+## Z46. The owed log after the wording fix: the first-live-join ask and the drift ruling
+
+Source: `pull/31:docs/handoff/JOIN-CALLER-BATTERY-OWED.md`, lines 118,125 (commit bea314b3a).
+
+````text
+- OWED (C+D 2026-12-11), the first-live-join ask to Luan must say in plain words: joins go live WITHOUT
+  the coin until read (b) (the NOCOIN arm) says otherwise, so a joined unit gets only its feed's place
+  and its own drawn row (its k inputs), and no existing unit's entry is re-pointed at it: no born unit
+  hears it (wording fixed 2026-12-11; "NO incoming recurrent entries" was wrong).
+- OWED (C+D 2026-12-11), drift ruling: mean |J| drift from AMENDMENT 1's sign forcing under COL's 8:1
+  mix crosses 0.051 between 1,024 and 2,048 units (the coin rescale does not touch it). Live joins hold
+  at JOIN_GROWTH_LIMIT = 1,024 (a dated safety hold, never a capacity bound) until a ruling: change the sign forcing under 8:1, or accept it on a
+  measured read of mean weight vs N that shows no harm.
+````
+
+## Z47. The live caller: the re-pointing rule, the growth hold and the coin rule, with their comments
+
+Source: `pull/31:src/snn_data_lake/growth/feed_readout.py`, lines 476,495 (commit bea314b3a).
+
+````text
+#: C+D 2026-12-11 (connection-picking checks, PR 31 c919c183), item 1: a live join re-points no old
+#: entry until a read attributes a gain to re-pointing itself (read (b), the NOCOIN arm). The live
+#: caller joins with coin=False, so a joined unit gets its feed's place and row N (its own k drawn
+#: inputs) only; no existing unit's entry is re-pointed at it, so no born unit hears it (a later
+#: joiner's row may draw it). Every such row carries this text.
+REPOINT_RULE = "OFF 2026-12-11 (C+D): no live re-pointing until a read attributes a gain to it"
+#: C+D 2026-12-11 (owed gap): mean |J| drift from AMENDMENT 1's sign forcing under COL's 8:1 mix
+#: crosses 0.051 between 1,024 and 2,048 units. Live joins hold here until the drift ruling, never a
+#: capacity bound (C+D 2026-12-11: a dated safety hold on the live join path only; the ruling changes
+#: the sign forcing or accepts it on a measured mean-weight-vs-N read).
+JOIN_GROWTH_LIMIT = 1024
+
+
+#: C+D 2026-12-11 ~02:13Z (round 2, Q1; P8 item 4 binds the measured configurations): the coin with a
+#: frozen readout (dose read, HARM 4/4) or with a refit on fewer rows than features (replay-coverage
+#: read) is retired permanently. The live path allows the coin only with a full-coverage refit
+#: (refit_coverage == 1.0, replay-coverage f* = 1.0); coin=True stays elsewhere only as a dev arm
+#: (COIN_DEV_SITES). Deleting it is Luan's call.
+COIN_LIVE_RULE = "coin only with a full-coverage refit (refit_coverage 1.0); retired otherwise"
+COIN_DEV_SITES = ("pool_arm", "dose_snapshots", "KernelLsmPool.join")
+````
+
+## Z48. The live join: the docstring's last lines and the refusal of the coin without a full-coverage refit
+
+Source: `pull/31:src/snn_data_lake/growth/feed_readout.py`, lines 527,534 (commit bea314b3a).
+
+````text
+    _transaction_read. Also REFUSED: a join past JOIN_GROWTH_LIMIT. The join re-points nothing
+    (REPOINT_RULE). `coin=True` is REFUSED unless `refit_coverage` is 1.0 (COIN_LIVE_RULE); no live
+    full-coverage refit exists today, so the live caller passes neither."""
+    if coin and refit_coverage != 1.0:
+        raise ValueError(
+            f"REFUSED: the coin on the live path needs a full-coverage refit ({COIN_LIVE_RULE}); "
+            f"refit_coverage is {refit_coverage!r}"
+        )
+````
+
+## Z49. The pool's join after the wording fix: what `coin=False` means, in its docstring
+
+Source: `pull/31:src/snn_data_lake/reservoir/recurrent_pool.py`, lines 1273,1275 (commit bea314b3a).
+
+````text
+        `coin=False` (C+D 2026-12-11, the live caller's rule): the coin is not tossed, so no old
+        entry moves and no existing unit's entry points at unit N (it still takes its own k drawn
+        inputs, row N); row N is drawn exactly as with the coin (it comes first from the stream)."""
+````
+
+## Z50. Round-2 ruling on the join coin (reviewers C and D, 2026-12-11), whole file
+
+Source: `pull/31:docs/handoff/join-dose/ROUND2-RULING-1211.md`, lines 1,39 (commit bea314b3a).
+
+````text
+# Round-2 ruling on the join coin (2026-12-11 ~02:13Z, C+D; D's Q1 precision folded, merged by C)
+
+Asked by the engine design thread (round 2); answers sent ~02:15Z. Evidence: dose read (HARM 4/4,
+docs/handoff/join-dose/confirm/), refit read (RECOVERS 4/4, refit-confirm/), replay coverage (f* = 1.0,
+cov-confirm/).
+
+## Q1: P8 amendment item 4 ("a measured harm ... is deleted without a re-test")
+
+Item 4 binds the MEASURED CONFIGURATIONS, not the branch. Retired permanently: the coin with a frozen
+readout, and the coin with a refit on fewer rows than features. The live path allows the coin only with
+a full-coverage refit. Built: `feed_readout.COIN_LIVE_RULE`; `join_in_transaction(..., coin=False,
+refit_coverage=None)` REFUSES coin=True unless refit_coverage is 1.0 (no live full-coverage refit exists,
+so the live caller passes neither); reds `test_the_live_join_refuses_the_coin_without_a_full_coverage_refit`
+and the static `test_coin_true_is_reachable_only_from_the_guarded_live_join_and_named_dev_arms`
+(coin not literally False only in join_fed_unit, join_in_transaction and COIN_DEV_SITES = pool_arm,
+dose_snapshots, KernelLsmPool.join; no src caller passes coin to join_in_transaction). The coin=True
+code stays as a dev arm only.
+
+Luan's line: "Item 4 applied as: coin with a frozen readout, or with a refit on fewer rows than
+features, is retired. The live path allows the coin only with a full-coverage refit. The coin=True code
+stays only as a dev arm; deleting it is your call."
+
+## Q2: P4d connection 2
+
+Re-pointing is connection 2 (the joiner's projection into the born reservoir). A join retires the
+unit's feed column (retired_feed_crc), so a coin-off join has NO connection 2 at all. Whether it earns
+its place is the NOCOIN contrast's question, including JOIN-NOCOIN - FEED for a widened reader.
+Recommendation to Luan: (a) no live join until the NOCOIN contrast reads. FEED-KEPT is instrument-only,
+and full coverage cannot be met live while sleep replay keeps no percept records in the lake.
+
+## Q3: wording
+
+Fixed at bdfc508d: a coin-off joiner keeps its own k drawn inputs (row N); what it lacks is any existing
+entry re-pointed at it, so no born unit hears it.
+
+## Status (g) and the drift
+
+(g) reads "no grown population" (pilots REFUSED, 0 admissions, the 772000 block unspent). The drift past
+1,024 is still unruled and still gates any live join above 1,024.
 ````
