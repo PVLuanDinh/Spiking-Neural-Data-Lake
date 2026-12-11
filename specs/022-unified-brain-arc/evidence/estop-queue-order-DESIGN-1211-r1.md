@@ -261,3 +261,5 @@ Reds:
 
 Tests: 150 passed in the parallel pass and 13 in the serial pass (same 11 files). The cockpit
 self-check is OK.
+
+Static pin (A+B low, 13:10Z): `test_r14_apply_observed_callers_are_pinned` walks src with ast and pins the `apply_observed` callers to `AutonomousArm.step`, `LiveBrain.converse` (the chat route; r1.4 called it `LiveBrain.chat`, which delegates to it) and `Acts.pump`. A planted fourth caller fails it.

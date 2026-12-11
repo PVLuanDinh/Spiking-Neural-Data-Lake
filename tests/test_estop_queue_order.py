@@ -360,3 +360,40 @@ def test_r14_a_stop_typed_during_a_stop_runs_after_the_clear(brain):
     assert "motion_refused" not in turns.result(tc)
     assert _same(homed, _theta(brain), tol=0.05)
     assert "apply_observed" not in vars(brain.brain.arm), "the passage was not restored"
+
+
+#: Every call of `apply_observed` in src, by (file, enclosing scope). Turns' motion swap (r1.3/r1.4)
+#: is safe only because all of these run on the daemon's tick thread, which the swapped respond()
+#: holds. A new caller, or one moved to another thread, fails this until that is re-argued.
+_APPLY_OBSERVED_CALLERS = {
+    ("snn_data_lake/engine/autonomous_loop.py", "AutonomousArm.step"),
+    ("snn_data_lake/engine/live_brain.py", "LiveBrain.converse"),
+    ("snn_data_lake/infra/cockpit.py", "Acts.pump"),
+}
+
+
+def test_r14_apply_observed_callers_are_pinned():
+    import ast
+    import pathlib
+
+    src = pathlib.Path(__file__).resolve().parents[1] / "src"
+    found = set()
+
+    def walk(node, scope, rel):
+        for ch in ast.iter_child_nodes(node):
+            defs = (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)
+            inner = [*scope, ch.name] if isinstance(ch, defs) else scope
+            if (
+                isinstance(ch, ast.Call)
+                and isinstance(ch.func, ast.Attribute)
+                and ch.func.attr == "apply_observed"
+            ):
+                found.add((rel, ".".join(scope)))
+            walk(ch, inner, rel)
+
+    for p in (src / "snn_data_lake").rglob("*.py"):
+        walk(ast.parse(p.read_text(encoding="utf-8")), [], p.relative_to(src).as_posix())
+    assert found == _APPLY_OBSERVED_CALLERS, (
+        f"apply_observed callers changed: {sorted(found ^ _APPLY_OBSERVED_CALLERS)} -- re-argue "
+        "that Turns._respond_without_motion's swap is single-threaded before updating this pin"
+    )
