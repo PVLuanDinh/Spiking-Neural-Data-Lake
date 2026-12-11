@@ -1067,12 +1067,14 @@ register, so no row is removed, none is added and no tag moves. The second half 
 the draft number. The plan is not edited. No reviewer has read d2.7.
 
 **Adopted (2026-12-11, d2.8).** Luan wrote in the project chat at 03:20 CST: "Proceed with the revised SNDL Engine
-plan, save that plan as the ultimate goal" (note N27 in `pack/RELAYS-coordinator-1211.md`). The message replies to
-the coordinator's summary of rounds 7 and 8 and names no file. The coordinator reads "the revised plan" as this
-design at d2.7 (N27). This thread reads it as two documents together, because rule 3 of section 0 makes this one a
-diff against the plan and not a second plan: the plan of record (`PLAN-FINAL-2026-09-02.md`, rows G0 to G11) with the
-four notes of 2026-12-10 that this branch carries, and this design as the register of where each part stands. The
-two readings name the same engine, and on either one d2.8 is the adopted design.
+plan, save that plan as the ultimate goal" (note N27 in `pack/RELAYS-coordinator-1211.md`). The message replies to the
+coordinator's chat message of 03:16 CST, which reports two overnight results: this thread's on the search loop, with
+the readout ruling, and the self-improvement thread's on the reservoir's settings. It names no file. The coordinator
+reads "the revised plan" as this design at d2.7 (N27). This thread reads it as two documents together, because rule 3
+of section 0 makes this one a diff against the plan and not a second plan: the plan of record
+(`PLAN-FINAL-2026-09-02.md`, rows G0 to G11) with the four notes of 2026-12-10 that this branch carries, and this
+design as the register of where each part stands. The two readings name the same engine, and on either one d2.8 is the
+adopted design.
 
 What adoption does not change:
 
