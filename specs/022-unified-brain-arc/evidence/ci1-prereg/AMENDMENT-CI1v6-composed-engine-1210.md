@@ -218,12 +218,22 @@ plan changes. That is a scheduling change, not a v6 change.**
    - **Added 2026-12-11, before freeze: the Gram-form grower refit, flag OFF for every CI1 run.** PR 23's
      5e4e90200, 0f5a7994e, 853dae324 and 705dc644b were cherry-picked here as 13ee61625..3a3ee41a2. The build
      adds `gram_refit=False` to growth/neurogenesis_engine.py's NeurogenesisSelfImprove and a `gram=` path to
-     growth/ng_snn.py `_bounded_solve` (Gram solve under COND_CAP 1e6, falling back to lsq_linear). Commit
-     395550a31 ports `bounded_solve_gram` verbatim from the unlanded full-history row (a31304583). full_history
-     itself is NOT landed. The new test is tests/test_grower_gram_refit.py. Flag-off byte-identity was measured
-     on win32: the crc of the S1 fixture's growth_state_bytes is 2588457307 on both d61846e5a and 395550a31. S1
-     itself is pinned to linux x86_64 and skips on win32. No CI1 arm passes `gram_refit`. Turning the flag on
-     for CI1 is a run-path change: a new dated line, ruled by A+B before freeze.
+     growth/ng_snn.py `_bounded_solve` (Gram solve under COND_CAP 1e6, falling back to lsq_linear).
+     - Import diff, each file flag-off and byte-identical by crc:
+       - growth/neurogenesis_engine.py (the `gram_refit` param);
+       - growth/ng_snn.py (the `gram=` path), plus the **`bounded_solve_gram` port** (commit 395550a31). Its
+         source is a31304583, the unlanded full-history row. The port arrives WITHOUT full_history: its
+         function body sha256 is c6ab795eec874bb2... on a31304583, on PR 23's head and on this tree (equal).
+     - Static red: test_L1_no_full_history_only_name_in_src finds no name that only the full-history row
+       carries (full_history, archive_reader, _n_evicted, arch_stale, ...). Its positive control fires on
+       a31304583's own lines.
+     - Byte-identity: the flag-off growth_state_bytes crc on the S1 fixture is 2588457307 on win32 on both
+       d61846e5a (before the cherry-pick) and 395550a31. S1 is now keyed by platform: linux x86_64
+       2774131907 (cloud, A) and win32 AMD64 2588457307.
+     - Gram reds (853dae324): F0, E1, C1, C2, C3, C4, D1 and test_gate_constant_is_inside_the_bar. With S1,
+       S2 and the two L1 tests, all 12 tests in tests/test_grower_gram_refit.py pass on win32, flag-on cases
+       (E1, C1-C4, D1) included. No CI1 arm passes `gram_refit`.
+     - Turning the flag on for CI1 is a run-path change: a new dated line, ruled by A+B before freeze.
 5. **Dev copy.** run_ci1_devcompose.py (sha256 1544c73a..., three-line diff incl. the dev-seed wrap; the shared runner is 01e95acd...) differs from the
    shared runner in BUILD and in the absolute path to run_ci1_calibration.sh, which it needs because it sits one folder
    down. Both sha256 values are recorded beside the PENDING-LOCK readings, and every reading from it is labelled a
