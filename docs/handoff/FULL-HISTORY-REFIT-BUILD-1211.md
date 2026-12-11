@@ -139,7 +139,10 @@ The G3 thread reviews these 8 lines before it merges.
   and flag-on and flag-off arms use the same value. Owed: a fixture with capacity headroom (more units than classes
   at the tree's default eps_tol 0.28).
 
-**Scale line r1.2 (rewritten first, design row PR 25 cb67be3b): MET.**
+**Scale line r1.2 (design row PR 25 cb67be3b), as measured at 10⁶ pairs through the real journal reader (round 3,
+idle box): a refit that changes units takes about 88 s: NOT MET. A refit that keeps units takes about 44 s: MET.**
+The in-memory table below is kept as the round-2 record only; it used an in-memory reader and is not the line's
+reading.
 
 - Correction: the first measurement (about 500 s extrapolated) ran while a 4-worker pytest run held all 4 cores, so
   it was contended and is withdrawn.
@@ -153,7 +156,7 @@ The G3 thread reviews these 8 lines before it merges.
 | 10⁵ | 0.96 | 0.06 | 0.73 | 0.04 |
 | 3 x 10⁵ | 2.68 | 0.17 | 2.08 | 0.11 |
 
-Linear to 10⁶: about 9 s rebuild + solve and 0.6 s answer check, so about 10 s per refit against 60 s. MET.
+In-memory reader only (superseded by round 3): linear to 10⁶ this was about 10 s per refit.
 
 - Decode (base64 + struct, in Python) is 78% of the cost. LIF rates are already batched array operations (`_rates`
   runs 4096-row blocks), and are about 4%.
@@ -167,3 +170,75 @@ Linear to 10⁶: about 9 s rebuild + solve and 0.6 s answer check, so about 10 s
   - (d) the filling-unit sleep stage: not needed, because the birth re-rate fits inside the per-refit line.
   - (b): rejected, as ruled.
 - Memory: the rebuild holds X (10⁶ x 64 float32 = 256 MB) plus the decoded lists at once. A chunked read stays owed.
+
+## Round 3 (2026-12-11): A+B's scale items before switch-on, and G3's LOW
+
+**G3 LOW (3a847ea2).** `retention_probe` judged `kept` before the decision-2 rescue, so the final set was never
+probed. `commit_percept` now probes `kept + rescued` again when a rescue happens; a breach refuses the whole rescue
+(the probe's authority stands) and counts `engine.rescue_refused`. Reds: rescue refused when the final set
+breaches; rescue stands when it passes.
+
+**Item 1, attribution (A).** Same idle box, same round-1 harness (L = 10, decode / rates / answer check timed
+apart):
+
+| tree | pairs | decode s | rates s | check s |
+|---|---|---|---|---|
+| c3725af3 | 10³ / 10⁴ / 3x10⁴ | 0.008 / 0.077 / 0.315 | 0.002 / 0.006 / 0.017 | 0.010 / 0.083 / 0.226 |
+| 034d3473 | 10³ / 10⁴ / 3x10⁴ | 0.007 / 0.079 / 0.272 | 0.003 / 0.006 / 0.015 | 0.002 / 0.009 / 0.019 |
+| c3725af3, 4 busy torch processes | 3x10⁴ | 1.31 | 24.06 | 25.53 |
+
+The 500 s was CPU oversubscription, not code: torch's intra-op threads in 4 busy processes on 4 cores slow `_rates`
+about 1,400x (with `OMP_NUM_THREADS=1` under the same load, 0.074 s). The "LIF hot spot" was that contention; idle,
+rates are about 4%, so decode is the hot spot. Round 2's answer check is cheaper only because it shared the memo read
+(the check's own read was its cost on c3725af3).
+
+**Item 2, coverage (A).** The 10 s covered: lake read + decode, rates for every unit (not only new ones), float64
+statistics, the BVLS solve, and the answer check. Left out, now timed on the real engine (10 prototypes, width 64,
+cap 1,000, eps 0.05; flag off vs on):
+
+- Eviction fold per observe: 0.33 ms off vs 0.65 ms on at 2x10⁴ observations; 0.38 vs 0.79 ms at 10⁵ (one
+  `_rates` row + an L x L outer product per evicted pair).
+- The base grower refit itself, flag-independent: at 10⁵ observations (137 units, 112 added in one refit) it takes
+  **417 s flag off** (380 s on). cProfile: 94% is the signed readout's BVLS (`ng_snn._bounded_solve` -> scipy
+  `lsq_linear` on the 940-row design, 548 calls from `heldout_prune` and `fit`). This is PR 23's grower, not this
+  build; routed to the G3 owner. A Gram-form solve (as `bounded_solve_gram` here) is the obvious lever.
+- The commit path's answer check (`commit_percept`) is one archive pass, the same cost as the refit's.
+
+**Item 3, real scale (B).** Built: `_reread_chunks` (65,536 rows per chunk; decode straight to float64 arrays, no
+Python float per value; count checked at the end; no memo, so each caller streams its own pass) and
+`stream_transition_pairs` + `journal_archive_reader` (two streamed passes over a home's BinLog with `dedup=False`:
+pass 1 keeps per-session proof only, pass 2 keeps only the previous percept). Equal to `hydrate_transitions` on 200
+fuzzed journals (every refusal kind) and on all 239 hydrate calls of tests/test_r2_p3_percept_transitions.py (spy
+run, 0 mismatches; that file's one failure, the restart twin test, fails identically on c3725af3).
+
+Throwaway home, 10⁶ percept events (1.0 GB lake, width 64), engine fitted to 56 units, fresh process, idle box:
+
+| pairs | journal stream alone s | rebuild + solve s | answer check s | peak RSS MiB (fitted process before read: 620) |
+|---|---|---|---|---|
+| 10⁵ | 3.7 | 4.6 | 4.6 | 752 |
+| 10⁶ | 42.6 | 44.4 | 43.5 | 935 |
+
+- The real scan dominates: about 43 s per archive pass at 10⁶, almost all episode unpacking (`binlog.unpack_episode`)
+  and the per-event refusal checks, which decode x as Python floats. Decode + rates + statistics are about 2 s.
+- **Scale line r1.2 is NOT MET through the real journal for a refit that changes the unit set** (answer check +
+  rebuild = two passes, about 88 s against 60 s). A refit that keeps the unit set folds evictions incrementally and
+  pays only the answer check (about 44 s): met. The 10 s in round 2 used an in-memory reader.
+- Memory: +315 MiB over the fitted process at 10⁶: the duplicate-id set (pass 1 and 2, O(events), the one remaining
+  all-history term) and one chunk. Through the shared `_log(path)` (dedup=True) the whole lake is resident (2.3 GB
+  peak at 10⁶); the reader avoids it. The brain's own boot pass (strict `load_episodes`) already holds every
+  episode; that is the boot's design, not this build's.
+
+**Item 4, cost per sleep (B).** Defaults (`day_period` 200, `refit_every` 20): the consolidation gate opens about 8
+times per 200-tick day for about 12.5 ticks each, so about 0.6 refits per sleep run, 5 per day. Every refit with
+archived pairs runs the answer check (one pass); a refit that changes units adds the rebuild (a second pass); a T5
+commit adds one more. At 10⁶ pairs: 44 to 132 s per refit, about 3.5 to 11 min per day, inside the sleep tick
+(which runs under the brain's lock). The base refit (item 2) can exceed that on its own.
+
+**Item 5, next levers (not built).** In order of size at 10⁶: (a) store the percept as raw bytes (a binary slot or a
+side record) so the scan skips base64 and the episode's text decode; (b) cache pass 1's per-session proof for
+sessions whose proof can no longer change (closed sessions with a later boot), making the reader one pass; (c) run
+the answer check only when the refit proposes pruning an inherited unit; (d) fuse the answer check and the rebuild
+into one pass when both run.
+
+**Owed, unchanged:** live `archive_reader` wiring (now `journal_archive_reader` exists; wiring at boot with the
+home's width, n_units and session), backfill at boot, the R2-c7 dev run, the 0.28 headroom fixture.

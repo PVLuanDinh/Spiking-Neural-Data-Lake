@@ -328,8 +328,15 @@ def commit_percept(engine):
     # is the probe's own authority over every solved problem (reviewer A on PR 67)
     if getattr(engine, "full_history", False) and pruned and retention:
         held = {engine._unit_ids[j] for j in engine._answer_protect(m, len(engine._unit_ids))}
-        kept = kept + [u for u in pruned if u in held]  # an archived answer needs it: committed
-        pruned = [u for u in pruned if u not in held]
+        rescued = [u for u in pruned if u in held]  # an archived answer needs it: committed
+        # G3 LOW on PR 67: the probe judged `kept` before the rescue, so the final set is probed again;
+        # a breach refuses the whole rescue (the probe's authority stands) and is recorded
+        if rescued and engine.retention_probe is not None:
+            if not bool(engine.retention_probe(list(kept + rescued))):
+                engine.rescue_refused += 1
+                rescued = []
+        kept = kept + rescued
+        pruned = [u for u in pruned if u not in set(rescued)]
     sid = _sleep_id(now)
     keep_rows = [i for i in range(len(engine._unit_ids)) if engine._unit_ids[i] not in set(pruned)]
     ids = [engine._unit_ids[i] for i in keep_rows]

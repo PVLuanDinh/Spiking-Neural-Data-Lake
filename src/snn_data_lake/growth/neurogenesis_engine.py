@@ -416,6 +416,115 @@ def hydrate_transitions(events, *, width, n_units, buffer_cap, current_session=N
     }
 
 
+def stream_transition_pairs(events, *, width, n_units, current_session=None):
+    """The pairs `hydrate_transitions` admits, in the same order, as (stored `x` text of the earlier
+    percept, category), from TWO streamed passes over `events` (a zero-arg callable returning a fresh
+    iterable): pass 1 keeps only per-session proof (witness counts, conflicts), pass 2 keeps only the
+    previous percept. No decoded x is held beyond one row. The full-history refit's archive read
+    (design r1.1; reviewer B's real-scale item). Pinned equal to `hydrate_transitions` by
+    tests/test_full_history_refit.py. Still O(events) in one term: the duplicate-id set."""
+    from snn_data_lake.substrate.learner_events import KIND_SPECS, _refusal
+
+    slots = ("proto_boot", "proto_flushed")
+
+    def malformed(event):
+        return any(
+            k in event and not (type(event[k]) is str and event[k].isascii() and event[k].isdigit())
+            for k in slots
+        )
+
+    # pass 1: the session-level proof, exactly as hydrate_transitions forms it
+    seen, last, witnesses, conflicts = set(), None, {}, {}
+
+    def witness(session, boot, flushed):
+        previous = witnesses.setdefault(session, (boot, flushed))
+        if previous[0] != boot:
+            conflicts.setdefault(session, set()).add("session_boot_conflict")
+        if flushed < previous[1]:
+            conflicts.setdefault(session, set()).add("session_flushed_conflict")
+        witnesses[session] = (previous[0], flushed)
+
+    for event in events():
+        bad = malformed(event)
+        if event.get("kind") != "percept":
+            if event.get("kind") in ("teach", "turn"):
+                if (
+                    _refusal(event, KIND_SPECS[event["kind"]], False) is None
+                    and event.get("split") == "train"
+                ):
+                    session = int(event["session"])
+                    if bad:
+                        conflicts.setdefault(session, set()).add("session_witness_malformed")
+                    elif all(k in event for k in slots):
+                        witness(session, *(int(event[k]) for k in slots))
+            continue
+        if bad:
+            without = dict(event, proto_boot="0", proto_flushed="0")
+            if _percept_refusal(without, width, n_units, seen, last)[0] is None:
+                conflicts.setdefault(int(event["session"]), set()).add("session_witness_malformed")
+        reason, _x, _c, proto = _percept_refusal(event, width, n_units, seen, last)
+        if reason is None:
+            seen.add(event["event_id"])
+            last = (int(event["session"]), int(event["seq"]))
+            witness(int(event["session"]), *proto)
+    # hydrate's proofs for an eligible event of session s reduce to one bound per session: its own
+    # boot count (constant, or the session is in conflict), the latest flushed count (non-decreasing,
+    # or in conflict; it bounds every later eligible event's), the next session's boot, n_units
+    ok = {s: w for s, w in witnesses.items() if s not in conflicts}
+    # pass 2: the chain
+    seen, last, prev = set(), None, None
+    for event in events():
+        if event.get("kind") != "percept":
+            continue
+        reason, _x, category, proto = _percept_refusal(event, width, n_units, seen, last)
+        if reason in ("duplicate_id", "seq_regression"):
+            continue
+        if reason is None:
+            seen.add(event["event_id"])
+            last = (int(event["session"]), int(event["seq"]))
+            session = int(event["session"])
+            if session in conflicts:
+                reason = "session_witness_conflict"
+            else:
+                proofs = [*proto, ok[session][1], ok.get(session + 1, (None,))[0]]
+                if current_session == session + 1:
+                    proofs.append(n_units)
+                proofs = [v for v in proofs if v is not None]
+                if not proofs or category >= max(proofs):
+                    reason = "stale_proto"
+        if reason is not None:
+            prev = None
+            continue
+        pseq = int(event["pseq"])
+        if prev is not None and prev[0] == session and prev[1] + 1 == pseq:
+            yield prev[2], category
+        prev = (session, pseq, event["x"])
+
+
+def journal_archive_reader(path, *, width, n_units, current_session=None):
+    """`archive_reader` over a home's journal: callable(n) -> the first n pairs, streamed from the
+    BinLog in two passes (`stream_transition_pairs`); a payload that is not an episode is skipped."""
+    from itertools import islice
+
+    from snn_data_lake.substrate.home import _T_EPISODE, _log, unpack_episode
+
+    def events():
+        # dedup=False: streamed from disk, nothing resident (the shared dedup log keeps the lake)
+        for payload in _log(path, dedup=False).replay():
+            if payload[:1] == _T_EPISODE:
+                yield unpack_episode(payload[1:])
+
+    def read(n):
+        return islice(
+            stream_transition_pairs(
+                events, width=width, n_units=n_units, current_session=current_session
+            ),
+            n,
+        )
+
+    return read
+
+
 class NeurogenesisSelfImprove:
     """Self-improvement by neurogenesis: grow NG-SNN neurons to predict the brain's own next
     perception. PERCEPTION-ONLY -- no arm, no motor command, no actuator route (see module
@@ -463,7 +572,9 @@ class NeurogenesisSelfImprove:
             0  # refits that found an archived unit's W or b changed (re-read, never solved)
         )
         self.arch_rereads = 0
-        self._reread_memo = None  # (n_evicted, X, ys): one lake read shared within a refit
+        self.rescue_refused = (
+            0  # commits whose decision-2 rescue the second retention probe refused
+        )
         # L1c (2026-09-06): the online readout rule (readout/online_readout.OnlineReadout) or None
         # (the incumbent: beta solved only at open-gate sleep refits, stale between them). Moves the
         # RETAINED model's beta in place on every wake transition, from the pair the live instrument
@@ -753,7 +864,6 @@ class NeurogenesisSelfImprove:
             self._sleep_n += 1
         if self.ticks % self.refit_every == 0:
             self._refit()
-            self._reread_memo = None  # full_history: the refit's shared lake read is released
         return self.ticks
 
     # ---- neurogenesis / self-improvement -----------------------------------------------------
@@ -813,7 +923,6 @@ class NeurogenesisSelfImprove:
         slice's own majority and persistence floors."""
         if self.growth_refused is not None:  # a refused restart closes growth (fails safe)
             return
-        self._reread_memo = None  # a fresh lake read per refit, never carried across refits
         if self.full_history and self._n_evicted and self.archive_reader is None:
             self._refit_record("archive_reader", n_tr=0, added=0, pruned=0, replaced=False)
             return  # never solve without the archive (design r1.1 section 2)
@@ -1051,21 +1160,40 @@ class NeurogenesisSelfImprove:
         a["u"] += s
         a["n"] += 1
 
-    def _reread(self):
-        """The evicted pairs from the lake, decoded from their stored bytes (never re-encoded). One
-        read per refit: the answer check and the archive rebuild share it."""
-        if self._reread_memo is not None and self._reread_memo[0] == self._n_evicted:
-            return self._reread_memo[1], self._reread_memo[2]
-        rows = list(self.archive_reader(self._n_evicted))
-        if len(rows) != self._n_evicted:
-            raise RuntimeError(f"archive re-read returned {len(rows)} of {self._n_evicted} pairs")
-        xs = [unpack_percept(text) for text, _ in rows]
-        if any(x is None for x in xs):
-            raise RuntimeError("archive re-read: a stored percept is not whole float64s")
+    #: rows decoded per chunk of the archive re-read (64 floats x 65536 rows = 16 MiB as float32)
+    REREAD_CHUNK = 65536
+
+    def _reread_chunks(self):
+        """The evicted pairs from the lake, decoded from their stored bytes (never re-encoded), in
+        chunks of REREAD_CHUNK rows: (X float32 tensor, ys list). Memory is one chunk, never the
+        archive; each caller streams its own pass. The count is checked when the pass ends. Decoded
+        straight to float64 arrays (the same little-endian doubles `unpack_percept` reads, without
+        a Python float per value: decode was 78% of a refit at 3e5 pairs)."""
+        import numpy as np
+
+        n, xs, ys = 0, [], []
+
+        def chunk():
+            return torch.from_numpy(np.stack(xs)).float(), ys
+
+        for text, c in self.archive_reader(self._n_evicted):
+            try:
+                raw = base64.b64decode(text.encode("ascii"), validate=True)
+            except (ValueError, AttributeError):
+                raw = b""
+            if not raw or len(raw) % 8:
+                raise RuntimeError("archive re-read: a stored percept is not whole float64s")
+            xs.append(np.frombuffer(raw, dtype="<f8"))
+            ys.append(int(c))
+            n += 1
+            if len(xs) == self.REREAD_CHUNK:
+                yield chunk()
+                xs, ys = [], []
+        if xs:
+            yield chunk()
+        if n != self._n_evicted:
+            raise RuntimeError(f"archive re-read returned {n} of {self._n_evicted} pairs")
         self.arch_rereads += 1
-        X, ys = torch.tensor(xs, dtype=torch.float32), [int(c) for _, c in rows]
-        self._reread_memo = (self._n_evicted, X, ys)
-        return X, ys
 
     def _answer_protect(self, prev, inherited):
         """Inherited unit rows whose removal would change any archived pair's predicted class (the
@@ -1073,20 +1201,22 @@ class NeurogenesisSelfImprove:
         never changes). Side-effect free: `decide`'s abstention counters are not touched."""
         if not self._n_evicted or prev.beta is None:
             return []
-        X, _ = self._reread()
-        S = prev._rates(X.to(prev.device), prev.W, prev.b)
-        scores = S @ prev.beta
-        live = S.abs().sum(dim=1) != 0
-        base = scores.argmax(dim=1)[live]
-        out = []
-        for j in range(min(inherited, int(prev.beta.shape[0]))):
-            col = S[:, j : j + 1]
-            if not bool(col.any()):
-                continue  # a unit silent on every archived pair cannot change an archived answer
-            alt = (scores - col * prev.beta[j : j + 1]).argmax(dim=1)[live]
-            if bool((alt != base).any()):
-                out.append(j)
-        return out
+        rows, out = range(min(inherited, int(prev.beta.shape[0]))), set()
+        for X, _ in self._reread_chunks():
+            S = prev._rates(X.to(prev.device), prev.W, prev.b)
+            scores = S @ prev.beta
+            live = S.abs().sum(dim=1) != 0
+            base = scores.argmax(dim=1)[live]
+            for j in rows:
+                if j in out:
+                    continue
+                col = S[:, j : j + 1]
+                if not bool(col.any()):
+                    continue  # a unit silent on these archived pairs cannot change their answers
+                alt = (scores - col * prev.beta[j : j + 1]).argmax(dim=1)[live]
+                if bool((alt != base).any()):
+                    out.add(j)
+        return sorted(out)
 
     def _full_history_solve(self, model, x_tr, y_tr):
         """Replace the window-solved beta with the solve over (every evicted pair + the window's
@@ -1115,12 +1245,13 @@ class NeurogenesisSelfImprove:
             G, H = np.zeros((L, L)), np.zeros((L, 0))
             u, n = np.zeros(L), 0
             if self._n_evicted:
-                X, ys = self._reread()
-                S = model._rates(X.to(model.device), model.W, model.b).double().cpu().numpy()
-                H = np.zeros((L, max(ys) + 1))
-                for c in set(ys):
-                    H[:, c] = S[np.array(ys) == c].sum(axis=0)
-                G, u, n = S.T @ S, S.sum(axis=0), len(ys)
+                for X, ys in self._reread_chunks():
+                    S = model._rates(X.to(model.device), model.W, model.b).double().cpu().numpy()
+                    if max(ys) >= H.shape[1]:
+                        H = np.pad(H, ((0, 0), (0, max(ys) + 1 - H.shape[1])))
+                    for c in set(ys):
+                        H[:, c] += S[np.array(ys) == c].sum(axis=0)
+                    G, u, n = G + S.T @ S, u + S.sum(axis=0), n + len(ys)
             a = {"G": G, "H": H, "u": u, "n": n}
         a["ids"], a["crc"] = ids, crc
         self._arch, self._arch_dirty = a, False
