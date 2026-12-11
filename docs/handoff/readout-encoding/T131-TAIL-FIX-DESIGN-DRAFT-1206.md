@@ -417,7 +417,9 @@ conditions as relayed by the coordinator, folded before any data):**
   not run on 50070, so they have no row to reproduce; their full-set counts are reported as new.
 - **Read twice:** the end-of-cell restricted read is taken twice, and the two must be identical, which shows that the
   added read does not change learner state. A difference makes the read VOID.
-- **Seeds:** 50070-50089 are SPENT (the FkK64 block, read and signed). This is a dev look on spent seeds, cloud platform.
+- **Seeds:** 50070-50089 are SPENT (the FkK64 block, read and signed). This is a dev look on spent seeds. Platform
+  (D, 00:08Z): each seed runs where it was counted. 50070-50075 run in the cloud (foreground waits) and 50076-50089
+  run on Luan's PC queue.
 - **Limit (kept in any result):** a restricted argmax is not the reader the brain uses. A high value shows that the old
   weights still order the old items; it does not show a reader that keeps A and B.
 
@@ -429,3 +431,15 @@ r_ho_a, r_cd_bal (C/D-restricted on C items), r_null_old_bal (untaught learner o
 without the switch gives identical full-set counts, the two end reads are identical, and E0 `inter` runs with the
 fields. No restricted value was read for this line. Jobs: FkK64, F2 and E0 `three` and E0 `inter` on 50070-50089
 (80 runs, cloud).
+
+**d0-6 build additions (2026-12-11 00:08Z; C and D confirmed the build at e4365f17 with three additions, as relayed):**
+- **Platform:** as in the Seeds line above.
+- **Ties and zero spikes:** every read (null, anchor, end, held-out, C/D) also reports `<name>_ties`, the fraction of
+  items whose restricted maximum is shared by more than one neuron (rread breaks ties to A, so an all-tie learner scores
+  0.5 balanced by construction), and `<name>_zero`, the number of refused zero-spike percepts. If the null's tie
+  fraction is above 0.5, the null is reported as "uninformative (ties)", not as a pass. An end-of-cell value of about 0.5
+  with mostly ties reads as overwritten (collapsed) and is reported with its tie fraction.
+- **Smoke on every arm (seed 7300, outside every block):** FkK64, F2 and E0 on `three` and E0 on `inter`, with and
+  without `T131_RESTRICT=1`. Every full-set field is identical between the two, and the end read taken twice is
+  identical (value and ties) in each. No restricted value was looked at. New build sha256 c52ea75b.
+- Bands and verdict rules unchanged.

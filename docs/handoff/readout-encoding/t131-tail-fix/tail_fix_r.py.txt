@@ -257,25 +257,34 @@ RESTRICT = os.environ.get("T131_RESTRICT") == "1"  # d0-6: restricted read (repo
 def restricted_end(lr, null, xa, ya, xb, yb, x3, y3, ho):
     if not RESTRICT:
         return {}
-    r1 = rread(lr, xa + xb, ya + yb, "AB")
-    r2 = rread(lr, xa + xb, ya + yb, "AB")  # read twice: must be identical (the read changes no state)
-    return {"r_old_bal": r1, "r_old_bal_again": r2, "r_ho_a": rread(lr, *ho, "AB") if ho else None,
-            "r_cd_bal": rread(lr, x3, y3, "CD"), "r_null_old_bal": rread(null, xa + xb, ya + yb, "AB")}
+    out = {}
+    out.update(rread(lr, xa + xb, ya + yb, "AB", "r_old_bal"))
+    out.update(rread(lr, xa + xb, ya + yb, "AB", "r_old_bal_again"))  # read twice: must be identical (no state change)
+    if ho:
+        out.update(rread(lr, *ho, "AB", "r_ho_a"))
+    out.update(rread(lr, x3, y3, "CD", "r_cd_bal"))
+    out.update(rread(null, xa + xb, ya + yb, "AB", "r_null_old_bal"))
+    return out
 
 
-def rread(lr, xs, ys, labs):
+def rread(lr, xs, ys, labs, name):
     """d0-6: balanced accuracy with the argmax restricted to the neurons of `labs` (ties -> lowest index). Pure read:
-    encode + drives only, no deposit."""
+    encode + drives only, no deposit. Also the tie fraction (restricted maximum shared by more than one neuron) and the
+    zero-spike count (refused percepts, read as wrong)."""
     from snn_data_lake.readout.event_code import ZeroSpikePercept
     idx = [lr.responses.index(l) for l in labs]
-    pred = []
+    pred, ties, zero = [], 0, 0
     for x in xs:
         try:
             d = lr.drives(lr.encode(x))
-            pred.append(lr.responses[max(idx, key=lambda k: d[k])])
         except ZeroSpikePercept:
             pred.append(None)
-    return bal(pred, ys)
+            zero += 1
+            continue
+        m = max(d[k] for k in idx)
+        ties += sum(d[k] == m for k in idx) > 1
+        pred.append(lr.responses[max(idx, key=lambda k: d[k])])
+    return {name: bal(pred, ys), name + "_ties": ties / len(xs), name + "_zero": zero}
 
 
 def three(seed, X, cand, mode="three"):
@@ -321,7 +330,7 @@ def three(seed, X, cand, mode="three"):
     task_end(lr)
     a1, b1 = acc(xa, ya), acc(xb, yb)
     h1 = hacc()
-    anchor = {"r_anchor_old_bal": rread(lr, xa + xb, ya + yb, "AB"), "r_anchor_ho_a": rread(lr, *ho, "AB") if ho else None} if RESTRICT else {}
+    anchor = {**rread(lr, xa + xb, ya + yb, "AB", "r_anchor_old_bal"), **(rread(lr, *ho, "AB", "r_anchor_ho_a") if ho else {})} if RESTRICT else {}
     if mode == "threew":  # report-only: task C on 256 widened lines (planted C/D block); A and B read 0 there
         lr.widen(256)
         rw = random.Random(seed + 31)
