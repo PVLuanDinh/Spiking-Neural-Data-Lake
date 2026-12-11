@@ -139,9 +139,11 @@ def _diagnose_real(pid, arm="RSTDP_D"):
 #: split are keyed by platform; the kind, the licence and the verdict stay pinned exactly on every
 #: platform, and a flip in any of those on any platform is a FINDING, never a re-key (A). An
 #: unlisted platform fails; a None split is not yet captured there (fails, printing what it read).
+#: win32 reads split 11 BAND / 3 CONE (linux 5 / 9): further evidence of the knife edge.
 XOR_BASE_BY_PLATFORM = {
     "linux": ("CAPACITY_IN_CONE", {"CAPACITY_IN_BAND": 5, "CAPACITY_IN_CONE": 9}),
-    "win32": ("CAPACITY_IN_BAND", None),  # split owed from a clean win32 run at a named sha
+    # landing run at lane a8c087135 (CPython 3.14.6t, numpy 2.5.1), 2026-12-11
+    "win32": ("CAPACITY_IN_BAND", {"CAPACITY_IN_BAND": 11, "CAPACITY_IN_CONE": 3}),
 }
 
 
