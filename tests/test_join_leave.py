@@ -899,3 +899,58 @@ def test_join_growth_limit_is_read_only_on_the_live_join_path():
     inside = [r for r in reads if r[1] is not None]
     assert set(inside) == {("feed_readout.py", "join_in_transaction")}, sorted(set(inside))
     assert len(inside) == len(reads) - len(inside)  # no read outside a function (module level)
+
+
+def test_the_live_join_refuses_the_coin_without_a_full_coverage_refit():
+    """C+D 2026-12-11 ~02:13Z (round 2, Q1): the coin with a frozen readout or a refit on fewer rows
+    than features is retired; the live path allows it only with refit_coverage 1.0."""
+    import snn_data_lake.growth.feed_readout as fr
+
+    for coverage in (None, 0.9, 0.5, 0.0):
+        with pytest.raises(ValueError, match="REFUSED: the coin on the live path"):
+            fr.join_in_transaction(
+                None,
+                None,
+                None,
+                "u",
+                None,
+                None,
+                pool_tag="t",
+                read_held=None,
+                readers=(),
+                coin=True,
+                refit_coverage=coverage,
+            )
+
+
+def test_coin_true_is_reachable_only_from_the_guarded_live_join_and_named_dev_arms():
+    """Static red (C+D 2026-12-11, round 2 Q1): under src/, a call of draw_join / join_fed_unit /
+    pool.join whose coin is not the literal False (absent = True) sits only in join_fed_unit (which
+    forwards its own coin), join_in_transaction (guarded by COIN_LIVE_RULE) or a COIN_DEV_SITES
+    function; and no src caller passes coin to join_in_transaction."""
+    import ast
+    import pathlib
+
+    import snn_data_lake.growth.feed_readout as fr
+
+    root = pathlib.Path(fr.__file__).resolve().parents[1]
+    allowed = {"join_fed_unit", "join_in_transaction", *fr.COIN_DEV_SITES}
+    found, live_coin = set(), []
+    for path in sorted(root.rglob("*.py")):
+        tree = ast.parse(path.read_text(encoding="utf-8"))
+        owner = {}
+        for cls in (n for n in ast.walk(tree) if isinstance(n, ast.ClassDef)):
+            for item in cls.body:
+                owner[item] = cls.name
+        for fn in (n for n in ast.walk(tree) if isinstance(n, ast.FunctionDef)):
+            name = f"{owner[fn]}.{fn.name}" if fn in owner else fn.name
+            for call in (n for n in ast.walk(fn) if isinstance(n, ast.Call)):
+                callee = getattr(call.func, "attr", getattr(call.func, "id", None))
+                coin = next((k.value for k in call.keywords if k.arg == "coin"), None)
+                literal_false = isinstance(coin, ast.Constant) and coin.value is False
+                if callee in ("draw_join", "join_fed_unit") and not literal_false:
+                    found.add(name)
+                if callee == "join_in_transaction" and coin is not None:
+                    live_coin.append((path.name, name))
+    assert found <= allowed, sorted(found - allowed)
+    assert live_coin == [], live_coin

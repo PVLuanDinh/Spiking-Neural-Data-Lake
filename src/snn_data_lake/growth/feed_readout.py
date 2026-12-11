@@ -486,8 +486,29 @@ REPOINT_RULE = "OFF 2026-12-11 (C+D): no live re-pointing until a read attribute
 JOIN_GROWTH_LIMIT = 1024
 
 
+#: C+D 2026-12-11 ~02:13Z (round 2, Q1; P8 item 4 binds the measured configurations): the coin with a
+#: frozen readout (dose read, HARM 4/4) or with a refit on fewer rows than features (replay-coverage
+#: read) is retired permanently. The live path allows the coin only with a full-coverage refit
+#: (refit_coverage == 1.0, replay-coverage f* = 1.0); coin=True stays elsewhere only as a dev arm
+#: (COIN_DEV_SITES). Deleting it is Luan's call.
+COIN_LIVE_RULE = "coin only with a full-coverage refit (refit_coverage 1.0); retired otherwise"
+COIN_DEV_SITES = ("pool_arm", "dose_snapshots", "KernelLsmPool.join")
+
+
 def join_in_transaction(
-    pool, w_feed, units, unit_id, encoder_row, ledger, *, pool_tag, read_held, readers, order=None
+    pool,
+    w_feed,
+    units,
+    unit_id,
+    encoder_row,
+    ledger,
+    *,
+    pool_tag,
+    read_held,
+    readers,
+    order=None,
+    coin=False,
+    refit_coverage=None,
 ):
     """T117a r3 point 3 + a2 (C+D 18:50Z, the mirror of R4's leave): the join is staged on a copy of
     `pool` and every reader's held items are read before and after it (`read_held`, `readers` and
@@ -504,7 +525,13 @@ def join_in_transaction(
     re-pose (open learners lose their progress). The committed join row carries the judged
     readers and item counts (join_fed_unit's `judged`). Plus the read refusals of
     _transaction_read. Also REFUSED: a join past JOIN_GROWTH_LIMIT. The join re-points nothing
-    (REPOINT_RULE)."""
+    (REPOINT_RULE). `coin=True` is REFUSED unless `refit_coverage` is 1.0 (COIN_LIVE_RULE); no live
+    full-coverage refit exists today, so the live caller passes neither."""
+    if coin and refit_coverage != 1.0:
+        raise ValueError(
+            f"REFUSED: the coin on the live path needs a full-coverage refit ({COIN_LIVE_RULE}); "
+            f"refit_coverage is {refit_coverage!r}"
+        )
     if not ledger.known_unit(unit_id):
         raise ValueError(f"REFUSED: unit {unit_id!r} has no birth row; a join follows admission")
     if pool.n + 1 > JOIN_GROWTH_LIMIT:
@@ -519,7 +546,7 @@ def join_in_transaction(
             "makes them refuse G9_POOL_WIDTH_CHANGED while readout widening (R2) is held"
         )
     _, fed, j = _feed_column(pool, w_feed, units, unit_id)
-    record = pool.draw_join(fed[j].sign, unit_id, encoder_row, coin=False)
+    record = pool.draw_join(fed[j].sign, unit_id, encoder_row, coin=coin)
     params = pool.apply_join(record, dry=True)
 
     def stage(trial):
@@ -549,7 +576,7 @@ def join_in_transaction(
         ledger,
         pool_tag=pool_tag,
         judged={"judged": judged, "held_read": counts},
-        coin=False,
+        coin=coin,
         order=order,
     )
 
