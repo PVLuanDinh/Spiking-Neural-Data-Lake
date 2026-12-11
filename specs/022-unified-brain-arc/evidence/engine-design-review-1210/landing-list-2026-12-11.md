@@ -146,3 +146,8 @@ Nothing is on `main`. The notes say "then items 1 and 3 can land" (N29) and "Mak
 and N28 ends: "Once Luan's latest rule takes effect, the plan landing goes ahead as recommended without asking Luan."
 This thread has not read that rule. It pushes to its own branch only. A push to `main` needs Luan's own words in
 front of whoever makes it.
+
+Added 2026-12-11, 03:42 CST. The coordinator answered three points (note N31). The goal line now quotes three owner
+sentences, two of 2026-12-05 and one of 2026-12-11, and ranks none; that commit follows e47b937f9 on this branch. The
+G9 red's direction is confirmed as relayed. The note says another thread will land pull request 65 under a rule of
+Luan's, and that this thread has no step there.
