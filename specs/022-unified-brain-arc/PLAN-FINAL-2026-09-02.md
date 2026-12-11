@@ -1864,7 +1864,9 @@ and `Brain._sleep_caps` holds `structural` only. The sleep tick keeps `Structura
     [ANSWERED, dated 2026-12-11: the owner target is given by evidence/g3-growth-loop.md's DATED ADDENDUM
     2026-10-29 (owner: "Grow steadily to build new neurons to eventually gain cognition and consciousness";
     reading: reservoir growth is not capped at any N) and again by Luan 2026-12-10 21:03Z: "The reservoir may
-    grow past its current 256 units when new neurons join it". The determinism red at the new N still applies.]
+    grow past its current 256 units when new neurons join it". The determinism red applies at EVERY tested N (C15).]
+    Still owed: the fed-unit-joins-the-reservoir build; the second hard N = 256 in reservoir/recurrent_pool.py
+    _encoder_shaped (addendum's last line), if not yet removed; and the determinism red at each measured N (257, 512).
 
   G-R3.
 - **G4 / T112 — the anatomical wiring prior for grown neurons' attachment (G7's T2, T3 and the wiring half of T4;
