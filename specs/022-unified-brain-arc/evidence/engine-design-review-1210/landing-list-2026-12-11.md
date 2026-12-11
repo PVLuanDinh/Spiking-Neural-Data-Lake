@@ -116,3 +116,30 @@ the docs-only battery (`docs/POLICIES.md`, the amendment of 2026-10-02). Whoever
 - This thread did not read the six lines of pull request 66's note against the G3 pre-registration it cites.
 - It did not check whether any head moved after 03:24 CST.
 - It read no review record on any other thread's branch for the five commits of group 1.
+
+## Added 2026-12-11, 03:38 CST: the reviewers' answers, and what was folded
+
+After this list went out the coordinator relayed three notes (N28 to N30 in `pack/RELAYS-coordinator-1211.md`).
+They are the coordinator's summaries of the reviewers' merged answers. This thread read no signed text of theirs.
+
+| Item | Answer, as relayed | Fold on this branch |
+|---|---|---|
+| 1, G3 reuse controls | Reviewers A and B confirm, with conditions | 8cbf6bc54 |
+| 2, G9 retention read and T117 | Reviewers C and D confirm, with conditions | 013a7b606 |
+| 3, row G10 | Reviewers A and B confirm, with conditions | 214b8b551 |
+| 4, row G11 and T142 | Reviewers C and D confirm, with conditions. The row's pre-registration goes to them | 6f5c52ede |
+| a, the goal line in the plan's head | Reviewers A and B set its conditions | e47b937f9. They have not read the paragraph as written |
+| b, the G5 note | None yet | Not written. This thread cannot message the G5 thread, so its draft went to the coordinator to forward |
+| c, the G5 correction rule | None | Still waits for Luan's answer to decision 6 |
+
+What the folds are. Each one writes the reviewers' conditions, as relayed, into the note on this branch. The reviewers
+have not read the folded wording. Each note still enters its row's pre-registration only by that row's own dated
+amendment, and rows G9 and G11 still owe their pre-registrations before any seed or run.
+
+Two lines above are now out of date. Under "Where the goal is saved", the plan has the goal line on this branch (not
+on `main`). In group 1, item 4 has reviewers: C and D.
+
+Nothing is on `main`. The notes say "then items 1 and 3 can land" (N29) and "Make the folds and land them." (N30),
+and N28 ends: "Once Luan's latest rule takes effect, the plan landing goes ahead as recommended without asking Luan."
+This thread has not read that rule. It pushes to its own branch only. A push to `main` needs Luan's own words in
+front of whoever makes it.
