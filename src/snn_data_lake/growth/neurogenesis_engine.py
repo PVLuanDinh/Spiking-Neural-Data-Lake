@@ -552,9 +552,17 @@ def journal_archive_reader(path, *, width, n_units, current_session=None):
     the start. BinLog with dedup=False: streamed from disk, nothing resident. Refusals by reason are
     counted in `read.tally`."""
     from collections import Counter
+    from types import SimpleNamespace
 
-    from snn_data_lake.substrate.binlog import _LEN
-    from snn_data_lake.substrate.home import _T_EPISODE, _log, unpack_episode
+    from snn_data_lake.substrate.binlog import _LEN, BinLog
+    from snn_data_lake.substrate.home import (
+        _T_EPISODE,
+        _default_live_home,
+        _guard_armed,
+        _refuse_if_live,
+        _resolve,
+        unpack_episode,
+    )
 
     cache = {"off": None, "ino": None, "fold": _ProofFold(width, n_units)}
     tally = Counter()
@@ -569,7 +577,15 @@ def journal_archive_reader(path, *, width, n_units, current_session=None):
     def read():
         import os
 
-        log = _log(path, dedup=False)
+        # a read-only frame walk (BinLog.replay_located needs only the path). NOT `_log(path)`: a
+        # non-writing instance goes stale on every append and its construction is a full counting
+        # pass (~1.7 s at 1e6 pairs), which landed inside one stage chunk and broke the lock bound
+        # (A+B hold ruling, 2026-12-11). Same live-home refusal as `_log`; nothing is written.
+        resolved = _resolve(path)
+        if _guard_armed():
+            _refuse_if_live(resolved, _resolve(_default_live_home()), what="lake path")
+        log = SimpleNamespace(path=resolved)
+        log.replay_located = lambda start=None: BinLog.replay_located(log, start)
         st = os.stat(log.path)
         if cache["ino"] != st.st_ino or (cache["off"] or 0) > st.st_size:
             cache.update(off=None, ino=st.st_ino, fold=_ProofFold(width, n_units))
@@ -826,7 +842,14 @@ class NeurogenesisSelfImprove:
         self.store_rebuilds = []  # why each rebuild started ("missing", "rows", "crc", ...)
         self.archive_refused = None  # the stage's refusal text (ArchiveReadRefused), if any
         self.stage_holds = []  # seconds each stage chunk held the caller's lock (instrument)
+        #: per chunk: the hold split into read/decode, LIF, fold, store, commit and GC seconds, and
+        #: the slowest batch (A+B on the r2 build; instrument only)
+        self.stage_splits = []
         self.stage_restarts = 0  # stages that reached the journal's end short of the frontier
+        #: units whose birth the disk guard refused: they stay FILLING (in no solve, never pruned)
+        #: and are never staged again in this process; counted and named, growth goes on (A, r2 build)
+        self.births_refused = []
+        self.birth_refusal = None
         self.rescue_refused = (
             0  # commits whose decision-2 rescue the second retention probe refused
         )
@@ -1406,8 +1429,9 @@ class NeurogenesisSelfImprove:
         return zlib.crc32(w + b)
 
     # r2 (design row section 9; A+B rulings (a) filling then pending, (b) derived sidecar store)
-    #: a stage chunk holds the caller's lock at most this long, plus one 1,024-pair batch (r2 9.3)
-    BIRTH_CHUNK_S = 1.0
+    #: a stage chunk's time budget, checked between batches (A+B on the r2 build: 0.8 s, so the
+    #: hold stays within 1 s plus one 1,024-pair batch; the batch is ~55 ms at 10^6 pairs)
+    BIRTH_CHUNK_S = 0.8
     _STAGE_BATCH = 1024
     _CHECK_CHUNK = 65536  # store rows per chunk of the answer check
 
@@ -1551,13 +1575,15 @@ class NeurogenesisSelfImprove:
     def _start_stage(self, kind):
         import numpy as np
 
-        self._disk_guard(len(self._unit_ids) if kind == "rebuild" else len(self._filling))
         if kind == "rebuild":
+            self._disk_guard(len(self._unit_ids))
             self._store = None
             store = CountStore.create(self.count_store_root, self._T)  # never patched
             targets, old = list(self._unit_ids), []
         else:
-            store, targets, old = self._store, list(self._filling), list(self._arch_init()["ids"])
+            refused = set(self.births_refused)
+            store, old = self._store, list(self._arch_init()["ids"])
+            targets = [u for u in self._filling if u not in refused]
         for u in targets:
             (store.root / f"u{u}.part").unlink(missing_ok=True)
         L0, L1 = len(old), len(targets)
@@ -1585,8 +1611,18 @@ class NeurogenesisSelfImprove:
         try:
             if self._store is None and self._stage is None:
                 self._store_ready()
-            if self._stage is None and self._filling and self._store is not None:
-                self._start_stage("birth")
+            waiting = [u for u in self._filling if u not in set(self.births_refused)]
+            if self._stage is None and waiting and self._store is not None:
+                try:
+                    self._disk_guard(len(waiting))
+                except CountStoreRefused as exc:  # refused LOUDLY; the rest of growth goes on
+                    self.births_refused += waiting
+                    self.birth_refusal = str(exc)
+                    import sys
+
+                    print(f"[full_history] births refused: {waiting}: {exc}", file=sys.stderr)
+                else:
+                    self._start_stage("birth")
             if self._stage is not None and (self.archive_reader is not None or not self._n_evicted):
                 self._stage_step()
         except (ArchiveReadRefused, CountStoreRefused) as exc:
@@ -1598,6 +1634,8 @@ class NeurogenesisSelfImprove:
         pairs from the journal (resuming), count the target units on them, fold the cross statistics
         against the filled units' stored counts, write the targets' columns. Commits at the frontier
         (the current number of evicted pairs); restarts if the journal ends short of it."""
+        import gc
+
         import numpy as np
 
         st, t0 = self._stage, time.perf_counter()
@@ -1605,26 +1643,47 @@ class NeurogenesisSelfImprove:
         m, store = self._model, st["store"]
         rows_t = self._rows(st["targets"])
         xs, ys, ks = [], [], []
+        sp = dict.fromkeys(("read", "lif", "fold", "store", "commit", "gc", "batch_max"), 0.0)
+        gc_t, bstart = [], {}
+
+        def on_gc(phase, _info):
+            gc_t.append(time.perf_counter()) if phase == "start" else None
+            if phase == "stop" and gc_t:
+                sp["gc"] += time.perf_counter() - gc_t.pop()
+
+        def done():
+            gc.callbacks.remove(on_gc)
+            sp["hold"] = time.perf_counter() - t0
+            self.stage_holds.append(sp["hold"])
+            self.stage_splits.append(sp)
+
+        gc.callbacks.append(on_gc)
         if st["it"] is None and self._n_evicted:
             st["it"] = iter(self.archive_reader())
             self.arch_rereads += 1  # a journal pass starts (only stages read the journal)
 
         def process():
+            tb = time.perf_counter()
             i0, i1 = st["i"], st["i"] + len(xs)
             X = torch.from_numpy(np.stack(xs)).float()
             C = self._counts(m, rows_t, X)
+            tl = time.perf_counter()
+            sp["lif"] += tl - tb
             keys = np.asarray(ks, dtype="<u4")
             if st["kind"] == "birth":
                 store.flush()
                 if not np.array_equal(store.keys(i0, i1), keys):
                     raise LookupError("keys")
                 live = [u for u in st["old"] if u in set(self._arch["ids"])]
-                S_o = self._s(store.counts(live, i0, i1))
-                at = {u: j for j, u in enumerate(st["old"])}
-                st["G_on"][[at[u] for u in live]] += S_o.T @ self._s(C)
+                Co = store.counts(live, i0, i1)
             else:
                 for k in keys:
                     store.append(int(k), ())
+            tf = time.perf_counter()
+            sp["store"] += tf - tl
+            if st["kind"] == "birth":
+                at = {u: j for j, u in enumerate(st["old"])}
+                st["G_on"][[at[u] for u in live]] += self._s(Co).T @ self._s(C)
             S_n = self._s(C)
             st["G_nn"] += S_n.T @ S_n
             yv = np.asarray(ys)
@@ -1633,24 +1692,35 @@ class NeurogenesisSelfImprove:
             for c in set(ys):
                 st["H"][:, c] += S_n[yv == c].sum(axis=0)
             st["u"] += S_n.sum(axis=0)
+            tw = time.perf_counter()
+            sp["fold"] += tw - tf
             for j, u in enumerate(st["targets"]):
                 store.write_part(u, np.ascontiguousarray(C[:, j]).tobytes())
             st["i"] = i1
             xs.clear(), ys.clear(), ks.clear()
+            te = time.perf_counter()
+            sp["store"] += te - tw
+            # a batch = reading its pairs + this processing: the most a chunk can run past its budget
+            sp["batch_max"] = max(sp["batch_max"], te - bstart.get("t", tb))
+            bstart.clear()
 
         try:
             while st["i"] + len(xs) < self._n_evicted:
+                tr = time.perf_counter()
                 item = next(st["it"], StopIteration)
+                sp["read"] += time.perf_counter() - tr
                 if item is StopIteration:  # the journal ended short of the frontier: start again
                     self.stage_restarts += 1
                     self._start_stage(st["kind"] if st["kind"] == "rebuild" else "birth")
-                    self.stage_holds.append(time.perf_counter() - t0)
+                    done()
                     return
                 if item is None:  # the reader advanced ~1,024 events (pass 1 or refusals)
                     if time.perf_counter() >= deadline:
                         break
                     continue
                 text, c = item
+                tr = time.perf_counter()
+                bstart.setdefault("t", tr)
                 try:
                     raw = base64.b64decode(text.encode("ascii"), validate=True)
                 except (ValueError, AttributeError):
@@ -1660,6 +1730,7 @@ class NeurogenesisSelfImprove:
                 xs.append(np.frombuffer(raw, dtype="<f8"))
                 ys.append(int(c))
                 ks.append(self._pair_key(text, c))
+                sp["read"] += time.perf_counter() - tr
                 if len(xs) == self._STAGE_BATCH:
                     process()
                     if time.perf_counter() >= deadline:  # the lock bound: one batch past it at most
@@ -1669,13 +1740,18 @@ class NeurogenesisSelfImprove:
         except (
             LookupError
         ):  # the store's rows do not align with the journal: rebuilt, never patched
-            self.stage_holds.append(time.perf_counter() - t0)
             self.store_rebuilds.append("keys")
             self._start_stage("rebuild")
+            done()
             return
-        self.stage_holds.append(time.perf_counter() - t0)
+        except BaseException:
+            done()
+            raise
         if st["i"] == self._n_evicted:
+            tc = time.perf_counter()
             self._stage_commit()
+            sp["commit"] = time.perf_counter() - tc
+        done()
 
     def _stage_commit(self):
         import numpy as np

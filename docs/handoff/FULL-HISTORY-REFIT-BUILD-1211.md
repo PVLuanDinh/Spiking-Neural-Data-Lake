@@ -365,3 +365,81 @@ itself is not delayed.
 
 **Still owed:** live wiring (`archive_reader` = `journal_archive_reader`, `count_store_root` under the home), backfill
 at boot, the R2-c7 dev run, the 0.28 headroom fixture, and the answer check's RSS (above).
+
+## r2 follow-ups (A+B, 2026-12-11 11:54Z): hold, RSS, E-STOP, disk guard, owed tests
+
+### Hold (was 1.44 s): MET after one fix
+- Chunks are time-based: `BIRTH_CHUNK_S = 0.8`, checked after every batch (`_STAGE_BATCH` rows)
+  and on every reader tick. Every chunk records its hold split into read/decode, LIF, fold, store
+  write, commit and GC (`engine.stage_splits`); `batch_max` = reading + processing of one batch.
+- Red `test_r2_a_slow_batch_keeps_the_hold_within_budget_plus_one_batch`: a planted 30 ms sleep
+  per batch; every hold <= budget + batch_max + commit + 10 ms, and the splits sum to the hold.
+  It FAILS with the deadline check removed.
+- CAUSE of the old miss, found from the splits: one rebuild chunk spent 1.715 s in `read` with no
+  batch. `journal_archive_reader` opened the lake through `home._log(path, dedup=False)`. A
+  non-writing instance goes stale on every append, and its construction is a full counting pass
+  (O(lake)), which landed inside one chunk. FIX: the reader walks frames read-only through
+  `BinLog.replay_located` on the path (same live-home refusal as `_log`, nothing written, binlog.py
+  and home.py untouched).
+- Busy box (pytest -n 4 load loop, load avg 3.3-5.1, OMP_NUM_THREADS=1), 1e6 pairs, 56 units,
+  rebuild then a 10-unit birth. Run 0 is before the fix.
+
+| run | rebuild chunks | rebuild max / p99 / p50 (s) | birth chunks | birth max / p99 / p50 (s) | max batch (s) |
+|---|---|---|---|---|---|
+| 0 (old reader) | 68 | 1.715 / 1.134 / 0.810 | 37 | 0.834 / 0.831 / 0.816 | 0.067 |
+| 1 | 71 | 0.843 / 0.841 / 0.813 | 40 | 0.843 / 0.843 / 0.817 | 0.074 |
+| 2 | 68 | 0.854 / 0.842 / 0.815 | 38 | 0.844 / 0.842 / 0.819 | 0.102 |
+| 3 | 70 | 0.857 / 0.851 / 0.813 | 37 | 0.845 / 0.840 / 0.814 | 0.067 |
+| 4 | 68 | 0.848 / 0.844 / 0.815 | 35 | 0.830 / 0.829 / 0.814 | 0.089 |
+| 5 | 67 | 0.844 / 0.841 / 0.815 | 37 | 0.833 / 0.833 / 0.812 | 0.068 |
+
+Every max hold in runs 1-5 is <= 0.857 s, inside 1 s + one batch (worst batch 0.102 s). Rebuild
+wall time is unchanged (~55 s). No batch alone approaches the margin, so the batch is not shrunk.
+
+### RSS of the answer check (was +44 MiB): PLATEAU, not a leak
+- 20 consecutive answer checks at 1e6 under tracemalloc and VmRSS sampling (run 0 and run 1).
+  Run 1 RSS (MiB): 656 656 656 640 631 624 658 627 627 635 637 681 631 631 631 627 635 655 635 635.
+  It goes up and down and does not grow per check. Python heap peak per check: 7.2 MiB, every time.
+- Memory form, O(chunk): per chunk of R = 65,536 rows and L filled units, uint8 counts R x L,
+  float32 spikes R x L, scores R x m classes, plus temporaries of the same shape. The store is never
+  held at once. The +44 MiB swing is allocator/torch arena reuse around those buffers.
+- So the line is restated (dated line on PR 25): the check's memory is O(R x L) per chunk, held to
+  a Python heap peak, not a fixed RSS delta.
+
+### E-STOP never takes the daemon's lock (B): read-only cite, no brainstem change
+- There is no lock to take. The daemon is one tick thread: `b.tick()` at
+  src/snn_data_lake/engine/learn_daemon.py:393, chat `turns.pump` :417, arm `acts.pump` :421, all
+  on the same thread. src/snn_data_lake/infra/cockpit.py:84-87: "THE TICK THREAD EXECUTES ... There
+  is no lock anywhere in the brain stack". The cockpit's EMERGENCY_STOP is queued by `Acts.submit`
+  (:108) and executed by `Acts.pump` (:130) through `arm.apply()`, the same gate as every command.
+  None of the five brainstem files takes or imports a lock (grep `Lock|acquire`: no hit).
+- The reflex E-STOP fires first inside LiveBrain's wake tick (brain.py:29-30, :662). Stages run in
+  `_sleep_tick` (brain.py:3799-3800: "ASLEEP: arm idle (NO brain.tick)"), so the reflex is not
+  running while a stage runs, and the arm is idle.
+- FINDING for A+B to rule: a cockpit E-STOP pressed during sleep waits for the current tick to end.
+  With this build that wait is one stage chunk (<= 0.86 s measured). The base refit
+  (flag-independent, measured 417 s at 137 units on PR 23) is the longer wait today. It is
+  not caused by this row, and the arm is idle while it runs.
+
+### Disk guard (A): refused births are counted and loud
+- Before a birth stage, `_disk_guard` runs for the waiting units. On refusal the units go to
+  `engine.births_refused`, `engine.birth_refusal` holds why, and one line goes to stderr. Growth
+  goes on; a refused unit stays FILLING (beta 0, in no solve, never judged, never pruned).
+  `archive_refused` stays None. The rebuild keeps its own guard. Red: the rewritten disk-guard test.
+
+### Battery-owed: grower tests that fail before and after (B)
+Base: f9492207 (PR 23 at the r1 build) and PR 23 5e4e9020. The same 8 fail with and without this
+build (35 grower files, -n 4: 775 pass, 8 fail):
+1. tests/test_g3_t0_baseline.py [H0d]
+2. tests/test_grower.py src_twin
+3. tests/test_grower.py live_census
+4. tests/test_grower.py coverage_drift
+5. tests/test_grower.py registered_module
+6. tests/test_grower.py five_arm
+7. tests/test_import_direction.py allowlist
+8. tests/test_ng_snn_decide.py prior round trip
+(The earlier pre-existing red test_r2_p3_percept_transitions.py::test_restart_hydrated_buffer_and_next_refit_equal_the_uninterrupted_twin
+passes on this head after the PR 23 705dc644 merge.) Owed to the final battery.
+
+### Not a blocker here
+The 417 s base refit goes to Luan's catch-up list; its lever is the Gram refit row (PR 23 705dc644).

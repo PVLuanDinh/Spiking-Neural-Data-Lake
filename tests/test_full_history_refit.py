@@ -683,10 +683,53 @@ def test_r2_a_store_out_of_line_with_the_journal_is_rebuilt(monkeypatch):
     assert e.store_rebuilds == ["keys"] and e._stage["kind"] == "rebuild"
 
 
-def test_r2_a_store_past_its_disk_share_refuses_births_loudly(monkeypatch):
+def test_r2_a_store_past_its_disk_share_refuses_births_loudly(monkeypatch, capsys):
+    rng, lake = random.Random(3), _Lake()
+    e = _engine(60, True, 3, lake)
+    prev = _teach(e, [0, 1], 50, rng, None)
+    e.tick()  # the first births fit (nothing evicted yet)
+    filled = list(e._arch["ids"])
+    assert filled and not e.births_refused
     monkeypatch.setattr(NeurogenesisSelfImprove, "STORE_MAX_FREE_SHARE", 1e-12)
-    e, _, _, _ = _two_phase(60, True)
-    assert e.archive_refused and "births refused, nothing evicted" in e.archive_refused
+    _teach(e, [2, 3], 80, rng, prev)
     n = len(e.trajectory)
+    e.tick()  # new units are born; the guard refuses their stage
+    refused = set(e.births_refused)
+    assert refused and "births refused, nothing evicted" in e.birth_refusal
+    assert "births refused" in capsys.readouterr().err  # loud
+    assert len(e.trajectory) == n + 1 and e.archive_refused is None  # growth goes on
+    assert refused <= set(e._filling) and not refused & set(e._pending)
+    rows = e._rows(sorted(refused))
+    assert float(e._model.beta[rows].abs().sum()) == 0.0  # out of every solve
+    assert e._arch["ids"] == [u for u in filled if u in e._arch["ids"]]  # never filled
+
+
+def test_r2_a_slow_batch_keeps_the_hold_within_budget_plus_one_batch(monkeypatch):
+    import time as _time
+
+    monkeypatch.setattr(NeurogenesisSelfImprove, "_STAGE_BATCH", 8)
+    monkeypatch.setattr(NeurogenesisSelfImprove, "BIRTH_CHUNK_S", 0.05)
+    real = NeurogenesisSelfImprove._counts
+
+    def slow(self, model, rows, X):  # plant: every batch's LIF takes 30 ms
+        _time.sleep(0.03)
+        return real(self, model, rows, X)
+
+    rng, lake = random.Random(3), _Lake()
+    e = _engine(60, True, 3, lake)
+    prev = _teach(e, [0, 1], 50, rng, None)
     e.tick()
-    assert len(e.trajectory) == n and e.refit_records[-1]["cause"] == "archive_refused"
+    _teach(e, [2, 3], 80, rng, prev)
+    monkeypatch.setattr(NeurogenesisSelfImprove, "_counts", slow)
+    n0 = len(e.stage_splits)
+    e.tick()
+    while e._stage is not None:
+        e._fh_advance()
+    sp = e.stage_splits[n0:]
+    assert len(sp) >= 3 and all(s["lif"] >= 0.03 for s in sp)
+    for s in sp:  # the budget is checked between batches: at most one batch past it
+        assert s["hold"] <= 0.05 + s["batch_max"] + s["commit"] + 0.01, s
+    parts = ("read", "lif", "fold", "store", "commit")
+    assert all(
+        sum(s[k] for k in parts) <= s["hold"] + 1e-6 for s in sp
+    )  # the split is inside the hold
