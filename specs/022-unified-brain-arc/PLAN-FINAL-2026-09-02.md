@@ -1956,7 +1956,8 @@ and `Brain._sleep_caps` holds `structural` only. The sleep tick keeps `Structura
   recommended, save that as a rule too."):* decision 6 of the engine design review asked whether a teacher's
   correction changes one item or the rule. Reviewers C and D's joint options recommend option C, the item now and
   the rule by evidence (`evidence/engine-design-review-1210/decision-6-options-relayed-1211.md`, their text as
-  relayed, unsigned). Under the owner's rule above, as the coordinator applied it (note N32 in
+  relayed; the coordinator relays that D signed it at 6a5a88952 and C at 2664b18e, note N33). Under the owner's
+  rule above, as the coordinator applied it (note N32 in
   `evidence/engine-design-review-1210/pack/RELAYS-coordinator-1211.md`), option C is the answer:
   - **Item step.** A re-teach writes a supersede row (item, old label, new label, teacher, time) in both the replay
     store and the adopted records, and readers take the newest row. Nothing is deleted (P4b). Its red is a measured
@@ -1967,13 +1968,16 @@ and `Brain._sleep_caps` holds `structural` only. The sleep tick keeps `Structura
     old label to the same new label, with k fixed before data. It is tried at sleep on a copy and adopted only if
     it fixes the corrected items, fixes held-out probes drawn from items never taught or corrected, and loses no
     saved answer outside a scope defined in the same pre-data line. Otherwise it is held and journaled.
-  - **Bound by decision 2.** The reviewers' text: "Until decision 2 is answered, a rule change may only change
-    answers that are not saved."
+  - **Under decision 2** (answered 2026-12-11; the dated rule before the paragraph on order and limits, below).
+    The reviewers' line, as relayed (N33): "Under decision 2, a rule change may not change a saved answer that was
+    not itself corrected; such a change is a loss, and the trial refuses it. The item step's re-teach also passes
+    the per-change check: a re-teach that loses another saved answer on the copy is held and named, not applied."
   - **Owed before any build.** The supersede rows with the measured item read, including the case where it fails,
     and the pre-data line fixing k, the held-out probe key and the scope definition. A rule that depends on item
     features and not on labels needs its own pre-data amendment.
 
-  Not pre-registered. Nothing here is built or run. Reviewers C and D and the G5 thread have not read this wording.
+  Not pre-registered. Nothing here is built or run. Reviewers C and D read this note on 2026-12-11 and set two
+  changes, which are folded above (as relayed, note N33). The G5 thread has not read it.
 - **G6 / T114 — sleep and durable memory (the owner's #4), after R2/R3.**
   - (a) Measure the incumbent sleep pruners first. Each owes a pre-registered neuter-A/B bar; a
     miss retires it or requires a justified P3 exemption.
