@@ -306,15 +306,18 @@ def test_joiner_depths_follow_the_rows_and_label_reach():
         joiners = [p for p in pres if p >= rp.N]
         assert depth[j] == (1 + max(depth[p] for p in joiners) if joiners else 0)
         assert (label[j] == "BORN_FED") == any(p < rp.N for p in pres)
-    groups = fr.drift_bands(depth)
+    groups, deepest = fr.drift_bands(depth)
     assert sum(len(u) for _, u in groups) == 384 - rp.N
+    assert set(deepest[1]) <= set(groups[-1][1])
     assert all(len(u) >= fr.DRIFT_MIN_BAND for _, u in groups[1:])
 
 
 def test_drift_bands_merge_a_thin_deep_band_downward():
-    depth = {i: 0 for i in range(20)} | {100: 9, 101: 1, 102: 1, 103: 1, 104: 1, 105: 1}
-    groups = dict(fr.drift_bands(depth))
-    assert set(groups) == {"0-0", "1-"} and 100 in groups["1-"]
+    depth = {i: 0 for i in range(40)} | {100: 9} | {200 + i: 1 for i in range(20)}
+    groups, deepest = fr.drift_bands(depth)
+    groups = dict(groups)
+    assert set(groups) == {"0-0", "1-"} and 100 in groups["1-"]  # the 1-joiner 8+ band merged
+    assert deepest == ("8-", [100])  # reported beside, unmerged
 
 
 def test_drift_reading_gates_gain_one_on_every_band():
@@ -335,3 +338,43 @@ def test_drift_reading_gates_gain_one_on_every_band():
     assert fr.drift_reading([cell(0.84, 0.86)])["verdict"] == "FAIL"  # the deep band breaches
     assert fr.drift_reading([cell(0.84, 0.85), cell(1.0, 1.0, gain=3.0)])["verdict"] == "PASS"
     assert fr.drift_reading([cell(0.9, 0.85)])["verdict"] == "FAIL"
+
+
+def x3_wrap(pool):
+    """Planted fail (C+D r1 item 3, D's blocker): the same coin-off joins with each joiner's row
+    weights scaled x3 within sign."""
+
+    class X3(type(pool)):
+        def apply_join(self, record, *, dry=False):
+            record = dict(record, w_row=[3.0 * x for x in record["w_row"]])
+            return super().apply_join(record, dry=dry)
+
+    pool.__class__ = X3
+    return pool
+
+
+def test_the_x3_plant_reads_fail_at_1024():
+    """Dev seed 0 (the tests' seed): the plant must FAIL the gain-1.0 gate at 1,024; the
+    confirmatory plant run repeats it on its own board seed."""
+    cells = fr.drift_seed(SEED, marks=(1024,), wrap=x3_wrap)
+    assert fr.drift_reading(cells)["by_mark"][1024] == "FAIL"
+
+
+def test_the_lift_binds_to_the_largest_mark_that_passed_with_all_below():
+    def cell(n, p90):
+        q = [0.0, 0.0, 0.1, p90, 1.0]
+        return {
+            "seed": 1,
+            "n": n,
+            "stream": "rank1",
+            "gain": 1.0,
+            "born": [0.0, 0.0, 0.1, 0.8, 1.0],
+            "joiners": q,
+            "bands": {},
+            "law_not_met": [],
+        }
+
+    r = fr.drift_reading([cell(1024, 0.8), cell(2048, 0.8), cell(4096, 0.9)])
+    assert r["by_mark"] == {1024: "PASS", 2048: "PASS", 4096: "FAIL"} and r["lift_to"] == 2048
+    assert fr.drift_reading([cell(1024, 0.9), cell(2048, 0.8)])["lift_to"] is None
+    assert fr.drift_reading([cell(n, 0.8) for n in fr.DRIFT_MARKS])["lift_to"] == 4096

@@ -2345,7 +2345,7 @@ def cov_reading(born_cells, cells, margins, *, halfperm=None):
 # Drift ruling past 1,024 (docs/handoff/join-scale/DRIFT-READ-LINE-1211.md, C+D 2026-12-11 ~06:03Z)
 DRIFT_MARKS = (1024, 2048, 4096)
 DRIFT_BANDS = ((0, 0), (1, 1), (2, 3), (4, 7), (8, None))  # joiner-to-joiner chain depth bands
-DRIFT_MIN_BAND = 5  # a band with fewer joiners merges into the band below it (line item 3)
+DRIFT_MIN_BAND = 20  # C+D r1: a band with fewer joiners merges into the band below it (item 3)
 DRIFT_SLACK = 0.05  # line item 4: the one allowance, absolute, fixed before the read
 DRIFT_GATE_GAIN = 1.0
 
@@ -2370,16 +2370,18 @@ def joiner_depths(pool):
 
 def drift_bands(depth):
     """Line item 3: joiners grouped by DRIFT_BANDS; a band under DRIFT_MIN_BAND joiners merges into
-    the next lower band (repeated from the deepest), so the deepest band is always gated."""
+    the next lower band (repeated from the deepest), so the deepest band is always gated. Returns
+    (groups, deepest): `deepest` = the deepest unmerged band's (name, units), reported beside."""
     groups = []
     for lo, hi in DRIFT_BANDS:
         units = [j for j, d in depth.items() if d >= lo and (hi is None or d <= hi)]
         if units:
             groups.append([f"{lo}-{'' if hi is None else hi}", units])
+    deepest = tuple(groups[-1]) if groups else None
     while len(groups) > 1 and len(groups[-1][1]) < DRIFT_MIN_BAND:
         name, units = groups.pop()
         groups[-1] = [f"{groups[-1][0].split('-')[0]}-{name.split('-')[1]}", groups[-1][1] + units]
-    return groups
+    return groups, deepest
 
 
 def _rate_quantiles(rate):
@@ -2389,20 +2391,22 @@ def _rate_quantiles(rate):
     return q
 
 
-def drift_seed(seed, marks=DRIFT_MARKS, streams=DOSE_STREAMS):
+def drift_seed(seed, marks=DRIFT_MARKS, streams=DOSE_STREAMS, wrap=None):
     """One seed of the drift read: coin-off seed-law joins (dose law) to each mark; per mark,
     stream and gain, the born units' and the joiners' firing-rate quantiles, overall and per depth
-    band, the longest chain and the reach-label counts."""
+    band, the longest chain and the reach-label counts; report-only beside them: the deepest
+    unmerged band's own quantiles, the max joiner rate and the count of joiners above born p99.
+    `wrap` is the tests' plant hook (dose_snapshots)."""
     import copy
 
     from snn_data_lake.reservoir import recurrent_pool as rp
 
-    snaps, meta = dose_snapshots(seed, coin=False, marks=(rp.N, *marks))
+    snaps, meta = dose_snapshots(seed, coin=False, wrap=wrap, marks=(rp.N, *marks))
     cells = []
     for mark in marks:
         snap = snaps[mark]
         depth, label = joiner_depths(snap)
-        bands = drift_bands(depth)
+        bands, deepest = drift_bands(depth)
         counts = {
             k: sum(v == k for v in label.values()) for k in ("BORN_FED", "JOINER_FED", "UNREACHED")
         }
@@ -2423,6 +2427,15 @@ def drift_seed(seed, marks=DRIFT_MARKS, streams=DOSE_STREAMS):
                         "bands": {b: {"n": len(u), "q": q(u)} for b, u in bands},
                         "longest_chain": max(depth.values()),
                         "reach": counts,
+                        "deepest_unmerged": {
+                            "band": deepest[0],
+                            "n": len(deepest[1]),
+                            "q": q(deepest[1]),
+                        },
+                        "joiner_max": float(rate[rp.N : mark].max()),
+                        "joiners_above_born_p99": int(
+                            np.sum(rate[rp.N : mark] > np.quantile(rate[: rp.N], 0.99))
+                        ),
                         "unreached": sorted(j for j, v in label.items() if v == "UNREACHED"),
                         "law_not_met": meta["law_not_met"],
                     }
@@ -2432,21 +2445,39 @@ def drift_seed(seed, marks=DRIFT_MARKS, streams=DOSE_STREAMS):
 
 def drift_reading(cells):
     """Line item 4: at input gain 1.0, every (seed, mark, stream) cell must hold joiner p90 <= born
-    p90 + DRIFT_SLACK overall and in every band (the deepest included). PASS only if every cell
-    holds; any breach is FAIL with the cells named. Other gains are reported beside, not gated."""
+    p90 + DRIFT_SLACK overall and in every band (the deepest included). Per mark PASS only if every
+    cell at that mark holds and every join met the law; any breach is FAIL with the cells named.
+    Item 6 (C+D r1): the limit lifts to the largest mark M such that every mark up to M passes
+    (`lift_to`, None if 1,024 fails). Other gains are reported beside, not gated."""
     p90 = DOSE_RATE_QUANTILES.index(0.9)
-    breaches, gated = [], 0
+    breaches, gated = [], {}
     for c in cells:
         if c["gain"] != DRIFT_GATE_GAIN:
             continue
         bar = c["born"][p90] + DRIFT_SLACK
         for part, q in [("all", c["joiners"]), *[(b, v["q"]) for b, v in c["bands"].items()]]:
-            gated += 1
+            gated[c["n"]] = gated.get(c["n"], 0) + 1
             if q[p90] > bar:
                 breaches.append((c["seed"], c["n"], c["stream"], part, q[p90], c["born"][p90]))
     law = sorted({c["seed"] for c in cells if c["law_not_met"]})
-    verdict = "PASS" if gated and not breaches and not law else "FAIL"
-    return {"verdict": verdict, "gated_cells": gated, "breaches": breaches, "law_not_met": law}
+    by_mark = {
+        m: "PASS" if gated.get(m) and not law and not any(b[1] == m for b in breaches) else "FAIL"
+        for m in sorted({c["n"] for c in cells})
+    }
+    lift_to = None
+    for m in sorted(by_mark):
+        if by_mark[m] != "PASS":
+            break
+        lift_to = m
+    verdict = "PASS" if by_mark and all(v == "PASS" for v in by_mark.values()) else "FAIL"
+    return {
+        "verdict": verdict,
+        "by_mark": by_mark,
+        "lift_to": lift_to,
+        "gated_cells": sum(gated.values()),
+        "breaches": breaches,
+        "law_not_met": law,
+    }
 
 
 def main():
