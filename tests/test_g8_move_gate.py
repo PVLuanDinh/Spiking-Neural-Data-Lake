@@ -288,7 +288,11 @@ def test_legacy_layer_holds_exactly_the_moved_modules_and_the_provider_returns_i
     # 2026-12-10, landing the G3 filtered-births stack (3426012c, ours 346 above) onto origin/main
     # 6380fd80 (theirs 353 above): both histories are kept. Measured by import on the merged
     # tree: 358 (the arithmetic 346 + 353 - 341 agrees; the sets were not diffed).
-    assert len(S._MOVED) == 358 and "claustrum" not in S._MOVED
+    # 2026-12-11, landing lane: six P4c promotions after that measurement add six REGIONS-only
+    # instrument rows (gap4_refusal_count 4ba7754fb; growth_stop_copy_read,
+    # g3_learnability_classify, retention_fresh_block, widening_runs bb36e2be0; g3_births_power_sim
+    # 306013bfa): 358 + 6 = 364, measured by import and diffed as sets against 2a4eaf80a.
+    assert len(S._MOVED) == 364 and "claustrum" not in S._MOVED
     assert {"grower", "organoid_ingest", "p5b_gate", "rpe_charge", "readout_staleness"} <= set(
         S._MOVED
     )  # A-m2
