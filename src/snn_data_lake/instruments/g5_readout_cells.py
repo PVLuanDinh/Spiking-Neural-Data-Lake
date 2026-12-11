@@ -617,10 +617,8 @@ class BrainProducer:
 
     @staticmethod
     def to_signed(modulator, lr_gain):
-        t = modulator.tonic_lr
-        if lr_gain >= t:
-            return (lr_gain - t) / (modulator.LR_MAX - t)
-        return (lr_gain - t) / (t - modulator.LR_MIN)
+        # GAP5 V2: delegates to THE one conversion (DopamineModulator.signed_factor)
+        return modulator.signed_factor(lr_gain)
 
     @staticmethod
     def agree(expected, r, rpe_n):

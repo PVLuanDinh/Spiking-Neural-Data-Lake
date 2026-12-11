@@ -356,6 +356,17 @@ GRADIENT_CLAIM = {
 }
 
 
+# GAP5 (gap 2.3 item 5): extracted from _argmax_label so the return edge's charge harness
+# (instruments/port_charge_probe, grown_drive_in) runs THE consumer, never a re-implementation
+# (the T027/T028 lesson).
+def grown_argmax(drives, grown):
+    """The response index from the learner's own drives plus the grown units' returned drives
+    (`grown`: one per response, or None when no grown context is bound). Ties -> lowest index."""
+    if grown is not None:
+        drives = [a + b for a, b in zip(drives, grown, strict=True)]
+    return max(range(len(drives)), key=lambda k: drives[k])
+
+
 class SpikingInteractionLearner:
     """A reward-modulated spike-timing associative learner over a small fixed set of responses.
 
@@ -501,13 +512,11 @@ class SpikingInteractionLearner:
 
     def _argmax_label(self, code):
         drives = [self._drive(n, code) for n in self.neurons]
-        if self._g9_context is not None:
-            from snn_data_lake.readout.posed_problem import chat_grown_drives
+        if self._g9_context is None:
+            return grown_argmax(drives, None)
+        from snn_data_lake.readout.posed_problem import chat_grown_drives
 
-            drives = [a + b for a, b in zip(drives, chat_grown_drives(self, code), strict=True)]
-        return max(
-            range(len(drives)), key=lambda k: drives[k]
-        )  # ties -> lowest index (deterministic)
+        return grown_argmax(drives, chat_grown_drives(self, code))
 
     def _deposit(self, li, code, d):
         """One R-STDP deposit onto response neuron `li`: present the stimulus spike train, fire the
@@ -2754,7 +2763,8 @@ def _conversation_generalization_selfcheck():
 
 
 def declare_ports(manifest):
-    """FCC E5 registrant: the readout's three IN ports (features_in, reward_in, grown_drive_in)."""
+    """FCC E5 registrant: the readout's IN ports (features_in, reward_in, grown_drive_in, and
+    GAP5 V2's teach_in)."""
     from snn_data_lake.engine.wiring_manifest import Port
     from snn_data_lake.readout import _IXN_INTENTS
     from snn_data_lake.reservoir.recurrent_pool import N as _pool_units
@@ -2789,9 +2799,11 @@ def declare_ports(manifest):
     # and check_types enforces unit EQUALITY along the edge (engine/wiring_manifest.py:
     # 202-223) -- a consumer-only "signed" unit reds the edge, and inventing a unit is
     # refused. OFF the wire, the deposit's third factor is SIGNED: the posed-path producer
-    # converts the modulator's output in BrainProducer.to_signed
-    # (instruments/g5_readout_cells.py:619-623, applied at :639) to [-1,+1], and this
-    # module's own interact TEACHING branch (the method above) deposits -1.0 directly --
+    # converts the modulator's LEARNING-RATE GAIN to [-1,+1] through THE one conversion,
+    # competence_executive.DopamineModulator.signed_factor (GAP5 V2; BrainProducer.to_signed
+    # delegates to it), and this
+    # module's own interact TEACHING branch (the method above) deposits -1.0 directly (its
+    # own producer and port since GAP5 V2: brain.teach_out -> teach_in, below) --
     # values level01 cannot carry. The manifest has no signed unit and no way to name a
     # hop, so the MISMATCH stays disclosed (here and in LANE-REPORT-E5.md) as a FINDING:
     # this row names the WIRE's payload; the sign is added beyond the port, off the
@@ -2831,6 +2843,24 @@ def declare_ports(manifest):
         ),
     )
     manifest.declare_edge("grown_code", "return_out", "interaction_learning", "grown_drive_in")
+    # GAP5 V2 (decided 2026-12-05, reviewers C + D): the TEACHING branch of interact (a label
+    # feedback deposits +1 on the taught neuron, -1 on a wrong answer) is its own producer and
+    # its own port, apart from reward_in. arbitrate: one taught label per turn (key dtype).
+    manifest.declare_port(
+        "interaction_learning",
+        Port(
+            name="teach_in",
+            region="cortex",
+            shape=(1,),
+            dtype="key",
+            unit="response_label",
+            encoding="EVENT",
+            kind="IN",
+            declaring_module="interaction_learning",
+            join_policy="arbitrate",
+        ),
+    )
+    manifest.declare_edge("brain", "teach_out", "interaction_learning", "teach_in")
 
 
 def main():
