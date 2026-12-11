@@ -192,9 +192,14 @@ ENGINE_INSTRUMENTS_ALLOWLIST = {
     # PR 23; precedent: the D14 row above). It retires with commit 9, when the mask transaction's
     # write half and joint_mask_search.mask_digest move governed-side together.
     ("growth.grower", "instruments.sleep_mask_apply"): 1,  # commit 9: with the retention cut
-    # readout/posed_problem.py -- 4 statements, all function-local
-    ("readout.posed_problem", "instruments.g5_part_d_cells"): 2,  # commit 8: -> readout
-    ("readout.posed_problem", "instruments.g5_readout_cells"): 2,  # commit 8: -> readout
+    # readout/posed_problem.py -- 7 statements, all function-local. The list GROWS by 3, against
+    # "the list may only shrink": disclosed 2026-12-11 (found by `policy_manifest --certify` on PR 23
+    # c54243ddb; precedent: the D14 and grower rows above). Added on the PR 18/23 lineage, none on
+    # main: carrier binding item 2 (da17959f, _behaviour_digest: g5_part_d_cells + g5_readout_cells,
+    # the probe twin) and unit-to-answer piece 1 (7a951ce3, PosedActor._effect_read_teach:
+    # g5_readout_cells). All retire with commit 8 (g5_* -> readout). A+B review.
+    ("readout.posed_problem", "instruments.g5_part_d_cells"): 3,  # commit 8: -> readout
+    ("readout.posed_problem", "instruments.g5_readout_cells"): 4,  # commit 8: -> readout
 }
 
 
