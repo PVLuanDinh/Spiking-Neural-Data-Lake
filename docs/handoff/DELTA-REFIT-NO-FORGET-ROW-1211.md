@@ -345,3 +345,50 @@ as a formula: the check holds O(R x L) per chunk (R = 65,536 rows, L filled unit
 spikes R x L, scores R x m, temporaries of the same shape) and never the store at once. It is MET when the
 Python heap peak per check stays within that formula and RSS does not grow across 20 checks. A growth on
 every check is a leak and fails the line.
+
+## 10. Switch-off path, design r0 (2026-12-11; A+B ask of 12:29Z). DRAFT, not built
+
+**Why there must be one, and what it may not do.** After switch-on, a flag-off boot now refuses
+(PR 69 61199982), which is safe but leaves no rollback if full history itself misbehaves. A
+switch-off must not bring back the window refit. That refit re-solves beta from the last 1,000
+pairs and prunes without the archive check, which is the forgetting the owner ruled out (2026-12-11
+08:15Z). So "convert the archive back to the window form" is not offered. Any conversion would pass
+its loss check only by refusing every later refit, which is the suspend below.
+
+**Recommendation: SUSPEND (read-only).** A boot with `NORD_FULL_HISTORY=suspend` on a home whose
+blob carries full-history state:
+1. Loads the grown model exactly (W, b, beta, unit ids) and the archive state, read-only.
+2. Runs no refit: every refit is refused with cause "fh_suspended", recorded. No birth, prune or
+   stage, and the count store is not opened or written.
+3. Online readout frozen: no `learn()` between refits. Without the next full-history solve to
+   re-fit over every pair, online updates would drift archived answers unchecked. Wake decisions
+   still read the model.
+4. Every percept is still journaled (the lake stays whole). Evictions keep counting in
+   `_n_evicted`, so a later resume reconciles from the journal's count (`reconcile_archive`, built).
+5. Every save carries the archive fields forward unchanged (`arch_*`, the dirty bit, filling list),
+   so the record never loses them. A plain flag-off boot still refuses.
+6. Resume = boot with `NORD_FULL_HISTORY=1`. Pairs evicted during the suspension are backfilled by a
+   rebuild stage. The store is re-validated on open and rebuilt on any mismatch, never patched.
+
+**Loss check.** Nothing changes weights while suspended, so the check is an identity: W, b and beta
+bytes, the unit ids and every archived pair's answer must be equal at suspend boot, at every save
+while suspended, and at resume.
+
+**Reds (to build after confirm).**
+- On -> suspend -> restart (suspend) -> on, real Brain children on a throwaway home (as
+  tests/test_full_history_brain.py): grown units, W/b/beta bytes, archive G/H/u bytes and every
+  archived answer intact across the chain; pairs evicted while suspended are backfilled at resume.
+- Suspended refit refused ("fh_suspended") and online learn not called (spy). A save while
+  suspended carries `arch_*` byte-equal.
+- Plain off still refuses; an unknown NORD_FULL_HISTORY value refuses ("1", "suspend" or unset only).
+- Planted faults: a suspended refit allowed -> the identity red fails; `arch_*` dropped on save ->
+  the resume red fails.
+
+**Cost and open points for A+B.**
+(a) Suspend stops growth and online learning. Is a no-learning rollback acceptable, or must suspend
+keep online learning with a per-save answer check? Recommend frozen: it is the only form that
+needs no archive read.
+(b) Who may set suspend on the live brain: the same reviewed-recommendation rule as switch-on
+(Luan 09:31Z), with a backup first.
+(c) A real return to the window form stays out of scope. It forgets by design, so it would need
+the owner's own ruling.
