@@ -312,6 +312,25 @@ def test_r_restart_statistics_round_trip_byte_exact():
         _engine(60, False, 3, lake).restore_growth_state(blob)
 
 
+def test_a_save_flushes_the_store_so_it_vouches_for_the_saved_count():
+    """Found by the real-Brain chain red (2026-12-11): pending store rows were not flushed by a
+    save, so every restart's store open failed ("rows") and rebuilt. A save now flushes first."""
+    from snn_data_lake.growth.neurogenesis_engine import CountStore
+
+    e, lake, _, _ = _two_phase(60, True)
+    _teach(e, [0, 1], 5, random.Random(4), lake.log[-1][1])  # evictions pend in the store
+    assert e._store._pend_k
+    e.growth_state_bytes()
+    a = e._arch
+    st, why = CountStore.open(
+        e.count_store_root,
+        T=e._T,
+        rows=e._n_evicted,
+        units=dict(zip(a["ids"], a["crc"], strict=True)),
+    )
+    assert st is not None, why
+
+
 def test_r_off_flag_off_writes_no_archive_and_holds_the_buffer_as_today():
     e, _, _, _ = _two_phase(60, False)
     blob = e.growth_state_bytes()
@@ -461,6 +480,13 @@ def test_journal_archive_reader_streams_a_throwaway_home(tmp_path):
     assert want and [p for p in read() if p is not None] == want
     assert [p for p in read() if p is not None] == want  # again, from the cached proof fold
     assert sum(read.tally.values()) > 0  # refusals are counted, by reason
+    # the live wiring passes the learner's CURRENT unit count: a count that grows re-folds the
+    # proofs and reads what a boot at that count hydrates (a count frozen at boot read 0 pairs)
+    n = [2]
+    live = journal_archive_reader(path, width=8, n_units=lambda: n[0])
+    small = [p for p in live() if p is not None]
+    n[0] = 9
+    assert [p for p in live() if p is not None] == want and len(small) < len(want)
 
 
 # ---- r2 (design row section 9, A+B rulings and folds of 2026-12-11) -----------------------------
@@ -826,7 +852,8 @@ def test_r2_c7_pairs_evicted_after_the_save_are_backfilled_never_skipped():
     _teach(e, [0, 1, 2, 3], 30, random.Random(9), lake.log[-1][1])  # evicts 30 more, no refit
     assert e._n_evicted == blob_n + 30
     total = _hydrate(r, lake)
-    assert r.reconcile_archive(total) == e._n_evicted and r._need_rebuild
+    assert r.reconcile_archive(total) == e._n_evicted and r._catchup_to == e._n_evicted
+    # the empty store cannot vouch for the saved rows: the catch-up falls back to a full backfill
     assert r._fh_gate() == "count_store_rebuild"  # no refit on an archive it cannot vouch for
     while r._stage is not None:
         r._fh_advance()

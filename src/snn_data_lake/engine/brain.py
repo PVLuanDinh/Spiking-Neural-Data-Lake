@@ -1921,10 +1921,17 @@ class Brain:
             import torch
 
             from snn_data_lake.growth.neurogenesis_engine import (
-                FullHistoryStatePresent as fh_present,
+                FullHistoryRefused as fh_present,
             )
             from snn_data_lake.growth.neurogenesis_engine import NeurogenesisSelfImprove
 
+            fh_mode = {None: False, "1": True, "suspend": "suspend"}.get(
+                os.environ.get("NORD_FULL_HISTORY"), "?"
+            )
+            if fh_mode == "?":  # fail closed: a typo must never boot a mode nobody chose
+                raise fh_present(
+                    f"NORD_FULL_HISTORY={os.environ.get('NORD_FULL_HISTORY')!r}: only 1, suspend or unset"
+                )
             dev = device
             if dev == "cuda" and not torch.cuda.is_available():
                 dev = "cpu"
@@ -1942,9 +1949,10 @@ class Brain:
                 # from its kind name; the live instrument scores before it learns on every wake percept.
                 online_readout="delta",
                 # DELTA-REFIT-NO-FORGET r2 (Luan 2026-12-11: "Readout that forgets by design is not
-                # acceptable"): dormant until its switch-on restart sets NORD_FULL_HISTORY=1. Only a
-                # persisting Brain has a journal to read and a home for the count store.
-                full_history=self._persist and os.environ.get("NORD_FULL_HISTORY") == "1",
+                # acceptable"): dormant until its switch-on restart sets NORD_FULL_HISTORY=1;
+                # "suspend" = the read-only switch-off (row section 10). Only a persisting Brain has a
+                # journal to read and a home for the count store.
+                full_history=self._persist and fh_mode,
             )
             # RESTORE the grown substrate from the one durable lake. Before this the engine was
             # rebuilt empty on every start, and the daemon relaunches on every new commit (~20 times
@@ -1995,6 +2003,11 @@ class Brain:
                     # ...but a load fault must not leave growth open beside active ledger units
                     # (reviewer A, C1 leftover): the no-blob restore closes growth in that case
                     eng.restore_growth_state(None)
+            if eng.fh_suspended:  # A+B: visible at every boot (and in the status)
+                import time
+
+                eng.fh_suspended_since = eng.fh_suspended_since or time.time()
+                print(f"[full_history] {eng.full_history_status()}", flush=True)
             return eng
         except fh_present:
             raise
@@ -8697,7 +8710,7 @@ class Brain:
                     events, n_units=held, current_session=int(self._session)
                 )
                 if self.neuro.full_history:
-                    self._wire_full_history(held)
+                    self._wire_full_history()
                 # D2: the durable prototype count, restored here and advanced only by a landed flush
                 self._r2_proto_boot = self._r2_proto_flushed = held
             except (
@@ -8708,7 +8721,7 @@ class Brain:
         self.neuro.transition_sink = self._record_percept
         return True
 
-    def _wire_full_history(self, held):
+    def _wire_full_history(self):
         """DELTA-REFIT-NO-FORGET r2 live wiring (construction only, after hydration): the grower's
         archive reader is THIS lake's journal (the same pairs, order and checks as hydration), and its
         count store is a derived sidecar beside the lake. The journal decides how many pairs lie
@@ -8726,7 +8739,7 @@ class Brain:
         neuro.archive_reader = journal_archive_reader(
             lake,
             width=int(m.d_in) if m is not None and m.d_in else None,
-            n_units=held,
+            n_units=lambda: int(self.brain.arm.learner.n_units),  # live: the learner grows
             current_session=int(self._session),
         )
         neuro.count_store_root = str(Path(lake).parent / "full_history_counts")

@@ -564,7 +564,11 @@ def journal_archive_reader(path, *, width, n_units, current_session=None):
         unpack_episode,
     )
 
-    cache = {"off": None, "ino": None, "fold": _ProofFold(width, n_units)}
+    # `n_units` may be a callable (the live wiring): the learner gains units during a session, and a
+    # count frozen at boot refuses every later pair as "vocab" (found by the real-Brain chain red,
+    # 2026-12-11). The proof fold depends on it, so a changed count starts the fold again.
+    count = n_units if callable(n_units) else (lambda: n_units)
+    cache = {"off": None, "ino": None, "n": count(), "fold": _ProofFold(width, count())}
     tally = Counter()
 
     def episodes(log, start=None, sink=None):
@@ -587,8 +591,9 @@ def journal_archive_reader(path, *, width, n_units, current_session=None):
         log = SimpleNamespace(path=resolved)
         log.replay_located = lambda start=None: BinLog.replay_located(log, start)
         st = os.stat(log.path)
-        if cache["ino"] != st.st_ino or (cache["off"] or 0) > st.st_size:
-            cache.update(off=None, ino=st.st_ino, fold=_ProofFold(width, n_units))
+        n = count()
+        if cache["ino"] != st.st_ino or (cache["off"] or 0) > st.st_size or cache["n"] != n:
+            cache.update(off=None, ino=st.st_ino, n=n, fold=_ProofFold(width, n))
         fold, end = cache["fold"], [cache["off"]]
         for i, event in enumerate(episodes(log, cache["off"], lambda o: end.__setitem__(0, o))):
             fold.feed(event)  # a refusal raises before the offset below moves: it repeats
@@ -603,7 +608,11 @@ def journal_archive_reader(path, *, width, n_units, current_session=None):
     return read
 
 
-class FullHistoryStatePresent(RuntimeError):
+class FullHistoryRefused(RuntimeError):
+    """A full-history boot refusal that blocks Brain construction, loudly (fail closed)."""
+
+
+class FullHistoryStatePresent(FullHistoryRefused):
     """A flag-OFF engine was handed a blob that carries full-history state (A+B, 2026-12-11). It is
     never dropped and the engine never boots ungrown beside it: construction refuses, loudly, until a
     reviewed switch-off path exists."""
@@ -823,6 +832,14 @@ class NeurogenesisSelfImprove:
     ):
         self.refit_every = int(refit_every)
         self.full_history = bool(full_history)
+        # switch-off path r0 (row section 10, A+B 2026-12-11): "suspend" = read-only. The model and
+        # the archive load exactly; no refit, no stage, no store write, the online readout frozen;
+        # every save carries the archive forward. Only the percept grower and its readout freeze.
+        self.fh_suspended = full_history == "suspend"
+        self.fh_suspended_since = None  # unix time of the first suspended boot (rides in the blob)
+        self._catchup_to = None  # resume: the journal's evicted count the archive must reach
+        self._catchup = None  # the catch-up's open reader {"it", "i"}
+        self._in_catchup = False  # True only while the catch-up folds a journal pair
         self.gram_refit = bool(gram_refit)
         #: full_history: callable() -> every pair in journal order as (pack_percept(x) string,
         #: category), or None (a progress tick); `journal_archive_reader` is the lake's. Read only by
@@ -1083,7 +1100,9 @@ class NeurogenesisSelfImprove:
                 self.live_n += 1
                 self.live_correct += int(pred == cat)
                 self.live_persist += int(self._prev_cat == cat)
-                if self.online_readout is not None:  # L1c: learn from the pair just scored
+                if (
+                    self.online_readout is not None and not self.fh_suspended
+                ):  # L1c; frozen in suspend
                     self._readout_charge += self.online_readout.learn(m, S[0], cat)
         self._prev = feats
         self._pending_prediction = None
@@ -1147,7 +1166,7 @@ class NeurogenesisSelfImprove:
         if self._awake:  # the first sleep tick after a wake: a new sleep (T5, O-C)
             self._awake = False
             self._sleep_n += 1
-        if self.full_history:  # r2 9.3: one bounded chunk of the running stage, every sleep tick
+        if self.full_history and not self.fh_suspended:  # r2 9.3: one bounded chunk per sleep tick
             self._fh_advance()
         if self.ticks % self.refit_every == 0:
             self._refit()
@@ -1527,12 +1546,16 @@ class NeurogenesisSelfImprove:
 
     def _fh_gate(self):
         """None when a full-history refit may run, else its refusal cause (recorded, never raised)."""
+        if self.fh_suspended:  # switch-off r0: read-only, nothing that could change an answer
+            return "fh_suspended"
         if self.archive_refused is not None:
             return "archive_refused"
         if self.count_store_root is None:
             return "count_store"
         if self._n_evicted and self.archive_reader is None:
             return "archive_reader"
+        if self._catchup_to is not None and not self._catchup_open():
+            return "archive_catchup"  # resume: pairs evicted while suspended are not folded yet
         try:
             if not self._store_ready():
                 return "count_store_rebuild"
@@ -1617,6 +1640,10 @@ class NeurogenesisSelfImprove:
         if self.archive_refused is not None or self.count_store_root is None:
             return
         try:
+            if self._catchup_to is not None and self.archive_reader is not None:
+                if not self._catchup_open():
+                    self._catchup_step()
+                    return
             if self._store is None and self._stage is None:
                 self._store_ready()
             waiting = [u for u in self._filling if u not in set(self.births_refused)]
@@ -1792,7 +1819,13 @@ class NeurogenesisSelfImprove:
 
     def _archive_evicted(self, x, y):
         """Fold one evicted pair into the statistics of the filled units and append its counts to the
-        store. While a rebuild runs, the rebuild covers it."""
+        store. While a rebuild runs, the rebuild covers it. Suspended: nothing is counted (the journal
+        keeps the pair; resume folds it)."""
+        if self.fh_suspended:
+            return
+        if self._catchup_to is not None and not self._in_catchup:
+            self._catchup_to += 1  # a live eviction during a catch-up: journaled, folded in order
+            return
         if self._store is None and self._stage is None and self.count_store_root is not None:
             try:
                 self._store_ready()  # opened before this pair counts, so the row check is exact
@@ -1904,13 +1937,84 @@ class NeurogenesisSelfImprove:
 
     def reconcile_archive(self, total):
         """Boot, after hydration (the Brain's live wiring): the journal holds `total` admitted pairs and
-        the buffer the last of them, so `total - len(buffer)` lie before it. When the restored blob
-        counts otherwise (a first switch-on, or pairs evicted after the last save) the archive is
-        backfilled by a rebuild stage. Returns the journal's count."""
+        the buffer the last of them, so `total - len(buffer)` lie before it. More than the blob
+        counts (pairs evicted while suspended, or after the last save): a CATCH-UP folds only those
+        pairs, if the store vouches for the rows it has; otherwise, or when the blob counts MORE
+        than the journal, a rebuild stage backfills everything. Suspended: nothing moves (the
+        journal keeps every pair; resume reads it). Returns the journal's count."""
         evicted = int(total) - len(self._buf_x)
-        if evicted != self._n_evicted:
+        if self.fh_suspended:
+            return evicted
+        if evicted > self._n_evicted:
+            self._catchup_to = evicted
+        elif evicted < self._n_evicted:
             self.backfill_archive(evicted)
         return evicted
+
+    def _catchup_open(self):
+        """True when no catch-up is pending (or it fell back to a full backfill); False while one runs
+        on an open store that vouches for exactly the rows the blob counts."""
+        if self._catchup_to is None:
+            return True
+        if self._store is None:
+            from pathlib import Path
+
+            a = self._arch_init()
+            st, _why = CountStore.open(
+                Path(self.count_store_root),
+                T=self._T,
+                rows=self._n_evicted,
+                units=dict(zip(a["ids"], a["crc"])),
+            )
+            if st is None:  # the store cannot vouch for the saved rows: one full pass covers all
+                self.backfill_archive(self._catchup_to)
+                self._catchup_to = self._catchup = None
+                return True
+            self._store = st
+        return False
+
+    def _catchup_step(self):
+        """One bounded chunk of the catch-up: skip the archived pairs (read only), then fold each pair
+        evicted while suspended exactly as an eviction folds it (`_archive_evicted`, pair by pair, so
+        the statistics equal a twin that never suspended). Cost: LIF + fold + store O(pairs evicted
+        while suspended); the journal read to reach them is one pass."""
+        import time
+
+        t0 = time.perf_counter()
+        deadline = t0 + self.BIRTH_CHUNK_S
+        st = self._catchup
+        if st is None:
+            st = self._catchup = {"it": iter(self.archive_reader()), "i": 0}
+        try:
+            while self._n_evicted < self._catchup_to:
+                item = next(st["it"], StopIteration)
+                if (
+                    item is StopIteration
+                ):  # never guessed: the journal is shorter than its own count
+                    raise ArchiveReadRefused("catch-up: the journal ended before its boot count")
+                if item is None:
+                    if time.perf_counter() >= deadline:
+                        break
+                    continue
+                if st["i"] < self._n_evicted:
+                    st["i"] += 1
+                    continue
+                text, c = item
+                x = unpack_percept(text)
+                if x is None:
+                    raise ArchiveReadRefused("catch-up: a stored percept is not whole float64s")
+                self._in_catchup = True
+                try:
+                    self._archive_evicted(x, int(c))
+                finally:
+                    self._in_catchup = False
+                st["i"] += 1
+                if time.perf_counter() >= deadline:
+                    break
+        finally:
+            self.stage_holds.append(time.perf_counter() - t0)
+        if self._n_evicted >= self._catchup_to:
+            self._catchup_to = self._catchup = None
 
     def _refit_record(self, cause, *, n_tr, added, pruned, replaced):
         """GAP4 step 7's per-refit record (r21 1.4 and r7, built with step 8): units added and units
@@ -2097,6 +2201,8 @@ class NeurogenesisSelfImprove:
         if (
             self.full_history
         ):  # design r1.1: the archive is grower state (P4b), only when the flag is on
+            if self._store is not None:  # the store's rows must vouch for the count this save
+                self._store.flush()  # records (found by the real-Brain chain red, 2026-12-11)
             extra["arch_n_evicted"] = np.array(int(self._n_evicted), dtype=np.int64)
             # r2: a save during a rebuild (or before a backfill's) cannot vouch for the store
             rebuilding = self._need_rebuild or (
@@ -2104,6 +2210,9 @@ class NeurogenesisSelfImprove:
             )
             extra["arch_dirty"] = np.array(int(rebuilding), dtype=np.int64)
             extra["arch_filling"] = np.array(self._filling, dtype=np.int64)
+            if self.fh_suspended:  # the first suspended boot's time; dropped at resume
+                self.fh_suspended_since = self.fh_suspended_since or time.time()
+                extra["arch_suspended_since"] = np.array(self.fh_suspended_since, dtype=np.float64)
             if self._arch is not None:
                 a = self._arch
                 extra["arch_G"], extra["arch_H"], extra["arch_u"] = a["G"], a["H"], a["u"]
@@ -2396,6 +2505,9 @@ class NeurogenesisSelfImprove:
             # r2: a filling stage does not resume across a restart; it starts again from pair 0
             self._filling = [int(v) for v in z_arch.get("arch_filling", [])]
             self._filling_since = dict.fromkeys(self._filling, int(self._sleep_n))  # age from boot
+            if self.fh_suspended:
+                since = z_arch.get("arch_suspended_since")
+                self.fh_suspended_since = float(since) if since is not None else time.time()
             self._store, self._stage = None, None
             self._arch = None
             if "arch_G" in z_arch:
@@ -2484,7 +2596,22 @@ class NeurogenesisSelfImprove:
             # drawn, migrated legacy units), and a refused restart's named reason (None = none)
             "admission": self.last_admission,
             "growth_refused": self.growth_refused,
+            **({"full_history": self.full_history_status()} if self.full_history else {}),
         }
+
+    def full_history_status(self):
+        """The status line (A+B: suspend must be visible at every boot and in the status)."""
+        if not self.fh_suspended:
+            return "on"
+        import datetime
+
+        since = self.fh_suspended_since
+        when = (
+            "unknown"
+            if since is None
+            else datetime.datetime.fromtimestamp(since, datetime.UTC).strftime("%Y-%m-%dT%H:%MZ")
+        )
+        return f"full-history suspended since {when}, readout frozen, not learning"
 
 
 # -------------------------------------------------------------------------------------------------

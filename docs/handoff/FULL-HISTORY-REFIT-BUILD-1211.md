@@ -551,3 +551,75 @@ pre-existing set (five test_grower, ng_snn_decide prior round trip).
   `acts.has_estop()` and pumps the stop before `turns.pump`. On the base the old pin stays.
 - Checked on a scratch stack (this head + PR 70 a1d86a7f): the pin and the chunk red pass, and both
   strict xfails XPASS (they flip, as intended, once PR 70 lands under this branch).
+
+## Switch-off path r0 BUILT: suspend + resume catch-up (A+B confirm of 12:36Z)
+Design: PR 25 row section 10 (bc63f233) plus A+B's adds. Who may set suspend, resume or switch-on:
+A+B's joint recommendation at a restart, with a verified lake backup first, and Luan told after
+(Luan's 09:31Z rule). Suspend is the safe direction. No window revert is offered: only Luan could
+rule it in.
+
+**Modes** (`NORD_FULL_HISTORY`, read once at Brain construction): unset = off; `1` = on;
+`suspend` = read-only. Any other value REFUSES construction (`FullHistoryRefused`: "only 1, suspend
+or unset"). A plain flag-off boot on full-history state still refuses (`FullHistoryStatePresent`).
+
+**Suspend.** Scope: it freezes ONLY the percept grower and its online readout. Chat and posed
+learners keep running.
+- Model and archive load exactly.
+- Every refit is refused, recorded with cause "fh_suspended": no birth, prune, T5 commit or stage.
+- The count store is never opened or written. `online_readout.learn` is not called.
+- Evictions are not counted (`_n_evicted` frozen). The journal keeps every pair.
+- Every save carries `arch_*` forward byte-for-byte, plus `arch_suspended_since` (the first
+  suspended boot's time, persisted; dropped at resume).
+- Visible: every suspended boot prints `[full_history] full-history suspended since <UTC>,
+  readout frozen, not learning`, and `neuro.state()["full_history"]` shows the same line ("on"
+  when on; absent when off, so flag-off status is unchanged).
+
+**Resume** (`1` after `suspend`): `reconcile_archive` sees the journal count above the saved one
+and starts a CATCH-UP. That is not a rebuild, as long as the store vouches for exactly the saved
+rows; otherwise it falls back to a full backfill.
+- The catch-up skips the archived pairs (read only), then folds each gap pair through
+  `_archive_evicted`, pair by pair, so the result is EXACT against a twin that never suspended.
+- Refits are refused ("archive_catchup") until it lands.
+- A live eviction during the catch-up extends it and is folded in journal order.
+- Cost line: LIF + fold + store writes are O(pairs evicted while suspended). The journal read to
+  reach them is one sequential pass over the lake (frame walk; the proof fold is cached).
+- Bounded chunks: `BIRTH_CHUNK_S` per sleep tick, holds recorded in `stage_holds`.
+
+**Journal intact.** The lake's one compaction, `KnowledgeLog.consolidate` (sleep-time rewrite),
+keeps every non-fact record byte for byte. Percept events are episodes, so pairs evicted while
+suspended are never dropped. Pinned by a red.
+
+**Two live-wiring defects found by the real-Brain chain red, both fixed:**
+1. The live journal reader was built with the learner's unit count frozen at boot. Every pair of
+   the running session was refused as "vocab" (0 pairs read live), so birth stages restarted
+   forever (614 restarts in 1,200 ticks) and new units never filled until a restart. Fix:
+   `journal_archive_reader` takes a callable count (the live wiring passes the learner's current
+   count); a changed count re-folds the proofs. Red: the throwaway-home reader test, with a
+   growing count.
+2. A save did not flush the store's pending rows. A restart's store open failed ("rows", 171 rows
+   behind at 1,460) and rebuilt every time. Fix: `growth_state_bytes` flushes first. Red:
+   `test_a_save_flushes_the_store_so_it_vouches_for_the_saved_count`, which FAILS with the flush
+   removed.
+
+**Reds** (tests/test_full_history_suspend.py, engine level, 7):
+- read-only + archive carried forward;
+- suspend then resume with no evictions = never suspending (model + G/H/u bytes);
+- resume after k = 1 and k = 30 evictions = the twin that stayed on (G/H/u and the next refit's
+  W/b/beta, EXACT, no tolerance);
+- live evictions during the catch-up, folded in order (keys and statistics exact);
+- plain flag-off still refuses;
+- compaction keeps every percept event.
+Planted faults, each turning reds red: suspended refit allowed (2), catch-up skipped (2),
+suspended eviction counted (3), live-eviction deferral removed (1).
+
+Real Brain children (tests/test_full_history_brain.py, `pool`):
+- the fail-closed red;
+- the chain on -> suspend (runs, evicts) -> restart suspended -> resume:
+  - suspended: model digest unchanged, causes only "fh_suspended", the boot line printed, status
+    shown, the since-time persisted across the restart;
+  - resume: a catch-up with NO rebuild and archive n = evicted;
+  - grown units kept;
+  - an unknown value refuses.
+2 pass (64 s).
+
+Checks: 46 + 2 xfail pass. Grower files: the same 6 pre-existing failures.
