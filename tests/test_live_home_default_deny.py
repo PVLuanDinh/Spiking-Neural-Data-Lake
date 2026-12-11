@@ -96,6 +96,16 @@ def test_r5_only_the_two_live_launchers_opt_in():
     assert setters == {"learn_daemon.bat", "integrations/packaging/snn_ui_main.py"}, setters
 
 
+def test_the_live_launchers_set_no_nord_home():
+    """Reviewer B, 12-11: the live lake is the OS profile's default, which the profile check
+    covers. A launcher that ever points NORD_HOME elsewhere moves the live lake out of that
+    check's sight -- this reds first, so the declared-live marker row is built before it lands."""
+    root = pathlib.Path(_SRC).parent
+    for f in ("learn_daemon.bat", "snn-learn-daemon.vbs", "integrations/packaging/snn_ui_main.py"):
+        text = (root / f).read_text(encoding="utf-8", errors="replace")
+        assert "NORD_HOME" not in text, f
+
+
 def _census(d):
     return {
         str(p.relative_to(d)): zlib.crc32(p.read_bytes())
