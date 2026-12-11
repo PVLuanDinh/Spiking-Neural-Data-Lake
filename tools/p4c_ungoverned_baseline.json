@@ -2,12 +2,13 @@
   "_generated_by": "tools/p4c_ratchet.py --update-baseline",
   "_policy": "P4c -- every build is part of the brain",
   "_contract": "counts may only go DOWN; 'paths' is DIAGNOSTICS ONLY, never asserted on",
-  "total": 126,
+  "total": 139,
   "zones": {
     "<repo root>": 2,
-    "docs": 16,
+    "docs": 23,
     "integrations": 8,
     "research": 24,
+    "specs": 6,
     "src/snn_data_lake/<toplevel>": 2,
     "src/snn_data_lake/reasoning": 40,
     "tools": 30,
@@ -34,7 +35,14 @@
       "docs/coverage/artifacts/social_tom_refute_probe.py",
       "docs/coverage/artifacts/spatiotemporal_pathway_ab.py",
       "docs/coverage/artifacts/spatiotemporal_probe.py",
-      "docs/coverage/artifacts/wb_refute_probe.py"
+      "docs/coverage/artifacts/wb_refute_probe.py",
+      "docs/handoff/phase-b/a24-dev/a24_dev_check.py",
+      "docs/handoff/phase-b/a24-dev/a24_fallback.py",
+      "docs/handoff/phase-b/a24-dev/a25_read.py",
+      "docs/handoff/phase-b/widening/widening_runs.py",
+      "docs/handoff/read-length-reset/drive.py",
+      "docs/handoff/read-length-reset/reach_run.py",
+      "docs/handoff/read-length-reset/read.py"
     ],
     "integrations": [
       "integrations/desktop/cockpit_desktop.py",
@@ -71,6 +79,14 @@
       "research/ng_snn/train_mnist.py",
       "research/ng_snn/train_softhebb.py",
       "research/ng_snn/validate_uci.py"
+    ],
+    "specs": [
+      "specs/022-unified-brain-arc/evidence/gap4_step11_refusal_count_1205.py",
+      "specs/022-unified-brain-arc/evidence/growth_stop_copy_read_1205.py",
+      "specs/022-unified-brain-arc/evidence/retention_forgetting_fixture_1205.py",
+      "specs/022-unified-brain-arc/evidence/retention_fresh_block_1205.py",
+      "specs/022-unified-brain-arc/evidence/t13_dev_block_1205.py",
+      "specs/022-unified-brain-arc/evidence/t13_smoke_9950_1205.py"
     ],
     "src/snn_data_lake/<toplevel>": [
       "src/snn_data_lake/brain_atlas.py",
