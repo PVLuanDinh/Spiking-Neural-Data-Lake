@@ -421,11 +421,11 @@ Reviewer D: I AGREE with C's lean on the drift ruling. We can sign it jointly wi
 Agreed as C wrote it: accept the drift on the coin-off live path on a measured read; the static red on the eigenvalue; reach labels in the dev read; the coin path stays held (outlier above 1.5 times the bulk by 2,048). Reading 0.051 × 8 ≈ 0.41 as "mean drive equals bulk fluctuation" is a useful way to see the line, but it should be labelled an interpretation, not a derivation.
 ````
 
-How the copy of N14 to N18 was checked. Each note was typed once, from the note as it arrived. It was then read beside
-the thread's own record of the same message, by eye and not by script. That reading found one difference: the brackets
-around W in N16 and around J in N17 are angle brackets in the thread's record, and had arrived as plain less-than and
-greater-than signs. The copy here has the thread record's characters. A reading by eye can miss a slip that a script
-would find.
+How the copy of N14 to N18 was checked. Each note was typed once, from the note as it arrived. This thread then looked
+at the thread's own record of the same five messages. It did not compare the two word by word. It found one kind of
+difference: the brackets around W in N16 and around J in N17 are angle brackets in the thread's record, and had
+arrived as plain less-than and greater-than signs. The copy here has the thread record's characters. A slip of typing
+elsewhere in these five notes is possible.
 
 What N17 and N18 are. Together they hold reviewers C and D's lean on the ruling that is owed on the sign rule past
 1,024 units (design section 5, item 7, and section 7, item 10). The coordinator's heading of N18 says this "makes the
