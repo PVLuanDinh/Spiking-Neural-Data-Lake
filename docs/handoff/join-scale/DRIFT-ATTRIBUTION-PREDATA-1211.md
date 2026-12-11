@@ -10,8 +10,11 @@ row-scale law. Joins stay off the live brain; the coin path stays held (ROUND2-R
 ## 1. What is being explained
 
 The signed read found joiner p90 firing above born p90 at gain 1.0 (rank1), growing with N, and also
-in depth 0 and 1 bands. Depth 0 means no input from another joiner, so chain gain alone cannot be the
-cause. Candidates in the joiner's own row:
+in depth 0 and 1 bands. **Correction from the fixed reader's re-read (drift-read/RESULT-1211.md):**
+the only depth 0 breaches were seed 48493's "0-0", which no longer breaches once its thin "1-1" merges
+in; no depth 0 band breaches on any seed. Depth 1 still breaches (two seeds, all marks), and depth 1
+already hears one joiner, so chain gain is not ruled out. The arms below still separate the own-row
+causes; the depth bands in 3(b) show how much of each arm's gap sits in the deep band. Candidates:
 
 - **Forcing.** Every entry of a joiner's row whose pre is a signed unit (a joiner, self included) is
   forced to s_pre * |u| (AMENDMENT 1). Born units are unsigned, so their entries keep the raw

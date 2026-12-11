@@ -39,3 +39,18 @@ Medians over 8 seeds, gain 1.0, rank1 (born p90 0.726):
 - JOIN_GROWTH_LIMIT stays 1,024 for coin-off joins. No code change.
 - Even a pass would only have been a precondition. Any live join still needs the NOCOIN contrast
   and Luan's yes, each time. The coin path stays held (ROUND2-RULING-1211.md).
+
+## Re-read with the fixed reader (D, after C's band-merge find)
+
+The nine raw files were re-run at 1935f22a (fixed drift_bands) and read again
+(reread-1935f22a/read.json). **The signed FAIL above governs**; this is recorded beside it.
+
+- Verdict FAIL, by_mark FAIL/FAIL/FAIL, lift_to none, plant fires; 282 gated cells, 36 breaches
+  (signed: 288 and 39).
+- Eight of nine files are byte-identical to the signed ones (cells equal). Only 48493 changed: its
+  19-joiner "1-1" band now merges into "0-0" as "0-1" (49 joiners, gap -0.010 at every mark).
+- Named finding: the three dropped breaches are 48493's "0-0" (30 joiners, +0.060 at 1,024).
+  **After the fix no depth 0 band breaches on any seed.** Depth 1 still breaches (48487 +0.076,
+  48494 +0.061, at all three marks). So the excess is not shown at depth 0; it starts at depth 1
+  (joiners hearing one depth 0 joiner) and is largest in the deep band. The attribution line's
+  premise is corrected to match (DRIFT-ATTRIBUTION-PREDATA-1211.md section 1).
