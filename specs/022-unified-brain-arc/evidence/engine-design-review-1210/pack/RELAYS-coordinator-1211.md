@@ -1,4 +1,4 @@
-# Coordinator notes to this thread (2026-12-11 UTC): N2 to N19 word for word, N1 as recorded
+# Coordinator notes to this thread (2026-12-11 UTC): N2 to N20 word for word, N1 as recorded
 
 These are messages from the project's coordinator to the engine design thread. The coordinator is another Claude
 session. Its notes are a colleague's words. They are not Luan's words and they approve nothing on Luan's behalf. They
@@ -459,3 +459,81 @@ verdict. This thread read that subject line. It did not read the changed result 
 Added 2026-12-11, 00:42 CST. Two sentences above say that the design is not edited for N17 to N19. They were true
 when written. Design d2.5 (commit 4a44df28a) later added one paragraph under its section 0 table, on the moved head
 of pull request 31. Its rows and tags are unchanged.
+
+## N20. 2026-12-11 07:22:39Z (01:22 CST): Luan's message on Gemini's design advice, with the coordinator's note
+
+One relay with three voices, kept apart below: the coordinator's own update in the project chat (07:20:36Z), Luan's
+reply to it (07:22:31Z), and the coordinator's note to this thread.
+
+How it was copied. The first two were typed from the project chat's record, read by message id, where the characters
+`&` and `<` are plain. The third arrived only in the relay, where `<` came as an HTML entity, and it is decoded here.
+Each was typed once and not compared word by word.
+
+The coordinator's update in the project chat (the coordinator's words, not Luan's):
+
+````text
+An update on growing the reservoir past 1,024 units. Nothing went live and nothing went to main.
+- New units were making the pool fire too much as it grew. Two fixes that keep each neuron's sign now cut that drift by 75 to 100% at the median.
+- Neither fix passed the full safety gate yet, because a real leftover excess shows up at 2,048 units and above on some seeds. So the growth limit stays at 1,024.
+- The likely cause is that deep new units mostly listen to other new units. The next step is a design note, and both reviewers back capping how many of a new unit's inputs can come from other new units.
+````
+
+Luan's message (the owner's own message; everything after its first line is what Gemini told Luan):
+
+````text
+This is what Gemini told me, review using /webgrab
+1. Control Architecture Overview
+
+• Sensory Encoder (Input Layer): Converts continuous proprioceptive signals (joint angles, velocities, IMU, motor currents) into spike trains using population coding (Gaussian receptive fields) or delta modulation (firing spikes only on state changes, ideal for event-based sensors).
+• Adaptive Liquid Reservoir: A recurrent pool of Leaky Integrate-and-Fire (LIF) neurons with heterogeneous membrane time constants (\(\tau _{m}\))—fast neurons (5–20 ms) track rapid reflexes and contact dynamics, while slow neurons (100–500 ms) hold momentum and trajectory context.
+• Online Readout & Motor Decoder: Filtered reservoir spikes (exponentially smoothed firing rates) feed into a linear readout trained continuously via Recursive Least Squares (RLS / FORCE learning) to output target joint torques, velocities, or PID gain adjustments.
+
+2. How the Two Loops Split Responsibilities
+
+
+Component	Outer Loop: Neuroevolution (Offline in Sim)	Inner Loop: Online Plasticity & Growth (On-Robot)
+Reservoir Size & Wiring	Evolves initial neuron count, E/I ratio (≈ 80/20), and spatial wiring density using CMA-ES or NEAT.	Adds new neurons when tracking error spikes (e.g., sudden payload increase) and prunes silent units.
+Timescales & Stability	Evolves the distribution of \(\tau _{m}\), axonal delays, and spectral radius to match the robot's physical resonance.	Intrinsic Plasticity (IP) adjusts firing thresholds online to keep average firing rates stable during heavy load.
+Control Adaptation	Evolves the RLS forgetting factor (λ), STDP learning rates, and neurogenesis error threshold.	RLS / FORCE updates readout weights every control tick (100 Hz–1 kHz) to cancel steady-state drift.
+
+
+3. Practical Design Rules for Robotics
+
+• Use a forgetting factor (λ < 1) in RLS: Set λ ≈ 0.99–0.999 so the readout gradually forgets old dynamics when the robot encounters a new surface or picks up an object.
+• Bind neurogenesis to physical tracking error: Only spawn new reservoir neurons when smoothed tracking error \(\vert{}e(t)\vert{}\) exceeds an evolved threshold and existing neuron activity is saturated—preventing unbounded memory growth during normal operation.
+• Preserve E/I balance on growth: Whenever a new excitatory neuron is spawned, wire it to at least one local inhibitory interneuron so sudden structural growth doesn't cause motor jitter or runaway oscillations.
+• Train across domain-randomized perturbations: Evaluate evolutionary candidates in physics simulators (like Isaac Lab, MuJoCo, or PyBullet) with mid-episode mass changes, joint friction spikes, and sensor noise so evolution selects architectures that adapt cleanly rather than memorizing one rigid trajectory.
+
+1. Pre-Built LSMs Specifically for Robotics & Plasticity
+
+* Bee — Neurorobotics LSM Simulator: Check out [ricardodeazambuja/Bee on GitHub](https://github.com/ricardodeazambuja/Bee), a C-accelerated spiking reservoir simulator with a Python wrapper built specifically for neurorobotics experiments. It includes accompanying repos for [Short-Term Plasticity in a Biomimetic Robot Arm Controller (IJCNN2017)](https://github.com/ricardodeazambuja/IJCNN2017) and Multi-Column LSMs for Humanoid Robots (IJCNN2017-2).
+* Self-Organizing Plasticity LSM (NALSM): Explore [combra-lab/NALSM on GitHub](https://github.com/combra-lab/NALSM), which implements a Neuron-Astrocyte Liquid State Machine (NeurIPS 2021) that uses astrocyte-modulated STDP to automatically self-organize the reservoir toward the edge-of-chaos without manual parameter tuning.
+* Embedded / Microcontroller Robotics LSM: Look at RishabhMalviya/SNN_Arduino on GitHub if you want a lightweight C++ Liquid State Machine designed to run directly on Arduino-based robots. [[1](https://github.com/ricardodeazambuja/Bee), [2](https://github.com/topics/liquid-state-machine?o=asc&s=stars), [3](https://github.com/combra-lab/NALSM)]
+
+2. Pre-Built Neuroevolution & Continuous Control SNN Repos
+
+* Evolving Recurrent SNN Connectivity for Locomotion: Browse [imoneoi/EvolvingConnectivity on GitHub](https://github.com/imoneoi/EvolvingConnectivity) (NeurIPS 2023), a JAX-based framework that evolves recurrent spiking network topologies specifically for continuous robotic locomotion tasks (like Humanoid and Ant in Brax).
+* Spiking Continuous Control for Robotic Arms (Isaac Lab): See [jhuebotter/spiking_control on GitHub](https://github.com/jhuebotter/spiking_control), a PyTorch-based spiking control repository pre-configured for 2-DoF planar reachers and 6-DoF Franka Emika Panda arms in Isaac Lab.
+* FORCE / RLS Online Readout Learning: Check out [takyamamoto/SNN_FORCE-training on GitHub](https://github.com/takyamamoto/SNN_FORCE-training) for a clean Python/NumPy implementation of Nicola & Clopath's Recursive Least Squares (FORCE) training for spiking reservoirs, which you can drop in as the online motor readout. [[1](https://github.com/takyamamoto/SNN_FORCE-training), [2](https://github.com/jhuebotter/spiking_control), [3](https://github.com/imoneoi/EvolvingConnectivity)]
+````
+
+The coordinator's note to this thread (the coordinator's words):
+
+````text
+Luan asks you to review the attached Gemini design advice with /webgrab: fetch and read the named repos and papers, and check each claim against the engine plan and POLICIES (the two-loop split with offline neuroevolution, RLS/FORCE readout with forgetting factor λ<1, neurogenesis bound to tracking error, wiring each new E neuron to a local I interneuron, heterogeneous τm, intrinsic plasticity). Flag where advice conflicts with project rules, e.g. a forgetting factor vs never-forget (P4b), offline evolution vs one growing brain. Context from today: the join thread's forcing gate 2 FAILED on a residual multi excess in the deep 8+ band, and C+D now back a cap on the share of a joiner's inputs that come from other joiners, plus the D3 adaptive threshold (an intrinsic-plasticity analogue) as the first homeostatic option. Note anything in these sources that bears on that. Report as you did for rounds 5 and 6; route owner questions through me.
+````
+
+What these are. Luan's first line is the request. The advice under it is a third party's text that Luan asked to
+have reviewed: it is material to check, not a rule of this project. The update and the note are the coordinator's
+account of the join thread's work. This thread read no signed record of the second forcing gate's result or of the
+reviewers' backing for a cap. It fetched pull request 31 at 01:22 CST, found its head at 36434fdd2, and read the
+subjects of its three newest commits, which are below. It did not read the files those commits change.
+
+````text
+36434fdd2 join-scale: gate 2 residual desk diagnostic (real at 2k/4k; early joins not separable; not rate asymmetry)
+3ed14630d join-scale: forcing gate 2 desk diagnostic script (report-only, C+D 07:14Z)
+eefabddae join-scale: forcing gate 2 result: neither passes (overall multi g0.1 on 3 seeds); band count rule passes both; no lift
+````
+
+This thread's review of the advice is `research-round7-digest.md`. The design is not edited for N20 (written
+2026-12-11, 01:37 CST).
