@@ -543,3 +543,35 @@ def test_force_reading_choice_rule():
     gaps = {"BASE": 0.06, "MAG": 0.0, "MAG_RMS": 0.03, "PRES": 0.04}
     r = fr.force_reading([row(1024, gaps, w2), row(4096, gaps, w2)])
     assert r["eligible"] == ["MAG"] and r["choice"] == "MAG"
+
+
+def test_mag_rms_bound_is_four_w_at_any_n_and_round_trips():
+    # FORCING-RULE-AMENDMENTS-CONDITIONAL A2 + D: the derived bound, and no built entry past it
+    from snn_data_lake.reservoir.kernel_tick import _quantise
+
+    c_i, c_e = fr.mag_rms_factor_max(10**6)
+    assert c_i == fr.MAG_RMS_C_I_MAX == 4.0 and np.isclose(c_e, 1 / np.sqrt(8))
+    snaps, _ = fr.dose_snapshots(0, coin=False, marks=(256, 4096))
+    snap = snaps[4096]
+    pool, pre, w, _ = fr.force_arm_pool(snap, 0, "MAG_RMS")
+    bound = float(snap.config["w"])
+    signs = np.asarray(snap.signs)[pre]
+    assert np.all(np.abs(w[signs < 0]) <= fr.MAG_RMS_C_I_MAX * bound)
+    assert np.all(np.abs(w[signs >= 0]) <= bound)
+    ok, _ = fr.fixed_point_check(fr.copy_pool(pool), w)
+    edge = np.array([fr.MAG_RMS_C_I_MAX * bound, -fr.MAG_RMS_C_I_MAX * bound])
+    q = _quantise(edge, pool.frac_bits)
+    assert ok and np.array_equal(
+        q / 2.0**pool.frac_bits, np.rint(edge * 2**pool.frac_bits) / 2.0**pool.frac_bits
+    )
+    assert float(np.abs(q).max()) * pre.size < 2.0**62
+
+
+def test_pres_bound_is_w_at_any_n_and_round_trips():
+    # FORCING-RULE-AMENDMENTS-CONDITIONAL B2 + D: no PRES entry past w; +-w round-trips
+    snaps, _ = fr.dose_snapshots(0, coin=False, marks=(256, 4096))
+    snap = snaps[4096]
+    pool, pre, w, _ = fr.force_arm_pool(snap, 0, "PRES")
+    assert np.abs(w).max() <= float(snap.config["w"])
+    ok, _ = fr.fixed_point_check(fr.copy_pool(pool), w)
+    assert ok

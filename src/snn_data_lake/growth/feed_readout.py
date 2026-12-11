@@ -2786,6 +2786,27 @@ def force_factors(p_e, p_i, arm):
     raise ValueError(f"REFUSED: arm {arm!r} has no factors")
 
 
+MAG_RMS_C_I_MAX = 4.0  # FORCING-RULE-AMENDMENTS-CONDITIONAL A2: max c_I under COL's 8:1 batching
+
+
+def mag_rms_factor_max(n_max=10**6):
+    """Section 2's bound by enumeration: the largest c_I and c_E over the first n signed units,
+    n <= n_max, with m = n // 9 I units among them (COL's 8 E then 1 I, checked against dose_sign);
+    n with no I unit (no factor) is skipped."""
+    from snn_data_lake.reservoir import recurrent_pool as rp
+
+    n = np.arange(1, n_max + 1)
+    m = n // 9
+    check = min(n_max, 900)
+    counted = np.cumsum([dose_sign(rp.N + i) < 0 for i in range(check)])
+    if not np.array_equal(counted, m[:check]):
+        raise ValueError("REFUSED: dose_sign is not COL's 8 E then 1 I batching")
+    ok = m > 0
+    c_i = np.sqrt((n[ok] - m[ok]) / m[ok])
+    c_e = np.sqrt(m[ok] / (n[ok] - m[ok]))
+    return float(c_i.max()), float(c_e.max())
+
+
 def force_arm_arrays(snap, seed, arm):
     """The arm's (pre, w, unbalanced join count) from the BASE snapshot. MAG / MAG_RMS: pres and |u|
     as BASE, each signed-pre entry s_pre * c_s * |u| with c_s from the signed shares among units
