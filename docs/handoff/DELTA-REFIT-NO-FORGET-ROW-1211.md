@@ -98,6 +98,16 @@ New units' cross-terms with archived pairs need `s_new` on evicted x.
   - **Scale line, written before measuring:** measure wall time on the cloud box at 10³ and 10⁴ archived pairs and
     extrapolate linearly to 10⁶ pairs at L_new = 10. A1-reread passes if that is at most 60 s per refit, growth plus
     prune together (r1.1). If it fails, the row returns to A and B.
+  - **Scale line r1.2 (rewritten 2026-12-11 before re-measuring, A+B's ruling on the PR 67 build).** Measured on an
+    idle cloud box at 10⁴ and 10⁵ archived pairs and extrapolated linearly to 10⁶ at L = 10, with 10 output classes:
+    - Per refit, the answer check plus the solve (the re-read, decode and rates the check needs, and the statistics
+      solve) take at most 60 s.
+    - Per sleep stage, if a birth re-rate stage exists, it must fit its stated budget in pairs per second.
+    - Order of remedies: (1) batched re-rate, one shared re-read per refit, and only new units' columns re-rated;
+      (2) stored uint8 spike counts per (pair, committed unit), only if (1) is still over and only because `_rates` is
+      exactly `count / T` (a red pins stored = recomputed byte for byte); (3) a chunked, resumable sleep stage for
+      the birth re-rate, scheduling only, with "filling" units excluded from every solve and from prune until their
+      columns are filled. The statistics-only bound (b) is rejected as a fix.
 - **A1-block (scale fallback only).** No re-read: new units' statistics start at their birth. It is admissible only
   past the named bound (10⁶ archived pairs), and only if its measured gap against A1-reread is 0 on every red of
   section 6. It is otherwise not used.
