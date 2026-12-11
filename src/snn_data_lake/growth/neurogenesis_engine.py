@@ -559,9 +559,12 @@ class NeurogenesisSelfImprove:
         # every pair ever buffered (sufficient statistics of evicted pairs + the window), and prune keeps
         # any unit an archived answer needs. False (default): today's window refit, byte-identical.
         full_history=False,
+        # grower-gram-bvls-DESIGN-1211.md r1: the refit's signed solve in Gram form (default off, byte-identical)
+        gram_refit=False,
     ):
         self.refit_every = int(refit_every)
         self.full_history = bool(full_history)
+        self.gram_refit = bool(gram_refit)
         #: full_history: callable(n) -> the first n evicted pairs, in eviction order, as
         #: [(pack_percept(x) string, category)], read from the lake (the `percept` slot `x`)
         self.archive_reader = None
@@ -1022,6 +1025,7 @@ class NeurogenesisSelfImprove:
             T=self._T,
             device=dev,
             seed=zlib.crc32(f"ngsnn-refit:{self.seed}:{batch}".encode()),
+            gram_refit=self.gram_refit,
         )
         # GROW-ON-TOP (2026-07-30). Seed from the substrate this engine already earned, so a refit
         # EXTENDS it instead of replacing it. Until now `fit` always started from zero units, which is
@@ -1620,7 +1624,12 @@ class NeurogenesisSelfImprove:
             return False
 
         model = NGSNN(
-            l_max=self._l_max, eps_tol=self._eps_tol, T=self._T, device=self.device, seed=self.seed
+            l_max=self._l_max,
+            eps_tol=self._eps_tol,
+            T=self._T,
+            device=self.device,
+            seed=self.seed,
+            gram_refit=self.gram_refit,
         )
         model.W = torch.tensor(W, dtype=torch.float32, device=model.device)
         model.b = torch.tensor(b, dtype=torch.float32, device=model.device)

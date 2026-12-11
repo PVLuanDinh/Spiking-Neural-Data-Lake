@@ -264,11 +264,37 @@ def marginal_holdout(y, n_val):
     return [i for i in range(n) if i not in val_set], sorted(val)
 
 
-def _bounded_solve(S, Y, gamma, signs):
+#: Gram refit gate (grower-gram-bvls-DESIGN-1211.md r1, A+B 2026-12-11): the Gram solve's relative error is about
+#: eps x cond(A); the 1e-9 equivalence bar needs cond(A) <= 1e-9 / 2.2e-16 ~ 4.5e6, so the cap is 1e6.
+COND_CAP = 1e6
+
+
+def _bounded_solve(S, Y, gamma, signs, gram=False, counts=None):
     """T4: the ridge objective of Eq. 12 under per-row Dale bounds, exact per output column (bounded
-    least squares, BVLS, on the augmented system [S; sqrt(diag gamma)] beta_c = [Y_c; 0])."""
+    least squares, BVLS, on the augmented system [S; sqrt(diag gamma)] beta_c = [Y_c; 0]).
+
+    gram=True (default off; grower-gram-bvls-DESIGN-1211.md): the same objective, same gamma, solved by
+    `bounded_solve_gram` on A = S'S + diag(gamma) when float64 cond(A) <= COND_CAP and the Cholesky holds;
+    otherwise the path below, counted in `counts["fallback"]`."""
     import numpy as np
     from scipy.optimize import lsq_linear
+
+    if gram:
+        Sd = S.detach().cpu().double().numpy()
+        gd = gamma.detach().cpu().double().numpy()
+        if np.linalg.cond(Sd.T @ Sd + np.diag(gd)) <= COND_CAP:
+            try:
+                beta = bounded_solve_gram(
+                    Sd.T @ Sd, Sd.T @ Y.detach().cpu().double().numpy(), gd, signs
+                )
+            except np.linalg.LinAlgError:
+                beta = None
+            if beta is not None:
+                if counts is not None:
+                    counts["gram"] += 1
+                return project_to_signs(torch.tensor(beta, dtype=S.dtype, device=S.device), signs)
+        if counts is not None:
+            counts["fallback"] += 1
 
     A = np.vstack(
         [S.detach().cpu().double().numpy(), np.diag(np.sqrt(gamma.detach().cpu().double().numpy()))]
@@ -358,6 +384,7 @@ class NGSNN:
         device="cuda",
         seed=0,
         stop_rule="absolute",
+        gram_refit=False,
     ):
         if stop_rule not in ("absolute", "a3"):
             raise ValueError(f"stop_rule must be 'absolute' or 'a3', got {stop_rule!r}")
@@ -375,6 +402,10 @@ class NGSNN:
         # 2d), both reviewers may re-date it ONCE, with the reason recorded. A second lapse means
         # removal with history kept. Declined means removed with history kept.
         self.stop_rule = stop_rule
+        # grower-gram-bvls-DESIGN-1211.md r1 (A+B 2026-12-11): the signed solve in Gram form; off = byte-identical.
+        # OFF for the whole CI1 counted run (switching it on there needs its own dated amendment)
+        self.gram_refit = bool(gram_refit)
+        self.gram_counts = {"gram": 0, "fallback": 0}
         self.tau_m, self.v_th, self.dt = float(tau_m), float(v_th), float(dt)
         self.T = int(T)  # LIF integration window (feature mode)
         self.lam = self.dt / self.tau_m  # LIF leak-integrate coefficient
@@ -486,7 +517,7 @@ class NGSNN:
         if signs is None and self.signs is not None:
             signs = list(self.signs[:L]) + [0] * max(0, L - len(self.signs))
         if signs is not None and any(signs):
-            return _bounded_solve(S, Y, gamma, signs)
+            return _bounded_solve(S, Y, gamma, signs, self.gram_refit, self.gram_counts)
         A = S.t() @ S + torch.diag(gamma)  # (L, L)
         return torch.linalg.solve(A, S.t() @ Y)  # (L, m) closed form (Eq. 12)
 
