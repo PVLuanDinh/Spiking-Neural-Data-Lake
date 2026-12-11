@@ -301,3 +301,80 @@ def test_every_off_call_site_has_a_disposition():
     for p in (src / "snn_data_lake").rglob("*.py"):
         walk(ast.parse(p.read_text(encoding="utf-8")), [], p.relative_to(src).as_posix())
     assert found == set(_OFF_CALL_SITES), sorted(found ^ set(_OFF_CALL_SITES))
+
+
+def test_a_persist_false_brain_refuses_an_interpreter_that_does_not_inherit(tmp_path):
+    """A's add 2: the scope reaches worker threads only through thread_inherit_context. With it
+    off, a persist=False brain refuses to construct instead of letting its threads write."""
+    env = dict(os.environ, PYTHONPATH=_SRC, PYTHONUTF8="1", NORD_HOME=str(tmp_path / "h"))
+    env.pop("PYTEST_CURRENT_TEST", None)
+    r = subprocess.run(
+        [
+            sys.executable,
+            "-X",
+            "thread_inherit_context=0",
+            "-c",
+            "from snn_data_lake.engine.brain import make_brain; make_brain(seed=0, persist=False)",
+        ],
+        env=env,
+        capture_output=True,
+        text=True,
+        timeout=600,
+    )
+    assert r.returncode != 0 and "thread_inherit_context" in r.stderr, r.stderr[-2000:]
+
+
+#: The two SHARED pools whose workers keep the context they were created in (see _OFF_CALL_SITES).
+_SHARED_POOL_MODULES = (
+    "snn_data_lake/infra/region_wiring.py",
+    "snn_data_lake/plasticity/r_stdp.py",
+)
+_WRITER_NAMES = {"home", "_log", "KnowledgeLog", "BinLog", "knowledge_path", "state_path", "open"}
+
+
+def test_the_shared_pools_cannot_reach_a_home_writer():
+    """A+B add 1 (12-11): "compute-only" for the two shared pools stays true by test. Neither module
+    names a home writer or opens a file, and region_wiring's pool runs registered faculties only
+    through charge_all, whose callers are the persist=True daemon and its own self-check, over a
+    registry that is empty in production."""
+    import ast
+
+    from snn_data_lake.infra import region_wiring
+
+    src = pathlib.Path(_SRC)
+    for rel in _SHARED_POOL_MODULES:
+        tree = ast.parse((src / rel).read_text(encoding="utf-8"))
+        hits = set()
+        for n in ast.walk(tree):
+            if isinstance(n, (ast.Import, ast.ImportFrom)):
+                mods = [getattr(n, "module", None) or ""] + [a.name for a in n.names]
+                hits |= {m for m in mods if "substrate.home" in m or "substrate.binlog" in m}
+            elif isinstance(n, ast.Name) and n.id in _WRITER_NAMES:
+                hits.add(n.id)
+            elif isinstance(n, ast.Attribute) and n.attr in _WRITER_NAMES - {"open"}:
+                hits.add(n.attr)
+        assert not hits, f"{rel} reaches a home writer: {sorted(hits)}"
+
+    callers = set()
+
+    def walk(node, scope, rel):
+        for c in ast.iter_child_nodes(node):
+            defs = (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)
+            inner = [*scope, c.name] if isinstance(c, defs) else scope
+            if isinstance(c, ast.Call):
+                f = c.func
+                if (
+                    f.attr if isinstance(f, ast.Attribute) else getattr(f, "id", "")
+                ) == "charge_all":
+                    callers.add((rel, ".".join(scope)))
+            walk(c, inner, rel)
+
+    for p in (src / "snn_data_lake").rglob("*.py"):
+        walk(ast.parse(p.read_text(encoding="utf-8")), [], p.relative_to(src).as_posix())
+    assert callers == {
+        ("snn_data_lake/engine/learn_daemon.py", "main"),
+        ("snn_data_lake/infra/region_wiring.py", "main"),
+    }, callers
+    assert region_wiring._WIRED == [], (
+        "a faculty registered into the shared pool: re-argue the scope"
+    )

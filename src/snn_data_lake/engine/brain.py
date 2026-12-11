@@ -6844,7 +6844,6 @@ def _overlap(a, b):
     return len(ta & tb) / len(ta | tb)
 
 
-
 # THE PERSIST-OFF SCOPE (2026-12-11 live-lake leak row, A's add 1): a persist=False brain must write
 # NOTHING to its home on its own, whatever NORD_PERSIST says. Every public Brain method (and
 # construction) runs inside substrate.home.writes_off(not persist), the funnel every BinLog write
@@ -6870,12 +6869,21 @@ def _scoped_to_persist(fn):
 def _scoped_init(init):
     import functools
     import os
+    import sys
 
     from snn_data_lake.substrate.home import writes_off
 
     @functools.wraps(init)
     def run(self, *a, persist=None, **k):
         off = (os.environ.get("NORD_PERSIST") == "0") if persist is None else not persist
+        if off and not getattr(sys.flags, "thread_inherit_context", 0):
+            # A's add 2 (12-11): the scope reaches a brain's worker threads only because a new
+            # thread inherits its starter's context (3.14t default). Without that, a persist=False
+            # brain's threads would write; refuse it rather than leak.
+            raise RuntimeError(
+                "persist=False needs sys.flags.thread_inherit_context=1 (free-threaded 3.14 default); "
+                "this interpreter runs threads outside the persist-off scope"
+            )
         with writes_off(off):
             return init(self, *a, persist=persist, **k)
 
@@ -6883,7 +6891,11 @@ def _scoped_init(init):
 
 
 for _name, _fn in list(vars(Brain).items()):
-    if not _name.startswith("_") and callable(_fn) and not isinstance(_fn, (staticmethod, classmethod)):
+    if (
+        not _name.startswith("_")
+        and callable(_fn)
+        and not isinstance(_fn, (staticmethod, classmethod))
+    ):
         setattr(Brain, _name, _scoped_to_persist(_fn))
 Brain.__init__ = _scoped_init(Brain.__init__)
 del _name, _fn
