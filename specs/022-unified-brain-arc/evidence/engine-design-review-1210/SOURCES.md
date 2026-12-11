@@ -110,3 +110,29 @@ round 3; no reviewer saw them.
 - Litwin-Kumar et al. 2017, the 2016 review of computational models of adult neurogenesis, Qiao et al. 2017 and
   Rodan, Tino 2011 failed again: one index returned a server error and a title search on a second returned no
   result. Not read, not cited for content.
+
+## Round 6 (2026-12-10, the eight sources Luan named)
+
+Luan, 2026-12-10 23:50 CST: "Check these sources /webgrab:". Fetched with the webgrab skill's Rust fetcher, called
+directly. Notes are in `research-round6-digest.md`, numbered as below. No reviewer saw them.
+
+48. Growing echo-state network with multiple subreservoirs (Qiao, Li, Han, Li 2017), ABSTRACT ONLY, through the
+    NCBI E-utilities service (the PubMed page refused the fetcher): https://pubmed.ncbi.nlm.nih.gov/26800553/
+49. Emergence of brain-inspired small-world spiking neural network through neuroevolution (Pan et al., iScience
+    2024), full text through the same service, read by passage: https://pmc.ncbi.nlm.nih.gov/articles/PMC10847652/
+50. Intelligent reservoir generation for liquid state machines using evolutionary optimization (Reynolds, Plank,
+    Schuman, IJCNN 2019), full text, read by passage: https://www.osti.gov/servlets/purl/1606950
+51. NEAT: the UT Austin project page, https://nn.cs.utexas.edu/?neat , and the Wikipedia article,
+    https://en.wikipedia.org/wiki/Neuroevolution_of_augmenting_topologies
+52. Neurogenesis dynamics-inspired spiking neural network training acceleration (arXiv 2304.12214), abstract and
+    full text, read by passage: https://arxiv.org/abs/2304.12214
+53. Project-Genesis-LSM, README and one source file, read and not run:
+    https://github.com/JeevanJoshi2061/Project-Genesis-LSM
+54. A mean-field approach to criticality in spiking neural networks for reservoir computing (Freddi et al.,
+    Scientific Reports 2025), full text through the NCBI service, read by passage:
+    https://pmc.ncbi.nlm.nih.gov/articles/PMC12501264/ ; its simulator's README:
+    https://github.com/LIFCriticality/Simulator
+55. ReservoirPy, the quick-start page: https://reservoirpy.readthedocs.io/en/latest/user_guide/quickstart.html
+
+- Not read: source 48 in full text (paywall); the Reddit thread for source 53 (refused); the video linked for
+  source 51; the second copy of source 52 on the NSF archive.
