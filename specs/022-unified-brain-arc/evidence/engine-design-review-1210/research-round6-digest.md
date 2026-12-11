@@ -154,3 +154,42 @@ architectures on other pages.
 - The Reddit thread for source 53 (refused), the YouTube video for source 51 (a video), and the second copy of
   the sparse-training paper on the NSF archive (the arXiv copy was read).
 - The other pages of the ReservoirPy documentation.
+
+## Added 2026-12-11, 00:15 CST: what came back when the questions were sent
+
+Luan wrote in this thread on 2026-12-11 at 05:58:47Z: "send them". The four questions went to the coordinator, and
+five relayed notes came back within five minutes. They are in `pack/RELAYS-coordinator-1211.md` as N14 to N18, word
+for word. Each is the coordinator's relay of another thread's or a reviewer's words. N14, N16 and N17 each say of
+themselves that they are readings for which nothing was built or run. The lines below are this thread's short account.
+The notes are the record.
+
+- **Question 1 (source 48, the block-wise join).** The join-caller thread (N16): a third form. As it understands the
+  paper, there are no edges between the new block and the old one in either direction, where a join with the coin off
+  is one-way and the coin form is two-way. It says this matches an arm of its own for which it already has a
+  development data point, and that it could not get the paper's text, so the detail is unconfirmed. That corrects
+  entry 48 above, which did not say that a block with no edges to the old pool is a different thing from a join.
+- **Question 2 (source 49, wiring by a structural score).** Not answered. The coordinator's closing lines in N14 and
+  N17 say it is held because G4 has no owner.
+- **Question 3 (source 51, a sheltered period).** The G3 growth runners thread (N14): yes, but only for judging
+  whether a new unit earns its keep on the new problem. The retention check can never be delayed. It lists four
+  conditions and one open risk, and says this is a design reading, not built or measured.
+- **Question 4 (source 54, the criticality formula).** Three answers, all against using it as it stands. The
+  join-caller thread (N16) read the paper and lists five ways its model differs from the pool. Reviewer C (N17) read
+  the simulator's code and says the formula has no variance term and no fixed-sign units, while the pool's born draw
+  is zero-mean. Reviewer D first asked for one cheap check (N15) and, after C's answer, wrote that the check is not
+  needed (N18). So the suggestion in entry 54 above, that the formula could be the reference line for the owed ruling,
+  is answered: the owners say it does not apply.
+- **What question 4 led to.** N17 and N18 hold reviewers C and D's lean on the owed ruling itself. This thread records
+  it and does not restate its terms. The coordinator's heading of N18 says it "makes the drift ruling past 1,024 joint
+  C+D". This thread read no signed record of it on the reviewers' or the join thread's branch.
+
+One reading by this thread, made while the answers came in. Reviewer C wrote that the paper's equations are images.
+They are available as TeX in the full-text XML from the NCBI service. In the paper's section on the critical point
+(equations 6 to 14), the critical weight comes out as the threshold over the mean in-degree, minus a term in the input
+current and the refractory time over the square of the network size. That matches the formula as N16 writes it and as
+N17 reads it from the code. A search of the paper's text for inhibitory or fixed-sign units found them only in its
+introduction and its reference list. This thread told the coordinator where the TeX is. It ran nothing and makes no
+claim about the pool.
+
+Reviewer C's note says it read entry 54 of this file. No other reviewer's read of this file is on record here. The
+design is not edited for any of this.
