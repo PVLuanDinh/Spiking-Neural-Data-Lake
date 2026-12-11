@@ -307,3 +307,31 @@ until A and B clear the r2 build.
 ### 9.7 Not in r2
 
 Raw-bytes percepts and fused passes are optional. They are not built unless 9.5 line 1 or 2 misses.
+
+### 9.8 Rulings and folds (A+B, relayed 2026-12-11 11:28Z), dated before the build's measurement
+
+- **(a)** "Filling" and T5 pending are separate states, in the order filling, then pending. Reds:
+  - a filling unit never enters pending;
+  - no unit is in both states;
+  - no transition skips filling.
+- **(b)** The count store is a derived sidecar under the home, and the lake stays the only source of truth.
+  - A CRC mismatch, a missing sidecar or a version change triggers a rebuild in one full pass. A mismatched store
+    is never read and never patched.
+  - The rebuild time at scale is stated as a cost in the restart and backup notes.
+- **Fold 1:** a count over 255 refuses or widens the store, and never clips. Built as a refusal, with a red.
+- **Fold 2:** a red kills the stage at every chunk boundary, resumes it, and checks the result equals an unkilled
+  twin.
+- **Fold 3 (seq_regression):**
+  - the reader's parity reds are re-run;
+  - a legitimate retry pattern is not refused (red);
+  - a refusal never stops boot, and refusals are counted and reported;
+  - when an older home trips the reader, the refusal text says so.
+- **Fold 4 (A), added to line 9.5 item 1:** the per-refit cost includes the answer check's read of N x L bytes
+  (N archived pairs, L filled units).
+- **Scale gap: carried as a named, owed row, not a switch-on blocker.**
+  - The record states that the design is met at the current size, and does not scale past N x L of about 10 GB.
+  - The row reopens at 10 GB of store, or at 25% of the home disk's free space. Past that share, births already
+    refuse loudly, and nothing is evicted (dropping counts is forgetting).
+  - Candidate directions, not measured: sparse zero counts, and per-unit summaries.
+  - The birth pass, linear in lifetime, is the second named term.
+  - No claim at the million-to-billion scale until the gap closes. Compression gets its own row.
