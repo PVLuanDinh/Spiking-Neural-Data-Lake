@@ -267,6 +267,101 @@ def _percept_refusal(event, width, n_units, seen, last):
 #: which is IMMORTAL (no new lake tag): later boots count from it. An older build must not be booted
 #: on a home that holds one (it would count from the start again): a one-way door, stated.
 RESYNC_KIND = "percept_resync"
+#: one row per sleep begun with a ledger bound (grower-restart-state-DESIGN-1211.md sec 9.1)
+SLEEP_MARK_KIND = "percept_sleep"
+
+_CONFIG = "constructor argument: the restarting process passes the same"
+_WIRING = "bound by the caller at boot"
+_REPORT = "per-refit report or counter: no refit decision reads it"
+_INSTR = "per-process instrument (live scoring), restarts with the process"
+_HYDRATE = "journal: restore_transitions"
+#: Restart census (grower-restart-state-DESIGN-1211.md sec 8.6, red RS8): EVERY instance attribute of
+#: NeurogenesisSelfImprove -> (where a restart gets it from, why). "blob" = growth_state_bytes /
+#: restore_growth_state reproduce it; "fold" = rebuilt from the ledger or the percept journal;
+#: "process" = not carried, with the reason. A new attribute must be classified here or RS8 fails.
+ENGINE_STATE = {
+    # blob
+    "_model": ("blob", "W, b, beta, d_in, m_out, prior_class"),
+    "_n_units": ("blob", "n_units"),
+    "_acc": ("blob", "acc of the fit the weights came from"),
+    "ticks": ("blob", "max with the blob's ticks; feeds only the refit schedule"),
+    "_placement": ("blob", "place_depth/layer/sign; ledger labels override"),
+    "trajectory": ("blob", "the growth gate's window (_traj_tail), its only consumer"),
+    "_batch_beta": ("blob", "batch_beta (L1c instrument)"),
+    "_unit_ids": ("blob", "unit_ids, checked exactly against the ledger"),
+    "_next_batch": ("blob", "next_batch, max with the ledger's next batch id"),
+    "_n_evicted": ("blob", "arch_n_evicted (full_history archive)"),
+    "_arch_dirty": ("blob", "arch_dirty (full_history archive)"),
+    "_arch": ("blob", "arch_G/H/u/n/ids/crc (full_history archive)"),
+    "floors_tick_refused": ("blob", "the restore's own reading of floors_tick"),
+    # fold
+    "_appended": ("fold", "F1: the journal's admitted pairs (hydration total)"),
+    "_pending": ("fold", "birth rows (birth_sleep, birth_mark) minus committed verdicts"),
+    "_sleep_n": ("fold", "percept_sleep markers, sleep_save rows, birth sleeps"),
+    "_journal": ("fold", "percept birth/retire rows"),
+    "_legacy_ids": ("fold", "migrated legacy rows"),
+    "_unit_labels": ("fold", "birth rows' label fields (RS7: equal modulo sequence type)"),
+    "_next_uid": ("fold", "_next_unit_id scans the ledger"),
+    "_buf_x": ("fold", _HYDRATE),
+    "_buf_y": ("fold", _HYDRATE),
+    "_categories": ("fold", _HYDRATE),
+    "transitions_buffered": ("fold", _HYDRATE + " (C as read)"),
+    "transition_origin": ("fold", _HYDRATE),
+    "transition_refusals": ("fold", _HYDRATE),
+    "_transitions_hydrated": ("fold", _HYDRATE + " (construction-only flag)"),
+    # process: configuration and wiring
+    "seed": ("process", _CONFIG),
+    "device": ("process", _CONFIG),
+    "refit_every": ("process", _CONFIG),
+    "buffer_cap": ("process", _CONFIG),
+    "full_history": ("process", _CONFIG),
+    "gram_refit": ("process", _CONFIG),
+    "_signed": ("process", _CONFIG),
+    "_eps_tol": ("process", _CONFIG),
+    "_l_max": ("process", _CONFIG),
+    "_T": ("process", _CONFIG),
+    "_growth_gate": ("process", _CONFIG),
+    "unit_ledger": ("process", _WIRING),
+    "transition_sink": ("process", _WIRING),
+    "admission": ("process", _WIRING),
+    "retention_probe": ("process", _WIRING),
+    "online_readout": ("process", _WIRING),
+    "archive_reader": ("process", _WIRING),
+    "abort_check": ("process", _WIRING),
+    # process: the session (a restart is a session boundary, red RS0)
+    "_prev": ("process", "session: no pair is formed across a restart (hydration rule)"),
+    "_prev_cat": ("process", "session: feeds only live_persist"),
+    "_pending_prediction": ("process", "session: the next observe's cached prediction"),
+    "_awake": ("process", "session: a restart starts asleep; the next observe wakes it"),
+    "growth_refused": ("process", "this process's restore outcome"),
+    "growth_restore_faults": ("process", "this process's restore outcome"),
+    "last_restore": ("process", "this process's restore outcome"),
+    # process: instruments
+    "live_n": ("process", _INSTR),
+    "live_correct": ("process", _INSTR),
+    "live_persist": ("process", _INSTR),
+    "observed": ("process", _INSTR),
+    "_readout_charge": ("process", _INSTR),
+    "_abstentions": ("process", _INSTR + " (the last decide's count)"),
+    "_unanswerable": ("process", _INSTR + " (the last decide's count)"),
+    "_heldout_n": ("process", _INSTR),
+    # process: per-refit reports and counters
+    "baselines": ("process", _REPORT + " (the blob carries the matched floors only)"),
+    "last_admission": ("process", _REPORT),
+    "last_commit": ("process", _REPORT),
+    "refit_records": ("process", _REPORT),
+    "slot_cause": ("process", _REPORT),
+    "_commit_pruned": ("process", _REPORT),
+    "_pruned": ("process", _REPORT),
+    "_zero_rows": ("process", _REPORT),
+    "_sign_solve_s": ("process", _REPORT),
+    "refit_abandoned": ("process", _REPORT),
+    "rescue_refused": ("process", _REPORT),
+    "_yield_snap": ("process", _REPORT + " (live only inside a yielding refit)"),
+    "arch_rereads": ("process", _REPORT),
+    "arch_stale": ("process", _REPORT),
+    "transition_write_refusals": ("process", _REPORT),
+}
 
 
 def hydrate_transitions(events, *, width, n_units, buffer_cap, current_session=None, after=None):
@@ -668,10 +763,11 @@ class NeurogenesisSelfImprove:
         # one-grower T5 (O-C, record one-grower-d1-standing-renewal-1205.md section 4): candidates are
         # drawn at sleep k and committed or pruned only by a LATER sleep, on transitions buffered after
         # their birth. A sleep begins at the first tick() after an observe(); `_sleep_n` numbers them
-        # (never reused across restarts: the restore folds the ledger's highest). `_appended` counts the
-        # buffer appends of THIS process; `_pending` maps a candidate's id to its birth sleep and the
-        # `_appended` value at its birth (0 for a candidate restored PENDING: only rows buffered after
-        # the restart are certainly post-birth).
+        # (never reused across restarts: the restore folds the ledger's `percept_sleep` markers).
+        # `_appended` counts every admitted pair (hydration sets the journal's total, observe adds);
+        # `_pending` maps a candidate's id to its birth sleep and its `birth_mark` (the `_appended` value
+        # at birth; a legacy row without one takes the total at restore, grower-restart-state-DESIGN-1211.md
+        # sec 9.2).
         self._awake = False
         self._sleep_n = 0
         self._appended = 0
@@ -858,6 +954,13 @@ class NeurogenesisSelfImprove:
         # a key that is not in the journal counts nothing after it: never a count from the start
         self.transition_origin["c_read"] = base + self.transition_origin["pairs"]
         self.transitions_buffered = self.transition_origin["c_read"]
+        # F1 (grower-restart-state-DESIGN-1211.md sec 8.2): `_appended` is the GLOBAL pair count,
+        # the journal's every admitted pair; a legacy PENDING mark (no birth_mark) is that total
+        self._appended = int(out["total"])
+        restored = self.last_restore if isinstance(self.last_restore, dict) else {}
+        for u in restored.get("legacy_pending", ()):
+            if u in self._pending:
+                self._pending[u]["mark"] = self._appended
         self._categories = set(out["categories"])
         self.transition_refusals = out["refusals"]
         self._transitions_hydrated = True
@@ -867,6 +970,15 @@ class NeurogenesisSelfImprove:
         """SLEEP: one offline step; refit the NG-SNN on the buffered stream when due. Synthesizes
         nothing -- an engine that has been shown no percepts has nothing to grow on, and says so
         through an empty trajectory rather than a fabricated stimulus. Returns the sleep tick."""
+        if self._awake and self.unit_ledger is not None and self.growth_refused is None:
+            # restart state (grower-restart-state-DESIGN-1211.md sec 9.1): the new sleep is durable
+            # BEFORE `_sleep_n` advances, so the fold restores it exactly; a refused write raises
+            # here with nothing changed and the sleep is retried on the next tick. A CLOSED process
+            # (growth_refused) writes nothing: no refit reads its sleeps, and a refused restart writes
+            # no row of any kind
+            self.unit_ledger.record_event(
+                {"kind": SLEEP_MARK_KIND, "sleep_n": self._sleep_n + 1, "tick": self.ticks + 1}
+            )
         self.ticks += 1
         if self._awake:  # the first sleep tick after a wake: a new sleep (T5, O-C)
             self._awake = False

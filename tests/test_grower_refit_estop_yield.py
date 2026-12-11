@@ -16,6 +16,7 @@ from test_gap4_step11_resync import _Run  # noqa: E402
 
 from snn_data_lake.growth import grower as GR  # noqa: E402
 from snn_data_lake.growth import ng_snn  # noqa: E402
+from snn_data_lake.growth.neurogenesis_engine import SLEEP_MARK_KIND  # noqa: E402
 
 REFIT = 20  # the harness refits every 20 ticks (refit_every default)
 
@@ -98,7 +99,9 @@ def _slot(run):
 
 
 def _blob_crc(e):
-    """crc32 of the growth blob's members except `ticks` (the tick advances it, refit or not)."""
+    """crc32 of the growth blob's members except `ticks` (the tick advances it, refit or not) and
+    `ledger_watermark` (the row count: the tick's own `percept_sleep` marker advances it, refit or
+    not; grower-restart-state-DESIGN-1211.md sec 9.1; `_digest` compares the rows apart)."""
     import io
 
     import numpy as np
@@ -107,7 +110,8 @@ def _blob_crc(e):
     if blob is None:
         return None
     with np.load(io.BytesIO(blob), allow_pickle=False) as z:
-        return zlib.crc32(b"".join(k.encode() + z[k].tobytes() for k in z.files if k != "ticks"))
+        keep = [k for k in z.files if k not in ("ticks", "ledger_watermark")]
+        return zlib.crc32(b"".join(k.encode() + z[k].tobytes() for k in keep))
 
 
 def _digest(run):
@@ -121,7 +125,8 @@ def _digest(run):
         len(e.trajectory),
         len(e.refit_records),
         _slot(run),
-        len(run.led.rows()),
+        [r for r in run.led.rows() if r.get("kind") != SLEEP_MARK_KIND],
+        len([r for r in run.led.rows() if r.get("kind") == SLEEP_MARK_KIND]) - run.eng._sleep_n,
     )
 
 

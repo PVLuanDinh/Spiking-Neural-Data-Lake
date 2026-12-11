@@ -271,3 +271,61 @@ normalized, and a value change fails it.
 - RS4: the brain-level R2-c7 (K1g, dev seed 15000), flag off, run with the PR 55 instrument and cited by sha (after
   the build).
 - Mutant: drop `birth_mark` from the fold; RS1 at T=160 and RS2 fail.
+
+## 10. Build (PR 23, this commit): what was built, what moved, one open finding
+
+### 10.1 Built as sec 9 states
+
+- F1: `restore_transitions` sets `_appended = out["total"]` (the journal's admitted pairs) after the
+  hydration fold. A legacy PENDING unit named in `last_restore["legacy_pending"]` takes that total as its
+  mark, so both boot orders agree (Brain restores the blob BEFORE hydration, brain.py ~1976 vs ~8682).
+- F2: `admit_percept` writes `birth_mark = _appended` on each birth row; `_fold_pending(ledger, births,
+  ids, mark_now)` restores it, or `mark_now` for a legacy row, and returns the legacy list.
+- Sleep marker: `tick()` writes `{"kind": "percept_sleep", "sleep_n": n + 1, "tick": ticks + 1}` through
+  `unit_ledger.record_event` BEFORE `ticks` and `_sleep_n` advance (a refused write raises with nothing
+  changed). The fold reads markers beside sleep_save rows and birth sleeps.
+- `ENGINE_STATE` (neurogenesis_engine.py): all 75 attributes, blob 13 / fold 14 / process 48.
+
+### 10.2 Moved by the build (found by the related suites, fixed here)
+
+1. A consumer of `_appended` that sec 8.2 missed (it listed the writes, not every read): the slot's
+   restart-mode opening rule (grower.py ~1037) read `_appended` as "rows since this process started". Under
+   F1 the global count made a lost-tail restart open one extra time (test_gap4_step11_resync lost-tail red,
+   12 vs 11). Fix: `r = _appended - transition_origin["total"]` (0 when no hydration ran), the per-process
+   count it always meant. No new attribute.
+2. A CLOSED process (`growth_refused` set) writes no marker: "a refused restart writes nothing (no repair
+   row)" (test_one_grower_admission, two reds) and "growth stays closed after a failed commit" (T5) hold as
+   written. No refit reads a closed process's sleeps; the next good restart numbers on from the markers it
+   has (disclosed: a closed process's sleeps are not counted).
+3. Tests updated to the new rule, none loosened:
+   - test_one_grower_t5_commit pending-restore red: expected mark 0 (T5's old rule) -> the live marks
+     (birth_mark), and `_sleep_n >=` tightened to `==` live.
+   - test_grower_refit_estop_yield `_digest`: the blob crc drops `ledger_watermark` (a row count the tick's
+     own marker advances, refit or not), and the digest now compares every non-marker ROW (stronger than the
+     old row count) plus the invariant "one marker per sleep".
+   - test_gap4_episode_boundary (2 reds): `inspect.getsource(_refit)` -> `_refit_once`. This broke at the
+     yield build 59967b1fc (the refit body moved), not here; it was missed then. Disclosed.
+
+### 10.3 OPEN FINDING (strict xfail AWAKE_EDGE): a kill just before a sleep boundary
+
+RS6 phase "just_before_sleep_boundary": kill after an `observe` and before the tick that begins the next
+sleep. The twin is awake, so its next tick begins sleep k+1; the restart starts asleep (`_awake` is session
+state), so a first tick with no observe stays in sleep k. Measured: due SETS equal at every later refit, but
+`now` and every later sleep id run one behind (180: 165 vs 166). All other phases equal, mutant (no marker)
+fails mid-sleep as designed.
+
+Options for A+B:
+- (a) Count landed percepts on the marker. The engine keeps a global count of journaled percept events
+  (hydration total of percept events + each observe whose sink returned True); the marker carries it;
+  restore sets `_awake = journal events > last marker's count`. Exact wherever the event landed. Edge: live
+  sets `_awake = True` BEFORE the sink, so a refused write still wakes live; to keep it exact, move
+  `_awake = True` after the sink succeeds (a refused observation then begins no sleep: a live change, small).
+- (b) Define the session boundary to include `_awake = False` (a restart starts asleep; the twin cut sets
+  both). One line in the definition, no code; sleep ids then run one behind only after this kind of kill.
+- Recommended: (a) if exact sleep ids matter for R2-c7 replay; (b) otherwise. Until ruled, the red stays a
+  strict xfail naming this section.
+
+### 10.4 Owed after the build
+
+RS4 (brain-level R2-c7, dev seed 15000, flag off, PR 55 instrument, cited by sha); the legacy-row check on
+Luan's lake before the live restart (sec 8.3); Y7 re-run.
