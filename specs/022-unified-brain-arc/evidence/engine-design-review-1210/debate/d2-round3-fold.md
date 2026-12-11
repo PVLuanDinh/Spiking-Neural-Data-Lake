@@ -5,13 +5,15 @@ with read-only tools. Their reports are saved beside this file:
 
 - `d2-round3-fold-check.md`: checked the owner-answers fold row by row. Result line: no blocker; 22 notes (A1 to A22).
 - `d2-round3-independent.md`: saw only `pack/`, never the design, and answered four questions from the records.
-- `d2-round3-attribution.md`: checked who said what and each row's tag. NOT IN YET when this file was started.
+- `d2-round3-attribution.md`: checked who said what and each row's tag. It came in at 23:24 CST, after this file's
+  first commit. Result: 3 blockers and 22 notes (its B1 to B25, called C1 to C25 here).
 
 How each point was handled. This thread opened the source lines a point names and read them. HOLDS means the source
 says what the reviewer says. The change column says what d2.4 does. Nothing here was taken on the reviewer's word.
 
 State: this file was started at 23:05 CST while the third reviewer was still reading, so no edit to the design or to
-the owner-answers ledger had been made yet. The last section says what was done after it reported.
+the owner-answers ledger had been made yet. Sections A and B are as first committed, except one line added to row
+B1. Section C and the last section were written after the third report came in.
 
 ## A. The fold check (22 notes)
 
@@ -44,7 +46,7 @@ the owner-answers ledger had been made yet. The last section says what was done 
 
 | Point | What the report says | Read against | Verdict | Change in d2.4 |
 |---|---|---|---|---|
-| B1 | Tags from the records for seven rows. Six match the design: P9b OPEN, P9c OPEN, P13d LUAN, P5b OWED, P20c OWED, and P10 by the notes. | Section 3 | MATCH | None for those six. |
+| B1 | Tags from the records for seven rows. Six match the design: P9b OPEN, P9c OPEN, P13d LUAN, P5b OWED, P20c OWED, and P10 by the notes. | Section 3 | MATCH, except P20c | None for five of the six. Row P20c: the third report's first blocker (C1) overturns OWED. The analyst did not have the plan or the design, and the row's own cell names the G9 campaign and its red. |
 | B2 | Connection 6's charge reads OWED from the pack: a read label exists, no copied record says what its outcomes mean, and its campaign is not registered. The design tags row P11c OPEN. | Section 0's definition of OPEN; plan red G-R5; W9, W12 | TAG KEPT, with a caveat | The reviewer did not have the plan. The plan's red says what the outcomes mean, and the owner's record names the read, so the row meets section 0's definition. d2.4 adds to the row that the campaign the read belongs to is not registered. |
 | B3 | The correction rule reads OWED from the records. The words for decision 6 are in the notes only. | Row P10; Luan's message of 18:40Z in this thread | TAG KEPT | The tag rests on the review's decision 6, which was put to Luan, and on Luan's own sentence about it. Neither was in the pack. d2.4 quotes Luan's sentence in the row. |
 | B4 | Nine counted results bear on kept answers. | Section 1's table | ALL NINE ARE IN THE TABLE | The table's seven rows hold ten reads. Three rows carry two reads each, and one read is listed so that it is not taken for a read of forgetting. d2.4 says so above the table. |
@@ -60,10 +62,11 @@ the owner-answers ledger had been made yet. The last section says what was done 
 | B14 | Statements in the notes that a record narrows: the pause of dev runs names no seeds in the record; the re-cut's reach rule is narrower than the note's wording; a line number called the plan's is in the pre-registration. | Z24, W16, W12 | ALREADY HANDLED | The design quotes the records for the reach rule and the line number, and does not print the seed range. None. |
 | B15 | A longer list of statements that rest on a note alone. | Notes N6 to N13 | HOLDS | Merged into the list in `d2-owner-answers-fold.md`. |
 
-## How the two typed reports were tested
+## How the typed reports were tested
 
-Both reports were typed from the hand-back messages, so each was run through this folder's quote checker against
-the copied records only (the packs, the plan, the policies, the README, tasks.md and Luan's messages).
+The reports were typed from the hand-back messages, so each was run through this folder's quote checker. The first
+two were run against the copied records only (the packs, the plan, the policies, the README, tasks.md and Luan's
+messages).
 
 - The independent report: 394 quotes, 389 found. The five not found were read one by one. One is the reviewer's own
   label. Two join words across comment lines of a code excerpt. One crosses the record's bold marks. One crosses a
@@ -73,16 +76,56 @@ the copied records only (the packs, the plan, the policies, the README, tasks.md
   three not found, two carry the reviewer's own elision or cross the record's bold marks, and one is from the
   round-1 ledger, which was not in the evidence. None is a typing slip.
 
-## C. The attribution check
+## C. The attribution check (3 blockers, 22 notes)
 
-Not in yet. Rows are added here when the report arrives.
+"Read" in the third column means this thread opened the lines the reviewer names. "Accepted" means the change was
+made on the reviewer's citation and this thread's own text, without a fresh read of the cited lines.
 
-## What round 3 shows, so far
+| Point | Rated | What it says, in short | Checked | Verdict | Change in d2.4 |
+|---|---|---|---|---|---|
+| C1 | BLOCKER | Row P20c is tagged OWED, but its own cell names an engine-level read and red, the basis on which rows P8b and P14d are OPEN. Part of the row has neither a record nor an owner, and one item is given to the wrong thread. | Read: plan red G-R9 (v); rows P8b and P14d; Y21's line on the widening law | HOLDS | The row moves to OPEN on the G9 campaign and red G-R9 (v). The requirement of a record of which guards together are the mechanism is dropped: it was this thread's own. Owners are named per item, and item 5's widening law is printed as its own row with no holder on record. |
+| C2 | BLOCKER | K2's sentence that a presized stateless layer is defined to fail on the counted fixture is this thread's own ruling. | Read: the G2 record's control line; both sign files; the look's signature block | HOLDS | The sentence is withdrawn. K2 prints what each record says and that the link is the G3 thread's to say. |
+| C3 | BLOCKER | Section 5, item 1 calls part of a decision that is Luan's already answered. The owner's answer was given to another question. | Read: Y11, Y12 | HOLDS | Withdrawn. The item says what the answer was given to, and that the whole decision is open. |
+| C4 | NOTE | The lead paragraph's sentence on re-pointing claims more than the signed records. | Read: Z1, Z40 | HOLDS (same as B5) | Scope words and the refit's limits added. |
+| C5 | NOTE | Row P9b says no line puts the three-task cell into part B. The folder's copy carries one. | Read (A1) | HOLDS (same as A1) | The record's line is quoted. |
+| C6 | NOTE | Rule 5 says the owning threads confirmed their lines. | Read (A6) | HOLDS (same as A6) | Reworded. |
+| C7 | NOTE | The table row for filtered births leaves out the default draw's harm line, and names reviewer A alone. | Read: the sign file of 12-09; the look's signature blocks | HOLDS | Harm line added to the table row and to row P4. Both reviewers are named. |
+| C8 | NOTE | The ladder row carries part of one of the two sentences its record says it must carry. | Read: W3 | HOLDS (same as B8) | Both sentences are printed whole. |
+| C9 | NOTE | The dev-gate bullet prints a guard result without its record's label. | Read: W4 | HOLDS (same as A2) | Label and the record's own limit added. |
+| C10 | NOTE | The counted re-cut's row leaves out its harm line. | Read: W18 | HOLDS | Harm line added. |
+| C11 | NOTE | Table rows 4 and 5 cut the scope and the caveats of their records, and give two limits to a note that the signed records carry. | Read: Z1, Z40, Z43 | HOLDS | Scope, caveats and reviewer C's sentence added. The two limits are cited to the records. |
+| C12 | NOTE | The 256-line row drops the record's words on live use and two of its limits. | Read: Z21 | HOLDS | Added. |
+| C13 | NOTE | The join-cost row leaves out a qualifier in the same bullet and a condition under which the record is owed again. | Read: Y25, Y26 | HOLDS | Both added. |
+| C14 | NOTE | A quote in the dev-reads bullet is from a dose read on 20 seeds at one width, not from the 244 seeds the bullet names. | Read: W2 | HOLDS | The bullet names the dose read, its seeds and its width, and what it does not claim. |
+| C15 | NOTE | Two reading rules are called signed. The copied blocks do not show either as signed. | Read: Z12, Z15 | HOLDS | Reworded in K2 and row P3b. |
+| C16 | NOTE | Two sentences say every built guard's record refuses the live home by name. | Read (A5) | HOLDS (same as A5) | Reworded record by record. |
+| C17 | NOTE | Two statuses in section 6 reached this thread only as relayed answers and are not marked so. | Accepted | HOLDS | Both marked as relayed, with the note. |
+| C18 | NOTE | Section 6's sentence that the campaign's pilots run with joins off has no place of reading. The line is on another thread's copy. | Read: Z9; N10 | HOLDS | The line is quoted with its place, beside the note's sentence about the campaign's own files. |
+| C19 | NOTE | Section 5, item 7 says in this thread's voice whose ruling the sign rule is. | Read (B11) | HOLDS (same as B11) | Printed as the note's. Section 7 gains item 10. |
+| C20 | NOTE | Section 5, item 4 says Luan approved a plan change and cites no place for it. | Read: Luan's message of 18:40Z in this thread | HOLDS | Reworded to what Luan asked for, and row P10 quotes the sentence. |
+| C21 | NOTE | Three parked rows are headed as not Luan's. The notes say only parked. | Accepted | HOLDS | Reworded as this thread's reading. |
+| C22 | NOTE | K1 names an owed item, what its answer decides and who owns it, with no record for any of the three. | Accepted | HOLDS | Reworded as this thread's question and suggestion. |
+| C23 | NOTE | Row P14f quotes both sides of its record's limit and leaves the limit out. | Read: Z28's lines on T3 | HOLDS | Limit added. |
+| C24 | NOTE | A quoted heading drops its own mark that the confirmation was relayed, and the claim is printed without its label. | Read: W27 | HOLDS (same as A19) | Mark and label added. |
+| C25 | NOTE | A quote in row P13d is tagged with the wrong blocks. | Read (A20) | HOLDS (same as A20) | Tag corrected. |
 
-- No point from the first two reports meets section 0's definition of a blocker as its reviewer rated it. This
-  thread's own reading of B5 and B9 is harder: each is a sentence in this thread's voice that is wider than the
-  signed record. Both are fixed in d2.4, and both are named in the report to Luan.
+The typed report was run through the quote checker against the records, the design at commit 83bfb0ebb, the review
+and the decision 6 file: 112 quotes, 111 found. The one not found crosses a line break inside a quoted block of
+its record. It is not a typing slip.
+
+One more gap, found by this thread while folding and by no reviewer. Checking C1 meant asking where the plan's
+retention read is. It is in a plan note this thread wrote on 2026-12-10 on Luan's instruction, on this thread's own
+branch, and it is not on `main`. The same is true of three other plan notes of that day. The design had quoted all
+four as the plan's with no place of reading. d2.4 says so in section 0's table and in section 7, item 5.
+
+## What round 3 shows
+
+- Round 3 found three blockers, all in the third report, and all three hold. The first two reports had rated no
+  point a blocker. So d2.3 did not pass the test that rule 4 of the design's section 0 sets.
+- The blockers are fixed in d2.4, and one tag moves (row P20c, from OWED to OPEN). No reviewer has read d2.4.
 - The same kind of error came back a third time. Round 1 found claims this thread wrote itself. Round 2 and the
-  owners found lines that said a record did not exist. Round 3 finds lines marked as relayed that a record in this
-  folder already carried (A1, A3, A4), and quotes cut short of the scope their record binds them to (B5).
-- By the stop rule set before the round, there is no round 4 and no new cycle of questions to the owners.
+  owners found lines that said a record did not exist. Round 3 finds this thread's own rulings (C2, C3), sentences
+  wider than their records (B5, B9, C4, C11), lines marked as relayed that a record in this folder already carried
+  (A1, A3, A4), and results printed without the limits or harm lines their records bind to them (C7 to C14, C23).
+- The stop rule set before the round said: if no blocker, fold and stop. It had no branch for a blocker found in
+  the last round. What this thread did about that is in the design's section 9.
