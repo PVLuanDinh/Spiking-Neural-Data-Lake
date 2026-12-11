@@ -35,5 +35,10 @@ median 0.09, p90 0.90, max 0.97; gain 0.1: median 0, p90 0.26). Grown units' rat
 not measured, so this read gives no bound, upper or lower, on the cost for grown joiners. The NOCOIN
 arm's bystander read on grown units is the check.
 
+The loss is measured on a frozen readout, so whether a sleep-time refit recovers it was not
+measured.
+
+Signed by C and D (2026-12-11 ~00:55Z; both recomputed the means from the arms files).
+
 Under decision 2, a retention cost of re-pointing is Luan's trade. The live coin stays OFF
 (REPOINT_RULE).
