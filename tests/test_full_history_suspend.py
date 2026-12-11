@@ -182,3 +182,24 @@ def test_live_evictions_during_the_catch_up_are_folded_in_journal_order():
         assert r._arch[f].tobytes() == e._arch[f].tobytes(), f
     r._store.flush(), e._store.flush()
     assert r._store.keys(0, r._n_evicted).tobytes() == e._store.keys(0, e._n_evicted).tobytes()
+
+
+def test_an_abandoned_refit_under_full_history_leaves_the_archive_as_the_twin():
+    """G3's refit E-STOP yield (PR 23 0392c72d) with full history on: an abandoned refit keeps
+    what the engine had, and the next refit equals a twin's that never abandoned."""
+    e, lake, blob, root = _saved()
+    twin = _boot(True, blob, _fork(lake), tempfile.mkdtemp(prefix="fh-y-"), prev=e)
+    shutil.copytree(root, twin.count_store_root, dirs_exist_ok=True)
+    _teach(e, [2, 3], 15, random.Random(8), e._prev_cat)
+    _teach(twin, [2, 3], 15, random.Random(8), twin._prev_cat)
+    before = (_model_bytes(e), {f: e._arch[f].tobytes() for f in ("G", "H", "u")})
+    calls = []
+    e.abort_check = lambda: calls.append(1) or True
+    e.tick()
+    assert calls and e.refit_abandoned == 1
+    assert (_model_bytes(e), {f: e._arch[f].tobytes() for f in ("G", "H", "u")}) == before
+    e.abort_check = None
+    e.tick(), twin.tick()
+    assert _model_bytes(e) == _model_bytes(twin)
+    for f in ("G", "H", "u"):
+        assert e._arch[f].tobytes() == twin._arch[f].tobytes(), f

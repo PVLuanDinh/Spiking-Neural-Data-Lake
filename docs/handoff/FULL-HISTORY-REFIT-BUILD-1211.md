@@ -640,7 +640,7 @@ Checks: 46 + 2 xfail pass. Grower files: the same 6 pre-existing failures.
 4. Merge: PR 23 0392c72d (G3 refit E-STOP yield + restart-state docs) merged into PR 69 at
    777990fe. The one conflict was the engine `__init__` comments; both sides were kept. 300 pass,
    2 xfail, same pre-existing failures.
-   OWED (not tested): G3's yield rollback (`_yield_state`) restores baselines, prune counts and the
-   slot, and does not snapshot full-history state. That looks safe, because `_arch` is re-synced
-   from the model, which an abandon does not replace. But no red runs an abandoned refit with full
-   history on; one is owed before switch-on.
+   G3's yield rollback (`_yield_state`) does not snapshot full-history state, which is safe because
+   `_arch` re-syncs from the model and an abandon does not replace the model. Now pinned:
+   `test_an_abandoned_refit_under_full_history_leaves_the_archive_as_the_twin`. After the abandon,
+   the model and G/H/u bytes are unchanged, and the next refit equals a twin's that never abandoned.
