@@ -1186,7 +1186,16 @@ def _belongs(side, identity, count):
 #   twice through instruments/port_charge_probe.replay_twice for a port-charge A/B; this is G1's recorded
 #   event schedule replayed into the grower (site read). Extended in place for G1(b), not duplicated.
 def replay(
-    stream, arm, mode="causal", *, mutate=None, readout=True, pool=None, tap=None, side=None
+    stream,
+    arm,
+    mode="causal",
+    *,
+    mutate=None,
+    readout=True,
+    pool=None,
+    tap=None,
+    side=None,
+    buffer=False,
 ):
     """Replay the recorded event schedule, rejecting missing gate evidence.
 
@@ -1228,10 +1237,10 @@ def replay(
     ):
         raise ValueError("REFUSED: library policy changed")
     with rp._blas_threads(1):  # section 2.2: the readout's products and solves at one BLAS thread
-        return _replay(stream, arm, mode, mutate, readout, pool, tap, side)
+        return _replay(stream, arm, mode, mutate, readout, pool, tap, side, buffer)
 
 
-def _replay(stream, arm, mode, mutate, readout, pool, tap=None, side=None):
+def _replay(stream, arm, mode, mutate, readout, pool, tap=None, side=None, buffer=False):
     started = time.perf_counter()
     rows = mutate if mutate is not None else stream
     source_digest = _source_digest(rows)
@@ -1288,6 +1297,7 @@ def _replay(stream, arm, mode, mutate, readout, pool, tap=None, side=None):
     )
     predictions, fallbacks, phi, refits = [], [], [], []
     guesses = []
+    digests = []
     history_x, history_c = [], []
     events = rows["events"]
     sleep = rows["sleep"]
@@ -1340,6 +1350,8 @@ def _replay(stream, arm, mode, mutate, readout, pool, tap=None, side=None):
             if unit is not None and item.get("segment") in SCORED_SEGMENTS:
                 unit.rows.append(features)
             engine.observe(features, c)
+            if buffer:  # A+B 2026-12-11 Q4: the grower's buffer, read after each event (no write)
+                digests.append(_buffer_digest(engine))
             history_x.append(x)
             history_c.append(c)
             state["event"] += 1
@@ -1402,6 +1414,8 @@ def _replay(stream, arm, mode, mutate, readout, pool, tap=None, side=None):
         "readout": None,
         "pool": None if unit is None else unit.finish(),
     }
+    if buffer:
+        result["buffer"] = digests
     if guide is not None:
         result["readout"] = {"predictions": guesses, "fingerprint": guide.fingerprint()}
     if recorder is not None:
@@ -2012,17 +2026,45 @@ def check_transport_causality(stream, spec, *, b=TRANSPORT_B, cuts=None, registe
 # 2.10: arm (a) with the tap on and off is equal on GROWER_KEYS and on the reference readout's
 # predictions and fingerprint. RED: a writing tap must change them. Since T2 a W write is refused by
 # guard 2 first, so the red writes the grower's last buffered input (1e-3; D-1 record section 16a).
+def _buffer_digest(engine):
+    # one CRC over the grower's buffered inputs and targets (read only)
+    return zlib.crc32(json.dumps([engine._buf_x, engine._buf_y], separators=(",", ":")).encode())
+
+
+def _buffer_red(off, written):
+    return off["buffer"] != written["buffer"]
+
+
 def check_tap_read_only(stream, *, b=TRANSPORT_B):
-    off = replay(stream, "a")
-    on = replay(stream, "a", tap=b)
+    """A+B 2026-12-11 (Q4): the read-only red is judged on the grower's BUFFER digest (one CRC of
+    _buf_x and _buf_y after each event), where the 16a plant (newest row's feature 0 + 1e-3 at b)
+    lands. The downstream keys are reported beside it, never the condition: marginal_holdout picks
+    by recency, so the newest buffered row is always held out and a write there reaches no fit."""
+    off = replay(stream, "a", buffer=True)
+    on = replay(stream, "a", tap=b, buffer=True)
     grower = {key: on[key] == off[key] for key in GROWER_KEYS}
     readout = on["readout"] == off["readout"]
+    same_buffer = on["buffer"] == off["buffer"]
     with _writing_input_tap():
-        written = replay(stream, "a", tap=b)
-    red = any(written[key] != off[key] for key in GROWER_KEYS)
+        written = replay(stream, "a", tap=b, buffer=True)
+    red = _buffer_red(off, written)
+    first = next(
+        (
+            i
+            for i, (x, y) in enumerate(zip(off["buffer"], written["buffer"], strict=True))
+            if x != y
+        ),
+        None,
+    )
     return {
-        "verdict": bool(all(grower.values()) and readout and red),
-        "numbers": {"grower": grower, "readout": readout},
+        "verdict": bool(all(grower.values()) and readout and same_buffer and red),
+        "numbers": {
+            "grower": grower,
+            "readout": readout,
+            "buffer": same_buffer,
+            "buffer_first_diff": first,
+            "downstream": {key: written[key] != off[key] for key in GROWER_KEYS},
+        },
         "red": red,
     }
 

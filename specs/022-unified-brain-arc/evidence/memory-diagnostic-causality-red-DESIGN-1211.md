@@ -115,3 +115,28 @@ first.
   at b (a write the next fit must read, whatever the holdout draws). Alternatives: the oldest row only,
   or the newest row the next fit trains on (depends on the holdout draw). Not built; the plant is the
   reviewers' ruling.
+
+## 8. A + B confirmed the causality build f5c6bdd57 and ruled Q4 (2026-12-11 00:28Z, relayed); built
+
+- DATED LINE (2026-12-11), R2b: SUB_FLIP = 0.2 was calibrated on the dev run (this fixture, scratch,
+  nothing counted). The intents' 1e-6 moved nothing because the grower's rates saturate (the next
+  event's rates at cut 24 are [1, 1, 0] honest vs [1, 0, 1] mutated) and the pool ignores input changes
+  below about 1e-2.
+- Q4 ruling: the 16a plant is kept unchanged (`_buf_x[-1][0] += 1e-3` at b). `check_tap_read_only`
+  now compares a byte digest of the grower's buffer (`_buffer_digest`: one CRC of `_buf_x` and `_buf_y`
+  after each event; `replay(..., buffer=True)`, off by default, read only). Honest: the tap-on digest is
+  byte-equal to tap-off at every event. Red: the plant flips the digest (first at event index b = 16).
+  The downstream keys (GROWER_KEYS) are reported beside it as `downstream`, never the condition. No plant
+  change, no re-pin; the fallback (oldest row) was not needed: the digest is read from the engine's
+  buffer lists without touching the grower.
+- Reds' intents 493d50d04 (before the build): read-only red on the digest with buffer_first_diff == b,
+  one digest per event and none by default, and the mutant (red judged on downstream keys alone, the
+  pre-fix red) says no with every downstream key unchanged.
+- FINDING (beside the grower held-out owed row): `ng_snn.marginal_holdout` picks by recency, so the
+  newest buffered row is always in the next refit's held-out slice and a write there never reaches a
+  fit. Measured on this fixture: every refit after the tap holds n - 1 out.
+- Results (cloud): the full self-check passes ("memory_diagnostic self-check OK"; causality leaky tap
+  [T, T, T], leaky activity [T, T, T], argmax-only pool-copy [F, T, T], pool-act [T, F, F]; tap
+  read-only OK). tests/test_memory_diagnostic.py + tests/test_pool_selection.py: 217 pass, 1 skipped,
+  1 fail = rb6, the known cloud-environment red (its cloud readings today 0.5614 / 0.5636 against
+  pinned 0.5551 / 0.5519; not touched here).
