@@ -1,7 +1,8 @@
 """Report-only desk measures (C+D 07:18Z) on gate 2's three failing seeds, same rasters as
 desk_diag.py (multi, gain 0.1, 0fcf0918's law, deterministic). Per unit, born vs joiner depth band:
 (a) input variance over ticks of the recurrent input I_j(t) = sum_k w[j,k] s[t-1, pre[j,k]], and
-    its ratio to the independent-pres sum sum_k w^2 var(s_pre) (1 = pres uncorrelated; >1 = correlation);
+    its ratio to the independent-pres sum sum_k w^2 var(s_pre)
+    (1 = pres uncorrelated; >1 = correlation);
 (b) mean pairwise spike-count correlation among the unit's distinct pres (self excluded), counts in
     10-tick bins (60 bins); pairs with a silent pre are undefined and skipped (share reported).
 Run: python desk_corr.py <out dir> <seed>; detached checkout, PYTHONPATH=src, OMP_NUM_THREADS=1."""
