@@ -14,8 +14,8 @@ from pathlib import Path
 
 GRADIENT_CLAIM = {
     "consolidate_certificate": (
-        "DIRECT_SOLVE",
-        "Sleep install: a fresh branch K certificate whose separator is an LP solve over the actor's posed keys (no gradient propagated, no weight transported); the installed rows are that solve's output. Non-local, stated; never LOCAL.",
+        "NOT_A_RULE",
+        "Sleep install: computes a fresh branch K certificate (an LP over the actor's posed keys) and returns the diagnosis and record; it reads the reader's weights for digests and writes none. The write is Brain.consolidate_posed's (declared DIRECT_SOLVE).",
     ),
     "PosedActor._consolidate": (
         "NOT_A_RULE",

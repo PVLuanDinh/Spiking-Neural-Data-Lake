@@ -70,7 +70,8 @@ EXEMPT_METHOD = {
         "live tick. The live switch-on is an item of the live-restart ask (Luan's own yes). Wire = "
         "the Brain's sleep calls it per night once CONSOLIDATE_LIVE is on, with the counted charge "
         "read; retire = Luan declines. Exemption recorded 2026-12-11 (PR 23 certify refusal found "
-        "from PR 70); A+B review",
+        "from PR 70); A+B confirmed 2026-12-11 14:32Z. EXPIRES 2026-12-31 or at the first "
+        "live-restart decision, whichever comes first; declined -> retire it",
     ),
     "engine.brain.Brain.learn_part_d_episode": (
         "wire",

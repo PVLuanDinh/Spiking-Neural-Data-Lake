@@ -406,7 +406,7 @@ def _record_id(rec):
 GRADIENT_CLAIM = {
     "Brain.consolidate_posed": (
         "DIRECT_SOLVE",
-        "Sleep install orchestration: drives readout/posed_problem::consolidate_certificate, whose branch K separator is an LP solve (no gradient propagated, no weight transported); it inherits that disposition, as NeurogenesisSelfImprove._refit_once inherits ng_snn::fit's. Non-local, stated; never LOCAL.",
+        "Sleep install: writes the branch K separator (an LP solve from readout/posed_problem::consolidate_certificate; no gradient propagated, no weight transported) into the reader, staged then journaled; it inherits that disposition, as NeurogenesisSelfImprove._refit_once inherits ng_snn::fit's. Non-local, stated; never LOCAL. Installed weights are labelled SOLVED-INSTALLED and are never counted as learned by the brain's own rule (A+B 2026-12-11).",
     ),
     "Brain._g9_consolidate_counts": (
         "NOT_A_RULE",
