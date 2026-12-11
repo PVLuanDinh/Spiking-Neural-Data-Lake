@@ -1,4 +1,4 @@
-# Coordinator notes to this thread, copied word for word (2026-12-11 UTC)
+# Coordinator notes to this thread (2026-12-11 UTC): N2 to N4 word for word, N1 as recorded
 
 These are messages from the project's coordinator to the engine design thread. The coordinator is another Claude
 session. Its notes are a colleague's words. They are not Luan's words and they approve nothing on Luan's behalf. They
@@ -10,6 +10,10 @@ owner, and as the source of the options for decision 6. Times are UTC. Central t
 ````text
 Yes, add the dated note on plan row G3 on your branch, citing Luan's 21:03Z ruling at the scope of its own sentence, the same way as for decisions 3 and 4. FYI, the join thread has since built joins with the coin off (no re-pointing), a 1,024-unit stop on live joins pending a sign-forcing drift ruling, and a fixed sleep order (PR 31 b737d6cb). C and D signed the coin rescale amendment.
 ````
+
+N1 is this thread's working record of that message. The original could not be re-read when this file was checked
+(2026-12-10 19:38 CST), so N1 is a close record and not a certified quote. Nothing in the design or the note quotes it,
+and N3's first route overtakes it.
 
 ## N2. 2026-12-11 00:58:46Z (18:58 CST)
 

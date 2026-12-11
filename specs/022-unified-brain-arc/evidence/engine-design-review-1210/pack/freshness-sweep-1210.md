@@ -52,9 +52,11 @@ Two statements were wrong.
 
 A second pass at 19:31 added: return port, ruling H, RETURN-EPISODE-BOUNDARY, connection 6, return path, deposit guard,
 first live use, consolidate_posed, sleep caller, tuning port, connection 5, T4 re-cut, one-grower, G11, decision C,
-layer-blind, sign forcing, JOIN_GROWTH_LIMIT. It found one more: row P11 called the return path "Unbuilt", but a grown
-return port class is on `main` and in use on the posed path, and reviewers A and B decided its episode-boundary rule
-on 2026-12-06 (blocks Z38 and Z39). Row G5's own return-path part is a different item and stays unbuilt.
+layer-blind, sign forcing, JOIN_GROWTH_LIMIT. It found one more: row P11 called the return path "Unbuilt" without
+mentioning that a class named `GrownReturnPort` is on `main`, or that a record on pull request 48 has reviewers A and B
+deciding the episode-boundary rule of the posed path's return port on 2026-12-06 (blocks Z38 and Z39). Whether that
+port is the plan's connection 6, and what the census of 12-06 means by the unbuilt "G5 Part D2 (return path)", are
+questions for their owners. This thread does not answer them.
 
 The other terms matched nothing that contradicts the draft: no result is published for growth block 50090-50109, and
 the restricted read d0-6 has rows that its own commit calls "unread". A search of commit messages is weaker than a

@@ -1087,8 +1087,9 @@ instrument: `instruments/joint_mask_search.py`'s `SolvedMaskProblem` sent its ma
 Draft d2.1 said that no record re-read the recurrence labels, and that the keep-state against reset read was "Not run,
 as far as this thread read". Both statements were wrong. The records below are on the join branch and on the steps 6 to
 8 thread's branch (pull request 48, head ae2306a69, fetched 19:29). They are new files, which the sweep cannot see.
-Its row P11 also called the return path "Unbuilt" and did not say that a grown return port is in the code on `main` and
-in use on the posed path (blocks Z38 and Z39).
+Its row P11 also called the return path "Unbuilt" without mentioning two records: a class named `GrownReturnPort` is on
+`main` (block Z39), and a record on pull request 48 decides the episode-boundary rule of "the return port" on the posed
+path (block Z38). Whether that port is the plan's connection 6 is not this thread's to say.
 
 ## Z33. Answers re-read: result, stages 1 and 2, signed by C and D on 2026-12-06, whole file
 
