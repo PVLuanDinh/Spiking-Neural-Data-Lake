@@ -164,3 +164,22 @@ reviewer saw them. Nothing was installed or run.
 
 - Not read: the two IJCNN papers themselves; source 61's code (one file asked for under a guessed branch name was
   not found there); source 59's astrocyte source file (fetched, not read); the topic page Gemini's message links.
+
+## Round 8 (2026-12-11, whether an offline search loop fits the engine)
+
+Fetched 2026-12-11 with the web fetcher. Notes are in `research-round8-search-loop.md`.
+
+65. Najarro, Risi. Meta-learning through Hebbian plasticity in random networks. arXiv 2007.02686. Abstract page and
+    the ar5iv full text, read by passage.
+66. Jordan, Schmidt, Senn, Petrovici. Evolving to learn: discovering interpretable plasticity rules for spiking
+    networks. arXiv 2005.14149. Abstract page and the ar5iv full text, read by passage. The eLife page
+    (article 66273) refused the fetcher.
+67. Jaderberg and others. Population based training of neural networks. arXiv 1711.09846. Abstract page and the
+    ar5iv full text, read by passage.
+68. Kumar, Fu, Pathak, Malik. RMA: rapid motor adaptation for legged robots. arXiv 2107.04034. Abstract page and
+    the ar5iv full text, read by passage.
+69. Tobin and others. Domain randomization for transferring deep neural networks from simulation to the real
+    world. arXiv 1703.06907. Abstract only.
+70. Mouret, Clune. Illuminating search spaces by mapping elites. arXiv 1504.04909. Abstract only.
+71. Cawley, Talbot. On over-fitting in model selection and subsequent selection bias in performance evaluation.
+    Journal of Machine Learning Research 11 (2010), pages 2079 to 2107. Abstract page only.
