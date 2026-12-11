@@ -697,3 +697,54 @@ def test_gate2_count_rule_overall_rule_and_void():
     # BASE passing rank1 everywhere VOIDs the read
     out = fr.gate2_reading([r2], [n], s, [r2], [n], s, True)
     assert out["void"] == all(v["pass"] for v in out["base_rank1"].values())
+
+
+# ---- forcing gate 3: shadow-born reference (FORCING-GATE3-SHADOW-PREDATA-1211.md r0) ----------
+
+
+def test_gate3_shadow_rows_are_born_law_keyed_and_prefix_stable():
+    assert fr.born_law_reproduces(0)  # red (iii): the row function is the born draw
+    pre, w, enc = fr.shadow_rows(0, 8, 0.25, 20)
+    pre2, w2, enc2 = fr.shadow_rows(0, 8, 0.25, 40)
+    assert np.array_equal(pre, pre2[:20]) and np.array_equal(w, w2[:20])
+    assert np.array_equal(enc, enc2[:20])
+    assert pre.min() >= 0 and pre.max() < 256 and np.abs(w).max() <= 0.25
+    assert not np.array_equal(fr.shadow_rows(1, 8, 0.25, 20)[0], pre)  # keyed by seed
+
+
+def test_gate3_two_sample_null_is_keyed_and_shrinks_with_n():
+    rate = np.random.default_rng(1).random(400)
+    two = fr.gate3_null(rate, 300, 0, 0)
+    assert two > 0 and two == fr.gate3_null(rate, 300, 0, 0)  # keyed rng: reproducible
+    assert fr.gate3_null(rate, 30, 0, 0) > fr.gate3_null(rate, 300, 0, 0)
+
+
+def _g3(marks=(400, 512)):
+    import json
+
+    n = json.loads(json.dumps(fr.gate3_null_seed(0, marks=marks, arms=fr.GATE2_ARMS)))
+    r = json.loads(json.dumps(fr.gate3_seed(0, n, marks=marks)))
+    return fr.int_keys(n), fr.int_keys(r), fr.gate2_summary([n], marks)
+
+
+def test_gate3_reds_hold_and_phase2_refuses_changed_shadows_and_judges_against_shadow():
+    n, r, s = _g3()
+    assert all(n["reds"].values()), n["reds"]  # (i)-(v) on a real seed
+    bad = dict(n, shadow_rate_sha={k: "0" * 16 for k in n["shadow_rate_sha"]})
+    with pytest.raises(ValueError, match="shadow rates differ"):
+        fr.gate3_seed(0, bad, marks=(400, 512))
+    marks = (400, 512)
+    # an overall gap just above the fixed slack passes when the shadow null is wider, fails above it
+    bar = max(0.05, n["null"]["rank1:256"])
+    r["arms"]["MAG_RMS"][512]["overall"]["rank1"] = bar - 1e-9
+    for cid in n["cells"]["MAG_RMS"]:
+        for m in marks:
+            r["arms"]["MAG_RMS"][m]["cells"][cid] = -1.0
+    r["arms"]["MAG_RMS"][400]["overall"] = {"rank1": -1.0, "multi": -1.0}
+    r["arms"]["MAG_RMS"][512]["overall"]["multi"] = -1.0
+    assert fr._gate3_marks("MAG_RMS", [r], [n], s, marks)[512]["pass"]
+    r["arms"]["MAG_RMS"][512]["overall"]["rank1"] = bar + 1e-9
+    assert not fr._gate3_marks("MAG_RMS", [r], [n], s, marks)[512]["pass"]
+    # a false phase-1 red VOIDs the read
+    n2 = dict(n, reds=dict(n["reds"], i_born_equal=False))
+    assert fr.gate3_reading([r], [n2], s, [r], [n2], s, True)["void"]

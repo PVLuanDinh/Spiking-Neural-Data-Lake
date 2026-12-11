@@ -1,7 +1,7 @@
-# Forcing rule, third gate: shadow-born reference, pre-data DRAFT r0 (Dec 11)
+# Forcing rule, third gate: shadow-born reference, pre-data r0 (Dec 11)
 
-Drafted on C+D's joint conditions of 07:29Z. Not frozen; nothing is built or run before C+D
-freeze this text.
+Drafted on C+D's joint conditions of 07:29Z. **FROZEN: C and D freeze-acked r0 (fd1a4a51) at 07:31Z,
+answering both opens as drafted; folds below (section 3 band text, section 4 multi rule).**
 
 **Disclosure first.** This is the **third gate** on this question, after two FAILs:
 
@@ -45,7 +45,9 @@ Per seed, n_max = 3,840 shadow units. The shadow set is the same for every arm.
     since a shadow is not a born index).
   - Unit kind: pure LIF, the born params.
 - **Keys.**
-  - Pres and weights come from default_rng([seed, 3, 1, i]) for shadow i.
+  - Pres and weights come from shadow i's own stream: Python random.Random keyed by the first
+    uint64 of numpy SeedSequence([seed, 3, 1, i]). This is the born draw's own generator and row
+    call order (k pairs of randrange(256), uniform(-w, w)), which red (iii) needs (build note).
   - Encoder rows are fresh born-law draws, N(0, 1)/8 x 64. They come from their own stream,
     default_rng([seed, 3, 0]).standard_normal((3840, 64)) / 8, in order.
   - Shadows never take joiners' rows: rows 256.. of w_in(recording_seed) are the joiners' draws.
@@ -83,7 +85,9 @@ Per seed, n_max = 3,840 shadow units. The shadow set is the same for every arm.
   c(M_m), and cumulative counting by mark. Each band's slack is max(fixed, two-sample null at n = the
   band size), against the first n shadows. **(Open for C+D:** condition 2 says only that bands "keep
   the count rule". This draft also moves the band reference to shadows, so that one reference serves
-  every cell. The alternative keeps gate 2's born-reference band null unchanged.)
+  every cell. The alternative keeps gate 2's born-reference band null unchanged.) **Answered 07:31Z
+(C+D): bands move to the shadow reference too.** C's line: the two-sample band null is wider than
+gate 2's because it is the honest null (both sides are samples of the same law), not a relaxed one.
 - **Quantiles:** numpy.quantile, method "linear", as gate 2's 2d.
 - **Order guard (gate 2's two phases).**
   - Phase 1 does the following, then writes null-summary.json with each file's sha256:
@@ -98,8 +102,10 @@ Per seed, n_max = 3,840 shadow units. The shadow set is the same for every arm.
 ## 4. Controls (C+D condition 3)
 
 - **BASE must FAIL vs the shadow** at one mark or more on rank1 gain 1.0 (as gate 2's instrument
-  rule), else VOID. Multi's BASE result is reported beside. **(Open for C+D:** whether a BASE FAIL on
-  either stream should count.)
+  rule), else VOID. Multi's BASE result is reported beside. **Answered 07:31Z (C+D): rank1 at gain
+  1.0 only.** The multi cell keeps the rule gate 2 ran under (D's r1 fold, signed by both): gated for
+  every candidate wherever born p90 < 0.95 on every seed, whatever BASE does. An older wording that
+  gates multi only where BASE fails it is not adopted.
 - **x3 plant:** each candidate's joiner rows x3, on the plant seed, must FAIL at 1,024 under the same
   rule, against the plant seed's own shadows, on both streams. Otherwise that candidate is VOID.
 - **48487 anchor:** BASE reproduces the signed drift file's gain 1.0 born-reference gaps within 1e-9,

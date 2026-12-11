@@ -3379,10 +3379,14 @@ def _gate2_marks(arm, seeds_rows, nulls, summary, marks, streams=("rank1", "mult
     return res
 
 
-def gate2_reading(rows, nulls, summary, plant_rows, plant_nulls, plant_summary, pres_signed):
+def gate2_reading(
+    rows, nulls, summary, plant_rows, plant_nulls, plant_summary, pres_signed, marks_fn=None
+):
     """Gate 2's reading: VOID unless BASE fails rank1 at a mark; per candidate the marks, lift_to,
     plant (x3 must fail at the first mark on each gated stream), soundness (born equal), the choice
-    rule as stage 2; report-only ratio, autapses, depth-free overall gaps."""
+    rule as stage 2; report-only ratio, autapses, depth-free overall gaps. `marks_fn` (gate 3 only):
+    the per-mark judge, default gate 2's own."""
+    _gate2_marks = marks_fn or globals()["_gate2_marks"]
     rows, nulls, summary = int_keys(rows), int_keys(nulls), int_keys(summary)
     plant_rows, plant_nulls = int_keys(plant_rows), int_keys(plant_nulls)
     plant_summary = int_keys(plant_summary)
@@ -3433,6 +3437,236 @@ def gate2_reading(rows, nulls, summary, plant_rows, plant_nulls, plant_summary, 
         )
         for m in marks
     }
+    return out
+
+
+# ---- forcing gate 3: shadow-born reference (FORCING-GATE3-SHADOW-PREDATA-1211.md r0, frozen) ----
+
+GATE3_SHADOWS = 3840  # n_max: the joiner count at 4,096
+
+
+def born_law_row(rng, k, w, n_born):
+    """One row by the born draw's call order (_lsm_draw): k pairs (randrange(n_born), uniform(-w, w))."""
+    row = [(rng.randrange(n_born), rng.uniform(-w, w)) for _ in range(k)]
+    return [p for p, _ in row], [x for _, x in row]
+
+
+def _shadow_key(seed, i):
+    return int(np.random.SeedSequence([int(seed), 3, 1, int(i)]).generate_state(1, np.uint64)[0])
+
+
+def shadow_rows(seed, k, w, n=GATE3_SHADOWS):
+    """Section 2: n shadow rows by pure born law (pres from born units only, uniform(-w, w)), shadow
+    i on its own keyed random.Random; encoder rows N(0, 1)/8 from default_rng([seed, 3, 0])."""
+    import random
+
+    from snn_data_lake.reservoir import recurrent_pool as rp
+
+    rows = [born_law_row(random.Random(_shadow_key(seed, i)), k, w, rp.N) for i in range(n)]
+    pre = np.array([r[0] for r in rows], dtype=np.int64)
+    ws = np.array([r[1] for r in rows], dtype=np.float64)
+    enc = np.random.default_rng([int(seed), 3, 0]).standard_normal((n, rp.N_IN)) / 8
+    return pre, ws, enc
+
+
+def born_law_reproduces(seed):
+    """Red (iii): born_law_row, fed the born draw's own generator after its n consumed draws,
+    reproduces make_reservoir(seed)'s born rows byte-equal."""
+    import random
+
+    from snn_data_lake.engine.brain import make_reservoir, reservoir_recording_seed
+    from snn_data_lake.reservoir import recurrent_pool as rp
+
+    pool = make_reservoir(seed)
+    rng = random.Random(rp.realization_seed("lsm", reservoir_recording_seed(seed)))
+    for _ in range(rp.N):
+        rng.uniform(-1, 1)
+    rows = [born_law_row(rng, pool.config["k"], pool.config["w"], rp.N) for _ in range(rp.N)]
+    pre = np.array([r[0] for r in rows], dtype=np.int64)
+    ws = np.array([r[1] for r in rows], dtype=np.float64)
+    return bool(
+        np.array_equal(pre, np.asarray(pool.pre)[: rp.N])
+        and np.array_equal(ws, np.asarray(pool.w, dtype=np.float64)[: rp.N])
+    )
+
+
+def shadow_pool(born, seed, n=GATE3_SHADOWS):
+    """The reference pool: the born pool's rows plus n shadow rows appended; no row names a shadow."""
+    from snn_data_lake.reservoir import recurrent_pool as rp
+
+    spre, sw, senc = shadow_rows(seed, born.config["k"], born.config["w"], n)
+    pre = np.vstack([np.asarray(born.pre)[: rp.N], spre])
+    w = np.vstack([np.asarray(born.w, dtype=np.float64)[: rp.N], sw])
+    w_in = np.vstack([np.asarray(born.w_in, dtype=np.float64)[: rp.N], senc])
+    pool = rp.KernelLsmPool(pre, w, born.config, born.form, w_in, window=0, s_settle=born.s_settle)
+    return pool, spre, senc
+
+
+def gate3_null(shadow_rate, n, seed, stream_idx, draws=GATE2_NULL_DRAWS):
+    """Section 3: the 97.5th percentile over `draws` of p90(n draws) - p90(n draws), both drawn with
+    replacement from the first n shadow rates; numpy.quantile "linear"."""
+    rng = np.random.default_rng([int(seed), 3, 2, int(n), int(stream_idx)])
+    pool = np.asarray(shadow_rate[: int(n)])
+    diffs = np.empty(draws)
+    for d in range(draws):  # one draw at a time: n up to 3,840 x 2,000 draws would be 120 MB
+        a = pool[rng.integers(0, n, size=int(n))]
+        b = pool[rng.integers(0, n, size=int(n))]
+        diffs[d] = np.quantile(a, 0.9) - np.quantile(b, 0.9)
+    return float(np.quantile(diffs, 0.975))
+
+
+def _sha16(a):
+    import hashlib
+
+    return hashlib.sha256(np.asarray(a).tobytes()).hexdigest()[:16]
+
+
+def gate3_null_seed(seed, marks=DRIFT_MARKS, arms=GATE2_ARMS, plant=False):
+    """Phase 1, one seed: structures, BASE's born rasters, the shadow rasters (reference, not
+    candidate), reds (i), (ii), (iv), (v), and every overall and band bar from the shadow rates."""
+    from snn_data_lake.engine.brain import reservoir_recording_seed
+    from snn_data_lake.reservoir import recurrent_pool as rp
+
+    struct, snaps = gate2_structure(seed, marks, arms, plant)
+    born_snap = snaps[rp.N]
+    born, born_p90, shadow, before = {}, {}, {}, {}
+    for stream, gain, _ in GATE2_CELLS:
+        pool = copy_pool(snaps[marks[0]])
+        inputs, _ = pool_stream(seed, stream, pool)
+        raster = pool_raster(pool, inputs, "drive", gain)
+        before[stream] = _sha16(raster)
+        born[stream] = raster.mean(axis=0)[: rp.N]
+        born_p90[stream] = float(np.quantile(born[stream], 0.9))
+    reds = {"i_born_equal": True, "ii_joiners_unchanged": True}
+    reds["iii_born_law"] = born_law_reproduces(seed)
+    spool, spre, senc = shadow_pool(born_snap, seed)
+    for stream, gain, _ in GATE2_CELLS:
+        pool = copy_pool(spool)
+        inputs, _ = pool_stream(seed, stream, pool)
+        raster = pool_raster(pool, inputs, "drive", gain)
+        ref = copy_pool(snaps[marks[0]])
+        ref_raster = pool_raster(ref, pool_stream(seed, stream, ref)[0], "drive", gain)
+        reds["i_born_equal"] &= bool(np.array_equal(raster[:, : rp.N], ref_raster[:, : rp.N]))
+        reds["ii_joiners_unchanged"] &= _sha16(ref_raster) == before[stream]
+        shadow[stream] = raster.mean(axis=0)[rp.N :]
+    joiner_rows = rp.w_in(reservoir_recording_seed(seed), marks[-1])[rp.N :]
+    reds["iv_pres_born"] = bool(spre.min() >= 0 and spre.max() < rp.N)
+    reds["v_encoder_fresh"] = not bool(
+        {r.tobytes() for r in senc} & {r.tobytes() for r in joiner_rows}
+    )
+    cells = _cells_by_mark(struct, marks, arms)
+    sizes = {(c["stream"], c["n"]) for a in cells for c in cells[a].values()}
+    sizes |= {(s, m - rp.N) for s, _, _ in GATE2_CELLS for m in marks}
+    idx = {s: i for i, (s, _, _) in enumerate(GATE2_CELLS)}
+    null = {f"{s}:{n}": gate3_null(shadow[s], n, seed, idx[s]) for s, n in sorted(sizes)}
+    shadow_p90 = {f"{s}:{n}": float(np.quantile(shadow[s][:n], 0.9)) for s, n in sorted(sizes)}
+    return {
+        "seed": seed,
+        "plant": plant,
+        "born_p90": born_p90,
+        "shadow_p90": shadow_p90,
+        "null": null,
+        "cells": cells,
+        "reds": reds,
+        "born_rate_sha": {s: _sha16(born[s]) for s in born},
+        "shadow_rate_sha": {s: _sha16(shadow[s]) for s in shadow},
+        "shadow_rate": {s: shadow[s].tolist() for s in shadow},
+        "encoder_rowsum_mean": {
+            "born": float(np.asarray(born_snap.w_in)[: rp.N].sum(axis=1).mean()),
+            "joiners": float(joiner_rows.sum(axis=1).mean()),
+            "shadows": float(senc.sum(axis=1).mean()),
+        },
+    }
+
+
+def gate3_seed(seed, null_row, marks=DRIFT_MARKS, arms=GATE2_ARMS, plant=False):
+    """Phase 2, one seed: refuses unless cells and shadow rates match phase 1, then gate 2's rasters
+    with every gap read against the shadow p90 at the cell's n; born-reference gaps beside."""
+    from snn_data_lake.reservoir import recurrent_pool as rp
+
+    struct, snaps = gate2_structure(seed, marks, arms, plant)
+    if json_digest(_cells_by_mark(struct, marks, arms)) != json_digest(null_row["cells"]):
+        raise ValueError(f"REFUSED: seed {seed}'s cells differ from phase 1's")
+    spool, _, _ = shadow_pool(snaps[rp.N], seed)
+    for stream, gain, _ in GATE2_CELLS:
+        pool = copy_pool(spool)
+        rate = pool_raster(pool, pool_stream(seed, stream, pool)[0], "drive", gain).mean(axis=0)
+        if _sha16(rate[rp.N :]) != null_row["shadow_rate_sha"][stream]:
+            raise ValueError(f"REFUSED: seed {seed}'s shadow rates differ from phase 1's")
+    sp90 = null_row["shadow_p90"]
+    rows = {a: {} for a in arms}
+    for mark in marks:
+        for arm in arms:
+            pool0, pre, w, merged = struct[mark][arm]
+            entry = {"overall": {}, "cells": {}, "born_ref": {}, "born_equal": True}
+            for stream, gain, _ in GATE2_CELLS:
+                pool = copy_pool(pool0)
+                rate = pool_raster(pool, pool_stream(seed, stream, pool)[0], "drive", gain).mean(
+                    axis=0
+                )
+                if _sha16(rate[: rp.N]) != null_row["born_rate_sha"][stream]:
+                    entry["born_equal"] = False
+                j90 = float(np.quantile(rate[rp.N : mark], 0.9))
+                entry["overall"][stream] = j90 - sp90[f"{stream}:{mark - rp.N}"]
+                entry["born_ref"][stream] = j90 - float(np.quantile(rate[: rp.N], 0.9))
+                for _name, units in merged:
+                    entry["cells"][_cell_id(stream, units)] = (
+                        float(np.quantile(rate[units], 0.9)) - sp90[f"{stream}:{len(units)}"]
+                    )
+            signs = np.asarray(snaps[mark].signs, dtype=np.int64)
+            entry["max_I"] = _degree_cost(pre, signs, mark)["max_I"]
+            entry["autapses"] = int(np.sum(pre[rp.N : mark] == np.arange(rp.N, mark)[:, None]))
+            rows[arm][mark] = entry
+    return {"seed": seed, "plant": plant, "arms": rows}
+
+
+def _gate3_marks(arm, seeds_rows, nulls, summary, marks, streams=("rank1", "multi")):
+    """As _gate2_marks, with every slack max(fixed, two-sample shadow null at the cell's n): overall
+    cells at n = joiner count, band cells at the band's size."""
+    from snn_data_lake.reservoir import recurrent_pool as rp
+
+    by_null = {n["seed"]: n for n in nulls}
+    fixed = {s: x for s, _, x in GATE2_CELLS}
+    res = {}
+    for m in marks:
+        overall, breaches, count = [], 0, 0
+        for r in seeds_rows:
+            nrow = by_null[r["seed"]]
+            for stream, _, _ in GATE2_CELLS:
+                if stream not in streams or (stream == "multi" and not summary["multi_gated"]):
+                    continue
+                g = r["arms"][arm][m]["overall"][stream]
+                if g > max(fixed[stream], nrow["null"][f"{stream}:{m - rp.N}"]):
+                    overall.append([r["seed"], stream, g])
+            for cid, c in nrow["cells"][arm].items():
+                if c["first"] > m or c["stream"] not in streams:
+                    continue
+                if c["stream"] == "multi" and not summary["multi_gated"]:
+                    continue
+                count += 1
+                slack = max(fixed[c["stream"]], nrow["null"][f"{c['stream']}:{c['n']}"])
+                if r["arms"][arm][c["first"]]["cells"][cid] > slack:
+                    breaches += 1
+        cm = binom_bound(count)
+        res[m] = {
+            "pass": not overall and breaches <= cm,
+            "overall_breaches": overall,
+            "B": breaches,
+            "M": count,
+            "c": cm,
+        }
+    return res
+
+
+def gate3_reading(rows, nulls, summary, plant_rows, plant_nulls, plant_summary, pres_signed):
+    """Gate 2's reading with gate 3's judge; any phase-1 red false on any seed VOIDs the read."""
+    out = gate2_reading(
+        rows, nulls, summary, plant_rows, plant_nulls, plant_summary, pres_signed, _gate3_marks
+    )
+    reds = {n["seed"]: n["reds"] for n in [*nulls, *plant_nulls]}
+    out["reds"] = reds
+    if not all(all(v.values()) for v in reds.values()):
+        out.update(void=True, choice=None)
     return out
 
 
