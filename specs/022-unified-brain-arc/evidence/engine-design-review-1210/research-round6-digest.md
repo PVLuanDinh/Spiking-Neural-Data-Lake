@@ -5,9 +5,10 @@ archives and three code projects. This file says what each one is, what was read
 where it touches the design (`engine-design-2026-12-10.md`, draft d2.4).
 
 Docs only. It decides nothing. By rule 2 of the design's section 0, a paper never moves a row to DECIDED. A source
-here can add a candidate or a question for the thread that owns a row, and no more. No reviewer has read this file.
-The fetched pages are not in the repository (the `sources/` folder stays untracked). Everything below is this
-thread's paraphrase. No code from any of these projects was installed or run.
+here can add a candidate or a question for the thread that owns a row, and no more. No reviewer read this file before
+it was pushed. The last section says who has read part of it since. The fetched pages are not in the repository (the
+`sources/` folder stays untracked). Everything below is this thread's paraphrase. No code from any of these projects
+was installed or run.
 
 Numbering continues from round 5 (sources 39 to 47 in `research-round5-digest.md`).
 
@@ -155,7 +156,7 @@ architectures on other pages.
   the sparse-training paper on the NSF archive (the arXiv copy was read).
 - The other pages of the ReservoirPy documentation.
 
-## Added 2026-12-11, 00:15 CST: what came back when the questions were sent
+## Added 2026-12-11, 00:10 CST: what came back when the questions were sent
 
 Luan wrote in this thread on 2026-12-11 at 05:58:47Z: "send them". The four questions went to the coordinator, and
 five relayed notes came back within five minutes. They are in `pack/RELAYS-coordinator-1211.md` as N14 to N18, word
@@ -184,12 +185,17 @@ The notes are the record.
   C+D". This thread read no signed record of it on the reviewers' or the join thread's branch.
 
 One reading by this thread, made while the answers came in. Reviewer C wrote that the paper's equations are images.
-They are available as TeX in the full-text XML from the NCBI service. In the paper's section on the critical point
-(equations 6 to 14), the critical weight comes out as the threshold over the mean in-degree, minus a term in the input
-current and the refractory time over the square of the network size. That matches the formula as N16 writes it and as
-N17 reads it from the code. A search of the paper's text for inhibitory or fixed-sign units found them only in its
-introduction and its reference list. This thread told the coordinator where the TeX is. It ran nothing and makes no
-claim about the pool.
+They are available as TeX in the full-text XML from the NCBI service. In its section on the critical point (equations
+6 to 14) the paper prints a function g of the mean weight and says the critical point is at the vertex of g. This
+thread worked that vertex out from the printed g: the threshold over the mean degree, minus a term in the input
+current and the refractory time over the square of the network size. That is this thread's algebra, not a line copied
+from the paper. It matches the formula as N16 writes it and as N17 reads it from the code. The paper defines the mean
+degree as a fraction of the network size. A count of five words by section (inhibit, excitat, Dale, sign, negative)
+found this. Inhibition and excitation are named four times in the body (introduction once, results twice, discussion
+once) and in the reference list. Dale and sign are named nowhere. A negative mean weight is named once in the results,
+as the case in which the network does not spike. The three body passages this thread printed speak of a balance
+between excitation and inhibition as an idea. This thread did not read the whole paper for units of fixed sign. It
+told the coordinator where the TeX is. It ran nothing and makes no claim about the pool.
 
 Reviewer C's note says it read entry 54 of this file. No other reviewer's read of this file is on record here. The
 design is not edited for any of this.
