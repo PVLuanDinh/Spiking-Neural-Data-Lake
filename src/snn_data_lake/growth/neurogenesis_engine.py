@@ -332,7 +332,8 @@ ENGINE_STATE = {
     "_prev": ("process", "session: no pair is formed across a restart (hydration rule)"),
     "_prev_cat": ("process", "session: feeds only live_persist"),
     "_pending_prediction": ("process", "session: the next observe's cached prediction"),
-    "_awake": ("process", "session: a restart starts asleep; the next observe wakes it"),
+    "_awake": ("fold", "sec 11: journal percepts > the last percept_sleep marker's count"),
+    "_percepts": ("fold", "sec 11: the journal's percept events, then each landed observe"),
     "growth_refused": ("process", "this process's restore outcome"),
     "growth_restore_faults": ("process", "this process's restore outcome"),
     "last_restore": ("process", "this process's restore outcome"),
@@ -769,6 +770,7 @@ class NeurogenesisSelfImprove:
         # at birth; a legacy row without one takes the total at restore, grower-restart-state-DESIGN-1211.md
         # sec 9.2).
         self._awake = False
+        self._percepts = 0  # landed percepts, every session (journal count at restore + live)
         self._sleep_n = 0
         self._appended = 0
         self._pending = {}
@@ -854,7 +856,6 @@ class NeurogenesisSelfImprove:
         cat = int(category)
         if cat < 0:
             raise ValueError(f"a category is a prototype id, never negative (got {cat})")
-        self._awake = True  # the next tick() begins a new sleep (T5)
         feats = [float(v) for v in features]
         if self._buf_x and len(feats) != len(self._buf_x[0]):
             raise ValueError(
@@ -874,6 +875,11 @@ class NeurogenesisSelfImprove:
                 self._prev = None
                 self._pending_prediction = None
                 raise RuntimeError("percept transition write refused; observation not buffered")
+        # the next tick() begins a new sleep (T5). Only a LANDED percept wakes, and it is counted, so a
+        # restart can tell from the journal whether one landed after the last sleep began
+        # (grower-restart-state-DESIGN-1211.md sec 11: a refused or malformed observation wakes nothing)
+        self._awake = True
+        self._percepts += 1
         if self._prev is not None:
             self._buf_x.append(self._prev)
             self._buf_y.append(cat)
@@ -957,6 +963,16 @@ class NeurogenesisSelfImprove:
         # F1 (grower-restart-state-DESIGN-1211.md sec 8.2): `_appended` is the GLOBAL pair count,
         # the journal's every admitted pair; a legacy PENDING mark (no birth_mark) is that total
         self._appended = int(out["total"])
+        # sec 11: awake iff a percept landed after the last sleep began (its marker's count); with no
+        # marker yet, iff any landed (a ledger written before markers is read the same way, disclosed)
+        self._percepts = sum(1 for ev in events if ev.get("kind") == "percept")
+        if self.unit_ledger is not None:
+            mark = next(
+                (r for r in reversed(self.unit_ledger.rows()) if r.get("kind") == SLEEP_MARK_KIND),
+                None,
+            )
+            seen = int(mark.get("percepts", self._percepts)) if mark is not None else 0
+            self._awake = self._percepts > seen
         restored = self.last_restore if isinstance(self.last_restore, dict) else {}
         for u in restored.get("legacy_pending", ()):
             if u in self._pending:
@@ -977,7 +993,12 @@ class NeurogenesisSelfImprove:
             # (growth_refused) writes nothing: no refit reads its sleeps, and a refused restart writes
             # no row of any kind
             self.unit_ledger.record_event(
-                {"kind": SLEEP_MARK_KIND, "sleep_n": self._sleep_n + 1, "tick": self.ticks + 1}
+                {
+                    "kind": SLEEP_MARK_KIND,
+                    "sleep_n": self._sleep_n + 1,
+                    "tick": self.ticks + 1,
+                    "percepts": self._percepts,
+                }
             )
         self.ticks += 1
         if self._awake:  # the first sleep tick after a wake: a new sleep (T5, O-C)

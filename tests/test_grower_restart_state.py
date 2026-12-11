@@ -297,19 +297,9 @@ def _rs6(tmp_path, phase, dues):
     return t, e, run.led, t0, e0
 
 
-#: OPEN FINDING (design sec 10): a kill between an observe and the tick that would begin the next
-#: sleep. The twin is awake (its next tick begins sleep 166); the restart starts asleep (`_awake` is
-#: session state), so its sleep numbering runs one behind. Strict xfail until A+B rule on the fix.
-_AWAKE_EDGE = pytest.mark.xfail(strict=True, reason="AWAKE_EDGE: design sec 10, waiting A+B")
-
-
-@pytest.mark.parametrize(
-    "phase",
-    [
-        pytest.param(p, marks=_AWAKE_EDGE) if p == "just_before_sleep_boundary" else p
-        for p in sorted(PHASES)
-    ],
-)
+#: sec 10.3's AWAKE_EDGE ("just_before_sleep_boundary") is closed by sec 11 path (a): `_awake` is
+#: restored from landed percepts, so every phase is a plain red.
+@pytest.mark.parametrize("phase", sorted(PHASES))
 def test_rs6_due_sets_and_sleep_ids_equal_the_twin(tmp_path, dues, phase):
     t, e, led, t0, e0 = _rs6(tmp_path, phase, dues)
     mine, theirs = dues.get(id(e), []), dues.get(id(t), [])
@@ -392,3 +382,68 @@ def test_rs8_census_every_attribute_classified_and_blob_entries_round_trip(tmp_p
         if c == "blob" and k in vars(run.eng) and _blob_view(e, k) != _blob_view(run.eng, k)
     ]
     assert not wrong, f"blob entries a round trip does not reproduce: {wrong}"
+
+
+# ---- sec 11: the sleep-id census and path (a) ----------------------------------------------------
+
+
+def test_sleep_id_census_every_reader_is_named():
+    """Step 1 (sec 11.1): every src file that reads the sleep number or forms a sleep id. A new
+    consumer fails here until the census names it."""
+    import pathlib
+    import re
+
+    src = pathlib.Path(__file__).resolve().parents[1] / "src"
+    pat = re.compile(r"_sleep_n\b|_sleep_id\(|percept-sleep-")
+    hits = sorted(
+        str(f.relative_to(src)) for f in src.rglob("*.py") if pat.search(f.read_text("utf-8"))
+    )
+    assert hits == [
+        "snn_data_lake/engine/brain.py",  # telemetry "sleeps" (/api/state), report only
+        "snn_data_lake/growth/grower.py",  # due set, sid in A12 rows, pending, fold
+        "snn_data_lake/growth/neurogenesis_engine.py",  # tick, marker, stuck-filling age report
+    ]
+
+
+def test_sleep_id_enters_the_mask_digest_and_the_committed_pair():
+    """Step 1's finding: the sleep id is hashed into `mask_digest` (sha256 over the prepared row),
+    which the sleep_save rows, the commit row and unit_label_gate's committed (sleep_id,
+    mask_digest) check carry. Sleep ids one behind write different digests: (b) is out."""
+    from snn_data_lake.instruments.sleep_mask_apply import prepare
+
+    a = prepare("percept-sleep-165", 180, kept=[5])
+    b = prepare("percept-sleep-166", 180, kept=[5])
+    assert a["mask_digest"] != b["mask_digest"]
+
+
+def test_a_refused_write_wakes_nothing(tmp_path):
+    """Live move named in sec 11: only a LANDED percept wakes (and counts)."""
+    run = _Run(tmp_path, "a").drive(3)
+    e = run.eng
+    assert not e._awake
+    n0 = e._percepts
+    e.transition_sink = lambda f, c: False
+    with pytest.raises(RuntimeError):
+        e.observe(_feats(4), 0)
+    assert not e._awake and e._percepts == n0
+    with pytest.raises(ValueError):
+        e.observe([0.0], 0)  # a malformed width wakes nothing either
+    assert not e._awake and e._percepts == n0
+
+
+def test_marker_carries_the_landed_count_and_restore_reads_it(tmp_path):
+    run = _Run(tmp_path, "a").drive(30)
+    marks = [r for r in run.led.rows() if r.get("kind") == SLEEP_MARK_KIND]
+    assert [m["percepts"] for m in marks] == list(range(1, 31))
+    assert _restart(tmp_path, run)._awake is False  # every landed percept was followed by a sleep
+    run.n += 1
+    run.eng.observe(_feats(run.n), run.n % 4)
+    e = _restart(tmp_path, run)
+    assert e._awake is True and e._percepts == run.eng._percepts == 31
+
+
+def test_no_marker_yet_wakes_iff_a_percept_landed(tmp_path):
+    run = _Run(tmp_path, "a")
+    run.n += 1
+    run.eng.observe(_feats(1), 1)  # killed before the first tick
+    assert _restart(tmp_path, run)._awake is True

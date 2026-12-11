@@ -329,3 +329,54 @@ Options for A+B:
 
 RS4 (brain-level R2-c7, dev seed 15000, flag off, PR 55 instrument, cited by sha); the legacy-row check on
 Luan's lake before the live restart (sec 8.3); Y7 re-run.
+
+## 11. Dated amendment 2026-12-11 (A+B joint rule, relay 13:53Z): AWAKE_EDGE settled by evidence, path (a)
+
+### 11.1 Step 1: sleep-id census (red `test_sleep_id_census_every_reader_is_named`)
+
+Every src file that reads `_sleep_n` or forms a sleep id (`_sleep_id(`, `percept-sleep-`):
+- growth/grower.py: commit due set `p["sleep"] < now` (~290); `sid = _sleep_id(now)` (~353) goes into
+  `prepare(sid, ticks, ...)`, and from there into the sleep_save rows (`sleep_id`, `sleep_n`, `mask_digest`)
+  and the commit row; the pending birth sleep and birth row `birth_sleep` (~190, ~241); the fold (~609).
+- growth/neurogenesis_engine.py: `tick()` (marker, advance) and the stuck-filling age report (~1509).
+- engine/brain.py ~4425: telemetry `"sleeps"` for /api/state (report only).
+Against the three tests the rule names:
+- A DIGEST: YES. `joint_mask_search.mask_digest` is a sha256 over {sleep_id, tick, kept, pruned, synapses}
+  (sleep_mask_apply.prepare). That digest is on the sleep_save, prepared and commit rows, R2's redo imports
+  it, and unit_label_gate's saved-unit clause resolves the exact committed (sleep_id, mask_digest) pair (red
+  `test_sleep_id_enters_the_mask_digest_and_the_committed_pair`).
+- An RNG or seed key: no. The refit seed keys on the batch cursor, not the sleep number.
+- A row compared across histories: yes, the sleep_save and commit rows (above) and the T5 pending `sleep`.
+So step 2's first condition fails and (b) is out. The twin-boundary/fresh-boot red was not needed and was
+not built.
+
+### 11.2 Step 3: path (a), built
+
+- `_percepts` (new, ENGINE_STATE fold): the count of LANDED percepts in every session. Hydration sets it to
+  the number of `percept` events in the journal, and each observe whose write lands adds one.
+- The marker row carries `"percepts": _percepts` at the sleep's start.
+- Restore: `_awake = journal percepts > the last marker's percepts`, or `> 0` when no marker exists yet.
+  `_awake` moves from process to fold in ENGINE_STATE.
+- Live moves (named): `observe` sets `_awake = True` only AFTER the write lands (and after the width
+  check). Before this change, (1) a REFUSED write still woke the engine, so the next tick began a sleep with
+  no landed percept, and (2) a malformed-width observation woke it before raising ValueError. Neither wakes
+  now (red `test_a_refused_write_wakes_nothing`). The normal path (write lands) is unchanged.
+- A ledger written before markers (no marker, or a marker without `percepts`) restores awake iff any percept
+  landed (no marker) or asleep (a marker without the field). Disclosed: a legacy lake's first restart may
+  begin its first sleep one early. Ids stay unique and increasing, and nothing is reused.
+- Granularity: the claim is per observe. A kill inside `observe` after the write landed restores awake,
+  which equals the twin with that observe complete.
+- Fingerprints: the blob is unchanged (no new blob member; the Gram S1 blob crc red re-run passes). Lake
+  bytes change only by the marker's extra field; no marker row has reached any lake (5877aab61 is not
+  landed). No cloud-held fingerprint pins `observe` or the marker. Machine-pinned K1g bytes are re-read by
+  RS4, not re-pinned blind.
+- Reds: RS6 `just_before_sleep_boundary` is now a plain red (the strict xfail is removed). New reds cover
+  the marker carrying the landed count with restore reading it, the no-marker case, and refused or
+  malformed writes waking nothing.
+
+### 11.3 Dated line (A): episode_boundary breakage at the yield build
+
+2026-12-11: `tests/test_gap4_episode_boundary.py` (two reds that read `inspect.getsource(_refit)`) broke at
+the yield build 59967b1fc. That build moved the refit body into `_refit_once`, and the break was missed in
+that build's review (only the yield and Gram files were run). Found by this row's related-suite run and
+fixed at 5877aab61 by pointing both reds at `_refit_once`. Their assertions are unchanged.
