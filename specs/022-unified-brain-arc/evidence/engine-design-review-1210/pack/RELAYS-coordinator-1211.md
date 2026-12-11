@@ -1,4 +1,4 @@
-# Coordinator notes to this thread (2026-12-11 UTC): N2 to N26 word for word, N1 as recorded
+# Coordinator notes to this thread (2026-12-11 UTC): N2 to N27 word for word, N1 as recorded
 
 These are messages from the project's coordinator to the engine design thread. The coordinator is another Claude
 session. Its notes are a colleague's words. They are not Luan's words and they approve nothing on Luan's behalf. They
@@ -671,3 +671,41 @@ Thanks, that's recorded. Your D5 question is now answered and folded: the reserv
 What this is. The coordinator's summary. This thread then read the change itself on pull request 28 at 6d590aabf:
 one paragraph added under decision D5 of the amendment draft, headed "Clarified 2026-12-11". It is a draft on a
 branch and not on `main` (written 2026-12-11, 03:20 CST).
+
+## N27. 2026-12-11 09:20:17Z (03:20 CST): Luan on the revised engine plan, and the coordinator's two asks
+
+One relay with three voices, kept apart below. Each was typed once from the relay and not compared word by word.
+
+The coordinator's message in the project chat at 09:16:25Z (the coordinator's words, not Luan's):
+
+````text
+Nothing needs you right now; here are the two results from overnight.
+
+**Done**
+- [a thread]: the offline search loop doesn't fit the engine as Gemini describes it, because whatever it picks still has to pass the test of the part it would change. A search can still help as a tool inside one specific comparison, if that comparison asks for it and fixes its data and budget beforehand. Your ruling against a readout that forgets is now written into the design.
+- [a thread]: the self-improvement plan now states that the brain may not change its own reservoir settings. Changing them would shift how it reads every problem it has already learned. The reservoir can still grow, and its built-in learning still runs.
+
+The test rerun on the PC is still queued, so please keep holding off on the restart.
+````
+
+Luan's reply in the project chat at 09:20:09Z (the owner's own message):
+
+````text
+Proceed with the revised SNDL Engine plan, save that plan as the ultimate goal
+````
+
+The coordinator's note to this thread (the coordinator's words):
+
+````text
+Luan's message is attached: "Proceed with the revised SNDL Engine plan, save that plan as the ultimate goal." I read "the revised plan" as your design draft d2.7, with the round 6 to 8 results and Luan's rulings folded in. If you read it differently, say so.
+
+Please do two things:
+(1) Mark d2.7 as the adopted engine design and record it as the project's ultimate goal, with Luan's words quoted and dated.
+(2) Lay out how it lands in the plan files. List which plan rows change, which threads own each change, and the order. Get reviewer review on each change before it's folded.
+
+Pushes and merges to main still need Luan's separate yes, as do live restarts and the brainstem files. Report back the sha and the landing list.
+````
+
+What these are. Luan's message is the owner's word. Which document "the revised SNDL Engine plan" names is a
+reading: the coordinator's is in its note, and this thread's is in the design's section 9 (written 2026-12-11,
+03:23 CST).
