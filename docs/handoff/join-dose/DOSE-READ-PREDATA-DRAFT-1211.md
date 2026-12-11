@@ -1,6 +1,7 @@
-# Retention dose read: pre-data text, DRAFT r0 (2026-12-11)
+# Retention dose read: pre-data text, r1 (2026-12-11, SIGNED by C and D on these folds)
 
-Status: DRAFT for reviewers C and D. Nothing is built or run before both sign and seeds are claimed.
+Status: r1 folds C+D's conditions of 2026-12-11 ~00:39Z (r0 was the draft); signed on them. Nothing is
+built or run before the pilot seeds are claimed.
 Asked for by C+D's ruling of 2026-12-11 (item 4) on the connection-picking checks (PR 31 c919c183),
 after the coin rescale landed (6b029126, 66f561f5). Source proposal: PR 65 acef352fa, note r2.1 R5 (a).
 Dev-only: throwaway pools, no live brain, no lake.
@@ -30,7 +31,8 @@ retention half of "does re-pointing earn its place"; read (b), the NOCOIN contra
   frozen, on a reset copy of the pool (carriers at rest), held-out half of each stream.
 - **Measure.** Per seed, per stream and per mark: MC_Z(arm, N) - MC_Z(born), averaged over the five gains.
   Primary contrast: COIN - NOCOIN at N = 1,024; co-primary at N = 512 (the first doubling). Both are
-  reported at every mark.
+  reported at every mark. Beside every five-gain average, the cell at TUNED's own gain (g = 4) is
+  reported by name.
 
 ## 3. Instrument checks (each must hold, or the seed is VOID by name)
 
@@ -43,6 +45,8 @@ retention half of "does re-pointing earn its place"; read (b), the NOCOIN contra
   (`nocoin_exact_zero_check_1211.py`).
 - **Coin moves something.** COIN's born-unit raster differs from NOCOIN's at N = 512 on every seed
   (else the read is blind at that seed: VOID).
+- **Planted re-point (kept red, r0 section 7).** One re-pointed entry planted into a NOCOIN pool breaks
+  its exact zero; the check must see it.
 - **Plant fires.** On the dev seeds, PLANT-FLIP reads HARM at N = 512 against NOCOIN. If it does not,
   the read is not run.
 - **law_met.** Any join row with `law_met: false` voids its seed (TUNED pools are not expected to reach
@@ -50,23 +54,28 @@ retention half of "does re-pointing earn its place"; read (b), the NOCOIN contra
 
 ## 4. Labels (the D3 / 5a form; margin per stream)
 
-Margin = min(0.10, 10% of the born pool's MC_Z), per stream, fixed from the pilot's born MC before any
-COIN read. With the 97.5% one-sided bounds of the paired mean COIN - NOCOIN:
-- **HARM**: upper bound < -margin.
+Margin = min(0.10, 10% of the born pool's MC_Z), per stream, computed from the pilot's BORN reads
+alone and committed, with its own sha, before any pilot COIN or NOCOIN value is opened.
+Cells: 2 streams x 2 marks (512, 1,024) = 4. Multiplicity (C+D fold b, chosen): a HARM label uses a
+one-sided alpha of 0.025/4 per cell (Bonferroni), so its bound is the 1 - 0.025/4 one-sided bound;
+NO-HARM uses the 97.5% bounds and must hold in all four cells (an intersection, no correction needed).
+- **HARM**: upper bound (at 0.025/4) < -margin.
 - **NO-HARM**: lower bound > -margin.
 - **LOSS WITHIN MARGIN**: mean < 0 but neither bound crosses.
 - **NOT SHOWN**: otherwise (underpowered: INCONCLUSIVE, never a null, P8 amendment).
 Both streams and both co-primary marks are labelled. Re-pointing "costs nothing to dose 1,024" needs
 NO-HARM on both streams at both marks. Any HARM is reported to Luan: under decision 2 a retention cost of
-re-pointing is his trade.
+re-pointing is Luan's trade.
 
 ## 5. Sizing and seeds
 
 - Pilot: 4 fresh dev seeds (to claim via the coordinator), all three arms. It fixes the margins and the
   paired SD and checks the instrument. It is never counted.
-- Confirmatory: n from the pilot SD for power 0.8 at the margin, one-sided 0.025, per stream at N = 1,024,
-  the larger n wins; cap set by C+D with the pilot (the 5a precedent lifted to 165). A block of n fresh
-  seeds is claimed before the run. COIN and NOCOIN only.
+- Confirmatory: n from the pilot SD for power 0.8 for NO-HARM at a TRUE DIFFERENCE OF 0 (one-sided
+  0.025, margin as above), per stream at N = 1,024, the larger n wins; the cap is set by D with the pilot.
+  A block of n fresh seeds is claimed before the run. COIN and NOCOIN only.
+- n is sized at 1,024 only. The co-primary at 512 is unsized: it may read NOT SHOWN, which is never a
+  null.
 - Cost: no teaching, no grown unit. About 768 joins and 6 reads x 5 gains x 2 streams per arm and seed;
   the join itself is milliseconds after the incremental compile, so the reads dominate (to be timed on
   the pilot).
