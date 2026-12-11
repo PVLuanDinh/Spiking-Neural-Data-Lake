@@ -1,7 +1,8 @@
 # Forcing-rule line: pre-data r1 (Dec 11)
 
 r0 shape confirmed by C+D 06:34Z; their joint changes are folded here (marked C, D or C+D). r1
-replaces r0 and goes to C+D for the freeze ack.
+replaces r0. FREEZE ACK by C+D 06:35Z at d5d7cdce (C confirms the tie-break as worded), with D's
+two stricter items folded after (multi gating, law count; C's ack covers them).
 
 Named by the signed attribution result (drift-attribution/RESULT-1211.md, 7f87ba0a; C+D signed
 06:32Z): the coin-off drift is forcing, at every mark. This line drafts the candidate rules, how they
@@ -94,8 +95,9 @@ r1, attr_*), with arms **BASE, MAG, MAG-RMS, PRES**:
   and keeps dale_met and law_met true on every seed and mark. Among eligible arms, take the one with
   the largest share removed at 4,096. **Tie-break (C+D merged proposal; FLAGGED for C+D to confirm):**
   if several eligible arms are within 0.05 of that largest share, prefer the one that keeps E[w^2]
-  (joiner signed-pre E[w^2] within 10% of born), then the one that changes fewer laws (MAG-RMS and
-  MAG: Amendment 1 + bound; PRES: Amendment 1 untouched but G3 (d)), then MAG-RMS. If none is
+  (joiner signed-pre E[w^2] within 10% of born), then the one that changes fewer laws, then MAG-RMS.
+  **Law count per arm (D, fixed now):** PRES = 1 (G3 amendment (d)); MAG = 2 and MAG-RMS = 2
+  (Amendment 1's weight law + the weight bound). If none is
   eligible, nothing goes to stage 2; the result goes back to C+D.
 - **If PRES is chosen (C):** G3's owner signs the amendment (d) change before stage 2 runs.
 - Anchor: BASE on 48487 reproduces the signed gaps within 1e-9, else VOID (as before).
@@ -111,10 +113,14 @@ the multi stream:
 - Streams gated: rank1 at gain 1.0 (as signed, slack 0.05) and **multi at gain 0.1** (born p90 median
   0.40 on the attribution seeds; fixed now). **Multi slack: 0.025 absolute (15 of 600 ticks)**, chosen
   over the relative form (1.35 x born p90, about +0.14 here, which BASE's +0.045-0.06 would pass, so
-  the cell could not fail). The multi cell is gated only if born p90 < 0.95 on every seed **and BASE
-  fails it** on these seeds; otherwise it is reported as insensitive and rank1 alone gates (C+D).
-- **BASE runs on the stage-2 seeds too (C)** and must FAIL the rank1 gate at one mark or more, else
-  the read is VOID (the seeds could not show the drift).
+  the cell could not fail).
+- **Every multi gain-0.1 cell where born p90 < 0.95 on every seed is gated, whether or not BASE fails
+  it (D, 06:35Z)**, so a candidate cannot bring a new harm where BASE passed (MAG's spread, for one).
+  The candidate must pass every gated cell, including cells BASE passes. If born p90 >= 0.95 on any
+  seed at a mark, that mark's multi cells are reported as unreadable, not gated.
+- **Instrument check (C; applied to both streams, D):** BASE runs on the stage-2 seeds too and must
+  FAIL at one mark or more on rank1, and at one mark or more on the multi gain-0.1 stream; if either
+  stream's BASE fails at no mark, the read is VOID (those seeds could not show the drift there).
 - Plant: the x3 plant (joiner rows x3 within sign, applied on top of the chosen law) must read FAIL at
   1,024 on **both** gated streams, else the read is VOID.
 - lift_to = the largest mark such that every mark up to it passes (max 4,096); "no lift (stays
