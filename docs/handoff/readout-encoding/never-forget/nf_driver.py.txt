@@ -22,7 +22,8 @@ from snn_data_lake.readout import taught_problems as tp
 
 MAP = {"GREET": "INTEROCEPT", "GOAL": "MEMORY"}  # "new" label condition (frozen section 1)
 TAUGHT = {"shared": ("GOAL", "GREET"), "new": ("INTEROCEPT", "MEMORY")}
-CAP = 40  # epochs: P1 to STABLE, fresh P2 to STABLE, and the P2 phase
+CAP = 40  # epochs: P1 to STABLE (P1 set)
+P2CAP = 160  # amendment 1 (2026-12-11): the P2 phase and the fresh learner's P2 cap, 4 x 40
 W_MAX = 4.0  # band for the report-only drive bound (consolidation bf_w_max)
 CONDS = ("shared", "new")
 
@@ -108,7 +109,9 @@ ARMS = {
     "C2-OFF": {"stack": "C2", "bs": False, "role": "mechanism"},
     "C1C2-BS": {"stack": "C1C2", "bs": True, "role": "candidate"},
     "C1C2-OFF": {"stack": "C1C2", "bs": False, "role": "mechanism"},
+    "PLANT-REFUSE-ALL": {"stack": "C2", "bs": True, "role": "plant", "plant": True},  # amendment 1 red; not a block arm
 }
+BLOCK_ARMS = [a for a, v in ARMS.items() if v["role"] != "plant"]
 
 
 def learner(arm, seed):
@@ -143,9 +146,9 @@ def drive_report(u, p, seed):
     return mw, sum(ds) / len(ds)
 
 
-def teach_to_stable(u, p, seed, cond):
+def teach_to_stable(u, p, seed, cond, cap=CAP):
     r, run = tp.Reader(u), 0
-    for e, epoch in enumerate(p.teach_epochs(seed, CAP)):
+    for e, epoch in enumerate(p.teach_epochs(seed, cap)):
         for ep in epoch:
             r.teach(ep, lab(ep[-1].label, cond))
         run = run + 1 if read(u, p, seed, "validation", cond)[1] else 0
@@ -184,6 +187,15 @@ class Backstop:
         return c
 
 
+class RefuseAllBackstop(Backstop):
+    """Amendment 1 red plant: refuses every event (the vacuous backstop bar (ii) must not pass)."""
+
+    def teach(self, u, ep, label):
+        self.events += 1
+        self.refused += 1
+        return u
+
+
 def pair_run(arm, seed, P1, P2, cond, sham_events=None):
     p1, p2 = tp.PROBLEMS[P1], tp.PROBLEMS[P2]
     u = learner(arm, seed)
@@ -192,11 +204,12 @@ def pair_run(arm, seed, P1, P2, cond, sham_events=None):
         return {"P1": P1, "P2": P2, "cond": cond, "p1_stable": False}
     v0 = read(u, p1, seed, "validation")
     f0 = read(u, p1, seed, "future")
-    bs = Backstop(p1, seed, v0[3]) if ARMS[arm]["bs"] else None
+    bs = (RefuseAllBackstop if ARMS[arm].get("plant") else Backstop)(p1, seed, v0[3]) if ARMS[arm]["bs"] else None
+    p2_start = None if sham_events is not None else read(u, p2, seed, "validation", cond)[0]
     rows, n, run, p2_stable_at = [], 0, 0, None
     src = p1 if sham_events is not None else p2
     for e, epoch in enumerate(src.teach_epochs(seed if sham_events is None else seed, CAP + 1000)):
-        if sham_events is None and e >= CAP:
+        if sham_events is None and e >= P2CAP:
             break
         for ep in epoch:
             label = lab(ep[-1].label, cond)
@@ -217,6 +230,7 @@ def pair_run(arm, seed, P1, P2, cond, sham_events=None):
         mw, dr = drive_report(u, p1, seed)
         rows.append({"epoch": e + 1, "events": n, "p1_acc": v[0], "p1_solved": v[1], "p1_untaught": v[2],
                      "p1f_solved": f[1], "p2_solved": None if sham_events is not None else q[1],
+                     "p2_acc": None if sham_events is not None else q[0],
                      "max_abs_w": mw, "p1_drive": dr, "refused": None if bs is None else bs.refused})
         if sham_events is not None and n >= sham_events:
             break
@@ -224,7 +238,8 @@ def pair_run(arm, seed, P1, P2, cond, sham_events=None):
             "p1f_start": f0[1], "correction": (sham_events is None and correction_pair(p1, p2, seed)),
             "p1_lost": any(not r["p1_solved"] for r in rows),
             "p1f_lost": f0[1] and any(not r["p1f_solved"] for r in rows),
-            "p2_stable_at": p2_stable_at, "events": n,
+            "p2_stable_at": p2_stable_at, "events": n, "p2_acc_start": p2_start,
+            "p2_acc_end": None if sham_events is not None else rows[-1]["p2_acc"],
             "refused": None if bs is None else bs.refused, "bs_events": None if bs is None else bs.events,
             "band_breach": any(r["max_abs_w"] > W_MAX for r in rows), "epochs": rows}
 
@@ -232,15 +247,15 @@ def pair_run(arm, seed, P1, P2, cond, sham_events=None):
 # ------------------------------------------------------------------------------------------------ one seed
 def run_seed(seed, outdir, arms, p1_only=None, p2_only=None):
     os.makedirs(outdir, exist_ok=True)
-    out = {"seed": seed, "restricted": bool(p1_only or p2_only), "frozen": "bf3bc75f", "arms": {}}
+    out = {"seed": seed, "restricted": bool(p1_only or p2_only), "frozen": "bf3bc75f", "amendment": 1, "arms": {}}
     path = os.path.join(outdir, f"seed_{seed}.json")
     for arm in arms:
         t0 = time.time()
         fresh = {c: {} for c in CONDS}  # fresh learner of the arm: epochs-to-stable per problem and condition
         for c in CONDS:
             for P in tp.PROBLEMS:
-                fresh[c][P] = teach_to_stable(learner(arm, seed), tp.PROBLEMS[P], seed, c)
-        p1set = [P for P, e in fresh["shared"].items() if e is not None]
+                fresh[c][P] = teach_to_stable(learner(arm, seed), tp.PROBLEMS[P], seed, c, cap=P2CAP)
+        p1set = [P for P, e in fresh["shared"].items() if e is not None and e <= CAP]  # P1 set: STABLE within 40
         if p1_only:
             p1set = [P for P in p1set if P in p1_only]
         pairs = []
@@ -265,7 +280,7 @@ if __name__ == "__main__":
     if mode == "run":
         seed, outdir = int(sys.argv[2]), sys.argv[3]
         opts = dict(zip(sys.argv[4::2], sys.argv[5::2]))
-        arms = opts.get("--arms", ",".join(ARMS)).split(",")
+        arms = opts.get("--arms", ",".join(BLOCK_ARMS)).split(",")
         p1 = opts.get("--p1", "").split(",") if "--p1" in opts else None
         p2 = opts.get("--p2", "").split(",") if "--p2" in opts else None
         run_seed(seed, outdir, arms, p1, p2)

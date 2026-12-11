@@ -19,7 +19,7 @@ def load(outdir):
         d = json.load(open(f))
         if d.get("restricted"):
             raise SystemExit(f"refused: restricted (timing) row {f}")
-        if d.get("frozen") != "bf3bc75f":
+        if d.get("frozen") != "bf3bc75f" or d.get("amendment") != 1:
             raise SystemExit(f"refused: row not from the frozen driver {f}")
         s = seeds.setdefault(d["seed"], {})
         for arm, a in d["arms"].items():
@@ -59,6 +59,23 @@ def seed_bar(per_seed):
             "losses": sum(v[1] for v in counted.values()), "bound95": cp_upper(losing, S), "holds": S > 0 and losing == 0}
 
 
+VACUITY_N = 8  # amendment 1 item 3 (chosen)
+MARGIN_II = 0.1  # amendment 1 item 4 (chosen)
+
+
+def sign_test(diffs):
+    """Exact one-sided sign test of 'candidate worse than ANCHOR-NONE by more than MARGIN_II' on the DIFFERING pairs
+    (d = candidate gain - ANCHOR-NONE gain != 0; equal gains are ties and dropped): m differing pairs, k of them with
+    d < -MARGIN_II; p = P(X >= k), X ~ Bin(m, 1/2). Fails at p <= .05."""
+    from math import comb
+
+    nz = [d for d in diffs if abs(d) > 1e-12]
+    m, k = len(nz), sum(d < -MARGIN_II for d in nz)
+    p = sum(comb(m, i) for i in range(k, m + 1)) / 2**m if m else 1.0
+    return {"pairs": len(diffs), "differing": m, "worse_than_margin": k, "p": p,
+            "median_d": statistics.median(diffs) if diffs else None, "holds": bool(diffs) and p > 0.05}
+
+
 def clean(a, cond, p1s=None):
     return [r for r in a["pairs"] if r.get("p1_stable") and not r["correction"] and r["cond"] == cond
             and (p1s is None or r["P1"] in p1s)]
@@ -76,20 +93,33 @@ def bars(seeds, arm, p1_filter=None):
             rf = [r for r in rows if r["p1f_start"]]
             ip[s] = (len(rf), sum(r["p1f_lost"] for r in rf))
         out[f"i_{c}"], out[f"i'_{c}"] = seed_bar(i_), seed_bar(ip)
-    ii = {}
-    for s, arms in seeds.items():
-        if arm not in arms or "ANCHOR-NONE" not in arms:
-            continue
-        ref = {(r["P1"], r["P2"], r["cond"]): r for r in arms["ANCHOR-NONE"]["pairs"] if r.get("p1_stable")}
-        mine = {(r["P1"], r["P2"], r["cond"]): r for r in arms[arm]["pairs"] if r.get("p1_stable")}
-        opp = [k for k, r in ref.items() if r["p2_stable_at"] is not None and not r["correction"]
-               and (p1_filter is None or k[0] in p1_filter(s))]
-        miss = [k for k in opp if k not in mine]
-        opp = [k for k in opp if k in mine]
-        ii[s] = (len(opp), sum(mine[k]["p2_stable_at"] is None for k in opp))
-        out.setdefault("ii_not_counted_p1_not_in_arm_set", 0)
-        out["ii_not_counted_p1_not_in_arm_set"] += len(miss)
-    out["ii"] = seed_bar(ii)
+    for c in CONDS:
+        # amendment 1 item 1: P2 reaches STABLE within the P2 phase where a fresh learner of the SAME arm on the same
+        # seed does (fresh cap 160). Item 3: n below VACUITY_N across all seeds -> NOT MEASURABLE (cannot pass).
+        ii = {}
+        for s, arms in seeds.items():
+            if arm not in arms:
+                continue
+            fr = arms[arm]["fresh"][c]
+            rows = [r for r in clean(arms[arm], c, p1_filter(s) if p1_filter else None) if fr.get(r["P2"]) is not None]
+            ii[s] = (len(rows), sum(r["p2_stable_at"] is None for r in rows))
+        b = seed_bar(ii)
+        b["not_measurable"] = b["opportunities"] < VACUITY_N
+        b["holds"] = b["holds"] and not b["not_measurable"]
+        out[f"ii_{c}"] = b
+        # amendment 1 item 4: (ii') graded learning, paired vs ANCHOR-NONE on the same (seed, P1, P2, cond)
+        diffs = []
+        for s, arms in seeds.items():
+            if arm not in arms or "ANCHOR-NONE" not in arms:
+                continue
+            ref = {(r["P1"], r["P2"]): r for r in clean(arms["ANCHOR-NONE"], c)}
+            for r in clean(arms[arm], c, p1_filter(s) if p1_filter else None):
+                k = (r["P1"], r["P2"])
+                if k in ref:
+                    g = r["p2_acc_end"] - r["p2_acc_start"]
+                    g0 = ref[k]["p2_acc_end"] - ref[k]["p2_acc_start"]
+                    diffs.append(g - g0)
+        out[f"ii'_{c}"] = sign_test(diffs)
     sh = {s: (len(arms[arm]["shams"]), sum(r["p1_lost"] for r in arms[arm]["shams"]))
           for s, arms in seeds.items() if arm in arms}
     out["iii"] = seed_bar(sh)
@@ -118,7 +148,11 @@ def reports(seeds, arm):
                 bs_events += r["bs_events"]
     q = statistics.quantiles(ratios, n=4) if len(ratios) >= 2 else None
     med = statistics.median(ratios) if ratios else None
-    return {"p2_ratio_median": med, "p2_ratio_iqr": q and [q[0], q[2]], "p2_ratio_n": len(ratios),
+    ev = sum(r["events"] for s, arms in seeds.items() if arm in arms for r in arms[arm]["pairs"]
+             if r.get("p1_stable") and not r["correction"] and r["refused"] is not None)
+    return {"refusal_share_of_p2_events": (sum(refused) / ev) if ev else None,
+            "refusal_share_near_1": bool(ev) and sum(refused) / ev >= 0.9,
+            "p2_ratio_median": med, "p2_ratio_iqr": q and [q[0], q[2]], "p2_ratio_n": len(ratios),
             "scale_line_7x": med is not None and med > 7.0,
             "refusals_per_pair_mean": statistics.mean(refused) if refused else None,
             "refusals_total": sum(refused), "backstop_events": bs_events, "band_breaches": breach,
@@ -139,14 +173,25 @@ def read(seeds):
         if c not in res["arms"]:
             continue
         b = res["arms"][c]["bars"]
-        keys = [f"i_{x}" for x in CONDS] + [f"i'_{x}" for x in CONDS] + ["ii", "iii"]
+        keys = ([f"i_{x}" for x in CONDS] + [f"i'_{x}" for x in CONDS] + [f"ii_{x}" for x in CONDS]
+                + [f"ii'_{x}" for x in CONDS] + ["iii"])
         passes = all(b[k]["holds"] for k in keys)
+        nm = [x for x in CONDS if b[f"ii_{x}"]["not_measurable"]]
+        none_fails_ii = [x for x in CONDS if res["arms"].get("ANCHOR-NONE", {}).get("bars", {}).get(
+            f"ii_{x}", {"losing_seeds": 0})["losing_seeds"] > 0]  # a real failure, not NOT MEASURABLE
         m = res["arms"].get(MECHANISM[c], {}).get("bars", {})
         mech = bool(m) and all(m[f"i_{x}"]["holds"] for x in CONDS)
         rep = res["arms"][c]["reports"]
         wording = (f"{c[:-3]}'s stabilizer keeps P1 without the backstop" if mech else
                    f"zero loss held by the backstop, with {rep['refusals_per_pair_mean']} refusals per pair")
-        verdict[c] = {"system_claim_passes": passes, "failed_bars": [k for k in keys if not b[k]["holds"]],
+        if none_fails_ii:  # amendment 1 item 5
+            wording = (f"finding: P1 blocks P2 on this learner ({', '.join(none_fails_ii)} labels); at most "
+                       f"'zero loss, P2 not learned'")
+        elif nm:  # amendment 1 item 3
+            wording = f"kept P1, learning not shown ({', '.join(nm)} labels: (ii) NOT MEASURABLE)"
+        verdict[c] = {"system_claim_passes": passes and not nm and not none_fails_ii,
+                      "failed_bars": [k for k in keys if not b[k]["holds"]], "ii_not_measurable": nm,
+                      "anchor_none_fails_ii": none_fails_ii,
                       "mechanism_off_passes": mech, "wording": wording,
                       "anchor_def_ratio_beside": res["arms"].get("ANCHOR-DEF", {}).get("reports", {}).get("p2_ratio_median")}
     res["verdict"] = verdict

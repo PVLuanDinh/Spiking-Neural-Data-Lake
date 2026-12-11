@@ -132,9 +132,10 @@ def _load_reader():
     return m
 
 
-def _pair(P1, P2, cond, lost=False, flost=False, fstart=True, p2=None, corr=False, refused=None):
+def _pair(P1, P2, cond, lost=False, flost=False, fstart=True, p2=None, corr=False, refused=None, gain=0.5):
     return {"P1": P1, "P2": P2, "cond": cond, "p1_stable": True, "correction": corr, "p1_lost": lost,
             "p1f_lost": flost, "p1f_start": fstart, "p2_stable_at": p2, "refused": refused,
+            "p2_acc_start": 0.5, "p2_acc_end": 0.5 + gain,
             "bs_events": None if refused is None else 100, "band_breach": False, "events": 100}
 
 
@@ -157,11 +158,37 @@ def test_reader_bars_bound_and_wording_on_synthetic_rows():
     b = r["arms"]["C2-BS"]["bars"]
     assert b["i_shared"]["holds"] and b["i_shared"]["seeds"] == 24
     assert b["i_shared"]["bound95"] == pytest.approx(1 - 0.05 ** (1 / 24), abs=1e-6)
-    assert b["ii"]["holds"] and b["ii"]["opportunities"] == 48
+    assert b["ii_shared"]["holds"] and b["ii_shared"]["opportunities"] == 24
+    assert b["ii'_shared"]["holds"]
     assert r["arms"]["C2-BS"]["reports"]["correction_pairs"]["shared"] == {"n": 24, "p1_moved": 24}
     assert r["arms"]["C2-BS"]["reports"]["p2_ratio_median"] == 2.0
     v = r["verdict"]["C2-BS"]
     assert v["system_claim_passes"] and not v["mechanism_off_passes"]
     assert v["wording"].startswith("zero loss held by the backstop")
     seeds[3]["C2-BS"]["pairs"][0]["p2_stable_at"] = None
-    assert not rd.read(seeds)["arms"]["C2-BS"]["bars"]["ii"]["holds"]
+    assert not rd.read(seeds)["arms"]["C2-BS"]["bars"]["ii_shared"]["holds"]
+    few = {s: seeds[s] for s in range(5)}  # 5 opportunities < 8 -> NOT MEASURABLE, cannot pass
+    v5 = rd.read(few)["verdict"]["C2-BS"]
+    assert not v5["system_claim_passes"] and v5["ii_not_measurable"] == ["shared", "new"]
+    assert v5["wording"].startswith("kept P1, learning not shown")
+
+
+def test_planted_all_refusing_backstop_fails_ii():
+    """Amendment 1 item 8 (real learner, seed 8000, ac1d <-> i.S0C0, both conditions): a backstop that refuses every
+    P2 event must fail (ii'), and (ii) must read NOT MEASURABLE or fail."""
+    rd = _load_reader()
+    rows = {"PLANT-REFUSE-ALL": [], "ANCHOR-NONE": []}
+    for arm in rows:
+        for P1, P2 in (("ac1d", "i.S0C0"), ("i.S0C0", "ac1d")):
+            for c in ("shared", "new"):
+                rows[arm].append(nf.pair_run(arm, 8000, P1, P2, c))
+    plant = rows["PLANT-REFUSE-ALL"]
+    assert all(r["refused"] == r["bs_events"] == r["events"] for r in plant)
+    assert all(r["p2_acc_end"] == r["p2_acc_start"] for r in plant)
+    fresh = {c: {"ac1d": 5, "i.S0C0": 5} for c in ("shared", "new")}
+    arm = lambda rs: {"p1_set": ["ac1d", "i.S0C0"], "fresh": fresh, "pairs": rs, "shams": [], "sham_events": 0}
+    seeds = {s: {"PLANT-REFUSE-ALL": arm(plant), "ANCHOR-NONE": arm(rows["ANCHOR-NONE"])} for s in range(5)}
+    b = rd.read(seeds)["arms"]["PLANT-REFUSE-ALL"]["bars"]
+    for c in ("shared", "new"):
+        assert not b[f"ii'_{c}"]["holds"]
+        assert b[f"ii_{c}"]["not_measurable"] or not b[f"ii_{c}"]["holds"]

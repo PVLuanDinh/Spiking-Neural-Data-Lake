@@ -148,3 +148,35 @@ It never says "never forgets".
 
 Nothing in this row changes the live stack. A live change ships only as a reviewed recommendation at a restart, with a
 verified backup first, and is reported to Luan after.
+
+## Amendment 1 (dated 2026-12-11, before any block seed; A and B's merged positions, relayed by the coordinator 10:19Z)
+
+**Why:** as frozen, bar (ii) was close to vacuous. A backstop that refuses every P2 event would pass it.
+**Disclosure (B):** this amendment is informed by the exposed seed 8000's timing pairs (timing-8000/README.md: no
+timed P2 reached STABLE, ANCHOR-NONE included). Seed 8000 is not in the block.
+
+1. **Bar (ii) reference (B), replaces section 6's (ii).** P2 reaches `STABLE` within the P2 phase wherever a fresh
+   learner of the **same arm** on the same seed does (the fresh learner's cap is the P2-phase cap). n = all counted
+   clean pairs whose P2 the fresh learner of that arm learns, read per condition and per seed (about 48 per condition
+   over 24 seeds, bounding the per-seed failure rate near 6%).
+2. **P2 phase cap (B).** The P2 phase is 160 epochs (4 x 40), and the fresh learner's P2 cap is 160 too. The P1 set
+   still uses 40 epochs. Re-timed on 8000 (timing-8000-a1/).
+3. **Vacuity rule (A).** If (ii)'s n is below **8 per condition across all seeds** (a chosen number), (ii) reads **NOT
+   MEASURABLE**. The candidate then cannot pass, and its result reads **"kept P1, learning not shown"**.
+4. **New co-primary (ii') (A): graded learning, paired against ANCHOR-NONE** on the same (seed, P1, P2, condition).
+   - The gain is P2's validation accuracy at the end of the P2 phase minus at its start, per condition.
+   - d = candidate gain minus ANCHOR-NONE gain. Pairs with d = 0 are ties and are dropped.
+   - On the m differing pairs, k = the number with d < -0.1 (the margin 0.1 is chosen).
+   - Exact one-sided sign test: p = P(X >= k), X ~ Bin(m, 1/2). (ii') **fails at p <= .05**.
+5. **If ANCHOR-NONE itself fails (ii) (B)**, meaning a losing seed and not NOT MEASURABLE, the result reports **"P1
+   blocks P2 on this learner"** as a finding. No candidate may then claim zero loss with learning; at most it may
+   claim "zero loss, P2 not learned".
+6. **Report-only (A):** the refusal share of P2 events per arm. A share of 0.9 or more is named in the result.
+7. **Red (A), built:** a planted all-refusing backstop (`PLANT-REFUSE-ALL`, not a block arm). On real rows (seed 8000,
+   ac1d <-> i.S0C0, both conditions), (ii') fails and (ii) reads NOT MEASURABLE or fails
+   (tests/test_never_forget_share_stack.py).
+8. **Future src/ build (A and B):** before C2 moves into src/, δ is defined at the deposit site (not as "row in
+   minus the row last returned"), with its own red.
+
+The system claim now passes on (i), (i'), (ii) and (ii') per condition, plus (iii), with the refusal count and share
+beside them.
