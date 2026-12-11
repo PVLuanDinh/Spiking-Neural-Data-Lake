@@ -236,5 +236,7 @@ Source: PR 23, specs/022-unified-brain-arc/evidence/grower-restart-state-DESIGN-
 - Reviewer B: blob 7b8f5def predates A12.6 (it has K1g_POS, half-rotation, and no K1g_PERM arm). Any counted R2 run at
   a PR 23 pin must use the A12.6 instrument. The machine counted run in MACHINE-COUNTED-RUN-SPEC-1208.md is pinned to
   a92ccd42 (tree a2d0791e), not to a PR 23 pin, so it keeps 7b8f5def, and its claim covers that tree only.
+  Correction dated 2026-12-11 ~14:30Z: that run already ran on Dec 8; its seeds 15010-15067 are SPENT (machine
+  SEEDS.md line 126; P1 PASS, P2 RED c3, P3 NOT MET). See the spec's dated correction.
 - R2-c7 definition (design sec 8.1): "R2-c7's twin is the uninterrupted run with a session boundary at the kill point:
   a restart starts a new session, and no transition pair is formed across it."

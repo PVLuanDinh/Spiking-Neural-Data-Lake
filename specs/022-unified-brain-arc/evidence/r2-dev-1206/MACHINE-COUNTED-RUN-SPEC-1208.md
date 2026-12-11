@@ -122,3 +122,11 @@ half-rotation) is the "pre-A12.6 control". It counts toward nothing c7-related i
 file and the aggregate reading say so by name. Separately, after the landing fixes, RS4 runs at the landing head on
 win32 with the A12.6 instrument as a dev-seed gate in its own queue entry. That run, not this one, carries T103 to the
 landing branch.
+
+CORRECTION, DATED 2026-12-11 ~14:30Z (reported from Luan's machine through the coordinator; the record there is not in
+git): the 14:21Z line above wrongly says "before launch". This run ALREADY RAN on Dec 8 with exactly these blocks
+(P1 15020-15027, P2 15040-15047, P3 15060-15067). SEEDS.md line 126 on the machine records 15010-15067 as SPENT as of
+Dec 9, by A+B ruling: P1 PASS, P2 RED c3, P3 NOT MET. P3 was rerun under A12.6 and A12.7 on Dec 10, and the instrument
+refuses these seeds under A12.5 SPENT_SEEDS. Nothing from this spec is queued and it is not to be run again. Any new
+counted R2 run needs a fresh seed block, an A+B ruling and its own spec. RS4 at the landing head stays the separate dev
+gate. The "pre-A12.6 control" label above applies to the Dec 8 result as recorded on the machine.
