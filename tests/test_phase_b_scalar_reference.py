@@ -23,7 +23,9 @@ Reds:
   AMENDED AT BUILD (dated 2026-12-11): (a) and (c) as written had no teeth (measured: no single
   1-ulp sample in the first 400 moves the final state; +5% up to 2x on 1-5 samples before the
   first spike moves no spike). Planted forms now: (a) every sample +1 ulp; (c) the whole drive
-  at +5%. (b) unchanged.
+  at +5%. (b) unchanged. Record line (C+D 16:46Z, stored_inputs.limits): the final-state check
+  does not detect an isolated 1-ulp change at any single sample in the first 400 (rounding absorbs
+  it); it guards systematic input changes, not single-sample noise.
 """
 
 from __future__ import annotations
@@ -202,6 +204,7 @@ def test_the_sine_drives_are_the_stored_inputs():
     assert meta["labels"] == [f"resonate/{lab}" for lab in SINE_LABELS]
     assert set(meta["host"]) >= {"sys_platform", "os", "libc", "python", "numpy"}
     assert meta["generated_on_commit"] and "nothing in the engine" in meta["scope"]
+    assert meta["limits"].startswith("the final-state check does not detect an isolated 1-ulp")
     for lab in SINE_LABELS:
         assert DRIVES["resonate"][lab] == _stored(lab) and len(_stored(lab)) == REF["steps"]
 

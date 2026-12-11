@@ -11051,6 +11051,7 @@
    "numpy": "2.5.5"
   },
   "generated_on_commit": "55ea6efff1e0086fb329572e001672948407de0c",
-  "scope": "reference test only; nothing in the engine reads input_hex"
+  "scope": "reference test only; nothing in the engine reads input_hex",
+  "limits": "the final-state check does not detect an isolated 1-ulp change at any single sample in the first 400 (rounding absorbs it); it guards systematic input changes, not single-sample noise"
  }
 }
