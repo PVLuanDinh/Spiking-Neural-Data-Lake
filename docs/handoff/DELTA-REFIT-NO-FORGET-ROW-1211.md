@@ -193,3 +193,117 @@ every evicted pair, in pair order.
 2. Prune: B's form (no archived pair's predicted class may change). There is no ε.
 3. Backfill everything at switch-on (section 7).
 4. The degenerate held-out finding: sourced and checked (section 5). It stays a disclosed F4 open item.
+
+## 9. r2: the switch-on design (2026-12-11, after the round-3 measurement)
+
+Why: at 10⁶ archived pairs through the real journal reader (PR 68, idle box) one archive pass takes about 43 s,
+scan-bound (episode unpacking and the per-event refusal checks). A refit that changes units needs two passes
+(about 88 s): the r1.2 line is NOT MET. A refit that keeps units needs one (about 44 s): MET. The duplicate-id set
+is the last O(history) memory term. A and B's merged list (relayed 11:25Z) is the scope of r2. The flag stays off
+until A and B clear the r2 build.
+
+### 9.1 Terms
+
+- **Journal pass:** one read of the evicted pairs from the lake (`journal_archive_reader`).
+- **Count store:** for each committed unit, its uint8 spike count on every archived pair, in pair order (remedy (2)
+  of r1.2). `_rates` returns `count / T` with T = 15, so a count fits a uint8 and `count / T` reproduces the rate.
+- **Committed / filling unit:** a unit is committed when its count column covers every archived pair. A filling
+  unit is one whose column is still being written.
+
+### 9.2 The refit (items 1 and 2)
+
+- **Unchanged unit set: 0 journal passes.** Evictions fold into G, H, u and n as today (one `_rates` row per evicted
+  pair, under the committed units), and they append that row's counts to the store. The solve reads G, H, u and n
+  only.
+- **Pruned unit: 0 journal passes.** Delete its row and column from G, its row from H, and its entry from u. This is
+  exact, because G = SᵀS, so a unit's statistics are its own row and column. Its count column is dropped.
+- **Born unit: no journal pass inside the refit.** It enters as filling (9.3).
+- **The answer check runs on every refit, over every archived pair (B: it is the never-forget backstop).** It reads
+  the count store, never the journal. The check is decide(S·beta) with and without each inherited unit, where
+  S = counts / T, computed in chunks. "Check only when pruning an inherited unit" is not adopted.
+- **Cost of the check:** one sequential read of `pairs x committed units` bytes. At 10⁶ x 140 that is 140 MB, plus
+  `pairs x units x classes` multiply-adds for the per-unit alternative argmax. It is measured, not assumed.
+
+### 9.3 The birth stage (item 3)
+
+- **What it does:** a chunked, resumable sleep stage, one per birth batch. All units born in one refit share one
+  stage. A stage:
+  - walks `replay_located(start=cursor)`;
+  - computes the filling units' counts on each archived pair;
+  - reads the committed units' counts for the same rows from the store;
+  - accumulates G[old, new], G[new, new], H[new] and u[new];
+  - appends the new columns.
+- **Lock bound:** each chunk stops when it has held the lock for 1.0 s (`BIRTH_CHUNK_S`, stated). The cursor is a
+  frame offset and a pair index. The pairs one chunk covers depend on time, but the result does not depend on where
+  the chunks cut, and a red pins that.
+- **The stage runs to the eviction frontier.** Pairs evicted while it runs are covered by later chunks. The last
+  chunk runs to the current `n_evicted` under the lock, then commits atomically: statistics, column, and the unit
+  becomes committed.
+- **While filling:**
+  - the unit's row is 0 in the full-history solve (it is in no solve);
+  - it cannot be pruned;
+  - it is not an inherited unit for the answer check.
+- **OPEN for A+B:** is "filling" the same state as T5's pending candidate (`commit_percept` judges pending units on
+  post-birth rows), or a separate state that a pending unit passes through? Recommended: separate, and ordered:
+  filling, then pending. The T5 commit judges only committed units, so the archived evidence is complete when it
+  judges.
+- **Restart:** the store and its header are persisted (unit id, W/b CRC, row count, CRC of the bytes). A filling
+  stage does not resume across a restart; it starts again from cursor 0 (stated, simple). The header is checked at
+  boot. On a mismatch, the store is dropped and every unit refills through a birth stage, logged. The store is a
+  derived cache, rebuildable from the lake and the frozen W and b, and no knowledge lives only there.
+- **OPEN for A+B: where the store lives.** Recommended: a derived sidecar under the home (memmapped, chunked reads),
+  not lake records. The lake rule ("the one lake, not a sidecar") is about memories, and the store is a cache of
+  lake facts. The alternative, lake records, appends `committed units` bytes per evicted pair, plus 10⁶ bytes per
+  new unit, into the durable log forever.
+- **Byte-reproduction red:** for every archived pair and every committed unit, `store_count / T` as float32 equals
+  `model._rates(x)` on the full model, bit for bit. A unit counted alone (as the birth stage does) and counted
+  inside the L-wide matmul can differ at a threshold edge, if BLAS sums in a different order. The red is what
+  decides. If it fires, the birth stage counts with the full model's W, and the row comes back to A and B with the
+  mismatch rate.
+
+### 9.4 Memory (item 4)
+
+- **The duplicate-id set is removed, with exactness kept.** Brain percept ids are `"<session>-<seq>"`
+  (`_append_learner_event`, `_event_order`). Accepted events strictly increase in (session, seq). Two facts follow,
+  when every percept id is canonical (id == f"{session}-{seq}"):
+  - an accepted id can never repeat on a later accepted event;
+  - a repeat of an accepted id carries an earlier-or-equal (session, seq), so it is refused as `seq_regression`
+    where `hydrate_transitions` says `duplicate_id`. Both are a skip that forms no row and breaks no chain.
+  So the reader needs no id set. It fails closed (raises, and the refit refuses with its cause) on any
+  non-canonical percept id, which a brain-written lake never holds.
+- **Red:** a non-canonical id raises. The fuzz red (200 journals, canonical ids) still equals `hydrate_transitions`.
+- **Closed sessions' proof is cached.** A session's proof is final once the next session has written a witness:
+  its own events are all written, and its successor's boot count is fixed. The birth stage's proof pass then covers
+  only the open tail sessions, so the stage is one journal pass.
+- **What is left:** memory O(sessions) for the proofs, plus one chunk.
+
+### 9.5 Revised line (item 5), written before measuring
+
+1. **Per refit at 10⁶ archived pairs, with the real reader:** at most 60 s of full-history work, the answer check
+   included. **0 journal passes when the unit set is unchanged, and 0 when units are only pruned.** A red counts the
+   passes (`arch_rereads` stays 0).
+2. **Per birth stage:** report pairs per second, and the maximum lock hold per chunk. Bound: each hold is at most
+   `BIRTH_CHUNK_S` = 1.0 s, plus one pair.
+3. **Peak RSS with no O(history) term.** Red: the reader's and the stage's peak RSS at 10⁵ and at 10⁶ pairs differ by
+   less than 32 MiB.
+4. **Named for the billions row:**
+   - the birth stage is linear in lifetime archived pairs, per birth batch;
+   - the count store is linear in `pairs x committed units`, on disk and per answer check. At 10⁹ pairs x 10³ units
+     that is 1 TB read per refit, which does not scale.
+   - A bounded answer check (a proof, then a red) is the open question for that row, not for this one.
+
+### 9.6 Re-measure (item 6)
+
+- On a busy box, with torch threads pinned (`torch.set_num_threads(1)` / `OMP_NUM_THREADS=1`) and the 4-worker
+  pytest load running.
+- Report:
+  - per-refit time (unchanged / pruned / born units);
+  - birth pairs per second;
+  - the maximum and p99 lock hold per chunk;
+  - peak RSS at 10⁵ and 10⁶.
+- Name the lock the sleep tick holds and what waits on it: chat turns, wake ticks, posed reads. Done by reading
+  the code, with a timed wait on one Brain (persist off, throwaway home).
+
+### 9.7 Not in r2
+
+Raw-bytes percepts and fused passes are optional. They are not built unless 9.5 line 1 or 2 misses.
