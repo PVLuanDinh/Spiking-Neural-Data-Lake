@@ -320,6 +320,15 @@ def test_drift_bands_merge_a_thin_deep_band_downward():
     assert deepest == ("8-", [100])  # reported beside, unmerged
 
 
+def test_drift_bands_merge_a_thin_middle_band_too():
+    # C's find on seed 48493: a thin "1-1" band (19 joiners) between full bands stayed gated
+    depth = {i: 0 for i in range(30)} | {100 + i: 1 for i in range(19)}
+    depth |= {200 + i: 9 for i in range(40)}
+    groups, _ = fr.drift_bands(depth)
+    assert all(len(u) >= fr.DRIFT_MIN_BAND for _, u in groups)
+    assert dict(groups).keys() == {"0-1", "8-"}
+
+
 def test_drift_reading_gates_gain_one_on_every_band():
     def cell(joiner_p90, band_p90, gain=1.0):
         q = lambda v: [0.0, 0.0, 0.1, v, 1.0]  # noqa: E731

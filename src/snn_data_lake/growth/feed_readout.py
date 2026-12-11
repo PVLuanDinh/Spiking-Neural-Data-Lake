@@ -2369,18 +2369,27 @@ def joiner_depths(pool):
 
 
 def drift_bands(depth):
-    """Line item 3: joiners grouped by DRIFT_BANDS; a band under DRIFT_MIN_BAND joiners merges into
-    the next lower band (repeated from the deepest), so the deepest band is always gated. Returns
-    (groups, deepest): `deepest` = the deepest unmerged band's (name, units), reported beside."""
+    """Line item 3: joiners grouped by DRIFT_BANDS; any band under DRIFT_MIN_BAND joiners merges into
+    the next lower band (the deepest thin band first, repeated; the shallowest merges upward), so
+    every gated band holds DRIFT_MIN_BAND joiners unless only one is left. Returns (groups, deepest):
+    `deepest` = the deepest unmerged band's (name, units), reported beside."""
     groups = []
     for lo, hi in DRIFT_BANDS:
         units = [j for j, d in depth.items() if d >= lo and (hi is None or d <= hi)]
         if units:
             groups.append([f"{lo}-{'' if hi is None else hi}", units])
     deepest = tuple(groups[-1]) if groups else None
-    while len(groups) > 1 and len(groups[-1][1]) < DRIFT_MIN_BAND:
-        name, units = groups.pop()
-        groups[-1] = [f"{groups[-1][0].split('-')[0]}-{name.split('-')[1]}", groups[-1][1] + units]
+    while len(groups) > 1:
+        thin = [i for i, (_, u) in enumerate(groups) if len(u) < DRIFT_MIN_BAND]
+        if not thin:
+            break
+        i = max(thin)
+        a, b = (i - 1, i) if i > 0 else (0, 1)
+        groups[a] = [
+            f"{groups[a][0].split('-')[0]}-{groups[b][0].split('-')[1]}",
+            groups[a][1] + groups[b][1],
+        ]
+        del groups[b]
     return groups, deepest
 
 
