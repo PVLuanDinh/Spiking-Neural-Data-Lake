@@ -33,6 +33,33 @@ version of the file of the same name.
 
 Recurring use: run it before a draft is pushed, and again before a review round is briefed.
 
+## A second check, 19:29 CST: the design's own "no record found" statements
+
+The sweep cannot see a new file, so every sentence of draft d2.1 that says a record or a run does not exist was
+tested another way: `git log --all -i -E --grep=<term> --since=2026-12-05` over the commit messages of every ref.
+Terms: answers-reread, keep-state, reset-vs-carried, held-silence, label_margin, 50090, T129, second fixture, d0-6,
+T142, supersede row, unnamed input, presized twin, T117a, first-live-use guard, breadth.
+
+Two statements were wrong.
+
+1. "This thread found no record that anyone has re-read them" (the recurrence labels, K3). The join branch holds the
+   answers re-read, run 2026-12-05 to 12-07 and signed by reviewers C and D (block Z33).
+2. "Not run, as far as this thread read" (keep-state against reset on the posed copy, K3). The steps 6 to 8 thread ran
+   it on 2026-12-05 and decided RESET, and a second read on read length and reset was signed on 12-07 (blocks Z34 to
+   Z37). The term "keep-state" matched nothing: those records say "carried" and "read length". The answers re-read
+   result names them, and that is how they were found.
+
+
+A second pass at 19:31 added: return port, ruling H, RETURN-EPISODE-BOUNDARY, connection 6, return path, deposit guard,
+first live use, consolidate_posed, sleep caller, tuning port, connection 5, T4 re-cut, one-grower, G11, decision C,
+layer-blind, sign forcing, JOIN_GROWTH_LIMIT. It found one more: row P11 called the return path "Unbuilt", but a grown
+return port class is on `main` and in use on the posed path, and reviewers A and B decided its episode-boundary rule
+on 2026-12-06 (blocks Z38 and Z39). Row G5's own return-path part is a different item and stays unbuilt.
+
+The other terms matched nothing that contradicts the draft: no result is published for growth block 50090-50109, and
+the restricted read d0-6 has rows that its own commit calls "unread". A search of commit messages is weaker than a
+read of the records: it misses any record whose commit does not use the term.
+
 ## Output of the run at 19:10 CST
 
 ````text

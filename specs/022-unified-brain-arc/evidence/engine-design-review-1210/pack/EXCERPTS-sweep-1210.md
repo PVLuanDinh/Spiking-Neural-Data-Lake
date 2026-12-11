@@ -24,6 +24,7 @@ The owning thread's own record is the authority, and a later commit there replac
 | G6 thread | 24 | 83392dc3a | 19:10 |
 | Battery-owed thread | 66 | 4e11567cd | 19:22 |
 | R2 thread | 55 | 815445e0e | 19:22 |
+| Steps 6 to 8 thread (read length, F32) | 48 | ae2306a69 | 19:29 |
 | `origin/main` | | 6380fd807 | 19:22 |
 
 Pull request 66 moved twice between the first build of this file (785fca46e, 19:14) and the fetch at 19:22. Blocks Z26
@@ -1079,4 +1080,382 @@ instrument: `instruments/joint_mask_search.py`'s `SolvedMaskProblem` sent its ma
   and refuses every other arm, `RSTDP_D` included (the test's assertion).
 - Stacking: needs H's `posed_problem` (`read_v` is refused before it), so PR 24's branch merges PR 23
   at b79cb56f. Disclosed on the PR.
+````
+
+# Part 9: records found by searching for the design's own "no record found" statements (19:29 CST)
+
+Draft d2.1 said that no record re-read the recurrence labels, and that the keep-state against reset read was "Not run,
+as far as this thread read". Both statements were wrong. The records below are on the join branch and on the steps 6 to
+8 thread's branch (pull request 48, head ae2306a69, fetched 19:29). They are new files, which the sweep cannot see.
+Its row P11 also called the return path "Unbuilt" and did not say that a grown return port is in the code on `main` and
+in use on the posed path (blocks Z38 and Z39).
+
+## Z33. Answers re-read: result, stages 1 and 2, signed by C and D on 2026-12-06, whole file
+
+Source: `pull/31:docs/handoff/answers-reread/RESULT-1205.md`, lines 1,72 (commit e8739c2e5).
+
+````text
+# Answers re-read: result (stage 1), 2026-12-06
+
+Text: `docs/handoff/recurrence-reach/ANSWERS-REREAD-PREDATA-DRAFT-1205.md` (confirmed by C+D, folds at
+bdf220d9 / 0b834215 / fa499eb3). Run under the C+D GO at PR 48 `9ca30081` (src tree `8d7c3636`, the
+pinned READER_SRC). UNCERTIFIED draft branch; nothing here touches the live brain.
+
+## What ran
+
+- Driver/reader: detached checkout of PR 48 at `9ca30081`, `docs/handoff/read-length-reset/`
+  (sha256 drive.py `98fdbd57...0805`, read.py `ff876037...1b53`, reach_run.py `c9b7a4ad...3f73`,
+  checked before launch and again before the read).
+- Brain seeds 48745-48752 (SEEDS.md line 98), learner seeds 0-3, 11 problems, stage 1 = four cells
+  R1/R2/K1/K2 on every unit plus ENC0 on learner seed 0: 187 unit files per seed, 1,496 in all.
+  0 error rows; 0 void units; 0 void seeds; not_bound 0.
+- Wall time 2026-12-05 20:30Z to 2026-12-06 14:30Z, four seeds at a time on 4 cloud cores
+  (about 1 min per unit on one-turn ii.*/aii, about 5 min on c1d/ac1d).
+- Harness cuts: every cut and its single re-run is in `CUTS.md` (environment restarts, idle stops and the
+  6,900 s launch cap kept under the cloud's 2 h limit). No unit was cut twice, so no unit is void.
+- Disclosure (C+D 23:00Z): unit-level solve/epoch counts (counts only, no answer rows) were seen mid-run
+  at 22:59Z, before the read. Nothing changed because of them: same seeds, same code, same order.
+
+## Read (`python read.py /tmp/rl/out --stage1`, output verbatim in `READ-STAGE1-OUTPUT.json`)
+
+Answers (this text's labels, per problem):
+
+| problem | counted cells | brain seeds with a counted cell | NEG rate | label |
+|---|---|---|---|---|
+| ii.xor, aii, c1d, i.S0C0, i.S0C1, i.S1C1, U, U_S | 0 | 0 | - | answers NOT READ |
+| ii.twin | 1 | 1 (48749) | 0.0 | answers NOT READ |
+| ac1d | 7 | 2 (48750: 4, 48752: 3) | 0.0 | answers NOT READ |
+| i.S1C0 | 8 | 2 (48748: 4, 48749: 4) | 1.0 | answers NOT READ |
+
+Every problem is **answers NOT READ** (the text needs 8 counted cells from at least 4 brain seeds; no
+problem has more than 2 seeds). The rates are reported only and count toward nothing.
+One-turn **HELD BY STRUCTURE stands** on all five (ii.xor, ii.twin, aii, c1d, ac1d).
+
+So REACH_CENSUS["answers"] takes no problem, no posed held read counts as judged, and joins stay off the
+live brain, as the text says for this outcome.
+
+The same output carries the read-length text's labels (PR 48, the steps 6-8 thread's text, not this
+one's): enc0_vs_r1 CANDIDATE HARM (0 gain / 5 loss / 83 ties); read_length one-turn K1 and K2 CANDIDATE
+HARM, one-turn R2 MIXED, three-turn K1 "MIXED (2 brain seeds)", three-turn K2 and R2 MIXED. Copied as
+printed; that text's owner reads them.
+
+## Stage 2
+
+The reader printed `stage2_only: ["K1", "K2"]`. Stage 2 (cause suffix only, same seeds, no new label:
+taught zeroed twins and order-shuffled carried reruns) ran as
+`drive.py run <seed> /tmp/rl/out --stage 2 --only K1,K2` from 2026-12-06 14:29:49Z (first launch; an
+earlier line here said 14:35Z) to 2026-12-07 05:56Z: 176 units per seed, 1,408 in all, 0 error rows,
+same pinned checkout and hashes. Every cap cut and its single re-run is in `CUTS.md`; no unit was cut
+twice, so no unit is void.
+
+Second read (`python read.py /tmp/rl/out`, all 2,904 files, output verbatim in
+`READ-FULL-OUTPUT.json`): identical to the stage-1 output except `stage2_units: 1408`. The answers block
+is byte-identical, so every label above stands. read.py tabulates no stage-2 cause table; the stage-2
+records are here for the read-length text's owner (PR 48).
+
+## Files
+
+- `READ-STAGE1-OUTPUT.json`: reader output, verbatim.
+- `stage1-records.tar.gz`: the 1,496 stage-1 unit files (sha256 `45eaf1c9...3ada`).
+- `stage2-records.tar.gz`: the 1,408 stage-2 unit files (sha256 `e29473ec...a8ed`).
+- `READ-FULL-OUTPUT.json`: second read over both stages, verbatim.
+- `CUTS.md`: the cut log.
+
+## Signed (C+D, 2026-12-06 14:34Z)
+
+C and D each re-ran `read.py --stage1` at `9ca30081` and got output identical to
+`READ-STAGE1-OUTPUT.json` (their check ran with NORD_ALLOW_GIL=1, read-only; disclose if cited). Labels
+stand: all 11 problems answers NOT READ; HELD BY STRUCTURE on all five one-turn problems; REACH_CENSUS
+answers takes nothing; joins stay off. D: no later text may cite the NEG rates above as a direction.
+````
+
+## Z34. Carried against reset on a per-episode fork (the F32 probe): registered rule and addenda, whole file
+
+Source: `pull/48:specs/022-unified-brain-arc/evidence/f32-carried-vs-reset-probe.md`, lines 1,69 (commit ae2306a69).
+
+````text
+# F32 carried-vs-reset probe: the registered rule and its addenda (moved verbatim from the script header)
+
+> **F32 scope (2026-12-06, A+B):** every F32 claim in this record holds for the POOL only. The return port's afferents carry across taught episodes today (pin d2d80eef); the boundary rule is owed (design row RETURN-EPISODE-BOUNDARY in docs/handoff/BATTERY-OWED-f32.md).
+
+The probe script `research/f32_carried_vs_reset_probe.py` was a one-off measurement in an ungoverned zone
+(`tools/p4c_ratchet.py --assert` read research 25 > baseline 24 on it), so it is retired from the tree. Its
+header, which is the registered rule, is kept below byte for byte. The script as run is recoverable with
+`git show df560b87:research/f32_carried_vs_reset_probe.py`. Logs: `f32-carried-vs-reset-1205.log` (first
+run) and `f32-addendum1-dev-seeds-1205.log` (addendum 1), both in this directory.
+
+```text
+F32 measure-first probe (owner ruling 2026-12-05 04:56Z, item 3): on a per-episode
+copy.deepcopy(brain.reservoir) fork, does the posed reader do better when the fork KEEPS the brain's
+live ongoing state (CARRIED) or resets it first (RESET)? Exploratory, one run, nothing frozen.
+
+REGISTERED BEFORE THE FIRST RUN (this header is the rule; it is not edited after data):
+- Live pool: make_reservoir(seed), the brain's own factory. Between posed episodes it receives
+  K_WAKE wake percepts (uniform [0,1) N_IN vectors from rng(seed)), standing in for the live tick.
+- Arms (each episode, teach and held-out alike, walked by the same per-turn pool_features):
+    RESET   fork = deepcopy(live); fork.reset_carriers(); walk.   (today's semantics on THE pool)
+    CARRIED fork = deepcopy(live); walk (no reset).
+- Outcome: RSTDP_D held-out accuracy (g5_part_d_cells._run_label_arm, unchanged), per (seed, cell).
+- Decision: CARRIED is preferred only if its paired mean accuracy gain over RESET across all
+  (seed, cell) pairs exceeds 2 standard errors of the paired difference. Otherwise RESET is built
+  (it also needs no event-time state recorded for replay).
+- Controls, each must hold or the run is VOID:
+    C1 twin: a second CARRIED run from the same seed reproduces every feature bit for bit.
+    C2 live untouched: after all forked episodes, the live pool's fingerprint equals a twin live pool
+       that received only the wake percepts.
+    C3 red (reachable): driving the live pool itself for one episode changes its fingerprint vs C2's twin.
+    C4 ungrown identity: a RESET fork's features equal a fresh make_reservoir(seed) reset copy's.
+Run: PYTHONPATH=src python research/f32_carried_vs_reset_probe.py
+
+ADDENDUM 1, 2026-12-05 08:55Z, REGISTERED BEFORE ITS RUN (nothing above is edited; the first run is
+reproducible at commit a292a585 and its log is evidence/f32-carried-vs-reset-1205.log):
+- DISCLOSURE (reviewer C): the first run's seeds 9100-9105 lie inside G3's CONFIRMATORY_SEEDS
+  (9100-9107, instruments/growth_campaign.py), a block that is "read once". Exposed at those seeds:
+  the Part D cells' teach and future episodes, and RSTDP_D held-out accuracy on reset and carried
+  forks of make_reservoir(seed). No G3 arm ran, no unit was grown and no R(arm, s) was computed.
+  The first run's DECISION is not relied on; whether G3 re-claims its block is G3's own amendment.
+- The first run recomputed with the SEED as the unit (reviewer B; exposed data, used only to size
+  this rerun): d_s = mean over the 5 cells of (carried - reset); n 6, mean -0.1156, SD 0.0694,
+  SE 0.0283, 2SE 0.0566.
+- RERUN on DEV seeds 9060-9070 (growth_campaign.DEV_SEEDS, "exposed: design measurements"). S = 11
+  from that measured SD: one-sided .05, power .8, for HALF the first run's effect (0.058; d 0.83).
+- UNIT: the seed. CARRIED only if mean_s(d_s) > 2 SE over seeds; otherwise RESET. The
+  (seed, cell)-pair figure is printed for reference and decides nothing.
+- THIRD ARM, FACTORY (the P2 A/B owed before the posed-door factory pool retires): pd_pool(seed,
+  "carry"), reset_carriers() before each episode, walked by the same _walk. e_s = mean over cells of
+  (reset fork - factory). The retirement proceeds unless mean_s(e_s) < -2 SE over seeds (the fork of
+  THE reservoir is worse); then nothing retires and the figure goes to the coordinator. Both pools
+  are make_pool("lsm", PD_POOL_CONFIG, <recording seed>, "carried", window=0); only the recording
+  seed differs, so no systematic difference is expected and equality of means is not claimed.
+- C5 (else VOID): FACTORY's features through _walk equal pdc._path(seed, "carry", ...) bit for bit.
+- Printed, no rule (reviewer A's scale point): copy.deepcopy(pool) seconds at this pool size.
+
+ADDENDUM 2, 2026-12-05, WRITTEN AFTER ADDENDUM 1's RUN (a result note; nothing above is edited; the log is
+evidence/f32-addendum1-dev-seeds-1205.log, commit dc3d7394):
+- DECISION RESET. By seed, n 11: mean(carried - reset) -0.1205, SE 0.0210, 2SE 0.0421. No control voided
+  (C1-C5). It agrees with the first run (exposed seeds 9100-9105: -0.1156, SE 0.0283).
+- SCOPE: an ungrown pool, and ten uniform random percepts between episodes standing in for live state.
+  RESET is decided for that case only; a grown pool and the real tick's percepts are not read here.
+- RETIREMENT A/B. By seed, n 11: mean(fork - factory) -0.0227, SE 0.0434, 2SE 0.0867. The registered rule
+  (stop only below -2 SE) reads PROCEED. That is "no regression shown", a DESCRIPTIVE reading: the interval
+  -0.1094 to +0.0640 spans -0.05, so against a 0.05 margin it is INCONCLUSIVE, and "no worse" is not
+  claimed (reviewers C and D). dc3d7394's subject line overstated it. The retirement (760d40c8) rests on
+  the structural argument and the identical-input mechanism A/B in that commit, not on this figure.
+- deepcopy(pool) at N=256: 0.00315 s.
+```
+````
+
+## Z35. Read length by reset: head, the r4 correction, the two conditions, the question, the neighbouring rows
+
+Source: `pull/48:docs/handoff/READ-LENGTH-RESET-PREDATA-DRAFT-1205.md`, lines 1,72 (commit ae2306a69).
+
+````text
+# Read length by reset on a posed reader's solving: pre-data text (2026-12-05, DRAFT r6)
+
+> **F32 scope (2026-12-06, A+B):** every F32 claim in this record holds for the POOL only. The return port's afferents carry across taught episodes today (pin d2d80eef); the boundary rule is owed (design row RETURN-EPISODE-BOUNDARY in docs/handoff/BATTERY-OWED-f32.md).
+
+UNCERTIFIED DRAFT on draft PR 48, not to merge. Asked by the coordinator 19:32Z for reviewers C and D,
+with C's two conditions of 19:33Z. r2 folds the C+D challenge relayed 19:43Z. Nothing here has been
+run on a claimed seed. One blank is filled later: `<READER>` (the posed code commit the T4 re-cut
+read names). Seeds: **48745-48752** (SEEDS.md line 98, shared with the answers re-read, one read,
+no reserve, PENDING-REVIEW; board 98 lines, sha256
+4faf907f0928e103cb28678c5ac62190f5c3e439f05d319f174888f1e5a8e205).
+
+## r4 correction: what "carried" means, and what F32 measured (builder's error in r1-r3)
+
+r1 to r3 said the carried cells are "F32's probe form". That was wrong; I had not opened the
+probe. `research/f32_carried_vs_reset_probe.py` (a292a585) compares a fork that KEEPS THE LIVE
+POOL'S ongoing state (after 10 wake percepts of noise) against one that resets it, on the offline
+G5 loop, every episode on its own fork. Call that **live-carried**. The census's C1, which is why
+this row exists, runs posed events back to back on one fork with no reset between them. Call that
+**event-carried**. They are different manipulations. Consequences: (1) K1 and K2 here are
+event-carried, defined below; (2) F32's 0.116 is a measurement of live-carried at T_in 1 and is
+NOT a prior on K1 or K2; (3) any earlier sentence, mine or relayed, that event-carried "reverses a
+measured choice that cost 0.116" overstates: F32's RESET choice was measured against
+live-carried only. Live-carried is not measured in this row (C and D, 19:52Z: no live-carried cell;
+both withdrew their own "reverses F32's measured choice" line, the rulings standing on their
+other ground).
+
+## What changed from r1
+
+r1's primary measure was accuracy on pairs solved in both cells. C and D showed it cannot move up:
+"solved" means every probe correct, and for the non-combo problems each split holds the same items
+in another order (taught_problems.py line 264; only ac1d has different held-out items). So r1
+guaranteed NO EFFECT and could only ever read HARM. r2 makes the primary measure the one that can
+move: whether and how fast a learner comes to solve.
+Note (2026-12-05, C, confirmed in code by C and D): taught_problems._episodes draws every split
+of a non-combo problem from the teach items; only c1d, ac1d (and PD-P1) have items of their own.
+So for the non-combo problems "solved" and "held-out" mean recall of taught items, on
+validation and future alike. Logic unchanged: cells are compared on the same items.
+
+## Two conditions this row is bound by (reviewer C)
+
+1. **Measurement only.** It changes nothing in the live reader, the pool config or F32's RESET
+   choice. Adopting any longer read needs its own contest row, because a longer read changes the
+   encoding and voids the tests the T4 re-cut carries by name.
+2. **It runs after the T4 re-cut read** (PR 46, seeds 48689-48712), on the reader that read names.
+
+Any live config change stays Luan's own yes. No outcome below licenses one.
+
+## Question
+
+Does a posed learner come to solve its problem more often, or sooner, when the read is 2 ticks
+instead of 1, or when the carrier is carried instead of reset per event?
+
+Prior on the table: the recurrence-reach census (PR 31 063b6f3e, seeds 100-107) found the five
+one-turn problems BLIND to recurrent wiring on 8 of 8 seeds because the read is the first tick
+after a reset; carried alone or T_in 2 alone restored reach to the LINES. F32 measured carried
+live-carried against reset once at T_in 1 (a292a585, 92af39d4: live-carried cost 0.116) and chose
+RESET. See the r4 correction: that is not the carried of this row.
+
+## Relation to the two neighbouring rows (no duplicate)
+
+- **The join thread's answers re-read** (PR 31 379e2caf,
+  docs/handoff/recurrence-reach/ANSWERS-REREAD-PREDATA-DRAFT-1205.md). One driver and one
+  teach-until-solved loop serve both texts (P2): same `<READER>`, same stop rule, same learner
+  seeds 0 to 3, same 11 problems. This row's R1 cell is that text's taught learner, and R1's
+  read-only zeroed twin is that text's ZERO arm. Ruled 19:46Z: ONE seed block, so R1 and its
+  read-only twin run once and both texts read them. That text asks whether wiring changes a solved learner's
+  answers as built. This row asks whether a different read regime changes solving.
+- **Reviewer C's T_in 2 contest row** (readout-encoding thread, after the T4 re-cut read). That
+  row would ask "should the reader adopt T_in 2" and carry the T4 tests. This row has no adoption
+  arm. C's row is proposed by this text only on a CANDIDATE EFFECT label, and this row's seeds and
+  result are dev exposure that may not serve as the contest row's evidence.
+
+````
+
+## Z36. Read length by reset: sample size, and what each outcome would propose
+
+Source: `pull/48:docs/handoff/READ-LENGTH-RESET-PREDATA-DRAFT-1205.md`, lines 312,330 (commit ae2306a69).
+
+````text
+## Sample size (P1 amendment)
+
+No measured SD exists for this quantity. This is one look on 8 dev brain seeds, accepted by C and D
+as a census that measures the SD; no extension, no second look, no significance claim. Every label
+carries CANDIDATE or (unpowered). Scale named for any reading: 8 pools, 4 learner seeds, E_max
+100, this pool size.
+
+## What each outcome would propose (proposals only)
+
+| Outcome | Proposes |
+|---|---|
+| R2 CANDIDATE EFFECT, RECURRENT | C's T_in 2 contest row, sized from the SD measured here |
+| R2 CANDIDATE EFFECT, NOT RECURRENT | the same contest row with the note that recurrence is not the cause; a2 stays HELD BY STRUCTURE |
+| K1 or K2 CANDIDATE EFFECT (not LEAK) | a question to C and D whether F32's RESET measurement should be repeated at T_in 2; no change proposed |
+| any CANDIDATE, LEAK | nothing; recorded as a reason RESET stands |
+| CANDIDATE HARM | nothing; recorded beside the as-built choice, as a candidate only |
+| MIXED | nothing; the table is published |
+| NO SIGNAL (unpowered) | nothing, and nothing is closed; C's contest row is not proposed by this text |
+| INCOMPLETE (two-tick cells NOT BOUND) | the build finding goes to the posed-path owner; no read-length statement is made |
+````
+
+## Z37. Read length by reset: stage-2 cause result, signed by C and D on 2026-12-07, whole file
+
+Source: `pull/48:docs/handoff/read-length-reset/STAGE2-CAUSE-RESULT-1207.md`, lines 1,46 (commit ae2306a69).
+
+````text
+# Read-length reset: stage-2 cause result, 2026-12-07 (read once; for C+D to sign)
+
+Rule: `STAGE2-CAUSE-RULE-1207.md` (pushed at 011020dc before any stage-2 record was read).
+Records: PR 31 91f36d0f `docs/handoff/answers-reread/`, stage1 sha256 45eaf1c9...3ada, stage2
+e29473ec...a8ed (both checked), 2,904 unit files. Reader: `cause_read.py` (this folder), run once from a
+clean detached checkout of PR 48 at 9ca30081 (drive.py 98fdbd57, read.py ff876037, reach_run.py
+c9b7a4ad, matched), `python cause_read.py <records>`. Output verbatim: `CAUSE-READ-OUTPUT.json`.
+Void seeds 0, faulted or error units 0, missing units 0; 160 one-turn units per cell.
+
+Cross-check: the stage-1 label recomputed through the same units reproduces read.py's line exactly for
+both cells (gain 0, loss 8, ties 152, CANDIDATE HARM).
+
+| | one-turn K1 | one-turn K2 |
+|---|---|---|
+| harm units (R1 solved, K not) | 8 | 8 |
+| K-ZERO solves of those 8 | 0 | 0 |
+| label R1 vs K-ZERO | CANDIDATE HARM (0/8/152) | CANDIDATE HARM (0/8/152) |
+| K-ZERO vs K intact discordant | 0 | 0 |
+| shuffled vs K intact discordant | 0 (0 brain seeds) | 0 (0 brain seeds) |
+| twin suffix | **NOT RECURRENT** | **NOT RECURRENT** |
+| order suffix | none | none |
+
+Harm units, the same 8 for both cells: ii.twin b48749 l0; ac1d b48750 l0-l3; ac1d b48752 l0, l2, l3.
+Three brain seeds (the MIN_BRAINS floor exactly); 7 of 8 are ac1d.
+
+Labels after this note: one-turn K1 **CANDIDATE HARM, NOT RECURRENT**; one-turn K2 **CANDIDATE HARM,
+NOT RECURRENT**. No order suffix on either. enc0_vs_r1 CANDIDATE HARM takes no suffix (positive control,
+rule item 4). D's written expectation (NOT RECURRENT) matches.
+
+Disclosures:
+- Zeroing recurrence and shuffling event order each changed the solve outcome of 0 of 160 units in
+  both cells. Solving in the carried cells is fully insensitive to both controls on this group. The ZERO
+  plant is asserted to have taken by the driver's fingerprint check, so this is not a void zero.
+- K2 is judged at its equal-ticks cap (50 epochs), as its label is; K1 at 100.
+- The harm sits on 3 brain seeds and mostly on one problem (ac1d), the same seeds where the answers
+  re-read counted ac1d cells. Nothing here licenses any live change; stage 2 creates no label.
+
+## Signed (C+D, 2026-12-07 06:05Z; C recomputed, output identical)
+
+Cause not found by stage 2: neither recurrence nor presentation order (zeroing recurrence and shuffling
+each changed 0 of 160 one-turn units in both cells, so on these problems the readout's answers do not
+depend on reservoir recurrence at all, consistent with HELD BY STRUCTURE and with the earlier finding
+that the reservoir adds almost nothing on this route). The harm sits in ac1d (7 of 8) on 3 brain seeds,
+at the label's floor. A look at what K carries between epochs on ac1d is owed before any claim about
+the carry form. D: consistent with F32's RESET choice. The recurrence-reach work should cite this.
+Labels stay CANDIDATE HARM.
+````
+
+## Z38. The posed path's return port: its episode-boundary rule, decided H by A and B on 2026-12-06
+
+Source: `pull/48:docs/handoff/BATTERY-OWED-f32.md`, lines 78,118 (commit ae2306a69).
+
+````text
+## RETURN-EPISODE-BOUNDARY: return afferents at an episode boundary (DECIDED H by A+B 2026-12-06; built e214622a on PR 48)
+
+**Decision (A+B, 2026-12-06): H, with seven conditions.** Built at e214622a, each condition checked:
+1. A judged read (`read_v: 2`) clears the port's pending/pre/post on a copy and restores the port state and clock whole after (`PosedActor._effect`). Test: `test_a_judged_read_leaves_the_port_byte_identical`; control: a pre-H read moves them.
+2. Order-free red plus control: `test_a_judged_read_does_not_depend_on_carried_arrivals` (n=3 units, feed 0.5); cold-after-carry == cold-after-reset; control: pre-H features differ.
+3. Versioned: `read_v: 2` on every judged read the tree sends (Part D episode, `read_held`, growth-loop retention read); a v1 read in the journal replays with its carried semantics (`test_a_pre_h_read_replays_with_its_journaled_carried_semantics`, redo 3).
+4. Stated as intended: a judged read is cold; an actor that is right only with carried arrivals reads unsolved.
+5. Teaching is order-dependent by design; arms share the taught schedule; records say "taught carry by design; judged reads order-free".
+6. Teaching code/rules unchanged; teaching outcomes after a judged read change, because the read no longer leaves arrivals (reworded by G3, 2026-12-06). C16 stands.
+7. Read-length 2x2 as disclosed (runs on the carry path for teaching).
+Disclosures: no live-door refusal of a v1 read was added (every caller in the tree sends v2; replay must accept v1). The port's `pending` list is never pruned and grows with each taught episode (owed, not in H's scope).
+
+**H fold (A+B 2026-12-06 03:11Z):** the live door (`Brain._g9_apply_source`) refuses a read without `read_v: 2` before the append (`G9_READ_V`, `posed_problem.live_read_ok`); replay still accepts v1. Direct `_effect` callers are covered by a census red over every `"op": "read"` literal under src/. Reds: `test_the_live_door_refuses_a_read_without_read_v_2` (control: the check off accepts the same read), `test_census_every_in_tree_read_literal_carries_read_v_2` (control: the detector flags a planted literal), and the pre-H restart replay test, now writing its v1 read with the check off as a pre-H writer would.
+
+**Owed, named gate POSED-PENDING-BOUND (dated 2026-12-06; A+B; not a blocker for the H merge).** `GrownReturnPort.pending` is never pruned. `context()` feeds every arrival ever appended into each taught read, `apply()` deep-copies the whole list per event, and each cold judged read deep-copies it again, so cost per event and saved port state both grow with history.
+- Gate: pending is bounded before any long or counted posed teaching run and before any live posed use. It is a prerequisite of the posed retention block (G3, PR 23) and is to be cited there. Until it lands, every posed teaching run records the pending length per episode in its report.
+- How pruning will work, not a silent cleanup. `_psp(dt, tau)` is `exp(-dt/tau)`. In IEEE doubles it is exactly 0.0 only past dt/tau of about 745.14 (checked: `exp(-745.13)` = 5e-324, `exp(-745.14)` = 0.0). So pruning arrivals older than that is a pure fix, proven by a byte-identical teach red over many episodes. Any earlier cutoff (A's reading: `_psp` is never exactly zero for a practical dt > 0) changes taught floats. It then needs its own dated note, a before/after red, a re-pin of the floats it moves, and the held-silence bound w/(1 - exp(-1/tau)) re-derived.
+- A+B addendum (2026-12-06 03:39Z). The cutoff is measured from the event's earliest step (t = 1). `_psp` is exactly `exp(-dt/tau)` with no prefactor. Pruning changes the port's `state_dict` and the carried-context digests even where it moves no taught float, so the byte-identical red compares taught outputs, not port state.
+- Owed if a dynamic read builder ever appears (A): a `journaled=True` flag on `_effect`, so a direct non-journal caller can be refused. B objects to any runtime check inside `_effect`. Both positions recorded; today the census AST red (to be widened by G3 in the PR 23 merge) is the only guard.
+- Expiry: before the first long or counted posed teaching run, or 2026-12-31, whichever is first.
+
+Finding (G3, gate 10 build, PR 23 e1f68dd4): on the posed path the return port's state changes after every taught episode (pending 0 -> 3) and the teach loop sends no reset op, so the return queue carries across episodes. F32 (an event is a function of structure + this event) holds for the POOL only. Pinned today by d2d80eef (`test_pin_return_afferents_carry_across_taught_episodes_today`; control: a reset op clears it).
+
+What the code does (PR 48 line, read, not run):
+- Each teach/read event resets the pool (`PosedActor._effect`, posed_problem.py:984-989: `pool.reset_carriers()`, `pool.count = 0`) but reads the port's carried arrivals into this event's grown-unit drive (`port.context(units, clock)`, :991-994), and `port.apply` (:1067-1078) appends this event's readout spike to `pending` for the next event.
+- Only the explicit `reset` op clears the port (`_effect` :967-972 -> `GrownReturnPort.reset_context`, grown_code.py:575-581). `CanonicalGrowthAdapter.attempt` (growth_loop.py:1201-1238) sends none, and its validation reads (`read_part_d_episode`, journaled `read` ops) run on the carried port too. `read_held` (posed_problem.py:1083-) resets the port on a rollback copy, so R4 held reads are already order-free.
+- The return RULE is cross-event by construction: inside one `apply` (grown_code.py:447-475) the target's post (this event's crossing, start + t) is set BEFORE this event's packet arrives (spike + delay, after t_post), so within one event only the anticausal (depressing) pairing can fire; the causal (potentiating) pairing needs `pre` from an EARLIER event, and eligibility decays over the gap with tau_e. So the port learns "the readout's answer in episode N reaches the grown units in episode N+1".
+
+Options:
+- **R (reset at every boundary, F32 extended to the port).** Every teach/read event starts from `reset_context()`. Cost, from the code above (unmeasured; a red is owed before anyone relies on it): the causal pairing can never fire, so the return port could only depress; C16's port positive control (which solved i.S0C1 with carry on) would have to be re-run and would likely lose its return contribution.
+- **N (neuter carried arrivals, keep the queue).** Events read with `neutered=True` for carried arrivals. Same learning cost as R for the drive, plus a queue that grows and is never read: worse than R.
+- **C (carry by design, everywhere).** Teaching AND judged reads keep the carry; F32 is scoped "pool only" for good. Cost: a validation, future or solved read depends on the order of the episodes and reads before it, which is the "same held item reads differently by order" defect A+B named.
+- **H (recommended): carry across TAUGHT episodes by design; every JUDGED read starts from a reset port on a rollback copy.** Teach events keep the carry (it is the return rule's learning signal, above). Every read that judges (validation and future splits, the solved judgment, retire/leave trials, any campaign read) takes the port's carried arrivals as empty, exactly as `read_held` already does, and rolls the port back after the read, so a read neither sees nor leaves carry and teaching continuity is unchanged. The journaled `read` op used by `attempt`'s validation would gain the same reset-and-rollback. F32 then reads: pool reset per event; port reset per judged read; port carried per taught episode, by design and disclosed.
+
+Reds owed for H (none built): (1) d2d80eef's pin stays green for teach-to-teach carry; (2) a validation read of the same held item gives the same answer whatever episodes or reads came before it (two orders, fixtures); (3) a judged read leaves the port byte-identical (state_dict before == after); (4) control: with the reset removed, (2) goes red on the same fixture (proves the read was order-sensitive); (5) for R only, if chosen: a red that the causal pairing still fires.
+
+Scope note until the rule exists: every F32 claim in this thread's records means "pool only" (notes added at the top of the records that make one).
+
+| row | status |
+|---|---|
+| RETURN-EPISODE-BOUNDARY | DECIDED H (A+B); built e214622a; battery owes the 9-file sweep re-run in the final battery |
+````
+
+## Z39. The grown return port class on main: its first two lines
+
+Source: `origin/main:src/snn_data_lake/growth/grown_code.py`, lines 236,237 (commit 6380fd807).
+
+````text
+class GrownReturnPort:
+    """Plastic afferents on ACTUAL born targets; the frozen input/out tables remain distinct."""
 ````
