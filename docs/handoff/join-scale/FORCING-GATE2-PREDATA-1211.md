@@ -1,7 +1,8 @@
 # Forcing rule, second gate: pre-data r1 (Dec 11)
 
 r0 freeze-acked by C; D blocked on multiplicity; C and D agreed the fix (07:01Z), folded here as
-sections 2a-2d. r1 goes to D for the freeze ack.
+sections 2a-2d. **FROZEN: D freeze-acked r1 at eb244b00 (07:02Z) with one change, folded in 2e; C acked
+r1's content.**
 
 **Disclosure first.** This line changes the band rule **after a FAIL**: stage 2 (forcing-stage2/
 RESULT-1211.md, b70c8440; C+D signed 06:59Z) failed both candidates, mostly on multi gain 0.1 in
@@ -60,6 +61,20 @@ counted once across marks (and a repeated breach of it counts once); only the 8+
 band that reaches it) changes with N and counts per mark. M is fixed from each arm's band structure
 (structure, not values) in the null step, before any candidate raster; BASE's M is printed beside.
 
+## 2e. Counting by mark, cumulatively (D, 07:02Z)
+
+Each deduplicated band cell is assigned to the **first mark where it exists** (bands 0-7 at 1,024;
+each mark's 8+ cells at that mark). Mark m passes for an arm if it has no overall breach and
+**B_m <= c(M_m)**, where M_m = the number of that arm's cells assigned to marks up to m (all seeds and
+gated streams), and B_m = the breaches among them. Each M_m and c(M_m) is written into the null
+summary before any candidate raster. This nests like lift_to; 4,096 sees the whole read.
+
+**Two phases** so M_m spans all seeds before any candidate value: phase 1 (`--null`) builds every
+arm's structure on every seed, runs BASE's born rasters, computes the nulls and writes
+`null-<seed>.json`; then `null-summary.json` (M_m and c(M_m) per arm and mark, with each null file's
+sha256) is written. Phase 2 refuses to start without the summary, rebuilds the structures, checks
+their cell digests against phase 1, and only then runs candidate rasters.
+
 ## 2c. Disclosures (C+D)
 
 - Within a band, joiner rates are correlated through shared inputs, so their true p90 spread is wider
@@ -79,8 +94,7 @@ The overall cell per stream keeps the fixed slack: joiner p90 <= born p90 + 0.05
 (multi), so a whole-population shift like seed 50402's still fails. **Any overall breach fails the
 mark** (no count rule for overall cells).
 
-A mark passes for an arm if no overall cell breaches at it and the arm's band breach count B (over the
-whole read, 2a) is at most c(M). lift_to: the largest mark with every mark up to it passing.
+A mark passes for an arm as in 2e. lift_to: the largest mark with every mark up to it passing.
 
 ## 4. Everything else as stage 2
 
