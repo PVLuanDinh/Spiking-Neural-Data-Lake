@@ -311,6 +311,28 @@ def _bounded_solve(S, Y, gamma, signs, gram=False, counts=None):
     return project_to_signs(torch.tensor(beta, dtype=S.dtype, device=S.device), signs)
 
 
+def bounded_solve_gram(G, H, gamma, signs):
+    """The full-history refit (design row DELTA-REFIT-NO-FORGET r1.1 section 2): `_bounded_solve`'s
+    objective ||S b - Y||^2 + b' diag(gamma) b from the sufficient statistics G = S'S, H = S'Y alone,
+    float64 numpy in and out. Signed: Cholesky A = G + diag(gamma) = L L', then BVLS per output column
+    on L' b = L^-1 h (the same objective up to a constant, the same bounds). Unsigned: solve(A, H)."""
+    import numpy as np
+
+    A = G + np.diag(gamma)
+    if signs is None or not any(signs):
+        return np.linalg.solve(A, H)
+    from scipy.optimize import lsq_linear
+
+    low = np.linalg.cholesky(A)
+    rhs = np.linalg.solve(low, H)
+    lb = np.array([0.0 if v > 0 else -np.inf for v in signs])
+    ub = np.array([0.0 if v < 0 else np.inf for v in signs])
+    cols = [
+        lsq_linear(low.T, rhs[:, c], bounds=(lb, ub), method="bvls").x for c in range(H.shape[1])
+    ]
+    return np.stack(cols, axis=1) if cols else np.zeros((G.shape[0], 0))
+
+
 def project_to_signs(beta, signs):
     """T4: each signed row of beta onto its Dale side (E >= 0, I <= 0; 0 = free). Used after the bounded
     solve (exact zeros) and at a deposit that moves beta (the online readout's step)."""
