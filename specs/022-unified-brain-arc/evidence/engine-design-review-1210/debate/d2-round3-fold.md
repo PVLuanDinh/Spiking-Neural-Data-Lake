@@ -78,8 +78,9 @@ messages).
 
 ## C. The attribution check (3 blockers, 22 notes)
 
-"Read" in the third column means this thread opened the lines the reviewer names. "Accepted" means the change was
-made on the reviewer's citation and this thread's own text, without a fresh read of the cited lines.
+"Read" in the fourth column means this thread opened the lines the reviewer names. For C17, C21 and C22 that read
+came after this file's second commit (d0fada194), which had marked them accepted on the reviewer's citation alone.
+The lines were then opened, and each holds.
 
 | Point | Rated | What it says, in short | Checked | Verdict | Change in d2.4 |
 |---|---|---|---|---|---|
@@ -99,12 +100,12 @@ made on the reviewer's citation and this thread's own text, without a fresh read
 | C14 | NOTE | A quote in the dev-reads bullet is from a dose read on 20 seeds at one width, not from the 244 seeds the bullet names. | Read: W2 | HOLDS | The bullet names the dose read, its seeds and its width, and what it does not claim. |
 | C15 | NOTE | Two reading rules are called signed. The copied blocks do not show either as signed. | Read: Z12, Z15 | HOLDS | Reworded in K2 and row P3b. |
 | C16 | NOTE | Two sentences say every built guard's record refuses the live home by name. | Read (A5) | HOLDS (same as A5) | Reworded record by record. |
-| C17 | NOTE | Two statuses in section 6 reached this thread only as relayed answers and are not marked so. | Accepted | HOLDS | Both marked as relayed, with the note. |
+| C17 | NOTE | Two statuses in section 6 reached this thread only as relayed answers and are not marked so. | Read: N7's line R-c; N11's line G3-d; the relays file's own list | HOLDS | Both marked as relayed, with the note. |
 | C18 | NOTE | Section 6's sentence that the campaign's pilots run with joins off has no place of reading. The line is on another thread's copy. | Read: Z9; N10 | HOLDS | The line is quoted with its place, beside the note's sentence about the campaign's own files. |
 | C19 | NOTE | Section 5, item 7 says in this thread's voice whose ruling the sign rule is. | Read (B11) | HOLDS (same as B11) | Printed as the note's. Section 7 gains item 10. |
 | C20 | NOTE | Section 5, item 4 says Luan approved a plan change and cites no place for it. | Read: Luan's message of 18:40Z in this thread | HOLDS | Reworded to what Luan asked for, and row P10 quotes the sentence. |
-| C21 | NOTE | Three parked rows are headed as not Luan's. The notes say only parked. | Accepted | HOLDS | Reworded as this thread's reading. |
-| C22 | NOTE | K1 names an owed item, what its answer decides and who owns it, with no record for any of the three. | Accepted | HOLDS | Reworded as this thread's question and suggestion. |
+| C21 | NOTE | Three parked rows are headed as not Luan's. The notes say only parked. | Read: N3, item 2; N6's line C-a; the review's paragraph after decision 7 | HOLDS | Reworded as this thread's reading. |
+| C22 | NOTE | K1 names an owed item, what its answer decides and who owns it, with no record for any of the three. | Read: N3's five routes | HOLDS | Reworded as this thread's question and suggestion. |
 | C23 | NOTE | Row P14f quotes both sides of its record's limit and leaves the limit out. | Read: Z28's lines on T3 | HOLDS | Limit added. |
 | C24 | NOTE | A quoted heading drops its own mark that the confirmation was relayed, and the claim is printed without its label. | Read: W27 | HOLDS (same as A19) | Mark and label added. |
 | C25 | NOTE | A quote in row P13d is tagged with the wrong blocks. | Read (A20) | HOLDS (same as A20) | Tag corrected. |
@@ -128,4 +129,10 @@ four as the plan's with no place of reading. d2.4 says so in section 0's table a
   wider than their records (B5, B9, C4, C11), lines marked as relayed that a record in this folder already carried
   (A1, A3, A4), and results printed without the limits or harm lines their records bind to them (C7 to C14, C23).
 - The stop rule set before the round said: if no blocker, fold and stop. It had no branch for a blocker found in
-  the last round. What this thread did about that is in the design's section 9.
+  the last round. What this thread did about that is in the design's section 9: one reviewer reads every line that
+  d2.4 changed, and the outcomes are written there before the read.
+
+## D. The read of what d2.4 changed
+
+Not in yet. Its points are listed here when it reports. By the design's section 9, its notes are listed and not
+folded.
