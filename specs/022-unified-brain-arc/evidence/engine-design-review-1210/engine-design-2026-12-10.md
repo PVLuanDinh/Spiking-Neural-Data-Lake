@@ -143,7 +143,7 @@ Where each owner's records were read for this draft. Times are Central time on 2
 | Plan, policies, README, pre-registrations | `origin/main` | 6380fd807 | 23:37 | yes |
 | Plan notes of 2026-12-10: rows G10 and G11, row G9's retention read, row G3's two reuse controls. This thread wrote them on Luan's message of 2026-12-10 18:40Z. | pull request 65, this document's own branch | the commit that carries this draft | not fetched | no |
 
-One head moved after d2.3's table. The G3 thread's landing branch went from 2d709726d to 93379d561. Its three newer
+One head moved after d2.3's table. The G3 thread's landing branch went from 2d709726d to 93379d561. Its five newer
 commits change one file, an amendment to the CI1 pre-registration, which nothing in this folder quotes. Every other
 head is where d2.3 read it.
 
@@ -973,17 +973,30 @@ the reviewers' hand-back messages, and the fold is `debate/d2-round3-fold.md`.
 | Attribution check | d2.3 against the packs, row by row | 3 blockers and 22 notes |
 
 This thread read each of the 62 points against the lines it names. All three blockers hold, and each is fixed in d2.4:
-row P20c's tag, K2's sentence on the counted fixture, and section 5, item 1's sentence on the tie decision (the first
-list in this document's head; section 8). On row P20c the two reviewers who gave a tag disagreed: the independent
-analyst read OWED from the packs, and the attribution check read OPEN from the row's own cell. The second is right,
-by the same rule that makes rows P8b and P14d OPEN. Most notes are the same kind of error as before: a sentence in
-this thread's voice that is wider than its record, or a record's own limit left out of a quote.
+row P20c's tag, K2's sentence on the counted fixture, and section 5, item 1's sentence on the tie decision (item 1 of
+the last list in this document's head; section 8). On row P20c the two reviewers who gave a tag disagreed: the
+independent analyst read OWED from the packs, and the attribution check read OPEN from the row's own cell. The
+second is right, by the same rule that makes rows P8b and P14d OPEN. Most notes are the same kind of error as
+before: a sentence in this thread's voice that is wider than its record, or a record's own limit left out of a
+quote.
 
 What round 3 leaves open about this document. Rule 4 of section 0 says the document is finished when a fresh round
-finds no blocker. Round 3 found three, so by that rule d2.3 was not finished. d2.4 fixes them, and no reviewer has
-read d2.4. This thread set a stop before the round: round 3 is the last one it runs on its own. A further check of
-d2.4 is for Luan or the coordinator to ask for. Without one, d2.4 is a corrected draft, not a document that has
-passed its own test.
+finds no blocker. Round 3 found three, so by that rule d2.3 was not finished. d2.4 fixes them, and round 3 did not
+read the text d2.4 changed. The stop this thread set before the round covered only a round with no blocker, so it
+does not apply here, and Luan's instruction asks for debate rounds until the design is settled (this document's
+head). What happens next is written here before its result. One reviewer, with the lens that found the three
+blockers, reads every line d2.4 changed against the records, under the same definition of a blocker.
+
+- If it finds no blocker: round 3 read the text that did not change, and one reviewer read the text that did. That is
+  not a fresh round, and this document will claim no more than that.
+- If it finds a blocker: the fix is to cut a sentence back, delete it or move a tag. No new sentence in this thread's
+  own voice is written for it, and the status stays a corrected draft.
+- Its notes are listed in `debate/d2-round3-fold.md` and are not folded. Folding the notes of round 3 is what made
+  this many changed lines.
+- Either way, no further read follows in this thread. The rows that are OPEN, OWED or Luan's close in their owners'
+  runs and in Luan's decisions, not here.
+
+The result of that read is added below this line when it is in.
 
 **Research round 5 (2026-12-10, during round 3).** Luan wrote at 22:50 CST: "Consider external sources as well using
 /webgrab". The round-3 reviewers read the design against the project's records only. This thread then read nine
