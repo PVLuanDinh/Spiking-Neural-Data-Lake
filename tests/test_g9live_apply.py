@@ -128,3 +128,126 @@ def test_the_metered_final_read_consumes_once_on_a_declared_live_home(
     with unarmed():
         rows = [r for r in GoalStore(_lake(live_x)).events() if r["kind"] == "retention_final"]
     assert [(r["problem_id"], tuple(r["winner"])) for r in rows] == [("ii.twin", (True,))]
+
+
+#: B's census (2026-12-11 23:04Z): every reader of `_g9_on_live_home` in src and the red that pins
+#: its live-home refusal elsewhere, so `rule_off_live` skips none unpinned. Each line: reader site
+#: (engine/brain.py) -> refusal -> covering red.
+LIVE_ONLY_CENSUS = {
+    "consolidate_posed entry": (
+        "CONSOLIDATE_LIVE",
+        "test_posed_sleep_install::test_9_the_live_home_refuses",
+    ),
+    "_g9_door consolidate op": (
+        "CONSOLIDATE_LIVE",
+        "test_posed_sleep_install::test_9_the_door_refuses_a_hand_made_consolidate_row_on_the_live_home",
+    ),
+    "_g9_door pa1 marker": (
+        "PA1_RULE_LIVE",
+        "test_posed_reader_pa1::test_r6_the_live_home_refuses_the_marker",
+    ),
+    "_g9_door cold teach": (
+        "COLD_TEACH_LIVE",
+        "test_posed_cold_teach::test_r8_the_live_home_refuses_a_cold_teach_bind",
+    ),
+    "_g9_door teach cap source": (
+        "TEACH_CAP_SOURCE",
+        "test_posed_reader_rule::test_r_teach_cap_source_a_live_home_bind_carries_the_registered_cap",
+    ),
+    "_g9_door dormancy": (
+        "READER_RULE_DORMANT",
+        "test_posed_reader_rule::test_r_dormant_a_live_home_refuses_a_marked_bind_too",
+    ),
+    "_g9_trace_marker rule": (
+        "READER_RULE_LIVE",
+        "test_posed_reader_rule::test_r_live_home_marked_a_live_home_refuses_a_new_bind_without_the_rule",
+    ),
+    "_g9_trace_marker band": (
+        "READER_BAND_LIVE",
+        "test_posed_reader_band::test_14_live_home_refuses_a_rule_bind_without_the_band",
+    ),
+    "_g9_trace_marker out rule": (
+        "OUT_RULE_PLAIN_DEV_ONLY",
+        "test_g10_unit_answer_path::test_r_plain_is_refused_on_the_live_home",
+    ),
+    "composite fill event form": (
+        "COMPOSITE_EVENT_FORM_DEV_ONLY",
+        "test_g10_alpha_fill::test_r_event_form_live_refused_on_the_live_home_accepted_elsewhere",
+    ),
+    "composite fill unsolved part": (
+        "PART_UNSOLVED",
+        "test_g10_alpha_fill::test_r_part_unsolved_live_refused_on_the_live_home_recorded_elsewhere",
+    ),
+}
+
+
+def test_the_live_predicate_census_is_complete_and_every_red_exists():
+    """B condition 1: src reads `_g9_on_live_home` at exactly 9 call sites (the census's 11 lines
+    name the refusals those sites gate), every refusal text exists in src, and every covering red
+    exists as a test function."""
+    import ast
+    import importlib
+    import pathlib
+
+    src = pathlib.Path(home.__file__).parents[1]
+    brain_src = (src / "engine" / "brain.py").read_text(encoding="utf-8")
+    calls = [
+        n
+        for n in ast.walk(ast.parse(brain_src))
+        if isinstance(n, ast.Call)
+        and isinstance(n.func, ast.Attribute)
+        and n.func.attr == "_g9_on_live_home"
+    ]
+    assert len(calls) == 9, len(calls)
+    for refusal, red in LIVE_ONLY_CENSUS.values():
+        assert f"{refusal}:" in brain_src, refusal
+        mod, fn = red.split("::")
+        assert callable(getattr(importlib.import_module(mod), fn)), red
+
+
+def test_only_tests_can_switch_the_live_predicate_off():
+    """B condition 2 (static): outside tests/ the name `_g9_on_live_home` occurs only in
+    engine/brain.py, there only as its one def and as `self._g9_on_live_home()` calls (no
+    assignment, setattr, getattr-by-string or other mention); its body reads no environment
+    variable and has no switch: persist flag + the one shared guard only."""
+    import ast
+    import inspect
+    import pathlib
+
+    from snn_data_lake.engine.brain import Brain
+
+    root = pathlib.Path(home.__file__).parents[3]
+    hits = sorted(
+        p.relative_to(root).as_posix()
+        for p in root.rglob("*.py")
+        if "tests" not in p.relative_to(root).parts[:1]
+        and ".git" not in p.parts
+        and "_g9_on_live_home" in p.read_text(encoding="utf-8", errors="replace")
+    )
+    assert hits == ["src/snn_data_lake/engine/brain.py"], hits
+    brain_src = (root / hits[0]).read_text(encoding="utf-8")
+    tree = ast.parse(brain_src)
+    defs = [
+        n for n in ast.walk(tree) if isinstance(n, ast.FunctionDef) and n.name == "_g9_on_live_home"
+    ]
+    attrs = [
+        n for n in ast.walk(tree) if isinstance(n, ast.Attribute) and n.attr == "_g9_on_live_home"
+    ]
+    calls = {
+        id(n.func)
+        for n in ast.walk(tree)
+        if isinstance(n, ast.Call)
+        and isinstance(n.func, ast.Attribute)
+        and n.func.attr == "_g9_on_live_home"
+        and isinstance(n.func.value, ast.Name)
+        and n.func.value.id == "self"
+        and not n.args
+    }
+    assert len(defs) == 1 and all(id(a) in calls for a in attrs), "a non-call use of the predicate"
+    assert brain_src.count("_g9_on_live_home") == len(defs) + len(attrs)  # no string spelling
+    body = inspect.getsource(Brain._g9_on_live_home)
+    assert "environ" not in body and "getenv" not in body
+    names = {
+        n.id for n in ast.walk(ast.parse(inspect.cleandoc("\n" + body))) if isinstance(n, ast.Name)
+    }
+    assert names <= {"self", "assert_not_live_home", "home", "Exception"}, names
