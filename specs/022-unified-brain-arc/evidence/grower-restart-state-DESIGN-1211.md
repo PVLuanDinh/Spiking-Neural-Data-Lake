@@ -380,3 +380,24 @@ not built.
 the yield build 59967b1fc. That build moved the refit body into `_refit_once`, and the break was missed in
 that build's review (only the yield and Gram files were run). Found by this row's related-suite run and
 fixed at 5877aab61 by pointing both reds at `_refit_once`. Their assertions are unchanged.
+
+### 11.4 First boot on an existing lake, and the restart list (A+B, relay 14:07Z)
+
+- What the first boot after the upgrade does: the live lake holds percept events and sleep rows but no
+  `percept_sleep` marker. The restore therefore sets `_awake = True` (any percept landed), whatever state
+  the lake shut down in. `_sleep_n` restores to the fold over sleep_save rows and birth sleeps (no
+  markers). The first `tick()`, with or without an observe, begins sleep fold + 1 and writes the lake's
+  first marker. Every sleep id after that is above every id the lake holds, so none is reused. A candidate
+  pending at shutdown (birth sleep <= fold) is due at that first sleep, as it would be after any wake.
+  Red: `test_first_boot_on_a_legacy_lake_restores_awake_and_numbers_on`.
+- Before the restart (owed, on Luan's machine, lake COPY): boot the build on a copy of brain_lake.bin and
+  read `_awake`, `_sleep_n` and the fold's max sleep id before the first tick. Then read the first marker
+  row after it (expected: awake True, sleep_n = fold, first marker sleep_n = fold + 1).
+  `last_restore["legacy_pending"]` names every legacy PENDING unit (sec 9.2).
+- Restart-list lines (live changes from this row):
+  1. LEGACY-LAKE FIRST BOOT: the first boot restores awake and begins sleep fold + 1 on its first tick (above).
+     Every later boot restores `_awake` from the markers.
+  2. "A refused or malformed observe no longer wakes the engine" (sec 11.2). Only a landed percept begins
+     the next sleep.
+  3. Each sleep writes one `percept_sleep` row to the lake (scale: one small row per sleep). Each percept
+     birth row carries `birth_mark`. Older builds ignore both.

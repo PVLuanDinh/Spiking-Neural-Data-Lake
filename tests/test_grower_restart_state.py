@@ -447,3 +447,28 @@ def test_no_marker_yet_wakes_iff_a_percept_landed(tmp_path):
     run.n += 1
     run.eng.observe(_feats(1), 1)  # killed before the first tick
     assert _restart(tmp_path, run)._awake is True
+
+
+def test_first_boot_on_a_legacy_lake_restores_awake_and_numbers_on(tmp_path, monkeypatch):
+    """Sec 11.4: the live lake has percepts and sleep rows but no percept_sleep marker. Its first
+    boot after the upgrade restores AWAKE, whatever state it shut down in. The first tick begins
+    sleep fold + 1 (the highest sleep_save / birth sleep + 1), observe or not, so the id is above
+    every id the lake holds and nothing is reused."""
+    real = Ledger.record_event
+
+    def legacy(self, row):  # a lake written before markers
+        return None if row.get("kind") == SLEEP_MARK_KIND else real(self, row)
+
+    monkeypatch.setattr(Ledger, "record_event", legacy)
+    run = _Run(tmp_path, "a").drive(165)  # shut down asleep (every percept followed by a sleep)
+    monkeypatch.undo()
+    rows = run.led.rows()
+    assert not [r for r in rows if r.get("kind") == SLEEP_MARK_KIND]
+    held = [int(r["sleep_n"]) for r in rows if "sleep_n" in r]
+    held += [int(p["sleep"]) for p in run.eng._pending.values()]
+    e = _restart(tmp_path, run)
+    assert e._awake is True
+    fold = e._sleep_n
+    assert fold == max(held)
+    e.tick()  # no observe
+    assert e._sleep_n == fold + 1 > max(held)
