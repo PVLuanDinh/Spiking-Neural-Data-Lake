@@ -474,3 +474,72 @@ def test_attr_reading_rule():
     assert fr.attr_reading(rows(mixed))[1024]["reading"] == "mixed: forcing, encoder row"
     none = dict(BASE=0.06, UNSIGNED=0.06, ENC_MATCHED=0.06, ROW_MATCHED=0.06, BOTH=0.05)
     assert fr.attr_reading(rows(none))[1024]["reading"] == "unexplained"
+
+
+# ---- forcing-rule stage 1 (FORCING-RULE-PREDATA-1211.md r1) ------------------------------------
+
+
+def test_force_factors_give_mean_zero_and_keep_their_moment():
+    p_e, p_i = 8 / 9, 1 / 9
+    c_e, c_i = fr.force_factors(p_e, p_i, "MAG")
+    assert np.isclose(p_e * c_e, p_i * c_i) and np.isclose(p_e * c_e + p_i * c_i, 1.0)
+    assert np.isclose(p_e * c_e**2 + p_i * c_i**2, 2.53125)  # MAG's ~2.5x second moment
+    c_e, c_i = fr.force_factors(p_e, p_i, "MAG_RMS")
+    assert np.isclose(p_e * c_e, p_i * c_i) and np.isclose(p_e * c_e**2 + p_i * c_i**2, 1.0)
+    assert fr.force_factors(1.0, 0.0, "MAG") is None  # before the first I joiner: counted
+
+
+def _force_check(arm, mark=1024):
+    snaps, _ = fr.dose_snapshots(0, coin=False, marks=(256, mark))
+    snap = snaps[mark]
+    pool, pre, w, unbalanced = fr.force_arm_pool(snap, 0, arm)
+    signs = np.asarray(snap.signs)
+    signed = signs[pre[256:]] != 0
+    return snap, pool, pre, w, unbalanced, signs, signed
+
+
+def test_force_mag_arms_balance_keep_dale_and_round_trip_above_the_bound():
+    for arm in ("MAG", "MAG_RMS"):
+        snap, pool, pre, w, unbalanced, signs, signed = _force_check(arm)
+        check = type("S", (), {"signs": signs, "pre": pre})()
+        assert fr.dale_met(check, w)
+        assert np.array_equal(pre, snap.pre) and np.array_equal(w[:256], snap.w[:256])
+        assert unbalanced > 0  # joins 256-263 (no I joiner yet) are counted, never forced
+        ok, wmax = fr.fixed_point_check(fr.copy_pool(pool), w)
+        assert ok and wmax > float(snap.config["w"])  # D's red: weights past w round-trip
+        base_mean = np.mean(snap.w[256:][signed])
+        assert abs(np.mean(w[256:][signed])) < base_mean / 5  # expected-zero balance, large fixture
+
+
+def test_force_pres_draws_signed_pres_half_and_half_inside_the_bound():
+    snap, pool, pre, w, unbalanced, signs, signed = _force_check("PRES")
+    check = type("S", (), {"signs": signs, "pre": pre})()
+    assert fr.dale_met(check, w)
+    assert np.allclose(np.abs(w), np.abs(snap.w))  # |u| as BASE
+    assert np.array_equal(pre[:256], snap.pre[:256])
+    share_i = np.mean(signs[pre[256:]][signed] < 0)
+    assert 0.4 < share_i < 0.6
+    assert np.abs(w).max() <= float(snap.config["w"])
+
+
+def test_force_reading_choice_rule():
+    def row(n, gaps, w2):
+        def arm(a):
+            return {
+                "dale_met": True,
+                "law_met": True,
+                "fixed_point_ok": True,
+                "moments": {"born": {"E_w2": 1.0}, "joiners": {"E_w2_signed_pre": w2[a]}},
+                "cells": [{"stream": "rank1", "gain": 1.0, "gap": gaps[a], "born_p90": 0.7}],
+            }
+
+        return {"n": n, "arms": {a: arm(a) for a in fr.FORCE_ARMS}}
+
+    w2 = {"BASE": 1.0, "MAG": 2.5, "MAG_RMS": 1.0, "PRES": 1.0}
+    gaps = {"BASE": 0.06, "MAG": 0.0, "MAG_RMS": 0.002, "PRES": 0.002}
+    r = fr.force_reading([row(1024, gaps, w2), row(4096, gaps, w2)])
+    # all eligible, all within 0.05 at 4,096; MAG loses on E[w^2]; PRES changes fewer laws
+    assert set(r["eligible"]) == {"MAG", "MAG_RMS", "PRES"} and r["choice"] == "PRES"
+    gaps = {"BASE": 0.06, "MAG": 0.0, "MAG_RMS": 0.03, "PRES": 0.04}
+    r = fr.force_reading([row(1024, gaps, w2), row(4096, gaps, w2)])
+    assert r["eligible"] == ["MAG"] and r["choice"] == "MAG"

@@ -2768,6 +2768,271 @@ def _collect_depth(mr, arm):
     return out
 
 
+# ---- forcing-rule stage 1 (FORCING-RULE-PREDATA-1211.md r1; report-only) -----------------------
+
+FORCE_ARMS = ("BASE", "MAG", "MAG_RMS", "PRES")
+FORCE_LAWS = {"BASE": 0, "MAG": 2, "MAG_RMS": 2, "PRES": 1}  # r1 law count per arm (D)
+
+
+def force_factors(p_e, p_i, arm):
+    """(c_E, c_I) for a signed-pre entry: MAG keeps E|w| (1/(2p)), MAG_RMS keeps E[w^2] (sqrt of the
+    share ratio); both give mean zero. None when p_I = 0 (no balance possible: counted by name)."""
+    if p_i == 0 or p_e == 0:
+        return None
+    if arm == "MAG":
+        return 1 / (2 * p_e), 1 / (2 * p_i)
+    if arm == "MAG_RMS":
+        return float(np.sqrt(p_i / p_e)), float(np.sqrt(p_e / p_i))
+    raise ValueError(f"REFUSED: arm {arm!r} has no factors")
+
+
+def force_arm_arrays(snap, seed, arm):
+    """The arm's (pre, w, unbalanced join count) from the BASE snapshot. MAG / MAG_RMS: pres and |u|
+    as BASE, each signed-pre entry s_pre * c_s * |u| with c_s from the signed shares among units
+    256..j at join j (self included). PRES: the same k (pre, u) draws as BASE, then, per entry whose
+    pre is signed, two more draws from the same stream: a fair coin for the class (E or I) and a
+    uniform unit of that class among 256..j; |u| and the forcing kept. A class with no unit keeps
+    BASE's pre (counted)."""
+    from snn_data_lake.reservoir import recurrent_pool as rp
+
+    pre = np.asarray(snap.pre, dtype=np.int64).copy()
+    w = snap.w.astype(np.float64).copy()
+    signs = np.asarray(snap.signs, dtype=np.int64)
+    if arm == "BASE":
+        return pre, w, 0
+    bound, k = float(snap.config["w"]), pre.shape[1]
+    unbalanced = 0
+    for j in range(rp.N, snap.n):
+        rng = rp.join_stream(int(seed) * 10**4 + j, j)
+        pairs = [(rng.randrange(j + 1), rng.uniform(-bound, bound)) for _ in range(k)]
+        if [p for p, _ in pairs] != pre[j].tolist():
+            raise ValueError(f"REFUSED: joiner {j}'s re-drawn pres differ from the pool's")
+        own = signs[rp.N : j + 1]
+        n_e, n_i = int(np.sum(own > 0)), int(np.sum(own < 0))
+        if arm in ("MAG", "MAG_RMS"):
+            c = force_factors(n_e / len(own), n_i / len(own), arm)
+            if c is None:
+                unbalanced += 1
+                continue
+            for slot, (p, u) in enumerate(pairs):
+                if signs[p] != 0:
+                    w[j, slot] = signs[p] * (c[0] if signs[p] > 0 else c[1]) * abs(u)
+        elif arm == "PRES":
+            classes = {1: np.flatnonzero(own > 0) + rp.N, -1: np.flatnonzero(own < 0) + rp.N}
+            for slot, (p, u) in enumerate(pairs):
+                if signs[p] == 0:
+                    continue
+                cls = 1 if rng.random() < 0.5 else -1
+                members = classes[cls]
+                pick = members[rng.randrange(len(members))] if len(members) else None
+                if pick is None:
+                    unbalanced += 1
+                    continue
+                pre[j, slot] = int(pick)
+                w[j, slot] = cls * abs(u)
+        else:
+            raise ValueError(f"REFUSED: arm {arm!r}")
+    return pre, w, unbalanced
+
+
+def force_arm_pool(snap, seed, arm):
+    """A fresh KernelLsmPool over the arm's arrays (BASE: the snapshot itself); never apply_join."""
+    from snn_data_lake.reservoir import recurrent_pool as rp
+
+    pre, w, unbalanced = force_arm_arrays(snap, seed, arm)
+    if arm == "BASE":
+        return copy_pool(snap), pre, w, unbalanced
+    pool = rp.KernelLsmPool(
+        pre,
+        w,
+        snap.config,
+        snap.form,
+        np.asarray(snap.w_in).copy(),
+        window=0,
+        s_settle=snap.s_settle,
+    )
+    return pool, pre, w, unbalanced
+
+
+def fixed_point_check(pool, w):
+    """D's red: every weight (above the bound w included) round-trips through the compiled table,
+    i.e. the table's quantised weights are exactly rint(w * 2^frac_bits) as a multiset, and the
+    worst-case accumulator sum per post stays far inside int64."""
+    from snn_data_lake.reservoir.kernel_tick import _quantise
+
+    pool.reset_carriers()
+    table = np.sort(np.concatenate([np.asarray(q) for _, q in pool._syn.bundles.values()]))
+    want = np.sort(_quantise(np.asarray(w).ravel(), pool.frac_bits))
+    worst = float(np.abs(want).sum())
+    return bool(np.array_equal(table, want)) and worst < 2.0**62, float(np.abs(w).max())
+
+
+def _degree_cost(pre, signs, mark):
+    """PRES cost (D): out-degree quantiles by sign over joiner pres, max I out-degree, and the share
+    of joiner input entries that come from the top 1% of I joiners by out-degree."""
+    from snn_data_lake.reservoir import recurrent_pool as rp
+
+    rows = pre[rp.N : mark].ravel()
+    deg = np.bincount(rows, minlength=mark)[rp.N : mark]
+    s = signs[rp.N : mark]
+    i_deg = np.sort(deg[s < 0])[::-1]
+    top = i_deg[: max(1, int(np.ceil(0.01 * len(i_deg))))] if len(i_deg) else i_deg
+    return {
+        "E": _desc(deg[s > 0]),
+        "I": _desc(deg[s < 0]),
+        "max_I": int(i_deg[0]) if len(i_deg) else None,
+        "top1pct_I_share": float(top.sum() / len(rows)) if len(rows) else None,
+    }
+
+
+def _moments(w, signs, pre, units):
+    rows = w[units]
+    signed = signs[pre[units]] != 0
+    return {
+        "E_w2": float(np.mean(rows**2)),
+        "E_w2_signed_pre": float(np.mean(rows[signed] ** 2)) if signed.any() else None,
+        "row_var": _desc(rows.var(axis=1)),
+    }
+
+
+def force_seed(seed, marks=DRIFT_MARKS, streams=DOSE_STREAMS, arms=FORCE_ARMS):
+    """Stage 1, one dev seed: per mark and arm, gaps as attr_seed (overall, merged and unmerged depth
+    bands, thin bands alone) with each arm's own depths; row description + E[w^2] and row variance,
+    born vs joiner; law_met / dale_met; MAG arms: unbalanced joins, entries past w, max |w|, the
+    fixed-point check; PRES: unbalanced draws and the degree cost; rates of I joiners (gain 1 rank1)."""
+    from snn_data_lake.reservoir import recurrent_pool as rp
+
+    snaps, meta = dose_snapshots(seed, coin=False, marks=(rp.N, *marks))
+    rows = []
+    for mark in marks:
+        snap = snaps[mark]
+        signs = np.asarray(snap.signs, dtype=np.int64)
+        mark_row = {"seed": seed, "n": mark, "arms": {}}
+        for arm in arms:
+            pool0, pre, w, unbalanced = force_arm_pool(snap, seed, arm)
+            depth, _ = joiner_depths(pool0)
+            merged, _ = drift_bands(depth)
+            unmerged = {}
+            for lo, hi in DRIFT_BANDS:
+                u = [j for j, d in depth.items() if d >= lo and (hi is None or d <= hi)]
+                if u:
+                    unmerged[f"{lo}-{'' if hi is None else hi}"] = u
+            names = {b for b, _ in merged}
+            fp_ok, wmax = fixed_point_check(copy_pool(pool0), w)
+            check = type("S", (), {"signs": signs, "pre": pre})()
+            arm_row = {
+                "laws_changed": FORCE_LAWS[arm],
+                "law_met": not meta["law_not_met"],
+                "dale_met": dale_met(check, w),
+                "unbalanced": unbalanced,
+                "entries_past_w": int(np.count_nonzero(np.abs(w) > float(snap.config["w"]))),
+                "max_abs_w": wmax,
+                "fixed_point_ok": fp_ok,
+                "born_rows_equal": bool(
+                    np.array_equal(pre[: rp.N], snap.pre[: rp.N])
+                    and np.array_equal(w[: rp.N], snap.w[: rp.N])
+                ),
+                "moments": {
+                    "born": _moments(w, signs, pre, slice(0, rp.N)),
+                    "joiners": _moments(w, signs, pre, slice(rp.N, mark)),
+                },
+                "net_w": {
+                    "born": _desc(w[: rp.N].sum(axis=1)),
+                    "joiners": _desc(w[rp.N : mark].sum(axis=1)),
+                },
+                "degree": _degree_cost(pre, signs, mark),
+                "cells": [],
+            }
+            for name in streams:
+                for g in POOL_GAINS:
+                    pool = copy_pool(pool0)
+                    inputs, _ = pool_stream(seed, name, pool)
+                    rate = pool_raster(pool, inputs, "drive", g).mean(axis=0)
+                    p90 = lambda u, rate=rate: float(np.quantile(rate[u], 0.9))  # noqa: E731
+                    born = p90(list(range(rp.N)))
+                    cell = {
+                        "stream": name,
+                        "gain": g,
+                        "born_p90": born,
+                        "born_rate_sum": float(rate[: rp.N].sum()),
+                        "gap": p90(list(range(rp.N, mark))) - born,
+                        "bands": {b: {"n": len(u), "gap": p90(u) - born} for b, u in merged},
+                        "depth": {
+                            b: {"n": len(u), "gap": p90(u) - born} for b, u in unmerged.items()
+                        },
+                        "thin_alone": {
+                            b: {"n": len(u), "gap": p90(u) - born}
+                            for b, u in unmerged.items()
+                            if b not in names
+                        },
+                    }
+                    if name == "rank1" and g == DRIFT_GATE_GAIN:
+                        i_units = [j for j in range(rp.N, mark) if signs[j] < 0]
+                        cell["I_rate"] = _desc(rate[i_units]) if i_units else None
+                    arm_row["cells"].append(cell)
+            mark_row["arms"][arm] = arm_row
+        rows.append(mark_row)
+    return rows
+
+
+def force_reading(rows):
+    """Stage 1's choice rule: eligible = removes >= 2/3 of G(BASE) at every mark with dale_met and
+    law_met true (and, for MAG arms, the fixed-point check) on every seed and mark; take the largest
+    share at the last mark; within 0.05 of it: keeps E[w^2] (joiner signed-pre within 10% of born
+    E[w^2]), then fewer laws, then MAG_RMS. Returns per-mark G and shares, eligibility, the choice."""
+    marks = sorted({r["n"] for r in rows})
+    cand = [a for a in FORCE_ARMS if a != "BASE" and all(a in r["arms"] for r in rows)]
+
+    def g(arm, m, stream="rank1", gain=DRIFT_GATE_GAIN):
+        v = [
+            c["gap"]
+            for r in rows
+            if r["n"] == m
+            for c in r["arms"][arm]["cells"]
+            if c["stream"] == stream and c["gain"] == gain
+        ]
+        return float(np.median(v))
+
+    G = {m: {a: g(a, m) for a in ("BASE", *cand)} for m in marks}
+    share = {m: {a: 1 - G[m][a] / G[m]["BASE"] for a in cand} for m in marks}
+    ok = {}
+    for a in cand:
+        checks = [r["arms"][a] for r in rows]
+        ok[a] = all(share[m][a] >= 2 / 3 for m in marks) and all(
+            x["dale_met"] and x["law_met"] and x["fixed_point_ok"] for x in checks
+        )
+    eligible = [a for a in cand if ok[a]]
+    choice = None
+    if eligible:
+        last = marks[-1]
+        best = max(share[last][a] for a in eligible)
+        near = [a for a in eligible if share[last][a] >= best - 0.05]
+
+        def keeps_w2(a):
+            vals = []
+            for r in rows:
+                mo = r["arms"][a]["moments"]
+                js, b = mo["joiners"]["E_w2_signed_pre"], mo["born"]["E_w2"]
+                vals.append(js is None or abs(js / b - 1) <= 0.10)
+            return all(vals)
+
+        near.sort(key=lambda a: (not keeps_w2(a), FORCE_LAWS[a], a != "MAG_RMS"))
+        choice = near[0]
+    multi = {}
+    for gain in POOL_GAINS:
+        for m in marks:
+            born = [
+                c["born_p90"]
+                for r in rows
+                if r["n"] == m
+                for c in r["arms"]["BASE"]["cells"]
+                if c["stream"] == "multi" and c["gain"] == gain
+            ]
+            if born and max(born) < ATTR_MULTI_CEIL:
+                multi[f"{gain}:{m}"] = {a: g(a, m, "multi", gain) for a in ("BASE", *cand)}
+    return {"G": G, "share_removed": share, "eligible": eligible, "choice": choice, "multi": multi}
+
+
 def main():
     """Constructed rule red/control only; no trained arm or deciding seed."""
     fed = [9] * 8
