@@ -51,6 +51,7 @@ WHY CHAT GOES THROUGH A QUEUE AND NOT THE REQUEST THREAD
 
 from __future__ import annotations
 
+import collections
 import json
 import os
 import queue
@@ -89,10 +90,21 @@ class Acts:
        and the clamp all apply exactly as they do to the brain's own commands. A latched arm ignores
        these; MEASURED, a gated command moves 0.000000 deg while stopped.
     4. BOUNDED. One command per tick by default, so a client cannot starve the loop by flooding it.
+    5. A QUEUED E-STOP GOES FIRST, AND STALE MOTION NEVER RUNS (design r1.1,
+       estop-queue-order-DESIGN-1211-r1.md). The latch cannot guarantee this: a stop this process
+       tripped clears on HOME from anyone, and the daemon's NORD_ESTOP_SELF_CLEAR applies HOME on
+       its own. So the pump applies the earliest queued EMERGENCY_STOP first, DROPS every entry
+       queued before it, folds later stops in as no-ops, and, when a stop it has seen clears,
+       DROPS everything still queued (submitted while stopped). A dropped entry never reaches
+       `apply_observed`, and its ticket says why. The pump sees every stop because the daemon
+       pumps every tick and a self-clear needs a later tick than the stop it clears.
     """
 
     def __init__(self):
-        self._q = queue.Queue()
+        # A deque under _lock, not a queue.Queue: the E-STOP scan-and-flush must be atomic with
+        # submit, and a queue.Queue cannot be scanned safely.
+        self._q = collections.deque()
+        self._in_stop = False  # the pump has seen the arm stopped since the last clear
         self._done = {}
         # BOUNDED, like Turns. `_done` was written on every pump and never trimmed, so an
         # always-on daemon accumulated one record per arm command for the life of the process --
@@ -117,7 +129,7 @@ class Acts:
         with self._lock:
             self._n += 1
             tid = self._n
-        self._q.put((tid, cmd))
+            self._q.append((tid, cmd))
         return tid, None
 
     def result(self, tid):
@@ -125,16 +137,75 @@ class Acts:
             return self._done.get(int(tid))
 
     def pending(self):
-        return self._q.qsize()
+        with self._lock:
+            return len(self._q)
+
+    def has_estop(self):
+        """True while an EMERGENCY_STOP is queued (the daemon then pumps acts before turns)."""
+        with self._lock:
+            return any(c == "EMERGENCY_STOP" for _, c in self._q)
+
+    def _record(self, tid, rec):
+        with self._lock:
+            self._done[tid] = rec
+            self._order.append(tid)
+            while len(self._order) > _REPLY_KEEP:
+                self._done.pop(self._order.pop(0), None)
+
+    def _observe(self, brain):
+        """Track the arm's latch on the tick thread; at a clear, drop everything still queued."""
+        if brain.brain.arm.arm.stopped:
+            self._in_stop = True
+            return
+        if not self._in_stop:
+            return
+        self._in_stop = False
+        with self._lock:
+            stale, self._q = list(self._q), collections.deque()
+        for t, c in stale:
+            self._record(
+                t,
+                {
+                    "command": c,
+                    "applied": False,
+                    "reason": f"dropped: submitted while stopped (ticket {t})",
+                },
+            )
+
+    def _next(self):
+        """Take the next entry: the earliest E-STOP if one is queued (dropping what is ahead of it
+        and folding later stops in), else the head. Returns (entry, [(tid, record), ...])."""
+        with self._lock:
+            if not self._q:
+                return None, []
+            items = list(self._q)
+            first = next((i for i, (_, c) in enumerate(items) if c == "EMERGENCY_STOP"), None)
+            if first is None:
+                return self._q.popleft(), []
+            ts = items[first][0]
+            rest = items[first + 1 :]
+            self._q = collections.deque((t, c) for t, c in rest if c != "EMERGENCY_STOP")
+        why = f"dropped: superseded by E-STOP ticket {ts}"
+        fold = f"folded into E-STOP ticket {ts}; no-op"
+        side = [(t, {"command": c, "applied": False, "reason": why}) for t, c in items[:first]]
+        side += [
+            (t, {"command": c, "applied": False, "reason": fold})
+            for t, c in rest
+            if c == "EMERGENCY_STOP"
+        ]
+        return items[first], side
 
     def pump(self, brain, budget=1):
         """Drain up to `budget` commands ON THE CALLING THREAD -- the owner of the tick loop."""
         n = 0
         while n < budget:
-            try:
-                tid, cmd = self._q.get_nowait()
-            except queue.Empty:
+            self._observe(brain)
+            entry, side = self._next()
+            for t, r in side:
+                self._record(t, r)
+            if entry is None:
                 break
+            tid, cmd = entry
             n += 1
             try:
                 if not is_valid_command(cmd):  # defence in depth: never trust the queue
@@ -171,11 +242,8 @@ class Acts:
             except Exception as e:  # a malformed command must not stop the daemon's loop
                 self.refused += 1
                 rec = {"command": cmd, "applied": False, "reason": str(e)}
-            with self._lock:
-                self._done[tid] = rec
-                self._order.append(tid)
-                while len(self._order) > _REPLY_KEEP:
-                    self._done.pop(self._order.pop(0), None)
+            self._record(tid, rec)
+            self._observe(brain)  # a cockpit HOME that just cleared drops what queued behind it
         return n
 
 

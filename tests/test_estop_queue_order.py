@@ -32,8 +32,8 @@ def _theta(b):
     return list(b.brain.arm.arm.state()["theta_deg"])
 
 
-def _same(x, y):
-    return all(abs(a - c) < 1e-9 for a, c in zip(x, y, strict=True))
+def _same(x, y, tol=1e-9):
+    return all(abs(a - c) < tol for a, c in zip(x, y, strict=True))
 
 
 def _self_clear(b):
@@ -77,9 +77,11 @@ def test_o2_a_stop_behind_n_commands_runs_first(brain, n):
     ts, _ = acts.submit("EMERGENCY_STOP")
     assert acts.pump(brain, budget=1) == 1
     assert brain.brain.arm.arm.state()["stopped"]
-    assert _same(before, _theta(brain)), "a command ahead of the stop moved the arm"
+    # The stop's own hold step lets the pose settle by ~0.002 deg; a 20 deg move is ~10^4 larger.
+    assert _same(before, _theta(brain), tol=0.05), "a command ahead of the stop moved the arm"
     assert acts.result(ts)["applied"] is True
-    assert all(acts.result(t)["applied"] is False for t in tids)
+    # Records are kept for the last _REPLY_KEEP (64) tickets; at n=64 the oldest is evicted.
+    assert all(acts.result(t)["applied"] is False for t in tids[-60:])
     assert acts.pending() == 0
 
 
@@ -146,6 +148,9 @@ def test_has_estop_reports_a_queued_stop():
 def test_o7_submit_racing_pumps_loses_nothing(brain):
     acts = Acts()
     tids = []
+    seen = []
+    real = acts._record
+    acts._record = lambda t, r: (seen.append(t), real(t, r))
 
     def feed():
         for i in range(200):
@@ -157,4 +162,4 @@ def test_o7_submit_racing_pumps_loses_nothing(brain):
         acts.pump(brain, budget=3)
     t.join()
     _drain(acts, brain)
-    assert all(acts.result(x) is not None for x in tids[-60:]), "a ticket never got a record"
+    assert sorted(seen) == sorted(tids), "a ticket got no record, or more than one"
