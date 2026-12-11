@@ -127,3 +127,83 @@ replays the old loop by hand:
   two pump strings; they now live in that helper, outside `while True:`.
 - `_Arm` needs `self.arm = self`, because `Acts` reads the latch at `brain.brain.arm.arm.stopped`.
 Then remove both xfail marks; being strict, they would fail as XPASS otherwise.
+
+## r1.2: A+B checks on r1.1, and the refit-yield wiring (2026-12-11; relays 12:37Z, 12:38Z)
+
+### Check 1: does the pump see every stop?
+
+Order within one daemon tick (learn_daemon `main`): first `b.tick()`, then `_pump_cockpit` (the
+chat turn and the arm pump), then chat ingest.
+
+- `b.tick()` runs at most one `AutonomousArm.step`: one `LiveBrain.tick` per wake tick, and a
+  sleep tick does not step the arm. In `step`, the breach check comes first and RETURNS after
+  the E-STOP. The self-clear block ("1b", ~line 1995) is reached only when the breach reads
+  clear. So one step either trips or self-clears, never both, and the reflex cannot set and
+  clear in one tick.
+- r1.1 still had one same-tick set-and-clear path, and it would never have seen the stop: the
+  tick's reflex trips the arm; then a human chat HOME in the same tick's chat turn (deliberate,
+  through the gated arm) clears it; only then does the arm pump run. r1.2 closes it in the
+  cockpit, with no brainstem change. `_pump_cockpit` calls `acts.observe(b)` FIRST, right after
+  `b.tick()` and before the chat turn, so the arm pump sees the clear and drops what was queued
+  across the stop.
+- Ingest's `respond()` never actuates: it runs with human=False, and live_brain `chat` returns
+  "No motion" for an arm intent. So no stop or clear happens there.
+- No epoch counter in the arm latch is needed, so there is no brainstem change.
+- Reds: `test_r12_stop_and_chat_clear_in_one_tick_still_drop_stale_motion` and
+  `test_r12_stop_and_self_clear_in_adjacent_ticks_drop_stale_motion`. Mutant: with
+  `acts.observe(b)` deleted from `_pump_cockpit`, the one-tick red fails.
+
+### Check 2: chat-origin motion
+
+`LiveBrain.chat` applies an arm intent synchronously, through
+`arm.apply_observed(..., deliberate=True)`. While the arm is stopped, the gate refuses it and the
+reply says "the arm is frozen (E-STOP holds); no motion". It is never retried.
+
+It can, however, be deferred. `Turns` queues the TEXT, so a turn typed while stopped and pumped
+after a self-clear would run its motion. It now gets the same epoch rule:
+
+- `Acts` keeps a stop epoch: +1 at each stop and at each clear the tick thread sees, so the epoch
+  is odd while stopped.
+- `Turns(acts)` stamps each turn with that epoch at submit. The stamp is an integer read under
+  Acts' lock; the HTTP thread never reads the arm.
+- At pump, a turn whose NL intent is an arm command, and whose stamped stop epoch has since
+  ended, is not passed to `respond()`. Its reply is "Refused: an arm command typed while the
+  E-STOP held is not run after the clear. No motion; send it again if you still want it.", with
+  route "act (refused: submitted while stopped)".
+- Non-arm turns are unaffected.
+
+Red: `test_r12_chat_motion_typed_while_stopped_is_refused_after_the_clear` checks three cases.
+
+1. Pumped while still stopped: the reply says "frozen".
+2. Typed while stopped and pumped after the self-clear: refused, and the arm does not move.
+3. Typed after the clear: it runs ("Done").
+
+### Refit yield wiring (G3, PR 23 59967b1fc), Y5
+
+- Finding: the handed line `b.brain.grower.abort_check = ...` names no live object.
+  - `b.brain` has no `grower`.
+  - `b.grower` is the `Grower` wrapper, which has no `abort_check`.
+  - The refit engine that reads `abort_check` is `b.neuro` (NeurogenesisSelfImprove).
+- The daemon calls `_wire_refit_yield(b, acts)`, which sets
+  `b.neuro.abort_check = lambda: GR.estop_queued(acts)`. Without the torch tier it does nothing.
+- `grower.estop_queued` used to peek `acts._q.mutex` and `acts._q.queue`. A `queue.Queue` has
+  those; r1.1's deque does not. It now returns `acts.has_estop()`: the same read-only peek,
+  under Acts' own lock, with no second copy (P2).
+- G3's Y11 now uses the real `Acts`, and its `_Acts` stub is deleted.
+- Red `test_y5_the_daemon_wires_the_refit_yield_to_a_queued_stop`: the check is False with only
+  motion queued, and True once a stop is queued. Nothing is consumed or applied.
+- The cockpit self-check stub arm gained `stopped = False`. r1.1 had broken
+  `python -m snn_data_lake.infra.cockpit`, and I had not run that self-check then; it passes now.
+
+### PR 69's loop-order pin, and why it is wrong under r1.1
+
+`test_the_daemon_loop_order_is_tick_then_chat_then_arm` pins two strings, `turns.pump(b, budget=1)`
+then `acts.pump(b, budget=1)`, in that order inside `while True:`.
+
+Under r1.1 that order is no longer fixed: when a stop is queued, the arm pump runs before the
+chat pump. Both pumps now live in `_pump_cockpit`, after `acts.observe(b)`. A pin of "chat before
+arm" would assert the very ordering bug that the file's own xfail,
+`test_a_chat_motion_does_not_run_before_a_pending_estop`, names.
+
+The re-pin should assert only that `b.tick()` precedes `_pump_cockpit(b, turns, acts)` in the
+loop. The order inside `_pump_cockpit` is left to O5's red.
