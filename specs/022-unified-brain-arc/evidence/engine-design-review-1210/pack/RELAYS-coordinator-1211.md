@@ -201,10 +201,12 @@ that record at the owner's head and copied the part it quotes into `EXCERPTS-own
 every head fetched again at 21:14 CST, none moved). Every record named was already on the head this thread had
 fetched for d2.2, in a file it had not opened or below the part it had copied.
 
-Three things in the answers were not found in a record this thread read, and the design prints them as relayed:
+Three things in the answers were not found in a record this thread read at the owners' heads, and the design prints
+them as relayed:
 
 - the growth block's count, "1,210/1,240 at 00:15Z" (the last pushed record says "1,104 of 1,240 done", block W26);
-- the two guards N11 lists as "Not built";
+- the two guards N11 lists as "Not built" (the census of 12-06, copied in `EXCERPTS-other-branches-1210.md`, lists
+  both as not started and says of the first "build needs Luan's yes (c)"; this thread read no later record of either);
 - the word "signed" for the install's third dev-gate attempt (the record in block W4 carries the read, and no
   signature line).
 
