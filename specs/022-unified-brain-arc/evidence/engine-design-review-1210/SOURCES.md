@@ -80,3 +80,33 @@ left open were fetched. Notes are in `join-connection-picking-research-1210.md` 
   network (Rodan, Tino 2011): the index records came back with the abstract withheld; not read, not cited for content.
 - A first fetch for Akers et al. 2014 used a wrong record number and returned an unrelated paper; the entry above is
   the corrected record, found by title search.
+
+## Round 5 (2026-12-10, outside sources on the rows still open)
+
+Luan, 2026-12-10 22:50 CST: "Consider external sources as well using /webgrab". Fetched with the webgrab skill's
+Rust fetcher, called directly. Notes are in `research-round5-digest.md`, numbered as below. Written during debate
+round 3; no reviewer saw them.
+
+39. The effect of sparsity on network stability in random neural networks obeying Dale's law (arXiv 2212.01549), full
+    text, read by passage: https://ar5iv.labs.arxiv.org/html/2212.01549
+40. Semantic drift compensation for class-incremental learning (arXiv 2004.00440), full text, read by passage:
+    https://ar5iv.labs.arxiv.org/html/2004.00440
+41. Latent replay for real-time continual learning (arXiv 1912.01100), full text, read by passage:
+    https://ar5iv.labs.arxiv.org/html/1912.01100
+42. Brain-inspired replay for continual learning with artificial neural networks (Nature Communications 2020),
+    ABSTRACT ONLY: https://www.nature.com/articles/s41467-020-17866-2
+43. Surprises in high-dimensional ridgeless least squares interpolation (arXiv 1903.08560), ABSTRACT ONLY:
+    https://arxiv.org/abs/1903.08560
+44. Optimal regularization can mitigate double descent (arXiv 2003.01897), ABSTRACT ONLY:
+    https://arxiv.org/abs/2003.01897
+45. Low-shot learning with imprinted weights (arXiv 1712.07136), full text, read by passage:
+    https://ar5iv.labs.arxiv.org/html/1712.07136
+46. Continual learning on noisy data streams via self-purified replay (arXiv 2110.07735), full text, read by
+    passage: https://ar5iv.labs.arxiv.org/html/2110.07735
+47. Self-taught optimizer (STOP): recursively self-improving code generation (arXiv 2310.02304), full text, read by
+    passage: https://ar5iv.labs.arxiv.org/html/2310.02304
+
+- Sources 43 and 44 in full text: the mirror returned nothing, twice.
+- Litwin-Kumar et al. 2017, the 2016 review of computational models of adult neurogenesis, Qiao et al. 2017 and
+  Rodan, Tino 2011 failed again: one index returned a server error and a title search on a second returned no
+  result. Not read, not cited for content.
