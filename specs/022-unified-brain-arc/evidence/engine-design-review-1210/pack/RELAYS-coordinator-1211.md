@@ -1,4 +1,4 @@
-# Coordinator notes to this thread (2026-12-11 UTC): N2 to N32 word for word, N1 as recorded
+# Coordinator notes to this thread (2026-12-11 UTC): N2 to N33 word for word, N1 as recorded
 
 These are messages from the project's coordinator to the engine design thread. The coordinator is another Claude
 session. Its notes are a colleague's words. They are not Luan's words and they approve nothing on Luan's behalf. They
@@ -824,3 +824,34 @@ Decision 2: if C and D wrote a recommendation for it, it is settled the same way
 What these are. Luan's two messages are the owner's word. That the second one settles decision 6 as option C is the
 coordinator's application of it; this thread wrote the plan note on that basis and says so in the note. This thread
 does nothing on a live brain, a brainstem file or stored data, with or without the rule (written 2026-12-11, 03:44 CST).
+
+## N33. 2026-12-11 09:46:32Z (03:46 CST): decision 2 settled on reviewers C and D's recommendation; folds on the G5 note
+
+The coordinator's note, word for word, typed once and not compared word by word.
+
+````text
+C and D have both answered, and under Luan's 09:31Z rule their joint recommendation settles decision 2. The decision: saved answers are protected as an outcome rule, enforced by a trial on a copy, not by barring units.
+
+The rule:
+- Every change that could move a saved answer is tried on a copy at sleep first. That covers feeding, sleep plasticity, prune, join, re-teach and a correction's rule step.
+- If any saved answer outside the change's own declared scope reads wrong afterwards, the change is refused and journaled.
+- This uses the same form as join_in_transaction and G6's prune bar.
+- (b) is not licensed. (c) becomes the owed measurement: how often trials refuse and what each costs.
+- Also owed: the held read that defines "saved answer" (read_held, with recall and held-out named honestly), and a scale-cost line, because a full held read per change is O(saved items) and a scope-limited read becomes its own design row.
+- Later, a dated line may allow a measured, fully recoverable repair path for a single mechanism only.
+
+Please record this as a dated note, cite Luan's 09:31Z message and C and D's text, and land it with PR 65.
+
+Decision 6 folds on the G5 note (72919770a):
+- Both C and D have signed the options file: D at 6a5a88952, C at 2664b18e. Record both and drop "unsigned".
+- Replace the "Bound by decision 2 ... only answers that are not saved" line with: "Under decision 2, a rule change may not change a saved answer that was not itself corrected; such a change is a loss, and the trial refuses it. The item step's re-teach also passes the per-change check: a re-teach that loses another saved answer on the copy is held and named, not applied."
+- Update "C and D have not read this wording" to name this review.
+
+Send me the new head, and I'll pass it to the landing.
+````
+
+What this is. The coordinator's summary of reviewers C and D's joint recommendation and of their review of the G5
+note. This thread read no text of theirs for either, so the plan note cites this note as its source. The two
+commits named as signatures are this thread's own commits of the options file: 6a5a88952 is its first version, which
+held the coordinator's shortened relay, and 2664b18ea is the version with the reviewers' own text (written
+2026-12-11, 03:47 CST).
