@@ -2167,6 +2167,23 @@ and `Brain._sleep_caps` holds `structural` only. The sleep tick keeps `Structura
   planted size-refusing restore. It decides nothing by itself. Independent of G9's order; it never writes the live
   lake. Not yet pre-registered.
 
+  *Folded 2026-12-11 (reviewers C and D, their merged answer as the coordinator relayed it; note N30 in
+  `evidence/engine-design-review-1210/pack/RELAYS-coordinator-1211.md`):*
+  - **Shape.** Fit log cost against log N and report the exponent with its interval. Sizes 2,560 and 3e5 are added.
+    The residuals and a quadratic term are reported. A planted O(N^2) path must be flagged by a line written before
+    data (exponent above about 1.2). Both existing reds stay.
+  - **Build.** The build and sha measured are named. Wide pools need PR 17's construction, which is not on `main`.
+  - **Machine limit against code limit.** If a size fails, the report says whether the cause is memory or time on a
+    named machine and cap, or a code path. Only a code path counts as an engine finding.
+  - **Each cell is pinned.** Host, Python and numpy versions, pinned BLAS threads, at least 3 repeats and the
+    spread. Memory is stated as RSS or tracemalloc.
+  - **Extrapolation.** Any projection to 1e9 is report-only and labelled as an extrapolation.
+  - **Where it runs.** If 1e6 cannot be built in the cloud, that is reported and the run moves to the owner's PC
+    under the long-runs rule.
+
+  Status: read by reviewers C and D on 2026-12-11. Its pre-registration goes to them and is owed before any seed or
+  run.
+
 **Order and limits.**
 - **Order:** G0; G1 alongside it (the session's call on "R0 first", since G1 needs no chat repair);
   then G2; then G3; then G4 and G5; then G6, after R2/R3. G3 waits for G2's capacity cell.
