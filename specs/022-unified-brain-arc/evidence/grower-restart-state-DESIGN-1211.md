@@ -85,6 +85,15 @@ grower, or to any tree with T5, until RS4 is green. Any claim that carries T103 
 waits on this row. A and B re-check the sign only if they read that differently. The T103 reading's owner (PR 55)
 should add this as a dated pointer there.
 
+Dated line, 2026-12-11 ~14:20Z (A, with RS4 signed as a dev cloud reading, sec 12): RS4 is green on the cloud
+platform at e686a8020. Carrying the T103 sign to the landing branch or to live still needs the same RS4 run on
+the MACHINE tier (win32) at the landing head. RS4 with the full_history flag ON runs after PR 69 and gates the
+full-history switch-on.
+
+Dated line, 2026-12-11 (B): the RS4 instrument blob 7b8f5def predates A12.6. It used K1g_POS (half-rotation)
+and has no K1g_PERM arm. It still fired here, so the dev reading stands. Any COUNTED R2 run at a PR 23 pin must
+use the A12.6 instrument.
+
 ## 6. Not this row's cause: tests/test_ng_snn_decide.py restore round trip
 
 That test fails for another reason: one-grower T4 (10bd17fc0, 2026-12-05). A format-4 blob without `beta_signed` on
@@ -410,5 +419,7 @@ fixed at 5877aab61 by pointing both reds at `_refit_once`. Their assertions are 
 - `c7_seed`: ok True. K1g True, K1g_planted True, chrono clean and scored, arms complete, positive control
   True. Reds CROSS, O_buf, DUP, REORDER, HELDOUT, MISSING, INSTRUMENT, VOCAB and WIDTH all fire. Every
   planted percept red is refused with the guard on and flagged with the guard off.
+- Signed by A+B as a dev cloud reading (relay 14:19Z). B recomputed it from rows.jsonl: restore equals twin exactly
+  (4/4 and 5/5 units); the 5-vs-4 bug is closed at brain level. Record lines in sec 5 (machine tier, A12.6).
 - Rows: /mnt/project-files/g3/rs4-15000/ (rows.jsonl, driver-log.jsonl, driver.out). Dev seed, cloud
   platform: a reading of this build, not a counted run, and nothing about the machine tier.
