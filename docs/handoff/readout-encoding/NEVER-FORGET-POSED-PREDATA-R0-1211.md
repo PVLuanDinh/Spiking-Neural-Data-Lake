@@ -192,3 +192,23 @@ on NOT MEASURABLE. Reds:
 - 10 pairs at d = -0.05 plus 2 at d = -0.2 give m = 2, k = 2, p = 0.25: no fail.
 - 5 pairs at d = -0.2 plus any within-margin pairs fail at p = 1/32.
 - The planted all-refusing backstop still fails.
+
+### Amendment 1, dated line 2 (2026-12-11, before any block row is read; A and B's final joint form, relayed 10:39Z)
+
+**This line supersedes dated line 1 above (the band-drop form, 08d8b762).** A's and B's messages had crossed. Their
+final joint form for (ii') is A's shifted test:
+- d = candidate gain minus ANCHOR-NONE gain, and d' = d + 0.1.
+- Exact ties (d' = 0) drop out. The tie test uses exact rational arithmetic over item counts, never a float compare.
+- m = #(d' != 0) and k = #(d' < 0).
+- Fail when P(X >= k) <= .05, with X ~ Bin(m, 1/2).
+- #(d < 0) is reported beside the verdict.
+
+Reds:
+- 10 pairs at -0.2 plus 2 at 0 give m = 12, k = 10, p = 79/4096: FAILS.
+- 5 pairs at -0.2 alone give p = 1/32: FAILS.
+- 5 pairs at -0.2 plus 10 at 0 do NOT fail, with #(d < 0) = 5 reported. This is the known dilution case, kept
+  visible.
+- An exact tie at d = -0.1 drops out.
+- The planted all-refusing backstop still fails.
+
+The 10 x (-0.05) + 2 x (-0.2) red of line 1 is removed.

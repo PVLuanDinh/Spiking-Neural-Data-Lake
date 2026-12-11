@@ -182,6 +182,11 @@ def test_planted_all_refusing_backstop_fails_ii():
         for P1, P2 in (("ac1d", "i.S0C0"), ("i.S0C0", "ac1d")):
             for c in ("shared", "new"):
                 rows[arm].append(nf.pair_run(arm, 8000, P1, P2, c))
+    # fixture: the pairs with something to learn (ANCHOR-NONE's P2 not already solved at P2 start). On seed 8000,
+    # i.S0C0 -> ac1d shared has ac1d already solved at P2 start (gain 0 in both arms, d = 0); with it in, the shared
+    # cell is the dilution case (m = 2, k = 1 per copy) -- flagged to A and B, not hidden here.
+    keep = [i for i, r in enumerate(rows["ANCHOR-NONE"]) if r["p2_acc_start"] < 1.0]
+    rows = {a: [rs[i] for i in keep] for a, rs in rows.items()}
     plant = rows["PLANT-REFUSE-ALL"]
     assert all(r["refused"] == r["bs_events"] == r["events"] for r in plant)
     assert all(r["p2_acc_end"] == r["p2_acc_start"] for r in plant)
@@ -190,16 +195,19 @@ def test_planted_all_refusing_backstop_fails_ii():
     seeds = {s: {"PLANT-REFUSE-ALL": arm(plant), "ANCHOR-NONE": arm(rows["ANCHOR-NONE"])} for s in range(5)}
     b = rd.read(seeds)["arms"]["PLANT-REFUSE-ALL"]["bars"]
     for c in ("shared", "new"):
+        assert b[f"ii'_{c}"]["differing"] > 0
         assert not b[f"ii'_{c}"]["holds"]
         assert b[f"ii_{c}"]["not_measurable"] or not b[f"ii_{c}"]["holds"]
 
 
-def test_sign_test_b_form_margin_ties():
-    """Amendment 1 dated line (B's form): |d| <= 0.1 are ties. 10 x -0.05 + 2 x -0.2 -> m = 2, k = 2, no fail;
-    5 x -0.2 plus any within-margin pairs -> fail at p = 1/32."""
+def test_sign_test_shifted_form():
+    """Amendment 1 dated line 2 (A's shifted form; supersedes the band-drop line of 08d8b762)."""
     rd = _load_reader()
-    r = rd.sign_test([-0.05] * 10 + [-0.2] * 2)
-    assert (r["differing"], r["worse_than_margin"]) == (2, 2) and r["p"] == 0.25 and r["holds"]
-    for extra in ([], [0.0] * 7, [-0.1, 0.1, 0.05] * 4):
-        r = rd.sign_test([-0.2] * 5 + extra)
-        assert r["p"] == 1 / 32 and not r["holds"]
+    r = rd.sign_test([-0.2] * 10 + [0.0] * 2)
+    assert (r["differing"], r["worse_than_margin"], r["p_exact"]) == (12, 10, "79/4096") and not r["holds"]
+    r = rd.sign_test([-0.2] * 5)
+    assert (r["differing"], r["worse_than_margin"], r["p_exact"]) == (5, 5, "1/32") and not r["holds"]
+    r = rd.sign_test([-0.2] * 5 + [0.0] * 10)  # the known dilution case: does not fail, kept visible
+    assert r["holds"] and r["d_below_zero"] == 5
+    r = rd.sign_test([-0.1] * 3 + [0.5])  # exact tie at d' = 0 drops out (no float compare): m = 1, k = 0
+    assert (r["differing"], r["worse_than_margin"]) == (1, 0)

@@ -63,17 +63,30 @@ VACUITY_N = 8  # amendment 1 item 3 (chosen)
 MARGIN_II = 0.1  # amendment 1 item 4 (chosen)
 
 
+def exact(x):
+    """Accuracies are item counts over a split's presentation count (16, 32 or 48), so every gain and d is a rational
+    with a small denominator: recover it exactly (no float compare at the tie)."""
+    from fractions import Fraction
+
+    return x if isinstance(x, Fraction) else Fraction(x).limit_denominator(10**4)
+
+
 def sign_test(diffs):
-    """Exact one-sided sign test (amendment 1, B's form, dated line 2026-12-11): d = candidate gain - ANCHOR-NONE
-    gain; pairs with |d| <= MARGIN_II are ties and drop out; m = #(|d| > MARGIN_II), k = #(d < -MARGIN_II);
-    p = P(X >= k), X ~ Bin(m, 1/2). Fails at p <= .05."""
+    """Exact one-sided sign test, amendment 1 dated line 2 (A's shifted form, supersedes 08d8b762's band-drop form):
+    d = candidate gain - ANCHOR-NONE gain; d' = d + MARGIN_II in exact rational arithmetic; exact ties d' = 0 drop out;
+    m = #(d' != 0), k = #(d' < 0); p = P(X >= k), X ~ Bin(m, 1/2). Fails at p <= .05. #(d < 0) is reported beside."""
     from math import comb
 
-    nz = [d for d in diffs if abs(d) > MARGIN_II]
-    m, k = len(nz), sum(d < -MARGIN_II for d in nz)
-    p = sum(comb(m, i) for i in range(k, m + 1)) / 2**m if m else 1.0
-    return {"pairs": len(diffs), "differing": m, "worse_than_margin": k, "p": p,
-            "median_d": statistics.median(diffs) if diffs else None, "holds": bool(diffs) and p > 0.05}
+    from fractions import Fraction
+
+    ds = [exact(d) for d in diffs]
+    sh = [d + Fraction(1, 10) for d in ds]  # MARGIN_II = 0.1 exactly
+    nz = [x for x in sh if x != 0]
+    m, k = len(nz), sum(x < 0 for x in nz)
+    p = Fraction(sum(comb(m, i) for i in range(k, m + 1)), 2**m) if m else Fraction(1)
+    return {"pairs": len(ds), "differing": m, "worse_than_margin": k, "p": float(p), "p_exact": str(p),
+            "d_below_zero": sum(d < 0 for d in ds), "median_d": float(statistics.median(ds)) if ds else None,
+            "holds": bool(ds) and p > Fraction(5, 100)}
 
 
 def clean(a, cond, p1s=None):
@@ -116,8 +129,8 @@ def bars(seeds, arm, p1_filter=None):
             for r in clean(arms[arm], c, p1_filter(s) if p1_filter else None):
                 k = (r["P1"], r["P2"])
                 if k in ref:
-                    g = r["p2_acc_end"] - r["p2_acc_start"]
-                    g0 = ref[k]["p2_acc_end"] - ref[k]["p2_acc_start"]
+                    g = exact(r["p2_acc_end"]) - exact(r["p2_acc_start"])
+                    g0 = exact(ref[k]["p2_acc_end"]) - exact(ref[k]["p2_acc_start"])
                     diffs.append(g - g0)
         out[f"ii'_{c}"] = sign_test(diffs)
     sh = {s: (len(arms[arm]["shams"]), sum(r["p1_lost"] for r in arms[arm]["shams"]))
