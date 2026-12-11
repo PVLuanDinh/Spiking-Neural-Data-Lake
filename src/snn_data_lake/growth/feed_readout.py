@@ -265,7 +265,19 @@ def return_start_reading(weights_by_episode, crossings, rule, sign):
     return "MET" if any(abs(w) > bar for w in early) else "RED"
 
 
-def join_fed_unit(pool, w_feed, units, unit_id, encoder_row, ledger, *, pool_tag, judged=None):
+def join_fed_unit(
+    pool,
+    w_feed,
+    units,
+    unit_id,
+    encoder_row,
+    ledger,
+    *,
+    pool_tag,
+    judged=None,
+    coin=True,
+    order=None,
+):
     """An admitted fed unit becomes pool unit N (RULING items 5-7). The join follows only from
     GrowthLoop's admission: a unit with no birth row on `ledger` (Ledger.known_unit) is REFUSED, as
     is a unit that is not among the fed `units` or a feed that does not name the pool's units. The
@@ -278,17 +290,23 @@ def join_fed_unit(pool, w_feed, units, unit_id, encoder_row, ledger, *, pool_tag
     a zero row for N (growable.grow_rows). `judged` (join_in_transaction only): {"judged": readers,
     "held_read": item counts} goes into the row; a row without it is a PRE-TRANSACTION join
     (pre_transaction_joins lists them; a direct call writes one). Returns (w_feed, the fed units
-    left, the applied row)."""
+    left, the applied row). `coin=False` (join_in_transaction, the live caller): no old entry is
+    re-pointed and the row carries REPOINT_RULE. `order` (join_sleep_batch): the row's place in its
+    sleep's join order."""
     if type(pool) is not KernelLsmPool:
         raise ValueError("REFUSED: G1(c)'s hosted KernelLsmPool required")
     if not ledger.known_unit(unit_id):
         raise ValueError(f"REFUSED: unit {unit_id!r} has no birth row; a join follows admission")
     w, fed, j = _feed_column(pool, w_feed, units, unit_id)
-    record = pool.draw_join(fed[j].sign, unit_id, encoder_row)
+    record = pool.draw_join(fed[j].sign, unit_id, encoder_row, coin=coin)
     params = pool.apply_join(record, dry=True)
     record = dict(
         record, unit_id=unit_id, pool=pool_tag, retired_feed_crc=_column_crc(w[:, j]), params=params
     )
+    if not coin:
+        record["repoint"] = REPOINT_RULE
+    if order is not None:
+        record["sleep_order"] = order
     if judged is not None:
         labels, wiring = _labels(judged["judged"])
         record.update(
@@ -427,7 +445,7 @@ def _transaction_read(kind, pool, unit_id, ledger, *, pool_tag, read_held, reade
     return before, judged, {p: v for p, v in lost.items() if v}, digest
 
 
-def _hold(kind, ledger, unit_id, pool_tag, params, judged, digest, lost):
+def _hold(kind, ledger, unit_id, pool_tag, params, judged, digest, lost, n):
     """A loss holds the join or leave on every label, BLIND included; on BLIND (where a loss
     should be impossible) it also voids the label (`label_void`)."""
     labels, _ = _labels(judged)
@@ -436,6 +454,7 @@ def _hold(kind, ledger, unit_id, pool_tag, params, judged, digest, lost):
         "verdict": "HOLD+VOID",
         "unit_id": unit_id,
         "pool": pool_tag,
+        "n": int(n),  # the pool's size when held (C+D 2026-12-11: refusals reported per size)
         "params": params,
         "judged": judged,
         "state_digest": digest,
@@ -447,8 +466,19 @@ def _hold(kind, ledger, unit_id, pool_tag, params, judged, digest, lost):
     return row
 
 
+#: C+D 2026-12-11 (connection-picking checks, PR 31 c919c183), item 1: a live join re-points no old
+#: entry until a read attributes a gain to re-pointing itself (read (b), the NOCOIN arm). The live
+#: caller joins with coin=False, so a joined unit gets its feed's place and row N only, no incoming
+#: recurrent entries; every such row carries this text.
+REPOINT_RULE = "OFF 2026-12-11 (C+D): no live re-pointing until a read attributes a gain to it"
+#: C+D 2026-12-11 (owed gap): mean |J| drift from AMENDMENT 1's sign forcing under COL's 8:1 mix
+#: crosses 0.051 between 1,024 and 2,048 units. Growth with joins stops at this size until that has a
+#: ruling (change the sign forcing, or accept it on a measured mean-weight-vs-N read).
+JOIN_GROWTH_LIMIT = 1024
+
+
 def join_in_transaction(
-    pool, w_feed, units, unit_id, encoder_row, ledger, *, pool_tag, read_held, readers
+    pool, w_feed, units, unit_id, encoder_row, ledger, *, pool_tag, read_held, readers, order=None
 ):
     """T117a r3 point 3 + a2 (C+D 18:50Z, the mirror of R4's leave): the join is staged on a copy of
     `pool` and every reader's held items are read before and after it (`read_held`, `readers` and
@@ -464,9 +494,15 @@ def join_in_transaction(
     Luan's first-live-join ask: wait (as built, the reversible default, loses nothing) or join and
     re-pose (open learners lose their progress). The committed join row carries the judged
     readers and item counts (join_fed_unit's `judged`). Plus the read refusals of
-    _transaction_read."""
+    _transaction_read. Also REFUSED: a join past JOIN_GROWTH_LIMIT. The join re-points nothing
+    (REPOINT_RULE)."""
     if not ledger.known_unit(unit_id):
         raise ValueError(f"REFUSED: unit {unit_id!r} has no birth row; a join follows admission")
+    if pool.n + 1 > JOIN_GROWTH_LIMIT:
+        raise ValueError(
+            f"REFUSED: a join would grow pool {pool_tag!r} past {JOIN_GROWTH_LIMIT} units before the "
+            "sign-forcing drift has a ruling (C+D 2026-12-11)"
+        )
     open_readers = sorted((r.problem_id for r in readers if not r.solved), key=str)
     if open_readers:
         raise JoinWaits(
@@ -474,7 +510,7 @@ def join_in_transaction(
             "makes them refuse G9_POOL_WIDTH_CHANGED while readout widening (R2) is held"
         )
     _, fed, j = _feed_column(pool, w_feed, units, unit_id)
-    record = pool.draw_join(fed[j].sign, unit_id, encoder_row)
+    record = pool.draw_join(fed[j].sign, unit_id, encoder_row, coin=False)
     params = pool.apply_join(record, dry=True)
 
     def stage(trial):
@@ -493,7 +529,7 @@ def join_in_transaction(
         params=params,
     )
     if lost:
-        return _hold("join", ledger, unit_id, pool_tag, params, judged, digest, lost)
+        return _hold("join", ledger, unit_id, pool_tag, params, judged, digest, lost, pool.n)
     counts = {p: len(v) for p, v in sorted(before.items(), key=lambda kv: str(kv[0]))}
     return join_fed_unit(
         pool,
@@ -504,7 +540,37 @@ def join_in_transaction(
         ledger,
         pool_tag=pool_tag,
         judged={"judged": judged, "held_read": counts},
+        coin=False,
+        order=order,
     )
+
+
+def join_sleep_batch(pool, w_feed, units, joins, ledger, *, pool_tag, read_held, readers):
+    """The joins one sleep makes (C+D 2026-12-11, R6 (iv)): `joins` maps unit_id to its encoder row;
+    the units join in unit id order, ascending, each through join_in_transaction against the pool
+    the joins before it left, and each committed row records {"rule": "unit_id ascending",
+    "position": i, "of": len(joins)}. A held unit is skipped, its hold row written; the rest go on.
+    Returns (w_feed, the fed units left, [each join's applied row or hold row, in order])."""
+    ids = sorted(joins)
+    out = []
+    for i, unit_id in enumerate(ids):
+        order = {"rule": "unit_id ascending", "position": i, "of": len(ids)}
+        got = join_in_transaction(
+            pool,
+            w_feed,
+            units,
+            unit_id,
+            joins[unit_id],
+            ledger,
+            pool_tag=pool_tag,
+            read_held=read_held,
+            readers=readers,
+            order=order,
+        )
+        if isinstance(got, tuple):
+            w_feed, units, got = got
+        out.append(got)
+    return w_feed, units, out
 
 
 class JoinWaits(ValueError):
@@ -583,7 +649,9 @@ def leave_joined_unit(pool, unit_id, ledger, *, pool_tag, read_held, readers):
         params=record["params"],
     )
     if lost:
-        return _hold("leave", ledger, unit_id, pool_tag, record["params"], judged, digest, lost)
+        return _hold(
+            "leave", ledger, unit_id, pool_tag, record["params"], judged, digest, lost, pool.n
+        )
     incoming = [[int(i), int(c)] for i, c in zip(*np.nonzero(pool.pre == unit), strict=True)]
     record["judged"] = judged
     record["held_read"] = {p: len(v) for p, v in sorted(before.items(), key=lambda kv: str(kv[0]))}

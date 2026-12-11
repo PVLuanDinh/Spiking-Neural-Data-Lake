@@ -1253,14 +1253,17 @@ class KernelLsmPool(LsmPool):
         """Draw the join that makes unit N = self.n and apply it; returns the applied journal row."""
         return self.apply_join(self.draw_join(sign, join_seed, encoder_row))
 
-    def draw_join(self, sign, join_seed, encoder_row=None):
+    def draw_join(self, sign, join_seed, encoder_row=None, *, coin=True):
         """The join row that makes unit N = self.n, drawn from the declared join stream and never
         applied (apply_join's input; a caller journals it first). Row N first (B1): k pairs
         (randrange(N+1), uniform(-w, w)), an entry whose pre is a signed unit (self included)
         weighted s_pre * |u| (AMENDMENT 1). Then A4's coin, sign-matched: every existing entry whose weight sign is
         `sign`, rows then slots in order, moves to pre = N with probability _retarget_p(), keeping
         its weight. A row with no entry of that sign takes no edge from N: counted, never forced.
-        No cap: N is any size; the pace is the caller's (GrowthLoop's admission, P4d budget)."""
+        No cap: N is any size; the pace is the caller's (GrowthLoop's admission, P4d budget).
+        `coin=False` (C+D 2026-12-11, the live caller's rule): the coin is not tossed, so no old
+        entry moves and unit N takes no incoming recurrent entry; row N is drawn exactly as with the
+        coin (it comes first from the stream)."""
         sign = _dale(sign)
         bound = self.config.get("w")
         if bound is None:
@@ -1276,7 +1279,7 @@ class KernelLsmPool(LsmPool):
         matched = np.sign(self.w) == sign
         chance = self._retarget_p()
         retargeted = [[int(i), int(c)] for i, c in zip(*np.nonzero(matched), strict=True)]
-        retargeted = [cell for cell in retargeted if rng.random() < chance]
+        retargeted = [cell for cell in retargeted if rng.random() < chance] if coin else []
         record = {
             "schema": JOIN_SCHEMA,
             "n": n,

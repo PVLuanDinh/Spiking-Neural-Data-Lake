@@ -320,8 +320,8 @@ def test_a_join_commits_only_if_no_held_item_is_lost(tmp_path):
         read_held=lambda c, left: {"a": (True, True)},
         readers=(_Reader("a", (), mark=1),),
     )
-    twin = _born()
-    twin.join(1, 41, _row(twin))
+    twin = _born()  # the live caller re-points nothing (REPOINT_RULE, C+D 2026-12-11)
+    twin.apply_join(twin.draw_join(1, 41, _row(twin), coin=False))
     assert pool.n == rp.N + 1 and pool.params_fingerprint() == twin.params_fingerprint()
     assert [r["unit_id"] for r in ledger.events() if r["kind"] == "join"] == [41]
     assert [u.unit_id for u in rest] == [40, 42] and record["unit_id"] == 41
@@ -749,3 +749,126 @@ def test_the_census_reader_is_the_answers_re_read_pinned_tree():
     assert len(pins) == 1, pins
     assert pins.pop().startswith(fr.REACH_CENSUS["reader"])
     assert len(fr.REACH_CENSUS["reader"]) >= 8
+
+
+# -- C+D 2026-12-11 rulings on the connection-picking checks (PR 31 c919c183) ----------------------
+
+
+def _clean(c, left):
+    return {"a": (True, True)}
+
+
+def test_the_live_join_re_points_nothing_and_says_so_in_its_row(tmp_path):
+    """Item 1: join_in_transaction joins with the coin off: no old entry moves, unit N takes no
+    incoming recurrent entry, row N is the coin's own row N, and the row carries REPOINT_RULE. The
+    red: the coin as built re-points entries on the same draw."""
+    from snn_data_lake.growth.feed_readout import REPOINT_RULE, join_in_transaction
+
+    ledger, batch = _admitted(tmp_path)
+    pool, w = _born(), _feed(rp.N, batch)
+    old_pre = pool.pre.copy()
+    _, _, record = join_in_transaction(
+        pool,
+        w,
+        batch,
+        41,
+        _row(pool),
+        ledger,
+        pool_tag="t",
+        read_held=_clean,
+        readers=(_Reader("a", ()),),
+    )
+    assert record["retargeted"] == [] and record["repoint"] == REPOINT_RULE
+    assert np.array_equal(pool.pre[: rp.N], old_pre) and not np.any(pool.pre[: rp.N] == rp.N)
+    coin = _born().draw_join(1, 41, _row(pool))
+    assert coin["retargeted"] and coin["pre_row"] == record["pre_row"]  # the red; row N is the same
+    (row,) = [r for r in ledger.events() if r["kind"] == "join"]
+    assert row["repoint"] == REPOINT_RULE
+
+
+def test_a_join_hold_row_reports_the_pool_size(tmp_path):
+    """Item 6: join_hold (and leave_hold) rows carry n, the pool's size when held."""
+    from snn_data_lake.growth.feed_readout import join_in_transaction
+
+    ledger, batch = _admitted(tmp_path)
+    pool, w = _born(), _feed(rp.N, batch)
+    out = join_in_transaction(
+        pool,
+        w,
+        batch,
+        41,
+        _row(pool),
+        ledger,
+        pool_tag="t",
+        read_held=lambda c, left: {"a": (True, c.n == rp.N)},
+        readers=(_Reader("a", ()),),
+    )
+    assert out["kind"] == "join_hold" and out["n"] == rp.N
+    (row,) = [r for r in ledger.events() if r["kind"] == "join_hold"]
+    assert row["n"] == rp.N
+
+
+def test_live_joins_stop_at_the_growth_limit_until_the_drift_has_a_ruling(tmp_path, monkeypatch):
+    """The owed gap: a join that would grow the pool past JOIN_GROWTH_LIMIT is refused before any
+    read or write; one below it goes ahead."""
+    import snn_data_lake.growth.feed_readout as fr
+
+    assert fr.JOIN_GROWTH_LIMIT == 1024
+    ledger, batch = _admitted(tmp_path)
+    pool, w = _born(), _feed(rp.N, batch)
+    monkeypatch.setattr(fr, "JOIN_GROWTH_LIMIT", rp.N)  # this pool sits at the limit
+    reads = []
+    with pytest.raises(ValueError, match="past 256 units"):
+        fr.join_in_transaction(
+            pool,
+            w,
+            batch,
+            41,
+            _row(pool),
+            ledger,
+            pool_tag="t",
+            read_held=lambda c, left: reads.append(1) or {"a": (True, True)},
+            readers=(_Reader("a", ()),),
+        )
+    assert not reads and pool.n == rp.N and not [r for r in ledger.events() if r["kind"] == "join"]
+    monkeypatch.setattr(fr, "JOIN_GROWTH_LIMIT", rp.N + 1)
+    fr.join_in_transaction(
+        pool,
+        w,
+        batch,
+        41,
+        _row(pool),
+        ledger,
+        pool_tag="t",
+        read_held=_clean,
+        readers=(_Reader("a", ()),),
+    )
+    assert pool.n == rp.N + 1
+
+
+def test_one_sleeps_joins_go_in_unit_id_order_and_each_row_says_so(tmp_path):
+    """R6 (iv), D: the units of one sleep join in unit id order, ascending, whatever order they are
+    given in, each read against the pool the joins before it left; each row records its place. A
+    held unit is skipped (its hold row written) and the rest go on."""
+    from snn_data_lake.growth.feed_readout import join_sleep_batch
+
+    ledger, batch = _admitted(tmp_path)
+    pool, w = _born(), _feed(rp.N, batch)
+    joins = {42: rp.w_in(rp.DEV_SEED, rp.N + 2)[rp.N + 1], 40: _row(pool)}
+    # the read loses an item only on the second join of the sleep (the pool at N + 1)
+    w2, rest, out = join_sleep_batch(
+        pool,
+        w,
+        batch,
+        joins,
+        ledger,
+        pool_tag="t",
+        read_held=lambda c, left: {"a": (True, c.n != rp.N + 2)},
+        readers=(_Reader("a", ()),),
+    )
+    assert [r["unit_id"] for r in out] == [40, 42]
+    assert out[0]["sleep_order"] == {"rule": "unit_id ascending", "position": 0, "of": 2}
+    assert out[1]["kind"] == "join_hold" and out[1]["n"] == rp.N + 1
+    assert pool.n == rp.N + 1 and [u.unit_id for u in rest] == [41, 42]
+    (row,) = [r for r in ledger.events() if r["kind"] == "join"]
+    assert row["unit_id"] == 40 and row["sleep_order"]["position"] == 0

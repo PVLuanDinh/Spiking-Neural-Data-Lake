@@ -109,3 +109,22 @@ Owed when the join contrast moves to a PR 23 head at or after e8e4abd2 (T6c piec
 - 2026-12-05 (D, standing medium, for the T117a live-caller wiring): Brain._restore_reservoir catches
   every Exception, so once join rows are wired a table_check refusal at boot (or any replay refusal)
   would become a silent fresh pool. The wiring must let these refusals through, with a red.
+- 2026-12-11 (C+D rulings on the connection-picking checks, c919c183), built in one commit: the live
+  caller (join_in_transaction) joins with the coin OFF and each row carries REPOINT_RULE; join_hold and
+  leave_hold rows carry n; join_in_transaction refuses past JOIN_GROWTH_LIMIT = 1,024; join_sleep_batch
+  joins one sleep's units in unit id order, ascending, recording sleep_order on each row; the spectrum
+  finding test runs at 1,024 / 2,048 / 4,096 too. Join/feed-readout/joined-restore and the
+  recurrent-pool join and spectrum tests pass in the cloud; full battery owed.
+- OWED (C+D 2026-12-11), the first-live-join ask to Luan must say in plain words: joins go live WITHOUT
+  the coin until read (b) (the NOCOIN arm) says otherwise, so a joined unit gets only its feed's place
+  and its own drawn row, and NO incoming recurrent entries.
+- OWED (C+D 2026-12-11), drift ruling: mean |J| drift from AMENDMENT 1's sign forcing under COL's 8:1
+  mix crosses 0.051 between 1,024 and 2,048 units (the coin rescale does not touch it). Live joins stop
+  at JOIN_GROWTH_LIMIT = 1,024 until a ruling: change the sign forcing under 8:1, or accept it on a
+  measured read of mean weight vs N that shows no harm.
+- OWED (C+D 2026-12-11): coin rescale to (1/(N+1)) / matched share under its own dated pre-data
+  amendment (draft docs/handoff/JOIN-COIN-RESCALE-AMENDMENT-DRAFT-1211.md), signed by C+D before code;
+  lands before the first live join at any size above 256. Then pre-data texts for the retention dose
+  read (a) and the NOCOIN contrast arm (b). LATER: the geometric-skip sampler, after the rescale's law
+  red passes (exact-expectation red + distribution test; a dated line naming every pinned digest that
+  moves if draws change for a given (unit, N)).

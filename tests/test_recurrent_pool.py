@@ -1587,7 +1587,13 @@ def _spectrum(pool):
     return float(np.max(np.abs(np.linalg.eigvals(_dense(pool))))), float(abs(np.mean(pool.w)))
 
 
-@pytest.mark.parametrize("n", JOIN_N)
+# C+D 2026-12-11 (connection-picking checks, PR 31 c919c183): measured past the first
+# doubling, a FINDING at every size (at 2,048 the coin's re-pointing crosses the outlier line and
+# AMENDMENT 1's sign forcing the drift line; both owed rulings, neither a failure here).
+SPECTRUM_N = (*JOIN_N, 1024, 2048, 4096)
+
+
+@pytest.mark.parametrize("n", SPECTRUM_N)
 def test_the_spectrum_at_each_join_point_is_measured(n, record_property):
     """D-89: measure and record |<J>| and the top eigenvalue at N under COL's E/I mix. Crossing a
     threshold is a FINDING for the growth arc, never a failure and never a reason to drop Dale."""
