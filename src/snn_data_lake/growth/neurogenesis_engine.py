@@ -841,6 +841,12 @@ class NeurogenesisSelfImprove:
         self._catchup = None  # the catch-up's open reader {"it", "i"}
         self._in_catchup = False  # True only while the catch-up folds a journal pair
         self.gram_refit = bool(gram_refit)
+        #: grower-refit-estop-yield-DESIGN-1211.md r1: a zero-argument callable (None = never yield) the refit
+        #: threads into its solves while they are abortable; true abandons the refit before its next durable
+        #: write and the engine keeps what it had (the daemon wires a queued E-STOP here)
+        self.abort_check = None
+        self.refit_abandoned = 0  # in memory only (not in the blob); one log line per abandon
+        self._yield_snap = None  # the rollback point of the half that is running (see _refit)
         #: full_history: callable() -> every pair in journal order as (pack_percept(x) string,
         #: category), or None (a progress tick); `journal_archive_reader` is the lake's. Read only by
         #: a birth or rebuild stage (r2 9.3), never by a refit
@@ -1224,6 +1230,63 @@ class NeurogenesisSelfImprove:
         return max(self._next_batch, self.unit_ledger.next_batch_id())
 
     def _refit(self):
+        """`_refit_once`, abandoned cleanly when the yield check fires (grower-refit-estop-yield r1): two
+        abortable halves (the commit's judging; fit + prune after the commit), each rolled back to its own
+        start; every write and the tail (admission, label, admit, T4 deposit) run unarmed."""
+        if self.abort_check is None:
+            return self._refit_once()
+        from snn_data_lake.growth.ng_snn import RefitAbandoned
+
+        self._yield_snap = self._yield_state(None)
+        try:
+            return self._refit_once()
+        except RefitAbandoned:
+            self._yield_rollback(self._yield_snap)
+            return None
+        finally:
+            if self._model is not None:
+                self._model.yield_check = None
+            self._yield_snap = None
+
+    def _yield_state(self, slot_pre):
+        """The in-memory refit fields a yield restores (`slot_pre`: the slot's state before its pre ask and
+        the ledger row count then, or None before the ask)."""
+        return {
+            "baselines": len(self.baselines),
+            "pruned": getattr(self, "_pruned", 0),
+            "slot_cause": self.slot_cause,
+            "commit_pruned": self._commit_pruned,
+            "slot_pre": slot_pre,
+        }
+
+    def _slot_owner(self):
+        """The standing slot behind `admission` (the only admission whose state a yield restores)."""
+        from snn_data_lake.growth.grower import PerceptProblem
+
+        owner = getattr(self.admission, "__self__", None)
+        return owner if isinstance(owner, PerceptProblem) else None
+
+    def _ledger_count(self):
+        return 0 if self.unit_ledger is None else len(self.unit_ledger.rows())
+
+    def _yield_rollback(self, snap):
+        """Restore the running half's start. The slot's pre-ask state comes back only if the ask wrote no
+        ledger row (a row it wrote is durable; the slot stays consistent with it, so the next pre writes no
+        second one: design section 7, Q2')."""
+        del self.baselines[snap["baselines"] :]
+        self._pruned = snap["pruned"]
+        self.slot_cause = snap["slot_cause"]
+        self._commit_pruned = snap["commit_pruned"]
+        pre = snap["slot_pre"]
+        if pre is not None and self._ledger_count() == pre["rows"]:
+            owner = self._slot_owner()
+            if owner is not None:
+                for k, v in pre["state"].items():
+                    setattr(owner, k, v)
+        self.refit_abandoned += 1
+        print(f"[grower] refit abandoned: yield check true (tick {self.ticks})", flush=True)
+
+    def _refit_once(self):
         """Grow a fresh NG-SNN on the buffer (percept_{t-1} -> category_t) and measure next-category
         prediction accuracy on a HELD-OUT recent slice (never used in the fit), beside the
         slice's own majority and persistence floors."""
@@ -1266,12 +1329,23 @@ class NeurogenesisSelfImprove:
         from snn_data_lake.growth.grower import _refuse, commit_percept
 
         self._commit_pruned = 0
+        from snn_data_lake.growth.ng_snn import RefitAbandoned
+
+        if self._yield_snap is not None and self._model is not None:  # half 1: the commit's judging
+            self._model.yield_check = self.abort_check
         try:
             crep = None if closed else commit_percept(self)
             self._commit_pruned = 0 if crep is None else int(crep["pruned"])
+        except RefitAbandoned:
+            raise  # before the commit's first write (commit_percept disarms there): nothing to refuse
         except Exception as exc:  # a failed commit write closes growth (fails safe; reviewer A C1)
             _refuse(self, exc)
             return
+        finally:
+            if self._model is not None:
+                self._model.yield_check = None
+        if self._yield_snap is not None:  # half 2 starts after the commit: its own rollback point
+            self._yield_snap = self._yield_state(None)
         x_tr, y_tr = x[tr_list], y[tr_list]
         x_te, y_te = x[va_list], y[va_list]
         self.baselines.append((self.ticks, *self._heldout_baselines(y, tr_list, va_list)))
@@ -1286,6 +1360,15 @@ class NeurogenesisSelfImprove:
         # whatever the gate answered, so the flip count misses no refit; either refusal takes the ONE
         # measurement-only branch; a never-grown refusal returns with one floors row and no trajectory row.
         self.slot_cause = None
+        if (
+            self._yield_snap is not None and self._slot_owner() is not None
+        ):  # the slot before its ask
+            import copy
+
+            state = {
+                k: copy.deepcopy(v) for k, v in vars(self._slot_owner()).items() if k != "engine"
+            }
+            self._yield_snap["slot_pre"] = {"state": state, "rows": self._ledger_count()}
         refused = self.admission is not None and not self.admission("pre", 0)
         cause = (self.slot_cause or "slot") if refused else ("gate" if closed else None)
         if self._model is None:
@@ -1331,6 +1414,8 @@ class NeurogenesisSelfImprove:
             seed=zlib.crc32(f"ngsnn-refit:{self.seed}:{batch}".encode()),
             gram_refit=self.gram_refit,
         )
+        if self._yield_snap is not None:  # half 2: fit and prune are abortable
+            model.yield_check = self.abort_check
         # GROW-ON-TOP (2026-07-30). Seed from the substrate this engine already earned, so a refit
         # EXTENDS it instead of replacing it. Until now `fit` always started from zero units, which is
         # why retaining and even persisting the model still did not make growth accumulate -- the
@@ -1366,6 +1451,7 @@ class NeurogenesisSelfImprove:
         if self.full_history and prev is not None:  # decision 2: no archived answer may change
             protect = sorted(set(protect) | set(self._answer_protect(prev, inherited)))
         self._pruned = model.prune_unearned(x_tr, y_tr, protect=protect)
+        model.yield_check = None  # the admission, label, admit and T4 deposit below run unarmed
         keep = getattr(model, "last_keep", None)
         survivors = list(keep) if keep is not None else list(range(n_after_fit))
         if self.admission is not None:

@@ -270,6 +270,15 @@ def _state_digest(ids, digests):
     return hashlib.sha256(body.encode()).hexdigest()
 
 
+def estop_queued(acts):
+    """grower-refit-estop-yield-DESIGN-1211.md r1: True when the cockpit's arm queue holds an EMERGENCY_STOP.
+    A read-only peek under the queue's own mutex: nothing is taken, moved or reordered. The daemon's owner wires
+    it as `engine.abort_check` (the wiring line is theirs)."""
+    q = acts._q
+    with q.mutex:
+        return any(cmd == "EMERGENCY_STOP" for _, cmd in q.queue)
+
+
 def commit_percept(engine):
     """THE percept commit (one-grower T5, owner ruling O-C; record d1 section 4): at a sleep later than
     their birth, judge the pending candidates on the transitions buffered after the latest of their
@@ -348,6 +357,7 @@ def commit_percept(engine):
                 rescued = []
         kept = kept + rescued
         pruned = [u for u in pruned if u not in set(rescued)]
+    m.yield_check = None  # grower-refit-estop-yield r1: no yield from here on (the commit's writes)
     sid = _sleep_id(now)
     keep_rows = [i for i in range(len(engine._unit_ids)) if engine._unit_ids[i] not in set(pruned)]
     ids = [engine._unit_ids[i] for i in keep_rows]
