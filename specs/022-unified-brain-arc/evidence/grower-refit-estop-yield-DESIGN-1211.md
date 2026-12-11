@@ -86,3 +86,74 @@ unmeasured.
 - Q4 `refit_abandoned` in memory only (a restart forgets it), or carried in the blob? Carrying it in the blob changes
   state bytes, so it would need a blob-format line.
 - Q5 The E-STOP queue order (section 2 residual) is a separate row, and its owner is not G3.
+
+## 6. A+B round 1 (relay 2026-12-11 12:15Z): r1
+
+A and B confirmed the direction with two HIGHs. The answers are folded below. They supersede the matching parts of
+sections 2-5.
+
+### 6.1 HIGH 1, the tail: measured; sign_resolve does NOT dominate; no reorder
+
+Dev timing (grower-refit-estop-yield/README.md, script refit_phase_timing.py.txt): one base refit at 121 -> 152 units
+takes 277.5 s on the idle cloud box. This is the same regime as G5's 137-unit / 417 s refit, but not G5's own
+harness, which is not committed; disclosed. The non-abortable tail measures label_percept + admit_percept 0.008 s
+and sign_resolve 0.294 s (10 BVLS calls, the longest 0.036 s). 99.9% of the refit sits in the abortable region, and
+the longest single BVLS call there is 0.158 s (in fit). So:
+- sign_resolve stays where it is, in the tail. No reorder and no amendment.
+- The commit write phase (ledger rows + install) runs no solve. It is timed separately in the build.
+- **Red Y6 (bound):** with E-STOP queued at a planted moment in each phase of this fixture, the refit returns within
+  **2.0 s**, tail included. The red runs the fixture at reduced size so it can live in the suite (`timing` marker; a
+  full-size run goes in the build record). The measured worst hold here is about 0.16 s + 0.30 s, so 2.0 s leaves
+  4x margin for the busy box.
+
+### 6.2 HIGH 2, replay equals live: refits are DERIVED FROM STATE, not replayed
+
+Cited at PR 23 705dc644b:
+- **Restart.** Brain construction (brain.py ~1969-1985) restores the substrate from the last saved growth blob
+  (`load_growth` -> `restore_growth_state(blob, position=...)`). Ledger rows written after that blob's watermark are
+  honoured at restart. The transition buffer is hydrated once at construction from the journal
+  (`hydrate_transitions`; "construction-only and runs once", neurogenesis_engine.py ~822). The blob is written by
+  `_save_growth` (brain.py ~5657).
+- **Refits.** No journal replay re-runs a refit. A refit runs live only from `tick()` when
+  `ticks % refit_every == 0` (neurogenesis_engine.py ~868), on whatever state is present.
+- **So:** an abandoned refit that leaves the blob bytes, the ledger and the buffer unchanged is invisible to restart.
+  The restarted engine equals a twin that never ran that refit. No write-ahead row is needed, and none is added: a
+  row would itself be a durable write inside the abortable region.
+- **Red Y7:** live engine A abandons refit k (planted check). Twin B runs the same history with refit k not due
+  (the same tick count, check off, refit skipped by a test seam). Asserts: A's and B's `growth_state_bytes` are equal;
+  A's and B's ledger rows are equal; and after a kill (drop A) and a restart (fresh engine, restore A's blob, hydrate
+  the same journal) the restarted engine's next refit equals B's next refit byte for byte.
+- Disclosed risk: tests/test_ng_snn_decide.py's persistence round trip already fails on f9492207b
+  (restore_growth_state returns False on that fixture). Y7 uses the T4-sign fixture, whose round trip passes. If Y7
+  hits the same refusal, it goes back to A+B; it is not worked around.
+
+### 6.3 Answers
+
+- **Q1:** thread the callback, default None, and no module token. `_bounded_solve(..., yield_check=None)`,
+  `NGSNN.fit/prune_unearned(..., yield_check=None)` and `heldout_prune(..., yield_check=None)`, each called once per
+  BVLS column, fit block or prune candidate. `_refit` passes `self.abort_check` only inside the abortable region; the
+  tail calls pass None.
+- **Q2:** `admission("pre")`'s effects are rolled back on an abort unless they are already durable. Code read
+  (grower.py `slot`, ~862 and ~1000-1045): the standing slot's pre ask appends a reading (in memory). The FIRST pre ask of a
+  process runs `_decide_mode`, which in restart mode writes ONE resync row to the ledger, and that row is durable.
+  Proposal: the in-memory parts (readings, flip count, `slot_cause`) are rolled back. The resync row is a per-process
+  row, written at the first pre ask whatever the refit's outcome, so it stays and is disclosed. The twin in Y7 also
+  makes its first pre ask, so it writes the same row. **Q2' to A+B:** accept that, or keep the yield check unarmed
+  on the one refit whose pre ask wrote the resync row (that refit then runs to the end once per process, a named
+  exception to the bound)? Red **Y8**: a digest of the engine's state (blob bytes + in-memory refit fields + slot
+  readings and counters) after an abort equals the digest before the refit, except `refit_abandoned` (and the resync
+  row under the first option). A mutant that skips the rollback fails it.
+- **Q4:** `refit_abandoned` is kept in memory only, plus one logged event line per abort
+  (`[grower] refit abandoned: E-STOP queued (tick T, phase P)`). By 6.2 it is not needed for replay, so it is not in
+  the blob.
+- **Q5:** the stop-queue order is its own safety row, drafted separately (`estop-queue-order-DESIGN-1211.md`).
+- The section 2 residual about the FIFO now points at that row.
+
+### 6.4 Owed: every sleep-tick stage, measured on the busy box
+
+`Brain._sleep_tick` (brain.py ~3799) runs these, in order: `grower.tick()` (this row); `_drives.tick("rest")`;
+`_episode_consolidator.replay(steps=60)`; the `_plasticity` sleep block; `attractor.downscale_prune()` +
+`attractor.accuracy(...)`; `buffer.replay(...)`; `_observe_self_sleep`. The daemon cycle also runs chat ingest
+(learn_daemon.py step (2), `respond()` under a budget) between 20-tick cycles, so that holds the thread too. Each
+stage's max hold, measured on Luan's machine under the usual load, is owed as a dated row before the build is
+called done. Any stage over 2.0 s gets the same yield treatment or is named. None of them has been measured yet.
