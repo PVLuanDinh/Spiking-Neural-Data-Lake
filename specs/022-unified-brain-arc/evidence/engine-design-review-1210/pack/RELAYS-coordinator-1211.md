@@ -200,11 +200,13 @@ Rows that belong to G4, G6, R2 and G10 were sent too. N6 says those four have no
 
 The answers are the owners', as relayed. They are not signed files. Where an answer names a record, this thread read
 that record at the owner's head and copied the part it quotes into `EXCERPTS-owner-answers-1211.md` (blocks W1 to W27;
-every head fetched again at 21:14 CST, none moved). Every record named was already on the head this thread had
-fetched for d2.2, in a file it had not opened or below the part it had copied.
+every head fetched again at 21:14 CST, none moved). Every record the answers named was already on the head this
+thread had fetched for d2.2, in a file it had not opened or below the part it had copied. That is not every stale
+line: two of the seven were corrected by answers that name no pushed record (corrected after debate round 3).
 
 Three things in the answers were not found in a record this thread read at the owners' heads, and the design prints
-them as relayed:
+them as relayed. These three are examples. The full list, which is longer, is in `debate/d2-owner-answers-fold.md`
+under "What rests on the relay alone":
 
 - the growth block's count, "1,210/1,240 at 00:15Z" (the last pushed record says "1,104 of 1,240 done", block W26);
 - the two guards N11 lists as "Not built" (the census of 12-06, copied in `EXCERPTS-other-branches-1210.md`, lists

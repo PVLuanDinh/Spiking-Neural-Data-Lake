@@ -3,10 +3,13 @@
 Byte-exact copies, made by a script from git objects. Nothing here is this thread's wording except the headings and this
 introduction.
 
-**Why this file exists.** Design d2.2 printed 28 status lines about other threads' work and sent them to their owners
-through the coordinator. The owners answered within minutes (notes N6 to N11 in `RELAYS-coordinator-1211.md`). Eight
-lines were stale. In each case the record was already on the owner's branch at the head this thread had fetched, in a
-file this thread had not opened. The parts those answers point to are copied below.
+**Why this file exists.** Design d2.2 printed 24 status lines about other threads' work and sent them to their owners
+through the coordinator. The owners answered within minutes (notes N6 to N11 in `RELAYS-coordinator-1211.md`). Seven
+lines were stale. For four of them the record was already on the owner's branch at the head this thread had fetched,
+in a file this thread had not opened or below the part it had copied. For a fifth, a file already in this folder
+named the read. The other two were corrected by answers that no pushed record carries. The parts those answers point
+to are copied below. (Counts and causes corrected after debate round 3: this paragraph had said 28 lines, eight
+stale, and a record on the fetched head in each case.)
 
 | Owner | Where | Head read | Fetched (CST, 2026-12-10) |
 |---|---|---|---|
