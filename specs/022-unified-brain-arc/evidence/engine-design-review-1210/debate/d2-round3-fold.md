@@ -134,5 +134,33 @@ four as the plan's with no place of reading. d2.4 says so in section 0's table a
 
 ## D. The read of what d2.4 changed
 
-Not in yet. Its points are listed here when it reports. By the design's section 9, its notes are listed and not
-folded.
+In at 00:07 CST on 2026-12-11: no blocker, 17 notes. The report as typed is `d2-round3-changed-lines.md`. By the
+design's section 9, written before the result, the notes are listed here and not folded. This thread did not
+re-derive them from the records. Each row gives the reviewer's point in short, in this thread's words. The report has
+the reviewer's own words and its sources.
+
+| Point | Design line (d2.4) | The reviewer's note, in short |
+|---|---|---|
+| D1 | 388 | Row P20c: the tag fits, but the only procedure the cell quotes is this thread's own unmerged plan note, and two limiting lines of that note are left out. |
+| D2 | 977 to 979 | The parity with rows P8b and P14d is stated more strongly than the plan carries. |
+| D3 | 388 | Item 6 (copy-form transport) is given to the join-caller thread, while the join design's record says it is another pull request's code and waits on that owner. |
+| D4 | 284, 388 | Where the design says it read no record of who holds the row, the next sentence of the record it quotes, and the census's list of running owners, bear on that and are not printed. |
+| D5 | 886, 388 | The withdrawal describes the old sentence as wider than it was (it was scoped to the live brain), and the cell does not print the plan's scratch-brain limit. |
+| D6 | 47, 759, 956 | Of the two corrections said to rest on answers with nothing pushed, the relay names a pull-request commit for one, and two lines state an absence as fact. |
+| D7 | 66, 1002 | Two reviewers read d2.3, not three, and one of those two found no blocker. Section 9's table has it right. |
+| D8 | 122 | One sentence on the G9 re-cut is given to the coordinator here and to reviewers C and D in section 7, item 7. |
+| D9 | 123 | The census's list of running owners does not name R2. It lists R2 first among the parts with no running owner. |
+| D10 | 146 | The changed head table now contradicts an unchanged sentence at line 755, that no owner's head moved. |
+| D11 | 185 | The heading of the 43-seed record, which calls that read confirmatory, is left out. |
+| D12 | 383 | The sentence that the campaign is not registered is wider than its record and states another thread's absence as fact. |
+| D13 | 730 | A sentence states as fact what is absent from another thread's files. It rests on relayed words only. |
+| D14 | 722, 189, 360, 520 | Four places drop the mark, carried by their records, that a confirmation or signature was relayed. |
+| D15 | 828 | The third form called published is this thread's own reading, and the round 5 notes label it so. |
+| D16 | 644, 649 | Two flat sentences on the owner's answer are this thread's reading. The records support only the narrower sentence in the same item. |
+| D17 | 184 | The quoted sentences limit five legs, not two. |
+
+Not rated by the reviewer: the git statements in the changed text, which it could not check with read-only tools.
+
+What this leaves. The design carries these 17 sentences as d2.4 wrote them, and its head and section 9 now say so.
+No further read follows in this thread. If Luan asks for the notes to be folded, the fix for each is to cut the
+sentence back to its record, as section 9 says for a blocker.
