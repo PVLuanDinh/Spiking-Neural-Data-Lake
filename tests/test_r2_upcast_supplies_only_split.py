@@ -120,6 +120,9 @@ def _lake_scan(rows):
         events, refusals, _, _ = LE.scan_learner_events(
             tuple(LE.KIND_SPECS), strict=True, return_receipt=True
         )
+        # walk INSIDE the throwaway home: since bounded boot piece 2 (main) the strict pass returns
+        # StrictEvents, a lazy re-iterable that re-reads the verified prefix of the CURRENT home
+        events = list(events)
     return events, refusals
 
 

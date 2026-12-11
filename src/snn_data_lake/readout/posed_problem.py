@@ -13,6 +13,22 @@ import math
 from pathlib import Path
 
 GRADIENT_CLAIM = {
+    "consolidate_certificate": (
+        "NOT_A_RULE",
+        "Sleep install: computes a fresh branch K certificate (an LP over the actor's posed keys) and returns the diagnosis and record; it reads the reader's weights for digests and writes none. The write is Brain.consolidate_posed's (declared DIRECT_SOLVE).",
+    ),
+    "PosedActor._consolidate": (
+        "NOT_A_RULE",
+        "Applies the RECORDED rows of a journaled consolidate event to the reader (replay applies, never re-solves); the solve is consolidate_certificate's.",
+    ),
+    "PosedActor.consolidate_check": (
+        "NOT_A_RULE",
+        "Guard: refuses by name unless the reader is plain, unsolved, not installed and at its teach cap; changes nothing.",
+    ),
+    "PosedActor.stale_trace_learner": (
+        "NOT_A_RULE",
+        "Predicate: whether a port actor's return rows learn without the per_event trace marker; returns a bool, changes nothing.",
+    ),
     "PosedActor._effect": (
         "NOT_A_RULE",
         "Typed source orchestration calls the canonical learner and return port under masks.",
@@ -932,6 +948,12 @@ def posed_source(value):
             "teach_key" not in f or f.get("reader_teach") in READER_TEACH_GATED,
             "TEACH_KEY_GATED: teach_key cold_v1 needs a gated reader_teach (label_1a family)",
         )
+        # cold teach 14.1 (A+B 2026-12-10): the cold pass's pre/post clears are shown only for the
+        # per_event pairing mode; a cold key binds in that mode only (no decay-mode cold teach)
+        need(
+            "teach_key" not in f or f.get("trace") == TRACE_PER_EVENT,
+            "TEACH_KEY_PER_EVENT: teach_key cold_v1 needs trace per_event at bind",
+        )
         # POSED-READER RULE row (A+B 09:07Z): label_margin_v1 carries m_r; its value is checked
         # equal to the reader's D1 where the reader exists (PosedActor construction)
         need(
@@ -1423,6 +1445,8 @@ SOLVED_INSTALLED = "SOLVED-INSTALLED"
 SOLVED_LEARNED = "SOLVED-LEARNED"
 #: Q4 (A+B): one install per night until a timing row sizes it
 CONSOLIDATE_PER_NIGHT = 1
+#: factory entries written by rows AFTER the bind (never bind fields)
+POST_BIND_MARKS = ("composite_solved", "installed")
 #: teach_cap's registered source (A+B 2026-12-07 11:05Z item 3 owed line 1; per-problem 11:14Z): 400
 #: teach EPOCHS, the L1 cap of amendment A1 (c1040d31, stated before data). The door counts teach
 #: EVENTS (one learn_part_d_episode = one item), so a bind's cap is teach_cap_for(problem, seed)
@@ -2079,7 +2103,14 @@ class PosedActor:
         from snn_data_lake.readout import taught_problems as tp
 
         posed_source(
-            {"op": "bind", "problem_id": factory["problem_id"], "factory": factory}
+            {
+                "op": "bind",
+                "problem_id": factory["problem_id"],
+                # a carrier's factory may hold the marks its later rows wrote (a composite's solve
+                # row, a sleep install); the bind check reads the bind fields only (sleep install
+                # dev-gate finding 2026-12-07: a restore or codec copy of a marked actor refused)
+                "factory": {k: v for k, v in factory.items() if k not in POST_BIND_MARKS},
+            }
             # step 3: the marker is written only by a port Brain's door, whose journaled bind value
             # carries population True (checked there); this structural re-check mirrors that value
             | ({"population": True} if "composite_port" in factory else {})
@@ -2220,7 +2251,7 @@ class PosedActor:
         comp = self.factory.get("composite")
         return () if comp is None else composite_sources(comp["parts"], self.reader.labels)
 
-    def posed_keys(self, episodes):
+    def posed_keys(self, episodes, *, held_check=True):
         """Gate 10 (design gate10-posed-certificate-DESIGN-1206.md r1, sections 2-4): the code the posed
         read actually uses, for each episode (a list of [text, role, target] turns): the reader
         learner's OWN `encode` of the probe turn's features, computed by `_turn_features` (the read's one
@@ -2263,13 +2294,15 @@ class PosedActor:
         # cold teach r1 Q4 (A+B 19:35Z): the HELD READ defines the key. Each key is checked against
         # the code `read_held` encodes for the same episode; any difference fails closed by name and
         # is never re-keyed. Nothing on the actor changes (read_held rolls back; its afferent record
-        # is put back as it was).
+        # is put back as it was). `held_check=False`: ONLY `growth_loop.witness_column`, whose staged
+        # unit has no return rows, so no held read can be taken on it (2026-12-08 counted-run
+        # finding); its column is design-time, and the licence it serves is read with the check on.
         had = "last_held_afferents" in self.__dict__
         kept = self.__dict__.get("last_held_afferents")
         prior = learner.__dict__.get("_g9_key_capture")
         held = []
         try:
-            for episode in episodes:
+            for episode in episodes if held_check else ():
                 rows = []
                 learner.__dict__["_g9_key_capture"] = rows
                 self.read_held([[t[0], t[1], None] for t in episode])
@@ -2284,7 +2317,8 @@ class PosedActor:
                 self.last_held_afferents = kept
             else:
                 self.__dict__.pop("last_held_afferents", None)
-        bad = [k for k, (x, y) in enumerate(zip(keys, held, strict=True)) if tuple(x) != y]
+        pairs = zip(keys, held, strict=True) if held_check else ()
+        bad = [k for k, (x, y) in enumerate(pairs) if tuple(x) != y]
         _need(
             not bad,
             f"GATE10_REFUSED: KEY_MISMATCH on episodes {bad}: posed_keys differs from the held "

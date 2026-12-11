@@ -404,6 +404,14 @@ def _record_id(rec):
 
 #: Read statically by `gates/gradient_claim_gate.py`; never imported by it.
 GRADIENT_CLAIM = {
+    "Brain.consolidate_posed": (
+        "DIRECT_SOLVE",
+        "Sleep install: writes the branch K separator (an LP solve from readout/posed_problem::consolidate_certificate; no gradient propagated, no weight transported) into the reader, staged then journaled; it inherits that disposition, as NeurogenesisSelfImprove._refit_once inherits ng_snn::fit's. Non-local, stated; never LOCAL. Installed weights are labelled SOLVED-INSTALLED and are never counted as learned by the brain's own rule (A+B 2026-12-11).",
+    ),
+    "Brain._g9_consolidate_counts": (
+        "NOT_A_RULE",
+        "Session counters of the sleep install (a dict of counts); reads no error signal, moves no weight.",
+    ),
     "Brain.learn_part_d_episode": (
         "NOT_A_RULE",
         "Typed same-writer posed-event orchestration; the existing Part D learner and canonical R-STDP return port own all weight updates.",
@@ -6961,15 +6969,32 @@ class Brain:
         }
         # B 22:11Z MEDIUM: the guards are judged on a STAGED copy (the actors' own codecs, the trial
         # fork's copy), never on the live actor, so no read, chat sync or teach can see staged weights
+        # Only the installing actor is staged (its install changes its reader weights and nothing
+        # else). Dev-gate finding 2026-12-07: staging EVERY actor of a shared slice moved c1d's and
+        # ii.xor's records with no weight changed (the dev fixture plants xor's answer by learner
+        # identity), so the guard refused for the copy, not the install. The null check below
+        # refuses by name whenever the staged copy, unchanged, does not read as the live actors do.
         copies, _ = self._g9_copy_slice(self._g9_slice_pids(problem_id))
+        copies = {problem_id: copies[problem_id]}
+        staged = {**self._g9_actors, **copies}
+        null = {p: self.held_output_record(p, staged)["digest"] for p in self._g9_actors}
+        _need(
+            null[problem_id] == self.held_output_record(problem_id)["digest"]
+            and all(null[p] == others[p] for p in others)
+            and all(self._g9_composite_probe(q, copies) == probes[q] for q in composites),
+            "CONSOLIDATE_GUARD_UNSOUND: the staged copy reads differently before any change",
+        )
         for n, row in zip(copies[problem_id].reader.learner.neurons, rows, strict=True):
             n.w = list(row)
-        staged = {**self._g9_actors, **copies}
         probes_after = {q: self._g9_composite_probe(q, copies) for q in composites}
         others_after = {p: self.held_output_record(p, staged)["digest"] for p in others}
         items = self.held_output_record(problem_id, staged)["items"]
+        # every dependent reads through the staged P: `held_output_record(p, staged)` reads a
+        # composite's parts from `staged` (registry[p].read_held), `_g9_composite_probe(q, copies)`
+        # from {live, **copies}; so an install that moves a dependent is seen here (A 00:05Z red)
+        moved = sorted(p for p in others if others_after[p] != others[p])  # A+B 12-10: name them
+        _need(not moved, f"CONSOLIDATE_GUARD_OTHERS: another actor's held_out moved: {moved}")
         _need(probes_after == probes, "CONSOLIDATE_GUARD_PROBE: a composite probe moved")
-        _need(others_after == others, "CONSOLIDATE_GUARD_OTHERS: another actor's held_out moved")
         names = list(actor.reader.labels)
         leads, right = [], 0
         for want, (ans, drives) in zip(labels, items, strict=True):
@@ -8457,12 +8482,18 @@ class Brain:
         """Owed line (a) (A+B 22:36Z): True when this brain persists to the LIVE home, resolved by the
         one shared guard (`assert_not_live_home(home())`); a check that raises counts as live
         (fail-closed). A non-persisting brain writes no home, so it is never live."""
+        import os
+
         from snn_data_lake.substrate.home import assert_not_live_home, home
 
         if not self._persist:
             return False
         try:
-            assert_not_live_home(home())
+            where = home()
+            assert_not_live_home(where)
+            # B MEDIUM (2026-12-11): the shared guard's default reads expanduser("~"), which a
+            # decoy HOME/USERPROFILE moves; the OS-resolved profile's lake is checked too
+            assert_not_live_home(where, os.path.join(_os_profile_dir(), ".snn_data_lake"))
         except Exception:
             return True
         return False
@@ -9673,6 +9704,43 @@ def _reach_loud(units, texts, bound, tau):
             ):
                 return True
     return False
+
+
+def _os_profile_dir():
+    """The account's profile directory from the OS, never from HOME/USERPROFILE (B MEDIUM
+    2026-12-11): the account database on POSIX, the shell's Profile known folder on Windows. Raises
+    if it cannot be read; the live-home predicate counts a raise as live (fail-closed)."""
+    import os
+    import sys
+
+    if sys.platform == "win32":
+        import ctypes
+        import uuid
+        from ctypes import wintypes
+
+        class _GUID(ctypes.Structure):
+            _fields_ = [("data", ctypes.c_ubyte * 16)]
+
+        folder = _GUID()
+        folder.data[:] = uuid.UUID("5E6C858F-0E22-4760-9AFE-EA3317B67173").bytes_le  # Profile
+        out = ctypes.c_wchar_p()
+        shell = ctypes.windll.shell32
+        shell.SHGetKnownFolderPath.argtypes = [
+            ctypes.POINTER(_GUID),
+            wintypes.DWORD,
+            wintypes.HANDLE,
+            ctypes.POINTER(ctypes.c_wchar_p),
+        ]
+        hr = shell.SHGetKnownFolderPath(ctypes.byref(folder), 0, None, ctypes.byref(out))
+        try:
+            if hr != 0 or not out.value:
+                raise OSError(f"SHGetKnownFolderPath(Profile) failed: {hr}")
+            return out.value
+        finally:
+            ctypes.windll.ole32.CoTaskMemFree(out)
+    import pwd
+
+    return pwd.getpwuid(os.getuid()).pw_dir
 
 
 def make_brain(**kwargs):

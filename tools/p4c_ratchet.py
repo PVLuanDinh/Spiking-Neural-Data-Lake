@@ -359,6 +359,16 @@ def compare(counts, baseline):
     return findings
 
 
+def closed_violations(zones, baseline):
+    """PURE. -> sorted [(zone, path)] for every live path in a CLOSED zone that the baseline's
+    `_closed_zones` list does not name (A+B 2026-12-11: docs/ and specs/ hold frozen evidence
+    drivers run in place; their lists are exact paths, no glob, so a swap at equal count fires)."""
+    out = []
+    for zone, listed in sorted(((baseline or {}).get("_closed_zones") or {}).items()):
+        out += [(zone, rel) for rel in zones.get(zone, []) if rel not in set(listed)]
+    return out
+
+
 def _baseline_path(root=None):
     return (ROOT if root is None else root) / "tools" / "p4c_ungoverned_baseline.json"
 
@@ -667,6 +677,18 @@ def _selfcheck():
     else:
         no_red += 1
 
+    # closed zones (A+B 2026-12-11): an unlisted path fires at EQUAL count; the listed set is silent
+    cb = {"_closed_zones": {"specs": ["specs/a.py", "specs/b.py"]}}
+    for kind, name, live, expect_fire in (
+        ("CONTROL", "closed zone holding exactly its list", ["specs/a.py", "specs/b.py"], False),
+        ("RED", "closed zone swap at equal count", ["specs/a.py", "specs/c.py"], True),
+        ("RED", "closed zone new file", ["specs/a.py", "specs/b.py", "specs/c.py"], True),
+    ):
+        fired = bool(closed_violations({"specs": live}, cb))
+        ok = fired == expect_fire
+        print(f"[{kind:<8}] {name} -> {'OK' if ok else 'NO RED' if expect_fire else 'FALSE RED'}")
+        red_ok, no_red = red_ok + ok, no_red + (not ok)
+
     native_ok, native_bad = _selfcheck_native()
     red_ok += native_ok
     no_red += native_bad
@@ -719,6 +741,12 @@ def main(argv=None, root=None):
                     "total": total,
                     "zones": dict(sorted(counts.items())),
                     "paths": {z: zones[z] for z in sorted(zones)},
+                    # the reviewed closed lists ride along unchanged (only a hand edit moves them)
+                    **{
+                        k: (baseline or {})[k]
+                        for k in ("_closed_reason", "_closed_zones")
+                        if k in (baseline or {})
+                    },
                 },
                 indent=2,
             )
@@ -743,6 +771,15 @@ def main(argv=None, root=None):
     findings = compare(counts, baseline.get("zones", {}))
     if findings:
         _fail_detail(findings, zones, baseline)
+        return 1
+    extra = closed_violations(zones, baseline)
+    if extra:
+        print()
+        print(
+            "GATE FAIL: a new .py in a CLOSED zone (the list is exact; a swap at equal count fires):"
+        )
+        for zone, rel in extra:
+            print(f"  {zone}: {rel}")
         return 1
     print()
     print(f"gate OK: {total} ungoverned builds, no zone above its baseline (backlog may only fall)")

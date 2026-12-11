@@ -197,3 +197,61 @@ A agrees with Q1-Q4 as answered in sec 9, with these changes. Still design only.
   two new reds (387ed85c has no PR 58).
 - Dev gate adds: A's second held read after a fresh-process restart (byte-equal), and B's items (rows vs
   step 0's w*, margin, sensitivity, each guard, certificate time, replay of the row gives the same digest).
+
+## 13. Dev-gate finding, fixed before any read (2026-12-07 ~23:05Z)
+
+The first dev-gate attempt stopped at the install step, before any install: `_g9_copy_slice` (the guards'
+staged copy, sec 12) refused "factory fields" on the port Brain, because the slice holds the solved
+composite c1d, whose carrier factory carries `composite_solved`, and every restore re-checks the bind
+factory. The same check would have refused a checkpoint written AFTER an install (`installed` in the
+factory); red 5 had only restarted from a checkpoint before it. Fix: `PosedActor.__init__` checks the bind
+fields only, without `POST_BIND_MARKS = ("composite_solved", "installed")` (the marks later rows write);
+the factory itself is kept whole. New red: a checkpoint after the install restores the installed reader
+and its codec copy round-trips. 32 reds pass. Not covered by a fixture red: the codec copy of a solved
+composite on a port Brain (the dev gate exercises it). Nothing was read from the stopped attempt.
+
+## 14. Dev-gate second attempt: the guard refused for its own copy; fixed (2026-12-08 ~00:10Z)
+
+- The second attempt (8e11efe1) taught the fresh reader to its cap (3,200 teaches; epoch 400: 5/8 right,
+  4/8 ahead, max |w| 4.0) and then `consolidate_posed` refused with CONSOLIDATE_GUARD_OTHERS after 49 s.
+  Nothing was installed.
+- Check (report-only, the same staged state at its start, no weights changed): with EVERY actor of the
+  shared slice staged as codec copies, the records of c1d and ii.xor already differ from the live ones;
+  with only P's copy staged, every record is equal. ii.xor's answer is planted by the dev fixture on the
+  LIVE learner's identity (unit_source_recut `respond`), so a copy reads xor's real answer, and c1d
+  composes from it. The refusal measured the copy, not the install.
+- Fix: only the installing actor is staged (its install changes its reader weights and nothing else), and
+  a null check first: the staged registry, unchanged, must read exactly as the live actors (held_out digests
+  and composite probes), else `CONSOLIDATE_GUARD_UNSOUND`. New red for it; reds 3 and 4 now plant their
+  change keyed on the staged reader holding the installed weights (they keyed on call counts, which the
+  null check shifts). 35 reds pass.
+- The second attempt's rows are kept for the record beside the third (attempt 2 refused, not read as a
+  result of the install).
+
+## 15. A + B conditions on c9c86e92 (2026-12-08 00:05Z, relayed), answered before attempt 3 is read
+
+- A (1), code: `consolidate_posed` builds `staged = {**live, P: copy}` and reads every other actor with
+  `held_output_record(p, staged)`, which reads a composite's parts through `registry[part].read_held`
+  on that staged registry, so a dependent of P reads the staged copy carrying the installed rows.
+  `_g9_composite_probe(q, copies)` reads parts from `{**live, **copies}` the same way. GUARD_OTHERS is
+  now judged before GUARD_PROBE (comment in brain.py), so the held_out red names the guard that fires.
+- A (1), red `test_a_an_install_that_moves_a_dependent_composite_is_refused_by_the_others_guard`: a
+  composite c1d over (ii.xor, ii.twin) on a private brain. The twin install is real (twin's held
+  answers go GOAL GOAL GOAL GOAL -> GOAL GREET GREET GOAL). The composite's own held read is PLANTED as a
+  join of its delivered part answers, because the fixture composite's unit reads nothing (its held_out
+  did not move under the real install with the unit as built: found, disclosed). GUARD_OTHERS refuses;
+  twin's weights, the source journal and c1d's held_out are unchanged. Mutant: reading others from the
+  live registry instead of `staged` fails the red.
+- A (2): owed row, a copy-invariant fixture plant. Until it lands, every guard result on this fixture
+  carries the label "fixture plants by live identity".
+- B HIGH (i), red `test_b_codec_copies_of_unplanted_really_taught_and_solved_actors_read_byte_equal`:
+  on a port Brain, codec copies (`_g9_copy_slice`) of a really taught and solved ii.xor, a solved
+  ii.twin and a solved composite read held_out byte-equal to the live actors, staged one at a time and
+  all together. Nothing planted. So attempt 2's difference was the fixture's live-identity plant, not
+  codec loss.
+- 37 reds pass in tests/test_posed_sleep_install.py.
+- A + B confirmed 809ff6745 (00:26-00:27Z, relayed). A: the dependent red proves routing, not a real
+  composite's response; the owed copy-invariant fixture row also covers "a composite whose unit actually
+  reads", so the guard is shown once on a computing composite. B: HIGH closed by (i); in the dev-gate
+  record attempt 2's GUARD_OTHERS refusal is an instrument artefact (fixture plant on a copy, this
+  section), listed as a stopped attempt with nothing read.

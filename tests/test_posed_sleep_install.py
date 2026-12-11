@@ -283,14 +283,11 @@ def test_3_a_planted_change_to_another_actors_held_output_refuses(monkeypatch):
         a = _bind_capped(brain)
         w, n = _w(a), len(_sources())
         real = type(brain).held_output_record
-        calls = {"n": 0}
 
-        def moved(self, pid, actors=None):
+        def moved(self, pid, actors=None):  # planted: xor's record moves once TWIN is installed
             rec = real(self, pid, actors)
-            if pid == XOR:
-                calls["n"] += 1
-                if calls["n"] > 1:
-                    rec = {**rec, "digest": "planted"}
+            if pid == XOR and actors is not None and _w(actors[TWIN]) != w:
+                rec = {**rec, "digest": "planted"}
             return rec
 
         monkeypatch.setattr(type(brain), "held_output_record", moved)
@@ -307,11 +304,9 @@ def test_4_a_planted_composite_probe_change_refuses(monkeypatch):
         a = _bind_capped(brain, key=False, first=10)
         brain.bind_part_d_reader(_q_factory(brain))
         w, n = _w(a), len(_sources())
-        calls = {"n": 0}
 
-        def probe(self, pid, copies):
-            calls["n"] += 1
-            return ["GREET"] if calls["n"] == 1 else ["GOAL"]
+        def probe(self, pid, copies):  # planted: the probe moves once TWIN is installed
+            return ["GOAL"] if TWIN in copies and _w(copies[TWIN]) != w else ["GREET"]
 
         monkeypatch.setattr(type(brain), "_g9_composite_probe", probe)
         with pytest.raises(PosedRefused, match="CONSOLIDATE_GUARD_PROBE"):
@@ -335,6 +330,78 @@ def test_b_the_guards_never_write_the_live_actor(monkeypatch):
         row = brain.consolidate_posed(TWIN, night=1)
         assert live and all(x == w for x in live)
         assert _w(brain._g9_actors[TWIN]) == row["rows"] != w
+
+
+def test_b_a_staged_copy_that_reads_differently_before_any_change_refuses(monkeypatch):
+    """Dev-gate finding (2026-12-07): the guard is sound only if the staged copy, unchanged, reads
+    as the live actors do. A planted difference on the staged registry alone refuses by name."""
+    with _private_brain() as (brain, _):
+        _bind(brain, problem_id=XOR, origin="constructed", first=20)
+        a = _bind_capped(brain)
+        w, n = _w(a), len(_sources())
+        real = type(brain).held_output_record
+
+        def staged_differs(self, pid, actors=None):
+            rec = real(self, pid, actors)
+            return rec if actors is None or pid != XOR else {**rec, "digest": "copy artefact"}
+
+        monkeypatch.setattr(type(brain), "held_output_record", staged_differs)
+        with pytest.raises(PosedRefused, match="CONSOLIDATE_GUARD_UNSOUND"):
+            brain.consolidate_posed(TWIN, night=1)
+        _unchanged(brain, TWIN, w, n)
+
+
+def test_a_an_install_that_moves_a_dependent_composite_is_refused_by_the_others_guard():
+    """A 00:05Z (1): dependents read through the STAGED P. A composite over (ii.xor, ii.twin). The
+    install on ii.twin is real (twin's held answers go GOAL GOAL GOAL GOAL -> GOAL GREET GREET
+    GOAL). The composite's own held read is PLANTED as a join of its delivered part answers (the
+    fixture composite's unit reads nothing, as in the part-change reds), so its held_out moves only
+    if `held_output_record(c, staged)` delivers staged twin's answers. GUARD_OTHERS refuses."""
+    from test_g10_alpha_route import Q, _q_factory
+
+    with _private_brain() as (brain, _):
+        _bind(brain, problem_id=XOR, first=0, origin="constructed")
+        a = _bind_capped(brain, key=False, first=10)
+        brain.bind_part_d_reader(_q_factory(brain))
+        q = brain._g9_actors[Q]
+        real = q.read_held
+
+        def joined(turns, parts=None, **kw):
+            real(turns, parts=parts, **kw)  # the capture seam still records drives
+            return "+".join(parts)
+
+        q.read_held = joined
+        before = brain.held_output_record(Q)
+        w, n = _w(a), len(_sources())
+        with pytest.raises(PosedRefused, match="CONSOLIDATE_GUARD_OTHERS"):
+            brain.consolidate_posed(TWIN, night=1)
+        _unchanged(brain, TWIN, w, n)
+        assert brain.held_output_record(Q) == before
+
+
+def test_b_codec_copies_of_unplanted_really_taught_and_solved_actors_read_byte_equal():
+    """B 00:05Z HIGH (i): on a port Brain, codec copies (the guard's `_g9_copy_slice`) of a really
+    taught and solved ii.xor, a solved ii.twin and a solved composite read held_out byte-equal to
+    the live actors, staged one at a time and all together. Nothing planted."""
+    from test_g10_composite_port import Q, _bind_q, _quiet_parts
+    from test_multi_problem_port_2b import _port_brain
+    from test_multi_problem_port_2di import _teach
+
+    with _port_brain() as (brain, _):
+        a, _b = _quiet_parts(brain)
+        _teach(brain, a)
+        _bind_q(brain, w_target=0.9)
+        for pid in (XOR, TWIN, Q):
+            brain._g9_apply_source({"op": "solved", "problem_id": pid})
+        assert "composite_solved" in brain._g9_actors[Q].factory
+        live = {p: brain.held_output_record(p)["digest"] for p in brain._g9_actors}
+        copies, _ = brain._g9_copy_slice(brain._g9_slice_pids(Q))
+        assert set(copies) == {XOR, TWIN, Q}
+        staged_all = {**brain._g9_actors, **copies}
+        assert {p: brain.held_output_record(p, staged_all)["digest"] for p in live} == live
+        for one in copies:
+            staged = {**brain._g9_actors, one: copies[one]}
+            assert {p: brain.held_output_record(p, staged)["digest"] for p in live} == live
 
 
 # ---- 5 + F1. journal, replay never re-solves, crash safety ----------------------------------
@@ -368,6 +435,39 @@ def test_5_replay_applies_the_recorded_rows_byte_equal_and_never_re_solves(monke
             again.close()
             del again
             gc.collect()
+
+
+def test_5_a_checkpoint_after_the_install_restores_the_installed_reader():
+    """Dev-gate finding (2026-12-07): the carrier's factory holds `installed`, and every restore
+    re-checks the bind factory; a checkpoint written after an install must restore."""
+    with _private_brain() as (brain, _):
+        _bind_capped(brain)
+        row = brain.consolidate_posed(TWIN, night=1)
+        assert brain._flush_interaction_learner()  # the checkpoint is AFTER the install
+        again = _restart(brain)
+        try:
+            assert again._r2_fault is None and again._g9_refused == {}
+            a = again._g9_actors[TWIN]
+            assert _w(a) == row["rows"] and a.factory["installed"]["night"] == 1
+            copies, _ = again._g9_copy_slice((TWIN,))  # the trial fork's codec copy round-trips
+            assert copies[TWIN].factory["installed"] == a.factory["installed"]
+        finally:
+            again.close()
+            del again
+            gc.collect()
+
+
+@pytest.mark.parametrize("mark", posed_problem.POST_BIND_MARKS)
+def test_b_a_bind_row_carrying_a_post_bind_mark_is_refused(mark):
+    """B 23:19Z LOW: the marks arrive only through their own rows; a live or replayed bind row
+    carrying one is refused by posed_source (the bind check reads the plain factory field set)."""
+    with _private_brain() as (brain, _):
+        a = _bind_capped(brain)
+        factory = {**a.factory, mark: {"planted": True}}
+        with pytest.raises(PosedRefused, match="factory fields"):
+            posed_problem.posed_source({"op": "bind", "problem_id": TWIN, "factory": factory})
+        with pytest.raises(PosedRefused, match="factory fields"):
+            brain._g9_apply_source({"op": "bind", "problem_id": "ii.xor", "factory": factory})
 
 
 def test_5_an_older_build_refuses_the_consolidate_row():

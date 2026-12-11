@@ -275,7 +275,7 @@ def test_r_witness_column_restores_actor():
         def state():
             raw = json.dumps(a.snapshot(), default=repr, sort_keys=True)
             return (
-                re.sub(r" at 0x[0-9a-f]+", "", raw),
+                re.sub(r" at 0x[0-9a-fA-F]+", "", raw),
                 a.reader.drive._pool.fingerprint(),
                 a.population.state(),
                 a.port,
@@ -345,7 +345,7 @@ def test_r_witness_column_refuses_a_probe_the_bind_refuses_and_restores(signed):
 
         def state():
             raw = json.dumps(a.snapshot(), default=repr, sort_keys=True)
-            return re.sub(r" at 0x[0-9a-f]+", "", raw), a.population.state(), a.port
+            return re.sub(r" at 0x[0-9a-fA-F]+", "", raw), a.population.state(), a.port
 
         before = state()
         probe = GrownUnit(101, (1.0,) * 52, THETA, WINDOW, -1, (0.0,) * n_out)

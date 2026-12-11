@@ -832,6 +832,13 @@ def _leaky_tap():
     return _tap_fault("leaky_tap")
 
 
+def _leaky_activity_tap():
+    # a tap whose per-event activity is the NEXT delivery's rates (one event of look-ahead): the
+    # planted leak that reaches pool-act, which reads the activity and never w@b (causality red
+    # design 2026-12-11, B's Q2)
+    return _tap_fault("leaky_activity")
+
+
 def _writing_tap():
     # a tap that adds 1e-3 to the grower's W[0, 0] as it reads (read-only is its contract)
     return _tap_fault("writing_tap")
@@ -1114,6 +1121,9 @@ class _Tap:
         if _FAULT["tap"] == "leaky_tap":
             # the leak: the weights the grower ends the whole replay with, not the weights at b
             self.at = dict(self.at, W=_grower_w(engine), crc_W=_crc(engine._model.W))
+        elif _FAULT["tap"] == "leaky_activity":
+            # the leak pool-act can read: each delivery's slot holds the next delivery's rates
+            self.activity = [*self.activity[1:], self.activity[-1]]
         return {
             "b": self.b,
             **identity,
@@ -1176,7 +1186,16 @@ def _belongs(side, identity, count):
 #   twice through instruments/port_charge_probe.replay_twice for a port-charge A/B; this is G1's recorded
 #   event schedule replayed into the grower (site read). Extended in place for G1(b), not duplicated.
 def replay(
-    stream, arm, mode="causal", *, mutate=None, readout=True, pool=None, tap=None, side=None
+    stream,
+    arm,
+    mode="causal",
+    *,
+    mutate=None,
+    readout=True,
+    pool=None,
+    tap=None,
+    side=None,
+    buffer=False,
 ):
     """Replay the recorded event schedule, rejecting missing gate evidence.
 
@@ -1218,10 +1237,10 @@ def replay(
     ):
         raise ValueError("REFUSED: library policy changed")
     with rp._blas_threads(1):  # section 2.2: the readout's products and solves at one BLAS thread
-        return _replay(stream, arm, mode, mutate, readout, pool, tap, side)
+        return _replay(stream, arm, mode, mutate, readout, pool, tap, side, buffer)
 
 
-def _replay(stream, arm, mode, mutate, readout, pool, tap=None, side=None):
+def _replay(stream, arm, mode, mutate, readout, pool, tap=None, side=None, buffer=False):
     started = time.perf_counter()
     rows = mutate if mutate is not None else stream
     source_digest = _source_digest(rows)
@@ -1278,6 +1297,7 @@ def _replay(stream, arm, mode, mutate, readout, pool, tap=None, side=None):
     )
     predictions, fallbacks, phi, refits = [], [], [], []
     guesses = []
+    digests = []
     history_x, history_c = [], []
     events = rows["events"]
     sleep = rows["sleep"]
@@ -1330,6 +1350,8 @@ def _replay(stream, arm, mode, mutate, readout, pool, tap=None, side=None):
             if unit is not None and item.get("segment") in SCORED_SEGMENTS:
                 unit.rows.append(features)
             engine.observe(features, c)
+            if buffer:  # A+B 2026-12-11 Q4: the grower's buffer, read after each event (no write)
+                digests.append(_buffer_digest(engine))
             history_x.append(x)
             history_c.append(c)
             state["event"] += 1
@@ -1392,6 +1414,8 @@ def _replay(stream, arm, mode, mutate, readout, pool, tap=None, side=None):
         "readout": None,
         "pool": None if unit is None else unit.finish(),
     }
+    if buffer:
+        result["buffer"] = digests
     if guide is not None:
         result["readout"] = {"predictions": guesses, "fingerprint": guide.fingerprint()}
     if recorder is not None:
@@ -1877,6 +1901,17 @@ def check_transport_timing(stream, *, b=TRANSPORT_B, late=LATE_TAP_EVENTS):
     }
 
 
+def _phi_kept(base, other, cut):
+    """The honest feature condition: the arm's per-event feature digests for events before the first
+    mutated one (0-based index cut - 1) are byte-equal. Exact bytes within one platform and process;
+    a cross-platform run compares per platform only."""
+    return base["phi"][: cut - 1] == other["phi"][: cut - 1]
+
+
+def _first_diff(a, b):
+    return next((i for i, (x, y) in enumerate(zip(a, b, strict=True)) if x != y), None)
+
+
 # 2.10: R-a2's three cuts (all after b) on pool-copy and pool-act. Each stream, the recording and its
 # suffix mutation, is tapped afresh (a side tap belongs to its own stream); the grower's predictions
 # at t <= cut must be unchanged, and the re-taken weights at b equal the original's.
@@ -1888,7 +1923,18 @@ def check_transport_timing(stream, *, b=TRANSPORT_B, late=LATE_TAP_EVENTS):
 def check_transport_causality(stream, spec, *, b=TRANSPORT_B, cuts=None, registered=False):
     """Section 16a (D-1 record, dated 2026-12-05): a cut whose mutated suffix leaves the final W
     fingerprint unchanged "did not reach" and counts toward neither the pass nor the leaky-tap red;
-    a REGISTERED call refuses such a cut (the registered cuts are checked before any data)."""
+    a REGISTERED call refuses such a cut (the registered cuts are checked before any data).
+
+    Causality red design (2026-12-11, A+B): the leak is read where it enters each transport arm, its
+    per-event feature digests `phi`, and through its scored predictions; the honest arms must keep
+    both before the cut. `mutate_suffix(stream, cut)` changes events from 0-based index cut - 1, so
+    the unchanged feature prefix is phi[:cut - 1] (predictions[:cut] stay causal: a prediction is made
+    before its event is observed). Each arm has a planted leak that reaches it: pool-copy reads w@b
+    (the leaky tap lists the final W), pool-act reads the activity (the leaky-activity tap holds the
+    next delivery's rates). A cut where a planted leak equals the honest tap byte for byte is INVALID,
+    never a pass. phi equality is exact bytes within one platform and process. The pre-fix red read
+    predictions only and was seed-fragile (it missed at cut 40 at a204eb804, at cut 24 later); it
+    stays reported as `leak_predictions`."""
     count = len(stream["events"])
     cuts = (count // 4, count // 2, 3 * count // 4) if cuts is None else tuple(cuts)
     if any(isinstance(cut, bool) or not isinstance(cut, int) for cut in cuts):
@@ -1901,18 +1947,22 @@ def check_transport_causality(stream, spec, *, b=TRANSPORT_B, cuts=None, registe
         raise ValueError(
             f"REFUSED: every cut must lie before the end of the stream ({count} events): {cuts}"
         )
+    arms = ("pool-copy", "pool-act")
+    faults = {"pool-copy": _leaky_tap, "pool-act": _leaky_activity_tap}
     honest = replay(stream, "a", tap=b)
-    taps = {"honest": honest["tap"]}
     final_w = honest["refits"][-1]["fingerprint"]["W"] if honest["refits"] else None
-    with _leaky_tap():
-        taps["leaky"] = replay(stream, "a", tap=b)["tap"]
-    base = {
-        arm: replay(stream, arm, pool=spec, side=taps["honest"])
-        for arm in ("pool-copy", "pool-act")
-    }
-    leaked = replay(stream, "pool-copy", pool=spec, side=taps["leaky"])
-    kept = {arm: [] for arm in base}
-    same_weights, changed_by_leak, reached = [], [], []
+    leaky = {}
+    for arm in arms:
+        with faults[arm]():
+            leaky[arm] = replay(stream, "a", tap=b)["tap"]
+    base = {arm: replay(stream, arm, pool=spec, side=honest["tap"]) for arm in arms}
+    leaked = {arm: replay(stream, arm, pool=spec, side=leaky[arm]) for arm in arms}
+    preds = {arm: [] for arm in arms}
+    phis = {arm: [] for arm in arms}
+    first = {arm: [] for arm in arms}
+    leak_p = {arm: [] for arm in arms}
+    leak_f = {arm: [] for arm in arms}
+    same_weights, reached, valid = [], [], []
     for cut in cuts:
         changed = mutate_suffix(stream, cut, stream["seed"] + cut)
         mutated = replay(changed, "a", tap=b)
@@ -1926,45 +1976,95 @@ def check_transport_causality(stream, spec, *, b=TRANSPORT_B, cuts=None, registe
             )
         if not reached[-1]:
             continue
-        same_weights.append(tap["w_at_b"]["crc_W"] == taps["honest"]["w_at_b"]["crc_W"])
-        for arm in kept:
+        same_weights.append(tap["w_at_b"]["crc_W"] == honest["tap"]["w_at_b"]["crc_W"])
+        taps = {}
+        for arm in arms:
+            with faults[arm]():
+                taps[arm] = replay(changed, "a", tap=b)["tap"]
+        # vacuity: each planted leak must differ from the honest tap on this mutated stream
+        valid.append(
+            taps["pool-copy"]["w_at_b"]["crc_W"] != tap["w_at_b"]["crc_W"]
+            and taps["pool-act"]["activity"] != tap["activity"]
+        )
+        for arm in arms:
             other = replay(changed, arm, pool=spec, side=tap)
-            kept[arm].append(base[arm]["predictions"][:cut] == other["predictions"][:cut])
-        with _leaky_tap():
-            leaky = replay(changed, "a", tap=b)["tap"]
-        other = replay(changed, "pool-copy", pool=spec, side=leaky)
-        changed_by_leak.append(leaked["predictions"][:cut] != other["predictions"][:cut])
+            preds[arm].append(base[arm]["predictions"][:cut] == other["predictions"][:cut])
+            phis[arm].append(_phi_kept(base[arm], other, cut))
+            first[arm].append(_first_diff(base[arm]["phi"], other["phi"]))
+            leak = replay(changed, arm, pool=spec, side=taps[arm])
+            leak_p[arm].append(leaked[arm]["predictions"][:cut] != leak["predictions"][:cut])
+            leak_f[arm].append(leaked[arm]["phi"][: cut - 1] != leak["phi"][: cut - 1])
+    kept = {arm: [p and f for p, f in zip(preds[arm], phis[arm], strict=True)] for arm in arms}
+    caught = {arm: [p or f for p, f in zip(leak_p[arm], leak_f[arm], strict=True)] for arm in arms}
     return {
         "verdict": bool(
             any(reached)
+            and all(valid)
             and all(all(v) for v in kept.values())
             and all(same_weights)
-            and all(changed_by_leak)
+            and all(all(v) for v in caught.values())
         ),
         "numbers": {
             "cuts": list(cuts),
             "reached": reached,
+            "valid": valid,
             **kept,
+            "predictions_kept": preds,
+            "phi_kept": phis,
+            "honest_phi_first_diff": first,
             "tap_crc_unchanged": same_weights,
         },
-        "red": {"leaky_tap": changed_by_leak},
+        "red": {
+            "leaky_tap": caught["pool-copy"],
+            "leaky_activity": caught["pool-act"],
+            "leak_predictions": leak_p,
+            "leak_phi": leak_f,
+        },
     }
 
 
 # 2.10: arm (a) with the tap on and off is equal on GROWER_KEYS and on the reference readout's
 # predictions and fingerprint. RED: a writing tap must change them. Since T2 a W write is refused by
 # guard 2 first, so the red writes the grower's last buffered input (1e-3; D-1 record section 16a).
+def _buffer_digest(engine):
+    # one CRC over the grower's buffered inputs and targets (read only)
+    return zlib.crc32(json.dumps([engine._buf_x, engine._buf_y], separators=(",", ":")).encode())
+
+
+def _buffer_red(off, written):
+    return off["buffer"] != written["buffer"]
+
+
 def check_tap_read_only(stream, *, b=TRANSPORT_B):
-    off = replay(stream, "a")
-    on = replay(stream, "a", tap=b)
+    """A+B 2026-12-11 (Q4): the read-only red is judged on the grower's BUFFER digest (one CRC of
+    _buf_x and _buf_y after each event), where the 16a plant (newest row's feature 0 + 1e-3 at b)
+    lands. The downstream keys are reported beside it, never the condition: marginal_holdout picks
+    by recency, so the newest buffered row is always held out and a write there reaches no fit."""
+    off = replay(stream, "a", buffer=True)
+    on = replay(stream, "a", tap=b, buffer=True)
     grower = {key: on[key] == off[key] for key in GROWER_KEYS}
     readout = on["readout"] == off["readout"]
+    same_buffer = on["buffer"] == off["buffer"]
     with _writing_input_tap():
-        written = replay(stream, "a", tap=b)
-    red = any(written[key] != off[key] for key in GROWER_KEYS)
+        written = replay(stream, "a", tap=b, buffer=True)
+    red = _buffer_red(off, written)
+    first = next(
+        (
+            i
+            for i, (x, y) in enumerate(zip(off["buffer"], written["buffer"], strict=True))
+            if x != y
+        ),
+        None,
+    )
     return {
-        "verdict": bool(all(grower.values()) and readout and red),
-        "numbers": {"grower": grower, "readout": readout},
+        "verdict": bool(all(grower.values()) and readout and same_buffer and red),
+        "numbers": {
+            "grower": grower,
+            "readout": readout,
+            "buffer": same_buffer,
+            "buffer_first_diff": first,
+            "downstream": {key: written[key] != off[key] for key in GROWER_KEYS},
+        },
         "red": red,
     }
 
@@ -2402,7 +2502,9 @@ def main():
         print(
             f"G1(c) transport on the 48-event fixture at b {fixture_b}: channels, timing (late tap "
             f"fails ii: {timing['red']['late_fails_ii']}, i: {timing['red']['late_fails_i']}), "
-            f"causality at cuts 24/32/40 (leaky tap changed {causality['red']['leaky_tap']}), "
+            f"causality at cuts 24/32/40 (leaky tap changed {causality['red']['leaky_tap']}, "
+            f"leaky activity {causality['red']['leaky_activity']}, argmax-only "
+            f"{causality['red']['leak_predictions']}), "
             "tap read-only (writing tap changed it), encoder norm and refusals OK"
         )
         print("memory_diagnostic self-check OK")

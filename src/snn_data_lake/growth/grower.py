@@ -189,6 +189,9 @@ def admit_percept(engine, model, labels, ticket, *, batch_id, survivors, inherit
             "birth_sleep": int(
                 engine._sleep_n
             ),  # T5 (O-C): the sleep that drew it may not judge it
+            # restart state (grower-restart-state-DESIGN-1211.md sec 8.3): the GLOBAL pair count at
+            # birth, so a restart restores the candidate's post-birth slice exactly
+            "birth_mark": int(engine._appended),
             "placement_source": PLACEMENT_SOURCE,
             "placement_inputs": {
                 "site": list(PERCEPT_SITE),
@@ -264,6 +267,15 @@ def _state_digest(ids, digests):
     return hashlib.sha256(body.encode()).hexdigest()
 
 
+def estop_queued(acts):
+    """grower-refit-estop-yield-DESIGN-1211.md r1: True when the cockpit's arm queue holds an EMERGENCY_STOP.
+    A read-only peek under the queue's own mutex: nothing is taken, moved or reordered. The daemon's owner wires
+    it as `engine.abort_check` (the wiring line is theirs)."""
+    q = acts._q
+    with q.mutex:
+        return any(cmd == "EMERGENCY_STOP" for _, cmd in q.queue)
+
+
 def commit_percept(engine):
     """THE percept commit (one-grower T5, owner ruling O-C; record d1 section 4): at a sleep later than
     their birth, judge the pending candidates on the transitions buffered after the latest of their
@@ -324,6 +336,20 @@ def commit_percept(engine):
     retention = engine.retention_probe is None or bool(engine.retention_probe(list(kept)))
     if not retention:
         pruned, kept = pruned + kept, []
+    # design r1.1 decision 2 (owner 2026-12-11). Skipped when the retention probe failed: that prune
+    # is the probe's own authority over every solved problem (reviewer A on PR 67)
+    if getattr(engine, "full_history", False) and pruned and retention:
+        held = {engine._unit_ids[j] for j in engine._answer_protect(m, len(engine._unit_ids))}
+        rescued = [u for u in pruned if u in held]  # an archived answer needs it: committed
+        # G3 LOW on PR 67: the probe judged `kept` before the rescue, so the final set is probed again;
+        # a breach refuses the whole rescue (the probe's authority stands) and is recorded
+        if rescued and engine.retention_probe is not None:
+            if not bool(engine.retention_probe(list(kept + rescued))):
+                engine.rescue_refused += 1
+                rescued = []
+        kept = kept + rescued
+        pruned = [u for u in pruned if u not in set(rescued)]
+    m.yield_check = None  # grower-refit-estop-yield r1: no yield from here on (the commit's writes)
     sid = _sleep_id(now)
     keep_rows = [i for i in range(len(engine._unit_ids)) if engine._unit_ids[i] not in set(pruned)]
     ids = [engine._unit_ids[i] for i in keep_rows]
@@ -554,11 +580,17 @@ def migrate_legacy_percept(
     return list(marker["unit_ids"])
 
 
-def _fold_pending(ledger, births, ids):
+def _fold_pending(ledger, births, ids, mark_now):
     """T5 (O-C, record d1 section 4 item 4): the active units with a birth sleep and no COMMITTED
-    verdict are PENDING, restored exactly (mark 0: only rows buffered after the restart are certainly
-    post-birth); and the highest sleep number the ledger has seen, so sleep ids are never reused. A
-    birth row written before T5 carries no birth sleep and is read as committed (disclosed)."""
+    verdict are PENDING, restored with their `birth_mark` (the global pair count at birth); a legacy
+    birth row without one keeps T5's rule "only rows buffered after the restart are certainly
+    post-birth": mark = `mark_now`, the global count at restore, and is named in the returned list
+    (grower-restart-state-DESIGN-1211.md sec 9.2). Also the highest sleep number the ledger has seen
+    (`percept_sleep` markers, sleep_save rows, birth sleeps), so sleep ids are never reused and a
+    restart resumes the live count (sec 9.1). A birth row written before T5 carries no birth sleep and
+    is read as committed (disclosed)."""
+    from snn_data_lake.growth.neurogenesis_engine import SLEEP_MARK_KIND
+
     rows = ledger.rows()
     # one pass for the committed (sleep_id, mask_digest) pairs (reviewer A C2 on T5: a per-row
     # mask_committed rescans the lake); the same match mask_committed makes, both fields as text
@@ -575,13 +607,20 @@ def _fold_pending(ledger, births, ids):
         and (str(r.get("sleep_id")), str(r.get("mask_digest"))) in committed
     }
     seen = [int(r["sleep_n"]) for r in rows if r.get("kind") == "sleep_save" and "sleep_n" in r]
+    seen += [int(r["sleep_n"]) for r in rows if r.get("kind") == SLEEP_MARK_KIND and "sleep_n" in r]
     seen += [int(b["birth_sleep"]) for b in births.values() if "birth_sleep" in b]
-    pending = {
-        u: {"sleep": int(births[u]["birth_sleep"]), "mark": 0}
-        for u in ids
-        if u in births and "birth_sleep" in births[u] and u not in judged
-    }
-    return pending, max(seen, default=0)
+    pending, legacy = {}, []
+    for u in ids:
+        b = births.get(u)
+        if b is None or "birth_sleep" not in b or u in judged:
+            continue
+        if "birth_mark" in b:
+            mark = int(b["birth_mark"])
+        else:
+            mark = int(mark_now)
+            legacy.append(u)
+        pending[u] = {"sleep": int(b["birth_sleep"]), "mark": mark}
+    return pending, max(seen, default=0), legacy
 
 
 def _refuse(engine, exc):
@@ -710,7 +749,8 @@ def restore_percept(
                 for i, u in enumerate(ids)
             ]
             next_batch = max(engine._next_batch, ledger.next_batch_id())
-            pending, sleep_n = _fold_pending(ledger, births, ids)
+            pending, sleep_n, legacy_pending = _fold_pending(ledger, births, ids, engine._appended)
+            report["legacy_pending"] = legacy_pending
         except Exception as exc:  # reviewer A C1: any rebuild error refuses
             return _refuse(engine, exc)
         engine._next_batch = next_batch
@@ -992,7 +1032,10 @@ class PerceptProblem:
                     report["resumed_at_c"], self._resumed = self._resumed, None
                 self._open(n, report)
             return
-        r = int(eng._appended)
+        # rows appended by THIS process: `_appended` is the global pair count since the restart-state
+        # row (grower-restart-state-DESIGN-1211.md sec 10), the hydrated total is where it started
+        origin = eng.transition_origin
+        r = int(eng._appended) - (int(origin["total"]) if origin is not None else 0)
         if reading == UNSOLVED and r - self._last_r >= RESTART_SPACING:
             self._last_r = r
             self._open(

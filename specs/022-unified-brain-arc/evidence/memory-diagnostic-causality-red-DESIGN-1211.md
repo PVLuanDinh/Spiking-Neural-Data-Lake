@@ -1,0 +1,145 @@
+# memory_diagnostic causality red at cut 24: diagnosis and proposed fix (r0)
+
+Date: 2026-12-11. Owner: G3 runners thread (PR 23). Status: DESIGN r0, nothing built. Blocks the G3 landing
+(claude/land-g3-main-1210). Instrument: src/snn_data_lake/instruments/memory_diagnostic.py,
+`check_transport_causality`, self-check on the 48-event fixture (b 16, registered cuts 24/32/40).
+
+## 1. What fails (reproduced on PR 23 head 1250a5d94, cloud, 1 min 55 s)
+
+```
+{'verdict': False, 'numbers': {'cuts': [24, 32, 40], 'reached': [True, True, True],
+ 'pool-copy': [True, True, True], 'pool-act': [True, True, True], 'tap_crc_unchanged': [True, True, True]},
+ 'red': {'leaky_tap': [False, True, True]}}
+```
+
+Every honest condition holds at every cut: every cut reaches the final W, both transport arms'
+predictions before each cut are unchanged, and the tap's W at b is unchanged. What fails is the RED: the
+leaky tap (which lists the final W as the weights at b) does not change pool-copy's predictions before
+cut 24. So the instrument loses its teeth at cut 24. No arm leaks.
+
+## 2. Cause (dev probe, scratch /tmp/mdiag, nothing counted)
+
+- The red reads only pool-copy's argmax `predictions[:cut]`. The leak enters pool-copy's FEATURES from
+  event b (16) on, but whether it flips an argmax depends on how far the mutated stream's final W sits
+  from the original's. At cut 24 only 8 predictions (16-23) read the tap, and none flips. At cuts 32 and 40
+  some do (25, 31 / 25, 31, 36, 37).
+- The leaked features DO differ before cut 24. Per-event feature digests `phi` (exact CRC of the arm's
+  features) differ at events 18, 20, 21 (0-based) under the leaky tap. The readout's own predictions differ
+  at 21 and 22.
+- Why it moved between builds: c2418a74 (each refit seeded from (seed, batch id)) changed every refit's W,
+  so which argmax flips changed. At a204eb804 the red missed at cut 40; after the 16a "reached" fold it
+  missed at cut 24. An argmax-only red is fragile to any W change. Disabling the refit seed alone does not
+  clear it, because the sensitivity, not the seed, is the problem.
+- Index note: `mutate_suffix(stream, cut)` changes events numbered >= cut (1-based), i.e. 0-based index
+  >= cut - 1. `predictions[:cut]` is still causal because a prediction is made before its event is
+  observed. `phi[i]` is computed from event i itself, so the unchanged prefix for features is
+  `phi[:cut - 1]`. Measured: honest `phi` first differs at index 23 for cut 24, so `phi[:23]` is equal.
+
+## 3. Proposal (recommended): read the leak where it enters, on both sides
+
+Per reached cut, in `check_transport_causality`:
+- Honest side, STRICTER: both transport arms must keep `predictions[:cut]` (as today) AND
+  `phi[:cut - 1]` byte-equal under the mutated stream's honest tap. The features an arm computed from the
+  prefix plus w@b may not move.
+- Red: the leaky tap must change pool-copy's `predictions[:cut]` OR `phi[:cut - 1]`. A leak is caught
+  where it enters the arm (its features read the final W), not only once it flips an argmax.
+- `numbers` and `red` report both observables separately per cut (`leak_predictions`, `leak_phi`), so the
+  argmax-only reading stays visible.
+- Nothing is skipped, loosened on the honest side, or re-pinned. The cuts (24/32/40), b (16), fixture and
+  seeds are unchanged.
+
+Expected on this fixture (from the probe): honest phi[:cut - 1] equal at all three cuts; leak_phi True at
+24/32/40; leak_predictions False/True/True.
+
+Reds (written before the build, own commit):
+- R1: the self-check passes with both observables, and reports leak_predictions [False, True, True].
+- R2 (honest-side teeth): a planted tap whose per-event activity reads one event past the cut (a
+  look-ahead fault) fails the honest phi condition at every cut where it applies.
+- R3: a leaky tap still fails `verdict` if `phi` is excluded from the red and the cut is 24 (the old
+  reading), so the old fragility stays recorded.
+
+## 4. Alternative considered (not recommended)
+
+- Fixture ruling: treat a reached cut whose leak flips no argmax as "did not bite" and drop it from the red,
+  like "did not reach". This would loosen the red (a cut where the instrument cannot see a leak would no
+  longer fail). Rejected.
+- Changing the cuts, b or the mutation seed: re-pinning, refused by the ask.
+
+## 5. Questions for A + B
+
+- Q1: phi on both sides as in section 3?
+- Q2: does the red stay "pool-copy only" (as today), or also pool-act?
+- Q3: is R2's look-ahead fault acceptable as the honest-side teeth, or do you want a different planted fault?
+
+## 6. A + B confirmed r0 for build (2026-12-11 00:15Z, relayed); built
+
+Folded: phi on both sides over phi[:cut - 1], with the honest phi first difference recorded per cut;
+validity precondition (a planted leak equal to the honest tap is INVALID, not a pass); the docstring
+states phi equality is exact bytes within one platform and process; the old argmax-only red is named
+seed-fragile. Q2 (B, stricter): each arm gets a planted leak that reaches it. pool-act reads only
+`grower_activity`, never w@b (`ARMS["pool-act"] = (rp.N, ("grower_activity",))`, memory_diagnostic.py
+line 301), so the leaky-W tap cannot reach it; its own planted leak is new, `_leaky_activity_tap`
+(each delivery's activity slot holds the NEXT delivery's rates). Both arms report leak_predictions and
+leak_phi.
+
+- Reds' intents 4f9917e99 (before the build). Existing exact red-dict asserts updated to the new
+  structure in the same commit (the old dict had one key; disclosed).
+- Disclosed red edit after the intents: R2b's fault. The intents' sub-flip (1e-6 x the next event's
+  feature 0) moved nothing. The grower's rates saturate (at cut 24 the next event's rates are
+  [1, 1, 0] honest vs [1, 0, 1] mutated: equal sums, equal feature 0), and the pool ignores inputs below
+  about 1e-2. R2b now adds SUB_FLIP x the next event's position-weighted rates to feature 0. Dev
+  calibration (scratch, nothing counted): 0.05 and 0.1 move phi at some cuts only; 0.2 moves phi at all
+  three cuts and flips no argmax; 0.4 flips an argmax at cut 24. SUB_FLIP = 0.2.
+- Results (cloud): the self-check's causality line passes; R1 leak_predictions pool-copy [F, T, T]
+  (the old reading, recorded); leak_phi and both arms' reds [T, T, T]; honest phi first differs at
+  cut - 1 on both arms at every cut; R2 and R2b fail the check through pool-act's phi; R2b keeps every
+  prediction; with the honest phi condition removed (mutant) both pass falsely. tests/
+  test_memory_diagnostic.py: 89 pass; 3 fail before the R2b edit, of which rb6 is the known
+  cloud-environment red (D-1 record 16a, not PR 23's) and the next item is section 7.
+
+## 7. Second latent red behind it: `check_tap_read_only` (the self-check's next assert)
+
+With causality green the self-check reaches the read-only check, and it fails:
+`{'verdict': False, 'numbers': {'grower': all True, 'readout': True}, 'red': False}`. The honest
+read-only conditions hold; the RED (`_writing_input_tap`: `_buf_x[-1][0] += 1e-3` at b, the D-1 record
+16a ruling of 2026-12-05 ~05:03Z) changes none of GROWER_KEYS. It was masked: the causality assert came
+first.
+
+- Cause (measured): the newest buffered row is ALWAYS in the next refit's held-out slice
+  (`ng_snn.marginal_holdout`; every refit after the tap on this fixture has n - 1 in its validation
+  set), so the write only enters the gate's measurement, never a fit, and 1e-3 flips no gate reading.
+- Measured alternatives (scratch): 1e-1 on the newest row moves predictions, fingerprint, refits;
+  1e-3 on the OLDEST row moves fingerprint and refits; 1e-3 on feature 0 of EVERY buffered row moves
+  predictions, fingerprint and refits.
+- Proposal (asked of A + B, Q4): the writing-input tap writes 1e-3 to feature 0 of every buffered row
+  at b (a write the next fit must read, whatever the holdout draws). Alternatives: the oldest row only,
+  or the newest row the next fit trains on (depends on the holdout draw). Not built; the plant is the
+  reviewers' ruling.
+
+## 8. A + B confirmed the causality build f5c6bdd57 and ruled Q4 (2026-12-11 00:28Z, relayed); built
+
+- DATED LINE (2026-12-11), R2b: SUB_FLIP = 0.2 was calibrated on the dev run (this fixture, scratch,
+  nothing counted). The intents' 1e-6 moved nothing because the grower's rates saturate (the next
+  event's rates at cut 24 are [1, 1, 0] honest vs [1, 0, 1] mutated) and the pool ignores input changes
+  below about 1e-2.
+- Q4 ruling: the 16a plant is kept unchanged (`_buf_x[-1][0] += 1e-3` at b). `check_tap_read_only`
+  now compares a byte digest of the grower's buffer (`_buffer_digest`: one CRC of `_buf_x` and `_buf_y`
+  after each event; `replay(..., buffer=True)`, off by default, read only). Honest: the tap-on digest is
+  byte-equal to tap-off at every event. Red: the plant flips the digest (first at event index b = 16).
+  The downstream keys (GROWER_KEYS) are reported beside it as `downstream`, never the condition. No plant
+  change, no re-pin; the fallback (oldest row) was not needed: the digest is read from the engine's
+  buffer lists without touching the grower.
+- Reds' intents 493d50d04 (before the build): read-only red on the digest with buffer_first_diff == b,
+  one digest per event and none by default, and the mutant (red judged on downstream keys alone, the
+  pre-fix red) says no with every downstream key unchanged.
+- FINDING (beside the grower held-out owed row): `ng_snn.marginal_holdout` picks by recency, so the
+  newest buffered row is always in the next refit's held-out slice and a write there never reaches a
+  fit. Measured on this fixture: every refit after the tap holds n - 1 out.
+- Results (cloud): the full self-check passes ("memory_diagnostic self-check OK"; causality leaky tap
+  [T, T, T], leaky activity [T, T, T], argmax-only pool-copy [F, T, T], pool-act [T, F, F]; tap
+  read-only OK). tests/test_memory_diagnostic.py + tests/test_pool_selection.py: 217 pass, 1 skipped,
+  1 fail = rb6, the known cloud-environment red (its cloud readings today 0.5614 / 0.5636 against
+  pinned 0.5551 / 0.5519; not touched here).
+- A + B CONFIRMED df80ff841 (2026-12-11 00:32Z, relayed). A's notes, no change now: the buffer digest is
+  exact within one platform (as phi); it costs O(buffer) per event, so it is not switched on in a counted
+  or long run without a scale line. Any further latent red behind this one goes back to A + B.

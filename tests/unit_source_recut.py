@@ -37,6 +37,7 @@ import pathlib
 import random
 import re
 import sys
+import time
 import zlib
 
 import alpha_retention_port as m
@@ -48,6 +49,8 @@ SEEDS = tuple(range(50190, 50198))  # proposed in intents sec 6; claimed only af
 ARMS = ("GROWTH", "SHAM", "BARE")
 ARM = "RSTDP_D"
 CHECKPOINT, E_CAP, E_HELD = 25, 400, 40
+N_NIGHTS = 16  # sec 9.12 item 1 (= 4|S|, |S| = 4), fixed pre-data (A+B 00:45Z Q1)
+CONE_MOVED = "cone moved by teaching"  # sec 9.12.1: every CAPACITY kind reads w0
 LABEL = "selective growth on one fixture (i.S1C0), fixture width, dev brain seed 0 binds"
 JITTER_LABEL = "jitter on the unit's distinct support texts (items sharing a text shift together)"
 SHAM_P = "SHAM y/p: P's reader drives on its posed key per item (random-feedback form)"
@@ -477,12 +480,83 @@ def _shifted(cand, support_texts, case):
 
 
 # ---- one run ------------------------------------------------------------------------------------
+@contextlib.contextmanager
+def _without_units(brain, unit_ids):
+    """Sec 9.12.2 (B HIGH): the feed with `unit_ids`' columns removed (zeroed after the a2 scope
+    filter, in the population's unit order), for the ablation certificate only."""
+    from snn_data_lake.readout import posed_problem as pp
+
+    real = pp.scoped_feed
+    drop = [u.unit_id in set(unit_ids) for u in brain._g9_population.units]
+
+    def scoped(feed, scopes, actor):
+        rows = real(feed, scopes, actor)
+        return [[0.0 if d else v for v, d in zip(row, drop, strict=True)] for row in rows]
+
+    pp.scoped_feed = scoped
+    try:
+        yield
+    finally:
+        pp.scoped_feed = real
+
+
+def ablation(brain, seed, w0, unit_ids):
+    """Sec 9.12.2: the ablation certificate, one more `consolidate_certificate` (the install's own
+    decision: base read + the 14 signed perturbations, same budget) on the same state with the
+    same w0 (the reader's weights before the install), the seed's admitted units removed from
+    the feed. Live weights are restored; nothing is journaled."""
+    from snn_data_lake.readout import posed_problem as pp
+
+    a = brain._g9_actors[P]
+    neurons = a.reader.learner.neurons
+    live = [list(n.w) for n in neurons]
+    _, episodes, labels = _episodes(seed)
+    try:
+        for n, row in zip(neurons, w0, strict=True):
+            n.w = list(row)
+        with _without_units(brain, unit_ids):
+            _, record = pp.consolidate_certificate(a, episodes, labels)
+    finally:
+        for n, row in zip(neurons, live, strict=True):
+            n.w = row
+    return {k: v for k, v in record.items() if k != "digests"}
+
+
+def necessary(record):
+    """A2 00:31Z: growth is proven necessary only by a ROBUST CAPACITY read (every one of the 14
+    perturbed reads licenses on the CAPACITY side); SEPARABLE, SENSITIVE or UNRESOLVED (budget
+    included) is not proven, and the install is cone-moved."""
+    from snn_data_lake.growth import capacity_certificate as cc
+
+    return (
+        record.get("kind") in cc.CAPACITY_ORDER
+        and record.get("sensitivity_verdict") == "licenses"
+        and record.get("sensitivity_reads_run") == len(cc.SENS_DIRECTIONS) * len(cc.SENS_MAGNITUDES)
+    )
+
+
+def _night(brain, night):
+    """One night: the sleep install's one transaction (sec 9.12 item 1)."""
+    return brain.consolidate_posed(P, night=night)
+
+
 def run(
-    seed, arm, path, *, e_cap=E_CAP, checkpoint=CHECKPOINT, e_held=E_HELD, kill=None, hooks=None
+    seed,
+    arm,
+    path,
+    *,
+    e_cap=E_CAP,
+    checkpoint=CHECKPOINT,
+    e_held=E_HELD,
+    n_nights=N_NIGHTS,
+    kill=None,
+    hooks=None,
 ):
     """One (seed, arm) run, resumable from `path`. `hooks` (reds only) replaces the expensive reads:
     {"certificate": fn(brain, seed), "column": fn(brain, seed, cand, kind),
-     "draw": fn(brain, seed, arm, ordinal, uid, support), "admit": fn(brain, ledger, cand, col)}."""
+     "draw": fn(brain, seed, arm, ordinal, uid, support), "admit": fn(brain, ledger, cand, col),
+     "consolidate": fn(brain, night), "read": fn(brain, seed, d1), "teach_draws": False,
+     "ablation": fn(brain, seed, w0, unit_ids)}."""
     from snn_data_lake.growth import growth_loop as gl
     from snn_data_lake.readout import posed_problem as pp
     from snn_data_lake.readout.interaction_learning import SpikingInteractionLearner as SIL
@@ -492,6 +566,10 @@ def run(
     col_fn = hooks.get("column", column)
     draw_fn = hooks.get("draw", draw)
     admit_fn = hooks.get("admit", admit)
+    night_fn = hooks.get("consolidate", _night)
+    read_fn = hooks.get("read", _read_p)
+    ablation_fn = hooks.get("ablation", ablation)
+    teach_draws = hooks.get("teach_draws", True)
 
     def body(make, log, spy):
         home = make(seed, m.START, m.ARM_Q)
@@ -562,6 +640,57 @@ def run(
         st.step("bind", apply=bind)
         d1 = ctx["d1"]
         ledger = ctx["ledger"]
+
+        def offers(cp, kind):
+            """9.4 draws at a licensed CAPACITY read (teach checkpoint or night): one candidate at a
+            time until one is admitted or the caps; after an admit the judged re-certificate."""
+            if arm == "BARE" or loop.get("stopped") or not gl.source_licensed(kind) or not support:
+                return
+            admits_cap, draws_cap = gl.source_caps(len(support))
+            while loop["admitted"] < admits_cap and loop["draws"] < draws_cap:
+                loop["draws"] += 1
+                loop["ordinal"] += 1
+                ordinal = loop["ordinal"]
+                uid = max(
+                    ledger.next_unit_id(),
+                    max(u.unit_id for u in brain._g9_population.units) + 1,
+                )
+
+                def compute(ordinal=ordinal, uid=uid, sup=support, kind=kind):
+                    cand = draw_fn(brain, seed, arm, ordinal, uid, sup)
+                    return {"cand": cand, **col_fn(brain, seed, cand, kind)}
+
+                def offer(res):
+                    outcome = admit_fn(brain, ledger, res["cand"], res["column"])
+                    if outcome == "admitted":
+                        loop["admitted"] += 1
+                    return outcome
+
+                res = st.step(f"draw:{ordinal}", compute=compute, apply=offer)
+                outcome = st.last_applied
+                cp["offers"].append(
+                    {
+                        "ordinal": ordinal,
+                        "uid": res["cand"]["uid"],
+                        "item": res["cand"]["item"],
+                        "fires_on_support": res["cand"]["fires_on_support"],
+                        "column_seconds": res["seconds"],
+                        "outcome": outcome,
+                    }
+                )
+                if outcome != "admitted":
+                    continue
+                recert = st.step(f"recert:{ordinal}", compute=lambda: cert_fn(brain, seed))
+                judged = gl.judged_lift(recert)
+                cp["offers"][-1]["recert"] = {k: v for k, v in recert.items() if k != "keys"}
+                cp["offers"][-1]["judged"] = judged
+                if judged["lift"]:
+                    cp["offers"][-1]["jitter"] = _jitter(
+                        st, brain, seed, res["cand"], support, cert_fn, ordinal
+                    )
+                    loop["stopped"] = "judged lift"
+                break
+
         checkpoints, solved_at = [], None
         n_out = len(brain._g9_actors[P].reader.learner.responses)
         support = None
@@ -577,7 +706,7 @@ def run(
             t = st.last_applied
             if loop["epoch"] % checkpoint:
                 continue
-            now = _read_p(brain, seed, d1)
+            now = read_fn(brain, seed, d1)
             if now["all_right"] and now["floors"]:
                 solved_at = loop["epoch"]
                 break
@@ -587,82 +716,111 @@ def run(
             if support is None and gl.source_licensed(cert["kind"]):
                 support = cert["support"]
             cp["offers"] = []
-            if (
-                arm != "BARE"
-                and not loop.get("stopped")
-                and gl.source_licensed(cert["kind"])
-                and support
-            ):
-                admits_cap, draws_cap = gl.source_caps(len(support))
-                while loop["admitted"] < admits_cap and loop["draws"] < draws_cap:
-                    loop["draws"] += 1
-                    loop["ordinal"] += 1
-                    ordinal = loop["ordinal"]
-                    uid = max(
-                        ledger.next_unit_id(),
-                        max(u.unit_id for u in brain._g9_population.units) + 1,
-                    )
-
-                    def compute(ordinal=ordinal, uid=uid, sup=support, kind=cert["kind"]):
-                        cand = draw_fn(brain, seed, arm, ordinal, uid, sup)
-                        return {"cand": cand, **col_fn(brain, seed, cand, kind)}
-
-                    def offer(res):
-                        outcome = admit_fn(brain, ledger, res["cand"], res["column"])
-                        if outcome == "admitted":
-                            loop["admitted"] += 1
-                        return outcome
-
-                    res = st.step(f"draw:{ordinal}", compute=compute, apply=offer)
-                    outcome = st.last_applied
-                    cp["offers"].append(
-                        {
-                            "ordinal": ordinal,
-                            "uid": res["cand"]["uid"],
-                            "item": res["cand"]["item"],
-                            "fires_on_support": res["cand"]["fires_on_support"],
-                            "column_seconds": res["seconds"],
-                            "outcome": outcome,
-                        }
-                    )
-                    if outcome != "admitted":
-                        continue
-                    recert = st.step(f"recert:{ordinal}", compute=lambda: cert_fn(brain, seed))
-                    judged = gl.judged_lift(recert)
-                    cp["offers"][-1]["recert"] = {k: v for k, v in recert.items() if k != "keys"}
-                    cp["offers"][-1]["judged"] = judged
-                    if judged["lift"]:
-                        cp["offers"][-1]["jitter"] = _jitter(
-                            st, brain, seed, res["cand"], support, cert_fn, ordinal
-                        )
-                        loop["stopped"] = "judged lift"
-                    break
+            if teach_draws:
+                offers(cp, cert["kind"])
             checkpoints.append(cp)  # after a judged lift draws stop; teaching continues (9.4)
-        stop = _read_p(brain, seed, d1)
+        nights, install_night, night_stop, abl = [], None, None, None
+        faults = []
+        if solved_at is None:  # sec 9.12 item 1: nights only after the teach phase ends unsolved
+            prev = None
+            for k in range(1, n_nights + 1):
+                others = {p: brain.held_output_record(p) for p in held_pids if p != P}
+                draws_before = loop["draws"]
+                night = {"night": k, "offers": []}
+                w0 = [list(n.w) for n in brain._g9_actors[P].reader.learner.neurons]
+
+                def sleep(_, k=k, night=night):
+                    t0 = time.monotonic()
+                    try:
+                        row = night_fn(brain, k)
+                        outcome = "over budget" if row is None else "installed"
+                    except pp.PosedRefused as exc:
+                        outcome = str(exc)[:200]
+                    night["seconds"] = round(time.monotonic() - t0, 3)
+                    return outcome
+
+                st.step(f"night:{k}", apply=sleep)
+                night["outcome"] = outcome = st.last_applied
+                if outcome == "installed":
+                    install_night = k
+                    uids = [
+                        o["uid"]
+                        for c in [*checkpoints, *nights, night]
+                        for o in c.get("offers", ())
+                        if o["outcome"] == "admitted"
+                    ]
+                    # B HIGH 01:31Z: with no admit the ablation IS the install's own certificate
+                    # (SEPARABLE), so it is not recomputed
+                    abl = (
+                        {"kind": "SEPARABLE_IN_CONE", "why": "no admitted unit: the install's own"}
+                        if not uids
+                        else st.step(
+                            f"ablation:{k}",
+                            compute=lambda w0=w0, uids=uids: ablation_fn(brain, seed, w0, uids),
+                        )
+                    )
+                    abl = {**abl, "removed": uids}
+                    moved_k = sorted(
+                        p
+                        for p in others
+                        if not pp.compare_held_out(others[p], brain.held_output_record(p), ())
+                    )
+                    if moved_k:
+                        faults.append(f"held_out moved at install night {k}: {moved_k}")
+                    nights.append(night)
+                    night_stop = "installed: later nights are no-ops"  # A2
+                    break
+                if outcome.startswith("CONSOLIDATE_CAPACITY_TO_GROWTH"):
+                    kind = outcome.split(": ", 1)[1].split(";", 1)[0]
+                    offers(night, kind)
+                nights.append(night)
+                now_digest = digest()
+                if loop["draws"] == draws_before and now_digest == prev:  # B LOW
+                    night_stop = f"early stop: no draw and the state digest equals night {k - 1}'s"
+                    break
+                prev = now_digest
+            else:
+                night_stop = f"all {n_nights} nights run"
+        stop = read_fn(brain, seed, d1)
         held_read = None
-        if stop["all_right"] and stop["floors"]:
+        if install_night is None and stop["all_right"] and stop["floors"]:
             try:
                 for _ in range(e_held):
                     rr._teach(brain, brain._g9_actors[P], P, seed, 1, start=loop["epoch"])
                     loop["epoch"] += 1
-                held_read = _read_p(brain, seed, d1)
+                held_read = read_fn(brain, seed, d1)
             except pp.PosedRefused as exc:
                 held_read = {"refused": str(exc)[:200]}
-        tier = (
-            "SOLVED-HELD"
-            if stop["all_right"]
-            and stop["floors"]
-            and held_read is not None
-            and held_read.get("all_right")
-            else "SOLVED-THIN"
-            if stop["all_right"]
-            else "NOT SOLVED"
+        if install_night is not None:  # Q3: one judge read straight after the install
+            tier = "SOLVED-HELD" if stop["all_right"] and stop["floors"] else "NOT SOLVED"
+            if tier != "SOLVED-HELD":
+                faults.append(f"install not held at the judge read (night {install_night})")
+        else:
+            tier = (
+                "SOLVED-HELD"
+                if stop["all_right"]
+                and stop["floors"]
+                and held_read is not None
+                and held_read.get("all_right")
+                else "SOLVED-THIN"
+                if stop["all_right"]
+                else "NOT SOLVED"
+            )
+        # sec 9.12.2 (B HIGH + A 01:31Z): an install counts only when the ablation certificate
+        # (admitted units removed, same w0) reads a ROBUST CAPACITY kind; otherwise it is "cone
+        # moved by teaching" (BARE always), reported apart, never counted, never a fault
+        cone_moved = install_night is not None and not necessary(abl or {})
+        provenance = (
+            "INSTALLED"
+            if install_night is not None
+            else "LEARNED"
+            if tier == "SOLVED-HELD"
+            else None
         )
         after = {p: brain.held_output_record(p) for p in held_pids}
         moved = sorted(p for p in held_pids if not pp.compare_held_out(before[p], after[p], ()))
         w_max = pp.canonical_out_w_max(n_out, seed)
         max_w = max(max(abs(v) for v in n.w) for n in brain._g9_actors[P].reader.learner.neurons)
-        faults = []
         if moved:
             faults.append(f"held_out moved: {moved}")
         if max_w > w_max:
@@ -674,6 +832,13 @@ def run(
                 "stop_read": stop,
                 "held_read": held_read,
                 "checkpoints": checkpoints,
+                "nights": nights,
+                "install_night": "none" if install_night is None else install_night,
+                "night_stop": night_stop,
+                "provenance": provenance,
+                "cone_moved_by_teaching": cone_moved,
+                "ablation": abl,
+                "counted_solve": tier == "SOLVED-HELD" and not cone_moved,
                 "loop": loop,
                 "held_moved": moved,
                 "max_abs_w": max_w,
@@ -751,8 +916,29 @@ def dev(outdir, arm="GROWTH"):
     print(json.dumps({k: r.get(k) for k in ("tier", "faults", "held_moved", "loop")}, default=str))
 
 
+GUARD_LABEL = "fixture plants by live identity"  # design posed-sleep-install sec 15 (A 2)
+
+
+def judged(outdir, seed, arm):
+    """One judged job (A+B GO 2026-12-08 01:48Z at dd7d28d4a): a finished job never reruns; a
+    partial one resumes under the 9.8 policy. Nothing is read here."""
+    seed = int(seed)
+    if seed not in SEEDS or arm not in ARMS:
+        raise SystemExit(f"not a judged job: {seed} {arm}")
+    done = pathlib.Path(outdir, f"{seed}-{arm}.json")
+    if done.exists():
+        return
+    r = run_resumable(seed, arm, outdir)
+    r["guard_label"] = GUARD_LABEL
+    tmp = done.with_suffix(".tmp")
+    tmp.write_text(json.dumps(r, indent=1, default=str))
+    os.replace(tmp, done)
+
+
 if __name__ == "__main__":
     if sys.argv[1] == "--dev":
         dev(*sys.argv[2:])
+    elif sys.argv[1] == "--judged":
+        judged(*sys.argv[2:])
     else:
-        raise SystemExit("judged runs wait for the seed claim and A+B GO")
+        raise SystemExit("usage: --dev OUTDIR [ARM] | --judged OUTDIR SEED ARM")

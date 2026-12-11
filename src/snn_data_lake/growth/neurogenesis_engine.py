@@ -57,6 +57,7 @@ import random
 import re
 import struct
 import time
+import zlib
 from collections import Counter
 
 import torch
@@ -69,6 +70,11 @@ from snn_data_lake.sensorimotor.multimodal_encoder import encode_multimodal
 #: Read statically by `gates/gradient_claim_gate.py`; never imported by it.
 GRADIENT_CLAIM = {
     "NeurogenesisSelfImprove._refit": (
+        "NOT_A_RULE",
+        "the yield wrapper (grower-refit-estop-yield-DESIGN-1211.md): calls _refit_once and, when "
+        "the abort check fires, restores the state snapshot taken before it; it computes no update",
+    ),
+    "NeurogenesisSelfImprove._refit_once": (
         "DIRECT_SOLVE",
         "grows a fresh NG-SNN on the buffer and measures next-category prediction accuracy. It drives "
         "growth/ng_snn::fit, whose greedy matching pursuit with an analytical beta per block "
@@ -266,6 +272,102 @@ def _percept_refusal(event, width, n_units, seen, last):
 #: which is IMMORTAL (no new lake tag): later boots count from it. An older build must not be booted
 #: on a home that holds one (it would count from the start again): a one-way door, stated.
 RESYNC_KIND = "percept_resync"
+#: one row per sleep begun with a ledger bound (grower-restart-state-DESIGN-1211.md sec 9.1)
+SLEEP_MARK_KIND = "percept_sleep"
+
+_CONFIG = "constructor argument: the restarting process passes the same"
+_WIRING = "bound by the caller at boot"
+_REPORT = "per-refit report or counter: no refit decision reads it"
+_INSTR = "per-process instrument (live scoring), restarts with the process"
+_HYDRATE = "journal: restore_transitions"
+#: Restart census (grower-restart-state-DESIGN-1211.md sec 8.6, red RS8): EVERY instance attribute of
+#: NeurogenesisSelfImprove -> (where a restart gets it from, why). "blob" = growth_state_bytes /
+#: restore_growth_state reproduce it; "fold" = rebuilt from the ledger or the percept journal;
+#: "process" = not carried, with the reason. A new attribute must be classified here or RS8 fails.
+ENGINE_STATE = {
+    # blob
+    "_model": ("blob", "W, b, beta, d_in, m_out, prior_class"),
+    "_n_units": ("blob", "n_units"),
+    "_acc": ("blob", "acc of the fit the weights came from"),
+    "ticks": ("blob", "max with the blob's ticks; feeds only the refit schedule"),
+    "_placement": ("blob", "place_depth/layer/sign; ledger labels override"),
+    "trajectory": ("blob", "the growth gate's window (_traj_tail), its only consumer"),
+    "_batch_beta": ("blob", "batch_beta (L1c instrument)"),
+    "_unit_ids": ("blob", "unit_ids, checked exactly against the ledger"),
+    "_next_batch": ("blob", "next_batch, max with the ledger's next batch id"),
+    "_n_evicted": ("blob", "arch_n_evicted (full_history archive)"),
+    "_arch_dirty": ("blob", "arch_dirty (full_history archive)"),
+    "_arch": ("blob", "arch_G/H/u/n/ids/crc (full_history archive)"),
+    "floors_tick_refused": ("blob", "the restore's own reading of floors_tick"),
+    # fold
+    "_appended": ("fold", "F1: the journal's admitted pairs (hydration total)"),
+    "_pending": ("fold", "birth rows (birth_sleep, birth_mark) minus committed verdicts"),
+    "_sleep_n": ("fold", "percept_sleep markers, sleep_save rows, birth sleeps"),
+    "_journal": ("fold", "percept birth/retire rows"),
+    "_legacy_ids": ("fold", "migrated legacy rows"),
+    "_unit_labels": ("fold", "birth rows' label fields (RS7: equal modulo sequence type)"),
+    "_next_uid": ("fold", "_next_unit_id scans the ledger"),
+    "_buf_x": ("fold", _HYDRATE),
+    "_buf_y": ("fold", _HYDRATE),
+    "_categories": ("fold", _HYDRATE),
+    "transitions_buffered": ("fold", _HYDRATE + " (C as read)"),
+    "transition_origin": ("fold", _HYDRATE),
+    "transition_refusals": ("fold", _HYDRATE),
+    "_transitions_hydrated": ("fold", _HYDRATE + " (construction-only flag)"),
+    # process: configuration and wiring
+    "seed": ("process", _CONFIG),
+    "device": ("process", _CONFIG),
+    "refit_every": ("process", _CONFIG),
+    "buffer_cap": ("process", _CONFIG),
+    "full_history": ("process", _CONFIG),
+    "gram_refit": ("process", _CONFIG),
+    "_signed": ("process", _CONFIG),
+    "_eps_tol": ("process", _CONFIG),
+    "_l_max": ("process", _CONFIG),
+    "_T": ("process", _CONFIG),
+    "_growth_gate": ("process", _CONFIG),
+    "unit_ledger": ("process", _WIRING),
+    "transition_sink": ("process", _WIRING),
+    "admission": ("process", _WIRING),
+    "retention_probe": ("process", _WIRING),
+    "online_readout": ("process", _WIRING),
+    "archive_reader": ("process", _WIRING),
+    "abort_check": ("process", _WIRING),
+    # process: the session (a restart is a session boundary, red RS0)
+    "_prev": ("process", "session: no pair is formed across a restart (hydration rule)"),
+    "_prev_cat": ("process", "session: feeds only live_persist"),
+    "_pending_prediction": ("process", "session: the next observe's cached prediction"),
+    "_awake": ("fold", "sec 11: journal percepts > the last percept_sleep marker's count"),
+    "_percepts": ("fold", "sec 11: the journal's percept events, then each landed observe"),
+    "growth_refused": ("process", "this process's restore outcome"),
+    "growth_restore_faults": ("process", "this process's restore outcome"),
+    "last_restore": ("process", "this process's restore outcome"),
+    # process: instruments
+    "live_n": ("process", _INSTR),
+    "live_correct": ("process", _INSTR),
+    "live_persist": ("process", _INSTR),
+    "observed": ("process", _INSTR),
+    "_readout_charge": ("process", _INSTR),
+    "_abstentions": ("process", _INSTR + " (the last decide's count)"),
+    "_unanswerable": ("process", _INSTR + " (the last decide's count)"),
+    "_heldout_n": ("process", _INSTR),
+    # process: per-refit reports and counters
+    "baselines": ("process", _REPORT + " (the blob carries the matched floors only)"),
+    "last_admission": ("process", _REPORT),
+    "last_commit": ("process", _REPORT),
+    "refit_records": ("process", _REPORT),
+    "slot_cause": ("process", _REPORT),
+    "_commit_pruned": ("process", _REPORT),
+    "_pruned": ("process", _REPORT),
+    "_zero_rows": ("process", _REPORT),
+    "_sign_solve_s": ("process", _REPORT),
+    "refit_abandoned": ("process", _REPORT),
+    "rescue_refused": ("process", _REPORT),
+    "_yield_snap": ("process", _REPORT + " (live only inside a yielding refit)"),
+    "arch_rereads": ("process", _REPORT),
+    "arch_stale": ("process", _REPORT),
+    "transition_write_refusals": ("process", _REPORT),
+}
 
 
 def hydrate_transitions(events, *, width, n_units, buffer_cap, current_session=None, after=None):
@@ -415,6 +517,115 @@ def hydrate_transitions(events, *, width, n_units, buffer_cap, current_session=N
     }
 
 
+def stream_transition_pairs(events, *, width, n_units, current_session=None):
+    """The pairs `hydrate_transitions` admits, in the same order, as (stored `x` text of the earlier
+    percept, category), from TWO streamed passes over `events` (a zero-arg callable returning a fresh
+    iterable): pass 1 keeps only per-session proof (witness counts, conflicts), pass 2 keeps only the
+    previous percept. No decoded x is held beyond one row. The full-history refit's archive read
+    (design r1.1; reviewer B's real-scale item). Pinned equal to `hydrate_transitions` by
+    tests/test_full_history_refit.py. Still O(events) in one term: the duplicate-id set."""
+    from snn_data_lake.substrate.learner_events import KIND_SPECS, _refusal
+
+    slots = ("proto_boot", "proto_flushed")
+
+    def malformed(event):
+        return any(
+            k in event and not (type(event[k]) is str and event[k].isascii() and event[k].isdigit())
+            for k in slots
+        )
+
+    # pass 1: the session-level proof, exactly as hydrate_transitions forms it
+    seen, last, witnesses, conflicts = set(), None, {}, {}
+
+    def witness(session, boot, flushed):
+        previous = witnesses.setdefault(session, (boot, flushed))
+        if previous[0] != boot:
+            conflicts.setdefault(session, set()).add("session_boot_conflict")
+        if flushed < previous[1]:
+            conflicts.setdefault(session, set()).add("session_flushed_conflict")
+        witnesses[session] = (previous[0], flushed)
+
+    for event in events():
+        bad = malformed(event)
+        if event.get("kind") != "percept":
+            if event.get("kind") in ("teach", "turn"):
+                if (
+                    _refusal(event, KIND_SPECS[event["kind"]], False) is None
+                    and event.get("split") == "train"
+                ):
+                    session = int(event["session"])
+                    if bad:
+                        conflicts.setdefault(session, set()).add("session_witness_malformed")
+                    elif all(k in event for k in slots):
+                        witness(session, *(int(event[k]) for k in slots))
+            continue
+        if bad:
+            without = dict(event, proto_boot="0", proto_flushed="0")
+            if _percept_refusal(without, width, n_units, seen, last)[0] is None:
+                conflicts.setdefault(int(event["session"]), set()).add("session_witness_malformed")
+        reason, _x, _c, proto = _percept_refusal(event, width, n_units, seen, last)
+        if reason is None:
+            seen.add(event["event_id"])
+            last = (int(event["session"]), int(event["seq"]))
+            witness(int(event["session"]), *proto)
+    # hydrate's proofs for an eligible event of session s reduce to one bound per session: its own
+    # boot count (constant, or the session is in conflict), the latest flushed count (non-decreasing,
+    # or in conflict; it bounds every later eligible event's), the next session's boot, n_units
+    ok = {s: w for s, w in witnesses.items() if s not in conflicts}
+    # pass 2: the chain
+    seen, last, prev = set(), None, None
+    for event in events():
+        if event.get("kind") != "percept":
+            continue
+        reason, _x, category, proto = _percept_refusal(event, width, n_units, seen, last)
+        if reason in ("duplicate_id", "seq_regression"):
+            continue
+        if reason is None:
+            seen.add(event["event_id"])
+            last = (int(event["session"]), int(event["seq"]))
+            session = int(event["session"])
+            if session in conflicts:
+                reason = "session_witness_conflict"
+            else:
+                proofs = [*proto, ok[session][1], ok.get(session + 1, (None,))[0]]
+                if current_session == session + 1:
+                    proofs.append(n_units)
+                proofs = [v for v in proofs if v is not None]
+                if not proofs or category >= max(proofs):
+                    reason = "stale_proto"
+        if reason is not None:
+            prev = None
+            continue
+        pseq = int(event["pseq"])
+        if prev is not None and prev[0] == session and prev[1] + 1 == pseq:
+            yield prev[2], category
+        prev = (session, pseq, event["x"])
+
+
+def journal_archive_reader(path, *, width, n_units, current_session=None):
+    """`archive_reader` over a home's journal: callable(n) -> the first n pairs, streamed from the
+    BinLog in two passes (`stream_transition_pairs`); a payload that is not an episode is skipped."""
+    from itertools import islice
+
+    from snn_data_lake.substrate.home import _T_EPISODE, _log, unpack_episode
+
+    def events():
+        # dedup=False: streamed from disk, nothing resident (the shared dedup log keeps the lake)
+        for payload in _log(path, dedup=False).replay():
+            if payload[:1] == _T_EPISODE:
+                yield unpack_episode(payload[1:])
+
+    def read(n):
+        return islice(
+            stream_transition_pairs(
+                events, width=width, n_units=n_units, current_session=current_session
+            ),
+            n,
+        )
+
+    return read
+
+
 class NeurogenesisSelfImprove:
     """Self-improvement by neurogenesis: grow NG-SNN neurons to predict the brain's own next
     perception. PERCEPTION-ONLY -- no arm, no motor command, no actuator route (see module
@@ -444,8 +655,36 @@ class NeurogenesisSelfImprove:
         # own; this engine can consult it, never constrain it.
         growth_gate=None,
         online_readout=None,
+        # Owner 2026-12-11 ("Readout that forgets by design is not acceptable"); design row
+        # docs/handoff/DELTA-REFIT-NO-FORGET-ROW-1211.md r1.1. True: the refit's readout is solved over
+        # every pair ever buffered (sufficient statistics of evicted pairs + the window), and prune keeps
+        # any unit an archived answer needs. False (default): today's window refit, byte-identical.
+        full_history=False,
+        # grower-gram-bvls-DESIGN-1211.md r1: the refit's signed solve in Gram form (default off, byte-identical)
+        gram_refit=False,
     ):
         self.refit_every = int(refit_every)
+        self.full_history = bool(full_history)
+        self.gram_refit = bool(gram_refit)
+        #: grower-refit-estop-yield-DESIGN-1211.md r1: a zero-argument callable (None = never yield) the refit
+        #: threads into its solves while they are abortable; true abandons the refit before its next durable
+        #: write and the engine keeps what it had (the daemon wires a queued E-STOP here)
+        self.abort_check = None
+        self.refit_abandoned = 0  # in memory only (not in the blob); one log line per abandon
+        self._yield_snap = None  # the rollback point of the half that is running (see _refit)
+        #: full_history: callable(n) -> the first n evicted pairs, in eviction order, as
+        #: [(pack_percept(x) string, category)], read from the lake (the `percept` slot `x`)
+        self.archive_reader = None
+        self._n_evicted = 0  # pairs dropped from the buffer (full_history only)
+        self._arch = None  # {"G", "H", "u", "n", "ids", "crc"}: float64 statistics of evicted pairs
+        self._arch_dirty = False  # an eviction or a restore the statistics could not fold
+        self.arch_stale = (
+            0  # refits that found an archived unit's W or b changed (re-read, never solved)
+        )
+        self.arch_rereads = 0
+        self.rescue_refused = (
+            0  # commits whose decision-2 rescue the second retention probe refused
+        )
         # L1c (2026-09-06): the online readout rule (readout/online_readout.OnlineReadout) or None
         # (the incumbent: beta solved only at open-gate sleep refits, stale between them). Moves the
         # RETAINED model's beta in place on every wake transition, from the pair the live instrument
@@ -530,11 +769,13 @@ class NeurogenesisSelfImprove:
         # one-grower T5 (O-C, record one-grower-d1-standing-renewal-1205.md section 4): candidates are
         # drawn at sleep k and committed or pruned only by a LATER sleep, on transitions buffered after
         # their birth. A sleep begins at the first tick() after an observe(); `_sleep_n` numbers them
-        # (never reused across restarts: the restore folds the ledger's highest). `_appended` counts the
-        # buffer appends of THIS process; `_pending` maps a candidate's id to its birth sleep and the
-        # `_appended` value at its birth (0 for a candidate restored PENDING: only rows buffered after
-        # the restart are certainly post-birth).
+        # (never reused across restarts: the restore folds the ledger's `percept_sleep` markers).
+        # `_appended` counts every admitted pair (hydration sets the journal's total, observe adds);
+        # `_pending` maps a candidate's id to its birth sleep and its `birth_mark` (the `_appended` value
+        # at birth; a legacy row without one takes the total at restore, grower-restart-state-DESIGN-1211.md
+        # sec 9.2).
         self._awake = False
+        self._percepts = 0  # landed percepts, every session (journal count at restore + live)
         self._sleep_n = 0
         self._appended = 0
         self._pending = {}
@@ -620,7 +861,6 @@ class NeurogenesisSelfImprove:
         cat = int(category)
         if cat < 0:
             raise ValueError(f"a category is a prototype id, never negative (got {cat})")
-        self._awake = True  # the next tick() begins a new sleep (T5)
         feats = [float(v) for v in features]
         if self._buf_x and len(feats) != len(self._buf_x[0]):
             raise ValueError(
@@ -640,14 +880,21 @@ class NeurogenesisSelfImprove:
                 self._prev = None
                 self._pending_prediction = None
                 raise RuntimeError("percept transition write refused; observation not buffered")
+        # the next tick() begins a new sleep (T5). Only a LANDED percept wakes, and it is counted, so a
+        # restart can tell from the journal whether one landed after the last sleep began
+        # (grower-restart-state-DESIGN-1211.md sec 11: a refused or malformed observation wakes nothing)
+        self._awake = True
+        self._percepts += 1
         if self._prev is not None:
             self._buf_x.append(self._prev)
             self._buf_y.append(cat)
             self.transitions_buffered += 1
             self._appended += 1
             if len(self._buf_x) > self.buffer_cap:
-                self._buf_x.pop(0)
-                self._buf_y.pop(0)
+                x0 = self._buf_x.pop(0)
+                y0 = self._buf_y.pop(0)
+                if self.full_history:
+                    self._archive_evicted(x0, y0)
             # the LIVE instrument (scored before any learning on this tick)
             if (
                 self._model is not None
@@ -718,6 +965,23 @@ class NeurogenesisSelfImprove:
         # a key that is not in the journal counts nothing after it: never a count from the start
         self.transition_origin["c_read"] = base + self.transition_origin["pairs"]
         self.transitions_buffered = self.transition_origin["c_read"]
+        # F1 (grower-restart-state-DESIGN-1211.md sec 8.2): `_appended` is the GLOBAL pair count,
+        # the journal's every admitted pair; a legacy PENDING mark (no birth_mark) is that total
+        self._appended = int(out["total"])
+        # sec 11: awake iff a percept landed after the last sleep began (its marker's count); with no
+        # marker yet, iff any landed (a ledger written before markers is read the same way, disclosed)
+        self._percepts = sum(1 for ev in events if ev.get("kind") == "percept")
+        if self.unit_ledger is not None:
+            mark = next(
+                (r for r in reversed(self.unit_ledger.rows()) if r.get("kind") == SLEEP_MARK_KIND),
+                None,
+            )
+            seen = int(mark.get("percepts", self._percepts)) if mark is not None else 0
+            self._awake = self._percepts > seen
+        restored = self.last_restore if isinstance(self.last_restore, dict) else {}
+        for u in restored.get("legacy_pending", ()):
+            if u in self._pending:
+                self._pending[u]["mark"] = self._appended
         self._categories = set(out["categories"])
         self.transition_refusals = out["refusals"]
         self._transitions_hydrated = True
@@ -727,6 +991,20 @@ class NeurogenesisSelfImprove:
         """SLEEP: one offline step; refit the NG-SNN on the buffered stream when due. Synthesizes
         nothing -- an engine that has been shown no percepts has nothing to grow on, and says so
         through an empty trajectory rather than a fabricated stimulus. Returns the sleep tick."""
+        if self._awake and self.unit_ledger is not None and self.growth_refused is None:
+            # restart state (grower-restart-state-DESIGN-1211.md sec 9.1): the new sleep is durable
+            # BEFORE `_sleep_n` advances, so the fold restores it exactly; a refused write raises
+            # here with nothing changed and the sleep is retried on the next tick. A CLOSED process
+            # (growth_refused) writes nothing: no refit reads its sleeps, and a refused restart writes
+            # no row of any kind
+            self.unit_ledger.record_event(
+                {
+                    "kind": SLEEP_MARK_KIND,
+                    "sleep_n": self._sleep_n + 1,
+                    "tick": self.ticks + 1,
+                    "percepts": self._percepts,
+                }
+            )
         self.ticks += 1
         if self._awake:  # the first sleep tick after a wake: a new sleep (T5, O-C)
             self._awake = False
@@ -787,11 +1065,71 @@ class NeurogenesisSelfImprove:
         return max(self._next_batch, self.unit_ledger.next_batch_id())
 
     def _refit(self):
+        """`_refit_once`, abandoned cleanly when the yield check fires (grower-refit-estop-yield r1): two
+        abortable halves (the commit's judging; fit + prune after the commit), each rolled back to its own
+        start; every write and the tail (admission, label, admit, T4 deposit) run unarmed."""
+        if self.abort_check is None:
+            return self._refit_once()
+        from snn_data_lake.growth.ng_snn import RefitAbandoned
+
+        self._yield_snap = self._yield_state(None)
+        try:
+            return self._refit_once()
+        except RefitAbandoned:
+            self._yield_rollback(self._yield_snap)
+            return None
+        finally:
+            if self._model is not None:
+                self._model.yield_check = None
+            self._yield_snap = None
+
+    def _yield_state(self, slot_pre):
+        """The in-memory refit fields a yield restores (`slot_pre`: the slot's state before its pre ask and
+        the ledger row count then, or None before the ask)."""
+        return {
+            "baselines": len(self.baselines),
+            "pruned": getattr(self, "_pruned", 0),
+            "slot_cause": self.slot_cause,
+            "commit_pruned": self._commit_pruned,
+            "slot_pre": slot_pre,
+        }
+
+    def _slot_owner(self):
+        """The standing slot behind `admission` (the only admission whose state a yield restores)."""
+        from snn_data_lake.growth.grower import PerceptProblem
+
+        owner = getattr(self.admission, "__self__", None)
+        return owner if isinstance(owner, PerceptProblem) else None
+
+    def _ledger_count(self):
+        return 0 if self.unit_ledger is None else len(self.unit_ledger.rows())
+
+    def _yield_rollback(self, snap):
+        """Restore the running half's start. The slot's pre-ask state comes back only if the ask wrote no
+        ledger row (a row it wrote is durable; the slot stays consistent with it, so the next pre writes no
+        second one: design section 7, Q2')."""
+        del self.baselines[snap["baselines"] :]
+        self._pruned = snap["pruned"]
+        self.slot_cause = snap["slot_cause"]
+        self._commit_pruned = snap["commit_pruned"]
+        pre = snap["slot_pre"]
+        if pre is not None and self._ledger_count() == pre["rows"]:
+            owner = self._slot_owner()
+            if owner is not None:
+                for k, v in pre["state"].items():
+                    setattr(owner, k, v)
+        self.refit_abandoned += 1
+        print(f"[grower] refit abandoned: yield check true (tick {self.ticks})", flush=True)
+
+    def _refit_once(self):
         """Grow a fresh NG-SNN on the buffer (percept_{t-1} -> category_t) and measure next-category
         prediction accuracy on a HELD-OUT recent slice (never used in the fit), beside the
         slice's own majority and persistence floors."""
         if self.growth_refused is not None:  # a refused restart closes growth (fails safe)
             return
+        if self.full_history and self._n_evicted and self.archive_reader is None:
+            self._refit_record("archive_reader", n_tr=0, added=0, pruned=0, replaced=False)
+            return  # never solve without the archive (design r1.1 section 2)
         n = len(self._buf_x)
         holdout = refit_holdout(n)
         # a prediction needs at least two categories to tell apart, and at least as many
@@ -825,12 +1163,23 @@ class NeurogenesisSelfImprove:
         from snn_data_lake.growth.grower import _refuse, commit_percept
 
         self._commit_pruned = 0
+        from snn_data_lake.growth.ng_snn import RefitAbandoned
+
+        if self._yield_snap is not None and self._model is not None:  # half 1: the commit's judging
+            self._model.yield_check = self.abort_check
         try:
             crep = None if closed else commit_percept(self)
             self._commit_pruned = 0 if crep is None else int(crep["pruned"])
+        except RefitAbandoned:
+            raise  # before the commit's first write (commit_percept disarms there): nothing to refuse
         except Exception as exc:  # a failed commit write closes growth (fails safe; reviewer A C1)
             _refuse(self, exc)
             return
+        finally:
+            if self._model is not None:
+                self._model.yield_check = None
+        if self._yield_snap is not None:  # half 2 starts after the commit: its own rollback point
+            self._yield_snap = self._yield_state(None)
         x_tr, y_tr = x[tr_list], y[tr_list]
         x_te, y_te = x[va_list], y[va_list]
         self.baselines.append((self.ticks, *self._heldout_baselines(y, tr_list, va_list)))
@@ -845,6 +1194,15 @@ class NeurogenesisSelfImprove:
         # whatever the gate answered, so the flip count misses no refit; either refusal takes the ONE
         # measurement-only branch; a never-grown refusal returns with one floors row and no trajectory row.
         self.slot_cause = None
+        if (
+            self._yield_snap is not None and self._slot_owner() is not None
+        ):  # the slot before its ask
+            import copy
+
+            state = {
+                k: copy.deepcopy(v) for k, v in vars(self._slot_owner()).items() if k != "engine"
+            }
+            self._yield_snap["slot_pre"] = {"state": state, "rows": self._ledger_count()}
         refused = self.admission is not None and not self.admission("pre", 0)
         cause = (self.slot_cause or "slot") if refused else ("gate" if closed else None)
         if self._model is None:
@@ -888,7 +1246,10 @@ class NeurogenesisSelfImprove:
             T=self._T,
             device=dev,
             seed=zlib.crc32(f"ngsnn-refit:{self.seed}:{batch}".encode()),
+            gram_refit=self.gram_refit,
         )
+        if self._yield_snap is not None:  # half 2: fit and prune are abortable
+            model.yield_check = self.abort_check
         # GROW-ON-TOP (2026-07-30). Seed from the substrate this engine already earned, so a refit
         # EXTENDS it instead of replacing it. Until now `fit` always started from zero units, which is
         # why retaining and even persisting the model still did not make growth accumulate -- the
@@ -919,7 +1280,10 @@ class NeurogenesisSelfImprove:
         inherited = min(int(getattr(model, "n_seeded", 0)), n_before)
         # pending candidates (T5) are not this prune's to judge: it scores them on the rows that fit them
         protect = [i for i, u in enumerate(self._unit_ids[:inherited]) if u in self._pending]
+        if self.full_history and prev is not None:  # decision 2: no archived answer may change
+            protect = sorted(set(protect) | set(self._answer_protect(prev, inherited)))
         self._pruned = model.prune_unearned(x_tr, y_tr, protect=protect)
+        model.yield_check = None  # the admission, label, admit and T4 deposit below run unarmed
         keep = getattr(model, "last_keep", None)
         survivors = list(keep) if keep is not None else list(range(n_after_fit))
         if self.admission is not None:
@@ -959,6 +1323,8 @@ class NeurogenesisSelfImprove:
             t0 = time.perf_counter()
             self._zero_rows = model.sign_resolve(x_tr, y_tr, [int(p[2]) for p in self._placement])
             self._sign_solve_s = time.perf_counter() - t0
+        if self.full_history:
+            self._full_history_solve(model, x_tr, y_tr)
         pred = model.predict(x_te)
         self._record_decide(model, len(va_list))
         acc = (pred == y_te.to(model.device)).float().mean().item()
@@ -997,6 +1363,151 @@ class NeurogenesisSelfImprove:
     #   arm_config.py -- joint limits. distinct-from: growth/neuron_zoo.py -- neuron cell adapters.
     #   distinct-from: reservoir/recurrent_pool.py -- synapse table. This is the closed-gate branch
     #   of _refit moved verbatim so the refused-admission exits share it. All sites read.
+    # ---- full_history (design row DELTA-REFIT-NO-FORGET r1.1) ---------------------------------------
+    @staticmethod
+    def _unit_crc(model, i):
+        """CRC32 of one unit's frozen W row and b entry (float32 bytes): the archive's validity key."""
+        w = model.W[i].detach().cpu().contiguous().numpy().tobytes()
+        b = model.b[i : i + 1].detach().cpu().contiguous().numpy().tobytes()
+        return zlib.crc32(w + b)
+
+    def _archive_evicted(self, x, y):
+        """Fold one evicted pair into the statistics under the current units, or mark them dirty."""
+        self._n_evicted += 1
+        m, a = self._model, self._arch
+        if m is None or a is None or self._arch_dirty or a["ids"] != list(self._unit_ids):
+            self._arch_dirty = True
+            return
+        import numpy as np
+
+        s = m._rates(torch.tensor([x], dtype=torch.float32), m.W, m.b)[0].double().numpy()
+        if y >= a["H"].shape[1]:
+            a["H"] = np.pad(a["H"], ((0, 0), (0, y + 1 - a["H"].shape[1])))
+        a["G"] += np.outer(s, s)
+        a["H"][:, y] += s
+        a["u"] += s
+        a["n"] += 1
+
+    #: rows decoded per chunk of the archive re-read (64 floats x 65536 rows = 16 MiB as float32)
+    REREAD_CHUNK = 65536
+
+    def _reread_chunks(self):
+        """The evicted pairs from the lake, decoded from their stored bytes (never re-encoded), in
+        chunks of REREAD_CHUNK rows: (X float32 tensor, ys list). Memory is one chunk, never the
+        archive; each caller streams its own pass. The count is checked when the pass ends. Decoded
+        straight to float64 arrays (the same little-endian doubles `unpack_percept` reads, without
+        a Python float per value: decode was 78% of a refit at 3e5 pairs)."""
+        import numpy as np
+
+        n, xs, ys = 0, [], []
+
+        def chunk():
+            return torch.from_numpy(np.stack(xs)).float(), ys
+
+        for text, c in self.archive_reader(self._n_evicted):
+            try:
+                raw = base64.b64decode(text.encode("ascii"), validate=True)
+            except (ValueError, AttributeError):
+                raw = b""
+            if not raw or len(raw) % 8:
+                raise RuntimeError("archive re-read: a stored percept is not whole float64s")
+            xs.append(np.frombuffer(raw, dtype="<f8"))
+            ys.append(int(c))
+            n += 1
+            if len(xs) == self.REREAD_CHUNK:
+                yield chunk()
+                xs, ys = [], []
+        if xs:
+            yield chunk()
+        if n != self._n_evicted:
+            raise RuntimeError(f"archive re-read returned {n} of {self._n_evicted} pairs")
+        self.arch_rereads += 1
+
+    def _answer_protect(self, prev, inherited):
+        """Inherited unit rows whose removal would change any archived pair's predicted class (the
+        `decide` rule: argmax of S @ beta; a silent row answers the prior whatever beta is, so it
+        never changes). Side-effect free: `decide`'s abstention counters are not touched."""
+        if not self._n_evicted or prev.beta is None:
+            return []
+        rows, out = range(min(inherited, int(prev.beta.shape[0]))), set()
+        for X, _ in self._reread_chunks():
+            S = prev._rates(X.to(prev.device), prev.W, prev.b)
+            scores = S @ prev.beta
+            live = S.abs().sum(dim=1) != 0
+            base = scores.argmax(dim=1)[live]
+            for j in rows:
+                if j in out:
+                    continue
+                col = S[:, j : j + 1]
+                if not bool(col.any()):
+                    continue  # a unit silent on these archived pairs cannot change their answers
+                alt = (scores - col * prev.beta[j : j + 1]).argmax(dim=1)[live]
+                if bool((alt != base).any()):
+                    out.add(j)
+        return sorted(out)
+
+    def _full_history_solve(self, model, x_tr, y_tr):
+        """Replace the window-solved beta with the solve over (every evicted pair + the window's
+        training rows), from float64 statistics. The archive is rebuilt from the lake when the unit
+        set changed or an archived unit's W or b moved (stale: never solved on)."""
+        import numpy as np
+
+        from snn_data_lake.growth.ng_snn import (
+            bounded_solve_gram,
+            check_signed_rows,
+            project_to_signs,
+        )
+
+        ids = list(self._unit_ids)
+        L = int(model.W.shape[0])
+        if len(ids) != L:
+            raise RuntimeError("full_history: unit ids do not match the model's rows")
+        crc = [self._unit_crc(model, i) for i in range(L)]
+        a = self._arch
+        if a is not None:
+            old = dict(zip(a["ids"], a["crc"], strict=True))
+            if any(u in old and old[u] != c for u, c in zip(ids, crc, strict=True)):
+                self.arch_stale += 1
+                a = None
+        if a is None or self._arch_dirty or a["ids"] != ids:
+            G, H = np.zeros((L, L)), np.zeros((L, 0))
+            u, n = np.zeros(L), 0
+            if self._n_evicted:
+                for X, ys in self._reread_chunks():
+                    S = model._rates(X.to(model.device), model.W, model.b).double().cpu().numpy()
+                    if max(ys) >= H.shape[1]:
+                        H = np.pad(H, ((0, 0), (0, max(ys) + 1 - H.shape[1])))
+                    for c in set(ys):
+                        H[:, c] += S[np.array(ys) == c].sum(axis=0)
+                    G, u, n = G + S.T @ S, u + S.sum(axis=0), n + len(ys)
+            a = {"G": G, "H": H, "u": u, "n": n}
+        a["ids"], a["crc"] = ids, crc
+        self._arch, self._arch_dirty = a, False
+        S_tr = model._rates(x_tr.to(model.device), model.W, model.b).double().cpu().numpy()
+        yt = [int(v) for v in y_tr.tolist()]
+        m_tot = max(a["H"].shape[1], int(model.beta.shape[1]), max(yt) + 1)
+        Ht = np.zeros((L, m_tot))
+        Ht[:, : a["H"].shape[1]] = a["H"]
+        for c in set(yt):
+            Ht[:, c] += S_tr[np.array(yt) == c].sum(axis=0)
+        Gt = a["G"] + S_tr.T @ S_tr
+        mu = (a["u"] + S_tr.sum(axis=0)) / (a["n"] + len(yt))
+        gamma = model.c1 * np.exp(-model.k * mu) + model.c0
+        signs = list(model.signs) if (self._signed and model.signs is not None) else None
+        beta = torch.tensor(bounded_solve_gram(Gt, Ht, gamma, signs), dtype=torch.float32)
+        if signs is not None:
+            beta = project_to_signs(beta, signs)
+            check_signed_rows(beta, signs)
+        model.beta = beta.to(model.device)
+        model.m = m_tot
+
+    def backfill_archive(self, n_evicted):
+        """Switch-on (design r1.1 section 7): the lake holds `n_evicted` pairs older than the buffer;
+        the next refit re-reads all of them through `archive_reader`."""
+        if not self.full_history:
+            raise ValueError("backfill_archive needs full_history=True")
+        self._n_evicted, self._arch, self._arch_dirty = int(n_evicted), None, True
+
     def _refit_record(self, cause, *, n_tr, added, pruned, replaced):
         """GAP4 step 7's per-refit record (r21 1.4 and r7, built with step 8): units added and units
         pruned (both branches; 0 and 0 on the measurement-only branch), the refusal cause (None, "gate",
@@ -1167,6 +1678,17 @@ class NeurogenesisSelfImprove:
         extra["blob_format"] = np.array(4, dtype=np.int64)
         if getattr(m, "signs", None) is not None:
             extra["beta_signed"] = np.array(1, dtype=np.int64)
+        if (
+            self.full_history
+        ):  # design r1.1: the archive is grower state (P4b), only when the flag is on
+            extra["arch_n_evicted"] = np.array(int(self._n_evicted), dtype=np.int64)
+            extra["arch_dirty"] = np.array(int(self._arch_dirty), dtype=np.int64)
+            if self._arch is not None:
+                a = self._arch
+                extra["arch_G"], extra["arch_H"], extra["arch_u"] = a["G"], a["H"], a["u"]
+                extra["arch_n"] = np.array(int(a["n"]), dtype=np.int64)
+                extra["arch_ids"] = np.array(a["ids"], dtype=np.int64)
+                extra["arch_crc"] = np.array(a["crc"], dtype=np.int64)
         # OD-9 (d), reviewer B low note: the floors row saved is the one matching trajectory[-1]
         t_last = int(self.trajectory[-1][0]) if self.trajectory else None
         matched = next((b for b in reversed(self.baselines) if b[0] == t_last), None)
@@ -1313,8 +1835,11 @@ class NeurogenesisSelfImprove:
                 z_wm = z["ledger_watermark"] if "ledger_watermark" in z else None
                 z_nb = z["next_batch"] if "next_batch" in z else None
                 z_names = set(z.files)  # T4: which optional members the blob carries
+                z_arch = {k: z[k] for k in z.files if k.startswith("arch_")}
         except Exception:
             return False
+        if z_arch and not self.full_history:
+            return False  # a full-history archive is never dropped by a flag-off restore
         if W.ndim != 2 or beta.ndim != 2 or b.ndim != 1:
             return False
         if W.shape[0] != b.shape[0] or W.shape[0] != beta.shape[0]:
@@ -1323,7 +1848,12 @@ class NeurogenesisSelfImprove:
             return False
 
         model = NGSNN(
-            l_max=self._l_max, eps_tol=self._eps_tol, T=self._T, device=self.device, seed=self.seed
+            l_max=self._l_max,
+            eps_tol=self._eps_tol,
+            T=self._T,
+            device=self.device,
+            seed=self.seed,
+            gram_refit=self.gram_refit,
         )
         model.W = torch.tensor(W, dtype=torch.float32, device=model.device)
         model.b = torch.tensor(b, dtype=torch.float32, device=model.device)
@@ -1434,6 +1964,19 @@ class NeurogenesisSelfImprove:
                 self.baselines = [(ft, float(z_bm[0]), float(z_bp[0]))]
         except Exception:
             pass
+        if self.full_history and z_arch:
+            self._n_evicted = int(z_arch["arch_n_evicted"])
+            self._arch_dirty = bool(int(z_arch["arch_dirty"]))
+            self._arch = None
+            if "arch_G" in z_arch:
+                self._arch = {
+                    "G": z_arch["arch_G"].copy(),
+                    "H": z_arch["arch_H"].copy(),
+                    "u": z_arch["arch_u"].copy(),
+                    "n": int(z_arch["arch_n"]),
+                    "ids": [int(v) for v in z_arch["arch_ids"]],
+                    "crc": [int(v) for v in z_arch["arch_crc"]],
+                }
         return True
 
     def substrate_is_retained(self):
