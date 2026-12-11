@@ -2671,9 +2671,32 @@ recursive-least-squares readout with a forgetting factor below one
 design thread's own answer on that arm, given before the ruling, is recorded there as note N22. How far the ruling
 reaches beyond that arm is this row's and the owner's to say. This note adds no arm and removes none.
 
-- **This row's read of the existing arms (a text search, not a measurement).** At 59fdf84d, the update rules of the
-  incumbent and the D1 rule arms (`readout/online_readout.py`, `readout/interaction_learning.py`,
-  `readout/predictive_coding.py`, `reasoning/spiking_som.py`) contain no forgetting factor and no weight decay. What a
-  search for "decay" and "leak" finds is neuron dynamics (membrane leak, the PSP kernel, falling error activity) and
-  the SOM's shrinking neighbourhood width, none of which discounts learned weights. Whether any arm forgets in effect,
-  by overwriting earlier solves, is a retention question (G-R9 (v)), not settled by this search.
+- **Search method (a text search, not a measurement).** At 59fdf84d, the terms forget, decay, weight_decay, discount,
+  EMA, momentum and lambda, plus deque, maxlen, window, ring, evict, cap, clip, running, moving and average, were
+  searched in five files: the four readout modules of the incumbent and the D1 rule arms (`readout/online_readout.py`,
+  `readout/interaction_learning.py`, `readout/predictive_coding.py`, `reasoning/spiking_som.py`) and the D1 adaptors
+  (`instruments/g5_part_d_adaptors.py`). Only the call sites found below were followed. No other reader was searched,
+  including the grown-unit label outputs, the posed reader's deposits (`readout/posed_problem.py`), R-STDP in other
+  modules (`plasticity/r_stdp.py`), and the opt-in homeostatic stack's `stabilize`.
+- **Terms.** None of the five files has a forgetting factor, a weight decay, a discount, an EMA or a momentum on learned
+  weights. The hits are neuron dynamics (membrane leak, the PSP and STDP kernels, falling error activity), the SOM's
+  shrinking neighbourhood width, and a sliding-window ridge readout that `online_readout.py`'s docstring records as
+  measured and deleted.
+- **Non-term forms (bounded buffer or sliding window, eviction under a cap, parameters kept as moving averages).**
+  - DELTA (`OnlineReadout`): its online step has none of the three. Its refit (`growth/neurogenesis_engine.py:782`)
+    re-solves `beta` in batch from the percept buffer, which keeps the last `buffer_cap` transitions (default 1000) and
+    drops the oldest past the cap (:626-630). Learned weights at each refit therefore come from a sliding window. The
+    dropped transitions stay in the lake: boot re-reads the last `buffer_cap` pairs (:274, :374).
+  - R-STDP label neurons (`interaction_learning.py`): the update has none of the three. The sleep-replay ring is capped
+    at `_REPLAY_CAP = 64` (:76, trimmed at :707-708). A restore that upcasts a `g0c.v1` checkpoint drops that ring and
+    reports `ring_dropped` (:769-796). Both discard replay data, not weights.
+  - PC and SOM adaptors: these buffer the whole teach split with no cap (`_Adaptor._buf`, :116, :130) and settle once.
+    PC's prototypes are per-label means over that buffer (:210-218), an average over all samples, not a moving average.
+- **Near cases, listed without a ruling.** The incumbent's sliding-window refit (above). `interaction_learning`'s
+  bounded replay ring and `ring_dropped` (data, not weights). Prune and retire of grown units (never-forget protects
+  units that solved problems rely on). The grown output band clip (a ratchet at `w_max`). The opt-in homeostatic
+  scaling of the label neurons' weights (`interaction_learning.py:449-455`, :555-561), which was not searched. These
+  are listed so the owner can say whether the ruling reaches them; none is a forgetting factor.
+- **Reach.** The ruling's words name readouts. Other learners are already bound by P4b, and a designed forgetting
+  mechanism anywhere would meet P4b first. Forgetting in effect, where earlier solves are overwritten, stays with
+  G-R9 (v).
