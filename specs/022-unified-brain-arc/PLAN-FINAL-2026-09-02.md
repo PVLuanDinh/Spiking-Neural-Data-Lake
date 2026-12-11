@@ -1863,8 +1863,15 @@ and `Brain._sleep_caps` holds `structural` only. The sleep tick keeps `Structura
     batches the solve reuses must cost its held-out score more than silencing an equal number it does not reuse.
     Red: the shared arm does not beat the twin, or the two silencings cost the same. G3's pre-registration
     (`evidence/g3-growth-loop.md`) is frozen and this note does not edit it: the two controls enter it by its own
-    dated amendment, with their wording for G-R3, before any seed of the reuse cell. This wording has not been
-    through a review round.
+    dated amendment, with their wording for G-R3, before any seed of the reuse cell.
+    *Folded 2026-12-11 (reviewers A and B, their merged answer as the coordinator relayed it; note N29 in
+    `evidence/engine-design-review-1210/pack/RELAYS-coordinator-1211.md`):* (i) the shuffled-label twin's batch
+    count per task is yoked to the shared arm's actual count, and it gets the same growth budget and draw caps.
+    (ii) The reused set is read from the shared arm's own routing record before any score is read; the non-reused
+    set is an equal-count seeded random draw, repeated over several pre-registered draws; the comparison rule is
+    fixed in G3's own amendment, not here. If every batch is reused, so that no equal-count unreused set exists,
+    the read is NOT MEASURABLE, never a pass. Status: read by reviewers A and B on 2026-12-11; enters G3's
+    pre-registration only by its own dated amendment.
   - **Feed (connection 2).** Every admitted new neuron keeps its identity and its lineage to its problem, and projects
     into the G1 reservoir through declared input synapses, so its spikes drive the reservoir. Arms: fed; the same
     neurons read directly by the readout (no reservoir); a feed from norm-matched random units. A separate arm lets a
