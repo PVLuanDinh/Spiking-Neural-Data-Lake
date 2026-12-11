@@ -8,6 +8,7 @@ The pins are imported from tests/test_candidate_lifecycle.py, never re-measured.
 """
 
 import json
+import re
 import types
 import zlib
 from pathlib import Path
@@ -240,10 +241,22 @@ def _census_delta(base):
     added = {dg._mpath(str(_ROOT / p)) for p in out} & dg.BRAIN_MODULES
     reach = dg.reachable()
     exempt = {dg._CANON[m] for m in dg.EXEMPT if m in dg._CANON}
+    # A row derives only when `base` predates it: the module had no EXEMPT row at base (2026-12-11,
+    # A+B: the 469c7678 re-capture moved the base past both GAP7 rows, which must then derive 0).
+    gate_at_base = subprocess.run(
+        ["git", "show", f"{base}:src/snn_data_lake/gates/dormancy_gate.py"],
+        cwd=_ROOT,
+        capture_output=True,
+        text=True,
+        check=True,
+    ).stdout
     flipped = {
         dg._CANON[m]
         for m in _RECLASSIFIED_REACHABLE_TO_EXEMPT
-        if m in dg._CANON and dg._CANON[m] in exempt and dg._CANON[m] not in reach
+        if m in dg._CANON
+        and dg._CANON[m] in exempt
+        and dg._CANON[m] not in reach
+        and not re.search(rf'^\s*"{m}": \(', gate_at_base, re.M)
     } - added
     deleted = {
         p[len("src/") : -len(".py")].replace("/", ".")
@@ -312,6 +325,23 @@ def test_coverage_drift_without_a_registry_change_reds_the_census(monkeypatch):
     real = dg.reachable
     monkeypatch.setattr(dg, "reachable", lambda: real() - {"snn_data_lake.engine.brain"})
     assert set(_live_drift()) == {"reachable", "dormant"}
+
+
+# The pre-469c7678 capture (kept under its dated name) ran on 9133d11c; two declared deletions lie
+# between it and the re-capture, so a _RETIRED row removed by mistake is a reachable red.
+_PRE_469_BASE = "9133d11cf3245abc1020f633db0e8704fb3121e7"
+
+
+@_needs_t0
+def test_deletion_missing_from_retired_reds_the_census_delta(monkeypatch):
+    import subprocess
+
+    if subprocess.run(["git", "cat-file", "-e", _PRE_469_BASE], cwd=_ROOT).returncode:
+        pytest.skip("this clone lacks the pre-469c7678 capture base")
+    assert _census_delta(_PRE_469_BASE) == {"total": 15, "reachable": 0, "exempt": 15, "dormant": 0}
+    monkeypatch.delitem(_RETIRED, "snn_data_lake.gates.native_ratchet")
+    with pytest.raises(AssertionError, match="no _RETIRED row"):
+        _census_delta(_PRE_469_BASE)
 
 
 @pytest.mark.slow
