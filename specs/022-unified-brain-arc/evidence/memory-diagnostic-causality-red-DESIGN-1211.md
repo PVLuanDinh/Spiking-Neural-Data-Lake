@@ -140,3 +140,6 @@ first.
   read-only OK). tests/test_memory_diagnostic.py + tests/test_pool_selection.py: 217 pass, 1 skipped,
   1 fail = rb6, the known cloud-environment red (its cloud readings today 0.5614 / 0.5636 against
   pinned 0.5551 / 0.5519; not touched here).
+- A + B CONFIRMED df80ff841 (2026-12-11 00:32Z, relayed). A's notes, no change now: the buffer digest is
+  exact within one platform (as phi); it costs O(buffer) per event, so it is not switched on in a counted
+  or long run without a scale line. Any further latent red behind this one goes back to A + B.
