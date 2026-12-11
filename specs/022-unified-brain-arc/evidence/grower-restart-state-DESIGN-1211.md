@@ -202,3 +202,72 @@ RS0 (`_prev` as a session boundary), RS1 (four kill points, flag off; flag on af
 between a birth and its verdict), RS3 (legacy rows derived or refused by name), RS4 (the brain-level R2-c7, cited by
 sha), RS5 (`_appended` with refused writes, gaps and sessions), RS6 (due set, incl. the first-tick edge), RS7
 (`_unit_labels`), RS8 (census), and the mutant (drop `birth_mark` from the fold; RS1 at T=160 and RS2 fail).
+
+## 9. A+B confirm r1 for build (relay 2026-12-11 12:48Z); build choices and reds' intents
+
+The claim reads "the restart equals an uninterrupted run with a session boundary at the kill point". It never reads
+"equals live".
+
+### 9.1 `sleep_n`: exact, by B's journaled sleep marker (Q2' condition 3)
+
+- Every consumer of `_sleep_n` (condition 1):
+  - commit due set `p["sleep"] < now` (grower.py ~287-289);
+  - `_sleep_id(now)` in the commit's rows (`sleep_save`, prepared mask, commit: ~290, ~365);
+  - the pending `"sleep"` and the birth row's `birth_sleep` (~189, ~238);
+  - the fold's max (~600, ~741);
+  - the stuck-filling age report (neurogenesis_engine.py ~1397).
+- The fold can't match. A sleep that writes no row leaves no trace in the ledger, and percept events don't record
+  which ticks were sleeps, so the journal can't derive it either. Example: kill mid-sleep k when the last row came
+  from sleep j < k, with a pending candidate born at j. The twin's next refit with no observe has the candidate due
+  (j < k). The fold's restart has now = j, so it is not due.
+- Path taken: B's journaled sleep marker. When a ledger is bound, `tick()` writes a `percept_sleep` row
+  (`{"kind": "percept_sleep", "sleep_n": n, "tick": t}`) through `record_event` BEFORE it advances `_sleep_n`. If the
+  write fails, the tick raises before the increment and the sleep is retried on the next tick, so live and ledger
+  never disagree. The fold restores `_sleep_n = max(markers, sleep_save rows, birth_sleep)`. That is exact for every
+  sleep written by this build onwards, mid-sleep kills included. Older ledgers fall back to today's fold, disclosed.
+- Live sleep numbering is UNCHANGED. The first-tick edge is fixed on the fold side by the marker. No amendment, no
+  fingerprint re-pin, no movement of earlier sleep ids.
+- Older builds: `record_event` folds pass an unknown kind through untouched. An older build AGREES with a
+  `percept_sleep` row (ignores it); it does not refuse it.
+- Scale line: one small ledger row per sleep, per bound engine.
+
+### 9.2 F2 legacy rule, revised from r1 (stated exactly)
+
+r1 proposed deriving a legacy mark from lake order. In the build, the ledger API exposes rows without lake
+positions, and the percept journal is read through hydration, not interleaved with them. So the derivation would
+need a new reader. Revised rule, still exact and not a guess:
+- A legacy PENDING row (`birth_sleep`, no `birth_mark`) keeps today's T5 rule: "only rows buffered after the restart
+  are certainly post-birth". Under F1's global count that rule is `mark = _appended at restore`, i.e. the journal
+  total. That is exactly today's behaviour, now stated in the global count.
+- Rows WITH `birth_mark` restore that mark. The equality claim covers only units born with `birth_mark` (this build
+  on). Legacy pending units are named in `last_restore["legacy_pending"]` and in the restart report.
+- Older builds AGREE with (ignore) the extra `birth_mark` field. They read the row with their own rule (mark 0 in
+  their own count). That is recorded, so the door is one-way by policy, not by refusal.
+- A+B: is this revision acceptable in place of lake-order derivation or refusal? If not, the build goes to refusal
+  by name.
+
+### 9.3 `_unit_labels` (RS7), measured
+
+The restored labels equal the live ones in unit ids and values. The one difference is representation: `position`
+is a tuple live and a list after the ledger's JSON round trip. No fix is needed. RS7 compares with sequences
+normalized, and a value change fails it.
+
+### 9.4 Reds (tests/test_grower_restart_state.py)
+
+- RS0: `_prev`, as a session boundary. Restart equals the session-cut twin at every RS1 kill point, with nothing copied
+  by hand.
+- RS1: kill points T 60/100/160/260. The next refit (W, b, beta, ids) equals the session-cut twin's, flag off.
+- RS2: kill between a birth and its verdict sleep gives the same verdict and slice as the twin.
+- RS3: a legacy pending row (birth_mark absent) restores with mark = the journal total at restore, and is named in
+  `last_restore["legacy_pending"]`.
+- RS5: `_appended` equals the twin's after restarts with refused writes, a pseq gap and two session boundaries.
+- RS6: due set and sleep-id equality. Sleeps that write no row are planted at every phase: mid-sleep, just before
+  and just after a sleep boundary, and just before and just after a due refit. Kill at each, then the restart's due
+  set at every later refit and the sleep ids in its later rows equal the twin's. Mutant: no marker gives a failure
+  at the mid-sleep phase.
+- RS7: `_unit_labels` equal modulo sequence type.
+- RS8: census. `ENGINE_STATE` classifies all 75 attributes seen after construction, refit and restore. The red fails
+  on any that is missing, and on a `blob` entry a round trip does not reproduce.
+- RS4: the brain-level R2-c7 (K1g, dev seed 15000), flag off, run with the PR 55 instrument and cited by sha (after
+  the build).
+- Mutant: drop `birth_mark` from the fold; RS1 at T=160 and RS2 fail.
