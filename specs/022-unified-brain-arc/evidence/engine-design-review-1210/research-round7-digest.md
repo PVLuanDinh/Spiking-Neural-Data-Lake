@@ -1,4 +1,4 @@
-# Research round 7: the design advice Luan brought from Gemini (2026-12-11, 01:37 CST)
+# Research round 7: the design advice Luan brought from Gemini (2026-12-11, 01:35 CST)
 
 Luan wrote in the project chat on 2026-12-11 at 01:22 CST: "This is what Gemini told me, review using /webgrab". The
 message carries a two-loop control design for a growing spiking reservoir (three sections with no source named) and a
@@ -18,18 +18,20 @@ Numbering continues from round 6 (sources 48 to 55 in `research-round6-digest.md
 1. All six named projects were fetched, and so were the two companion projects the message names beside the first.
    Three descriptions hold (sources 56, 61 and 62). Three are wider than the project's own page (sources 59, 60
    and 63). Source 62 is described correctly, but it trains by backpropagation with surrogate gradients.
-2. No project in the list grows a reservoir while it runs. None joins the pieces of the two-loop design into one
-   system. The three sections of advice name no source, and the numbers in them (the range of the forgetting factor,
-   the 80 to 20 split, the two bands of time constants, the control rate) were not found in anything read this round.
+2. No project in the list, in what was read, grows a reservoir while it runs. None joins the pieces of the two-loop
+   design into one system. The three sections of advice name no source. A search of the fetched pages for the
+   numbers in them found one: an 80 to 20 split of excitatory to inhibitory units, as a fixed setting in source
+   59's paper. It found no passage on a forgetting factor, on the two bands of time constants, or on the control
+   rate.
 3. Three pieces of the advice sit against a project rule as that rule is written: a readout that forgets by design,
-   thresholds evolved offline and then fixed, and growth on the robot while it moves. Each is listed below with the
-   rule's words. None of them is this thread's to decide.
+   thresholds evolved offline and then fixed, and a growth trigger and an awake prune that differ from the rule for
+   growing and pruning. Each is listed below with the rule's words. None of them is this thread's to decide.
 4. Two pieces bear on the join thread's work past 1,024 units: wiring a new unit to inhibition at birth, and a
-   homeostat on firing. What the sources show for each is in the last table.
+   homeostat on firing. What the sources show for each is in the section on the join thread.
 
 ## What was read, in one table
 
-| No. | Source | What was read | A spiking reservoir? | Does it grow? | What it was measured on |
+| No. | Source | What was read | A spiking reservoir? | Does it grow, in what was read? | What it was measured on |
 |---|---|---|---|---|---|
 | 56 | Bee, a liquid state machine simulator (de Azambuja) | The project page | Yes, a C core with a Python wrapper | No | The author's robot-control papers, as the page lists them |
 | 57 | Short-term plasticity in a liquid state machine robot arm controller (de Azambuja, IJCNN 2017), the code project | The project page and its abstract | Yes | No | A simulated arm with two joints; the readout is fitted by linear regression |
@@ -81,11 +83,11 @@ binds it in this project, and whose call it is. The last column is this thread's
 
 | Piece of the advice | What the sources read show | The project's rule or record | This thread's reading, and whose call |
 |---|---|---|---|
-| A. Time constants spread over a fast band and a slow band | Source 64 supports the direction: its abstract reports that heterogeneity improved performance in trained spiking networks, most on tasks with a rich temporal structure. Source 62 found learnable time constants helped, trained by gradient. The two bands of values were not found in anything read. The script of source 63 uses one value, 10 ms | P1: "never keep a constant fixed". P4d: its named mechanisms are "examples, chosen by a benchmark that exists". A search of the design and of the earlier round notes found no line on the pool's spread of time constants; the packs were not searched | A candidate for the reservoir's thread, as a spread that is learned or measured, not two fixed bands. No owner has seen it |
-| B. A linear readout trained by recursive least squares (FORCE) | Source 63: it works on a fixed pool of 2,000 units for one signal; it keeps a full matrix with one row and one column for each unit; it feeds the output back into the pool | Plan row G5's incumbent is `OnlineReadout` (delta), with named challenger arms; this rule is not among them. P4d: "one tuning rule per readout job". Red G-R5 fails a challenger when "the challenger loses to the delta readout". The policy's register calls a direct solve "NOT a violation" of the e-prop rule | It would be a new challenger arm under G-R5, which is the G5 thread's and Luan's to admit. Two things the advice does not say: the matrix must widen at every join (the widening law is "its own row"), and the feedback into the pool is a path P4d's text does not have, since there the readout neurons "return to the brain" |
-| C. A forgetting factor below 1 in that rule | The script of source 63 has none. No source read this round gives the range Gemini states | The plan's reds fail the engine when "an earlier solved problem regresses past its bound" (G-R9 (v)) and when "the old mapping regresses past its bound" (G-R3). P4b is about the lake's records, not about readout weights | A conflict as written: a readout built to forget old dynamics works against those two reds, unless an earlier solve is kept by some other means. The coordinator's note pointed at P4b; the reds are the closer rule. Luan's call, with the G5 and G10 threads |
+| A. Time constants spread over a fast band and a slow band | Source 64 supports the direction: its abstract reports that heterogeneity improved performance in trained spiking networks, most on tasks with a rich temporal structure. Source 62 found learnable time constants helped, trained by gradient. A search of the fetched pages found neither band of values. The script of source 63 uses one value, 10 ms | P1: "never keep a constant fixed". P4d: its named mechanisms are "examples, chosen by a benchmark that exists". A search of the design and of the earlier round notes found no line on the pool's spread of time constants; the packs were not searched | A candidate for the reservoir's thread, as a spread that is learned or measured, not two fixed bands. No owner has seen it |
+| B. A linear readout trained by recursive least squares (FORCE) | Source 63: it works on a fixed pool of 2,000 units for one signal; it keeps a full matrix with one row and one column for each unit; it feeds the output back into the pool | Plan row G5's incumbent is `OnlineReadout` (delta), with named challenger arms. A whole-word search of the plan on this branch for RLS, for FORCE and for least squares found nothing. P4d: "one tuning rule per readout job". Red G-R5 fails a challenger when "the challenger loses to the delta readout". The policy's register rules on one site, `growth/ng_snn.py::fit`, a direct solve: "NOT a violation". The register covers only the sites it lists, so a recursive least squares readout has no adjudication | It would be a new challenger arm under G-R5, which is the G5 thread's and Luan's to admit. Two things the advice does not say: the matrix must widen at every join (the widening law is "its own row"), and the feedback into the pool is a path P4d's text does not have, since there the readout neurons "return to the brain" |
+| C. A forgetting factor below 1 in that rule | The script of source 63 has none. A search of the fetched pages found no passage on a forgetting factor | The plan's reds fail the engine when "an earlier solved problem regresses past its bound" (G-R9 (v)) and when "the old mapping regresses past its bound" (G-R3). P4b: "What the brain learns goes IN the lake." | A conflict as written: a readout built to forget old dynamics works against those two reds, unless an earlier solve is kept by some other means. Luan's call, with the G5 and G10 threads |
 | D. An outer loop that evolves size, wiring, time constants and thresholds offline | Source 61 evolves wiring only, on a fixed size, with no gradient, on locomotion. Round 6's sources 49 to 51 are the others read on this | P1, as above: a value evolved once and then frozen is a fixed constant. P4d: growth spends "a budget relative to a persisted running baseline". Round 6 found for NEAT that a population of whole networks "fits only an offline search on scratch brains, not the live path" | The same reading as round 6. An offline search could propose priors that are then measured against a control; it cannot be where a live threshold comes from. Whether to have such a loop at all is Luan's call |
-| E. Grow when tracking error passes a threshold and activity is saturated; prune silent units as it runs | No project in this round's list grows or prunes a pool while it runs | P4d: "Grow only while a problem's solved predicate fails", and that predicate is "fixed when the problem is posed and scored on data the growth did not fit". A prune "removes a unit from the active network, never its lake record", and it is sleep that prunes. The envelope: "no growth into a scaffold region". The plan's G9 campaign: "Run in scratch brains (throwaway homes, never the live lake)" | Three differences from the project's rule: the trigger is a running error, not a held-out predicate; the threshold is evolved and fixed; pruning happens awake. A fourth point the coordinator's note did not list: growing while a real arm moves is a safety-envelope question, and the five envelope files change only with Luan's explicit approval |
+| E. Grow when tracking error passes a threshold and activity is saturated; prune silent units as it runs | No project in this round's list grows or prunes a pool while it runs | P4d: "Grow only while a problem's solved predicate fails", and that predicate is "fixed when the problem is posed and scored on data the growth did not fit". A prune "removes a unit from the active network, never its lake record", and it is sleep that prunes. The plan's G9 campaign: "Run in scratch brains (throwaway homes, never the live lake)" | Three differences from the project's rule: the trigger is a running error, not a held-out predicate; the threshold is evolved and fixed; pruning happens awake. Not checked: what growth while a real arm moves would mean for the safety envelope |
 | F. Intrinsic plasticity on thresholds to hold firing rates | No project in the list implements the rule Gemini describes. Source 62 reports that adaptive thresholds raised the share of units taking part and kept activity sparse when well tuned, and that its models stay sensitive to adaptation rates. Source 59 holds activity by a different route, one signal for the whole pool acting on a plasticity rate | The coordinator's note (N20) says reviewers C and D back "the D3 adaptive threshold (an intrinsic-plasticity analogue) as the first homeostatic option" | Bears on the join thread's option, and is theirs to rule. See the next section |
 | G. Wire each new excitatory unit to at least one inhibitory unit | No project in the list does this at a unit's birth, because none adds units. Source 61 keeps two sign groups. Source 63 has no fixed signs | The coordinator's update (N20): "The likely cause is that deep new units mostly listen to other new units." | Bears on the join thread's cap, and is theirs to rule. See the next section |
 | H. The encoder, the control rate, and training under randomized physics | Not checked against a source this round | Not checked against a record this round | Nothing to report |
@@ -104,8 +106,7 @@ things from this round's sources sit beside them.
 2. **Two kinds of homeostat appear in the sources, and they act at different levels.** Source 62's adaptive
    threshold acts on each unit. Source 59's astrocyte acts on the whole pool at once: it compares the pool's spike
    count with the input's and turns one plasticity rate up or down. A pool-level signal of that kind would see an
-   excess that sits in one deep band only as a small change in the total, so on this problem a per-unit or a
-   per-band signal looks the closer fit. That too is a reading, not a result.
+   excess that sits in one deep band only as a small change in the total. That too is a reading, not a result.
 3. **Both homeostats came with a value that had to be set.** Source 59's astrocyte weight differs by pool size
    (0.015 at 1,000 units, 0.0075 at 8,000). Source 62 says its models stay sensitive to adaptation rates. Under P1
    a rate of this kind would have to be learned or tied to a running baseline. A pool that keeps growing is the case
@@ -117,15 +118,15 @@ They go to the owning threads through the coordinator. None is asked of Luan her
 
 1. For the G5 thread: would a recursive least squares readout be admitted as a challenger arm under red G-R5, and
    how would P4d's "one tuning rule per readout job" read a rule whose matrix must widen at every join?
-2. For the join thread and reviewers C and D: is the leftover excess at 2,048 units and above better met by a
-   per-unit homeostat or by one keyed to depth, given point 2 above?
+2. For the join thread and reviewers C and D: does anything in sources 59 and 62 (a pool-level homeostat and a
+   per-unit one, each with a rate set by hand) bear on the leftover excess at 2,048 units and above?
 3. For Luan, at the coordinator's next catch-up: is an offline search on scratch brains wanted at all (piece D), and
    is a readout that forgets by design acceptable beside the retention reds (piece C)?
 
 ## What this round changes
 
 - No tag moves and no row changes. Draft d2.6 of the design is not edited for this round (written 2026-12-11,
-  01:37 CST).
+  01:35 CST).
 - Round 6 ranked a paper on criticality first and the owning threads then showed it did not apply. This round ranks
   nothing. The two readings in the section above are marked as readings for that reason.
 
@@ -136,6 +137,7 @@ They go to the owning threads through the coordinator. None is asked of Luan her
   not say the file is absent.
 - Source 59's astrocyte source file was fetched and not read.
 - Source 64 beyond its abstract and opening.
-- Any primary source for intrinsic plasticity, for the 80 to 20 split, for the forgetting factor's range, or for
-  the control rate. This thread read none this round, so those four stay unsourced claims.
+- Any primary source for intrinsic plasticity, for the forgetting factor's range, for the two bands of time
+  constants, or for the control rate. This thread read none this round, so those four stay unsourced claims. The
+  phrase intrinsic plasticity appears once in the fetched pages, as the title of a reference in source 59's paper.
 - The page of projects by topic that Gemini's message links as its second reference.
