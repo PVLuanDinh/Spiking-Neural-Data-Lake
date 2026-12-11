@@ -1,4 +1,6 @@
-# Replay-coverage read: pre-data text, r0 DRAFT (2026-12-11, for C and D)
+# Replay-coverage read: pre-data text, r1 (2026-12-11, SIGNED by C and D on these folds)
+
+r1 folds C+D's six conditions of 2026-12-11 ~01:29Z on r0 (ce695c22). Part (A) accepted as drafted.
 
 Asked for by the coordinator (2026-12-11 ~01:28Z) after the signed refit-recovery read (PR 31
 96ba975e / e70c6913), whose open question for live use is replay coverage: does sleep hold enough of
@@ -43,15 +45,17 @@ table in this read's record; no code change.
 - Pools, joins, arms, streams, gains and seeds law as the dose read (DOSE-READ r1 + pre-confirmatory
   line) at the 1,024 mark only.
 - **Refit at coverage f:** Z's ridge refit (E1 law) on the LAST round(f x 299) rows of the training
-  half (R2's recency baseline), scored on the full held-out half. f in {1.0, 0.5, 0.25, 0.1}. Born
-  lines only.
+  half (R2's recency baseline), scored on the full held-out half. f in {1.0, 0.9, 0.5, 0.25, 0.1}
+  (0.9 added, fold 1). Born lines only.
 - **Primary contrast:** COIN-REFIT(f) - NOCOIN-FROZEN (the memory the brain would hold with no join and
-  no refit), per stream and f: 8 cells. Labels: the pre-confirmatory line item 3 rule, with HARM's
-  one-sided alpha 0.025/8 (Bonferroni over 8 cells) and NO-HARM at 0.025 per cell.
+  no refit), per stream and f: 10 cells. Labels: the pre-confirmatory line item 3 rule, with HARM's
+  one-sided alpha 0.025/10 (Bonferroni over 10 cells, fold 1) and NO-HARM at 0.025 per cell.
 - **Separator (report):** NOCOIN-REFIT(f) - NOCOIN-FROZEN, the cost of refitting from less data with
   no join at all. At f < 0.86 the refit has fewer rows than features (257), so it loses for data
   reasons alone; this column says how much.
-- **Coverage threshold f*:** the smallest f with NO-HARM on both streams. If none: "no tested coverage
+- **Join-only contrast (report, fold 4):** COIN-REFIT(f) - NOCOIN-REFIT(f) at each f.
+- **Coverage threshold f* (fold 3):** the smallest tested f such that every tested f at or above it
+  reads NO-HARM on both streams. If none: "no tested coverage
   recovers", never extrapolated. f* is a dev number for this pool and these streams, not a live bound.
 - Report: recovered fraction at each f (as the refit read: exclusions by name, minimum, count below
   0.5), and the input gain 1.0 cell beside, report-only.
@@ -67,11 +71,16 @@ table in this read's record; no code change.
 
 ## 5. Pilot, sizing, seeds
 
-Pilot 4 fresh dev seeds, never counted. Confirmatory n on the upper 80% pilot SD of the f = 0.5 cell
-(the expected boundary), larger stream wins, floor 8, cap 64 (above 64 goes back to D). Cost: one
+Pilot 4 fresh dev seeds, never counted. Confirmatory n is sized at f = 0.5, fixed now (fold 2), on the
+upper 80% pilot SD of that cell's primary contrast, larger stream wins, floor 8, cap 64 (above 64 goes back to D). Cost: one
 1,024 mark, four refits per cell, under a minute per seed.
 
 ## 6. What it cannot say
+
+- f* is bound by this fit's 299 training rows, 257 features and ridge 1e-2: a count for E1 on this
+  pool, never a live coverage rule (fold 5).
+- E1's streams are stationary, so this read tests the AMOUNT of training data, not its recency. A
+  recent-only buffer on non-stationary input is not covered (fold 6).
 
 - Real coverage on the live brain: the lake holds no percept or transition record (R2 section 1); the
   ring and buffer are process-local. Part A says what exists; whether it is enough for a given site
