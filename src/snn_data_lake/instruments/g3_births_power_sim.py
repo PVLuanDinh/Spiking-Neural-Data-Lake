@@ -21,6 +21,13 @@ import random
 import sys
 
 SIMS, SEED = 20000, 1208
+GRADIENT_CLAIM = {
+    "power": (
+        "NOT_A_RULE",
+        "a Monte Carlo count of how often a decision rule wins on simulated paired outcomes; it "
+        "counts wins, updates no weight and computes no gradient",
+    ),
+}
 
 
 def tail(k, d):
