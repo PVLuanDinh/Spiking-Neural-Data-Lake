@@ -872,3 +872,30 @@ def test_one_sleeps_joins_go_in_unit_id_order_and_each_row_says_so(tmp_path):
     assert pool.n == rp.N + 1 and [u.unit_id for u in rest] == [41, 42]
     (row,) = [r for r in ledger.events() if r["kind"] == "join"]
     assert row["unit_id"] == 40 and row["sleep_order"]["position"] == 0
+
+
+def test_join_growth_limit_is_read_only_on_the_live_join_path():
+    """C+D 2026-12-11 (register item i): JOIN_GROWTH_LIMIT is a dated safety hold on the live join
+    path, never a capacity bound. Static red: under src/, the name is read only inside
+    feed_readout.join_in_transaction (beside its one definition)."""
+    import ast
+    import pathlib
+
+    import snn_data_lake.growth.feed_readout as fr
+
+    root = pathlib.Path(fr.__file__).resolve().parents[1]
+    reads = []
+    for path in sorted(root.rglob("*.py")):
+        tree = ast.parse(path.read_text(encoding="utf-8"))
+        for fn in [None, *[n for n in ast.walk(tree) if isinstance(n, ast.FunctionDef)]]:
+            body = tree if fn is None else fn
+            for node in ast.walk(body):
+                if (
+                    isinstance(node, ast.Name)
+                    and node.id == "JOIN_GROWTH_LIMIT"
+                    and isinstance(node.ctx, ast.Load)
+                ) or (isinstance(node, ast.Attribute) and node.attr == "JOIN_GROWTH_LIMIT"):
+                    reads.append((path.name, None if fn is None else fn.name))
+    inside = [r for r in reads if r[1] is not None]
+    assert set(inside) == {("feed_readout.py", "join_in_transaction")}, sorted(set(inside))
+    assert len(inside) == len(reads) - len(inside)  # no read outside a function (module level)

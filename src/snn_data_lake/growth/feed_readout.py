@@ -479,8 +479,9 @@ def _hold(kind, ledger, unit_id, pool_tag, params, judged, digest, lost, n):
 #: recurrent entries; every such row carries this text.
 REPOINT_RULE = "OFF 2026-12-11 (C+D): no live re-pointing until a read attributes a gain to it"
 #: C+D 2026-12-11 (owed gap): mean |J| drift from AMENDMENT 1's sign forcing under COL's 8:1 mix
-#: crosses 0.051 between 1,024 and 2,048 units. Growth with joins stops at this size until that has a
-#: ruling (change the sign forcing, or accept it on a measured mean-weight-vs-N read).
+#: crosses 0.051 between 1,024 and 2,048 units. Live joins hold here until the drift ruling, never a
+#: capacity bound (C+D 2026-12-11: a dated safety hold on the live join path only; the ruling changes
+#: the sign forcing or accepts it on a measured mean-weight-vs-N read).
 JOIN_GROWTH_LIMIT = 1024
 
 

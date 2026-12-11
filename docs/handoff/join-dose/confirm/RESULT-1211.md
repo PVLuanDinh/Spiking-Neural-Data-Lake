@@ -38,6 +38,10 @@ arm's bystander read on grown units is the check.
 The loss is measured on a frozen readout, so whether a sleep-time refit recovers it was not
 measured.
 
+Disclosure (C+D, 2026-12-11 ~01:02Z): the born readout fits 256 features plus bias on 299 training
+rows, an overfit regime. The born MC of 0.208 / 0.355 are low-data levels, not comparable with E1's
+well-posed numbers; the paired HARM stands.
+
 Signed by C and D (2026-12-11 ~00:55Z; both recomputed the means from the arms files).
 
 Under decision 2, a retention cost of re-pointing is Luan's trade. The live coin stays OFF

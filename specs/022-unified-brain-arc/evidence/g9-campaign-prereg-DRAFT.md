@@ -383,6 +383,8 @@ FOLD1 is not on this base (Fold 2, #6589 MINOR-4).
 | 14 | Integrator rulings (Fold 1): (a) design (alpha) or (beta) for the non-transport arms' transport form (section 2.1): **OWED**, decided before the freeze from pilot cost only; the cap and runs per seed are re-derived if (alpha) (section 4.1b); (b) **RULED (D-72)**: A9 is the inert baseline (section 3.1); (c) **RULED (D-72)**: the floor arm is not the pilot, and FOLD1 finding 1 governs DI:172, :185-186, :207-210 and DI:211 at merge (section 5) | (a) no (integrator ruling); (b), (c) done |
 | 15 | Owner: confirm the four causal-organization arms (O1-O4) as secondary, non-gating mechanism evidence; the owner's memory calls them arms "for G9's deciding campaign" (lens C note) | no (owner answer) |
 
+Dated 2026-12-11 (C+D joint ruling, register item ii; written by the join-caller thread, PR 31): T117a NOT bound: G9 pilots run with joins off (born 256 pool); if a contrast later adopts joins, G9 re-gates on G9_POOL_WIDTH_CHANGED first. Item 1's "T117a ticked ... GATES the first pilot, launcher D-92" is withdrawn: D-92 need not wait on T117a. Each G9 pilot row records the pool's join count, which must be 0; a non-zero count refuses the row via G9_POOL_WIDTH_CHANGED. Reasons: the join stays unwired on the live path until a contrast exists (2026-12-05 11:33Z), and the join coin's retention cost is signed HARM (docs/handoff/join-dose/confirm/RESULT-1211.md).
+
 ## Fold 1, 2026-10-29 (lane fold-g9; panel lens A #6524, lens C #6528; launcher ROUND 1b)
 
 Docs only: nothing run. Per-finding dispositions: `lanes/engine-1024/fold-g9-row/FOLD.md`. Changes:
