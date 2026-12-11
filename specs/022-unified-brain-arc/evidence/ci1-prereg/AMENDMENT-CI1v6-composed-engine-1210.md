@@ -165,6 +165,55 @@ AMENDMENT-CI0v3-CI1v6-control-no-prune-1210.md. No re-derived value above forces
 One thing is named separately for A and B: **if the PENDING-LOCK wall reading exceeds the 4-day budget, the lock-queue
 plan changes. That is a scheduling change, not a v6 change.**
 
+## 5. CI1 calibrates the composed tree (A+B joint ruling, Option 2, dated 2026-12-10, pre-data)
+
+1. **BUILD is pinned to one sha.**
+   - BUILD = D:\AI-project\lanes\land-g3-1210 at sha **PENDING-FREEZE**. That sha is taken from the landing head
+     once the third cause has resolved (it has: s1, bf9ca4581) and this amendment freezes.
+   - Any later change to that tree voids the pin and needs a new dated line here.
+2. **The shared runner changes in the BUILD line only.** Draft, to be applied at freeze, before any calibration.
+   - run_ci1.py line 39 changes from `...\lanes\ci-in-build-1201` to `...\lanes\land-g3-1210`.
+   - Its sha12 moves 01e95acd2330 -> 149836c8dd9e, computed on the exact draft bytes.
+   - header()'s refusal, the HEAD read and the dirty read are unchanged.
+   - run_ci1_calibration.sh (sha256 fe86ae48...) names ci-in-build-1201 twice, in its PYTHONPATH and its BUILD default. At
+     freeze both point at land-g3-1210, which moves the script's sha12 too.
+   - The Phase-1 keep line (PHASE1-KEEP) records both changes in the script's own format:
+     `<1201 head ccd114128..>..<PENDING-FREEZE> <FILES> runner:01e95acd2330>149836c8dd9e script:fe86ae480de7><new12>`
+   - It is written at freeze. No Phase 1 exists yet (the four-way pre-data check), so nothing is kept across the change.
+3. **Red: a planted wrong tree is refused.** red_wrong_tree.py runs a runner's header() with snn_data_lake imported from
+   a planted tree. It passes only if header() raises "REFUSED: snn_data_lake imported from". Measured 2026-12-10 on
+   the dev copy (BUILD = land-g3-1210):
+   - planted ci-in-build-1201: refused;
+   - planted spiking-neural-data-lake main: refused;
+   - control, land-g3-1210 at 43227c1a6: accepted, dirty = ''.
+
+   The same red runs on the shared runner at freeze.
+4. **Imports that differ between ci-in-build-1201 (ccd114128) and the composed tree.** 1201 is an ancestor of the
+   composed tree (merge-base = ccd114128), and 99 src files differ.
+   - **Front end and driver: identical.** ci1_driver, ci1_stream, ci1_eval and ci1_ledger, and
+     sensorimotor/eprop_shd.py (EncoderInput, the PROJ front end), do not differ.
+   - **CI1 files that differ:**
+     - instruments/ci1_arms.py: the control_no_prune amendment (c36118afc, 08f446ccc). Intended and frozen.
+     - instruments/ci1_census.py: ae9733d3a pins two load_episodes reads. An audit tool, not on the run path.
+     - instruments/ci1_store_audit.py: f517a617f adds an allowlist label and a store listing. An audit tool, not on the
+       run path.
+   - **Not the grower, but on the CI1 run path, and they differ:**
+     - reservoir/kernel_tick.py, kernel_state.py and recurrent_pool.py: the D4 Phase B per-unit neuron models and SoA
+       ports, autapse delays refused until v4, and matched scales behind an opt-in. These are the pool features CI1
+       reads.
+     - substrate/binlog.py, home.py and learner_events.py: bounded boot, the streaming lake and the one-grower restart.
+       These are the journal and hydration that set reopen RSS.
+   - **Owed before freeze:** a pool-digest equality check, 1201 vs composed, on one dev recording at the CI1 pool
+     configuration. If they differ, the pool change goes back to A and B, or CI1 takes 1201's pool files. The hydration
+     change is read by the PENDING-LOCK RSS row and case 2.20.
+   - **Engine files differ, as expected:** growth/*, engine/brain.py, readout/*.
+5. **Dev copy.** run_ci1_devcompose.py (sha256 de754e86...; the shared runner is 01e95acd...) differs from the
+   shared runner in BUILD and in the absolute path to run_ci1_calibration.sh, which it needs because it sits one folder
+   down. Both sha256 values are recorded beside the PENDING-LOCK readings, and every reading from it is labelled a
+   **dev value**. After freeze, calibration uses the shared runner only.
+6. **ci-in-build-1201 is retired in the record.** It stays as superseded (CI1 v6's build tree until this ruling) and is
+   never used for calibration or counted data.
+
 Evidence (outside git, in lanes/tickets/CI1-CLASS-INCREMENTAL/compose-amendment-evidence-1210/), pinned by sha256:
 
 | file | role | sha256 |
@@ -177,4 +226,5 @@ Evidence (outside git, in lanes/tickets/CI1-CLASS-INCREMENTAL/compose-amendment-
 | bis.py | the third-cause bisect probe (s1) | d9a8209375cb5629459d07c33575a0ed3ae7c59cc2b3c4d6cfb7bfe4c7ea9440 |
 | run_pending_lock.sh | the PENDING-LOCK cells (s3): skips a finished cell; PATH=/usr/bin first; --dry mode; pins CI1_HEAD and CI1_PYD_SHA12 to this tree; calls the dev-only runner copy | e5810b9a03208ad12c3d64027cc3979879c61004ff86abb5ba8d262b1aae2c63 |
 | run_pending_lock.ps1 | the PENDING-LOCK launcher (s3); ExitCode handle fix | bf60c9565e7984b1da8b0318b1de253e79d61dca22f98a6b1dcc449dd408802e |
+| red_wrong_tree.py | the s5 wrong-tree red | d6260593737ac7193cb3a0c7aa4dd5e2de00787a079cf56e4b3123adbd9eab8a |
 | run_ci1_devcompose.py | dev-only copy for the PENDING-LOCK measurement; the frozen runner is unchanged; which tree CI1 calibrates is A+B's (c). Diff vs run_ci1.py (sha256 01e95acd...): line 39 BUILD = land-g3-1210, and line 69 reads run_ci1_calibration.sh by absolute path because the copy sits one folder down | de754e86eb72b50c7f9e50adaffc76e38e4b97d5c3606bcf1597e96e5f5da2ab |
