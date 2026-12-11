@@ -141,7 +141,7 @@ def drive_hand(pool):
 # ---- (g) the engine path: one posed-problem reader
 def posed_reader(seed):
     from snn_data_lake.instruments import inseparable_mapping as im
-    from snn_data_lake.instruments import taught_problems as tp
+    from snn_data_lake.readout import taught_problems as tp
     from snn_data_lake.readout.posed_problem import OwnedPartDReader
 
     problem = tp.PROBLEMS["U"]
