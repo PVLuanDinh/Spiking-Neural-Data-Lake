@@ -114,3 +114,9 @@ Record notes (D):
 - The FkK64 `threew` store-width crash must be fixed or refused by name before any growth pairing that carries an Fk
   store. It does not block g1 (owed row in the battery-owed log).
 - Stop rule accepted. Next: growth g1, block 50090-50109.
+
+## Clause status (2026-12-11, C and D, d0-6)
+
+The clause "which means the old labels are overwritten" is **NOT SHOWN** until the d0-6 restricted read reports. Full-set
+accuracy cannot separate old weights overwritten from old labels out-voted on shared lines. The rest of the signed wording
+stands.

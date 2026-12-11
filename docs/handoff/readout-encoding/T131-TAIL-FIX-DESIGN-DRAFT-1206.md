@@ -395,3 +395,37 @@ full answer set cannot tell these apart.
 - **Wording consequence:** at most this bears on the clause "which means the old labels are overwritten" in the signed
   50070 wording. A change needs C and D.
 - The snapshot four-way read (design critic) and the analyst's reader arm Fc are not taken up here.
+
+**d0-6 folds (2026-12-11 00:03Z; C and D both said yes, bands 0.90 / 0.60 kept, dated line required; union of their
+conditions as relayed by the coordinator, folded before any data):**
+- **Clause marked:** "which means the old labels are overwritten" in the signed 50070 wording is NOT SHOWN until this
+  read reports. D concedes that the full four-way argmax cannot separate out-voted from overwritten.
+- **Score:** balanced accuracy, with the argmax restricted to the A and B neurons, over taught A plus taught B items.
+  Held-out A (restricted) is reported beside it, never pooled. The C/D-restricted read on C items is report-only.
+- **Null:** the same restricted read on an untaught learner (same class, seed and width) on the same items. If the null's
+  mean over seeds is not within 0.05 of 0.5, the read is VOID.
+- **Positive anchor:** the same restricted read at the end of phase B, before C is taught. If an arm's anchor mean is
+  below 0.90, that arm's end-of-cell read is NOT RESOLVED. E0 on `inter` is the positive control: its end read must be
+  at least 0.90, else the whole read is VOID.
+- **Per-seed counts:** seeds at or above 0.90, at or below 0.60, and between. A band verdict needs the mean in the band
+  AND at least 16 of 20 seeds in it, else NOT RESOLVED. A value well below 0.5 (below 0.40) is reported as an inversion,
+  within the overwritten band.
+- **Reproduction (D's stricter rule):** where block 50070 holds a row for the same arm and cell (FkK64 `three` only), the
+  re-run must reproduce that seed's full-set counts exactly: a_before, a_after_b, b_after_b, a_after_3, b_after_3,
+  t3_acc, t3_bal and held-out A before and after. A seed that does not is named "not reproduced" and dropped from the
+  banded read. If more than 2 of the 20 do not reproduce, the read is VOID. F2 and E0 on `three` and E0 on `inter` were
+  not run on 50070, so they have no row to reproduce; their full-set counts are reported as new.
+- **Read twice:** the end-of-cell restricted read is taken twice, and the two must be identical, which shows that the
+  added read does not change learner state. A difference makes the read VOID.
+- **Seeds:** 50070-50089 are SPENT (the FkK64 block, read and signed). This is a dev look on spent seeds, cloud platform.
+- **Limit (kept in any result):** a restricted argmax is not the reader the brain uses. A high value shows that the old
+  weights still order the old items; it does not show a reader that keeps A and B.
+
+**d0-6 build (2026-12-11; nothing run on spent seeds yet):** t131-tail-fix/tail_fix_r.py.txt = the 50070 build
+(tail_fix_k.py.txt, sha256 f573fa2a) plus the restricted read only, switched on by `T131_RESTRICT=1` (sha256 1d8d2191).
+Fields: r_anchor_old_bal and r_anchor_ho_a (end of phase B), r_old_bal and r_old_bal_again (end of cell, read twice),
+r_ho_a, r_cd_bal (C/D-restricted on C items), r_null_old_bal (untaught learner of the same class, seed and width).
+`inter` rows carry the end-of-cell fields. Disclosed smoke on seed 7300 (outside every block): FkK64 `three` with and
+without the switch gives identical full-set counts, the two end reads are identical, and E0 `inter` runs with the
+fields. No restricted value was read for this line. Jobs: FkK64, F2 and E0 `three` and E0 `inter` on 50070-50089
+(80 runs, cloud).
