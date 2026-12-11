@@ -26,6 +26,15 @@ Reds:
   at +5%. (b) unchanged. Record line (C+D 16:46Z, stored_inputs.limits): the final-state check
   does not detect an isolated 1-ulp change at any single sample in the first 400 (rounding absorbs
   it); it guards systematic input changes, not single-sample noise.
+- EXCEPTION ENTRIES, DATED 2026-12-11 (C+D 16:46Z; win32 lane 778d0c7c3: generator 2 ulp off on
+  62/71/55 samples of sine5/10/15, fixed CRT sin values; the free run on stored inputs passed).
+  Reds (intents, committed before the build): an exact per-host exception list in
+  fixtures/phase_b_sine_exceptions.json keyed to sys_platform + CRT (ucrtbase version, read at test
+  time) / libc + Python build + numpy, citing the lane sha, with its sha256 and the full sequence
+  sha256; on a matching key the observed deviation list must EQUAL the stored list; elsewhere exact
+  on the record platform, <= 1 ulp otherwise, largest gap always printed; entries checked complete
+  and self-consistent; teeth under the entry: (b) +2 ulp at sine5 sample 17 fails, (C) one extra
+  1-ulp change at an unlisted sample fails. A CRT or numpy change falls off the key and fails.
 """
 
 from __future__ import annotations
