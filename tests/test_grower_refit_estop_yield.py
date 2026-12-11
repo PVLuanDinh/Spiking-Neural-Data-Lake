@@ -258,6 +258,33 @@ def test_Y7_Y10_abandon_kill_restart_equals_the_twins(tmp_path, phase, monkeypat
             assert _rows(a) == _rows(b)
 
 
+def test_Y7_blob_round_trip_after_the_restart_state_row(tmp_path, phase, monkeypatch):
+    """Y7 as written (sec 4), re-run after the restart-state row (its design sec 12): after the
+    abort, the BLOB plus the ledger restored into a fresh engine with the same journal gives a next
+    refit equal, byte for byte, to a twin whose refit 140 was never asked, with the twin cut at
+    the kill (`_prev = None`, a session boundary)."""
+    from test_grower_restart_state import _model, _restart
+
+    a, b = _Run(tmp_path, "a"), _Run(tmp_path, "b")
+    for r in (a, b):
+        _to_refit(r, 140)
+    a.eng.abort_check = _Check(phase, lambda ph: ph == "-")
+    _refit_tick(a)
+    assert a.eng.refit_abandoned == 1
+    real = type(b.eng)._refit
+    monkeypatch.setattr(type(b.eng), "_refit", lambda self: None)
+    _refit_tick(b)
+    monkeypatch.setattr(type(b.eng), "_refit", real)
+    e = _restart(tmp_path, a)
+    b.eng._prev = None
+    for n in range(a.n + 1, a.n + 1 + 2 * REFIT):
+        for eng in (b.eng, e):
+            eng.observe(GR_feats(n), n % 4)
+            eng.tick()
+        if b.eng.ticks % REFIT == 0:
+            assert _model(e) == _model(b.eng), f"refit at tick {b.eng.ticks} differs"
+
+
 @pytest.mark.timing
 def test_Y6_a_fired_check_returns_within_the_bound(tmp_path, phase):
     run = _Run(tmp_path)

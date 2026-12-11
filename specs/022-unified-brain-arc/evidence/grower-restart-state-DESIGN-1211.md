@@ -423,3 +423,9 @@ fixed at 5877aab61 by pointing both reds at `_refit_once`. Their assertions are 
   (4/4 and 5/5 units); the 5-vs-4 bug is closed at brain level. Record lines in sec 5 (machine tier, A12.6).
 - Rows: /mnt/project-files/g3/rs4-15000/ (rows.jsonl, driver-log.jsonl, driver.out). Dev seed, cloud
   platform: a reading of this build, not a counted run, and nothing about the machine tier.
+- Lake-copy read tool (sec 11.4, owed on the machine): `tests/restart_state_lake_copy_read.py COPY_HOME LIVE_HOME`
+  refuses when the copy is the live home or shares its brain_lake.bin. It boots the build on the copy, prints the
+  restored state, ticks once and prints PASS/FAIL per expectation. Exercised in the cloud on a home built with
+  markers dropped (45 percepts, legacy lake): all six PASS (awake, sleep_n 40 = fold, first tick sleep 41, one
+  marker 41). The live-home refusal fired as designed.
+- Y7 re-run: done in the cloud (yield design dated line, red `test_Y7_blob_round_trip_after_the_restart_state_row`).

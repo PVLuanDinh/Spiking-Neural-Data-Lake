@@ -247,3 +247,10 @@ queue-order row goes to the steps 6-8 owner, who owns acts, cockpit and the daem
 - Reachability. The yield is NOT reachable from the live daemon yet. It waits on the steps 6-8 owner's wiring line
   (`b.brain.grower.abort_check = lambda: GR.estop_queued(acts)`) and red Y5. Y7 is re-run once the 19-field restart
   row lands, because the blob round trip is that row's subject.
+
+Dated line, 2026-12-11 ~14:35Z: Y7 RE-RUN after the restart-state row (PR 23 e686a8020, design
+grower-restart-state-DESIGN-1211.md sec 11-12). The existing Y7/Y10 red still passes. Y7 as written here (blob
+plus ledger restored into a fresh engine) is now a red of its own:
+`test_Y7_blob_round_trip_after_the_restart_state_row`. After the abort at refit 140, the restored engine's next
+two refits equal, byte for byte, those of the twin whose refit 140 was never asked (twin cut at the kill). It
+passes in the cloud and needs no machine run.
