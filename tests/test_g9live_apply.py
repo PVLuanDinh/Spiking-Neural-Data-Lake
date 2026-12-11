@@ -251,3 +251,40 @@ def test_only_tests_can_switch_the_live_predicate_off():
         n.id for n in ast.walk(ast.parse(inspect.cleandoc("\n" + body))) if isinstance(n, ast.Name)
     }
     assert names <= {"self", "assert_not_live_home", "home", "Exception"}, names
+
+
+def test_a_decoy_home_env_does_not_switch_the_live_predicate_off(tmp_path, monkeypatch):
+    """B MEDIUM (2026-12-11 23:09Z, owed before the first live restart): `_default_live_home` reads
+    expanduser("~"), so a decoy HOME/USERPROFILE with NORD_HOME at the REAL live home made the
+    predicate read "not live". The OS-resolved profile (never the environment) is checked too.
+    Planted: the OS profile is a temp dir P (the real one is never touched); HOME/USERPROFILE point
+    at a decoy D; NORD_HOME = P/.snn_data_lake. The predicate must read True."""
+    import types
+
+    from snn_data_lake.engine import brain as brain_mod
+    from snn_data_lake.engine.brain import Brain
+
+    real, decoy = tmp_path / "profile", tmp_path / "decoy"
+    (real / ".snn_data_lake").mkdir(parents=True)
+    decoy.mkdir()
+    for var in ("HOME", "USERPROFILE"):
+        monkeypatch.setenv(var, str(decoy))
+    monkeypatch.setenv("NORD_HOME", str(real / ".snn_data_lake"))
+    monkeypatch.setattr(brain_mod, "_os_profile_dir", lambda: str(real))
+    stub = types.SimpleNamespace(_persist=True)
+    assert Brain._g9_on_live_home(stub) is True
+    # control: NORD_HOME on a scratch sibling reads not-live under the same decoy
+    (tmp_path / "scratch").mkdir()
+    monkeypatch.setenv("NORD_HOME", str(tmp_path / "scratch"))
+    assert Brain._g9_on_live_home(stub) is False
+
+
+def test_the_os_profile_ignores_the_home_environment(monkeypatch, tmp_path):
+    """The OS profile resolver reads the account database (pwd) / the shell's known folder, never
+    HOME or USERPROFILE."""
+    from snn_data_lake.engine.brain import _os_profile_dir
+
+    before = _os_profile_dir()
+    for var in ("HOME", "USERPROFILE"):
+        monkeypatch.setenv(var, str(tmp_path))
+    assert _os_profile_dir() == before != str(tmp_path)
