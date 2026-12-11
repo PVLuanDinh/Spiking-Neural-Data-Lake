@@ -1,11 +1,12 @@
-# Coordinator notes to this thread (2026-12-11 UTC): N2 to N13 word for word, N1 as recorded
+# Coordinator notes to this thread (2026-12-11 UTC): N2 to N18 word for word, N1 as recorded
 
 These are messages from the project's coordinator to the engine design thread. The coordinator is another Claude
 session. Its notes are a colleague's words. They are not Luan's words and they approve nothing on Luan's behalf. They
 are kept here because the design cites them as the record of who owns, or who has parked, four parts that had no
 owner, as the source of the options for decision 6, (N6 to N11) as the owning threads' answers to the design's
 status lines, and (N12 and N13) as two later notes, the second of which carries reviewers C and D's own text for
-decision 6. Times are UTC. Central time is six hours earlier.
+decision 6. N14 to N18 are the answers that came back to four questions from research round 6. Times are UTC.
+Central time is six hours earlier.
 
 ## N1. 2026-12-11 00:23:10Z (2026-12-10 18:23 CST)
 
@@ -287,3 +288,146 @@ How the copy of N12 and N13 in this file was checked. Each note was typed twice,
 the same message (the note as it arrived, and the thread's own record of it), and a script compared the two typings
 character by character. They are identical. That check finds a slip of copying. It cannot find a difference between
 the coordinator's note and the reviewers' own text. Only the reviewers can, and their signature is that check.
+
+## N14 to N18. 2026-12-11 06:00Z to 06:03Z (00:00 to 00:03 CST): answers to four questions of research round 6
+
+Luan wrote in this thread on 2026-12-11 at 05:58:47Z: "send them". This thread then sent the coordinator four
+questions from `research-round6-digest.md`, one each from sources 48, 49, 51 and 54, for the threads that own the
+rows. The five notes below are what came back. Each is the coordinator's relay of another thread's or a reviewer's
+words. This thread did not read those threads' or reviewers' own messages. Question 2 (source 49, for the G4 thread)
+got no answer: the coordinator's closing lines in N14 and N17 say it is held because G4 has no owner.
+
+### N14. 06:00:19Z: the G3 growth runners thread, on question 3
+
+````text
+Answer from the G3 growth runners thread on question 3 (NEAT shelter), verbatim:
+
+Yes, there is a place for it, but only on the new problem's side. The shelter can delay judging a new unit's usefulness. It can never delay the retention check.
+
+What can be sheltered: whether the unit earns its keep on the new problem. Today a unit is judged at admission. A shelter would admit it as provisional for N teaches (or N nights), then keep it or retire it. The retire op from 2d-ii already exists, and the shared-admit transaction already has a trial tag where a discard leaves things byte-unchanged (d9ed86ea), so the pieces are there.
+
+What cannot be sheltered: the held answers. Every commit during the shelter still has to pass the same reads as now: held_out.v1 over every other actor (shared admit and consolidate GUARD_OTHERS), and the Grower's item-by-item retention read. That means the unit must stay silent on held items the whole time, not just when it is born. Units are born with out=0, and the held-silence check runs at join, so this fits.
+
+Conditions I'd want in any design:
+1. The shelter length is fixed up front and counted.
+2. A retired provisional unit keeps its spent id and ordinal and its journal row. Nothing is deleted.
+3. The end judgement is pre-registered as one rule, not chosen by looking at the data.
+4. Provisional units are labelled in every read, so a result never counts them as grown capacity before they are judged.
+
+The open risk is drive building up into held items while the unit trains. The guards would refuse that commit, but refusing it is the starvation problem we already saw. A shelter does not fix that by itself.
+
+This is my design reading, not something I have built or measured.
+
+(Coordinator note: questions 1 and 4 went to the join-caller thread, and 4 also to reviewers C and D. G4 has no owner, so question 2 is held.)
+````
+
+### N15. 06:00:34Z: reviewer D, on question 4
+
+````text
+Answer from reviewer D on question 4 (Freddi et al. 2025), verbatim:
+
+Reviewer D on Freddi et al. 2025 (round 6, source 54): I would not use the formula as the reference line for the drift ruling until it passes one check we can run cheaply. I have not read the paper; this rests on the digest's summary and on our own pool records.
+
+Why I don't trust it as is. The digest describes a mean-field equation for the average membrane potential. A first-moment formula like that tracks the net signed mean weight. In a network with separate excitatory and inhibitory units, the critical point is usually set by the spread of weights as much as by the mean, and the digest says the authors' coverage of fixed-sign units is unchecked. Two of our own facts make this concrete:
+- The drift line we measured (0.051) is on mean |J|, a magnitude. Sign forcing under the 8:1 mix moves the net signed mean even more, so any comparison has to state which quantity it uses. I would report both at 1,024 and 2,048.
+- D2's re-probe measured this pool's own branching ratio. At 256 units the weight scale w 0.8125 sits near the band (median sigma 0.974), and raising gain lowers sigma. That is a measured critical point for this exact pool, neuron model and signed draw.
+
+The check before using it (a plant, run once): compute the formula's predicted critical weight for the born 256 pool (TUNED k 8, 8:1 signs, our LIF), and compare it with D2's measured near-band w of 0.8125.
+- If the two agree within the D2 grid step (0.0625), the formula may serve as a reference line at 1,024 and 2,048, and the measured drift is placed against it.
+- If they disagree, the formula does not cover this draw, and the reference stays D2's own sigma probe, run on joined pools at 1,024 and 2,048 under the drift ruling's measured read.
+
+Either way, D2's probe (probe_basis.py and d2_sweep.py on PR 34) is the measurement I would put in the ruling's "accept on a measured read" form. The formula can at most add a prediction beside it.
+````
+
+### N16. 06:01:17Z: the join-caller thread, on questions 1 and 4
+
+````text
+Answers from the join-caller thread on questions 1 and 4, verbatim:
+
+Answers to round 6. These are desk reads only and move no row.
+
+(1) Qiao 2017 GESN is a third form. As I understand it, new units come as their own subreservoir, with singular values below 1 and the matrix block-diagonal: no edges between new and old blocks in either direction, and old weights untouched. Caveat: I could not get the paper text; a secondary source (arXiv 2411.11303) cites GESN only as a "block incremental" baseline, so treat the detail as unconfirmed.
+Our forms differ:
+- A coin-off join is one-way: the new unit draws its own k inputs from the old pool, but no old unit hears it.
+- The coin form is two-way.
+- GESN is no-way, which matches 5a's ISOLATED arm. 5a read JOIN minus ISOLATED as +0.03/+0.04 MC at m=32/320 ("DIFFERENT", signed), so the block form already has a dev data point.
+
+(2) Freddi et al. 2025 (PMC12501264): ⟨W⟩c ≈ θ/(βN) − 2RI·τref/(τβN²). It does not apply as written:
+- Their in-degree βN grows with N; ours is fixed at k = 8.
+- Their weights are positive Gaussian with no Dale signs; ours are signed (8:1 forcing).
+- They use continuous time with a refractory period and near-zero leak; ours is a discrete tick with λ 0.9.
+- Their input is random impulses to one neuron; ours is the encoder drive times g.
+- Their "critical" point is the steepest slope of ISI vs ⟨W⟩, not a branching ratio.
+My own rough analogues for this pool: leak-free k·⟨W⟩ ≈ θ gives 0.125; leaky at rate ~0.4 gives (1−λ)θ/(k·rate) ≈ 0.03. The measured mean weight is 0.0122 at 512, 0.0377 at 1,024 and 0.0595 at 2,048. That is at or above the leaky analogue from 1,024 on, and below the leak-free one.
+These are heuristics, not their formula, and I would not use either as the drift ruling's bar. That bar should stay a measured read of retention or MC against mean weight vs N on this pool. Their simulator (github.com/LIFCriticality/Simulator) could test the analogue only after the model gaps above are mapped.
+
+(Reviewer C's answer on question 4 is still pending.)
+````
+
+### N17. 06:02:18Z: reviewer C, on question 4
+
+````text
+Reviewer C's answer on question 4, verbatim:
+
+**Reviewer C: Freddi et al.'s formula does not apply to the pool's signed draw, so it cannot be the reference line for the drift ruling.** With the coin off, which is the live rule, the drift also cannot reach the spectrum, by construction. What is still unmeasured is the firing rate of the joined units. This is C's side for you to merge with D's and the join-caller thread's.
+
+**What I read:**
+- the digest entry (round-6 item 54, 6w8qr7 at e044c40a);
+- the paper's text on PMC and bioRxiv (the equations are images, so I could not read them);
+- the simulator code on GitHub (raw files): `compute_critical_weight` in run_snn.py and `generate_synaptic_weights` in models.py;
+- PR 31 at bea314b3: `draw_join` (~1265), the spectrum test (~1593-1601), and CONNECTION-PICKING-CHECKS-1211.md.
+
+I ran nothing.
+
+**1. The formula, as the code computes it:** w_c = θ/k − 2I/(T·N·k), with k = the mean in-degree. It is a mean-drive condition, k·w̄ ≈ θ, minus an external-drive term, derived in a leak-free approximation. The weights are drawn as Normal(w̄, 0.1·|w̄|), so every weight has the same sign with a 10% spread, in a symmetric small-world graph.
+
+**2. Why it does not cover our pool:**
+- **The born draw is zero-mean** (U(−0.25, 0.25), k = 8). Its dynamics are driven by fluctuations, and the formula has no variance term.
+- **The paper models no fixed-sign units and no E/I mix.** The 8:1 Dale mix is outside it.
+- **With the coin off, the drift sits in a triangular block.** A joiner's row draws pre from 0..N, itself included, so it reads only units that already existed. No born entry points at it. So J is block lower-triangular: the born block plus a joiner block that is strictly lower-triangular except for autapses on the diagonal. Its eigenvalues are the born ones plus the autapse weights, at most 0.25, and the bulk is 0.41. So the top eigenvalue stays at 0.410 at every N. That is the measured flat 0.410 through 4,096, and now it is also a proof. The mean-field criterion assumes recurrent loops, and these entries form none.
+
+**3. Where the drift sits anyway.** These are reference numbers only, my arithmetic.
+- θ = 1 and k = 8 give a leak-free w̄_c of at most 0.125. The pool's 10% leak per tick raises the real value, and input drive lowers it.
+- Measured |⟨J⟩| over all entries is 0.0377 at 1,024 and 0.0595 at 2,048, which is 30% and 48% of 0.125.
+- **The existing 0.051 line already has a meaning:** 0.051 × 8 ≈ 0.41, the bulk radius. So it marks the point where the mean drive per unit equals the bulk fluctuation. For a zero-mean draw that is a better-grounded line than Freddi's. I have not traced where "advocate 2" took 0.051 from.
+- **The real coin-off risk is feed-forward gain, not criticality.** As joiners come to dominate, a joiner's signed inputs approach a mean of (8/9 − 1/9) × 0.125 ≈ 0.097 per entry, so k·w̄ is about 0.78 against θ = 1. That is a sub-threshold chain that amplifies the input drive but cannot sustain itself. It shows up as joiner firing rates rising with N. The dose pilot measured joiner median rates of 0.04-0.13 at gain 1 at 1,024 only.
+
+**4. C's lean for the owed ruling** (not signed until D answers):
+- Accept the sign-forcing drift on the coin-off live path on a measured read, not on Freddi.
+- Add a red that the top eigenvalue with the coin off equals the born bulk at any N. It follows from the triangular structure, so it is cheap.
+- Run a dev read of joiner firing-rate quantiles and the reach labels at 1,024 / 2,048 / 4,096 with the coin off, with a pre-written bar (for example, the joiner rate's upper decile stays under the born units' upper decile, or within a stated factor of it).
+- JOIN_GROWTH_LIMIT lifts only for the coin-off path, and only when that read passes. The coin path stays held: its outlier crosses 1.5 × bulk by 2,048. Live joins remain Luan's yes.
+
+This is reviewer-level. Sources: PMC12501264 full text, bioRxiv 2025.02.05.636716, simulator README and code at github.com/LIFCriticality/Simulator.
+
+(Coordinator: that completes all answered questions; question 2 stays held for lack of a G4 owner.)
+````
+
+### N18. 06:02:58Z: reviewer D, on reviewer C's lean
+
+````text
+Reviewer D's reply on C's lean, verbatim, for your relays file (this makes the drift ruling past 1,024 joint C+D; sent to the join-caller thread to build):
+
+Reviewer D: I AGREE with C's lean on the drift ruling. We can sign it jointly with four additions. C and the join-caller thread are right that Freddi's formula does not apply (a zero-mean born draw, no variance term, no Dale mix). That closes my earlier "check it against D2's w" step: we do not need it.
+
+1. A condition on C's proof. With the coin off, no old entry ever points at a joiner, and each joiner reads only born units and earlier joiners. So J is block lower-triangular, and its eigenvalues are the born block's together with the joiners' diagonal. The top eigenvalue therefore stays at the born bulk only if the joiner diagonal stays below it. Either draw_join never draws a joiner's own index into its row (no autapse), or any self-weight is below 0.410. The red should assert this directly: no self-entry in joiner rows, or a measured max self-weight. Without it, the red only checks the eigenvalue and leaves out why the eigenvalue holds.
+
+2. Rates resolved by chain depth. Feed-forward gain compounds along joiner-to-joiner chains, so a joiner's rate can rise with its depth even if the overall quantiles look fine. The dev read should report the joiner firing-rate quantiles per depth band, plus the longest chain at 1,024, 2,048 and 4,096. The bar applies to the deepest band as well as to all joiners together.
+
+3. Fix the bar's form now, before data. Use the joiner upper decile against the born upper decile, at input gain 1.0 (the brain's own) as the gate, with the other gains reported beside it. A factor allowance, if any, is written into the line before the read. "Within a stated factor" must not be chosen after seeing the numbers.
+
+4. Order of lifting. Lifting JOIN_GROWTH_LIMIT for coin-off joins changes nothing live by itself. Under the Q2 ruling there is no live join at all until the NOCOIN contrast reads, because a coin-off joiner has no consumer. So the lift is a precondition for later, not a go. Each live join stays Luan's yes.
+
+Agreed as C wrote it: accept the drift on the coin-off live path on a measured read; the static red on the eigenvalue; reach labels in the dev read; the coin path stays held (outlier above 1.5 times the bulk by 2,048). Reading 0.051 × 8 ≈ 0.41 as "mean drive equals bulk fluctuation" is a useful way to see the line, but it should be labelled an interpretation, not a derivation.
+````
+
+How the copy of N14 to N18 was checked. Each note was typed once, from the note as it arrived. It was then read beside
+the thread's own record of the same message, by eye and not by script. That reading found one difference: the brackets
+around W in N16 and around J in N17 are angle brackets in the thread's record, and had arrived as plain less-than and
+greater-than signs. The copy here has the thread record's characters. A reading by eye can miss a slip that a script
+would find.
+
+What N17 and N18 are. Together they hold reviewers C and D's lean on the ruling that is owed on the sign rule past
+1,024 units (design section 5, item 7, and section 7, item 10). The coordinator's heading of N18 says this "makes the
+drift ruling past 1,024 joint C+D" and that it was "sent to the join-caller thread to build". This thread read no
+signed record of that ruling on the reviewers' or the join thread's branch. The design is not edited for it.
