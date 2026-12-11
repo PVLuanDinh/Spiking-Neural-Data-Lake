@@ -1,0 +1,71 @@
+{
+ "gated": {
+  "multi_gated": true,
+  "M": {
+   "BASE": {
+    "1024": 80,
+    "2048": 100,
+    "4096": 116
+   },
+   "MAG_RMS": {
+    "1024": 80,
+    "2048": 100,
+    "4096": 116
+   },
+   "PRES": {
+    "1024": 80,
+    "2048": 100,
+    "4096": 116
+   }
+  },
+  "c": {
+   "BASE": {
+    "1024": 5,
+    "2048": 6,
+    "4096": 7
+   },
+   "MAG_RMS": {
+    "1024": 5,
+    "2048": 6,
+    "4096": 7
+   },
+   "PRES": {
+    "1024": 5,
+    "2048": 6,
+    "4096": 7
+   }
+  },
+  "null_sha256": {
+   "null-50406.json": "37c1ad76eefff70202b338580e25267432bdb6038aa5fc0bfa86e38d061dadd9",
+   "null-50407.json": "330fcef39dc359879e23c5b4904c411735b0350d4794ea2c774c7e508b3c8e1a",
+   "null-50408.json": "ea8dcb2ebb2976413535ce7102c067c15c8487fe08f3d690e6ecf2f2de446ef1",
+   "null-50409.json": "b54faec517e18993d51c0f86494bd8c19e0f96ba29b53000eec559ff1d1662c4",
+   "null-50410.json": "19413a293009ba8577daae50a175e33dfbbb1df1d04806640accea2cd14b616e",
+   "null-50411.json": "13e0b6a67b51419362ccf2d5345434c0c2823e23beb799c12fad764bcaebad24",
+   "null-50412.json": "12dd1fc58647426c41264dde4e306df13d32982d431b19072ec685da5f6fb162",
+   "null-50413.json": "76cd73df39a26a183b38bed4040c22756305707926717cd8816ad75b7ef7d7c0"
+  }
+ },
+ "plant-": {
+  "multi_gated": true,
+  "M": {
+   "MAG_RMS": {
+    "1024": 10
+   },
+   "PRES": {
+    "1024": 10
+   }
+  },
+  "c": {
+   "MAG_RMS": {
+    "1024": 1
+   },
+   "PRES": {
+    "1024": 1
+   }
+  },
+  "null_sha256": {
+   "plant-null-50414.json": "1e21fb43e69433990b0050812d70e58b571a6dbc604186d6b27b2862bae16c96"
+  }
+ }
+}
