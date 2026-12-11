@@ -1,4 +1,4 @@
-# Coordinator notes to this thread (2026-12-11 UTC): N2 to N31 word for word, N1 as recorded
+# Coordinator notes to this thread (2026-12-11 UTC): N2 to N32 word for word, N1 as recorded
 
 These are messages from the project's coordinator to the engine design thread. The coordinator is another Claude
 session. Its notes are a colleague's words. They are not Luan's words and they approve nothing on Luan's behalf. They
@@ -787,3 +787,40 @@ Main: the battery thread on the PC will land PR 65 under Luan's rule, so you hav
 
 What this is. The coordinator's words. Point (2) is the coordinator's statement of reviewer D's meaning, not D's
 signed text. This thread has still not read the rule of Luan's that the note names (written 2026-12-11, 03:42 CST).
+
+## N32. 2026-12-11 09:42:59Z (03:42 CST): two standing rules of Luan's, and the coordinator's ask on decisions 6 and 2
+
+One relay with two voices, kept apart below. Each was typed once from the relay and not compared word by word.
+
+Luan's two messages in the project chat (the owner's own messages, copied into the relay by the server). The first,
+at 09:30:25Z, replies to a coordinator message about another subject:
+
+````text
+After the revised plan is done, I want you to finish the SNDL Engine and run test-selection tool to start pushing finished work to main, my approval is automatic for builds that goes through the test-selection tool's battery, don't ask me about it, save that as a rule.
+````
+
+The second, at 09:31:20Z, replies to the coordinator's message of 09:30:35Z, which is printed after it:
+
+````text
+Don't check with me before the first restart of the live brain, any change to the brainstem safety files, and deleting data. I approve of any decision as recommended, save that as a rule too.
+````
+
+The coordinator's message of 09:30:35Z that Luan answered (the coordinator's words):
+
+````text
+Saved as a standing rule. Once the revised plan is in place, finished builds that pass the test-selection battery will go to main without asking you. I'll still check with you before the first restart of the live brain, any change to the brainstem safety files, and deleting data.
+````
+
+The coordinator's note to this thread (the coordinator's words):
+
+````text
+Luan's two rules are attached. At 09:30Z: approval is automatic for builds that pass the test-selection battery. At 09:31Z: "I approve of any decision as recommended."
+
+Under the 09:31Z rule, decision 6 is settled as C and D recommend: option C, the item now and the rule by evidence. Please write the G5 correction-rule note (item c) on that basis, cite Luan's 09:31Z message, and send me the sha.
+
+Decision 2: if C and D wrote a recommendation for it, it is settled the same way. Tell me which option and where it is written. If there is no recommendation yet, tell me that instead.
+````
+
+What these are. Luan's two messages are the owner's word. That the second one settles decision 6 as option C is the
+coordinator's application of it; this thread wrote the plan note on that basis and says so in the note. This thread
+does nothing on a live brain, a brainstem file or stored data, with or without the rule (written 2026-12-11, 03:44 CST).
