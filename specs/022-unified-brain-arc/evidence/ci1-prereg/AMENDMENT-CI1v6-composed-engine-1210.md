@@ -175,5 +175,5 @@ Evidence (outside git, in lanes/tickets/CI1-CLASS-INCREMENTAL/compose-amendment-
 | derive.py | reduced dev run (s3) | 09f5bb5d6726fba2f8ca0b0cd97903b258c3ee014f01b1c32772bef5c4d69c23 |
 | derive.jsonl | its output (s3) | c00e7cfcfe5d31da4e3c789e292e55c21b6dad2faa08a289d5df1fe213ea4994 |
 | bis.py | the third-cause bisect probe (s1) | d9a8209375cb5629459d07c33575a0ed3ae7c59cc2b3c4d6cfb7bfe4c7ea9440 |
-| run_pending_lock.sh | the PENDING-LOCK cells (s3); skips a cell whose result exists | d20cc8067effdb2e595c5a23c69836a66cbbd5e6868bf0965ba5e5977b56079a |
+| run_pending_lock.sh | the PENDING-LOCK cells (s3); skips a cell whose result exists; PATH=/usr/bin first, --dry mode (2026-12-10 fix: the first launch failed before any cell, mkdir not found) | 0283ddf28d01e5914e3be28dade9873596cdf3edbeaf7d6c6fc20f49afbf115d |
 | run_pending_lock.ps1 | the PENDING-LOCK launcher (s3) | ba3e0293b60a562b14a0f72c9bfc8c4f3b54618f5be3db43299720795752141e |
