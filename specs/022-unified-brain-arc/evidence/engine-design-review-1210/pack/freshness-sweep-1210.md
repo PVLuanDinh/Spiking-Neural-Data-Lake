@@ -146,6 +146,84 @@ Source lines: 134
   ? unchanged, found at f9492207b: specs/022-unified-brain-arc/evidence/g10-posed-reader-band-DESIGN-1207.md
 ````
 
+## A fourth check, 20:26 CST: the same comparison after two new commits on the join branch
+
+Every head was fetched again first. Only the join branch had moved (to bea314b3a). Five blocks had been added to
+`EXCERPTS-sweep-1210.md` from that head (Z46 to Z50), so there are 139 source lines now.
+
+Result: 130 are unchanged, 5 have changed, and the same 4 cannot be compared this way.
+
+- Changed since the third check: Y6 (the owed log), Y9 (the pool's join) and Z8 (the live caller's comment). All
+  three hold lines that the join thread reworded at 20:11 CST, after this thread asked whether "NO incoming recurrent
+  entries" read backwards. Blocks Z46, Z47 and Z49 are the reworded lines.
+- Still changed: Y7 and E2, as in the third check. Y7's file changed once more (the live join gained a refusal, block
+  Z48).
+- Of the 49 blocks copied from pull request 31, 45 are unchanged at bea314b3a.
+
+The commits compared:
+
+````text
+pull/31=bea314b3a
+pull request 31=bea314b3a
+claude/project-thread-20muvq=bea314b3a|f9492207b|33ca19cd0|59fdf84de|5fa64d47e|83392dc3a|ae2306a69|4e11567cd|815445e0e|2d709726d|6380fd807
+673d69ebd=f9492207b|2d709726d|6380fd807
+pull/48=ae2306a69
+pull/66=4e11567cd
+pull/23=f9492207b
+pull/46=33ca19cd0
+pull/25=59fdf84de
+pull/19=5fa64d47e
+pull/55=815445e0e
+pull/24=83392dc3a
+origin/main=6380fd807
+origin/claude/land-g3-main-1210=2d709726d
+origin/claude/project-thread-o9kem7=580bcc4a4
+origin/claude/grown-cascade-design-1205=05536455c
+origin/claude/g9-recut-1205=20a6612ae
+origin/claude/t131-machine-rows-1209=3fcbafc00
+````
+
+Output:
+
+````text
+Source lines: 139
+  local file: 5 unchanged, 0 changed, 0 not there
+  origin/main at 6380fd807: 26 unchanged, 0 changed, 0 not there
+  origin/claude/project-thread-o9kem7 at 580bcc4a4: 2 unchanged, 0 changed, 0 not there
+  claude/project-thread-20muvq at bea314b3a|f9492207b|33ca19cd0|59fdf84de|5fa64d47e|83392dc3a|ae2306a69|4e11567cd|815445e0e|2d709726d|6380fd807: 18 unchanged, 1 changed, 0 not there
+  origin/claude/grown-cascade-design-1205 at 05536455c: 1 unchanged, 0 changed, 0 not there
+  origin/claude/t131-machine-rows-1209 at 3fcbafc00: 2 unchanged, 0 changed, 0 not there
+  673d69ebd at f9492207b|2d709726d|6380fd807: 2 unchanged, 0 changed, 0 not there
+  origin/claude/g9-recut-1205 at 20a6612ae: 3 unchanged, 0 changed, 0 not there
+  pull request 31 at bea314b3a: 25 unchanged, 3 changed, 0 not there
+  pull/31 at bea314b3a: 20 unchanged, 1 changed, 0 not there
+  pull/23 at f9492207b: 9 unchanged, 0 changed, 0 not there
+  pull/46 at 33ca19cd0: 4 unchanged, 0 changed, 0 not there
+  pull/25 at 59fdf84de: 2 unchanged, 0 changed, 0 not there
+  pull/19 at 5fa64d47e: 1 unchanged, 0 changed, 0 not there
+  pull/66 at 4e11567cd: 2 unchanged, 0 changed, 0 not there
+  pull/55 at 815445e0e: 1 unchanged, 0 changed, 0 not there
+  origin/claude/land-g3-main-1210 at 2d709726d: 1 unchanged, 0 changed, 0 not there
+  pull/24 at 83392dc3a: 1 unchanged, 0 changed, 0 not there
+  pull/48 at ae2306a69: 5 unchanged, 0 changed, 0 not there
+  not compared (no commit given for the label): {}
+  Source lines of another shape: 4 Y10 Y23 Z20
+  C7 unchanged, found at f9492207b: docs/handoff/JOIN-CONTRAST-PREREG-DRAFT-1205.md
+  D4 unchanged, found at f9492207b: specs/022-unified-brain-arc/evidence/g4-partb/RECORD-partb-closing-1205.md
+  D5 unchanged, found at f9492207b: specs/022-unified-brain-arc/evidence/g4-part-d-amendment-DRAFT-1205.md
+  D6 unchanged, found at f9492207b: specs/022-unified-brain-arc/evidence/g4-part-d-amendment-DRAFT-1205.md
+  D7 unchanged, found at f9492207b: specs/022-unified-brain-arc/evidence/g4-part-d-amendment-DRAFT-1205.md
+  E1 unchanged, found at 2d709726d: specs/022-unified-brain-arc/evidence/A-sign-pool-births-counted-1209.md
+  E2 CHANGED since 59a8d09aa: specs/022-unified-brain-arc/evidence/g3-filtered-births-DESIGN-1208.md lines 81,119 (compared at 2d709726d)
+  ? unchanged, found at f9492207b: specs/022-unified-brain-arc/evidence/g10-posed-reader-band-DESIGN-1207.md
+  ? unchanged, found at f9492207b: specs/022-unified-brain-arc/evidence/g10-posed-reader-band-DESIGN-1207.md
+  ? unchanged, found at f9492207b: specs/022-unified-brain-arc/evidence/g10-posed-reader-band-DESIGN-1207.md
+  Y6 CHANGED since f55cbc925: docs/handoff/JOIN-CALLER-BATTERY-OWED.md lines 112,134 (compared at bea314b3a)
+  Y7 CHANGED since f55cbc925: src/snn_data_lake/growth/feed_readout.py lines 476,552 (compared at bea314b3a)
+  Y9 CHANGED since f55cbc925: src/snn_data_lake/reservoir/recurrent_pool.py lines 1248,1316 (compared at bea314b3a)
+  Z8 CHANGED since e8739c2e5: src/snn_data_lake/growth/feed_readout.py lines 474,485 (compared at bea314b3a)
+````
+
 The script, `pack-vs-head.js`:
 
 ````js
