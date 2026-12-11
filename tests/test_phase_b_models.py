@@ -981,11 +981,11 @@ def test_r_the_brain_refuses_delays_23_while_its_writer_is_v3():
     """After PR 38 met this branch the library builds and restores delay-2/3 pools (v4 carries
     their rings), but the Brain still writes v3 (the v4 writer switch is Luan's), so a Brain with
     delays 2-3 would silently never save: the Brain refuses it at construction."""
-    from snn_data_lake.engine.brain import Brain, make_reservoir
+    from snn_data_lake.engine.brain import make_brain, make_reservoir
 
     make_reservoir(3, neuron_models=AUT3)  # the library builds it now
     with pytest.raises(ValueError, match="only with the v4 writer"):
-        Brain(seed=3, neuron_models=AUT3, persist=False)
+        make_brain(seed=3, neuron_models=AUT3, persist=False)
 
 
 def _v4_live(k):
@@ -1298,6 +1298,6 @@ def test_r_a_second_units_self_charge_survives_the_leave():
 
 
 def test_r_the_brain_reports_leave_digests_in_state():
-    from snn_data_lake.engine.brain import Brain
+    from snn_data_lake.engine.brain import make_brain
 
-    assert Brain(seed=3, persist=False).state()["reservoir_leave_digests"] == []
+    assert make_brain(seed=3, persist=False).state()["reservoir_leave_digests"] == []
