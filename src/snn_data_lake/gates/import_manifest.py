@@ -197,7 +197,11 @@ ENGINE_INSTRUMENTS_ALLOWLIST = {
     # c54243ddb; precedent: the D14 and grower rows above). Added on the PR 18/23 lineage, none on
     # main: carrier binding item 2 (da17959f, _behaviour_digest: g5_part_d_cells + g5_readout_cells,
     # the probe twin) and unit-to-answer piece 1 (7a951ce3, PosedActor._effect_read_teach:
-    # g5_readout_cells). All retire with commit 8 (g5_* -> readout). A+B review.
+    # g5_readout_cells). All retire with commit 8 (g5_* -> readout). A+B confirmed 2026-12-11: counts
+    # exact (3, 4), a drift either way reds (tests/test_import_manifest_posed_counts.py). Dated
+    # fallback: if commit 8 has not landed by 2026-12-31, the owner below removes both entries (by
+    # moving the imports) or renews them by a dated line with A+B. Owner: PR 23's owner (thread
+    # "Build the G3 growth runners"). The date is this comment's, not enforced by code.
     ("readout.posed_problem", "instruments.g5_part_d_cells"): 3,  # commit 8: -> readout
     ("readout.posed_problem", "instruments.g5_readout_cells"): 4,  # commit 8: -> readout
 }
