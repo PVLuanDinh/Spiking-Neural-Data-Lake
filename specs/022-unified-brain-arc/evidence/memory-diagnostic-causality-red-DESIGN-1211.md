@@ -70,3 +70,48 @@ Reds (written before the build, own commit):
 - Q1: phi on both sides as in section 3?
 - Q2: does the red stay "pool-copy only" (as today), or also pool-act?
 - Q3: is R2's look-ahead fault acceptable as the honest-side teeth, or do you want a different planted fault?
+
+## 6. A + B confirmed r0 for build (2026-12-11 00:15Z, relayed); built
+
+Folded: phi on both sides over phi[:cut - 1], with the honest phi first difference recorded per cut;
+validity precondition (a planted leak equal to the honest tap is INVALID, not a pass); the docstring
+states phi equality is exact bytes within one platform and process; the old argmax-only red is named
+seed-fragile. Q2 (B, stricter): each arm gets a planted leak that reaches it. pool-act reads only
+`grower_activity`, never w@b (`ARMS["pool-act"] = (rp.N, ("grower_activity",))`, memory_diagnostic.py
+line 301), so the leaky-W tap cannot reach it; its own planted leak is new, `_leaky_activity_tap`
+(each delivery's activity slot holds the NEXT delivery's rates). Both arms report leak_predictions and
+leak_phi.
+
+- Reds' intents 4f9917e99 (before the build). Existing exact red-dict asserts updated to the new
+  structure in the same commit (the old dict had one key; disclosed).
+- Disclosed red edit after the intents: R2b's fault. The intents' sub-flip (1e-6 x the next event's
+  feature 0) moved nothing. The grower's rates saturate (at cut 24 the next event's rates are
+  [1, 1, 0] honest vs [1, 0, 1] mutated: equal sums, equal feature 0), and the pool ignores inputs below
+  about 1e-2. R2b now adds SUB_FLIP x the next event's position-weighted rates to feature 0. Dev
+  calibration (scratch, nothing counted): 0.05 and 0.1 move phi at some cuts only; 0.2 moves phi at all
+  three cuts and flips no argmax; 0.4 flips an argmax at cut 24. SUB_FLIP = 0.2.
+- Results (cloud): the self-check's causality line passes; R1 leak_predictions pool-copy [F, T, T]
+  (the old reading, recorded); leak_phi and both arms' reds [T, T, T]; honest phi first differs at
+  cut - 1 on both arms at every cut; R2 and R2b fail the check through pool-act's phi; R2b keeps every
+  prediction; with the honest phi condition removed (mutant) both pass falsely. tests/
+  test_memory_diagnostic.py: 89 pass; 3 fail before the R2b edit, of which rb6 is the known
+  cloud-environment red (D-1 record 16a, not PR 23's) and the next item is section 7.
+
+## 7. Second latent red behind it: `check_tap_read_only` (the self-check's next assert)
+
+With causality green the self-check reaches the read-only check, and it fails:
+`{'verdict': False, 'numbers': {'grower': all True, 'readout': True}, 'red': False}`. The honest
+read-only conditions hold; the RED (`_writing_input_tap`: `_buf_x[-1][0] += 1e-3` at b, the D-1 record
+16a ruling of 2026-12-05 ~05:03Z) changes none of GROWER_KEYS. It was masked: the causality assert came
+first.
+
+- Cause (measured): the newest buffered row is ALWAYS in the next refit's held-out slice
+  (`ng_snn.marginal_holdout`; every refit after the tap on this fixture has n - 1 in its validation
+  set), so the write only enters the gate's measurement, never a fit, and 1e-3 flips no gate reading.
+- Measured alternatives (scratch): 1e-1 on the newest row moves predictions, fingerprint, refits;
+  1e-3 on the OLDEST row moves fingerprint and refits; 1e-3 on feature 0 of EVERY buffered row moves
+  predictions, fingerprint and refits.
+- Proposal (asked of A + B, Q4): the writing-input tap writes 1e-3 to feature 0 of every buffered row
+  at b (a write the next fit must read, whatever the holdout draws). Alternatives: the oldest row only,
+  or the newest row the next fit trains on (depends on the holdout draw). Not built; the plant is the
+  reviewers' ruling.
