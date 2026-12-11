@@ -207,3 +207,30 @@ another thread's work, with one exception that is marked.
 
 d2.5 was checked by script as each draft before it: every quote searched in the records, the row count, line
 lengths and the word lists. One reviewer then reads every line d2.5 changed. Its result is added below.
+
+## F. The read of what d2.5 changed
+
+In at 00:40 CST on 2026-12-11: no blocker, 9 notes. The report as typed is `d2-d25-changed-lines.md`. By the design's
+section 9, written before the result, the notes are listed here and are not folded unless Luan asks, and no further
+read follows unless Luan asks. This thread did not re-derive them from the records. Each row gives the reviewer's
+point in short, in this thread's words. Line numbers are those of d2.5 as the reviewer read it (commit 4a44df28a).
+
+| Point | Design line (d2.5) | The reviewer's note, in short |
+|---|---|---|
+| E1 | 304, 409 | No record read ties the census's entry for pull request 17 to the readout-widening law of item 5. In Y21 the sentence added from the record is in a different paragraph from the one that makes the law its own row. |
+| E2 | 130 to 131 | N10 mixes voices and is not marked verbatim, so the record does not settle who spoke the words on the G9 re-cut. d2.5 put one flat attribution in place of another. |
+| E3 | 409 | The parity with the other G9 rows was cut in sections 8 and 9 and stays in row P20c's own cell. |
+| E4 | 409 | The sentence quoted for item 6 is from the join design's second round, where it is about the encoder swap. The third round lists two blockers. A later draft in the same pack carries a rule from that owner, which the cell leaves out. The line has no mark that the owner did not confirm it. |
+| E5 | 409 | Of the two quotes called the note's own limits, only the second is a limit. The first introduces what the note adds. |
+| E6 | 161 to 167 | The new paragraph on pull request 31 says in this thread's voice that the ruling was made, while the folder's records call it a lean and hold only relayed words on its signing. It also leaves out the read's result, so a reader of the design alone cannot tell that the hold on joins stands. |
+| E7 | 166 to 167 | The list of places that describe the ruling as owed is not complete: the head, section 6 and section 9 also do. |
+| E8 | 163 to 164 | The sentence on which files the newer commits change is narrower than this folder's own record of one of them. |
+| E9 | 1031 to 1033 | No file in the folder carried this thread's offer to Luan, so the scope given to Luan's word rested on a message the folder did not hold. |
+
+Three of the nine (E6, E7, E8) are about the one paragraph that d2.5 added in this thread's own voice. For E9, the
+words of the offer are now in `d2-d25-changed-lines.md`, typed from the thread's record of the message. Not rated by
+the reviewer: the git statements. It could check that no tag moved only from the diff.
+
+What a reader of the design should take from E6 until it is folded: by the join thread's result file, as this thread
+read it at commit 12079f804, the read failed and the limit on joins stays at 1,024 (`pack/RELAYS-coordinator-1211.md`,
+under N19).
