@@ -102,7 +102,7 @@ def test_an_estop_pressed_inside_a_stage_chunk_runs_before_any_motion(monkeypatc
 @pytest.mark.xfail(
     strict=True,
     reason="FINDING for A+B: Acts is FIFO, one per tick; a motion queued "
-    "before the E-STOP runs first (not caused by this row)",
+    "before the E-STOP runs first (not caused by this row; fix owned by draft PR 70, steps 6-8)",
 )
 def test_a_motion_queued_before_the_estop_does_not_run_first():
     e = _mid_stage()
@@ -116,7 +116,7 @@ def test_a_motion_queued_before_the_estop_does_not_run_first():
 @pytest.mark.xfail(
     strict=True,
     reason="FINDING for A+B: the chat pump runs before the arm pump, and "
-    "a human chat turn routes motion through the gated arm (not caused by this row)",
+    "a human chat turn routes motion through the gated arm (not caused by this row; fix owned by draft PR 70, steps 6-8)",
 )
 def test_a_chat_motion_does_not_run_before_a_pending_estop():
     e = _mid_stage()

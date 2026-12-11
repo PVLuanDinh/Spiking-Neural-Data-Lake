@@ -514,7 +514,7 @@ with TWO FINDINGS (both outside this row, both flag-independent)
 - FINDING 2: the chat pump runs before the arm pump, and a human chat turn routes an arm command
   through the gated arm (`respond`). A chat motion queued with the stop runs first. Strict-xfail
   red `test_a_chat_motion_does_not_run_before_a_pending_estop`.
-- Possible fix, for A+B and the cockpit's owner, not built: the E-STOP jumps the queue (a priority
+- Fix OWNED by the steps 6-8 thread, draft PR 70 (stop jumps the queue and flushes stale motion; stop checked before chat); the xfails stay until it lands. Was: the E-STOP jumps the queue (a priority
   slot in `Acts.submit`) and the daemon pumps a pending stop before the chat pump. Neither file is
   a brainstem file.
 
