@@ -536,4 +536,4 @@ eefabddae join-scale: forcing gate 2 result: neither passes (overall multi g0.1 
 ````
 
 This thread's review of the advice is `research-round7-digest.md`. The design is not edited for N20 (written
-2026-12-11, 01:37 CST).
+2026-12-11, 01:35 CST).
