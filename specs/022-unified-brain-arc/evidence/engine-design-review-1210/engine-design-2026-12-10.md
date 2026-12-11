@@ -1,6 +1,6 @@
 # SNDL Engine design, part by part (2026-12-10)
 
-Status: DRAFT d2.6. Docs only. UNCERTIFIED. Nothing here is built, run, frozen or adopted, and no seed is claimed. It
+Status: DRAFT d2.7. Docs only. UNCERTIFIED. Nothing here is built, run, frozen or adopted, and no seed is claimed. It
 edits no policy, plan row, frozen text or code. Draft d1 is commit b5289081d. Draft d2, rewritten after debate round
 1, is commit fa64f8110. Draft d2.1 is commit b6137fa12. Draft d2.2 is commit 28f40d326. Draft d2.3 was first pushed as
 commit 7af5fcfc0 and, with two later notes folded in, as commit 83bfb0ebb. Draft d2.4 folds the last debate round and
@@ -8,7 +8,7 @@ moves one tag, row P20c (the last list below). One reviewer then read the lines 
 Draft d2.4 with that result is commit 8e5a464dd. Draft d2.5 folds the 17 notes on Luan's word. One reviewer then read
 the lines d2.5 changed: no blocker and 9 notes, which are listed and not folded (section 9). Draft d2.5 with that
 result is commit 785a04077. Draft d2.6 removes the nine noted passages on Luan's word, with no word added to them
-(section 9).
+(section 9). Draft d2.6 is commit b9d7005fc. Draft d2.7 records one ruling of Luan's and changes no row (section 9).
 
 Why it exists: Luan wrote on 2026-12-10, "Keep going through research (use /webgrab) and debate rounds until the full
 SNDL Engine design is settled". Round 1 (four reviewers, eight blocking findings, all upheld) is in `debate/`, with one
@@ -1054,6 +1054,15 @@ and two sentences in its head that said the read was still to come.
 this document, with no word added to them. `debate/d2-round3-fold.md`, section G, lists each removal. Besides the
 removals, d2.6 adds this paragraph and two sentences in the document's head, and changes the draft number. No reviewer
 has read d2.6.
+
+**Luan's ruling on a readout that forgets (2026-12-11, d2.7).** Luan wrote in the project chat at 02:15 CST: "Readout
+that forgets by design is not acceptable, offline search loop needs more review to see if it fits the SNDL Engine"
+(note N23 in `pack/RELAYS-coordinator-1211.md`). The first half is the owner's ruling. What prompted it was piece C of
+the advice reviewed in `research-round7-digest.md`: a readout with a forgetting factor below one, which the advice
+wants "so the readout gradually forgets old dynamics" (note N20). That option is dropped. It was never a row of this
+register, so no row is removed, none is added and no tag moves. The second half of Luan's message is answered in
+`research-round8-search-loop.md`. Besides this paragraph, d2.7 adds two sentences in the document's head and changes
+the draft number. The plan is not edited. No reviewer has read d2.7.
 
 **Research round 5 (2026-12-10, during round 3).** Luan wrote at 22:50 CST: "Consider external sources as well using
 /webgrab". Round 3 worked from the project's records only. This thread then read nine
