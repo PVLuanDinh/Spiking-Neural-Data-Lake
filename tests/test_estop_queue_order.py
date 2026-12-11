@@ -283,3 +283,42 @@ def test_y5_the_daemon_wires_the_refit_yield_to_a_queued_stop(brain):
     assert brain.neuro.abort_check() is True
     assert acts.pending() == 2, "the peek consumed or dropped an entry"
     assert acts._order == [], "the peek applied an entry"
+
+
+def test_r13_a_turn_typed_before_an_unseen_stop_is_refused_after_stop_and_clear(brain):
+    from snn_data_lake.infra.cockpit import Turns
+
+    acts = Acts()
+    turns = Turns(acts)
+    tc = turns.submit("close the effector")  # stamped at epoch e (even): the stop is not seen yet
+    brain.brain.arm.arm.apply("EMERGENCY_STOP")
+    acts.observe(brain)  # e + 1
+    _self_clear(brain)
+    acts.observe(brain)  # e + 2: even again, but not the stamped epoch
+    assert acts.epoch() == 2
+    homed = _theta(brain)
+    turns.pump(brain)
+    assert turns.result(tc)["route"] == "act (refused: submitted while stopped)"
+    assert _same(homed, _theta(brain)), "a turn typed before the stop moved the arm after it"
+
+
+def test_r13_the_refusal_sits_where_motion_is_applied(brain, monkeypatch):
+    from snn_data_lake.infra.cockpit import Turns
+
+    monkeypatch.setattr(Turns, "_is_arm", staticmethod(lambda b, t: False))  # misclassified
+    acts = Acts()
+    turns = Turns(acts)
+    tc = turns.submit("close the effector")
+    brain.brain.arm.arm.apply("EMERGENCY_STOP")
+    acts.observe(brain)
+    _self_clear(brain)
+    acts.observe(brain)
+    homed = _theta(brain)
+    effector = brain.brain.arm.arm.state().get("effector")
+    turns.pump(brain)
+    rec = turns.result(tc)
+    assert "error" not in rec and rec["reply"], "the non-arm reply must still be allowed"
+    assert "no motion" in rec["motion_refused"], rec
+    assert _same(homed, _theta(brain))
+    assert brain.brain.arm.arm.state().get("effector") == effector, "the effector moved"
+    assert "apply_observed" not in vars(brain.brain.arm), "the passage was not restored"

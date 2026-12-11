@@ -305,11 +305,33 @@ class Turns:
             self._q.put(("correct", cid, self._texts[tid], intent))
         return cid, None
 
-    def _stale_motion(self, brain, text, ep):
-        """True for an arm intent typed during a stop epoch that has since ended (r1.2)."""
-        if self.acts is None or ep % 2 == 0 or self.acts.epoch() == ep:
-            return False
+    def _stale(self, ep):
+        """r1.3 (B): the stop epoch moved between submit and run -- a stop, a clear, or both."""
+        return self.acts is not None and self.acts.epoch() != ep
+
+    @staticmethod
+    def _is_arm(brain, text):
         return brain.brain._nl.interpret(text).get("kind") == "arm"
+
+    @staticmethod
+    def _respond_without_motion(brain, text):
+        """r1.3 (A): the refusal sits WHERE MOTION IS APPLIED, not only where intent is
+        classified. For this one respond(), the arm's tapped passage (`apply_observed`, the one
+        path chat motion takes) records the command and returns the current state, unmoved. A
+        turn whose intent was misclassified as non-arm still keeps its non-arm reply."""
+        arm = brain.brain.arm
+        refused = []
+
+        def refuse(cmd, deliberate=False):
+            refused.append(cmd)
+            return arm.arm.state()
+
+        arm.apply_observed = refuse
+        try:
+            out = brain.respond(text, human=True)
+        finally:
+            del arm.apply_observed  # the class method is the passage again
+        return out, refused
 
     def result(self, tid):
         """The finished reply dict for a ticket, or None while it is still queued."""
@@ -340,21 +362,29 @@ class Turns:
                         "provenance": out["provenance"],
                         "t": time.time(),
                     }
-                elif self._stale_motion(brain, text, feedback[0]):
+                elif self._stale(feedback[0]) and self._is_arm(brain, text):
                     rec = {
-                        "reply": "Refused: an arm command typed while the E-STOP held is not run "
-                        "after the clear. No motion; send it again if you still want it.",
+                        "reply": "Refused: an arm command typed before an E-STOP or its clear is not "
+                        "run afterwards. No motion; send it again if you still want it.",
                         "route": "act (refused: submitted while stopped)",
                         "t": time.time(),
                     }
                 else:
-                    out = brain.respond(text, human=True)  # T037a: a person typed this
+                    refused = []
+                    if self._stale(feedback[0]):
+                        out, refused = self._respond_without_motion(brain, text)
+                    else:
+                        out = brain.respond(text, human=True)  # T037a: a person typed this
                     rec = {
                         "reply": out.get("reply", ""),
                         "route": out.get("route", ""),
                         "somatic_recall": out.get("somatic_recall"),
                         "t": time.time(),
                     }
+                    if refused:
+                        rec["motion_refused"] = (
+                            f"{refused}: typed before an E-STOP or its clear; not run, no motion"
+                        )
             except Exception as e:
                 rec = {
                     "reply": "",

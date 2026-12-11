@@ -211,3 +211,23 @@ loop. The order inside `_pump_cockpit` is left to O5's red.
 ### Test record (r1.2, head before push)
 
 The 11 related test files (cockpit, daemon, refit yield, G0 correction, efferent boundary, self-clear, and 5 more) ran in the CI two-pass form. The parallel pass (`-n 4 --dist loadgroup -m "not timing and not pool"`) gave 146 passed. The serial pass (`-m "timing or pool"`) gave 13 passed. One fold came out of the first parallel run: `tests/test_g0_correction.py::test_turns_correction_never_dispatches_command` pinned the old 3-field Turns entry, and it now expects the stop epoch as a fourth field. Self-checks: learn_daemon, cockpit and grower all OK.
+
+## r1.3: chat-turn epoch folds (A+B, relay 2026-12-11 12:55Z)
+
+1. Compare epochs (B). An arm-intent turn is refused whenever the stop epoch at run time differs
+   from the epoch stamped at submit, not only when it was stamped during a stop. This closes the
+   case of a turn typed after a stop latched but before the tick saw it: it is stamped with the
+   even epoch e, and a stop plus a clear bring the epoch to e+2. Red:
+   `test_r13_a_turn_typed_before_an_unseen_stop_is_refused_after_stop_and_clear`.
+2. Placement (A). The refusal sits where motion is applied. For a turn whose epoch moved,
+   `Turns._respond_without_motion` replaces the arm's tapped passage, `apply_observed`, for that
+   one `respond()`: it records the command and returns the current state without moving the arm.
+   `apply_observed` is the one path chat motion takes (`LiveBrain.chat`). The instance attribute
+   is deleted in a `finally`, so the class method is the passage again. The reply stays as it
+   was, and the record gains `motion_refused`. The classifier check is kept as well, for its
+   clear refusal text. Red: `test_r13_the_refusal_sits_where_motion_is_applied`. The classifier
+   is forced to say "non-arm"; after the stop and clear, the arm and effector do not move, the
+   non-arm reply is still returned, and the passage is restored.
+
+Tests: 148 passed in the parallel pass and 13 in the serial pass, across the same 11 files. The
+cockpit self-check is OK.
