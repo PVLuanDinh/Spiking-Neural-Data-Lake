@@ -796,9 +796,12 @@ class NeurogenesisSelfImprove:
         # every pair ever buffered (sufficient statistics of evicted pairs + the window), and prune keeps
         # any unit an archived answer needs. False (default): today's window refit, byte-identical.
         full_history=False,
+        # grower-gram-bvls-DESIGN-1211.md r1: the refit's signed solve in Gram form (default off, byte-identical)
+        gram_refit=False,
     ):
         self.refit_every = int(refit_every)
         self.full_history = bool(full_history)
+        self.gram_refit = bool(gram_refit)
         #: full_history: callable() -> every pair in journal order as (pack_percept(x) string,
         #: category), or None (a progress tick); `journal_archive_reader` is the lake's. Read only by
         #: a birth or rebuild stage (r2 9.3), never by a refit
@@ -1277,6 +1280,7 @@ class NeurogenesisSelfImprove:
             T=self._T,
             device=dev,
             seed=zlib.crc32(f"ngsnn-refit:{self.seed}:{batch}".encode()),
+            gram_refit=self.gram_refit,
         )
         # GROW-ON-TOP (2026-07-30). Seed from the substrate this engine already earned, so a refit
         # EXTENDS it instead of replacing it. Until now `fit` always started from zero units, which is
@@ -1532,7 +1536,6 @@ class NeurogenesisSelfImprove:
 
     def _disk_guard(self, n_units):
         import shutil
-
         from pathlib import Path
 
         Path(self.count_store_root).mkdir(parents=True, exist_ok=True)
@@ -2160,7 +2163,12 @@ class NeurogenesisSelfImprove:
             return False
 
         model = NGSNN(
-            l_max=self._l_max, eps_tol=self._eps_tol, T=self._T, device=self.device, seed=self.seed
+            l_max=self._l_max,
+            eps_tol=self._eps_tol,
+            T=self._T,
+            device=self.device,
+            seed=self.seed,
+            gram_refit=self.gram_refit,
         )
         model.W = torch.tensor(W, dtype=torch.float32, device=model.device)
         model.b = torch.tensor(b, dtype=torch.float32, device=model.device)
