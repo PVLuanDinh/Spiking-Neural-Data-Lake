@@ -67,18 +67,24 @@ def _run(arm):
     """One brain per arm under a throwaway home (the real lake and the daemon are never
     touched); returns the flattened state()+telemetry view, the engine's unit count and its
     layer census."""
+    from test_g3_t0_baseline import _neuter_place, _neuter_place_labeled
+
     import snn_data_lake.growth.placement as placement
     from snn_data_lake.engine.brain import make_brain
     from snn_data_lake.infra import brain_telemetry
 
-    real_place = placement.place
+    real_place, real_labeled = placement.place, placement.place_labeled
     try:
-        if arm == "neuter_place":
+        if arm in ("neuter_place", "neuter_flip_sign"):
+            placement.place = _neuter_place(real_place)  # keeps each drawn sign (2026-12-11)
+            placement.place_labeled = _neuter_place_labeled(real_labeled)
+        if arm == "neuter_flip_sign":  # B's red: every sign forced to the one NOT drawn
+            kept = placement.place
 
-            def constant_place(n_units, seed=0, region="cortex"):
-                return [(0.2, "Layer 2", 1)] * n_units
+            def flipped(n_units, seed=0, region="cortex"):
+                return [(d, lay, -int(sign)) for d, lay, sign in kept(n_units, seed, region)]
 
-            placement.place = constant_place
+            placement.place = flipped
         with throwaway_home():
             b = make_brain(seed=0, persist=False)
             if b.neuro is None:
@@ -111,7 +117,7 @@ def _run(arm):
                 pass
             return view, grown, placed
     finally:
-        placement.place = real_place
+        placement.place, placement.place_labeled = real_place, real_labeled
 
 
 def _diff(a, b, baseline):
@@ -154,9 +160,10 @@ def test_placement_is_write_only_on_the_live_path():
 
     # THE NULL: placement replaced by constant tuples changes NO downstream key.
     neutered, _, placed_n = _run("neuter_place")
-    assert placed_n and all(p == (0.2, "Layer 2", 1) for p in placed_n), (
+    assert placed_n and all(p[:2] == (0.2, "Layer 2") for p in placed_n), (
         f"the neuter did not reach the engine (placements are not the constant tuple): {placed_n}"
     )
+    assert [p[2] for p in placed_n] == [p[2] for p in layers_a], "the neuter did not keep the signs"
     assert placed_n != layers_a, "the neuter is indistinguishable from the drawn placement"
     inert = _diff(live_a, neutered, baseline)
     assert inert == [], (
@@ -165,3 +172,15 @@ def test_placement_is_write_only_on_the_live_path():
         "the growth->placement wire (evidence/s1-placement-null.md) and move the growth-coverage "
         "pin with a measured charge beside it."
     )
+
+
+def test_a_neuter_with_signs_forced_off_the_draw_reads_as_a_live_reader():
+    """B's red (2026-12-11): the old neuter forced sign = 1; it equals the draw on linux seed 0 (all
+    +1), so the platform-neutral form flips every drawn sign. T4 reads the sign, so keys move: the
+    false "live reader" the forced sign produced on win32, reproduced here on every platform."""
+    live, _, placed = _run("live")
+    flip, _, placed_f = _run("neuter_flip_sign")
+    # the flip moves growth itself (units re-index), so only a changed sign record is asserted
+    assert [p[2] for p in placed_f] != [p[2] for p in placed]
+    moved = _diff(live, flip, {"snap.t"})
+    assert "state.grown_units" in moved or any("readout_charge" in k for k in moved), moved
