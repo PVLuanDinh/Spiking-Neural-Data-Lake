@@ -192,3 +192,9 @@ for word. This thread did not read the file and lines it cites on pull request 2
 What that does to rows B and C of the table above. Their readings are borne out by the owning thread's answer as
 relayed, which adds the scale limit and the retention read that this thread had not stated. Both rows are left as
 written. Question 3 is still Luan's.
+
+## Added 2026-12-11, 02:17 CST: Luan's answer on question 3
+
+Luan wrote in the project chat on 2026-12-11 at 02:15 CST: "Readout that forgets by design is not acceptable,
+offline search loop needs more review to see if it fits the SNDL Engine" (note N23). So piece C of the advice is
+ruled out by the owner. Piece D gets a review of its own, which is `research-round8-search-loop.md` when written.
