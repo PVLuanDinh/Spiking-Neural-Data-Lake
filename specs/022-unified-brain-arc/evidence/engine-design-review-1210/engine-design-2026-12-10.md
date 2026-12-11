@@ -1102,6 +1102,22 @@ The research notes of rounds 6 to 8 are separate files in this folder and are no
 no tag. How the adopted design reaches the plan files is in `landing-list-2026-12-11.md`. Besides these paragraphs,
 d2.8 changes the status line and adds two sentences to the head. No reviewer has read d2.8.
 
+**After adoption (2026-12-11, 03:45 CST; the draft number stays d2.8).** Luan wrote two standing rules in the project
+chat (note N32 in `pack/RELAYS-coordinator-1211.md`). At 03:30 CST: "my approval is automatic for builds that goes
+through the test-selection tool's battery". At 03:31 CST: "I approve of any decision as recommended, save that as a
+rule too." Three things in this document are older than those two sentences and are not rewritten here:
+
+1. Row P10 and section 5, item 4 print the correction question (review decision 6) as Luan's and unanswered. On the
+   second rule the coordinator settled it as reviewers C and D recommend, option C (N32). The correction rule is in
+   plan row G5 on this branch, in a dated note of 2026-12-11. Their options file in this folder is still unsigned.
+2. Row P20b and section 5, item 2 print decision 2 as Luan's. This thread read no recommendation of reviewers C and
+   D for it. The review of 2026-12-10, which this thread wrote, recommended its option (c), to measure the damage
+   first. Whether the second rule settles decision 2 on that is not this thread's to say.
+3. The adoption paragraph above says adoption approves no push to `main`. The first rule now says how a build
+   reaches `main`. This thread still pushes to its own branch only.
+
+No tag is moved by this note, and no reviewer has read it.
+
 **Research round 5 (2026-12-10, during round 3).** Luan wrote at 22:50 CST: "Consider external sources as well using
 /webgrab". Round 3 worked from the project's records only. This thread then read nine
 published sources on the rows that are still OPEN, OWED or Luan's, where the earlier rounds had left a gap. The notes
