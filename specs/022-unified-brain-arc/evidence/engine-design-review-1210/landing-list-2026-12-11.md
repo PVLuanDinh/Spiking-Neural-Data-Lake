@@ -11,9 +11,10 @@ same folder, `README.md` and `docs/POLICIES.md`.
 
 ## How the list was built
 
-From diffs, not from the design's register. For this branch and for ten pull request heads, this thread ran a
-three-dot diff against `origin/main` (6380fd807) over those five files. Heads were fetched at 03:24 CST on
-2026-12-11.
+From diffs, not from the design's register. For this branch, fifteen pull request heads and two named branches, this
+thread ran a three-dot diff against `origin/main` (6380fd807) over those five files. Ten heads were fetched at 03:24
+CST on 2026-12-11 and seven more at 03:31. The seven are the two branches in the design's section 0 table and the five
+pull requests its census line names.
 
 | Branch | Head | Changes in the five files |
 |---|---|---|
@@ -22,9 +23,12 @@ three-dot diff against `origin/main` (6380fd807) over those five files. Heads we
 | Pull request 46, reader thread | 33ca19cd0 | tasks +1, policies +7 |
 | Pull request 55, R2 thread | 815445e0e | tasks 1 changed, policies +7 |
 | Pull requests 31, 23, 48, 24 | 5f5383989, f9492207b, ae2306a69, 83392dc3a | policies +7 |
-| Pull requests 25, 19, 28 | 59fdf84de, 5fa64d47e, 6d590aabf | none |
+| Pull requests 26, 36, 44 | 5bc770d5e, 1c1a0ef5c, 46094d503 | policies +7 |
+| G3 landing branch `claude/land-g3-main-1210` | d61846e5a (the design's table printed it at 93379d561) | policies +7 |
+| Pull requests 25, 19, 28, 14 | 59fdf84de, 5fa64d47e, 6d590aabf, ccd114128 | none |
+| G9 re-cut branch `claude/g9-recut-1205`, also pull request 29 | 20a6612ae | none |
 
-`README.md` is unchanged on every head. The seven policy lines are the same seven on all six heads that carry them
+`README.md` is unchanged on every head. The seven policy lines are the same seven on all ten heads that carry them
 (compared by hash). They are an owner exception for one row, D14, dated 2026-11-07. They are not part of this design.
 
 ## Group 1. Written on this branch, not on `main`
@@ -54,11 +58,11 @@ These are not this design's changes. They are listed so the order and the overla
 | Pull request 66 | A dated note in the plan that records the owner's answer on growth past 256 units (decision 5), and the matching line in the policies file's table | Same part of the plan as item 1, six lines below it. A trial merge of the two heads reports no conflict |
 | Pull request 46 | A new task line, T131, for the reader row | A trial merge reports a conflict in `tasks.md`, where items 2 to 4 also add or change task lines |
 | Pull request 55 | Ticks task T103 | None in the plan files |
-| Six heads | The D14 exception in the policies file | None. It lands once, with whichever head goes first |
+| Ten heads | The D14 exception in the policies file | None. It lands once, with whichever head goes first |
 
-The trial merges are `git merge-tree` runs. They write nothing to any branch. Trial merges with the code branches
-also report conflicts in code files. This branch differs from `main` in documents only, so those are between each
-code branch and `main`, and they are outside this list.
+The trial merges are `git merge-tree` runs against the first ten heads. They write nothing to any branch. Trial merges
+with the code branches also report conflicts in code files. This branch differs from `main` in documents only (67
+files, all `.md`), so those are between each code branch and `main`, and they are outside this list.
 
 ## Group 3. Ruled by Luan, and in no plan file yet
 
