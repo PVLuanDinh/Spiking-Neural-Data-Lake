@@ -177,3 +177,33 @@ unfolded. The other 15 ratings rest on the reviewer.
 What this leaves. The design carries these 17 sentences as d2.4 wrote them, and its head and section 9 now say so.
 No further read follows in this thread. If Luan asks for the notes to be folded, the fix for each is to cut the
 sentence back to its record, as section 9 says for a blocker.
+
+## E. The fold of the 17 notes (design d2.5)
+
+Luan wrote in this thread on 2026-12-11 at 00:17 CST: "fold". Each note in section D was read against the record
+lines the reviewer cited, in this folder's copies. All 17 hold. The table says what d2.5 changed for each. A cut
+removes this thread's wording. A quote puts the record's own words in its place. Nothing here is a new claim about
+another thread's work, with one exception that is marked.
+
+| Note | Read against | What d2.5 changes |
+|---|---|---|
+| D1 | The plan copy on this branch, row G9's dated note of 2026-12-10 | Quote added to row P20c: the note's own two limiting lines, that the row lacked the procedure and a reading per arm, and that no seed is read under the note before the campaign pre-registration carries it. |
+| D2 | The same plan row | Cut in sections 8 and 9: the clause that row P20c is OPEN by the same rule as rows P8b and P14d. |
+| D3 | `pack/EXCERPTS-join-picking-1210.md`, block C5, item R3 | Row P20c: item 6 is taken from the join-caller thread's entry, and the join design's own sentence on whose code it is stands in its place. |
+| D4 | `pack/EXCERPTS-after-d21-1210.md`, block Y21; `pack/EXCERPTS-other-branches-1210.md`, the census's first list | Cut in section 1, item 5, and in row P20c: the sentence that this thread read no record of who holds the widening row. Quotes added: the next sentence of Y21 and the census's entry. Both are marked unconfirmed by the owner. |
+| D5 | The diff from d2.3 to d2.4; the plan's row G9 | Section 8 and row P20c now give the old sentence its own scope, a read on the live brain. Quote added to row P20c: the plan's line that G9 runs in scratch brains. |
+| D6 | `pack/RELAYS-coordinator-1211.md`, note N7, lines R-b and R-c | Cut in three places: the statement that nothing was pushed for the two corrections, and that no pushed record carries them. They now say only that the two rest on the reader thread's relayed answer. |
+| D7 | `d2-round3-independent.md`, its head; section 9's table | The head's count is corrected: three reviewers, of whom two read d2.3. The sentence under research round 5 no longer says the reviewers read the design. |
+| D8 | N10 | The words on the G9 re-cut are given to reviewers C and D, as relayed, in section 0 as they already were in section 7. |
+| D9 | The census in `pack/EXCERPTS-other-branches-1210.md` | Section 0 now says four of the five were listed with running owners and R2 first among the parts with none. |
+| D10 | Section 0's table; `pack/freshness-sweep-1210.md` | The sentence in section 7 that no owner's head moved is replaced by one that names the G3 landing branch. Marked exception: a new paragraph under section 0's table says pull request 31 moved again at 00:16 CST, by this thread's own fetch. |
+| D11 | Y25's heading | Quote added to section 1's table: the 43-seed record's own heading. |
+| D12 | `pack/EXCERPTS-owner-answers-1211.md`, block W12 | Cut: the clause that the campaign is not registered. The quote of W12 stays. |
+| D13 | N10 | Cut: the clause that the campaign's own files do not carry the line. The relayed words and their three places stay, given to reviewers C and D. |
+| D14 | `pack/EXCERPTS-sweep-1210.md`, blocks Z15 and Z20; `pack/g3-learnability-look-1208.md`, two signature headings | Quotes added in four places: each record's own mark that the confirmation or signatures were relayed. |
+| D15 | `research-round5-digest.md`, section A | The third form is called this thread's own reading of a published result, not a published form. |
+| D16 | Y11 and Y12 | Cut: the clause that the owner's answer does not answer decision 1, and the sentence that the whole decision is open. The narrower sentence stays. |
+| D17 | `pack/EXCERPTS-sweep-1210.md`, block Z21 | The count of limited legs is corrected from two to five. |
+
+d2.5 was checked by script as each draft before it: every quote searched in the records, the row count, line
+lengths and the word lists. One reviewer then reads every line d2.5 changed. Its result is added below.
