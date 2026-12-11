@@ -13,6 +13,22 @@ import math
 from pathlib import Path
 
 GRADIENT_CLAIM = {
+    "consolidate_certificate": (
+        "DIRECT_SOLVE",
+        "Sleep install: a fresh branch K certificate whose separator is an LP solve over the actor's posed keys (no gradient propagated, no weight transported); the installed rows are that solve's output. Non-local, stated; never LOCAL.",
+    ),
+    "PosedActor._consolidate": (
+        "NOT_A_RULE",
+        "Applies the RECORDED rows of a journaled consolidate event to the reader (replay applies, never re-solves); the solve is consolidate_certificate's.",
+    ),
+    "PosedActor.consolidate_check": (
+        "NOT_A_RULE",
+        "Guard: refuses by name unless the reader is plain, unsolved, not installed and at its teach cap; changes nothing.",
+    ),
+    "PosedActor.stale_trace_learner": (
+        "NOT_A_RULE",
+        "Predicate: whether a port actor's return rows learn without the per_event trace marker; returns a bool, changes nothing.",
+    ),
     "PosedActor._effect": (
         "NOT_A_RULE",
         "Typed source orchestration calls the canonical learner and return port under masks.",

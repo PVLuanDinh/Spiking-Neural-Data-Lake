@@ -70,6 +70,11 @@ from snn_data_lake.sensorimotor.multimodal_encoder import encode_multimodal
 #: Read statically by `gates/gradient_claim_gate.py`; never imported by it.
 GRADIENT_CLAIM = {
     "NeurogenesisSelfImprove._refit": (
+        "NOT_A_RULE",
+        "the yield wrapper (grower-refit-estop-yield-DESIGN-1211.md): calls _refit_once and, when "
+        "the abort check fires, restores the state snapshot taken before it; it computes no update",
+    ),
+    "NeurogenesisSelfImprove._refit_once": (
         "DIRECT_SOLVE",
         "grows a fresh NG-SNN on the buffer and measures next-category prediction accuracy. It drives "
         "growth/ng_snn::fit, whose greedy matching pursuit with an analytical beta per block "
