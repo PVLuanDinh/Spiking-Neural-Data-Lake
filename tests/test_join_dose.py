@@ -260,7 +260,7 @@ def test_coverage_cells_reproduce_the_refit_read_and_nocoin_is_exact(born):
 def test_f_star_needs_every_higher_f_no_harm():
     margins = {"rank1": 0.02, "multi": 0.04}
     good, bad = {f: 0.0 for f in fr.COV_F}, {f: 0.0 for f in fr.COV_F}
-    bad[0.5] = -0.5  # a hole at 0.5: f* cannot sit below it
+    bad[1.0] = -0.5  # f 1.0 fails: no labelled f qualifies (the f* rule needs every f above it)
 
     def cells(level):
         out = []
@@ -288,5 +288,7 @@ def test_f_star_needs_every_higher_f_no_harm():
     born = [
         {"seed": i, "stream": s, "mc_by_gain": [1.0]} for s in fr.DOSE_STREAMS for i in range(6)
     ]
-    assert fr.cov_reading(born, cells(good), margins)["f_star"] == min(fr.COV_F)
-    assert fr.cov_reading(born, cells(bad), margins)["f_star"] == 0.9
+    good_read = fr.cov_reading(born, cells(good), margins)
+    assert good_read["f_star"] == 0.9  # r2: f* from the labelled 1.0 and 0.9 only
+    assert set(good_read["cells"]) == {f"{s}@f{f}" for s in fr.DOSE_STREAMS for f in (1.0, 0.9)}
+    assert fr.cov_reading(born, cells(bad), margins)["f_star"] == "no tested coverage recovers"

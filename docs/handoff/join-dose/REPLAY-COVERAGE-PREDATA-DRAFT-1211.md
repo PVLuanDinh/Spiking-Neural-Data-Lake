@@ -1,4 +1,26 @@
-# Replay-coverage read: pre-data text, r1 (2026-12-11, SIGNED by C and D on these folds)
+# Replay-coverage read: pre-data text, r2 (2026-12-11, C+D ruling ~01:34Z; for their signature)
+
+r2 changes (C+D ruling on the uncounted pilot, PR 31 9f655c45; written before any confirmatory seed):
+1. The primary stays COIN-REFIT(f) - NOCOIN-FROZEN, but only at f in {1.0, 0.9}: 4 cells, HARM at
+   one-sided 0.025/4, NO-HARM at 0.025; f* is read from these two. The join-only contrast
+   COIN-REFIT(f) - NOCOIN-REFIT(f) and the separator NOCOIN-REFIT(f) - NOCOIN-FROZEN are co-reported
+   at every f.
+2. f 0.5 / 0.25 / 0.1 are report-only, still run on every confirmatory seed. Timing, disclosed: this
+   change came after the uncounted pilot and before any confirmatory data, because those cells are set
+   by the feature count (at most 150 training rows against 257 features), not by the join.
+3. Dev finding, D's wording (not a signed live rule): "A refit after a join must have more training
+   rows than readout features (with this ridge). Below that, a partial refit loses more than keeping
+   the frozen readout, join or not (dev pilot on 4 seeds here, re-read on the confirmatory seeds at
+   f 0.5 to 0.1, report-only). Otherwise the readout stays frozen." It replaces the r1 "0.86" wording.
+4. Sizing on the f 0.9 cell, upper 80% pilot SD, larger stream wins (replaces r1's f 0.5): rank1 sd
+   0.0293 -> n 47; multi sd 0.0240 -> n 9; n = 47 (under cap 64; plain SD 17 / 3).
+5. HALFPERM moves to the confirmatory seeds: at f 1.0 it must read HARM against NOCOIN-FROZEN on both
+   streams, or the whole read is VOID. Reason, named: on the pilot, rank1's HALFPERM read only "LOSS
+   BEYOND MARGIN, NOT SHOWN" at 4 seeds (multi HARM).
+
+r1 (signed 82bf6d31) follows; where r2 above differs, r2 governs.
+
+# r1 text
 
 r1 folds C+D's six conditions of 2026-12-11 ~01:29Z on r0 (ce695c22). Part (A) accepted as drafted.
 

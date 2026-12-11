@@ -2116,7 +2116,8 @@ def refit_reading(born_cells, cells, margins, *, permute=None, halfperm=None):
 # Replay-coverage read (docs/handoff/join-dose/REPLAY-COVERAGE-PREDATA-DRAFT-1211.md r1, signed by C+D)
 COV_F = (1.0, 0.9, 0.5, 0.25, 0.1)  # section 3, fold 1
 COV_MARK = 1024
-COV_HARM_ALPHA = POOL_ALPHA / (2 * len(COV_F))  # fold 1: Bonferroni over 10 cells
+COV_PRIMARY_F = (1.0, 0.9)  # r2 item 1: labelled cells; 0.5/0.25/0.1 report-only (feature count)
+COV_HARM_ALPHA = POOL_ALPHA / (2 * len(COV_PRIMARY_F))  # r2 item 1: Bonferroni over 4 cells
 
 
 def e1_fit_recent(raster, ys, f):
@@ -2194,7 +2195,7 @@ def cov_seed(seed, arms):
 
 
 def cov_label(d, margin):
-    """The pre-confirmatory line item 3 rule with HARM at one-sided 0.025/10 (fold 1)."""
+    """The pre-confirmatory line item 3 rule with HARM at one-sided 0.025/4 (r2 item 1)."""
     if len(d) < 2:
         raise ValueError(f"REFUSED: {len(d)} paired seeds")
     if _t_bound(d, COV_HARM_ALPHA, upper=True) < -margin:
@@ -2228,9 +2229,9 @@ def _pair(a, b):
 
 
 def cov_reading(born_cells, cells, margins, *, halfperm=None):
-    """Section 3-4: per stream and f, COIN-REFIT(f) - NOCOIN-FROZEN labelled (10 cells); f* = the
-    smallest tested f such that every tested f at or above it reads NO-HARM on both streams (fold
-    3). Report: NOCOIN-REFIT(f) - NOCOIN-FROZEN, COIN-REFIT(f) - NOCOIN-REFIT(f) (fold 4), the
+    """r2 sections 3-4: per stream, COIN-REFIT(f) - NOCOIN-FROZEN labelled at f 1.0 and 0.9 only (4
+    cells; the other f report-only); f* = the smallest labelled f such that every labelled f at or
+    above it reads NO-HARM on both streams. Report: NOCOIN-REFIT(f) - NOCOIN-FROZEN, COIN-REFIT(f) - NOCOIN-REFIT(f) (fold 4), the
     recovered fraction (exclusions by name, minimum, count below 0.5), the gain 1.0 cell. Checks:
     NOCOIN frozen = born exactly, f = 1 = the refit read's COIN-REFIT and NOCOIN-REFIT exactly,
     NOCOIN-REFIT(1) = born exactly, law_met; `halfperm` at f = 1 must read HARM against NOCOIN-FROZEN
@@ -2259,7 +2260,7 @@ def cov_reading(born_cells, cells, margins, *, halfperm=None):
             cr = _cov_vals(cells, "COIN", s, k, voids)
             nr = _cov_vals(cells, "NOCOIN", s, k, voids)
             d = _pair(cr, nf)
-            if len(d) > 1:
+            if len(d) > 1 and f in COV_PRIMARY_F:
                 out["cells"][f"{s}@f{k}"] = cov_label(d, margins[s])
             g = _pair(
                 _cov_vals(cells, "COIN", s, k, voids, DOSE_NAMED_GAIN),
@@ -2288,13 +2289,11 @@ def cov_reading(born_cells, cells, margins, *, halfperm=None):
                 "below_half": sum(x < 0.5 for x in frac),
             }
     f_star = None
-    for f in sorted(
-        COV_F
-    ):  # smallest f whose every tested f at or above it is NO-HARM, both streams
+    for f in sorted(COV_PRIMARY_F):  # r2 item 1: f* from the labelled 1.0 and 0.9 only
         if all(
             out["cells"].get(f"{s}@f{h}") == "NO-HARM"
             for s in DOSE_STREAMS
-            for h in COV_F
+            for h in COV_PRIMARY_F
             if h >= f
         ):
             f_star = f
