@@ -921,6 +921,31 @@ def test_the_tap_is_read_only_and_a_writing_tap_is_not(tapped):
     result = md.check_tap_read_only(stream, b=B)
     assert result["verdict"] and result["red"] is True
     assert all(result["numbers"]["grower"].values()) and result["numbers"]["readout"] is True
+    # A+B 2026-12-11 Q4: the grower's buffer digest (CRC of _buf_x and _buf_y after each event) is
+    # the compared key; honest tap byte-equal at every event, the 16a plant flips it from b on
+    assert result["numbers"]["buffer"] is True
+    assert result["numbers"]["buffer_first_diff"] == B
+    # the downstream keys are reported beside it, never the condition (the newest buffered row is
+    # always held out: marginal_holdout picks by recency, so the write reaches no fit here)
+    assert set(result["numbers"]["downstream"]) == set(GROWER_KEYS)
+
+
+def test_the_buffer_digest_is_one_crc_per_event_and_off_by_default(tapped):
+    """A+B Q4: `replay(..., buffer=True)` records one buffer digest per event; without it, none."""
+    stream, _ = tapped
+    on = replay(stream, "a", buffer=True)
+    assert len(on["buffer"]) == len(stream["events"])
+    assert "buffer" not in replay(stream, "a")
+
+
+def test_mutant_without_the_buffer_digest_the_read_only_red_misses(tapped, monkeypatch):
+    """A+B Q4 teeth: judged on the downstream keys alone (the pre-fix red), the 16a plant changes
+    nothing on this fixture, so the check would say no."""
+    stream, _ = tapped
+    monkeypatch.setattr(md, "_buffer_red", lambda off, written: False)
+    result = md.check_tap_read_only(stream, b=B)
+    assert not result["verdict"] and result["red"] is False
+    assert not any(result["numbers"]["downstream"].values())
 
 
 def test_the_copy_arm_swaps_the_encoder_once_at_b_and_records_what_it_copied(tapped):
