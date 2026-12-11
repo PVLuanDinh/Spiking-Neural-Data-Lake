@@ -163,3 +163,44 @@ def test_o7_submit_racing_pumps_loses_nothing(brain):
     t.join()
     _drain(acts, brain)
     assert sorted(seen) == sorted(tids), "a ticket got no record, or more than one"
+
+
+class _SlowTurns:
+    """A planted chat turn that records whether the arm was already latched when it ran."""
+
+    def __init__(self, b):
+        self.b, self.seen = b, []
+
+    def pump(self, b, budget=1):
+        self.seen.append(bool(self.b.brain.arm.arm.stopped))
+
+
+def test_o5_daemon_pumps_a_queued_stop_before_the_chat_turn(brain):
+    from snn_data_lake.engine.learn_daemon import _pump_cockpit
+
+    acts, turns = Acts(), _SlowTurns(brain)
+    acts.submit("EMERGENCY_STOP")
+    _pump_cockpit(brain, turns, acts)
+    assert turns.seen == [True], "respond() ran before the queued E-STOP latched the arm"
+    acts.submit(MOVE_A)
+    _pump_cockpit(brain, turns, acts)  # no stop queued: the historical order, chat first
+    assert turns.seen == [True, True]
+
+
+def test_o6_ingest_applies_a_queued_stop_before_each_respond(brain):
+    import inspect
+
+    from snn_data_lake.engine import learn_daemon
+
+    acts = Acts()
+    assert learn_daemon._estop_before_respond(brain, acts) is False
+    acts.submit("EMERGENCY_STOP")
+    assert learn_daemon._estop_before_respond(brain, acts) is True
+    assert brain.brain.arm.arm.stopped
+    lines = [ln.strip() for ln in inspect.getsource(learn_daemon.main).splitlines()]
+    calls = [i for i, ln in enumerate(lines) if ln.startswith("b.respond(")]
+    assert calls, "the ingest respond() call moved; re-point this check"
+    for i in calls:
+        assert lines[i - 1].startswith("_estop_before_respond(b, acts)"), (
+            "a respond() in the daemon loop is not preceded by the E-STOP check"
+        )

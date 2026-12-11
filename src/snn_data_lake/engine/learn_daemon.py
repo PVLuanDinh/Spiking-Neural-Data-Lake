@@ -313,6 +313,27 @@ def _acquire_singleton():
     return True
 
 
+def _pump_cockpit(b, turns, acts):
+    """One tick's cockpit drain, one entry each. A queued E-STOP is pumped BEFORE the chat turn
+    (design r1.1, P2): `respond()` can take seconds and can route a motion, so a stop behind it
+    would wait. With no stop queued the order is the historical one, chat then arm."""
+    if acts.has_estop():
+        acts.pump(b, budget=1)
+        turns.pump(b, budget=1)
+    else:
+        turns.pump(b, budget=1)
+        acts.pump(b, budget=1)
+
+
+def _estop_before_respond(b, acts):
+    """P3: chat ingest calls this before each `respond()`, so a stop queued during ingest is
+    applied first. Returns True when it pumped one."""
+    if acts.has_estop():
+        acts.pump(b, budget=1)
+        return True
+    return False
+
+
 def main():
     # FR-006 (specs/022 T016), FIRST -- before the watermark, before the brain: a GIL-enabled
     # interpreter must refuse at boot with a message the launcher log keeps, not die somewhere
@@ -414,11 +435,10 @@ def main():
             except Exception:  # a picture must never be able to stop the brain
                 pass
             try:
-                turns.pump(b, budget=1)
                 # bounded: one queued command per TICK. (This said "per cycle" and was wrong by
                 # TICKS_PER_CYCLE=20 -- both pumps sit inside the tick loop, which is the whole
-                # point of the paragraph above.)
-                acts.pump(b, budget=1)
+                # point of the paragraph above.) A queued E-STOP goes before the chat turn.
+                _pump_cockpit(b, turns, acts)
             except Exception as e:  # a bad turn must never stop the loop
                 print(f"[learn-daemon] chat err: {type(e).__name__}: {e}", flush=True)
         try:  # record one snapshot per cycle -- the replayable trace a renderer reads later
@@ -442,6 +462,7 @@ def main():
                 role, text = pend.pop(0)
                 try:
                     if mem.remember(role, text):  # durable + noise-filtered (real memory only)
+                        _estop_before_respond(b, acts)  # a queued stop never waits on respond()
                         b.respond(
                             text[:2000]
                         )  # learn from the real turn; human=False: ingested text NEVER actuates the arm (T037a made this comment true -- it was not)
