@@ -242,3 +242,126 @@ into one pass when both run.
 
 **Owed, unchanged:** live `archive_reader` wiring (now `journal_archive_reader` exists; wiring at boot with the
 home's width, n_units and session), backfill at boot, the R2-c7 dev run, the 0.28 headroom fixture.
+
+## r2 build (2026-12-11): switch-on design, dormant
+
+Design row r2 (PR 25 f37d3aeb section 9), confirmed by A and B with rulings (a) and (b) and folds 1-4 (relayed
+11:28Z). Flag off by default; nothing switches on until A and B clear this build.
+
+**What changed.**
+- `CountStore` (ruling (b)): a derived sidecar under the home (`count_store_root`).
+  - It holds one uint8 count column per filled unit and one uint32 key per pair (crc32 of the stored x text and
+    the category).
+  - `open` checks the version, T, row count, units and their W/b CRCs, plus every file's length and CRC. On any
+    mismatch it returns None and a rebuild stage starts (one full pass); the old files are removed first. A
+    mismatched store is never read and never patched.
+  - A count past 255, or T past 255, refuses and never clips (fold 1).
+- Refits read no journal.
+  - Evictions fold into G, H, u and n over the filled units, and append their counts to the store.
+  - A pruned unit's row and column are deleted (exact).
+  - The answer check runs on every refit, from the store in 65,536-row chunks.
+  - The solve covers filled units only; filling rows get 0.
+- Births are FILLING (ruling (a)).
+  - A filling unit is in no solve, cannot be pruned, and is never judged by the T5 commit.
+  - A chunked, resumable sleep stage fills its column. Each chunk holds the lock up to `BIRTH_CHUNK_S` = 1.0 s plus
+    one 1,024-pair batch.
+  - The stage runs to the eviction frontier, checks every pair's key against the store, and commits atomically.
+    Only then does the unit become T5 pending.
+  - A stage restarts from pair 0 after a process restart, and when the journal ends short of the frontier.
+  - Keys out of line trigger a rebuild.
+- Reader (fold 3).
+  - No id set: canonical ids make a repeat a `seq_regression` skip.
+  - A non-canonical percept id raises `ArchiveReadRefused`, whose text names an older home as the likely cause.
+    The refit or stage refuses with that cause and the refusal is recorded. Boot never reads through it, and a
+    tick never raises.
+  - Refusals are counted by reason (`read.tally`).
+  - The proof fold is cached as a left fold over the append-only log, so pass 1 reads only the new suffix.
+- Disk guard (owed scale row): a stage that would take the store past `STORE_MAX_FREE_SHARE` = 25% of the free
+  disk refuses loudly (`archive_refused`; refits refuse). Nothing is evicted.
+
+**Reds** (tests/test_full_history_refit.py, 32 pass). Each r2 red was run against a planted fault and fired:
+- filling skipped: 15 reds fire;
+- counts clipped: the saturation red fires;
+- key check removed: the alignment red fires;
+- a refit that reads the journal: the zero-pass red fires;
+- store validation removed: the damaged-store red fires.
+
+What the reds cover:
+- zero journal passes on a refit with no new unit;
+- byte reproduction, every pair and unit, against the full model's `_rates`;
+- saturation;
+- a stage killed at every chunk boundary, then restarted, equals the unkilled twin (bit for bit);
+- filling then pending: never both, never skipped, never judged;
+- a damaged store (CRC, missing, version) is rebuilt, and only the rebuilt store is read; boot is not stopped;
+- a store out of line with the journal is rebuilt;
+- a non-canonical id is refused, and the text names an older home;
+- the failed-write retry pattern is not refused;
+- reader memory flat from 2,000 to 20,000 events (tracemalloc, under 256 KiB difference);
+- the disk guard.
+
+Reader parity: equal to `hydrate_transitions` on 200 fuzzed journals (canonical ids) and on all 239 hydrate calls
+of tests/test_r2_p3_percept_transitions.py (spy run, 0 mismatches). That file's one failure is the pre-existing
+restart-twin test.
+
+Grower suite (35 files, -n 4): 775 pass, 8 fail. The 8 fail the same way before this change (H0d, five in
+test_grower.py, import_direction allowlist, ng_snn_decide prior round trip).
+
+**Re-measure (9.6).**
+- Setup: a 4-worker pytest loop ran throughout with `OMP_NUM_THREADS=1`; the load average was 2 to 4 on 4 cores.
+  The measuring process had `torch.set_num_threads(1)`.
+- The real journal reader read a throwaway home: 10⁶ percept events, 1.0 GB, width 64. The engine had 56 units.
+
+| | 10⁵ pairs | 10⁶ pairs |
+|---|---|---|
+| rebuild (one full pass, all 56 units): s, pairs/s | 5.3, 18,779 | 53.3, 18,762 (second run 55.9) |
+| rebuild chunk hold: max / p99 s | 1.012 / 1.012 | 1.441 / 1.233 (second run 1.062 / 1.061) |
+| refit, unit set unchanged: answer check s + solve s | 0.37 + 0.022 | 1.15 + 0.025 |
+| journal passes in that refit | 0 | 0 |
+| prune only (2 units): s, passes | 0.001, 0 | 0.003, 0 |
+| birth stage, 10 new units over 46 filled: s, pairs/s | 2.6, 38,217 | 28.2, 35,490 |
+| birth chunk hold: max / p99 s | 1.018 / 1.018 | 1.029 / 1.028 |
+| eviction fold + store append, per pair | 0.43 ms | 0.51 ms |
+| store on disk | 6.0 MB | 58.2 MB |
+| peak RSS after rebuild (fitted process 613-615 MiB) | 617 MiB | 621 MiB |
+| peak RSS after the answer check | 653 MiB | 697 MiB |
+
+Against line 9.5:
+1. **Per refit: MET.** About 1.2 s at 10⁶ with the real reader (60 s line), and 0 journal passes with the unit set
+   unchanged and with prune only. Per-refit read cost is N x L bytes (fold 4): 56 MB at 10⁶ x 56.
+2. **Birth stage:** 35,490 pairs/s at 10⁶ (10 new units), and a rebuild runs at 18,762 pairs/s.
+   - Birth chunks held at most 1.029 s, so the bound (1.0 s plus one batch) held.
+   - Rebuild chunks: one run held one chunk for 1.441 s under the heavier load, which is **past the bound by about
+     0.4 s**. The second run's maximum was 1.062 s. The cause was not isolated: the stage is one thread competing
+     with 4 workers, and a hold is wall time.
+3. **Peak RSS: the stage is flat** (617 to 621 MiB from 10⁵ to 10⁶, within 32 MiB). The answer check rose 653 to
+   697 MiB (+44 MiB), **past the 32 MiB line**. Its chunk is fixed at 65,536 rows, so this is probably allocator
+   growth across chunks, but it is not shown. It is owed: a 10⁷ run, or a red on the check's own peak.
+4. **Named for the billions row:**
+   - the store is N x L bytes: 58 MB here, 1 TB at 10⁹ x 10³;
+   - the birth stage and the rebuild are linear in lifetime pairs.
+
+**Restart and backup note (ruling (b)).** After a restart whose store does not validate (CRC, missing, version,
+rows, or a backfill), the rebuild runs as a sleep stage, at about 53 to 56 s of chunked work per 10⁶ pairs at 56
+units on this box. Growth on full history pauses until it lands (refits refuse with "count_store_rebuild"). Boot
+itself is not delayed.
+
+**The lock (9.6), by code reading.**
+- The live daemon (`engine/learn_daemon.py`) runs every brain tick on one thread with no lock; that loop is the
+  serialisation point.
+- On that thread, between ticks, run: cockpit chat (`turns.pump`, one turn per tick), arm commands (`acts.pump`,
+  one per tick) and the arm view render. Wake ticks are the same loop.
+- So a stage chunk delays each of these by its hold, about 1 s at most.
+- Posed problems taught through chat wait the same way. A posed path on another thread was not traced.
+- No timed wait was run on a Brain. This is code reading plus the measured holds.
+- The larger hazard is the base grower's own refit: 417 s at 137 units, flag-independent. G3 has a Gram-form design
+  open for it (PR 23 5e4e9020).
+
+**Owed scale row (A+B, carried, not a switch-on blocker).**
+- Met at today's size; not scalable past N x L of about 10 GB (for example, 10⁸ pairs x 100 units). The row
+  reopens at 10 GB of store, or at 25% of the home disk's free space, where births already refuse.
+- Candidate directions, not measured: sparse zero counts, and per-unit summaries.
+- The birth pass, linear in lifetime, is the second named term.
+- No claim at the million-to-billion scale until this closes. Compression gets its own row.
+
+**Still owed:** live wiring (`archive_reader` = `journal_archive_reader`, `count_store_root` under the home), backfill
+at boot, the R2-c7 dev run, the 0.28 headroom fixture, and the answer check's RSS (above).

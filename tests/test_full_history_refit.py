@@ -681,3 +681,12 @@ def test_r2_a_store_out_of_line_with_the_journal_is_rebuilt(monkeypatch):
     _teach(e, [2, 3], 80, rng, prev)
     e.tick()  # the births' stage reads pair 0 from the lake: its key no longer matches
     assert e.store_rebuilds == ["keys"] and e._stage["kind"] == "rebuild"
+
+
+def test_r2_a_store_past_its_disk_share_refuses_births_loudly(monkeypatch):
+    monkeypatch.setattr(NeurogenesisSelfImprove, "STORE_MAX_FREE_SHARE", 1e-12)
+    e, _, _, _ = _two_phase(60, True)
+    assert e.archive_refused and "births refused, nothing evicted" in e.archive_refused
+    n = len(e.trajectory)
+    e.tick()
+    assert len(e.trajectory) == n and e.refit_records[-1]["cause"] == "archive_refused"

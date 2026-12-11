@@ -1512,7 +1512,10 @@ class NeurogenesisSelfImprove:
             self.arch_stale += 1  # a filled unit's W or b moved: never solved on, rebuilt
             self._store = None
             self.store_rebuilds.append("stale")
-            self._start_stage("rebuild")
+            try:
+                self._start_stage("rebuild")
+            except CountStoreRefused as exc:
+                self.archive_refused = str(exc)
             return "archive_stale"
         return None
 
@@ -1522,9 +1525,30 @@ class NeurogenesisSelfImprove:
         self._filling.append(int(uid))
         self._pending.pop(int(uid), None)
 
+    #: owed scale row (A+B, 2026-12-11): a stage that would take the store past this share of the
+    #: home disk's free space refuses LOUDLY (growth on full history closes, recorded); nothing is
+    #: ever evicted to make room, since dropping counts is forgetting. Pinned before data.
+    STORE_MAX_FREE_SHARE = 0.25
+
+    def _disk_guard(self, n_units):
+        import shutil
+
+        from pathlib import Path
+
+        Path(self.count_store_root).mkdir(parents=True, exist_ok=True)
+        need = (self._n_evicted + 1) * max(1, n_units)
+        free = shutil.disk_usage(self.count_store_root).free
+        if need > self.STORE_MAX_FREE_SHARE * free:
+            raise CountStoreRefused(
+                f"count store: {n_units} columns of {self._n_evicted} pairs ({need} bytes) would pass "
+                f"{self.STORE_MAX_FREE_SHARE:.0%} of the {free} free bytes; births refused, nothing "
+                "evicted (the owed scale row reopens)"
+            )
+
     def _start_stage(self, kind):
         import numpy as np
 
+        self._disk_guard(len(self._unit_ids) if kind == "rebuild" else len(self._filling))
         if kind == "rebuild":
             self._store = None
             store = CountStore.create(self.count_store_root, self._T)  # never patched
