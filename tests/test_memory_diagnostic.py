@@ -1286,11 +1286,17 @@ def _look_ahead(activity):
     return [*activity[1:], activity[-1]]  # event i reads event i + 1's rates
 
 
+SUB_FLIP = 0.2  # design sec 6: dev-calibrated on this fixture (0.05/0.1 move phi at some cuts only,
+# 0.4 flips an argmax at cut 24); the grower's rates saturate, so a small or unweighted leak carries
+# nothing (at cut 24 the next event's rates are [1, 1, 0] vs [1, 0, 1]: equal sums)
+
+
 def _sub_flip(activity):
     out = [None if a is None else list(a) for a in activity]
     for i in range(len(out) - 1):
         if out[i] is not None and out[i + 1] is not None:
-            out[i][0] += 1e-6 * out[i + 1][0]  # one feature, one event early, far below any flip
+            # one feature, one event early: the next event's rates, position-weighted
+            out[i][0] += SUB_FLIP * sum((j + 1) * v for j, v in enumerate(out[i + 1]))
     return out
 
 
