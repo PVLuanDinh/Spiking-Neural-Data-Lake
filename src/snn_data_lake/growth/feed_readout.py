@@ -2864,12 +2864,15 @@ def force_arm_arrays(snap, seed, arm):
 
 def force_arm_pool(snap, seed, arm, plant=False):
     """A fresh KernelLsmPool over the arm's arrays (BASE: the snapshot itself); never apply_join.
-    `plant`: stage 2's x3 plant, the arm's joiner rows x3 within sign (a fresh pool, BASE too)."""
+    `plant`: True = stage 2's x3 plant, the arm's joiner rows x3 within sign (a fresh pool, BASE
+    too); a float = gate 4's shift delta (plant_shift)."""
     from snn_data_lake.reservoir import recurrent_pool as rp
 
     pre, w, unbalanced = force_arm_arrays(snap, seed, arm)
-    if plant:
+    if plant is True:
         w[rp.N :] *= 3.0
+    elif plant:  # gate 4: a float is the bar-sized shift delta
+        w, _ = plant_shift(pre, w, snap.signs, arm, float(plant), float(snap.config["w"]))
     if arm == "BASE" and not plant:
         return copy_pool(snap), pre, w, unbalanced
     pool = rp.KernelLsmPool(
@@ -3380,12 +3383,21 @@ def _gate2_marks(arm, seeds_rows, nulls, summary, marks, streams=("rank1", "mult
 
 
 def gate2_reading(
-    rows, nulls, summary, plant_rows, plant_nulls, plant_summary, pres_signed, marks_fn=None
+    rows,
+    nulls,
+    summary,
+    plant_rows,
+    plant_nulls,
+    plant_summary,
+    pres_signed,
+    marks_fn=None,
+    plant_streams=("rank1", "multi"),
 ):
     """Gate 2's reading: VOID unless BASE fails rank1 at a mark; per candidate the marks, lift_to,
     plant (x3 must fail at the first mark on each gated stream), soundness (born equal), the choice
     rule as stage 2; report-only ratio, autapses, depth-free overall gaps. `marks_fn` (gate 3 only):
-    the per-mark judge, default gate 2's own."""
+    the per-mark judge, default gate 2's own. `plant_streams` (gate 4 r1 only): the streams the
+    plant must fail on."""
     _gate2_marks = marks_fn or globals()["_gate2_marks"]
     rows, nulls, summary = int_keys(rows), int_keys(nulls), int_keys(summary)
     plant_rows, plant_nulls = int_keys(plant_rows), int_keys(plant_nulls)
@@ -3407,7 +3419,7 @@ def gate2_reading(
             s: not _gate2_marks(arm, plant_rows, plant_nulls, plant_summary, [first], (s,))[first][
                 "pass"
             ]
-            for s in ("rank1", "multi")
+            for s in plant_streams
             if s == "rank1" or plant_summary["multi_gated"]
         }
         sound = all(r["arms"][arm][m]["born_equal"] for r in rows for m in marks)
@@ -3658,16 +3670,125 @@ def _gate3_marks(arm, seeds_rows, nulls, summary, marks, streams=("rank1", "mult
     return res
 
 
-def gate3_reading(rows, nulls, summary, plant_rows, plant_nulls, plant_summary, pres_signed):
-    """Gate 2's reading with gate 3's judge; any phase-1 red false on any seed VOIDs the read."""
+def gate3_reading(
+    rows,
+    nulls,
+    summary,
+    plant_rows,
+    plant_nulls,
+    plant_summary,
+    pres_signed,
+    plant_streams=("rank1", "multi"),
+):
+    """Gate 2's reading with gate 3's judge; any phase-1 red false on any seed VOIDs the read.
+    Gate 4 r1: `plant_streams` = ("rank1",) when delta* was sized on rank1 alone."""
     out = gate2_reading(
-        rows, nulls, summary, plant_rows, plant_nulls, plant_summary, pres_signed, _gate3_marks
+        rows,
+        nulls,
+        summary,
+        plant_rows,
+        plant_nulls,
+        plant_summary,
+        pres_signed,
+        _gate3_marks,
+        plant_streams,
     )
     reds = {n["seed"]: n["reds"] for n in [*nulls, *plant_nulls]}
     out["reds"] = reds
     if not all(all(v.values()) for v in reds.values()):
         out.update(void=True, choice=None)
     return out
+
+
+# ---- forcing gate 4: bar-sized plant (FORCING-GATE4-PLANT-PREDATA-1211.md) -----------------------
+
+GATE4_GRID = (0.05, 0.10, 0.15, 0.20, 0.30, 0.40, 0.60, 0.80, 1.00)
+
+
+def plant_shift(pre, w, signs, arm, delta, bound):
+    """Gate 4's plant: every joiner entry whose pre is signed (a joiner, self included) moves by
+    +delta * bound, clipped into its Dale interval inside the arm's bound (E [0, bound]; I
+    [-c_I * bound, 0], c_I = 4 under MAG_RMS (A2), 1 otherwise). Born pres and born rows untouched.
+    Returns (weights, {"mean_shift", "clip_share"})."""
+    from snn_data_lake.reservoir import recurrent_pool as rp
+
+    signs = np.asarray(signs, dtype=np.int64)
+    out = np.asarray(w, dtype=np.float64).copy()
+    rows, p = out[rp.N :], np.asarray(pre)[rp.N :]
+    mask = p >= rp.N
+    s = signs[p[mask]]
+    c_i = MAG_RMS_C_I_MAX if arm == "MAG_RMS" else 1.0
+    lo = np.where(s > 0, 0.0, -c_i * bound)
+    hi = np.where(s > 0, bound, 0.0)
+    raw = rows[mask] + delta * bound
+    new = np.clip(raw, lo, hi)
+    info = {
+        "mean_shift": float((new - rows[mask]).mean()) if mask.any() else 0.0,
+        "clip_share": float(np.mean(new != raw)) if mask.any() else 0.0,
+    }
+    rows[mask] = new
+    return out, info
+
+
+def gate4_sizing_seed(seed, grid=GATE4_GRID, arms=STAGE2_CANDIDATES):
+    """Section 2, one dev seed at 1,024: the shadow bars (gate 3 phase 1), then per delta and arm the
+    planted overall gaps vs the shadows on both streams, with the realised shift and clip share."""
+    import json as _json
+
+    mark = (1024,)
+    null_row = int_keys(_json.loads(_json.dumps(gate3_null_seed(seed, marks=mark, arms=arms))))
+    struct, snaps = gate2_structure(seed, mark, arms)
+    out = {"seed": seed, "reds": null_row["reds"], "delta": {}}
+    for d in grid:
+        row = gate3_seed(seed, null_row, marks=mark, arms=arms, plant=d)
+        cell = {}
+        for arm in arms:
+            pre, w = struct[1024][arm][1], struct[1024][arm][2]
+            _, info = plant_shift(pre, w, snaps[1024].signs, arm, d, float(snaps[1024].config["w"]))
+            cell[arm] = {**row["arms"][arm][1024]["overall"], **info}
+        out["delta"][d] = cell
+    return out
+
+
+def gate4_realised(seed, delta, marks=DRIFT_MARKS, arms=STAGE2_CANDIDATES):
+    """r1 change 2: per arm and mark, the plant's mean change in signed-pre entries and clip share
+    (structure only; no raster)."""
+    struct, snaps = gate2_structure(seed, marks, arms)
+    return {
+        arm: {
+            m: plant_shift(
+                struct[m][arm][1],
+                struct[m][arm][2],
+                snaps[m].signs,
+                arm,
+                delta,
+                float(snaps[m].config["w"]),
+            )[1]
+            for m in marks
+        }
+        for arm in arms
+    }
+
+
+def gate4_delta(rows, grid=GATE4_GRID, arms=STAGE2_CANDIDATES):
+    """Section 2 (r1): multi is sensitive iff some grid delta moves the multi gap >= 2x its fixed slack
+    on every sizing seed for both candidates. Sensitive: delta* = the smallest delta meeting 2x on
+    both streams (basis "both"); insensitive: the smallest meeting rank1 (basis "rank1"); else None."""
+    fixed = {s: x for s, _, x in GATE2_CELLS}
+
+    def met(d, streams):
+        return all(r["delta"][d][a][s] >= 2 * fixed[s] for r in rows for a in arms for s in streams)
+
+    sensitive = any(met(d, ("multi",)) for d in grid)
+    streams = ("rank1", "multi") if sensitive else ("rank1",)
+    for d in grid:
+        if met(d, streams):
+            return {
+                "delta": d,
+                "basis": "both" if sensitive else "rank1",
+                "multi_sensitive": sensitive,
+            }
+    return {"delta": None, "basis": None, "multi_sensitive": sensitive}
 
 
 def main():

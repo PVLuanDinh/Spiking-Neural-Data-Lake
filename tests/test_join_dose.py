@@ -748,3 +748,49 @@ def test_gate3_reds_hold_and_phase2_refuses_changed_shadows_and_judges_against_s
     # a false phase-1 red VOIDs the read
     n2 = dict(n, reds=dict(n["reds"], i_born_equal=False))
     assert fr.gate3_reading([r], [n2], s, [r], [n2], s, True)["void"]
+
+
+# ---- forcing gate 4: bar-sized plant (FORCING-GATE4-PLANT-PREDATA-1211.md) --------------------
+
+
+@pytest.mark.parametrize("arm", ["MAG_RMS", "PRES"])
+def test_gate4_plant_shift_keeps_dale_bound_and_touches_only_signed_joiner_entries(arm):
+    snaps, _ = fr.dose_snapshots(0, coin=False, marks=(256, 512))
+    snap = snaps[512]
+    pre, w, _ = fr.force_arm_arrays(snap, 0, arm)
+    bound = float(snap.config["w"])
+    signs = np.asarray(snap.signs)
+    for d in (0.05, 0.4, 1.0):
+        new, info = fr.plant_shift(pre, w, signs, arm, d, bound)
+        assert np.array_equal(new[:256], w[:256])  # born rows byte-equal
+        signed = np.zeros_like(pre, dtype=bool)
+        signed[256:] = pre[256:] >= 256
+        assert np.array_equal(new[~signed], w[~signed])  # only joiner signed-pre entries move
+        s = signs[pre[signed]]
+        c_i = fr.MAG_RMS_C_I_MAX if arm == "MAG_RMS" else 1.0
+        assert np.all(new[signed][s > 0] >= 0) and np.all(new[signed][s > 0] <= bound)
+        assert np.all(new[signed][s < 0] <= 0) and np.all(new[signed][s < 0] >= -c_i * bound)
+        assert 0 < info["mean_shift"] <= d * bound + 1e-12 and 0 <= info["clip_share"] <= 1
+    # the pool takes the float: planted pool differs from unplanted only where plant_shift moved
+    pool, _, pw, _ = fr.force_arm_pool(snap, 0, arm, plant=0.4)
+    assert np.array_equal(np.asarray(pool.w), fr.plant_shift(pre, w, signs, arm, 0.4, bound)[0])
+
+
+def test_gate4_delta_rule_prefers_both_streams_then_rank1_then_none():
+    def row(vals):
+        return {"delta": {d: {a: v for a in fr.STAGE2_CANDIDATES} for d, v in vals.items()}}
+
+    both = row({0.1: {"rank1": 0.11, "multi": 0.04}, 0.2: {"rank1": 0.12, "multi": 0.06}})
+    grid = (0.1, 0.2)
+    assert fr.gate4_delta([both], grid) == {"delta": 0.2, "basis": "both", "multi_sensitive": True}
+    only = row({0.1: {"rank1": 0.11, "multi": 0.0}, 0.2: {"rank1": 0.2, "multi": 0.01}})
+    assert fr.gate4_delta([only], grid) == {
+        "delta": 0.1,
+        "basis": "rank1",
+        "multi_sensitive": False,
+    }
+    none = row({0.1: {"rank1": 0.05, "multi": 0.0}, 0.2: {"rank1": 0.09, "multi": 0.0}})
+    assert fr.gate4_delta([none], grid)["delta"] is None
+    # sensitive multi but never both at one delta: no delta*, never a silent fall back to rank1
+    odd = row({0.1: {"rank1": 0.2, "multi": 0.0}, 0.2: {"rank1": 0.05, "multi": 0.06}})
+    assert fr.gate4_delta([odd], grid) == {"delta": None, "basis": None, "multi_sensitive": True}
