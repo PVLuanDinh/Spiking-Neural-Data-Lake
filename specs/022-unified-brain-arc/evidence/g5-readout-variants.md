@@ -2661,3 +2661,19 @@ line to every D1 record, holds the D1 confirmatory block and pauses dev runs; it
   block resumes unchanged.
 - **What it does not change.** No seed is run or spent by this amendment; the seed ledgers of section 4, D.5 and
   AMD-4 are unchanged. Draft PR 25: UNCERTIFIED, NOT TO MERGE.
+
+## DATED NOTE 2026-12-11: no readout that forgets by design
+
+*DATED 2026-12-11, no readout that forgets by design (Owner, 2026-12-11 02:15 CST, in the project chat, verbatim:
+"Readout that forgets by design is not acceptable"):* what prompted the ruling was an outside suggestion of a
+recursive-least-squares readout with a forgetting factor below one
+(evidence/engine-design-review-1210/research-round7-digest.md, piece C, on branch claude/project-thread-6w8qr7). The
+design thread's own answer on that arm, given before the ruling, is recorded there as note N22. How far the ruling
+reaches beyond that arm is this row's and the owner's to say. This note adds no arm and removes none.
+
+- **This row's read of the existing arms (a text search, not a measurement).** At 59fdf84d, the update rules of the
+  incumbent and the D1 rule arms (`readout/online_readout.py`, `readout/interaction_learning.py`,
+  `readout/predictive_coding.py`, `reasoning/spiking_som.py`) contain no forgetting factor and no weight decay. What a
+  search for "decay" and "leak" finds is neuron dynamics (membrane leak, the PSP kernel, falling error activity) and
+  the SOM's shrinking neighbourhood width, none of which discounts learned weights. Whether any arm forgets in effect,
+  by overwriting earlier solves, is a retention question (G-R9 (v)), not settled by this search.
