@@ -1,6 +1,8 @@
 # Drift attribution diagnostic: pre-data line (r1, Dec 11)
 
 r0 confirmed by C+D 06:19Z with the joint changes folded here (marked C or D). r1 replaces r0.
+FREEZE ACK by C+D 06:22Z at c5168884, with four small folds added below (06:22Z): the depth-0
+wording (section 1), UNSIGNED's reach (section 2), thin-band reporting and the depth table (3e, 3f).
 
 Asked by C+D when they signed the drift read (FAIL, no lift; drift-read/RESULT-1211.md at 12079f80).
 **Report-only.** Nothing here gates, lifts JOIN_GROWTH_LIMIT (stays 1,024) or changes live code. Its
@@ -10,11 +12,11 @@ row-scale law. Joins stay off the live brain; the coin path stays held (ROUND2-R
 ## 1. What is being explained
 
 The signed read found joiner p90 firing above born p90 at gain 1.0 (rank1), growing with N, and also
-in depth 0 and 1 bands. **Correction from the fixed reader's re-read (drift-read/RESULT-1211.md):**
-the only depth 0 breaches were seed 48493's "0-0", which no longer breaches once its thin "1-1" merges
-in; no depth 0 band breaches on any seed. Depth 1 still breaches (two seeds, all marks), and depth 1
-already hears one joiner, so chain gain is not ruled out. The arms below still separate the own-row
-causes; the depth bands in 3(b) show how much of each arm's gap sits in the deep band. Candidates:
+in depth 0 and 1 bands. **Correction from the fixed reader's re-read (drift-read/RESULT-1211.md, C's wording):** depth-0
+bands read alone are not systematically elevated: median gap about -0.007, range -0.126 to +0.060;
+one seed of 8 breaches (48493, 30 joiners), and under the fixed merge that band is folded with its
+thin depth-1 neighbour and no longer shows. Depth 1 and deeper carry the excess, so chain gain is not
+ruled out. Candidates:
 
 - **Forcing.** Every entry of a joiner's row whose pre is a signed unit (a joiner, self included) is
   forced to s_pre * |u| (AMENDMENT 1). Born units are unsigned, so their entries keep the raw
@@ -46,6 +48,8 @@ All arms draw from the same join stream (the same pre and u draws); only the nam
 - **UNSIGNED breaks the Dale law** (an entry from a signed pre against its sign), so apply_join
   refuses it. It is built on a diagnostic copy of the pool, never through the join path, and is
   **diagnostic only**: a change to the forcing rule would need its own law amendment (C).
+- **UNSIGNED removes forcing at every depth (C, 06:22Z)**, so a "forcing" reading covers chain gain
+  carried through forced entries too; it does not separate forcing from chain gain. The result says so.
 - **Law per arm (C).** Each arm records law_met (the coin law, m > 0) and dale_met (every entry from a
   signed pre carries that sign). Red: BASE dale_met true, UNSIGNED dale_met false.
 
@@ -73,6 +77,12 @@ every seed at that mark (expected: 0.1 and 0.3). Gain >= 1.0 multi is not read.
 **(d) Small-band null.** For each band with n joiners, 2,000 random subsets of n born units give a
 null of p90 - born p90. Report the band's BASE gap percentile in it, and the share of bands above the
 null's 97.5th percentile. Subset draws: numpy default_rng(seed * 10 + 7).
+
+**(e) Thin bands alone (C, 06:22Z, report-only).** When a thin band merges into a band of 20+
+joiners, that thin band is also reported alone (n, p90 gap), per arm.
+
+**(f) Gap by depth (D, 06:22Z, report-only).** One table per arm: the median gap over seeds per depth
+band (unmerged DRIFT_BANDS) at each mark. A gap rising with depth is chain gain's signature.
 
 ## 4. Reproduction anchor (C)
 

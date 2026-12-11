@@ -2489,6 +2489,285 @@ def drift_reading(cells):
     }
 
 
+# ---- drift attribution diagnostic (DRIFT-ATTRIBUTION-PREDATA-1211.md r1; report-only) -------------
+
+ATTR_ARMS = ("BASE", "UNSIGNED", "ENC_MATCHED", "ROW_MATCHED", "BOTH")
+ATTR_NULL_DRAWS = 2000
+ATTR_MULTI_CEIL = 0.95  # 3(c): multi is read only where born p90 < this on every seed
+
+
+def attr_raw_u(snap, seed):
+    """UNSIGNED's weights: each joiner's k (pre, u) pairs re-drawn from its own join stream (seed-law
+    join seed seed * 10^4 + j, the stream of the join that made unit j), u kept as drawn. The pres
+    must equal the pool's (else REFUSED: not the same stream)."""
+    from snn_data_lake.reservoir import recurrent_pool as rp
+
+    w = snap.w.astype(np.float64).copy()
+    bound, k = float(snap.config["w"]), snap.pre.shape[1]
+    for j in range(rp.N, snap.n):
+        rng = rp.join_stream(int(seed) * 10**4 + j, j)
+        pairs = [(rng.randrange(j + 1), rng.uniform(-bound, bound)) for _ in range(k)]
+        if [p for p, _ in pairs] != [int(p) for p in snap.pre[j]]:
+            raise ValueError(f"REFUSED: joiner {j}'s re-drawn pres differ from the pool's")
+        w[j] = [u for _, u in pairs]
+    return w
+
+
+def attr_arm_pool(snap, seed, arm):
+    """The arm's pool: BASE is the snapshot itself (the anchor); every other arm is a fresh
+    KernelLsmPool over the snapshot's pre with the arm's weights / encoder (a diagnostic copy, never
+    through apply_join: UNSIGNED breaks the Dale law). Returns (pool, weights, w_in, entries past w)."""
+    import copy
+
+    from snn_data_lake.reservoir import recurrent_pool as rp
+
+    if arm not in ATTR_ARMS:
+        raise ValueError(f"REFUSED: arm {arm!r}")
+    w = snap.w.astype(np.float64).copy()
+    w_in = np.asarray(snap.w_in, dtype=np.float64).copy()
+    past = 0
+    if arm in ("UNSIGNED", "BOTH"):
+        w = attr_raw_u(snap, seed)
+    if arm in ("ENC_MATCHED", "BOTH"):
+        target = np.median(np.linalg.norm(w_in[: rp.N], axis=1))
+        norms = np.linalg.norm(w_in[rp.N :], axis=1, keepdims=True)
+        w_in[rp.N :] = w_in[rp.N :] * (target / norms)
+    if arm == "ROW_MATCHED":
+        born = np.median(np.abs(w[: rp.N]).sum(axis=1))
+        factor = born / np.median(np.abs(w[rp.N :]).sum(axis=1))
+        w[rp.N :] *= factor
+        past = int(np.count_nonzero(np.abs(w[rp.N :]) > float(snap.config["w"])))
+    if arm == "BASE":
+        return copy.deepcopy(snap), w, w_in, past
+    pool = rp.KernelLsmPool(
+        snap.pre.copy(), w, snap.config, snap.form, w_in, window=0, s_settle=snap.s_settle
+    )
+    return pool, w, w_in, past
+
+
+def dale_met(pool, w):
+    """Every entry whose pre is a signed unit carries that sign (a zero weight passes)."""
+    signs = np.asarray(pool.signs, dtype=np.int64)
+    s = signs[np.asarray(pool.pre, dtype=np.int64)]
+    return bool(np.all((s == 0) | (w == 0) | (np.sign(w) == s)))
+
+
+def _desc(values):
+    values = np.asarray(values, dtype=np.float64)
+    return [float(x) for x in np.quantile(values, (0.1, 0.5, 0.9))] if len(values) else None
+
+
+def attr_rows(snap, w, w_in, depth):
+    """3(a): born vs joiner rows (all, and per unmerged depth band): net signed weight, sum |w|,
+    positive share, signed-pre entries, encoder L2 norm (10th/50th/90th); model ids; self-weight."""
+    from snn_data_lake.reservoir import recurrent_pool as rp
+
+    signs = np.asarray(snap.signs, dtype=np.int64)
+    pre = np.asarray(snap.pre, dtype=np.int64)
+    measures = {
+        "net_w": w.sum(axis=1),
+        "sum_abs_w": np.abs(w).sum(axis=1),
+        "pos_share": (w > 0).mean(axis=1),
+        "signed_pre": (signs[pre] != 0).sum(axis=1),
+        "enc_norm": np.linalg.norm(w_in, axis=1),
+    }
+    groups = {"born": list(range(rp.N)), "joiners": list(range(rp.N, snap.n))}
+    for lo, hi in DRIFT_BANDS:
+        name = f"{lo}-{'' if hi is None else hi}"
+        groups[name] = [j for j, d in depth.items() if d >= lo and (hi is None or d <= hi)]
+    ids = snap._model_ids
+    out = {
+        g: {m: _desc(v[u]) for m, v in measures.items()} | {"n": len(u)} for g, u in groups.items()
+    }
+    out["model_ids"] = {
+        "born": None if ids is None else np.bincount(ids[: rp.N]).tolist(),
+        "joiners": None if ids is None else np.bincount(ids[rp.N : snap.n]).tolist(),
+    }
+    out["self_w"] = None if snap._self_w is None else _desc(np.ravel(snap._self_w))
+    return out, measures
+
+
+def _spearman(a, b):
+    ra = np.argsort(np.argsort(a)).astype(float)
+    rb = np.argsort(np.argsort(b)).astype(float)
+    if ra.std() == 0 or rb.std() == 0:
+        return None
+    return float(np.corrcoef(ra, rb)[0, 1])
+
+
+def attr_seed(seed, marks=DRIFT_MARKS, streams=DOSE_STREAMS, arms=ATTR_ARMS, wrap=None):
+    """One dev seed of the attribution diagnostic. Per mark: the BASE row description (3a), per arm
+    the law (law_met from the joins, dale_met on the arm's weights), and per (arm, stream, gain) the
+    born / joiner p90 and the gap, overall, per merged band, per unmerged depth band, and each thin
+    band alone (3e). At gain 1.0 rank1 BASE: the small-band null (3d) and the Spearman of joiner rate
+    with each row measure."""
+    from snn_data_lake.reservoir import recurrent_pool as rp
+
+    snaps, meta = dose_snapshots(seed, coin=False, wrap=wrap, marks=(rp.N, *marks))
+    null_rng = np.random.default_rng(int(seed) * 10 + 7)
+    rows = []
+    for mark in marks:
+        snap = snaps[mark]
+        depth, _ = joiner_depths(snap)
+        merged, _ = drift_bands(depth)
+        unmerged = {}
+        for lo, hi in DRIFT_BANDS:
+            u = [j for j, d in depth.items() if d >= lo and (hi is None or d <= hi)]
+            if u:
+                unmerged[f"{lo}-{'' if hi is None else hi}"] = u
+        merged_names = {b for b, _ in merged}
+        thin = {b: u for b, u in unmerged.items() if b not in merged_names}
+        desc, measures = attr_rows(snap, snap.w.astype(np.float64), snap.w_in, depth)
+        mark_row = {"seed": seed, "n": mark, "rows": desc, "arms": {}}
+        for arm in arms:
+            pool0, w, w_in, past = attr_arm_pool(snap, seed, arm)
+            arm_row = {
+                "law_met": not meta["law_not_met"],
+                "dale_met": dale_met(snap, w),
+                "entries_past_w": past,
+                "cells": [],
+            }
+            for name in streams:
+                for g in POOL_GAINS:
+                    pool = copy_pool(pool0)
+                    inputs, _ = pool_stream(seed, name, pool)
+                    rate = pool_raster(pool, inputs, "drive", g).mean(axis=0)
+                    p90 = lambda u, rate=rate: float(np.quantile(rate[u], 0.9))  # noqa: E731
+                    born = p90(list(range(rp.N)))
+                    cell = {
+                        "stream": name,
+                        "gain": g,
+                        "born_p90": born,
+                        "gap": p90(list(range(rp.N, mark))) - born,
+                        "bands": {b: {"n": len(u), "gap": p90(u) - born} for b, u in merged},
+                        "depth": {
+                            b: {"n": len(u), "gap": p90(u) - born} for b, u in unmerged.items()
+                        },
+                        "thin_alone": {
+                            b: {"n": len(u), "gap": p90(u) - born} for b, u in thin.items()
+                        },
+                    }
+                    if arm == "BASE" and name == "rank1" and g == DRIFT_GATE_GAIN:
+                        cell["null"] = _attr_null(rate, merged, unmerged, born, null_rng)
+                        jr = rate[rp.N : mark]
+                        cell["spearman"] = {
+                            m: _spearman(jr, v[rp.N : mark]) for m, v in measures.items()
+                        }
+                    arm_row["cells"].append(cell)
+            mark_row["arms"][arm] = arm_row
+        rows.append(mark_row)
+    return rows
+
+
+def copy_pool(pool):
+    import copy
+
+    return copy.deepcopy(pool)
+
+
+def _attr_null(rate, merged, unmerged, born, rng):
+    """3(d): per band (merged, then unmerged depth bands), ATTR_NULL_DRAWS random subsets of n born
+    units: the band's gap percentile in that null and whether it sits above the null's 97.5th."""
+    from snn_data_lake.reservoir import recurrent_pool as rp
+
+    out = {}
+    for kind, bands in (("merged", merged), ("depth", list(unmerged.items()))):
+        for b, u in bands:
+            n = len(u)
+            gap = float(np.quantile(rate[u], 0.9)) - born
+            draws = np.array(
+                [
+                    np.quantile(rate[rng.choice(rp.N, size=min(n, rp.N), replace=False)], 0.9)
+                    - born
+                    for _ in range(ATTR_NULL_DRAWS)
+                ]
+            )
+            out[f"{kind}:{b}"] = {
+                "n": n,
+                "pct": float(np.mean(draws < gap)),
+                "above_975": bool(gap > np.quantile(draws, 0.975)),
+            }
+    return out
+
+
+def attr_reading(rows):
+    """Section 5, per mark: G(arm) = the seed-median overall gap at gain 1.0 rank1; share removed =
+    1 - G(arm) / G(BASE); single-cause bars 2/3 (the others <= 1/3), mixed, unexplained (BOTH keeps
+    > 1/3). Beside it: the depth-0 noise call, the depth table (3f) and multi where readable (3c)."""
+    marks = sorted({r["n"] for r in rows})
+    single = {"UNSIGNED": "forcing", "ENC_MATCHED": "encoder row", "ROW_MATCHED": "row scale"}
+    by_mark = {}
+    for m in marks:
+        mr = [r for r in rows if r["n"] == m]
+
+        def g(arm, stream="rank1", gain=DRIFT_GATE_GAIN, mr=mr):
+            vals = [
+                c["gap"]
+                for r in mr
+                if arm in r["arms"]
+                for c in r["arms"][arm]["cells"]
+                if c["stream"] == stream and c["gain"] == gain
+            ]
+            return float(np.median(vals)) if vals else None
+
+        base = g("BASE")
+        share = {a: (None if g(a) is None or not base else 1 - g(a) / base) for a in ATTR_ARMS[1:]}
+        strong = [a for a in single if share.get(a) is not None and share[a] >= 2 / 3]
+        weak = [a for a in single if share.get(a) is not None and share[a] >= 1 / 3]
+        if len(strong) == 1 and all(share[a] <= 1 / 3 for a in single if a != strong[0]):
+            label = single[strong[0]]
+        elif share.get("BOTH") is not None and share["BOTH"] < 2 / 3:
+            label = "unexplained"
+        elif len(weak) >= 2:
+            label = "mixed: " + ", ".join(single[a] for a in weak)
+        else:
+            label = "unexplained"
+        depth0 = [
+            c["null"][k]["above_975"]
+            for r in mr
+            for c in r["arms"]["BASE"]["cells"]
+            if "null" in c
+            for k in c["null"]
+            if k == "depth:0-0"
+        ]
+        depth_table = {
+            arm: {b: float(np.median(v)) for b, v in _collect_depth(mr, arm).items()}
+            for arm in ATTR_ARMS
+        }
+        multi = {}
+        for gain in POOL_GAINS:
+            born = [
+                c["born_p90"]
+                for r in mr
+                for c in r["arms"]["BASE"]["cells"]
+                if c["stream"] == "multi" and c["gain"] == gain
+            ]
+            if born and max(born) < ATTR_MULTI_CEIL:
+                multi[gain] = {a: g(a, "multi", gain) for a in ATTR_ARMS}
+        kinds = [r["rows"]["model_ids"]["born"] for r in mr if "rows" in r]
+        if any(k is not None and np.count_nonzero(k) > 1 for k in kinds):
+            label = "VOID: born kinds mix; the same-kind split (3a) is not built"
+        by_mark[m] = {
+            "G": {a: g(a) for a in ATTR_ARMS},
+            "share_removed": share,
+            "reading": label,
+            "depth0_noise_compatible": (sum(depth0) < len(depth0) / 10) if depth0 else None,
+            "depth_table": depth_table,
+            "multi_readable": multi,
+        }
+    return by_mark
+
+
+def _collect_depth(mr, arm):
+    out = {}
+    for r in mr:
+        for c in r["arms"][arm]["cells"]:
+            if c["stream"] == "rank1" and c["gain"] == DRIFT_GATE_GAIN:
+                for b, v in c["depth"].items():
+                    out.setdefault(b, []).append(v["gap"])
+    return out
+
+
 def main():
     """Constructed rule red/control only; no trained arm or deciding seed."""
     fed = [9] * 8

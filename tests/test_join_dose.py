@@ -387,3 +387,90 @@ def test_the_lift_binds_to_the_largest_mark_that_passed_with_all_below():
     assert r["by_mark"] == {1024: "PASS", 2048: "PASS", 4096: "FAIL"} and r["lift_to"] == 2048
     assert fr.drift_reading([cell(1024, 0.9), cell(2048, 0.8)])["lift_to"] is None
     assert fr.drift_reading([cell(n, 0.8) for n in fr.DRIFT_MARKS])["lift_to"] == 4096
+
+
+# ---- drift attribution diagnostic (DRIFT-ATTRIBUTION-PREDATA-1211.md r1) -----------------------
+
+
+def _attr_snap(mark=400):
+    snaps, _ = fr.dose_snapshots(0, coin=False, marks=(256, mark))
+    return snaps[mark]
+
+
+def _rank1_rate(pool, gain=1.0):
+    inputs, _ = fr.pool_stream(0, "rank1", pool, n=200)
+    return fr.pool_raster(pool, inputs, "drive", gain)
+
+
+def test_attr_rebuilt_pool_runs_like_the_snapshot():
+    # every non-BASE arm is a fresh pool over the snapshot's arrays: unchanged, it must tick alike
+    from snn_data_lake.reservoir import recurrent_pool as rp
+
+    snap = _attr_snap()
+    copy = rp.KernelLsmPool(
+        snap.pre.copy(),
+        snap.w.copy(),
+        snap.config,
+        snap.form,
+        snap.w_in.copy(),
+        window=0,
+        s_settle=snap.s_settle,
+    )
+    assert np.array_equal(_rank1_rate(fr.copy_pool(snap)), _rank1_rate(copy))
+
+
+def test_attr_law_per_arm_base_meets_dale_unsigned_does_not():
+    snap = _attr_snap()
+    _, w_base, _, _ = fr.attr_arm_pool(snap, 0, "BASE")
+    _, w_uns, _, _ = fr.attr_arm_pool(snap, 0, "UNSIGNED")
+    assert fr.dale_met(snap, w_base) and not fr.dale_met(snap, w_uns)
+    # the re-drawn u keep |w| and the pres; only signs from signed pres differ
+    assert np.allclose(np.abs(w_uns), np.abs(w_base))
+    assert np.array_equal(w_uns[:256], w_base[:256])
+
+
+def test_attr_matched_arms_hit_their_targets_on_a_planted_cause():
+    snap = _attr_snap()
+    snap.w_in[256:] *= 3.0  # plant: joiner encoder rows three times too large
+    snap.w[256:] *= 2.0  # plant: joiner rows twice the born |w|
+    _, _, w_in, _ = fr.attr_arm_pool(snap, 0, "ENC_MATCHED")
+    born_norm = np.median(np.linalg.norm(w_in[:256], axis=1))
+    assert np.allclose(np.linalg.norm(w_in[256:], axis=1), born_norm)
+    _, w, _, past = fr.attr_arm_pool(snap, 0, "ROW_MATCHED")
+    born_sum = np.median(np.abs(w[:256]).sum(axis=1))
+    assert np.isclose(np.median(np.abs(w[256:]).sum(axis=1)), born_sum)
+    assert past >= 0
+
+
+def test_attr_enc_arm_removes_a_planted_encoder_excess():
+    snap = _attr_snap()
+    snap.w_in[256:] *= 3.0
+    base = _rank1_rate(fr.attr_arm_pool(snap, 0, "BASE")[0]).mean(axis=0)
+    enc = _rank1_rate(fr.attr_arm_pool(snap, 0, "ENC_MATCHED")[0]).mean(axis=0)
+    gap = lambda r: np.quantile(r[256:], 0.9) - np.quantile(r[:256], 0.9)  # noqa: E731
+    assert gap(enc) < gap(base)
+
+
+def test_attr_base_reproduces_the_drift_read_gap():
+    # section 4's anchor, in small: BASE's gain-1 rank1 gap = drift_seed's, within 1e-9
+    rows = fr.attr_seed(0, marks=(400,), streams=("rank1",), arms=("BASE",))
+    drift = fr.drift_seed(0, marks=(400,), streams=("rank1",))
+    c = next(c for c in rows[0]["arms"]["BASE"]["cells"] if c["gain"] == 1.0)
+    d = next(d for d in drift if d["gain"] == 1.0)
+    assert abs(c["gap"] - (d["joiners"][3] - d["born"][3])) < 1e-9
+    assert rows[0]["arms"]["BASE"]["dale_met"] and "null" in c
+
+
+def test_attr_reading_rule():
+    def rows(gaps):
+        def cells(gap):
+            return [{"stream": "rank1", "gain": 1.0, "gap": gap, "born_p90": 0.7, "depth": {}}]
+
+        return [{"n": 1024, "arms": {a: {"cells": cells(gaps[a])} for a in fr.ATTR_ARMS}}]
+
+    forcing = dict(BASE=0.06, UNSIGNED=0.0, ENC_MATCHED=0.055, ROW_MATCHED=0.06, BOTH=0.0)
+    assert fr.attr_reading(rows(forcing))[1024]["reading"] == "forcing"
+    mixed = dict(BASE=0.06, UNSIGNED=0.03, ENC_MATCHED=0.03, ROW_MATCHED=0.06, BOTH=0.0)
+    assert fr.attr_reading(rows(mixed))[1024]["reading"] == "mixed: forcing, encoder row"
+    none = dict(BASE=0.06, UNSIGNED=0.06, ENC_MATCHED=0.06, ROW_MATCHED=0.06, BOTH=0.05)
+    assert fr.attr_reading(rows(none))[1024]["reading"] == "unexplained"

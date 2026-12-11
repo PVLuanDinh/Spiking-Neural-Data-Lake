@@ -49,8 +49,9 @@ The nine raw files were re-run at 1935f22a (fixed drift_bands) and read again
   (signed: 288 and 39).
 - Eight of nine files are byte-identical to the signed ones (cells equal). Only 48493 changed: its
   19-joiner "1-1" band now merges into "0-0" as "0-1" (49 joiners, gap -0.010 at every mark).
-- Named finding: the three dropped breaches are 48493's "0-0" (30 joiners, +0.060 at 1,024).
-  **After the fix no depth 0 band breaches on any seed.** Depth 1 still breaches (48487 +0.076,
-  48494 +0.061, at all three marks). So the excess is not shown at depth 0; it starts at depth 1
-  (joiners hearing one depth 0 joiner) and is largest in the deep band. The attribution line's
-  premise is corrected to match (DRIFT-ATTRIBUTION-PREDATA-1211.md section 1).
+- Named finding (C's wording, from the raw files): depth-0 bands read alone are not systematically
+  elevated: median gap about -0.007, range -0.126 to +0.060; one seed of 8 breaches (48493, 30
+  joiners), and under the fixed merge that band is folded with its thin depth-1 neighbour and no
+  longer shows. Depth 1 and deeper carry the excess. The three dropped breaches are that band's, one
+  per mark. The attribution line's premise is corrected to match (DRIFT-ATTRIBUTION-PREDATA-1211.md
+  section 1).
