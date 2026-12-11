@@ -85,3 +85,45 @@ reach `apply_observed`), so it does not depend on the latch, on who may clear it
 
 The grower refit's yield to a pending E-STOP (G3's row) is separate. This row does not change the
 loop's self-clear; it only stops queued cockpit commands from outliving a stop.
+
+## r1.1 folds and build record (2026-12-11; A+B relay 12:27Z)
+
+Built on this branch: reds d1a06820 (before the build), Acts d320badc, daemon 84c02db1.
+
+1. Commands submitted while stopped (joint fold): built in A's stop-epoch form, not B's
+   refuse-at-submit. `Acts._observe` runs on the tick thread before and after each pump entry. It
+   marks a stop whenever the real gate's latch (`brain.brain.arm.arm.stopped`) reads set, whatever
+   tripped it (cockpit, reflex, chat route). At the first pump that sees the latch clear (cockpit
+   HOME or `_estop_self_clear`), it drops every entry still queued, with the reason
+   "dropped: submitted while stopped (ticket <id>)". Why not refuse at submit: submit runs on the
+   HTTP thread, which must never read the arm. Assumption, stated: the pump sees every stop. The
+   daemon pumps every tick, and a self-clear needs a later tick than the stop it clears. Red O8
+   covers this, for a cockpit stop and for a reflex stop.
+2. Several E-STOPs: the earliest is applied. Each later queued stop is recorded as
+   "folded into E-STOP ticket <id>; no-op" (red O4). None is dropped silently.
+3. No silent drops: every dropped or folded entry gets its own `_done` record, which
+   `/api/act/<ticket>` returns to the cockpit. Chat-origin motion does not go through `Acts`
+   (respond() routes it through the gated arm directly), so there is no chat ticket to report to.
+   The bound is unchanged: records are kept for the last `_REPLY_KEEP` (64) tickets.
+4. HIGH finding, reported 12-11 (read-only; no brainstem change): `_estop_self_clear` clears an
+   operator's cockpit stop as well as the daemon's own. so101_arm refuses an automated HOME only
+   for a stop restored from a previous process. Awaiting A and B.
+
+Reds and mutants: O1, O2 (N = 1, 5, 64), O3, O4, O5, O6, O7 and O8 (two forms) pass, and
+tests/test_cockpit_actuation.py still passes. The red commit (plain FIFO) fails O1, O2, O4, O8
+and has_estop. With `has_estop` forced False, O5 and O6 fail. The learn_daemon self-check is OK.
+
+### PR 69 (b937d479) strict xfails this row fixes
+
+tests/test_full_history_estop.py:
+- `test_a_motion_queued_before_the_estop_does_not_run_first` (Acts FIFO).
+- `test_a_chat_motion_does_not_run_before_a_pending_estop` (chat pump before arm pump).
+
+They flip to passing when PR 70 lands, with three changes in that file, because its harness
+replays the old loop by hand:
+- `_daemon` must call `learn_daemon._pump_cockpit(b, turns, acts)` in place of its own
+  turns-then-acts lines.
+- `test_the_daemon_loop_order_is_tick_then_chat_then_arm` must pin `_pump_cockpit` instead of the
+  two pump strings; they now live in that helper, outside `while True:`.
+- `_Arm` needs `self.arm = self`, because `Acts` reads the latch at `brain.brain.arm.arm.stopped`.
+Then remove both xfail marks; being strict, they would fail as XPASS otherwise.
