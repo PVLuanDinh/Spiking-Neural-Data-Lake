@@ -1721,7 +1721,8 @@ DOSE_CELLS = (512, 1024)  # section 4: co-primary marks
 DOSE_STREAMS = ("rank1", "multi")
 DOSE_HARM_ALPHA = POOL_ALPHA / 4  # section 4, C+D fold b: Bonferroni over the four cells
 DOSE_COL_E = 8  # section 2: COL's 8:1 sign mix (grown_code.column_latencies)
-DOSE_NAMED_GAIN = 1.0  # the single-gain cell printed by name beside every five-gain mean
+DOSE_NAMED_GAIN = 1.0  # erratum 2026-12-11 (C+D item 2): input gain 1.0, report-only; not "g = 4"
+DOSE_RATE_QUANTILES = (0.0, 0.1, 0.5, 0.9, 1.0)  # C+D item 4: joiner firing-rate distribution
 
 
 def dose_sign(j):
@@ -1823,7 +1824,8 @@ def dose_born(seed, streams=DOSE_STREAMS):
 def dose_arm(seed, arm, snaps, meta, fits, rasters, streams=DOSE_STREAMS):
     """One arm's cells: at each mark and gain, a copy of the mark's pool runs the stream (built from
     that pool's encoder; born rows are prefix-stable), and the frozen born readout reads units
-    0..255 on the held-out half; spike differences against the born raster are counted."""
+    0..255 on the held-out half; spike differences against the born raster are counted, and the
+    joiners' firing rates are reported as quantiles DOSE_RATE_QUANTILES (C+D item 4, report)."""
     import copy
 
     from snn_data_lake.reservoir import recurrent_pool as rp
@@ -1831,13 +1833,20 @@ def dose_arm(seed, arm, snaps, meta, fits, rasters, streams=DOSE_STREAMS):
     cells = []
     for name in streams:
         for mark, snap in sorted(snaps.items()):
-            mcs, diffs = [], []
+            mcs, diffs, rates = [], [], []
             for g in POOL_GAINS:
                 pool = copy.deepcopy(snap)
                 inputs, ys = pool_stream(seed, name, pool)
-                born = pool_raster(pool, inputs, "drive", g)[:, : rp.N]
+                full = pool_raster(pool, inputs, "drive", g)
+                born = full[:, : rp.N]
                 mcs.append(e1_score(born, ys, fits[name, g]))
                 diffs.append(int(np.count_nonzero(born != rasters[name, g])))
+                joiner = full[:, rp.N :].mean(axis=0)
+                rates.append(
+                    None
+                    if joiner.size == 0
+                    else [float(q) for q in np.quantile(joiner, DOSE_RATE_QUANTILES)]
+                )
             cells.append(
                 {
                     "seed": seed,
@@ -1848,6 +1857,7 @@ def dose_arm(seed, arm, snaps, meta, fits, rasters, streams=DOSE_STREAMS):
                     "mc_by_gain": mcs,
                     "mc": float(np.mean(mcs)),
                     "spike_diff_by_gain": diffs,
+                    "joiner_rate_quantiles_by_gain": rates,
                     "retargeted": meta["retargeted_by_mark"][str(mark)],
                     "law_not_met": meta["law_not_met"],
                 }
@@ -1876,16 +1886,20 @@ def dose_margin(born_cells):
 
 
 def dose_label(d, margin):
-    """Section 4: HARM when the one-sided 1 - 0.025/4 upper bound is below -margin; NO-HARM when
-    the 97.5% lower bound is above -margin; LOSS WITHIN MARGIN when the mean is below 0 and neither
-    holds; NOT SHOWN otherwise (never a null)."""
+    """Section 4 with the pre-confirmatory line (2026-12-11, C+D item 3): HARM when the one-sided
+    1 - 0.025/4 upper bound is below -margin; NO-HARM when the 97.5% lower bound is above -margin;
+    then by the mean: below -margin = LOSS BEYOND MARGIN, NOT SHOWN; in [-margin, 0) = LOSS WITHIN
+    MARGIN; otherwise NOT SHOWN (never a null)."""
     if len(d) < 2:
         raise ValueError(f"REFUSED: {len(d)} paired seeds")
     if _t_bound(d, DOSE_HARM_ALPHA, upper=True) < -margin:
         return "HARM"
     if _t_bound(d, POOL_ALPHA, upper=False) > -margin:
         return "NO-HARM"
-    return "LOSS WITHIN MARGIN" if float(np.mean(d)) < 0 else "NOT SHOWN"
+    mean = float(np.mean(d))
+    if mean < -margin:
+        return "LOSS BEYOND MARGIN, NOT SHOWN"
+    return "LOSS WITHIN MARGIN" if mean < 0 else "NOT SHOWN"
 
 
 def dose_voids(born_cells, cells):
@@ -1950,19 +1964,18 @@ def dose_reading(born_cells, cells, margins, *, plant=None):
 
 
 def dose_sizing(cells, margins, voids, *, cap=POOL_CAP):
-    """Section 5: per stream at 1,024, n for power 0.8 for NO-HARM at a true difference of 0
-    (one-sided 0.025) from the pilot SD of COIN - NOCOIN; the larger n wins, floor 8. The upper 80%
-    SD bound's n is printed beside (report). D sets the cap."""
+    """Section 5 with the pre-confirmatory line (2026-12-11, C+D item 1): per stream at 1,024, n for
+    power 0.8 for NO-HARM at a true difference of 0 (one-sided 0.025) on the upper 80% bound of the
+    pilot SD of COIN - NOCOIN (a 4-seed SD is unstable, and HARM is tested at 0.025/4 while the
+    text sizes at 0.025); the larger n wins, floor 8. The plain-SD n is printed beside (report)."""
     per = {}
     for s in DOSE_STREAMS:
         d = dose_diffs(cells, "COIN", "NOCOIN", s, 1024, skip=voids)
         sd = float(np.std(d, ddof=1))
         per[s] = {
             "sd": sd,
-            "n": max(POOL_FLOOR, _n_for(sd, margins[s], POOL_POWER, POOL_ALPHA)),
-            "n_sd_upper80_report": max(
-                POOL_FLOOR, _n_for(sd_upper(sd, len(d)), margins[s], POOL_POWER, POOL_ALPHA)
-            ),
+            "n": max(POOL_FLOOR, _n_for(sd_upper(sd, len(d)), margins[s], POOL_POWER, POOL_ALPHA)),
+            "n_plain_sd_report": max(POOL_FLOOR, _n_for(sd, margins[s], POOL_POWER, POOL_ALPHA)),
         }
     n = max(v["n"] for v in per.values())
     return {"per_stream": per, "n": n, "over_cap": n > cap, "cap": cap}

@@ -58,6 +58,9 @@ def test_nocoin_is_the_born_read_exactly_and_coin_moves_it(born):
     grown = [c for c in coin if c["n"] == 320]
     assert all(any(c["spike_diff_by_gain"]) for c in grown)
     assert all(c["retargeted"] > 0 for c in grown)
+    born_mark = [c for c in coin if c["n"] == 256]
+    assert all(r is None for c in born_mark for r in c["joiner_rate_quantiles_by_gain"])
+    assert all(len(r) == 5 for c in grown for r in c["joiner_rate_quantiles_by_gain"])
 
 
 def test_a_planted_one_entry_re_point_breaks_the_exact_zero(born):
@@ -118,11 +121,15 @@ def test_labels_follow_section_4():
     assert fr.dose_label([-0.5, -0.51, -0.49, -0.5], m) == "HARM"
     assert fr.dose_label([0.001, -0.001, 0.0, 0.002], m) == "NO-HARM"
     assert fr.dose_label([-0.02, -0.06, 0.03, -0.09], m) == "LOSS WITHIN MARGIN"
+    # the pilot's multi at 1,024: mean 3x the margin, corrected bound not crossing
+    wide = [-0.10, -0.20, -0.12, -0.18]
+    assert fr._t_bound(wide, fr.DOSE_HARM_ALPHA, upper=True) > -m and np.mean(wide) < -m
+    assert fr.dose_label(wide, m) == "LOSS BEYOND MARGIN, NOT SHOWN"
     assert fr.dose_label([0.2, -0.3, 0.25, -0.1], m) == "NOT SHOWN"
     # a loss whose 97.5% bound is not below -margin*... but whose 0.025/4 bound is: not HARM
     d = [-0.08, -0.07, -0.09, -0.06, -0.08, -0.07]
     assert fr._t_bound(d, fr.POOL_ALPHA, upper=True) < -m
-    assert fr.dose_label(d, m) in ("HARM", "LOSS WITHIN MARGIN")
+    assert fr.dose_label(d, m) in ("HARM", "LOSS BEYOND MARGIN, NOT SHOWN")
     with pytest.raises(ValueError, match="REFUSED"):
         fr.dose_label([0.0], m)
 

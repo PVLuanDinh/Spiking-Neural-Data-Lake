@@ -18,14 +18,17 @@ from snn_data_lake.growth import feed_readout as fr  # noqa: E402
 ARMS = (("COIN", True, None), ("NOCOIN", False, None), ("PLANT-FLIP", True, _flip_wrap))
 
 
-def main(out, seeds):
+CONFIRM_ARMS = ARMS[:2]  # section 5: the confirmatory run is COIN and NOCOIN only
+
+
+def main(out, seeds, arms=ARMS):
     out = pathlib.Path(out)
     out.mkdir(parents=True, exist_ok=True)
     for seed in seeds:
         if (out / f"arms-{seed}.json").exists():
             continue
         t = time.time()
-        born, cells = fr.dose_seed(seed, ARMS)
+        born, cells = fr.dose_seed(seed, arms)
         host = fr.pool_host()
         (out / f"born-{seed}.json").write_text(json.dumps({**host, "cells": born}))
         (out / f"arms-{seed}.json").write_text(json.dumps({**host, "cells": cells}))
@@ -33,4 +36,6 @@ def main(out, seeds):
 
 
 if __name__ == "__main__":
-    main(sys.argv[1], [int(s) for s in sys.argv[2:]])
+    confirm = sys.argv[1] == "--confirm"  # pre-confirmatory line 2026-12-11
+    args = sys.argv[2:] if confirm else sys.argv[1:]
+    main(args[0], [int(s) for s in args[1:]], CONFIRM_ARMS if confirm else ARMS)

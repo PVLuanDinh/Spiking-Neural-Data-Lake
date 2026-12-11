@@ -12,7 +12,10 @@ of 0.444). Reading: `READING.json` (read.py full, margin sha checked).
 - Planted one-entry re-point (red, tests/test_join_dose.py): fires. PLANT-FLIP vs NOCOIN at 512:
   HARM on both streams, so the plant fires and the read may run.
 
-## COIN - NOCOIN (five-gain mean MC_Z, frozen born readout; 4 seeds)
+## COIN - NOCOIN (five-gain mean MC_Z, frozen born readout; 4 seeds): pilot, unlabelled
+
+The labels below were printed by the r1 rule. Under the pre-confirmatory line (item 3), pilot cells are
+unlabelled; multi's "LOSS WITHIN MARGIN" would read "LOSS BEYOND MARGIN, NOT SHOWN" under the new rule.
 
 | mark | rank1 | multi |
 |---|---|---|
@@ -41,6 +44,7 @@ From the pilot SD at 1,024: rank1 n 10, multi n 12, so n = 12 (floor 8, under ca
 2. The "g = 4" named cell: g = 4 is the TUNED pool's synaptic scale, not one of E1's input gains
    (0.1-10). The driver names input gain 1.0 (the brain's gain) instead, as a reading, not a fold.
 3. The multi label name (above).
-4. Disclosure: at gain 1.0 a seed-law joiner fires on almost every tick (unit 301 of seed 0 fired on
-   600 of 600 ticks; born mean rate 0.41). A born entry re-pointed at a joiner then hears a
+4. Disclosure: at gain 1.0 a seed-law joiner can fire on almost every tick (unit 301 of seed 0 fired on
+   600 of 600 ticks; born mean rate 0.41). CORRECTED in PRE-CONFIRMATORY-LINE-1211.md item 4: that
+   is the top tenth only; the median joiner fires on 4-13% of ticks. A born entry re-pointed at a joiner then hears a
    near-constant source. Grown units may fire differently (section 6).
