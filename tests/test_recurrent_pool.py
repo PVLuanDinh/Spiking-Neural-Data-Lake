@@ -1725,3 +1725,33 @@ def test_a_zero_match_join_is_named_not_law_met_and_replays_bytewise():
     assert rebuilt.params_fingerprint() == pool.params_fingerprint()
     matched = _born().draw_join(1, 11, rp.w_in(rp.DEV_SEED, rp.N + 1)[rp.N])
     assert matched["law_met"] is True and "coin_reason" not in matched
+
+
+# -- Drift ruling past 1,024 (C+D 2026-12-11 ~06:03Z), item (a): coin-off spectrum = the born bulk
+
+
+def _join_to_nocoin(pool, n, seed=JOIN_SEED):
+    encoder = rp.w_in(rp.DEV_SEED, n)
+    for j in range(pool.n, n):
+        pool.apply_join(pool.draw_join(_col_sign(j - rp.N), seed + j, encoder[j], coin=False))
+    return pool
+
+
+@pytest.mark.parametrize("n", (1024, 2048))
+def test_coin_off_top_eigenvalue_is_the_born_pools_and_why(n):
+    """Coin off, J is block lower-triangular: born rows never point at a joiner (nothing re-pointed)
+    and joiner j's row draws pre from 0..j only (draw_join's randrange(N + 1)). Its eigenvalues are
+    the born block's plus the joiners' diagonal (their self-entries), so the top eigenvalue is the
+    born pool's unless a self-weight passes it. Asserted: the triangular structure, every joiner
+    diagonal (summed self-entries) below the born top eigenvalue, and the measured top equal to
+    it."""
+    born = _born()
+    born_top, _ = _spectrum(born)
+    pool = _join_to_nocoin(_born(), n)
+    assert np.all(pool.pre[: rp.N] < rp.N)  # no born entry points at a joiner
+    rows = np.arange(rp.N, n)[:, None]
+    assert np.all(pool.pre[rp.N :] <= rows)  # joiner j hears only units 0..j
+    diag = np.diag(_dense(pool))[rp.N :]
+    assert np.max(np.abs(diag)) < born_top, np.max(np.abs(diag))  # self-weights stay under the bulk
+    top, _ = _spectrum(pool)
+    assert np.isclose(top, born_top, rtol=1e-9, atol=0), (top, born_top)

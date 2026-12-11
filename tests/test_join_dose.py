@@ -292,3 +292,46 @@ def test_f_star_needs_every_higher_f_no_harm():
     assert good_read["f_star"] == 0.9  # r2: f* from the labelled 1.0 and 0.9 only
     assert set(good_read["cells"]) == {f"{s}@f{f}" for s in fr.DOSE_STREAMS for f in (1.0, 0.9)}
     assert fr.cov_reading(born, cells(bad), margins)["f_star"] == "no tested coverage recovers"
+
+
+# Drift read (docs/handoff/join-scale/DRIFT-READ-LINE-1211.md)
+
+
+def test_joiner_depths_follow_the_rows_and_label_reach():
+    snaps, _ = fr.dose_snapshots(SEED, coin=False, marks=(256, 384))
+    pool = snaps[384]
+    depth, label = fr.joiner_depths(pool)
+    for j in range(rp.N, 384):
+        pres = {int(p) for p in pool.pre[j]} - {j}
+        joiners = [p for p in pres if p >= rp.N]
+        assert depth[j] == (1 + max(depth[p] for p in joiners) if joiners else 0)
+        assert (label[j] == "BORN_FED") == any(p < rp.N for p in pres)
+    groups = fr.drift_bands(depth)
+    assert sum(len(u) for _, u in groups) == 384 - rp.N
+    assert all(len(u) >= fr.DRIFT_MIN_BAND for _, u in groups[1:])
+
+
+def test_drift_bands_merge_a_thin_deep_band_downward():
+    depth = {i: 0 for i in range(20)} | {100: 9, 101: 1, 102: 1, 103: 1, 104: 1, 105: 1}
+    groups = dict(fr.drift_bands(depth))
+    assert set(groups) == {"0-0", "1-"} and 100 in groups["1-"]
+
+
+def test_drift_reading_gates_gain_one_on_every_band():
+    def cell(joiner_p90, band_p90, gain=1.0):
+        q = lambda v: [0.0, 0.0, 0.1, v, 1.0]  # noqa: E731
+        return {
+            "seed": 1,
+            "n": 1024,
+            "stream": "rank1",
+            "gain": gain,
+            "born": q(0.8),
+            "joiners": q(joiner_p90),
+            "bands": {"0-0": {"n": 9, "q": q(band_p90)}},
+            "law_not_met": [],
+        }
+
+    assert fr.drift_reading([cell(0.84, 0.85)])["verdict"] == "PASS"
+    assert fr.drift_reading([cell(0.84, 0.86)])["verdict"] == "FAIL"  # the deep band breaches
+    assert fr.drift_reading([cell(0.84, 0.85), cell(1.0, 1.0, gain=3.0)])["verdict"] == "PASS"
+    assert fr.drift_reading([cell(0.9, 0.85)])["verdict"] == "FAIL"

@@ -2342,6 +2342,113 @@ def cov_reading(born_cells, cells, margins, *, halfperm=None):
     return out
 
 
+# Drift ruling past 1,024 (docs/handoff/join-scale/DRIFT-READ-LINE-1211.md, C+D 2026-12-11 ~06:03Z)
+DRIFT_MARKS = (1024, 2048, 4096)
+DRIFT_BANDS = ((0, 0), (1, 1), (2, 3), (4, 7), (8, None))  # joiner-to-joiner chain depth bands
+DRIFT_MIN_BAND = 5  # a band with fewer joiners merges into the band below it (line item 3)
+DRIFT_SLACK = 0.05  # line item 4: the one allowance, absolute, fixed before the read
+DRIFT_GATE_GAIN = 1.0
+
+
+def joiner_depths(pool):
+    """Per joiner (unit 256..N-1): chain depth = 0 when no input comes from another joiner (self
+    excluded), else 1 + the deepest joiner it hears; and its reach label: BORN_FED (hears a born
+    unit), JOINER_FED (hears only joiners, some path reaches a born unit), UNREACHED (no path from
+    any born unit). Coin off, joiner j hears only units 0..j, so one pass in order is exact."""
+    from snn_data_lake.reservoir import recurrent_pool as rp
+
+    depth, reached, label = {}, {}, {}
+    for j in range(rp.N, pool.n):
+        pres = {int(p) for p in pool.pre[j]} - {j}
+        joiners = [p for p in pres if p >= rp.N]
+        depth[j] = 1 + max(depth[p] for p in joiners) if joiners else 0
+        born = any(p < rp.N for p in pres)
+        reached[j] = born or any(reached[p] for p in joiners)
+        label[j] = "BORN_FED" if born else ("JOINER_FED" if reached[j] else "UNREACHED")
+    return depth, label
+
+
+def drift_bands(depth):
+    """Line item 3: joiners grouped by DRIFT_BANDS; a band under DRIFT_MIN_BAND joiners merges into
+    the next lower band (repeated from the deepest), so the deepest band is always gated."""
+    groups = []
+    for lo, hi in DRIFT_BANDS:
+        units = [j for j, d in depth.items() if d >= lo and (hi is None or d <= hi)]
+        if units:
+            groups.append([f"{lo}-{'' if hi is None else hi}", units])
+    while len(groups) > 1 and len(groups[-1][1]) < DRIFT_MIN_BAND:
+        name, units = groups.pop()
+        groups[-1] = [f"{groups[-1][0].split('-')[0]}-{name.split('-')[1]}", groups[-1][1] + units]
+    return groups
+
+
+def _rate_quantiles(rate):
+    def q(units):
+        return [float(x) for x in np.quantile(rate[units], DOSE_RATE_QUANTILES)]
+
+    return q
+
+
+def drift_seed(seed, marks=DRIFT_MARKS, streams=DOSE_STREAMS):
+    """One seed of the drift read: coin-off seed-law joins (dose law) to each mark; per mark,
+    stream and gain, the born units' and the joiners' firing-rate quantiles, overall and per depth
+    band, the longest chain and the reach-label counts."""
+    import copy
+
+    from snn_data_lake.reservoir import recurrent_pool as rp
+
+    snaps, meta = dose_snapshots(seed, coin=False, marks=(rp.N, *marks))
+    cells = []
+    for mark in marks:
+        snap = snaps[mark]
+        depth, label = joiner_depths(snap)
+        bands = drift_bands(depth)
+        counts = {
+            k: sum(v == k for v in label.values()) for k in ("BORN_FED", "JOINER_FED", "UNREACHED")
+        }
+        for name in streams:
+            for g in POOL_GAINS:
+                pool = copy.deepcopy(snap)
+                inputs, _ = pool_stream(seed, name, pool)
+                rate = pool_raster(pool, inputs, "drive", g).mean(axis=0)
+                q = _rate_quantiles(rate)
+                cells.append(
+                    {
+                        "seed": seed,
+                        "n": mark,
+                        "stream": name,
+                        "gain": g,
+                        "born": q(list(range(rp.N))),
+                        "joiners": q(list(range(rp.N, mark))),
+                        "bands": {b: {"n": len(u), "q": q(u)} for b, u in bands},
+                        "longest_chain": max(depth.values()),
+                        "reach": counts,
+                        "unreached": sorted(j for j, v in label.items() if v == "UNREACHED"),
+                        "law_not_met": meta["law_not_met"],
+                    }
+                )
+    return cells
+
+
+def drift_reading(cells):
+    """Line item 4: at input gain 1.0, every (seed, mark, stream) cell must hold joiner p90 <= born
+    p90 + DRIFT_SLACK overall and in every band (the deepest included). PASS only if every cell
+    holds; any breach is FAIL with the cells named. Other gains are reported beside, not gated."""
+    p90 = DOSE_RATE_QUANTILES.index(0.9)
+    breaches, gated = [], 0
+    for c in cells:
+        if c["gain"] != DRIFT_GATE_GAIN:
+            continue
+        bar = c["born"][p90] + DRIFT_SLACK
+        for part, q in [("all", c["joiners"]), *[(b, v["q"]) for b, v in c["bands"].items()]]:
+            gated += 1
+            if q[p90] > bar:
+                breaches.append((c["seed"], c["n"], c["stream"], part, q[p90], c["born"][p90]))
+    law = sorted({c["seed"] for c in cells if c["law_not_met"]})
+    verdict = "PASS" if gated and not breaches and not law else "FAIL"
+    return {"verdict": verdict, "gated_cells": gated, "breaches": breaches, "law_not_met": law}
+
+
 def main():
     """Constructed rule red/control only; no trained arm or deciding seed."""
     fed = [9] * 8
