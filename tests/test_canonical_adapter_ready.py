@@ -86,7 +86,9 @@ def _bound_adapter(pid="ii.xor"):
                     factory={"engine_binding": copy.deepcopy(config)},
                     # gate 10 (2026-12-06): a bound adapter certifies the actor's posed code; this
                     # fake actor's "posed code" is the learner's own rank code of the taught texts
-                    reader=types.SimpleNamespace(learner=learner),
+                    # arm=None: no arm keeps gate 10 point 6's reading (branch K reads
+                    # actor.reader.arm since 666697933; a real reader always carries one)
+                    reader=types.SimpleNamespace(learner=learner, arm=None),
                     units=(),
                     return_neutered=False,
                     posed_keys=lambda episodes: {
