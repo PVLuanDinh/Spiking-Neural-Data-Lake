@@ -290,3 +290,27 @@ def test_mutant_without_the_per_column_yield_never_abandons(tmp_path, phase, mon
     run.eng.abort_check = _Check(phase, lambda ph: True)
     _refit_tick(run)
     assert run.eng.refit_abandoned == 0
+
+
+def test_Y12_the_kept_resync_row_case(tmp_path, phase):
+    """Q2' kept-row case (A+B): the first refit after a lost-tail boot writes the resync
+    row at its pre ask, then the check fires in fit. Next refit: one resync row, equal to the
+    unaborted twin's. Abort, restart, finish: equal to the twin that wrote it and completed."""
+    a, b = (_Run(tmp_path, n).drive(160) for n in ("a", "b"))
+    for r in (a, b):
+        r.boot(lose=30)  # restart mode: the first pre ask writes ONE resync row (probe: refit 20)
+        _to_refit(r, r.n + REFIT)
+    assert not a.resyncs()
+    a.eng.abort_check = _Check(phase, lambda ph: ph == "-")
+    _refit_tick(a)
+    _refit_tick(b)
+    assert a.eng.refit_abandoned == 1
+    assert len(a.resyncs()) == 1 and a.resyncs() == b.resyncs()  # written once, kept
+    a.eng.abort_check = None
+    for r in (a, b):
+        r.drive(REFIT)  # the next refit
+    assert len(a.resyncs()) == 1 and a.resyncs() == b.resyncs()
+    for r in (a, b):
+        r.boot()  # kill + clean restart, then finish
+        r.drive(3 * REFIT)
+    assert a.resyncs() == b.resyncs() and a.opens() == b.opens()

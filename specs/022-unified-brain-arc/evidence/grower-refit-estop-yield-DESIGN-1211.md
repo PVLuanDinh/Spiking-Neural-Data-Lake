@@ -231,3 +231,19 @@ queue-order row goes to the steps 6-8 owner, who owns acts, cockpit and the daem
   test_ng_snn_decide restore round trip (fails on f9492207b).
 - Owed: the dated tail measurement with L recorded (Y6 re-check at L ~1,000); the Brain._sleep_tick stage holds on
   Luan's machine; the daemon wiring + Y5 (steps 6-8 owner).
+
+### 8.1 A+B confirm of the build (relay 12:38Z) and adds
+
+- Kept-row case (Q2'). Y9/Y10 cover an OPENING row written at the pre ask; the resync row is a different row, so
+  the new red **Y12** covers it. After a lost-tail boot (restart mode), the first refit's pre ask writes the resync
+  row and then the check fires in fit. The next refit leaves exactly one resync row, equal to the unaborted twin's.
+  Abort, restart, finish: the resync and opening rows equal the twin that wrote the row and completed. 11 reds pass.
+- `ticks`, cited (PR 23 59967b1fc). `ticks` is advanced only by `tick()` (neurogenesis_engine.py ~870), outside
+  `_refit`. Its one decision read is the refit schedule, `ticks % refit_every` (~874), taken before `_refit` is
+  called. Inside a refit it is only a label: the baseline, trajectory and refit-record rows (~1047, ~1195, ~1381),
+  the slot's readings, and the commit and opening rows' "tick" (grower.py ~220, ~365, ~383, ~965, ~991, ~1033). So it
+  feeds no decision inside the refit. It is left out of Y8's digest because an aborted run and its twin advance it
+  identically, one tick per `tick()`. It is not left out because it is irrelevant to the schedule.
+- Reachability. The yield is NOT reachable from the live daemon yet. It waits on the steps 6-8 owner's wiring line
+  (`b.brain.grower.abort_check = lambda: GR.estop_queued(acts)`) and red Y5. Y7 is re-run once the 19-field restart
+  row lands, because the blob round trip is that row's subject.
