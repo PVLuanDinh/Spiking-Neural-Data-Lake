@@ -180,3 +180,15 @@ timed P2 reached STABLE, ANCHOR-NONE included). Seed 8000 is not in the block.
 
 The system claim now passes on (i), (i'), (ii) and (ii') per condition, plus (iii), with the refusal count and share
 beside them.
+
+### Amendment 1, dated line (2026-12-11, before any block row is read; A and B, relayed 10:37Z)
+
+The (ii') sign test takes B's form; A conceded. d = candidate gain minus ANCHOR-NONE gain.
+- Pairs with |d| <= 0.1 are ties and drop out. m = #(|d| > 0.1); k = #(d < -0.1).
+- (ii') fails when P(X >= k) <= .05, with X ~ Bin(m, 1/2).
+
+This replaces item 4's "d = 0 ties". Item 5 stands as built: it fires only on a real ANCHOR-NONE losing seed, not
+on NOT MEASURABLE. Reds:
+- 10 pairs at d = -0.05 plus 2 at d = -0.2 give m = 2, k = 2, p = 0.25: no fail.
+- 5 pairs at d = -0.2 plus any within-margin pairs fail at p = 1/32.
+- The planted all-refusing backstop still fails.

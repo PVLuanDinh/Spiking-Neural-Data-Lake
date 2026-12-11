@@ -192,3 +192,14 @@ def test_planted_all_refusing_backstop_fails_ii():
     for c in ("shared", "new"):
         assert not b[f"ii'_{c}"]["holds"]
         assert b[f"ii_{c}"]["not_measurable"] or not b[f"ii_{c}"]["holds"]
+
+
+def test_sign_test_b_form_margin_ties():
+    """Amendment 1 dated line (B's form): |d| <= 0.1 are ties. 10 x -0.05 + 2 x -0.2 -> m = 2, k = 2, no fail;
+    5 x -0.2 plus any within-margin pairs -> fail at p = 1/32."""
+    rd = _load_reader()
+    r = rd.sign_test([-0.05] * 10 + [-0.2] * 2)
+    assert (r["differing"], r["worse_than_margin"]) == (2, 2) and r["p"] == 0.25 and r["holds"]
+    for extra in ([], [0.0] * 7, [-0.1, 0.1, 0.05] * 4):
+        r = rd.sign_test([-0.2] * 5 + extra)
+        assert r["p"] == 1 / 32 and not r["holds"]
