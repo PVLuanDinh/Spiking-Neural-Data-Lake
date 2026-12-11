@@ -1,0 +1,273 @@
+"""Never-forget on posed problems: the judged-read driver for NEVER-FORGET-POSED-PREDATA-R0-1211.md (frozen bf3bc75f).
+
+Usage (PYTHONPATH=src, free-threaded python):
+  python nf_driver.py run SEED OUTDIR [--arms A,B,..] [--p1 P,..] [--p2 P,..]   one seed -> OUTDIR/seed_SEED.json
+The one read is nf_read.py.txt; the reds are tests/test_never_forget_share_stack.py.
+--p1/--p2 restrict the pairs (timing check only; a restricted row is marked `restricted` and the reader refuses it).
+
+Dev instrument: the share-weighted stack lives here, not in src/, so nothing live can reach it. A live version would be
+its own module with REGIONS / run_selfchecks / dormancy registration and goes through the standing live rule.
+"""
+
+import copy
+import json
+import os
+import statistics
+import sys
+import time
+
+from snn_data_lake.plasticity.homeostatic_plasticity_stack import HomeostaticPlasticityStack
+from snn_data_lake.plasticity.plasticity_rule_stack import PlasticityRuleStack
+from snn_data_lake.readout import taught_problems as tp
+
+MAP = {"GREET": "INTEROCEPT", "GOAL": "MEMORY"}  # "new" label condition (frozen section 1)
+TAUGHT = {"shared": ("GOAL", "GREET"), "new": ("INTEROCEPT", "MEMORY")}
+CAP = 40  # epochs: P1 to STABLE, fresh P2 to STABLE, and the P2 phase
+W_MAX = 4.0  # band for the report-only drive bound (consolidation bf_w_max)
+CONDS = ("shared", "new")
+
+
+# ------------------------------------------------------------------------------------------------ section 3: C2's share
+class ShareWeightedRuleStack(PlasticityRuleStack):
+    """PlasticityRuleStack whose two multiplicative stabilizers (base homeostatic scaling; E/I trim) act on each line in
+    proportion to that line's deposit share s_j = |d_j| / (|w_j| + |d_j|) (s_j := 1 when both are 0):
+        w'_j = (w_j + d_j) * (1 - (1 - f_j) * s_j),   and exactly today's value when s_j == 1.
+    w = the row this stack last returned for the neuron; d = (row passed in) - w, i.e. the update the learner added
+    this step. A neuron the stack has not returned yet gets s = 1 everywhere (today's behaviour). Any other writer of a
+    row between two deposits is attributed to d (disclosed; the driver has none: no sleep, no replay, no grown path).
+    Order: base scaling first; the E/I trim's f is then computed from the share-weighted row, s unchanged. Intrinsic
+    plasticity (no weight change), consolidation and the metaplastic gate are unchanged."""
+
+    def __init__(self, n_neurons, *, force_share_one=False, **kw):
+        super().__init__(n_neurons, **kw)
+        self._row = {}
+        self._force_one = bool(force_share_one)  # red hook: s = 1 everywhere must reproduce the parent byte-for-byte
+
+    @staticmethod
+    def _apply(x, y, s):
+        out = []
+        for xj, yj, sj in zip(x, y, s, strict=True):
+            if sj == 1.0 or xj == 0.0:
+                out.append(yj)
+            else:
+                out.append(xj * (1.0 - (1.0 - yj / xj) * sj))
+        return out
+
+    def shares(self, i, x):
+        prev = self._row.get(i)
+        if prev is None or self._force_one:
+            return [1.0] * len(x)
+        s = []
+        for xj, wj in zip(x, prev, strict=True):
+            dj = xj - wj
+            den = abs(wj) + abs(dj)
+            s.append(1.0 if den == 0.0 else abs(dj) / den)
+        return s
+
+    def stabilize(self, neuron_id, weights, activity):
+        i = int(neuron_id)
+        x = list(weights)
+        s = self.shares(i, x)
+        y = HomeostaticPlasticityStack.stabilize(self, i, list(x), activity)  # base: scaling (+ IP, no weight change)
+        w = self._apply(x, y, s)
+        drive = sum(wi * ai for wi, ai in zip(w, activity))
+        if self._ei is not None:
+            w_ei, _ = self._ei.apply(i, list(w), drive)
+            w = self._apply(w, w_ei, s)
+        if self._cons is not None:
+            w = self._cons.consolidate(i, w)
+        if self._meta is not None:
+            self._meta.observe(i, drive)
+        self._row[i] = list(w)
+        return w
+
+
+def make_stack(arm, n, seed):
+    kind = ARMS[arm]["stack"]
+    if kind == "DEF":
+        return PlasticityRuleStack(n_neurons=n, seed=seed)
+    if kind == "NONE":
+        return None
+    if kind == "C1":
+        return PlasticityRuleStack(n_neurons=n, seed=seed, ei=False, homeostatic=False)
+    if kind == "C2":
+        return ShareWeightedRuleStack(n, seed=seed)
+    if kind == "C1C2":
+        return ShareWeightedRuleStack(n, seed=seed, ei=False)
+    raise ValueError(kind)
+
+
+# frozen section 2. role: anchor | reference | candidate | report ; bs = Decision 2 backstop on/off
+ARMS = {
+    "ANCHOR-DEF": {"stack": "DEF", "bs": False, "role": "anchor"},
+    "ANCHOR-NONE": {"stack": "NONE", "bs": False, "role": "anchor"},
+    "ANCHOR-DEF-BS": {"stack": "DEF", "bs": True, "role": "report"},
+    "C1-BS": {"stack": "C1", "bs": True, "role": "reference"},
+    "C1-OFF": {"stack": "C1", "bs": False, "role": "reference"},
+    "C2-BS": {"stack": "C2", "bs": True, "role": "candidate"},
+    "C2-OFF": {"stack": "C2", "bs": False, "role": "mechanism"},
+    "C1C2-BS": {"stack": "C1C2", "bs": True, "role": "candidate"},
+    "C1C2-OFF": {"stack": "C1C2", "bs": False, "role": "mechanism"},
+}
+
+
+def learner(arm, seed):
+    u = tp.canonical_incumbent(seed)
+    u.stack = make_stack(arm, len(u.responses), seed)
+    return u
+
+
+# ------------------------------------------------------------------------------------------------ reads
+def lab(label, cond):
+    return MAP[label] if cond == "new" else label
+
+
+def read(u, p, seed, split, cond="shared"):
+    """(accuracy, solved, untaught_answers, answers) on `split`; labels mapped for the new condition."""
+    reads = tp.read_split(p, seed, split, tp.Reader(u).route)
+    pairs = [(a, lab(l, cond)) for a, l in reads]
+    ok = [a == l for a, l in pairs]
+    untaught = sum(a not in TAUGHT[cond] for a, _ in pairs)
+    return sum(ok) / len(ok), all(ok), untaught, [a for a, _ in pairs]
+
+
+def drive_report(u, p, seed):
+    """Report-only band: max|w| over all rows; mean over P1 validation probes of the max row drive."""
+    from snn_data_lake.readout.interaction_learning import text_features
+
+    mw = max(abs(w) for n in u.neurons for w in n.w)
+    ds = []
+    for ep in p.episodes(seed, "validation"):
+        code = u.encode(text_features(ep[-1].text, u.n_in))
+        ds.append(max(u._drive(n, code) for n in u.neurons))
+    return mw, sum(ds) / len(ds)
+
+
+def teach_to_stable(u, p, seed, cond):
+    r, run = tp.Reader(u), 0
+    for e, epoch in enumerate(p.teach_epochs(seed, CAP)):
+        for ep in epoch:
+            r.teach(ep, lab(ep[-1].label, cond))
+        run = run + 1 if read(u, p, seed, "validation", cond)[1] else 0
+        if run >= tp.STABLE:
+            return e + 1
+    return None
+
+
+# ------------------------------------------------------------------------------------------------ correction pairs (finding note 6.3)
+def correction_pair(p1, p2, seed):
+    v = {}
+    for ep in p1.episodes(seed, "validation"):
+        v.setdefault(ep[-1].text, set()).add(ep[-1].label)
+    t = {}
+    for epoch in p2.teach_epochs(seed, 1):
+        for ep in epoch:
+            t.setdefault(ep[-1].text, set()).add(ep[-1].label)
+    return any(x in t and t[x] != v[x] for x in v)
+
+
+# ------------------------------------------------------------------------------------------------ one pair run
+class Backstop:
+    """Decision 2, operational form (frozen section 5): each event is applied to a deep copy; if any saved answer
+    (P1 validation answers at STABLE) differs on the copy, the event is refused and the live learner is unchanged."""
+
+    def __init__(self, p1, seed, saved):
+        self.p1, self.seed, self.saved, self.refused, self.events = p1, seed, list(saved), 0, 0
+
+    def teach(self, u, ep, label):
+        self.events += 1
+        c = copy.deepcopy(u)
+        tp.Reader(c).teach(ep, label)
+        if read(c, self.p1, self.seed, "validation")[3] != self.saved:
+            self.refused += 1
+            return u
+        return c
+
+
+def pair_run(arm, seed, P1, P2, cond, sham_events=None):
+    p1, p2 = tp.PROBLEMS[P1], tp.PROBLEMS[P2]
+    u = learner(arm, seed)
+    e1 = teach_to_stable(u, p1, seed, "shared")
+    if e1 is None:
+        return {"P1": P1, "P2": P2, "cond": cond, "p1_stable": False}
+    v0 = read(u, p1, seed, "validation")
+    f0 = read(u, p1, seed, "future")
+    bs = Backstop(p1, seed, v0[3]) if ARMS[arm]["bs"] else None
+    rows, n, run, p2_stable_at = [], 0, 0, None
+    src = p1 if sham_events is not None else p2
+    for e, epoch in enumerate(src.teach_epochs(seed if sham_events is None else seed, CAP + 1000)):
+        if sham_events is None and e >= CAP:
+            break
+        for ep in epoch:
+            label = lab(ep[-1].label, cond)
+            if bs is not None:
+                u = bs.teach(u, ep, label)
+            else:
+                tp.Reader(u).teach(ep, label)
+            n += 1
+            if sham_events is not None and n >= sham_events:
+                break
+        v = read(u, p1, seed, "validation")
+        f = read(u, p1, seed, "future")
+        if sham_events is None:
+            q = read(u, p2, seed, "validation", cond)
+            run = run + 1 if q[1] else 0
+            if run >= tp.STABLE and p2_stable_at is None:
+                p2_stable_at = e + 1
+        mw, dr = drive_report(u, p1, seed)
+        rows.append({"epoch": e + 1, "events": n, "p1_acc": v[0], "p1_solved": v[1], "p1_untaught": v[2],
+                     "p1f_solved": f[1], "p2_solved": None if sham_events is not None else q[1],
+                     "max_abs_w": mw, "p1_drive": dr, "refused": None if bs is None else bs.refused})
+        if sham_events is not None and n >= sham_events:
+            break
+    return {"P1": P1, "P2": P2, "cond": cond, "sham": sham_events is not None, "p1_stable": True, "p1_epochs": e1,
+            "p1f_start": f0[1], "correction": (sham_events is None and correction_pair(p1, p2, seed)),
+            "p1_lost": any(not r["p1_solved"] for r in rows),
+            "p1f_lost": f0[1] and any(not r["p1f_solved"] for r in rows),
+            "p2_stable_at": p2_stable_at, "events": n,
+            "refused": None if bs is None else bs.refused, "bs_events": None if bs is None else bs.events,
+            "band_breach": any(r["max_abs_w"] > W_MAX for r in rows), "epochs": rows}
+
+
+# ------------------------------------------------------------------------------------------------ one seed
+def run_seed(seed, outdir, arms, p1_only=None, p2_only=None):
+    os.makedirs(outdir, exist_ok=True)
+    out = {"seed": seed, "restricted": bool(p1_only or p2_only), "frozen": "bf3bc75f", "arms": {}}
+    path = os.path.join(outdir, f"seed_{seed}.json")
+    for arm in arms:
+        t0 = time.time()
+        fresh = {c: {} for c in CONDS}  # fresh learner of the arm: epochs-to-stable per problem and condition
+        for c in CONDS:
+            for P in tp.PROBLEMS:
+                fresh[c][P] = teach_to_stable(learner(arm, seed), tp.PROBLEMS[P], seed, c)
+        p1set = [P for P, e in fresh["shared"].items() if e is not None]
+        if p1_only:
+            p1set = [P for P in p1set if P in p1_only]
+        pairs = []
+        for P1 in p1set:
+            for P2 in tp.PROBLEMS:
+                if P2 == P1 or (p2_only and P2 not in p2_only):
+                    continue
+                for c in CONDS:
+                    pairs.append(pair_run(arm, seed, P1, P2, c))
+        ev = [r["events"] for r in pairs if r.get("p1_stable")]
+        sham_n = int(statistics.median(ev)) if ev else 0
+        shams = [pair_run(arm, seed, P1, P1, "shared", sham_events=sham_n) for P1 in p1set] if sham_n else []
+        out["arms"][arm] = {"p1_set": p1set, "fresh": fresh, "pairs": pairs, "shams": shams, "sham_events": sham_n,
+                            "wall_s": time.time() - t0}
+        print(seed, arm, "p1", p1set, "pairs", len(pairs), "wall", round(time.time() - t0, 1), flush=True)
+        json.dump(out, open(path + ".part", "w"))
+    os.replace(path + ".part", path)
+
+
+if __name__ == "__main__":
+    mode = sys.argv[1]
+    if mode == "run":
+        seed, outdir = int(sys.argv[2]), sys.argv[3]
+        opts = dict(zip(sys.argv[4::2], sys.argv[5::2]))
+        arms = opts.get("--arms", ",".join(ARMS)).split(",")
+        p1 = opts.get("--p1", "").split(",") if "--p1" in opts else None
+        p2 = opts.get("--p2", "").split(",") if "--p2" in opts else None
+        run_seed(seed, outdir, arms, p1, p2)
+    else:
+        raise SystemExit("mode: run (the read is nf_read.py.txt)")

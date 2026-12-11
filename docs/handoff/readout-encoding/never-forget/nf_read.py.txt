@@ -1,0 +1,168 @@
+"""The one read for NEVER-FORGET-POSED-PREDATA-R0-1211.md (frozen bf3bc75f). Usage: python nf_read.py OUTDIR [ARMDIRS...]
+OUTDIR holds seed_*.json from nf_driver.py (or one subdirectory per arm; all are merged by seed). Restricted rows
+(timing checks) are refused. The read is computed twice and must be identical."""
+
+import glob
+import json
+import os
+import statistics
+import sys
+
+CANDIDATES = ("C2-BS", "C1C2-BS")
+MECHANISM = {"C2-BS": "C2-OFF", "C1C2-BS": "C1C2-OFF"}
+CONDS = ("shared", "new")
+
+
+def load(outdir):
+    seeds = {}
+    for f in sorted(glob.glob(os.path.join(outdir, "**", "seed_*.json"), recursive=True)):
+        d = json.load(open(f))
+        if d.get("restricted"):
+            raise SystemExit(f"refused: restricted (timing) row {f}")
+        if d.get("frozen") != "bf3bc75f":
+            raise SystemExit(f"refused: row not from the frozen driver {f}")
+        s = seeds.setdefault(d["seed"], {})
+        for arm, a in d["arms"].items():
+            if arm in s:
+                raise SystemExit(f"refused: seed {d['seed']} arm {arm} twice")
+            s[arm] = a
+    return seeds
+
+
+def cp_upper(k, n, alpha=0.05):
+    """One-sided Clopper-Pearson upper bound on a binomial rate (k losses of n), by bisection."""
+    if n == 0:
+        return None
+    if k >= n:
+        return 1.0
+    from math import comb
+
+    def cdf(p):
+        return sum(comb(n, i) * p**i * (1 - p) ** (n - i) for i in range(k + 1))
+
+    lo, hi = k / n, 1.0
+    for _ in range(80):
+        mid = (lo + hi) / 2
+        if cdf(mid) > alpha:
+            lo = mid
+        else:
+            hi = mid
+    return hi
+
+
+def seed_bar(per_seed):
+    """per_seed: {seed: (opportunities, losses)} -> seeds counted, losing seeds, bound, total opportunities."""
+    counted = {s: v for s, v in per_seed.items() if v[0] > 0}
+    losing = sum(1 for v in counted.values() if v[1] > 0)
+    S = len(counted)
+    return {"seeds": S, "losing_seeds": losing, "opportunities": sum(v[0] for v in counted.values()),
+            "losses": sum(v[1] for v in counted.values()), "bound95": cp_upper(losing, S), "holds": S > 0 and losing == 0}
+
+
+def clean(a, cond, p1s=None):
+    return [r for r in a["pairs"] if r.get("p1_stable") and not r["correction"] and r["cond"] == cond
+            and (p1s is None or r["P1"] in p1s)]
+
+
+def bars(seeds, arm, p1_filter=None):
+    out = {}
+    for c in CONDS:
+        i_, ip = {}, {}
+        for s, arms in seeds.items():
+            if arm not in arms:
+                continue
+            rows = clean(arms[arm], c, p1_filter(s) if p1_filter else None)
+            i_[s] = (len(rows), sum(r["p1_lost"] for r in rows))
+            rf = [r for r in rows if r["p1f_start"]]
+            ip[s] = (len(rf), sum(r["p1f_lost"] for r in rf))
+        out[f"i_{c}"], out[f"i'_{c}"] = seed_bar(i_), seed_bar(ip)
+    ii = {}
+    for s, arms in seeds.items():
+        if arm not in arms or "ANCHOR-NONE" not in arms:
+            continue
+        ref = {(r["P1"], r["P2"], r["cond"]): r for r in arms["ANCHOR-NONE"]["pairs"] if r.get("p1_stable")}
+        mine = {(r["P1"], r["P2"], r["cond"]): r for r in arms[arm]["pairs"] if r.get("p1_stable")}
+        opp = [k for k, r in ref.items() if r["p2_stable_at"] is not None and not r["correction"]
+               and (p1_filter is None or k[0] in p1_filter(s))]
+        miss = [k for k in opp if k not in mine]
+        opp = [k for k in opp if k in mine]
+        ii[s] = (len(opp), sum(mine[k]["p2_stable_at"] is None for k in opp))
+        out.setdefault("ii_not_counted_p1_not_in_arm_set", 0)
+        out["ii_not_counted_p1_not_in_arm_set"] += len(miss)
+    out["ii"] = seed_bar(ii)
+    sh = {s: (len(arms[arm]["shams"]), sum(r["p1_lost"] for r in arms[arm]["shams"]))
+          for s, arms in seeds.items() if arm in arms}
+    out["iii"] = seed_bar(sh)
+    return out
+
+
+def reports(seeds, arm):
+    ratios, refused, bs_events, breach, corr = [], [], 0, 0, {c: [0, 0] for c in CONDS}
+    for s, arms in seeds.items():
+        if arm not in arms:
+            continue
+        a = arms[arm]
+        for r in a["pairs"]:
+            if not r.get("p1_stable"):
+                continue
+            breach += r["band_breach"]
+            if r["correction"]:
+                corr[r["cond"]][0] += 1
+                corr[r["cond"]][1] += r["p1_lost"]
+                continue
+            f = a["fresh"][r["cond"]].get(r["P2"])
+            if f and r["p2_stable_at"]:
+                ratios.append(r["p2_stable_at"] / f)
+            if r["refused"] is not None:
+                refused.append(r["refused"])
+                bs_events += r["bs_events"]
+    q = statistics.quantiles(ratios, n=4) if len(ratios) >= 2 else None
+    med = statistics.median(ratios) if ratios else None
+    return {"p2_ratio_median": med, "p2_ratio_iqr": q and [q[0], q[2]], "p2_ratio_n": len(ratios),
+            "scale_line_7x": med is not None and med > 7.0,
+            "refusals_per_pair_mean": statistics.mean(refused) if refused else None,
+            "refusals_total": sum(refused), "backstop_events": bs_events, "band_breaches": breach,
+            "correction_pairs": {c: {"n": v[0], "p1_moved": v[1]} for c, v in corr.items()}}
+
+
+def read(seeds):
+    arms = sorted({a for s in seeds.values() for a in s})
+    p1sets = {s: {a: seeds[s][a]["p1_set"] for a in seeds[s]} for s in sorted(seeds)}
+    common = {s: set.intersection(*(set(v) for v in p1sets[s].values())) if p1sets[s] else set() for s in p1sets}
+    res = {"seeds": sorted(seeds), "p1_sets": p1sets, "paired_common": {s: sorted(v) for s, v in common.items()},
+           "arms": {}}
+    for arm in arms:
+        res["arms"][arm] = {"bars": bars(seeds, arm), "bars_paired": bars(seeds, arm, lambda s: common[s]),
+                            "reports": reports(seeds, arm)}
+    verdict = {}
+    for c in CANDIDATES:
+        if c not in res["arms"]:
+            continue
+        b = res["arms"][c]["bars"]
+        keys = [f"i_{x}" for x in CONDS] + [f"i'_{x}" for x in CONDS] + ["ii", "iii"]
+        passes = all(b[k]["holds"] for k in keys)
+        m = res["arms"].get(MECHANISM[c], {}).get("bars", {})
+        mech = bool(m) and all(m[f"i_{x}"]["holds"] for x in CONDS)
+        rep = res["arms"][c]["reports"]
+        wording = (f"{c[:-3]}'s stabilizer keeps P1 without the backstop" if mech else
+                   f"zero loss held by the backstop, with {rep['refusals_per_pair_mean']} refusals per pair")
+        verdict[c] = {"system_claim_passes": passes, "failed_bars": [k for k in keys if not b[k]["holds"]],
+                      "mechanism_off_passes": mech, "wording": wording,
+                      "anchor_def_ratio_beside": res["arms"].get("ANCHOR-DEF", {}).get("reports", {}).get("p2_ratio_median")}
+    res["verdict"] = verdict
+    res["fixed_lines"] = [
+        "Never write 'never forgets'. State the bound at 95% per seed, per condition, the platform, and "
+        "'posed problems the incumbent solves today'.",
+        "Backstop scale line: one learner copy plus a read of every saved answer per event = O(saved problems), "
+        "against the millions-scale target.",
+        "Scale line 7x: chosen; named in the result, not a fail.",
+    ]
+    return res
+
+
+if __name__ == "__main__":
+    seeds = load(sys.argv[1])
+    a, b = read(seeds), read(load(sys.argv[1]))
+    if json.dumps(a, sort_keys=True) != json.dumps(b, sort_keys=True):
+        raise SystemExit("refused: the double read differs")
+    print(json.dumps(a, indent=1, sort_keys=True, default=list))
