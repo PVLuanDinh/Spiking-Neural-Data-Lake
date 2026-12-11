@@ -155,3 +155,8 @@ Luan's, and that this thread has no step there.
 Added 2026-12-11, 03:45 CST. Item c of group 3 is written: the correction rule is in plan row G5 on this branch, on
 Luan's rule of 03:31 CST as the coordinator applied it (note N32). Reviewers C and D and the G5 thread have not read
 its wording. Item b's draft is with the coordinator, who is forwarding it to the G5 thread.
+
+Added 2026-12-11, 03:47 CST. Decision 2 is settled on reviewers C and D's joint recommendation, as relayed (note N33),
+and is a dated note in the plan on this branch. The correction rule in row G5 carries their two changes, and their
+options file is recorded as signed, as relayed. The coordinator's note asks for all of it to land with pull request
+65. 
