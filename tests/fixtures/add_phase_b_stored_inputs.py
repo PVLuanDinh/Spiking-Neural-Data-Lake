@@ -21,6 +21,11 @@ V1 = HERE / "phase_b_scalar_reference.json"
 V2 = HERE / "phase_b_scalar_reference_v2.json"
 SCHEMA_V2 = "d4.a23.scalar_reference.v2"
 SINE_LABELS = ("sine5", "sine10", "sine15")
+#: C+D 2026-12-11 16:46Z
+LIMITS = (
+    "the final-state check does not detect an isolated 1-ulp change at any single sample in the"
+    " first 400 (rounding absorbs it); it guards systematic input changes, not single-sample noise"
+)
 
 
 def host():
@@ -55,6 +60,7 @@ def main():
         "host": host(),
         "generated_on_commit": sha,
         "scope": "reference test only; nothing in the engine reads input_hex",
+        "limits": LIMITS,
     }
     V2.write_text(json.dumps(doc, indent=1) + "\n")
     print(f"wrote {V2.name} at {sha[:9]} on {sys.platform} {platform.libc_ver()}")
