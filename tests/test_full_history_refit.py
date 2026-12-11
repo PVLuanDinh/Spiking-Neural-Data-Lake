@@ -231,7 +231,7 @@ def test_r_grow_mid_stream_growth_and_a_class_first_seen_after_evictions():
     assert np.allclose(_objective(got, A, H), _objective(ref, A, H), rtol=1e-9, atol=0)
 
 
-def _three_sleeps(full_history):
+def _three_sleeps(full_history, probe=None, guard=None):
     """Sleep 1 grows units for classes 0 and 1 (PENDING, T5); sleep 2 widens to 2 and 3; sleep 3's
     T5 commit judges the sleep-1 units on post-birth rows, which hold only classes 2 and 3."""
     rng = random.Random(3)
@@ -242,6 +242,9 @@ def _three_sleeps(full_history):
     e.tick()
     _teach(e, [2, 3], 30, rng, prev)
     needed = [e._unit_ids[j] for j in e._answer_protect(e._model, len(e._unit_ids))]
+    e.retention_probe = probe
+    if guard is not None:
+        e._answer_protect = guard
     e.tick()
     return e, needed, (_acc(e, 0, rng), _acc(e, 1, rng))
 
@@ -303,3 +306,25 @@ def test_refit_refused_without_an_archive_reader():
     n = len(e.trajectory)
     e.tick()
     assert len(e.trajectory) == n and e.refit_records[-1]["cause"] == "archive_reader"
+
+
+def _refuse(*_a, **_k):
+    raise AssertionError("the decision-2 hook ran")
+
+
+def test_hook_commits_a_candidate_an_archived_answer_needs():
+    e, needed, _ = _three_sleeps(True)
+    assert e.last_commit["retention_ok"] and set(needed) <= set(e._unit_ids)
+    assert e.last_commit["kept"] >= len(needed)
+
+
+def test_hook_is_skipped_when_the_retention_probe_failed():
+    # the probe prunes every judged candidate on its own authority; the hook must not undo it
+    e, needed, _ = _three_sleeps(True, probe=lambda kept: False)
+    assert e.last_commit["retention_ok"] is False and e.last_commit["kept"] == 0
+    assert not set(needed) <= set(e._unit_ids)
+
+
+def test_hook_never_runs_with_the_flag_off():
+    f, _, old = _three_sleeps(False, guard=_refuse)  # commit_percept's flag-off path: untouched
+    assert old == (0.0, 0.0)

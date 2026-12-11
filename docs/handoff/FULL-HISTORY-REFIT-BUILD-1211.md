@@ -115,3 +115,55 @@ The flag stays off, so nothing live changes.
   hook's first name (`evict*`). Fixed by naming the hook `archive_reader` (it reads, it does not evict). Both pass now.
 - ruff check and format: clean. Dormancy gate: OK. `gradient_claim_gate --assert`: the same pre-existing failure as
   base.
+
+## Round 2 (A+B on c3725af3), 2026-12-11
+
+**Hook (A, MEDIUM).** The decision-2 hook in `commit_percept` is now skipped when the retention probe failed. That
+prune is the probe's own authority over every solved problem, so the hook does not override it. New reds:
+
+- `test_hook_commits_a_candidate_an_archived_answer_needs`: flag on, the needed candidates are committed.
+- `test_hook_is_skipped_when_the_retention_probe_failed`: the probe returns False, 0 kept, and the needed units are
+  pruned.
+- `test_hook_never_runs_with_the_flag_off`: `_answer_protect` is replaced by a raiser and the flag-off run never calls
+  it, so commit_percept's flag-off path is untouched.
+
+The G3 thread reviews these 8 lines before it merges.
+
+**Disclosures.**
+
+- R-IMMUT: the rel 1e-12 on the G spot check is a summation-order effect (incremental per-pair folds vs one batch
+  matmul). R-EXACT stays the bar. The W/b immutability check is byte-exact: `zlib.crc32` over the float32 bytes of
+  the unit's W row and b entry, compared as integers.
+- eps_tol 0.05: chosen after the 3 x 3 exploration grid showed the 35d8a7a3 fixture capacity-bound on this tree at
+  0.28 (flag-off uncapped lost a class). It was set before the reds file was written or any of its reds was read,
+  and flag-on and flag-off arms use the same value. Owed: a fixture with capacity headroom (more units than classes
+  at the tree's default eps_tol 0.28).
+
+**Scale line r1.2 (rewritten first, design row PR 25 cb67be3b): MET.**
+
+- Correction: the first measurement (about 500 s extrapolated) ran while a 4-worker pytest run held all 4 cores, so
+  it was contended and is withdrawn.
+- Re-measured on an idle box (no pytest running), L = 10 signed units, 10 classes, 600 window training rows. The
+  archive is rebuilt from the lake (dirty) and the answer check shares the same read (`_reread_memo`, one lake read
+  per refit, released after the refit).
+
+| archived pairs | rebuild + solve s (read, decode, rates, stats, BVLS) | answer check s | read + decode alone s | rates alone s |
+|---|---|---|---|---|
+| 10⁴ | 0.36 | 0.01 | 0.08 | 0.01 |
+| 10⁵ | 0.96 | 0.06 | 0.73 | 0.04 |
+| 3 x 10⁵ | 2.68 | 0.17 | 2.08 | 0.11 |
+
+Linear to 10⁶: about 9 s rebuild + solve and 0.6 s answer check, so about 10 s per refit against 60 s. MET.
+
+- Decode (base64 + struct, in Python) is 78% of the cost. LIF rates are already batched array operations (`_rates`
+  runs 4096-row blocks), and are about 4%.
+- The reader here is an in-memory list. A real journal scan adds its own read time, which is not measured; that goes
+  with the live wiring.
+- Remedies not built, because the line is met at (1):
+  - "Only new units' columns": exact cross-terms G[old, new] need the old units' archived rates. Without (c) they are
+    recomputed, and that costs only about 4%.
+  - (c) stored counts: admissible, since `_rates` returns `count / T` from an integer-valued count, so a uint8 count
+    reproduces the float32 rate exactly. Not needed.
+  - (d) the filling-unit sleep stage: not needed, because the birth re-rate fits inside the per-refit line.
+  - (b): rejected, as ruled.
+- Memory: the rebuild holds X (10⁶ x 64 float32 = 256 MB) plus the decoded lists at once. A chunked read stays owed.

@@ -463,6 +463,7 @@ class NeurogenesisSelfImprove:
             0  # refits that found an archived unit's W or b changed (re-read, never solved)
         )
         self.arch_rereads = 0
+        self._reread_memo = None  # (n_evicted, X, ys): one lake read shared within a refit
         # L1c (2026-09-06): the online readout rule (readout/online_readout.OnlineReadout) or None
         # (the incumbent: beta solved only at open-gate sleep refits, stale between them). Moves the
         # RETAINED model's beta in place on every wake transition, from the pair the live instrument
@@ -752,6 +753,7 @@ class NeurogenesisSelfImprove:
             self._sleep_n += 1
         if self.ticks % self.refit_every == 0:
             self._refit()
+            self._reread_memo = None  # full_history: the refit's shared lake read is released
         return self.ticks
 
     # ---- neurogenesis / self-improvement -----------------------------------------------------
@@ -811,6 +813,7 @@ class NeurogenesisSelfImprove:
         slice's own majority and persistence floors."""
         if self.growth_refused is not None:  # a refused restart closes growth (fails safe)
             return
+        self._reread_memo = None  # a fresh lake read per refit, never carried across refits
         if self.full_history and self._n_evicted and self.archive_reader is None:
             self._refit_record("archive_reader", n_tr=0, added=0, pruned=0, replaced=False)
             return  # never solve without the archive (design r1.1 section 2)
@@ -1049,7 +1052,10 @@ class NeurogenesisSelfImprove:
         a["n"] += 1
 
     def _reread(self):
-        """The evicted pairs from the lake, decoded from their stored bytes (never re-encoded)."""
+        """The evicted pairs from the lake, decoded from their stored bytes (never re-encoded). One
+        read per refit: the answer check and the archive rebuild share it."""
+        if self._reread_memo is not None and self._reread_memo[0] == self._n_evicted:
+            return self._reread_memo[1], self._reread_memo[2]
         rows = list(self.archive_reader(self._n_evicted))
         if len(rows) != self._n_evicted:
             raise RuntimeError(f"archive re-read returned {len(rows)} of {self._n_evicted} pairs")
@@ -1057,7 +1063,9 @@ class NeurogenesisSelfImprove:
         if any(x is None for x in xs):
             raise RuntimeError("archive re-read: a stored percept is not whole float64s")
         self.arch_rereads += 1
-        return torch.tensor(xs, dtype=torch.float32), [int(c) for _, c in rows]
+        X, ys = torch.tensor(xs, dtype=torch.float32), [int(c) for _, c in rows]
+        self._reread_memo = (self._n_evicted, X, ys)
+        return X, ys
 
     def _answer_protect(self, prev, inherited):
         """Inherited unit rows whose removal would change any archived pair's predicted class (the
