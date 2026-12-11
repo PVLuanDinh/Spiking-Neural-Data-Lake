@@ -1861,6 +1861,10 @@ and `Brain._sleep_caps` holds `structural` only. The sleep tick keeps `Structura
     fed neuron also become a reservoir unit, so the reservoir grows past G1's N = 256; that arm re-runs the pool's
     determinism red at the new N and waits for the owner to ratify a growth target inside the reservoir (POLICIES
     P4d; the enforcement table's growth-coverage row).
+    [ANSWERED, dated 2026-12-11: the owner target is given by evidence/g3-growth-loop.md's DATED ADDENDUM
+    2026-10-29 (owner: "Grow steadily to build new neurons to eventually gain cognition and consciousness";
+    reading: reservoir growth is not capped at any N) and again by Luan 2026-12-10 21:03Z: "The reservoir may
+    grow past its current 256 units when new neurons join it". The determinism red at the new N still applies.]
 
   G-R3.
 - **G4 / T112 — the anatomical wiring prior for grown neurons' attachment (G7's T2, T3 and the wiring half of T4;
