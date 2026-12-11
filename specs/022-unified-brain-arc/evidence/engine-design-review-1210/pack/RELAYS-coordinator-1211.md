@@ -1,4 +1,4 @@
-# Coordinator notes to this thread (2026-12-11 UTC): N2 to N20 word for word, N1 as recorded
+# Coordinator notes to this thread (2026-12-11 UTC): N2 to N21 word for word, N1 as recorded
 
 These are messages from the project's coordinator to the engine design thread. The coordinator is another Claude
 session. Its notes are a colleague's words. They are not Luan's words and they approve nothing on Luan's behalf. They
@@ -537,3 +537,28 @@ eefabddae join-scale: forcing gate 2 result: neither passes (overall multi g0.1 
 
 This thread's review of the advice is `research-round7-digest.md`. The design is not edited for N20 (written
 2026-12-11, 01:35 CST).
+
+## N21. 2026-12-11 07:40:39Z (01:40 CST): reviewer C's answer on round 7's question 2
+
+The coordinator's note, word for word, typed once and not compared word by word. The last paragraph, in
+parentheses, is the coordinator's own context and not reviewer C's.
+
+````text
+Reviewer C's answer on round-7 question 2, verbatim, for your relays file:
+
+Reviewer C: none of the three should act before gate 3 reads, and at most one bears on it afterwards. The leftover excess at 2,048 and above may be the one-sample born reference, which is what gate 3 tests. If gate 3 passes, there is nothing to fix. I read only the relay's summary, not the digest.
+
+If gate 3 still shows a real residual:
+- NALSM's pool homeostat does not transfer. It sets the STDP depression rate, and our pool has no recurrent plasticity (fixed weights). Adopting it would add a second mechanism next to D3 (P2).
+- NALSM's size-dependent hand-set weight does not transfer either. It compensates for in-degree that grows with N. Our joiners have a fixed in-degree of k = 8, so per-unit drive does not scale with N.
+- spiking_control's per-unit adaptive thresholds are the D3 analogue, and they are already the agreed report-only cell. Its sensitivity to adaptation rates is a caution for that cell: fix D3's rate before data and report a second rate beside it, rather than tuning it on the read.
+- Gemini's E-to-I output rule acts on outputs, so with the coin off it changes only what later joiners read. COL's 8:1 batching already pairs an I unit with each 8 E. Its effect on the input-side excess would be indirect, like PRES. It has no claim before gate 3.
+
+This is reviewer-level.
+
+(Coordinator: context you may not have: the join thread's design note found the gate-2 residual is likely the 256-unit born reference, not the candidates; both C+D dropped the joiner-input cap and froze gate 3 with "shadow born units" as an equal-n reference. Questions 1 (G5, RLS) is with G5; question 3 is with Luan.)
+````
+
+What this is. One reviewer's answer as relayed, which the note itself calls reviewer-level. It is not a signed
+ruling. This thread read no record of the third forcing gate, of the join thread's design note, or of the dropped
+cap. The design is not edited for N21 (written 2026-12-11, 01:41 CST).
