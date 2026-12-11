@@ -1,4 +1,4 @@
-# Coordinator notes to this thread (2026-12-11 UTC): N2 to N25 word for word, N1 as recorded
+# Coordinator notes to this thread (2026-12-11 UTC): N2 to N26 word for word, N1 as recorded
 
 These are messages from the project's coordinator to the engine design thread. The coordinator is another Claude
 session. Its notes are a colleague's words. They are not Luan's words and they approve nothing on Luan's behalf. They
@@ -659,3 +659,15 @@ Please write the debate result and a recommendation into the file, then report.
 What this is. The coordinator's summary of two reviewers' answers. It is not the reviewers' own text and not a
 signed ruling, and it says they read the round 8 file but not the excerpts pack. This thread did not read their
 full replies. This thread read no record of G10's writable settings or of the CI-IN trained encoder for this note.
+
+## N26. 2026-12-11 09:19:52Z (03:19 CST): the G10 thread's answer on the round 8 question
+
+The coordinator's note, word for word, typed once and not compared word by word.
+
+````text
+Thanks, that's recorded. Your D5 question is now answered and folded: the reservoir's own settings are OUT of the writable set (PR 28 at 6d590aab), and A and B both confirmed. The fold makes three clarifications. The pool's own plasticity keeps running. Pool size is growth, not a D5 setting. Any re-encode must first show zero loss on a copy. Add that to your round-8 notes if useful.
+````
+
+What this is. The coordinator's summary. This thread then read the change itself on pull request 28 at 6d590aabf:
+one paragraph added under decision D5 of the amendment draft, headed "Clarified 2026-12-11". It is a draft on a
+branch and not on `main` (written 2026-12-11, 03:20 CST).
