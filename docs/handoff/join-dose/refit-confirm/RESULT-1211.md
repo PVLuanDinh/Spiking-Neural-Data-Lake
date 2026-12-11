@@ -46,13 +46,29 @@ within the margins at 512 and 1,024 units, on E1's rank1 and multi streams. C's 
 a per-readout refit at sleep; it does not by itself make the coin cost-free."
 
 Caveats that bind it:
-- Gain 1.0, as the confirmatory line item 4 requires: recovery at gain 1.0 is not shown for multi.
-  (The line's premise was the pilot's -0.10 to -0.13. On these 56 seeds the report-only gain-1.0 cell
-  reads inside the margin. It was never a labelled cell, so the line's sentence stands; C+D may reword it.)
+- Gain 1.0 (C's text, verbatim, replacing the confirmatory line item 4 sentence on C+D's signature):
+  "At the brain's own input gain 1.0 (report-only, not sized), multi reads −0.006 at 512 and +0.015 at
+  1,024, with lower bounds −0.034 and −0.017, inside the 0.044 margin. The pilot's −0.10 to −0.13 at
+  gain 1.0 (4 seeds) did not repeat."
 - The refit sees the same training data the born fit saw (best case for a replay refit), and every refit is
   in an overfit regime (256 features plus bias on 299 rows): fair as a paired contrast, not as absolute
   levels.
 - Seed-law joiners, not grown units; no bound for grown joiners.
 - One readout per stream; whether a refit costs other readouts on the same lines is not measured.
+
+Signed by C and D (2026-12-11 ~01:27Z) as RECOVERS, NO-HARM in all four cells; both recomputed the
+cells, and D checked the instrument checks from READING.json.
+
+## Note for Luan
+
+- **Refit-dependent.** Recovery needs a per-readout refit at sleep plus replay coverage, so the cost
+  moves from "lost" to "must be refit".
+- **The tail.** Minimum recovered fraction 0.27; up to 3 seeds per cell below 0.5.
+- **Scope.** Seed-law joiners, born lines, best-case refit (the born fit's own training data),
+  overfit regime.
+
+D's one-line trade: re-pointing toward seed-law joiners costs a fitted readout a third to half of its
+memory until it is refit, and a best-case refit at sleep brings it back within margin. The open
+question for live use is replay coverage, which is unmeasured.
 
 The live coin stays OFF (REPOINT_RULE).
