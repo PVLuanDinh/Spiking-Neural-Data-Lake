@@ -139,7 +139,10 @@ The G3 thread reviews these 8 lines before it merges.
   and flag-on and flag-off arms use the same value. Owed: a fixture with capacity headroom (more units than classes
   at the tree's default eps_tol 0.28).
 
-**Scale line r1.2 (rewritten first, design row PR 25 cb67be3b): MET.**
+**Scale line r1.2 (design row PR 25 cb67be3b), as measured at 10⁶ pairs through the real journal reader (round 3,
+idle box): a refit that changes units takes about 88 s: NOT MET. A refit that keeps units takes about 44 s: MET.**
+The in-memory table below is kept as the round-2 record only; it used an in-memory reader and is not the line's
+reading.
 
 - Correction: the first measurement (about 500 s extrapolated) ran while a 4-worker pytest run held all 4 cores, so
   it was contended and is withdrawn.
@@ -153,7 +156,7 @@ The G3 thread reviews these 8 lines before it merges.
 | 10⁵ | 0.96 | 0.06 | 0.73 | 0.04 |
 | 3 x 10⁵ | 2.68 | 0.17 | 2.08 | 0.11 |
 
-Linear to 10⁶: about 9 s rebuild + solve and 0.6 s answer check, so about 10 s per refit against 60 s. MET.
+In-memory reader only (superseded by round 3): linear to 10⁶ this was about 10 s per refit.
 
 - Decode (base64 + struct, in Python) is 78% of the cost. LIF rates are already batched array operations (`_rates`
   runs 4096-row blocks), and are about 4%.
