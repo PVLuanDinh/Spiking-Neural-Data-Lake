@@ -2,7 +2,7 @@
 
 - **Seeds:** 50428-50451 (24 fresh), SEEDS.md line 151, board commit 044a458.
 - **Pre-data:** NEVER-FORGET-POSED-PREDATA-R0-1211.md, frozen at bf3bc75f, with amendment 1, its dated line 1 and
-  dated line 2. Line 2 (A's shifted sign test) supersedes line 1.
+  dated line 2. Line 2 (A's shifted sign test) supersedes line 1. Dated line 3 adds the both-arms exclusion and the floors for (ii'); it is reader-only, and the driver is unchanged.
 - **Pins (BUILD-SHA256.txt):** nf_driver.py.txt, nf_read.py.txt, tests/test_never_forget_share_stack.py. Check all
   three hashes before the first seed. If any differs, do not run.
 - **Platform:** Luan's PC, queued by the battery thread under HEAVY-RUN.lock, with GATE-LIVE.txt up.

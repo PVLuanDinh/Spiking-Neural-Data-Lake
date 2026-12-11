@@ -182,21 +182,22 @@ def test_planted_all_refusing_backstop_fails_ii():
         for P1, P2 in (("ac1d", "i.S0C0"), ("i.S0C0", "ac1d")):
             for c in ("shared", "new"):
                 rows[arm].append(nf.pair_run(arm, 8000, P1, P2, c))
-    # fixture: the pairs with something to learn (ANCHOR-NONE's P2 not already solved at P2 start). On seed 8000,
-    # i.S0C0 -> ac1d shared has ac1d already solved at P2 start (gain 0 in both arms, d = 0); with it in, the shared
-    # cell is the dilution case (m = 2, k = 1 per copy) -- flagged to A and B, not hidden here.
-    keep = [i for i, r in enumerate(rows["ANCHOR-NONE"]) if r["p2_acc_start"] < 1.0]
-    rows = {a: [rs[i] for i in keep] for a, rs in rows.items()}
     plant = rows["PLANT-REFUSE-ALL"]
     assert all(r["refused"] == r["bs_events"] == r["events"] for r in plant)
     assert all(r["p2_acc_end"] == r["p2_acc_start"] for r in plant)
     fresh = {c: {"ac1d": 5, "i.S0C0": 5} for c in ("shared", "new")}
     arm = lambda rs: {"p1_set": ["ac1d", "i.S0C0"], "fresh": fresh, "pairs": rs, "shams": [], "sham_events": 0}
-    seeds = {s: {"PLANT-REFUSE-ALL": arm(plant), "ANCHOR-NONE": arm(rows["ANCHOR-NONE"])} for s in range(5)}
+    seeds = {s: {"PLANT-REFUSE-ALL": arm(plant), "ANCHOR-NONE": arm(rows["ANCHOR-NONE"])} for s in range(8)}
     b = rd.read(seeds)["arms"]["PLANT-REFUSE-ALL"]["bars"]
+    # dated line 3: on seed 8000, i.S0C0 -> ac1d shared starts solved in both arms -> excluded
+    assert b["ii'_shared"]["excluded_count"] == 8
     for c in ("shared", "new"):
-        assert b[f"ii'_{c}"]["differing"] > 0
-        assert not b[f"ii'_{c}"]["holds"]
+        t = b[f"ii'_{c}"]
+        assert not t["holds"]
+        if t["differing"] >= 5 and t["pairs"] >= 8:
+            assert t["p"] <= 0.05  # FAIL, not merely NOT MEASURABLE
+        else:
+            assert t["not_measurable"]
         assert b[f"ii_{c}"]["not_measurable"] or not b[f"ii_{c}"]["holds"]
 
 
@@ -211,3 +212,26 @@ def test_sign_test_shifted_form():
     assert r["holds"] and r["d_below_zero"] == 5
     r = rd.sign_test([-0.1] * 3 + [0.5])  # exact tie at d' = 0 drops out (no float compare): m = 1, k = 0
     assert (r["differing"], r["worse_than_margin"]) == (1, 0)
+
+
+def test_ii_prime_exclusion_both_arms_only():
+    """Dated line 3: a pair solved at P2 start in BOTH arms is excluded; solved in only one arm is kept and listed;
+    fewer than 8 pairs or m < 5 -> NOT MEASURABLE."""
+    rd = _load_reader()
+
+    def p(start, end, P2="i.S0C0"):
+        r = _pair("ac1d", P2, "shared", p2=10)
+        r["p2_acc_start"], r["p2_acc_end"] = start, end
+        return r
+
+    seeds = {}
+    for s in range(10):
+        cand = [p(1.0, 1.0), p(1.0, 1.0, "aii"), p(0.5, 0.5, "U")]
+        none = [p(1.0, 1.0), p(0.5, 1.0, "aii"), p(0.5, 1.0, "U")]
+        seeds[s] = {"C2-BS": _arm(cand), "ANCHOR-NONE": _arm(none)}
+    t = rd.read(seeds)["arms"]["C2-BS"]["bars"]["ii'_shared"]
+    assert t["excluded_count"] == 10 and all(e[2] == "i.S0C0" for e in t["excluded_both_solved"])
+    assert len(t["kept_one_arm_solved"]) == 10 and t["pairs"] == 20
+    assert t["differing"] == 20 and not t["holds"] and not t["not_measurable"]  # 20 of 20 worse by > 0.1
+    few = rd.read({s: seeds[s] for s in range(3)})["arms"]["C2-BS"]["bars"]["ii'_shared"]
+    assert few["pairs"] == 6 and few["not_measurable"] and not few["holds"]

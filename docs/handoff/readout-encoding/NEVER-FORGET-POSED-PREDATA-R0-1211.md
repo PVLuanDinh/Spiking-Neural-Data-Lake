@@ -212,3 +212,21 @@ Reds:
 - The planted all-refusing backstop still fails.
 
 The 10 x (-0.05) + 2 x (-0.2) red of line 1 is removed.
+
+### Amendment 1, dated line 3 (2026-12-11, before any block row is read; A and B merged, relayed 10:42Z)
+
+(ii') excludes pairs that start already solved. This rests on the shifted test of dated line 2.
+1. **Exclusion (B's both-arms rule):** a (seed, P1, P2) pair is excluded from (ii') only if P2 is solved on its
+   validation split (accuracy 1) at the start of the P2 phase in **both** ANCHOR-NONE and the candidate. A candidate
+   therefore cannot make a pair drop out. A pair solved at the start in only one arm is kept, listed and disclosed.
+2. **Reporting:** the excluded pairs and their count are printed per cell. On an excluded pair, if the candidate's P2
+   accuracy falls at any P2 epoch-end read, the pair is named in the result (A). That is still forgetting, even though
+   (ii') cannot score it.
+3. **Floors:** (ii') reads NOT MEASURABLE, never PASS, if fewer than 8 pairs per condition remain (A's floor), or if
+   m < 5 in a cell (B: p <= .05 is then unreachable). A NOT MEASURABLE (ii') means the candidate cannot pass, and the
+   result reads "kept P1, learning not shown".
+4. **Reds:**
+   - After exclusion, the all-refusing plant fails on the shared cell when m >= 5, and reads NOT MEASURABLE when
+     m < 5. On real seed-8000 rows, the i.S0C0 -> ac1d shared pair is excluded.
+   - A pair solved at the start in both arms is excluded.
+   - A pair solved at the start in only one arm is kept.

@@ -121,18 +121,35 @@ def bars(seeds, arm, p1_filter=None):
         b["holds"] = b["holds"] and not b["not_measurable"]
         out[f"ii_{c}"] = b
         # amendment 1 item 4: (ii') graded learning, paired vs ANCHOR-NONE on the same (seed, P1, P2, cond)
-        diffs = []
+        # dated line 3: exclude a pair only if P2 is solved (accuracy 1) at P2-phase start in BOTH arms; one-arm
+        # solved pairs are kept and listed; excluded pairs where the candidate's P2 accuracy falls are named.
+        diffs, excluded, one_arm, fell = [], [], [], []
         for s, arms in seeds.items():
             if arm not in arms or "ANCHOR-NONE" not in arms:
                 continue
             ref = {(r["P1"], r["P2"]): r for r in clean(arms["ANCHOR-NONE"], c)}
             for r in clean(arms[arm], c, p1_filter(s) if p1_filter else None):
                 k = (r["P1"], r["P2"])
-                if k in ref:
-                    g = exact(r["p2_acc_end"]) - exact(r["p2_acc_start"])
-                    g0 = exact(ref[k]["p2_acc_end"]) - exact(ref[k]["p2_acc_start"])
-                    diffs.append(g - g0)
-        out[f"ii'_{c}"] = sign_test(diffs)
+                if k not in ref:
+                    continue
+                sc, s0 = exact(r["p2_acc_start"]) == 1, exact(ref[k]["p2_acc_start"]) == 1
+                if sc and s0:
+                    excluded.append([s, *k])
+                    accs = [e["p2_acc"] for e in r.get("epochs", []) if e.get("p2_acc") is not None]
+                    if any(exact(a) < 1 for a in accs) or exact(r["p2_acc_end"]) < 1:
+                        fell.append([s, *k])
+                    continue
+                if sc or s0:
+                    one_arm.append([s, *k, "candidate" if sc else "ANCHOR-NONE"])
+                g = exact(r["p2_acc_end"]) - exact(r["p2_acc_start"])
+                g0 = exact(ref[k]["p2_acc_end"]) - exact(ref[k]["p2_acc_start"])
+                diffs.append(g - g0)
+        t = sign_test(diffs)
+        t["not_measurable"] = t["pairs"] < VACUITY_N or t["differing"] < 5  # A's floor 8 pairs; B's m < 5
+        t["holds"] = t["holds"] and not t["not_measurable"]
+        t.update({"excluded_both_solved": excluded, "excluded_count": len(excluded), "kept_one_arm_solved": one_arm,
+                  "excluded_where_candidate_p2_fell": fell})
+        out[f"ii'_{c}"] = t
     sh = {s: (len(arms[arm]["shams"]), sum(r["p1_lost"] for r in arms[arm]["shams"]))
           for s, arms in seeds.items() if arm in arms}
     out["iii"] = seed_bar(sh)
@@ -189,7 +206,7 @@ def read(seeds):
         keys = ([f"i_{x}" for x in CONDS] + [f"i'_{x}" for x in CONDS] + [f"ii_{x}" for x in CONDS]
                 + [f"ii'_{x}" for x in CONDS] + ["iii"])
         passes = all(b[k]["holds"] for k in keys)
-        nm = [x for x in CONDS if b[f"ii_{x}"]["not_measurable"]]
+        nm = [x for x in CONDS if b[f"ii_{x}"]["not_measurable"] or b[f"ii'_{x}"]["not_measurable"]]
         none_fails_ii = [x for x in CONDS if res["arms"].get("ANCHOR-NONE", {}).get("bars", {}).get(
             f"ii_{x}", {"losing_seeds": 0})["losing_seeds"] > 0]  # a real failure, not NOT MEASURABLE
         m = res["arms"].get(MECHANISM[c], {}).get("bars", {})
@@ -201,7 +218,7 @@ def read(seeds):
             wording = (f"finding: P1 blocks P2 on this learner ({', '.join(none_fails_ii)} labels); at most "
                        f"'zero loss, P2 not learned'")
         elif nm:  # amendment 1 item 3
-            wording = f"kept P1, learning not shown ({', '.join(nm)} labels: (ii) NOT MEASURABLE)"
+            wording = f"kept P1, learning not shown ({', '.join(nm)} labels: (ii) or (ii') NOT MEASURABLE)"
         verdict[c] = {"system_claim_passes": passes and not nm and not none_fails_ii,
                       "failed_bars": [k for k in keys if not b[k]["holds"]], "ii_not_measurable": nm,
                       "anchor_none_fails_ii": none_fails_ii,
