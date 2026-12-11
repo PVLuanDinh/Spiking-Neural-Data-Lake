@@ -235,6 +235,9 @@ ENGINE_IMPORTERS = {
     # NeurogenesisSelfImprove (the class leaves the tree, so the label goes with it).
     "instruments/ci1_ledger.py",  # DATED 2026-12-10, same reason and expiry as ci1_eval.py
     "instruments/g5_readout_cells.py",
+    "instruments/growth_stop_copy_read.py",  # DATED 2026-12-11 (compose): the frozen growth-stop
+    # twin replay promoted from specs evidence (bb36e2be0, A+B 2026-12-10 item 3) replays the old
+    # engine by construction. Same expiry as ci1_eval.py: leaves when T6 retires the class.
     "instruments/memory_diagnostic.py",
     "instruments/replay_hydration.py",
     "instruments/sleep_pruner_census.py",

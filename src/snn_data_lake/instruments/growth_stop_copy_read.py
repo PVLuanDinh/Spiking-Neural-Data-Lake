@@ -5,7 +5,7 @@ growth-stop-copy-read-PLAN-DRAFT-1205.md r1). A twin replay, read-only, on a COP
     python -m snn_data_lake.instruments.growth_stop_copy_read PATH/TO/COPY/OF/brain_lake.bin OUT_DIR \
         [--seed S] [--refit-every N] [--buffer-cap N] [--eps-tol X] [--T N] [--max-learner-bytes N]
 
-The construction values default to the live Brain's (Brain(refit_every=20) -> NeurogenesisSelfImprove(
+The construction values default to the live Brain's (a Brain built with refit_every=20 builds NeurogenesisSelfImprove(
 buffer_cap=1000, eps_tol=0.28, T=15, l_max=None); the seed is the Brain's seed and MUST be given for the
 home being read). They are written in the first output line with the copy's byte size and sha256, before any fit.
 
