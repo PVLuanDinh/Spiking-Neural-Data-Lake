@@ -20,6 +20,10 @@ Reds:
 - TEETH: (a) a planted 1-ulp input at sine5 sample 17 changes the final state (the free-run
   comparison fails); (b) a planted 2-ulp generator change fails the generator red; (c) a planted
   +5% amplitude on one sample before the first spike moves the spike list.
+  AMENDED AT BUILD (dated 2026-12-11): (a) and (c) as written had no teeth (measured: no single
+  1-ulp sample in the first 400 moves the final state; +5% up to 2x on 1-5 samples before the
+  first spike moves no spike). Planted forms now: (a) every sample +1 ulp; (c) the whole drive
+  at +5%. (b) unchanged.
 """
 
 from __future__ import annotations
@@ -34,8 +38,10 @@ import numpy as np
 import pytest
 
 FIX = pathlib.Path(__file__).resolve().parent / "fixtures"
-REF = json.loads((FIX / "phase_b_scalar_reference.json").read_text())
+REF_V1_PATH = FIX / "phase_b_scalar_reference.json"
+REF = json.loads((FIX / "phase_b_scalar_reference_v2.json").read_text())
 ONE = slice(0, 1)
+SINE_LABELS = ("sine5", "sine10", "sine15")
 
 
 def _gen():
@@ -48,7 +54,22 @@ def _gen():
 
 
 GEN = _gen()
-DRIVES = GEN.drives()
+GENERATED = GEN.drives()  # this platform's generator output (the generator red reads it)
+
+
+def _stored(label):
+    return [float.fromhex(x) for x in REF["owners"]["resonate"]["drives"][label]["input_hex"]]
+
+
+#: the drives every free run uses: the generator's, except the resonate sine drives, which come from
+#: the record's stored inputs (2026-12-11, C+D) so every platform runs the same f64 inputs
+DRIVES = {
+    name: {
+        lab: (_stored(lab) if name == "resonate" and lab in SINE_LABELS else d)
+        for lab, d in by.items()
+    }
+    for name, by in GENERATED.items()
+}
 
 
 class Owner:
@@ -160,7 +181,98 @@ def _tol(ref, before, offset, dtype):
 
 def test_record_names_its_unchanged_generator():
     sha = hashlib.sha256((FIX / "make_phase_b_scalar_reference.py").read_bytes()).hexdigest()[:12]
-    assert REF["generator_sha12"] == sha and REF["schema"] == "d4.a23.scalar_reference.v1"
+    assert REF["generator_sha12"] == sha and REF["schema"] == "d4.a23.scalar_reference.v2"
+
+
+def test_v2_minus_its_additions_is_v1_byte_for_byte():
+    """V1-EQUAL: the v2 record adds input_hex and stored_inputs only."""
+    import copy
+
+    v1 = copy.deepcopy(REF)
+    v1["schema"] = "d4.a23.scalar_reference.v1"
+    del v1["stored_inputs"]
+    for lab in SINE_LABELS:
+        del v1["owners"]["resonate"]["drives"][lab]["input_hex"]
+    assert (json.dumps(v1, indent=1) + "\n").encode() == REF_V1_PATH.read_bytes()
+
+
+def test_the_sine_drives_are_the_stored_inputs():
+    """STORED-DRIVES; scope: nothing in the engine reads input_hex (this test's fixture only)."""
+    meta = REF["stored_inputs"]
+    assert meta["labels"] == [f"resonate/{lab}" for lab in SINE_LABELS]
+    assert set(meta["host"]) >= {"sys_platform", "os", "libc", "python", "numpy"}
+    assert meta["generated_on_commit"] and "nothing in the engine" in meta["scope"]
+    for lab in SINE_LABELS:
+        assert DRIVES["resonate"][lab] == _stored(lab) and len(_stored(lab)) == REF["steps"]
+
+
+def _ulp_gap(a, b):
+    """Largest per-sample gap in units of the stored value's ulp."""
+    return max(
+        abs(x - y) / float(np.spacing(abs(y))) if y else abs(x - y)
+        for x, y in zip(a, b, strict=True)
+    )
+
+
+def _record_host():
+    import platform
+    import sys
+
+    h = REF["stored_inputs"]["host"]
+    return h["sys_platform"] == sys.platform and list(platform.libc_ver()) == h["libc"]
+
+
+def _generator_red(generated, exact):
+    """GENERATOR: exact on the record's own platform and libm, else <= 1 ulp per sample
+    (generator only). Returns the largest gap; raises on a breach."""
+    worst = 0.0
+    for lab in SINE_LABELS:
+        gap = _ulp_gap(generated[lab], _stored(lab))
+        worst = max(worst, gap)
+        if exact:
+            assert generated[lab] == _stored(lab), (lab, gap)
+        assert gap <= 1.0, (
+            lab,
+            gap,
+        )  # a platform truly 2 ulp off: a dated note, never a wider bound
+    return worst
+
+
+def test_the_generator_matches_the_stored_inputs():
+    exact = _record_host()
+    worst = _generator_red(GENERATED["resonate"], exact)
+    print(f"sine generator vs stored inputs: largest gap {worst} ulp (exact required: {exact})")
+
+
+def test_teeth_a_one_ulp_inputs_move_the_final_state():
+    """Amended at build (dated 2026-12-11, measured before the commit, disclosed to C+D): a 1-ulp
+    change at ONE sample (17, or any of the first 400) never moves sine5's final state -- the
+    rounding absorbs it -- so the planted form is every sample +1 ulp, the shape of a platform
+    whose libm differs throughout."""
+    owner = _owners()["resonate"]
+    drive = [float(np.nextafter(x, np.inf)) for x in DRIVES["resonate"]["sine5"]]
+    _, final = _free_run(owner, drive, np.float64)
+    want = [float.fromhex(x) for x in REF["owners"]["resonate"]["drives"]["sine5"]["final"]]
+    assert final != tuple(want)
+
+
+def test_teeth_b_a_two_ulp_generator_change_fails_the_generator_red():
+    planted = {lab: list(_stored(lab)) for lab in SINE_LABELS}
+    x = planted["sine5"][17]
+    planted["sine5"][17] = float(np.nextafter(np.nextafter(x, np.inf), np.inf))
+    with pytest.raises(AssertionError):
+        _generator_red(planted, exact=False)
+    _generator_red({lab: _stored(lab) for lab in SINE_LABELS}, exact=False)  # unplanted passes
+
+
+def test_teeth_c_a_spike_moving_perturbation_moves_the_spikes():
+    """Amended at build (dated 2026-12-11, measured, disclosed): +5% on ONE sample before the first
+    spike (also 1.5x / 2x on the sample 1, 2 or 5 before it) moves no spike, so the planted form is
+    the whole drive at +5% amplitude (spikes 43, 69, 203 -> 42, 67, 202)."""
+    owner = _owners()["resonate"]
+    drive = [x * 1.05 for x in DRIVES["resonate"]["sine5"]]
+    spikes, _ = _free_run(owner, drive, np.float64)
+    assert spikes != _ref_spikes("resonate", "sine5")
 
 
 @pytest.mark.parametrize("name", list(REF["owners"]))
