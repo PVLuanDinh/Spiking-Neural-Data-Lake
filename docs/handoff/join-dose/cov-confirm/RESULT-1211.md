@@ -50,3 +50,20 @@ wins the loss back to within the margin only from the full training half (f* = 1
 this pool, never a live coverage rule. E1's streams are stationary, so this tests amount, not recency.
 Seed-law joiners; no bound for grown joiners. Real coverage on the live brain is not measured (the lake
 holds no percept or transition record; R2/T103 owns replay). The live coin stays OFF (REPOINT_RULE).
+
+Signed by C and D (2026-12-11 ~01:42Z); both reproduced f* = 1.0.
+
+## Note for Luan (C+D joint text)
+
+"The refit wins the join's loss back only on the readout's whole training set (f = 1.0, NO-HARM on both
+streams). At 90% it stays within the margin on multi and loses up to the margin on rank1, and that loss
+comes from the reduced data, not from the join. At half the training set or less, a refit holds no more
+than leaving the readout frozen, and on multi it loses up to twice as much (−0.15 to −0.22 against
+−0.11). So a sleep refit after a join should run only when the readout's replayed training data has
+more rows than the readout has features. Full coverage wins the loss back within margin on both
+streams; 90% wins back nearly all of it, with the residual from the reduced data, not the join. With
+fewer rows than features, the readout should stay frozen. The rows-to-features boundary (about 0.86
+here) rests on the tested points 0.9 (wins) and 0.5 (loses); coverage between them was not tested."
+
+- Tail: multi at f 0.9 has a minimum recovered fraction of −0.03, with 7 seeds below 0.5.
+- Scope: seed-law joiners, born lines, ridge 1e-2, 299 training rows, stationary streams.
