@@ -1,4 +1,6 @@
-# Refit-recovery read: pre-data text, r0 DRAFT (2026-12-11, for C and D)
+# Refit-recovery read: pre-data text, r1 (2026-12-11, SIGNED by C and D on these folds)
+
+r1 folds C+D's six conditions of 2026-12-11 ~00:57Z on r0 (34242a23).
 
 Asked by the coordinator (2026-12-11 ~00:55Z) after the signed dose read (PR 31 95a519d3 / 960f0061:
 HARM in all four cells on a FROZEN born readout). The question decides what Luan's trade is. Dev-only:
@@ -27,15 +29,28 @@ compared with the same refit on the same joins without the coin?
 ## 3. Measures and labels
 
 - **Primary contrast:** COIN-REFIT - NOCOIN-REFIT (born lines, five-gain mean MC), at 512 and 1,024,
-  both streams: 4 cells. Labels exactly as the pre-confirmatory line item 3 (HARM at 0.025/4, NO-HARM
-  at 0.025, LOSS BEYOND MARGIN, NOT SHOWN, LOSS WITHIN MARGIN, NOT SHOWN). Margins: the dose read's,
-  committed from BORN reads at 8914df0f (rank1 0.0212, multi 0.0444); the born definition is the same.
+  both streams: 4 cells. Margins: the dose read's, committed from BORN reads at 8914df0f (rank1 0.0212,
+  multi 0.0444); the born definition is the same. Labels, quoted word for word from the
+  pre-confirmatory line (PRE-CONFIRMATORY-LINE-1211.md) item 3:
+  "HARM and NO-HARM are unchanged. Then by the mean: below -margin = **LOSS BEYOND MARGIN, NOT
+  SHOWN**; in [-margin, 0) with neither bound crossing = **LOSS WITHIN MARGIN**; otherwise NOT SHOWN
+  (never a null)." HARM and NO-HARM are DOSE-READ r1 section 4's: HARM when the one-sided
+  1 - 0.025/4 upper bound is below -margin; NO-HARM when the 97.5% lower bound is above -margin.
 - **"Refit recovers to N"** = NO-HARM in all four cells. **"Refit does not recover"** = HARM in any cell.
-- **Recovered fraction (report):** per seed, (COIN-REFIT - COIN-FROZEN) / (NOCOIN-REFIT - COIN-FROZEN),
-  median and quartiles, at each mark.
+- **Recovered fraction (report, C+D fold 2):** at 512 and 1,024 only. Per seed,
+  (COIN-REFIT - COIN-FROZEN) / (NOCOIN-REFIT - COIN-FROZEN). Seeds whose frozen loss
+  (NOCOIN-FROZEN - COIN-FROZEN) is below the margin are listed and excluded (not divided), and the
+  excluded count is named. Reported: median, quartiles and the per-seed minimum.
+- **Refit gain (report, C fold 3):** where COIN-REFIT exceeds NOCOIN-REFIT, the excess is reported as
+  "refit gain", report-only. It is no credit for re-pointing; the NOCOIN arm's gain read owns that.
+- **All-lines refit (D fold 5):** COIN-REFIT-ALL - NOCOIN-REFIT-ALL goes to Luan beside the primary,
+  report-only, never counted.
 - Input gain 1.0 cell, report only. Joiner firing-rate quantiles reported as in the dose read.
 - Scope words bind the claim as in the line's item 4 (toward seed-law joiners; no bound for grown
-  joiners; the readout's training data are assumed available at sleep).
+  joiners; the readout's training data are assumed available at sleep). A "recovers" claim carries C's
+  sentence (fold 1), word for word: "a recovers result makes the coin's retention cost
+  refit-dependent, conditional on replay coverage and a per-readout refit at sleep; it does not by
+  itself make the coin cost-free."
 
 ## 4. Instrument checks (seed VOID by name, or the read is not run)
 
@@ -55,11 +70,16 @@ compared with the same refit on the same joins without the coin?
 - Pilot: 4 fresh dev seeds, all cells and both plants. Never counted; the pilot table is unlabelled.
 - Confirmatory: COIN and NOCOIN only, n for power 0.8 for NO-HARM at a true difference of 0 (one-sided
   0.025) on the upper 80% bound of the pilot SD of COIN-REFIT - NOCOIN-REFIT at 1,024, the larger
-  stream's n, floor 8; the plain-SD n printed beside. D sets the cap. If the pilot's SD is 0 to
+  stream's n, floor 8; the plain-SD n printed beside. Cap 64 (D fold 6): an upper-80% n above 64
+  goes back to D before any claim. If the pilot's SD is 0 to
   numerical precision (refit recovers exactly), n = floor 8.
 - Cost: the dose driver plus one extra fit per cell, under a minute per seed.
 
 ## 6. What it cannot say
+
+- C's sentence (fold 1): "a recovers result makes the coin's retention cost refit-dependent,
+  conditional on replay coverage and a per-readout refit at sleep; it does not by itself make the coin
+  cost-free."
 
 - Whether the brain's sleep has the stream's training data (replay buffer coverage is another row).
 - Anything about posed-problem answers (none REACHES ANSWERS today) or grown joiners' rates.
