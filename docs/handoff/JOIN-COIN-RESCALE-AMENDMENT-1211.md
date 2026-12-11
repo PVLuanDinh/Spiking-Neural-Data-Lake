@@ -28,9 +28,12 @@ re-points an expected 10.44 entries at 1,023 against the law's 7.99
    diverged is refused by name). The stream draws are unchanged in order: row N first, then one
    uniform per matched entry, rows then slots.
 3. p > 1 (0 < M < N k / (N + 1)) is REFUSED before any write, by name; a guard, not a cap.
-   Build fold (2026-12-11, reported to C+D): M = 0 tosses no coin (p journaled 0, nothing to
-   re-point), as the coin did before; Phase B's fixtures join such pools (9 tests), and no coin can
-   meet the expected count there.
+   M = 0 (build fold, CONFIRMED by C+D 2026-12-11 ~00:32Z with conditions): a FIXTURE-ONLY case,
+   not a general exemption. Live re-pointing is off and TUNED pools never reach M = 0; Phase B's
+   fixtures join such pools (9 tests). The row journals coin_p 0, coin_reason "no_matched_entries"
+   and law_met false (every other row law_met true), and replays byte for byte (red
+   test_a_zero_match_join_is_named_not_law_met_and_replays_bytewise). Any read counts law_met false
+   joins separately or refuses them; it never pools them with law-meeting joins.
 4. The coin stays OFF on the live path until read (b) attributes a gain to re-pointing (REPOINT_RULE,
    C+D 2026-12-11). This amendment governs every coin that is tossed: the contrast arms, read (a), the
    test fixtures, and a future live coin if one is ever ruled in.
@@ -62,7 +65,8 @@ re-points an expected 10.44 entries at 1,023 against the law's 7.99
 `apply_join` refuses a row whose `matched` differs from the pool's. Reds in
 `tests/test_recurrent_pool.py` (`test_r_exact_*`, `test_r_sampled_*`, `test_r_replay_*`). A2's
 feed-column law (`feed_readout.join_law_feed_column`, `expected_out_degree`) is a frozen law of the
-on-hold contrast and keeps A4's 2/(N+1) explicitly; changing it needs its own amendment.
+on-hold contrast and keeps A4's 2/(N+1) as its own named coin, `feed_readout._feed_p` (CONFIRMED by
+C+D); changing it needs its own amendment, and the contrast cannot run above 256 units without one.
 Dated line, digests that move (2026-12-11): none of the cloud-runnable join suites
 (recurrent_pool, join_leave, feed_readout, joined_restore, incremental_compile, pool_structure_root,
 join_batched_rebuild, record_v4, join_law_feed, phase_b_models, kernel_tick, g9_posed_actor,

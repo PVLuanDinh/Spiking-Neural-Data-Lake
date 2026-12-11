@@ -1287,7 +1287,7 @@ class KernelLsmPool(LsmPool):
             w_row.append(u if signs[p] == 0 else int(signs[p]) * abs(u))
         matched = np.sign(self.w) == sign
         m = self._matched(sign)
-        chance = self._retarget_p(m) if m else 0.0  # no matched entry: nothing to re-point
+        chance = self._retarget_p(m) if m else 0.0  # fixture-only: nothing to re-point
         if chance > 1:
             raise ValueError(
                 f"REFUSED: the coin would need p = {chance:.3f} > 1 ({m} matched entries at N = {n})"
@@ -1299,6 +1299,7 @@ class KernelLsmPool(LsmPool):
             "n": n,
             "matched": m,
             "coin_p": float(chance),
+            "law_met": m > 0,
             "sign": sign,
             "seed": int(join_seed),
             "retargeted": retargeted,
@@ -1308,6 +1309,8 @@ class KernelLsmPool(LsmPool):
             "encoder_row": None if encoder_row is None else [float(x) for x in encoder_row],
             "rows_without_sign": int(np.count_nonzero(~matched.any(axis=1))),
         }
+        if not m:  # C+D 2026-12-11: named, never pooled with law-meeting joins
+            record["coin_reason"] = "no_matched_entries"
         record["unit_crc"] = unit_crc(sign, record["encoder_row"], record.get("model"))
         return record
 

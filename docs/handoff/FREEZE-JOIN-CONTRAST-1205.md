@@ -75,3 +75,11 @@ actor's learner" from the screen; if that premise is needed it comes from the ru
 failing (A). Independent support, noted and not a substitute: the C16 port control read c1d CAPACITY
 8/8 on the arm path (B); T131 found reader R solves c1d on 0 of 320 (D). Losing position, recorded:
 C's option (b), keep the pick and read a null as INCONCLUSIVE.
+
+## Hold note: pool size (2026-12-11, C+D)
+
+The contrast's feed column (A2, `feed_readout.join_law_feed_column`) keeps A4's coin, 2/(N+1), now
+named `_feed_p`; the join coin was rescaled on 2026-12-11 (JOIN-COIN-RESCALE-AMENDMENT-1211.md) and no
+longer matches it. Under COL's 8:1 mix the sign-matched share drifts with N, which moves
+`expected_out_degree` (A2's floor guard) as well. So the contrast cannot run on any pool above 256
+units without its own dated amendment, signed by C and D.

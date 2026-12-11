@@ -163,6 +163,13 @@ def inherited_encoder_row(unit, pool):
 JOIN_LAW_FEED = "join_law_feed.v1"
 
 
+def _feed_p(pool):
+    """A2's feed coin: A4's 2/(N+1), frozen with the on-hold contrast. Not the join coin
+    (KernelLsmPool._retarget_p, rescaled 2026-12-11); the contrast cannot run above 256 units
+    without its own amendment (the sign-mix drift moves expected_out_degree too)."""
+    return 2 / (pool.n + 1)
+
+
 def join_law_feed_column(pool, seed, unit_id, sign):
     """A grown unit's posed-path feed column by the pool's join law (JOIN-CONTRAST-PREREG-DRAFT
     amendment A2; the binding law's home is amendment (d) of g3-growth-loop.md, settled by reviewers
@@ -175,8 +182,7 @@ def join_law_feed_column(pool, seed, unit_id, sign):
     The column is fixed at admission (`feed_column_record` journals it): a pool unit added later
     takes a zero entry, never a re-derived one. Returns pool.n floats."""
     sign = 1 if sign > 0 else -1
-    # A2's frozen law keeps A4's 2/(N+1): the join coin's rescale (2026-12-11) does not reach it
-    chance, bound = 2 / (pool.n + 1), float(pool.config["w"])
+    chance, bound = _feed_p(pool), float(pool.config["w"])
     col = np.zeros(pool.n)
     for i, j in zip(*np.nonzero(np.sign(pool.w) == sign), strict=True):
         rng = np.random.default_rng([int(seed), int(unit_id), int(i), int(j)])
@@ -223,7 +229,7 @@ def expected_out_degree(pool, sign):
     """A2's floor guard: the expected number of feed targets of a unit with `sign` on this pool, the
     measured sign-matched share of its entries x its entry count x 2/(N+1); it must be at least k/2
     and at least 4 before any seed."""
-    return int(np.count_nonzero(np.sign(pool.w) == (1 if sign > 0 else -1))) * 2 / (pool.n + 1)
+    return int(np.count_nonzero(np.sign(pool.w) == (1 if sign > 0 else -1))) * _feed_p(pool)
 
 
 def require_out_degree(pool):

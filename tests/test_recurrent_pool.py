@@ -1707,3 +1707,21 @@ def test_r_replay_a_row_with_another_matched_count_is_refused_and_rows_rebuild_b
     row = pool.draw_join(1, 3, rp.w_in(rp.DEV_SEED, pool.n + 1)[pool.n])
     with pytest.raises(ValueError, match="matched count"):
         copy.deepcopy(pool).apply_join(dict(row, matched=row["matched"] + 1))
+
+
+def test_a_zero_match_join_is_named_not_law_met_and_replays_bytewise():
+    """C+D 2026-12-11 (M = 0, fixture-only): a join with no sign-matched entry tosses no coin, is
+    journaled coin_p 0 with reason no_matched_entries and law_met False, and its row replays byte
+    for byte; a matched join is law_met True with no reason."""
+    born = _born()
+    born.w = np.abs(born.w)  # every entry +, so a - join matches none
+    pool = copy.deepcopy(born)
+    row = pool.join(-1, 11, rp.w_in(rp.DEV_SEED, rp.N + 1)[rp.N])
+    assert row["matched"] == 0 and row["coin_p"] == 0.0 and row["retargeted"] == []
+    assert row["law_met"] is False and row["coin_reason"] == "no_matched_entries"
+    rebuilt = copy.deepcopy(born)
+    rebuilt.apply_join(row)
+    assert np.array_equal(rebuilt.pre, pool.pre) and np.array_equal(rebuilt.w, pool.w)
+    assert rebuilt.params_fingerprint() == pool.params_fingerprint()
+    matched = _born().draw_join(1, 11, rp.w_in(rp.DEV_SEED, rp.N + 1)[rp.N])
+    assert matched["law_met"] is True and "coin_reason" not in matched
