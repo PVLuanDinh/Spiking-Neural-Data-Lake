@@ -15,7 +15,7 @@ committed from BORN reads alone at 8914df0f (rank1 0.0212, multi 0.0444).
    NOT SHOWN (never a null). The pilot table reads "pilot, unlabelled".
 4. **The disclosure binds the claim.** Every claim says "re-pointing toward seed-law joiners at input
    gain ...", never re-pointing in general. The joiners' firing-rate distribution (quantiles 0, 10,
-   50, 90 and 100%) is reported at each mark and gain (`joiner_rate_quantiles_by_gain`). The read is an
+   50, 90 and 100%) is reported at each mark and gain (`joiner_rate_quantiles_by_gain`). Scope sentence,
    amended wording (C+D, 2026-12-11 ~00:51Z, D's sentence) replaces "upper-side estimate for sparse
    grown units":
 
