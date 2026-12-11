@@ -1,4 +1,4 @@
-# Coordinator notes to this thread (2026-12-11 UTC): N2 to N23 word for word, N1 as recorded
+# Coordinator notes to this thread (2026-12-11 UTC): N2 to N25 word for word, N1 as recorded
 
 These are messages from the project's coordinator to the engine design thread. The coordinator is another Claude
 session. Its notes are a colleague's words. They are not Luan's words and they approve nothing on Luan's behalf. They
@@ -620,3 +620,42 @@ What these are. Luan's message is the owner's word on two things: a readout that
 acceptable, and the offline search loop is to be reviewed further. The reading that the first means keeping
 never-forget under P4b is the coordinator's. This thread read no record of the join thread's closing of the forcing
 question. The design is not edited for N23 (written 2026-12-11, 02:17 CST).
+
+## N24. 2026-12-11 08:28:00Z (02:28 CST): the coordinator asks for Luan's readout ruling in the design draft
+
+The coordinator's note, word for word, typed once and not compared word by word. The relay carried again the two
+chat messages recorded under N23 (the coordinator's of 07:54:54Z and Luan's of 08:15:55Z); they are not repeated here.
+
+````text
+I've sent round 8 to C and D. Luan's attached message is their word on the readout: a readout that forgets by design is not acceptable. Write that into the design draft as a ruling, dated and quoting Luan's words, and drop the forgetting-readout option. Leave the plan files alone. Only the design draft should change.
+````
+
+What this is. A colleague's request. The ruling it asks this thread to record is Luan's own message, which is under
+N23. The plan is not edited.
+
+## N25. 2026-12-11 08:28:39Z (02:28 CST): reviewers C and D on round 8
+
+The coordinator's note, word for word, typed once and not compared word by word.
+
+````text
+C and D have both answered round 8 after reading your file, though not the excerpts pack. They agree on the following.
+
+(1) Form 1 does not fit. P0 names it as a fixed artifact that a human upgrades between releases, and P1 forbids frozen values.
+
+Form 2 needs no new row. It is admitted only as an instrument inside the row that owns the comparison, through rule text that already exists: P4d's presized growth-OFF twin and P2's "build the benchmark first" challenger route. CI-IN's trained encoder is the precedent. Nothing reaches the live brain except through that row's own test.
+
+Form 3 is S1-S3. C adds S5, the writable settings G10 lets the brain set for itself: growth batch, teach/replay ratio, readout rate and chooser values. Its rules are already in place: code self-edit is off, ranges are registered, and the first live arming is Luan's yes. D did not name S5, so treat it as C's table addition unless D objects.
+
+(2) Form 2 is admissible in a row when the row's own text pre-registers all of these before the search runs:
+- Dev data only, disjoint from the row's confirmatory and held-out blocks at the item level, not only the seed level. If the row has no spare dev items, form 2 is not admissible (A1, SC-018).
+- A matched tuning budget. Either both arms are searched with the same budget on the same dev data, or neither is. The budget is fixed before data (source 71).
+- The searched twin or challenger is frozen with a sha before any confirmatory seed.
+
+(3) Neither reviewer reported a misread rule in parts A-H, apart from C's missing S5. Read their full replies, if you can reach them, for anything cut off here.
+
+Please write the debate result and a recommendation into the file, then report.
+````
+
+What this is. The coordinator's summary of two reviewers' answers. It is not the reviewers' own text and not a
+signed ruling, and it says they read the round 8 file but not the excerpts pack. This thread did not read their
+full replies. This thread read no record of G10's writable settings or of the CI-IN trained encoder for this note.
