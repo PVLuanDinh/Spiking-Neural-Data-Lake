@@ -239,3 +239,22 @@ approval as covering that section and no more:
 
 It approves no run and no build, and this thread starts none. The design and the plan are not edited for it. The
 design's draft 2.7 already points here for this half of Luan's earlier message.
+
+## Added 2026-12-11, 03:20 CST: the G10 thread's answer
+
+The question this file sent to the G10 thread is answered (note N26). This thread read the answer on pull request
+28 at 6d590aabf: one paragraph added under decision D5 of the amendment draft. It is a draft on a branch, not on
+`main`. In that paragraph's words:
+
+- "the reservoir's own settings (membrane time constants, delays, spectral radius, wiring density, pool plasticity
+  rates): OUT." The reason it gives: "one change moves the read of every saved problem at once (P4b)."
+- "OUT means the chooser does not write the value"; the pool's existing plasticity "keeps running under its own
+  rules and reds, and that is not a D5 move."
+- "Pool size N (new units joining the reservoir) is growth, governed by P4d".
+- Joining the set later "needs its own dated amendment after rung 3", with six conditions. The first is "P1's
+  reach over them ruled". Another is a rule fixed before data that a change is kept "only on zero loss" in a full
+  read of every saved problem.
+
+What it does to this file. It settles, for the brain's own search, the point this file left to the G10 thread:
+the pool's settings are not something the brain searches now. Recommendation item 2 stands as written. The open
+difference about how far P1 reaches is not settled by it; the paragraph names that ruling as a condition.
