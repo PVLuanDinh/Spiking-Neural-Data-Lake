@@ -136,3 +136,31 @@ directly. Notes are in `research-round6-digest.md`, numbered as below. No review
 
 - Not read: source 48 in full text (paywall); the Reddit thread for source 53 (refused); the video linked for
   source 51; the second copy of source 52 on the NSF archive.
+
+## Round 7 (2026-12-11, the advice Luan brought from Gemini)
+
+Luan, 2026-12-11 01:22 CST, in the project chat: "This is what Gemini told me, review using /webgrab". Fetched with
+the webgrab skill's Rust fetcher, called directly. Notes are in `research-round7-digest.md`, numbered as below. No
+reviewer saw them. Nothing was installed or run.
+
+56. Bee, a liquid state machine simulator, the project page: https://github.com/ricardodeazambuja/Bee
+57. Short-term plasticity in a liquid state machine biomimetic robot arm controller (IJCNN 2017), the project page:
+    https://github.com/ricardodeazambuja/IJCNN2017
+58. Neurorobotic simulations on the degradation of multiple column liquid state machines (IJCNN 2017), the project
+    page: https://github.com/ricardodeazambuja/IJCNN2017-2
+59. NALSM, the project page, https://github.com/combra-lab/NALSM , and its paper (Ivanov and Michmizos, NeurIPS
+    2021), read by passage: https://ar5iv.labs.arxiv.org/html/2111.01760
+60. SNN_Arduino, the project page: https://github.com/RishabhMalviya/SNN_Arduino
+61. Evolving connectivity for recurrent spiking neural networks (Wang and others, NeurIPS 2023), the project page,
+    https://github.com/imoneoi/EvolvingConnectivity , and the paper, read by passage:
+    https://ar5iv.labs.arxiv.org/html/2305.17650
+62. Spiking control, the project page, https://github.com/jhuebotter/spiking_control , and its paper (Huebotter and
+    others, arXiv 2509.05356), read by passage: https://arxiv.org/html/2509.05356
+63. SNN_FORCE-training, the project page and the script `LIF_FORCE_sinewave.py`, read in full and not run,
+    https://github.com/takyamamoto/SNN_FORCE-training , and the paper it ports (Nicola and Clopath, Nature
+    Communications 2017), read by passage: https://www.nature.com/articles/s41467-017-01827-3
+64. Neural heterogeneity promotes robust learning (Perez-Nieves and others, Nature Communications 2021), abstract
+    and opening only: https://www.nature.com/articles/s41467-021-26022-3
+
+- Not read: the two IJCNN papers themselves; source 61's code (one file asked for under a guessed branch name was
+  not found there); source 59's astrocyte source file (fetched, not read); the topic page Gemini's message links.
