@@ -1,0 +1,160 @@
+"""A queued E-STOP goes first, and stale motion never runs (design r1.1,
+specs/022-unified-brain-arc/evidence/estop-queue-order-DESIGN-1211-r1.md).
+
+The latch alone cannot be the guarantee: a stop this process tripped clears on HOME from anyone,
+and the daemon's `NORD_ESTOP_SELF_CLEAR` applies HOME on its own. So `Acts` drops, never applies,
+(a) every command queued before an E-STOP and (b) every command still queued when a stop it saw
+clears. The self-clear is reproduced as the loop does it: an automated `apply_observed("HOME")`.
+
+Run: pytest tests/test_estop_queue_order.py
+"""
+
+import threading
+
+import pytest
+
+from snn_data_lake.engine.brain import make_brain
+from snn_data_lake.infra.cockpit import Acts
+
+MOVE_A = "JOINT_SHOULDER_PAN_ROTATE(+20deg)"
+MOVE_B = "JOINT_ELBOW_FLEX_ROTATE(+20deg)"
+
+
+@pytest.fixture
+def brain():
+    b = make_brain(seed=0, persist=False)
+    b.brain.arm.arm.apply("HOME")
+    yield b
+    b.close()
+
+
+def _theta(b):
+    return list(b.brain.arm.arm.state()["theta_deg"])
+
+
+def _same(x, y):
+    return all(abs(a - c) < 1e-9 for a, c in zip(x, y, strict=True))
+
+
+def _self_clear(b):
+    st = b.brain.arm.apply_observed("HOME")  # what autonomous_loop's self-clear calls
+    assert not st["stopped"]
+
+
+def _drain(acts, b):
+    while acts.pending():
+        acts.pump(b, budget=1)
+
+
+@pytest.mark.parametrize("rearm", ["self_clear", "cockpit_home"])
+def test_o1_motion_queued_before_a_stop_never_runs(brain, rearm):
+    acts = Acts()
+    ta, _ = acts.submit(MOVE_A)
+    tb, _ = acts.submit(MOVE_B)
+    ts, _ = acts.submit("EMERGENCY_STOP")
+    acts.pump(brain, budget=1)
+    assert brain.brain.arm.arm.state()["stopped"], "the E-STOP was not applied first"
+    for t in (ta, tb):
+        rec = acts.result(t)
+        assert rec["applied"] is False
+        assert rec["reason"] == f"dropped: superseded by E-STOP ticket {ts}"
+    if rearm == "self_clear":
+        _self_clear(brain)
+    else:
+        acts.submit("HOME")
+    _drain(acts, brain)
+    homed = _theta(brain)
+    _drain(acts, brain)
+    assert _same(homed, _theta(brain)), "a stale command moved the arm after the re-arm"
+    assert not brain.brain.arm.arm.state()["stopped"]
+
+
+@pytest.mark.parametrize("n", [1, 5, 64])
+def test_o2_a_stop_behind_n_commands_runs_first(brain, n):
+    acts = Acts()
+    before = _theta(brain)
+    tids = [acts.submit(MOVE_A)[0] for _ in range(n)]
+    ts, _ = acts.submit("EMERGENCY_STOP")
+    assert acts.pump(brain, budget=1) == 1
+    assert brain.brain.arm.arm.state()["stopped"]
+    assert _same(before, _theta(brain)), "a command ahead of the stop moved the arm"
+    assert acts.result(ts)["applied"] is True
+    assert all(acts.result(t)["applied"] is False for t in tids)
+    assert acts.pending() == 0
+
+
+def test_o3_fifo_without_a_stop_and_after_one(brain):
+    acts = Acts()
+    tids = [acts.submit(c)[0] for c in (MOVE_A, MOVE_B, MOVE_A)]
+    for _ in tids:
+        acts.pump(brain, budget=1)
+    assert acts._order[-3:] == tids, "commands ran out of submission order"
+    assert all(acts.result(t)["applied"] is True for t in tids)
+    ts, _ = acts.submit("EMERGENCY_STOP")
+    after = [acts.submit(c)[0] for c in (MOVE_A, MOVE_B)]
+    acts.pump(brain, budget=3)
+    assert acts._order[-3:] == [ts, *after], "commands after a stop lost their FIFO order"
+    assert all(acts.result(t)["stopped"] for t in after), "the latch must swallow them"
+
+
+def test_o4_tickets_and_later_stops_are_recorded(brain):
+    acts = Acts()
+    ts, _ = acts.submit("EMERGENCY_STOP")
+    tm, _ = acts.submit(MOVE_A)
+    ts2, _ = acts.submit("EMERGENCY_STOP")
+    acts.pump(brain, budget=1)
+    assert acts.result(ts)["applied"] is True and acts.result(ts)["stopped"] is True
+    rec2 = acts.result(ts2)
+    assert rec2["applied"] is False
+    assert rec2["reason"] == f"folded into E-STOP ticket {ts}; no-op"
+    assert acts.result(tm) is None, "a command queued after the stop keeps its place"
+    assert acts.pending() == 1
+
+
+def test_o8_a_command_submitted_while_stopped_never_runs_after_a_clear(brain):
+    acts = Acts()
+    ts, _ = acts.submit("EMERGENCY_STOP")
+    acts.pump(brain, budget=1)
+    ta, _ = acts.submit(MOVE_A)
+    _self_clear(brain)
+    homed = _theta(brain)
+    _drain(acts, brain)
+    assert _same(homed, _theta(brain)), "a command submitted while stopped moved the arm"
+    assert acts.result(ta)["reason"] == f"dropped: submitted while stopped (ticket {ta})"
+
+
+def test_o8_reflex_stop_seen_by_a_pump_also_drops(brain):
+    acts = Acts()
+    brain.brain.arm.arm.apply("EMERGENCY_STOP")  # not through Acts: the reflex's own stop
+    acts.pump(brain, budget=1)  # the daemon pumps every tick, so it sees the stop
+    ta, _ = acts.submit(MOVE_A)
+    _self_clear(brain)
+    homed = _theta(brain)
+    _drain(acts, brain)
+    assert _same(homed, _theta(brain))
+    assert acts.result(ta)["applied"] is False
+
+
+def test_has_estop_reports_a_queued_stop():
+    acts = Acts()
+    acts.submit(MOVE_A)
+    assert not acts.has_estop()
+    acts.submit("EMERGENCY_STOP")
+    assert acts.has_estop()
+
+
+def test_o7_submit_racing_pumps_loses_nothing(brain):
+    acts = Acts()
+    tids = []
+
+    def feed():
+        for i in range(200):
+            tids.append(acts.submit("EMERGENCY_STOP" if i % 37 == 0 else "HOLD")[0])
+
+    t = threading.Thread(target=feed)
+    t.start()
+    while t.is_alive() or acts.pending():
+        acts.pump(brain, budget=3)
+    t.join()
+    _drain(acts, brain)
+    assert all(acts.result(x) is not None for x in tids[-60:]), "a ticket never got a record"
