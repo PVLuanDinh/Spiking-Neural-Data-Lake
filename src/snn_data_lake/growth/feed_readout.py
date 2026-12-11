@@ -1715,6 +1715,259 @@ def pool_seed_cells(
     return cells
 
 
+# Retention dose read (docs/handoff/join-dose/DOSE-READ-PREDATA-DRAFT-1211.md r1, signed by C+D)
+DOSE_MARKS = (256, 320, 384, 512, 768, 1024)  # section 2: 256 = pre-join; 1,024 = JOIN_GROWTH_LIMIT
+DOSE_CELLS = (512, 1024)  # section 4: co-primary marks
+DOSE_STREAMS = ("rank1", "multi")
+DOSE_HARM_ALPHA = POOL_ALPHA / 4  # section 4, C+D fold b: Bonferroni over the four cells
+DOSE_COL_E = 8  # section 2: COL's 8:1 sign mix (grown_code.column_latencies)
+DOSE_NAMED_GAIN = 1.0  # the single-gain cell printed by name beside every five-gain mean
+
+
+def dose_sign(j):
+    """Section 2: unit j's sign under COL's batch, k = 8 E units to one I unit, from unit 256."""
+    from snn_data_lake.reservoir import recurrent_pool as rp
+
+    return -1 if (j - rp.N) % (DOSE_COL_E + 1) == DOSE_COL_E else 1
+
+
+def e1_fit(raster, ys):
+    """e1_capacity's training half alone: the ridge weights per (channel, delay), to be frozen."""
+    half = len(ys) // 2
+    feats = np.hstack([raster.astype(float), np.ones((len(ys), 1))])
+    fit = {}
+    for j in range(ys.shape[1]):
+        for d in range(1, E1_DELAYS + 1):
+            x_tr, y_tr = feats[d:half], ys[: half - d, j]
+            fit[j, d] = np.linalg.solve(
+                x_tr.T @ x_tr + E1_RIDGE * np.eye(x_tr.shape[1]), x_tr.T @ y_tr
+            )
+    return fit
+
+
+def e1_score(raster, ys, fit):
+    """e1_capacity's test half with frozen weights: summed r^2 (e1_score(r, y, e1_fit(r, y)) is
+    e1_capacity(r, y), a red pins it)."""
+    half = len(ys) // 2
+    feats = np.hstack([raster.astype(float), np.ones((len(ys), 1))])
+    total = 0.0
+    for (j, d), w in fit.items():
+        pred = feats[half + d :] @ w
+        y_te = ys[half : len(ys) - d, j]
+        r = np.corrcoef(pred, y_te)[0, 1] if np.std(pred) > 0 else 0.0
+        total += float(r * r) if np.isfinite(r) else 0.0
+    return total
+
+
+def dose_snapshots(seed, *, coin, wrap=None, marks=DOSE_MARKS):
+    """Section 2: the born pool make_reservoir(seed) grown by seed-law joins (join seed
+    seed * 10^4 + j, encoder row w_in(recording seed, j + 1)[j], prefix-stable, COL sign) to the
+    last mark; an unstepped copy at each mark (a fresh pool per gain is a copy of it). `coin` False
+    is NOCOIN; `wrap(pool)` is the tests' plant hook. Returns ({mark: pool}, join meta); a join with
+    law_met false is counted by name (section 3 voids the seed)."""
+    import copy
+
+    from snn_data_lake.engine.brain import make_reservoir, reservoir_recording_seed
+    from snn_data_lake.reservoir import recurrent_pool as rp
+
+    pool = make_reservoir(seed)
+    if wrap is not None:
+        pool = wrap(pool)
+    rows = rp.w_in(reservoir_recording_seed(seed), max(marks))
+    snaps, meta = {}, {"law_not_met": [], "retargeted_by_mark": {}}
+    total = 0
+    for j in range(rp.N, max(marks) + 1):
+        if j in marks:
+            snaps[j] = copy.deepcopy(pool)
+            meta["retargeted_by_mark"][str(j)] = total
+        if j == max(marks):
+            break
+        record = pool.draw_join(dose_sign(j), int(seed) * 10**4 + j, rows[j], coin=coin)
+        if not record["law_met"]:
+            meta["law_not_met"].append(j)
+        total += len(record["retargeted"])
+        pool.apply_join(record)
+    return snaps, meta
+
+
+def dose_born(seed, streams=DOSE_STREAMS):
+    """Section 2: Z's readout fitted ONCE per (stream, gain) on the born pool's raster over units
+    0..255, training half; MC_Z(born) on the held-out half. Returns (born cells, fits, rasters)."""
+    from snn_data_lake.engine.brain import make_reservoir
+    from snn_data_lake.reservoir import recurrent_pool as rp
+
+    cells, fits, rasters = [], {}, {}
+    for name in streams:
+        mcs, digests = [], []
+        for g in POOL_GAINS:
+            pool = make_reservoir(seed)
+            inputs, ys = pool_stream(seed, name, pool)
+            born = pool_raster(pool, inputs, "drive", g)[:, : rp.N]
+            fits[name, g], rasters[name, g] = e1_fit(born, ys), born
+            mcs.append(e1_score(born, ys, fits[name, g]))
+            digests.append(_digest(born))
+        cells.append(
+            {
+                "seed": seed,
+                "arm": "BORN",
+                "stream": name,
+                "gains": list(POOL_GAINS),
+                "mc_by_gain": mcs,
+                "mc": float(np.mean(mcs)),
+                "digest_by_gain": digests,
+            }
+        )
+    return cells, fits, rasters
+
+
+def dose_arm(seed, arm, snaps, meta, fits, rasters, streams=DOSE_STREAMS):
+    """One arm's cells: at each mark and gain, a copy of the mark's pool runs the stream (built from
+    that pool's encoder; born rows are prefix-stable), and the frozen born readout reads units
+    0..255 on the held-out half; spike differences against the born raster are counted."""
+    import copy
+
+    from snn_data_lake.reservoir import recurrent_pool as rp
+
+    cells = []
+    for name in streams:
+        for mark, snap in sorted(snaps.items()):
+            mcs, diffs = [], []
+            for g in POOL_GAINS:
+                pool = copy.deepcopy(snap)
+                inputs, ys = pool_stream(seed, name, pool)
+                born = pool_raster(pool, inputs, "drive", g)[:, : rp.N]
+                mcs.append(e1_score(born, ys, fits[name, g]))
+                diffs.append(int(np.count_nonzero(born != rasters[name, g])))
+            cells.append(
+                {
+                    "seed": seed,
+                    "arm": arm,
+                    "stream": name,
+                    "n": mark,
+                    "gains": list(POOL_GAINS),
+                    "mc_by_gain": mcs,
+                    "mc": float(np.mean(mcs)),
+                    "spike_diff_by_gain": diffs,
+                    "retargeted": meta["retargeted_by_mark"][str(mark)],
+                    "law_not_met": meta["law_not_met"],
+                }
+            )
+    return cells
+
+
+def dose_seed(seed, arms=(("COIN", True, None), ("NOCOIN", False, None))):
+    """Every cell of one seed: (born cells, arm cells). `arms` = (name, coin, wrap) triples; the
+    pilot adds the tests' PLANT-FLIP. Runs only on seeds the caller took from the board."""
+    born, fits, rasters = dose_born(seed)
+    cells = []
+    for name, coin, wrap in arms:
+        snaps, meta = dose_snapshots(seed, coin=coin, wrap=wrap)
+        cells += dose_arm(seed, name, snaps, meta, fits, rasters)
+    return born, cells
+
+
+def dose_margin(born_cells):
+    """Section 4: per stream, min(0.10, 10% of the born pool's five-gain MC), from BORN cells only
+    (committed with its own sha before any COIN or NOCOIN value is opened)."""
+    return {
+        s: pool_margin([c["mc"] for c in born_cells if c["stream"] == s], s)[0]
+        for s in sorted({c["stream"] for c in born_cells})
+    }
+
+
+def dose_label(d, margin):
+    """Section 4: HARM when the one-sided 1 - 0.025/4 upper bound is below -margin; NO-HARM when
+    the 97.5% lower bound is above -margin; LOSS WITHIN MARGIN when the mean is below 0 and neither
+    holds; NOT SHOWN otherwise (never a null)."""
+    if len(d) < 2:
+        raise ValueError(f"REFUSED: {len(d)} paired seeds")
+    if _t_bound(d, DOSE_HARM_ALPHA, upper=True) < -margin:
+        return "HARM"
+    if _t_bound(d, POOL_ALPHA, upper=False) > -margin:
+        return "NO-HARM"
+    return "LOSS WITHIN MARGIN" if float(np.mean(d)) < 0 else "NOT SHOWN"
+
+
+def dose_voids(born_cells, cells):
+    """Section 3 per seed, by name: NOCOIN not exactly the born read (any spike difference or MC
+    change at any mark), the coin not moving COIN's born raster at 512 (no gain differs), or any
+    join with law_met false. Returns {seed: [reasons]} for void seeds only."""
+    born = {(c["seed"], c["stream"]): c for c in born_cells}
+    voids = {}
+    for c in cells:
+        why = []
+        if c["arm"] == "NOCOIN" and (
+            any(c["spike_diff_by_gain"])
+            or c["mc_by_gain"] != born[c["seed"], c["stream"]]["mc_by_gain"]
+        ):
+            why.append(f"NOCOIN_NOT_EXACT {c['stream']} n={c['n']}")
+        if c["arm"] == "COIN" and c["n"] == 512 and not any(c["spike_diff_by_gain"]):
+            why.append(f"COIN_BLIND {c['stream']}")
+        if c["law_not_met"]:
+            why.append(f"LAW_NOT_MET {c['arm']}")
+        if why:
+            voids.setdefault(c["seed"], set()).update(why)
+    return {s: sorted(v) for s, v in voids.items()}
+
+
+def dose_diffs(cells, arm, base, stream, mark, gain=None, skip=()):
+    """Paired per-seed differences arm - base at (stream, mark): five-gain mean, or one gain."""
+    by = {}
+    for c in cells:
+        if c["stream"] == stream and c["n"] == mark and c["seed"] not in skip:
+            v = c["mc"] if gain is None else c["mc_by_gain"][c["gains"].index(gain)]
+            by.setdefault(c["seed"], {})[c["arm"]] = v
+    return [v[arm] - v[base] for _, v in sorted(by.items()) if arm in v and base in v]
+
+
+def dose_reading(born_cells, cells, margins, *, plant=None):
+    """Section 4: COIN - NOCOIN labels at the two co-primary marks per stream (void seeds out),
+    every mark's mean and the named-gain cell beside, and, on the pilot, `plant` (PLANT-FLIP) vs
+    NOCOIN at 512, which must read HARM on both streams or the read is not run."""
+    voids = dose_voids(born_cells, cells)
+    out = {"voids": voids, "margins": margins, "cells": {}, "marks": {}}
+    for s in DOSE_STREAMS:
+        for mark in DOSE_MARKS:
+            d = dose_diffs(cells, "COIN", "NOCOIN", s, mark, skip=voids)
+            g = dose_diffs(cells, "COIN", "NOCOIN", s, mark, DOSE_NAMED_GAIN, skip=voids)
+            out["marks"][f"{s}@{mark}"] = {
+                "n_seeds": len(d),
+                "mean": float(np.mean(d)) if d else None,
+                f"mean_gain_{DOSE_NAMED_GAIN}": float(np.mean(g)) if g else None,
+                "sd": float(np.std(d, ddof=1)) if len(d) > 1 else None,
+            }
+            if mark in DOSE_CELLS and len(d) > 1:
+                out["cells"][f"{s}@{mark}"] = dose_label(d, margins[s])
+        if plant is not None:
+            d = dose_diffs(cells, plant, "NOCOIN", s, 512, skip=voids)
+            out.setdefault("plant", {})[s] = dose_label(d, margins[s]) if len(d) > 1 else None
+    if plant is not None:
+        out["plant_fires"] = all(v == "HARM" for v in out["plant"].values())
+    out["no_harm_to_1024"] = len(out["cells"]) == 4 and all(
+        v == "NO-HARM" for v in out["cells"].values()
+    )
+    return out
+
+
+def dose_sizing(cells, margins, voids, *, cap=POOL_CAP):
+    """Section 5: per stream at 1,024, n for power 0.8 for NO-HARM at a true difference of 0
+    (one-sided 0.025) from the pilot SD of COIN - NOCOIN; the larger n wins, floor 8. The upper 80%
+    SD bound's n is printed beside (report). D sets the cap."""
+    per = {}
+    for s in DOSE_STREAMS:
+        d = dose_diffs(cells, "COIN", "NOCOIN", s, 1024, skip=voids)
+        sd = float(np.std(d, ddof=1))
+        per[s] = {
+            "sd": sd,
+            "n": max(POOL_FLOOR, _n_for(sd, margins[s], POOL_POWER, POOL_ALPHA)),
+            "n_sd_upper80_report": max(
+                POOL_FLOOR, _n_for(sd_upper(sd, len(d)), margins[s], POOL_POWER, POOL_ALPHA)
+            ),
+        }
+    n = max(v["n"] for v in per.values())
+    return {"per_stream": per, "n": n, "over_cap": n > cap, "cap": cap}
+
+
 def main():
     """Constructed rule red/control only; no trained arm or deciding seed."""
     fed = [9] * 8
