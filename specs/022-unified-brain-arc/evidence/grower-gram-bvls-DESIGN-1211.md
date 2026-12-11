@@ -100,3 +100,14 @@ eps x cond(A), with eps = 2.2e-16, so the 1e-9 bar needs cond(A) <= 1e-9 / 2.2e-
   `growth/ng_snn.py _bounded_solve, flag off` (plus `growth/neurogenesis_engine.py` constructor kwarg, flag off).
 - Not done here: the timing read (flag on vs off at 137 units) and the per-refit `gram_fallback` share on real rows
   and at scale (fold 4). Both are reports, outside the CI1 counted run.
+
+### 8.1 A+B checks on the build (relay 11:37Z)
+
+- State bytes (A). `growth_state_bytes` writes named fields only (np.savez). Neither `gram_refit` nor `gram_counts`
+  is among them, so flag-off bytes are unchanged and `gram_counts` does NOT persist: a restart starts the counters at
+  zero, and the flag comes from the constructor. The refit fixture's flag-off blob crc32 is 2774131907 both on
+  611850094 (pre-build) and on the build. Red S1 pins it on the cloud platform (Linux x86_64), and red S2 checks that
+  the blob has no gram key. Existing blob tests test_one_grower_t4_sign + test_growth_stop_wire: 11 pass.
+- C1 (B). C1 already asserts the section 3 bars (`_bars`) on the near-cap fixture, beside the path check.
+- Timing owed (A): report the gate's share. np.linalg.cond is a full SVD and S'S is formed twice; a Cholesky-based
+  estimate is the lever if the share matters.
