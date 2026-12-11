@@ -347,3 +347,92 @@ def test_rescue_stands_when_the_final_set_passes_retention():
     calls = []
     e, needed, _ = _three_sleeps(True, probe=lambda units: calls.append(list(units)) or True)
     assert len(calls) == 2 and e.rescue_refused == 0 and set(needed) <= set(e._unit_ids)
+
+
+# ---- reviewer B's real-scale item: the archive read streams the journal in two passes ----------
+def _pev(session, seq, pseq, cat, rng, *, boot, flushed, split="train", event_id=None):
+    return {
+        "kind": "percept",
+        "event_id": event_id or f"{session}-{seq}",
+        "stream": "wake",
+        "session": str(session),
+        "seq": str(seq),
+        "schema": "r2.v1",
+        "valid": "1",
+        "split": split,
+        "x": pack_percept([rng.random() for _ in range(8)]),
+        "category": str(cat),
+        "n_protos": "9",
+        "proto_boot": str(boot),
+        "proto_flushed": str(flushed),
+        "pseq": str(pseq),
+        "provenance": "self",
+        "encoder": "arm.percept gained width=8",
+    }
+
+
+def _fuzz_events(seed):
+    """Percept streams with every refusal the pairing rule has: pseq gaps, heldout endpoints,
+    repeated ids, seq regressions, stale prototypes (unflushed tails), boot and flush conflicts."""
+    rng, out, seq = random.Random(seed), [], 0
+    for session in range(1, rng.randint(2, 6)):
+        boot = rng.randint(1, 6)
+        flushed, pseq = boot, 0
+        for _ in range(rng.randint(0, 25)):
+            seq += 1
+            pseq += 1 if rng.random() > 0.1 else 2  # a failed write leaves a gap
+            flushed += rng.random() < 0.15
+            b, f = boot, flushed
+            r = rng.random()
+            if r < 0.03:
+                b = boot + 1  # boot conflict: the whole session is refused
+            elif r < 0.06:
+                f = max(0, flushed - 2)  # decreasing flush: the whole session is refused
+            ev = _pev(session, seq, pseq, rng.randint(0, 9), rng, boot=b, flushed=f)
+            if rng.random() < 0.05:
+                ev["split"] = "heldout"
+            out.append(ev)
+            if rng.random() < 0.04:
+                out.append(dict(ev))  # a repeated id
+            if rng.random() < 0.03:
+                out.append(dict(ev, event_id=f"r{seq}", seq=str(seq - 1)))  # a regression
+    return out
+
+
+def test_streamed_journal_pairs_equal_hydrate_transitions_on_fuzzed_journals():
+    from snn_data_lake.growth.neurogenesis_engine import (
+        hydrate_transitions,
+        stream_transition_pairs,
+    )
+
+    total = refused = 0
+    for seed in range(200):
+        events = _fuzz_events(seed)
+        last = max((int(e["session"]) for e in events), default=0)
+        for current in (None, last + 1):
+            kw = {"width": 8, "n_units": 9, "current_session": current}
+            full = hydrate_transitions(events, buffer_cap=10**9, **kw)
+            want = [(pack_percept(x), y) for x, y in zip(full["x"], full["y"], strict=True)]
+            got = list(stream_transition_pairs(lambda e=events: iter(e), **kw))
+            assert got == want, (seed, current)
+            total += len(want)
+            refused += sum(full["refusals"].values())
+    assert total > 1000 and refused > 300  # the fuzz reaches pairs and refusals both
+
+
+def test_journal_archive_reader_streams_a_throwaway_home(tmp_path):
+    from snn_data_lake.growth.neurogenesis_engine import (
+        hydrate_transitions,
+        journal_archive_reader,
+    )
+    from snn_data_lake.substrate.home import load_episodes, save_episode
+
+    path = tmp_path / "lake.bin"
+    for ev in _fuzz_events(7) + _fuzz_events(8):
+        save_episode(ev, path=path)
+    events = load_episodes(path=path, all_kinds=True)
+    full = hydrate_transitions(events, width=8, n_units=9, buffer_cap=10**9)
+    want = [(pack_percept(x), y) for x, y in zip(full["x"], full["y"], strict=True)]
+    read = journal_archive_reader(path, width=8, n_units=9)
+    assert want and list(read(len(want))) == want
+    assert list(read(3)) == want[:3]  # the first n pairs, in order
