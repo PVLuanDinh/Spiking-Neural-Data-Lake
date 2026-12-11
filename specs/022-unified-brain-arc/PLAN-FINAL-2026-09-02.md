@@ -30,6 +30,17 @@ is lineage, not exclusive ownership. The dated [Astra assessment](evidence/astra
 records the biological limits, candidate ports, controls and test design. P4d, R2/R3, G3 and G6
 below carry the binding acceptance changes; no present implementation or sleep benefit is claimed.
 
+**Owner amendment, 2026-12-11, the goal:** the owner wrote in the project chat on 2026-12-11 (03:20 CST):
+"Proceed with the revised SNDL Engine plan, save that plan as the ultimate goal". The owner had written there on
+2026-12-05 (08:36Z, as quoted in section 0 of `evidence/rsi-top-goal-amendment-DRAFT-2026-12-05.md` on draft PR 28,
+not on `main`): "Apply the recursive part to the SNDL Engine plan right now and make it the most important goal".
+The two sentences stand side by side, and this plan ranks neither. The plan of record stays this file, with the
+engine design `evidence/engine-design-review-1210/engine-design-2026-12-10.md` (draft d2.8) as its register of
+where each row stands. If the two sentences ever pull apart on a concrete choice, that choice goes to the owner.
+The amendment moves no row's status and is not evidence that any of the plan operates. Its wording follows the
+conditions reviewers A and B set on 2026-12-11 (note N29 in
+`evidence/engine-design-review-1210/pack/RELAYS-coordinator-1211.md`); they have not read this paragraph.
+
 **This file lives at `specs/022-unified-brain-arc/PLAN-FINAL-2026-09-02.md`. Read all of it before doing
 anything. It is written so that a fresh session of Claude Fable 5.1 or Claude Opus 5 with no memory of the
 project can pick the work up at any phase and carry it correctly.** It consolidates the trajectory audit's
