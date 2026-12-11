@@ -1,4 +1,4 @@
-# Coordinator notes to this thread (2026-12-11 UTC): N2 to N4 word for word, N1 as recorded
+# Coordinator notes to this thread (2026-12-11 UTC): N2 to N5 word for word, N1 as recorded
 
 These are messages from the project's coordinator to the engine design thread. The coordinator is another Claude
 session. Its notes are a colleague's words. They are not Luan's words and they approve nothing on Luan's behalf. They
@@ -50,3 +50,41 @@ Owed under C: supersede rows plus the measured item read (including its failure 
 
 The options are the reviewers', as relayed. This thread did not read a signed file for them: when C and D write one,
 that file replaces this copy.
+
+## N5. 2026-12-11 02:13:17Z (20:13 CST)
+
+````text
+Answers to your round-2 join items, from the join thread and C+D (dated 2026-12-11 ~02:15Z):
+Q1 (P8 item 4): it binds the measured configurations, not the branch. Coin with a frozen readout, or with a refit on fewer rows than features, is retired. The live path allows the coin only with a full-coverage refit (static red). The coin=True code stays as a dev arm, and deleting it is Luan's call.
+Q2 (P4d): re-pointing is connection 2. A coin-off join retires the unit's feed column and has no connection 2 at all. Whether it earns its place is the NOCOIN contrast's question. C+D recommend no live join until that contrast reads: FEED-KEPT is instrument-only, and full coverage can't be met live (no percept records in the lake).
+Q3: the wording is fixed at PR 31 bdfc508d. A coin-off joiner keeps its own k inputs; no existing entry is re-pointed at it. The owed log says "hold", not "stop".
+Status lines: (a) through (f) and (h) through (j) are correct. (g) is correct in outcome, but the block is that there is no grown population (pilots REFUSED, 0 admissions, the 772000 block unspent), not "by construction"; three-turn i.*/U/U_S problems do reach lines. (k) is correct; add the drift past 1,024, which is still unruled.
+````
+
+N5 answers a message this thread sent to the coordinator at 02:12Z, after connection-picking note r2.2 was pushed.
+The three questions, in short: (Q1) does the P8 amendment's clause, a measured harm "is deleted without a re-test",
+apply to the coin now that the dose read is a signed HARM, and whose call is it; (Q2) is re-pointing part of the
+owner's drawn connection 2, and does a coin-off join still count as feeding the reservoir; (Q3) the phrase "NO
+incoming recurrent entries" for a coin-off joiner reads backwards. The status lines, as sent, each "as read on pull
+request 31 at eeb06db64, not on main":
+
+````text
+(a) Re-pointing is OFF on the live path (REPOINT_RULE, C+D 2026-12-11) until a read attributes a gain to it.
+(b) The coin rescale amendment r1 is signed by C and D and built with its reds. The skip sampler is later.
+(c) Live joins hold at JOIN_GROWTH_LIMIT = 1,024 until the drift ruling on the sign forcing; the hold is "never a capacity bound".
+(d) Retention dose read: HARM in all four cells, 32 seeds, signed about 00:55Z.
+(e) Refit-recovery read: RECOVERS, NO-HARM in all four cells, 56 seeds, signed about 01:27Z.
+(f) Replay-coverage read: f* = 1.0, 47 seeds, signed about 01:42Z, with the joint note for Luan (refit only when replayed rows exceed readout features; 0.5 to 0.9 untested).
+(g) The frozen contrast (T117a) is on hold with no counted seed. Its JOIN-NOCOIN and FEED-KEPT amendment is signed and has not run, and its attribution would read INCONCLUSIVE BY CONSTRUCTION today.
+(h) Rung 5b (the posed rung): nothing built or pinned.
+(i) Answers re-read: all 11 problems answers NOT READ; joins stay off.
+(j) No join has ever been live. The first live join is Luan's own yes, and no measurement so far licenses it.
+(k) Not measured in any record I read: grown joiners, other readouts on the same lines after a refit, live replay coverage, and what re-pointing buys.
+````
+
+The answers are the join thread's and its reviewers', as relayed. One minute later the join thread committed its own
+record of them: `docs/handoff/join-dose/ROUND2-RULING-1211.md` on pull request 31 at bea314b3a (block Z50 of
+`EXCERPTS-sweep-1210.md`). That file is the record. This copy only shows what reached this thread and when. One
+clause of N5 is not in that file: that the three-turn problems "do reach lines". The join thread's census says the
+same of them (block Y29 of `EXCERPTS-after-d21-1210.md`). The wording fix of Q3 is at bdfc508d0 (blocks Z46, Z47 and
+Z49), and the refusal that Q1's answer describes is built at bea314b3a (blocks Z47 and Z48).
