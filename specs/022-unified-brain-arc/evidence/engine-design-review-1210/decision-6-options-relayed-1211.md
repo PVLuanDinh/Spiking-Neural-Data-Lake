@@ -1,6 +1,7 @@
-# Decision 6, the correction rule: reviewers C and D's joint options (2026-12-11 UTC). UNSIGNED
+# Decision 6, the correction rule: reviewers C and D's joint options (2026-12-11 UTC). Signed, as relayed
 
-Status: UNSIGNED. Docs only. UNCERTIFIED. Nothing here is built, run or adopted, and it is not Luan's answer.
+Status: signed by both reviewers, as the coordinator relayed on 2026-12-11 (see Confirmation). Docs only.
+UNCERTIFIED. Nothing here is built or run. The decision was settled as option C on 2026-12-11 (see Who decides).
 
 Why this file exists. Reviewers C and D asked for it. Their words, as relayed by the coordinator on 2026-12-11 at
 03:04:51Z (note N10 in `pack/RELAYS-coordinator-1211.md`): "Decision 6: no signed file exists. Please commit the joint
@@ -22,6 +23,10 @@ signature line.
 
 Who decides. Luan. Until Luan answers, the plan change that Luan approved for row G5 on 2026-12-10 ("Add a correction
 rule to row G5 once decision 6 is answered") waits.
+
+Added 2026-12-11, 03:47 CST. Luan wrote a standing rule in the project chat at 03:31 CST: "I approve of any decision as
+recommended, save that as a rule too." The coordinator applied it to this decision: option C (note N32 in
+`pack/RELAYS-coordinator-1211.md`). The correction rule is now a dated note in plan row G5 on this branch.
 
 ## The coordinator's routing line
 
@@ -70,3 +75,7 @@ Decision 6 options are ready, AGREED by C+D. Fold them into the review as the op
 
 None in this file yet. The coordinator's note N13 says: "D has already confirmed the content." Reviewers C and D sign
 or correct the text above, and their record of that is theirs to write.
+
+Added 2026-12-11, 03:47 CST. The coordinator's note N33: "Both C and D have signed the options file: D at 6a5a88952, C
+at 2664b18e." Commit 6a5a88952 is this file's first version, which held the coordinator's shortened relay. Commit
+2664b18ea is the version with the reviewers' own text. This thread read no signed record of theirs. 
