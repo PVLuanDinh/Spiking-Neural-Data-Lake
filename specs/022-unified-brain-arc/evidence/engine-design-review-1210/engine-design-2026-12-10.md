@@ -1,12 +1,14 @@
 # SNDL Engine design, part by part (2026-12-10)
 
-Status: DRAFT d2.5. Docs only. UNCERTIFIED. Nothing here is built, run, frozen or adopted, and no seed is claimed. It
+Status: DRAFT d2.6. Docs only. UNCERTIFIED. Nothing here is built, run, frozen or adopted, and no seed is claimed. It
 edits no policy, plan row, frozen text or code. Draft d1 is commit b5289081d. Draft d2, rewritten after debate round
 1, is commit fa64f8110. Draft d2.1 is commit b6137fa12. Draft d2.2 is commit 28f40d326. Draft d2.3 was first pushed as
 commit 7af5fcfc0 and, with two later notes folded in, as commit 83bfb0ebb. Draft d2.4 folds the last debate round and
 moves one tag, row P20c (the last list below). One reviewer then read the lines d2.4 changed: no blocker and 17 notes.
 Draft d2.4 with that result is commit 8e5a464dd. Draft d2.5 folds the 17 notes on Luan's word. One reviewer then read
-the lines d2.5 changed: no blocker and 9 notes, which are listed and not folded (section 9).
+the lines d2.5 changed: no blocker and 9 notes, which are listed and not folded (section 9). Draft d2.5 with that
+result is commit 785a04077. Draft d2.6 removes the nine noted passages on Luan's word, with no word added to them
+(section 9).
 
 Why it exists: Luan wrote on 2026-12-10, "Keep going through research (use /webgrab) and debate rounds until the full
 SNDL Engine design is settled". Round 1 (four reviewers, eight blocking findings, all upheld) is in `debate/`, with one
@@ -129,9 +131,9 @@ ledger).
    confirmed some lines and corrected others: the reader thread corrected all four of its lines, and section 9 has
    the count for each. Lines that rest on G4, G6, R2 and G10 are marked "unconfirmed, owner idle", the coordinator's
    words for them (note N6): they are this thread's reading of what it fetched on 2026-12-10, and no owner has checked
-   them. For the G9 re-cut the words "owed (coordinator holds it)" are reviewers C and D's, as the
-   coordinator relayed them (note N10). Five days earlier the census of 2026-12-06 had listed four of these among
-   the parts with running owners, and R2 first among the parts with none. Its list of running owners names
+   them. For the G9 re-cut the words "owed (coordinator holds it)" are relayed (note N10). Five days earlier the
+   census of 2026-12-06 had listed four of these among the parts with running owners, and R2 first among the parts
+   with none. Its list of running owners names
    "G10/RSI (28/44)",
    "G6 (24/26)", "G4 (36)" and "CI-IN/CI1/AGN 640/G9 re-cut (14/29)" (`pack/EXCERPTS-other-branches-1210.md`). Both
    can be true. An owner's answer that reached this thread through the coordinator is printed as relayed, and the
@@ -160,13 +162,8 @@ commits change one file, an amendment to the CI1 pre-registration, which nothing
 head is where d2.3 read it.
 
 A second head is moving while d2.5 is written. Pull request 31 is at bea314b3a in this table. This thread fetched it
-at 12079f804 (2026-12-11 00:16 CST) and at 20d3e4b42 (00:23 CST). The subjects of its commits after bea314b3a name a
-drift ruling past 1,024 units by reviewers C and D, a read under it, that read's result, a re-read with a fixed
-reader, and a pre-data line for an attribution read. Those commits change `src/snn_data_lake/growth/feed_readout.py`
-and two test files. This folder's copies of that source file are from bea314b3a and older heads and were not compared
-with the newer ones. The coordinator's note N19, and what this thread read on the join thread's branch after it, are
-in `pack/RELAYS-coordinator-1211.md`. The places in this document that describe that ruling as owed (section 5, item
-7; section 7, item 10) were written before it and are not rewritten in d2.5.
+at 12079f804 (2026-12-11 00:16 CST) and at 20d3e4b42 (00:23 CST). The coordinator's note N19, and what this thread
+read on the join thread's branch after it, are in `pack/RELAYS-coordinator-1211.md`.
 
 A finished document is not a settled engine. Of the 46 rows, 23 are FIXED or DECIDED. 14 are OPEN and close only when
 their owners run the named reads. 5 are OWED. 4 are Luan's, and section 5 lists those with the decisions that belong
@@ -303,8 +300,7 @@ guard's record says about the live home differs from guard to guard, so it is gi
    The decision of 2026-12-05 at 11:33Z makes the rest its own row: "A widening law for the rank-coded learner is
    its own row (G9's widening needs it); it is not this contrast." As built on the join branch then, "no
    readout-widening rule was chosen or coded" (Y21). The same record goes on: "That part was to come from the
-   landing thread's readout-width growth." The census of 2026-12-06 lists "widening (17)" among the parts with
-   running owners. No owner confirmed either line to this thread (rule 5).
+   landing thread's readout-width growth."
 6. Copy-form transport. The join design names it as a blocker: "copy-form transport (`transported_encoder`)
    overwriting a joined row" (rows P6b and P8b).
 7. Return weights in a composed problem. The G10 composition design answers its owed retention line for composite
@@ -408,7 +404,7 @@ running owner: it is unconfirmed, owner idle (rule 5).
 | P14b | T1: a column batch against single neurons, a presized network and random attachment | Section 4, K2 | Section 4, K2 | Section 4, K2 | Section 4, K2 |
 | P14c | T2, and T4's wiring half | G4 thread. Unconfirmed, owner idle: this thread's read of 2026-12-10 (rule 5). | The H01 prior against shuffled positions; rule-grown wiring against random attachment | Plan row G4. Read in part (pack part D of `EXCERPTS-join-picking-1210.md`). A closing record of 2026-12-05: "G4 Part B ends REFUSED", read there as "REFUSED. This is a blind instrument, not a null (P8 item 4). Nothing is said about H01's wiring." A dated line of the same day, "decided by reviewers A and B over two rounds, both signed": "the positive control is REFUSED (insensitive instrument) at this design", and "T2 stays NOT RUN". The Part D design, second round: W1 "passes NO partner sets, so the shared-partner term is OFF (beta inert) until Part B2's record". T3 has run (row P14f). | Red G-R4, for example T2: "growth with the H01 prior does not beat the same prior with positions shuffled (the H01 prior is then reverted and the map part of C deleted, the owner told; POLICIES P4d)". |
 | P14d | T4's task-score half | G9 campaign. Its re-cut is "owed (coordinator holds it)" (note N10; row P8b has the sentence). | Rule-grown wiring, imposed columns, random attachment | G9. On hold (P18). | Red G-R9 (vii): "rule-grown wiring scores below imposed columns (a decision-C red, under POLICIES P4d's null rule)". |
-| P20c | The mechanism that keeps answers across problems | G9 campaign for the engine-level read (for its re-cut, see row P8b). Each guard has its own owner (last column). | This thread read none named as one mechanism. The guards of section 1 are the parts on record, each for one kind of change. | The G9 campaign, which red G-R9 (v) judges on this point. The red is in the plan on `main`, and G9 is on hold (row P18). A plan note of 2026-12-10 adds a procedure. This thread wrote that note on its own branch (pull request 65, not on `main`; section 0's table) on Luan's sentence "Add a retention endpoint to row G9 (decision 3).": "The registered problems are taught to one scratch brain in a registered order, each solved or paused at its budget and followed by its sleep and save. After the last one a fresh process answers the FIRST problem again, with learning OFF, no regrowth and no new teaching." The note's own limits: "What this row lacked is the procedure and a reading per arm", and "No seed is read under this note before the campaign pre-registration carries it." The same note says the deciding path "also measures forgetting on the brain as built before G9 runs (README steps 4 to 6; CI1, T130)". The counted reads in section 1 are on fixture pools, on synthetic streams and on one posed fixture, and each keeps live use out of its claim. d2.3 tagged this row OWED and said that no record this thread read named one read "on the live brain". By the plan's G9 row the campaign is "Run in scratch brains (throwaway homes, never the live lake)". Round 3 pointed out that the row's own cell named the campaign and its red (section 9), so the row is OPEN, like the other rows that wait on G9. | Red G-R9 (v): "an earlier solved problem regresses past its bound". By the same note, the difference between the engine and its presized twin on that score is "a REPORTED contrast", and "It is not a G-R9 clause and it gates nothing: what growth has earned if a presized brain keeps as much is the owner's question, on that evidence." Where each guard's own read stands: G3 thread (section 1, items 1 and 4; rows P5b and P13d), reader thread (item 2; row P9b), join-caller thread (item 3; rows P6c and P20b), G10 thread (item 7; unconfirmed, owner idle), G6 thread (item 8; row P13c; unconfirmed, owner idle). Item 5's widening law is "its own row"; the record that says so adds "That part was to come from the landing thread's readout-width growth." (Y21), unconfirmed by that owner (rule 5). Item 6 is a blocker that the join design's record gives to another owner: "That is PR 14's code; the build waits on its owner's answer." (row P6b). Luan's decision 2 bears on all of them (row P20b). |
+| P20c | The mechanism that keeps answers across problems | G9 campaign for the engine-level read (for its re-cut, see row P8b). Each guard has its own owner (last column). | This thread read none named as one mechanism. The guards of section 1 are the parts on record, each for one kind of change. | The G9 campaign, which red G-R9 (v) judges on this point. The red is in the plan on `main`, and G9 is on hold (row P18). A plan note of 2026-12-10 adds a procedure. This thread wrote that note on its own branch (pull request 65, not on `main`; section 0's table) on Luan's sentence "Add a retention endpoint to row G9 (decision 3).": "The registered problems are taught to one scratch brain in a registered order, each solved or paused at its budget and followed by its sleep and save. After the last one a fresh process answers the FIRST problem again, with learning OFF, no regrowth and no new teaching." The note's own limit: "No seed is read under this note before the campaign pre-registration carries it." The same note says the deciding path "also measures forgetting on the brain as built before G9 runs (README steps 4 to 6; CI1, T130)". The counted reads in section 1 are on fixture pools, on synthetic streams and on one posed fixture, and each keeps live use out of its claim. d2.3 tagged this row OWED and said that no record this thread read named one read "on the live brain". By the plan's G9 row the campaign is "Run in scratch brains (throwaway homes, never the live lake)". Round 3 pointed out that the row's own cell named the campaign and its red (section 9), so the row is OPEN. | Red G-R9 (v): "an earlier solved problem regresses past its bound". By the same note, the difference between the engine and its presized twin on that score is "a REPORTED contrast", and "It is not a G-R9 clause and it gates nothing: what growth has earned if a presized brain keeps as much is the owner's question, on that evidence." Where each guard's own read stands: G3 thread (section 1, items 1 and 4; rows P5b and P13d), reader thread (item 2; row P9b), join-caller thread (item 3; rows P6c and P20b), G10 thread (item 7; unconfirmed, owner idle), G6 thread (item 8; row P13c; unconfirmed, owner idle). Item 5's widening law is "its own row". Luan's decision 2 bears on all of them (row P20b). |
 
 ### 3.4 OWED (5): no record names the read, or none says what its outcomes mean
 
@@ -1030,14 +1026,12 @@ landing branch, and that four plan notes are not on `main`). Those rest on this 
 read, this document changed in three places only: this paragraph, and the two sentences in its head that said no
 reviewer had read d2.4. That was draft d2.4 as commit 8e5a464dd.
 
-**The fold of the 17 notes (2026-12-11, d2.5).** Luan wrote at 00:17 CST: "fold". This thread had offered that word as
-the way to have the 17 noted sentences cut back to their records, with one more read to follow. So the lines above,
-that the notes are not folded and that no further read follows, held only until Luan asked. d2.5 cuts each sentence
-back, or puts the record's own words in its place. `debate/d2-round3-fold.md`, section E, has one row per note with
-the record it was read against. Two counts are corrected: the reviewers of round 3 in this document's head, and the
-legs in section 1's table. One paragraph is new, under section 0's table, on a head that moved. What happens next is
-written here before its result. One reviewer reads every line d2.5 changed against the records, under section 0's
-definition of a blocker.
+**The fold of the 17 notes (2026-12-11, d2.5).** Luan wrote at 00:17 CST: "fold". d2.5 cuts each sentence back, or
+puts the record's own words in its place. `debate/d2-round3-fold.md`, section E, has one row per note with the record
+it was read against. Two counts are corrected: the reviewers of round 3 in this document's head, and the legs in
+section 1's table. One paragraph is new, under section 0's table, on a head that moved. What happens next is written
+here before its result. One reviewer reads every line d2.5 changed against the records, under section 0's definition
+of a blocker.
 
 - If it finds no blocker: one reviewer has read the changed text of d2.4 and of d2.5, and round 3 read the rest. That
   is not a fresh round, and this document claims no more than that.
@@ -1055,6 +1049,11 @@ recorded under note N19 in `pack/RELAYS-coordinator-1211.md`. The reviewer could
 diff, and could not check the git statements. One reviewer has read the changed text of d2.4 and of d2.5, and round 3
 read the rest. That is not a fresh round. After this read the document changed in three places only: this paragraph,
 and two sentences in its head that said the read was still to come.
+
+**The delete pass (2026-12-11, d2.6).** Luan wrote at 01:19 CST: "delete". The nine noted passages are removed from
+this document, with no word added to them. `debate/d2-round3-fold.md`, section G, lists each removal. Besides the
+removals, d2.6 adds this paragraph and two sentences in the document's head, and changes the draft number. No reviewer
+has read d2.6.
 
 **Research round 5 (2026-12-10, during round 3).** Luan wrote at 22:50 CST: "Consider external sources as well using
 /webgrab". Round 3 worked from the project's records only. This thread then read nine
