@@ -228,7 +228,7 @@ Named by G3 in the eligibility record at PR 23 efc75d44. The final battery on th
 | 4. test_grower five-arm | `test_grower::test_brain_five_arm_matches_t0` fails in cloud | STDLIB perception tier launch fault; pre-existing (fails on the pre-build tree too); `_native` is present (reported by G3 at PR 23 85ad7b89) | G3 (cloud-environment red; re-check on the owner's machine) |
 | 5. test_stack_on_certificate | the form-hash check in `test_stack_on_certificate` fails on PR 23 | pre-existing: predates the cold-teach build; relayed by the coordinator 2026-12-07 | G3 (PR 23) |
 | 6. test_ng_snn_decide prior round trip | `tests/test_ng_snn_decide.py::test_the_prior_survives_the_engine_persistence_round_trip` fails on PR 23 | pre-existing: already fails at f9492207b, so it predates PR 67/68 and the Gram build. Cause (coordinator 2026-12-11): T4 refuses a format-4 blob without `beta_signed` (10bd17fc0) and the test fixture plants an unsigned model; unrelated to the 19-field restart row | G3 (PR 23) |
-| 7. rb6 | `rb6` fails in G3's related suites at PR 23 e686a8020 | pre-existing, cloud environment only (relayed by the coordinator 2026-12-11); re-check on the owner's machine | G3 (PR 23) |
+| 7. rb6 | `tests/test_memory_diagnostic.py::test_rb6_through_replay_reads_both_learners_as_the_design_probes_did` fails in G3's related suites at PR 23 5877aab61 and e686a8020 (cloud venv, CPython 3.14t, `-n 4 --dist loadgroup -m "not timing and not pool"`) | pre-existing, cloud environment only (relayed by the coordinator 2026-12-11); re-check on the owner's machine | G3 (PR 23) |
 
 ### 2n. Owed on Luan's Windows machine, relayed 2026-12-07
 
