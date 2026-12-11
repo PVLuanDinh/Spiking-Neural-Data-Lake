@@ -328,3 +328,22 @@ def test_hook_is_skipped_when_the_retention_probe_failed():
 def test_hook_never_runs_with_the_flag_off():
     f, _, old = _three_sleeps(False, guard=_refuse)  # commit_percept's flag-off path: untouched
     assert old == (0.0, 0.0)
+
+
+def test_rescue_is_refused_when_the_final_set_breaches_retention():
+    # G3 LOW: kept passes the probe, kept + rescued breaches it -> the rescue is refused and counted
+    calls = []
+
+    def probe(units):
+        calls.append(list(units))
+        return len(calls) == 1  # the first call (kept alone) passes, the final-set call breaches
+
+    e, needed, _ = _three_sleeps(True, probe=probe)
+    assert len(calls) == 2 and set(calls[1]) > set(calls[0])
+    assert e.rescue_refused == 1 and not set(needed) <= set(e._unit_ids)
+
+
+def test_rescue_stands_when_the_final_set_passes_retention():
+    calls = []
+    e, needed, _ = _three_sleeps(True, probe=lambda units: calls.append(list(units)) or True)
+    assert len(calls) == 2 and e.rescue_refused == 0 and set(needed) <= set(e._unit_ids)

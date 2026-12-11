@@ -463,6 +463,9 @@ class NeurogenesisSelfImprove:
             0  # refits that found an archived unit's W or b changed (re-read, never solved)
         )
         self.arch_rereads = 0
+        self.rescue_refused = (
+            0  # commits whose decision-2 rescue the second retention probe refused
+        )
         self._reread_memo = None  # (n_evicted, X, ys): one lake read shared within a refit
         # L1c (2026-09-06): the online readout rule (readout/online_readout.OnlineReadout) or None
         # (the incumbent: beta solved only at open-gate sleep refits, stale between them). Moves the
