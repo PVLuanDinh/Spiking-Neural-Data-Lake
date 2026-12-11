@@ -523,6 +523,8 @@ class NeurogenesisSelfImprove:
         # `prune: scoped_no_prune` and those units are final -- no later prune may drop them
         # (grower.admit_percept guard 1, A+B ruled 2026-12-10).
         scoped_refit=False,
+        # grower-gram-bvls-DESIGN-1211.md r1: the refit's signed solve in Gram form (default off, byte-identical)
+        gram_refit=False,
     ):
         if not isinstance(scoped_refit, bool):
             raise ValueError(f"scoped_refit must be a bool, got {scoped_refit!r}")
@@ -563,6 +565,7 @@ class NeurogenesisSelfImprove:
         self._buf_s = []  # CI0: the scope token each buffered pair was observed under
         self._buf_o = []  # CI0 4b: each buffered pair's origin: live / hydrated / replay
         self.refit_every = int(refit_every)
+        self.gram_refit = bool(gram_refit)
         # L1c (2026-09-06): the online readout rule (readout/online_readout.OnlineReadout) or None
         # (the incumbent: beta solved only at open-gate sleep refits, stale between them). Moves the
         # RETAINED model's beta in place on every wake transition, from the pair the live instrument
@@ -1082,6 +1085,7 @@ class NeurogenesisSelfImprove:
             T=self._T,
             device=dev,
             seed=zlib.crc32(f"ngsnn-refit:{self.seed}:{batch}".encode()),
+            gram_refit=self.gram_refit,
         )
         # GROW-ON-TOP (2026-07-30). Seed from the substrate this engine already earned, so a refit
         # EXTENDS it instead of replacing it. Until now `fit` always started from zero units, which is
@@ -1587,7 +1591,12 @@ class NeurogenesisSelfImprove:
             return False
 
         model = NGSNN(
-            l_max=self._l_max, eps_tol=self._eps_tol, T=self._T, device=self.device, seed=self.seed
+            l_max=self._l_max,
+            eps_tol=self._eps_tol,
+            T=self._T,
+            device=self.device,
+            seed=self.seed,
+            gram_refit=self.gram_refit,
         )
         model.W = torch.tensor(W, dtype=torch.float32, device=model.device)
         model.b = torch.tensor(b, dtype=torch.float32, device=model.device)

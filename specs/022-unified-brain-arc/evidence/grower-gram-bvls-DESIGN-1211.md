@@ -81,3 +81,22 @@ eps x cond(A), with eps = 2.2e-16, so the 1e-9 bar needs cond(A) <= 1e-9 / 2.2e-
 - C4 a Cholesky failure falls back, counted, byte-identical to flag off.
 - D1 the engine threads the flag: default False on every refit model (counters stay zero); True reaches the refit
   model and counts.
+
+## 8. Build record (2026-12-11)
+
+- `ng_snn.COND_CAP = 1e6`, with the eps x cond formula beside it. `_bounded_solve(..., gram=False, counts=None)`: with gram on,
+  float64 A = S'S + diag(gamma); if cond(A) <= COND_CAP, `bounded_solve_gram`, then `project_to_signs`; a
+  Cholesky `LinAlgError` or cond above the cap runs today's code, counted `fallback`. Flag off: the function body
+  below the gate is unchanged.
+- `NGSNN(gram_refit=False)` carries `gram_refit` and `gram_counts`; `_solve_beta` passes both.
+  `NeurogenesisSelfImprove(gram_refit=False)` threads it to both NGSNN constructions (refit and restore).
+- Reds tests/test_grower_gram_refit.py: 8 pass (F0, E1, C1, C2, C3, C4, D1, plus the cap-inside-bar constant check).
+  Mutants: COND_CAP 1e7 fails C2; a float32 gate fails C3.
+- Related run (-n 4): test_full_history_refit, test_grower, test_ng_snn*, this file: 68 pass, 2 fail. Both fails
+  are PRE-EXISTING. test_grower::test_brain_five_arm_matches_t0 is already logged for BATTERY-OWED.
+  test_ng_snn_decide::test_the_prior_survives_the_engine_persistence_round_trip (restore_growth_state returns
+  False) fails on the build with the change stashed and on PR 23 f9492207b (before PR 67/68). Owed for BATTERY-OWED.
+- CI1: the flag stays OFF for the whole counted run. Import-diff line for the CI1 amendment s4:
+  `growth/ng_snn.py _bounded_solve, flag off` (plus `growth/neurogenesis_engine.py` constructor kwarg, flag off).
+- Not done here: the timing read (flag on vs off at 137 units) and the per-refit `gram_fallback` share on real rows
+  and at scale (fold 4). Both are reports, outside the CI1 counted run.
