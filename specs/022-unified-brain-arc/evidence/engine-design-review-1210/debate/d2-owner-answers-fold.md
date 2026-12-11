@@ -63,7 +63,9 @@ This thread found no record that carries these, so the design prints each one as
 - The reader thread's answer on what a wider pool needs (N7), beyond the parts W1 and W3 carry.
 - "no candidate yet (F2, Fa, Fb, FkK64 each fail a judged dev bar; growth g1 pending)" (N7). Block W26 carries
   FkK64's failed bar only.
-- "the owed ac1d look is not started" and the owed 9-file sweep re-run (N8).
+- "the owed ac1d look is not started" (N8). The record says only that the look is owed (Z37). The same note's
+  precision on where the harm sits, and the owed 9-file sweep re-run, are both in records (Z37, Z38). This list
+  was wrong to carry them, and round 3 found it.
 - "No D1 result exists yet; SOURCE_BINDING still None.", "no rule-arm run (D1 never ran)", and that the return
   path's charge "has not run" (N9).
 - The words "PART of connection 6" (N9 and N11). Blocks W8 and W12 carry the declared port and what is available
@@ -81,6 +83,20 @@ This thread found no record that carries these, so the design prints each one as
   drift is "still unruled" (Z50).
 - Reviewers C and D's text for decision 6. This thread holds it only as the coordinator carried it (N13), and
   "D has already confirmed the content." rests on the same note.
+
+Added after debate round 3, which found these missing from the list:
+
+- That G4, G6, R2 and G10 have no running owner, and that the G9 re-cut has none and is held by the coordinator (N6,
+  N10). The census of 12-06 had listed all of them among threads with running owners.
+- "main line 370 and the re-cut lines near 514 and 559 still gate on T117a." (N10). Blocks W15 and W16 copy other
+  lines of the re-cut.
+- The words "answered by design" for connection 5 (N9). They are the G5 thread's wording.
+- "d0-6 is confirmed by C+D (c52ea75b, PR 46 0673cb9c)." (N7). The record carries a confirmation at e4365f17 with
+  three additions and, after them, the new build's sha256 (Z20). The last identifier in the note is in no record
+  this thread read.
+- "there will be one read of all 80" (N7). The record gives the number of runs, not that there is one read.
+- From N11: "A fixture night phase (N=16)", "since 12-06", and the code paths named in its answer on amendment (i).
+- That every live join needs Luan's yes (N6, N12). The records' sentence is about the first live join (Y21).
 
 ## Two notes after d2.3's first push (N12 and N13, 2026-12-11 03:54Z and 03:55Z)
 
@@ -122,3 +138,19 @@ anything for them to sign.
 
 What these checks cannot see is an omission. A quote check proves that a printed sentence exists in a record. It does
 not prove that the record's other sentences were read. Seven of d2.2's lines were stale for that reason.
+
+## Corrections after debate round 3 (2026-12-10, about 23:45 CST)
+
+Round 3 read d2.3 and this ledger (`d2-round3-fold.md` has one row per point). The rows above are left as they were
+written, as the record of what d2.3 did. These lines correct them.
+
+| Row above | What was wrong | What d2.4 does |
+|---|---|---|
+| R-a | The row said the frozen cell does not cover K1's three-task cell. This folder's copy of the tail-fix design carries a line that puts it into part B (dated line d0-2). | Row P9b quotes the line. |
+| R-b, R-c | The older pushed sentence was printed first and the owner's newer status after it. | K1 and section 6 lead with the owner's status, as relayed, and say what the pushed file still prints. |
+| R-d | The three lines that must not be hidden were printed in section 1 only. | Section 7, item 9 points at them. |
+| S-b, S-c | Both precisions were printed as relayed. The signed record carries both (Z37, Z38). | K3 and K5 quote the record. Only the status of the owed look stays marked as relayed. |
+| C-c | The fold said the second note says whose ruling the sign rule is, and the design then said so in its own voice. | Section 5, item 7 prints it as the note's, and section 7 gains item 10. |
+| Row counts | 13 OPEN and 6 OWED. | Row P20c moves to OPEN: 17 FIXED, 6 DECIDED, 14 OPEN, 5 OWED, 4 LUAN. |
+| Row P20c | The row said what is owed is a read on the live path and a record of which guards together are the mechanism. The second of these was this thread's own requirement, with no record and no owner. | The row is OPEN on the G9 campaign and red G-R9 (v), and says where each guard's own read stands. |
+| The count sentence in this file's head and in the answers pack | The pack's introduction said 28 lines and eight stale. | The pack's introduction now gives this ledger's counts: 24 lines, seven stale. |
