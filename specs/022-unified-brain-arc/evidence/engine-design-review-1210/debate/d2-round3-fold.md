@@ -234,3 +234,19 @@ the reviewer: the git statements. It could check that no tag moved only from the
 What a reader of the design should take from E6 until it is folded: by the join thread's result file, as this thread
 read it at commit 12079f804, the read failed and the limit on joins stays at 1,024 (`pack/RELAYS-coordinator-1211.md`,
 under N19).
+
+Two of the nine were then read against the blocker definition, because each is a status line about another thread
+that d2.5 itself wrote. E4: the note holds. Block C7 of `pack/EXCERPTS-join-picking-1210.md`, a later draft in the
+same pack, lists a rule from the owner of pull request 14 under which joined rows are kept across any swap. So the
+cell's sentence that the build waits on that owner's answer may be out of date, and this thread did not ask that
+owner. The quote is carried by its source, the row keeps its record and its owners, and the sentence decides
+nothing. Not a blocker by section 0's definition. E6: the note holds. The paragraph reports a ruling as made on
+relayed words and on commit subjects, and it decides nothing. Not a blocker by the same definition. Both stay
+listed and unfolded. The other seven ratings rest on the reviewer.
+
+The count of rows per tag in d2.5, by script: FIXED 17, DECIDED 6, OPEN 14, OWED 5, LUAN 4, 46 in all, as in d2.4.
+
+What the fold showed. Eight of the nine notes are on text that d2.5 wrote: five on the sentences put in place of
+the 17, and three on the new paragraph. Where the fold only removed words, no note came back. Where it added a
+quote with a lead-in clause in this thread's voice, the lead-in drew a note. A next pass, if Luan wants one, should
+only delete.
