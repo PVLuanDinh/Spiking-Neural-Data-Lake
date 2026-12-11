@@ -371,3 +371,27 @@ Rows t131-tail-fix/block50050/, read by tail_block_read.py.txt into block_read_5
    text must say how a deliberate re-teach of the same item replaces the stored one.
 Unchanged: FkK64 is read under d0-5 when it ends; the growth row g1 goes ahead as ruled; the 2026-12-31 part B expiry
 stands.
+
+## Dated line d0-6 DRAFT (2026-12-11; restricted read on spent seeds; for C and D; nothing built or run)
+
+Source: an unsigned note from the engine design thread (claude/project-thread-6w8qr7 acef352f,
+specs/022-unified-brain-arc/evidence/engine-design-review-1210/note-reader-thread-restricted-read-1210.md). It asks
+whether the three-task loss is **old weights overwritten** or **old labels out-voted on shared lines**. Accuracy over the
+full answer set cannot tell these apart.
+
+- **Read (report-only, adopts nothing, changes no count or bar of block 50070):** at the end of the `three` cell, the
+  same trained state is read once more with the argmax restricted (i) to the two old-label neurons (A, B) on taught A,
+  taught B and held-out A items, and (ii) to the C/D neurons on C items.
+- **Arms and seeds:** FkK64, F2 and E0 on `three`, and E0 on `inter`. Seeds: spent block 50070-50089, re-run with the
+  same build plus the added read (the existing counts are not re-read). About 1 min per run, 80 runs in the cloud.
+- **Bands (written before data; author's values, C and D may change them):** per arm, the mean restricted old-label
+  accuracy on taught A and B.
+  - At or above 0.90: "old weights still order the old items; the loss is out-voting by the new labels".
+  - At or below 0.60: "old weights no longer order the old items (overwritten)".
+  - Between: NOT RESOLVED.
+  Null: the same restricted read on a fresh, untaught learner, which should give about 0.5.
+- **Limit (stated in any result):** a restricted argmax is not the reader the brain uses. A high value shows the old
+  weights still order the old items; it does not show a reader that keeps A and B.
+- **Wording consequence:** at most this bears on the clause "which means the old labels are overwritten" in the signed
+  50070 wording. A change needs C and D.
+- The snapshot four-way read (design critic) and the analyst's reader arm Fc are not taken up here.
