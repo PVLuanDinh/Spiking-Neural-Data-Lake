@@ -94,3 +94,43 @@ Reds:
 
 No change to the five brainstem files under (a). No change to the live home, its latch or the
 appended records. Read-only live-lake instruments keep their current handling.
+
+## Build record r1 (2026-12-11, after A+B confirmed r1 with six adds)
+
+Built in 7618fd38: `home()` default-deny (`LIVE_HOME_OK`, `_live_ok`, `_refuse_live_by_default`, the
+same refusal on `_log`'s explicit-path branch); the persist-off funnel `binlog.WRITES_OFF` checked by
+`append`, `extend` and `rewrite` (skips counted in `skipped_writes`), `_log` returns an uncached
+`_AbsentLog` instead of creating a missing lake inside the scope; every public `Brain` method and
+construction run inside `home.writes_off(not persist)`; `learn_daemon.main()` resolves `home()` first,
+before the singleton lock, the chdir and the brain; opt-ins in `learn_daemon.bat` and
+`integrations/packaging/snn_ui_main.py`.
+
+How each add landed:
+1. (A) persist=False disables writes on its own: the scope is per Brain call, from the brain's own
+   resolved `_persist`, so NORD_PERSIST does not have to be set. Deviation from r1, disclosed: the
+   funnel does NOT read NORD_PERSIST directly. NORD_PERSIST=0 still reaches it through the brain
+   (persist=None resolves from it), and an explicit `persist=True` keeps winning over the env, the
+   existing rule at `Brain.__init__` ("AN EXPLICIT persist= NOW WINS OVER THE ENV OFF-SWITCH").
+2. (A) R8 stays whole-home: `test_r6_r8_...` crc32-snapshots every file under the home, not the lake.
+3. (B) Launcher census, read-only, this machine, 2026-12-11 ~08:50 CST:
+   - Scheduled tasks: none starts the brain (the only SNDL task is the leak guard).
+   - Startup folder, Start Menu, both desktops, HKCU/HKLM Run keys: nothing starts the brain.
+   - In the repo: `learn_daemon.bat` (opted in); `snn-learn-daemon.vbs` (the login autostart, which
+     only runs `learn_daemon.bat` beside it, so covered); the frozen `snn-ui.exe` via
+     `snn_ui_main.py` (opted in). No Remote Control launcher references the daemon.
+   - NOT covered, fail closed, name in the restart note: `python learn_daemon.py` by hand; stale
+     copies of `learn_daemon.bat` outside the live checkout (`D:\AI-project\sndl-gitattr`,
+     `D:\AI-project\sndl-d14`, `spiking-neural-data-lake\0\rv10-c370-*`), which lack the line.
+   - The daemon was not running at census time.
+4. (A) Coalition writer note: beside the scope in `engine/brain.py`. Any future reader of coalition
+   content excludes the 36 stray ids c6606150-c6606185 by this record.
+5. (B) Coalition ids enter no digest and no seed key. The only use of the coalition count is
+   `GlobalWorkspace.attach_ring(base_ordinal=tag_count(_T_COALITION))`, so the next live coalition
+   id is shifted by +36. The id sits inside its own record's payload, so it reaches only that
+   record's BinLog dedup fingerprint. No module in src reads coalition content back from the lake.
+6. Restart: the code and the `.bat` line ship together; without the line the daemon refuses to start.
+
+Reds, measured: R1 bare make_brain refuses (red under the mutant `_live_ok` always True); R2 daemon
+without opt-in refuses, nothing created; R3 opt-in reaches the decoy; R4 armed guard beats the opt-in;
+R5 only the two launchers set the opt-in (it first caught my own comment in learn_daemon.py naming
+the assignment; reworded). R6/R8 and the R9 funnel mutant run under the heavy-run lock.
