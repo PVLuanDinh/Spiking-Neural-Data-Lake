@@ -162,8 +162,33 @@ The coordinator adds, as its own context, that the join thread's design note fou
 the reference and not the candidates, and that reviewers C and D dropped the cap on a new unit's inputs. This
 thread read no record of either.
 
-What that does to the section "What bears on the join thread's failed gate" above. Its point 1 compares Gemini's
+What that does to the section on the join thread's failed gate above. Its point 1 compares Gemini's
 rule with a cap that, by the coordinator's account, is no longer proposed. Its point 2 offered a reading on a
 pool-level signal; reviewer C sets that mechanism aside on a ground this thread did not have, that the pool has no
 plasticity for it to act on. Its point 3 stands as reviewer C's caution states it. The section is left as written.
 Question 1 is out to the G5 thread, and by the coordinator's note "question 3 is with Luan".
+
+## Added 2026-12-11, 01:42 CST: what came back on question 1
+
+The G5 thread answered through the coordinator. The answer is note N22 in `pack/RELAYS-coordinator-1211.md`, word
+for word. This thread did not read the file and lines it cites on pull request 25. In short, as relayed:
+
+- A recursive least squares readout is "Not admissible as written." It could enter only by a dated amendment to
+  the frozen G5 plan, made before data and confirmed by reviewers, because that plan's set of arms is closed and
+  held.
+- The shape it would need: a tuning rule on the existing label neurons, with no second readout; no feedback of the
+  output into the pool, since "FORCE's feedback is an undrawn connection into the reservoir."; a line of its own in
+  the e-prop register, since "Only ng_snn.fit's direct solve is adjudicated."; and red G-R5's controls, with ties
+  kept by the incumbent.
+- Scale: the rule's matrix has N by N entries for each readout. The answer calls that fine at 256 units, counts 4
+  million entries at 2,048, and calls it "not viable toward millions". The matrix would also be a lake record that
+  must rebuild exactly at a restart.
+- On one rule per readout job: that line picks one surviving rule and does not limit the shape of a rule's state.
+  A matrix that widens stays one rule if the widening is fixed before data and journaled with the join. But each
+  step moves every weight, so old solved answers can shift after a join: "It owes the G-R9 (v) retention read."
+- On the forgetting factor: the G5 thread agrees it forgets by construction against the two reds, says "only
+  lambda = 1 is admissible", and adds: "Allowing it is Luan's call."
+
+What that does to rows B and C of the table above. Their readings are borne out by the owning thread's answer as
+relayed, which adds the scale limit and the retention read that this thread had not stated. Both rows are left as
+written. Question 3 is still Luan's.
