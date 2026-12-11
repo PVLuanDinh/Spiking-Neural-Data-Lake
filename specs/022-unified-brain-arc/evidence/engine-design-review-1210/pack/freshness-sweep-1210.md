@@ -58,9 +58,165 @@ deciding the episode-boundary rule of the posed path's return port on 2026-12-06
 port is the plan's connection 6, and what the census of 12-06 means by the unbuilt "G5 Part D2 (return path)", are
 questions for their owners. This thread does not answer them.
 
-The other terms matched nothing that contradicts the draft: no result is published for growth block 50090-50109, and
-the restricted read d0-6 has rows that its own commit calls "unread". A search of commit messages is weaker than a
-read of the records: it misses any record whose commit does not use the term.
+The other terms matched nothing that contradicts the draft. As searched at 19:31, no commit message on any ref names a
+result for growth block 50090-50109, and the restricted read d0-6 has rows that its own commit calls "unread". A search
+of commit messages is weaker than a read of the records: it misses any record whose commit does not use the term.
+
+## A third check, 20:06 CST: is each copied excerpt still in its source, word for word?
+
+The sweep compares file versions. This check compares the copied lines themselves, and it takes seconds, so it can
+be rerun right before a draft is pushed. For every `Source:` line in the four excerpt files it takes the same path at
+the newest commit of the source branch (fetched first) and looks for the copied lines there, verbatim and contiguous.
+The five files outside git are compared by their sha256.
+
+Result: 134 source lines. 128 are unchanged at the newest commit of their source, 2 have changed, and 4 cannot be
+compared this way.
+
+- Changed: Y7, a code excerpt of `feed_readout.py` copied from the join branch at f55cbc925 (the file has been edited
+  since), and E2, an excerpt of the filtered-births design copied from a third branch (its newest version is on
+  `claude/land-g3-main-1210`; item 4 above says what was added to it).
+- C7, the first draft of the join contrast, was copied from that same third branch. The join branch owns the file and
+  holds a longer, newer text (blocks Y19 to Y21). The script still counts C7 as unchanged, because the branch of pull
+  request 23 carries an old copy of the file. So for a block copied from a third branch, "unchanged" means only that
+  some branch still holds those lines.
+- Not comparable: a `git log` listing (Y10), a filtered scratch copy (the width lines of the G9 re-cut), and two lines
+  inside copied text that begin with "Source:" (in Y23 and Z20).
+
+What it cannot see: a new file, a record outside git, anything after the minute it ran, and whether lines added
+around an unchanged excerpt change what the excerpt means.
+
+The commits compared, by source label (a label with several commits was looked for at each in turn):
+
+````text
+pull/31=eeb06db64
+pull request 31=eeb06db64
+claude/project-thread-20muvq=eeb06db64|f9492207b|33ca19cd0|59fdf84de|5fa64d47e|83392dc3a|ae2306a69|4e11567cd|815445e0e|2d709726d|6380fd807
+673d69ebd=f9492207b|2d709726d|6380fd807
+pull/48=ae2306a69
+pull/66=4e11567cd
+pull/23=f9492207b
+pull/46=33ca19cd0
+pull/25=59fdf84de
+pull/19=5fa64d47e
+pull/55=815445e0e
+pull/24=83392dc3a
+origin/main=6380fd807
+origin/claude/land-g3-main-1210=2d709726d
+origin/claude/project-thread-o9kem7=580bcc4a4
+origin/claude/grown-cascade-design-1205=05536455c
+origin/claude/g9-recut-1205=20a6612ae
+origin/claude/t131-machine-rows-1209=3fcbafc00
+````
+
+Output:
+
+````text
+Source lines: 134
+  pull/31 at eeb06db64: 16 unchanged, 0 changed, 0 not there
+  pull/23 at f9492207b: 9 unchanged, 0 changed, 0 not there
+  pull/46 at 33ca19cd0: 4 unchanged, 0 changed, 0 not there
+  pull/25 at 59fdf84de: 2 unchanged, 0 changed, 0 not there
+  pull/19 at 5fa64d47e: 1 unchanged, 0 changed, 0 not there
+  pull/66 at 4e11567cd: 2 unchanged, 0 changed, 0 not there
+  origin/main at 6380fd807: 26 unchanged, 0 changed, 0 not there
+  pull/55 at 815445e0e: 1 unchanged, 0 changed, 0 not there
+  origin/claude/land-g3-main-1210 at 2d709726d: 1 unchanged, 0 changed, 0 not there
+  pull/24 at 83392dc3a: 1 unchanged, 0 changed, 0 not there
+  pull/48 at ae2306a69: 5 unchanged, 0 changed, 0 not there
+  pull request 31 at eeb06db64: 27 unchanged, 1 changed, 0 not there
+  local file: 5 unchanged, 0 changed, 0 not there
+  origin/claude/project-thread-o9kem7 at 580bcc4a4: 2 unchanged, 0 changed, 0 not there
+  claude/project-thread-20muvq at eeb06db64|f9492207b|33ca19cd0|59fdf84de|5fa64d47e|83392dc3a|ae2306a69|4e11567cd|815445e0e|2d709726d|6380fd807: 18 unchanged, 1 changed, 0 not there
+  origin/claude/grown-cascade-design-1205 at 05536455c: 1 unchanged, 0 changed, 0 not there
+  origin/claude/t131-machine-rows-1209 at 3fcbafc00: 2 unchanged, 0 changed, 0 not there
+  673d69ebd at f9492207b|2d709726d|6380fd807: 2 unchanged, 0 changed, 0 not there
+  origin/claude/g9-recut-1205 at 20a6612ae: 3 unchanged, 0 changed, 0 not there
+  not compared (no commit given for the label): {}
+  Source lines of another shape: Z20 Y10 Y23 4
+  Y7 CHANGED since f55cbc925: src/snn_data_lake/growth/feed_readout.py lines 476,552 (compared at eeb06db64)
+  C7 unchanged, found at f9492207b: docs/handoff/JOIN-CONTRAST-PREREG-DRAFT-1205.md
+  D4 unchanged, found at f9492207b: specs/022-unified-brain-arc/evidence/g4-partb/RECORD-partb-closing-1205.md
+  D5 unchanged, found at f9492207b: specs/022-unified-brain-arc/evidence/g4-part-d-amendment-DRAFT-1205.md
+  D6 unchanged, found at f9492207b: specs/022-unified-brain-arc/evidence/g4-part-d-amendment-DRAFT-1205.md
+  D7 unchanged, found at f9492207b: specs/022-unified-brain-arc/evidence/g4-part-d-amendment-DRAFT-1205.md
+  E1 unchanged, found at 2d709726d: specs/022-unified-brain-arc/evidence/A-sign-pool-births-counted-1209.md
+  E2 CHANGED since 59a8d09aa: specs/022-unified-brain-arc/evidence/g3-filtered-births-DESIGN-1208.md lines 81,119 (compared at 2d709726d)
+  ? unchanged, found at f9492207b: specs/022-unified-brain-arc/evidence/g10-posed-reader-band-DESIGN-1207.md
+  ? unchanged, found at f9492207b: specs/022-unified-brain-arc/evidence/g10-posed-reader-band-DESIGN-1207.md
+  ? unchanged, found at f9492207b: specs/022-unified-brain-arc/evidence/g10-posed-reader-band-DESIGN-1207.md
+````
+
+The script, `pack-vs-head.js`:
+
+````js
+// pack-vs-head.js: is each copied excerpt still in its source, word for word?
+// For every "Source:" line in the given pack files: a git source is compared with the same path at the commit given
+// for its label (the copied lines must appear verbatim and contiguous); a local file outside git is compared by its
+// sha256 prefix. Every Source line is counted, so a label with no commit given shows up as "not compared".
+// usage (repo root): node pack-vs-head.js "<label>=<commit>,<label>=<commit>..." <pack.md>...
+const { execFileSync } = require('child_process');
+const crypto = require('crypto');
+const fs = require('fs');
+const path = require('path');
+const [map, ...packs] = process.argv.slice(2);
+// A label may name several commits, "a|b|c": the block counts as unchanged if its lines are at any of them.
+const at = Object.fromEntries(map.split(',').map(s => { const [k, v] = s.split('='); return [k, v.split('|')]; }));
+const cache = {};
+const show = (c, p) => {
+  const k = c + ':' + p;
+  if (!(k in cache)) {
+    try { cache[k] = execFileSync('git', ['show', k], { encoding: 'utf8', maxBuffer: 1 << 28, stdio: ['ignore', 'pipe', 'ignore'] }).replace(/\r/g, ''); }
+    catch (e) { cache[k] = null; }
+  }
+  return cache[k];
+};
+let sources = 0;
+const per = {}, notCompared = {}, odd = [], diff = [];
+const tally = (label, key) => { per[label] = per[label] || { same: 0, changed: 0, missing: 0 }; per[label][key]++; };
+for (const f of packs) {
+  const L = fs.readFileSync(f, 'utf8').replace(/\r/g, '').split('\n');
+  let id = '?';
+  for (let i = 0; i < L.length; i++) {
+    const h = L[i].match(/^#{2,4} ([A-Za-z0-9]+)\. /);
+    if (h) { id = h[1]; continue; }
+    if (!/^Source: /.test(L[i])) continue;
+    sources++;
+    const loc = L[i].match(/^Source: `([^`]+)` \(a local file outside git; sha256 ([0-9a-f]+)\)/);
+    if (loc) {
+      const p = path.resolve('..', loc[1]);
+      if (!fs.existsSync(p)) { tally('local file', 'missing'); diff.push(`${id} LOCAL FILE MISSING: ${loc[1]}`); continue; }
+      const sha = crypto.createHash('sha256').update(fs.readFileSync(p)).digest('hex');
+      if (sha.startsWith(loc[2])) tally('local file', 'same');
+      else { tally('local file', 'changed'); diff.push(`${id} LOCAL FILE CHANGED: ${loc[1]}`); }
+      continue;
+    }
+    const s = L[i].match(/^Source: `([^:`]+):([^`]+)`, lines (\d+),(\d+) \(commit ([0-9a-f]+)\)/);
+    if (!s) { odd.push(id); continue; }
+    if (!(s[1] in at)) { notCompared[s[1]] = (notCompared[s[1]] || 0) + 1; continue; }
+    let k = i + 1;
+    while (k < L.length && !/^````/.test(L[k])) k++;
+    let e = k + 1;
+    while (e < L.length && !/^````\s*$/.test(L[e])) e++;
+    const body = L.slice(k + 1, e).join('\n');
+    let state = 'missing', where = '';
+    for (const c of at[s[1]]) {
+      const cur = show(c, s[2]);
+      if (cur === null) continue;
+      if (cur.includes(body)) { state = 'same'; where = c; break; }
+      state = 'changed'; where = where || c;
+    }
+    tally(s[1], state);
+    if (state === 'missing') diff.push(`${id} FILE AT NONE OF THE COMMITS GIVEN: ${s[2]} (copied from ${s[5]})`);
+    else if (state === 'changed') diff.push(`${id} CHANGED since ${s[5]}: ${s[2]} lines ${s[3]},${s[4]} (compared at ${where})`);
+    else if (where !== at[s[1]][0]) diff.push(`${id} unchanged, found at ${where}: ${s[2]}`);
+  }
+}
+console.log(`Source lines: ${sources}`);
+for (const [label, t] of Object.entries(per)) console.log(`  ${label}${at[label] ? ' at ' + at[label].join('|') : ''}: ${t.same} unchanged, ${t.changed} changed, ${t.missing} not there`);
+console.log('  not compared (no commit given for the label): ' + JSON.stringify(notCompared));
+console.log('  Source lines of another shape: ' + (odd.length ? odd.join(' ') : 'none'));
+for (const d of diff) console.log('  ' + d);
+````
 
 ## Output of the run at 19:10 CST
 
