@@ -16,6 +16,7 @@ The owning thread's own record is the authority, and a later commit there replac
 | Owner | Pull request | Head read | Last fetched (CST) |
 |---|---|---|---|
 | Join-caller thread | 31 | e8739c2e5 | 19:22 |
+| Join-caller thread, read again for Part 10 | 31 | 5b483172f | 19:41 |
 | G3 thread | 23 | f9492207b | 19:22 |
 | G3 landing branch `claude/land-g3-main-1210` | none | 2d709726d | 19:10 |
 | Reader thread | 46 | 33ca19cd0 | 19:22 |
@@ -28,7 +29,10 @@ The owning thread's own record is the authority, and a later commit there replac
 | `origin/main` | | 6380fd807 | 19:22 |
 
 Pull request 66 moved twice between the first build of this file (785fca46e, 19:14) and the fetch at 19:22. Blocks Z26
-and Z27 are from the newer head. The join branch's 56-seed refit read had not been published at 19:22.
+and Z27 are from the newer head. The join branch's 56-seed refit read had not been published at 19:22. It was committed
+there at 19:26, and a replay-coverage read followed by 19:40. Both are in Part 10, read at 5b483172f. Between the two
+join heads no file that Parts 1 and 9 copy was changed (only `read.py`, `feed_readout.py` and `tests/test_join_dose.py`
+were modified; everything else was added).
 
 # Part 1: the join thread (pull request 31) after f55cbc925
 
@@ -1459,4 +1463,329 @@ Source: `origin/main:src/snn_data_lake/growth/grown_code.py`, lines 236,237 (com
 ````text
 class GrownReturnPort:
     """Plastic afferents on ACTUAL born targets; the frozen input/out tables remain distinct."""
+````
+
+# Part 10: the join thread again, read at 5b483172f (fetched 19:41 CST)
+
+Eight commits were added to the join branch between 19:26 and 19:40 CST: the refit-recovery read's confirmatory result
+with its signatures, and a second read (replay coverage) from pre-data text to confirmatory result. At this head the
+replay-coverage result file carries no signature line; its pre-data text says its second revision is "for their
+signature".
+
+## Z40. Refit-recovery read: confirmatory result, signed by C and D, whole file
+
+Source: `pull/31:docs/handoff/join-dose/refit-confirm/RESULT-1211.md`, lines 1,74 (commit 5b483172f).
+
+````text
+# Refit-recovery read: confirmatory result (2026-12-11)
+
+Seeds 50278-50333 (56, SEEDS.md line 139, board df96618), read once. Run from a detached checkout at
+e8739c2e (the confirmatory line), all four arms. Margins: the dose read's, sha 8914df0f (rank1 0.0212,
+multi 0.0444). Reader `read.py refit`, output `READING.json`.
+
+## Checks (confirmatory line items 1-2): all hold
+
+No seed is void. NOCOIN frozen and refit equal the born read exactly. PERMUTE: frozen read HARM against
+unpermuted COIN-FROZEN at 512 on both streams; refit equals COIN-REFIT within 1e-9 everywhere.
+HALFPERM: HARM against NOCOIN-REFIT at 512 on both streams. The read is not void.
+
+## Result: the refit RECOVERS (NO-HARM in all four cells)
+
+COIN-REFIT - NOCOIN-REFIT, born lines, five-gain mean MC, n = 56:
+
+| cell | mean | lower bound (0.025) | upper bound (0.025/4) | label | frozen loss (dose form) |
+|---|---|---|---|---|---|
+| rank1 @ 512 | -0.005 | -0.013 | +0.006 | NO-HARM | -0.101 |
+| rank1 @ 1,024 | -0.002 | -0.011 | +0.010 | NO-HARM | -0.121 |
+| multi @ 512 | +0.013 | +0.002 | +0.027 | NO-HARM | -0.093 |
+| multi @ 1,024 | +0.009 | -0.003 | +0.023 | NO-HARM | -0.116 |
+
+Recovered fraction (seeds with frozen loss below the margin excluded by name):
+
+| cell | n (excluded) | median | quartiles | minimum | seeds below 0.5 |
+|---|---|---|---|---|---|
+| rank1 @ 512 | 56 (0) | 0.94 | 0.74-1.15 | 0.36 | 3 |
+| rank1 @ 1,024 | 56 (0) | 0.93 | 0.80-1.16 | 0.48 | 1 |
+| multi @ 512 | 53 (3: 50282, 50304, 50331) | 1.12 | 0.88-1.55 | 0.27 | 2 |
+| multi @ 1,024 | 54 (2: 50330, 50331) | 1.01 | 0.86-1.33 | 0.53 | 0 |
+
+Refit gain (report only, no credit for re-pointing): 24-34 seeds per cell have COIN-REFIT above
+NOCOIN-REFIT. All-lines refit (report only, overfit-confounded): -0.004 to +0.010 at 512 and 1,024.
+
+Input gain 1.0 alone (report only, kept beside the primary): COIN-REFIT - NOCOIN-REFIT is rank1 +0.002
+/ -0.007 and multi -0.006 / +0.015 at 512 / 1,024 (97.5% lower bounds -0.021 / -0.034 and -0.034 /
+-0.017).
+
+## Claim, in scope
+
+After seed-law joins with the re-pointing coin (five-gain mean over input gains 0.1-10), refitting Z's
+readout on the born lines from the stream's own training half wins the frozen readout's loss back to
+within the margins at 512 and 1,024 units, on E1's rank1 and multi streams. C's sentence, word for word:
+"a recovers result makes the coin's retention cost refit-dependent, conditional on replay coverage and
+a per-readout refit at sleep; it does not by itself make the coin cost-free."
+
+Caveats that bind it:
+- Gain 1.0 (C's text, verbatim, replacing the confirmatory line item 4 sentence on C+D's signature):
+  "At the brain's own input gain 1.0 (report-only, not sized), multi reads −0.006 at 512 and +0.015 at
+  1,024, with lower bounds −0.034 and −0.017, inside the 0.044 margin. The pilot's −0.10 to −0.13 at
+  gain 1.0 (4 seeds) did not repeat."
+- The refit sees the same training data the born fit saw (best case for a replay refit), and every refit is
+  in an overfit regime (256 features plus bias on 299 rows): fair as a paired contrast, not as absolute
+  levels.
+- Seed-law joiners, not grown units; no bound for grown joiners.
+- One readout per stream; whether a refit costs other readouts on the same lines is not measured.
+
+Signed by C and D (2026-12-11 ~01:27Z) as RECOVERS, NO-HARM in all four cells; both recomputed the
+cells, and D checked the instrument checks from READING.json.
+
+## Note for Luan
+
+- **Refit-dependent.** Recovery needs a per-readout refit at sleep plus replay coverage, so the cost
+  moves from "lost" to "must be refit".
+- **The tail.** Minimum recovered fraction 0.27; up to 3 seeds per cell below 0.5.
+- **Scope.** Seed-law joiners, born lines, best-case refit (the born fit's own training data),
+  overfit regime.
+
+D's one-line trade: re-pointing toward seed-law joiners costs a fitted readout a third to half of its
+memory until it is refit, and a best-case refit at sleep brings it back within margin. The open
+question for live use is replay coverage, which is unmeasured.
+
+The live coin stays OFF (REPOINT_RULE).
+````
+
+## Z41. Replay-coverage read: pre-data text, second revision, whole file
+
+Source: `pull/31:docs/handoff/join-dose/REPLAY-COVERAGE-PREDATA-DRAFT-1211.md`, lines 1,112 (commit 5b483172f).
+
+````text
+# Replay-coverage read: pre-data text, r2 (2026-12-11, C+D ruling ~01:34Z; for their signature)
+
+r2 changes (C+D ruling on the uncounted pilot, PR 31 9f655c45; written before any confirmatory seed):
+1. The primary stays COIN-REFIT(f) - NOCOIN-FROZEN, but only at f in {1.0, 0.9}: 4 cells, HARM at
+   one-sided 0.025/4, NO-HARM at 0.025; f* is read from these two. The join-only contrast
+   COIN-REFIT(f) - NOCOIN-REFIT(f) and the separator NOCOIN-REFIT(f) - NOCOIN-FROZEN are co-reported
+   at every f.
+2. f 0.5 / 0.25 / 0.1 are report-only, still run on every confirmatory seed. Timing, disclosed: this
+   change came after the uncounted pilot and before any confirmatory data, because those cells are set
+   by the feature count (at most 150 training rows against 257 features), not by the join.
+3. Dev finding, D's wording (not a signed live rule): "A refit after a join must have more training
+   rows than readout features (with this ridge). Below that, a partial refit loses more than keeping
+   the frozen readout, join or not (dev pilot on 4 seeds here, re-read on the confirmatory seeds at
+   f 0.5 to 0.1, report-only). Otherwise the readout stays frozen." It replaces the r1 "0.86" wording.
+4. Sizing on the f 0.9 cell, upper 80% pilot SD, larger stream wins (replaces r1's f 0.5): rank1 sd
+   0.0293 -> n 47; multi sd 0.0240 -> n 9; n = 47 (under cap 64; plain SD 17 / 3).
+5. HALFPERM moves to the confirmatory seeds: at f 1.0 it must read HARM against NOCOIN-FROZEN on both
+   streams, or the whole read is VOID. Reason, named: on the pilot, rank1's HALFPERM read only "LOSS
+   BEYOND MARGIN, NOT SHOWN" at 4 seeds (multi HARM).
+
+r1 (signed 82bf6d31) follows; where r2 above differs, r2 governs.
+
+# r1 text
+
+r1 folds C+D's six conditions of 2026-12-11 ~01:29Z on r0 (ce695c22). Part (A) accepted as drafted.
+
+Asked for by the coordinator (2026-12-11 ~01:28Z) after the signed refit-recovery read (PR 31
+96ba975e / e70c6913), whose open question for live use is replay coverage: does sleep hold enough of
+each readout's training data to refit it? Dev-only measurement plus a desk inventory; no live brain, no
+lake write. The live coin stays OFF (REPOINT_RULE). Nothing is built or run before C+D sign and seeds
+are claimed.
+
+## 0. Who already owns what (checked first)
+
+- **R2 / T103 owns replay itself** (PLAN-FINAL:1208-1226; pre-registration
+  specs/022-unified-brain-arc/evidence/r2-typed-replay-hydration.md). It hydrates bounded sleep replay
+  from typed lake records (event identity, cursor, recency/uniform baseline). Its inventory (section 1)
+  already names two stores: the interaction learner's ring (saved whole in `interaction_learner.json`)
+  and the grower's `(percept, category)` buffer, `buffer_cap` 1000, process-local, not in the lake;
+  "no percept or transition record exists in the lake" (r2 section 1 item 8). It does NOT measure how
+  much training data a refit after a reservoir join needs. This read takes no part of R2's build; it
+  measures a requirement R2 would have to meet before any live join with the coin.
+- **R3 / T104** reads replay's contribution to learning, not refit sufficiency.
+- **GAP4** holds the posed problems' episode grid (the posed readers' teaching data).
+- **Journal piece 2** keeps the journal out of memory; it changes where events live, not how many.
+- **"R2" in the join notes** ("joins stay off until readout widening (R2)") is the readout-widening
+  row, a different R2. This text says "readout widening" for it.
+No existing row owns "coverage needed for a refit after a join". This read fills that gap and cites R2
+for everything about how replay is held.
+
+## 1. Questions
+
+- **(A, desk)** For each fitted readout of `Brain.reservoir` (feed_readout.RESERVOIR_READ_SITES, 21
+  sites), what training data does a sleep refit have today: where it lives, how much, bounded by what?
+- **(B, dev)** On the dose read's pools, what fraction f of a readout's training half must a refit see
+  to win the coin's loss back to within the margin?
+
+## 2. Part A: inventory (no run)
+
+One row per RESERVOIR_READ_SITES entry that fits weights: (site, readout kind, training data source,
+retained across a sleep or restart yes/no, bound (ring size / buffer_cap / episode grid), refit path
+exists yes/no, owner). Read from code at a named commit; "unknown" is allowed, by name. Recorded as a
+table in this read's record; no code change.
+
+## 3. Part B: coverage curve (dev seeds)
+
+- Pools, joins, arms, streams, gains and seeds law as the dose read (DOSE-READ r1 + pre-confirmatory
+  line) at the 1,024 mark only.
+- **Refit at coverage f:** Z's ridge refit (E1 law) on the LAST round(f x 299) rows of the training
+  half (R2's recency baseline), scored on the full held-out half. f in {1.0, 0.9, 0.5, 0.25, 0.1}
+  (0.9 added, fold 1). Born lines only.
+- **Primary contrast:** COIN-REFIT(f) - NOCOIN-FROZEN (the memory the brain would hold with no join and
+  no refit), per stream and f: 10 cells. Labels: the pre-confirmatory line item 3 rule, with HARM's
+  one-sided alpha 0.025/10 (Bonferroni over 10 cells, fold 1) and NO-HARM at 0.025 per cell.
+- **Separator (report):** NOCOIN-REFIT(f) - NOCOIN-FROZEN, the cost of refitting from less data with
+  no join at all. At f < 0.86 the refit has fewer rows than features (257), so it loses for data
+  reasons alone; this column says how much.
+- **Join-only contrast (report, fold 4):** COIN-REFIT(f) - NOCOIN-REFIT(f) at each f.
+- **Coverage threshold f* (fold 3):** the smallest tested f such that every tested f at or above it
+  reads NO-HARM on both streams. If none: "no tested coverage
+  recovers", never extrapolated. f* is a dev number for this pool and these streams, not a live bound.
+- Report: recovered fraction at each f (as the refit read: exclusions by name, minimum, count below
+  0.5), and the input gain 1.0 cell beside, report-only.
+- Margins: the dose read's, sha 8914df0f.
+
+## 4. Checks (seed VOID by name, or the read is not run)
+
+- f = 1.0 reproduces the refit read's COIN-REFIT exactly (same raster, same rows).
+- NOCOIN-REFIT(1.0) equals the born MC exactly.
+- Monotone plant: HALFPERM (the refit read's) at f = 1.0 reads HARM against NOCOIN-FROZEN on both
+  streams.
+- A row-subset red: refitting on rows from the held-out half is refused (no test leakage).
+
+## 5. Pilot, sizing, seeds
+
+Pilot 4 fresh dev seeds, never counted. Confirmatory n is sized at f = 0.5, fixed now (fold 2), on the
+upper 80% pilot SD of that cell's primary contrast, larger stream wins, floor 8, cap 64 (above 64 goes back to D). Cost: one
+1,024 mark, four refits per cell, under a minute per seed.
+
+## 6. What it cannot say
+
+- f* is bound by this fit's 299 training rows, 257 features and ridge 1e-2: a count for E1 on this
+  pool, never a live coverage rule (fold 5).
+- E1's streams are stationary, so this read tests the AMOUNT of training data, not its recency. A
+  recent-only buffer on non-stationary input is not covered (fold 6).
+
+- Real coverage on the live brain: the lake holds no percept or transition record (R2 section 1); the
+  ring and buffer are process-local. Part A says what exists; whether it is enough for a given site
+  needs that site's own f*.
+- Posed answers (none REACHES ANSWERS today), grown joiners, other readouts on the same lines.
+- The overfit regime of every refit here (fewer rows than features below f 0.86) makes f* specific to
+  E1's ridge (1e-2); a stronger ridge could move it (report, not tuned).
+````
+
+## Z42. Replay-coverage read: pilot result (never counted), whole file
+
+Source: `pull/31:docs/handoff/join-dose/cov-pilot/RESULT-PILOT-1211.md`, lines 1,44 (commit 5b483172f).
+
+````text
+# Replay-coverage pilot: result (2026-12-11, never counted, unlabelled)
+
+Seeds 48483-48486 (SEEDS.md line 140, board e3853d0), DEV only, run from a detached checkout at
+4690c149 (text r1 82bf6d31). Arms COIN, NOCOIN, HALFPERM (on NOCOIN) at the 1,024 mark. Margins: the
+dose read's, sha 8914df0f (rank1 0.0212, multi 0.0444). Reader `read.py cov`, output `READING.json`.
+
+## Checks
+
+- No seed is void: f = 1 reproduces the refit read exactly, NOCOIN is exact, law_met holds.
+- **HALFPERM gate: FAILS on rank1.** HARM on multi; rank1 reads "LOSS BEYOND MARGIN, NOT SHOWN" (mean
+  below -margin, but at 4 seeds the 0.025/10 bound does not cross). By the reader's rule the read is
+  VOID (PLANTS_DID_NOT_FIRE) and unlabelled. It is the same 4-seed power pattern as the refit pilot's
+  PERMUTE check; C+D rule how the check moves.
+
+## Pilot values (unlabelled; five-gain mean, n = 4)
+
+| cell | COIN-REFIT(f) - NOCOIN-FROZEN | NOCOIN-REFIT(f) - NOCOIN-FROZEN (data-only) | COIN-REFIT(f) - NOCOIN-REFIT(f) (join-only) |
+|---|---|---|---|
+| rank1 f 1.0 | -0.005 | 0.000 | -0.005 |
+| rank1 f 0.9 | -0.018 | -0.014 | -0.004 |
+| rank1 f 0.5 | -0.147 | -0.148 | +0.000 |
+| rank1 f 0.25 | -0.134 | -0.134 | -0.000 |
+| rank1 f 0.1 | -0.150 | -0.144 | -0.006 |
+| multi f 1.0 | -0.037 | 0.000 | -0.037 |
+| multi f 0.9 | -0.058 | -0.020 | -0.038 |
+| multi f 0.5 | -0.206 | -0.192 | -0.014 |
+| multi f 0.25 | -0.257 | -0.263 | +0.006 |
+| multi f 0.1 | -0.250 | -0.272 | +0.023 |
+
+Recovered fraction, median (minimum): rank1 0.99 (0.65) at f 1.0, 0.83 (0.62) at 0.9, and negative from
+0.5 down; multi 0.73 (0.49) at 1.0, 0.59 (0.40) at 0.9, and negative from 0.5 down.
+
+## What the pilot shows (not a claim)
+
+Below f 0.9 the refit loses far more than the join did, and almost all of it comes from refitting on
+fewer rows: the no-join refit at the same f loses the same amount. At f 0.5 and below the training rows
+(at most 150) are fewer than the features (257). In this overfit regime a partial-replay refit is worse
+than keeping the frozen readout, whether or not a join happened. The join-only part stays small at
+every f.
+
+## Sizing (fixed at f 0.5, fold 2)
+
+On the upper 80% SD bound: rank1 n 77 (sd 0.038), multi 21, so n = 77, ABOVE cap 64. Goes back to D
+before any claim (r1 section 5). Plain SD: 27 and 9.
+````
+
+## Z43. Replay-coverage read: confirmatory result, whole file
+
+Source: `pull/31:docs/handoff/join-dose/cov-confirm/RESULT-1211.md`, lines 1,52 (commit 5b483172f).
+
+````text
+# Replay-coverage read: confirmatory result (2026-12-11)
+
+Seeds 50334-50380 (47, SEEDS.md line 141, board 4901e1b), read once, from a detached checkout at
+64db0a76 (r2, signed by C+D). Arms COIN, NOCOIN, HALFPERM at the 1,024 mark. Margins: the dose read's,
+sha 8914df0f (rank1 0.0212, multi 0.0444). Reader `read.py cov`, output `READING.json`.
+
+## Checks: all hold
+
+No seed is void. f = 1 reproduces the refit read exactly, NOCOIN is exact, and law_met holds.
+HALFPERM at f 1.0 reads HARM against NOCOIN-FROZEN on both streams (r2 item 5), so the read is not void.
+
+## Result: f* = 1.0
+
+COIN-REFIT(f) - NOCOIN-FROZEN, five-gain mean, n = 47 (lower bound 0.025, upper bound 0.025/4):
+
+| cell | mean | lower | upper | label |
+|---|---|---|---|---|
+| rank1 f 1.0 | -0.003 | -0.016 | +0.013 | NO-HARM |
+| rank1 f 0.9 | -0.014 | -0.026 | +0.002 | LOSS WITHIN MARGIN |
+| multi f 1.0 | +0.014 | +0.001 | +0.030 | NO-HARM |
+| multi f 0.9 | -0.013 | -0.025 | +0.003 | NO-HARM |
+
+f* = 1.0: only the full training half recovers within the margin on both streams. At f 0.9, rank1's
+97.5% lower bound (-0.026) passes its margin (0.021). Nearly all of that loss is data-only: the no-join
+refit at f 0.9 loses -0.013 by itself, against -0.001 join-only.
+
+## Co-reported at every f (report only)
+
+| f | rank1: join-only / data-only | multi: join-only / data-only |
+|---|---|---|
+| 1.0 | -0.003 / 0.000 | +0.014 / 0.000 |
+| 0.9 | -0.001 / -0.013 | +0.010 / -0.022 |
+| 0.5 | -0.007 / -0.113 | +0.004 / -0.158 |
+| 0.25 | -0.009 / -0.129 | -0.001 / -0.209 |
+| 0.1 | -0.003 / -0.111 | -0.001 / -0.220 |
+
+Recovered fraction (one seed excluded per stream by name: rank1 50344, multi 50380), median (minimum,
+seeds below 0.5): rank1 0.89 (0.59, 0) at f 1.0 and 0.80 (0.48, 1) at 0.9; multi 1.17 (0.46, 3) and
+0.94 (-0.03, 7). From f 0.5 down the median is at or below 0 on both streams.
+
+D's dev finding (r2 item 3) is re-read on 47 seeds: below the feature count (f 0.5 to 0.1, at most 150
+rows against 257 features), a partial refit loses 0.11 to 0.22, far more than keeping the frozen
+readout, and the join adds almost nothing to that (join-only within ±0.01).
+
+## Claim, in scope
+
+On E1's rank1 and multi streams at 1,024 units, a born-line refit after seed-law joins with the coin
+wins the loss back to within the margin only from the full training half (f* = 1.0 of the tested
+1.0 / 0.9). f* is bound by this fit's 299 training rows, 257 features and ridge 1e-2: a count for E1 on
+this pool, never a live coverage rule. E1's streams are stationary, so this tests amount, not recency.
+Seed-law joiners; no bound for grown joiners. Real coverage on the live brain is not measured (the lake
+holds no percept or transition record; R2/T103 owns replay). The live coin stays OFF (REPOINT_RULE).
+````
+
+## Z44. The live caller at the newer head: the re-pointing rule line
+
+Source: `pull/31:src/snn_data_lake/growth/feed_readout.py`, lines 480,480 (commit 5b483172f).
+
+````text
+REPOINT_RULE = "OFF 2026-12-11 (C+D): no live re-pointing until a read attributes a gain to it"
 ````
