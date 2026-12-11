@@ -401,3 +401,14 @@ fixed at 5877aab61 by pointing both reds at `_refit_once`. Their assertions are 
      the next sleep.
   3. Each sleep writes one `percept_sleep` row to the lake (scale: one small row per sleep). Each percept
      birth row carries `birth_mark`. Older builds ignore both.
+
+## 12. RS4 read (2026-12-11 ~14:20Z): brain-level R2-c7, dev seed 15000, flag off: PASS
+
+- Tree: pin of e686a8020 (the sec 11 build) with the PR 55 instrument blob 7b8f5def overlaid (the machine
+  counted run's instrument). Driver: PR 55 r2_resumable_campaign.py, `--seeds 15000 --job r2`, cloud
+  platform, stdlib perception tier. One job, 552 s.
+- `c7_seed`: ok True. K1g True, K1g_planted True, chrono clean and scored, arms complete, positive control
+  True. Reds CROSS, O_buf, DUP, REORDER, HELDOUT, MISSING, INSTRUMENT, VOCAB and WIDTH all fire. Every
+  planted percept red is refused with the guard on and flagged with the guard off.
+- Rows: /mnt/project-files/g3/rs4-15000/ (rows.jsonl, driver-log.jsonl, driver.out). Dev seed, cloud
+  platform: a reading of this build, not a counted run, and nothing about the machine tier.
