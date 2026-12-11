@@ -79,6 +79,14 @@ prune switch and skip.
 byte. So the three causes (T4 sign, per-refit seed c2418a74, tie order bf9ca4581) account for the whole difference in
 these arms. No other compose commit is needed to explain it.
 
+**Run-path files that also differ (added 2026-12-10, A+B ruling; check PENDING).** Between ci-in-build-1201 and the
+composed tree, three reservoir files on the CI1 run path differ: `kernel_tick`, `kernel_state` and `recurrent_pool`
+(D4 Phase B ports, autapse delays, matched-scale opt-in). The revert check above covers the grower only, not these.
+Whether they change what CI1 sees is the pool-digest check: one dev recording (seed 990101, the route-(i) wrap) through
+PROJ + pool on both trees, fixed 600 ticks, state digest and feature digest compared byte for byte
+(pool_digest_check.py, s5 pins). It runs inside the heavy lock before freeze. Equal: one line here. Differ: a fourth
+cause is traced and added to this section, and the s3 dispositions are re-checked.
+
 ## 2. E_REFIT and E_DEFAULT: 3 vs 25 units
 
 At seed 750_090, task 1, pre-compose 6380fd807 grows 3 units and the composed tree grows 25. Traced: on the composed
@@ -225,8 +233,8 @@ Evidence (outside git, in lanes/tickets/CI1-CLASS-INCREMENTAL/compose-amendment-
 | derive.jsonl | its output (s3) | c00e7cfcfe5d31da4e3c789e292e55c21b6dad2faa08a289d5df1fe213ea4994 |
 | bis.py | the third-cause bisect probe (s1) | d9a8209375cb5629459d07c33575a0ed3ae7c59cc2b3c4d6cfb7bfe4c7ea9440 |
 | run_pending_lock.sh | the PENDING-LOCK cells (s3): skips a finished cell; PATH=/usr/bin first; --dry mode; pins CI1_HEAD and CI1_PYD_SHA12 to this tree; calls the dev-only runner copy | e5810b9a03208ad12c3d64027cc3979879c61004ff86abb5ba8d262b1aae2c63 |
-| run_pending_lock.ps1 | the PENDING-LOCK launcher (s3): ExitCode handle fix; runs red_dev_seed, then the pool-digest check, before the E pass; no pid-692 wait (it exited) | 44c4ea2da7ae3b00bdc8cd90635d4308b5e4d3dd928b5c030b0b760d1dff2bc2 |
+| run_pending_lock.ps1 | the PENDING-LOCK launcher (s3): ExitCode handle fix; runs red_dev_seed, then the pool-digest check, before the E pass; no pid-692 wait (it exited) | 174dc8906b4b7b9e7c14227b93db0483353adbca4ea29852a3308f0b15e6806e |
 | red_wrong_tree.py | the s5 wrong-tree red | d6260593737ac7193cb3a0c7aa4dd5e2de00787a079cf56e4b3123adbd9eab8a |
 | run_ci1_devcompose.py | dev-only copy for the PENDING-LOCK measurement; the frozen runner is unchanged; which tree CI1 calibrates is A+B's (c), ruled Option 2 (s5). Diff vs run_ci1.py (sha256 01e95acd...), three lines: line 39 BUILD = land-g3-1210; line 69 reads run_ci1_calibration.sh by absolute path (the copy sits one folder down); one line in cmd_task wraps ci1_stream.seed_block to admit exactly dev seed 990101 and pass every other seed through (route (i), 2026-12-10) | 1544c73a2f96b9c16bf51bd7dbfae9fa2edd68489c32d9f04b0d3226325f20fd |
 | red_dev_seed.py | the seed-wrap red: execs the copy's one wrap line; 990101 -> dev; 990102, 0, 999999 still REFUSED; CI1 blocks pass through. Runs first inside the lock (the battery's GATE-LIVE forbids python until then); result PENDING-LOCK | 2625be1602293bac47ccb19309fb656b9a17c7651ff4ffdef6431b812038483a |
-| pool_digest_check.py | s5 item 4: one brain per tree (1201, composed), E_SCOPED task 1, the same first 4 recordings, a fixed 600 ticks, the driver's pool_digest; result PENDING-LOCK, goes to the coordinator before freeze | e6265ae9572a3e12d828c6bde8b7a6f8695acb802c575d1f5bf3cd1b812fd68b |
+| pool_digest_check.py | s5 item 4: one brain per tree (1201, composed), E_SCOPED task 1, one dev recording through PROJ + pool, a fixed 600 ticks; state digest (the driver's pool_digest) and feature digest (every percept observed); a probe failure is logged NOT MEASURED and does not stop the E/P passes; result PENDING-LOCK, goes to the coordinator before freeze | 3c917163eed2bfdbc690742b5511e49069852bd202276011b63af38fadd3e6f5 |
