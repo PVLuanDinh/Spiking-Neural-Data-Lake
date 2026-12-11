@@ -2700,3 +2700,8 @@ reaches beyond that arm is this row's and the owner's to say. This note adds no 
 - **Reach.** The ruling's words name readouts. Other learners are already bound by P4b, and a designed forgetting
   mechanism anywhere would meet P4b first. Forgetting in effect, where earlier solves are overwritten, stays with
   G-R9 (v).
+- **DATED 2026-12-11, reviewers A+B's joint ruling on the first near case (approved under the owner's standing rule for
+  review-and-debate outcomes):** the incumbent DELTA refit's buffer_cap window forgets by design under the 2026-12-11
+  ruling; it stays until its replacement passes its reds; no live change made by this note. Until the replacement
+  switches on, it is a disclosed P4b finding. The opt-in homeostatic `stack.stabilize` gets the same reproducing red
+  before anything turns it on.

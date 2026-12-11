@@ -1919,6 +1919,10 @@ and `Brain._sleep_caps` holds `structural` only. The sleep tick keeps `Structura
     anatomical and categorical relational readings become properties OF this projection (which labels and layers it
     reaches; which readouts couple), each ablated separately.
 
+  - **DATED 2026-12-11 (owner, 2026-12-11 02:15 CST, verbatim: "Readout that forgets by design is not acceptable";
+    reviewers A+B's joint recommendation, approved under the owner's standing rule):** the incumbent DELTA refit's
+    buffer_cap window forgets by design under the 2026-12-11 ruling; it stays until its replacement passes its reds;
+    no live change made by this note. Detail: `evidence/g5-readout-variants.md`, "DATED NOTE 2026-12-11".
   G-R5.
 - **G6 / T114 — sleep and durable memory (the owner's #4), after R2/R3.**
   - (a) Measure the incumbent sleep pruners first. Each owes a pre-registered neuter-A/B bar; a
