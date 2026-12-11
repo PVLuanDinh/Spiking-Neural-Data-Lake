@@ -22,6 +22,23 @@ the DISCLOSURE line in `gates/growth_coverage_gate.report` and reopen the wire w
 
 The nondeterminism baseline is measured in the same run (two live brains) and pinned by IDENTITY
 (`snap.t`, the wall clock), never by a count.
+
+KEEP-THE-SIGN AMENDMENT, DATED 2026-12-11, PRE-DATA (A+B via the coordinator 16:11Z; written and
+committed before the amended arm is run on any platform). Cites the T0 ruling of 2026-12-06
+(g3-t0-baseline.md "NEUTER AMENDMENT", A+B union relay 11:21Z): T4's Dale bound consumes each unit's
+drawn sign (neurogenesis_engine._refit: model.signs and sign_resolve read placement[i][2]), so a
+neuter that forces sign = 1 is not a placement-position null. Finding behind it (win32 landing run,
+"PLACEMENT HAS GAINED A LIVE READER": grown_units, readout_charge): on linux at seed 0 the three
+drawn signs are all +1, so the forced 1 equals the draw and the null held by coincidence; the win32
+real perception tier grows other units, some drawn -1.
+- Construction: the T0 helpers (`_neuter_place`, `_neuter_place_labeled`): depth and layer to
+  (0.2, "Layer 2"), x/y to the site centre, each unit KEEPS its drawn sign, RNG consumed as live.
+- PREDICTION (written first): the amended neuter equals live on EVERY key (wall clock aside), on
+  linux and on win32. If the live-reader message still fires with the sign kept, that is a REAL
+  finding (placement's position fields gained a reader), never a re-pin.
+- Red (B): a neuter whose signs are forced to a value OTHER than the drawn one (each drawn sign
+  flipped; the platform-neutral form of "forced to 1", which equals the draw on linux) moves
+  keys, i.e. reproduces the false "live reader" on every platform.
 """
 
 from __future__ import annotations
