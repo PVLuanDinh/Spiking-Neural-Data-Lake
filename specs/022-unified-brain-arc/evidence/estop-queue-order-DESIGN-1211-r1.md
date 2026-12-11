@@ -207,3 +207,7 @@ arm" would assert the very ordering bug that the file's own xfail,
 
 The re-pin should assert only that `b.tick()` precedes `_pump_cockpit(b, turns, acts)` in the
 loop. The order inside `_pump_cockpit` is left to O5's red.
+
+### Test record (r1.2, head before push)
+
+The 11 related test files (cockpit, daemon, refit yield, G0 correction, efferent boundary, self-clear, and 5 more) ran in the CI two-pass form. The parallel pass (`-n 4 --dist loadgroup -m "not timing and not pool"`) gave 146 passed. The serial pass (`-m "timing or pool"`) gave 13 passed. One fold came out of the first parallel run: `tests/test_g0_correction.py::test_turns_correction_never_dispatches_command` pinned the old 3-field Turns entry, and it now expects the stop epoch as a fourth field. Self-checks: learn_daemon, cockpit and grower all OK.
