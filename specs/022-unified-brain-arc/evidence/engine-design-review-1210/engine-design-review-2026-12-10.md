@@ -248,6 +248,10 @@ new mechanism. Steps 1 and 3 list what their outcomes mean; the other steps do n
    inform connections 3 and 6. It needs three things that do not exist yet: a rule from step 3 and a unit source, which steps 1 and 3 can
    show is needed but cannot supply; a restore that accepts a grown pool; and a caller for the join path. Growing
    the pool past 256 units is the arm row G3 holds for Luan's ratification (decision 5). It is not small.
+
+   *Dated correction, 2026-12-11 (UTC).* Pool growth past 256 units does not wait for a ratification. The owner's
+   growth target was on record from 2026-10-29, and Luan answered again on 2026-12-10 (section 7, decision 5). The
+   build work this step names is unchanged.
 5. **Then choose among the contested candidates** on what steps 1 to 4 showed, one row each.
 6. **Composition last.** Re-read finding 10 on the fixed code, with a per-output error signal against the scalar
    reward as control, after step 2.
@@ -283,6 +287,10 @@ The five safety files are never a target of any rung.
 Decisions 3, 4 and 5 can be answered now. Decisions 1, 2 and 7 are put here so they are not decided by default;
 their recommendations are to wait for a named read. Decision 6 needs options from the reviewers first.
 
+*Dated note, 2026-12-11 (UTC).* Decisions 3 and 4 were answered by Luan on 2026-12-10 and are in the plan (rows G9
+and G10). Decision 5 is closed: see the dated correction under it. Decision 6 has the reviewers' options now, as
+relayed: see under it. The coordinator's note says Luan answers decision 6 together with decision 2.
+
 1. **If a presized twin ties the growing engine on learning, retention and cost, what happens to growth?** P4d
    says a part of the diagram that fails its test is not claimed and Luan decides on the evidence. Options: (a)
    keep growth as drawn and keep testing at larger sizes; (b) treat growth as switching on reserved units, which
@@ -294,6 +302,11 @@ their recommendations are to wait for a named read. Decision 6 needs options fro
    from the units those answers read; (b) nothing is barred, and old answers are re-checked and repaired after
    each sleep; (c) measure the damage first. Row G6 already bars a prune that unsolves a problem. Recommended: (c); step 4 would need a
    sleep-plasticity and prune leg for this, which it does not have yet.
+
+   *Dated note, 2026-12-11 (UTC).* One kind of disturbance has been measured since this was written: re-pointing
+   at a join. The join thread's reviewers signed the reads and a ruling on 2026-12-11. They are set out in the
+   design (`engine-design-2026-12-10.md`, row P20b) and in `join-connection-picking-research-1210.md`, section 0.
+   The record that measured the cost leaves the trade to Luan under this decision.
 3. **Should the end-to-end row G9 gain a retention endpoint** (problem 1 asked again after problems 2 and 3)?
    Recommended: yes.
 4. **Should recursive self-improvement become plan row G10** as in section 6? Recommended: yes, rungs 0 and 1
@@ -302,14 +315,42 @@ their recommendations are to wait for a named read. Decision 6 needs options fro
    the brain make neurons and then feed them. Step 4 as written grows the pool, so it needs this answer: either ratify
    pool growth for a scratch-brain slice only, or step 4 runs with a fixed pool and new reader lines. Recommended:
    ratify for the scratch slice only.
+
+   *Dated correction, 2026-12-11 (UTC).* This question had an answer on record when it was asked, and this thread
+   had not read it. The G3 pre-registration on `main` carries a "DATED ADDENDUM 2026-10-29 (owner growth target for
+   the N > 256 arm; pre-data; no G3 data read)". It records the owner's answer, "Grow steadily to build new neurons
+   to eventually gain cognition and consciousness", and the launcher's binding reading of it: "The target is STEADY
+   growth with NO CEILING. Reservoir growth is not capped at any N." Luan answered again on 2026-12-10 at 21:03Z, in
+   agreement: "The reservoir may grow past its current 256 units when new neurons join it". The coordinator's note of
+   2026-12-11: "Decision 5 is answered and comes off Luan's list." The recommendation above is withdrawn. What neither
+   owner sentence states is listed in the design (`engine-design-2026-12-10.md`, row P6d) and is not asked here. The
+   records are copied in `pack/EXCERPTS-after-d21-1210.md` (blocks Y1 and Y2) and `pack/RELAYS-coordinator-1211.md`.
 6. **When a teacher corrects an answer, does the correction change that one item or the rule?** No options are
    offered yet; the reviewers should draft them. It sets the correction rule's test (gap 3).
+
+   *Options, added 2026-12-11 (UTC).* Reviewers C and D, who signed block 50050, have agreed four options and a
+   recommendation. The text below is the coordinator's relay of 01:00:58Z, word for word (note N4 in
+   `pack/RELAYS-coordinator-1211.md`). This thread read no signed file for them. When the reviewers write one, that
+   file replaces this copy. The relay also says: "Luan answers decision 6 with decision 2 at catch-up."
+
+   ````text
+   A. Item only. The re-teach writes an append-only supersede row (item, old label, new label, teacher, time) in the replay store and the adopted records, and readers take the newest. The item red is a measured read on the reader as built: count every saved answer before and after and name any loss outside the item, with such losses going to decision 2. If it can't pass on shared lines (block 50070), A is not buildable now and the plan says so. A wrong rule needs item-by-item fixes.
+   B. Rule. A closed-form (Santurkar-family) rewrite changes similar items. It disturbs saved answers by design, so it is decision 2's question and collides with P4b; "similar" can't be known from one example; it needs the install's guards plus a scope test.
+   C (recommended). Item now, rule by evidence. A applies. A rule change is proposed when at least k = 3 corrections on distinct items move the same old label to the same new label (k fixed pre-data). It is trialled at sleep on a copy and adopted only if it (1) fixes the corrected items, (2) fixes held-out probes from never-taught items under a keyed rule, and (3) loses no saved answer outside scope (scope defined in the line). Otherwise it is held and journaled. Until decision 2 is answered, it may change only unsaved answers.
+   D. The teacher's scope mark: a later hint into C only.
+   Owed under C: supersede rows plus the measured item read (including its failure case), and a pre-data line for k, the probe key and scope. Feature-based rules (not label-based) would need their own amendment.
+   ````
+
+   Recommended: C, which is the reviewers' own recommendation. This review adds nothing to their text.
 7. **Does decision C have to hold in the first slice?** Step 4 can use plain random units, or units wired by
    decision C's rules. Using plain units first would be a waiver for the slice only; decision C's own tests still
    decide its parts. Recommended: wait for steps 1 and 3; if plain units cannot learn the task, the question changes.
 
 Not Luan's, but needs an owner: one thread to run the A/B that reduces the three growth forms to one (P2). The
 project's coordinator can assign it after step 3.
+
+*Dated note, 2026-12-11 (UTC).* The coordinator parked this A/B "until the filtered-births guard row and the T4
+reader settle" (note N3 in `pack/RELAYS-coordinator-1211.md`).
 
 ## 8. Risks
 
