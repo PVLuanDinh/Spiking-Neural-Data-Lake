@@ -1,0 +1,220 @@
+# Freshness sweep of the evidence pack (2026-12-10, run at 19:10 CST)
+
+What it is: a read-only script that takes every excerpt source named in `pack/EXCERPTS-*.md` (a path and the commit
+it was copied at) and every whole-file copy in `pack/`, and looks for a newer, different version of the same path on
+the remote: on `origin/main`, on every pull request head and on every branch head. It is this thread's instrument,
+not project code. It runs no test and builds no brain.
+
+Why: twice on 2026-12-10 this thread quoted a copy that was older than its owner's record (plan row G3's "waits for
+the owner" beside an answer of 10-29, and a snapshot of the join design from a third branch). A check that only asks
+"does the quote match my copy" cannot see that.
+
+How to read the output. `current`: no head holds a newer, different version of that path. `STALE`: at least one head
+does; up to four are listed, newest first, with the size of the difference. A whole-file copy is compared with every
+version of the file of the same name.
+
+**What it cannot see.**
+
+1. A new file. A result written to a new file name is not a newer version of any path excerpted here. The join
+   thread's dose read was found by reading that pull request's commit list, not by this script.
+2. A record outside git: the project library, the board, a chat message, a file on a machine.
+3. Whether a newer version changes the meaning of the lines that were quoted. Each STALE row was read by hand; what
+   was found is in `EXCERPTS-sweep-1210.md` and in `debate/d2-round2-fold.md`.
+4. Seven whole-file copies were not found by name on `main` or on any pull request head (`no-source`), because the
+   name search covered those heads only. They were checked by hand at 19:24 with `git log --all` on each file name.
+   Five exist in git only as this folder's own copies: three reviewer sign-offs that came from the project library
+   (A-sign-filtered-guard-counted-1210, A-sign-pool-births-counted-1209, REVIEWER-B-UNIT-SOURCE-COUNTED-1208), and two
+   research notes that equal the local files under `research/` byte for byte. Two have a newer version on the branch
+   `claude/land-g3-main-1210`: `g3-filtered-births-DESIGN-1208.md` (two added notes that its scripts were promoted to
+   a module; nothing else) and `g3-learnability-look-1208.md` (eight added lines, a planted resume check, copied as
+   block Z31 of `EXCERPTS-sweep-1210.md`). The project library itself was not re-read.
+5. Anything after the minute it ran. The join branch had moved four times in the forty minutes before it, and pull
+   request 66 moved twice in the twelve minutes after it (found by a fetch at 19:22).
+
+Recurring use: run it before a draft is pushed, and again before a review round is briefed.
+
+## Output of the run at 19:10 CST
+
+````text
+remote heads: 364 (66 pull requests, 298 branches); not yet local: 0
+
+== Excerpt sources (40 paths)
+current  f55cbc925 docs/handoff/FREEZE-JOIN-CONTRAST-1205.md
+current  580bcc4a4 docs/handoff/G3-FEED-DESIGN-OPTIONS-1204.md
+current  f55cbc925 docs/handoff/JOIN-CALLER-BATTERY-OWED.md
+current  f55cbc925 docs/handoff/JOIN-CALLER-DESIGN-1205.md
+STALE    59a8d09aa docs/handoff/JOIN-CALLER-DESIGN-1205.md  (cited version last changed 2026-12-05T09:12:08Z; 1 newer version(s))
+    2026-12-05T09:26:35Z  claude/project-thread-a4e6s9 = pull/31/head e8739c2e5 (+1 more heads): 30 insertions(+)
+current  f55cbc925 docs/handoff/JOIN-COIN-RESCALE-AMENDMENT-1211.md
+current  f55cbc925 docs/handoff/JOIN-CONTRAST-PREREG-DRAFT-1205.md
+STALE    59a8d09aa docs/handoff/JOIN-CONTRAST-PREREG-DRAFT-1205.md  (cited version last changed 2026-12-05T09:06:17Z; 2 newer version(s))
+    2026-12-06T01:50:31Z  claude/project-thread-a4e6s9 = pull/31/head e8739c2e5: 420 insertions(+), 2 deletions(-)
+    2026-12-05T11:36:54Z  claude/reservoir-v4-followups-1205 = pull/47/head 3db7535f2: 412 insertions(+), 2 deletions(-)
+current  f55cbc925 docs/handoff/JOIN-POOL-CONTRAST-PLAN-DRAFT-1205.md
+current  f55cbc925 docs/handoff/JOIN-SCALE-NOTE-1205.md
+current  580bcc4a4 docs/handoff/RULING-THE-RESERVOIR-1205.md
+current  f55cbc925 docs/handoff/join-contrast-pilot/README.md
+current  f55cbc925 docs/handoff/join-dose/DOSE-READ-PREDATA-DRAFT-1211.md
+current  f55cbc925 docs/handoff/join-dose/NOCOIN-ARM-PREDATA-DRAFT-1211.md
+current  f55cbc925 docs/handoff/join-pool-confirm/README.md
+current  f55cbc925 docs/handoff/join-pool-m320/README.md
+current  f55cbc925 docs/handoff/join-pool-pilot/README.md
+current  c919c1839 docs/handoff/join-scale/CONNECTION-PICKING-CHECKS-1211.md
+current  f55cbc925 docs/handoff/phase-b/DEBATE-ITEMS-2-1205.md
+current  3fcbafc00 docs/handoff/readout-encoding/CONTEST-TEXT-DRAFT-1205.md
+current  3fcbafc00 docs/handoff/readout-encoding/READOUT-ENCODING-DESIGN-DRAFT-1205.md
+current  f55cbc925 docs/handoff/recurrence-reach/ANSWERS-REREAD-PREDATA-DRAFT-1205.md
+current  f55cbc925 docs/handoff/recurrence-reach/RESULT-1205.md
+current  59a8d09aa specs/022-unified-brain-arc/evidence/A-sign-pool-births-counted-1209.md
+current  05536455c specs/022-unified-brain-arc/evidence/GROWN-CASCADE-DESIGN-1205.md
+current  59a8d09aa specs/022-unified-brain-arc/evidence/g10-posed-reader-band-DESIGN-1207.md
+STALE    6380fd807 specs/022-unified-brain-arc/evidence/g2-taught-problems.md  (cited version last changed 2026-11-01T15:58:08-06:00; 1 newer version(s))
+    2026-12-05T19:55:51-06:00  claude/g2-aii-fold5-1204 = pull/19/head 5fa64d47e: 154 insertions(+)
+STALE    59a8d09aa specs/022-unified-brain-arc/evidence/g2-taught-problems.md  (cited version last changed 2026-11-01T15:58:08-06:00; 1 newer version(s))
+    2026-12-05T19:55:51-06:00  claude/g2-aii-fold5-1204 = pull/19/head 5fa64d47e: 154 insertions(+)
+STALE    59a8d09aa specs/022-unified-brain-arc/evidence/g3-filtered-births-DESIGN-1208.md  (cited version last changed 2026-12-08T22:40:10-06:00; 1 newer version(s))
+    2026-12-10T15:34:52-06:00  claude/land-g3-main-1210 2d709726d: 4 insertions(+), 4 deletions(-)
+STALE    6380fd807 specs/022-unified-brain-arc/evidence/g3-growth-loop.md  (cited version last changed 2026-11-01T13:39:02-06:00; 4 newer version(s))
+    2026-12-06T04:49:57Z  claude/g10-engine-binder-1205 = pull/44/head 46094d503 (+8 more heads): 450 insertions(+)
+    2026-12-06T02:43:47Z  claude/posed-trial-door-1206 = pull/50/head 3deb0fad0 (+1 more heads): 433 insertions(+)
+    2026-12-05T19:17:37Z  claude/g10-engine-generation-1205 = pull/40/head 2c80dc3db (+2 more heads): 430 insertions(+)
+    2026-12-05T10:10:40Z  claude/g3-separability-reader-1205 = pull/43/head 6c4df7b0b: 272 insertions(+)
+current  59a8d09aa specs/022-unified-brain-arc/evidence/g4-part-d-amendment-DRAFT-1205.md
+current  59a8d09aa specs/022-unified-brain-arc/evidence/g4-partb/RECORD-partb-closing-1205.md
+current  6380fd807 specs/022-unified-brain-arc/evidence/g4-wiring-prior.md
+STALE    6380fd807 specs/022-unified-brain-arc/evidence/g5-readout-variants.md  (cited version last changed 2026-11-01T15:58:06-06:00; 2 newer version(s))
+    2026-12-05T17:45:54Z  claude/project-thread-2qdymg = pull/25/head 59fdf84de: 248 insertions(+)
+    2026-12-05T08:34:23Z  claude/g5-d2c-1205 = pull/37/head 34ef8aa7a: 199 insertions(+)
+STALE    6380fd807 specs/022-unified-brain-arc/evidence/g6-sleep-durable-memory.md  (cited version last changed 2026-10-15T15:43:44-05:00; 1 newer version(s))
+    2026-12-06T04:18:25Z  claude/project-thread-b9wpb4 = pull/24/head 83392dc3a: 35 insertions(+)
+current  6380fd807 specs/022-unified-brain-arc/evidence/g7-organizing-unit.md
+STALE    6380fd807 specs/022-unified-brain-arc/evidence/g9-campaign-prereg-DRAFT.md  (cited version last changed 2026-11-01T16:23:13-06:00; 2 newer version(s))
+    2026-12-11T01:03:27Z  claude/project-thread-a4e6s9 = pull/31/head e8739c2e5: 2 insertions(+)
+    2026-12-05T13:37:22-06:00  claude/g9-recut-1205 = pull/29/head 20a6612ae: 368 insertions(+), 1 deletion(-)
+STALE    20a6612ae specs/022-unified-brain-arc/evidence/g9-campaign-prereg-DRAFT.md  (cited version last changed 2026-12-05T13:37:22-06:00; 1 newer version(s))
+    2026-12-11T01:03:27Z  claude/project-thread-a4e6s9 = pull/31/head e8739c2e5: 3 insertions(+), 368 deletions(-)
+STALE    673d69ebd specs/022-unified-brain-arc/evidence/posed-sleep-install-DESIGN-1207.md  (cited version last changed 2026-12-07T21:05:19Z; 2 newer version(s))
+    2026-12-08T00:36:52Z  claude/land-g3-main-1210 2d709726d (+1 more heads): 150 insertions(+)
+    2026-12-07T22:33:15Z  claude/project-thread-gtfq8l = pull/59/head bee886f31: 92 insertions(+)
+STALE    6380fd807 specs/022-unified-brain-arc/tasks.md  (cited version last changed 2026-12-03T14:08:29-06:00; 4 newer version(s))
+    2026-12-10T13:11:17-06:00  claude/project-thread-6w8qr7 = pull/65/head b6137fa12: 3 insertions(+), 1 deletion(-)
+    2026-12-08T04:09:51Z  claude/checkpoint-boot-1205 = pull/42/head 11a61a03d: 1 insertion(+)
+    2026-12-07T23:19:43Z  claude/project-thread-rxmtbu = pull/55/head 815445e0e: 1 insertion(+), 4 deletions(-)
+    2026-12-05T18:37:16Z  claude/project-thread-6ycc2d = pull/46/head 33ca19cd0 (+1 more heads): 1 insertion(+), 3 deletions(-)
+STALE    f55cbc925 src/snn_data_lake/growth/feed_readout.py  (cited version last changed 2026-12-11T00:36:23Z; 1 newer version(s))
+    2026-12-11T01:06:31Z  claude/project-thread-a4e6s9 = pull/31/head e8739c2e5: 400 insertions(+), 2 deletions(-)
+current  6380fd807 src/snn_data_lake/growth/wiring_prior.py
+current  f55cbc925 src/snn_data_lake/reservoir/recurrent_pool.py
+STALE    6380fd807 src/snn_data_lake/reservoir/recurrent_pool.py  (cited version last changed 2026-12-05T03:44:00-06:00; 9 newer version(s))
+    2026-12-11T00:36:23Z  claude/project-thread-a4e6s9 = pull/31/head e8739c2e5: 1086 insertions(+), 188 deletions(-)
+    2026-12-10T13:30:35-06:00  claude/land-g3-main-1210 2d709726d: 548 insertions(+), 20 deletions(-)
+    2026-12-07T23:16:13-06:00  claude/final-compose-1208-pr18 6982957be (+1 more heads): 66 insertions(+)
+    2026-12-05T23:22:57Z  claude/wg-wide-1205 = pull/49/head 98a22e900: 90 insertions(+), 162 deletions(-)
+STALE    6380fd807 tests/test_recurrent_pool.py  (cited version last changed 2026-11-03T23:56:09-06:00; 2 newer version(s))
+    2026-12-11T00:36:23Z  claude/project-thread-a4e6s9 = pull/31/head e8739c2e5: 138 insertions(+), 8 deletions(-)
+    2026-11-07T16:17:30-06:00  claude/arc7-d10rev-1107 271db979c (+2 more heads): 4 insertions(+), 4 deletions(-)
+
+== Whole-file copies (15 files)
+no-source A-sign-filtered-guard-counted-1210.md  (not found by name on main or any pull request head)
+no-source A-sign-pool-births-counted-1209.md  (not found by name on main or any pull request head)
+no-source REVIEWER-B-UNIT-SOURCE-COUNTED-1208.md  (not found by name on main or any pull request head)
+current  T131-GROWTH-ROW-PREDATA-DRAFT-1206.md  = newest docs/handoff/readout-encoding/T131-GROWTH-ROW-PREDATA-DRAFT-1206.md (2026-12-06T20:10:38Z, claude/project-thread-6ycc2d = pull/46/head)
+differs  T131-TAIL-FIX-BLOCK50070-RESULT-1210.md  from every version of docs/handoff/readout-encoding/T131-TAIL-FIX-BLOCK50070-RESULT-1210.md (1 versions); newest 2026-12-11T00:07:13Z claude/project-thread-6ycc2d = pull/46/head 33ca19cd0: 6 insertions(+)
+STALE    T131-TAIL-FIX-DESIGN-DRAFT-1206.md  matches an older version of docs/handoff/readout-encoding/T131-TAIL-FIX-DESIGN-DRAFT-1206.md; newest 2026-12-11T00:10:12Z claude/project-thread-6ycc2d = pull/46/head 33ca19cd0: 72 insertions(+)
+current  engine-structure-2026-09-25.md  = newest specs/022-unified-brain-arc/evidence/engine-structure-2026-09-25.md (2026-09-25T12:44:05-05:00, arc7-close-pre-rebase-1130)
+current  g10-alpha-learnability-RESULT-1206.md  = newest specs/022-unified-brain-arc/evidence/g10-alpha-learnability-RESULT-1206.md (2026-12-06T22:09:23Z, claude/grown-cascade-design-1205 = pull/45/head)
+current  g10-composition-alpha-route-DESIGN-1206.md  = newest specs/022-unified-brain-arc/evidence/g10-composition-alpha-route-DESIGN-1206.md (2026-12-06T22:53:31Z, claude/grown-cascade-design-1205 = pull/45/head)
+current  g10-generator-contract-DRAFT-2026-12-05.md  = newest specs/022-unified-brain-arc/evidence/g10-generator-contract-DRAFT-2026-12-05.md (2026-12-05T16:47:18Z, claude/g10-engine-binder-1205 = pull/44/head)
+current  g10-selection-s1-RESULT-2026-12-07.md  = newest specs/022-unified-brain-arc/evidence/g10-selection-s1-RESULT-2026-12-07.md (2026-12-07T00:19:26Z, claude/project-thread-zyf1rq = pull/28/head)
+no-source g3-filtered-births-DESIGN-1208.md  (not found by name on main or any pull request head)
+no-source g3-learnability-look-1208.md  (not found by name on main or any pull request head)
+no-source reservoir-ruling-research-2026-12-05.md  (not found by name on main or any pull request head)
+no-source selection-learning-research-2026-12-06.md  (not found by name on main or any pull request head)
+````
+
+## The script
+
+````js
+// fresh-sweep2.js: is any excerpt or whole-file copy in the evidence pack older than the newest record anywhere on the remote?
+// Run from the repo root: node fresh-sweep2.js
+// Scans origin's branch heads AND pull request heads. Reads only; fetches missing heads by name (FETCH_HEAD).
+const { execFileSync } = require('child_process');
+const fs = require('fs');
+const git = (...a) => { try { return execFileSync('git', a, { encoding: 'utf8', maxBuffer: 1 << 28, stdio: ['ignore', 'pipe', 'ignore'] }); } catch (e) { return ''; } };
+const R = 'specs/022-unified-brain-arc/evidence/engine-design-review-1210';
+const BR = 'refs/heads/claude/project-thread-6w8qr7';
+const short = s => s.slice(0, 9);
+
+const ls = git('ls-remote', 'origin', 'refs/pull/*/head', 'refs/heads/*').trim().split('\n').filter(Boolean).map(l => l.split('\t'));
+const missing = ls.filter(([sha]) => git('cat-file', '-t', sha).trim() !== 'commit');
+console.log(`remote heads: ${ls.length} (${ls.filter(x => x[1].startsWith('refs/pull/')).length} pull requests, ${ls.filter(x => x[1].startsWith('refs/heads/')).length} branches); not yet local: ${missing.length}`);
+for (let i = 0; i < missing.length; i += 40) git('fetch', '-q', 'origin', ...missing.slice(i, i + 40).map(x => x[1]));
+const still = ls.filter(([sha]) => git('cat-file', '-t', sha).trim() !== 'commit');
+if (still.length) console.log(`WARN: ${still.length} heads could not be fetched: ${still.slice(0, 5).map(x => x[1]).join(', ')}`);
+// one entry per distinct head commit, keeping every ref name that points at it
+const heads = new Map();
+for (const [sha, ref] of ls) { if (!heads.has(sha)) heads.set(sha, []); heads.get(sha).push(ref.replace(/^refs\/(heads\/)?/, '')); }
+
+// 1. excerpt sources
+const cited = new Map(); // path -> Set(commit)
+for (const f of fs.readdirSync(`${R}/pack`).filter(f => f.startsWith('EXCERPTS-'))) {
+  const t = fs.readFileSync(`${R}/pack/${f}`, 'utf8');
+  for (const m of t.matchAll(/Source: `[^:`]+:([^`]+)`, lines \d+,\d+ \(commit ([0-9a-f]+)\)/g)) {
+    if (!cited.has(m[1])) cited.set(m[1], new Set()); cited.get(m[1]).add(m[2]);
+  }
+}
+// 2. whole-file copies: resolve by basename on pull request heads and main
+const copies = fs.readdirSync(`${R}/pack`).filter(f => !f.startsWith('EXCERPTS-') && f !== 'join-law-replica-1210.md');
+const copyPaths = new Map(); // basename -> Set(path)
+const prHeads = ls.filter(x => x[1].startsWith('refs/pull/') || x[1] === 'refs/heads/main').map(x => x[0]);
+for (const sha of new Set(prHeads)) {
+  for (const p of git('ls-tree', '-r', '--name-only', sha).split('\n')) {
+    const b = p.split('/').pop();
+    if (copies.includes(b) && !p.startsWith(R)) { if (!copyPaths.has(b)) copyPaths.set(b, new Set()); copyPaths.get(b).add(p); }
+  }
+}
+const allPaths = new Set([...cited.keys()]);
+for (const s of copyPaths.values()) for (const p of s) allPaths.add(p);
+
+// 3. every head's blob for every path
+const versions = new Map(); // path -> Map(blob -> [sha...])
+const plist = [...allPaths];
+for (const sha of heads.keys()) {
+  for (const line of git('ls-tree', sha, '--', ...plist).split('\n')) {
+    const m = line.match(/^\d+ blob ([0-9a-f]+)\t(.+)$/); if (!m) continue;
+    if (!versions.has(m[2])) versions.set(m[2], new Map());
+    const v = versions.get(m[2]); if (!v.has(m[1])) v.set(m[1], []); v.get(m[1]).push(sha);
+  }
+}
+const lastTouch = (sha, p) => { const o = git('log', '-1', '--format=%ct %cI', sha, '--', p).trim().split(' '); return { t: +o[0] || 0, iso: o[1] || '?' }; };
+const stat = (a, b) => git('diff', '--shortstat', a, b).trim().replace(/^1 file changed, /, '') || 'identical';
+const names = sha => heads.get(sha).slice(0, 2).join(' = ');
+
+console.log(`\n== Excerpt sources (${cited.size} paths)`);
+for (const [p, commits] of [...cited].sort()) {
+  const v = versions.get(p) || new Map();
+  const dated = [...v].map(([blob, shas]) => ({ blob, shas, ...lastTouch(shas[0], p) })).sort((a, b) => b.t - a.t);
+  for (const c of commits) {
+    const cb = git('rev-parse', '-q', '--verify', `${c}:${p}`).trim();
+    const ct = lastTouch(c, p);
+    const newer = dated.filter(d => d.blob !== cb && d.t > ct.t);
+    if (!newer.length) { console.log(`current  ${short(c)} ${p}`); continue; }
+    console.log(`STALE    ${short(c)} ${p}  (cited version last changed ${ct.iso}; ${newer.length} newer version(s))`);
+    for (const d of newer.slice(0, 4)) console.log(`    ${d.iso}  ${names(d.shas[0])} ${short(d.shas[0])}${d.shas.length > 1 ? ` (+${d.shas.length - 1} more heads)` : ''}: ${stat(cb, d.blob)}`);
+  }
+}
+console.log(`\n== Whole-file copies (${copies.length} files)`);
+for (const b of copies.sort()) {
+  const mine = git('rev-parse', '-q', '--verify', `${BR}:${R}/pack/${b}`).trim();
+  const ps = [...(copyPaths.get(b) || [])];
+  if (!ps.length) { console.log(`no-source ${b}  (not found by name on main or any pull request head)`); continue; }
+  for (const p of ps) {
+    const v = versions.get(p) || new Map();
+    const dated = [...v].map(([blob, shas]) => ({ blob, shas, ...lastTouch(shas[0], p) })).sort((a, b2) => b2.t - a.t);
+    const top = dated[0];
+    if (v.has(mine) && top.blob === mine) console.log(`current  ${b}  = newest ${p} (${top.iso}, ${names(top.shas[0])})`);
+    else if (v.has(mine)) console.log(`STALE    ${b}  matches an older version of ${p}; newest ${top.iso} ${names(top.shas[0])} ${short(top.shas[0])}: ${stat(mine, top.blob)}`);
+    else console.log(`differs  ${b}  from every version of ${p} (${dated.length} versions); newest ${top.iso} ${names(top.shas[0])} ${short(top.shas[0])}: ${stat(mine, top.blob)}`);
+  }
+}
+````
