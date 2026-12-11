@@ -231,3 +231,33 @@ The 11 related test files (cockpit, daemon, refit yield, G0 correction, efferent
 
 Tests: 148 passed in the parallel pass and 13 in the serial pass, across the same 11 files. The
 cockpit self-check is OK.
+
+## r1.4: the swap must never swallow a stop (A+B HIGH, relays 2026-12-11 13:02Z)
+
+1. Pass-through. The swapped `apply_observed` forwards EMERGENCY_STOP, the one latch-setting
+   command, straight to the real passage, and refuses motion only. HOME and RETRACT_ALL are
+   latch CLEARS that also move the arm, so for a stale turn they stay refused.
+2. The classifier check no longer counts a stop intent as an arm motion. A stale "stop" turn is
+   never refused before `respond()`.
+3. Single-threaded for the whole swap. The `apply_observed` callers in src are
+   `AutonomousArm.step` (4 sites), `LiveBrain.chat` and `Acts.pump`. All of them run on the
+   daemon's tick thread, and the swapped `respond()` holds that thread. The threads src does
+   start are compute pools (connectome_router, global_workspace, region_wiring, r_stdp), the
+   telemetry compactor and the cockpit's HTTP server. None of them calls the arm, and the HTTP
+   thread never touches it by design (that is why `Acts` and `Turns` exist).
+4. Found while building B's red: chat stop words ("stop", "halt", "freeze", ...) reach the gate
+   through `LiveBrain`'s raw `self.arm.arm.apply("EMERGENCY_STOP")` (live_brain.py ~517), not
+   through `apply_observed`. So a typed stop never passed through the swap at all. That raw call
+   is the only one in chat, and it sends only EMERGENCY_STOP. Chat MOTION has `apply_observed`
+   as its one path.
+
+Reds:
+- `test_r14_a_stop_inside_a_swapped_respond_reaches_the_gate`: inside a swapped `respond()`, a
+  stop sent through `apply_observed` trips the latch, a motion is refused, and the passage is
+  restored. Mutant (pass-through removed): it fails.
+- `test_r14_a_stop_typed_during_a_stop_runs_after_the_clear` (B): the stop is applied after the
+  clear, nothing moves, no motion_refused entry is recorded, and the passage is restored. It
+  stays green under that mutant, because of finding 4.
+
+Tests: 150 passed in the parallel pass and 13 in the serial pass (same 11 files). The cockpit
+self-check is OK.

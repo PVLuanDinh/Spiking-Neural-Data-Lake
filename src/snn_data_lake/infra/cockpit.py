@@ -311,18 +311,30 @@ class Turns:
 
     @staticmethod
     def _is_arm(brain, text):
-        return brain.brain._nl.interpret(text).get("kind") == "arm"
+        """An arm MOTION intent. A stop intent is not one: an E-STOP always reaches the gate."""
+        it = brain.brain._nl.interpret(text)
+        return it.get("kind") == "arm" and it.get("command") != "EMERGENCY_STOP"
 
     @staticmethod
     def _respond_without_motion(brain, text):
         """r1.3 (A): the refusal sits WHERE MOTION IS APPLIED, not only where intent is
         classified. For this one respond(), the arm's tapped passage (`apply_observed`, the one
-        path chat motion takes) records the command and returns the current state, unmoved. A
-        turn whose intent was misclassified as non-arm still keeps its non-arm reply."""
+        path chat motion takes) refuses MOTION: it records the command and returns the current
+        state, unmoved. EMERGENCY_STOP, the one latch-setting command, passes straight through to
+        the real passage (r1.4, A+B HIGH: a swap must never swallow a stop). A turn whose intent
+        was misclassified as non-arm still keeps its non-arm reply.
+
+        Single-threaded for the whole swap: every `apply_observed` caller (AutonomousArm.step,
+        LiveBrain.chat, Acts.pump) runs on the daemon's tick thread, and this respond() holds that
+        thread, so nothing else can call the swapped method meanwhile. The cockpit's HTTP thread
+        never touches the arm (Acts and Turns exist for exactly that reason)."""
         arm = brain.brain.arm
+        real = arm.apply_observed
         refused = []
 
         def refuse(cmd, deliberate=False):
+            if cmd == "EMERGENCY_STOP":
+                return real(cmd, deliberate=deliberate)
             refused.append(cmd)
             return arm.arm.state()
 

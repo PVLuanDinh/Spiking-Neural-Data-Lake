@@ -322,3 +322,41 @@ def test_r13_the_refusal_sits_where_motion_is_applied(brain, monkeypatch):
     assert _same(homed, _theta(brain))
     assert brain.brain.arm.arm.state().get("effector") == effector, "the effector moved"
     assert "apply_observed" not in vars(brain.brain.arm), "the passage was not restored"
+
+
+def test_r14_a_stop_inside_a_swapped_respond_reaches_the_gate(brain):
+    from snn_data_lake.infra.cockpit import Turns
+
+    seen = []
+
+    def fake_respond(text, human=False):  # a reflex-shaped stop sent through the passage
+        seen.append(brain.brain.arm.apply_observed("EMERGENCY_STOP"))
+        brain.brain.arm.apply_observed(MOVE_A)
+        return {"reply": "ok", "route": "test"}
+
+    brain.respond = fake_respond
+    homed = _theta(brain)
+    out, refused = Turns._respond_without_motion(brain, "anything")
+    assert brain.brain.arm.arm.stopped, "the swap swallowed an E-STOP"
+    assert seen[0]["stopped"] is True
+    assert refused == [MOVE_A]
+    assert _same(homed, _theta(brain), tol=0.05)
+    assert "apply_observed" not in vars(brain.brain.arm), "the passage was not restored"
+
+
+def test_r14_a_stop_typed_during_a_stop_runs_after_the_clear(brain):
+    from snn_data_lake.infra.cockpit import Turns
+
+    acts = Acts()
+    turns = Turns(acts)
+    brain.brain.arm.arm.apply("EMERGENCY_STOP")
+    acts.observe(brain)
+    tc = turns.submit("stop")  # typed during the stop
+    _self_clear(brain)
+    acts.observe(brain)  # the epoch moved
+    homed = _theta(brain)
+    turns.pump(brain)
+    assert brain.brain.arm.arm.stopped, "a stop typed during a stop was refused after the clear"
+    assert "motion_refused" not in turns.result(tc)
+    assert _same(homed, _theta(brain), tol=0.05)
+    assert "apply_observed" not in vars(brain.brain.arm), "the passage was not restored"
