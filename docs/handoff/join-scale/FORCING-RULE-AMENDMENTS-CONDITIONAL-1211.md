@@ -102,3 +102,13 @@ count is unchanged: PRES = 1. G3's owner signed B for stage 2 eligibility, with 
   substance, and the coordinator settled on it (06:44:51Z).
 - C's remark that PRES hub growth is "wrong at scale" was corrected by C: the PRES/BASE max I
   out-degree ratio is roughly constant, ~3.3x (63/19, 90/28, 119/34 at 1,024/2,048/4,096).
+
+
+## F. Dated corrections (2026-12-11 06:59Z, after stage 2; C+D)
+
+- B1's sentence that PRES "removes most joiner autapses" is **wrong**. PRES keeps them: stage 2 counted
+  95 / 143 / 188 joiner autapses under PRES vs BASE 85 / 135 / 175 (1,024 / 2,048 / 4,096, 8 seeds),
+  because a redrawn self-entry can draw self again from its class.
+- The static eigenvalue red's self-weight bound is to be re-checked on PRES pools (forcing gate 2 line).
+- Stage 2 FAILED both candidates (forcing-stage2/RESULT-1211.md, b70c8440); neither amendment is in
+  effect. A second gate on fresh seeds is drafted in FORCING-GATE2-PREDATA-DRAFT-1211.md.
