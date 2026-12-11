@@ -3,7 +3,9 @@
 Stage 2: python read.py full <out dir> <margin sha> -> refuses unless the committed MARGIN.json at
 that sha equals the born files' margin, then opens arms-*.json and prints the reading (+ sizing).
 Confirmatory (pre-confirmatory line 2026-12-11): python read.py confirm <out dir> <margin sha> ->
-margins are the PILOT's committed MARGIN.json at that sha (section 4); COIN and NOCOIN only."""
+margins are the PILOT's committed MARGIN.json at that sha (section 4); COIN and NOCOIN only.
+Refit-recovery (REFIT-RECOVERY-PREDATA-DRAFT-1211.md r1): python read.py refit <out dir> <margin
+sha> -> the dose read's committed margins; plants read when their cells exist."""
 
 import json
 import pathlib
@@ -24,6 +26,22 @@ def _load(out, kind):
 
 def main(stage, out, sha=None):
     born = _load(out, "born")
+    if stage == "refit":
+        shown = subprocess.run(
+            ["git", "show", f"{sha}:{COMMITTED}"], capture_output=True, text=True, check=True
+        ).stdout
+        cells = _load(out, "arms")
+        arms = {c["arm"] for c in cells}
+        reading = fr.refit_reading(
+            born,
+            cells,
+            json.loads(shown)["margins"],
+            permute="PERMUTE" if "PERMUTE" in arms else None,
+            halfperm="HALFPERM" if "HALFPERM" in arms else None,
+        )
+        reading["margin_sha"] = sha
+        print(json.dumps(reading, indent=1))
+        return
     if stage == "confirm":
         shown = subprocess.run(
             ["git", "show", f"{sha}:{COMMITTED}"], capture_output=True, text=True, check=True

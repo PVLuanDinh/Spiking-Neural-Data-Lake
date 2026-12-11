@@ -1821,11 +1821,15 @@ def dose_born(seed, streams=DOSE_STREAMS):
     return cells, fits, rasters
 
 
-def dose_arm(seed, arm, snaps, meta, fits, rasters, streams=DOSE_STREAMS):
+def dose_arm(seed, arm, snaps, meta, fits, rasters, streams=DOSE_STREAMS, raster_plant=None):
     """One arm's cells: at each mark and gain, a copy of the mark's pool runs the stream (built from
     that pool's encoder; born rows are prefix-stable), and the frozen born readout reads units
     0..255 on the held-out half; spike differences against the born raster are counted, and the
-    joiners' firing rates are reported as quantiles DOSE_RATE_QUANTILES (C+D item 4, report)."""
+    joiners' firing rates are reported as quantiles DOSE_RATE_QUANTILES (C+D item 4, report).
+    Refit-recovery read r1 (REFIT-RECOVERY-PREDATA-DRAFT-1211.md): the same raster also gives the
+    refit cells, E1's capacity refit on units 0..255 ("mc_refit") and on every unit
+    ("mc_refit_all", report). `raster_plant(raster, seed)` (the tests' raster-level plants) edits
+    the whole raster before every read."""
     import copy
 
     from snn_data_lake.reservoir import recurrent_pool as rp
@@ -1833,13 +1837,17 @@ def dose_arm(seed, arm, snaps, meta, fits, rasters, streams=DOSE_STREAMS):
     cells = []
     for name in streams:
         for mark, snap in sorted(snaps.items()):
-            mcs, diffs, rates = [], [], []
+            mcs, diffs, rates, refit, refit_all = [], [], [], [], []
             for g in POOL_GAINS:
                 pool = copy.deepcopy(snap)
                 inputs, ys = pool_stream(seed, name, pool)
                 full = pool_raster(pool, inputs, "drive", g)
+                if raster_plant is not None:
+                    full = raster_plant(full, seed)
                 born = full[:, : rp.N]
                 mcs.append(e1_score(born, ys, fits[name, g]))
+                refit.append(e1_capacity(born, ys))
+                refit_all.append(e1_capacity(full, ys))
                 diffs.append(int(np.count_nonzero(born != rasters[name, g])))
                 joiner = full[:, rp.N :].mean(axis=0)
                 rates.append(
@@ -1858,6 +1866,10 @@ def dose_arm(seed, arm, snaps, meta, fits, rasters, streams=DOSE_STREAMS):
                     "mc": float(np.mean(mcs)),
                     "spike_diff_by_gain": diffs,
                     "joiner_rate_quantiles_by_gain": rates,
+                    "mc_refit_by_gain": refit,
+                    "mc_refit": float(np.mean(refit)),
+                    "mc_refit_all_by_gain": refit_all,
+                    "mc_refit_all": float(np.mean(refit_all)),
                     "retargeted": meta["retargeted_by_mark"][str(mark)],
                     "law_not_met": meta["law_not_met"],
                 }
@@ -1866,13 +1878,14 @@ def dose_arm(seed, arm, snaps, meta, fits, rasters, streams=DOSE_STREAMS):
 
 
 def dose_seed(seed, arms=(("COIN", True, None), ("NOCOIN", False, None))):
-    """Every cell of one seed: (born cells, arm cells). `arms` = (name, coin, wrap) triples; the
-    pilot adds the tests' PLANT-FLIP. Runs only on seeds the caller took from the board."""
+    """Every cell of one seed: (born cells, arm cells). `arms` = (name, coin, wrap) triples, or
+    (name, coin, wrap, raster_plant); the pilots add the tests' plants. Runs only on seeds the
+    caller took from the board."""
     born, fits, rasters = dose_born(seed)
     cells = []
-    for name, coin, wrap in arms:
+    for name, coin, wrap, *plant in arms:
         snaps, meta = dose_snapshots(seed, coin=coin, wrap=wrap)
-        cells += dose_arm(seed, name, snaps, meta, fits, rasters)
+        cells += dose_arm(seed, name, snaps, meta, fits, rasters, raster_plant=(plant or [None])[0])
     return born, cells
 
 
@@ -1924,12 +1937,13 @@ def dose_voids(born_cells, cells):
     return {s: sorted(v) for s, v in voids.items()}
 
 
-def dose_diffs(cells, arm, base, stream, mark, gain=None, skip=()):
-    """Paired per-seed differences arm - base at (stream, mark): five-gain mean, or one gain."""
+def dose_diffs(cells, arm, base, stream, mark, gain=None, skip=(), key="mc"):
+    """Paired per-seed differences arm - base at (stream, mark): five-gain mean, or one gain;
+    `key` "mc" (frozen), "mc_refit" or "mc_refit_all"."""
     by = {}
     for c in cells:
         if c["stream"] == stream and c["n"] == mark and c["seed"] not in skip:
-            v = c["mc"] if gain is None else c["mc_by_gain"][c["gains"].index(gain)]
+            v = c[key] if gain is None else c[f"{key}_by_gain"][c["gains"].index(gain)]
             by.setdefault(c["seed"], {})[c["arm"]] = v
     return [v[arm] - v[base] for _, v in sorted(by.items()) if arm in v and base in v]
 
@@ -1979,6 +1993,116 @@ def dose_sizing(cells, margins, voids, *, cap=POOL_CAP):
         }
     n = max(v["n"] for v in per.values())
     return {"per_stream": per, "n": n, "over_cap": n > cap, "cap": cap}
+
+
+def refit_voids(born_cells, cells):
+    """Refit-recovery r1 section 4, beside dose_voids: NOCOIN-REFIT must equal the born MC exactly
+    at every mark and gain (the born raster, the born fit's data, E1's law)."""
+    born = {(c["seed"], c["stream"]): c for c in born_cells}
+    voids = {}
+    for c in cells:
+        if (
+            c["arm"] == "NOCOIN"
+            and c["mc_refit_by_gain"] != born[c["seed"], c["stream"]]["mc_by_gain"]
+        ):
+            voids.setdefault(c["seed"], []).append(
+                f"NOCOIN_REFIT_NOT_EXACT {c['stream']} n={c['n']}"
+            )
+    return voids
+
+
+def _per_seed(cells, arm, stream, mark, key, skip):
+    return {
+        c["seed"]: c[key]
+        for c in cells
+        if c["arm"] == arm and c["stream"] == stream and c["n"] == mark and c["seed"] not in skip
+    }
+
+
+def refit_reading(born_cells, cells, margins, *, permute=None, halfperm=None):
+    """Refit-recovery r1 section 3: COIN-REFIT - NOCOIN-REFIT (born lines) labelled at 512 and
+    1,024 by dose_label; "recovers" = NO-HARM in all four. Report: the recovered fraction at 512 and
+    1,024 (seeds whose frozen loss is below the margin listed and excluded), refit gain, the
+    all-lines contrast, every mark's means and the gain 1.0 cell. On the pilot, the plants: the
+    `permute` arm's frozen read must read HARM against COIN's frozen read at 512 and its refit
+    must equal COIN's within 1e-9; the `halfperm` arm's refit (amendment 1: half the born columns time-permuted) must read HARM against NOCOIN-REFIT
+    at 512 on both streams."""
+    voids = dose_voids(born_cells, [c for c in cells if c["arm"] in ("COIN", "NOCOIN")])
+    for s, why in refit_voids(born_cells, cells).items():
+        voids[s] = sorted(set(voids.get(s, [])) | set(why))
+    out = {"voids": voids, "margins": margins, "cells": {}, "marks": {}, "recovered": {}}
+    for s in DOSE_STREAMS:
+        for mark in DOSE_MARKS:
+            row = {}
+            for key in ("mc", "mc_refit", "mc_refit_all"):
+                d = dose_diffs(cells, "COIN", "NOCOIN", s, mark, skip=voids, key=key)
+                g = dose_diffs(cells, "COIN", "NOCOIN", s, mark, DOSE_NAMED_GAIN, voids, key)
+                row[key] = {
+                    "n_seeds": len(d),
+                    "mean": float(np.mean(d)) if d else None,
+                    f"mean_gain_{DOSE_NAMED_GAIN}": float(np.mean(g)) if g else None,
+                    "sd": float(np.std(d, ddof=1)) if len(d) > 1 else None,
+                }
+            out["marks"][f"{s}@{mark}"] = row
+            if mark not in DOSE_CELLS:
+                continue
+            d = dose_diffs(cells, "COIN", "NOCOIN", s, mark, skip=voids, key="mc_refit")
+            if len(d) > 1:
+                out["cells"][f"{s}@{mark}"] = dose_label(d, margins[s])
+            out.setdefault("refit_gain", {})[f"{s}@{mark}"] = [x for x in d if x > 0]
+            cf = _per_seed(cells, "COIN", s, mark, "mc", voids)
+            nf = _per_seed(cells, "NOCOIN", s, mark, "mc", voids)
+            cr = _per_seed(cells, "COIN", s, mark, "mc_refit", voids)
+            nr = _per_seed(cells, "NOCOIN", s, mark, "mc_refit", voids)
+            excluded = sorted(k for k in cf if k in nf and nf[k] - cf[k] < margins[s])
+            fr_ = [
+                (cr[k] - cf[k]) / (nr[k] - cf[k])
+                for k in sorted(cf)
+                if k in nf and k in cr and k in nr and k not in excluded
+            ]
+            out["recovered"][f"{s}@{mark}"] = {
+                "excluded_seeds": excluded,
+                "excluded": len(excluded),
+                "n": len(fr_),
+                "median": float(np.median(fr_)) if fr_ else None,
+                "quartiles": [float(q) for q in np.quantile(fr_, (0.25, 0.75))] if fr_ else None,
+                "min": float(min(fr_)) if fr_ else None,
+            }
+    out["recovers_to_1024"] = len(out["cells"]) == 4 and all(
+        v == "NO-HARM" for v in out["cells"].values()
+    )
+    out["any_harm"] = any(v == "HARM" for v in out["cells"].values())
+    if permute is not None:
+        ok = {}
+        for s in DOSE_STREAMS:
+            d = dose_diffs(cells, permute, "COIN", s, 512, skip=voids)
+            same = all(
+                abs(a - b) <= 1e-9
+                for p in cells
+                if p["arm"] == permute and p["stream"] == s and p["seed"] not in voids
+                for c in cells
+                if c["arm"] == "COIN"
+                and c["stream"] == s
+                and c["seed"] == p["seed"]
+                and c["n"] == p["n"]
+                for a, b in zip(p["mc_refit_by_gain"], c["mc_refit_by_gain"], strict=True)
+            )
+            ok[s] = {
+                "frozen": dose_label(d, margins[s]) if len(d) > 1 else None,
+                "refit_equal": same,
+            }
+        out["plant_permute"] = ok
+    if halfperm is not None:
+        out["plant_halfperm"] = {
+            s: dose_label(d, margins[s]) if len(d) > 1 else None
+            for s in DOSE_STREAMS
+            for d in [dose_diffs(cells, halfperm, "NOCOIN", s, 512, skip=voids, key="mc_refit")]
+        }
+    if permute is not None and halfperm is not None:
+        out["plants_fire"] = all(
+            v["frozen"] == "HARM" and v["refit_equal"] for v in out["plant_permute"].values()
+        ) and all(v == "HARM" for v in out["plant_halfperm"].values())
+    return out
 
 
 def main():

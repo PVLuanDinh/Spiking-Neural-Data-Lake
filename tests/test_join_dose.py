@@ -141,3 +141,56 @@ def test_margin_reads_born_cells_only():
         {"stream": "multi", "mc": 3.0},
     ]
     assert fr.dose_margin(born) == pytest.approx({"rank1": 0.06, "multi": 0.10})
+
+
+# Refit-recovery read r1 (REFIT-RECOVERY-PREDATA-DRAFT-1211.md, section 4): raster-level plants
+
+
+def permute_plant(raster, seed):
+    """Negative-harm plant: the born columns permuted by a keyed order (a refit recovers it)."""
+    out = raster.copy()
+    order = np.random.default_rng([int(seed), 7, 0]).permutation(rp.N)
+    out[:, : rp.N] = raster[:, order]
+    return out
+
+
+def halfperm_plant(raster, seed):
+    """Positive-harm plant (amendment 1 to r1, proposed 2026-12-11): a keyed half of the born
+    columns each permuted in time (rung 5a's plant (i) law, permuted_born_columns at 0.5). Column
+    count and rates stay; the timing a readout needs is gone. Replaces r1's half-zeroed columns,
+    which RAISED the refit MC at some gains (fewer features, less overfit at 257 features on 299
+    training rows)."""
+    out = raster.copy()
+    out[:, : rp.N] = fr.permuted_born_columns(raster[:, : rp.N], seed, 0.5)
+    return out
+
+
+def test_nocoin_refit_is_the_born_read_exactly(born):
+    nocoin, _ = _arm(born, False)
+    assert fr.refit_voids(born[0], nocoin) == {}
+    assert all(c["mc_refit_by_gain"] == c["mc_by_gain"] for c in nocoin)
+
+
+def test_a_re_pointed_nocoin_refit_is_voided(born):
+    nocoin, _ = _arm(born, False)
+    bad = [dict(c, mc_refit_by_gain=[x + 1e-12 for x in c["mc_refit_by_gain"]]) for c in nocoin]
+    assert any("NOCOIN_REFIT_NOT_EXACT" in w for w in fr.refit_voids(born[0], bad)[SEED])
+
+
+def test_the_permute_plant_breaks_the_frozen_read_and_the_refit_recovers_it(born):
+    _, fits, rasters = born
+    coin_snaps, meta = fr.dose_snapshots(SEED, coin=True, marks=MARKS)
+    coin = fr.dose_arm(SEED, "COIN", coin_snaps, meta, fits, rasters)
+    perm = fr.dose_arm(SEED, "PERMUTE", coin_snaps, meta, fits, rasters, raster_plant=permute_plant)
+    for a, b in zip(coin, perm, strict=True):
+        assert b["mc"] < a["mc"]
+        assert np.allclose(a["mc_refit_by_gain"], b["mc_refit_by_gain"], atol=1e-9, rtol=0)
+
+
+def test_the_halfperm_plant_costs_the_refit(born):
+    _, fits, rasters = born
+    snaps, meta = fr.dose_snapshots(SEED, coin=False, marks=MARKS)
+    clean = fr.dose_arm(SEED, "NOCOIN", snaps, meta, fits, rasters)
+    half = fr.dose_arm(SEED, "HALFPERM", snaps, meta, fits, rasters, raster_plant=halfperm_plant)
+    for a, b in zip(clean, half, strict=True):
+        assert all(y < x for x, y in zip(a["mc_refit_by_gain"], b["mc_refit_by_gain"], strict=True))

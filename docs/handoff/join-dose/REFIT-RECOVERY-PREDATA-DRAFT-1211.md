@@ -65,6 +65,23 @@ compared with the same refit on the same joins without the coin?
   columns zeroed before the refit. It must read HARM vs NOCOIN-REFIT at 512 on both streams. Shows the
   read can see a loss a refit cannot win back.
 
+Dated pre-data clarification (2026-12-11 ~00:58Z, C+D confirmed, before any pilot value): the
+permutation plant's frozen reference is the UNPERMUTED COIN-FROZEN, not NOCOIN-FROZEN. The permuted
+frozen read must fall from it by more than the margin, read as HARM by the section 3 label rule
+(PERMUTE - COIN, frozen, at 512, both streams).
+
+Amendment 1 (PROPOSED 2026-12-11 ~01:05Z, for C+D; pre-data, found by the build's red on dev seed 0
+only, before any pilot seed was run): the positive-harm plant's half-ZEROED born columns RAISE the
+refit MC at some gains (dev seed 0, NOCOIN at 256, rank1 by gain: clean 0.116/0.241/0.266/0.142/0.082,
+half-zeroed 0.180/0.370/0.149/0.194/0.054). E1's refit has 257 features on 299 training rows, so
+fewer features overfit less; zeroing is not a harm. Proposed instead: a keyed half of the born columns
+each permuted in time (rung 5a's plant (i) law, `permuted_born_columns` at 0.5). Column count and
+rates stay and the timing is gone. On the same dev fixture it lowers the refit at every gain (rank1
+five-gain 0.170 -> 0.116, multi 0.333 -> 0.235). The arm is named HALFPERM. Disclosure that follows from the same
+fact: the all-lines refit (up to 1,025 features on 299 rows) sits deeper in the overfit regime, so its
+report-only contrast mixes the joiners' information with fewer-than-features rows; it stays
+report-only.
+
 ## 5. Pilot, sizing, seeds
 
 - Pilot: 4 fresh dev seeds, all cells and both plants. Never counted; the pilot table is unlabelled.
