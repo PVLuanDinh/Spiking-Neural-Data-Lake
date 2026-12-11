@@ -167,15 +167,16 @@ def join_law_feed_column(pool, seed, unit_id, sign):
     """A grown unit's posed-path feed column by the pool's join law (JOIN-CONTRAST-PREREG-DRAFT
     amendment A2; the binding law's home is amendment (d) of g3-growth-loop.md, settled by reviewers
     C and D). Every pool ENTRY (row i, slot j) whose weight has the unit's sign (np.sign(w) == sign,
-    so a zero weight never matches) tosses the coin KernelLsmPool.draw_join uses (2/(N+1),
-    `_retarget_p`); a hit adds |uniform(0, w)| x sign / g to entry i of the column (hits on one row
-    add), g the pool's input gain (external drive is multiplied by g before the kernel; recurrent
+    so a zero weight never matches) tosses A4's coin, 2/(N+1), as KernelLsmPool.draw_join did
+    before its 2026-12-11 rescale (frozen here); a hit adds |uniform(0, w)| x sign / g to entry i of
+    the column (hits on one row add), g the pool's input gain (external drive is multiplied by g before the kernel; recurrent
     weights are delivered directly), so one hit at full PSP delivers one joined unit's synaptic
     event. Entry (i, j) draws coin then weight from numpy's default_rng([seed, unit_id, i, j]) alone.
     The column is fixed at admission (`feed_column_record` journals it): a pool unit added later
     takes a zero entry, never a re-derived one. Returns pool.n floats."""
     sign = 1 if sign > 0 else -1
-    chance, bound = pool._retarget_p(), float(pool.config["w"])
+    # A2's frozen law keeps A4's 2/(N+1): the join coin's rescale (2026-12-11) does not reach it
+    chance, bound = 2 / (pool.n + 1), float(pool.config["w"])
     col = np.zeros(pool.n)
     for i, j in zip(*np.nonzero(np.sign(pool.w) == sign), strict=True):
         rng = np.random.default_rng([int(seed), int(unit_id), int(i), int(j)])
@@ -222,7 +223,7 @@ def expected_out_degree(pool, sign):
     """A2's floor guard: the expected number of feed targets of a unit with `sign` on this pool, the
     measured sign-matched share of its entries x its entry count x 2/(N+1); it must be at least k/2
     and at least 4 before any seed."""
-    return int(np.count_nonzero(np.sign(pool.w) == (1 if sign > 0 else -1))) * pool._retarget_p()
+    return int(np.count_nonzero(np.sign(pool.w) == (1 if sign > 0 else -1))) * 2 / (pool.n + 1)
 
 
 def require_out_degree(pool):

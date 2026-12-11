@@ -1424,10 +1424,24 @@ def test_join_keeps_fan_in_k_every_row(n):
 
 
 class _BiasedCoin(rp.KernelLsmPool):
-    """The red, not a method: a retarget coin at twice the ruled 2/(N+1)."""
+    """The red, not a method: a retarget coin at twice the ruled p."""
 
-    def _retarget_p(self):
-        return 4 / (self.n + 1)
+    def _retarget_p(self, matched):
+        return 2 * super()._retarget_p(matched)
+
+
+class _OldCoin(rp.KernelLsmPool):
+    """The control: A4's coin as built before the 2026-12-11 rescale, 2/(N+1) whatever M is."""
+
+    def _retarget_p(self, matched):
+        return 2 / (self.n + 1)
+
+
+class _MiscountedM(rp.KernelLsmPool):
+    """The planted mutant: M counted over the born rows only, skipping the joined rows."""
+
+    def _matched(self, sign):
+        return int(np.count_nonzero(np.sign(self.w[: rp.N]) == sign))
 
 
 def _new_unit_out_degree(cls, seeds):
@@ -1610,3 +1624,86 @@ def test_the_spectrum_at_each_join_point_is_measured(n, record_property):
     line = f"D-89 N={n} |<J>|={mean:.5f} top={top:.5f} bulk={BULK:.5f} finding={finding}"
     record_property("d89", line)
     print(line)
+
+
+# -- COIN RESCALE amendment (C+D signed 2026-12-11; JOIN-COIN-RESCALE-AMENDMENT-1211.md)
+
+RESCALE_N = (512, 1024, 2048)
+LAW_SEEDS = range(JOIN_SEED, JOIN_SEED + 256)  # a 1.0 deviation fails at power 0.951
+
+
+@pytest.fixture(scope="module")
+def _grown():
+    """One pool per class grown to each RESCALE_N - 1, each from the last."""
+    out = {}
+    for cls in (rp.KernelLsmPool, _OldCoin, _BiasedCoin, _MiscountedM):
+        pool = _born(cls)
+        for n in RESCALE_N:
+            pool, _ = _join_to(pool, n - 1)
+            out[cls, n] = copy.deepcopy(pool)
+    return out
+
+
+def _m_test(pool, sign):
+    """M counted here, independently of the code: entries whose stored weight has sign s."""
+    return sum(1 for x in pool.w.ravel() if (x > 0 if sign > 0 else x < 0))
+
+
+@pytest.mark.parametrize("n", RESCALE_N)
+def test_r_exact_the_coins_expected_count_is_the_drawing_laws(n, _grown):
+    """R-EXACT: M counted by the test x p read from the code is N k/(N+1) within 0.05, for a + and
+    a - join, and the journaled matched is the test's M. Reds: the old coin (2/(N+1)) and a mutant
+    that miscounts M (born rows only) both fail."""
+    k = TUNED["k"]
+
+    def gap(cls, sign):
+        pool = _grown[cls, n]
+        m = _m_test(pool, sign)
+        record = pool.draw_join(sign, 7, rp.w_in(rp.DEV_SEED, n)[n - 1])
+        return m, record, abs(m * record["coin_p"] - (n - 1) * k / n)
+
+    for sign in (1, -1):
+        m, record, off = gap(rp.KernelLsmPool, sign)
+        assert off < 0.05 and record["matched"] == m and record["n"] == n - 1
+        assert gap(_MiscountedM, sign)[2] > 0.05  # the planted miscount
+    assert gap(_OldCoin, 1)[2] > 0.05  # the old coin drifts (0.87 at 511, 2.45 at 1,023)
+    if n > 512:
+        assert gap(_OldCoin, 1)[2] > 1.0
+
+
+@pytest.mark.parametrize("n", RESCALE_N)
+def test_r_sampled_the_coin_keeps_the_law_over_256_seeds(n, _grown):
+    """R-SAMPLED: the mean count of old entries re-pointed at the new unit over 256 join seeds is
+    within 4 sqrt(m/256) of m = N k/(N+1) (0.707 at m = 8). Controls on the same seeds: fresh draws
+    at N + 1 pass; the doubled coin fails; the old coin fails past 512."""
+    k = TUNED["k"]
+    m = (n - 1) * k / n
+    tol = 4 * np.sqrt(m / len(LAW_SEEDS))
+
+    def mean_out(cls):
+        pool = _grown[cls, n]
+        row = rp.w_in(rp.DEV_SEED, n)[n - 1]
+        return statistics.fmean(len(pool.draw_join(1, s, row)["retargeted"]) for s in LAW_SEEDS)
+
+    fresh = statistics.fmean(
+        np.count_nonzero(rp._lsm_draw(s, n, k, TUNED["w"])[1][: n - 1] == n - 1) for s in LAW_SEEDS
+    )
+    assert abs(fresh - m) < tol
+    assert abs(mean_out(rp.KernelLsmPool) - m) < tol
+    assert abs(mean_out(_BiasedCoin) - m) > tol
+    if n > 512:
+        assert abs(mean_out(_OldCoin) - m) > tol
+
+
+def test_r_replay_a_row_with_another_matched_count_is_refused_and_rows_rebuild_bytewise():
+    """R-REPLAY: apply_join refuses a row whose journaled matched is off by one; the journaled rows
+    rebuild the grown pool byte for byte."""
+    pool, records = _join_to(_born(), rp.N + 20)
+    assert all(r["matched"] > 0 and r["coin_p"] <= 1 for r in records)
+    rebuilt = _born()
+    for r in records:
+        rebuilt.apply_join(r)
+    assert np.array_equal(rebuilt.pre, pool.pre) and np.array_equal(rebuilt.w, pool.w)
+    row = pool.draw_join(1, 3, rp.w_in(rp.DEV_SEED, pool.n + 1)[pool.n])
+    with pytest.raises(ValueError, match="matched count"):
+        copy.deepcopy(pool).apply_join(dict(row, matched=row["matched"] + 1))

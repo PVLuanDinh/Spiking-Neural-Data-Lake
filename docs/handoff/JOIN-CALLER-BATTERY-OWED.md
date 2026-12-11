@@ -123,8 +123,12 @@ Owed when the join contrast moves to a PR 23 head at or after e8e4abd2 (T6c piec
   at JOIN_GROWTH_LIMIT = 1,024 until a ruling: change the sign forcing under 8:1, or accept it on a
   measured read of mean weight vs N that shows no harm.
 - OWED (C+D 2026-12-11): coin rescale to (1/(N+1)) / matched share under its own dated pre-data
-  amendment (draft docs/handoff/JOIN-COIN-RESCALE-AMENDMENT-DRAFT-1211.md), signed by C+D before code;
+  amendment (draft docs/handoff/JOIN-COIN-RESCALE-AMENDMENT-1211.md), signed by C+D before code;
   lands before the first live join at any size above 256. Then pre-data texts for the retention dose
   read (a) and the NOCOIN contrast arm (b). LATER: the geometric-skip sampler, after the rescale's law
   red passes (exact-expectation red + distribution test; a dated line naming every pinned digest that
   moves if draws change for a given (unit, N)).
+- 2026-12-11 coin rescale BUILT (amendment r1 signed by C+D): reds R-EXACT/R-SAMPLED/R-REPLAY pass in
+  the cloud; join-touching cloud suites pass (one base env red). OWED on Luan's machine: any pinned
+  golden over a drawn join (tests/pin, fingerprint pins) re-checked; a moved one is listed by test and
+  value in a dated line before anything else changes.

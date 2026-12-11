@@ -1245,9 +1245,18 @@ class KernelLsmPool(LsmPool):
     def _join_stream(self, join_seed):
         return join_stream(join_seed, self.n)
 
-    def _retarget_p(self):
-        """A4's coin: 2/(N+1), so with half the entries sign-matched each ends at N w.p. 1/(N+1)."""
-        return 2 / (self.n + 1)
+    def _matched(self, sign):
+        """M: the existing entries whose weight sign is `sign`, over all rows and slots (a zero weight
+        never matches), counted from the pool at join time."""
+        return int(np.count_nonzero(np.sign(self.w) == sign))
+
+    def _retarget_p(self, matched):
+        """The coin (COIN RESCALE amendment, C+D signed 2026-12-11, replacing A4's 2/(N+1)):
+        p = N k / ((N + 1) M), so the EXPECTED number of entries re-pointed at unit N is
+        N k / (N + 1), the drawing law's, whatever share of the entries matches. It restores the
+        expected count, not the per-entry law: only sign-matched entries move, each at p."""
+        n, k = self.n, self.pre.shape[1]
+        return n * k / ((n + 1) * matched)
 
     def join(self, sign, join_seed, encoder_row=None):
         """Draw the join that makes unit N = self.n and apply it; returns the applied journal row."""
@@ -1257,8 +1266,8 @@ class KernelLsmPool(LsmPool):
         """The join row that makes unit N = self.n, drawn from the declared join stream and never
         applied (apply_join's input; a caller journals it first). Row N first (B1): k pairs
         (randrange(N+1), uniform(-w, w)), an entry whose pre is a signed unit (self included)
-        weighted s_pre * |u| (AMENDMENT 1). Then A4's coin, sign-matched: every existing entry whose weight sign is
-        `sign`, rows then slots in order, moves to pre = N with probability _retarget_p(), keeping
+        weighted s_pre * |u| (AMENDMENT 1). Then the coin, sign-matched: every existing entry whose weight sign is
+        `sign`, rows then slots in order, moves to pre = N with probability _retarget_p(M), keeping
         its weight. A row with no entry of that sign takes no edge from N: counted, never forced.
         No cap: N is any size; the pace is the caller's (GrowthLoop's admission, P4d budget).
         `coin=False` (C+D 2026-12-11, the live caller's rule): the coin is not tossed, so no old
@@ -1277,12 +1286,19 @@ class KernelLsmPool(LsmPool):
             pre_row.append(p)
             w_row.append(u if signs[p] == 0 else int(signs[p]) * abs(u))
         matched = np.sign(self.w) == sign
-        chance = self._retarget_p()
+        m = self._matched(sign)
+        chance = self._retarget_p(m) if m else 0.0  # no matched entry: nothing to re-point
+        if chance > 1:
+            raise ValueError(
+                f"REFUSED: the coin would need p = {chance:.3f} > 1 ({m} matched entries at N = {n})"
+            )
         retargeted = [[int(i), int(c)] for i, c in zip(*np.nonzero(matched), strict=True)]
         retargeted = [cell for cell in retargeted if rng.random() < chance] if coin else []
         record = {
             "schema": JOIN_SCHEMA,
             "n": n,
+            "matched": m,
+            "coin_p": float(chance),
             "sign": sign,
             "seed": int(join_seed),
             "retargeted": retargeted,
@@ -1336,6 +1352,11 @@ class KernelLsmPool(LsmPool):
             raise ValueError("REFUSED: a retargeted entry lies outside the pool's rows and slots")
         if np.any(np.sign(self.w[cells[:, 0], cells[:, 1]]) != sign):
             raise ValueError("REFUSED: a retargeted entry's weight is not the unit's sign (C17)")
+        if "matched" in record and int(record["matched"]) != self._matched(sign):
+            raise ValueError(
+                f"REFUSED: the join row's matched count {record['matched']} is not this pool's "
+                f"{self._matched(sign)}"
+            )
         v2 = record.get("schema") == JOIN_SCHEMA
         if v2:
             prior = [int(p) for p in record["prior"]]
