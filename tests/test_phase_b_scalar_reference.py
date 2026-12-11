@@ -3,6 +3,23 @@
 The record (fixtures/phase_b_scalar_reference.json, commit 14824630) is never regenerated after
 delegation. Every owner runs through its SoA plug-in on one unit, at float64 and at float32 (the
 kernel's precision), A23.4 (a)-(d).
+
+STORED SINE INPUTS, DATED 2026-12-11 (C+D signed 16:40Z; reds' intents committed before the build).
+Cause: on win32 (lane a8c087135, numpy 2.5.1) resonate/sine5's INPUT differs at sample 17 by 1 ulp
+(the generator's `math.sin` is the platform libm); the state update matched until step 372.
+Fix (C's step 2a, D withdrew the platform pin): record schema v2 stores each resonate sine drive's
+exact f64 inputs (`input_hex`, with the generating host and sha), and the free run reads them.
+Scope: the stored inputs serve THIS reference test only; nothing in the engine reads input_hex.
+Reds:
+- V1-EQUAL: v2 with its additions removed and schema v1 re-serialises to v1's exact bytes.
+- STORED-DRIVES: the three sine drives come from input_hex, 2,000 samples each.
+- GENERATOR (D's form; C's report-only form is the losing position): regenerated sine inputs are
+  EXACT on the record's own platform and libm; elsewhere <= 1 ulp per sample, generator only, and
+  the largest gap is always reported. A platform truly 2 ulp off gets a dated note with its
+  measured gap; the bound is never widened silently.
+- TEETH: (a) a planted 1-ulp input at sine5 sample 17 changes the final state (the free-run
+  comparison fails); (b) a planted 2-ulp generator change fails the generator red; (c) a planted
+  +5% amplitude on one sample before the first spike moves the spike list.
 """
 
 from __future__ import annotations
