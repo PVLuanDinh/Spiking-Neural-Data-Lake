@@ -2092,6 +2092,24 @@ and `Brain._sleep_caps` holds `structural` only. The sleep tick keeps `Structura
   at the end of the registered sequence; S is unchanged. No seed is read under this note before the campaign
   pre-registration carries it.
 
+  *Folded 2026-12-11 (reviewers C and D, their merged answer as the coordinator relayed it; note N30 in
+  `evidence/engine-design-review-1210/pack/RELAYS-coordinator-1211.md`):*
+  - **Pool precondition.** The fresh process's pool must match the saved pool's size and params fingerprint, or that
+    seed's read is VOID and named. A silent fresh 256-unit pool is never allowed. On `main`, restore refuses a
+    resized pool and keeps a fresh one, so the grown-pool restore (PR 34/38, not on `main`) is a stated
+    precondition.
+  - **Every earlier problem.** The first problem is the headline, and every other problem's score is reported per
+    arm.
+  - **Split by item type.** Taught-item recall and held-out are reported separately, per problem and per arm, with
+    held-out as the headline. A score is labelled "held-out" only where real held-out items exist (c1d, ac1d). For
+    non-combo problems the split is drawn from taught items and is called "recall".
+  - **Learning OFF is checked.** Red: the reader's `state_mark` weights digest is not byte-equal before and after
+    the read, in any arm. The read uses a path that provably does not teach, because `Brain.respond` teaches.
+  - **Untouched.** R1.21's hold is untouched. The "T117a NOT bound" line is still owed on the G9 owner's copy.
+
+  Status: read by reviewers C and D on 2026-12-11. The row still owes its own pre-registration before any seed or
+  run.
+
 - **OG1 / T118: public organoid recordings as the first input stream with measured succession.** *(Added
   2026-10-23. Owner, verbatim: "Approve OG1 as written, including the KCL exclusion. Register it and freeze it on
   int3, then start Arc 1.")*
