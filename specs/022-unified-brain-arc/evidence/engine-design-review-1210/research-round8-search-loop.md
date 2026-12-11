@@ -141,7 +141,8 @@ running form starts (part A), the search's record going in the lake (part E), an
 
 1. The loop as written, with a winner installed as the brain, does not fit. The reader assigned to defend it
    reported "CANNOT DEFEND". Every side names P0; reviewers C and D, as relayed, and the reader against also name
-   P1.
+   P1. P0 applies only on the reading that the brain does not run the search. This thread's message to reviewers C
+   and D carried that reading as if it were the advice's own, and the advice does not say who runs the search.
 2. No passage prohibits a search used as an instrument on scratch brains (form 2). It is admitted only inside a
    row that owns a comparison and asks for it, and nothing it outputs reaches the live brain except through that
    row's own test. No new plan row is needed for it. This thread read no row that asks for one.
@@ -167,7 +168,7 @@ running form starts (part A), the search's record going in the lake (part E), an
   S4 as not a precedent, because it is a fit to data with a control and not a search over candidates. This thread
   listed all four as searches the engine already has. S4 should not have been in that table.
 - A fifth entry. Reviewer C, as relayed, adds the settings that row G10 lets the brain set for itself. This thread
-  read no record of those settings for this note and has not added a row for them.
+  had read no record of those settings when the debate ran. It read one afterwards (the last section below).
 - One point runs against a plain no. Both debaters read P0's row on future avenues, "a newly identified channel
   joins this list and is built" (X1), as covering a search the brain runs over its own pool's settings. On that
   text such a search is open work to be named, not an idea to decline.
@@ -175,18 +176,52 @@ running form starts (part A), the search's record going in the lake (part E), an
 ### Recommendation (this thread's; it decides nothing)
 
 To the question as Luan put it: the offline search loop does not fit the engine in the form the advice gives it,
-and it should not be adopted in that form. Two narrower things do fit, and neither needs anything started now.
+and it should not be adopted in that form. Two grounds hold whoever runs the search. Its winner is a challenger
+that still owes the owning row's test (part F). And an evolved growth threshold conflicts with P4d, which grows
+"only while a problem's solved predicate fails" and against a budget "relative to a persisted running baseline
+(P1)" (X8); both debaters stopped there. A third ground, P0, holds only if a person runs the search and installs
+the winner, which the advice does not say.
+
+Two narrower things do fit. Both forms are this thread's constructions, not the advice's. Neither needs anything
+started now, and neither needs a decision from Luan.
 
 1. As an instrument. Nothing to add to the plan. If a thread that owns a comparison wants a searched control or a
    searched challenger, the conditions in point 3 above are what its pre-registration would carry. That is the
    owning thread's choice, row by row.
-2. As the brain's own search over its pool's settings. This is the part of the advice that the project's purpose
-   points toward, and searches S1 to S3 do not cover it. It could not start before the self-build evaluator and
-   archive exist (tasks T073 and T074), and it would need Luan's approval as a new surface. The one decision for
-   Luan is whether to have it written into the plan now as a named future piece of Phase 5 with that blocker, or
-   to leave it unwritten until Phase 5 opens. This thread's recommendation is to write the one line, so that the
-   idea is not lost and is not started early.
+2. As the brain's own search over its settings. This already has a design and an owner: the G10 thread's draft
+   (the last section below). At sleep the brain proposes one change to one value on a short closed list, tries
+   it, and keeps or reverts it by a rule fixed before data. So no new line is needed, and a second one beside it
+   would be additive under P2. Most of what the advice would search is not on that list. Whether any of it
+   should join the list later is the G10 thread's question, and how far P1 reaches (above) stands in front of it.
 
 Not part of the recommendation: any run. No search was run, and nothing here says a search would improve the
 brain. The sources this thread read show such loops working on simulated tasks and on one legged robot. None of
 them shows one on a system that must keep what it has learned from one run to the next.
+
+## Added 2026-12-11, 02:50 CST: a record read after the debate, and what it changes
+
+After the section above was first pushed (commit df2b7780a), this thread read the record behind reviewer C's fifth
+entry: the G10 thread's amendment draft, `rsi-top-goal-amendment-DRAFT-2026-12-05.md`, on pull request 28 at
+66cecbabd. It was read by passage (its head, decisions D5 and D6, part (b) and the section on scale), not whole.
+It is not on `main`. Its status line ends "No pre-registration is frozen and no brain has been run." Plan row
+G10 adopts that thread's record as it stands (design row P17).
+
+- Its decision D5 is a closed set of values the brain may write: "growth batch size", "teaching-to-replay ratio at
+  sleep", "readout learning rate", and two values of the chooser's own. It also lists what is out, among them "the
+  prune threshold" and "any owner-ruled constant".
+- Its part (b): "At sleep the chooser proposes ONE change to ONE value in the writable set (D5). It is tried on the
+  next generation's fresh problems and kept or reverted by a rule fixed before data."
+- Its decision D6: "Arming on the live brain is always the owner's own yes."
+
+What it changes in this file:
+
+1. The table of searches at the top lacks this entry, and it is the nearest one to the loop: a search over
+   settings that the brain runs, in sleep. Reviewer C's addition is borne out by the record.
+2. D5's list holds one learning rate, the readout's, and one size, the growth batch. The pool's time constants,
+   delays, spectral radius, wiring density and plasticity rates are in neither of its columns.
+3. The first version of recommendation item 2 proposed one new line in Phase 5 and a decision for Luan. Both are
+   withdrawn. The item above is the corrected text.
+4. One question goes to the G10 thread through the coordinator: whether any of the pool's settings should ever
+   join the writable set, given that the reach of P1 over them is not settled.
+
+No reviewer has read this section.
