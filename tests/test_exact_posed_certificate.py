@@ -132,14 +132,32 @@ def _diagnose_real(pid, arm="RSTDP_D"):
         )
 
 
+#: DATED FINDING 2026-12-11 (A+B via the coordinator 16:11Z): ii.xor's BASE kind is a knife edge
+#: (signed 2026-12-07: exact cone margin m = -1.98e-10; 1-ulp nudges flip 6 of 7 to
+#: CAPACITY_IN_BAND). On win32 (landing run, CPython 3.14.6t, numpy 2.5.1, scipy 1.18.0) the base
+#: reads CAPACITY_IN_BAND where linux reads CAPACITY_IN_CONE. ONLY base_kind and the sensitivity
+#: split are keyed by platform; the kind, the licence and the verdict stay pinned exactly on every
+#: platform, and a flip in any of those on any platform is a FINDING, never a re-key (A). An
+#: unlisted platform fails; a None split is not yet captured there (fails, printing what it read).
+XOR_BASE_BY_PLATFORM = {
+    "linux": ("CAPACITY_IN_CONE", {"CAPACITY_IN_BAND": 5, "CAPACITY_IN_CONE": 9}),
+    "win32": ("CAPACITY_IN_BAND", None),  # split owed from a clean win32 run at a named sha
+}
+
+
 def test_r_parity_xor_capacity_in_band_robust():
     """Re-pinned by the dated amendment of R-SENS row 1 (A+B 2026-12-07 10:11Z, pre-data):
-    CAPACITY_IN_BAND, licenses, base IN_CONE, 9/5 split recorded."""
+    CAPACITY_IN_BAND, licenses, base IN_CONE, 9/5 split recorded (base + split keyed 2026-12-11)."""
+    import sys
+
     d = _diagnose_real("ii.xor")
     assert d.kind == "CAPACITY_IN_BAND", (d.kind, d.log.get("why"))
     assert d.log["sensitivity_verdict"] == "licenses"
-    assert d.log["base_kind"] == "CAPACITY_IN_CONE"
-    assert d.log["sensitivity_split"] == {"CAPACITY_IN_BAND": 5, "CAPACITY_IN_CONE": 9}
+    assert sys.platform in XOR_BASE_BY_PLATFORM, (sys.platform, d.log["base_kind"])
+    base, split = XOR_BASE_BY_PLATFORM[sys.platform]
+    assert d.log["base_kind"] == base
+    assert split is not None, ("split not yet pinned here", d.log["sensitivity_split"])
+    assert d.log["sensitivity_split"] == split
 
 
 def test_r_parity_twin_separable_margin():
