@@ -1170,8 +1170,26 @@ def test_the_causality_check_holds_at_three_cuts_and_the_leaky_tap_changes_every
     n = result["numbers"]
     assert n["pool-copy"] == [True] * 3 and n["pool-act"] == [True] * 3
     assert n["tap_crc_unchanged"] == [True] * 3  # the tap re-taken on each mutated stream
-    assert result["red"] == {"leaky_tap": [True] * 3}
+    assert n["valid"] == [True] * 3
+    # design memory-diagnostic-causality-red r0 + A/B: the leak is read where it enters (phi) and
+    # through the scored output (predictions), per arm; each arm has a planted leak that reaches it
+    assert result["red"]["leaky_tap"] == [True] * 3  # pool-copy, W listed at b = final W
+    assert result["red"]["leaky_activity"] == [True] * 3  # pool-act, activity one event ahead
+    assert result["red"]["leak_phi"] == {"pool-copy": [True] * 3, "pool-act": [True] * 3}
     assert n["cuts"] == list(CUTS)
+    # the honest feature range phi[:cut - 1] is justified per cut: honest phi first differs at
+    # cut - 1 (the first mutated event, 0-based)
+    first = [c - 1 for c in CUTS]
+    assert n["honest_phi_first_diff"] == {"pool-copy": first, "pool-act": first}
+
+
+def test_r1_the_argmax_only_reading_is_reported_and_misses_at_cut_24(tapped):
+    """R1/R3 (design sec 3): the pre-fix red read predictions only; it is seed-fragile and misses
+    the pool-copy leak at cut 24 on this fixture. It stays reported beside the phi reading."""
+    stream, _ = tapped
+    result = md.check_transport_causality(stream, SHORT, b=B, cuts=CUTS, registered=True)
+    assert result["verdict"], result
+    assert result["red"]["leak_predictions"]["pool-copy"] == [False, True, True]
 
 
 def test_each_transport_check_says_no_when_its_red_cannot_fire(tapped, monkeypatch):
@@ -1187,7 +1205,8 @@ def test_each_transport_check_says_no_when_its_red_cannot_fire(tapped, monkeypat
     assert not read_only["verdict"] and read_only["red"] is False
     monkeypatch.setattr(md, "_leaky_tap", honest)
     causality = md.check_transport_causality(stream, SHORT, b=B, cuts=CUTS)
-    assert not causality["verdict"] and causality["red"] == {"leaky_tap": [False] * 3}
+    assert not causality["verdict"] and causality["red"]["leaky_tap"] == [False] * 3
+    assert causality["numbers"]["valid"] == [False] * 3  # leaky W == honest W: INVALID, not a pass
     monkeypatch.setattr(md, "_late_tap", honest)
     timing = md.check_transport_timing(stream, b=B, late=LATE)
     assert not timing["verdict"] and timing["red"]["late_fails_ii"] is False
@@ -1241,11 +1260,76 @@ def test_the_causality_check_takes_the_last_event_but_one_as_a_cut_and_the_fixtu
     assert result["numbers"]["cuts"] == [24, 32, 47]
     assert result["numbers"]["reached"] == [True, True, False]
     assert result["verdict"] and len(result["red"]["leaky_tap"]) == 2
+    assert len(result["red"]["leaky_activity"]) == 2
     with pytest.raises(ValueError, match="did not reach"):  # a registered cut must reach
         md.check_transport_causality(stream, SHORT, b=B, cuts=(24, 32, 47), registered=True)
-    assert md.check_transport_causality(stream, SHORT, b=B, cuts=CUTS, registered=True)["red"] == {
-        "leaky_tap": [True] * 3
-    }  # the leaky-tap red stays exercised at the fixture's own cuts
+    red = md.check_transport_causality(stream, SHORT, b=B, cuts=CUTS, registered=True)["red"]
+    assert red["leaky_tap"] == [True] * 3  # the leaky-tap red stays exercised at the fixture's cuts
+    assert red["leaky_activity"] == [True] * 3
+
+
+def _shifted_taps(monkeypatch, shift):
+    """Every tap `replay` returns gets its activity rewritten by `shift(activity)` (a planted fault
+    on the HONEST taps, R2/R2b)."""
+    real = md.replay
+
+    def replay_(*args, **kwargs):
+        out = real(*args, **kwargs)
+        if out.get("tap") is not None:
+            out["tap"] = dict(out["tap"], activity=shift(out["tap"]["activity"]))
+        return out
+
+    monkeypatch.setattr(md, "replay", replay_)
+
+
+def _look_ahead(activity):
+    return [*activity[1:], activity[-1]]  # event i reads event i + 1's rates
+
+
+def _sub_flip(activity):
+    out = [None if a is None else list(a) for a in activity]
+    for i in range(len(out) - 1):
+        if out[i] is not None and out[i + 1] is not None:
+            out[i][0] += 1e-6 * out[i + 1][0]  # one feature, one event early, far below any flip
+    return out
+
+
+def test_r2_a_look_ahead_honest_tap_fails_the_honest_phi_condition(tapped, monkeypatch):
+    """R2 (A+B Q3): a planted honest tap whose activity reads one event ahead fails the check
+    through pool-act's phi; whether predictions alone caught it is reported."""
+    stream, _ = tapped
+    _shifted_taps(monkeypatch, _look_ahead)
+    result = md.check_transport_causality(stream, SHORT, b=B, cuts=CUTS)
+    assert not result["verdict"]
+    assert result["numbers"]["phi_kept"]["pool-act"] == [False] * 3
+    assert isinstance(result["numbers"]["predictions_kept"]["pool-act"], list)  # reported
+
+
+def test_r2b_a_sub_flip_leak_moves_phi_but_no_argmax_and_only_phi_catches_it(tapped, monkeypatch):
+    """R2b (A+B Q3): a single-feature perturbation one event early, far below any argmax flip. The
+    predictions-only condition misses it; the phi condition catches it."""
+    stream, _ = tapped
+    _shifted_taps(monkeypatch, _sub_flip)
+    result = md.check_transport_causality(stream, SHORT, b=B, cuts=CUTS)
+    assert not result["verdict"]
+    assert result["numbers"]["predictions_kept"]["pool-act"] == [True] * 3
+    assert result["numbers"]["phi_kept"]["pool-act"] == [False] * 3
+
+
+@pytest.mark.parametrize("shift", [_look_ahead, _sub_flip])
+def test_r2_mutant_without_the_honest_phi_condition_the_planted_faults_pass(
+    tapped, monkeypatch, shift
+):
+    """Mutant (A+B Q3): with the honest phi condition removed (`_phi_kept` always True), R2b passes
+    falsely; R2 passes falsely unless predictions alone catch it (reported)."""
+    stream, _ = tapped
+    _shifted_taps(monkeypatch, shift)
+    monkeypatch.setattr(md, "_phi_kept", lambda base, other, cut: True)
+    result = md.check_transport_causality(stream, SHORT, b=B, cuts=CUTS)
+    preds = result["numbers"]["predictions_kept"]["pool-act"]
+    assert result["verdict"] == all(preds)
+    if shift is _sub_flip:
+        assert result["verdict"]
 
 
 # ---- the replay-level skip-a-carrier fault (G1(c) 2.10's red for Settled invariance) -----------
