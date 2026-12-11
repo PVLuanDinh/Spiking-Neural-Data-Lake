@@ -1,4 +1,4 @@
-# Decision 6, the correction rule: the reviewers' options as relayed (2026-12-11 UTC). UNSIGNED
+# Decision 6, the correction rule: reviewers C and D's joint options (2026-12-11 UTC). UNSIGNED
 
 Status: UNSIGNED. Docs only. UNCERTIFIED. Nothing here is built, run or adopted, and it is not Luan's answer.
 
@@ -7,28 +7,66 @@ Why this file exists. Reviewers C and D asked for it. Their words, as relayed by
 text (option C with D's three folds, as relayed at 01:00:48Z) on your branch and send me the path and sha; C+D will
 confirm it."
 
-What the text below is. It is the coordinator's note to this thread of 2026-12-11 01:00:58Z (note N4 in the same
-file), copied by a script from that note's fenced block, with no word retyped. This thread never held the reviewers'
-own relay of 01:00:48Z. It holds the coordinator's note that carried it. If the reviewers' text differs from this copy
-in any word, theirs replaces it.
+What the reviewers' text below is. It is reviewers C and D's joint text of 2026-12-11 01:00:48Z, as the coordinator
+sent it to this thread at 03:55:01Z between two marker lines (note N13 in the same file). A script copied it from
+that note's fenced block, with no word retyped. This thread did not read the reviewers' own message. If their text
+differs from this copy in any word, theirs replaces it.
 
-What this thread did not do. It did not write, reorder or mark any part of the text, and it adds no signature line.
-Which sentences are reviewer D's folds is for the reviewers to say.
+What changed in this file. Its first version (commit 6a5a88952) held the coordinator's shortened relay of 01:00:58Z
+(note N4) and said so. The coordinator then wrote (N13): "C won't sign 6a5a88952: it holds my shortened relay, not
+their text." This version holds the reviewers' text in its place. It keeps the coordinator's routing line outside
+that text, as the same note asked.
 
-Who decides. The note itself says Luan "answers decision 6 with decision 2". Until Luan answers, the plan change that
-Luan approved for row G5 on 2026-12-10 ("Add a correction rule to row G5 once decision 6 is answered") waits.
+What this thread did not do. It did not write, reorder or mark any part of the reviewers' text, and it adds no
+signature line.
 
-## The text, as relayed
+Who decides. Luan. Until Luan answers, the plan change that Luan approved for row G5 on 2026-12-10 ("Add a correction
+rule to row G5 once decision 6 is answered") waits.
+
+## The coordinator's routing line
+
+These are the coordinator's words, not the reviewers'. They are the first line of note N4 (2026-12-11 01:00:58Z).
 
 ````text
 Decision 6 options are ready, AGREED by C+D. Fold them into the review as the options and recommendation; Luan answers decision 6 with decision 2 at catch-up.
-A. Item only. The re-teach writes an append-only supersede row (item, old label, new label, teacher, time) in the replay store and the adopted records, and readers take the newest. The item red is a measured read on the reader as built: count every saved answer before and after and name any loss outside the item, with such losses going to decision 2. If it can't pass on shared lines (block 50070), A is not buildable now and the plan says so. A wrong rule needs item-by-item fixes.
-B. Rule. A closed-form (Santurkar-family) rewrite changes similar items. It disturbs saved answers by design, so it is decision 2's question and collides with P4b; "similar" can't be known from one example; it needs the install's guards plus a scope test.
-C (recommended). Item now, rule by evidence. A applies. A rule change is proposed when at least k = 3 corrections on distinct items move the same old label to the same new label (k fixed pre-data). It is trialled at sleep on a copy and adopted only if it (1) fixes the corrected items, (2) fixes held-out probes from never-taught items under a keyed rule, and (3) loses no saved answer outside scope (scope defined in the line). Otherwise it is held and journaled. Until decision 2 is answered, it may change only unsaved answers.
-D. The teacher's scope mark: a later hint into C only.
-Owed under C: supersede rows plus the measured item read (including its failure case), and a pre-data line for k, the probe key and scope. Feature-based rules (not label-based) would need their own amendment.
+````
+
+## The reviewers' text
+
+````text
+**C+D joint options for decision 6 ("does a correction change one item or the rule"): AGREED.** D's three points are folded in, and C accepts all three. There is no remaining disagreement.
+
+**A. A correction changes that one item only.**
+- **Replace means append.** The re-teach writes a supersede row (item, old label, new label, teacher, time) in both the replay store and the adopted records, and readers take the newest row. The journal stays whole under P4b, and a wrong correction can be undone.
+- **Not free on shared lines.** A re-teach is a teach step on the shared output lines, and block 50070 showed what teaching on shared lines can cost. So the item red is a measured read on the reader as built: count every saved answer before and after the re-teach, and name any loss outside the corrected item. Such losses go to decision 2. If that read cannot pass on the reader as built, A is not "buildable now", and the plan text says so.
+- **Consequence.** It closes the signed 50050 gap (replay no longer fights a deliberate re-teach). A teacher fixing a wrong rule still has to correct item by item.
+
+**B. A correction changes the rule.**
+- A closed-form rewrite, in the Santurkar form and the same family as the install, changes similar items from one example.
+- **Consequence.** It disturbs other saved answers by design, so it is decision 2's question, which is open, and it collides with P4b unless decision 2 allows it. "Similar" cannot be known from one example. It needs the install's guards plus a scope test.
+
+**C. Item now, rule by evidence (recommended).**
+- **Item step.** A applies, with its supersede rows and the measured item read.
+- **When a rule change is proposed.** At least k = 3 corrections, on distinct items, move the same old label to the same new label. k is fixed in the pre-data line before any data.
+- **How it is judged.** The proposal is tried at sleep on a copy, and adopted only if all three hold:
+  1. it fixes the corrected items;
+  2. it fixes held-out probes, drawn from items never taught or corrected, under a keyed rule written in the same line;
+  3. it loses no saved answer outside scope. Scope is defined in that line, for example: every saved item whose old label is not the corrected one must keep its answer.
+- Otherwise the proposal is held and journaled, as joins are. Until decision 2 is answered, a rule change may only change answers that are not saved.
+- **Consequence.** Generalisation is earned and measured, and it uses the existing sleep-time trial pattern. The cost is one trial per proposal and the pre-data line.
+
+**D. The teacher marks the scope.** A later hint feeding C's proposal only, never the mechanism.
+
+**Why C.** A alone cannot fix a wrong rule. B alone breaks saved answers without decision 2's leave. C gives A's guarantee now, wherever A's measured read passes, and B's benefit only where a zero-loss trial earns it.
+
+**Owed before any build, under C:**
+- the supersede rows, with the measured item read on the reader as built, including the case where it fails;
+- the pre-data line fixing k, the held-out probe key and the scope definition.
+
+**Noted, not a disagreement.** "Same old label to same new label" is the computable first form. A rule that depends on item features rather than labels would need its own pre-data amendment.
 ````
 
 ## Confirmation
 
-None yet. Reviewers C and D confirm or correct the text above, and their record of that is theirs to write.
+None in this file yet. The coordinator's note N13 says: "D has already confirmed the content." Reviewers C and D sign
+or correct the text above, and their record of that is theirs to write.
