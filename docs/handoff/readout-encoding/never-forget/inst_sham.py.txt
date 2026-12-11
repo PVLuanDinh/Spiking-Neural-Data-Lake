@@ -1,0 +1,51 @@
+"""Instrument check + self-teach sham (A's asks, Dec 11). Per seed, P1 in {ac1d, i.S0C0}, default stack:
+(1) instrument: read P1 at event 0 in-process (already in repro curves) and, at the end, the answer histogram
+    of P1's validation probes (which label wins, and whether it is a GOAL/GREET flip or an untaught label);
+(2) sham: after the stable solve keep teaching P1's own teach epochs for 1,200 events (arm SHAM_P1), and
+    teach P1's items in a fresh order stream (arm SHAM_REORDER, Random(seed+1)); read P1 at the checkpoints.
+Arms NOSTACK_SHAM run the same with stack=None."""
+import json, sys, random, collections
+from snn_data_lake.readout import taught_problems as tp
+seed = int(sys.argv[1]); out = sys.argv[2]
+CHECK = [0, 60, 150, 300, 600, 1200]
+P2S = ["c1d", "ii.xor", "i.S1C0"]
+rows = []
+def teach_to_stable(r, p1):
+    run = 0
+    for epoch in p1.teach_epochs(seed, 40):
+        for ep in epoch: r.teach(ep, ep[-1].label)
+        run = run + 1 if tp.solved(p1, seed, "validation", tp.read_split(p1, seed, "validation", r.route)) else 0
+        if run >= tp.STABLE: return True
+    return False
+def hist(u, p1, r):
+    rd = tp.read_split(p1, seed, "validation", r.route)
+    return dict(collections.Counter(a for a, _ in rd)), dict(collections.Counter(l for _, l in rd)), sum(a == l for a, l in rd) / len(rd)
+def stream(p, s):
+    while True:
+        for epoch in p.teach_epochs(s, 200):
+            for ep in epoch: yield ep
+for P1 in ("ac1d", "i.S0C0"):
+    p1 = tp.PROBLEMS[P1]
+    for stack in (True, False):
+        arms = [("SHAM_P1", p1, seed), ("SHAM_REORDER", p1, seed + 1)] + [("P2:" + q, tp.PROBLEMS[q], seed) for q in P2S if q != P1]
+        for arm, src, s in arms:
+            u = tp.canonical_incumbent(seed)
+            if not stack: u.stack = None
+            r = tp.Reader(u)
+            if not teach_to_stable(r, p1):
+                rows.append(dict(seed=seed, P1=P1, stack=stack, arm=arm, p1_solved=False)); continue
+            curve = []
+            h0 = hist(u, p1, r); curve.append((0,) + (h0[2],))
+            g = stream(src, s); n = 0
+            if arm.startswith("SHAM_P1"):
+                # continue P1's own stream past the stable point: new epochs of the same generator
+                g = (ep for i, ep in enumerate(stream(p1, seed)))
+            while n < CHECK[-1]:
+                ep = next(g); r.teach(ep, ep[-1].label); n += 1
+                if n in CHECK: curve.append((n, hist(u, p1, r)[2]))
+            ans, lab, acc = hist(u, p1, r)
+            rows.append(dict(seed=seed, P1=P1, stack=stack, arm=arm, p1_solved=True, event0=h0[2],
+                             event0_answers=h0[0], curve=curve, end_answers=ans, labels=lab, end_acc=acc,
+                             responses=list(u.responses)))
+            print(seed, P1, stack, arm, h0[2], curve[-1], ans, lab, flush=True)
+json.dump(rows, open(out, "w"))
