@@ -48,3 +48,10 @@ read before any value is opened. Dev only: throwaway pools, no live brain, no la
 
 Driver `docs/handoff/join-scale/drift_read.py <out> <seeds>`; reader `drift_read.py --read <out>`
 (feed_readout.drift_seed / drift_reading). Reds: tests/test_join_dose.py (depths, band merge, gate).
+
+## Seeds (fixed before any read, 2026-12-11 ~06:12Z)
+
+SEEDS.md line 142 (board 3feed98): 48487-48494 = the 8 gated read seeds; 48495 = the planted-fail
+seed (x3 plant at 1,024 only). Read once. Result wording (C+D freeze notes): a failed lift is "no lift
+(stays 1,024)"; any lift is a precondition only: no live join until the NOCOIN contrast reads, and
+each live join is Luan's yes.
