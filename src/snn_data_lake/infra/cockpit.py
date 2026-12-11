@@ -1399,6 +1399,8 @@ def main():
     # distinct-from: brainstem/so101_arm.py -- the REAL apply; this is the self-check's
     #   inert stand-in for the eviction-bound test, motion-free by construction. Read.
     class _StubArm:
+        stopped = False  # Acts.observe reads the gate's latch (E-STOP queue order r1.1)
+
         @staticmethod
         def apply(cmd):
             return {"stopped": False, "theta_deg": []}
