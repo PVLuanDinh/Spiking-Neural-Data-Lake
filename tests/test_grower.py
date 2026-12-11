@@ -344,6 +344,27 @@ def test_deletion_missing_from_retired_reds_the_census_delta(monkeypatch):
         _census_delta(_PRE_469_BASE)
 
 
+_POST_469_BASE = "7a90ce9d5b92b769f8bad4daeefbe19de2e445ac"  # the re-capture's base_commit
+
+
+@_needs_t0
+def test_rebased_past_reclassifications_and_deletions_derives_zero():
+    # Both GAP7 reclassification rows and both _RETIRED deletions predate this base, so none of
+    # them may move the census from it (2026-12-11 A+B reds; rows double-counted before f00a1596).
+    assert _census_delta(_POST_469_BASE) == {"total": 0, "reachable": 0, "exempt": 0, "dormant": 0}
+
+
+@_needs_t0
+def test_planted_reclassification_after_the_base_moves_one_module(monkeypatch):
+    from snn_data_lake.gates import dormancy_gate as dg
+
+    real = dg.reachable
+    monkeypatch.setattr(dg, "reachable", lambda: real() - {"snn_data_lake.growth.goal_handle"})
+    monkeypatch.setitem(dg.EXEMPT, "goal_handle", ("permanent", "planted"))
+    monkeypatch.setitem(_RECLASSIFIED_REACHABLE_TO_EXEMPT, "goal_handle", "planted")
+    assert _census_delta(_POST_469_BASE) == {"total": 0, "reachable": -1, "exempt": 1, "dormant": 0}
+
+
 @pytest.mark.slow
 @_needs_t0
 def test_brain_five_arm_matches_t0(tmp_path):

@@ -68,3 +68,17 @@ A row in the G3 plan, dated, naming both reviewers. Draft for A and B:
 > 2026-12-11 (pre-data; A, B): T0 re-anchored on 7a90ce9d after 469c7678. The listed keys moved
 > and consolidation_acc = 1.0 on all 21 arms; census +15/0/+15/0, as declared; the old capture
 > is kept as g3-t0-baseline-pre-469c7678-1208.json.
+
+## Dated line (A+B, 2026-12-11)
+
+2026-12-11: `_census_delta` double-counted declared reclassifications on any base after the flip;
+found at the re-anchor; fixed in f00a1596. The fix reads each module's EXEMPT row from the base
+commit (`git show <base>:src/snn_data_lake/gates/dormancy_gate.py`), never the working tree.
+Deletions need no such fix: `git diff --diff-filter=D <base>` lists only modules the base still
+held. Reds added in the follow-up commit:
+- `test_rebased_past_reclassifications_and_deletions_derives_zero`: from the new base 7a90ce9d
+  (past both rows and both deletions), the delta is 0/0/0/0.
+- `test_planted_reclassification_after_the_base_moves_one_module`: a reclassification planted after
+  the new base derives reachable -1, exempt +1.
+- The old base 9133d11c still derives +15/0/+15/0 with both rows applied
+  (`test_deletion_missing_from_retired_reds_the_census_delta`).
