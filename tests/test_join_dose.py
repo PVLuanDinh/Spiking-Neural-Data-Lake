@@ -644,3 +644,56 @@ def test_mag_rms_refuses_an_entry_past_the_bound_when_the_mix_changes(monkeypatc
     snaps, _ = fr.dose_snapshots(0, coin=False, marks=(256, 400))
     with pytest.raises(ValueError, match="REFUSED: MAG_RMS bound"):
         fr.force_arm_arrays(snaps[400], 0, "MAG_RMS")
+
+
+# ---- forcing gate 2 (FORCING-GATE2-PREDATA-1211.md r1) -----------------------------------------
+
+
+def test_gate2_binomial_bound_is_exact():
+    table = {60: 4, 64: 4, 68: 5, 88: 5, 92: 6, 112: 6, 116: 7, 124: 7}
+    assert all(fr.binom_bound(m) == c for m, c in table.items())
+    assert fr.binom_bound(0) == 0
+
+
+def test_gate2_null_shrinks_with_band_size_and_uses_linear_quantiles():
+    rate = np.random.default_rng(1).random(256)
+    small, large = fr.gate2_null(rate, 20, 0, 0), fr.gate2_null(rate, 2000, 0, 0)
+    assert small > large > 0
+    assert fr.gate2_null(rate, 20, 0, 0) == small  # keyed rng: reproducible
+    assert np.quantile([0.0, 1.0], 0.9) == 0.9  # numpy's default "linear" method (2d)
+
+
+def _g2(marks=(400, 512)):
+    import json
+
+    n = json.loads(json.dumps(fr.gate2_null_seed(0, marks=marks)))
+    r = json.loads(json.dumps(fr.gate2_seed(0, n, marks=marks)))
+    return fr.int_keys(n), fr.int_keys(r), fr.gate2_summary([n], marks)
+
+
+def test_gate2_phase2_refuses_cells_that_differ_from_phase1():
+    n, _, _ = _g2()
+    arm = next(iter(n["cells"]))
+    n["cells"][arm].popitem()
+    with pytest.raises(ValueError, match="cells differ from phase 1"):
+        fr.gate2_seed(0, n, marks=(400, 512))
+
+
+def test_gate2_count_rule_overall_rule_and_void():
+    n, r, s = _g2()
+    marks = (400, 512)
+    res = fr._gate2_marks("PRES", [r], [n], s, marks)
+    assert res[512]["M"] == s["M"]["PRES"][512] and res[512]["c"] == fr.binom_bound(res[512]["M"])
+    # plant breaches in band cells: up to c(M) passes, one more fails
+    cells = [cid for cid, c in n["cells"]["PRES"].items() if c["first"] == 400]
+    c400 = s["c"]["PRES"][400]
+    for k, cid in enumerate(cells[: c400 + 1]):
+        r["arms"]["PRES"][400]["cells"][cid] = 1.0
+        assert fr._gate2_marks("PRES", [r], [n], s, marks)[400]["pass"] == (k + 1 <= c400)
+    # an overall breach fails the mark whatever the count
+    _, r2, _ = _g2()
+    r2["arms"]["MAG_RMS"][512]["overall"]["rank1"] = 0.051
+    assert not fr._gate2_marks("MAG_RMS", [r2], [n], s, marks)[512]["pass"]
+    # BASE passing rank1 everywhere VOIDs the read
+    out = fr.gate2_reading([r2], [n], s, [r2], [n], s, True)
+    assert out["void"] == all(v["pass"] for v in out["base_rank1"].values())

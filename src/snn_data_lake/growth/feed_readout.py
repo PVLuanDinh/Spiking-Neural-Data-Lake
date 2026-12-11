@@ -3170,6 +3170,272 @@ def stage2_reading(rows, planted, pres_signed):
     return out
 
 
+# ---- forcing gate 2 (FORCING-GATE2-PREDATA-1211.md r1, frozen bf89c3fa) -------------------------
+
+GATE2_CELLS = (("rank1", 1.0, DRIFT_SLACK), ("multi", 0.1, 0.025))
+GATE2_NULL_DRAWS = 2000
+GATE2_ARMS = ("BASE", *STAGE2_CANDIDATES)
+
+
+def binom_bound(m, p=0.025, q=0.975):
+    """c(M): the smallest c with P(X <= c) >= q for X ~ Binomial(m, p), exact (2a)."""
+    from scipy.stats import binom
+
+    if m == 0:
+        return 0
+    c = int(binom.ppf(q, m, p))
+    if not (binom.cdf(c, m, p) >= q and (c == 0 or binom.cdf(c - 1, m, p) < q)):
+        raise ValueError("REFUSED: binom.ppf disagrees with binom.cdf")
+    return c
+
+
+def gate2_null(born_rate, n, seed, stream_idx, draws=GATE2_NULL_DRAWS):
+    """Section 2: the 97.5th percentile over `draws` of p90(sample) - p90(born), a sample being n born
+    rates drawn with replacement; numpy.quantile default ("linear") for both p90s (2d)."""
+    rng = np.random.default_rng([int(seed), 2, int(n), int(stream_idx)])
+    born = float(np.quantile(born_rate, 0.9))
+    idx = rng.integers(0, len(born_rate), size=(draws, int(n)))
+    return float(np.quantile(np.quantile(born_rate[idx], 0.9, axis=1) - born, 0.975))
+
+
+def _cell_id(stream, units):
+    import hashlib
+
+    return hashlib.sha256(f"{stream}|{','.join(map(str, sorted(units)))}".encode()).hexdigest()[:16]
+
+
+def gate2_structure(seed, marks=DRIFT_MARKS, arms=GATE2_ARMS, plant=False):
+    """Phase 1/2 shared: per mark and arm, the arm's pool (not yet run) and its merged bands. Returns
+    ({mark: {arm: (pool, pre, w, bands)}}, snaps)."""
+    from snn_data_lake.reservoir import recurrent_pool as rp
+
+    snaps, _ = dose_snapshots(seed, coin=False, marks=(rp.N, *marks))
+    out = {}
+    for mark in marks:
+        out[mark] = {}
+        for arm in arms:
+            pool, pre, w, _ = force_arm_pool(snaps[mark], seed, arm, plant=plant and arm != "BASE")
+            merged, _ = drift_bands(joiner_depths(pool)[0])
+            out[mark][arm] = (pool, pre, w, merged)
+    return out, snaps
+
+
+def _cells_by_mark(struct, marks, arms):
+    """2b/2e: per arm, the deduplicated band cells (stream, unit set) and the first mark each exists."""
+    cells = {a: {} for a in arms}
+    for mark in marks:
+        for arm in arms:
+            for stream, _, _ in GATE2_CELLS:
+                for name, units in struct[mark][arm][3]:
+                    cid = _cell_id(stream, units)
+                    cells[arm].setdefault(
+                        cid, {"stream": stream, "n": len(units), "first": mark, "band": name}
+                    )
+    return cells
+
+
+def gate2_null_seed(seed, marks=DRIFT_MARKS, arms=GATE2_ARMS, plant=False):
+    """Phase 1, one seed: structures, BASE's born rasters (gated stream/gain), the null per band size,
+    and each arm's deduplicated cells with their first mark. No candidate raster is run."""
+    from snn_data_lake.reservoir import recurrent_pool as rp
+
+    struct, snaps = gate2_structure(seed, marks, arms, plant)
+    born, born_p90 = {}, {}
+    for stream, gain, _ in GATE2_CELLS:
+        pool = copy_pool(snaps[marks[0]])
+        inputs, _ = pool_stream(seed, stream, pool)
+        rate = pool_raster(pool, inputs, "drive", gain).mean(axis=0)[: rp.N]
+        born[stream], born_p90[stream] = rate, float(np.quantile(rate, 0.9))
+    cells = _cells_by_mark(struct, marks, arms)
+    sizes = {(c["stream"], c["n"]) for a in cells for c in cells[a].values()}
+    null = {
+        f"{s}:{n}": gate2_null(born[s], n, seed, [x[0] for x in GATE2_CELLS].index(s))
+        for s, n in sorted(sizes)
+    }
+    return {
+        "seed": seed,
+        "plant": plant,
+        "born_p90": born_p90,
+        "null": null,
+        "cells": cells,
+        "born_rate_sha": {
+            s: __import__("hashlib").sha256(born[s].tobytes()).hexdigest()[:16] for s in born
+        },
+    }
+
+
+def gate2_summary(nulls, marks=DRIFT_MARKS):
+    """2e: per arm and mark, M_m (cells assigned to marks <= m over all seeds and gated streams; multi
+    only if born p90 < 0.95 on every seed) and c(M_m)."""
+    multi_ok = all(n["born_p90"]["multi"] < ATTR_MULTI_CEIL for n in nulls)
+    arms = list(nulls[0]["cells"])
+    out = {"multi_gated": multi_ok, "M": {}, "c": {}}
+    for arm in arms:
+        out["M"][arm], out["c"][arm] = {}, {}
+        for m in marks:
+            count = sum(
+                1
+                for n in nulls
+                for c in n["cells"][arm].values()
+                if c["first"] <= m and (c["stream"] == "rank1" or multi_ok)
+            )
+            out["M"][arm][m], out["c"][arm][m] = count, binom_bound(count)
+    return out
+
+
+def gate2_seed(seed, null_row, marks=DRIFT_MARKS, arms=GATE2_ARMS, plant=False):
+    """Phase 2, one seed: rebuilds the structures, refuses if any cell differs from phase 1's, checks
+    born rates byte-equal to phase 1's in every arm and mark, then runs every arm's gated rasters.
+    Per arm and mark: overall gaps per stream; per cell id: gap (cells assigned to a mark are judged
+    from that mark's raster); report-only depth-0 gap, max I out-degree, autapses."""
+    import hashlib
+
+    from snn_data_lake.reservoir import recurrent_pool as rp
+
+    struct, snaps = gate2_structure(seed, marks, arms, plant)
+    cells = _cells_by_mark(struct, marks, arms)
+    if json_digest(cells) != json_digest(null_row["cells"]):
+        raise ValueError(f"REFUSED: seed {seed}'s cells differ from phase 1's")
+    rows = {a: {} for a in arms}
+    for mark in marks:
+        for arm in arms:
+            pool0, pre, w, merged = struct[mark][arm]
+            entry = {"overall": {}, "cells": {}, "born_equal": True}
+            for stream, gain, _ in GATE2_CELLS:
+                pool = copy_pool(pool0)
+                inputs, _ = pool_stream(seed, stream, pool)
+                rate = pool_raster(pool, inputs, "drive", gain).mean(axis=0)
+                b = rate[: rp.N]
+                if (
+                    hashlib.sha256(b.tobytes()).hexdigest()[:16]
+                    != null_row["born_rate_sha"][stream]
+                ):
+                    entry["born_equal"] = False
+                born = float(np.quantile(b, 0.9))
+                entry["overall"][stream] = float(np.quantile(rate[rp.N : mark], 0.9)) - born
+                for _name, units in merged:
+                    cid = _cell_id(stream, units)
+                    entry["cells"][cid] = float(np.quantile(rate[units], 0.9)) - born
+            signs = np.asarray(snaps[mark].signs, dtype=np.int64)
+            entry["max_I"] = _degree_cost(pre, signs, mark)["max_I"]
+            entry["autapses"] = int(np.sum(pre[rp.N : mark] == np.arange(rp.N, mark)[:, None]))
+            rows[arm][mark] = entry
+    return {"seed": seed, "plant": plant, "arms": rows}
+
+
+def int_keys(obj):
+    """JSON round trip: digit-string keys back to int (marks)."""
+    if isinstance(obj, dict):
+        return {
+            (int(k) if isinstance(k, str) and k.isdigit() else k): int_keys(v)
+            for k, v in obj.items()
+        }
+    if isinstance(obj, list):
+        return [int_keys(v) for v in obj]
+    return obj
+
+
+def json_digest(obj):
+    import hashlib
+    import json
+
+    return hashlib.sha256(json.dumps(obj, sort_keys=True, default=str).encode()).hexdigest()
+
+
+def _gate2_marks(arm, seeds_rows, nulls, summary, marks, streams=("rank1", "multi")):
+    """Per mark: (passes, overall breaches, B_m, M_m, c_m) for one arm over the given streams."""
+    by_null = {n["seed"]: n for n in nulls}
+    res = {}
+    for m in marks:
+        overall, breaches, count = [], 0, 0
+        for r in seeds_rows:
+            nrow = by_null[r["seed"]]
+            for stream, _, slack in GATE2_CELLS:
+                if stream not in streams or (stream == "multi" and not summary["multi_gated"]):
+                    continue
+                g = r["arms"][arm][m]["overall"][stream]
+                if g > slack:
+                    overall.append([r["seed"], stream, g])
+            for cid, c in nrow["cells"][arm].items():
+                if c["first"] > m or c["stream"] not in streams:
+                    continue
+                if c["stream"] == "multi" and not summary["multi_gated"]:
+                    continue
+                count += 1
+                slack = max(
+                    dict((s, x) for s, _, x in GATE2_CELLS)[c["stream"]],
+                    nrow["null"][f"{c['stream']}:{c['n']}"],
+                )
+                if r["arms"][arm][c["first"]]["cells"][cid] > slack:
+                    breaches += 1
+        cm = binom_bound(count)
+        res[m] = {
+            "pass": not overall and breaches <= cm,
+            "overall_breaches": overall,
+            "B": breaches,
+            "M": count,
+            "c": cm,
+        }
+    return res
+
+
+def gate2_reading(rows, nulls, summary, plant_rows, plant_nulls, plant_summary, pres_signed):
+    """Gate 2's reading: VOID unless BASE fails rank1 at a mark; per candidate the marks, lift_to,
+    plant (x3 must fail at the first mark on each gated stream), soundness (born equal), the choice
+    rule as stage 2; report-only ratio, autapses, depth-free overall gaps."""
+    rows, nulls, summary = int_keys(rows), int_keys(nulls), int_keys(summary)
+    plant_rows, plant_nulls = int_keys(plant_rows), int_keys(plant_nulls)
+    plant_summary = int_keys(plant_summary)
+    marks = sorted({int(m) for r in rows for m in r["arms"]["BASE"]})
+    base = _gate2_marks("BASE", rows, nulls, summary, marks, streams=("rank1",))
+    void = all(v["pass"] for v in base.values())
+    out = {"void": void, "base_rank1": base, "arms": {}, "summary": summary}
+    passed = []
+    for arm in STAGE2_CANDIDATES:
+        by = _gate2_marks(arm, rows, nulls, summary, marks)
+        lift = None
+        for m in marks:
+            if not by[m]["pass"]:
+                break
+            lift = m
+        first = min(int(m) for m in plant_rows[0]["arms"][arm])
+        plant = {
+            s: not _gate2_marks(arm, plant_rows, plant_nulls, plant_summary, [first], (s,))[first][
+                "pass"
+            ]
+            for s in ("rank1", "multi")
+            if s == "rank1" or plant_summary["multi_gated"]
+        }
+        sound = all(r["arms"][arm][m]["born_equal"] for r in rows for m in marks)
+        arm_void = not plant or not all(plant.values())
+        if all(v["pass"] for v in by.values()) and sound and not arm_void and not void:
+            passed.append(arm)
+        g_last = float(np.median([r["arms"][arm][marks[-1]]["overall"]["rank1"] for r in rows]))
+        out["arms"][arm] = {
+            "by_mark": by,
+            "lift_to": None if arm_void else lift,
+            "plant_fires": plant,
+            "void": arm_void,
+            "sound": sound,
+            "G_last": g_last,
+        }
+    if len(passed) == 2 and pres_signed:
+        passed.sort(key=lambda a: (FORCE_LAWS[a], abs(out["arms"][a]["G_last"])))
+        choice = passed[0]
+    elif len(passed) == 2:
+        choice = "MAG_RMS"
+    else:
+        choice = passed[0] if passed else None
+    out["passed"], out["choice"] = passed, None if void else choice
+    out["pres_base_max_I_ratio"] = {
+        m: float(
+            np.median([r["arms"]["PRES"][m]["max_I"] / r["arms"]["BASE"][m]["max_I"] for r in rows])
+        )
+        for m in marks
+    }
+    return out
+
+
 def main():
     """Constructed rule red/control only; no trained arm or deciding seed."""
     fed = [9] * 8
