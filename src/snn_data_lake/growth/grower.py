@@ -235,7 +235,13 @@ def admit_percept(engine, model, labels, ticket, *, batch_id, survivors, inherit
     engine._placement = placement
     engine._pending = {k: v for k, v in engine._pending.items() if k not in set(retired)}
     for u in units:  # T5: every admitted unit is a CANDIDATE until a later sleep commits it
-        engine._pending[u.unit_id] = {"sleep": int(engine._sleep_n), "mark": int(engine._appended)}
+        if getattr(engine, "full_history", False):  # r2 ruling (a): FILLING first, then pending
+            engine._begin_filling(u.unit_id)
+        else:
+            engine._pending[u.unit_id] = {
+                "sleep": int(engine._sleep_n),
+                "mark": int(engine._appended),
+            }
     report = {
         "admitted": len(units),
         "retired": len(retired),
@@ -276,7 +282,12 @@ def commit_percept(engine):
     or None when nothing was judged."""
     m = engine._model
     now = int(engine._sleep_n)
-    due = [u for u, p in engine._pending.items() if p["sleep"] < now and u in engine._unit_ids]
+    filling = set(getattr(engine, "_filling", ()))  # r2 ruling (a): a filling unit is never judged
+    due = [
+        u
+        for u, p in engine._pending.items()
+        if p["sleep"] < now and u in engine._unit_ids and u not in filling
+    ]
     if m is None or m.W is None or not due:
         return None
     import torch
