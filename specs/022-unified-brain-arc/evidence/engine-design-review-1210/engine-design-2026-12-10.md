@@ -2,10 +2,11 @@
 
 Status: DRAFT d2.5. Docs only. UNCERTIFIED. Nothing here is built, run, frozen or adopted, and no seed is claimed. It
 edits no policy, plan row, frozen text or code. Draft d1 is commit b5289081d. Draft d2, rewritten after debate round
-1, is commit fa64f8110. Draft d2.1 is commit b6137fa12. Draft d2.2 is commit 28f40d326. Draft d2.3 was first pushed
-as commit 7af5fcfc0 and, with two later notes folded in, as commit 83bfb0ebb. Draft d2.4 folds the last debate round
-and moves one tag, row P20c (the last list below). One reviewer then read the lines d2.4 changed: no blocker and 17
-notes. Draft d2.4 with that result is commit 8e5a464dd. Draft d2.5 folds the 17 notes on Luan's word (section 9).
+1, is commit fa64f8110. Draft d2.1 is commit b6137fa12. Draft d2.2 is commit 28f40d326. Draft d2.3 was first pushed as
+commit 7af5fcfc0 and, with two later notes folded in, as commit 83bfb0ebb. Draft d2.4 folds the last debate round and
+moves one tag, row P20c (the last list below). One reviewer then read the lines d2.4 changed: no blocker and 17 notes.
+Draft d2.4 with that result is commit 8e5a464dd. Draft d2.5 folds the 17 notes on Luan's word. One reviewer then read
+the lines d2.5 changed: no blocker and 9 notes, which are listed and not folded (section 9).
 
 Why it exists: Luan wrote on 2026-12-10, "Keep going through research (use /webgrab) and debate rounds until the full
 SNDL Engine design is settled". Round 1 (four reviewers, eight blocking findings, all upheld) is in `debate/`, with one
@@ -74,7 +75,8 @@ wrong. One reviewer then read the lines d2.4 changed and found no blocker and 17
 What d2.5 changes, and why. Luan wrote on 2026-12-11 at 00:17 CST: "fold". Each of the 17 noted sentences is cut back
 to what its record carries, or given the record's own words (section E of the same ledger has one row per note). One
 paragraph is added under section 0's table, for a head that moved after its last fetch. No row is added and no tag
-moves. One reviewer reads the lines d2.5 changes (section 9).
+moves. One reviewer read the lines d2.5 changed and found no blocker and 9 notes (section 9; section F of the same
+ledger).
 
 1. The three blockers. Row P20c was tagged OWED, and its own cell names the campaign and the red that read it, so it
    is OPEN (section 3.3). K2 said what the counted fixture is and what a presized network does on it, which no
@@ -1044,7 +1046,15 @@ definition of a blocker.
 - Its notes are listed in the ledger and are not folded unless Luan asks.
 - No further read follows in this thread unless Luan asks.
 
-The result of the read of d2.5 is added below this line when it is in.
+**The result of the read of d2.5 (2026-12-11, 00:40 CST).** The reviewer reported no blocker and 9 notes. Its report,
+as typed, is `debate/d2-d25-changed-lines.md`, and its points are listed in `debate/d2-round3-fold.md`, section F. By
+the lines above the notes are not folded, and no further read follows unless Luan asks. This thread did not re-derive
+the 9 notes from the records. Three of them are about the paragraph on pull request 31 under section 0's table, which
+d2.5 added in this thread's own voice. A reader should take that paragraph with notes E6 to E8, and with the result
+recorded under note N19 in `pack/RELAYS-coordinator-1211.md`. The reviewer could check that no tag moved only from the
+diff, and could not check the git statements. One reviewer has read the changed text of d2.4 and of d2.5, and round 3
+read the rest. That is not a fresh round. After this read the document changed in three places only: this paragraph,
+and two sentences in its head that said the read was still to come.
 
 **Research round 5 (2026-12-10, during round 3).** Luan wrote at 22:50 CST: "Consider external sources as well using
 /webgrab". Round 3 worked from the project's records only. This thread then read nine
