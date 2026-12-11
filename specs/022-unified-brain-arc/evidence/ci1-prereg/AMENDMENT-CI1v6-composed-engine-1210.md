@@ -215,6 +215,15 @@ plan changes. That is a scheduling change, not a v6 change.**
      configuration. If they differ, the pool change goes back to A and B, or CI1 takes 1201's pool files. The hydration
      change is read by the PENDING-LOCK RSS row and case 2.20.
    - **Engine files differ, as expected:** growth/*, engine/brain.py, readout/*.
+   - **Added 2026-12-11, before freeze: the Gram-form grower refit, flag OFF for every CI1 run.** PR 23's
+     5e4e90200, 0f5a7994e, 853dae324 and 705dc644b were cherry-picked here as 13ee61625..3a3ee41a2. The build
+     adds `gram_refit=False` to growth/neurogenesis_engine.py's NeurogenesisSelfImprove and a `gram=` path to
+     growth/ng_snn.py `_bounded_solve` (Gram solve under COND_CAP 1e6, falling back to lsq_linear). Commit
+     395550a31 ports `bounded_solve_gram` verbatim from the unlanded full-history row (a31304583). full_history
+     itself is NOT landed. The new test is tests/test_grower_gram_refit.py. Flag-off byte-identity was measured
+     on win32: the crc of the S1 fixture's growth_state_bytes is 2588457307 on both d61846e5a and 395550a31. S1
+     itself is pinned to linux x86_64 and skips on win32. No CI1 arm passes `gram_refit`. Turning the flag on
+     for CI1 is a run-path change: a new dated line, ruled by A+B before freeze.
 5. **Dev copy.** run_ci1_devcompose.py (sha256 1544c73a..., three-line diff incl. the dev-seed wrap; the shared runner is 01e95acd...) differs from the
    shared runner in BUILD and in the absolute path to run_ci1_calibration.sh, which it needs because it sits one folder
    down. Both sha256 values are recorded beside the PENDING-LOCK readings, and every reading from it is labelled a
