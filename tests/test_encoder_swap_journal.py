@@ -26,7 +26,7 @@ def test_swap_joined_refuses_a_rewrite_of_a_joined_row(tmp_path):
     """R-SWAP-JOINED: after one join, a full swap that changes row n0 is refused, naming it."""
     ledger, batch = _admitted(tmp_path)
     pool = _born_pool()
-    join_fed_unit(pool, _feed(rp.N, batch), batch, 41, _row(pool), ledger)
+    join_fed_unit(pool, _feed(rp.N, batch), batch, 41, _row(pool), ledger, pool_tag="t")
     full = pool.w_in.copy()
     full[rp.N] += 1.0
     with pytest.raises(ValueError, match=f"joined row {rp.N}"):
@@ -42,8 +42,8 @@ def test_swap_replay_rebuilds_the_swapped_encoder_in_a_fresh_pool(tmp_path):
     live, w = _born_pool(), _feed(rp.N, batch)
     journal_swap(live, ledger, "block", block=_block(live), sleep_id=1, pool_tag="t")
     _commit(ledger, 1)
-    join_fed_unit(live, w, batch, 41, _row(live), ledger)
-    fresh, _, _ = rebuild_joined_pool(_born_pool(), w, batch, ledger)
+    join_fed_unit(live, w, batch, 41, _row(live), ledger, pool_tag="t")
+    fresh, _, _ = rebuild_joined_pool(_born_pool(), w, batch, ledger, pool_tag="t")
     assert fresh.n == live.n and _crc(fresh) == _crc(live)
     assert fresh.params_fingerprint() == live.params_fingerprint()
 
@@ -58,12 +58,12 @@ def test_swap_order_is_lake_order(tmp_path):
     a, b = _born_pool(), _born_pool()
     journal_swap(a, a_ledger, "fresh", recording_seed=9901, sleep_id=1, pool_tag="t")
     _commit(a_ledger, 1)
-    join_fed_unit(a, w, batch, 41, _row(a), a_ledger)
-    join_fed_unit(b, w, batch, 41, _row(b), b_ledger)
+    join_fed_unit(a, w, batch, 41, _row(a), a_ledger, pool_tag="t")
+    join_fed_unit(b, w, batch, 41, _row(b), b_ledger, pool_tag="t")
     journal_swap(b, b_ledger, "fresh", recording_seed=9901, sleep_id=1, pool_tag="t")
     _commit(b_ledger, 1)
-    ra, _, _ = rebuild_joined_pool(_born_pool(), w, batch, a_ledger)
-    rb, _, _ = rebuild_joined_pool(_born_pool(), w, batch, b_ledger)
+    ra, _, _ = rebuild_joined_pool(_born_pool(), w, batch, a_ledger, pool_tag="t")
+    rb, _, _ = rebuild_joined_pool(_born_pool(), w, batch, b_ledger, pool_tag="t")
     assert _crc(ra) == _crc(a) and _crc(rb) == _crc(b)
     assert np.array_equal(a.w_in[: rp.N], b.w_in[: rp.N])  # n0 fixed, the fresh draw is the same
     kinds = [r["kind"] for r in a_ledger.events()]
@@ -148,12 +148,12 @@ def test_swap_of_an_uncommitted_sleep_is_rolled_back_on_replay(tmp_path):
     live, w = _born_pool(), _feed(rp.N, batch)
     journal_swap(live, ledger, "fresh", recording_seed=9901, sleep_id=1, pool_tag="t")
     born = _crc(_born_pool())
-    fresh, _, _ = rebuild_joined_pool(_born_pool(), w, batch, ledger)
+    fresh, _, _ = rebuild_joined_pool(_born_pool(), w, batch, ledger, pool_tag="t")
     assert _crc(fresh) == born  # no commit: rolled back
     _commit(ledger, 2)  # another sleep's commit does not count for sleep 1
-    assert _crc(rebuild_joined_pool(_born_pool(), w, batch, ledger)[0]) == born
+    assert _crc(rebuild_joined_pool(_born_pool(), w, batch, ledger, pool_tag="t")[0]) == born
     _commit(ledger, 1)
-    assert _crc(rebuild_joined_pool(_born_pool(), w, batch, ledger)[0]) == _crc(live)
+    assert _crc(rebuild_joined_pool(_born_pool(), w, batch, ledger, pool_tag="t")[0]) == _crc(live)
 
 
 def test_n0_is_recorded_at_birth_not_inferred(tmp_path):
@@ -161,7 +161,7 @@ def test_n0_is_recorded_at_birth_not_inferred(tmp_path):
     ledger, batch = _admitted(tmp_path)
     pool = _born_pool()
     assert pool.n0 == rp.N
-    join_fed_unit(pool, _feed(rp.N, batch), batch, 41, _row(pool), ledger)
+    join_fed_unit(pool, _feed(rp.N, batch), batch, 41, _row(pool), ledger, pool_tag="t")
     assert pool.n0 == rp.N and rp.born_units(pool) == rp.N and pool.n == rp.N + 1
     pool.n0 = rp.N + 1  # a born size past a joined (signed) unit
     with pytest.raises(ValueError, match="below the born size"):
