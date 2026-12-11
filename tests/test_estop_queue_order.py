@@ -204,3 +204,82 @@ def test_o6_ingest_applies_a_queued_stop_before_each_respond(brain):
         assert lines[i - 1].startswith("_estop_before_respond(b, acts)"), (
             "a respond() in the daemon loop is not preceded by the E-STOP check"
         )
+
+
+class _ChatHome:
+    """A human chat turn that re-arms through the chat route (deliberate, as respond() does)."""
+
+    def pump(self, b, budget=1):
+        b.brain.arm.apply_observed("HOME", deliberate=True)
+
+
+class _Quiet:
+    def pump(self, b, budget=1):
+        pass
+
+
+def test_r12_stop_and_chat_clear_in_one_tick_still_drop_stale_motion(brain):
+    from snn_data_lake.engine.learn_daemon import _pump_cockpit
+
+    acts = Acts()
+    ta, _ = acts.submit(MOVE_A)
+    brain.brain.arm.arm.apply("EMERGENCY_STOP")  # the tick's reflex trip
+    _pump_cockpit(brain, _ChatHome(), acts)  # same tick: a human chat HOME clears it
+    homed = _theta(brain)
+    _drain(acts, brain)
+    assert _same(homed, _theta(brain)), "motion queued before a same-tick stop moved the arm"
+    assert acts.result(ta)["reason"] == f"dropped: submitted while stopped (ticket {ta})"
+
+
+def test_r12_stop_and_self_clear_in_adjacent_ticks_drop_stale_motion(brain):
+    from snn_data_lake.engine.learn_daemon import _pump_cockpit
+
+    acts = Acts()
+    ta, _ = acts.submit(MOVE_A)
+    brain.brain.arm.arm.apply("EMERGENCY_STOP")  # tick N: reflex trip
+    _pump_cockpit(brain, _Quiet(), acts)
+    _self_clear(brain)  # tick N+1: the loop's self-clear
+    homed = _theta(brain)
+    _pump_cockpit(brain, _Quiet(), acts)
+    assert _same(homed, _theta(brain)), "motion queued before the stop moved the arm"
+    rec = acts.result(ta)  # pumped in tick N, while latched: swallowed, never moved
+    assert rec["stopped"] is True and "latched" in rec["note"], rec
+
+
+def test_r12_chat_motion_typed_while_stopped_is_refused_after_the_clear(brain):
+    from snn_data_lake.engine.learn_daemon import _pump_cockpit
+    from snn_data_lake.infra.cockpit import Turns
+
+    assert brain.brain._nl.interpret("close the effector").get("kind") == "arm"
+    acts = Acts()
+    turns = Turns(acts)
+    acts.submit("EMERGENCY_STOP")
+    _pump_cockpit(brain, turns, acts)  # the stop latches
+    held = turns.submit("close the effector")  # pumped while still stopped: the gate refuses it
+    _pump_cockpit(brain, turns, acts)
+    assert "frozen" in turns.result(held)["reply"]
+    tc = turns.submit("close the effector")  # typed while stopped, pumped after the clear
+    _self_clear(brain)
+    homed = _theta(brain)
+    _pump_cockpit(brain, turns, acts)
+    rec = turns.result(tc)
+    assert rec["route"] == "act (refused: submitted while stopped)", rec
+    assert _same(homed, _theta(brain))
+    later = turns.submit("close the effector")  # typed after the clear: a new intent, it runs
+    _pump_cockpit(brain, turns, acts)
+    assert turns.result(later)["reply"].startswith("Done"), turns.result(later)
+
+
+def test_y5_the_daemon_wires_the_refit_yield_to_a_queued_stop(brain):
+    from snn_data_lake.engine.learn_daemon import _wire_refit_yield
+
+    if brain.neuro is None:
+        pytest.skip("no torch tier: no refit engine")
+    acts = Acts()
+    _wire_refit_yield(brain, acts)
+    acts.submit(MOVE_A)
+    assert brain.neuro.abort_check() is False
+    acts.submit("EMERGENCY_STOP")
+    assert brain.neuro.abort_check() is True
+    assert acts.pending() == 2, "the peek consumed or dropped an entry"
+    assert acts._order == [], "the peek applied an entry"

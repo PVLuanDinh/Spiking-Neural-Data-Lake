@@ -105,6 +105,9 @@ class Acts:
         # submit, and a queue.Queue cannot be scanned safely.
         self._q = collections.deque()
         self._in_stop = False  # the pump has seen the arm stopped since the last clear
+        # The stop epoch: +1 at each stop and each clear the tick thread sees, so it is odd while
+        # stopped. `Turns` stamps each chat turn with it (r1.2: chat motion gets the same rule).
+        self._epoch = 0
         self._done = {}
         # BOUNDED, like Turns. `_done` was written on every pump and never trimmed, so an
         # always-on daemon accumulated one record per arm command for the life of the process --
@@ -152,15 +155,26 @@ class Acts:
             while len(self._order) > _REPLY_KEEP:
                 self._done.pop(self._order.pop(0), None)
 
-    def _observe(self, brain):
-        """Track the arm's latch on the tick thread; at a clear, drop everything still queued."""
+    def epoch(self):
+        with self._lock:
+            return self._epoch
+
+    def observe(self, brain):
+        """Track the arm's latch on the tick thread; at a clear, drop everything still queued.
+
+        The daemon calls this right after `b.tick()` and before the chat turn (r1.2), so a stop the
+        tick set is seen even when the chat turn clears it in the same tick."""
         if brain.brain.arm.arm.stopped:
-            self._in_stop = True
+            if not self._in_stop:
+                self._in_stop = True
+                with self._lock:
+                    self._epoch += 1
             return
         if not self._in_stop:
             return
         self._in_stop = False
         with self._lock:
+            self._epoch += 1
             stale, self._q = list(self._q), collections.deque()
         for t, c in stale:
             self._record(
@@ -199,7 +213,7 @@ class Acts:
         """Drain up to `budget` commands ON THE CALLING THREAD -- the owner of the tick loop."""
         n = 0
         while n < budget:
-            self._observe(brain)
+            self.observe(brain)
             entry, side = self._next()
             for t, r in side:
                 self._record(t, r)
@@ -243,7 +257,7 @@ class Acts:
                 self.refused += 1
                 rec = {"command": cmd, "applied": False, "reason": str(e)}
             self._record(tid, rec)
-            self._observe(brain)  # a cockpit HOME that just cleared drops what queued behind it
+            self.observe(brain)  # a cockpit HOME that just cleared drops what queued behind it
         return n
 
 
@@ -255,11 +269,14 @@ class Turns:
     blocked handler thread holding a slow reply is how a dashboard takes down the daemon it watches.
     """
 
-    def __init__(self):
+    def __init__(self, acts=None):
         self._q = queue.Queue()
         self._done = {}
         self._order = []
         self._texts = {}
+        # r1.2: the arm queue whose stop epoch stamps each turn. A turn typed while the arm was
+        # stopped whose arm intent would only run after the clear is refused, never deferred.
+        self.acts = acts
         self._lock = threading.Lock()
         self._n = 0
 
@@ -272,7 +289,8 @@ class Turns:
             self._texts[tid] = text
             while len(self._texts) > _REPLY_KEEP:
                 del self._texts[next(iter(self._texts))]
-            self._q.put(("say", tid, text))
+            ep = self.acts.epoch() if self.acts is not None else 0
+            self._q.put(("say", tid, text, ep))
         return tid
 
     def submit_correction(self, tid, intent):
@@ -286,6 +304,12 @@ class Turns:
             cid = self._n
             self._q.put(("correct", cid, self._texts[tid], intent))
         return cid, None
+
+    def _stale_motion(self, brain, text, ep):
+        """True for an arm intent typed during a stop epoch that has since ended (r1.2)."""
+        if self.acts is None or ep % 2 == 0 or self.acts.epoch() == ep:
+            return False
+        return brain.brain._nl.interpret(text).get("kind") == "arm"
 
     def result(self, tid):
         """The finished reply dict for a ticket, or None while it is still queued."""
@@ -314,6 +338,13 @@ class Turns:
                         "corrected": feedback[0],
                         "was": out["was"],
                         "provenance": out["provenance"],
+                        "t": time.time(),
+                    }
+                elif self._stale_motion(brain, text, feedback[0]):
+                    rec = {
+                        "reply": "Refused: an arm command typed while the E-STOP held is not run "
+                        "after the clear. No motion; send it again if you still want it.",
+                        "route": "act (refused: submitted while stopped)",
                         "t": time.time(),
                     }
                 else:

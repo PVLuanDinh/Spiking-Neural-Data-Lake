@@ -313,10 +313,25 @@ def _acquire_singleton():
     return True
 
 
+def _wire_refit_yield(b, acts):
+    """grower-refit-estop-yield-DESIGN-1211.md r1: the sleep refit yields while the cockpit queue
+    holds an E-STOP. The refit engine is `b.neuro` (the NeurogenesisSelfImprove the brain ticks);
+    without the torch tier it is None and there is no refit to yield."""
+    from snn_data_lake.growth import grower as GR
+
+    if b.neuro is not None:
+        b.neuro.abort_check = lambda: GR.estop_queued(acts)
+
+
 def _pump_cockpit(b, turns, acts):
     """One tick's cockpit drain, one entry each. A queued E-STOP is pumped BEFORE the chat turn
     (design r1.1, P2): `respond()` can take seconds and can route a motion, so a stop behind it
-    would wait. With no stop queued the order is the historical one, chat then arm."""
+    would wait. With no stop queued the order is the historical one, chat then arm.
+
+    r1.2: `acts.observe` runs FIRST, right after `b.tick()`, so a stop the tick set is seen before
+    the chat turn can clear it in the same tick (a human chat HOME); the arm pump then sees the
+    clear and drops what was queued across the stop."""
+    acts.observe(b)
     if acts.has_estop():
         acts.pump(b, budget=1)
         turns.pump(b, budget=1)
@@ -379,11 +394,14 @@ def main():
     # construct a brain (Policy 4) -- it is a window onto the one above. Loopback-only by design; it is
     # observability for a local process, not a network service.
     tele_port = int(os.environ.get("NORD_TELEMETRY_PORT", "8137"))
-    turns = Turns()  # chat typed into the cockpit; drained BELOW, on this thread. See pump() note.
     # OWNER-AUTHORISED ACTUATION (2026-08-03): the cockpit may queue an allow-listed arm command.
     # Drained on THIS thread beside the chat queue, for the reason Acts' docstring gives -- mj_forward
     # from an HTTP thread while this one runs mj_step on the same mjData is undefined behaviour.
     acts = Acts()
+    # chat typed into the cockpit; drained BELOW, on this thread. See pump() note. It reads the arm
+    # queue's stop epoch, so arm intents typed while stopped are refused after the clear (r1.2).
+    turns = Turns(acts)
+    _wire_refit_yield(b, acts)
     try:
         serve(b, port=tele_port, turns=turns, acts=acts, block=False)
     except (
