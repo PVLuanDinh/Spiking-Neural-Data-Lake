@@ -6844,6 +6844,51 @@ def _overlap(a, b):
     return len(ta & tb) / len(ta | tb)
 
 
+
+# THE PERSIST-OFF SCOPE (2026-12-11 live-lake leak row, A's add 1): a persist=False brain must write
+# NOTHING to its home on its own, whatever NORD_PERSIST says. Every public Brain method (and
+# construction) runs inside substrate.home.writes_off(not persist), the funnel every BinLog write
+# checks, so a persist=True brain in the same process is unaffected. Measured before: persist=False
+# with NORD_PERSIST=0, 8 ticks, wrote 1,905 bytes of coalition records. A writer reached OUTSIDE a
+# Brain method (the cockpit's arm pump calls the arm directly) is not covered here; the whole-home
+# census red (tests/test_live_home_default_deny.py) is the backstop that names any such file.
+# Coalition ids c6606150-c6606185 (36) in the LIVE lake were written by this leak (12-11 record,
+# specs/022 evidence live-home-default-deny-DESIGN-1211.md): a future coalition reader excludes them.
+def _scoped_to_persist(fn):
+    import functools
+
+    from snn_data_lake.substrate.home import writes_off
+
+    @functools.wraps(fn)
+    def run(self, *a, **k):
+        with writes_off(not getattr(self, "_persist", True)):
+            return fn(self, *a, **k)
+
+    return run
+
+
+def _scoped_init(init):
+    import functools
+    import os
+
+    from snn_data_lake.substrate.home import writes_off
+
+    @functools.wraps(init)
+    def run(self, *a, persist=None, **k):
+        off = (os.environ.get("NORD_PERSIST") == "0") if persist is None else not persist
+        with writes_off(off):
+            return init(self, *a, persist=persist, **k)
+
+    return run
+
+
+for _name, _fn in list(vars(Brain).items()):
+    if not _name.startswith("_") and callable(_fn) and not isinstance(_fn, (staticmethod, classmethod)):
+        setattr(Brain, _name, _scoped_to_persist(_fn))
+Brain.__init__ = _scoped_init(Brain.__init__)
+del _name, _fn
+
+
 def make_brain(**kwargs):
     """THE single sanctioned way to construct the one canonical Brain (Policy 4: there is only ONE
     brain; a build must UTILIZE it, never replicate it). Every consumer -- the always-on daemon, the

@@ -338,7 +338,12 @@ def main():
     # 38e9145b incident), so the refusal happens where the log line is unmissable. Strict tier:
     # the daemon IS the brain's drive, so the import-time NORD_ALLOW_GIL escape does not apply.
     require_free_threaded("learn-daemon boot", strict=True)
-    from snn_data_lake.substrate.home import knowledge_path
+    from snn_data_lake.substrate.home import home, knowledge_path
+
+    # 2026-12-11 default-deny: resolve the home FIRST, before the singleton lock, the chdir and the
+    # brain. Without the launcher opt-in (SNDL_LIVE_HOME_OK, set in learn_daemon.bat) this raises
+    # LiveHomeRefused here, loudly, and nothing falls back to a scratch home.
+    home()
 
     # The three former module-scope side effects, now scoped to the daemon process (see the header).
     os.chdir(_repo_root())
