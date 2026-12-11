@@ -141,3 +141,29 @@ They go to the owning threads through the coordinator. None is asked of Luan her
   constants, or for the control rate. This thread read none this round, so those four stay unsourced claims. The
   phrase intrinsic plasticity appears once in the fetched pages, as the title of a reference in source 59's paper.
 - The page of projects by topic that Gemini's message links as its second reference.
+
+## Added 2026-12-11, 01:41 CST: what came back on question 2
+
+Reviewer C answered through the coordinator. The answer is note N21 in `pack/RELAYS-coordinator-1211.md`, word for
+word. It says of itself "This is reviewer-level." and that reviewer C read the relay's summary, not this file. In
+short, as relayed:
+
+- Nothing from this round should act before the join thread's third forcing gate is read. The leftover excess may
+  come from the reference it was measured against, which is what that gate tests.
+- The pool-level homeostat of source 59 does not transfer. It works by setting a plasticity rate, and the project's
+  pool has fixed weights. Its weight that differs by pool size does not transfer either, because a joined unit here
+  has a fixed number of inputs.
+- The per-unit adaptive threshold of source 62 is the analogue of the option the join thread already holds as a
+  report-only cell. Source 62's sensitivity to adaptation rates is taken as a caution for that cell: fix the rate
+  before the data, and report a second rate beside it.
+- Gemini's wiring rule acts on outputs and has no claim before that gate.
+
+The coordinator adds, as its own context, that the join thread's design note found the leftover excess is likely
+the reference and not the candidates, and that reviewers C and D dropped the cap on a new unit's inputs. This
+thread read no record of either.
+
+What that does to the section "What bears on the join thread's failed gate" above. Its point 1 compares Gemini's
+rule with a cap that, by the coordinator's account, is no longer proposed. Its point 2 offered a reading on a
+pool-level signal; reviewer C sets that mechanism aside on a ground this thread did not have, that the pool has no
+plasticity for it to act on. Its point 3 stands as reviewer C's caution states it. The section is left as written.
+Question 1 is out to the G5 thread, and by the coordinator's note "question 3 is with Luan".
