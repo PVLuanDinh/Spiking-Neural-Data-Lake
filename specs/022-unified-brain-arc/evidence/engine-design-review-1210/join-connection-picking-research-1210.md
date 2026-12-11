@@ -1,6 +1,6 @@
 # Connection-picking when a new neuron joins the reservoir: research note
 
-2026-12-10, DRAFT r2.2, after two debate rounds and two senior reviews. Asked by Luan in the project chat at 21:03Z
+2026-12-10, DRAFT r2.3, after two debate rounds and two senior reviews. Asked by Luan in the project chat at 21:03Z
 (3:03 PM CST) and relayed to this thread by the coordinator:
 "Research the best method for connection-picking using /webgrab". The coordinator added the scope: the join's draw,
 weighed against growth to millions of neurons and against never-forget. Nothing here is decided. This thread ran no
@@ -19,6 +19,13 @@ signed rules for the note's proposals, and it ran three new reads. So this revis
    one row per finding (N1 to N16). Its one blocking finding held: the sentence in R5 (a) that the dose read needed
    "no change to project source" was wrong and is withdrawn.
 
+**What r2.3 adds.** r2.2 passed three points to the join thread unsigned: whether the P8 clause on a measured harm
+applies to the coin, whether re-pointing is the owner's drawn connection 2, and a phrase that read backwards. The join
+thread's two reviewers answered all three within minutes, in a dated record on their branch, with a wording fix and a
+new refusal in the live join (Z46 to Z50, read at 20:19 CST). Their answers replace this note's open points in
+section 0 (items 4 and 5), sections 3.2, 3.3, 5.2, 5.3 and 5.4, R2 in section 9, section 10 and section 11. They also
+corrected one status line of r2.2: the reason the contrast cannot be read today. Nothing else changed.
+
 Every statement below about another thread's record means: as read at the pull request and commit named in section
 3.1. Those branches are not on `main`, they are uncertified, and the join branch was still moving while this was
 written. The owning thread's record is the authority. A later commit there replaces what is said here, and only the
@@ -36,7 +43,7 @@ Every claim carries one tag:
 
 - **[RECORD]** a project record or code read today. Byte-exact excerpts with line numbers are in three files:
   `pack/EXCERPTS-join-picking-1210.md`, cited as (A1) to (E2); `pack/EXCERPTS-after-d21-1210.md`, cited as (Y1) to
-  (Y33); and `pack/EXCERPTS-sweep-1210.md`, cited as (Z1) to (Z45). A record on a branch that is not `main` is cited
+  (Y33); and `pack/EXCERPTS-sweep-1210.md`, cited as (Z1) to (Z50). A record on a branch that is not `main` is cited
   with the commit it was read at (section 3.1).
 - **[DERIVED]** my own arithmetic, checked against a throwaway replica (`pack/join-law-replica-1210.md`). The accuracy
   reviewer re-derived D1 to D3 and the mean line of D5. Not a project measurement.
@@ -78,15 +85,23 @@ Every claim carries one tag:
      cells)" (Z40, signed). A follow-up read found that the refit needs all of that data: "only the full training
      half recovers within the margin on both streams", and with half of it or less "a refit holds no more than
      leaving the readout frozen" (Z43, Z45; signed).
+   - *Ruled after r2.2, 2026-12-11 at about 02:13Z* (Z50; built at Z47 and Z48). The reviewers applied the P8 clause
+     on a measured harm to the configurations that were measured: "Retired permanently: the coin with a frozen
+     readout, and the coin with a refit on fewer rows than features. The live path allows the coin only with a
+     full-coverage refit." The live join now refuses the coin otherwise, and the record adds that "no live
+     full-coverage refit exists". The coin's code "stays as a dev arm only". Their line for Luan ends: "deleting it
+     is your call."
    - *Not measured.* What re-pointing buys. The arm that would show it is signed as an amendment to a contrast that
-     is on hold, and the amendment says the attribution would read "INCONCLUSIVE BY CONSTRUCTION" today (Y28).
-     By the same records, grown joiners are not measured (Z1), every posed problem's answers are labelled NOT READ
-     (Z33), and no join has been live (Y5).
+     is on hold (Y28). The join thread's record gives the reason nothing can be read there today as "no grown
+     population" (Z50). By the same records, grown joiners are not measured (Z1), every posed problem's answers are
+     labelled NOT READ (Z33), no join has been live (Y5), and "The drift past 1,024 is still unruled" (Z50).
 5. **Where this note's recommendation stands** (section 9). r2.1 recommended that no live join re-point an old
    connection until a read shows the re-pointing itself earns it, and proposed two reads. The join thread's reviewers
    made the first their own signed rule and wrote both reads as their own signed texts. One of the two has run. This
    note adds nothing to those texts. A join that re-points nothing was a candidate in r2.1. It is now how the live
-   caller is built to join, so its costs (section 5.4) are costs of the form a first live join would take.
+   caller is built to join, so its costs (section 5.4) are costs of the form a first live join would take. The
+   reviewers' own reading of that form, after r2.2: "a coin-off join has NO connection 2 at all". Their
+   recommendation to Luan is "no live join until the NOCOIN contrast reads" (Z50).
 6. **The anatomical rule cannot do the picking today** (section 4). [RECORD] POLICIES P4d says "wiring follows rules
    (layer target × distance kernel × shared-partner bonus)". The reservoir's 256 born units have no position or layer,
    and the distance record that rule needs was refused on 2026-12-05. [LUAN] Decision 7, as written, asks whether that
@@ -159,18 +174,21 @@ changing.
 |---|---|---|---|
 | The lane of 2026-10-29 (research, debate, ruling) | files outside git, copied into the pack with their hashes (A1 to A5) | | |
 | The project | `origin/main` | 6380fd807 | 19:41 |
-| Join thread | pull request 31 | eeb06db64 for Z45; 5b483172f for Z40 to Z44; e8739c2e5 for Z1 to Z9 and Z33; f55cbc925 for Y3 and Y5 to Y33; c919c1839 for Y4 | 20:05 |
+| Join thread | pull request 31 | bea314b3a for Z46 to Z50; eeb06db64 for Z45; 5b483172f for Z40 to Z44; e8739c2e5 for Z1 to Z9 and Z33; f55cbc925 for Y3 and Y5 to Y33; c919c1839 for Y4 | 20:19 |
 | Battery-owed thread (plan and policy pointers) | pull request 66 | 4e11567cd | 19:41 |
 | Steps 6 to 8 thread (carried state against reset) | pull request 48 | ae2306a69 | 19:41 |
 
 The join branch gained nine commits between 19:26 and 19:42 CST while this revision was being written. The last one
-added the reviewers' signature and a note for Luan to the replay-coverage result (Z45). Anything after eeb06db64 is
-not in this note.
+added the reviewers' signature and a note for Luan to the replay-coverage result (Z45). Two more followed at 20:11
+and 20:14 CST, in answer to r2.2: a wording fix, and the reviewers' round-2 ruling with a new refusal in the live
+join (Z46 to Z50). Anything after bea314b3a is not in this note.
 
-At 20:06 CST a script compared every copied excerpt with the newest commit of its source branch (the script and its
-output are in `pack/freshness-sweep-1210.md`, third check). Of the 44 blocks copied from pull request 31, 43 are
-still there word for word. The one that is not is a code excerpt (Y7), which this note does not cite. Two blocks this
-note does cite were copied from an older snapshot on a third branch and have a newer version on their owner's
+At 20:06 CST a script compared every copied excerpt with the newest commit of its source branch, and again at 20:26
+after the join branch's two new commits (the script and its output are in `pack/freshness-sweep-1210.md`, third and
+fourth checks). Of the 49 blocks now copied from pull request 31, 45 are still there word for word at bea314b3a.
+Three of the other four hold lines that the wording fix changed (Y6, Y9, Z8): this note quotes the fixed lines from
+Z46 and Z47, and its other quotes from Y6 were checked against the newer file and stand there. The fourth is a code
+excerpt (Y7), which this note does not cite. Two blocks this note does cite were copied from an older snapshot on a third branch and have a newer version on their owner's
 branch: the first draft of the contrast (C7; blocks Y19 to Y21 are its current text) and the filtered-births design
 (E2). What this note quotes from each was checked against the newer version, and it is unchanged there.
 
@@ -261,6 +279,19 @@ branch: the first draft of the contrast (C7; blocks Y19 to Y21 are its current t
   - *The spectrum test runs past 512*: "the spectrum finding test runs at 1,024 / 2,048 / 4,096 too".
   - *Two reads were ordered* from this note's R5, each under its own signed pre-data text (Y27, Y28). The skip
     sampler was put later.
+- **2026-12-11 at about 02:13Z, reviewers C and D, round 2 (Z46 to Z50).** Asked by this thread through the
+  coordinator after r2.2. The record's head names its authors: "C+D; D's Q1 precision folded, merged by C".
+  - *The P8 clause on a measured harm.* "Item 4 binds the MEASURED CONFIGURATIONS, not the branch." The coin is
+    retired "with a frozen readout" and "with a refit on fewer rows than features". The live join "REFUSES coin=True
+    unless refit_coverage is 1.0", and "no live full-coverage refit exists, so the live caller passes neither".
+    "The coin=True code stays as a dev arm only."
+  - *The owner's drawn connection 2.* "Re-pointing is connection 2 (the joiner's projection into the born
+    reservoir). A join retires the unit's feed column (retired_feed_crc), so a coin-off join has NO connection 2 at
+    all. Whether it earns its place is the NOCOIN contrast's question".
+  - *Their recommendation to Luan.* "(a) no live join until the NOCOIN contrast reads. FEED-KEPT is instrument-only,
+    and full coverage cannot be met live while sleep replay keeps no percept records in the lake."
+  - *The wording.* "a coin-off joiner keeps its own k drawn inputs (row N); what it lacks is any existing entry
+    re-pointed at it, so no born unit hears it."
 
 ### 3.3 What has run
 
@@ -325,8 +356,11 @@ says in passing: "no join has ever been live" (Y5).
 
 - The contrast of joined against fed. Its record holds every counted seed: "NO counted (confirmatory) join-contrast
   seed runs on this freeze until c1d and ac1d are RE-SCREENED" (Y18). Its added arm JOIN-NOCOIN is the read that
-  would show what re-pointing buys. The amendment says that today that attribution is "INCONCLUSIVE BY CONSTRUCTION",
-  because no posed problem's answers can be read (Y28).
+  would show what re-pointing buys. r2.2 said the amendment calls that attribution "INCONCLUSIVE BY CONSTRUCTION"
+  today. The amendment names that branch for a population in which no problem is labelled as reaching (Y28), and
+  the join thread corrected the reason: what blocks the read today is "no grown population" ("pilots REFUSED, 0
+  admissions, the 772000 block unspent", Z50). The six three-turn problems are labelled "REACHES LINES, answers NOT
+  READ" (Y29).
 - Rung 5b, the posed rung: "**Nothing of 5b is built or pinned now.**" (Y23c).
 - A read with grown joiners ("no bound, upper or lower", Z1), a read of a posed problem's answers after a join (the
   answers are labelled NOT READ, Z33), and a join on a live brain (Y5).
@@ -397,10 +431,10 @@ read on the pool as it stood when the problem was saved.
 
 | Form | What it changes in old rows | Where the records stand |
 |---|---|---|
-| The coin: take over about k old entries, chosen at random among sign-matched ones | about k entries per join (8 to 14 under the 8 to 1 mix on `main`, D2; about 8 after the rescale on the join branch) | Ruled 2026-10-29 by the integrator (A1); kept by the 2026-12-05 join design (C6); switched off on the live path by reviewers C and D on 2026-12-11 until a read attributes a gain to it (Z8); its rate rescaled by a signed amendment (Y5) |
+| The coin: take over about k old entries, chosen at random among sign-matched ones | about k entries per join (8 to 14 under the 8 to 1 mix on `main`, D2; about 8 after the rescale on the join branch) | Ruled 2026-10-29 by the integrator (A1); kept by the 2026-12-05 join design (C6); switched off on the live path by reviewers C and D on 2026-12-11 until a read attributes a gain to it (Z8); its rate rescaled by a signed amendment (Y5); retired by the same reviewers for a frozen readout and for a refit on fewer rows than features, and refused by the live join without a full-coverage refit (Z48, Z50) |
 | Take over entries chosen by activity (the option called A1-swap) | the same number, chosen by a criterion | Reserved on 2026-10-29 as a later pre-registered method with its own reds (A1) |
 | Append the unit's feed column as new entries (option A1; J2's output half) | every old row it feeds grows | "**A1 as written does not**" keep the fixed fan-in (A2). r3 keeps re-pointing (item 2) and takes J2's input half as option (c) (item 5); it does not mention J2's output half (C5, C6) |
-| Re-point nothing (JOIN-NOCOIN): the joiner listens, and later joiners and readouts read it | nothing | Since 2026-12-11 the live caller on the join branch is built to join this way (Y6, Z8), and the form is an arm of the contrast by a signed amendment (Y28). At birth it has option A3's output side with the ruled row; the ruling rejected A3 for a reason that carries over only in part (section 5.4). [SOURCE b, 30] The one growing-reservoir paper read today builds its reservoir this way (section 7.1) |
+| Re-point nothing (JOIN-NOCOIN): the joiner listens, and later joiners and readouts read it | nothing | Since 2026-12-11 the live caller on the join branch is built to join this way (Y6, Z8), and the form is an arm of the contrast by a signed amendment (Y28). The reviewers' round-2 record says such a join "has NO connection 2 at all" and recommends no live join until that arm reads (Z50). At birth it has option A3's output side with the ruled row; the ruling rejected A3 for a reason that carries over only in part (section 5.4). [SOURCE b, 30] The one growing-reservoir paper read today builds its reservoir this way (section 7.1) |
 | Re-point nothing, and wire the joiners of one sleep among themselves | nothing | [UNSIGNED] From the block form of the same paper (section 7.1), raised by the accuracy reviewer. This thread read no project record on it |
 | Re-point, and read each saved problem on the pool as it stood at its save | old rows change, but a saved problem's read masks later joiners and uses the prior sources the join row stores | [UNSIGNED] The accuracy reviewer's idea. A new mechanism; this thread read no project record on it. The parts it needs are the leave's (C6, r3 item 2 and r5) |
 | No join: the unit stays feed-only (J3) | nothing on any other problem's turns | The FEED arm of the contrast (Y20), and "what G3's fed arm measures today" (C5). On the live path the record of 12-05 adds: "fed units get no wake-tick feed" (Y21) |
@@ -483,9 +517,11 @@ units. The repair: a refit on the readout's full training data wins it back. Rev
 trade: "re-pointing toward seed-law joiners costs a fitted readout a third to half of its memory until it is refit,
 and a best-case refit at sleep brings it back within margin." What a repair would need, in the two reviewers' joint
 note for Luan: "a sleep refit after a join should run only when the readout's replayed training data has more rows
-than the readout has features" (Z45). The same record adds: "Real coverage on the live brain is not measured". What
-none of these records measures, on the other side of the trade: what re-pointing buys. Which reading of (a) is
-meant, and whether (b)'s repair is acceptable on those terms, is Luan's to say.
+than the readout has features" (Z45). The same record adds: "Real coverage on the live brain is not measured". The
+reviewers then ruled the coin out wherever that condition is not met, and today that includes the live path: "full
+coverage cannot be met live while sleep replay keeps no percept records in the lake" (Z50). What none of these
+records measures, on the other side of the trade: what re-pointing buys. Which reading of (a) is meant, and whether
+(b)'s repair is acceptable on those terms, is Luan's to say.
 
 ### 5.4 The join that re-points nothing: what speaks for it, and what it costs
 
@@ -516,7 +552,8 @@ choice REOPENS with a retention comparison (zero-init vs A4, same f_bound twin)"
 never meets that trigger. [RECORD] What has changed since r2.1 is the form's standing. Reviewers C and D made it the
 form the live caller joins with until the NOCOIN arm reads, and the owed log says how that has to be put to Luan:
 "the first-live-join ask to Luan must say in plain words: joins go live WITHOUT the coin until read (b) (the NOCOIN
-arm) says otherwise" (Y6).
+arm) says otherwise" (Z46). Their round-2 record goes further and recommends "no live join until the NOCOIN
+contrast reads" (Z50).
 
 **What speaks for it.**
 
@@ -543,8 +580,9 @@ not support links with drawn weights.
 3. *No old unit ever hears a new one.* The recurrent wiring among existing units is frozen for good, and the joiners
    form a feed-forward extension of the born pool (unless the joiners of one sleep are wired among themselves, the
    fifth row of 5.2). P4d says the brain "feeds them into the LIQUID RESERVOIR". After such a join the unit no longer
-   drives any unit that was there before it. Whether that still counts as feeding the reservoir is the owner's call
-   (section 10).
+   drives any unit that was there before it. [RECORD] The join thread's reviewers read it the same way: "Re-pointing
+   is connection 2 (the joiner's projection into the born reservoir)", so "a coin-off join has NO connection 2 at
+   all" (Z50). Whether that still counts as feeding the reservoir is the owner's call (section 10).
 4. *It leaves the family of pools the tuned configuration was selected in.* Advocate 2's point for the coin was that
    "A4 keeps grown pools inside the ensemble that selection evidence covers" (A4). Under the 8 to 1 mix the coin
    leaves that family too (D2), so this cost is shared.
@@ -702,7 +740,7 @@ pool places the outlier crossing, which the replica could not: by 2,048 units. I
 note: "the mean weight is the SAME with the coin on or off (re-pointing keeps weights), so the drift-line crossing
 comes from Amendment 1's sign forcing under the 8:1 mix, not from re-pointing." D6 says the same. Section 10 of r2.1
 did not, and it is corrected there. The owed log names what follows: a ruling on the drift is owed, and until then
-"Live joins stop at JOIN_GROWTH_LIMIT = 1,024" (Y6).
+"Live joins hold at JOIN_GROWTH_LIMIT = 1,024 (a dated safety hold, never a capacity bound)" (Z46).
 
 **D6. With the coin switched off, the top eigenvalue does not rise.** If no old row is ever changed, each joiner
 listens only to units that joined before it, and to itself. In order of joining the weight matrix is then block
@@ -860,17 +898,18 @@ Where the join thread wrote its own signed text, this note's wording is withdraw
     branch not recordable as written, with no bar and no named axis. The signed text names both: "the null is
     recorded with its scale (m joins onto 256), re-pointing stays off the live path, and deleting it waits for one
     re-test at least ten times larger (P8 amendment)."
-  - *One point from round 2 that the signed texts do not settle, passed on unsigned.* The P8 amendment in POLICIES
+  - *One point from round 2 that the signed texts did not settle, now answered.* The P8 amendment in POLICIES
     says: "A **measured harm** (past its pre-registered bar in the harm direction) is deleted without a re-test."
-    The dose read is a signed HARM. Its record does not apply that clause. It sends the cost to decision 2 as
-    "Luan's trade" and keeps the coin off. Two things could explain that, and this thread does not know which the
-    reviewers intend. The harm was read on a frozen readout, and a refit recovers it. And the P8 gate is written per
-    module, while the coin is one branch of the pool's join. Whether the clause applies is for reviewers C and D.
-    This note takes no position.
-  - *A second clause that may bear on it.* P4d says of drawn connections: "A connection that charges nothing is
-    reverted, reported, and stays build work (P0), never kept because the drawing has it." The G7 record calls the
-    feed "connection 2" of the owner's drawing (pack D1). Whether re-pointing is part of that drawn connection is the
-    fourth question of section 10.
+    The dose read is a signed HARM, and r2.2 passed the question on unsigned. [RECORD] The reviewers' answer: "Item
+    4 binds the MEASURED CONFIGURATIONS, not the branch. Retired permanently: the coin with a frozen readout, and
+    the coin with a refit on fewer rows than features." The live join now refuses the coin unless a full-coverage
+    refit is passed in, and the record names two reds for that (Z48, Z50). Deleting the coin's code is left to Luan:
+    "deleting it is your call."
+  - *A second clause that bears on it, also answered.* P4d says of drawn connections: "A connection that charges
+    nothing is reverted, reported, and stays build work (P0), never kept because the drawing has it." The G7 record
+    calls the feed "connection 2" of the owner's drawing (pack D1). [RECORD] The reviewers' answer: "Re-pointing is
+    connection 2 (the joiner's projection into the born reservoir)", and "Whether it earns its place is the NOCOIN
+    contrast's question" (Z50). What follows for a join that re-points nothing is the fourth item of section 10.
 - **R3. The weights (P-w): keep as ruled, and measure the spectrum past 512.**
   - *What became of it.* [RECORD] "the spectrum finding test runs at 1,024 / 2,048 / 4,096 too" (Y6). The join
     thread's run puts the outlier crossing by 2,048 units and the drift crossing between 1,024 and 2,048 (section 6).
@@ -928,8 +967,13 @@ Where the join thread wrote its own signed text, this note's wording is withdraw
 4. **Does a join that re-points nothing still count as feeding the reservoir** (section 5.4)? After such a join no
    unit that was there before it hears the new one. P4d's drawing is the owner's. This is no longer a question about
    a candidate. It is the form the live caller is built to join with, and the join thread's owed log says the
-   first-live-join ask must tell Luan so in plain words (Y6).
-5. **The first live join** (C6: "First run on the live brain stays Luan's own yes").
+   first-live-join ask must tell Luan so in plain words (Z46). The reviewers' own reading: "a coin-off join has NO
+   connection 2 at all" (Z50).
+5. **The first live join** (C6: "First run on the live brain stays Luan's own yes"). The reviewers' recommendation
+   to Luan, in their round-2 record: "(a) no live join until the NOCOIN contrast reads." (Z50).
+6. **Whether the coin's code is deleted.** New on 2026-12-11. The reviewers retired the coin for the configurations
+   in which its harm was measured and kept the code "as a dev arm only". Their line for Luan: "deleting it is your
+   call." (Z50).
 
 No longer Luan's to answer: whether the pool may grow past 256 units. The owner's growth target of 2026-10-29 and
 Luan's words of 2026-12-10 both say it may (section 3.2).
@@ -939,7 +983,7 @@ Not pending, listed so it is not a surprise. Under the test's 8 to 1 mix the mea
 2,048 units, only with re-pointing on (Y4). r2.1 tied both to re-pointing. That was wrong for the mean line. The
 accepted record says a crossing is reported and is "never a reason to drop Dale's sign" (A1). The join thread holds
 live joins at 1,024 units until its reviewers rule on the sign rule, and words the hold as "never a capacity bound"
-(Z5).
+(Z5). Its round-2 record: "The drift past 1,024 is still unruled and still gates any live join above 1,024." (Z50).
 
 ## 11. Limits of this note
 
@@ -950,7 +994,8 @@ live joins at 1,024 units until its reviewers rule on the sign rule, and words t
   leaves, and its eigenvalue is an estimate. The join thread's check on the project's pool agrees with it on D2, D5
   and D6 (Y4), and differs slightly in level (a coin-off top eigenvalue of 0.410 against the replica's 0.421).
 - What the measurements do not cover, by their own records: grown joiners, a posed problem's answers, other readouts
-  on the same lines, a live brain, and live replay coverage.
+  on the same lines, a live brain, and live replay coverage. The join thread confirmed this list on 2026-12-11 and
+  added the drift past 1,024 units, which is not ruled (N5 in `pack/RELAYS-coordinator-1211.md`; Z50).
 - The 8 to 1 mix is the test's mix. The live mix depends on the admission's batch size, which is not fixed.
 - Sources 31 to 36 and 38 were read as abstracts only, source 30 by passage, source 37 in part. Two sources could not
   be read (`SOURCES.md`).
@@ -961,16 +1006,18 @@ live joins at 1,024 units until its reviewers rule on the sign rule, and words t
 - The accuracy reviewer of round 1 did not check the eigenvalue columns beyond its own estimate, whether any gate
   redraws from a journaled seed, or whether a leave changes the weight table.
 - Review standing. Sections 5.3, 5.4, D2, D6 and 9 to 11 of r2.1 went through debate round 2, whose reviewer did not
-  see the join branch. What r2.2 adds (the header, sections 0 and 3, and every paragraph on what became of a
-  recommendation) has been through no review. A reviewer could check its quotes against this folder's excerpts. No
-  reviewer here can check the excerpts against the join branch as it stands now.
+  see the join branch. What r2.2 and r2.3 add (the header, sections 0 and 3, and every paragraph on what became of a
+  recommendation or of a question) has been through no review. The join thread did confirm eleven status lines that
+  this thread sent it about its own work, and corrected one (N5 in `pack/RELAYS-coordinator-1211.md`). A reviewer
+  could check this note's quotes against this folder's excerpts. No reviewer here can check the excerpts against the
+  join branch as it stands now.
 - Quotes were checked by script against the excerpt files, the debate reports, the review, POLICIES and the plan.
   A match shows that the words are in this folder's copy. It does not show who said them or that the copy is
   current.
-- A wording to check, passed to the coordinator unsigned. The join branch's owed log says a coin-off joiner gets "NO
-  incoming recurrent entries" (Y6), and the code comment beside the rule says the same (Z8). By the join's law the
-  joiner does get its own row of k inputs. What it lacks is entries from itself into older units. If the
-  first-live-join ask repeats that phrase, Luan could read it backwards.
+- A wording r2.2 asked the join thread to check is fixed there. The owed log and the code comment said that a
+  coin-off joiner gets "NO incoming recurrent entries" (Y6, Z8). They now say that it keeps "its own drawn row (its
+  k inputs)" and that "no existing unit's entry is re-pointed at it: no born unit hears it" (Z46; the code comment
+  and the pool's docstring are at Z47 and Z49).
 
 ## 12. Ambition record
 
