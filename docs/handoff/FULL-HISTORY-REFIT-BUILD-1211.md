@@ -527,3 +527,16 @@ removed.
 ### Checks
 35 + 5 reds pass (2 strict xfail = the findings). Grower files (-n 4): 282 pass, 6 fail = the same
 pre-existing set (five test_grower, ng_snn_decide prior round trip).
+
+## Fail closed on a flag-off boot (A+B, 2026-12-11 12:29Z)
+- A flag-OFF engine handed a blob with full-history state raises `FullHistoryStatePresent`
+  ("full-history state present; switch-off path not built ..."). `Brain._make_neuro` re-raises it
+  past both of its broad excepts, so construction REFUSES; it never boots ungrown. Every other
+  broken record still never blocks construction (unchanged).
+- Reds: engine level (tests/test_full_history_refit.py, the round-trip red now expects the raise);
+  real Brain children (tests/test_full_history_brain.py, `pool`): grow with the flag on (evicted
+  >= 30), boot with it off -> refused with the message, boot with it on again -> same grown units
+  and archive count (nothing dropped). 36 pass (4 min 20 s). The brain red was not run with the
+  raise planted out; the engine red covers that.
+- Dev check on the earlier backfill copy: flag-off boot -> REFUSED FullHistoryStatePresent.
+- Switch-off path: design drafted on PR 25 (DELTA-REFIT-NO-FORGET-ROW-1211.md section 10), not built.

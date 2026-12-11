@@ -14,6 +14,7 @@ import pytest
 import torch
 
 from snn_data_lake.growth.neurogenesis_engine import (
+    FullHistoryStatePresent,
     NeurogenesisSelfImprove,
     pack_percept,
     unpack_percept,
@@ -305,8 +306,10 @@ def test_r_restart_statistics_round_trip_byte_exact():
         e._arch["crc"],
     )
     assert r._n_evicted == e._n_evicted
-    # a flag-off restore refuses a blob that carries an archive (the archive is never dropped)
-    assert not _engine(60, False, 3, lake).restore_growth_state(blob)
+    # a flag-off restore REFUSES, loudly, a blob that carries an archive (never dropped, and the
+    # engine never boots ungrown beside it: A+B 2026-12-11)
+    with pytest.raises(FullHistoryStatePresent, match="switch-off path not built"):
+        _engine(60, False, 3, lake).restore_growth_state(blob)
 
 
 def test_r_off_flag_off_writes_no_archive_and_holds_the_buffer_as_today():

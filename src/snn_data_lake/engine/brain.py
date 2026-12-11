@@ -1914,11 +1914,15 @@ class Brain:
         The NORD_TORCH=0 off-switch was removed 2026-07-29 -- absence is already handled by the
         `except Exception: return None` below, so the flag only ever added the ability to disable the
         tier while torch was present, which was the retired zero-dependency simulation."""
+        fh_present = ()  # catches nothing until the engine module (and torch) imported
         try:
             import os
 
             import torch
 
+            from snn_data_lake.growth.neurogenesis_engine import (
+                FullHistoryStatePresent as fh_present,
+            )
             from snn_data_lake.growth.neurogenesis_engine import NeurogenesisSelfImprove
 
             dev = device
@@ -1985,11 +1989,15 @@ class Brain:
                         migrate_legacy=self._migrate_legacy_growth,
                         ledger_start=start,
                     )
+                except fh_present:
+                    raise  # A+B 2026-12-11: the ONE record that blocks construction, loudly
                 except Exception:  # a broken or absent record must never block brain construction
                     # ...but a load fault must not leave growth open beside active ledger units
                     # (reviewer A, C1 leftover): the no-blob restore closes growth in that case
                     eng.restore_growth_state(None)
             return eng
+        except fh_present:
+            raise
         except Exception:
             return None
 

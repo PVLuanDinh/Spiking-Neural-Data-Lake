@@ -603,6 +603,12 @@ def journal_archive_reader(path, *, width, n_units, current_session=None):
     return read
 
 
+class FullHistoryStatePresent(RuntimeError):
+    """A flag-OFF engine was handed a blob that carries full-history state (A+B, 2026-12-11). It is
+    never dropped and the engine never boots ungrown beside it: construction refuses, loudly, until a
+    reviewed switch-off path exists."""
+
+
 class CountStoreRefused(RuntimeError):
     """The count store refuses (r2 fold 1): a count that does not fit uint8 is refused, never clipped."""
 
@@ -2189,6 +2195,8 @@ class NeurogenesisSelfImprove:
             ok = self._restore_growth_state(
                 blob, position=position, migrate_legacy=migrate_legacy, ledger_start=ledger_start
             )
+        except FullHistoryStatePresent:
+            raise  # fails CLOSED at construction (A+B): never a quiet ungrown boot
         except Exception as exc:  # any rebuild error is a refusal, never a silent half-state
             ok, why = False, f"restore error {type(exc).__name__}: {exc}"
         else:
@@ -2253,8 +2261,11 @@ class NeurogenesisSelfImprove:
                 z_arch = {k: z[k] for k in z.files if k.startswith("arch_")}
         except Exception:
             return False
-        if z_arch and not self.full_history:
-            return False  # a full-history archive is never dropped by a flag-off restore
+        if z_arch and not self.full_history:  # never dropped, never booted ungrown beside it
+            raise FullHistoryStatePresent(
+                "full-history state present; switch-off path not built "
+                "(boot with NORD_FULL_HISTORY=1, or wait for the reviewed switch-off path)"
+            )
         if W.ndim != 2 or beta.ndim != 2 or b.ndim != 1:
             return False
         if W.shape[0] != b.shape[0] or W.shape[0] != beta.shape[0]:
