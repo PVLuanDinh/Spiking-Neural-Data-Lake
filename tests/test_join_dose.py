@@ -575,3 +575,72 @@ def test_pres_bound_is_w_at_any_n_and_round_trips():
     assert np.abs(w).max() <= float(snap.config["w"])
     ok, _ = fr.fixed_point_check(fr.copy_pool(pool), w)
     assert ok
+
+
+def _s2_rows(gaps, n=1024, born=0.4, degree=(30, 100)):
+    """Constructed stage 2 rows: gaps[arm] = (rank1 g1 gap, multi g0.1 gap)."""
+
+    def arm(a):
+        r1, mu = gaps[a]
+        return {
+            "dale_met": True,
+            "law_met": True,
+            "born_rows_equal": True,
+            "degree": {"max_I": degree[0] if a == "BASE" else degree[1]},
+            "cells": [
+                {"stream": "rank1", "gain": 1.0, "gap": r1, "born_p90": 0.7, "bands": {}},
+                {"stream": "multi", "gain": 0.1, "gap": mu, "born_p90": born, "bands": {}},
+            ],
+        }
+
+    return [{"seed": 1, "n": n, "arms": {a: arm(a) for a in gaps}}]
+
+
+def test_stage2_reading_rules():
+    good = {"BASE": (0.06, 0.04), "MAG_RMS": (0.0, 0.0), "PRES": (0.001, 0.0)}
+    plant = {"MAG_RMS": (0.2, 0.1), "PRES": (0.2, 0.1)}
+    r = fr.stage2_reading(_s2_rows(good), _s2_rows(plant), pres_signed=False)
+    assert not r["void"] and r["passed"] == ["MAG_RMS", "PRES"] and r["choice"] == "MAG_RMS"
+    assert r["arms"]["MAG_RMS"]["lift_to"] == 1024
+    r = fr.stage2_reading(_s2_rows(good), _s2_rows(plant), pres_signed=True)
+    assert r["choice"] == "PRES"  # fewer laws once G3's owner signed (d)
+    # BASE passing multi is reported only (C+D 06:49Z); BASE passing rank1 VOIDs the read
+    r = fr.stage2_reading(
+        _s2_rows({**good, "BASE": (0.06, 0.0)}), _s2_rows(plant), pres_signed=False
+    )
+    assert not r["void"] and r["base_fails"]["multi"] is False
+    r = fr.stage2_reading(
+        _s2_rows({**good, "BASE": (0.0, 0.04)}), _s2_rows(plant), pres_signed=False
+    )
+    assert r["void"] and r["choice"] is None
+    # a candidate that harms the multi cell where BASE passes is still gated (D's fold)
+    bad = {**good, "MAG_RMS": (0.0, 0.03)}
+    r = fr.stage2_reading(_s2_rows(bad), _s2_rows(plant), pres_signed=False)
+    assert r["passed"] == ["PRES"] and r["choice"] == "PRES"
+    # a plant that does not fire VOIDs that candidate
+    r = fr.stage2_reading(_s2_rows(good), _s2_rows({**plant, "PRES": (0.0, 0.1)}), pres_signed=True)
+    assert r["arms"]["PRES"]["void"] and r["choice"] == "MAG_RMS"
+    # saturated multi (born p90 >= 0.95) is unreadable, not gated
+    r = fr.stage2_reading(_s2_rows(good, born=0.97), _s2_rows(plant, born=0.97), False)
+    assert r["readable_multi"][1024] is False
+
+
+def test_stage2_plant_fires_on_mag_rms_at_1024_dev_seed():
+    rows = fr.force_seed(0, marks=(1024,), streams=("rank1",), arms=("MAG_RMS",), plant=True)
+    c = next(c for c in rows[0]["arms"]["MAG_RMS"]["cells"] if c["gain"] == 1.0)
+    assert c["gap"] > fr.DRIFT_SLACK
+
+
+def test_mag_rms_refuses_an_entry_past_the_bound_when_the_mix_changes(monkeypatch):
+    # C's fold: a mix with no I joiner after the first (for the 135 joins to 400, >= C's 30)
+    # pushes c_I past 4 (sqrt(135) at 400): refused by name on dev seed 0
+    real = fr.dose_sign
+
+    def drifted(j):
+        i = j - 256
+        return -1 if i == 8 else (1 if i < 144 else real(j))
+
+    monkeypatch.setattr(fr, "dose_sign", drifted)
+    snaps, _ = fr.dose_snapshots(0, coin=False, marks=(256, 400))
+    with pytest.raises(ValueError, match="REFUSED: MAG_RMS bound"):
+        fr.force_arm_arrays(snaps[400], 0, "MAG_RMS")

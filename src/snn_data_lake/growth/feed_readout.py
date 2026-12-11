@@ -2838,6 +2838,12 @@ def force_arm_arrays(snap, seed, arm):
             for slot, (p, u) in enumerate(pairs):
                 if signs[p] != 0:
                     w[j, slot] = signs[p] * (c[0] if signs[p] > 0 else c[1]) * abs(u)
+                    cap = (MAG_RMS_C_I_MAX if signs[p] < 0 else 1.0) * bound
+                    if arm == "MAG_RMS" and abs(w[j, slot]) > cap:  # A2, C's fold: loud, by name
+                        raise ValueError(
+                            f"REFUSED: MAG_RMS bound: join {j} entry {slot} |w| {abs(w[j, slot]):.4f}"
+                            f" > {cap:.4f} (A2 holds only under COL's 8:1 batching)"
+                        )
         elif arm == "PRES":
             classes = {1: np.flatnonzero(own > 0) + rp.N, -1: np.flatnonzero(own < 0) + rp.N}
             for slot, (p, u) in enumerate(pairs):
@@ -2856,12 +2862,15 @@ def force_arm_arrays(snap, seed, arm):
     return pre, w, unbalanced
 
 
-def force_arm_pool(snap, seed, arm):
-    """A fresh KernelLsmPool over the arm's arrays (BASE: the snapshot itself); never apply_join."""
+def force_arm_pool(snap, seed, arm, plant=False):
+    """A fresh KernelLsmPool over the arm's arrays (BASE: the snapshot itself); never apply_join.
+    `plant`: stage 2's x3 plant, the arm's joiner rows x3 within sign (a fresh pool, BASE too)."""
     from snn_data_lake.reservoir import recurrent_pool as rp
 
     pre, w, unbalanced = force_arm_arrays(snap, seed, arm)
-    if arm == "BASE":
+    if plant:
+        w[rp.N :] *= 3.0
+    if arm == "BASE" and not plant:
         return copy_pool(snap), pre, w, unbalanced
     pool = rp.KernelLsmPool(
         pre,
@@ -2916,13 +2925,15 @@ def _moments(w, signs, pre, units):
     }
 
 
-def force_seed(seed, marks=DRIFT_MARKS, streams=DOSE_STREAMS, arms=FORCE_ARMS):
+def force_seed(seed, marks=DRIFT_MARKS, streams=DOSE_STREAMS, arms=FORCE_ARMS, plant=False):
     """Stage 1, one dev seed: per mark and arm, gaps as attr_seed (overall, merged and unmerged depth
     bands, thin bands alone) with each arm's own depths; row description + E[w^2] and row variance,
     born vs joiner; law_met / dale_met; MAG arms: unbalanced joins, entries past w, max |w|, the
     fixed-point check; PRES: unbalanced draws and the degree cost; rates of I joiners (gain 1 rank1)."""
+    from snn_data_lake.engine.brain import make_reservoir
     from snn_data_lake.reservoir import recurrent_pool as rp
 
+    born0 = make_reservoir(seed)  # stage 2: born rows byte-equal to the factory's, every arm
     snaps, meta = dose_snapshots(seed, coin=False, marks=(rp.N, *marks))
     rows = []
     for mark in marks:
@@ -2930,7 +2941,7 @@ def force_seed(seed, marks=DRIFT_MARKS, streams=DOSE_STREAMS, arms=FORCE_ARMS):
         signs = np.asarray(snap.signs, dtype=np.int64)
         mark_row = {"seed": seed, "n": mark, "arms": {}}
         for arm in arms:
-            pool0, pre, w, unbalanced = force_arm_pool(snap, seed, arm)
+            pool0, pre, w, unbalanced = force_arm_pool(snap, seed, arm, plant=plant)
             depth, _ = joiner_depths(pool0)
             merged, _ = drift_bands(depth)
             unmerged = {}
@@ -2950,8 +2961,7 @@ def force_seed(seed, marks=DRIFT_MARKS, streams=DOSE_STREAMS, arms=FORCE_ARMS):
                 "max_abs_w": wmax,
                 "fixed_point_ok": fp_ok,
                 "born_rows_equal": bool(
-                    np.array_equal(pre[: rp.N], snap.pre[: rp.N])
-                    and np.array_equal(w[: rp.N], snap.w[: rp.N])
+                    np.array_equal(pre[: rp.N], born0.pre) and np.array_equal(w[: rp.N], born0.w)
                 ),
                 "moments": {
                     "born": _moments(w, signs, pre, slice(0, rp.N)),
@@ -2962,6 +2972,7 @@ def force_seed(seed, marks=DRIFT_MARKS, streams=DOSE_STREAMS, arms=FORCE_ARMS):
                     "joiners": _desc(w[rp.N : mark].sum(axis=1)),
                 },
                 "degree": _degree_cost(pre, signs, mark),
+                "autapses": int(np.sum(pre[rp.N : mark] == np.arange(rp.N, mark)[:, None])),
                 "cells": [],
             }
             for name in streams:
@@ -3052,6 +3063,111 @@ def force_reading(rows):
             if born and max(born) < ATTR_MULTI_CEIL:
                 multi[f"{gain}:{m}"] = {a: g(a, m, "multi", gain) for a in ("BASE", *cand)}
     return {"G": G, "share_removed": share, "eligible": eligible, "choice": choice, "multi": multi}
+
+
+STAGE2_CELLS = {("rank1", 1.0): DRIFT_SLACK, ("multi", 0.1): 0.025}  # r1 section 4 (+ D's fold)
+STAGE2_CANDIDATES = ("MAG_RMS", "PRES")
+
+
+def stage2_reading(rows, planted, pres_signed):
+    """Stage 2 (FORCING-RULE-AMENDMENTS-CONDITIONAL C): per arm and mark, each gated cell passes if
+    joiner p90 <= born p90 + slack overall and in every merged band; a multi gain-0.1 mark is gated
+    only if born p90 < 0.95 on every seed (else unreadable). BASE must fail >= 1 mark on each gated
+    stream (else VOID); each candidate's x3 plant must fail at 1,024 on both streams (else that
+    candidate is VOID); lift_to = largest mark with every mark up to it passing; the choice rule; the
+    report-only overshoot side and PRES/BASE max I out-degree ratio per mark."""
+    marks = sorted({r["n"] for r in rows})
+
+    def cells(rs, arm, stream, gain, m):
+        return [
+            (r["seed"], c)
+            for r in rs
+            if r["n"] == m
+            for c in r["arms"][arm]["cells"]
+            if c["stream"] == stream and c["gain"] == gain
+        ]
+
+    readable = {}
+    for (stream, gain), _ in STAGE2_CELLS.items():
+        for m in marks:
+            born = [c["born_p90"] for _, c in cells(rows, "BASE", stream, gain, m)]
+            readable[stream, gain, m] = stream == "rank1" or (
+                bool(born) and max(born) < ATTR_MULTI_CEIL
+            )
+
+    def mark_pass(rs, arm, m, only=None):
+        breaches = []
+        for (stream, gain), slack in STAGE2_CELLS.items():
+            if only and stream != only or not readable.get((stream, gain, m), True):
+                continue
+            for seed, c in cells(rs, arm, stream, gain, m):
+                parts = [("all", c["gap"])] + [(b, v["gap"]) for b, v in c["bands"].items()]
+                breaches += [[seed, m, stream, b, g] for b, g in parts if g > slack]
+        return not breaches, breaches
+
+    base_fails = {
+        s: any(not mark_pass(rows, "BASE", m, only=s)[0] for m in marks) for s in ("rank1", "multi")
+    }
+    void = not base_fails["rank1"]  # C+D 06:49Z: rank1 is the VOID check; multi's is reported
+    out = {"base_fails": base_fails, "void": void, "readable_multi": {}, "arms": {}}
+    for m in marks:
+        out["readable_multi"][m] = readable[("multi", 0.1, m)]
+    passed = []
+    for arm in STAGE2_CANDIDATES:
+        by_mark, breaches = {}, []
+        for m in marks:
+            ok, b = mark_pass(rows, arm, m)
+            by_mark[m], breaches = ok, breaches + b
+        lift_to = None
+        for m in marks:
+            if not by_mark[m]:
+                break
+            lift_to = m
+        plant = {
+            s: not mark_pass([p for p in planted if p["n"] == marks[0]], arm, marks[0], only=s)[0]
+            for s in ("rank1", "multi")
+            if readable[(s, 1.0 if s == "rank1" else 0.1, marks[0])]
+        }
+        arm_void = not plant or not all(plant.values())
+        ok_all = all(by_mark.values()) and not arm_void
+        checks = [r["arms"][arm] for r in rows]
+        sound = all(x["dale_met"] and x["law_met"] and x["born_rows_equal"] for x in checks)
+        if ok_all and sound and not void:
+            passed.append(arm)
+        g4 = float(np.median([c["gap"] for _, c in cells(rows, arm, "rank1", 1.0, marks[-1])]))
+        out["arms"][arm] = {
+            "by_mark": by_mark,
+            "lift_to": lift_to if not arm_void else None,
+            "plant_fires": plant,
+            "void": arm_void,
+            "sound": sound,
+            "breaches": breaches,
+            "G_last": g4,
+            "overshoot": {
+                m: [
+                    [seed, s, c["gap"] + DRIFT_SLACK]
+                    for s, gain in STAGE2_CELLS
+                    for seed, c in cells(rows, arm, s, gain, m)
+                ]
+                for m in marks
+            },
+        }
+    if len(passed) == 2:
+        if pres_signed:
+            passed.sort(key=lambda a: (FORCE_LAWS[a], abs(out["arms"][a]["G_last"])))
+            choice = passed[0]
+        else:
+            choice = "MAG_RMS"
+    else:
+        choice = passed[0] if passed else None
+    ratio = {}
+    for m in marks:
+        rs = [r for r in rows if r["n"] == m]
+        pres = [r["arms"]["PRES"]["degree"]["max_I"] for r in rs]
+        base = [r["arms"]["BASE"]["degree"]["max_I"] for r in rs]
+        ratio[m] = float(np.median([p / b for p, b in zip(pres, base, strict=True) if b]))
+    out.update(passed=passed, choice=None if void else choice, pres_base_max_I_ratio=ratio)
+    return out
 
 
 def main():
