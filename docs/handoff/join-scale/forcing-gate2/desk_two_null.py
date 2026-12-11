@@ -1,5 +1,6 @@
-"""Report-only (07:18Z follow-up): one-sample null (born p90 fixed) vs two-sample null (born p90 also
-resampled at 256), 97.5th pct, multi gain 0.1, n = 768/1,792/3,840. Run: python desk_two_null.py <seed>."""
+"""Report-only (07:18Z follow-up): one-sample null (born p90 fixed) vs two-sample null (born p90
+also resampled at 256), 97.5th pct, multi gain 0.1, n = 768/1,792/3,840.
+Run: python desk_two_null.py <seed>."""
 
 import json
 import sys

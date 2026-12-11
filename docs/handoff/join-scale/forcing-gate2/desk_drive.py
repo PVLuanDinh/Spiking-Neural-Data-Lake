@@ -1,5 +1,6 @@
-"""Report-only (07:18Z follow-up): per unit mean/sd of the gain-0.1 encoder drive, mean recurrent input,
-and rate, born vs depth-8+ joiners (50th/90th pct). Run: python desk_drive.py <seed> > out.json."""
+"""Report-only (07:18Z follow-up): per unit mean/sd of the gain-0.1 encoder drive, mean recurrent
+input, and rate, born vs depth-8+ joiners (50th/90th pct).
+Run: python desk_drive.py <seed> > out.json."""
 
 import json
 import sys
