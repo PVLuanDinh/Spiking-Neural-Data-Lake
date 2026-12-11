@@ -207,7 +207,7 @@ plan changes. That is a scheduling change, not a v6 change.**
      configuration. If they differ, the pool change goes back to A and B, or CI1 takes 1201's pool files. The hydration
      change is read by the PENDING-LOCK RSS row and case 2.20.
    - **Engine files differ, as expected:** growth/*, engine/brain.py, readout/*.
-5. **Dev copy.** run_ci1_devcompose.py (sha256 de754e86...; the shared runner is 01e95acd...) differs from the
+5. **Dev copy.** run_ci1_devcompose.py (sha256 1544c73a..., three-line diff incl. the dev-seed wrap; the shared runner is 01e95acd...) differs from the
    shared runner in BUILD and in the absolute path to run_ci1_calibration.sh, which it needs because it sits one folder
    down. Both sha256 values are recorded beside the PENDING-LOCK readings, and every reading from it is labelled a
    **dev value**. After freeze, calibration uses the shared runner only.
@@ -225,6 +225,8 @@ Evidence (outside git, in lanes/tickets/CI1-CLASS-INCREMENTAL/compose-amendment-
 | derive.jsonl | its output (s3) | c00e7cfcfe5d31da4e3c789e292e55c21b6dad2faa08a289d5df1fe213ea4994 |
 | bis.py | the third-cause bisect probe (s1) | d9a8209375cb5629459d07c33575a0ed3ae7c59cc2b3c4d6cfb7bfe4c7ea9440 |
 | run_pending_lock.sh | the PENDING-LOCK cells (s3): skips a finished cell; PATH=/usr/bin first; --dry mode; pins CI1_HEAD and CI1_PYD_SHA12 to this tree; calls the dev-only runner copy | e5810b9a03208ad12c3d64027cc3979879c61004ff86abb5ba8d262b1aae2c63 |
-| run_pending_lock.ps1 | the PENDING-LOCK launcher (s3); ExitCode handle fix | bf60c9565e7984b1da8b0318b1de253e79d61dca22f98a6b1dcc449dd408802e |
+| run_pending_lock.ps1 | the PENDING-LOCK launcher (s3): ExitCode handle fix; runs red_dev_seed, then the pool-digest check, before the E pass; no pid-692 wait (it exited) | 44c4ea2da7ae3b00bdc8cd90635d4308b5e4d3dd928b5c030b0b760d1dff2bc2 |
 | red_wrong_tree.py | the s5 wrong-tree red | d6260593737ac7193cb3a0c7aa4dd5e2de00787a079cf56e4b3123adbd9eab8a |
-| run_ci1_devcompose.py | dev-only copy for the PENDING-LOCK measurement; the frozen runner is unchanged; which tree CI1 calibrates is A+B's (c). Diff vs run_ci1.py (sha256 01e95acd...): line 39 BUILD = land-g3-1210, and line 69 reads run_ci1_calibration.sh by absolute path because the copy sits one folder down | de754e86eb72b50c7f9e50adaffc76e38e4b97d5c3606bcf1597e96e5f5da2ab |
+| run_ci1_devcompose.py | dev-only copy for the PENDING-LOCK measurement; the frozen runner is unchanged; which tree CI1 calibrates is A+B's (c), ruled Option 2 (s5). Diff vs run_ci1.py (sha256 01e95acd...), three lines: line 39 BUILD = land-g3-1210; line 69 reads run_ci1_calibration.sh by absolute path (the copy sits one folder down); one line in cmd_task wraps ci1_stream.seed_block to admit exactly dev seed 990101 and pass every other seed through (route (i), 2026-12-10) | 1544c73a2f96b9c16bf51bd7dbfae9fa2edd68489c32d9f04b0d3226325f20fd |
+| red_dev_seed.py | the seed-wrap red: execs the copy's one wrap line; 990101 -> dev; 990102, 0, 999999 still REFUSED; CI1 blocks pass through. Runs first inside the lock (the battery's GATE-LIVE forbids python until then); result PENDING-LOCK | 2625be1602293bac47ccb19309fb656b9a17c7651ff4ffdef6431b812038483a |
+| pool_digest_check.py | s5 item 4: one brain per tree (1201, composed), E_SCOPED task 1, the same first 4 recordings, a fixed 600 ticks, the driver's pool_digest; result PENDING-LOCK, goes to the coordinator before freeze | e6265ae9572a3e12d828c6bde8b7a6f8695acb802c575d1f5bf3cd1b812fd68b |
