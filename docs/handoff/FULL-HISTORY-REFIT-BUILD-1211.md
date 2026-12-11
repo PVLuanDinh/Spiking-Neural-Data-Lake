@@ -623,3 +623,24 @@ Real Brain children (tests/test_full_history_brain.py, `pool`):
 2 pass (64 s).
 
 Checks: 46 + 2 xfail pass. Grower files: the same 6 pre-existing failures.
+
+## Record items after the switch-off r0 confirm (A+B, 2026-12-11 13:08Z)
+1. (A) Both live-wiring defects fixed at a408b185 were present in the earlier confirmed build
+   (live wiring at b937d479, confirmed for items 1 and 4-7). They are (a) the live reader's unit
+   count frozen at boot and (b) a save that did not flush the store. Neither confirm caught them;
+   the real-Brain chain red did, before any switch-on. The flag was never on outside throwaway
+   homes, so no live state was touched.
+2. (A) The journal dependency is registered as a dated line in docs/POLICIES.md, right after the
+   P4c retention rule (which governs compaction): any lake compaction or retention change must
+   keep percept slot x of every pair, and the consolidate red must stay green.
+3. (B) "8 failing grower tests went to 6": nothing changed. The later runs did not include two of
+   the files, tests/test_g3_t0_baseline.py and tests/test_import_direction.py. Re-run on 777990fe,
+   both still fail exactly as before: H0d `{0: True, 1: True, 2: False}`, and the allowlist pin.
+   The pre-existing set is still 8.
+4. Merge: PR 23 0392c72d (G3 refit E-STOP yield + restart-state docs) merged into PR 69 at
+   777990fe. The one conflict was the engine `__init__` comments; both sides were kept. 300 pass,
+   2 xfail, same pre-existing failures.
+   OWED (not tested): G3's yield rollback (`_yield_state`) restores baselines, prune counts and the
+   slot, and does not snapshot full-history state. That looks safe, because `_arch` is re-synced
+   from the model, which an abandon does not replace. But no red runs an abandoned refit with full
+   history on; one is owed before switch-on.

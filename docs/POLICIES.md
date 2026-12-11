@@ -463,6 +463,14 @@ still owes per-record proof of state-identity before dropping anything). IMMORTA
 measured bytes/tick ceiling (`lake_engine.AppendBudget`, baseline `tools/lake_append_baseline.json`)
 whose red is a constructed FLOOD.
 
+*(Dated dependency line, 2026-12-11, reviewers A+B, full-history refit row
+`docs/handoff/DELTA-REFIT-NO-FORGET-ROW-1211.md` on PR 25 / build PR 69:)* the full-history readout's
+rebuild, backfill and resume read every archived pair back from the journal. Any lake compaction
+or retention change must keep percept slot `x` of every pair, or full-history rebuild/backfill/
+resume breaks. The consolidate red
+(`tests/test_full_history_suspend.py::test_lake_compaction_keeps_every_percept_event_while_suspended`)
+must stay green.
+
 P4 says there is one cognition. P4b says the durable lake is part of that brain. P4c says the same
 of *everything else*, and names the two parts that made the gap visible:
 
