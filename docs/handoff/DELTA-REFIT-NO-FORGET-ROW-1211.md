@@ -1,6 +1,7 @@
-# Design row r1: a percept-grower refit that does not forget (2026-12-11)
+# Design row r1.1: a percept-grower refit that does not forget (2026-12-11)
 
-Draft, UNCERTIFIED, PR 25. r0 was 9825cbb0. r1 folds reviewers A+B's read of r0 (direction confirmed, A1 lead).
+Draft, UNCERTIFIED, PR 25. r0 was 9825cbb0. r1 (942e48eb) folds reviewers A+B's read of r0 and was CONFIRMED by A+B for
+build. r1.1 adds A's four text-only conditions (marked "r1.1"); no new review round.
 
 Owner ruling, 2026-12-11 02:15 CST, verbatim: "Readout that forgets by design is not acceptable". Reviewers A+B
 ruled that the incumbent DELTA refit's buffer_cap window forgets by design, approved under the owner's standing rule
@@ -12,7 +13,9 @@ same stream with no cap scores (1.0, 0.8).
 
 The build targets the composed grower on the G3 landing tree: PR 23, `claude/project-thread-sc86l2` at f9492207. It
 does not target main's 59fdf84d. Citations below are to that tree (`growth/neurogenesis_engine.py` = NE,
-`growth/ng_snn.py` = NG). The build goes on a new draft branch cut from that head, and PR 23's owner merges it. The
+`growth/ng_snn.py` = NG). The build goes on a new draft branch cut from that head, and the G3 thread merges it (A's condition). The build does
+not touch `claude/land-g3-main-1210` while the CI1 composed-engine amendment pins it as BUILD. The fix lands on PR 23
+after the G3 landing, or by its own dated line in the CI1 amendment. The
 reds of section 6 run there. The red at 35d8a7a3 is re-run on that tree before the build; it was measured on main.
 
 Facts the design rests on, read at f9492207:
@@ -68,6 +71,8 @@ At a refit, with the window's training rows `S_tr, Y_tr`:
 - Memory is O(L² + L·m), independent of lifetime. G is 8 MB at L = 1,000 and 800 MB at L = 10,000. NGSNN derives
   `l_max <= n_tr` (the window's training rows), which keeps L under about 1,000 per grower; this row keeps that. Growing
   L toward the owner's millions needs a block or low-rank G, the next scale row, not built here.
+- **Scope (r1.1).** The flag on with a CI0 task scope (`task_scope` not None, or `scoped_refit=True`) is REFUSED at
+  construction (ValueError). A per-scope archive is not built. CI1 arms keep the window either way.
 
 **Immutability (A and B, HIGH).** The statistics are valid only while every archived unit's W and b are unchanged.
 
@@ -91,15 +96,16 @@ New units' cross-terms with archived pairs need `s_new` on evicted x.
   under the new units' W and b, and fill the new rows and columns of G, H and u exactly.
   - Cost per growth event: one journal scan plus `N_hist x L_new x T` LIF steps (T = 15, d = 64).
   - **Scale line, written before measuring:** measure wall time on the cloud box at 10³ and 10⁴ archived pairs and
-    extrapolate linearly to 10⁶ pairs at L_new = 10. A1-reread passes if that is at most 60 s per growth event. If it
-    fails, the row returns to A and B.
+    extrapolate linearly to 10⁶ pairs at L_new = 10. A1-reread passes if that is at most 60 s per refit, growth plus
+    prune together (r1.1). If it fails, the row returns to A and B.
 - **A1-block (scale fallback only).** No re-read: new units' statistics start at their birth. It is admissible only
   past the named bound (10⁶ archived pairs), and only if its measured gap against A1-reread is 0 on every red of
   section 6. It is otherwise not used.
 - **Prune (decision 2, B's form).** A unit may be pruned only if the window's held-out rule would drop it AND no
   archived pair's predicted class changes without it. The second check uses the same lake re-read and cost line:
-  decide every archived pair with and without the unit. A's ε-tolerance on training loss is not adopted, because a
-  tolerance is forgetting by tolerance. A's red stays: a unit an evicted class relies on survives.
+  decide every archived pair with and without the unit. A's ε-tolerance on training loss is not adopted (A withdrew
+  it), because a tolerance is forgetting by tolerance. A's red stays: a unit an evicted class relies on survives. The
+  prune check carries the same scale line as A1-reread, and the 60 s bound covers both (r1.1).
 - **Growth selection (F3) stays on the window.** New units are proposed from recent error; beta and prune read the
   full history. This is disclosed, not changed.
 
@@ -131,8 +137,11 @@ gives new units 0 in old columns. It is measured beside A1 on the same reds for 
 
 - **R-F1.** The existing red flips: the capped refit matches the uncapped refit on the same stream, within 0.1 per old
   class.
-- **R-EXACT.** With prune off, beta from the statistics equals `sign_resolve` over all evicted plus window training
-  rows in float64, to rel 1e-9 per entry (BVLS solver tolerance permitting, reported).
+- **R-EXACT (bar, r1.1).** With prune off, the statistics solve is compared with `sign_resolve` over all evicted plus
+  window training rows in float64, per output column, and all three are reported:
+  - an identical active set (the same rows at their Dale bound);
+  - the objective equal to rel 1e-9;
+  - beta within `1e-12 x cond(G_tot + Γ)` relative (max over entries).
   - The unsigned float32 path is compared to a float64 reference, and its float32 gap is reported separately.
   - Plant: drop one evicted pair from the archive, and the equality fails.
 - **R-IMMUT (A and B).** With growth on, every pre-existing unit's W and b are byte-equal after a refit.
@@ -143,7 +152,8 @@ gives new units 0 in old columns. It is measured beside A1 on the same reds for 
 - **R-REREAD.** The re-read x (`unpack_percept` of slot `x`) is byte-equal to the evicted x for every archived pair.
   Plant: a re-encoded raw percept fails it.
 - **R-MONO.** As pairs past the cap arrive in 5 chunks, old-class accuracy after each refit does not fall by more than
-  0.1.
+  0.1. The 0.1 is a capacity allowance (a fixed-width readout shared with new classes), not tolerated forgetting
+  (r1.1). The actual drop per chunk is reported, and any drop on the exact full-history solve is reported as a finding.
 - **R-GROW.** A planted growth event mid-stream (units admitted after 2 x buffer_cap evictions), including a class
   first seen after evictions (Y widening, zero column). A1-reread still meets R-EXACT. A1-block's gap is recorded.
 - **R-PRUNE.** A unit only an evicted class relies on is not pruned. Plant: the old prune rule drops it.
