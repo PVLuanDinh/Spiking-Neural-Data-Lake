@@ -234,6 +234,16 @@ plan changes. That is a scheduling change, not a v6 change.**
        S2 and the two L1 tests, all 12 tests in tests/test_grower_gram_refit.py pass on win32, flag-on cases
        (E1, C1-C4, D1) included. No CI1 arm passes `gram_refit`.
      - Turning the flag on for CI1 is a run-path change: a new dated line, ruled by A+B before freeze.
+   - **Added 2026-12-11, before freeze: PR 23's two memory_diagnostic fixes (A ruling, B's conditions).**
+     Cherry-picked in order: 4f9917e99 (reds' intents) and f5c6bdd57 (causality red: phi on both sides), then
+     493d50d04 (reds' intents) and df80ff841 (tap read-only red judged on the grower buffer digest, A+B Q4).
+     No other memory_diagnostic commit sits between them on PR 23. On the lane head the whole self-check runs
+     to the end: leak_phi pool-copy and pool-act [T,T,T]; leak_predictions pool-copy [F,T,T] (pool-act
+     [T,F,F], reported beside it); the buffer red fires first at b = 16. tests/test_memory_diagnostic.py: only
+     the known rb6 red remains. **Not on the CI1 run path:** run_ci1.py imports ci1_stream and ci1_driver, and
+     no ci1_* module, engine, growth or readout file imports memory_diagnostic or the instruments that do
+     (static grep, lazy imports included; importing every ci1_* module loads no memory_diagnostic). So no
+     import-diff row is owed for it.
 5. **Dev copy.** run_ci1_devcompose.py (sha256 1544c73a..., three-line diff incl. the dev-seed wrap; the shared runner is 01e95acd...) differs from the
    shared runner in BUILD and in the absolute path to run_ci1_calibration.sh, which it needs because it sits one folder
    down. Both sha256 values are recorded beside the PENDING-LOCK readings, and every reading from it is labelled a
