@@ -57,6 +57,7 @@ import random
 import re
 import struct
 import time
+import zlib
 from collections import Counter
 
 import torch
@@ -444,8 +445,24 @@ class NeurogenesisSelfImprove:
         # own; this engine can consult it, never constrain it.
         growth_gate=None,
         online_readout=None,
+        # Owner 2026-12-11 ("Readout that forgets by design is not acceptable"); design row
+        # docs/handoff/DELTA-REFIT-NO-FORGET-ROW-1211.md r1.1. True: the refit's readout is solved over
+        # every pair ever buffered (sufficient statistics of evicted pairs + the window), and prune keeps
+        # any unit an archived answer needs. False (default): today's window refit, byte-identical.
+        full_history=False,
     ):
         self.refit_every = int(refit_every)
+        self.full_history = bool(full_history)
+        #: full_history: callable(n) -> the first n evicted pairs, in eviction order, as
+        #: [(pack_percept(x) string, category)], read from the lake (the `percept` slot `x`)
+        self.evicted_reader = None
+        self._n_evicted = 0  # pairs dropped from the buffer (full_history only)
+        self._arch = None  # {"G", "H", "u", "n", "ids", "crc"}: float64 statistics of evicted pairs
+        self._arch_dirty = False  # an eviction or a restore the statistics could not fold
+        self.arch_stale = (
+            0  # refits that found an archived unit's W or b changed (re-read, never solved)
+        )
+        self.arch_rereads = 0
         # L1c (2026-09-06): the online readout rule (readout/online_readout.OnlineReadout) or None
         # (the incumbent: beta solved only at open-gate sleep refits, stale between them). Moves the
         # RETAINED model's beta in place on every wake transition, from the pair the live instrument
@@ -646,8 +663,10 @@ class NeurogenesisSelfImprove:
             self.transitions_buffered += 1
             self._appended += 1
             if len(self._buf_x) > self.buffer_cap:
-                self._buf_x.pop(0)
-                self._buf_y.pop(0)
+                x0 = self._buf_x.pop(0)
+                y0 = self._buf_y.pop(0)
+                if self.full_history:
+                    self._archive_evicted(x0, y0)
             # the LIVE instrument (scored before any learning on this tick)
             if (
                 self._model is not None
@@ -792,6 +811,9 @@ class NeurogenesisSelfImprove:
         slice's own majority and persistence floors."""
         if self.growth_refused is not None:  # a refused restart closes growth (fails safe)
             return
+        if self.full_history and self._n_evicted and self.evicted_reader is None:
+            self._refit_record("archive_reader", n_tr=0, added=0, pruned=0, replaced=False)
+            return  # never solve without the archive (design r1.1 section 2)
         n = len(self._buf_x)
         holdout = refit_holdout(n)
         # a prediction needs at least two categories to tell apart, and at least as many
@@ -919,6 +941,8 @@ class NeurogenesisSelfImprove:
         inherited = min(int(getattr(model, "n_seeded", 0)), n_before)
         # pending candidates (T5) are not this prune's to judge: it scores them on the rows that fit them
         protect = [i for i, u in enumerate(self._unit_ids[:inherited]) if u in self._pending]
+        if self.full_history and prev is not None:  # decision 2: no archived answer may change
+            protect = sorted(set(protect) | set(self._answer_protect(prev, inherited)))
         self._pruned = model.prune_unearned(x_tr, y_tr, protect=protect)
         keep = getattr(model, "last_keep", None)
         survivors = list(keep) if keep is not None else list(range(n_after_fit))
@@ -959,6 +983,8 @@ class NeurogenesisSelfImprove:
             t0 = time.perf_counter()
             self._zero_rows = model.sign_resolve(x_tr, y_tr, [int(p[2]) for p in self._placement])
             self._sign_solve_s = time.perf_counter() - t0
+        if self.full_history:
+            self._full_history_solve(model, x_tr, y_tr)
         pred = model.predict(x_te)
         self._record_decide(model, len(va_list))
         acc = (pred == y_te.to(model.device)).float().mean().item()
@@ -997,6 +1023,124 @@ class NeurogenesisSelfImprove:
     #   arm_config.py -- joint limits. distinct-from: growth/neuron_zoo.py -- neuron cell adapters.
     #   distinct-from: reservoir/recurrent_pool.py -- synapse table. This is the closed-gate branch
     #   of _refit moved verbatim so the refused-admission exits share it. All sites read.
+    # ---- full_history (design row DELTA-REFIT-NO-FORGET r1.1) ---------------------------------------
+    @staticmethod
+    def _unit_crc(model, i):
+        """CRC32 of one unit's frozen W row and b entry (float32 bytes): the archive's validity key."""
+        w = model.W[i].detach().cpu().contiguous().numpy().tobytes()
+        b = model.b[i : i + 1].detach().cpu().contiguous().numpy().tobytes()
+        return zlib.crc32(w + b)
+
+    def _archive_evicted(self, x, y):
+        """Fold one evicted pair into the statistics under the current units, or mark them dirty."""
+        self._n_evicted += 1
+        m, a = self._model, self._arch
+        if m is None or a is None or self._arch_dirty or a["ids"] != list(self._unit_ids):
+            self._arch_dirty = True
+            return
+        import numpy as np
+
+        s = m._rates(torch.tensor([x], dtype=torch.float32), m.W, m.b)[0].double().numpy()
+        if y >= a["H"].shape[1]:
+            a["H"] = np.pad(a["H"], ((0, 0), (0, y + 1 - a["H"].shape[1])))
+        a["G"] += np.outer(s, s)
+        a["H"][:, y] += s
+        a["u"] += s
+        a["n"] += 1
+
+    def _reread(self):
+        """The evicted pairs from the lake, decoded from their stored bytes (never re-encoded)."""
+        rows = list(self.evicted_reader(self._n_evicted))
+        if len(rows) != self._n_evicted:
+            raise RuntimeError(f"archive re-read returned {len(rows)} of {self._n_evicted} pairs")
+        xs = [unpack_percept(text) for text, _ in rows]
+        if any(x is None for x in xs):
+            raise RuntimeError("archive re-read: a stored percept is not whole float64s")
+        self.arch_rereads += 1
+        return torch.tensor(xs, dtype=torch.float32), [int(c) for _, c in rows]
+
+    def _answer_protect(self, prev, inherited):
+        """Inherited unit rows whose removal would change any archived pair's predicted class (the
+        `decide` rule: argmax of S @ beta; a silent row answers the prior whatever beta is, so it
+        never changes). Side-effect free: `decide`'s abstention counters are not touched."""
+        if not self._n_evicted or prev.beta is None:
+            return []
+        X, _ = self._reread()
+        S = prev._rates(X.to(prev.device), prev.W, prev.b)
+        scores = S @ prev.beta
+        live = S.abs().sum(dim=1) != 0
+        base = scores.argmax(dim=1)[live]
+        out = []
+        for j in range(min(inherited, int(prev.beta.shape[0]))):
+            col = S[:, j : j + 1]
+            if not bool(col.any()):
+                continue  # a unit silent on every archived pair cannot change an archived answer
+            alt = (scores - col * prev.beta[j : j + 1]).argmax(dim=1)[live]
+            if bool((alt != base).any()):
+                out.append(j)
+        return out
+
+    def _full_history_solve(self, model, x_tr, y_tr):
+        """Replace the window-solved beta with the solve over (every evicted pair + the window's
+        training rows), from float64 statistics. The archive is rebuilt from the lake when the unit
+        set changed or an archived unit's W or b moved (stale: never solved on)."""
+        import numpy as np
+
+        from snn_data_lake.growth.ng_snn import (
+            bounded_solve_gram,
+            check_signed_rows,
+            project_to_signs,
+        )
+
+        ids = list(self._unit_ids)
+        L = int(model.W.shape[0])
+        if len(ids) != L:
+            raise RuntimeError("full_history: unit ids do not match the model's rows")
+        crc = [self._unit_crc(model, i) for i in range(L)]
+        a = self._arch
+        if a is not None:
+            old = dict(zip(a["ids"], a["crc"], strict=True))
+            if any(u in old and old[u] != c for u, c in zip(ids, crc, strict=True)):
+                self.arch_stale += 1
+                a = None
+        if a is None or self._arch_dirty or a["ids"] != ids:
+            G, H = np.zeros((L, L)), np.zeros((L, 0))
+            u, n = np.zeros(L), 0
+            if self._n_evicted:
+                X, ys = self._reread()
+                S = model._rates(X.to(model.device), model.W, model.b).double().cpu().numpy()
+                H = np.zeros((L, max(ys) + 1))
+                for c in set(ys):
+                    H[:, c] = S[np.array(ys) == c].sum(axis=0)
+                G, u, n = S.T @ S, S.sum(axis=0), len(ys)
+            a = {"G": G, "H": H, "u": u, "n": n}
+        a["ids"], a["crc"] = ids, crc
+        self._arch, self._arch_dirty = a, False
+        S_tr = model._rates(x_tr.to(model.device), model.W, model.b).double().cpu().numpy()
+        yt = [int(v) for v in y_tr.tolist()]
+        m_tot = max(a["H"].shape[1], int(model.beta.shape[1]), max(yt) + 1)
+        Ht = np.zeros((L, m_tot))
+        Ht[:, : a["H"].shape[1]] = a["H"]
+        for c in set(yt):
+            Ht[:, c] += S_tr[np.array(yt) == c].sum(axis=0)
+        Gt = a["G"] + S_tr.T @ S_tr
+        mu = (a["u"] + S_tr.sum(axis=0)) / (a["n"] + len(yt))
+        gamma = model.c1 * np.exp(-model.k * mu) + model.c0
+        signs = list(model.signs) if (self._signed and model.signs is not None) else None
+        beta = torch.tensor(bounded_solve_gram(Gt, Ht, gamma, signs), dtype=torch.float32)
+        if signs is not None:
+            beta = project_to_signs(beta, signs)
+            check_signed_rows(beta, signs)
+        model.beta = beta.to(model.device)
+        model.m = m_tot
+
+    def backfill_archive(self, n_evicted):
+        """Switch-on (design r1.1 section 7): the lake holds `n_evicted` pairs older than the buffer;
+        the next refit re-reads all of them through `evicted_reader`."""
+        if not self.full_history:
+            raise ValueError("backfill_archive needs full_history=True")
+        self._n_evicted, self._arch, self._arch_dirty = int(n_evicted), None, True
+
     def _refit_record(self, cause, *, n_tr, added, pruned, replaced):
         """GAP4 step 7's per-refit record (r21 1.4 and r7, built with step 8): units added and units
         pruned (both branches; 0 and 0 on the measurement-only branch), the refusal cause (None, "gate",
@@ -1167,6 +1311,17 @@ class NeurogenesisSelfImprove:
         extra["blob_format"] = np.array(4, dtype=np.int64)
         if getattr(m, "signs", None) is not None:
             extra["beta_signed"] = np.array(1, dtype=np.int64)
+        if (
+            self.full_history
+        ):  # design r1.1: the archive is grower state (P4b), only when the flag is on
+            extra["arch_n_evicted"] = np.array(int(self._n_evicted), dtype=np.int64)
+            extra["arch_dirty"] = np.array(int(self._arch_dirty), dtype=np.int64)
+            if self._arch is not None:
+                a = self._arch
+                extra["arch_G"], extra["arch_H"], extra["arch_u"] = a["G"], a["H"], a["u"]
+                extra["arch_n"] = np.array(int(a["n"]), dtype=np.int64)
+                extra["arch_ids"] = np.array(a["ids"], dtype=np.int64)
+                extra["arch_crc"] = np.array(a["crc"], dtype=np.int64)
         # OD-9 (d), reviewer B low note: the floors row saved is the one matching trajectory[-1]
         t_last = int(self.trajectory[-1][0]) if self.trajectory else None
         matched = next((b for b in reversed(self.baselines) if b[0] == t_last), None)
@@ -1313,8 +1468,11 @@ class NeurogenesisSelfImprove:
                 z_wm = z["ledger_watermark"] if "ledger_watermark" in z else None
                 z_nb = z["next_batch"] if "next_batch" in z else None
                 z_names = set(z.files)  # T4: which optional members the blob carries
+                z_arch = {k: z[k] for k in z.files if k.startswith("arch_")}
         except Exception:
             return False
+        if z_arch and not self.full_history:
+            return False  # a full-history archive is never dropped by a flag-off restore
         if W.ndim != 2 or beta.ndim != 2 or b.ndim != 1:
             return False
         if W.shape[0] != b.shape[0] or W.shape[0] != beta.shape[0]:
@@ -1434,6 +1592,19 @@ class NeurogenesisSelfImprove:
                 self.baselines = [(ft, float(z_bm[0]), float(z_bp[0]))]
         except Exception:
             pass
+        if self.full_history and z_arch:
+            self._n_evicted = int(z_arch["arch_n_evicted"])
+            self._arch_dirty = bool(int(z_arch["arch_dirty"]))
+            self._arch = None
+            if "arch_G" in z_arch:
+                self._arch = {
+                    "G": z_arch["arch_G"].copy(),
+                    "H": z_arch["arch_H"].copy(),
+                    "u": z_arch["arch_u"].copy(),
+                    "n": int(z_arch["arch_n"]),
+                    "ids": [int(v) for v in z_arch["arch_ids"]],
+                    "crc": [int(v) for v in z_arch["arch_crc"]],
+                }
         return True
 
     def substrate_is_retained(self):
