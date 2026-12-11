@@ -55,6 +55,7 @@ import json
 import os
 import queue
 import re
+import secrets
 import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -62,6 +63,18 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from snn_data_lake.brainstem.serial_arm import is_valid_command
 from snn_data_lake.infra.brain_telemetry import snapshot, verify_contract
 from snn_data_lake.infra.device import decisions
+
+# Owner option B / reviewer B (12-11): an arm ticket is a HUMAN's act only when it comes from the
+# page this process served. The server binds loopback, but any local process (an agent session's
+# diagnostic POST included) could otherwise clear an operator stop. A fresh random token per boot
+# is embedded in the served page; /api/act refuses a POST without it.
+_ACT_TOKEN = secrets.token_hex(16)
+_ACT_HEADER = "X-SNDL-Act"
+
+
+def _page():
+    return COCKPIT_HTML.replace("__SNDL_ACT_TOKEN__", _ACT_TOKEN)
+
 
 # The longest an allow-listed command token can be. Not a policy choice -- the allow-list itself is
 # the policy, and this only stops an unbounded string from being copied before it is rejected.
@@ -162,6 +175,8 @@ class Acts:
                             (
                                 "E-STOP latched (restored at boot; HOME resets); no motion"
                                 if restored
+                                else "operator stop held: press HOME to clear; no motion"
+                                if st.get("latch_source") == "operator"
                                 else "E-STOP latched; no motion"
                             )
                             if st.get("stopped")
@@ -339,7 +354,7 @@ def _handler(get_snap, turns, get_view=None, acts=None, intents=()):
             path, _, qs = self.path.partition("?")
             try:
                 if path in ("/", "/index.html"):
-                    return self._send(200, COCKPIT_HTML, "text/html; charset=utf-8")
+                    return self._send(200, _page(), "text/html; charset=utf-8")
                 if path == "/api/geom":
                     return self._send(200, json.dumps(_geometry()))
                 if path == "/api/intents":
@@ -438,6 +453,8 @@ def _handler(get_snap, turns, get_view=None, acts=None, intents=()):
                 # 404 when no queue was supplied, so a cockpit served without one cannot actuate.
                 if acts is None:
                     return self._send(404, json.dumps({"error": "actuation not enabled"}))
+                if not secrets.compare_digest(self.headers.get(_ACT_HEADER) or "", _ACT_TOKEN):
+                    return self._send(403, json.dumps({"error": "not from the cockpit page"}))
                 try:
                     n = min(int(self.headers.get("Content-Length") or 0), _MAX_CMD_CHARS * 8)
                     body = json.loads(self.rfile.read(n) or b"{}")
@@ -645,6 +662,7 @@ canvas{display:block}
  grid-template-rows:28px 1fr 220px 110px}}
 </style>
 <div id="app">
+<div id="estopBanner" role="alert" style="display:none;background:#b00020;color:#fff;font-weight:700;padding:10px 14px;font-size:18px;text-align:center"></div>
  <div id="brand"><b>SNDL</b><span id="bver">--</span><span id="bcirc">--</span>
    <span id="btick">--</span><span id="bnight">--</span><div id="prog"><i></i></div>
    <span id="berr" style="color:var(--red)"></span></div>
@@ -1026,6 +1044,13 @@ function paint(d){
  $('bStab').innerHTML=big(dv.recoveries,0,gt?'var(--org)':'var(--grn)')+sub('postural recoveries')
    +row('ground ticks',gt)+row('collision',b.collision||'clear')
    +row('E-STOP',b.stopped?('STOPPED'+(b.latch_source==='restored'?' (restored at boot from '+String(b.latch_restored_from||'?').replace(/[<>&]/g,c=>({'<':'&lt;','>':'&gt;','&':'&amp;'}[c]))+'; HOME resets)':'')):'clear');
+ /* owner option B (12-11): a HELD stop is the human's to clear, so it is shown LOUDLY, above
+    everything, with the one control that clears it */
+ const held=b.stopped&&(b.latch_source==='operator'||b.latch_source==='restored');
+ $('estopBanner').style.display=held?'block':'none';
+ $('estopBanner').textContent=b.latch_source==='restored'
+   ?'STOP restored from last run: held until you press HOME'
+   :'OPERATOR STOP held: the arm will not move until you press HOME';
  $('bVA').innerHTML=row('emotion',s.emotion)+row('V / A',
    (dv.valence===undefined?EM:fmt(dv.valence,2))+' / '+(dv.arousal===undefined?EM:fmt(dv.arousal,2)));
  drawVA(dv.valence,dv.arousal);
@@ -1173,7 +1198,7 @@ document.querySelectorAll('#armCtl button').forEach(function(btn){
   btn.addEventListener('click',function(){
     const cmd=btn.getAttribute('data-cmd'), msg=$('actMsg');
     msg.textContent='...';
-    fetch('/api/act',{method:'POST',headers:{'Content-Type':'application/json'},
+    fetch('/api/act',{method:'POST',headers:{'Content-Type':'application/json','X-SNDL-Act':'__SNDL_ACT_TOKEN__'},
       body:JSON.stringify({command:cmd})})
       .then(r=>r.json().then(j=>({ok:r.ok,j:j})))
       .then(function(res){
