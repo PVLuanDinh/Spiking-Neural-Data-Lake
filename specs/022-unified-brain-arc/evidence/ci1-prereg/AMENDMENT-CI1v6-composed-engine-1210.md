@@ -175,5 +175,6 @@ Evidence (outside git, in lanes/tickets/CI1-CLASS-INCREMENTAL/compose-amendment-
 | derive.py | reduced dev run (s3) | 09f5bb5d6726fba2f8ca0b0cd97903b258c3ee014f01b1c32772bef5c4d69c23 |
 | derive.jsonl | its output (s3) | c00e7cfcfe5d31da4e3c789e292e55c21b6dad2faa08a289d5df1fe213ea4994 |
 | bis.py | the third-cause bisect probe (s1) | d9a8209375cb5629459d07c33575a0ed3ae7c59cc2b3c4d6cfb7bfe4c7ea9440 |
-| run_pending_lock.sh | the PENDING-LOCK cells (s3); skips a cell whose result exists; PATH=/usr/bin first, --dry mode (2026-12-10 fix: the first launch failed before any cell, mkdir not found) | 0283ddf28d01e5914e3be28dade9873596cdf3edbeaf7d6c6fc20f49afbf115d |
-| run_pending_lock.ps1 | the PENDING-LOCK launcher (s3) | ba3e0293b60a562b14a0f72c9bfc8c4f3b54618f5be3db43299720795752141e |
+| run_pending_lock.sh | the PENDING-LOCK cells (s3): skips a finished cell; PATH=/usr/bin first; --dry mode; pins CI1_HEAD and CI1_PYD_SHA12 to this tree; calls the dev-only runner copy | e5810b9a03208ad12c3d64027cc3979879c61004ff86abb5ba8d262b1aae2c63 |
+| run_pending_lock.ps1 | the PENDING-LOCK launcher (s3); ExitCode handle fix | bf60c9565e7984b1da8b0318b1de253e79d61dca22f98a6b1dcc449dd408802e |
+| run_ci1_devcompose.py | dev-only copy for the PENDING-LOCK measurement; the frozen runner is unchanged; which tree CI1 calibrates is A+B's (c). Diff vs run_ci1.py (sha256 01e95acd...): line 39 BUILD = land-g3-1210, and line 69 reads run_ci1_calibration.sh by absolute path because the copy sits one folder down | de754e86eb72b50c7f9e50adaffc76e38e4b97d5c3606bcf1597e96e5f5da2ab |
