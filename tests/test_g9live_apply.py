@@ -250,7 +250,21 @@ def test_only_tests_can_switch_the_live_predicate_off():
     names = {
         n.id for n in ast.walk(ast.parse(inspect.cleandoc("\n" + body))) if isinstance(n, ast.Name)
     }
-    assert names <= {"self", "assert_not_live_home", "home", "Exception"}, names
+    # dated 2026-12-11 (B MEDIUM): + the OS-profile check (os.path.join, _os_profile_dir, where)
+    allowed = {
+        "self",
+        "assert_not_live_home",
+        "home",
+        "Exception",
+        "os",
+        "where",
+        "_os_profile_dir",
+    }
+    assert names <= allowed, names
+    from snn_data_lake.engine.brain import _os_profile_dir
+
+    prof = inspect.getsource(_os_profile_dir)
+    assert "environ" not in prof and "getenv" not in prof and "expanduser" not in prof
 
 
 def test_a_decoy_home_env_does_not_switch_the_live_predicate_off(tmp_path, monkeypatch):
