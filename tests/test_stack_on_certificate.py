@@ -187,7 +187,14 @@ FORMS = (
     "snn_data_lake.plasticity.r_stdp:RSTDPNeuron.reward",
     "snn_data_lake.readout.interaction_learning:SpikingInteractionLearner._deposit",
 )
-FORMS_DIGEST = "b38645c5f265775515e547d282bd58fa03570c2c37848738f569be708e0557ad"
+# DATED 2026-12-11 (PR 23, landing compose report; A+B to confirm): re-pinned b38645c5 -> ca565629.
+# The ONLY form that moved since f14fb5e29 is SpikingInteractionLearner._deposit, by the
+# posed-reader band ratchet (426f85046, g10-posed-reader-band-DESIGN-1207.md sec 9): the new lines
+# run only when learner._g9_reader_band is set (opt-in bind marker reader_band ratchet_v1,
+# READER_BAND_LIVE dormant). With the band unset the deposit is the derived form unchanged, so
+# section 2's derivation holds for every stack-ON read without a reader band; a read WITH a band
+# re-opens section 2 for that ratchet.
+FORMS_DIGEST = "ca56562944d6f25905a290d53a38416d9ef1872a3676ee5dee57ee5630cf69b0"
 
 
 def _forms_digest():

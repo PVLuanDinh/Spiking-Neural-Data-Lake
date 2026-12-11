@@ -85,11 +85,22 @@ def test_a_planted_9505_stream_after_a_constant_unit_lists_its_blocks():
     assert all(n > 0 for _, n in s["blocks"]) and s["refits_by_m"] == {3: len(rows)}
 
 
+# DATED 2026-12-11 (PR 23, landing compose report; A+B to confirm). Until the G3 tie-order fix
+# bf9ca4581 (admission ranked by passes, float64 score, pool index) this stream listed NO block.
+# Since then refit 0 lists ONE: absolute stops at 4 units (held-out 0.833), a3' adds one (5 units,
+# held-out 1.0). Refit 0 fits n_tr = 14 pairs, which cannot be an exactly balanced 5-class fit, and
+# the design (growth-stop-eps-design-1205.md 9.5) guarantees the a1 == a3 identity only on exactly
+# balanced fits; the plan's "lists none" over-claimed that window. Re-pinned EXACTLY (one block, at
+# refit 0, one unit), never as "any number of blocks"; refits 1-9 still list none.
 def test_a_balanced_5_class_stream_lists_no_block():
     cr = _driver()
     _, rows = cr.twin_replay(_pairs(_percepts("bal5")), **CFG)
     s = cr.summary(rows)
-    assert s["read"] == "READ" and s["blocked_stops"] == 0 and s["refits_by_m"] == {5: len(rows)}
+    assert s["read"] == "READ" and s["refits_by_m"] == {5: len(rows)}
+    assert s["blocked_stops"] == 1 and s["blocks"] == [[0, 1]]
+    (blocked,) = [r for r in rows if r["block"]]
+    assert blocked["refit"] == 0 and blocked["n_tr"] % 5 != 0
+    assert blocked["units_a3"] == blocked["units_absolute"] + 1
     assert all(r["eps_stop_absolute"] for r in rows)  # the eps stop does fire here: not vacuous
 
 
