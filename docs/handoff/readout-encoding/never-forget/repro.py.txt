@@ -1,0 +1,52 @@
+"""Reproduce the G5 R-STDP interference finding on real posed problems: teach P1 to a stable solve, then teach P2,
+read P1's validation split at checkpoints of P2 teaching events. Stack on (canonical_incumbent) vs off (stack=None).
+P2 labels: as built (GOAL/GREET) or mapped to new intents (GREET->INTEROCEPT, GOAL->MEMORY)."""
+import json, sys
+from snn_data_lake.readout import taught_problems as tp
+seed = int(sys.argv[1]); P1 = sys.argv[2]; out = sys.argv[3]
+CHECK = [0, 60, 150, 300, 600, 1200]
+MAP = {"GREET": "INTEROCEPT", "GOAL": "MEMORY"}
+rows = []
+for stack in (True, False):
+    for P2 in tp.PROBLEMS:
+        if P2 == P1:
+            continue
+        for mapped in (False, True):
+            u = tp.canonical_incumbent(seed)
+            if not stack:
+                u.stack = None
+            r = tp.Reader(u)
+            p1, p2 = tp.PROBLEMS[P1], tp.PROBLEMS[P2]
+            run, e1 = 0, 0
+            for e1, epoch in enumerate(p1.teach_epochs(seed, 40)):
+                for ep in epoch:
+                    r.teach(ep, ep[-1].label)
+                ok = tp.solved(p1, seed, "validation", tp.read_split(p1, seed, "validation", r.route))
+                run = run + 1 if ok else 0
+                if run >= tp.STABLE:
+                    break
+            if run < tp.STABLE:
+                rows.append({"seed": seed, "P1": P1, "P2": P2, "mapped": mapped, "stack": stack, "p1_solved": False})
+                continue
+            curve, n = [], 0
+            def read():
+                reads = tp.read_split(p1, seed, "validation", r.route)
+                curve.append((n, sum(a == l for a, l in reads) / len(reads), tp.solved(p1, seed, "validation", reads)))
+            read()
+            done = False
+            while not done:
+                for epoch in p2.teach_epochs(seed, 200):
+                    for ep in epoch:
+                        r.teach(ep, MAP[ep[-1].label] if mapped else ep[-1].label)
+                        n += 1
+                        if n in CHECK:
+                            read()
+                        if n >= CHECK[-1]:
+                            done = True
+                            break
+                    if done:
+                        break
+            rows.append({"seed": seed, "P1": P1, "P2": P2, "mapped": mapped, "stack": stack, "p1_solved": True,
+                         "p1_epochs": e1 + 1, "curve": curve})
+json.dump(rows, open(out, "w"))
+print("rows", len(rows))
