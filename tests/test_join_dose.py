@@ -231,3 +231,62 @@ def test_a_plant_that_does_not_fire_voids_the_whole_refit_read():
     assert r["plants_fire"] is False and r["read_void"] == "PLANTS_DID_NOT_FIRE"
     assert r["cells"] == {} and r["recovers_to_1024"] is None
     assert r["recovered"]["rank1@512"]["below_half"] == 0
+
+
+# Replay-coverage read r1 (REPLAY-COVERAGE-PREDATA-DRAFT-1211.md, section 4)
+
+
+def test_full_coverage_is_e1_fit_and_held_out_rows_are_refused(born):
+    _, fits, rasters = born
+    raster = rasters["multi", 1.0]
+    _, ys = fr.pool_stream(SEED, "multi", fr.pool_arm(SEED, "BASE"))
+    full = fr.e1_fit_recent(raster, ys, 1.0)
+    assert all(np.array_equal(full[k], fits["multi", 1.0][k]) for k in full)
+    assert fr.e1_score(raster, ys, fr.e1_fit_recent(raster, ys, 0.25)) != fr.e1_capacity(raster, ys)
+    for f in (0.0, 1.01, -0.5):
+        with pytest.raises(ValueError, match="REFUSED"):
+            fr.e1_fit_recent(raster, ys, f)
+
+
+def test_coverage_cells_reproduce_the_refit_read_and_nocoin_is_exact(born):
+    _, fits, rasters = born
+    snaps, _ = fr.dose_snapshots(SEED, coin=False, marks=MARKS)
+    cells = fr.cov_arm(SEED, "NOCOIN", snaps[320], fits)
+    for c in cells:
+        assert c["mc_cov_by_gain"]["1.0"] == c["mc_refit_by_gain"]
+        assert c["mc_cov_by_gain"]["1.0"] == c["mc_by_gain"]
+
+
+def test_f_star_needs_every_higher_f_no_harm():
+    margins = {"rank1": 0.02, "multi": 0.04}
+    good, bad = {f: 0.0 for f in fr.COV_F}, {f: 0.0 for f in fr.COV_F}
+    bad[0.5] = -0.5  # a hole at 0.5: f* cannot sit below it
+
+    def cells(level):
+        out = []
+        for s in fr.DOSE_STREAMS:
+            for seed in range(6):
+                jit = 0.0001 * seed
+                for arm, cov in (("NOCOIN", 1.0), ("COIN", None)):
+                    v = {str(f): (1.0 if cov else 1.0 + level[f] + jit) for f in fr.COV_F}
+                    out.append(
+                        {
+                            "seed": seed,
+                            "arm": arm,
+                            "stream": s,
+                            "gains": [1.0],
+                            "mc": 1.0 if arm == "NOCOIN" else 0.5,
+                            "mc_by_gain": [1.0],
+                            "mc_refit_by_gain": [v["1.0"]],
+                            "mc_cov": v,
+                            "mc_cov_by_gain": {k: [x] for k, x in v.items()},
+                            "law_not_met": [],
+                        }
+                    )
+        return out
+
+    born = [
+        {"seed": i, "stream": s, "mc_by_gain": [1.0]} for s in fr.DOSE_STREAMS for i in range(6)
+    ]
+    assert fr.cov_reading(born, cells(good), margins)["f_star"] == min(fr.COV_F)
+    assert fr.cov_reading(born, cells(bad), margins)["f_star"] == 0.9

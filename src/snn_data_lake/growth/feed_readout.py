@@ -2113,6 +2113,208 @@ def refit_reading(born_cells, cells, margins, *, permute=None, halfperm=None):
     return out
 
 
+# Replay-coverage read (docs/handoff/join-dose/REPLAY-COVERAGE-PREDATA-DRAFT-1211.md r1, signed by C+D)
+COV_F = (1.0, 0.9, 0.5, 0.25, 0.1)  # section 3, fold 1
+COV_MARK = 1024
+COV_HARM_ALPHA = POOL_ALPHA / (2 * len(COV_F))  # fold 1: Bonferroni over 10 cells
+
+
+def e1_fit_recent(raster, ys, f):
+    """e1_fit on the LAST round(f * half) rows of the training half (R2's recency baseline): rows
+    t >= half - round(f * half) (and t >= delay). f = 1 is e1_fit exactly. REFUSED: f outside (0, 1]
+    (a held-out row would enter the fit)."""
+    half = len(ys) // 2
+    if not 0 < f <= 1:
+        raise ValueError(f"REFUSED: coverage f = {f} is not in (0, 1]; held-out rows never fit")
+    start = half - round(f * half)
+    feats = np.hstack([raster.astype(float), np.ones((len(ys), 1))])
+    fit = {}
+    for j in range(ys.shape[1]):
+        for d in range(1, E1_DELAYS + 1):
+            lo = max(d, start)
+            x_tr, y_tr = feats[lo:half], ys[lo - d : half - d, j]
+            fit[j, d] = np.linalg.solve(
+                x_tr.T @ x_tr + E1_RIDGE * np.eye(x_tr.shape[1]), x_tr.T @ y_tr
+            )
+    return fit
+
+
+def cov_arm(seed, arm, snap, fits, streams=DOSE_STREAMS, raster_plant=None):
+    """One arm at the 1,024 mark: per stream and gain, the frozen born read ("mc") and the born-line
+    refit at each coverage f ("mc_cov" {f: [by gain]}); "mc_refit" (e1_capacity) is kept to check
+    that f = 1 reproduces the refit read exactly."""
+    import copy
+
+    from snn_data_lake.reservoir import recurrent_pool as rp
+
+    cells = []
+    for name in streams:
+        mcs, refit, cov = [], [], {str(f): [] for f in COV_F}
+        for g in POOL_GAINS:
+            pool = copy.deepcopy(snap)
+            inputs, ys = pool_stream(seed, name, pool)
+            full = pool_raster(pool, inputs, "drive", g)
+            if raster_plant is not None:
+                full = raster_plant(full, seed)
+            born = full[:, : rp.N]
+            mcs.append(e1_score(born, ys, fits[name, g]))
+            refit.append(e1_capacity(born, ys))
+            for f in COV_F:
+                cov[str(f)].append(e1_score(born, ys, e1_fit_recent(born, ys, f)))
+        cells.append(
+            {
+                "seed": seed,
+                "arm": arm,
+                "stream": name,
+                "n": snap.n,
+                "gains": list(POOL_GAINS),
+                "mc_by_gain": mcs,
+                "mc": float(np.mean(mcs)),
+                "mc_refit_by_gain": refit,
+                "mc_cov_by_gain": cov,
+                "mc_cov": {k: float(np.mean(v)) for k, v in cov.items()},
+            }
+        )
+    return cells
+
+
+def cov_seed(seed, arms):
+    """Every coverage cell of one seed at the 1,024 mark: (born cells, arm cells). `arms` =
+    (name, coin, wrap, raster_plant) as dose_seed. Runs only on seeds taken from the board."""
+    from snn_data_lake.reservoir import recurrent_pool as rp
+
+    born, fits, _ = dose_born(seed)
+    cells = []
+    for name, coin, wrap, *plant in arms:
+        snaps, meta = dose_snapshots(seed, coin=coin, wrap=wrap, marks=(rp.N, COV_MARK))
+        for c in cov_arm(seed, name, snaps[COV_MARK], fits, raster_plant=(plant or [None])[0]):
+            c["law_not_met"] = meta["law_not_met"]
+            cells.append(c)
+    return born, cells
+
+
+def cov_label(d, margin):
+    """The pre-confirmatory line item 3 rule with HARM at one-sided 0.025/10 (fold 1)."""
+    if len(d) < 2:
+        raise ValueError(f"REFUSED: {len(d)} paired seeds")
+    if _t_bound(d, COV_HARM_ALPHA, upper=True) < -margin:
+        return "HARM"
+    if _t_bound(d, POOL_ALPHA, upper=False) > -margin:
+        return "NO-HARM"
+    mean = float(np.mean(d))
+    if mean < -margin:
+        return "LOSS BEYOND MARGIN, NOT SHOWN"
+    return "LOSS WITHIN MARGIN" if mean < 0 else "NOT SHOWN"
+
+
+def _cov_vals(cells, arm, stream, key, skip, gain=None):
+    out = {}
+    for c in cells:
+        if c["arm"] == arm and c["stream"] == stream and c["seed"] not in skip:
+            if key == "mc":
+                v = c["mc"] if gain is None else c["mc_by_gain"][c["gains"].index(gain)]
+            else:
+                v = (
+                    c["mc_cov"][key]
+                    if gain is None
+                    else (c["mc_cov_by_gain"][key][c["gains"].index(gain)])
+                )
+            out[c["seed"]] = v
+    return out
+
+
+def _pair(a, b):
+    return [a[k] - b[k] for k in sorted(a) if k in b]
+
+
+def cov_reading(born_cells, cells, margins, *, halfperm=None):
+    """Section 3-4: per stream and f, COIN-REFIT(f) - NOCOIN-FROZEN labelled (10 cells); f* = the
+    smallest tested f such that every tested f at or above it reads NO-HARM on both streams (fold
+    3). Report: NOCOIN-REFIT(f) - NOCOIN-FROZEN, COIN-REFIT(f) - NOCOIN-REFIT(f) (fold 4), the
+    recovered fraction (exclusions by name, minimum, count below 0.5), the gain 1.0 cell. Checks:
+    NOCOIN frozen = born exactly, f = 1 = the refit read's COIN-REFIT and NOCOIN-REFIT exactly,
+    NOCOIN-REFIT(1) = born exactly, law_met; `halfperm` at f = 1 must read HARM against NOCOIN-FROZEN
+    on both streams or the read is VOID."""
+    born = {(c["seed"], c["stream"]): c for c in born_cells}
+    voids = {}
+    for c in cells:
+        why = []
+        if c["mc_cov_by_gain"]["1.0"] != c["mc_refit_by_gain"]:
+            why.append(f"F1_NOT_REFIT {c['arm']} {c['stream']}")
+        if c["arm"] == "NOCOIN":
+            b = born[c["seed"], c["stream"]]["mc_by_gain"]
+            if c["mc_by_gain"] != b or c["mc_cov_by_gain"]["1.0"] != b:
+                why.append(f"NOCOIN_NOT_EXACT {c['stream']}")
+        if c["law_not_met"]:
+            why.append(f"LAW_NOT_MET {c['arm']}")
+        if why:
+            voids.setdefault(c["seed"], set()).update(why)
+    voids = {s: sorted(v) for s, v in voids.items()}
+    out = {"voids": voids, "margins": margins, "cells": {}, "report": {}, "recovered": {}}
+    for s in DOSE_STREAMS:
+        nf = _cov_vals(cells, "NOCOIN", s, "mc", voids)
+        cf = _cov_vals(cells, "COIN", s, "mc", voids)
+        for f in COV_F:
+            k = str(f)
+            cr = _cov_vals(cells, "COIN", s, k, voids)
+            nr = _cov_vals(cells, "NOCOIN", s, k, voids)
+            d = _pair(cr, nf)
+            if len(d) > 1:
+                out["cells"][f"{s}@f{k}"] = cov_label(d, margins[s])
+            g = _pair(
+                _cov_vals(cells, "COIN", s, k, voids, DOSE_NAMED_GAIN),
+                _cov_vals(cells, "NOCOIN", s, "mc", voids, DOSE_NAMED_GAIN),
+            )
+            out["report"][f"{s}@f{k}"] = {
+                "n_seeds": len(d),
+                "coin_refit_minus_nocoin_frozen": float(np.mean(d)) if d else None,
+                "sd": float(np.std(d, ddof=1)) if len(d) > 1 else None,
+                "nocoin_refit_minus_nocoin_frozen": float(np.mean(_pair(nr, nf))) if nr else None,
+                "coin_refit_minus_nocoin_refit": float(np.mean(_pair(cr, nr))) if nr else None,
+                f"gain_{DOSE_NAMED_GAIN}": float(np.mean(g)) if g else None,
+            }
+            excluded = sorted(x for x in cf if x in nf and nf[x] - cf[x] < margins[s])
+            frac = [
+                (cr[x] - cf[x]) / (nf[x] - cf[x])
+                for x in sorted(cf)
+                if x in nf and x in cr and x not in excluded
+            ]
+            out["recovered"][f"{s}@f{k}"] = {
+                "excluded_seeds": excluded,
+                "excluded": len(excluded),
+                "n": len(frac),
+                "median": float(np.median(frac)) if frac else None,
+                "min": float(min(frac)) if frac else None,
+                "below_half": sum(x < 0.5 for x in frac),
+            }
+    f_star = None
+    for f in sorted(
+        COV_F
+    ):  # smallest f whose every tested f at or above it is NO-HARM, both streams
+        if all(
+            out["cells"].get(f"{s}@f{h}") == "NO-HARM"
+            for s in DOSE_STREAMS
+            for h in COV_F
+            if h >= f
+        ):
+            f_star = f
+            break
+    out["f_star"] = f_star if f_star is not None else "no tested coverage recovers"
+    if halfperm is not None:
+        out["plant_halfperm"] = {}
+        for s in DOSE_STREAMS:
+            d = _pair(
+                _cov_vals(cells, halfperm, s, "1.0", voids),
+                _cov_vals(cells, "NOCOIN", s, "mc", voids),
+            )
+            out["plant_halfperm"][s] = cov_label(d, margins[s]) if len(d) > 1 else None
+        out["plants_fire"] = all(v == "HARM" for v in out["plant_halfperm"].values())
+        if not out["plants_fire"]:
+            out["read_void"] = "PLANTS_DID_NOT_FIRE"
+            out["cells"], out["f_star"] = {}, None
+    return out
+
+
 def main():
     """Constructed rule red/control only; no trained arm or deciding seed."""
     fed = [9] * 8

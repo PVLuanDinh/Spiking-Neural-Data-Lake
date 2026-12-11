@@ -26,6 +26,15 @@ def _load(out, kind):
 
 def main(stage, out, sha=None):
     born = _load(out, "born")
+    if stage == "cov":  # REPLAY-COVERAGE-PREDATA-DRAFT-1211.md r1
+        shown = subprocess.run(
+            ["git", "show", f"{sha}:{COMMITTED}"], capture_output=True, text=True, check=True
+        ).stdout
+        cells = _load(out, "arms")
+        reading = fr.cov_reading(born, cells, json.loads(shown)["margins"], halfperm="HALFPERM")
+        reading["margin_sha"] = sha
+        print(json.dumps(reading, indent=1))
+        return
     if stage == "refit":
         shown = subprocess.run(
             ["git", "show", f"{sha}:{COMMITTED}"], capture_output=True, text=True, check=True
