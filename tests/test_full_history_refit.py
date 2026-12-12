@@ -7,6 +7,7 @@ answer needs. The flag is off by default."""
 import random
 
 import numpy as np
+import pytest
 import torch
 
 from snn_data_lake.growth.neurogenesis_engine import (
@@ -15,6 +16,17 @@ from snn_data_lake.growth.neurogenesis_engine import (
     unpack_percept,
 )
 from snn_data_lake.growth.ng_snn import _bounded_solve, marginal_holdout, refit_holdout
+
+
+@pytest.fixture(autouse=True)
+def _t4_signed_on(monkeypatch):
+    """DATED 2026-12-12 (FINDING T4-ORACLE, A+B): the T4 sign draw is dormant by default
+    (neurogenesis_engine.T4_SIGN_LIVE = False). These reds' subject is the SIGNED path (the bounded
+    solve and what rides on it), so they switch it on for the test only; never a live setting."""
+    from snn_data_lake.growth import neurogenesis_engine as _ne
+
+    monkeypatch.setattr(_ne, "T4_SIGN_LIVE", True)
+
 
 WIDTH = 32
 

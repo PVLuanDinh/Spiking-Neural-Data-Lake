@@ -17,6 +17,17 @@ from snn_data_lake.growth import ng_snn
 from snn_data_lake.growth.neurogenesis_engine import NeurogenesisSelfImprove
 from snn_data_lake.growth.ng_snn import COND_CAP, _bounded_solve, project_to_signs
 
+
+@pytest.fixture(autouse=True)
+def _t4_signed_on(monkeypatch):
+    """DATED 2026-12-12 (FINDING T4-ORACLE, A+B): the T4 sign draw is dormant by default
+    (neurogenesis_engine.T4_SIGN_LIVE = False). These reds' subject is the SIGNED path (the bounded
+    solve and what rides on it), so they switch it on for the test only; never a live setting."""
+    from snn_data_lake.growth import neurogenesis_engine as _ne
+
+    monkeypatch.setattr(_ne, "T4_SIGN_LIVE", True)
+
+
 WIDTH = 32
 
 
@@ -31,6 +42,9 @@ def _engine(gram=None):
     kw = {} if gram is None else {"gram_refit": gram}
     e = NeurogenesisSelfImprove(
         refit_every=1, buffer_cap=200, device="cpu", seed=3, eps_tol=0.05, **kw
+    )
+    e._signed = (
+        True  # DATED 2026-12-12 (T4-ORACLE): the fixture is the signed refit (dormant by default)
     )
     rng, prev = random.Random(3), None
     for _ in range(120):

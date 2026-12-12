@@ -99,66 +99,76 @@ ONLINE = {
 #: across the two keys on all 14 at the last capture), to be CONFIRMED by the win32 landing run --
 #: a mismatch there is a red and a CROSS-PLATFORM FINDING, never an automatic re-pin (A,
 #: 2026-12-12).
+#: RE-PINNED 2026-12-12 (FINDING T4-ORACLE, reviewers A+B; record
+#: evidence/finding-t4-oracle-1212.md): the T4 sign draw is DORMANT BY DEFAULT (6fd07a007), so
+#: every percept engine here solves its readout unsigned again. Signs had reached growth too
+#: (inherited rows' signs in `fit`, the signed prune), so ALL 14 cases move: unit counts,
+#: fingerprints and TRAJ. The T4-era values (cloud and win32, incl. the T4 (a) TRAJ re-pin
+#: e04b7b2b2) are in git history at e04b7b2b2. The cloud key is re-measured at 6fd07a007; the win32
+#: key is OWED (None) until the landing lane measures it -- a win32 value is never carried over
+#: from the cloud.
 PINS = {
-    "linux|native:62bb43d42ca5|blas:scipy-openblas 0.3.34.237.2": {  # the cloud key, at a786ff6b
+    # the cloud key, re-measured 2026-12-12 with the T4 sign draw OFF (FINDING T4-ORACLE)
+    "linux|native:62bb43d42ca5|blas:scipy-openblas 0.3.34.237.2": {
         "STREAM": {
-            (9000, 200): (576464067, 9),
-            (9001, 200): (909017423, 7),
-            (9002, 200): (76480767, 6),
-            (9003, 200): (4153746549, 6),
-            (9000, 600): (2080115693, 10),
-            (9001, 600): (2961438152, 16),
-            (9002, 600): (1106462253, 24),
-            (9003, 600): (4272750455, 19),
+            (9000, 200): (2554194940, 6),
+            (9000, 600): (3358387810, 11),
+            (9001, 200): (1629244944, 8),
+            (9001, 600): (314005432, 24),
+            (9002, 200): (3298816795, 12),
+            (9002, 600): (2595414017, 17),
+            (9003, 200): (581653734, 8),
+            (9003, 600): (147974644, 13),
         },
         "TRAJ": {
-            (9000, 200): 1041115726,
-            (9001, 200): 3837557761,
-            (9002, 200): 3232861980,  # T4 (a) 2026-12-12; was 671248868
-            (9003, 200): 2642997568,  # T4 (a) 2026-12-12; was 2084886332
-            (9000, 600): 750104831,
-            (9001, 600): 380487219,
-            (9002, 600): 1271470647,  # T4 (a) 2026-12-12; was 1753983118
-            (9003, 600): 604575560,  # T4 (a) 2026-12-12; was 2773109005
+            (9000, 200): 3948067721,
+            (9000, 600): 3072297154,
+            (9001, 200): 2062326071,
+            (9001, 600): 543498929,
+            (9002, 200): 2973591289,
+            (9002, 600): 2210065579,
+            (9003, 200): 3520379879,
+            (9003, 600): 3251334812,
         },
         "ONLINE": {
-            (0, "batch"): (179578759, 1531891427, 3),
-            (0, "delta"): (1607202356, 1531891427, 3),
-            (0, "delta_open"): (3953485737, 575691801, 10),
-            (1, "batch"): (3003843623, 1269393900, 5),
-            (1, "delta"): (2033933268, 1269393900, 5),
-            (1, "delta_open"): (3375851156, 2507604359, 7),
+            (0, "batch"): (910367752, 1599709297, 4),
+            (0, "delta"): (3240583869, 1599709297, 4),
+            (0, "delta_open"): (3584937013, 3964288776, 11),
+            (1, "batch"): (2162959918, 930910879, 4),
+            (1, "delta"): (308388694, 930910879, 4),
+            (1, "delta_open"): (491838262, 2747935473, 7),
         },
     },
-    # Luan's Windows machine (the authority): bare_pins of the T0 re-capture at d7448c3a
+    # Luan's Windows machine: OWED (None) since 2026-12-12 -- the T4-off values are re-measured on
+    # win32 by the landing lane and signed by A+B; until then the win32 byte checks fail by name
     "win32|native:918dabe93a8c|blas:scipy-openblas 0.3.33.112.0": {
         "STREAM": {
-            (9000, 200): (576464067, 9),
-            (9001, 200): (909017423, 7),
-            (9002, 200): (76480767, 6),
-            (9003, 200): (2366633575, 6),
-            (9000, 600): (2080115693, 10),
-            (9001, 600): (2961438152, 16),
-            (9002, 600): (418956266, 24),
-            (9003, 600): (4272750455, 19),
+            (9000, 200): None,
+            (9000, 600): None,
+            (9001, 200): None,
+            (9001, 600): None,
+            (9002, 200): None,
+            (9002, 600): None,
+            (9003, 200): None,
+            (9003, 600): None,
         },
         "TRAJ": {
-            (9000, 200): 1041115726,
-            (9001, 200): 3837557761,
-            (9002, 200): 3232861980,  # T4 (a) 2026-12-12; was 671248868
-            (9003, 200): 2642997568,  # T4 (a) 2026-12-12; was 2084886332
-            (9000, 600): 750104831,
-            (9001, 600): 380487219,
-            (9002, 600): 1271470647,  # T4 (a) 2026-12-12; was 1753983118
-            (9003, 600): 604575560,  # T4 (a) 2026-12-12; was 2773109005
+            (9000, 200): None,
+            (9000, 600): None,
+            (9001, 200): None,
+            (9001, 600): None,
+            (9002, 200): None,
+            (9002, 600): None,
+            (9003, 200): None,
+            (9003, 600): None,
         },
         "ONLINE": {
-            (0, "batch"): (4290088416, 1531891427, 3),
-            (0, "delta"): (1607202356, 1531891427, 3),
-            (0, "delta_open"): (3953485737, 575691801, 10),
-            (1, "batch"): (3296287203, 1269393900, 5),
-            (1, "delta"): (2033933268, 1269393900, 5),
-            (1, "delta_open"): (3375851156, 2507604359, 7),
+            (0, "batch"): None,
+            (0, "delta"): None,
+            (0, "delta_open"): None,
+            (1, "batch"): None,
+            (1, "delta"): None,
+            (1, "delta_open"): None,
         },
     },
 }
