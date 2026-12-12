@@ -60,9 +60,23 @@ PINS = {
             "92c2416b5eb06652402dcd62b454066ff02d7fcf5985f997b46c820a0d859139"
         ),
         "GOLDEN_PRE_TRACE": "c430008153598f76ffd7fadb273022060452497813859a94d3e470c2d0984d20",
-        # OWED (2026-12-06): the eligibility row r1 value, recorded on Luan's machine; until then
-        # the one-problem golden is a named red on Windows (the put-back red pins the old value)
-        "GOLDEN": None,
+        # eligibility row r1 value, measured on Luan's machine 2026-12-11 (land-g3-fixes-1211)
+        "GOLDEN": "07d2eee392405392ce60d8c1c1c6b2e75692c2e68db51eda4c76b1ed4c9501fc",
+    },
+    # Luan's Windows machine, recorded 2026-12-11 on land-g3-fixes-1211 (.venv-lake, CPython 3.14.6
+    # free-threading, torch 2.11.0+cu128): native 0eeb272decfa is the battery's rebuild of the same
+    # native/ source as 918dabe93a8c at the land-g3-1210 path; every pre-existing value reproduced
+    "win32|native:0eeb272decfa|blas:scipy-openblas 0.3.33.112.0": {
+        "GOLDEN_AT_FIXTURE_DENSITY_PRE_H": (
+            "96a87b02246822bd2d78f713fbc89c14bbac2c31861081f3868ecf4fd1b73a6c"
+        ),
+        "GOLDEN_PRE_H": "ef9ed198b43be879a99e7cdabf9dda46e20e7e9aac5795ff005fdb7db2ec6f5b",
+        "GOLDEN_AT_FIXTURE_DENSITY": (
+            "92c2416b5eb06652402dcd62b454066ff02d7fcf5985f997b46c820a0d859139"
+        ),
+        "GOLDEN_PRE_TRACE": "c430008153598f76ffd7fadb273022060452497813859a94d3e470c2d0984d20",
+        # eligibility row r1 value, measured on Luan's machine 2026-12-11 (land-g3-fixes-1211)
+        "GOLDEN": "07d2eee392405392ce60d8c1c1c6b2e75692c2e68db51eda4c76b1ed4c9501fc",
     },
 }
 
