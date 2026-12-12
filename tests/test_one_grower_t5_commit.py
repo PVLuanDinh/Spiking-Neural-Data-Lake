@@ -511,3 +511,32 @@ def test_the_verdict_does_not_read_the_width_the_online_readout_widened():
     GR.commit_percept(widened)
     assert widened.last_commit == eng.last_commit
     assert widened._unit_ids == eng._unit_ids and widened._pending == eng._pending
+
+
+def test_a_mutant_reading_the_live_width_again_fails_the_width_red():
+    """Reviewer A (2026-12-12): the fix is load-bearing. With `bb` forced to None the commit reads
+    `m.beta.shape[1]` again, and the widened engine reaches a different verdict."""
+    import copy
+    import inspect
+    import textwrap
+
+    from snn_data_lake.readout.online_readout import OnlineReadout
+
+    src = textwrap.dedent(inspect.getsource(GR.commit_percept))
+    assert src.count("bb = engine._batch_beta") == 1
+    ns = dict(vars(GR))
+    exec(src.replace("bb = engine._batch_beta", "bb = None"), ns)
+    mutant = ns["commit_percept"]
+    eng = _until_pending(_engine(None), SyntheticPerceptStream(seed=SEED))
+    stream = SyntheticPerceptStream(seed=SEED + 1)
+    width = int(eng._model.beta.shape[1])
+    for k in range(15):
+        f, c = stream.next()
+        eng.observe(f, width if k == 7 else c)
+        eng._awake = False
+        eng._sleep_n += 1
+    widened = copy.deepcopy(eng)
+    OnlineReadout.widen(widened._model, width + 1)
+    mutant(eng)
+    mutant(widened)
+    assert widened.last_commit != eng.last_commit
