@@ -484,3 +484,32 @@ def test_a_never_grown_engine_still_ignores_a_closed_gate():
             break
     assert eng.trajectory and eng.trajectory[0][1] > 0
     assert eng.refit_records[0]["cause"] is None and eng.refit_records[0]["added"] > 0
+
+
+def test_the_verdict_does_not_read_the_width_the_online_readout_widened():
+    """LANDING RED (win32 battery at d7cc09bcb, test_real_percept_stream R4 leak; traced in the
+    cloud 2026-12-12: seed 5 LIVE vs L1C, same buffer, sleep 11 judged 0 vs 1). The commit's guard
+    "a category the model has never been solved for cannot judge it" read `m.beta.shape[1]`, and
+    the online readout (L1c) WIDENS the live beta on a new category while the refit's own width is
+    the decoupled batch instrument's. Two engines that differ only in that widening must reach the
+    same verdict: the online readout may not reach the grower's structure (R4 is an identity)."""
+
+    import copy
+
+    from snn_data_lake.readout.online_readout import OnlineReadout
+
+    eng = _until_pending(_engine(None), SyntheticPerceptStream(seed=SEED))
+    stream = SyntheticPerceptStream(seed=SEED + 1)
+    width = int(eng._model.beta.shape[1])
+    for k in range(15):
+        f, c = stream.next()
+        eng.observe(f, width if k == 7 else c)  # one category the refit never solved for
+        eng._awake = False
+        eng._sleep_n += 1
+    widened = copy.deepcopy(eng)
+    OnlineReadout.widen(widened._model, width + 1)  # what L1c's learn does on that category
+    assert int(widened._model.beta.shape[1]) == width + 1
+    GR.commit_percept(eng)
+    GR.commit_percept(widened)
+    assert widened.last_commit == eng.last_commit
+    assert widened._unit_ids == eng._unit_ids and widened._pending == eng._pending
