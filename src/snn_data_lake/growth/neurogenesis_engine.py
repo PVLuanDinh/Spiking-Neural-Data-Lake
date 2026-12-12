@@ -517,36 +517,54 @@ def hydrate_transitions(events, *, width, n_units, buffer_cap, current_session=N
     }
 
 
-def stream_transition_pairs(events, *, width, n_units, current_session=None):
-    """The pairs `hydrate_transitions` admits, in the same order, as (stored `x` text of the earlier
-    percept, category), from TWO streamed passes over `events` (a zero-arg callable returning a fresh
-    iterable): pass 1 keeps only per-session proof (witness counts, conflicts), pass 2 keeps only the
-    previous percept. No decoded x is held beyond one row. The full-history refit's archive read
-    (design r1.1; reviewer B's real-scale item). Pinned equal to `hydrate_transitions` by
-    tests/test_full_history_refit.py. Still O(events) in one term: the duplicate-id set."""
-    from snn_data_lake.substrate.learner_events import KIND_SPECS, _refusal
+class ArchiveReadRefused(RuntimeError):
+    """The full-history archive read refuses this journal (design row r2 section 9.4): it never
+    guesses. The refit or stage that asked refuses with this cause; boot never reads through it."""
 
-    slots = ("proto_boot", "proto_flushed")
 
-    def malformed(event):
-        return any(
-            k in event and not (type(event[k]) is str and event[k].isascii() and event[k].isdigit())
-            for k in slots
+def _canonical_percept(event):
+    """r2 9.4: with every percept id equal to "<session>-<seq>", accepted percepts strictly increase
+    in (session, seq), so an accepted id never repeats and a repeat is refused as `seq_regression`
+    (where `hydrate_transitions` says `duplicate_id`; both are a skip that forms no row and breaks no
+    chain). That is why the stream holds no id set. Any other id is refused, never guessed."""
+    eid, session, seq = event.get("event_id"), event.get("session"), event.get("seq")
+    if all(type(v) is str and v for v in (eid, session, seq)) and eid != f"{session}-{seq}":
+        raise ArchiveReadRefused(
+            f"percept event id {eid!r} is not '<session>-<seq>' ({session}-{seq}); the full-history "
+            "read needs the brain's canonical ids. A journal written by an older home can carry "
+            "others: the read is refused (boot is not), and growth on full history waits for a ruling"
         )
 
-    # pass 1: the session-level proof, exactly as hydrate_transitions forms it
-    seen, last, witnesses, conflicts = set(), None, {}, {}
 
-    def witness(session, boot, flushed):
-        previous = witnesses.setdefault(session, (boot, flushed))
+class _ProofFold:
+    """Pass 1 of the stream: the session-level proof exactly as `hydrate_transitions` forms it, as a
+    LEFT FOLD over the journal (so a prefix's fold is extended by the suffix, never redone: the
+    proof cache of r2 9.4). State is O(sessions)."""
+
+    _SLOTS = ("proto_boot", "proto_flushed")
+
+    def __init__(self, width, n_units):
+        self.width, self.n_units = width, n_units
+        self.last, self.witnesses, self.conflicts = None, {}, {}
+
+    def _malformed(self, event):
+        return any(
+            k in event and not (type(event[k]) is str and event[k].isascii() and event[k].isdigit())
+            for k in self._SLOTS
+        )
+
+    def _witness(self, session, boot, flushed):
+        previous = self.witnesses.setdefault(session, (boot, flushed))
         if previous[0] != boot:
-            conflicts.setdefault(session, set()).add("session_boot_conflict")
+            self.conflicts.setdefault(session, set()).add("session_boot_conflict")
         if flushed < previous[1]:
-            conflicts.setdefault(session, set()).add("session_flushed_conflict")
-        witnesses[session] = (previous[0], flushed)
+            self.conflicts.setdefault(session, set()).add("session_flushed_conflict")
+        self.witnesses[session] = (previous[0], flushed)
 
-    for event in events():
-        bad = malformed(event)
+    def feed(self, event):
+        from snn_data_lake.substrate.learner_events import KIND_SPECS, _refusal
+
+        bad = self._malformed(event)
         if event.get("kind") != "percept":
             if event.get("kind") in ("teach", "turn"):
                 if (
@@ -555,33 +573,46 @@ def stream_transition_pairs(events, *, width, n_units, current_session=None):
                 ):
                     session = int(event["session"])
                     if bad:
-                        conflicts.setdefault(session, set()).add("session_witness_malformed")
-                    elif all(k in event for k in slots):
-                        witness(session, *(int(event[k]) for k in slots))
-            continue
+                        self.conflicts.setdefault(session, set()).add("session_witness_malformed")
+                    elif all(k in event for k in self._SLOTS):
+                        self._witness(session, *(int(event[k]) for k in self._SLOTS))
+            return
+        _canonical_percept(event)
+        w, n, last = self.width, self.n_units, self.last
         if bad:
             without = dict(event, proto_boot="0", proto_flushed="0")
-            if _percept_refusal(without, width, n_units, seen, last)[0] is None:
-                conflicts.setdefault(int(event["session"]), set()).add("session_witness_malformed")
-        reason, _x, _c, proto = _percept_refusal(event, width, n_units, seen, last)
+            if _percept_refusal(without, w, n, (), last)[0] is None:
+                self.conflicts.setdefault(int(event["session"]), set()).add(
+                    "session_witness_malformed"
+                )
+        reason, _x, _c, proto = _percept_refusal(event, w, n, (), last)
         if reason is None:
-            seen.add(event["event_id"])
-            last = (int(event["session"]), int(event["seq"]))
-            witness(int(event["session"]), *proto)
-    # hydrate's proofs for an eligible event of session s reduce to one bound per session: its own
-    # boot count (constant, or the session is in conflict), the latest flushed count (non-decreasing,
-    # or in conflict; it bounds every later eligible event's), the next session's boot, n_units
-    ok = {s: w for s, w in witnesses.items() if s not in conflicts}
-    # pass 2: the chain
-    seen, last, prev = set(), None, None
-    for event in events():
+            self.last = (int(event["session"]), int(event["seq"]))
+            self._witness(int(event["session"]), *proto)
+
+
+def _chain_pairs(events, fold, *, current_session, tally=None, tick_every=0):
+    """Pass 2: the pairs, in order, as (stored x text, category); only the previous percept is held.
+    hydrate's proofs for an eligible event of session s reduce to one bound per session: its own boot
+    count (constant, or the session is in conflict), the latest flushed count (non-decreasing, or in
+    conflict; it bounds every later eligible event's), the next session's boot, n_units. `tally`
+    counts refusals by reason; `tick_every` > 0 yields None that often (a stage's deadline check)."""
+    conflicts = set(fold.conflicts)  # a snapshot: a later read may extend the cached fold
+    ok = {s: wt for s, wt in fold.witnesses.items() if s not in conflicts}
+    w, n_units = fold.width, fold.n_units
+    last, prev = None, None
+    for i, event in enumerate(events):
+        if tick_every and i % tick_every == 0:
+            yield None
         if event.get("kind") != "percept":
             continue
-        reason, _x, category, proto = _percept_refusal(event, width, n_units, seen, last)
-        if reason in ("duplicate_id", "seq_regression"):
+        _canonical_percept(event)
+        reason, _x, category, proto = _percept_refusal(event, w, n_units, (), last)
+        if reason == "seq_regression":
+            if tally is not None:
+                tally[reason] += 1
             continue
         if reason is None:
-            seen.add(event["event_id"])
             last = (int(event["session"]), int(event["seq"]))
             session = int(event["session"])
             if session in conflicts:
@@ -594,6 +625,8 @@ def stream_transition_pairs(events, *, width, n_units, current_session=None):
                 if not proofs or category >= max(proofs):
                     reason = "stale_proto"
         if reason is not None:
+            if tally is not None:
+                tally[reason] += 1
             prev = None
             continue
         pseq = int(event["pseq"])
@@ -602,28 +635,263 @@ def stream_transition_pairs(events, *, width, n_units, current_session=None):
         prev = (session, pseq, event["x"])
 
 
+def stream_transition_pairs(events, *, width, n_units, current_session=None, tally=None):
+    """The pairs `hydrate_transitions` admits, in the same order, as (stored `x` text of the earlier
+    percept, category), from TWO streamed passes over `events` (a zero-arg callable returning a fresh
+    iterable). No id set and no decoded x beyond one row is held (r2 9.4): memory is O(sessions).
+    Pinned equal to `hydrate_transitions` by tests/test_full_history_refit.py."""
+    fold = _ProofFold(width, n_units)
+    for event in events():
+        fold.feed(event)
+    yield from _chain_pairs(events(), fold, current_session=current_session, tally=tally)
+
+
 def journal_archive_reader(path, *, width, n_units, current_session=None):
-    """`archive_reader` over a home's journal: callable(n) -> the first n pairs, streamed from the
-    BinLog in two passes (`stream_transition_pairs`); a payload that is not an episode is skipped."""
-    from itertools import islice
+    """`archive_reader` over a home's journal: callable() -> every pair in journal order (an open
+    iterator; the caller stops at its frontier), with None yielded about every 1,024 events so a
+    stage can keep its lock bound. Pass 1 resumes from the cached fold (r2 9.4); pass 2 streams from
+    the start. BinLog with dedup=False: streamed from disk, nothing resident. Refusals by reason are
+    counted in `read.tally`."""
+    from collections import Counter
+    from types import SimpleNamespace
 
-    from snn_data_lake.substrate.home import _T_EPISODE, _log, unpack_episode
+    from snn_data_lake.substrate.binlog import _LEN, BinLog
+    from snn_data_lake.substrate.home import (
+        _T_EPISODE,
+        _default_live_home,
+        _guard_armed,
+        _refuse_if_live,
+        _resolve,
+        unpack_episode,
+    )
 
-    def events():
-        # dedup=False: streamed from disk, nothing resident (the shared dedup log keeps the lake)
-        for payload in _log(path, dedup=False).replay():
+    # `n_units` may be a callable (the live wiring): the learner gains units during a session, and a
+    # count frozen at boot refuses every later pair as "vocab" (found by the real-Brain chain red,
+    # 2026-12-11). The proof fold depends on it, so a changed count starts the fold again.
+    count = n_units if callable(n_units) else (lambda: n_units)
+    cache = {"off": None, "ino": None, "n": count(), "fold": _ProofFold(width, count())}
+    tally = Counter()
+
+    def episodes(log, start=None, sink=None):
+        for off, payload in log.replay_located(start=start):
+            if sink is not None:
+                sink(off + _LEN.size + len(payload))
             if payload[:1] == _T_EPISODE:
                 yield unpack_episode(payload[1:])
 
-    def read(n):
-        return islice(
-            stream_transition_pairs(
-                events, width=width, n_units=n_units, current_session=current_session
-            ),
-            n,
+    def read():
+        import os
+
+        # a read-only frame walk (BinLog.replay_located needs only the path). NOT `_log(path)`: a
+        # non-writing instance goes stale on every append and its construction is a full counting
+        # pass (~1.7 s at 1e6 pairs), which landed inside one stage chunk and broke the lock bound
+        # (A+B hold ruling, 2026-12-11). Same live-home refusal as `_log`; nothing is written.
+        resolved = _resolve(path)
+        if _guard_armed():
+            _refuse_if_live(resolved, _resolve(_default_live_home()), what="lake path")
+        log = SimpleNamespace(path=resolved)
+        log.replay_located = lambda start=None: BinLog.replay_located(log, start)
+        st = os.stat(log.path)
+        n = count()
+        if cache["ino"] != st.st_ino or (cache["off"] or 0) > st.st_size or cache["n"] != n:
+            cache.update(off=None, ino=st.st_ino, n=n, fold=_ProofFold(width, n))
+        fold, end = cache["fold"], [cache["off"]]
+        for i, event in enumerate(episodes(log, cache["off"], lambda o: end.__setitem__(0, o))):
+            fold.feed(event)  # a refusal raises before the offset below moves: it repeats
+            cache["off"] = end[0]
+            if i % 1024 == 0:
+                yield None
+        yield from _chain_pairs(
+            episodes(log), fold, current_session=current_session, tally=tally, tick_every=1024
         )
 
+    read.tally = tally
     return read
+
+
+class FullHistoryRefused(RuntimeError):
+    """A full-history boot refusal that blocks Brain construction, loudly (fail closed)."""
+
+
+class FullHistoryStatePresent(FullHistoryRefused):
+    """A flag-OFF engine was handed a blob that carries full-history state (A+B, 2026-12-11). It is
+    never dropped and the engine never boots ungrown beside it: construction refuses, loudly, until a
+    reviewed switch-off path exists."""
+
+
+class CountStoreRefused(RuntimeError):
+    """The count store refuses (r2 fold 1): a count that does not fit uint8 is refused, never clipped."""
+
+
+class CountStore:
+    """r2 9.2-9.3 (A+B ruling (b)): the DERIVED sidecar of the full-history refit, under the home. For
+    each filled unit, its uint8 spike count on every archived pair in pair order, plus one uint32 key
+    per pair (crc32 of the pair's stored x text and category: the alignment check against the lake).
+    The lake stays the only source of truth: every byte here is recomputable from the journal and the
+    units' frozen W and b. `open` validates everything (version, T, rows, units and their W/b CRCs,
+    every file's length and CRC); any mismatch returns None and the caller REBUILDS in one full pass.
+    A mismatched store is never read and never patched."""
+
+    VERSION = 1
+
+    def __init__(self, root, meta):
+        from pathlib import Path
+
+        self.root, self.meta, self._pend_k, self._pend_c = Path(root), meta, [], []
+
+    @staticmethod
+    def _check_T(T):
+        if not 0 < int(T) <= 255:
+            raise CountStoreRefused(f"T={T}: a spike count up to T does not fit uint8; refused")
+
+    @classmethod
+    def create(cls, root, T):
+        """A fresh, empty store (the old files are removed first: a rebuild never patches)."""
+        from pathlib import Path
+
+        cls._check_T(T)
+        root = Path(root)
+        root.mkdir(parents=True, exist_ok=True)
+        for f in root.glob("*"):
+            if f.suffix in (".u8", ".u32", ".json", ".part"):
+                f.unlink()
+        meta = {"version": cls.VERSION, "T": int(T), "rows": 0, "keys_crc": 0, "units": {}}
+        st = cls(root, meta)
+        (root / "keys.u32").touch()
+        st._write_meta()
+        return st
+
+    @classmethod
+    def open(cls, root, *, T, rows, units):
+        """(store, None) when every check passes, else (None, why). `units`: {unit_id: W/b crc}."""
+        import json
+        import os
+        from pathlib import Path
+
+        cls._check_T(T)
+        root = Path(root)
+        try:
+            meta = json.loads((root / "meta.json").read_text())
+        except (OSError, ValueError):
+            return None, "missing"
+        if meta.get("version") != cls.VERSION or meta.get("T") != int(T):
+            return None, "version"
+        if meta.get("rows") != int(rows):
+            return None, "rows"
+        if {int(k): v["unit_crc"] for k, v in meta.get("units", {}).items()} != dict(units):
+            return None, "units"
+
+        def crc(path, size):
+            if not path.exists() or os.path.getsize(path) != size:
+                return None
+            c = 0
+            with open(path, "rb") as f:
+                while chunk := f.read(1 << 22):
+                    c = zlib.crc32(chunk, c)
+            return c
+
+        if crc(root / "keys.u32", 4 * int(rows)) != meta["keys_crc"]:
+            return None, "crc"
+        for k, v in meta["units"].items():
+            if crc(root / f"u{k}.u8", int(rows)) != v["col_crc"]:
+                return None, "crc"
+        return cls(root, meta), None
+
+    def _write_meta(self):
+        import json
+        import os
+
+        tmp = self.root / "meta.json.tmp"
+        tmp.write_text(json.dumps(self.meta, sort_keys=True))
+        os.replace(tmp, self.root / "meta.json")
+
+    @property
+    def rows(self):
+        return int(self.meta["rows"]) + len(self._pend_k)
+
+    @property
+    def unit_ids(self):
+        return [int(k) for k in self.meta["units"]]
+
+    def append(self, key, counts):
+        """One evicted pair: its key and its counts for every unit of the store, in `unit_ids` order."""
+        import numpy as np
+
+        c = np.asarray(counts)
+        if c.size and (c.min() < 0 or c.max() > 255):
+            raise CountStoreRefused(f"spike count {int(c.max())} does not fit uint8; never clipped")
+        self._pend_k.append(int(key))
+        self._pend_c.append(c.astype(np.uint8))
+        if len(self._pend_k) >= 4096:
+            self.flush()
+
+    def flush(self):
+        import numpy as np
+
+        if not self._pend_k:
+            return
+        k = np.asarray(self._pend_k, dtype="<u4").tobytes()
+        self.meta["keys_crc"] = zlib.crc32(k, self.meta["keys_crc"])
+        with open(self.root / "keys.u32", "ab") as f:
+            f.write(k)
+        C = np.stack(self._pend_c) if self._pend_c[0].size else None
+        for j, uid in enumerate(self.unit_ids):
+            col = np.ascontiguousarray(C[:, j]).tobytes()
+            v = self.meta["units"][str(uid)]
+            v["col_crc"] = zlib.crc32(col, v["col_crc"])
+            with open(self.root / f"u{uid}.u8", "ab") as f:
+                f.write(col)
+        self.meta["rows"] += len(self._pend_k)
+        self._pend_k, self._pend_c = [], []
+        self._write_meta()
+
+    def keys(self, i0, i1):
+        import numpy as np
+
+        return np.fromfile(self.root / "keys.u32", dtype="<u4", count=i1 - i0, offset=4 * i0)
+
+    def counts(self, uids, i0, i1):
+        """(i1 - i0, len(uids)) uint8, read from disk: one chunk, never the store."""
+        import numpy as np
+
+        out = np.empty((i1 - i0, len(uids)), dtype=np.uint8)
+        for j, u in enumerate(uids):
+            out[:, j] = np.fromfile(
+                self.root / f"u{u}.u8", dtype=np.uint8, count=i1 - i0, offset=i0
+            )
+        return out
+
+    def write_part(self, uid, col):
+        with open(self.root / f"u{uid}.part", "ab") as f:
+            f.write(col)
+
+    def commit_parts(self, units):
+        """A finished birth stage's columns join the store: [(unit_id, W/b crc)]. Each part covers
+        exactly `rows` pairs (checked), then is renamed into place and listed in the meta."""
+        import os
+
+        self.flush()
+        for uid, ucrc in units:
+            part = self.root / f"u{uid}.part"
+            if not part.exists():
+                part.touch()
+            if os.path.getsize(part) != self.rows:
+                raise RuntimeError(f"count store: unit {uid}'s column covers the wrong rows")
+            c = 0
+            with open(part, "rb") as f:
+                while chunk := f.read(1 << 22):
+                    c = zlib.crc32(chunk, c)
+            os.replace(part, self.root / f"u{uid}.u8")
+            self.meta["units"][str(uid)] = {"unit_crc": int(ucrc), "col_crc": c}
+        self._write_meta()
+
+    def drop(self, uids):
+        """Pruned units' columns leave the store (derived data: the lake still holds every pair)."""
+        self.flush()
+        for uid in uids:
+            if self.meta["units"].pop(str(uid), None) is not None:
+                (self.root / f"u{uid}.u8").unlink(missing_ok=True)
+        self._write_meta()
 
 
 class NeurogenesisSelfImprove:
@@ -665,6 +933,14 @@ class NeurogenesisSelfImprove:
     ):
         self.refit_every = int(refit_every)
         self.full_history = bool(full_history)
+        # switch-off path r0 (row section 10, A+B 2026-12-11): "suspend" = read-only. The model and
+        # the archive load exactly; no refit, no stage, no store write, the online readout frozen;
+        # every save carries the archive forward. Only the percept grower and its readout freeze.
+        self.fh_suspended = full_history == "suspend"
+        self.fh_suspended_since = None  # unix time of the first suspended boot (rides in the blob)
+        self._catchup_to = None  # resume: the journal's evicted count the archive must reach
+        self._catchup = None  # the catch-up's open reader {"it", "i"}
+        self._in_catchup = False  # True only while the catch-up folds a journal pair
         self.gram_refit = bool(gram_refit)
         #: grower-refit-estop-yield-DESIGN-1211.md r1: a zero-argument callable (None = never yield) the refit
         #: threads into its solves while they are abortable; true abandons the refit before its next durable
@@ -672,16 +948,39 @@ class NeurogenesisSelfImprove:
         self.abort_check = None
         self.refit_abandoned = 0  # in memory only (not in the blob); one log line per abandon
         self._yield_snap = None  # the rollback point of the half that is running (see _refit)
-        #: full_history: callable(n) -> the first n evicted pairs, in eviction order, as
-        #: [(pack_percept(x) string, category)], read from the lake (the `percept` slot `x`)
+        #: full_history: callable() -> every pair in journal order as (pack_percept(x) string,
+        #: category), or None (a progress tick); `journal_archive_reader` is the lake's. Read only by
+        #: a birth or rebuild stage (r2 9.3), never by a refit
         self.archive_reader = None
+        #: full_history: the directory of the derived count store (r2 ruling (b): under the home)
+        self.count_store_root = None
         self._n_evicted = 0  # pairs dropped from the buffer (full_history only)
-        self._arch = None  # {"G", "H", "u", "n", "ids", "crc"}: float64 statistics of evicted pairs
-        self._arch_dirty = False  # an eviction or a restore the statistics could not fold
-        self.arch_stale = (
-            0  # refits that found an archived unit's W or b changed (re-read, never solved)
+        # {"G", "H", "u", "n", "ids", "crc"}: float64 statistics of the evicted pairs over the FILLED
+        # units (`ids`), whose count columns cover every evicted pair
+        self._arch = None
+        self._filling = []  # r2 9.3: units whose columns a stage is writing; in no solve, never pruned
+        self._filling_since = {}  # report only (A, 2026-12-11): unit -> the sleep it began filling
+        self._stage = None  # the running birth or rebuild stage (in-process; restarts from 0)
+        self._store = None  # the validated CountStore, once per process
+        self._need_rebuild = (
+            False  # backfill at switch-on, or a restore that cannot vouch for the store
         )
-        self.arch_rereads = 0
+        self._drop_later = []  # pruned units' columns, dropped when the running stage ends
+        self.arch_stale = (
+            0  # refits that found a filled unit's W or b changed (rebuild, never solved)
+        )
+        self.arch_rereads = 0  # journal passes started (stages only; a refit makes none)
+        self.store_rebuilds = []  # why each rebuild started ("missing", "rows", "crc", ...)
+        self.archive_refused = None  # the stage's refusal text (ArchiveReadRefused), if any
+        self.stage_holds = []  # seconds each stage chunk held the caller's lock (instrument)
+        #: per chunk: the hold split into read/decode, LIF, fold, store, commit and GC seconds, and
+        #: the slowest batch (A+B on the r2 build; instrument only)
+        self.stage_splits = []
+        self.stage_restarts = 0  # stages that reached the journal's end short of the frontier
+        #: units whose birth the disk guard refused: they stay FILLING (in no solve, never pruned)
+        #: and are never staged again in this process; counted and named, growth goes on (A, r2 build)
+        self.births_refused = []
+        self.birth_refusal = None
         self.rescue_refused = (
             0  # commits whose decision-2 rescue the second retention probe refused
         )
@@ -914,7 +1213,9 @@ class NeurogenesisSelfImprove:
                 self.live_n += 1
                 self.live_correct += int(pred == cat)
                 self.live_persist += int(self._prev_cat == cat)
-                if self.online_readout is not None:  # L1c: learn from the pair just scored
+                if (
+                    self.online_readout is not None and not self.fh_suspended
+                ):  # L1c; frozen in suspend
                     self._readout_charge += self.online_readout.learn(m, S[0], cat)
         self._prev = feats
         self._pending_prediction = None
@@ -1009,6 +1310,8 @@ class NeurogenesisSelfImprove:
         if self._awake:  # the first sleep tick after a wake: a new sleep (T5, O-C)
             self._awake = False
             self._sleep_n += 1
+        if self.full_history and not self.fh_suspended:  # r2 9.3: one bounded chunk per sleep tick
+            self._fh_advance()
         if self.ticks % self.refit_every == 0:
             self._refit()
         return self.ticks
@@ -1127,9 +1430,10 @@ class NeurogenesisSelfImprove:
         slice's own majority and persistence floors."""
         if self.growth_refused is not None:  # a refused restart closes growth (fails safe)
             return
-        if self.full_history and self._n_evicted and self.archive_reader is None:
-            self._refit_record("archive_reader", n_tr=0, added=0, pruned=0, replaced=False)
-            return  # never solve without the archive (design r1.1 section 2)
+        fh_cause = self._fh_gate() if self.full_history else None
+        if fh_cause is not None:  # never solve without the whole archive (r1.1 section 2; r2 9.2)
+            self._refit_record(fh_cause, n_tr=0, added=0, pruned=0, replaced=False)
+            return
         n = len(self._buf_x)
         holdout = refit_holdout(n)
         # a prediction needs at least two categories to tell apart, and at least as many
@@ -1280,6 +1584,8 @@ class NeurogenesisSelfImprove:
         inherited = min(int(getattr(model, "n_seeded", 0)), n_before)
         # pending candidates (T5) are not this prune's to judge: it scores them on the rows that fit them
         protect = [i for i, u in enumerate(self._unit_ids[:inherited]) if u in self._pending]
+        # r2 9.3: a filling unit cannot be pruned
+        protect += [i for i, u in enumerate(self._unit_ids[:inherited]) if u in set(self._filling)]
         if self.full_history and prev is not None:  # decision 2: no archived answer may change
             protect = sorted(set(protect) | set(self._answer_protect(prev, inherited)))
         self._pruned = model.prune_unearned(x_tr, y_tr, protect=protect)
@@ -1324,6 +1630,7 @@ class NeurogenesisSelfImprove:
             self._zero_rows = model.sign_resolve(x_tr, y_tr, [int(p[2]) for p in self._placement])
             self._sign_solve_s = time.perf_counter() - t0
         if self.full_history:
+            self._fh_advance()  # a small archive fills the newborn units inside this refit
             self._full_history_solve(model, x_tr, y_tr)
         pred = model.predict(x_te)
         self._record_decide(model, len(va_list))
@@ -1371,85 +1678,443 @@ class NeurogenesisSelfImprove:
         b = model.b[i : i + 1].detach().cpu().contiguous().numpy().tobytes()
         return zlib.crc32(w + b)
 
+    # r2 (design row section 9; A+B rulings (a) filling then pending, (b) derived sidecar store)
+    #: a stage chunk's time budget, checked between batches (A+B on the r2 build: 0.8 s, so the
+    #: hold stays within 1 s plus one 1,024-pair batch; the batch is ~55 ms at 10^6 pairs)
+    BIRTH_CHUNK_S = 0.8
+    _STAGE_BATCH = 1024
+    _CHECK_CHUNK = 65536  # store rows per chunk of the answer check
+
+    @staticmethod
+    def _pair_key(text, y):
+        """The archive's alignment key for one pair: crc32 of its stored x text and its category."""
+        return zlib.crc32(f"{text}|{int(y)}".encode("ascii"))
+
+    def _arch_init(self):
+        import numpy as np
+
+        if self._arch is None:
+            self._arch = {"G": np.zeros((0, 0)), "H": np.zeros((0, 0)), "u": np.zeros(0), "n": 0}
+            self._arch.update(ids=[], crc=[], n=int(self._n_evicted))
+        return self._arch
+
+    def _rows(self, ids):
+        at = {u: i for i, u in enumerate(self._unit_ids)}
+        return [at[u] for u in ids]
+
+    def _counts(self, model, rows, X):
+        """uint8 spike counts of the units at `rows` on X: `_rates` with return_state, refused (never
+        clipped) past 255. The units are rated as a SUBSET; the byte-reproduction red pins that a
+        count / T equals the full model's `_rates` bit for bit."""
+        import numpy as np
+
+        if not rows:
+            return np.zeros((int(X.shape[0]), 0), dtype=np.uint8)
+        _, cnt, _ = model._rates(X, model.W[rows], model.b[rows], return_state=True)
+        c = cnt.cpu().numpy()
+        if c.size and c.max() > 255:
+            raise CountStoreRefused(f"spike count {int(c.max())} does not fit uint8; never clipped")
+        return c.astype(np.uint8)
+
+    def _s(self, counts):
+        """Counts to the rates `_rates` returns (float32 count / T), as float64 for the statistics."""
+        return (torch.from_numpy(counts).float() / self._T).double().numpy()
+
+    def _arch_sync(self):
+        """Pruned units leave the statistics (their row and column of G, row of H, entry of u: exact,
+        since G = S^T S) and the store. No journal pass."""
+        import numpy as np
+
+        a, live = self._arch, set(self._unit_ids)
+        self._filling = [u for u in self._filling if u in live]
+        if a is None or all(u in live for u in a["ids"]):
+            return
+        keep = [i for i, u in enumerate(a["ids"]) if u in live]
+        gone = [u for u in a["ids"] if u not in live]
+        a["G"], a["H"], a["u"] = a["G"][np.ix_(keep, keep)], a["H"][keep], a["u"][keep]
+        a["ids"], a["crc"] = [a["ids"][i] for i in keep], [a["crc"][i] for i in keep]
+        if self._store is not None:
+            self._store.drop(gone)
+
+    def _store_ready(self):
+        """True once the count store is open and vouched for. A missing, mismatched or stale store
+        (or a backfill) starts a REBUILD stage instead: one full pass, the old files removed first."""
+        from pathlib import Path
+
+        if self._store is not None:
+            return True
+        if self._stage is not None and self._stage["kind"] == "rebuild":
+            return False
+        root = Path(self.count_store_root)
+        a = self._arch_init()
+        why = "backfill" if self._need_rebuild else None
+        if (
+            why is None
+            and not self._n_evicted
+            and not a["ids"]
+            and not (root / "meta.json").exists()
+        ):
+            self._store = CountStore.create(root, self._T)
+            return True
+        if why is None:
+            st, why = CountStore.open(
+                root, T=self._T, rows=self._n_evicted, units=dict(zip(a["ids"], a["crc"]))
+            )
+            if st is not None:
+                self._store = st
+                return True
+        self._need_rebuild = False
+        self.store_rebuilds.append(why)
+        self._start_stage("rebuild")
+        return False
+
+    def _fh_gate(self):
+        """None when a full-history refit may run, else its refusal cause (recorded, never raised)."""
+        if self.fh_suspended:  # switch-off r0: read-only, nothing that could change an answer
+            return "fh_suspended"
+        if self.archive_refused is not None:
+            return "archive_refused"
+        if self.count_store_root is None:
+            return "count_store"
+        if self._n_evicted and self.archive_reader is None:
+            return "archive_reader"
+        if self._catchup_to is not None and not self._catchup_open():
+            return "archive_catchup"  # resume: pairs evicted while suspended are not folded yet
+        try:
+            if not self._store_ready():
+                return "count_store_rebuild"
+        except CountStoreRefused as exc:
+            self.archive_refused = str(exc)
+            return "count_store_width"
+        self._arch_sync()
+        a, m = self._arch, self._model
+        if a["ids"] and any(
+            self._unit_crc(m, r) != c for r, c in zip(self._rows(a["ids"]), a["crc"], strict=True)
+        ):
+            self.arch_stale += 1  # a filled unit's W or b moved: never solved on, rebuilt
+            self._store = None
+            self.store_rebuilds.append("stale")
+            try:
+                self._start_stage("rebuild")
+            except CountStoreRefused as exc:
+                self.archive_refused = str(exc)
+            return "archive_stale"
+        return None
+
+    def _begin_filling(self, uid):
+        """r2 9.3 (ruling (a)): a born unit is FILLING until its column covers every archived pair;
+        only then does it become a T5 pending candidate. It is in no solve and never pruned."""
+        self._filling.append(int(uid))
+        self._filling_since[int(uid)] = int(self._sleep_n)
+        self._pending.pop(int(uid), None)
+
+    #: owed scale row (A+B, 2026-12-11): a stage that would take the store past this share of the
+    #: home disk's free space refuses LOUDLY (growth on full history closes, recorded); nothing is
+    #: ever evicted to make room, since dropping counts is forgetting. Pinned before data.
+    STORE_MAX_FREE_SHARE = 0.25
+
+    def _disk_guard(self, n_units):
+        import shutil
+        from pathlib import Path
+
+        Path(self.count_store_root).mkdir(parents=True, exist_ok=True)
+        need = (self._n_evicted + 1) * max(1, n_units)
+        free = shutil.disk_usage(self.count_store_root).free
+        if need > self.STORE_MAX_FREE_SHARE * free:
+            raise CountStoreRefused(
+                f"count store: {n_units} columns of {self._n_evicted} pairs ({need} bytes) would pass "
+                f"{self.STORE_MAX_FREE_SHARE:.0%} of the {free} free bytes; births refused, nothing "
+                "evicted (the owed scale row reopens)"
+            )
+
+    def _start_stage(self, kind):
+        import numpy as np
+
+        if kind == "rebuild":
+            self._disk_guard(len(self._unit_ids))
+            self._store = None
+            store = CountStore.create(self.count_store_root, self._T)  # never patched
+            targets, old = list(self._unit_ids), []
+        else:
+            refused = set(self.births_refused)
+            store, old = self._store, list(self._arch_init()["ids"])
+            targets = [u for u in self._filling if u not in refused]
+        for u in targets:
+            (store.root / f"u{u}.part").unlink(missing_ok=True)
+        L0, L1 = len(old), len(targets)
+        self._stage = {
+            "kind": kind,
+            "store": store,
+            "targets": targets,
+            "old": old,
+            "prior_filling": set(self._filling),
+            "it": None,
+            "i": 0,
+            "G_on": np.zeros((L0, L1)),
+            "G_nn": np.zeros((L1, L1)),
+            "H": np.zeros((L1, 0)),
+            "u": np.zeros(L1),
+        }
+
+    def _fh_advance(self):
+        """One bounded stage chunk (starting a birth stage for waiting filling units first). A
+        refusal is recorded and closes full-history growth; it never raises out of a tick."""
+        for u in self._filling:  # no unit is both filling and pending
+            self._pending.pop(u, None)
+        if self.archive_refused is not None or self.count_store_root is None:
+            return
+        try:
+            if self._catchup_to is not None and self.archive_reader is not None:
+                if not self._catchup_open():
+                    self._catchup_step()
+                    return
+            if self._store is None and self._stage is None:
+                self._store_ready()
+            waiting = [u for u in self._filling if u not in set(self.births_refused)]
+            if self._stage is None and waiting and self._store is not None:
+                try:
+                    self._disk_guard(len(waiting))
+                except CountStoreRefused as exc:  # refused LOUDLY; the rest of growth goes on
+                    self.births_refused += waiting
+                    self.birth_refusal = str(exc)
+                    import sys
+
+                    print(f"[full_history] births refused: {waiting}: {exc}", file=sys.stderr)
+                else:
+                    self._start_stage("birth")
+            if self._stage is not None and (self.archive_reader is not None or not self._n_evicted):
+                self._stage_step()
+        except (ArchiveReadRefused, CountStoreRefused) as exc:
+            self.archive_refused = str(exc)
+            self._stage = None
+
+    def _stage_step(self):
+        """One chunk of the running stage, holding the lock at most BIRTH_CHUNK_S plus one batch: read
+        pairs from the journal (resuming), count the target units on them, fold the cross statistics
+        against the filled units' stored counts, write the targets' columns. Commits at the frontier
+        (the current number of evicted pairs); restarts if the journal ends short of it."""
+        import gc
+
+        import numpy as np
+
+        st, t0 = self._stage, time.perf_counter()
+        deadline = t0 + self.BIRTH_CHUNK_S
+        m, store = self._model, st["store"]
+        rows_t = self._rows(st["targets"])
+        xs, ys, ks = [], [], []
+        sp = dict.fromkeys(("read", "lif", "fold", "store", "commit", "gc", "batch_max"), 0.0)
+        gc_t, bstart = [], {}
+
+        def on_gc(phase, _info):
+            gc_t.append(time.perf_counter()) if phase == "start" else None
+            if phase == "stop" and gc_t:
+                sp["gc"] += time.perf_counter() - gc_t.pop()
+
+        def done():
+            gc.callbacks.remove(on_gc)
+            sp["hold"] = time.perf_counter() - t0
+            self.stage_holds.append(sp["hold"])
+            self.stage_splits.append(sp)
+
+        gc.callbacks.append(on_gc)
+        if st["it"] is None and self._n_evicted:
+            st["it"] = iter(self.archive_reader())
+            self.arch_rereads += 1  # a journal pass starts (only stages read the journal)
+
+        def process():
+            tb = time.perf_counter()
+            i0, i1 = st["i"], st["i"] + len(xs)
+            X = torch.from_numpy(np.stack(xs)).float()
+            C = self._counts(m, rows_t, X)
+            tl = time.perf_counter()
+            sp["lif"] += tl - tb
+            keys = np.asarray(ks, dtype="<u4")
+            if st["kind"] == "birth":
+                store.flush()
+                if not np.array_equal(store.keys(i0, i1), keys):
+                    raise LookupError("keys")
+                live = [u for u in st["old"] if u in set(self._arch["ids"])]
+                Co = store.counts(live, i0, i1)
+            else:
+                for k in keys:
+                    store.append(int(k), ())
+            tf = time.perf_counter()
+            sp["store"] += tf - tl
+            if st["kind"] == "birth":
+                at = {u: j for j, u in enumerate(st["old"])}
+                st["G_on"][[at[u] for u in live]] += self._s(Co).T @ self._s(C)
+            S_n = self._s(C)
+            st["G_nn"] += S_n.T @ S_n
+            yv = np.asarray(ys)
+            if yv.max() >= st["H"].shape[1]:
+                st["H"] = np.pad(st["H"], ((0, 0), (0, int(yv.max()) + 1 - st["H"].shape[1])))
+            for c in set(ys):
+                st["H"][:, c] += S_n[yv == c].sum(axis=0)
+            st["u"] += S_n.sum(axis=0)
+            tw = time.perf_counter()
+            sp["fold"] += tw - tf
+            for j, u in enumerate(st["targets"]):
+                store.write_part(u, np.ascontiguousarray(C[:, j]).tobytes())
+            st["i"] = i1
+            xs.clear(), ys.clear(), ks.clear()
+            te = time.perf_counter()
+            sp["store"] += te - tw
+            # a batch = reading its pairs + this processing: the most a chunk can run past its budget
+            sp["batch_max"] = max(sp["batch_max"], te - bstart.get("t", tb))
+            bstart.clear()
+
+        try:
+            while st["i"] + len(xs) < self._n_evicted:
+                tr = time.perf_counter()
+                item = next(st["it"], StopIteration)
+                sp["read"] += time.perf_counter() - tr
+                if item is StopIteration:  # the journal ended short of the frontier: start again
+                    self.stage_restarts += 1
+                    self._start_stage(st["kind"] if st["kind"] == "rebuild" else "birth")
+                    done()
+                    return
+                if item is None:  # the reader advanced ~1,024 events (pass 1 or refusals)
+                    if time.perf_counter() >= deadline:
+                        break
+                    continue
+                text, c = item
+                tr = time.perf_counter()
+                bstart.setdefault("t", tr)
+                try:
+                    raw = base64.b64decode(text.encode("ascii"), validate=True)
+                except (ValueError, AttributeError):
+                    raw = b""
+                if not raw or len(raw) % 8:
+                    raise ArchiveReadRefused("archive read: a stored percept is not whole float64s")
+                xs.append(np.frombuffer(raw, dtype="<f8"))
+                ys.append(int(c))
+                ks.append(self._pair_key(text, c))
+                sp["read"] += time.perf_counter() - tr
+                if len(xs) == self._STAGE_BATCH:
+                    process()
+                    if time.perf_counter() >= deadline:  # the lock bound: one batch past it at most
+                        break
+            if xs:
+                process()
+        except (
+            LookupError
+        ):  # the store's rows do not align with the journal: rebuilt, never patched
+            self.store_rebuilds.append("keys")
+            self._start_stage("rebuild")
+            done()
+            return
+        except BaseException:
+            done()
+            raise
+        if st["i"] == self._n_evicted:
+            tc = time.perf_counter()
+            self._stage_commit()
+            sp["commit"] = time.perf_counter() - tc
+        done()
+
+    def _stage_commit(self):
+        import numpy as np
+
+        st, m = self._stage, self._model
+        store, targets = st["store"], st["targets"]
+        crc_t = [self._unit_crc(m, r) for r in self._rows(targets)]
+        store.commit_parts(list(zip(targets, crc_t, strict=True)))
+        if st["kind"] == "rebuild":
+            self._arch = {"G": st["G_nn"], "H": st["H"], "u": st["u"], "n": st["i"]}
+            self._arch.update(ids=list(targets), crc=crc_t)
+            self._store = store
+        else:
+            a = self._arch
+            at = {u: j for j, u in enumerate(st["old"])}
+            G_on = st["G_on"][[at[u] for u in a["ids"]]]
+            n_out = max(a["H"].shape[1], st["H"].shape[1])
+            H0 = np.pad(a["H"], ((0, 0), (0, n_out - a["H"].shape[1])))
+            H1 = np.pad(st["H"], ((0, 0), (0, n_out - st["H"].shape[1])))
+            a["G"] = np.block([[a["G"], G_on], [G_on.T, st["G_nn"]]])
+            a["H"], a["u"] = np.vstack([H0, H1]), np.concatenate([a["u"], st["u"]])
+            a["ids"], a["crc"] = a["ids"] + targets, a["crc"] + crc_t
+        self._filling = [u for u in self._filling if u not in set(targets)]
+        newly = (
+            targets if st["kind"] == "birth" else [u for u in targets if u in st["prior_filling"]]
+        )
+        for u in newly:  # ruling (a): filling, THEN pending (judged on rows after it is filled)
+            self._pending[u] = {"sleep": int(self._sleep_n), "mark": int(self._appended)}
+        self._stage = None
+
     def _archive_evicted(self, x, y):
-        """Fold one evicted pair into the statistics under the current units, or mark them dirty."""
+        """Fold one evicted pair into the statistics of the filled units and append its counts to the
+        store. While a rebuild runs, the rebuild covers it. Suspended: nothing is counted (the journal
+        keeps the pair; resume folds it)."""
+        if self.fh_suspended:
+            return
+        if self._catchup_to is not None and not self._in_catchup:
+            self._catchup_to += 1  # a live eviction during a catch-up: journaled, folded in order
+            return
+        if self._store is None and self._stage is None and self.count_store_root is not None:
+            try:
+                self._store_ready()  # opened before this pair counts, so the row check is exact
+            except CountStoreRefused as exc:
+                self.archive_refused = str(exc)
         self._n_evicted += 1
-        m, a = self._model, self._arch
-        if m is None or a is None or self._arch_dirty or a["ids"] != list(self._unit_ids):
-            self._arch_dirty = True
+        if self._store is None or self.archive_refused is not None:
+            return
+        self._arch_sync()
+        a, m = self._arch_init(), self._model
+        if self._store.unit_ids != a["ids"]:
+            raise RuntimeError("count store: units out of step with the statistics")
+        text = pack_percept(x)
+        c = (
+            self._counts(m, self._rows(a["ids"]), torch.tensor([x], dtype=torch.float32))[0]
+            if a["ids"]
+            else ()
+        )
+        self._store.append(self._pair_key(text, y), c)
+        a["n"] += 1
+        if not a["ids"]:
             return
         import numpy as np
 
-        s = m._rates(torch.tensor([x], dtype=torch.float32), m.W, m.b)[0].double().numpy()
+        s = self._s(np.asarray(c)[None, :])[0]
         if y >= a["H"].shape[1]:
             a["H"] = np.pad(a["H"], ((0, 0), (0, y + 1 - a["H"].shape[1])))
         a["G"] += np.outer(s, s)
         a["H"][:, y] += s
         a["u"] += s
-        a["n"] += 1
-
-    #: rows decoded per chunk of the archive re-read (64 floats x 65536 rows = 16 MiB as float32)
-    REREAD_CHUNK = 65536
-
-    def _reread_chunks(self):
-        """The evicted pairs from the lake, decoded from their stored bytes (never re-encoded), in
-        chunks of REREAD_CHUNK rows: (X float32 tensor, ys list). Memory is one chunk, never the
-        archive; each caller streams its own pass. The count is checked when the pass ends. Decoded
-        straight to float64 arrays (the same little-endian doubles `unpack_percept` reads, without
-        a Python float per value: decode was 78% of a refit at 3e5 pairs)."""
-        import numpy as np
-
-        n, xs, ys = 0, [], []
-
-        def chunk():
-            return torch.from_numpy(np.stack(xs)).float(), ys
-
-        for text, c in self.archive_reader(self._n_evicted):
-            try:
-                raw = base64.b64decode(text.encode("ascii"), validate=True)
-            except (ValueError, AttributeError):
-                raw = b""
-            if not raw or len(raw) % 8:
-                raise RuntimeError("archive re-read: a stored percept is not whole float64s")
-            xs.append(np.frombuffer(raw, dtype="<f8"))
-            ys.append(int(c))
-            n += 1
-            if len(xs) == self.REREAD_CHUNK:
-                yield chunk()
-                xs, ys = [], []
-        if xs:
-            yield chunk()
-        if n != self._n_evicted:
-            raise RuntimeError(f"archive re-read returned {n} of {self._n_evicted} pairs")
-        self.arch_rereads += 1
 
     def _answer_protect(self, prev, inherited):
-        """Inherited unit rows whose removal would change any archived pair's predicted class (the
-        `decide` rule: argmax of S @ beta; a silent row answers the prior whatever beta is, so it
-        never changes). Side-effect free: `decide`'s abstention counters are not touched."""
+        """Inherited FILLED unit rows whose removal would change any archived pair's predicted class
+        (the `decide` rule: argmax of S @ beta), read from the count store in chunks, never from the
+        journal (r2 9.2; the never-forget backstop runs on every refit). Filling rows carry beta 0,
+        and a filling unit is never pruned. Side-effect free."""
         if not self._n_evicted or prev.beta is None:
             return []
-        rows, out = range(min(inherited, int(prev.beta.shape[0]))), set()
-        for X, _ in self._reread_chunks():
-            S = prev._rates(X.to(prev.device), prev.W, prev.b)
-            scores = S @ prev.beta
+        self._arch_sync()
+        a, st = self._arch, self._store
+        st.flush()
+        rows = self._rows(a["ids"])
+        beta = prev.beta[rows].float()
+        cand = [k for k, r in enumerate(rows) if r < inherited]
+        out = set()
+        for i0 in range(0, st.rows, self._CHECK_CHUNK):
+            C = st.counts(a["ids"], i0, min(st.rows, i0 + self._CHECK_CHUNK))
+            S = torch.from_numpy(C).float() / self._T
+            scores = S @ beta
             live = S.abs().sum(dim=1) != 0
             base = scores.argmax(dim=1)[live]
-            for j in rows:
-                if j in out:
+            for k in cand:
+                if k in out:
                     continue
-                col = S[:, j : j + 1]
+                col = S[:, k : k + 1]
                 if not bool(col.any()):
-                    continue  # a unit silent on these archived pairs cannot change their answers
-                alt = (scores - col * prev.beta[j : j + 1]).argmax(dim=1)[live]
+                    continue  # silent on these archived pairs: cannot change their answers
+                alt = (scores - col * beta[k : k + 1]).argmax(dim=1)[live]
                 if bool((alt != base).any()):
-                    out.add(j)
-        return sorted(out)
+                    out.add(k)
+        return sorted(rows[k] for k in out)
 
     def _full_history_solve(self, model, x_tr, y_tr):
-        """Replace the window-solved beta with the solve over (every evicted pair + the window's
-        training rows), from float64 statistics. The archive is rebuilt from the lake when the unit
-        set changed or an archived unit's W or b moved (stale: never solved on)."""
+        """beta over (every evicted pair + the window's training rows) from the float64 statistics of
+        the FILLED units; filling rows get 0 (in no solve). No journal pass, ever."""
         import numpy as np
 
         from snn_data_lake.growth.ng_snn import (
@@ -1458,55 +2123,122 @@ class NeurogenesisSelfImprove:
             project_to_signs,
         )
 
-        ids = list(self._unit_ids)
+        self._arch_sync()
+        a = self._arch_init()
         L = int(model.W.shape[0])
-        if len(ids) != L:
+        if len(self._unit_ids) != L:
             raise RuntimeError("full_history: unit ids do not match the model's rows")
-        crc = [self._unit_crc(model, i) for i in range(L)]
-        a = self._arch
-        if a is not None:
-            old = dict(zip(a["ids"], a["crc"], strict=True))
-            if any(u in old and old[u] != c for u, c in zip(ids, crc, strict=True)):
-                self.arch_stale += 1
-                a = None
-        if a is None or self._arch_dirty or a["ids"] != ids:
-            G, H = np.zeros((L, L)), np.zeros((L, 0))
-            u, n = np.zeros(L), 0
-            if self._n_evicted:
-                for X, ys in self._reread_chunks():
-                    S = model._rates(X.to(model.device), model.W, model.b).double().cpu().numpy()
-                    if max(ys) >= H.shape[1]:
-                        H = np.pad(H, ((0, 0), (0, max(ys) + 1 - H.shape[1])))
-                    for c in set(ys):
-                        H[:, c] += S[np.array(ys) == c].sum(axis=0)
-                    G, u, n = G + S.T @ S, u + S.sum(axis=0), n + len(ys)
-            a = {"G": G, "H": H, "u": u, "n": n}
-        a["ids"], a["crc"] = ids, crc
-        self._arch, self._arch_dirty = a, False
-        S_tr = model._rates(x_tr.to(model.device), model.W, model.b).double().cpu().numpy()
+        rows = self._rows(a["ids"])
+        if any(self._unit_crc(model, r) != c for r, c in zip(rows, a["crc"], strict=True)):
+            raise RuntimeError("full_history: a filled unit's W or b moved inside a refit")
+        S_tr = self._s(self._counts(model, rows, x_tr.float()))
         yt = [int(v) for v in y_tr.tolist()]
         m_tot = max(a["H"].shape[1], int(model.beta.shape[1]), max(yt) + 1)
-        Ht = np.zeros((L, m_tot))
-        Ht[:, : a["H"].shape[1]] = a["H"]
-        for c in set(yt):
-            Ht[:, c] += S_tr[np.array(yt) == c].sum(axis=0)
-        Gt = a["G"] + S_tr.T @ S_tr
-        mu = (a["u"] + S_tr.sum(axis=0)) / (a["n"] + len(yt))
-        gamma = model.c1 * np.exp(-model.k * mu) + model.c0
-        signs = list(model.signs) if (self._signed and model.signs is not None) else None
-        beta = torch.tensor(bounded_solve_gram(Gt, Ht, gamma, signs), dtype=torch.float32)
-        if signs is not None:
-            beta = project_to_signs(beta, signs)
-            check_signed_rows(beta, signs)
+        beta = torch.zeros(L, m_tot)
+        if rows:
+            Ht = np.zeros((len(rows), m_tot))
+            Ht[:, : a["H"].shape[1]] = a["H"]
+            for c in set(yt):
+                Ht[:, c] += S_tr[np.array(yt) == c].sum(axis=0)
+            Gt = a["G"] + S_tr.T @ S_tr
+            mu = (a["u"] + S_tr.sum(axis=0)) / (a["n"] + len(yt))
+            gamma = model.c1 * np.exp(-model.k * mu) + model.c0
+            signs = list(model.signs) if (self._signed and model.signs is not None) else None
+            sub = None if signs is None else [signs[r] for r in rows]
+            beta[rows] = torch.tensor(bounded_solve_gram(Gt, Ht, gamma, sub), dtype=torch.float32)
+            if signs is not None:
+                beta = project_to_signs(beta, signs)
+                check_signed_rows(beta, signs)
         model.beta = beta.to(model.device)
         model.m = m_tot
 
     def backfill_archive(self, n_evicted):
         """Switch-on (design r1.1 section 7): the lake holds `n_evicted` pairs older than the buffer;
-        the next refit re-reads all of them through `archive_reader`."""
+        a rebuild stage reads them all (one pass) into the statistics and the store."""
         if not self.full_history:
             raise ValueError("backfill_archive needs full_history=True")
-        self._n_evicted, self._arch, self._arch_dirty = int(n_evicted), None, True
+        self._n_evicted, self._store, self._need_rebuild = int(n_evicted), None, True
+
+    def reconcile_archive(self, total):
+        """Boot, after hydration (the Brain's live wiring): the journal holds `total` admitted pairs and
+        the buffer the last of them, so `total - len(buffer)` lie before it. More than the blob
+        counts (pairs evicted while suspended, or after the last save): a CATCH-UP folds only those
+        pairs, if the store vouches for the rows it has; otherwise, or when the blob counts MORE
+        than the journal, a rebuild stage backfills everything. Suspended: nothing moves (the
+        journal keeps every pair; resume reads it). Returns the journal's count."""
+        evicted = int(total) - len(self._buf_x)
+        if self.fh_suspended:
+            return evicted
+        if evicted > self._n_evicted:
+            self._catchup_to = evicted
+        elif evicted < self._n_evicted:
+            self.backfill_archive(evicted)
+        return evicted
+
+    def _catchup_open(self):
+        """True when no catch-up is pending (or it fell back to a full backfill); False while one runs
+        on an open store that vouches for exactly the rows the blob counts."""
+        if self._catchup_to is None:
+            return True
+        if self._store is None:
+            from pathlib import Path
+
+            a = self._arch_init()
+            st, _why = CountStore.open(
+                Path(self.count_store_root),
+                T=self._T,
+                rows=self._n_evicted,
+                units=dict(zip(a["ids"], a["crc"])),
+            )
+            if st is None:  # the store cannot vouch for the saved rows: one full pass covers all
+                self.backfill_archive(self._catchup_to)
+                self._catchup_to = self._catchup = None
+                return True
+            self._store = st
+        return False
+
+    def _catchup_step(self):
+        """One bounded chunk of the catch-up: skip the archived pairs (read only), then fold each pair
+        evicted while suspended exactly as an eviction folds it (`_archive_evicted`, pair by pair, so
+        the statistics equal a twin that never suspended). Cost: LIF + fold + store O(pairs evicted
+        while suspended); the journal read to reach them is one pass."""
+        import time
+
+        t0 = time.perf_counter()
+        deadline = t0 + self.BIRTH_CHUNK_S
+        st = self._catchup
+        if st is None:
+            st = self._catchup = {"it": iter(self.archive_reader()), "i": 0}
+        try:
+            while self._n_evicted < self._catchup_to:
+                item = next(st["it"], StopIteration)
+                if (
+                    item is StopIteration
+                ):  # never guessed: the journal is shorter than its own count
+                    raise ArchiveReadRefused("catch-up: the journal ended before its boot count")
+                if item is None:
+                    if time.perf_counter() >= deadline:
+                        break
+                    continue
+                if st["i"] < self._n_evicted:
+                    st["i"] += 1
+                    continue
+                text, c = item
+                x = unpack_percept(text)
+                if x is None:
+                    raise ArchiveReadRefused("catch-up: a stored percept is not whole float64s")
+                self._in_catchup = True
+                try:
+                    self._archive_evicted(x, int(c))
+                finally:
+                    self._in_catchup = False
+                st["i"] += 1
+                if time.perf_counter() >= deadline:
+                    break
+        finally:
+            self.stage_holds.append(time.perf_counter() - t0)
+        if self._n_evicted >= self._catchup_to:
+            self._catchup_to = self._catchup = None
 
     def _refit_record(self, cause, *, n_tr, added, pruned, replaced):
         """GAP4 step 7's per-refit record (r21 1.4 and r7, built with step 8): units added and units
@@ -1537,6 +2269,18 @@ class NeurogenesisSelfImprove:
                 ),
             }
         )
+        if self.full_history:  # report only (A): units stuck filling, read by no rule
+            self.refit_records[-1].update(
+                filling=len(self._filling),
+                filling_max_age=max(
+                    (
+                        int(self._sleep_n) - self._filling_since.get(u, int(self._sleep_n))
+                        for u in self._filling
+                    ),
+                    default=0,
+                ),
+                births_refused=len(self.births_refused),
+            )
 
     def _row_for_kept_model(self, x_te, y_te, va_list):
         m = self._model
@@ -1681,8 +2425,18 @@ class NeurogenesisSelfImprove:
         if (
             self.full_history
         ):  # design r1.1: the archive is grower state (P4b), only when the flag is on
+            if self._store is not None:  # the store's rows must vouch for the count this save
+                self._store.flush()  # records (found by the real-Brain chain red, 2026-12-11)
             extra["arch_n_evicted"] = np.array(int(self._n_evicted), dtype=np.int64)
-            extra["arch_dirty"] = np.array(int(self._arch_dirty), dtype=np.int64)
+            # r2: a save during a rebuild (or before a backfill's) cannot vouch for the store
+            rebuilding = self._need_rebuild or (
+                self._stage is not None and self._stage["kind"] == "rebuild"
+            )
+            extra["arch_dirty"] = np.array(int(rebuilding), dtype=np.int64)
+            extra["arch_filling"] = np.array(self._filling, dtype=np.int64)
+            if self.fh_suspended:  # the first suspended boot's time; dropped at resume
+                self.fh_suspended_since = self.fh_suspended_since or time.time()
+                extra["arch_suspended_since"] = np.array(self.fh_suspended_since, dtype=np.float64)
             if self._arch is not None:
                 a = self._arch
                 extra["arch_G"], extra["arch_H"], extra["arch_u"] = a["G"], a["H"], a["u"]
@@ -1774,6 +2528,8 @@ class NeurogenesisSelfImprove:
             ok = self._restore_growth_state(
                 blob, position=position, migrate_legacy=migrate_legacy, ledger_start=ledger_start
             )
+        except FullHistoryStatePresent:
+            raise  # fails CLOSED at construction (A+B): never a quiet ungrown boot
         except Exception as exc:  # any rebuild error is a refusal, never a silent half-state
             ok, why = False, f"restore error {type(exc).__name__}: {exc}"
         else:
@@ -1838,8 +2594,11 @@ class NeurogenesisSelfImprove:
                 z_arch = {k: z[k] for k in z.files if k.startswith("arch_")}
         except Exception:
             return False
-        if z_arch and not self.full_history:
-            return False  # a full-history archive is never dropped by a flag-off restore
+        if z_arch and not self.full_history:  # never dropped, never booted ungrown beside it
+            raise FullHistoryStatePresent(
+                "full-history state present; switch-off path not built "
+                "(boot with NORD_FULL_HISTORY=1, or wait for the reviewed switch-off path)"
+            )
         if W.ndim != 2 or beta.ndim != 2 or b.ndim != 1:
             return False
         if W.shape[0] != b.shape[0] or W.shape[0] != beta.shape[0]:
@@ -1966,7 +2725,14 @@ class NeurogenesisSelfImprove:
             pass
         if self.full_history and z_arch:
             self._n_evicted = int(z_arch["arch_n_evicted"])
-            self._arch_dirty = bool(int(z_arch["arch_dirty"]))
+            self._need_rebuild = bool(int(z_arch["arch_dirty"]))
+            # r2: a filling stage does not resume across a restart; it starts again from pair 0
+            self._filling = [int(v) for v in z_arch.get("arch_filling", [])]
+            self._filling_since = dict.fromkeys(self._filling, int(self._sleep_n))  # age from boot
+            if self.fh_suspended:
+                since = z_arch.get("arch_suspended_since")
+                self.fh_suspended_since = float(since) if since is not None else time.time()
+            self._store, self._stage = None, None
             self._arch = None
             if "arch_G" in z_arch:
                 self._arch = {
@@ -2054,7 +2820,22 @@ class NeurogenesisSelfImprove:
             # drawn, migrated legacy units), and a refused restart's named reason (None = none)
             "admission": self.last_admission,
             "growth_refused": self.growth_refused,
+            **({"full_history": self.full_history_status()} if self.full_history else {}),
         }
+
+    def full_history_status(self):
+        """The status line (A+B: suspend must be visible at every boot and in the status)."""
+        if not self.fh_suspended:
+            return "on"
+        import datetime
+
+        since = self.fh_suspended_since
+        when = (
+            "unknown"
+            if since is None
+            else datetime.datetime.fromtimestamp(since, datetime.UTC).strftime("%Y-%m-%dT%H:%MZ")
+        )
+        return f"full-history suspended since {when}, readout frozen, not learning"
 
 
 # -------------------------------------------------------------------------------------------------

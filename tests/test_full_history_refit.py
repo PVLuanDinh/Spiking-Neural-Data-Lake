@@ -4,12 +4,17 @@ readout over every pair ever buffered (float64 statistics of evicted pairs + the
 reads evicted pairs from the lake when the unit set changes, and protects any unit an archived
 answer needs. The flag is off by default."""
 
+import copy
 import random
+import shutil
+import tempfile
 
 import numpy as np
+import pytest
 import torch
 
 from snn_data_lake.growth.neurogenesis_engine import (
+    FullHistoryStatePresent,
     NeurogenesisSelfImprove,
     pack_percept,
     unpack_percept,
@@ -39,8 +44,14 @@ class _Lake:
     def pairs(self, n):  # pair i = (percept i, category i+1): what the buffer holds
         return [(self.log[i][0], self.log[i + 1][1]) for i in range(len(self.log) - 1)][:n]
 
+    def reader(self):  # the archive_reader contract: every pair in order, read as the log grows
+        i = 0
+        while i + 1 < len(self.log):
+            yield self.log[i][0], self.log[i + 1][1]
+            i += 1
 
-def _engine(cap, full_history, eseed=3, lake=None):
+
+def _engine(cap, full_history, eseed=3, lake=None, root=None):
     e = NeurogenesisSelfImprove(
         refit_every=1,
         buffer_cap=cap,
@@ -49,10 +60,16 @@ def _engine(cap, full_history, eseed=3, lake=None):
         eps_tol=0.05,
         full_history=full_history,
     )
+    e.count_store_root = root or tempfile.mkdtemp(prefix="fh-store-")
     if lake is not None:
         e.transition_sink = lake.sink
-        e.archive_reader = lake.pairs
+        e.archive_reader = lake.reader
     return e
+
+
+def _filled(e):
+    """The model rows of the filled units, in the statistics' order."""
+    return e._rows(e._arch["ids"])
 
 
 def _teach(e, classes, n, rng, prev):
@@ -92,15 +109,15 @@ def _window_train_tensors(e):
 
 def _direct_reference(e, lake, drop=0):
     """sign_resolve's objective over every evicted pair + the window's training rows, from rows."""
-    m = e._model
+    m, rows = e._model, _filled(e)
     ev = lake.pairs(e._n_evicted)[drop:]
     xs = torch.tensor([unpack_percept(t) for t, _ in ev] + _window_train(e)[0].tolist())
     ys = [c for _, c in ev] + _window_train(e)[1]
-    S = m._rates(xs, m.W, m.b).double()
+    S = m._rates(xs, m.W, m.b).double()[:, rows]
     Y = torch.zeros(len(ys), int(m.beta.shape[1]), dtype=torch.float64)
     Y[torch.arange(len(ys)), torch.tensor(ys)] = 1.0
     gamma = m.c1 * torch.exp(-m.k * S.mean(dim=0)) + m.c0
-    beta = _bounded_solve(S, Y, gamma, list(m.signs)).numpy()
+    beta = _bounded_solve(S, Y, gamma, [m.signs[r] for r in rows]).numpy()
     G = (S.T @ S).numpy() + np.diag(gamma.numpy())
     return beta, G, (S.T @ Y).numpy()
 
@@ -115,16 +132,16 @@ def _stats_beta(e):
     """The engine's own float64 statistics solve (archive + window), before the float32 cast."""
     from snn_data_lake.growth.ng_snn import bounded_solve_gram
 
-    m, a = e._model, e._arch
+    m, a, rows = e._model, e._arch, _filled(e)
     xt, yt = _window_train(e)
-    S = m._rates(xt, m.W, m.b).double().numpy()
+    S = m._rates(xt, m.W, m.b).double().numpy()[:, rows]
     H = np.zeros((S.shape[1], int(m.beta.shape[1])))
     H[:, : a["H"].shape[1]] = a["H"]
     for c in set(yt):
         H[:, c] += S[np.array(yt) == c].sum(axis=0)
     mu = (a["u"] + S.sum(axis=0)) / (a["n"] + len(yt))
     gamma = m.c1 * np.exp(-m.k * mu) + m.c0
-    return bounded_solve_gram(a["G"] + S.T @ S, H, gamma, list(m.signs))
+    return bounded_solve_gram(a["G"] + S.T @ S, H, gamma, [m.signs[r] for r in rows])
 
 
 def test_r_f1_capped_full_history_keeps_old_classes():
@@ -149,7 +166,8 @@ def test_r_exact_statistics_solve_equals_the_direct_full_history_solve():
         np.abs(got - ref)
     )
     # the stored beta is float32: its gap to the float64 solve is reported separately
-    assert float((e._model.beta.double() - torch.tensor(got)).abs().max()) < 1e-6
+    assert not e._filling and len(rows := _filled(e)) == e._model.n_units  # every unit filled here
+    assert float((e._model.beta[rows].double() - torch.tensor(got)).abs().max()) < 1e-6
     # plant: one evicted pair missing from the archive -> the direct solve no longer matches
     ref_d, A_d, H_d = _direct_reference(e, lake, drop=1)
     assert not np.allclose(
@@ -157,7 +175,7 @@ def test_r_exact_statistics_solve_equals_the_direct_full_history_solve():
     )
 
 
-def test_r_immut_pre_existing_units_unchanged_and_stale_archive_is_reread():
+def test_r_immut_pre_existing_units_unchanged_and_a_stale_unit_forces_a_rebuild():
     rng, lake = random.Random(3), _Lake()
     e = _engine(60, True, 3, lake)
     prev = _teach(e, [0, 1], 50, rng, None)
@@ -169,18 +187,19 @@ def test_r_immut_pre_existing_units_unchanged_and_stale_archive_is_reread():
         if u in old:
             assert e._unit_crc(e._model, i) == old[u], u
     # spot check: a column recomputed from the lake equals the stored one (float order: rel 1e-12)
-    m = e._model
+    m, rows = e._model, _filled(e)
     xs = torch.tensor([unpack_percept(t) for t, _ in lake.pairs(e._n_evicted)])
-    S = m._rates(xs, m.W, m.b).double().numpy()
+    S = m._rates(xs, m.W, m.b).double().numpy()[:, rows]
     assert np.allclose(e._arch["G"][:, 0], (S.T @ S)[:, 0], rtol=1e-12, atol=0)
-    # plant: write one existing W entry. The grower's own guard 2 already refuses the next refit
-    # (growth closes, nothing is solved); the archive's own check is the second line, hit directly
-    rereads = e.arch_rereads
+    # plant: write one existing W entry. The grower's own guard 2 already refuses the next refit;
+    # the archive's own check is the second line, hit directly: never solved on, rebuilt
     with torch.no_grad():
         e._model.W[0, 0] += 0.5
-    e._full_history_solve(e._model, *_window_train_tensors(e))
-    assert e.arch_stale == 1 and e.arch_rereads > rereads
-    S2 = e._model._rates(xs, e._model.W, e._model.b).double().numpy()
+    assert e._fh_gate() == "archive_stale" and e.arch_stale == 1
+    assert e.store_rebuilds[-1] == "stale" and e._stage["kind"] == "rebuild"
+    while e._stage is not None:
+        e._fh_advance()
+    S2 = e._model._rates(xs, e._model.W, e._model.b).double().numpy()[:, _filled(e)]
     assert np.allclose(e._arch["G"], S2.T @ S2, rtol=1e-12, atol=1e-12)
 
 
@@ -220,7 +239,7 @@ def test_r_grow_mid_stream_growth_and_a_class_first_seen_after_evictions():
     n0 = e._model.n_units
     _teach(e, [2, 3], 80, rng, prev)
     e.tick()
-    assert e._model.n_units > n0 and e.arch_rereads >= 1
+    assert e._model.n_units > n0 and e.arch_rereads >= 1  # the birth stage's journal pass
     ev_classes = {c for _, c in lake.pairs(e._n_evicted)}
     for c in range(e._arch["H"].shape[1]):
         if c not in ev_classes:
@@ -276,8 +295,9 @@ def test_r_seed_refit_seed_sequence_is_unchanged(monkeypatch):
 def test_r_restart_statistics_round_trip_byte_exact():
     e, lake, _, _ = _two_phase(60, True)
     blob = e.growth_state_bytes()
-    r = _engine(60, True, 3, lake)
+    r = _engine(60, True, 3, lake, root=e.count_store_root)
     assert r.restore_growth_state(blob)
+    assert r._fh_gate() is None and not r.store_rebuilds  # the store vouches for itself
     for k in ("G", "H", "u"):
         assert r._arch[k].tobytes() == e._arch[k].tobytes()
     assert (r._arch["n"], r._arch["ids"], r._arch["crc"]) == (
@@ -286,8 +306,29 @@ def test_r_restart_statistics_round_trip_byte_exact():
         e._arch["crc"],
     )
     assert r._n_evicted == e._n_evicted
-    # a flag-off restore refuses a blob that carries an archive (the archive is never dropped)
-    assert not _engine(60, False, 3, lake).restore_growth_state(blob)
+    # a flag-off restore REFUSES, loudly, a blob that carries an archive (never dropped, and the
+    # engine never boots ungrown beside it: A+B 2026-12-11)
+    with pytest.raises(FullHistoryStatePresent, match="switch-off path not built"):
+        _engine(60, False, 3, lake).restore_growth_state(blob)
+
+
+def test_a_save_flushes_the_store_so_it_vouches_for_the_saved_count():
+    """Found by the real-Brain chain red (2026-12-11): pending store rows were not flushed by a
+    save, so every restart's store open failed ("rows") and rebuilt. A save now flushes first."""
+    from snn_data_lake.growth.neurogenesis_engine import CountStore
+
+    e, lake, _, _ = _two_phase(60, True)
+    _teach(e, [0, 1], 5, random.Random(4), lake.log[-1][1])  # evictions pend in the store
+    assert e._store._pend_k
+    e.growth_state_bytes()
+    a = e._arch
+    st, why = CountStore.open(
+        e.count_store_root,
+        T=e._T,
+        rows=e._n_evicted,
+        units=dict(zip(a["ids"], a["crc"], strict=True)),
+    )
+    assert st is not None, why
 
 
 def test_r_off_flag_off_writes_no_archive_and_holds_the_buffer_as_today():
@@ -395,7 +436,9 @@ def _fuzz_events(seed):
             if rng.random() < 0.04:
                 out.append(dict(ev))  # a repeated id
             if rng.random() < 0.03:
-                out.append(dict(ev, event_id=f"r{seq}", seq=str(seq - 1)))  # a regression
+                out.append(
+                    dict(ev, event_id=f"{session}-{seq - 1}", seq=str(seq - 1))
+                )  # regression
     return out
 
 
@@ -434,5 +477,386 @@ def test_journal_archive_reader_streams_a_throwaway_home(tmp_path):
     full = hydrate_transitions(events, width=8, n_units=9, buffer_cap=10**9)
     want = [(pack_percept(x), y) for x, y in zip(full["x"], full["y"], strict=True)]
     read = journal_archive_reader(path, width=8, n_units=9)
-    assert want and list(read(len(want))) == want
-    assert list(read(3)) == want[:3]  # the first n pairs, in order
+    assert want and [p for p in read() if p is not None] == want
+    assert [p for p in read() if p is not None] == want  # again, from the cached proof fold
+    assert sum(read.tally.values()) > 0  # refusals are counted, by reason
+    # the live wiring passes the learner's CURRENT unit count: a count that grows re-folds the
+    # proofs and reads what a boot at that count hydrates (a count frozen at boot read 0 pairs)
+    n = [2]
+    live = journal_archive_reader(path, width=8, n_units=lambda: n[0])
+    small = [p for p in live() if p is not None]
+    n[0] = 9
+    assert [p for p in live() if p is not None] == want and len(small) < len(want)
+
+
+# ---- r2 (design row section 9, A+B rulings and folds of 2026-12-11) -----------------------------
+def test_r2_a_refit_with_no_new_unit_makes_no_journal_pass():
+    e, lake, _, _ = _two_phase(60, True)
+    assert not e._filling and e._stage is None
+    rng = random.Random(9)
+    _teach(e, [0, 1, 2, 3], 30, rng, None)
+
+    def no_journal():
+        raise AssertionError("a refit read the journal")
+
+    e.archive_reader, e._l_max = no_journal, e._model.n_units  # the fit can add no unit
+    passes, n = e.arch_rereads, len(e.trajectory)
+    e.tick()
+    assert len(e.trajectory) == n + 1 and e.refit_records[-1]["cause"] is None
+    assert e.arch_rereads == passes == 1  # only the earlier birth stage read the journal
+
+
+def test_r2_byte_reproduction_stored_count_over_T_is_the_full_models_rate():
+    e, lake, _, _ = _two_phase(60, True)
+    m, ids = e._model, e._arch["ids"]
+    C = e._store.counts(ids, 0, e._store.rows)
+    xs = torch.tensor([unpack_percept(t) for t, _ in lake.pairs(e._n_evicted)])
+    full = m._rates(xs, m.W, m.b)[:, e._rows(ids)]
+    stored = torch.from_numpy(C).float() / e._T
+    assert stored.numpy().tobytes() == full.numpy().tobytes()  # bit for bit, every pair and unit
+
+
+def test_r2_saturation_refuses_never_clips(tmp_path):
+    from snn_data_lake.growth.neurogenesis_engine import CountStore, CountStoreRefused
+
+    st = CountStore.create(tmp_path / "s", 15)
+    with pytest.raises(CountStoreRefused):
+        st.append(1, np.array([256]))
+    with pytest.raises(CountStoreRefused):
+        CountStore.create(tmp_path / "t", 256)  # T past uint8: refused at the door
+    e = NeurogenesisSelfImprove(
+        refit_every=1, buffer_cap=60, device="cpu", T=256, full_history=True
+    )
+    e.count_store_root, e.archive_reader = tmp_path / "e", _Lake().reader
+    assert e._fh_gate() == "count_store_width" and "uint8" in e.archive_refused
+
+
+def _birth_fixture(monkeypatch, lake=None, root=None):
+    """A birth stage over ~70 archived pairs, cut into chunks of one 8-pair batch."""
+    monkeypatch.setattr(NeurogenesisSelfImprove, "_STAGE_BATCH", 8)
+    monkeypatch.setattr(NeurogenesisSelfImprove, "BIRTH_CHUNK_S", 0.0)
+    rng, lake = random.Random(3), lake or _Lake()
+    e = _engine(60, True, 3, lake, root=root)
+    prev = _teach(e, [0, 1], 50, rng, None)
+    e.tick()
+    while e._stage is not None:
+        e._fh_advance()
+    _teach(e, [2, 3], 80, rng, prev)
+    e.tick()  # births: their stage takes one chunk inside the refit, the rest on later ticks
+    return e, lake
+
+
+def test_r2_stage_killed_at_every_chunk_boundary_equals_the_unkilled_twin(monkeypatch):
+    twin, lake = _birth_fixture(monkeypatch)
+    assert twin._stage is not None and twin._filling, "fixture: a stage spans several chunks"
+    blob, chunks = twin.growth_state_bytes(), 0
+    import shutil
+
+    snap = tempfile.mkdtemp(prefix="fh-snap-")
+    shutil.copytree(twin.count_store_root, snap, dirs_exist_ok=True)
+    while twin._stage is not None:
+        twin._fh_advance()
+        chunks += 1
+    assert chunks >= 3
+    for k in range(chunks):
+        root = tempfile.mkdtemp(prefix="fh-kill-")
+        shutil.copytree(snap, root, dirs_exist_ok=True)
+        e = _engine(60, True, 3, lake, root=root)
+        assert e.restore_growth_state(blob)
+        for _ in range(k):
+            e._fh_advance()
+        killed = _engine(60, True, 3, lake, root=root)  # the process dies at this boundary
+        assert killed.restore_growth_state(blob)  # the stage restarts from pair 0
+        while killed._stage is not None or killed._filling:
+            killed._fh_advance()
+        assert killed._arch["ids"] == twin._arch["ids"] and not killed.store_rebuilds
+        for key in ("G", "H", "u"):
+            assert killed._arch[key].tobytes() == twin._arch[key].tobytes(), (k, key)
+        ids = twin._arch["ids"]
+        assert np.array_equal(
+            killed._store.counts(ids, 0, killed._store.rows),
+            twin._store.counts(ids, 0, twin._store.rows),
+        )
+
+
+def test_r2_filling_then_pending_never_both_and_never_skipped(monkeypatch):
+    from snn_data_lake.growth.grower import commit_percept
+
+    e, _ = _birth_fixture(monkeypatch)
+    went_through = set(e._arch["ids"])  # filled by the first sleep's stage
+    filling = set(e._filling)
+    assert filling and not filling & set(e._pending)
+    commit = e._stage_commit
+
+    def watched():
+        went_through.update(e._stage["targets"])
+        commit()
+
+    e._stage_commit = watched
+    e._sleep_n += 5  # every pending candidate is due: a filling one must still not be judged
+    e._pending.update({u: {"sleep": 0, "mark": 0} for u in filling})  # a restore-like overlap
+    while e._stage is not None or e._filling:
+        e._fh_advance()
+        assert not set(e._filling) & set(e._pending)  # never both
+    commit_percept(e)
+    assert set(e._pending) <= went_through  # no unit became pending without being filled
+
+
+def test_r2_a_filling_unit_is_never_judged_by_the_t5_commit(monkeypatch):
+    from snn_data_lake.growth.grower import commit_percept
+
+    e, _ = _birth_fixture(monkeypatch)
+    filling = set(e._filling)
+    e._sleep_n += 5
+    commit_percept(e)
+    assert filling <= set(e._unit_ids) and filling <= set(e._filling)
+
+
+@pytest.mark.parametrize("damage", ["crc", "missing", "version"])
+def test_r2_a_damaged_store_is_rebuilt_never_read_or_patched(damage, monkeypatch):
+    import json
+    import shutil
+    from pathlib import Path
+
+    from snn_data_lake.growth.neurogenesis_engine import CountStore
+
+    e, lake, _, _ = _two_phase(60, True)
+    e._store.flush()
+    blob, root = e.growth_state_bytes(), Path(e.count_store_root)
+    if damage == "crc":
+        col = root / f"u{e._arch['ids'][0]}.u8"
+        b = bytearray(col.read_bytes())
+        b[3] ^= 1
+        col.write_bytes(bytes(b))
+    elif damage == "missing":
+        shutil.rmtree(root)
+    else:
+        meta = json.loads((root / "meta.json").read_text())
+        meta["version"] = 0
+        (root / "meta.json").write_text(json.dumps(meta))
+    reads = []
+    real = CountStore.counts
+    monkeypatch.setattr(CountStore, "counts", lambda st, *a: reads.append(id(st)) or real(st, *a))
+    r = _engine(60, True, 3, lake, root=str(root))
+    assert r.restore_growth_state(blob)  # boot is never stopped by the sidecar
+    r.tick()
+    assert r.store_rebuilds == [damage]
+    while r._stage is not None:
+        r._fh_advance()
+    assert r._fh_gate() is None and set(reads) <= {id(r._store)}  # only the rebuilt store is read
+    ids = e._arch["ids"]
+    assert r._arch["ids"] == ids
+    assert np.array_equal(
+        r._store.counts(ids, 0, r._store.rows), e._store.counts(ids, 0, e._store.rows)
+    )
+    assert np.allclose(r._arch["G"], e._arch["G"], rtol=1e-12, atol=1e-12)
+
+
+def test_r2_reader_refuses_a_non_canonical_id_and_names_an_older_home():
+    from snn_data_lake.growth.neurogenesis_engine import ArchiveReadRefused, stream_transition_pairs
+
+    events = _fuzz_events(1)
+    events[3] = dict(events[3], event_id="legacy-7")
+    with pytest.raises(ArchiveReadRefused, match="older home"):
+        list(stream_transition_pairs(lambda: iter(events), width=8, n_units=9))
+
+
+def test_r2_a_failed_write_and_retry_is_not_refused():
+    # the brain's retry pattern: a failed write consumes a pseq (a gap), the next write is a new
+    # (session, seq) with a canonical id; a byte-identical repeat is a refused repeat, not a fault
+    from snn_data_lake.growth.neurogenesis_engine import (
+        hydrate_transitions,
+        stream_transition_pairs,
+    )
+
+    rng = random.Random(4)
+    ev = [_pev(1, 1, 1, 0, rng, boot=9, flushed=9), _pev(1, 2, 3, 1, rng, boot=9, flushed=9)]
+    ev += [_pev(1, 3, 4, 2, rng, boot=9, flushed=9), dict(ev[1])]
+    full = hydrate_transitions(ev, width=8, n_units=9, buffer_cap=10**9)
+    got = list(stream_transition_pairs(lambda: iter(ev), width=8, n_units=9))
+    assert got == [(pack_percept(x), y) for x, y in zip(full["x"], full["y"], strict=True)]
+    assert len(got) == 1
+
+
+def test_r2_reader_memory_does_not_grow_with_the_journal():
+    import tracemalloc
+
+    from snn_data_lake.growth.neurogenesis_engine import stream_transition_pairs
+
+    def peak(n):
+        def events():
+            rng = random.Random(0)
+            for i in range(n):
+                yield _pev(1 + i // 5000, i + 1, i + 1, rng.randint(0, 8), rng, boot=9, flushed=9)
+
+        tracemalloc.start()
+        for _ in stream_transition_pairs(events, width=8, n_units=9):
+            pass
+        top = tracemalloc.get_traced_memory()[1]
+        tracemalloc.stop()
+        return top
+
+    assert peak(20000) - peak(2000) < 256 * 1024  # no per-event term (the id set is gone)
+
+
+def test_r2_a_store_out_of_line_with_the_journal_is_rebuilt(monkeypatch):
+    # plant: the lake's first archived percept differs from what the store keyed at eviction
+    monkeypatch.setattr(NeurogenesisSelfImprove, "_STAGE_BATCH", 8)
+    rng, lake = random.Random(3), _Lake()
+    e = _engine(60, True, 3, lake)
+    prev = _teach(e, [0, 1], 70, rng, None)
+    e.tick()
+    while e._stage is not None:
+        e._fh_advance()
+    lake.log[0] = (pack_percept([0.5] * WIDTH), lake.log[0][1])
+    _teach(e, [2, 3], 80, rng, prev)
+    e.tick()  # the births' stage reads pair 0 from the lake: its key no longer matches
+    assert e.store_rebuilds == ["keys"] and e._stage["kind"] == "rebuild"
+
+
+def test_r2_a_store_past_its_disk_share_refuses_births_loudly(monkeypatch, capsys):
+    rng, lake = random.Random(3), _Lake()
+    e = _engine(60, True, 3, lake)
+    prev = _teach(e, [0, 1], 50, rng, None)
+    e.tick()  # the first births fit (nothing evicted yet)
+    filled = list(e._arch["ids"])
+    assert filled and not e.births_refused
+    monkeypatch.setattr(NeurogenesisSelfImprove, "STORE_MAX_FREE_SHARE", 1e-12)
+    _teach(e, [2, 3], 80, rng, prev)
+    n = len(e.trajectory)
+    e.tick()  # new units are born; the guard refuses their stage
+    refused = set(e.births_refused)
+    assert refused and "births refused, nothing evicted" in e.birth_refusal
+    assert "births refused" in capsys.readouterr().err  # loud
+    assert len(e.trajectory) == n + 1 and e.archive_refused is None  # growth goes on
+    assert refused <= set(e._filling) and not refused & set(e._pending)
+    rows = e._rows(sorted(refused))
+    assert float(e._model.beta[rows].abs().sum()) == 0.0  # out of every solve
+    assert e._arch["ids"] == [u for u in filled if u in e._arch["ids"]]  # never filled
+    # A (2026-12-11): stuck filling is COUNTED, report only, in every full-history refit record
+    _teach(e, [2, 3], 10, rng, prev)
+    e.tick()
+    rec = e.refit_records[-1]
+    assert rec["births_refused"] == len(e.births_refused) >= len(refused)
+    assert rec["filling"] >= len(refused) and rec["filling_max_age"] >= 1, rec
+
+
+def test_r2_a_slow_batch_keeps_the_hold_within_budget_plus_one_batch(monkeypatch):
+    import time as _time
+
+    monkeypatch.setattr(NeurogenesisSelfImprove, "_STAGE_BATCH", 8)
+    monkeypatch.setattr(NeurogenesisSelfImprove, "BIRTH_CHUNK_S", 0.05)
+    real = NeurogenesisSelfImprove._counts
+
+    def slow(self, model, rows, X):  # plant: every batch's LIF takes 30 ms
+        _time.sleep(0.03)
+        return real(self, model, rows, X)
+
+    rng, lake = random.Random(3), _Lake()
+    e = _engine(60, True, 3, lake)
+    prev = _teach(e, [0, 1], 50, rng, None)
+    e.tick()
+    _teach(e, [2, 3], 80, rng, prev)
+    monkeypatch.setattr(NeurogenesisSelfImprove, "_counts", slow)
+    n0 = len(e.stage_splits)
+    e.tick()
+    while e._stage is not None:
+        e._fh_advance()
+    sp = e.stage_splits[n0:]
+    assert len(sp) >= 3 and all(s["lif"] >= 0.03 for s in sp)
+    for s in sp:  # the budget is checked between batches: at most one batch past it
+        assert s["hold"] <= 0.05 + s["batch_max"] + s["commit"] + 0.01, s
+    parts = ("read", "lif", "fold", "store", "commit")
+    assert all(
+        sum(s[k] for k in parts) <= s["hold"] + 1e-6 for s in sp
+    )  # the split is inside the hold
+
+
+def _hydrated(e, lake, root):
+    """A restart: a fresh engine restores `blob`-less state from `e`'s save, then holds what
+    hydration gives (the last `cap` journal pairs; the reader/hydration parity is pinned above)."""
+    blob = e.growth_state_bytes()
+    r = _engine(e.buffer_cap, True, 3, lake, root=root)
+    assert r.restore_growth_state(blob)
+    return r
+
+
+def _hydrate(r, lake):
+    pairs = lake.pairs(len(lake.log) - 1)
+    tail = pairs[-r.buffer_cap :]
+    r._buf_x = [list(unpack_percept(t)) for t, _ in tail]
+    r._buf_y = [c for _, c in tail]
+    return len(pairs)
+
+
+_BASE_UNRESTORED = (
+    "_prev_cat",
+    "live_n",
+    "live_correct",
+    "live_persist",
+    "transitions_buffered",
+    "_unit_labels",
+    "last_admission",
+    "_sleep_n",
+    "_appended",
+    "_pending",
+    "last_commit",
+    "refit_records",
+    "_prev",
+    "observed",
+    "baselines",
+    "_heldout_n",
+    "_zero_rows",
+    "_sign_solve_s",
+    "_pruned",
+)
+
+
+def test_r2_c7_restart_hydrated_buffer_and_next_refit_equal_the_uninterrupted_twin():
+    """A's R2-c7 with full history on: killed at a save, the restart's hydrated buffer, archive and
+    next refit equal the uninterrupted twin's byte for byte, and the archive state rides in
+    growth_state_bytes (no rebuild: the store vouches for itself)."""
+    e, lake, _, _ = _two_phase(60, True)
+    while e._stage is not None:
+        e._fh_advance()
+    assert e._n_evicted > 0, "the bar must cover evicted pairs"
+    root = tempfile.mkdtemp(prefix="fh-c7-")
+    shutil.copytree(e.count_store_root, root, dirs_exist_ok=True)
+    r = _hydrated(e, lake, root)
+    total = _hydrate(r, lake)
+    assert r.reconcile_archive(total) == e._n_evicted and not r._need_rebuild
+    assert r._buf_x == [list(map(float, x)) for x in e._buf_x] and r._buf_y == e._buf_y
+    r._categories = set(e._categories)
+    # The BASE engine does not restore these (flag off too: its next refit differs from the twin's,
+    # and the Brain-level R2-c7 red fails on the base head; owed to G3, not this row). Copied from
+    # the twin so the bar reads what full history adds: its archive, store and solve.
+    for k in _BASE_UNRESTORED:
+        setattr(r, k, copy.deepcopy(getattr(e, k)))
+    e.tick(), r.tick()
+    assert not r.store_rebuilds
+    for k in ("W", "b", "beta"):
+        assert getattr(r._model, k).numpy().tobytes() == getattr(e._model, k).numpy().tobytes(), k
+    assert r.trajectory[-1] == e.trajectory[-1]
+    for k in ("G", "H", "u"):
+        assert r._arch[k].tobytes() == e._arch[k].tobytes(), k
+
+
+def test_r2_c7_pairs_evicted_after_the_save_are_backfilled_never_skipped():
+    """Killed AFTER more pairs were evicted than the last save counts: the journal's count wins, a
+    rebuild backfills them (one pass, bounded chunks), and the statistics then equal the twin's."""
+    e, lake, _, _ = _two_phase(60, True)
+    while e._stage is not None:
+        e._fh_advance()
+    blob_n = e._n_evicted
+    r = _hydrated(e, lake, tempfile.mkdtemp(prefix="fh-c7b-"))
+    _teach(e, [0, 1, 2, 3], 30, random.Random(9), lake.log[-1][1])  # evicts 30 more, no refit
+    assert e._n_evicted == blob_n + 30
+    total = _hydrate(r, lake)
+    assert r.reconcile_archive(total) == e._n_evicted and r._catchup_to == e._n_evicted
+    # the empty store cannot vouch for the saved rows: the catch-up falls back to a full backfill
+    assert r._fh_gate() == "count_store_rebuild"  # no refit on an archive it cannot vouch for
+    while r._stage is not None:
+        r._fh_advance()
+    assert r.store_rebuilds == ["backfill"] and r._arch["n"] == e._arch["n"]
+    for k in ("G", "H", "u"):
+        np.testing.assert_allclose(r._arch[k], e._arch[k], rtol=1e-12, atol=1e-12, err_msg=k)
