@@ -183,9 +183,12 @@ def test_gate_constant_is_inside_the_bar():
 
 #: crc32 of the flag-off refit fixture's growth_state_bytes BEFORE the Gram build, keyed by platform
 #: (port-golden rule: float bytes are platform-keyed; an unpinned platform skips, disclosed).
-#: linux/x86_64: PR 23 611850094 and 853dae324+ in the cloud box (CPython 3.14t): equal (A, 12-11).
-#: win32/AMD64: the landing tree d61846e5a (before the cherry-pick) and 395550a31: equal (12-11).
-PRE_BUILD_BLOB_CRC = {("linux", "x86_64"): 2774131907, ("win32", "AMD64"): 2588457307}
+#: RE-PINNED 2026-12-12 (A+B option (a), condition 3): moved by T4 (a) e50b20b9f (`decide`: an exact
+#: all-tie fired row answers the prior; ties from T4 10bd17fc0 signs). Only acc.npy and traj_acc.npy
+#: differ (1.0 -> 0.97435898). Old values, NOT carried over: linux 2774131907 (611850094 / 853dae324),
+#: win32 2588457307 (d61846e5a / 395550a31). linux/x86_64 below is PR 23's cloud measurement; the
+#: win32/AMD64 value is re-measured on Luan's machine at the picked head and added in its own commit.
+PRE_BUILD_BLOB_CRC = {("linux", "x86_64"): 2278838076}
 
 
 @pytest.mark.skipif(

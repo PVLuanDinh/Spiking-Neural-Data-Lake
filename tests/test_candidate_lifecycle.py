@@ -89,6 +89,16 @@ ONLINE = {
 #: g3-t0-recapture-windows-d7448c3a.json; .venv-lake, CPython 3.14.6t, torch 2.11.0+cu128,
 #: throwaway home, threads 1). Cloud vs Windows: units and TRAJ equal on all 14; fingerprints
 #: differ on 4 (online 0/1 batch, stream 9002-600, 9003-200: the solve's BLAS bytes).
+#: RE-PINNED 2026-12-12 (G3 thread; reviewers A+B option (a) on the landing red
+#: test_real_percept_stream, condition 3): MOVED BY T4 (a) e50b20b9f -- `NGSNN.decide` answers a
+#: FIRED row whose scores all tie exactly from the prior (before: argmax column 0 by layout). Cause
+#: of the ties: one-grower T4 10bd17fc0 (Dale signs by placement draw: an I-signed unit's readout
+#: row can be all zero). Growth is unchanged (every STREAM fingerprint and unit count equal); only
+#: the scored accuracy moved: TRAJ 9002-200 / 9002-600 / 9003-200 / 9003-600 (old values on each
+#: line; 1-2 refits per case, e.g. 9002 tick 80 0.1538 -> 0.3077, 9003 tick 260 0.6333 -> 0.5667).
+#: Taken on the cloud key at 1b4b328a2; the win32 values are the SAME numbers (TRAJ was equal
+#: across the two keys on all 14 at the last capture), to be CONFIRMED by the win32 landing run --
+#: a mismatch there is a red, not a re-pin.
 PINS = {
     "linux|native:62bb43d42ca5|blas:scipy-openblas 0.3.34.237.2": {  # the cloud key, at a786ff6b
         "STREAM": {
@@ -104,12 +114,12 @@ PINS = {
         "TRAJ": {
             (9000, 200): 1041115726,
             (9001, 200): 3837557761,
-            (9002, 200): 671248868,
-            (9003, 200): 2084886332,
+            (9002, 200): 3232861980,  # T4 (a) 2026-12-12; was 671248868
+            (9003, 200): 2642997568,  # T4 (a) 2026-12-12; was 2084886332
             (9000, 600): 750104831,
             (9001, 600): 380487219,
-            (9002, 600): 1753983118,
-            (9003, 600): 2773109005,
+            (9002, 600): 1271470647,  # T4 (a) 2026-12-12; was 1753983118
+            (9003, 600): 604575560,  # T4 (a) 2026-12-12; was 2773109005
         },
         "ONLINE": {
             (0, "batch"): (179578759, 1531891427, 3),
@@ -135,12 +145,12 @@ PINS = {
         "TRAJ": {
             (9000, 200): 1041115726,
             (9001, 200): 3837557761,
-            (9002, 200): 671248868,
-            (9003, 200): 2084886332,
+            (9002, 200): 3232861980,  # T4 (a) 2026-12-12; was 671248868
+            (9003, 200): 2642997568,  # T4 (a) 2026-12-12; was 2084886332
             (9000, 600): 750104831,
             (9001, 600): 380487219,
-            (9002, 600): 1753983118,
-            (9003, 600): 2773109005,
+            (9002, 600): 1271470647,  # T4 (a) 2026-12-12; was 1753983118
+            (9003, 600): 604575560,  # T4 (a) 2026-12-12; was 2773109005
         },
         "ONLINE": {
             (0, "batch"): (4290088416, 1531891427, 3),
