@@ -20,7 +20,13 @@ probe draw; the red at 0.01 could not reach a 0.8 pass chance at any affordable 
 - RIDGE readout: one-vs-rest multi-output ridge regression on one-hot class targets (20 classes), argmax per recording,
   ties to the lowest class; closed form (X^T X + lambda I)^-1 X^T Y via Cholesky on float64; features = the same graded
   per-recording K = 4 segment means r1 uses, each feature column z-scored with mean and SD from the TRAINING rows only.
-- lambda: nested 5-fold CV on the training (learner-speaker) rows only, folds by speaker where possible, over the fixed
+- SOLVE FORM [r2-f4]: primal (X^T X + lambda I) when n_features <= n_train_rows, else dual (K = Z Z^T + lambda I,
+  W = Z^T alpha); both are the same solution. AGREEMENT red: on dev seed 9599 at (64, 2048), primal and dual weights agree
+  to max relative difference <= 1e-9. The 9599 cost is measured with the form each cell will run.
+- FOLDS pinned [r2-f3]: the six learner speakers sorted ascending {0,1,2,3,7,8} map to fold (index mod 5), so speakers 0
+  and 8 share fold 0; if a training set has fewer than 5 distinct speakers, folds are row index mod 5 in the stored
+  recording order.
+- lambda: nested 5-fold CV on the training (learner-speaker) rows only, the folds above, over the fixed
   grid {1e-2, 1e-1, 1, 10, 100, 1e3, 1e4} x (number of features / 1024); the grid point with the best mean CV accuracy,
   ties to the larger lambda. The SAME rule in every arm and every width; never chosen per arm by score [C2].
 - Claim label [C1], carried in every result sentence: "information linearly readable from the pool's state by a
@@ -35,8 +41,9 @@ probe draw; the red at 0.01 could not reach a 0.8 pass chance at any affordable 
 - Secondary, decides nothing: POOL - WIDTH-COPY and POOL - INPUT-ONLY.
 
 ## 3. Reds and controls (pilot seeds, before any registered seed; each must fire or the row stops) [C3, C4, C7]
-- IDENTITY red: one-sided upper 95% bound over pilot seeds of RS(IDENTITY) - RS(WIDTH-COPY) <= DELTA_POOL (0.02),
-  at every cell with N >= N_IN; the lower bound is reported too. Two lossless copies differ in duplicated columns,
+- IDENTITY red, BOTH SIDES [r2-f2]: over pilot seeds, the one-sided upper 95% bound of RS(IDENTITY) - RS(WIDTH-COPY)
+  <= DELTA_POOL (0.02) AND the one-sided lower 95% bound >= -DELTA_POOL / 2 (-0.01), at every cell with N >= N_IN (a
+  weak IDENTITY would inflate POOL's gain). The s5 pass-chance rule covers both sides. Two lossless copies differ in duplicated columns,
   which changes ridge's effective strength, so this stays a red.
 - LEAK red (positive control, every width): unchanged from r1 (built on REF, amp per cell by r1's s5 rule re-run on
   the dev seed 9599 under the ridge instrument); fires if the pilot mean gain >= DELTA_POOL.
@@ -63,7 +70,10 @@ The pool simulations are unchanged; the online probe (which dominated r1's per-r
 solve. Wall time per seed under ridge is measured on dev seed 9599 before the freeze and stated in the freeze record;
 the pool-feature pass is cached per seed and arm so the determinism re-run and the bridge reuse it.
 
-## 7. Code
-- riw.py gains `--readout ridge|online` (default online keeps r1's frozen behaviour); feature matrices cached per
-  (seed, arm, cell) so the probe choice does not re-run the pool.
+## 7. Code [r2-f1, r2-f5]
+- A NEW file pilot/riw_r2.py imports riw.py; the frozen riw.py (sha256 32b3d3df448a) is untouched. riw_r2.py adds
+  `--readout ridge|online`, an IDENTITY run arm, a per-(seed, arm, cell) feature cache (out_r2/feat/*.npz) so the
+  readout choice never re-runs the pool, `rerun` (determinism red) and `--mutant` (online probe; must fail it).
+- Every result records a platform key (OS, CPU model, numpy and BLAS build, thread count); determinism is claimed
+  same-platform only.
 - No brain-side change; the widened-brain switch (44b463f9) still lands only after a full pass.
