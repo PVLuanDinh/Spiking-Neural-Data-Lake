@@ -74,11 +74,12 @@ composition and belongs to PR 23 itself.
 - rb6 (memory_diagnostic) moved with T4 dormancy too (0.5551/0.5519 -> 0.6208/0.6451, equal on linux
   and win32); re-pinned on the signed line; both accuracies are higher, the e1 - e1-0 margin fell.
 
-### Named item (A, 2026-12-12 07:16Z): rb6 history margin, bears on never-forget
+### FINDING RB6-HISTORY-MARGIN (A+B, 2026-12-12 07:16Z): history now costs the grower accuracy
 
 - RB6-HISTORY-MARGIN: the grower's unseen-order margin e1 - (e1-0) on the rb6 fixture (seed 4242)
-  went +0.0032 (0.5551 - 0.5519, T4 on) -> -0.0243 (0.6208 - 0.6451, T4 off; linux = win32). With T4
-  dormant, history no longer helps the grower here (the history-free arm reads higher). Both levels
+  went +0.0032 (0.5551 - 0.5519, T4 on) -> -0.0243 (0.6208 - 0.6451, T4 off; linux = win32): the
+  margin FLIPPED SIGN, so with T4 dormant history now COSTS the grower accuracy here (the
+  history-free arm reads higher). A finding, not a re-pin footnote. Both levels
   rose, so this is not a level cost; it bears on never-forget (P4b) because the history arm is the one
   that carries what came before. No re-test is owed now; it is read beside the oracle bisect (same
   win32 driver points), and any claim about history benefit on the grower names this item.
