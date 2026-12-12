@@ -170,3 +170,15 @@ first.
   True], because at 38 the pool-copy argmax red also bites.
 - (B, low) Scope: this red only catches a leak whose first difference lands at c - 1. Any broader leak
   claim needs its own owed row (battery-owed log).
+- 2026-12-12 (A's question on the r1 re-pin, measured in cloud): leak_predictions entries map to the
+  cuts in order (entry i = cuts[i], one replay per cut, appended in the cut loop). The flip is entry 0,
+  cut 24, which did not move. Its cause is the T4 sign draw going dormant (FINDING T4-ORACLE), not
+  40 -> 38. Pool-copy leak_predictions: T4 on at 24/32/40 [F, T, T] (the old pin); T4 on at 24/32/38
+  [F, T, F]; T4 off at 24/32/40 [T, T, T]; T4 off at 24/32/38 [T, T, T]. Entry 0 depends only on the
+  flag, never on the other cuts, so there is no cross-talk between cuts. The 40 -> 38 change moves
+  entry 2 only (T4 on: T -> F; T4 off: T -> T). The test's dated re-pin line names both changes; this
+  line supersedes any reading that the cut change caused entry 0.
+- rb6 at ab68701af fails the same as at 06871149d (the pre-(i-a) certified head): grower unseen-order
+  {e1 0.6208, e1-0 0.6451} against pinned {0.5551, 0.5519}. It has moved from the 0.5614 / 0.5636
+  above since T4 went dormant (0f7e322af), not since (i-a). It is listed as the cloud-environment red in
+  BATTERY-OWED-PR23.md (red-test fixes row, PR 23 owner; judged on the owner's machine).
