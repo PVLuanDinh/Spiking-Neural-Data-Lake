@@ -667,9 +667,15 @@ def test_rb6_through_replay_reads_both_learners_as_the_design_probes_did():
         for arm, run in runs.items()
     }
     # probe_rb6_positive_control.out printed the grower's accuracies rounded to 4 places
+    # 2026-12-12 T4-DORMANCY RE-PIN (FINDING T4-ORACLE; signed by reviewers A+B): grower unseen-order
+    # e1 0.5551 -> 0.6208, e1-0 0.5519 -> 0.6451; equal on linux and win32 with T4_SIGN_LIVE False
+    # at PR 23 866e2e9d2; cause = the sign draw dormant (0f7e322af), not platform; switching T4 on
+    # moves it again. DIRECTION: both accuracies are HIGHER (better), so not a cost of dormancy in
+    # level; but the history margin e1 - e1-0 went +0.0032 -> -0.0243 (history no longer helps the
+    # grower here; the R-b6 bar is read on the readout, above, which is unchanged).
     assert {arm: round(row["unseen-order"]["accuracy"], 4) for arm, row in grower.items()} == {
-        "e1": 0.5551,
-        "e1-0": 0.5519,
+        "e1": 0.6208,
+        "e1-0": 0.6451,
     }
 
 

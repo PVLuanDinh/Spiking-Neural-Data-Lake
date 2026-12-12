@@ -133,6 +133,7 @@ import itertools as _it  # noqa: E402
 import math as _math  # noqa: E402
 import os as _os  # noqa: E402
 import statistics as _st  # noqa: E402
+import sys as _sys  # noqa: E402
 
 L_SEEDS = tuple(range(8))
 L_TICKS = 800
@@ -319,6 +320,31 @@ def test_the_persistence_oracle_clears_its_own_floor_under_the_admission_window(
         f"the persistence oracle must clear its own floor at the bar: t={t:.3f} p={p:.4f} "
         f"reaches the floor on {reach}/8 (diffs {[round(x, 3) for x in d]})"
     )
+
+
+# DATED 2026-12-12 (reviewers A+B, FINDING T4-ORACLE amendment): per-seed REGRESSION FLOORS for the
+# L-R1 oracle (acc - persistence) at the win32 values read with T4 off on PR 23 866e2e9d2 (identical
+# on the landing tree d01624ad7). A guard against falling FURTHER only: these values are 0.04 below
+# main's (mean -0.056 vs -0.018) and that loss is an OPEN finding (cause UNVERIFIED, not T4; record
+# evidence/finding-t4-oracle-1212.md). Win32 only: the pins are platform values. The floors are the
+# relayed 3-dp readings minus 0.001 (rounding); the landing lane replaces them with the driver's
+# 6-dp values (oracle_cell.py) by a dated line, never lower.
+ORACLE_WIN32_T4OFF_FLOORS = (-0.101, -0.073, -0.018, -0.043, -0.015, -0.029, -0.045, -0.134)
+
+
+@pytest.mark.pool
+@pytest.mark.slow
+@pytest.mark.skipif(_sys.platform != "win32", reason="win32 regression floors (platform values)")
+def test_the_persistence_oracle_does_not_fall_below_its_win32_t4_off_floors():
+    res = _run_arms(["ORACLE_PREVCAT"])
+    _require_the_live_packs(res)
+    d = [res[(s, "ORACLE_PREVCAT")]["acc"] - res[(s, "ORACLE_PREVCAT")]["pers"] for s in L_SEEDS]
+    below = [
+        (s, round(x, 6), f)
+        for s, x, f in zip(L_SEEDS, d, ORACLE_WIN32_T4OFF_FLOORS, strict=True)
+        if x < f
+    ]
+    assert not below, f"the oracle fell below its win32 T4-off floor on (seed, diff, floor) {below}"
 
 
 @pytest.mark.pool
