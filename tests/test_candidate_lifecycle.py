@@ -97,7 +97,8 @@ ONLINE = {
 #: line; 1-2 refits per case, e.g. 9002 tick 80 0.1538 -> 0.3077, 9003 tick 260 0.6333 -> 0.5667).
 #: Taken on the cloud key at 1b4b328a2; the win32 values are the SAME numbers (TRAJ was equal
 #: across the two keys on all 14 at the last capture), to be CONFIRMED by the win32 landing run --
-#: a mismatch there is a red, not a re-pin.
+#: a mismatch there is a red and a CROSS-PLATFORM FINDING, never an automatic re-pin (A,
+#: 2026-12-12).
 PINS = {
     "linux|native:62bb43d42ca5|blas:scipy-openblas 0.3.34.237.2": {  # the cloud key, at a786ff6b
         "STREAM": {

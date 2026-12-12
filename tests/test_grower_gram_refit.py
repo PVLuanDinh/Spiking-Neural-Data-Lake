@@ -186,7 +186,12 @@ PRE_BUILD_BLOB_CRC = 2278838076
 #: Moved by T4 (a) e50b20b9f (`decide`: an exact all-tie fired row answers the prior; ties from T4
 #: 10bd17fc0 signs). Only acc.npy and traj_acc.npy differ (1.0 -> 0.97435898): one held-out row the
 #: column-0 tie had answered correctly now answers the prior. Every other blob member is byte-
-#: equal; the gram flag stays OFF.
+#: equal; the gram flag stays OFF. EQUIVALENCE (A, 2026-12-12): the S1 fixture is the direct (flag-
+#: off) path; on the same data the direct path and the Gram path (gram_counts gram 1, fallback 0)
+#: both read acc 0.97435898 with 1 abstention (decide_tied 1) of 39 held-out rows, and both read
+#: 1.0 with 0 at 968a849e5: the move is decide's, not the Gram side's. LANDING LANE (B): its own S1
+#: crc pins (win32 2588457307, linux) move too and are re-measured there, never carried over from
+#: this value.
 
 
 @pytest.mark.skipif(
