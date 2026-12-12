@@ -5,6 +5,7 @@ inherited by calling riw's own functions (sha pin to 9df8384d, test-split refusa
   riw_r2.py run --seed S --arm A --cell NIN_N [--readout ridge|online] [--limit K] [--out DIR] [--scale X] [--dev] [--sha FULL]
   riw_r2.py rerun --seed S --arm A --cell C [--readout ridge] [--mutant] [--reuse-features] [...]   exit 0 equal, 1 mismatch
                   --mutant swaps in the ONLINE probe: exit 1 = the red fires (good), exit 2 = the mutant went undetected
+  riw_r2.py agree --seed 9599 --dev --arm A --cell C   primal vs dual ridge weights, exit 1 if max rel diff > 1e-9
   riw_r2.py selfcheck [--readout ridge|online] [--seed S] [--cells ...] [--amp A] [--limit K] [--dev]   stub gains only
 
 Arms: POOL, POOL-FF, INPUT-ONLY, LIN-EXP, WIDTH-COPY, IDENTITY (the last two need N >= N_IN).  Seed 9599 needs --dev and then
@@ -56,12 +57,12 @@ def _zfit(X):
     return mu, sd
 
 
-def _solve_grid(Z, Yc, lams):
+def _solve_grid(Z, Yc, lams, form=None):
     """W for every lambda: (Z^T Z + lam I)^-1 Z^T Yc via Cholesky, float64 (dual form, identical solution, when d > n)."""
     from scipy.linalg import cho_factor, cho_solve
 
     n, d = Z.shape
-    dual = d > n
+    dual = (d > n) if form is None else (form == "dual")  # run path: primal if n_features <= n_train, else dual
     G = Z @ Z.T if dual else Z.T @ Z
     ws = []
     for lam in lams:
@@ -132,10 +133,23 @@ def _file_shas():
             "agn_sha256": rs.sha_file(riw.agn.__file__)}
 
 
+def platform_info():
+    import platform
+
+    try:
+        cfg = np.show_config(mode="dicts")
+        blas = cfg.get("Build Dependencies", {}).get("blas", cfg)
+    except Exception as e:  # older numpy: no dict mode
+        blas = f"unavailable: {e}"
+    env = {k: os.environ.get(k) for k in ("OMP_NUM_THREADS", "MKL_NUM_THREADS", "OPENBLAS_NUM_THREADS", "NUMEXPR_NUM_THREADS")}
+    return {"os": platform.platform(), "cpu": os.environ.get("PROCESSOR_IDENTIFIER") or platform.processor(), "cpu_count": os.cpu_count(),
+            "numpy": np.__version__, "blas": blas, "threads_env": env, "python": platform.python_version()}
+
+
 def _provenance():
     import scipy
 
-    return {"riw_r2_sha256": rs.sha_file(os.path.abspath(__file__)), "prereg_r2_sha256": rs.sha_file(PREREG2), "scipy": scipy.__version__}
+    return {"platform": platform_info(), "riw_r2_sha256": rs.sha_file(os.path.abspath(__file__)), "prereg_r2_sha256": rs.sha_file(PREREG2), "scipy": scipy.__version__}
 
 
 def _dev_rule(seed, dev):
@@ -221,6 +235,30 @@ def cmd_run(a):
     write2(a.out, f"{tag}_{a.readout}.json", res, a.dev)
 
 
+def cmd_agree(a):
+    """Dev seed 9599, one cell: the same ridge solved in primal and in dual form on the full (z-scored) training set, every lambda of
+    the grid; reports the max relative weight difference (max|Wp - Wd| / max|Wp|); exit 1 above 1e-9."""
+    if not (a.dev and a.seed == riw.DEV_SEED):
+        sys.exit("REFUSED: agree runs on the development seed only (--dev, seed 9599)")
+    cell = check_arm(a)
+    f = build_features(a, cell, True, True)
+    X = np.asarray(f["Ftr"], dtype=np.float64)
+    n, d = X.shape
+    Y = np.zeros((n, N_CLASS))
+    Y[np.arange(n), np.asarray(f["ytr"], dtype=np.int64)] = 1.0
+    mu, sd = _zfit(X)
+    Z, Yc = (X - mu) / sd, Y - Y.mean(axis=0)
+    lams = [g * d / 1024.0 for g in LAMBDAS]
+    wp, wd = _solve_grid(Z, Yc, lams, "primal"), _solve_grid(Z, Yc, lams, "dual")
+    rel = [float(np.max(np.abs(p - q)) / max(np.max(np.abs(p)), 1e-300)) for p, q in zip(wp, wd)]
+    out = {"cmd": "agree", "arm": a.arm, "cell": a.cell, "n_train": n, "n_features": d, "run_path_form": "primal" if d <= n else "dual",
+           "rel_diff_per_lambda": rel, "max_rel_diff": max(rel), "threshold": 1e-9, "ok": bool(max(rel) <= 1e-9), **_provenance()}
+    os.makedirs(a.out, exist_ok=True)
+    json.dump(out, open(os.path.join(a.out, f"agree_{_tag(a, cell)}.json"), "w"), default=float)
+    print(json.dumps(out, default=float))
+    sys.exit(0 if out["ok"] else 1)
+
+
 def cmd_rerun(a):
     readout = "online" if a.mutant else a.readout
     stored_path = os.path.join(a.out, f"{_tag(a, check_arm(a))}_{a.readout}.json")
@@ -262,7 +300,7 @@ def cmd_selfcheck(a):
 
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
-    ap.add_argument("cmd", choices=("run", "rerun", "selfcheck"))
+    ap.add_argument("cmd", choices=("run", "rerun", "selfcheck", "agree"))
     ap.add_argument("--seed", type=int, default=riw.DEV_SEED)
     ap.add_argument("--arm")
     ap.add_argument("--cell")
@@ -277,4 +315,4 @@ if __name__ == "__main__":
     ap.add_argument("--reuse-features", action="store_true")
     ap.add_argument("--sha", default=riw.DEFAULT_SHA)
     a = ap.parse_args()
-    {"run": cmd_run, "rerun": cmd_rerun, "selfcheck": cmd_selfcheck}[a.cmd](a)
+    {"run": cmd_run, "rerun": cmd_rerun, "selfcheck": cmd_selfcheck, "agree": cmd_agree}[a.cmd](a)
