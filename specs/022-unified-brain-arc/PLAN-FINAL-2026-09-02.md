@@ -30,6 +30,19 @@ is lineage, not exclusive ownership. The dated [Astra assessment](evidence/astra
 records the biological limits, candidate ports, controls and test design. P4d, R2/R3, G3 and G6
 below carry the binding acceptance changes; no present implementation or sleep benefit is claimed.
 
+**Owner amendment, 2026-12-11, the goal:** three owner sentences from the project chat stand side by side here, and
+this plan ranks none of them. On 2026-12-05 at 08:35Z: "The brain grows and become more intelligent, an Artificial
+Intelligence capable of performing Recursive Self Improvement and can be work towards Artificial General
+Intelligence by never forgetting". On 2026-12-05 at 08:36Z: "Apply the recursive part to the SNDL Engine plan right
+now and make it the most important goal". On 2026-12-11 at 03:20 CST: "Proceed with the revised SNDL Engine plan,
+save that plan as the ultimate goal". The two of 2026-12-05 are as quoted in section 0 of
+`evidence/rsi-top-goal-amendment-DRAFT-2026-12-05.md` on draft PR 28, not on `main`. The plan of record stays this
+file, with the engine design `evidence/engine-design-review-1210/engine-design-2026-12-10.md` (draft d2.8) as its
+register of where each row stands. If the sentences ever pull apart on a concrete choice, that choice goes to the
+owner. The amendment moves no row's status and is not evidence that any of the plan operates. Its wording follows
+the conditions reviewers A and B set on 2026-12-11 (notes N29 and N31 in
+`evidence/engine-design-review-1210/pack/RELAYS-coordinator-1211.md`); they have not read this paragraph.
+
 **This file lives at `specs/022-unified-brain-arc/PLAN-FINAL-2026-09-02.md`. Read all of it before doing
 anything. It is written so that a fresh session of Claude Fable 5.1 or Claude Opus 5 with no memory of the
 project can pick the work up at any phase and carry it correctly.** It consolidates the trajectory audit's
@@ -1855,6 +1868,23 @@ and `Brain._sleep_caps` holds `structural` only. The sleep tick keeps `Structura
     an A+B composition task, shared collaborating batches must beat task-exclusive batches in held-out transfer
     without crossing the old-task retention bound; neuter cross-batch projections as the causal control. Compare
     every added mechanism with its simpler equal-capacity and equal-compute arm before crediting it.
+    *DATED 2026-12-10, two reuse controls (Owner, 2026-12-10, verbatim, approving the engine design review's proposed plan changes (`evidence/engine-design-review-1210/engine-design-review-2026-12-10.md`, section 9): "Add the two reuse controls
+    to row G3's reuse contract. That contract was saved by Luan on 2026-09-27, so this is Luan's to approve."):*
+    a reuse claim on the A+B task also reads (i) a shuffled-label twin: a brain given the same number of batches per
+    task, grown by the same procedure from the same inputs with the task labels shuffled, so that unit count and
+    threshold calibration alone cannot pass; and (ii) SC-012b's equal-count silencing on the A+B solve: silencing the
+    batches the solve reuses must cost its held-out score more than silencing an equal number it does not reuse.
+    Red: the shared arm does not beat the twin, or the two silencings cost the same. G3's pre-registration
+    (`evidence/g3-growth-loop.md`) is frozen and this note does not edit it: the two controls enter it by its own
+    dated amendment, with their wording for G-R3, before any seed of the reuse cell.
+    *Folded 2026-12-11 (reviewers A and B, their merged answer as the coordinator relayed it; note N29 in
+    `evidence/engine-design-review-1210/pack/RELAYS-coordinator-1211.md`):* (i) the shuffled-label twin's batch
+    count per task is yoked to the shared arm's actual count, and it gets the same growth budget and draw caps.
+    (ii) The reused set is read from the shared arm's own routing record before any score is read; the non-reused
+    set is an equal-count seeded random draw, repeated over several pre-registered draws; the comparison rule is
+    fixed in G3's own amendment, not here. If every batch is reused, so that no equal-count unreused set exists,
+    the read is NOT MEASURABLE, never a pass. Status: read by reviewers A and B on 2026-12-11; enters G3's
+    pre-registration only by its own dated amendment.
   - **Feed (connection 2).** Every admitted new neuron keeps its identity and its lineage to its problem, and projects
     into the G1 reservoir through declared input synapses, so its spikes drive the reservoir. Arms: fed; the same
     neurons read directly by the readout (no reservoir); a feed from norm-matched random units. A separate arm lets a
@@ -1920,6 +1950,34 @@ and `Brain._sleep_caps` holds `structural` only. The sleep tick keeps `Structura
     reaches; which readouts couple), each ablated separately.
 
   G-R5.
+
+  *DATED 2026-12-11, the correction rule (Owner, 2026-12-10, verbatim: "Add a correction rule to row G5 once
+  decision 6 is answered". Owner, 2026-12-11 03:31 CST, in the project chat, verbatim: "I approve of any decision as
+  recommended, save that as a rule too."):* decision 6 of the engine design review asked whether a teacher's
+  correction changes one item or the rule. Reviewers C and D's joint options recommend option C, the item now and
+  the rule by evidence (`evidence/engine-design-review-1210/decision-6-options-relayed-1211.md`, their text as
+  relayed; the coordinator relays that D signed it at 6a5a88952 and C at 2664b18e, note N33). Under the owner's
+  rule above, as the coordinator applied it (note N32 in
+  `evidence/engine-design-review-1210/pack/RELAYS-coordinator-1211.md`), option C is the answer:
+  - **Item step.** A re-teach writes a supersede row (item, old label, new label, teacher, time) in both the replay
+    store and the adopted records, and readers take the newest row. Nothing is deleted (P4b). Its red is a measured
+    read on the reader as built: every saved answer is counted before and after the re-teach, and any loss outside
+    the corrected item is named. If that read cannot pass on the reader as built, the item step is not buildable
+    now, and this row says so.
+  - **Rule step.** A rule change is proposed only when at least k = 3 corrections on distinct items move the same
+    old label to the same new label, with k fixed before data. It is tried at sleep on a copy and adopted only if
+    it fixes the corrected items, fixes held-out probes drawn from items never taught or corrected, and loses no
+    saved answer outside a scope defined in the same pre-data line. Otherwise it is held and journaled.
+  - **Under decision 2** (answered 2026-12-11; the dated rule before the paragraph on order and limits, below).
+    The reviewers' line, as relayed (N33): "Under decision 2, a rule change may not change a saved answer that was
+    not itself corrected; such a change is a loss, and the trial refuses it. The item step's re-teach also passes
+    the per-change check: a re-teach that loses another saved answer on the copy is held and named, not applied."
+  - **Owed before any build.** The supersede rows with the measured item read, including the case where it fails,
+    and the pre-data line fixing k, the held-out probe key and the scope definition. A rule that depends on item
+    features and not on labels needs its own pre-data amendment.
+
+  Not pre-registered. Nothing here is built or run. Reviewers C and D read this note on 2026-12-11 and set two
+  changes, which are folded above (as relayed, note N33). The G5 thread has not read it.
 - **G6 / T114 — sleep and durable memory (the owner's #4), after R2/R3.**
   - (a) Measure the incumbent sleep pruners first. Each owes a pre-registered neuter-A/B bar; a
     miss retires it or requires a justified P3 exemption.
@@ -2058,6 +2116,41 @@ and `Brain._sleep_caps` holds `structural` only. The sleep tick keeps `Structura
 
   G-R9.
 
+  *DATED 2026-12-10, the retention read (Owner, 2026-12-10, verbatim, approving the engine design review's proposed plan changes (`evidence/engine-design-review-1210/engine-design-review-2026-12-10.md`, section 9): "Add a retention endpoint to row G9 (decision 3)."):*
+  the red already exists. G-R9 (v) fails the engine when an earlier solved problem regresses past its bound, and the
+  campaign draft counts it as a constructed red (`evidence/g9-campaign-prereg-DRAFT.md`, section 3.1, on branch
+  `claude/g9-recut-1205`, not on `main`). The deciding path also measures forgetting on the brain as built before G9
+  runs (README steps 4 to 6; CI1, T130). What this row lacked is the procedure and a reading per arm:
+  - **Procedure.** The registered problems are taught to one scratch brain in a registered order, each solved or
+    paused at its budget and followed by its sleep and save. After the last one a fresh process answers the FIRST
+    problem again, with learning OFF, no regrowth and no new teaching.
+  - **Reading.** That held-out score is reported for every arm, the presized growth-OFF arm included, beside (v)'s
+    count. The engine-against-presized difference on it is a REPORTED contrast whose readings are written before data
+    in the campaign pre-registration. It is not a G-R9 clause and it gates nothing: what growth has earned if a
+    presized brain keeps as much is the owner's question, on that evidence.
+
+  The bound is the one (v) names, fixed in G9's pre-registration. Cost: one more fresh-process read per arm per seed,
+  at the end of the registered sequence; S is unchanged. No seed is read under this note before the campaign
+  pre-registration carries it.
+
+  *Folded 2026-12-11 (reviewers C and D, their merged answer as the coordinator relayed it; note N30 in
+  `evidence/engine-design-review-1210/pack/RELAYS-coordinator-1211.md`):*
+  - **Pool precondition.** The fresh process's pool must match the saved pool's size and params fingerprint, or that
+    seed's read is VOID and named. A silent fresh 256-unit pool is never allowed. On `main`, restore refuses a
+    resized pool and keeps a fresh one, so the grown-pool restore (PR 34/38, not on `main`) is a stated
+    precondition.
+  - **Every earlier problem.** The first problem is the headline, and every other problem's score is reported per
+    arm.
+  - **Split by item type.** Taught-item recall and held-out are reported separately, per problem and per arm, with
+    held-out as the headline. A score is labelled "held-out" only where real held-out items exist (c1d, ac1d). For
+    non-combo problems the split is drawn from taught items and is called "recall".
+  - **Learning OFF is checked.** Red: the reader's `state_mark` weights digest is not byte-equal before and after
+    the read, in any arm. The read uses a path that provably does not teach, because `Brain.respond` teaches.
+  - **Untouched.** R1.21's hold is untouched. The "T117a NOT bound" line is still owed on the G9 owner's copy.
+
+  Status: read by reviewers C and D on 2026-12-11. The row still owes its own pre-registration before any seed or
+  run.
+
 - **OG1 / T118: public organoid recordings as the first input stream with measured succession.** *(Added
   2026-10-23. Owner, verbatim: "Approve OG1 as written, including the KCL exclusion. Register it and freeze it on
   int3, then start Arc 1.")*
@@ -2074,6 +2167,83 @@ and `Brain._sleep_caps` holds `structural` only. The sleep tick keeps `Structura
     - Stage 3: HNOCA into `cortical_prior`, gated on the one-grower merge.
   - **Excluded:** KCL figshare.
   - **Order:** independent of G9's order; Arc 1 = Stages 0-1. It claims E4's stream half only.
+
+- **G10 / T141: recursive self-improvement, the arc after the engine.** *(Added 2026-12-10. Owner, 2026-12-10, verbatim, approving the engine design review's proposed plan changes (`evidence/engine-design-review-1210/engine-design-review-2026-12-10.md`, section 9): "Add row G10 (decision 4).")* The owner made this the engine plan's most important goal on 2026-12-05 and added
+  composition to it on 2026-12-06 (the owner's words are quoted in the records below). Its design belongs to the G10
+  thread and was decided there in reviewed rounds. This row adopts that record as it stands and writes no second
+  design. The records, all under `evidence/` on branch `claude/project-thread-zyf1rq` (draft PR 28, each pinned
+  below to the head it was read at on 2026-12-11) and none on `main`, so nothing in this row is claimable yet
+  (POLICIES P4c's amendment):
+  - `rsi-top-goal-amendment-DRAFT-2026-12-05.md` (r4.3 at 6d590aabf): decisions D1 to D8. Three rungs, each with its own word and
+    a higher word never used for a lower rung (compounding, self-improving, recursive); self-directed multi-step
+    problem solving, never reported as reasoning like a language model; no forgetting tolerated in any generation;
+    a short bounded list of writable values; code self-edit off in every arm; a MET G9 closes the engine and G10 is
+    the arc after it.
+  - `g10-prereg-DRAFT.md` (r22 at 6d590aabf, not frozen): the campaign.
+  - `g10-INDEX-after-r22-2026-12-10.md` (at 6d590aabf): the signed rulings since, which those two files do not carry (the
+    shared-weights testbed, the capacity family contract, rung C composition, which is blocked on routing, and the
+    selection row, whose next step waits on G3's unit source).
+
+  Task id: those drafts say T128, which `main` gave to CI-IN on 2026-12-01. The five `brainstem/` files are never a
+  target of any rung (POLICIES P0, P8). Proposed by the 2026-12-10 design review, and read by reviewers A and B on
+  2026-12-11 (their merged answer as the coordinator relayed it; note N29 in
+  `evidence/engine-design-review-1210/pack/RELAYS-coordinator-1211.md`): the compounding rung should also read G3's
+  shuffled-label twin and SC-012b's equal-count silencing. Waiting for G9's presized read binds only a claim that
+  credits growth or reuse. The compounding rung compares a carried lake with an amnesic twin, and the chooser's
+  claims rest on FROZEN, SHAM-SELECT, TUNED-FIXED and KNOWLEDGE-FROZEN; neither needs G9. All of these enter G10's
+  pre-registration by its own dated amendment. Its reds enter Part F when its pre-registration freezes, before any
+  seed. Not yet pre-registered.
+
+- **G11 / T142: what a unit and an answer cost as the engine grows.** *(Added 2026-12-10. Owner, 2026-12-10, verbatim, approving the engine design review's proposed plan changes (`evidence/engine-design-review-1210/engine-design-review-2026-12-10.md`, section 9): "Add one cost row (gap 4).")* An instrument, not a mechanism and not a width target (X1).
+  Phase 3 already measured the substrate: S2's slope method separates bytes per unit from the fixed overhead, with
+  the label count stated, and records through `perf_baseline`; and paging was built and then deleted on its cost
+  null (S5 / T068: 26 times the resident tick against a bound of 3). This row applies S2's method to the parts built
+  since: the reservoir, the reader, and the save and restore step. In scratch brains, on pools CONSTRUCTED at each
+  size (today's restore refuses a pool whose size changed; the row reports that and does not work around it): wall
+  time and memory per added unit, per taught item and per answer at 1e4, 1e5 and 1e6 units, as slopes. A size that
+  cannot be constructed is reported as a finding. It names what on today's path cannot reach the owner's scale
+  (millions to billions of neurons): a reader held as a dense labels-by-lines matrix, the size-refusing restore, and
+  any cost per answer that follows the units that exist and not the units that are active. A design that keeps most
+  units on disk re-opens T068 and owes that row's bound. Red: the instrument must flag a planted dense path and a
+  planted size-refusing restore. It decides nothing by itself. Independent of G9's order; it never writes the live
+  lake. Not yet pre-registered.
+
+  *Folded 2026-12-11 (reviewers C and D, their merged answer as the coordinator relayed it; note N30 in
+  `evidence/engine-design-review-1210/pack/RELAYS-coordinator-1211.md`):*
+  - **Shape.** Fit log cost against log N and report the exponent with its interval. Sizes 2,560 and 3e5 are added.
+    The residuals and a quadratic term are reported. A planted O(N^2) path must be flagged by a line written before
+    data (exponent above about 1.2). Both existing reds stay.
+  - **Build.** The build and sha measured are named. Wide pools need PR 17's construction, which is not on `main`.
+  - **Machine limit against code limit.** If a size fails, the report says whether the cause is memory or time on a
+    named machine and cap, or a code path. Only a code path counts as an engine finding.
+  - **Each cell is pinned.** Host, Python and numpy versions, pinned BLAS threads, at least 3 repeats and the
+    spread. Memory is stated as RSS or tracemalloc.
+  - **Extrapolation.** Any projection to 1e9 is report-only and labelled as an extrapolation.
+  - **Where it runs.** If 1e6 cannot be built in the cloud, that is reported and the run moves to the owner's PC
+    under the long-runs rule.
+
+  Status: read by reviewers C and D on 2026-12-11. Its pre-registration goes to them and is owed before any seed or
+  run.
+
+**Saved answers are protected, as an outcome rule (review decision 2).** *DATED 2026-12-11 (Owner, 2026-12-11 03:31
+CST, in the project chat, verbatim: "I approve of any decision as recommended, save that as a rule too."):* decision
+2 of the engine design review asked: "May a saved problem's answer be disturbed by what comes later?" Reviewers C
+and D gave a joint recommendation, and under the owner's rule the coordinator settled the decision on it. This
+plan cites their recommendation as the coordinator relayed it (note N33 in
+`evidence/engine-design-review-1210/pack/RELAYS-coordinator-1211.md`):
+- Saved answers are protected as an outcome rule, enforced by a trial on a copy, not by barring units.
+- Every change that could move a saved answer is tried on a copy at sleep first. That covers feeding, sleep
+  plasticity, prune, join, re-teach and a correction's rule step.
+- If any saved answer outside the change's own declared scope reads wrong afterwards, the change is refused and
+  journaled. This is the form `join_in_transaction` and G6's prune bar already use.
+- The review's option (b), nothing barred and answers repaired after each sleep, is not licensed. Its option (c)
+  becomes the owed measurement: how often trials refuse and what each costs.
+- Also owed: the held read that defines "saved answer" (`read_held`, with recall and held-out named honestly), and
+  a scale-cost line, because a full held read per change is O(saved items) and a scope-limited read becomes its own
+  design row.
+- Later, a dated line may allow a measured, fully recoverable repair path for a single mechanism only.
+
+Nothing here is built, run or pre-registered. Reviewers C and D have not read this wording.
 
 **Order and limits.**
 - **Order:** G0; G1 alongside it (the session's call on "R0 first", since G1 needs no chat repair);
