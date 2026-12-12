@@ -1,0 +1,73 @@
+"""The causality check's registered cuts under a VACUITY PRECONDITION (reviewers A+B, 2026-12-12
+05:44Z, ruling (i-a); record memory-diagnostic-causality-red-DESIGN-1211.md, dated line).
+
+Registered cuts stay b + 8k (k = 1..3; 24/32/40 on the 48-event fixture). A cut is ADMISSIBLE when,
+on the HONEST run alone, the mutation reaches the final W, the pool-act side tap replays (no tap
+revision refusal), and pool-act's honest phi first differs at c - 1 -- where it first differs at c
+the leaky-activity red (one-slot shift) has nothing to show and is vacuous by construction. A
+registered cut that is not admissible steps DOWN within its own 8-step block (c - 7 .. c); a block
+with no admissible cut fails the gate by name. With the T4 sign draw off (FINDING T4-ORACLE) the
+fixture's 40 is vacuous and 38 is selected (sweep: /mnt/project-files/g3/
+memdiag-cut-sweep-t4off-1212.json). The red catches a first difference at exactly c - 1 only; any
+broader leak claim is its own owed row (B)."""
+
+import contextlib
+
+import pytest
+
+from snn_data_lake.instruments import memory_diagnostic as md
+from snn_data_lake.reservoir import recurrent_pool as rp
+
+SHORT = {"candidate": "lsm", "config": rp.R_B5_PERSISTENCE_WITNESS, "form": "carried", "window": 16}
+B = 16
+REGISTERED = (24, 32, 40)
+
+
+@pytest.fixture(scope="module")
+def stream():
+    s = md._synthetic_stream()
+    s["final"] = dict(zip(("head", "dirty"), md._revision(), strict=True))
+    return s
+
+
+@pytest.fixture(scope="module")
+def selected(stream):
+    return md.select_cuts(stream, SHORT, b=B, registered=REGISTERED)
+
+
+def test_cut_40_is_refused_as_vacuous_and_stepped_down_to_38(selected):
+    cuts, log = selected
+    assert cuts == (24, 32, 38)
+    assert [(r["registered"], r["selected"]) for r in log] == [(24, 24), (32, 32), (40, 38)]
+    steps = {s["cut"]: s["why"] for s in log[2]["steps"]}
+    assert steps[40] == "vacuous" and steps[39] == "vacuous"
+
+
+def test_the_leaky_activity_mutant_bites_at_38(stream, selected):
+    cuts, _log = selected
+    r = md.check_transport_causality(stream, SHORT, b=B, cuts=cuts, registered=True)
+    assert r["verdict"], r
+    assert r["red"]["leaky_activity"] == [True, True, True]
+    assert r["red"]["leaky_tap"] == [True, True, True]
+
+
+def test_the_precondition_reads_the_honest_run_only(stream, monkeypatch):
+    """B: selection never reads whether the red fires -- with the planted leak made honest, the
+    selection is the same."""
+    monkeypatch.setattr(md, "_leaky_activity_tap", lambda: contextlib.nullcontext())
+    monkeypatch.setattr(md, "_leaky_tap", lambda: contextlib.nullcontext())
+    assert md.select_cuts(stream, SHORT, b=B, registered=REGISTERED)[0] == (24, 32, 38)
+
+
+def test_a_precondition_refusal_is_inadmissible_and_steps_down(stream):
+    """A: a cut whose mutation does not reach the final W (44, 43, 42 here) is inadmissible like a
+    vacuous one; 44's block selects 41."""
+    cuts, log = md.select_cuts(stream, SHORT, b=B, registered=(24, 32, 44))
+    assert cuts == (24, 32, 41)
+    assert {s["cut"]: s["why"] for s in log[2]["steps"]}[44] == "did not reach"
+
+
+def test_a_block_with_no_admissible_cut_fails_the_gate(stream, monkeypatch):
+    monkeypatch.setattr(md, "_first_diff", lambda a, b: None)  # every cut vacuous
+    with pytest.raises(ValueError, match="no admissible cut"):
+        md.select_cuts(stream, SHORT, b=B, registered=REGISTERED)
