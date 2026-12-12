@@ -27,6 +27,13 @@ TASK_CAP, DEV_CAP = (
 )  # v7 size caps (owner 2026-12-04, option 1): per task, and the fixed dev subset
 COUNTED_BASE, RESERVE_BASE, BLOCK = 742_000, 743_000, 1_000
 TARGET_NORM = 1.73  # r5.1's map-g operating point
+GRADIENT_CLAIM = {
+    "fit_front_end": (
+        "NOT_A_RULE",
+        "one pass of per-channel mean/sd plus a bisection for the map's scale c; fixed preprocessing statistics, "
+        "no weight update and no gradient",
+    ),
+}
 
 
 def refuse_test_split(path):
