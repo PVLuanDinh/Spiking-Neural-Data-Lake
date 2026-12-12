@@ -275,6 +275,13 @@ RESYNC_KIND = "percept_resync"
 #: one row per sleep begun with a ledger bound (grower-restart-state-DESIGN-1211.md sec 9.1)
 SLEEP_MARK_KIND = "percept_sleep"
 
+# FINDING T4-ORACLE (reviewers A+B, 2026-12-12; record evidence/finding-t4-oracle-1212.md): one-grower
+# T4's sign draw (10bd17fc0: each percept unit's placement sign binds the readout) is DORMANT BY
+# DEFAULT. Off = the pre-T4 readout (no signs on the model, the unconstrained solve). Switching it on
+# is a dated step, only after the owed design row (b) (sign by function, or Dale at the population
+# level) passes. P3 DISPOSITION: dormant, owner = PR 23's owner, expires 2026-12-31 unless (b) lands
+# or both reviewers re-date it once with the reason recorded.
+T4_SIGN_LIVE = False
 _CONFIG = "constructor argument: the restarting process passes the same"
 _WIRING = "bound by the caller at boot"
 _REPORT = "per-refit report or counter: no refit decision reads it"
@@ -820,9 +827,9 @@ class NeurogenesisSelfImprove:
         #: reindexed by the model's `last_keep`), because a placement that stops tracking its unit
         #: is worse than no placement: it looks like structure and describes a different neuron.
         self._placement = []
-        # one-grower T4 (record one-grower-t4-sign-1205.md): Dale signs bind the readout. False is the
-        # unconstrained TWIN of the A/B only (section 2), never a live setting
-        self._signed = True
+        # one-grower T4 (record one-grower-t4-sign-1205.md): Dale signs bind the readout when True.
+        # DORMANT BY DEFAULT since 2026-12-12 (FINDING T4-ORACLE, A+B): read from T4_SIGN_LIVE
+        self._signed = bool(T4_SIGN_LIVE)
         self._zero_rows, self._sign_solve_s = 0, 0.0  # T4: the last adoption's all-zero rows, cost
         self.trajectory = []  # (tick, n_units, acc) per refit
 
