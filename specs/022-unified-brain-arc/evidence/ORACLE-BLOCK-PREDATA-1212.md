@@ -122,3 +122,7 @@ nothing to Luan before their signed sentence.
   same /mnt path). Driver sha unchanged (3eff7aab...).
 - (A, low) RECORD: the driver's OUTCOME line, and its DEAD line (main no-spike only), are SUPERSEDED
   by the second script's FINAL OUTCOME and DEAD lines. The result note cites only the FINAL OUTCOME.
+- DATED 2026-12-12 08:06Z LANDING SHA: the landing side is bc0577d8c (claude/land-g3-fixes-1211,
+  local on the PC at the start; the landing lane pushes it); main is 6380fd807. The PC's SEEDS.md line
+  for 51000-51047 is written (coordinator, 08:06Z). Runs started 08:06Z, after A's freeze at dc2310700
+  and B's at 1f213ea04; the read-script re-pin above (A's like-for-like DEAD) touches the read only.
