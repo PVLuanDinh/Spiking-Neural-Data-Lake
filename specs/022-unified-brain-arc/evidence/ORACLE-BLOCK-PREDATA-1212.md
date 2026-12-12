@@ -126,3 +126,8 @@ nothing to Luan before their signed sentence.
   local on the PC at the start; the landing lane pushes it); main is 6380fd807. The PC's SEEDS.md line
   for 51000-51047 is written (coordinator, 08:06Z). Runs started 08:06Z, after A's freeze at dc2310700
   and B's at 1f213ea04; the read-script re-pin above (A's like-for-like DEAD) touches the read only.
+- DATED 2026-12-12 08:11Z (A+B hold their freezes on read script 9eaa241e, now frozen too): the read
+  script was finalised at 566d5f49d AFTER the runs started (08:06Z) but BEFORE any read. Only progress
+  counts had been seen, no row had been opened, and the driver was unchanged (3eff7aab). The change
+  can only favour landing: main's all-tie cells now count as DEAD too, so main's DEAD count can only
+  rise and the DEAD arm of (C) (landing DEAD > main DEAD) becomes less likely, never more.
