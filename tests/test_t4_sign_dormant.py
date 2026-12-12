@@ -63,3 +63,59 @@ def test_a_mutant_that_defaults_the_flag_on_fails_the_default_red(monkeypatch):
     assert eng._signed is True, "the engine must read the flag at construction"
     with pytest.raises(AssertionError):
         test_the_t4_sign_draw_is_off_by_default()
+
+
+def _spied(monkeypatch, signed):
+    """Drive the engine (online readout on, so its deposit path runs too) and count every T4 entry
+    point: the bounded solve, the adoption deposit, the projection, and any prune handed signs."""
+    from snn_data_lake.growth import candidate_lifecycle as LC
+    from snn_data_lake.readout.online_readout import OnlineReadout
+
+    calls = {"bounded": 0, "sign_resolve": 0, "project": 0, "prune_signed": 0}
+
+    def spy(name, real):
+        def wrapped(*a, **k):
+            calls[name] += 1
+            return real(*a, **k)
+
+        return wrapped
+
+    monkeypatch.setattr(ng_snn, "_bounded_solve", spy("bounded", ng_snn._bounded_solve))
+    monkeypatch.setattr(ng_snn, "project_to_signs", spy("project", ng_snn.project_to_signs))
+    monkeypatch.setattr(
+        ng_snn.NGSNN, "sign_resolve", spy("sign_resolve", ng_snn.NGSNN.sign_resolve)
+    )
+    real_prune = LC.heldout_prune
+
+    def prune(*a, signs=None, **k):
+        calls["prune_signed"] += signs is not None
+        return real_prune(*a, signs=signs, **k)
+
+    monkeypatch.setattr(LC, "heldout_prune", prune)
+    eng = NE.NeurogenesisSelfImprove(seed=SEED, device="cpu", online_readout=OnlineReadout("delta"))
+    if signed:
+        eng._signed = True
+    stream = NE.SyntheticPerceptStream(seed=SEED)
+    for _ in range(400):
+        eng.observe(*stream.next())
+        eng.tick()
+    return eng, calls
+
+
+def test_flag_off_reaches_no_t4_entry_point(monkeypatch):
+    """PARENT CHECK (A+B 2026-12-12 05:19Z), as a red: the off switch is COMPLETE. Measured: at
+    10bd17fc0 with `_signed` False all 14 percept pins equal 10bd17fc0^ byte for byte; walking the
+    29 later commits on the percept path with the flag off, the pins move at ONE commit only,
+    bf9ca4581 (the G3 tie-order fix, 2026-12-06), on all 14 cases; e50b20b9f (decide's all-tie
+    fix) moves none of them with the flag off (an unsigned readout has no all-zero rows here).
+    This red pins the mechanism: with the flag off no T4 entry point runs, and with it on (the
+    control) each does."""
+    eng, calls = _spied(monkeypatch, signed=False)
+    assert eng._model.signs is None
+    assert calls == {"bounded": 0, "sign_resolve": 0, "project": 0, "prune_signed": 0}, calls
+
+
+def test_flag_on_reaches_every_t4_entry_point(monkeypatch):
+    eng, calls = _spied(monkeypatch, signed=True)
+    assert eng._model.signs is not None
+    assert all(v > 0 for v in calls.values()), calls
