@@ -496,6 +496,7 @@ CORE = [
     "substrate.lake_index",  # 022 T007: pointer-index round-trip + watermark persistence + divergence red (temp db)
     "substrate.episode_index",  # 022 T102 (R1) P3: index equals the exact scan, None trap refused, tail fold (temp lake)
     "instruments.recall_audit",  # 022 R1 audit: NO __main__ -- import smoke only; behaviour pinned by its tests (ARC 6 G1)
+    "instruments.r1_campaign",  # 022 R1 A4 campaign driver: brain-free self-check (admission, B1/B2/B5 reds); the arms run in tests
     "instruments.aii_o6_design",  # AII O-6 P1 design arithmetic, stdlib: derives section 4 + seeded Monte Carlo (~3 s) (ARC 6 G1)
     "gates.lake_rebuild_gate",  # 022 T008: rebuild equality + planted-divergence red + lake-tracking control (temp)
     "gates.reservoir_rebuild_gate",  # D14 / P4d: reservoir rebuilt from its lake record; byte-flip red + tracking control (temp)
