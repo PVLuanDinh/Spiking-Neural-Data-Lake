@@ -90,3 +90,26 @@ probability by construction.
 A dated amendment replaces the per-seed floors in tests/test_real_percept_stream.py with the block's
 bound and the DEAD count (A+B sign the wording). The result goes to the coordinator for A+B first;
 nothing to Luan before their signed sentence.
+
+## 8. Dated lines before seed 1 (2026-12-12 ~08:00Z; A froze at dc2310700, B's last fold; driver sha unchanged)
+
+- SECTION 6 NUMERIC TRIGGERS (B), written exactly; they supersede the wording of section 6 where they
+  differ:
+  - (A): one-sided 95% lower bound on mean d > -0.03 AND one-sided sign test p >= 0.05.
+  - (B): lower bound > -0.03 AND sign test p < 0.05.
+  - (C): lower bound <= -0.03, OR the landing CAP1 DEAD count exceeds main's (B's add).
+- RB6 SECONDARY READ (A+B merged; section 5), report-only, NOT gating landing: per seed paired
+  d_rb6 = margin(landing) - margin(main); its mean, one-sided 95% lower bound and two-sided 95% CI,
+  and the count of negative-margin seeds per side. If the lower bound is below 0 (A's stricter
+  trigger), FINDING RB6-HISTORY-MARGIN ("history costs accuracy") is owed a fix row before the first
+  live restart on this build, and the restart ask names it. The finding record names the -0.147 flip
+  at c2418a746 (finding-t4-oracle-1212.md, win32 bisect section). No non-inferiority margin, so
+  nothing more is concluded.
+- The frozen driver (sha256 3eff7aab52e408fd10be9523177c3a8fbe65f9da7e32e5ac80480aa2b3576c19) does
+  not compute the DEAD trigger or the rb6 paired read, so both come from a SECOND read script on the
+  same two files, run once beside the driver's --read: tests/oracle_block_rb6_read.py, sha256
+  a85a918b6dbc6dde4d6e393aeeba8338eba36676cd6771ebbbfd95a2826c9c98
+  (copy /mnt/project-files/g3/oracle-bisect-win32-1212/oracle_block_rb6_read.py):
+  `python -P tests\oracle_block_rb6_read.py main.jsonl land.jsonl`. Its "FINAL OUTCOME" line is the
+  section 6 outcome; the driver's own OUTCOME line (bound and sign test only) is superseded by it
+  wherever they differ.
