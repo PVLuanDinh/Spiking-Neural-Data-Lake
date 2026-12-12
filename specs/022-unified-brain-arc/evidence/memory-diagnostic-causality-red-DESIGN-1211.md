@@ -219,3 +219,5 @@ first.
   pass on one does not show the red at the other's cut, and each run logs the selected cuts.
 - Same disclosure for the LP target, now MEASURED on win32 (bc0577d8c): (a, live) 108 and (a, causal)
   108, each refusing 80-104 "gate open"; (f64, live) 92. Linux: 80 / 80 / 92.
+- (A, 2026-12-12 07:49Z) The argmax-only pool-act row differs by platform (linux [F, F, T] at 38, win32
+  [F, F, F] at 35): it is NEVER cited as a cross-platform result.

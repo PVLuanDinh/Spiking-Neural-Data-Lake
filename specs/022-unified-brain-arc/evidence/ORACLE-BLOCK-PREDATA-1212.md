@@ -10,7 +10,15 @@ per-seed floors and A's per-seed block condition are WITHDRAWN for this test; th
 ## 1. Question
 
 Is the landing tree's L-R1 oracle (ORACLE_PREVCAT acc minus its persistence floor) non-inferior to
-main's on the real stream, or is the loss a cost of c2418a746 and its successors?
+main's on the real stream? The block decides LANDING VS MAIN AS SHIPPED. It cannot attribute a loss
+to c2418a746: main predates the all-tie fix e50b20b9f, so d mixes that fix with the reseed and the
+T5 commits (section 5 reports the tie share).
+
+Bisect context (win32, T4 off, 8 seeds; landing lane 07:54Z): the oracle moves at three commits:
+c2418a746 (reseed) mean -0.0181 -> -0.0431 (seed 4 0 -> -0.067, seed 7 0 -> -0.136; 176b3a9ea reads
+the same); e0478c561 (T5 commit/prune at a later sleep) -0.0344 (seeds 0, 4 back to 0, seed 6
+-0.050, seed 7 -0.153); 39d750a9a (T5 write-ahead commit) seed 3 -0.011 -> -0.106; 3f3bacb35 seed 3
+-0.111, mean -0.0469.
 
 ## 2. Design
 
@@ -27,7 +35,7 @@ main's on the real stream, or is the loss a cost of c2418a746 and its successors
   adds the board line there before the first seed; an overlap there moves the block before the freeze.
 - Platform: win32, real perception packs, T4 forced OFF on both sides (main has no T4; the patch is a
   no-op there).
-- Driver: tests/oracle_block_win32.py, sha256 784040f924d3d1c445785535e16180b99b393c5001a99154834b0f4558d0c385
+- Driver: tests/oracle_block_win32.py, sha256 3eff7aab52e408fd10be9523177c3a8fbe65f9da7e32e5ac80480aa2b3576c19
   (copy /mnt/project-files/g3/oracle-bisect-win32-1212/oracle_block.py). One run per side
   (`--checkout <side> --seeds 51000-51047 --out <side>.jsonl`; resumable, skips finished seeds), then
   `--read main.jsonl land.jsonl` ONCE. Each cell is the checkout's own `_l_cell` (throwaway home,
@@ -39,10 +47,9 @@ main's on the real stream, or is the loss a cost of c2418a746 and its successors
   ONE-SIDED 95% lower bound (t, n - 1 df).
 - Non-inferiority margin 0.03. CHOSEN, not derived (about the size of the 8-seed gap, -0.038, and
   above the seed-level noise seen there); it is a statement of what loss is tolerable, recorded as such.
-- RESHUFFLE HOLDS only if BOTH: the lower bound > -0.03, AND the seeds split roughly evenly (two-sided
-  sign test over non-tied seeds, p >= 0.05; tie = |d| <= 1e-9).
-- Otherwise: a DISCLOSED COST against c2418a746 and its successors, owed a fix (its own row); the
-  read reports the mean, the bound and the split either way.
+- Split: ONE-SIDED sign test over non-tied seeds in the direction of landing worse (A); tie =
+  |d| <= 1e-9; "negative split" = p < 0.05.
+- The three outcomes are in section 6; the read prints which.
 - Refusals (the read prints REFUSED and reads nothing): any seed off the packs, not win32, a dirty
   checkout, rows from more than one head per side, or a seed set other than 51000-51047.
 
@@ -56,13 +63,29 @@ probability by construction.
 
 ## 5. Reported on the same block (report-only, no bar)
 
+- TIES (A+B): all-tie fired rows counted from the SCORES on both sides by a read-only spy on
+  NGSNN.decide (main's code unchanged): per seed, the last held-out decide and the run total, for the
+  oracle arm. Plus a report-only d0 with ties scored alike: landing's oracle arm re-run with tied
+  rows answered by the bare argmax (column 0, main's behaviour), d0 = oracle_col0(landing) -
+  oracle(main); run only on seeds where a tie occurred (else the same run). If ties are nonzero, the
+  read names how much of d they carry (mean d - mean d0).
 - CAP1 DEAD count per side (a CAP1 cell whose readout answered the prior on every held-out row).
-  Main predates the all-tie fix (e50b20b9f), so on main an all-tie row answers column 0 and is not
-  counted: main's DEAD count is no-spike DEAD only. Disclosed, not corrected.
+  Main predates e50b20b9f, so on main an all-tie row answers column 0 and is not counted: main's DEAD
+  count is no-spike DEAD only. Disclosed, not corrected.
 - FINDING RB6-HISTORY-MARGIN per side: the grower's e1 - (e1-0) unseen-order margin on
-  memory_diagnostic.rb6_stream(seed), mean and count negative.
+  memory_diagnostic.rb6_stream(seed), mean and count negative. Report-only here (A+B asked whether
+  it becomes a reported cell with its own read; until they say so it is printed, never judged).
 
-## 6. After the read
+## 6. Outcomes and landing ("gates landing" = landing waits for this read)
+
+- (A) bound > -0.03 and no negative split: reshuffle holds; LAND.
+- (B) bound > -0.03 but the one-sided sign test says landing is worse: LAND WITH THE COST
+  DISCLOSED, and live percept readouts stay FENCED until a fix row lands (B's fence).
+- (C) bound <= -0.03: LANDING WAITS for a fix row, or for reverting c2418a746 and its successors on
+  the percept path; the result note names which (A+B). On (C) A's "waits" stands over B's "land
+  fenced"; B's fence applies to (B) only.
+
+## 7. After the read
 
 A dated amendment replaces the per-seed floors in tests/test_real_percept_stream.py with the block's
 bound and the DEAD count (A+B sign the wording). The result goes to the coordinator for A+B first;

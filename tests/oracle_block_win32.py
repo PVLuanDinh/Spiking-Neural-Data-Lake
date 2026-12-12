@@ -48,6 +48,40 @@ def _setup(checkout):
     ne.NeurogenesisSelfImprove.__init__ = patched
 
 
+CALLS = []  # (rows, all-tie fired rows) per NGSNN.decide call in this worker
+
+
+def _spy(col0):
+    """Count all-tie fired rows from the scores on EITHER side without changing a decision
+    (col0=False). With col0=True, a tied row is answered by the bare argmax (column 0 of the tie),
+    main's pre-e50b20b9f behaviour: the report-only "ties scored alike" arm."""
+    import torch
+
+    from snn_data_lake.growth.ng_snn import NGSNN
+
+    orig = getattr(NGSNN.decide, "_orig", NGSNN.decide)
+
+    def decide(self, S, beta=None):
+        b = self.beta if beta is None else beta
+        scores = S @ b
+        silent = S.abs().sum(dim=1) == 0
+        tied = ~silent & (scores == scores[:, :1]).all(dim=1)
+        pred = orig(self, S, beta)
+        n_tied = int(tied.sum().item())
+        CALLS.append((int(S.shape[0]), n_tied))
+        if col0 and n_tied:
+            pred = torch.where(tied, scores.argmax(dim=1), pred)
+        return pred
+
+    decide._orig = orig
+    NGSNN.decide = decide
+
+
+def _last_tied(heldout_n):
+    rows = [t for n, t in CALLS if n == heldout_n]
+    return rows[-1] if rows else None
+
+
 def _cell(job):
     checkout, seed = job
     _setup(checkout)
@@ -56,12 +90,24 @@ def _cell(job):
     from snn_data_lake.instruments import memory_diagnostic as md
 
     row = {"seed": seed}
+    any_tie = False
     for arm in ("ORACLE_PREVCAT", "CAP1"):
+        _spy(col0=False)
+        CALLS.clear()
         r = T._l_cell((seed, arm))
         row[arm] = {
             k: r.get(k)
             for k in ("unified", "acc", "pers", "units", "abstentions", "heldout_n", "tied")
         }
+        row[arm]["tied_scores_last"] = _last_tied(r.get("heldout_n"))
+        row[arm]["tied_scores_any"] = sum(t for _, t in CALLS)
+        any_tie |= arm == "ORACLE_PREVCAT" and row[arm]["tied_scores_any"] > 0
+    if any_tie:  # ties scored alike (column 0) on this side: report-only
+        _spy(col0=True)
+        r = T._l_cell((seed, "ORACLE_PREVCAT"))
+        row["ORACLE_col0"] = {"acc": r.get("acc"), "pers": r.get("pers")}
+    else:  # no tie anywhere in the run: the column-0 arm is the same run
+        row["ORACLE_col0"] = {k: row["ORACLE_PREVCAT"][k] for k in ("acc", "pers")}
     stream = md.rb6_stream(seed)
     acc = {}
     for arm in ("e1", "e1-0"):
@@ -143,22 +189,43 @@ def read(main_path, land_path):
     lb = m - stats.t.ppf(0.95, n - 1) * sd / math.sqrt(n)
     neg = sum(1 for x in d if x < -1e-9)
     pos = sum(1 for x in d if x > 1e-9)
-    sign_p = stats.binomtest(neg, neg + pos, 0.5).pvalue if neg + pos else 1.0
+    sign_p = (  # ONE-SIDED, in the direction of landing worse (A)
+        stats.binomtest(neg, neg + pos, 0.5, alternative="greater").pvalue if neg + pos else 1.0
+    )
     print(f"n {n} paired diff (landing - main) of oracle (acc - pers): mean {m:+.5f} sd {sd:.5f}")
     print(
         f"one-sided 95% lower bound {lb:+.5f} vs margin -{MARGIN} (CHOSEN): "
         f"{'CLEARS' if lb > -MARGIN else 'DOES NOT CLEAR'}"
     )
     print(
-        f"split: landing worse {neg}, better {pos}, tied {n - neg - pos}; sign test p {sign_p:.4f} "
-        f"({'even' if sign_p >= 0.05 else 'NOT even'})"
+        f"split: landing worse {neg}, better {pos}, tied {n - neg - pos}; one-sided sign test "
+        f"(landing worse) p {sign_p:.4f}"
     )
-    holds = lb > -MARGIN and sign_p >= 0.05
+    if lb <= -MARGIN:
+        print(
+            "OUTCOME (C): bound <= -0.03 -> LANDING WAITS for a fix row, or for reverting "
+            "c2418a746 and its successors on the percept path (the result note names which, A+B)"
+        )
+    elif sign_p < 0.05:
+        print(
+            "OUTCOME (B): bound > -0.03 but the split says landing is worse -> LAND WITH THE COST "
+            "DISCLOSED; live percept readouts stay FENCED until a fix row lands"
+        )
+    else:
+        print("OUTCOME (A): bound > -0.03 and no negative split -> reshuffle holds, LAND")
+    print("scope: landing vs main AS SHIPPED; this block cannot attribute the loss to c2418a746")
+    c0 = lambda r: r["ORACLE_col0"]["acc"] - r["ORACLE_col0"]["pers"]  # noqa: E731
+    d0 = [c0(b[s]) - o(a[s]) for s in seeds]
+    m0 = sum(d0) / n
+    tl = [b[s]["ORACLE_PREVCAT"]["tied_scores_any"] for s in seeds]
+    tm = [a[s]["ORACLE_PREVCAT"]["tied_scores_any"] for s in seeds]
     print(
-        "VERDICT:",
-        "RESHUFFLE HOLDS (non-inferior at the chosen margin, even split)"
-        if holds
-        else "DISCLOSED COST against c2418a746 and its successors (owed a fix)",
+        f"ties (all-tie fired rows, oracle arm, all decides): main {sum(tm)} on "
+        f"{sum(1 for x in tm if x)} seeds, landing {sum(tl)} on {sum(1 for x in tl if x)} seeds"
+    )
+    print(
+        f"REPORT-ONLY ties scored alike (column 0 on landing): mean d0 {m0:+.5f}; "
+        f"ties carry {m - m0:+.5f} of the mean d"
     )
     for side, rows in (("main", a), ("landing", b)):
         dead = [s for s in seeds if _dead(rows[s]["CAP1"])]
@@ -168,7 +235,11 @@ def read(main_path, land_path):
             f"(negative on {sum(1 for x in mg if x < 0)}/{n})"
         )
     for s, x in zip(seeds, d, strict=True):
-        print(f"seed {s} main {o(a[s]):+.4f} landing {o(b[s]):+.4f} diff {x:+.4f}")
+        print(
+            f"seed {s} main {o(a[s]):+.4f} landing {o(b[s]):+.4f} diff {x:+.4f} "
+            f"d0 {c0(b[s]) - o(a[s]):+.4f} ties main/landing "
+            f"{a[s]['ORACLE_PREVCAT']['tied_scores_last']}/{b[s]['ORACLE_PREVCAT']['tied_scores_last']}"
+        )
 
 
 def main():
