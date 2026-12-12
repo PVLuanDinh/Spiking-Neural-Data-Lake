@@ -204,3 +204,7 @@ first.
 - Reds: tests/test_memory_diagnostic_lp_target.py (intents 297cc470e).
 - Scope (as B's line in sec 9): this red shows one recorded LP change can move gate and learner at an
   admissible row; it says nothing about rows the honest gate leaves open.
+- (A, 2026-12-12 07:16Z, confirming 6fd523544) DISCLOSED: the target block runs to the end of the
+  stream, so the platforms test DIFFERENT rows: linux tests row 80, win32 is predicted to test row
+  108. A pass on one platform does not show the red at the other's row. Each landing run prints the
+  selected row beside the result (the self-check's "LP red target" lines).
