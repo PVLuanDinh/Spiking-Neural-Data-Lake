@@ -271,9 +271,7 @@ def estop_queued(acts):
     """grower-refit-estop-yield-DESIGN-1211.md r1: True when the cockpit's arm queue holds an EMERGENCY_STOP.
     A read-only peek under the queue's own mutex: nothing is taken, moved or reordered. The daemon's owner wires
     it as `engine.abort_check` (the wiring line is theirs)."""
-    q = acts._q
-    with q.mutex:
-        return any(cmd == "EMERGENCY_STOP" for _, cmd in q.queue)
+    return acts.has_estop()  # E-STOP queue order r1.1: Acts holds a deque under its own lock
 
 
 def commit_percept(engine):

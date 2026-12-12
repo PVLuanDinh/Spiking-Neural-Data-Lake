@@ -3,8 +3,6 @@ refit abandons cleanly when its yield check fires (a queued E-STOP), keeps what 
 yields inside a write or the tail. Fixture: the GAP4 step 11 slot harness (tmp ledger, slot,
 reading held UNSOLVED)."""
 
-import queue
-import threading
 import time
 import zlib
 
@@ -296,22 +294,20 @@ def test_Y6_a_fired_check_returns_within_the_bound(tmp_path, phase):
     assert time.perf_counter() - chk.fired_at <= 2.0
 
 
-class _Acts:
-    def __init__(self):
-        self._q = queue.Queue()
-        self._lock = threading.Lock()
-
-
 def test_Y11_estop_peek_is_read_only():
-    acts = _Acts()
+    from snn_data_lake.infra.cockpit import (
+        Acts,  # E-STOP queue order r1.1: a deque under Acts._lock
+    )
+
+    acts = Acts()
     assert GR.estop_queued(acts) is False
-    for i, c in enumerate(("HOME", "EMERGENCY_STOP", "RETRACT_ALL")):
-        acts._q.put((i + 1, c))
-    snap = list(acts._q.queue)
+    for c in ("HOME", "EMERGENCY_STOP", "RETRACT_ALL"):
+        acts.submit(c)
+    snap = list(acts._q)
     assert GR.estop_queued(acts) is True
-    assert list(acts._q.queue) == snap and acts._q.qsize() == 3
-    other = _Acts()
-    other._q.put((1, "HOME"))
+    assert list(acts._q) == snap and acts.pending() == 3
+    other = Acts()
+    other.submit("HOME")
     assert GR.estop_queued(other) is False
 
 

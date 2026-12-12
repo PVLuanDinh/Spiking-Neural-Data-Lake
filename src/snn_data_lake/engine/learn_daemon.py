@@ -313,6 +313,42 @@ def _acquire_singleton():
     return True
 
 
+def _wire_estop_yield(b, acts):
+    """grower-refit-estop-yield-DESIGN-1211.md r1: the sleep refit yields while the cockpit queue
+    holds an E-STOP. The refit engine is `b.neuro` (the NeurogenesisSelfImprove the brain ticks);
+    without the torch tier it is None and there is no refit to yield."""
+    from snn_data_lake.growth import grower as GR
+
+    if b.neuro is not None:
+        b.neuro.abort_check = lambda: GR.estop_queued(acts)
+
+
+def _pump_cockpit(b, turns, acts):
+    """One tick's cockpit drain, one entry each. A queued E-STOP is pumped BEFORE the chat turn
+    (design r1.1, P2): `respond()` can take seconds and can route a motion, so a stop behind it
+    would wait. With no stop queued the order is the historical one, chat then arm.
+
+    r1.2: `acts.observe` runs FIRST, right after `b.tick()`, so a stop the tick set is seen before
+    the chat turn can clear it in the same tick (a human chat HOME); the arm pump then sees the
+    clear and drops what was queued across the stop."""
+    acts.observe(b)
+    if acts.has_estop():
+        acts.pump(b, budget=1)
+        turns.pump(b, budget=1)
+    else:
+        turns.pump(b, budget=1)
+        acts.pump(b, budget=1)
+
+
+def _estop_before_respond(b, acts):
+    """P3: chat ingest calls this before each `respond()`, so a stop queued during ingest is
+    applied first. Returns True when it pumped one."""
+    if acts.has_estop():
+        acts.pump(b, budget=1)
+        return True
+    return False
+
+
 def main():
     # FR-006 (specs/022 T016), FIRST -- before the watermark, before the brain: a GIL-enabled
     # interpreter must refuse at boot with a message the launcher log keeps, not die somewhere
@@ -358,11 +394,14 @@ def main():
     # construct a brain (Policy 4) -- it is a window onto the one above. Loopback-only by design; it is
     # observability for a local process, not a network service.
     tele_port = int(os.environ.get("NORD_TELEMETRY_PORT", "8137"))
-    turns = Turns()  # chat typed into the cockpit; drained BELOW, on this thread. See pump() note.
     # OWNER-AUTHORISED ACTUATION (2026-08-03): the cockpit may queue an allow-listed arm command.
     # Drained on THIS thread beside the chat queue, for the reason Acts' docstring gives -- mj_forward
     # from an HTTP thread while this one runs mj_step on the same mjData is undefined behaviour.
     acts = Acts()
+    # chat typed into the cockpit; drained BELOW, on this thread. See pump() note. It reads the arm
+    # queue's stop epoch, so arm intents typed while stopped are refused after the clear (r1.2).
+    turns = Turns(acts)
+    _wire_estop_yield(b, acts)
     try:
         serve(b, port=tele_port, turns=turns, acts=acts, block=False)
     except (
@@ -414,11 +453,10 @@ def main():
             except Exception:  # a picture must never be able to stop the brain
                 pass
             try:
-                turns.pump(b, budget=1)
                 # bounded: one queued command per TICK. (This said "per cycle" and was wrong by
                 # TICKS_PER_CYCLE=20 -- both pumps sit inside the tick loop, which is the whole
-                # point of the paragraph above.)
-                acts.pump(b, budget=1)
+                # point of the paragraph above.) A queued E-STOP goes before the chat turn.
+                _pump_cockpit(b, turns, acts)
             except Exception as e:  # a bad turn must never stop the loop
                 print(f"[learn-daemon] chat err: {type(e).__name__}: {e}", flush=True)
         try:  # record one snapshot per cycle -- the replayable trace a renderer reads later
@@ -442,6 +480,7 @@ def main():
                 role, text = pend.pop(0)
                 try:
                     if mem.remember(role, text):  # durable + noise-filtered (real memory only)
+                        _estop_before_respond(b, acts)  # a queued stop never waits on respond()
                         b.respond(
                             text[:2000]
                         )  # learn from the real turn; human=False: ingested text NEVER actuates the arm (T037a made this comment true -- it was not)
