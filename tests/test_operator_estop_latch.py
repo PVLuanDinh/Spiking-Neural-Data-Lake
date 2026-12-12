@@ -8,7 +8,7 @@ ingested text are unchanged: they still clear themselves once the breach reads c
 
 O-1..O-9 per specs/022 evidence operator-estop-latch-DESIGN-1211.md. Each red failed on main
 6380fd80 before the change, except the reflex/ingest controls (O-3, O-5), which pin what must NOT
-change.
+change. Those three are GUARD reds: each has its own mutant that breaks the kept behaviour.
 """
 
 import os
@@ -59,6 +59,8 @@ def test_o1_a_cockpit_stop_holds_over_self_clear_ticks(brain):
 
 
 def test_o2_the_cockpit_home_clears_it_and_the_sidecar(brain):
+    """GUARD red (passes on main by design): the operator's clear keeps working. Its mutant makes
+    the cockpit ticket non-deliberate, and this reds."""
     _cockpit(brain, "EMERGENCY_STOP")
     _clear_ticks(brain, 3)
     _cockpit(brain, "HOME")
@@ -77,6 +79,8 @@ def test_o2b_the_clear_is_reached_behind_stale_tickets(brain):
 
 
 def test_o3_control_a_reflex_stop_still_self_clears(brain):
+    """GUARD red (passes on main by design): a reflex stop keeps self-clearing. Its mutant makes the
+    arm refuse a non-deliberate clear of a reflex latch too, and this reds."""
     brain.brain.arm.step(0.5, 0.5, 0.5, distance=NEAR)
     assert _st(brain)["stopped"] is True and _st(brain)["latch_source"] == "EMERGENCY_STOP"
     _clear_ticks(brain, 2)
@@ -92,6 +96,8 @@ def test_o4_an_operator_press_upgrades_a_reflex_latch(brain):
 
 
 def test_o5_control_an_ingested_stop_is_a_reflex_stop(brain):
+    """GUARD red (passes on main by design): ingested text stays a reflex stop. Its mutant makes
+    every chat stop deliberate, and this reds."""
     brain.brain.converse("please stop", human=False)
     assert _st(brain)["stopped"] is True and _st(brain)["latch_source"] == "EMERGENCY_STOP"
     _clear_ticks(brain, 2)
