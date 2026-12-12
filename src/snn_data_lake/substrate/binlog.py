@@ -656,7 +656,9 @@ class BinLog:
         # the end of the new file before the swap (TAIL CARRY-OVER). That closes the hole where a record
         # appended between the read and the replace was durably written and then dropped. A file that
         # changed inode or shrank since the snapshot aborts the compaction (LakeChanged, lake untouched).
-        if WRITES_OFF.get():  # persist-off funnel: a compaction is a write; the lake is left as it is
+        if (
+            WRITES_OFF.get()
+        ):  # persist-off funnel: a compaction is a write; the lake is left as it is
             self.skipped_writes += 1
             return self._count
         fd, tmp = tempfile.mkstemp(
