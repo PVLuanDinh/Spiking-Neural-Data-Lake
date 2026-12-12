@@ -1,0 +1,73 @@
+{
+ "seed": 9001,
+ "repeats": 3,
+ "rows": [
+  {
+   "n": 1000,
+   "k": 0,
+   "seconds_per_stimulus": 0.07877510899993467,
+   "ratio_to_k0": 1.0,
+   "bound": 1.0,
+   "regression": false,
+   "requested_depth": 0,
+   "requested_touched": 1,
+   "reach_bound": 1
+  },
+  {
+   "n": 1000,
+   "k": 4,
+   "seconds_per_stimulus": 0.08361723799998799,
+   "ratio_to_k0": 1.061467753729891,
+   "bound": 1.1538461538461537,
+   "regression": false,
+   "requested_depth": 11,
+   "requested_touched": 37,
+   "reach_bound": 5592405
+  },
+  {
+   "n": 1000,
+   "k": 8,
+   "seconds_per_stimulus": 0.07845476399984364,
+   "ratio_to_k0": 0.9959334235882643,
+   "bound": 1.3076923076923077,
+   "regression": false,
+   "requested_depth": 11,
+   "requested_touched": 95,
+   "reach_bound": 9817068105
+  },
+  {
+   "n": 10000,
+   "k": 0,
+   "seconds_per_stimulus": 0.7922852260001036,
+   "ratio_to_k0": 1.0,
+   "bound": 1.0,
+   "regression": false,
+   "requested_depth": 0,
+   "requested_touched": 1,
+   "reach_bound": 1
+  },
+  {
+   "n": 10000,
+   "k": 4,
+   "seconds_per_stimulus": 0.8420164359999944,
+   "ratio_to_k0": 1.062769326459565,
+   "bound": 1.1538461538461537,
+   "regression": false,
+   "requested_depth": 11,
+   "requested_touched": 56,
+   "reach_bound": 5592405
+  },
+  {
+   "n": 10000,
+   "k": 8,
+   "seconds_per_stimulus": 0.7958654889998797,
+   "ratio_to_k0": 1.004518906679418,
+   "bound": 1.3076923076923077,
+   "regression": false,
+   "requested_depth": 11,
+   "requested_touched": 156,
+   "reach_bound": 9817068105
+  }
+ ],
+ "provenance": "red 8 of GROWN-CASCADE-DESIGN-1205.md s7, cloud container (4 cores, python 3.14t), fixture population, NOT the brain; best of 3; regression = ratio above 1+2k/52, to explain"
+}

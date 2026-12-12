@@ -1100,6 +1100,185 @@ def test_malformed_effect_is_refused_before_append_and_restart_recovers():
         assert restarted["semantic"] == expected
 
 
+def _linked_pair():
+    from snn_data_lake.growth.grown_cascade import Link
+    from snn_data_lake.growth.grown_code import GrownUnit
+
+    src = GrownUnit(1, (0.0,) * 52, 1.0, 12, 1, (0.0,) * 6)
+    link = Link(source=1, sign=1, weight=0.5, delay=0, distance_um=5.0, um_per_step=10.0)
+    reader = GrownUnit(2, (0.0,) * 52, 1.0, 12, 1, (0.0,) * 6, pre=(link,), depth=1, chain=2)
+    return src, reader
+
+
+def test_linked_unit_rows_round_trip_and_a_dropped_or_altered_link_changes_equality():
+    """Rows carry links (grown cascade, 2026-12-05; replaces the interim refusal of 59c47ca5):
+    a linked unit saves "pre", "depth" and "chain" and restores equal. The staged and restore
+    checks compare unit_rows output, so a dropped or altered link must change that output
+    (reviewer D's high)."""
+    from dataclasses import replace
+
+    from snn_data_lake.readout.posed_problem import unit_rows, units_from_rows
+
+    src, reader = _linked_pair()
+    rows = unit_rows((reader, src))
+    assert list(rows[0]) == ["unit_id", "w_in", "threshold", "window", "sign", "out", "active"]
+    assert set(rows[1]) >= {"pre", "depth", "chain"}
+    assert units_from_rows(rows, 6) == (src, reader)
+    dropped = replace(reader, pre=(), depth=0, chain=0)
+    altered = replace(reader, pre=(replace(reader.pre[0], weight=0.25),))
+    for broken in (dropped, altered):
+        assert unit_rows((src, broken)) != rows
+
+
+def test_linked_unit_rows_one_saved_form_and_the_cascade_checker_on_restore():
+    from snn_data_lake.readout.posed_problem import PosedRefused, unit_rows, units_from_rows
+
+    src, reader = _linked_pair()
+    rows = unit_rows((src, reader))
+    link = rows[1]["pre"][0]
+    bad_rows = [
+        ([rows[0], {**rows[1], "pre": []}], "non-empty pre"),  # explicit empty pre
+        ([{**rows[0], "pre": [], "depth": 0, "chain": 0}, rows[1]], "non-empty pre"),
+        ([rows[0], {k: v for k, v in rows[1].items() if k != "chain"}], "unit carrier fields"),
+        ([rows[0], {**rows[1], "extra": 1}], "unit carrier fields"),
+        ([rows[0], {**rows[1], "pre": [{**link, "delay": 3}]}], "not the rule's"),
+        ([rows[0], {**rows[1], "pre": [{**link, "weight": 1}]}], "field types"),  # never coerced
+        ([rows[1]], "unknown"),
+        ([rows[0], {**rows[1], "chain": 3}], "stored chain"),
+        ([rows[0], {**rows[1], "depth": 2}], "stored depth"),
+    ]
+    for bad, why in bad_rows:
+        with pytest.raises(PosedRefused, match=why):
+            units_from_rows(bad, 6)
+
+
+def test_unit_rows_refuses_depth_or_chain_without_links():
+    from snn_data_lake.readout.posed_problem import PosedRefused, unit_rows
+
+    src, _ = _linked_pair()
+    for broken in (replace(src, depth=3, chain=4), replace(src, chain=2), replace(src, depth=1)):
+        with pytest.raises(PosedRefused, match="depth or chain but no links"):
+            unit_rows((broken,))
+
+
+def test_snapshot_restore_does_not_rerun_the_source_active_at_admit_check():
+    """A chain retired leaf first (reader silenced, then source) restores from its saved state; an
+    ACTIVE reader of a silenced source is refused (the silencing rule's invariant, reviewer D)."""
+    from dataclasses import replace
+
+    from snn_data_lake.readout.posed_problem import PosedRefused, unit_rows, units_from_rows
+
+    src, reader = _linked_pair()
+    retired = unit_rows((src.silenced(), reader.silenced()))
+    assert units_from_rows(retired, 6) == (src.silenced(), reader.silenced())
+    with pytest.raises(PosedRefused, match="not active"):
+        units_from_rows(unit_rows((src.silenced(), replace(reader))), 6)
+
+
+def test_unlinked_unit_rows_bytes_are_pinned():
+    """The saved form of an unlinked unit, pinned on the code of 2026-12-05 (no link keys):
+    seven keys in this order, units sorted by id. A format change that adds optional link keys must
+    leave these bytes alone. The digest was computed on the parent of the refusal commit."""
+    import hashlib
+    import json
+
+    from snn_data_lake.growth.grown_code import GrownUnit
+    from snn_data_lake.readout.posed_problem import unit_rows
+
+    w_in, out = tuple(i / 64 for i in range(52)), (0.5, -0.25, 0.0, 1.0, 0.125, 2.0)
+    units = (
+        GrownUnit(3, w_in, 0.75, 12, -1, out, False),
+        GrownUnit(1, (0.1,) * 52, 0.5, 12, 1, (0.0,) * 6),
+    )
+    rows = unit_rows(units)
+    assert [r["unit_id"] for r in rows] == [1, 3]
+    assert list(rows[0]) == ["unit_id", "w_in", "threshold", "window", "sign", "out", "active"]
+    digest = hashlib.sha256(json.dumps(rows).encode()).hexdigest()
+    assert digest == "f1e8d826a181437280f217bd911b2142e86b997f35eca151c0627a6bdc6b7069"
+    rows[1]["depth"] = 0  # control: one extra key moves the digest
+    assert hashlib.sha256(json.dumps(rows).encode()).hexdigest() != digest
+
+
+def test_chat_deposit_times_a_linked_unit_by_the_cascade_like_the_read():
+    """Reviewers C + D (2026-12-05): the deposit took each unit's latency alone, so a linked unit
+    was deposited on a spike without its links while the read (segment_psp) used the cascade.
+    Through a REAL posed actor's chat context: the reader fires only through its link; the deposit
+    must use the cascade's latency."""
+    from snn_data_lake.growth.grown_cascade import Link
+    from snn_data_lake.growth.grown_code import GrownUnit, clip_to_sign, latencies
+    from snn_data_lake.plasticity.r_stdp import accumulate_causal, reward_deltas
+    from snn_data_lake.readout.posed_problem import (
+        _chat_context,
+        actor_context,
+        chat_grown_deposit,
+        units_from_rows,
+    )
+
+    with _private_brain() as (brain, private):
+        ixn = brain.brain._ixn
+        n_labels = len(ixn.responses)
+        src = GrownUnit(0, (2.0,) * 52, 1.0, 12, 1, (0.0,) * n_labels)
+        link = Link(source=0, sign=1, weight=1.5, delay=0, distance_um=0.0, um_per_step=10.0)
+        reader = GrownUnit(
+            1, (0.0,) * 52, 1.0, 12, 1, (0.0,) * n_labels, pre=(link,), depth=1, chain=2
+        )
+        routing = [  # all attached; reader return ~0: its spike comes from its link
+            {"source": label, "target": t, "sign": 1, "weight": w, "delay": 0, "receipt": "1" * 64}
+            for label in ixn.responses
+            for t, w in ((0, 0.2), (1, 1e-6))
+        ]
+        _, _, actor = _bind(brain, origin="constructed", population=(src, reader), routing=routing)
+        ixn._g9_context = actor_context(actor)
+        code = list(range(52))
+        c, units, aff = _chat_context(ixn)
+        times = latencies(units, code, ixn.tau, afferents=aff)
+        unlinked = latencies(
+            (src, replace(reader, pre=(), depth=0, chain=0)), code, ixn.tau, afferents=aff
+        )
+        assert times[1] is not None and unlinked[1] is None  # the link decides the reader's spike
+        li = 0
+        chat_grown_deposit(ixn, li, code, 1.0)
+        after = units_from_rows(ixn._g9_context["units"], n_labels)
+        n = ixn.neurons[li]
+        e = [0.0]
+        accumulate_causal(e, ((0, c["t_post_g"] - times[1]),), n.a_plus, n.tau_plus)
+        expected = clip_to_sign([reader.out[li] + reward_deltas(e, 1.0, n.lr)[0]], 1, 1)[0]
+        assert after[1].out[li] == expected != reader.out[li]
+        # owner's owed row (2026-12-05): the first commit passing a linked unit into a PosedActor
+        # lands a PosedActor-level save and a FRESH-PROCESS restore red in the same commit
+        import json
+        import subprocess
+        import sys
+
+        from snn_data_lake.readout.posed_problem import unit_rows
+
+        saved = json.loads(json.dumps(actor.state_dict()))
+        assert any("pre" in r for r in saved["units"])
+        path = private / "linked_actor.json"
+        path.write_text(json.dumps(saved))
+        script = (
+            "import json, sys\n"
+            "from snn_data_lake.engine.brain import make_reservoir\n"
+            "from snn_data_lake.readout.posed_problem import PosedActor, unit_rows\n"
+            "saved = json.loads(open(sys.argv[1]).read())\n"
+            "pool = make_reservoir(0)\n"  # the brain factory, fixture seed (F32)
+            "actor = PosedActor.restore(saved, {}, lambda: pool)\n"
+            "print(json.dumps(unit_rows(actor.units)))\n"
+        )
+        out = subprocess.run(
+            [sys.executable, "-c", script, str(path)], capture_output=True, text=True, check=True
+        )
+        assert json.loads(out.stdout.strip().splitlines()[-1]) == unit_rows(actor.units)
+        broken = copy.deepcopy(saved)
+        broken["units"][1]["pre"][0]["weight"] = 0.75
+        path.write_text(json.dumps(broken))
+        bad = subprocess.run(
+            [sys.executable, "-c", script, str(path)], capture_output=True, text=True
+        )
+        assert bad.returncode != 0 and "PosedRefused" in bad.stderr
+        assert "admitted population/feed differs from the saved factory" in bad.stderr
+
+
 def test_a_posed_episode_reads_a_fork_and_leaves_the_live_reservoir_untouched():
     """F32 (owner 2026-12-05 04:56Z): the actor's pool is a fork of THE reservoir (same parameters,
     not the same object); a whole taught posed episode leaves the live pool's state unchanged."""
@@ -1534,52 +1713,6 @@ def test_the_brain_site_census_sees_a_planted_site_and_skips_a_pinned_one(tmp_pa
     (tmp_path / "src" / "b.py").write_text("b = make_brain(seed=1, persist=False)\n", "utf-8")
     (tmp_path / "c.py").write_text("b = Brain(**kw)\nx = gc.void_on_crossing(b, h)\n", "utf-8")
     assert _brain_sites(tmp_path) == {"src/a.py": ("env", False), "c.py": ("kw", True)}
-
-
-def test_unit_rows_refuses_a_linked_unit_and_restore_refuses_link_keys():
-    """Rows carry no links yet, so a linked unit would be saved as an unlinked one and restore
-    cleanly with different behaviour (reviewer D, 2026-12-05). Both sides fail closed until rows
-    carry links."""
-    from types import SimpleNamespace
-
-    from snn_data_lake.growth.grown_code import GrownUnit
-    from snn_data_lake.readout.posed_problem import PosedRefused, unit_rows, units_from_rows
-
-    unit = GrownUnit(1, (0.0,) * 52, 1.0, 12, 1, (0.0,) * 6)
-    rows = unit_rows((unit,))
-    assert units_from_rows(rows, 6) == (unit,)  # control: an unlinked unit still round-trips
-    fields = {name: getattr(unit, name) for name in unit.__dataclass_fields__}
-    # control: an EMPTY link tuple is an unlinked unit, same rows
-    assert unit_rows((SimpleNamespace(**{**fields, "pre": ()}),)) == rows
-    linked = SimpleNamespace(**{**fields, "unit_id": 2, "pre": ("a link",)})
-    with pytest.raises(PosedRefused, match="linked unit"):
-        unit_rows((unit, linked))
-    with pytest.raises(PosedRefused, match="unit carrier fields"):
-        units_from_rows([{**rows[0], "pre": []}], 6)
-
-
-def test_unlinked_unit_rows_bytes_are_pinned():
-    """The saved form of an unlinked unit, pinned on the code of 2026-12-05 (no link keys):
-    seven keys in this order, units sorted by id. A format change that adds optional link keys must
-    leave these bytes alone. The digest was computed on the parent of the refusal commit."""
-    import hashlib
-    import json
-
-    from snn_data_lake.growth.grown_code import GrownUnit
-    from snn_data_lake.readout.posed_problem import unit_rows
-
-    w_in, out = tuple(i / 64 for i in range(52)), (0.5, -0.25, 0.0, 1.0, 0.125, 2.0)
-    units = (
-        GrownUnit(3, w_in, 0.75, 12, -1, out, False),
-        GrownUnit(1, (0.1,) * 52, 0.5, 12, 1, (0.0,) * 6),
-    )
-    rows = unit_rows(units)
-    assert [r["unit_id"] for r in rows] == [1, 3]
-    assert list(rows[0]) == ["unit_id", "w_in", "threshold", "window", "sign", "out", "active"]
-    digest = hashlib.sha256(json.dumps(rows).encode()).hexdigest()
-    assert digest == "f1e8d826a181437280f217bd911b2142e86b997f35eca151c0627a6bdc6b7069"
-    rows[1]["depth"] = 0  # control: one extra key moves the digest
-    assert hashlib.sha256(json.dumps(rows).encode()).hexdigest() != digest
 
 
 @pytest.mark.pool
