@@ -94,3 +94,33 @@ on main first or second; whichever lands second rebases. PR 70's stale-turn swap
 so an operator stop typed during a stale turn keeps its class either way.
 
 Ships only at a restart, after a verified lake backup.
+
+## Build record r1 (2026-12-11, head e1d78efb9; FINAL CONFIRM from A and B)
+
+- Owner approvals: option B ("Yes, fix in the arm's latch", 15:27Z), the arm-file edit at the permission
+  prompt, and "approve everything" (23:32Z) for the envelope-hash baseline. Backup taken before the edit
+  (sha256 5c3fa4b0665b...). New `brainstem/so101_arm.py` envelope hash:
+  `e2a5a264d85726b5787fc4b714233260b7b6d650f1e7a74b579e8e4d2b098549`.
+- Reviewer B's origin check: a per-boot page token (`cockpit._ACT_TOKEN`); `/api/act` refuses a POST
+  without it (403). Red O-10.
+- Main 6380fd80: O-1, O-2b, O-4, O-6, O-7, O-8, O-9 and O-10 fail. O-2, O-3 and O-5 are GUARD reds: they
+  pass on main by design, and each has its own mutant.
+- Build: the test file plus test_cockpit_actuation, test_estop_self_clear and test_efferent_boundary
+  pass (parallel exit 0). The serial pass exits 5 because NONE of these files has a timing or pool test,
+  so nothing is collected. A later exit 5 on this set is not a pass. Self-checks: so101_arm (new case h),
+  reflex, serial_arm, arm_config, interpreter, cockpit, live_brain and autonomous_loop all exit 0.
+  envelope_hash_gate --assert: new hash 0; main's old baseline against the new file 1.
+- Mutants, 8 of 8 bite:
+  - rule2-upgrade, chat-stop-not-deliberate, no-1b-skip, no-token-check, GUARD-O3 and GUARD-O5 bit on
+    the first run.
+  - rule3-operator: O-1 and O-8 cannot see it, because the engine's 1b skip also holds an operator
+    stop. O-9, an automated HOME at the arm, reds. So O-1 and O-8 are covered by two mechanisms, each
+    with its own mutant and red.
+  - GUARD-O2: the first form did not bite. O-2 now sets the human's stop at the arm, then sends a
+    cockpit HOME, and reds.
+- Finding, pinned: a cockpit ticket that is not `deliberate` turns the cockpit E-STOP into a REFLEX stop,
+  which then self-clears. This is intended: `deliberate` is what marks a human. The pin is O-1, which
+  asserts `latch_source == "operator"` after a cockpit E-STOP and reds under that mutant.
+- Owed: reviewer A's condition 1 on PR 73 (a clear mid-sleep, and a chat HOME against the stale-turn
+  rule), run stacked once 72 or 73 lands.
+- Ships only at a restart, after a verified lake backup.
