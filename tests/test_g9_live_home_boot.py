@@ -16,6 +16,10 @@ def _boot_and_close(monkeypatch, *, decoy):
         # signal so the R2 path under test (require_isolated_home) is what decides.
         monkeypatch.delenv("PYTEST_CURRENT_TEST", raising=False)
         monkeypatch.setattr(home, "_default_live_home", lambda: live)
+        # 2026-12-11 default-deny: this models the live DAEMON's boot, so it carries the daemon's
+        # launcher opt-in (and no other tripwire), as learn_daemon.bat does
+        monkeypatch.delenv("SNDL_LIVE_HOME_GUARD", raising=False)
+        monkeypatch.setenv(home.LIVE_HOME_OK, "1")
     monkeypatch.setenv("NORD_PERSIST", "1")
     brain = make_brain(seed=0, persist=True)
     try:
