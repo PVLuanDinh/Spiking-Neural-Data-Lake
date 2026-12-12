@@ -208,3 +208,14 @@ first.
   stream, so the platforms test DIFFERENT rows: linux tests row 80, win32 is predicted to test row
   108. A pass on one platform does not show the red at the other's row. Each landing run prints the
   selected row beside the result (the self-check's "LP red target" lines).
+- DATED 2026-12-12 PER-PLATFORM DISCLOSURE (causality cuts, measured by the landing lane on win32 at
+  landing bc0577d8c, T4 off; memdiag 95 passed, self-check rc 0): the cut rule selects (24, 32, 35) on
+  win32 and (24, 32, 38) on linux. Win32 refused 40 "vacuous", 39/38/37 "did not reach", 36
+  "vacuous". At 24/32/35 on win32: leaky tap [T, T, T], leaky activity [T, T, T], argmax-only pool-copy
+  [T, T, T], pool-act [F, F, F] (linux at 38: pool-act [F, F, T]). The verdict reads phi OR
+  predictions per arm (leaky_tap / leaky_activity), both [T, T, T] on both platforms, so the red's
+  claim is unchanged; the argmax-only pool-act row is report-only (never pinned) and on win32 it
+  catches at no cut. As with the LP target, the platforms test different third cuts (38 vs 35); a
+  pass on one does not show the red at the other's cut, and each run logs the selected cuts.
+- Same disclosure for the LP target, now MEASURED on win32 (bc0577d8c): (a, live) 108 and (a, causal)
+  108, each refusing 80-104 "gate open"; (f64, live) 92. Linux: 80 / 80 / 92.
