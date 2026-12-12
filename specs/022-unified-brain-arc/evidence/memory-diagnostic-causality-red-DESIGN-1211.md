@@ -182,3 +182,25 @@ first.
   {e1 0.6208, e1-0 0.6451} against pinned {0.5551, 0.5519}. It has moved from the 0.5614 / 0.5636
   above since T4 went dormant (0f7e322af), not since (i-a). It is listed as the cloud-environment red in
   BATTERY-OWED-PR23.md (red-test fixes row, PR 23 owner; judged on the owner's machine).
+
+## 10. LP-sensitive red: target row by honest-run admissibility (A+B, 2026-12-12 ~07:00Z, relayed); built
+
+- Win32 finding (landing lane, /mnt/project-files/g3/lp-red-win32-probe-1212/, PR 23 = landing): with
+  T4 off the honest gate stays OPEN through refit 20 (event 96) and closes at refit 21 (event 100), so
+  LP planted at rows 72/76/80 lands on open refits: no gate flips and no fingerprint move at any target
+  from 72 to 96. `_lp_sensitive_red` read False, which failed check_r_a1's verdict, the self-check,
+  test_replay_equivalence_mutations_and_ledger_reds and test_lp_sensitive_gate_fixture_flips_verdict;
+  the `moded` taps at 84 were byte-identical (crc_W 2009814365). With T4 on, win32 flipped at every
+  even target. Linux (both flags) closes the gate at refit 8 (event 48).
+- Rule (`select_lp_target`, the (i-a) pattern): start at the registered row (80; f64 92), step by the
+  stream's refit_every (4), take the first T whose rows T-8, T-4 and T all land on refits where the
+  HONEST run's gate (no LP planted) is closed, with at least two gate reads after T. Only the honest
+  run is read. The block is the rest of the stream; an empty block raises "REFUSED: no admissible LP
+  target". The self-check logs registered / selected / refusals for (a, live), (a, causal), (f64, live).
+  The `moded` fixture plants T-8, T-4, T and taps at T + 4.
+- Selected: linux 80 / 80 / 92, no refusals (self-check OK). Win32 predicted 108 for (a, live) from the
+  probe's closure at refit 21 (red test simulates it: gate open for 21 refits -> 108, and the fixed 80
+  is vacuous); the win32 selection is read from the landing run's self-check log, not assumed.
+- Reds: tests/test_memory_diagnostic_lp_target.py (intents 297cc470e).
+- Scope (as B's line in sec 9): this red shows one recorded LP change can move gate and learner at an
+  admissible row; it says nothing about rows the honest gate leaves open.

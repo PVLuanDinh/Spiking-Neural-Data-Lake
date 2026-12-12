@@ -667,7 +667,7 @@ def test_rb6_through_replay_reads_both_learners_as_the_design_probes_did():
         for arm, run in runs.items()
     }
     # probe_rb6_positive_control.out printed the grower's accuracies rounded to 4 places
-    # 2026-12-12 T4-DORMANCY RE-PIN (FINDING T4-ORACLE; signed by reviewers A+B): grower unseen-order
+    # 2026-12-12 T4-DORMANCY RE-PIN (FINDING T4-ORACLE; signed by A+B): grower unseen-order
     # e1 0.5551 -> 0.6208, e1-0 0.5519 -> 0.6451; equal on linux and win32 with T4_SIGN_LIVE False
     # at PR 23 866e2e9d2; cause = the sign draw dormant (0f7e322af), not platform; switching T4 on
     # moves it again. DIRECTION: both accuracies are HIGHER (better), so not a cost of dormancy in
@@ -793,13 +793,25 @@ def test_a_side_is_refused_unless_it_belongs_to_this_replay(tapped):
 
 # ---- the mode binding (the P3 panel's F1): a live tap never feeds a causal replay ----------------
 
-MODED = {"candidate": "lsm", "config": rp.R_B5_PERSISTENCE_WITNESS, "form": "carried", "window": 84}
+
+def _moded_spec(b):
+    return {
+        "candidate": "lsm",
+        "config": rp.R_B5_PERSISTENCE_WITNESS,
+        "form": "carried",
+        "window": b,
+    }
 
 
 @pytest.fixture(scope="module")
 def moded():
     """The 48-event fixture run three times (144 events), a live |LP| of 10 recorded at three sleep
-    rows: a live tap and a causal one then differ in what they hold, not only in their mode."""
+    rows: a live tap and a causal one then differ in what they hold, not only in their mode.
+    DATED 2026-12-12 (A+B, the (i-a) pattern on the LP red): the rows are T-8, T-4 and T, with T
+    from md.select_lp_target on the honest run (80 on linux; win32 with T4 off keeps the gate
+    open through refit 20, where 72/76/80 tapped identical weights); the tap sits at T + 4 (was
+    84)."""
+    t = md.select_lp_target("a", "live")[0]
     stream = _stamped()
     stream["events"] = [
         dict(e, t=i + 1, tick=2 * i + 1) for i, e in enumerate(stream["events"] * 3)
@@ -808,14 +820,14 @@ def moded():
         dict(s, tick=i + 1, brain_tick=2 * i + 2, event=i + 1)
         for i, s in enumerate(stream["sleep"] * 3)
     ]
-    for j in (72, 76, 80):
+    for j in (t - 8, t - 4, t):
         stream["sleep"][j - 1]["live_lp"] = 10.0
-    taps = {mode: replay(stream, "a", mode=mode, tap=84)["tap"] for mode in ("causal", "live")}
-    return stream, taps
+    taps = {mode: replay(stream, "a", mode=mode, tap=t + 4)["tap"] for mode in ("causal", "live")}
+    return stream, taps, _moded_spec(t + 4)
 
 
 def test_a_tap_carries_its_replays_mode_and_the_two_modes_tap_different_weights(moded):
-    _, taps = moded
+    _, taps, _ = moded
     assert "mode" in md._TAP_FIELDS
     assert (taps["causal"]["mode"], taps["live"]["mode"]) == ("causal", "live")
     assert taps["causal"]["w_at_b"]["crc_W"] != taps["live"]["w_at_b"]["crc_W"]
@@ -824,26 +836,26 @@ def test_a_tap_carries_its_replays_mode_and_the_two_modes_tap_different_weights(
 
 @pytest.mark.parametrize("arm", ["pool-copy", "pool-act", "pool-swap"])
 def test_a_tap_of_the_other_mode_is_refused_by_every_transport_arm(moded, arm):
-    stream, taps = moded
+    stream, taps, spec = moded
     with pytest.raises(ValueError, match="side tap mode"):
-        replay(stream, arm, mode="causal", pool=MODED, side=taps["live"])
+        replay(stream, arm, mode="causal", pool=spec, side=taps["live"])
     with pytest.raises(ValueError, match="side tap mode"):
-        replay(stream, arm, mode="live", pool=MODED, side=taps["causal"])
+        replay(stream, arm, mode="live", pool=spec, side=taps["causal"])
 
 
 def test_a_tap_without_its_mode_or_with_another_value_for_it_is_refused(moded):
-    stream, taps = moded
+    stream, taps, spec = moded
     stripped = {key: value for key, value in taps["causal"].items() if key != "mode"}
     with pytest.raises(ValueError, match="lacks a tap's fields"):
-        replay(stream, "pool-copy", mode="causal", pool=MODED, side=stripped)
+        replay(stream, "pool-copy", mode="causal", pool=spec, side=stripped)
     with pytest.raises(ValueError, match="side tap mode"):
-        replay(stream, "pool-copy", mode="causal", pool=MODED, side={**taps["causal"], "mode": 0})
+        replay(stream, "pool-copy", mode="causal", pool=spec, side={**taps["causal"], "mode": 0})
 
 
 @pytest.mark.parametrize("mode", ["causal", "live"])
 def test_a_tap_of_the_replays_own_mode_feeds_it(moded, mode):
-    stream, taps = moded
-    copied = replay(stream, "pool-copy", mode=mode, pool=MODED, side=taps[mode])
+    stream, taps, spec = moded
+    copied = replay(stream, "pool-copy", mode=mode, pool=spec, side=taps[mode])
     assert copied["mode"] == mode and copied["pool"]["encoder"] is not None
     md._validate_run(copied, stream, stream, "pool-copy", mode)
     assert len(copied["phi"]) == len(stream["events"])
