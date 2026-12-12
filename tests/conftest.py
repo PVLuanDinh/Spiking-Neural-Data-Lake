@@ -75,6 +75,23 @@ def _hermetic_home(tmp_path, monkeypatch):
     os.makedirs(tmp_path / "nord_home", exist_ok=True)
 
 
+def torch_threads_kept():
+    """Generator: remembers torch's thread count, puts it back when advanced past its yield."""
+    import torch
+
+    threads = torch.get_num_threads()
+    yield
+    torch.set_num_threads(threads)
+
+
+@pytest.fixture(autouse=True)
+def _restore_torch_threads():
+    """A test's torch.set_num_threads stays inside that test. Over a dozen tests pin one thread for
+    their digests and never put it back, so a later test in the same worker ran at one thread or at
+    the default depending on xdist order (test_agn_split went red on 2026-12-07; owed item 23)."""
+    yield from torch_threads_kept()
+
+
 # Restart tests (R2/R3/G9) spawn real child processes and refuse to run without a bounded
 # controller deadline. A battery stage that invokes pytest directly never created one, so the
 # promoted restart tests died with KeyError in an ordinary run (panel 04febad0, finding C1).
