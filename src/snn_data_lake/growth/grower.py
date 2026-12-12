@@ -341,7 +341,10 @@ def commit_percept(engine):
     groups = {}
     for u in due:
         groups.setdefault(engine._pending[u]["sleep"], []).append(u)
-    n_out = int(m.beta.shape[1])
+    # the REFIT's width (the decoupled batch instrument), never the live beta's: the online readout
+    # widens that one on a new category, and R4 is an identity (landing red, cloud trace 2026-12-12)
+    bb = engine._batch_beta
+    n_out = int((m.beta if bb is None else bb).shape[1])
     pruned, kept, slices = [], [], {}
     for birth in sorted(groups):
         members = groups[birth]
