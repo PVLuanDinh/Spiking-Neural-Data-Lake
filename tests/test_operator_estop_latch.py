@@ -60,9 +60,11 @@ def test_o1_a_cockpit_stop_holds_over_self_clear_ticks(brain):
 
 def test_o2_the_cockpit_home_clears_it_and_the_sidecar(brain):
     """GUARD red (passes on main by design): the operator's clear keeps working. Its mutant makes
-    the cockpit ticket non-deliberate, and this reds."""
-    _cockpit(brain, "EMERGENCY_STOP")
-    _clear_ticks(brain, 3)
+    the cockpit ticket non-deliberate, and this reds. The stop is a human's set at the arm itself,
+    so the mutant cannot weaken the STOP and leave the HOME's power untested (the first mutant
+    run, 12-11, found exactly that: a non-deliberate cockpit made a reflex stop, which any HOME
+    clears)."""
+    brain.brain.arm.arm.apply("EMERGENCY_STOP", deliberate=True)
     _cockpit(brain, "HOME")
     assert _st(brain)["stopped"] is False
     assert not os.path.exists(_latch_path()), "a cleared operator stop left its sidecar"
