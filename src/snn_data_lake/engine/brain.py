@@ -3511,6 +3511,8 @@ class Brain:
         """Fold this wake tick's REAL brain signals into the evolving self-model. valence is an
         honest approach/avoid scalar: mean curiosity learning-progress minus the cortisol level (if
         an arm cortisol pool is wired), clamped to [-1, 1]."""
+        # T4 (a) 2026-12-12 (A): abstained rows (silent or all-tie, answered from the prior) stay in
+        # this accuracy's denominator; readout-DEAD is never dropped
         acc = self.neuro.predict_accuracy if self.neuro is not None else 0.0
         grown = self.neuro.grown_units if self.neuro is not None else 0
         pfc = self.brain.arm.pfc
@@ -4022,6 +4024,8 @@ class Brain:
         leaves the signal unchanged (see SelfModel.observe), which is also the honest semantics --
         sleep makes no new self-prediction, so it has no new prediction error to report. Accuracy
         itself still updates through `self_predict_acc`."""
+        # T4 (a) 2026-12-12 (A): abstained rows (silent or all-tie, answered from the prior) stay in
+        # this accuracy's denominator; readout-DEAD is never dropped
         acc = self.neuro.predict_accuracy if self.neuro is not None else 0.0
         grown = self.neuro.grown_units if self.neuro is not None else 0
         self.self_model.observe(
@@ -4509,6 +4513,8 @@ class Brain:
         _ws = getattr(self, "workspace", None)
 
         grown = self.neuro.grown_units if self.neuro is not None else 0
+        # T4 (a) 2026-12-12 (A): abstained rows (silent or all-tie, answered from the prior) stay in
+        # this accuracy's denominator; readout-DEAD is never dropped
         acc = self.neuro.predict_accuracy if self.neuro is not None else 0.0
         sm = self.self_model.state()
         self_state = {

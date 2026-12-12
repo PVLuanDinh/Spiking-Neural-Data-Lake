@@ -185,9 +185,14 @@ def test_gate_constant_is_inside_the_bar():
 #: (port-golden rule: float bytes are platform-keyed; an unpinned platform skips, disclosed).
 #: RE-PINNED 2026-12-12 (A+B option (a), condition 3): moved by T4 (a) e50b20b9f (`decide`: an
 #: exact all-tie fired row answers the prior; ties from T4 10bd17fc0 signs). Only acc.npy and
-#: traj_acc.npy differ (1.0 -> 0.97435898). Old values, NOT carried over: linux 2774131907
-#: (611850094 / 853dae324), win32 2588457307 (d61846e5a / 395550a31). linux/x86_64 below is
-#: PR 23's cloud measurement; win32/AMD64 is re-measured on Luan's machine at the picked head.
+#: traj_acc.npy differ (1.0 -> 0.97435898): one held-out row the column-0 tie had answered
+#: correctly now answers the prior. Every other blob member is byte-equal; the gram flag stays OFF.
+#: EQUIVALENCE (A, 2026-12-12): the S1 fixture is the direct (flag-off) path; on the same data the
+#: direct path and the Gram path (gram_counts gram 1, fallback 0) both read acc 0.97435898 with 1
+#: abstention (decide_tied 1) of 39 held-out rows, and both read 1.0 with 0 at 968a849e5: the move
+#: is decide's, not the Gram side's. Old values, NOT carried over: linux 2774131907 (611850094 /
+#: 853dae324), win32 2588457307 (d61846e5a / 395550a31). linux/x86_64 below is PR 23's cloud
+#: measurement; win32/AMD64 is re-measured on Luan's machine at the picked head.
 PRE_BUILD_BLOB_CRC = {("linux", "x86_64"): 2278838076}
 
 

@@ -58,8 +58,9 @@ def _event(seq, x, cat):
     }
 
 
-# the 20 keys (19 until T4 (a) e50b20b9f, 2026-12-12) of NeurogenesisSelfImprove.state(),
-# hand-counted, none of them C
+# the 20 keys of NeurogenesisSelfImprove.state(), hand-counted, none of them C. DATED 2026-12-12
+# (A+B): 19 until T4 (a) e50b20b9f added the 20th, "decide_tied" (the abstention field: of the
+# refit's decide abstentions, the fired rows whose scores all tied exactly).
 STATE_KEYS = {
     "goal",
     "ticks",

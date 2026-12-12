@@ -514,10 +514,34 @@ def test_width_buys_next_category_accuracy_and_the_shuffled_grid_does_not():
             pytrace=False,
         )
 
+    # T4 (a) DISCLOSURE, 2026-12-12 (reviewer A): a CAP1 seed whose readout answered the prior on
+    # EVERY held-out row of its last refit is labelled DEAD and counted (readout-dead when any of
+    # those rows tied, no-spike otherwise). It stays in every denominator: its acc(1) is the
+    # prior's, which is the baseline (a) and (c) subtract, so the label changes no conjunct.
+    cap1_dead = {
+        s: (
+            "DEAD (readout-dead: I-signed lone unit)"
+            if real[(s, "CAP1")]["tied"]
+            else "DEAD (no spike)"
+        )
+        for s in L_SEEDS
+        if real[(s, "CAP1")]["heldout_n"]
+        and real[(s, "CAP1")]["abstentions"] >= real[(s, "CAP1")]["heldout_n"]
+    }
+    cap1 = [
+        (s, round(r["acc"], 3), r["abstentions"], r["tied"], r["heldout_n"])
+        for s, r in ((s, real[(s, "CAP1")]) for s in L_SEEDS)
+    ]
+    print(
+        f"CAP1 per seed (seed, acc, abstentions, tied, heldout_n): {cap1}; "
+        f"DEAD {len(cap1_dead)} of {len(L_SEEDS)}: {cap1_dead}"
+    )
+
     # --- the criterion: (a) AND (b) AND NOT (c) -- reached only once the baseline is real -------
     assert ca and cb and not cc, (
         f"(a) acc(16)-acc(1) t={ta:.3f} p={pa:.4f} diffs {[round(x, 3) for x in d_a]}; "
         f"(b) acc(16)-majority t={tb:.3f} p={pb:.4f}; "
         f"(c) the SHUFFLED grid t={tc:.3f} p={pc:.4f} -- it must NOT clear, and if it does the "
-        f"rise is the instrument's whatever (a) and (b) read"
+        f"rise is the instrument's whatever (a) and (b) read; CAP1 DEAD {len(cap1_dead)} of "
+        f"{len(L_SEEDS)}: {cap1_dead}"
     )
