@@ -56,7 +56,9 @@ At (64, 2048) on the pilot seeds: POOL - IDENTITY under the online probe (r1 ins
 whether they move in the same direction. Decides nothing.
 
 ## 5. Sample size [C6]
-- Pilot: fresh seeds claimed on SEEDS.md before any run (beyond 9699; claim pending), n_pilot = 10 (the IDENTITY red's
+- SEEDS (SEEDS.md claim via the battery thread, 2026-12-12): dev 9599 (unchanged); pilot 52000-52009; confirmatory
+  52010-52099 (hard upper bound 52099, replacing r1's 9610-9699); the sample-size simulation's numpy seed 52100.
+- Pilot: n_pilot = 10 (the IDENTITY red's
   UB at 0.02 needs it: at r1's online-probe SDs it passes with chance 0.93 at (64, 2048) and 0.36 at (700, 2048); a
   deterministic readout is expected to cut those SDs, and the pilot reports the pass chance at its own SDs). If the
   ridge pilot SDs give a red pass chance below 0.8 at true bias 0, the row stops BEFORE the confirmatory campaign and
