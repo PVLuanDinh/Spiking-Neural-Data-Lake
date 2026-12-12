@@ -471,6 +471,7 @@ class NGSNN:
         )
         self.last_abstentions_ = 0  # rows `decide` ANSWERED FROM THE PRIOR on its last call
         self.last_unanswerable_ = 0  # silent rows it could NOT answer (no prior) -- the defect
+        self.last_tied_ = 0  # T4 (a): fired rows whose scores all tie, answered from the prior
 
     # ---- LIF hidden-layer firing rates (Eq. 2-5), vectorized + batched over samples ----
     def _rates(self, X, W, b, batch=4096, return_state=False):
@@ -877,25 +878,36 @@ class NGSNN:
         argmax, because an instrument fix that moves a prediction it was not built to change is a
         second defect wearing a repair's clothes."""
         b = self.beta if beta is None else beta
-        pred = (S @ b).argmax(dim=1)
+        scores = S @ b
+        pred = scores.argmax(dim=1)
         # "no evidence" is read on the RATE row, not on the score: a zero SCORE can also arise from
         # a row that fired into a zero beta column, and that IS an answer the readout made --
         # overriding it would be this fix reaching past its own defect.
         silent = S.abs().sum(dim=1) == 0
+        # T4 (A+B option (a), 2026-12-12): a FIRED row whose scores ALL tie exactly (no epsilon;
+        # -0.0 == 0.0) carries no answer either -- a lone I-signed unit's bounded-solve row is all
+        # zero, and argmax would answer column 0 by tensor layout. Counted apart as `last_tied_`
+        # (readout-dead), inside the abstentions; a 1-ulp near tie still answers by argmax.
+        tied = ~silent & (scores == scores[:, :1]).all(dim=1)
         n_silent = int(silent.sum().item())
+        n_tied = int(tied.sum().item())
+        none = silent | tied
+        n_none = n_silent + n_tied
         # COUNT WHAT WAS ANSWERED FROM THE PRIOR, not what was silent. The first form counted
         # silent rows BEFORE this guard, so on a model with no prior -- an unfitted one, or (until
         # 2026-09-07) a RESTORED one -- it reported N abstentions while `decide` had in fact
         # answered column 0 N times: the disclosure counter read healthiest exactly where the
         # defect was live. Found by this arc's own panel.
-        if self.prior_class_ is not None and n_silent:
-            pred = torch.where(silent, torch.full_like(pred, int(self.prior_class_)), pred)
-            self.last_abstentions_ = n_silent
+        if self.prior_class_ is not None and n_none:
+            pred = torch.where(none, torch.full_like(pred, int(self.prior_class_)), pred)
+            self.last_abstentions_ = n_none
+            self.last_tied_ = n_tied
         else:
             self.last_abstentions_ = 0
+            self.last_tied_ = 0
         # a row with no evidence AND no prior to answer from is the retired defect still firing;
         # it is counted separately so it can never hide inside the abstention number.
-        self.last_unanswerable_ = 0 if self.prior_class_ is not None else n_silent
+        self.last_unanswerable_ = 0 if self.prior_class_ is not None else n_none
         return pred
 
     def predict(self, X):

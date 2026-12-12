@@ -350,6 +350,7 @@ ENGINE_STATE = {
     "_readout_charge": ("process", _INSTR),
     "_abstentions": ("process", _INSTR + " (the last decide's count)"),
     "_unanswerable": ("process", _INSTR + " (the last decide's count)"),
+    "_decide_tied": ("process", _INSTR + " (the last decide's count)"),
     "_heldout_n": ("process", _INSTR),
     # process: per-refit reports and counters
     "baselines": ("process", _REPORT + " (the blob carries the matched floors only)"),
@@ -812,6 +813,7 @@ class NeurogenesisSelfImprove:
         # `decide`'s fallback counts for the LAST REFIT (never the last tick) -- see _record_decide
         self._abstentions = 0
         self._unanswerable = 0
+        self._decide_tied = 0  # T4 (a): of the abstentions, fired rows whose scores all tied
         self._heldout_n = 0
         #: [(depth, layer, sign)] index-aligned with `self._model.W` rows -- every grown unit's
         #: cortical home. Maintained across BOTH growth (new units appended) and PRUNE (survivors
@@ -2016,6 +2018,7 @@ class NeurogenesisSelfImprove:
         scoring-path record pre-registered a per-fit disclosure; this is it."""
         self._abstentions = int(getattr(model, "last_abstentions_", 0) or 0)
         self._unanswerable = int(getattr(model, "last_unanswerable_", 0) or 0)
+        self._decide_tied = int(getattr(model, "last_tied_", 0) or 0)
         self._heldout_n = int(n_heldout)
 
     def state(self):
@@ -2040,6 +2043,7 @@ class NeurogenesisSelfImprove:
             "decide_prior_class": (None if self._model is None else self._model.prior_class_),
             "decide_abstentions": self._abstentions,
             "decide_unanswerable": self._unanswerable,
+            "decide_tied": self._decide_tied,
             "decide_heldout_n": self._heldout_n,
             # L1c: the online readout's own charge
             "online_readout": (

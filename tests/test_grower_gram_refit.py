@@ -181,7 +181,12 @@ def test_gate_constant_is_inside_the_bar():
 
 #: crc32 of the flag-off refit fixture's growth_state_bytes, measured on PR 23 611850094 (BEFORE
 #: this build) and on 853dae324+ in the cloud box (Linux x86_64, CPython 3.14t): equal (A, 12-11)
-PRE_BUILD_BLOB_CRC = 2774131907
+PRE_BUILD_BLOB_CRC = 2278838076
+#: RE-PINNED 2026-12-12 (A+B option (a), condition 3): was 2774131907 (611850094 / 853dae324).
+#: Moved by T4 (a) e50b20b9f (`decide`: an exact all-tie fired row answers the prior; ties from T4
+#: 10bd17fc0 signs). Only acc.npy and traj_acc.npy differ (1.0 -> 0.97435898): one held-out row the
+#: column-0 tie had answered correctly now answers the prior. Every other blob member is byte-
+#: equal; the gram flag stays OFF.
 
 
 @pytest.mark.skipif(

@@ -58,7 +58,9 @@ def _event(seq, x, cat):
     }
 
 
-STATE_KEYS = {  # the 19 keys of NeurogenesisSelfImprove.state(), hand-counted, none of them C
+# the 20 keys (19 until T4 (a) e50b20b9f, 2026-12-12) of NeurogenesisSelfImprove.state(),
+# hand-counted, none of them C
+STATE_KEYS = {
     "goal",
     "ticks",
     "observed",
@@ -70,6 +72,7 @@ STATE_KEYS = {  # the 19 keys of NeurogenesisSelfImprove.state(), hand-counted, 
     "decide_prior_class",
     "decide_abstentions",
     "decide_unanswerable",
+    "decide_tied",  # T4 (a) e50b20b9f, 2026-12-12 (A+B): the tied share of the abstentions
     "decide_heldout_n",
     "online_readout",
     "readout_charge",
@@ -143,7 +146,7 @@ def test_c_stays_out_of_state():
     engine = _engine()
     _observe(engine, 8)
     # The whole key set is pinned, so a key under ANY name (state()["C"], "n_transitions") fails.
-    assert len(STATE_KEYS) == 19  # hand-counted
+    assert len(STATE_KEYS) == 20  # hand-counted; was 19 before T4 (a) e50b20b9f (2026-12-12)
     assert set(engine.state()) == STATE_KEYS
 
 
