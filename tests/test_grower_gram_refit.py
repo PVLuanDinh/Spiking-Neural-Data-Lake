@@ -192,8 +192,9 @@ def test_gate_constant_is_inside_the_bar():
 #: abstention (decide_tied 1) of 39 held-out rows, and both read 1.0 with 0 at 968a849e5: the move
 #: is decide's, not the Gram side's. Old values, NOT carried over: linux 2774131907 (611850094 /
 #: 853dae324), win32 2588457307 (d61846e5a / 395550a31). linux/x86_64 below is PR 23's cloud
-#: measurement; win32/AMD64 is re-measured on Luan's machine at the picked head.
-PRE_BUILD_BLOB_CRC = {("linux", "x86_64"): 2278838076}
+#: measurement; win32/AMD64 measured on Luan's machine 2026-12-11 22:00 CST at 2fb8df4a1
+#: (.venv-lake, CPython 3.14.6 free-threading, torch 2.11.0+cu128, native 918dabe93a8c).
+PRE_BUILD_BLOB_CRC = {("linux", "x86_64"): 2278838076, ("win32", "AMD64"): 3099923108}
 
 
 @pytest.mark.skipif(
