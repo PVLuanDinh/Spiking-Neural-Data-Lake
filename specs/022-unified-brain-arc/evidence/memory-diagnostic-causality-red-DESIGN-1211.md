@@ -143,3 +143,30 @@ first.
 - A + B CONFIRMED df80ff841 (2026-12-11 00:32Z, relayed). A's notes, no change now: the buffer digest is
   exact within one platform (as phi); it costs O(buffer) per event, so it is not switched on in a counted
   or long run without a scale line. Any further latent red behind this one goes back to A + B.
+
+## 9. Vacuity precondition on the registered cuts (A + B ruling (i-a), 2026-12-12 05:44Z, relayed); built
+
+- DATED PRE-DATA LINE (2026-12-12): the registered cut 40 becomes 38 under the T4-off default
+  (neurogenesis_engine.T4_SIGN_LIVE = False). Evidence: the cut sweep
+  /mnt/project-files/g3/memdiag-cut-sweep-t4off-1212.json. The red fires iff the honest pool-act phi
+  first differs at c - 1; with T4 off it fires at 21, 25, 27-31, 35, 37, 38, 41, cannot be reached at 34,
+  36, 42-47, and the tap-revision refusals are at 19 and 26.
+- Rule (built in `select_cuts`, used by the self-check): for each registered cut c, step down through
+  c, c-1, ..., c-7 (block CUT_BLOCK = 8, staying above b) and take the first admissible cut. A cut is
+  admissible only when the mutated suffix reaches it, the pool-act replay accepts the mutated tap, and
+  the HONEST run's pool-act phi first differs from the mutated run at c - 1. The precondition reads the
+  honest run only, never the leak's verdict. A refused cut ("tap refused") is inadmissible. An empty
+  block raises "REFUSED: no admissible cut in the block". Every run logs the registered and selected
+  cuts and the refusals ("registered (24, 32, 40) selected (24, 32, 38) (refused: 40 vacuous, 39
+  vacuous)").
+- Record line (condition 5): the leaky_activity red was born at df80ff841 on the signed engine, and
+  with the flag off it was already [T, T, F] there. Cut 40 was vacuous with T4 off from the start; the
+  T4 dormancy did not break it.
+- Reds a9ada9426: 40 -> 38 with 40 and 39 vacuous; the mutant bites at 38 (verdict True, leaky_activity
+  and leaky_tap [T, T, T]); honest-only (leaks made honest select the same cuts); registered 44 -> 41 with
+  44 "did not reach"; `_first_diff` patched to None -> no admissible cut.
+- tests/test_memory_diagnostic.py now reads the selected cuts through a module fixture. DATED RE-PIN
+  (report-only, for A + B to sign): r1 pool-copy leak_predictions [False, True, True] -> [True, True,
+  True], because at 38 the pool-copy argmax red also bites.
+- (B, low) Scope: this red only catches a leak whose first difference lands at c - 1. Any broader leak
+  claim needs its own owed row (battery-owed log).

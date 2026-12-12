@@ -1912,6 +1912,52 @@ def _first_diff(a, b):
     return next((i for i, (x, y) in enumerate(zip(a, b, strict=True)) if x != y), None)
 
 
+# Vacuity precondition on the REGISTERED cuts (A+B 2026-12-12 05:44Z, ruling (i-a); dated pre-data line
+# in memory-diagnostic-causality-red-DESIGN-1211.md): registered cuts stay b + 8k. A cut is ADMISSIBLE
+# when, on the HONEST run alone (never on whether a red fires), the mutation reaches the final W, the
+# pool-act side tap replays, and pool-act's honest phi first differs at c - 1 (first at c: the
+# leaky-activity red's one-slot shift has nothing to show, vacuous by construction). An inadmissible
+# registered cut steps DOWN within its own block c - 7 .. c (never to b or below); a block with none
+# fails the gate. The red catches a first difference at exactly c - 1 only (B): any broader leak claim
+# is its own owed row.
+CUT_BLOCK = 8
+
+
+def select_cuts(stream, spec, *, b, registered):
+    """(selected cuts, log): each registered cut, or the highest admissible cut in its block; the log
+    names every cut tried and why it was refused ("did not reach", "tap refused", "vacuous")."""
+    honest = replay(stream, "a", tap=b)
+    final_w = honest["refits"][-1]["fingerprint"]["W"] if honest["refits"] else None
+    base = replay(stream, "pool-act", pool=spec, side=honest["tap"])
+    selected, log = [], []
+    for reg in registered:
+        steps, pick = [], None
+        for c in range(reg, max(b, reg - CUT_BLOCK), -1):
+            changed = mutate_suffix(stream, c, stream["seed"] + c)
+            mutated = replay(changed, "a", tap=b)
+            if not (mutated["refits"] and mutated["refits"][-1]["fingerprint"]["W"] != final_w):
+                steps.append({"cut": c, "why": "did not reach"})
+                continue
+            try:
+                other = replay(changed, "pool-act", pool=spec, side=mutated["tap"])
+            except ValueError as error:
+                steps.append({"cut": c, "why": "tap refused", "detail": str(error)[:120]})
+                continue
+            if _first_diff(base["phi"], other["phi"]) != c - 1:
+                steps.append({"cut": c, "why": "vacuous"})
+                continue
+            pick = c
+            break
+        if pick is None:
+            raise ValueError(
+                f"REFUSED: no admissible cut in the block {max(b + 1, reg - CUT_BLOCK + 1)}..{reg} "
+                f"of registered cut {reg}: {steps}"
+            )
+        selected.append(pick)
+        log.append({"registered": reg, "selected": pick, "steps": steps})
+    return tuple(selected), log
+
+
 # 2.10: R-a2's three cuts (all after b) on pool-copy and pool-act. Each stream, the recording and its
 # suffix mutation, is tapped afresh (a side tap belongs to its own stream); the grower's predictions
 # at t <= cut must be unchanged, and the re-taken weights at b equal the original's.
@@ -2487,8 +2533,16 @@ def main():
         assert channels["verdict"], channels
         timing = check_transport_timing(fixture, b=fixture_b, late=8)
         assert timing["verdict"], timing
+        # registered b + 8k = 24/32/40; the vacuity precondition may step one down in its block
+        # (A+B 2026-12-12 (i-a); with the T4 sign draw off, 40 -> 38): logged on every run
+        registered_cuts = (24, 32, 40)
+        cuts, cut_log = select_cuts(fixture, spec, b=fixture_b, registered=registered_cuts)
+        print(
+            f"G1(c) causality cuts: registered {registered_cuts} selected {cuts} "
+            f"(refused: {[(s['cut'], s['why']) for r in cut_log for s in r['steps']]})"
+        )
         causality = check_transport_causality(
-            fixture, spec, b=fixture_b, cuts=(24, 32, 40), registered=True
+            fixture, spec, b=fixture_b, cuts=cuts, registered=True
         )
         assert causality["verdict"], causality
         read_only = check_tap_read_only(fixture, b=fixture_b)
@@ -2502,7 +2556,7 @@ def main():
         print(
             f"G1(c) transport on the 48-event fixture at b {fixture_b}: channels, timing (late tap "
             f"fails ii: {timing['red']['late_fails_ii']}, i: {timing['red']['late_fails_i']}), "
-            f"causality at cuts 24/32/40 (leaky tap changed {causality['red']['leaky_tap']}, "
+            f"causality at cuts {'/'.join(map(str, cuts))} (leaky tap changed {causality['red']['leaky_tap']}, "
             f"leaky activity {causality['red']['leaky_activity']}, argmax-only "
             f"{causality['red']['leak_predictions']}), "
             "tap read-only (writing tap changed it), encoder norm and refusals OK"
