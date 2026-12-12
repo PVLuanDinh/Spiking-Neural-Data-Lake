@@ -181,6 +181,29 @@ def broken_control():
     return f32[0] != f32[1], i64[0] == i64[1]
 
 
+# distinct-from: gates/gradient_claim_gate.py::verdict_for -- a learning-rule separation verdict, no tick equality
+# distinct-from: instruments/pool_selection.py -- red() compares finished replays' prefixes; this REUSES recurrent_pool's R-b3 check
+def pool_arm(percepts=64, red_percepts=None):
+    """The hosted reservoir arm (D3 Change A, gate before rule). It REUSES recurrent_pool's own
+    R-b3 equality (`check_r_b3`: the engine's KernelLsmPool at (P, threads) in R_B3_HOSTED, which
+    holds this gate's P=8 at T=1 and T=4 and the lineage P=1; every step's activity, phi, the final
+    state and the state CHAIN at every percept boundary) and its red (`check_r_b3_hosted_red`: the
+    float-accumulation twin summed in an unseeded order must change the chain against the stored
+    order, which itself must repeat). -> {settings, equal, red_fired}."""
+    from snn_data_lake.reservoir import recurrent_pool as rp
+
+    eq = rp.check_r_b3("lsm", rp.R_B3_WITNESS["lsm"], percepts=percepts, forms=("carried",))
+    red = rp.check_r_b3_hosted_red(
+        "lsm", percepts=rp.R_B3_PERCEPTS if red_percepts is None else red_percepts
+    )
+    return {
+        "settings": eq["numbers"]["settings"],
+        "equal": bool(eq["verdict"]),
+        "red_fired": bool(red["verdict"]),
+        "red_numbers": {k: v for k, v in red["numbers"].items() if k != "config"},
+    }
+
+
 def measure_frac_bits(candidates=(4, 6, 8, 10, 12, 14, 16, 20, 24)):
     """-> (bits, sweep, red_bits). Smallest candidate whose trains equal the FP64 reference,
     the full sweep, and a coarse-bits value PROVEN to diverge (the measurement's red)."""
@@ -247,7 +270,13 @@ def main(argv=None) -> int:
             f"({detail}); V_c={v_c} V_ermv={v_ermv}; broken control: f32 order arms diverged, "
             f"int64 arms agreed; frac_bits={bits} (measured)"
         )
-        return 0 if ok else 1
+        pool = pool_arm()
+        print(
+            f"determinism gate [{mode[2:]}] pool arm (KernelLsmPool, R-b3 settings "
+            f"{pool['settings']}): records {'EQUAL' if pool['equal'] else 'DIVERGED'}; "
+            f"float-twin red {'FIRED' if pool['red_fired'] else 'DID NOT FIRE (vacuous equality)'}"
+        )
+        return 0 if ok and pool["equal"] and pool["red_fired"] else 1
 
     # Bare invocation (run_selfchecks): the cheap wiring check -- both control arms + one
     # tiny thread pair, never the full sweep.

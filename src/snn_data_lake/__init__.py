@@ -556,6 +556,8 @@ REGIONS = {
         "neural_sampling",
         # G1(b) pool-selection benchmark: the winner, g1 LSM, as a streaming pool
         "recurrent_pool",
+        # D3 per-tick threshold, off the live path after a powered null (P8 scale-retest EXEMPT)
+        "d3_per_tick",
         # specs/022 T045: learnable OU bootstrap through the SAME plasticity path (FR-033)
         "spontaneous_activity",
     ],

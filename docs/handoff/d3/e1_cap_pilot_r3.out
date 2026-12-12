@@ -1,0 +1,29 @@
+pilot seeds [362, 363, 364, 365], upper-confidence factor 1.7276, guard reps 20000
+stream rank1: gain-1 mean drive 0.88900 vs k 0.66545 (+33.6%), rate-matched REQUIRED
+stream multi: gain-1 mean drive 3.18416 vs k 0.66545 (+378.5%), rate-matched REQUIRED
+stream wake: gain-1 mean drive 0.73646 vs k 0.66545 (+10.7%), rate-matched REQUIRED
+== F_M: m = 16, target power 0.9875
+C1   rank1 adapt-const: mean +0.7446 sd 0.0617 sigma_plan 0.1067 delta 0.3723 n_fixed 4 n_cap 4 looks [4] guard PASS null 0.0255 power 0.9909
+C2   rank1 adapt-cmatch: mean +0.5627 sd 0.0270 sigma_plan 0.0467 delta 0.2813 n_fixed 4 n_cap 4 looks [4] guard PASS null 0.0255 power 1.0000
+C3a  rank1 adapt-best_gain: mean +0.1939 sd 0.0837 sigma_plan 0.1446 delta 0.1000 (NI) n_fixed 39 n_cap 40 looks [10, 20, 30, 40] guard PASS null 0.0253 power 0.9882
+C3b  rank1 adapt-best_single: mean +0.1975 sd 0.0916 sigma_plan 0.1583 delta 0.1000 n_fixed 47 n_cap 48 looks [12, 24, 36, 48] guard PASS null 0.0264 power 0.9895
+C4   rank1 adapt-broken: mean -0.0924 sd 0.0519 sigma_plan 0.0897 delta 0.1000 n_fixed 17 n_cap 17 looks [5, 9, 13, 17] guard PASS null 0.0239 power 0.9886
+RM   rank1 adapt-ratematched: mean +0.4844 sd 0.0427 sigma_plan 0.0737 delta 0.2422 n_fixed 5 n_cap 5 looks [5] guard PASS null 0.0266 power 0.9992
+C1   multi adapt-const: mean +0.5053 sd 0.1127 sigma_plan 0.1947 delta 0.2527 n_fixed 13 n_cap 13 looks [5, 9, 13] guard PASS null 0.0254 power 0.9891
+C2   multi adapt-cmatch: mean +0.5169 sd 0.0443 sigma_plan 0.0764 delta 0.2584 n_fixed 4 n_cap 4 looks [4] guard PASS null 0.0255 power 0.9871
+C3a  multi adapt-best_gain: mean +0.1026 sd 0.1244 sigma_plan 0.2148 delta 0.1000 (NI) n_fixed 84 n_cap 86 looks [22, 43, 65, 86] guard PASS null 0.0255 power 0.9876
+C3b  multi adapt-best_single: mean +0.1521 sd 0.1076 sigma_plan 0.1858 delta 0.1000 n_fixed 63 n_cap 65 looks [17, 33, 49, 65] guard PASS null 0.0254 power 0.9888
+C4   multi adapt-broken: mean -0.0166 sd 0.0460 sigma_plan 0.0795 delta 0.1000 n_fixed 14 n_cap 14 looks [5, 10, 14] guard PASS null 0.0261 power 0.9902
+RM   multi adapt-ratematched: mean +0.5261 sd 0.0788 sigma_plan 0.1361 delta 0.2630 n_fixed 8 n_cap 8 looks [4, 8] guard PASS null 0.0250 power 0.9958
+== F_T: m = 11, target power 0.9818
+T1   rank1 broken-const: mean +0.8370 sd 0.0581 sigma_plan 0.1004 delta 0.4185 n_fixed 4 n_cap 4 looks [4] guard PASS null 0.0255 power 0.9990
+T2   rank1 broken-tmatch: mean +0.5488 sd 0.0627 sigma_plan 0.1082 delta 0.2744 n_fixed 5 n_cap 5 looks [5] guard PASS null 0.0266 power 0.9840
+T3a  rank1 broken-best_gain: mean +0.2862 sd 0.0585 sigma_plan 0.1011 delta 0.1000 (NI) n_fixed 19 n_cap 20 looks [5, 10, 15, 20] guard PASS null 0.0265 power 0.9855
+T3b  rank1 broken-best_single: mean +0.2898 sd 0.0756 sigma_plan 0.1305 delta 0.1449 n_fixed 16 n_cap 16 looks [4, 8, 12, 16] guard PASS null 0.0239 power 0.9840
+T1   multi broken-const: mean +0.5219 sd 0.1365 sigma_plan 0.2358 delta 0.2609 n_fixed 16 n_cap 16 looks [4, 8, 12, 16] guard PASS null 0.0239 power 0.9836
+T2   multi broken-tmatch: mean +0.5193 sd 0.1061 sigma_plan 0.1834 delta 0.2597 n_fixed 11 n_cap 11 looks [6, 11] guard PASS null 0.0249 power 0.9875
+T3a  multi broken-best_gain: mean +0.1192 sd 0.1428 sigma_plan 0.2466 delta 0.1000 (NI) n_fixed 102 n_cap 106 looks [27, 53, 80, 106] guard PASS null 0.0238 power 0.9818
+T3b  multi broken-best_single: mean +0.1687 sd 0.1204 sigma_plan 0.2080 delta 0.1000 n_fixed 74 n_cap 75 looks [19, 38, 57, 75] guard PASS null 0.0248 power 0.9814
+E1 CAMPAIGN CAP = 106 (max over contrasts)
+wake pilot d_const: per-seed [2.7279, 0.6757, 0.5706, 2.3491] mean +1.5808
+wake pilot d_ratematched: per-seed [0.8886, -0.0972, -0.2751, 0.5266] mean +0.2607
