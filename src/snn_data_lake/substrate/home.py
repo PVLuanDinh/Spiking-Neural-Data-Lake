@@ -47,6 +47,7 @@ import threading
 import zipfile
 
 from snn_data_lake.substrate.binlog import (
+    WRITES_OFF,
     BinLog,
     pack_episode,
     pack_fact,
@@ -377,6 +378,88 @@ def _guard_armed():
     return bool(os.environ.get("PYTEST_CURRENT_TEST") or os.environ.get("SNDL_LIVE_HOME_GUARD"))
 
 
+#: THE ONE OPT-IN to the live home (2026-12-11 live-lake leak row). Set only by the live daemon's
+#: launchers (learn_daemon.bat, integrations/packaging/snn_ui_main.py); a grep red pins that list.
+LIVE_HOME_OK = "SNDL_LIVE_HOME_OK"
+
+
+def _live_ok():
+    """True only where the live daemon's launcher opted in AND no tripwire is armed (an armed guard
+    always wins: a test or a self-check can never opt into the live lake)."""
+    return os.environ.get(LIVE_HOME_OK) == "1" and not _guard_armed()
+
+
+def os_profile_dir():
+    """The account's profile directory from the OS, never from HOME/USERPROFILE (reviewer B,
+    2026-12-11): the account database on POSIX, the shell's Profile known folder on Windows. Raises
+    if it cannot be read; every caller counts a raise as live (fail-closed). ONE resolver: PR 23's
+    live predicate (`Brain._g9_on_live_home`) uses this one too."""
+    if sys.platform == "win32":
+        import ctypes
+        import uuid
+        from ctypes import wintypes
+
+        class _GUID(ctypes.Structure):
+            _fields_ = [("data", ctypes.c_ubyte * 16)]
+
+        folder = _GUID()
+        folder.data[:] = uuid.UUID("5E6C858F-0E22-4760-9AFE-EA3317B67173").bytes_le  # Profile
+        out = ctypes.c_wchar_p()
+        shell = ctypes.windll.shell32
+        shell.SHGetKnownFolderPath.argtypes = [
+            ctypes.POINTER(_GUID),
+            wintypes.DWORD,
+            wintypes.HANDLE,
+            ctypes.POINTER(ctypes.c_wchar_p),
+        ]
+        hr = shell.SHGetKnownFolderPath(ctypes.byref(folder), 0, None, ctypes.byref(out))
+        try:
+            if hr != 0 or not out.value:
+                raise OSError(f"SHGetKnownFolderPath(Profile) failed: {hr}")
+            return out.value
+        finally:
+            ctypes.windll.ole32.CoTaskMemFree(out)
+    import pwd
+
+    return pwd.getpwuid(os.getuid()).pw_dir
+
+
+def _refuse_live_both(p, what="home"):
+    """The live home by BOTH spellings: `_default_live_home()` (expanduser, which a decoy
+    HOME/USERPROFILE moves) and the OS-resolved profile's lake (which it does not). An unreadable
+    OS profile refuses: fail-closed."""
+    _refuse_if_live(p, _resolve(_default_live_home()), what=what)
+    try:
+        os_live = os.path.join(os_profile_dir(), ".snn_data_lake")
+    except Exception as e:
+        raise LiveHomeRefused(
+            f"{what} refused (fail-closed): the OS profile could not be read ({type(e).__name__})"
+        ) from None
+    _refuse_if_live(p, _resolve(os_live), what=what)
+
+
+def _refuse_live_by_default(p, what="home"):
+    """Default-deny: every process is refused the live home unless its launcher opted in."""
+    try:
+        _refuse_live_both(p, what=what)
+    except LiveHomeRefused as e:
+        raise LiveHomeRefused(
+            f"{e} -- the live home is default-deny: point NORD_HOME at a scratch dir, or (the live "
+            f"daemon's launcher only) set {LIVE_HOME_OK}=1"
+        ) from None
+
+
+@contextlib.contextmanager
+def writes_off(off=True):
+    """Scope in which every BinLog write is skipped (the persist-off funnel). `off=False` leaves the
+    current scope as it is, so a persist=True call nested inside a persist=False one stays off."""
+    tok = WRITES_OFF.set(bool(off) or WRITES_OFF.get())
+    try:
+        yield
+    finally:
+        WRITES_OFF.reset(tok)
+
+
 def home():
     """The durable persistence dir. `NORD_HOME` overrides; default is ~/.snn_data_lake. Created on demand.
 
@@ -400,7 +483,9 @@ def home():
             raise LiveHomeRefused(
                 f"home refused (network): {p} -- a share is never an isolated home"
             )
-        _refuse_if_live(p, _resolve(_default_live_home()))
+        _refuse_live_both(p)
+    elif not _live_ok():  # default-deny (2026-12-11): refuse BEFORE creating, never fall back
+        _refuse_live_by_default(_resolve(d))
     os.makedirs(d, exist_ok=True)
     if under_test:  # panel: the shared alias scan too (hardlinked / symlinked lake files)
         require_isolated_home()
@@ -487,7 +572,10 @@ def assert_not_live_home(path, live_home=None):
         "\\\\"
     ):  # the loopback admin share (C$) names a local drive realpath cannot fold
         raise LiveHomeRefused(f"home refused (network): {p} -- a share is never an isolated home")
-    _refuse_if_live(p, _resolve(live_home if live_home is not None else _default_live_home()))
+    if live_home is None:  # both spellings of the live home (reviewer B, 12-11): a decoy
+        _refuse_live_both(p)  # HOME/USERPROFILE moves expanduser, never the OS profile
+    else:
+        _refuse_if_live(p, _resolve(live_home))
     return p
 
 
@@ -793,7 +881,11 @@ def _log(path=None, dedup=True):
     resolved = _resolve(path)
     # the default path went through home(); an explicit one must be refused the same way
     if explicit and _guard_armed():
-        _refuse_if_live(resolved, _resolve(_default_live_home()), what="lake path")
+        _refuse_live_both(resolved, what="lake path")
+    elif explicit and not _live_ok():
+        _refuse_live_by_default(resolved, what="lake path")
+    if WRITES_OFF.get() and not os.path.exists(path):
+        return _AbsentLog(path)  # persist-off: constructing a BinLog would CREATE the file
     key = (os.path.normcase(resolved), bool(dedup))
     with _LOG_LOCK:
         log = _LOG_CACHE.get(key)
@@ -807,6 +899,38 @@ def _log(path=None, dedup=True):
         if log is None:
             log = _LOG_CACHE[key] = BinLog(path, dedup=key[1])
         return log
+
+
+class _AbsentLog:
+    """The lake as a persist-off scope sees it when the file does not exist: empty, and every write
+    skipped and counted, like BinLog's funnel. Never cached, so the first real write after the scope
+    ends constructs the real BinLog."""
+
+    def __init__(self, path):
+        self.path, self.skipped_writes = path, 0
+
+    def append(self, payload):
+        self.skipped_writes += 1
+        return False
+
+    def extend(self, payloads):
+        self.skipped_writes += sum(1 for _ in payloads)
+        return 0
+
+    def count(self):
+        return 0
+
+    def tag_count(self, tag):
+        return 0
+
+    def replay(self, upto=None):
+        return iter(())
+
+    def replay_located(self, start=None, upto=None):
+        return iter(())
+
+    def stale(self):
+        return False
 
 
 class KnowledgeLog:
