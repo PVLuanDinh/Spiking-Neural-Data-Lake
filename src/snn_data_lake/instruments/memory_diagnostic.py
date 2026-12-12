@@ -1518,10 +1518,12 @@ def mutate_suffix(stream, t_star, seed):
     return changed
 
 
-def _lp_sensitive_red(arm="a", mode="live"):
-    """A single recorded LP change must alter replay's gate and learner."""
-    if mode not in ("live", "causal"):
-        raise ValueError("unknown replay mode")
+LP_OFFSETS = (8, 4)  # the two LP rows planted before the target (rows T-8, T-4), as in the red
+
+
+def _lp_stream(target=None, mode="live", extra=False):
+    """The 48-event fixture run three times (144 events). With a target: LP 10 at rows T-8 and T-4,
+    and at T itself when `extra`. Without one: the HONEST stream (no LP planted)."""
     stream = _synthetic_stream()
     stream["events"] = [
         dict(event, t=i + 1, tick=i * 2 + 1) for i, event in enumerate(stream["events"] * 3)
@@ -1530,16 +1532,49 @@ def _lp_sensitive_red(arm="a", mode="live"):
         dict(row, tick=i + 1, brain_tick=i * 2 + 2, event=i + 1)
         for i, row in enumerate(stream["sleep"] * 3)
     ]
-    target = 92 if arm == "f64" else 80
-    rows = stream["sleep"] if mode == "live" else stream["events"]
-    field = "live_lp" if mode == "live" else "causal_lp"
-    for event_index in (target - 8, target - 4):
-        rows[event_index - 1][field] = 10.0
-    base = replay(stream, arm, mode)
-    changed = copy.deepcopy(stream)
-    changed_rows = changed["sleep"] if mode == "live" else changed["events"]
-    changed_rows[target - 1][field] = 10.0
-    altered = replay(changed, arm, mode)
+    if target is not None:
+        rows = stream["sleep"] if mode == "live" else stream["events"]
+        field = "live_lp" if mode == "live" else "causal_lp"
+        for event_index in [target - k for k in LP_OFFSETS] + ([target] if extra else []):
+            rows[event_index - 1][field] = 10.0
+    return stream
+
+
+def select_lp_target(arm="a", mode="live", *, registered=None):
+    """A+B 2026-12-12 (the (i-a) pattern on the LP red): step from the registered row by the
+    stream's refit_every and take the first T whose rows T-8, T-4 and T all land on refits where the
+    HONEST run's gate (no LP planted) is CLOSED, with at least two gate reads after T for the flip.
+    Only the honest run is read, never the leak's outcome. Returns (T, log); an empty block raises.
+    Win32 with T4 off: the honest gate stays open through refit 20, so the registered 80 is vacuous
+    there (lp_probe 1212)."""
+    if mode not in ("live", "causal"):
+        raise ValueError("unknown replay mode")
+    reg = int(registered if registered is not None else (92 if arm == "f64" else 80))
+    stream = _lp_stream(mode=mode)
+    honest = replay(stream, arm, mode)
+    closed = {int(v["event"]) for v in honest["gate_verdicts"] if not v["verdict"]}
+    reads = sorted(int(v["event"]) for v in honest["gate_verdicts"])
+    step = int(stream["config"]["refit_every"])
+    refused = []
+    for t in range(reg, len(stream["events"]) + 1, step):
+        if sum(1 for e in reads if e > t) < 2:
+            refused.append((t, "no room after"))
+            break
+        if all(r in closed for r in [t - k for k in LP_OFFSETS] + [t]):
+            return t, {"registered": reg, "selected": t, "refused": refused}
+        refused.append((t, "gate open"))
+    raise ValueError(f"REFUSED: no admissible LP target from row {reg} ({arm}, {mode}): {refused}")
+
+
+def _lp_sensitive_red(arm="a", mode="live", *, target=None):
+    """A single recorded LP change must alter replay's gate and learner. The target row is the one
+    `select_lp_target` admits on the honest run unless given (a caller pinning a row)."""
+    if mode not in ("live", "causal"):
+        raise ValueError("unknown replay mode")
+    if target is None:
+        target = select_lp_target(arm, mode)[0]
+    base = replay(_lp_stream(target, mode), arm, mode)
+    altered = replay(_lp_stream(target, mode, extra=True), arm, mode)
     return any(
         a["verdict"] != b["verdict"]
         for a, b in zip(base["gate_verdicts"], altered["gate_verdicts"], strict=True)
@@ -2421,6 +2456,12 @@ def main():
         assert check_r_a3(fixture)["red"]
         assert check_r_a2(fixture)["verdict"]
         assert check_r_a4(fixture)["verdict"]
+        for _arm, _mode in (("a", "live"), ("a", "causal"), ("f64", "live")):
+            _sel = select_lp_target(_arm, _mode)[1]
+            print(
+                f"LP red target ({_arm}, {_mode}): registered {_sel['registered']} "
+                f"selected {_sel['selected']} (refused: {_sel['refused']})"
+            )
         assert _lp_sensitive_red("a", "causal")
         categories = [event["c"] for event in fixture["events"]]
         assert (
