@@ -35,7 +35,7 @@ Checked so far only by the related test files in the cloud (no battery).
   gradient_claim_gate UNDETERMINABLE = 1 (`_refit_record`, from the step 8 commit, now declared) and p4c_ratchet
   tools 32 > 30 (the two runners, now in a governed module). Run here after the fix: gradient_claim_gate OK,
   p4c_ratchet --assert OK, dormancy_gate OK.
-- rb6 (`test_memory_diagnostic`): cloud-environment red only.
+- rb6 (`test_memory_diagnostic`): cloud-environment red only. DATED 2026-12-12 (A+B): NOT purely a cloud red: its cloud reading moved (0.5614/0.5636 -> 0.6208/0.6451) when the T4 sign draw went dormant (0f7e322af). It is judged on win32 with T4 off (the default); if it fails there it is a T4-dormancy finding, and any re-pin names that cause.
 - test_grower fingerprints and the five-arm T0 test: machine-pinned, owed on the owner's machine (T4 changes the
   fingerprint, so the re-pin covers T0/T1 and T4).
 - Stacked on this branch: PR 35 (G10 twin), claude/g10-engine-generation-1205, PR 36 (G4 Part D). No rebase or

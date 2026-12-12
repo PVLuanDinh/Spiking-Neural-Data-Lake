@@ -281,6 +281,9 @@ SLEEP_MARK_KIND = "percept_sleep"
 # is a dated step, only after the owed design row (b) (sign by function, or Dale at the population
 # level) passes. P3 DISPOSITION: dormant, owner = PR 23's owner, expires 2026-12-31 unless (b) lands
 # or both reviewers re-date it once with the reason recorded.
+# PINS THAT MOVE AGAIN IF THIS IS SWITCHED ON (reviewer B, 2026-12-12): memory_diagnostic r1 pool-copy
+# leak_predictions (T4 on at cuts 24/32/38 reads [F, T, F], pinned [T, T, T] off; causality record
+# sec 9); rb6's grower unseen-order reading; the percept PINS (finding-t4-oracle-1212.md).
 T4_SIGN_LIVE = False
 _CONFIG = "constructor argument: the restarting process passes the same"
 _WIRING = "bound by the caller at boot"
