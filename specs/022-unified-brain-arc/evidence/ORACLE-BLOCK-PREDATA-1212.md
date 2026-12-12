@@ -19,6 +19,12 @@ main's on the real stream, or is the loss a cost of c2418a746 and its successors
 - Seeds: 51000-51047 (n = 48), fresh, outside every claimed block; the board claim is the
   coordinator's (SEEDS.md line to be written BEFORE the first seed runs). If the board moves the
   block, the driver's BLOCK line and this line change before the freeze, never after.
+- SEED CLAIM (dated 2026-12-12 ~07:55Z, coordinator-authorised 07:49Z): 51000-51047 CLAIMED for the
+  oracle paired block, owner PR 23. Overlap check (cloud): no SEEDS.md is tracked in git on main, PR 23
+  or any of the 307 origin branches; ranges in .md/.txt on the 80 most recent branches and in every
+  commit message: none overlaps 51000-51047 (nearest claimed: 50428-50451). The machine board
+  (SEEDS.md on Luan's PC, outside git) was NOT readable from the cloud: the landing lane checks it and
+  adds the board line there before the first seed; an overlap there moves the block before the freeze.
 - Platform: win32, real perception packs, T4 forced OFF on both sides (main has no T4; the patch is a
   no-op there).
 - Driver: tests/oracle_block_win32.py, sha256 784040f924d3d1c445785535e16180b99b393c5001a99154834b0f4558d0c385
