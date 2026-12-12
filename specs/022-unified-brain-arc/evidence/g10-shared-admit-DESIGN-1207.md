@@ -212,3 +212,116 @@ re-pointed match above.
   actors still boot.
 - (2) The 2,048 bit-identity red with a widened port fixture. It also closes before any 2,048 run or any scale
   claim.
+
+### 10.2 First-use items 1 and 2 built (2026-12-07, branch claude/project-thread-gtfq8l off d9c99be1)
+- (1) Reds a7f8bd71 (`tests/test_g10_shared_admit_owner_refused.py`), build 32acd780. A shared admit row
+  whose owner is refused at a later boot no longer stops the boot. Its population half replays as recorded:
+  the owner's KEPT carrier factory (advanced by any earlier such row this boot) is extended by the row's
+  segment fields (`admit_factory` refuses unless the row extends exactly that segment), the new units are
+  appended by `_with_units`, and every live actor is restaged (`admitted_onto`). The owner stays refused
+  and the row is counted in its `skipped`. If no kept factory rebuilds the row (damaged or absent
+  carrier, or a retire of the owner's unit replayed earlier this boot), the port enters the NAMED
+  degraded state `SHARED_ADMIT_REPLAY_DEGRADED`: every live actor is refused by name with its carrier as
+  replayed so far, the population stays at the last row it holds, every later posed row is skipped and
+  counted, and `posed_port_report()["degraded"]` names it. Reds: the other actors boot with the
+  population byte-identical to apply's and the solved actor's held_out.v1 unchanged; the same checkpoint
+  boots to the same bytes twice, and the next boot from that boot's checkpoint keeps the owner refused;
+  the degraded state completes the boot. Disclosed at the time: the factory edit for a retire of a refused owner's
+  unit is not built (that case degraded rather than replayed; built later as owed item (a)); re-solve stays unbuilt.
+- (2) 8aace25d. Red 11 at 2,048 lines with a widened port fixture (`_wide`: the brain's pool law at
+  n = 2,048 and PD_H = 2,048; `_bind`'s feed rows now follow PD_H, unchanged at 256). held_out.v1 is
+  bit-identical after a silent admit, with non-zero drives in the record. No drift appeared, so no
+  fixed-order summation change was needed. The reach filter design r0 sec 2 gives the reason: a silent
+  unit contributes exact zeros.
+- (3) Reach filter: design r0 only, `g10-shared-admit-REACH-FILTER-DESIGN-1207.md` (c6745acd).
+- A+B 09:18Z: items 1 and 2 CONFIRMED. Item 1 folds: reds 4fdc998b, build 4922a7b7.
+  - B: a degraded port writes nothing for port actors. Building the red found a gap: a port bind with
+    every actor refused took the plain (unjoined) path. It now goes through the join's refused check.
+  - A: the rest of the brain (chat teaching, the sleep path) works while degraded.
+  - A: the boot report and `posed_port_report()["degraded_recovery"]` carry the recovery note.
+  - The degraded state is named again at the next boot (restored from the ledger reasons).
+- Owed before first live use:
+  - (a) the factory edit for a retire of a refused owner's unit (a plausible live sequence; today it
+    degrades);
+  - (b) the restated `afferent_bound` red for a shared population (reach filter r1 Q4), which must land
+    before the reach filter is used.
+- Owed item (b): BUILT at 8b678836 (A+B confirmed with the filter build).
+- Owed item (a): BUILT. Red 8a4b1a95, build 8bc75e49. A retire of a refused owner's unit now gives the
+  owner's tracked factory the same edit a live actor's factory takes. The edit is one helper,
+  `posed_problem.retire_factory`; `PosedActor.retired` and `retired_onto` now call it too, with
+  behaviour unchanged. So the owner's later shared admit replays without degrading. The red: retire
+  unit 11, then a shared admit of unit 12, then a boot with the owner's carrier damaged. Results: the
+  port is not degraded; the population equals apply's except `retired_over == {"ii.twin": [11]}`;
+  only the admit's owner half is skipped (count 1, as in item 1). The retire replays as a population
+  row and is not counted. A factory that cannot take the edit (absent, or not naming the unit) is
+  dropped, and the later admit degrades by name as before. None of the functions changed is on the
+  reach filter's pinned path, so REACH_PATH_PIN is unchanged.
+- A+B 10:49Z confirmed 8bc75e49 and asked where the `retired_over` difference lives. Reds 204e3eee,
+  build 65fbe274.
+  - Which side: REPLAY only. Both `_g9_replay_event` retire branches append to it, for each actor
+    refused at that boot ("its kept carrier predates the retire"). At apply, a retire with any actor
+    refused is itself refused (step 2d-i condition (1)), so apply never writes it.
+  - Readers before the fix: the port report (`refused_missing_units`), the population codec, and
+    `_g9_slice_digest` (the trial slice digest, through the whole `population.state()`). That digest
+    is journaled in `trial_commit_open` rows, so a trial on a refusal boot carried it.
+  - Fix: `_g9_slice_digest` deletes it. It is now refusal bookkeeping, read by the report alone. The
+    checkpoint keeps it (persistence), as it keeps the refusal ledger and the refused owner's stale
+    carrier, which also differ from apply's.
+  - Static red: the exact set of functions that name it (codec, the two replay writes, the report,
+    the digest's delete). No decision path names it (admit, join, retention read, reach skip), and no
+    digest does (held_out.v1, held_digest, prefix guard, slice digest).
+  - Poison red: on that boot, poisoning it moves none of those reads.
+  - Later rows: on that boot, a later retire and a later shared admit append NO posed row. Both are
+    refused by name while any actor is refused, at apply as here.
+  - Disclosed: a trial row on a refusal boot still differs from apply's, because its slice holds
+    only the live actors. That is not caused by `retired_over`.
+  - Both reds fail on 8bc75e49.
+- A+B 10:56Z confirmed d6564b38 and asked for three trial-slice reds across a refusal boot. Reds
+  0f3fe74c, build 03a372c5.
+  - (1) A trial opened before a restart cannot commit after it. The trial registry is held in
+    memory only (`_g9_trial_open`: "Nothing is written or appended"), so a restart drops it. After a
+    boot that refuses ii.twin, a close is refused by name (G9_NO_TRIAL) and nothing is appended.
+    This red is a code cite and passes on the old build too.
+  - (2) A trial committed on a refusal boot (slice = ii.xor alone) replays at the next boot with
+    the same refusal. ii.xor's carrier and the population are byte-identical to the committing
+    boot's.
+  - (3) CHOICE: REFUSE BY NAME. Each boot now reads every closed trial bracket after the checkpoint
+    against the `trial_digest_masked` its open row recorded, over the boot's own slice (every live
+    shared actor, or the problem alone). Before this, the digest was checked at commit only, and
+    boot never read it.
+    - A mismatch refuses every slice actor by name (G9_TRIAL_REPLAY_MISMATCH), with the carriers as
+      replayed. The close row is counted as held back, so the next boot keeps them refused (re-solve
+      owes it). The boot completes.
+    - The red restores ii.twin at a later boot: the slice becomes (ii.twin, ii.xor), not the
+      (ii.xor) that was recorded, so both are refused by name, and still refused at the boot after.
+    - On the old build this was a silent accept; the red fails there.
+  - Disclosed: the check also fires on any other replay divergence of a closed trial. That is a new
+    loud refusal path on every home that commits trials.
+- A+B 11:12Z confirmed 03a372c5 with one MEDIUM: recovery became a permanent trap. A trial committed
+  over a partial slice mismatches once the refused actor is restored. A's fix taken (no new field, no
+  one-way door). Reds 5b99b9c9, build f7f2bba0.
+  - On a shared population no trial opens while any actor is refused (G9_TRIAL_REFUSED_ACTOR, the
+    join's rule for binds). Nothing is appended.
+  - A legacy partial-slice bracket (written by an older build) still refuses by name. The text says
+    "a trial committed on a refusal boot (legacy, partial slice), or another replay divergence".
+  - Owner restored with no partial-slice bracket: the boot is clean, and both actors take a live read.
+  - The legacy fixture is PLANTED: the refusal registry is hidden for the trial's span only, so the
+    rows written are the ones an older build wrote.
+  - Boot cost: O(closed brackets after the checkpoint x slice size), one slice digest per close,
+    bounded by the checkpoint cadence.
+- A+B 09:30Z: item 1 CONFIRMED (3133e5a0). Adds: the sleep-while-degraded red also holds every port
+  carrier and port row byte-unchanged; the recovery note says "(Luan's action)" for the backup restore.
+- LINE FOR LUAN'S LIVE-USE ASK (A 09:30Z): in port mode, ONE refused actor of any kind (a damaged carrier,
+  a code-change refusal, a degraded port) blocks EVERY new bind and every shared admit until it is
+  resolved. Re-solve, the only resolution short of a lake restore, is not built.
+- LUAN'S YES, named (A+B 09:58Z): (i) enabling the reach filter on the live brain; (ii) the first live
+  write of the new IMMORTAL posed row kind `reach_retention_loss` (it can only be written by a canary
+  FAULT of an enabled filter, so (ii) is reached only after (i)); (iii) any boot of the live lake on a
+  build OLDER than this mark: that boot refuses the lake by design. (iii) matters ONLY once a loss mark
+  exists on the lake; until then an older build boots as before. These are three separate yeses, not
+  one.
+- LIVE CENSUS LINE (A 11:21Z): before the first live restart on this build, the live census must CHECK
+  (not assume) that Luan's lake holds no partial-slice trial bracket, i.e. no closed
+  `trial_commit_open`..`trial_commit_close` bracket written while a posed actor was refused. Expected
+  none, since trials have never run live; a bracket found would refuse its slice's actors by name at that
+  boot (G9_TRIAL_REPLAY_MISMATCH).

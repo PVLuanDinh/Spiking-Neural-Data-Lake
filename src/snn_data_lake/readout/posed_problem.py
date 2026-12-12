@@ -178,6 +178,10 @@ POOL_RETIRED = (
 TRIAL_OPS = ("teach", "read", "admit")
 #: the three bracket marks; written only by the door's trial commit and the boot's abandon
 BRACKET_MARKS = ("trial_commit_open", "trial_commit_close", "trial_commit_abandoned")
+#: reach filter (A+B 09:53Z/09:58Z): the durable record of a retention loss found under skipped
+#: admits. A posed journal mark with an exact field set, so an older build REFUSES it at boot
+#: ("unknown typed posed operation"), never skips it. Written only by the filter's FAULT.
+REACH_LOSS_OP = "reach_retention_loss"
 #: the close carries the grower's `taught_commit` row body field for field (R-CLOSE-BODY)
 COMMIT_FIELDS = frozenset(
     {"problem_id", "unit_ids", "epochs", "solved", "report", "held_gained", "held_gained_then_lost"}
@@ -788,6 +792,27 @@ def posed_source(value):
         need(type(value["bracket"]) is str and value["bracket"], "bracket tag")
         posed_source({k: v for k, v in value.items() if k != "bracket"})
         return json.dumps(value, sort_keys=True, separators=(",", ":"), allow_nan=False)
+    if type(value) is dict and value.get("op") == REACH_LOSS_OP:
+        items = value.get("items")
+        admits = value.get("admits_since_last_full_read")
+        need(
+            set(value) == {"op", "problem_id", "items", "admits_since_last_full_read", "fault"}
+            and type(value["problem_id"]) is str
+            and value["problem_id"]
+            and (items == "drives" or type(items) is list and all(_count(i) for i in items))
+            and type(admits) is list
+            and all(
+                type(a) is dict
+                and set(a) == {"problem_id", "units"}
+                and type(a["problem_id"]) is str
+                and type(a["units"]) is list
+                and all(_count(u) for u in a["units"])
+                for a in admits
+            )
+            and type(value["fault"]) is str,
+            "reach_retention_loss fields",
+        )
+        return json.dumps(value, sort_keys=True, separators=(",", ":"), allow_nan=False)
     if type(value) is dict and value.get("op") in BRACKET_MARKS:
         need(type(value.get("problem_id")) is str and value["problem_id"], "problem identity")
         need(_bracket_mark_ok(value), f"{value['op']} fields")
@@ -1150,7 +1175,14 @@ def posed_source(value):
                 set(value) == fields | {"population_admit", "trial"}
                 and value["population_admit"] == SHARED_ADMIT
                 and type(trial) is dict
-                and set(trial) == {"judged", "items", "lost", "held_out"}
+                # reach filter r1 Q2: `skipped` (actors the filter did not read) is a one-way door
+                and set(trial) - {"skipped"} == {"judged", "items", "lost", "held_out"}
+                and (
+                    "skipped" not in trial
+                    or type(trial["skipped"]) is list
+                    and all(type(p) is str for p in trial["skipped"])
+                    and not set(trial["skipped"]) & set(trial["judged"])
+                )
                 and type(trial["judged"]) is list
                 and all(type(p) is str for p in trial["judged"])
                 and type(trial["items"]) is int
@@ -2022,6 +2054,23 @@ def _population_field(name):
         lambda self, value: setattr(self.population, name, value),
     )
 
+
+
+def retire_factory(factory, uid):
+    """The one retire edit of an actor's factory (unit row, birth row, feed column, attachments,
+    output mask of unit `uid`), on a copy. Used by `PosedActor.retired`, `retired_onto` and the
+    replay of a retire whose owner is refused (shared-admit first-use, owed item (a)), so a refused
+    owner's tracked factory follows its segment exactly as a live actor's would."""
+    ids = [r["unit_id"] for r in factory["units"]]
+    _need(uid in ids, "retire names a unit this factory holds, by its id")
+    k = ids.index(uid)
+    factory = copy.deepcopy(factory)
+    for key in ("units", "birth_rows"):
+        factory[key] = [r for r in factory[key] if r["unit_id"] != uid]
+    factory["w_feed"] = [row[:k] + row[k + 1 :] for row in factory["w_feed"]]
+    factory["attachments"] = [r for r in factory["attachments"] if r["target"] != uid]
+    del factory["out_eligible"][k]
+    return factory
 
 class PosedActor:
     """Real pool, Part D reader, actual grown segment/feed and plastic return state."""
@@ -3290,12 +3339,7 @@ class PosedActor:
         ids = [u.unit_id for u in self.units]
         _need(uid in ids, "retire names a unit this actor holds, by its id")
         k = ids.index(uid)
-        factory = copy.deepcopy(self.factory)
-        for key in ("units", "birth_rows"):
-            factory[key] = [r for r in factory[key] if r["unit_id"] != uid]
-        factory["w_feed"] = [row[:k] + row[k + 1 :] for row in factory["w_feed"]]
-        factory["attachments"] = [r for r in factory["attachments"] if r["target"] != uid]
-        del factory["out_eligible"][k]
+        factory = retire_factory(self.factory, uid)
         staged = type(self)(factory, birth_records, self.reader.reservoir_of)
         _need(
             unit_rows(staged.units) == [r for r in unit_rows(self.units) if r["unit_id"] != uid]
@@ -3337,15 +3381,9 @@ class PosedActor:
         reader and its episode entries for every kept row, matched by (source, target)."""
         uid = value["unit_id"]
         factory = copy.deepcopy(self.factory)
-        seg = self.segment_ids()
-        if uid in seg:
+        if uid in self.segment_ids():
             _need(factory["population_origin"] == "born", "constructed control retires nothing")
-            k = seg.index(uid)
-            for key in ("units", "birth_rows"):
-                factory[key] = [r for r in factory[key] if r["unit_id"] != uid]
-            factory["w_feed"] = [row[:k] + row[k + 1 :] for row in factory["w_feed"]]
-            factory["attachments"] = [r for r in factory["attachments"] if r["target"] != uid]
-            del factory["out_eligible"][k]
+            factory = retire_factory(factory, uid)
         staged = type(self)(
             factory, birth_records, self.reader.reservoir_of, population, attach=True
         )

@@ -6191,6 +6191,9 @@ class Brain:
         actors, refused = {}, {}
         self._g9_refused_logged = set()
         self._g9_recovered = []
+        self._g9_port_degraded = None
+        self._g9_refused_factory = {}
+        self._g9_replay_open = {}  # closed-bracket check: open id -> (masked digest, op ids)
         faults = []  # carriers that failed with a code fault, not a posed refusal
         for pid, state in sorted(saved.items()):
             kept = copy.deepcopy(state)  # before any restore code can touch it
@@ -6242,7 +6245,22 @@ class Brain:
             raise RuntimeError("every posed carrier failed with a code fault: " + "; ".join(faults))
         # a refusal the checkpoint's own ledger recorded (an earlier boot's), still refused now
         self._g9_refused_logged = {pid for pid in refused if pid in ledger}
+        # a port degraded at an earlier boot stays named degraded (its actors stay refused)
+        self._g9_port_degraded = next(
+            (
+                e["reason"]
+                for _, e in sorted(refused.items())
+                if e["reason"].startswith("SHARED_ADMIT_REPLAY_DEGRADED")
+            ),
+            None,
+        )
         return actors, refused
+
+    _G9_DEGRADED_RECOVERY = (
+        "recovery: restore the lake (brain_lake.bin) from a backup (Luan's action) taken before "
+        "the named event, "
+        "or wait for the re-solve repair (not built; the skipped rows stay in the lake for it)"
+    )
 
     @staticmethod
     def _g9_at_teach_cap(actors):
@@ -6288,6 +6306,19 @@ class Brain:
                 f"{entry['unsynced']} chat sync call(s) skipped; "
                 f"chat context {where}; lost until re-solve",
                 ValueError(entry["reason"]),
+            )
+        for row in self._g9_reach_loss_rows() if only is None else ():
+            self._report_ixn_refusal(
+                f"REACH_RETENTION_LOSS on the lake: {row['problem_id']} items {row['items']} "
+                f"after skipped admits {row['admits_since_last_full_read']}; P4b breach, "
+                "Luan's ruling owed",
+                ValueError(row["fault"]),
+            )
+        if self._g9_port_degraded is not None and only is None:
+            self._report_ixn_refusal(
+                "posed port SHARED_ADMIT_REPLAY_DEGRADED; every posed actor refused, nothing is "
+                "written for them; " + self._G9_DEGRADED_RECOVERY,
+                ValueError(self._g9_port_degraded),
             )
         for pid in self._g9_recovered if only is None else ():
             import sys
@@ -6375,6 +6406,7 @@ class Brain:
         """Uses the SAME effect body, only after hydrate validates its full same-pass receipt."""
         from snn_data_lake.readout.posed_problem import (
             BRACKET_MARKS,
+            REACH_LOSS_OP,
             PosedActor,
             _need,
             actor_context,
@@ -6389,15 +6421,24 @@ class Brain:
             posed_source(value) == event["source"] and value["problem_id"] == event["target"],
             "noncanonical persisted posed source",
         )
+        if value["op"] == REACH_LOSS_OP:  # no effect; named at every boot (A+B 09:53Z)
+            self._g9_reach_marks.append(value)
+            return
         if value["op"] in BRACKET_MARKS:  # fork r1: marks carry no effect; a close is recorded
+            if value["op"] == "trial_commit_open" and not before_checkpoint:
+                self._g9_replay_open[event["event_id"]] = (value["trial_digest_masked"], [])
             if value["op"] == "trial_commit_close":
                 self._g9_closed_commits.setdefault(value["problem_id"], []).append(value["commit"])
+                if not before_checkpoint:
+                    self._g9_replay_trial_check(staged, actors, event, value)
             return
         if value.get("bracket") in self._g9_bracket_skip:
             # an unclosed (or abandoned) bracket's op: never decided, so never applied (P4b: the
             # row stays in the journal; an audit reader shows it)
             self._g9_trial_counts["bracket_ops_skipped"] += 1
             return
+        if value.get("bracket") in self._g9_replay_open:
+            self._g9_replay_open[value["bracket"]][1].append(event["event_id"])
         if value["op"] == "bind":
             # port step 2b: one value per home; a mismatch is refused, never repaired
             _need(
@@ -6420,6 +6461,13 @@ class Brain:
             )
             return
         pid = value["problem_id"]
+        if self._g9_port_degraded is not None and pid not in actors:
+            # shared-admit first-use item 1: the port is degraded (every actor refused by name);
+            # every later posed row is skipped and counted, never applied, never a boot stop
+            self._g9_refused.setdefault(pid, self._g9_refusal_entry(None, self._g9_port_degraded))
+            self._g9_skip(pid, event)
+            staged._g9_carriers = self._g9_carrier_map(actors)
+            return
         if pid in self._g9_refused and self._g9_population is not None:
             # port (A+B 22:51Z): a POPULATION-changing row always replays as recorded, whatever its
             # owner's carrier state; only the refused actor's own state (reader, episode, teaching)
@@ -6433,6 +6481,10 @@ class Brain:
                     self._g9_population.retired_over.setdefault(refused_pid, []).append(
                         value["unit_id"]
                     )
+                # owed item (a): the owner's tracked factory takes the same retire edit as a live
+                # actor's (retire_factory), so a later shared admit of it replays; a factory that
+                # cannot take it (absent, or not naming the unit) is dropped, and that admit degrades
+                self._g9_refused_factory[pid] = self._g9_refused_retire_factory(pid, value)
                 actors.clear()
                 actors.update(restaged)
                 staged._g9_carriers = self._g9_carrier_map(actors)
@@ -6441,22 +6493,18 @@ class Brain:
                 self._g9_population.freeze(pid, value["frozen"])
                 staged._g9_carriers = self._g9_carrier_map(actors)
                 # the solve's actor-local half (its reader's stamp) is skipped below
-            # shared-admit row (y) r1: apply refuses a shared admit while any actor is refused, so
-            # such a row was written while its owner was live. Replaying it needs the owner's
-            # factory, which the refused carrier holds: OWED (dated 2026-12-07); until it is built
-            # the boot refuses by name rather than skip a population-changing row
-            _need(
-                not (value["op"] == "admit" and "population_admit" in value),
-                f"SHARED_ADMIT_REPLAY_OWNER_REFUSED: {pid}'s carrier is refused; its shared admit "
-                "row cannot replay without the owner's factory (owed)",
-            )
+            if value["op"] == "admit" and "population_admit" in value:
+                # shared-admit first-use item 1 (A 08:53Z): apply refuses a shared admit while any
+                # actor is refused, so the row was written while its owner was live. The population
+                # half replays as recorded, built from the owner's KEPT factory and the row's own
+                # segment fields; the owner's own half (its factory) is skipped below and counted.
+                # If no kept factory rebuilds the row, the port degrades BY NAME; never a boot stop
+                self._g9_replay_owner_refused_admit(staged, actors, value, event)
+                if self._g9_port_degraded is not None:
+                    return
         if pid in self._g9_refused:
             # never applied to a refused actor; the event stays in the lake for its re-solve
-            entry = self._g9_refused[pid]
-            entry["skipped"] += 1
-            if entry["first"] is None:
-                entry["first"] = event["event_id"]
-            entry["last"] = event["event_id"]
+            self._g9_skip(pid, event)
             return
         op = value["op"]
         born = self._g9_birth_records()
@@ -6546,6 +6594,131 @@ class Brain:
         self._g9_set_aside(staged, "displaced")
         staged._g9_context = self._g9_actor_context(actor, actor_context)
         staged._g9_carriers = self._g9_carrier_map(actors)
+
+    def _g9_replay_trial_check(self, staged, actors, event, value):
+        """A+B 10:56Z (refusal-boot trial slice, B): a closed bracket replayed after the checkpoint
+        is read against the slice digest its open row recorded (`trial_digest_masked`, the masked
+        digest the commit checked). The boot's slice is every live shared actor (or the problem
+        alone without a population), as at commit. Equal: the bracket replays as committed. Not
+        equal (e.g. an actor refused at the committing boot is restored now, so the slice holds
+        another actor set): every slice actor is REFUSED BY NAME (G9_TRIAL_REPLAY_MISMATCH),
+        carriers as replayed, the close counted as held back, so it stays refused (re-solve owes
+        it). Never a silent accept, never a boot stop. A problem refused at this boot already had
+        its bracket ops skipped and counted; nothing more is read for it. Since A+B 11:12Z no trial
+        opens while any actor is refused, so a partial-slice bracket is legacy only. Boot cost:
+        O(closed brackets after the checkpoint x slice size), one slice digest per close, bounded by
+        the checkpoint cadence."""
+        masked, ids = self._g9_replay_open.pop(value["bracket"])
+        pid = value["problem_id"]
+        if pid not in actors:
+            return
+        if self._g9_population is None:
+            pids = (pid,)
+        else:
+            pids = tuple(sorted(p for p, a in actors.items() if a.shared))
+        digest = self._g9_slice_digest({p: actors[p] for p in pids}, self._g9_population, ids)
+        if digest == masked:
+            return
+        reason = (
+            f"G9_TRIAL_REPLAY_MISMATCH: event {event['event_id']} ({pid}'s closed trial bracket "
+            f"{value['bracket']}): the slice {list(pids)} at this boot does not match the digest "
+            "its commit recorded: a trial committed on a refusal boot (legacy, partial slice), or "
+            "another replay divergence"
+        )
+        for p in pids:
+            self._g9_refused[p] = self._g9_refusal_entry(actors.pop(p).state_dict(), reason)
+            self._g9_skip(p, event)
+        staged._g9_carriers = self._g9_carrier_map(actors)
+
+    @staticmethod
+    def _g9_refusal_entry(carrier, reason):
+        return {
+            "carrier": carrier,
+            "reason": reason,
+            "skipped": 0,
+            "first": None,
+            "last": None,
+            "unsynced": 0,
+            "context": None,
+            "context_state": None,
+        }
+
+    def _g9_skip(self, pid, event):
+        entry = self._g9_refused[pid]
+        entry["skipped"] += 1
+        if entry["first"] is None:
+            entry["first"] = event["event_id"]
+        entry["last"] = event["event_id"]
+
+    def _g9_replay_owner_refused_admit(self, staged, actors, value, event):
+        """Shared-admit first-use item 1: replay a shared admit row whose owner `pid` is refused at
+        this boot. The owner's factory is its kept carrier's (or, after an earlier such row this
+        boot, the one that row advanced); `admit_factory` refuses it unless the row extends exactly
+        its segment. Success: the population grows as recorded, every live actor is restaged on it
+        (as at apply), the owner stays refused. Any failure: the port is DEGRADED by name: every
+        live actor is refused with its carrier as replayed so far, the population stays at the last
+        row it holds, and every later posed row is skipped and counted (re-solve owes them)."""
+        from snn_data_lake.readout.posed_problem import (
+            PosedActor,
+            _need,
+            _with_units,
+            population_prefix_holds,
+        )
+
+        pid = value["problem_id"]
+        carrier = self._g9_refused[pid]["carrier"]
+        factory = self._g9_refused_factory.get(
+            pid, carrier.get("factory") if type(carrier) is dict else None
+        )
+        try:
+            _need(type(factory) is dict, "no kept factory for the refused owner")
+            _need(factory.get("population_origin") == "born", "constructed control cannot admit")
+            born = self._g9_birth_records()
+            kept = PosedActor(copy.deepcopy(factory), born, self._reservoir_of)
+            grown = kept.admit_factory(value, kept.segment_ids())
+            own = PosedActor(grown, born, self._reservoir_of)
+            held = {u.unit_id for u in self._g9_population.units}
+            new_ids = [r["unit_id"] for r in value["units"] if r["unit_id"] not in held]
+            population = _with_units(self._g9_population, own.population, new_ids)
+            population_prefix_holds(self._g9_population.state(), population)
+            restaged = {p: a.admitted_onto(value, born, population) for p, a in actors.items()}
+        except (MemoryError, OSError):
+            raise  # a fault of this boot, not of the row: close, refuse nothing
+        except Exception as exc:
+            self._g9_port_degraded = (
+                f"SHARED_ADMIT_REPLAY_DEGRADED: event {event['event_id']} ({pid}'s shared admit) "
+                f"cannot replay with {pid} refused: {type(exc).__name__}: {exc}"
+            )
+            for p, actor in sorted(actors.items()):
+                self._g9_refused[p] = self._g9_refusal_entry(
+                    actor.state_dict(), self._g9_port_degraded
+                )
+                self._g9_skip(p, event)
+            self._g9_skip(pid, event)
+            actors.clear()
+            staged._g9_carriers = self._g9_carrier_map(actors)
+            return
+        self._g9_refused_factory[pid] = grown
+        self._g9_population = population
+        actors.clear()
+        actors.update(restaged)
+        staged._g9_carriers = self._g9_carrier_map(actors)
+
+    def _g9_refused_retire_factory(self, pid, value):
+        """The refused owner's tracked factory after replaying its retire, or None if it has none
+        or the retire cannot apply to it (the later shared admit then degrades by name)."""
+        from snn_data_lake.readout.posed_problem import retire_factory
+
+        carrier = self._g9_refused[pid]["carrier"]
+        factory = self._g9_refused_factory.get(
+            pid, carrier.get("factory") if type(carrier) is dict else None
+        )
+        try:
+            return retire_factory(factory, value["unit_id"])
+        except (MemoryError, OSError):
+            raise
+        except Exception:
+            return None
 
     def _g9_port_join(self, actors, factory, born, *, replay=False):
         """Multi-problem port step 2d-i (A+B 21:56Z; part 2 plan r1 22:09Z): a second bind JOINS
@@ -6696,6 +6869,14 @@ class Brain:
                     if k != "consolidate_nights"
                 },
                 **copy.deepcopy(self._g9_port_counts),
+                **(
+                    {}
+                    if self._g9_port_degraded is None
+                    else {
+                        "degraded": self._g9_port_degraded,
+                        "degraded_recovery": self._G9_DEGRADED_RECOVERY,
+                    }
+                ),
             }
 
     def _g9_consolidate_counts(self):
@@ -7171,10 +7352,39 @@ class Brain:
         for p in solved:
             if p not in PROBLEMS:
                 raise PosedRefused(f"shared admit: no registered held texts for solved {p}")
-        records = {p: self.held_output_record(p) for p in solved}
+        # reach filter r1: skip only actors the admitted units provably cannot reach (fail closed)
+        reach = self.__dict__.get("_g9_reach")
+        skipped, canary = [], False
+        # live admits only: an open trial or bracket reads every solved actor (no mark could be
+        # written there)
+        quiet = getattr(self, "_g9_trial", None) is None and self._g9_bracket is None
+        if reach is not None and reach["off"] is None and quiet:
+            try:
+                skipped = list(self._g9_reach_skips(actors, value, solved))
+            except Exception:  # fail closed (R-D): every solved actor is read
+                skipped = []
+                reach["fail_closed"] += 1
+                self._g9_shared_admit_count("reach_fail_closed_session_only")
+            reach["admits"] += 1
+            if skipped:  # A 09:53Z LOW: the cadence counts only admits that skip
+                reach["skipping"] += 1
+            canary = bool(skipped) and reach["skipping"] % REACH_FILTER_K == 0
+            if canary:
+                reach["canary"] += 1
+                self._g9_shared_admit_count("reach_canary_session_only")
+        read = [p for p in solved if canary or p not in skipped]
+        records = {p: self.held_output_record(p) for p in read}
+        if canary:  # A 09:53Z MEDIUM: a skipped actor's live read vs its last full read
+            drift = sorted(
+                p
+                for p in skipped
+                if reach["baseline"].get(p, {}).get("digest") != records[p]["digest"]
+            )
+            if drift:
+                self._g9_reach_fault(reach, drift)
         staged = self._g9_population_admit(actors, value, born)
         items, lost, moved, drive_only = 0, {}, [], []
-        for p in solved:
+        for p in read:
             live, copy_ = actors[p], staged[0][p]
             if "composite" in live.factory:
                 before = self._g9_composite_probe(p, {})
@@ -7195,6 +7405,9 @@ class Brain:
                 moved.append(p)
                 if [a for a, _ in records[p]["items"]] == [a for a, _ in now["items"]]:
                     drive_only.append(p)
+        unsound = sorted(p for p in skipped if canary and (p in lost or p in moved))
+        if unsound:  # MEDIUM 2 (B): refuse, turn off, name the FAULT, read retention at once
+            self._g9_reach_fault(reach, unsound)
         for p in sorted(lost) + moved:
             self._g9_shared_admit_count("admit_shared_refused_retention_session_only", p)
         for p in drive_only:  # B MEDIUM 1: a numeric false refusal is visible as such
@@ -7207,8 +7420,193 @@ class Brain:
                 "exact, no tolerance)"
             )
         self._g9_scope_tripwire(staged[0])
-        trial = {"judged": solved, "items": items, "lost": 0, "held_out": "unchanged"}
+        trial = {"judged": read, "items": items, "lost": 0, "held_out": "unchanged"}
+        if reach is not None:
+            not_read = [p for p in skipped if p not in read]
+            trial["skipped"] = not_read  # r1 Q2: the one-way-door field (filter on only)
+            new_ids = sorted(
+                {r["unit_id"] for r in value["units"]}
+                - {u.unit_id for u in self._g9_population.units}
+            )
+            for p in not_read:
+                self._g9_shared_admit_count("reach_skipped_session_only", p)
+                # an upper bound: a later check of this admit may still refuse it (disclosed)
+                reach["since"].setdefault(p, []).append(
+                    {"problem_id": value["problem_id"], "units": new_ids}
+                )
+            for p in read:
+                reach["since"].pop(p, None)
+            reach["baseline"].update(records)  # the last full read of each actor read
         return staged, trial
+
+    def enable_reach_filter(self):
+        """Reach filter r1: turn the filter on for this session. Returns None, or the reason it stays
+        off: R-GATE (the restated afferent_bound red is named), the 3.12 assertion, R-PIN (the held-read
+        path's sources match the pin). The baseline for a canary FAULT's retention read is every solved
+        actor's held_out.v1 record now."""
+        from snn_data_lake.readout.taught_problems import PROBLEMS
+
+        why = None
+        if REACH_FILTER_GATE is None:
+            why = "REACH_FILTER_GATE: the restated afferent_bound red is not named"
+        elif not _reach_python_ok():
+            why = "the exact-zero argument needs CPython >= 3.12"
+        else:
+            try:
+                digest = reach_path_digest()
+            except (OSError, TypeError) as exc:
+                digest = f"unreadable: {exc}"
+            if digest != REACH_PATH_PIN:
+                why = f"REACH_PATH_PIN: held-read path {digest[:16]} != pin (re-run R-B and R-C)"
+        pop = self._g9_population
+        if why is None and pop is not None and pop.scopes:
+            # A 22:45Z: R-B has no scoped-population variant yet; until it passes, no filter while
+            # any a2 (scoped) unit exists (the refusal drops once R-B scoped passes)
+            why = (
+                f"REACH_FILTER_SCOPED: the population holds scoped (a2) units "
+                f"{sorted(pop.scopes)}; R-B scoped variant owed"
+            )
+        if why is not None:
+            self.__dict__["_g9_reach"] = None
+            return why
+        with self._r2_lock:
+            baseline = {
+                p: self.held_output_record(p)
+                for p, a in sorted(self._g9_actors.items())
+                if a.reader.solved is not None and p in PROBLEMS
+            }
+            self.__dict__["_g9_reach"] = {
+                "off": None,
+                "admits": 0,
+                "skipping": 0,
+                "canary": 0,
+                "unsound": 0,
+                "fail_closed": 0,
+                "retention_loss": 0,
+                "baseline": baseline,
+                "since": {},  # {actor: [skipped admits since its last full read]}
+            }
+        return None
+
+    def reach_filter_report(self):
+        """The filter's session line, reported beside every run that used it (r1 Q3)."""
+        reach = self.__dict__.get("_g9_reach")
+        rows = len(self._g9_reach_loss_rows())
+        if reach is None:
+            return {"on": False, "retention_loss_rows": rows}
+        return {
+            "on": reach["off"] is None,
+            "off": reach["off"],
+            "k": REACH_FILTER_K,
+            **{
+                key: reach[key]
+                for key in (
+                    "admits",
+                    "skipping",
+                    "canary",
+                    "unsound",
+                    "fail_closed",
+                    "retention_loss",
+                )
+            },
+            "retention_loss_rows": rows,
+        }
+
+    def _g9_reach_loss_rows(self):
+        """The durable reach_retention_loss marks on this lake (A 09:53Z: a P4b breach already
+        happened; named at every boot): every mark the boot replayed plus this session's."""
+        return list(getattr(self, "_g9_reach_marks", ()))
+
+    def _g9_reach_texts(self, actors, pid, _seen=()):
+        """`reach(A)` (r1 sec 3): every text A's step-3 reads present to units. A plain actor: its first
+        teach epoch's turn texts; a composite: its own, plus `reach` of every part."""
+        from snn_data_lake.readout.posed_problem import _need
+        from snn_data_lake.readout.taught_problems import PROBLEMS
+
+        _need(pid not in _seen, "reach: a composite part cycle")
+        actor = actors[pid]
+        (epoch,) = PROBLEMS[pid].teach_epochs(actor.factory["seed"], 1)
+        texts = {t.text for ep in epoch for t in ep}
+        for part in (actor.factory.get("composite") or {}).get("parts", ()):
+            texts |= self._g9_reach_texts(actors, part, (*_seen, pid))
+        return texts
+
+    def _g9_reach_skips(self, actors, value, solved):
+        """The solved actors step 3 may skip (r1 sec 3, S1-S3): not the admitting actor, a factory of
+        known keys only, and every admitted unit silent under the warm bound on every text in its
+        `reach`. Anything else is read."""
+        from snn_data_lake.readout import _IXN_INTENTS
+        from snn_data_lake.readout.posed_problem import afferent_bound, units_from_rows
+
+        if self._g9_population.scopes or any("scope" in r for r in value["birth_rows"]):
+            # A 22:45Z: no skip on a scoped population or for a scoped admit until R-B scoped
+            # passes (a filter enabled before the first a2 unit reads everyone from then on)
+            self._g9_shared_admit_count("reach_scoped_read_all_session_only")
+            return []
+        held = {u.unit_id for u in self._g9_population.units}
+        new = [
+            u
+            for u in units_from_rows(value["units"], len(_IXN_INTENTS))
+            if u.unit_id not in held
+        ]
+        if not new:
+            return []
+        skipped = []
+        for p in solved:
+            actor = actors[p]
+            if p == value["problem_id"] or set(actor.factory) - REACH_KNOWN_KEYS:
+                continue
+            tau = actor.reader.learner.tau
+            bound = afferent_bound(new, value["attachments"], tau)
+            if not _reach_loud(new, self._g9_reach_texts(actors, p), bound, tau):
+                skipped.append(p)
+        return skipped
+
+    def _g9_reach_fault(self, reach, unsound):
+        """MEDIUM 2 (B): a canary mismatch. The filter turns off for the session (K is never
+        adjusted), the FAULT is named, and a full retention read of every solved actor runs at once
+        against its baseline (its last full read, or the enable-time record). Then the admit is
+        refused (nothing appended; the ticket is not consumed)."""
+        import sys
+
+        from snn_data_lake.readout.posed_problem import (
+            REACH_LOSS_OP,
+            PosedRefused,
+            compare_held_out,
+        )
+
+        reach["off"] = f"REACH_FILTER_UNSOUND: {', '.join(unsound)}"
+        reach["unsound"] += 1
+        self._g9_shared_admit_count("reach_unsound_session_only")
+        print(f"FAULT {reach['off']} (filter off for this session)", file=sys.stderr)
+        for p, a in sorted(self._g9_actors.items()):
+            base = reach["baseline"].get(p)
+            if a.reader.solved is None:
+                continue
+            now = self.held_output_record(p)
+            if base is None:
+                print(f"retention read: {p} has no baseline", file=sys.stderr)
+            elif base.get("digest") != now["digest"] or not compare_held_out(base, now, ()):
+                lost = [
+                    i
+                    for i, ((b, _), (n, _)) in enumerate(
+                        zip(base["items"], now["items"], strict=True)
+                    )
+                    if b != n
+                ]
+                print(f"retention loss found: {p} items {lost or 'drives'}", file=sys.stderr)
+                # A 09:53Z MEDIUM: the loss came from admits already committed: a durable row
+                reach["retention_loss"] += 1
+                mark = {
+                    "op": REACH_LOSS_OP,
+                    "problem_id": p,
+                    "items": lost or "drives",
+                    "admits_since_last_full_read": copy.deepcopy(reach["since"].get(p, [])),
+                    "fault": reach["off"],
+                }
+                self._g9_mark_append(mark)  # the common writer: durable when it returns
+                self._g9_reach_marks.append(mark)
+        raise PosedRefused(reach["off"])
 
     def _g9_scope_tripwire(self, registry):
         """Unit-source part 2, a2 (11.1.2, R-SCOPE-TRIPWIRE): on a (staged) registry, no reader outside
@@ -7358,6 +7756,7 @@ class Brain:
             op not in posed_problem.BRACKET_MARKS,
             "a bracket mark is written by the trial commit only",
         )
+        _need(op != posed_problem.REACH_LOSS_OP, "a reach loss mark is written by its FAULT only")
         _need(("bracket" in value) == (mode == "bracket"), "a bracket tag is the door's own")
         if mode != "live":  # fork r1 change 5: the bracket/trial op rule lives in the DOOR
             _need(
@@ -7570,7 +7969,9 @@ class Brain:
             # A deterministic constructor/expansion refusal must precede the append, or the
             # refusal would leave an immortal event that faults every restart in `reconcile`.
             staged_actor = None
-            if op == "bind" and self._g9_port_mode and self._g9_actors:
+            # A+B 09:18Z (B): every actor refused (a degraded port, a refused population) still
+            # goes through the join, whose first check refuses a bind while any actor is refused
+            if op == "bind" and self._g9_port_mode and (self._g9_actors or self._g9_refused):
                 try:  # the join writes the population: a refusal after it rolls back to `before`
                     staged_actor = self._g9_port_join(self._g9_actors, value["factory"], born)
                 except BaseException:
@@ -7746,6 +8147,12 @@ class Brain:
                 attrs["_last_drawn"] = [r(e) for e in attrs["_last_drawn"]]
             tree[pid] = st
         tree["__population__"] = None if population is None else population.state()
+        if population is not None:
+            # A+B 10:49Z: `retired_over` is refusal bookkeeping (a refused carrier's missing units,
+            # written only when a retire REPLAYS over a refused carrier), read by the port report
+            # alone; no digest reads it (red: test_g10_shared_admit_owner_refused, the one allowed
+            # difference between apply and a refused-owner replay)
+            del tree["__population__"]["retired_over"]
         blob = json.dumps(tree, sort_keys=True, separators=(",", ":"), default=repr)
         return hashlib.sha256(blob.encode()).hexdigest()
 
@@ -7779,6 +8186,14 @@ class Brain:
             _need(
                 problem_id in self._g9_actors and problem_id not in self._g9_refused,
                 "G9_NO_TRIAL: a trial opens on a bound, unrefused problem",
+            )
+            # A+B 11:12Z (A's rule, as the join's for binds): on a shared population the slice is
+            # every LIVE shared actor, so a refused one would leave it partial and its digest would
+            # mismatch once that actor is restored; no trial opens while any actor is refused
+            _need(
+                self._g9_population is None or not self._g9_refused,
+                "G9_TRIAL_REFUSED_ACTOR: a trial waits while a posed actor is refused "
+                f"({', '.join(sorted(self._g9_refused))}); its slice would be partial",
             )
             pids = self._g9_slice_pids(problem_id)
             _need(
@@ -8276,6 +8691,10 @@ class Brain:
         }
         self._g9_refused_logged = set()  # refused actors whose refusal a checkpoint recorded
         self._g9_recovered = []  # problem ids back in service at this boot after a refusal
+        # shared-admit first-use item 1: this boot's named degraded port state (None = whole), and
+        # each refused owner's factory as advanced by its replayed shared admits (None = unusable)
+        self._g9_port_degraded = None
+        self._g9_refused_factory = {}
         self._g9_store = None  # the owner-mode goal store; never lent (built below, in the try)
         self._g9_lock_path = None  # the owner lock file; recorded only after a successful build
         self._g9_lock_token = None  # this Brain's hold on the cross-process goal-writer lock
@@ -8288,9 +8707,11 @@ class Brain:
         # bracket is open only its own appends pass the common writer (ruling 5D)
         self._g9_trial = None
         self._g9_bracket = None
+        self._g9_reach_marks = []  # reach_retention_loss marks on this lake (boot + this session)
         self._g9_bracket_own = False
         self._g9_bracket_ids = []
         self._g9_bracket_skip = set()
+        self._g9_replay_open = {}
         self._g9_closed_commits = {}
         self._g9_trial_counts = {"bracket_ops_skipped": 0}
         # open brackets this boot could not abandon (no home write lock): every posed op is
@@ -8361,6 +8782,7 @@ class Brain:
 
                 # fork r1 change 4: membership by TAG, decided over the whole list first
                 self._g9_bracket_skip, open_brackets, _ = bracket_scan(events)
+                self._g9_reach_marks = []  # refilled by the replay below, every mark in the lake
                 report = staged.hydrate(
                     events,
                     receipt=receipt,
@@ -9167,6 +9589,121 @@ def _overlap(a, b):
     if not ta or not tb:
         return 0.0
     return len(ta & tb) / len(ta | tb)
+
+
+# ==================================================================================================
+# SHARED-ADMIT REACH FILTER (design g10-shared-admit-REACH-FILTER-DESIGN-1207.md r1, A+B confirmed for
+# build 2026-12-07 09:30Z). Step 3 of a shared admit skips a solved actor's staged read only when every
+# admitted unit is silent, under the warm bound, on every text that actor's reads present.
+# ==================================================================================================
+#: R-GATE (r1 Q4): the restated afferent_bound red for a shared population. None = filter stays off
+REACH_FILTER_GATE = (
+    "tests/test_g10_shared_afferent_bound.py::"
+    "test_shared_population_queues_are_per_actor_and_arrivals_stay_one_apart"
+)
+#: canary: every K-th filtered admit also reads the skipped actors (r1 Q3, pre-data; never adjusted)
+REACH_FILTER_K = 16
+#: factory keys whose read path the reduction table (r1 sec 9.1) covers; any other key -> read
+REACH_KNOWN_KEYS = frozenset(
+    {
+        "problem_id",
+        "labels",
+        "seed",
+        "arm",
+        "units",
+        "birth_rows",
+        "w_feed",
+        "t_post_g",
+        "source_signs",
+        "attachments",
+        "out_eligible",
+        "population_origin",
+        "out_band",
+        "composite",
+        "composite_port",
+        "credit",
+        "answer",
+        "m_out",
+        "out_rule",
+        "out_w_max",
+        "reader_teach",
+        "m_r",
+        "trace",  # per-event eligibility: the learning path only (held reads learn nothing)
+    }
+)
+#: R-PIN: sha256 over the sources of every function on the held-read path (r1 sec 9.1 rows 1-11).
+#: Any change keeps the filter off until R-B and R-C are re-run at 256 and 2,048 lines and this pin
+#: is updated in the same commit as their results.
+REACH_PATH_PIN = "8b8d4beccecc397af9dc9a2383e3bdd035a3d57cd049ca6ba4b2d8e79f396998"
+
+
+def _reach_path():
+    from snn_data_lake.growth import grown_code as g
+    from snn_data_lake.instruments import g5_readout_cells as c
+    from snn_data_lake.readout import interaction_learning as il
+    from snn_data_lake.readout import posed_problem as pp
+    from snn_data_lake.reservoir import recurrent_pool as rp
+
+    return (
+        g._psp,
+        g._drive,
+        g.latency,
+        g.segment_psp,
+        g.GrownReturnPort.context,
+        pp.PosedActor._turn_features,
+        pp.PosedActor.read_held,
+        pp.PosedActor.held_output,
+        pp.PosedActor._effect,
+        pp.PosedActor._effect_read_teach,
+        pp.grown_drives,
+        pp.scoped_feed,  # unit-source a2 (merged from PR 23): a scoped column's read zeroing
+        pp.OwnedPartDReader.lines,
+        c.pool_features,
+        rp.KernelLsmPool.percept_fed,
+        il.SpikingInteractionLearner.encode,
+        il.SpikingInteractionLearner._drive,
+        il.SpikingInteractionLearner.respond,
+        Brain._g9_held,
+        Brain.held_output_record,
+        Brain._g9_composite_probe,
+        Brain._g9_scope_tripwire,  # unit-source a2: the held read refuses a scope leak
+    )
+
+
+def reach_path_digest():
+    """R-PIN's digest: sha256 over (qualified name, source) of every function on the held-read path,
+    resolved at call time (so a replaced function is seen)."""
+    import inspect
+
+    blob = []
+    for f in _reach_path():
+        f = getattr(f, "__func__", f)
+        blob.append(f"{getattr(f, '__module__', '?')}.{f.__qualname__}\n{inspect.getsource(f)}")
+    return hashlib.sha256("\n".join(blob).encode()).hexdigest()
+
+
+def _reach_python_ok():
+    """r1 sec 9.1: the exact-zero argument (Neumaier-compensated float sum) holds on CPython 3.12+."""
+    import sys
+
+    return sys.version_info >= (3, 12)
+
+
+def _reach_loud(units, texts, bound, tau):
+    """True when any of `units` may cross on any of `texts` under the warm bound `bound`
+    (`may_fire_on_taught`'s expression, over a given text set)."""
+    from snn_data_lake.growth.grown_code import _drive
+    from snn_data_lake.readout import inseparable_problem as ip
+
+    for text in sorted(texts):
+        ranks = ip.ranks(text)
+        for u in units:
+            if u.active and any(
+                _drive(u, ranks, tau, t) + bound[u.unit_id] >= u.threshold
+                for t in range(1, u.window + 1)
+            ):
+                return True
+    return False
 
 
 def _os_profile_dir():

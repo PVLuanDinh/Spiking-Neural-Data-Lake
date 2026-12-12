@@ -153,6 +153,44 @@ def test_a_silent_unit_is_admitted_and_the_population_grows_as_join_appends(monk
         assert brain.held_output_record("ii.xor") == rec_before
 
 
+def _wide(monkeypatch, n):
+    """A port fixture whose reservoir and learner are `n` lines wide (first-use item 2: make_brain
+    has no width argument). The reservoir is the brain's own pool law at width n (`_lsm_draw` with
+    PD_POOL_CONFIG's k and w, encoder `w_in(recording seed, n)`, prefix-stable); the learner is
+    PD_H = n wide, as R2 requires an open learner to match its pool."""
+    from snn_data_lake.engine import brain as brain_mod
+    from snn_data_lake.instruments import g5_part_d_cells as cells
+    from snn_data_lake.instruments.g5_readout_cells import PD_POOL_CONFIG
+    from snn_data_lake.reservoir import recurrent_pool as rp
+
+    def make_reservoir(seed, neuron_models=None):
+        assert neuron_models is None
+        cfg = rp.canonical("lsm", PD_POOL_CONFIG)
+        rs = brain_mod.reservoir_recording_seed(seed)
+        _, pre, w = rp._lsm_draw(rp.realization_seed("lsm", rs), n, cfg["k"], cfg["w"])
+        return rp.KernelLsmPool(pre, w, cfg, "carried", rp.w_in(rs, n), window=0)
+
+    monkeypatch.setattr(brain_mod, "make_reservoir", make_reservoir)
+    monkeypatch.setattr(cells, "PD_H", n)
+
+
+def test_red_11_at_2048_lines_held_out_is_bit_identical_after_a_silent_admit(monkeypatch):
+    """First-use item 2 (B MEDIUM 1): red 11 at 2,048 lines. Any drift is a red: the remedy is
+    fixed-order summation of the held read, never a tolerance."""
+    _wide(monkeypatch, 2048)
+    with _port_brain() as (brain, _):
+        _, a, _b = _two(brain)
+        assert a.reader.drive._pool.n == a.reader.learner.n_in == len(a.feed) == 2048
+        rec_before = brain.held_output_record("ii.xor")
+        assert any(float.fromhex(d) != 0.0 for _, ds in rec_before["items"] for d in ds)
+        _live_true(monkeypatch)
+        value, ticket = _value_and_ticket(brain, "ii.twin", _unit(12))
+        brain._g9_apply_source(value, ticket=ticket)
+        assert ticket.consumed and _sources()[-1]["population_admit"] == "shared_v1"
+        assert [u.unit_id for u in brain._g9_actors["ii.xor"].units] == [0, 1, 2, 10, 11, 12]
+        assert brain.held_output_record("ii.xor") == rec_before  # bit-identical, no tolerance
+
+
 # ---- 2 / 10. loud on a solved plain actor: refused at step 2, split recorded --------------------
 
 
