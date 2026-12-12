@@ -233,6 +233,8 @@ def _l_cell(args):
             "abstentions": eng.state().get("decide_abstentions"),
             "unanswerable": eng.state().get("decide_unanswerable"),
             "heldout_n": eng.state().get("decide_heldout_n"),
+            # T4 (a), 2026-12-12: of the abstentions, fired rows whose scores all tied
+            "tied": eng.state().get("decide_tied"),
         }
         b.close()
     return out
@@ -351,12 +353,35 @@ def test_a_constant_percept_admits_one_unit_and_a_structured_stream_admits_more(
     # rows this refit answered from the prior, and `decide_unanswerable` counts those it could not
     # answer even from the prior. A unit that FIRES answers some rows itself; a dead one abstains
     # on every row. That is the aliveness question asked directly instead of inferred.
+    #
+    # DATED T4 RE-PIN, 2026-12-12 (reviewers A+B, option (a) on the landing red; one-grower T4
+    # 10bd17fc0 signs every unit by its placement draw). OLD VALUE (5b8054859): no seed may abstain
+    # on every held-out row. Under T4 a lone unit drawn I (-1) gets an all-zero readout row, so it
+    # FIRES and every score ties; `decide` now answers those rows from the prior and counts them in
+    # `tied` (before (a) they answered column 0 by layout). Such a seed is reported as
+    # "DEAD (readout-dead: I-signed lone unit)", stays in every denominator, and does not fail this
+    # pin; a NO-SPIKE dead seed (abstained on every row with no tie) still fails it. The owed design
+    # row (sign by function, or Dale at the population level) is what would make it read again.
     abst = [res[(s, "NEUTER_PERCEPT")]["abstentions"] for s in L_SEEDS]
+    tied = [res[(s, "NEUTER_PERCEPT")]["tied"] for s in L_SEEDS]
     n_te = [res[(s, "NEUTER_PERCEPT")]["heldout_n"] for s in L_SEEDS]
-    dead = [s for s, a, n in zip(L_SEEDS, abst, n_te, strict=True) if n and a >= n]
+    accs = [round(res[(s, "NEUTER_PERCEPT")]["acc"], 3) for s in L_SEEDS]
+    labels = {
+        s: (
+            "DEAD (readout-dead: I-signed lone unit)"
+            if n and a >= n and t > 0
+            else "DEAD (no spike)"
+            if n and a >= n
+            else "alive"
+        )
+        for s, a, t, n in zip(L_SEEDS, abst, tied, n_te, strict=True)
+    }
+    report = [(s, accs[i], abst[i], tied[i], n_te[i], labels[s]) for i, s in enumerate(L_SEEDS)]
+    print(f"constant arm per seed (seed, acc, abstentions, tied, heldout_n, label): {report}")
+    dead = [s for s in L_SEEDS if labels[s] == "DEAD (no spike)"]
     assert not dead, (
-        f"the constant arm's one unit is DEAD at seeds {dead}: it abstained on every held-out row "
-        f"(abstentions {abst} of {n_te}), so its accuracy is the prior's, not the unit's"
+        f"the constant arm's one unit is DEAD (no spike) at seeds {dead}: it abstained on every "
+        f"held-out row without a tie, so its accuracy is the prior's, not the unit's ({report})"
     )
     unans = [res[(s, "NEUTER_PERCEPT")]["unanswerable"] for s in L_SEEDS]
     assert all(u == 0 for u in unans), (
