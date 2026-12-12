@@ -28,7 +28,14 @@ def _load(p):
 
 
 def _dead(c):
-    return bool(c["heldout_n"]) and (c["abstentions"] or 0) >= c["heldout_n"]
+    """Like for like (A, 08:04Z): a cell is DEAD when every held-out row of its last refit had no
+    answer, silent OR all-tie. Landing's abstentions already include its all-tie rows (e50b20b9f,
+    `tied` set); main predates that fix (`tied` None), so its all-tie rows come from the driver's
+    read-only score spy on the last held-out decide (`tied_scores_last`)."""
+    none = (c["abstentions"] or 0) + (
+        (c.get("tied_scores_last") or 0) if c.get("tied") is None else 0
+    )
+    return bool(c["heldout_n"]) and none >= c["heldout_n"]
 
 
 def _t_read(d):
@@ -63,7 +70,7 @@ def main(main_path, land_path):
     dead_main = sum(_dead(a[s]["CAP1"]) for s in seeds)
     dead_land = sum(_dead(b[s]["CAP1"]) for s in seeds)
     print(f"oracle: mean d {m:+.5f}, one-sided 95% LB {lb:+.5f}, sign test p {p:.4f}")
-    print(f"CAP1 DEAD: main {dead_main}, landing {dead_land}")
+    print(f"CAP1 DEAD (silent or all-tie, both sides alike): main {dead_main}, landing {dead_land}")
     if lb <= -MARGIN or dead_land > dead_main:
         why = []
         if lb <= -MARGIN:

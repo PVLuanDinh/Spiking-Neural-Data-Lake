@@ -113,3 +113,12 @@ nothing to Luan before their signed sentence.
   `python -P tests\oracle_block_rb6_read.py main.jsonl land.jsonl`. Its "FINAL OUTCOME" line is the
   section 6 outcome; the driver's own OUTCOME line (bound and sign test only) is superseded by it
   wherever they differ.
+- DATED 2026-12-12 ~08:06Z (A's condition on carrying the freeze; read-only change, the runs are
+  untouched): the DEAD trigger compares LIKE FOR LIKE. A CAP1 cell is DEAD on either side when every
+  held-out row of its last refit had no answer, silent OR all-tie. Landing's abstentions already
+  include its all-tie rows (e50b20b9f). Main predates that fix, so its all-tie rows come from the
+  driver's read-only score spy on the last held-out decide (tied_scores_last). Second read script
+  re-pinned: tests/oracle_block_rb6_read.py sha256 9eaa241e4225e55cd33255d01de04319976a014bb5640eb91e96d449c4436d86 (replaces a85a918b...; copy refreshed at the
+  same /mnt path). Driver sha unchanged (3eff7aab...).
+- (A, low) RECORD: the driver's OUTCOME line, and its DEAD line (main no-spike only), are SUPERSEDED
+  by the second script's FINAL OUTCOME and DEAD lines. The result note cites only the FINAL OUTCOME.
