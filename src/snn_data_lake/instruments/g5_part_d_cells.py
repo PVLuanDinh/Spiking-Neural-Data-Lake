@@ -19,7 +19,7 @@ THE FEATURE PATH (D.1), one deterministic function of (recording seed, pool mode
     before the probe);
   * CARRY carries within an episode and resets at the episode boundary (the episode tuple is the boundary
     unit, record 10 row 7); RESET is the reset form.
-    MEASURED on this build and pinned in tests/test_g5_part_d_cells.py (fixture recording seed 20261003):
+    MEASURED on this build and pinned in tests/test_g5_part_d_cells.py (fixture seed 261003):
     on the reset form the probe turn's vector is bit-identical to a fresh pool's (stateless per turn), on
     the carried form it is not, and `reset_carriers()` at the boundary restores a fresh pool's probe
     vector. Two independently built pools on the same (seed, mode, text sequence) give identical features
@@ -35,8 +35,12 @@ THE ARMS (D.2), each one rule or one control against the incumbent R-STDP of the
   RSTDP_BRAIN          the same learners tuned by BrainProducer's scalar, `interact(stimulus, m)`
   RSTDP_BRAIN_PRODNEUTER  note (f)'s ablation: r still reaches the nucleus, its output is pinned
   RSTDP_BYPASS         DIAGNOSTIC (PD-R1b's other side): `interact(stimulus, r)`, r = +-1
-  RSTDP_BRAIN_SHUF     the tuning signal time-shuffled by the 2.3 circular shift of the recorded
-                       teaching_sequence, with the vacuity floor REUSED from `g5_readout_cells`
+  RSTDP_BRAIN_SHUF     amendment 2026-10-15 A2: the LITERAL scalar time-shuffle -- every m RSTDP_BRAIN
+                       delivered on its TEACH pass, circular_shift-ed by floor(n/2) and handed to an
+                       independent same-seed learner on the same CARRY features; no producer re-fit
+  RSTDP_BRAIN_LABELSHUF  the producer arm on circularly shifted LABELS (the pre-amendment SHUF), REPORTED
+                       beside RSTDP_BRAIN_SHUF and never substituted for it
+  RSTDP_D_SHUF         the incumbent taught the circularly shifted LABELS (A2's retained arm), REPORTED
   RSTDP_D@reset / @neuter_carry / @neuter_reset   the incumbent on the other pool modes
   EXPANSION_H          the label neurons fed G2's presized_expansion(problem, 256, seed).features(text)
                        (section 6's reused control, read beside its certified-H solve)
@@ -53,7 +57,7 @@ WHAT THIS RUNNER DOES NOT DO
   * it never runs a registered seed block: 11410-11417 (D1 confirmatory), 11418-11425 (reserve),
     11430-11455 (D2) and 11464-11471 (planted) are all held, and 11500-11507 was spent by the clean
     PD-P1. `main` refuses a non-fixture block without --lead-go; the default is fixture RNG seeds
-    (SEEDS.md's 20261003 row: RNG seeds of fixtures, not recording seeds).
+    (261003-261010: fixture seeds inside the brain factory's range, DRAFT AMD-1; not recording seeds).
   * it never touches a Brain, the live lake, the daemon, the cockpit or the arm. Brain-free, and
     `home.require_isolated_home()` is called before any lake-binding import (record 2.6 PA9).
   * it tunes nothing: PD_EPOCHS and the adaptor hyper-parameters are build-time facts, to be frozen by the
@@ -94,6 +98,8 @@ PD_MODES = {
     "RSTDP_BRAIN_PRODNEUTER": "carry",
     "RSTDP_BYPASS": "carry",
     "RSTDP_BRAIN_SHUF": "carry",
+    "RSTDP_D_SHUF": "carry",
+    "RSTDP_BRAIN_LABELSHUF": "carry",
     "RSTDP_D@reset": "reset",
     "RSTDP_D@neuter_carry": "neuter_carry",
     "RSTDP_D@neuter_reset": "neuter_reset",
@@ -116,12 +122,16 @@ LABEL_ARMS = (
     "RSTDP_BRAIN_PRODNEUTER",
     "RSTDP_BYPASS",
     "RSTDP_BRAIN_SHUF",
+    "RSTDP_D_SHUF",
+    "RSTDP_BRAIN_LABELSHUF",
     "RSTDP_D@reset",
     "RSTDP_D@neuter_carry",
     "RSTDP_D@neuter_reset",
     "EXPANSION_H",
     "EXPANSION_H_TEXTS",
 )
+#: the arms taught on the circularly shifted LABELS (label vacuity f applies to these)
+LABEL_SHIFT_ARMS = ("RSTDP_D_SHUF", "RSTDP_BRAIN_LABELSHUF", "DELTA_CTRL")
 
 #: adaptor arm -> (kind, neutered coupling, shuffled-teaching control)
 ADAPTOR_ARMS = {
@@ -152,6 +162,8 @@ def _arms_of(cell):
         "RSTDP_BRAIN_PRODNEUTER",
         "RSTDP_BYPASS",
         "RSTDP_BRAIN_SHUF",
+        "RSTDP_D_SHUF",
+        "RSTDP_BRAIN_LABELSHUF",
         "RSTDP_D@reset",
         "RSTDP_D@neuter_carry",
         "RSTDP_D@neuter_reset",
@@ -264,35 +276,115 @@ def _learner(labels, n_in, seed):
     return SpikingInteractionLearner(list(labels), n_in, seed=seed)
 
 
-def _run_label_arm(seed, arm, paths, labels, shifted):
-    """One label-neuron arm: the incumbent's label channel, the producer's scalar channel, or none."""
-    from snn_data_lake.instruments.g5_readout_cells import PD_OUTCOME, BrainProducer
+def _run_label_arm(seed, arm, paths, labels, shifted, scalars=None):
+    """One label-neuron arm: the incumbent's label channel, the producer's scalar channel, or none.
+    Returns (reads, receipt). The receipt is the ordered scalar stream the learner actually received
+    and the answers it gave: RSTDP_BRAIN's is the recording, RSTDP_BRAIN_SHUF's is the replay of that
+    recording circularly shifted (amendment 2026-10-15 A2), delivered to an independent same-seed
+    learner on the same features with no producer re-fitted."""
+    from snn_data_lake.instruments.g5_readout_cells import PD_OUTCOME, BrainProducer, circular_shift
 
     t_path, h_path = paths
     learner = _learner(labels, len(t_path[0][-1].x), seed)
+    delivered, answers = [], []
+
+    def deliver(x, feedback):
+        delivered.append(feedback)
+        answers.append(learner.interact(x, feedback))
+
     brain = None
-    if arm in ("RSTDP_BRAIN", "RSTDP_BRAIN_SHUF"):
+    if arm in ("RSTDP_BRAIN", "RSTDP_BRAIN_LABELSHUF"):
         brain = BrainProducer(seed, neutered=False)
     elif arm == "RSTDP_BRAIN_PRODNEUTER":
         brain = BrainProducer(seed, neutered=True)
-    reads = []
+    replay = None
+    if arm == "RSTDP_BRAIN_SHUF":
+        if scalars is None or len(scalars) != len(t_path):
+            raise CellHalt("RSTDP_BRAIN_SHUF needs RSTDP_BRAIN's full recorded scalar stream")
+        replay = circular_shift(scalars)
     for epoch, turns in enumerate(t_path):
         probe = turns[-1]
         label = shifted[epoch] if shifted is not None else probe.label
         if arm == "RSTDP_NOTUNE":
             continue
-        if brain is not None:
+        if replay is not None:
+            deliver(probe.x, replay[epoch])
+        elif brain is not None:
             r = PD_OUTCOME[0] if learner.respond(probe.x) == label else PD_OUTCOME[1]
-            learner.interact(probe.x, float(brain.factor(probe.text, r)))
+            deliver(probe.x, float(brain.factor(probe.text, r)))
         elif arm == "RSTDP_BYPASS":
             r = PD_OUTCOME[0] if learner.respond(probe.x) == label else PD_OUTCOME[1]
-            learner.interact(probe.x, float(r))
+            deliver(probe.x, float(r))
         else:
-            learner.interact(probe.x, label)
-    for turns in h_path:
-        probe = turns[-1]
-        reads.append((learner.respond(probe.x), probe.label))
-    return reads
+            deliver(probe.x, label)
+    reads = [(learner.respond(turns[-1].x), turns[-1].label) for turns in h_path]
+    receipt = None
+    if arm in ("RSTDP_BRAIN", "RSTDP_BRAIN_SHUF"):
+        receipt = {"delivered": delivered, "answers": answers}
+    return reads, receipt
+
+
+def scalar_receipt(m, delivered, answers):
+    """Amendment 2026-10-15 A2's scalar receipt for RSTDP_BRAIN_SHUF. HALTS (CellHalt) on a missing,
+    non-finite or wrong-length receipt and on any delivered scalar that is not exactly
+    circular_shift(m)[i]. Returns the receipt with exact f (diagnostic only) and
+    f_material = count(|m_shift[i] - m[i]| > TIE_TOL) / n; `material` is f_material >= VACUITY_FLOOR.
+    A stream that replays exactly but moves every value by less than TIE_TOL is NOT material: the
+    alignment-dependent reading is then REFUSED, never credited (the reader's caller applies that)."""
+    import math
+
+    from snn_data_lake.instruments.g5_readout_cells import (
+        TIE_TOL,
+        VACUITY_FLOOR,
+        circular_shift,
+        shift_fraction,
+    )
+
+    n = len(m) if m is not None else 0
+    if n == 0 or delivered is None or answers is None:
+        raise CellHalt("scalar receipt missing: no recorded m, delivered stream or answers")
+    if len(delivered) != n or len(answers) != n:
+        raise CellHalt(
+            f"scalar receipt wrong length: m {n}, delivered {len(delivered)}, answers {len(answers)}"
+        )
+    if not all(isinstance(v, float) and math.isfinite(v) for v in (*m, *delivered)):
+        raise CellHalt("scalar receipt carries a non-finite or non-float value")
+    expected = circular_shift(m)
+    if list(delivered) != expected:
+        raise CellHalt("the delivered replay is not circular_shift(m): wrong scalar replay")
+    f_material = sum(1 for a, b in zip(m, expected, strict=True) if abs(b - a) > TIE_TOL) / n
+    return {
+        "m": list(m),
+        "expected": expected,
+        "delivered": list(delivered),
+        "answers": list(answers),
+        "f_exact": shift_fraction(m, expected),
+        "f_material": f_material,
+        "material": f_material >= VACUITY_FLOOR,
+    }
+
+
+def _check_widths(paths):
+    """A2 width preflight: EVERY driven vector of every mode, teach and future, is PD_H wide and finite,
+    checked before any learner is built."""
+    import math
+
+    for mode, streams in paths.items():
+        for stream in streams:
+            for episode in stream:
+                for turn in episode:
+                    if len(turn.x) != PD_H:
+                        raise CellHalt(
+                            f"mode {mode}: a {len(turn.x)}-wide vector, D.1 registers {PD_H}"
+                        )
+                    if not all(math.isfinite(v) for v in turn.x):
+                        raise CellHalt(f"mode {mode}: a non-finite feature value")
+
+
+def _digest(rows):
+    import hashlib
+
+    return hashlib.sha256(repr(rows).encode()).hexdigest()
 
 
 def _run_adaptor_arm(seed, arm, paths, labels, shifted):
@@ -313,6 +405,8 @@ def _run_adaptor_arm(seed, arm, paths, labels, shifted):
         probe = turns[-1]
         label = shifted[epoch] if (is_ctrl and shifted is not None) else probe.label
         unit.learn(probe.x, label)
+    if kind == "delta" and unit.state()["widened"]:
+        raise CellHalt("DELTA widened its vocabulary: the common-vocabulary init did not hold")
     for turns in h_path:
         probe = turns[-1]
         reads.append((unit.respond(probe.x), probe.label))
@@ -323,12 +417,14 @@ def _run_adaptor_arm(seed, arm, paths, labels, shifted):
 # The record for one (seed, cell)
 # --------------------------------------------------------------------------------------------------
 def pd_cell(seed, cell, epochs=PD_EPOCHS, log=print):
-    """One (seed, cell) record: arm -> held-out accuracy over the FUTURE split, plus `cert` and the
-    shift's vacuity print. The pool is walked once per mode and shared by every arm (see _same_rows)."""
+    """One (seed, cell) record: arm -> held-out accuracy over the FUTURE split, plus the receipts the
+    campaign persists (`_reads` for every arm, `_receipts`). The pool is walked once per mode and shared
+    by every arm (see _same_rows); every vector is width-checked before any learner is built."""
     import hashlib
 
     from snn_data_lake.instruments import taught_problems as tp
     from snn_data_lake.instruments.g5_readout_cells import (
+        PD_POOL_CONFIG,
         VACUITY_FLOOR,
         circular_shift,
         shift_fraction,
@@ -342,24 +438,36 @@ def pd_cell(seed, cell, epochs=PD_EPOCHS, log=print):
     modes = sorted({PD_MODES[a] for a in _arms_of(cell)})
     paths = {m: _path(seed, m, problem, teach, held) for m in modes}
     _same_rows(paths, teach)
+    _check_widths(paths)
     labels = sorted({ep[-1].label for ep in teach})
+    late = sorted({ep[-1].label for ep in held} - set(labels))
+    if late:
+        raise CellHalt(
+            f"{cell} seed {seed}: future labels {late} were never taught (late vocabulary)"
+        )
     shifted = circular_shift([ep[-1].label for ep in teach])
     f = shift_fraction([ep[-1].label for ep in teach], shifted)
     log(
         f"  {cell} seed {seed}: {len(teach)} teach episodes, {len(held)} held-out, labels {labels}, "
         f"shift f {f:.3f}{'  VACUOUS' if f < VACUITY_FLOOR else ''}"
     )
-    out, reads = {}, {}
+    out, reads, receipts = {}, {}, {}
     for arm in _arms_of(cell):
         p = paths[PD_MODES[arm]]
-        sh = shifted if arm in ("RSTDP_BRAIN_SHUF", "DELTA_CTRL") else None
-        r = (
-            _run_label_arm(seed, arm, p, labels, sh)
-            if arm in LABEL_ARMS
-            else _run_adaptor_arm(seed, arm, p, labels, sh)
-        )
+        sh = shifted if arm in LABEL_SHIFT_ARMS else None
+        if arm in LABEL_ARMS:
+            m = receipts["RSTDP_BRAIN"]["delivered"] if arm == "RSTDP_BRAIN_SHUF" else None
+            r, receipts[arm] = _run_label_arm(seed, arm, p, labels, sh, scalars=m)
+        else:
+            r = _run_adaptor_arm(seed, arm, p, labels, sh)
         reads[arm] = r
         out[arm] = sum(a == b for a, b in r) / len(r)
+    scalar = scalar_receipt(
+        receipts["RSTDP_BRAIN"]["delivered"],
+        receipts["RSTDP_BRAIN_SHUF"]["delivered"],
+        receipts["RSTDP_BRAIN_SHUF"]["answers"],
+    )
+    scalar["brain_answers"] = receipts["RSTDP_BRAIN"]["answers"]
     # two names, one control: the committed reader reads SOM_CTRL, D.2/D.4 register SOM0
     if "SOM0" in out and out["SOM0"] != out["SOM_CTRL"]:
         raise CellHalt("SOM0 and SOM_CTRL are one control and must carry one value")
@@ -372,7 +480,19 @@ def pd_cell(seed, cell, epochs=PD_EPOCHS, log=print):
         ",".join(f"{ep[-1].text}|{ep[-1].label}" for ep in teach).encode()
     ).hexdigest()[:16]
     out["_shift_f"] = f
-    out["_reads"] = {a: r for a, r in reads.items() if a in STATELESS_ARMS}
+    out["_reads"] = reads
+    out["_receipts"] = {
+        "label_f": f,
+        "label_vacuous": f < VACUITY_FLOOR,
+        "scalar": scalar,
+        "labels": labels,
+        "teach_order": _digest([(ep[-1].text, ep[-1].label) for ep in teach]),
+        "future_order": _digest([(ep[-1].text, ep[-1].label) for ep in held]),
+        "features": {
+            m: _digest([[t.x for t in ep] for stream in paths[m] for ep in stream]) for m in modes
+        },
+        "memory_span": problem.delay_turns * PD_POOL_CONFIG["T_in"],
+    }
     return out
 
 
@@ -436,7 +556,9 @@ def cert_for(cell, seed, epochs=PD_EPOCHS, reads=None):
 # --------------------------------------------------------------------------------------------------
 # SELF-CHECK: the runner's constructed reds (brain-free, fixture RNG seeds only, cheap)
 # --------------------------------------------------------------------------------------------------
-FIXTURE_SEEDS = range(20261003, 20261011)  # SEEDS.md: RNG seeds of fixtures (not recording seeds)
+FIXTURE_SEEDS = range(
+    261003, 261011
+)  # DRAFT AMD-1: fixture seeds the brain factory accepts (not recording seeds)
 
 
 def self_check():
