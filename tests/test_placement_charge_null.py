@@ -179,10 +179,15 @@ def test_placement_is_write_only_on_the_live_path():
     )
 
 
-def test_a_neuter_with_signs_forced_off_the_draw_reads_as_a_live_reader():
+def test_a_neuter_with_signs_forced_off_the_draw_reads_as_a_live_reader(monkeypatch):
     """B's red (2026-12-11): the old neuter forced sign = 1; it equals the draw on linux seed 0 (all
     +1), so the platform-neutral form flips every drawn sign. T4 reads the sign, so keys move: the
-    false "live reader" the forced sign produced on win32, reproduced here on every platform."""
+    false "live reader" the forced sign produced on win32, reproduced here on every platform.
+    DATED 2026-12-12 (FINDING T4-ORACLE, A+B): the T4 sign draw is dormant by default; this red's
+    premise is that T4 reads the sign, so it switches T4 on for the test only."""
+    from snn_data_lake.growth import neurogenesis_engine as _ne
+
+    monkeypatch.setattr(_ne, "T4_SIGN_LIVE", True)
     live, _, placed = _run("live")
     FLIP_DRAWS.clear()
     flip, _, placed_f = _run("neuter_flip_sign")
