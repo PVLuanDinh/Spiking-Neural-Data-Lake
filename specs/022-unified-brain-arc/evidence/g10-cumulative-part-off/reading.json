@@ -1,0 +1,36 @@
+{
+ "label": "PARTIAL ei+cons.off",
+ "levels": {
+  "all3.off": {
+   "partial": 20,
+   "route": 11,
+   "zero_lost_all": true
+  },
+  "cons.off": {
+   "partial": 19,
+   "route": 1,
+   "zero_lost_all": true
+  },
+  "ei+cons.off": {
+   "partial": 23,
+   "route": 8,
+   "zero_lost_all": true
+  },
+  "ei.off": {
+   "partial": 11,
+   "route": 0,
+   "zero_lost_all": true
+  },
+  "ei.reset": {
+   "partial": 11,
+   "route": 0,
+   "zero_lost_all": true
+  },
+  "short.off": {
+   "partial": 2,
+   "route": 1,
+   "zero_lost_all": true
+  }
+ },
+ "rows": 24
+}

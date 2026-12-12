@@ -1,0 +1,226 @@
+{
+ "answer_unit_control": [
+  {
+   "part": "gen.cap4.v1.w0.i0",
+   "answer": "GREET",
+   "no context (2-word texts only)": "EXCLUDED"
+  },
+  {
+   "part": "gen.cap4.v1.w0.i0",
+   "answer": "GOAL",
+   "no context (2-word texts only)": "EXCLUDED"
+  },
+  {
+   "part": "gen.cap4.v1.w0.i10",
+   "answer": "GREET",
+   "no context (2-word texts only)": "EXCLUDED"
+  },
+  {
+   "part": "gen.cap4.v1.w0.i10",
+   "answer": "GOAL",
+   "no context (2-word texts only)": "EXCLUDED"
+  }
+ ],
+ "item_units": [
+  {
+   "part": "gen.cap4.v1.w0.i0",
+   "contexts": "partner gen.cap4.v1.w0.i10 (4 texts)",
+   "items": [
+    {
+     "item": "bit dig",
+     "fire_texts": 8,
+     "lift": "not excluded",
+     "item first (ranks 2-3)": "not excluded",
+     "item last (ranks 0-1)": "not excluded",
+     "lp": "FEASIBLE",
+     "margin": 0.2231301601484298,
+     "exact_fire": "8/8",
+     "exact_silent": "29/29"
+    },
+    {
+     "item": "bit hay",
+     "fire_texts": 8,
+     "lift": "not excluded",
+     "item first (ranks 2-3)": "not excluded",
+     "item last (ranks 0-1)": "not excluded",
+     "lp": "FEASIBLE",
+     "margin": 0.2231301601484298,
+     "exact_fire": "8/8",
+     "exact_silent": "29/29"
+    },
+    {
+     "item": "beg dig",
+     "fire_texts": 8,
+     "lift": "not excluded",
+     "item first (ranks 2-3)": "not excluded",
+     "item last (ranks 0-1)": "not excluded",
+     "lp": "FEASIBLE",
+     "margin": 0.2231301601484298,
+     "exact_fire": "8/8",
+     "exact_silent": "29/29"
+    },
+    {
+     "item": "beg hay",
+     "fire_texts": 8,
+     "lift": "not excluded",
+     "item first (ranks 2-3)": "not excluded",
+     "item last (ranks 0-1)": "not excluded",
+     "lp": "FEASIBLE",
+     "margin": 0.2231301601484298,
+     "exact_fire": "8/8",
+     "exact_silent": "29/29"
+    }
+   ]
+  },
+  {
+   "part": "gen.cap4.v1.w0.i0",
+   "contexts": "every other served cap4 w0 id (40 texts)",
+   "items": [
+    {
+     "item": "bit dig",
+     "fire_texts": 80,
+     "lift": "not excluded",
+     "item first (ranks 2-3)": "not excluded",
+     "item last (ranks 0-1)": "not excluded",
+     "lp": "FEASIBLE",
+     "margin": 0.22313016014842976,
+     "exact_fire": "80/80",
+     "exact_silent": "281/281"
+    },
+    {
+     "item": "bit hay",
+     "fire_texts": 80,
+     "lift": "not excluded",
+     "item first (ranks 2-3)": "not excluded",
+     "item last (ranks 0-1)": "not excluded",
+     "lp": "FEASIBLE",
+     "margin": 0.22313016014842976,
+     "exact_fire": "80/80",
+     "exact_silent": "281/281"
+    },
+    {
+     "item": "beg dig",
+     "fire_texts": 80,
+     "lift": "not excluded",
+     "item first (ranks 2-3)": "not excluded",
+     "item last (ranks 0-1)": "not excluded",
+     "lp": "FEASIBLE",
+     "margin": 0.22313016014842976,
+     "exact_fire": "80/80",
+     "exact_silent": "281/281"
+    },
+    {
+     "item": "beg hay",
+     "fire_texts": 80,
+     "lift": "not excluded",
+     "item first (ranks 2-3)": "not excluded",
+     "item last (ranks 0-1)": "not excluded",
+     "lp": "FEASIBLE",
+     "margin": 0.22313016014842973,
+     "exact_fire": "80/80",
+     "exact_silent": "281/281"
+    }
+   ]
+  },
+  {
+   "part": "gen.cap4.v1.w0.i10",
+   "contexts": "partner gen.cap4.v1.w0.i0 (4 texts)",
+   "items": [
+    {
+     "item": "hid oil",
+     "fire_texts": 8,
+     "lift": "not excluded",
+     "item first (ranks 2-3)": "not excluded",
+     "item last (ranks 0-1)": "not excluded",
+     "lp": "FEASIBLE",
+     "margin": 0.22313016014842985,
+     "exact_fire": "8/8",
+     "exact_silent": "29/29"
+    },
+    {
+     "item": "hid bud",
+     "fire_texts": 8,
+     "lift": "not excluded",
+     "item first (ranks 2-3)": "not excluded",
+     "item last (ranks 0-1)": "not excluded",
+     "lp": "FEASIBLE",
+     "margin": 0.2231301601484298,
+     "exact_fire": "8/8",
+     "exact_silent": "29/29"
+    },
+    {
+     "item": "axe oil",
+     "fire_texts": 8,
+     "lift": "not excluded",
+     "item first (ranks 2-3)": "not excluded",
+     "item last (ranks 0-1)": "not excluded",
+     "lp": "FEASIBLE",
+     "margin": 0.22313016014842985,
+     "exact_fire": "8/8",
+     "exact_silent": "29/29"
+    },
+    {
+     "item": "axe bud",
+     "fire_texts": 8,
+     "lift": "not excluded",
+     "item first (ranks 2-3)": "not excluded",
+     "item last (ranks 0-1)": "not excluded",
+     "lp": "FEASIBLE",
+     "margin": 0.2231301601484298,
+     "exact_fire": "8/8",
+     "exact_silent": "29/29"
+    }
+   ]
+  },
+  {
+   "part": "gen.cap4.v1.w0.i10",
+   "contexts": "every other served cap4 w0 id (40 texts)",
+   "items": [
+    {
+     "item": "hid oil",
+     "fire_texts": 80,
+     "lift": "not excluded",
+     "item first (ranks 2-3)": "not excluded",
+     "item last (ranks 0-1)": "not excluded",
+     "lp": "FEASIBLE",
+     "margin": 0.22313016014842987,
+     "exact_fire": "80/80",
+     "exact_silent": "281/281"
+    },
+    {
+     "item": "hid bud",
+     "fire_texts": 80,
+     "lift": "not excluded",
+     "item first (ranks 2-3)": "not excluded",
+     "item last (ranks 0-1)": "not excluded",
+     "lp": "FEASIBLE",
+     "margin": 0.22313016014842973,
+     "exact_fire": "80/80",
+     "exact_silent": "281/281"
+    },
+    {
+     "item": "axe oil",
+     "fire_texts": 80,
+     "lift": "not excluded",
+     "item first (ranks 2-3)": "not excluded",
+     "item last (ranks 0-1)": "not excluded",
+     "lp": "FEASIBLE",
+     "margin": 0.22313016014842987,
+     "exact_fire": "80/80",
+     "exact_silent": "281/281"
+    },
+    {
+     "item": "axe bud",
+     "fire_texts": 80,
+     "lift": "not excluded",
+     "item first (ranks 2-3)": "not excluded",
+     "item last (ranks 0-1)": "not excluded",
+     "lp": "FEASIBLE",
+     "margin": 0.22313016014842987,
+     "exact_fire": "80/80",
+     "exact_silent": "281/281"
+    }
+   ]
+  }
+ ]
+}

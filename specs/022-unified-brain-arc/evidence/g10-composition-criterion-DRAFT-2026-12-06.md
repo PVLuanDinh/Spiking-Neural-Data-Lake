@@ -1,0 +1,580 @@
+# G10 rung C, composition: combine earlier solutions to solve a new problem (r3, 2026-12-06)
+
+Status: r3 = r2 (CONFIRMED by A and B 19:23Z) + the scope change both signed with the (b) probe (19:34Z; PR 28
+c51d9ecb), section 2b, and B's two pins. Earlier: r2 r1 (3fc04caa) CONFIRMED FOR FURTHER WORK by A and B in round 1 (19:20Z) with changes, folded
+here and marked [A1]-[A6], [B1]-[B6]. r0 3aa30784; r1 folded the owner's follow-up of 19:18Z. Text only. Nothing is built and nothing runs. For reviewers A+B (debate rounds under the owner's
+rule of 2026-12-05 08:39Z / 08:47Z). Extends the G10 row (rsi-top-goal-amendment-DRAFT-2026-12-05.md, section 3).
+UNCERTIFIED.
+
+## 0. The owner's words (2026-12-06 19:16Z, verbatim, in the project chat)
+
+> "The brain should be able to combine the knowledge from previously solved problems to solve a new one entirely,
+> all of the previous knowledge should culminate to solve a new problem"
+
+Follow-up, 2026-12-06 19:18Z, verbatim:
+
+> "So it can pick its collection of neurons, with every loop the neuron count grows, the brain should be able to
+> pick the neuron sets that would help solve a new problem set, if the problem cannot be solved with existing
+> neurons then it will grow more neurons to do so"
+
+The coordinator's reading of the two together (not the owner's words): two parts, (1) SELECTION: on a new problem
+the brain recruits a subset of its existing grown units and solves with zero, or fewer new units than a fresh
+learner, at zero loss on earlier problems; (2) GROW ONLY IF NEEDED: new units are admitted only when no selection
+from existing units suffices. Earlier reading of the first message: a new problem that no single earlier solution solves, but a
+composition of earlier grown units or answers does; the judged read is solving it with no new growth, or less
+than a fresh learner needs, with zero loss on earlier problems (P4b).
+
+## 1. What this rung adds, and how it differs from what exists
+
+- G10 rung 1 (compounding vs an amnesic twin) asks whether a carried brain is faster in general. The capacity
+  contract's forward transfer (section 3e, pins 1-2) counts sittings where carried units happen to make a later
+  problem separable. Neither one builds a problem whose solution is known to be a combination of earlier ones,
+  and neither separates "earlier knowledge was combined" from "more units helped".
+- Rung C builds that problem on purpose. Each target problem Q has a declared recipe: a fixed set of earlier
+  problems (its parts) whose solutions together solve Q, and no part alone does. It also adds a sham whose
+  earlier problems hold the same number of units but no recipe for Q.
+- The owner's "all of the previous knowledge should culminate" is read as two things, both measured: (i) Q needs
+  ALL of its parts (each part is necessary, section 2, proof 3), and (ii) the brain finds and uses the parts among
+  many earlier solutions that are not parts (distractors, section 3).
+
+## 2. The class, declared (per target id, proved before any learner reads it)
+
+A composition target Q over parts P1..Pm (m >= 2), in one world, with codes from the capacity family's grammar:
+
+Which read [A5]: "CAPACITY" below means the box read (no separator even with grown outputs free up to the LP
+box). A box CAPACITY implies CAPACITY in band, so it is the stronger proof. "SEPARABLE" means SEPARABLE in band.
+
+1. **Fresh needs growth.** The fresh-code certificate on Q says CAPACITY (as in the capacity family): a learner
+   with no earlier problems cannot solve Q on its frozen code.
+2. **The union solves it.** With exactly the parts' grown units carried (each part solved, its units kept), the
+   certificate on Q says SEPARABLE **in band** (band_margin > 0: inputs and grown outputs bounded by w_max). A
+   box-only SEPARABLE does not count (N-B finding: the box can hold a separator the learner cannot reach).
+3. **Each part is necessary.** For every part Pi, the certificate with the union minus Pi's units says CAPACITY.
+   This is the "culminate" pin: drop any one earlier solution and Q is out of reach without new growth.
+4. **No lookup.** No text of Q's TEACH, validation or future split was taught in any part (exact text check), so
+   Q cannot be answered by recall of a taught item.
+5. **Witness.** A planted solution (the parts' units planted by hand, readout fitted by LP) reads every Q item
+   right with zero new units. This shows only that a solution exists (it is proof 2 again, made concrete), not
+   that anything can learn it [B4].
+6. **Sham union cannot [A3][B1].** The SHAM-CARRIED arm's carried units (section 4), for this id and seed's draw,
+   read CAPACITY on Q. Otherwise the id is refused before data. (r1 had "SHAM solves Q" as a BLIND label decided
+   after data.)
+
+Ids that fail any of 1-6 are refused by the generator, never served. Counts of refused ids are reported.
+
+Two forms, declared now:
+- **Answer labels [B2]: Q uses NEW answer labels**, never the parts' labels (pinned for C1 and C2). Teaching Q
+  then writes only the new labels' rows, so the parts' own label rows are not written by Q's teaching. Losing
+  option: reuse the parts' labels under `combined`, which costs about 7x fresh on reused labels (testbed
+  amendment 4) and skews the presentations comparison.
+- **C1, answer composition (depth 1).** Q's answer is a linearly separable function of the parts' answers (e.g.
+  part 1 = XOR on slots (a,b), part 2 = XOR on slots (c,d); Q = AND of the two). Proof 2 holds with NO new unit:
+  the readout alone, reading the carried units, can solve Q. Judged target: zero new units.
+- **C2, deeper composition (depth 2).** Q's answer is not linearly separable on the parts' units (e.g. Q = XOR of
+  the two part answers), so it needs one new unit that reads the carried units (a linked unit, PR 45's grown
+  cascade). Proof 2 is replaced by: union -> CAPACITY, union plus ONE linked unit (witness) -> SEPARABLE in band.
+  Judged target: fewer new units than FRESH, and at most the witness's count.
+
+## 2b. REUSE vs COMBINE (A+B, 19:34Z, signed with the (b) probe): scope of each form, written before the generator
+
+- **The (b) probe:** one unit per part ANSWER cannot exist (XOR, at any position). One unit per part ITEM that
+  fires in every context and position does exist (exact read). So the witness is the ITEM form.
+- **Item-form C1 tests REUSE, not combining.** Item units are per-text detectors. A part's knowledge (its XOR
+  mapping from items to its answer) lives in that part's label rows, not in its units, and Q has new labels. So
+  Q's readout re-learns AND(XOR_A, XOR_B) from the reused detectors; nothing of the parts' answer mappings is
+  used. A C1 pass shows earlier grown units were reused as features (each part's detectors still necessary, by
+  proof 3), and that CARRIED saved their growth.
+  - **C1's label is "REUSES EARLIER GROWN UNITS (item form)"** (replaces "COMBINES EARLIER SOLUTIONS" for C1 in
+    section 5).
+- **"COMBINES EARLIER SOLUTIONS" is reserved** for a form where Q reads the parts' ANSWERS:
+  - **(d), linked part-answer units:** a linked unit over a part's item units that encodes that part's answer
+    (depth 2, PR 45's cascade), with Q reading those. A: (d) is THE route to the owner's goal, not only C2.
+  - **(c), B's two-turn posed form:** each part's text arrives in its own turn, at the ranks its units were
+    learned on, and the readout combines across turns through the history window (needs the history-aware
+    posed form owed from join-contrast 5b). A harness that joins two separate reads is an instrument control
+    only, never this label.
+  - Order: (d) after (b) (now feasible); (c) second after (b). Each gets its own dated text before any build.
+- **Luan's catch-up line must keep the two apart:** "reuses earlier neurons" is what C1 can show; "combines
+  earlier solutions", which is what the owner asked for, needs (d) or (c).
+
+**Generator pins (B):**
+1. **Context set, written now, before any seed.** For a part P of world w, its contexts are the texts of every
+   served cap4 id of world w other than P and other than P's partner in its Q pair. Each context c gives two
+   texts per part item t: "t c" (part first, ranks 2-3) and "c t" (part last, ranks 0-1). Size: 4 x (11 - 2) = 36
+   contexts per part, so 72 texts per part item. The pairs are fixed: consecutive served ids (i0, i10),
+   (i20, i30), (i40, i50), (i60, i70), (i80, i90); i100 is left unpaired and used only as a sham or distractor.
+   Excluding the partner keeps proof 4 (no Q text is a taught text).
+2. **Proof 2 on CARRIED's real units.** Proof 2 is decided per id on the planted item witnesses. At run time,
+   proof 2 is recomputed on the units CARRIED actually holds after solving its parts, and reported beside the
+   planted result. If the real-unit proof fails, the run reads **"carried units not reusable"**, never a C1
+   result (N-A/N-B lifting units were not item detectors).
+
+## 2a. Selection and grow-only-if-needed (the owner's follow-up)
+
+- **The decision rule under test.** On a new problem the loop reads the certificate on the carried learner with
+  ALL its existing grown units available, in band (band_margin). SEPARABLE in band = "a selection from existing
+  units suffices": the loop admits nothing and the readout must learn the selection. CAPACITY in band = "existing
+  units cannot": the loop grows. This is the N-B owed design row (the stop keys on band_margin, not on a box
+  SEPARABLE), written here as the rule this rung judges.
+- **Selection, measured.** At the end of Q, the recruited set = the carried units whose raw contribution to Q's
+  margin (N-B's form) is non-zero on Q's items. Reported: how much of the margin the parts' units carry vs the
+  distractors' units, and whether every part contributes. Judged only through co-primary 4 (section 5).
+- **Grow only if needed, measured both ways.** (a) Needless growth: on C1 targets (SEPARABLE in band with existing
+  units) any admission is counted as "grew when existing units sufficed". (b) Needed growth: on C2 targets and on
+  FRESH (CAPACITY in band), the loop must grow and solve within B; not growing there is "stopped while growth was
+  needed".
+- **"With every loop the neuron count grows"** is the COORDINATOR'S READING [B5], of a descriptive phrase, read as: over a stream, the unit count rises exactly on the
+  problems whose certificate says CAPACITY in band, and stays flat on the others. Reported per problem over the
+  whole stream (parts, distractors, Q), not only on Q. This reading goes in Luan's catch-up line so Luan can
+  correct it.
+- This is the gap N-A/N-B found: today the loop stops on a SEPARABLE read (box contact on 29 of 42) and the rule
+  then does not use the units (2 of 42 solved). Selection is the missing learning step; this rung measures it.
+
+## 3. The stream (one arm's sitting)
+
+- The brain solves N earlier problems, then meets Q. **Order [A4]:** the m parts' positions among the N are drawn
+  per (seed, id) by a seeded rule fixed now: `random.Random(zlib.crc32(f"{seed}:{id}".encode()))` shuffles the N
+  problems; the same order is used by every arm of that seed. "Parts solved last" never stands in for selection. Of the N, m are Q's parts and N - m are
+  distractors (solved problems from the same world that are not parts of Q). Distractors are drawn so that adding
+  them to the union never changes proof 3's answer (checked per id).
+- N and m are fixed before data; first proposal N = 6, m = 2 (C1) and N = 6, m = 2 (C2). A later version raises N
+  ("all previous knowledge" at larger scale), by dated amendment.
+
+## 4. Arms (paired by seed, same Q, same tick budget B)
+
+| arm | what it holds when it meets Q | role |
+|---|---|---|
+| CARRIED | the m parts + N - m distractors, all solved and kept | the claim |
+| FRESH | nothing | the cost of Q from scratch |
+| SHAM-CARRIED | N solved problems, none a part of Q, total units yoked to CARRIED's | more units, no recipe |
+| PARTIAL | the parts minus one (each part left out in turn), plus distractors | proof 3 seen in the learner |
+| PLANTED (instrument check) | the parts' units planted by hand, readout fitted by LP | proof 5 in a learner: a solution exists |
+| PLANTED-TRAINED [A] | the parts' units planted by hand, readout LEARNED by the rule | can the rule learn to read carried units |
+
+CARRIED vs PLANTED-TRAINED separates "did not find the parts" from "could not learn to read them" (A).
+
+**Zero-loss mechanism, named [A2].** Rung C uses the posed trial-then-commit fork: Q is taught on a fork, and the
+fork commits only if no held item is lost, with **every earlier problem (parts and distractors) held on every
+trial**. With new labels for Q (section 2), Q's teaching writes new rows; the fork's held check is what makes
+co-primary 3 a measured result, not a hope. The alternative (separate readouts per problem) is not used here; it
+would make C1 trivially loss-free and is noted as the losing option.
+
+## 5. Endpoints and the judged read
+
+**Co-primaries (all FOUR must hold on the judged seeds) [A1][B3]:**
+1. Q solved within budget B (the G10 solved-rate rule of section 2a) on CARRIED at a rate at least the pre-written
+   share, and above FRESH (C2) or with zero new units (C1).
+2. New units admitted on Q.
+   - **C1 (tie rule at 0, B):** CARRIED admits 0 on at least the pre-written share of seeds, AND SHAM-CARRIED admits
+     more than 0 on at least that share. (FRESH must grow by proof 1; its count is reported.)
+   - **C2:** CARRIED below FRESH and below SHAM-CARRIED (paired interval on each difference wholly below 0), and at
+     most the witness's count on the pre-written share.
+3. Zero loss on every earlier problem (parts and distractors), at the end and at the worst epoch (P4b). Any loss
+   is NOT MET harm. Because the fork refuses held-item losses by construction, this checks the guard, not
+   forgetting (B, 19:23Z): beside it, report per arm the trials discarded for a held-item loss and the
+   presentations they cost.
+4. Grow only if needed (section 2a): on C1, zero needless admissions on CARRIED on the pre-written share of seeds;
+   on C2 and FRESH, no "stopped while growth was needed" run that ends unsolved.
+
+Reported beside, never summed in: presentations until Q is solved; which carried units carry Q's margin at the
+end (the parts' units vs the distractors'), with N-B's raw-contribution form; PARTIAL's result; PLANTED-TRAINED's
+result beside CARRIED's.
+
+**Labels (fixed before data):**
+- "REUSES EARLIER GROWN UNITS (item form, at N = ..)" for C1; "COMBINES EARLIER SOLUTIONS (form (d)/(c), at N =
+  ..)" only for the forms of section 2b: all four co-primaries hold, PLANTED reads Q right, and PARTIAL needs growth (or fails within B) on most left-out parts.
+- "MORE UNITS HELP, NOT COMPOSITION": CARRIED beats FRESH but not SHAM-CARRIED.
+- "NO COMPOSITION SHOWN": CARRIED does not beat FRESH. With PLANTED-TRAINED also failing: "for a learning reason
+  (the rule cannot read carried units)"; with PLANTED-TRAINED solving: "the parts were not found".
+- "SELECTS BUT GROWS NEEDLESSLY" / "STOPS WHEN GROWTH IS NEEDED": co-primary 4 fails in that direction, the
+  others hold.
+- "BLIND": PLANTED does not read Q right (instrument fault). (A SHAM that can solve Q is refused per id by
+  proof 6, never labelled after data.)
+
+## 6. Reds (built and seen to fire before any judged read)
+
+1. Planted composition: PLANTED solves Q with 0 new units (proof 5 in a learner).
+2. Leak red: a Q built with a deliberate shortcut (one part alone suffices) is refused by proof 3.
+3. Lookup red: a Q sharing one text with a part is refused by proof 4.
+4. Sham red: SHAM-CARRIED on a planted no-recipe stream needs growth.
+5. Forgetting red (G10 D4): a planted overwrite of a part's units shows as loss.
+6. Grow-always red: a loop variant that admits on every problem shows needless admissions on C1; a never-grow
+   variant shows "stopped while growth was needed" on C2. Both must fire, or co-primary 4 is blind.
+7. Box red: a Q whose union is SEPARABLE only with box contact is refused by proof 2 (needs band_margin).
+8. Sham-proof red [B1]: a draw whose sham units are planted to contain one part's units is refused by proof 6.
+9. Held-on-trial red [A2]: a planted Q teaching step that moves a part's answer is refused by the fork (a lost
+   held item), and co-primary 3 shows it when the fork's check is switched off.
+
+## 7. What may not be said
+
+"Reasons", "understands", "general": this is a built family on the testbed or arm path. "All previous
+knowledge": only at the N tested. Nothing about the live brain, the chat learner or the engine until those reads
+run on the real binding. "The brain picks its neuron sets" only at the N tested [B6].
+
+**Scale [A6][B6].** The decision rule reads one LP over all carried units x labels on every new problem: cost
+O(total grown units). It will not work at millions of units. This rung judges the rule only at testbed size. The
+amendment that raises N must report the certificate's cost per problem against units held. A sparse, scalable way
+to narrow the candidate units before the LP is a later design row, named now.
+
+## 8. What it needs that is not built (the honest list)
+
+1. **band_margin (G3).** Proof 2 and red 7 need an in-band read. PR 52 holds the design; not merged into the G10
+   stack.
+2. **Multi-problem carry of grown units on one learner.** The testbed learner holds one batch per port
+   (direct_admit refuses a port holding units), and on the engine side a home refuses a second growing problem
+   until G3's beta amendment. CARRIED cannot be built until one of these carries.
+3. **A composition generator** in readout/problem_generator (new family "comp", multi-slot codes, parts and
+   distractors per world, proofs 1-6 per id, committed served table as for cap4r).
+4. **Masked certificate on unit subsets** (union, union minus Pi, distractor-only). masked_reading masks ALL
+   grown units; a subset mask is a small extension.
+5. **For C2: linked units.** PR 45's grown cascade is built and confirmed, but every linked admission is refused
+   today by its gates (stored chain, MEASURED_PLACEMENT_SOURCES empty, silencing sites, um_per_step). C2 can run
+   only on a testbed path that admits linked units, or after those gates open.
+6. **The learning side (the selection step).** N-A and N-B found that the rule turns usable grown units into an answer bias and does
+   not use them (2/42 lift runs solved). The readout must learn to read carried units for Q. If it cannot, C1
+   reads NO COMPOSITION SHOWN for a learning reason, and PLANTED vs CARRIED will show it.
+6a. **The loop's decision rule on band_margin** (section 2a): today the loop stops on any SEPARABLE, box or
+   not. This is the N-B owed design row; it lives in G3's growth loop, not in this thread's files.
+7. **Stack-ON carried certificate on the taught learner** (capacity contract gates 9 and 10), for any engine read.
+8. Seeds from the board; the solved-share and budget B from a fixture look first.
+
+## 9. Order (A+B round 1: the selection step is its own row, FIRST)
+
+1. G3's band-keyed stop row (item 6a; G3's).
+2. The band build (item 1) merged into the G10 stack.
+3. **Selection-learning design row, its own row.** Weigh the EXISTING rule under the band first (P2; the band
+   plan's item 3 already measures part of this) before any new mechanism. **Gate (union of A and B):** on a C1
+   fixture look, PLANTED-TRAINED solves C1 targets within B at 0 new units (A), and CARRIED with the step reads the
+   Q items right where PLANTED does (B). No judged rung C read before this gate passes.
+4. Multi-problem carry on one learner (item 2).
+5. Judged C1; C2 after item 5.
+
+In parallel, instrument side only: the generator, proofs 1-6, reds 2-4 and 6-8 (item 3, item 4). Proof 2 and
+red 7 wait on step 2.
+
+## Sample size (P1)
+
+Not yet sized; a fixture look comes first.
+- Measured SD: none yet (from the fixture look).
+- Effect: co-primary 2, new units on Q, CARRIED minus FRESH; smallest effect of interest proposed as one batch
+  (k units); C1 target 0.
+- Target: seeds set from the fixture look's SD at power 0.8, alpha 0.05, paired; first guess 24 per form.
+- Looks: one. Spending: none. Futility: none before the judged read. Cap: 59 seeds per form.
+
+## Dated amendment 1 (2026-12-06 20:05Z): pin 1 = DELTA, written before any fit (A+B 20:00Z)
+
+**Why.** Build finding (PR 44 33b7fb8d): with pin 1's context set (36 contexts, partner excluded), a part-FIRST
+item unit (ranks 2-3 in "ta tb") fires on none of the 16 Q texts, while part-LAST units fire correctly on all 16.
+The union reads CAPACITY on all 5 w0 AND pairs. The (b) probe passed only because its contexts held the partner,
+so Q texts were inside its fit set. A+B ruled DELTA: a wider fit set that never holds the partner, then a held-out
+check on the partner.
+
+**D1. The wider fit set (fixed now).** For part P of a w0 pair (P, R):
+- w0 contexts: r3 pin 1's 36 texts (every served cap4 w0 id other than P and R, all 4 items, served order).
+- w1 contexts: the served cap4 w1 texts in served order (11 ids x 4 = 44 texts), keeping only texts that share
+  NO WORD with P or R, and taking the first **28** of those. Measured before any fit: 29 or 30 such texts exist
+  for every part, so 28 is the same for all 10 parts. Disclosed: w1 uses the same 44 words as w0 in other
+  pairings, so a text-level check alone would let partner words into the fit set. The word-level exclusion is
+  stricter than the ruling asked.
+- Total 64 contexts. Each gives "t c" and "c t" for every item t of P: 128 fire texts per item unit. The silent
+  set is P's other three items in the same 64 contexts, both positions, plus the 64 contexts alone, plus "".
+- Exact checks, refusing before any fit: no fit text contains any word of R. That rules out every R text and
+  every Q text. No fit text is an R text or a Q text, checked as exact strings too.
+- LP and exact read as r3 (window 12, weights in [-1, 1], margin in [0, 1], fire at window end, silent at every
+  step). A unit whose LP has zero margin, or whose exact read misses any fit text, refuses the part.
+
+**D2. Held-out check (run once, construction only, no seed).** For each of the 5 w0 pairs and each part, on the
+partner contexts the fit never saw:
+- Fire, per unit: the unit's item with each of R's 4 items, at the part's Q position. Part-first units read
+  "t r" and part-last units read "r t". 4 texts per unit.
+- Silent, per unit: P's other 3 items with R's 4 items at the same position (12 texts), and R's items alone
+  (4 texts).
+- Reported per unit: part position (first or last), fire count out of 4, silent count out of 16.
+- Beside it, per pair: the union certificate on Q with band_margin (proofs 1, 2 in band, 3, 4, 6 as r3), and the
+  verdict.
+
+**D3. Outcome, written now.**
+- **Union SEPARABLE in band on held-out, for a pair:** that pair's item form proceeds. It is reported under the
+  narrowed C1 label **"REUSES EARLIER GROWN UNITS (item form)"**, never "combines".
+- **Union CAPACITY:** the item form is refused for this family. Finding: **"part units do not carry to unseen
+  contexts at this fit, under the frozen code"**. Units that fire on held-out but leave the union CAPACITY are
+  reported, not credited.
+- **Union SEPARABLE only with box contact (not in band), or no band read:** refused by proof 2 as in r3 red 7. The
+  same finding wording applies, with "box only" added.
+- Mixed pairs: each pair is served or refused on its own. Refused counts are reported.
+- **Fallback after a DELTA failure (A+B 20:00Z): (c) two-read.** Q's parts are presented as two separate reads
+  and the brain combines the two answer drives into Q's answer. Label: **"COMBINES EARLIER ANSWERS (parts
+  presented separately)"**, never plain "combines earlier solutions". Under (c) the harness supplies the
+  decomposition. The brain's share is combining the parts' answers, not finding the parts inside Q.
+  (d) linked units stays the C2 route only where the parts' units fire in Q. A's general-fallback position for
+  (d) was not adopted, and is recorded here.
+- The three PIN1 strict xfails on PR 44 stay until the held-out check reads. They then become reds for whichever
+  D3 branch the read selects, in their own commit.
+
+**D4. Family-level rule (A+B 20:02Z), written before any fit.**
+- **M = 3 of the 5 w0 AND pairs** must read SEPARABLE in band on held-out for the item form to proceed. Why 3:
+  (i) the form must hold on most of the family, not on an exception, so M is a majority of 5. (ii) A judged C1 read
+  needs at least 3 distinct Q targets: with fewer, a seed-level result is a claim about one or two Q texts, and
+  per-target spread cannot be read. With 3 targets, the r0 first guess of 24 seeds gives 8 seeds per target.
+  (iii) Distractors do not constrain M: N = 6, m = 2 needs 4 distractors per stream, drawn from the 9 served w0 ids
+  outside the pair, whatever M is.
+- Fewer than M pass: the item form is refused with the D3 finding, even if some pairs pass. Passing pairs are
+  reported, not served. 0 of 5 is refused the same way. Fallback (c) follows.
+- If the form proceeds, only the passing pairs are served. The count is reported as k of 5. A judged C1 read states
+  its N (pairs and seeds), and P1 sizing uses only the passing pairs.
+- No pair is re-fitted or swapped after the held-out read.
+- D2's per-unit fire and silent counts are report-only. The decision per pair is the union certificate.
+
+## Dated amendment 2 DRAFT r1 (2026-12-06 ~20:25Z): form (c) two-read, text only, nothing built or run
+
+r1 = r0 (PR 28 2a38b03e) plus A+B round 1 (20:18Z, CONFIRM WITH CHANGES), folded as C-7 to C-16 below; where
+r1 and r0 differ, r1 governs. NO BUILD until G3 answers C-15.
+
+Follows the signed DELTA result (ITEM FORM REFUSED, PR 28 4b63ddb3) and A+B's 20:00Z/20:09Z rulings. Label, the
+only one this form may earn: **"COMBINES EARLIER ANSWERS (parts presented separately)"**. The harness supplies the
+decomposition. The brain's share is combining the parts' answers into Q's answer, not finding the parts inside Q.
+
+**C-1. The brain-internal signal that carries each part's answer across turns (B, fold 3).** The grown return port
+(`growth/grown_code.GrownReturnPort`, PR 23, in PR 44 since the merges): when the readout answers an event, the
+SELECTED label neuron's post spike is the packet (source = that label, time) (`apply`: "actual selected readout post
+spike required"). Each return row from that source to a grown target puts an arrival at spike + delay into
+`pending`. On every later event of the same episode, `context()` hands those arrivals to the targets as afferents,
+into the same PSP and latency functions the frozen input uses. `reset_context()` clears them at the episode
+boundary. Return weights are plastic under the port's own R-STDP rule with a third factor. So a part's answer
+reaches Q only as the label the brain itself chose, carried as a timed spike into grown units. No text, no
+expected label (the port takes none: "No expected-answer label is accepted by this input").
+
+**C-2. The episode.** One posed episode per Q item: event 1 reads part A's item, event 2 reads part B's item (both
+`read`, the parts' own old labels, nothing taught), event 3 is Q's probe with a FIXED cue text identical on every Q
+item (so Q's own input carries no part information; any Q answer must come through the returned answers). Q uses
+the NEW labels. Q's grown units have return afferents from the old answer labels (sources GREET, GOAL).
+
+**C-3. Why C1 needs one unit and C2 two (construction).** With the cue fixed, Q's unit sees only arrivals. AND of
+the two answers = "two GOAL arrivals": one threshold unit between one and two summed GOAL PSPs (order-free if the
+two arrivals' PSPs at the probe are close; see C-6). XOR = "exactly one": two units. Both are proved per id by the
+certificate on the arrival keys before data, as r3's proofs:
+- proof 1: the fixed cue alone (no arrivals, `neutered=True`) reads identical inputs under different labels = DATA
+  (no Q solution without the parts);
+- proof 2: correct parts' packets + Q's planted unit(s): SEPARABLE in band;
+- proof 3: drop either part's event (one packet): CAPACITY;
+- proof 4: no Q item is a taught text (the cue is never taught with a label);
+- proof 5: planted return weights and outputs, |out| <= w_max (A+B 19:45Z), read every Q item right;
+- proof 6: sham = two reads of non-part problems from the same world: CAPACITY.
+
+**C-4. Reds (written now).**
+- **Answer-dependence red (B):** scramble the parts' label rows (each part answers wrong on every item). Q must
+  fail. If Q still solves, the result falls back to "REUSES EARLIER GROWN UNITS" and never to "combines".
+- Return cut: the same episodes with `neutered=True` on event 3: Q must fail.
+- Order red: swap the part events' order; Q's answer must not change for AND (order-free by construction).
+- Sham red: proof 6 run in the learner (SHAM-CARRIED arm).
+
+**C-5. Arms, co-primaries, labels:** r2/r3 unchanged (CARRIED, FRESH, SHAM-CARRIED, PARTIAL, PLANTED; four
+co-primaries; C1 tie rule at 0 units; zero loss via the posed fork with every earlier problem held), except the
+label above and that PARTIAL drops one part's EVENT.
+
+**C-6. Open, to settle before any build (named, not assumed):**
+1. Port scope: whether the Q problem's actor can hold return rows whose sources are the readout labels the PARTS'
+   reads selected, when parts and Q are different posed problems (the multi-problem port design PR 30, `wiring=`
+   hook, owned by G3). If the reader is not shared across the three events, C-1 does not hold.
+2. Timing: arrivals decay with (probe time - arrival time). The two parts' arrivals reach the probe at different
+   ages, so "order-free" needs the delays and the event clock pinned. Check before the AND proof.
+3. Packet source on a wrong-but-firing read: the packet is whatever the readout selected, so the parts' accuracy
+   bounds Q's. Report the parts' read accuracy beside every Q result.
+4. Gate 10 (posed certificate, `diagnose_posed`) must read the arrival keys. Not checked yet.
+
+**r1 folds (A+B 20:18Z).**
+
+**C-7. One judged read unit (A).** Events 1-3 are ONE judged unit with its own read version (read_v 3, owed):
+cold-clear (the r2 judged cold read) at the episode start only, NO clear between events, restore after event 3.
+A cold read per event (read_v 2) would wipe the packets before event 3. Reds: a planted part answer packet at event
+1 arrives at event 3; a cold clear inserted between events 2 and 3 delivers nothing (Q falls to the cue-only read).
+
+**C-8. Parts read as held (B, HIGH).** Return rows may target ONLY Q's own grown units, never a unit in a solved
+part's freeze set or read path. Red: the event 1 and event 2 answers and fire sets are byte-equal to each part's
+cold held read, in both event orders.
+
+**C-9. Answer-following red (B, HIGH).** Keep the item texts; flip only the parts' SELECTED labels (the packets'
+sources). Pre-written: Q must answer the rule's value on the flipped answers (for AND, the AND of the flips). If Q
+still answers the true value, the label falls back to "REUSES EARLIER GROWN UNITS". (This sits beside C-4's
+scrambled-rows red; both must pass.)
+
+**C-10. Oracle control (A).** Inject the TRUE part answers as packets (no part read). Q accuracy under the oracle is
+reported beside every result.
+
+**C-11. Precondition (B).** A Q item counts only if both part reads match their held answers; otherwise that item
+is an instrument fault. Reported: the end-to-end score and the conditional score (items with both parts right).
+Any part miss is a finding, reported by part and item.
+
+**C-12. Leak check in the learner (B).** With the return cut (`neutered=True`), the frozen drive into Q's units at
+event 3 is byte-identical across all Q items (the cue carries nothing). Any difference refuses the run.
+
+**C-13. Order-free by proof (A+B union).** The event clock, the gap between events and the return delays are pinned
+before data (values written into the build's criteria, never tuned after). Proof 2 must read SEPARABLE in band on
+the item set holding BOTH orders of every Q item under the same label (B). Proof 5's planted in-band witness must
+read AND in both orders (A). No in-band witness under the pinned timing = the form is REFUSED for this family,
+never a tuning knob. (C-4's order red stays as the learner-side check.)
+
+**C-14. Retention (A, B).** Parts are held under the posed fork on every Q trial (r2 red 9), and chat deposits stay
+masked off the parts. The mechanism that covers this path is named in the build's criteria (expected: the posed
+fork's held digest per earlier problem plus `_g9_neuron_mask` on the parts' label rows; to be verified in code, not
+assumed). Return plasticity changes only rows into Q's targets (C-8). The zero-loss check covers every earlier
+problem's held digest, not only the parts'.
+
+**C-15. Growth path and gate 10 (A; B load-bearing).** Two facts asked of G3 (via the coordinator): (i) does the
+grower's candidate draw see arrival keys (return afferents) when it proposes Q's units; (ii) does
+`diagnose_posed` read arrival keys. If either is no, the BUILD IS BLOCKED (C2's grow-only-if-needed cannot be
+tested on this form); it is not left as a report-only gap.
+
+**C-16. Lows (B).** Proof 6: the sham parts' answers are independent of Q's label on the item set, so it reads "not
+SEPARABLE" (CAPACITY or DATA), stated per id. Return fan-in (sources per Q target) is pinned per actor before data.
+
+## Dated line 2026-12-06 ~20:30Z: amendment 2 BLOCKED by C-15 (G3's facts, PR 23 750a04c1); options
+
+**Facts (G3, from code, relayed 20:19Z).** Each posed problem is its own actor with its own reader and its own
+episode view (pending, pre, post, clock); only the learned return rows and weights are shared on a population. A
+packet is the actor's own answer and lands only in that actor's pending. So A's answer never reaches Q's view: one
+episode cannot span A, B and Q. `diagnose_posed` reads only percept and pool keys (`posed_keys` passes
+neutered=True), and a read_v 2 judged read clears pending, pre and post. Timing: an order-free AND needs
+w < theta' <= w(1 + e^(-L/tau)) with L >= t_post + delay + 1; at t_post 64 and tau 8 the window is about 3e-4 of
+theta. Return weights are learned by R-STDP. By C-15 the build is blocked.
+
+**Options.**
+- **(alpha) Cross-problem packet route.** Route a part actor's packet into Q's actor view, under a shared clock (the
+  interleaved-clock line already owed), with problem-keyed sources, a ruling-H amendment (a judged read unit
+  spanning three actors' events, C-7's read_v 3), and `diagnose_posed` plus the grower's candidate draw reading
+  arrival keys. Cost: G3's code (posed_problem, grown_code: not mine to author), a port factory change (problem-keyed
+  sources change restore compatibility), a ruling amendment, and new reds at each site. Risk: the timing window
+  above. At today's t_post and tau an order-free in-band witness may not exist, and C-13 then refuses the form after
+  all that build. A cheap gate comes first: compute, on paper and on the planted witness only, whether any pinned
+  (t_post, delay, gap) gives an in-band order-free AND witness with margin above LP tolerance.
+- **(beta) Parts inside Q's actor.** Rejected. Q's actor has its own reader, untaught on the parts, so its answers
+  on the parts would be new learning, not earlier solutions. It reuses nothing, so it cannot earn even the (c)
+  label.
+- **(gamma) Pause (c): rung C reported "blocked on routing".** Finding, as worded for A+B: "On the engine as built,
+  one problem's answer cannot reach another problem's read: each posed problem has its own reader and episode
+  view, and arrivals never cross. Earlier knowledge can reach a new problem only through shared grown units, and on
+  this family under the frozen recency code that item form was refused (1 of 5)."
+- **(epsilon) Re-test the item form under the readout-encoding row's code (PR 46) when that code is adopted.**
+  This is the existing DELTA instrument with no new routing. The DELTA finding is about the frozen recency rank code
+  (part-first units at ranks 2-3), so a code change is the one thing that could move it. Cost: one held-out read
+  under the new code, with criteria written first. It depends on PR 46's adoption, not on routing.
+
+**Recommendation: (gamma) now, plus (epsilon) queued, plus (alpha)'s timing gate only.**
+- Report rung C as blocked on routing with the finding above.
+- Keep the selection row's S0 logging replay moving. It does not depend on (c), and it is the critical path for
+  "pick the neuron sets" (A+B's order: the selection row comes before multi-problem carry).
+- Queue (epsilon) behind PR 46's adoption.
+- Run only (alpha)'s cheap timing gate (planted witness, no build) before anyone designs the route. If no pinned
+  timing gives an in-band order-free witness, (alpha) is dead at today's port semantics and should not be built.
+  If one exists, (alpha) becomes G3's design row with the costs listed.
+- (beta) is rejected.
+
+**B's folds on r1 (20:20Z), carried into whichever option survives.**
+- C-4's scrambled-rows red is DROPPED. When the parts' true answers differ, the AND of the flips equals the true
+  AND, so that red could refuse a correct result. C-9's pre-written flipped-value check governs. C-8's byte-equal
+  red applies only to the unflipped runs.
+- C-10's oracle uses a test-only injection path, with the same source label ids and timing as a real selection. A
+  red shows the injection path cannot be reached from the judged arms.
+
+## Dated line 2026-12-06 ~20:35Z: A+B ruling on the options (20:21Z), folded
+
+**Rung C state: BLOCKED ON ROUTING (2026-12-06).** Not "NOT MET". Owed rows: (alpha) timing gate (below, mine);
+(alpha) route design row (G3's, only if the gate passes); (epsilon) re-test under PR 46's code (queued);
+selection row S0 (running).
+
+**(gamma) finding, final wording.** "On the engine as built, under today's port semantics, one problem's answer
+cannot reach another problem's read: each posed problem has its own reader and episode view, and arrivals never
+cross. This is how the engine is built (a per-problem reader and episode view), not a failed test. Earlier
+knowledge can reach a new problem only through shared grown units, and that item form was refused on this family,
+at this size, under the frozen recency code (1 of 5 against M = 3). Luan's composition goal is not met and is not
+shown impossible; it waits on a routing design or on the item form passing under a new code."
+
+**(beta), added line.** Q's reader could reach the parts' grown units only through shared units, which is the
+refused item form.
+
+**(epsilon) plan line.** It runs when PR 46's code is adopted, as a NEW test, not a re-read. It uses the same DELTA
+instrument, the same pairs and M = 3, with M restated by dated line before data. Fresh seeds are used wherever the
+instrument draws any (today it draws none: construction on the proof incumbent). The signed 1 of 5 is carried as
+prior evidence and cannot be reopened. If PR 46's code is not adopted by 2026-12-31, the line returns to the
+reviewers.
+
+## (alpha) timing gate: FROZEN before any read (2026-12-06 ~20:40Z). Planted witness only, no build, no live change
+
+**Question.** Under a hypothetical shared clock (the route alpha would add), is there a planted Q unit whose return
+weights, within the band, read AND of the two parts' answers in both arrival orders, with a margin above a pinned
+floor, and robust to a +/-1 tick shift on each arrival?
+
+**Timing model, from code (PR 23 750a04c1; G3's facts 20:19Z).** Event k starts at clock C_k. Its packet is
+emitted at C_k + t_post (`posed_problem` ~1698) and arrives at C_k + t_post + delay. The event ends at
+E_k = C_k + max(t_post + delay, window) + 1 (`posed_problem` ~1702). The next event starts at the actor clock (gap 0
+in today's code). Events A, B, Q run on one clock in that order. So, with E = max(t_post + delay, window) + 1 + gap,
+the arrivals relative to Q's start sit at a_A = t_post + delay - 2E and a_B = t_post + delay - E. At Q step t
+(1..window) an arrival adds w x exp(-(t - a)/tau) (`grown_code._drive`). tau = 8, window = 12.
+
+**Planted unit.** No frozen input (w_in = 0), so the cue carries nothing (C-12). Sources are label strings (G3), so
+there is ONE row per source: weight w_G from GOAL and w_R from GREET, the same row for both parts, with one delay.
+|w_G|, |w_R| <= w_max = 4.0 (in band). Threshold theta is free. Cases (A answer, B answer): (G,G) must fire, and
+(G,R), (R,G), (R,R) must stay silent. The two mixed cases are the two arrival orders.
+
+**LP per cell.** Maximise m subject to:
+- fire: drive_GG(1) >= theta + m (the arrivals are in the past, so the earliest step is the strongest when the
+  fired case is excitatory);
+- silent: drive_X(t) <= theta - m for X in {GR, RG, RR} and every t in 1..12.
+**Robust variant:** the same LP with the constraints repeated for every shift of (a_A, a_B) in {-1, 0, +1}^2.
+
+**Grid (finite, from code bounds).**
+- t_post in {13, 16, 24, 32, 48, 64}: 13 = window + 1, the code's lower bound (t_post_g > window); 64 = n_in, the
+  posed reader's default (G3).
+- delay in {0, 1, 2, 4, 8}: an int >= 0 (`grown_code` row check).
+- gap in {0, 4}: 0 is today's code. 4 is reported only as "needs a clock change"; a gap only lengthens the
+  separation.
+- 60 cells. Every cell is reported: m, normalised m / (w_max x 1), w_G, w_R, theta, exact-tick and robust results.
+
+**Pass rule (pinned).** A cell passes only if the ROBUST LP's normalised margin is >= 0.031 / 4.0 = 0.00775. That
+is one maximum measured deposit (|0.031|, the PC-A why-look), so a single deposit cannot flip the read. Results:
+- Passes exact-tick but fails robust: "fragile at today's port semantics".
+- A witness that needs |w| > w_max: "box only", a finding, not a pass.
+- No passing cell at gap 0: **alpha is dead at today's port semantics** (finding).
+- Passing cells exist only at t_post below 64: reported as "needs a reader t_post change", which is itself a
+  ruling-level change, never a tuning knob.
+- A passing cell at the code's values: alpha goes to G3 as a design row, with a scale line, a
+  restore-compatibility line, the ruling-H amendment, and the return-weights retention answer (G3's owed line
+  fe7020af).
+
+Read once, construction only, after A+B confirm this text. Rows go to `g10-composition-alpha-gate/grid.json`.
+
+**(alpha) gate, A+B changes (20:32Z), folded before the single read.** These govern where they differ from the
+frozen text above.
+- **Q's event boundary (A).** A read_v 2 judged read clears pending, pre and post at each event start, so tails
+  from before Q's start do not survive. Two delivery forms are frozen, and both are read:
+  - **(i) buffered delivery**, the form alpha would build. The route holds each part's packet and delivers it
+    INSIDE Q's window, at offsets a_A, a_B in 1..12 chosen by the route. Under (i), t_post, delay and gap do not
+    enter: the route re-times the packets. So (i)'s grid is the offsets: every ordered pair (a_A, a_B) in
+    {1..12} x {1..12}, 144 cells, all reported. That covers both arrival orders and equal ticks. Disclosed: this
+    replaces the 60 timing cells for (i), because those parameters have no effect under buffered delivery.
+    An arrival at offset a acts at steps t > a.
+  - **(ii) no clear at event start**: the frozen 60-cell timing model above, labelled **"needs a reader-reset
+    change (ruling-level)"**, never "today's port semantics".
+- **Silent cases (B; covers A's rest line).** Besides (G,R), (R,G), (R,R): no arrival, A's packet only (G or R)
+  and B's packet only (G or R) must each stay silent: drive <= theta - m at every step 1..12. Fire: (G,G) reaches
+  theta + m at some step. The LP takes the step just after the later arrival; for (ii), step 1.
+- **theta is pinned, not free:** theta = 1.0, the grower's fixed admission threshold (`growth_campaign.TRAIN`
+  "threshold": 1.0, line 343; `growth_loop` line 1573 `trace_train(..., 1.0, 12, 8.0, ...)`). `grown_code._check_unit`
+  admits any finite threshold, so 1.0 is the value the grower actually uses. The LP variables are w_G, w_R and m.
+- **One line (B):** separate GOAL and GREET row delays cannot separate A from B in time (both parts' GOAL packets
+  ride the same GOAL row), so per-source delays are left out.
+- **Prediction recorded before the read (A and B, not a result):** dead at gap 0; passes, if any, only at t_post
+  13-16, labelled "needs a reader t_post change". The pass bar stays 0.031 / 4.0.
+- The robust (+/-1 tick per arrival) variant applies to both forms. Under (i) a shift that leaves 1..12 is not
+  taken.
+
+**(alpha) gate, A+B lines (20:37Z), added before the single read.**
+- **(1) Scope of a form (i) pass (A).** A pass under (i) holds only at the offsets that passed. If alpha goes to G3,
+  its design row pins a delivery offset inside the passing set and keeps the +/-1 margin.
+- **(2) The recorded prediction covers form (ii) only (B).** B predicts that form (i) passes: two GOAL arrivals at
+  close offsets sum past theta while one does not. So a pass under (i) shows only that the port's arithmetic
+  allows an AND witness once packets are re-timed. It does not show that the learner finds that witness. If (i)
+  passes, alpha's G3 row must carry a learnability check (R-STDP on the return weights reaching the witness on
+  fixture seeds) before any claim.
+- **(3) Shift count per passing cell (B).** For each passing cell under (i), the result reports how many +/-1 shifts
+  it was checked on (`n_shifts`, out of 9). Shifts that leave 1..12 are dropped.
