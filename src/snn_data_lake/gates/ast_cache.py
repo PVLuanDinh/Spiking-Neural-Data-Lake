@@ -14,40 +14,57 @@ is new text and is parsed fresh; nothing is ever served from a stale read. Calle
 file every time -- only the parse is shared.
 
 CONTRACT: a returned tree is SHARED. A caller must never mutate it (no NodeTransformer, no attribute
-writes on nodes). selfcheck_cache rewrites nodes, so it keeps plain `ast.parse`.
-Bounded at MAXSIZE entries (whole tree ~460 files plus overlays; ~0.45 GB when full).
+writes on nodes). `mutated()` checks the contract (reviewer A): every cached tree must still dump
+equal to a fresh parse of its source. selfcheck_cache rewrites nodes, so it keeps plain `ast.parse`;
+move_gate must import nothing it measures, so it does too.
+Bounded at MAXSIZE entries, oldest evicted first.
 """
 
 import ast
-import functools
 import sys
 
 MAXSIZE = 2048
-
-
-@functools.lru_cache(maxsize=MAXSIZE)
-def _parse(source, filename, mode):
-    return ast.parse(source, filename=filename, mode=mode)
+_CACHE = {}
 
 
 def parse(source, filename="<unknown>", mode="exec"):
     """`ast.parse(source, filename, mode)`, shared for identical text. Bytes are parsed uncached."""
     if not isinstance(source, str):
         return ast.parse(source, filename=filename, mode=mode)
-    return _parse(source, filename, mode)
+    key = (source, filename, mode)
+    tree = _CACHE.get(key)
+    if tree is None:
+        tree = ast.parse(source, filename=filename, mode=mode)
+        if len(_CACHE) >= MAXSIZE:
+            del _CACHE[next(iter(_CACHE))]
+        _CACHE[key] = tree
+    return tree
 
 
-def self_check(cache=_parse, entry=parse):
-    """Planted-edit red: fill the cache, change the text, the new parse must see the edit.
-    Run once on the real cache, and once on a mutant keyed on filename only, which must fail."""
+def cache_clear():
+    _CACHE.clear()
+
+
+def mutated(cache=None):
+    """Filenames whose cached tree no longer dumps equal to a fresh parse (the read-only contract)."""
+    cache = _CACHE if cache is None else cache
+    return [
+        f
+        for (src, f, mode), tree in cache.items()
+        if ast.dump(tree, include_attributes=True)
+        != ast.dump(ast.parse(src, filename=f, mode=mode), include_attributes=True)
+    ]
+
+
+def self_check(entry=parse, clear=cache_clear):
+    """Planted-edit red: fill the cache, change the text, the new parse must see the edit."""
     a = "def f():\n    return 1\n"
     b = "def f():\n    return 2\n"
-    cache.cache_clear()
+    clear()
     t1 = entry(a, "planted.py")
     hit = entry(a, "planted.py")
     t2 = entry(b, "planted.py")
-    got = t2.body[0].body[0].value.value
-    return t1 is hit and got == 2
+    return t1 is hit and t2.body[0].body[0].value.value == 2
 
 
 def _mutant():
@@ -59,18 +76,33 @@ def _mutant():
             seen[filename] = ast.parse(source, filename=filename, mode=mode)
         return seen[filename]
 
-    parse_m.cache_clear = seen.clear
-    return parse_m
+    return parse_m, seen.clear
+
+
+class _Bump(ast.NodeTransformer):
+    """A planted contract breaker: rewrites constants in a shared tree."""
+
+    def visit_Constant(self, node):
+        node.value = 99
+        return node
 
 
 def main():
     ok = self_check()
-    m = _mutant()
-    mutant_caught = not self_check(cache=m, entry=m)
-    _parse.cache_clear()
-    print(f"ast_cache: planted edit re-parsed: {ok}; filename-keyed mutant caught: {mutant_caught}")
+    mutant_caught = not self_check(*_mutant())
+    cache_clear()
+    parse("x = 1\n", "contract.py")
+    clean = mutated() == []
+    _Bump().visit(parse("x = 1\n", "contract.py"))
+    transformer_caught = mutated() == ["contract.py"]
+    cache_clear()
+    print(
+        f"ast_cache: planted edit re-parsed: {ok}; filename-keyed mutant caught: {mutant_caught}; "
+        f"read-only contract clean: {clean}; planted NodeTransformer caught: {transformer_caught}"
+    )
     assert ok, "RED: an edit after the cache was filled was served stale"
     assert mutant_caught, "RED: the planted-edit check cannot see a content-blind cache"
+    assert clean and transformer_caught, "RED: the read-only contract check is blind"
     return 0
 
 
