@@ -42,7 +42,7 @@ import ast
 import os
 
 from snn_data_lake import REGIONS, TORCH_TIER, TRAIN_TIER, module_path
-from snn_data_lake.gates import conclusion_protocol, null_scale_gate
+from snn_data_lake.gates import ast_cache, conclusion_protocol, null_scale_gate
 
 _PKG = "snn_data_lake"
 _PKG_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))  # .../snn_data_lake
@@ -1230,7 +1230,7 @@ def _resolve(dotted, names):
 
 def _imports(pyfile):
     try:
-        tree = ast.parse(open(pyfile, encoding="utf-8").read())
+        tree = ast_cache.parse(open(pyfile, encoding="utf-8").read())
     except (OSError, SyntaxError):
         return set()
     cur_pkg = ".".join(_mpath(pyfile).split(".")[:-1])
@@ -1343,7 +1343,7 @@ def conditional_import_count():
             if not f.endswith(".py"):
                 continue
             try:
-                tree = ast.parse(open(os.path.join(dp, f), encoding="utf-8").read())
+                tree = ast_cache.parse(open(os.path.join(dp, f), encoding="utf-8").read())
             except (OSError, SyntaxError):
                 continue
             for node in ast.walk(tree):

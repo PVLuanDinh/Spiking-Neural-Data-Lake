@@ -86,7 +86,7 @@ import time
 from pathlib import Path
 
 # THE safety envelope. Imported rather than retyped -- see the `_SAFETY_ENVELOPE` note below.
-from snn_data_lake.gates import rust_facts
+from snn_data_lake.gates import ast_cache, rust_facts
 from snn_data_lake.gates.safety_envelope import ENVELOPE as _SAFETY_ENVELOPE
 
 _HERE = os.path.abspath(__file__)
@@ -360,7 +360,7 @@ def walk(root=None, overlay=None):
             continue  # the overlay decides this file's fate below
         try:
             with open(path, encoding="utf-8") as fh:
-                trees[relpath] = ast.parse(fh.read(), filename=path)
+                trees[relpath] = ast_cache.parse(fh.read(), filename=path)
         except (SyntaxError, UnicodeDecodeError) as exc:
             failures.append((relpath, type(exc).__name__))
 
@@ -375,7 +375,7 @@ def walk(root=None, overlay=None):
         if not on_disk:
             n_found += 1
         try:
-            trees[relpath] = ast.parse(src, filename=relpath)
+            trees[relpath] = ast_cache.parse(src, filename=relpath)
         except (SyntaxError, UnicodeDecodeError) as exc:
             failures.append((relpath, type(exc).__name__))
 
@@ -1783,7 +1783,7 @@ def read_bar(root=None):
         raise RuntimeError("no repo root; cannot read the bar")
     path = os.path.join(root, "src", "snn_data_lake", *_BAR_MODULE.split("/"))
     with open(path, encoding="utf-8") as fh:
-        tree = ast.parse(fh.read(), filename=path)
+        tree = ast_cache.parse(fh.read(), filename=path)
     for node in tree.body:
         if isinstance(node, ast.Assign) and any(
             isinstance(t, ast.Name) and t.id == _BAR_NAME for t in node.targets

@@ -486,6 +486,7 @@ CORE = [
     "gates.capability_bar",  # X1: 4 constructed reds + the REFUSED arm + the surface check
     "gates.immortal_retention",  # L5: label reds, the reclaimer scan, the cross-process round trip
     "gates.unit_label_gate",  # G7 T115 (G-R7): R6 positive control + ten constructed reds, both scans vs their debt tables
+    "gates.ast_cache",  # shared content-keyed ast.parse: planted-edit red + filename-keyed mutant
     "gates.rust_facts",  # R0.2: the shared Rust reader -- fixture + edge controls, export map, unparseable-Rust red (needs cargo)
     "gates.native_dormancy",  # R0.2: Rust half of P3 -- D1/D2/M1 RED arm 3, GREEN twin 0, fail-closed (needs cargo)
     "gates.conclusion_protocol",  # C5: row reds, the verdict/aggregate refusals, the prose control  # POLICIES.md manifest: derivation reconciles, committed copy in sync, drift never worsens

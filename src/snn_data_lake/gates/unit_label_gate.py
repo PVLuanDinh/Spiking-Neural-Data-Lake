@@ -34,6 +34,7 @@ import numbers
 from collections import namedtuple
 from collections.abc import Mapping
 
+from snn_data_lake.gates import ast_cache
 from snn_data_lake.growth.arealization import NEUROMERES, REGION_COORDS, ZONES
 from snn_data_lake.growth.growth_program import GROWABLE
 from snn_data_lake.growth.placement import DEPTH_BANDS, LAYER_NAMES, label_of
@@ -505,7 +506,7 @@ def _creation_functions(root):
             by_file.setdefault(rel, set()).add(int(line))
     out = {}
     for rel, lines in by_file.items():
-        funcs = _qualnames(ast.parse((root / rel).read_text(encoding="utf-8")))
+        funcs = _qualnames(ast_cache.parse((root / rel).read_text(encoding="utf-8")))
         for line in lines:
             hit = _enclosing(funcs, line)
             key = f"{rel}::{hit[0] if hit else '<module>'}"
@@ -592,7 +593,7 @@ def _row_growth_functions(root):
     for py in sorted(root.rglob("*.py")):
         rel = py.relative_to(root).as_posix()
         try:
-            tree = ast.parse(py.read_text(encoding="utf-8"))
+            tree = ast_cache.parse(py.read_text(encoding="utf-8"))
         except SyntaxError:
             continue
         funcs = None
@@ -709,7 +710,7 @@ def _admit_point_findings(root, admit_points):
         fn = None
         if path.is_file():
             try:
-                fn = dict(_qualnames(ast.parse(path.read_text(encoding="utf-8")))).get(qual)
+                fn = dict(_qualnames(ast_cache.parse(path.read_text(encoding="utf-8")))).get(qual)
             except SyntaxError:
                 fn = None
         if fn is None:

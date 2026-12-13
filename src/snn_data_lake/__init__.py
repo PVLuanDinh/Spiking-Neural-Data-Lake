@@ -228,6 +228,8 @@ REGIONS = {
         "move_gate",  # G8 G-R8: the gate census, its diff against a declared delta, and its reds
         # specs/008 Gate Zero / 022 S6: the Amdahl ceiling of a delivery-path conversion
         "amdahl_gate",
+        # one content-keyed ast.parse shared by the static gates (battery speed, 2026-12-13); bare == planted-edit red + mutant
+        "ast_cache",
         # specs/022 T024: every connectome node id named by its region or dated-EXEMPT; bare == census + probe reds
         "atlas_node_gate",
         # specs/022 X1 (T088): a capability claim carries its protocol and provenance
