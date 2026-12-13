@@ -104,3 +104,11 @@ online-probe mutant is caught; arms cost about 5,600 CPU-s per seed. Two defects
   INCONCLUSIVE. Disclosed: the top-edge picks in IDENTITY / WIDTH-COPY at (700, 2048) come from collinearity
   (duplicated or rotated input columns).
 - The step-control picks are quarantined (pilot/leak_amps_r2.INVALID-step-control.txt) and used for nothing.
+- 2026-12-13 13:0xZ, calibration 2 (out_r2_315b), both reviewers: lambda accepted (no edge on the 9-point grid).
+  MONOTONE rule: a q curve counts as non-monotone only if a step DROPS by more than 0.005 (a quarter of DELTA_POOL); all
+  four calibration-2 curves pass. Disclosed: the curve is convex (near 0 to q 0.1, 0.015-0.038 at q 0.2, 0.10-0.13 at
+  q 0.4), as expected under ridge shrinkage; the leak's resolution is coarse: the gain reaches 0.04 only around
+  q >= 0.25. GRID extended to q in {0.02, 0.05, 0.1, 0.2, 0.3, 0.4, 0.6, 0.8} before the re-run, selection rule
+  unchanged; if no q qualifies the row comes back. IDENTITY red at (700, 2048) stays at 0.02; EXPECTED RISK: its dev-seed
+  value is +0.018. If it fails in the pilot, the s3 stop rule applies (no third pilot), reported as a finding (likely
+  duplicated columns changing ridge's effective strength); the next design compares against a de-duplicated reference.
