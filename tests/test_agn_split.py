@@ -28,6 +28,8 @@ PRE_SPLIT = {  # measured on 97e62bc4 (per-step option present), [B] label, seed
         "bptt": "4b4f50ebfaa15a82435f259f19d91aafbf6224b0f4d997f552c4f10603982b31",
     },
     # cloud-measured: linux torch 2.11.0 (4 cores), 1 thread: equal on 97e62bc4 and on main 6380fd8
+    # re-measured 2026-12-13 (reviewer A): linux, Python 3.15.3t, torch 2.15.0+cu132, 1 thread,
+    # on the combined landing over main c25b0747: both digests unchanged
     "linux": {
         "eprop": "06931ff46f7b646c5c0edab3215ca7aa734b7368a1d7a5e5a0169def75ff2c77",
         "bptt": "07d30b21251357bc67fab2328baf4145d40dbbc5be7123d7015ebe598de0aad5",
