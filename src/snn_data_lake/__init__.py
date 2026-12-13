@@ -84,14 +84,14 @@ def require_free_threaded(where="import", strict=False):
     if build_ok and not runtime_gil:
         return
     msg = (
-        f"[{where}] snn_data_lake requires the FREE-THREADED CPython build (PEP 703, cp314t) "
+        f"[{where}] snn_data_lake requires the FREE-THREADED CPython build (PEP 703, cp315t) "
         "with the GIL genuinely OFF.\n"
         f"  running: {sys.version.splitlines()[0]}\n"
         f"  Py_GIL_DISABLED={sysconfig.get_config_var('Py_GIL_DISABLED')!r} "
         "(1 = free-threaded build, 0/None = GIL build)\n"
         f"  sys._is_gil_enabled()={runtime_gil!r} (False = genuinely off; PYTHON_GIL=1 or an "
         "extension without free-threading support re-enables it at runtime)\n"
-        "  install:  uv python install 3.14+freethreaded\n"
+        "  install:  uv python install 3.15+freethreaded\n"
         "            <that python> -m venv .venv-lake && .venv-lake/Scripts/pip install -e '.[dev]'\n"
         "  A GIL'd interpreter imports and passes every self-check with the parallelism silently\n"
         "  absent, which is why this refuses instead of warning. Set NORD_ALLOW_GIL=1 to downgrade\n"
