@@ -35,3 +35,16 @@ Pilot evidence: pilot/R2P-HASHES.txt (180 arm JSONs + 40 self-checks in out_r2p)
 1. sim_riw_r2.py runs as soon as the combined battery's GATE-LIVE marker clears (waiter run_sim_r2_after_gate.sh).
 2. n0 <= 30: confirmatory looks from seed 52010 go to the battery-owed queue under the heavy lock. n0 > 30: owner decides.
 3. Bridge (64, 2048) online vs ridge: 20 runs, resumes after the combined battery; report-only.
+
+## n0 (2026-12-13, after the combined battery)
+sim_riw_r2.py (f1c79b9ac2e9, seed 52100) -> n0 = 6 (sd_P 0.0159, sd_A 0.0169). Looks 6/9/12/15/18, cap 18 <= 30:
+reachable, no owner branch. Confirmatory look 1 = seeds 52010-52015. Bridge (report-only) moved behind look 1.
+
+## Disclosure: arm files recomputed at 12:19-12:21 CST (launcher resume bug)
+run_pilot_r2.sh's skip check omitted the "_ridge" suffix, so its 12:19 resume rewrote all 180 arm JSONs in out_r2p
+(the 40 self-checks were untouched: they still match R2P-HASHES.txt). This readout was taken at 10:58 from the first
+copies, which are gone; only their hashes survive (R2P-HASHES.txt). The rewrites all came from the feature cache
+(cache_hit 180/180) through the deterministic ridge solve. Re-deriving every figure above from the rewritten files
+gives identical values to the 4 places reported: all reds, edges, and all eight SDs. n0 was simulated on the rewritten
+files. The result stands. New arm hashes: R2P-HASHES-recomputed-1221.txt. The confirmatory launcher run_conf_r2.sh
+has the corrected skip check.
