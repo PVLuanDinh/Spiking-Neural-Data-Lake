@@ -22,6 +22,10 @@ result is closed by the build owner with a `policy_manifest --certify` record co
 - Always-run set: `always_run.txt`, rebuilt by every full battery from its runtime records: every test file that
   started a Python child, ran a non-Python build or binary, or listed a source-tree root, plus the tests of the five
   brainstem files, boot, journal, lake persistence, the home guard and E-STOP.
+- The record names what closed the landing (reviewers A+B, 2026-12-13): `policy_manifest --certify --battery
+  full|selected --selection-key <key>` writes `battery: {mode, selection_key, selected_since_full}`, the count carried
+  on from the previous record (0 after a full battery; None when the previous record has no such line). A selected
+  battery without a key is refused.
 - Run in full on every selected battery: ruff, `run_selfchecks.py`, the policy gate commands, `policy_manifest
   --assert` then `--certify`. The coverage floor is not read on a selected battery (a subset cannot measure it).
 
@@ -40,5 +44,6 @@ against them; a deselected test that fails there is a MISS, reported to the owne
   battery estimated at 67 of 72 minutes (the always-run set holds every pool-tier file). A testmon-collecting battery
   costs 1.7x a plain one (121 vs 72 min), so only full batteries collect.
 - Selected closes on `main` before this text: f7a899a5 (PR 73), 8869bee4 (PR 72), ddfaf3a6 (PR 76).
-- 3.15t: the first selection data is written by the full battery that carries this amendment (selwrite=1). No
-  selected battery runs on 3.15t before that record exists.
+- 3.15t: the first selection data is written by the full record pass that carries this amendment (owner-ordered,
+  selwrite=1; its record says so). No selected battery runs on 3.15t before that data exists; if it is red, nothing
+  lands by selection until the owner orders another full run.
