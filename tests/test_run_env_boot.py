@@ -10,7 +10,16 @@ from snn_data_lake.substrate.home import load_state
 
 def test_run_env_fields():
     env = run_env()
-    assert set(env) == {"platform", "python", "free_threaded", "torch", "torch_threads"}
+    assert set(env) == {
+        "platform",
+        "python",
+        "free_threaded",
+        "torch",
+        "torch_threads",
+        "OMP_NUM_THREADS",
+        "OPENBLAS_NUM_THREADS",
+        "MKL_NUM_THREADS",
+    }
     assert env["free_threaded"] is True
     assert isinstance(env["torch_threads"], int) and env["torch_threads"] >= 1
 
@@ -22,6 +31,14 @@ def test_run_env_diff():
     moved = {**cur, "torch_threads": cur["torch_threads"] + 1}
     assert run_env_diff(moved, cur) == ["torch_threads"]
     assert run_env_diff("junk", cur) == list(brain_mod._RUN_ENV_KEYS)
+
+
+def test_thread_variables_recorded(monkeypatch):
+    monkeypatch.setenv("OMP_NUM_THREADS", "3")
+    monkeypatch.delenv("MKL_NUM_THREADS", raising=False)
+    env = run_env()
+    assert env["OMP_NUM_THREADS"] == "3" and env["MKL_NUM_THREADS"] is None
+    assert run_env_diff({**env, "OMP_NUM_THREADS": "1"}, env) == ["OMP_NUM_THREADS"]
 
 
 def _boot(capsys, persist=True):

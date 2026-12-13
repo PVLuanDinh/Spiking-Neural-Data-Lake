@@ -6946,13 +6946,16 @@ del _name, _fn
 
 
 RUN_ENV_STATE = "run_env.json"
-_RUN_ENV_KEYS = ("platform", "python", "free_threaded", "torch", "torch_threads")
+_THREAD_ENV_VARS = ("OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS")
+_RUN_ENV_KEYS = ("platform", "python", "free_threaded", "torch", "torch_threads", *_THREAD_ENV_VARS)
 
 
 def run_env():
     """The env a replay claim is keyed on (reviewer B, 2026-12-13): platform, interpreter build and
     torch thread count, plus the torch version (the PR 75 bisect named torch 2.11 -> 2.15 as the
-    cause of the win32 fingerprint moves). torch absent -> None for its two fields."""
+    cause of the win32 fingerprint moves), and the OMP/OpenBLAS/MKL thread variables beside the torch
+    count (reviewer B, 2026-12-13; None when unset). torch absent -> None for its two fields."""
+    import os
     import platform
     import sys
     import sysconfig
@@ -6969,6 +6972,7 @@ def run_env():
         "free_threaded": bool(sysconfig.get_config_var("Py_GIL_DISABLED")),
         "torch": tv,
         "torch_threads": tn,
+        **{v: os.environ.get(v) for v in _THREAD_ENV_VARS},
     }
 
 
