@@ -303,13 +303,19 @@ def make_workload(seed, *, n_auto, boots, n_filler, filler_bytes, capacity, coun
     ]
     pairs = _collision_pairs(2)
     collided = [_episode(rng, a) for a, _b in pairs]
-    planted = (
-        [Record.auto(e) for e in lacking + collided]
-        + [Record(dict(e), "teach") for e in teach]
-        + [Record(dict(e), "learner") for e in learner]
-    )
-    for r in planted:
+    for r in [Record.auto(e) for e in lacking + collided]:
         stream.insert(rng.randrange(len(stream) + 1), r)
+    # DRAFT R1-CAMP-A1 (2026-12-05, pre-data): the learner-kind rows keep their own chronology. They are
+    # one session's journal (session, seq), and the R2 boot refuses a lake whose learner events are out
+    # of order (an incomplete same-pass receipt closes the writer), so scattering them independently
+    # made A2's INTACT arm a refusal arm. Same draws as before, positions sorted.
+    journal = sorted(
+        [Record(dict(e), "teach") for e in teach] + [Record(dict(e), "learner") for e in learner],
+        key=lambda r: (int(r.episode["session"]), int(r.episode["seq"])),
+    )
+    spots = sorted(rng.randrange(len(stream) + 1) for _ in journal)
+    for i, (at, r) in enumerate(zip(spots, journal)):
+        stream.insert(at + i, r)
     filler = [
         Record(None, None, FILLER_TAG + rng.randbytes(filler_bytes - 1)) for _ in range(n_filler)
     ]
