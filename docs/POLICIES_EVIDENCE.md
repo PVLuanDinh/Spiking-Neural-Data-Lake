@@ -989,6 +989,8 @@ that no longer matches prints `BROKEN` (mutating `arm = ["pyserial"]` to single 
 criterion whose mutation cannot fire prints `NO RED` (dropping `mujoco==3.11.0` from
 `[project.dependencies]`, after which neither `CORE-PROSE` red can light). A gate that has only ever
 been seen green is indistinguishable from one that cannot see.
+*(2026-12-13: the pin is now `mujoco==3.13.0`, Python 3.15t upgrade; the example above is history.
+See specs/022-unified-brain-arc/evidence/py315-repin-1213.md.)*
 
 **Counted output on this tree, RE-RUN 2026-08-05 in `.venv-lake` after the `arc` declaration and the
 `requires-python` floor raise** — which is what the gate-first bar asks for:
