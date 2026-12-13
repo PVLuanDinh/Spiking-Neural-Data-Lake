@@ -87,6 +87,46 @@ def _run_reference_child(payload) -> dict:
     }
 
 
+def main() -> int:
+    """Bare self-check (run_selfchecks): one neuron through Brian2 against the LIF recurrence
+    v = beta*v + drive, spike and reset when v >= threshold, written out by hand. Both reset rules,
+    so a swapped or dropped reset is a red."""
+    currents = [0.6, 0.6, 0.6, 0.0]
+    for reset in ("subtract", "zero"):
+        got = _run_reference_child(
+            {
+                "currents": [[c] for c in currents],
+                "membrane": [0.0],
+                "beta": 0.5,
+                "threshold": 1.0,
+                "reset_mechanism": reset,
+            }
+        )
+        v, spikes, mems = 0.0, [], []
+        for c in currents:
+            v = 0.5 * v + c
+            fired = v >= 1.0
+            if fired:
+                v = v - 1.0 if reset == "subtract" else 0.0
+            spikes.append(float(fired))
+            mems.append(v)
+        assert [s[0] for s in got["spikes"]] == spikes == [0.0, 0.0, 1.0, 0.0], (
+            reset,
+            got["spikes"],
+        )
+        assert all(abs(m[0] - e) < 1e-12 for m, e in zip(got["membranes"], mems, strict=True)), (
+            reset,
+            got["membranes"],
+            mems,
+        )
+    print(
+        "brian2_reference self-check OK: Brian2 child == hand LIF recurrence (subtract and zero reset)"
+    )
+    return 0
+
+
 if __name__ == "__main__":
     if len(sys.argv) == 2 and sys.argv[1] == "--reference-trace":
         print("BRIAN2_RESULT=" + json.dumps(_run_reference_child(json.loads(sys.stdin.read()))))
+    else:
+        raise SystemExit(main())

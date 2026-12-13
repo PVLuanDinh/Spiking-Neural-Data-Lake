@@ -454,6 +454,7 @@ CORE = [
     "substrate.signal_calibrator",
     "infra.device",
     "growth.brian2_backend",  # Brian2 reference dynamics == differentiable Torch bridge
+    "growth.brian2_reference",  # its torch-free child (PR 74): one neuron == the hand LIF recurrence
     # PROMOTED from RESEARCH 2026-08-04. Infra, not a brain region: subprocesses + tree copies +
     # crc32, no weight anywhere. Owns _PROTECTED (the 9-file firewall) and the anchored _repo_root().
     "infra.self_mod_harness",
