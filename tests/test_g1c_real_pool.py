@@ -173,3 +173,13 @@ def test_shuffle_perm_is_the_registered_three_element_key():
     want = np.random.default_rng(np.random.SeedSequence([303, 17, 2])).permutation(100)
     assert np.array_equal(rp.shuffle_perm(17, 2), want)
     assert not np.array_equal(rp.shuffle_perm(17, 2), rp.shuffle_perm(17, 3))
+
+
+def test_readable_drive_is_one_block_per_category_at_any_width():
+    for n_in in (64, 700):
+        u = rp.readable_drive(list(range(21)), n_in)
+        assert u.shape == (21, n_in) and set(np.unique(u)) == {0.0, 1.0}
+        assert (u.sum(axis=0) == 1).all()  # blocks are disjoint and cover every element
+        assert len({tuple(r) for r in u}) == 21 and (u.sum(axis=1) >= n_in // 21).all()
+    with pytest.raises(ValueError, match="REFUSED"):
+        rp.readable_drive([0], 20)
