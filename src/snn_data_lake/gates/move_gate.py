@@ -135,8 +135,6 @@ import tomllib
 from collections import Counter
 from pathlib import Path
 
-from snn_data_lake.gates import ast_cache
-
 PKG = "snn_data_lake"
 REPO = Path(__file__).resolve().parents[3]
 
@@ -301,7 +299,7 @@ _RUNNER_TIERS = ("CORE", "RESEARCH", "TORCH_GATED", "NENGO_GATED", "TRAIN_GATED"
 def _assign(path: Path, name: str):
     """The value node of a module-level `name = ...` in `path`, or None."""
     try:
-        tree = ast_cache.parse(Path(path).read_text(encoding="utf-8"))
+        tree = ast.parse(Path(path).read_text(encoding="utf-8"))
     except (OSError, SyntaxError):
         return None
     for node in tree.body:
@@ -607,7 +605,7 @@ def _read_reg(root: Path, tabs: dict, where: str, name: str, how: str) -> list:
 
 def _parse(path: Path):
     try:
-        return ast_cache.parse(Path(path).read_text(encoding="utf-8"))
+        return ast.parse(Path(path).read_text(encoding="utf-8"))
     except (OSError, SyntaxError):
         return None
 
