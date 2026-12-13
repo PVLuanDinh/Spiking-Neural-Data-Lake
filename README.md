@@ -137,9 +137,10 @@ python -m pip install -e .
 ```
 
 The core dependencies in [pyproject.toml](pyproject.toml) include `torch`, `numpy`, `pyarrow`,
-`mujoco==3.13.0`, and `brian2==2.10.1`, plus psutil, threadpoolctl, scipy, and networkx. Brian2 reference simulations run in an isolated subprocess
-because its CPython 3.15t extension enables the GIL; the long-lived brain process stays
-free-threaded. There is no supported torch-free mode. CPU execution is enough for the basic demo.
+and `mujoco==3.13.0`, plus psutil, threadpoolctl, scipy, and networkx. `brian2==2.10.1` is in the
+`[dev]` extra: the brain never imports it, and Brian2 reference simulations (tests and the backend
+self-check) run in an isolated subprocess because its CPython 3.15t extension enables the GIL; the
+long-lived brain process stays free-threaded. There is no supported torch-free mode. CPU execution is enough for the basic demo.
 
 Install only the extras needed for your work:
 
