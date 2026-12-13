@@ -35,7 +35,16 @@ from snn_data_lake.growth.neurogenesis_engine import (  # noqa: E402
 # W/b/beta float bytes): STREAM (9003, 600) 1976927636 -> 1887405787, ONLINE (0, delta)
 # 3452081889 -> 543174110; units and trajectory crcs unchanged (identical growth decisions).
 # Before: 3.14.6t, torch 2.11.0+cu128, numpy 2.5.1, scipy 1.18.0 (old blob 56966e17b0db). After:
-# 3.15.3t, torch 2.15.0+cu132, numpy 2.5.5, scipy 1.18.1. Cause: PENDING the PC bisect.
+# 3.15.3t, torch 2.15.0+cu132, numpy 2.5.5, scipy 1.18.1. CAUSE (PC bisect, 2026-12-13): torch
+# 2.11.0+cu128 -> 2.15.0+cu132; 3.14.6t with torch 2.15 already gives the new values with either
+# numpy/scipy pair, so not Python 3.15 and not numpy/scipy. Size (win32, 1 thread, A+B bar): W and b
+# byte-equal; only beta moves, max|d beta|/max|beta| = 1.37 eps32 (S9003-600), 1.52 (O0-delta),
+# under 16 eps32 and under 2.74 eps32 = the OLD build's (3.14.6t) S9003-600 1-vs-20-thread move, the
+# fixed comparator (never replaced by a 3.15t figure). O0-delta's own thread move is VOID, not 0:
+# online_readout._run forces set_num_threads(1). Units, trajectory crcs equal; held-out answers:
+# answers_eq.py on win32 (record specs/022-unified-brain-arc/evidence/py315-repin-1213.md).
+# beta depends on the torch thread count on both builds (3.15t ~8x more in ulp: 988 vs 117), so
+# these pins are 1-thread pins; replay-equals-live beta claims need the same thread count.
 # linux: ADDED 2026-12-13, measured in the cloud (x86_64); identical under 3.14.11t and 3.15.3t and
 # under both library sets above, so the move is win32-only numerics.
 STREAM_FP = {
