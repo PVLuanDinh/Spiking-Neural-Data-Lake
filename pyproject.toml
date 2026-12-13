@@ -189,6 +189,7 @@ dependencies = [
     # simulator and code-generation behavior are part of the numerical contract, just as MuJoCo's
     # solver version is the physics.
     "brian2==2.10.1",
+    "markupsafe>=3.0.4",  # 2026-12-12: brian2 -> jinja2 -> markupsafe; 2.1.5 re-enables the GIL on import under 3.15t (PC land-py315), 3.0.4 is the first with cp315t wheels and keeps it off
     # THE REFERENCE CHILD'S MEMORY PROBE. growth/brian2_backend.py reads the isolated Brian2
     # child's peak working set through psutil for the registered backend self-check's cost report
     # (T101 panel G1, 2026-09-22: it was installed only as pygenn's transitive dependency, so the

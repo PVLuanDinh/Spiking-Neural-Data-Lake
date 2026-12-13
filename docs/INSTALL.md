@@ -20,7 +20,9 @@ If you just want to click and use the app, grab the **Standalone app** zip — u
 - **CPython 3.15, free-threaded build (`3.15t`)** on your PATH: `pyproject.toml` requires `>=3.15`, and the package
   refuses a GIL build at import. The python.org installer offers the free-threaded binaries as an option; `uv python
   install 3.15t` also works (3.15.3t as of 2026-12-12). psutil, brian2 and h5py have no cp315t wheel yet, so a C
-  compiler is needed, and h5py also needs an HDF5 library (`HDF5_DIR`). *(Corrected 2026-10-28, cloud audit: this line said "Python 3.11, 3.12, or 3.13", and
+  compiler is needed, and h5py also needs an HDF5 library (`HDF5_DIR`). On Windows a plain `pip install` gives
+  torch's CPU build; the live and battery envs use `torch 2.15.0+cu132`, so install torch from PyTorch's cu132 index
+  first to match. *(Corrected 2026-10-28, cloud audit: this line said "Python 3.11, 3.12, or 3.13", and
   the table above said "3.11+".)*
 - **A Rust toolchain** (`rustup` from <https://rustup.rs>; `rust-toolchain.toml` at the repo root pins the
   compiler version, which rustup installs on first use). `pip install .` (and `-e .`, and a wheel build)
