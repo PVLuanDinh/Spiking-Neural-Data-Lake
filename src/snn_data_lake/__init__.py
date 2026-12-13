@@ -503,6 +503,8 @@ REGIONS = {
         "basic_components",
         # Brian2 LIF authority + differentiable Torch bridge
         "brian2_backend",
+        # its torch-free child: the Brian2 reference run each reference call spawns (PR 74)
+        "brian2_reference",
         # specs/022 T111 (G3) P1: the growth trigger -- contradiction count + exact lift certificate
         "capacity_certificate",
         # H01 HUMAN cortex reference data: value + units + provenance + bound
