@@ -34,7 +34,7 @@ import riw  # noqa: E402  (frozen r1 harness: guards, input law, Ctx streams, ca
 # at call time, so RIW_WORKTREE points it at that worktree; the r1 default stays when the variable is unset.
 riw.WORKTREE = os.environ.get("RIW_WORKTREE", riw.WORKTREE)
 rs = riw.rs
-LAMBDAS = (1e-2, 1e-1, 1.0, 10.0, 100.0, 1e3, 1e4)
+LAMBDAS = (1e-2, 1e-1, 1.0, 10.0, 100.0, 1e3, 1e4, 1e5, 1e6)  # x (n_features / 1024); extended upward 2026-12-13
 N_CLASS = 20
 K_FOLDS = 5
 ARMS2 = riw.ARMS + ("IDENTITY",)
@@ -109,7 +109,7 @@ def ridge_fit_predict(Ftr, ytr, spk_tr, Fsc):
     W = _solve_grid(Z, Y - ym, [lams[best]])[0]
     S = (np.asarray(Fsc, dtype=np.float64) - mu) / sd
     pred = np.argmax(S @ W + ym, axis=1)  # ties -> lowest class
-    info = {"readout": "ridge", "lambda": lams[best], "lambda_grid_index": best, "lambda_grid": lams, "cv_acc": cv, "cv_best_acc": cv[best],
+    info = {"readout": "ridge", "lambda": lams[best], "lambda_grid_index": best, "lambda_at_top_edge": bool(best == len(lams) - 1), "lambda_at_bottom_edge": bool(best == 0), "lambda_grid": lams, "cv_acc": cv, "cv_best_acc": cv[best],
             "cv_folds": len(accs[0]), "readout_w_crc32": zlib.crc32(np.ascontiguousarray(W).tobytes()),
             "readout_w_shape": list(W.shape)}
     return pred, info
@@ -286,19 +286,40 @@ def cmd_selfcheck(a):
     for cell in [riw.parse_cell(s) for s in a.cells.split(",")]:
         t0 = time.time()
         ref = "WIDTH-COPY" if cell[1] >= cell[0] else "INPUT-ONLY"
-        names = [ref, "IDENTITY", "LEAK"]
-        ctx, X, y, order, score, meta = riw.setup(a.seed, cell, a.limit, 1.0, a.sha, [], amp=a.amp, calib=(ref == "WIDTH-COPY"))
+        q = a.leak_q
+        names = [ref, "IDENTITY"] + ([] if q is not None else ["LEAK"])
+        amp = 0.1 if q is not None else a.amp
+        ctx, X, y, order, score, meta = riw.setup(a.seed, cell, a.limit, 1.0, a.sha, [], amp=amp, calib=(ref == "WIDTH-COPY"))
         Ftr, rid_tr = riw.assemble(ctx, order, names)
         Fsc, rid_sc = riw.assemble(ctx, score, names)
         spkall = rs.load()[2][0] if spkall is None else spkall
-        acc = {n: readout_score(a.readout, Ftr[n], y[rid_tr], spkall[rid_tr], Fsc[n], rid_sc, y, a.seed)[0] for n in names}
+        leak_extra = {}
+        if q is not None:  # --leak-q: amp 0.1 at ONE column per recording; with probability q the true class, else uniform over 20
+            rng = np.random.default_rng(rs.sub("s_leakq", a.seed))
+            cols = {}
+            for r in np.concatenate([rid_tr, rid_sc]):  # fit rows then scoring rows, recording order; both draws every time
+                hit, alt = rng.random(), int(rng.integers(N_CLASS))
+                cols[int(r)] = int(y[r]) if hit < q else alt
+            width = Ftr[ref].shape[1] // rs.K_SEG
+            for F, rids in ((Ftr, rid_tr), (Fsc, rid_sc)):
+                L = F[ref].copy()
+                for i, r in enumerate(rids):
+                    for sg in range(rs.K_SEG):  # the amp is constant over frames, so each segment mean carries it
+                        L[i, sg * width + cols[int(r)]] += 0.1
+                F["LEAK"] = L
+            names = names + ["LEAK"]
+            allr = np.concatenate([rid_tr, rid_sc])
+            leak_extra = {"leak_q": q, "leak_true_fraction": float(np.mean([cols[int(r)] == int(y[r]) for r in allr])), "leak_subseed": "s_leakq"}
+        outs = {n: readout_score(a.readout, Ftr[n], y[rid_tr], spkall[rid_tr], Fsc[n], rid_sc, y, a.seed) for n in names}
+        acc = {n: o[0] for n, o in outs.items()}
+        edges = {n: {"top": o[2].get("lambda_at_top_edge"), "bottom": o[2].get("lambda_at_bottom_edge")} for n, o in outs.items()}
         lossy = cell[1] < cell[0]
         gid, gleak = (None if lossy else acc["IDENTITY"] - acc[ref]), acc["LEAK"] - acc[ref]
-        res = dict(meta, **_provenance(), stub="selfcheck", readout=a.readout, amp=a.amp, ref=ref, identity_gain=gid, graded_leak_gain=gleak,
+        res = dict(meta, **_provenance(), stub="selfcheck", readout=a.readout, amp=amp, ref=ref, identity_gain=gid, graded_leak_gain=gleak,
                    identity_upper_bound_ok=(None if lossy else bool(gid <= 0.02)), leak_at_or_above_delta=bool(gleak >= 0.02),
-                   identity_note=("lossy at N < N_IN" if lossy else None), seconds=round(time.time() - t0, 1),
+                   identity_note=("lossy at N < N_IN" if lossy else None), seconds=round(time.time() - t0, 1), lambda_edges=edges, **leak_extra,
                    note="stub gains only; r2 s3: IDENTITY red is a one-sided upper bound over pilot seeds (<= 0.02), aggregation is the caller's")
-        write2(a.out, f"selfcheck_{a.seed}_{meta['cell']}_{a.readout}" + (f"_lim{a.limit}" if a.limit else "") + ".json", res, a.dev)
+        write2(a.out, f"selfcheck_{a.seed}_{meta['cell']}_{a.readout}" + (f"_q{a.leak_q}" if a.leak_q is not None else "") + (f"_lim{a.limit}" if a.limit else "") + ".json", res, a.dev)
 
 
 if __name__ == "__main__":
@@ -313,6 +334,7 @@ if __name__ == "__main__":
     ap.add_argument("--out", default=os.path.join(HERE, "out_r2"))
     ap.add_argument("--scale", type=float, default=1.0)
     ap.add_argument("--amp", type=float, default=0.05)
+    ap.add_argument("--leak-q", type=float, default=None)
     ap.add_argument("--dev", action="store_true")
     ap.add_argument("--mutant", action="store_true")
     ap.add_argument("--reuse-features", action="store_true")

@@ -84,3 +84,23 @@ the pool-feature pass is cached per seed and arm so the determinism re-run and t
 - Every result records a platform key (OS, CPU model, numpy and BLAS build, thread count); determinism is claimed
   same-platform only.
 - No brain-side change; the widened-brain switch (44b463f9) still lands only after a full pass.
+
+## 8. Pre-freeze calibration amendments (2026-12-13; dev seed 9599 only; both reviewers signed)
+Calibration 1 (out_r2_315, 3.15t, head 043413709): primal/dual agree to 4.1e-10; determinism rerun byte-equal; the
+online-probe mutant is caught; arms cost about 5,600 CPU-s per seed. Two defects found, fixed by the rules below.
+- GRADED LEAK [r2-g1] (replaces the amp leak under ridge): per-column z-scoring makes a planted label column perfectly
+  readable at any amp >= 0.01 (gain about 0.5; 0.0 at amp 1e-6), so amp has NO effect under z-scoring. The leak instead
+  marks ONE column per recording at fixed amp 0.1: the true class with probability q, else a uniformly drawn class
+  (seeded per recording, rs.sub("s_leakq", seed), same draw for fit and score rows), on the same base (REF). Grid
+  q in {0.02, 0.05, 0.1, 0.2, 0.4}; selection rule unchanged on q (smallest q whose gain and the next q's gain are both
+  >= DELTA_POOL + 0.02 = 0.04, both one harness sha, gain >= floor + DELTA_POOL; floor = q 0). The whole q curve is
+  reported per cell; it must rise steadily (roughly q x 19/20 of the headroom) -- a step or a non-monotone curve brings
+  the row back to the reviewers before the freeze. The gain at the smallest grid q must be < 0.04; if it is not, the grid
+  is extended downward by halving (0.01, 0.005, ...) until it is, before the freeze. The gain at the picked q is
+  recorded per cell against DELTA_POOL 0.02.
+- LAMBDA GRID [r2-g2]: grid {1e-2 ... 1e6} x (n_features / 1024). On 9599, if any arm picks either edge, the grid is
+  extended by x10 at that edge and re-run, until no arm on 9599 picks an edge; then frozen. Edge hits are reported per
+  seed and arm in the pilot and the campaign and never re-tuned; a decided contrast involving an edge-pinned arm reads
+  INCONCLUSIVE. Disclosed: the top-edge picks in IDENTITY / WIDTH-COPY at (700, 2048) come from collinearity
+  (duplicated or rotated input columns).
+- The step-control picks are quarantined (pilot/leak_amps_r2.INVALID-step-control.txt) and used for nothing.
