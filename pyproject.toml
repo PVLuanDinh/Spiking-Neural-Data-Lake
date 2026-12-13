@@ -114,7 +114,13 @@ readme = "README.md"
 # dependencies before this floor moved: torch-2.13.0-cp314-cp314t-win_amd64.whl,
 # mujoco-3.11.0-cp314-cp314t-win_amd64.whl, numpy-2.5.1-cp314-cp314t-win_amd64.whl. The mujoco one
 # was the gating question, since that pin is exact BECAUSE the solver version is the physics.
-requires-python = ">=3.14"
+# FLOOR RAISED 3.14 -> 3.15, 2026-12-12 (owner request: "Update the entire project to Python 3.15 latest",
+# free-threaded). Target interpreter 3.15.3t, ABI cp315t. Checked on PyPI 2026-12-12 for cp315t win_amd64 +
+# manylinux x86_64 wheels: torch 2.15.0, numpy 2.5.5, scipy 1.18.1, pyarrow 26.0.1, mujoco 3.13.0 (3.11.0 has
+# none, hence the pin move below). psutil 7.2.2, brian2 2.10.1 and h5py 3.16.0 ship no cp315t wheel and build
+# from sdist (C compiler; h5py also needs an HDF5 library, HDF5_DIR). Pure/abi-free: networkx, threadpoolctl,
+# nir, pytest, pytest-xdist, pytest-testmon, ruff, maturin. The cp314t history above is kept as history.
+requires-python = ">=3.15"
 # FLOOR RAISED 3.11 -> 3.12, 2026-08-05 (owner decision), for the [arc] extra's arcengine; that extra and its two
 # importers (reasoning/arc_agi) were RETIRED by del-reasoning 1b, so the floor now stands on the cp314t ABI above.
 #
@@ -151,7 +157,7 @@ classifiers = [
     # them, so leaving the classifiers would have advertised support the metadata refuses to install.
     # The gate env `.venv-lake` IS 3.14.6 free-threading, so this is not aspirational -- it names the
     # interpreter every number in docs/ is now measured on.
-    "Programming Language :: Python :: 3.14",
+    "Programming Language :: Python :: 3.15",
     # There is NO classifier for the free-threaded build, which is why the real requirement lives in
     # `src/snn_data_lake/__init__.py::_require_free_threaded` and in ci.yml's explicit
     # Py_GIL_DISABLED assertion. Recorded here so a reader of this list does not conclude that a
@@ -177,7 +183,7 @@ dependencies = [
     # Same-seed determinism and every torque assertion are numeric asserts against one build,
     # so a floor would resolve to the newest release in a fresh env and reappear as a mystery
     # failure. Verified: wheels exist for {ubuntu, windows} x {cp311, cp312, cp313}.
-    "mujoco==3.11.0",
+    "mujoco==3.13.0",  # 3.11.0 -> 3.13.0 2026-12-12: smallest exact pin with cp315t wheels; physics moves, so mujoco reference values re-record
     # THE REFERENCE CHILD'S MEMORY PROBE. growth/brian2_backend.py reads the isolated Brian2
     # child's peak working set through psutil for the registered backend self-check's cost report
     # (T101 panel G1, 2026-09-22: it was installed only as pygenn's transitive dependency, so the

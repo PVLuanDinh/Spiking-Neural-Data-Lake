@@ -41,6 +41,14 @@ def _self_clear(b):
     assert not st["stopped"]
 
 
+def _clear_operator_stop(b):
+    """A cockpit E-STOP is an operator stop (PR 72): the automated self-clear may not lift it,
+    so the clear in these tests is the human's deliberate HOME, after checking the refusal."""
+    assert b.brain.arm.arm.state()["latch_source"] == "operator"
+    assert b.brain.arm.apply_observed("HOME")["stopped"], "automation cleared an operator stop"
+    assert not b.brain.arm.apply_observed("HOME", deliberate=True)["stopped"]
+
+
 def _drain(acts, b):
     while acts.pending():
         acts.pump(b, budget=1)
@@ -59,7 +67,7 @@ def test_o1_motion_queued_before_a_stop_never_runs(brain, rearm):
         assert rec["applied"] is False
         assert rec["reason"] == f"dropped: superseded by E-STOP ticket {ts}"
     if rearm == "self_clear":
-        _self_clear(brain)
+        _clear_operator_stop(brain)
     else:
         acts.submit("HOME")
     _drain(acts, brain)
@@ -118,7 +126,7 @@ def test_o8_a_command_submitted_while_stopped_never_runs_after_a_clear(brain):
     ts, _ = acts.submit("EMERGENCY_STOP")
     acts.pump(brain, budget=1)
     ta, _ = acts.submit(MOVE_A)
-    _self_clear(brain)
+    _clear_operator_stop(brain)
     homed = _theta(brain)
     _drain(acts, brain)
     assert _same(homed, _theta(brain)), "a command submitted while stopped moved the arm"
@@ -257,9 +265,11 @@ def test_r12_chat_motion_typed_while_stopped_is_refused_after_the_clear(brain):
     _pump_cockpit(brain, turns, acts)  # the stop latches
     held = turns.submit("close the effector")  # pumped while still stopped: the gate refuses it
     _pump_cockpit(brain, turns, acts)
-    assert "frozen" in turns.result(held)["reply"]
+    assert (
+        "operator stop held" in turns.result(held)["reply"]
+    )  # PR 72: a cockpit stop is an operator stop
     tc = turns.submit("close the effector")  # typed while stopped, pumped after the clear
-    _self_clear(brain)
+    _clear_operator_stop(brain)
     homed = _theta(brain)
     _pump_cockpit(brain, turns, acts)
     rec = turns.result(tc)

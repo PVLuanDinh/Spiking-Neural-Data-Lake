@@ -45,7 +45,7 @@ jobs:
         # matrix names "3.14t" -- the free-threaded variant -- and NOT "3.14". Using "3.14" here
         # would fail every job at import, which is the guard working, but it would look like a
         # broken CI rather than a wrong pin.
-        python-version: ["3.14t"]
+        python-version: ["3.15t"]
     steps:
       # Full history: run_selfchecks runs gates/null_scale_gate.py bare and dormancy_gate's scale-retest check, which read
       # git history to expire a PENDING re-test; a shallow clone reds "history unavailable" (panel #4519 M4 / #4520 M1).
@@ -65,7 +65,7 @@ jobs:
       # dependency_ledger) builds tools/rsfacts even with native/ ABSENT, so the compiler must be the
       # pinned one on every job that runs them, not whatever the runner image ships (1.99 today).
       - name: Rust toolchain (pinned by rust-toolchain.toml)
-        run: rustup toolchain install 1.96.0 --profile minimal --component rustfmt,clippy
+        run: rustup toolchain install 1.100.1 --profile minimal --component rustfmt,clippy
       - name: Assert the interpreter is free-threaded (cp314t)
         run: |
           python -c "import sys,sysconfig; ft=sysconfig.get_config_var('Py_GIL_DISABLED'); print(sys.version); print('Py_GIL_DISABLED=',ft,'gil_enabled=',sys._is_gil_enabled()); raise SystemExit(0 if ft else 1)"
@@ -144,12 +144,12 @@ jobs:
           # project, so pip's Requires-Python check is not on its path and it would most likely have
           # kept passing. It is bumped because building the distribution on an interpreter the
           # distribution's own metadata excludes is a stale declaration, not because a red was run.
-          python-version: "3.14t"
+          python-version: "3.15t"
           cache: pip
       # f2-pkg (Codex B2 MAJOR 1): the hatch wheel hook (infra.native_build) compiles snn_data_lake._native
       # inside the isolated build env, so the pinned compiler must be present here too.
       - name: Rust toolchain (pinned by rust-toolchain.toml)
-        run: rustup toolchain install 1.96.0 --profile minimal
+        run: rustup toolchain install 1.100.1 --profile minimal
       - run: python -m pip install build
       - name: Build the wheel (the hook builds and ships snn_data_lake._native; tag cp314t, never py3-none-any)
         run: python -m build --wheel
@@ -194,7 +194,7 @@ jobs:
           # 3.11 runner: measured in .venv-lake (3.11.15, pip 24.0), "ERROR: Package ... requires a
           # different Python: 3.11.15 not in '>=3.12'", exit 1. Leaving this pin would have reddened
           # the whole lint job -- including the two gates added below it.
-          python-version: "3.14t"
+          python-version: "3.15t"
           cache: pip
 
       # P4c (every build is part of the brain) -- THE RATCHET. P4c's forward-looking half, "every
@@ -250,7 +250,7 @@ jobs:
       # dependency_ledger) builds tools/rsfacts even with native/ ABSENT, so the compiler must be the
       # pinned one on every job that runs them, not whatever the runner image ships (1.99 today).
       - name: Rust toolchain (pinned by rust-toolchain.toml)
-        run: rustup toolchain install 1.96.0 --profile minimal --component rustfmt,clippy
+        run: rustup toolchain install 1.100.1 --profile minimal --component rustfmt,clippy
       - run: python -m pip install -e ".[dev]"
       - run: ruff check .
       - run: ruff format --check src tests tools   # whole tree is ruff-formatted (2026-07-20 project-wide format)
@@ -472,7 +472,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           # 3.11 -> 3.12: same proven break as `lint` -- this job also runs `pip install -e ".[dev]"`.
-          python-version: "3.14t"
+          python-version: "3.15t"
           cache: pip
       - run: python -m pip install -e ".[dev,nir]"   # [nir]: the manifest tests read the HDF5 artifact (h5py) -- 2026-08-20
       # R0.4 (plan section 9): the pinned Rust toolchain from rust-toolchain.toml. Every Rust-aware
@@ -480,7 +480,7 @@ jobs:
       # dependency_ledger) builds tools/rsfacts even with native/ ABSENT, so the compiler must be the
       # pinned one on every job that runs them, not whatever the runner image ships (1.99 today).
       - name: Rust toolchain (pinned by rust-toolchain.toml)
-        run: rustup toolchain install 1.96.0 --profile minimal --component rustfmt,clippy
+        run: rustup toolchain install 1.100.1 --profile minimal --component rustfmt,clippy
       # R0.4: the native workspace's own tests (sndl-core RNG parity against tests/fixtures_rng.json,
       # P8 mutants) run here, on the pinned toolchain, before the Python suite.
       - name: cargo test (native workspace)
@@ -518,7 +518,7 @@ jobs:
           # "3.14t" NOT "3.14": the package's import guard requires the free-threaded build
           # (cp314t). The first run of this job used "3.14" and failed at import -- the guard
           # working, exactly as the self-checks matrix comment above predicts.
-          python-version: "3.14t"
+          python-version: "3.15t"
           cache: pip
       - name: Install (CPU torch tier)
         run: pip install -e ".[dev]"

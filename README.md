@@ -1,6 +1,6 @@
 # Spiking Neural Data Lake: the SNDL Engine
 
-[![Python 3.14t](https://img.shields.io/badge/python-3.14t-blue.svg)](https://www.python.org/downloads/)
+[![Python 3.15t](https://img.shields.io/badge/python-3.15t-blue.svg)](https://www.python.org/downloads/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 
 **A research project to build and test one thing: the SNDL Engine, a brain that grows its own neurons, solves problems through a spiking reservoir, and keeps everything it learns in a durable lake.**
@@ -116,16 +116,16 @@ sequential designs.
 
 ## Install from source
 
-The current tree requires **free-threaded CPython 3.14 (`3.14t`)**. Packaging declares Python
-`>=3.14`; the runtime additionally checks the free-threaded build. Ordinary GIL-enabled Python
-3.14 is not the supported daemon runtime.
+The current tree requires **free-threaded CPython 3.15 (`3.15t`)** (raised from 3.14t on 2026-12-13). Packaging declares Python
+`>=3.15`; the runtime additionally checks the free-threaded build. Ordinary GIL-enabled Python
+3.15 is not the supported daemon runtime.
 
-Use your installed **3.14t** interpreter as `python` below, then create a virtual environment:
+Use your installed **3.15t** interpreter as `python` below, then create a virtual environment:
 
 ```bash
 git clone https://github.com/PVLuanDinh/Spiking-Neural-Data-Lake
 cd Spiking-Neural-Data-Lake
-python -c "import sys, sysconfig; print(sys.version); assert sysconfig.get_config_var('Py_GIL_DISABLED'), 'Use CPython 3.14t'"
+python -c "import sys, sysconfig; print(sys.version); assert sysconfig.get_config_var('Py_GIL_DISABLED'), 'Use CPython 3.15t'"
 python -m venv .venv
 ```
 
@@ -137,9 +137,9 @@ python -m pip install -e .
 ```
 
 The core dependencies in [pyproject.toml](pyproject.toml) include `torch`, `numpy`, `pyarrow`,
-and `mujoco==3.11.0`, plus psutil, threadpoolctl, scipy, and networkx. `brian2==2.10.1` is in the
+and `mujoco==3.13.0`, plus psutil, threadpoolctl, scipy, and networkx. `brian2==2.10.1` is in the
 `[dev]` extra: the brain never imports it, and Brian2 reference simulations (tests and the backend
-self-check) run in an isolated subprocess because its CPython 3.14t extension enables the GIL; the
+self-check) run in an isolated subprocess because its CPython 3.15t extension enables the GIL; the
 long-lived brain process stays free-threaded. There is no supported torch-free mode. CPU execution is enough for the basic demo.
 
 Install only the extras needed for your work:

@@ -3,13 +3,13 @@
 **A clone has no `CLAUDE.md` (it is gitignored): read `docs/AGENT_COLD_START.md` before running anything
 below.**
 
-**Core dependencies:** `torch`, `numpy`, `pyarrow`, `mujoco==3.11.0`, `brian2==2.10.1`, `psutil`,
+**Core dependencies:** `torch`, `numpy`, `pyarrow`, `mujoco==3.13.0` (3.11.0 until 2026-12-13), `brian2==2.10.1`, `psutil`,
 `threadpoolctl`, `scipy` and `networkx` (`pyproject.toml` `[project] dependencies`; the first five were the whole
 list until 2026-10, corrected 2026-10-28). Installing also needs a **Rust toolchain**: `snn_data_lake._native` is
 compiled through maturin at install time (`docs/INSTALL.md`). MuJoCo and Brian2 are pinned for reproducible physics/neural semantics.
 Brian2 is the equation/event reference; Torch executes the parity-checked
 `growth/brian2_backend.py` bridge. Custom kernels remain. Brian2 2.10.1 enables the GIL under
-CPython 3.14t: real reference simulations run in isolated subprocesses; the parent stays free-threaded.
+CPython 3.15t (3.14t until 2026-12-13): real reference simulations run in isolated subprocesses; the parent stays free-threaded.
 The zero-dependency-core contract was removed project-wide on 2026-07-20. **There is no torch-free
 mode: the `NORD_TORCH=0` off-switch was REMOVED on 2026-07-29** together with the CI matrix job that
 exercised it — if torch is absent the install is broken, not degraded. **Per P7 (2026-08-04) any
