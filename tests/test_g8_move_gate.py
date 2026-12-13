@@ -254,7 +254,8 @@ def test_legacy_layer_holds_exactly_the_moved_modules_and_the_provider_returns_i
     # 2026-12-07: instruments.ci1_preseed (CI1 v6 pre-seed case table) was registered
     # without its bump;
     # one more REGIONS-only row: 353 (measured by import on the PR 14 merge head).
-    assert len(S._MOVED) == 353 and "claustrum" not in S._MOVED
+    # gates.ast_cache (2026-12-13, shared content-keyed ast.parse): 354.
+    assert len(S._MOVED) == 354 and "claustrum" not in S._MOVED
     assert {"grower", "organoid_ingest", "p5b_gate", "rpe_charge", "readout_staleness"} <= set(
         S._MOVED
     )  # A-m2
