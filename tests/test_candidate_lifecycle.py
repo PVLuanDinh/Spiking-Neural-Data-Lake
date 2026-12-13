@@ -27,6 +27,12 @@ from snn_data_lake.growth.neurogenesis_engine import (  # noqa: E402
 )
 
 # (seed, ticks) -> (growth_fingerprint, trajectory crc, grown units); measured before the refactor
+# RE-PIN 2026-12-13 (Python 3.15.3t upgrade, PR 75, PC battery land-py315 on 08de17b): two of the 14
+# Windows values moved, each ONLY in growth_fingerprint (crc over W/b/beta float bytes); grown units
+# and the trajectory crc are unchanged, so admission and growth decisions are identical and only
+# last-bit weight values moved. On Linux the same 14 values do not move between 3.14t and 3.15t, nor
+# between torch 2.11/numpy 2.5.1/scipy 1.18.0 and torch 2.15/numpy 2.5.5/scipy 1.18.1: the move is
+# Windows-only numerics.
 STREAM = {
     (9000, 200): (452866023, 11),
     (9001, 200): (3078134973, 7),
@@ -35,7 +41,7 @@ STREAM = {
     (9000, 600): (4153597545, 12),
     (9001, 600): (3409593730, 15),
     (9002, 600): (2073996705, 14),
-    (9003, 600): (1976927636, 21),
+    (9003, 600): (1887405787, 21),  # was 1976927636 on 3.14.6t (re-pin above)
 }
 TRAJ = {
     (9000, 200): 869405703,
@@ -49,7 +55,7 @@ TRAJ = {
 }
 ONLINE = {
     (0, "batch"): (3259111491, 3695338077, 5),
-    (0, "delta"): (3452081889, 3695338077, 5),
+    (0, "delta"): (543174110, 3695338077, 5),  # was 3452081889 on 3.14.6t
     (0, "delta_open"): (3249242654, 320847952, 13),
     (1, "batch"): (1808905792, 4245214917, 2),
     (1, "delta"): (459976505, 4245214917, 2),
