@@ -7,6 +7,7 @@ torch at top level, and every reference call starts one of these children.
 from __future__ import annotations
 
 import json
+import subprocess
 import sys
 import time
 
@@ -90,17 +91,30 @@ def _run_reference_child(payload) -> dict:
 def main() -> int:
     """Bare self-check (run_selfchecks): one neuron through Brian2 against the LIF recurrence
     v = beta*v + drive, spike and reset when v >= threshold, written out by hand. Both reset rules,
-    so a swapped or dropped reset is a red."""
+    so a swapped or dropped reset is a red. Brian2 runs in a child process (as in brian2_backend):
+    importing it here would turn the GIL on for the whole self-check sweep."""
     currents = [0.6, 0.6, 0.6, 0.0]
     for reset in ("subtract", "zero"):
-        got = _run_reference_child(
-            {
-                "currents": [[c] for c in currents],
-                "membrane": [0.0],
-                "beta": 0.5,
-                "threshold": 1.0,
-                "reset_mechanism": reset,
-            }
+        payload = {
+            "currents": [[c] for c in currents],
+            "membrane": [0.0],
+            "beta": 0.5,
+            "threshold": 1.0,
+            "reset_mechanism": reset,
+        }
+        child = subprocess.run(
+            [sys.executable, "-m", "snn_data_lake.growth.brian2_reference", "--reference-trace"],
+            input=json.dumps(payload),
+            text=True,
+            capture_output=True,
+            check=True,
+            timeout=300,
+        )
+        marker = "BRIAN2_RESULT="
+        got = json.loads(
+            next(line for line in child.stdout.splitlines() if line.startswith(marker))[
+                len(marker) :
+            ]
         )
         v, spikes, mems = 0.0, [], []
         for c in currents:
