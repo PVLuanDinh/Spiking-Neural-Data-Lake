@@ -22,7 +22,10 @@ If you just want to click and use the app, grab the **Standalone app** zip — u
   install 3.15t` also works (3.15.3t as of 2026-12-12). psutil, brian2 and h5py have no cp315t wheel yet, so a C
   compiler is needed, and h5py also needs an HDF5 library (`HDF5_DIR`). On Windows a plain `pip install` gives
   torch's CPU build; the live and battery envs use `torch 2.15.0+cu132`, so install torch from PyTorch's cu132 index
-  first to match. *(Corrected 2026-10-28, cloud audit: this line said "Python 3.11, 3.12, or 3.13", and
+  first to match. **Moving an existing brain between interpreter builds** (e.g. the live env from 3.14t to
+  3.15t) is a restart with journal replay, and on win32 replay is NOT guaranteed bit-identical across builds: the
+  3.15t upgrade moved last-bit weight values in two pinned growth fingerprints. Same-platform replay claims hold
+  per interpreter build; back up the lake before switching. *(Corrected 2026-10-28, cloud audit: this line said "Python 3.11, 3.12, or 3.13", and
   the table above said "3.11+".)*
 - **A Rust toolchain** (`rustup` from <https://rustup.rs>; `rust-toolchain.toml` at the repo root pins the
   compiler version, which rustup installs on first use). `pip install .` (and `-e .`, and a wheel build)

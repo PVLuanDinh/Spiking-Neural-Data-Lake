@@ -32,7 +32,10 @@ from snn_data_lake.growth.neurogenesis_engine import (  # noqa: E402
 # and the trajectory crc are unchanged, so admission and growth decisions are identical and only
 # last-bit weight values moved. On Linux the same 14 values do not move between 3.14t and 3.15t, nor
 # between torch 2.11/numpy 2.5.1/scipy 1.18.0 and torch 2.15/numpy 2.5.5/scipy 1.18.1: the move is
-# Windows-only numerics.
+# Windows-only numerics. Platform key: win32 before and after. Before: 3.14.6t, torch 2.11.0+cu128,
+# numpy 2.5.1, scipy 1.18.0 (old blob 56966e17b0db). After: 3.15.3t, torch 2.15.0+cu132,
+# numpy 2.5.5, scipy 1.18.1. Units and trajectory crcs stay pinned exactly. Cause: PENDING the PC
+# bisect.
 STREAM = {
     (9000, 200): (452866023, 11),
     (9001, 200): (3078134973, 7),
