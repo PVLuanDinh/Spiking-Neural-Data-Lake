@@ -30,6 +30,9 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import riw  # noqa: E402  (frozen r1 harness: guards, input law, Ctx streams, calibrate, features)
 
+# r2 runs from the 3.15t head (main c25b0747a + the pool parameters): the frozen guard reads this module global
+# at call time, so RIW_WORKTREE points it at that worktree; the r1 default stays when the variable is unset.
+riw.WORKTREE = os.environ.get("RIW_WORKTREE", riw.WORKTREE)
 rs = riw.rs
 LAMBDAS = (1e-2, 1e-1, 1.0, 10.0, 100.0, 1e3, 1e4)
 N_CLASS = 20

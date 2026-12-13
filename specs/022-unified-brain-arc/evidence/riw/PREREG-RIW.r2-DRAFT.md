@@ -56,7 +56,7 @@ At (64, 2048) on the pilot seeds: POOL - IDENTITY under the online probe (r1 ins
 whether they move in the same direction. Decides nothing.
 
 ## 5. Sample size [C6]
-- SEEDS (SEEDS.md claim via the battery thread, 2026-12-12): dev 9599 (unchanged); pilot 52000-52009; confirmatory
+- SEEDS (SEEDS.md line 153, board repo commit ac9eac5, 2026-12-12): dev 9599 (unchanged); pilot 52000-52009; confirmatory
   52010-52099 (hard upper bound 52099, replacing r1's 9610-9699); the sample-size simulation's numpy seed 52100.
 - Pilot: n_pilot = 10 (the IDENTITY red's
   UB at 0.02 needs it: at r1's online-probe SDs it passes with chance 0.93 at (64, 2048) and 0.36 at (700, 2048); a
@@ -76,6 +76,11 @@ the pool-feature pass is cached per seed and arm so the determinism re-run and t
 - A NEW file pilot/riw_r2.py imports riw.py; the frozen riw.py (sha256 32b3d3df448a) is untouched. riw_r2.py adds
   `--readout ridge|online`, an IDENTITY run arm, a per-(seed, arm, cell) feature cache (out_r2/feat/*.npz) so the
   readout choice never re-runs the pool, `rerun` (determinism red) and `--mutant` (online probe; must fail it).
+- RUNTIME (2026-12-13, Python 3.15t on main): r2 runs on branch claude/riw-r2-315, head 043413709 = main c25b0747a
+  plus the pool-parameter commit (cherry-picked from 9df8384d; replace_encoder kept main's journalled swap and
+  swapped_encoder now checks the pool's own width), venv D:\AI-project\venvs\.venv-lake-315t, RIW_WORKTREE pointing the
+  frozen guard at that worktree; scratch NORD_HOME with SNDL_LIVE_HOME_GUARD=1. tests/test_pool_width.py passes there
+  (the parent crc pins hold); launcher pilot/run_r2_cal_315.sh. r1's numbers (3.14t) are not pooled with r2's.
 - Every result records a platform key (OS, CPU model, numpy and BLAS build, thread count); determinism is claimed
   same-platform only.
 - No brain-side change; the widened-brain switch (44b463f9) still lands only after a full pass.
