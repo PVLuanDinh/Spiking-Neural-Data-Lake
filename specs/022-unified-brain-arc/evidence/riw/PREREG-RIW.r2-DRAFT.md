@@ -1,4 +1,4 @@
-# PREREG-RIW r2 DRAFT: reservoir input widening, closed-form ridge instrument
+# PREREG-RIW r2 (FROZEN, see FREEZE-RIW-r2.md): reservoir input widening, closed-form ridge instrument
 
 Status: DRAFT, not frozen. Written 2026-12-12 AFTER seeing r1's pilot IDENTITY-red failure at (700, 2048)
 (RESULT-PILOT-RIW.md) and r1's pilot SDs; no other r1 number was used, and r1's arm MEANS remain unread. The instrument
@@ -112,3 +112,6 @@ online-probe mutant is caught; arms cost about 5,600 CPU-s per seed. Two defects
   unchanged; if no q qualifies the row comes back. IDENTITY red at (700, 2048) stays at 0.02; EXPECTED RISK: its dev-seed
   value is +0.018. If it fails in the pilot, the s3 stop rule applies (no third pilot), reported as a finding (likely
   duplicated columns changing ridge's effective strength); the next design compares against a de-duplicated reference.
+- 2026-12-13 13:1xZ, calibration 3 (q 0.3/0.6/0.8 into out_r2_315b/q): every cell qualifies at q 0.3 (gains 0.072 /
+  0.072 / 0.060 / 0.056 at (64,256) / (64,2048) / (700,256) / (700,2048); floors 0.002 / 0.001 / -0.002 / 0.001; all
+  curves monotone under the 0.005 rule; one harness sha a6eae1e2a9c9). Frozen picks: pilot/leak_q_r2.txt.
