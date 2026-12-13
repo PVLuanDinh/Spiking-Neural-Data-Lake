@@ -9,7 +9,7 @@ call it dozens of times per process. A content-keyed cache halved three gate tes
 same verdicts). Reviewers A+B (Dec 13): Python fix first; key on CONTENT, never on timestamps; a red
 plants an edit after the cache is filled; a mutant that ignores the content must fail that red.
 
-THE KEY IS THE SOURCE TEXT ITSELF (with filename and mode). A file edited after the cache was filled
+THE KEY IS THE SOURCE TEXT ITSELF (with the parse mode). A file edited after the cache was filled
 is new text and is parsed fresh; nothing is ever served from a stale read. Callers still read the
 file every time -- only the parse is shared.
 
@@ -17,28 +17,33 @@ CONTRACT: a returned tree is SHARED. A caller must never mutate it (no NodeTrans
 writes on nodes). `mutated()` checks the contract (reviewer A): every cached tree must still dump
 equal to a fresh parse of its source. selfcheck_cache rewrites nodes, so it keeps plain `ast.parse`;
 move_gate must import nothing it measures, so it does too.
-Bounded at MAXSIZE entries, oldest evicted first.
+Bounded at MAXSIZE = 1024 entries (src/ + tools/ is ~460 files), oldest evicted first.
+MEMORY (cloud, 3.15t, the 43 gate test files on 4 xdist workers): peak RSS per worker 1.0-2.0 GB
+(sum 5.9 GB) vs 1.0-1.8 GB (sum 4.8 GB) without the cache; wall 661 s vs 1012 s.
 """
 
 import ast
 import sys
 
-MAXSIZE = 2048
+MAXSIZE = 1024
 _CACHE = {}
 
 
 def parse(source, filename="<unknown>", mode="exec"):
-    """`ast.parse(source, filename, mode)`, shared for identical text. Bytes are parsed uncached."""
+    """`ast.parse(source, filename, mode)`, shared for identical text. Bytes are parsed uncached.
+    The key leaves the filename out: a tree holds no filename, so the same text under another path
+    (the gate tests copy the tree into temp folders) shares one entry. A syntax error is never
+    cached, so its message always names the caller's own filename."""
     if not isinstance(source, str):
         return ast.parse(source, filename=filename, mode=mode)
-    key = (source, filename, mode)
-    tree = _CACHE.get(key)
-    if tree is None:
-        tree = ast.parse(source, filename=filename, mode=mode)
+    key = (source, mode)
+    hit = _CACHE.get(key)
+    if hit is None:
+        hit = (ast.parse(source, filename=filename, mode=mode), filename)
         if len(_CACHE) >= MAXSIZE:
             del _CACHE[next(iter(_CACHE))]
-        _CACHE[key] = tree
-    return tree
+        _CACHE[key] = hit
+    return hit[0]
 
 
 def cache_clear():
@@ -50,7 +55,7 @@ def mutated(cache=None):
     cache = _CACHE if cache is None else cache
     return [
         f
-        for (src, f, mode), tree in cache.items()
+        for (src, mode), (tree, f) in cache.items()
         if ast.dump(tree, include_attributes=True)
         != ast.dump(ast.parse(src, filename=f, mode=mode), include_attributes=True)
     ]
