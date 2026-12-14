@@ -62,6 +62,14 @@ def test_check_feed_gives_the_old_loops_verdict_and_first_named_synapse():
     two[30, 1], two[2, 3] = -clean[30, 1], np.nan  # column 1 comes first, whatever its row
     cases.append(two)
     seen = set()
+    for bad_sign in (None, "x"):  # a non-number sign is refused as the loop refused it
+        odd = _units((1, bad_sign))
+        with pytest.raises(TypeError):
+            _old_check_feed(np.ones((3, 2)), odd)
+        with pytest.raises(TypeError):
+            check_feed(np.ones((3, 2)), odd)
+    cases.append(np.asfortranarray(clean[:, ::-1][:, ::-1]))
+    cases.append(clean.astype(np.float32))
     for w in cases:
         old, new = _verdict(_old_check_feed, w, units), _verdict(check_feed, w, units)
         assert old == new

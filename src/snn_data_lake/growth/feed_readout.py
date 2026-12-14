@@ -295,7 +295,7 @@ def join_fed_unit(
     retired feed column and the params fingerprint the dry apply staged, the re-boundary a restart
     checks against), then applied. The unit's
     feed column leaves the live network; every other column keeps its entries bit for bit and gains
-    a zero row for N (growable.grow_rows). `judged` (join_in_transaction only): {"judged": readers,
+    a zero row for N (growable.grow_array). `judged` (join_in_transaction only): {"judged": readers,
     "held_read": item counts} goes into the row; a row without it is a PRE-TRANSACTION join
     (pre_transaction_joins lists them; a direct call writes one). Returns (w_feed, the fed units
     left, the applied row). `coin=False` (join_in_transaction, the live caller): no old entry is

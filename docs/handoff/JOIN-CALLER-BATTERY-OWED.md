@@ -133,3 +133,16 @@ Owed when the join contrast moves to a PR 23 head at or after e8e4abd2 (T6c piec
   the cloud; join-touching cloud suites pass (one base env red). OWED on Luan's machine: any pinned
   golden over a drawn join (tests/pin, fingerprint pins) re-checked; a moved one is listed by test and
   value in a dated line before anything else changes.
+- 2026-12-14 (fed-unit join thread, branch claude/project-thread-0m8ks7 on this head; reviewers A+B as
+  Opus subagents, A CONFIRM, B's two fixes folded): (1) PLAN-FINAL G3 still-owed line (PR 66), the
+  determinism red at each measured N: tests/test_join_determinism_n.py grows the born pool through
+  join_sleep_batch (coin OFF) to 257, 512 and 1,024 on two lakes; byte-equal pools, a restart replay
+  from the REOPENED lake file (batched route asserted, then the row-by-row audit) rebuilds the same
+  pool, identical rasters; [1024] is marked slow (~40 s). (2) G11/T142 join cost: check_feed,
+  _retire_column (retires the 12-05 "grow_rows over tolist" item), _live_edges and the coin-OFF
+  draw_join are numpy with the same bytes (tests/test_join_cost_vectorized.py pins each to the old
+  loop). Measured in the cloud, one live join at 256+64 joins: 0.040 -> 0.018 s; a raw coin-off join
+  (draw + dry + apply): 9.2e-6 -> 6.0e-6 s per unit at 2,560, 1.20e-5 -> 8.2e-6 at 10^5 (still O(N):
+  the v4 params fingerprint, ~4 per live join, stays until the v5 record). No drawn value, journaled
+  field or fingerprint moves. Owed: the PC selected battery (feed_readout / recurrent_pool /
+  grown_feed importers + self-checks), pinned goldens re-checked on Luan's machine.

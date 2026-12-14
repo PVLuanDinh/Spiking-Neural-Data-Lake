@@ -97,29 +97,33 @@ def _raster(pool, count=12):
     return np.array(seen)
 
 
-SIZES = (257, 512, JOIN_GROWTH_LIMIT)
+SIZES = (257, 512, pytest.param(JOIN_GROWTH_LIMIT, marks=pytest.mark.slow))  # ~40 s at 1,024
 
 
 @pytest.mark.parametrize("n_target", SIZES)
 def test_two_lakes_grow_the_same_pool_and_a_restart_rebuilds_it(tmp_path, n_target):
-    a, ledger = _grow(tmp_path / "a", n_target)
+    a, _ = _grow(tmp_path / "a", n_target)
     b, _ = _grow(tmp_path / "b", n_target)
     _same(a, b)
     m = n_target - rp.N
-    batched, _, left = rebuild_joined_pool(_born(), _born_feed(m), _units(m), ledger, pool_tag=TAG)
-    assert left == ()
+    # a restart reads the lake back: lake b's file, reopened, not the in-memory ledger
+    reopened = Ledger(tmp_path / "b" / "lake.bin", VALUES)
+    batched, _, left = rebuild_joined_pool(
+        _born(), _born_feed(m), _units(m), reopened, pool_tag=TAG
+    )
+    assert left == () and batched.batch_log[-1]["route"] == "batched"
     _same(a, batched)
     audit, _, _ = rebuild_joined_pool(
-        _born(), _born_feed(m), _units(m), ledger, pool_tag=TAG, batch=False
+        _born(), _born_feed(m), _units(m), reopened, pool_tag=TAG, batch=False
     )
     _same(a, audit)
     spikes = _raster(a)
     assert spikes[:, : rp.N].any(), "no born unit fired: the raster compares nothing"
-    if n_target > rp.N + 1:  # one joiner may stay silent; hundreds must not
+    if n_target > rp.N + 1:  # one joiner may stay silent (its carriers are in the fingerprint)
         assert spikes[:, rp.N :].any(), "no joined unit fired: the raster would not see a joiner"
-    np.testing.assert_array_equal(spikes, _raster(b))
-    np.testing.assert_array_equal(spikes, _raster(batched))
-    _same(a, b)  # and the two stay equal after ticking
+    for other in (b, batched, audit):
+        np.testing.assert_array_equal(spikes, _raster(other))
+        _same(a, other)  # and they stay equal after ticking
 
 
 def test_the_red_sees_one_ulp_in_one_joined_weight(tmp_path):
