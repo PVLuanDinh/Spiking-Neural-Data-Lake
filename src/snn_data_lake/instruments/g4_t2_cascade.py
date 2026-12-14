@@ -338,6 +338,9 @@ def run_cell(seed, cell, record, *, k=K, budget=BUDGET, epochs=EPOCHS, go=False,
         try:
             grown.append(grow_unit(arm, g, population, by_label, ids, record))
         except ValueError as refused:  # e.g. a chain past the window: a refused row, never a crash
+            kept_witness.append(
+                None
+            )  # the refused unit: drawn, never kept (keeps the lists in step)
             return done(u=None, censored=None, state="REFUSED", why=str(refused))
         kept_witness.append(sorted(lk.source for lk in grown[-1].pre if lk.source in (0, 1)))
         if reach_any is None and kept_witness[-1]:
@@ -358,17 +361,21 @@ def run_cell(seed, cell, record, *, k=K, budget=BUDGET, epochs=EPOCHS, go=False,
 
 def keep_holds(rows):
     """r4 lens A fold 3, the KEEP claim's own red (separate from the PORT bar): every PORT row under KEEP kept the
-    forced witness ALONE on each forced unit it grew (unit t reads witness t only). None when no row ran KEEP."""
+    forced witness ALONE on each forced unit it grew (unit t reads witness t only). Returns {"holds": None when no
+    row ran KEEP, False when a KEEP PORT row grew no unit, "units": forced units checked}. When PORT solves at
+    U = 1 only witness 0's unit exists, so the red then covers witness 0 alone (section 7)."""
     port = [r for r in rows if r["cell"] == "PORT" and r.get("link_rule") == "keep"]
     if not port:
-        return None
-    return all(srcs == [t] for r in port for t, srcs in enumerate(r["sources"][:2]))
+        return {"holds": None, "units": 0}
+    forced = [(t, srcs) for r in port for t, srcs in enumerate(r["sources"][:2])]
+    ok = all(r["sources"] for r in port) and all(srcs == [t] for t, srcs in forced)
+    return {"holds": ok, "units": len(forced)}
 
 
 def reading(rows):
     """SEPARATES iff the paired contrast POS-SHUFFLED - CORRECT is MET at S = 8 and INCAPABLE is censored on
     every seed; INCOMPLETE on a missing cell; else REFUSED (insensitive instrument). Every non-INCOMPLETE
-    reading also carries `keep_holds` (None, or whether KEEP kept each forced witness alone)."""
+    reading also carries `keep_holds` (see keep_holds)."""
     got = {(r["seed"], r["cell"]): r for r in rows}
     seeds = sorted({r["seed"] for r in rows})
     if (

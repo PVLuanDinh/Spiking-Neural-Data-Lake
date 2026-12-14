@@ -127,8 +127,11 @@ Dilution is now bounded by the number of grown units, not by the number of reach
 - Reach metric: the first admission whose KEPT links read a witness that solves on its own (section 10 fold A2;
   r4 fold A1: kept, not drawn), recorded beside U; `reach_any_drawn`, U_reach (both witnesses, kept) and
   `multi_link_units` (ties kept as an OR) recorded too.
-- KEEP's own red (r4 fold A3): every PORT row under KEEP keeps each forced witness ALONE (`keep_holds`). If it
-  fails on any seed, the KEEP claim below is withdrawn, whatever the PORT bar says.
+- KEEP's claim, "a grown unit keeps an informative link through the cascade port, alone, beside kernel-drawn
+  decoys", has its own red (r4 fold A3): every PORT row under KEEP keeps each forced witness ALONE (`keep_holds`;
+  a PORT row with no grown unit fails it). When PORT solves at U = 1 only witness 0's forced unit exists, so the
+  red then covers witness 0 only; the number of forced units checked is reported. If it fails on any seed, the
+  claim is withdrawn, whatever the PORT bar says.
 - Reading: PORT bar first, then `paired_statistic.contrast` on d = U(POS-SHUFFLED) - U(CORRECT) at S = 8 (paired t
   against T_BAR; a seed censored in both arms gives d = 0 and only lowers t; a zero-variance set is MET iff its
   value is > 0), and INCAPABLE censored on every seed. Fewer than 4 uncensored CORRECT seeds: the reading is
@@ -140,7 +143,7 @@ Dilution is now bounded by the number of grown units, not by the number of reach
   `um_per_step`. That piece of the port stays OPEN.
 - A REFUSED row in ANY cell, report-only cells included, makes the reading REFUSED (lens B r1 fold 5).
 - A source spiking at the window's last step (12) gives no relay spike inside the window: inherent, disclosed.
-- Seeds: as section 4. r1 and r2 dev rows are archived, never pooled with r3's.
+- Seeds: as section 4. r1, r2, r3 and r4-at-K=4 dev rows are archived, never pooled with each other or r4's.
 - The 1:1 / 1:4 / 1:16 dilution series of 3.3 is replaced by U, the reach metric and the learning lag per row; the
   prior for the lag is the 1205 dilution sweep (8/6/5/0 of 8 at D = 0/8/26/52).
 
@@ -253,6 +256,9 @@ What it shows:
 
 ## 14. r4: a link rule that keeps the witness link (KEEP), 2026-12-14 ~23:50Z
 
+(Where this section's first text differs from section 7 or 14.1 -- "at least one link always survives", "K = 4",
+"the code default stays r3" -- those are superseded: inhibitory draws are always dropped, K = 2, defaults are r4.)
+
 Asked for (coordinator, 23:36Z): the open part of the grown-cascade port, a link-fit rule that keeps a witness link.
 
 Why `fit_linked` lost it (section 8): its update is trace_train's random-feedback rule, one scalar error
@@ -314,8 +320,20 @@ rest were not scored). So a unit that draws a witness keeps it alone.
 K by section 11's rule (fold 4, learner-free, `dev/reach_check_k.py`, seeds 10500-10531, density 9e3): CORRECT
 median first draw of a witness / POS-SHUFFLED censored of 32: K = 1: 29 / 29; K = 2: 15.5 / 25; K = 3: 9.5 / 23;
 K = 4: 7 / 21. The rule (CORRECT median under 32 AND POS-SHUFFLED censored on at least 24 of 32) passes at K = 1
-and 2 and fails at 3 and 4. r4 takes the largest passing K, 2. Disclosed: this "largest passing K" clause was
-written after the K = 1 and K = 4 lines were seen (learner-free only; no learner row at K = 2 had been read). With
+and 2 and fails at 3 and 4. r4 takes K = 2 because it is the ONLY K that passes the rule and lets KEEP choose at
+all: at K = 1 KEEP has one draw, so r4 would be r3 exactly (already REFUSED). Disclosed (re-check fold 1): the
+K = 1 and K = 4 lines were run first, the K = 2 and K = 3 lines next, and K = 2 was chosen after all four were
+seen; the K = 4 learner partials below (10584-10587) had also been seen; no learner row at K = 2 had been read.
+The pass at K = 2 is thin: POS-SHUFFLED censored on 25 of 32 against a bar of 24, so one seed decides it. All of
+this is on dev seeds; 10410-10417 are untouched. With
 the margins above, drawn reach equals kept reach here. The r4-at-K=4 learner cells started earlier (10584 CORRECT
 solved at U = 1, PORT at U = 1; 10585, 10586, 10587 CORRECT unsolved at 24-28, 10587 kept both witnesses by 16;
 10584 POS-SHUFFLED unsolved at 27) were stopped and are not pooled.
+
+### 14.2 Re-check of the r4 folds (one reviewer as lenses A + B, 2026-12-15 ~00:05Z): CONFIRMED WITH FOLDS
+
+All fourteen folds verified. Remaining, folded: (1) K = 2 argued as the only K that passes and lets KEEP choose,
+order of the K lines and the seen K = 4 partials disclosed, thin 25/24 pass disclosed (14.1); (2) `keep_holds`
+returns the forced units checked and fails a KEEP PORT row with no unit (red test); section 7 says the red covers
+witness 0 only when PORT solves at U = 1; (3) a REFUSED row appends None to `witness_kept` so the lists stay in
+step; (4) stale section 14 text marked superseded, the KEEP claim named in section 7, r4-at-K=4 rows never pooled.

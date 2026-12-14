@@ -209,6 +209,12 @@ def test_keep_linked_never_keeps_an_inhibitory_link_and_refuses_bad_input():
 
 def test_keep_holds_reads_only_keep_port_rows():
     row = {"cell": "PORT", "link_rule": "keep", "sources": [[0], [1]]}
-    assert x.keep_holds([row]) is True
-    assert x.keep_holds([{**row, "sources": [[0, 5]]}]) is False  # a decoy kept beside the witness
-    assert x.keep_holds([{**row, "link_rule": "frozen"}]) is None
+    assert x.keep_holds([row]) == {"holds": True, "units": 2}
+    assert (
+        x.keep_holds([{**row, "sources": [[0, 5]]}])["holds"] is False
+    )  # a decoy beside the witness
+    assert x.keep_holds([{**row, "sources": []}]) == {
+        "holds": False,
+        "units": 0,
+    }  # no unit: never vacuous
+    assert x.keep_holds([{**row, "link_rule": "frozen"}]) == {"holds": None, "units": 0}
