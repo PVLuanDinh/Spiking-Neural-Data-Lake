@@ -29,4 +29,6 @@ owner-goal) and lens B (skeptic, code as built; ran read-only probes in a scratc
 
 ## Round 2
 
-OWED: both lenses confirm d1 and the build by hash.
+- **Lens A: CONFIRMED by hash e4b5a4b5d.** Notes taken: the test docstring now points at design section 4; the replay half of red R2 has not been shown failing on its own (R0 fails first at the live half), recorded here, not required.
+- **Lens B: CONFIRM WITH FOLDS (e4b5a4b5d), one nit.** The stage-registry clear runs before hydrate (brain.py ~6184 vs ~6192) and before the early return, which is safe and needed. Nit taken: `_g9_publish_context` keeps its `actor` parameter, with a comment saying why. `sync_actor_context` is already listed among the dormant helpers in section 3.
+- Fold commit after round 2 changes comments, a docstring and formatting only.

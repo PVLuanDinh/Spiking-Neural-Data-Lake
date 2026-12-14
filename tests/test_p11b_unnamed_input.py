@@ -1,8 +1,8 @@
 """P11b reds: an input that names no problem is answered by G0's learned route alone.
 
-Design: specs/022-unified-brain-arc/evidence/p11b-unnamed-input/P11B-DESIGN-DRAFT.md (section 4). Constructed
-parameters in a private scratch brain; no deciding campaign. Each red failed on the pre-R1 code (the planted
-check is recorded in the design's review file).
+Design: specs/022-unified-brain-arc/evidence/p11b-unnamed-input/P11B-DESIGN-DRAFT.md,
+section 4. Constructed parameters in a private scratch brain; no deciding campaign. Each red
+failed on the pre-R1 code; the planted check is recorded in that section.
 """
 
 import copy
@@ -41,7 +41,7 @@ def test_p11b_r1_unnamed_chat_answer_ignores_posed_grown_units():
         _teach(brain, actor)
         assert brain.brain._ixn.route_text(QUERY) == baseline
         assert brain.brain._ixn._g9_context is None
-        # The same population, when a read NAMES it, does change the chat-side answer: the red is not vacuous.
+        # A read that NAMES the population does flip the chat answer: the red is not vacuous.
         from snn_data_lake.readout.posed_problem import actor_context
 
         brain.brain._ixn._g9_context = actor_context(actor)
