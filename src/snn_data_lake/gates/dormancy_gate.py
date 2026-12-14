@@ -200,6 +200,12 @@ EXEMPT = {
         "G9 re-cut run driver (evidence/LIFTING-AMENDMENT-1214.md s3, s5): the pilot-row G9_POOL_WIDTH_CHANGED check, "
         "E-RET's pool and learning-OFF reds and its fresh-process read, in scratch homes only. A governed measurement "
         "instrument, not a mechanism, never reached from a live root. Consumers: tests/test_g9_recut_run.py and run_selfchecks.",
+    "p9e_ab": (
+        "permanent",
+        "P9e's two-stage A/B reading (evidence/p9e-one-reader-one-growth/PREREG-P9E-DRAFT.md): reads per-seed rows "
+        "the arm runners write, applies the stage 1 bars and stage 2 contrasts and refuses on the draft's reds. A governed "
+        "measurement instrument, not a mechanism, never reached from a live root. Consumers: tests/test_p9e_ab.py and "
+        "run_selfchecks.",
     ),
     "ci1_store_audit": (
         "permanent",
