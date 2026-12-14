@@ -1,7 +1,7 @@
 # G9 re-cut: lifting amendment, dated 2026-12-14 (DRAFT, pre-data; UNCERTIFIED)
 
 **Status.** Pre-data. No seed is claimed, read or spent. Nothing is frozen. Nothing was run to write this file. It is
-UNCERTIFIED: reviewers C and D have not read it. It is an amendment to `g9-campaign-prereg-DRAFT.md` (this folder),
+UNCERTIFIED: reviewers C (records) and D (code) read it on 2026-12-14 and returned CONFIRM WITH FOLDS; their folds are applied below and await their confirmation. It is an amendment to `g9-campaign-prereg-DRAFT.md` (this folder),
 re-cut R1 (R1.1 to R1.22). Earlier sections of that file are not edited. Where this file and an earlier line differ,
 this file says so, and the earlier line stands until C and D confirm this one.
 
@@ -12,7 +12,10 @@ T117a line. The plan on `main` adds the retention read and decision 2. The plan 
 
 **Base.** The re-cut's own 18 commits (PR 29, `claude/g9-recut-1205`, 1ddb96e40 to 20a6612ae) were re-applied onto
 `origin/main` at 697c0961b. They applied without conflict. The only text difference from PR 29's head is main's
-wording fix 727d2e6d0 in section 4.3 ("never deleted after a null result"). Line numbers below are this branch's.
+wording fix 727d2e6d0 in section 4.3 ("never deleted after a null result"). One later commit on this branch,
+07e6139cc, re-words a confirmed fold (R1.22 fold 2: "deletion after a null result", so `null_scale_gate`'s
+R-UNRECORDED stops reading a negated statement as a deletion). It is wording only; C and D are asked to acknowledge
+it. Line numbers below are this branch's.
 
 **Sources quoted.**
 - RC = `g9-campaign-prereg-DRAFT.md`, this branch.
@@ -39,7 +42,11 @@ R1.18's widening law)."
 OD14 adds how a reader is adopted: "stage 1, the reader (E.S1 against `label_margin_v1`), judged on T131 part B's
 per-seed bar with task B learned". And: "Adoption waits for T131 part B and P5b."
 
-**What lifts it.** All three, in order:
+**Reader input and adoption line.** T131 (part B) is the reader input, not the lift. R1.21 lifts on the P9e
+stage-1 adoption line (E.S1 against `label_margin_v1`; see `specs/022-unified-brain-arc/evidence/p9e-one-reader-one-growth/`
+on branch `p9e-local`), not on a part B run alone.
+
+**What lifts it.** All four, in order:
 1. A dated line from the reader row adopting one reader by name and commit (OD14's stage 1). A part B that runs on
    E.S1 as built counts as a decision only if that line says E.S1 as built is adopted. A part B result alone is not
    an adoption.
@@ -47,6 +54,8 @@ per-seed bar with task B learned". And: "Adoption waits for T131 part B and P5b.
    R1.19's recurrence legs and R1.18's widening law, or say in words that each is unchanged.
 3. The c1d eligibility screen rerun under the adopted reader (RC R1.22: "The c1d eligibility screen is rerun under
    whichever reader R1.21's readout row adopts").
+4. R1.21's diagnostic (drive share of the top lines; zeroing outside the last 32 ranks) is re-run under the adopted
+   reader at G9's read length and recorded before the re-pin (item 2). Adoption also waits for P5b (OD14).
 
 **What stays held after it lifts.** Freeze still waits on every other item of RC section 6 and R1.7. R1.22 (section 2
 below) is not lifted by this. If the adopted reader differs from the one at 9ae29fd4, R1.22's labels reopen (RC R1.22
@@ -67,13 +76,19 @@ whether it changes their answers is NOT YET MEASURED, since no learner solved th
 
 **What lifts it.** All of these, for at least one multi-turn problem:
 1. A learner solves that problem under the reader adopted in section 1.
-2. A dated census record, signed by C and D, labels that problem REACHES ANSWERS under that reader.
+2. A dated census record, signed by C and D, labels that problem REACHES ANSWERS under that reader. The label's test
+   (R1.19's form): a planted wiring-only change moves at least one answer of the solved learner at the probe turn,
+   while the one-turn c1d null moves none.
 3. R-RECURRENT-VISIBLE has passed on that family (RC R1.19: "Three-turn families are VOID until the red passes
    there").
 4. A dated G9 pre-data line names that problem as the one the reservoir-crediting arms read.
 
-RC R1.22 fold 2 names the same exits: "It re-opens when the read-length row lands or when the three-turn answers are
-re-read with a solved learner."
+**First candidate (recommended by this review round, for C and D to confirm).** i.S0C1 under the stage-1 adopted
+reader, on the non-growth leg only (R1.20), after R-RECURRENT-VISIBLE passes on i.*. U is the fallback.
+
+RC R1.22 fold 2 gives two alternative exits: "It re-opens when the read-length row lands or when the three-turn answers are
+re-read with a solved learner." This amendment uses one of them, the stricter (three-turn answers re-read with a
+solved learner, plus items 2 to 4). A read-length row landing alone does not lift it here.
 
 **What stays held after it lifts.**
 - Growth legs on that problem. RC R1.20: "Until a unit source that reads history exists (or a two-turn c1d variant is
@@ -117,14 +132,20 @@ and PR 31's copy is then marked superseded."
 - C and D's confirmation. Until then the older item 1 stands.
 - Marking J31's copy superseded. That is PR 31's thread's edit, not this file's.
 - The join-count-0 refusal is not built on `main`. `G9_POOL_WIDTH_CHANGED` appears on `main` only in design and
-  review text, not in code (read 2026-12-14 with `git grep`). A red for it is owed before the pilot: a pilot row with
-  one join must refuse by that name.
+  review text, not in code (read 2026-12-14 with `git grep`). PR 31 has a separate, reader-level refusal
+  (`posed_problem.py:292,487,940`; `feed_readout.py:521,546`) that refuses an OPEN posed learner on another width. It
+  does not cover a pool whose posed learners are all solved. Owed before the pilot: a pilot-row check
+  `pool.n == pool.n0 == 256` (`n0` is recorded at birth, `recurrent_pool.py:737` on `main`) that raises
+  `G9_POOL_WIDTH_CHANGED`, with a red that plants one join on a pool whose posed learners are all solved and must
+  refuse by that name. PR 31's refusal does not stand in for it.
 - Any join in G9. If a contrast later adopts joins, G9 re-gates on `G9_POOL_WIDTH_CHANGED` first, and the join-only
   items come back: R1.9 C1's grown-pool restore (section 6 item 22), R1.9 C6's zero-row rule, R1.10's widening
   refusals.
 
-**Proposed for C and D (not ruled here).** With join count 0, section 6 item 22 (grown-pool restore) does not gate the
-pilot. Restore of an ungrown pool is on `main`. A10 is then read as sleep only, not "sleep-plus-joins" (RC R1.12).
+**Proposed for C and D (not ruled here).** With join count 0, section 6 item 22 (grown-pool restore) and R1.9 C6 drop
+out of the pilot gate, and only once the `G9_POOL_WIDTH_CHANGED` red above exists. Restore of an ungrown pool is on
+`main`. A10 reads sleep without joins, not "sleep-plus-joins" (RC R1.12). RC:134-136's growth limit stands: growth is
+sleep-gated on the incumbent, so A10 also stops that growth, and a sleep-only claim is read against A5 as well.
 
 ## 4. Joins-off pilots
 
@@ -163,7 +184,9 @@ does not settle the freeze N.
 - **E-RET bound.** "The bound is the one (v) names, fixed in G9's pre-registration." G-R9 (v) stays a count red (RC
   section 3.1). E-RET adds a score. It adds no clause.
 - **E-RET validity.** Two reds, both from the plan's note. (a) Pool: "The fresh process's pool must match the saved
-  pool's size and params fingerprint, or that seed's read is VOID and named." (b) Learning OFF: "the reader's
+  pool's size and params fingerprint, or that seed's read is VOID and named." At born 256 this passes vacuously,
+because `Brain._restore_reservoir` (`brain.py:5698-5719`) rebuilds from seed on a refused record. So (a) also
+requires that `Brain._reservoir_restore_note` (`brain.py:849`) is None (R1.9 C2). (b) Learning OFF: "the reader's
   `state_mark` weights digest is not byte-equal before and after the read, in any arm." "The read uses a path that
   provably does not teach, because `Brain.respond` teaches."
 - **E-RET readings, written before data.** Per arm: the first problem's held-out score and its paired difference
@@ -189,9 +212,15 @@ stays the owner's."
 contrast" (RC section 4.1b), which is G-R9 (i). A5's unit axis is "grown units" (RC section 4.3). The 4B run of A5 on
 pilot seeds stays descriptive (RC R1.11).
 
-**What "tie" means in G9 (proposed, pre-data).** At a powered stop, L2 does not cross, and A0 minus A5 is shown
-equivalent to 0 by TOST at delta = 0.05 (one-sided alpha .05 each side). This copies the transport keep rule's form
-(RC section 2.1). A non-crossing that is not shown equivalent is INCONCLUSIVE, not a tie.
+**What "tie" means in G9 (recommended by this review round, for C and D to confirm; pre-data).** At a powered stop
+with G-a and L1 crossed, L2 does not cross and A0−A5 is shown equivalent to 0 by TOST at L2's registered delta
+(section 6 item 4), one-sided .05 each side. This copies the transport keep rule's form (RC section 2.1). A
+non-crossing that is not shown equivalent is INCONCLUSIVE, not a tie. If L2 is NOT TESTED there is no tie.
+
+**The tie covers retention and cost.** The source question reads "ties the growing engine on learning, retention and
+cost" (engine-design review 2026-12-10, line 294). So "a tie" = L2 shown equivalent AND E-RET's A0−A5 interval does not
+favour A0 AND C-COST does not favour A0. E-RET and C-COST stay reported readings: no alpha, no MET. C-COST is collected
+on every seed and read before any tie is read. It is not needed for an L2 MET.
 
 **What a tie does in G9.** Growth is not credited at the measured N. A0's growth stays a dev arm. A5 is the incumbent
 at that N. The 10x retest is A0 against A5 at ten times the grown units. Per RC section 4.1b, legs after L2 are NOT
@@ -199,17 +228,15 @@ TESTED. Nothing is deleted. Retiring growth is Luan's.
 
 **Which G9 leg carries the cost leg.** None exists yet. This amendment names one: **leg C-COST, A0 against A5 at the
 same final N, on the same seeds.** It reports cost per unit and per answer with plan row G11's instrument (T142). It
-spends no alpha and is not in the fixed sequence. RC section 4.2 is a disclosure of run count. It is not this leg.
+is collected on every seed. It spends no alpha and is not in the fixed sequence. RC section 4.2 is a disclosure of run count. It is not this leg.
 
 **What stays held.**
 - G11 is not pre-registered. D2.8 row P16: "PARKED by the coordinator". So C-COST cannot be built or read yet.
 - Under OD14, no tie can be read until C-COST reads. If L2 ends in a tie before then, its reading is HELD: recorded,
   not read, not credited either way.
-- L2's MET reading (A0 beats A5) does not need C-COST under OD14's words. Whether C and D want C-COST before any L2
-  reading is an open question (end of file).
-- The retention contrast (A0 minus A5 on E-RET) stays reported. OD14 speaks of a tie "on learning". The plan's note
-  says the retention contrast "gates nothing". This file does not apply the tie rule to E-RET. That is an open
-  question.
+- L2's MET reading (A0 beats A5) does not need C-COST.
+- The retention contrast (A0 minus A5 on E-RET) stays a reported reading. It enters only the tie's definition above;
+  it gates no MET (the plan's note: it "gates nothing").
 
 **Other OD14 lines that bind G9.**
 - First live uses: "Nothing here is built, run, pre-registered or switched on, and no live use follows from it." G9
@@ -233,9 +260,9 @@ run or pre-registered."
 - The read itself is not a change. It runs with learning OFF, checked by the digest red (section 5). The trial does
   not apply to the read.
 - The sleeps between problems are changes. Each one can move an earlier saved answer. Decision 2 applies there.
-- Every arm runs the same guard state. Pre-data, the pre-registration states one of two: (a) the trial-on-copy guard
-  is built and on in every arm; or (b) it is not built, and E-RET measures the unguarded engine and says so in its
-  claim sentence.
+- Every arm runs the same guard state (recommended by this review round, for C and D to confirm): (a) the
+  trial-on-copy guard is built and on in every arm. The only alternative is (b): a dated C+D waiver whose claim
+  sentence says MET does not cover decision 2.
 - Under (a), refusals are counted per arm and per sleep, with their cost. This is decision 2's owed measurement:
   "how often trials refuse and what each costs."
 - "Saved answer" follows decision 2's owed held read: "`read_held`, with recall and held-out named honestly". E-RET's
@@ -243,8 +270,18 @@ run or pre-registered."
 - Option (b) of the review stays unlicensed: "nothing barred and answers repaired after each sleep, is not licensed."
   No arm repairs answers after a sleep.
 
-**What lifts this.** The guard and `read_held` are built on `main`, and the pre-registration picks (a). Or C and D
-accept (b) with its claim sentence.
+**What lifts this.** The guard and `read_held` are built, and the pre-registration states (a). Or a dated C+D waiver
+under (b), with its claim sentence.
+
+## 8. Pre-freeze code dependencies, by branch
+
+None of these is on `main` as a finished, gated piece. Each is re-read at freeze.
+- `state_mark` and `read_held` (E-RET's learning-OFF red and decision 2's held read): PR 31 and the g10/estop branches.
+- `join_in_transaction`: PR 31.
+- `JOIN_GROWTH_LIMIT` and its pinning test: PR 31.
+- `label_margin_v1` (stage-1 reader comparison): PR 23 / `land-g3`.
+- `G9_POOL_WIDTH_CHANGED` pilot-row check and red: no code anywhere (section 3).
+- R-RECURRENT-VISIBLE: no code anywhere.
 
 **What stays held.** OD14 lists "the decision-2 trial-on-copy guard wired, not dormant" as a precondition of every
 first live use. G9 cannot satisfy that for live use. Its scratch read is evidence only.
@@ -253,11 +290,21 @@ first live use. G9 cannot satisfy that for live use. Its scratch read is evidenc
 
 ## Open questions for reviewers C and D
 
-1. Is T131 the readout row R1.21 names? Does a part B run on E.S1 as built by 2026-12-31 count as "decides", given
-   R1.21's finding is about the rank-coded learner's tied features?
+Every answer below is recommended by this review round, for C and D to confirm. None is ruled here.
+
+1. Is T131 the readout row R1.21 names? Recommended: T131 is the reader input; R1.21 lifts on the P9e stage-1 adoption
+   line, never on a part B run alone, plus section 1 item 4's diagnostic re-run and P5b.
 2. Section 3: confirm the dated line for lines 370, 514 and 559. Confirm that item 22 and R1.9 C6 drop out of the
-   pilot gate while the join count is 0, and that A10 reads "sleep" only.
-3. Section 6: confirm the tie definition (TOST at delta on L2). Must C-COST read before any L2 reading, or only before
-   a tie? Does the tie rule reach the E-RET contrast?
-4. Section 7: (a) or (b) for the guard state at freeze.
-5. Which multi-turn problem is the first candidate for REACHES ANSWERS, and under which reader?
+   pilot gate while the join count is 0 (recommended: yes, only with the `G9_POOL_WIDTH_CHANGED` red), and that A10
+   reads sleep without joins (recommended: yes; RC:134-136's growth limit stands).
+3. Section 6: recommended: TOST at L2's registered delta after G-a and L1 cross; C-COST read before any tie, not before
+   an L2 MET; the tie covers E-RET and C-COST as reported readings.
+4. Section 7: recommended (a); (b) only by a dated C+D waiver whose claim sentence says MET does not cover decision 2.
+5. Recommended: i.S0C1 under the stage-1 adopted reader, non-growth leg only, after R-RECURRENT-VISIBLE passes on i.*;
+   U the fallback.
+
+## Review response (2026-12-14)
+
+Lenses C (records) and D (code) returned CONFIRM WITH FOLDS. Every fold was checked against its source before folding
+(RC:134-136; RC R1.22 fold 2 at line 850; the review question at `engine-design-review-2026-12-10.md:294`;
+`brain.py:849` and `:5698-5719` and `recurrent_pool.py:737` on `main`). All were folded; none was declined.
