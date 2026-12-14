@@ -1,6 +1,9 @@
 # G4 T2 positive control on the grown cascade (PC-X), design r3, 2026-12-14
 
-Status: DRAFT r1, built beside the design under the Dec 14 fast-track ask (Luan 20:26Z: "Fasttrack development and
+**Section 7 is the single source of truth for the cell as it now stands (r3). Sections 1-2 describe r0/r1 (K = 4,
+fitted links) and are kept as history; where they differ from section 7 they are superseded.**
+
+Status: DRAFT r3 (header history: r0 27f6f4a3, r1 75aa908e, r2 ba560901, r3 f80ac860), built beside the design under the Dec 14 fast-track ask (Luan 20:26Z: "Fasttrack development and
 gets all of SNDL Engine built by 9PM tonight"). r0 (27f6f4a3) reviewed by lens A (plan/method) and lens B (code as
 built), both CONFIRM WITH FOLDS; every fold is in r1 (section 6). Not frozen: section 7 is the amendment that must
 be confirmed before the written go for 10410-10417.
@@ -106,15 +109,30 @@ Dilution is now bounded by the number of grown units, not by the number of reach
   INCOMPLETE. B3 = the decoy departure in section 4. B8 (link weights reach about 4 x threshold; unbounded): noted,
   as the design says, the fit is the port's own rule and it carries no bound.
 
-## 7. Amendment to freeze before the written go (draft)
+## 7. Amendment to freeze before the written go (draft, r3; single source of truth)
 
-Frozen numbers for a reading on 10410-10417 (r2): K = 1, budget 64, E = 40 epochs per admission (2,560 at
-censoring), no fit, links frozen at w0 = threshold / psp(1) (threshold 1.0), window 12, every input line masked, planted record
-sigma 30 um / lambda 100 um / a 1 / c 0 / density 2.7e4 per mm^2 / um_per_step 300, decoys from the arm seed's
-C16 stream, cells PORT / CORRECT / POS-SHUFFLED / INCAPABLE / INCAPABLE-SHUFFLED, PORT bar 7 of 8, contrast at
-S = 8. The 1:1 / 1:4 / 1:16 dilution series of 3.3 is replaced by U_reach and the learning lag per row (the
-series located the readout floor for relays; link units change what dilutes). These numbers move only by a dated
-change before the go, never after a look at 10410-10417.
+- Unit: K = 1 link per grown unit, every input line masked, `FIT_EPOCHS = 0` (no fit), the link frozen at birth at
+  w0 = threshold x exp(1 / tau) x (1 + 1e-6), threshold 1.0, window 12. A grown unit is a frozen relay of ONE
+  planted unit, read through the cascade port at depth 1.
+- Pool: planted units only (`GROWN_SOURCES = False`); repeated relays of the same planted unit are allowed.
+- Growth: budget 64, E = 40 epochs per admission (2,560 at censoring), stop at the first stable solved run.
+- Geometry: the planted record and the reach table that picked it (OPEN, section 10 fold A3); decoys from the arm
+  seed's C16 stream; K and the record never move after any look at 10410-10417.
+- Cells: PORT (unit 1 forced to relay witness 0, unit 2 witness 1, then kernel growth; bar 7 of 8 with the future
+  read), PORT-D (report-only, OPEN: witness relays among the median-reach count of decoy relays), CORRECT,
+  POS-SHUFFLED, INCAPABLE (red), INCAPABLE-SHUFFLED (report-only).
+- Reach metric: the first admission that relays a witness that solves on its own (section 10 fold A2), recorded
+  beside U; U_reach (both witnesses) kept as recorded.
+- Reading: PORT bar first, then `paired_statistic.contrast` on d = U(POS-SHUFFLED) - U(CORRECT) at S = 8 (paired t
+  against T_BAR; a seed censored in both arms gives d = 0 and only lowers t; a zero-variance set is MET iff its
+  value is > 0), and INCAPABLE censored on every seed. Fewer than 4 uncensored CORRECT seeds: the reading is
+  REFUSED (uninformative), never RED.
+- Licence (lens A, r3 fold A1): a SEPARATES says only "a correct kernel reaches planted relays sooner than its
+  shuffled twin, and the learner turns that into an earlier solve". It does NOT certify the grown-cascade port's
+  combining (depth 1, no fit, no unit combines anything) and nothing about delays or `um_per_step`.
+- Seeds: as section 4. r1 and r2 dev rows are archived, never pooled with r3's.
+- The 1:1 / 1:4 / 1:16 dilution series of 3.3 is replaced by U, the reach metric and the learning lag per row; the
+  prior for the lag is the 1205 dilution sweep (8/6/5/0 of 8 at D = 0/8/26/52).
 
 ## 8. r2 after the dev diagnosis on 10584 (2026-12-14 ~21:10Z)
 
@@ -145,4 +163,23 @@ At K = 1 a relay of a relay duplicates a planted relay and adds no feature.
 r3: grown relays are never drawn as sources (`GROWN_SOURCES = False`); every grown unit relays one planted unit.
 Disclosed: the cascade is now exercised at depth 1 only. The amendment (section 7) adds "sources = planted units
 only". If r3 still censors CORRECT on most dev seeds, the positive control reads REFUSED at this geometry and T2
-stays parked; retuning the planted sigma or density after a look is not allowed under the same seeds.
+stays parked. (r3 fold A3 re-words the rule: the geometry may move on dev evidence before the go, by a rule written
+before any learner row at the new geometry; it never moves after any look at 10410-10417.)
+
+## 10. Lens A on r2/r3 (2026-12-14 ~21:45Z): CONFIRM WITH FOLDS
+
+- A1 (HIGH): r3 is PC-R at k = 1, not a cascade test. Folded into section 7's licence. The census piece "grown-cascade
+  port for T2" therefore stays OPEN whatever PC-X reads: option A's fitted links lost the witness on the one seed
+  tried (section 8), and no unit here combines anything.
+- A2 (HIGH): PORT solved at U = 1 from witness 0 alone, so this c1d set-up does not need the conjunction. Running:
+  one-witness checks on 10584-10591 (one relay, one attempt of 400 epochs, report-only): witness 0 alone solved
+  validation and future on 8 of 8 seeds, witness 1 alone on 8 of 8. So on this c1d set-up either witness relay
+  suffices; the reach metric is "the first relay of witness 0 OR 1" (the learner-free table already uses it), and
+  section 5's conjunction wording is withdrawn: PC-X tests reaching ONE clustered prerequisite, not combining two.
+- A3 (HIGH): learner-free reach (32 seeds 10500-10531, planted-only pool, K = 1, budget 64; first draw of witness 0
+  or 1): CORRECT median 64 (16 censored) at the fixture 2.7e4 / 30 um, but 28-34 (5-8 censored) at (9e3, 30),
+  (2.7e3, 30), (2.7e4, 10), (2.7e4, 5), (9e3, 10), (1e3, 30), (2.7e3, 60); POS-SHUFFLED 27-29 of 32 censored
+  everywhere. Only rho x sigma^2 and the grown disc radius in sigma units (sqrt(64 / (pi rho sigma^2))) matter, so
+  the table is flat from rho sigma^2 = 0.7 to 9.7 and jumps at the fixture's 24. The account by arithmetic is owed
+  before a geometry is frozen (A's pick: 9e3 at 30 um, density only); 10500-10531 need the board check.
+- A4: PORT-D added to section 7 (OPEN, not built). A5: ties rule in section 7. A6: stale text marked superseded.

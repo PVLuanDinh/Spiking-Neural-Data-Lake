@@ -12,8 +12,8 @@ deposited), so the learner reads grown units and nothing else.
 One arm: the canonical incumbent with its stack OFF on problem B = c1d (C16's PASS problem). The planted
 sheet is g4_part_d.planted_world (witnesses 0 and 1 in a cluster at the growth site, decoys filling the
 sheet at the record's density). Grown units are placed at the site as g4_part_d.reach_u places them,
-admitted one at a time; each draws K link sources without replacement from the planted and earlier grown
-units with p proportional to wiring_prior.attach_probabilities (W1's draw); links start at w0 (one arrival
+admitted one at a time; each draws K link sources without replacement from the planted units (r3:
+never from grown units) with p proportional to wiring_prior.attach_probabilities (W1's draw); links start at w0 (one arrival
 fires the unit) and are frozen (r2: K = 1, no fit -- a frozen relay; FIT_EPOCHS > 0 fits them by fit_linked); after each admission the arm is taught one attempt
 of E epochs. U = admitted grown units when the attempt solves validation stably; censored at budget + 1.
 
