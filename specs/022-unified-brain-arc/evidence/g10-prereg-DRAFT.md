@@ -1489,3 +1489,110 @@ folding it:
   at PR 44's `bb575d60f`; PR 44's `ac47d7395` changed it (blob bfd6385), and PR 44's head has a82491f. The reason
   text now says the record's blob, not the landed path, is the instrument. The guard's docstring headline read
   "1 exemption"; the table holds 3, and the headline now says so.
+
+## 18. Dated amendment N30 (2026-12-14, PRE-DATA, r2, CONFIRMED by A and B): rungs 2 and 3 on `cap4d`
+
+Asked for by the coordinator (2026-12-14 23:34Z) under the owner's fast-track of 2026-12-14 20:26Z. It fills the
+freeze scope's owed row ("a new family version ... sized by E4's arithmetic to at least the lag at the pinned
+selector rate") as far as it can be filled BEFORE the stream pilot, and says what stays owed. Every number below is
+AUTHORED under 14a: arithmetic on committed construction counts or a rule, resting on no pilot reading (none
+exists). Nothing has run on a learner; no seed is claimed. It changes no frozen rule: section 4's summary window
+(the last ceil(G / 2) generations) and section 5's "adapt gap between the shift and the window's start" stand, and
+the shift and gap below are derived from them. It supersedes contract amendment 6's lag test ("a selector rate
+whose lag is at most 25 ... or 39") with 18b's rule, which is stricter.
+
+### 18a. What one `cap4d` world can serve (contract amendment 6)
+
+- Served on dev worlds 0 and 1: 195 and 198 ids (construction counts; worlds 0 and 1 are EXPOSED dev worlds, never
+  claim worlds, so every G below is illustrative; each claim world prints its own bound, 18d item 2). Under the
+  no-met-pair rule each served problem uses 4 unordered code pairs of C(44, 2) = 946, so no `cap4d` world can
+  serve more than 236.
+- One world per seed stays (8c item 5); one role per served id stays (contract amendment 5 item 3).
+- Ids per claim stream at K KEEP per decision: with REDRAW 2G + 2K(G - 1); without REDRAW 2G + K(G - 1). At
+  n = 195 (the smaller): K = 3 gives G <= 25 with REDRAW, G <= 39 without; K = 5 gives G <= 17 and G <= 28;
+  K = 8 gives G <= 11 and G <= 20.
+- **REDRAW is a pilot read only.** The claim stream runs no REDRAW: the reversal rate it serves (E6.5) is read on
+  the pilot, and 14b pins the noise rate from it. So the claim stream's bound is the "without REDRAW" column.
+
+### 18b. The shift, the adapt gap, and the selector rate the family can carry (3a (ii))
+
+- 3a (ii): the lag after a shift is about 1 / r generations at selector learning rate r (about 50 at 0.02, about
+  5 at 0.2). The rung 2 sentence needs an adapt gap N at least as long as the lag, and the pre-shift stretch at
+  least as long as the gap (3a (ii)'s finding: the greedy selector repeats its old move for about as long as its
+  earlier kept run).
+- **Shift and gap (pinned here, from sections 4 and 5).** The gap is counted as in 8c item 15, from the first
+  decision after s, where s is the last decision whose KEEP problems are pre-shift and whose forks are taught the
+  post-shift TRAIN s + 1 (8c item 15: s = 7, gap from decision 8), and ends before the summary window starts. So s + 1 + N <= G - ceil(G / 2)
+  with s >= N, and this amendment takes the largest such N: N = floor((floor(G / 2) - 1) / 2) and
+  s = floor(G / 2) - 1 - N. K = 3 (G = 39): N = 9, s = 9. K = 5 (G = 28): N = 6, s = 7. K = 8 (G = 20): N = 4,
+  s = 5.
+- **Rate rule (pinned here).** The selector's starting learning rate r = the smallest value of the grid
+  {1 / N, 0.15, 0.2} (values below 1 / N dropped) that passes BOTH halves of `g10_arms.lock_in` at that value
+  (3a (ii)). So 1 / r <= N: K = 3 gives r >= 1/9 (about 0.111); K = 5 gives r >= 1/6 (about 0.167); K = 8 gives
+  r >= 0.25, outside the grid, so K = 8 has no admissible rate on one `cap4d` world and runs only through 3a (ii)'s
+  leak fallback by its own dated amendment. Since the lag is only "about" 1 / r, r = 1 / N leaves no margin and the
+  inside-the-gap half of `lock_in` decides it.
+- **0.02 is ruled out for any single-world `cap4d` claim stream.** It needs N >= 50, so s >= 50 and at least s + 1 + N = 101
+  generations before the summary window (G - ceil(G / 2) >= 101), so G >= 202: 2(202) + 3(201) = 1,007 ids at K = 3 without REDRAW, past the 236 ceiling. The
+  same arithmetic rules it out for any family on this encoder (44 codes) under the no-met-pair rule at K >= 3:
+  1,007 ids exceed C(44, 2) = 946 even at one code pair per served id.
+- If no grid value passes both halves, 3a (ii)'s fallback (the leak toward start) enters by its own dated amendment.
+- The writable range of the selector's own learning rate (rung 3's chooser values, section 3) was OWED; this
+  amendment pins it on a `cap4d` stream as [1 / N, 0.2]. The upper end is authored here (3a (ii)'s example rate
+  0.2), not 8a's `readout.learning_rate` range.
+
+### 18c. Is that enough? Rung 2: yes, conditionally. Rung 3: open; decided by the rung 3 pilot.
+
+- **Rung 2** can be run on `cap4d` with K <= 5, no REDRAW, s and N from 18b, and r from 18b's grid, provided the
+  `cap4d` pilot (18d) shows the chooser exercised (section 5's spread w) inside N. The rung 2 sentence then reads
+  "after N generations to adapt" with N = 9 (K = 3) or 6 (K = 5). If E6.5's rule needs K = 8, rung 2 waits on the
+  leak fallback's amendment (18b).
+- **Rung 3** needs TWO-LEVEL trials: one trial at a time, a window of W generations before and after each, none
+  across the shift (3a (i)). At most floor(s / (2W)) trials fit before the shift and floor((G - s - 1) / (2W))
+  after. K = 3 (s = 9, 29 after): 0 before and 2 after at W = 5; 0 and 1 at W = 10. Whether that powers rung 3 is
+  the rung 3 pilot's question (E3), judged by section 9's rule: INCONCLUSIVE (underpowered) when `g10_design`'s
+  minimum detectable effect at the seed cap, from that pilot's SDs, is above the claimed effect. That disposition
+  is written in the claim, not worked around.
+- Not adopted (each considered): several worlds per seed (8c item 5 signed; the witness's silence check runs
+  within one world only); test-then-train (amendment 5 item 3; would let an EXAM id be taught afterwards, and
+  4G - 2 <= 236 still cannot reach 0.02's G >= 202); a larger encoder (changes the brain, not the family).
+
+### 18d. What stays OWED before any rung 2-3 claim seed (added to section 10 and 14b by this amendment)
+
+1. A `cap4d` stream block rule for long streams (amendment 5's exhaustive search does not scale past G = 3; a
+   greedy rule with the same EXAM-parent requirement, where under `cap4d` a code is taught when any holder is
+   taught), its role map in the table, and reds. Owner: this thread's successor on the G10 row (capacity family).
+2. `cap4d` stream worlds: a fresh world block (never 0, 1 or 100-123), committed with per-world proof, witness and
+   served counts, each world printing its own G bound. A world serving fewer ids than the claim stream needs does
+   not run and returns to A and B; no world is swapped. Owner: G10 row (capacity family).
+3. A `cap4d` pilot by its own dated amendment (the freeze scope's "its own pilot on that version"): the E6 reads on
+   `cap4d`, including the reversal rate at K = 3, 5, 8 (now servable), the chooser-exercised spread inside N, the
+   `lock_in` reads on 18b's grid, and the prices. Seeds by the board. Owner: G10 row (pilot), A and B sign.
+4. The shift's construction on `cap4d` (what moves at s) and its check (section 5's generator check, the pinned
+   before/after difference of the best fixed value, and 2b (d)'s live-knob gate on that stream), on fresh dev
+   seeds. Owner: G10 row (pilot).
+5. TRAIN-only ids reach positions 0-99 only (amendment 6 item 5); the long stream reaches the rest through its role
+   map, so item 1 is a precondition of every `cap4d` stream read.
+
+### 18e. Rows changed by this amendment
+
+- Section 10, row "(r25) new capacity family version (more codes) or a cross-role block rule, for rungs 2-3": now
+  "OFFERED: `cap4d` (contract amendment 6) serves G <= 39 at K = 3 without REDRAW on dev worlds 0/1 (claim worlds
+  print their own bound); shift, gap and selector rate by 18b; OWED: 18d items 1-5".
+- Section 14b, row "the claim stream's generation count": on `cap4d`, G = the largest G with 2G + K(G - 1) <= the
+  claim world's served count, K from E6.5 on the `cap4d` pilot.
+- Section 14b, row "the shift": on `cap4d` its generation and N are authored by 18b (no longer a dev read); the
+  before/after difference still needs 18d item 4.
+- Section 14b, row "the selector's starting learning rate": on `cap4d`, 18b's grid rule.
+- Section 3: the selector learning-rate range, OWED there, is [1 / N, 0.2] on `cap4d` (18b).
+- Contract amendment 6's lag test is superseded by 18b.
+
+### 18f. Review (2026-12-14)
+
+r0 reviewed by lens A (protocol) and lens B (arithmetic, against the code on claude/project-thread-47j6si-cap),
+both CONFIRM WITH FOLDS. Folded in r1: A's HIGH (r0 put the gap inside the summary window; now derived from
+sections 4 and 5), the K = 5 / K = 8 bounds (17, 20), the rate grid, section 9's disposition in place of a new one,
+the 18c heading, the supersede line, the 14b shift row and authored-numbers line, owners, items 1-5, dev-world
+wording, the range "pinned" not "narrowed" with the 0.2 source, and the two wording deletions. r1 round 2: both CONFIRM WITH FOLDS; folded A's s convention (s = the last decision
+with pre-shift KEEP, as 8c item 15), the pre-window wording of the 0.02 bullet (A, B), and B's K >= 3 scope on the
+encoder-wide rule-out. Settled as both lenses recommend under the owner's rule of 2026-12-11 09:31Z.
