@@ -885,3 +885,75 @@ quoted records already say.
 | rung C, composition (12a section 3) | **BLOCKED (on routing; G3's route design row, draft PR 23). Enters this file only by its own later dated amendment.** | Not in the frozen scope. No rung C arm, reading or seed is part of the pilot or of this freeze. Its (epsilon) date (2026-12-31) is rung C's own and is not renewed here. |
 | selection row, S0 and S1 signed (12a section 4) | **S2 BLOCKED (waits on G3's unit-source row, or on a fixture first shown to have a non-floor control). Enters this file only by its own later dated amendment.** | Not in the frozen scope. The pilot's arms do not use the selection row's picking rule. |
 | D5 reservoir-settings OUT (12b) | SIGNED (A+B confirmed with folds, 2026-12-11) | The writable set (section 3) is unchanged; no reservoir setting is on the menu; pool size N is growth, not a D5 setting. A red for "no source names a reservoir setting" joins red 11's static cross-check when the joining amendment is written; nothing is built for it now. |
+
+## 13. Dated amendment N29 (2026-12-14, r23, pre-data): the shuffled-label twin and equal-count silencing
+
+**Basis.** `main`'s plan row G10 / T141 (`PLAN-FINAL-2026-09-02.md`), reviewers A and B on 2026-12-11 (their merged
+answer as the coordinator relayed it, note N29 in `engine-design-review-1210/pack/RELAYS-coordinator-1211.md`),
+verbatim: "the compounding rung should also read G3's shuffled-label twin and SC-012b's equal-count silencing.
+Waiting for G9's presized read binds only a claim that credits growth or reuse. The compounding rung compares a
+carried lake with an amnesic twin, and the chooser's claims rest on FROZEN, SHAM-SELECT, TUNED-FIXED and
+KNOWLEDGE-FROZEN; neither needs G9. All of these enter G10's pre-registration by its own dated amendment." This
+section is that amendment. The two controls' definitions are G3's (plan row G3, DATED 2026-12-10 note and its
+2026-12-11 fold); G3's own comparison rule lives in G3's amendment and is NOT imported. The G10 reading rules below
+are the author's, written before any G10 data on any stream that grows, and are PROPOSED for A and B's confirmation
+at freeze (FREEZE-CHECKLIST item 6). No data of any kind has been read for them.
+
+**Scope of the G9 line, written into this file.** Waiting for G9's presized read binds only a sentence that
+credits growth or reuse of grown units. Rung 1's comparison (carried lake against AMNESIC) and rung 2's (LOOP
+against FROZEN, SHAM-SELECT, TUNED-FIXED and KNOWLEDGE-FROZEN) do not wait for G9.
+
+### 13a. SHUFFLED-TWIN (new arm; rung 1)
+
+- **What it is.** A carried arm run exactly as FROZEN (same seed, same problem order, same budgets B and G, same
+  growth budget and draw caps, same `teach_ticks`), except that in every TRAIN problem of every generation BEFORE the
+  one being examined the item labels are shuffled by a fixed string-keyed permutation (seed, generation, problem
+  id), within the problem's own label pair, so label counts per problem are unchanged. Its batch count per
+  generation is YOKED to the FROZEN arm's actual count on the same seed (N29 item 1 (i), read across from G3): it
+  is taught the same number of taught episodes and may grow at most the same number of units per generation; if it
+  would grow fewer, that is recorded, not padded. EXAM, KEEP and the scorer are untouched (EXAM labels are never
+  shuffled).
+- **What it guards.** That rung 1's gain comes from WHAT the carried lake learned, not from carrying a lake of that
+  size: unit count, threshold calibration and the readout's scale alone, with wrong content, must not pass.
+- **Claims it guards.** Rung 1's sentence ("a brain that kept what it learned solved later problems from fewer
+  presentations ...") and every later sentence that rests on it. On a stream with no growth (v1) it guards the
+  named floor ("carried weights are reused, no growth") only, and that floor fills no rung (section 8c item 1).
+- **Reading rule.** Rung 1 gains one contrast: FROZEN vs SHUFFLED-TWIN, one-sided, by the same rule as every rung
+  contrast (better on presentations AND no worse on solved rate by d), crossing at the same look as FROZEN vs
+  AMNESIC (intersection-union, section 5; no extra alpha is spent). Rung 1 is MET only if both cross. A red: on a
+  fixture where the shuffle is the identity (a planted no-op shuffle), FROZEN vs SHUFFLED-TWIN must read no
+  difference at the design's alpha; on a fixture where carried content is planted to pay, FROZEN must beat the twin.
+  SHUFFLED-TWIN's own SD borrows the pilot's SD under section 6's rule until measured.
+
+### 13b. EQUAL-COUNT SILENCING (new read; rung 1 when it credits grown units)
+
+- **What it is.** On the FROZEN (carried) arm, after the generation's EXAM sitting and on a further discarded copy of
+  the same closed state: (i) the REUSED set = the grown units the arm's own routing record says the EXAM solve
+  used, read from that record BEFORE any score of this read is opened (N29 item 1 (ii)); (ii) silence the reused set
+  and re-sit the same EXAM problem; (iii) silence an equal-count, seeded random draw of grown units NOT in the reused
+  set and re-sit; repeat (iii) over D pre-registered draws (D is a claim number, owed after the pilot; proposed 5).
+  Silencing = the unit's output held at zero for the whole sitting; the copy is discarded and nothing returns to the
+  arm (red 13 covers it).
+- **What it guards.** That the carried lake's gain on a later problem passes THROUGH the units it grew earlier (SC-012b):
+  silencing the reused units must cost the later solve more than silencing as many units it did not use.
+- **Claims it guards.** Any sentence that credits growth or reuse of grown units: rung 1's sentence on a growth
+  stream, and the word "compounding" there. Not rung 2 or rung 3 (their contrasts do not credit growth).
+- **Reading rule.** Per seed, the silencing cost = (presentations to solve with the reused set silenced) minus (the
+  median over the D draws of presentations with a non-reused equal-count set silenced), unsolved censored at the
+  scorer's cap. One-sided, positive, across seeds, at the same look and alpha as rung 1's contrasts
+  (intersection-union, no extra alpha). If, on a seed, every grown unit is reused, or fewer grown units are unused
+  than are reused (so no equal-count unused set exists), that seed's read is NOT MEASURABLE, never a pass; if more
+  than half the seeds are NOT MEASURABLE, the read is NOT MEASURABLE and any sentence crediting reuse reads
+  INCONCLUSIVE ("reuse not separable"). If the arm grew no units at all (v1, or a stream with no growth), the read
+  is NOT MEASURABLE by construction and no sentence may credit growth or reuse.
+- **Red.** A planted fixture where the later solve provably routes through named grown units: silencing them must
+  cost more than an equal-count random set, at the design's alpha; and a planted fixture where it routes through
+  none must read no difference.
+
+### 13c. What the stream pilot does with them (no claim read)
+
+The pilot (section 8e) does not run SHUFFLED-TWIN as an arm and reads no silencing cost. It prints, per seed and
+generation of the FROZEN arm, two COUNTS only: grown units named reused by the routing record, and grown units not
+reused, so A and B can see before the claim design is sized whether an equal-count unused set exists. It also prices
+one SHUFFLED-TWIN generation and one silencing sitting (seconds; no score). Both controls' seed counts are set with
+the rest of the claim numbers (section 14b).
