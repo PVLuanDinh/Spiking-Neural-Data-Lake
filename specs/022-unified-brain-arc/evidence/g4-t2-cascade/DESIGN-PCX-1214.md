@@ -1,7 +1,9 @@
-# G4 T2 positive control on the grown cascade (PC-X), design r0, 2026-12-14
+# G4 T2 positive control on the grown cascade (PC-X), design r1, 2026-12-14
 
-Status: DRAFT r0, built beside the design under the Dec 14 fast-track ask (Luan 20:26Z: "Fasttrack development and
-gets all of SNDL Engine built by 9PM tonight"). Two-lens review owed (lens A plan/method, lens B code as built).
+Status: DRAFT r1, built beside the design under the Dec 14 fast-track ask (Luan 20:26Z: "Fasttrack development and
+gets all of SNDL Engine built by 9PM tonight"). r0 (27f6f4a3) reviewed by lens A (plan/method) and lens B (code as
+built), both CONFIRM WITH FOLDS; every fold is in r1 (section 6). Not frozen: section 7 is the amendment that must
+be confirmed before the written go for 10410-10417.
 Branch `claude/project-thread-39gwre` = PR 45 (`claude/grown-cascade-design-1205`) + PR 23 head 6cf953e4 merged in.
 
 ## 1. Why T2 is parked, and what this changes
@@ -39,11 +41,15 @@ Dilution is now bounded by the number of grown units, not by the number of reach
 - After each admission the arm is taught E = 40 epochs of its one schedule (`attempt(40)`, stop at the first stable
   solved run). U = admitted grown units at that solve; censored at budget + 1 with budget = 64 (`g4_part_d.BUDGET`).
   Total teaching at censoring = 2,560 epochs.
-- Cells: CORRECT; POS-SHUFFLED (`shuffle_positions`, witnesses and decoys together; the grown units' own placement
+- Cells: PORT (the port precondition, section 6 fold A1); CORRECT; POS-SHUFFLED (`shuffle_positions`, witnesses and decoys together; the grown units' own placement
   is unchanged); red INCAPABLE (CORRECT positions, witnesses replaced by C16's INCAPABLE pair) must stay censored on
-  every seed.
-- Reading: d = U(POS-SHUFFLED) - U(CORRECT); SEPARATES iff `paired_statistic.contrast` is MET at S = 8 AND the
-  INCAPABLE red holds on every seed; otherwise REFUSED (insensitive instrument). Never RED.
+  every seed; INCAPABLE-SHUFFLED (the red under shuffled positions, report-only).
+- Every row records U_reach (the first admission whose links, together with earlier ones, hold both witnesses) beside
+  U, so the learning lag U - U_reach is read, not guessed.
+- Reading: PORT must solve validation AND future on at least 7 of 8 seeds, else REFUSED (the instrument cannot see
+  its own planted answer). Then d = U(POS-SHUFFLED) - U(CORRECT); SEPARATES iff `paired_statistic.contrast` is MET
+  at S = 8 AND the INCAPABLE red holds on every seed; otherwise REFUSED (insensitive instrument). Never RED. A refused
+  cell (for example a chain past the window) makes the reading REFUSED; a repeated (seed, cell) row reads INCOMPLETE.
 
 ## 3. Placement source and kernel record
 
@@ -52,7 +58,12 @@ Dilution is now bounded by the number of grown units, not by the number of reach
   the Part D fixtures' numbers (sigma 30 um, lambda 100 um, a = 1, c = 0, density 2.7e4 / mm^2) and one
   `um_per_step` = 300 um (intracortical unmyelinated conduction about 0.3 m/s at 1 ms per step; ASSUMED, not
   measured). Every planted distance is under 300 um, so every delay is 0: the delay rule is exercised but inert here
-  (disclosed).
+  (disclosed). PC-X therefore tests NOTHING about delays or `um_per_step`: a SEPARATES is never cited for the delay
+  rule (lens A fold 6).
+- The planted record keeps `source: "part_b"` because `wiring_prior._check` reads only that tag; `planted: true`
+  marks it. Accepted limit: a reader that checks only `source` would take it for a Part B record. Nothing outside
+  this module builds one, the measured-source set stays pinned empty by a test here and in `test_grown_cascade.py`,
+  and `check_wiring` refuses every unit whose placement source is not measured (lens A fold 5).
 - Placement source: positions are PLANTED by the fixture. Nothing here enters `grown_cascade.
   MEASURED_PLACEMENT_SOURCES` (it stays empty; the A+B rule of 2026-12-05 23:20Z that an assumed density never counts
   as measured is untouched), and no live admission reads this module. `check_wiring` (the growth loop's gate) is not
@@ -65,7 +76,11 @@ Dilution is now bounded by the number of grown units, not by the number of reach
 
 - Dev look, report-only: 10584-10591 (G4 generator-development block 10500-10599, after the dilution sweep's
   10572-10579). Board check owed via the coordinator before they are called unexposed.
-- The registered positive-control seeds 10410-10417 are refused without the written go (`campaign(go=True)`).
+- The registered positive-control seeds 10410-10417, and every other registered seed 10408-10499, are refused
+  without the written go (`check_seed`, at the top of `run_cell` and `campaign`). T2's confirmatory seeds
+  10400-10407 are refused outright (lens B folds 1, 2).
+- Decoys come from the arm's seed (C16's stream, as PC-R), not from the registered decoy block 10418-10429: a
+  departure from 3.3, disclosed; the block stays unspent.
 
 ## 5. Reds and what a result means
 
@@ -73,3 +88,30 @@ Dilution is now bounded by the number of grown units, not by the number of reach
 - A SEPARATES reading licenses only: on this planted problem, with this learner, a correct kernel lets cascade
   units find clustered prerequisites faster than shuffled positions. It says nothing about H01's prior.
 - A REFUSED reading leaves T2 parked; the next lever would be a selective readout (G5) or larger K.
+
+## 6. Folds from the r0 review (lens A and lens B, 2026-12-14)
+
+- A1 (HIGH, within-unit dilution): a grown unit starts as an OR of one witness and about three decoys, so PC-R's
+  failure can come back inside the unit. Added the PORT cell (first two grown units FORCED to link one witness each
+  plus K - 1 kernel draws, then kernel growth) with a 7-of-8 bar; a PORT failure reads REFUSED before any contrast.
+- A2 (HIGH, learner dilution by grown count): the bound is the grown count (up to 64), and the 1205 sweep solved 0/8
+  at 52 decoys. This is the PC-R failure mode under a new name, not removed. Every row now carries U_reach; the
+  dev look reads the learning lag and the PORT cell against it.
+- A3 (MEDIUM): section 7 below is the dated amendment that must be confirmed before 10410-10417 are read.
+- A4 (MEDIUM): INCAPABLE-SHUFFLED added (report-only); the identity shuffle (d = 0 everywhere) reads REFUSED (test).
+- A5, A6, A8: sections 3 and 4. A7 (geometry legitimately favours SEPARATES; grown units take over the draws from
+  about t = 20 in both arms): noted, it adds to A2.
+- B1, B2 (MEDIUM): seed guard as in section 4. B4: a link starts at sign x W0. B5: a chain past the window is a
+  refused row, not a crash. B6: `fit_linked(masked=)` refuses lines outside the input. B7: duplicate rows read
+  INCOMPLETE. B3 = the decoy departure in section 4. B8 (link weights reach about 4 x threshold; unbounded): noted,
+  as the design says, the fit is the port's own rule and it carries no bound.
+
+## 7. Amendment to freeze before the written go (draft)
+
+Frozen numbers for a reading on 10410-10417: K = 4, budget 64, E = 40 epochs per admission (2,560 at censoring),
+fit 20 epochs at eta 0.05 from W0 = threshold = 1.0, window 12, every input line masked, planted record
+sigma 30 um / lambda 100 um / a 1 / c 0 / density 2.7e4 per mm^2 / um_per_step 300, decoys from the arm seed's
+C16 stream, cells PORT / CORRECT / POS-SHUFFLED / INCAPABLE / INCAPABLE-SHUFFLED, PORT bar 7 of 8, contrast at
+S = 8. The 1:1 / 1:4 / 1:16 dilution series of 3.3 is replaced by U_reach and the learning lag per row (the
+series located the readout floor for relays; link units change what dilutes). These numbers move only by a dated
+change before the go, never after a look at 10410-10417.

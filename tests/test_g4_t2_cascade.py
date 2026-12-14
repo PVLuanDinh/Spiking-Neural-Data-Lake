@@ -77,33 +77,65 @@ def test_a_grown_unit_is_link_only_checked_and_planted_outputs_are_ineligible():
     assert [row[0] for row in mask] == [False, False, False, True]
 
 
-def test_reading_separates_only_with_the_contrast_and_the_red():
-    def rows(d, red=True):
-        out = []
-        for i, s in enumerate(DEV):
-            out += [
-                {"seed": s, "cell": "CORRECT", "u": 5, "censored": False},
-                {"seed": s, "cell": "POS-SHUFFLED", "u": 5 + d + (i % 2), "censored": False},
-                {"seed": s, "cell": "INCAPABLE", "u": 65, "censored": red},
-            ]
-        return out
-
-    assert x.reading(rows(30))["reading"] == SEPARATES
-    assert x.reading(rows(30, red=False))["reading"] == REFUSED
-    assert x.reading(rows(-30))["reading"] == REFUSED
-    assert x.reading(rows(30)[:-1])["reading"] == "INCOMPLETE"
+def _rows(d, red=True, port=8):
+    out = []
+    for i, s in enumerate(DEV):
+        p_ok = i < port
+        out += [
+            {"seed": s, "cell": "PORT", "u": 3, "censored": not p_ok, "future_solved": p_ok},
+            {"seed": s, "cell": "CORRECT", "u": 5, "censored": False},
+            {"seed": s, "cell": "POS-SHUFFLED", "u": 5 + d + (i % 2), "censored": False},
+            {"seed": s, "cell": "INCAPABLE", "u": 65, "censored": red},
+            {"seed": s, "cell": "INCAPABLE-SHUFFLED", "u": 65, "censored": True},
+        ]
+    return out
 
 
-def test_registered_seeds_need_the_go_and_a_reading_needs_eight_seeds():
+def test_reading_separates_only_with_the_port_the_contrast_and_the_red():
+    assert x.reading(_rows(30))["reading"] == SEPARATES
+    assert x.reading(_rows(30, red=False))["reading"] == REFUSED
+    assert x.reading(_rows(-30))["reading"] == REFUSED
+    assert x.reading(_rows(30, port=7))["reading"] == SEPARATES
+    assert x.reading(_rows(30, port=6))["reading"] == REFUSED
+    assert x.reading(_rows(30)[:-1])["reading"] == "INCOMPLETE"
+    assert x.reading(_rows(30) + _rows(30)[:1])["reading"] == "INCOMPLETE"  # duplicate row
+    refused = _rows(30)
+    refused[1] = dict(refused[1], state="REFUSED")
+    assert x.reading(refused)["reading"] == REFUSED
+
+
+def test_an_identity_shuffle_gives_d_zero_and_never_separates():
+    rows = [dict(r, u=5) if r["cell"] == "POS-SHUFFLED" else r for r in _rows(0)]
+    assert x.reading(rows)["reading"] == REFUSED
+
+
+def test_registered_seeds_need_the_go_t2_seeds_never_and_a_reading_needs_eight_seeds():
     with pytest.raises(SeedRefused):
         x.campaign(x.POSITIVE_CONTROL_SEEDS)
     with pytest.raises(SeedRefused):
         x.campaign(DEV[:3])
+    for s in (10400, 10407):
+        with pytest.raises(SeedRefused):
+            x.check_seed(s, go=True)
+    for s in (10410, 10418, 10499):
+        with pytest.raises(SeedRefused):
+            x.run_cell(s, "CORRECT", x.planted_record(), budget=1, epochs=1)
+        x.check_seed(s, go=True)
+    x.check_seed(DEV[0], go=False)
 
 
-def test_one_admission_runs_end_to_end():
+def test_fit_linked_refuses_a_mask_outside_the_input_lines():
+    link = gcas.Link(0, 1, 1.0, 0, 10.0, 300.0)
+    items = [((1, 2), (1.0,), (0.5,), {0: 1})]
+    with pytest.raises(ValueError):
+        gcas.fit_linked((0.1, 0.2), (link,), 1.0, 12, 8.0, items, 0.05, 1, 7, masked=(5,))
+
+
+def test_one_admission_runs_end_to_end_and_port_forces_a_witness():
     r = x.run_cell(DEV[0], "CORRECT", x.planted_record(), budget=1, epochs=1)
     assert r["cell"] == "CORRECT" and r["u"] in (1, 2) and len(r["links"]) == 1
+    p = x.run_cell(DEV[0], "PORT", x.planted_record(), budget=2, epochs=1)
+    assert p["witness_draws"][: len(p["links"])] == [[0], [1]][: len(p["links"])]
 
 
 def test_self_check():

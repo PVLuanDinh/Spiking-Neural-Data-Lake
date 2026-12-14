@@ -446,6 +446,8 @@ def fit_linked(w, links, threshold, window, tau, items, eta, epochs, seed, *, ma
         rng.gauss(0.0, 1.0) for _ in range(n_labels)
     ]  # drawn exactly as trace_train draws it
     masked = frozenset(masked)
+    if not masked <= set(range(len(w))):
+        raise ValueError(f"masked lines {sorted(masked - set(range(len(w))))} are not input lines")
     w, lw = [0.0 if i in masked else x for i, x in enumerate(w)], [float(lk.weight) for lk in links]
     for _ in range(int(epochs)):
         for ranks, y, p, src_t in items:
