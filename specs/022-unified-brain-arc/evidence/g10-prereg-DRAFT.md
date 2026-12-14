@@ -1036,6 +1036,21 @@ E5.10 does not hold up the pilot. Every other item does: each gets its own dated
 E5.4, E5.5, E5.6, E5.8, E5.9, E5.11, E5.12. The pilot cannot run until each of those has its own dated "shown" line
 here. E5.10 stays a claim-freeze condition.
 
+**E5.8 shown (dated 2026-12-14, both review lenses' recommendation, under the owner's rule of 2026-12-11 03:31
+CST).** Contract amendment 5 (`g10-capacity-family-contract-DRAFT-2026-12-06.md`) is the block-rule amendment;
+code on branch `claude/project-thread-47j6si-cap` (off draft PR 44 `46094d50`), head `d5ae6e2e` (rule at
+`0150aa4b`; `d5ae6e2e` leaves every `cap4r` role map and table entry byte-identical). Lens A (protocol) and lens B
+(code as built), two rounds each, both CONFIRM WITH FOLDS; folds made. (a) one role per served id IN FORCE,
+test-then-train NOT adopted; TRAIN 0, KEEP 1-3, REDRAW 4-6, EXAM 9; every EXAM id's reused codes come from TRAIN
+ids taught through its generation on all 24 worlds (72 of 72; printed per world). (b) worlds 100-123 committed
+in `readout/capacity_table.json`, 20-21 served per world, end-refused 0, proof and witness pass on every served
+id against every other; worlds 0 and 1 unchanged. (c) parser and role-map refusals with reds
+(`tests/test_capacity_stream_block_rule.py`). (d) 18 ids per world at G = 3, K = 3: E4 stands unchanged. Not run
+on a learner. E5.8 is SHOWN; every other E5 condition except E5.7 stays NOT met.
+The owed row for rungs 2-3 (a family version with more ids): amendment 6 offers `cap4d` (195 and 198 served on
+worlds 0 and 1; G <= 25 with REDRAW, <= 39 without, at K = 3). At a selector rate of 0.02 the row stays OWED;
+the 14b amendment decides.
+
 **E6. Order of reading, and the stops (each stop is written before the pilot runs).**
 1. PRICE first (section 8, reviewer B's order): seconds and memory per generation per arm, home copy and hashing
    time, one fork, one sitting, the home's size, CPU per tick and per replay step (a price; never used to re-pin a
