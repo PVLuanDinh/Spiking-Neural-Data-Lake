@@ -812,3 +812,76 @@ recursive" or INCONCLUSIVE. A MET arms nothing on the live brain.
   stack under draft PR 40 has it at `readout.taught_problems`.
 - (2026-12-05 18:03Z, from draft PR 23 head ecd5588e, `BATTERY-OWED-PR23-SORTED.md` group 3; nothing built) Owed by G10 before any engine-path run: name the `accept_values` red; G10's sources must learn the "retire" op; the next re-merge of PR 23 into the engine binder (draft PR 44) meets eight new ledger row kinds, a changed `trace_train` signature (`masked=`, `negatives=`), `FAMILIES` now eight, and new spend-row fields.
 - (2026-12-05 20:10Z, owed, reviewers A+B) The shared-weights testbed's +3.8 return cost under `combined` is unexplained (`g10-return-cost-look-result-2026-12-05.md`): re-measure it first after G2's stack repair lands; the seven per-piece variants may ride a later block as reported cells; bring the paired read forward only if the return cost is seen growing.
+
+## 12. Signed rulings since r22, folded (dated 2026-12-14, r23; quoted, not rewritten)
+
+Until r23 this file stopped at 2026-12-05 11:47Z. The rulings signed since then were listed only in the pointer
+file `g10-INDEX-after-r22-2026-12-10.md` (at PR 28 head `6d590aabf`) and, for D5, in the amendment
+(`rsi-top-goal-amendment-DRAFT-2026-12-05.md`, commit `6d590aabf`). They are folded here by QUOTING them; the
+signed text is in the records each line names, and where a quote and its record differ, the record rules. Nothing
+in this section is a new ruling. The two state marks in 12c are the only text added, and they say what the
+quoted records already say.
+
+### 12a. The index's sections 1 to 4, verbatim (pointer text; each line names the record that holds the ruling; its four "##" headings are shown bold so they do not become sections of this file)
+
+> **1. Shared-weights testbed (generator v1 reused; fills no rung; closed 2026-12-06)**
+> - Plan r2 and amendments 1-5: `g10-shared-weights-testbed-PLAN-2026-12-05.md`.
+> - Results: `g10-shared-weights-testbed-result-2026-12-05.md`, `-a1-` ... `-a4-result-2026-12-05.md`.
+>   Signed state: `combined` = protection BASELINE candidate only (no forgetting, no harm; not compounding); on reused
+>   words it is ~7x the fresh cost, so it is not a route on reused inputs until the growth rung.
+> - Looks: `g10-nofill-look-2026-12-05.md`, `g10-switched-answers-why-look-result-2026-12-05.md`,
+>   `g10-return-cost-look-result-2026-12-05.md`, `g10-extra-units-look-result-2026-12-05.md`,
+>   `g10-capacity-screen-result-2026-12-05.md`. Generator: `g10-generator-contract-DRAFT-2026-12-05.md`,
+>   `g10-generator-dev-result-2026-12-05.md`.
+>
+> **2. Capacity family (a generated family the bare learner fails; growth rung prerequisites)**
+> - Contract r3 FROZEN (5a07f136) plus dated amendments 1-4: `g10-capacity-family-contract-DRAFT-2026-12-06.md`.
+> - Signed results: bare-fails (`-bare-fails-RESULT`, `-bare-fails-a1-RESULT`), PC-A why-look, arm-path look,
+>   latency why-look (+ a1), why-not-learned N-A and N-B (`g10-capacity-*-RESULT-2026-12-06.md`). Owner-facing
+>   wording: `g10-capacity-luan-lines-2026-12-06.md`.
+>
+> **3. Rung C: composition (owner's goal addition 2026-12-06 19:16Z / 19:18Z)**
+> - Criterion: `g10-composition-criterion-DRAFT-2026-12-06.md` (r2 confirmed 17317c20; amendment 1 DELTA;
+>   amendment 2 two-read (c); ruling line 7ed8605e). **State: BLOCKED ON ROUTING** (not NOT MET).
+> - Signed results: feasibility probe, (b) probe, DELTA = ITEM FORM REFUSED (`g10-composition-delta-RESULT`),
+>   alpha timing gate (`g10-composition-alpha-gate-RESULT-2026-12-06.md`, ae85d6a8: buffered delivery passes at
+>   offsets 1..10; reset-only form dead). The route design row is G3's (draft PR 23).
+> - Queued: (epsilon) re-test under PR 46's readout code if adopted (back to reviewers if not by 2026-12-31).
+>
+> **4. Selection row (owner: pick existing neurons first, grow only if needed)**
+> - Criteria: `g10-selection-learning-row-DRAFT-2026-12-06.md` (r1 confirmed 6cebe3e0; S0 re-run lines; S1 run note
+>   and folds c3eb534b; cause F amendment 1 f1ff7934: F at key level DELETED under P8).
+> - S0 SIGNED: `g10-selection-s0-RESULT-2026-12-06.md` (64/64 identical; A SUPPORTED 47/50 units, "spread half
+>   measured (item table)"; B CONSISTENT, not discriminating; C, E not supported; D ruled out).
+> - S1 dev SIGNED: `g10-selection-s1-RESULT-2026-12-07.md` (b380e5b3): 0/64 solved in every arm incl. the control
+>   (floor); 1a = net depression; band cost finding (N-B's 2 solves lost under the band).
+> - **S2 WAITS** on G3's unit-source row, or on a fixture first shown to have a non-floor control.
+
+### 12b. D5: the reservoir-settings OUT row, verbatim from the amendment (`6d590aabf`, 2026-12-11)
+
+> *Clarified 2026-12-11 (design thread round-8 question; both reviewers confirmed with folds): no change to the decided
+> in/out lists.* One more OUT row: **the reservoir's own settings (membrane time constants, delays, spectral radius,
+> wiring density, pool plasticity rates): OUT.** They set the code every reader keys on, so one change moves the read
+> of every saved problem at once (P4b). OUT means the chooser does not write the value; the pool's existing
+> plasticity, D3's adaptive threshold included, keeps running under its own rules and reds, and that is not a D5
+> move. Pool size N (new units joining the reservoir) is growth, governed by P4d and the 2026-10-29 owner target
+> (uncapped, paced by budget); it is not a D5 setting and "wiring density" does not cover it. Joining needs its own
+> dated amendment after rung 3, with: (a) P1's reach over them ruled; (b) a registered range per value, degenerate
+> ends excluded (A's note: take the ends from measured reads where they exist, e.g. the weight-scale read, 1.5 ran
+> away and 0.8125 was stable, and name the source per value); (c) a pre-data rule that a change is kept only on zero
+> loss in D4's full read of every saved problem, or through a re-encode path that is first shown at zero loss on a
+> copy by the same full read before the keep; each proposal costs O(saved problems), so the amendment names the
+> scale cost (millions of saved problems; P1); (d) one value per sleep under part (b)'s keep/revert rule; (e) reds
+> for an out-of-range value and for a code-edit source naming one; (f) live arming is the owner's own yes (D6).
+> Owner-ruled reservoir choices (the every-tick reservoir, the widening grid) are already OUT as owner-ruled
+> constants.
+
+### 12c. State of each folded line in THIS pre-registration (r23)
+
+| line | state here | what it means for the freeze |
+|---|---|---|
+| shared-weights testbed (12a section 1) | CLOSED 2026-12-06; fills no rung | `combined` is a protection BASELINE candidate only. Nothing in the pilot protocol rests on it. The return-cost line of section 11 stays owed. |
+| capacity family, contract r3 FROZEN + amendments 1-4 (12a section 2) | SIGNED; the family the growth rung needs | Named as the stream pilot's problem family (section 8e), with its own gates as pilot start conditions. |
+| rung C, composition (12a section 3) | **BLOCKED (on routing; G3's route design row, draft PR 23). Enters this file only by its own later dated amendment.** | Not in the frozen scope. No rung C arm, reading or seed is part of the pilot or of this freeze. Its (epsilon) date (2026-12-31) is rung C's own and is not renewed here. |
+| selection row, S0 and S1 signed (12a section 4) | **S2 BLOCKED (waits on G3's unit-source row, or on a fixture first shown to have a non-floor control). Enters this file only by its own later dated amendment.** | Not in the frozen scope. The pilot's arms do not use the selection row's picking rule. |
+| D5 reservoir-settings OUT (12b) | SIGNED (A+B confirmed with folds, 2026-12-11) | The writable set (section 3) is unchanged; no reservoir setting is on the menu; pool size N is growth, not a D5 setting. A red for "no source names a reservoir setting" joins red 11's static cross-check when the joining amendment is written; nothing is built for it now. |
