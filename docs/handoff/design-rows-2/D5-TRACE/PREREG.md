@@ -856,3 +856,6 @@ Append-only; format of the 2026-12-10 1a split. Read on origin/main 6380fd80.
 - Line 3 (C+D): the dated D14 A-section that re-pins d14_reach.py commits the driver's bytes with their full sha256 beside the re-pin, since the driver is not in git.
 - Line 2 term (D, all six rows): read "REACHES (structurally; row not landed)".
 - Line 3 owed red (D): trace-OFF trains are compared against main's own int64 trains over the KP1 800 ticks, recorded in the same session on the same machine, never against a pre-recorded trace.
+
+### KP1 on main, 2026-12-14 (append-only; supersedes line 3 above)
+3. KP1 on main: CARRIED (kernel-reach clause), 25db1218. One counted run of driver v4.1 (d14_reach.py sha256 6ec7f0a66128...) on a clean worktree of main 6380fd80, make_brain(seed=0), 800 ticks: PASS, KT 394, TI 393, P 393 (KT - 1 == TI == 1 x P, T_in 1 on the TUNED pool), A 5211, B 1, no feed or drive refused, observe() width 64, same pool at the end; pre-data D14/A-REPIN-MAIN-1210.md (C+D confirmed), result D14/KP1-MAIN-RESULT-1214.md on branch claude/d14-repin-1210 (C+D signed). It carries the kernel-reach clause only: any "grower/learner reads the reservoir" claim stays NOT MEASURED, and the D14 d + 256 grower-feed clause is NOT ON MAIN. Line 4 is unchanged. The trace-OFF int64 train comparison (C+D fold above) stays OWED: the row is not built.
