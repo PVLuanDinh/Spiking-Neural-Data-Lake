@@ -86,7 +86,7 @@ def test_build_pool_at_256_is_the_brains_reservoir():
     )
 
 
-def test_todays_restore_refuses_a_resized_pool_and_the_instrument_reports_it():
+def test_the_restore_accepts_a_resized_pool_and_the_instrument_reports_no_refusal():
     from snn_data_lake.engine.brain import reservoir_carrier, restore_reservoir
 
     def save(n):
@@ -94,9 +94,8 @@ def test_todays_restore_refuses_a_resized_pool_and_the_instrument_reports_it():
         return json.loads(json.dumps(reservoir_carrier(pool, g.SEED, 0)))
 
     out = g.restore_outcomes((256, 2_560), save, lambda rec: restore_reservoir(rec, g.SEED))
-    assert out[256] == "accepted"
-    assert "REFUSED" in out[2_560]
-    assert [f[:2] for f in g.findings({}, restores=out)] == [("RESTORE_REFUSED", 2_560)]
+    assert out == {256: "accepted", 2_560: "accepted"}  # refused at every resized size until 12-14
+    assert g.findings({}, restores=out) == []
 
 
 def test_run_uses_a_scratch_home_and_reports_every_part(monkeypatch, tmp_path):
@@ -119,6 +118,5 @@ def test_run_uses_a_scratch_home_and_reports_every_part(monkeypatch, tmp_path):
     assert row["reservoir.quiet_active"] == 0.0
     for key in ("reservoir.bytes", "reservoir.join_s", "reader.answer_s", "save.reservoir_bytes"):
         assert key in row
-    assert "restore.reservoir_s" not in row  # a refusal's time stays out of the fits
-    assert row["restore.reservoir"].startswith("ValueError: REFUSED")
-    assert ("RESTORE_REFUSED", 300) in [f[:2] for f in r["findings"]]
+    assert row["restore.reservoir"] == "accepted" and "restore.reservoir_s" in row
+    assert "RESTORE_REFUSED" not in [f[0] for f in r["findings"]]

@@ -6,10 +6,9 @@ An instrument, not a mechanism. It CONSTRUCTS the parts built since Phase 3 at e
 them with S2's slope method (`gates/perf_baseline._measure_state_per_unit`): cost is regressed on size, the
 SLOPE is the cost per added unit and the INTERCEPT the fixed overhead, plus a log-log exponent.
 
-Parts, built directly (no `Brain`: `make_reservoir` is fixed at 256 units, so a brain cannot hold a
-resized pool without changing brain.py):
-  * reservoir: `KernelLsmPool` over `_lsm_draw` at size n, the brain's config (PD_POOL_CONFIG) and its
-    recording seed. Per answer: one carried percept, and one quiet percept (zero drive, 0 active units).
+Parts, built directly (no `Brain`):
+  * reservoir: `make_reservoir(seed, n)`, the brain's own pool born at n units (until 2026-12-14 the
+    factory was fixed at 256 and this instrument rebuilt its body at n). Per answer: one carried percept, and one quiet percept (zero drive, 0 active units).
     Per added unit: one join (`draw_join`, the dry `apply_join`, `apply_join`: the join path T117a binds into growth).
   * reader: `SpikingInteractionLearner` over n inputs and LABELS labels. Per answer: `respond` on a
     stimulus with ACTIVE nonzero inputs; per taught item: `interact(stimulus, label)`.
@@ -162,16 +161,10 @@ def findings(metrics, dense=DENSE_METRICS, restores=None, unconstructed=None):
 
 
 def build_pool(n, seed=SEED):
-    """The brain's reservoir at n units: make_reservoir's draws (config, recording seed, encoder law) at
-    size n instead of 256. `make_pool` is fixed at N = 256, so this is its body with n."""
-    from snn_data_lake.engine.brain import reservoir_recording_seed
-    from snn_data_lake.instruments.g5_readout_cells import PD_POOL_CONFIG
-    from snn_data_lake.reservoir import recurrent_pool as rp
+    """The brain's reservoir born at n units: `make_reservoir(seed, n)` itself."""
+    from snn_data_lake.engine.brain import make_reservoir
 
-    rs = reservoir_recording_seed(seed)
-    config = rp.canonical("lsm", PD_POOL_CONFIG)
-    _, pre, w = rp._lsm_draw(rp.realization_seed("lsm", rs), n, config["k"], config["w"])
-    return rp.KernelLsmPool(pre, w, config, "carried", rp.w_in(rs, n), window=0)
+    return make_reservoir(seed, n)
 
 
 def build_reader(n):

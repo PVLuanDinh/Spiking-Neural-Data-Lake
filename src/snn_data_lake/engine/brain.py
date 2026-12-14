@@ -126,14 +126,22 @@ def reservoir_recording_seed(brain_seed):
     return RESERVOIR_SEED_BASE + brain_seed
 
 
-def make_reservoir(seed):
+def make_reservoir(seed, n=None):
     """The brain's one liquid reservoir pool (P4d, D14): Part D's tuned g1 LSM through the one pool
     factory the posed-problem readers use, form "carried", window 0, recording seed
-    `reservoir_recording_seed(seed)`."""
+    `reservoir_recording_seed(seed)`. `n` is the born size (None: make_pool's N = 256, the size
+    Part D tuned at); the pool grows past it by joins, and its record carries both."""
     from snn_data_lake.instruments.g5_readout_cells import PD_POOL_CONFIG
-    from snn_data_lake.reservoir.recurrent_pool import N_IN, make_pool
+    from snn_data_lake.reservoir.recurrent_pool import N_IN, N, make_pool
 
-    pool = make_pool("lsm", PD_POOL_CONFIG, reservoir_recording_seed(seed), "carried", window=0)
+    pool = make_pool(
+        "lsm",
+        PD_POOL_CONFIG,
+        reservoir_recording_seed(seed),
+        "carried",
+        window=0,
+        n=N if n is None else n,
+    )
     if pool.w_in.shape[1] != N_IN:  # the wake percept is fed as-is: the encoder must be N_IN wide
         raise ValueError(f"REFUSED: reservoir encoder width {pool.w_in.shape[1]}, not {N_IN}")
     return pool
@@ -141,9 +149,9 @@ def make_reservoir(seed):
 
 def _reservoir_binding(pool, seed):
     """What a reservoir record is bound to: everything the factory rebuilds from the seed."""
-    from snn_data_lake.reservoir.recurrent_pool import _crc_arrays, crc_json
+    from snn_data_lake.reservoir.recurrent_pool import N, _crc_arrays, crc_json
 
-    return {
+    binding = {
         "schema": RESERVOIR_SCHEMA,
         "seed": seed,
         "recording_seed": reservoir_recording_seed(seed),
@@ -152,6 +160,9 @@ def _reservoir_binding(pool, seed):
         "input_crc": _crc_arrays({"w_in": pool.w_in}),
         "host": [pool.frac_bits, pool.p_parts, pool.threads],
     }
+    if pool.n0 != N:  # a pool born at 256 keeps the record it always had
+        binding["born"] = pool.n0
+    return binding
 
 
 # The kernel carrier is the replay gate's capture/restore, as readout/posed_problem.py's
@@ -162,7 +173,7 @@ def reservoir_carrier(pool, seed, ticks):
     continuation (count, boundary, last fired mask, the KernelTick runtime, the fingerprint)."""
     from snn_data_lake.gates.replay_gate import capture
 
-    return {
+    rec = {
         **_reservoir_binding(pool, seed),
         "ticks": int(ticks),
         "count": pool.count,
@@ -171,17 +182,46 @@ def reservoir_carrier(pool, seed, ticks):
         "kernel_hex": capture(pool._kt, {}).hex(),
         "fingerprint": pool.fingerprint(),
     }
+    if pool.joins:  # a grown pool carries its join rows, in order; an unjoined record is unchanged
+        rec["joins"] = [dict(row) for row in pool.joins]
+    return rec
 
 
 def restore_reservoir(rec, seed):
-    """(pool, ticks) rebuilt from `rec` onto a fresh `make_reservoir(seed)`; ValueError("REFUSED:
-    ...") for a malformed record, one bound to another build (`foreign`), or one whose restored
-    pool does not reproduce the recorded fingerprint. Nothing is installed on a refusal."""
+    """(pool, ticks) rebuilt from `rec` onto a fresh `make_reservoir(seed, born)` with the record's
+    join rows replayed in order through the pool's one apply path (P4b); ValueError("REFUSED: ...")
+    for a malformed record, a join row that does not apply or has no journaled params, one bound to
+    another build (`foreign`), or one whose restored pool does not reproduce the recorded
+    fingerprint. Nothing is installed on a refusal."""
     from snn_data_lake.gates.replay_gate import restore
+    from snn_data_lake.reservoir.recurrent_pool import N
 
-    pool = make_reservoir(seed)
+    if not isinstance(rec, dict):
+        raise ValueError("REFUSED: malformed reservoir record")
+    early = {
+        "schema": RESERVOIR_SCHEMA,
+        "seed": seed,
+        "recording_seed": reservoir_recording_seed(seed),
+    }
+    foreign = [k for k, v in early.items() if rec.get(k) != v]
+    if foreign:  # named before any pool is built or any join replayed
+        raise ValueError(f"REFUSED: reservoir record bound to another {foreign}")
+    born, joins = rec.get("born", N), rec.get("joins", [])
+    if type(born) is not int or born < 1 or ("born" in rec and born == N):
+        raise ValueError("REFUSED: malformed reservoir born size")
+    if type(joins) is not list or ("joins" in rec and not joins):
+        raise ValueError("REFUSED: malformed reservoir join rows (an empty list is never written)")
+    pool = make_reservoir(seed, born)
+    for row in joins:
+        if not (isinstance(row, dict) and row.get("params") is not None):
+            raise ValueError("REFUSED: a reservoir join row has no journaled params")
+        try:
+            pool.apply_join(row)
+        except Exception as e:
+            raise ValueError(f"REFUSED: reservoir join row: {type(e).__name__}: {e}") from e
     binding = _reservoir_binding(pool, seed)
-    if not (isinstance(rec, dict) and set(rec) == set(binding) | _RESERVOIR_STATE_KEYS):
+    keys = set(binding) | _RESERVOIR_STATE_KEYS | ({"joins"} if joins else set())
+    if set(rec) != keys:
         raise ValueError("REFUSED: malformed reservoir record")
     foreign = [k for k, v in binding.items() if rec[k] != v]
     if foreign:
