@@ -71,14 +71,14 @@ def test_r4_budget_mismatch_voids_the_form():
     run = p.fixture_run()
     run["problems"]["c1d"]["forms"]["GF-R"]["RANDOM"]["grid"] = [1, 2, 8]
     r = p.read_stage2(p.STAGE1_SIGNED, run, floor=1.0, contrast_count=2)
-    assert "GF-R" not in r["problems"]["c1d"]["forms"] and "P9-R4" in r["notes"]["c1d/GF-R"]
+    assert r["problems"]["c1d"]["outcome"] == "VOID" and "P9-R4" in r["notes"]["c1d/GF-R"]
 
 
 def test_sham_differing_from_incumbent_voids_the_form():
     run = p.fixture_run()
     run["problems"]["c1d"]["forms"]["GF-R"]["SHAM"]["R"][0] = 19.0
     r = p.read_stage2(p.STAGE1_SIGNED, run, floor=1.0, contrast_count=2)
-    assert r["problems"]["c1d"]["outcome"] == "NO_FORM_ADOPTED"
+    assert r["problems"]["c1d"]["outcome"] == "VOID"  # VOID is not a null
 
 
 def test_escaped_loss_is_harm_never_adopted():
@@ -87,20 +87,40 @@ def test_escaped_loss_is_harm_never_adopted():
     r = p.read_stage2(p.STAGE1_SIGNED, run, floor=1.0, contrast_count=2)
     assert r["problems"]["c1d"]["forms"]["GF-R"]["reading"] == "HARM"
     assert r["problems"]["c1d"]["outcome"] == "NO_FORM_ADOPTED"
+    assert r["problems"]["c1d"]["retest_10x_owed"]
 
 
-def test_presized_tie_without_g11_record_is_r9():
+def test_missing_g11_record_on_any_arm_refuses_stage_2():
     run = p.fixture_run()
-    f = run["problems"]["c1d"]["forms"]["GF-R"]
-    f["PRESIZED_SELECTED"]["R"] = dict(
-        f["F"]["R"]
-    )  # presized as good as the form: D_pre fails, D_rand passes
-    f["PRESIZED_SELECTED"]["g11"] = None
+    run["problems"]["c1d"]["forms"]["GF-R"]["PRESIZED_FROZEN"]["g11"] = None
     with pytest.raises(p.P9eRefused, match="P9-R9"):
         p.read_stage2(p.STAGE1_SIGNED, run, floor=1.0, contrast_count=2)
-    f["PRESIZED_SELECTED"]["g11"] = []
+
+
+def test_presized_tie_needs_a_powered_d_pre():
+    run = p.fixture_run()
+    f = run["problems"]["c1d"]["forms"]["GF-R"]
+    f["PRESIZED_SELECTED"]["R"] = dict(f["F"]["R"])  # presized as good: D_pre fails, D_rand passes
+    r = p.read_stage2(p.STAGE1_SIGNED, run, floor=1.0, contrast_count=2)
+    assert r["problems"]["c1d"]["forms"]["GF-R"]["reading"] == "INCONCLUSIVE"  # no mde: no tie
+    f["F"]["mde"] = {"D_pre": 0.5, "D_rand": 0.5}
     r = p.read_stage2(p.STAGE1_SIGNED, run, floor=1.0, contrast_count=2)
     assert r["problems"]["c1d"]["forms"]["GF-R"]["reading"] == "PRESIZED_TIES"
+    assert r["problems"]["c1d"]["outcome"] == "PRESIZED_INCUMBENT"
+    assert r["problems"]["c1d"]["retest_10x_owed"]
+
+
+def test_unshared_seeds_refuse_rather_than_crash():
+    run = p.fixture_run()
+    rnd = run["problems"]["c1d"]["forms"]["GF-R"]["RANDOM"]
+    rnd["R"] = {str(k): v for k, v in rnd["R"].items()}  # JSON-style string seed keys
+    with pytest.raises(p.P9eRefused, match="P9-R4"):
+        p.read_stage2(p.STAGE1_SIGNED, run, floor=1.0, contrast_count=2)
+
+
+def test_naive_timestamp_refuses():
+    with pytest.raises(p.P9eRefused, match="P9-R10"):
+        p.read_stage1(p.fixture_arms(), dict(p.PART_B, opened_at="2026-12-22T02:00:00"))
 
 
 def test_g11_finding_the_incumbent_lacks_holds_adoption():

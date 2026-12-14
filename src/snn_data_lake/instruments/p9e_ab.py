@@ -19,6 +19,23 @@ Stage 2 (s2): refused (P9eRefused, red code) unless its preconditions hold (s2.1
   D_rand as G3's PASS rule (paired one-sided t, mean >= the L4 floor), Holm over the frozen contrast count (J4),
   outcome per s2.5.
 
+Choices this driver makes that the freeze must confirm (reviewer lenses A and B, 2026-12-14):
+  * the tail and mean bars use FINISHED seeds as n (a crashed seed is neither a tail nor in n);
+  * the Holm count is one count for the whole stage, every problem; a between-form pair, whose
+    direction is not fixed in advance, is one entry tested two-sided (2 x the smaller one-sided p);
+  * a zero-variance contrast is DEGENERATE and decided as paired_contrast.contrast decides it;
+  * PRESIZED_TIES needs D_pre's mde (on F's record) at or below the floor, else INCONCLUSIVE;
+  * G3's "6 of 8 seeds" wording limit is read as a share (0.75) of the seeds run.
+Not built here (listed so nothing reads as covered):
+  * part B's amended cell list (lopsided-B, three-task, T4 re-cut; balanced B accuracy): rows carry no
+    cell key, so a rung is one cell;
+  * R2 (b), the posed `reader_teach` scan, and R2's post-stage-1 refusal of the losing line in code;
+  * R10 "delaying the E.S1 read" and R11's "dated before freeze" (both come in as flags/dates);
+  * stage 2's sequential looks and Lan-DeMets spending (fixed-sample read only) and the pilot SD;
+  * one adopted form across problems (each problem is read on its own);
+  * report-beside fields: items lost, seeds with lost > 0, i.S0C1/c1d posed solves per reader; ticks in
+    the NULL-RECORD; the s1.4 claim wording.
+
 Bare invocation is the self-check: each red's planted case must fire and the clean twin must not.
 """
 
@@ -54,7 +71,10 @@ class P9eRefused(Exception):
 
 
 def _t(s):
-    return datetime.fromisoformat(s)
+    d = datetime.fromisoformat(s)
+    if d.tzinfo is None:
+        raise P9eRefused("P9-R10", f"naive timestamp {s}: every date line carries its zone")
+    return d
 
 
 def _mean_sd(xs):
@@ -119,7 +139,7 @@ def binding(rungs):
 
 
 def _arm_reds(name, arm, part_b, dev_seeds):
-    """R6, R10, R11 for one arm. Returns the red codes that VOID this arm's read."""
+    """R6 (either arm: VOIDs the stage) and R10, R11 (S1-M only: VOID S1-M's read, never E.S1's, s1.2)."""
     reds = []
     rows = [r for rs in arm["rungs"].values() for r in rs]
     if {r["seed"] for r in rows} & set(dev_seeds):
@@ -127,7 +147,8 @@ def _arm_reds(name, arm, part_b, dev_seeds):
     if name == "S1-M":
         frozen = _t(arm["frozen_at"])  # pin, adaptor and teach_cap line, the latest of the three
         late = frozen >= _t(part_b["candidate_line_at"]) or frozen >= _t(part_b["first_seed_at"])
-        if late or arm.get("changes_part_b"):
+        opened_early = _t(part_b["opened_at"]) < max(_t(v) for v in part_b["completed_at"].values())
+        if late or opened_early or arm.get("changes_part_b"):
             reds.append("P9-R10")
         if any(r.get("teach_cap_cut") for r in rows) and not arm.get("teach_cap_dated"):
             reds.append("P9-R11")
@@ -135,25 +156,34 @@ def _arm_reds(name, arm, part_b, dev_seeds):
 
 
 def read_stage1(arms, part_b, dev_seeds=()):
-    """arms: {"S1-E": arm, "S1-M": arm}; arm = {"pin", "frozen_at" (S1-M), "rungs": {rung: [rows]}}.
-    part_b: {"candidate_line_at", "first_seed_at", "opened_at", "completed_at": {arm: iso}} (R10's dates)."""
+    """arms: {"S1-E": arm, "S1-M": arm}; arm = {"pin", "frozen_at" (S1-M), "rungs": {rung: [rows]},
+    "ladder_mean_pass": optional {rung: bool} (E.S1 as built: s1.3 credits its mean bar from the ladder)}.
+    part_b: {"candidate_line_at", "first_seed_at", "opened_at", "completed_at": {arm: iso}} (R10's dates).
+    VOID for the whole stage: R6 on either arm, or a crash-VOID rung. R10/R11 VOID S1-M alone: it binds
+    nothing and E.S1 is read on its own."""
     reading = {"arms": {}, "reds": {}}
-    if _t(part_b["opened_at"]) < max(_t(v) for v in part_b["completed_at"].values()):
-        reading["reds"]["*"] = ["P9-R10"]  # rows opened before both arms were complete
+    stage_void = False
     for name, arm in arms.items():
         rungs = {int(r): read_rung(rows) for r, rows in arm["rungs"].items()}
-        reds = _arm_reds(name, arm, part_b, dev_seeds) + reading["reds"].get("*", [])
-        void = reds or any(rungs.get(r, {}).get("status") == "VOID" for r in JUDGED_RUNGS)
+        for r, ok in (arm.get("ladder_mean_pass") or {}).items():
+            rr = rungs[int(r)]
+            if rr["status"] in ("PASS", "FAIL"):  # the ladder's mean bar replaces the block's
+                rr["mean_bar_source"] = "ladder"
+                rr["status"] = "PASS" if ok and rr["tail_ub"] <= TAIL_SHARE else "FAIL"
+        reds = _arm_reds(name, arm, part_b, dev_seeds)
+        crash_void = any(rungs.get(r, {}).get("status") == "VOID" for r in JUDGED_RUNGS)
+        stage_void |= crash_void or "P9-R6" in reds
+        void = bool(reds) or crash_void
         reading["arms"][name] = {
             "pin": arm["pin"],
             "rungs": rungs,
             "binding": None if void else binding(rungs),
-            "void": bool(void),
+            "void": void,
         }
         if reds:
             reading["reds"][name] = reds
     a = reading["arms"]
-    if any(v["void"] for v in a.values()):
+    if stage_void:
         reading["outcome"] = "VOID"
     elif all(v["binding"] is None for v in a.values()):
         reading["outcome"] = "NO_READER_ADOPTED"
@@ -169,6 +199,8 @@ def read_stage1(arms, part_b, dev_seeds=()):
             # s1.4: picking whichever reader passes; disclosed, not split (J2)
             "familywise_error_at_most": 2 * ALPHA,
         }
+    if a.get("S1-M", {}).get("void") and not stage_void:
+        reading["note"] = "S1-M VOID (" + "/".join(reading["reds"]["S1-M"]) + "); E.S1 read alone"
     return reading
 
 
@@ -176,8 +208,8 @@ def read_stage1(arms, part_b, dev_seeds=()):
 
 
 def holm(pvalues, m):
-    """Holm step-down at ALPHA over a FROZEN count m (J4): contrasts not read keep their place as p = 1.
-    Returns the set of keys rejected (passed)."""
+    """Holm step-down at ALPHA over a FROZEN count m for the whole stage, every problem (J4): contrasts
+    not read keep their place as p = 1. Returns the set of keys rejected (passed)."""
     if len(pvalues) > m:
         raise P9eRefused("P9-J4", f"{len(pvalues)} contrasts read, frozen count {m}")
     passed = set()
@@ -189,17 +221,28 @@ def holm(pvalues, m):
 
 
 def _p(diffs):
+    """One-sided p of mean(diffs) > 0. Zero variance is DEGENERATE and decided as paired_contrast.contrast
+    decides it: p = 0 iff the common value is > 0."""
+    if len(set(diffs)) == 1:
+        return 0.0 if diffs[0] > 0 else 1.0
     t = paired_t(diffs)
     return 1.0 - _t_cdf(t, len(diffs) - 1) if t > 0 else 1.0
 
 
-def _diffs(a, b):
-    """R(a) - R(b) on the seeds both hold (paired)."""
-    return [a["R"][s] - b["R"][s] for s in sorted(a["R"]) if s in b["R"]]
+def _diffs(a, b, where):
+    """R(a) - R(b) on the seeds both hold (paired); fewer than 2 shared seeds or an unshared seed refuses."""
+    if set(a["R"]) != set(b["R"]) or len(a["R"]) < 2:
+        raise P9eRefused("P9-R4", f"{where}: the two arms do not hold the same 2+ seeds")
+    return [a["R"][s] - b["R"][s] for s in sorted(a["R"])]
+
+
+def _recs(prob):
+    return [prob["INCUMBENT"]] + [r for f in prob["forms"].values() if f for r in f.values()]
 
 
 def preconditions(stage1, run):
-    """s2.1 and reds R1, R3, R5, R7, R8. Raises P9eRefused; returns the judged problem ids."""
+    """s2.1 and reds R1, R3, R5, R7, R8, and the G11 leg on every arm (2.1 item 4). Raises P9eRefused;
+    returns the judged problem ids."""
     if stage1.get("outcome") not in ("ADOPTED", "TIE") or not stage1.get("signed_at"):
         raise P9eRefused("P9-R8", "stage 1 has no signed adoption")
     if _t(run["first_seed_claimed_at"]) <= _t(stage1["signed_at"]):
@@ -217,9 +260,10 @@ def preconditions(stage1, run):
     if screen["reader_pin"] != pin:
         raise P9eRefused("P9-R3", f"screen pin {screen['reader_pin']} != adopted {pin}")
     for pid, prob in run["problems"].items():
-        recs = [prob["INCUMBENT"]] + [r for f in prob["forms"].values() if f for r in f.values()]
-        if any(r["reader_pin"] != pin for r in recs):
+        if any(r["reader_pin"] != pin for r in _recs(prob)):
             raise P9eRefused("P9-R3", f"problem {pid}: an arm ran another reader pin")
+        if any(r["g11"] is None for r in _recs(prob)):
+            raise P9eRefused("P9-R9", f"problem {pid}: an arm has no G11 cost record (2.1 item 4)")
     return sorted(pid for pid, s in screen["solved_without_growth"].items() if not s)
 
 
@@ -229,82 +273,99 @@ def read_stage2(stage1, run, floor, contrast_count):
     "problems": {pid: {"INCUMBENT": rec, "forms": {form: None (NOT RUN) or
         {"F": rec, "PRESIZED_SELECTED": rec, "RANDOM": rec, "SHAM": rec, "PRESIZED_FROZEN": rec}}}}}
     rec = {"reader_pin", "R": {seed: units-or-penalty}, "solved": {seed: bool}, "grid", "exposure",
-           "escaped_loss": int, "g11": None or [finding names], "mde": optional}.
-    floor = G3's L4 size-grid floor (OWED), contrast_count = the frozen Holm count (OWED)."""
+           "escaped_loss": int, "g11": [finding names], "mde": optional {"D_pre": x, "D_rand": x} (on F)}.
+    floor = G3's L4 size-grid floor (OWED), contrast_count = the frozen Holm count for the whole stage (OWED)."""
     if floor is None or contrast_count is None:
         raise P9eRefused("OWED", "the L4 floor and the frozen contrast count are set at freeze")
     eligible = preconditions(stage1, run)
     pvals, means, notes = {}, {}, {}
+
+    def note(key, text):
+        notes[key] = (notes[key] + "; " + text) if key in notes else text
+
     for pid in eligible:
         prob = run["problems"][pid]
         if any(prob["INCUMBENT"]["solved"].values()):
-            notes[(pid, "*")] = "P9-R1: the incumbent solves; problem leaves the judged set"
+            note((pid, "*"), "P9-R1: the incumbent solves; problem leaves the judged set")
             continue
         run_forms = {f: a for f, a in prob["forms"].items() if a}
         for f, a in run_forms.items():
             for c in ("PRESIZED_SELECTED", "RANDOM"):
                 if a[c]["grid"] != a["F"]["grid"] or a[c]["exposure"] != a["F"]["exposure"]:
-                    notes[(pid, f)] = f"P9-R4: {c} grid or exposure differs from {f}"
+                    note((pid, f), f"P9-R4: {c} grid or exposure differs from {f}")
             if a["SHAM"]["R"] != prob["INCUMBENT"]["R"]:
-                notes[(pid, f)] = "SHAM differs from INCUMBENT: this form's contrasts are VOID"
+                note((pid, f), "SHAM differs from INCUMBENT: this form's contrasts are VOID")
             if (pid, f) in notes:
                 continue
             for c, key in (("PRESIZED_SELECTED", "D_pre"), ("RANDOM", "D_rand")):
-                d = _diffs(a[c], a["F"])
+                d = _diffs(a[c], a["F"], f"{pid}/{f}/{key}")
                 pvals[(pid, f, key)], means[(pid, f, key)] = _p(d), sum(d) / len(d)
         live = sorted(f for f in run_forms if (pid, f) not in notes)
         for i, f in enumerate(
             live
-        ):  # every between-form pair is computed; it is read only if both are credited
+        ):  # every between-form pair is computed; read only if both credited
             for g in live[i + 1 :]:
-                d = _diffs(run_forms[g]["F"], run_forms[f]["F"])  # > 0: f needs fewer units than g
+                d = _diffs(run_forms[g]["F"], run_forms[f]["F"], f"{pid}/{f}/{g}")  # > 0: f smaller
                 pvals[(pid, f, g)], means[(pid, f, g)] = _p(d), sum(d) / len(d)
                 pvals[(pid, g, f)], means[(pid, g, f)] = _p([-x for x in d]), -sum(d) / len(d)
-    # each ordered pair is one one-sided read of the same contrast: Holm counts the pair once (min p)
+    # a between-form pair's direction is not fixed in advance: one Holm entry, two-sided at alpha
     unordered = {}
     for k, p in pvals.items():
-        key = k if k[2] in ("D_pre", "D_rand") else (k[0], *sorted(k[1:]))
-        unordered[key] = min(p, unordered.get(key, 1.0))
+        if k[2] in ("D_pre", "D_rand"):
+            unordered[k] = p
+        else:
+            key = (k[0], *sorted(k[1:]))
+            unordered[key] = min(1.0, 2 * min(p, pvals[(k[0], k[2], k[1])]))
     holm_pass = holm(unordered, contrast_count)
 
     def passed(k):
         key = k if k[2] in ("D_pre", "D_rand") else (k[0], *sorted(k[1:]))
         return key in holm_pass and means[k] >= floor
 
-    out = {
-        "eligible": eligible,
-        "notes": {"/".join(k): v for k, v in notes.items()},
-        "problems": {},
-    }
+    out = {"eligible": eligible, "notes": {}, "problems": {}}
     for pid in eligible:
         prob = run["problems"][pid]
         if (pid, "*") in notes:
             continue
-        forms = {f: a for f, a in prob["forms"].items() if a and (pid, f) not in notes}
         per = {}
-        for f, a in forms.items():
+        for f, a in prob["forms"].items():
+            if not a:
+                continue
+            if (pid, f) in notes:
+                per[f] = {"reading": "VOID"}
+                continue
             pre, rnd = passed((pid, f, "D_pre")), passed((pid, f, "D_rand"))
-            share = min(_share(a["F"]), _share(a["PRESIZED_SELECTED"]), _share(a["RANDOM"]))
-            r = "CREDITED" if pre and rnd else ("PRESIZED_TIES" if rnd else "NOT_CREDITED")
-            if r == "NOT_CREDITED" and (a["F"].get("mde") or 0) > floor:
-                r = "INCONCLUSIVE"
+            mde = a["F"].get("mde") or {}
+            if pre and rnd:
+                r = "CREDITED"
+            elif rnd and not pre:  # presized ties only when D_pre could have shown the effect
+                r = "PRESIZED_TIES" if mde.get("D_pre", math.inf) <= floor else "INCONCLUSIVE"
+            else:
+                r = "INCONCLUSIVE" if max(mde.values(), default=0) > floor else "NOT_CREDITED"
             if a["F"]["escaped_loss"]:
                 r = "HARM"
+            harmed = [c for c, rec in a.items() if c != "F" and rec["escaped_loss"]]
+            if harmed:
+                note((pid, f), f"escaped saved-answer loss in control arm(s) {harmed}")
+            # G3's wording limit, per contrast from its two arms: both solve on >= 6 of 8 seeds (scaled)
             per[f] = {
                 "reading": r,
-                "wording": "fewer neurons" if share >= WORDING_SHARE else "solve-rate difference",
+                "wording": {
+                    k: "fewer neurons"
+                    if min(_share(a["F"]), _share(a[c])) >= WORDING_SHARE
+                    else "solve-rate difference"
+                    for c, k in (("PRESIZED_SELECTED", "D_pre"), ("RANDOM", "D_rand"))
+                },
+                "null_record": {
+                    "units": max(a["F"]["grid"]),
+                    "seeds": len(a["F"]["R"]),
+                    "mde": mde or "OWED",
+                },
             }
-            if r == "PRESIZED_TIES" and (
-                a["F"]["g11"] is None or a["PRESIZED_SELECTED"]["g11"] is None
-            ):
-                raise P9eRefused(
-                    "P9-R9", f"problem {pid}: {f} tie read without a G11 record for each tied arm"
-                )
-        out["problems"][pid] = _outcome(pid, per, forms, prob, passed)
+        out["problems"][pid] = _outcome(pid, per, prob, passed)
+    out["notes"] = {"/".join(k): v for k, v in notes.items()}
     if not out["problems"]:
-        out["outcome"] = (
-            "NOT_READ"  # s2.5: the rerun screen left no eligible problem; no form retired
-        )
+        out["outcome"] = "NOT_READ"  # s2.5: the rerun screen left no eligible problem; none retired
     not_run = sorted({f for p in run["problems"].values() for f in FORMS if not p["forms"].get(f)})
     if not_run:
         out["p2_debt_open"] = not_run  # "provisional: P2 debt open for <form>"
@@ -316,27 +377,24 @@ def _share(rec):
     return sum(v) / len(v) if v else 0.0
 
 
-def _outcome(pid, per, forms, prob, passed):
-    credited = sorted(f for f, v in per.items() if v["reading"] == "CREDITED")
+def _outcome(pid, per, prob, passed):
     res = {"forms": per}
-    if len(credited) == 1:
-        win = credited[0]
-    else:
-        beats = [f for f in credited if all(passed((pid, f, g)) for g in credited if g != f)]
-        win = beats[0] if len(beats) == 1 else None
-        if credited and win is None:
-            res["outcome"], res["adopted"] = "TIE", INCUMBENT_FORM
-            missing = [f for f in credited if forms[f]["F"]["g11"] is None]
-            if missing:
-                raise P9eRefused(
-                    "P9-R9", f"problem {pid}: TIE read without a G11 record for {missing}"
-                )
-            return res
-    if win is None:
-        res["outcome"] = "NO_FORM_ADOPTED"
+    if per and all(v["reading"] == "VOID" for v in per.values()):
+        res["outcome"] = "VOID"  # not a null: nothing was read
         return res
-    extra = set(forms[win]["F"]["g11"] or ()) - set(prob["INCUMBENT"]["g11"] or ())
-    res["outcome"], res["adopted"] = ("HELD" if extra & HOLD_FINDINGS else "ADOPTED"), win
+    credited = sorted(f for f, v in per.items() if v["reading"] == "CREDITED")
+    beats = [f for f in credited if all(passed((pid, f, g)) for g in credited if g != f)]
+    win = beats[0] if len(beats) == 1 else None
+    if credited and win is None:
+        res["outcome"], res["adopted"] = "TIE", INCUMBENT_FORM
+    elif win is not None:
+        extra = set(prob["forms"][win]["F"]["g11"]) - set(prob["INCUMBENT"]["g11"])
+        res["outcome"], res["adopted"] = ("HELD" if extra & HOLD_FINDINGS else "ADOPTED"), win
+    elif any(v["reading"] == "PRESIZED_TIES" for v in per.values()):
+        # owner decision: growth not credited at this size; the presized twin is the incumbent there
+        res["outcome"], res["retest_10x_owed"] = "PRESIZED_INCUMBENT", True
+    else:
+        res["outcome"], res["retest_10x_owed"] = "NO_FORM_ADOPTED", True
     return res
 
 
@@ -448,48 +506,49 @@ def planted_checks():
     s2 = lambda st, run: read_stage2(st, run, floor=1.0, contrast_count=2)  # noqa: E731
     clean = s1(fixture_arms())
     late = dict(PART_B, opened_at="2026-12-21T12:00:00+00:00")
+    adopted = lambda r: (r["outcome"], r.get("adopted", {}).get("reader"))  # noqa: E731
+    e_alone = ("ADOPTED", "E.S1")  # S1-M VOID (R10/R11): E.S1 is read alone and binds 16384
+    wide_twin = [dict(r, twin_drop=t) for r, t in zip(fixture_rows(n=3), (0.0, 0.0, 0.95))]
+    one_arm_drift = fixture_run()
+    one_arm_drift["problems"]["c1d"]["forms"]["GF-R"]["RANDOM"]["reader_pin"] = "other"
+    inc_solves = fixture_run()
+    inc_solves["problems"]["c1d"]["INCUMBENT"]["solved"][0] = True
+    constant = fixture_run(form_r=[5.0] * 8)
+    for c, v in (("PRESIZED_SELECTED", 10.0), ("RANDOM", 12.0)):
+        constant["problems"]["c1d"]["forms"]["GF-R"][c]["R"] = dict.fromkeys(range(8), v)
+    no_screen = dict(fixture_run(), screen=None)
+    m_bad = fixture_arms()["S1-M"]
+    m_bad["rungs"] = {256: fixture_rows(), 2048: fixture_rows(tails=40), 16384: fixture_rows()}
     return [
         ("tail bar: 12 of 400 passes", "PASS", read_rung(fixture_rows(tails=12))["status"]),
         ("tail bar: 13 of 400 fails", "FAIL", read_rung(fixture_rows(tails=13))["status"]),
-        ("teeth missing: NOT READ", "NOT_READ", read_rung(fixture_rows(twin=0.1))["status"]),
+        (
+            "mean bar: plain 0.06, no tails, fails",
+            "FAIL",
+            read_rung(fixture_rows(plain=0.06))["status"],
+        ),
+        ("teeth mean missing: NOT READ", "NOT_READ", read_rung(fixture_rows(twin=0.1))["status"]),
+        ("teeth lower bound <= 0.05: NOT READ", "NOT_READ", read_rung(wide_twin)["status"]),
         ("B not learned: NOT READ", "NOT_READ", read_rung(fixture_rows(b_acc=0.8))["status"]),
         ("crash over 5%: VOID", "VOID", read_rung(fixture_rows(crashed=21))["status"]),
-        (
-            "clean pair: TIE, incumbent kept",
-            ("TIE", "label_margin_v1"),
-            (clean["outcome"], clean["adopted"]["reader"]),
-        ),
+        ("clean pair: TIE, incumbent kept", ("TIE", "label_margin_v1"), adopted(clean)),
         (
             "higher binding rung adopted",
-            ("ADOPTED", "E.S1"),
-            (lambda r: (r["outcome"], r["adopted"]["reader"]))(
-                read_stage1(
-                    {
-                        **fixture_arms(),
-                        "S1-M": {
-                            **fixture_arms()["S1-M"],
-                            "rungs": {
-                                256: fixture_rows(),
-                                2048: fixture_rows(tails=40),
-                                16384: fixture_rows(),
-                            },
-                        },
-                    },
-                    PART_B,
-                )
-            ),
+            e_alone,
+            adopted(read_stage1({**fixture_arms(), "S1-M": m_bad}, PART_B)),
         ),
         ("P9-R6 dev-read seed", "VOID", s1(fixture_arms(), dev=(49600,))["outcome"]),
         (
             "P9-R10 late S1-M pin",
-            "VOID",
-            s1(fixture_arms(m_frozen="2026-12-20T00:00:00+00:00"))["outcome"],
+            e_alone,
+            adopted(s1(fixture_arms(m_frozen="2026-12-20T00:00:00+00:00"))),
         ),
-        ("P9-R10 rows opened early", "VOID", read_stage1(fixture_arms(), late)["outcome"]),
+        ("P9-R10 rows opened early", e_alone, adopted(read_stage1(fixture_arms(), late))),
+        ("P9-R10 S1-M changes part B", e_alone, adopted(s1(fixture_arms(changes_part_b=True)))),
         (
             "P9-R11 undated cap cut",
-            "VOID",
-            s1(fixture_arms(m_rows=fixture_rows(cut=True)))["outcome"],
+            e_alone,
+            adopted(s1(fixture_arms(m_rows=fixture_rows(cut=True)))),
         ),
         (
             "P9-R11 dated cap cut is clean",
@@ -502,15 +561,36 @@ def planted_checks():
             s2(STAGE1_SIGNED, fixture_run())["problems"]["c1d"]["outcome"],
         ),
         (
-            "P9-R1 incumbent solves: not judged",
+            "constant win is credited (degenerate)",
+            "ADOPTED",
+            s2(STAGE1_SIGNED, constant)["problems"]["c1d"]["outcome"],
+        ),
+        (
+            "P9-R1 screen says solved: not judged",
             [],
             s2(STAGE1_SIGNED, fixture_run(incumbent_solved=True))["eligible"],
         ),
-        ("P9-R3 pin drift", "P9-R3", _refused(lambda: s2(STAGE1_SIGNED, fixture_run(pin="other")))),
+        (
+            "P9-R1 incumbent solves a seed: not judged",
+            {},
+            s2(STAGE1_SIGNED, inc_solves)["problems"],
+        ),
+        ("P9-R1 screen not rerun", "P9-R1", _refused(lambda: s2(STAGE1_SIGNED, no_screen))),
+        (
+            "P9-R3 screen pin drift",
+            "P9-R3",
+            _refused(lambda: s2(STAGE1_SIGNED, fixture_run(pin="other"))),
+        ),
+        ("P9-R3 one arm drifts", "P9-R3", _refused(lambda: s2(STAGE1_SIGNED, one_arm_drift))),
         (
             "P9-R5 guard dormant",
             "P9-R5",
             _refused(lambda: s2(STAGE1_SIGNED, fixture_run(guard=False))),
+        ),
+        (
+            "P9-R8 unsigned stage 1",
+            "P9-R8",
+            _refused(lambda: s2(dict(STAGE1_SIGNED, signed_at=None), fixture_run())),
         ),
         (
             "P9-R8 stage order",
