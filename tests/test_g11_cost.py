@@ -1,4 +1,4 @@
-"""G11 cost instrument: the three planted defects are flagged, their clean twins are not,
+"""G11 cost instrument: the four planted defects are flagged, their clean twins are not,
 and the real restore's size refusal is reported, not worked around."""
 
 import json
@@ -8,7 +8,7 @@ import pytest
 
 from snn_data_lake.instruments import g11_cost as g
 
-SIZES = (20_000, 40_000, 80_000, 160_000)
+SIZES, REPS = g.PLANTED_SIZES, g.PLANTED_REPS
 
 
 def _make(n):
@@ -23,12 +23,13 @@ def test_fit_separates_slope_from_overhead_and_reads_the_exponent():
 
 
 def test_red_a_planted_dense_answer_is_flagged():
-    fs = g.findings({"reader.answer_s": g.scan(SIZES, _make, lambda s: sum(s[0]))})
+    fs = g.findings({"reader.answer_s": g.scan(SIZES, _make, lambda s: sum(s[0]), REPS)})
     assert [f[:2] for f in fs] == [("DENSE", "reader.answer_s")]
 
 
 def test_control_an_active_only_answer_is_not_flagged():
-    fs = g.findings({"reader.answer_s": g.scan(SIZES, _make, lambda s: sum(s[0][i] for i in s[1]))})
+    pts = g.scan(SIZES, _make, lambda s: sum(s[0][i] for i in s[1]), REPS)
+    fs = g.findings({"reader.answer_s": pts})
     assert fs == []
 
 
@@ -51,7 +52,7 @@ def test_red_c_planted_quadratic_cost_is_caught_by_the_exponent():
 
 
 def test_control_a_linear_cost_is_not_flagged():
-    pts = g.scan(SIZES, lambda n: n, lambda n: sum(range(n)))
+    pts = g.scan(SIZES, lambda n: n, lambda n: sum(range(n)), REPS)
     assert g.findings({"planted.linear_s": pts}) == []
 
 
@@ -61,14 +62,28 @@ def test_an_unconstructed_size_is_a_finding():
     ]
 
 
-def test_self_check_passes():
-    assert all(want == got for _, want, got in g.planted_checks())
+def test_red_d_a_planted_dense_reader_inside_measure_size_is_flagged():
+    assert ("DENSE", "reader.answer_s") in [f[:2] for f in g.planted_reader(True)]
+
+
+def test_control_an_active_only_reader_inside_measure_size_is_not_flagged():
+    assert g.planted_reader(False) == []
+
+
+def test_the_flag_reads_the_top_pair_exponent_too():
+    # flat, then a decade of linear growth: whole-span exponent 0.3, top pair 1
+    late = [(1_000, 1.0), (10_000, 1.0), (100_000, 1.0), (1_000_000, 10.0)]
+    assert g.fit(late)["exponent"] < g.DENSE_BAR
+    assert [f[:2] for f in g.findings({"reader.answer_s": late})] == [("DENSE", "reader.answer_s")]
 
 
 def test_build_pool_at_256_is_the_brains_reservoir():
-    from snn_data_lake.engine.brain import make_reservoir
+    from snn_data_lake.engine.brain import _reservoir_binding, make_reservoir
 
     assert g.build_pool(256).fingerprint() == make_reservoir(g.SEED).fingerprint()
+    assert _reservoir_binding(g.build_pool(256), g.SEED) == _reservoir_binding(
+        make_reservoir(g.SEED), g.SEED
+    )
 
 
 def test_todays_restore_refuses_a_resized_pool_and_the_instrument_reports_it():
@@ -85,13 +100,25 @@ def test_todays_restore_refuses_a_resized_pool_and_the_instrument_reports_it():
 
 
 def test_run_uses_a_scratch_home_and_reports_every_part(monkeypatch, tmp_path):
-    monkeypatch.setenv("NORD_HOME", str(tmp_path / "before"))  # restored after the test
+    before = str(tmp_path / "before")
+    monkeypatch.setenv("NORD_HOME", before)
     monkeypatch.delenv("SNDL_LIVE_HOME_GUARD", raising=False)
+    seen, measure = [], g.measure_size
+
+    def spy(n, reps):
+        seen.append((os.environ["NORD_HOME"], os.environ.get("SNDL_LIVE_HOME_GUARD")))
+        return measure(n, reps)
+
+    monkeypatch.setattr(g, "measure_size", spy)
     r = g.run((300, 600), reps=1)
-    assert "g11_cost_" in os.environ["NORD_HOME"] and os.environ["SNDL_LIVE_HOME_GUARD"] == "1"
+    assert seen and all(h == r["scratch_home"] and guard == "1" for h, guard in seen)
+    assert "g11_cost_" in r["scratch_home"] and not os.path.exists(r["scratch_home"])
+    assert os.environ["NORD_HOME"] == before and "SNDL_LIVE_HOME_GUARD" not in os.environ
     assert r["born_restore"] == "accepted" and r["labels"] == len(g.LABELS)
     row = r["rows"]["300"]
     assert row["reservoir.quiet_active"] == 0.0
-    for key in ("reservoir.bytes", "reader.answer_s", "save.reservoir_bytes", "restore.reader_s"):
+    for key in ("reservoir.bytes", "reservoir.join_s", "reader.answer_s", "save.reservoir_bytes"):
         assert key in row
+    assert "restore.reservoir_s" not in row  # a refusal's time stays out of the fits
+    assert row["restore.reservoir"].startswith("ValueError: REFUSED")
     assert ("RESTORE_REFUSED", 300) in [f[:2] for f in r["findings"]]

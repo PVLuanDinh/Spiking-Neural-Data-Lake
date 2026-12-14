@@ -10,20 +10,21 @@ Parts, built directly (no `Brain`: `make_reservoir` is fixed at 256 units, so a 
 resized pool without changing brain.py):
   * reservoir: `KernelLsmPool` over `_lsm_draw` at size n, the brain's config (PD_POOL_CONFIG) and its
     recording seed. Per answer: one carried percept, and one quiet percept (zero drive, 0 active units).
+    Per added unit: one join (`draw_join`, the dry `apply_join`, `apply_join`: growth's own path).
   * reader: `SpikingInteractionLearner` over n inputs and LABELS labels. Per answer: `respond` on a
     stimulus with ACTIVE nonzero inputs; per taught item: `interact(stimulus, label)`.
   * save/restore: the brain's own `reservoir_carrier` / `restore_reservoir`, and the reader's
     `state_dict` / `load_state_dict`. A refused restore is REPORTED, never worked around.
 
 Findings (each a fact about today's path, never a verdict; the instrument decides nothing):
-  SUPERLINEAR  a metric whose fitted exponent exceeds EXPONENT_BAR
-  DENSE        a per-answer or per-item metric, measured at a FIXED active count, whose exponent in n
-               exceeds DENSE_BAR: its cost follows the units that exist, not the units that are active
+  SUPERLINEAR  a metric whose exponent (the larger of the whole-span and top-pair one) exceeds EXPONENT_BAR
+  DENSE        a per-answer, per-item or per-join metric, measured at a FIXED active count, whose exponent
+               in n exceeds DENSE_BAR: its cost follows the units that exist, not the units that are active
   RESTORE_REFUSED  a size whose saved reservoir the restore refuses
   UNCONSTRUCTED    a size that could not be built (MemoryError or any other exception)
 
-Bare invocation is the self-check: the planted dense path, size-refusing restore and O(N^2) cost must be
-flagged, and their clean twins must not. `--sizes` runs the measurement (scratch NORD_HOME, armed
+Bare invocation is the self-check: the planted dense path, dense reader (inside `measure_size`),
+size-refusing restore and O(N^2) cost must be flagged, and their clean twins must not. `--sizes` runs the measurement (scratch NORD_HOME, armed
 live-home guard; it never writes the live lake).
 """
 
@@ -31,23 +32,22 @@ import argparse
 import json
 import math
 import os
+import shutil
 import statistics
 import sys
 import tempfile
 import time
 import tracemalloc
 
-SIZES = (2_560, 10_000, 100_000, 300_000, 1_000_000)
 LABELS = ("a", "b", "c", "d")  # the reader's label count, L = 4, held fixed at every size
 ACTIVE = 64  # nonzero inputs in the reader's stimulus, held fixed at every size
 TEACH = 8  # taught items per size for the per-item memory slope
 SEED = 0  # the brain seed the factory draws from (DRAFT: development seed, no seed claimed)
 EXPONENT_BAR = 1.5  # SUPERLINEAR above this (halfway between linear and quadratic)
-DENSE_BAR = (
-    0.5  # DENSE above this, at a fixed active count (0 = follows active only, 1 = all units)
-)
-DENSE_METRICS = (  # each measured at a fixed active count (0 for the quiet percept, ACTIVE for the reader)
+DENSE_BAR = 0.5  # DENSE above this, at a fixed active count (0 = active only, 1 = all units)
+DENSE_METRICS = (  # each at a fixed count: 0 active (quiet percept), ACTIVE (reader), 1 added unit (join)
     "reservoir.quiet_percept_s",
+    "reservoir.join_s",
     "reader.answer_s",
     "reader.answer_peak_bytes",
     "reader.teach_s",
@@ -134,15 +134,22 @@ def restore_outcomes(sizes, save, restore):
     return out
 
 
+def worst_exponent(f):
+    """The larger of the whole-span and the top-pair exponent (a late turn upward is not averaged away)."""
+    exps = [e for e in (f["exponent"], f["top_exponent"]) if e is not None]
+    return max(exps) if exps else None
+
+
 def findings(metrics, dense=DENSE_METRICS, restores=None, unconstructed=None):
-    """The flags over {metric: [(n, y)]}: SUPERLINEAR, DENSE, RESTORE_REFUSED, UNCONSTRUCTED."""
+    """The flags over {metric: [(n, y)]}: SUPERLINEAR, DENSE, RESTORE_REFUSED, UNCONSTRUCTED. The
+    exponent flagged is worst_exponent: the larger of the whole-span and the top-pair one."""
     out = []
     for name, points in sorted(metrics.items()):
-        f = fit(points)
-        if f["exponent"] is not None and f["exponent"] > EXPONENT_BAR:
-            out.append(("SUPERLINEAR", name, round(f["exponent"], 3)))
-        if name in dense and f["exponent"] is not None and f["exponent"] > DENSE_BAR:
-            out.append(("DENSE", name, round(f["exponent"], 3)))
+        b = worst_exponent(fit(points))
+        if b is not None and b > EXPONENT_BAR:
+            out.append(("SUPERLINEAR", name, round(b, 3)))
+        if name in dense and b is not None and b > DENSE_BAR:
+            out.append(("DENSE", name, round(b, 3)))
     for n, outcome in sorted((restores or {}).items()):
         if outcome != "accepted":
             out.append(("RESTORE_REFUSED", n, outcome))
@@ -187,14 +194,11 @@ def measure_size(n, reps):
 
     from snn_data_lake.engine.brain import reservoir_carrier, restore_reservoir
     from snn_data_lake.gates.replay_gate import restore as kernel_restore
-    from snn_data_lake.reservoir.recurrent_pool import fixture_percepts
+    from snn_data_lake.reservoir.recurrent_pool import N_IN, fixture_percepts
 
     m = {}
     try:
-        t0 = time.perf_counter()
-        pool = build_pool(n)
-        m["reservoir.build_s"] = time.perf_counter() - t0
-        del pool
+        m["reservoir.build_s"] = timed(lambda: build_pool(n), reps)
         pool, m["reservoir.bytes"] = retained(lambda: build_pool(n))
         reader, m["reader.bytes"] = retained(lambda: build_reader(n))
     except Exception as e:  # noqa: BLE001 - a size that cannot be built is the finding
@@ -221,52 +225,67 @@ def measure_size(n, reps):
 
     _, b = retained(teach)
     m["reader.teach_bytes_per_item"] = b / TEACH
-    t0 = time.perf_counter()
+    m["save.reservoir_s"] = timed(
+        lambda: json.dumps(reservoir_carrier(pool, SEED, pool.count)), reps
+    )
     rec = reservoir_carrier(pool, SEED, pool.count)
     blob = json.dumps(rec)
-    m["save.reservoir_s"] = time.perf_counter() - t0
     m["save.reservoir_bytes"] = len(blob)
-    t0 = time.perf_counter()
-    try:
-        restore_reservoir(json.loads(blob), SEED)
-        m["restore.reservoir"] = "accepted"
-    except ValueError as e:
-        m["restore.reservoir"] = f"ValueError: {e}"
-    m["restore.reservoir_s"] = time.perf_counter() - t0
+    # the real restore goes through restore_outcomes, as the planted red does: any raise is the refusal
+    m["restore.reservoir"] = restore_outcomes(
+        (n,), lambda _: json.loads(blob), lambda r: restore_reservoir(r, SEED)
+    )[n]
+    if m["restore.reservoir"] == "accepted":  # a refusal's time-to-raise stays out of the fits
+        m["restore.reservoir_s"] = timed(lambda: restore_reservoir(json.loads(blob), SEED), reps)
     # the size-neutral part a size-accepting restore would pay: the kernel carrier onto a same-size twin
     twin = build_pool(n)
     twin.reset_carriers()
-    t0 = time.perf_counter()
-    kernel_restore(bytes.fromhex(rec["kernel_hex"]), twin._kt)
-    m["restore.kernel_s"] = time.perf_counter() - t0
-    t0 = time.perf_counter()
+    kernel = bytes.fromhex(rec["kernel_hex"])
+    m["restore.kernel_s"] = timed(lambda: kernel_restore(kernel, twin._kt), reps)
+    m["save.reader_s"] = timed(lambda: json.dumps(reader.state_dict()), reps)
     state = json.dumps(reader.state_dict())
-    m["save.reader_s"] = time.perf_counter() - t0
     m["save.reader_bytes"] = len(state)
     fresh = build_reader(n)
-    t0 = time.perf_counter()
-    fresh.load_state_dict(json.loads(state))
-    m["restore.reader_s"] = time.perf_counter() - t0
+    m["restore.reader_s"] = timed(lambda: fresh.load_state_dict(json.loads(state)), reps)
+    # one added unit by growth's own path (growth/feed_readout.join_fed_unit without its ledger and
+    # feed column): draw the join row, dry-apply it for its params, apply it. Each rep adds one unit.
+    seeds = iter(range(n, n + reps))
+
+    def join():
+        row = pool.draw_join(1, next(seeds), [0.0] * N_IN)
+        pool.apply_join(dict(row, params=pool.apply_join(row, dry=True)))
+
+    try:
+        m["reservoir.join_s"] = timed(join, reps)
+    except Exception as e:  # noqa: BLE001 - a refused join is reported, never worked around
+        m["reservoir.join"] = f"{type(e).__name__}: {e}"
     return m
 
 
 def run(sizes, reps):
     """Measure every size, fit every numeric metric, and list the findings. Scratch home only."""
-    os.environ["NORD_HOME"] = tempfile.mkdtemp(prefix="g11_cost_")
-    os.environ["SNDL_LIVE_HOME_GUARD"] = "1"
-    born = measure_size(
-        256, 1
-    )  # warm-up (imports, first-call costs) and the born-size restore control
-    print(f"g11 born n=256 restore.reservoir={born.get('restore.reservoir')}", flush=True)
-    rows, unconstructed, restores = {}, {}, {}
-    for n in sizes:
-        m = measure_size(n, reps)
-        print(f"g11 n={n} {json.dumps(m, sort_keys=True)}", flush=True)
-        if "unconstructed" in m:
-            unconstructed[n] = m["unconstructed"]
-            continue
-        rows[n] = m
-        restores[n] = m["restore.reservoir"]
+    home = tempfile.mkdtemp(prefix="g11_cost_")
+    saved = {k: os.environ.get(k) for k in ("NORD_HOME", "SNDL_LIVE_HOME_GUARD")}
+    os.environ["NORD_HOME"], os.environ["SNDL_LIVE_HOME_GUARD"] = home, "1"
+    try:
+        born = measure_size(256, 1)  # warm-up (first-call costs) and the born-size restore control
+        print(f"g11 born n=256 restore.reservoir={born.get('restore.reservoir')}", flush=True)
+        rows, unconstructed, restores = {}, {}, {}
+        for n in sizes:
+            m = measure_size(n, reps)
+            print(f"g11 n={n} {json.dumps(m, sort_keys=True)}", flush=True)
+            if "unconstructed" in m:
+                unconstructed[n] = m["unconstructed"]
+                continue
+            rows[n] = m
+            restores[n] = m["restore.reservoir"]
+    finally:
+        for k, v in saved.items():
+            if v is None:
+                os.environ.pop(k, None)
+            else:
+                os.environ[k] = v
+        shutil.rmtree(home, ignore_errors=True)
     names = sorted({k for m in rows.values() for k, v in m.items() if isinstance(v, (int, float))})
     metrics = {k: [(n, rows[n][k]) for n in sorted(rows)] for k in names}
     return {
@@ -275,6 +294,7 @@ def run(sizes, reps):
         "active": ACTIVE,
         "reps": reps,
         "seed": SEED,
+        "scratch_home": home,
         "born_restore": born.get("restore.reservoir"),
         "rows": {str(n): m for n, m in rows.items()},
         "fits": {k: fit(v) for k, v in metrics.items()},
@@ -285,9 +305,52 @@ def run(sizes, reps):
 # ---- the self-check: planted reds and their clean twins -------------------------------------------
 
 
+class StubReader:
+    """A planted reader for the red inside measure_size: `dense` touches every input that exists,
+    otherwise only the ACTIVE inputs `stimulus` sets (their indices are known, so none is searched)."""
+
+    def __init__(self, n, dense):
+        self.dense, self.idx = dense, [i * n // ACTIVE for i in range(ACTIVE)]
+
+    def respond(self, x):
+        return sum(x) if self.dense else sum(x[i] for i in self.idx)
+
+    def interact(self, x, label):
+        return self.respond(x)
+
+    def state_dict(self):
+        return {}
+
+    def load_state_dict(self, state):
+        pass
+
+
+PLANTED_SIZES = (
+    10_000,
+    100_000,
+    1_000_000,
+)  # a decade per step, so the twins' noise stays far from 0.5
+PLANTED_REPS = 15
+
+
+def planted_reader(dense, sizes=PLANTED_SIZES, reps=PLANTED_REPS):
+    """The findings over the reader.* metrics of the REAL measure_size, with build_reader planted as a
+    StubReader and build_pool held at the born 256 units (the pool is not under test, and stays cheap)."""
+    global build_reader, build_pool
+    real_reader, real_pool = build_reader, build_pool
+    build_reader = lambda n: StubReader(n, dense)  # noqa: E731
+    build_pool = lambda n, seed=SEED: real_pool(256, seed)  # noqa: E731
+    try:
+        rows = {n: measure_size(n, reps) for n in sizes}
+    finally:
+        build_reader, build_pool = real_reader, real_pool
+    names = sorted({k for m in rows.values() for k in m if k.startswith("reader.")})
+    return findings({k: [(n, rows[n][k]) for n in sizes] for k in names})
+
+
 def planted_checks():
-    """[(name, expected flagged, flagged)] for the three planted defects and their clean twins."""
-    sizes = (20_000, 40_000, 80_000, 160_000)
+    """[(name, expected flagged, flagged)] for the four planted defects and their clean twins."""
+    sizes, reps = PLANTED_SIZES, PLANTED_REPS
 
     def dense_answer(x):  # touches every unit that exists
         return sum(x[0])
@@ -296,11 +359,11 @@ def planted_checks():
         return sum(x[0][i] for i in x[1])
 
     make = lambda n: ([0.0] * n, list(range(0, n, n // ACTIVE))[:ACTIVE])  # noqa: E731
-    dense = findings({"reader.answer_s": scan(sizes, make, dense_answer)})
-    clean = findings({"reader.answer_s": scan(sizes, make, active_answer)})
+    dense = findings({"reader.answer_s": scan(sizes, make, dense_answer, reps)})
+    clean = findings({"reader.answer_s": scan(sizes, make, active_answer, reps)})
     small = (250, 500, 1000, 2000)
     quad = findings({"planted.quadratic_s": scan(small, lambda n: n, lambda n: sum(range(n * n)))})
-    linear = findings({"planted.linear_s": scan(sizes, lambda n: n, lambda n: sum(range(n)))})
+    linear = findings({"planted.linear_s": scan(sizes, lambda n: n, lambda n: sum(range(n)), reps)})
     refuse = restore_outcomes(
         (256, 2_560),
         lambda n: n,
@@ -311,6 +374,8 @@ def planted_checks():
     return [
         ("planted dense answer", True, flag(dense, "DENSE")),
         ("active-only answer", False, flag(clean, "DENSE")),
+        ("planted dense reader in measure_size", True, flag(planted_reader(True), "DENSE")),
+        ("active-only reader in measure_size", False, flag(planted_reader(False), "DENSE")),
         ("planted O(N^2) cost", True, flag(quad, "SUPERLINEAR")),
         ("linear cost", False, flag(linear, "SUPERLINEAR")),
         (
@@ -331,12 +396,12 @@ def main(argv=None):
     ap.add_argument("--out", help="write the JSON result here")
     a = ap.parse_args(argv)
     if not a.sizes:
-        bad = 0
-        for name, want, got in planted_checks():
+        bad, checks = 0, planted_checks()
+        for name, want, got in checks:
             ok = want == got
             bad += not ok
             print(f"{'OK' if ok else 'FAIL'} {name}: flagged={got} expected={want}")
-        print(f"g11_cost self-check: {6 - bad}/6")
+        print(f"g11_cost self-check: {len(checks) - bad}/{len(checks)}")
         return 1 if bad else 0
     result = run(tuple(int(s) for s in a.sizes.split(",")), a.reps)
     for f in result["findings"]:
