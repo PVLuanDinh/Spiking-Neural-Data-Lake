@@ -670,6 +670,8 @@ def test_rb6_through_replay_reads_both_learners_as_the_design_probes_did():
     # 2026-12-12 T4-DORMANCY RE-PIN (FINDING T4-ORACLE; signed by A+B): grower unseen-order
     # e1 0.5551 -> 0.6208, e1-0 0.5519 -> 0.6451; equal on linux and win32 with T4_SIGN_LIVE False
     # at PR 23 866e2e9d2; cause = the sign draw dormant (0f7e322af), not platform; switching T4 on
+    # [CAUSE CORRECTED 2026-12-12: the margin first flips at c2418a746 (win32 bisect,
+    # finding-t4-oracle-1212.md); the values stand.]
     # moves it again. DIRECTION: both accuracies are HIGHER (better), so not a cost of dormancy in
     # level; but FINDING RB6-HISTORY-MARGIN (A+B; finding-t4-oracle-1212.md): the history margin
     # e1 - e1-0 flipped sign, +0.0032 -> -0.0243: history now COSTS the grower accuracy here (the

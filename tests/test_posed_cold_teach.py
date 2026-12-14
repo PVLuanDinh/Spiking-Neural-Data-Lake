@@ -191,6 +191,66 @@ def test_r2_composite_cold_pass_teach_key_equals_the_held_read_with_cold_part_an
         )
 
 
+SPAN = 257.0  # one composite teach event's clock span on this fixture (asserted in r2b)
+
+
+def test_r2b_composite_an_arrival_moves_the_warm_code_and_the_cold_key_still_equals_held():
+    """Owed (design posed-cold-teach sec 12.3, A+B): r2 with teeth of its own. Parts' cold held
+    answers planted GREET GREET (Q's AND unit does not fire on what is delivered); pending GOAL
+    arrivals planted on Q's port, one due in the warm pass and one due in the cold pass. The first
+    MOVES the warm pass's code (teeth: warm != held); the cold pass's code equals the held read with
+    the parts' answers (the compose fill). Mutants (manual, recorded in the design sec 14): the cold
+    pass's pending clear removed, and the door's delivered fill not taken from the parts' held
+    reads, each fail this red on its own; r2 passes under both."""
+    with _private_brain() as (brain, _):
+        q = _three_cold(brain)
+        for pid in PARTS:  # planted: both parts' cold held answers are GREET
+            brain._g9_actors[pid].read_held = lambda turns, **kw: "GREET"
+        # two planted GOAL arrivals: one due inside the warm pass (it moves the warm code), one due
+        # just after the warm pass's span, i.e. inside the cold pass, which only the clears stop
+        # (dev probe 2026-12-10: an arrival due in the warm span is stale by the cold pass)
+        k = next(i for i, r in enumerate(q.port.rows) if r["source"].endswith(":GOAL"))
+        c0 = q.clock
+        q.port.pending.extend([(k, c0 + 2.0), (k, c0 + SPAN + 2.0)])
+        rows = _capture(q)
+        try:
+            _teach_q(brain)
+        finally:
+            _uncapture(brain._g9_actors[Q])
+        q = brain._g9_actors[Q]
+        assert q.clock - c0 == SPAN, "the event span this fixture's timing rests on"
+        assert [r["pass"] for r in rows] == ["warm", "cold"]
+        held = _held_code(q, _episode(), parts=["GREET", "GREET"])
+        assert rows[0]["code"] != held, "teeth: the planted arrival must move the warm code"
+        assert rows[1]["code"] == held
+
+
+def test_r2c_composite_only_the_fill_makes_the_unit_fire_and_the_cold_key_follows_it():
+    """B 12-10 (sec 14): the literal 12.3 mutant. Parts' cold held answers planted GOAL GOAL, no
+    pending arrival, so only the door's fill (the parts' held reads delivered to Q) makes Q's unit
+    fire. The cold pass's code equals the held read with the parts' answers, and that code differs
+    from the held read with GREET GREET delivered (the fill's content is what moves it). Mutants
+    (manual, sec 14.1): a well-formed fill not from the parts' reads ("GREET") fails this red; the
+    literal removal is refused by the composite pose validator."""
+    with _private_brain() as (brain, _):
+        q = _three_cold(brain)
+        _goal_parts(brain)
+        assert not q.port.pending
+        rows = _capture(q)
+        try:
+            _teach_q(brain)
+        finally:
+            _uncapture(brain._g9_actors[Q])
+        q = brain._g9_actors[Q]
+        assert [r["pass"] for r in rows] == ["warm", "cold"]
+        held = _held_code(q, _episode(), parts=["GOAL", "GOAL"])
+        assert rows[1]["code"] == held
+        # a held read with no parts is refused ("needs the parts' answers"), so the teeth compare a
+        # fill that does not fire the unit (disclosed edit after the intents commit)
+        quiet = _held_code(q, _episode(), parts=["GREET", "GREET"])
+        assert quiet != held, "teeth: the delivered answers must move the code"
+
+
 # ---- R3: teeth, the same plain fixture without the marker ----
 def test_r3_teeth_without_the_marker_a_teach_key_differs_from_its_held_key():
     with _private_brain() as (brain, _):
@@ -443,6 +503,26 @@ def test_r8_teach_key_is_a_bind_field_with_one_value():
     base = {"op": "bind", "problem_id": "ii.xor", "factory": {**f, "teach_key": "cold_v2"}}
     with pytest.raises(PosedRefused, match="teach_key"):
         posed_source(base)
+
+
+def test_r15_a_cold_key_bind_outside_the_per_event_pairing_mode_is_refused():
+    """A + B 12-10 (sec 14.1): the pre/post clears have no reachable effect on per_event posed
+    actors, so cold_v1 binds only in that mode. A bind whose factory carries teach_key cold_v1 and
+    no `trace` (the decay pairing mode of a pre-marker port actor; the live door adds the marker,
+    trials and replays of a factory as written do not) is refused by name, TEACH_KEY_PER_EVENT; the
+    same factory with trace per_event passes."""
+    from snn_data_lake.readout.posed_problem import TRACE_PER_EVENT
+
+    with _private_brain() as (brain, _):
+        _, a = _bind_cold(brain)
+        assert a.factory.get("trace") == TRACE_PER_EVENT and a.factory["teach_key"] == COLD
+        # the actor's factory, as bound (`_bind`'s own factory lacks the marker the hook adds)
+        bare = {k: v for k, v in a.factory.items() if k != "trace"}
+    with pytest.raises(PosedRefused, match="TEACH_KEY_PER_EVENT"):
+        posed_source({"op": "bind", "problem_id": "ii.xor", "factory": bare})
+    posed_source(
+        {"op": "bind", "problem_id": "ii.xor", "factory": {**bare, "trace": TRACE_PER_EVENT}}
+    )
 
 
 def test_r8_a_non_gated_reader_refuses_the_marker():

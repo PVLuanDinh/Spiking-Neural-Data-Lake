@@ -83,3 +83,20 @@ composition and belongs to PR 23 itself.
   rose, so this is not a level cost; it bears on never-forget (P4b) because the history arm is the one
   that carries what came before. No re-test is owed now; it is read beside the oracle bisect (same
   win32 driver points), and any claim about history benefit on the grower names this item.
+
+### Win32 bisect, T4 off (landing lane, relayed 2026-12-12 07:54Z) -- oracle and RB6-HISTORY-MARGIN
+
+- Oracle (8 seeds) moves at three commits: c2418a746 (per-(seed, batch) refit reseed) mean -0.0181 ->
+  -0.0431 (seed 4 0 -> -0.067, seed 7 0 -> -0.136; 176b3a9ea reads the same); e0478c561 (T5
+  commit/prune at a later sleep) -0.0344 (seeds 0, 4 back to 0, seed 6 -0.050, seed 7 -0.153);
+  39d750a9a (T5 write-ahead commit) seed 3 -0.011 -> -0.106; 3f3bacb35 seed 3 -0.111, mean -0.0469.
+  Seeds move both ways, so A+B ruled a fresh paired block decides (ORACLE-BLOCK-PREDATA-1212.md); the
+  per-seed floors stay a tripwire only.
+- RB6-HISTORY-MARGIN, DATED CORRECTION of the cause line above and of the rb6 re-pin comment: the
+  margin FIRST flips at c2418a746, before T4 existed: parent 0c99e9c8a +0.003178 (exactly the old
+  pins 0.5551/0.5519), c2418a746 -0.147246 (e1 0.588983, e1-0 0.736229), far larger than the -0.0243
+  at 866e2e9d2. So the move is NOT "caused by the T4 sign draw going dormant" alone: the reseed
+  flipped it, and later commits (T4 on then off among them) moved it back toward zero. The rb6 pin
+  values stand (they are what the tree reads); their cause line is corrected here, and any re-pin
+  names this bisect. Asked A+B whether rb6 becomes a reported cell with its own read on the 48-seed
+  block (the driver already prints it per side, report-only).

@@ -185,12 +185,14 @@ def test_pending_candidates_restore_exactly_across_sleeps_and_the_watermark(ledg
     monkeypatch.undo()
     sleeps = {p["sleep"] for p in eng._pending.values()}
     assert len(sleeps) >= 2, "no candidate is pending across two sleeps"
-    with_marks = {u: {"sleep": p["sleep"], "mark": 0} for u, p in eng._pending.items()}
+    # restart state (grower-restart-state-DESIGN-1211.md sec 9.2): a birth row carries its
+    # birth_mark, so the live marks restore exactly (mark 0 now holds only for a legacy row: RS3)
+    with_marks = {u: dict(p) for u, p in eng._pending.items()}
     for b in (blob, eng.growth_state_bytes()):  # the old blob lags: later births are reinstalled
         dst = _engine(ledger)
         assert dst.restore_growth_state(b), dst.growth_refused
         assert dst._pending == with_marks
-        assert dst._sleep_n >= max(sleeps)
+        assert dst._sleep_n == eng._sleep_n >= max(sleeps)  # the percept_sleep markers (sec 9.1)
     # a prepared verdict with no commit row is rolled back: the unit stays pending after a restart
     from snn_data_lake.instruments.sleep_mask_apply import prepare, write_prepared
 

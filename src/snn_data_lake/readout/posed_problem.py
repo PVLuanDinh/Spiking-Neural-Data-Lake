@@ -13,6 +13,22 @@ import math
 from pathlib import Path
 
 GRADIENT_CLAIM = {
+    "consolidate_certificate": (
+        "NOT_A_RULE",
+        "Sleep install: computes a fresh branch K certificate (an LP over the actor's posed keys) and returns the diagnosis and record; it reads the reader's weights for digests and writes none. The write is Brain.consolidate_posed's (declared DIRECT_SOLVE).",
+    ),
+    "PosedActor._consolidate": (
+        "NOT_A_RULE",
+        "Applies the RECORDED rows of a journaled consolidate event to the reader (replay applies, never re-solves); the solve is consolidate_certificate's.",
+    ),
+    "PosedActor.consolidate_check": (
+        "NOT_A_RULE",
+        "Guard: refuses by name unless the reader is plain, unsolved, not installed and at its teach cap; changes nothing.",
+    ),
+    "PosedActor.stale_trace_learner": (
+        "NOT_A_RULE",
+        "Predicate: whether a port actor's return rows learn without the per_event trace marker; returns a bool, changes nothing.",
+    ),
     "PosedActor._effect": (
         "NOT_A_RULE",
         "Typed source orchestration calls the canonical learner and return port under masks.",
@@ -943,6 +959,12 @@ def posed_source(value):
         need(
             "teach_key" not in f or f.get("reader_teach") in READER_TEACH_GATED,
             "TEACH_KEY_GATED: teach_key cold_v1 needs a gated reader_teach (label_1a family)",
+        )
+        # cold teach 14.1 (A+B 2026-12-10): the cold pass's pre/post clears are shown only for the
+        # per_event pairing mode; a cold key binds in that mode only (no decay-mode cold teach)
+        need(
+            "teach_key" not in f or f.get("trace") == TRACE_PER_EVENT,
+            "TEACH_KEY_PER_EVENT: teach_key cold_v1 needs trace per_event at bind",
         )
         # POSED-READER RULE row (A+B 09:07Z): label_margin_v1 carries m_r; its value is checked
         # equal to the reader's D1 where the reader exists (PosedActor construction)

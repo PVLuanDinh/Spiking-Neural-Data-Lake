@@ -410,6 +410,14 @@ def _record_id(rec):
 
 #: Read statically by `gates/gradient_claim_gate.py`; never imported by it.
 GRADIENT_CLAIM = {
+    "Brain.consolidate_posed": (
+        "DIRECT_SOLVE",
+        "Sleep install: writes the branch K separator (an LP solve from readout/posed_problem::consolidate_certificate; no gradient propagated, no weight transported) into the reader, staged then journaled; it inherits that disposition, as NeurogenesisSelfImprove._refit_once inherits ng_snn::fit's. Non-local, stated; never LOCAL. Installed weights are labelled SOLVED-INSTALLED and are never counted as learned by the brain's own rule (A+B 2026-12-11).",
+    ),
+    "Brain._g9_consolidate_counts": (
+        "NOT_A_RULE",
+        "Session counters of the sleep install (a dict of counts); reads no error signal, moves no weight.",
+    ),
     "Brain.learn_part_d_episode": (
         "NOT_A_RULE",
         "Typed same-writer posed-event orchestration; the existing Part D learner and canonical R-STDP return port own all weight updates.",
@@ -6958,7 +6966,8 @@ class Brain:
         # every dependent reads through the staged P: `held_output_record(p, staged)` reads a
         # composite's parts from `staged` (registry[p].read_held), `_g9_composite_probe(q, copies)`
         # from {live, **copies}; so an install that moves a dependent is seen here (A 00:05Z red)
-        _need(others_after == others, "CONSOLIDATE_GUARD_OTHERS: another actor's held_out moved")
+        moved = sorted(p for p in others if others_after[p] != others[p])  # A+B 12-10: name them
+        _need(not moved, f"CONSOLIDATE_GUARD_OTHERS: another actor's held_out moved: {moved}")
         _need(probes_after == probes, "CONSOLIDATE_GUARD_PROBE: a composite probe moved")
         names = list(actor.reader.labels)
         leads, right = [], 0

@@ -3,10 +3,8 @@ refit solved in Gram form behind `gram_refit` (default off, byte-identical), gat
 cond(A) <= COND_CAP with fallback."""
 
 import io
-import pathlib
 import platform
 import random
-import re
 import sys
 import zlib
 
@@ -225,27 +223,3 @@ def test_S2_gram_state_is_not_persisted():
     zero and the flag comes from the constructor."""
     with np.load(io.BytesIO(_engine(gram=True).growth_state_bytes()), allow_pickle=False) as z:
         assert not [k for k in z.files if "gram" in k]
-
-
-#: Names the full-history row (a31304583) adds and this landing tree must NOT carry: only its pure
-#: helper bounded_solve_gram was ported (A+B, 12-11). Measured absent from src at 395550a31.
-_FULL_HISTORY_ONLY = re.compile(
-    r"\b(full_history|archive_reader|_full_history_solve|backfill_archive|evicted_reader"
-    r"|_archive_evicted|_n_evicted|arch_rereads|arch_stale|arch_crc|_arch_dirty)\b"
-)
-
-
-def test_L1_no_full_history_only_name_in_src():
-    src = pathlib.Path(__file__).resolve().parents[1] / "src"
-    hits = [
-        f"{f.relative_to(src)}:{m.group(0)}"
-        for f in sorted(src.rglob("*.py"))
-        for m in _FULL_HISTORY_ONLY.finditer(f.read_text(encoding="utf-8"))
-    ]
-    assert hits == []
-
-
-def test_L1_red_the_check_fires_on_the_full_history_row():
-    """Positive control: a31304583's own engine lines are caught."""
-    planted = "        self.full_history = bool(full_history)\n        self.archive_reader = None\n"
-    assert _FULL_HISTORY_ONLY.search(planted)

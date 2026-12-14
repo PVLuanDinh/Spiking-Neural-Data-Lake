@@ -38,6 +38,14 @@ import numpy as np
 from snn_data_lake.readout.interaction_learning import text_features
 
 GRADIENT_CLAIM = {
+    "_bounded_system": (
+        "NOT_A_RULE",
+        "Builds the exact (Fraction) inequality rows of the bounded system S_B for the Farkas check; reads fixed weights, returns rows, moves no weight.",
+    ),
+    "_full_band_rows": (
+        "NOT_A_RULE",
+        "Builds every band row (the reduction's control) for the exact LP; returns rows, moves no weight.",
+    ),
     "_constraints": (
         "NOT_A_RULE",
         "lists the multiclass constraint index pairs (item, competitor label) in a fixed order for the "
