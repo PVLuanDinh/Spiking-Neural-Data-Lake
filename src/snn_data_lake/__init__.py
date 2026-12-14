@@ -384,6 +384,8 @@ REGIONS = {
         "ci1_preseed",
         # G11 / T142 (PREREG-G11-DRAFT.md): cost per unit, per taught item and per answer as pool size grows; offline
         "g11_cost",
+        # G9 re-cut (LIFTING-AMENDMENT-1214 s3, s5): pilot-row pool-width check, E-RET reds and its fresh-process read; offline
+        "g9_recut_run",
         # G1C-NEW (PREREG-NEW.md sections 1b, 3, 5): the CI-IN reference ridge, Gate 1's e1/e2 and the pool-free known answers; offline
         "ci_in_readout",
         # G1C-NEW (PREREG-NEW.md section 8): the four-look design with registered boundaries, the SD pilot and the cap null rule; offline

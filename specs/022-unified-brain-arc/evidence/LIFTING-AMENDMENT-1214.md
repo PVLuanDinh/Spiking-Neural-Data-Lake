@@ -308,3 +308,29 @@ Every answer below is recommended by this review round, for C and D to confirm. 
 Lenses C (records) and D (code) returned CONFIRM WITH FOLDS. Every fold was checked against its source before folding
 (RC:134-136; RC R1.22 fold 2 at line 850; the review question at `engine-design-review-2026-12-10.md:294`;
 `brain.py:849` and `:5698-5719` and `recurrent_pool.py:737` on `main`). All were folded; none was declined.
+
+## Built, 2026-12-14 (branch `claude/project-thread-edlo8b`; UNCERTIFIED, pre-data, no seed read)
+
+`src/snn_data_lake/instruments/g9_recut_run.py`, tests `tests/test_g9_recut_run.py`. It builds the section 3 red and
+section 5's two validity reds, plus the E-RET procedure as a driver. It builds no arm and reads no seed.
+
+- **`G9_POOL_WIDTH_CHANGED` (section 3, owed).** `pool_width_row(pool)` records `{n, n0, joins}` and refuses unless
+  `n == n0 == 256`. The red plants one real join on the brain's own pool after its one posed learner is marked SOLVED
+  and must refuse by that name. The driver writes the width row at birth and after every sleep, and in the fresh process.
+- **E-RET (a), pool.** `eret_pool_void(saved, brain)`: VOID and named unless `Brain._reservoir_restore_note` is None
+  and the fresh pool's size and params fingerprint equal the saved ones. A first boot (pool built from the seed) is VOID.
+- **E-RET (b), learning OFF.** The read runs between two learning digests: every posed learner's `state_dict`, its
+  return-port weights and the chat learner's weights. A move refuses `E_RET_TAUGHT`. The red swaps the read for one
+  that teaches and must refuse. `state_mark` (PR 31) is not on this branch; this digest stands in for it until
+  `state_mark` lands, and is re-read at freeze (section 8).
+- **Procedure.** `run_row(order, arm, seed=0)`: one scratch brain; for each problem in the registered order,
+  `arm.teach`, `arm.sleep`, then the brain's save (`_flush_interaction_learner` and `_flush_reservoir`, both must
+  write). After the last, a child process boots the same scratch home and reads the FIRST problem once, learning OFF.
+- **Split.** Held-out (`future`) for c1d and ac1d, recall (`validation` over the taught items) for the rest.
+- **Seeds.** Only make_brain's nondeciding fixture seed 0; anything else refuses `G9_SEED_UNREGISTERED`. The freeze adds
+  seed blocks by a dated line.
+
+Not built: the arms (`arm.teach`/`arm.sleep`, prereg section 6 item 1), decision 2's trial-on-copy guard (section 7),
+R-RECURRENT-VISIBLE, C-COST. Open for C and D: (1) is the digest's content enough for "learning OFF" until
+`state_mark`; (2) does E-RET's held-out read on the combos use `future` (shared with A14's retention sets) or need its
+own split; (3) is "save" the two flushes, or a full close and reboot per problem.
