@@ -1,0 +1,125 @@
+"""G9 re-cut run driver (LIFTING-AMENDMENT-1214 s3, s5): width red, E-RET reds, fresh read.
+
+Constructed arms on make_brain's nondeciding fixture seed 0; no campaign seed is read.
+"""
+
+import pytest
+import test_module_home_isolation
+from test_g9_posed_actor import _bind, _teach
+from test_r2_replay_hydration import _private_brain
+
+_post_test_homes = test_module_home_isolation.post_test_homes
+
+
+def _join(pool):
+    pool.join(1, 1, [0.0] * pool.w_in.shape[1])
+
+
+def test_one_join_on_a_pool_whose_posed_learners_are_all_solved_refuses_by_name():
+    from snn_data_lake.instruments.g9_recut_run import G9RunRefused, pool_width_row
+
+    with _private_brain() as (brain, _):
+        ledger, factory, actor = _bind(brain)
+        _teach(brain, actor)
+        ledger.set_state(factory["problem_id"], "SOLVED")
+        assert ledger.ledger(factory["problem_id"]).state == "SOLVED"
+        assert pool_width_row(brain.reservoir) == {"n": 256, "n0": 256, "joins": 0}
+        _join(brain.reservoir)
+        with pytest.raises(G9RunRefused, match="^G9_POOL_WIDTH_CHANGED"):
+            pool_width_row(brain.reservoir)
+
+
+def test_a_teaching_read_refuses_and_the_posed_read_path_does_not_teach():
+    from snn_data_lake.instruments.g9_recut_run import G9RunRefused, eret_read
+
+    with _private_brain() as (brain, _):
+        _, factory, actor = _bind(brain)
+        _teach(brain, actor)
+        pid = factory["problem_id"]
+        row = eret_read(brain, pid, 0)
+        assert row["kind"] == "recall" and row["split"] == "validation"
+        assert row["n"] == 16 and 0 <= row["right"] <= row["n"]
+        read = brain.read_part_d_episode
+
+        def teaching_read(problem_id, episode, **masks):
+            from snn_data_lake.instruments.taught_problems import Turn
+
+            taught = tuple(Turn(t.text, t.role, "GREET") for t in episode)
+            brain.learn_part_d_episode(problem_id, taught, **masks)
+            return read(problem_id, episode, **masks)
+
+        brain.read_part_d_episode = teaching_read
+        with pytest.raises(G9RunRefused, match="^E_RET_TAUGHT"):
+            eret_read(brain, pid, 0)
+
+        def port_moving_read(problem_id, episode, **masks):
+            actor.port.weights[0] += 1.0
+            return read(problem_id, episode, **masks)
+
+        brain.read_part_d_episode = port_moving_read
+        with pytest.raises(G9RunRefused, match="^E_RET_TAUGHT"):
+            eret_read(brain, pid, 0)
+        with pytest.raises(G9RunRefused, match="^G9_SEED_MISMATCH"):
+            eret_read(brain, pid, 1)
+
+
+def test_a_fresh_pool_never_passes_the_pool_check():
+    from snn_data_lake.instruments.g9_recut_run import eret_pool_void, pool_binding
+
+    with _private_brain() as (brain, _):
+        # first boot of an empty lake: the pool was built from the seed, not restored
+        assert brain._reservoir_restore_note is not None
+        assert eret_pool_void(pool_binding(brain), brain).startswith("E_RET_VOID_POOL")
+
+
+def test_unregistered_seed_and_bad_order_refuse_before_any_brain():
+    from snn_data_lake.instruments.g9_recut_run import G9RunRefused, run_row
+
+    with pytest.raises(G9RunRefused, match="^G9_SEED_UNREGISTERED"):
+        run_row(("ii.xor",), None, seed=12345)
+    with pytest.raises(G9RunRefused, match="^G9_ORDER"):
+        run_row(("ii.xor", "ii.xor"), None)
+
+
+class _Arm:
+    """A constructed arm: binds and teaches one fixture episode; its sleep may plant a join."""
+
+    def __init__(self, *, join_at_sleep=False):
+        self.join_at_sleep = join_at_sleep
+
+    def teach(self, brain, pid):
+        assert pid == "ii.xor"
+        _, _, actor = _bind(brain)
+        _teach(brain, actor)
+
+    def sleep(self, brain):
+        if self.join_at_sleep:
+            _join(brain.reservoir)
+
+
+@pytest.mark.pool  # spawns a brain child python
+def test_run_row_reads_the_first_problem_in_a_fresh_process():
+    from snn_data_lake.instruments.g9_recut_run import run_row
+
+    row = run_row(("ii.xor",), _Arm())
+    assert row["widths"] == [{"n": 256, "n0": 256, "joins": 0}] * 2
+    assert row["fresh_width"] == {"n": 256, "n0": 256, "joins": 0}
+    assert row["void"] is None, row["void"]
+    assert [r["problem"] for r in row["reads"]] == ["ii.xor"] and row["reads"][0]["n"] == 16
+
+
+@pytest.mark.pool  # spawns a brain child python
+def test_run_row_voids_a_fresh_pool_that_differs_from_the_saved_one(monkeypatch):
+    from snn_data_lake.instruments import g9_recut_run as g9
+
+    real = g9.pool_binding
+    monkeypatch.setattr(g9, "pool_binding", lambda b: {**real(b), "params": real(b)["params"] ^ 1})
+    row = g9.run_row(("ii.xor",), _Arm())
+    assert row["void"].startswith("E_RET_VOID_POOL") and row["reads"] is None
+
+
+def test_run_row_refuses_a_join_at_sleep():
+    from snn_data_lake.instruments.g9_recut_run import G9RunRefused, run_row
+
+    with pytest.raises(G9RunRefused, match="^G9_POOL_WIDTH_CHANGED"):
+        run_row(("ii.xor",), _Arm(join_at_sleep=True))

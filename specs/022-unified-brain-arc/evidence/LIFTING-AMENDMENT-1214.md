@@ -280,7 +280,8 @@ None of these is on `main` as a finished, gated piece. Each is re-read at freeze
 - `join_in_transaction`: PR 31.
 - `JOIN_GROWTH_LIMIT` and its pinning test: PR 31.
 - `label_margin_v1` (stage-1 reader comparison): PR 23 / `land-g3`.
-- `G9_POOL_WIDTH_CHANGED` pilot-row check and red: no code anywhere (section 3).
+- `G9_POOL_WIDTH_CHANGED` pilot-row check and red: no code anywhere (section 3). Dated 2026-12-14: built on
+  `claude/project-thread-edlo8b` (section "Built" below); `state_mark` is still owed.
 - R-RECURRENT-VISIBLE: no code anywhere.
 
 **What stays held.** OD14 lists "the decision-2 trial-on-copy guard wired, not dormant" as a precondition of every
@@ -308,3 +309,45 @@ Every answer below is recommended by this review round, for C and D to confirm. 
 Lenses C (records) and D (code) returned CONFIRM WITH FOLDS. Every fold was checked against its source before folding
 (RC:134-136; RC R1.22 fold 2 at line 850; the review question at `engine-design-review-2026-12-10.md:294`;
 `brain.py:849` and `:5698-5719` and `recurrent_pool.py:737` on `main`). All were folded; none was declined.
+
+## Built, 2026-12-14 (branch `claude/project-thread-edlo8b`; UNCERTIFIED, pre-data, no seed read)
+
+`src/snn_data_lake/instruments/g9_recut_run.py`, tests `tests/test_g9_recut_run.py`. It builds the section 3 red and
+section 5's two validity reds, plus the E-RET procedure as a driver. It builds no arm and reads no seed.
+
+- **`G9_POOL_WIDTH_CHANGED` (section 3, owed).** `pool_width_row(pool)` records `{n, n0, joins}` and refuses unless
+  `n == n0 == 256`. The red plants one real join on the brain's own pool after its one posed learner is marked SOLVED
+  and must refuse by that name. The driver writes the width row at birth and after every sleep, and in the fresh process.
+- **E-RET (a), pool.** `eret_pool_void(saved, brain)`: VOID and named unless `Brain._reservoir_restore_note` is None
+  and the fresh pool's size and params fingerprint equal the saved ones. A first boot (pool built from the seed) is VOID.
+- **E-RET (b), learning OFF.** The read runs between two learning digests: the reservoir's size and params
+  fingerprint, every posed learner's `state_dict`, its return-port weights and the chat learner's weights. A move refuses `E_RET_TAUGHT`. Two reds swap the read for one
+  that teaches through `learn_part_d_episode`, and for one that moves a return-port weight; both must refuse. Each
+  read journals a durable `posed_problem` read event in the scratch home; it moves no weight.
+- **Booted state (R1.8: a candidate adopted after the restart is regrowth).** Before its read the fresh process
+  compares the learning digest and every posed actor's own pool (`n`, `n0`, params fingerprint) with the values the
+  parent saved after its last save; a difference is VOID as `E_RET_VOID_STATE`. A latched R2 fault at boot is VOID as
+  `E_RET_VOID_R2`. `state_mark` (PR 31) is not on this branch; this digest stands in for it until
+  `state_mark` lands, and is re-read at freeze (section 8).
+- **Procedure.** `run_row(order, arm, seed=0)`: one scratch brain; for each problem in the registered order,
+  `arm.teach`, `arm.sleep`, then the brain's save (close's flush sequence without the close; the chat checkpoint and
+  the reservoir record must write, posed actors come back from the journal at boot), then the width row of the
+  reservoir and of every posed actor's pool. After the last, a child process boots the same scratch home and reads
+  every problem once in the registered order, learning OFF; the FIRST is the headline. A read on another seed than
+  the actor was taught on refuses `G9_SEED_MISMATCH`.
+- **Split.** c1d and ac1d read `future`; the rest read `validation` over the taught items ("recall"). `future` is
+  shared with A14's retention sets (`growth_loop.py` binds them for every older task), so under an arm that runs
+  A14's select it is NOT held-out; until a dedicated E-RET split is registered, those reads are labelled recall.
+- **Seeds.** Only make_brain's nondeciding fixture seed 0; anything else refuses `G9_SEED_UNREGISTERED`. The freeze adds
+  seed blocks by a dated line. The tests' constructed arm admits its units with the existing fixture's admission seed
+  9000 (`tests/test_g9_posed_actor.py`), inside 9000-9999: the integrator's G9 carve (R1.9 C4) leaves 9000 out.
+
+Not built: the arms (`arm.teach`/`arm.sleep`, prereg section 6 item 1), decision 2's trial-on-copy guard (section 7),
+R-RECURRENT-VISIBLE, C-COST, a dedicated E-RET split for the combos, the rewirer's state in the digest.
+
+Review, 2026-12-14: lenses C (records) and D (code as built) returned CONFIRM WITH FOLDS on 8594800. Folded: booted
+state check (C1, D1), split wording (C2), every problem read in order (C3), close's flush sequence (C4), exact digest
+form (C5), reservoir in the digest (C6), section 8 dated line (C7), seed 9000 disclosure and a planted seed outside
+9000-9999 (C8), seed mismatch refusal (D2), a fresh-process VOID test (D3), fixed child module name (D4), named
+timeout (D5), R2 fault VOID (D6), save docstring (D7), a planted return-port move (D8). Declined: none. Owed: a
+registered E-RET split; `state_mark` in place of this digest at freeze.

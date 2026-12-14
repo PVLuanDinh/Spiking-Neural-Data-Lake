@@ -260,7 +260,8 @@ def test_legacy_layer_holds_exactly_the_moved_modules_and_the_provider_returns_i
     # with draft PR 28 merged in, six G10 REGIONS-only rows (g10_arms, g10_design,
     # problem_generator, g10_generator_dev, g10_shared_weights, sealed_exam): 362
     # (measured by import on the branch head).
-    assert len(S._MOVED) == 362 and "claustrum" not in S._MOVED
+    # 2026-12-14 (G9 re-cut run thread): instruments.g9_recut_run: 363.
+    assert len(S._MOVED) == 363 and "claustrum" not in S._MOVED
     assert {"grower", "organoid_ingest", "p5b_gate", "rpe_charge", "readout_staleness"} <= set(
         S._MOVED
     )  # A-m2
