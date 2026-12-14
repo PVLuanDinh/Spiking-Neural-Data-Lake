@@ -854,3 +854,9 @@ lines; whether it changes their answers is NOT YET MEASURED, since no learner so
    `test_held_by_structure_is_pinned_to_one_turn_one_tick_reset_reads`.
 4. **NOT YET REACHABLE covers reservoir and join legs only.** A leg where a grown unit reaches the owner through its
    feed or return port is outside this census and keeps its own status under R1.20.
+
+### R1.23 Lifting amendment, dated 2026-12-14 (DRAFT, pre-data, UNCERTIFIED; owes reviewers C and D)
+
+The lifting amendment for R1.21, R1.22, the T117a line (section 6 item 1, R1.1, R1.6), joins-off pilots, the
+retention endpoint (E-RET), the 2026-12-14 tie rule (presized twin = A5 / leg L2; cost leg C-COST) and decision 2 is
+`LIFTING-AMENDMENT-1214.md` in this folder. Until C and D confirm it, every line above stands as written.
