@@ -162,3 +162,42 @@ def test_r2_scan_finds_an_engine_construction(tmp_path):
 def test_main_self_check_passes(capsys):
     assert p.main([]) == 0
     assert "p9e_ab self-check" in capsys.readouterr().out
+
+
+def test_between_form_pair_is_one_two_sided_entry():
+    e = p.holm_entries(
+        {("c", "GF-R", "D_pre"): 0.01, ("c", "GF-R", "GF-W"): 0.02, ("c", "GF-W", "GF-R"): 0.9}
+    )
+    assert e == {("c", "GF-R", "D_pre"): 0.01, ("c", "GF-R", "GF-W"): 0.04}
+
+
+def test_r4_and_sham_notes_both_kept_and_control_loss_noted():
+    run = p.fixture_run()
+    f = run["problems"]["c1d"]["forms"]["GF-R"]
+    f["RANDOM"]["grid"] = [1, 2, 8]
+    f["SHAM"]["R"][0] = 19.0
+    note = p.read_stage2(p.STAGE1_SIGNED, run, floor=1.0, contrast_count=2)["notes"]["c1d/GF-R"]
+    assert "P9-R4" in note and "SHAM" in note
+    run = p.fixture_run()
+    run["problems"]["c1d"]["forms"]["GF-R"]["RANDOM"]["escaped_loss"] = 1
+    r = p.read_stage2(p.STAGE1_SIGNED, run, floor=1.0, contrast_count=2)
+    assert "RANDOM" in r["notes"]["c1d/GF-R"]
+
+
+def test_ladder_mean_bar_replaces_the_block_for_es1_only():
+    arms = p.fixture_arms(e_rows=p.fixture_rows(plain=0.06), m_rows=p.fixture_rows(plain=0.06))
+    arms["S1-E"]["ladder_mean_pass"] = dict.fromkeys(p.JUDGED_RUNGS + (65536,), True)
+    arms["S1-M"]["ladder_mean_pass"] = dict.fromkeys(p.JUDGED_RUNGS, True)
+    r = p.read_stage1(arms, p.PART_B)
+    assert r["arms"]["S1-E"]["binding"] == 16384 and r["arms"]["S1-M"]["binding"] is None
+
+
+def test_missing_g11_key_refuses_and_problem_with_no_form_is_not_read():
+    run = p.fixture_run()
+    del run["problems"]["c1d"]["forms"]["GF-R"]["RANDOM"]["g11"]
+    with pytest.raises(p.P9eRefused, match="P9-R9"):
+        p.read_stage2(p.STAGE1_SIGNED, run, floor=1.0, contrast_count=2)
+    run = p.fixture_run()
+    run["problems"]["c1d"]["forms"]["GF-R"] = None
+    r = p.read_stage2(p.STAGE1_SIGNED, run, floor=1.0, contrast_count=2)
+    assert r["problems"]["c1d"]["outcome"] == "NOT_READ"

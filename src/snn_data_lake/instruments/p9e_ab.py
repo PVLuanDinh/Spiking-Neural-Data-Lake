@@ -165,9 +165,10 @@ def read_stage1(arms, part_b, dev_seeds=()):
     stage_void = False
     for name, arm in arms.items():
         rungs = {int(r): read_rung(rows) for r, rows in arm["rungs"].items()}
-        for r, ok in (arm.get("ladder_mean_pass") or {}).items():
-            rr = rungs[int(r)]
-            if rr["status"] in ("PASS", "FAIL"):  # the ladder's mean bar replaces the block's
+        ladder = arm.get("ladder_mean_pass") if name == "S1-E" else None  # E.S1 as built only
+        for r, ok in (ladder or {}).items():
+            rr = rungs.get(int(r), {})
+            if rr.get("status") in ("PASS", "FAIL"):  # the ladder's mean bar replaces the block's
                 rr["mean_bar_source"] = "ladder"
                 rr["status"] = "PASS" if ok and rr["tail_ub"] <= TAIL_SHARE else "FAIL"
         reds = _arm_reds(name, arm, part_b, dev_seeds)
@@ -220,6 +221,18 @@ def holm(pvalues, m):
     return passed
 
 
+def holm_entries(pvals):
+    """{(pid, form, "D_pre"|"D_rand"): p, (pid, f, g): p one-sided f beats g} -> Holm entries. A between-form
+    pair's direction is not fixed in advance: one entry per unordered pair, two-sided (2 x smaller p)."""
+    out = {}
+    for k, p in pvals.items():
+        if k[2] in ("D_pre", "D_rand"):
+            out[k] = p
+        else:
+            out[(k[0], *sorted(k[1:]))] = min(1.0, 2 * min(p, pvals[(k[0], k[2], k[1])]))
+    return out
+
+
 def _p(diffs):
     """One-sided p of mean(diffs) > 0. Zero variance is DEGENERATE and decided as paired_contrast.contrast
     decides it: p = 0 iff the common value is > 0."""
@@ -262,7 +275,7 @@ def preconditions(stage1, run):
     for pid, prob in run["problems"].items():
         if any(r["reader_pin"] != pin for r in _recs(prob)):
             raise P9eRefused("P9-R3", f"problem {pid}: an arm ran another reader pin")
-        if any(r["g11"] is None for r in _recs(prob)):
+        if any(r.get("g11") is None for r in _recs(prob)):
             raise P9eRefused("P9-R9", f"problem {pid}: an arm has no G11 cost record (2.1 item 4)")
     return sorted(pid for pid, s in screen["solved_without_growth"].items() if not s)
 
@@ -308,14 +321,7 @@ def read_stage2(stage1, run, floor, contrast_count):
                 d = _diffs(run_forms[g]["F"], run_forms[f]["F"], f"{pid}/{f}/{g}")  # > 0: f smaller
                 pvals[(pid, f, g)], means[(pid, f, g)] = _p(d), sum(d) / len(d)
                 pvals[(pid, g, f)], means[(pid, g, f)] = _p([-x for x in d]), -sum(d) / len(d)
-    # a between-form pair's direction is not fixed in advance: one Holm entry, two-sided at alpha
-    unordered = {}
-    for k, p in pvals.items():
-        if k[2] in ("D_pre", "D_rand"):
-            unordered[k] = p
-        else:
-            key = (k[0], *sorted(k[1:]))
-            unordered[key] = min(1.0, 2 * min(p, pvals[(k[0], k[2], k[1])]))
+    unordered = holm_entries(pvals)
     holm_pass = holm(unordered, contrast_count)
 
     def passed(k):
@@ -341,7 +347,8 @@ def read_stage2(stage1, run, floor, contrast_count):
             elif rnd and not pre:  # presized ties only when D_pre could have shown the effect
                 r = "PRESIZED_TIES" if mde.get("D_pre", math.inf) <= floor else "INCONCLUSIVE"
             else:
-                r = "INCONCLUSIVE" if max(mde.values(), default=0) > floor else "NOT_CREDITED"
+                unpowered = not mde or max(mde.values()) > floor  # an unknown mde is never a null
+                r = "INCONCLUSIVE" if unpowered else "NOT_CREDITED"
             if a["F"]["escaped_loss"]:
                 r = "HARM"
             harmed = [c for c, rec in a.items() if c != "F" and rec["escaped_loss"]]
@@ -379,7 +386,10 @@ def _share(rec):
 
 def _outcome(pid, per, prob, passed):
     res = {"forms": per}
-    if per and all(v["reading"] == "VOID" for v in per.values()):
+    if not per:
+        res["outcome"] = "NOT_READ"  # no form ran on this problem: P2 debt, not a null
+        return res
+    if all(v["reading"] == "VOID" for v in per.values()):
         res["outcome"] = "VOID"  # not a null: nothing was read
         return res
     credited = sorted(f for f, v in per.items() if v["reading"] == "CREDITED")
