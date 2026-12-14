@@ -351,3 +351,23 @@ form (C5), reservoir in the digest (C6), section 8 dated line (C7), seed 9000 di
 9000-9999 (C8), seed mismatch refusal (D2), a fresh-process VOID test (D3), fixed child module name (D4), named
 timeout (D5), R2 fault VOID (D6), save docstring (D7), a planted return-port move (D8). Declined: none. Owed: a
 registered E-RET split; `state_mark` in place of this digest at freeze.
+
+## Owed items closed, 2026-12-14 (branch `claude/g9-eret-owed-1214` off 15ee3f67; UNCERTIFIED, pre-data)
+
+These lines supersede the "Built" section's `state_mark` and "Split" lines, and section 8's "`state_mark` is still owed".
+
+- **`state_mark`.** `OwnedPartDReader.state_mark` is ported from PR 31 (`claude/project-thread-a4e6s9`) into
+  `readout/posed_problem.py`, with the line that binds `reader.return_port` to the actor's port. Its content is
+  `[learner._snapshot(), solved stamp, return-port weights]`; this slice has no solved stamp, so that slot is None
+  until PR 31 lands (that landing will conflict on these lines; keep PR 31's version). E-RET's learning digest is now
+  each posed reader's `state_mark`, the chat learner's weights and the reservoir's size and params. Editing
+  `posed_problem.py` changes its own source receipt, so posed checkpoints saved by an earlier build are refused at
+  boot, as for any edit to that file.
+- **Held-out set for c1d and ac1d.** No separate set can be carved: G2 partitions the 16 combos 8/2/3/3 into
+  teach/validation/future/future_d (`delayed_cue.SPLIT_SIZES`, "counts only go up"), and `future_d` is G6(d)'s
+  learner-free set. The "Built" section's claim that `future` is not held-out under A14 is withdrawn after reading
+  `joint_mask_search.RetentionSets.for_problem`: A14 SELECTS on `validation`; `future` is its one-shot FINAL judge
+  (refused on the Brain-bound adapter as `G9_RETENTION_FINAL_UNRECORDED`). Teaching never draws `future`, and E-RET's
+  read moves no weight (`learning_off`). So E-RET reads `future` on the combos, labelled held-out, and the driver
+  re-checks per seed that `future` is disjoint from teach and validation (`G9_ERET_NOT_HELD_OUT`, red planted).
+  A14's final judge and E-RET each read `future` once; neither teaches, so neither spends the other's held-out status.

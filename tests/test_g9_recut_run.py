@@ -123,3 +123,34 @@ def test_run_row_refuses_a_join_at_sleep():
 
     with pytest.raises(G9RunRefused, match="^G9_POOL_WIDTH_CHANGED"):
         run_row(("ii.xor",), _Arm(join_at_sleep=True))
+
+
+def test_combo_eret_split_is_future_and_refuses_a_partition_that_leaks(monkeypatch):
+    from snn_data_lake.instruments import delayed_cue as dc
+    from snn_data_lake.instruments.g9_recut_run import G9RunRefused, eret_split
+    from snn_data_lake.instruments.taught_problems import PROBLEMS
+
+    assert eret_split(PROBLEMS["c1d"], 0) == ("future", "held-out")
+    assert eret_split(PROBLEMS["ac1d"], 0) == ("future", "held-out")
+    assert eret_split(PROBLEMS["ii.xor"], 0) == ("validation", "recall")
+    real = dc.combo_partition
+
+    def leaking(family, seed):
+        parts, draws = real(family, seed)
+        return {**parts, "future": parts["teach"][:1] + parts["future"][1:]}, draws
+
+    monkeypatch.setattr(dc, "combo_partition", leaking)
+    with pytest.raises(G9RunRefused, match="^G9_ERET_NOT_HELD_OUT"):
+        eret_split(PROBLEMS["c1d"], 0)
+
+
+def test_state_mark_moves_on_teaching_and_on_the_return_port_only():
+    with _private_brain() as (brain, _):
+        _, _, actor = _bind(brain)
+        assert actor.reader.return_port is actor.port
+        before = actor.reader.state_mark()
+        _teach(brain, actor)
+        taught = actor.reader.state_mark()
+        assert taught != before
+        actor.port.weights[0] += 1.0
+        assert actor.reader.state_mark() != taught

@@ -92,18 +92,13 @@ def _plain(obj):
 
 
 def learning_digest(brain):
-    """sha256 of every posed learner's state_dict and return-port weights and the chat learner's
-    weights: what a teaching read would move (a read's own counters and clock are not in it)."""
+    """sha256 of every posed reader's `state_mark` (its learner, solved stamp and return-port
+    weights), the chat learner's weights and the reservoir's size and params: what a teaching read
+    would move (a read's own counters, clock and port context are not in it)."""
     state = {
         "reservoir": [int(brain.reservoir.n), int(brain.reservoir.params_fingerprint())],
         "chat": brain.brain._ixn.weights(),
-        "posed": {
-            pid: {
-                "learner": actor.reader.learner.state_dict(),
-                "port": None if actor.port is None else list(actor.port.weights),
-            }
-            for pid, actor in sorted(brain._g9_actors.items())
-        },
+        "posed": {pid: a.reader.state_mark() for pid, a in sorted(brain._g9_actors.items())},
     }
     text = json.dumps(state, sort_keys=True, separators=(",", ":"), default=_plain)
     return hashlib.sha256(text.encode()).hexdigest()
@@ -121,10 +116,21 @@ def learning_off(digest, read):
     return result
 
 
-def eret_split(problem):
-    """Held-out where real held-out items exist (the combos, c1d and ac1d: their `future` split);
-    otherwise recall of the taught items (the `validation` read of the teach items)."""
-    return ("future", "held-out") if problem.kind == "combo" else ("validation", "recall")
+def eret_split(problem, seed):
+    """E-RET's split. The combos (c1d, ac1d) read `future`, held-out: G2 partitions the 16 combos
+    8/2/3/3 into teach/validation/future/future_d (`delayed_cue.SPLIT_SIZES`, counts only go up),
+    so no fifth split fits; teaching never draws `future`, A14 selects on `validation` and keeps
+    `future` for its one-shot final judge, and E-RET's read moves no weight (`learning_off`). The
+    partition is re-checked here: `future` must be disjoint from teach and validation, else
+    `G9_ERET_NOT_HELD_OUT`. The rest read `validation` over the taught items, as recall."""
+    if problem.kind != "combo":
+        return "validation", "recall"
+    from snn_data_lake.instruments import delayed_cue as dc
+
+    parts, _ = dc.combo_partition(problem.family, seed)
+    if set(parts["future"]) & (set(parts["teach"]) | set(parts["validation"])):
+        raise G9RunRefused(f"G9_ERET_NOT_HELD_OUT: {problem.id} seed {seed} future overlaps")
+    return "future", "held-out"
 
 
 def eret_read(brain, problem_id, seed):
@@ -136,7 +142,7 @@ def eret_read(brain, problem_id, seed):
     actor = brain._g9_actors[problem_id]
     if actor.reader.seed != seed:  # the read's items (a combo's held-out set) follow the seed
         raise G9RunRefused(f"G9_SEED_MISMATCH: taught on {actor.reader.seed}, read on {seed}")
-    split, kind = eret_split(problem)
+    split, kind = eret_split(problem, seed)
 
     def route(episode):
         return brain.read_part_d_episode(
