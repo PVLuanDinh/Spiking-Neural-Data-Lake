@@ -681,7 +681,9 @@ def test_held_by_structure_is_pinned_to_one_turn_one_tick_reset_reads():
         pool.percept(x)
     fork = pp.reservoir_fork(pool)
     assert not np.any(fork._kt.state.arrays["v"]) and not np.any(fork._s) and fork.count == 0
-    effect = inspect.getsource(pp.PosedActor._effect)
+    # the H ruling split the teach/read body out of _effect into _pose (called by _effect)
+    assert "self._pose(" in inspect.getsource(pp.PosedActor._effect)
+    effect = inspect.getsource(pp.PosedActor._pose)
     assert "pool.reset_carriers()" in effect and "pool.count = 0" in effect
 
 

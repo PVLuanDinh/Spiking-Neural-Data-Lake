@@ -358,13 +358,18 @@ REACH_CENSUS = {
 
 def posed_read_conditions():
     """The posed read's conditions as built: the pool's read length (PD_POOL_CONFIG T_in) and
-    whether PosedActor._effect resets the fork's carriers per event."""
+    whether PosedActor._effect resets the fork's carriers per event (on the H ruling's tree the
+    teach/read body is PosedActor._pose, which _effect calls around its cold-read restore)."""
     import inspect
 
     from snn_data_lake.instruments.g5_readout_cells import PD_POOL_CONFIG
     from snn_data_lake.readout.posed_problem import PosedActor
 
-    effect = inspect.getsource(PosedActor._effect)
+    effect = "".join(
+        inspect.getsource(getattr(PosedActor, name))
+        for name in ("_effect", "_pose")
+        if hasattr(PosedActor, name)
+    )
     return {
         "T_in": int(PD_POOL_CONFIG["T_in"]),
         "reset_per_event": "pool.reset_carriers()" in effect and "pool.count = 0" in effect,
@@ -750,7 +755,32 @@ RESERVOIR_READ_SITES = {
     "engine/brain.py::Brain._flush_reservoir": "persistence: the reservoir record; no held items",
     "engine/brain.py::Brain._restore_reservoir": "persistence: restore; no held items",
     "engine/brain.py::Brain._reservoir_of": "accessor handed to posed readers (judged below)",
-    "engine/brain.py::Brain._g9_apply_source": "posed readers: judged via posed_problem.pool_readers",
+    "engine/brain.py::Brain._g9_door": (
+        "posed readers (the one posed check-and-effect body; _g9_apply_source delegates here): "
+        "judged via posed_problem.pool_readers"
+    ),
+    "engine/brain.py::Brain._g9_port_join": (
+        "posed readers (multi-problem port bind): hands the accessor to a staged PosedActor; judged "
+        "via posed_problem.pool_readers"
+    ),
+    "engine/brain.py::Brain._g9_population_admit": (
+        "posed readers (shared admit): hands the accessor to a staged PosedActor; judged via "
+        "posed_problem.pool_readers"
+    ),
+    "engine/brain.py::Brain._g9_copy_slice": (
+        "posed readers (trial fork copies): hands the accessor to restored actor copies; judged via "
+        "posed_problem.pool_readers"
+    ),
+    "engine/brain.py::Brain._g9_pool_structure": (
+        "fingerprint of a reset fork's structure (posed open/fault check); reads no line; no held items"
+    ),
+    "instruments/ci1_driver.py::brain_header": "CI1 experiment driver: header pins; not live",
+    "instruments/ci1_driver.py::front_end_provenance": "CI1 experiment driver: W_in crc; not live",
+    "instruments/ci1_driver.py::pool_digest": "CI1 experiment driver: end-state digest; not live",
+    "instruments/ci1_driver.py::run_task": (
+        "CI1 experiment driver on the caller's per-seed home: drives the wake ticks; no held items; "
+        "not live"
+    ),
     "engine/brain.py::Brain._g9_replay_event": "posed readers: judged via posed_problem.pool_readers",
     "engine/brain.py::Brain._g9_restore_carriers": (
         "posed readers (PR 30 2019e255 restore path): judged via posed_problem.pool_readers"
