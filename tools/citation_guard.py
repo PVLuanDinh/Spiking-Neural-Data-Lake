@@ -155,6 +155,14 @@ EXEMPT = {
         "resolver where it would blind the gate to a whole class. Verified by hand: "
         "`git ls-files | grep sensor_reading` returns the integrations/ path."
     ),
+    "specs/022-unified-brain-arc/evidence/g10-capacity-latency-why-look-RESULT-2026-12-06.md:9": (
+        "SIGNED RECORD (A+B, 2026-12-06 05:21Z); its body is not edited. The line records how the run was "
+        "made: `instruments/g10_latency_look.py` overlaid as an untracked file in a scratch worktree, named "
+        "by its blob 50cf5340810c4545eb9006b281f4d64dccac7096. That blob is in this repository, and the "
+        "instrument is tracked on draft PR 44 (branch claude/g10-engine-binder-1205), which is not landed. "
+        "Retire this entry when PR 44 lands and the path resolves. Added 2026-12-14 (G10 prereg r24, "
+        "reviewer B's B5)."
+    ),
 }
 
 # Prefixes that are not repo paths at all (upstream URLs, site-packages, other checkouts).

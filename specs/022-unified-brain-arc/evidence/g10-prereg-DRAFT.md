@@ -1098,6 +1098,10 @@ is also one of its start conditions (8e E5); none of these rows blocks the pilot
 ## 11. Battery owed (this branch; no battery has been run on it)
 
 - Docs: citation_guard, doc_command_guard, and sample_size_gate once this file carries a freeze marker.
+- (r24, reviewer B's B5) `tools/citation_guard.py` exited 1 on this branch. The signed record
+  `g10-capacity-latency-why-look-RESULT-2026-12-06.md` line 9 names `instruments/g10_latency_look.py`, which is
+  tracked only on draft PR 44. The record's body is not edited. The line is exempted in the guard's own `EXEMPT`
+  table, with its reason and a retirement condition (PR 44 lands). The guard was re-run green after the exemption.
 - Tests added, run green only in the cloud environment, never in a battery: `tests/test_sealed_exam.py`,
   `tests/test_selfbuild_setting_kind.py`, `tests/test_selfbuild_selector_untrained.py`, `tests/test_g10_design.py`,
   `tests/test_g10_arms.py`. Re-run with them: `tests/test_p4b_sidecar_migration.py`, `tests/test_selfbuild_route.py`
