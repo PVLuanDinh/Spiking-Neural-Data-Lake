@@ -11,8 +11,9 @@ An instrument, not a mechanism. Three pieces, each owed by the lifting amendment
   * The E-RET validity reds (section 5): (a) `eret_pool_void`: the fresh process's pool must match the
     saved pool's size and params fingerprint AND `Brain._reservoir_restore_note` must be None (a refused
     record boots a fresh pool from the seed, which would pass a size check vacuously), else the read is
-    VOID and named; (b) `learning_off`: the learning digest (every posed learner's `state_dict`, its
-    return-port weights and the chat learner's weights) must be byte-equal before and after the read,
+    VOID and named; (b) `learning_off`: the learning digest (every posed reader's `state_mark`: its
+    learner `_snapshot`, solved stamp and return-port weights; the chat learner's weights; the
+    reservoir's size and params) must be byte-equal before and after the read,
     else `E_RET_TAUGHT` refuses it.
   * `run_row`, the E-RET procedure (plan row G9's retention note): the registered problems are taught
     to one scratch brain in the registered order, each followed by the arm's sleep and the brain's
@@ -122,7 +123,8 @@ def eret_split(problem, seed):
     so no fifth split fits; teaching never draws `future`, A14 selects on `validation` and keeps
     `future` for its one-shot final judge, and E-RET's read moves no weight (`learning_off`). The
     partition is re-checked here: `future` must be disjoint from teach and validation, else
-    `G9_ERET_NOT_HELD_OUT`. The rest read `validation` over the taught items, as recall."""
+    `G9_ERET_NOT_HELD_OUT` (true by construction today, one permutation cut four ways; a guard
+    against an edited partition, never a runtime finding). The rest read `validation` over the taught items, as recall."""
     if problem.kind != "combo":
         return "validation", "recall"
     from snn_data_lake.instruments import delayed_cue as dc

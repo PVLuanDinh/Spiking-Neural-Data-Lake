@@ -5,7 +5,7 @@ Constructed arms on make_brain's nondeciding fixture seed 0; no campaign seed is
 
 import pytest
 import test_module_home_isolation
-from test_g9_posed_actor import _bind, _teach
+from test_g9_posed_actor import _bind, _episode, _teach
 from test_r2_replay_hydration import _private_brain
 
 _post_test_homes = test_module_home_isolation.post_test_homes
@@ -152,5 +152,50 @@ def test_state_mark_moves_on_teaching_and_on_the_return_port_only():
         _teach(brain, actor)
         taught = actor.reader.state_mark()
         assert taught != before
+        from snn_data_lake.instruments.taught_problems import Turn
+
+        brain.read_part_d_episode(
+            actor.factory["problem_id"],
+            tuple(Turn(t.text, t.role, None) for t in _episode()),
+            neuron_mask=[True] * len(actor.reader.learner.neurons),
+            return_mask=[True] * len(actor.port.rows),
+            return_neutered=False,
+        )
+        assert actor.reader.state_mark() == taught
         actor.port.weights[0] += 1.0
         assert actor.reader.state_mark() != taught
+
+
+def test_a_clean_combo_read_is_held_out_through_learning_off():
+    from snn_data_lake.instruments.g9_recut_run import eret_read
+    from snn_data_lake.instruments.taught_problems import PROBLEMS
+
+    with _private_brain() as (brain, _):
+        labels = list(brain.brain._ixn.responses)
+        brain.bind_part_d_reader(
+            {
+                "problem_id": "c1d",
+                "labels": labels,
+                "seed": 0,
+                "arm": "RSTDP_BRAIN",
+                "population_origin": "born",
+                "units": [],
+                "birth_rows": [],
+                "w_feed": [[] for _ in range(256)],
+                "t_post_g": 15.0,
+                "source_signs": {label: 1 for label in labels},
+                "attachments": [],
+                "out_eligible": [],
+            }
+        )
+        actor = brain._g9_actors["c1d"]
+        episode = next(iter(PROBLEMS["c1d"].teach_epochs(0, 1)))[0]
+        brain.learn_part_d_episode(
+            "c1d",
+            episode,
+            neuron_mask=[True] * len(actor.reader.learner.neurons),
+            return_mask=[],
+            return_neutered=False,
+        )
+        row = eret_read(brain, "c1d", 0)
+        assert (row["split"], row["kind"]) == ("future", "held-out") and row["n"] > 0

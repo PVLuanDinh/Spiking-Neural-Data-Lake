@@ -371,3 +371,13 @@ These lines supersede the "Built" section's `state_mark` and "Split" lines, and 
   read moves no weight (`learning_off`). So E-RET reads `future` on the combos, labelled held-out, and the driver
   re-checks per seed that `future` is disjoint from teach and validation (`G9_ERET_NOT_HELD_OUT`, red planted).
   A14's final judge and E-RET each read `future` once; neither teaches, so neither spends the other's held-out status.
+
+Review, 2026-12-14: lenses C and D returned CONFIRM WITH FOLDS on 24c65bd61 (C agrees its earlier A14 fold was wrong).
+Folded: the disjointness red is a guard against an edited partition, true by construction today (C2, D4); when A14's
+durable final-consumption record is built it is keyed to A14's judgment only, and E-RET's learning-OFF read neither
+counts as that consumption nor is blocked by it (C3); H and E were chosen on DEV_SEEDS 8000-8003's `future`
+(`taught_campaign.dev_measurement`), never on a G9 seed, so held-out status is per seed (C4); a clean c1d read runs
+through `learning_off` as held-out, and a clean read leaves `state_mark` unchanged (D1, D2); docstrings (C1, D3).
+Declined: D5 (`self.return_port = None` in the reader's constructor): it widens the conflict with PR 31, whose version
+is kept at that landing. Noted (D): a scratch home must not cross branches, since every edit to `posed_problem.py`
+changes its source receipt.
