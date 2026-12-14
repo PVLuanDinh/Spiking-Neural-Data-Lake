@@ -1,4 +1,4 @@
-# G5 Part D2: the return path (PD-R4). Design DRAFT r1, 2026-12-14 (pre-data; not appended to the frozen plan)
+# G5 Part D2: the return path (PD-R4). Design DRAFT r2, 2026-12-14 (pre-data; PD-P2's part frozen by the D2-PD-P2 amendment)
 
 UNCERTIFIED draft on branch `claude/g5-d2-1214` (off draft PR 89, `claude/project-thread-h3yg19` 8a117428, the
 compose tree that carries G3's port). Not to merge. No D2 seed (11430-11455) and no PD-P2 seed (11464-11471) has
@@ -132,10 +132,36 @@ r0 (6f0b29bb) was read by two reviewer subagents.
   - The plan lens asked that the D2 amendment be reviewed before any planted run. This r1 therefore asks for that
     review (cloud reviewers A and B, or two fresh reads) before 11464-11471 is queued.
 
+### r1 reads (2026-12-14, two fresh reviewer subagents, both at b4fc9425)
+
+The r0 reads above did not cover r1, so r1 had two fresh reads.
+- **Code lens: CONFIRM WITH CHANGES.** It confirmed the arms, the MET rule, read_pd_p2, admission and isolation.
+  Mutations of NEUTER, ZERO and LATE were caught. Its findings:
+  - H1: a crash on one seed lost the whole block;
+  - H2: `--out` was opened only after the seeds had run;
+  - M1: a live-lake change threw the records away;
+  - M2: there was no red on the MET predicate;
+  - L1-L4: provenance, a wrong reason, the self-check's go red, and fault checks.
+
+  All of these are folded in bed02c5c (per-seed records fsynced as each seed ends, the out file reserved before any
+  seed, the read refused but the records kept, `met_rule` with one red per clause, git HEAD and stamps).
+- **Plan lens: CONFIRM WITH CHANGES.** It confirmed H1-H2 and M4 of r0 as resolved, and H3 and M2-M3 as only stated.
+  Its findings:
+  - 1 (HIGH): D.5 reserves 11464-11471 for the neuter and time-shuffle reds;
+  - 2 (HIGH): the MET rule was not frozen in the plan;
+  - 3: what a NOT MET means;
+  - 4: the record could be lost or not tied to the code;
+  - 5: the go and board references were not recorded.
+
+  1-3 and the "brain-free" correction are in the dated amendment D2-PD-P2 appended to `g5-readout-variants.md`. 4-5 are
+  in bed02c5c.
+
+Both readers are asked to re-read r2 (the amendment plus bed02c5c) before 11464-11471 runs.
+
 ## 6. What may run now
 
 - **Fixture seeds 261100-261107:** cloud, free.
-- **PD-P2 on the planted block 11464-11471:** waits for a read of this r1 that confirms it, the lead's written go and a
-  board check. It is a positive control of the instrument's chat channel, not a D2 claim. About 1 minute on one
+- **PD-P2 on the planted block 11464-11471:** waits for both readers to confirm r2, the lead's written go, a board check
+  and the run's `--go-ref` / `--board-ref`. The command is in amendment D2-PD-P2 section P2.6. It is a positive control of the instrument's chat channel, not a D2 claim. About 1 minute on one
   machine.
 - **No D2 seed (11430-11455).**
