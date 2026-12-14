@@ -148,10 +148,10 @@ def test_self_check():
     assert x.main([]) == 0
 
 
-def test_r3_grown_relays_are_never_sources():
-    assert x.K == 1 and x.FIT_EPOCHS == 0 and x.GROWN_SOURCES is False
+def test_r4_grown_units_keep_planted_sources_only():
+    assert x.K == 2 and x.LINK_RULE == "keep" and x.GROWN_SOURCES is False
     r = x.run_cell(DEV[1], "CORRECT", x.planted_record(), budget=3, epochs=1)
-    assert all(n == 1 for n in r["links"])
+    assert r["link_rule"] == "keep" and all(1 <= n <= 2 for n in r["links"])
     assert all(src < r["n_sheet"] for ids in r["sources"] for src in ids)  # planted units only
 
 
@@ -189,6 +189,26 @@ def test_r4_keep_rule_keeps_only_the_witness_on_a_forced_port_unit(monkeypatch):
     monkeypatch.setattr(x, "LINK_RULE", "keep")
     p = x.run_cell(DEV[0], "PORT", x.planted_record(), k=4, budget=1, epochs=1)
     assert p["witness_draws"][0] == [0] and p["sources"][0] == [0]  # 3 kernel-drawn decoys dropped
+    assert p["witness_kept"][0] == [0] and p["reach_any"] == 1 and p["link_rule"] == "keep"
     monkeypatch.setattr(x, "LINK_RULE", "nope")
     with pytest.raises(ValueError, match="unknown link rule"):
         x.run_cell(DEV[0], "PORT", x.planted_record(), k=4, budget=1, epochs=1)
+
+
+def test_keep_linked_never_keeps_an_inhibitory_link_and_refuses_bad_input():
+    y = [(1.0, 0.0), (0.0, 1.0)] * 2
+    items = [(yy, {1: 0 if yy[0] else None, 2: 0 if yy[1] else None, 3: 0}) for yy in y]
+    inh = gcas.Link(1, -1, -1.5, 0, 0.0, 300.0)  # separates the labels perfectly, but inhibitory
+    assert gcas.keep_linked([inh, *_links((3, 0))], 12, items) == (0.0, 1.5)
+    assert gcas.keep_linked([inh], 12, items) == (0.0,)  # no excitatory link: all zeros
+    with pytest.raises(ValueError, match="at least one link"):
+        gcas.keep_linked([], 12, items)
+    with pytest.raises(ValueError, match="one-hot"):
+        gcas.keep_linked(_links((3, 0)), 12, [((0.5, 0.5), {3: 0})])
+
+
+def test_keep_holds_reads_only_keep_port_rows():
+    row = {"cell": "PORT", "link_rule": "keep", "sources": [[0], [1]]}
+    assert x.keep_holds([row]) is True
+    assert x.keep_holds([{**row, "sources": [[0, 5]]}]) is False  # a decoy kept beside the witness
+    assert x.keep_holds([{**row, "link_rule": "frozen"}]) is None

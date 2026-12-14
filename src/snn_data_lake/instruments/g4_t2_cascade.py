@@ -14,7 +14,8 @@ sheet is g4_part_d.planted_world (witnesses 0 and 1 in a cluster at the growth s
 sheet at the record's density). Grown units are placed at the site as g4_part_d.reach_u places them,
 admitted one at a time; each draws K link sources without replacement from the planted units (r3:
 never from grown units) with p proportional to wiring_prior.attach_probabilities (W1's draw); links start at w0 (one arrival
-fires the unit) and are frozen (r2: K = 1, no fit -- a frozen relay; FIT_EPOCHS > 0 fits them by fit_linked); after each admission the arm is taught one attempt
+fires the unit); r4 keeps the draws grown_cascade.keep_linked scores best on the taught labels (K = 2, LINK_RULE
+"keep"; r2/r3 kept one frozen relay, K = 1) and freezes them; after each admission the arm is taught one attempt
 of E epochs. U = admitted grown units when the attempt solves validation stably; censored at budget + 1.
 
 Cells: CORRECT (the record's kernel on the planted positions), POS-SHUFFLED (positions permuted, witnesses
@@ -85,17 +86,18 @@ CELLS = ("PORT", "CORRECT", "POS-SHUFFLED", "INCAPABLE", "INCAPABLE-SHUFFLED")
 MIN_LIVE = 4  # fewer uncensored CORRECT seeds than this: REFUSED (uninformative), section 7
 PORT_BAR = 7  # PORT must solve validation AND future on at least 7 of the 8 seeds
 #: r2: link sources per grown unit (r1's K = 4: an OR of a witness and decoys never let PORT solve; design
-#: section 8). One source = a frozen relay read through the cascade.
-K = 1
+#: section 8). r2/r3: one source = a frozen relay read through the cascade; r4 (section 14): best of two.
+K = 2  # r4: two kernel draws, KEEP keeps the best (section 11's rule at 9e3 passes K = 1, 2; fails 3, 4)
 BUDGET = 64  # grown units per arm before censoring: g4_part_d.BUDGET (U_reach's budget)
 EPOCHS = 40  # epochs taught after each admission (one schedule stream across admissions; design section 2)
 #: r2: FIT_EPOCHS = 0, links frozen at birth at w0 (the one-arrival weight). r1's 20 epochs of fit_linked drove
 #: the witness link to zero or under a decoy's (design section 8); the fit path stays, unused at r2.
 FIT_EPOCHS, FIT_ETA = 0, 0.05
 #: r4 (2026-12-14): the link rule. "frozen" = r2/r3 (every drawn link kept at w0); "fit" = fit_linked for
-#: FIT_EPOCHS; "keep" = grown_cascade.keep_linked (the links whose arrival best separates the taught labels
+#: FIT_EPOCHS (r4: FIT_EPOCHS > 0 alone no longer selects the fit; re-running r1 needs LINK_RULE = "fit" too);
+#: "keep" = grown_cascade.keep_linked (the links whose arrival best separates the taught labels
 #: stay at w0, the rest drop). design section 14.
-LINK_RULE = "frozen"
+LINK_RULE = "keep"
 #: r3: grown relays are never drawn as sources (r2 on 10584: grown units entered the pool at the site and took
 #: the draws, CORRECT drew no witness in 64; a relay of a relay adds no feature at K = 1). design section 9.
 GROWN_SOURCES = False
@@ -216,6 +218,8 @@ def grow_unit(arm, label, sources, by_label, ids, record):
         lw = keep_linked(links, WINDOW, [(y, src_t) for _, y, _, src_t in items])
         links = tuple(replace(lk, weight=v) for lk, v in zip(links, lw, strict=True) if v != 0.0)
         return _checked(arm, uid, links, by_id)
+    if LINK_RULE != "fit":
+        raise ValueError(f"unknown link rule {LINK_RULE!r}")
     _, lw = fit_linked(
         [0.0] * N_CODE,
         links,
@@ -290,15 +294,26 @@ def run_cell(seed, cell, record, *, k=K, budget=BUDGET, epochs=EPOCHS, go=False,
     by_label = {lab["unit_id"]: lab for lab in labels}
     rng = np.random.default_rng(seed)
     pool, planted, grown = list(labels), {}, []
-    row = {"seed": seed, "cell": cell, "k": k, "budget": budget, "n_sheet": first}
-    drawn_witness, reach, reach_any = [], None, None
+    row = {
+        "seed": seed,
+        "cell": cell,
+        "k": k,
+        "budget": budget,
+        "n_sheet": first,
+        "link_rule": LINK_RULE,
+    }
+    drawn_witness, kept_witness = [], []
+    reach, reach_any, reach_any_drawn = None, None, None
 
     def done(**more):
         return {
             **row,
             "u_reach": reach,
-            "reach_any": reach_any,  # section 7's reach metric: first relay of witness 0 OR 1
+            "reach_any": reach_any,  # section 7's reach metric: first unit KEEPING a link to witness 0 OR 1
+            "reach_any_drawn": reach_any_drawn,  # first unit DRAWING one (r4 lens A fold 1)
             "witness_draws": drawn_witness,
+            "witness_kept": kept_witness,  # per unit, the witness ids its kept links read
+            "multi_link_units": sum(len(u.pre) > 1 for u in grown),  # ties kept as an OR (fold A5)
             "links": [len(u.pre) for u in grown],
             "sources": [[lk.source for lk in u.pre] for u in grown],
             **more,
@@ -314,10 +329,8 @@ def run_cell(seed, cell, record, *, k=K, budget=BUDGET, epochs=EPOCHS, go=False,
             if i < first and i not in planted:
                 planted[i] = sources.get(i)
         drawn_witness.append(sorted(i for i in ids if i in (0, 1)))
-        if reach_any is None and drawn_witness[-1]:
-            reach_any = t + 1
-        if reach is None and {0, 1} <= {i for d in drawn_witness for i in d}:
-            reach = t + 1  # U_reach: the grown units' links first hold both witnesses
+        if reach_any_drawn is None and drawn_witness[-1]:
+            reach_any_drawn = t + 1
         current = {u.unit_id: u for u in arm.segment}
         population = sorted(planted.values(), key=lambda u: u.unit_id) + [
             current.get(u.unit_id, u) for u in grown
@@ -326,6 +339,11 @@ def run_cell(seed, cell, record, *, k=K, budget=BUDGET, epochs=EPOCHS, go=False,
             grown.append(grow_unit(arm, g, population, by_label, ids, record))
         except ValueError as refused:  # e.g. a chain past the window: a refused row, never a crash
             return done(u=None, censored=None, state="REFUSED", why=str(refused))
+        kept_witness.append(sorted(lk.source for lk in grown[-1].pre if lk.source in (0, 1)))
+        if reach_any is None and kept_witness[-1]:
+            reach_any = t + 1
+        if reach is None and {0, 1} <= {i for d in kept_witness for i in d}:
+            reach = t + 1  # U_reach: the grown units' KEPT links first hold both witnesses
         by_label[g["unit_id"]] = g
         if GROWN_SOURCES:
             pool.append(g)
@@ -338,9 +356,19 @@ def run_cell(seed, cell, record, *, k=K, budget=BUDGET, epochs=EPOCHS, go=False,
     return done(u=budget + BATCH, censored=True, state="CENSORED")
 
 
+def keep_holds(rows):
+    """r4 lens A fold 3, the KEEP claim's own red (separate from the PORT bar): every PORT row under KEEP kept the
+    forced witness ALONE on each forced unit it grew (unit t reads witness t only). None when no row ran KEEP."""
+    port = [r for r in rows if r["cell"] == "PORT" and r.get("link_rule") == "keep"]
+    if not port:
+        return None
+    return all(srcs == [t] for r in port for t, srcs in enumerate(r["sources"][:2]))
+
+
 def reading(rows):
     """SEPARATES iff the paired contrast POS-SHUFFLED - CORRECT is MET at S = 8 and INCAPABLE is censored on
-    every seed; INCOMPLETE on a missing cell; else REFUSED (insensitive instrument)."""
+    every seed; INCOMPLETE on a missing cell; else REFUSED (insensitive instrument). Every non-INCOMPLETE
+    reading also carries `keep_holds` (None, or whether KEEP kept each forced witness alone)."""
     got = {(r["seed"], r["cell"]): r for r in rows}
     seeds = sorted({r["seed"] for r in rows})
     if (
@@ -350,26 +378,34 @@ def reading(rows):
         or any((s, c) not in got for s in seeds for c in CELLS)
     ):
         return {"reading": "INCOMPLETE"}
+    kept = keep_holds(rows)
     if any(r.get("state") == "REFUSED" for r in rows):
-        return {"reading": REFUSED, "why": "a cell was refused"}
+        return {"keep_holds": kept, "reading": REFUSED, "why": "a cell was refused"}
     port = sum(
         1 for s in seeds if got[s, "PORT"]["censored"] is False and got[s, "PORT"]["future_solved"]
     )
     if port < PORT_BAR:
         return {
+            "keep_holds": kept,
             "port_solved": port,
             "reading": REFUSED,
             "why": f"PORT solved {port}/8 < {PORT_BAR}",
         }
     live = sum(1 for s in seeds if got[s, "CORRECT"]["censored"] is False)
     if live < MIN_LIVE:  # section 7: too few uncensored CORRECT seeds to read anything
-        return {"port_solved": port, "reading": REFUSED, "why": f"uninformative: {live}/8 CORRECT"}
+        return {
+            "keep_holds": kept,
+            "port_solved": port,
+            "reading": REFUSED,
+            "why": f"uninformative: {live}/8 CORRECT",
+        }
     v = contrast(
         "POS-SHUFFLED - CORRECT",
         [got[s, "POS-SHUFFLED"]["u"] - got[s, "CORRECT"]["u"] for s in seeds],
     )
     red_holds = all(got[s, "INCAPABLE"]["censored"] for s in seeds)
     return {
+        "keep_holds": kept,
         "port_solved": port,
         "incapable_shuffled_censored": sum(
             bool(got[s, "INCAPABLE-SHUFFLED"]["censored"]) for s in seeds

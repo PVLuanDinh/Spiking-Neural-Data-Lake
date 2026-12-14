@@ -109,11 +109,13 @@ Dilution is now bounded by the number of grown units, not by the number of reach
   INCOMPLETE. B3 = the decoy departure in section 4. B8 (link weights reach about 4 x threshold; unbounded): noted,
   as the design says, the fit is the port's own rule and it carries no bound.
 
-## 7. Amendment to freeze before the written go (draft, r3; single source of truth)
+## 7. Amendment to freeze before the written go (draft, r4; single source of truth)
 
-- Unit: K = 1 link per grown unit, every input line masked, `FIT_EPOCHS = 0` (no fit), the link frozen at birth at
-  w0 = threshold x exp(1 / tau) x (1 + 1e-6), threshold 1.0, window 12. A grown unit is a frozen relay of ONE
-  planted unit, read through the cascade port at depth 1.
+- Unit (r4, section 14): K = 2 kernel draws per grown unit, every input line masked, links start at
+  w0 = threshold x exp(1 / tau) x (1 + 1e-6), threshold 1.0, window 12, and `LINK_RULE = "keep"`:
+  `grown_cascade.keep_linked` keeps the excitatory draw(s) whose arrival best separates the TAUGHT labels (ties kept
+  as an OR), drops the rest; the kept links are frozen. A grown unit is a relay of its best draw, read through the
+  cascade port at depth 1. Rows carry `link_rule` and `k`; r1-r3 rows are never pooled with r4's.
 - Pool: planted units only (`GROWN_SOURCES = False`); repeated relays of the same planted unit are allowed.
 - Growth: budget 64, E = 40 epochs per admission (2,560 at censoring), stop at the first stable solved run.
 - Geometry: sigma 30 um, lambda 100 um, a 1, c 0, density 9e3 per mm^2, um_per_step 300, chosen by section 11's
@@ -122,15 +124,20 @@ Dilution is now bounded by the number of grown units, not by the number of reach
 - Cells: PORT (unit 1 forced to relay witness 0, unit 2 witness 1, then kernel growth; bar 7 of 8 with the future
   read), PORT-D (report-only, OPEN: witness relays among the median-reach count of decoy relays), CORRECT,
   POS-SHUFFLED, INCAPABLE (red), INCAPABLE-SHUFFLED (report-only).
-- Reach metric: the first admission that relays a witness that solves on its own (section 10 fold A2), recorded
-  beside U; U_reach (both witnesses) kept as recorded.
+- Reach metric: the first admission whose KEPT links read a witness that solves on its own (section 10 fold A2;
+  r4 fold A1: kept, not drawn), recorded beside U; `reach_any_drawn`, U_reach (both witnesses, kept) and
+  `multi_link_units` (ties kept as an OR) recorded too.
+- KEEP's own red (r4 fold A3): every PORT row under KEEP keeps each forced witness ALONE (`keep_holds`). If it
+  fails on any seed, the KEEP claim below is withdrawn, whatever the PORT bar says.
 - Reading: PORT bar first, then `paired_statistic.contrast` on d = U(POS-SHUFFLED) - U(CORRECT) at S = 8 (paired t
   against T_BAR; a seed censored in both arms gives d = 0 and only lowers t; a zero-variance set is MET iff its
   value is > 0), and INCAPABLE censored on every seed. Fewer than 4 uncensored CORRECT seeds: the reading is
   REFUSED (uninformative), never RED.
-- Licence (lens A, r3 fold A1): a SEPARATES says only "a correct kernel reaches planted relays sooner than its
-  shuffled twin, and the learner turns that into an earlier solve". It does NOT certify the grown-cascade port's
-  combining (depth 1, no fit, no unit combines anything) and nothing about delays or `um_per_step`.
+- Licence (lens A, r3 fold A1; r4 fold A7): a SEPARATES says only "a correct kernel, plus label-supervised
+  best-of-K selection on the taught items, reaches planted relays sooner than its shuffled twin, and the learner
+  turns that into an earlier solve". INCAPABLE now faces selected decoys. It does NOT certify the grown-cascade
+  port's combining: no fitted or graded weights, ties are an OR, never an AND; depth 1; nothing about delays or
+  `um_per_step`. That piece of the port stays OPEN.
 - A REFUSED row in ANY cell, report-only cells included, makes the reading REFUSED (lens B r1 fold 5).
 - A source spiking at the window's last step (12) gives no relay spike inside the window: inherent, disclosed.
 - Seeds: as section 4. r1 and r2 dev rows are archived, never pooled with r3's.
@@ -278,3 +285,37 @@ What KEEP is and is not, disclosed:
   the port stays open and is named, not hidden.
 - More draws per unit (K = 4) reach a witness sooner in BOTH CORRECT and POS-SHUFFLED; the contrast is still the
   kernel's (section 13: 7/8 vs 1/8 seeds reached at K = 1).
+
+### 14.1 Folds from lens A and lens B on r4 (2026-12-14 ~23:55Z; both CONFIRM WITH FOLDS, all folded)
+
+Lens B (code): (1, high) an inhibitory link was scored as if its arrival fired the unit: KEEP now scores only
+excitatory links and always drops inhibitory ones (all zeros if none is excitatory; the planted sources here are
+all excitatory, so this is a guard, red test added); (2) an empty link list raises a named error; (3) grow_unit
+raises on an unknown rule itself, not only via run_cell; (4) the fit path now needs `LINK_RULE = "fit"` as well as
+FIT_EPOCHS > 0 (said in the constant's comment); (5) the docstring cites this section instead of quoting numbers.
+Lens B checked the arrival bound: at w0 one arrival at step a fires the unit at a + 1, so it fires inside the
+window iff a < window, KEEP's test; the r3 path is byte-identical by default.
+
+Lens A (design): no leak found (KEEP reads only `trace_items`, the 32 taught items; held and future never), the
+INCAPABLE red stays reachable (harder, it now faces best-of-K decoys), PORT is not vacuous (a forced witness competes
+with K - 1 kernel decoys). Folds: (1, high) reach is now counted from KEPT links (`reach_any`, U_reach), the drawn
+count kept as `reach_any_drawn`; (2, high) rows carry `link_rule`; (3, high, P8) KEEP's claim got its own red,
+`keep_holds` (section 7); (4) K re-checked learner-free under section 11's rule, below; (5) ties: rows report
+`multi_link_units`; the witness-plus-decoy OR needs a decoy at the witness's score, which no dev seed shows (6);
+witnesses 0 and 1 drawn together give an OR of both (CORRECT only, disclosed); an all-zero tie keeps every draw;
+(6) per-seed margins, below; (7) section 7 rewritten to r4; (8) r4 was designed after the r3 dev look on
+10584-10591, so the r4 dev look on the same seeds is NOT fresh evidence (disclosed; unexposed dev seeds were not
+used because the seed board was not checked in this thread); (9) KEEP refuses a target that is not one-hot.
+
+Margins (fold 6, `dev/keep_margin.py`, `dev/r4-keep-margins.txt`): on every dev seed 10584-10591, witnesses 0
+and 1 score 0.5 on the taught items and the best of planted decoys 2-201 scores 0.25 (the sheet holds 1,000; the
+rest were not scored). So a unit that draws a witness keeps it alone.
+
+K by section 11's rule (fold 4, learner-free, `dev/reach_check_k.py`, seeds 10500-10531, density 9e3): CORRECT
+median first draw of a witness / POS-SHUFFLED censored of 32: K = 1: 29 / 29; K = 2: 15.5 / 25; K = 3: 9.5 / 23;
+K = 4: 7 / 21. The rule (CORRECT median under 32 AND POS-SHUFFLED censored on at least 24 of 32) passes at K = 1
+and 2 and fails at 3 and 4. r4 takes the largest passing K, 2. Disclosed: this "largest passing K" clause was
+written after the K = 1 and K = 4 lines were seen (learner-free only; no learner row at K = 2 had been read). With
+the margins above, drawn reach equals kept reach here. The r4-at-K=4 learner cells started earlier (10584 CORRECT
+solved at U = 1, PORT at U = 1; 10585, 10586, 10587 CORRECT unsolved at 24-28, 10587 kept both witnesses by 16;
+10584 POS-SHUFFLED unsolved at 27) were stopped and are not pooled.

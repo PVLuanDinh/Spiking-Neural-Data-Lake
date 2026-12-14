@@ -471,17 +471,27 @@ def fit_linked(w, links, threshold, window, tau, items, eta, epochs, seed, *, ma
 
 
 def keep_linked(links, window, items):
-    """The KEEP link rule (G4 T2's positive control, 2026-12-14): keep the links whose arrival best separates the
-    taught labels, drop the rest (weight 0); a kept link keeps its start weight. `items` = [(y_onehot,
-    {source: t or None})], the sources' spike times on the KEPT, frozen population (taught data only). A link
-    ARRIVES on an item when its source fires and t + delay < window. Its score = max over labels c of
-    |P(arrive | y = c) - P(arrive | y != c)| (labels with an empty side skipped; 0.0 if none). Every link tied at
-    the top score is kept (an OR of equally informative sources), so at least one link survives. Unlike
-    fit_linked's random feedback, no link is moved toward a label the unit was not asked to carry: a witness
-    link (score 0.5 on c1d, decoys at most 0.25 on 10584-10591) is never zeroed beside a decoy."""
-    ys = [max(range(len(y)), key=y.__getitem__) for y, _ in items]
+    """The KEEP link rule (G4 T2's positive control, 2026-12-14): keep the EXCITATORY links whose arrival best
+    separates the taught labels, drop the rest (weight 0); a kept link keeps its start weight. `items` =
+    [(y_onehot, {source: t or None})], the sources' spike times on the KEPT, frozen population (taught data
+    only). A link ARRIVES on an item when its source fires and t + delay < window (at the one-arrival weight the
+    unit then fires at t + delay + 1 <= window). Its score = max over labels c of |P(arrive | y = c) -
+    P(arrive | y != c)| (labels with an empty side skipped; 0.0 if none). Every excitatory link tied at the top
+    score is kept (an OR of equally informative sources); an inhibitory link is always dropped (alone it never
+    fires the unit, beside an excitatory one it cancels it). All zeros when no link is excitatory. Unlike
+    fit_linked's random feedback, no link is moved toward a label the unit was not asked to carry (scores on
+    c1d: DESIGN-PCX-1214.md section 14)."""
+    if not links:
+        raise ValueError("keep_linked needs at least one link")
+    for y, _ in items:
+        if sorted(y) != [0.0] * (len(y) - 1) + [1.0]:
+            raise ValueError(f"keep_linked reads one-hot targets only, got {y!r}")
+    ys = [list(y).index(1.0) for y, _ in items]
     scores = []
     for lk in links:
+        if lk.weight <= 0:
+            scores.append(None)
+            continue
         a = [
             src_t.get(lk.source) is not None and src_t[lk.source] + lk.delay < window
             for _, src_t in items
@@ -493,9 +503,11 @@ def keep_linked(links, window, items):
             if on and off:
                 best = max(best, abs(sum(on) / len(on) - sum(off) / len(off)))
         scores.append(best)
-    top = max(scores)
+    live = [s for s in scores if s is not None]
+    top = max(live) if live else None
     return tuple(
-        float(lk.weight) if s >= top - 1e-12 else 0.0 for lk, s in zip(links, scores, strict=True)
+        float(lk.weight) if s is not None and s >= top - 1e-12 else 0.0
+        for lk, s in zip(links, scores, strict=True)
     )
 
 
