@@ -40,6 +40,7 @@ import sys
 BORN_N = 256  # the joins-off pilot pool (amendment section 4: "born 256 pool")
 SEEDS = {0: "make_brain's nondeciding fixture default; no campaign seed before the freeze"}
 ROW_PREFIX = "G9 ERET "
+MODULE = "snn_data_lake.instruments.g9_recut_run"
 
 #: Read statically by `gates/gradient_claim_gate.py`; never imported by it.
 GRADIENT_CLAIM = {
@@ -85,13 +86,16 @@ def eret_pool_void(saved, brain):
 
 
 def _plain(obj):
-    return obj.tolist() if hasattr(obj, "tolist") else repr(obj)
+    if hasattr(obj, "tolist"):
+        return obj.tolist()
+    raise TypeError(f"learning digest: {type(obj).__name__} has no exact plain form")
 
 
 def learning_digest(brain):
     """sha256 of every posed learner's state_dict and return-port weights and the chat learner's
     weights: what a teaching read would move (a read's own counters and clock are not in it)."""
     state = {
+        "reservoir": [int(brain.reservoir.n), int(brain.reservoir.params_fingerprint())],
         "chat": brain.brain._ixn.weights(),
         "posed": {
             pid: {
@@ -124,11 +128,14 @@ def eret_split(problem):
 
 
 def eret_read(brain, problem_id, seed):
-    """The one learning-OFF read of `problem_id` through the brain's posed read path."""
+    """The one learning-OFF read of `problem_id` through the brain's posed read path. Each read
+    journals a durable `posed_problem` read event in the scratch home; it moves no weight."""
     from snn_data_lake.instruments import taught_problems as tp
 
     problem = tp.PROBLEMS[problem_id]
     actor = brain._g9_actors[problem_id]
+    if actor.reader.seed != seed:  # the read's items (a combo's held-out set) follow the seed
+        raise G9RunRefused(f"G9_SEED_MISMATCH: taught on {actor.reader.seed}, read on {seed}")
     split, kind = eret_split(problem)
 
     def route(episode):
@@ -155,17 +162,34 @@ def _check_seed(seed):
         )
 
 
+def state_binding(brain):
+    """What the fresh process must boot back to before its read: the learning digest and every
+    posed actor's own pool (the posed read runs on it, not on `brain.reservoir`)."""
+    pools = {}
+    for pid, actor in sorted(brain._g9_actors.items()):
+        pool = actor.reader.drive._pool
+        pools[pid] = [int(pool.n), int(pool.n0), int(pool.params_fingerprint())]
+    return {"learning": learning_digest(brain), "actor_pools": pools}
+
+
 def _save(brain):
-    """The brain's save between problems: the posed learners' checkpoint and the reservoir record."""
-    if not (brain._flush_interaction_learner() and brain._flush_reservoir()):
+    """The brain's save between problems: close()'s flush sequence without the close. The chat
+    learner's checkpoint and the reservoir record must write (posed actors come back from the
+    journal at boot); growth, prototypes, circadian and coverage write when they changed."""
+    brain._flush_growth()
+    brain._flush_prototypes()
+    brain._flush_circadian()
+    reservoir = brain._flush_reservoir()
+    brain._flush_coverage()
+    if not (reservoir and brain._flush_interaction_learner()):
         raise G9RunRefused("G9_SAVE_FAILED: a checkpoint or the reservoir record was not written")
 
 
 def run_row(order, arm, *, seed=0, timeout=600):
     """E-RET for one arm and seed. `arm.teach(brain, pid)` teaches one problem (solved or paused at
     its budget) and `arm.sleep(brain)` is its sleep; the driver saves after each. Returns the row:
-    the width row at birth and after every sleep, the saved binding, the fresh process's VOID
-    reason (or None) and its read."""
+    the width row at birth and after every sleep (every posed actor's pool is checked too), the
+    saved binding, the fresh process's VOID reason (or None) and its reads, first problem first."""
     from snn_data_lake.engine.brain import make_brain
     from snn_data_lake.substrate import home
 
@@ -183,15 +207,20 @@ def run_row(order, arm, *, seed=0, timeout=600):
                 arm.sleep(brain)
                 _save(brain)
                 widths.append(pool_width_row(brain.reservoir))
-            saved = pool_binding(brain)
+                for actor in brain._g9_actors.values():
+                    pool_width_row(actor.reader.drive._pool)
+            saved = {**pool_binding(brain), **state_binding(brain)}
         finally:
             brain.close()
         env = dict(os.environ, NORD_HOME=str(private), NORD_PERSIST="1", SNDL_LIVE_HOME_GUARD="1")
-        child = [sys.executable, "-B", "-X", "utf8", "-m", __name__, "--read", order[0]]
+        child = [sys.executable, "-B", "-X", "utf8", "-m", MODULE, "--read", ",".join(order)]
         child += ["--seed", str(seed), "--saved", json.dumps(saved)]
-        done = subprocess.run(
-            child, env=env, stdin=subprocess.DEVNULL, capture_output=True, timeout=timeout
-        )
+        try:
+            done = subprocess.run(
+                child, env=env, stdin=subprocess.DEVNULL, capture_output=True, timeout=timeout
+            )
+        except subprocess.TimeoutExpired as e:
+            raise G9RunRefused(f"G9_FRESH_READ_FAILED: timeout after {timeout} s") from e
     lines = [ln for ln in done.stdout.decode().splitlines() if ln.startswith(ROW_PREFIX)]
     if done.returncode != 0 or len(lines) != 1:
         raise G9RunRefused(
@@ -202,8 +231,9 @@ def run_row(order, arm, *, seed=0, timeout=600):
     return {"seed": seed, "order": list(order), "widths": widths, "saved": saved, **fresh}
 
 
-def fresh_read(problem_id, seed, saved):
-    """The fresh-process half: boot the saved scratch brain, check (a), read with (b), close."""
+def fresh_read(order, seed, saved):
+    """The fresh-process half: boot the saved scratch brain, check (a) and the booted state, read
+    every problem once in the registered order with (b) (the first is E-RET's headline), close."""
     from snn_data_lake.engine.brain import make_brain
     from snn_data_lake.substrate import home
 
@@ -212,9 +242,14 @@ def fresh_read(problem_id, seed, saved):
     brain = make_brain(seed=seed, persist=True)
     try:
         width = pool_width_row(brain.reservoir)
-        void = eret_pool_void(saved, brain)
-        read = None if void is not None else eret_read(brain, problem_id, seed)
-        return {"fresh_width": width, "void": void, "read": read}
+        void = None if brain._r2_fault is None else f"E_RET_VOID_R2: {brain._r2_fault}"
+        void = void or eret_pool_void({k: saved[k] for k in ("n", "params")}, brain)
+        if void is None:
+            booted = state_binding(brain)
+            if booted != {k: saved[k] for k in booted}:
+                void = f"E_RET_VOID_STATE: saved {saved}, booted {booted} (regrowth or teaching)"
+        reads = None if void is not None else [eret_read(brain, pid, seed) for pid in order]
+        return {"fresh_width": width, "void": void, "reads": reads}
     finally:
         brain.close()
 
@@ -307,7 +342,7 @@ def planted_checks():
         (
             "unregistered seed refuses",
             True,
-            refuses(lambda: _check_seed(9960), "G9_SEED_UNREGISTERED"),
+            refuses(lambda: _check_seed(12345), "G9_SEED_UNREGISTERED"),
         )
     )
     return checks
@@ -315,12 +350,14 @@ def planted_checks():
 
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    ap.add_argument("--read", help="fresh-process half of run_row: the problem to read")
+    ap.add_argument(
+        "--read", help="fresh-process half of run_row: the registered order, comma-joined"
+    )
     ap.add_argument("--seed", type=int, default=0)
     ap.add_argument("--saved", help="the saved pool binding (JSON)")
     a = ap.parse_args(argv)
     if a.read:
-        row = fresh_read(a.read, a.seed, json.loads(a.saved))
+        row = fresh_read(tuple(a.read.split(",")), a.seed, json.loads(a.saved))
         print(ROW_PREFIX + json.dumps(row, sort_keys=True), flush=True)
         return 0
     bad, checks = 0, planted_checks()

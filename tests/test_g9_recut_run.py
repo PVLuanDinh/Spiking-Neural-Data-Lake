@@ -52,6 +52,16 @@ def test_a_teaching_read_refuses_and_the_posed_read_path_does_not_teach():
         with pytest.raises(G9RunRefused, match="^E_RET_TAUGHT"):
             eret_read(brain, pid, 0)
 
+        def port_moving_read(problem_id, episode, **masks):
+            actor.port.weights[0] += 1.0
+            return read(problem_id, episode, **masks)
+
+        brain.read_part_d_episode = port_moving_read
+        with pytest.raises(G9RunRefused, match="^E_RET_TAUGHT"):
+            eret_read(brain, pid, 0)
+        with pytest.raises(G9RunRefused, match="^G9_SEED_MISMATCH"):
+            eret_read(brain, pid, 1)
+
 
 def test_a_fresh_pool_never_passes_the_pool_check():
     from snn_data_lake.instruments.g9_recut_run import eret_pool_void, pool_binding
@@ -66,7 +76,7 @@ def test_unregistered_seed_and_bad_order_refuse_before_any_brain():
     from snn_data_lake.instruments.g9_recut_run import G9RunRefused, run_row
 
     with pytest.raises(G9RunRefused, match="^G9_SEED_UNREGISTERED"):
-        run_row(("ii.xor",), None, seed=9960)
+        run_row(("ii.xor",), None, seed=12345)
     with pytest.raises(G9RunRefused, match="^G9_ORDER"):
         run_row(("ii.xor", "ii.xor"), None)
 
@@ -95,7 +105,17 @@ def test_run_row_reads_the_first_problem_in_a_fresh_process():
     assert row["widths"] == [{"n": 256, "n0": 256, "joins": 0}] * 2
     assert row["fresh_width"] == {"n": 256, "n0": 256, "joins": 0}
     assert row["void"] is None, row["void"]
-    assert row["read"]["problem"] == "ii.xor" and row["read"]["n"] == 16
+    assert [r["problem"] for r in row["reads"]] == ["ii.xor"] and row["reads"][0]["n"] == 16
+
+
+@pytest.mark.pool  # spawns a brain child python
+def test_run_row_voids_a_fresh_pool_that_differs_from_the_saved_one(monkeypatch):
+    from snn_data_lake.instruments import g9_recut_run as g9
+
+    real = g9.pool_binding
+    monkeypatch.setattr(g9, "pool_binding", lambda b: {**real(b), "params": real(b)["params"] ^ 1})
+    row = g9.run_row(("ii.xor",), _Arm())
+    assert row["void"].startswith("E_RET_VOID_POOL") and row["reads"] is None
 
 
 def test_run_row_refuses_a_join_at_sleep():
