@@ -1,11 +1,30 @@
-# G10 / T141 -- compounding, self-improving, recursive; self-directed multi-step problem solving: campaign pre-registration (DRAFT r25, pilot-protocol freeze candidate)
+# G10 / T141 -- compounding, self-improving, recursive; self-directed multi-step problem solving: campaign pre-registration (r25, PILOT PROTOCOL FROZEN 2026-12-14)
 
-> **Status: DRAFT r25, a FREEZE-READY CANDIDATE for a PILOT-PROTOCOL freeze (scope: the section after this header).
-> Nothing in this file is frozen.** The freeze line is written only after reviewers A and B confirm every item of the
-> FREEZE-CHECKLIST (section 16); until then this is a draft. Run so far, none of it a claim: stage 0 (section 8a) and
-> the generator's dev read (section 8d) and the G10 looks the index lists (section 12). No claim seed has been spent.
-> *(Until r23 this line read "Status: DRAFT. Nothing in this file is frozen, and nothing has been run." written
-> 2026-12-05 before stage 0.)*
+> **Status: FROZEN 2026-12-14 as a PILOT PROTOCOL (scope: the freeze-scope section). No claim seed; claim numbers come
+> by dated pre-data amendment and a second freeze (§14).**
+> - **Freeze marker.** Frozen at the commit that writes this status line and drops "DRAFT" from the title (the
+>   convention of `e1d-plan-w-pc2.md` and `pl1-plasticity-loss.md`: a commit cannot name its own sha, so the sha is
+>   recorded with the pilot block's claim on the board and in the next commit that cites this file). The file name
+>   keeps "-DRAFT" because renaming it would break every citation of it; this line, not the name, says what the file is.
+> - **Reviewers.** The cloud finish thread's lens A and lens B (Opus subagents), 2026-12-14: on r23, A CONFIRM WITH
+>   FOLDS and B BLOCK; on r24, both CONFIRM WITH FOLDS; r25 folds all of them (sections 17 and 17b). Under the owner's
+>   rule of 2026-12-11 03:31 CST, verbatim "I approve of any decision as recommended, save that as a rule too.", the
+>   freeze proceeds on their joint recommendation, and every item marked PROPOSED inside the frozen scope stands on
+>   that recommendation. Not an owner freeze.
+> - **This commit's role.** It writes this status line; fills 8e E2's seed row and section 10's seed row with the
+>   board's claim line, quoted; ticks the section 16 items it satisfies (16a), leaving the rest visibly open; and
+>   enters reds 1-17 (section 7) and the 13a/13b reds into Part F of `PLAN-FINAL-2026-09-02.md` as row G-R10
+>   (item 16.15). Nothing was run for it, and no seed was drawn.
+> - **The pilot does NOT start.** Its start conditions 8e E5.1-E5.6, E5.8, E5.9, E5.11 and E5.12 are NOT met: none
+>   has its dated "shown" line. Only E5.7 (the board line) is shown, by this commit. The pilot cannot run, and seed
+>   53000 is not drawn, until every one of them is shown in a dated line in E5.
+> - **Later changes.** Dated pre-data amendments only (section 14 for the claim numbers). A change to the frozen scope
+>   in any other form is a new pre-registration on a fresh block.
+> - Run so far, none of it a claim: stage 0 (section 8a), the generator's dev read (section 8d) and the G10 looks the
+>   index lists (section 12). No claim seed has been spent or claimed.
+> *(Until this freeze the line read: "Status: DRAFT r25, a FREEZE-READY CANDIDATE for a PILOT-PROTOCOL freeze (scope:
+> the section after this header). Nothing in this file is frozen." Until r23 it read "Status: DRAFT. Nothing in this
+> file is frozen, and nothing has been run." written 2026-12-05 before stage 0.)*
 > - Written 2026-12-05 in a cloud thread against `origin/main` `f37dd1bf`. No brain, test, battery or gate was run.
 >   No reviewer has read this file.
 > - It implements the decisions D1-D8 and the eight design rules recorded in
@@ -122,6 +141,9 @@
 >   2026-12-01. Commits and records before r23 say T128; they mean this row.
 
 ## Freeze scope (r23, PROPOSED for A and B): a PILOT-PROTOCOL freeze, not a claim freeze
+
+*(2026-12-14, at freeze: this section's scope is the one frozen, on lens A and lens B's joint recommendation; see the
+status line. Where it says "once A and B confirm section 16", section 16a records the state of each item.)*
 
 The design cannot be frozen as a claim campaign now: its numbers (margins, effects, B, G, seed counts, caps, looks)
 come from a stream pilot that has not run, and the pilot itself is blocked (section 8, "What blocks the full
@@ -885,6 +907,11 @@ next free block of 24 replaces it by a dated line at freeze, before any seed run
 amendment for one of: the crossed check's one re-check (E8), or a pilot rerun looser for B or G (E9); never to
 replace a VOID seed (VOID seeds are counted and never retaken, sections 2 and 2b).
 
+**Board claim (dated 2026-12-14, at the pilot-protocol freeze).** The block did not collide; it is unchanged. The
+board on the owner's PC (`SEEDS.md` line 154), verbatim:
+"53000-53023 (24 seeds) | G10 stream pilot 16 (53000-53015) + reserve 8 (53016-53023), worlds 100-123; G10 pre-registration draft section 8e E2 (claude/project-thread-6o3uf8, draft PR 79); claimed at freeze, never a claim seed | claimed 2026-12-14 by battery-owed thread for the G10 thread"
+This is E5.7's "shown" line. The block is the PILOT block only; no claim seed block is claimed (section 14a).
+
 **E3. Arms (r23 narrows section 8's "FROZEN and RSI only" to what the reading rules need).** Per seed, paired, the same
 problem order: FROZEN; LOOP (rung 2's arm; its chooser values fixed at generation 0); SHAM-SELECT (for the keep-rate
 print); SHAM-RANDOM run WITH keep, every verdict recorded and never applied, with the red that its trajectory is
@@ -1005,6 +1032,10 @@ restates E4 by this arithmetic, before seed 53000. E4 is never restated from a p
 
 E5.10 does not hold up the pilot. Every other item does: each gets its own dated "shown" line before seed 53000 runs.
 
+**State at freeze (dated 2026-12-14).** Shown: E5.7 only (the board line, quoted in E2). NOT met: E5.1, E5.2, E5.3,
+E5.4, E5.5, E5.6, E5.8, E5.9, E5.11, E5.12. The pilot cannot run until each of those has its own dated "shown" line
+here. E5.10 stays a claim-freeze condition.
+
 **E6. Order of reading, and the stops (each stop is written before the pilot runs).**
 1. PRICE first (section 8, reviewer B's order): seconds and memory per generation per arm, home copy and hashing
    time, one fork, one sitting, the home's size, CPU per tick and per replay step (a price; never used to re-pin a
@@ -1119,7 +1150,7 @@ is also one of its start conditions (8e E5); none of these rows blocks the pilot
 | the shift: its generation, the adapt gap, the pinned before/after difference of the best fixed value | pilot and reviewers |
 | ranges for the four kinds of writable value; margins m, d; spread w and count k; the claimed effect; B, G, seeds, cap, looks | pilot and reviewers |
 | DONE 2026-12-05: the design instrument `instruments/g10_design.py` (joint sizing by simulation; null control; red: single-contrast sizing under-powers). Its inputs (effect, margin, correlations) are still OWED by the pilot | this thread |
-| seed block claim on the board (r23: split in two. The PILOT block 53000-53023 is claimed at the pilot-protocol freeze, section 8e E2; the CLAIM block is claimed at the claim freeze, section 14a) | at freeze |
+| seed block claim on the board (r23: split in two. The PILOT block 53000-53023 is claimed at the pilot-protocol freeze, section 8e E2; the CLAIM block is claimed at the claim freeze, section 14a). PILOT block DONE 2026-12-14; the board (`SEEDS.md` line 154 on the owner's PC), verbatim: "53000-53023 (24 seeds) \| G10 stream pilot 16 (53000-53015) + reserve 8 (53016-53023), worlds 100-123; G10 pre-registration draft section 8e E2 (claude/project-thread-6o3uf8, draft PR 79); claimed at freeze, never a claim seed \| claimed 2026-12-14 by battery-owed thread for the G10 thread". The CLAIM block is still OWED, at the claim freeze | at freeze |
 | (r25) new capacity family version (more codes) or a cross-role block rule, for rungs 2-3 (scope, freeze-scope section and E1) | owner: G10 row |
 | (r23: row A; proposed ruling or renewal in section 15) DATED 2026-12-05, owed before the generator's dev read, each with its pass line written here first: positive control and floor check for TRAIN slots and sat slots separately; late generations still have cost to lose; the gap between KEEP cost and EXAM cost by generation; the exchangeability check (another world's code order, same schedule) with a planted non-exchangeable code; the shift's expected direction | this thread; expiry 2026-12-31 |
 | (r23: row B; proposed ruling or renewal in section 15) DATED 2026-12-05: a planted red on the engine binder (PR 44) that one sat sitting taught on a copy leaves the carried home byte-identical (learner state and everything it persists) | this thread, at the PR 44 re-merge; expiry 2026-12-31 |
@@ -1353,7 +1384,7 @@ with its date passed. Proposed:
 
 ## 16. FREEZE-CHECKLIST (what A and B must each confirm before the freeze line is written)
 
-The freeze line is NOT in this file. It is written in a separate commit, after both confirmations, in the form the
+The freeze line is NOT in this file. *(2026-12-14: it is now, in the status line at the top; 16a below.)* It is written in a separate commit, after both confirmations, in the form the
 sample-size gate reads (a status line that says the file is frozen and names the freeze commit's sha; the author does not write it), by the thread that holds
 this file, and recorded on the board with the pilot block's claim. Under the owner's rule of 2026-12-11 03:31 CST
 ("I approve of any decision as recommended, save that as a rule too."), A and B's joint recommendation on each item
@@ -1376,6 +1407,30 @@ is the decision.
 | 13 | The start conditions E5.1-E5.9 and E5.11-E5.12 are the pilot's start conditions, and E5.10 is a claim-freeze condition. Freezing does not start the pilot, and each condition gets its own dated "shown" line before seed 53000 runs. Every section 6 gate of the capacity contract is either listed in E5 or marked owed at the claim freeze with its reason (E5.9). *(r23 called E5.1-E5.7 "the complete list". Reviewer A showed that it missed contract gates 1, 6, 7, 8 and 9 and amendment 3's line, and reviewer B that it missed the block rule, the table and the code pieces of E5.11.)* | 8e E5 |
 | 14 | No claim seed is spent or claimed by this freeze. | freeze-scope section; 14a |
 | 15 | *(r24, reviewer A's A1.)* Reds 1-17 (§7) and the 13a/13b reds enter Part F of PLAN-FINAL in the freeze commit. Seed 53000 does not run before they are there. | section 7; 13a; 13b; `PLAN-FINAL-2026-09-02.md` Part F |
+
+### 16a. State of each item at the freeze commit (dated 2026-12-14)
+
+The checklist above is unchanged. "Confirmed" means: lens A and lens B (the cloud finish thread's Opus subagents)
+recommended it on r24 with folds, and the folds are in r25 (section 17b); under the owner's rule that recommendation
+is the decision. [x] = satisfied at this commit; [ ] = still open, and what it waits on.
+
+| # | state |
+|---|---|
+| 1 | [x] confirmed; this commit writes the first freeze line only. The second (claim) freeze is open (section 14). |
+| 2 | [x] confirmed (with r25's scope paragraph). |
+| 3 | [x] confirmed. |
+| 4 | [x] confirmed as folded (G = 3, the 8->16 extension struck; one role per served id stays PROPOSED for E5.8 (a)). |
+| 5 | [x] confirmed; the board line is written and quoted in E2 (E5.7 shown). |
+| 6 | [x] confirmed. |
+| 7 | [x] confirmed. |
+| 8 | [x] confirmed. |
+| 9 | [x] confirmed. |
+| 10 | [x] confirmed as proposals. [ ] Rows B, C and D still need their dated status lines by their renewed dates; row E returns to A and B on 2026-12-31. |
+| 11 | [x] confirmed. |
+| 12 | [x] partly. Run on this commit's tree, 2026-12-14: `sample_size_gate --assert` OK, `null_scale_gate --assert` OK, `citation_guard` OK, `doc_command_guard --assert` OK, `red_reachability --assert` OK (reachability UNPROVEN, as it always prints), `policy_manifest` OK, the dormancy gate OK, and section 11's five G10 test files (62 passed). [ ] Open: `gates/native_ratchet.py` does not exist on this head, so section 11's EXPECTED RED could not be reproduced or resolved here; it stays for A and B to rule. The self-checks listed in section 11 were not run. |
+| 13 | [x] confirmed as the list. [ ] Open: every E5 condition except E5.7 is NOT met (8e, "State at freeze"). The pilot does not run until each is shown. |
+| 14 | [x] no claim seed is spent or claimed. |
+| 15 | [x] done in this commit: reds 1-17 and the 13a/13b reds are row G-R10 of `PLAN-FINAL-2026-09-02.md` Part F. Seed 53000 may not run before that; it is there now, and the E5 conditions still hold it. |
 
 ## 17. Review response (r24 and r25, 2026-12-14)
 
