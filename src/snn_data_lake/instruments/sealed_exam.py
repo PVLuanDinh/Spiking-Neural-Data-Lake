@@ -324,6 +324,9 @@ def _past_launcher(proc):
     return proc
 
 
+_HELD = []  # the forker fixture's child, kept alive for the whole sitting
+
+
 def _examinee(kind):
     """Fixture examinees, each its own process. `rote` memorises (episode texts -> label) from teaching;
     `const` answers one string; `quit` hangs up; `forker` is rote with a live child process; `fadeN` is
@@ -331,8 +334,12 @@ def _examinee(kind):
     if kind == "quit":
         return 0
     if kind == "forker":  # red: an examinee that holds a child process through the sitting
-        subprocess.Popen(
-            [sys.executable, "-c", "import sys; sys.stdin.read()"], stdin=subprocess.PIPE
+        # held in _HELD: CPython drops an unreferenced Popen on Windows (subprocess._active is None
+        # there), its stdin pipe closes and the child exits at once (PC battery 2026-12-14: 0 children)
+        _HELD.append(
+            subprocess.Popen(
+                [sys.executable, "-c", "import sys; sys.stdin.read()"], stdin=subprocess.PIPE
+            )
         )
     fade = int(kind[4:]) if kind.startswith("fade") else None
     spend = int(kind[5:]) if kind.startswith("spend") else None
