@@ -106,10 +106,12 @@ def w0(tau):
 
 N_CODE = 52  # the frozen code's width: every input line masked (link-only unit)
 
-# Planted kernel record values (DESIGN-PCX-1214.md section 3): the Part D fixtures' sigma and density
-# (tests/test_g4_part_d.py), and a conduction length per step from the intracortical literature (0.3 m/s at
-# 1 ms per step); every planted distance is under it, so every delay is 0 (disclosed, design section 3).
-PLANTED_SIGMA_UM, PLANTED_DENSITY_PER_MM2, PLANTED_UM_PER_STEP = 30.0, 2.7e4, 300.0
+# Planted kernel record values (DESIGN-PCX-1214.md sections 3, 10, 11): sigma 30 um and lambda 100 um as the Part D
+# fixtures (tests/test_g4_part_d.py); density 9e3 per mm^2 (r3 geometry rule, section 11: the fixture's 2.7e4 gives
+# rho sigma^2 = 24, where the correct kernel's reach censors on half the seeds); a conduction length per step
+# from the intracortical literature (0.3 m/s at 1 ms per step), ASSUMED; every planted distance is under it, so
+# every delay is 0 (disclosed).
+PLANTED_SIGMA_UM, PLANTED_DENSITY_PER_MM2, PLANTED_UM_PER_STEP = 30.0, 9.0e3, 300.0
 
 
 def planted_record(

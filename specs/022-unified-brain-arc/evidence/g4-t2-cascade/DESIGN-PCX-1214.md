@@ -116,7 +116,8 @@ Dilution is now bounded by the number of grown units, not by the number of reach
   planted unit, read through the cascade port at depth 1.
 - Pool: planted units only (`GROWN_SOURCES = False`); repeated relays of the same planted unit are allowed.
 - Growth: budget 64, E = 40 epochs per admission (2,560 at censoring), stop at the first stable solved run.
-- Geometry: the planted record and the reach table that picked it (OPEN, section 10 fold A3); decoys from the arm
+- Geometry: sigma 30 um, lambda 100 um, a 1, c 0, density 9e3 per mm^2, um_per_step 300, chosen by section 11's
+  rule; decoys from the arm
   seed's C16 stream; K and the record never move after any look at 10410-10417.
 - Cells: PORT (unit 1 forced to relay witness 0, unit 2 witness 1, then kernel growth; bar 7 of 8 with the future
   read), PORT-D (report-only, OPEN: witness relays among the median-reach count of decoy relays), CORRECT,
@@ -183,3 +184,23 @@ before any learner row at the new geometry; it never moves after any look at 104
   the table is flat from rho sigma^2 = 0.7 to 9.7 and jumps at the fixture's 24. The account by arithmetic is owed
   before a geometry is frozen (A's pick: 9e3 at 30 um, density only); 10500-10531 need the board check.
 - A4: PORT-D added to section 7 (OPEN, not built). A5: ties rule in section 7. A6: stale text marked superseded.
+
+## 11. Geometry rule and the fixture row (2026-12-14 ~21:50Z)
+
+Rule, written before any learner row at a new geometry: sigma and lambda stay at the Part D fixtures (30 um,
+100 um); the density is the first of (2.7e4 fixture, 9e3, 2.7e3) whose learner-free CORRECT median first hit on
+10500-10531 (section 10, A3) is under half the budget (32) with POS-SHUFFLED censored on at least 3/4 of the seeds.
+2.7e4 fails (median 64); 9e3 passes (median 29, 8/32 censored; shuffled 29/32 censored). Density 9e3 is frozen into
+`planted_record()`; it is the ASSUMED density only (the kernel's sigma and lambda do not move), as lens A picked.
+
+Arithmetic account (A3): with the sheet, cluster and grown disc all placed at one density, the draw depends on
+rho sigma^2 (planted units per kernel area) and on the grown disc radius in sigma units, sqrt(64 / (pi rho sigma^2)).
+A grown unit at radius r draws a witness with share about 2 exp(-r^2 / 2 sigma^2) / (2 pi rho sigma^2) (times the
+layer factor). At the fixture (rho sigma^2 = 24) the grown disc is under one sigma, so every grown unit sits in the
+same crowd of about 150 near units and the witness share is about 1 %: the median first hit is past 60. Below about
+rho sigma^2 = 10 the crowd shrinks faster than the grown disc spreads, and the median settles near 30. Exact
+constants are not claimed.
+
+Fixture row (r3, 2.7e4, seed 10584 only, report-only): PORT solved at U = 1 (future read too); CORRECT censored
+(first witness relay at unit 62); POS-SHUFFLED censored (no witness drawn); INCAPABLE censored; INCAPABLE-SHUFFLED
+censored. The run was stopped after 10584 to re-run the dev look at 9e3 (rows archived, never pooled).
