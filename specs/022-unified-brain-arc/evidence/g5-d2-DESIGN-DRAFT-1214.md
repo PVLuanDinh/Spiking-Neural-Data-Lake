@@ -92,8 +92,8 @@ Every PD-R4 contrast compares R with R, so no contrast is tilted by the reader. 
   - The chat-answer channel is reported beside, as the count of seeds whose next answer changes under NEUTER and under
     TSHUF.
   - ZERO, SEG_ABLATE and FEED0 are reported, never bars.
-  - Any NOT MET: connection 6 is not credited. The return port stays (P4d: owner-drawn structure is never deleted on a
-    null).
+  - Any NOT MET: connection 6 is not credited. The return port stays (P4d: owner-drawn structure stays
+    whatever a NOT MET says).
 - **Lineage-inclusive secondary.** NOT MEASURABLE until G3's reuse record exists. It is reported as such and never
   imputed.
 - **Seeds.** D.5's 11430-11437 dev, 11440-11447 confirmatory, 11448-11455 reserve. Each needs a board check before
