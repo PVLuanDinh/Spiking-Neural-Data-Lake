@@ -112,10 +112,16 @@ def parse(pid):
         raise Refused(f"{pid!r} is not a canonical generated id")
     family, world, index = m.group(1), int(m.group(2)), int(m.group(3))
     generation, slot = divmod(index, 10)
+    if family in CAPACITY and world in CAP_STREAM_WORLDS.get(family, ()):
+        if slot not in CAP_SLOTS:
+            raise Refused(f"{pid}: slot {slot} is not in the {family} block rule")
+        return family, world, generation, slot
     if slot not in (TRAIN, *KEEP, *REDRAW, EXAM):
         raise Refused(f"{pid}: slot {slot} is not defined")
     if family in CAPACITY and slot != TRAIN:
-        raise Refused(f"{pid}: the capacity family has TRAIN problems only (slot 0)")
+        raise Refused(
+            f"{pid}: the capacity family has TRAIN problems only (slot 0) outside its stream worlds"
+        )
     return family, world, generation, slot
 
 
@@ -177,8 +183,10 @@ def generations(family):
 def ids(family, world, generation):
     """The generation's defined ids by role; the fork's mini-generation is the next generation's TRAIN.
     The last generation takes no decision, so its KEEP and REDRAW ids are defined and never used."""
-    out = {}
-    for role, slots in (("train", (TRAIN,)), ("keep", KEEP), ("redraw", REDRAW), ("exam", (EXAM,))):
+    out, roles = {}, (("train", (TRAIN,)), ("keep", KEEP), ("redraw", REDRAW), ("exam", (EXAM,)))
+    if family in CAPACITY and world in CAP_STREAM_WORLDS.get(family, ()):
+        roles = tuple(CAP_ROLES.items())
+    for role, slots in roles:
         out[role] = []
         for slot in slots:
             pid = f"gen.{family}.{VERSION}.w{world}.i{generation * 10 + slot}"
@@ -288,6 +296,14 @@ def interference(pids):
 # or index it does not hold, never computes one, and refuses the whole family when the table is stale (a source
 # it was generated from has changed since).
 CAPACITY = ("cap4r", "cap4")
+# The stream block rule (contract amendment 5, G10 pre-registration 8e E5.8; dated 2026-12-14): on a STREAM
+# world an id is `i<10 x generation + slot>` with the slots below (K = 3 KEEP and 3 REDRAW per decision), and
+# the served position each role id reads is looked up in the table's GENERATED `roles` map, never computed
+# here. Every other world stays TRAIN only, index = 10 x position. Stream worlds 100-123 = the pilot block
+# 53000-53023 (8e E1: world = 100 + the seed's position in the block).
+CAP_STREAM_WORLDS = {"cap4r": range(100, 124)}
+CAP_ROLES = {"train": (0,), "keep": (1, 2, 3), "redraw": (4, 5, 6), "exam": (9,)}
+CAP_SLOTS = frozenset(s for slots in CAP_ROLES.values() for s in slots)
 CAP_IN_SET = False  # G2's author's dated line on PR 19 moves the family into the registered set
 _XOR = ((0, 0, 0), (0, 1, 1), (1, 0, 1), (1, 1, 0))  # (labelled index, context index, label bit)
 _PKG = Path(__file__).resolve().parents[1]
@@ -377,12 +393,28 @@ def cap_table():
     }
 
 
+@functools.cache
+def cap_roles():
+    """The committed block-rule map {family: {world: {index: served position}}} (stream worlds only)."""
+    cap_table()  # refuses the whole family when the table is stale
+    return {
+        family: {int(w): {int(i): int(p) for i, p in (m or {}).items()} for w, m in worlds.items()}
+        for family, worlds in _table_json().get("roles", {}).items()
+    }
+
+
 def cap_quad(pid):
-    """The served quad of a capacity id: its world and index must be in the committed table."""
-    family, world, position, _ = parse(pid)
+    """The served quad of a capacity id: its world and index must be in the committed table; on a stream
+    world the index must be a role id of the committed block-rule map."""
+    family, world, position, slot = parse(pid)
     worlds = cap_table()[family]
     if world not in worlds:
         raise Refused(f"{pid}: world {world} is not in the committed {family} table")
+    if world in CAP_STREAM_WORLDS.get(family, ()):
+        roles = cap_roles().get(family, {}).get(world, {})
+        if 10 * position + slot not in roles:
+            raise Refused(f"{pid}: index {10 * position + slot} is not a role id of the block rule")
+        return worlds[world][roles[10 * position + slot]]
     problems = worlds[world]
     if position >= len(problems) or problems[position] is None:
         raise Refused(f"{pid}: index {10 * position} is not a served {family} id")
