@@ -321,6 +321,8 @@ REGIONS = {
         "g5_part_d_cells",
         # specs/022 T113 (G5) Part D D1: the reader of the registered reds (PD-R0..R3) over per-seed accuracy records; pure functions, no pool or Brain
         "g5_part_d_reading",
+        # T113 (G5) Part D D2 step 1 (2026-12-14): the return-path arms + PD-P2 planted reds on a throwaway Brain
+        "g5_part_d2",
         # specs/022 T112 (G4) Part D / T2: the W1 wiring site (afferent draw at admission) and T2's positive control on fixtures (DRAFT amendment g4-part-d-amendment-DRAFT-1205.md); bare invocation is its self-check
         "g4_part_d",
         # GAP4 build step 7 (PREREG-GAP4-STANDING-PROBLEM r11 9.2a): the cap printer, an entrypoint-only sample-size tool run before data; reuses pool_selection.t_quantile

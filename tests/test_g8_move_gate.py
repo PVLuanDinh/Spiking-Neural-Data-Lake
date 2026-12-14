@@ -297,7 +297,8 @@ def test_legacy_layer_holds_exactly_the_moved_modules_and_the_provider_returns_i
     # 2026-12-14, composing the G3 landing (364 above, with PR 23 merged) onto origin/main 697c0961b
     # (355 above, = 353 + ast_cache + brian2_reference): measured by import on the merged tree, 366
     # (364 + the two main rows; 353 is common to both histories).
-    assert len(S._MOVED) == 366 and "claustrum" not in S._MOVED
+    # 2026-12-14/G5 D2 step 1 (branch claude/g5-d2-1214 off PR 89): instruments.g5_part_d2 -> 367.
+    assert len(S._MOVED) == 367 and "claustrum" not in S._MOVED
     assert {"grower", "organoid_ingest", "p5b_gate", "rpe_charge", "readout_staleness"} <= set(
         S._MOVED
     )  # A-m2
