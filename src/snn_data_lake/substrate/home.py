@@ -393,7 +393,7 @@ def os_profile_dir():
     """The account's profile directory from the OS, never from HOME/USERPROFILE (reviewer B,
     2026-12-11): the account database on POSIX, the shell's Profile known folder on Windows. Raises
     if it cannot be read; every caller counts a raise as live (fail-closed). ONE resolver: PR 23's
-    live predicate (`Brain._g9_on_live_home`) uses this one too."""
+    G9 live predicate in engine/brain.py reads it through brain._os_profile_dir."""
     if sys.platform == "win32":
         import ctypes
         import uuid

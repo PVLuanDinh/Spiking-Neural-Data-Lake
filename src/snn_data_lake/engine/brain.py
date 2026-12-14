@@ -9416,39 +9416,13 @@ def _overlap(a, b):
 
 def _os_profile_dir():
     """The account's profile directory from the OS, never from HOME/USERPROFILE (B MEDIUM
-    2026-12-11): the account database on POSIX, the shell's Profile known folder on Windows. Raises
-    if it cannot be read; the live-home predicate counts a raise as live (fail-closed)."""
-    import os
-    import sys
+    2026-12-11). ONE resolver (compose onto main 2026-12-14): substrate.home.os_profile_dir, the
+    same account database (POSIX) / Profile known folder (Windows) read this function carried on
+    the landing. Raises if it cannot be read; the live-home predicate counts a raise as live
+    (fail-closed). Kept as a module name so the predicate's planted-profile reds patch it here."""
+    from snn_data_lake.substrate.home import os_profile_dir
 
-    if sys.platform == "win32":
-        import ctypes
-        import uuid
-        from ctypes import wintypes
-
-        class _GUID(ctypes.Structure):
-            _fields_ = [("data", ctypes.c_ubyte * 16)]
-
-        folder = _GUID()
-        folder.data[:] = uuid.UUID("5E6C858F-0E22-4760-9AFE-EA3317B67173").bytes_le  # Profile
-        out = ctypes.c_wchar_p()
-        shell = ctypes.windll.shell32
-        shell.SHGetKnownFolderPath.argtypes = [
-            ctypes.POINTER(_GUID),
-            wintypes.DWORD,
-            wintypes.HANDLE,
-            ctypes.POINTER(ctypes.c_wchar_p),
-        ]
-        hr = shell.SHGetKnownFolderPath(ctypes.byref(folder), 0, None, ctypes.byref(out))
-        try:
-            if hr != 0 or not out.value:
-                raise OSError(f"SHGetKnownFolderPath(Profile) failed: {hr}")
-            return out.value
-        finally:
-            ctypes.windll.ole32.CoTaskMemFree(out)
-    import pwd
-
-    return pwd.getpwuid(os.getuid()).pw_dir
+    return os_profile_dir()
 
 
 # THE PERSIST-OFF SCOPE (2026-12-11 live-lake leak row, A's add 1): a persist=False brain must write

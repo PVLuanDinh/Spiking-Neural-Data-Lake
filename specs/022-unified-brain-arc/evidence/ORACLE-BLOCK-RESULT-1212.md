@@ -39,7 +39,7 @@ does not attribute the loss to one commit.
   changes remove dead-readout cells that main carries.
 - MAIN KEEPS THE REPLAYING-STREAM DEFECT until the fix lands: on main every refit is seeded with the
   engine seed alone, so each refit replays one candidate stream (an adopted row can be drawn and win
-  again: identical units, record one-grower-t2t3-admission-1205.md section 10). Landing waiting does
+  again: identical units, record one-grower-t2t3-admission-1205.md section 10, dev seeds). Landing waiting does
   not make main free of it.
 - The per-seed floors (ORACLE_WIN32_T4OFF_FLOORS) stay a tripwire only; the dated amendment that
   replaces them with the block bound waits for the fix row's fresh block.
