@@ -313,7 +313,11 @@ def refit_seed(seed, batch, tick):
     tick), first 32-bit word. Every part is durable across a restart (construction; the ledger or the
     blob's next_batch; the blob's ticks), so restart equals live; distinct refits never share a key
     (refits run at distinct ticks), so no two refits replay one candidate stream (oracle FIX ROW step 3,
-    ORACLE-BLOCK-RESULT-1212.md, B's candidate with the tick as the durable refit index)."""
+    ORACLE-BLOCK-RESULT-1212.md, B's candidate with the tick as the durable refit index). Limits: a
+    restart before any blob exists resets ticks to 0 and re-draws live's earlier keys (that restart
+    differs from live anyway: the refit schedule resets with it); direct back-to-back `_refit()` calls
+    at one tick share a key; SeedSequence splits a word of 2**32 or more, so keys collide only past
+    2**32 batches or ticks."""
     import numpy as np
 
     ss = np.random.SeedSequence([int(seed) & 0xFFFFFFFF, int(batch), int(tick)])
@@ -329,7 +333,7 @@ ENGINE_STATE = {
     "_model": ("blob", "W, b, beta, d_in, m_out, prior_class"),
     "_n_units": ("blob", "n_units"),
     "_acc": ("blob", "acc of the fit the weights came from"),
-    "ticks": ("blob", "max with the blob's ticks; feeds only the refit schedule"),
+    "ticks": ("blob", "max with the blob's ticks; the refit schedule and refit_seed's key"),
     "_placement": ("blob", "place_depth/layer/sign; ledger labels override"),
     "trajectory": ("blob", "the growth gate's window (_traj_tail), its only consumer"),
     "_batch_beta": ("blob", "batch_beta (L1c instrument)"),

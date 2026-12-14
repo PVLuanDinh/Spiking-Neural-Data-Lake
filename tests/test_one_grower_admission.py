@@ -717,6 +717,17 @@ def test_the_refit_seed_is_keyed_on_engine_seed_batch_and_tick(monkeypatch):
     assert refit_seed(-1, 0, 0) == refit_seed(
         2**32 - 1, 0, 0
     )  # 32-bit engine seed, as NGSNN reads it
+    from snn_data_lake.growth import neurogenesis_engine as NE
+
+    keys = []
+
+    def key_spy(*a):
+        keys.append(a)
+        return refit_seed(*a)
+
+    monkeypatch.setattr(NE, "refit_seed", key_spy)
     seeds = _seed_spy(monkeypatch)
     eng = _grown()
-    assert seeds and seeds[-1] == refit_seed(eng.seed, eng._next_batch - 1, eng.trajectory[-1][0])
+    assert len(keys) == len(seeds) >= 3
+    assert seeds == [refit_seed(*k) for k in keys]
+    assert all(k[0] == eng.seed for k in keys) and len({k[2] for k in keys}) == len(keys)
