@@ -470,6 +470,35 @@ def fit_linked(w, links, threshold, window, tau, items, eta, epochs, seed, *, ma
     return tuple(w), tuple(lw)
 
 
+def keep_linked(links, window, items):
+    """The KEEP link rule (G4 T2's positive control, 2026-12-14): keep the links whose arrival best separates the
+    taught labels, drop the rest (weight 0); a kept link keeps its start weight. `items` = [(y_onehot,
+    {source: t or None})], the sources' spike times on the KEPT, frozen population (taught data only). A link
+    ARRIVES on an item when its source fires and t + delay < window. Its score = max over labels c of
+    |P(arrive | y = c) - P(arrive | y != c)| (labels with an empty side skipped; 0.0 if none). Every link tied at
+    the top score is kept (an OR of equally informative sources), so at least one link survives. Unlike
+    fit_linked's random feedback, no link is moved toward a label the unit was not asked to carry: a witness
+    link (score 0.5 on c1d, decoys at most 0.25 on 10584-10591) is never zeroed beside a decoy."""
+    ys = [max(range(len(y)), key=y.__getitem__) for y, _ in items]
+    scores = []
+    for lk in links:
+        a = [
+            src_t.get(lk.source) is not None and src_t[lk.source] + lk.delay < window
+            for _, src_t in items
+        ]
+        best = 0.0
+        for c in sorted(set(ys)):
+            on = [x for x, y in zip(a, ys, strict=True) if y == c]
+            off = [x for x, y in zip(a, ys, strict=True) if y != c]
+            if on and off:
+                best = max(best, abs(sum(on) / len(on) - sum(off) / len(off)))
+        scores.append(best)
+    top = max(scores)
+    return tuple(
+        float(lk.weight) if s >= top - 1e-12 else 0.0 for lk, s in zip(links, scores, strict=True)
+    )
+
+
 def _cost_population(n, k, seed):
     """A fixture population of n units over 52 synapses; unit i >= k links to k earlier units (delay 0)."""
     rng = random.Random(seed)

@@ -243,3 +243,38 @@ What it shows:
   the witness without the crowd. The latter needs a link-fit rule that keeps a witness link (section 8:
   `fit_linked`'s random-feedback form lost it), which is the open part of the grown-cascade port.
 - 10500-10531 (reach check) and 10584-10591 are now exposed; the confirmatory 10410-10417 are untouched.
+
+## 14. r4: a link rule that keeps the witness link (KEEP), 2026-12-14 ~23:50Z
+
+Asked for (coordinator, 23:36Z): the open part of the grown-cascade port, a link-fit rule that keeps a witness link.
+
+Why `fit_linked` lost it (section 8): its update is trace_train's random-feedback rule, one scalar error
+L = sum_c b_c (y_c - p_c) with a FIXED RANDOM b. Every link moves by the same L times its own eligibility, so the
+link that arrives most often and earliest grows most, whatever it carries. On 10584 the decoys fire on half the
+items at random times; the witness fires only on its labels. The random b never asks the unit to carry the
+witness's label, so nothing protects the witness link.
+
+KEEP (`grown_cascade.keep_linked`, taught data only, no held or future item read): a link ARRIVES on an item when
+its source fires and t + delay < window. Its score = max over labels c of |P(arrive | y = c) - P(arrive | y != c)|.
+Every link tied at the top score keeps its start weight w0 (one arrival fires the unit); the rest drop to zero and
+are removed. At least one link always survives. A unit with two equally informative sources is their OR.
+
+Measured before the rule was written (`/tmp` scratch, seeds 10584, 10585, 10590 WITNESS and 10584 INCAPABLE, 202
+planted sources, 32 taught items, 9 labels): each witness scores 0.5, the best decoy 0.25, the median decoy 0.0;
+with the INCAPABLE pair in their place, they score 0.0 and the best units are decoys at 0.25. So under KEEP a grown
+unit whose K draws hold a witness keeps the witness alone, and an INCAPABLE unit keeps a decoy.
+
+r4 numbers (draft, pre-go, on dev seeds only): K = 4 kernel draws per unit (r1's K = 4 failed because W0 =
+threshold made a unit an AND; at w0 with KEEP it is a relay of its best draw), LINK_RULE = "keep". GROWN_SOURCES
+stays False, geometry stays 9e3 (section 11). The code default stays r3 (K = 1, frozen) until the r4 dev look and
+both lenses confirm; then section 7's frozen numbers move to r4.
+
+What KEEP is and is not, disclosed:
+- It is a SELECTION rule over the kernel's draws, not a gradient fit. It uses the taught labels, as fit_linked does.
+  The kernel still decides what a unit can reach; KEEP only chooses among the K it drew. POS-SHUFFLED and the
+  INCAPABLE cells run the same rule.
+- It certifies that a grown unit keeps an informative link through the cascade port. It does not certify a
+  weighted combination of several sources (an AND, or graded weights): ties give an OR, nothing more. That piece of
+  the port stays open and is named, not hidden.
+- More draws per unit (K = 4) reach a witness sooner in BOTH CORRECT and POS-SHUFFLED; the contrast is still the
+  kernel's (section 13: 7/8 vs 1/8 seeds reached at K = 1).

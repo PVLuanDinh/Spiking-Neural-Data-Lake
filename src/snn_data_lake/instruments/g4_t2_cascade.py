@@ -48,6 +48,7 @@ from snn_data_lake.growth.grown_cascade import (
     delay_of,
     depth_of,
     fit_linked,
+    keep_linked,
     link_distance_um,
 )
 from snn_data_lake.growth.grown_code import GrownUnit
@@ -91,6 +92,10 @@ EPOCHS = 40  # epochs taught after each admission (one schedule stream across ad
 #: r2: FIT_EPOCHS = 0, links frozen at birth at w0 (the one-arrival weight). r1's 20 epochs of fit_linked drove
 #: the witness link to zero or under a decoy's (design section 8); the fit path stays, unused at r2.
 FIT_EPOCHS, FIT_ETA = 0, 0.05
+#: r4 (2026-12-14): the link rule. "frozen" = r2/r3 (every drawn link kept at w0); "fit" = fit_linked for
+#: FIT_EPOCHS; "keep" = grown_cascade.keep_linked (the links whose arrival best separates the taught labels
+#: stay at w0, the rest drop). design section 14.
+LINK_RULE = "frozen"
 #: r3: grown relays are never drawn as sources (r2 on 10584: grown units entered the pool at the site and took
 #: the draws, CORRECT drew no witness in 64; a relay of a relay adds no feature at K = 1). design section 9.
 GROWN_SOURCES = False
@@ -188,9 +193,10 @@ def _install(arm, planted, grown, first_grown):
 
 
 def grow_unit(arm, label, sources, by_label, ids, record):
-    """One link-only grown unit: links to `ids` (kernel-drawn) start at w0. With FIT_EPOCHS == 0 (r2/r3) they
-    are frozen there; otherwise fitted by fit_linked on the taught items with every input line masked, zero
-    weights dropped (a zero link is refused). Checked by check_links either way."""
+    """One link-only grown unit: links to `ids` (kernel-drawn) start at w0. LINK_RULE "frozen" (r2/r3, or "fit"
+    with FIT_EPOCHS == 0) keeps them there; "fit" fits them by fit_linked on the taught items with every input
+    line masked; "keep" (r4) keeps the links keep_linked scores best on the taught items. Zero weights are
+    dropped (a zero link is refused). Checked by check_links either way."""
     by_id = {u.unit_id: u for u in sources}
     ups = um_per_step(record)
     links = []
@@ -200,12 +206,16 @@ def grow_unit(arm, label, sources, by_label, ids, record):
         links.append(Link(i, s, s * w0(arm.learner.tau), delay_of(dist, ups), dist, ups))
     tau = arm.learner.tau
     uid = label["unit_id"]
-    if FIT_EPOCHS == 0:  # frozen at birth: no taught item is read
+    if LINK_RULE == "frozen" or (LINK_RULE == "fit" and FIT_EPOCHS == 0):  # no taught item is read
         return _checked(arm, uid, tuple(links), by_id)
     items = []
     for ranks, y, p in arm.trace_items():
         t = cascade_latencies(sources, ranks, tau, requested=sorted(ids))
         items.append((ranks, y, p, {i: t[i] for i in ids}))
+    if LINK_RULE == "keep":
+        lw = keep_linked(links, WINDOW, [(y, src_t) for _, y, _, src_t in items])
+        links = tuple(replace(lk, weight=v) for lk, v in zip(links, lw, strict=True) if v != 0.0)
+        return _checked(arm, uid, links, by_id)
     _, lw = fit_linked(
         [0.0] * N_CODE,
         links,
@@ -252,6 +262,8 @@ def run_cell(seed, cell, record, *, k=K, budget=BUDGET, epochs=EPOCHS, go=False,
     check_seed(seed, go)
     if cell not in CELLS:
         raise ValueError(f"unknown PC-X cell {cell!r}")
+    if LINK_RULE not in ("frozen", "fit", "keep"):
+        raise ValueError(f"unknown link rule {LINK_RULE!r}")
     learner = tp.canonical_incumbent(seed)
     learner.stack = None
     arm = gc.ArmLearner(learner, tp.PROBLEMS[PROBLEM], seed, allowed_block=G4_BLOCK)

@@ -153,3 +153,42 @@ def test_r3_grown_relays_are_never_sources():
     r = x.run_cell(DEV[1], "CORRECT", x.planted_record(), budget=3, epochs=1)
     assert all(n == 1 for n in r["links"])
     assert all(src < r["n_sheet"] for ids in r["sources"] for src in ids)  # planted units only
+
+
+def _links(*specs):
+    return [gcas.Link(src, 1, 1.5, d, 0.0, 300.0) for src, d in specs]
+
+
+def test_keep_linked_keeps_the_label_separating_link_and_drops_the_decoys():
+    y = [(1.0, 0.0), (0.0, 1.0)] * 4
+    # 7 fires on label 0 only (the witness); 8 always; 9 on half of each label (no information)
+    items = [
+        (yy, {7: 1 if yy[0] else None, 8: 2, 9: 3 if n % 4 < 2 else None}) for n, yy in enumerate(y)
+    ]
+    assert gcas.keep_linked(_links((8, 0), (7, 0), (9, 0)), 12, items) == (0.0, 1.5, 0.0)
+
+
+def test_keep_linked_keeps_every_tie_and_always_keeps_one():
+    y = [(1.0, 0.0), (0.0, 1.0)] * 2
+    items = [(yy, {1: 0 if yy[0] else None, 2: 0 if yy[1] else None, 3: 0}) for yy in y]
+    assert gcas.keep_linked(_links((1, 0), (2, 0), (3, 0)), 12, items) == (1.5, 1.5, 0.0)
+    flat = [
+        (yy, {3: 0, 4: None}) for yy in y
+    ]  # no link carries information: all tie at 0.0, all kept
+    assert gcas.keep_linked(_links((3, 0), (4, 0)), 12, flat) == (1.5, 1.5)
+
+
+def test_keep_linked_counts_an_arrival_past_the_window_as_none():
+    y = [(1.0, 0.0), (0.0, 1.0)] * 2
+    items = [(yy, {1: 5 if yy[0] else None, 2: 5 if yy[0] else None}) for yy in y]
+    # the same source spikes, but link 2's delay pushes every arrival to 5 + 7 = 12, not < window 12
+    assert gcas.keep_linked(_links((1, 0), (2, 7)), 12, items) == (1.5, 0.0)
+
+
+def test_r4_keep_rule_keeps_only_the_witness_on_a_forced_port_unit(monkeypatch):
+    monkeypatch.setattr(x, "LINK_RULE", "keep")
+    p = x.run_cell(DEV[0], "PORT", x.planted_record(), k=4, budget=1, epochs=1)
+    assert p["witness_draws"][0] == [0] and p["sources"][0] == [0]  # 3 kernel-drawn decoys dropped
+    monkeypatch.setattr(x, "LINK_RULE", "nope")
+    with pytest.raises(ValueError, match="unknown link rule"):
+        x.run_cell(DEV[0], "PORT", x.planted_record(), k=4, budget=1, epochs=1)
