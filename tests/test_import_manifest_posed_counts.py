@@ -1,5 +1,6 @@
 """A+B condition 1 (2026-12-11): the two posed_problem -> g5_* allow-list counts are exact, and
 the GAP7 direction gate reds on a drift in EITHER direction (one statement more or one fewer)."""
+
 import pytest
 
 from snn_data_lake.gates import import_manifest as im

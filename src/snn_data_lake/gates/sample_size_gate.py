@@ -358,6 +358,14 @@ NOT_PREREGISTRATIONS: frozenset[str] = frozenset(
         # A+B 2026-12-10 (round 3): an AMENDMENT to CI0 v3 / CI1 v6 that changes no sample size (its correction 1
         # says so); the sizes stay the amended registrations'
         _EV + "ci1-prereg/AMENDMENT-CI0v3-CI1v6-control-no-prune-1210.md",
+        # PR 65's engine design review pack: byte-exact excerpt files ("Byte-exact excerpts/copies ... Nothing here is
+        # new text"), copied from pre-registrations on other branches so reviewers can read them; they register no run.
+        # Found R-NO-SECTION by the combined full battery on ce7fa6da5 (2026-12-13).
+        _EV + "engine-design-review-1210/pack/EXCERPTS-after-d21-1210.md",
+        _EV + "engine-design-review-1210/pack/EXCERPTS-join-picking-1210.md",
+        _EV + "engine-design-review-1210/pack/EXCERPTS-other-branches-1210.md",
+        _EV + "engine-design-review-1210/pack/EXCERPTS-owner-answers-1211.md",
+        _EV + "engine-design-review-1210/pack/EXCERPTS-sweep-1210.md",
     }
 )
 

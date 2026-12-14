@@ -404,3 +404,18 @@ def test_text_render_carries_binds_what():
     rendered = pm.render(pm.parse(REAL))
     assert "binds" in rendered.splitlines()[2]
     assert "Brain-native" in rendered  # P1's title text visible in the table
+
+
+def test_battery_line_counts_selected_landings_since_the_last_full_run():
+    # reviewers A+B 2026-12-13: each record names what closed the landing
+    assert pm.battery_line(None, None, None) is None
+    full = pm.battery_line("full", "py3.15.3t-linux", None)
+    assert full == {"mode": "full", "selection_key": "py3.15.3t-linux", "selected_since_full": 0}
+    one = pm.battery_line("selected", "k", {"battery": full})
+    assert one["selected_since_full"] == 1
+    assert pm.battery_line("selected", "k", {"battery": one})["selected_since_full"] == 2
+    assert pm.battery_line("selected", "k", {"full": False})["selected_since_full"] is None
+    with pytest.raises(ValueError):
+        pm.battery_line("selected", None, None)
+    with pytest.raises(ValueError):
+        pm.battery_line("partial", "k", None)

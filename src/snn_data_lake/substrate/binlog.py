@@ -25,6 +25,7 @@ dependency) for the sorted fingerprint array.
 """
 
 import contextlib
+import contextvars
 import hashlib
 import os
 import struct
@@ -99,6 +100,14 @@ class _Fingerprints:
         return len(self._base) + len(self._delta)
 
 
+#: THE PERSIST-OFF FUNNEL (2026-12-11 live-lake leak row, design r1 + A/B add 1). True inside a
+#: persist=False Brain's own calls (engine/brain.py scopes it per call, so a persist=True brain in
+#: the same process is unaffected). While set, append/extend/rewrite write NOTHING and count what they
+#: skipped in `skipped_writes`, so the drop is visible. A ContextVar, not an env flag: one process can
+#: hold both kinds of brain, and an env var cannot tell them apart.
+WRITES_OFF = contextvars.ContextVar("sndl_binlog_writes_off", default=False)
+
+
 class BinLog:
     """An append-only RAW-BINARY durable log: [magic][ [u32 len][payload] ... ]. fsync per append, so a
     record survives a crash; replay() reloads every record in a fresh process (never-forget). Deduped."""
@@ -113,6 +122,7 @@ class BinLog:
         self._deferred = False
         self._repair_error = None
         self.deferral = None  # what a deferred torn tail is (status), or None; see _load_state
+        self.skipped_writes = 0  # records the persist-off funnel refused (see WRITES_OFF)
         if not os.path.exists(path) or os.path.getsize(path) == 0:
             with open(path, "wb") as f:  # create: write the magic header once
                 f.write(_MAGIC)
@@ -449,6 +459,9 @@ class BinLog:
                 "BinLog.append: payload must be non-empty (a 0 length is a torn frame)"
             )
         payload = bytes(payload)
+        if WRITES_OFF.get():  # persist-off funnel: nothing reaches the file
+            self.skipped_writes += 1
+            return False
         # A BinLog is now SHARED (substrate/home.py caches one per path, because constructing one
         # costs a full tail-repair scan plus a full replay -- 708 ms on a 425 MB lake). Shared means
         # the daemon's tick thread and its request threads can append concurrently, so the
@@ -548,6 +561,9 @@ class BinLog:
         # consecutive constructions) `BinLog(path)` costs 1316 / 1420 / 1307 ms. The cost is a
         # function of lake SIZE, so quote the derivation, not the number -- it grows as the brain
         # learns, which is the direction that makes losing the cache worse over time, not better.
+        if WRITES_OFF.get():  # persist-off funnel: nothing reaches the file
+            self.skipped_writes += sum(1 for _ in payloads)
+            return 0
         with self._lock:
             if self._deferred:
                 self._ensure_repaired()
@@ -787,6 +803,11 @@ class BinLog:
         # the end of the new file before the swap (TAIL CARRY-OVER). That closes the hole where a record
         # appended between the read and the replace was durably written and then dropped. A file that
         # changed inode or shrank since the snapshot aborts the compaction (LakeChanged, lake untouched).
+        if (
+            WRITES_OFF.get()
+        ):  # persist-off funnel: a compaction is a write; the lake is left as it is
+            self.skipped_writes += 1
+            return self._count
         fd, tmp = tempfile.mkstemp(
             dir=os.path.dirname(self.path) or ".",
             prefix=os.path.basename(self.path) + ".",

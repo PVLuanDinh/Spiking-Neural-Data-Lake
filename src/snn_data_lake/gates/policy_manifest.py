@@ -633,7 +633,33 @@ def _rel(p: Path) -> str:
         return str(p)
 
 
-def certify(policies: list[Policy], full: bool) -> int:
+def battery_line(mode: str | None, key: str | None, prev: dict | None) -> dict | None:
+    """What closed the landing (reviewers A+B, 2026-12-13, owner rule "a selected battery closes a
+    landing; only the owner orders a full one"): the battery mode, the selection-data key, and how many
+    selected landings ran since the last full battery, counted on from the previous record. None when
+    no mode is given (records before this line); a count the previous record cannot carry is None."""
+    if mode is None:
+        return None
+    if mode not in {"full", "selected"}:
+        raise ValueError(f"battery mode must be full or selected, got {mode!r}")
+    if mode == "selected" and not key:
+        raise ValueError("a selected battery must name its selection-data key")
+    n = 0
+    if mode == "selected":
+        before = (prev or {}).get("battery") or {}
+        last = before.get("selected_since_full")
+        n = None if last is None else int(last) + 1
+    return {"mode": mode, "selection_key": key, "selected_since_full": n}
+
+
+def certify(
+    policies: list[Policy], full: bool, battery: str | None = None, selection_key: str | None = None
+) -> int:
+    try:
+        prev = json.loads(CERTIFICATION_JSON.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        prev = None
+    line = battery_line(battery, selection_key, prev)
     drift = census(policies)
     results, commands_run = run_audit(policies)
     if full:
@@ -651,6 +677,7 @@ def certify(policies: list[Policy], full: bool) -> int:
         "tree": _tree_state(),
         "certified": certified,
         "full": full,
+        "battery": line,
         "results": [
             {"policy": r.policy_id, "verdict": r.verdict, "detail": r.detail} for r in results
         ],
@@ -854,6 +881,8 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--audit", action="store_true")
     ap.add_argument("--certify", action="store_true")
     ap.add_argument("--full", action="store_true")
+    ap.add_argument("--battery", choices=("full", "selected"))
+    ap.add_argument("--selection-key", dest="selection_key")
     ap.add_argument("--assert", dest="assert_", action="store_true")
     ap.add_argument("--self-check", dest="self_check", action="store_true")
     args = ap.parse_args(argv)
@@ -889,7 +918,9 @@ def main(argv: list[str] | None = None) -> int:
             print(f"DERIVATION FAILED: {e}")
             return 1
         if args.certify:
-            return certify(policies, full=args.full)
+            return certify(
+                policies, full=args.full, battery=args.battery, selection_key=args.selection_key
+            )
         drift = census(policies)
         results, _ = run_audit(policies)
         if args.json:

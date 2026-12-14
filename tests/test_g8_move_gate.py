@@ -292,7 +292,12 @@ def test_legacy_layer_holds_exactly_the_moved_modules_and_the_provider_returns_i
     # instrument rows (gap4_refusal_count 4ba7754fb; growth_stop_copy_read,
     # g3_learnability_classify, retention_fresh_block, widening_runs bb36e2be0; g3_births_power_sim
     # 306013bfa): 358 + 6 = 364, measured by import and diffed as sets against 2a4eaf80a.
-    assert len(S._MOVED) == 364 and "claustrum" not in S._MOVED
+    # main: gates.ast_cache (2026-12-13, shared content-keyed ast.parse): 353 + 1 = 354.
+    # main: growth.brian2_reference (2026-12-13, torch-free Brian2 child): 355.
+    # 2026-12-14, composing the G3 landing (364 above, with PR 23 merged) onto origin/main 697c0961b
+    # (355 above, = 353 + ast_cache + brian2_reference): measured by import on the merged tree, 366
+    # (364 + the two main rows; 353 is common to both histories).
+    assert len(S._MOVED) == 366 and "claustrum" not in S._MOVED
     assert {"grower", "organoid_ingest", "p5b_gate", "rpe_charge", "readout_staleness"} <= set(
         S._MOVED
     )  # A-m2

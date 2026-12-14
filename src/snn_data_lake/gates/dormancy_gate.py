@@ -42,7 +42,7 @@ import ast
 import os
 
 from snn_data_lake import REGIONS, TORCH_TIER, TRAIN_TIER, module_path
-from snn_data_lake.gates import conclusion_protocol, null_scale_gate
+from snn_data_lake.gates import ast_cache, conclusion_protocol, null_scale_gate
 
 _PKG = "snn_data_lake"
 _PKG_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))  # .../snn_data_lake
@@ -347,6 +347,10 @@ EXEMPT = {
     "brian2_backend": (
         "permanent",
         "the CI-asserted Brian2 reference simulator, the CPU parity oracle (owner decision 2, 2026-10-02: 'CPU ref + Torch/kernel GPU'); its last live-rooted importers (training/trainer, training/spiking_lm) retired 2026-10-02 (specs/022 evidence trainer-retirement.md); consumers: its __main__ self-check (run_selfchecks, ci.yml) and the call sites still listed in its MIGRATED_CALL_SITES",
+    ),
+    "brian2_reference": (
+        "permanent",
+        "brian2_backend's torch-free child (PR 74, owner option 2 of 2026-12-12): every Brian2 reference call spawns it as `python -m snn_data_lake.growth.brian2_reference` (brian2_backend.REFERENCE_CHILD), so it is reached through a child process, which this static import walk does not follow; same standing as brian2_backend (CPU parity oracle, owner decision 2)",
     ),
     # so101_arm's "wire" exemption is GONE, as its own text predicted it should be: the gate is
     # on the live tick now (autonomous_loop, serial_arm's mirror, live_arm, cpg_oscillator,
@@ -1318,7 +1322,7 @@ def _resolve(dotted, names):
 
 def _imports(pyfile):
     try:
-        tree = ast.parse(open(pyfile, encoding="utf-8").read())
+        tree = ast_cache.parse(open(pyfile, encoding="utf-8").read())
     except (OSError, SyntaxError):
         return set()
     cur_pkg = ".".join(_mpath(pyfile).split(".")[:-1])
@@ -1431,7 +1435,7 @@ def conditional_import_count():
             if not f.endswith(".py"):
                 continue
             try:
-                tree = ast.parse(open(os.path.join(dp, f), encoding="utf-8").read())
+                tree = ast_cache.parse(open(os.path.join(dp, f), encoding="utf-8").read())
             except (OSError, SyntaxError):
                 continue
             for node in ast.walk(tree):
