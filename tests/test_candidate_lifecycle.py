@@ -61,11 +61,12 @@ ONLINE = {
 
 # ---- CURRENT values, platform-keyed (pin rule A+B 2026-12-06 05:34Z; trace_compare.keyed_pin) ----
 #: DATED 2026-12-06 (G3 thread, coordinator relay 09:21Z; cause named per B 09:32Z): MOVED BY
-#: c2418a74 (Dec 5, pre-registered row in one-grower-t2t3-admission-1205.md section 10), mechanism:
+#: c2418a74 (Dec 5; dev seeds, one-grower-t2t3-admission-1205.md section 10), mechanism:
 #: `NeurogenesisSelfImprove._refit` builds each refit's NGSNN with
 #: seed = crc32("ngsnn-refit:{seed}:{batch}") (batch = `_batch_cursor()`, advanced by every
 #: admission) instead of `self.seed`, so refits stop replaying one candidate stream (identical units
-#: at adoption: up to 2 per refit before, 0 after). It is in the ENGINE, so the bare engine moved
+#: at adoption on the DEV seeds 7, 9000-9003: up to 2 per refit before, 0 after; a dev measurement,
+#: no claim, dated 2026-12-10). It is in the ENGINE, so the bare engine moved
 #: too, on every platform; the grower adds nothing (relative red in test_grower).
 #: STREAM/TRAJ/ONLINE above are the T0-era values (re-taken 2026-12-06, see their dated line)
 #: (test_g3_t0_baseline reads them against the committed T0 capture). The byte checks read the
@@ -139,36 +140,71 @@ PINS = {
             (1, "delta_open"): (491838262, 2747935473, 7),
         },
     },
-    # Luan's Windows machine: OWED (None) since 2026-12-12 -- the T4-off values are re-measured on
-    # win32 by the landing lane and signed by A+B; until then the win32 byte checks fail by name
+    # Luan's Windows machine, T4 sign draw OFF (FINDING T4-ORACLE), measured 2026-12-12 00:00
+    # CST on land-g3-fixes-1211 at e41f67b99 (.venv-lake, CPython 3.14.6 free-threading, torch
+    # 2.11.0+cu128, NORD_GPU unset). Identical under native 918dabe93a8c and 0eeb272decfa (the
+    # battery's rebuild of the same native/ source). For A+B to sign. Disclosed: against the cloud
+    # key re-measured at 6fd07a007, units and TRAJ agree on 6 of 8 STREAM cases and on all 6 ONLINE
+    # cases; they differ at (9001, 600) (9 vs 24 units) and (9002, 600) (10 vs 17). The landing tree
+    # and PR 23 differ in composition, so this is not a pure cross-platform comparison.
     "win32|native:918dabe93a8c|blas:scipy-openblas 0.3.33.112.0": {
         "STREAM": {
-            (9000, 200): None,
-            (9000, 600): None,
-            (9001, 200): None,
-            (9001, 600): None,
-            (9002, 200): None,
-            (9002, 600): None,
-            (9003, 200): None,
-            (9003, 600): None,
+            (9000, 200): (2839973115, 6),
+            (9000, 600): (4091635899, 11),
+            (9001, 200): (1541780699, 8),
+            (9001, 600): (2862581274, 9),
+            (9002, 200): (3744909147, 12),
+            (9002, 600): (378214776, 10),
+            (9003, 200): (1312653471, 8),
+            (9003, 600): (1440450956, 13),
         },
         "TRAJ": {
-            (9000, 200): None,
-            (9000, 600): None,
-            (9001, 200): None,
-            (9001, 600): None,
-            (9002, 200): None,
-            (9002, 600): None,
-            (9003, 200): None,
-            (9003, 600): None,
+            (9000, 200): 3948067721,
+            (9000, 600): 3072297154,
+            (9001, 200): 2062326071,
+            (9001, 600): 1663394741,
+            (9002, 200): 2973591289,
+            (9002, 600): 887556174,
+            (9003, 200): 3520379879,
+            (9003, 600): 3251334812,
         },
         "ONLINE": {
-            (0, "batch"): None,
-            (0, "delta"): None,
-            (0, "delta_open"): None,
-            (1, "batch"): None,
-            (1, "delta"): None,
-            (1, "delta_open"): None,
+            (0, "batch"): (3111688441, 1599709297, 4),
+            (0, "delta"): (3176847595, 1599709297, 4),
+            (0, "delta_open"): (2070291006, 723706127, 12),
+            (1, "batch"): (2122337266, 930910879, 4),
+            (1, "delta"): (4147101004, 930910879, 4),
+            (1, "delta_open"): (418039856, 3864943665, 7),
+        },
+    },
+    "win32|native:0eeb272decfa|blas:scipy-openblas 0.3.33.112.0": {
+        "STREAM": {
+            (9000, 200): (2839973115, 6),
+            (9000, 600): (4091635899, 11),
+            (9001, 200): (1541780699, 8),
+            (9001, 600): (2862581274, 9),
+            (9002, 200): (3744909147, 12),
+            (9002, 600): (378214776, 10),
+            (9003, 200): (1312653471, 8),
+            (9003, 600): (1440450956, 13),
+        },
+        "TRAJ": {
+            (9000, 200): 3948067721,
+            (9000, 600): 3072297154,
+            (9001, 200): 2062326071,
+            (9001, 600): 1663394741,
+            (9002, 200): 2973591289,
+            (9002, 600): 887556174,
+            (9003, 200): 3520379879,
+            (9003, 600): 3251334812,
+        },
+        "ONLINE": {
+            (0, "batch"): (3111688441, 1599709297, 4),
+            (0, "delta"): (3176847595, 1599709297, 4),
+            (0, "delta_open"): (2070291006, 723706127, 12),
+            (1, "batch"): (2122337266, 930910879, 4),
+            (1, "delta"): (4147101004, 930910879, 4),
+            (1, "delta_open"): (418039856, 3864943665, 7),
         },
     },
 }

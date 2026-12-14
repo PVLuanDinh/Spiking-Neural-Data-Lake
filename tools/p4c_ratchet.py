@@ -183,7 +183,32 @@ EXCLUDE = (
         "native/** test code",
         "Rust test code per rust_facts.test_file_flags: the instrument, not a build",
     ),
+    (
+        "named evidence",
+        "a frozen evidence script kept as the record of its results, by name, dated and pinned (EVIDENCE_KEPT)",
+    ),
 )
+
+_EV = "specs/022-unified-brain-arc/evidence/"
+#: Evidence scripts KEPT where they are, BY NAME (A+B compose ruling 2026-12-10, round 3 item 3): each is the
+#: record of results already written, pinned to the last commit that changed it, with every earlier version
+#: listed (the look doc's rounds ran on the version current at their date; it names no single results tree); promoting it would make the runnable copy drift from the one the record describes. A name whose
+#: file is gone reds --assert (the list only shrinks). Never a home for a NEW build: those land governed.
+EVIDENCE_KEPT = {
+    _EV + "g3-learnability-pairfeature-1208.py": (
+        "2026-12-10; pinned 6fdbb7c68 (versions 9ddfea236, cc8ad37ab, 6fdbb7c68: each round used the one current at its date); results in g3-learnability-look-1208.md round 3 and the filtered-births dev gate"
+    ),
+    _EV + "g3-learnability-replay-1208.py": (
+        "2026-12-10; pinned 9ae2a7f28 (versions 36c4aa35e, de6716133, d90ee1c3e, 1ee412885, cc8ad37ab, 9ae2a7f28: each round used the one current at its date); results in g3-learnability-look-1208.md (replay rounds, dev checks)"
+    ),
+    _EV + "g3-learnability-separator-1208.py": (
+        "2026-12-10; pinned f21bc9c2a; results in g3-learnability-look-1208.md round 3 (a)"
+    ),
+    _EV + "g3-survival-draw-power-sim-1208.py": (
+        "2026-12-10; pinned bb36e2be0; fed only a CLOSED decision: g3-survival-draw-DESIGN-1208.md sections 10-11 "
+        "(CLOSED UNSIZED at n = 20, sample-size status UNSIZED_CLOSED); not promoted"
+    ),
+}
 
 #: The Rust registration table (R0.2 row 17): a crate under native/ whose mod tree is governed.
 #: `sndl-python` (the PyO3 binding crate) is listed even before it exists, so its first file is governed.
@@ -200,6 +225,8 @@ def _exclusion(rel, native_tests=frozenset()):
         return "tools/rsfacts/**"
     if rel in native_tests:
         return "native/** test code"
+    if rel in EVIDENCE_KEPT:
+        return "named evidence"
     return None
 
 
@@ -677,6 +704,14 @@ def _selfcheck():
     else:
         no_red += 1
 
+    # named evidence: exactly the listed names are excluded; an unlisted sibling still counts
+    named = next(iter(EVIDENCE_KEPT))
+    sibling = _EV + "g3-unlisted-script-1208.py"
+    held = _exclusion(named) == "named evidence" and _exclusion(sibling) is None
+    print(
+        f"[RED     ] an unlisted evidence script is not excluded by the named list -> {'OK' if held else 'NO RED'}"
+    )
+    red_ok, no_red = red_ok + held, no_red + (not held)
     # closed zones (A+B 2026-12-11): an unlisted path fires at EQUAL count; the listed set is silent
     cb = {"_closed_zones": {"specs": ["specs/a.py", "specs/b.py"]}}
     for kind, name, live, expect_fire in (
@@ -769,6 +804,15 @@ def main(argv=None, root=None):
         return 1
 
     findings = compare(counts, baseline.get("zones", {}))
+    stale = sorted(r for r in EVIDENCE_KEPT if not (root / r).is_file())
+    if stale:
+        print()
+        print(
+            "GATE FAIL: EVIDENCE_KEPT names a file that is gone (delete the entry with the file):"
+        )
+        for r in stale:
+            print(f"  {r}")
+        return 1
     if findings:
         _fail_detail(findings, zones, baseline)
         return 1

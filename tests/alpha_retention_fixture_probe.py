@@ -1,14 +1,16 @@
 """G10 alpha (a) fixture probe (report-only, dev, brain seed 0, no seeds): real taught parts to 200
-epochs on a port Brain; bind candidate P problems; read each posed certificate (B1/B2, 2026-12-07)."""
+epochs on a port Brain; bind candidate P problems; read each posed certificate (B1/B2,
+2026-12-07)."""
 
-import sys, json
+import sys
 
 sys.path[:0] = ["src", "tests"]
-from snn_data_lake.substrate import home
-from snn_data_lake.engine.brain import make_brain
-from snn_data_lake.readout.taught_problems import PROBLEMS, Turn
-from snn_data_lake.growth import capacity_certificate as cc
-from test_g9_posed_actor import _bind
+from test_g9_posed_actor import _bind  # noqa: E402
+
+from snn_data_lake.engine.brain import make_brain  # noqa: E402
+from snn_data_lake.growth import capacity_certificate as cc  # noqa: E402
+from snn_data_lake.readout.taught_problems import PROBLEMS, Turn  # noqa: E402
+from snn_data_lake.substrate import home  # noqa: E402
 
 
 def masks(b, pid):

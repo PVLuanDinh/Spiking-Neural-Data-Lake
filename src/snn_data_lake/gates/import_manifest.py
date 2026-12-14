@@ -88,7 +88,7 @@ import tempfile
 import types
 from pathlib import Path
 
-from snn_data_lake.gates import rust_facts
+from snn_data_lake.gates import ast_cache, rust_facts
 
 # The tiers Policy 3 mechanizes (REGIONS keys + the top-level modules). A module here is covered by
 # brain_atlas parity, the dormancy gate, ruff and the coverage denominator.
@@ -243,7 +243,7 @@ def manifest():
                     continue
                 p = os.path.join(dp, f)
                 try:
-                    tree = ast.parse(open(p, encoding="utf-8").read())
+                    tree = ast_cache.parse(open(p, encoding="utf-8").read())
                 except (OSError, SyntaxError):
                     continue
                 rel = os.path.relpath(p, _PKG_DIR).replace(os.sep, "/")

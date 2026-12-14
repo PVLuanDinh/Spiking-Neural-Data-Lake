@@ -1,14 +1,16 @@
-"""Branch K first read companion (report-only, dev): psp / G column differences of the ii.xor pairs."""
+"""Branch K first read companion (report-only, dev): psp / G column differences of the
+ii.xor pairs."""
 
 import sys
 
 sys.path[:0] = ["src", "tests"]
-import numpy as np
-from snn_data_lake.substrate import home
-from snn_data_lake.engine.brain import make_brain
-from snn_data_lake.readout.taught_problems import PROBLEMS
-from snn_data_lake.growth.capacity_certificate import _eligibility_rows
-from test_g9_posed_actor import _bind
+import numpy as np  # noqa: E402
+from test_g9_posed_actor import _bind  # noqa: E402
+
+from snn_data_lake.engine.brain import make_brain  # noqa: E402
+from snn_data_lake.growth.capacity_certificate import _eligibility_rows  # noqa: E402
+from snn_data_lake.readout.taught_problems import PROBLEMS  # noqa: E402
+from snn_data_lake.substrate import home  # noqa: E402
 
 with home.throwaway_home():
     home.require_isolated_home()
@@ -30,8 +32,8 @@ with home.throwaway_home():
     print(
         "codes differ at lines:",
         [
-            int(sum(1 for u, v in zip(codes[0], codes[3]) if u != v)),
-            int(sum(1 for u, v in zip(codes[1], codes[2]) if u != v)),
+            int(sum(1 for u, v in zip(codes[0], codes[3], strict=False) if u != v)),
+            int(sum(1 for u, v in zip(codes[1], codes[2], strict=False) if u != v)),
         ],
     )
     print(

@@ -83,7 +83,7 @@ import subprocess
 import sys
 import tempfile
 
-from snn_data_lake.gates import rust_facts
+from snn_data_lake.gates import ast_cache, rust_facts
 
 _PKG_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 _PKG = "snn_data_lake"
@@ -183,7 +183,7 @@ def _module_declarations(rel):
         return {}
     try:
         with open(path, encoding="utf-8") as fh:
-            tree = ast.parse(fh.read(), filename=path)
+            tree = ast_cache.parse(fh.read(), filename=path)
     except (OSError, SyntaxError, UnicodeDecodeError):
         return {}
     return gcg.read_declaration(tree)
@@ -1101,7 +1101,7 @@ def scan_signals(brain_modules=None, extra_roots=()):
                 rel = os.path.relpath(path, root).replace(os.sep, ".")[:-3]
                 try:
                     with open(path, encoding="utf-8", errors="replace") as fh:
-                        tree = ast.parse(fh.read())
+                        tree = ast_cache.parse(fh.read())
                 except (OSError, SyntaxError):
                     continue
                 t = tier or ("governed" if f"{_PKG}.{rel}" in brain_modules else "ungoverned")
@@ -1133,7 +1133,7 @@ def scan(brain_modules=None):
             rel = os.path.relpath(path, _PKG_DIR).replace(os.sep, ".")[:-3]
             try:
                 with open(path, encoding="utf-8", errors="replace") as fh:
-                    tree = ast.parse(fh.read())
+                    tree = ast_cache.parse(fh.read())
             except (OSError, SyntaxError):
                 continue
             census += 1

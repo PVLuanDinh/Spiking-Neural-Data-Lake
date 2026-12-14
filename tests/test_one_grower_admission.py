@@ -671,3 +671,63 @@ def test_no_src_file_uses_the_deprecated_fixture_name():
         if "DENSITY_FIXTURE" in p.read_text(encoding="utf-8")
     ]
     assert hits == ["growth/placement.py"]  # the alias's own definition
+
+
+# ---- oracle FIX ROW step 3 (ORACLE-BLOCK-RESULT-1212.md): refit candidate streams ----------------
+def _seed_spy(monkeypatch):
+    from snn_data_lake.growth import neurogenesis_engine as NE
+
+    seeds = []
+    real = NE.NGSNN
+
+    def spy(*a, **k):
+        seeds.append(k.get("seed"))
+        return real(*a, **k)
+
+    monkeypatch.setattr(NE, "NGSNN", spy)
+    return seeds
+
+
+def test_refits_refused_after_the_fit_do_not_replay_one_stream(monkeypatch):
+    """B's why-look case: a refit whose fit the slot refuses ("post") advances no batch id, so
+    under the (seed, batch) key every refit until the next admission replayed ONE candidate
+    stream. With the refit's tick in the key, each refit draws its own."""
+    seeds = _seed_spy(monkeypatch)
+    eng = _engine()
+    eng.admission = lambda phase, n: phase != "post"  # every fit refused after it ran
+    SyntheticPerceptStream(seed=SEED).drive(eng, 300)
+    assert eng._next_batch == 0, "a refused fit must not advance the batch cursor (fixture premise)"
+    assert len(seeds) >= 3, "the fixture ran too few refits to test"
+    assert len(set(seeds)) == len(seeds), "refits at one batch id replayed one candidate stream"
+
+
+def test_the_refit_seed_is_keyed_on_engine_seed_batch_and_tick(monkeypatch):
+    """The key is (engine seed, batch id, refit tick) through numpy's SeedSequence, all three
+    durable (seed: construction; batch: ledger / blob next_batch; tick: blob ticks), so a restart
+    that equals live draws the same stream. Each part moves the seed on its own."""
+    from snn_data_lake.growth.neurogenesis_engine import refit_seed
+
+    base = refit_seed(SEED, 3, 40)
+    assert isinstance(base, int) and 0 <= base < 2**32
+    assert base == refit_seed(SEED, 3, 40)
+    assert (
+        len({base, refit_seed(SEED + 1, 3, 40), refit_seed(SEED, 4, 40), refit_seed(SEED, 3, 41)})
+        == 4
+    )
+    assert refit_seed(-1, 0, 0) == refit_seed(
+        2**32 - 1, 0, 0
+    )  # 32-bit engine seed, as NGSNN reads it
+    from snn_data_lake.growth import neurogenesis_engine as NE
+
+    keys = []
+
+    def key_spy(*a):
+        keys.append(a)
+        return refit_seed(*a)
+
+    monkeypatch.setattr(NE, "refit_seed", key_spy)
+    seeds = _seed_spy(monkeypatch)
+    eng = _grown()
+    assert len(keys) == len(seeds) >= 3
+    assert seeds == [refit_seed(*k) for k in keys]
+    assert all(k[0] == eng.seed for k in keys) and len({k[2] for k in keys}) == len(keys)

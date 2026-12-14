@@ -1022,17 +1022,9 @@ def test_the_backstop_and_the_source_wrapper_call_the_one_crossing_test(tmp_path
 
 
 def _driver():
-    import importlib.util
-    from pathlib import Path
+    from snn_data_lake.instruments import retention_fresh_block  # promoted 2026-12-10 (P4c)
 
-    path = (
-        Path(__file__).parents[1]
-        / "specs/022-unified-brain-arc/evidence/retention_fresh_block_1205.py"
-    )
-    spec = importlib.util.spec_from_file_location("retention_fresh_block_1205", path)
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module
+    return retention_fresh_block
 
 
 def test_the_fixture_readout_switch_is_on_one_learner_and_on_its_trial_copy_never_on_the_class():

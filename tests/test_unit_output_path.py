@@ -369,3 +369,142 @@ def test_r_kstar_planted_read_goes_through_bind_checked():
     write = src.index("row[k] = float(col[line])")
     check = src.index("gl.bind_checked(a.population.units, a.population.feed)")
     assert write < check < src.index("_read(a, episodes, labels)", write)
+
+
+def _staged_dphi_fixture():
+    """i.S1C0 bound on a throwaway home with one seed unit (witness_column's restore fixture)."""
+    from test_g9_posed_actor import _bind
+    from unit_source_step0 import CHECK3_ARM, _seed_unit, check3_arm
+
+    from snn_data_lake.engine.brain import make_brain
+    from snn_data_lake.readout import inseparable_problem as ip
+    from snn_data_lake.readout.taught_problems import PROBLEMS
+
+    pid = "i.S1C0"
+    n_out = len(ip._probe().responses)
+    b = make_brain(seed=0, persist=True)
+    _bind(
+        b,
+        problem_id=pid,
+        origin="constructed",
+        arm=check3_arm(CHECK3_ARM),
+        population=(_seed_unit(n_out),),
+    )
+    a = b._g9_actors[pid]
+    (epoch,) = PROBLEMS[pid].teach_epochs(0, 1)
+    episodes = [[(t.text, t.role, None) for t in ep] for ep in epoch]
+    return a, episodes, n_out
+
+
+def _actor_state(a):
+    import json
+    import re
+
+    raw = json.dumps(a.snapshot(), default=repr, sort_keys=True)
+    return (
+        re.sub(r" at 0x[0-9a-fA-F]+", "", raw),
+        a.reader.drive._pool.fingerprint(),
+        a.population.state(),
+        a.port,
+    )
+
+
+@pytest.mark.parametrize("staged", [False, True])
+def test_r_staged_pair_dphi_restores_actor(staged):
+    """A+B 2026-12-11 (lane compose): the actor after staged_pair_dphi is byte-equal to before,
+    with no unit and with a unit + feed column staged."""
+    from unit_source_step0 import THETA, WINDOW
+
+    from snn_data_lake.growth import growth_loop as gl
+    from snn_data_lake.growth.grown_code import GrownUnit
+    from snn_data_lake.substrate import home
+
+    with home.throwaway_home():
+        home.require_isolated_home()
+        a, episodes, n_out = _staged_dphi_fixture()
+        before = _actor_state(a)
+        unit = GrownUnit(101, (1.0,) * 52, THETA, WINDOW, 1, (0.0,) * n_out) if staged else None
+        col = [0.0] * len(a.population.feed) if staged else None
+        out = gl.staged_pair_dphi(a, episodes, [(0, 1)], unit, col)
+        assert _actor_state(a) == before
+        assert set(out) == {(0, 1)}
+
+
+@pytest.mark.parametrize("mutant", ["keep_units", "keep_feed"])
+def test_r_staged_pair_dphi_restore_red_has_teeth(mutant):
+    """A's mutants: a restore that skips the staged unit or its feed column must make the
+    comparison above fail."""
+    from unit_source_step0 import THETA, WINDOW
+
+    from snn_data_lake.growth import growth_loop as gl
+    from snn_data_lake.growth.grown_code import GrownUnit
+    from snn_data_lake.substrate import home
+
+    with home.throwaway_home():
+        home.require_isolated_home()
+        a, episodes, n_out = _staged_dphi_fixture()
+        before = _actor_state(a)
+        unit = GrownUnit(101, (1.0,) * 52, THETA, WINDOW, 1, (0.0,) * n_out)
+        col = [0.0] * len(a.population.feed)
+        gl.staged_pair_dphi(a, episodes, [(0, 1)], unit, col)
+        pop = a.population
+        if mutant == "keep_units":
+            pop.units = tuple(pop.units) + (unit,)  # the units restore skipped
+        else:
+            pop.feed = [row + [c] for row, c in zip(pop.feed, col, strict=True)]  # feed skipped
+        assert _actor_state(a) != before
+
+
+def _fields(a):
+    """The digest's covered fields read directly (snapshot() refuses the cold port stub mid-call):
+    units + feed (population state), the port's kind, the clock."""
+    return (a.population.state(), type(a.port).__name__, float(a.clock))
+
+
+def _planted_writer(monkeypatch, a, seen):
+    """P8 fixture (A+B 16:22Z): posed_keys reads a COPY of the fork, so on any real fixture the
+    staged read moves nothing the digest covers and rollback has nothing to restore. The planted
+    writer wraps posed_keys: it records the digest mid-call AFTER the staging step (units, feed and
+    port staged), then moves the actor's clock (a digest field) as a writing read would."""
+    real = type(a).posed_keys
+
+    def writing_keys(self, *args, **kw):
+        seen["staged"] = _fields(self)  # after staging, before the read
+        out = real(self, *args, **kw)
+        self.clock = float(self.clock) + 1.0  # the planted write
+        seen["written"] = _fields(self)
+        return out
+
+    monkeypatch.setattr(type(a), "posed_keys", writing_keys)
+
+
+# On real fixtures the staged read writes nothing the digest covers (posed_keys reads a copy of
+# the fork). This rollback red guards against a future writer and is shown only against a planted
+# writer. It is not evidence that the present code writes.
+@pytest.mark.parametrize("rollback", ["real", "noop"])
+def test_r_staged_pair_dphi_rollback_is_observable(rollback, monkeypatch):
+    """A+B 16:22Z: staging provably changes the actor (mid-call digest != before), the planted
+    write moves the clock; the real rollback returns the digest to before, and a no-op rollback
+    leaves it different (the red fires)."""
+    from unit_source_step0 import THETA, WINDOW
+
+    from snn_data_lake.growth import growth_loop as gl
+    from snn_data_lake.growth.grown_code import GrownUnit
+    from snn_data_lake.substrate import home
+
+    with home.throwaway_home():
+        home.require_isolated_home()
+        a, episodes, n_out = _staged_dphi_fixture()
+        before, fields0, seen = _actor_state(a), _fields(a), {}
+        _planted_writer(monkeypatch, a, seen)
+        if rollback == "noop":
+            monkeypatch.setattr(type(a), "rollback", lambda self, snap: None)
+        unit = GrownUnit(101, (1.0,) * 52, THETA, WINDOW, 1, (0.0,) * n_out)
+        gl.staged_pair_dphi(a, episodes, [(0, 1)], unit, [0.0] * len(a.population.feed))
+        assert seen["staged"][:2] != fields0[:2]  # B: staging changed units/feed and port mid-call
+        assert seen["written"][2] != seen["staged"][2]  # the plant moved a digest field (clock)
+        after = _actor_state(a)
+        if rollback == "real":
+            assert after == before
+        else:
+            assert after != before  # the rollback-removed mutant is caught

@@ -142,9 +142,12 @@ def test_allowlist_is_exact_and_pins_the_design_inventory():
     # modules (disclosed growth of the list; it retires with commit 8). ONE-GROWER T5 2026-12-05
     # (PR 23): growth.grower -> instruments.sleep_mask_apply (commit_percept journals its prune
     # through G6's own mask transaction) joins: now 8 statements in 4 files across 5 pairs reaching
-    # 4 instruments modules (disclosed growth of the list; it retires with commit 9).
+    # 4 instruments modules (disclosed growth of the list; it retires with commit 9). G3 ONTO MAIN
+    # 2026-12-10: readout.posed_problem's two pairs grow 2 -> 3 and 2 -> 4 (da17959fb's behaviour
+    # probe, 7a951ce32's unit-to-answer read; reasons on the manifest rows): now 11 statements in 4
+    # files across 5 pairs reaching 4 instruments modules (disclosed; they retire with commit 8).
     assert {k: len(v) for k, v in sites.items()} == allow, sorted(set(sites) ^ set(allow))
-    assert sum(allow.values()) == 8
+    assert sum(allow.values()) == 11
     assert len({k[0] for k in allow}) == 4
     assert len({k[1] for k in allow}) == 4
     assert import_manifest.direction_reds(sites, allow) == []

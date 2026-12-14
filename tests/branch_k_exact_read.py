@@ -1,8 +1,13 @@
-"""Branch K exact-LP READ (report-only, dev, brain seed 0, no seeds; A+B GO 2026-12-07 05:51Z on tool
-88e9e546). Same fixture as tests/branch_k_r2_reread.py. Each system runs in its own child process with a
-pre-written wall-clock cap of 3600 s; a capped system reads UNRESOLVED "exact LP did not finish" with its
-pivot count, and nothing is reported as decided. Pivots are counted by wrapping the tool's _pivot here
-(the tool is not edited). Order: ii.twin RSTDP_D control first; if it is not SEPARABLE_IN_CONE with an
+"""Branch K exact-LP READ (report-only, dev, brain seed 0, no seeds; A+B GO 2026-12-07 05:51Z on
+tool
+88e9e546). Same fixture as tests/branch_k_r2_reread.py. Each system runs in its own child process
+with a
+pre-written wall-clock cap of 3600 s; a capped system reads UNRESOLVED "exact LP did not finish"
+with its
+pivot count, and nothing is reported as decided. Pivots are counted by wrapping the tool's _pivot
+here
+(the tool is not edited). Order: ii.twin RSTDP_D control first; if it is not SEPARABLE_IN_CONE with
+an
 exact witness, margin consistent with 0.5079 and the real read right, xor is NOT read.
 
 Warm start (A+B 07:49Z): each LP starts from HiGHS's float basis, built and checked exactly in
@@ -28,10 +33,10 @@ ORDER = [
 
 
 def child(pid, arm, outdir):
+    import branch_k_exact_lp as tool
     import numpy as np
     from test_g9_posed_actor import _bind
 
-    import branch_k_exact_lp as tool
     from snn_data_lake.engine.brain import make_brain
     from snn_data_lake.growth import capacity_certificate as cc
     from snn_data_lake.readout.posed_problem import canonical_out_w_max

@@ -76,6 +76,8 @@ import tempfile
 import tomllib
 from pathlib import Path
 
+from snn_data_lake.gates import ast_cache
+
 ROOT = Path(__file__).resolve().parent.parent
 PKG = ROOT / "src" / "snn_data_lake"
 if str(ROOT / "src") not in sys.path:
@@ -296,7 +298,7 @@ def _module_file(dotted: str) -> Path | None:
 
 def _has_main(path: Path) -> bool:
     try:
-        tree = ast.parse(path.read_text(encoding="utf-8", errors="replace"))
+        tree = ast_cache.parse(path.read_text(encoding="utf-8", errors="replace"))
     except SyntaxError:
         return False
     for node in ast.walk(tree):

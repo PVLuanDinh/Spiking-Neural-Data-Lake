@@ -267,7 +267,7 @@ class So101Arm:
         self.latch_source = "restored"
         self.latch_restored_from = f"pid {writer} at {when}"
 
-    def _persist_latch(self, latched):
+    def _persist_latch(self, latched, source="EMERGENCY_STOP"):
         """Write the sidecar on the E-STOP edge, remove it on the deliberate reset. A failure
         is counted and the in-process latch is unaffected -- persistence never weakens a stop."""
         try:
@@ -279,7 +279,7 @@ class So101Arm:
                             "token": _PROCESS_TOKEN,
                             "pid": os.getpid(),
                             "utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
-                            "source": "EMERGENCY_STOP",
+                            "source": source,
                         },
                         f,
                     )
@@ -391,7 +391,13 @@ class So101Arm:
 
         `deliberate` (T037a) marks a human's reset -- the cockpit's ticket or chat -- and is the
         only thing that clears a latch RESTORED from a previous process; everything automated
-        leaves the default and is refused on such a latch. It changes nothing else."""
+        leaves the default and is refused on such a latch.
+
+        Operator stop (owner option B, 2026-12-11): an EMERGENCY_STOP applied `deliberate` is
+        a HUMAN's stop -- `latch_source == "operator"` -- and, like a restored latch, it clears
+        only deliberately; an automated clear is refused, frozen and counted. A human's stop
+        on an arm a reflex already latched UPGRADES that latch to operator. A reflex stop (the
+        default) is unchanged: it self-clears as before."""
         m, d = self.model, self.data
 
         # 0. TYPE. Anything that is not a string is not a command. Refused as a no-op rather
@@ -404,7 +410,11 @@ class So101Arm:
         #    a slow drift. Note this returns BEFORE the latch action, so repeats are inert.
         if self.stopped and command not in _CLEARS_LATCH:
             if command == "EMERGENCY_STOP":
-                return self.state()  # already latched: idempotent by construction
+                if deliberate and self.latch_source == "EMERGENCY_STOP":
+                    # a human's stop on a reflex latch: the latch is now the operator's
+                    self.latch_source = "operator"
+                    self._persist_latch(True, source="OPERATOR_STOP")
+                return self.state()  # otherwise already latched: idempotent by construction
             return self.state()
 
         if command == "EMERGENCY_STOP":
@@ -414,15 +424,16 @@ class So101Arm:
             self._commanded = np.array(d.qpos[: m.nu], dtype=float)
             self._clamped = False
             mujoco.mj_step(m, d)
-            self.latch_source = "EMERGENCY_STOP"
+            self.latch_source = "operator" if deliberate else "EMERGENCY_STOP"
             self.latch_restored_from = None
-            self._persist_latch(True)  # T037a: the stop outlives this process
+            # T037a: the stop outlives this process
+            self._persist_latch(True, source="OPERATOR_STOP" if deliberate else "EMERGENCY_STOP")
             return self.state()
 
         if command in _CLEARS_LATCH:
             # T037a: a stop this process did not witness clears only deliberately; refused
             # clears stay frozen and are counted (never silent).
-            if self.latch_source == "restored" and not deliberate:
+            if self.latch_source in ("restored", "operator") and not deliberate:
                 self.latch_refusals += 1
                 return self.state()
             held = self.stopped  # did THIS body hold the stop? only then does it own the sidecar
@@ -685,6 +696,30 @@ def _durable_latch_checks(tok):
     assert bad.state()["stopped"] is True, "a corrupt sidecar read as clear"
     assert bad.state()["latch_restored_from"].startswith("unreadable"), bad.state()
     os.remove(latch)
+
+    # (h) OPERATOR STOP (owner option B, 12-11): a human's stop holds against an automated
+    #     clear, is upgraded from a reflex latch, and clears only deliberately
+    op = So101Arm()
+    op.apply("EMERGENCY_STOP", deliberate=True)
+    assert op.state()["latch_source"] == "operator", op.state()
+    with open(latch, encoding="utf-8") as f:
+        assert json.load(f)["source"] == "OPERATOR_STOP"
+    op.apply("HOME")
+    assert op.state()["stopped"] is True and op.state()["latch_refusals"] == 1, op.state()
+    op.apply("HOME", deliberate=True)
+    assert op.state()["stopped"] is False and not os.path.exists(latch), op.state()
+    up = So101Arm()
+    up.apply("EMERGENCY_STOP")
+    up.apply("HOME")
+    assert up.state()["stopped"] is False, "a reflex stop no longer self-clears"
+    up.apply("EMERGENCY_STOP")
+    up.apply("EMERGENCY_STOP", deliberate=True)
+    up.apply("HOME")
+    assert up.state()["stopped"] is True and up.state()["latch_source"] == "operator", (
+        "a human's stop on a reflex latch was not upgraded"
+    )
+    up.apply("HOME", deliberate=True)
+    assert not os.path.exists(latch)
 
     # (e) A PERSIST FAILURE IS COUNTED, and the in-process latch stands
     fresh = So101Arm()

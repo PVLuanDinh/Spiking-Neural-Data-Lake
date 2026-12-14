@@ -41,6 +41,8 @@ HONESTY GUARDS, inherited from P3 and not negotiable:
 import ast
 import os
 
+from snn_data_lake.gates import ast_cache
+
 _PKG_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 # Method-name fragments that mark an UPDATE RULE -- the thing that consumes a learning signal. Kept
@@ -234,7 +236,7 @@ def _parse_all():
                 continue
             p = os.path.join(dp, f)
             try:
-                trees[_modname(p)] = ast.parse(open(p, encoding="utf-8").read())
+                trees[_modname(p)] = ast_cache.parse(open(p, encoding="utf-8").read())
             except (OSError, SyntaxError):
                 continue
     return trees

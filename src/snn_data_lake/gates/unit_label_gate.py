@@ -34,6 +34,7 @@ import numbers
 from collections import namedtuple
 from collections.abc import Mapping
 
+from snn_data_lake.gates import ast_cache
 from snn_data_lake.growth.arealization import NEUROMERES, REGION_COORDS, ZONES
 from snn_data_lake.growth.growth_program import GROWABLE
 from snn_data_lake.growth.placement import (
@@ -484,7 +485,8 @@ OUT_OF_SCOPE_ROW_GROWTH = {
 SCAN_FALSE_POSITIVES = {
     "snn_data_lake/faculties/learned_attention.py::LearnedAttention._goal_gain": "np.resize of a 1-D gain vector to the attention width -- an input reshape, no unit rows",
     "snn_data_lake/faculties/learned_attention.py::LearnedAttention.attend": "np.resize of a 1-D input vector to the attention width -- an input reshape, no unit rows",
-    "snn_data_lake/reservoir/recurrent_pool.py::KernelLsmPool._compile": "np.concatenate of 1-D synapse edge lists (pre, post, weight, delay) appending one self-edge per nonzero self-weight -- edges of a fixed unit count, no unit rows (Phase B autapse, 1b2c1c32)",
+    "snn_data_lake/reservoir/recurrent_pool.py::KernelLsmPool._all_edges": "np.concatenate of 1-D synapse edge lists (pre, post, weight, delay) appending one self-edge per nonzero self-weight -- edges of a fixed unit count, no unit rows (Phase B autapse, 1b2c1c32; moved from _compile by the incremental compile library, PR 31 2490c3d8)",
+    "snn_data_lake/reservoir/recurrent_pool.py::swapped_encoder": "np.concatenate of the n0 x 64 born block with the pool's own joined rows n0..n -- rebuilds the same n x 64 encoder, adds no unit (n is unchanged and asserted by _encoder_shaped)",
 }
 
 _GATE_CALLS = frozenset({"require_admissible", "check_admission"})
@@ -541,7 +543,7 @@ def _creation_functions(root):
             by_file.setdefault(rel, set()).add(int(line))
     out = {}
     for rel, lines in by_file.items():
-        funcs = _qualnames(ast.parse((root / rel).read_text(encoding="utf-8")))
+        funcs = _qualnames(ast_cache.parse((root / rel).read_text(encoding="utf-8")))
         for line in lines:
             hit = _enclosing(funcs, line)
             key = f"{rel}::{hit[0] if hit else '<module>'}"
@@ -628,7 +630,7 @@ def _row_growth_functions(root):
     for py in sorted(root.rglob("*.py")):
         rel = py.relative_to(root).as_posix()
         try:
-            tree = ast.parse(py.read_text(encoding="utf-8"))
+            tree = ast_cache.parse(py.read_text(encoding="utf-8"))
         except SyntaxError:
             continue
         funcs = None
@@ -745,7 +747,7 @@ def _admit_point_findings(root, admit_points):
         fn = None
         if path.is_file():
             try:
-                fn = dict(_qualnames(ast.parse(path.read_text(encoding="utf-8")))).get(qual)
+                fn = dict(_qualnames(ast_cache.parse(path.read_text(encoding="utf-8")))).get(qual)
             except SyntaxError:
                 fn = None
         if fn is None:

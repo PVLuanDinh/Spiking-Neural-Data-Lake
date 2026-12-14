@@ -68,9 +68,17 @@ import zlib
 
 import numpy as np
 
-from snn_data_lake.growth.growable import grow_rows, grow_vector
+from snn_data_lake.growth.growable import grow_array
 from snn_data_lake.reservoir.kernel_state import KernelState
-from snn_data_lake.reservoir.kernel_tick import KernelTick, Synapses
+from snn_data_lake.reservoir.kernel_tick import (
+    KernelTick,
+    Synapses,
+    TableWideChange,
+    _quantise,
+    apply_patch,
+    plan_patch,
+    share_table,
+)
 
 #: gradient_claim_gate declarations (module scope, literal, never imported). The census enumerates
 #: `_adapter` on the "adapt" learn verb in its NAME; it updates no weight and computes no gradient.
@@ -250,6 +258,139 @@ def fresh_encoder(recording_seed, w_random):
     return rescale_rows(stream.standard_normal((random.shape[0], N_IN)) / 8, mean_row_norm(random))
 
 
+# ---- the encoder swap journal (encoder-swap-joined-rows-DESIGN-DRAFT.md r2) ------------------------
+
+SWAP_ROW, BLOCK_ROW = "reservoir_encoder_swap", "reservoir_encoder_block"
+SWAP_KINDS = ("block", "fresh")
+
+
+def born_units(pool):
+    """n0: the pool's born units, recorded at birth (KernelLsmPool.n0), never inferred from signs.
+    Joined units append after them, each with its sign; REFUSED if a signed unit sits below n0, or
+    if a pool with joined units recorded no n0. A pool that cannot join has n0 = n."""
+    n0, signs = getattr(pool, "n0", None), getattr(pool, "signs", None)
+    signed = signs is not None and bool(np.any(signs))
+    if n0 is None:  # a pool that cannot join (plain LsmPool) is all born; a grown one must say n0
+        if signed:
+            raise ValueError("REFUSED: this pool recorded no born size (n0) at birth")
+        return int(pool.n)
+    if signed and np.any(np.asarray(signs)[:n0]):
+        raise ValueError(f"REFUSED: a signed (joined) unit sits below the born size n0 {n0}")
+    return int(n0)
+
+
+def committed_sleeps(rows):
+    """The sleep ids with a `sleep_mask_commit` row in `rows`. A swap row counts on replay only if
+    its sleep committed (the mask's A12 rule): an uncommitted sleep's swap is rolled back."""
+    return {str(r.get("sleep_id")) for r in rows if r.get("kind") == "sleep_mask_commit"}
+
+
+def swapped_encoder(pool, w):
+    """The encoder a swap of `w` would install, nothing written: the n0 x 64 born-row block (rows
+    n0.. kept from the pool) or a full n x 64 matrix whose joined rows equal the pool's bit for bit.
+    REFUSED: another shape, a non-finite entry, or a full matrix that rewrites a joined row."""
+    w = np.asarray(w, dtype=np.float64)
+    n0 = born_units(pool)
+    if n0 < pool.n and w.shape == (n0, N_IN) and pool.w_in is not None:
+        w = np.concatenate([w, pool.w_in[n0:]])
+    w = _encoder_shaped(w, "the encoder", pool.n)
+    if not np.all(np.isfinite(w)):
+        raise ValueError("REFUSED: the encoder holds a non-finite entry")
+    if n0 < pool.n:
+        moved = np.flatnonzero(np.any(w[n0:] != pool.w_in[n0:], axis=1))
+        if moved.size:
+            raise ValueError(f"REFUSED: a swap may not rewrite joined row {n0 + int(moved[0])}")
+    return np.array(w, dtype=np.float64)
+
+
+def block_sha256(block):
+    """sha256 of a base block's float64 little-endian C-order bytes (the lake key, not a crc)."""
+    return hashlib.sha256(np.ascontiguousarray(block, dtype="<f8").tobytes()).hexdigest()
+
+
+def encoder_block_row(block):
+    """The IMMORTAL lake row that holds an installed base block, keyed by its sha256."""
+    block = _encoder_shaped(block, "the base block")
+    if not np.all(np.isfinite(block)):
+        raise ValueError("REFUSED: the base block holds a non-finite entry")
+    return {
+        "kind": BLOCK_ROW,
+        "sha256": block_sha256(block),
+        "rows": int(block.shape[0]),
+        "cols": N_IN,
+        "values": block.ravel().tolist(),
+    }
+
+
+def block_from_row(row):
+    """The block a BLOCK_ROW holds; REFUSED if its bytes do not hash to its key."""
+    block = np.asarray(row["values"], dtype=np.float64).reshape(int(row["rows"]), int(row["cols"]))
+    if block_sha256(block) != row["sha256"]:
+        raise ValueError(f"REFUSED: block {row['sha256'][:12]} does not hash to its key")
+    return block
+
+
+def _swap_base(pool, row, blocks):
+    n0 = born_units(pool)
+    if row["swap"] == "block":
+        if row["block_sha256"] not in blocks:
+            raise ValueError(f"REFUSED: block {row['block_sha256'][:12]} is not journaled")
+        return _encoder_shaped(blocks[row["block_sha256"]], "the base block", n0)
+    return fresh_encoder(row["recording_seed"], pool.w_in[:n0])
+
+
+def draw_swap(pool, swap, *, block=None, recording_seed=None, sleep_id=None):
+    """(the swap row, its base block) for a swap on `pool`, never applied (apply_swap's input; a
+    caller journals it first). `swap` "block" installs `block` (n0 x 64) as the born rows; "fresh"
+    redraws them by fresh_encoder(recording_seed, born rows), so it needs no stored block."""
+    if swap not in SWAP_KINDS:
+        raise ValueError(f"REFUSED: a swap is one of {SWAP_KINDS}, got {swap!r}")
+    if pool.w_in is None:
+        raise ValueError("REFUSED: this pool was built without an encoder")
+    if swap == "fresh" and type(recording_seed) is not int:
+        raise ValueError("REFUSED: a fresh swap names its int recording seed")
+    n0 = born_units(pool)
+    sha = None
+    if swap == "block":
+        block = _encoder_shaped(block, "the base block", n0)
+        sha = block_sha256(block)
+    row = {
+        "kind": SWAP_ROW,
+        "swap": swap,
+        "block_sha256": sha,
+        "recording_seed": recording_seed if swap == "fresh" else None,
+        "tag": SWAP_TAG if swap == "fresh" else None,
+        "n0": n0,
+        "n": int(pool.n),
+        "prior_input_crc": _crc_arrays({"w_in": pool.w_in}),
+        "sleep_id": sleep_id,
+    }
+    base = _swap_base(pool, row, {sha: block} if sha else {})
+    row["input_crc"] = _crc_arrays({"w_in": swapped_encoder(pool, base)})
+    return row, base
+
+
+def apply_swap(pool, row, blocks, *, dry=False):
+    """Apply one swap row (the live swap and a restart's replay are this one path; neither draws a
+    block). REFUSED, before any write: a row for another N or n0, a pool whose encoder is not the
+    one the row swapped from, an unjournaled block, or a result whose crc is not the journaled one."""
+    if row.get("kind") != SWAP_ROW or row.get("swap") not in SWAP_KINDS:
+        raise ValueError(f"REFUSED: not a swap row: {row.get('kind')!r}")
+    if int(row["n"]) != pool.n or int(row["n0"]) != born_units(pool):
+        raise ValueError(f"REFUSED: the swap row is for n {row['n']} / n0 {row['n0']}")
+    if pool.w_in is None or _crc_arrays({"w_in": pool.w_in}) != row["prior_input_crc"]:
+        raise ValueError("REFUSED: the pool's encoder is not the one this swap replaced")
+    new = swapped_encoder(pool, _swap_base(pool, row, blocks))
+    if _crc_arrays({"w_in": new}) != row["input_crc"]:
+        raise ValueError("REFUSED: the swap makes another encoder than its journaled crc")
+    if not dry:
+        pool.w_in = new
+        restart = getattr(pool, "_restart_root", None)  # v5 sums, on a hosted pool only
+        if restart is not None:
+            restart()
+    return row
+
+
 # ---- the grids and the manifest (section 2.4) ----------------------------------------------------
 
 
@@ -400,6 +541,61 @@ def _unseeded_permutation(n):
     return np.argsort(np.frombuffer(os.urandom(8 * n), dtype=np.uint64), kind="stable")
 
 
+#: Incremental compile r1 (docs/handoff/INCREMENTAL-COMPILE-DESIGN-1205.md section 5, C+D settled):
+#: per SOURCE chunk of CHUNK_ROWS units, an order-free sum mod 2^256 of one BLAKE2b-256 digest per
+#: table entry over (source, target, q, delay), q quantised exactly as the compile does. Additive,
+#: so two equal entries add twice and never cancel. Slot and raw weight are left out: the compiled
+#: table stores neither. Library only: no record writes these sums.
+EDGE_DIGEST_SCHEME = "adhash256-blake2b-edge.v1"
+
+
+def edge_digest(source, target, q, delay):
+    """One entry's digest as an int: BLAKE2b-256 over four little-endian int64 values."""
+    raw = np.asarray([source, target, q, delay], dtype="<i8").tobytes()
+    return int.from_bytes(hashlib.blake2b(raw, digest_size=32).digest(), "little")
+
+
+def _add_edges(sums, pre, post, q, delay, sign=1):
+    for a, b, c, d in zip(pre.tolist(), post.tolist(), q.tolist(), delay.tolist(), strict=True):
+        chunk = a // CHUNK_ROWS
+        sums[chunk] = (sums.get(chunk, 0) + sign * edge_digest(a, b, c, d)) % ROOT_MOD
+    return sums
+
+
+def edge_sums(edges, frac_bits):
+    """{source chunk: sum} computed from edges (pre, post, weight, delay), as the rows give them."""
+    pre, post, weight, delay = (np.asarray(x) for x in edges)
+    q = _quantise(weight, frac_bits)
+    return _add_edges({}, pre.astype(np.int64), post.astype(np.int64), q, delay.astype(np.int64))
+
+
+def table_edge_sums(syn):
+    """{source chunk: sum} read from a compiled table's bundles (sees a stray entry the rows miss)."""
+    sums = {}
+    for key in sorted(syn.bundles):
+        posts, qs = syn.bundles[key]
+        n = len(posts)
+        _add_edges(sums, np.full(n, key[0], np.int64), posts, qs, np.full(n, key[2], np.int64))
+    return sums
+
+
+def patch_edge_sums(sums, old_edges, new_edges, frac_bits):
+    """The maintained sums after a patch: the touched targets' old entries out, their new ones in,
+    O(k) per touched row. Returns a new dict; zero chunks are dropped so equal states compare equal."""
+    out = dict(sums)
+    for edges, sign in ((old_edges, -1), (new_edges, 1)):
+        pre, post, weight, delay = (np.asarray(x) for x in edges)
+        _add_edges(
+            out,
+            pre.astype(np.int64),
+            post.astype(np.int64),
+            _quantise(weight, frac_bits),
+            delay.astype(np.int64),
+            sign,
+        )
+    return {c: v for c, v in out.items() if v}
+
+
 class _Pool:
     """One streaming pool behind section 2.2's contract.
 
@@ -449,13 +645,20 @@ class _Pool:
     # distinct-from: gates/selfcheck_cache.py::closure_key -- a sha256 carry key for a module closure
     # distinct-from: plasticity/eprop_kernel.py::EpropLIFBase -- the recurrent-LIF forward of the two trained perception encoders
     def replace_encoder(self, w):
-        """Swap the input matrix W_in for `w` (n x 64, finite). W_in is no part of the pool's
-        state: its count, carriers, parameters and fingerprints are as they were, which is why a
-        replay's binding records the swapped matrix's own crc."""
-        w = _encoder_shaped(w, "the encoder", self.n)
-        if not np.all(np.isfinite(w)):
-            raise ValueError("REFUSED: the encoder holds a non-finite entry")
-        self.w_in = np.array(w, dtype=np.float64)
+        """Swap the input matrix W_in for `w` (n x 64 finite, or the n0 x 64 born-row block when
+        units have joined). W_in is no part of the pool's state: its count, carriers, parameters
+        and fingerprints are as they were, which is why a replay's binding records the swapped
+        matrix's own crc. Joined rows are KEPT (a swap rewriting one is refused by name), and a
+        brain's own reservoir (`swap_requires_journal`) takes a swap only through
+        growth/feed_readout.journal_swap (encoder-swap-joined-rows-DESIGN-DRAFT.md r2)."""
+        if getattr(self, "swap_requires_journal", False):
+            raise ValueError(
+                "REFUSED: this pool is a brain's reservoir; an encoder swap goes through journal_swap"
+            )
+        self.w_in = swapped_encoder(self, w)
+        restart = getattr(self, "_restart_root", None)  # v5 sums, on a hosted pool only
+        if restart is not None:
+            restart()
 
     def percept(self, x):
         if self.w_in is None:
@@ -590,6 +793,74 @@ UNBUILT_STRUCTURE_ROWS = ("reservoir_encoder_swap", "reservoir_encoder_swap_comm
 #: refuses the swap kinds by name until their replay is built; a change to this tuple is a new schema.
 WATERMARK_ROW_KINDS = ("join", "leave", "reservoir_encoder_swap_commit")
 
+#: Pool structure root v5 (docs/handoff/POOL-FINGERPRINT-V5-DESIGN-1205.md r1, C+D 2026-12-05):
+#: per-row BLAKE2b-256 digests summed mod 2^256 per chunk of CHUNK_ROWS rows; the root is the sum of
+#: the chunk sums, beside a header digest of the pool-level terms. Library only: no record writes it.
+STRUCTURE_ROOT_SCHEME = "adhash256-blake2b-row.v1"
+CHUNK_ROWS = 4096
+ROOT_MOD = 1 << 256
+#: the stored attributes the compile reads that a row digest or the header covers (static red)
+ROOT_COVERED = frozenset({"pre", "w", "_self_w", "_spec", "n", "frac_bits", "DELAY", "lam"})
+#: read by the compile, covered by neither on purpose: the partition count (the table and every
+#: fingerprint are P-independent by construction)
+ROOT_EXEMPT = frozenset({"p_parts"})
+#: every writer of a covered array (D's static red, tests/test_pool_structure_root.py), with what it
+#: does to the maintained sums
+ROOT_WRITERS = {
+    "reservoir/recurrent_pool.py::__init__": "construction: sums not started",
+    "reservoir/recurrent_pool.py::_assign_once": "construction (first build): sums not started",
+    "reservoir/recurrent_pool.py::apply_join": "updates the touched rows' digests",
+    "reservoir/recurrent_pool.py::apply_leave": "updates the touched rows' digests",
+    "reservoir/recurrent_pool.py::replace_encoder": "rewrites every w_in row: restarts the sums",
+    "reservoir/recurrent_pool.py::apply_swap": "a journaled swap rewrites w_in rows: restarts the sums",
+    "reservoir/recurrent_pool.py::lesion": "zeroes every w: restarts the sums",
+    "reservoir/recurrent_pool.py::check_window_zero": "a red on its own throwaway pools",
+    "growth/feed_readout.py::pool_arm": "throwaway arm copies, never the brain's pool",
+}
+
+
+def _header_value(value):
+    """The header's explicit types: dict (str keys), list/tuple, bool, int (numpy integers
+    included), float (numpy floats included, written by repr of the Python float), str, None.
+    Any other type is a TypeError, never repr'd (C+D: repr is unstable across processes)."""
+    if value is None or isinstance(value, (bool, str)):
+        return value
+    if isinstance(value, (int, np.integer)):
+        return int(value)
+    if isinstance(value, (float, np.floating)):
+        return repr(float(value))
+    if isinstance(value, (list, tuple)):
+        return [_header_value(v) for v in value]
+    if isinstance(value, dict) and all(isinstance(k, str) for k in value):
+        return {k: _header_value(v) for k, v in value.items()}
+    raise TypeError(f"REFUSED: a structure header term of type {type(value).__name__}")
+
+
+def canonical_row(fields):
+    """The canonical bytes of one row: each (tag, value) as tag length, tag, then a 4-byte length
+    and the value (0xFFFFFFFF = absent, so an absent field never hashes like an empty or another
+    absent field). Floats as little-endian float64 with negative zero folded to zero; NaN refused;
+    integers as little-endian int64; bytes as given."""
+    out = bytearray(b"sndl.pool.row.v1")
+    for tag, value in fields:
+        t = tag.encode("ascii")
+        out += len(t).to_bytes(1, "little") + t
+        if value is None:
+            out += (0xFFFFFFFF).to_bytes(4, "little")
+            continue
+        if isinstance(value, bytes):
+            b = value
+        else:
+            a = np.asarray(value)
+            if a.dtype.kind == "f":
+                if np.isnan(a).any():
+                    raise ValueError(f"REFUSED: NaN in canonical row field {tag!r}")
+                b = (a.astype("<f8") + 0.0).tobytes()  # -0.0 + 0.0 == +0.0
+            else:
+                b = a.astype("<i8").tobytes()
+        out += len(b).to_bytes(4, "little") + b
+    return bytes(out)
+
 
 class KernelLsmPool(LsmPool):
     """g1 hosted on KernelTick: LsmPool's network (the same draws, realization seed and index; never
@@ -654,7 +925,12 @@ class KernelLsmPool(LsmPool):
         self._observer = None  # the pool-level (pool, activity) callback; see the observer property
         self._joined = {}  # pool index -> {(row, slot): prior source} of each v2 join applied
         self._left = set()  # pool indices of joined units that left (masked; N never shrinks)
+        self._left_idx = np.zeros(0, dtype=np.int64)  # the same, sorted, rebuilt at each leave
         self.leave_digest_log = []  # leave rows whose dropped-charge digest differed on replay
+        self.compile_log = []  # incremental-compile fallbacks to the full compile (r1 (a))
+        self._edge_sums = None  # maintained edge-digest sums (r1 (c)), started by a restart replay
+        self._unit_ids = {}  # pool index -> the ledger unit id of a joined unit (in its row digest)
+        self._chunk_sums = None  # the maintained v5 chunk sums, started by structure_root()
         super().__init__(pre, w, config, form, w_in, **kwargs)
         if self._spec.scales == "matched":  # A25.4: a fitted constant, fail closed elsewhere
             from snn_data_lake.growth.neuron_zoo import MATCHED_CONFIG, MATCHED_UNITS
@@ -664,6 +940,7 @@ class KernelLsmPool(LsmPool):
                     "REFUSED: the matched scales have a band check only for "
                     f"{MATCHED_CONFIG} at {MATCHED_UNITS} units (D4 A25.4)"
                 )
+        self.n0 = self.n  # the born size, recorded once at birth; joins never change it
 
     # -- the host's tables -------------------------------------------------------------------------
 
@@ -677,25 +954,105 @@ class KernelLsmPool(LsmPool):
         post = np.repeat(np.arange(units, dtype=np.int64), fan_in)
         return pre.ravel(), post, w.ravel(), np.full(units * fan_in, self.DELAY, np.int64)
 
-    def _compile(self, pre=None, w=None, self_w=None):
-        """The table from the k-table edges, then (D4 Phase B, debate item 2) one delay-1 self-edge
-        per nonzero entry of the self-weight vector (`self_w` stages a join's)."""
-        units = self.n if pre is None else len(pre)
+    def _all_edges(self, pre=None, w=None, self_w=None):
+        """Every edge of the table in the full compile's order: the k-table edges, then (D4 Phase B,
+        debate item 2) one self-edge per nonzero entry of the self-weight vector per autapse delay."""
         pre, post, weight, delay = self._edges(pre, w)
         self_w = self._self_w if self_w is None else self_w
         if self_w is None:
-            return Synapses(pre, post, weight, delay, units, self.p_parts, self.frac_bits)
-        delays = self._spec.autapse_delays
+            return pre, post, weight, delay
         columns = self_w.reshape(len(self_w), -1)  # (n,) -> (n, 1): column j is delays[j]
-        for j, d in enumerate(delays):
+        for j, d in enumerate(self._spec.autapse_delays):
             own = np.flatnonzero(columns[:, j]).astype(np.int64)
             pre, post = np.concatenate([pre, own]), np.concatenate([post, own])
             weight = np.concatenate([weight, columns[own, j]])
             delay = np.concatenate([delay, np.full(len(own), d, np.int64)])
+        return pre, post, weight, delay
+
+    def _compile(self, pre=None, w=None, self_w=None):
+        """The table from `_all_edges` (`pre`, `w`, `self_w` stage a join's)."""
+        units = self.n if pre is None else len(pre)
+        self_w = self._self_w if self_w is None else self_w
+        edges = self._all_edges(pre, w, self_w)
+        if self_w is None:
+            return Synapses(*edges, units, self.p_parts, self.frac_bits)
         # the ring size is the spec's, never the edges' (a delay whose weights all round off keeps it)
-        return Synapses(
-            pre, post, weight, delay, units, self.p_parts, self.frac_bits, max_delay=max(delays)
+        delays = self._spec.autapse_delays
+        return Synapses(*edges, units, self.p_parts, self.frac_bits, max_delay=max(delays))
+
+    def _row_edges(self, rows, pre=None, w=None, self_w=None):
+        """The table's edges INTO target `rows` (row i of the k-table, then i's self-edges per autapse
+        delay), each target in the full compile's order; a row past the arrays has none."""
+        pre = self.pre if pre is None else pre
+        w = self.w if w is None else w
+        self_w = self._self_w if self_w is None else self_w
+        out = ([], [], [], [])
+        for i in sorted(int(r) for r in rows):
+            if i >= len(pre):
+                continue
+            k = pre.shape[1]
+            for part, vals in zip(out, (pre[i], [i] * k, w[i], [self.DELAY] * k), strict=True):
+                part.extend(np.asarray(vals).tolist())
+            if self_w is not None:
+                column = np.atleast_1d(self_w[i])
+                for j, d in enumerate(self._spec.autapse_delays):
+                    if column[j] != 0:
+                        for part, v in zip(out, (i, i, float(column[j]), d), strict=True):
+                            part.append(v)
+        return (
+            np.asarray(out[0], np.int64),
+            np.asarray(out[1], np.int64),
+            np.asarray(out[2], np.float64),
+            np.asarray(out[3], np.int64),
         )
+
+    def _patched(self, syn, touched, pre, w, self_w, drop=()):
+        """INCREMENTAL COMPILE r1 (C+D confirmed; library, no live caller yet): patch `syn`, the
+        sleep-transaction copy's table, IN PLACE from the touched rows to the table `_compile(pre,
+        w, self_w)` would make, and return it. Every changed edge must lie in a touched row (the
+        apply path derives them). An in-flight bundle whose content would change is REFUSED, the
+        rule the full compile enforces (`_check_in_flight_staged`). A table-wide change (a delay
+        above max_delay, another frac_bits) falls back to the full compile, logged in
+        `compile_log`. `drop` names a leaving unit, whose own in-flight self bundles the leave drops
+        (apply_leave's rule), so they are not checked. Also returns the old and new edges of the
+        touched rows (for the sums)."""
+        old = self._row_edges(touched)
+        new = self._row_edges(touched, pre, w, self_w)
+        try:
+            plan = plan_patch(syn, touched, old, new, len(pre), self.frac_bits)
+        except TableWideChange as exc:
+            self.compile_log.append({"fallback": "full compile", "reason": str(exc)})
+            return self._compile(pre, w, self_w), old, new
+        live = self._kt.syn.bundles
+        for key in sorted({key for ring in self._kt._rings for slot in ring for key in slot}):
+            if key in plan and key[0] not in drop:
+                was, now = live[key], plan[key]
+                if now is None or not (
+                    np.array_equal(was[0], now[0]) and np.array_equal(was[1], now[1])
+                ):
+                    raise ValueError(
+                        f"REFUSED: in-flight bundle {key} resolves differently when staged"
+                    )
+        apply_patch(syn, plan, len(pre))
+        return syn, old, new
+
+    def _resum(self, old_edges, new_edges):
+        """The maintained edge sums after a patched join or leave, when a restart started them."""
+        if self._edge_sums is not None:
+            self._edge_sums = patch_edge_sums(self._edge_sums, old_edges, new_edges, self.frac_bits)
+
+    def table_check(self, maintained=None):
+        """The boot check (r1 (c)/(d)): the edge-digest sums from the rows, from the compiled table,
+        and (when given) the maintained ones agree per source chunk. REFUSED by name otherwise.
+        Returns the sums."""
+        rows = {c: v for c, v in edge_sums(self._all_edges(), self.frac_bits).items() if v}
+        table = {c: v for c, v in table_edge_sums(self._syn).items() if v}
+        if rows != table:
+            bad = sorted(set(rows) ^ set(table) | {c for c in rows if rows[c] != table.get(c)})
+            raise ValueError(f"REFUSED: the table disagrees with the rows in source chunks {bad}")
+        if maintained is not None and maintained != rows:
+            raise ValueError("REFUSED: the maintained edge sums disagree with the rows")
+        return rows
 
     def _assign_once(self):
         """The born units' model ids and self-weights, by the spec's ONE assignment function, at
@@ -778,13 +1135,14 @@ class KernelLsmPool(LsmPool):
             empty = np.zeros(0, dtype=np.int64)
             return {"edge_post": empty, "edge_pre": empty, "edge_q": empty}
         posts = np.concatenate([syn.bundles[key][0] for key in keys])
-        pres = np.concatenate([np.full(len(syn.bundles[key][0]), key[0], np.int64) for key in keys])
+        sizes = np.fromiter((len(syn.bundles[key][0]) for key in keys), np.int64, len(keys))
+        pres = np.repeat(np.fromiter((key[0] for key in keys), np.int64, len(keys)), sizes)
         qs = np.concatenate([syn.bundles[key][1] for key in keys])
         if all(key[2] == self.DELAY for key in keys):  # every delay 1: today's triples, unchanged
             order = np.lexsort((qs, pres, posts))
             return {"edge_post": posts[order], "edge_pre": pres[order], "edge_q": qs[order]}
         # autapse delays 2-3: the delay is part of each edge (a staged table that moves one differs)
-        ds = np.concatenate([np.full(len(syn.bundles[key][0]), key[2], np.int64) for key in keys])
+        ds = np.repeat(np.fromiter((key[2] for key in keys), np.int64, len(keys)), sizes)
         order = np.lexsort((ds, qs, pres, posts))
         return {
             "edge_post": posts[order],
@@ -873,11 +1231,17 @@ class KernelLsmPool(LsmPool):
             self._syn = self._compile()
         self._start()
 
-    def step(self, u):
+    def _masked(self, u):
+        """`u` as float64 with the external drive of every unit that left set to 0 (percept_fed's
+        feed included); every step, the twins' too, passes its drive through here."""
         u = np.asarray(u, dtype=np.float64)
-        if self._left:  # a unit that left takes no external drive (percept_fed's feed included)
+        if self._left_idx.size:
             u = u.copy()
-            u[sorted(self._left)] = 0.0
+            u[self._left_idx] = 0.0
+        return u
+
+    def step(self, u):
+        u = self._masked(u)
         fired = self._kt.tick(self._quantize_drive(self.g * u))
         s = np.zeros(self.n, dtype=bool)
         s[fired] = True
@@ -898,6 +1262,112 @@ class KernelLsmPool(LsmPool):
         self._syn = self._compile()
         self._kt.syn = self._syn
         self._zero_in_flight()
+        self._restart_root()
+
+    # -- the v5 structure root (library; POOL-FINGERPRINT-V5-DESIGN-1205.md r1) --------------------
+
+    def _row_fields(self, i):
+        uid = self._unit_ids.get(i)
+        return [
+            ("index", np.array([i])),
+            ("pre", self.pre[i]),
+            ("w", self.w[i]),
+            ("self_w", None if self._self_w is None else np.atleast_1d(self._self_w[i])),
+            ("w_in", None if self.w_in is None else self.w_in[i]),
+            ("sign", np.array([int(self.signs[i])])),
+            ("model", None if self._model_ids is None else np.array([int(self._model_ids[i])])),
+            ("left", np.array([int(i in self._left)])),
+            ("unit_id", None if uid is None else str(uid).encode("utf-8")),
+        ]
+
+    def row_digest(self, i):
+        """Unit i's row digest, a 256-bit integer."""
+        raw = hashlib.blake2b(canonical_row(self._row_fields(int(i))), digest_size=32).digest()
+        return int.from_bytes(raw, "little")
+
+    def header_digest(self):
+        """The pool-level terms no row carries: scheme, n, k, decay, gain, T_in, window, the fixed
+        point, the k-table delay, the autapse delays and the model table. The model table carries
+        the models' behaviour fingerprints, so a kernel edit changes the header: disposition as the
+        reservoir binding's `models` check (D4 A22): a record bound to another build is refused
+        and KEPT, never rewritten."""
+        head = {
+            "scheme": STRUCTURE_ROOT_SCHEME,
+            "n": int(self.n),
+            "k": int(self.pre.shape[1]),
+            "lambda": float(self.lam),
+            "g": float(self.config["g"]),
+            "T_in": int(self.config["T_in"]),
+            "window": int(self.window),
+            "frac_bits": int(self.frac_bits),
+            "delay": int(self.DELAY),
+            "autapse_delays": list(self._spec.autapse_delays),
+            "models": self._spec.record(self.lam),
+        }
+        blob = json.dumps(_header_value(head), sort_keys=True, separators=(",", ":"))
+        return hashlib.blake2b(blob.encode("utf-8"), digest_size=32).hexdigest()
+
+    def _chunk_sum(self, c):
+        rows = range(c * CHUNK_ROWS, min(self.n, (c + 1) * CHUNK_ROWS))
+        return sum(self.row_digest(i) for i in rows) % ROOT_MOD
+
+    def structure_root(self):
+        """{scheme, n, header, root, chunks}: `chunks` the chunk sums as binary (32 bytes each,
+        little-endian), `root` their sum mod 2^256 as hex. The first call computes every chunk and
+        starts the maintained sums; apply_join / apply_leave then update the touched rows only."""
+        if self._chunk_sums is None:
+            self._chunk_sums = [self._chunk_sum(c) for c in range(-(-self.n // CHUNK_ROWS))]
+        root = sum(self._chunk_sums) % ROOT_MOD
+        return {
+            "scheme": STRUCTURE_ROOT_SCHEME,
+            "n": int(self.n),
+            "header": self.header_digest(),
+            "root": root.to_bytes(32, "little").hex(),
+            "chunks": b"".join(c.to_bytes(32, "little") for c in self._chunk_sums),
+        }
+
+    def scrub(self, chunks):
+        """Re-digest `chunks` from the arrays and compare with the maintained sums. REFUSED by
+        chunk: a mismatch (a row changed outside any apply). The caller raises the fault latch."""
+        if self._chunk_sums is None:
+            raise ValueError("REFUSED: no maintained structure root to scrub against")
+        for c in chunks:
+            if self._chunk_sum(c) != self._chunk_sums[c]:
+                raise ValueError(f"REFUSED: structure scrub mismatch in chunk {c}")
+
+    def _restart_root(self):
+        """A writer that rewrites a whole covered array (an encoder swap, a lesion) restarts the
+        maintained sums from the arrays, so the next scrub raises no false fault."""
+        if getattr(self, "_chunk_sums", None) is not None:
+            self._chunk_sums = None
+            self.structure_root()
+        if getattr(self, "_edge_sums", None) is not None:  # a lesion recompiles the table
+            self._edge_sums = self.table_check()
+
+    def _touched(self, record, touched):
+        """The apply path's own touched rows (from the row's plan, not an array diff: so the scrub
+        is the only check that OBSERVES the arrays); a journaled `rows_touched` that differs is
+        REFUSED.
+        Returns the touched rows' digests before the write (when the root is maintained)."""
+        if "rows_touched" in record and [int(r) for r in record["rows_touched"]] != touched:
+            raise ValueError(
+                f"REFUSED: the row's rows_touched {record['rows_touched']} are not the rows the "
+                f"apply changes {touched}"
+            )
+        if self._chunk_sums is None:
+            return {}
+        return {i: self.row_digest(i) for i in touched if i < self.n}
+
+    def _reroot(self, old, touched):
+        if self._chunk_sums is None:
+            return
+        while len(self._chunk_sums) < -(-self.n // CHUNK_ROWS):
+            self._chunk_sums.append(0)
+        for i in touched:
+            c = i // CHUNK_ROWS
+            self._chunk_sums[c] = (
+                self._chunk_sums[c] - old.get(i, 0) + self.row_digest(i)
+            ) % ROOT_MOD
 
     def params_fingerprint(self, syn=None, params=None):
         """crc32 of the parameters and the compiled table; `syn` and `params` stage a join's before
@@ -915,22 +1385,34 @@ class KernelLsmPool(LsmPool):
     def _join_stream(self, join_seed):
         return join_stream(join_seed, self.n)
 
-    def _retarget_p(self):
-        """A4's coin: 2/(N+1), so with half the entries sign-matched each ends at N w.p. 1/(N+1)."""
-        return 2 / (self.n + 1)
+    def _matched(self, sign):
+        """M: the existing entries whose weight sign is `sign`, over all rows and slots (a zero weight
+        never matches), counted from the pool at join time."""
+        return int(np.count_nonzero(np.sign(self.w) == sign))
+
+    def _retarget_p(self, matched):
+        """The coin (COIN RESCALE amendment, C+D signed 2026-12-11, replacing A4's 2/(N+1)):
+        p = N k / ((N + 1) M), so the EXPECTED number of entries re-pointed at unit N is
+        N k / (N + 1), the drawing law's, whatever share of the entries matches. It restores the
+        expected count, not the per-entry law: only sign-matched entries move, each at p."""
+        n, k = self.n, self.pre.shape[1]
+        return n * k / ((n + 1) * matched)
 
     def join(self, sign, join_seed, encoder_row=None):
         """Draw the join that makes unit N = self.n and apply it; returns the applied journal row."""
         return self.apply_join(self.draw_join(sign, join_seed, encoder_row))
 
-    def draw_join(self, sign, join_seed, encoder_row=None):
+    def draw_join(self, sign, join_seed, encoder_row=None, *, coin=True):
         """The join row that makes unit N = self.n, drawn from the declared join stream and never
         applied (apply_join's input; a caller journals it first). Row N first (B1): k pairs
         (randrange(N+1), uniform(-w, w)), an entry whose pre is a signed unit (self included)
-        weighted s_pre * |u| (AMENDMENT 1). Then A4's coin, sign-matched: every existing entry whose weight sign is
-        `sign`, rows then slots in order, moves to pre = N with probability _retarget_p(), keeping
+        weighted s_pre * |u| (AMENDMENT 1). Then the coin, sign-matched: every existing entry whose weight sign is
+        `sign`, rows then slots in order, moves to pre = N with probability _retarget_p(M), keeping
         its weight. A row with no entry of that sign takes no edge from N: counted, never forced.
-        No cap: N is any size; the pace is the caller's (GrowthLoop's admission, P4d budget)."""
+        No cap: N is any size; the pace is the caller's (GrowthLoop's admission, P4d budget).
+        `coin=False` (C+D 2026-12-11, the live caller's rule): the coin is not tossed, so no old
+        entry moves and no existing unit's entry points at unit N (it still takes its own k drawn
+        inputs, row N); row N is drawn exactly as with the coin (it comes first from the stream)."""
         sign = _dale(sign)
         bound = self.config.get("w")
         if bound is None:
@@ -944,12 +1426,22 @@ class KernelLsmPool(LsmPool):
             pre_row.append(p)
             w_row.append(u if signs[p] == 0 else int(signs[p]) * abs(u))
         matched = np.sign(self.w) == sign
-        chance = self._retarget_p()
-        retargeted = [[int(i), int(c)] for i, c in zip(*np.nonzero(matched), strict=True)]
-        retargeted = [cell for cell in retargeted if rng.random() < chance]
+        m = self._matched(sign)
+        chance = self._retarget_p(m) if m else 0.0  # fixture-only: nothing to re-point
+        if chance > 1:
+            raise ValueError(
+                f"REFUSED: the coin would need p = {chance:.3f} > 1 ({m} matched entries at N = {n})"
+            )
+        retargeted = []
+        if coin:  # coin OFF draws nothing more, so it never lists the n x k matched cells
+            cells = [[int(i), int(c)] for i, c in zip(*np.nonzero(matched), strict=True)]
+            retargeted = [cell for cell in cells if rng.random() < chance]
         record = {
             "schema": JOIN_SCHEMA,
             "n": n,
+            "matched": m,
+            "coin_p": float(chance),
+            "law_met": m > 0,
             "sign": sign,
             "seed": int(join_seed),
             "retargeted": retargeted,
@@ -959,6 +1451,8 @@ class KernelLsmPool(LsmPool):
             "encoder_row": None if encoder_row is None else [float(x) for x in encoder_row],
             "rows_without_sign": int(np.count_nonzero(~matched.any(axis=1))),
         }
+        if not m:  # C+D 2026-12-11: named, never pooled with law-meeting joins
+            record["coin_reason"] = "no_matched_entries"
         record["unit_crc"] = unit_crc(sign, record["encoder_row"], record.get("model"))
         return record
 
@@ -1003,6 +1497,11 @@ class KernelLsmPool(LsmPool):
             raise ValueError("REFUSED: a retargeted entry lies outside the pool's rows and slots")
         if np.any(np.sign(self.w[cells[:, 0], cells[:, 1]]) != sign):
             raise ValueError("REFUSED: a retargeted entry's weight is not the unit's sign (C17)")
+        if "matched" in record and int(record["matched"]) != self._matched(sign):
+            raise ValueError(
+                f"REFUSED: the join row's matched count {record['matched']} is not this pool's "
+                f"{self._matched(sign)}"
+            )
         v2 = record.get("schema") == JOIN_SCHEMA
         if v2:
             prior = [int(p) for p in record["prior"]]
@@ -1035,11 +1534,36 @@ class KernelLsmPool(LsmPool):
             else:
                 own = 0.0 if self._self_w.ndim == 1 else [0.0] * len(delays)
             self_w = np.concatenate([self._self_w, np.array([own], dtype=np.float64)])
-        pre = np.array(grow_rows(self.pre.tolist(), n + 1), dtype=np.int64)
-        weights = np.array(grow_rows(self.w.tolist(), n + 1), dtype=np.float64)
+        touched = sorted({int(i) for i in cells[:, 0]} | {n})
+        old_digests = self._touched(record, touched)
+        pre = grow_array(self.pre.astype(np.int64), n + 1)
+        weights = grow_array(self.w.astype(np.float64), n + 1)
         pre[n], weights[n] = pre_row, w_row
         pre[cells[:, 0], cells[:, 1]] = n
-        syn = self._compile(pre, weights, self_w)
+        if (
+            self._deferring
+        ):  # a batched replay: compile + fingerprint once at its end (_end_deferral)
+            if dry:
+                raise ValueError("REFUSED: a dry join inside a batched replay")
+            self.pre, self.w, self.n, self._signs = pre, weights, n + 1, signs
+            self._model_ids = model_ids
+            if self_w is not None:
+                self._self_w = self_w
+            if row is not None:
+                self.w_in = grow_array(self.w_in.astype(np.float64), n + 1)
+                self.w_in[n] = row
+            if v2:
+                self._joined[n] = {
+                    (int(i), int(c)): p for (i, c), p in zip(cells, prior, strict=True)
+                }
+            if "unit_id" in record:
+                self._unit_ids[n] = record["unit_id"]
+            self._reroot(old_digests, touched)
+            return dict(record, n=n, sign=sign, boundary=None, params=None, rows_touched=touched)
+        # incremental compile r1: patch a copy sharing the live table's read-only arrays
+        syn, old_edges, new_edges = self._patched(
+            share_table(self._syn), touched, pre, weights, self_w
+        )
         staged_params = {"pre": pre, "w": weights}  # LsmPool.params' keys
         if self_w is not None:
             staged_params["self_w"] = self_w
@@ -1057,25 +1581,31 @@ class KernelLsmPool(LsmPool):
         if self_w is not None:
             self._self_w = self_w
         if row is not None:
-            self.w_in = np.array(grow_rows(self.w_in.tolist(), n + 1), dtype=np.float64)
+            self.w_in = grow_array(self.w_in.astype(np.float64), n + 1)
             self.w_in[n] = row
         self._syn = syn
         self._start()
         for key, old in old_kt.state.arrays.items():
             fresh = self._kt.state.arrays[key]
-            fresh[:] = grow_vector(old.tolist(), n + 1, fill=fresh[n].item())
+            fresh[:] = grow_array(old, n + 1, fill=fresh[n])
         for part in range(self.p_parts):
-            self._kt._acc[part][:] = grow_vector(old_kt._acc[part].tolist(), n + 1)
+            self._kt._acc[part][:] = grow_array(old_kt._acc[part], n + 1)
             # P5 narrowed: the in-flight self bundles come across (their keys and contents are
             # unchanged under the staged table, checked above; partition = post % P is stable)
             self._kt._rings[part] = [list(slot) for slot in old_kt._rings[part]]
         self._kt.tick_index = old_kt.tick_index
-        self._s = np.array(grow_vector(old_s.tolist(), n + 1, fill=False), dtype=bool)
+        self._s = grow_array(np.asarray(old_s, dtype=bool), n + 1, fill=False)
         if v2:
             self._joined[n] = {(int(i), int(c)): p for (i, c), p in zip(cells, prior, strict=True)}
+        if "unit_id" in record:
+            self._unit_ids[n] = record["unit_id"]
+        self._reroot(old_digests, touched)
+        self._resum(old_edges, new_edges)
         if self.boundary is not None:
-            self.boundary = self.params_fingerprint()
-        return dict(record, n=n, sign=sign, boundary=self.boundary, params=staged)
+            self.boundary = staged  # the new state's params fingerprint (scale note (b))
+        return dict(
+            record, n=n, sign=sign, boundary=self.boundary, params=staged, rows_touched=touched
+        )
 
     def _check_in_flight_staged(self, syn):
         """AUTAPSE-DELAYS P5 narrowed (C+D Decided (c)): every in-flight bundle key must resolve to
@@ -1160,6 +1690,8 @@ class KernelLsmPool(LsmPool):
                 raise ValueError("REFUSED: a leave row on an autapse pool without self_w_zeroed")
             if record["self_w_zeroed"] != plan["self_w_zeroed"]:
                 raise ValueError("REFUSED: the leave row's zeroed self-weights are not the pool's")
+        touched = sorted({int(i) for i, _c, _t in plan["restored"]} | {unit})
+        old_digests = self._touched(record, touched)
         pre, weights = self.pre.copy(), self.w.copy()
         for i, c, target in plan["restored"]:
             pre[i, c] = target
@@ -1171,15 +1703,26 @@ class KernelLsmPool(LsmPool):
             self_w[unit] = 0.0
             ring = np.array([max(self._spec.autapse_delays)], dtype=np.int64)
             staged_params.update(self_w=self_w, max_delay=ring)
-        syn = self._compile(pre, weights, self_w)
-        staged = self.params_fingerprint(syn, staged_params)
-        expected = record.get("params")
-        if expected is not None and int(expected) != staged:
-            raise ValueError("REFUSED: the leave makes other params than its journaled fingerprint")
-        if dry:
-            return staged
-        self.pre, self.w, self._syn = pre, weights, syn
-        self._kt.syn = syn
+        if self._deferring:
+            if dry:
+                raise ValueError("REFUSED: a dry leave inside a batched replay")
+            syn = staged = None
+            self.pre, self.w = pre, weights
+        else:
+            syn, old_edges, new_edges = self._patched(
+                share_table(self._syn), touched, pre, weights, self_w, drop=(unit,)
+            )
+            staged = self.params_fingerprint(syn, staged_params)
+            expected = record.get("params")
+            if expected is not None and int(expected) != staged:
+                raise ValueError(
+                    "REFUSED: the leave makes other params than its journaled fingerprint"
+                )
+            if dry:
+                return staged
+            self.pre, self.w, self._syn = pre, weights, syn
+            self._kt.syn = syn
+            self._resum(old_edges, new_edges)
         if self_w is not None:
             self._self_w = self_w
             for part_rings in self._kt._rings:  # drop the unit's own in-flight self-charge
@@ -1193,16 +1736,90 @@ class KernelLsmPool(LsmPool):
                 )
         if self.w_in is not None:
             self.w_in[unit] = 0.0
-        self._kt.state.arrays["v"][unit] = 0.0
-        for part in range(self.p_parts):
-            self._kt._acc[part][unit] = 0
-        self._s[unit] = False
+        if not self._deferring:  # deferred: the pool is at rest and _end_deferral restarts it
+            self._kt.state.arrays["v"][unit] = 0.0
+            for part in range(self.p_parts):
+                self._kt._acc[part][unit] = 0
+            self._s[unit] = False
         self._left.add(unit)
-        if self.boundary is not None:
-            self.boundary = self.params_fingerprint()
-        return dict(plan, boundary=self.boundary, params=staged)
+        self._left_idx = np.array(sorted(self._left), dtype=np.int64)
+        self._reroot(old_digests, touched)
+        if self.boundary is not None and not self._deferring:
+            self.boundary = staged  # the new state's params fingerprint (scale note (b))
+        return dict(plan, boundary=self.boundary, params=staged, rows_touched=touched)
 
-    def replay_structure(self, rows, *, pool_tag, until_n=None, until_rows=None):
+    #: True only inside a batched replay (replay_structure / feed_readout.rebuild_joined_pool):
+    #: apply_join and apply_leave run every per-row refusal and edit the arrays, and defer the
+    #: compile and the params fingerprint to _end_deferral (scale note r0, C+D 19:22Z)
+    _deferring = False
+
+    def _at_rest(self):
+        """A batched replay starts only on a pool whose whole continuation state is a fresh start's:
+        no bundle in a ring, no fired bit, every accumulator zero and EVERY state array equal to what
+        _start makes (the batch ends with _start, while row by row carries each array byte for
+        byte; C 19:45Z). Otherwise row by row."""
+        kt = self._kt
+        if any(slot for ring in kt._rings for slot in ring) or np.any(self._s):
+            return False
+        if any(np.any(acc) for acc in kt._acc):
+            return False
+        probe = copy.deepcopy(self)
+        probe._start()
+        fresh = probe._kt.state.arrays
+        return set(fresh) == set(kt.state.arrays) and all(
+            np.array_equal(kt.state.arrays[k], fresh[k], equal_nan=True) for k in fresh
+        )
+
+    def _begin_deferral(self):
+        """Returns the snapshot a refused batch is restored from, or None (row by row). Every
+        replay's route is appended to `batch_log`, so a restart that went slow is visible."""
+        if self._deferring:
+            return None
+        if not self._at_rest():
+            self._log_route("row by row", "not at rest")
+            return None
+        snap = copy.deepcopy(self)
+        self._deferring = True
+        return snap
+
+    def _log_route(self, route, reason=""):
+        self.__dict__.setdefault("batch_log", []).append({"route": route, "reason": reason})
+
+    def _fall_back(self, snap, exc):
+        """After a refused or mismatched batch: host faults are re-raised, never retried on a second
+        whole-pool copy (C+D 19:45Z); anything else restores the start and is logged with its
+        reason, for the row-by-row replay that names the row. The swap is in place, so references a
+        caller held to the pool's old internal arrays are stale after it (fine at restart). After a
+        re-raised host fault the pool is half replayed and uncompiled: unusable, and no caller may
+        catch the error and keep using it."""
+        self._deferring = False
+        if isinstance(exc, (MemoryError, OSError)):
+            raise exc
+        log = list(self.__dict__.get("batch_log", ()))
+        self._restore_from(snap)
+        self.batch_log = log
+        self._log_route("row by row", f"batch fell back: {type(exc).__name__}: {exc}")
+
+    def _end_deferral(self, expected):
+        """Compile and fingerprint once, compare with the last applied row's journaled params.
+        The one compile/start path apply_join uses; the tick index is carried."""
+        self._deferring = False
+        tick = self._kt.tick_index
+        self._syn = self._compile()
+        self._start()
+        self._kt.tick_index = tick
+        staged = self.params_fingerprint()
+        if expected is not None and int(expected) != staged:
+            raise ValueError("REFUSED: the batched replay makes other params than the last row's")
+        if self.boundary is not None:
+            self.boundary = staged
+
+    def _restore_from(self, snap):
+        """In place: references to the old internal arrays are stale afterwards (fine at restart)."""
+        self.__dict__.clear()
+        self.__dict__.update(snap.__dict__)
+
+    def replay_structure(self, rows, *, pool_tag, until_n=None, until_rows=None, batch=True):
         """A restart's pool half of the join seam (P4b): every journaled "join" and "leave" row of
         `pool_tag` in `rows` (lake order) applied through apply_join / apply_leave, the paths the
         live join and leave apply by. Rows of other kinds and of other pools are passed over. REFUSED
@@ -1221,7 +1838,27 @@ class KernelLsmPool(LsmPool):
         T117a its pool half is removed in favour of this method."""
         if until_n is not None and until_rows is not None:
             raise ValueError("REFUSED: one of until_n or until_rows, not both")
-        rest, applied = [], 0
+        snap = self._begin_deferral() if batch else None
+        if snap is not None:
+            try:
+                rest, last = self._replay_rows(rows, pool_tag, until_n, until_rows)
+                self._end_deferral(None if last is None else last["params"])
+                self._log_route("batched")
+            except Exception as exc:
+                # a refusal or mismatch: back to the start and row by row, which names the row and
+                # leaves the pool exactly as the row-by-row refusal leaves it
+                self._fall_back(snap, exc)
+            else:
+                self._edge_sums = self.table_check()
+                return rest
+        rest = self._replay_rows(rows, pool_tag, until_n, until_rows)[0]
+        # incremental compile r1 (d): the restart proves the table agrees with the rows and starts
+        # the maintained edge sums the live joins and leaves then update
+        self._edge_sums = self.table_check()
+        return rest
+
+    def _replay_rows(self, rows, pool_tag, until_n, until_rows):
+        rest, applied, last = [], 0, None
         for row in rows:
             kind = row.get("kind")
             if kind in UNBUILT_STRUCTURE_ROWS:
@@ -1249,13 +1886,13 @@ class KernelLsmPool(LsmPool):
             if row.get("params") is None:
                 raise ValueError(f"REFUSED: {kind} row for unit {row.get('unit_id')} has no params")
             (self.apply_join if kind == "join" else self.apply_leave)(row)
-            applied += 1
+            applied, last = applied + 1, row
         if until_rows is not None and applied < until_rows:
             raise ValueError(
                 f"REFUSED: the record's structure watermark {until_rows} is past the journal's "
                 f"{applied} structure rows for pool {pool_tag!r}"
             )
-        return rest
+        return rest, last
 
     def fingerprint(self):
         """crc32 of the complete continuation state, independent of P: the percept count and the
@@ -1343,10 +1980,14 @@ class KernelLsmPool(LsmPool):
     def __deepcopy__(self, memo):
         """copy.deepcopy fails on a KernelState and on a KernelTick (each holds the numpy module as an
         attribute: TypeError, cannot pickle 'module' object), so the copy is rebuilt: the table is
-        deep-copied (its bundles are not shared), a fresh KernelState and KernelTick are built over
+        copied (see the dated note: its read-only bundle arrays are shared), a fresh KernelState and KernelTick are built over
         the copy, and the runtime (the state arrays, the tick index, the integer accumulators and the
         ring slots) is carried over by the replay gate's own capture and restore, the one
-        serialization of a kernel's runtime."""
+        serialization of a kernel's runtime. DATED NOTE 2026-12-05 (C+D, incremental compile (i)):
+        the table is no longer deep-copied: the copy shares the read-only bundle arrays
+        (kernel_tick.share_table), a shallow bundles dict and fresh by_pre lists; every other
+        array (pre, w, w_in, self weights, kernel state) is still deep-copied. Transaction copies,
+        posed forks (reservoir_fork) and the at-rest probe all take this path."""
         from snn_data_lake.gates.replay_gate import capture, restore
 
         held = self._kt.state.observer
@@ -1360,7 +2001,7 @@ class KernelLsmPool(LsmPool):
         for key, value in self.__dict__.items():
             if key not in host:
                 setattr(dup, key, copy.deepcopy(value, memo))
-        dup._syn = copy.deepcopy(self._syn, memo)
+        dup._syn = share_table(self._syn)  # read-only bundle arrays shared (C+D (i))
         dup._start()
         restore(capture(self._kt, {}), dup._kt)
         dup._s = self._s.copy()
@@ -1563,8 +2204,14 @@ def _write_live_after_boundary(pool):
 
     def _at_boundary(self):
         base._at_boundary(self)
-        quantized = self._syn.bundles[sorted(self._syn.bundles)[0]][1]
+        # bundle arrays are read-only since 2026-12-05 (C+D, incremental compile (i)): the plant
+        # rebinds one bundle to a re-weighted copy, still a live write the stored w never sees
+        # (tests only: the rebound array is writable, so a fork taken after the plant shares it)
+        key = sorted(self._syn.bundles)[0]
+        posts, quantized = self._syn.bundles[key]
+        quantized = quantized.copy()
         quantized[0] = quantized[0] + 1
+        self._syn.bundles[key] = (posts, quantized)
 
     return _fault(pool, "write_live_after_boundary", _at_boundary=_at_boundary)
 
@@ -1625,7 +2272,7 @@ class _FloatTwin(KernelLsmPool):
         self.multi = self.spread = 0
 
     def step(self, u):
-        u = np.asarray(u, dtype=np.float64)
+        u = self._masked(u)
         spiking = self.s[self.pre]  # the inputs delivered this tick (every delay is 1)
         crowded = np.count_nonzero(spiking, axis=1) >= 3
         self.multi += int(np.count_nonzero(crowded))

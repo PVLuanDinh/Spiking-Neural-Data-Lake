@@ -164,6 +164,9 @@ LEDGER_PUBLIC_NAMES = set(
     # rows: added by PR 23's one-grower T2 (4fb27341, restart fold reads birth order), pin dated
     # 2026-12-05 with the file owner's written leave (steps 6-8 thread)
     "rows "
+    # budget_for: added by merge 4f0852be7 (PR 50 fold 3, posed trial fork, grower half), pin
+    # dated 2026-12-10 with A+B leave and the owner's yes (G3 land-fixes thread)
+    "budget_for "
     "birth_records first_sign record_event record_sleep_save".split()
 )
 

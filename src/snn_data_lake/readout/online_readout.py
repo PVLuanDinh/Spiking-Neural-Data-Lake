@@ -88,7 +88,7 @@ class OnlineReadout:
         model.beta = torch.cat([beta, pad], dim=1)
         model.m = m_new
 
-    def learn(self, model, s, cat):
+    def learn(self, model, s, cat, frozen=None):
         """One wake transition: s = the unit rates of the PREVIOUS percept (L,), cat = the category that
         followed. Returns the summed |dbeta| (0.0 when nothing could move)."""
         self.calls += 1
@@ -106,6 +106,8 @@ class OnlineReadout:
             p = torch.softmax(s @ beta, dim=0)
             p[cat] -= 1.0
             dbeta = -lr * torch.outer(s, p)
+            if frozen:  # CI0 commit 6 (R-6e): past class columns do not move; None = today's rule
+                dbeta[:, [c for c in frozen if c < int(beta.shape[1])]] = 0.0
             beta += dbeta
             signs = getattr(model, "signs", None)
             if (

@@ -193,27 +193,29 @@ def test_gate_constant_is_inside_the_bar():
     assert ng_snn.COND_CAP == 1e6
 
 
-#: crc32 of the flag-off refit fixture's growth_state_bytes, measured on PR 23 611850094 (BEFORE
-#: this build) and on 853dae324+ in the cloud box (Linux x86_64, CPython 3.14t): equal (A, 12-11)
-PRE_BUILD_BLOB_CRC = 2278838076
-#: RE-PINNED 2026-12-12 (A+B option (a), condition 3): was 2774131907 (611850094 / 853dae324).
-#: Moved by T4 (a) e50b20b9f (`decide`: an exact all-tie fired row answers the prior; ties from T4
-#: 10bd17fc0 signs). Only acc.npy and traj_acc.npy differ (1.0 -> 0.97435898): one held-out row the
-#: column-0 tie had answered correctly now answers the prior. Every other blob member is byte-
-#: equal; the gram flag stays OFF. EQUIVALENCE (A, 2026-12-12): the S1 fixture is the direct (flag-
-#: off) path; on the same data the direct path and the Gram path (gram_counts gram 1, fallback 0)
-#: both read acc 0.97435898 with 1 abstention (decide_tied 1) of 39 held-out rows, and both read
-#: 1.0 with 0 at 968a849e5: the move is decide's, not the Gram side's. LANDING LANE (B): its own S1
-#: crc pins (win32 2588457307, linux) move too and are re-measured there, never carried over from
-#: this value.
+#: crc32 of the flag-off refit fixture's growth_state_bytes BEFORE the Gram build, keyed by platform
+#: (port-golden rule: float bytes are platform-keyed; an unpinned platform skips, disclosed).
+#: RE-PINNED 2026-12-12 (A+B option (a), condition 3): moved by T4 (a) e50b20b9f (`decide`: an
+#: exact all-tie fired row answers the prior; ties from T4 10bd17fc0 signs). Only acc.npy and
+#: traj_acc.npy differ (1.0 -> 0.97435898): one held-out row the column-0 tie had answered
+#: correctly now answers the prior. Every other blob member is byte-equal; the gram flag stays OFF.
+#: EQUIVALENCE (A, 2026-12-12): the S1 fixture is the direct (flag-off) path; on the same data the
+#: direct path and the Gram path (gram_counts gram 1, fallback 0) both read acc 0.97435898 with 1
+#: abstention (decide_tied 1) of 39 held-out rows, and both read 1.0 with 0 at 968a849e5: the move
+#: is decide's, not the Gram side's. Old values, NOT carried over: linux 2774131907 (611850094 /
+#: 853dae324), win32 2588457307 (d61846e5a / 395550a31). linux/x86_64 below is PR 23's cloud
+#: measurement; win32/AMD64 measured on Luan's machine 2026-12-11 22:00 CST at 2fb8df4a1
+#: (.venv-lake, CPython 3.14.6 free-threading, torch 2.11.0+cu128, native 918dabe93a8c).
+PRE_BUILD_BLOB_CRC = {("linux", "x86_64"): 2278838076, ("win32", "AMD64"): 3099923108}
 
 
 @pytest.mark.skipif(
-    not (sys.platform == "linux" and platform.machine() == "x86_64"),
-    reason="crc pinned on the cloud platform only (float bytes are platform-keyed)",
+    (sys.platform, platform.machine()) not in PRE_BUILD_BLOB_CRC,
+    reason="no pre-build crc pinned for this platform (float bytes are platform-keyed)",
 )
 def test_S1_flag_off_state_bytes_equal_pre_build():
-    assert zlib.crc32(_engine().growth_state_bytes()) == PRE_BUILD_BLOB_CRC
+    pin = PRE_BUILD_BLOB_CRC[(sys.platform, platform.machine())]
+    assert zlib.crc32(_engine().growth_state_bytes()) == pin
 
 
 def test_S2_gram_state_is_not_persisted():

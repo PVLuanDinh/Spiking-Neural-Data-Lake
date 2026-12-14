@@ -1,16 +1,19 @@
-"""Branch K r2 sec 13.1 (report-only, dev): are the ii.xor G column differences real or float noise? Exact dot + 50-digit recompute."""
+"""Branch K r2 sec 13.1 (report-only, dev): are the ii.xor G column differences real or
+float noise? Exact dot + 50-digit recompute."""
 
 import sys
 
 sys.path[:0] = ["src", "tests"]
-import numpy as np, math
-from fractions import Fraction as F
-import mpmath as mp
-from snn_data_lake.substrate import home
-from snn_data_lake.engine.brain import make_brain
-from snn_data_lake.readout.taught_problems import PROBLEMS
-from snn_data_lake.growth.capacity_certificate import _eligibility_rows
-from test_g9_posed_actor import _bind
+from fractions import Fraction as F  # noqa: E402
+
+import mpmath as mp  # noqa: E402
+import numpy as np  # noqa: E402
+from test_g9_posed_actor import _bind  # noqa: E402
+
+from snn_data_lake.engine.brain import make_brain  # noqa: E402
+from snn_data_lake.growth.capacity_certificate import _eligibility_rows  # noqa: E402
+from snn_data_lake.readout.taught_problems import PROBLEMS  # noqa: E402
+from snn_data_lake.substrate import home  # noqa: E402
 
 mp.mp.dps = 50
 with home.throwaway_home():
@@ -34,7 +37,7 @@ with home.throwaway_home():
 
     # exact dot of float arrays
     def xdot(u, v):
-        return sum((F(float(x)) * F(float(y)) for x, y in zip(u, v)), F(0))
+        return sum((F(float(x)) * F(float(y)) for x, y in zip(u, v, strict=False)), F(0))
 
     for i, j in ((0, 3), (1, 2)):
         d = [float(xdot(E[k], P[i]) - xdot(E[k], P[j])) for k in range(4)]
@@ -62,11 +65,14 @@ with home.throwaway_home():
     codes = a.posed_keys([[(t.text, t.role, None) for t in ep] for ep in eps])["keys"]
     tp, tau = mp.mpf(256), mp.mpf(8)
     Ph = [[mp.e ** (-(tp - t) / tau) if tp - t > 0 else mp.mpf(0) for t in c] for c in codes]
-    Gh = [[mp.fsum(x * y for x, y in zip(Ph[k], Ph[j])) for j in range(4)] for k in range(4)]
+    Gh = [
+        [mp.fsum(x * y for x, y in zip(Ph[k], Ph[j], strict=False)) for j in range(4)]
+        for k in range(4)
+    ]
     for i, j in ((0, 3), (1, 2)):
         print(f"50-digit Gdiff {i}~{j}", [mp.nstr(Gh[k][i] - Gh[k][j], 12) for k in range(4)])
     # which lines differ and how
-    d = [(n, u, v) for n, (u, v) in enumerate(zip(codes[0], codes[3])) if u != v]
+    d = [(n, u, v) for n, (u, v) in enumerate(zip(codes[0], codes[3], strict=False)) if u != v]
     print("1~4 differing lines:", len(d), "first", d[:6], "last", d[-3:])
     print("max t in code0", max(codes[0]), "min", min(codes[0]))
     b.close()

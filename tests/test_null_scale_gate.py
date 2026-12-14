@@ -1249,6 +1249,19 @@ def test_the_live_tree_is_green_and_every_statement_is_grandfathered(capsys):
     assert "statements:" in capsys.readouterr().out
 
 
+def test_a_frozen_restatement_skip_lapses_when_its_line_moves_or_changes(tmp_path):
+    """Dated 2026-12-10 (A+B, owner yes): FROZEN_RESTATEMENTS skips one line by (path, line,
+    line_key). RED: the same statement one line lower, or the line reworded, reds again."""
+    (path, no, _), _why = next(iter(ng.FROZEN_RESTATEMENTS.items()))
+    line = (ng.REPO / path).read_text(encoding="utf-8").split("\n")[no - 1]
+    head = "# t\n" + "x\n" * (no - 2)
+    assert reds(run(tmp_path / "a", {path: head + line + "\n"}), "R-UNRECORDED") == []
+    moved = run(tmp_path / "b", {path: head + "x\n" + line + "\n"})
+    assert len(reds(moved, "R-UNRECORDED")) == 1
+    edited = run(tmp_path / "c", {path: head + line + " Edited.\n"})
+    assert len(reds(edited, "R-UNRECORDED")) == 1
+
+
 def test_assert_exits_1_on_a_red(tmp_path, capsys):
     root = tree(tmp_path, {EV + "a.md": f"# t\n{STATEMENT}\n"})
     assert ng.main(["--assert"], root=root) == 1

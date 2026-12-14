@@ -546,16 +546,39 @@ class NGSNN:
         A = S.t() @ S + torch.diag(gamma)  # (L, L)
         return torch.linalg.solve(A, S.t() @ Y)  # (L, m) closed form (Eq. 12)
 
-    def sign_resolve(self, X, y, signs):
+    def sign_resolve(self, X, y, signs, frozen=None):
         """T4's DEPOSIT at adoption: every row signed, the readout re-solved on (X, y) under the
-        bounds, then each row checked on its Dale side (refused, never clipped, if one is not)."""
+        bounds, then each row checked on its Dale side (refused, never clipped, if one is not).
+
+        `frozen` (A+B ruled 2026-12-10, compose of G3 onto main): the columns CI0's scoped refit froze
+        (`_freeze_past_columns`). They enter as fixed constants: checked FIRST to already sit on every
+        signed row's Dale side (refused by name if one does not -- never fixed here), and only the
+        other columns are solved. The objective is separable by column (the ridge system shares its
+        left side but each column has its own right side; the bounded solve is BVLS per column), so
+        the current columns equal a whole solve's current columns; there is no shared normalisation.
+        `frozen=None` is the unscoped path, unchanged."""
         self.signs = [int(v) for v in signs]
         X = X.to(self.device).float()
         y = y.to(self.device)
         m = int(self.beta.shape[1])
         Y = torch.zeros(int(X.shape[0]), m, device=self.device)
         Y[torch.arange(int(X.shape[0]), device=self.device), y] = 1.0
-        self.beta = self._solve_beta(self._rates(X, self.W, self.b), Y)
+        if frozen is None:
+            self.beta = self._solve_beta(self._rates(X, self.W, self.b), Y)
+        else:
+            fixed = sorted({int(c) for c in frozen if 0 <= int(c) < m})
+            for c in fixed:
+                try:
+                    check_signed_rows(self.beta[:, c : c + 1], self.signs)
+                except ValueError as exc:
+                    raise ValueError(
+                        f"T4: frozen column {c} is off its Dale sign ({exc})"
+                    ) from None
+            cur = [c for c in range(m) if c not in set(fixed)]
+            beta = self.beta.clone()
+            if cur:
+                beta[:, cur] = self._solve_beta(self._rates(X, self.W, self.b), Y[:, cur])
+            self.beta = beta
         check_signed_rows(self.beta, self.signs)
         # reviewers A+B on 0a121553: a sign drawn without regard to what the unit does can clip its
         # whole row to zero; reported per refit (the row stays, silent, until a prune judges it)
@@ -637,7 +660,7 @@ class NGSNN:
         self.beta = self._solve_beta(S[tr_idx][:, keep], Y[tr_idx])  # re-solve: beta must match W
         return res.n_drop
 
-    def fit(self, X, y, delta=1, score_subsample=None, init_W=None, init_b=None):
+    def fit(self, X, y, delta=1, score_subsample=None, init_W=None, init_b=None, m=None):
         """Grow the classifier on X (spike sequence {0,1}^(N,T,d_in) or features [0,1]^(N,d_in)) with
         integer labels y (N,). Greedy matching pursuit under the contribution criterion (Alg. 1),
         analytical beta after each block (Alg. 2), until train RMSE < eps_tol or l_max (Alg. 3).
@@ -651,7 +674,9 @@ class NGSNN:
         X = X.to(self.device).float()
         N = X.shape[0]
         d = X.shape[2] if X.ndim == 3 else X.shape[1]  # sequence (N,T,d) or features (N,d)
-        self.d_in, self.m = d, int(y.max().item()) + 1
+        # CI0 commit 5: `m` widens the readout to a vocabulary larger than this fit's targets (a
+        # scoped refit keeps its past class columns); None = today's `y.max() + 1`.
+        self.d_in, self.m = d, max(int(y.max().item()) + 1, int(m or 0))
         # `decide`'s no-evidence answer. `self.m` spans 0..max(y), so it can carry columns for
         # classes this fit never saw -- the prior is drawn from the TARGETS actually present, never
         # from the width of the one-hot.

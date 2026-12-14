@@ -42,3 +42,17 @@ held_out against planted answers; ii.twin's is a learned answer.
   /mnt/project-files/reviews/REVIEWER-B-UNIT-SOURCE-COUNTED-1208.md. B: a learned-route question needs a
   pre-registered learned-only comparison of the two unit sets, not a re-read.
 - First live use of the sleep install stays Luan's (CONSOLIDATE_LIVE).
+
+## Dated lines
+- 2026-12-08 (learnability look, report-only; g3-learnability-look-1208.md): P was bound without
+  `teach_key` (tests/unit_source_recut.py `_bind_p`; 0 of the stored rows carry `cold_v1`), so every teach
+  in this record ran on the warm key, which carries what earlier episodes left in the port. On 50193
+  GROWTH the teach gate saw only right answers after epoch 32 while the held read stayed wrong on two
+  items. The online-learning half above (4 SHAM seeds solved in teaching, 0 GROWTH) is therefore
+  confounded by warm-key teaching. The INCONCLUSIVE verdict, the install counts and the signatures
+  are unaffected. A cold-key replay (report-only) is the next measurement.
+- 2026-12-08 (digest masking, report-only): `state_digest` masks repr addresses with lowercase hex only. All 24
+  records ran on x86_64 Linux (lowercase reprs, fully masked), so the night early-stop compares (11 records) and the
+  never-used resume compare were on address-free content; no record is void. On Windows the digest is unstable run
+  to run, so a Windows resume needs the case-insensitive mask and a red first. Details:
+  g3-learnability-look-1208.md, Round 3.

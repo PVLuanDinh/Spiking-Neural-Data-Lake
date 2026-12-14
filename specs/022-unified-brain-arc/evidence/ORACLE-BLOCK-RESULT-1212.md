@@ -39,7 +39,25 @@ does not attribute the loss to one commit.
   changes remove dead-readout cells that main carries.
 - MAIN KEEPS THE REPLAYING-STREAM DEFECT until the fix lands: on main every refit is seeded with the
   engine seed alone, so each refit replays one candidate stream (an adopted row can be drawn and win
-  again: identical units, record one-grower-t2t3-admission-1205.md section 10). Landing waiting does
+  again: identical units, record one-grower-t2t3-admission-1205.md section 10, dev seeds). Landing waiting does
   not make main free of it.
 - The per-seed floors (ORACLE_WIN32_T4OFF_FLOORS) stay a tripwire only; the dated amendment that
   replaces them with the block bound waits for the fix row's fresh block.
+
+## Dated lines (2026-12-14, landing batch PR 89, claude/project-thread-h3yg19)
+
+- STEP 2 (why-look) as read on the cloud synthetic rows (/mnt/project-files/g3/oracle-fix-row-1212/
+  attrib_cloud_synthetic.jsonl; linux, off the real packs, `unified` false): at c2418a746 every
+  oracle-cell refit already drew a DISTINCT seed (19-20 of 19-20); the repeating stream is at its parent
+  0c99e9c8a (main's old defect). rb6's 60 distinct of 120 counts the two arms e1/e1-0 together (paired
+  design), no repeat. So step 2 does NOT support "recurring batch ids hand out one stream" for the
+  ORACLE cell. The win32 step 1 attribution rows are still owed; the synthetic rows do not stand in.
+- STEP 3 (a271c38f4): refit seed = SeedSequence(engine seed, batch id, refit tick). It closes the replay
+  a refit refused after its fit leaves behind (red: 15 refits, 1 seed on the parent). It does NOT touch
+  the oracle-cell mechanism, which showed no replay; it is not credited with the oracle loss (A+B, both
+  CONFIRM WITH FOLDS 2026-12-14).
+- STEP 4: fresh paired block, pre-data ORACLE-FRESH-BLOCK-PREDATA-1214.md, seeds 54000-54047 (claimed
+  SEEDS.md line 155). FIXED there means "non-inferior at 0.03 on fresh seeds", not "cause removed".
+  If it reads C again: no third block on the same tree, no pooling, no margin move; next is the win32
+  attribution at e0478c561 and 39d750a9a (and a271c38f4) on fresh diagnosis-only dev seeds, then a
+  dormant flag on the path that carries it or the revert route (A+B choose).

@@ -22,6 +22,10 @@ ADMISSION = make_admission(
 )
 
 
+def NO_SOLVED(_pool, _left_units):  # noqa: N802 - a read over no solved problem (no readers)
+    return {}
+
+
 def _born():
     _, pre, w = rp._lsm_draw(rp.realization_seed("lsm", rp.DEV_SEED), rp.N, TUNED["k"], TUNED["w"])
     return KernelLsmPool(pre, w, TUNED, w_in=rp.w_in(rp.DEV_SEED), window=0)
@@ -132,7 +136,7 @@ def test_leave_is_journaled_write_ahead_and_rebuilt_on_restart(tmp_path):
     live, w = _born(), _feed(rp.N, batch)
     w, rest, _ = join_fed_unit(live, w, batch, 40, _row(live), ledger, pool_tag="t")
     w, rest, _ = join_fed_unit(live, w, rest, 42, _row(live), ledger, pool_tag="t")
-    leave_joined_unit(live, 40, ledger, pool_tag="t")
+    leave_joined_unit(live, 40, ledger, pool_tag="t", read_held=NO_SOLVED, readers=())
     kinds = [r["kind"] for r in ledger.events() if r["kind"] in ("join", "leave")]
     assert kinds == ["join", "join", "leave"]
     assert any(r["unit_id"] == 40 for r in ledger.units())  # its birth row stays
@@ -141,7 +145,7 @@ def test_leave_is_journaled_write_ahead_and_rebuilt_on_restart(tmp_path):
     assert pool.params_fingerprint() == live.params_fingerprint()
     assert np.array_equal(pool.w_in, live.w_in) and np.array_equal(feed, w)
     with pytest.raises(ValueError, match="REFUSED"):  # a unit that never joined cannot leave
-        leave_joined_unit(live, 41, ledger, pool_tag="t")
+        leave_joined_unit(live, 41, ledger, pool_tag="t", read_held=NO_SOLVED, readers=())
 
 
 def test_join_row_stores_a_digest_of_the_retired_feed_column(tmp_path):
@@ -158,7 +162,7 @@ def test_join_and_leave_rows_carry_a_pool_tag_and_rebuild_reads_only_theirs(tmp_
     ledger, batch = _admitted(tmp_path)
     live, w = _born(), _feed(rp.N, batch)
     w, rest, _ = join_fed_unit(live, w, batch, 40, _row(live), ledger, pool_tag="brain.reservoir")
-    leave_joined_unit(live, 40, ledger, pool_tag="brain.reservoir")
+    leave_joined_unit(live, 40, ledger, pool_tag="brain.reservoir", read_held=NO_SOLVED, readers=())
     rows = [r for r in ledger.events() if r["kind"] in ("join", "leave")]
     assert [r["pool"] for r in rows] == ["brain.reservoir"] * 2
     other, _, _ = rebuild_joined_pool(_born(), _feed(rp.N, batch), batch, ledger, pool_tag="other")
@@ -269,3 +273,686 @@ def test_inherited_encoder_row_is_the_units_own_weights_padded_and_norm_matched(
     )
     with pytest.raises(ValueError, match="REFUSED"):
         inherited_encoder_row(GrownUnit(8, (0.0,) * 52, 1.0, 12, 1, (0.0,)), pool)
+
+
+def test_a_join_commits_only_if_no_held_item_is_lost(tmp_path):
+    """r3 point 3 + a2: the join is staged on a copy and every reader's held items are read before
+    and after; a loss holds the join (one join_hold row, pool untouched); zero loss joins the live
+    pool by join_fed_unit; an open (unsolved) reader refuses the join while R2 is held."""
+    from snn_data_lake.growth.feed_readout import join_in_transaction
+
+    ledger, batch = _admitted(tmp_path)
+    pool, w = _born(), _feed(rp.N, batch)
+    before = pool.params_fingerprint()
+    seen = []
+
+    def lossy(copy_, left_units):
+        seen.append(copy_.n)
+        return {"a": (True, copy_.n == rp.N)}
+
+    readers = (_Reader("a", ()),)
+    out = join_in_transaction(
+        pool, w, batch, 41, _row(pool), ledger, pool_tag="t", read_held=lossy, readers=readers
+    )
+    assert out["kind"] == "join_hold" and out["lost"] == {"a": [1]} and seen == [rp.N, rp.N + 1]
+    assert pool.n == rp.N and pool.params_fingerprint() == before
+    assert not [r for r in ledger.events() if r["kind"] == "join"]
+    with pytest.raises(ValueError, match="open posed learners"):
+        join_in_transaction(
+            pool,
+            w,
+            batch,
+            41,
+            _row(pool),
+            ledger,
+            pool_tag="t",
+            read_held=lossy,
+            readers=(_Reader("a", ()), _Reader("open", (), solved=False)),
+        )
+    grown, rest, record = join_in_transaction(
+        pool,
+        w,
+        batch,
+        41,
+        _row(pool),
+        ledger,
+        pool_tag="t",
+        read_held=lambda c, left: {"a": (True, True)},
+        readers=(_Reader("a", (), mark=1),),
+    )
+    twin = _born()  # the live caller re-points nothing (REPOINT_RULE, C+D 2026-12-11)
+    twin.apply_join(twin.draw_join(1, 41, _row(twin), coin=False))
+    assert pool.n == rp.N + 1 and pool.params_fingerprint() == twin.params_fingerprint()
+    assert [r["unit_id"] for r in ledger.events() if r["kind"] == "join"] == [41]
+    assert [u.unit_id for u in rest] == [40, 42] and record["unit_id"] == 41
+    (row,) = [r for r in ledger.events() if r["kind"] == "join"]
+    assert row["judged"] == ["a"] and row["held_read"] == {"a": 2}
+
+
+def test_an_open_reader_makes_the_join_wait_and_unjudged_rows_are_named_pre_transaction(tmp_path):
+    """C+D 18:59Z: the open-reader refusal is JoinWaits (the caller counts it); a join row with no
+    judged read (a direct join_fed_unit) is listed as pre-transaction."""
+    from snn_data_lake.growth.feed_readout import (
+        JoinWaits,
+        join_in_transaction,
+        pre_transaction_joins,
+    )
+
+    ledger, batch = _admitted(tmp_path)
+    pool, w = _born(), _feed(rp.N, batch)
+    with pytest.raises(JoinWaits):
+        join_in_transaction(
+            pool,
+            w,
+            batch,
+            41,
+            _row(pool),
+            ledger,
+            pool_tag="t",
+            read_held=lambda c, left: {},
+            readers=(_Reader("open", (), solved=False),),
+        )
+    join_fed_unit(pool, w, batch, 40, _row(pool), ledger, pool_tag="t")
+    assert pre_transaction_joins(ledger, pool_tag="t") == [40]
+
+
+def _site_keys():
+    """Every `.reservoir` or `._reservoir_of` site in src/snn_data_lake, as "path::function"."""
+    import ast
+    import pathlib
+
+    import snn_data_lake
+
+    root = pathlib.Path(snn_data_lake.__file__).parent
+    keys = set()
+    for f in sorted(root.rglob("*.py")):
+        stack = []
+
+        def walk(node, stack=stack, f=f):
+            named = isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef))
+            if named:
+                stack.append(node.name)
+            if isinstance(node, ast.Attribute) and node.attr in ("reservoir", "_reservoir_of"):
+                keys.add(f"{f.relative_to(root).as_posix()}::{'.'.join(stack) or '<module>'}")
+            for child in ast.iter_child_nodes(node):
+                walk(child)
+            if named:
+                stack.pop()
+
+        walk(ast.parse(f.read_text(encoding="utf-8")))
+    return keys
+
+
+def test_every_site_that_touches_the_reservoir_is_registered_with_a_disposition():
+    """C+D 18:50Z item 3 (static red): a new read site of the brain's reservoir fails here until
+    feed_readout.RESERVOIR_READ_SITES lists it with a disposition; a stale entry fails too."""
+    from snn_data_lake.growth.feed_readout import RESERVOIR_READ_SITES
+
+    found = _site_keys()
+    assert found == set(RESERVOIR_READ_SITES), (
+        f"unregistered: {sorted(found - set(RESERVOIR_READ_SITES))}; "
+        f"stale: {sorted(set(RESERVOIR_READ_SITES) - found)}"
+    )
+    assert all(RESERVOIR_READ_SITES.values())
+
+
+class _Reader:
+    """A posed reader stand-in: a line map by unit id and mark_left, as the steps 6-8 thread
+    proposed (18:24Z)."""
+
+    def __init__(self, problem_id, unit_ids, *, solved=True, mark=0):
+        self.problem_id = problem_id
+        self.line_map = tuple((u, "live") for u in unit_ids)
+        self.marked = []
+        self.solved = solved
+        self.state_mark = mark
+
+    def mark_left(self, unit_id):
+        self.line_map = tuple((u, "left" if u == unit_id else s) for u, s in self.line_map)
+        self.marked.append(unit_id)
+
+
+def _joined_two(tmp_path):
+    ledger, batch = _admitted(tmp_path)
+    live, w = _born(), _feed(rp.N, batch)
+    w, rest, _ = join_fed_unit(live, w, batch, 40, _row(live), ledger, pool_tag="t")
+    join_fed_unit(live, w, rest, 42, _row(live), ledger, pool_tag="t")
+    return ledger, live, batch
+
+
+def _read_by_unit(unit_n, lose_item, *, on_mark=False):
+    """Held items of problems "a" and "b": item `lose_item` of "a" is held only while pool unit
+    `unit_n` is live (or, with `on_mark`, only while the unit's line is not read as marked left);
+    None: nothing is lost."""
+
+    def read(pool, left_units):
+        gone = (40 in left_units) if on_mark else (unit_n in pool._left)
+        return {"a": (True, True, not gone or lose_item is None), "b": (True, False)}
+
+    return read
+
+
+def test_r4_a_leave_that_loses_one_held_item_is_not_applied(tmp_path):
+    ledger, live, batch = _joined_two(tmp_path)
+    reader, other = _Reader("a", (40, 42)), _Reader("b", ())
+    before = live.params_fingerprint()
+    row = leave_joined_unit(
+        live, 40, ledger, pool_tag="t", read_held=_read_by_unit(rp.N, 2), readers=(reader, other)
+    )
+    assert row["verdict"] == "HOLD+VOID" and row["lost"] == {"a": [2]}
+    assert row["judged"] == ["a", "b"]
+    assert live.params_fingerprint() == before and rp.N not in live._left
+    assert not [r for r in ledger.events() if r["kind"] == "leave"]
+    assert [r["kind"] for r in ledger.events()][-1] == "leave_hold"
+    assert reader.marked == [] and (40, "live") in reader.line_map
+    with pytest.raises(ValueError, match="no reader changed since its hold"):  # retry rule
+        leave_joined_unit(
+            live,
+            40,
+            ledger,
+            pool_tag="t",
+            read_held=_read_by_unit(rp.N, 2),
+            readers=(reader, other),
+        )
+    assert len([r for r in ledger.events() if r["kind"] == "leave_hold"]) == 1
+    reader.state_mark = 1  # the reader was taught further: the attempt reopens
+    again = leave_joined_unit(
+        live, 40, ledger, pool_tag="t", read_held=_read_by_unit(rp.N, 2), readers=(reader, other)
+    )
+    assert again["verdict"] == "HOLD+VOID"
+    assert len([r for r in ledger.events() if r["kind"] == "leave_hold"]) == 2
+
+
+def test_r4_the_after_read_sees_the_line_marked_left(tmp_path):
+    """C fold item 3: a loss that comes only from marking the line left is judged and held."""
+    ledger, live, _ = _joined_two(tmp_path)
+    reader = _Reader("a", (40, 42))
+    row = leave_joined_unit(
+        live,
+        40,
+        ledger,
+        pool_tag="t",
+        read_held=_read_by_unit(rp.N, 2, on_mark=True),
+        readers=(reader, _Reader("b", ())),
+    )
+    assert row["verdict"] == "HOLD+VOID" and rp.N not in live._left
+
+
+def test_r4_a_clean_leave_commits_marks_the_line_left_and_keeps_its_weights(tmp_path):
+    ledger, live, batch = _joined_two(tmp_path)
+    reader, other = _Reader("a", (40, 42)), _Reader("b", (42,))
+    w_row = live.w[rp.N].copy()
+    leave_joined_unit(
+        live, 40, ledger, pool_tag="t", read_held=_read_by_unit(rp.N, None), readers=(reader, other)
+    )
+    (row,) = [r for r in ledger.events() if r["kind"] == "leave"]
+    assert rp.N in live._left and row["held_read"] == {"a": 3, "b": 2}
+    assert row["judged"] == ["a", "b"]
+    assert np.allclose(row["left_weights"]["w_row"], w_row) and not live.w[rp.N].any()
+    assert len(row["left_weights"]["w_in_row"]) == live.w_in.shape[1]
+    assert reader.line_map == ((40, "left"), (42, "live")) and other.marked == []
+    pool, _, _ = rebuild_joined_pool(_born(), _feed(rp.N, batch), batch, ledger, pool_tag="t")
+    assert pool.params_fingerprint() == live.params_fingerprint()
+
+
+def test_r4_every_reader_of_the_pool_must_be_in_the_read(tmp_path):
+    """D fold item 1: a reader not holding the unit (a frozen born-line reader) is judged too, and
+    an empty read with readers present refuses."""
+    ledger, live, _ = _joined_two(tmp_path)
+    frozen = _Reader("frozen", ())  # holds no joined line; its born lines can still move
+    before = live.params_fingerprint()
+    with pytest.raises(ValueError, match="not in the read: \\['frozen'\\]"):
+        leave_joined_unit(
+            live,
+            40,
+            ledger,
+            pool_tag="t",
+            read_held=_read_by_unit(rp.N, None),
+            readers=(_Reader("a", (40,)), _Reader("b", ()), frozen),
+        )
+    with pytest.raises(ValueError, match="REFUSED: readers of pool"):
+        leave_joined_unit(live, 40, ledger, pool_tag="t", read_held=NO_SOLVED, readers=(frozen,))
+    assert live.params_fingerprint() == before and not [
+        r for r in ledger.events() if r["kind"] in ("leave", "leave_hold")
+    ]
+
+    def uneven(pool, left_units):
+        return {"a": (True,) * (2 if rp.N in pool._left else 3)}
+
+    with pytest.raises(ValueError, match="REFUSED: the before and after reads"):
+        leave_joined_unit(live, 40, ledger, pool_tag="t", read_held=uneven, readers=())
+    with pytest.raises(TypeError):  # no default registry: readers=() must be said
+        leave_joined_unit(live, 40, ledger, pool_tag="t", read_held=NO_SOLVED)
+
+
+def test_r4_a_crash_between_the_leave_row_and_mark_left_is_repaired_at_restore(tmp_path):
+    """Fold item 2: the reader restored from its checkpoint still holds the unit live;
+    the restore replays the leave rows into its line map; a reader ahead of the lake refuses."""
+    from snn_data_lake.growth.feed_readout import replay_reader_leaves
+
+    ledger, live, _ = _joined_two(tmp_path)
+
+    class Crashing(_Reader):
+        def mark_left(self, unit_id):
+            raise RuntimeError("crash after the leave row")
+
+    with pytest.raises(RuntimeError, match="crash"):
+        leave_joined_unit(
+            live,
+            40,
+            ledger,
+            pool_tag="t",
+            read_held=_read_by_unit(rp.N, None),
+            readers=(Crashing("a", (40, 42)), _Reader("b", ())),
+        )
+    assert [r["kind"] for r in ledger.events()][-1] == "leave"  # the row was written
+    restored = _Reader("a", (40, 42))  # the checkpoint from before the leave
+    assert replay_reader_leaves([restored], ledger, pool_tag="t") == [("a", 40)]
+    assert restored.line_map == ((40, "left"), (42, "live"))
+    assert replay_reader_leaves([restored], ledger, pool_tag="t") == []  # idempotent
+    ahead = _Reader("a", (42,))
+    ahead.line_map = ((42, "left"),)
+    with pytest.raises(ValueError, match="left with no row"):
+        replay_reader_leaves([ahead], ledger, pool_tag="t")
+
+
+def test_r4_reads_a_method_state_mark_and_an_open_readers_none_line_map(tmp_path):
+    """C 19:05Z: PR 48's state_mark is a method (called, so a weights change reopens a held
+    unit) and an open reader's line_map is None (no lines); born lines are (None, "live")."""
+    from snn_data_lake.growth.feed_readout import replay_reader_leaves
+
+    ledger, live, _ = _joined_two(tmp_path)
+
+    class Posed(_Reader):
+        def __init__(self, problem_id, lines, weights):
+            super().__init__(problem_id, ())
+            self.line_map, self.weights = lines, weights
+            del self.state_mark  # the method below, not _Reader's value
+
+        def state_mark(self):  # noqa: D102 - a weights digest, as PR 48's
+            return hash(self.weights)
+
+    reader = Posed("a", ((None, "live"), (40, "live")), (1, 2))
+    open_one = Posed("b", None, ())
+    args = dict(pool_tag="t", read_held=_read_by_unit(rp.N, 2), readers=(reader, open_one))
+    assert leave_joined_unit(live, 40, ledger, **args)["verdict"] == "HOLD+VOID"
+    with pytest.raises(ValueError, match="no reader changed"):
+        leave_joined_unit(live, 40, ledger, **args)
+    reader.weights = (1, 3)  # taught further: the method's mark moves
+    assert leave_joined_unit(live, 40, ledger, **args)["verdict"] == "HOLD+VOID"
+    reader.weights, args["read_held"] = (1, 4), _read_by_unit(rp.N, None)  # taught again; now holds
+    leave_joined_unit(live, 40, ledger, **args)
+    assert reader.line_map == ((None, "live"), (40, "left")) and open_one.line_map is None
+    assert replay_reader_leaves([reader, open_one], ledger, pool_tag="t") == []
+
+
+# ---- (a2) read labels from the recurrence-reach census (C+D, 2026-12-05 20:05Z) ----------------
+
+
+def test_the_reach_census_pins_the_measured_labels_in_one_place():
+    """RESULT-1205.md (measured at 9ae29fd4, bound to reader tree 8d7c3636): the five 1-turn
+    problems BLIND, the six 3-turn ones REACHES LINES, none REACHES ANSWERS.
+    The label texts live in one constant each."""
+    from snn_data_lake.growth import feed_readout as fr
+
+    census = fr.REACH_CENSUS
+    assert census["reader"] == "8d7c3636" and census["answers"] == ()
+    assert set(census["blind"]) == {"ii.xor", "ii.twin", "aii", "c1d", "ac1d"}
+    assert set(census["lines"]) == {"i.S0C0", "i.S1C0", "i.S0C1", "i.S1C1", "U", "U_S"}
+    assert fr.read_label("ii.xor") == fr.HELD_BY_STRUCTURE == "HELD BY STRUCTURE / NOT READ"
+    assert fr.read_label("U") == fr.LINES_ANSWERS_NOT_READ
+    assert fr.read_label("a") == fr.NOT_MEASURED  # no census row: never counted as judged
+    assert fr.JUDGED not in {fr.read_label(p) for p in (*census["blind"], *census["lines"], "a")}
+
+
+def test_join_and_leave_rows_carry_read_labels_and_a_blind_loss_still_holds_and_voids(tmp_path):
+    from snn_data_lake.growth.feed_readout import (
+        HELD_BY_STRUCTURE,
+        NOT_MEASURED,
+        join_in_transaction,
+    )
+
+    ledger, batch = _admitted(tmp_path)
+    pool, w = _born(), _feed(rp.N, batch)
+    readers = (_Reader("ii.xor", ()), _Reader("a", ()))
+
+    def lossy(copy_, left_units):  # "should be impossible" on BLIND: a planted loss
+        return {"ii.xor": (True, copy_.n == rp.N), "a": (True,)}
+
+    out = join_in_transaction(
+        pool, w, batch, 41, _row(pool), ledger, pool_tag="t", read_held=lossy, readers=readers
+    )
+    assert out["kind"] == "join_hold"  # a loss holds on every label, BLIND included
+    assert out["read_labels"] == {"a": NOT_MEASURED, "ii.xor": HELD_BY_STRUCTURE}
+    assert out["label_void"] == ["ii.xor"]  # on BLIND a loss also voids the label
+    _grown, _rest, _record = join_in_transaction(
+        pool,
+        w,
+        batch,
+        41,
+        _row(pool),
+        ledger,
+        pool_tag="t",
+        read_held=lambda c, left: {"ii.xor": (True,), "a": (True,)},
+        readers=(_Reader("ii.xor", (), mark=1), _Reader("a", ())),
+    )
+    (row,) = [r for r in ledger.events() if r["kind"] == "join"]
+    assert row["read_labels"] == {"a": NOT_MEASURED, "ii.xor": HELD_BY_STRUCTURE}
+    assert row["judged_wiring"] == []  # no reader's read judged the wiring
+
+
+def test_a_leave_row_carries_read_labels(tmp_path):
+    from snn_data_lake.growth.feed_readout import LINES_ANSWERS_NOT_READ
+
+    ledger, live, _ = _joined_two(tmp_path)
+    leave_joined_unit(
+        live,
+        40,
+        ledger,
+        pool_tag="t",
+        read_held=lambda p, left: {"U": (True,)},
+        readers=(_Reader("U", ()),),
+    )
+    (row,) = [r for r in ledger.events() if r["kind"] == "leave"]
+    assert row["read_labels"] == {"U": LINES_ANSWERS_NOT_READ} and row["judged_wiring"] == []
+
+
+def test_held_by_structure_is_pinned_to_one_turn_one_tick_reset_reads():
+    """C+D 20:14Z: the BLIND label holds only while a posed read of those problems is ONE turn, at
+    T_in 1, on a fork reset per event. Any change to read length or carry fails this red, and the
+    census must be re-read before the label is used again."""
+    import inspect
+
+    from snn_data_lake.engine import brain as B
+    from snn_data_lake.growth.feed_readout import REACH_CENSUS
+    from snn_data_lake.instruments.g5_readout_cells import PD_POOL_CONFIG
+    from snn_data_lake.readout import posed_problem as pp
+    from snn_data_lake.readout.taught_problems import PROBLEMS
+
+    assert PD_POOL_CONFIG["T_in"] == 1 and B.make_reservoir(0).t_in == 1
+    live = B.make_reservoir(0)  # D: the other half of the cause, every recurrent delay one tick
+    assert set(np.unique(live._edges(live.pre, live.w)[3]).tolist()) == {1}
+    for pid in REACH_CENSUS["blind"]:
+        assert {len(e) for e in next(iter(PROBLEMS[pid].teach_epochs(100, 1)))} == {1}, pid
+    for pid in REACH_CENSUS["lines"]:
+        assert {len(e) for e in next(iter(PROBLEMS[pid].teach_epochs(100, 1)))} == {3}, pid
+    pool = B.make_reservoir(0)
+    for x in np.random.default_rng(1).uniform(0, 1, (3, rp.N_IN)):
+        pool.percept(x)
+    fork = pp.reservoir_fork(pool)
+    assert not np.any(fork._kt.state.arrays["v"]) and not np.any(fork._s) and fork.count == 0
+    # the H ruling split the teach/read body out of _effect into _pose (called by _effect)
+    assert "self._pose(" in inspect.getsource(pp.PosedActor._effect)
+    effect = inspect.getsource(pp.PosedActor._pose)
+    assert "pool.reset_carriers()" in effect and "pool.count = 0" in effect
+
+
+def test_the_census_carries_its_measured_conditions_and_they_match_the_posed_config():
+    """C+D fold 2(a)(b): REACH_CENSUS names the conditions it was measured under; the posed path
+    as built must match them, and read_label goes NOT MEASURED when they differ (D, 2(d))."""
+    from snn_data_lake.growth import feed_readout as fr
+
+    assert fr.REACH_CENSUS["conditions"] == {"T_in": 1, "reset_per_event": True}
+    assert fr.posed_read_conditions() == fr.REACH_CENSUS["conditions"]
+    assert fr.LINES_ANSWERS_NOT_READ == "REACHES LINES, answers NOT READ"
+
+
+def test_read_label_is_not_measured_when_the_posed_conditions_differ(monkeypatch):
+    from snn_data_lake.growth import feed_readout as fr
+
+    monkeypatch.setattr(fr, "posed_read_conditions", lambda: {"T_in": 2, "reset_per_event": True})
+    assert fr.read_label("ii.xor") == fr.read_label("U") == fr.NOT_MEASURED
+
+
+def _posed_lines(pool, turns):
+    """One posed event's read lines on a reset fork, as PosedActor._effect drives the pool."""
+    from snn_data_lake.instruments import g5_readout_cells as cells
+    from snn_data_lake.readout import posed_problem as pp
+
+    fork = pp.reservoir_fork(pool)
+    fork.reset_carriers()
+    fork.count = 0
+    for t in turns:
+        f = cells.pool_features(fork, t.text)
+    return f
+
+
+def test_negated_recurrence_moves_no_line_on_a_one_turn_read_and_some_on_a_three_turn_read():
+    """C+D fold 2(c), behavioural: the census's finding on the pool as built (fixture seed 0)."""
+    from snn_data_lake.engine import brain as B
+    from snn_data_lake.readout.taught_problems import PROBLEMS
+
+    base = B.make_reservoir(0)
+    neg = copy.deepcopy(base)
+    neg.w = -neg.w
+    neg._syn = neg._compile(neg.pre, neg.w)
+    neg._start()
+    assert neg.params_fingerprint() != base.params_fingerprint()  # the plant took
+    for pid, moves in (("ii.xor", False), ("U", True)):
+        moved = 0
+        for ep in next(iter(PROBLEMS[pid].teach_epochs(100, 1))):
+            moved += int(np.count_nonzero(_posed_lines(base, ep) != _posed_lines(neg, ep)))
+        assert (moved > 0) == moves, (pid, moved)
+
+
+def test_the_census_reader_is_the_answers_re_read_pinned_tree():
+    """C+D (2026-12-05 ~21:30Z): the census reader string and the re-read's READER_SRC (the tree
+    the shared driver pins) cannot drift: both name one tree."""
+    import re
+    from pathlib import Path
+
+    from snn_data_lake.growth import feed_readout as fr
+
+    text = (
+        Path(__file__).resolve().parents[1]
+        / "docs/handoff/recurrence-reach/ANSWERS-REREAD-PREDATA-DRAFT-1205.md"
+    ).read_text(encoding="utf-8")
+    pins = set(re.findall(r"READER_SRC = ([0-9a-f]{40})", text))
+    assert len(pins) == 1, pins
+    assert pins.pop().startswith(fr.REACH_CENSUS["reader"])
+    assert len(fr.REACH_CENSUS["reader"]) >= 8
+
+
+# -- C+D 2026-12-11 rulings on the connection-picking checks (PR 31 c919c183) ----------------------
+
+
+def _clean(c, left):
+    return {"a": (True, True)}
+
+
+def test_the_live_join_re_points_nothing_and_says_so_in_its_row(tmp_path):
+    """Item 1: join_in_transaction joins with the coin off: no old entry moves, unit N takes no
+    incoming recurrent entry, row N is the coin's own row N, and the row carries REPOINT_RULE. The
+    red: the coin as built re-points entries on the same draw."""
+    from snn_data_lake.growth.feed_readout import REPOINT_RULE, join_in_transaction
+
+    ledger, batch = _admitted(tmp_path)
+    pool, w = _born(), _feed(rp.N, batch)
+    old_pre = pool.pre.copy()
+    _, _, record = join_in_transaction(
+        pool,
+        w,
+        batch,
+        41,
+        _row(pool),
+        ledger,
+        pool_tag="t",
+        read_held=_clean,
+        readers=(_Reader("a", ()),),
+    )
+    assert record["retargeted"] == [] and record["repoint"] == REPOINT_RULE
+    assert np.array_equal(pool.pre[: rp.N], old_pre) and not np.any(pool.pre[: rp.N] == rp.N)
+    coin = _born().draw_join(1, 41, _row(pool))
+    assert coin["retargeted"] and coin["pre_row"] == record["pre_row"]  # the red; row N is the same
+    (row,) = [r for r in ledger.events() if r["kind"] == "join"]
+    assert row["repoint"] == REPOINT_RULE
+
+
+def test_a_join_hold_row_reports_the_pool_size(tmp_path):
+    """Item 6: join_hold (and leave_hold) rows carry n, the pool's size when held."""
+    from snn_data_lake.growth.feed_readout import join_in_transaction
+
+    ledger, batch = _admitted(tmp_path)
+    pool, w = _born(), _feed(rp.N, batch)
+    out = join_in_transaction(
+        pool,
+        w,
+        batch,
+        41,
+        _row(pool),
+        ledger,
+        pool_tag="t",
+        read_held=lambda c, left: {"a": (True, c.n == rp.N)},
+        readers=(_Reader("a", ()),),
+    )
+    assert out["kind"] == "join_hold" and out["n"] == rp.N
+    (row,) = [r for r in ledger.events() if r["kind"] == "join_hold"]
+    assert row["n"] == rp.N
+
+
+def test_live_joins_stop_at_the_growth_limit_until_the_drift_has_a_ruling(tmp_path, monkeypatch):
+    """The owed gap: a join that would grow the pool past JOIN_GROWTH_LIMIT is refused before any
+    read or write; one below it goes ahead."""
+    import snn_data_lake.growth.feed_readout as fr
+
+    assert fr.JOIN_GROWTH_LIMIT == 1024
+    ledger, batch = _admitted(tmp_path)
+    pool, w = _born(), _feed(rp.N, batch)
+    monkeypatch.setattr(fr, "JOIN_GROWTH_LIMIT", rp.N)  # this pool sits at the limit
+    reads = []
+    with pytest.raises(ValueError, match="past 256 units"):
+        fr.join_in_transaction(
+            pool,
+            w,
+            batch,
+            41,
+            _row(pool),
+            ledger,
+            pool_tag="t",
+            read_held=lambda c, left: reads.append(1) or {"a": (True, True)},
+            readers=(_Reader("a", ()),),
+        )
+    assert not reads and pool.n == rp.N and not [r for r in ledger.events() if r["kind"] == "join"]
+    monkeypatch.setattr(fr, "JOIN_GROWTH_LIMIT", rp.N + 1)
+    fr.join_in_transaction(
+        pool,
+        w,
+        batch,
+        41,
+        _row(pool),
+        ledger,
+        pool_tag="t",
+        read_held=_clean,
+        readers=(_Reader("a", ()),),
+    )
+    assert pool.n == rp.N + 1
+
+
+def test_one_sleeps_joins_go_in_unit_id_order_and_each_row_says_so(tmp_path):
+    """R6 (iv), D: the units of one sleep join in unit id order, ascending, whatever order they are
+    given in, each read against the pool the joins before it left; each row records its place. A
+    held unit is skipped (its hold row written) and the rest go on."""
+    from snn_data_lake.growth.feed_readout import join_sleep_batch
+
+    ledger, batch = _admitted(tmp_path)
+    pool, w = _born(), _feed(rp.N, batch)
+    joins = {42: rp.w_in(rp.DEV_SEED, rp.N + 2)[rp.N + 1], 40: _row(pool)}
+    # the read loses an item only on the second join of the sleep (the pool at N + 1)
+    w2, rest, out = join_sleep_batch(
+        pool,
+        w,
+        batch,
+        joins,
+        ledger,
+        pool_tag="t",
+        read_held=lambda c, left: {"a": (True, c.n != rp.N + 2)},
+        readers=(_Reader("a", ()),),
+    )
+    assert [r["unit_id"] for r in out] == [40, 42]
+    assert out[0]["sleep_order"] == {"rule": "unit_id ascending", "position": 0, "of": 2}
+    assert out[1]["kind"] == "join_hold" and out[1]["n"] == rp.N + 1
+    assert pool.n == rp.N + 1 and [u.unit_id for u in rest] == [41, 42]
+    (row,) = [r for r in ledger.events() if r["kind"] == "join"]
+    assert row["unit_id"] == 40 and row["sleep_order"]["position"] == 0
+
+
+def test_join_growth_limit_is_read_only_on_the_live_join_path():
+    """C+D 2026-12-11 (register item i): JOIN_GROWTH_LIMIT is a dated safety hold on the live join
+    path, never a capacity bound. Static red: under src/, the name is read only inside
+    feed_readout.join_in_transaction (beside its one definition)."""
+    import ast
+    import pathlib
+
+    import snn_data_lake.growth.feed_readout as fr
+
+    root = pathlib.Path(fr.__file__).resolve().parents[1]
+    reads = []
+    for path in sorted(root.rglob("*.py")):
+        tree = ast.parse(path.read_text(encoding="utf-8"))
+        for fn in [None, *[n for n in ast.walk(tree) if isinstance(n, ast.FunctionDef)]]:
+            body = tree if fn is None else fn
+            for node in ast.walk(body):
+                if (
+                    isinstance(node, ast.Name)
+                    and node.id == "JOIN_GROWTH_LIMIT"
+                    and isinstance(node.ctx, ast.Load)
+                ) or (isinstance(node, ast.Attribute) and node.attr == "JOIN_GROWTH_LIMIT"):
+                    reads.append((path.name, None if fn is None else fn.name))
+    inside = [r for r in reads if r[1] is not None]
+    assert set(inside) == {("feed_readout.py", "join_in_transaction")}, sorted(set(inside))
+    assert len(inside) == len(reads) - len(inside)  # no read outside a function (module level)
+
+
+def test_the_live_join_refuses_the_coin_without_a_full_coverage_refit():
+    """C+D 2026-12-11 ~02:13Z (round 2, Q1): the coin with a frozen readout or a refit on fewer rows
+    than features is retired; the live path allows it only with refit_coverage 1.0."""
+    import snn_data_lake.growth.feed_readout as fr
+
+    for coverage in (None, 0.9, 0.5, 0.0):
+        with pytest.raises(ValueError, match="REFUSED: the coin on the live path"):
+            fr.join_in_transaction(
+                None,
+                None,
+                None,
+                "u",
+                None,
+                None,
+                pool_tag="t",
+                read_held=None,
+                readers=(),
+                coin=True,
+                refit_coverage=coverage,
+            )
+
+
+def test_coin_true_is_reachable_only_from_the_guarded_live_join_and_named_dev_arms():
+    """Static red (C+D 2026-12-11, round 2 Q1): under src/, a call of draw_join / join_fed_unit /
+    pool.join whose coin is not the literal False (absent = True) sits only in join_fed_unit (which
+    forwards its own coin), join_in_transaction (guarded by COIN_LIVE_RULE) or a COIN_DEV_SITES
+    function; and no src caller passes coin to join_in_transaction."""
+    import ast
+    import pathlib
+
+    import snn_data_lake.growth.feed_readout as fr
+
+    root = pathlib.Path(fr.__file__).resolve().parents[1]
+    allowed = {"join_fed_unit", "join_in_transaction", *fr.COIN_DEV_SITES}
+    found, live_coin = set(), []
+    for path in sorted(root.rglob("*.py")):
+        tree = ast.parse(path.read_text(encoding="utf-8"))
+        owner = {}
+        for cls in (n for n in ast.walk(tree) if isinstance(n, ast.ClassDef)):
+            for item in cls.body:
+                owner[item] = cls.name
+        for fn in (n for n in ast.walk(tree) if isinstance(n, ast.FunctionDef)):
+            name = f"{owner[fn]}.{fn.name}" if fn in owner else fn.name
+            for call in (n for n in ast.walk(fn) if isinstance(n, ast.Call)):
+                callee = getattr(call.func, "attr", getattr(call.func, "id", None))
+                coin = next((k.value for k in call.keywords if k.arg == "coin"), None)
+                literal_false = isinstance(coin, ast.Constant) and coin.value is False
+                if callee in ("draw_join", "join_fed_unit") and not literal_false:
+                    found.add(name)
+                if callee == "join_in_transaction" and coin is not None:
+                    live_coin.append((path.name, name))
+    assert found <= allowed, sorted(found - allowed)
+    assert live_coin == [], live_coin
