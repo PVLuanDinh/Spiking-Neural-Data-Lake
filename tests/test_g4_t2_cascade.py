@@ -97,6 +97,11 @@ def test_reading_separates_only_with_the_port_the_contrast_and_the_red():
     assert x.reading(_rows(-30))["reading"] == REFUSED
     assert x.reading(_rows(30, port=7))["reading"] == SEPARATES
     assert x.reading(_rows(30, port=6))["reading"] == REFUSED
+    few = [
+        dict(r, censored=True, u=65) if r["cell"] == "CORRECT" and r["seed"] in DEV[:5] else r
+        for r in _rows(30)
+    ]
+    assert x.reading(few)["reading"] == REFUSED  # 3/8 uncensored CORRECT: uninformative
     assert x.reading(_rows(30)[:-1])["reading"] == "INCOMPLETE"
     assert x.reading(_rows(30) + _rows(30)[:1])["reading"] == "INCOMPLETE"  # duplicate row
     refused = _rows(30)
@@ -104,7 +109,7 @@ def test_reading_separates_only_with_the_port_the_contrast_and_the_red():
     assert x.reading(refused)["reading"] == REFUSED
 
 
-def test_an_identity_shuffle_gives_d_zero_and_never_separates():
+def test_zero_d_on_every_seed_never_separates():
     rows = [dict(r, u=5) if r["cell"] == "POS-SHUFFLED" else r for r in _rows(0)]
     assert x.reading(rows)["reading"] == REFUSED
 
@@ -135,7 +140,8 @@ def test_one_admission_runs_end_to_end_and_port_forces_a_witness():
     r = x.run_cell(DEV[0], "CORRECT", x.planted_record(), budget=1, epochs=1)
     assert r["cell"] == "CORRECT" and r["u"] in (1, 2) and len(r["links"]) == 1
     p = x.run_cell(DEV[0], "PORT", x.planted_record(), budget=2, epochs=1)
-    assert p["witness_draws"][: len(p["links"])] == [[0], [1]][: len(p["links"])]
+    assert p["state"] != "REFUSED" and len(p["links"]) >= 1 and p["sources"][0] == [0]
+    assert p["reach_any"] == 1
 
 
 def test_self_check():

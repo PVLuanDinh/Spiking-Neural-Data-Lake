@@ -81,6 +81,7 @@ DEV_SEEDS = tuple(range(10584, 10592))
 #: carry the witnesses among decoys, or nothing PC-X reads means anything. INCAPABLE-SHUFFLED = the red under
 #: the shuffled positions (lens A fold 4), report-only.
 CELLS = ("PORT", "CORRECT", "POS-SHUFFLED", "INCAPABLE", "INCAPABLE-SHUFFLED")
+MIN_LIVE = 4  # fewer uncensored CORRECT seeds than this: REFUSED (uninformative), section 7
 PORT_BAR = 7  # PORT must solve validation AND future on at least 7 of the 8 seeds
 #: r2: link sources per grown unit (r1's K = 4: an OR of a witness and decoys never let PORT solve; design
 #: section 8). One source = a frozen relay read through the cascade.
@@ -187,8 +188,9 @@ def _install(arm, planted, grown, first_grown):
 
 
 def grow_unit(arm, label, sources, by_label, ids, record):
-    """One link-only grown unit: links to `ids` (kernel-drawn), weights fitted by fit_linked on the taught
-    items with every input line masked, zero weights dropped (a zero link is refused), then checked."""
+    """One link-only grown unit: links to `ids` (kernel-drawn) start at w0. With FIT_EPOCHS == 0 (r2/r3) they
+    are frozen there; otherwise fitted by fit_linked on the taught items with every input line masked, zero
+    weights dropped (a zero link is refused). Checked by check_links either way."""
     by_id = {u.unit_id: u for u in sources}
     ups = um_per_step(record)
     links = []
@@ -271,16 +273,19 @@ def run_cell(seed, cell, record, *, k=K, budget=BUDGET, epochs=EPOCHS, go=False,
         roles=("E",) * budget,
     )
     sources = Sources(arm, "INCAPABLE" if cell.startswith("INCAPABLE") else "WITNESS")
+    if world["witness"] != (0, 1) or set(sources.units) != {0, 1}:  # PORT forces ids 0 and 1
+        raise ValueError("the witness pair must be unit ids 0 and 1")
     by_label = {lab["unit_id"]: lab for lab in labels}
     rng = np.random.default_rng(seed)
     pool, planted, grown = list(labels), {}, []
     row = {"seed": seed, "cell": cell, "k": k, "budget": budget, "n_sheet": first}
-    drawn_witness, reach = [], None
+    drawn_witness, reach, reach_any = [], None, None
 
     def done(**more):
         return {
             **row,
             "u_reach": reach,
+            "reach_any": reach_any,  # section 7's reach metric: first relay of witness 0 OR 1
             "witness_draws": drawn_witness,
             "links": [len(u.pre) for u in grown],
             "sources": [[lk.source for lk in u.pre] for u in grown],
@@ -297,6 +302,8 @@ def run_cell(seed, cell, record, *, k=K, budget=BUDGET, epochs=EPOCHS, go=False,
             if i < first and i not in planted:
                 planted[i] = sources.get(i)
         drawn_witness.append(sorted(i for i in ids if i in (0, 1)))
+        if reach_any is None and drawn_witness[-1]:
+            reach_any = t + 1
         if reach is None and {0, 1} <= {i for d in drawn_witness for i in d}:
             reach = t + 1  # U_reach: the grown units' links first hold both witnesses
         current = {u.unit_id: u for u in arm.segment}
@@ -342,6 +349,9 @@ def reading(rows):
             "reading": REFUSED,
             "why": f"PORT solved {port}/8 < {PORT_BAR}",
         }
+    live = sum(1 for s in seeds if got[s, "CORRECT"]["censored"] is False)
+    if live < MIN_LIVE:  # section 7: too few uncensored CORRECT seeds to read anything
+        return {"port_solved": port, "reading": REFUSED, "why": f"uninformative: {live}/8 CORRECT"}
     v = contrast(
         "POS-SHUFFLED - CORRECT",
         [got[s, "POS-SHUFFLED"]["u"] - got[s, "CORRECT"]["u"] for s in seeds],

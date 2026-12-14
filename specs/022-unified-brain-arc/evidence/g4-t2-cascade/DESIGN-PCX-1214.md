@@ -131,6 +131,8 @@ Dilution is now bounded by the number of grown units, not by the number of reach
 - Licence (lens A, r3 fold A1): a SEPARATES says only "a correct kernel reaches planted relays sooner than its
   shuffled twin, and the learner turns that into an earlier solve". It does NOT certify the grown-cascade port's
   combining (depth 1, no fit, no unit combines anything) and nothing about delays or `um_per_step`.
+- A REFUSED row in ANY cell, report-only cells included, makes the reading REFUSED (lens B r1 fold 5).
+- A source spiking at the window's last step (12) gives no relay spike inside the window: inherent, disclosed.
 - Seeds: as section 4. r1 and r2 dev rows are archived, never pooled with r3's.
 - The 1:1 / 1:4 / 1:16 dilution series of 3.3 is replaced by U, the reach metric and the learning lag per row; the
   prior for the lag is the 1205 dilution sweep (8/6/5/0 of 8 at D = 0/8/26/52).
@@ -204,3 +206,11 @@ constants are not claimed.
 Fixture row (r3, 2.7e4, seed 10584 only, report-only): PORT solved at U = 1 (future read too); CORRECT censored
 (first witness relay at unit 62); POS-SHUFFLED censored (no witness drawn); INCAPABLE censored; INCAPABLE-SHUFFLED
 censored. The run was stopped after 10584 to re-run the dev look at 9e3 (rows archived, never pooled).
+
+## 12. Lens B on the r1-r3 code (2026-12-14 ~22:00Z): CONFIRM WITH FOLDS
+
+Folded: the MIN_LIVE = 4 rule implemented with a red; `reach_any` recorded per row (rows written before this fold
+lack the field and derive it from `witness_draws`, same value); the PORT test asserts a real forced witness
+relay; the zero-d test renamed; `grow_unit`'s docstring; the witness ids asserted at 0 and 1; section 7 states that
+a refused report-only row refuses the reading. Verified by B: w0 fires one arrival at the next step; PORT's empty
+draw consumes no RNG; the frozen path still runs check_links; the planted-only pool.
