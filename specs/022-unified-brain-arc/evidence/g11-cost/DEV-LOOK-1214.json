@@ -10,22 +10,27 @@
   [
    "DENSE",
    "reader.answer_s",
-   1.015
+   1.012
   ],
   [
    "DENSE",
    "reader.teach_bytes_per_item",
-   0.998
+   1.0
   ],
   [
    "DENSE",
    "reader.teach_s",
-   0.986
+   0.978
+  ],
+  [
+   "DENSE",
+   "reservoir.join_s",
+   1.145
   ],
   [
    "DENSE",
    "reservoir.quiet_percept_s",
-   1.043
+   1.087
   ],
   [
    "RESTORE_REFUSED",
@@ -57,32 +62,32 @@
    "top_exponent": 1.0052389910603468
   },
   "reader.answer_s": {
-   "exponent": 1.0152974419788006,
-   "intercept": -0.0004807694478163732,
-   "max_abs_residual": 0.000466641982231078,
-   "slope": 8.722815343014651e-07,
-   "top_exponent": 1.008801005225536
+   "exponent": 1.012232060509034,
+   "intercept": 0.00045780027568434467,
+   "max_abs_residual": 0.0014281541391267943,
+   "slope": 8.331413658557692e-07,
+   "top_exponent": 0.9796231409817281
   },
   "reader.bytes": {
-   "exponent": 1.000601385923772,
-   "intercept": -71683.30390056595,
-   "max_abs_residual": 195275.9203582704,
-   "slope": 258.7235922425884,
+   "exponent": 1.0006077645889633,
+   "intercept": -71693.62969694287,
+   "max_abs_residual": 195269.78866348043,
+   "slope": 258.72363418360425,
    "top_exponent": 1.0093309944811444
   },
   "reader.teach_bytes_per_item": {
-   "exponent": 0.9981423977048717,
-   "intercept": 1577.0,
-   "max_abs_residual": 0.0,
-   "slope": 63.0,
-   "top_exponent": 0.9998481261631037
+   "exponent": 0.9981224499085166,
+   "intercept": 1588.078731351532,
+   "max_abs_residual": 11.386203588102944,
+   "slope": 63.00003074722366,
+   "top_exponent": 0.9998462966668135
   },
   "reader.teach_s": {
-   "exponent": 0.9862362952410711,
-   "intercept": 0.008239189281416495,
-   "max_abs_residual": 0.02062060888016938,
-   "slope": 1.0281256783838935e-06,
-   "top_exponent": 0.7796173640253997
+   "exponent": 0.9777285595237765,
+   "intercept": 0.008110610738884916,
+   "max_abs_residual": 0.020106767118045724,
+   "slope": 9.964888114332619e-07,
+   "top_exponent": 0.7781336548652967
   },
   "reservoir.active": {
    "exponent": 0.9947026468883421,
@@ -92,25 +97,32 @@
    "top_exponent": 1.0011453081256676
   },
   "reservoir.build_s": {
-   "exponent": 1.0838557418255876,
-   "intercept": -0.03807108090047917,
-   "max_abs_residual": 0.02826124056970869,
-   "slope": 1.8185411044702025e-05,
-   "top_exponent": 1.0290200509429912
+   "exponent": 1.1296959894501521,
+   "intercept": -0.0877027571373794,
+   "max_abs_residual": 0.10150729813702442,
+   "slope": 1.8077742392741554e-05,
+   "top_exponent": 1.0914528487377417
   },
   "reservoir.bytes": {
-   "exponent": 1.0129327539368584,
-   "intercept": 688000.8410438895,
-   "max_abs_residual": 2729074.288531333,
-   "slope": 1484.2465887042479,
-   "top_exponent": 0.9789101083520709
+   "exponent": 1.0129439531364746,
+   "intercept": 687768.5130262673,
+   "max_abs_residual": 2729130.3078252673,
+   "slope": 1484.2472317914846,
+   "top_exponent": 0.9789106652307455
+  },
+  "reservoir.join_s": {
+   "exponent": 1.145437226035972,
+   "intercept": -0.007579454733666502,
+   "max_abs_residual": 0.24272837661610103,
+   "slope": 3.578203459117297e-05,
+   "top_exponent": 0.9349352348892744
   },
   "reservoir.percept_s": {
-   "exponent": 1.090925650304739,
-   "intercept": -0.004249882180051415,
-   "max_abs_residual": 0.006860334470736848,
-   "slope": 8.59883926508721e-07,
-   "top_exponent": 1.1187393970814228
+   "exponent": 1.1059693545712788,
+   "intercept": 4.1998897859149564e-05,
+   "max_abs_residual": 0.00484532907156808,
+   "slope": 7.58392220303539e-07,
+   "top_exponent": 0.9372171650431526
   },
   "reservoir.quiet_active": {
    "exponent": null,
@@ -120,150 +132,144 @@
    "top_exponent": null
   },
   "reservoir.quiet_percept_s": {
-   "exponent": 1.0434204311326207,
-   "intercept": 0.0010228718885143678,
-   "max_abs_residual": 0.004191400917637193,
-   "slope": 4.066899419375674e-07,
-   "top_exponent": 0.8879017375113731
+   "exponent": 1.0870248002318885,
+   "intercept": -0.0019237719519493643,
+   "max_abs_residual": 0.0023385082654098915,
+   "slope": 5.257922721723491e-07,
+   "top_exponent": 1.070238181684138
   },
   "restore.kernel_s": {
-   "exponent": 0.5989903459545554,
-   "intercept": 0.0010428586012545208,
-   "max_abs_residual": 0.0019033138159010934,
-   "slope": 1.2539098214742262e-07,
-   "top_exponent": 1.1039599812559497
+   "exponent": 0.5169340394677345,
+   "intercept": 0.0011044451869204578,
+   "max_abs_residual": 0.00041885397536793774,
+   "slope": 3.452785837891924e-08,
+   "top_exponent": 0.7487793629933582
   },
   "restore.reader_s": {
-   "exponent": 0.9160829698637771,
-   "intercept": -0.00940755382202485,
-   "max_abs_residual": 0.05287896621152588,
-   "slope": 5.454700410335516e-06,
-   "top_exponent": 1.1144685005034356
-  },
-  "restore.reservoir_s": {
-   "exponent": 0.41779662103434984,
-   "intercept": 0.0035031101721746203,
-   "max_abs_residual": 0.0016514545871609866,
-   "slope": 1.0676207415045735e-07,
-   "top_exponent": 0.9626340770504139
+   "exponent": 0.924294541650517,
+   "intercept": 0.013557181999320655,
+   "max_abs_residual": 0.010409042404737365,
+   "slope": 4.063094299018264e-06,
+   "top_exponent": 0.9750627152704169
   },
   "save.reader_bytes": {
-   "exponent": 0.8849484581858025,
-   "intercept": 398045.8921116777,
-   "max_abs_residual": 199562.73209926626,
-   "slope": 151.8863375789056,
-   "top_exponent": 0.9908824945708367
+   "exponent": 0.8849495043661939,
+   "intercept": 398038.63094541244,
+   "max_abs_residual": 199555.62859942112,
+   "slope": 151.88637404551665,
+   "top_exponent": 0.9908826127259744
   },
   "save.reader_s": {
-   "exponent": 0.8444217194685493,
-   "intercept": 0.016721374509806042,
-   "max_abs_residual": 0.026699320815984695,
-   "slope": 5.559894963061816e-06,
-   "top_exponent": 1.0299831159406112
+   "exponent": 0.8937456583117371,
+   "intercept": 0.01358195358544112,
+   "max_abs_residual": 0.007104275777496172,
+   "slope": 5.021922863726025e-06,
+   "top_exponent": 0.9872081352472521
   },
   "save.reservoir_bytes": {
-   "exponent": 0.9904373606494872,
-   "intercept": 8547.356174799614,
-   "max_abs_residual": 11.778375132009387,
-   "slope": 65.00008865450069,
-   "top_exponent": 0.9992009053422825
+   "exponent": 0.9904352729231198,
+   "intercept": 8549.14482060168,
+   "max_abs_residual": 12.511976568959653,
+   "slope": 65.00008343202829,
+   "top_exponent": 0.999200625637411
   },
   "save.reservoir_s": {
-   "exponent": 1.1485155162795335,
-   "intercept": -0.15309449393567487,
-   "max_abs_residual": 0.31211848903982187,
-   "slope": 1.4091805719755639e-05,
-   "top_exponent": 1.3532722223715186
+   "exponent": 1.090068979837504,
+   "intercept": -0.03050613645207001,
+   "max_abs_residual": 0.03417129642545502,
+   "slope": 1.0085888558774427e-05,
+   "top_exponent": 1.0544902223788204
   }
  },
  "labels": 4,
- "reps": 5,
+ "reps": 3,
  "rows": {
   "10000": {
    "reader.answer_peak_bytes": 1096992,
-   "reader.answer_s": 0.008221202999948218,
+   "reader.answer_s": 0.008407227000134299,
    "reader.bytes": 2581992,
    "reader.teach_bytes_per_item": 631577.0,
-   "reader.teach_s": 0.012393521999911172,
+   "reader.teach_s": 0.012032714000270062,
    "reservoir.active": 1519.125,
-   "reservoir.build_s": 0.13951917200006392,
-   "reservoir.bytes": 14561190,
-   "reservoir.percept_s": 0.005458653999994567,
+   "reservoir.build_s": 0.09202490699999544,
+   "reservoir.bytes": 14560894,
+   "reservoir.join_s": 0.2167405529999087,
+   "reservoir.percept_s": 0.004977349000000686,
    "reservoir.quiet_active": 0.0,
-   "reservoir.quiet_percept_s": 0.0033554030001141655,
-   "restore.kernel_s": 0.002647149999802423,
-   "restore.reader_s": 0.0661855559999367,
+   "reservoir.quiet_percept_s": 0.003383221999683883,
+   "restore.kernel_s": 0.0013604929999928572,
+   "restore.reader_s": 0.06344216000024971,
    "restore.reservoir": "ValueError: REFUSED: reservoir record bound to another ['params_crc', 'input_crc']",
-   "restore.reservoir_s": 0.004600534000019252,
-   "save.reader_bytes": 2116472,
-   "save.reader_s": 0.09417761800000335,
-   "save.reservoir_bytes": 658552,
-   "save.reservoir_s": 0.0650190249998559
+   "save.reader_bytes": 2116458,
+   "save.reader_s": 0.07090545800019754,
+   "save.reservoir_bytes": 658553,
+   "save.reservoir_s": 0.071387292000054
   },
   "100000": {
    "reader.answer_peak_bytes": 11896992,
-   "reader.answer_s": 0.08628074200009905,
+   "reader.answer_s": 0.08520009100038806,
    "reader.bytes": 25605400,
-   "reader.teach_bytes_per_item": 6301577.0,
-   "reader.teach_s": 0.13167236599997523,
+   "reader.teach_bytes_per_item": 6301596.0,
+   "reader.teach_s": 0.12786625900025683,
    "reservoir.active": 14925.375,
-   "reservoir.build_s": 1.7522087830000146,
-   "reservoir.bytes": 151841734,
-   "reservoir.percept_s": 0.07487817600008384,
+   "reservoir.build_s": 1.6185641839997515,
+   "reservoir.bytes": 151841622,
+   "reservoir.join_s": 3.8133523809997314,
+   "reservoir.percept_s": 0.08072654999978113,
    "reservoir.quiet_active": 0.0,
-   "reservoir.quiet_percept_s": 0.0458832669999083,
-   "restore.kernel_s": 0.01167864300009569,
-   "restore.reader_s": 0.48318352100000084,
+   "reservoir.quiet_percept_s": 0.048316946999875654,
+   "restore.kernel_s": 0.004976085000180319,
+   "restore.reader_s": 0.42192858899989005,
    "restore.reservoir": "ValueError: REFUSED: reservoir record bound to another ['params_crc', 'input_crc']",
-   "restore.reservoir_s": 0.01252786300005937,
-   "save.reader_bytes": 15485080,
-   "save.reader_s": 0.5460115500000029,
-   "save.reservoir_bytes": 6508568,
-   "save.reservoir_s": 0.9439675890000672
+   "save.reader_bytes": 15485079,
+   "save.reader_s": 0.5140246440000737,
+   "save.reservoir_bytes": 6508570,
+   "save.reservoir_s": 0.9439114229999177
   },
   "2560": {
    "reader.answer_peak_bytes": 204192,
-   "reader.answer_s": 0.002086364999968282,
-   "reader.bytes": 657176,
-   "reader.teach_bytes_per_item": 162857.0,
-   "reader.teach_s": 0.0029794689999107504,
+   "reader.answer_s": 0.002002776999688649,
+   "reader.bytes": 657152,
+   "reader.teach_bytes_per_item": 162876.0,
+   "reader.teach_s": 0.00303337500008638,
    "reservoir.active": 391.25,
-   "reservoir.build_s": 0.031643761000168524,
-   "reservoir.bytes": 3597662,
-   "reservoir.percept_s": 0.0014824009999756527,
+   "reservoir.build_s": 0.027853731000050175,
+   "reservoir.bytes": 3597462,
+   "reservoir.join_s": 0.05097193099982178,
+   "reservoir.percept_s": 0.001307784000346146,
    "reservoir.quiet_active": 0.0,
-   "reservoir.quiet_percept_s": 0.0009366669999053556,
-   "restore.kernel_s": 0.0023020389999146573,
-   "restore.reader_s": 0.019592865000049642,
+   "reservoir.quiet_percept_s": 0.0009468359999118547,
+   "restore.kernel_s": 0.0009981960001823609,
+   "restore.reader_s": 0.013549661000070046,
    "restore.reservoir": "ValueError: REFUSED: reservoir record bound to another ['params_crc', 'input_crc']",
-   "restore.reservoir_s": 0.00485780900021382,
-   "save.reader_bytes": 660620,
-   "save.reader_s": 0.027596882000125333,
-   "save.reservoir_bytes": 174936,
-   "save.reservoir_s": 0.017585873999905743
+   "save.reader_bytes": 660618,
+   "save.reader_s": 0.02068793900025412,
+   "save.reservoir_bytes": 174938,
+   "save.reservoir_s": 0.01728200699972149
   },
   "300000": {
    "reader.answer_peak_bytes": 35896992,
-   "reader.answer_s": 0.2613570820001314,
+   "reader.answer_s": 0.2499419079999825,
    "reader.bytes": 77607704,
-   "reader.teach_bytes_per_item": 18901577.0,
-   "reader.teach_s": 0.3100749299999279,
+   "reader.teach_bytes_per_item": 18901596.0,
+   "reader.teach_s": 0.3006215189998329,
    "reservoir.active": 44832.5,
-   "reservoir.build_s": 5.426917141000104,
-   "reservoir.bytes": 445092190,
-   "reservoir.percept_s": 0.2559349530001782,
+   "reservoir.build_s": 5.3688995510001405,
+   "reservoir.bytes": 445092134,
+   "reservoir.join_s": 10.650853507000193,
+   "reservoir.percept_s": 0.22603860699973666,
    "reservoir.quiet_active": 0.0,
-   "reservoir.quiet_percept_s": 0.12170015299989245,
-   "restore.kernel_s": 0.039274905999945986,
-   "restore.reader_s": 1.643799043999934,
+   "reservoir.quiet_percept_s": 0.1565787670001555,
+   "restore.kernel_s": 0.011327820000133215,
+   "restore.reader_s": 1.2315785020000476,
    "restore.reservoir": "ValueError: REFUSED: reservoir record bound to another ['params_crc', 'input_crc']",
-   "restore.reservoir_s": 0.03607199599991873,
-   "save.reader_bytes": 45992239,
-   "save.reader_s": 1.6928897139998753,
+   "save.reader_bytes": 45992242,
+   "save.reader_s": 1.5205542700000478,
    "save.reservoir_bytes": 19508570,
-   "save.reservoir_s": 4.174764903999858
+   "save.reservoir_s": 3.0064289160000044
   }
  },
+ "scratch_home": "/tmp/g11_cost_mb0v5sql",
  "seed": 0,
  "sizes": [
   2560,
