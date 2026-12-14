@@ -44,8 +44,8 @@ encoder law). A test pins that `build_pool(256)` has the same fingerprint as `ma
 own `reservoir_carrier` and `restore_reservoir`. Every run points `NORD_HOME` at a fresh temp dir and sets
 `SNDL_LIVE_HOME_GUARD=1`; both are restored, and the temp dir removed, when the run ends.
 
-**The join (folded 2026-12-14, reviewer A1).** The brain grows by `KernelLsmPool.join`: `growth/feed_readout.
-join_fed_unit` (reached from `growth/growth_loop.py`) draws a join row, dry-applies it for its params, and applies
+**The join (folded 2026-12-14, reviewer A1).** The join path the grower is meant to use is `KernelLsmPool.join` through `growth/feed_readout.
+join_fed_unit`. Today `growth/growth_loop.py` does not call it: the seam is a dormant EXEMPT row (`gates/dormancy_gate.py`) that T117a binds (folded 2026-12-14, reviewer A re-check). `join_fed_unit` draws a join row, dry-applies it for its params, and applies
 it. `draw_join` walks every one of the n * k weights (`np.nonzero` over the sign-matched mask, then one coin per
 match) and `apply_join` copies and recompiles the n * k table, so one join costs about n. The instrument times
 that same sequence (`draw_join`, `apply_join(dry=True)`, `apply_join`) on the constructed pool at each size, one
@@ -120,8 +120,8 @@ has a metric that shows it:
    DENSE reading is its input format: `respond` and `interact` take a dense list of n values, and `interact`
    keeps a copy through `_remember`, so even a sparse reader core would pay n per call at this interface.
 
-Not named by the row, added on review (A1): **each join costs about n**, so growth by joins costs about N^2 in
-all (`reservoir.join_s`, section 2).
+Not named by the row, added on review (A1): **each join costs about n**, so growth by joins would cost about N^2 in
+all once T117a wires the join into the grower (`reservoir.join_s`, section 2).
 
 ## 7. Keeping units on disk re-opens T068
 

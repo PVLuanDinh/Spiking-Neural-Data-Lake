@@ -10,7 +10,7 @@ Parts, built directly (no `Brain`: `make_reservoir` is fixed at 256 units, so a 
 resized pool without changing brain.py):
   * reservoir: `KernelLsmPool` over `_lsm_draw` at size n, the brain's config (PD_POOL_CONFIG) and its
     recording seed. Per answer: one carried percept, and one quiet percept (zero drive, 0 active units).
-    Per added unit: one join (`draw_join`, the dry `apply_join`, `apply_join`: growth's own path).
+    Per added unit: one join (`draw_join`, the dry `apply_join`, `apply_join`: the join path T117a binds into growth).
   * reader: `SpikingInteractionLearner` over n inputs and LABELS labels. Per answer: `respond` on a
     stimulus with ACTIVE nonzero inputs; per taught item: `interact(stimulus, label)`.
   * save/restore: the brain's own `reservoir_carrier` / `restore_reservoir`, and the reader's

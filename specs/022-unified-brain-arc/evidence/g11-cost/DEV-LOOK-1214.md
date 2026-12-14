@@ -59,7 +59,7 @@ exponent over all four sizes; "top" is the exponent between 1e5 and 3e5. The fla
   either exponent was `reader.teach_s`'s top pair, 0.78; none fell near the 0.5 bar.
 - **The join (new):** one added unit costs about 3.6e-5 s per existing unit (0.05 s at 2,560, 10.7 s at 3e5).
   Summed over the fitted slope, growing one unit at a time from 0 to 3e5 would take about 1.6e6 s (about 19
-  days) of join time alone: total growth cost goes as N^2. Every join was applied; none refused.
+  days) of join time alone: total growth cost would go as N^2 once T117a wires the join into the grower. Every join was applied; none refused.
 - **The reader's DENSE readings partly reflect its input format:** `respond` and `interact` take a dense list of n
   values, and `interact` keeps a copy through `_remember`, so the interface itself pays n per call.
 - **SUPERLINEAR:** none at either exponent. The highest was `reservoir.join_s` at 1.15 (whole span). In the first
