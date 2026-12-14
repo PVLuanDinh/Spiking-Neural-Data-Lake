@@ -283,8 +283,10 @@ GRADED_MODES = ("expansion", "expansion_texts")
 EVENT_CODE_SHA256 = "2e123eebb985a04d9d127685a5f1053e7bfb26629837cbfe79aa2499d2975373"
 
 
-def _learner(labels, n_in, seed, mode="carry"):
-    if mode in GRADED_MODES:
+def _learner(labels, n_in, seed, mode=None):
+    """mode None = the incumbent R. readout/posed_problem.py (the live posed reader) calls this with no
+    mode, so AMD-6 never reaches a live path; only D1's _run_label_arm passes its pool mode."""
+    if mode is None or mode in GRADED_MODES:
         from snn_data_lake.readout.interaction_learning import SpikingInteractionLearner
 
         return SpikingInteractionLearner(list(labels), n_in, seed=seed)
@@ -300,7 +302,6 @@ def _run_label_arm(seed, arm, paths, labels, shifted, scalars=None):
     recording circularly shifted (amendment 2026-10-15 A2), delivered to an independent same-seed
     learner on the same features with no producer re-fitted."""
     from snn_data_lake.instruments.g5_readout_cells import PD_OUTCOME, BrainProducer, circular_shift
-
     from snn_data_lake.readout.event_code import ZeroSpikePercept
 
     t_path, h_path = paths
@@ -495,7 +496,9 @@ def pd_cell(seed, cell, epochs=PD_EPOCHS, log=print):
         out[arm] = sum(a == b for a, b in r) / len(r)
     refused = {a: r["refused"] for a, r in receipts.items() if r and sum(r["refused"].values())}
     if refused:
-        raise CellHalt(f"{cell} seed {seed}: zero-spike percepts refused by E.S1 (AMD-6.2): {refused}")
+        raise CellHalt(
+            f"{cell} seed {seed}: zero-spike percepts refused by E.S1 (AMD-6.2): {refused}"
+        )
     scalar = scalar_receipt(
         receipts["RSTDP_BRAIN"]["delivered"],
         receipts["RSTDP_BRAIN_SHUF"]["delivered"],

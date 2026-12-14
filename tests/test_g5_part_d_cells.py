@@ -262,7 +262,9 @@ def test_amd6_pool_label_arms_read_through_es1_and_graded_arms_keep_r():
     from snn_data_lake.readout.interaction_learning import SpikingInteractionLearner
 
     with open(ec.__file__, "rb") as f:
-        assert hashlib.sha256(f.read().replace(b"\r\n", b"\n")).hexdigest() == cells.EVENT_CODE_SHA256
+        assert (
+            hashlib.sha256(f.read().replace(b"\r\n", b"\n")).hexdigest() == cells.EVENT_CODE_SHA256
+        )
     assert os.path.basename(ec.__file__) == "event_code.py"
     for arm in cells.LABEL_ARMS:
         lr = cells._learner(["A", "B"], cells.PD_H, FIX, cells.PD_MODES[arm])
@@ -291,7 +293,11 @@ def test_amd6_a_zero_spike_percept_is_a_counted_wrong_read_and_an_unapplied_teac
     assert reads[0] == (None, "A")  # scored wrong, never dropped from the denominator
     # the scalar arms count the pre-deposit probe read under "teach" and keep the stream full length
     reads, receipt = cells._run_label_arm(FIX, "RSTDP_BYPASS", (teach, held), ["A", "B"], None)
-    assert receipt["refused"] == {"read": 1, "probe": 1, "teach": 1}  # the probe has its own counter
+    assert receipt["refused"] == {
+        "read": 1,
+        "probe": 1,
+        "teach": 1,
+    }  # the probe has its own counter
     # the graded reader never refuses: R answers a zero vector
     _, receipt = cells._run_label_arm(FIX, "EXPANSION_H", (teach, held), ["A", "B"], None)
     assert receipt == {
@@ -311,7 +317,9 @@ def test_amd6_a_refused_teach_keeps_the_scalar_receipt_full_length():
     # review fold (code lens M1): the SHUF replay's answers stay aligned with what was delivered
     teach, held = _zero_paths()
     m = [0.5, -0.5]
-    _, rc = cells._run_label_arm(FIX, "RSTDP_BRAIN_SHUF", (teach, held), ["A", "B"], None, scalars=m)
+    _, rc = cells._run_label_arm(
+        FIX, "RSTDP_BRAIN_SHUF", (teach, held), ["A", "B"], None, scalars=m
+    )
     assert len(rc["answers"]) == len(rc["delivered"]) == 2 and rc["answers"][1] is None
     assert cells.scalar_receipt(m, rc["delivered"], rc["answers"])["delivered"] == rc["delivered"]
 
@@ -334,3 +342,15 @@ def test_amd6_any_refusal_halts_the_seed_and_a_real_cell_carries_the_reader_map(
     monkeypatch.setattr(cells, "_run_label_arm", refusing)
     with pytest.raises(cells.CellHalt, match="zero-spike"):
         cells.pd_cell(FIX, "S0C1", log=lambda *a: None)
+
+
+def test_amd6_never_reaches_the_live_posed_reader():
+    # found by the precheck: readout/posed_problem.py builds its learner through cells._learner
+    # with no mode, and AMD-6 must leave that live path on the incumbent R (no live use of E.S1)
+    import inspect
+
+    from snn_data_lake.readout import posed_problem
+    from snn_data_lake.readout.interaction_learning import SpikingInteractionLearner
+
+    assert "cells._learner(self.labels, cells.PD_H, self.seed)" in inspect.getsource(posed_problem)
+    assert type(cells._learner(["A", "B"], cells.PD_H, FIX)) is SpikingInteractionLearner

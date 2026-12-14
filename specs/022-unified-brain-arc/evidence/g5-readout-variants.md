@@ -2829,7 +2829,7 @@ bytes of 387e43d5 (PR 25, the review-fold commit; the binding commit itself chan
 is recorded, never bound) and the brain-factory pool pin over all 32 registered seeds. `binding_ok()` and
 `pool_pin_ok()` are both True on this tree (cloud, Linux). Sources:
   - `instruments/g5_part_d_adaptors.py` 36f88414222056e38f4893316b22fed38cd93f9448654be6724eb11ee5c24cab
-  - `instruments/g5_part_d_cells.py` 0f6a2c5bfc35b88eb02e33a15c42c193c162dbf453a4e5300edf5cc079d4df93
+  - `instruments/g5_part_d_cells.py` ef001e50a5e470508e03604bb96a3dfccc29b3c282d2348f58345b8ae094ba36
   - `instruments/g5_part_d_reading.py` 683f64fde1189956678398a76e02cf5d70689d552afe4886db289835d097407a
   - `instruments/g5_readout_cells.py` 129c048e3116a169a7b1a84b76307a4570830f80c1ecd5ae0aa59a938edd5bdd
   - `readout/interaction_learning.py` ead03e86523f50f62c22e416ace19130f818739de1682ee7dbb17ee89a2f86ce
@@ -2845,3 +2845,16 @@ is recorded, never bound) and the brain-factory pool pin over all 32 registered 
   It licenses no confirmatory seed (READOUT_HOLD stays). Any byte change to a bound source voids it; the PC run must
   check out exactly the pushed head. The run is a dev diagnostic under AMD-4.2 (no PD-R key, every touched seed
   EXPOSED by a dated commit after it).
+
+### AMD-6.6 Precheck finding and re-bind (dated 2026-12-14)
+
+- The cloud precheck (test selection against main 697c0961) found that `readout/posed_problem.py:92`, the LIVE posed
+  reader, builds its learner through `g5_part_d_cells._learner` with no mode. The first build defaulted that call to
+  the pool reader, so the live posed path would have read through E.S1, which no one has licensed (19 tests in
+  test_g9_posed_actor.py / test_g9_growth_adapter.py failed with EVENT_CODE's "no carrier" refusal). Fixed before any
+  push: `_learner`'s default (mode None) is the incumbent R, and only D1's `_run_label_arm` passes its pool mode. A red
+  pins it (`test_amd6_never_reaches_the_live_posed_reader`). After the fix, the precheck's failing set on this branch
+  equals main's exactly (42 cloud-environment failures: h5py, shallow clone, Windows pins).
+- The fix changed `instruments/g5_part_d_cells.py`, so its bound hash in AMD-6.5 is replaced in place by
+  ef001e50a5e470508e03604bb96a3dfccc29b3c282d2348f58345b8ae094ba36 (pushed together, so no run ever saw the old one).
+  Every other bound hash and the 32-seed pool pin are unchanged; `binding_ok()` and `pool_pin_ok()` are True.

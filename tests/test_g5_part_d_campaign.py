@@ -173,7 +173,9 @@ def test_the_behavioural_pin_covers_every_registered_seed_and_detects_a_changed_
     assert cp.pool_pin_ok({"pool_pin": pin})
     first = str(cp.REGISTERED_POOL_SEEDS[0])
     assert not cp.pool_pin_ok({"pool_pin": {**pin, first: pin[first] ^ 1}})
-    assert cp.pool_pin_ok(None) and cp.binding_ok()  # AMD-6.5: the module's own binding matches this tree
+    assert (
+        cp.pool_pin_ok(None) and cp.binding_ok()
+    )  # AMD-6.5: the module's own binding matches this tree
     monkeypatch.setattr(cp, "SOURCE_BINDING", None)
     assert not cp.pool_pin_ok({"pool_pin": {}}) and not cp.pool_pin_ok(None) and not cp.binding_ok()
 
@@ -269,7 +271,9 @@ def test_an_instrument_failure_is_replaced_whole_and_persisted_with_the_ledger(d
     ]
     prov = back["recorded"]["provenance"]
     assert prov["accepted"][1] == cp.FIXTURE_RESERVE[1] and prov["controls_ran_first"] is True
-    assert prov["source_binding"] == cp.SOURCE_BINDING  # AMD-6.5's binding, recorded even on fixtures
+    assert (
+        prov["source_binding"] == cp.SOURCE_BINDING
+    )  # AMD-6.5's binding, recorded even on fixtures
     assert "T117a" in prov["expires"]  # AMD-1 C1's expiry rides on every record
     assert cp.record_citable(out) == (True, [])
     text = cp.result_text(out, v)
