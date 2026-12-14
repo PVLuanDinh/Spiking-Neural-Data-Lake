@@ -40,3 +40,11 @@ C:\Users\vinhl\AppData\Local\Temp\claude\s\311197555916\scratchpad\d14-kp1.log
 
 Owed separately (unchanged): D5-TRACE and D6 same-session int64 train comparisons.
 Not yet: the restatements' line 3 ("KP1 re-count on main OWED") is updated only after C+D sign this.
+
+## Record items added after C+D signed, 2026-12-14 (append-only; no reading changes)
+
+- C: numpy in .venv-lake (the run's interpreter) = 2.5.1; sys.version "3.14.6 free-threading build
+  (main, Jun 11 2026, 04:06:03) [MSC v.1944 64 bit (AMD64)]".
+- D: the full run log, copied read-only from the PC temp scratchpad via gzip+base64, is committed
+  byte-exact at kp1-main-run/d14-kp1.log (3,054 B, CRLF kept, sha256
+  bb10af83f45689df05204a611a738d70127c197d61a3dc6f4f0f87d526746765, kp1-main-run/SHA256SUMS).
