@@ -67,3 +67,68 @@ def test_strict_targets_refuse_another_problems_unit_a_subset_and_a_non_integer(
             d2.strict_targets(births, "ii.xor", bad, lambda p: True)
     with pytest.raises(d2.D2Refused, match="no unit is labelled"):
         d2.strict_targets(births, "c1d", [0], lambda p: True)
+
+
+def _rec(**over):
+    rec = {
+        "return_learned": True,
+        "baseline": "b",
+        "target": "t",
+        "before_teach": "b",
+        "answers": {"INTACT": "t", "NEUTER": "b", "ZERO": "b", "LATE": "b"},
+    }
+    rec.update(over)
+    return rec
+
+
+@pytest.mark.parametrize(
+    "over, reason",
+    [
+        ({"return_learned": False}, "return did not learn"),
+        ({"before_teach": "t"}, "before teaching"),
+        ({"answers": {"INTACT": "b", "NEUTER": "b", "ZERO": "b", "LATE": "b"}}, "INTACT"),
+        ({"answers": {"INTACT": "t", "NEUTER": "t", "ZERO": "b", "LATE": "b"}}, "NEUTER"),
+        ({"answers": {"INTACT": "t", "NEUTER": "b", "ZERO": "t", "LATE": "b"}}, "ZERO"),
+        ({"answers": {"INTACT": "t", "NEUTER": "b", "ZERO": "b", "LATE": "t"}}, "LATE"),
+    ],
+)
+def test_met_rule_fails_on_each_clause_with_its_reason(over, reason):
+    # review fold (code M2): each clause of the frozen MET rule has its own red
+    assert d2.met_rule(_rec()) == (True, None)
+    met, why = d2.met_rule(_rec(**over))
+    assert met is False and reason in why
+
+
+def test_a_crashing_seed_is_recorded_and_the_block_keeps_its_records(tmp_path, monkeypatch):
+    # review folds (code H1/H2/M1): a crash is a NOT MET record, every seed is logged as it ends,
+    # and an existing out file refuses before any seed runs
+    calls = []
+
+    def fake(seed):
+        calls.append(seed)
+        if seed == d2.FIXTURE_SEEDS[1]:
+            raise RuntimeError("boom")
+        return {"seed": seed, "met": True, "reason": None}
+
+    monkeypatch.setattr(d2, "planted_seed", fake)
+    out = tmp_path / "r.json"
+    a, b = d2.FIXTURE_SEEDS[0], d2.FIXTURE_SEEDS[2]
+    assert d2.main(["--planted", str(a), str(b), "--out", str(out)]) == 0
+    import json
+
+    payload = json.loads(out.read_text())
+    assert [r["seed"] for r in payload["records"]] == [a, a + 1, b]
+    assert payload["records"][1]["met"] is False and "boom" in payload["records"][1]["reason"]
+    assert len((tmp_path / "r.json.seeds.jsonl").read_text().splitlines()) == 3
+    assert payload["git_head"] and "live_lake_before_sha256" in payload
+    n = len(calls)
+    assert d2.main(["--planted", str(a), str(b), "--out", str(out)]) == 2  # exists: refused
+    assert len(calls) == n  # nothing ran
+
+
+def test_the_planted_block_needs_its_go_and_board_references(tmp_path, monkeypatch):
+    monkeypatch.setattr(d2, "planted_seed", lambda s: pytest.fail("no seed may run"))
+    lo, hi = str(d2.PD_P2_SEEDS[0]), str(d2.PD_P2_SEEDS[-1])
+    out = str(tmp_path / "p.json")
+    assert d2.main(["--planted", lo, hi, "--out", out, "--lead-go"]) == 2
+    assert not (tmp_path / "p.json").exists()

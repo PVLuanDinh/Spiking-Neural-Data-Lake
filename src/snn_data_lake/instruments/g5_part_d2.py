@@ -29,7 +29,7 @@ population GROWN by G3's loop for the problem, not a constructed one. The posed 
 every D2 record carries AMD-5's instrument limit.
 
   python -m snn_data_lake.instruments.g5_part_d2                     # self-check (constructed reds, no Brain)
-  python -m snn_data_lake.instruments.g5_part_d2 --planted A B [--out F] [--lead-go]
+  python -m snn_data_lake.instruments.g5_part_d2 --planted A B --out F [--lead-go --go-ref R --board-ref R]
 """
 
 import copy
@@ -175,6 +175,11 @@ def _bind_planted(brain, units, routing, seed):
     return brain._g9_actors[problem.id]
 
 
+def _no_fault(brain, seed, phase):
+    if brain._r2_fault is not None:
+        raise D2Refused(f"seed {seed}: {phase} left the brain faulted: {brain._r2_fault}")
+
+
 def _fixture_density():
     from snn_data_lake.growth.placement import DENSITY_FIXTURE_PER_MM2
 
@@ -243,6 +248,7 @@ def planted_seed(seed):
             except D2Refused as exc:
                 rec["reason"] = str(exc)
                 return rec
+            rec.update(baseline=baseline, target=target)
             before = brain.brain._ixn.route_text(QUERY)
             # teach this seed's first epoch, episode by episode, until a genuine wrong-answer scalar moves a
             # return weight (the test's rule: no reward is assigned); bounded by the epoch
@@ -256,6 +262,7 @@ def planted_seed(seed):
                     return_neutered=False,
                 )
                 taught += 1
+                _no_fault(brain, seed, "teach")
                 if max(actor.port.weights) > 0.0:
                     break
             moved = max(actor.port.weights) > 0.0
@@ -268,9 +275,8 @@ def planted_seed(seed):
                 if moved
                 else None
             )
+            _no_fault(brain, seed, "read")
             rec.update(
-                baseline=baseline,
-                target=target,
                 before_teach=before,
                 return_learned=moved,
                 episodes_taught=taught,
@@ -279,21 +285,35 @@ def planted_seed(seed):
                 answers=answers,
                 posed_reattempt_reported=reattempt,
             )
-            rec["met"] = (
-                bool(moved)
-                and before == baseline
-                and answers["INTACT"] == target
-                and all(answers[a] == baseline for a in ("NEUTER", "ZERO", "LATE"))
-            )
-            if not rec["met"]:
-                rec["reason"] = (
-                    "return did not learn" if not moved else "an arm answered off its plant"
-                )
+            rec["met"], rec["reason"] = met_rule(rec)
+        except (
+            Exception
+        ) as exc:  # review fold (code H1): a seed never kills the block or its records
+            rec["met"], rec["reason"] = False, f"{type(exc).__name__}: {exc}"
+            rec["error"] = True
         finally:
             brain.close()
             del brain
             gc.collect()
     return rec
+
+
+def met_rule(rec):
+    """PD-P2's frozen MET rule for one seed (D2-PD-P2 amendment 2026-12-14): -> (met, reason or None).
+    baseline = the chat answer to QUERY before bind; target = the first response label that differs from
+    it. MET iff the return learned, the answer before teaching is the baseline, INTACT gives the target and
+    NEUTER, ZERO and LATE all give the baseline."""
+    if not rec.get("return_learned"):
+        return False, "return did not learn"
+    if rec["before_teach"] != rec["baseline"]:
+        return False, "the answer before teaching was not the baseline"
+    a = rec["answers"]
+    if a["INTACT"] != rec["target"]:
+        return False, "INTACT did not give the planted target"
+    off = [arm for arm in ("NEUTER", "ZERO", "LATE") if a[arm] != rec["baseline"]]
+    if off:
+        return False, f"{', '.join(off)} did not give the baseline"
+    return True, None
 
 
 def read_pd_p2(records):
@@ -349,8 +369,16 @@ def self_check():
     except D2Refused:
         pass
     assert read_pd_p2([{"seed": 1, "met": True}, {"seed": 2, "met": False}])["PD-P2"] is False
+    good = {
+        "return_learned": True,
+        "baseline": "b",
+        "target": "t",
+        "before_teach": "b",
+        "answers": {"INTACT": "t", "NEUTER": "b", "ZERO": "b", "LATE": "b"},
+    }
+    assert met_rule(good) == (True, None)
     try:
-        admit((11464,))
+        admit(PD_P2_SEEDS)
         raise AssertionError("the planted block needs the lead's go")
     except D2Refused:
         pass
@@ -362,7 +390,48 @@ def self_check():
     return 0
 
 
+def _arg(argv, flag):
+    return argv[argv.index(flag) + 1] if flag in argv else None
+
+
+def _snap_digest(snap):
+    import hashlib
+
+    return hashlib.sha256(json.dumps(sorted(snap.items()), default=list).encode()).hexdigest()
+
+
+def _git_state():
+    """-> (HEAD sha, clean) of the tree this module runs from; (None, False) when git cannot say."""
+    import os
+    import subprocess
+
+    root = os.path.dirname(os.path.abspath(__file__))
+    try:
+        head = subprocess.run(
+            ["git", "-C", root, "rev-parse", "HEAD"], capture_output=True, text=True, check=True
+        ).stdout.strip()
+        dirty = subprocess.run(
+            ["git", "-C", root, "status", "--porcelain", "--untracked-files=no"],
+            capture_output=True,
+            text=True,
+            check=True,
+        ).stdout.strip()
+    except (OSError, subprocess.CalledProcessError):
+        return None, False
+    return head, not dirty
+
+
+def _reserve(path):
+    """Review fold (code H2): the out file and its per-seed log are created BEFORE any seed runs; an
+    existing file or an unwritable directory refuses while nothing is spent."""
+    try:
+        return open(path, "x", encoding="utf-8")
+    except OSError as exc:
+        raise D2Refused(f"cannot reserve {path}: {exc}") from exc
+
+
 def main(argv=None):
+    import datetime
     import hashlib
     import os
 
@@ -371,10 +440,20 @@ def main(argv=None):
         return self_check()
     i = argv.index("--planted")
     seeds = tuple(range(int(argv[i + 1]), int(argv[i + 2]) + 1))
+    out = _arg(argv, "--out")
+    go_ref, board_ref = _arg(argv, "--go-ref"), _arg(argv, "--board-ref")
+    head, clean = _git_state()
     try:
         kind = admit(seeds, "--lead-go" in argv)
-        if "--out" not in argv:
+        if out is None:
             raise D2Refused("--out F is required: every run persists its records before the read")
+        if kind == "planted":
+            if not (go_ref and board_ref):
+                raise D2Refused("the planted block needs --go-ref and --board-ref in its record")
+            if head is None or not clean:
+                raise D2Refused("the planted block runs only from a clean git tree at a known HEAD")
+        out_f = _reserve(out)
+        log_f = _reserve(out + ".seeds.jsonl")
     except D2Refused as exc:
         print(f"REFUSED: {exc}")
         return 2
@@ -384,28 +463,54 @@ def main(argv=None):
     before = home.lake_snapshot(live)
     with open(__file__, "rb") as f:
         code = hashlib.sha256(f.read().replace(b"\r\n", b"\n")).hexdigest()
-    records = [planted_seed(s) for s in seeds]
+    started = datetime.datetime.now(datetime.UTC).isoformat()
+    records = []
+    with log_f:
+        for s in seeds:
+            try:
+                rec = planted_seed(s)
+            except Exception as exc:  # make_brain itself failed: still a record, never a lost block
+                rec = {
+                    "seed": s,
+                    "met": False,
+                    "reason": f"{type(exc).__name__}: {exc}",
+                    "error": True,
+                }
+            records.append(rec)
+            log_f.write(json.dumps(rec, sort_keys=True) + "\n")
+            log_f.flush()
+            os.fsync(log_f.fileno())
     ok, changed = home.live_lake_untouched(live, before)
-    if not ok:
-        raise D2Refused(f"the live home changed during the run: {changed[:3]}")
     payload = {
         "kind": kind,
+        "seeds": list(seeds),
+        "argv": list(argv),
         "records": records,
         "code_sha256": code,
+        "git_head": head,
+        "git_clean": clean,
+        "go_ref": go_ref,
+        "board_ref": board_ref,
+        "started_utc": started,
+        "finished_utc": datetime.datetime.now(datetime.UTC).isoformat(),
         "live_home": os.path.abspath(live),
-        "live_lake_untouched": True,
+        "live_lake_before_sha256": _snap_digest(before),
+        "live_lake_after_sha256": _snap_digest(home.lake_snapshot(live)),
+        "live_lake_untouched": ok,
+        "live_lake_changed": changed[:20],
     }
-    out = argv[argv.index("--out") + 1]
-    blob = json.dumps(payload, indent=1, sort_keys=True).encode()
-    with open(out, "wb") as f:
-        f.write(blob)
-    with open(out, "rb") as f:
+    blob = json.dumps(payload, indent=1, sort_keys=True)
+    with out_f:
+        out_f.write(blob)
+    with open(out, encoding="utf-8") as f:
         back = json.loads(f.read())
     if back != json.loads(blob):
         raise D2Refused("the persisted records do not re-read as written")
-    reading = read_pd_p2(back["records"])
-    print(f"records {out} sha256 {hashlib.sha256(blob).hexdigest()}")
-    print(json.dumps(reading, sort_keys=True))
+    print(f"records {out} sha256 {hashlib.sha256(blob.encode()).hexdigest()}")
+    if not ok:  # review fold (code M1): records are kept, the READ is refused
+        print(f"REFUSED READ: the live home changed during the run: {changed[:3]}")
+        return 3
+    print(json.dumps(read_pd_p2(back["records"]), sort_keys=True))
     return 0
 
 
