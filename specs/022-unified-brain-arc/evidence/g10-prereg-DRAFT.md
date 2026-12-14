@@ -830,6 +830,14 @@ exchangeability FAILED (r22, final for v1), and section 8c item 1 makes rung 1 w
 growth. Worlds: world number = 100 + the seed's position in the pilot block (worlds 100-115 run, 116-123 reserve).
 Every G10 record so far used worlds 0 to 15 only (grep of this directory, 2026-12-14), so these are fresh. After the
 pilot, these worlds and seeds are EXPOSED for G10: no claim run may use them (as 8a's exposure rule).
+*(r24, 2026-12-14, reviewer B's blocker.)* As the contract stands, `cap4r` cannot serve this stream: its section 3
+refuses KEEP, REDRAW and EXAM slots "until a dated amendment gives this class its own block rule. The streams are
+TRAIN only". The code refuses them too (`parse` in `readout/problem_generator.py` lines 117-118, and
+`instruments/capacity_family.py` line 23, both on draft PR 44 only). The committed table serves 21 `cap4r` ids per
+world on worlds 0 and 1 only (`readout/capacity_table.json`, PR 44). E5.8 makes the block rule, the table for worlds
+100-123 and the parser change start conditions, and E4 fixes a length the family can serve. *(r24, reviewer A.)*
+The pilot says nothing about compose-first ordering (rung C, section 12c). It poses no composition task, and none
+of its readings bears on whether composing before growing helps.
 
 **E2. Seed block (r23): 53000-53023, "claimed at freeze".** Run seeds 53000-53015, reserve 53016-53023. Chosen
 because no tracked text on any branch of `origin` names a seed in 53000-54999 (grep of every remote head's `*.md`,
@@ -850,9 +858,32 @@ it only), TWO-LEVEL and CHOOSER-SHAM. Their SDs borrow the pilot's under section
 margin, k) need TWO-LEVEL trials and are left to a rung 3 pilot by its own later amendment, run only if the P = 0.5
 rule (3a) is read on this pilot's prices.
 
-**E4. Generations.** 8, extended once to 16 if the LOOP arm's median seed shows no kept change to a brain setting by
-generation 8 (r23 pins the extension length, which section 8 left as "extend once"). The last generation makes no
-decision (2). One EXAM problem per generation per arm (8c item 10).
+**E4. Generations (r24, fixed).** G = 3 on every seed and every arm, with no extension. The last generation makes no
+decision (2), so each LOOP seed makes 2 decisions. One EXAM problem per generation per arm (8c item 10). *(r23 read
+"8, extended once to 16 if the LOOP arm's median seed shows no kept change to a brain setting by generation 8".
+Both reviewers struck it: no `cap4r` world can serve that length (B), and an extension that depends on the data
+is not a fixed length (A).)* The arithmetic rests on four rules already in force:
+- **One world per seed.** This is 8c item 5, signed. `same_home` (`readout/problem_generator.py`) refuses a second
+  world on one home. Every world draws on the same 44 buckets, and the witness's silence check runs within one
+  world only, so two worlds on one home is not a stated rule today. Several worlds per seed was considered and not
+  taken.
+- **A `cap4r` world serves at most 21 ids.** 44 codes = 4 + 2 x 20 (contract section 3). It serves fewer if an id
+  is refused at the end check.
+- **One role per served id on a home.** No id is sat in two roles, and none is taught after it was sat. This holds
+  until the block-rule amendment (E5.8 (a)) says otherwise.
+- **What each generation spends.** One TRAIN and one EXAM per generation. Per decision, K KEEP and K REDRAW (the
+  reversal read, E6.5). The fork's mini-generation teaches the next generation's TRAIN id, so it costs no extra id.
+
+Ids per seed = 2G + 2K(G - 1). At K = 3, 8G - 6 <= 21 gives G <= 3.375. So G = 3 uses 18 ids (3 TRAIN, 3 EXAM, 6
+KEEP, 6 REDRAW) and leaves 3 unused. For comparison, r23's 16 generations needed 2(16) + 6(15) = 122 ids, or 80
+without REDRAW, against 21. K is fixed at 3 for the pilot. K = 5 or K = 8 leaves G = 2, which is one decision
+(4 + 10 = 14 ids; 4 + 16 = 20 ids). So E6.5's "smallest of 3, 5, 8" is read at 3 only.
+**The consequence, stated now:** the same arithmetic bounds a claim stream on `cap4r` at 3 generations at K = 3.
+Section 2 ("Generations") records reviewer A's line that three generations is too few at a selector learning rate
+of 0.02. A longer claim stream needs one of two things, each by a dated pre-data amendment before the claim freeze
+(14b): a block rule that lets an id serve more than one role (as v1's conveyor reuses codes), or a new family
+version with more codes. If the block-rule amendment (E5.8 (a)) allows a longer pilot stream, that same amendment
+restates E4 by this arithmetic, before seed 53000. E4 is never restated from a pilot reading.
 
 **E5. Start conditions: the pilot does not start until each is shown, in a dated line here.**
 1. The engine batch holding the binder and driver (draft PRs 35, 40, 44) has landed or is composed into one tested
@@ -868,6 +899,62 @@ decision (2). One EXAM problem per generation per arm (8c item 10).
 6. The planted forgetting arm (8c item 6) run on seed 53000 before any pilot reading is opened, seen to FAIL the
    retention check. If it passes, the pilot stops and the retention read goes back to A and B.
 7. The coordinator's board line for 53000-53023 (E2).
+8. *(r24, reviewer B's blocker; reviewer A's A3.)* `cap4r` can serve the stream:
+   (a) A dated amendment to the capacity contract, confirmed by A and B before seed 53000, gives the class its
+   own KEEP / REDRAW / EXAM block rule. It states which served index takes which role in each generation, the
+   problems per role per generation, and the served-id count each world needs (18 under E4).
+   (b) A dated commit of `readout/capacity_table.json` for worlds 100-123. Today `WORLDS = (0, 1)`, and "a new
+   world is a dated commit before use" (`instruments/capacity_family.py` line 47, PR 44). The commit shows the
+   per-world proof and witness passing on every served id, and the self-check prints the served and refused
+   counts per world (contract gate 6). If a world serves fewer ids than (a) needs, the pilot does not start and
+   the world rule returns to A and B. The author swaps no world.
+   (c) The parser change that serves the roles of (a), with its red (a slot outside (a)'s rule is still refused).
+   (d) E4's length is checked against (a). If (a) needs more ids per generation, the same amendment restates E4 by
+   E4's arithmetic.
+9. *(r24, reviewer A's A2.)* The capacity contract's section 6 gates not named above, each shown before seed 53000:
+   - **Gate 1:** G2's stack repair has landed.
+   - **Gate 7:** the PORT rows of contract 3c for a multi-problem read: PORT-SHARED-LEARNER, PORT-ADMIT-SHARED,
+     PORT-GENERATED-PROBLEMS and PORT-READER-CELLS.
+   - **Gate 8:** the order of contract 3a as amended (amendment 1). Both fixture halves come first, then the port
+     screen on the carried GROW learner after positive control B, then the pilot's seeds.
+   - **Gate 9:** the stack-ON carried certificate (contract amendment 2, 5c). The contract scopes it to "the judged
+     multi-problem rung". It is applied here too, because the pilot's carried arms grow on carried learners.
+   - **The growth batch size:** contract amendment 3 item 3 asks for a batch size of 1, or the excess over k* = 1
+     reported. It is fixed by a dated line before seed 53000, because it changes what the pilot measures.
+
+   The other gates are covered elsewhere. Gates 2 and 3 are E5.2. Gate 6 is E5.8 (b). Gate 10 is E5.3. Gate 4 is
+   MET (PR 19 `bf7c5b2c`). Gate 5 is E5.7. **Owed at the CLAIM freeze, not here:** amendment 3's FIXED-K reference
+   arm at K = 1, because the pilot runs no FIXED-K arm (E3), and its sentence that a batch above k* builds
+   over-growth into the first admission (a claim reading of the more-than-4 harm bar).
+10. *(r24, reviewers B and A, B2/A5; a CLAIM-FREEZE condition, NOT a pilot start condition.)* A routing record on
+    the posed path, with its red. Per EXAM sitting it names the grown units the solve used. The red has two halves:
+    a planted solve through named units names them, and a planted solve through none names none. No such record
+    exists on any branch read on 2026-12-14. The only silencing operation is `silence_units`
+    (`growth/candidate_lifecycle.py` line 111). Until the record exists, 13c's counts print NOT MEASURABLE (13c).
+    It must exist, with its red green, before the claim freeze, because 13b's read cannot be sized without it.
+11. *(r24, reviewer B's B4.)* The code the pilot runs on, each piece with its reds green:
+    - the tick counter `TickBudget` (`instruments/engine_generation.py`, draft PR 40), with red 15;
+    - the binder's `aa_read`, `aa_margin` and the read of `out["fork"]` (`instruments/g10_engine_binder.py`, draft
+      PR 44);
+    - the E8 crossed-check instrument, with its plants;
+    - the planted forgetting arm that E5.6 runs;
+    - the pilot runner script, which runs E3's arms in E6's order and prints only what E6 lists, with a red that it
+      computes no difference between arms;
+    - the settings fold's cache (E5.5).
+
+    The last four did not exist on any branch read on 2026-12-14.
+12. *(r24, reviewer B's B3.)* A dated pre-run line, committed before seed 53000, gives the pilot's loose B (ticks),
+    loose G (ticks per generation) and `teach_ticks`, each with the rule that set it.
+    - **`teach_ticks`** is measured once by the driver, on one `cap4r` TRAIN sitting on a throwaway home on an
+      exposed world (0 or 1), never on a pilot world. This is section 2's "measured once on the pilot family", and
+      E6.7 does not measure it again.
+    - **Loose B and loose G** are set from readings taken before the pilot (the fixture halves and the port screen
+      of gate 8, E5.9), never from a pilot seed.
+
+    Stage 0's values (B 320, G 10,000, `teach_ticks` 1) are NOT carried over: they were set on registered problems
+    with no growth.
+
+E5.10 does not hold up the pilot. Every other item does: each gets its own dated "shown" line before seed 53000 runs.
 
 **E6. Order of reading, and the stops (each stop is written before the pilot runs).**
 1. PRICE first (section 8, reviewer B's order): seconds and memory per generation per arm, home copy and hashing
@@ -884,7 +971,9 @@ decision (2). One EXAM problem per generation per arm (8c item 10).
 5. A/A MARGIN (section 2): 0 with strict "lower" if every A/A pair ties, else the 0.90 quantile of the paired A/A
    absolute difference in mean KEEP cost. KEEP problems per decision (8a, reviewer B's proposal, made a pilot rule
    here): the smallest of 3, 5, 8 whose keep-reversal rate under redrawn KEEP problems is at or below 0.2; the same
-   reversal rate is the lock-in noise rate (3a (ii)).
+   reversal rate is the lock-in noise rate (3a (ii)). *(r24: on `cap4r`, the pilot reads K = 3 only (E4).
+   K = 5 and K = 8 cannot be served on one world under E4's rule. If the reversal rate at 3 is above 0.2, the
+   pilot reports it and the KEEP count returns to A and B. It is not raised to 5 or 8 by rule.)*
 6. KEEP RATES under that margin, for LOOP, SHAM-SELECT, SHAM-RANDOM's shadow keep and the A/A pairs, printed only now
    that the read site exists (section 2's rule). **Triggers (r11, no automatic raise):** a sham keep rate above 0.25
    or an A/A keep rate above 0.10 sends the keep rule back to A and B; a LOOP keep rate below 0.05 is reported.
@@ -892,7 +981,8 @@ decision (2). One EXAM problem per generation per arm (8c item 10).
    generations, unsolved counted at the loose cap; G: reserved base ticks plus the 0.90 quantile of replay asked,
    over the last third of generations if it trends up). **Stop:** a quantile at its loose cap means the family is too
    hard (B) or the allowance too tight (G): rerun looser once, on the reserve, by dated amendment; never stretched.
-   `teach_ticks` is measured once, by the driver, on this family, before any SD is printed.
+   `teach_ticks` is the value measured once, by the driver, on this family, in E5.12's pre-run line (r24; r23
+   read "measured once, by the driver, on this family, before any SD is printed").
 8. SDs: the paired SD of LOOP minus FROZEN per co-primary (presentations; solved rate), their correlation, and the
    seed-to-seed spread of units admitted per sitting and of TRAINING and SELECTION CPU (for the compute guard's
    margins). Never a mean difference between arms: the script does not compute one.
@@ -1149,7 +1239,7 @@ claim seed exists and no claim seed is spent.
 |---|---|---|
 | B (ticks) and the scorer's presentation cap on this family | 2, rule for B | pilot E6.7 |
 | G (ticks per generation) | 2, the allowance G | pilot E6.7 |
-| `teach_ticks` | 2, tick prices | pilot E6.7 (measured once) |
+| `teach_ticks` | 2, tick prices | E5.12's pre-run measurement (measured once; r24) |
 | the keep margin (A/A) | 2, keep rule | pilot E6.5 |
 | KEEP problems per decision | 8a / 2 | pilot E6.5 |
 | the lock-in noise rate; the flip count; the share level; the selector's starting learning rate | 3a (ii) | pilot E6.5, then the fixture check `g10_arms.lock_in` at the pinned rate |
@@ -1160,7 +1250,7 @@ claim seed exists and no claim seed is spent.
 | count k, W and the trial margin (rung 3) | 3a (i), 5 | a rung 3 pilot by its own later amendment (E3); not this pilot |
 | the claimed effect, per co-primary | 6 | authored, before data; may not cite the pilot's SD (section 6) |
 | the shift: its generation on this family, the adapt gap N, the pinned before/after difference of the best fixed value | 5 | a dev read on fresh seeds by its own amendment (8c item 7 form), then A and B |
-| the claim stream's generation count | 2 ("Generations"), 8c | pilot E6.9 and the shift's adapt gap |
+| the claim stream's generation count | 2 ("Generations"), 8c | pilot E6.9 and the shift's adapt gap. r24: on `cap4r`, bounded at 3 at K = 3 by E4's arithmetic, unless a dated amendment gives a block rule that reuses ids across roles, or a new family version with more codes |
 | the N29 draw count D | 13b | authored (proposed 5) |
 | the seed target, the cap, the looks (count and seed numbers), the spending boundaries | 6 | `instruments/g10_design.py` on the pilot's SDs (upper 80% bound) and correlations |
 | the P = 0.5 branch (rung 3 alongside or second) | 3a (i) | pilot prices, E6.1 |
@@ -1191,7 +1281,7 @@ is the decision.
 | 1 | The two-step freeze: this freeze licenses the stream pilot only; claim numbers come by dated pre-data amendments and a second freeze. | freeze-scope section; 14a |
 | 2 | The frozen-scope table is right: 8a (as run), 8e, section 6, the rules of 2, 2b, 3, 3a, 4, 5, 7, 9, and section 13. Nothing else. | freeze-scope section |
 | 3 | The pilot's family is `cap4r` (capacity contract r3 + amendments 1-4), not v1, and its worlds 100-123 are fresh. | 8e E1 |
-| 4 | 8e copies the signed rules without changing them; for each "r23" addition in 8e (arm set, A/A pair at every LOOP decision, extension to 16 generations, KEEP problems per decision made a pilot rule, the planted forgetting arm on seed 53000, the reserve's uses), keep, change or strike. | 8e |
+| 4 | 8e copies the signed rules without changing them; for each "r23" addition in 8e (arm set, A/A pair at every LOOP decision, the fixed length G = 3 by E4's arithmetic (r24; r23's extension to 16 is struck), KEEP problems per decision made a pilot rule, the planted forgetting arm on seed 53000, the reserve's uses), keep, change or strike. | 8e |
 | 5 | The pilot block 53000-53023 (16 + 8), its world rule, and the coordinator's board check; "claimed at freeze", never a claim seed. | 8e E2; section 6's pilot P1 |
 | 6 | The N29 amendment: SHUFFLED-TWIN as a required rung 1 contrast (yoking, shuffle form); EQUAL-COUNT SILENCING as a required read for any sentence crediting growth or reuse (statistic, NOT MEASURABLE rule, the half-of-seeds line); the scope line on G9. | section 13 |
 | 7 | The crossed check's layout, statistic, null, plants and both outcomes, written before any pilot seed runs. | 8e E8 |
@@ -1200,5 +1290,5 @@ is the decision.
 | 10 | The rulings and renewals of section 15's four rows (A closed; B and C to 2027-01-31, C re-scoped; D to 2027-02-28). | section 15 |
 | 11 | The renumbering to T141. | header |
 | 12 | The battery on the branch head at freeze: `sample_size_gate --assert`, `null_scale_gate --assert`, `citation_guard`, `doc_command_guard --assert`, `red_reachability --assert`, `policy_manifest`, the dormancy gate, and section 11's G10 tests; the native-ratchet EXPECTED RED of section 11 resolved or ruled. | section 11 |
-| 13 | The start conditions E5.1-E5.7 are the complete list: freezing does not start the pilot, and each condition gets its own dated "shown" line before seed 53000 runs. | 8e E5 |
+| 13 | The start conditions E5.1-E5.9 and E5.11-E5.12 are the pilot's start conditions, and E5.10 is a claim-freeze condition. Freezing does not start the pilot, and each condition gets its own dated "shown" line before seed 53000 runs. Every section 6 gate of the capacity contract is either listed in E5 or marked owed at the claim freeze with its reason (E5.9). *(r23 called E5.1-E5.7 "the complete list". Reviewer A showed that it missed contract gates 1, 6, 7, 8 and 9 and amendment 3's line, and reviewer B that it missed the block rule, the table and the code pieces of E5.11.)* | 8e E5 |
 | 14 | No claim seed is spent or claimed by this freeze. | freeze-scope section; 14a |
