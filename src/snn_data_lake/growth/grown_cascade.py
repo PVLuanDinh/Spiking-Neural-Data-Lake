@@ -432,18 +432,21 @@ def draw_sources(kept_ids, k, stream_key):
     return sorted(random.Random(stream_key).sample(pool, k))
 
 
-def fit_linked(w, links, threshold, window, tau, items, eta, epochs, seed):
+def fit_linked(w, links, threshold, window, tau, items, eta, epochs, seed, *, masked=()):
     """trace_train's rule (growth_loop.trace_train: fixed random feedback B, dW = -eta * L * e) with the links'
     weights fitted beside w_in. `items` = [(ranks, y_onehot, p, src_times {source: t or None})], the sources'
     spike times on the KEPT, frozen population (taught data only). The crossing step t_ref is computed on the
     drive WITH the links' arrivals; a link's eligibility is PSP(t_ref - (t_src + delay)). After each step a
-    link weight is projected onto its sign's side (the sign rule). Returns (w_in tuple, link weights tuple)."""
+    link weight is projected onto its sign's side (the sign rule). Returns (w_in tuple, link weights tuple).
+    `masked` = input lines held at ZERO from the first step and never updated (trace_train's cell (a) form);
+    every line masked is the LINK-ONLY unit G4's T2 positive control grows (g4_t2_cascade, 2026-12-14)."""
     rng = random.Random(seed)
     n_labels = len(items[0][1])
     feedback = [
         rng.gauss(0.0, 1.0) for _ in range(n_labels)
     ]  # drawn exactly as trace_train draws it
-    w, lw = list(w), [float(lk.weight) for lk in links]
+    masked = frozenset(masked)
+    w, lw = [0.0 if i in masked else x for i, x in enumerate(w)], [float(lk.weight) for lk in links]
     for _ in range(int(epochs)):
         for ranks, y, p, src_t in items:
             arr = [
@@ -456,7 +459,8 @@ def fit_linked(w, links, threshold, window, tau, items, eta, epochs, seed):
             e = [math.exp(-(t_ref - r) / tau) if t_ref > r else 0.0 for r in ranks]
             L = sum(b * (yc - pc) for b, yc, pc in zip(feedback, y, p))
             for i in range(len(w)):
-                w[i] += -eta * L * e[i]
+                if i not in masked:
+                    w[i] += -eta * L * e[i]
             for j, (lk, a) in enumerate(zip(links, arr, strict=True)):
                 if a is not None and t_ref > a[0]:
                     lw[j] += -eta * L * math.exp(-(t_ref - a[0]) / tau)

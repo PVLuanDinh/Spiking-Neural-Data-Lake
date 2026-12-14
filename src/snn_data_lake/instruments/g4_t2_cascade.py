@@ -1,0 +1,325 @@
+"""G4 T2's positive control on the grown cascade (PC-X; design specs/022-unified-brain-arc/evidence/g4-t2-cascade/
+DESIGN-PCX-1214.md).
+
+Why: the W1 control (g4_part_d) handed the learner every planted unit its grown units reached, so the
+learner read the two witnesses beside about a hundred decoys and the control was REFUSED (learner dilution,
+PC-R FAIL and the dilution sweep, 2026-12-05). With the grown cascade (PR 45, option A) a grown unit READS
+its afferents' spikes through frozen links and is ONE feature for the learner. PC-X grows LINK-ONLY units
+(every input line masked at zero, `grown_cascade.fit_linked(masked=all)`), so a grown unit can only carry
+what its kernel-drawn sources carry; the planted units are sources only (output synapses ineligible, never
+deposited), so the learner reads grown units and nothing else.
+
+One arm: the canonical incumbent with its stack OFF on problem B = c1d (C16's PASS problem). The planted
+sheet is g4_part_d.planted_world (witnesses 0 and 1 in a cluster at the growth site, decoys filling the
+sheet at the record's density). Grown units are placed at the site as g4_part_d.reach_u places them,
+admitted one at a time; each draws K link sources without replacement from the planted and earlier grown
+units with p proportional to wiring_prior.attach_probabilities (W1's draw); link weights are fitted by
+fit_linked on the taught items (link-only), then frozen; after each admission the arm is taught one attempt
+of E epochs. U = admitted grown units when the attempt solves validation stably; censored at budget + 1.
+
+Cells: CORRECT (the record's kernel on the planted positions), POS-SHUFFLED (positions permuted, witnesses
+and decoys together), and the red INCAPABLE (CORRECT positions, the two witnesses replaced by C16's
+INCAPABLE pair: same count and norm, one word slot each) which must stay censored.
+Reading: d = U(POS-SHUFFLED) - U(CORRECT) per seed; SEPARATES iff `paired_statistic.contrast` is MET at
+S = 8 AND the INCAPABLE red holds on every seed; otherwise REFUSED (insensitive instrument), never RED.
+
+The record is a PLANTED kernel record (`planted_record`): the generator's own kernel (T2's positive control
+is "the generator's own (correct) kernel vs its position-shuffled twin", g4-wiring-prior.md 3.3), Part
+B-shaped so wiring_prior reads it, marked `planted`, carrying `um_per_step` for the delay rule. It is never
+a measured placement source: `grown_cascade.MEASURED_PLACEMENT_SOURCES` stays empty and no live admission
+reads this module. No Brain, no lake, no H01 file.
+
+  PYTHONUTF8=1 PYTHONPATH=src python -m snn_data_lake.instruments.g4_t2_cascade        (self-check)
+"""
+
+import json
+import sys
+import zlib
+from dataclasses import replace
+
+import numpy as np
+
+from snn_data_lake.growth.grown_cascade import (
+    Link,
+    cascade_latencies,
+    chain_of,
+    check_links,
+    delay_of,
+    depth_of,
+    fit_linked,
+    link_distance_um,
+)
+from snn_data_lake.growth.grown_code import GrownUnit
+from snn_data_lake.growth.placement import place_labeled
+from snn_data_lake.infra.paired_statistic import contrast
+from snn_data_lake.instruments.g4_part_d import (
+    BATCH,
+    CENTRE_UM,
+    DECOY_STREAM,
+    G4_BLOCK,
+    PAIRS,
+    PROBLEM,
+    REFUSED,
+    SEPARATES,
+    SITE,
+    SeedRefused,
+    density,
+    planted_world,
+    shuffle_positions,
+)
+
+#: T2's positive-control seeds (g4-wiring-prior.md 3.3); a reading on them needs the written go
+POSITIVE_CONTROL_SEEDS = tuple(range(10410, 10418))
+#: Report-only dev look (2026-12-14): G4's generator-development block, after the dilution sweep's 10572-10579
+DEV_SEEDS = tuple(range(10584, 10592))
+CELLS = ("CORRECT", "POS-SHUFFLED", "INCAPABLE")
+K = 4  # link sources per grown unit: W1's k (g4_part_d.K_AFFERENTS)
+BUDGET = 64  # grown units per arm before censoring: g4_part_d.BUDGET (U_reach's budget)
+EPOCHS = 40  # epochs taught after each admission (one schedule stream across admissions; design section 2)
+FIT_EPOCHS, FIT_ETA = (
+    20,
+    0.05,
+)  # the candidate search's 20 epochs; the gated form's eta (growth_loop)
+THRESHOLD, WINDOW = (
+    1.0,
+    12,
+)  # the builder's threshold (stays 1.0); the 12-step grown window (T_POST_G 13)
+W0 = 1.0  # a link's starting weight = the threshold: one arrival can fire the unit before fitting
+N_CODE = 52  # the frozen code's width: every input line masked (link-only unit)
+
+# Planted kernel record values (DESIGN-PCX-1214.md section 3): the Part D fixtures' sigma and density
+# (tests/test_g4_part_d.py), and a conduction length per step from the intracortical literature (0.3 m/s at
+# 1 ms per step); every planted distance is under it, so every delay is 0 (disclosed, design section 3).
+PLANTED_SIGMA_UM, PLANTED_DENSITY_PER_MM2, PLANTED_UM_PER_STEP = 30.0, 2.7e4, 300.0
+
+
+def planted_record(
+    sigma_um=PLANTED_SIGMA_UM,
+    density_per_mm2=PLANTED_DENSITY_PER_MM2,
+    um_per_step=PLANTED_UM_PER_STEP,
+):
+    """The positive control's PLANTED kernel record: Part B-shaped (wiring_prior reads it) and marked
+    `planted` with its `um_per_step`; never a measured source and never read by a live admission."""
+    return {
+        "source": "part_b",
+        "frame": "tangential",
+        "planted": True,
+        "a": 1.0,
+        "sigma_um": float(sigma_um),
+        "c": 0.0,
+        "lambda_um": 100.0,
+        "density_per_mm2": {"pooled": float(density_per_mm2)},
+        "um_per_step": float(um_per_step),
+    }
+
+
+def um_per_step(record):
+    """The record's ONE conduction length per step; a record without a finite positive value is refused."""
+    v = record.get("um_per_step")
+    if type(v) is not float or not v > 0.0 or v == float("inf"):
+        raise ValueError(f"the kernel record carries no finite positive um_per_step: {v!r}")
+    return v
+
+
+class Sources:
+    """The planted units as grown-code units, built on first draw (ids 0 and 1 = the witness pair, or
+    INCAPABLE's pair; id i >= 2 = the (i - 2)-th decoy of the arm's seed that c16_embed can express; an
+    inexpressible draw is skipped label-free, as g4_part_d.random_expressible skips it)."""
+
+    def __init__(self, arm, pair):
+        from snn_data_lake.instruments import delayed_cue as dc
+        from snn_data_lake.instruments import growth_campaign as gc
+
+        self.arm, self.gc = arm, gc
+        self.units = {u.unit_id: u for u in gc.c16_units(arm, pair, PROBLEM)}
+        self._dc, self._read, self._next_id, self._stream = dc, 0, 2, []
+
+    def get(self, uid):
+        while uid not in self.units:
+            if self._read == len(self._stream):
+                # decoy_units is prefix-stable (one seeded stream, unit by unit): a longer draw repeats the
+                # shorter one's units first, so the stream grows in chunks and is read in order
+                n = max(256, 2 * len(self._stream))
+                if n > DECOY_STREAM * 4096:
+                    raise self.gc.C16Refused(f"decoy stream exhausted before id {uid}")
+                self._stream = self._dc.decoy_units(sorted(set(self.arm.texts)), n, self.arm.seed)
+            u = self._stream[self._read]
+            self._read += 1
+            try:
+                self.units[self._next_id] = self.gc.c16_embed(self.arm, self._next_id, u.w, u.fires)
+            except self.gc.C16Refused:
+                continue
+            self._next_id += 1
+        return self.units[uid]
+
+
+def _install(arm, planted, grown, first_grown):
+    """The arm's port holds the drawn planted units (sources only: every output synapse ineligible) and
+    the grown units (eligible); grown units' learned out weights are carried from the current segment."""
+    current = {u.unit_id: u for u in arm.segment}
+    units = sorted(planted, key=lambda u: u.unit_id) + [current.get(u.unit_id, u) for u in grown]
+    arm._install(units)
+    n_labels = len(arm.learner.responses)
+    arm.learner._g9_context["out_eligible"] = [
+        [u.unit_id >= first_grown] * n_labels for u in sorted(units, key=lambda u: u.unit_id)
+    ]
+
+
+def grow_unit(arm, label, sources, by_label, ids, record):
+    """One link-only grown unit: links to `ids` (kernel-drawn), weights fitted by fit_linked on the taught
+    items with every input line masked, zero weights dropped (a zero link is refused), then checked."""
+    by_id = {u.unit_id: u for u in sources}
+    ups = um_per_step(record)
+    links = []
+    for i in sorted(ids):
+        dist = link_distance_um(by_label[i], label)
+        links.append(Link(i, by_id[i].sign, W0, delay_of(dist, ups), dist, ups))
+    tau = arm.learner.tau
+    items = []
+    for ranks, y, p in arm.trace_items():
+        t = cascade_latencies(sources, ranks, tau, requested=sorted(ids))
+        items.append((ranks, y, p, {i: t[i] for i in ids}))
+    uid = label["unit_id"]
+    _, lw = fit_linked(
+        [0.0] * N_CODE,
+        links,
+        THRESHOLD,
+        WINDOW,
+        tau,
+        items,
+        FIT_ETA,
+        FIT_EPOCHS,
+        zlib.crc32(b"g4t2/fit") ^ arm.seed ^ uid,
+        masked=range(N_CODE),
+    )
+    links = tuple(replace(lk, weight=v) for lk, v in zip(links, lw, strict=True) if v != 0.0)
+    zero = (0.0,) * len(arm.learner.responses)
+    probe = GrownUnit(uid, (0.0,) * N_CODE, THRESHOLD, WINDOW, 1, zero, pre=links)
+    unit = replace(
+        probe, depth=depth_of(probe, by_id), chain=chain_of(probe, by_id) if links else 0
+    )
+    check_links(unit, by_id)
+    return unit
+
+
+def run_cell(seed, cell, record, *, k=K, budget=BUDGET, epochs=EPOCHS):
+    """One PC-X cell on one seed (see the module doc). Returns a JSON-ready row."""
+    from snn_data_lake.instruments import growth_campaign as gc
+    from snn_data_lake.readout import taught_problems as tp
+
+    if cell not in CELLS:
+        raise ValueError(f"unknown PC-X cell {cell!r}")
+    learner = tp.canonical_incumbent(seed)
+    learner.stack = None
+    arm = gc.ArmLearner(learner, tp.PROBLEMS[PROBLEM], seed, allowed_block=G4_BLOCK)
+    world = planted_world(record, seed=seed)
+    labels = world["units"]
+    if cell == "POS-SHUFFLED":
+        labels = shuffle_positions(labels, seed)
+    first = len(labels)
+    grown_labels = place_labeled(
+        budget,
+        unit_ids=list(range(first, first + budget)),
+        region="cortex",
+        site=SITE,
+        problem_id=PROBLEM,
+        batch_id=2,
+        seed=seed ^ zlib.crc32(b"g4d/grown"),
+        centre_um=CENTRE_UM,
+        density_per_mm2=density(record),
+        roles=("E",) * budget,
+    )
+    from snn_data_lake.instruments.g4_part_d import draw_afferents
+
+    sources = Sources(arm, "INCAPABLE" if cell == "INCAPABLE" else "WITNESS")
+    by_label = {lab["unit_id"]: lab for lab in labels}
+    rng = np.random.default_rng(seed)
+    pool, planted, grown = list(labels), {}, []
+    row = {"seed": seed, "cell": cell, "k": k, "budget": budget, "n_sheet": first}
+    drawn_witness = []
+    for t, g in enumerate(grown_labels):
+        ids = draw_afferents(g, pool, record, k, rng)
+        for i in ids:
+            if i < first and i not in planted:
+                planted[i] = sources.get(i)
+        drawn_witness.append(sorted(i for i in ids if i in (0, 1)))
+        current = {u.unit_id: u for u in arm.segment}
+        population = sorted(planted.values(), key=lambda u: u.unit_id) + [
+            current.get(u.unit_id, u) for u in grown
+        ]
+        grown.append(grow_unit(arm, g, population, by_label, ids, record))
+        by_label[g["unit_id"]] = g
+        pool.append(g)
+        _install(arm, planted.values(), grown, first)
+        if arm.attempt(epochs):
+            return {
+                **row,
+                "u": t + 1,
+                "censored": False,
+                "future_solved": arm.future_solved(),
+                "witness_draws": drawn_witness,
+                "links": [len(u.pre) for u in grown],
+            }
+    return {
+        **row,
+        "u": budget + BATCH,
+        "censored": True,
+        "witness_draws": drawn_witness,
+        "links": [len(u.pre) for u in grown],
+    }
+
+
+def reading(rows):
+    """SEPARATES iff the paired contrast POS-SHUFFLED - CORRECT is MET at S = 8 and INCAPABLE is censored on
+    every seed; INCOMPLETE on a missing cell; else REFUSED (insensitive instrument)."""
+    got = {(r["seed"], r["cell"]): r for r in rows}
+    seeds = sorted({r["seed"] for r in rows})
+    if len(seeds) != PAIRS or any((s, c) not in got for s in seeds for c in CELLS):
+        return {"reading": "INCOMPLETE"}
+    v = contrast(
+        "POS-SHUFFLED - CORRECT",
+        [got[s, "POS-SHUFFLED"]["u"] - got[s, "CORRECT"]["u"] for s in seeds],
+    )
+    red_holds = all(got[s, "INCAPABLE"]["censored"] for s in seeds)
+    return {
+        "contrast": {"met": bool(v.met), "repr": repr(v)},
+        "incapable_red_holds": red_holds,
+        "reading": SEPARATES if (v.met and red_holds) else REFUSED,
+    }
+
+
+def campaign(seeds, *, go=False, record=None, out=None):
+    """Every cell on every seed, then the reading. Registered seeds need the written go."""
+    seeds = tuple(seeds)
+    if len(seeds) != PAIRS:
+        raise SeedRefused(f"a reading needs exactly {PAIRS} paired seeds, got {len(seeds)}")
+    if not go and any(s in POSITIVE_CONTROL_SEEDS for s in seeds):
+        raise SeedRefused("the positive control's registered seeds 10410-10417 need the written go")
+    record = planted_record() if record is None else record
+    rows = []
+    for s in seeds:
+        for c in CELLS:
+            rows.append(run_cell(s, c, record))
+            if out:
+                with open(out, "a", encoding="utf-8") as f:
+                    f.write(json.dumps(rows[-1], sort_keys=True) + "\n")
+    return {"rows": rows, **reading(rows)}
+
+
+def main(argv=None):
+    """Self-check: the planted record's refusals and the delay rule on its numbers (no learner run)."""
+    rec = planted_record()
+    assert um_per_step(rec) == PLANTED_UM_PER_STEP
+    for bad in (None, 0.0, -1.0, float("inf"), 300):
+        try:
+            um_per_step(dict(rec, um_per_step=bad))
+        except ValueError:
+            continue
+        raise AssertionError(f"um_per_step {bad!r} was accepted")
+    assert delay_of(299.9, PLANTED_UM_PER_STEP) == 0 and delay_of(300.0, PLANTED_UM_PER_STEP) == 1
+    print("g4_t2_cascade self-check OK")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))
