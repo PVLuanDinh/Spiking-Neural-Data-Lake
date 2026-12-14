@@ -8,8 +8,9 @@ SLOPE is the cost per added unit and the INTERCEPT the fixed overhead, plus a lo
 
 Parts, built directly (no `Brain`):
   * reservoir: `make_reservoir(seed, n)`, the brain's own pool born at n units (until 2026-12-14 the
-    factory was fixed at 256 and this instrument rebuilt its body at n). Per answer: one carried percept, and one quiet percept (zero drive, 0 active units).
-    Per added unit: one join (`draw_join`, the dry `apply_join`, `apply_join`: the join path T117a binds into growth).
+    factory was fixed at 256 and this instrument rebuilt its body at n). Per answer: one carried
+    percept, and one quiet percept (zero drive, 0 active units). Per added unit: one join
+    (`draw_join`, the dry `apply_join`, `apply_join`: the join path T117a binds into growth).
   * reader: `SpikingInteractionLearner` over n inputs and LABELS labels. Per answer: `respond` on a
     stimulus with ACTIVE nonzero inputs; per taught item: `interact(stimulus, label)`.
   * save/restore: the brain's own `reservoir_carrier` / `restore_reservoir`, and the reader's

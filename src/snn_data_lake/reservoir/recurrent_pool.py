@@ -974,7 +974,7 @@ class KernelLsmPool(LsmPool):
         if self.boundary is not None:
             self.boundary = self.params_fingerprint()
         applied = dict(record, n=n, sign=sign, boundary=self.boundary, params=staged)
-        self.joins.append(applied)
+        self.joins.append(copy.deepcopy(applied))  # a caller's later edit never rewrites history
         return applied
 
     def fingerprint(self):

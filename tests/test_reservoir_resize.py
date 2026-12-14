@@ -92,6 +92,38 @@ def test_a_pool_grown_by_joins_restores_and_continues_bit_exact(born):
     assert _fed(back, 5).fingerprint() == _fed(live, 5).fingerprint()
 
 
+def test_a_clean_resized_record_restores():
+    from snn_data_lake.engine.brain import reservoir_carrier, restore_reservoir
+
+    rec = _roundtrip(reservoir_carrier(_grown(3, born=257), 0, 12))
+    assert restore_reservoir(rec, 0)[0].n == 260
+
+
+def test_a_record_naming_the_default_born_size_is_refused_as_such():
+    from snn_data_lake.engine.brain import make_reservoir, reservoir_carrier, restore_reservoir
+
+    rec = reservoir_carrier(make_reservoir(0), 0, 0)
+    rec["born"] = 256
+    with pytest.raises(ValueError, match="REFUSED: malformed reservoir born size"):
+        restore_reservoir(rec, 0)
+
+
+def test_a_forged_join_row_with_self_consistent_params_is_refused():
+    """The join row is lake data and its params certify only itself: a row whose structure is not
+    its seed's draw must not install, even with the params that structure makes (lens A, 12-14)."""
+    from snn_data_lake.engine.brain import make_reservoir, reservoir_carrier, restore_reservoir
+
+    pool = make_reservoir(0)
+    row = pool.draw_join(1, 9000, list(np.zeros(64) + 0.01))
+    row["w_row"] = [abs(x) * 0.5 for x in row["w_row"]]
+    row["pre_row"] = [0] * len(row["pre_row"])
+    row["retargeted"] = []
+    pool.apply_join(row)  # the forged row applies live (apply_join checks shape and Dale only)
+    rec = _roundtrip(reservoir_carrier(pool, 0, 0))
+    with pytest.raises(ValueError, match="not the draw of its join seed"):
+        restore_reservoir(rec, 0)
+
+
 @pytest.mark.parametrize(
     "plant",
     [
@@ -114,7 +146,6 @@ def test_a_tampered_resized_record_is_refused(plant):
     from snn_data_lake.engine.brain import reservoir_carrier, restore_reservoir
 
     rec = _roundtrip(reservoir_carrier(_grown(3, born=257), 0, 12))
-    assert restore_reservoir(_roundtrip(rec), 0)[0].n == 260
     plant(rec)
     with pytest.raises(ValueError, match="REFUSED"):
         restore_reservoir(rec, 0)

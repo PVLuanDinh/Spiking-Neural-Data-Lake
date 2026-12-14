@@ -192,7 +192,11 @@ def restore_reservoir(rec, seed):
     join rows replayed in order through the pool's one apply path (P4b); ValueError("REFUSED: ...")
     for a malformed record, a join row that does not apply or has no journaled params, one bound to
     another build (`foreign`), or one whose restored pool does not reproduce the recorded
-    fingerprint. Nothing is installed on a refusal."""
+    fingerprint. Each join row is redrawn from its own join seed and must equal it. Not replayed
+    here: encoder swaps (a swapped pool is refused through input_crc, as before). A pool grown
+    through growth/feed_readout.join_fed_unit is rebuilt from the record OR the ledger, never both
+    (rebuild_joined_pool over a restored pool refuses its first row). Nothing is installed on a
+    refusal."""
     from snn_data_lake.gates.replay_gate import restore
     from snn_data_lake.reservoir.recurrent_pool import N
 
@@ -215,7 +219,10 @@ def restore_reservoir(rec, seed):
     for row in joins:
         if not (isinstance(row, dict) and row.get("params") is not None):
             raise ValueError("REFUSED: a reservoir join row has no journaled params")
-        try:
+        try:  # the row must be its own seed's draw: structure comes from the join stream, not the lake
+            drawn = pool.draw_join(row["sign"], row["seed"], row["encoder_row"])
+            if any(drawn[k] != row[k] for k in ("n", "pre_row", "w_row", "retargeted")):
+                raise ValueError("the row is not the draw of its join seed")
             pool.apply_join(row)
         except Exception as e:
             raise ValueError(f"REFUSED: reservoir join row: {type(e).__name__}: {e}") from e
