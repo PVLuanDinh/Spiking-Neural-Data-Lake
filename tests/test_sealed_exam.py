@@ -1,0 +1,154 @@
+"""G10 design rule 5: the sealed exam scorer (instruments/sealed_exam.py); reds, then control."""
+
+import json
+
+import pytest
+
+from snn_data_lake.instruments import sealed_exam as se
+from snn_data_lake.readout import taught_problems as tp
+
+PID, SEED, SPLIT = "i.S0C1", 9900, "validation"
+EPOCH = len(tp.PROBLEMS[PID].items(SEED, "teach"))
+
+
+CAP = 12 * EPOCH
+
+
+def _job(tag, cap=CAP):
+    return {"tag": tag, "problem": PID, "seed": SEED, "split": SPLIT, "cap": cap}
+
+
+def _closed(store):
+    return [r for r in se.read_scores(store) if r["kind"] == "closed"]
+
+
+def test_rote_solved_const_censored_cost_counted_by_the_scorer(tmp_path):
+    store, home, wire = tmp_path / "exam", tmp_path / "home", []
+    n, _ = se.administer(store, home, _job("rote"), se._fixture("rote"), wire=wire)
+    se.administer(store, home, _job("const"), se._fixture("const"))
+    rote, const = _closed(store)
+    # solved = a STABLE run of solved reads plus a confirming read; the cost is where that run began
+    assert (rote["solved"], rote["presentations"], rote["confirmed"]) == (True, EPOCH, True)
+    assert rote["taught"] == n == tp.STABLE * EPOCH
+    assert (const["solved"], const["presentations"], const["taught"]) == (False, CAP, CAP)
+    assert const["censored"]
+    # the examinee's wire: labels on teach turns only; no seed, no score, no path
+    sent = [json.loads(line) for line in wire]
+    assert not any("label" in m for m in sent if m.get("phase") == "read")
+    assert any("label" in m for m in sent if m.get("phase") == "teach")
+    assert all(
+        set(m) <= {"episode", "text", "role", "phase", "label", "done", "presentations"}
+        for m in sent
+    )
+    assert str(store) not in "".join(wire) and str(SEED) not in "".join(wire)
+
+
+def test_red_a_cap_below_the_stable_run_is_refused_before_the_sitting_opens(tmp_path):
+    store, home = tmp_path / "exam", tmp_path / "home"
+    with pytest.raises(se.Unsealed):
+        se.administer(store, home, _job("short", cap=tp.STABLE * EPOCH - 1), se._fixture("rote"))
+    assert se.read_scores(store) == []  # nothing opened, so the sitting can still be taken
+
+
+def test_a_failed_confirming_read_ends_the_sitting_censored_at_the_cap(tmp_path):
+    store, home = tmp_path / "exam", tmp_path / "home"
+    reads = tp.STABLE * tp.PROBLEMS[PID].presentations(
+        SEED, SPLIT
+    )  # right on the stable reads only
+    se.administer(store, home, _job("fade"), se._fixture(f"fade{reads}"))
+    (row,) = _closed(store)
+    assert (row["confirmed"], row["solved"], row["censored"]) == (False, False, True)
+    assert row["presentations"] == CAP and row["taught"] == tp.STABLE * EPOCH
+
+
+def test_store_and_home_must_be_disjoint_and_home_given(tmp_path):
+    with pytest.raises(se.Unsealed):
+        se.check_sealed(tmp_path / "home" / "exam", tmp_path / "home")
+    with pytest.raises(se.Unsealed):
+        se.check_sealed(tmp_path, tmp_path / "home")
+    with pytest.raises(se.Unsealed):
+        se.check_sealed(tmp_path / "exam", None)
+    assert se.check_sealed(tmp_path / "exam", tmp_path / "home")
+    with pytest.raises(se.Unsealed):  # the discarded copy the sitting runs on counts too
+        se.check_sealed(tmp_path / "copy" / "exam", [tmp_path / "home", tmp_path / "copy"])
+    assert se.check_sealed(tmp_path / "exam", [tmp_path / "home", tmp_path / "copy"])
+
+
+def test_tampered_row_refused(tmp_path):
+    store = tmp_path / "exam"
+    se.administer(store, tmp_path / "home", _job("const"), se._fixture("const"))
+    path = store / se.SCORES
+    path.write_text(path.read_text(encoding="ascii").replace("false", "true", 1), encoding="ascii")
+    with pytest.raises(se.Unsealed):
+        se.read_scores(store)
+
+
+def test_dropped_tail_refused_against_the_receipt(tmp_path):
+    store, home = tmp_path / "exam", tmp_path / "home"
+    _, first = se.administer(store, home, _job("a"), se._fixture("const"))
+    _, last = se.administer(store, home, _job("b"), se._fixture("const"))
+    assert se.read_scores(store, first) and se.read_scores(store, last)
+    path = store / se.SCORES
+    path.write_text(
+        "".join(path.read_text(encoding="ascii").splitlines(True)[:-1]), encoding="ascii"
+    )
+    assert se.read_scores(
+        store
+    )  # the shortened chain still verifies on its own: the receipt is the check
+    with pytest.raises(se.Unsealed):
+        se.read_scores(store, last)
+
+
+def test_repeat_sitting_refused_first_sitting_counts(tmp_path):
+    store, home = tmp_path / "exam", tmp_path / "home"
+    se.administer(store, home, _job("rote"), se._fixture("const"))
+    with pytest.raises(se.Unsealed):
+        se.administer(store, home, _job("rote"), se._fixture("rote"))
+    (row,) = _closed(store)
+    assert row["solved"] is False
+
+
+def test_abandoned_sitting_is_opened_then_recorded_not_solved(tmp_path):
+    store, home = tmp_path / "exam", tmp_path / "home"
+    se.administer(store, home, _job("quit"), se._fixture("quit"))
+    opened, closed = se.read_scores(store)
+    assert opened["kind"] == "opened" and closed["solved"] is False and closed["abandoned"]
+    with pytest.raises(se.Unsealed):  # an abandoned sitting cannot be retaken
+        se.administer(store, home, _job("quit"), se._fixture("rote"))
+
+
+def test_a_killed_sitting_is_void_and_cannot_be_retaken(tmp_path):
+    store, home = tmp_path / "exam", tmp_path / "home"
+    store.mkdir()
+    se._append(store, dict(_job("killed"), kind="opened"))  # the scorer died after opening
+    (void,) = se.void_sittings(se.read_scores(store))
+    assert void["tag"] == "killed"
+    with pytest.raises(se.Unsealed):
+        se.administer(store, home, _job("killed"), se._fixture("rote"))
+
+
+def test_two_homes_reach_the_scorer(tmp_path):
+    store, homes = tmp_path / "exam", [tmp_path / "home", tmp_path / "copy"]
+    se.administer(store, homes, _job("rote"), se._fixture("rote"))
+    assert _closed(store)[0]["solved"]
+    with pytest.raises(se.Unsealed):
+        se.administer(tmp_path / "copy" / "exam", homes, _job("x"), se._fixture("rote"))
+
+
+def test_the_driver_measures_cpu_at_the_first_turn_and_the_end_and_counts_children(tmp_path):
+    store, home = tmp_path / "exam", tmp_path / "home"
+    _, got = se.administer(store, home, _job("rote"), se._fixture("rote"))
+    assert 0 < got["examinee_boot_cpu_s"] <= got["examinee_cpu_s"] and got["examinee_children"] == 0
+    assert se.read_scores(store, got)  # the receipt still checks the chain
+    _, forked = se.administer(store, home, _job("forker"), se._fixture("forker"))
+    assert forked["examinee_children"] >= 1  # red: the guard's reading does not cover this sitting
+    _, gone = se.administer(store, home, _job("quit"), se._fixture("quit"))
+    assert gone["examinee_children"] in (None, 0)
+
+
+def test_a_spent_tick_budget_closes_the_sitting_censored_not_abandoned(tmp_path):
+    store, home = tmp_path / "exam", tmp_path / "home"
+    se.administer(store, home, _job("spent"), se._fixture("spend3"))
+    (row,) = _closed(store)
+    assert row["budget_spent"] is True and "abandoned" not in row
+    assert (row["solved"], row["censored"], row["presentations"]) == (False, True, CAP)

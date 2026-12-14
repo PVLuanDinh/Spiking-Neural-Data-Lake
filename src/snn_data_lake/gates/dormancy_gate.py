@@ -1212,6 +1212,22 @@ EXEMPT = {
         "sleep/circadian_clock.py + Brain.tick after the deciding test (C13), or the input is deleted "
         "on its null and this harness with it",
     ),
+    "engine_generation": (
+        "permanent",
+        "G10 (DRAFT, PR 28): the driver for a full engine generation on a carried lake -- a real brain in a "
+        "persisted throwaway home, restarted and re-read in a fresh process between generations, with the tick "
+        "budget B counted by the driver. A governed measurement instrument run by a campaign driver, never on the "
+        "live tick (P3); claims no capability. RETIRE CONDITION: the G10 pre-registration is withdrawn, or G10's "
+        "campaign imports it (then reachability or the campaign's own row replaces this entry)",
+    ),
+    "generation_twin": (
+        "permanent",
+        "G10 rung 1 (evidence rsi-top-goal-amendment-DRAFT-2026-12-05.md on PR 28, D1): the generation stream and "
+        "its fresh-start (AMNESIC) twin over G3's arm adapter. A governed measurement instrument run by a campaign "
+        "driver, never on the live tick (P3). Scaffolding under P0's guard: no campaign calls it yet, and the grown "
+        "segment does not carry until G9's unique unit keys land. RETIRE CONDITION: the G10 pre-registration is "
+        "withdrawn, or G10's campaign imports it (then reachability or the campaign's own row replaces this entry)",
+    ),
     "g4_part_d": (
         "permanent",
         "specs/022 T112 (G4) Part D / T2: a governed measurement instrument (DRAFT amendment "
@@ -1223,6 +1239,104 @@ EXEMPT = {
         "specs/022 T111 (G3) P4b: a governed measurement instrument (the growth campaign's score, verdict and "
         "isolation), reached by its own CLI and its arm runners, which launch subprocess arms and must never "
         "sit on the live tick",
+    ),
+    "g10_arms": (
+        "permanent",
+        "G10 pre-registration DRAFT (evidence g10-prereg-DRAFT.md section 3): the part (b) arm runners over a binder. "
+        "A governed campaign harness run by a driver on scratch archives, never on the live tick (P3); it refuses the "
+        "live home through record_setting. Only a fixture binder exists. RETIRE CONDITION: the G10 pre-registration is "
+        "withdrawn, or the engine binder imports it (then this entry is replaced by the campaign's own row)",
+    ),
+    "g10_engine_binder": (
+        "permanent",
+        "G10 pre-registration DRAFT (evidence g10-prereg-DRAFT.md section 3): the engine binder for the arm runners. "
+        "A governed campaign harness over throwaway homes, never on the live tick (P3); the engine driver and the "
+        "settings archive both refuse the live home. It is also the ONLY caller of Brain.adopt_harness_settings "
+        "(prereg 2b): that method and the Brain._harness_settings field have no live consumer (P3), dated "
+        "2026-12-05, expiring with G10's disposition and no later than 2026-12-31 unless renewed. RETIRE "
+        "CONDITION: the G10 pre-registration is withdrawn",
+    ),
+    "g10_stage0": (
+        "permanent",
+        "G10 pre-registration DRAFT (evidence g10-prereg-DRAFT.md section 8a): stage 0 of the pilot, a governed "
+        "run on throwaway homes with board-claimed dev seeds, never on the live tick (P3). RETIRE CONDITION: the "
+        "stream pilot replaces it, or the G10 pre-registration is withdrawn",
+    ),
+    "problem_generator": (
+        "permanent",
+        "G10 generator contract (evidence g10-generator-contract-DRAFT-2026-12-05.md): the construction checks, "
+        "per-world witness, content digest and self-check of the many-problem generator. Its pure half is live "
+        "through readout/problem_generator.py (read by readout/taught_problems.py); this half is a governed "
+        "checking instrument run by run_selfchecks and the tests, never on the live tick (P3). RETIRE CONDITION: "
+        "the generator contract is withdrawn",
+    ),
+    "capacity_family": (
+        "permanent",
+        "G10 capacity family contract r3 (evidence g10-capacity-family-contract-DRAFT-2026-12-06.md): construction "
+        "only, out of the registered set, NO CONSUMER until the growth rung's gates open (G2 stack repair, T6b in the "
+        "binder, G2 author's dated line on PR 19); run only by run_selfchecks and the tests, never on the live tick "
+        "(P3). Dated no-consumer line: EXPIRES 2026-12-31 unless a gate opens. RETIRE CONDITION: the contract is "
+        "withdrawn or the expiry passes with no consumer",
+    ),
+    "g10_generator_dev": (
+        "permanent",
+        "G10 pre-registration DRAFT (evidence g10-prereg-DRAFT.md section 8d): the generator's dev read, run once by "
+        "hand on the claimed dev block and by run_selfchecks on a fixture learner; a governed measuring instrument, "
+        "never on the live tick (P3); it builds no Brain and touches no lake. RETIRE CONDITION: the dev read's "
+        "result note is committed and the stream pilot's script replaces it, or the G10 pre-registration is withdrawn",
+    ),
+    "g10_shared_weights": (
+        "permanent",
+        "G10 shared-weights testbed (evidence g10-shared-weights-testbed-PLAN-2026-12-05.md, r2): run once by hand "
+        "on the claimed dev block and by run_selfchecks on a fixture world; a governed measuring instrument, never "
+        "on the live tick (P3); it builds no Brain and touches no lake. RETIRE CONDITION: the testbed's result "
+        "note is committed and no dated amendment asks a second look, or the G10 pre-registration is withdrawn",
+    ),
+    "g10_latency_look": (
+        "permanent",
+        "G10 capacity family latency why-look (evidence g10-capacity-latency-why-look-CRITERIA-2026-12-06.md, r1): "
+        "replays the 3 arm-path solves once on the spent tree; a governed measuring instrument, never on the live "
+        "tick (P3); it builds no Brain and touches no lake. RETIRE CONDITION: the why-look's result note is signed",
+    ),
+    "g10_why_not_learned": (
+        "permanent",
+        "G10 capacity family why-not-learned look N-A (evidence g10-capacity-why-not-learned-NA-CRITERIA-2026-12-06.md, "
+        "r2): hands the arm-path run-end states to the carried certificate once; a governed measuring instrument, "
+        "never on the live tick (P3); it builds no Brain and touches no lake. RETIRE CONDITION: the look's result "
+        "note is signed",
+    ),
+    "g10_selection_s0": (
+        "permanent",
+        "G10 selection-learning row S0 (evidence g10-selection-learning-row-DRAFT-2026-12-06.md, r1): replays the 64 "
+        "spent N-B runs once on their own tree with recording wrappers; a governed measuring instrument, never on the "
+        "live tick (P3); it builds no Brain and touches no lake. RETIRE CONDITION: the S0 result note is signed",
+    ),
+    "g10_selection_s1": (
+        "permanent",
+        "G10 selection-learning row S1 (evidence g10-selection-learning-row-DRAFT-2026-12-06.md, A+B 21:49Z): a dev, "
+        "report-only read of arms 1-0, 1a, 1b with the band ON on the spent N-B ids; a governed measuring instrument, "
+        "never on the live tick (P3); it builds no Brain and touches no lake. RETIRE CONDITION: the S1 result note is signed",
+    ),
+    "composition_family": (
+        "permanent",
+        "G10 rung C composition family (evidence g10-composition-criterion-DRAFT-2026-12-06.md, r3): construction "
+        "only (item-unit witness, proofs 1-4 and 6, in-band proof 2); a governed instrument, never on the live tick "
+        "(P3); it builds no Brain and touches no lake. RETIRE CONDITION: rung C's gates open or 2026-12-31",
+    ),
+    "g10_design": (
+        "permanent",
+        "G10 pre-registration DRAFT (evidence g10-prereg-DRAFT.md section 6): the design instrument that sizes a rung on "
+        "its JOINT requirement by simulation. A governed design calculation run by hand and by run_selfchecks, never on "
+        "the live tick (P3). RETIRE CONDITION: the G10 pre-registration is withdrawn, or frozen with its sizing "
+        "recorded (then this entry cites the freeze)",
+    ),
+    "sealed_exam": (
+        "permanent",
+        "G10 design rule 5 (evidence rsi-top-goal-amendment-DRAFT-2026-12-05.md section 2): the exam scorer, a separate "
+        "process over a sealed hash-chained store that sends the examinee label-free turns. A governed measurement "
+        "instrument launched by a campaign driver, never on the live tick (P3). Scaffolding under P0's guard: no "
+        "consumer until G10's runners exist. RETIRE CONDITION: the G10 pre-registration is withdrawn, or G10's "
+        "runners import it (then this entry is replaced by reachability or by the runner's own row)",
     ),
     "aii_o6_design": (
         "permanent",

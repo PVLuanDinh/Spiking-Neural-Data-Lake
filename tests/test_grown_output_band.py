@@ -363,6 +363,13 @@ BAND_EXEMPT = {
     "growth.grown_code:main": "module self-test",
     "growth.grown_feed:main": "module self-test",
     "readout.posed_problem:main": "module self-test",
+    # merge into PR 44 (2026-12-06): G10 testbed instrument-only sites (no live caller)
+    "instruments.capacity_family:witness": "construction proof on a scratch copy (planted)",
+    "instruments.g10_shared_weights:pc_units": "PC unit construction at birth (out all zero)",
+    "instruments.composition_family:item_units": "rung C item witness at birth (out all zero)",
+    "instruments.g10_shared_weights:install_pc": "testbed positive control, planted outputs",
+    "instruments.g10_shared_weights:witness_full": "why-look A2 witness on a scratch copy",
+    "instruments.g10_shared_weights:pr2_clip": "scales outputs by lam <= 1: never grows |out|",
 }
 
 
@@ -532,6 +539,7 @@ def _older_certificate(sha="d07ff07b"):
 FIXTURES = {
     "witness": {"held": False},
     "stack_off": {"stack": False},
+    "bias20_unheld": {"bias": 20.0, "held": False},  # fold (i) (c), kept after row (ii)
 }
 
 
@@ -554,6 +562,31 @@ def test_r_bm_off_identical_flag_off_equals_the_build_before_and_flag_on_moves_n
     assert "band_margin" in on.log
     on.log.pop("band_margin")
     assert blob(on) == blob(off)
+
+
+def test_r_bm_inband_unheld_a_separator_inside_the_band_reads_positive_separable_and_usable():
+    """Fold (i) (c), B: R-BM-INBAND with free label neurons (no hold): positive, separable,
+    usable, no label, inside w_max 4.0."""
+    from snn_data_lake.growth.grown_code import label_band
+
+    arm = _bm_arm(held=False)
+    bm = _bm_diagnose(arm, band_margin=True).log["band_margin"]
+    assert bm["w_max"] == label_band(arm.learner) == 4.0 and bm["stack_w_max_equal"]
+    assert bm["margin"] > 0 and bm["separable"] is True and bm["usable"] is True
+    assert bm["normalised"] == bm["margin"] / (bm["w_max"] * bm["scale"])
+    assert bm["over_band_current"] == bm["over_band_fixed"] == 0 and bm.get("label") is None
+
+
+def test_r_bm_bounded_unheld_a_fixed_output_of_20_still_reads_a_negative_band_margin():
+    """Fold (i) (c), B: R-BM-BOUNDED with free label neurons: the capped certificate reads
+    SEPARABLE with box contact; band_margin negative, separable False, not usable (fixed output
+    above w_max fires on an item)."""
+    d = _bm_diagnose(_bm_arm(bias=20.0, held=False), band_margin=True)
+    assert d.kind == "SEPARABLE" and d.log["box_contact"] is True
+    bm = d.log["band_margin"]
+    assert bm["margin"] < 0 and bm["normalised"] < 0 and bm["separable"] is False
+    assert bm["over_band_fixed"] == 1 and bm["usable"] is False
+    assert bm["label"] == "band_margin not usable: fixed outputs above w_max fire on an item"
 
 
 def test_r_bm_box_contact_on_c1d_with_labels_free_is_not_binding_so_the_read_is_usable():
