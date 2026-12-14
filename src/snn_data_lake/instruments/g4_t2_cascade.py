@@ -33,6 +33,7 @@ reads this module. No Brain, no lake, no H01 file.
 """
 
 import json
+import math
 import sys
 import zlib
 from dataclasses import replace
@@ -81,18 +82,25 @@ DEV_SEEDS = tuple(range(10584, 10592))
 #: the shuffled positions (lens A fold 4), report-only.
 CELLS = ("PORT", "CORRECT", "POS-SHUFFLED", "INCAPABLE", "INCAPABLE-SHUFFLED")
 PORT_BAR = 7  # PORT must solve validation AND future on at least 7 of the 8 seeds
-K = 4  # link sources per grown unit: W1's k (g4_part_d.K_AFFERENTS)
+#: r2: link sources per grown unit (r1's K = 4: an OR of a witness and decoys never let PORT solve; design
+#: section 8). One source = a frozen relay read through the cascade.
+K = 1
 BUDGET = 64  # grown units per arm before censoring: g4_part_d.BUDGET (U_reach's budget)
 EPOCHS = 40  # epochs taught after each admission (one schedule stream across admissions; design section 2)
-FIT_EPOCHS, FIT_ETA = (
-    20,
-    0.05,
-)  # the candidate search's 20 epochs; the gated form's eta (growth_loop)
-THRESHOLD, WINDOW = (
-    1.0,
-    12,
-)  # the builder's threshold (stays 1.0); the 12-step grown window (T_POST_G 13)
-W0 = 1.0  # a link's starting weight = the threshold: one arrival can fire the unit before fitting
+#: r2: FIT_EPOCHS = 0, links frozen at birth at w0 (the one-arrival weight). r1's 20 epochs of fit_linked drove
+#: the witness link to zero or under a decoy's (design section 8); the fit path stays, unused at r2.
+FIT_EPOCHS, FIT_ETA = 0, 0.05
+#: the builder's threshold (stays 1.0); the 12-step grown window (T_POST_G 13)
+THRESHOLD, WINDOW = 1.0, 12
+W0_MARGIN = 1e-6  # relative margin over the one-arrival weight (float equality at the threshold)
+
+
+def w0(tau):
+    """A link's starting weight: the smallest at which ONE arrival fires the unit at the next step,
+    threshold / psp(1) (r2: at the threshold itself a lone arrival never fires, psp(1) = exp(-1/tau) < 1)."""
+    return THRESHOLD * math.exp(1.0 / tau) * (1.0 + W0_MARGIN)
+
+
 N_CODE = 52  # the frozen code's width: every input line masked (link-only unit)
 
 # Planted kernel record values (DESIGN-PCX-1214.md section 3): the Part D fixtures' sigma and density
@@ -182,13 +190,15 @@ def grow_unit(arm, label, sources, by_label, ids, record):
     for i in sorted(ids):
         dist = link_distance_um(by_label[i], label)
         s = by_id[i].sign
-        links.append(Link(i, s, s * W0, delay_of(dist, ups), dist, ups))
+        links.append(Link(i, s, s * w0(arm.learner.tau), delay_of(dist, ups), dist, ups))
     tau = arm.learner.tau
+    uid = label["unit_id"]
+    if FIT_EPOCHS == 0:  # frozen at birth: no taught item is read
+        return _checked(arm, uid, tuple(links), by_id)
     items = []
     for ranks, y, p in arm.trace_items():
         t = cascade_latencies(sources, ranks, tau, requested=sorted(ids))
         items.append((ranks, y, p, {i: t[i] for i in ids}))
-    uid = label["unit_id"]
     _, lw = fit_linked(
         [0.0] * N_CODE,
         links,
@@ -202,6 +212,10 @@ def grow_unit(arm, label, sources, by_label, ids, record):
         masked=range(N_CODE),
     )
     links = tuple(replace(lk, weight=v) for lk, v in zip(links, lw, strict=True) if v != 0.0)
+    return _checked(arm, uid, links, by_id)
+
+
+def _checked(arm, uid, links, by_id):
     zero = (0.0,) * len(arm.learner.responses)
     probe = GrownUnit(uid, (0.0,) * N_CODE, THRESHOLD, WINDOW, 1, zero, pre=links)
     unit = replace(
