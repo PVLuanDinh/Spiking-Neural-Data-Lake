@@ -256,7 +256,11 @@ def test_legacy_layer_holds_exactly_the_moved_modules_and_the_provider_returns_i
     # one more REGIONS-only row: 353 (measured by import on the PR 14 merge head).
     # gates.ast_cache (2026-12-13, shared content-keyed ast.parse): 354.
     # growth.brian2_reference (2026-12-13, torch-free Brian2 child of brian2_backend): 355.
-    assert len(S._MOVED) == 355 and "claustrum" not in S._MOVED
+    # 2026-12-14 (cloud finish thread, PR 79): instruments.g11_cost (G11 / T142): 356;
+    # with draft PR 28 merged in, six G10 REGIONS-only rows (g10_arms, g10_design,
+    # problem_generator, g10_generator_dev, g10_shared_weights, sealed_exam): 362
+    # (measured by import on the branch head).
+    assert len(S._MOVED) == 362 and "claustrum" not in S._MOVED
     assert {"grower", "organoid_ingest", "p5b_gate", "rpe_charge", "readout_staleness"} <= set(
         S._MOVED
     )  # A-m2
