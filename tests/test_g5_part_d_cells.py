@@ -287,14 +287,17 @@ def test_amd6_a_zero_spike_percept_is_a_counted_wrong_read_and_an_unapplied_teac
     teach, held = _zero_paths()
     reads, receipt = cells._run_label_arm(FIX, "RSTDP_D", (teach, held), ["A", "B"], None)
     assert receipt["reader"] == "EventCodeLearner"
-    assert receipt["refused"] == {"read": 1, "teach": 1}
+    assert receipt["refused"] == {"read": 1, "probe": 0, "teach": 1}
     assert reads[0] == (None, "A")  # scored wrong, never dropped from the denominator
     # the scalar arms count the pre-deposit probe read under "teach" and keep the stream full length
     reads, receipt = cells._run_label_arm(FIX, "RSTDP_BYPASS", (teach, held), ["A", "B"], None)
-    assert len(receipt["refused"]) == 2 and receipt["refused"]["teach"] == 2  # probe + deposit
+    assert receipt["refused"] == {"read": 1, "probe": 1, "teach": 1}  # the probe has its own counter
     # the graded reader never refuses: R answers a zero vector
     _, receipt = cells._run_label_arm(FIX, "EXPANSION_H", (teach, held), ["A", "B"], None)
-    assert receipt == {"reader": "SpikingInteractionLearner", "refused": {"read": 0, "teach": 0}}
+    assert receipt == {
+        "reader": "SpikingInteractionLearner",
+        "refused": {"read": 0, "probe": 0, "teach": 0},
+    }
 
 
 def test_amd6_es1_refuses_a_graded_value_so_a_graded_pool_path_fails_closed():
@@ -302,3 +305,32 @@ def test_amd6_es1_refuses_a_graded_value_so_a_graded_pool_path_fails_closed():
     teach[0][0].x = [0.5] + [0.0] * (cells.PD_H - 1)
     with pytest.raises(ValueError, match="EVENT_CODE"):
         cells._run_label_arm(FIX, "RSTDP_D", (teach, held), ["A", "B"], None)
+
+
+def test_amd6_a_refused_teach_keeps_the_scalar_receipt_full_length():
+    # review fold (code lens M1): the SHUF replay's answers stay aligned with what was delivered
+    teach, held = _zero_paths()
+    m = [0.5, -0.5]
+    _, rc = cells._run_label_arm(FIX, "RSTDP_BRAIN_SHUF", (teach, held), ["A", "B"], None, scalars=m)
+    assert len(rc["answers"]) == len(rc["delivered"]) == 2 and rc["answers"][1] is None
+    assert cells.scalar_receipt(m, rc["delivered"], rc["answers"])["delivered"] == rc["delivered"]
+
+
+def test_amd6_any_refusal_halts_the_seed_and_a_real_cell_carries_the_reader_map(monkeypatch):
+    # review folds (plan lens L2, code lens M2): a refused percept is an instrument failure, and the
+    # reader map every accepted record must carry is exactly the campaign's expected one
+    from snn_data_lake.instruments import g5_part_d_campaign as cp
+
+    rec = cells.pd_cell(FIX, "S0C1", log=lambda *a: None)
+    assert rec["_receipts"]["readers"] == cp.expected_readers("S0C1")
+    real = cells._run_label_arm
+
+    def refusing(seed, arm, *a, **k):
+        reads, rc = real(seed, arm, *a, **k)
+        if arm == "RSTDP_D@reset":
+            rc["refused"]["read"] = 1
+        return reads, rc
+
+    monkeypatch.setattr(cells, "_run_label_arm", refusing)
+    with pytest.raises(cells.CellHalt, match="zero-spike"):
+        cells.pd_cell(FIX, "S0C1", log=lambda *a: None)

@@ -275,7 +275,9 @@ def _same_rows(paths_by_mode, teach):
 #: 2e123eeb...). The pool feeds exact 0/1 features at T_in 1 (AMD-5.1), which E.S1 reads as a fired mask.
 #: GRADED paths (G2's expansion front end) keep the incumbent rank-coded reader R, which E.S1 refuses by
 #: construction; AMD-5's limit line stays on those arms. A zero-spike percept is a wrong read and an
-#: unapplied teach, counted per arm (`refused`), never skipped silently.
+#: unapplied teach, counted per arm (`refused`: read, probe = the scalar arms' pre-deposit read, teach),
+#: never skipped silently; AMD-6.2 (review fold) makes any refusal in a seed an instrument failure (CellHalt
+#: in pd_cell: the whole seed is replaced from the reserve), so no arm is scored on refused reads.
 LABEL_READER = {"pool": "E.S1", "graded": "R"}
 GRADED_MODES = ("expansion", "expansion_texts")
 EVENT_CODE_SHA256 = "2e123eebb985a04d9d127685a5f1053e7bfb26629837cbfe79aa2499d2975373"
@@ -304,7 +306,7 @@ def _run_label_arm(seed, arm, paths, labels, shifted, scalars=None):
     t_path, h_path = paths
     learner = _learner(labels, len(t_path[0][-1].x), seed, PD_MODES[arm])
     delivered, answers = [], []
-    refused = {"read": 0, "teach": 0}
+    refused = {"read": 0, "probe": 0, "teach": 0}
 
     def respond(x, kind="read"):
         try:
@@ -339,10 +341,10 @@ def _run_label_arm(seed, arm, paths, labels, shifted, scalars=None):
         if replay is not None:
             deliver(probe.x, replay[epoch])
         elif brain is not None:
-            r = PD_OUTCOME[0] if respond(probe.x, "teach") == label else PD_OUTCOME[1]
+            r = PD_OUTCOME[0] if respond(probe.x, "probe") == label else PD_OUTCOME[1]
             deliver(probe.x, float(brain.factor(probe.text, r)))
         elif arm == "RSTDP_BYPASS":
-            r = PD_OUTCOME[0] if respond(probe.x, "teach") == label else PD_OUTCOME[1]
+            r = PD_OUTCOME[0] if respond(probe.x, "probe") == label else PD_OUTCOME[1]
             deliver(probe.x, float(r))
         else:
             deliver(probe.x, label)
@@ -491,6 +493,9 @@ def pd_cell(seed, cell, epochs=PD_EPOCHS, log=print):
             r = _run_adaptor_arm(seed, arm, p, labels, sh)
         reads[arm] = r
         out[arm] = sum(a == b for a, b in r) / len(r)
+    refused = {a: r["refused"] for a, r in receipts.items() if r and sum(r["refused"].values())}
+    if refused:
+        raise CellHalt(f"{cell} seed {seed}: zero-spike percepts refused by E.S1 (AMD-6.2): {refused}")
     scalar = scalar_receipt(
         receipts["RSTDP_BRAIN"]["delivered"],
         receipts["RSTDP_BRAIN_SHUF"]["delivered"],

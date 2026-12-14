@@ -445,6 +445,17 @@ def test_amd6_lifts_the_dev_pause_keeps_the_hold_and_binds_the_es1_reader(monkey
         cp.admit(cp.D1_CONFIRMATORY, cp.D1_RESERVE, True, binding=binding)
 
 
+def test_amd6_preflight_refuses_a_record_whose_reader_map_is_not_amd6s():
+    recs = cp.fake_records()
+    s0 = cp.FIXTURE_COHORT[0]
+    recs[s0]["S0C1"]["_receipts"]["readers"]["RSTDP_D"]["reader"] = "SpikingInteractionLearner"
+    with pytest.raises(cp.CampaignRefused, match="reader map"):
+        cp.preflight(recs, list(cp.FIXTURE_COHORT))
+    del recs[s0]["S1C0"]["_receipts"]["readers"]
+    with pytest.raises(cp.CampaignRefused, match="reader map"):
+        cp.preflight(recs, list(cp.FIXTURE_COHORT))
+
+
 def test_a_dev_block_is_refused_until_the_board_claim_is_recorded(monkeypatch):
     binding = _bound(monkeypatch)
     assert cp.DEV_BOARD_CLAIM["line"] == 46  # the claim this build records

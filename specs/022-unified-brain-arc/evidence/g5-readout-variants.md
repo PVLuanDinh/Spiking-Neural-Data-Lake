@@ -2739,19 +2739,26 @@ through either reader (11510-11525 unspent; 11410-11425 held), so this is pre-da
 
 ### AMD-6.1 The decision AMD-5 names
 
-AMD-5.2: lifting the hold "needs a dated amendment that names the readout-encoding row's decision". The row (T131,
-draft PR 46, branch `claude/project-thread-6ycc2d`) adopted no reader for live use. Its decision that applies to D1 is
-the confirmatory reading reviewers C and D signed on 2026-12-05 (docs/handoff/readout-encoding/
+AMD-5.2: lifting the hold "needs a dated amendment that names the readout-encoding row's decision". AMD-5 set no
+condition for the dev pause. The row (T131, draft PR 46, branch `claude/project-thread-6ycc2d`) adopted no reader for
+live use. Choosing its signed no-loss reading as the decision for D1's instrument is THIS amendment's choice, not an
+adoption by the row. The reading is reviewers C and D signed on 2026-12-05 (docs/handoff/readout-encoding/
 T131-CONFIRMATORY-RESULT-1205.md at PR 46 3cfb406f), verbatim: "On 320 pre-registered seeds (48753-49072, one read),
 the event-code reader E.S1 shows no loss larger than 0.05 against the incumbent reader R on all eight problems,
 taught-item accuracy for five and held-out accuracy for three; every one-sided 95% lower bound is at least +0.13.
-Fixture pools of 256 lines only. This is a no-loss read, not a benefit claim." Those eight problems include PD-P1
-and the five Part D cells' problems (i.S0C0, i.S0C1, i.S1C0, i.S1C1, aii), read through this instrument's own
-`g5_part_d_cells` walk (`readout_contest.conf_part_d`, carry mode). Its width ladder passed to 16,384 lines
-(PR 46 b7431cb5, signed 2026-12-06). D1 runs at 256 lines, so it stays inside what was signed.
-- **What it does not import.** The row's later finding concerns a learner taught several tasks in sequence on shared
-  lines: old labels are overwritten (FkK64 block 50070, signed 2026-12-10). D1 builds a fresh learner per (seed, cell,
-  arm) and reads it once, so that finding does not touch a D1 read. It still binds any live use, and no D1 wording
+Fixture pools of 256 lines only. This is a no-loss read, not a benefit claim. R solved c1d on 0 of 320 seeds, so the
+c1d comparison is against a reader that fails it. On the four i.* problems E.S1 is at ceiling on every seed, so those
+four legs could only show a loss. No live use and no width above 256 is licensed." (The whole signed paragraph.)
+Those eight problems include PD-P1 and the five Part D cells' problems (i.S0C0, i.S0C1, i.S1C0, i.S1C1, aii).
+- **Limits of that evidence for D1 (review fold).** (a) It was read through `g5_part_d_cells`' walk in CARRY mode
+  only (`readout_contest.conf_part_d`); D1's reset, neuter_carry and neuter_reset arms now read through E.S1 with no
+  no-loss read behind them. (b) It predates AMD-1 (3cfb406f does not contain AMD-1's 8092784d): its pools came from
+  `recurrent_pool.make_pool("lsm", TUNED, recording_seed)`, not the brain factory `make_reservoir` that D1 reads, so
+  the configuration is the same but the seed mapping and pool code path differ. (c) 256 lines only, as D1.
+- **What it does not import.** The row's later findings concern learners taught several tasks in sequence on shared
+  lines (the tail row, and the FkK64 block 50070, whose "old labels overwritten" clause its result note marks NOT
+  SHOWN as of 2026-12-11). D1 builds a fresh learner per (seed, cell, arm) and reads it once, so those findings do
+  not touch a D1 read. It still binds any live use, and no D1 wording
   may say "never forgets".
 
 ### AMD-6.2 What changes (instruments/g5_part_d_cells.py, instruments/g5_part_d_campaign.py)
@@ -2769,11 +2776,29 @@ and the five Part D cells' problems (i.S0C0, i.S0C1, i.S1C0, i.S1C1, aii), read 
   stateless-S1 certificate (whose two arms are RSTDP_D@neuter_reset, now E.S1, and EXPANSION_H, still R), compare two
   readers. Every D1 record carries `instrument_limit_amd6` saying so beside AMD-5's `instrument_limit`. The
   certificate's HALT rule is unchanged: a stateless reader solving S1 still halts, whichever reader it was.
-- **Zero-spike percepts.** E.S1 with no bias line refuses a percept with no active line. A refused read is scored
-  wrong (answer None) and stays in the denominator. A refused teach is offered but not applied, and the scalar stream
-  keeps its full length so the SHUF replay receipt is unchanged. Each label arm's receipt records its reader class
-  and `refused` counts (read, teach), persisted under `_receipts.readers`. Measured on fixture seed 261003, all five
-  cells: 0 refusals (29-62 of 256 lines fire per AMD-5.1).
+- **Zero-spike percepts.** E.S1 with no bias line refuses a percept with no active line. Inside an arm, a refused
+  read is answer None (wrong), a refused teach is offered but not applied (the scalar stream and the answers keep full
+  length, so the SHUF replay receipt is unchanged), and the scalar arms' pre-deposit probe has its own counter; in the
+  BRAIN arms a refused probe still reaches the producer as a wrong outcome (disclosed). But ANY refusal in a seed is an
+  instrument failure: `pd_cell` raises CellHalt and the campaign replaces the whole seed from the reserve in order,
+  so no arm is ever scored on a refused read and reset/neuter arms cannot be tilted by having fewer active lines.
+  Every label arm's receipt records its reader class and `refused` counts (read, probe, teach) under
+  `_receipts.readers`, and preflight refuses a record whose map is not exactly AMD-6's (pool -> EventCodeLearner,
+  graded -> SpikingInteractionLearner, zero refusals). Measured on fixture seeds 261003-261004, all five cells:
+  0 refusals (29-62 of 256 lines fire per AMD-5.1).
+- **The one cross-reader leg of a frozen rule.** `g5_part_d_reading.read_d1` computes PD-R2 S0C1 as RSTDP_D against
+  EXPANSION_H AND RSTDP_D against RSTDP_D@neuter_carry. After this amendment its EXPANSION_H leg compares E.S1 with R,
+  and on T131's 320 seeds E.S1 beat R by +0.15 to +0.37 on every problem, so that leg would lean MET from the reader,
+  not the reservoir. Pre-registered here: the EXPANSION_H leg of PD-R2 S0C1 is REPORTED, not a bar; PD-R2 S0C1 is
+  read on its neuter_carry leg alone. The dev run writes no PD-R key (AMD-4.2), so nothing reads it before the
+  confirmatory; the code change to `read_d1` with its red is owed in the amendment that lifts READOUT_HOLD, and that
+  amendment may not lift it without it. PD-R0, PD-R1 and PD-R1b compare E.S1 with E.S1; the H64 certificate uses G2's
+  own reader; the stateless-S1 HALT only grows more sensitive with a stronger reader.
+- **Ceilings, predicted before the dev read (review fold).** On the fixture seeds RSTDP_D and RSTDP_D@neuter_carry read
+  1.000 on every cell. If the dev block shows the same: PD-R3 (R - RSTDP_D) cannot reach REPLACES for any adaptor, and
+  its REVERT means "the adaptor does not beat E.S1", not "keep R" (E.S1 is not adopted anywhere by this); the
+  neuter_carry leg of PD-R2 S0C1 ties and reads NOT MET. These are predictions of a ceiling, written now so the dev
+  read cannot be re-read after the fact; the confirmatory amendment says whether D1 needs a harder cell.
 - **Old-reader numbers.** No D1 number exists through R on any registered seed. Fixture smokes taken through R before
   this amendment are void for D1 and are not cited.
 
@@ -2788,4 +2813,11 @@ and the five Part D cells' problems (i.S0C0, i.S0C1, i.S1C0, i.S1C1, aii), read 
 
 ### AMD-6.4 Review record
 
-(filled by the dated line below after the two reads)
+- Two reviewer subagents read the draft at e752b28b independently (plan lens; code-as-built lens, with mutations in
+  a throwaway worktree). Plan lens: CONFIRM WITH CHANGES (H1 cross-reader PD-R2 leg; H2 ceilings; M1 evidence limits
+  and the truncated quote; M2 the NOT SHOWN clause; M3 reader map unchecked; M4 the choice is this amendment's; L1-L3).
+  Code lens: DO NOT CONFIRM until fixed (H1 the copied dormancy EXEMPT row went stale because D1 reaches event_code,
+  failing two dormancy tests; M1 no red on the refused-teach receipt length; M2 nothing pinned `_receipts.readers`;
+  L1 double count; L2 producer disclosure). Every item is folded in the text above and in code: the EXEMPT row is
+  dropped (the retire condition sits beside the REGIONS entry), the probe counter, any-refusal = CellHalt, preflight's
+  reader map, the two reds, the PD-R2 leg and the ceiling predictions. The fold commit and the binding follow below.

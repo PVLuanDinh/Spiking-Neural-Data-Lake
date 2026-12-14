@@ -570,7 +570,7 @@ REGIONS = {
         "growable_readout",
         "interaction_learning",
         "posed_problem",
-        # T131 readout encoding row: the event-code reader, a subclass of the incumbent; contest arm only, no live caller (dormancy EXEMPT, expiry T131)
+        # T131 readout encoding row: the event-code reader, a subclass of the incumbent; reached by G5 D1 (AMD-6, g5_part_d_cells), no live caller; retire condition T131 by 2026-12-31 (adopted with the owner's yes for live use, or deleted)
         "event_code",
         # PROMOTED from reasoning/brain_adapters/ 2026-08-12 (#10 lane 4c): the ONE live-tick
         # percept readout (feedback alignment + fixed-random L6, no weight transport) --

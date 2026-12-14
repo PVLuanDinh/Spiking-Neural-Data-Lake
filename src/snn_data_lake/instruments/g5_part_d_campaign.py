@@ -368,10 +368,33 @@ def preflight(records, accepted):
                 rc.get("label_vacuous"), bool
             ):
                 raise CampaignRefused(f"seed {s} {cell}: the vacuity / scalar receipts are missing")
+            readers = rc.get("readers")
+            if not isinstance(readers, dict) or readers != expected_readers(cell):
+                raise CampaignRefused(
+                    f"seed {s} {cell}: the label arms' reader map is missing or not AMD-6's"
+                )
             if not rc.get("labels") or not rc.get("features"):
                 raise CampaignRefused(
                     f"seed {s} {cell}: the vocabulary / feature receipts are missing"
                 )
+
+
+def expected_readers(cell):
+    """AMD-6: arm -> {reader, refused} every accepted record must carry: E.S1 on pool paths, R on graded
+    paths, and zero refusals (a refusal is an instrument failure, replaced in pd_cell)."""
+    from snn_data_lake.instruments import g5_part_d_cells as pdc
+
+    zero = {"read": 0, "probe": 0, "teach": 0}
+    return {
+        a: {
+            "reader": "SpikingInteractionLearner"
+            if pdc.PD_MODES[a] in pdc.GRADED_MODES
+            else "EventCodeLearner",
+            "refused": dict(zero),
+        }
+        for a in pdc._arms_of(cell)
+        if a in pdc.LABEL_ARMS
+    }
 
 
 def record_citable(path):
@@ -438,6 +461,7 @@ def dev_diagnostic(records, log=print):
     """AMD-4: what a dev run writes instead of a verdict -- the certificate and the per-arm report,
     marked as a diagnostic, with no PD-R key."""
     report(records, log=log)
+    log(f"AMD-6 readers: pool label arms E.S1, graded arms R; {INSTRUMENT_LIMIT_AMD6}")
     return {
         "dev_diagnostic": True,
         "decides": "no hypothesis (AMD-4)",
@@ -648,6 +672,7 @@ def fake_records(seeds=FIXTURE_COHORT, gaps=None, material=True, label_vacuous=F
                 "labels": ["A", "B"],
                 "features": {"carry": "x"},
                 "memory_span": 1,
+                "readers": expected_readers(cell),
             }
             out[s][cell] = r
     return out
