@@ -5924,9 +5924,11 @@ class Brain:
         self._g9_actors = snapshot["actors"]
 
     def _g9_publish_context(self, actor):
-        from snn_data_lake.readout.posed_problem import actor_context
-
-        self.brain._ixn._g9_context = actor_context(actor)
+        # P11b (design p11b-unnamed-input, 2026-12-14): an input that names no problem is answered by G0's
+        # learned route alone, so no posed actor's grown units join a chat answer or take a chat deposit.
+        # Only the carriers are published; a named read sets the context itself. `actor` is kept for the call
+        # signature (the posed door's callers and a later router design, P11b section 6).
+        self.brain._ixn._g9_context = None
         self.brain._ixn._g9_carriers = {
             pid: value.state_dict() for pid, value in sorted(self._g9_actors.items())
         }
@@ -5943,6 +5945,8 @@ class Brain:
         from snn_data_lake.readout.posed_problem import PosedActor, _need
 
         saved = staged._g9_carriers
+        # P11b: a pre-P11b checkpoint may still hold a posed context; drop it at boot.
+        staged._g9_context = None
         _need(
             type(saved) is dict and all(type(pid) is str for pid in saved),
             "complete typed registry carrier required",
@@ -5963,7 +5967,6 @@ class Brain:
         from snn_data_lake.readout.posed_problem import (
             PosedActor,
             _need,
-            actor_context,
             posed_source,
         )
 
@@ -6012,7 +6015,7 @@ class Brain:
             actor = actors[pid]
             actor._effect(value, event_id=event["event_id"])
         actor.last_event_id = event["event_id"]
-        staged._g9_context = actor_context(actor)
+        staged._g9_context = None  # P11b: as _g9_publish_context
         staged._g9_carriers = {k: v.state_dict() for k, v in sorted(actors.items())}
 
     def _g9_apply_source(self, value, *, ticket=None):
