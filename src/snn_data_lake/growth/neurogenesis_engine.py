@@ -306,6 +306,20 @@ _WIRING = "bound by the caller at boot"
 _REPORT = "per-refit report or counter: no refit decision reads it"
 _INSTR = "per-process instrument (live scoring), restarts with the process"
 _HYDRATE = "journal: restore_transitions"
+
+
+def refit_seed(seed, batch, tick):
+    """The candidate seed of one refit: numpy SeedSequence over (engine seed as 32 bits, batch id, refit
+    tick), first 32-bit word. Every part is durable across a restart (construction; the ledger or the
+    blob's next_batch; the blob's ticks), so restart equals live; distinct refits never share a key
+    (refits run at distinct ticks), so no two refits replay one candidate stream (oracle FIX ROW step 3,
+    ORACLE-BLOCK-RESULT-1212.md, B's candidate with the tick as the durable refit index)."""
+    import numpy as np
+
+    ss = np.random.SeedSequence([int(seed) & 0xFFFFFFFF, int(batch), int(tick)])
+    return int(ss.generate_state(1, dtype=np.uint32)[0])
+
+
 #: Restart census (grower-restart-state-DESIGN-1211.md sec 8.6, red RS8): EVERY instance attribute of
 #: NeurogenesisSelfImprove -> (where a restart gets it from, why). "blob" = growth_state_bytes /
 #: restore_growth_state reproduce it; "fold" = rebuilt from the ledger or the percept journal;
@@ -1458,17 +1472,15 @@ class NeurogenesisSelfImprove:
         dev = select("neurogenesis_refit", n=int(x_tr.numel()), explicit=pin)
         # PER-REFIT CANDIDATE SEED (one-grower-t2t3-admission-1205.md section 10, dev seeds): seeding every
         # refit with self.seed replayed one candidate stream, so an adopted row could be drawn and win
-        # again (identical units). The seed now advances with the admission's batch id, which the
-        # ledger (or the growth blob's next_batch) carries across restarts.
-        import zlib
-
-        batch = self._batch_cursor()
+        # again (identical units). Oracle FIX ROW step 3 (ORACLE-BLOCK-RESULT-1212.md): the batch id
+        # alone still replayed one stream across every refit the slot refused after the fit (no
+        # admission, no new batch id), so the refit's tick joins the key: `refit_seed`.
         model = NGSNN(
             l_max=self._l_max,
             eps_tol=self._eps_tol,
             T=self._T,
             device=dev,
-            seed=zlib.crc32(f"ngsnn-refit:{self.seed}:{batch}".encode()),
+            seed=refit_seed(self.seed, self._batch_cursor(), self.ticks),
             gram_refit=self.gram_refit,
         )
         if self._yield_snap is not None:  # half 2: fit and prune are abortable
