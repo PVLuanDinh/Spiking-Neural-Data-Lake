@@ -214,3 +214,32 @@ lack the field and derive it from `witness_draws`, same value); the PORT test as
 relay; the zero-d test renamed; `grow_unit`'s docstring; the witness ids asserted at 0 and 1; section 7 states that
 a refused report-only row refuses the reading. Verified by B: w0 fires one arrival at the next step; PORT's empty
 draw consumes no RNG; the frozen path still runs check_links; the planted-only pool.
+
+## 13. Dev look r3 at 9e3, seeds 10584-10591 (report-only, 2026-12-14 21:50Z-23:40Z): REFUSED (uninformative)
+
+Rows: `dev/r3-9e3-dev-rows.jsonl` (39 of 40 cells at writing; 10591 INCAPABLE-SHUFFLED was still running and is
+report-only). Head of the instrument: 069741b1 (the rows' `reach_any` is derived from `witness_draws` for rows
+written before that fold).
+
+| cell | solved (of 8) | notes |
+|---|---|---|
+| PORT | 8 (U = 1, future read too) | the port precondition passes: a witness relay alone solves |
+| CORRECT | 2 (U = 4, 14) | a witness relay was drawn on 7 of 8 seeds (first at 3, 44, -, 12, 28, 33, 7, 35) |
+| POS-SHUFFLED | 0 | a witness relay was drawn on 1 of 8 (10591, at 35) |
+| INCAPABLE | 0 | red holds |
+| INCAPABLE-SHUFFLED | 0 of 7 in | report-only |
+
+Reading under section 7: PORT passes (8/8), then only 2 of 8 CORRECT seeds are uncensored (< MIN_LIVE 4), so the
+positive control reads **REFUSED (uninformative)**, never RED. T2 stays parked; nothing is deleted.
+
+What it shows:
+- The KERNEL separates: the correct kernel reaches a clustered witness on 7 of 8 seeds within 64 units, the shuffled
+  twin on 1 of 8 (learner-free reach on 10500-10531 agreed).
+- The LEARNER does not turn reach into a solve. With the witness relay first (PORT) it solves at U = 1; with 2 to
+  43 decoy relays installed before it (CORRECT), it solved on 2 of 7, both early (3 and 7). This is the 12-05 PC-R
+  dilution floor again (lens A fold A2), now measured on relays the kernel chose.
+- So the instrument's insensitivity sits in the readout, not in the wiring. The levers are outside this row: a
+  selective readout (G5; the 12-05 O1/O2 work), or a grown unit that COMBINES its sources so that one unit carries
+  the witness without the crowd. The latter needs a link-fit rule that keeps a witness link (section 8:
+  `fit_linked`'s random-feedback form lost it), which is the open part of the grown-cascade port.
+- 10500-10531 (reach check) and 10584-10591 are now exposed; the confirmatory 10410-10417 are untouched.
