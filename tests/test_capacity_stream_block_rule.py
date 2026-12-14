@@ -12,8 +12,8 @@ from snn_data_lake.readout import problem_generator as pg
 # Golden digests of the stream worlds' served table and of the committed role map, written at the
 # dated commit that generated them; a moved digest means the table or the rule changed without a
 # dated amendment.
-GOLDEN_STREAM_TABLE = "665c5bbacc2d631d9de5c4886cb6bcba5ad411d807a487f53365085c43dbe3aa"
-GOLDEN_ROLES = "1aa3c6328745794eceeec402e3f6842d2894036f89673f593016a9449d5a7e49"
+GOLDEN_STREAM_TABLE = "0ced1bcd7f939c4e248122b48bdc4da0b4b59c4476bdacff301f934238074012"
+GOLDEN_ROLES = "80361aec6af3c87562b5967b1d6d6d6bfe73230b83c669f34248ff5a1392fe42"
 NEED = 2 * cf.STREAM_G + 2 * cf.STREAM_K * (cf.STREAM_G - 1)  # E4: 18 ids at G = 3, K = 3
 
 
@@ -47,24 +47,45 @@ def test_every_stream_world_serves_the_block_rule_one_role_per_id():
 
 
 @pytest.mark.parametrize(
-    "bad",
+    ("bad", "why"),
     [
-        "gen.cap4r.v1.w100.i7",  # slot outside the rule
-        "gen.cap4r.v1.w100.i8",
-        "gen.cap4r.v1.w100.i21",  # KEEP in the last generation (no decision)
-        "gen.cap4r.v1.w100.i26",  # REDRAW in the last generation
-        "gen.cap4r.v1.w100.i30",  # past G
-        "gen.cap4r.v1.w100.i39",
-        "gen.cap4r.v1.w0.i1",  # TRAIN-only worlds keep their rule
-        "gen.cap4r.v1.w0.i5",
-        "gen.cap4.v1.w100.i0",  # cap4 has no stream worlds
-        "gen.cap4r.v1.w124.i0",  # outside the block
-        "gen.cap4r.v1.w99.i9",
+        ("gen.cap4r.v1.w100.i7", "not in the cap4r block rule"),  # parse refuses the slot
+        ("gen.cap4r.v1.w100.i8", "not in the cap4r block rule"),
+        ("gen.cap4r.v1.w100.i21", "not a role id"),  # KEEP in the last generation (no decision)
+        ("gen.cap4r.v1.w100.i26", "not a role id"),  # REDRAW in the last generation
+        ("gen.cap4r.v1.w100.i30", "not a role id"),  # past G
+        ("gen.cap4r.v1.w100.i39", "not a role id"),
+        ("gen.cap4r.v1.w0.i1", "TRAIN problems only"),  # TRAIN-only worlds keep their rule
+        ("gen.cap4r.v1.w0.i5", "slot 5 is not defined"),
+        ("gen.cap4.v1.w100.i0", "world 100 is not in the committed"),  # cap4 has no stream worlds
+        ("gen.cap4r.v1.w124.i0", "world 124 is not in the committed"),  # outside the block
+        ("gen.cap4r.v1.w99.i9", "TRAIN problems only"),
     ],
 )
-def test_a_slot_outside_the_block_rule_is_refused(bad):
-    with pytest.raises(pg.Refused):
+def test_a_slot_outside_the_block_rule_is_refused(bad, why):
+    with pytest.raises(pg.Refused, match=why):
         pg.resolve(bad)
+
+
+def test_generations_are_world_aware():
+    assert pg.generations("cap4r", 100) == cf.STREAM_G
+    assert pg.generations("cap4r") == max(len(pg.cap_table()["cap4r"][w]) for w in cf.WORLDS)
+
+
+def test_an_end_refused_position_keeps_its_place_and_parents_none():
+    """Planted: position 1 end-refused (None); position 2 reuses one code of it and one of p0."""
+    problems = [(8, 9, 10, 11), None, (14, 15, 10, 12)]
+    par = cf.parents(problems)
+    assert 1 not in par and par[2] == {10: 0, 12: None}
+    assert cf._taught_class(par, 2, {0}) == 1
+
+
+def test_keep_and_redraw_interleave_in_draw_order():
+    for world in cf.STREAM_WORLDS["cap4r"]:
+        roles = pg.cap_roles()["cap4r"][world]
+        for g in range(cf.STREAM_G - 1):
+            dealt = [roles[10 * g + s] for s in (1, 4, 2, 5, 3, 6)]
+            assert dealt == sorted(dealt), world
 
 
 def test_the_role_ids_resolve_and_a_train_only_world_is_unchanged():
@@ -79,11 +100,14 @@ def test_the_role_ids_resolve_and_a_train_only_world_is_unchanged():
     assert pg.cap_quad("gen.cap4r.v1.w0.i10") == pg.cap_table()["cap4r"][0][1]
 
 
-def test_the_rule_refuses_a_world_with_too_few_served_ids():
+def test_the_rule_refuses_a_world_with_too_few_served_ids_or_no_taught_exam():
     problems = cf.layout("cap4r", 100)["problems"]
     served = [q for q in problems if q]
     assert cf.block_roles(served[: NEED - 1]) is None
     assert cf.block_roles(served[:NEED]) is not None
+    # planted: 18 problems with no reused code at all, so no EXAM can have a taught parent
+    fresh = [tuple(range(100 + 4 * i, 104 + 4 * i)) for i in range(NEED)]
+    assert cf.block_roles(fresh) is None
 
 
 def test_parents_and_the_exam_preference_on_a_planted_list():
@@ -102,4 +126,5 @@ def test_the_committed_role_map_equals_the_rule_on_the_committed_table():
         problems = [tuple(q) if q else None for q in pg.cap_table()["cap4r"][world]]
         assert cf.block_roles(problems) == pg.cap_roles()["cap4r"][world]
         rep = cf.role_report(problems, pg.cap_roles()["cap4r"][world])
-        assert rep["exam"]["none"] == 0  # every EXAM id reuses a code of a taught TRAIN id
+        # every EXAM id's reused codes all come from TRAIN ids taught by then (E5.8 (a), strict)
+        assert rep["exam"] == {"all": cf.STREAM_G, "some": 0, "none": 0}

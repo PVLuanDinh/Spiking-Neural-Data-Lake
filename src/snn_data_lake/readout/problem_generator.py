@@ -15,6 +15,9 @@ learner that is taught it; its context words are met ones (the first taught prob
           3, 4   REDRAW: as KEEP, other context words
           9      EXAM: sat on a copy of the home after TRAIN g; labelled = block g + 4
           The fork's mini-generation teaches slot 0 of generation g + 1.
+  capacity  `cap4r`/`cap4` (below) are TRAIN only, index = 10 x served position, except on a cap4r STREAM
+          world (100-123): there slots are TRAIN 0, KEEP 1-3, REDRAW 4-6, EXAM 9 (family-scoped: slot 3 is
+          KEEP here, REDRAW in v1), and each role id's served position is read from the committed role map
   conveyor  a block is EXAM-new in one exam, then KEEP-new for two decisions, then the fork's mini, then
           taught by TRAIN; the order never reverses (`check_conveyor`). Only TRAIN spends the track.
 
@@ -170,12 +173,18 @@ def draw(pid):
     return tuple(labelled), tuple(range(end - contexts, end))
 
 
-def generations(family):
-    """How many generations the family holds: the last one's EXAM block still lies inside the world."""
+def generations(family, world=None):
+    """How many generations the family holds: the last one's EXAM block still lies inside the world. A
+    capacity stream world holds the generations its committed role map names; the TRAIN-only count is the
+    longest TRAIN-only world (stream worlds never move it)."""
     if family == ALL_NEW:
         return N_CODES // NEW_WORDS
+    if family in CAPACITY and world in CAP_STREAM_WORLDS.get(family, ()):
+        roles = cap_roles().get(family, {}).get(world) or {}
+        return max(roles) // 10 + 1 if roles else 0
     if family in CAPACITY:
-        return max(len(problems) for problems in cap_table()[family].values())
+        stream = CAP_STREAM_WORLDS.get(family, ())
+        return max(len(qs) for w, qs in cap_table()[family].items() if w not in stream)
     prefix = FAMILIES[family][0][0] - BLOCK
     return (N_CODES - prefix) // BLOCK - (2 + ZONE)
 
@@ -201,7 +210,7 @@ def ids(family, world, generation):
 def all_ids(family, world):
     return [
         pid
-        for g in range(generations(family))
+        for g in range(generations(family, world))
         for role in ids(family, world, g).values()
         for pid in role
     ]

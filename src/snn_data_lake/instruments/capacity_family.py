@@ -201,7 +201,13 @@ def smallest_k_id(pid):
 
     family, world, _ = parse(pid)
     learner, its = incumbent(), items(pid)
-    others = [t for o in pg.all_ids(family, world) if o != pid for t, _ in items(o)] + [""]
+    mine = quad(
+        pid
+    )  # every OTHER served id of the world, role or not (a stream world serves spares)
+    others = [
+        t for q in layout(family, world)["problems"] if q and q != mine for t, _ in quad_items(q)
+    ]
+    others += [""]
     keys = [lift_keys(r) for r in item_ranks(learner, [t for t, _ in its])]
     silent = [lift_keys(r) for r in item_ranks(learner, others)]
     ys, n = [learner.responses.index(y) for _, y in its], len(learner.responses)
@@ -276,9 +282,6 @@ def parents(problems):
     return out
 
 
-SEARCH_WINDOW = 12  # TRAIN and EXAM ids are chosen among the first 12 served positions
-
-
 def _taught_class(par, p, taught):
     """0 when every reused code's parent is in `taught`, 1 when at least one is, 2 when none is."""
     hits = [v in taught for v in par[p].values()]
@@ -287,42 +290,68 @@ def _taught_class(par, p, taught):
 
 def block_roles(problems, generations=STREAM_G, k=STREAM_K):
     """The stream block rule (amendment 5): {index: position} over a world's served list, or None when the
-    world serves fewer than 2G + 2K(G - 1) ids. One role per served id (no id in two roles; none taught after
-    it was sat). The "parents" of a position are the earlier positions holding its reused (context) codes.
+    rule cannot be met. One role per served id (no id in two roles; none taught after it was sat), so
+    EXAM(g) = TRAIN(g + 1) never happens. The "parents" of a position are the earlier positions holding its
+    reused (context) codes.
       TRAIN(g), index 10g, and EXAM(g), index 10g+9, g = 0..G-1: TRAIN positions increase with g (the carried
-        home meets them in draw order); all 2G come from the first SEARCH_WINDOW served positions, chosen by an
-        exhaustive search that maximises, in this order: EXAM ids whose parents are ALL TRAIN ids taught
-        through g (EXAM(g) is sat on a copy after TRAIN g); EXAM ids with AT LEAST ONE taught parent; TRAIN ids
-        with at least one parent taught before g; TRAIN ids with all. Ties go to the smallest tuple
-        (TRAIN(0), EXAM(0), TRAIN(1), ...).
-      KEEP(g) 10g+1..10g+K, then REDRAW(g) 10g+K+1..10g+2K, g = 0..G-2 in order (the last generation takes
-        no decision): the smallest served positions not yet used.
-    Deterministic in the served list alone."""
+        home meets them in draw order). REQUIRED: every parent of EXAM(g) is a TRAIN id taught through g
+        (EXAM(g) is sat on a copy after TRAIN g); a world with no such choice gets None (no roles; it goes back
+        to A and B, never swapped). Among the choices, an exhaustive search over every served position takes
+        the most TRAIN(g), g >= 1, with at least one parent taught before g, then the most with all, then the
+        smallest tuple (TRAIN(0), EXAM(0), TRAIN(1), ...).
+      KEEP(g) and REDRAW(g), g = 0..G-2 (the last generation takes no decision): the smallest unused served
+        positions in order, dealt alternately KEEP, REDRAW, KEEP, REDRAW, ... (slots 1, 4, 2, 5, 3, 6), so
+        the two sets of a decision interleave in draw order.
+    Deterministic in the served list alone; reads no learner output."""
     served = [p for p, q in enumerate(problems) if q]
     if len(served) < 2 * generations + 2 * k * (generations - 1):
         return None
-    par, window, best = parents(problems), served[:SEARCH_WINDOW], None
-    for trains in itertools.combinations(window, generations):
-        tclass = [_taught_class(par, t, set(trains[:g])) for g, t in enumerate(trains)]
-        rest = [p for p in window if p not in trains]
-        for exams in itertools.permutations(rest, generations):
-            eclass = [_taught_class(par, e, set(trains[: g + 1])) for g, e in enumerate(exams)]
-            score = (
-                -eclass.count(0),
-                -(eclass.count(0) + eclass.count(1)),
-                -(tclass.count(0) + tclass.count(1)),
-                -tclass.count(0),
-                tuple(x for pair in zip(trains, exams, strict=True) for x in pair),
-            )
-            if best is None or score < best[0]:
-                best = (score, trains, exams)
+    par, best = parents(problems), None
+    for trains in itertools.combinations(served, generations):
+        rest = [p for p in served if p not in trains]
+        options = [
+            [e for e in rest if _taught_class(par, e, set(trains[: g + 1])) == 0]
+            for g in range(generations)
+        ]
+        if not all(options):
+            continue
+        exams = _distinct_smallest(options)
+        if exams is None:
+            continue
+        tclass = [_taught_class(par, t, set(trains[:g])) for g, t in enumerate(trains)][1:]
+        score = (
+            -(tclass.count(0) + tclass.count(1)),
+            -tclass.count(0),
+            tuple(x for pair in zip(trains, exams, strict=True) for x in pair),
+        )
+        if best is None or score < best[0]:
+            best = (score, trains, exams)
+    if best is None:
+        return None
     _, trains, exams = best
     roles = {10 * g: t for g, t in enumerate(trains)} | {10 * g + 9: e for g, e in enumerate(exams)}
     rest = iter(p for p in served if p not in roles.values())
+    order = [s for pair in zip(range(1, k + 1), range(k + 1, 2 * k + 1), strict=True) for s in pair]
     for g in range(generations - 1):
-        for slot in range(1, 2 * k + 1):
+        for slot in order:
             roles[10 * g + slot] = next(rest)
     return roles
+
+
+def _distinct_smallest(options):
+    """The lexicographically smallest tuple (e_0, e_1, ...) of distinct picks, e_g from options[g]."""
+
+    def walk(g, used):
+        if g == len(options):
+            return ()
+        for e in options[g]:
+            if e not in used:
+                tail = walk(g + 1, used | {e})
+                if tail is not None:
+                    return (e, *tail)
+        return None
+
+    return walk(0, frozenset())
 
 
 def role_report(problems, roles):
@@ -419,7 +448,9 @@ def digest(family, world, learner=None):
     ):  # the construction, never the committed table
         if q is None:
             continue
-        pid, its = f"gen.{family}.{VERSION}.w{world}.i{10 * p}", quad_items(q)
+        its = quad_items(q)  # a stream world's rows are labelled by served position, not by an id
+        stream = world in STREAM_WORLDS.get(family, ())
+        pid = f"p{p}" if stream else f"gen.{family}.{VERSION}.w{world}.i{10 * p}"
         keys = cc.current_keys(learner, [t for t, _ in its])
         rows.append([pid, its, [list(map(list, k)) for k in keys]])
     blob = json.dumps([VERSION, stream_key(family, world), rows], sort_keys=True)
@@ -555,7 +586,13 @@ def table_content_digest(family, worlds=WORLDS):
     }
     qs_by_world = {w: qs for w, qs in doc["table"][family].items() if w in keep}
     rows = {w: [q for q in qs if q] for w, qs in qs_by_world.items()}
-    index = {w: [10 * p for p, q in enumerate(qs) if q] for w, qs in qs_by_world.items()}
+    stream = {
+        str(w) for w in STREAM_WORLDS.get(family, ())
+    }  # positions there, not TRAIN-only indices
+    index = {
+        w: [(p if w in stream else 10 * p) for p, q in enumerate(qs) if q]
+        for w, qs in qs_by_world.items()
+    }
     refused = doc["provenance"]["refused"][family]
     blob = json.dumps([family, rows, index, refused], sort_keys=True)
     return hashlib.sha256(blob.encode("ascii")).hexdigest()
@@ -595,6 +632,7 @@ def self_check(worlds=None):
     witness re-read against every other served id; the draw and text rules; on a stream world the block
     rule's role counts (E5.8 (a)). Printed, never typed."""
     learner, worlds = incumbent(), worlds or TABLE_WORLDS
+    assert len(pg.CAP_ROLES["keep"]) == len(pg.CAP_ROLES["redraw"]) == STREAM_K, "K in two places"
     for family in FAMILIES:
         for world in worlds[family]:
             lay = layout(family, world)
@@ -619,11 +657,13 @@ def self_check(worlds=None):
                 roles = stream_roles(family, world)
                 if roles is None:
                     print(
-                        f"  block rule: REFUSED, {len(served)} served < {2 * STREAM_G + 2 * STREAM_K * (STREAM_G - 1)} needed"
+                        f"  block rule: REFUSED ({len(served)} served; needs "
+                        f"{2 * STREAM_G + 2 * STREAM_K * (STREAM_G - 1)} and every EXAM parent taught)"
                     )
                 else:
                     assert len(set(roles.values())) == len(roles), "one role per served id"
                     rep = role_report(lay["problems"], roles)
+                    assert rep["exam"]["all"] == STREAM_G, "every EXAM parent a taught TRAIN id"
                     print(
                         f"  block rule: {len(roles)} role ids, unused {len(served) - len(roles)}; parents taught: EXAM {rep['exam']}, TRAIN {rep['train']}"
                     )
