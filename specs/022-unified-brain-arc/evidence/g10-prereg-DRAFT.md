@@ -1,4 +1,4 @@
-# G10 / T128 -- compounding, self-improving, recursive; self-directed multi-step problem solving: campaign pre-registration (DRAFT r22)
+# G10 / T141 -- compounding, self-improving, recursive; self-directed multi-step problem solving: campaign pre-registration (DRAFT r23, pilot-protocol freeze candidate)
 
 > **Status: DRAFT. Nothing in this file is frozen, and nothing has been run.**
 > - Written 2026-12-05 in a cloud thread against `origin/main` `f37dd1bf`. No brain, test, battery or gate was run.
@@ -82,7 +82,9 @@
 >   are superseded by this.
 > - Every value marked OWED is filled by the pilot (section 8) or by a named open item (section 10). No seed block is
 >   claimed. No data may be read for a claim until this file is frozen with both reviewers' confirmation.
-> - The row's ids (G10, T128) are provisional until the plan amendment is ratified.
+> - The row's ids are G10 / T141: `main`'s plan row "G10 / T141" (`PLAN-FINAL-2026-09-02.md`, added 2026-12-10 on the
+>   owner's "Add row G10 (decision 4)."). Renumbered 2026-12-14 (r23) from T128, which `main` gave to CI-IN on
+>   2026-12-01. Commits and records before r23 say T128; they mean this row.
 
 ## 0. Null-scale record (P8 amendment item 1), to be completed at disposition
 

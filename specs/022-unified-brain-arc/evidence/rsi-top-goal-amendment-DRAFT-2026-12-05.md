@@ -202,7 +202,7 @@ external value.
 
 ## 3. The row (text for ratification; ids provisional until freeze)
 
-- **G10 / T128 -- compounding, self-improving, recursive; and self-directed multi-step problem solving (THE
+- **G10 / T141 (renumbered 2026-12-14 from T128, which `main` gave to CI-IN on 2026-12-01) -- compounding, self-improving, recursive; and self-directed multi-step problem solving (THE
   TOP-PRIORITY ARC AFTER G9; owner 2026-12-05).** Scratch brains only (throwaway homes, never the live lake). A
   stream of problems drawn fresh per generation from G2's contract.
   - **Part (a), self-directed multi-step problem solving.** The brain picks a question from its own records, works on
@@ -366,7 +366,7 @@ can close a strict-boot lake). The first write of this kind on the REAL lake is 
 | file | change |
 |---|---|
 | `specs/022-unified-brain-arc/PLAN-FINAL-2026-09-02.md` | G10 row after G9; one dated note under "Not claimed: reasoning" (D8); Part F reds G-R10 |
-| `specs/022-unified-brain-arc/tasks.md`, `spec.md` | T128 [G10]; one FR and one SC |
+| `specs/022-unified-brain-arc/tasks.md`, `spec.md` | T141 [G10] (was T128 until 2026-12-14); one FR and one SC |
 | `README.md` | one sentence after the deciding path: G9 closes the engine, G10 is the arc after it (D2) |
 | `docs/POLICIES.md` | nothing now (D7) |
 | `docs/SELF_IMPROVEMENT_RESEARCH.md` | nothing (D8) |
