@@ -189,6 +189,12 @@ EXEMPT = {
         "reached from a live root. Consumers: tests/test_ci1_preseed.py, run_selfchecks and the CI1 calibration script. "
         "Retire with CI1's terminal record.",
     ),
+    "g11_cost": (
+        "permanent",
+        "G11 / T142's cost instrument (evidence/g11-cost/PREREG-G11-DRAFT.md): constructs the reservoir, reader and "
+        "save/restore at each pool size in a scratch home and fits per-unit slopes and exponents. A governed measurement "
+        "instrument, not a mechanism, never reached from a live root. Consumers: tests/test_g11_cost.py and run_selfchecks.",
+    ),
     "ci1_store_audit": (
         "permanent",
         "CI1's closed store-audit census (CI1 PREREG v6, frozen sha256 1ee6d48e...d408, s3.8): enumerates sequence-holding "
