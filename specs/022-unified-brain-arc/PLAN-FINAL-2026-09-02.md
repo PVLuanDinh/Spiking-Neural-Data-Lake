@@ -1957,6 +1957,14 @@ and `Brain._sleep_caps` holds `structural` only. The sleep tick keeps `Structura
 
   G-R5.
 
+  *DATED 2026-12-14, a readout that forgets (Owner, 2026-12-11 02:15 CST, in the project chat, verbatim: "Readout
+  that forgets by design is not acceptable"; recorded in the engine design d2.7/d2.8 and listed as owed here by
+  `evidence/engine-design-review-1210/landing-list-2026-12-11.md`, group 3 (b)):* no readout variant, tuning rule or
+  correction path in this row may be adopted if it loses taught items by design (for example a decaying or
+  capacity-evicting readout). A variant that loses items is a red under P4b, not a trade-off to weigh against its
+  gain. Measured, unintended losses are read under the per-seed bars of the reader row (T131) and the saved-answer
+  rule below; this line adds no new read.
+
   *DATED 2026-12-11, the correction rule (Owner, 2026-12-10, verbatim: "Add a correction rule to row G5 once
   decision 6 is answered". Owner, 2026-12-11 03:31 CST, in the project chat, verbatim: "I approve of any decision as
   recommended, save that as a rule too."):* decision 6 of the engine design review asked whether a teacher's
@@ -2250,6 +2258,57 @@ plan cites their recommendation as the coordinator relayed it (note N33 in
 - Later, a dated line may allow a measured, fully recoverable repair path for a single mechanism only.
 
 Nothing here is built, run or pre-registered. Reviewers C and D have not read this wording.
+
+**Owner decisions settled as recommended (2026-12-14).** *DATED 2026-12-14 (Owner, 2026-12-11 03:31 CST, in the
+project chat, verbatim: "I approve of any decision as recommended, save that as a rule too."; owner, 2026-12-14
+16:18Z: "Have cloud sessions finish all the steps in the revised SNDL Engine"):* the open owner items in the engine
+design d2.8 (section 5, rows P6f, P13d, P9e, P11b) were put to two independent reviewers of the cloud finish thread
+(reviewer A, plan and owner-goal lens; reviewer B, skeptic and code-as-built lens) on 2026-12-14. Where they agreed,
+the joint text below is the answer; where they differed, the line says which way and why. Decisions 2 and 6 were
+already answered on 2026-12-11 (above and in row G5) and both reviewers confirmed them. Nothing here is built, run,
+pre-registered or switched on, and no live use follows from it. Under the owner's rule each first live use, when
+its preconditions are met, proceeds one at a time on both reviewers' recommendation and is reported to the owner
+after.
+- **A presized twin that ties growth (design section 5 item 1, review decision 1).** Fixed before data: a tie means
+  growth is not credited at that size. Its implementation stays as a dev arm (P4d: a measured null never deletes an
+  owner-drawn part), the presized twin is the incumbent at that size, and one 10x retest on the unit axis is owed.
+  A cost leg (G11) is required before any tie is read. Retiring growth outright stays the owner's. (A would have waited for the
+  result; B argued the reading must be fixed pre-data; A's own text gives the same reading, so it is fixed now.)
+- **Wiring rule in the first slice, and inside the reservoir (row P6f, decision 7 and question S).** The first slice
+  has a dated waiver of decision C: plain random wiring, recorded as "waived", never "met". Inside the reservoir the
+  uniform join draw stays as a labelled interim ("not decision C") until born units have positions and a rule-drawn
+  join has beaten a random draw. G-R4 (T2, T4) still decides decision C's parts; a positive T2 reopens the waiver.
+  Reported to the owner as a narrow reading of question S.
+- **Sleep install of a certified answer (row P13d).** Allowed, bound to its label: SOLVED-INSTALLED is kept out of
+  every growth and learning count, or carries a learned-only arm. First live use waits for the night caller (not
+  built), a guard read on unplanted answers on a copy of the live lake, and the certificate timing row at 2,048 lines.
+- **First live uses (design section 5 item 6).** One at a time. Common preconditions: lake backed up and the restore
+  tested on a scratch copy; the decision-2 trial-on-copy guard wired, not dormant; the retention read over every
+  solved actor (gap ii) built; the selected battery and goldens green on the owner's machine; any brainstem file
+  change carries both reviewers' recommendation. Per use: filtered births need the
+  P5b breadth row, a second fixture and gap iii; a join needs the NOCOIN contrast read, at most 1,024 units, a loud
+  refusal (with a red) where `Brain._restore_reservoir` today boots a fresh pool on a refused record, and the join-wait
+  starvation count, and its report says in plain words that joins go live without the coin until the NOCOIN arm
+  reads; the reader band, bind marker and cold teaching need T131 part B's per-seed bound and the P9e reader choice.
+- **Sign rule past 1,024 units (section 5 item 7).** The `JOIN_GROWTH_LIMIT` hold stays. The rule is reviewers C and
+  D's pre-data amendment, which chooses between A's measured mean-weight read at 1,024, 2,048 and 4,096 units and
+  B's change of the sign forcing to balanced E:I scaling read on harm, not mean weight. That the ruling is C and D's
+  rests on the coordinator's note N12 alone.
+- **The coin=True re-pointing code (section 5 item 8).** Kept as a dev arm (the NOCOIN contrast needs it). Owed on
+  the join branch (B; A did not object): defaults become `coin=False` (or keyword-required) with a red, since `draw_join`,
+  `join_fed_unit` and `KernelLsmPool.join` default to re-pointing today. Deletion only after NOCOIN reads NULL and
+  one 10x retest (P8).
+- **Out-of-trial deposit guard (section 5 item 9, gap iii).** Build approved, dormant, as a refusal (not a
+  disclosure): any out-weight write to a unit in a solved actor's freeze set outside a trial is refused, one planted
+  red per path, warm reads stated as not covered. The G3 thread writes the hazard and the reds first.
+- **One reader and one growth form (row P9e).** A two-stage A/B is written pre-data now and adopted later: stage 1,
+  the reader (E.S1 against `label_margin_v1`), judged on T131 part B's per-seed bar with task B learned; stage 2,
+  under the adopted reader, the growth form (reader widened by joined units; grown units inside the readout; G10
+  rung C) at a matched unit budget against a presized twin and a random-unit arm, read on solve, the decision-2
+  trial and G11 cost. Nothing live may bind both reader lines. Adoption waits for T131 part B and P5b.
+- **Who answers an input that names no problem (row P11b).** Interim default: chat stays on G0's learned route;
+  posed readers answer only when the input names their problem. Any router is a new mechanism and waits for a G5
+  return-path owner.
 
 **Order and limits.**
 - **Order:** G0; G1 alongside it (the session's call on "R0 first", since G1 needs no chat repair);
