@@ -1,6 +1,7 @@
-# P11b: who answers an input that names no problem, design DRAFT d0 (2026-12-14)
+# P11b: who answers an input that names no problem, design d1 (2026-12-14; d0 + lens A/B folds, built)
 
-Status: DRAFT, UNCERTIFIED, not frozen. Pre-data: no run, no seed, no live use. Engine design d2.8 row P11b (K4).
+Status: d1, UNCERTIFIED. Lens A and lens B: CONFIRM WITH FOLDS on d0 (e3339514f); every fold is taken below
+(record: `P11B-REVIEW-1214.md`). R1 is built on this branch. Pre-data: no run, no seed, no live use. Engine design d2.8 row P11b (K4).
 Written by the cloud thread "Write the P11b G0-route design" on branch `claude/project-thread-h28mom` (off PR 79,
 `claude/project-thread-6o3uf8` at 27d1b72ea). Every quoted line names its source; anything not settled is marked
 **OWED**.
@@ -51,10 +52,14 @@ there. The leak exists in scratch brains only: the G9 campaign, the G5/G3 instru
 Those are exactly where G-R9 reads "the brain's own next answer" and the retention endpoint, so it matters before any
 G9 seed. No registered datum was read for this finding; it is from the code.
 
-A second, smaller inconsistency follows from the same line: the chat checkpoint encodes `_g9_context`, and replay
-sets it from the last replayed posed event but a bounded boot from a checkpoint with no posed event after it keeps
-whatever the checkpoint held. Pre- and post-restart chat answers then depend on where the checkpoint fell (G-R9 (vi)
-reads answers across a restart).
+*Withdrawn in d1 (lens B):* d0 claimed a second, restart order-dependence. It is not true as built: the checkpoint
+encodes `_g9_context`, replay before the checkpoint returns early and later posed events reset it, so a live and a
+restarted brain hold the same context (`test_posed_checkpoint_and_pending_event_survive_real_restart` asserts that
+parity). What does survive a restart is the leak itself: the restarted chat still consults the last posed actor.
+
+Lens B's probe on e3339514f (scratch home): with one grown unit whose out-weight is 1e4 on a non-baseline label,
+`route_text` changed label right after the bind, and one `brain.brain.teach(...)` changed both `actor.units` and
+`factory["units"]`.
 
 ## 2. Options
 
@@ -75,19 +80,25 @@ return path's effect from leaking into turns that name no problem.
 
 ## 3. The build (R1)
 
-Two lines in `engine/brain.py`, nothing else in production code:
+Three lines in `engine/brain.py`, nothing else in production code:
 
 1. `_g9_publish_context(actor)`: keep the carrier update (`_g9_carriers`, which the checkpoint needs) and set
    `self.brain._ixn._g9_context = None` instead of the actor's context. The posed door's named effect never used the
    chat context (`_effect` reads through the actor's own reader), so the named path is unchanged.
 2. `_g9_replay_event`: the same for replay (`staged._g9_context = None`), so live and replayed brains agree, and a
    checkpoint taken between events always holds None.
+3. `_g9_stage_registry`: drop a context that a pre-R1 scratch checkpoint still holds, at boot (lens B fold 3),
+   since the non-posed replay path never clears it.
 
-`chat_grown_drives`, `chat_grown_deposit` and `sync_actor_context` stay as they are: each already returns at once when
-the context is None. They stay reachable as modules (the dormancy gate reads imports, not values), and a later R2
-design may use them. No new API is added: a test or instrument that wants a NAMED chat-side read of one problem's
-grown units sets the context itself, as `test_learned_return_changes_brains_own_next_answer_untrained_and_random_do_not`
-already does for its zero-born and random controls.
+`chat_grown_drives`, `chat_grown_deposit` and `sync_actor_context` stay as they are; each returns at once when the
+context is None. Stated plainly (lens A fold 3, P3): under R1 no production path sets a context, so in production
+these three are DORMANT: `chat_grown_drives` adds zeros and the other two return at once. They are reached only by
+named reads that install a context themselves (tests, and any instrument that says so). Disposition: dormant pending
+R2 (section 6), which either wires them as its router's chat side or deletes them. Lens A asked that the rule
+census entry (`tools/rule_census.json`, `readout/posed_problem.py::chat_grown_deposit`) carry this; that entry records
+the rule's locality ("delegated", gradient-claim gate), which R1 does not change, so the dormancy is recorded here and
+in the PR, not in the census. No new API is added: a named chat-side read sets `_ixn._g9_context = actor_context(actor)`
+itself.
 
 ## 4. Reds and changed tests
 
@@ -97,30 +108,47 @@ New file `tests/test_p11b_unnamed_input.py` (pool tier, private scratch brain, s
 - **P11b-R1 (answer).** Bind a posed actor whose grown units drive a non-baseline label strongly; teach it once through
   the posed door. A chat `route_text` on an unrelated line equals its value before the bind. Red on R0 (the grown
   units flip it), green on R1.
-- **P11b-R2 (no out-of-trial write).** After a posed teach, run one chat teaching turn (`Brain.teach` / the R2 chat
-  path) with a label the grown units are eligible for. The actor's `units` (out-weights included) and its
-  `factory["units"]` are byte-identical before and after. Red on R0 (`chat_grown_deposit` + `sync_actor_context`
-  move them), green on R1.
-- **P11b-R3 (restart).** After a posed event, a fresh process (the existing restart helper) gives the same chat
-  answer as before restart on the R1 line, and `_ixn._g9_context` is None in both.
+  The same test then installs the actor's context by hand (a named read) and the answer DOES flip, so the red is not
+  vacuous.
+- **P11b-R2 (no out-of-trial write).** After a posed teach and a checkpoint, run one chat teaching turn
+  (`brain.brain.teach`, the R2 chat path) with the label the grown unit drives. The actor's `units` (out-weights
+  included), its `factory["units"]` and the chat learner's `_g9_carriers` are identical before and after; then a
+  fresh process REPLAYS that chat event and its carriers still equal the pre-turn ones (lens A fold 5). Red on R0
+  (`chat_grown_deposit` + `sync_actor_context` move them), green on R1.
+- **P11b-R3 (restart).** Bind, teach, checkpoint, restart (lens A fold 6, lens B fold 2): the restarted state equals
+  the live one AND holds no posed context. On R0 the parity half passes and the no-context half reds.
 - **Named path unchanged.** The posed door's own answer to its teach and read sources is the same on R0 and R1 (the
   existing `tests/test_g9_posed_actor.py` posed tests stay green unchanged, except the one below).
 
 Changed test: `test_learned_return_changes_brains_own_next_answer_untrained_and_random_do_not` read the return path's
-effect through chat after `_teach` with no name (R0). Under R1 it names its read: it sets the actor's context
-(`actor_context(actor)`) for the intact read, as it already does for its neutered, zero-born and random reads, and
-clears it after. Its claim (a learned return changes a grown output that the untrained and random controls do not) is
-unchanged. Its docstring gains one line saying the read is named.
+effect through chat with no name (R0), and its neutered read went through `brain._g9_publish_context(actor)`, which
+under R1 installs None and would make the neutered control equal baseline for free (lens A fold 1, lens B fold 1). Under
+R1 it sets `brain.brain._ixn._g9_context = actor_context(actor)` itself for the pre-teach read, the intact read and
+the neutered read (after `return_neutered = True`), and clears it at the end. Its claim (a learned return changes a
+grown output that the untrained and random controls do not) and every assertion are unchanged.
 
-Planted check of the reds (before the fix): each red is run on the R0 code and must fail; the record says so with the
-failing assertion.
+**OWED to the G5 owner (lens A fold 2).** That test shows the return path through a chat-side named read only. A
+production assertion that the return path changes the posed door's OWN next answer (a posed `read` with the return
+intact against `return_neutered=True`) is PD-R4, which belongs to D2 and has not run (engine design d2.8 row P11c).
+This design does not add it.
+
+Planted check of the reds (done, 2026-12-14, on e3339514f, R0 code, scratch home): R1 failed at the answer
+(`'GREET' == 'INTEROCEPT'`: the grown unit flipped the unnamed answer); R2 failed at `actor.units` (out-weight
+10000.0 -> 10000.022 after one unnamed chat turn); R3 failed at the no-context assertion (parity half passed, as
+lens B predicted). On R1: the three reds and `tests/test_g9_posed_actor.py`, `test_g9_growth_adapter.py`,
+`test_g9_live_home_boot.py` pass (37 tests).
 
 ## 5. What this does not claim
 
 - Nothing about whether chat SHOULD ever use grown units; that is R2 and waits.
 - Nothing on the live lake changes (no posed actor exists there).
-- No G9, G5 or G3 result moves: no deciding read has run with chat reading grown units. Any dev look that did read
-  chat with a posed actor bound (none found on this branch) is to be re-read under R1 before it is cited.
+- No G9, G5 or G3 result moves: no deciding read has run with chat reading grown units, and lens B found no
+  production instrument that reads chat while an actor is bound (growth_loop and the census go through the posed
+  door only). Any dev look that did is to be re-read under R1 before it is cited.
+- G10 is affected in text (lens A fold 4): the G10 selection-learning row's S1 arms "switch only the GROWN output
+  deposit (`chat_grown_deposit`)" (`g10-selection-learning-row-DRAFT`), and the G10 live-retention read names the
+  chat sync path as its hazard (`g10-live-retention-read-PREDATA`). Under R1 that deposit fires only on a named read,
+  so both drafts must name their context, or carry a dated line against R1, before they freeze.
 
 ## 6. R2 (a router) preconditions, recorded only
 
@@ -128,9 +156,11 @@ Not designed here. Before any pre-registration: (a) a G5 return-path owner is st
 stage-1 reader is adopted, so the router chooses among one kind of reader; (c) the gap-iii out-of-trial guard is
 built, so a router can never write into a solved actor; (d) G10 rung C's routing record, since composition is a
 router over solved actors; (e) a cost row in G11 (a router that scores every posed actor per chat turn is O(actors)
-per turn). Its incumbent is R1 (G0's learner), per plan row G0.
+per turn); (f) it is charged against R1 by a neuter A/B (P3) with a fresh-process red in the form of G-R9 (vi);
+(g) a P4b red: a router's answer never moves the held answers of any solved actor (the gap-ii retention read). Its
+incumbent is R1 (G0's learner), per plan row G0.
 
 ## 7. Review
 
-**OWED**: lens A (plan and owner-goal) and lens B (skeptic, code as built) confirm or fold. Record:
-`P11B-REVIEW-1214.md` in this folder.
+d0 reviewed by lens A (plan and owner-goal) and lens B (skeptic, code as built), both CONFIRM WITH FOLDS; folds
+taken in d1 as listed in `P11B-REVIEW-1214.md`. d1 and the build go back to both lenses for a hash confirm.
