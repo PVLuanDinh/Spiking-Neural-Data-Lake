@@ -2821,3 +2821,27 @@ Those eight problems include PD-P1 and the five Part D cells' problems (i.S0C0, 
   L1 double count; L2 producer disclosure). Every item is folded in the text above and in code: the EXEMPT row is
   dropped (the retire condition sits beside the REGIONS entry), the probe counter, any-refusal = CellHalt, preflight's
   reader map, the two reds, the PD-R2 leg and the ceiling predictions. The fold commit and the binding follow below.
+
+### AMD-6.5 Source binding for the dev block (dated 2026-12-14)
+
+`SOURCE_BINDING` in instruments/g5_part_d_campaign.py is set to the LF sha256 of every bound source on the committed
+bytes of 387e43d5 (PR 25, the review-fold commit; the binding commit itself changes only the campaign module, which
+is recorded, never bound) and the brain-factory pool pin over all 32 registered seeds. `binding_ok()` and
+`pool_pin_ok()` are both True on this tree (cloud, Linux). Sources:
+  - `instruments/g5_part_d_adaptors.py` 36f88414222056e38f4893316b22fed38cd93f9448654be6724eb11ee5c24cab
+  - `instruments/g5_part_d_cells.py` 0f6a2c5bfc35b88eb02e33a15c42c193c162dbf453a4e5300edf5cc079d4df93
+  - `instruments/g5_part_d_reading.py` 683f64fde1189956678398a76e02cf5d70689d552afe4886db289835d097407a
+  - `instruments/g5_readout_cells.py` 129c048e3116a169a7b1a84b76307a4570830f80c1ecd5ae0aa59a938edd5bdd
+  - `readout/interaction_learning.py` ead03e86523f50f62c22e416ace19130f818739de1682ee7dbb17ee89a2f86ce
+  - `readout/event_code.py` 2e123eebb985a04d9d127685a5f1053e7bfb26629837cbfe79aa2499d2975373
+  - `reservoir/recurrent_pool.py` 4ee0bfede1379f783cc84bc25cfdef76761005965edcb39732a57a1c5b1581ee
+  - `engine/brain.py::RESERVOIR_SEED_BASE` 514653d3700cddfdb380ba56a30c31c43d0279418bd5a886cfcea7cdb076970d
+  - `engine/brain.py::RESERVOIR_SEED_MAX` 6ad4ed12aa7e9b70dfd021bbc3c6040643b19a0d027ceae8cbac93c60799f21c
+  - `engine/brain.py::reservoir_recording_seed` ef25da061b3ad6f7d881eb6c2724930ad86e6ee1bb774c75661a373de498afc0
+  - `engine/brain.py::make_reservoir` 8ed7a1d4972350c8873857f5de7da6639b10c70b12f7b8c55ebcf257a397dc9d
+- Pool pin (crc32 of make_reservoir(seed)'s pre, w, w_in): 11410 2667571426, 11411 1830760856, 11412 251179177, 11413 1209691562, 11414 3347589428, 11415 1282717324, 11416 4074521113, 11417 1670302535, 11418 3033985736, 11419 3450416256, 11420 3065907350, 11421 661302383, 11422 1463743368, 11423 2376685523, 11424 4183097036, 11425 1993776052, 11510 3214576453, 11511 1987528265, 11512 4124453716, 11513 336834002, 11514 144655639, 11515 4132109368, 11516 112669534, 11517 3461884860, 11518 2025497830, 11519 3970964285, 11520 795206401, 11521 1445602659, 11522 4224535204, 11523 3788171530, 11524 3433813433, 11525 593473404. The dev seeds' values equal AMD-4.1's, so the
+  factory pools are unchanged since Dec 5.
+- What it licenses: admission of the dev block 11510-11517 (reserve 11518-11525 in order) with the lead's written go.
+  It licenses no confirmatory seed (READOUT_HOLD stays). Any byte change to a bound source voids it; the PC run must
+  check out exactly the pushed head. The run is a dev diagnostic under AMD-4.2 (no PD-R key, every touched seed
+  EXPOSED by a dated commit after it).
