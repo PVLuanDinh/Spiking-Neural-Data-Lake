@@ -458,3 +458,126 @@ Pre-data: no 3e read has been made on any learner. This replaces amendment 2, po
 4. **OWED (G3 is the certificate's owner):** derive the stack-ON basis with protected lines, so that a protected
    stack-ON learner becomes measurable. Until then a protected stack-ON 3e read stays NOT MEASURABLE. Owed line
    logged here; the build is G3's.
+
+## Dated amendment 5 (2026-12-14, PROPOSED for A and B; pre-data): the `cap4r` stream block rule and worlds 100-123
+
+Asked for by the G10 pre-registration's pilot start condition 8e E5.8 (a)-(d) (`g10-prereg-DRAFT.md`, frozen
+2026-12-14 as a pilot protocol). It lifts section 3's "KEEP, REDRAW and EXAM slots are refused" for `cap4r` on
+the STREAM worlds only. Nothing here has run on a learner; no seed is read. Code: branch
+`claude/project-thread-47j6si-cap` (off draft PR 44 `46094d50`); the sha of the folded build is in the
+commit that carries this text. Reviewed by two lenses (protocol, code-as-built) on the first cut; both
+CONFIRM WITH FOLDS; the folds are in this text and in the code (A1-A6, B1-B5 below).
+
+1. **Worlds.** `cap4r` stream worlds are 100-123, world = 100 + the seed's position in the pilot block
+   53000-53023 (8e E1). Every one is committed in `readout/capacity_table.json`, the reserve worlds 116-123
+   too; no world is swapped. Worlds 0 and 1 stay TRAIN only and are unchanged in content (G2's golden table
+   and set digests stand). `cap4` has no stream worlds.
+2. **Ids and slots (family-scoped).** On a stream world an id is `gen.cap4r.v1.w<world>.i<10 g + slot>`:
+   TRAIN 0, KEEP 1-3, REDRAW 4-6, EXAM 9 (K = 3). Slot 3 is KEEP here; in v1's conveyor it is REDRAW. Any
+   other slot is refused by the parser; any index the committed role map does not hold is refused at resolve
+   (generations past G, and KEEP/REDRAW of the last generation, which takes no decision). On every other
+   world any slot but 0 is refused, as before.
+3. **One role per served id: IN FORCE.** No served id takes two roles, and none is taught after it was sat.
+   EXAM(g) = TRAIN(g+1) (test-then-train) is NOT adopted. So E4's arithmetic stands as written: 2G + 2K(G-1)
+   = 18 ids per world at G = 3, K = 3 (E5.8 (d)). A later TRAIN may still share a CODE with an earlier EXAM,
+   KEEP or REDRAW id (the draw reuses codes, not ids); any retention reading names this limit.
+4. **The rule (`capacity_family.block_roles`), deterministic in the committed served list alone; it reads
+   no learner output, is fixed before seed 53000 and is never re-run after a read.** "Parents" of a served
+   position = the earlier positions holding its two reused (context) codes (exactly one each under the draw
+   rule; None when that holder was end-refused).
+   - TRAIN(g), index 10g, g = 0, 1, 2: positions increasing with g (the carried home meets them in draw order).
+   - EXAM(g), index 10g + 9 (sat on a copy after TRAIN g): REQUIRED, every parent is a TRAIN id taught
+     through g. A world with no such choice gets no roles; the pilot does not start and the world rule returns
+     to A and B (E5.8 (b)).
+   - Among the choices meeting the requirement, an exhaustive search over every served position takes, in
+     order: the most TRAIN(g), g >= 1, with at least one parent taught before g; then the most with all; then
+     the smallest tuple (TRAIN(0), EXAM(0), TRAIN(1), EXAM(1), TRAIN(2), EXAM(2)). EXAM(g) is the smallest
+     distinct position meeting the requirement for the chosen TRAIN ids. These TRAIN-parent terms are the
+     author's choice, written here so that A and B rule on them.
+   - KEEP(g) and REDRAW(g), g = 0, 1: the smallest unused served positions in draw order, dealt alternately
+     KEEP, REDRAW, KEEP, REDRAW, KEEP, REDRAW (slots 1, 4, 2, 5, 3, 6), so the two sets of a decision
+     interleave in draw order and neither is later than the other by construction. They are not paired
+     redraws of the same context words as in v1 (v1's REDRAW is "as KEEP, other context words"); E6.5's
+     reversal read uses them as two exchangeable draws of the same class, not as matched pairs. A and B to
+     accept that reading or ask for pairing.
+   - Served ids beyond the 18 are spares: no role, no id, never sat. They stay in every "other served ids"
+     silence set (the witness and the smallest-k search read the served table, not the role ids).
+5. **Per-world print (E5.8 (a) and (b)).** The self-check prints, per world, served and refused counts by
+   reason, end-refused count, and "parents taught: EXAM {all, some, none}, TRAIN(g >= 1) {...}"; it asserts
+   one role per id and EXAM all = 3. Result on the committed table (see the commit for the full print):
+   every stream world serves 20 or 21 ids (needs 18), end-refused 0, refusals by the proof only; every EXAM
+   id has all parents taught on all 24 worlds; per-world proof and witness pass on every served id against
+   every other served id. E4 stands (E5.8 (d)).
+6. **Reds** (`tests/test_capacity_stream_block_rule.py`): golden digests of the stream table and the role
+   map; each refusal checked against the layer that refuses it (parser vs role map vs world); one role per id
+   and 18 ids per world; generations are world-aware (3 on a stream world; worlds 0/1 unchanged); a world with
+   too few ids, or with no EXAM whose parents are taught, gets no roles; an end-refused position keeps its
+   place and its code's parent is None; KEEP/REDRAW interleave; the committed role map equals the rule on the
+   committed table.
+7. **Not changed:** the draw, the proof, the witness, the end check, the id grammar of worlds 0/1, CAP_IN_SET
+   (still False: the family stays outside the registered set until G2's author's dated line), and the order
+   of reads (3a). E5.8 is shown only once A and B confirm this text and the code at the named sha.
+
+## Dated amendment 6 (2026-12-14, PROPOSED for A and B; pre-data): `cap4d`, the denser version for rungs 2-3
+
+The G10 pre-registration's freeze scope (r25) and E1 owe "a new family version with more codes" before rungs
+2 and 3 can run: `cap4r` serves at most 21 ids per world, which bounds a claim stream at G = 4 or 5 against a
+selector lag of about 50 generations at rate 0.02 (8e E4). `cap4d` is OFFERED TOWARD that owed row. It has
+more problems, not more codes. It meets the row only if the 14b amendment pins a selector rate whose lag is at
+most 25 generations (with REDRAW) or 39 (without); at 0.02 the row stays OWED. Nothing here has run on a
+learner; no seed is read; it opens no stream world and changes nothing for the `cap4r` pilot or E5.8.
+
+1. **Why not more codes.** A code is an encoder bucket. The encoder serves 44 (N_IN 52, buckets 8-51,
+   `readout/problem_generator.py`), so a version with more CODES would change the encoder, not the family.
+   `cap4d` gets more PROBLEMS out of the same 44 codes by reusing them densely. The class (CAPACITY, XOR
+   items, per-id proof and selective witness, section 2) is unchanged.
+2. **Draw rule (pinned; `readout/problem_generator._dense_candidates`).** String-keyed stream
+   `gen.v1.cap4d.w<world>`.
+   - Problem 0: four fresh codes (redrawn fresh until one is served).
+   - Every later candidate: context codes (c, d) are two codes already in a served problem of the world;
+     labelled codes (a, b) are any two other codes, new or used; redrawn until none of its four texts'
+     UNORDERED code pairs has been met by a served problem (so no text, in either word order, appears under
+     two ids). A code may sit in any number of problems.
+   - The stream ends after 5,000 draws in a row meet a met pair, or (as for every capacity family) after 50
+     candidates in a row are refused by the proof or the witness.
+   - A labelled code may have been met before, as a labelled or a context word. This is the price of density
+     and is named in every reading on `cap4d`: unlike `cap4r`, a `cap4d` problem's labelled words are not
+     always new to the learner.
+3. **Served (committed table, worlds 0 and 1; self-check print in the code commit).** World 0: 195 served,
+   496 refused (all by the proof), end-refused 0. World 1: 198 served, 519 refused (proof), end-refused 0.
+   Every served id passes the proof and the selective witness against every other served id of its world.
+4. **Length it can serve (E4's arithmetic at K = 3, one role per id).** With REDRAW, 8G - 6 ids: G <= 25.
+   Without REDRAW, 5G - 3: G <= 39 (world 0) or 40 (world 1). With test-then-train as well (not adopted;
+   amendment 5 item 3), 4G - 2: G <= 49. All are short of the lag of about 50 at 0.02 and far past the lag of
+   about 5 at 0.20; the claim stream's selector rate and K decide which applies (14b). These counts are for
+   worlds 0 and 1 only: fresh stream worlds print their own bound before any 14b pilot.
+5. **Ids.** `gen.cap4d.v1.w<world>.i<10 x position>`, TRAIN only, positions 0-99 (the grammar's three-digit
+   index). Positions 100 and up are served in the table but reachable only through a dated stream role map
+   (as amendment 5's), which the 14b amendment that runs rungs 2-3 brings with its own stream worlds, its own
+   pilot, and its own block-rule print. `parents` counts a code as taught when ANY earlier holder is taught
+   (under `cap4r` there is only one holder, so amendment 5's role maps are unchanged).
+5b. **What section 2's words mean under `cap4d`.** Section 2 says a selective witness fires "only when this
+   problem's own labelled-position word is present"; that holds for `cap4r`, whose labelled words are new.
+   Under `cap4d` a labelled word recurs, so the witness is conjunctive on the exact word PAIR. The guarantee
+   itself is unchanged and is checked, not assumed: every witness is read against every other served id of the
+   world (end-refused 0 on both worlds), and no word pair is met twice. "Fresh" in sections 3e and 5 means fresh
+   texts (word pairs) under `cap4d`, not fresh words. `cap4d`'s transfer and retention counts are never pooled
+   with `cap4r`'s and never compared against them.
+5c. **Scope of the code change.** `cap4d` is kept OUT of readout's `CAPACITY` tuple (signed instruments that
+   loop over it, `g10_shared_weights` and `g10_why_not_learned`, do not see it; their outputs do not move);
+   readout resolves it through `CAP_ALL`. `capacity_family`'s own reports (self-check, table, `record`) now
+   cover it. `parents` now returns, for EVERY family, the tuple of all earlier holders of a code (taught when any
+   holder is taught); under `cap4r` each code has one holder, the role maps were re-derived and are identical,
+   and the role-map golden was re-scoped to `cap4r` alone (amendment 5 item 7 is read with this line).
+   `generations("cap4d")` stops at 100, the grammar's reach (positions 100 and up have no TRAIN-only id).
+   Latent, disclosed: the self-check's draw check runs on the served list with end-refused entries dropped, so
+   a `cap4d` world with an end-refused holder could fail it falsely; no such world exists (end-refused 0).
+6. **Out of the registered set** (CAP_IN_SET stays False) and with no consumer: nothing calls `cap4d` but its
+   self-check and tests. The dormancy row it rides is the capacity family's (expires 2026-12-31 unless the
+   rung's gates open).
+7. **Cost, disclosed.** Building the table now takes about 9 minutes in the cloud (was under 1); the equality
+   red in `tests/test_capacity_problems.py` rebuilds it, so that test and the module self-check each take that
+   long. No reduction was attempted; A and B may ask for one.
+8. **Reds** (`tests/test_capacity_dense.py`): golden table digest; at least 150 served per world and the draw
+   and text rules; a met unordered pair and a fresh context code are caught; TRAIN-only ids reach positions
+   0-99 and nothing past; out of the registered set; a code taught through any of its holders.
