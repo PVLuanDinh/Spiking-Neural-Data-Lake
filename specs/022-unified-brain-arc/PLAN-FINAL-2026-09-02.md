@@ -2285,11 +2285,11 @@ after.
 - **First live uses (design section 5 item 6).** One at a time. Common preconditions: lake backed up and the restore
   tested on a scratch copy; the decision-2 trial-on-copy guard wired, not dormant; the retention read over every
   solved actor (gap ii) built; the selected battery and goldens green on the owner's machine; any brainstem file
-change carries both reviewers' recommendation. Per use: filtered births need the
+  change carries both reviewers' recommendation. Per use: filtered births need the
   P5b breadth row, a second fixture and gap iii; a join needs the NOCOIN contrast read, at most 1,024 units, a loud
   refusal (with a red) where `Brain._restore_reservoir` today boots a fresh pool on a refused record, and the join-wait
   starvation count, and its report says in plain words that joins go live without the coin until the NOCOIN arm
-reads; the reader band, bind marker and cold teaching need T131 part B's per-seed bound and the P9e reader choice.
+  reads; the reader band, bind marker and cold teaching need T131 part B's per-seed bound and the P9e reader choice.
 - **Sign rule past 1,024 units (section 5 item 7).** The `JOIN_GROWTH_LIMIT` hold stays. The rule is reviewers C and
   D's pre-data amendment, which chooses between A's measured mean-weight read at 1,024, 2,048 and 4,096 units and
   B's change of the sign forcing to balanced E:I scaling read on harm, not mean weight. That the ruling is C and D's
