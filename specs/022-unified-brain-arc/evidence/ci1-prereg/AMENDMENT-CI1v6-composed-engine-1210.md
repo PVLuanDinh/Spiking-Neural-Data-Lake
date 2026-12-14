@@ -268,3 +268,8 @@ Evidence (outside git, in lanes/tickets/CI1-CLASS-INCREMENTAL/compose-amendment-
 | red_dev_seed.py | the seed-wrap red: execs the copy's one wrap line; 990101 -> dev; 990102, 0, 999999 still REFUSED; CI1 blocks pass through. Runs first inside the lock (the battery's GATE-LIVE forbids python until then); result PENDING-LOCK | 2625be1602293bac47ccb19309fb656b9a17c7651ff4ffdef6431b812038483a |
 | pool_digest_check.py | s5 item 4: one brain per tree (1201, composed), E_SCOPED task 1, one dev recording through PROJ + pool (fed by the driver's own schedule; asserts and records that snn_data_lake imported from the tree under test), a fixed 600 ticks; state digest (the driver's pool_digest) and feature digest (every percept observed); a probe failure is logged NOT MEASURED and does not stop the E/P passes; result PENDING-LOCK, goes to the coordinator before freeze | 483eab29e2bf3e4dbacb4b5a2f78380e8c7698faad7cf501d4fc935b7f915f2e |
 | run_pool_probe.ps1 | the probe-only launcher (A+B probe go 2026-12-11): one short Lock-Heavy, both trees, refuses a dirty lane; logs to launcher.log | 82ef805d1830bddb82f96a3e36e31703dd8a69a20b7828c58d5a7e3335162a5d |
+
+- 2026-12-14 (dated correction, landing batch PR 89, oracle FIX ROW step 3 a271c38f4): the composed
+  grower's per-refit seed is now `refit_seed(seed, batch, tick)` (numpy SeedSequence over engine seed,
+  batch id and refit tick), not zlib.crc32("ngsnn-refit:{seed}:{batch}") as line 28 says. Every grower
+  fingerprint moves; CI1 runs on this tree re-pin before any counted run. No CI1 seed has been run on it.
