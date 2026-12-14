@@ -1,0 +1,140 @@
+"""P9e design r1: the S1-M teacher (label_margin_v1's step off the posed actor; reds M-R1..3) and
+GF-W's `widen_lines` (reds W-R1, W-R3, W-R4 and the replay ring), on constructed fixtures."""
+
+import copy
+import random
+
+import pytest
+
+from snn_data_lake.readout.interaction_learning import SpikingInteractionLearner, widen_lines
+from snn_data_lake.readout.posed_problem import MarginTeacher, margin_counted, reader_d1
+
+LABELS, N_IN = ["a", "b", "c"], 16
+
+
+def _learner(seed=3):
+    return SpikingInteractionLearner(LABELS, N_IN, seed=seed)
+
+
+def _items(seed, n=6):
+    rng = random.Random(seed)
+    return [([rng.random() for _ in range(N_IN)], LABELS[i % 3]) for i in range(n)]
+
+
+def _weights(lr):
+    return [list(n.w) for n in lr.neurons]
+
+
+def _drives(lr, x):
+    code = lr.encode(x)
+    return [lr._drive(n, code) for n in lr.neurons]
+
+
+def test_m_r2_a_thin_right_answer_deposits_and_a_clear_one_does_not():
+    lr = _learner()
+    x, _ = _items(1)[0]
+    d = _drives(lr, x)
+    top = max(range(3), key=lambda k: d[k])
+    lead = d[top] - max(v for k, v in enumerate(d) if k != top)
+    t = MarginTeacher(lr, cap=10)
+    assert lead < t.m_r  # a fresh reader: right, but thin
+    before = _weights(lr)
+    assert t.teach_one(x, LABELS[top]) == LABELS[top] and _weights(lr) != before
+    clear = _learner()
+    t2 = MarginTeacher(clear, cap=10)
+    t2.m_r = lead  # same answer, now counted right by the margin
+    before = _weights(clear)
+    t2.teach_one(x, LABELS[top])
+    assert _weights(clear) == before
+
+
+def test_m_r1_one_margin_body_and_the_reader_d1_floor():
+    lr = _learner()
+    x, _ = _items(2)[0]
+    d = _drives(lr, x)
+    top = max(range(3), key=lambda k: d[k])
+    lead = d[top] - max(v for k, v in enumerate(d) if k != top)
+    assert margin_counted(lr, x, top, lead) == top
+    assert margin_counted(lr, x, top, lead + 1e-9) == -1
+    assert MarginTeacher(lr, cap=1).m_r == reader_d1(lr)
+
+
+def test_m_r3_the_cap_counts_events_over_both_tasks_and_cuts_at_the_planted_cap():
+    task_a, task_b = _items(10), _items(11)
+    items = len(task_a)
+
+    def run(cap):
+        t = MarginTeacher(_learner(), cap=cap)
+        for _ in range(60):
+            for x, y in task_a:
+                t.teach_one(x, y)
+        cut_a = t.cut
+        for _ in range(60):
+            for x, y in task_b:
+                t.teach_one(x, y)
+        return cut_a, t.cut
+
+    assert run(59 * items) == (True, True)  # cuts A60
+    assert run(119 * items) == (False, True)  # cuts B60
+    assert run(120 * items) == (False, False)
+
+
+def test_wrong_answer_runs_the_label_step_under_a_full_mask_and_restores_the_mask():
+    lr = _learner()
+    lr._g9_neuron_mask = None
+    x, _ = _items(3)[0]
+    wrong = next(y for y in LABELS if y != lr.respond(x))
+    before = _weights(lr)
+    MarginTeacher(lr, cap=5).teach_one(x, wrong)
+    assert _weights(lr) != before and lr._g9_neuron_mask is None
+
+
+def test_w_r1_old_drives_unchanged_on_padded_percepts_and_w_r4_d1_unchanged():
+    lr = _learner()
+    for x, y in _items(4):
+        lr.interact(x, y)
+    xs = [x for x, _ in _items(5)]
+    d_before = [_drives(lr, x) for x in xs]
+    d1 = reader_d1(lr)
+    assert widen_lines(lr, 5) == N_IN + 5
+    assert [_drives(lr, x + [0.0] * 5) for x in xs] == d_before
+    assert reader_d1(lr) == d1
+    assert all(len(n.w) == len(n.e) == len(n.t_pre) == n.n == N_IN + 5 for n in lr.neurons)
+    assert all(n.w[-5:] == [0.0] * 5 for n in lr.neurons)
+
+
+def test_widened_ring_and_last_deposit_are_padded_and_learning_continues():
+    lr = _learner()
+    for x, y in _items(6):
+        lr.interact(x, y)
+    widen_lines(lr, 3)
+    assert all(len(x) == N_IN + 3 for x, _, _ in lr._replay)
+    assert len(lr._last[1]) == len(lr._last[2]) == N_IN + 3
+    x = [0.5] * (N_IN + 3)
+    lr.interact(x, "a")
+    assert lr.respond(x) in LABELS
+
+
+def test_w_r3_another_reader_is_byte_identical_after_one_widens():
+    a, b = _learner(7), _learner(7)
+    snap = copy.deepcopy(b.__dict__)
+    widen_lines(a, 4)
+    assert b.__dict__.keys() == snap.keys() and _weights(b) == [n.w for n in snap["neurons"]]
+    assert b.n_in == N_IN
+
+
+@pytest.mark.parametrize(
+    "setup, match",
+    [
+        (lambda lr: setattr(lr, "stack", object()), "stack or naca"),
+        (lambda lr: setattr(lr, "delta_sink", print), "synapse-delta"),
+        (lambda lr: setattr(lr, "_g9_carriers", {"p": 1}), "never the chat learner"),
+    ],
+)
+def test_widen_refuses_state_it_does_not_extend(setup, match):
+    lr = _learner()
+    setup(lr)
+    with pytest.raises(ValueError, match=match):
+        widen_lines(lr, 2)
+    with pytest.raises(ValueError, match="positive int"):
+        widen_lines(_learner(), 0)

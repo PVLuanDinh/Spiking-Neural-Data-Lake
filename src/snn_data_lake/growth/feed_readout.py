@@ -480,6 +480,94 @@ def _hold(kind, ledger, unit_id, pool_tag, params, judged, digest, lost, n):
     return row
 
 
+#: Decision 2 (PLAN-FINAL "Saved answers are protected", 2026-12-11): every change that could move a
+#: saved answer is tried on a copy at sleep first. Kind -> the live site that runs it through the
+#: trial, or None = UNWIRED (no live caller passes it through `trial_on_copy` yet). The first live
+#: use of any kind needs its row wired (plan "First live uses": the guard wired, not dormant);
+#: `guard_unwired()` names the rest. P9e design r1 sections 1.3 and 8 A3.
+GUARDED_SITES = {
+    "join": "growth.feed_readout.join_in_transaction",
+    "leave": "growth.feed_readout.leave_joined_unit",
+    "feeding": None,
+    "sleep_plasticity": None,
+    "prune": None,
+    "re_teach": None,
+    "rule_step": None,
+    "consolidate": None,
+    "widen": None,
+}
+
+
+def guard_unwired():
+    """The change kinds no live site yet runs through the trial (sorted)."""
+    return sorted(k for k, site in GUARDED_SITES.items() if site is None)
+
+
+def trial_on_copy(
+    kind, target, stage, ledger, *, change_key, pool_tag, read_held, readers, params, scope, n
+):
+    """Decision 2's guard (P9e design r1 section 1 + 8): `_transaction_read` with a DECLARED SCOPE.
+    `target` is every carrier the change mutates (a pool, a learner, or a tuple of them; deep-copied
+    as one object so shared references stay shared); `stage(copy)` applies the change to the copy
+    only and returns the left units (or ()); `read_held(copy, left)` reads every reader's held items.
+    `scope` maps problem_id -> item indices the change may move (re-teach: its item; rule step: the
+    corrected items; every other kind: {}). A loss = an item right before and wrong after, OUTSIDE the
+    scope. Returns ("APPLY", judged) -- the caller then applies the live change -- or the `<kind>_hold`
+    row (verdict HOLD+VOID as `_hold` writes it; the retry key is (kind, pool_tag, change_key, digest)).
+    Either way a separate `trial_cost` row follows (option (c), the owed measurement: refusals and
+    their cost), so the verdict rows stay as join and leave write them. The live `target` is never
+    touched. Join and leave keep calling `_transaction_read` directly (byte-identical rows)."""
+    import hashlib
+    import time
+
+    if kind not in GUARDED_SITES:
+        raise ValueError(f"REFUSED: {kind!r} is not a guarded change kind")
+    if type(scope) is not dict:
+        raise ValueError(
+            "REFUSED: scope is a dict problem_id -> item indices (empty for most kinds)"
+        )
+    pint = int(hashlib.sha256(repr(params).encode()).hexdigest()[:15], 16)
+    t0 = time.perf_counter()
+    before, judged, lost, digest = _transaction_read(
+        kind,
+        target,
+        change_key,
+        ledger,
+        pool_tag=pool_tag,
+        read_held=read_held,
+        readers=readers,
+        stage=stage,
+        params=pint,
+    )
+    out = {p: [i for i in v if i not in set(scope.get(p, ()))] for p, v in lost.items()}
+    out = {p: v for p, v in out.items() if v}
+    result = (
+        _hold(kind, ledger, change_key, pool_tag, pint, judged, digest, out, n)
+        if out
+        else ("APPLY", judged)
+    )
+    ledger.record_event(
+        {
+            "kind": "trial_cost",
+            "of": kind,
+            "change_key": change_key,
+            "pool": pool_tag,
+            "verdict": "APPLY" if not out else "HOLD+VOID",
+            "scope": {
+                str(p): sorted(v) for p, v in sorted(scope.items(), key=lambda kv: str(kv[0]))
+            },
+            "in_scope_moved": {
+                p: [i for i in v if i in set(scope.get(p, ()))]
+                for p, v in lost.items()
+                if set(v) & set(scope.get(p, ()))
+            },
+            "read_items": 2 * sum(len(v) for v in before.values()),
+            "read_s": round(time.perf_counter() - t0, 6),
+        }
+    )
+    return result
+
+
 #: C+D 2026-12-11 (connection-picking checks, PR 31 c919c183), item 1: a live join re-points no old
 #: entry until a read attributes a gain to re-pointing itself (read (b), the NOCOIN arm). The live
 #: caller joins with coin=False, so a joined unit gets its feed's place and row N (its own k drawn

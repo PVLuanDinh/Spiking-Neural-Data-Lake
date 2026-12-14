@@ -1037,6 +1037,41 @@ class SpikingInteractionLearner:
 # --------------------------------------------------------------------------------------------------
 # self-check helpers (deterministic, ASCII)
 # --------------------------------------------------------------------------------------------------
+# distinct-from: readout_contest.widen_r (PR 46, not on this tree) -- it sets t_post = n_in, so every old
+#   drive moves; this holds t_post fixed (P9e design r1 section 8 B9). EventCodeLearner.widen (PR 46) is
+#   the E.S1 reader's own; this is the SpikingInteractionLearner (posed reader) form, GF-W's reader half.
+def widen_lines(learner, k):
+    """GF-W (P9e design r1 sections 4 and 8 B9; T131 growth row g1 section 4): append `k` input lines
+    with weight 0 on every neuron. `t_post` is held, so every old drive on a percept padded with k
+    silent (0.0) lines is unchanged and the reader's D1 (posed `reader_d1`) is unchanged. Extends every
+    per-line state: each neuron's w / e / t_pre / n, the learner's n_in, the replay ring's stimuli
+    (padded with 0.0) and the last deposit's eligibility and deltas. A NOT_A_RULE operation: it reads
+    no error or reward and moves no existing weight. Dormant: no live caller (the join that would feed
+    it is held), GUARDED_SITES["widen"] is unwired.
+    REFUSED: k not a positive int; an attached stack or naca (their per-line state is not extended
+    here); a delta sink or its writer (its baseline matrix is per-line); the chat learner's posed
+    context or carriers (GF-W widens a reader, never the chat learner)."""
+    if type(k) is not int or k < 1:
+        raise ValueError(f"REFUSED: widen by a positive int, got {k!r}")
+    if learner.stack is not None or learner.naca is not None:
+        raise ValueError("REFUSED: widen_lines does not extend an attached stack or naca")
+    if learner.delta_sink is not None or learner._syn_delta is not None:
+        raise ValueError("REFUSED: widen_lines does not extend the synapse-delta writer's baseline")
+    if learner._g9_context is not None or learner._g9_carriers:
+        raise ValueError("REFUSED: widen_lines widens a reader, never the chat learner")
+    for n in learner.neurons:
+        n.w.extend([0.0] * k)
+        n.e.extend([0.0] * k)
+        n.t_pre.extend([None] * k)
+        n.n += k
+    learner.n_in += k
+    learner._replay[:] = [(list(x) + [0.0] * k, fb, key) for x, fb, key in learner._replay]
+    if learner._last is not None:
+        li, e, deltas, d = learner._last
+        learner._last = (li, list(e) + [0.0] * k, list(deltas) + [0.0] * k, d)
+    return learner.n_in
+
+
 def _make_task(seed, responses, n_in, n_train, n_test, noise):
     """Build a separable (stimulus -> response) task: one random prototype per response, plus disjoint
     noisy TRAIN and held-out TEST samples of each prototype."""
