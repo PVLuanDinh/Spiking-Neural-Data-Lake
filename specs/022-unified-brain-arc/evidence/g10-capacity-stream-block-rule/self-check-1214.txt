@@ -78,5 +78,12 @@ cap4 w0: served 11, refused 18 {'proof': 18}, end-refused 0, digest 3ab41bee0478
   code bands ((8, 19), (19, 30), (30, 41), (41, 52)): served [11, 11, 11, 11], refused [11, 14, 30, 17]
 cap4 w1: served 11, refused 13 {'proof': 13}, end-refused 0, digest c543454865ac
   code bands ((8, 19), (19, 30), (30, 41), (41, 52)): served [11, 11, 11, 11], refused [19, 7, 14, 12]
+cap4d w0: served 195, refused 496 {'proof': 496}, end-refused 0, digest 1e14e90699c3
+  code bands ((8, 19), (19, 30), (30, 41), (41, 52)): served [191, 194, 197, 198], refused [507, 474, 480, 523]
+  stream length at K = 3: G <= 25 with REDRAW (8G - 6), G <= 39 without (5G - 3), one role per id
+cap4d w1: served 198, refused 519 {'proof': 519}, end-refused 0, digest 48bc3a7d4c66
+  code bands ((8, 19), (19, 30), (30, 41), (41, 52)): served [200, 199, 196, 197], refused [477, 495, 538, 566]
+  stream length at K = 3: G <= 25 with REDRAW (8G - 6), G <= 40 without (5G - 3), one role per id
   committed table equals the rebuild byte for byte; B1 holds on every served id
 capacity_family self-check OK (construction only; out of the registered set; no learner taught)
+selfcheck exit 0
