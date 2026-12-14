@@ -13,7 +13,7 @@ from snn_data_lake.readout import problem_generator as pg
 # dated commit that generated them; a moved digest means the table or the rule changed without a
 # dated amendment.
 GOLDEN_STREAM_TABLE = "0ced1bcd7f939c4e248122b48bdc4da0b4b59c4476bdacff301f934238074012"
-GOLDEN_ROLES = "80361aec6af3c87562b5967b1d6d6d6bfe73230b83c669f34248ff5a1392fe42"
+GOLDEN_ROLES = "428d10fb942daecd0654b2f0b7780c8900a75457a0690f5275127c93d06e534a"
 NEED = 2 * cf.STREAM_G + 2 * cf.STREAM_K * (cf.STREAM_G - 1)  # E4: 18 ids at G = 3, K = 3
 
 
@@ -23,7 +23,7 @@ def _roles_doc():
 
 def test_golden_stream_table_and_role_map():
     assert cf.table_content_digest("cap4r", cf.STREAM_WORLDS["cap4r"]) == GOLDEN_STREAM_TABLE
-    blob = json.dumps(_roles_doc(), sort_keys=True).encode()
+    blob = json.dumps(_roles_doc()["cap4r"], sort_keys=True).encode()
     assert hashlib.sha256(blob).hexdigest() == GOLDEN_ROLES
 
 
@@ -76,7 +76,7 @@ def test_an_end_refused_position_keeps_its_place_and_parents_none():
     """Planted: position 1 end-refused (None); position 2 reuses one code of it and one of p0."""
     problems = [(8, 9, 10, 11), None, (14, 15, 10, 12)]
     par = cf.parents(problems)
-    assert 1 not in par and par[2] == {10: 0, 12: None}
+    assert 1 not in par and par[2] == {10: (0,), 12: ()}
     assert cf._taught_class(par, 2, {0}) == 1
 
 
@@ -115,7 +115,8 @@ def test_parents_and_the_exam_preference_on_a_planted_list():
     from p1 and p2."""
     problems = [(8, 9, 10, 11), (12, 13, 8, 9), (14, 15, 10, 12), (16, 17, 13, 14)]
     par = cf.parents(problems)
-    assert par[1] == {8: 0, 9: 0} and par[2] == {10: 0, 12: 1} and par[3] == {13: 1, 14: 2}
+    assert par[1] == {8: (0,), 9: (0,)} and par[2] == {10: (0,), 12: (1,)}
+    assert par[3] == {13: (1,), 14: (2,)}
     assert cf._taught_class(par, 1, {0}) == 0
     assert cf._taught_class(par, 2, {0}) == 1
     assert cf._taught_class(par, 3, {0}) == 2

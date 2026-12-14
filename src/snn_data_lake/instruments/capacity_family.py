@@ -43,12 +43,12 @@ import json
 from snn_data_lake.readout import problem_generator as pg
 
 VERSION = pg.VERSION
-FAMILIES = pg.CAPACITY
+FAMILIES = pg.CAP_ALL
 WORLDS = (0, 1)  # the committed TRAIN-only worlds; a new world is a dated commit before use
 # Amendment 5 (dated 2026-12-14; G10 pre-registration 8e E5.8 (b)): the cap4r stream worlds 100-123 (the
 # pilot block 53000-53023), each with its block-rule role map (`block_roles`).
 STREAM_WORLDS = {f: tuple(ws) for f, ws in pg.CAP_STREAM_WORLDS.items()}
-TABLE_WORLDS = {f: WORLDS + STREAM_WORLDS.get(f, ()) for f in pg.CAPACITY}
+TABLE_WORLDS = {f: WORLDS + STREAM_WORLDS.get(f, ()) for f in pg.CAP_ALL}  # cap4d: worlds 0, 1 only
 STREAM_G, STREAM_K = 3, 3  # E4: G = 3 generations, K = 3 KEEP and 3 REDRAW per decision (18 ids)
 SEEDS = (0, 1)  # the seeds `record` digests every split at
 MAX_TRIES = 50  # consecutive refused candidates that end a world's first-fit search
@@ -245,6 +245,8 @@ def check_draw(family, problems):
         reused = [x for x in quad if x in seen]
         if family == "cap4" and reused:
             bad.append((p, "cap4 shares no code"))
+        if family == "cap4d" and p > 0 and not set(quad[2:]) <= set(seen):
+            bad.append((p, "cap4d context codes are codes of earlier problems"))
         if family == "cap4r" and p > 0:
             if set(quad[:2]) != set(new) or set(quad[2:]) != set(reused):
                 bad.append((p, "two new labelled codes and two reused context codes"))
@@ -252,8 +254,12 @@ def check_draw(family, problems):
                 bad.append((p, "a reused code must be in exactly one earlier problem"))
         for x in quad:
             seen[x] = seen.get(x, 0) + 1
-    if any(v > 2 for v in seen.values()):
+    if family != "cap4d" and any(v > 2 for v in seen.values()):
         bad.append((None, "a code is in at most two problems"))
+    if family == "cap4d":
+        pairs = [pair for quad in problems for pair in pg.cap_pairs(quad)]
+        if len(pairs) != len(set(pairs)):
+            bad.append((None, "cap4d meets no unordered code pair twice"))
     return bad
 
 
@@ -269,22 +275,22 @@ def check_texts(problems):
 
 
 def parents(problems):
-    """{position: {context code: the earlier position that holds it, or None}} of a cap4r world's drawn list
-    (end-refused positions as None hold no code, so a code whose holder was refused has parent None)."""
+    """{position: {context code: the earlier positions that hold it}} of a world's drawn list (one under
+    cap4r's draw rule, any number under cap4d; end-refused positions (None) hold no code, so a code whose only
+    holder was refused has no parent). A code counts as taught when any holder is taught."""
     out = {}
     for p, quad in enumerate(problems):
         if quad is None:
             continue
         out[p] = {
-            c: next((q for q in range(p) if problems[q] and c in problems[q]), None)
-            for c in quad[2:]
+            c: tuple(q for q in range(p) if problems[q] and c in problems[q]) for c in quad[2:]
         }
     return out
 
 
 def _taught_class(par, p, taught):
     """0 when every reused code's parent is in `taught`, 1 when at least one is, 2 when none is."""
-    hits = [v in taught for v in par[p].values()]
+    hits = [any(h in taught for h in holders) for holders in par[p].values()]
     return 0 if hits and all(hits) else 1 if any(hits) else 2
 
 
@@ -653,6 +659,12 @@ def self_check(worlds=None):
             )
             dist = distribution(family, world)
             print(f"  code bands {BANDS}: served {dist['served']}, refused {dist['refused']}")
+            if family == "cap4d":  # E4's arithmetic at K = 3 on this world's served count
+                n = len(served)
+                print(
+                    f"  stream length at K = 3: G <= {(n + 6) // 8} with REDRAW (8G - 6), "
+                    f"G <= {(n + 3) // 5} without (5G - 3), one role per id"
+                )
             if world in STREAM_WORLDS.get(family, ()):
                 roles = stream_roles(family, world)
                 if roles is None:
