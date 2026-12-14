@@ -1651,9 +1651,16 @@ class NeurogenesisSelfImprove:
             return torch.from_numpy(np.stack(xs)).float(), ys
 
         for text, c in self.archive_reader(self._n_evicted):
+            # the codec `unpack_percept` reads: v1 ("v1:" + base64(zlib(...)), CI-IN) or the pre-CI-IN
+            # v0 (bare base64); compose of PR 23 onto the landing 2026-12-14 (PR 23 wrote v0 only)
             try:
-                raw = base64.b64decode(text.encode("ascii"), validate=True)
-            except (ValueError, AttributeError):
+                if text.startswith(PERCEPT_CODEC):
+                    raw = zlib.decompress(
+                        base64.b64decode(text[len(PERCEPT_CODEC) :].encode("ascii"), validate=True)
+                    )
+                else:
+                    raw = base64.b64decode(text.encode("ascii"), validate=True)
+            except (ValueError, AttributeError, zlib.error):
                 raw = b""
             if not raw or len(raw) % 8:
                 raise RuntimeError("archive re-read: a stored percept is not whole float64s")
