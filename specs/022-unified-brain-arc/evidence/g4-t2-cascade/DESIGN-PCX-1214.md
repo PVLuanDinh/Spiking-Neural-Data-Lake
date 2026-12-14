@@ -1,4 +1,4 @@
-# G4 T2 positive control on the grown cascade (PC-X), design r1, 2026-12-14
+# G4 T2 positive control on the grown cascade (PC-X), design r3, 2026-12-14
 
 Status: DRAFT r1, built beside the design under the Dec 14 fast-track ask (Luan 20:26Z: "Fasttrack development and
 gets all of SNDL Engine built by 9PM tonight"). r0 (27f6f4a3) reviewed by lens A (plan/method) and lens B (code as
@@ -108,10 +108,41 @@ Dilution is now bounded by the number of grown units, not by the number of reach
 
 ## 7. Amendment to freeze before the written go (draft)
 
-Frozen numbers for a reading on 10410-10417: K = 4, budget 64, E = 40 epochs per admission (2,560 at censoring),
-fit 20 epochs at eta 0.05 from W0 = threshold = 1.0, window 12, every input line masked, planted record
+Frozen numbers for a reading on 10410-10417 (r2): K = 1, budget 64, E = 40 epochs per admission (2,560 at
+censoring), no fit, links frozen at w0 = threshold / psp(1) (threshold 1.0), window 12, every input line masked, planted record
 sigma 30 um / lambda 100 um / a 1 / c 0 / density 2.7e4 per mm^2 / um_per_step 300, decoys from the arm seed's
 C16 stream, cells PORT / CORRECT / POS-SHUFFLED / INCAPABLE / INCAPABLE-SHUFFLED, PORT bar 7 of 8, contrast at
 S = 8. The 1:1 / 1:4 / 1:16 dilution series of 3.3 is replaced by U_reach and the learning lag per row (the
 series located the readout floor for relays; link units change what dilutes). These numbers move only by a dated
 change before the go, never after a look at 10410-10417.
+
+## 8. r2 after the dev diagnosis on 10584 (2026-12-14 ~21:10Z)
+
+r1 on dev seed 10584 (partial, all four cells stopped at about 36 grown units, none solved): PORT never solved
+although its first two units link the witnesses. Diagnosis (`cascade_latencies` on the PORT segment):
+- At W0 = threshold a lone arrival never fires a unit: psp(1) = exp(-1/tau) < 1, so a link-only unit fires only
+  when two sources fire together (an AND of a witness and decoys, not an OR).
+- `fit_linked` (random feedback, 20 epochs) dropped the witness link to zero on one forced unit and left it under a
+  decoy's (2.6 vs 10.6) on the other.
+PORT variants on 10584, budget 24 (report-only): K = 4 / fit 0 solved validation at U = 4 but not the future read;
+K = 2 censored with and without the fit; with the one-arrival start weight w0 = threshold / psp(1), K = 1 / fit 0
+solved validation and future at U = 1, while K = 2, K = 4 and K = 4 / fit 20 censored.
+
+r2 therefore grows K = 1 FROZEN RELAYS: one kernel-drawn source per grown unit, the link frozen at birth at w0, no
+fit (`FIT_EPOCHS = 0`; the fit path stays, unused). A relay is read through the cascade port (a relay of an earlier
+relay is depth 2). What this gives up, disclosed: option A's fitted link weights are not exercised, and a grown unit
+combines nothing; the learner does the combining, over at most U relays. That is lens A's fold A2 in its plainest
+form: dilution is bounded by U, not removed. The amendment's frozen numbers (section 7) change to K = 1, fit 0,
+start weight w0; the rest stands. r3 adds: sources = planted units only.
+
+## 9. r3 after the r2 dev cells on 10584 (2026-12-14 ~21:25Z)
+
+r2 on 10584 (rows kept beside the dev look): PORT solved at U = 1 with the future read (10585 too); CORRECT,
+POS-SHUFFLED, INCAPABLE and INCAPABLE-SHUFFLED all censored at 65. CORRECT drew NO witness in 64 grown units: grown
+units are placed at the site, join the source pool, and soon take most of the kernel's mass there (lens A fold 7).
+At K = 1 a relay of a relay duplicates a planted relay and adds no feature.
+
+r3: grown relays are never drawn as sources (`GROWN_SOURCES = False`); every grown unit relays one planted unit.
+Disclosed: the cascade is now exercised at depth 1 only. The amendment (section 7) adds "sources = planted units
+only". If r3 still censors CORRECT on most dev seeds, the positive control reads REFUSED at this geometry and T2
+stays parked; retuning the planted sigma or density after a look is not allowed under the same seeds.

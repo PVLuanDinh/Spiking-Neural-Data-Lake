@@ -13,8 +13,8 @@ One arm: the canonical incumbent with its stack OFF on problem B = c1d (C16's PA
 sheet is g4_part_d.planted_world (witnesses 0 and 1 in a cluster at the growth site, decoys filling the
 sheet at the record's density). Grown units are placed at the site as g4_part_d.reach_u places them,
 admitted one at a time; each draws K link sources without replacement from the planted and earlier grown
-units with p proportional to wiring_prior.attach_probabilities (W1's draw); link weights are fitted by
-fit_linked on the taught items (link-only), then frozen; after each admission the arm is taught one attempt
+units with p proportional to wiring_prior.attach_probabilities (W1's draw); links start at w0 (one arrival
+fires the unit) and are frozen (r2: K = 1, no fit -- a frozen relay; FIT_EPOCHS > 0 fits them by fit_linked); after each admission the arm is taught one attempt
 of E epochs. U = admitted grown units when the attempt solves validation stably; censored at budget + 1.
 
 Cells: CORRECT (the record's kernel on the planted positions), POS-SHUFFLED (positions permuted, witnesses
@@ -90,6 +90,9 @@ EPOCHS = 40  # epochs taught after each admission (one schedule stream across ad
 #: r2: FIT_EPOCHS = 0, links frozen at birth at w0 (the one-arrival weight). r1's 20 epochs of fit_linked drove
 #: the witness link to zero or under a decoy's (design section 8); the fit path stays, unused at r2.
 FIT_EPOCHS, FIT_ETA = 0, 0.05
+#: r3: grown relays are never drawn as sources (r2 on 10584: grown units entered the pool at the site and took
+#: the draws, CORRECT drew no witness in 64; a relay of a relay adds no feature at K = 1). design section 9.
+GROWN_SOURCES = False
 #: the builder's threshold (stays 1.0); the 12-step grown window (T_POST_G 13)
 THRESHOLD, WINDOW = 1.0, 12
 W0_MARGIN = 1e-6  # relative margin over the one-arrival weight (float equality at the threshold)
@@ -278,6 +281,7 @@ def run_cell(seed, cell, record, *, k=K, budget=BUDGET, epochs=EPOCHS, go=False,
             "u_reach": reach,
             "witness_draws": drawn_witness,
             "links": [len(u.pre) for u in grown],
+            "sources": [[lk.source for lk in u.pre] for u in grown],
             **more,
         }
 
@@ -302,7 +306,8 @@ def run_cell(seed, cell, record, *, k=K, budget=BUDGET, epochs=EPOCHS, go=False,
         except ValueError as refused:  # e.g. a chain past the window: a refused row, never a crash
             return done(u=None, censored=None, state="REFUSED", why=str(refused))
         by_label[g["unit_id"]] = g
-        pool.append(g)
+        if GROWN_SOURCES:
+            pool.append(g)
         _install(arm, planted.values(), grown, first)
         solved = arm.attempt(epochs)
         if log is not None:

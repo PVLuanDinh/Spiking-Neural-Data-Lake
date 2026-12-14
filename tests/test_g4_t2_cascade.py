@@ -140,3 +140,10 @@ def test_one_admission_runs_end_to_end_and_port_forces_a_witness():
 
 def test_self_check():
     assert x.main([]) == 0
+
+
+def test_r3_grown_relays_are_never_sources():
+    assert x.K == 1 and x.FIT_EPOCHS == 0 and x.GROWN_SOURCES is False
+    r = x.run_cell(DEV[1], "CORRECT", x.planted_record(), budget=3, epochs=1)
+    assert all(n == 1 for n in r["links"])
+    assert all(src < r["n_sheet"] for ids in r["sources"] for src in ids)  # planted units only
