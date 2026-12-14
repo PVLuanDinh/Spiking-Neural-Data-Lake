@@ -846,8 +846,8 @@ lines; whether it changes their answers is NOT YET MEASURED, since no learner so
    state.** An arm that removes or swaps the whole pool still changes one-turn answers, because on the first tick the
    pool is a feed-forward projection. Such an arm stays readable on one-turn problems, but its claim sentence credits
    the projection, not the recurrence.
-2. **NOT YET REACHABLE is a structural not-read.** It carries no null record and deletes nothing (P8's deletion on a
-   null does not apply). It re-opens when the read-length row lands or when the three-turn answers are re-read with a
+2. **NOT YET REACHABLE is a structural not-read.** It carries no null record and deletes nothing (P8's deletion after a
+   null result does not apply). It re-opens when the read-length row lands or when the three-turn answers are re-read with a
    solved learner.
 3. **The BLIND / REACHES labels are bound to the posed reader at 9ae29fd4 and to one-tick reset reads.** Any change to
    the reader, the read length or the carry reopens them. The pinning red is PR 31's
