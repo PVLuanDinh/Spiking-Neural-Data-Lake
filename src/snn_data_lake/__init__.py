@@ -384,6 +384,8 @@ REGIONS = {
         "ci1_preseed",
         # G11 / T142 (PREREG-G11-DRAFT.md): cost per unit, per taught item and per answer as pool size grows; offline
         "g11_cost",
+        # P9e (PREREG-P9E-DRAFT.md d1): one reader and one growth form, the two-stage A/B reading and its reds; offline
+        "p9e_ab",
         # G1C-NEW (PREREG-NEW.md sections 1b, 3, 5): the CI-IN reference ridge, Gate 1's e1/e2 and the pool-free known answers; offline
         "ci_in_readout",
         # G1C-NEW (PREREG-NEW.md section 8): the four-look design with registered boundaries, the SD pilot and the cap null rule; offline
