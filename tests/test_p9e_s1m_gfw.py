@@ -6,6 +6,7 @@ import random
 
 import pytest
 
+from snn_data_lake.readout import posed_problem as pp
 from snn_data_lake.readout.interaction_learning import SpikingInteractionLearner, widen_lines
 from snn_data_lake.readout.posed_problem import MarginTeacher, margin_counted, reader_d1
 
@@ -59,6 +60,33 @@ def test_m_r1_one_margin_body_and_the_reader_d1_floor():
     assert MarginTeacher(lr, cap=1).m_r == reader_d1(lr)
 
 
+def test_m_r1_a_one_step_body_teacher_and_posed_branch_share_it():
+    """M-R1 (a), structural part: the teacher's step equals the shared posed bodies called by hand
+    (byte-identical weights), and the posed label_margin_v1 branch calls those same bodies. OWED:
+    the end-to-end compare against a bound label_margin_v1 PosedActor (needs a brain fixture)."""
+    import inspect
+
+    a, b = _learner(), _learner()
+    t = MarginTeacher(a, cap=50)
+    for x, y in _items(8, n=12):
+        t.teach_one(x, y)
+        ans = b.respond(x)
+        tgt, pred = LABELS.index(y), LABELS.index(ans)
+        counted = margin_counted(b, x, tgt, t.m_r) if pred == tgt else pred
+        pp.label_1a_step(b, x, y, counted, [True] * 3)
+    assert _weights(a) == _weights(b) and len(a._replay) == len(b._replay)
+    body = inspect.getsource(pp.PosedActor._reader_label_1a)
+    assert "margin_counted(" in body and "label_1a_step(" in body
+
+
+def test_band_is_canonical_or_none():
+    lr = _learner()
+    MarginTeacher(lr, cap=1, band=True)
+    assert lr._g9_reader_band == pp.canonical_out_w_max(3, lr.seed)
+    with pytest.raises(Exception, match="band is True"):
+        MarginTeacher(_learner(), cap=1, band=0.5)
+
+
 def test_m_r3_the_cap_counts_events_over_both_tasks_and_cuts_at_the_planted_cap():
     task_a, task_b = _items(10), _items(11)
     items = len(task_a)
@@ -89,6 +117,16 @@ def test_wrong_answer_runs_the_label_step_under_a_full_mask_and_restores_the_mas
     assert _weights(lr) != before and lr._g9_neuron_mask is None
 
 
+def test_the_step_runs_under_an_all_true_mask_over_a_planted_closed_mask():
+    lr = _learner()
+    lr._g9_neuron_mask = planted = [False] * 3
+    x, _ = _items(3)[0]
+    wrong = next(y for y in LABELS if y != lr.respond(x))
+    before = _weights(lr)
+    MarginTeacher(lr, cap=5).teach_one(x, wrong)
+    assert _weights(lr) != before and lr._g9_neuron_mask == planted
+
+
 def test_w_r1_old_drives_unchanged_on_padded_percepts_and_w_r4_d1_unchanged():
     lr = _learner()
     for x, y in _items(4):
@@ -113,6 +151,15 @@ def test_widened_ring_and_last_deposit_are_padded_and_learning_continues():
     x = [0.5] * (N_IN + 3)
     lr.interact(x, "a")
     assert lr.respond(x) in LABELS
+    assert lr.replay(k=4) == 4  # a pre-widen item replays its padded percept
+
+
+def test_widen_refuses_a_ring_with_a_feature_below_the_pad():
+    lr = _learner()
+    x = [random.Random(9).uniform(-1.0, 1.0) for _ in range(N_IN)]
+    lr.interact(x, "a")
+    with pytest.raises(ValueError, match="below the 0.0 pad"):
+        widen_lines(lr, 3)
 
 
 def test_w_r3_another_reader_is_byte_identical_after_one_widens():

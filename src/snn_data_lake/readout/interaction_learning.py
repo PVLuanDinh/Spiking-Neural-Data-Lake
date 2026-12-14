@@ -1050,9 +1050,15 @@ def widen_lines(learner, k):
     it is held), GUARDED_SITES["widen"] is unwired.
     REFUSED: k not a positive int; an attached stack or naca (their per-line state is not extended
     here); a delta sink or its writer (its baseline matrix is per-line); the chat learner's posed
-    context or carriers (GF-W widens a reader, never the chat learner)."""
+    context or carriers (GF-W widens a reader, never the chat learner); a replay ring holding any
+    stimulus value below the 0.0 pad (rank_code would rank the pad above it and move old latencies).
+    The pad value must be at or below every feature: a reader fed negative features is not widened.
+    Dated line 2026-12-14 (review fold A6): design B9 says extend `_syn_delta` and an attached stack;
+    this build REFUSES them instead (safe, narrower). OWED: W-R2 (save, widen, load the old carrier)."""
     if type(k) is not int or k < 1:
         raise ValueError(f"REFUSED: widen by a positive int, got {k!r}")
+    if any(v < 0.0 for x, _fb, _key in learner._replay for v in x):
+        raise ValueError("REFUSED: a replay stimulus is below the 0.0 pad; widening would move it")
     if learner.stack is not None or learner.naca is not None:
         raise ValueError("REFUSED: widen_lines does not extend an attached stack or naca")
     if learner.delta_sink is not None or learner._syn_delta is not None:

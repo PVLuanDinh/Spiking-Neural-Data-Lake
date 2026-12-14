@@ -1539,30 +1539,52 @@ def consolidate_certificate(actor, episodes, labels):
 def margin_counted(learner, features, tgt, m_r):
     """The reader margin test of label_1a_margin / label_margin_v1 (reader margin row r1), for a RIGHT
     answer: `tgt` when the target's drive leads every other label's by at least `m_r`, else -1 (never
-    the target, so out_arm_d("1a") deposits). One body for the posed actor and the P9e S1-M teacher."""
+    the target, so the arm-1a gate deposits). One body for the posed actor and the P9e S1-M teacher."""
     code = learner.encode(features)
     drives = [learner._drive(n, code) for n in learner.neurons]
     lead = drives[tgt] - max(v for k, v in enumerate(drives) if k != tgt)
     return tgt if lead >= m_r else -1
 
 
+def label_1a_step(learner, features, label, counted, mask, **interact_kw):
+    """The ONE arm-1a gate + label step (P2; posed `_reader_label_1a` and the P9e S1-M teacher both
+    call it): `counted` is the answer index the gate sees (a thin right answer arrives as -1 from
+    `margin_counted`). A counted-right answer deposits nothing (returns False); otherwise the
+    learner's label step runs under `mask` (restored after) and this returns True."""
+    tgt = learner.responses.index(label)
+    if out_arm_d("1a", li=tgt, d=1.0, target=tgt, answer=counted, stats={}) == 0.0:
+        return False
+    old_mask = learner._g9_neuron_mask
+    learner._g9_neuron_mask = list(mask)
+    try:
+        learner.interact(features, label, **interact_kw)
+    finally:
+        learner._g9_neuron_mask = old_mask
+    return True
+
+
 class MarginTeacher:
     """P9e S1-M (PREREG-P9E-DRAFT s1.1; design r1 sections 3 and 8 B6-B8): label_margin_v1's teach step
     on a bare SpikingInteractionLearner, for the T131 ladder cell (no posed actor around it). One
     `teach_one(x, y)` = one teach EVENT: the pre-teach answer; if it is wrong, or right by less than
-    m_r = reader_d1(learner), the learner's label step under an all-True neuron mask
-    (`_reader_label_1a`'s label_margin_v1 branch, through `margin_counted` and out_arm_d "1a").
+    m_r = reader_d1(learner), the learner's label step under an all-True neuron mask (the same
+    `margin_counted` + `label_1a_step` bodies as `_reader_label_1a`'s label_margin_v1 branch). The
+    step records into the replay ring as the posed path and the ladder's R arm do; the one intended
+    difference from the posed path is the ring KEY (no posed turn key here: None).
     `cap` = teach events per learner, counted over every task together (B7: the posed cap counts
     events cumulatively; set by a dated line, 400 x items per task on the ladder). At the cap the step
-    deposits nothing and sets `cut` (P9-R11: a cut A60 or B60 VOIDs S1-M's read). `band`: the posed
-    ratchet band, ON only by a dated line (B6); None = no band, as an unbanded posed bind."""
+    deposits nothing and sets `cut` (P9-R11: a cut A60 or B60 VOIDs S1-M's read). `band`: False = no
+    band (an unbanded posed bind); True = the posed bind's own band, canonical_out_w_max(labels,
+    seed), ON only by a dated line (B6). No other band value is accepted. OWED: B6's red comparing
+    this choice with the incumbent bind's factory."""
 
-    def __init__(self, learner, cap, band=None):
+    def __init__(self, learner, cap, band=False):
         _need(type(cap) is int and cap > 0, "MarginTeacher: cap is a positive int of teach events")
+        _need(type(band) is bool, "MarginTeacher: band is True (canonical) or False (none)")
         self.learner, self.cap, self.events, self.cut = learner, cap, 0, False
         self.m_r = reader_d1(learner)
-        if band is not None:
-            learner._g9_reader_band = float(band)
+        if band:
+            learner._g9_reader_band = canonical_out_w_max(len(learner.neurons), learner.seed)
 
     def teach_one(self, x, y):
         if self.events >= self.cap:
@@ -1573,14 +1595,7 @@ class MarginTeacher:
         answer = lr.respond(x)
         tgt, pred = lr.responses.index(y), lr.responses.index(answer)
         counted = margin_counted(lr, x, tgt, self.m_r) if pred == tgt else pred
-        if out_arm_d("1a", li=tgt, d=1.0, target=tgt, answer=counted, stats={}) == 0.0:
-            return answer
-        old_mask = lr._g9_neuron_mask
-        lr._g9_neuron_mask = [True] * len(lr.neurons)
-        try:
-            lr.interact(x, y, _record=False)
-        finally:
-            lr._g9_neuron_mask = old_mask
+        label_1a_step(lr, x, y, counted, [True] * len(lr.neurons))
         return answer
 
 
@@ -2708,14 +2723,15 @@ class PosedActor:
             READER_TEACH_RULE,
         ):
             counted = margin_counted(learner, features, tgt, self.factory["m_r"])
-        if out_arm_d("1a", li=tgt, d=1.0, target=tgt, answer=counted, stats={}) == 0.0:
-            return
-        old_mask = learner._g9_neuron_mask
-        learner._g9_neuron_mask = list(value["neuron_mask"])
-        try:
-            learner.interact(features, label, _key=value["turns"][-1][0], _event_id=event_id)
-        finally:
-            learner._g9_neuron_mask = old_mask
+        label_1a_step(
+            learner,
+            features,
+            label,
+            counted,
+            value["neuron_mask"],
+            _key=value["turns"][-1][0],
+            _event_id=event_id,
+        )
 
     def _pa1_step(self, value, event_id, features, label):
         """POSED READER PA-I r1 (A+B 21:04Z): on this event's (cold) features, loss = max(0, D1 - (z_y -

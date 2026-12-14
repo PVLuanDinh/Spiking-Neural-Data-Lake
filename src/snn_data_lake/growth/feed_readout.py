@@ -485,6 +485,10 @@ def _hold(kind, ledger, unit_id, pool_tag, params, judged, digest, lost, n):
 #: trial, or None = UNWIRED (no live caller passes it through `trial_on_copy` yet). The first live
 #: use of any kind needs its row wired (plan "First live uses": the guard wired, not dormant);
 #: `guard_unwired()` names the rest. P9e design r1 sections 1.3 and 8 A3.
+#: Dated line 2026-12-14 (review fold A2): join and leave run the trial through `_transaction_read`
+#: directly (byte-identical verdict rows), NOT through `trial_on_copy`, so they write no `trial_cost`
+#: row yet: a deviation from design J-G3/B2/B4 (zero-scope callers). OWED: route them with scope {}
+#: plus G-R3 on the join fixtures (trial_cost rows filtered); also OWED: G-R1 (static scan), G-R4.
 GUARDED_SITES = {
     "join": "growth.feed_readout.join_in_transaction",
     "leave": "growth.feed_readout.leave_joined_unit",
@@ -503,6 +507,13 @@ def guard_unwired():
     return sorted(k for k, site in GUARDED_SITES.items() if site is None)
 
 
+def _iter_or_refuse(v):
+    try:
+        return list(v)
+    except TypeError:
+        raise ValueError(f"REFUSED: scope value {v!r} is not iterable") from None
+
+
 def trial_on_copy(
     kind, target, stage, ledger, *, change_key, pool_tag, read_held, readers, params, scope, n
 ):
@@ -518,6 +529,7 @@ def trial_on_copy(
     their cost), so the verdict rows stay as join and leave write them. The live `target` is never
     touched. Join and leave keep calling `_transaction_read` directly (byte-identical rows)."""
     import hashlib
+    import json
     import time
 
     if kind not in GUARDED_SITES:
@@ -526,7 +538,11 @@ def trial_on_copy(
         raise ValueError(
             "REFUSED: scope is a dict problem_id -> item indices (empty for most kinds)"
         )
-    pint = int(hashlib.sha256(repr(params).encode()).hexdigest()[:15], 16)
+    for p, v in scope.items():
+        if isinstance(v, (str, bytes)) or not all(type(i) is int for i in _iter_or_refuse(v)):
+            raise ValueError(f"REFUSED: scope[{p!r}] is not an iterable of int item indices")
+    canon = json.dumps(params, sort_keys=True, default=sorted)
+    pint = int(hashlib.sha256(canon.encode()).hexdigest()[:15], 16)
     t0 = time.perf_counter()
     before, judged, lost, digest = _transaction_read(
         kind,
@@ -539,6 +555,9 @@ def trial_on_copy(
         stage=stage,
         params=pint,
     )
+    stray = sorted(str(p) for p in scope if p not in judged)
+    if stray:
+        raise ValueError(f"REFUSED: scope names problems the read did not judge: {stray}")
     out = {p: [i for i in v if i not in set(scope.get(p, ()))] for p, v in lost.items()}
     out = {p: v for p, v in out.items() if v}
     result = (
@@ -557,7 +576,7 @@ def trial_on_copy(
                 str(p): sorted(v) for p, v in sorted(scope.items(), key=lambda kv: str(kv[0]))
             },
             "in_scope_moved": {
-                p: [i for i in v if i in set(scope.get(p, ()))]
+                str(p): [i for i in v if i in set(scope.get(p, ()))]
                 for p, v in lost.items()
                 if set(v) & set(scope.get(p, ()))
             },

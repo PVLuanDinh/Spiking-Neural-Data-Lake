@@ -42,7 +42,7 @@ def _live():
     return {"answers": {"p": [True, True, False], "q": [True]}}
 
 
-def _trial(live, ledger, stage, scope, key="k1", readers=None):
+def _trial(live, ledger, stage, scope, key="k1", readers=None, params=None):
     return fr.trial_on_copy(
         "re_teach",
         live,
@@ -52,7 +52,7 @@ def _trial(live, ledger, stage, scope, key="k1", readers=None):
         pool_tag="fixture",
         read_held=_read,
         readers=readers or [_Reader("p"), _Reader("q")],
-        params={"item": 0},
+        params={"item": 0} if params is None else params,
         scope=scope,
         n=3,
     )
@@ -98,6 +98,45 @@ def test_retry_key_refuses_an_unchanged_held_change_and_a_reader_change_reopens_
     assert (
         _trial(live, ledger, _flip(("q", 0)), scope={}, readers=readers)["kind"] == "re_teach_hold"
     )
+
+
+def test_changed_params_reopen_a_held_change_and_set_params_hash_canonically():
+    live, ledger = _live(), _Ledger()
+    _trial(live, ledger, _flip(("q", 0)), scope={}, params={"items": {3, 1, 2}})
+    with pytest.raises(ValueError, match="is held and no reader changed"):
+        _trial(live, ledger, _flip(("q", 0)), scope={}, params={"items": {2, 3, 1}})
+    row = _trial(live, ledger, _flip(("q", 0)), scope={}, params={"items": {1, 2}})
+    assert row["kind"] == "re_teach_hold"
+
+
+def test_g_r5_a_tuple_target_is_copied_as_one_object():
+    shared = {"p": [True, True, False], "q": [True]}
+    live, ledger = ({"answers": shared}, {"answers": shared}), _Ledger()
+
+    def stage(trial):
+        trial[0]["answers"]["q"][0] = False
+        assert trial[1]["answers"] is trial[0]["answers"]  # shared stays shared on the copy
+        return ()
+
+    def read(target, left):
+        return {p: list(v) for p, v in target[1]["answers"].items()}
+
+    row = fr.trial_on_copy(
+        "re_teach", live, stage, ledger, change_key="t", pool_tag="f", read_held=read,
+        readers=[_Reader("p"), _Reader("q")], params=0, scope={}, n=0,
+    )  # fmt: skip
+    assert row["lost"] == {"q": [0]} and shared == {"p": [True, True, False], "q": [True]}
+
+
+def test_scope_values_and_keys_are_validated():
+    ledger = _Ledger()
+    with pytest.raises(ValueError, match="not iterable"):
+        _trial(_live(), ledger, _flip(), scope={"p": 0})
+    with pytest.raises(ValueError, match="not an iterable of int"):
+        _trial(_live(), ledger, _flip(), scope={"p": ["0"]})
+    assert ledger.rows == []
+    with pytest.raises(ValueError, match="did not judge"):
+        _trial(_live(), ledger, _flip(), scope={"zz": [0]})
 
 
 def test_unknown_kind_and_bad_scope_refuse_before_any_read():
