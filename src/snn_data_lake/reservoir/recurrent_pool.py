@@ -996,13 +996,14 @@ class KernelLsmPool(LsmPool):
             empty = np.zeros(0, dtype=np.int64)
             return {"edge_post": empty, "edge_pre": empty, "edge_q": empty}
         posts = np.concatenate([syn.bundles[key][0] for key in keys])
-        pres = np.concatenate([np.full(len(syn.bundles[key][0]), key[0], np.int64) for key in keys])
+        sizes = np.fromiter((len(syn.bundles[key][0]) for key in keys), np.int64, len(keys))
+        pres = np.repeat(np.fromiter((key[0] for key in keys), np.int64, len(keys)), sizes)
         qs = np.concatenate([syn.bundles[key][1] for key in keys])
         if all(key[2] == self.DELAY for key in keys):  # every delay 1: today's triples, unchanged
             order = np.lexsort((qs, pres, posts))
             return {"edge_post": posts[order], "edge_pre": pres[order], "edge_q": qs[order]}
         # autapse delays 2-3: the delay is part of each edge (a staged table that moves one differs)
-        ds = np.concatenate([np.full(len(syn.bundles[key][0]), key[2], np.int64) for key in keys])
+        ds = np.repeat(np.fromiter((key[2] for key in keys), np.int64, len(keys)), sizes)
         order = np.lexsort((ds, qs, pres, posts))
         return {
             "edge_post": posts[order],
@@ -1292,8 +1293,10 @@ class KernelLsmPool(LsmPool):
             raise ValueError(
                 f"REFUSED: the coin would need p = {chance:.3f} > 1 ({m} matched entries at N = {n})"
             )
-        retargeted = [[int(i), int(c)] for i, c in zip(*np.nonzero(matched), strict=True)]
-        retargeted = [cell for cell in retargeted if rng.random() < chance] if coin else []
+        retargeted = []
+        if coin:  # coin OFF draws nothing more, so it never lists the n x k matched cells
+            cells = [[int(i), int(c)] for i, c in zip(*np.nonzero(matched), strict=True)]
+            retargeted = [cell for cell in cells if rng.random() < chance]
         record = {
             "schema": JOIN_SCHEMA,
             "n": n,

@@ -65,12 +65,16 @@ def clip_feed(w_feed, units):
 def check_feed(w_feed, units):
     """Restore: every synapse finite and on its unit's Dale side; the refusal names unit and synapse."""
     w = _matrix(w_feed, units)
-    for j, u in enumerate(_by_id(units)):
-        for i, x in enumerate(w[:, j]):
-            if not np.isfinite(x) or x * u.sign < 0:
-                raise ValueError(
-                    f"REFUSED: unit {u.unit_id} (sign {u.sign:+d}): synapse to pool unit {i} is {x!r}"
-                )
+    fed = _by_id(units)
+    signs = np.array([u.sign for u in fed], dtype=np.float64)
+    with np.errstate(invalid="ignore"):  # inf * 0 is caught by isfinite, never by the sign test
+        bad = ~np.isfinite(w) | (w * signs < 0)
+    if bad.any():  # the first offender in the loop's order: column (unit_id order), then pool unit
+        j = int(np.argmax(bad.any(axis=0)))
+        i, u = int(np.argmax(bad[:, j])), fed[j]
+        raise ValueError(
+            f"REFUSED: unit {u.unit_id} (sign {u.sign:+d}): synapse to pool unit {i} is {w[i, j]!r}"
+        )
 
 
 def _l2(x):

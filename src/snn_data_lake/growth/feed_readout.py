@@ -17,7 +17,7 @@ import zlib
 
 import numpy as np
 
-from snn_data_lake.growth.growable import grow_rows
+from snn_data_lake.growth.growable import grow_array
 from snn_data_lake.growth.grown_code import apply_unit_row, latencies
 from snn_data_lake.growth.grown_feed import check_feed, feed_drive, random_feed
 from snn_data_lake.growth.placement import DENSITY_FIXTURE_PER_MM2
@@ -133,9 +133,10 @@ def _feed_column(pool, w_feed, units, unit_id):
 
 def _retire_column(pool, w, fed, j):
     """The handover after unit fed[j] became pool unit N: its column leaves the live feed, every
-    other column keeps its entries bit for bit and gains a zero row for N (growable.grow_rows)."""
+    other column keeps its entries bit for bit and gains a zero row for N (growable.grow_array:
+    grow_rows' entries without the list round trip, which cost O(N x columns) in Python per join)."""
     kept = np.delete(w, j, axis=1)
-    grown = np.array(grow_rows(kept.tolist(), pool.n, ncols=kept.shape[1]), dtype=np.float64)
+    grown = grow_array(kept.astype(np.float64), pool.n, fill=0.0)
     return grown, tuple(fed[:j] + fed[j + 1 :])
 
 
