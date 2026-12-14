@@ -19,7 +19,7 @@ this table follows the log. PR 23 is an uncertified draft; nothing here is a cla
 | what | from |
 |---|---|
 | test_grower fingerprint re-pins, five-arm T0, T0/T1 + T4 re-pin, percept fingerprint | T2+T3, T4, T6b, T6c A |
-| rb6 (test_memory_diagnostic): cloud-environment red only | red-test fixes |
+| rb6 (test_memory_diagnostic): judged on win32 with T4 off; moved when T4 went dormant (0f7e322af), a fail there = T4-dormancy finding | red-test fixes |
 | T5 measuring runs and its two controls; GAP4 step 9 flip-rate runs and the red-3 existence pass | T5, steps 8/10 |
 | G3 arm runs; C9 feasibility on learned arms (9000-9007); C10 sizing pilot | arm runners, C9, C10 |
 | Row-for-row comparison of a one-admission loop run before and after the live-adapter fix | live adapter row |

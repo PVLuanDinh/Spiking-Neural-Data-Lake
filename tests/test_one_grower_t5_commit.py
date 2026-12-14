@@ -185,12 +185,14 @@ def test_pending_candidates_restore_exactly_across_sleeps_and_the_watermark(ledg
     monkeypatch.undo()
     sleeps = {p["sleep"] for p in eng._pending.values()}
     assert len(sleeps) >= 2, "no candidate is pending across two sleeps"
-    with_marks = {u: {"sleep": p["sleep"], "mark": 0} for u, p in eng._pending.items()}
+    # restart state (grower-restart-state-DESIGN-1211.md sec 9.2): a birth row carries its
+    # birth_mark, so the live marks restore exactly (mark 0 now holds only for a legacy row: RS3)
+    with_marks = {u: dict(p) for u, p in eng._pending.items()}
     for b in (blob, eng.growth_state_bytes()):  # the old blob lags: later births are reinstalled
         dst = _engine(ledger)
         assert dst.restore_growth_state(b), dst.growth_refused
         assert dst._pending == with_marks
-        assert dst._sleep_n >= max(sleeps)
+        assert dst._sleep_n == eng._sleep_n >= max(sleeps)  # the percept_sleep markers (sec 9.1)
     # a prepared verdict with no commit row is rolled back: the unit stays pending after a restart
     from snn_data_lake.instruments.sleep_mask_apply import prepare, write_prepared
 
@@ -482,3 +484,61 @@ def test_a_never_grown_engine_still_ignores_a_closed_gate():
             break
     assert eng.trajectory and eng.trajectory[0][1] > 0
     assert eng.refit_records[0]["cause"] is None and eng.refit_records[0]["added"] > 0
+
+
+def test_the_verdict_does_not_read_the_width_the_online_readout_widened():
+    """LANDING RED (win32 battery at d7cc09bcb, test_real_percept_stream R4 leak; traced in the
+    cloud 2026-12-12: seed 5 LIVE vs L1C, same buffer, sleep 11 judged 0 vs 1). The commit's guard
+    "a category the model has never been solved for cannot judge it" read `m.beta.shape[1]`, and
+    the online readout (L1c) WIDENS the live beta on a new category while the refit's own width is
+    the decoupled batch instrument's. Two engines that differ only in that widening must reach the
+    same verdict: the online readout may not reach the grower's structure (R4 is an identity)."""
+
+    import copy
+
+    from snn_data_lake.readout.online_readout import OnlineReadout
+
+    eng = _until_pending(_engine(None), SyntheticPerceptStream(seed=SEED))
+    stream = SyntheticPerceptStream(seed=SEED + 1)
+    width = int(eng._model.beta.shape[1])
+    for k in range(15):
+        f, c = stream.next()
+        eng.observe(f, width if k == 7 else c)  # one category the refit never solved for
+        eng._awake = False
+        eng._sleep_n += 1
+    widened = copy.deepcopy(eng)
+    OnlineReadout.widen(widened._model, width + 1)  # what L1c's learn does on that category
+    assert int(widened._model.beta.shape[1]) == width + 1
+    GR.commit_percept(eng)
+    GR.commit_percept(widened)
+    assert widened.last_commit == eng.last_commit
+    assert widened._unit_ids == eng._unit_ids and widened._pending == eng._pending
+
+
+def test_a_mutant_reading_the_live_width_again_fails_the_width_red():
+    """Reviewer A (2026-12-12): the fix is load-bearing. With `bb` forced to None the commit reads
+    `m.beta.shape[1]` again, and the widened engine reaches a different verdict."""
+    import copy
+    import inspect
+    import textwrap
+
+    from snn_data_lake.readout.online_readout import OnlineReadout
+
+    src = textwrap.dedent(inspect.getsource(GR.commit_percept))
+    assert src.count("bb = engine._batch_beta") == 1
+    ns = dict(vars(GR))
+    exec(src.replace("bb = engine._batch_beta", "bb = None"), ns)
+    mutant = ns["commit_percept"]
+    eng = _until_pending(_engine(None), SyntheticPerceptStream(seed=SEED))
+    stream = SyntheticPerceptStream(seed=SEED + 1)
+    width = int(eng._model.beta.shape[1])
+    for k in range(15):
+        f, c = stream.next()
+        eng.observe(f, width if k == 7 else c)
+        eng._awake = False
+        eng._sleep_n += 1
+    widened = copy.deepcopy(eng)
+    OnlineReadout.widen(widened._model, width + 1)
+    mutant(eng)
+    mutant(widened)
+    assert widened.last_commit != eng.last_commit

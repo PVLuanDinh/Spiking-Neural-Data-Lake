@@ -27,7 +27,37 @@ def _posed_rows():
     return [e for e in rows if e["kind"] == "posed_problem"]
 
 
-def test_a_pose_append_lands_on_a_declared_live_home_only_through_the_owner(live_x):
+@pytest.fixture
+def rule_off_live(monkeypatch):
+    """DATED 2026-12-11 (A+B 23:00Z). The posed-reader rule (PR 57 item 3) refuses EVERY new posed
+    bind on the live home while dormant (READER_RULE_LIVE unmarked, READER_RULE_DORMANT marked;
+    pinned in test_posed_reader_rule). So that step 7's apply logic stays exercised, the three
+    tests below read `_g9_on_live_home()` as False -- the answer a scratch home that is NOT declared
+    live gives -- while the declared-live home X, the guard, the latch and the owner append path
+    stay exactly as before (CONTROL A still meets LiveHomeRefused from home() itself). Disclosed:
+    the live-home-only posed checks keyed on `_g9_on_live_home` are not exercised here; the live
+    refusal itself is pinned by test_a_declared_live_home_bind_is_refused_and_appends_nothing."""
+    from snn_data_lake.engine.brain import Brain
+
+    monkeypatch.setattr(Brain, "_g9_on_live_home", lambda self: False)
+
+
+def test_a_declared_live_home_bind_is_refused_and_appends_nothing(live_x):
+    """A+B 23:00Z: while the reader rule is dormant, a bind on the declared live home is refused
+    (READER_RULE_*), nothing is appended, lake size and _r2_seq are unchanged, no actor exists."""
+    from snn_data_lake.readout.posed_problem import PosedRefused
+
+    with _live_brain(SEED) as brain:
+        factory = _factory(brain, "ii.xor")
+        size, seq = os.path.getsize(_lake(live_x)), brain._r2_seq
+        with unarmed():
+            with pytest.raises(PosedRefused, match="READER_RULE_"):
+                brain.bind_part_d_reader(factory)
+        assert os.path.getsize(_lake(live_x)) == size and brain._r2_seq == seq
+        assert "ii.xor" not in brain._g9_actors and _posed_rows() == []
+
+
+def test_a_pose_append_lands_on_a_declared_live_home_only_through_the_owner(live_x, rule_off_live):
     """RED 4. RED on base: _g9_apply_source's require_isolated_home() raises LiveHomeRefused
     before any append. GREEN leg (runs FIRST): the born bind with an empty population appends one
     posed_problem row whose source is exactly posed_source(value), and the prefix digest advances.
@@ -64,7 +94,7 @@ def test_a_pose_append_lands_on_a_declared_live_home_only_through_the_owner(live
         assert brain._r2_seq == seq and os.path.getsize(_lake(live_x)) == size
 
 
-def test_a_bound_adapter_can_exist_on_a_declared_live_home(live_x):
+def test_a_bound_adapter_can_exist_on_a_declared_live_home(live_x, rule_off_live):
     """RED 3 STAGE 1. RED on base: the bind raises LiveHomeRefused at _g9_apply_source's guard,
     so no bound adapter can exist on a live home. Green at step 7."""
     with _live_brain(SEED) as brain:
@@ -75,7 +105,9 @@ def test_a_bound_adapter_can_exist_on_a_declared_live_home(live_x):
         assert adapter._engine_binding["owner"] is brain
 
 
-def test_the_metered_final_read_consumes_once_on_a_declared_live_home(live_x, monkeypatch):
+def test_the_metered_final_read_consumes_once_on_a_declared_live_home(
+    live_x, monkeypatch, rule_off_live
+):
     """RED 3 STAGE 2 (NOT red on base: unreachable there). The first read consumes through the
     lent handle; a rebound adapter with a fresh Meter is refused BY THE RECORD. CONTROL: after the
     owner is gone a from-disk fold holds EXACTLY ONE retention_final row for the key."""
@@ -96,3 +128,177 @@ def test_the_metered_final_read_consumes_once_on_a_declared_live_home(live_x, mo
     with unarmed():
         rows = [r for r in GoalStore(_lake(live_x)).events() if r["kind"] == "retention_final"]
     assert [(r["problem_id"], tuple(r["winner"])) for r in rows] == [("ii.twin", (True,))]
+
+
+#: B's census (2026-12-11 23:04Z): every reader of `_g9_on_live_home` in src and the red that pins
+#: its live-home refusal elsewhere, so `rule_off_live` skips none unpinned. Each line: reader site
+#: (engine/brain.py) -> refusal -> covering red.
+LIVE_ONLY_CENSUS = {
+    "consolidate_posed entry": (
+        "CONSOLIDATE_LIVE",
+        "test_posed_sleep_install::test_9_the_live_home_refuses",
+    ),
+    "_g9_door consolidate op": (
+        "CONSOLIDATE_LIVE",
+        "test_posed_sleep_install::test_9_the_door_refuses_a_hand_made_consolidate_row_on_the_live_home",
+    ),
+    "_g9_door pa1 marker": (
+        "PA1_RULE_LIVE",
+        "test_posed_reader_pa1::test_r6_the_live_home_refuses_the_marker",
+    ),
+    "_g9_door cold teach": (
+        "COLD_TEACH_LIVE",
+        "test_posed_cold_teach::test_r8_the_live_home_refuses_a_cold_teach_bind",
+    ),
+    "_g9_door teach cap source": (
+        "TEACH_CAP_SOURCE",
+        "test_posed_reader_rule::test_r_teach_cap_source_a_live_home_bind_carries_the_registered_cap",
+    ),
+    "_g9_door dormancy": (
+        "READER_RULE_DORMANT",
+        "test_posed_reader_rule::test_r_dormant_a_live_home_refuses_a_marked_bind_too",
+    ),
+    "_g9_trace_marker rule": (
+        "READER_RULE_LIVE",
+        "test_posed_reader_rule::test_r_live_home_marked_a_live_home_refuses_a_new_bind_without_the_rule",
+    ),
+    "_g9_trace_marker band": (
+        "READER_BAND_LIVE",
+        "test_posed_reader_band::test_14_live_home_refuses_a_rule_bind_without_the_band",
+    ),
+    "_g9_trace_marker out rule": (
+        "OUT_RULE_PLAIN_DEV_ONLY",
+        "test_g10_unit_answer_path::test_r_plain_is_refused_on_the_live_home",
+    ),
+    "composite fill event form": (
+        "COMPOSITE_EVENT_FORM_DEV_ONLY",
+        "test_g10_alpha_fill::test_r_event_form_live_refused_on_the_live_home_accepted_elsewhere",
+    ),
+    "composite fill unsolved part": (
+        "PART_UNSOLVED",
+        "test_g10_alpha_fill::test_r_part_unsolved_live_refused_on_the_live_home_recorded_elsewhere",
+    ),
+}
+
+
+def test_the_live_predicate_census_is_complete_and_every_red_exists():
+    """B condition 1: src reads `_g9_on_live_home` at exactly 9 call sites (the census's 11 lines
+    name the refusals those sites gate), every refusal text exists in src, and every covering red
+    exists as a test function."""
+    import ast
+    import importlib
+    import pathlib
+
+    src = pathlib.Path(home.__file__).parents[1]
+    brain_src = (src / "engine" / "brain.py").read_text(encoding="utf-8")
+    calls = [
+        n
+        for n in ast.walk(ast.parse(brain_src))
+        if isinstance(n, ast.Call)
+        and isinstance(n.func, ast.Attribute)
+        and n.func.attr == "_g9_on_live_home"
+    ]
+    assert len(calls) == 9, len(calls)
+    for refusal, red in LIVE_ONLY_CENSUS.values():
+        assert f"{refusal}:" in brain_src, refusal
+        mod, fn = red.split("::")
+        assert callable(getattr(importlib.import_module(mod), fn)), red
+
+
+def test_only_tests_can_switch_the_live_predicate_off():
+    """B condition 2 (static): outside tests/ the name `_g9_on_live_home` occurs only in
+    engine/brain.py, there only as its one def and as `self._g9_on_live_home()` calls (no
+    assignment, setattr, getattr-by-string or other mention); its body reads no environment
+    variable and has no switch: persist flag + the one shared guard only."""
+    import ast
+    import inspect
+    import pathlib
+
+    from snn_data_lake.engine.brain import Brain
+
+    root = pathlib.Path(home.__file__).parents[3]
+    hits = sorted(
+        p.relative_to(root).as_posix()
+        for p in root.rglob("*.py")
+        if "tests" not in p.relative_to(root).parts[:1]
+        and ".git" not in p.parts
+        and "_g9_on_live_home" in p.read_text(encoding="utf-8", errors="replace")
+    )
+    assert hits == ["src/snn_data_lake/engine/brain.py"], hits
+    brain_src = (root / hits[0]).read_text(encoding="utf-8")
+    tree = ast.parse(brain_src)
+    defs = [
+        n for n in ast.walk(tree) if isinstance(n, ast.FunctionDef) and n.name == "_g9_on_live_home"
+    ]
+    attrs = [
+        n for n in ast.walk(tree) if isinstance(n, ast.Attribute) and n.attr == "_g9_on_live_home"
+    ]
+    calls = {
+        id(n.func)
+        for n in ast.walk(tree)
+        if isinstance(n, ast.Call)
+        and isinstance(n.func, ast.Attribute)
+        and n.func.attr == "_g9_on_live_home"
+        and isinstance(n.func.value, ast.Name)
+        and n.func.value.id == "self"
+        and not n.args
+    }
+    assert len(defs) == 1 and all(id(a) in calls for a in attrs), "a non-call use of the predicate"
+    assert brain_src.count("_g9_on_live_home") == len(defs) + len(attrs)  # no string spelling
+    body = inspect.getsource(Brain._g9_on_live_home)
+    assert "environ" not in body and "getenv" not in body
+    names = {
+        n.id for n in ast.walk(ast.parse(inspect.cleandoc("\n" + body))) if isinstance(n, ast.Name)
+    }
+    # dated 2026-12-11 (B MEDIUM): + the OS-profile check (os.path.join, _os_profile_dir, where)
+    allowed = {
+        "self",
+        "assert_not_live_home",
+        "home",
+        "Exception",
+        "os",
+        "where",
+        "_os_profile_dir",
+    }
+    assert names <= allowed, names
+    from snn_data_lake.engine.brain import _os_profile_dir
+
+    prof = inspect.getsource(_os_profile_dir)
+    assert "environ" not in prof and "getenv" not in prof and "expanduser" not in prof
+
+
+def test_a_decoy_home_env_does_not_switch_the_live_predicate_off(tmp_path, monkeypatch):
+    """B MEDIUM (2026-12-11 23:09Z, owed before the first live restart): `_default_live_home` reads
+    expanduser("~"), so a decoy HOME/USERPROFILE with NORD_HOME at the REAL live home made the
+    predicate read "not live". The OS-resolved profile (never the environment) is checked too.
+    Planted: the OS profile is a temp dir P (the real one is never touched); HOME/USERPROFILE point
+    at a decoy D; NORD_HOME = P/.snn_data_lake. The predicate must read True."""
+    import types
+
+    from snn_data_lake.engine import brain as brain_mod
+    from snn_data_lake.engine.brain import Brain
+
+    real, decoy = tmp_path / "profile", tmp_path / "decoy"
+    (real / ".snn_data_lake").mkdir(parents=True)
+    decoy.mkdir()
+    for var in ("HOME", "USERPROFILE"):
+        monkeypatch.setenv(var, str(decoy))
+    monkeypatch.setenv("NORD_HOME", str(real / ".snn_data_lake"))
+    monkeypatch.setattr(brain_mod, "_os_profile_dir", lambda: str(real))
+    stub = types.SimpleNamespace(_persist=True)
+    assert Brain._g9_on_live_home(stub) is True
+    # control: NORD_HOME on a scratch sibling reads not-live under the same decoy
+    (tmp_path / "scratch").mkdir()
+    monkeypatch.setenv("NORD_HOME", str(tmp_path / "scratch"))
+    assert Brain._g9_on_live_home(stub) is False
+
+
+def test_the_os_profile_ignores_the_home_environment(monkeypatch, tmp_path):
+    """The OS profile resolver reads the account database (pwd) / the shell's known folder, never
+    HOME or USERPROFILE."""
+    from snn_data_lake.engine.brain import _os_profile_dir
+
+    before = _os_profile_dir()
+    for var in ("HOME", "USERPROFILE"):
+        monkeypatch.setenv(var, str(tmp_path))
+    assert _os_profile_dir() == before != str(tmp_path)

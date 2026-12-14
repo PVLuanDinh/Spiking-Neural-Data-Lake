@@ -667,9 +667,18 @@ def test_rb6_through_replay_reads_both_learners_as_the_design_probes_did():
         for arm, run in runs.items()
     }
     # probe_rb6_positive_control.out printed the grower's accuracies rounded to 4 places
+    # 2026-12-12 T4-DORMANCY RE-PIN (FINDING T4-ORACLE; signed by A+B): grower unseen-order
+    # e1 0.5551 -> 0.6208, e1-0 0.5519 -> 0.6451; equal on linux and win32 with T4_SIGN_LIVE False
+    # at PR 23 866e2e9d2; cause = the sign draw dormant (0f7e322af), not platform; switching T4 on
+    # [CAUSE CORRECTED 2026-12-12: the margin first flips at c2418a746 (win32 bisect,
+    # finding-t4-oracle-1212.md); the values stand.]
+    # moves it again. DIRECTION: both accuracies are HIGHER (better), so not a cost of dormancy in
+    # level; but FINDING RB6-HISTORY-MARGIN (A+B; finding-t4-oracle-1212.md): the history margin
+    # e1 - e1-0 flipped sign, +0.0032 -> -0.0243: history now COSTS the grower accuracy here (the
+    # R-b6 bar is read on the readout, above, which is unchanged).
     assert {arm: round(row["unseen-order"]["accuracy"], 4) for arm, row in grower.items()} == {
-        "e1": 0.5551,
-        "e1-0": 0.5519,
+        "e1": 0.6208,
+        "e1-0": 0.6451,
     }
 
 
@@ -684,6 +693,14 @@ LATE = 8  # the late tap's offset here (40 would run past the fixture's 48 event
 def tapped():
     stream = _stamped()
     return stream, replay(stream, "a", tap=B)
+
+
+@pytest.fixture(scope="module")
+def cuts(tapped):
+    """DATED 2026-12-12 (A+B ruling (i-a), FINDING T4-ORACLE): the causality reds read the cuts
+    the vacuity precondition selects from the registered CUTS (md.select_cuts): with the T4 sign
+    draw off the fixture's 40 is vacuous for the leaky-activity red and 38 is selected."""
+    return md.select_cuts(tapped[0], SHORT, b=B, registered=CUTS)[0]
 
 
 def test_the_transport_arms_are_appended_and_the_scored_arms_do_not_move():
@@ -779,13 +796,25 @@ def test_a_side_is_refused_unless_it_belongs_to_this_replay(tapped):
 
 # ---- the mode binding (the P3 panel's F1): a live tap never feeds a causal replay ----------------
 
-MODED = {"candidate": "lsm", "config": rp.R_B5_PERSISTENCE_WITNESS, "form": "carried", "window": 84}
+
+def _moded_spec(b):
+    return {
+        "candidate": "lsm",
+        "config": rp.R_B5_PERSISTENCE_WITNESS,
+        "form": "carried",
+        "window": b,
+    }
 
 
 @pytest.fixture(scope="module")
 def moded():
     """The 48-event fixture run three times (144 events), a live |LP| of 10 recorded at three sleep
-    rows: a live tap and a causal one then differ in what they hold, not only in their mode."""
+    rows: a live tap and a causal one then differ in what they hold, not only in their mode.
+    DATED 2026-12-12 (A+B, the (i-a) pattern on the LP red): the rows are T-8, T-4 and T, with T
+    from md.select_lp_target on the honest run (80 on linux; win32 with T4 off keeps the gate
+    open through refit 20, where 72/76/80 tapped identical weights); the tap sits at T + 4 (was
+    84)."""
+    t = md.select_lp_target("a", "live")[0]
     stream = _stamped()
     stream["events"] = [
         dict(e, t=i + 1, tick=2 * i + 1) for i, e in enumerate(stream["events"] * 3)
@@ -794,14 +823,14 @@ def moded():
         dict(s, tick=i + 1, brain_tick=2 * i + 2, event=i + 1)
         for i, s in enumerate(stream["sleep"] * 3)
     ]
-    for j in (72, 76, 80):
+    for j in (t - 8, t - 4, t):
         stream["sleep"][j - 1]["live_lp"] = 10.0
-    taps = {mode: replay(stream, "a", mode=mode, tap=84)["tap"] for mode in ("causal", "live")}
-    return stream, taps
+    taps = {mode: replay(stream, "a", mode=mode, tap=t + 4)["tap"] for mode in ("causal", "live")}
+    return stream, taps, _moded_spec(t + 4)
 
 
 def test_a_tap_carries_its_replays_mode_and_the_two_modes_tap_different_weights(moded):
-    _, taps = moded
+    _, taps, _ = moded
     assert "mode" in md._TAP_FIELDS
     assert (taps["causal"]["mode"], taps["live"]["mode"]) == ("causal", "live")
     assert taps["causal"]["w_at_b"]["crc_W"] != taps["live"]["w_at_b"]["crc_W"]
@@ -810,26 +839,26 @@ def test_a_tap_carries_its_replays_mode_and_the_two_modes_tap_different_weights(
 
 @pytest.mark.parametrize("arm", ["pool-copy", "pool-act", "pool-swap"])
 def test_a_tap_of_the_other_mode_is_refused_by_every_transport_arm(moded, arm):
-    stream, taps = moded
+    stream, taps, spec = moded
     with pytest.raises(ValueError, match="side tap mode"):
-        replay(stream, arm, mode="causal", pool=MODED, side=taps["live"])
+        replay(stream, arm, mode="causal", pool=spec, side=taps["live"])
     with pytest.raises(ValueError, match="side tap mode"):
-        replay(stream, arm, mode="live", pool=MODED, side=taps["causal"])
+        replay(stream, arm, mode="live", pool=spec, side=taps["causal"])
 
 
 def test_a_tap_without_its_mode_or_with_another_value_for_it_is_refused(moded):
-    stream, taps = moded
+    stream, taps, spec = moded
     stripped = {key: value for key, value in taps["causal"].items() if key != "mode"}
     with pytest.raises(ValueError, match="lacks a tap's fields"):
-        replay(stream, "pool-copy", mode="causal", pool=MODED, side=stripped)
+        replay(stream, "pool-copy", mode="causal", pool=spec, side=stripped)
     with pytest.raises(ValueError, match="side tap mode"):
-        replay(stream, "pool-copy", mode="causal", pool=MODED, side={**taps["causal"], "mode": 0})
+        replay(stream, "pool-copy", mode="causal", pool=spec, side={**taps["causal"], "mode": 0})
 
 
 @pytest.mark.parametrize("mode", ["causal", "live"])
 def test_a_tap_of_the_replays_own_mode_feeds_it(moded, mode):
-    stream, taps = moded
-    copied = replay(stream, "pool-copy", mode=mode, pool=MODED, side=taps[mode])
+    stream, taps, spec = moded
+    copied = replay(stream, "pool-copy", mode=mode, pool=spec, side=taps[mode])
     assert copied["mode"] == mode and copied["pool"]["encoder"] is not None
     md._validate_run(copied, stream, stream, "pool-copy", mode)
     assert len(copied["phi"]) == len(stream["events"])
@@ -921,6 +950,31 @@ def test_the_tap_is_read_only_and_a_writing_tap_is_not(tapped):
     result = md.check_tap_read_only(stream, b=B)
     assert result["verdict"] and result["red"] is True
     assert all(result["numbers"]["grower"].values()) and result["numbers"]["readout"] is True
+    # A+B 2026-12-11 Q4: the grower's buffer digest (CRC of _buf_x and _buf_y after each event) is
+    # the compared key; honest tap byte-equal at every event, the 16a plant flips it from b on
+    assert result["numbers"]["buffer"] is True
+    assert result["numbers"]["buffer_first_diff"] == B
+    # the downstream keys are reported beside it, never the condition (the newest buffered row is
+    # always held out: marginal_holdout picks by recency, so the write reaches no fit here)
+    assert set(result["numbers"]["downstream"]) == set(GROWER_KEYS)
+
+
+def test_the_buffer_digest_is_one_crc_per_event_and_off_by_default(tapped):
+    """A+B Q4: `replay(..., buffer=True)` records one buffer digest per event; without it, none."""
+    stream, _ = tapped
+    on = replay(stream, "a", buffer=True)
+    assert len(on["buffer"]) == len(stream["events"])
+    assert "buffer" not in replay(stream, "a")
+
+
+def test_mutant_without_the_buffer_digest_the_read_only_red_misses(tapped, monkeypatch):
+    """A+B Q4 teeth: judged on the downstream keys alone (the pre-fix red), the 16a plant changes
+    nothing on this fixture, so the check would say no."""
+    stream, _ = tapped
+    monkeypatch.setattr(md, "_buffer_red", lambda off, written: False)
+    result = md.check_tap_read_only(stream, b=B)
+    assert not result["verdict"] and result["red"] is False
+    assert not any(result["numbers"]["downstream"].values())
 
 
 def test_the_copy_arm_swaps_the_encoder_once_at_b_and_records_what_it_copied(tapped):
@@ -1163,15 +1217,37 @@ def test_the_timing_check_run_on_a_late_tap_fails_its_own_position_instrument():
     assert not result["verdict"]
 
 
-def test_the_causality_check_holds_at_three_cuts_and_the_leaky_tap_changes_every_one(tapped):
+def test_the_causality_check_holds_at_three_cuts_and_the_leaky_tap_changes_every_one(tapped, cuts):
     stream, _ = tapped
-    result = md.check_transport_causality(stream, SHORT, b=B, cuts=CUTS)
+    result = md.check_transport_causality(stream, SHORT, b=B, cuts=cuts)
     assert result["verdict"], result
     n = result["numbers"]
     assert n["pool-copy"] == [True] * 3 and n["pool-act"] == [True] * 3
     assert n["tap_crc_unchanged"] == [True] * 3  # the tap re-taken on each mutated stream
-    assert result["red"] == {"leaky_tap": [True] * 3}
-    assert n["cuts"] == list(CUTS)
+    assert n["valid"] == [True] * 3
+    # design memory-diagnostic-causality-red r0 + A/B: the leak is read where it enters (phi) and
+    # through the scored output (predictions), per arm; each arm has a planted leak that reaches it
+    assert result["red"]["leaky_tap"] == [True] * 3  # pool-copy, W listed at b = final W
+    assert result["red"]["leaky_activity"] == [True] * 3  # pool-act, activity one event ahead
+    assert result["red"]["leak_phi"] == {"pool-copy": [True] * 3, "pool-act": [True] * 3}
+    assert n["cuts"] == list(cuts)
+    # the honest feature range phi[:cut - 1] is justified per cut: honest phi first differs at
+    # cut - 1 (the first mutated event, 0-based)
+    first = [c - 1 for c in cuts]
+    assert n["honest_phi_first_diff"] == {"pool-copy": first, "pool-act": first}
+
+
+def test_r1_the_argmax_only_reading_is_reported_and_misses_at_cut_24(tapped, cuts):
+    """R1/R3 (design sec 3): the pre-fix red read predictions only; it is seed-fragile and misses
+    the pool-copy leak at cut 24 on this fixture. It stays reported beside the phi reading."""
+    stream, _ = tapped
+    result = md.check_transport_causality(stream, SHORT, b=B, cuts=cuts, registered=True)
+    assert result["verdict"], result
+    # DATED RE-PIN 2026-12-12 (FINDING T4-ORACLE; report-only reading, for A+B): was
+    # [False, True, True] at cuts 24/32/40 with the T4 sign draw on (e04b7b2b2); with it off, at the
+    # selected cuts 24/32/38, the argmax-only reading catches at all three on this fixture. Its
+    # seed-fragility stands on the history (missed at 40 at a204eb804, at 24 later), not this run.
+    assert result["red"]["leak_predictions"]["pool-copy"] == [True, True, True]
 
 
 def test_each_transport_check_says_no_when_its_red_cannot_fire(tapped, monkeypatch):
@@ -1187,7 +1263,8 @@ def test_each_transport_check_says_no_when_its_red_cannot_fire(tapped, monkeypat
     assert not read_only["verdict"] and read_only["red"] is False
     monkeypatch.setattr(md, "_leaky_tap", honest)
     causality = md.check_transport_causality(stream, SHORT, b=B, cuts=CUTS)
-    assert not causality["verdict"] and causality["red"] == {"leaky_tap": [False] * 3}
+    assert not causality["verdict"] and causality["red"]["leaky_tap"] == [False] * 3
+    assert causality["numbers"]["valid"] == [False] * 3  # leaky W == honest W: INVALID, not a pass
     monkeypatch.setattr(md, "_late_tap", honest)
     timing = md.check_transport_timing(stream, b=B, late=LATE)
     assert not timing["verdict"] and timing["red"]["late_fails_ii"] is False
@@ -1232,6 +1309,7 @@ def test_the_causality_check_refuses_cuts_that_are_not_three_distinct_integers_i
 
 def test_the_causality_check_takes_the_last_event_but_one_as_a_cut_and_the_fixtures_cuts_stay_green(
     tapped,
+    cuts,
 ):
     # D-1 record section 16a (dated 2026-12-05): since c2418a74 the mutation at 47 no longer moves
     # the final W on this fixture (it did while refits replayed one candidate stream; history, not a
@@ -1241,11 +1319,84 @@ def test_the_causality_check_takes_the_last_event_but_one_as_a_cut_and_the_fixtu
     assert result["numbers"]["cuts"] == [24, 32, 47]
     assert result["numbers"]["reached"] == [True, True, False]
     assert result["verdict"] and len(result["red"]["leaky_tap"]) == 2
+    assert len(result["red"]["leaky_activity"]) == 2
     with pytest.raises(ValueError, match="did not reach"):  # a registered cut must reach
         md.check_transport_causality(stream, SHORT, b=B, cuts=(24, 32, 47), registered=True)
-    assert md.check_transport_causality(stream, SHORT, b=B, cuts=CUTS, registered=True)["red"] == {
-        "leaky_tap": [True] * 3
-    }  # the leaky-tap red stays exercised at the fixture's own cuts
+    red = md.check_transport_causality(stream, SHORT, b=B, cuts=cuts, registered=True)["red"]
+    assert red["leaky_tap"] == [True] * 3  # the leaky-tap red stays exercised at the fixture's cuts
+    assert red["leaky_activity"] == [True] * 3
+
+
+def _shifted_taps(monkeypatch, shift):
+    """Every tap `replay` returns gets its activity rewritten by `shift(activity)` (a planted fault
+    on the HONEST taps, R2/R2b)."""
+    real = md.replay
+
+    def replay_(*args, **kwargs):
+        out = real(*args, **kwargs)
+        if out.get("tap") is not None:
+            out["tap"] = dict(out["tap"], activity=shift(out["tap"]["activity"]))
+        return out
+
+    monkeypatch.setattr(md, "replay", replay_)
+
+
+def _look_ahead(activity):
+    return [*activity[1:], activity[-1]]  # event i reads event i + 1's rates
+
+
+SUB_FLIP = 0.2  # design sec 6: dev-calibrated on this fixture (0.05/0.1 move phi at some cuts only,
+# 0.4 flips an argmax at cut 24); the grower's rates saturate, so a small or unweighted leak carries
+# nothing (at cut 24 the next event's rates are [1, 1, 0] vs [1, 0, 1]: equal sums)
+
+
+def _sub_flip(activity):
+    out = [None if a is None else list(a) for a in activity]
+    for i in range(len(out) - 1):
+        if out[i] is not None and out[i + 1] is not None:
+            # one feature, one event early: the next event's rates, position-weighted
+            out[i][0] += SUB_FLIP * sum((j + 1) * v for j, v in enumerate(out[i + 1]))
+    return out
+
+
+def test_r2_a_look_ahead_honest_tap_fails_the_honest_phi_condition(tapped, monkeypatch, cuts):
+    """R2 (A+B Q3): a planted honest tap whose activity reads one event ahead fails the check
+    through pool-act's phi; whether predictions alone caught it is reported."""
+    stream, _ = tapped
+    _shifted_taps(monkeypatch, _look_ahead)
+    result = md.check_transport_causality(stream, SHORT, b=B, cuts=cuts)
+    assert not result["verdict"]
+    assert result["numbers"]["phi_kept"]["pool-act"] == [False] * 3
+    assert isinstance(result["numbers"]["predictions_kept"]["pool-act"], list)  # reported
+
+
+def test_r2b_a_sub_flip_leak_moves_phi_but_no_argmax_and_only_phi_catches_it(
+    tapped, monkeypatch, cuts
+):
+    """R2b (A+B Q3): a single-feature perturbation one event early, far below any argmax flip. The
+    predictions-only condition misses it; the phi condition catches it."""
+    stream, _ = tapped
+    _shifted_taps(monkeypatch, _sub_flip)
+    result = md.check_transport_causality(stream, SHORT, b=B, cuts=cuts)
+    assert not result["verdict"]
+    assert result["numbers"]["predictions_kept"]["pool-act"] == [True] * 3
+    assert result["numbers"]["phi_kept"]["pool-act"] == [False] * 3
+
+
+@pytest.mark.parametrize("shift", [_look_ahead, _sub_flip])
+def test_r2_mutant_without_the_honest_phi_condition_the_planted_faults_pass(
+    tapped, monkeypatch, shift
+):
+    """Mutant (A+B Q3): with the honest phi condition removed (`_phi_kept` always True), R2b passes
+    falsely; R2 passes falsely unless predictions alone catch it (reported)."""
+    stream, _ = tapped
+    _shifted_taps(monkeypatch, shift)
+    monkeypatch.setattr(md, "_phi_kept", lambda base, other, cut: True)
+    result = md.check_transport_causality(stream, SHORT, b=B, cuts=CUTS)
+    preds = result["numbers"]["predictions_kept"]["pool-act"]
+    assert result["verdict"] == all(preds)
+    if shift is _sub_flip:
+        assert result["verdict"]
 
 
 # ---- the replay-level skip-a-carrier fault (G1(c) 2.10's red for Settled invariance) -----------

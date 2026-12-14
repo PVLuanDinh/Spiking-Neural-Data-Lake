@@ -174,3 +174,15 @@ Build choices (G3, disclosed):
 - Dev control on spent seed 50110 (A 22:29Z, report only): g10-alpha-rowb-control-50110/READING.md.
 - Owed (unchanged): learned-out arm design; bare return rows' own row; owed lines (a) on-demand fill and (b)
   composite teaching through the trial path; Windows GOLDEN.
+
+## 11. Dated amendment (2026-12-07 00:19Z, A+B ruling after S1 was read and signed)
+
+- S1 was read and signed by A+B: NO MOVEMENT SHOWN for both arms, at a control floor (0/64 solved in every arm).
+- Section 2's rule ("neither arm moves: the row RETURNS to A+B") was applied: the row went back to A+B, and both
+  ruled that row (b) KEEPS ITS OWN RULE (`"credit":"unit_error_v1"`, sections 1 and 9 as built at 5786bdc9).
+- Correction of section 2: the P2 tie to S1 was the shared helper only (one error-gating mechanism, no second
+  one). S1's null does not touch row (b). Row (b)'s support is its own control (g10-alpha-rowb-control-50110,
+  c8f320e1), not S1.
+- The re-run may go ahead under the frozen intents (g10-alpha-learnability-RERUN-INTENTS-1206.md, c625bae5 +
+  amendments d262a335). Seeds: 8 fresh from the board (claim by the coordinator; board line copied into the
+  intents). Driver edits come after the claim.

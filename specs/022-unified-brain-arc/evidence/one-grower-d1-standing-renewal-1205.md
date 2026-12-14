@@ -686,3 +686,9 @@ with boundaries_passed >= 2; (iii) `test_restart_hydrated_buffer_and_next_refit_
 (K1g twin, tests/test_r2_p3_percept_transitions.py) is red in the cloud with and without step 11: it goes
 to its owner (the R2 instrument's thread) with a check on Luan's machine; not skipped, not re-pinned here.
 Tests: tests/test_gap4_step11_resync.py now holds 13.
+
+*Dated 2026-12-11 (reviewers A and B, relayed; G3 runners thread):* the writing-input tap red was found DORMANT
+behind the causality assert: `ng_snn.marginal_holdout` picks by recency, so the newest buffered row (where the
+05:03Z plant writes) is always in the next refit's held-out slice and the write never reaches a fit. The plant is
+kept; `check_tap_read_only` now judges a byte digest of the grower's buffer and reports the downstream keys beside
+it (memory-diagnostic-causality-red-DESIGN-1211.md sec 8). The causality red is fixed in the same note (secs 3, 6).

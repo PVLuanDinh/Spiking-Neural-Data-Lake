@@ -434,3 +434,11 @@ value and the hand LP values are written into 9.5 after the run.
   never "labels held"; row (ii), 4c23eca5). It returns only under an accurate name. Held-label band reads may be
   used on stacked learners on any tree at or after 6f2fe35d; line-mask holds stay refused. From now on each
   red's intents get their own commit before the run (B).
+
+### 9.6 Measured cost of the band on N-B (2026-12-07, from S1's signed reading, report only)
+
+- Source: G10 selection S1 (PR 44 46094d50; reading signed by A+B, relay 2026-12-07 00:19Z).
+- Under the band on today's tree, N-B's 2 solves are lost: the same 62 runs, 2 runs worse (2 of 64).
+- Reading: consistent with those 2 solves resting on box contact (an over-band output). Too small to act on.
+  Recorded as a measured cost of the band. No rule or value here changes.
+- Carried into the unit-source row's premise (G3), beside "spread half measured (item table)".

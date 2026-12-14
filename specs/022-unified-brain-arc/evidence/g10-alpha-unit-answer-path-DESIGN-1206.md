@@ -253,3 +253,20 @@ Red intents (tests/test_g10_unit_answer_path.py, piece 2):
   routed failures as before.
 - Open note: an out_v1 actor published to the chat context would let the chat deposit write factory units; no path
   publishes a composite today (not exercised).
+
+## 13. A+B 23:26Z folds (piece 2 confirmed), build record (2026-12-06, G3)
+
+- PUBLISH_COMPOSITE_REFUSED: `actor_context` refuses any actor whose factory holds "composite" (no chat context
+  of a composite); `Brain._g9_actor_context` returns None for a composite actor, so no chat pair is published;
+  backstop in `sync_actor_context` after `actor = actors[pid]` refuses a composite or out_v1 actor. This closes
+  the sec 12 open note (chat deposit writing factory units).
+- Red: test_r_publish_composite_refused... (a plain part publishes; after a composite event the context is None;
+  actor_context and the sync backstop on a planted context naming Q both refuse).
+- Red: test_r_out_table_the_posed_read_and_the_role_read... (A: bind units planted with a GREET vote, out_table
+  with a GOAL vote; the out_v1 read answers GOAL and row (b)'s role credits the GOAL side).
+- Disclosure: these two reds' intents are written here in the same commit as the reds (B's own-commit rule not
+  kept for this fold; the reds were run before this record).
+- Reds: tests/test_g10_unit_answer_path.py 31 pass. Regression: 826 related pass, 3 routed failures as before.
+- PR 45 note (23:29Z): PR 45's grown_out_deposit calls the cascade-aware latencies once, keyed by unit_id. The S1
+  golden covers only out_arm_d (unaffected). The census reds need grown_out_deposit to keep `e = [0.0]` and the
+  band clip, and to stay named in BAND_BOUNDED; check when the branches meet.

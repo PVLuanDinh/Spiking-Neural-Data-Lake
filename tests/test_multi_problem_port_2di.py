@@ -393,13 +393,17 @@ def test_a_join_whose_units_fire_on_a_solved_problems_texts_is_refused_and_count
 
 
 def test_admission_on_a_shared_population_is_refused():
-    """(Retire on the shared population is step 2d-ii: tests/test_multi_problem_port_2dii.py.)"""
+    """(Retire on the shared population is step 2d-ii: tests/test_multi_problem_port_2dii.py.)
+    Shared-admit row (y) r1 (A+B 2026-12-07 08:35Z) lifted the blanket refusal: an admit on the
+    shared population goes through its staged transaction (tests/test_g10_shared_admit.py). This
+    helper's admit names the whole population as the actor's segment, so it is still refused,
+    now by the segment rule, and still writes no row."""
     from test_g9_posed_actor import _admit
 
     with _port_brain() as (brain, _):
         ledger, a, _ = _two(brain, solve=False)
         n = len(_sources())
-        with pytest.raises(PosedRefused, match="admit on a shared population"):
+        with pytest.raises(PosedRefused, match="full actual segment differs from G7 ticket"):
             _admit(brain, ledger, a)
         assert len(_sources()) == n
 

@@ -2,6 +2,11 @@
 g10-alpha-learnability-INTENTS-1206.md r2, af5247e6; board line 21b078c3). Every value below is the
 intents' section 2-5 value, named as there. Read once: refuses if OUT exists.
 
+RE-RUN under row (b) (g10-alpha-learnability-RERUN-INTENTS-1206.md c625bae5 + amendments d262a335,
+board line sec 6 af2be2c1): SEEDS, the planted should-fire map, the two marker checks, the guard
+read, amendment 1 (judged = exact (2, 2) polytope, tol 1e-9, achieved margin; nine shifts beside),
+amendment 2 (per-item = the unit's own spike; disagreement = INSTRUMENT FAULT; reader read beside).
+
 Usage (cloud scratch only, never a live home):
     SNDL_R2_CHILD_DEADLINE_NS=... PYTHONPATH=src:tests python tests/alpha_learnability.py OUT.json
 """
@@ -12,13 +17,17 @@ import random
 import sys
 import zlib
 
-SEEDS = tuple(range(50110, 50118))  # board line 21b078c3: 8, read once, then spent
+SEEDS = tuple(
+    range(50118, 50126)
+)  # SEEDS.md line 115 (re-run intents sec 6): 8, read once, then spent
 STARTS = {"S-high": 0.80, "S-low": 0.40}  # INTENTS section 2
 EPOCHS = 40
 PARTS = ("ii.xor", "ii.twin")
 Q = "c1d"
 COMBOS = (("GOAL", "GOAL"), ("GOAL", "GREET"), ("GREET", "GOAL"), ("GREET", "GREET"))
 UNIT_ID, THRESHOLD, WINDOW, FEED, T_POST_G = 40, 1.0, 12, 0.5, 15.0
+M, TOL = 0.031, 1e-9  # re-run amendments 1-2
+LABELS = ("should-fire planted (out not on the posed read path)", "parts presented in this process")
 
 
 def and_label(a, b):
@@ -33,7 +42,8 @@ def q_factory(labels, seed, start):
         unit_rows,
     )
 
-    unit = GrownUnit(UNIT_ID, (0.0,) * 52, THRESHOLD, WINDOW, 1, (0.0,) * len(labels))
+    out = tuple(1.0 if lab == "GOAL" else 0.0 for lab in labels)  # re-run sec 2: should-fire map
+    unit = GrownUnit(UNIT_ID, (0.0,) * 52, THRESHOLD, WINDOW, 1, out)
     keyed = composite_sources(PARTS, labels)
     return {
         "problem_id": Q,
@@ -66,13 +76,33 @@ def one_run(seed, start_name):
     from test_g9_posed_actor import _bind
     from test_r2_replay_hydration import _private_brain
 
+    from snn_data_lake.growth.grown_code import _drive, label_band
     from snn_data_lake.readout.interaction_learning import SpikingInteractionLearner
-    from snn_data_lake.readout.posed_problem import composite_polytope_misses
+    from snn_data_lake.readout.posed_problem import (
+        COMPOSITE_CREDIT,
+        TRACE_PER_EVENT,
+        PosedActor,
+        composite_polytope_margin,
+        composite_polytope_misses,
+    )
     from snn_data_lake.readout.taught_problems import PROBLEMS, Turn
 
     start = STARTS[start_name]
     plant = {}  # problem id -> the label its readout selects (parts only; Q is never planted)
     real = SpikingInteractionLearner.respond
+    real_effect = PosedActor._effect_read_teach
+    spikes = []  # amendment 2: the unit's own peak on Q's final reads (same _drive/ranks/afferents)
+    capture = {"on": False}
+
+    def effect(self, value, event_id, features, ranks, crossing, tau, afferents, delivered):
+        if capture["on"] and self.factory.get("problem_id") == Q:
+            (u,) = self.units
+            spikes.append(
+                max(_drive(u, ranks, tau, t, afferents=afferents) for t in range(1, u.window + 1))
+            )
+        return real_effect(
+            self, value, event_id, features, ranks, crossing, tau, afferents, delivered
+        )
 
     with _private_brain() as (brain, _):
 
@@ -83,12 +113,25 @@ def one_run(seed, start_name):
             return real(self, features)
 
         SpikingInteractionLearner.respond = planted
+        PosedActor._effect_read_teach = effect
         try:
             _bind(brain, problem_id=PARTS[0], first=0, origin="constructed")
             _bind(brain, problem_id=PARTS[1], first=10, origin="constructed")
             labels = tuple(brain.brain._ixn.responses)
             brain.bind_part_d_reader(q_factory(labels, seed, start))
             assert brain._r2_fault is None
+            qf = brain._g9_actors[Q].factory
+            markers_ok = qf.get("credit") == COMPOSITE_CREDIT and qf.get("trace") == TRACE_PER_EVENT
+            band = label_band(brain._g9_actors[Q].reader.learner)  # read once, reported
+            if not markers_ok:
+                return {
+                    "seed": seed,
+                    "start": start_name,
+                    "verdict": "INSTRUMENT FAULT",
+                    "fault": "marker missing",
+                    "credit": qf.get("credit"),
+                    "trace": qf.get("trace"),
+                }
 
             def masks(pid):
                 a = brain._g9_actors[pid]
@@ -147,29 +190,41 @@ def one_run(seed, start_name):
                     greet_max = max(greet_max, *x[2:])
                 x, _ = x_now()
                 trajectory.append(
-                    {"epoch": epoch + 1, "x": x, "inside": not composite_polytope_misses(x)}
+                    {
+                        "epoch": epoch + 1,
+                        "x": x,
+                        "inside": not composite_polytope_misses(x, m=M, exact=True, tol=TOL),
+                    }
                 )
             reads = []
             for a, b in COMBOS:
                 events = parts_read(a, b)
+                capture["on"] = True
                 answer = brain.read_part_d_episode(Q, q_turns(None), part_events=events, **masks(Q))
+                capture["on"] = False
                 reads.append({"a": a, "b": b, "want": and_label(a, b), "got": answer})
             assert brain._r2_fault is None
         finally:
             SpikingInteractionLearner.respond = real
+            PosedActor._effect_read_teach = real_effect
 
     x_end = trajectory[-1]["x"]
-    misses = composite_polytope_misses(x_end)
+    misses = composite_polytope_misses(x_end, m=M, exact=True, tol=TOL)  # amendment 1: judged
     inside = not misses
-    right = all(r["got"] == r["want"] for r in reads)
+    nine = composite_polytope_misses(x_end)  # beside: r2's nine shifts
+    assert len(spikes) == len(COMBOS)
+    unit_spikes = []
+    for (a, b), peak in zip(COMBOS, spikes, strict=True):
+        fires = (a, b) == ("GOAL", "GOAL")
+        ok = peak >= THRESHOLD + M - TOL if fires else peak <= THRESHOLD - M + TOL
+        unit_spikes.append({"a": a, "b": b, "peak": peak, "should_fire": fires, "right": ok})
+    right = all(s["right"] for s in unit_spikes)  # amendment 2: the unit's own spike
     first = next((t["epoch"] for t in trajectory if t["inside"]), None)
     verdict = (
         "INSTRUMENT FAULT"
-        if others_moved or (inside and not right)
+        if others_moved or inside != right
         else "PASS"
         if inside and right
-        else "REPORTED, NOT A PASS"
-        if right
         else "FAIL"
     )
     return {
@@ -179,15 +234,26 @@ def one_run(seed, start_name):
         "slice": [(x_end[0] + x_end[1]) / 2, (x_end[2] + x_end[3]) / 2],
         "inside_end": inside,
         "misses_end": sorted({m[0] for m in misses}),
+        "achieved_margin_2_2": composite_polytope_margin(x_end, exact=True),
+        "unit_spikes": unit_spikes,
+        "nine_shift_beside": {
+            "label": "not robust to +/-1 delivery timing",
+            "inside": not nine,
+            "misses": sorted({(m[0], m[1], m[2]) for m in nine}),
+        },
+        "guard": band,
+        "labels": [*LABELS, *(["guard OFF"] if band is None else [])],
         "first_inside_epoch": first,
         "stays_inside_from_first": first is not None
         and all(t["inside"] for t in trajectory[first - 1 :]),
-        "reads": reads,
+        "reader_reads_beside": {
+            "label": "Q reader not trained on the unit (feed path unlearned)",
+            "reads": reads,
+        },
         "greet_rows_max": greet_max,
         "other_14_rows_moved": others_moved,
         "verdict": verdict,
         "trajectory": trajectory,
-        "note": "parts presented in this process",
     }
 
 
@@ -204,8 +270,8 @@ def main(out):
                 seed,
                 start_name,
                 run["verdict"],
-                run["x_end"],
-                run["first_inside_epoch"],
+                run.get("x_end"),
+                run.get("first_inside_epoch"),
                 flush=True,
             )
             if run["verdict"] == "INSTRUMENT FAULT":
@@ -220,7 +286,13 @@ def main(out):
         if len(runs) == 16 and all(v == "PASS" for v in verdicts)
         else "NOT SHOWN"
     )
-    doc = {"intents": "af5247e6", "board": "21b078c3", "overall": overall, "runs": runs}
+    doc = {
+        "intents": "af5247e6 + re-run c625bae5 + d262a335",
+        "board": "SEEDS.md line 115 (re-run intents sec 6, af2be2c1)",
+        "overall": overall,
+        "labels": list(LABELS),
+        "runs": runs,
+    }
     out.write_text(json.dumps(doc, indent=1, sort_keys=True) + "\n")
     print(overall)
 
