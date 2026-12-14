@@ -7,7 +7,7 @@ export NORD_HOME=/c/Users/vinhl/riw-t/scratch_home SNDL_LIVE_HOME_GUARD=1
 export OMP_NUM_THREADS=6 MKL_NUM_THREADS=6 OPENBLAS_NUM_THREADS=6
 cd /d/AI-project/lanes/tickets/RESERVOIR-INPUT-WIDEN/pilot
 PY=/d/AI-project/venvs/.venv-lake-315t/Scripts/python.exe
-[ "$(sha256sum riw_t.py | cut -c1-12)" = 8c9595e5096d ] || { echo "REFUSED: riw_t.py hash"; exit 1; }
+[ "$(sha256sum riw_t.py | cut -c1-12)" = bba6cd250ddc ] || { echo "REFUSED: riw_t.py hash"; exit 1; }
 [ -f /d/AI-project/lanes/engine-1024/GATE-LIVE.txt ] && { echo "GATE-LIVE present"; exit 1; }
 OUT=/c/Users/vinhl/riw-t/dev; mkdir -p $OUT /c/Users/vinhl/riw-t/scratch_home
 LOCK=/d/AI-project/lanes/engine-1024/HEAVY-RUN.lock

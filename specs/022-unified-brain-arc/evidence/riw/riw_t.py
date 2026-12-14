@@ -33,7 +33,8 @@ import riw_r2  # noqa: E402  (sets riw.WORKTREE from RIW_WORKTREE; ridge lambda 
 riw = riw_r2.riw
 rs = riw.rs
 K_MAX, K_FUT, W_PAST, PER_CLIP, PLANT_LAG, PLANT_LAG12 = 8, 8, 16, 8, 3, 12
-DOSE_GRID = (0.01, 0.02, 0.05, 0.1, 0.2, 0.3)
+DOSE_GRID = (0.001, 0.002, 0.005, 0.01, 0.02, 0.05, 0.1, 0.2, 0.3)
+MIX_GRID = (0.1, 0.2, 0.3, 0.5)  # graded future-lag mutant weights reported on the dev seed
 PREREG = os.path.join(os.path.dirname(HERE), "PREREG-RIW-T.r3-DRAFT.md")
 OUT = "C:/Users/vinhl/riw-t/out"
 FREE_MARGIN = 20 * 2**30
@@ -259,6 +260,8 @@ def measure(ctx, seed, cell, spk, order, score, doses, snap_seed, dose_grid=None
                         "MUT_mix": (0.9 * Ptr[ftr] + 0.1 * P1tr[ftr], 0.9 * Pva[fva] + 0.1 * P1va[fva])}.items():
         v, e = fut(A, B)
         res[f"future_{tag}_minus_FF"], res[f"future_{tag}_edges"] = v - fut_ff, e
+    for w in (MIX_GRID if dose_grid else ()):  # dev seed only: calibrates the graded mutant's weight before freeze
+        res[f"future_mix_{w}_minus_FF"] = fut((1 - w) * Ptr[ftr] + w * P1tr[ftr], (1 - w) * Pva[fva] + w * P1va[fva])[0] - fut_ff
     for tag, (lag, sd_tag) in {"PLANT": (PLANT_LAG, "s_plant"), "PLANT12": (PLANT_LAG12, "s_plant12")}.items():
         qtr, qva = plant(lag, sd_tag, a_hi, mtr_f, mva_f)
         res[f"future_{tag}_minus_FF"] = fut(Ftr[ftr] + qtr, Fva[fva] + qva)[0] - fut_ff
@@ -317,6 +320,7 @@ def cmd_devcheck(a):
     print(json.dumps({k: res.get(k) for k in keys}, default=float))
     print("R2_0 POOL", res["POOL_r2_raw"][0], "FF", res["FF_r2_raw"][0])
     print("dose gains", {k: v for k, v in res.items() if k.startswith("dose_")})
+    print("mix future-lag", {k: v for k, v in res.items() if k.startswith("future_mix_")})
 
 
 def cmd_memcap(a):
