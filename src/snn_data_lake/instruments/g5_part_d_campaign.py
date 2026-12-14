@@ -87,6 +87,7 @@ BOUND_SOURCES = (
     "instruments/g5_part_d_reading.py",
     "instruments/g5_readout_cells.py",
     "readout/interaction_learning.py",
+    "readout/event_code.py",  # AMD-6: E.S1, the pool label arms' reader
     "reservoir/recurrent_pool.py",
     "engine/brain.py::RESERVOIR_SEED_BASE",
     "engine/brain.py::RESERVOIR_SEED_MAX",
@@ -117,13 +118,22 @@ INSTRUMENT_LIMIT = (
     "AMD-5 (P8): the label arms' rank-coded reader gets binary pool features (T_in 1), so its rank code is "
     "mostly index-broken ties; results are read as this instrument's, not the reservoir's capacity"
 )
-DEV_PAUSE = (
-    "AMD-5 (2026-12-05, both reviewers): dev runs that spend 11510-11525 are paused while the reader is "
-    "redesigned (16 seeds, each exposed on first use); a paused block resumes unchanged"
+#: AMD-6 (2026-12-14, pre-data; two reviewer reads under the fleet rule of 2026-12-14): the readout-encoding
+#: row's decision AMD-5 waits on is named as T131's signed confirmatory reading (E.S1 no loss > 0.05 against
+#: R on PD-P1 and the five Part D problems, 320 seeds, PR 46 3cfb406f). D1's POOL label arms now read
+#: through E.S1 (g5_part_d_cells.LABEL_READER); the graded EXPANSION_H / EXPANSION_H_TEXTS keep R, and
+#: AMD-5's limit narrows to them (INSTRUMENT_LIMIT_AMD6). The dev pause lifts; the confirmatory hold stays
+#: until the dev block is read and a dated amendment re-binds the sources after it.
+INSTRUMENT_LIMIT_AMD6 = (
+    "AMD-6 (P8): pool label arms read through T131's event-code reader E.S1 (a fired-mask linear readout "
+    "with a reward-gated deposit; no spike timing at T_in 1); EXPANSION_H and EXPANSION_H_TEXTS read "
+    "through the incumbent rank-coded reader R and keep AMD-5's limit, so a contrast across the two "
+    "readers (pool arms vs EXPANSION_H, the stateless-S1 certificate's two arms) is reported, not credited"
 )
+DEV_PAUSE = None  # AMD-6 lifted AMD-5's dev pause (2026-12-14)
 READOUT_HOLD = (
-    "AMD-5 (2026-12-05): the D1 confirmatory block is not spent until the readout-encoding row "
-    "('Redesign how posed problems read the reservoir') decides"
+    "AMD-5/AMD-6: the D1 confirmatory block is not spent until the AMD-6 dev block (11510-11517) is read "
+    "and a dated amendment after that read re-binds the sources"
 )
 
 
@@ -569,6 +579,7 @@ def run_campaign(
             # AMD-1 C1: every D1 record names its own expiry, so a later citation can be refused
             "expires": D1_EXPIRES,
             "instrument_limit": INSTRUMENT_LIMIT,
+            "instrument_limit_amd6": INSTRUMENT_LIMIT_AMD6,
         }
         if kind == "dev":
             # AMD-4: every dev seed the run touched is EXPOSED from now on

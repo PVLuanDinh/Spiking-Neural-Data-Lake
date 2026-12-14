@@ -128,6 +128,15 @@ _S6_PANEL_CORRECTION = (
 # key = module basename (unique across REGIONS per brain_atlas); value = (disposition, reason[, expiry]).
 # expiry (optional) = a specs/022 tasks.md row id; ticked with the module unreachable -> "expired", asserted.
 EXEMPT = {
+    "event_code": (
+        "wire",
+        "T131 readout encoding row, dated 2026-12-05: the event-code reader for pool-fed learners, a "
+        "subclass of the incumbent interaction learner, built as an arm of the frozen dev contest "
+        "(docs/handoff/readout-encoding/CONTEST-TEXT-DRAFT-1205.md at 91bf5b8b). G5 AMD-6 (2026-12-14) "
+        "reads D1's pool label arms through it (instruments/g5_part_d_cells.py, brain-free, fixture and "
+        "registered pool seeds only). RETIRE CONDITION, by 2026-12-31: adopted through its own "
+        "pre-registered reading and the owner's yes for a live use, or DELETED. Row: tasks.md T131.",
+    ),
     "feed_readout": (
         "wire",
         "G3 reservoir/direct/random first-spike segment plumbing and paired-U rule; "

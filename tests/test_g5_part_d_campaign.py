@@ -431,6 +431,20 @@ def test_amd5_pauses_every_dev_run_that_spends_a_dev_seed(monkeypatch):
     assert cp.admit(cp.FIXTURE_COHORT, cp.FIXTURE_RESERVE) == "fixture"  # fixture seeds still run
 
 
+def test_amd6_lifts_the_dev_pause_keeps_the_hold_and_binds_the_es1_reader(monkeypatch):
+    assert cp.DEV_PAUSE is None and cp.READOUT_HOLD is not None
+    assert "readout/event_code.py" in cp.BOUND_SOURCES
+    # the pause is gone, but a dev run still needs the lead's go and a matching binding
+    with pytest.raises(cp.CampaignRefused, match="lead"):
+        cp.admit(cp.D1_DEV, cp.D1_DEV_RESERVE, False, binding=None)
+    with pytest.raises(cp.CampaignRefused, match="source binding"):
+        cp.admit(cp.D1_DEV, cp.D1_DEV_RESERVE, True, binding={"sources": {}})
+    binding = _bound(monkeypatch)
+    assert cp.admit(cp.D1_DEV, cp.D1_DEV_RESERVE, True, binding=binding) == "dev"
+    with pytest.raises(cp.CampaignRefused, match="AMD-6"):  # the confirmatory stays held
+        cp.admit(cp.D1_CONFIRMATORY, cp.D1_RESERVE, True, binding=binding)
+
+
 def test_a_dev_block_is_refused_until_the_board_claim_is_recorded(monkeypatch):
     binding = _bound(monkeypatch)
     assert cp.DEV_BOARD_CLAIM["line"] == 46  # the claim this build records
@@ -488,6 +502,7 @@ def test_a_dev_run_writes_only_a_diagnostic_and_exposes_every_seed_it_touched(de
     prov = load_records(out)["recorded"]["provenance"]
     assert prov["kind"] == "dev" and prov["dev_board_claim"]["revision"] == "test"
     assert prov["instrument_limit"] == cp.INSTRUMENT_LIMIT
+    assert prov["instrument_limit_amd6"] == cp.INSTRUMENT_LIMIT_AMD6
     # the failed seed and the reserve seed drawn for it are exposed; no further reserve was drawn
     assert prov["exposed_on_use"] == sorted((*cp.D1_DEV, cp.D1_DEV_RESERVE[0]))
     with pytest.raises(cp.CampaignRefused, match="no D1 result"):

@@ -2723,3 +2723,69 @@ reaches beyond that arm is this row's and the owner's to say. This note adds no 
     learner alone gives (0.0, 0.0) after 60 later events. This is forgetting in effect, not by design, so it belongs to
     G-R9 (v), and it is a never-forget hazard on the posed incumbent. It is recorded as a strict-xfail red. One
     fixture only (disjoint 4-of-16 patterns, rank-coded); not yet measured on real problems.
+
+## DATED PRE-DATA AMENDMENT 2026-12-14 (AMD-6): D1's pool label arms read through T131's E.S1; the dev pause lifts
+
+Appended 2026-12-14 by the G5 build session, as an append-only addition. Every byte above this heading is unchanged.
+It names the readout-encoding decision AMD-5 waits on, changes the reader of D1's pool label arms, narrows AMD-5's
+limit line to the graded arms, and lifts AMD-5's dev pause. It keeps the confirmatory hold. No D1 seed has been read
+through either reader (11510-11525 unspent; 11410-11425 held), so this is pre-data for every D1 block.
+- **Authority.** Luan, 2026-12-14 20:26Z (relayed by the coordinator, verbatim): "Fasttrack development and gets all of
+  SNDL Engine built by 9PM tonight, use as many cloud sessions as possible", and 20:27Z: "Get all of them to cooperate
+  using /agent-fleet to limit errors and test-selection watch them". Under that fast-track, the review is two reviewer
+  subagents' independent reads of this text and its build (record below), under Luan's standing approval of
+  2026-12-05 08:47Z for changes that have been through review. Cloud reviewers A and B may re-read it; any finding of
+  theirs re-opens it before the dev read.
+
+### AMD-6.1 The decision AMD-5 names
+
+AMD-5.2: lifting the hold "needs a dated amendment that names the readout-encoding row's decision". The row (T131,
+draft PR 46, branch `claude/project-thread-6ycc2d`) adopted no reader for live use. Its decision that applies to D1 is
+the confirmatory reading reviewers C and D signed on 2026-12-05 (docs/handoff/readout-encoding/
+T131-CONFIRMATORY-RESULT-1205.md at PR 46 3cfb406f), verbatim: "On 320 pre-registered seeds (48753-49072, one read),
+the event-code reader E.S1 shows no loss larger than 0.05 against the incumbent reader R on all eight problems,
+taught-item accuracy for five and held-out accuracy for three; every one-sided 95% lower bound is at least +0.13.
+Fixture pools of 256 lines only. This is a no-loss read, not a benefit claim." Those eight problems include PD-P1
+and the five Part D cells' problems (i.S0C0, i.S0C1, i.S1C0, i.S1C1, aii), read through this instrument's own
+`g5_part_d_cells` walk (`readout_contest.conf_part_d`, carry mode). Its width ladder passed to 16,384 lines
+(PR 46 b7431cb5, signed 2026-12-06). D1 runs at 256 lines, so it stays inside what was signed.
+- **What it does not import.** The row's later finding concerns a learner taught several tasks in sequence on shared
+  lines: old labels are overwritten (FkK64 block 50070, signed 2026-12-10). D1 builds a fresh learner per (seed, cell,
+  arm) and reads it once, so that finding does not touch a D1 read. It still binds any live use, and no D1 wording
+  may say "never forgets".
+
+### AMD-6.2 What changes (instruments/g5_part_d_cells.py, instruments/g5_part_d_campaign.py)
+
+- **Reader.** Every label arm on a POOL path (carry, reset, neuter_carry, neuter_reset; all RSTDP_* arms) builds
+  `EventCodeLearner(labels, 256, scale="raw", bias=False, seed=seed)` = E.S1 exactly (t_post 1, tau 8.0, lr 0.06,
+  w0 0.3, the incumbent's own R-STDP neurons, deposit only on lines that fired). `readout/event_code.py` is a
+  byte-identical copy of PR 46's file, sha256 2e123eebb985a04d9d127685a5f1053e7bfb26629837cbfe79aa2499d2975373 (the
+  T131 reader pin), asserted by a red and bound in `BOUND_SOURCES`. Arm logic, teaching channels (label, scalar,
+  replay), the producer and every threshold are unchanged.
+- **Graded paths keep R.** EXPANSION_H and EXPANSION_H_TEXTS feed graded values, which E.S1 refuses by construction
+  (`encode` accepts only exact 0.0 / 1.0). They keep the incumbent rank-coded reader R, and AMD-5's limit line stays
+  on them. A pool path that ever carried a graded value fails closed (ValueError; a red pins it).
+- **Cross-reader contrasts are reported, not credited.** Contrasts between a pool arm and EXPANSION_H, and the
+  stateless-S1 certificate (whose two arms are RSTDP_D@neuter_reset, now E.S1, and EXPANSION_H, still R), compare two
+  readers. Every D1 record carries `instrument_limit_amd6` saying so beside AMD-5's `instrument_limit`. The
+  certificate's HALT rule is unchanged: a stateless reader solving S1 still halts, whichever reader it was.
+- **Zero-spike percepts.** E.S1 with no bias line refuses a percept with no active line. A refused read is scored
+  wrong (answer None) and stays in the denominator. A refused teach is offered but not applied, and the scalar stream
+  keeps its full length so the SHUF replay receipt is unchanged. Each label arm's receipt records its reader class
+  and `refused` counts (read, teach), persisted under `_receipts.readers`. Measured on fixture seed 261003, all five
+  cells: 0 refusals (29-62 of 256 lines fire per AMD-5.1).
+- **Old-reader numbers.** No D1 number exists through R on any registered seed. Fixture smokes taken through R before
+  this amendment are void for D1 and are not cited.
+
+### AMD-6.3 Admission (mechanical)
+
+- `DEV_PAUSE = None`: AMD-5's dev pause lifts. A dev run still needs everything AMD-4.2 names: the lead's written go,
+  the board claim (SEEDS.md line 46), a source binding that matches the working bytes, and the behavioural pool pin.
+- `READOUT_HOLD` stays, reworded: the confirmatory block 11410-11417 (reserve 11418-11425) is not spent until the
+  AMD-6 dev block is read and a dated amendment written after that read re-binds the sources.
+- **Source binding for the dev block.** `SOURCE_BINDING` is set by the dated line AMD-6.5 below, on the committed
+  bytes of this build, after the reviewers' folds. Any later byte change to a bound source voids it.
+
+### AMD-6.4 Review record
+
+(filled by the dated line below after the two reads)

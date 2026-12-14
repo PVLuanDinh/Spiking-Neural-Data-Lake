@@ -251,3 +251,54 @@ def test_the_reader_reads_a_fabricated_record_of_the_shape_the_runner_produces()
         log=lambda *_: None,
     )
     assert v["PD-R0"] and v["PD-R1"] and v["PD-R1b"] and v["PD-R3"]["DELTA"] == "REPLACES"
+
+
+# AMD-6 (2026-12-14, pre-data): D1's pool label arms read through T131's E.S1; graded paths keep R.
+def test_amd6_pool_label_arms_read_through_es1_and_graded_arms_keep_r():
+    import hashlib
+    import os
+
+    from snn_data_lake.readout import event_code as ec
+    from snn_data_lake.readout.interaction_learning import SpikingInteractionLearner
+
+    with open(ec.__file__, "rb") as f:
+        assert hashlib.sha256(f.read().replace(b"\r\n", b"\n")).hexdigest() == cells.EVENT_CODE_SHA256
+    assert os.path.basename(ec.__file__) == "event_code.py"
+    for arm in cells.LABEL_ARMS:
+        lr = cells._learner(["A", "B"], cells.PD_H, FIX, cells.PD_MODES[arm])
+        if cells.PD_MODES[arm] in cells.GRADED_MODES:
+            assert type(lr) is SpikingInteractionLearner, arm
+        else:
+            assert type(lr) is ec.EventCodeLearner, arm
+            assert (lr.scale, lr.bias, lr.t_post) == ("raw", False, 1.0), arm  # E.S1 exactly
+
+
+def _zero_paths():
+    from types import SimpleNamespace as T
+
+    hot = [1.0] + [0.0] * (cells.PD_H - 1)
+    zero = [0.0] * cells.PD_H
+    teach = [[T(x=hot, label="A", text="a")], [T(x=zero, label="B", text="b")]]
+    held = [[T(x=zero, label="A", text="a")], [T(x=hot, label="A", text="a")]]
+    return teach, held
+
+
+def test_amd6_a_zero_spike_percept_is_a_counted_wrong_read_and_an_unapplied_teach():
+    teach, held = _zero_paths()
+    reads, receipt = cells._run_label_arm(FIX, "RSTDP_D", (teach, held), ["A", "B"], None)
+    assert receipt["reader"] == "EventCodeLearner"
+    assert receipt["refused"] == {"read": 1, "teach": 1}
+    assert reads[0] == (None, "A")  # scored wrong, never dropped from the denominator
+    # the scalar arms count the pre-deposit probe read under "teach" and keep the stream full length
+    reads, receipt = cells._run_label_arm(FIX, "RSTDP_BYPASS", (teach, held), ["A", "B"], None)
+    assert len(receipt["refused"]) == 2 and receipt["refused"]["teach"] == 2  # probe + deposit
+    # the graded reader never refuses: R answers a zero vector
+    _, receipt = cells._run_label_arm(FIX, "EXPANSION_H", (teach, held), ["A", "B"], None)
+    assert receipt == {"reader": "SpikingInteractionLearner", "refused": {"read": 0, "teach": 0}}
+
+
+def test_amd6_es1_refuses_a_graded_value_so_a_graded_pool_path_fails_closed():
+    teach, held = _zero_paths()
+    teach[0][0].x = [0.5] + [0.0] * (cells.PD_H - 1)
+    with pytest.raises(ValueError, match="EVENT_CODE"):
+        cells._run_label_arm(FIX, "RSTDP_D", (teach, held), ["A", "B"], None)

@@ -270,10 +270,25 @@ def _same_rows(paths_by_mode, teach):
 # --------------------------------------------------------------------------------------------------
 # One arm over a precomputed path
 # --------------------------------------------------------------------------------------------------
-def _learner(labels, n_in, seed):
-    from snn_data_lake.readout.interaction_learning import SpikingInteractionLearner
+#: AMD-6 (2026-12-14): the reader of D1's label arms on POOL paths is T131's signed event-code reader E.S1
+#: (`EventCodeLearner`, scale "raw", no bias line; readout/event_code.py byte-identical to PR 46, sha256
+#: 2e123eeb...). The pool feeds exact 0/1 features at T_in 1 (AMD-5.1), which E.S1 reads as a fired mask.
+#: GRADED paths (G2's expansion front end) keep the incumbent rank-coded reader R, which E.S1 refuses by
+#: construction; AMD-5's limit line stays on those arms. A zero-spike percept is a wrong read and an
+#: unapplied teach, counted per arm (`refused`), never skipped silently.
+LABEL_READER = {"pool": "E.S1", "graded": "R"}
+GRADED_MODES = ("expansion", "expansion_texts")
+EVENT_CODE_SHA256 = "2e123eebb985a04d9d127685a5f1053e7bfb26629837cbfe79aa2499d2975373"
 
-    return SpikingInteractionLearner(list(labels), n_in, seed=seed)
+
+def _learner(labels, n_in, seed, mode="carry"):
+    if mode in GRADED_MODES:
+        from snn_data_lake.readout.interaction_learning import SpikingInteractionLearner
+
+        return SpikingInteractionLearner(list(labels), n_in, seed=seed)
+    from snn_data_lake.readout.event_code import EventCodeLearner
+
+    return EventCodeLearner(list(labels), n_in, scale="raw", bias=False, seed=seed)
 
 
 def _run_label_arm(seed, arm, paths, labels, shifted, scalars=None):
@@ -284,13 +299,27 @@ def _run_label_arm(seed, arm, paths, labels, shifted, scalars=None):
     learner on the same features with no producer re-fitted."""
     from snn_data_lake.instruments.g5_readout_cells import PD_OUTCOME, BrainProducer, circular_shift
 
+    from snn_data_lake.readout.event_code import ZeroSpikePercept
+
     t_path, h_path = paths
-    learner = _learner(labels, len(t_path[0][-1].x), seed)
+    learner = _learner(labels, len(t_path[0][-1].x), seed, PD_MODES[arm])
     delivered, answers = [], []
+    refused = {"read": 0, "teach": 0}
+
+    def respond(x, kind="read"):
+        try:
+            return learner.respond(x)
+        except ZeroSpikePercept:
+            refused[kind] += 1
+            return None
 
     def deliver(x, feedback):
-        delivered.append(feedback)
-        answers.append(learner.interact(x, feedback))
+        delivered.append(feedback)  # offered; a zero-spike teach is counted and not applied
+        try:
+            answers.append(learner.interact(x, feedback))
+        except ZeroSpikePercept:
+            refused["teach"] += 1
+            answers.append(None)
 
     brain = None
     if arm in ("RSTDP_BRAIN", "RSTDP_BRAIN_LABELSHUF"):
@@ -310,17 +339,17 @@ def _run_label_arm(seed, arm, paths, labels, shifted, scalars=None):
         if replay is not None:
             deliver(probe.x, replay[epoch])
         elif brain is not None:
-            r = PD_OUTCOME[0] if learner.respond(probe.x) == label else PD_OUTCOME[1]
+            r = PD_OUTCOME[0] if respond(probe.x, "teach") == label else PD_OUTCOME[1]
             deliver(probe.x, float(brain.factor(probe.text, r)))
         elif arm == "RSTDP_BYPASS":
-            r = PD_OUTCOME[0] if learner.respond(probe.x) == label else PD_OUTCOME[1]
+            r = PD_OUTCOME[0] if respond(probe.x, "teach") == label else PD_OUTCOME[1]
             deliver(probe.x, float(r))
         else:
             deliver(probe.x, label)
-    reads = [(learner.respond(turns[-1].x), turns[-1].label) for turns in h_path]
-    receipt = None
+    reads = [(respond(turns[-1].x), turns[-1].label) for turns in h_path]
+    receipt = {"reader": type(learner).__name__, "refused": refused}
     if arm in ("RSTDP_BRAIN", "RSTDP_BRAIN_SHUF"):
-        receipt = {"delivered": delivered, "answers": answers}
+        receipt.update(delivered=delivered, answers=answers)
     return reads, receipt
 
 
@@ -492,6 +521,12 @@ def pd_cell(seed, cell, epochs=PD_EPOCHS, log=print):
             m: _digest([[t.x for t in ep] for stream in paths[m] for ep in stream]) for m in modes
         },
         "memory_span": problem.delay_turns * PD_POOL_CONFIG["T_in"],
+        # AMD-6: which reader each label arm read through, and its zero-spike refusals
+        "readers": {
+            a: {"reader": r["reader"], "refused": r["refused"]}
+            for a, r in receipts.items()
+            if r is not None
+        },
     }
     return out
 

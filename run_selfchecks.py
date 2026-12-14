@@ -226,6 +226,7 @@ CORE = [
     "engine.live_brain",
     "readout.interaction_learning",
     "readout.posed_problem",
+    "readout.event_code",
     "sensorimotor.recognizer_bank",
     "growth.neuron_zoo",
     "faculties.access_consciousness",
