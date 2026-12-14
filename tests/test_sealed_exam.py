@@ -138,7 +138,11 @@ def test_two_homes_reach_the_scorer(tmp_path):
 def test_the_driver_measures_cpu_at_the_first_turn_and_the_end_and_counts_children(tmp_path):
     store, home = tmp_path / "exam", tmp_path / "home"
     _, got = se.administer(store, home, _job("rote"), se._fixture("rote"))
-    assert 0 < got["examinee_boot_cpu_s"] <= got["examinee_cpu_s"] and got["examinee_children"] == 0
+    boot, cpu = got["examinee_boot_cpu_s"], got["examinee_cpu_s"]
+    # measured, not assumed positive: Windows counts process CPU in ~15.6 ms timer ticks, so a fast
+    # boot reads 0.0 there (PC battery 2026-12-14, `0 < 0.0`); the reading itself must exist
+    assert type(boot) is float and type(cpu) is float and 0.0 <= boot <= cpu
+    assert got["examinee_children"] == 0
     assert se.read_scores(store, got)  # the receipt still checks the chain
     _, forked = se.administer(store, home, _job("forker"), se._fixture("forker"))
     assert forked["examinee_children"] >= 1  # red: the guard's reading does not cover this sitting
