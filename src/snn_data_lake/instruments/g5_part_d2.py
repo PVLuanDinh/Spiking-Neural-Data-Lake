@@ -6,18 +6,19 @@ specs/022-unified-brain-arc/evidence/g5-d2-DESIGN-DRAFT-1214.md (pre-data; nothi
 
 WHAT THIS BUILDS (G3's port is on the compose tree, PR 89):
   * the arms of the return path on ONE trained posed actor, read through the brain's own chat answer (the
-    "next answer") and the posed re-attempt (the "next attempt"):
+    "next answer"); the posed re-attempt (the "next attempt") is read INTACT vs NEUTER and REPORTED only:
       INTACT   the learned return, as published by `_g9_publish_context`
       NEUTER   `actor.return_neutered = True` and republished (the port drops its pending arrivals)
       ZERO     the same arrivals with zero weight (the untrained return)
-      TSHUF    the same learned arrivals delivered at the wrong time: every arrival moves to after its unit's
-               integration window closes (first arrival at window + 1, spacing kept), so its PSP is zero at
-               every step the unit integrates (grown_code._psp is 0 for dt <= 0); weights, units and the
-               count of arrivals are unchanged (`time_shuffled`)
+      LATE     the same learned arrivals delivered after the unit's window closes (`late_delivery`). Review
+               fold (r1): a late arrival adds exactly 0 at every step the unit integrates, so LATE is a
+               neuter by timing, counted ONCE with NEUTER, and is NOT the time-shuffled return of D.6. The
+               time-shuffled return (A2's per-event packet replay, circularly shifted, to a same-taught twin,
+               with a materiality floor) is OWED and is not built here
   * PD-P2, the planted positive control: a CONSTRUCTED population (the construction of
     tests/test_g9_posed_actor.py::test_learned_return_changes_brains_own_next_answer..., one rank coordinate
     whose learned return flips the chat answer to a planted target) on a private throwaway Brain per seed.
-    PD-P2 MET on a seed iff INTACT gives the target and NEUTER, ZERO and TSHUF all give the baseline answer.
+    PD-P2 MET on a seed iff INTACT gives the target and NEUTER, ZERO and LATE all give the baseline answer.
     It shows the instrument can see a return; it claims nothing about the brain's own population.
   * `strict_targets`: note (f) item 3's strict problem target at projection build (KeyError = REFUSAL).
 
@@ -37,7 +38,7 @@ import sys
 
 PD_P2_SEEDS = tuple(range(11464, 11472))  # D.5: PD-P2 planted, HELD until the lead's go
 FIXTURE_SEEDS = tuple(range(261100, 261108))  # fixture seeds (factory range), never recording seeds
-ARMS = ("INTACT", "NEUTER", "ZERO", "TSHUF")
+ARMS = ("INTACT", "NEUTER", "ZERO", "LATE")
 QUERY = "hello unseen return receiver"
 INSTRUMENT_LIMIT = (
     "AMD-5 (P8): the posed reader is the incumbent rank-coded learner on binary pool features; D2's "
@@ -49,7 +50,7 @@ class D2Refused(RuntimeError):
     """The D2 instrument may not run or read: no record is produced."""
 
 
-def time_shuffled(context):
+def late_delivery(context):
     """-> a deep copy of a published chat context whose arrivals are delivered after their unit's window:
     per unit, t' = window + 1 + (t - min t), so the first lands at window + 1 and the spacing is kept. Same
     units, same weights, same arrival count, wrong time. Refuses a context with no arrival at all (a vacuous
@@ -63,12 +64,14 @@ def time_shuffled(context):
         afferents.append([uid, [[windows[uid] + 1 + float(t) - first, w] for t, w in pairs]])
         moved += len(pairs)
     if moved == 0:
-        raise D2Refused("TSHUF: the context carries no arrival, so a time shuffle would be vacuous")
+        raise D2Refused("LATE: the context carries no arrival, so the transform would be vacuous")
     out["afferents"] = afferents
     return out
 
 
 def zero_return(context):
+    if not any(pairs for _, pairs in context["afferents"]):
+        raise D2Refused("ZERO: the context carries no arrival, so the transform would be vacuous")
     out = copy.deepcopy(context)
     out["afferents"] = [[uid, [[t, 0.0] for t, _ in pairs]] for uid, pairs in out["afferents"]]
     return out
@@ -84,6 +87,8 @@ def strict_targets(records, problem_id, target_ids, resolve_problem):
         want = {int(u) for u in labels_by(records, "problem_id")[problem_id]}
     except KeyError as exc:
         raise D2Refused(f"no unit is labelled for problem {problem_id!r}: REFUSED") from exc
+    if any(isinstance(t, bool) or int(t) != t for t in target_ids):
+        raise D2Refused(f"projection targets must be integer unit ids: {list(target_ids)}")
     ids = [int(t) for t in target_ids]
     if set(ids) != want:
         raise D2Refused(
@@ -187,35 +192,60 @@ def arm_answers(brain, actor):
     out["NEUTER"] = ixn.route_text(QUERY)
     actor.return_neutered = False
     brain._g9_publish_context(actor)
-    learned = copy.deepcopy(actor_context(actor))
+    learned = copy.deepcopy(brain._g9_actor_context(actor, actor_context))  # the published form
+    out["_n_arrivals"] = sum(len(p) for _, p in learned["afferents"])
     ixn._g9_context = zero_return(learned)
     out["ZERO"] = ixn.route_text(QUERY)
-    ixn._g9_context = time_shuffled(learned)
-    out["TSHUF"] = ixn.route_text(QUERY)
+    ixn._g9_context = late_delivery(learned)
+    out["LATE"] = ixn.route_text(QUERY)
     brain._g9_publish_context(actor)
     if ixn.route_text(QUERY) != out["INTACT"]:
         raise D2Refused("republishing the learned context did not restore the INTACT answer")
     return out
 
 
+def posed_reattempt(brain, actor, seed, neutered):
+    """The posed re-attempt on P's future split, learning OFF, return intact or neutered -> accuracy."""
+    from snn_data_lake.readout.taught_problems import PROBLEMS, read_split
+
+    pid = actor.factory["problem_id"]
+
+    def route(turns):
+        return brain.read_part_d_episode(
+            pid,
+            turns,
+            neuron_mask=[True] * len(actor.reader.learner.neurons),
+            return_mask=[True] * len(actor.port.rows),
+            return_neutered=neutered,
+        )
+
+    reads = read_split(PROBLEMS[pid], seed, "future", route)
+    return sum(a == b for a, b in reads) / len(reads) if reads else None
+
+
 def planted_seed(seed):
-    """One PD-P2 planted seed on a private throwaway Brain -> its record."""
+    """One PD-P2 planted seed on a private throwaway Brain -> its record. A seed the construction cannot
+    plant is recorded NOT MET with its reason, never dropped and never fatal to the block."""
     import gc
 
     from snn_data_lake.engine.brain import make_brain
+    from snn_data_lake.readout.taught_problems import PROBLEMS
     from snn_data_lake.substrate import home
 
+    rec = {"seed": seed, "met": False, "reason": None}
     with home.throwaway_home():
         home.require_isolated_home()
         brain = make_brain(seed=seed, persist=True)
         try:
-            baseline, target, episode, units, routing = _planted(brain, seed)
-            actor = _bind_planted(brain, units, routing, seed)
+            try:
+                baseline, target, episode, units, routing = _planted(brain, seed)
+                actor = _bind_planted(brain, units, routing, seed)
+            except D2Refused as exc:
+                rec["reason"] = str(exc)
+                return rec
             before = brain.brain._ixn.route_text(QUERY)
             # teach this seed's first epoch, episode by episode, until a genuine wrong-answer scalar moves a
             # return weight (the test's rule: no reward is assigned); bounded by the epoch
-            from snn_data_lake.readout.taught_problems import PROBLEMS
-
             taught = 0
             for ep in [episode, *next(iter(PROBLEMS["ii.xor"].teach_epochs(seed, 1)))[1:]]:
                 brain.learn_part_d_episode(
@@ -230,23 +260,40 @@ def planted_seed(seed):
                     break
             moved = max(actor.port.weights) > 0.0
             answers = arm_answers(brain, actor) if moved else None
+            reattempt = (
+                {
+                    "INTACT": posed_reattempt(brain, actor, seed, False),
+                    "NEUTER": posed_reattempt(brain, actor, seed, True),
+                }
+                if moved
+                else None
+            )
+            rec.update(
+                baseline=baseline,
+                target=target,
+                before_teach=before,
+                return_learned=moved,
+                episodes_taught=taught,
+                max_return_weight=max(actor.port.weights),
+                n_arrivals=answers.pop("_n_arrivals") if answers else 0,
+                answers=answers,
+                posed_reattempt_reported=reattempt,
+            )
+            rec["met"] = (
+                bool(moved)
+                and before == baseline
+                and answers["INTACT"] == target
+                and all(answers[a] == baseline for a in ("NEUTER", "ZERO", "LATE"))
+            )
+            if not rec["met"]:
+                rec["reason"] = (
+                    "return did not learn" if not moved else "an arm answered off its plant"
+                )
         finally:
             brain.close()
             del brain
             gc.collect()
-    return {
-        "seed": seed,
-        "baseline": baseline,
-        "target": target,
-        "before_teach": before,
-        "return_learned": moved,
-        "episodes_taught": taught,
-        "answers": answers,
-        "met": bool(moved)
-        and before == baseline
-        and answers["INTACT"] == target
-        and all(answers[a] == baseline for a in ("NEUTER", "ZERO", "TSHUF")),
-    }
+    return rec
 
 
 def read_pd_p2(records):
@@ -255,15 +302,21 @@ def read_pd_p2(records):
     if not records:
         raise D2Refused("no PD-P2 record to read")
     rows = {r["seed"]: r["met"] for r in records}
-    return {"PD-P2": all(rows.values()), "per_seed": rows, "instrument_limit": INSTRUMENT_LIMIT}
+    return {
+        "PD-P2": all(rows.values()),
+        "per_seed": rows,
+        "reasons": {r["seed"]: r.get("reason") for r in records if not r["met"]},
+        "instrument_limit": INSTRUMENT_LIMIT,
+        "note": "the chat channel only; the posed re-attempt is reported, it has no positive control yet",
+    }
 
 
 def admit(seeds, lead_go=False):
     seeds = tuple(seeds)
     if set(seeds) <= set(FIXTURE_SEEDS):
         return "fixture"
-    if not set(seeds) <= set(PD_P2_SEEDS):
-        raise D2Refused("only fixture seeds or the PD-P2 planted block 11464-11471 run here")
+    if seeds != PD_P2_SEEDS:
+        raise D2Refused("only fixture seeds or the WHOLE PD-P2 planted block 11464-11471 run here")
     if not lead_go:
         raise D2Refused("the PD-P2 planted block needs the lead's written go")
     return "planted"
@@ -276,12 +329,17 @@ def self_check():
         "units": [{"unit_id": 0, "window": 3}, {"unit_id": 1, "window": 5}],
         "afferents": [[0, [[-1.0, 0.5]]], [1, [[-2.0, 0.25], [0.0, 0.1]]]],
     }
-    sh = time_shuffled(ctx)
+    sh = late_delivery(ctx)
     assert sh["afferents"] == [[0, [[4.0, 0.5]]], [1, [[6.0, 0.25], [8.0, 0.1]]]]
+    try:
+        zero_return({"units": ctx["units"], "afferents": [[0, []]]})
+        raise AssertionError("an empty context must refuse ZERO too")
+    except D2Refused:
+        pass
     assert ctx["afferents"][0][1][0][0] == -1.0  # the input is not mutated
     assert zero_return(ctx)["afferents"] == [[0, [[-1.0, 0.0]]], [1, [[-2.0, 0.0], [0.0, 0.0]]]]
     try:
-        time_shuffled({"units": ctx["units"], "afferents": [[0, []], [1, []]]})
+        late_delivery({"units": ctx["units"], "afferents": [[0, []], [1, []]]})
         raise AssertionError("an empty context must refuse")
     except D2Refused:
         pass
@@ -297,7 +355,7 @@ def self_check():
     except D2Refused:
         pass
     print(
-        "g5_part_d2 self-check OK: TSHUF delivers every arrival after its window and refuses an empty context; "
+        "g5_part_d2 self-check OK: LATE delivers every arrival after its window and refuses an empty context; "
         "ZERO keeps times; a strict target with no labelled unit refuses; PD-P2 has no majority rule; the "
         "planted block needs the lead's go"
     )
@@ -305,6 +363,9 @@ def self_check():
 
 
 def main(argv=None):
+    import hashlib
+    import os
+
     argv = sys.argv[1:] if argv is None else argv
     if "--planted" not in argv:
         return self_check()
@@ -312,15 +373,38 @@ def main(argv=None):
     seeds = tuple(range(int(argv[i + 1]), int(argv[i + 2]) + 1))
     try:
         kind = admit(seeds, "--lead-go" in argv)
+        if "--out" not in argv:
+            raise D2Refused("--out F is required: every run persists its records before the read")
     except D2Refused as exc:
         print(f"REFUSED: {exc}")
         return 2
+    from snn_data_lake.substrate import home
+
+    live = home._default_live_home()
+    before = home.lake_snapshot(live)
+    with open(__file__, "rb") as f:
+        code = hashlib.sha256(f.read().replace(b"\r\n", b"\n")).hexdigest()
     records = [planted_seed(s) for s in seeds]
-    reading = read_pd_p2(records)
-    payload = {"kind": kind, "records": records, "reading": reading}
-    if "--out" in argv:
-        with open(argv[argv.index("--out") + 1], "w", encoding="utf-8") as f:
-            json.dump(payload, f, indent=1, sort_keys=True)
+    ok, changed = home.live_lake_untouched(live, before)
+    if not ok:
+        raise D2Refused(f"the live home changed during the run: {changed[:3]}")
+    payload = {
+        "kind": kind,
+        "records": records,
+        "code_sha256": code,
+        "live_home": os.path.abspath(live),
+        "live_lake_untouched": True,
+    }
+    out = argv[argv.index("--out") + 1]
+    blob = json.dumps(payload, indent=1, sort_keys=True).encode()
+    with open(out, "wb") as f:
+        f.write(blob)
+    with open(out, "rb") as f:
+        back = json.loads(f.read())
+    if back != json.loads(blob):
+        raise D2Refused("the persisted records do not re-read as written")
+    reading = read_pd_p2(back["records"])
+    print(f"records {out} sha256 {hashlib.sha256(blob).hexdigest()}")
     print(json.dumps(reading, sort_keys=True))
     return 0
 

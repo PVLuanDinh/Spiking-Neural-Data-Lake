@@ -1,4 +1,4 @@
-# G5 Part D2: the return path (PD-R4). Design DRAFT r0, 2026-12-14 (pre-data; not appended to the frozen plan)
+# G5 Part D2: the return path (PD-R4). Design DRAFT r1, 2026-12-14 (pre-data; not appended to the frozen plan)
 
 UNCERTIFIED draft on branch `claude/g5-d2-1214` (off draft PR 89, `claude/project-thread-h3yg19` 8a117428, the
 compose tree that carries G3's port). Not to merge. No D2 seed (11430-11455) and no PD-P2 seed (11464-11471) has
@@ -14,7 +14,7 @@ two reviewer subagents (fleet rule). This text becomes a dated pre-data amendmen
 | D.6 item | on PR 89 | used here |
 |---|---|---|
 | PD-R4, the return path (connection 6) | `growth/grown_code.py:332` GrownReturnPort; `context(..., neutered=)`; actor `readout/posed_problem.py` `return_neutered`; Brain `learn_part_d_episode` / `read_part_d_episode` (`engine/brain.py:8345/8377`); `_g9_publish_context` republishes the chat context | yes |
-| P6's red: neutering leaves the next answer unchanged vs the time-shuffled return | NEUTER exists; NO time-shuffle op in the effect schema (only `shifted_label`, a LABEL shift) | TSHUF built instrument-side (section 2) |
+| P6's red: neutering leaves the next answer unchanged vs the time-shuffled return | NEUTER exists; NO time-shuffle op in the effect schema (only `shifted_label`, a LABEL shift) | NOT built: LATE (section 2) is a neuter by timing; the real shuffle is owed (section 5, item 1) |
 | feed-neuter control | the feed enters at `_turn_features` (`posed_problem.py:2581-2609`); the only neuter is `w_feed = 0` at bind | NOT BUILT as a switch; counted design uses a bind-time twin (section 4) |
 | segment-tagged ablation | `return_mask` (one bool per port row = one synapse to one unit id) and `neuron_mask` | counted design (section 4) |
 | per-synapse G7 unit ids | port rows target int unit ids with birth rows (`grown_code.py:367-399`) | yes |
@@ -23,47 +23,49 @@ two reviewer subagents (fleet rule). This text becomes a dated pre-data amendmen
 
 ## 2. Step 1, built: the arms on one trained actor and PD-P2 (instruments/g5_part_d2.py)
 
-Two reads per arm (D.6's "next answer and next attempt"):
-1. The brain's own chat answer, `brain.brain._ixn.route_text(query)`.
-2. The posed re-attempt, `read_part_d_episode`. This read is built in the counted design (section 4) but is not used by PD-P2.
-
-The arms all use ONE trained actor:
+The arms all use ONE trained actor and are read on the brain's own chat answer (`brain.brain._ixn.route_text(query)`):
 - **INTACT.** The learned return, as published.
 - **NEUTER.** `actor.return_neutered = True`, then republished.
-- **ZERO.** The same arrivals at zero weight.
-- **TSHUF.** The same arrivals with the same weights and count, each delivered after its unit's integration window
-  closes: t' = window + 1 + (t - min t), spacing kept. `grown_code._psp` is 0 for dt <= 0, so they cannot drive the
-  unit inside its window.
+- **ZERO.** The published context with every arrival at zero weight.
+- **LATE.** The published context with every arrival delivered after its unit's window closes (t' = window + 1 +
+  (t - min t)). `grown_code.latency` scans t = 1..window and `_psp` is 0 for dt <= 0, so a late arrival adds exactly
+  0. LATE is therefore a neuter by timing. It is counted ONCE with NEUTER (note (f)'s PRODNEUTER = NOTUNE
+  precedent) and it is NOT D.6's time-shuffled return (review r0, plan lens H1).
 
-The instrument republishes INTACT afterwards and refuses if it does not come back.
+The instrument republishes INTACT afterwards and refuses if it does not come back. The posed re-attempt (D.6's "next
+attempt", `read_part_d_episode` over P's future split, learning off) is read INTACT vs NEUTER and REPORTED. It has
+no positive control yet, because the constructed population plants the chat channel only.
 
-**TSHUF is a constructed time-shuffle, not a replay of the scalar stream.** That inherits the A1 note
-(g5-readout-variants.md:1589-1591) that BRAIN_SHUF went through the label. A schema op that time-shuffles the return
-inside the actor is owed to the G9/posed owner before a counted D2 read cites "time-shuffled".
-
-**PD-P2, the planted positive control.**
-- **Population.** A constructed population on a private throwaway Brain per seed. It reproduces the construction of
-  `tests/test_g9_posed_actor.py::test_learned_return_changes_brains_own_next_answer_untrained_and_random_do_not`: one
-  rank coordinate whose learned return flips the chat answer to a planted target.
-- **Teaching.** Episode by episode from the seed's first epoch, until a genuine wrong-answer scalar moves a return
+**PD-P2, the planted positive control (chat channel).**
+- **Population.** A constructed population per seed on a private throwaway Brain. It is the construction of
+  `tests/test_g9_posed_actor.py::test_learned_return_changes_brains_own_next_answer_untrained_and_random_do_not`.
+- **Teaching.** Episode by episode from the seed's first epoch until a genuine wrong-answer scalar moves a return
   weight. No reward is assigned.
 - **MET on a seed** iff all of these hold:
   - the answer before teaching is the baseline;
   - the return learned;
   - INTACT gives the target;
-  - NEUTER, ZERO and TSHUF all give the baseline.
-- **PD-P2 MET** iff every seed is MET. A positive control has no majority rule.
-- **What it shows.** It shows the instrument can see a return. It says nothing about the brain's own population.
+  - NEUTER, ZERO and LATE give the baseline.
+- **A seed the construction cannot plant** is NOT MET with its reason. It is never dropped and never fatal.
+- **PD-P2 MET** iff every seed is MET. A deterministic planted 0/1 has degenerate paired differences, so the
+  all-seeds rule replaces PD-P1's `paired_contrast` here. This is registered as a departure.
+- **Admission and output.**
+  - Only the WHOLE block 11464-11471 is admitted, with the lead's go.
+  - `--out` is mandatory. Records are written, re-read and sha256'd before the read.
+  - The code sha256 and a live-lake stamp (before and after) are in the record.
+- **Deviation from D.5 (to be amended, not only disclosed).** D.5 registers PD-P2 as "brain-free". This build runs
+  it on a throwaway `make_brain` per seed, because the return path lives in the Brain's posed door.
 
-**Measured on fixture seeds 261100-261107 (cloud, Linux):** 8 of 8 MET.
-- Each seed took about 4 s, Brain boot included.
-- Seed 261100 needed 3 episodes before its return moved; the other seven needed 1.
-- Every TSHUF answer equals NEUTER's. The baseline differs by seed, since the brain seed differs.
+**Measured on fixture seeds 261100-261107 (cloud, Linux):** 8 of 8 MET, about 4 s per seed.
+- Arrival counts were 6 on seed 261100 (3 episodes taught) and 2 on the rest.
+- The posed re-attempt was INTACT = NEUTER on every seed (0.0 or 0.5), as expected for a chat-only plant.
 
 ## 3. Reader limit
 
-The posed reader is the incumbent rank-coded learner R. AMD-6 deliberately left the live posed reader on R, and
-`readout/posed_problem.py:92` calls `_learner` with no mode. AMD-5's limit therefore applies to every D2 record.
+The posed reader is the incumbent rank-coded learner R. AMD-5 (PR 25, 1bab93e7) and AMD-6 (PR 25, 387e43d5 /
+4d74280d; neither is an ancestor of this branch) leave the live posed reader on R: `readout/posed_problem.py:92` calls
+`_learner` with no mode. AMD-5.1 also says a positive control passing through this reader "does not show the reader is
+adequate"; that holds for PD-P2. AMD-5's limit therefore applies to every D2 record.
 Every PD-R4 contrast compares R with R, so no contrast is tilted by the reader. Absolute numbers are this instrument's.
 
 ## 4. Counted D2: the design that waits (owed before any 11430-11455 seed)
@@ -72,7 +74,8 @@ Every PD-R4 contrast compares R with R, so no contrast is tilted by the reader. 
   (`growth/growth_loop.py:1615` bind_engine), not a constructed one. A seed on which G3 grows no labelled unit for P
   is NOT READ (a REFUSAL with its reason), never replaced silently.
 - **Projection build.** `strict_targets(birth_rows, P, port targets)`. Any target not labelled for P refuses.
-- **Arms per (seed, P).** INTACT, NEUTER, ZERO and TSHUF as in section 2, read on BOTH channels: the next chat answer on
+- **P and the cell.** P is the G2 problem of D.4's primary cell (S0C1 -> `i.S0C1`). G3's loop grows for that problem id.
+- **Arms per (seed, P).** INTACT, NEUTER, ZERO and a real TSHUF (section 5, item 1), read on BOTH channels: the next chat answer on
   a fixed query set drawn from P's future split texts, and the posed re-attempt accuracy on P's held episodes.
 - **Arm SEG_ABLATE.** `return_mask` is False on every row whose target is in P's grown segment, and True elsewhere.
 - **Arm FEED0.** A twin actor bound with `w_feed = 0` and taught on the same stream (bind-time feed neuter, disclosed
@@ -80,7 +83,12 @@ Every PD-R4 contrast compares R with R, so no contrast is tilted by the reader. 
 - **PD-R4 (connection 6).** On the primary cell (S0C1 as D.4's tuning cell), contrast(INTACT - NEUTER) is MET AND
   contrast(INTACT - TSHUF) is MET, on the posed re-attempt's held-out accuracy.
   - The test is `paired_contrast`, T_BAR 1.895, 8 paired seeds, with the 2.4 statistic.
+  - There is a per-difference seed-key assert, and at least 5 non-tied differences are required (A2, unchanged).
   - A degenerate contrast is NOT MET.
+  - Fewer than 8 seeds with a grown population means PD-R4 is NOT READ. It is not refilled from the reserve, because
+    a seed with no growth is a scientific outcome, not an instrument failure.
+  - D.6's red names "next answer AND next attempt". Deciding on the attempt and reporting the answer NARROWS that red,
+    and the dated amendment must say so in those words.
   - The chat-answer channel is reported beside, as the count of seeds whose next answer changes under NEUTER and under
     TSHUF.
   - ZERO, SEG_ABLATE and FEED0 are reported, never bars.
@@ -93,16 +101,41 @@ Every PD-R4 contrast compares R with R, so no contrast is tilted by the reader. 
 
 ## 5. Owed before a counted D2 read (each named; none is built here)
 
-1. A return time-shuffle op inside the posed effect schema (G9 / posed owner), or the reviewers' ruling that the
-   instrument-side TSHUF stands.
-2. A feed-neuter runtime switch, or the ruling that the bind-time FEED0 twin is the control.
-3. G3's reuse record (lineage secondary), or NOT MEASURABLE written into the frozen text.
-4. A D2 driver over G3's growth loop for P (population growth per seed), with cost measured on dev seeds.
-5. The dated pre-data amendment of `g5-readout-variants.md` that freezes sections 2-4, with both reviewers' reads.
+1. **A real time-shuffled return.** The return packets of each INTACT event are recorded and circularly shifted across
+   events by floor(n/2), then delivered to a twin taught the same way (A2's D1 rule). This needs:
+   - a materiality floor (f_material >= 0.20, TIE_TOL 1e-6) and delivered-equals-expected receipts;
+   - a planted case where TSHUF differs from NEUTER, so it is shown not to be a disguised neuter.
+   It also needs either a schema op inside the posed effect (G9 / posed owner) or the reviewers' ruling that an
+   instrument-side replay stands.
+2. A positive control on the posed re-attempt channel: a construction whose return flips a held-out posed answer.
+3. A feed-neuter runtime switch, or the reviewers' ruling that the bind-time FEED0 twin is the control.
+4. G3's reuse record (lineage secondary), or NOT MEASURABLE written into the frozen text.
+5. A D2 driver over G3's growth loop for `i.S0C1` (population growth per seed), with its cost measured on dev seeds.
+6. The dated pre-data amendment of `g5-readout-variants.md` that freezes sections 2-4. It must also amend D.5's
+   "brain-free" for PD-P2 and cite AMD-5/6 by commit. It needs both reviewers' reads.
+
+## 5a. Review record
+
+r0 (6f0b29bb) was read by two reviewer subagents.
+- **Code lens: CONFIRM WITH CHANGES.**
+  - It confirmed isolation, the context shape and the restore.
+  - Its mutations of the arms all failed the pool red.
+  - Its MEDIUM finding (no red on the strict-target set check) is folded. It also asked for refusals on an empty
+    ZERO and a non-integer target, and for the arms to start from the published context; these are folded too.
+- **Plan lens: DO NOT CONFIRM.**
+  - H1: TSHUF was a disguised neuter. It is now relabelled LATE, and the real time-shuffle is owed.
+  - H2: PD-P2 missed the posed channel. That channel is now read and reported, and its positive control is owed.
+  - H3: "brain-free", the AMD-5/6 citations and the narrowed red are now stated.
+  - M2: a refused seed is now recorded.
+  - M3: persistence, sha256, stamps and whole-block admission are now enforced.
+  - M4: the PD-R4 rules are completed.
+  - The plan lens asked that the D2 amendment be reviewed before any planted run. This r1 therefore asks for that
+    review (cloud reviewers A and B, or two fresh reads) before 11464-11471 is queued.
 
 ## 6. What may run now
 
 - **Fixture seeds 261100-261107:** cloud, free.
-- **PD-P2 on the planted block 11464-11471:** needs the lead's written go and a board check. It is a positive control
-  of the instrument, not a D2 claim. About 1 minute on one machine.
+- **PD-P2 on the planted block 11464-11471:** waits for a read of this r1 that confirms it, the lead's written go and a
+  board check. It is a positive control of the instrument's chat channel, not a D2 claim. About 1 minute on one
+  machine.
 - **No D2 seed (11430-11455).**
