@@ -40,6 +40,7 @@ from collections import namedtuple
 
 from snn_data_lake.instruments import delayed_cue as dc
 from snn_data_lake.instruments import inseparable_mapping as im
+from snn_data_lake.instruments import problem_generator as pg
 
 # distinct-from: instruments/inseparable_mapping.py -- (ii)'s generator and A1-A5, wrapped here as a Problem,
 #   never copied; instruments/delayed_cue.py -- the generators this contract poses. Sites read 2026-10-04.
@@ -72,6 +73,8 @@ class Problem:
         return self._items(seed, split)
 
     def _items(self, seed, split):
+        if self.kind == "gen":
+            return pg.items(self.id)
         if self.kind == "combo":
             parts, _ = dc.combo_partition(self.family, seed)
             return dc.combo_items(parts[split])
@@ -80,6 +83,8 @@ class Problem:
         return im.UV  # (ii) and A_ii
 
     def _episode(self, item, label):
+        if self.kind == "gen":
+            return (Turn(pg.text(item), "probe", label),)
         if self.kind in ("i", "u", "us"):
             *context, probe = dc.episode_i(item)
             return tuple(Turn(t, r, None) for t, r in context) + (Turn(probe[0], "probe", label),)
@@ -89,6 +94,8 @@ class Problem:
         return (Turn(texts[item], "probe", label),)
 
     def label(self, seed, item, pass_k=0, split="teach", read_index=0):
+        if self.kind == "gen":
+            return pg.label(item)
         if self.kind == "i":
             return dc.label_i(self.cell, item)
         if self.kind == "combo":
