@@ -84,14 +84,14 @@ def require_free_threaded(where="import", strict=False):
     if build_ok and not runtime_gil:
         return
     msg = (
-        f"[{where}] snn_data_lake requires the FREE-THREADED CPython build (PEP 703, cp314t) "
+        f"[{where}] snn_data_lake requires the FREE-THREADED CPython build (PEP 703, cp315t) "
         "with the GIL genuinely OFF.\n"
         f"  running: {sys.version.splitlines()[0]}\n"
         f"  Py_GIL_DISABLED={sysconfig.get_config_var('Py_GIL_DISABLED')!r} "
         "(1 = free-threaded build, 0/None = GIL build)\n"
         f"  sys._is_gil_enabled()={runtime_gil!r} (False = genuinely off; PYTHON_GIL=1 or an "
         "extension without free-threading support re-enables it at runtime)\n"
-        "  install:  uv python install 3.14+freethreaded\n"
+        "  install:  uv python install 3.15+freethreaded\n"
         "            <that python> -m venv .venv-lake && .venv-lake/Scripts/pip install -e '.[dev]'\n"
         "  A GIL'd interpreter imports and passes every self-check with the parallelism silently\n"
         "  absent, which is why this refuses instead of warning. Set NORD_ALLOW_GIL=1 to downgrade\n"
@@ -228,6 +228,8 @@ REGIONS = {
         "move_gate",  # G8 G-R8: the gate census, its diff against a declared delta, and its reds
         # specs/008 Gate Zero / 022 S6: the Amdahl ceiling of a delivery-path conversion
         "amdahl_gate",
+        # one content-keyed ast.parse shared by the static gates (battery speed, 2026-12-13); bare == planted-edit red + mutant
+        "ast_cache",
         # specs/022 T024: every connectome node id named by its region or dated-EXEMPT; bare == census + probe reds
         "atlas_node_gate",
         # specs/022 X1 (T088): a capability claim carries its protocol and provenance
@@ -505,6 +507,8 @@ REGIONS = {
         "basic_components",
         # Brian2 LIF authority + differentiable Torch bridge
         "brian2_backend",
+        # its torch-free child: the Brian2 reference run each reference call spawns (PR 74)
+        "brian2_reference",
         # specs/022 T111 (G3) P1: the growth trigger -- contradiction count + exact lift certificate
         "capacity_certificate",
         # H01 HUMAN cortex reference data: value + units + provenance + bound

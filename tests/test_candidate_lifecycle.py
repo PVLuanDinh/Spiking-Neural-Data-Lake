@@ -13,6 +13,7 @@ file. Each run builds a bare engine (no Brain, no lake writer).
 """
 
 import json
+import sys
 import zlib
 
 import pytest
@@ -27,16 +28,58 @@ from snn_data_lake.growth.neurogenesis_engine import (  # noqa: E402
 )
 
 # (seed, ticks) -> (growth_fingerprint, trajectory crc, grown units); measured before the refactor
-STREAM = {
-    (9000, 200): (452866023, 11),
-    (9001, 200): (3078134973, 7),
-    (9002, 200): (97899718, 10),
-    (9003, 200): (3362449400, 7),
-    (9000, 600): (4153597545, 12),
-    (9001, 600): (3409593730, 15),
-    (9002, 600): (2073996705, 14),
-    (9003, 600): (1976927636, 21),
+# RE-PIN 2026-12-13 (Python 3.15.3t upgrade, PR 75, PC battery land-py315 on 08de17b). Pin rule:
+# fingerprints keyed by platform, the owner's machine (win32) is the authority, an unknown platform
+# fails (its fingerprint reads None); grown units and trajectory crcs are platform-free and pinned
+# exactly. win32: two of the 14 fingerprints moved, each ONLY in growth_fingerprint (crc over
+# W/b/beta float bytes): STREAM (9003, 600) 1976927636 -> 1887405787, ONLINE (0, delta)
+# 3452081889 -> 543174110; units and trajectory crcs unchanged (identical growth decisions).
+# Before: 3.14.6t, torch 2.11.0+cu128, numpy 2.5.1, scipy 1.18.0 (old blob 56966e17b0db). After:
+# 3.15.3t, torch 2.15.0+cu132, numpy 2.5.5, scipy 1.18.1. CAUSE (PC bisect, 2026-12-13): torch
+# 2.11.0+cu128 -> 2.15.0+cu132; 3.14.6t with torch 2.15 already gives the new values with either
+# numpy/scipy pair, so not Python 3.15 and not numpy/scipy. Size (win32, 1 thread, A+B bar): W and b
+# byte-equal; only beta moves, max|d beta|/max|beta| = 1.37 eps32 (S9003-600), 1.52 (O0-delta),
+# under 16 eps32 and under 2.74 eps32 = the OLD build's (3.14.6t) S9003-600 1-vs-20-thread move, the
+# fixed comparator (never replaced by a 3.15t figure). O0-delta's own thread move is VOID, not 0:
+# online_readout._run forces set_num_threads(1). Units, trajectory crcs equal; held-out answers:
+# answers_eq.py on win32 (record specs/022-unified-brain-arc/evidence/py315-repin-1213.md).
+# beta depends on the torch thread count on both builds (3.15t ~8x more in ulp: 988 vs 117), so
+# these pins are 1-thread pins; replay-equals-live beta claims need the same thread count.
+# linux: ADDED 2026-12-13, measured in the cloud (x86_64); identical under 3.14.11t and 3.15.3t and
+# under both library sets above, so the move is win32-only numerics.
+STREAM_FP = {
+    "win32": {
+        (9000, 200): 452866023,
+        (9001, 200): 3078134973,
+        (9002, 200): 97899718,
+        (9003, 200): 3362449400,
+        (9000, 600): 4153597545,
+        (9001, 600): 3409593730,
+        (9002, 600): 2073996705,
+        (9003, 600): 1887405787,
+    },
+    "linux": {
+        (9000, 200): 791671197,
+        (9001, 200): 3600928827,
+        (9002, 200): 3161071071,
+        (9003, 200): 1005031349,
+        (9000, 600): 3117961899,
+        (9001, 600): 4088206644,
+        (9002, 600): 3151752556,
+        (9003, 600): 196569952,
+    },
 }
+STREAM_UNITS = {
+    (9000, 200): 11,
+    (9001, 200): 7,
+    (9002, 200): 10,
+    (9003, 200): 7,
+    (9000, 600): 12,
+    (9001, 600): 15,
+    (9002, 600): 14,
+    (9003, 600): 21,
+}
+STREAM = {k: (STREAM_FP.get(sys.platform, {}).get(k), u) for k, u in STREAM_UNITS.items()}
 TRAJ = {
     (9000, 200): 869405703,
     (9001, 200): 1746441905,
@@ -47,14 +90,34 @@ TRAJ = {
     (9002, 600): 2287058612,
     (9003, 600): 1128170985,
 }
-ONLINE = {
-    (0, "batch"): (3259111491, 3695338077, 5),
-    (0, "delta"): (3452081889, 3695338077, 5),
-    (0, "delta_open"): (3249242654, 320847952, 13),
-    (1, "batch"): (1808905792, 4245214917, 2),
-    (1, "delta"): (459976505, 4245214917, 2),
-    (1, "delta_open"): (2441742469, 934839829, 7),
+# (seed, engine) -> (growth_fingerprint, trajectory crc, grown units); fingerprint keyed as STREAM
+ONLINE_FP = {
+    "win32": {
+        (0, "batch"): 3259111491,
+        (0, "delta"): 543174110,
+        (0, "delta_open"): 3249242654,
+        (1, "batch"): 1808905792,
+        (1, "delta"): 459976505,
+        (1, "delta_open"): 2441742469,
+    },
+    "linux": {
+        (0, "batch"): 1385714790,
+        (0, "delta"): 1389979316,
+        (0, "delta_open"): 2247429198,
+        (1, "batch"): 3054600887,
+        (1, "delta"): 2739895957,
+        (1, "delta_open"): 1575698905,
+    },
 }
+ONLINE_REST = {
+    (0, "batch"): (3695338077, 5),
+    (0, "delta"): (3695338077, 5),
+    (0, "delta_open"): (320847952, 13),
+    (1, "batch"): (4245214917, 2),
+    (1, "delta"): (4245214917, 2),
+    (1, "delta_open"): (934839829, 7),
+}
+ONLINE = {k: (ONLINE_FP.get(sys.platform, {}).get(k), *r) for k, r in ONLINE_REST.items()}
 
 
 def _traj(engine):
@@ -70,6 +133,7 @@ def _stream(seed, ticks):
 
 @pytest.mark.parametrize("seed,ticks", sorted(STREAM))
 def test_percept_consumer_is_byte_identical(seed, ticks):
+    assert sys.platform in STREAM_FP, f"no fingerprint pin for platform {sys.platform!r}"
     eng = _stream(seed, ticks)
     assert (growth_fingerprint(eng), int(eng.grown_units)) == STREAM[(seed, ticks)]
     assert _traj(eng) == TRAJ[(seed, ticks)]
@@ -77,6 +141,7 @@ def test_percept_consumer_is_byte_identical(seed, ticks):
 
 @pytest.mark.parametrize("seed,name", sorted(ONLINE))
 def test_online_readout_engines_are_byte_identical(seed, name):
+    assert sys.platform in ONLINE_FP, f"no fingerprint pin for platform {sys.platform!r}"
     from snn_data_lake.readout.online_readout import ClosingGate, OnlineReadout, _run
 
     torch.set_num_threads(1)

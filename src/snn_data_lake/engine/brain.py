@@ -507,6 +507,13 @@ class Brain:
         # Representation-only; the reflex/E-STOP still runs first and it drives no motion.
         self.brain.arm._allo_on = True
 
+        # RUN ENV (reviewer B, 2026-12-13, PR 75 Q1(b)): replay claims hold per (platform, interpreter
+        # build, torch thread count). A persisting boot names the env it runs under and the env the
+        # lake was last written under, and names a mismatch loudly. It does not refuse the boot.
+        self._run_env = None
+        if self._persist:
+            self._name_run_env()
+
         # ---- LOCAL-PLASTICITY STACK on the live R-STDP intent learner (Policy 3: wire, don't idle) ----
         # SpikingInteractionLearner already has the hook by design (interaction_learning.py:93 `stack=None`)
         # and consumes it on BOTH sides of every deposit: PRE `d *= stack.pre_gain(li)` (:206) and POST
@@ -6732,6 +6739,43 @@ class Brain:
                 self._report_ixn_refusal("R2 checkpoint latched until restart", exc)
                 return False
 
+    def _name_run_env(self):
+        """Boot line + one _T_STATE record (RUN_ENV_STATE) of the env this session journals under.
+        An unchanged env writes nothing (save_named_state skips an identical blob), so the lake gains
+        a record only when the env changes; consolidate keeps the latest. No previous record = the
+        lake's first naming boot, not a mismatch."""
+        import sys
+
+        from snn_data_lake.substrate.home import load_state, save_state
+
+        cur = run_env()
+        try:
+            prev = load_state(RUN_ENV_STATE)
+        except Exception as exc:  # named, never swallowed: the boot goes on without a comparison
+            print(
+                f"run env: previous record unreadable: {type(exc).__name__}: {exc}", file=sys.stderr
+            )
+            prev = None
+        diff = run_env_diff(prev, cur)
+        self._run_env = {"current": cur, "previous": prev, "mismatch": diff}
+        print(f"run env: {_run_env_text(cur)}", file=sys.stderr)
+        if prev is None:
+            print("run env: no previous record (first naming boot)", file=sys.stderr)
+        elif diff:
+            print(
+                f"RUN ENV MISMATCH: the lake was last written under {_run_env_text(prev)}; this boot "
+                f"differs in {', '.join(diff)}. Replay claims hold per (platform, interpreter build, "
+                "torch threads): this boot's replay is not claimed bit-identical to the run that wrote "
+                "the journal.",
+                file=sys.stderr,
+            )
+        try:
+            save_state(RUN_ENV_STATE, cur)
+        except (
+            Exception
+        ) as exc:  # named, never swallowed; the next boot then compares to the older record
+            print(f"run env: record NOT written: {type(exc).__name__}: {exc}", file=sys.stderr)
+
     @staticmethod
     def _report_ixn_refusal(what, exc):
         import sys
@@ -6842,6 +6886,110 @@ def _overlap(a, b):
     if not ta or not tb:
         return 0.0
     return len(ta & tb) / len(ta | tb)
+
+
+# THE PERSIST-OFF SCOPE (2026-12-11 live-lake leak row, A's add 1): a persist=False brain must write
+# NOTHING to its home on its own, whatever NORD_PERSIST says. Every public Brain method (and
+# construction) runs inside substrate.home.writes_off(not persist), the funnel every BinLog write
+# checks, so a persist=True brain in the same process is unaffected. Measured before: persist=False
+# with NORD_PERSIST=0, 8 ticks, wrote 1,905 bytes of coalition records. A writer reached OUTSIDE a
+# Brain method (the cockpit's arm pump calls the arm directly) is not covered here; the whole-home
+# census red (tests/test_live_home_default_deny.py) is the backstop that names any such file.
+# Coalition ids c6606150-c6606185 (36) in the LIVE lake were written by this leak (12-11 record,
+# specs/022 evidence live-home-default-deny-DESIGN-1211.md): a future coalition reader excludes them.
+def _scoped_to_persist(fn):
+    import functools
+
+    from snn_data_lake.substrate.home import writes_off
+
+    @functools.wraps(fn)
+    def run(self, *a, **k):
+        with writes_off(not getattr(self, "_persist", True)):
+            return fn(self, *a, **k)
+
+    return run
+
+
+def _scoped_init(init):
+    import functools
+    import os
+    import sys
+
+    from snn_data_lake.substrate.home import writes_off
+
+    @functools.wraps(init)
+    def run(self, *a, persist=None, **k):
+        off = (os.environ.get("NORD_PERSIST") == "0") if persist is None else not persist
+        if off and not getattr(sys.flags, "thread_inherit_context", 0):
+            # A's add 2 (12-11): the scope reaches a brain's worker threads only because a new
+            # thread inherits its starter's context (3.14t default). Without that, a persist=False
+            # brain's threads would write; refuse it rather than leak.
+            raise RuntimeError(
+                "persist=False needs sys.flags.thread_inherit_context=1 (free-threaded 3.14 default); "
+                "this interpreter runs threads outside the persist-off scope"
+            )
+        with writes_off(off):
+            return init(self, *a, persist=persist, **k)
+
+    return run
+
+
+for _name, _fn in list(vars(Brain).items()):
+    if (
+        not _name.startswith("_")
+        and callable(_fn)
+        and not isinstance(_fn, (staticmethod, classmethod))
+    ):
+        setattr(Brain, _name, _scoped_to_persist(_fn))
+Brain.__init__ = _scoped_init(Brain.__init__)
+del _name, _fn
+
+
+RUN_ENV_STATE = "run_env.json"
+_THREAD_ENV_VARS = ("OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS")
+_RUN_ENV_KEYS = ("platform", "python", "free_threaded", "torch", "torch_threads", *_THREAD_ENV_VARS)
+
+
+def run_env():
+    """The env a replay claim is keyed on (reviewer B, 2026-12-13): platform, interpreter build and
+    torch thread count, plus the torch version (the PR 75 bisect named torch 2.11 -> 2.15 as the
+    cause of the win32 fingerprint moves), and the OMP/OpenBLAS/MKL thread variables beside the torch
+    count (reviewer B, 2026-12-13; None when unset). torch absent -> None for its two fields."""
+    import os
+    import platform
+    import sys
+    import sysconfig
+
+    try:
+        import torch
+
+        tv, tn = str(torch.__version__), int(torch.get_num_threads())
+    except Exception:
+        tv, tn = None, None
+    return {
+        "platform": sys.platform,
+        "python": platform.python_version(),
+        "free_threaded": bool(sysconfig.get_config_var("Py_GIL_DISABLED")),
+        "torch": tv,
+        "torch_threads": tn,
+        **{v: os.environ.get(v) for v in _THREAD_ENV_VARS},
+    }
+
+
+def run_env_diff(prev, cur):
+    """The keys whose values differ; [] when prev is None (nothing to compare) or equal. A record
+    missing a key, or not a dict, differs in every key it lacks."""
+    if prev is None:
+        return []
+    if not isinstance(prev, dict):
+        return list(_RUN_ENV_KEYS)
+    return [k for k in _RUN_ENV_KEYS if prev.get(k) != cur.get(k)]
+
+
+def _run_env_text(env):
+    if not isinstance(env, dict):
+        return repr(env)
+    return " ".join(f"{k}={env.get(k)}" for k in _RUN_ENV_KEYS)
 
 
 def make_brain(**kwargs):
