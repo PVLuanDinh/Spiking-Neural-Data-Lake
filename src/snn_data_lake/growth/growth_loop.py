@@ -688,6 +688,11 @@ class Ledger:
         problems and restarts, so `labels_by(records, "batch_id")` never merges two columns."""
         return max((r["batch_id"] for r in self.units()), default=-1) + 1
 
+    def problem_batches(self, problem_id):
+        """How many batches `problem_id` has had born on this lake (distinct batch ids in its immortal birth
+        rows): the problem's own batch ordinal for its next batch (G10 N39 B4)."""
+        return len({r["batch_id"] for r in self.units() if r["problem_id"] == problem_id})
+
     def next_unit_id(self):
         """One past the highest unit id in the immortal birth rows (pruned units included): a new
         source, loop, problem or process on this lake continues past every unit ever born, so no id
@@ -1311,17 +1316,27 @@ def candidate_stream_key(seed, problem_id, ordinal):
     return f"g9:candidate:{seed}:{problem_id}:{ordinal}"
 
 
-def make_admission(*, site, centre_um, density_per_mm2, seed, allowed_block=SEED_BLOCK):
+def make_admission(
+    *, site, centre_um, density_per_mm2, seed, allowed_block=SEED_BLOCK, per_problem_ledger=None
+):
     """The admission a GrowthLoop needs: G7's `place_labeled` with the campaign's site, centre and density (no
     defaults here: G4's Part B measures the density), each unit's role read off its Dale sign (E +1, I -1) so a
     role/sign disagreement cannot exist, then G7's gate. Returns admission(units, problem_id, batch_id, *,
     resolve_problem, known_unit) -> (labels, ticket). The labels are created and gated in ONE function, which is
     what G7's creation census requires; the ticket is consumed by `grown_code.admit_rows`. `seed` has no default
     and must lie in G3's block; the per-batch stream is the block-relative sum modulo the block width, so it
-    never leaves the block (a default 0 + batch 300 once reached a protected seed)."""
+    never leaves the block (a default 0 + batch 300 once reached a protected seed). With `per_problem_ledger`
+    (G10 N39 B4) the offset is the problem's own batch ordinal on that ledger instead of the ledger-global
+    batch id, so one admission seed gives one stream on any two ledgers (N37.2's common random numbers); the
+    default keeps the global offset."""
     lo, hi = seed_block(allowed_block)
     if isinstance(seed, bool) or not isinstance(seed, int) or not lo <= seed < hi:
         raise ValueError(f"seed {seed!r} is outside the allowed block {lo}-{hi - 1}")
+
+    def offset(problem_id, batch_id):
+        if per_problem_ledger is None:
+            return batch_id
+        return per_problem_ledger.problem_batches(problem_id)
 
     def admission(units, problem_id, batch_id, *, resolve_problem, known_unit):
         labels = place_labeled(
@@ -1331,7 +1346,7 @@ def make_admission(*, site, centre_um, density_per_mm2, seed, allowed_block=SEED
             site=site,
             problem_id=problem_id,
             batch_id=batch_id,
-            seed=lo + (seed - lo + batch_id) % (hi - lo),
+            seed=lo + (seed - lo + offset(problem_id, batch_id)) % (hi - lo),
             roles=["E" if u.sign > 0 else "I" for u in units],
             centre_um=centre_um,
             density_per_mm2=density_per_mm2,
