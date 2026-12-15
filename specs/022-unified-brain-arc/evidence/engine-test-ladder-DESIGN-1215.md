@@ -1,6 +1,7 @@
-# The engine test ladder: one graded stress test over PLAN-FINAL rows G0-G11 -- DESIGN r0, 2026-12-15
+# The engine test ladder: one graded stress test over PLAN-FINAL rows G0-G11 -- DESIGN r1, 2026-12-15
 
-Status: DESIGN DRAFT r0. No run, no seed, no change to any frozen pre-registration. Text only.
+Status: DESIGN DRAFT r1 (r0 read by lenses A and B, both CONFIRM WITH CHANGES; folds in section 7, which governs where it differs).
+Status: No run, no seed, no change to any frozen pre-registration. Text only.
 Asked by Luan 2026-12-15 21:08:51Z: "Start that design and designed the whole test set for the entire engine plan
 according to difficulty level to stress test the brain". Companion: `g10-heldout-exam-DESIGN-1215.md` (the top levels).
 
@@ -31,14 +32,14 @@ project records up to 2026-12-15 21:00Z; the lenses are asked to correct any tha
 | 4 | Learns problem B without losing problem A (never forget, while awake) | G3 retention, P4b | R-PART-CHANGE (PR 23); posed never-forget stack finding (default stack erases same-label posed answers, fix row) | PARTIAL: rule built for composites; no multi-problem sequence read | problems learned in a row N before the first loss |
 | 5 | Keeps everything through sleep and a fresh restart, with no reteaching | G6, R1, R2 | R2/T103 sleep replay MET (PR 55); R1/T102 machine runs owed (PR 27); G6 deciding read waits on a solved posed population | PARTIAL | restarts; lake size; sleeps between learning and recall |
 | 6 | The whole engine on one problem: attempt, grow, reservoir, readout, solve, sleep, recall in a fresh process | G9 (+ G1, G4, G5 as charged parts) | G9 re-cut (PR 29) with arms engine / transport neuter / feed neuter | MISSING read: re-cut unfrozen, on the held batch | problems per run; reservoir size |
-| 7 | Combines two solved answers into a new taught answer | G10 rung C, G5 D2 | G5 D2-CQ counted MET 8/8 (cq.and, PR 95) + control block CONTROL-MET 8/8; role planted NOT_AND | FILLED on taught items only (no held-out split) | composite pairs taught; out-step |
-| 8 | Works out a NEW rule from a few examples over solved parts, scored on held-out items | G10 rung C | `g10-heldout-exam-DESIGN-1215.md` rung X1 | MISSING (designed today) | demos per cell 2 -> 1; rules in the draw |
+| 7 | Combines two solved answers into a new taught answer | G10 rung C, G5 D2 | G5 D2-CQ counted MET 8/8 (cq.and, PR 95) + control block CONTROL-MET 8/8; role planted NOT_AND | FILLED with limits: role planted, taught items, parts released, AND + NAND only | composite pairs taught; out-step |
+| 8 | Fits a NEW (undrawn) rule from 8 labelled demos over solved parts' answers; held-out read is a leak guard | G10 rung C | `g10-heldout-exam-DESIGN-1215.md` rung X1 | MISSING (designed today) | teach cap (efficiency, not few-shot) |
 | 9 | Reuses a solved rule on different parts, faster than a fresh learner (compounding) | G10 compounding rung | exam rung X2; G10 carried-vs-amnesic twin (prereg r22, PR 28 / PR 92) | MISSING: composite-as-part refused by `compose_preflight` | rules carried; parts swapped |
 | 10 | Depth two: rules needing two steps (XOR) or three parts | G10 rung C C2 | exam rung X3 | MISSING: blocked on the composite gate-10 key | depth; parts per rule |
 | 11 | On an open stream of problems, picks existing neurons first and grows only when needed; later problems cost less (self-improving) | G10 self-improving rung, G3, G11 | cap4d stream pilot (N31, PR 86/92), N40 train pose (PR 103), co-primary 4 | BUILT, not readable (carry starved; gate 10 refuses TRAIN units on a solved actor) | stream length G; K |
 | 12 | The same at owner scale: levels 1-5 and 8 at 1e4, 1e5, 1e6 units, with cost per unit and per answer as slopes | G11 | G11 / T142 instrument | MISSING: not pre-registered | units 1e4 -> 1e6 |
 | 13 | Improves how it learns (the learning procedure itself gets better, measured on fresh problems) | G10 recursive rung | G10 rung definitions (D1-D8, PR 28) | MISSING: no test defined | generations |
-| 14 | Real ARC tasks | none today | `tools/arc_score.py` (symbolic ArcExpert, 3.0% on 400 eval tasks, 2026-07-30) | REPORT ONLY: not the engine | n/a |
+| 14 | Real ARC tasks | none today | `tools/arc_score.py` (symbolic ArcExpert, 18/400 = 4.50% library off, 2026-08-03) | REPORT ONLY: not the engine | n/a |
 
 Rows G4 (wiring prior), G7 (organizing unit) and G8 (repo reorg) are not abilities of the brain, so they are not
 levels. G4 and G7 enter as attribution checks (section 3); G8 has no test.
@@ -106,3 +107,42 @@ Honest expectation: a ladder sitting on today's main reaches L1, maybe L2 (by le
 - Q2. Is L4 (never forget while awake) correctly placed below sleep (L5) and the engine (L6)?
 - Q3. Any level whose status above is stale?
 - Q4. Doubling dials: is one-dial-at-a-time enough, or is a joint dial (more problems AND longer delays) owed?
+
+## 7. r1 folds (lenses A and B on r0, 2026-12-15; both CONFIRM WITH CHANGES)
+
+**A-B1 + B-H3 (HIGH): "one brain copy" is not available for every level.** L7-L10 run on throwaway forks
+(`sealed_exam` limit 5, `compose_dev`), and G3's ledger refuses a composite after any positive-spend solve and a
+second composite (`growth_loop.py:373-376`, amendment (h) beta). So: each level is marked **committed** (learning
+stays on the sitting brain: L0-L6, L11) or **fork** (L7-L10, L12 pools). The cumulative P4b re-read covers committed
+learning only; fork levels carry their own pre/post part reads. A true cumulative sitting through L7+ waits on
+amendment (h); until then L7+ run on their own homes and the cumulative re-read is reported separately.
+
+**A-B2 (HIGH): frozen pre-registrations.** Reads inside a ladder sitting, and every dial point above base, are
+**exploratory and labelled so**. Only a level's own pre-registered read, on its own home, counts as the row's read.
+
+**A-B3 (HIGH): the dial sweep runs on forks** of the post-level state, never on the sitting brain. Break point = the
+largest dial value passing on at least k of n fixture seeds, k and n set in the ladder's own pre-registration.
+Non-monotone results are reported as such.
+
+**A-B4 + A Q1: a dependency graph, not a chain.** Every buildable level is read independently; the headline is the
+highest contiguous level passed from L0, and both are reported. A column "supplied by construction" names what a level
+is handed (planted role, planted parts, born units): L7 is FILLED while L3 is PARTIAL because ii.xor's solve and Q's
+role are supplied. Real dependencies: L3 needs L1; L4b needs L3; L6 needs L3+L5; L7-L8 need released parts (L1, and
+L3 for ii.xor unless supplied); L9 needs L8 + amendment (h); L10 needs C2's gate-10 key; L11 needs L3 + O4/gate 10;
+L12 needs any level it scales. "Honest expectation" restated: today L0-L1 pass, L2 passes by leak only, L3 stops at
+"growth starved"; L7 passes with its construction supplied.
+
+**A Q2: L4 split.** L4a = separable problems learned in sequence (after L1, no growth); L4b = grown problems (after
+L3). P4b is also a check at every level.
+
+**A-B6: mapping.** L9 is only the composite form of G10's compounding rung; G10's carried-vs-amnesic twin (prereg r22)
+is its own level **L9b**. G7's T4 task-score half and G4's wiring prior are attribution checks only: no level judges
+them. G1's own deciding read is G1(b)/(c) (PLAN-FINAL G1); L2 credits G1 only through its reservoir-neuter arm.
+
+**A-B5: L8 dial** is the teach cap (efficiency), since fewer demos per cell are input-identical at `Q_W_IN 0`.
+
+**A Q4: joint dial.** One dial at a time for r1; one pre-registered report-only joint cell owed (problem count x delay at
+the L2 and L4 break points).
+
+**Statuses not verified by either lens** (L1 50460-50467, L2 PR 25 f49a8dfc, L3/L11 PRs 103 and 86, L5 PR 55) are
+from project records; the coordinator re-checks them before the ladder's pre-registration.

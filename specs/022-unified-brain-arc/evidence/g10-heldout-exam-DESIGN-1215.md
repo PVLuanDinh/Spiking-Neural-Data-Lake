@@ -1,27 +1,29 @@
-# G10 held-out exam (ARC-style, at the brain's own scale) -- DESIGN r0, 2026-12-15
+# G10 held-out exam (ARC-style, at the brain's own scale) -- DESIGN r1, 2026-12-15
 
-Status: DESIGN DRAFT r0. No run, no seed claimed, nothing toward main. Text only.
+Status: DESIGN DRAFT r1 (r0 read by lenses A and B, both CONFIRM WITH CHANGES; folds in section 11, which governs where it differs from sections 0-10).
+Status: No run, no seed claimed, nothing toward main. Text only.
 Asked by Luan 2026-12-15 21:05Z ("How about using an AGI test to test the brain's learning"), 21:05:54Z ("Start that design").
 
 ## 0. What this is, in one paragraph
 
 A small exam that copies ARC's core idea and nothing else: each task has a rule the brain was never taught, a few
 labelled examples ("demos"), and a held-out set it never sees labelled. It is scored only on the held-out set, exact
-match, pass or fail per task. The rules are built from problems the brain has already solved, so a pass means "it
-combined earlier knowledge to solve something new", which is Luan's Dec 6 goal for G10 rung C. Real ARC grids are not
+match, pass or fail per task. The rules are built from problems the brain has already solved. **At today's scale the
+first rung (X1) is rule fitting with a leak guard, not held-out generalisation** (section 11, A1): real held-out
+generalisation starts at X2. A pass is reported BESIDE G10 rung C, not as rung C's read (section 11, A2). Real ARC grids are not
 used: the brain reads short word sequences through a 52-rank code and answers from two labels; it cannot read a grid.
 
 ## 1. Relation to what exists (P2: no second apparatus)
 
 | Existing piece | Where | How the exam uses it |
 |---|---|---|
-| G10 rung C criterion (combine earlier solutions; select first, grow only if needed) | `g10-composition-criterion-DRAFT-2026-12-06.md` (main), PR 28 | **The exam is rung C's held-out read**, not a new row. Rung C defines what composition means; it has no held-out split. This adds one. Rung C's co-primary 4 (grow only if needed) is reported per task (section 6). |
+| G10 rung C criterion (combine earlier solutions; select first, grow only if needed) | `g10-composition-criterion-DRAFT-2026-12-06.md` (main), PR 28 | Reported BESIDE rung C, not as its read (section 11, A2). Rung C has no held-out split; X2 onward adds a real one. Rung C's co-primary 4 (grow only if needed) is reported per task (section 6). |
 | G2 compose kind: `cq.and`, `cq.null`, `cq.projx/projt/nand` | `readout/taught_problems.py` on PR 95's base (G2 2.19/2.20) | Exam tasks are new `compose` problems over the same parts (`ii.xor`, `ii.twin`), same constant cue, same pairing. Today every compose split returns the 8 teach pairs (2.19.7 item 5); the exam needs a real held-out split (section 3). |
 | G5 `compose_dev` and its arms INTACT / NEUTER / RESET / TSHUF, planted control | `instruments/g5_part_d2.py`, PR 95 | Same driver and arms. Adds FRESH and a held-out read. |
 | G10 cq.and design r3 (Q unit, born-out symmetry breaker, label_1a, out step x2, T240) | `g10-composite-answer-label-DESIGN-1215.md`, PR 92 | The exam inherits these pins unchanged for every rule. The born-out direction is one constant for all rules, so it carries no task information (section 4.3). |
-| `sealed_exam.py` (scorer process holds labels; examinee gets pipes only) | main | The scorer holds the drawn rule and the held-out labels. The examinee is never told the rule id. |
+| `sealed_exam.py` (scorer process holds labels; examinee gets pipes only) | main | Needs a compose wire extension, a placeholder id resolved by a scorer-side draw, and a compose examinee adapter (section 11, B-H1). |
 | G3 composite budget (`open_composite`), R-PART-CHANGE retention rule | PR 23 / PR 89 | Unchanged: a task's growth is charged by G3's ledger; parts must stay solved (section 5). |
-| `tools/arc_score.py` (real ARC, 400 eval tasks, 3.0% with library on) | main, `docs/coverage/Gf.md` | **Not this exam.** It scores the symbolic `ArcExpert` program search, not the engine's learned neurons. It stays a report-only far rung (section 8). |
+| `tools/arc_score.py` (real ARC, 400 eval tasks; 18/400 = 4.50% library off, 2026-08-03, `docs/coverage/Gf.md`) | main, `docs/coverage/Gf.md` | **Not this exam.** It scores the symbolic `ArcExpert` program search, not the engine's learned neurons. It stays a report-only far rung (section 8). |
 
 ## 2. What ARC idea is borrowed, and what is not
 
@@ -142,12 +144,12 @@ A zero is readable because each failure sits on a different control:
 A zero would NOT mean "the brain cannot reason". It would mean this one route (parts -> door -> one Q unit) failed at
 this rule set, and which step failed.
 
-Expected today, said before data: unknown. `cq.and` was learned 8/8 with these pins; whether the same pins learn the
-other 7 rules has never been run. The born-GREET breaker may favour some rules.
+Expected today, said before data: AND and NAND are known MET 8/8 at these pins (D2-CQ, D2-CQ-CTL; taught items, no RR
+cell). The other 6 rules have never been run. The born-GREET breaker may favour some rules (section 11, A4).
 
 ## 8. The far rung: real ARC
 
-`tools/arc_score.py` keeps scoring the symbolic ArcExpert on the 400 ARC evaluation tasks (3.0%, 2026-07-30). It is
+`tools/arc_score.py` keeps scoring the symbolic ArcExpert on the 400 ARC evaluation tasks (18/400 = 4.50% library off, 2026-08-03). It is
 reported beside the exam, never as the engine's score. The engine reaches real ARC only after a grid perception tier,
 many-valued answers and rungs X2-X3; none is on today's plan.
 
@@ -174,3 +176,71 @@ Nothing in this design touches the five brainstem safety files or the live lake.
 ## Sources
 
 ARC-AGI-3 design and efficiency scoring: https://arxiv.org/abs/2603.24621
+
+## 11. r1 folds (lenses A and B on r0, 2026-12-15; both CONFIRM WITH CHANGES)
+
+**A1 + B-M1 (HIGH): X1 is rule fitting, not held-out generalisation.** Given release (each part exact on all 4 items,
+all items in the demos) and `Q_W_IN 0`, a held-out pair gives Q exactly the input of a demo pair. A held-out pass adds
+no generalisation evidence beyond the demos. Claim (b) of 3.1 is dropped (vacuous). X1 is retitled **"rule
+acquisition from 8 labelled demos over delivered part answers, with a held-out leak guard"**. Real held-out
+generalisation at this scale needs X2 (a solved rule on new parts) or a Q that reads text (`Q_W_IN > 0`, owed design,
+not in this row). The held-out read stays as a leak and part-stability guard; "solves demos, fails held-out" can only
+mean leaked state and is a red.
+
+**A2 (HIGH): not rung C's read.** Inherits cq.and section 7's disclaimer: no composition claim for rung C. A pass is
+worded "learned an undrawn Boolean rule over delivered part answers; role planted (NOT_AND); parts supplied by the
+door; no selection", reported beside rung C. Rung C's certificate (fresh needs growth, every part necessary,
+distractors, sham union) is not part of X1.
+
+**A3 (HIGH): no rule identity on the examinee's side.** One opaque problem id `hx.draw`; the label function exists
+only in the scorer. The TSHUF label screen runs on the scorer's side and is committed per seed before any run. Red: no
+string, pin or ledger key on the examinee's side varies with the rule.
+
+**B-H2 (HIGH) + A Q2: the draw.** AND and NAND already ran at these pins (MET 8/8). The home-dependent skip is
+dropped (it broke C-3). The counted draw is over the **6 unseen rules** (OR, NOR, x AND NOT t, NOT x AND t,
+x OR NOT t, NOT x OR t); AND and NAND run as a report-only "seen rule" reference arm.
+
+**A Q1 + A7: stratified.** Counted block = 6 seeds x 1 rule each plus a second pass (12 read seeds, each rule twice),
+assigned by a scorer-side seeded permutation. MET = every read seed passes and no NEUTER/TSHUF/FRESH seed passes the
+held-out read. Per-rule results reported.
+
+**A4 (HIGH): planted pre-estimate across rules before any seed.** The PLANTED control runs all 6 rules on fixture
+seeds at the inherited pins (born 0.3, out step x2, w0 0.35, label_1a). Any rule failing returns the design to the
+lenses; no per-rule retuning (a per-rule pin is task information). RR is a new cell for every rule (cq.and never
+taught RR): reported per rule.
+
+**B-H1 (HIGH): `sealed_exam` cannot serve compose as-is.** The wire carries `(text, role, label)` and a compose
+episode is the constant cue, so the examinee cannot know the pair. B2 now means: (a) a wire extension sending each
+part's label-free episode with the Q episode; (b) `hx.draw` resolved by the scorer's seeded draw; (c) a compose
+examinee adapter around `compose_dev`'s Q. C-1 is restated: the rote memoriser keys on cue + both part texts.
+
+**B-M3: read regime.** Demos = `validation` split, held-out = `future` (`episodes()` refuses `teach`). T240 was 240
+teaches then one read; `sealed_exam` reads after every epoch and needs `solves_stably` (10 stable epochs). The cap is
+re-justified by the planted pre-estimate (A4) under the stable-read regime, one value for all rules.
+
+**B-M2: TSHUF.** Carries over D2-CQ's "follows the shift" rule and the learner-free label screen (`cq_seed_met`
+NOT READ when the shifted labels equal truth), per rule. `CQ_SIGNATURES` gets entries for the 6 rules (mixed signs:
+x AND NOT t gives dw_x < 0, dw_t > 0).
+
+**A5: the zero ladder, restated.** Release fails -> part fault, NOT READ. PLANTED fails -> Q's rule at these pins for
+this rule. INTACT differs from PLANTED given release -> red (should be impossible). PLANTED's value: it runs before
+parts are solved.
+
+**A6 + B-M4: FRESH.** Built as unsolved stub parts (`_bind_stub_part`), exempt from release. Its part answers are
+logged; a FRESH pass with exact parts is "part-luck", otherwise "untaught parts encode the rule". FRESH is mainly the
+efficiency reference for X2.
+
+**B-H3: one composite per ledger.** `open_composite` refuses a second composite and any composite after a
+positive-spend solve (`growth_loop.py:373-376`, amendment (h) beta). Section 5's multi-task re-read and X2 are blocked
+on amendment (h) (and on `COMPOSE_PARTS`, which pins the parts to `ii.xor`/`ii.twin`). X1 runs one task per throwaway home.
+
+**B-L2: demo split stream.** New stream `random.Random(f"g2.hx-split:{seed}")`, 2 pairs per cell, redraw until every
+part item appears in both positions (1016 of 1296 sets admissible, lens B count).
+
+**A8 lows:** C-4 names the whole conjunction (stable on demos AND 8/8 held-out; random rate about 0). Section 6 reads
+"NEUTER, TSHUF and FRESH pass the held-out read on no seed".
+
+**Build list after folds:** B1 `hx.draw` problem + split stream + 6-rule table + C-1..C-4 (G2/G10); B2 wire extension,
+scorer draw, compose examinee adapter (G10); B3 FRESH stub arm, held-out read, CQ_SIGNATURES for 6 rules, per-rule report
+(G5); B4 pre/post part reads (G3); B0 the planted 6-rule pre-estimate on fixture seeds (G10 + G5), run before any block
+is claimed; then the dated pin line and two lenses.
