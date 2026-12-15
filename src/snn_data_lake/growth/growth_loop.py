@@ -112,6 +112,14 @@ class BudgetValues:
 #: until GAP4 step 10 (the budget half: turnover renewal at the refit) lands; region growth, reason
 #: "awaiting GAP4 step 10", dated 2026-12-05, expires 2026-12-31, then re-panelled for deletion (P3).
 STANDING_PROBLEMS = frozenset({"percept"})
+# G3 amendment (n), 2026-12-15 (A+B): a ledger whose `budget_rule` row precedes every non-standing problem
+# row and pose row runs every admitted generated problem at `first`; beta never enters. Loosens (h) 1 and sets
+# aside (h) 9 within that scope only. Written only by instruments/engine_generation.py (static red).
+BUDGET_RULE_KIND = "budget_rule"
+FLAT_FIRST_RULE = "flat_first_gen_v1"
+FLAT_FIRST_LABEL = "flat budget (n), not beta"
+#: amendment (l): the generated families whose ids may be posed for growth (closed list)
+GENERATED_GROWTH_FAMILIES = ("cap4d",)
 
 
 @dataclass
@@ -222,6 +230,67 @@ class Ledger:
         row.update(fields)
         self._append_raw(row)
 
+    # ---- amendment (n): the flat-first marker -----------------------------------------------------------
+    def flat_first(self):
+        """True iff this ledger carries amendment (n)'s `flat_first_gen_v1` marker."""
+        return any(
+            r.get("kind") == BUDGET_RULE_KIND and r.get("rule") == FLAT_FIRST_RULE
+            for r in self._store.events()
+        )
+
+    def mark_flat_first_gen(self):
+        """Write amendment (n)'s marker. Only `instruments/engine_generation.py` may call this
+        (FLAT_FIRST_WRITER); refused once any non-standing problem row or pose row exists, or a marker
+        exists (FLAT_FIRST_ORDER: one-way, never written late)."""
+        import sys
+
+        caller = sys._getframe(1).f_globals.get("__name__")
+        if caller != "snn_data_lake.instruments.engine_generation":
+            raise LedgerError(
+                f"FLAT_FIRST_WRITER: only the G10 engine path marks a ledger ({caller})"
+            )
+        from snn_data_lake.growth.grower import PERCEPT_PROBLEM, POSE_KIND
+
+        late = [
+            r
+            for r in self._store.events()
+            if r.get("kind") == BUDGET_RULE_KIND
+            or r.get("kind") == POSE_KIND
+            or (r.get("kind") == "problem" and r.get("problem_id") != PERCEPT_PROBLEM)
+        ]
+        if late:
+            raise LedgerError(
+                f"FLAT_FIRST_ORDER: the marker precedes every non-standing problem and pose row "
+                f"(found {late[0].get('kind')!r})"
+            )
+        self._append_raw({"kind": BUDGET_RULE_KIND, "rule": FLAT_FIRST_RULE})
+
+    def _refuse_flat_first_read(self):
+        if self.flat_first():
+            raise LedgerError(
+                f"FLAT_FIRST_NOT_A_G3_READ: a {FLAT_FIRST_RULE} ledger is never a G3 read "
+                "(no baseline, no positive-solve read; amendment (n))"
+            )
+
+    @staticmethod
+    def _flat_first_scope(problem_id):
+        """Amendment (n) 2: only generated ids of an (l) family open on a marked ledger."""
+        from snn_data_lake.growth.grower import PERCEPT_PROBLEM
+        from snn_data_lake.readout import problem_generator_pure as pg
+
+        if problem_id == PERCEPT_PROBLEM:  # the standing problem (the percept id, D1-R7)
+            return
+        family = None
+        if pg.is_generated(problem_id):
+            try:
+                family = pg.parse(problem_id)[0]
+            except pg.Refused:
+                family = None
+        if family not in GENERATED_GROWTH_FAMILIES:
+            raise LedgerError(
+                f"FLAT_FIRST_SCOPE: {problem_id!r} is not a generated id of {GENERATED_GROWTH_FAMILIES}"
+            )
+
     # ---- the fold ------------------------------------------------------------------------------------
     def ledger(self, problem_id):
         rows = self._problem_rows(problem_id)
@@ -272,6 +341,7 @@ class Ledger:
         """median(spend of SOLVED problems with POSITIVE spend), or None before the first one (P1).
         A composite (g3-composite-budget-DESIGN-1215.md r1 sec 5.7) enters ONCE, as its members' summed
         spend, only when every member is SOLVED; its members never enter one by one."""
+        self._refuse_flat_first_read()
         groups = self.composite_groups()
         members = {pid for g in groups for pid in g["members"]}
         spends = []
@@ -295,6 +365,7 @@ class Ledger:
     def _positive_solve_exists(self):
         """Composite budget r1 sec 5.2: a SOLVED problem with positive spend exists on this ledger,
         composite members included. On a ledger with no composite row this is `baseline() is not None`."""
+        self._refuse_flat_first_read()
         return any(
             rec.state == "SOLVED" and rec.spend_units > 0
             for rec in (self.ledger(pid) for pid in self.problem_ids())
@@ -347,6 +418,8 @@ class Ledger:
         positive-spend solve on this ledger, or when a member is open, there are fewer than two parts,
         ids repeat, a member is not a registered taught problem, a composite row exists, or `first` <
         a member's n_codes. Never stands in for beta (amendment (h) point 9). Callers: an allow-list (static red)."""
+        if self.flat_first():
+            raise LedgerError(f"FLAT_FIRST: no composite on a {FLAT_FIRST_RULE} ledger")
         members = [(str(p), int(n)) for p, n in members]
         ids = [p for p, _ in members]
         if len(ids) < 3 or ids[-1] != composite_id:
@@ -398,6 +471,17 @@ class Ledger:
     def open_problem(self, problem_id, n_codes):
         if problem_id in self.problem_ids():
             return self.ledger(problem_id)
+        if self.flat_first():  # amendment (n): no baseline is read or written
+            budget = self.budget_for(problem_id, n_codes)
+            self._write(
+                problem_id,
+                "open",
+                budget=budget,
+                baseline=None,
+                n_codes=int(n_codes),
+                budget_rule=FLAT_FIRST_LABEL,
+            )
+            return self.ledger(problem_id)
         base = self.baseline()
         budget = self.budget_for(problem_id, n_codes)
         self._write(problem_id, "open", budget=budget, baseline=base, n_codes=int(n_codes))
@@ -414,6 +498,15 @@ class Ledger:
                 "through open_composite"
             )
         values = self.values if values is None else values
+        if self.flat_first():  # amendment (n): every admitted generated problem at `first`
+            self._flat_first_scope(problem_id)
+            budget = values.first
+            if budget < n_codes:
+                raise LedgerError(
+                    f"problem {problem_id!r}: budget {budget} < {n_codes} distinct taught codes -- a "
+                    "construction/budget mismatch, never run with a starved budget (D5)"
+                )
+            return budget
         base = self.baseline()
         if base is None and not self._positive_solve_exists():
             budget = values.first
@@ -2345,7 +2438,10 @@ class CanonicalGrowthAdapter:
         """
         from snn_data_lake.readout import taught_problems as tp
 
-        needs_beta = sequence or (ledger is not None and ledger._positive_solve_exists())
+        flat = ledger is not None and ledger.flat_first()  # amendment (n): beta never enters
+        needs_beta = not flat and (
+            sequence or (ledger is not None and ledger._positive_solve_exists())
+        )
         beta = tp.BETA if ledger is None or ledger.values.beta is None else ledger.values.beta
         missing = CanonicalGrowthAdapter._MISSING
         if hasattr(self, "_engine_binding"):

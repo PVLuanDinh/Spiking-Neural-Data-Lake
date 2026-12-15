@@ -61,7 +61,7 @@ import sys
 import time
 from pathlib import Path
 
-from snn_data_lake.growth.growth_loop import BudgetValues, Ledger
+from snn_data_lake.growth.growth_loop import FLAT_FIRST_RULE, BudgetValues, Ledger
 from snn_data_lake.instruments.generation_twin import MODES
 from snn_data_lake.readout import taught_problems as tp
 
@@ -403,6 +403,15 @@ def examinee_session(home, seed, B, teach_ticks, settings, dotted, inp, out, tak
         brain.close()
 
 
+def mark_flat_first(ledger):
+    """G3 amendment (n): mark `ledger` `flat_first_gen_v1` (every admitted generated problem at `first`; beta
+    never enters). The one writer (static red, tests/test_g3_flat_first_budget.py). Refused on the live home."""
+    from snn_data_lake.substrate.home import assert_not_live_home
+
+    assert_not_live_home(os.path.dirname(os.path.realpath(ledger._store._bin.path)))
+    ledger.mark_flat_first_gen()
+
+
 class TaughtPose:
     """The real binding (one-grower T6b): each sitting's problem is posed on the generation's brain by
     `brain.grower.pose_taught(brain, problem, **pose(brain, problem, seed))` -- the owner-binding line, on the
@@ -473,11 +482,19 @@ class CarriedLakeEngine:
         home=None,
         selector=None,
         resume=False,
+        budget_rule=None,
     ):
         if mode not in MODES:
             raise ValueError(f"unknown mode {mode!r}; one of {MODES}")
         if bind is None:
             raise EngineRefused("no bind: " + NOT_ON_PATH["grown_segment_carry"])
+        if budget_rule not in (None, FLAT_FIRST_RULE):
+            raise ValueError(f"unknown budget_rule {budget_rule!r}")
+        if budget_rule is not None and not isinstance(bind, TaughtPose):
+            raise EngineRefused(
+                "budget_rule marks the grower's own ledger: the taught binding only"
+            )
+        self.budget_rule = budget_rule
         if type(teach_ticks) is not int or teach_ticks <= 0:
             raise ValueError("teach_ticks is owed by the G10 pre-registration: a positive int")
         TickBudget(B)  # validates B
@@ -573,6 +590,10 @@ class CarriedLakeEngine:
             self.brain = None
             raise
         self.generation = g
+        if self.budget_rule is not None and not self.brain.grower.ledger.flat_first():
+            if g != 0:  # amendment (n): written before any problem row, on the first boot only
+                raise EngineRefused(f"budget_rule: generation {g}'s ledger was never marked")
+            mark_flat_first(self.brain.grower.ledger)
         apply_settings(self.brain, self.settings, self.apply_settings)
         previous = in_process_growth()
         if self._growth_backend is None:
