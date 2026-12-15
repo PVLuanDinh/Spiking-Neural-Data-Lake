@@ -45,6 +45,11 @@ def test_rule_is_required_for_hx_and_refused_elsewhere(hx):
         d2.compose_dev(9901, "cq.and", planted=True, rule=("OR", RULES["OR"]))
     with pytest.raises(d2.D2Refused, match="rule"):
         d2.cq_tshuf_screen(9901, "hx.draw")
+    with pytest.raises(d2.D2Refused, match="rule"):
+        d2.cq_tshuf_screen(9901, "cq.and", rule=("OR", RULES["OR"]))
+    for bad in (RULES["OR"], ("OR",), (1, RULES["OR"]), ("OR", "x")):
+        with pytest.raises(d2.D2Refused, match="rule"):
+            d2.compose_dev(9901, "hx.draw", planted=True, rule=bad)
 
 
 def test_ruled_view_labels_by_the_rule_and_leaves_the_registry(hx):
@@ -107,4 +112,8 @@ def test_planted_hx_runs_under_each_rule_on_one_fixture(hx, name):
     assert rec["parts_exact"]
     truth = [RULES[name](*d) for d in rec["delivered"]]
     assert rec["labels"] == truth
+    if tp.PROBLEMS["hx.draw"].labelling is _raises:  # the stub: cq.and's 8 pairs, no RR cell
+        # OR / NOR are constant there, so the screen reads NOT READ: a stub artefact, not B0 data.
+        # B3a acceptance is re-run on B1's real registration (fixture switches over) before B0.
+        assert (rec["verdict"] == "NOT READ") == (name in ("OR", "NOR"))
     print(name, rec["verdict"], rec["verdict_reasons"], rec["role"], rec["dw"], rec["accuracy"])

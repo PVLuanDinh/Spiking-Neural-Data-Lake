@@ -1190,6 +1190,16 @@ CQ_PROBLEMS = ("cq.and", "cq.null", "cq.projx", "cq.projt", "cq.nand", "hx.draw"
 CQ_RULED = ("hx.draw",)
 
 
+def _check_rule(rule):
+    if rule is not None and not (
+        isinstance(rule, tuple)
+        and len(rule) == 2
+        and isinstance(rule[0], str)
+        and callable(rule[1])
+    ):
+        raise D2Refused(f"a rule is (name, fn), got {rule!r}")
+
+
 def _ruled(problem, rule):
     """The scorer-side view of a compose problem under `rule` = (name, fn over the parts' LABELS): a copy
     whose labelling is fn(label_x, label_t); same id, items, splits and streams. The registered problem is
@@ -1405,7 +1415,12 @@ def compose_dev(
     rule=None,
 ):
     """`rule` (B3a, exam X1): (name, fn) from the scorer; required for, and only for, a CQ_RULED problem,
-    and only with `planted` until B3b. `planted` (D2-PC', the cq.and positive control): the parts are constructed stubs whose cold held
+    and only with `planted` until B3b. SCORER / B0 SIDE ONLY: the exam's examinee adapter never passes `rule`
+    nor reads rec["rule"] or a rule-keyed verdict (C-5/C-6; B3b adds the static red with the adapter).
+    `role_is_planted` (NOT_AND, out born on GREET) is judged for every rule: the plant does not depend on it.
+    B3b hazard: the non-planted path reaches lookups by id that call teach_epochs (brain._g9_composite_probe,
+    PosedActor.fires_on_taught / may_fire_on_taught, the actor rebuild), which would call hx's raising
+    labelling; the planted-only refusal keeps them out of reach until B3b handles them. `planted` (D2-PC', the cq.and positive control): the parts are constructed stubs whose cold held
     reads are PLANTED to answer each item's own label (G10's red-3 plant); no growth and no part release.
     DEV ONLY until the counted D2 amendment: `compose_preflight` first, the parts grown by G3 under
     `reader_code` on Q's own composite ledger, the release preconditions (parts exact on every item
@@ -1424,6 +1439,7 @@ def compose_dev(
         raise D2Refused(
             f"compose_dev reads {CQ_PROBLEMS} with one Q unit, got {problem_id!r}, {n_units}"
         )
+    _check_rule(rule)
     if (rule is not None) != (problem_id in CQ_RULED) or (rule is not None and not planted):
         raise D2Refused(f"{problem_id!r}: a rule is passed for {CQ_RULED} only, planted only (B3a)")
     rec = {
@@ -1534,10 +1550,16 @@ def compose_dev(
             rec["parts_exact"] = (
                 rec["parts_exact_before"]["exact"] and rec["parts_exact_at_read"]["exact"]
             )
-            if rule is not None:  # B0 measures the signatures; the sign clause is reported, not judged
+            if (
+                rule is not None
+            ):  # B0 measures the signatures; the sign clause is reported, not judged
                 rec["verdict"], rec["verdict_reasons"] = cq_seed_met(
                     rec, problem_id=problem_id, fn=rule[1], signature=None
                 )
+                rec["verdict_reasons"] = [
+                    r.replace("delivery's AND", f"delivery's {rule[0]}")
+                    for r in rec["verdict_reasons"]
+                ]
             elif problem_id in CQ_MAPS:
                 rec["verdict"], rec["verdict_reasons"] = cq_seed_met(rec, problem_id=problem_id)
                 if problem_id != "cq.and":  # 7p: a "not AND" mechanism check, reported, never a bar
@@ -2059,6 +2081,7 @@ def cq_tshuf_screen(seed, problem_id="cq.and", rule=None):
     B3a: a CQ_RULED problem needs the scorer's `rule` and reads its OWN future split (hx's held-out pairs)."""
     from snn_data_lake.readout.taught_problems import PROBLEMS
 
+    _check_rule(rule)
     if (rule is not None) != (problem_id in CQ_RULED):
         raise D2Refused(f"{problem_id!r}: a rule is passed for {CQ_RULED} only")
     # cq.*: the pairs and the future stream are the same for every arm
