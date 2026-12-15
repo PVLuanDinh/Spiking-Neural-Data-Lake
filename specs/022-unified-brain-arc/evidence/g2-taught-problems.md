@@ -909,3 +909,13 @@ Where r1 and 2.19.1-2.19.6 differ, r1 governs.
 **CONFIRMED.** Lens A and lens B confirmed 2.19 over two rounds (2026-12-15), with every fold above made. Under the
 owner's rule of 2026-12-11 it proceeds on their recommendation and is reported after. It is pre-data; no seed is named.
 Owed at the build: every red in 2.19.6, 2.19.7 and 2.19.8, and the firewall check on the real environment.
+
+##### 2.19.9 Dated line (2026-12-15): the interim pairing refusal is superseded
+
+2.19.8 item 7's interim refusal (`COMPOSE_PAIRING_REFUSED` in `Brain._g9_composite_probe` and
+`Brain.held_output_record`) is superseded by the compose-aware pairing at PR 98 `717fa8f53` (branch
+`claude/compose-pairing-1215`, base PR 97 `1de934838`; note `docs/handoff/readout-encoding/COMPOSE-PAIRING-1215.md`).
+For a compose Q, each part is read through `items_in_order(seed, "teach", 1)[i]`, then `part_items`, then
+`part_episode`. A length or order mismatch refuses (`COMPOSE_PAIRING`). Every other composite keeps the
+index-modulo pairing byte for byte. The pairing relies on 2.19's alignment red
+(`test_items_in_order_is_aligned_one_to_one_with_the_episodes`).

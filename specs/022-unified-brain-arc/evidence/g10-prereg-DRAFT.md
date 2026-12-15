@@ -1824,3 +1824,74 @@ A root or merge commit refuses. Lens A and B confirmed these forms in round 2 (2
 
 Prose that only mentions affordability or a claimed effect, as E6 itself does, does not open either step. No
 such line exists yet.
+
+## 24. Dated amendment N35 (2026-12-15, PRE-DATA, r0, for A and B): E8 and E8' crossed-check layout, null and plants
+
+Where E8, E8' or r22's "each seed sits two worlds" differ from this section, N35 rules. Nothing above is edited.
+
+**Why (found while building the instrument on fixture rows).** The two-world ring cannot catch a one-world plant.
+- Only the two seeds that sit the planted world carry the plant. Under the within-seed swap null those two seeds flip
+  together in half of all draws. That keeps the plant's leading term, and a two-sided statistic cannot tell "this
+  world is hard" from "this world is easy".
+- The noiseless null p of a single-world cap plant is 1/2. On fixture rows the cap plant was caught on 11 of 80 plant
+  worlds (13.75%; lens B, commit 8a6757dcc's `e8_check`).
+- The cap plant must be caught or the check is VOID, so E8 as written is VOID about 86-95% of the time: unusable.
+- With k worlds per seed and a permutation null, the single-world floor is k^-k: 0.037 at k = 3, 0.004 at k = 4.
+- No pilot seed has run, 53000-53023 are not drawn, and E8 has never been read. The `cap4d` shift check
+  (E5.13', worlds 300-307) yields no E8 rows. The choice below comes from synthetic fixture rows only.
+
+**N35.1 Layout.** k = 4.
+- The run seed at position i sits worlds base + ((i + j) mod 16) for j = 0..3: base 100 on `cap4r`, base 200 on
+  `cap4d`. Each seed sits 4 worlds and each world is sat by 4 seeds. Each world appears once at each position j
+  (slot balance).
+- Each (seed, world) E8 sitting is on its own fresh home, at the rate's start value, on that world's KEEP and EXAM
+  problems in the same slot order. 8c item 5 (one world per seed) and `same_home` are therefore not engaged; this
+  was implicit at k = 2 and is now written.
+- r22's "each seed sits two worlds, each world is sat by two seeds" is superseded for E8 only. Its intent stands:
+  crossed, balanced, statistic and line fixed, both outcomes stated (precedent: 8d P4b, one seed on all 8 worlds
+  with a label-permutation null).
+
+**N35.2 Statistic.** Unchanged: the between-world sum of squares of cost after each seed's own mean is
+subtracted. Cost is presentations, an unsolved sitting censored at the cap.
+
+**N35.3 Null.** 2,000 draws from ONE `random.Random(f"g10.e8.null:{key}")`.
+- In each draw the seeds are taken in ascending order; each seed's sorted world list is copied and shuffled with
+  `rng.shuffle`, and sorted[j] is relabelled as shuffled[j]: a uniform permutation of the seed's 4 world labels.
+- Keys: `cap4r`, `cap4r:reserve`, `cap4d:pre`, `cap4d:post`.
+- A red pins golden values for the first draw.
+
+**N35.4 PASS line.** Unchanged: observed at or below the null's 0.95 quantile (index ceil(0.95 x 2000) - 1 of the
+sorted null).
+
+**N35.5 Plants, on every world in turn, on the same rows** (E8 named no plant world; this closes the choice).
+- **The cap.** "The cap" is E5.12's loose B, the cap at which E6.7 counts unsolved sittings.
+- **The cap plant.** Every sitting of the world is set to the cap. It must be caught on all 16 worlds (8 on the
+  reserve), or the check is VOID.
+- **The realistic plants.** Cost x 1.25, 1.5, 2 and 3, censored at the cap. Report the smallest multiplier caught on
+  every world, and print the per-world catches.
+
+**N35.6 "Hard for every seed".** A world whose mean cost is above its seed's own mean on every seed that sits it.
+At k = 2 this equals r22's "hardest on both".
+
+**N35.7 Outcomes.** Both outcomes are E8's as written. Added to FAIL: a world effect includes the difficulty of that
+world's served problems (the k seeds that sit a world sit the same ids). Finding the cause separates per-problem from
+per-world, using per-problem residuals across the k seeds. Lens B measured a clean FAIL rate of 0.08-0.47 from
+per-problem difficulty alone (log-sd 0.1-0.3), so a FAIL is a finding to explain, not by itself a broken stream.
+
+**N35.8 Reserve re-check** (one, by dated amendment, as E2 allows). Reserve seeds 53016-53023 on reserve worlds
+116-123, cyclic mod 8, k = 4, key `cap4r:reserve`, the same plants on all 8 worlds.
+
+**N35.9 E8'.** k = 4 on worlds 200 + ((i + j) mod 16), computed separately on pre-shift and post-shift problems,
+each with this null, the plants on all 16 worlds and the 0.95 line. E6.3 applies if either phase fails. E8's limit
+(fresh sittings only) stands.
+
+**N35.10 Price (E6.1, N31's Price paragraph).** These are fresh sittings at k = 4, to be checked against the
+`dense_roles` map at the build:
+- `cap4r`: 9 per world (6 KEEP + 3 EXAM), 576 sittings; 288 for the reserve re-check.
+- `cap4d`: 77 per world (pre-shift 28, post-shift 49), 4,928 sittings.
+
+**N35.11 Fallback.** k = 3 only if A and B rule k = 4 unaffordable, before any E8 sitting. Its single-world floor is
+0.037, and runs of 2-3 adjacent hard worlds slip past it on fixture rows.
+
+**N35.12 Not changed.** E5.11's wording (its shown line cites the amended instrument). Section 16 row 7 stays
+satisfied: the amendment comes before any pilot seed. The runner design's E6.3 row.
