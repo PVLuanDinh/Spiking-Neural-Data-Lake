@@ -8,8 +8,9 @@ r"""G10 held-out exam rung X1, B2: the COMPOSE EXAMINEE ADAPTER (design g10-held
            here keyed on the part's TEXT over all four items, so no split and no seed is looked up)
   teach    `learn_part_d_episode` with the parts' episodes from the wire
   read     a cold held read (learning off, rolled back) with each part's cold answer delivered; the arm the
-           scorer names acts here: NEUTER keyed weights 0, RESET keyed weights w0, CONST a fixed (GREET, GREET)
-           delivery (B3b replaces it with G5's stub-part form); TSHUF is the scorer's own delivery shift
+           scorer names acts here: NEUTER keyed weights 0, RESET keyed weights w0, CONST the stub parts' OWN
+           cold answers (B3b, sec 12 B-4: `_bind_stub_part`'s one silent unit, unplanted, exempt from release:
+           a constant delivery); TSHUF is the scorer's own delivery shift
   report   at the end: Q's role, dw per part, whether every cold read left Q's keyed weights as
            taught (`restored`), the parts' release (UNSEALED)
 
@@ -38,7 +39,6 @@ _PLANT = {
     "ii.xor": {im.TEXTS[x]: im.label_xor(*x) for x in im.UV},
     "ii.twin": {im.TEXTS[x]: im.label_twin(*x) for x in im.UV},
 }
-CONST_DELIVERY = (tp.GREET, tp.GREET)
 
 
 def _turns(episode):
@@ -55,8 +55,11 @@ class Adapter:
         self.seed = seed
         self.brain = make_brain(seed=seed, persist=True)
         d2._open_composite(self.brain, seed, tp.HX_ID)
+        self._stub_read = {}
         for i, part in enumerate(tp.CQ_PARTS):
             d2._bind_stub_part(self.brain, part, seed, 900 + i)
+            # B3b: CONST reads through the stub part's own (unplanted) cold read, kept before the plant
+            self._stub_read[part] = self.brain._g9_actors[part].read_held
             self.brain._g9_actors[part].read_held = lambda turns, *, _t=_PLANT[part], **kw: _t[
                 turns[-1][0]
             ]
@@ -71,12 +74,15 @@ class Adapter:
             out_step=d2.CQ_OUT_STEP,
         )
         self.w0, self.teaches, self.restored = d2.CQ_W0, 0, True
+        self.const_delivered = set()
 
-    def _delivered(self, parts):
-        return [
-            self.brain._g9_actors[part].read_held(_turns(ep))
-            for part, ep in zip(tp.CQ_PARTS, parts, strict=True)
-        ]
+    def _delivered(self, parts, const=False):
+        read = (
+            (lambda p: self._stub_read[p])
+            if const
+            else (lambda p: self.brain._g9_actors[p].read_held)
+        )
+        return [read(part)(_turns(ep)) for part, ep in zip(tp.CQ_PARTS, parts, strict=True)]
 
     def teach(self, turns, parts=None):
         if parts is None or turns[-1].label is None:
@@ -97,7 +103,9 @@ class Adapter:
         if parts is None:
             raise ValueError("an hx read turn carries the parts' episodes")
         q = self.q
-        sent = list(CONST_DELIVERY) if arm == "CONST" else self._delivered(parts)
+        sent = self._delivered(parts, const=arm == "CONST")
+        if arm == "CONST":
+            self.const_delivered.add(tuple(sent))
         taught = [q.port.weights[k] for k, _s, _t in d2._keyed(q)]
         snap = q.snapshot()
         try:
@@ -120,7 +128,8 @@ class Adapter:
             "restored": self.restored,
             "release": "planted",
             "teaches": self.teaches,
-            "const_form": "fixed (GREET, GREET) delivery; B3b's stub-part form owed",
+            "const_form": "stub parts' own cold read (B3b)",
+            "const_delivered": sorted(self.const_delivered),
         }
 
     def close(self):

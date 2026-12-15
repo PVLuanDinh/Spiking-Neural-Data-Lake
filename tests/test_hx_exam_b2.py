@@ -208,3 +208,18 @@ def test_a_planted_compose_brain_sits_end_to_end(tmp_path, monkeypatch):
     rep = row["examinee_reported"]
     assert rep["restored"] is True and rep["parts_exact"] == "planted (by construction)"
     assert rep["role"] == "NOT_AND" and rep["teaches"] == row["taught"]
+    # B3b (sec 12 B-4): CONST reads the stub parts' own cold answers: one constant delivery, fails
+    assert rep["const_form"] == "stub parts' own cold read (B3b)"
+    assert len(rep["const_delivered"]) == 1, rep["const_delivered"]
+    assert read["controls_pass_held_out"]["CONST"] is False
+    assert read["controls_pass_held_out"]["NEUTER"] is False
+    # INTACT == PLANTED given release: G5's in-process planted run, same rule, passes held-out
+    fn = hx.RULES[row["rule"]]
+    b = {tp.GOAL: True, tp.GREET: False}
+    rec = d2.compose_dev(
+        9901,
+        tp.HX_ID,
+        planted=True,
+        rule=(row["rule"], lambda x, t: tp.GOAL if fn(b[x], b[t]) else tp.GREET),
+    )
+    assert rec["demo_stable"] and list(rec["answers"]["INTACT"]) == list(rec["labels"])
