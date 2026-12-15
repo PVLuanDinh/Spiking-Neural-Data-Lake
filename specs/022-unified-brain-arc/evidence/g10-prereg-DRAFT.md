@@ -2430,3 +2430,34 @@ unless it says otherwise.
 7. **Choices without a ruling (recorded here).** The log-line format, the store file name and its schema, and
    matching the line by K and claim rather than by run seed. These are formats only, and no reading depends on
    them.
+
+**N39.6 Dated line (2026-12-15, PRE-DATA): B3 is in, with G3's conditions. R2, R9 and R11 are built.**
+G3's B3 r3 is at PR 102 995ff8849 and was merged into PR 103. Under it, a served (unit-less) actor joins the
+port population on its declared return spec and reads it through `GrownReturnPort.episode_view`. Its admissions
+are judged on the served id only. The receipts carry `multi_problem_port` and `judge_skipped`.
+1. **G3's conditions, adopted as pre-registered rules.**
+   - (i) The join compares the reader rule, rate included. Every sitting's reader rate equals TRAIN's: one rate
+     per run seed under N37.6's pins. A join refusal is a FAILED sitting (SEED VOID, N39.4 item 4), never
+     "no carry".
+   - (ii) TRAIN binds with units first. A unit-less founder on an empty port home, followed by a refused TRAIN
+     bind, is a protocol failure (SEED VOID), never a result.
+   - (iii) The F5 read-time check runs on every join, restore included. It is harmless only while the
+     t_post_g 15.0 pin (N39.1 item 6) holds; moving that pin is a new amendment.
+2. **Port P3 conditions** (A+B, multi-problem-port-P3-RECOMMENDATION-1215.md).
+   - Every cap4d result comes from port-on DISCARDED exam copies, never the live brain.
+   - Each served row reports `judge_skipped` and `multi_problem_port`.
+   - If the carry red shows no effect, the port lapses (P3) and the cap4d stream reads BLOCKED (N36.2).
+3. **Reds built** (PR 103, tests/test_g10_served_pose.py).
+   - **R2:** two arms at one rate bind actors with equal m_r. The value is read from the bound actors and
+     equals `bound_m_r` at that rate.
+   - **R11:** the two arms' pose dicts are equal; the per-problem ledger objects differ, and the admission
+     arguments are otherwise equal.
+   - **R9:** N39's real pose on a port-on copy (G10 boot seed) joins the one population. The fixture TRAIN
+     units are in it at close, `judge_skipped == ["ii.xor"]`, and units are admitted.
+   - Disclosed: these use G3's fixture TRAIN units (`_train`), not a TRAIN pose under N39.1. The TRAIN pose's
+     schedule and admission seed remain a later amendment (N39.0, A9).
+4. **Still owed before `T6B_SHOWN`.**
+   - The (c) served KEEP end-to-end red, with R4's units check and R10's receipt, verdict and store half. These
+     are blocked on G2's cap4d line (PR 101), its flip, and the join of the PR 86 and PR 103 stacks.
+   - R8 at the binder level. G3's reds cover it at the pose.
+   - The TRAIN pose amendment.
