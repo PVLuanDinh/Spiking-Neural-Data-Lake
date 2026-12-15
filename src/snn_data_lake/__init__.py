@@ -408,6 +408,8 @@ REGIONS = {
         "rpe_charge",
         # G10 design rule 5 (DRAFT amendment 2026-12-05): the sealed exam store and its separate scorer process over G2's Problem contract; scaffolding, no consumer until G10's runners exist
         "sealed_exam",
+        # GC (plan row T145): the synthetic ARC task generator for A1-A2, scorer-side only (programs never reach the examinee); no Brain, no lake
+        "arc_task_gen",
         # specs/022 G6 (T114) part (c): the sleep-pressure HARNESS (rescheduling, A6 shuffle, A7 meter); never a scheduler
         "sleep_pressure",
         # specs/022 G6 (T114) part (a): the live sleep-pruner census + per-pruner neuter-A/B (R0-R4, E)

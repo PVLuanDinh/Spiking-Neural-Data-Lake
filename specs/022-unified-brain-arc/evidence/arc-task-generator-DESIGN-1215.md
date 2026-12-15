@@ -136,7 +136,7 @@ directly; files only when `load_tasks` needs `<id>.json` in a split dir.
 presented with learning on before that read: teach tasks, earlier scored tasks' demos, lower committed levels, and the
 A0 fixtures. Red (e) plants each of the four and requires refusal.
 
-**C written exactly (A-2, B-5).** C = `map_after ∘ word ∘ map_before`, where `word` is up to 3 moves from 17 base
+**C written exactly (A-2, B-5).** C = `map_after ∘ word ∘ map_before`, where `word` is up to 3 moves from 16 base
 moves (the 7 non-identity symmetries of the square, 4 unit fill-0 shifts, 4 unit wrap shifts, plus identity, with
 the anti-transpose and the wrap shifts private to the checker, distractors only), and each map is absent or the unique
 map fitted cell-wise on all demos. A fitted map undefined on a test colour = ambiguous, redraw. |C| is recorded.
@@ -166,3 +166,11 @@ says so and prints the 100% ceiling beside k.
 
 **Import (B-7, info).** A top-level `from ..reasoning import arc_solver` needs no import-manifest row (only
 exception-swallowed imports are flagged).
+
+## 11. Built 2026-12-15 (dated note)
+
+`instruments/arc_task_gen.py` + `tests/test_arc_task_gen.py` (13 reds incl. the independent re-implementation for red
+(b)). C is computed as distinct position maps of words of up to 3 of the 16 moves: |C| = 57 (2x2), 208 (2x3, 3x2), 405
+(3x3). The free fill symbol of a shift inside C stands for map_before (its colour is fitted). Gate edits: REGIONS,
+`run_selfchecks.py`, dormancy EXEMPT row, move gate 365. "17 base moves" in section 10 corrected to 16 (identity, 7
+other symmetries, 4 fill shifts, 4 wrap shifts).
