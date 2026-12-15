@@ -7563,6 +7563,12 @@ class Brain:
                     f"TEACH_KEY_MISMATCH: composite {pid} teach_key {key} over part {part} with "
                     f"{None if bound is None else bound.factory.get('teach_key')}",
                 )
+            # composite budget r1 sec 5.5: the parts bound are the parts the ledger opened together
+            from snn_data_lake.growth.growth_loop import composite_bind_check
+
+            composite_bind_check(
+                None if self.grower is None else self.grower.ledger, pid, value["factory"]
+            )
         # H fold: live only, before the append; replay (`_effect` from the journal) accepts v1
         _need(
             posed_problem.live_read_ok(value), "G9_READ_V: a live judged read must carry read_v 2"
