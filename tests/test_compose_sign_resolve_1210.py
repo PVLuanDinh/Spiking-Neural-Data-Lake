@@ -17,6 +17,19 @@ from snn_data_lake.growth.ng_snn import check_signed_rows
 W, SEED = 6, 750_071
 
 
+@pytest.fixture(autouse=True)
+def _t4_signed_on(monkeypatch):
+    """DATED 2026-12-15 (FINDING T4-ORACLE, A+B 2026-12-12): the T4 sign draw is dormant by default
+    (neurogenesis_engine.T4_SIGN_LIVE = False, 6fd07a007). This file came in with the compose
+    (34c88af48, 2026-12-10) before that, and 0f7e322af's follow-through that switched the
+    signed-path reds on for the test only did not reach it: with T4 off no refit calls
+    sign_resolve, so `model.signs` is None and the spy never runs. These reds' subject is the
+    SIGNED path, so they switch it on for the test only; never a live setting."""
+    from snn_data_lake.growth import neurogenesis_engine as _ne
+
+    monkeypatch.setattr(_ne, "T4_SIGN_LIVE", True)
+
+
 def _feed(eng, cats, n, rng):
     for i in range(n):
         c = cats[i % len(cats)]
