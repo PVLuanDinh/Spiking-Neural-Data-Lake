@@ -2248,23 +2248,28 @@ and `Brain._sleep_caps` holds `structural` only. The sleep tick keeps `Structura
 *DATED 2026-12-15 (Owner, 2026-12-15 21:33:40Z, decision card "Recentre the brain's tests on ARC-AGI how far?", option
 chosen verbatim: "ARC as target, keep engine gates", whose stated consequence read: "ARC-shaped levels (3x3 grids up
 to real ARC) become the yardstick; the engine checks stay as gates; three new plan rows for grid in, grid out and the
-ARC task format."):* three rows are ADDED. No existing row, frozen pre-registration or goal line is reworded; G0-G11
-and design d2.8 stand as the ultimate goal. The yardstick and its levels are `evidence/engine-test-ladder-ARC-RECUT-DESIGN-1215.md`
-(r2 + dated sections 10-11, PR 106); the engine gates are `evidence/engine-test-ladder-PREREG-DRAFT-1215.md`. Real
-ARC-AGI (the A-track's top) is scored with the learning path as solver; the repo's symbolic `arc_solver` number
-(19/400, 2026-09-02, 4f20a7e8) is reported beside it and never credited to these rows. Not yet pre-registered.
+ARC task format."):* three rows are ADDED. No existing row, frozen pre-registration or goal line is reworded; this
+plan (G0-G11, with design d2.8 as its register) stays the ultimate goal. Details beyond the three rows (C2, C4-C9)
+follow the design's recommendations under the owner's rule of 2026-12-11 (its section 11). The yardstick and its levels are `evidence/engine-test-ladder-ARC-RECUT-DESIGN-1215.md`
+(r2 + dated sections 10-11, PR 106); the engine gates are drafted in `evidence/engine-test-ladder-PREREG-DRAFT-1215.md`
+(not frozen); both on branch `claude/project-thread-mvbyuh`, none on `main`, so nothing in these rows is claimable yet
+(POLICIES P4c's amendment). Real ARC-AGI (the A-track's top) will be scored with the learning path's own number as
+the yardstick; engine alone, symbolic alone and both together are reported (C7); the symbolic `arc_solver` number
+(19/400 on the evaluation split via `tools/arc_score.py`, 2026-09-02, 4f20a7e8) is never credited to these rows. Not yet pre-registered.
 
 - **GA / T143: the brain reads a grid.** An ARC grid (any HxW from 1x1 to 30x30, colours 0-9; anything else refused)
-  enters the brain as percepts through the existing `percept_source` + `EncoderInput` path at the reservoir's input
-  width (P2: no second input path); the planned form is one percept per cell (the cell and its 4 neighbours, one-hot)
-  through a selection schema. It sits under G3's encoding contract (added features get their own mapping; the word
+  enters the brain as percepts through the existing `percept_source` hook and the generic `input_map` hook
+  (`apply()` / `reset()` / `record()`) at the reservoir's input width (P2: no second input path), with a NEW input-map
+  schema (not the SHD `EncoderInput` encoder); the planned form is one percept per cell (the cell and its 4
+  neighbours, one-hot). It sits under G3's encoding contract (added features get their own mapping; the word
   code is not changed). Reds: lossless encode (a decoder recovers every cell), determinism, refusal of out-of-range
-  input, and a bottleneck red naming what the 64-wide percept cannot carry. Build owner: thread "Make the brain read
+  input, and a bottleneck red: a planted grid whose answer needs information outside the cell and its 4 neighbours must fail
+  the percept arm, and where the 64-wide reservoir input limit bites (wider neighbourhood, position) is named. Build owner: thread "Make the brain read
   and produce grids" (branch `claude/project-thread-ajo5rg`).
 - **GB / T144: the brain answers with a grid.** A per-cell 10-colour reader of its own class (not a posed reader: the
   posed-reader path refuses label sets other than the 9 intents), trained by an existing readout rule, returning a
   full grid, per-cell confidence and two attempts (attempt 2 by a rule fixed before data). Output shape v1 = input
-  shape or the one shared demo output shape, else refused; size change by rule is owed at A5. Both arms are always
+  shape if every demo keeps it, else the one shared demo output shape, else refused; size change by rule is owed at A5. Both arms are always
   reported: reading the reservoir, and reading the percept directly (control), so a pass credits the reservoir only
   where the reservoir arm passes. Learning is off on test inputs. A dated G5 amendment records the new reader beside
   the frozen G5 record. Build owner: as GA.
@@ -2272,10 +2277,11 @@ ARC-AGI (the A-track's top) is scored with the learning path as solver; the repo
   recorded incomplete at its 2.18; the amendment says so): demo pairs are the teach split, presented for a per-task
   compute cap fixed per level in advance; each test input is read ONCE, learning off, two attempts, scored by
   `reasoning/arc_bench.py`'s exact-match semantics inside the sealed scorer (`instruments/sealed_exam.py`, which holds
-  the test outputs). Synthetic tasks come from a seeded generator on the repo's DSL primitives (new build; the program
+  the test outputs). This CHANGES the scorer: today it repeats teach epochs, judges by `solves_stably` over text turns
+  and keeps teaching during the sitting (its limit 5, open), and it is itself a draft with no consumer. Synthetic tasks come from a seeded generator on the repo's DSL primitives (new build; the program
   is held by the scorer only); real tasks come from frozen, hashed lists. Fixed baselines (echo, constant, demo colour
-  map, most-common-colour fill, random from the demo palette) and a planted readout that must score 100% are part of
-  every read. Owner: this plan's ladder thread, with G2's owner for the amendment.
+  map, most-common-colour fill, random from the demo palette) are part of every read, and a planted readout that
+  must score 100% runs at A0 and at each level's pre-registration. Owner: this plan's ladder thread, with G2's owner for the amendment.
 
 **Saved answers are protected, as an outcome rule (review decision 2).** *DATED 2026-12-11 (Owner, 2026-12-11 03:31
 CST, in the project chat, verbatim: "I approve of any decision as recommended, save that as a rule too."):* decision
