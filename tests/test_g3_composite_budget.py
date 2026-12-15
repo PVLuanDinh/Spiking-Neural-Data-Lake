@@ -193,3 +193,39 @@ def test_c10_a_ledger_without_composite_rows_is_unchanged(tmp_path, monkeypatch)
         assert led.baseline() == (
             statistics.median([s for s in spends if s > 0]) if any(spends) else None
         )
+
+
+def test_c8b_the_door_call_sits_inside_the_composite_bind_branch():
+    tree = ast.parse((SRC / "engine" / "brain.py").read_text(encoding="utf-8"))
+    hits = []
+    for node in ast.walk(tree):
+        if isinstance(node, ast.If) and "composite" in ast.unparse(node.test):
+            test = ast.unparse(node.test)
+            if "op == 'bind'" in test or 'op == "bind"' in test:
+                for sub in ast.walk(node):
+                    if isinstance(sub, ast.Call) and getattr(sub.func, "id", "") == (
+                        "composite_bind_check"
+                    ):
+                        hits.append(test)
+    assert hits, "composite_bind_check is not called inside the composite bind branch"
+
+
+def test_c11_readiness_needs_beta_once_a_member_solved(ledger):
+    learner = tp.canonical_incumbent(9900)
+    adapter = gl.CanonicalGrowthAdapter(learner, tp.PROBLEMS["ii.xor"], seed=9900)
+    ledger.open_composite("c1d", MEMBERS)
+    assert "source-owned BETA baseline" not in adapter.readiness(ledger=ledger)
+    _solve(ledger, "ii.xor", 45)
+    assert ledger.baseline() is None
+    assert "source-owned BETA baseline" in adapter.readiness(ledger=ledger)
+
+
+def test_c12_beta_set_member_solved_composite_not_whole_refuses_a_plain_open(tmp_path, monkeypatch):
+    monkeypatch.setattr(tp, "BETA", None)
+    led = Ledger(tmp_path / "lake.bin", BudgetValues(first=52, beta=2.0))
+    led.open_composite("c1d", MEMBERS)
+    _solve(led, "ii.xor", 45)
+    before = _lake(led)
+    with pytest.raises(LedgerError, match="not whole"):
+        led.open_problem("i.S0C0", 4)
+    assert _lake(led) == before

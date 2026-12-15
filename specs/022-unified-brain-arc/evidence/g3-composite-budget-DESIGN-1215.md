@@ -4,6 +4,8 @@ Owner: G3 (PR 23, branch claude/project-thread-sc86l2). Asked by the coordinator
 amendment (h) point 9 (892a1fb5f): BETA stays None, so G5 D2's composite (parts ii.xor + ii.twin, Q = c1d over them)
 cannot open its second and third problems on one ledger after the first part solves with positive spend. Settled on
 two reviewer lenses under Luan's 2026-12-11 rule. PRE-DATA: no seed is read for it; nothing here sets BETA.
+Disclosure (lens A): the author knew G5's dev seed 9901 spends (45 + 18 + 1 units) when choosing per-member `first`
+(sec 4 Q1, sec 5). Current text: r1 (sec 5) as built (sec 6), with the as-built folds in sec 7.
 
 ## 1. The gap (code at PR 23 6cf953e41 = held batch 5f6dd2888 for the Ledger)
 
@@ -119,3 +121,17 @@ composite rows: budget_for/baseline byte-identical to the pre-change functions o
   grower and posed cold teach (370 pass). The one failure, test_grower::test_brain_five_arm_matches_t0, is the known
   machine-pinned failure that fails before this change too.
 - No caller in src yet (the allow-list names instruments/g5_part_d2.py, which is G5's to wire per sec 5.8).
+
+## 7. As-built read (lenses A and B, 2026-12-15; both CONFIRM WITH CHANGES, folded)
+
+- B1: `CanonicalGrowthAdapter.readiness` used `baseline() is not None` for needs-beta. Once a member solved while its
+  composite was not whole, it claimed readiness that `budget_for` then refused. It now uses
+  `Ledger._positive_solve_exists()`. Red C11.
+- A2: the door red was a string grep. C8b is an AST red: the `composite_bind_check` call sits inside the door's
+  `if op == "bind" and "composite" in value["factory"]` branch.
+- A3: red C12 covers the branch where beta is set, a member has solved and the composite is not whole. A plain open
+  raises LedgerError "not whole".
+- A4: owed condition on amendment (h), recorded there as point 10: (h)'s setting-half and check-half seed readers
+  must refuse any ledger that holds a composite row. This is not built: (h)'s read has no runner yet.
+- B note for G5's amendment: if a member never solves, every later open on that ledger is refused for its life.
+  This is accepted (sec 5.7), and G5's counted amendment must name it.

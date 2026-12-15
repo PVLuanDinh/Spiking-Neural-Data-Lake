@@ -1608,6 +1608,10 @@ Confirmed by reviewers A and B (rounds 1 to 3; relays 11:00Z, 11:01Z, 11:06Z). N
      problem are therefore not refused. Reviewer B read this from code; it is noted here, not changed.
    - **Open design option, not built.** A G3 rule that budgets the problems of one composite on one ledger
      together, without beta. It would need its own reviewed design.
+10. **Dated line 2026-12-15 (A+B lenses, pre-data): owed condition from the composite budget**
+    (g3-composite-budget-DESIGN-1215.md sec 5.7 and 7). Any runner of this amendment's setting half or check half
+    must refuse a ledger that holds a composite row (`Ledger.composite_groups()` non-empty). A composite's summed
+    baseline entry is never this amendment's m. The condition is not built, because (h)'s read has no runner yet.
 
 ## Amendment (i), 2026-12-05 (dated, PRE-DATA): the early stop on refused trials (changes the loop's stop rule; no G3 data read)
 
