@@ -94,5 +94,5 @@ def test_masked_units_are_silenced_and_incapable_read_one_quad_bucket():
     assert all(not u.active for u in masked)
     quad = set(pg.cap_quad(pid))
     for unit in incapable:
-        nonzero = [j for j, x in enumerate(unit.w) if x != 0.0]
+        nonzero = [j for j, x in enumerate(unit.w_in) if x != 0.0]
         assert len(nonzero) == 1 and nonzero[0] in quad
