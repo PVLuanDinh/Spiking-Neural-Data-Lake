@@ -33,6 +33,7 @@ no `tick`; it freezes plasticity, never state (context turns arrive through read
 Deterministic; ASCII-only prints; builds no Brain, touches no lake.
 """
 
+import functools
 import json
 import random
 import statistics
@@ -189,6 +190,7 @@ def cq_cell(pair):
     return ("G" if im.label_xor(*x) == GOAL else "R") + ("G" if im.label_twin(*t) == GOAL else "R")
 
 
+@functools.cache
 def cq_teach_pairs(seed):
     """2.19.7 item 5 / 2.19.8 item 5: the 4 GG pairs in UV-product order, then `rng.sample(GR, 2)`, then
     `rng.sample(RG, 2)` from `random.Random(f"g2.cq-split:{seed}")`; a draw leaving a part item untaught is
@@ -214,7 +216,12 @@ def label_cq_and(seed, pair):
 def cq_null_labels(seed):
     """cq.null (2.19.8 item 5): ONE `random.Random(f"g2.cq.null-label:{seed}")` over the cells GG, GR, RG; in
     each, a fixed balanced list shuffled and dealt to the cell's pairs in `items` order, so cell and label
-    share zero information."""
+    share zero information. A fresh dict each call (the deal is cached as a tuple)."""
+    return dict(_cq_null_deal(seed))
+
+
+@functools.cache
+def _cq_null_deal(seed):
     pairs, _ = cq_teach_pairs(seed)
     rng, labels = random.Random(f"g2.cq.null-label:{seed}"), {}
     for cell, fixed in (
@@ -224,11 +231,12 @@ def cq_null_labels(seed):
     ):
         rng.shuffle(fixed)
         labels.update(zip([p for p in pairs if cq_cell(p) == cell], fixed, strict=True))
-    return labels
+    return tuple(labels.items())
 
 
 def label_cq_null(seed, pair):
-    return cq_null_labels(seed)[pair]
+    """Defined on the 8 teach pairs only (the only pairs ever presented); KeyError elsewhere."""
+    return dict(_cq_null_deal(seed))[pair]
 
 
 Turn = namedtuple("Turn", "text role label")
@@ -316,6 +324,8 @@ class Problem:
             raise ValueError(f"{self.id} is not a compose problem")
         items = self.items(seed, "teach")
         if split == "teach":
+            if epochs is None:
+                raise ValueError(f"{self.id}: items_in_order(teach) needs the epoch count")
             rng = random.Random(seed)
             return [it for _ in range(int(epochs)) for it in rng.sample(items, len(items))]
         if split not in ("validation", "future"):
@@ -393,6 +403,61 @@ PROBLEMS = {
 def part_episode(part_id, item):
     """The label-free episode of one part item, for a compose driver (2.19.7 item 5)."""
     return PROBLEMS[part_id]._episode(item, None)
+
+
+CQ_CUE_LINE = "rum ten"  # the dated line of 2.19.7 item 1, which CQ_CUE must equal
+
+
+def compose_preflight():
+    """2.19.7 item 1 + 2.19.8 item 1: every compose run (dev and fixture included) calls this first. It
+    refuses (PermissionError COMPOSE_PREFLIGHT) unless CQ_CUE equals the dated line and every
+    composite-only guard refuses a real compose id: G3's ledger solo and as a part (probed on a scratch
+    ledger), and the posed path's `compose_bind_check` solo and as a part (PR 93). Returns the checks."""
+    import tempfile
+    from pathlib import Path
+
+    from snn_data_lake.growth.growth_loop import BudgetValues, Ledger, LedgerError
+    from snn_data_lake.readout import posed_problem
+
+    missing = [] if CQ_CUE == CQ_CUE_LINE else [f"cue {CQ_CUE!r} != dated line {CQ_CUE_LINE!r}"]
+    bind = getattr(posed_problem, "compose_bind_check", None)
+    as_part = {"problem_id": "c1d", "composite": {"parts": ["cq.and", "ii.twin"]}}
+    with tempfile.TemporaryDirectory() as tmp:
+        ledger = Ledger(Path(tmp) / "lake.bin", BudgetValues(first=FIRST_BUDGET, beta=None))
+        probes = (
+            (
+                "g3 open_problem",
+                LedgerError,
+                "COMPOSE_SOLO",
+                lambda: ledger.open_problem("cq.and", 8),
+            ),
+            (
+                "g3 as part",
+                LedgerError,
+                "COMPOSE_AS_PART",
+                lambda: ledger.open_composite("c1d", [("cq.and", 8), ("ii.twin", 4), ("c1d", 32)]),
+            ),
+            (
+                "posed solo",
+                ValueError,
+                "COMPOSE_COMPOSITE_ONLY",
+                lambda: bind({"problem_id": "cq.and"}),
+            ),
+            ("posed as part", ValueError, "COMPOSE_NOT_A_PART", lambda: bind(as_part)),
+        )
+        for name, error, code, call in probes:
+            if bind is None and name.startswith("posed"):
+                missing.append(f"{name}: posed_problem.compose_bind_check not built")
+                continue
+            try:
+                call()
+                missing.append(f"{name} accepts a compose id")
+            except error as e:
+                if code not in str(e):
+                    missing.append(f"{name} refused for another reason: {e}")
+    if missing:
+        raise PermissionError("COMPOSE_PREFLIGHT: " + "; ".join(missing))
+    return ["cue", *(name for name, *_ in probes)]
 
 
 def teaching_sequence(problem, seed, epochs):

@@ -2,8 +2,18 @@
 and `cq.null`.
 
 Reds of 2.19.6-2.19.8 that live in the problem contract. The posed-path and G3 composite-only
-guards, the release precondition and the run preflight are their owners' (2.19.7 item 3, 2.19.8
-items 1, 3, 7), not built here.
+guards and the run preflight (2.19.8 item 1) are tested here against the guards that exist.
+
+Owned elsewhere, not built here:
+- the posed-path bind guard and the posed composite-part refusal (2.19.7 item 3, 2.19.8 item 1;
+  posed-path / G10 owner, declared through posed_problem.COMPOSE_GUARDS);
+- G3's ledger guards and the budget/beta exclusion (2.19.7 items 2-3; PR 23, re-run on the real
+  ids in test_g3_compose_guards_real.py);
+- G5's driver: the release precondition red (2.19.8 item 3), the read-time LEAK classification of
+  cq.null (2.19.7 item 6 / 2.19.8 item 2), the delivered-pair-is-the-event's-item red and the
+  switch to items_in_order / part_episode (2.19.7 item 10);
+- design red 3 (the planted positive control);
+- the brain.py:7261/7295 compose pairing refusal (2.19.8 item 7).
 """
 
 import hashlib
@@ -41,6 +51,11 @@ CQ = ("cq.and", "cq.null")
 # plus their check_b11 floors; taken at 1c0db91f (the G5 head this build stacks on) BEFORE the
 # compose kind existed
 PRE_COMPOSE = "ebe88a0597b164bf89d428c717c552dba17b8d0cc66b32a61f7f4a7865bd0d90"
+# sha256 of [seed, teach pairs, sorted null labels] over SEEDS at the 2.19 build (lens B checked
+# the draws' arithmetic independently in round 1); pins the pair order the explicit reds can't see
+CQ_GOLDEN = "4f3a85a8fd146de3aab745481b42c8355df88a535f2eaf4e5b559703d48dabcf"
+# the cells built here from the part labels and an explicit x-major universe, never from the code
+UNIVERSE = [(x, t) for x in im.UV for t in im.UV]
 
 
 def _xor_goal(x):
@@ -49,6 +64,23 @@ def _xor_goal(x):
 
 def _twin_goal(t):
     return im.label_twin(*t) == GOAL
+
+
+def _cell(name):
+    xg, tg = name[0] == "G", name[1] == "G"
+    return [(x, t) for x, t in UNIVERSE if _xor_goal(x) == xg and _twin_goal(t) == tg]
+
+
+def test_cells_are_named_xor_first_and_the_universe_is_x_major():
+    assert tp.CQ_PAIRS == tuple(UNIVERSE)
+    assert tp.cq_cell(((0, 1), (0, 0))) == "GR" and tp.cq_cell(((0, 0), (1, 0))) == "RG"
+    for name in ("GG", "GR", "RG", "RR"):
+        assert [p for p in tp.CQ_PAIRS if tp.cq_cell(p) == name] == _cell(name)
+
+
+def test_the_draws_match_the_golden_pin():
+    body = [[s, tp.cq_teach_pairs(s)[0], sorted(tp.cq_null_labels(s).items())] for s in SEEDS]
+    assert hashlib.sha256(json.dumps(body).encode()).hexdigest() == CQ_GOLDEN
 
 
 def test_the_cue_is_pinned():
@@ -83,9 +115,11 @@ def test_the_cue_words_collide_with_no_registered_vocabulary():
     for pid in OLD_IDS:
         p = tp.PROBLEMS[pid]
         for seed in (8000, 8001):
-            for e in [e for epoch in p.teach_epochs(seed, 1) for e in epoch] + p.episodes(
-                seed, "validation"
-            ):
+            eps = [e for epoch in p.teach_epochs(seed, 1) for e in epoch]
+            eps += p.episodes(seed, "validation") + p.episodes(seed, "future")
+            if p.kind == "combo":
+                eps += p.construction_episodes(seed, "future_d")
+            for e in eps:
                 texts |= {turn.text for turn in e}
     assert not words & {w for text in texts for w in text.split()}
     assert not words & set(pg.WORDS)
@@ -95,6 +129,9 @@ def test_the_cue_words_collide_with_no_registered_vocabulary():
 def test_b1_passes_on_the_cue_with_every_registered_bucket_forbidden():
     """2.19.6 / 2.19.7 item 1: distinct buckets >= 8, outside every family's buckets, firewall
     `reject`. This runs the real firewall (lens B's r1 run had it stubbed)."""
+    import mujoco
+
+    assert mujoco.__version__ == "3.13.0", "the firewall must be the real one, not a stub"
     words = tuple(tp.CQ_CUE.split())
     result = dc.check_b1(words, [tp.CQ_CUE], forbidden=set(gen.registered_buckets().values()))
     assert result["ok"], result["conditions"]
@@ -116,9 +153,7 @@ def test_teach_is_four_gg_two_gr_two_rg_and_balanced():
 
 
 def test_exactly_16_of_36_teach_sets_are_admissible():
-    gr = [p for p in tp.CQ_PAIRS if tp.cq_cell(p) == "GR"]
-    rg = [p for p in tp.CQ_PAIRS if tp.cq_cell(p) == "RG"]
-    gg = [p for p in tp.CQ_PAIRS if tp.cq_cell(p) == "GG"]
+    gr, rg, gg = _cell("GR"), _cell("RG"), _cell("GG")
     sets = [
         gg + list(a) + list(b)
         for a in itertools.combinations(gr, 2)
@@ -134,9 +169,7 @@ def test_the_draw_is_byte_exact():
     import random
 
     for seed in SEEDS:
-        gr = [p for p in tp.CQ_PAIRS if tp.cq_cell(p) == "GR"]
-        rg = [p for p in tp.CQ_PAIRS if tp.cq_cell(p) == "RG"]
-        gg = [p for p in tp.CQ_PAIRS if tp.cq_cell(p) == "GG"]
+        gr, rg, gg = _cell("GR"), _cell("RG"), _cell("GG")
         rng = random.Random(f"g2.cq-split:{seed}")
         while True:
             pairs = tuple(gg) + tuple(rng.sample(gr, 2)) + tuple(rng.sample(rg, 2))
@@ -312,3 +345,54 @@ def test_registry_wide_reds_take_in_the_new_ids():
     assert b11["ok"] and b11["floors"]["cq.and"] == b11["floors"]["cq.null"] == 8
     assert tp.construction_reds(tp.canonical_incumbent)["all_fired"]
     tp.main()
+
+
+def test_items_in_order_for_teach_needs_the_epoch_count():
+    with pytest.raises(ValueError, match="epoch count"):
+        tp.PROBLEMS["cq.and"].items_in_order(8000, "teach")
+
+
+def test_an_attempt_and_b3_on_stream_refuse_a_compose_problem():
+    """Lens A/B round 1: a hand-built Reader must not bypass the campaign bar."""
+    reader = tp.Reader(None)
+    for pid in CQ:
+        with pytest.raises(ValueError, match="compose"):
+            tc.attempt(tp.PROBLEMS[pid], reader, 8900, 1)
+        with pytest.raises(ValueError, match="compose"):
+            tc.b3_on_stream(reader, tp.PROBLEMS[pid], 8900, 1)
+
+
+# ---- the run preflight (2.19.7 item 1, 2.19.8 item 1) -------------------------------------------
+def test_the_preflight_passes_with_every_guard_on_the_real_ids():
+    assert tp.compose_preflight() == [
+        "cue",
+        "g3 open_problem",
+        "g3 as part",
+        "posed solo",
+        "posed as part",
+    ]
+
+
+def test_the_preflight_refuses_a_changed_cue(monkeypatch):
+    monkeypatch.setattr(tp, "CQ_CUE", "rum ash")
+    with pytest.raises(PermissionError, match="dated line"):
+        tp.compose_preflight()
+
+
+def test_the_preflight_refuses_without_g3s_guards(monkeypatch):
+    from snn_data_lake.growth.growth_loop import Ledger
+
+    monkeypatch.setattr(Ledger, "_compose_parts", staticmethod(lambda pid: None))
+    with pytest.raises(PermissionError, match="g3 open_problem .*g3 as part"):
+        tp.compose_preflight()
+
+
+def test_the_preflight_refuses_without_the_posed_guards(monkeypatch):
+    from snn_data_lake.readout import posed_problem
+
+    monkeypatch.setattr(posed_problem, "is_compose", lambda pid: False)
+    with pytest.raises(PermissionError, match="posed solo accepts.*posed as part accepts"):
+        tp.compose_preflight()
+    monkeypatch.delattr(posed_problem, "compose_bind_check")
+    with pytest.raises(PermissionError, match="compose_bind_check not built"):
+        tp.compose_preflight()

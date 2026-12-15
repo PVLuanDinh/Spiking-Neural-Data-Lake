@@ -7,6 +7,7 @@ from test_g9_posed_actor import _bind
 from test_g10_alpha_route import PARTS, Q, _q_factory, _three
 from test_r2_replay_hydration import _private_brain
 
+from snn_data_lake.growth.growth_loop import LedgerError
 from snn_data_lake.readout import posed_problem
 from snn_data_lake.readout import taught_problems as tp
 from snn_data_lake.readout.posed_problem import PosedRefused
@@ -18,7 +19,8 @@ def _plant(monkeypatch, pid, parts):
 
 
 def test_is_compose_reads_the_registered_kind(monkeypatch):
-    assert not any(posed_problem.is_compose(p) for p in tp.PROBLEMS)
+    # moved at G2's registration (COMPOSE-GUARDS-1215.md): exactly the two registered compose ids
+    assert {p for p in tp.PROBLEMS if posed_problem.is_compose(p)} == {"cq.and", "cq.null"}
     assert not posed_problem.is_compose("no.such.id")
     _plant(monkeypatch, Q, PARTS)
     assert posed_problem.is_compose(Q)
@@ -36,7 +38,9 @@ def test_a_compose_q_binds_as_a_composite_over_its_own_parts(monkeypatch):
 def test_a_solo_compose_bind_is_refused(monkeypatch):
     _plant(monkeypatch, Q, PARTS)
     with _private_brain() as (brain, _):
-        with pytest.raises(PosedRefused, match="COMPOSE_COMPOSITE_ONLY"):
+        # merged with G3's ledger guards (PR 23 60bb8ea15, at the G2 2.19 registration) the ledger
+        # refuses a solo compose open first: either refusal holds the line and nothing is bound
+        with pytest.raises((PosedRefused, LedgerError), match="COMPOSE_(COMPOSITE_ONLY|SOLO)"):
             _bind(brain, problem_id=Q, first=40, origin="constructed")
         assert Q not in brain._g9_actors
 

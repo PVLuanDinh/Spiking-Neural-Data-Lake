@@ -61,7 +61,8 @@ def test_the_registered_problems_are_byte_identical_with_the_generator_present()
 
 
 def test_the_bucket_count_is_derived_not_typed():
-    # 10 and 39 are the compose cue's buckets ("rum ten", g2 2.19.8 item 4); it has no bucket table
+    """Of the five free buckets, 10 and 39 are now the compose cue's ("rum ten", g2 2.19.8 item 4);
+    the cue has no bucket table, so they stay free in the registered tables."""
     used = set(pg.registered_buckets().values())
     assert len(pg.registered_buckets()) == len(used) == 39
     assert sorted(set(range(dc.MIN_BUCKET, dc.N_IN)) - used) == [10, 12, 36, 39, 46]
