@@ -339,3 +339,70 @@ def test_a_non_served_join_still_runs_the_silence_loop(monkeypatch):
     with _port_brain() as (brain, _):
         _two(brain)
     assert seen
+
+
+# ---- O4 served pin, behavioural (o4-scoped-train-DESIGN-1215.md sec 7 owed item 1) ---------------
+
+
+def _train_scoped(brain, scope, monkeypatch):
+    """_train with every TRAIN birth row stamped `scope` (as an O4 scoped TRAIN pose writes it)."""
+    from snn_data_lake.growth.growth_loop import Ledger
+
+    real = Ledger.record_units
+    with monkeypatch.context() as m:
+        m.setattr(
+            Ledger,
+            "record_units",
+            lambda self, units, *a, **k: real(
+                self, units, *a, extra={u.unit_id: {"scope": scope} for u in units}, **k
+            ),
+        )
+        units = _train(brain)
+    assert dict(brain._g9_actors["ii.xor"].population.scopes) == {u: tuple(scope) for u in units}
+    return units
+
+
+def test_o4_served_pin_refuses_a_sitting_whose_train_units_exclude_the_served_id(root, monkeypatch):
+    """TRAIN units scoped ['ii.xor'] (served id undeclared): the served bind on the exam copy is
+    refused by O4_SERVED_EXCLUDED and the copy's served id grows nothing."""
+    _opened(monkeypatch)
+    script = _items_script(_gen_id(), SEED, epochs=3)
+    with _engine(root) as e:
+        e.make_learner()
+        _train_scoped(e.brain, ["ii.xor"], monkeypatch)
+        e.finish()
+        with e.exam_copy(0) as copy:
+            _no_items(monkeypatch)
+            with pytest.raises(Exception, match="O4_SERVED_EXCLUDED") as info:
+                _sitting(copy, script)
+    assert _gen_id() in str(info.value)
+
+
+def test_o4_served_pin_a_declared_served_id_sits_and_reads_the_scoped_train_units(
+    root, monkeypatch
+):
+    """The same TRAIN units scoped ['ii.xor', served id]: the sitting runs, the TRAIN units are in
+    every served grown read and fire (the B3 carry reds are non-vacuous under a declared scope)."""
+    import snn_data_lake.growth.grown_code as gcode
+
+    _opened(monkeypatch)
+    script = _items_script(_gen_id(), SEED, epochs=3)
+    seen, real = [], gcode.latencies
+
+    def spy(units, *r, **k):
+        out = real(units, *r, **k)
+        seen.append(([u.unit_id for u in sorted(units, key=lambda u: u.unit_id)], out))
+        return out
+
+    with _engine(root) as e:
+        e.make_learner()
+        train = set(_train_scoped(e.brain, sorted(["ii.xor", _gen_id()]), monkeypatch))
+        e.finish()
+        with e.exam_copy(0) as copy:
+            _no_items(monkeypatch)
+            monkeypatch.setattr(gcode, "latencies", spy)
+            receipt, out = _sitting(copy, script)
+    assert len(out) == len(script) and receipt["units_admitted"] > 0
+    assert seen and all(train <= set(ids) for ids, _ in seen)
+    fired = [t for ids, o in seen for i, t in zip(ids, o, strict=True) if i in train]
+    assert any(t is not None for t in fired)
