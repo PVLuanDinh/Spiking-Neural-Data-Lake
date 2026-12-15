@@ -156,7 +156,29 @@ The r0 reads above did not cover r1, so r1 had two fresh reads.
   1-3 and the "brain-free" correction are in the dated amendment D2-PD-P2 appended to `g5-readout-variants.md`. 4-5 are
   in bed02c5c.
 
-Both readers are asked to re-read r2 (the amendment plus bed02c5c) before 11464-11471 runs.
+### r2 re-reads (2026-12-14, the same two lenses, fresh subagents, at 4e505a33)
+
+- **Code lens: CONFIRM WITH CHANGES, all LOW, none blocking.** It found every r1 finding fixed and the code matching
+  P2.3/P2.6. Its lows:
+  1. a failed out reservation left an empty file;
+  2. untracked files did not count as dirty;
+  3. the module path was not in the record;
+  4. the after-stamp comes from a third snapshot;
+  5. no red for the in-brain crash or the exit-3 path.
+
+  1-3 and 5 are folded in 58b7d8bc, and 4 is disclosed in P2.6.
+- **Plan lens: CONFIRM WITH CHANGES, nothing blocking.** It found r1's five items resolved and the amendment consistent
+  with D.6, D.4 and note (d). It re-ran the grep on every ref: both proposed blocks are plausible. Its changes:
+  1. (MEDIUM) state the limits of a MET;
+  2. put the code hash in the amendment;
+  3. name the grep refs;
+  4. give the log a header;
+  5. stale docstring quotes of D.5.
+
+  All are folded: the amendment at 7fc853cc, the code at 58b7d8bc.
+
+PD-P2 may run on 11464-11471 at the head that carries 58b7d8bc and the amendment, under P2.6, once the lead's go and the
+board check are recorded.
 
 ## 6. What may run now
 
