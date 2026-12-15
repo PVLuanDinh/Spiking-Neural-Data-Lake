@@ -971,3 +971,83 @@ def test_a_served_bind_refuses_a_port_mode_home():
 
     src = inspect.getsource(gl.CanonicalGrowthAdapter.bind_engine)
     assert "_g9_port_mode" in src and "SERVED" in src
+
+
+# --- G10 N37.2 (owed before T6B_SHOWN flips): the served dict may carry the admission seed
+
+POSE_SEEDS = []
+
+
+def _spy_pose(brain, problem, seed):
+    POSE_SEEDS.append(seed)
+    return _served_pose(brain, problem, seed)
+
+
+def _bare_served(**extra):
+    return {
+        "problem_id": _gen_id(),
+        "job": JOB,
+        "pose": "test_g3_served_sitting:_spy_pose",
+        **extra,
+    }
+
+
+def test_a_served_seed_reaches_the_pose_and_the_adapter_instead_of_the_boot_seed(root, monkeypatch):
+    """N37.2: G10's admission seed (served["seed"]) is the seed the pose is called with, and so the
+    posed adapter's seed; the boot seed (make_brain) is untouched."""
+    from test_engine_generation import SEED
+
+    from snn_data_lake.growth import growth_loop as gl
+
+    admission = 9950
+    assert admission != SEED
+    _opened(monkeypatch)
+    seen = []
+    real_init = gl.ServedGrowthAdapter.__init__
+
+    def spy_init(self, learner, problem, *, seed, **kw):
+        seen.append(seed)
+        real_init(self, learner, problem, seed=seed, **kw)
+
+    monkeypatch.setattr(gl.ServedGrowthAdapter, "__init__", spy_init)
+    POSE_SEEDS.clear()
+    script = _items_script(_gen_id(), SEED, epochs=1)
+    served_kw = {"pose": "test_g3_served_sitting:_spy_pose", "seed": admission}
+    receipt, out = _sit(root, monkeypatch, script, served_kw=served_kw)
+    assert POSE_SEEDS == [admission]
+    assert seen and set(seen) == {admission}
+    assert len(out) == len(script)
+
+
+def test_without_a_served_seed_the_pose_gets_the_boot_seed(root, monkeypatch):
+    from test_engine_generation import SEED
+
+    _opened(monkeypatch)
+    POSE_SEEDS.clear()
+    script = _items_script(_gen_id(), SEED, epochs=1)
+    _sit(root, monkeypatch, script, served_kw={"pose": "test_g3_served_sitting:_spy_pose"})
+    assert POSE_SEEDS == [SEED]
+
+
+@pytest.mark.parametrize("bad", [True, False, 9950.0, "9950", None, 8999, 10000, -1, 2**64])
+def test_a_served_seed_that_is_not_an_exact_int_in_the_seed_block_is_refused_before_the_pose(bad):
+    """Refused by name before anything runs: no pose call, no worker. bool is not an int seed."""
+    from snn_data_lake.instruments import engine_generation as eg
+
+    POSE_SEEDS.clear()
+    with pytest.raises(eg.EngineRefused, match="SERVED: the served seed"):
+        eg._served_sitting(None, 9900, None, 1, _bare_served(seed=bad), None, None, None)
+    assert POSE_SEEDS == []
+
+
+def test_a_served_dict_with_any_other_key_is_still_refused():
+    from snn_data_lake.instruments import engine_generation as eg
+
+    POSE_SEEDS.clear()
+    for extra in ({"admission_seed": 9950}, {"seed": 9950, "K": "00" * 32}):
+        with pytest.raises(eg.EngineRefused, match="problem_id, job"):
+            eg._served_sitting(None, 9900, None, 1, _bare_served(**extra), None, None, None)
+    with pytest.raises(eg.EngineRefused, match="problem_id, job"):
+        no_pose = {"problem_id": _gen_id(), "job": JOB}
+        eg._served_sitting(None, 9900, None, 1, no_pose, None, None, None)
+    assert POSE_SEEDS == []
