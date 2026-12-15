@@ -2859,18 +2859,34 @@ is recorded, never bound) and the brain-factory pool pin over all 32 registered 
   ef001e50a5e470508e03604bb96a3dfccc29b3c282d2348f58345b8ae094ba36 (pushed together, so no run ever saw the old one).
   Every other bound hash and the 32-seed pool pin are unchanged; `binding_ok()` and `pool_pin_ok()` are True.
 
-### AMD-6.7 The behavioural pool pin is keyed by platform (dated 2026-12-15, pre-data; no D1 dev seed recorded)
+### AMD-6.7 The behavioural pool pin is keyed by environment (dated 2026-12-15, pre-data; no D1 dev seed recorded)
 
 - **Finding.** The PC run of the D1 dev block was at 4d74280d (win32, CPython 3.15.3 free-threaded). It passed
   `binding_ok()` (every bound source hash equal), then REFUSED before any recording: "the factory pools' draws no
-  longer match the binding's behavioural pin". The AMD-6.5 pin was measured in the cloud (linux, CPython
-  3.14t/3.15t free-threaded; both gave the same 32 values). The sources are identical, so the factory pools draw
-  differently on win32. Seeds 11510-11525 are NOT spent.
-- **Change.** `pool_pin_ok()` reads the pin bound for `sys.platform` (`POOL_PIN_BY_PLATFORM`). linux keeps AMD-6.5's
-  pin. win32 is None until its values are measured on the PC (a read-only `pool_pin()` call that records nothing) and
-  bound here by a dated line. A platform with no bound pin refuses, with its own message. Every D1 record's
-  provenance now carries `platform` and `pool_pin_used`.
-- **Disclosure, carried by every D1 reading.** The same seed on win32 and on linux gives a DIFFERENT pool. A D1 number
-  is a reading on that platform's pools. Linux and win32 rows are never pooled, and never compared as if they were
-  the same seed, unless an amendment first shows that the readout is invariant to the difference.
+  longer match the binding's behavioural pin". The refusal comes before the recorder, so no `exposed_on_use` was
+  written. Seeds 11510-11525 are NOT spent.
+- **Cause: NOT YET MEASURED.** `pre` and `w` come from `random.Random(seed)`, which is platform-stable. `w_in` comes
+  from numpy's `default_rng`, which is stable for a given numpy version. The AMD-6.5 pin was measured in the cloud on
+  linux with numpy 2.5.5 (CPython 3.14t and 3.15t gave the same 32 values); for seed 11510 the per-array crc32 values
+  are pre 206183877, w 2983338460, w_in 2192887927. The PC's earlier rows name numpy 2.5.1. The likely cause is
+  therefore the numpy build, not the OS. That is an inference until the PC's per-array values are read.
+- **Change.** The pin is keyed by ENVIRONMENT: `env_key()` = platform + numpy version (`POOL_PIN_BY_ENV`, whose values
+  name keys of SOURCE_BINDING). `linux|numpy2.5.5` keeps AMD-6.5's pin. An environment with no bound pin refuses, with
+  its own message. A pin must be complete: exactly the 32 registered seeds, with plain-int crc32 values. Every D1
+  record's provenance carries `platform`, `env_key` and `pool_pin_key`.
+- **Binding a second environment.** It is bound by a later dated line, only after the PC has supplied:
+  - the per-array crc for at least one seed, which names the array that differs;
+  - its numpy and CPython build;
+  - the full 32-seed pin, measured with `binding_ok()` True.
+
+  At that binding, AMD-4.1's range check is re-run on that environment: the factory pools' draws differ pairwise.
+  A pin measured on the machine it admits guards against drift DURING the campaign; it does not show the pool is
+  right.
+- **One environment per campaign.** D1's dev block, its confirmatory block and every reserve replacement run in ONE
+  bound environment. The confirmatory runs on the same pin key the dev run used. Rows from different environments are
+  never pooled, and never compared as if they were the same seed, unless an amendment first shows that the readout is
+  invariant to the difference. AMD-6.1's no-loss evidence was read on the cloud environment's pools, and any reading
+  must say so.
+- **AMD-6.5's licence (clarified).** "Licenses admission of the dev block" and "factory pools unchanged since Dec 5"
+  hold for `linux|numpy2.5.5`. Admission in any other environment waits for its own bound pin. AMD-4 is unchanged.
 - **Unchanged.** Every bound source hash, the linux pin, READOUT_HOLD, and the dev block and its reserve.

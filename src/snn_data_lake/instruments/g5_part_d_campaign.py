@@ -255,29 +255,46 @@ def pool_pin(seeds=REGISTERED_POOL_SEEDS):
     return out
 
 
-#: AMD-6.7 (2026-12-15, pre-data): the factory pools draw differently on win32 than on linux (measured on
-#: the PC: the linux pin refused before any recording). The behavioural pin is therefore keyed by
-#: sys.platform. A platform with no measured pin (None) refuses; the linux pin is the AMD-6.5 one.
-POOL_PIN_BY_PLATFORM = {"linux": "pool_pin", "win32": None}
+#: AMD-6.7 (2026-12-15, pre-data): the linux pin refused on the PC (win32) before any recording. The CAUSE IS
+#: NOT YET MEASURED: `pre`/`w` come from random.Random (platform-stable) and `w_in` from numpy's default_rng
+#: (stable per numpy version), so the likely cause is the environment (numpy build), not the OS. The pin is
+#: therefore keyed by the ENVIRONMENT (`env_key`: platform + numpy version), each value naming a key of
+#: SOURCE_BINDING. An environment with no bound pin refuses.
+POOL_PIN_BY_ENV = {"linux|numpy2.5.5": "pool_pin"}
 
 
-def platform_pin(binding=None, platform=None):
-    """-> the bound pool pin for this platform (or `platform`), or None when none is measured."""
+def env_key():
+    import numpy
+
+    return f"{sys.platform}|numpy{numpy.__version__}"
+
+
+def platform_pin(binding=None, env=None):
+    """-> the bound pool pin for this environment (or `env`), or None when none is bound."""
     binding = SOURCE_BINDING if binding is None else binding
-    key = POOL_PIN_BY_PLATFORM.get(platform or sys.platform)
+    key = POOL_PIN_BY_ENV.get(env or env_key())
     if key is None or not binding:
         return None
-    return binding.get(key) if isinstance(key, str) else key
+    return binding.get(key)
 
 
-def pool_pin_ok(binding=None, platform=None):
-    """The factory pools' draws equal this platform's bound pin. A test passing an explicit binding
-    without a platform reads its "pool_pin" (the pre-AMD-6.7 form)."""
-    if binding is not None and platform is None and "pool_pin" in binding:
+def _complete_pin(want):
+    """A pin covers exactly the registered seeds with plain-int crc32 values (A+B fold 2026-12-15)."""
+    return (
+        isinstance(want, dict)
+        and set(want) == {str(s) for s in REGISTERED_POOL_SEEDS}
+        and all(type(v) is int and 0 <= v < 2**32 for v in want.values())
+    )
+
+
+def pool_pin_ok(binding=None, env=None):
+    """The factory pools' draws equal this environment's bound pin, which must be complete. An explicit
+    test binding of the pre-AMD-6.7 form {"pool_pin": ...} with no `env` reads that pin."""
+    if binding is not None and env is None and "pool_pin" in binding:
         want = binding.get("pool_pin")
     else:
-        want = platform_pin(binding, platform)
-    return bool(want) and pool_pin([int(s) for s in want]) == want
+        want = platform_pin(binding, env)
+    return _complete_pin(want) and pool_pin([int(s) for s in want]) == want
 
 
 def admit(cohort, reserve, lead_go=False, binding=None):
@@ -632,7 +649,7 @@ def run_campaign(
     if kind in ("registered", "dev") and not pool_pin_ok():
         if platform_pin() is None:
             raise CampaignRefused(
-                f"no behavioural pool pin is bound for platform {sys.platform!r} (AMD-6.7): measure "
+                f"no behavioural pool pin is bound for environment {env_key()!r} (AMD-6.7): measure "
                 "pool_pin() there and bind it by a dated pre-data line first"
             )
         raise CampaignRefused(
@@ -678,9 +695,10 @@ def run_campaign(
             "expires": D1_EXPIRES,
             "instrument_limit": INSTRUMENT_LIMIT,
             "instrument_limit_amd6": INSTRUMENT_LIMIT_AMD6,
-            # AMD-6.7: the platform whose pool pin admitted this run (pools differ by platform)
+            # AMD-6.7: the environment whose pool pin admitted this run (one environment per campaign)
             "platform": sys.platform,
-            "pool_pin_used": platform_pin(),
+            "env_key": env_key(),
+            "pool_pin_key": POOL_PIN_BY_ENV.get(env_key()),
         }
         if kind == "dev":
             # AMD-4: every dev seed the run touched is EXPOSED from now on
