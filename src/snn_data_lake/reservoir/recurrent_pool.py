@@ -977,6 +977,80 @@ class KernelLsmPool(LsmPool):
         self.joins.append(copy.deepcopy(applied))  # a caller's later edit never rewrites history
         return applied
 
+    def install_grown(self, joins, pre, w):
+        """A restart's one-pass rebuild of a grown pool (G11 RESTART-CHECKPOINT-ROW-1214, option 3):
+        on this freshly born pool, install the saved grown structure (`pre`, `w`: n x k, flat or 2-D)
+        for the `joins` ({seed, sign, encoder_row}, in join order) after checking it against the seeds
+        in O(n*k + J*k), with no join replayed (a replay costs ~J*n*k: the A4 coin walks every entry).
+        Checked: every weight equals its draw (born rows the born draw, joined row j its join stream's
+        row draw at size j, Dale-signed); every edge equals its draw or was moved to a LATER joined unit
+        m (born row, or joined row j < m) whose sign is the entry's weight sign. NOT checked: WHICH
+        sign-matched entries the coin moved (that needs the replay); the encoder rows (caller-given,
+        as in apply_join). REFUSED, before any write: a pool that is not freshly born, a lesioned pool,
+        a malformed join or array, or any check above. Returns the installed join rows."""
+        n0, k = self.n0, self.pre.shape[1]
+        if self.n != n0 or self.joins:
+            raise ValueError("REFUSED: a grown structure installs only on a freshly born pool")
+        if self.lesion_record is not None:
+            raise ValueError("REFUSED: a lesioned front_end pool takes no join")
+        bound = self.config.get("w")
+        if bound is None or not joins or type(joins) is not list:
+            raise ValueError("REFUSED: a grown structure names its joins and the pool's bound w")
+        n = n0 + len(joins)
+        signs = np.zeros(n, dtype=np.int8)
+        rows, enc = [], []
+        for j, row in enumerate(joins, start=n0):
+            if not isinstance(row, dict) or set(row) != {"seed", "sign", "encoder_row"}:
+                raise ValueError(f"REFUSED: join {j} is not a {{seed, sign, encoder_row}} row")
+            if type(row["seed"]) is not int:
+                raise ValueError(f"REFUSED: join {j}'s seed is not an int")
+            signs[j] = _dale(row["sign"])
+            rows.append({"seed": row["seed"], "sign": int(signs[j]), "encoder_row": None})
+            if (row["encoder_row"] is None) != (self.w_in is None):
+                raise ValueError(
+                    "REFUSED: an encoder row joins a pool with an encoder, and only one"
+                )
+            if row["encoder_row"] is not None:
+                e = np.asarray(row["encoder_row"], dtype=np.float64)
+                if e.shape != (N_IN,) or not np.all(np.isfinite(e)):
+                    raise ValueError(f"REFUSED: join {j}'s encoder row is not {N_IN} finite values")
+                enc.append(e)
+                rows[-1]["encoder_row"] = [float(x) for x in e]
+        try:
+            pre = np.asarray(pre, dtype=np.int64).reshape(n, k)
+            w = np.asarray(w, dtype=np.float64).reshape(n, k)
+        except (TypeError, ValueError) as e:
+            raise ValueError(f"REFUSED: the grown structure is not {n} x {k}: {e}") from e
+        want_pre = np.empty((n, k), dtype=np.int64)
+        want_w = np.empty((n, k), dtype=np.float64)
+        want_pre[:n0], want_w[:n0] = self.pre, self.w
+        for j in range(n0, n):  # draw_join's row-N loop, the stream's first 2k draws only
+            rng = join_stream(rows[j - n0]["seed"], j)
+            for c in range(k):
+                p, u = rng.randrange(j + 1), rng.uniform(-float(bound), float(bound))
+                want_pre[j, c], want_w[j, c] = p, (u if signs[p] == 0 else int(signs[p]) * abs(u))
+        if not np.array_equal(w, want_w):
+            bad = np.argwhere(w != want_w)[0]
+            raise ValueError(f"REFUSED: weight {tuple(int(x) for x in bad)} is not its seed's draw")
+        moved = pre != want_pre
+        row_of = np.broadcast_to(np.arange(n)[:, None], (n, k))[moved]
+        to = pre[moved]
+        if np.any(to < n0) or np.any(to >= n) or np.any(to <= row_of):
+            raise ValueError(
+                "REFUSED: an edge differs from its draw and is not moved to a later joined unit"
+            )
+        if np.any(signs[to] != np.sign(w[moved])):
+            raise ValueError("REFUSED: a moved edge's weight is not its new unit's sign (C17)")
+        self.pre, self.w, self.n, self._signs = pre, w, n, signs
+        if self.w_in is not None:
+            self.w_in = np.concatenate([self.w_in, np.array(enc).reshape(-1, N_IN)])
+        self._syn = self._compile()
+        self._start()
+        if self.boundary is not None:
+            self.boundary = self.params_fingerprint()
+        self.joins = copy.deepcopy(rows)
+        return copy.deepcopy(rows)
+
     def fingerprint(self):
         """crc32 of the complete continuation state, independent of P: the percept count and the
         tick index, the carriers (v float32, the last fired mask, the summed accumulators), EVERY

@@ -84,7 +84,7 @@ def test_a_pool_grown_by_joins_restores_and_continues_bit_exact(born):
     live = _grown(3, born=born)
     assert live.n == live.n0 + 3
     rec = _roundtrip(reservoir_carrier(live, 0, 12))
-    assert len(rec["joins"]) == 3
+    assert len(rec["grown"]["joins"]) == 3
     back, _ = restore_reservoir(rec, 0)
     assert back.n == live.n and back.n0 == live.n0
     assert back.fingerprint() == live.fingerprint()
@@ -120,8 +120,32 @@ def test_a_forged_join_row_with_self_consistent_params_is_refused():
     row["retargeted"] = []
     pool.apply_join(row)  # the forged row applies live (apply_join checks shape and Dale only)
     rec = _roundtrip(reservoir_carrier(pool, 0, 0))
-    with pytest.raises(ValueError, match="not the draw of its join seed"):
+    with pytest.raises(ValueError, match="not its seed's draw"):
         restore_reservoir(rec, 0)
+
+
+def _moved_cell(g, n0=257):
+    """(flat index, new unit) of a born edge the join coin moved to a joined unit."""
+    n = n0 + len(g["joins"])
+    pre = np.asarray(g["pre"]).reshape(n, len(g["pre"]) // n)
+    rows, cols = np.nonzero(pre[:n0] >= n0)
+    assert rows.size, "no moved born edge in the fixture"
+    return int(rows[0]) * pre.shape[1] + int(cols[0]), int(pre[rows[0], cols[0]])
+
+
+def _plant_earlier(r):
+    i, _ = _moved_cell(r["grown"])
+    r["grown"]["pre"][i] = 0  # back to a born unit that is not its draw
+
+
+def _plant_wrong_sign(r):
+    i, to = _moved_cell(r["grown"])
+    others = [
+        m
+        for m in range(257, 260)
+        if r["grown"]["joins"][m - 257]["sign"] != r["grown"]["joins"][to - 257]["sign"]
+    ]
+    r["grown"]["pre"][i] = others[0]
 
 
 @pytest.mark.parametrize(
@@ -130,15 +154,23 @@ def test_a_forged_join_row_with_self_consistent_params_is_refused():
         pytest.param(lambda r: r.update(born=300), id="born-other-size"),
         pytest.param(lambda r: r.update(born=256), id="born-256-written"),
         pytest.param(lambda r: r.update(born=0), id="born-zero"),
-        pytest.param(lambda r: r.update(joins=[]), id="joins-empty-written"),
-        pytest.param(lambda r: r.update(joins=r["joins"][:-1]), id="join-dropped"),
-        pytest.param(lambda r: r["joins"].reverse(), id="joins-reordered"),
+        pytest.param(lambda r: r.update(grown={}), id="grown-empty"),
+        pytest.param(lambda r: r["grown"].update(joins=[]), id="joins-empty"),
+        pytest.param(lambda r: r["grown"]["joins"].pop(), id="join-dropped"),
+        pytest.param(lambda r: r["grown"]["joins"].reverse(), id="joins-reordered"),
+        pytest.param(lambda r: r["grown"]["joins"][0].update(seed=1), id="join-seed"),
         pytest.param(
-            lambda r: r["joins"][0].update(params=r["joins"][0]["params"] ^ 1), id="params"
+            lambda r: r["grown"]["joins"][0].update(sign=-r["grown"]["joins"][0]["sign"]),
+            id="join-sign",
         ),
-        pytest.param(lambda r: r["joins"][0].pop("params"), id="params-missing"),
-        pytest.param(lambda r: r["joins"][1]["w_row"].__setitem__(0, 0.0), id="w-row"),
-        pytest.param(lambda r: r["joins"][2]["encoder_row"].__setitem__(0, 1.0), id="encoder-row"),
+        pytest.param(lambda r: r["grown"]["w"].__setitem__(-1, 0.0), id="joined-weight"),
+        pytest.param(lambda r: r["grown"]["w"].__setitem__(0, 0.5), id="born-weight"),
+        pytest.param(lambda r: r["grown"]["pre"].__setitem__(-1, 258), id="joined-edge"),
+        pytest.param(_plant_earlier, id="moved-edge-undone"),
+        pytest.param(_plant_wrong_sign, id="moved-edge-wrong-sign"),
+        pytest.param(
+            lambda r: r["grown"]["joins"][2]["encoder_row"].__setitem__(0, 1.0), id="encoder-row"
+        ),
         pytest.param(lambda r: r.update(seed=1), id="seed"),
     ],
 )
@@ -149,6 +181,24 @@ def test_a_tampered_resized_record_is_refused(plant):
     plant(rec)
     with pytest.raises(ValueError, match="REFUSED"):
         restore_reservoir(rec, 0)
+
+
+def test_a_grown_restore_replays_no_join(monkeypatch):
+    """G11 RESTART-CHECKPOINT-ROW-1214: the restart installs the saved structure in one pass."""
+    from snn_data_lake.engine.brain import reservoir_carrier, restore_reservoir
+    from snn_data_lake.reservoir.recurrent_pool import KernelLsmPool
+
+    live = _grown(3, born=257)
+    rec = _roundtrip(reservoir_carrier(live, 0, 12))
+
+    def no(*a, **k):
+        raise AssertionError("a join was replayed")
+
+    monkeypatch.setattr(KernelLsmPool, "draw_join", no)
+    monkeypatch.setattr(KernelLsmPool, "apply_join", no)
+    back, _ = restore_reservoir(rec, 0)
+    assert back.fingerprint() == live.fingerprint()
+    assert reservoir_carrier(back, 0, 12) == rec  # a restored pool saves the same record
 
 
 def test_a_born_size_outside_the_factory_is_refused():
