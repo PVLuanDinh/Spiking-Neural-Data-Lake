@@ -2250,3 +2250,117 @@ admission, reader rule) is a dated pre-data amendment with A and B; it takes `fa
 `g10_engine_binder.pose_m_r` (N37.0 condition (b)), the binder refuses any other `served_pose`, and an end-to-end
 red reads the bound actor's `m_r` equal across arms at one rate; (c) a served KEEP sitting through `_compare`
 (rc 0 and EXIT_VOID) as an end-to-end red.
+
+## 28. Dated amendment N39 (2026-12-15, r2, PRE-DATA, A and B CONFIRM WITH FOLDS in 2 rounds, folded; B2 and B3 ruled jointly in round 2): the G10 pose for `cap4d` served sittings
+
+Owed by N38.9 (b). Code read at f3be92cfd (branch claude/project-thread-47j6si-t6bm, on G3's PR 102). Nothing is
+built or run under this text. No value here was chosen by looking at any outcome (no sitting, check or dev read
+was opened for it). Where N36-N38 differ, they rule. UNCERTIFIED.
+
+**N39.0 Scope.** The served pose is one function, `g10_engine_binder:served_pose(brain, problem, seed)`. The examinee calls it in
+`engine_generation._served_sitting` (engine_generation.py:548-575), and it returns the keywords for
+`Grower.pose_taught(owner, problem, *, factory, teach_schedule, projections, unit_arm, k, **loop)` (grower.py:1614).
+It never names `teach_schedule`, `diagnosis`, `epochs` or `served` (refused, engine_generation.py:565). It applies
+to every `cap4d` KEEP, EXAM, A/A and redraw sitting, for every arm, sham and control, under N37.6's equal pins.
+`EngineBinder` refuses any other `served_pose` string (N38.9 (b)). **The TRAIN pose (`TaughtPose` on the carried
+home) uses N39.1 items 1, 4, 6 and 7 unchanged; only its schedule and admission seed are a later amendment** (A9).
+If fixing a blocker (N39.3) changes any N39.1 value or the pose signature, that is a new dated amendment with A and B. The fixture `_served_pose` (tests/test_g3_served_sitting.py:574) is G3's test value and
+is not adopted by reference. Each value below is restated with its own source.
+
+**N39.1 The values.**
+1. **Reader rule: `reader_teach` = `label_margin_v1` with `reader_band` {form `ratchet_v1`, w_max =
+   `canonical_out_w_max(len(labels), seed)`}. CHOICE (rulings point one way).** Options: `label_margin_v1` or
+   `pa1_band_v1`. Neither is refused for generated or served ids (posed_problem.py:924-944). Reasons for
+   label_margin_v1: (a) it is THE posed-reader rule, "the one answer-learning rule for EVERY posed problem"
+   (posed_problem.py:1424-1429; posed-reader-rule-DESIGN-1207.md, A+B 09:07Z); (b) the only live-home bind form
+   is `label_margin_v1` plus `ratchet_v1` (brain.py:8390-8401, READER_RULE_LIVE / READER_BAND_LIVE; the B6
+   dated line of 2026-12-15, posed_problem.py:1692-1696, S1M_BAND); (c) the P9e incumbent (PREREG-P9E-DRAFT J1); (d) it is the only rule in CONE_STRUCT_TEACH
+   (capacity_certificate.py:1124), so the sitting runs the carried home's rule (B5). **label_margin_v1 is fixed for every
+   `cap4d` sitting and every TRAIN pose; moving to pa1_band_v1 is a new amendment before any seed is named.**
+   `pa1_band_v1` is "a separate dormant teach" (P9E P9-R2) and needs `teach_key` cold_v1 and trace per_event
+   (posed_problem.py:933-950). Consequence: N38.2 gives THREE levers (step, floor, out step), and the N38.3
+   saturation rule does not apply. The band's w_max must equal the accessor's value (posed_problem.py:2302-2308).
+   `teach_key`, `composite`, `answer`, `out_band` and `credit` are omitted. `reader_lr` is omitted: the door
+   stamps it (brain.py:8403-8420, READER_LR_SOURCE).
+2. **`factory["m_r"]` = `g10_engine_binder.pose_m_r(brain, labels, seed)`. SETTLED** (N37.0 (b), N38.9 (b);
+   g10_engine_binder.py:172 = `bound_m_r(labels, seed, brain.posed_reader_lr())`, posed_problem.py:1592). The
+   actor rechecks it against `reader_d1` at bind (posed_problem.py:2309-2315).
+   **`teach_cap` = `served_teach_cap(pid)` = 400 x 4 = 1600. CHOICE:** set to the door's maximum so the door's cap
+   never stops a sitting before the scorer's own cap does (R4 enforces it); the maximum the door accepts for a scorer_v1 bind (posed_problem.py:976-990, 1574-1582). At the cap, POSED_TEACH_CAP refuses
+   teaching (brain.py:7795). In a served sitting that refusal ABANDONs, which is a SEED VOID (N38.9). So a red
+   must show the scorer's presentation cap (320 at Stage 0, 8a; E5.12' may reset it) is at most 1600.
+3. **Admission seed = N37.2's HMAC value. SETTLED in form, BLOCKED in transport.** The formula is
+   `lo + int.from_bytes(hmac_sha256(K, pid)[:8], "big") % (hi - lo)`, with [lo, hi) a fresh, board-claimed
+   sub-range of SEED_BLOCK [9000, 10000) (growth_loop.py:1283, 1296-1322). JOIN_CONTRAST_BLOCK is unreachable:
+   `pose_taught` passes no `allowed_block` (grower.py:1691). Today the pose receives only the boot seed
+   (N38.9 (a)), and K must never reach the examinee. So G3 must deliver the admission seed by argv AS WELL AS the
+   boot seed, never in place of it: the factory seed must stay the learner's seed (item 5).
+4. **`unit_arm` = "BATCH9", `k` = 8 (batch 9). CHOICE:** the G3 campaign default, chosen without any arm-path outcome
+   (the arm path was withdrawn by N36.2). BATCH9 at K_PRIMARY is G3's campaign default
+   (growth_campaign.py:893, `run_arm`; one-grower-t6-fold-1205.md:104 and 171) and the G10 arm-path look's
+   value (g10-capacity-arm-path-look-CRITERIA-2026-12-06.md:35). COL is not used: its gamma is PENDING Q-COL
+   (column_batch.py:6-7). `growth.batch_size` stays off the menu (N37.0). Equal for every arm.
+   **Projection table = ordinals "0" to "134" (135 entries). SETTLED (arithmetic):** k_max 3
+   (growth_loop.py:106, O2) x batch 9 (column_batch.py:46) x floor(52 / 9) = 5, with budget = FIRST_BUDGET =
+   52 under (n) (taught_problems.py:183; growth_loop.py:512-529). The pose computes the size the way `pose_taught`
+   does (`ledger.budget_for` at the served n_codes, `taught_values()`, `unit_batch`; grower.py:1670-1682), never from a
+   typed 52; a red pins 135 and shows 134 refused (G9_PROJECTION_TABLE_SHORT). 135 is the code's own bound (A4, B1). Each entry's
+   `feed` = [0.0] x 256. Outside tests a non-zero feed is refused (PROJECTIONS_TEST_ONLY, growth_loop.py:2031).
+   **Return rows: CHOICE.** The options are weight 0.0 ("return rows start at zero", A2 item 4,
+   feed_readout.py:1319-1322) or the fixture's 0.2. Chosen: 0.0, with one row per label {sign +1, delay 0}. 0.2 has no ruling behind it and would
+   add the same drive to every label, growing with units admitted, before anything is learned (B6).
+5. **`labels` = list(`_IXN_INTENTS`); `seed` = the pose's `seed` argument (the boot seed). SETTLED by code.** The
+   labels must equal `_IXN_INTENTS` in order (posed_problem.py:1000-1004, 2296). The factory seed must equal
+   `learner.seed` AND lie in SEED_BLOCK (growth_loop.py:1903-1915, 1978). **BLOCKER:** run seeds lie in the G10
+   block (B2); the binder boots the examinee with the run seed (g10_engine_binder.py:357).
+6. **Fresh-actor fields. SETTLED by code and precedent.**
+   - arm "RSTDP_D". A **CHOICE** between the two PRODUCTION_ARMS. Under the gated rule the producer is never called
+     and the two arms act alike (B7); RSTDP_BRAIN builds an unused BrainProducer (posed_problem.py:473-474) and
+     RSTDP_D is structured by its arm whatever the rule. **RSTDP_D and return weight 0.0 are equal for every arm,
+     sham and control** (A2).
+   - population_origin "born" (growth_loop.py:1981).
+   - units [], birth_rows [], attachments [], out_eligible [].
+   - w_feed `[[] for _ in range(256)]` (PD_H, the G9_POOL256 width; never `[[]] * 256`, B9).
+   - t_post_g 15.0. This is above the trace_train window of 12 (growth_loop.py:2424) and is the port's
+     step-0c pin (brain.py:7729).
+   - source_signs: +1 for every label (posed_problem.py:1043-1048; feed_readout.py:1291).
+7. **Admission: site `grower.PERCEPT_SITE` (0.5/14, 1.5/4), centre `PERCEPT_CENTRE_UM` (0, 0), density
+   `DENSITY_ASSUMED_PER_MM2` (1.1e5). SETTLED.** No G4 row is owed. Part B ended REFUSED, and A+B adopted the
+   assumed constant as THE ONE density on 2026-12-05 (placement.py:444-455). `DENSITY_FIXTURE_PER_MM2` is
+   tests-only (placement.py:459-462). The site is G3's provisional fixture cell, used by every caller (grower.py:57).
+
+**N39.2 Reds owed (before `T6B_SHOWN`).** R1: the binder refuses any `served_pose` other than N39's. R2: m_r parity
+read from the bound actor end to end, arms at one rate equal. R3: golden on the pose dict (every value above; 135
+entries; 134 refused; no forbidden key). R4: the scorer's presentation cap <= the bound `teach_cap`, else the run
+refuses before any sitting. R5: admission-seed golden (N37.2); the examinee's admission seed equals the driver's
+recomputation; the factory seed stays the boot seed. R6: `reader_band.w_max` == `canonical_out_w_max`; no
+`reader_lr` in the pose. R7: every batch's placement seed lies in the claimed range and the admission stream is
+equal across two arms whose ledgers differ (B4). R8: the factory seed equals the boot seed and lies in the
+G10 block; a run seed outside it refuses; a G3 default caller given a G10 seed refuses; the admission seed lies in
+SEED_BLOCK (B2). R9: on a port-on home a served sitting for a later id reads units admitted in TRAIN for an earlier
+id (N37.8's carry red); the judge never reads other problems' texts or labels; a port-off examinee boot of a
+port-on home refuses (B3). R10: K on no
+argv or receipt; the examinee receives the admission seed beside the boot seed (B1). R11: pose dicts equal across
+arms, shams and controls apart from seed-derived fields (N37.6).
+
+**N39.3 Blockers (preconditions of the `T6B_SHOWN` flip; N37.8 and N38.7 gain B1-B4 and R1-R11).**
+- B1 (G3 code, G10 argv): G3's served dict accepts a fourth key `admission_seed` (an int checked against the claimed
+  range; K never on argv) and calls the pose as `served_pose(brain, problem, seed, admission_seed)`; `seed` stays
+  the boot seed (engine_generation.py:559, 567). The binder computes N37.2's value and sends it beside the job.
+- B4 (G3 code): `make_admission`'s batch stream is `lo + (seed - lo + batch_id) % (hi - lo)` with a ledger-global
+  `batch_id` (growth_loop.py:1334, 686-689), so it leaves any claimed sub-range and DIFFERS across arms (their
+  ledgers differ), breaking N37.2's common random numbers. Fix: offset by the problem's own batch ordinal, so a
+  claim of [a, a + 15) (at most 135 / 9 batches) holds every batch, equal across arms.
+- B2 (G3 code, RULED round 2: A's route): G3 registers one named G10 block, dated and board-claimed, in
+  `seed_block`'s allowlist, accepted only when `pose_taught` passes it as `allowed_block` to `for_brain`
+  (growth_loop.py:1296-1300, 1954-1957; grower.py:1691; JOIN_CONTRAST precedent). Fresh run seeds are claimed inside
+  it. The admission seed stays in a claimed sub-range of SEED_BLOCK (item 3) through `make_admission`'s default.
+  G3's own callers still refuse the G10 block. (9100-9899 was rejected: G3's 9100-9107, F32's 9100-9105, T1's
+  9300-9307 and about 100 test files use 9xxx seeds, and the run seed boots every learner, arm and home.)
+- B3 (G3 code, RULED round 2: A's route): with the port off nothing carries between problems (each actor builds
+  its own `GrownPopulation`, posed_problem.py:2266; brain.py:7939-7940); only `_g9_port_join` shares a population
+  (brain.py:7933-7935, 6929-6933), so a port-off stream cannot test N36.2's carry. N37.6's port pin stands. G3
+  amends `bind_engine` (growth_loop.py:1994-1997) to admit a served sitting on a port-on copy, joining via
+  `_g9_port_join`, with the shared-admit judge limited to the served id; the examinee boots with the home's port
+  setting (engine_generation.py:383; replay refuses a mismatch, brain.py:6755-6763). Until built, the `cap4d` stream
+  is BLOCKED (N36.2's terminal rule).
