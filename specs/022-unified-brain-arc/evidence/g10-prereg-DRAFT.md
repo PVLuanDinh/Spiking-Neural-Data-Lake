@@ -1769,3 +1769,28 @@ world 401 G = 1. Code: PR 86 `6fc33cda` (`capacity_family.dense_roles(..., reser
 
 Review (2026-12-15): lens A and lens B (round 2) proposed this rule and its wording; both CONFIRM WITH FOLDS on
 the code, folded. Settled as both recommend, under the owner's rule of 2026-12-11.
+
+## 22. Dated amendment N34 (2026-12-15, PRE-DATA, r0 DRAFT, for A and B): the pilots' fixed chooser values
+
+Found by lens B on the pilot runner design (`g10-pilot-runner-DESIGN-1215.md` r2, section 8, B2). LOOP's
+behaviour depends on three numbers besides `readout.learning_rate`: the selector's learning rate
+(`selfbuild.select_lr`), the settings source's step size (`selfbuild.step_size`, a step is step size x the
+range, 0.18) and the step factor (it moves the step size; only TWO-LEVEL, rung 3, uses it). E3 says LOOP's
+chooser values are "fixed at generation 0", but no line gives them for either pilot. 14b lists the selector's
+starting rate as owed FROM the pilot, and N31 pins none. The runner refuses every real seed until a dated line
+gives all three (`g10_pilot.check_spec`). These are AUTHORED numbers (14a), outside the writable set's read.
+
+**Proposed (r0, for A and B to rule on):**
+- **`selfbuild.select_lr`:** `cap4d` pilot 1/6 (N32's grid, its first point; the lag is about 6
+  generations, inside decisions 7-12). `cap4r` pilot: the same 1/6 (G = 3 makes 2 decisions, so the rate
+  cannot show a lag either way; one value keeps the two pilots' keep-rate prints comparable). The
+  descriptive `lock_in` reads of N31 E4' (1/6, 0.15, 0.2) stay fixture reads.
+- **`selfbuild.step_size`:** 0.1, so one step moves `readout.learning_rate` by 0.018. From 0.06, the range
+  ends (0.02 and 0.20) are 3 and 8 steps away; 19 `cap4d` decisions can reach either. Alternative: 0.05
+  (0.009 per step; 5 and 16 steps), which risks never reaching the far end inside the stream.
+- **factor:** 2.0, recorded only because `run_arm` takes it; no pilot arm moves the step size (no TWO-LEVEL
+  or CHOOSER-SHAM in E3), with a red that the step size is unchanged on every pilot row.
+
+**Questions.** Q1: one rate for both pilots (rec.), or 0.2 on `cap4r`? Q2: step 0.1 (rec.) or 0.05? Q3: do the
+two chooser values also need their writable ranges pinned now, or stay OWED to rung 3 (rec.: stay OWED; no pilot
+arm writes them)?
