@@ -174,6 +174,18 @@ def test_every_capacity_id_stays_unscoreable_until_g2s_line():
                 pg.scoreable(pg.all_ids(family, 0)[0])
 
 
+def test_the_committed_switch_is_exactly_g2s_line():
+    """G2 section 8, at SHA_FLIP, no monkeypatch: the committed set is the line's one family, and
+    its ids pass; a family added without a dated line fails here."""
+    from snn_data_lake.readout import taught_problems as tp
+
+    assert tp.CAP_SCOREABLE == frozenset({"cap4d"})
+    pg.scoreable(pg.all_ids("cap4d", 0)[0])
+    for family in ("cap4r", "cap4"):
+        with pytest.raises(pg.Refused, match="outside the registered set"):
+            pg.scoreable(pg.all_ids(family, 0)[0])
+
+
 def test_the_switch_is_per_family_and_outside_the_table_sources(monkeypatch):
     """G2 section 8: one family in, the others still refused; new4 always refused; the switch's file
     is not a table source, so moving it leaves the committed table fresh."""

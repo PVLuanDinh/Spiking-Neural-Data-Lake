@@ -293,7 +293,7 @@ class Problem:
 #: G2's author's dated line on PR 19 only (section 8, 2026-12-15, for cap4d). Kept here, out of the capacity
 #: table's source files, so a line moves no table provenance. Not "registered" in G3's sense: PROBLEMS, its
 #: digest and CANONICAL_PROBLEMS are unchanged by it.
-CAP_SCOREABLE = frozenset()
+CAP_SCOREABLE = frozenset({"cap4d"})  # G2 section 8 SHA_FLIP (2026-12-15); held until the line merges
 
 PROBLEMS = {
     **{f"i.{cell}": Problem(f"i.{cell}", "i", cell=cell, delay_turns=1) for cell in CELLS},
