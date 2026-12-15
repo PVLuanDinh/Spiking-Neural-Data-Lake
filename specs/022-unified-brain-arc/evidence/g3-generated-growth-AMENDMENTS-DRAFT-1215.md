@@ -191,3 +191,44 @@ other than the standing percept row, and the grower's pose rows. N9 (B N-b, M2) 
 home has already run is a RETRY on the copy (one attempt, then paused, growth_loop.py:1479-1486), so copy growth
 occurs only for ids never run on the home; G10's slots give KEEP/EXAM ids never taught as TRAIN (generator slot
 rule), and a sitting on an id already run on the home is refused, not silently growth-free.
+
+### (m) r2 (for lens round 3; replaces (m) r1)
+Each point names the round-2 finding it answers (A M-n, B Mn).
+1. **One new loop branch, named (A M-1, B M1).** GrowthLoop gains `served=True` (only with schedule `scorer_v1`).
+   When `attempt` reports a served solve, the loop writes op `attempt` with `served_solved: true` and
+   `set_state("SOLVED_SERVED")` (open stays True), then RETURNS: no `on_solve`, no sleep-save row, no
+   `_tell_solved`/`emit_solved`, no `solved_sink`. Reds: the fold never yields SOLVED from a served solve;
+   `baseline`, `_positive_solve_exists`, `run`'s open check, `_may_grow`, `readiness`, grower.py:1889 and
+   `_run_taught` treat SOLVED_SERVED as not SOLVED. Size +~60 lines.
+2. **Sitting end without a G3 verdict (B M5).** A scorer `spent` or `done` reaching `attempt` raises
+   `SittingClosed`; the served branch catches it, writes `set_state("CLOSED_SERVED")` (open stays True, never
+   UNSOLVED or SOLVED) and returns. An attempt cut short writes no solved row of any kind (A M-5).
+3. **Protocol (B M5, M6).** `take` runs on a DAEMON worker thread that never touches the brain. Worker -> main:
+   TEACH(turn) after the callback charged it to B, READ(episode), SPENT, DONE, always one terminal sentinel in a
+   `finally`. Main -> worker: ANSWER(text), ABANDON (posted in the main thread's `finally` on any error; the
+   worker then lets `take` end and the sitting is recorded abandoned, never censored or solved). `attempt` takes
+   `owner._r2_lock` per turn (teach or read), never while waiting on the queue. Every served READ episode is
+   answered by the posed read on the main thread, inside or between attempts.
+4. **Drain, no examinee skip (A M-5, B M5).** After the loop returns (served solve, budget spent, paused), the
+   main thread keeps answering reads and teaching every served teach turn (each already charged), with no growth,
+   until SPENT or DONE. No served turn is dropped.
+5. **`epochs` pinned (A M-4, B M6).** One attempt = one scorer teach epoch (the scorer's teach phase before its
+   read phase); `attempt(1)` only. The judge (A M-6): solved iff the posed answers, taken BEFORE each item's
+   teach with learning on between items, matched the served labels on every teach EPISODE of that epoch. Not
+   G2's predicate.
+6. **Labels only from the wire (A M-2, B M4).** Under `scorer_v1` the adapter's `_texts/_labels` start EMPTY and
+   are filled only from served teach turns of this sitting; `grown_source` trace-trains only on served
+   (text, label) pairs; the loop's pre-attempt growth (growth_loop.py:1490-1500) is skipped until one full
+   served epoch exists. The examinee never computes a label from the id (`pg.label` is not called on this path;
+   red: monkeypatched `pg.label` raising does not fail a sitting).
+7. **Binding (B M3, M7).** `scorer_v1` binds only an id never bound on the home (KEEP/EXAM ids; a pre-frozen-bound
+   id refuses, as does a retry, (n) N9). The factory journals `{"schedule": "scorer_v1", "job": digest}`; the
+   digest comes by argv, is self-declared, and the DRIVER checks it equals the job it sent before counting the
+   row.
+8. **G10's values, listed for N36.2's dated cost line (A M-3, A8, B8, B10).** (i) read turns are answered by the
+   POSED actor, not the chat learner (the examinee G10 measures changes); (ii) the examinee is told the problem
+   id and an admission seed in SEED_BLOCK by argv; (iii) whether `growth_evals` (offline trace_train work, known
+   before each draw) is charged to B. G3 guarantees none is hidden; G10 decides.
+9. Unchanged from r1: diagnosis OFF (GATE10); scorer owns order; no unserved text (gen splits = taught texts);
+   TRAIN grows pre-frozen on the carried home, sittings grow on discarded copies.
+Size: (m) r2 ~450-550 lines + reds (loop branch, pull adapter, protocol, drain, binding kind, driver digest check).
