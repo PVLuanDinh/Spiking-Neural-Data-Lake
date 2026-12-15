@@ -622,10 +622,78 @@ def test_part_release_reports_shuffled_per_seed_but_pools_it_over_the_block():
     labels = ["A", "B"] * 8
     r = d2.part_release(list(labels), labels, [0.2] * 16, 0.75)
     assert not r["shuffled_control"] and r["passed"]  # reported, not barred per seed
-    rec = lambda a: {"part_release": {p: {"shuffled_acc": a} for p in d2.Q_PARTS}}  # noqa: E731
+    rec = lambda a: {  # noqa: E731
+        "part_release": {
+            p: {"shuffled_acc": a, "n": 16, "shuffled_outside_share": 0.0} for p in d2.Q_PARTS
+        }
+    }
     assert d2.pooled_shuffled([rec(0.5)] * 8)["passed"]
     assert not d2.pooled_shuffled([rec(0.625)] * 8)["passed"]  # strictly below
     assert not d2.pooled_shuffled([rec(0.5)] * 7)["passed"]  # a missing cell fails
     assert not d2.pooled_shuffled([rec(0.5)] * 7 + [rec(None)])["passed"]
     mixed = [rec(0.75)] + [rec(0.5)] * 7  # one high seed passes in the pool: 0.53125
     assert d2.pooled_shuffled(mixed)["pooled"] == 0.53125 and d2.pooled_shuffled(mixed)["passed"]
+
+
+def test_t131_shuffle_form_draws_last_turn_labels_per_episode_and_is_seeded():
+    import random
+
+    from snn_data_lake.readout.taught_problems import PROBLEMS
+
+    sched = tuple(tuple(tuple(e) for e in ep) for ep in PROBLEMS["ii.xor"].teach_epochs(9901, 2))
+    a = d2.shuffle_schedule_labels_t131(sched, 9901)
+    rs = random.Random(9901 + 7001)
+    for ea, eb in zip(a, sched, strict=True):
+        for pa, pb in zip(ea, eb, strict=True):
+            assert pa[:-1] == pb[:-1]  # every turn but the last unchanged
+            assert (pa[-1][0], pa[-1][1]) == (pb[-1][0], pb[-1][1])
+            assert pa[-1][2] == rs.choice(["GREET", "GOAL"])
+    assert a == d2.shuffle_schedule_labels_t131(sched, 9901)
+
+
+def test_pooled_shuffled_bars_unequal_cells_and_outside_answers():
+    def rec(a, n=16, out=0.0):
+        cell = {"shuffled_acc": a, "n": n, "shuffled_outside_share": out}
+        return {"part_release": {p: dict(cell) for p in d2.Q_PARTS}}
+
+    assert d2.pooled_shuffled([rec(0.5)] * 8)["passed"]
+    assert not d2.pooled_shuffled([rec(0.5, n=17)] + [rec(0.5)] * 7)["passed"]
+    assert not d2.pooled_shuffled([rec(0.0, out=1.0)] + [rec(0.5)] * 7)["passed"]
+
+
+def test_q_gate_never_counts_an_identity_shift_as_material():
+    rec = {
+        "answers": {"INTACT": ["A"], "NEUTER": ["B"], "RESET": ["B"]},
+        "part_answers_distinct": dict.fromkeys(d2.Q_PARTS, 2),
+        "part_release": {p: {"passed": True} for p in d2.Q_PARTS},
+        "max_dw": 1.0,
+        "max_out": 1.0,
+        "tshuf_effect": {"material": True, "slot_share": 0.0},
+    }
+    assert "tshuf_material" in d2.q_gate(rec)[1]
+    rec["tshuf_effect"]["slot_share"] = 0.5
+    assert d2.q_gate(rec)[0]
+
+
+@pytest.mark.pool
+def test_composite_dev_opens_the_composite_before_the_first_part_and_voids_a_mismatch(monkeypatch):
+    from snn_data_lake.growth.growth_loop import LedgerError
+
+    monkeypatch.setattr(d2, "shuffled_twin_accuracy", lambda *a, **k: (0.5, 0.0))
+    seen = {}
+
+    def spy(brain, p, seed, **kw):
+        seen["row"] = brain.grower.ledger.composite("c1d")
+        raise d2.D2Refused("stop")
+
+    monkeypatch.setattr(d2, "_pose_part", spy)
+    rec = d2.composite_dev(9901, reader_code=d2.D2_READER)
+    assert rec["refused"] == "stop" and seen["row"]["members"] == [*d2.Q_PARTS, "c1d"]
+    rows = rec["composite_budget"]["member_rows"]
+    assert {r["budget"] for r in rows.values()} == {rec["composite_budget"]["first"]}
+
+    def mismatch(brain, seed):
+        raise LedgerError("COMPOSITE_BUDGET_MISMATCH: planted")
+
+    monkeypatch.setattr(d2, "_open_composite", mismatch)
+    assert "COMPOSITE_BUDGET_MISMATCH" in d2.composite_dev(9901, reader_code=d2.D2_READER)["void"]

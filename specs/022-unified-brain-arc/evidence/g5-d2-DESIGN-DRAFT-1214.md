@@ -765,6 +765,71 @@ Counted D2 stays held. No bar is loosened.
    11526-11533 unspent, and re-pinning the control to the new code sha by a dated amendment (PC.3). If that run has
    already gone, a fresh block is owed instead.
 
+## 7k. Reads of 7j (2026-12-15, two fresh reviewer subagents at 8abff90e): both CONFIRM WITH CHANGES
+
+**Code folds, built (this commit).**
+- The shuffled twin of an order-code part is taught in T131's form, `shuffle_schedule_labels_t131`: a fresh
+  `Random(seed+7001)` choice of GREET/GOAL on each teach episode's last turn, in schedule order. It refuses other label
+  pairs. Residual differences, disclosed: T131 shared one rng across both parts on one Brain, while D2 grows one twin per
+  part on its own Brain; D2's twin goes through G3's loop, which stops early on a validation solve (that fails closed).
+- `pooled_shuffled` now needs exactly 16 cells, each with n == RELEASE_N. A cell with any answer outside the task's
+  labels fails the pool. The caller names the 8 read records; no src caller exists yet.
+- `composite_dev` writes `void` on a LedgerError (COMPOSITE_BUDGET_MISMATCH or a refused open) instead of crashing.
+- The record carries each member's open budget, n_codes, state and spend, at open and at the end, plus `first`.
+- `_open_composite` adds pose_taught's two guards: `_refuse_live_home`, and a refusal on foreign ledger values.
+- `_bind_q` opens with `n_teach_codes(seed)`.
+- An identity shift (slot_share 0) is never material.
+- Reds: T131 shuffle form; pooled bars; identity shift; open-before-first-pose plus VOID on mismatch.
+
+**MET rule, r1 (plan lens HIGH 1-2; supersedes 7j Q2).**
+- **Preconditions per seed.** Parts (a), (b), (d); weights_moved; out_positive; TSHUF material; no refusal or raise. A
+  seed failing any precondition is NOT READ and is reported.
+- **Block preconditions.** 8 read seeds, and pooled (c) over exactly those 8. Otherwise PD-R4 is NOT READ.
+- **MET.** Given the preconditions, MET iff on all 8 seeds INTACT's answers differ, event by event on the posed
+  re-attempt, from (i) NEUTER's, (ii) RESET's and (iii) TSHUF's, on at least one held event each. (iii) is the frozen
+  red's "against the time-shuffled return", here in answer-shuffled form. Otherwise NOT MET: a red on connection 6 in
+  cross-actor form only. Report per-arm accuracy, the count of differing events per contrast, and Q's margins there.
+
+**FINDING that blocks the counted read (code lens HIGH 1, reproduced on 9902).**
+- Q's one unit is active and the shift is not the identity (slot share 0.75).
+- All four DELIVERED keyed sources ended at exactly 0.141151, a uniform move of 0.1588 from w0 0.3. The 14 undelivered
+  sources stayed at 0.3.
+- Every answer swap therefore changes drive by 0, and Q answers GREET in every arm.
+- Reading (not measured): Q's update does not depend on WHICH answer arrived. That is expected: c1d's label does not
+  depend on its parts (7i), so no answer-specific return exists to learn. Materiality on 9901 and 9903 then comes from
+  imbalance in the delivery counts.
+
+**What the finding means for 7j Q1 (gate yield): the readers differ.**
+- **Plan lens.** Option (iii) with N = 8, in ascending order (P of 8 read seeds is about 0.95 at p = 2/3), with the
+  selection disclosed. Reject (ii) as tuning on exposed seeds.
+- **Code lens.** (iii) selects seeds on noise, a selection effect. (ii) helps only if a lever breaks the symmetry.
+
+This thread's recommendation: **HOLD counted D2 on c1d.** A MET selected from count noise would say "the delivery count
+changed Q's drive", not that a taught return exists. A fair PD-R4 needs a composite whose label DEPENDS on its parts'
+answers, so that an answer-specific return can be learned. That is a G10 / composite-design question, routed through
+the coordinator. 9520-9543 stay unspent.
+
+**D2-PC (plan lens MED 5; supersedes 7j Q5).** PC.3 requires a FRESHLY REGISTERED block, so 11526-11533 cannot be
+re-pinned. When counted D2 is ready:
+- claim a fresh block;
+- freeze a D2-PC' amendment pinned to the run file's sha256;
+- run it before any confirmatory seed.
+
+11526-11533 are either run from b41d7088 under their own reach or released as never run by a dated line. 11488-11495
+(the planted TSHUF case) gets the same treatment.
+
+**Carried into the eventual amendment (plan lens MED 6-8, LOW 9):**
+- the pins listed by the plan lens, including the file sha256 and the reader-src equality with 1b654637b;
+- 5c condition 1's sentence and 7a's cross-actor narrowing, verbatim;
+- "next answer" is NOT APPLICABLE on a composite;
+- the door-parity re-run (test_posed_order_code_door_k4.py) at the run head;
+- "Q reads under R; the order code is the parts' reader only";
+- the label "born-constructed Q units, G3-grown parts";
+- the 60-vs-8 epoch, population (constructed vs G3-born) and path (direct vs loop) differences from the reader's
+  certified form;
+- the exact citation "second attempt; K=2 NOT RELEASED on 50452-50459 (SEEDS.md line 162)";
+- G3's seven conditions and its disclosures (the author knew 9901's spends; the (h) point 10 refusal is not built).
+
 ## 5a. Review record
 
 r0 (6f0b29bb) was read by two reviewer subagents.

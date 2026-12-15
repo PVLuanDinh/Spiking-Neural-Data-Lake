@@ -525,7 +525,10 @@ def _pose_part(
     projections = {str(i): {"feed": [0.0] * 256, "return": ret} for i in range(units)}
     schedule = tuple(tuple(tuple(e) for e in ep) for ep in problem.teach_epochs(seed, 8 * epochs))
     if shuffle_labels:
-        schedule = shuffle_schedule_labels(schedule, seed)
+        shuffle = (
+            shuffle_schedule_labels_t131 if reader_code in ORDER_CODES else shuffle_schedule_labels
+        )
+        schedule = shuffle(schedule, seed)
     brain.grower.pose_taught(
         brain,
         problem,
@@ -635,7 +638,12 @@ def _open_composite(brain, seed):
     from snn_data_lake.readout.taught_problems import PROBLEMS
 
     ledger = brain.grower.ledger
+    brain.grower._refuse_live_home()  # pose_taught's guards (code-lens fold 6)
     before = ledger.values
+    if before is not None and before != taught_values():
+        raise D2Refused(
+            "the ledger runs under values other than taught_values(); no composite opens"
+        )
     ledger.values = taught_values()  # as pose_taught sets it
     try:
         ledger.open_composite(
@@ -644,7 +652,25 @@ def _open_composite(brain, seed):
         )
     finally:
         ledger.values = before
-    return ledger.composite(D2_PROBLEM)
+    return _composite_record(ledger)
+
+
+def _composite_record(ledger):
+    """The composite row plus each member's open budget, n_codes, state and spend (G3 condition: every
+    budget is `first`, evidenced per member, never beta)."""
+    row = ledger.composite(D2_PROBLEM)
+    members = {}
+    for p in row["members"]:
+        r = ledger.ledger(p)
+        members[p] = {
+            "budget": r.budget,
+            "n_codes": getattr(r, "n_codes", None),
+            "state": r.state,
+            "spend_units": r.spend_units,
+        }
+    from snn_data_lake.growth.grower import taught_values
+
+    return {**row, "member_rows": members, "first": taught_values().first}
 
 
 def _bind_q(brain, seed, *, w0=Q_W0, n_units=Q_UNITS, m_out=Q_M_OUT):
@@ -659,7 +685,7 @@ def _bind_q(brain, seed, *, w0=Q_W0, n_units=Q_UNITS, m_out=Q_M_OUT):
     problem = PROBLEMS[D2_PROBLEM]
     labels = list(brain.brain._ixn.responses)
     ledger = brain.grower.ledger
-    ledger.open_problem(problem.id, problem.n_teach_codes(0))
+    ledger.open_problem(problem.id, problem.n_teach_codes(seed))
     first = 1 + max([r["unit_id"] for r in ledger.units()] or [-1])
     units = tuple(
         GrownUnit(first + i, (0.1,) * 52, 0.5, 12, 1, (0.0,) * len(labels)) for i in range(n_units)
@@ -864,6 +890,7 @@ def part_release(answers, labels, margins, shuffled_acc):
     return {
         **out,
         "passed": all(barred.values()) and shuffled_acc is not None,
+        "n": n,
         "acc": acc,
         "chance": chance,
         "shuffled_acc": shuffled_acc,
@@ -880,13 +907,22 @@ POOLED_SHUF_CELLS = 16
 def pooled_shuffled(records):
     """T131's pooled release clause (c) over a block's records: -> {"pooled", "cells", "passed"}. Each
     record's two parts' shuffled-label twin accuracies (scored against the true labels, equal event counts)
-    are pooled; passed iff all 16 cells are present and the mean is < 0.625. A missing cell fails."""
-    accs = [
-        r.get("part_release", {}).get(p, {}).get("shuffled_acc") for r in records for p in Q_PARTS
-    ]
-    ok = len(accs) == POOLED_SHUF_CELLS and all(a is not None for a in accs)
+    are pooled; passed iff all 16 cells are present, each has exactly RELEASE_N events and no answer
+    outside the task's labels, and the mean is < 0.625. A missing cell fails. The caller names the 8
+    read records."""
+    cells = [r.get("part_release", {}).get(p, {}) for r in records for p in Q_PARTS]
+    accs = [c.get("shuffled_acc") for c in cells]
+    ok = (
+        len(cells) == POOLED_SHUF_CELLS
+        and all(a is not None for a in accs)
+        and all(
+            c.get("n") == RELEASE_N for c in cells
+        )  # equal events: the cell mean is the event pool
+        # a twin answering outside the task's labels scores 0 and would help the pool pass: barred
+        and all(c.get("shuffled_outside_share") == 0.0 for c in cells)
+    )
     pooled = sum(accs) / len(accs) if ok else None
-    return {"pooled": pooled, "cells": len(accs), "passed": ok and pooled < POOLED_SHUF_BELOW}
+    return {"pooled": pooled, "cells": len(cells), "passed": ok and pooled < POOLED_SHUF_BELOW}
 
 
 def _part_held(brain, seed, problem_id):
@@ -919,6 +955,31 @@ def _part_held(brain, seed, problem_id):
             top = sorted(drives)
             margins.append(top[-1] - top[-2])
     return answers, labels, margins
+
+
+T131_SHUF_LABELS = ("GREET", "GOAL")
+
+
+def shuffle_schedule_labels_t131(schedule, seed):
+    """T131's shuffled-label teaching (ORDER-CODE-PREDATA-1215.md, rule-shuf; lens C fold 4): every
+    teach episode's LAST turn gets a fresh `Random(seed + 7001).choice(["GREET", "GOAL"])`, drawn in
+    schedule order; texts, roles, order and all other turns unchanged. Refuses a schedule whose labels
+    are not GREET/GOAL (the null was sized for that pair)."""
+    import random
+
+    rs = random.Random(seed + 7001)
+    out = []
+    for epoch in schedule:
+        eps = []
+        for ep in epoch:
+            last = ep[-1]
+            if last[2] not in T131_SHUF_LABELS:
+                raise D2Refused(f"T131's shuffle needs GREET/GOAL labels, got {last[2]!r}")
+            eps.append(
+                tuple(ep[:-1]) + (type(last)(last[0], last[1], rs.choice(list(T131_SHUF_LABELS))),)
+            )
+        out.append(tuple(eps))
+    return tuple(out)
 
 
 def shuffled_twin_accuracy(seed, problem_id, *, units=135, epochs=1, reader_code=None):
@@ -969,7 +1030,9 @@ def q_gate(rec):
         and all(r["passed"] for r in rec["part_release"].values()),
         "weights_moved": rec["max_dw"] > GATE_FLOOR,
         "out_positive": rec["max_out"] > 0.0,
-        "tshuf_material": rec["tshuf_effect"]["material"],
+        # an identity shift (no delivered pair changes) is never material (code-lens fold 1)
+        "tshuf_material": rec["tshuf_effect"]["material"]
+        and rec["tshuf_effect"].get("slot_share") != 0,
         "intact_ne_neuter": ans["INTACT"] != ans["NEUTER"],
         "intact_ne_reset": ans["INTACT"] != ans["RESET"],
     }
@@ -988,6 +1051,7 @@ def composite_dev(
     import time
 
     from snn_data_lake.engine.brain import make_brain
+    from snn_data_lake.growth.growth_loop import LedgerError
     from snn_data_lake.readout.taught_problems import PROBLEMS
     from snn_data_lake.substrate import home
 
@@ -1066,8 +1130,11 @@ def composite_dev(
             )
             rec["accuracy"], rec["answers"] = acc, ans
             rec["gate"], rec["gate_failed"] = q_gate(rec)
+            rec["composite_budget_end"] = _composite_record(brain.grower.ledger)
         except D2Refused as exc:
             rec["refused"] = str(exc)
+        except LedgerError as exc:  # COMPOSITE_BUDGET_MISMATCH / a refused open: the seed is VOID
+            rec["void"] = str(exc)
         finally:
             brain.close()
             del brain
