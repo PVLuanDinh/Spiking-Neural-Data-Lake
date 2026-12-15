@@ -2461,3 +2461,27 @@ are judged on the served id only. The receipts carry `multi_problem_port` and `j
      are blocked on G2's cap4d line (PR 101), its flip, and the join of the PR 86 and PR 103 stacks.
    - R8 at the binder level. G3's reds cover it at the pose.
    - The TRAIN pose amendment.
+
+**N39.6a Folds (2026-12-15; lens A and lens B, both CONFIRM WITH FOLDS). Where these differ from N39.6, they govern.**
+1. **R2/R11 rescoped.** The built reds run two identical CARRIED sittings at rate None, so they show that the
+   bound m_r equals `bound_m_r(None)` and that two sittings give equal pose dicts. The following are still OWED:
+   - parity across distinct arm modes, shams and controls;
+   - the same at a set harness rate equal to TRAIN's (condition (i));
+   - a seed-derived field that differs.
+2. **R9 rescoped.**
+   - G10's R9 shows the carry half: the fixture TRAIN units are in the served actor's population at close.
+   - It now also runs G3's judge spies, and they show no other problem id judged and no trial, retire or
+     consolidate.
+   - The port-off-boot half is shown by G3's red (test_g3_n39_served_port.py, R-B3c) at G3's fixture pose.
+   - `judge_skipped == ["ii.xor"]` lists the other actors. It is not proof that the judge was limited.
+   - G3's "R9 rescoped" in 995ff8849 refers to G3's own red, not to this one.
+3. **Added to the owed list.**
+   - (a) N39.0 and N39.1 item 6 give the TRAIN pose `units []`. Under condition (ii), a unit-less TRAIN pose on
+     an empty port home founds it, and F8 then refuses the next bind. The TRAIN pose amendment must settle
+     this (TRAIN binds with units first) before any seed.
+   - (b) N37.8's read-level carry red: a served sitting READS units admitted in TRAIN. Membership is not
+     enough. The P3 lapse rule depends on that red.
+   - (c) The P3 recommendation's other conditions:
+     - the port flag's expiry (2026-12-31), re-dated to Luan's answer;
+     - the "first Brain use" ruling, owed before the first real sitting;
+     - the Brain's own refusal of a live port.
