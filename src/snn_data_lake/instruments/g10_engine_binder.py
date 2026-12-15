@@ -105,6 +105,23 @@ def _dense(problem):
     return pg.is_generated(problem) and pg.parse(problem)[0] in pg.DENSE
 
 
+def check_cap4d_menu(problem, settings):
+    """N38.6 (G3 F4 condition (d), 2026-12-15): a dense capacity sitting carries only the rate and the
+    chooser values, checked BEFORE the examinee starts, so a sitting that binds nothing is covered too. The
+    rate must be a float: the posed door turns a bool into a float, so a bool is refused here, upstream."""
+    if not _dense(problem):
+        return
+    off = sorted(
+        k for k in settings if k not in (RATE, FROM_RECORD) and not k.startswith("selfbuild.")
+    )
+    if off:
+        raise BinderRefused(f"SEED VOID: {problem}: settings off the cap4d menu: {off}")
+    if type(settings.get(RATE)) is not float:
+        raise BinderRefused(
+            f"SEED VOID: {problem}: {RATE} must be a float, got {settings.get(RATE)!r}"
+        )
+
+
 def check_reader_rate(problem, settings, receipt, witnessed=False):
     """N38.4 witness (G3 rate-path design r1 F3, 2026-12-15). `receipt` is the EXAMINEE's own receipt (its
     stderr line), not the driver's. The bound rate must equal the rate in force exactly (both are float64
@@ -305,6 +322,7 @@ class EngineBinder:
             "split": SPLIT,
             "cap": self.cap,
         }
+        check_cap4d_menu(problem, settings)  # before the examinee starts
         argv = self.engine.examinee_argv(copy, settings)
         baseline = lake_baseline(
             copy

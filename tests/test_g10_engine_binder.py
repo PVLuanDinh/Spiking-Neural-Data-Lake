@@ -486,3 +486,15 @@ def test_red_an_unparseable_examinee_receipt_voids_the_seed(root, monkeypatch):
         with pytest.raises(gb.BinderRefused, match="SEED VOID"):
             b.begin(INITIAL, 0)
         assert b.void
+
+
+def test_red_a_cap4d_sitting_off_the_menu_refuses_before_anything_binds():
+    gb.check_cap4d_menu(DENSE, {NAME: 0.2, "selfbuild.step_size": 0.1, gb.FROM_RECORD: True})
+    gb.check_cap4d_menu(
+        IDS[0], {NAME: True, "growth.batch_size": 4}
+    )  # not a dense id: not this rule
+    with pytest.raises(gb.BinderRefused, match="off the cap4d menu: \\['growth.batch_size'\\]"):
+        gb.check_cap4d_menu(DENSE, {NAME: 0.2, "growth.batch_size": 4})
+    for bad in (True, 1, None, "0.2"):
+        with pytest.raises(gb.BinderRefused, match="must be a float"):
+            gb.check_cap4d_menu(DENSE, {NAME: bad})
