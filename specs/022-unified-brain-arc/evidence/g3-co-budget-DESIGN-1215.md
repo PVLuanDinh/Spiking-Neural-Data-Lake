@@ -1,4 +1,4 @@
-# G3 co-budget: several composites on one ledger, without beta (design r0, 2026-12-15)
+# G3 co-budget: several composites on one ledger, without beta (design r0, 2026-12-15; r1 sec 6: (a) WITHDRAWN, nothing built)
 
 Owner: G3 (PR 102). Asked by the coordinator (21:24Z): design only, lenses A and B, BETA stays None. For the held-out
 exam's multi-task sittings (g10-heldout-exam-DESIGN-1215.md sec 5: "at the end of a multi-task sitting (X2 onward),
@@ -86,3 +86,44 @@ ledger to budget several. This note proposes how, without inventing the growth f
   would repeat the shared parts' spend).
 - Q4 Does the "constraint in force" sentence argue against (a)? It budgets a declared task set up front, which is an
   exam's shape; the engine's live path keeps one problem at a time.
+
+## 6. r1: lens rulings (2026-12-15 ~23:35Z). Option (a) WITHDRAWN; nothing is built
+
+Lens A (claim integrity): DO NOT BUILD (a). Lens B (code as built): BUILDABLE WITH CHANGES. Joint outcome, under the
+2026-12-11 rule (A's integrity finding governs whether to build; B's findings govern how, if ever revived):
+
+- **(a) is withdrawn.** Several separately scored Qs opened at `first` on one ledger is pre-opening under (h) point 9,
+  whatever row declares it (A1). r1's single composite was allowed because Q and its parts are ONE task; several Qs
+  with different rules are separate tasks (exam sec 6), so Q2..QN are "second growing problems" at `first`.
+- **No consumer (A2):** X1 runs one task per throwaway home (B-H3); X2 needs composite-as-part (COMPOSE_AS_PART kept by
+  (a)); exam A3 pins one opaque id `hx.draw`, which (a)'s "repeated Q" refusal would block.
+- **P4b (A3):** the sec 5 end-of-sitting re-read is cold, label-free and writes no ledger row; it needs no co-budget.
+  Cross-task forgetting under sequential teaching is exactly the sequential budget beta answers. A task found
+  forgotten is reported P4b red and never re-taught in the sitting (a repair is budgeted growth, needs beta).
+- **Claim (A4):** under (a) every budget is the flat `first`, the same signal as (c); the r0 case against (c) applies
+  to (a). Any report under a flat budget says "units grown is a count under a flat cap, not a 'grow only if needed'
+  read against a budget".
+- **Luan's constraint (A5):** (a) needs the task set known up front, an exam-shaped switch in the engine budget; the
+  constraint argues against it. (b) fits "select first, grow only if needed".
+- **Shape to aim for: (b)** reuse-only Q over solved parts, recorded as the X2 follow-on. Its blocker is restated (B6):
+  not the bind (nothing at bind reads a budget; `_bind_q` writes an unchecked spend row of Q_UNITS = 1, and Q never
+  grows: COMPOSE_NO_ATTEMPT growth_loop.py:606-607/1445-1446), but the open: `open_composite` refuses a second composite
+  (467-468), a member already open (473-475) and budget < n_codes (D5, 476-480, budget_for 554-557); a budget-0 Q would
+  also carry that spend row of 1 > budget. (b) waits on the X2 composite-as-part design.
+- **Until (h) or (b): the multi-task sitting waits.** One composite per ledger stays.
+
+Corrected citations (B1, at bce0edfe3): open_composite 436-491; FLAT_FIRST 443-444; COMPOSE_AS_PART 457-461;
+COMPOSE_PARTS 462-466 (the pin to (ii.xor, ii.twin) is `CQ_PARTS`, taught_problems.py:181 on the G5 branch); one per
+ledger 467-468; positive-spend 469-472; already open 473-475; baseline 362-385; composite_groups 407-427;
+composite_bind_check 1834-1849; readiness 2668-2694. Scope note (B): g5_part_d2, compose_bind_check and the registered
+compose problems are on the G5 line (claude/g5-exam-b3a-1215), not in PR 102's tree.
+
+Kept for any revival of a multi-Q rule (B2-B5, B7; A6 and A's missing reds): one `composite` row per Q plus a
+rewritten `composite_groups` (a part with `sitting` satisfies every composite row of its sitting; else
+COMPOSITE_TORN / SITTING_TORN; r0 rule 3.1 alone is COMPOSITE_TORN on first read, probe-confirmed); baseline excludes
+every sitting member from plain entries and adds one entry per sitting (r0 would count one solved part alone: baseline
+45 in B's probe); a one-Q sitting is a different row shape from open_composite, which stays byte-unchanged; reds S8
+bind tie per Q, S9 no per-part entry, S10 both torn shapes, S11 compose_preflight unchanged, S12 sitting and composite
+rows exclusive, S13 restart at every crash point; readiness names BETA once a member solved (as c11); a declared Q
+never posed voids the sitting; (h) point 10 extended to `sitting` rows; a sitting with any P4b red never enters
+baseline(); A3 no examinee-side key varies with the rule.
