@@ -18,8 +18,8 @@ def _runner():
 
 def test_the_runner_refuses_a_seed_outside_the_claimed_list():
     rr = _runner()
-    assert rr.SEEDS == tuple(range(9640, 9648))
-    for bad in (BRAIN_SEED, 9001, 9002, 9639, 9648, 9700):
+    assert rr.SEEDS == tuple(range(9380, 9388))
+    for bad in (BRAIN_SEED, 9001, 9002, 9379, 9388, 9640, 9700):
         with pytest.raises(rr.ReachRefused, match="REACH_SEED"):
             rr.run_cell(bad, "c1d", "ii.xor")
 
@@ -84,12 +84,12 @@ def test_a_fault_at_any_seed_faults_the_cell_and_two_faulted_cells_are_inconclus
 
     full = [row(s, c, True) for s in rr.SEEDS for c in rr.CELLS]
     assert rr.read_rows(full)["outcome"] == rr.NOT_RARE
-    some = [row(s, c, c == rr.DECIDING[0] or s < 9643) for s in rr.SEEDS for c in rr.CELLS]
+    some = [row(s, c, c == rr.DECIDING[0] or s < 9383) for s in rr.SEEDS for c in rr.CELLS]
     assert rr.read_rows(some)["outcome"] == rr.RARE  # 3 of 8 in cells 2-3, 8 of 8 in one cell
-    one = [row(s, c, True, ok=not (s == 9640 and c == rr.CELLS[0])) for s in rr.SEEDS
+    one = [row(s, c, True, ok=not (s == 9380 and c == rr.CELLS[0])) for s in rr.SEEDS
            for c in rr.CELLS]  # fmt: skip
     assert rr.read_rows(one)["faulted"] == [list(rr.CELLS[0])]
-    two = [row(s, c, True, ok=not (s == 9640 and c in rr.CELLS[:2])) for s in rr.SEEDS
+    two = [row(s, c, True, ok=not (s == 9380 and c in rr.CELLS[:2])) for s in rr.SEEDS
            for c in rr.CELLS]  # fmt: skip
     assert rr.read_rows(two)["outcome"] == rr.INCONCLUSIVE
     with pytest.raises(rr.ReachRefused, match="REACH_ROWS"):
@@ -103,8 +103,8 @@ def test_zero_births_and_phi_zero_count_as_no_reach_with_denominator_eight():
         for c in rr.CELLS:
             rows.append({
                 "seed": s, "P": c[0], "R": c[1], "label": rr.REACH_V1,
-                "plant": {"solved": True, "BETA": 4}, "zero_births": s >= 9644,
-                "phi_npos": 0 if s == 9643 else 1, "feat_diff_eps": 1, "drive_diff_eps": 1,
+                "plant": {"solved": True, "BETA": 4}, "zero_births": s >= 9384,
+                "phi_npos": 0 if s == 9383 else 1, "feat_diff_eps": 1, "drive_diff_eps": 1,
                 "ans_diff_eps": 0, "lines_diff": [1], "n_eps": 4,
                 "instrument": {"zero_repeat": True, "v1_repeat": True, "feed_restored": True},
             })  # fmt: skip

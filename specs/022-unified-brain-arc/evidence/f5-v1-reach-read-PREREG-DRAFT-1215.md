@@ -56,13 +56,11 @@ not end-to-end (nothing is re-grown with zero columns).
 
 ## 2. Seeds
 
-Proposed 9640-9647 (8 fresh brain seeds in G3's SEED_BLOCK), pending the coordinator's board check and claim.
-9700-9707 (p0/r1) was refused by the board: SHOWCASE-EXP numpy label-shuffle seeds 9700+s (SEEDS.md lines 91, 153).
-Repo check of 9640-9647 (Dec 15, origin/main, PR 23, PR 89, PR 102 and claude/design-rows-docs-1205; .py/.md/.txt/.toml):
-no seed use, only decimals (0.9647) and reviewer issue numbers. Seed bases seen in those refs: 9000, 9100, 9200, 9300,
-9400, 9500, 9700, 9800 (proposed), 9900 (+offset); no 9600 base. 9600-9607 appears only as a unit-test argument
-(test_growth_campaign preflight) and 9696 as a dev seed. The board keeper's 9567-9574 sits near D4's counted 9500+r
-(n0 up to 60) and SHOWCASE init 9500+s; 9812-9819 sits on EAR-CLEAN's proposed 9800+s base; both passed over.
+Seeds 9380-9387 (8 fresh brain seeds in G3's SEED_BLOCK), CLAIMED on the board: SEEDS.md line 176, appended
+2026-12-15T23:00:19Z (SEEDS.md sha256 cb47ace5d4361d1ee64338de9566482a0bcb5d52dd9d85d890b04b9ff3aa3c49 after the append,
+176 lines), with the note that 9001/9002 are exposed by lens B probes and never counted. Refused before the claim:
+9700-9707 (SHOWCASE-EXP numpy seeds 9700+s, lines 91/153), 9640-9647 (RIW r1 block 9599-9699, line 79). Repo check of
+9380-9387 (main, PR 23, 89, 17, 14, design-rows-docs-1205): no hit; nearest base SHOWCASE aug 9300+s, s <= 11.
 Any substitute excludes BRAIN_SEED, 9001, 9002 (exposed by lens B probes, never counted) and every seed spent or
 claimed on the board. Pinned with the runner sha in the record before the first run. Excluded from any later r2
 confirmation. Each seed runs all six cells: 48 runs. A crash re-runs the SAME seed and cell, never a new seed.
@@ -120,4 +118,4 @@ functions, drive is a ceiling; B8 cost 7-11 s; B9 R without law block, feed swap
 r1 -> r2 (A+B re-confirm on 4a8cefa82: A CONFIRM WITH CHANGES, B MATCHES WITH GAPS): ii.xor episode count (4) added;
 fault unit = whole cell, counted over six cells; r2 gain formula written before per-seed figures open, evaluated on
 disjoint seeds; substitute-seed exclusions restored; (a)/(b) disagreement seeds listed, never rescored. Seeds moved
-9700-9707 -> 9640-9647 (board refusal).
+9700-9707 -> 9640-9647 -> 9380-9387 (two board refusals; claimed line 176).
