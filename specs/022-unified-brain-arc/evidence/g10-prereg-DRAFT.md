@@ -2613,3 +2613,57 @@ learned half, so that a later unit-less bind joins?
   join refuses. Recommended: on the port stream the rate lever is frozen at the run seed's starting rate, and
   N38.2's other levers (step, floor, out step) remain. The alternative (G3 code) is a join that compares the rule
   apart from `lr`, plus an A+B ruling that a rate change is not a new rule.
+
+**N40.6 r2: lens A and lens B round 2 (both CONFIRM WITH FOLDS), folded; N40 CONFIRMED for build, with blocker B7 open (2026-12-15). Where r0 or r1 differ, r2 governs.**
+1. **Corrections.**
+   - AMNESIC is struck from N40.5 items 2 and 3. The binder refuses any engine that is not CARRIED
+     (g10_engine_binder.py:529-530), and `budget_rule` refuses AMNESIC (engine_generation.py:753-754).
+   - The fact that there is one TRAIN id per generation comes from problem_generator_pure.py:194-210 and
+     `CAP_ROLES` (:329).
+   - The TRAIN `seed` passed to `pose` is the engine's `e.seed` (g10_engine_binder.py:701), and it is equal
+     across arms. It is not the admission seed of N40.1 item 4.
+   - "Admitted" in N40.5 item 1 means COMMITTED. An admit inside a discarded trial leaves `learned` None.
+2. **Q1 ruled: NO CARRY SUBSTRATE is a SEED-LEVEL outcome, decided by the driver (B's form; it meets A's
+   conditions).**
+   - On a CARRIED home only generation 0 founds. Under N37.6's equal pins, generation 0 is identical across arms,
+     shams and controls, so the event comes before any treatment.
+   - After generation 0's TRAIN, and before any later bind, the driver reads the carried home. If
+     `population.learned` is None or the committed units are 0, the run seed reads NO CARRY SUBSTRATE.
+   - That seed is excluded from every keep contrast, without bias. It is reported with its denominator and
+     never scored as "not kept".
+   - It counts toward the seed-level stop: if it occurs on 2 of the first 4 run seeds, the stream is BLOCKED
+     and returns to A and B.
+   - Owed red: generation-0 population digests are equal across arms.
+   - Any F8 refusal that still reaches a TRAIN bind or an examinee is a SEED VOID (a protocol disagreement).
+     N39.6 (i) and (ii) are unchanged, so no override is needed. Under r1, an F8 on the TRAIN side would escape
+     run_stream as a ValueError (engine_generation.py:679, 1004); the driver's check runs first.
+3. **Q2 is NOT settled; it becomes BLOCKER B7 (G3 and A+B).**
+   - Both lenses agree that `held` = the home's earlier SOLVED TRAIN ids is the intended guard (N37.5).
+   - B found that `as_held` sets `assert_silent=True` (growth_loop.py:2290). `_backstop` (grower.py:1783-1805)
+     then refuses any new unit that fires on an earlier TRAIN id's texts, and on cap4d every id shares the 52-rank
+     code. The guard is therefore an anti-carry filter, and its refusal closes the problem as REFUSED.
+   - Recommended: a held mode that reads retention (the earlier solved ids' answers unchanged) without the
+     silence assertion. This needs G3 code and an A+B ruling, and the dated "refused on a Brain" line in the
+     Held docstring must be reconciled.
+   - Until B7 lands, the TRAIN pose passes no `held`, and every cap4d result is labelled "retention guard OFF
+     (B7)". That label is not N37.5's guard.
+   - Disclosed cost when B7 lands: `Held` is rebuilt every generation for g-1 ids, about linear in g per attempt.
+   - Owed reds: `report=` is passed (grower.py:1542); a solve snapshot exists for each held id (1478);
+     `after_attempt` is not None for a TRAIN pose with a solved predecessor; a held run on a port TRAIN pose.
+4. **Q3 ruled: the rate lever is FROZEN on the port stream.**
+   - `_return_rule` includes `lr` (posed_problem.py:2419-2433), and `_join` compares the whole rule (:2608). A
+     kept rate change would refuse the next join, including a fork's (engine_generation.py:1153).
+   - N38.2's "step, floor, out step" are ways the one `lr` acts, not separate levers. Freezing the rate freezes
+     all of them. Under N34 the rate is LOOP's ONLY cap4d lever, so on the cap4d port stream LOOP has no lever.
+   - BLOCKED, not run, on that stream: every rate-lever read, namely N32's claim, LOOP against FIXED,
+     TUNED-FIXED, rung 2, the best-rate crossover and E6.4. Only rung 1 survives.
+   - `check_cap4d_menu` must refuse, on the port stream, any rate other than the run seed's starting rate, with
+     a red. T3 gains a fork case.
+   - The way to unblock is G3 code (a join that compares the rule apart from `lr`) plus an A+B ruling that a rate
+     change is not a new rule.
+5. **N40 is CONFIRMED for build.** Lenses A and B confirmed it over two rounds (2026-12-15), with every fold
+   above made. Under the owner's rule of 2026-12-11, it proceeds on their recommendation and is reported after.
+   It is pre-data and names no seed.
+   - Build now: `train_pose`, the driver's NO CARRY SUBSTRATE check, the frozen-rate refusal, and reds T1, T2,
+     T3 (with forks), T4 (with restart), T6 and T7.
+   - Waiting: T5, until the flip and join; and the held guard, until B7.
