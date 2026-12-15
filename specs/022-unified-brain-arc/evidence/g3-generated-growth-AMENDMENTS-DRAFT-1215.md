@@ -232,3 +232,41 @@ Each point names the round-2 finding it answers (A M-n, B Mn).
 9. Unchanged from r1: diagnosis OFF (GATE10); scorer owns order; no unserved text (gen splits = taught texts);
    TRAIN grows pre-frozen on the carried home, sittings grow on discarded copies.
 Size: (m) r2 ~450-550 lines + reds (loop branch, pull adapter, protocol, drain, binding kind, driver digest check).
+
+### (m) r3: lens round 3 folded (A and B CONFIRM WITH CHANGES, blocking items answered here). Amends (m) r2.
+- R1 (A F1, B4). **Served teaching is never inside a trial.** Under `scorer_v1` every served teach turn is taught
+  on the COMMITTED posed actor; a trial bracket (`_open_trial`/`trial_discard`) wraps only a batch's admission,
+  and a refused or discarded trial retires the batch, never served teaching. **The held retention guard is OFF on
+  `scorer_v1` sittings** (G3 rule change, stated): its reads would use other ids' unserved texts with
+  examinee-computed labels. `bind_engine` builds no RetentionSets for other actors on this path. Retention of
+  the home stays judged where it is today, on the carried home in TRAIN (pre-frozen, guard on). Red: a held copy
+  with a refusing guard leaves every served turn's teaching in place. `SittingClosed` inside an open trial
+  discards the trial (batch retired, spend row stands) before CLOSED_SERVED.
+- R2 (B1). **Served constructor path.** `CanonicalGrowthAdapter.served(owner, problem, *, n_codes, ...)` sets the
+  served mode BEFORE the item build and skips growth_loop.py:1726-1739; `n_codes` comes by argument (cap4d: 4,
+  a family constant), never from `problem.items`/`teach_epochs`. The complete-item-set check moves to the first
+  full served epoch: distinct served teach texts == n_codes and every label in the responses, else the sitting
+  refuses. `pose_taught`'s `n_codes` setdefault is not reached on this path (red: `pg.label` and
+  `problem.items` raising do not fail a served sitting).
+- R3 (B2). `grown_source` rebuilds its items on EACH draw from the de-duplicated served (text, label) pairs.
+- R4 (B3). `bind_engine` and posed_problem.py:985-1012 accept one more config form, `{"schedule": "scorer_v1",
+  "job": digest, "projections": ...}`, and nothing else new. `TaughtSitting` refuses a non-tuple schedule (red: a
+  string schedule no longer passes the equal-epoch check on characters).
+- R5 (B5). The job digest is an HMAC under a random key that never leaves the driver; the examinee gets the HMAC
+  only and cannot recover the seed; the driver recomputes and compares before counting the row.
+- R6 (B6, A F3). The served solve writes `record_attempt(pid, False, ..., served_solved=True)`; the commit body's
+  `solved` is False on this path and `served_solved` carries the flag.
+- R7 (B7). Turns are handled exactly as today's callbacks (route every turn, teach only labelled final turns);
+  the served attempt keeps a one-message lookahead: an epoch ends at the first READ after its teach turns, or at
+  `done`/`spent`. READ turns are learning-off and never enter the served items (A F4).
+- R8 (B8). **Every charge is made by the worker.** `TickBudget` is touched only on the worker thread; a charge
+  the main thread needs (e.g. `growth_evals`, if G10 adopts it) is a CHARGE(n) message the worker applies before
+  releasing the next turn, answering SPENT if B cannot pay.
+- R9 (B9). ABANDON ends the sitting by the examinee process exiting; the scorer sees EOF and records it
+  abandoned. Red.
+- R10 (B10). The served attempt is a separate body; the pre-frozen `attempt` and its whole-call lock stay
+  byte-identical (red).
+- R11 (A F2). Point 8's G10 values gain: (iv) TEACHING also moves from the chat learner to the posed actor; (v)
+  the stop rule: sitting growth stops at the first served solve even if the scorer's read then fails; (vi) no
+  retention guard inside a sitting (R1).
+Size: (m) r3 ~550-650 lines + reds.
