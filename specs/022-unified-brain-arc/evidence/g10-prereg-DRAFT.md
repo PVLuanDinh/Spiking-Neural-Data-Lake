@@ -1970,3 +1970,36 @@ satisfied: this amendment comes before any pilot seed.
 - The runner design's E6.3 row (`g10-pilot-runner-DESIGN-1215`): VOID and REFUSED = not PASS, the reserve trigger
   (VOID only, after E6.7), and E5.12's new presentation-cap field.
 - Section 16a's state for row 7: a dated line citing N35.
+
+## 25. Dated amendment N36 (2026-12-15, PRE-DATA for the new check, r0, for A and B): the cap4d shift check cannot read on a bare learner
+
+Where E5.13' or the shift design's section 4 differ from this section, N36 rules. Nothing above is edited.
+
+**What happened.** The shift check ran once (seeds 54048-54055, worlds 300-307, PR 86 c26786d2c) and every one of
+7,392 sittings was unsolved at the cap: the check walked the bare readout, and every cap4d id is proven CAPACITY
+(no readout setting solves it). Record: `g10-cap4d-shift-check-1215/RESULT.md`. Label: positive control FAIL by
+construction, shift NOT READABLE, check count 1. Seeds and worlds are SPENT and EXPOSED.
+
+**N36.1 Neither E5.13' FAIL branch is taken.** "No shift" is not taken (the shift was never tested, and it would
+void rung 2's TUNED-FIXED on a broken instrument). The one "rebuilt once" allowance is not spent (no new lever is
+warranted). The check is re-run with the SAME lever (L-MET, s = 6, DENSE_G 20) on a learner that grows. The check
+count becomes 2; the rebuild allowance stays for a real FAIL.
+
+**N36.2 Learner.** The G3 arm path (`growth_campaign.ArmLearner` with its growth context, as `g10_shared_weights`
+runs it on capacity ids), labelled "arm path, not engine binding". Not witness-planted (planted outputs solve at
+the minimum, which fails P2 by construction and measures no rate; planted runs are fixture reds only). The engine
+path cannot grow inside a sitting until T6b; the pilot's E6.4 LIVENESS stays its engine-path repeat.
+
+**N36.3 Owed before any new seed.**
+- (a) A red that `readout.learning_rate` reaches the growing learner's cost (the rate is the check's only knob).
+- (b) A feasibility look: one or two cap4d sittings on the arm learner, on spent 54048 / world 300 or an exposed
+  world (0 or 1), solved inside the cap. If cap 320 is not enough with growth, the cap change is its own dated line.
+- (c) A code refusal: the positive control reads NOT READABLE (never FAIL) when no unit was admitted across the
+  sittings; the same guard on the pilot's E6.2 (`g10_pilot.step_positive`) and on E8's run half on any capacity
+  family, so E5.2 (growth inside a sitting, T6b) becomes a code check, not prose.
+- (d) Positive control: 8c item 7's 7-of-8 line, unchanged.
+- (e) 8 fresh dev seeds from the board and new check worlds outside 200-223, 300-307 and 400-423, with a table
+  commit and goldens before the read.
+
+**N36.4 The cap4r pilot.** Its E6.2 has the same flaw today (the engine binder teaches the bare learner, no growth),
+held back only by E5_SHOWN. N36.3 (c)'s guard makes it fail closed.
