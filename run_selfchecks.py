@@ -201,6 +201,7 @@ CORE = [
     "readout.g5_part_d_adaptors",  # T113 (G5) Part D D.2/PD-R3 (GAP7 c7: moved from instruments): the read-out-only DELTA/PC/SOM adaptors' reds (adopted rules, no widen, refusals, PC's twin, SOM0's BMU-only)
     "instruments.g5_part_d_cells",  # T113 (G5) Part D D.1-D.5: the cell runner's halts, determinism, PRODNEUTER == NOTUNE and the seed-block refusal (fixture RNG seeds only)
     "instruments.readout_staleness",  # 022 L1b-STALE (T121): the R3 operator norm/INERT checks and a rotation, numpy only, no brain, < 1 s
+    "instruments.readout_contest",  # T131: the readout-encoding contest runner's paths on synthetic masks (T0 red fires, T1 separates the rank reader from the event reader); no pool, no contest seed
     "instruments.g5_part_d_reading",  # T113 (G5) Part D D.4: the reader of the registered reds PD-R0..R3 over per-seed accuracy records; bare == its constructed-red self-check (pure, no Brain/pool)
     "sensorimotor.lca_sparse_coding",
     "readout.predictive_coding",
@@ -226,6 +227,7 @@ CORE = [
     "readout.inseparable_problem",  # GAP7 c5: the problem vocabulary + encoder moved out of instruments.inseparable_mapping; NO __main__ -- import smoke only; instruments.inseparable_mapping's self-check and tests/test_inseparable_mapping.py pin it
     "readout.interaction_learning",
     "readout.posed_problem",
+    "readout.event_code",
     "sensorimotor.recognizer_bank",
     "growth.neuron_zoo",
     "faculties.access_consciousness",

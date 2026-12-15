@@ -1,0 +1,1 @@
+{"seed": 49972, "cand": "Fa", "data": "inter", "n": 2048, "runner_sha256": "4de81a48fb472e541172285ea9e26245ffdc72fe165a8a80e60159cd400c29ba", "reader_sha256": "2e123eebb985a04d9d127685a5f1053e7bfb26629837cbfe79aa2499d2975373", "plain": {"a_acc": 1.0, "b_acc": 1.0, "t3_acc": 1.0, "t3_bal": 1.0, "t3_items": 160, "buffer_items": 560}}

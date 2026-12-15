@@ -1,0 +1,17 @@
+from snn_data_lake.readout import taught_problems as tp
+seed=8000
+def texts(p):
+    v={}
+    for ep in p.episodes(seed,"validation"): v.setdefault(ep[-1].text,set()).add(ep[-1].label)
+    t={}
+    for epoch in p.teach_epochs(seed,1):
+        for ep in epoch: t.setdefault(ep[-1].text,set()).add(ep[-1].label)
+    return v,t
+for P1 in ("ac1d","i.S0C0"):
+    v1,_=texts(tp.PROBLEMS[P1])
+    for P2,p2 in tp.PROBLEMS.items():
+        if P2==P1: continue
+        _,t2=texts(p2)
+        sh=[x for x in v1 if x in t2]
+        conf=[x for x in sh if v1[x]!=t2[x]]
+        print(P1,P2,"P1 val probes",len(v1),"shared with P2 teach",len(sh),"label-conflicting",len(conf))

@@ -1,0 +1,32 @@
+"""T131 run kit: runs the FkK64 block (tb3) then the growth block (tg), 4 processes, resumable.
+Usage (repo root of a checkout of claude/project-thread-6ycc2d at the kit commit):
+    python docs/handoff/readout-encoding/t131-run-kit/run_kit.py.txt OUTROOT [PROCS]
+A job is done when OUTROOT/<block>/fix_<cand>_<data>_<seed>.json exists; others (re)run from the start.
+Extract cloud-done.tar.gz into OUTROOT first so finished cloud runs are skipped."""
+import os, subprocess, sys, time
+from concurrent.futures import ThreadPoolExecutor
+
+KIT = os.path.dirname(os.path.abspath(__file__))
+OUT = os.path.abspath(sys.argv[1])
+PROCS = int(sys.argv[2]) if len(sys.argv) > 2 else 4
+BLOCKS = [("tb3", "tail_fix_k.py.txt", "tb3_jobs.txt"), ("tg", "tail_fix_g.py.txt", "tg_jobs.txt")]
+env = dict(os.environ, T131_TWIN="same", T131_HELDOUT="1", PYTHONUTF8="1", OMP_NUM_THREADS="1")
+
+
+def one(block, script, s, c, d):
+    out = os.path.join(OUT, block)
+    if os.path.exists(os.path.join(out, f"fix_{c}_{d}_{s}.json")):
+        return "skip"
+    with open(os.path.join(out, f"log_{c}_{d}_{s}.txt"), "w") as log:
+        rc = subprocess.call([sys.executable, os.path.join(KIT, script), s, c, d, out], stdout=log, stderr=log, env=env)
+    return "ok" if rc == 0 else f"rc{rc}"
+
+
+for block, script, jobs in BLOCKS:
+    os.makedirs(os.path.join(OUT, block), exist_ok=True)
+    todo = [ln.split() for ln in open(os.path.join(KIT, jobs)) if ln.strip()]
+    t0 = time.time()
+    with ThreadPoolExecutor(PROCS) as ex:
+        res = list(ex.map(lambda j: one(block, script, *j), todo))
+    print(block, {k: res.count(k) for k in set(res)}, f"{time.time() - t0:.0f}s", flush=True)
+    open(os.path.join(OUT, block, "DONE"), "w").write(f"{len(todo)} jobs\n")

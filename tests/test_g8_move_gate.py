@@ -285,7 +285,10 @@ def test_legacy_layer_holds_exactly_the_moved_modules_and_the_provider_returns_i
     # are kept. Measured by import on the merged tree, not summed: 356. Set difference merged minus
     # ccd11412 is exactly gap4_cap_printer, goal_handle, inseparable_problem, paired_statistic
     # added and neuronal_avalanches removed (GAP7 commit 10 merged it): 353 + 4 - 1 = 356.
-    assert len(S._MOVED) == 356 and "claustrum" not in S._MOVED
+    # 2026-12-15, T131 (PR 46) re-merged onto the landing branch cfe1ed55: both histories kept;
+    # T131 adds readout.event_code and instruments.readout_contest, REGIONS-only names.
+    # Measured by import on the merged tree: 356 + 2 = 358.
+    assert len(S._MOVED) == 358 and "claustrum" not in S._MOVED
     assert {"grower", "organoid_ingest", "p5b_gate", "rpe_charge", "readout_staleness"} <= set(
         S._MOVED
     )  # A-m2

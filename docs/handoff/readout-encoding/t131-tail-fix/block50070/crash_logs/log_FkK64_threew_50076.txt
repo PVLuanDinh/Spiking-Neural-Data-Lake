@@ -1,0 +1,33 @@
+Traceback (most recent call last):
+  File "D:\AI-project\lanes\t131-runs\docs\handoff\readout-encoding\t131-run-kit\tail_fix_k.py.txt", line 392, in <module>
+    main()
+    ~~~~^^
+  File "D:\AI-project\lanes\t131-runs\docs\handoff\readout-encoding\t131-run-kit\tail_fix_k.py.txt", line 377, in main
+    row["plain"] = three(seed, X, cand, data)
+                   ~~~~~^^^^^^^^^^^^^^^^^^^^^
+  File "D:\AI-project\lanes\t131-runs\docs\handoff\readout-encoding\t131-run-kit\tail_fix_k.py.txt", line 304, in three
+    rc.teach(lr, x3, y3, rc.LADDER_B_LENGTHS[-1])
+    ~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\AI-project\lanes\t131-runs\src\snn_data_lake\instruments\readout_contest.py", line 185, in teach
+    teach_one(lr, X[i], Y[i])
+    ~~~~~~~~~^^^^^^^^^^^^^^^^
+  File "D:\AI-project\lanes\t131-runs\src\snn_data_lake\instruments\readout_contest.py", line 174, in teach_one
+    return lr.interact(x, y, _record=False)
+           ~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^
+  File "D:\AI-project\lanes\t131-runs\docs\handoff\readout-encoding\t131-run-kit\tail_fix_k.py.txt", line 162, in interact
+    self.fire()
+    ~~~~~~~~~^^
+  File "D:\AI-project\lanes\t131-runs\docs\handoff\readout-encoding\t131-run-kit\tail_fix_k.py.txt", line 171, in fire
+    rc.teach_one(self, code, lab)
+    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^
+  File "D:\AI-project\lanes\t131-runs\src\snn_data_lake\instruments\readout_contest.py", line 174, in teach_one
+    return lr.interact(x, y, _record=False)
+           ~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^
+  File "D:\AI-project\lanes\t131-runs\docs\handoff\readout-encoding\t131-run-kit\tail_fix_k.py.txt", line 144, in interact
+    return super().interact(stimulus, feedback, _record=False)
+           ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\AI-project\lanes\t131-runs\docs\handoff\readout-encoding\t131-run-kit\tail_fix_k.py.txt", line 73, in interact
+    code = self.encode(stimulus)
+  File "D:\AI-project\lanes\t131-runs\src\snn_data_lake\readout\event_code.py", line 70, in encode
+    raise ValueError(f"stimulus has {len(stimulus)} dims, expected {self.n_in}")
+ValueError: stimulus has 2560 dims, expected 2816

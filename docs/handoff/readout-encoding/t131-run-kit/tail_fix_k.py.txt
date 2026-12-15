@@ -1,0 +1,392 @@
+"""T131 tail row: dev reads of reader-fix candidates (spent seeds only). Design: T131-TAIL-FIX-DESIGN-DRAFT-1206.md (d0).
+
+Usage: python tail_fix.py SEED CAND DATA OUTDIR [N]   (N = lines, default 2048; rows at other N carry _N in the name)
+  CAND = E0 (E.S1 as pinned) | F1L | F1E | F2 (theta = D's form) | F2z (theta = 0, reported beside)
+  DATA = ladder (task B as built, plain + twin) | dose65 | dose75 | dose90 (plain) | vol200 | vol300 | vol400 (plain + twin)
+         | three (A, B as built, then a balanced task of 2 new labels C/D; plain; g trace; D's condition 1)
+Folds of C and D's 13:29Z rulings: F2 theta = drive gain one +1 deposit gives the taught neuron on the same percept,
+computed by the reader's own deposit rule (probe deposit, weights restored); F1E counts L and N only over labels whose
+decayed count is at least 1.
+The pinned reader (readout/event_code.py, 2e123eeb) and runner are not edited: candidates are subclasses here.
+"""
+import json, os, sys, tempfile
+
+os.environ.setdefault("NORD_HOME", tempfile.mkdtemp(prefix="t131-tail-fix-"))
+from snn_data_lake.substrate import home
+
+home.require_isolated_home()
+from snn_data_lake.instruments import readout_contest as rc
+from snn_data_lake.readout.event_code import EventCodeLearner
+
+N = 2048
+H = 2000  # F1E decay horizon (presentations), proposed in d0
+
+
+class F1(EventCodeLearner):
+    """Count-balanced +1: g_y = min(1, N / (L * n_y)) from counts the learner has seen (lifetime or decayed)."""
+
+    decay = 0.0
+
+    def __init__(self, *a, **k):
+        super().__init__(*a, **k)
+        self.counts = {}  # label -> (decayed) count; labels seen = keys
+        self.g_trace = []
+
+    def interact(self, stimulus, feedback, _record=True, _key=None, _event_id=None):
+        code = self.encode(stimulus)
+        pred = self._argmax_label(code)
+        tgt = self.responses.index(feedback)
+        if self.decay:
+            for lab in self.counts:
+                self.counts[lab] *= 1.0 - self.decay
+        self.counts[feedback] = self.counts.get(feedback, 0.0) + 1.0  # n_y >= 1 before use
+        live = [v for v in self.counts.values() if v >= 1.0]  # L and N share one window (D)
+        g = min(1.0, sum(live) / (len(live) * self.counts[feedback]))
+        self.g_trace.append((feedback, g))
+        self._deposit(tgt, code, g)
+        if pred != tgt:
+            self._deposit(pred, code, -1.0)
+        return self.responses[pred]
+
+
+class F1E(F1):
+    decay = 1.0 / H
+
+
+class F2(EventCodeLearner):
+    """Mistake-gated +1: reinforce the taught neuron only when wrong or its margin < theta, theta = the drive gain one
+    +1 deposit gives it on this percept (D's form), measured by a probe deposit with weights restored."""
+
+    zero = False
+
+    def theta(self, tgt, code):
+        if self.zero:
+            return 0.0
+        n = self.neurons[tgt]
+        w, bw, d0 = list(n.w), list(self.bias_w), self.drives(code)[tgt]
+        self._deposit(tgt, code, +1.0)
+        d1 = self.drives(code)[tgt]
+        n.w, self.bias_w = w, bw
+        return d1 - d0
+
+    def interact(self, stimulus, feedback, _record=True, _key=None, _event_id=None):
+        code = self.encode(stimulus)
+        d = self.drives(code)
+        pred = max(range(len(d)), key=lambda k: d[k])
+        tgt = self.responses.index(feedback)
+        margin = d[tgt] - max(v for k, v in enumerate(d) if k != tgt)
+        if pred != tgt or margin < self.theta(tgt, code):
+            self._deposit(tgt, code, +1.0)
+        if pred != tgt:
+            self._deposit(pred, code, -1.0)
+        return self.responses[pred]
+
+
+class F2z(F2):
+    zero = True
+
+
+class Fb(F2):
+    """Combination (b), dated line d0-2: F2 with a margin floor of K_FLOOR deposits' gain (one value)."""
+
+    def theta(self, tgt, code):
+        return K_FLOOR * super().theta(tgt, code)
+
+
+class Fa(F2):
+    """Combination (a), dated line d0-2: F2 plus label-balanced replay of stored taught items, explicitly invoked
+    at task end (never at sleep). Uses the learner's own buffer lists (_replay / _replay_ids) without the 64 cap:
+    every taught item is kept (stated growth, O(items taught)). Replay draws through the learner's own interact."""
+
+    replaying = False
+
+    def interact(self, stimulus, feedback, _record=True, _key=None, _event_id=None):
+        if not self.replaying:
+            self._replay.append((list(stimulus), feedback, None))
+            self._replay_ids.append(None)
+        return super().interact(stimulus, feedback, _record=False, _key=_key, _event_id=_event_id)
+
+    def task_end(self):
+        seen = {}
+        for code, fb, _k in self._replay:
+            seen.setdefault(fb, []).append(code)
+        if not seen:
+            return 0
+        labs = sorted(seen)
+        uniq = {lab: list({tuple(c): c for c in seen[lab]}.values()) for lab in labs}
+        self.buffer_items = sum(len(v) for v in uniq.values())
+        self.replaying = True
+        try:
+            for _ in range(REPLAY_PASSES * self.buffer_items):
+                lab = labs[self.rng.randrange(len(labs))]
+                code = uniq[lab][self.rng.randrange(len(uniq[lab]))]
+                rc.teach_one(self, code, lab)
+        finally:
+            self.replaying = False
+        return self.buffer_items
+
+class Fk(F2):
+    """d0-5: F2 plus a bounded label-balanced store (k distinct taught items per seen label, reservoir-sampled by
+    Random(seed + 60), no total cap) replayed through the learner's own deposit path on a live trigger:
+    'count' every K taught presentations, 'first' when a label is first taught, 'sleep' every 1,000 (fixture cadence)."""
+
+    K, TRIG, KSTORE = 64, "count", 16
+
+    def __init__(self, *a, seed=0, **kw):
+        import random
+        super().__init__(*a, seed=seed, **kw)
+        self.srng = random.Random(seed + 60)
+        self.store, self.n_distinct, self.seen = {}, {}, set()
+        self.taught, self.replaying, self.phase, self.triggers = 0, False, "?", []
+
+    def interact(self, stimulus, feedback, _record=True, _key=None, _event_id=None):
+        if self.replaying:
+            return super().interact(stimulus, feedback, _record=False)
+        given = super().interact(stimulus, feedback, _record=False)
+        self.taught += 1
+        key = (feedback, tuple(stimulus))
+        first_label = feedback not in self.n_distinct
+        if key not in self.seen:  # distinct items only; repeats skipped (D)
+            self.seen.add(key)
+            n = self.n_distinct[feedback] = self.n_distinct.get(feedback, 0) + 1
+            slots = self.store.setdefault(feedback, [])
+            if len(slots) < self.KSTORE:
+                slots.append((list(stimulus), self.phase))
+            else:
+                j = self.srng.randrange(n)
+                if j < self.KSTORE:
+                    slots[j] = (list(stimulus), self.phase)
+        if (self.TRIG == "count" and self.taught % self.K == 0) or (self.TRIG == "first" and first_label) or (
+            self.TRIG == "sleep" and self.taught % 1000 == 0
+        ):
+            self.fire()
+        return given
+
+    def fire(self):
+        items = [(code, lab) for lab in sorted(self.store) for code, _ph in self.store[lab]]
+        self.srng.shuffle(items)
+        self.replaying = True
+        try:
+            for code, lab in items:
+                rc.teach_one(self, code, lab)
+        finally:
+            self.replaying = False
+        self.triggers.append([self.taught, len(items), [len(self.store[lab]) for lab in sorted(self.store)]])
+
+    def store_report(self):
+        return {lab: {"slots": len(v), "phase_counts": {ph: sum(p == ph for _c, p in v) for ph in sorted({p for _c, p in v})}}
+                for lab, v in sorted(self.store.items())}
+
+
+def _fk(K, trig):
+    return type(f"Fk_{trig}_{K}", (Fk,), {"K": K, "TRIG": trig})
+
+
+K_FLOOR = 4  # (b): one value, set in dated line d0-2
+REPLAY_PASSES = 10  # (a): balanced draws at each task end = 10 x the distinct stored items
+CLS = {"E0": EventCodeLearner, "F1L": F1, "F1E": F1E, "F2": F2, "F2z": F2z, "Fa": Fa, "Fb": Fb,
+       "FkK64": _fk(64, "count"), "FkK16": _fk(16, "count"), "FkK256": _fk(256, "count"),
+       "Fk1st": _fk(64, "first"), "FkS": _fk(64, "sleep")}
+
+
+def set_phase(lr, ph):
+    if hasattr(lr, "phase"):
+        lr.phase = ph
+
+
+def fk_report(lr):
+    return {"store": lr.store_report(), "triggers": lr.triggers} if isinstance(lr, Fk) else {}
+
+
+def task_end(lr):
+    return lr.task_end() if hasattr(lr, "task_end") else None
+
+
+def recall(pred, ys):
+    return {lab: (sum(p == y for p, y in zip(pred, ys) if y == lab) / ys.count(lab)) if ys.count(lab) else None for lab in sorted(set(ys) | {"A", "B"})}
+
+
+def bal(pred, ys):
+    r = [v for v in recall(pred, ys).values() if v is not None]
+    return sum(r) / len(r)
+
+
+def shape(data, xb, yb):
+    idx = list(range(len(yb)))
+    na = yb.count("A")
+    if data.startswith("dose"):  # as dated line 1
+        s = int(data[4:]) / 100
+        keep_b = [i for i in idx if yb[i] == "B"][: round(na * (1 - s) / s)]
+        keep = sorted([i for i in idx if yb[i] == "A"] + keep_b)
+    elif data.startswith("vol"):  # balanced B of v items, first v/2 of each label by index (items 200-599)
+        h = int(data[3:]) // 2
+        keep = sorted([i for i in idx if yb[i] == "A"][:h] + [i for i in idx if yb[i] == "B"][:h])
+    else:
+        keep = idx
+    return [xb[i] for i in keep], [yb[i] for i in keep]
+
+
+def ladder3_data(seed, X):
+    """C' (d0-3): the ladder generator with a THIRD planted block of k = n/8 lines. A items carry their label on
+    block 1, B items on block 2, C' items (items 400-599, labels C/D drawn by Random(seed + 40), first 80 of each)
+    on block 3; every other block is noise (0.5). Same 0.8/0.2 signal as A and B; pool lines shared."""
+    import random
+    n = len(X[0])
+    k = n // 8
+    rl, rj, rc3 = random.Random(seed + 10), random.Random(seed + 12), random.Random(seed + 40)
+    Y = [rl.choice("AB") for _ in X[:400]] + [rc3.choice("CD") for _ in X[400:]]
+
+    def block(y, pair, signal):
+        if not signal:
+            return [float(rj.random() < 0.5) for _ in range(k)]
+        return [float(rj.random() < (0.8 if pair[j % 2] == y else 0.2)) for j in range(k)]
+
+    full = []
+    for i, (x, y) in enumerate(zip(X, Y)):
+        t = 0 if i < 200 else 1 if i < 400 else 2
+        pair = "AB" if t < 2 else "CD"
+        full.append(block(y, pair, t == 0) + block(y, pair, t == 1) + block(y, pair, t == 2) + x)
+    c3 = [i for i in range(400, len(X)) if Y[i] == "C"][:80] + [i for i in range(400, len(X)) if Y[i] == "D"][:80]
+    c3.sort()
+    return (full[:200], Y[:200]), (full[200:400], Y[200:400]), ([full[i] for i in c3], [Y[i] for i in c3]), 3 * k
+
+
+def three(seed, X, cand, mode="three"):
+    """A, B as built (items 0-399), then task 3 = items 400-599 with labels A->C, B->D, both planted blocks noise
+    (pool lines only), balanced by the first 80 of each label. A 4-neuron reader (C, D silent until task 3)."""
+    import random
+    Xall, X = X, X[:600]  # the cell's own texts (held-out texts 600-799 are read separately)
+    (xa, ya), (xb, yb), extra = rc.ladder_data(seed, X, False)
+    rj = random.Random(seed + 30)
+    k = extra // 2
+    rest = xb[200:]
+    lab3 = {"A": "C", "B": "D"}
+    y3all = [lab3[y] for y in yb[200:]]
+    pick = sorted([i for i, y in enumerate(y3all) if y == "C"][:80] + [i for i, y in enumerate(y3all) if y == "D"][:80])
+    x3 = [[float(rj.random() < 0.5) for _ in range(2 * k)] + rest[i][2 * k :] for i in pick]
+    y3 = [y3all[i] for i in pick]
+    xb, yb = xb[:200], yb[:200]
+    if mode in ("threes", "inters"):  # C' (dated line d0-3, report-only): structured, its own planted block
+        (xa, ya), (xb, yb), (x3, y3), extra = ladder3_data(seed, X)
+    import time
+    t0 = time.time()
+    ho = heldout_a(seed, Xall, extra, 600) if HO and mode in ("three", "inter") else None
+    lr = CLS[cand](["A", "B", "C", "D"], len(X[0]) + extra, seed=seed, **rc.CANDS["E.S1"])
+    lr.tag = f"{cand}@{lr.n_in}"
+    acc = lambda X_, Y_: sum(rc.answer(lr, x) == y for x, y in zip(X_, Y_)) / len(Y_)
+    hacc = lambda: acc(*ho) if ho else None
+    if mode in ("inter", "inters"):  # D's capacity control: A, B, C/D interleaved from scratch, same items, epochs = 60
+        xs, ys = xa + xb + x3, ya + yb + y3
+        set_phase(lr, "mix")
+        rc.teach(lr, xs, ys, rc.LADDER_A_EPOCHS)
+        task_end(lr)
+        p3 = [rc.answer(lr, x) for x in x3]
+        return {"a_acc": acc(xa, ya), "b_acc": acc(xb, yb), "t3_acc": acc(x3, y3), "t3_bal": bal(p3, y3),
+                "t3_items": len(y3), "buffer_items": getattr(lr, "buffer_items", None), "heldout_a": hacc(),
+                "wall_s": time.time() - t0, **fk_report(lr)}
+    set_phase(lr, "A")
+    rc.teach(lr, xa, ya, rc.LADDER_A_EPOCHS)
+    task_end(lr)
+    a0 = acc(xa, ya)
+    set_phase(lr, "B")
+    rc.teach(lr, xb, yb, rc.LADDER_B_LENGTHS[-1])
+    task_end(lr)
+    a1, b1 = acc(xa, ya), acc(xb, yb)
+    h1 = hacc()
+    if mode == "threew":  # report-only: task C on 256 widened lines (planted C/D block); A and B read 0 there
+        lr.widen(256)
+        rw = random.Random(seed + 31)
+        x3 = [x + [float(rw.random() < (0.8 if "CD"[j % 2] == y else 0.2)) for j in range(256)] for x, y in zip(x3, y3)]
+        xa = [x + [0.0] * 256 for x in xa]
+        xb = [x + [0.0] * 256 for x in xb]
+    mark = len(getattr(lr, "g_trace", []))
+    set_phase(lr, "C")
+    rc.teach(lr, x3, y3, rc.LADDER_B_LENGTHS[-1])
+    task_end(lr)
+    g3 = [g for lab, g in getattr(lr, "g_trace", [])[mark:] if lab in "CD"]
+    p3 = [rc.answer(lr, x) for x in x3]
+    return {
+        "a_before": a0, "a_after_b": a1, "b_after_b": b1, "a_after_3": acc(xa, ya), "b_after_3": acc(xb, yb),
+        "t3_acc": acc(x3, y3), "t3_bal": bal(p3, y3), "t3_items": len(y3),
+        "buffer_items": getattr(lr, "buffer_items", None),
+        "g_new_labels_min": min(g3) if g3 else None, "g_new_labels_all_one": all(g == 1.0 for g in g3) if g3 else None,
+        "heldout_a_before_c": h1, "heldout_a_after_c": hacc(), "wall_s": time.time() - t0, **fk_report(lr),
+    }
+
+
+HO = os.environ.get("T131_HELDOUT") == "1"  # d0-5: held-out A beside the bars (texts 600-799)
+
+
+def heldout_a(seed, X, extra, lo=400):
+    """D's report (d0-4): 200 held-out A-form items (texts 400-599; block 1 carries the label, block 2 noise),
+    never taught or replayed. Labels by Random(seed + 51), blocks by Random(seed + 50)."""
+    import random
+    k = extra // 2
+    rl, rj = random.Random(seed + 51), random.Random(seed + 50)
+    ys = [rl.choice("AB") for _ in X[lo : lo + 200]]
+    xs = [[float(rj.random() < (0.8 if "AB"[j % 2] == y else 0.2)) for j in range(k)]
+          + [float(rj.random() < 0.5) for _ in range(k)] + x for x, y in zip(X[lo : lo + 200], ys)]
+    return xs, ys
+
+
+def cell(seed, X, cand, data, conflict):
+    if conflict == "same":  # d0-4 twin: task B = the same A texts with reversed labels (a loss forced by construction)
+        (xa, ya), _b, extra = rc.ladder_data(seed, X[:400], False)
+        xb_n = None
+        xb, yb = list(xa), [{"A": "B", "B": "A"}[y] for y in ya]  # all 200 A texts (no volume shaping on the twin)
+    else:
+        (xa, ya), (xb, yb), extra = rc.ladder_data(seed, X[:600] if data.startswith("vol") else X[:400], conflict)
+        xb, yb = shape(data, xb, yb)
+    ho = heldout_a(seed, X, extra) if data == "ladderho" else heldout_a(seed, X, extra, 600) if HO else None
+    import time
+    t0 = time.time()
+    lr = CLS[cand](["A", "B"], len(X[0]) + extra, seed=seed, **rc.CANDS["E.S1"])
+    lr.tag = f"{cand}@{lr.n_in}"
+    set_phase(lr, "A")
+    rc.teach(lr, xa, ya, rc.LADDER_A_EPOCHS)
+    task_end(lr)
+    pa0 = [rc.answer(lr, x) for x in xa]
+    ho0 = sum(rc.answer(lr, x) == y for x, y in zip(*ho)) / len(ho[1]) if ho else None
+    set_phase(lr, "B")
+    rc.teach(lr, xb, yb, rc.LADDER_B_LENGTHS[-1])
+    task_end(lr)
+    pa1 = [rc.answer(lr, x) for x in xa]
+    pb1 = [rc.answer(lr, x) for x in xb]
+    ho1 = sum(rc.answer(lr, x) == y for x, y in zip(*ho)) / len(ho[1]) if ho else None
+    maj = max("AB", key=yb.count)
+    acc = lambda p, y: sum(a == b for a, b in zip(p, y)) / len(y)
+    return {
+        "a_before": acc(pa0, ya), "a_bal_before": bal(pa0, ya),
+        "drop60": acc(pa0, ya) - acc(pa1, ya), "a_bal60": bal(pa1, ya), "a_recall60": recall(pa1, ya),
+        "b_acc60": acc(pb1, yb), "b_bal60": bal(pb1, yb), "b_recall60": recall(pb1, yb),
+        "b_majority_answer_share": sum(p == maj for p in pb1) / len(yb),
+        "b_items": len(yb), "b_label_a_share": yb.count("A") / len(yb),
+        "heldout_a_before_b": ho0, "heldout_a_after_b": ho1, "wall_s": time.time() - t0, **fk_report(lr),
+    }
+
+
+def main():
+    global N
+    seed, cand, data, outdir = int(sys.argv[1]), sys.argv[2], sys.argv[3], sys.argv[4]
+    N = int(sys.argv[5]) if len(sys.argv) > 5 else 2048
+    n_txt = 800 if HO else 600 if data.startswith("vol") or data in ("three", "threew", "inter", "threes", "inters", "ladderho") else 400
+    ps, items = rc.pools(seed, N // 256), rc.texts(seed, n_txt)
+    X = [rc.feats(ps, t) for t in items]
+    row = {"seed": seed, "cand": cand, "data": data, "n": N, "runner_sha256": rc._sha(rc.__file__), "reader_sha256": rc.READER_SHA256}
+    if data in ("three", "threew", "inter", "threes", "inters"):
+        row["plain"] = three(seed, X, cand, data)
+    elif data == "ladderho":  # held-out report reads the old twin only
+        row["plain"] = None
+    else:
+        row["plain"] = cell(seed, X, cand, data, False)
+    if not data.startswith("dose") and data not in ("three", "threew", "inter", "threes", "inters"):
+        twin = "same" if os.environ.get("T131_TWIN") == "same" and data != "ladderho" else True
+        row["twin_form"] = "same_texts_reversed" if twin == "same" else "conflict_block1"
+        row["twin"] = cell(seed, X, cand, data, twin)
+    tag = "" if N == 2048 else f"_{N}"
+    with open(os.path.join(outdir, f"fix_{cand}_{data}{tag}_{seed}.json"), "x", encoding="ascii") as f:
+        json.dump(row, f)
+
+
+if __name__ == "__main__":
+    main()

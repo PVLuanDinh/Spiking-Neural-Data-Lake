@@ -1,0 +1,40 @@
+"""Restricted read (argmax over the GOAL/GREET neurons only) after P2 under the default stack: is P1's
+GOAL/GREET separation intact, with the loss being untaught-label intrusion? Also mean drive of taught vs untaught."""
+import json, sys
+from snn_data_lake.readout import taught_problems as tp
+from snn_data_lake.readout.interaction_learning import text_features
+seed = int(sys.argv[1]); rows = []
+for P1, P2 in [("ac1d", "c1d"), ("ac1d", "ii.xor"), ("i.S0C0", "c1d"), ("i.S0C0", "ii.xor")]:
+    u = tp.canonical_incumbent(seed); r = tp.Reader(u); p1, p2 = tp.PROBLEMS[P1], tp.PROBLEMS[P2]
+    run = 0
+    for epoch in p1.teach_epochs(seed, 40):
+        for ep in epoch: r.teach(ep, ep[-1].label)
+        run = run + 1 if tp.solved(p1, seed, "validation", tp.read_split(p1, seed, "validation", r.route)) else 0
+        if run >= tp.STABLE: break
+    def rread():
+        idx = [u.responses.index("GOAL"), u.responses.index("GREET")]
+        def route(turns):
+            code = u.encode(text_features(r.text(turns), u.n_in))
+            d = [u._drive(u.neurons[k], code) for k in range(len(u.neurons))]
+            return u.responses[max(idx, key=lambda k: d[k])], d
+        out = []
+        for episode in p1.episodes(seed, "validation"):
+            seen = []
+            for t in episode:
+                seen.append(tp.Turn(t.text, t.role, None))
+                if t.role == "probe":
+                    a, d = route(tuple(seen)); out.append((a == t.label, d))
+        acc = sum(o for o, _ in out) / len(out)
+        taught = sum(sum(d[k] for k in idx) / 2 for _, d in out) / len(out)
+        other = sum(max(d[k] for k in range(len(d)) if k not in idx) for _, d in out) / len(out)
+        return acc, taught, other
+    b = rread(); n = 0
+    while n < 1200:
+        for epoch in p2.teach_epochs(seed, 200):
+            for ep in epoch:
+                r.teach(ep, ep[-1].label); n += 1
+                if n >= 1200: break
+            if n >= 1200: break
+    a = rread()
+    rows.append(dict(seed=seed, P1=P1, P2=P2, before=b, after=a)); print(seed, P1, P2, "before", b, "after", a, flush=True)
+json.dump(rows, open(f"/tmp/nf/restrict_{seed}.json", "w"))

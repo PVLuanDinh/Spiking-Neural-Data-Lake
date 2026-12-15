@@ -1,0 +1,32 @@
+import json, sys
+from snn_data_lake.readout import taught_problems as tp
+from snn_data_lake.plasticity.plasticity_rule_stack import PlasticityRuleStack
+seed = int(sys.argv[1]); out = sys.argv[2]
+VAR = {"full": {}, "base": dict(ei=False, metaplastic=False, consolidation=False), "no_ei": dict(ei=False),
+       "no_meta": dict(metaplastic=False), "no_cons": dict(consolidation=False),
+       "only_ei": dict(metaplastic=False, consolidation=False), "only_meta": dict(ei=False, consolidation=False),
+       "only_cons": dict(ei=False, metaplastic=False)}
+PAIRS = [("ac1d", "i.S1C0"), ("ac1d", "c1d"), ("ac1d", "ii.xor"), ("i.S0C0", "c1d"), ("i.S0C0", "ii.xor")]
+rows = []
+for v, kw in VAR.items():
+    for P1, P2 in PAIRS:
+        u = tp.canonical_incumbent(seed)
+        u.stack = PlasticityRuleStack(n_neurons=len(u.responses), seed=seed, **kw)
+        r = tp.Reader(u); p1, p2 = tp.PROBLEMS[P1], tp.PROBLEMS[P2]
+        run = 0
+        for epoch in p1.teach_epochs(seed, 40):
+            for ep in epoch: r.teach(ep, ep[-1].label)
+            run = run + 1 if tp.solved(p1, seed, "validation", tp.read_split(p1, seed, "validation", r.route)) else 0
+            if run >= tp.STABLE: break
+        if run < tp.STABLE:
+            rows.append((v, P1, P2, "P1 not solved")); continue
+        n, done = 0, False
+        while not done:
+            for epoch in p2.teach_epochs(seed, 200):
+                for ep in epoch:
+                    r.teach(ep, ep[-1].label); n += 1
+                    if n >= 1200: done = True; break
+                if done: break
+        rd = tp.read_split(p1, seed, "validation", r.route)
+        rows.append((v, P1, P2, sum(a == l for a, l in rd) / len(rd)))
+json.dump(rows, open(out, "w")); print(len(rows))

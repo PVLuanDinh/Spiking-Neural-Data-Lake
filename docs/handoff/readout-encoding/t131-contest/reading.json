@@ -1,0 +1,98 @@
+{
+ "T0": true,
+ "void_seeds": {
+  "T1": [],
+  "T2": [],
+  "T3": [],
+  "T4": [],
+  "T5": [],
+  "T7": []
+ },
+ "void_reasons": [],
+ "t7_lost_answers": {
+  "E.S1": 0,
+  "E.S2": 0,
+  "Eb.S1": 0,
+  "Eb.S2": 0
+ },
+ "refused": {
+  "48282": {},
+  "48283": {},
+  "48284": {},
+  "48285": {},
+  "48286": {},
+  "48287": {},
+  "48288": {},
+  "48289": {},
+  "48290": {},
+  "48291": {}
+ },
+ "void_tests": [
+  "T4"
+ ],
+ "t4_cells_counted": 8,
+ "arms": {
+  "E.S1": {
+   "tests": {
+    "T1": true,
+    "T2": true,
+    "T3": true,
+    "T4": false,
+    "T5": true,
+    "T6": true,
+    "T7a": true,
+    "T7b": true,
+    "T7c": true,
+    "T8": true
+   },
+   "adoptable": false
+  },
+  "E.S2": {
+   "tests": {
+    "T1": true,
+    "T2": true,
+    "T3": true,
+    "T4": false,
+    "T5": true,
+    "T6": true,
+    "T7a": false,
+    "T7b": true,
+    "T7c": true,
+    "T8": true
+   },
+   "adoptable": false
+  },
+  "Eb.S1": {
+   "tests": {
+    "T1": true,
+    "T2": true,
+    "T3": true,
+    "T4": false,
+    "T5": true,
+    "T6": true,
+    "T7a": true,
+    "T7b": true,
+    "T7c": true,
+    "T8": true
+   },
+   "adoptable": false
+  },
+  "Eb.S2": {
+   "tests": {
+    "T1": true,
+    "T2": true,
+    "T3": false,
+    "T4": false,
+    "T5": true,
+    "T6": true,
+    "T7a": false,
+    "T7b": true,
+    "T7c": false,
+    "T8": true
+   },
+   "adoptable": false
+  }
+ },
+ "adopt": null,
+ "eb_result_to_owed_row": null
+}

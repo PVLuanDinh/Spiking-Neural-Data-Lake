@@ -1,0 +1,115 @@
+"""T131 tail row part A: the read, by T131-TAIL-PARTA-CRITERIA-1206.md. Usage: python tail_parta_read.py ROWDIR LADDERDIR"""
+import glob, json, os, statistics, sys
+
+rowdir, ladder = sys.argv[1], sys.argv[2]
+L = [49143, 49146, 49194, 49202, 49204, 49229, 49241, 49244, 49272, 49280, 49282, 49283, 49304, 49324, 49379]
+Z = [49149, 49170, 49178, 49179, 49182, 49183, 49193, 49196, 49205, 49208, 49213, 49215, 49216, 49223, 49246,
+     49276, 49279, 49285, 49299]
+base = {r["seed"]: r for r in (json.load(open(f)) for f in glob.glob(os.path.join(rowdir, "tail_a_base_*.json")))}
+comm = {r["seed"]: r for r in (json.load(open(f)) for f in glob.glob(os.path.join(ladder, "ladder_seed_*.json")))}
+out = {"n": len(base)}
+mism = [s for s in comm if abs(base[s]["plain"]["drop60"] - comm[s]["rungs"]["2048"]["E.S1"]["drop"]["60"]) > 1e-12]
+out["rerun_mismatches"] = mism
+tail = [s for s in base if base[s]["plain"]["drop60"] > 0.10]
+out["tail_seeds"] = sorted(tail)
+
+
+def auc(meas, higher_is_tail=True):
+    pos = [meas(base[s]) for s in base if s in tail]
+    neg = [meas(base[s]) for s in base if s not in tail]
+    tot = 0.0
+    for p in pos:
+        for q in neg:
+            tot += 1.0 if p > q else 0.5 if p == q else 0.0
+    a = tot / (len(pos) * len(neg))
+    return a if higher_is_tail else 1 - a
+
+
+out["auc"] = {
+    "H1a_b_errors": auc(lambda r: r["plain"]["b_errors"]),
+    "H1b_pool_proximity": auc(lambda r: r["plain"]["pool_proximity"]),
+    "H4_b_label_imbalance": auc(lambda r: abs(r["plain"]["b_label_a_share"] - 0.5)),
+}
+out["H2_step_corr_report"] = None  # step taken from the ladder files below
+st = [comm[s]["rungs"]["2048"]["E.S1"]["step"] for s in base]
+dr = [base[s]["plain"]["drop60"] for s in base]
+out["H2_step_corr_report"] = statistics.correlation(st, dr)
+for name, grp in (("L", L), ("Z", Z)):
+    rows = [base[s]["plain"] for s in grp]
+    out[f"H3_{name}_margin_change_by_group_mean"] = [statistics.fmean(r["margin_change_by_group"][g] for r in rows) for g in range(3)]
+    lost = [r["margin_change_lost_items"] for r in rows if r["margin_change_lost_items"][0] is not None]
+    if lost:
+        out[f"H3_{name}_lost_items_margin_change_mean"] = [statistics.fmean(x[g] for x in lost) for g in range(3)]
+    out[f"means_{name}"] = {k: statistics.fmean(r[k] for r in rows) for k in ("b_errors", "pool_proximity", "b_acc60", "b_label_a_share", "a_label_a_share")}
+out["qualifying"] = [k for k, v in out["auc"].items() if v >= 0.90]
+print(json.dumps(out, indent=1))
+
+
+# ---- interventions (criteria rule 3), run only for qualifying measures -----------------------------------
+import math as _m
+
+
+def _tq95(df):  # one-sided 95% t quantile (Cornish-Fisher, as the runner)
+    z = 1.6448536269514722
+    g1 = (z**3 + z) / 4
+    g2 = (5 * z**5 + 16 * z**3 + 3 * z) / 96
+    g3 = (3 * z**7 + 19 * z**5 + 17 * z**3 - 15 * z) / 384
+    return z + g1 / df + g2 / df**2 + g3 / df**3
+
+
+out["interventions"] = {}
+for mode in ("I1", "I2", "b", "a1", "a2"):  # b/a1/a2 = dated line 1 separation controls, same rule 3
+    rows = {r["seed"]: r for r in (json.load(open(f)) for f in glob.glob(os.path.join(rowdir, "..", mode, f"tail_a_{mode}_*.json")))}
+    if not rows:
+        continue
+    fixed = [s for s in L if rows[s]["plain"]["drop60"] <= 0.05 and rows[s]["plain"]["b_acc60"] >= 0.90]
+    no_learn = [s for s in L if rows[s]["plain"]["drop60"] <= 0.05 and rows[s]["plain"]["b_acc60"] < 0.90]
+    tw = [rows[s]["twin"]["drop60"] for s in L]
+    tm, tsd = statistics.fmean(tw), statistics.stdev(tw)
+    tlo = tm - _tq95(len(tw) - 1) * tsd / _m.sqrt(len(tw))
+    zbad = [s for s in Z if rows[s]["plain"]["drop60"] > 0.05]
+    passed = len(fixed) >= 12 and tm >= 0.30 and tlo > 0.05 and not zbad
+    out["interventions"][mode] = {
+        "losers_fixed_with_B_learned": len(fixed),
+        "losers_drop_le_005_but_B_below_090": len(no_learn),
+        "loser_drops": {s: rows[s]["plain"]["drop60"] for s in L},
+        "loser_b_acc60": {s: rows[s]["plain"]["b_acc60"] for s in L},
+        "twin_mean": tm,
+        "twin_lower": tlo,
+        "Z_above_005": zbad,
+        "Z_drops_max": max(rows[s]["plain"]["drop60"] for s in Z),
+        "pass": passed,
+    }
+print(json.dumps(out["interventions"], indent=1))
+
+# ---- dated line 1: separation reading and dose read (report-only) ----------------------------------------
+iv = out["interventions"]
+if all(m in iv for m in ("b", "a1", "a2")):
+    bal = iv["a1"]["pass"] or iv["a2"]["pass"]
+    if bal and not iv["b"]["pass"]:
+        sep = "EXPLAINED ON DEV by H4 (label mix)"
+    elif iv["b"]["pass"]:
+        sep = "B volume or error deposits (H1a); fix design targets that"
+    else:
+        sep = "neither separates; label stays as ruled"
+    if bal and iv["b"]["pass"]:
+        sep = "both pass; reported as found, label stays as ruled"
+    out["separation_reading"] = sep
+    print(json.dumps({"separation_reading": sep}))
+D = [49145, 49149, 49150, 49151, 49154, 49155, 49167, 49168, 49170, 49177, 49178, 49183, 49186, 49187, 49190,
+     49192, 49193, 49196, 49199, 49203]
+out["dose"] = {}
+for mode in ("dose65", "dose75", "dose90"):
+    rows = {r["seed"]: r for r in (json.load(open(f)) for f in glob.glob(os.path.join(rowdir, "..", "dose", f"tail_a_{mode}_*.json")))}
+    if sorted(rows) != D:
+        continue
+    d = [rows[s]["plain"]["drop60"] for s in D]
+    out["dose"][mode] = {
+        "drop_mean": statistics.fmean(d), "drop_max": max(d), "seeds_above_010": sum(x > 0.10 for x in d),
+        "b_acc60_mean": statistics.fmean(rows[s]["plain"]["b_acc60"] for s in D),
+        "b_acc60_min": min(rows[s]["plain"]["b_acc60"] for s in D),
+        "b_items_mean": statistics.fmean(rows[s]["plain"]["b_items"] for s in D),
+        "drops": {s: rows[s]["plain"]["drop60"] for s in D},
+    }
+print(json.dumps({k: {kk: vv for kk, vv in v.items() if kk != "drops"} for k, v in out["dose"].items()}, indent=1))
+json.dump(out, open(os.path.join(rowdir, "..", "parta_read_controls.json"), "w"), indent=1, sort_keys=True)

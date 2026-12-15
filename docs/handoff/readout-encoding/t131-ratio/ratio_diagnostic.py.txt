@@ -1,0 +1,21 @@
+"""Diagnostic on EXPOSED contest seeds: S1 step-to-margin ratio at 256 and 2,048 (E.S1, gate data, cap 60)."""
+import json, os, statistics as st, sys, tempfile
+os.environ.setdefault("NORD_HOME", tempfile.mkdtemp(prefix="t131-ratio-"))
+from snn_data_lake.substrate import home
+home.require_isolated_home()
+from snn_data_lake.instruments import readout_contest as rc
+seed = int(sys.argv[1]); out = {}
+ps, items = rc.pools(seed, 8), rc.texts(seed, 400)
+X8 = [rc.feats(ps, t) for t in items]
+for n in (256, 2048):
+    X = [x[:n] for x in X8]
+    gate, k = rc.planted(seed, X, 0.8, 0.2)
+    for arm in ("E.S1", "R"):
+        lr = rc.make(arm, "AB", n + k, seed)
+        t = rc.trace_run(lr, gate, rc.CAP, rc.EVERY)
+        margins = []
+        for x in gate[2]:
+            d = sorted(rc.drives(lr, x), reverse=True)
+            margins.append(d[0] - d[1])
+        out[f"{arm}@{n}"] = {"step": t["own_change"], "margin": st.median(margins), "ratio": t["own_change"] / st.median(margins)}
+json.dump(out, open(f"/tmp/t4/ratio_{seed}.json", "w")); print(seed, out)

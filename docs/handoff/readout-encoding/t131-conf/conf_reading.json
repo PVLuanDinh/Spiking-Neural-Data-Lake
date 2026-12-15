@@ -1,0 +1,158 @@
+{
+ "runner_sha256": "124b03a6c0a9184be497acdb9413d3484b7f114efe96b4a5a934a371cc87420f",
+ "runner_sha256_pinned": "124b03a6c0a9184be497acdb9413d3484b7f114efe96b4a5a934a371cc87420f",
+ "reader_sha256": "2e123eebb985a04d9d127685a5f1053e7bfb26629837cbfe79aa2499d2975373",
+ "seeds_read": 320,
+ "crashed_seeds": [],
+ "void_as_a_whole": false,
+ "margin": 0.05,
+ "problems": {
+  "PD-P1": {
+   "kind": "held-out",
+   "mean_d": 0.14557291666666666,
+   "sd_d": 0.13549200139044068,
+   "lower_95_one_sided": 0.13307812599776703,
+   "interval_95": [
+    0.13067115538328425,
+    0.16047467795004908
+   ],
+   "no_loss": true,
+   "void": false,
+   "chance": 0.3333333333333333,
+   "shuffled_mean_acc": 0.32984375,
+   "R_solved": 158,
+   "E_solved": 319,
+   "E_at_ceiling_all_seeds": false,
+   "achieved_power_at_d0": 0.9999996410815079
+  },
+  "c1d": {
+   "kind": "held-out",
+   "mean_d": 0.30078125,
+   "sd_d": 0.14321499110529645,
+   "lower_95_one_sided": 0.287574261276345,
+   "interval_95": [
+    0.2850300943026023,
+    0.3165324056973977
+   ],
+   "no_loss": true,
+   "void": false,
+   "chance": 0.5,
+   "shuffled_mean_acc": 0.4875,
+   "R_solved": 0,
+   "E_solved": 80,
+   "E_at_ceiling_all_seeds": false,
+   "achieved_power_at_d0": 0.999997892534083
+  },
+  "ac1d": {
+   "kind": "held-out",
+   "mean_d": 0.21875,
+   "sd_d": 0.14747084085615472,
+   "lower_95_one_sided": 0.2051505456605923,
+   "interval_95": [
+    0.20253077492290156,
+    0.23496922507709844
+   ],
+   "no_loss": true,
+   "void": false,
+   "chance": 0.5,
+   "shuffled_mean_acc": 0.4934895833333333,
+   "R_solved": 40,
+   "E_solved": 302,
+   "E_at_ceiling_all_seeds": false,
+   "achieved_power_at_d0": 0.9999950708557613
+  },
+  "i.S0C0": {
+   "kind": "taught-item",
+   "mean_d": 0.178125,
+   "sd_d": 0.1806412732253526,
+   "lower_95_one_sided": 0.16146663735163835,
+   "interval_95": [
+    0.15825760484821225,
+    0.19799239515178776
+   ],
+   "no_loss": true,
+   "void": false,
+   "chance": 0.5,
+   "shuffled_mean_acc": 0.488671875,
+   "R_solved": 122,
+   "E_solved": 320,
+   "E_at_ceiling_all_seeds": true,
+   "achieved_power_at_d0": 0.9995277313391968
+  },
+  "i.S0C1": {
+   "kind": "taught-item",
+   "mean_d": 0.336328125,
+   "sd_d": 0.15146422802975262,
+   "lower_95_one_sided": 0.3223604087980326,
+   "interval_95": [
+    0.31966969685731544,
+    0.3529865531426845
+   ],
+   "no_loss": true,
+   "void": false,
+   "chance": 0.5,
+   "shuffled_mean_acc": 0.505078125,
+   "R_solved": 19,
+   "E_solved": 320,
+   "E_at_ceiling_all_seeds": true,
+   "achieved_power_at_d0": 0.9999897946734762
+  },
+  "i.S1C0": {
+   "kind": "taught-item",
+   "mean_d": 0.212109375,
+   "sd_d": 0.1808305565825796,
+   "lower_95_one_sided": 0.19543355703397097,
+   "interval_95": [
+    0.192221161974276,
+    0.23199758802572398
+   ],
+   "no_loss": true,
+   "void": false,
+   "chance": 0.5,
+   "shuffled_mean_acc": 0.508203125,
+   "R_solved": 91,
+   "E_solved": 320,
+   "E_at_ceiling_all_seeds": true,
+   "achieved_power_at_d0": 0.9995189192556158
+  },
+  "i.S1C1": {
+   "kind": "taught-item",
+   "mean_d": 0.362109375,
+   "sd_d": 0.13345189418777118,
+   "lower_95_one_sided": 0.3498027187757752,
+   "interval_95": [
+    0.3474319899913402,
+    0.37678676000865985
+   ],
+   "no_loss": true,
+   "void": false,
+   "chance": 0.5,
+   "shuffled_mean_acc": 0.512890625,
+   "R_solved": 6,
+   "E_solved": 320,
+   "E_at_ceiling_all_seeds": true,
+   "achieved_power_at_d0": 0.9999997874839759
+  },
+  "aii": {
+   "kind": "taught-item",
+   "mean_d": 0.3703125,
+   "sd_d": 0.18668842121144005,
+   "lower_95_one_sided": 0.3530964819368933,
+   "interval_95": [
+    0.3497800238485281,
+    0.3908449761514719
+   ],
+   "no_loss": true,
+   "void": false,
+   "chance": 0.5,
+   "shuffled_mean_acc": 0.496875,
+   "R_solved": 26,
+   "E_solved": 266,
+   "E_at_ceiling_all_seeds": false,
+   "achieved_power_at_d0": 0.9991728589819234
+  }
+ },
+ "claim_no_loss_all_eight": true,
+ "claim_wording": "no loss larger than 0.05 on taught-item accuracy for five problems and on held-out accuracy for three, on fixture pools",
+ "refused": {}
+}

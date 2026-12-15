@@ -1,0 +1,39 @@
+import importlib.util, os, sys, tempfile
+os.environ.setdefault("NORD_HOME", tempfile.mkdtemp(prefix="t131-red-"))
+spec = importlib.util.spec_from_file_location("tf", "/tmp/tail_fix_g.py"); tf = importlib.util.module_from_spec(spec); spec.loader.exec_module(tf)
+tf.N = 64
+import random
+r = random.Random(1)
+items = [[float(r.random() < 0.3) for _ in range(16 + 64)] for _ in range(40)]
+cls = tf.CLS["GEa"]; cls.REVIEW = 10
+lr = cls(["A", "B"], 80, seed=1, **tf.rc.CANDS["E.S1"])
+lr.setup_growth([(o, str(i)) for i, o in enumerate(items)], 16, 64, 1, 1)
+for k in range(30):
+    tf.rc.teach_one(lr, items[k % 20], "AB"[k % 2])
+assert lr.g_lines == 96 and lr.codes_stable(), "stable after reviews"
+items[25][80 + 3] = 1.0 - items[25][80 + 3]  # mutate one grown value
+assert not lr.codes_stable(), "mutation must be detected"
+print("RED OK: stable", True, "mutation detected", True, "thetas", [e["theta"] for e in lr.g_log[:4]], "set_from", lr.g_log[0]["set_from_items"], lr.g_log[-1]["set_from_items"])
+# Red (D): setup refuses an item not at base width, and a review with no taught item
+bad = [list(o) for o in items]; bad[3].append(0.0)
+lb = cls(["A", "B"], 80, seed=1, **tf.rc.CANDS["E.S1"])
+try:
+    lb.setup_growth([(o, str(i)) for i, o in enumerate(bad)], 16, 64, 1, 1); raise SystemExit("width assert missing")
+except AssertionError as e:
+    assert "base width" in str(e)
+lc = cls(["A", "B"], 80, seed=1, **tf.rc.CANDS["E.S1"])
+lc.setup_growth([(list(o[:80]), str(i)) for i, o in enumerate(items)], 16, 64, 1, 1)
+try:
+    lc.review(); raise SystemExit("no-taught assert missing")
+except AssertionError as e:
+    assert "no taught item" in str(e)
+# Selected lines (report-only): each kept line meets the margin on taught items at its review
+cs = tf.CLS["GEs"]; cs.REVIEW = 10
+items2 = [[float(r.random() < 0.3) for _ in range(80)] for _ in range(40)]
+ls = cs(["A", "B"], 80, seed=1, **tf.rc.CANDS["E.S1"])
+ls.setup_growth([(o, str(i)) for i, o in enumerate(items2)], 16, 64, 1, 1)
+for k in range(30):
+    tf.rc.teach_one(ls, items2[k % 20], "AB"[k % 2])
+kept = [e for e in ls.g_log if e.get("line") is not None]
+assert all(e["gap"] >= cs.SEL_MARGIN for e in kept) and ls.codes_stable()
+print("RED OK: width assert, no-taught assert, selected", ls.g_lines, "kept", len(kept), "skipped", sum(1 for e in ls.g_log if e.get("skipped")))
