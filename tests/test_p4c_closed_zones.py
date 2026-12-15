@@ -6,13 +6,15 @@ import json
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
+# 2026-12-15 (fix-ulg on the PR 89 batch head): a swap at 6 -- the PR 81 G4 T2 PC-X dev drivers
+# in, the six names whose files the P4c promotions/retirements removed out (see _closed_reason)
 SPECS = [
-    "specs/022-unified-brain-arc/evidence/gap4_step11_refusal_count_1205.py",
-    "specs/022-unified-brain-arc/evidence/growth_stop_copy_read_1205.py",
-    "specs/022-unified-brain-arc/evidence/retention_forgetting_fixture_1205.py",
-    "specs/022-unified-brain-arc/evidence/retention_fresh_block_1205.py",
-    "specs/022-unified-brain-arc/evidence/t13_dev_block_1205.py",
-    "specs/022-unified-brain-arc/evidence/t13_smoke_9950_1205.py",
+    "specs/022-unified-brain-arc/evidence/g4-t2-cascade/dev/keep_margin.py",
+    "specs/022-unified-brain-arc/evidence/g4-t2-cascade/dev/one_witness.py",
+    "specs/022-unified-brain-arc/evidence/g4-t2-cascade/dev/reach_check.py",
+    "specs/022-unified-brain-arc/evidence/g4-t2-cascade/dev/reach_check_k.py",
+    "specs/022-unified-brain-arc/evidence/g4-t2-cascade/dev/run_one_cell.py",
+    "specs/022-unified-brain-arc/evidence/g4-t2-cascade/dev/run_one_cell_r4.py",
 ]
 
 
