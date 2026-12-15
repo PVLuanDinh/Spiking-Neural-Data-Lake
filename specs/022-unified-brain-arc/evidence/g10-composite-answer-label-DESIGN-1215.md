@@ -97,3 +97,87 @@ by-index pairing that c1d uses.
 This makes no composition claim for rung C: Q is told which part stands for what by its teaching, the cue is
 constant, and the parts are taught apart. The record's label is "an answer-dependent composite for the return
 read".
+
+## 8. r1: lens A and B round 1 (both CONFIRM WITH CHANGES) and G3's reading, folded (2026-12-15)
+
+Where r1 and sections 1-7 differ, r1 governs.
+
+**G3 (runners thread, 04:36Z; a reading of existing rules at PR 23 `1c769d9b`, no new ruling).**
+- Q1: yes. `open_composite("cq.and", [(ii.xor, n), (ii.twin, n), (cq.and, 8)])` stands under the seven conditions,
+  once `cq.and` is registered in `taught_problems.PROBLEMS` (`growth_loop.py:339-344`). n for each part comes from
+  pose_taught's seed.
+- Q2: Q cannot be grown through G3's path. It is not canonical, and a constant cue fails the complete-item-set
+  check. Q's units are born by the instrument through the admission door, as `_bind_q` does. Q's spend counts in
+  the composite's summed baseline, and `composite_bind_check` still applies. The posed reader's side belongs to the
+  posed-path owner.
+- Q3: agreed. `cq.and` and `cq.null` each run on their own Brain and ledger. No pooling, and neither is ever an (h)
+  seed.
+
+**The cells.** Delivered answers fall in four cells: GG (both GOAL), GR, RG, RR. AND-true pairs are xor items
+{(0,1),(1,0)} x twin items {(1,0),(1,1)} = GG's 4 pairs (lens B, checked).
+
+**1. The teach split is pinned by cell (A1 HIGH, B F3).** Teach = 4 GG + 2 GR + 2 RG + 0 RR. The pairs inside GR and
+RG are drawn per seed from `random.Random(f"g2.cq-split:{seed}")`, rejecting any draw that does not cover every xor
+item and every twin item. The two GR pairs then cover both twin-GREET items, and the two RG pairs both xor-GREET
+items.
+- Red: on the teach pairs, flipping either part's answer changes the label on at least one pair, so no one-part
+  rule fits teach.
+- Disclosed: RR is never taught or read, and AND and "GOAL iff not exactly one GREET" agree on what is read. The
+  read claims the function on the three cells it sees.
+- The split stream is keyed `cq`, not by id, so `cq.null` gets the same pairs (B F4).
+
+**2. Release means every item exact (A2 HIGH).** This is added to G5's (a), (b), (d) per seed: each part's cold held
+read equals its label on all 4 of its items. It is read before Q's first teach and again at Q's read. A seed that
+fails is NOT READ (reported, never NOT MET, never re-rolled). Labels stay truth-based (L4): Q's target never depends
+on a learner.
+
+**3. Q's unit sees no text (B F1 HIGH).** `_bind_q` builds Q's unit with `w_in = 0.1` on all 52 lines. A text's rank
+code is a permutation of 0..51, so the text drive is identical on every event (latency 9 with no arrivals, measured
+by lens B). Q's unit then fires on any text, and the AND polytope's silent lines cannot hold. Fix (pre-data lever,
+disclosed): `w_in = 0` on Q's unit, as `_bind_planted_q` does, and the polytope read with `theta = u.threshold`. The
+same finding may explain 7k's "Q answers GREET in every arm" on c1d; it is sent to G5 as a finding, not decided here.
+
+**4. The driver pairs by item (B F2 HIGH).** `teach_epochs` and `episodes` return turns without items, and a
+constant cue makes all 8 episodes identical. Needed:
+- an item-returning variant on the same rng streams (`items_in_order(seed, split)`);
+- `part_turns` built from each part's own label-free episode of x and t;
+- `D2_PROBLEM` as a parameter, not hard-coded c1d;
+- a red that the pair delivered with each Q event is that event's item.
+
+**5. MET needs direction and the null (A3 HIGH).** Delivery counts differ by cell (xor:GOAL is delivered on GG + GR,
+twin:GOAL on GG + RG), so weights can drift on counts alone, which is c1d's mechanism. Two clauses are added to G5's
+MET r1 (7k):
+- **Directional, per seed.** INTACT accuracy is above both NEUTER's and TSHUF's, and for both parts the sign of
+  w[part:GOAL] - w[part:GREET] is positive (the unit votes GOAL, role AND).
+- **Co-primary null.** `cq.null` is run under the same rule on the same seeds. "Answer-specific" is claimed only with
+  MET on `cq.and` and NOT MET on `cq.null`. Otherwise the label drops to "changes".
+- Red 4's post-hoc floor is deleted (A5): the null is judged by the same MET rule, not a floor.
+
+**6. The null is balanced inside every cell (A4, B F4).** On the shared teach pairs, `cq.null` labels are GOAL on
+exactly half of each cell (GG 2/4, GR 1/2, RG 1/2), drawn from `random.Random(f"g2.cq.null-label:{seed}")`, so the
+delivered cell carries zero information about the label. Red: mutual information between cell and label on teach is
+0. Its TSHUF effect and answers are reported, not gated (it will often be immaterial).
+
+**7. The planted control runs at the counted pins (A6, B F9).** Red 3 uses Q_W0, Q_M_OUT, Q_TEACHES and Q_UNITS = 1 as
+pinned, with w_in 0. It must show Q's ANSWER flip with the delivered cell on every teach pair, and must show the out
+term beating Q's reader's label prior. Weights alone do not pass it.
+
+**8. Contract edits (B F5).** The `"compose"` kind adds branches to `_items`, `_episode`, `label` and
+`n_union_codes`; today `_items` falls through to `im.UV`. Registry-wide reds (`check_b11`, the 8-epoch taught-text
+red, construction reds) take in the new ids; each is re-run.
+
+**9. Counted D2 moves problem (A7).** G3's 5c ruling put counted D2 on c1d. Moving it to `cq.and` is G5's dated
+amendment; G3's 04:36Z reading covers the budget side only.
+
+**10. Counts and wording (A8, B F6-F8).**
+- `cq.and`'s 8 codes are its own teach pairs (c1d's `n_teach_codes` is 32: 8 combos x 4).
+- Future is 4 identical cold reads of 8 inputs, so the effective n is 8, and accuracies are reported over 8. G3's
+  validation "solve" is teach recall.
+- The cue words are bucket-disjoint from every G2 family and word-disjoint from the generator and capacity worlds,
+  with B1 (distinct buckets >= 8, firewall `reject`) as the red. The generator world takes every bucket >= 8; the
+  free buckets are 10, 12, 36, 39 and 46 (B F7).
+- TSHUF does not change Q's label. It breaks the match between what is delivered and the label.
+
+**What a MET licenses (A).** "Q's posed re-attempt uses WHICH grown-part answers arrive, through a taught cross-actor
+return, on born-constructed Q units, memorising 8 pairs." It makes no claim about generalisation to new pairs, about
+c1d, or about D.6's own-actor return. "Next answer" is NOT APPLICABLE.
