@@ -74,3 +74,19 @@ def test_engine_pairing_refuses_a_compose_q_and_reads_a_plain_composite(monkeypa
             brain.held_output_record(Q)
         with pytest.raises(PosedRefused, match="COMPOSE_PAIRING_REFUSED"):
             brain._g9_composite_probe(Q, {})
+
+
+@pytest.mark.pool
+def test_a_compose_q_cannot_be_solve_marked_until_the_pairing_lands(monkeypatch):
+    """Lens D R1 / lens C 3 (the wide fail-closed effect, pinned): the solve mark reads the
+    composite probe, so a compose Q's mark refuses (COMPOSE_PAIRING_REFUSED) with every part solved;
+    a plain composite's mark goes through the probe."""
+    with _private_brain() as (brain, _):
+        a, b, q = _three(brain)
+        for part in (a, b):
+            monkeypatch.setattr(part.reader, "solved", {"planted": True})
+        value = {"op": "solved", "problem_id": Q}
+        assert "composite_solved" in brain._g9_composite_solved(dict(value))
+        _plant(monkeypatch, Q, PARTS)
+        with pytest.raises(PosedRefused, match="COMPOSE_PAIRING_REFUSED"):
+            brain._g9_composite_solved(dict(value))
