@@ -612,8 +612,9 @@ class TaughtPose:
     grower's own ledger (`make_ledger` hands it out), refused on the live home. `pose` returns pose_taught's
     keywords (factory, teach_schedule, projections, unit_arm, k, admission, loop options): values owed by the
     G10 pre-registration. With beta unset (`taught_values`), only the FIRST spending taught problem on a home
-    can grow; later problems run growth-free until G3's dev amendment (reviewers A+B). Nothing here calls
-    `Grower.accept_values`."""
+    can grow; once a positive-spend problem is SOLVED, `pose_taught` RAISES BETA_UNSET for every later
+    growing problem (it does not run growth-free; T6b design r1 sec 4, G3's budget amendment owed). Nothing
+    here calls `Grower.accept_values`."""
 
     def __init__(self, pose):
         self.pose = pose
