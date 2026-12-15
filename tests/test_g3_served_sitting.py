@@ -880,12 +880,14 @@ def test_a_copy_holding_a_solved_problem_writes_no_trial_rows_and_builds_no_rete
 
     monkeypatch.setattr(Brain, "learn_part_d_episode", learn)
     monkeypatch.setattr(RetentionSets, "for_problem", no_retention)
-    receipt, out = _sit(root, monkeypatch, script, plant=_plant_solved_and_bound)
     monkeypatch.setattr(Brain, "close", keep_rows)
+    receipt, out = _sit(root, monkeypatch, script, plant=_plant_solved_and_bound)
     labelled = sum(1 for kind, turns in script if kind == "teach" and turns[-1].label)
     assert taught.count(_gen_id()) == labelled and "SPENT" not in out
     assert receipt["state"] in ("CLOSED_SERVED", "SOLVED_SERVED", "UNSOLVED")
     kinds = {grower.TRIAL_KIND, grower.COMMIT_KIND, grower.HELD_ADDED_KIND, grower.BLOCKED_KIND}
+    assert any(r.get("problem_id") == _gen_id() for r in rows)  # the copy's rows were read
+    assert any(r.get("problem_id") == "ii.twin" and r.get("solved") for r in rows)
     assert not [r for r in rows if r.get("kind") in kinds]
 
 
