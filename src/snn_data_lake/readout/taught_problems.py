@@ -289,6 +289,12 @@ class Problem:
         return len(combo_items(COMBOS)) if self.kind == "combo" else len(self.items(8000, "teach"))
 
 
+#: The capacity families the sealed scorer may score (`problem_generator.scoreable`), PER FAMILY. Moved by
+#: G2's author's dated line on PR 19 only (section 8, 2026-12-15, for cap4d). Kept here, out of the capacity
+#: table's source files, so a line moves no table provenance. Not "registered" in G3's sense: PROBLEMS, its
+#: digest and CANONICAL_PROBLEMS are unchanged by it.
+CAP_SCOREABLE = frozenset()
+
 PROBLEMS = {
     **{f"i.{cell}": Problem(f"i.{cell}", "i", cell=cell, delay_turns=1) for cell in CELLS},
     "c1d": Problem("c1d", "combo", family="c1d"),

@@ -571,7 +571,7 @@ def items(pid):
     return quad_items(quad(pid))
 
 
-scoreable = pg.scoreable  # refuses every capacity id while readout's CAP_IN_SET is False
+scoreable = pg.scoreable  # refuses a capacity id whose family is not in taught_problems.CAP_SCOREABLE
 
 
 def digest(family, world, learner=None):

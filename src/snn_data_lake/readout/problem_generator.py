@@ -271,10 +271,13 @@ def scoreable(pid):
     """Refuse a testbed-only family: it is never sat under the sealed scorer, so it can carry no reading."""
     if testbed_only(pid):
         raise Refused(f"{pid}: {ALL_NEW} is testbed-only and is never scored")
-    if is_generated(pid) and parse(pid)[0] in CAP_ALL and not CAP_IN_SET:
-        raise Refused(
-            f"{pid}: the capacity family is outside the registered set until G2's dated line"
-        )
+    if is_generated(pid) and parse(pid)[0] in CAP_ALL:
+        from snn_data_lake.readout import taught_problems as tp  # G2's file holds the switch
+
+        if parse(pid)[0] not in tp.CAP_SCOREABLE:
+            raise Refused(
+                f"{pid}: the capacity family is outside the registered set until G2's dated line"
+            )
 
 
 def same_home(history, pid):
@@ -358,7 +361,6 @@ def cap_slots(family, world):
     return CAP_ROLES
 
 
-CAP_IN_SET = False  # G2's author's dated line on PR 19 moves the family into the registered set
 _XOR = ((0, 0, 0), (0, 1, 1), (1, 0, 1), (1, 1, 0))  # (labelled index, context index, label bit)
 _PKG = Path(__file__).resolve().parents[1]
 CAP_TABLE_PATH = "readout/capacity_table.json"  # GENERATED data, never hand-edited
