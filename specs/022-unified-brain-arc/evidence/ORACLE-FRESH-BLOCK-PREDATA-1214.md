@@ -69,3 +69,10 @@ successors on the percept path (A+B choose).
   their floors; the floors are "never lower") and
   test_rb6_through_replay_reads_both_learners_as_the_design_probes_did (grower unseen-order e1
   0.6208 -> 0.5339, e1-0 0.6451 -> 0.5032).
+- 2026-12-15 ~06:00Z, before seed 1 (supersedes the ~00:30Z landing line; no seed has run): the landing
+  side is **c7f369d4763f31871fd4917281c112154a739fe6** (tree 5dd93052794f; PR 89 H'). H' = H 5f6dd2888 + G10 binder red fix (7f244af6) + PR 94 final
+  46283fd9c + PR 23 head 1c769d9bc (G3 composite budget; identical on ledgers with no composite row)
+  + origin/main bd479a81a (PR 79 combined landing) + the win32 re-pins above. The main side stays
+  **697c0961b**: `git diff 697c0961b bd479a81a` is empty on src/snn_data_lake/growth/,
+  src/snn_data_lake/sensorimotor/ and tests/test_real_percept_stream.py, so the main the batch now
+  merges reads the same percept path. The void rule above applies from this sha.
