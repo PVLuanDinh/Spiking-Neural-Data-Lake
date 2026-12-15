@@ -308,14 +308,14 @@ lens B's round-3 scratch: out step x2 and x4, born 0.3, w0 0.35, on 9991-9997.)*
   is the out step against the reader step, so it is on the grid. Round 3 (scratch): at out step x2 every seed reached
   8/8 by epoch 24 of 30 at 240 teaches, and checks 1, 3-5, 7, 8 held on 7 of 7 seeds; at x4 check 1 failed on 7 of 7.
 - **Seed sets.** All inside G3's admission block 9000-9999 (`make_admission` refuses others), from the range
-  9960-9990 (away from 9901-9903, 9920-9923 and 9991-9997). Fixture seeds, never claim seeds. The coordinator clears
-  9960-9990 on the board before the driver's first run.
+  9968-9990, carved on the board for this red (SEEDS.md line 165, dated 2026-12-15; 9960-9967 are the join contrast
+  pilot's, line 54). Fixture seeds, TUNE and JUDGE only, never claim seeds.
   - **TSHUF screen (learner-free, before anything runs).** A seed whose TSHUF NOT READ precondition (r2 item 2)
     fails is skipped: its labels repeat with period 4, so the shift maps the pattern onto itself. It is a pure label
     function (lens B: 74 of 982 block seeds, 7.5%; 9992 is one). Without the screen, 8 of 8 would fail about 70% of
     the time for a reason unrelated to the lever.
-  - TUNE = the first 8 seeds from 9960 upward that pass the screen. JUDGE = the next 8 that pass, continuing upward
-    from TUNE's last seed. The screen's table (every seed in 9960-9990, pass or skip) is committed before TUNE.
+  - TUNE = the first 8 seeds from 9968 upward that pass the screen. JUDGE = the next 8 that pass, continuing upward
+    from TUNE's last seed. The screen's table (every seed in 9968-9990, pass or skip) is committed before TUNE.
 - **Grid (written now, 12 points).** out step in {1, 2, 4} x G5's pinned out step; born out on GREET in {0.2, 0.3};
   Q_TEACHES in {240, 320}; w0 fixed at 0.35 (it changed nothing in scratch). m_out and the reader's step stay at
   G5's pins.
@@ -386,5 +386,5 @@ drift that the null must rule out happens while the role still holds, and it lea
 4. G10's exception line in the posed-reader design (r3.2), confirmed by lenses A and B; G5's dated pin line.
 5. compose_dev on 9901-9902 again, dev only, `cq.and` and `cq.null`. Labelled "not independent of the lever choice":
    P was chosen on scratch runs on 9901-9903. Seeds 9903 and 9991-9997 were used in scratch runs and are treated as
-   EXPOSED; the coordinator is asked to mark them on the board.
+   EXPOSED (SEEDS.md line 164).
 6. The counted amendment.
