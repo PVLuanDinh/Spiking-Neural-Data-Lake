@@ -2667,3 +2667,59 @@ learned half, so that a later unit-less bind joins?
    - Build now: `train_pose`, the driver's NO CARRY SUBSTRATE check, the frozen-rate refusal, and reds T1, T2,
      T3 (with forks), T4 (with restart), T6 and T7.
    - Waiting: T5, until the flip and join; and the held guard, until B7.
+
+**N40.7 Build record and dated lines (2026-12-15, lens A and lens B CONFIRM WITH FOLDS on the build, folded).**
+1. **Built** on the T6b (m) branch (draft PR 103): `train_pose`, NO CARRY SUBSTRATE, the frozen-rate refusal,
+   reds T1 (whole-dict golden, cloud 3.15t), T2, T4, T6, T7, and the refusals below. Pre-data; no seed is spent.
+2. **NO CARRY SUBSTRATE is a seed outcome, never a VOID.**
+   - The binder keeps it in `outcome`, not `void`. Its exception does not subclass `BinderRefused`, so no
+     `except BinderRefused` can score it as a SEED VOID. It fires before generation 0's EXAM.
+   - Owed driver code, each with a red: the 2-of-4 stop; dropping the seed from every keep contrast; equal
+     generation-0 population digests across a seed's arms.
+3. **The frozen rate is checked before anything runs.** That covers `begin` before TRAIN binds, the comparison
+   before any fork, and the sitting as a backstop. A change is a SEED VOID. A served binder must start at a float
+   rate. Generation 0 founds with ONE TRAIN id, and a dense TRAIN id binds only under `train_pose`.
+4. **T3 is held, and so is the frozen-rate ruling.** G3 built the rate lever (PR 102 431010e21):
+   - The join compares the reader rule apart from `lr` when the joiner stamps its `reader_lr`.
+   - The population rule is never rewritten.
+   - The shared return port deposits at the founder's (generation 0) rate. The receipt carries `port_rule_lr`.
+   - Wording, replacing N38.2's "the one lr" for the port: "a rate change is not a new rule; the rate lever is
+     the reader's rate; the return port's rate is fixed."
+   - The rate-lever BLOCKED labels (N40.6 item 4) stay until three things are done, and A+B then rule on lifting
+     the freeze:
+     - (a) The driver refuses a receipt whose `examinee_reader_lr` differs from the rate that generation's TRAIN
+       ran under, or whose `port_rule_lr` differs from generation 0's recorded one. This is condition (i), and
+       it is the driver's job: the copy holds every generation's TRAIN actors.
+     - (b) T3 is rebuilt on that join, including a fork after a rate change.
+5. **Gate 10 limits T4 and carry (G3, 2026-12-15).**
+   - T4 shows carry from an UNSOLVED founder only. Once an earlier TRAIN id is SOLVED, gate 10 (`held_silence`)
+     refuses every new unit that may fire on its texts. On cap4d every id shares the 52-rank code, so TRAIN poses
+     on the port carry nothing across TRAIN ids by construction.
+   - NO CARRY SUBSTRATE can pass while that carry is blocked.
+   - Every carry read on the cap4d stream is BLOCKED until a gate-10 amendment is ruled. G3's design O4 hides new
+     units from finished problems; a pre-set-up unfinished problem may use them. If O4 fails, the choice goes to
+     the owner.
+   - What is still readable: whether generation 0's pre-solve units help later sittings. The cap4d claim reads
+     "growth starved" until the amendment.
+6. **B7.** The binding retention guard stays, so held is not what blocks carry. Every cap4d result still carries
+   "retention guard OFF (B7)" until a held mode is ruled.
+7. **Still owed:** T5; the flat-first pin red (BETA_UNSET without the rule, N40.5 item 4); and the pid-keyed
+   unit-draw check (N40.5 item 6).
+8. **F5 (G3, 2026-12-15) applies to every N40 and N39 carry claim.**
+   - Outside pytest, `bind_engine` refuses any non-zero caller feed column, and the witness column is not wired
+     into the bound admit. So on a real N40 home every TRAIN unit's feed column is zero, and no reader takes
+     weight from TRAIN units.
+   - Earlier N39 and N40 rows, T4 included, are labelled "units fire; read with zero feed weight".
+   - No carry row is run or frozen until G3's lift is built. Route (c) of design f5119a035: non-zero feed
+     columns by `join_law_ordinal.v1`, fixed pre-data at bind, on scratch, instrument and exam-copy homes only;
+     the live home refuses them.
+   - New rows are then labelled "feed columns non-zero by join_law_ordinal.v1 (pre-data, fixed at bind)". Every
+     carry figure has a zero-column null arm beside it.
+   - Other actors' reads on an exam copy are labelled not_retention.
+9. **O4 (G3 design 67d0a56f2, being built; gate 10 unchanged) is owed into the TRAIN pose.**
+   - `train_pose` passes `scope=` (the declared TRAIN ids plus the served ids). The served ids are declared before
+     the first TRAIN birth.
+   - Each birth is scoped to its owner plus the declared ids still unsolved. Scopes never widen.
+   - A served join is refused if any scoped unit excludes the served id.
+   - Refusal counters are per admission and session-only, so they are read before close. The grower's
+     taught_backstop ledger rows are counted beside them.
