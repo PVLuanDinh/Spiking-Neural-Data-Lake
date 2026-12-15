@@ -466,7 +466,9 @@ def hydrate_transitions(
     `refused` counts refused percept EVENTS; a session-level witness conflict shows as its rows.
     Merge 2026-12-10: the step-11 counts are kept in pass 2 of the bounded boot as running counters
     (O(1), no per-row lists). Under a scope (A+B ruling 2026-12-10) a percept event of another scope
-    counts only in `"out_of_scope"`, in none of total / since / refused / trailing."""
+    counts only in `"out_of_scope"`, in none of total / since / refused / trailing. `"percepts"`:
+    every `percept` event read, refused or out of scope included (2026-12-15: the awake count,
+    taken here so the boot walks the lake no extra time)."""
     from collections import deque
     from collections.abc import Iterator
 
@@ -549,12 +551,14 @@ def hydrate_transitions(
     # GAP4 step 11, streamed: every admitted pair, refused percept events, the last key, the refused
     # events after it, and the pairs/refused after the key `after` (found = that key's row passed)
     total, refused_events, trailing, key, out_of_scope = 0, 0, 0, None, 0
+    percepts = 0  # every `percept` event, as read (restore_transitions' awake count, sec 11)
     want = None if after is None else tuple(after)
     found = after is None
     since_pairs, since_refused = 0, 0
     for event in events:
         if event.get("kind") != "percept":
             continue
+        percepts += 1
         reason, _x, category, proto = classify(event, seen, last)
         # A+B ruling 2026-12-10: under a scope, every percept event of another (or no) scope is
         # tallied ONLY in `out_of_scope`, never in total / since / refused / trailing, so a scoped
@@ -621,6 +625,7 @@ def hydrate_transitions(
         "trailing": trailing,
         "refused_events": refused_events,
         "out_of_scope": out_of_scope,
+        "percepts": percepts,
         "since": {"pairs": since_pairs, "refused": since_refused} if found else None,
         "x": [unpack_percept(p[0]) for p in keep],  # decode the kept tail only
         "y": [p[1] for p in keep],
@@ -1206,7 +1211,9 @@ class NeurogenesisSelfImprove:
         self._appended = int(out["total"])
         # sec 11: awake iff a percept landed after the last sleep began (its marker's count); with no
         # marker yet, iff any landed (a ledger written before markers is read the same way, disclosed)
-        self._percepts = sum(1 for ev in events if ev.get("kind") == "percept")
+        # counted in hydrate_transitions' pass 2, never by a walk of its own: a re-iterable
+        # journal source re-reads the lake per iteration (bounded boot: test_bounded_boot_walk_count)
+        self._percepts = int(out["percepts"])
         if self.unit_ledger is not None:
             mark = next(
                 (r for r in reversed(self.unit_ledger.rows()) if r.get("kind") == SLEEP_MARK_KIND),
