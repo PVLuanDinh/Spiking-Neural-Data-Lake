@@ -34,7 +34,7 @@ def _engine(root, port=True, **kw):
         "wake_ticks": 3,
         "sleep_ticks": 3,
         "fresh_process": False,
-        "multi_problem_port": port,
+        "port": port,
         **kw,
     }
     return eg.carried_lake_engine(root, SEED, "CARRIED", **kw)
