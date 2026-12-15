@@ -122,7 +122,9 @@ tests/test_g3_served_sitting.py (42).
   answering actor is always fresh, N9 refuses a pre-bound id). `ServedSitting` (per_epoch n_codes) is refused by
   the driver's runner; `TaughtSitting` refuses a non-tuple schedule. Driver side: `served_job_digest(key, job)`
   (HMAC-SHA256, key >= 32 bytes) and `check_served_job` (before counting the row).
-- End to end (fixture pose, cap4d w0 i0, seed 9900, every road to the problem's items raising): every served
+- End to end (fixture pose, cap4d w0 i0, seed 9900, the problem's item, label and teach-epoch roads raising;
+  CORRECTED by the lens fold below: cap_quad/cap_table are still read, about 90 times a sitting, for identity
+  and refusal checks only): every served
   turn read on the posed actor, none on the chat learner; 3 epochs at B 400 -> CLOSED_SERVED, 27 units admitted
   on the copy; at B 6 the scorer's spent turns are answered by take and every turn is answered.
 - G10's, not built here: charging growth_evals (no CHARGE message exists until G10 adopts it); problem id, seed
@@ -133,3 +135,25 @@ tests/test_g3_served_sitting.py (42).
   `TickBudget` is shared by reference with the worker; main never charges it. Wide regression: 392 pass; the 8
   failures are the pre-existing reds below plus test_one_grower_t6c_guard's loop-construction pin
   (growth/feed_readout.py, from main's merge before 248df83f4).
+
+## (m) as-built lens round (A and B, both CONFIRM WITH CHANGES, nothing blocking), folded
+Commits: fold reds' intents 3112d14b6 (fix 6bc315bcb: the R1' red patched Brain.close after the sitting, so its
+row check was vacuous; it now patches before and asserts the copy's served and solved rows were read), fold build
+96ae726ed. Reds: tests/test_g3_served_sitting.py (55 pass). Green at intents (pins of built behaviour, not
+reds): R1' copy holding a solved problem, held pose refused, id bound without a ledger row refused, main-thread
+error abandons, witness exact with a rate in force, outcome pins (B 400 x 3 epochs -> CLOSED_SERVED 27 units;
+B 6 x 4 epochs -> CLOSED_SERVED 9 units).
+- Folded: `ServedGrowthAdapter.grown_source` draws fresh from the base per call (no draw before one full served
+  epoch); the base `grown_source` is back to its pre-(m) form (pre-frozen path unchanged, red). Served `diagnose`
+  refuses (diagnosis OFF). `bind_engine` refuses a served sitting on a multi-problem-port Brain. posed_source
+  reads a non-dict `engine_binding` carrier as not served (refused by name, no AttributeError). units_admitted
+  counts births for the problem id with no `before` subtraction (N9: every one is born this sitting). The
+  examinee joins the worker with a 60 s timeout and refuses if it is still alive. Drain teaching, SOLVED_SERVED
+  as no positive solve, RetentionSets never built, ABANDON: reds added.
+- R4' DIFFERENT from the text: ServedSitting is refused by the runner; it has no run_stream branch.
+- G10 values to adopt (not built here): (i) charging growth_evals by a CHARGE message; (iv) problem id, seed
+  and pose by argv; (v) the driver's key handling and the `check_served_job` call before a row counts; (vi)
+  `bound_m_r(..., brain.posed_reader_lr())` in the pose (N37.0 condition (b)) with a per-arm parity red.
+- Disclosed: no red shows the `_r2_lock` is never held while main waits on the worker. CLOSED_SERVED on the
+  first attempt writes no run row (the N9 ledger check covers a re-run). Wide regression at 96ae726ed: 405 pass,
+  8 fail, the same 8 pre-existing reds as above.
