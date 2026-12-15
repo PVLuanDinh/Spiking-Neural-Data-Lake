@@ -103,3 +103,36 @@ Verdicts on r0: A said CONFIRM WITH CHANGES, B said CONFIRM WITH CHANGES. Each p
   - Every batch stays inside the claim only if G10 claims `[lo, hi + 14)` with `hi + 14 <= 10000`.
   - G10's R7 red uses the largest admission seed, and it is a spy red: batch seeds are written to no row.
 - **R5 (A2).** The receipt echo proves the seed was transported, not that it was used. G10 owes a spy on its real pose showing the seed, and `per_problem_ledger=brain.grower.ledger`, reaching `make_admission`.
+
+## r2 (2026-12-15): round 2 (A and B, CONFIRM WITH CHANGES), what changes
+
+- **P3 / Luan (A1, HIGH).** The port flag's P3 line (brain.py:792-796) expires "at Luan's answer or 2026-12-31".
+  - If declined or lapsed, the True path is removed, and no reviewer re-date clause applies.
+  - A cap4d stream on port-on homes therefore needs Luan's answer before 2026-12-31. Sent to the coordinator.
+  - This build adds the first src callers of the port: the 3 instrument boots, which read a scratch home's marker.
+  - The census amendment below is signed by A and B, who set the census (ccd72c32b, ec2d66b93). It is written into the brain.py P3 text as well as the test, and it does not take the place of Luan's answer.
+- **Door guard (B1, HIGH).** The guard moves into the brain door, `_g9_apply_source`. A bind or admit of a served factory (`is_served`) on a port Brain refuses unless both hold:
+  - the boot home holds `.exam_copy`;
+  - `_g9_on_live_home()` is false.
+
+  The `_served_sitting` check stays as an early refusal by name. `_boot` refuses an arm home that holds `.exam_copy` (B6).
+- **One port reader (B2, B3).** `engine_generation.home_port(home)`:
+  - asserts the home is not live;
+  - reads `.multi_problem_port` ("1" means on, "0" means off; absent means off, for legacy homes, with the replay mismatch check as the backstop);
+  - returns True or False.
+
+  All three boots call it: `_boot`, `_CHILD` (by import), and the examinee. The census accepts `multi_problem_port=home_port(...)` only, and it also scans `_CHILD`'s text.
+- **Marker lifecycle (B4).**
+  - `CarriedLakeEngine(..., multi_problem_port=False)` writes the marker explicitly (on or off) when it creates a home, AMNESIC homes included.
+  - A home whose marker disagrees with the constructor refuses.
+  - `fork_generation` passes the engine's value through.
+  - D7's refused-actor refusal also applies at `_boot`.
+  - Deviation from B4, disclosed: an absent marker reads as off rather than refusing, so homes made before this build keep booting. Every such home is port-off, and a port-on lake booted off refuses at replay.
+- **Carry (B5).**
+  - R-B3a asserts that the TRAIN unit is in the served actor's population at the end of the sitting.
+  - It also asserts that the TRAIN birth rows carry no `scope` that excludes the served id.
+  - A read-level non-zero-feed check is NOT built here; it is G10's N37.8 carry red.
+- **Wording.**
+  - A2: contrasts compare growth unjudged against other problems in every arm. Report `judge_skipped` and the solved count per arm.
+  - A4: `judged: []` alone cannot tell "limited" from "nothing solved". The SCORER_V1 bind row and the receipt's `judge_skipped` show it.
+  - A3, A5 (VOID counting per arm, ordinal <= 14): G10's.
