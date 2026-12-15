@@ -107,7 +107,7 @@ def test_a_determinism():
     for lv in G.LEVELS:
         one = json.dumps(G.generate(lv, "scored", 7, 6), sort_keys=True).encode()
         assert one == json.dumps(G.generate(lv, "scored", 7, 6), sort_keys=True).encode()
-    assert G.generate("A1", "scored", 7, 4)[0] != G.generate("A1", "p0", 7, 4)[0]
+    assert G.generate("A1", "scored", 7, 4)[0] != G.generate("A1", "predrop", 7, 4)[0]
 
 
 @pytest.mark.parametrize("level", G.LEVELS)
@@ -261,6 +261,9 @@ def test_a2_round_robin():
     assert all(names.count(p) == 2 for p in G.A2_PROGRAMS)
 
 
-def test_n1_teach_stream_refused():
+@pytest.mark.parametrize("stream", ["teach", "Teach", "teach ", "train", "dev"])
+def test_n1_teach_stream_refused(stream):
     with pytest.raises(G.GenRefused, match="no teach stream"):
-        G.generate("A1", "teach", 0, 1)
+        G.generate("A1", stream, 0, 1)
+    with pytest.raises(G.GenRefused, match="no teach stream"):
+        G.predrop_rate("A1", stream, 0, 1)

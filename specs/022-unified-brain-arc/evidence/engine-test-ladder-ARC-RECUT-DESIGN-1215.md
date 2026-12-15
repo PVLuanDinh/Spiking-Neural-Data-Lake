@@ -316,3 +316,48 @@ Compliance of what exists today:
 | Reservoir form "reset per cell" | disclosed exception under N-2, frozen |
 | L-track engine gates (G2 taught problems, G5/G10 problems) | comply: they are engine problems, not ARC-shaped |
 | Section 8 A-5 teach/scored split, section 2 separation line, section 8 A-6 | changed by N-1 and N-4 above |
+
+## 17. Section 16 folds (lenses A and B on section 16; both CONFIRM WITH CHANGES; applied) + Luan 22:00:47Z
+
+Luan 2026-12-15 22:00:47Z: "The goal is for the brain to be a step towards true AGI and Recursive Self Improvement
+using the SNDL Engine." This restates the final goal: the A-levels measure the engine's general abilities and are
+not an end in themselves. Every rule below serves that reading.
+
+- **N-7. The real-ARC number is read once per split (A-1, HIGH).** Section 3's "run at A0, A2, A4, A6 and every later
+  level" is withdrawn. Until A6b, the real-ARC number is "not run". Each real split (training for A6, evaluation for
+  A6b/A7, ARC-AGI-2 for A8) is read ONCE, under its own frozen pre-registration. `tools/arc_score.py` is asked
+  (grid thread) to refuse the evaluation split without a `--prereg` file.
+- **N-1 exemption, by name (A-2, HIGH).** The A0/A1 reservoir-arm plumbing control (ridge and capped teach on demos
+  plus the test pair) runs on a DISCARDED reservoir copy in the scorer's process, never on the answer path, and never
+  informs a pin; red (j) whitelists it by name. It is a check of the instrument, not teaching.
+- **N-8. No development by proxy (A-3, HIGH).** An A-level is re-read only after an engine change that turned an
+  L-track red green (an engine reason, e.g. G5 few-shot reading), recorded by dated line. A per-level reads ledger is
+  kept and its count is reported beside every A-level result. An A-level FAIL alone never starts a change.
+- **N-2 tightened (A-4, B-3, B-5).** The reset-per-cell pilot used "recolour v+3 mod 10", an A1-family rule, so
+  disclosure alone is not enough. The choice is RE-MADE on an engine ground, by the grid thread: a cell's percept must
+  not depend on the arbitrary scan order (red: a permuted scan order gives identical answers); the pilot numbers stay
+  as disclosure, with the pilot's grids and seed committed. Every interface value's source is listed in grid-io-DESIGN
+  section 6 under N-2: MAX_PASSES = 40 (source owed), the 4-neighbour frame (decode pilot on random cells, not
+  ARC-shaped), `MU = 1.0` (laminar's value, online_readout.py:63), `PD_POOL_CONFIG` (G5 Part D engine tuning), the
+  shape and attempt-2 rules (hand-set ARC-format conventions, never scored).
+- **N-5 tightened (A-5).** (a) What is kept from a task is chosen by the brain's own demo-solved check, never by the
+  scorer's verdict (that would leak test outputs). (b) Every task carried from is itself a scored read; no unscored
+  warm-up tasks. (c) Pending Luan's card (below): whether carry from generated ARC-shaped tasks may reach the real-ARC
+  headline.
+- **`arcgrid` (A-6).** G2's `arcgrid` problems only ever use the per-task answer path; the L-track's engine problems
+  stay non-ARC.
+- **Teach refusal by allow-list (B-1, B-4).** `arc_task_gen` accepts only streams ("scored", "predrop", "selfcheck");
+  "teach" only inside the leakage red. Both `generate` and `predrop_rate` check it; reds cover "Teach", "teach ",
+  "train", "dev". A guard at the brain's teach calls refusing generator-marked grids is owed with the A-level runner.
+- **ArcExpert on the live chat path (B-2, MEDIUM).** LiveBrain's reasoning bridge (on by default, live_brain.py:104,
+  :880) routes chat through the reasoning cortex to ArcExpert (reasoning_cortex.py:292, :338, :1016), so a chat line
+  starting "arc:" gets a symbolic `arc_solver` answer from the brain. Under N-6 an A-level refuses any answer from that
+  source (the runner calls only `Brain.answer_grid_task`); whether ArcExpert stays on the default chat roster is routed
+  to the coordinator (not this thread's code).
+- **N-6 by structure (B-6).** `tools/arc_score.py` moves its top-level `make_solver` import into the non-engine
+  branch (grid thread).
+
+Open for Luan (decision card): whether the headline real-ARC number may come from a brain carrying what it built on
+generated ARC-shaped tasks (A1-A5), or must come from a brain carrying nothing from ARC-shaped tasks with the carried
+number beside it. Recommended: the latter (a clean measure of general ability); the carried gain is reported as the
+self-improvement measure.

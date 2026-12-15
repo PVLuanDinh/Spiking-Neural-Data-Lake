@@ -286,6 +286,18 @@ def baselines(demos, test_in, rng):
 CEILINGS = {"A1": ("demo_colour_map",), "A2": ()}
 
 
+STREAMS = ("scored", "predrop", "selfcheck")  # re-cut N-1: no stream is a teaching source
+
+
+def _check_stream(stream, allow_teach=False):
+    if stream in STREAMS or (allow_teach and stream == "teach"):
+        return
+    raise GenRefused(
+        f"REFUSED: stream {stream!r} not in {STREAMS}; no teach stream (re-cut N-1: never train the "
+        "brain for the benchmark)"
+    )
+
+
 NAMES = ("echo", "constant", "most_common_fill", "random_palette", "demo_colour_map")
 
 
@@ -334,10 +346,7 @@ def generate(level, stream, seed, n, learned=(), _allow_teach=False):
     as the call proceeds, so a later task's test grid never repeats an earlier task's demo (design section 10)."""
     if level not in LEVELS:
         raise GenRefused(f"REFUSED: level {level!r} not in {LEVELS}")
-    if stream == "teach" and not _allow_teach:
-        raise GenRefused(
-            "REFUSED: no teach stream (re-cut N-1: never train the brain for the benchmark)"
-        )
+    _check_stream(stream, _allow_teach)
     learned = {_tup(g) for g in learned}
     rng = random.Random(f"arc.gen.{stream}:{level}:{seed}")
     pre = dict.fromkeys(NAMES, 0)
@@ -402,6 +411,7 @@ def generate(level, stream, seed, n, learned=(), _allow_teach=False):
 def predrop_rate(level, stream, seed, draws):
     """The p0 draw (A0/A1 prereg section 2): `draws` draws that pass rules 1-3, every baseline's pass@2 hit count on
     them. No drop, no leak check. The caller takes the best non-ceiling baseline and its upper bound."""
+    _check_stream(stream)
     rng = random.Random(f"arc.gen.{stream}:{level}:{seed}")
     order = _order(level, stream, seed, draws)
     hits = dict.fromkeys(NAMES, 0)

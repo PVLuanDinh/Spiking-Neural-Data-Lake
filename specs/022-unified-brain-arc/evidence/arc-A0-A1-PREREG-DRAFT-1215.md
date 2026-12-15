@@ -19,7 +19,8 @@ target, keep engine gates"). Generator: `arc-task-generator-DESIGN-1215.md` r2 (
   grid thread). Only `brain._grid_percepts` moves (brain.py:5824, never persisted); red (h) checks the rest.
 - No benchmark training (re-cut section 16, Luan 2026-12-15 21:58:55Z): nothing is taught except each task's own
   demos while it is answered; no teach stream is used; no value is chosen from an A0/A1 result. The reservoir form
-  "carriers reset before every cell" is labelled "chosen on a toy grid pilot (disclosed)" in every A0/A1 record.
+  "carriers reset before every cell" is labelled "chosen on a toy grid pilot (disclosed)" in every A0/A1 record until the
+  grid thread re-makes it on the scan-order ground (re-cut section 17); A0/A1 re-pin to that sha before any read.
   The generator's leakage rule still runs (trivially met).
 - Arms: `reservoir` (the engine claim) and `percept` (the 64-wide frame; control). Both are reported at every level.
 - MAX_PASSES = 40 is C8's per-task compute cap for A0-A1. `passes` = 40 does not say whether the demos were solved
@@ -97,7 +98,10 @@ target, keep engine gates"). Generator: `arc-task-generator-DESIGN-1215.md` r2 (
   (g) a FAIL is never replaced by a reserve; (h) brain state before and after A1 identical except `_grid_percepts`:
   the R7 tuple (`res.fingerprint()`, `res.count`, `_reservoir_ticks`, `_reservoir_fp`, test_grid_answer.py:146) plus
   a hash of the lake tree; (i) a second VOID marks the level INCONCLUSIVE; (j) the runner refuses any `generate(...,
-  "teach", ...)` task and any learning call outside a task's own demos (re-cut N-1).
+  "teach", ...)` task and any learning call outside a task's own demos (re-cut N-1), except the section 3.2
+  plumbing control by name (discarded copy, scorer process, never the answer path, never informs a pin; re-cut
+  section 17); (k) the runner calls only `Brain.answer_grid_task`, never a chat or reasoning-cortex path (N-6);
+  (l) the per-level reads ledger count is printed beside every result (N-8).
 
 ## 7. Fold log
 
