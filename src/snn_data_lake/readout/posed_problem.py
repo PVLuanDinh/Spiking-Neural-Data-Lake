@@ -105,9 +105,11 @@ def _reader_learner(labels, seed, code):
     _need(code in READER_CODES, f"reader_code: only {sorted(READER_CODES)} are known")
     from snn_data_lake.readout.event_code import EventCodeLearner, Tick4CodeLearner, TickCodeLearner
 
-    cls = {READER_CODE_EVENT: EventCodeLearner, READER_CODE_TICKS: TickCodeLearner}.get(
-        code, Tick4CodeLearner
-    )
+    cls = {
+        READER_CODE_EVENT: EventCodeLearner,
+        READER_CODE_TICKS: TickCodeLearner,
+        READER_CODE_TICKS4: Tick4CodeLearner,
+    }[code]
     return cls(list(labels), cells.PD_H * READER_CODES[code], seed=seed)
 
 
@@ -384,7 +386,7 @@ def behaviour_digest(reader):
 
     Two limits, disclosed. The host list carries no numpy or libm version, so a library upgrade
     that moves one float gives a false G9_BEHAVIOUR_CHANGED (fails closed). The twin is built at
-    PD_H: once the learner is built wider or the reader's form changes, every save goes UNBOUND
+    PD_H (PD_H x K for an order code, by `_reader_learner`): once the learner is built wider or the reader's form changes, every save goes UNBOUND
     and every restore raises G9_PROBE_RAISED until this probe is rebuilt (readout encoding row)."""
     import random
 

@@ -59,6 +59,7 @@ def test_a_k4_actor_reads_four_ticks_on_one_scratch_copy_and_leaves_the_fork(mon
             m.setattr(cells, "pool_features", spy)
             features, _, _ = actor._turn_features(pool, turns, actor.reader.learner.tau, {})
         assert len(features) == 1024 and set(features) <= {0.0, 1.0}
+        assert len(feed_seen) == 4  # tick 1 + three scratch calls, one feed each (lens D N6)
         one = copy.deepcopy(twin)
         assert features[:256] == real_pf(one, turns[-1][0], feed=feed_seen[0]).tolist()[:256]
         assert pool.count == one.count and pool.fingerprint() == one.fingerprint()
