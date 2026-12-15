@@ -17,8 +17,19 @@ from snn_data_lake.instruments.g5_readout_cells import TIE_TOL
 N_SEEDS = 8
 MIN_POSITIVE = 7
 DELTA_CG = 0.25
-#: None until the board records ruling 9b; a row reads with reading_sign only when this names it
-RULING_9B = None
+RULING_9B = "evidence/g3-growth-loop.md, ruling 9b (2026-12-15)"
+READINGS = ("reading_sign", "t")
+
+
+def decided_reading(freeze_map, contrast):
+    """Ruling 9b: a contrast's reading comes only from the row's frozen contrast -> reading map; a contrast not
+    registered there, or registered with an unknown reading, refuses."""
+    reading = (freeze_map or {}).get(contrast)
+    if reading not in READINGS:
+        raise ValueError(
+            f"REFUSED: contrast {contrast!r} has no registered reading in the freeze record"
+        )
+    return reading
 
 
 def reading_sign(diffs):
@@ -47,6 +58,13 @@ def self_check():
     assert not reading_sign([0.05] * 8)[0], "below DELTA_CG: NOT MET"
     assert not reading_sign([0.5] * 7)[0], "seven seeds: NOT MET"
     assert reading_sign([0.5] * 8)[1]["null_rate"] == 1 / 256
+    assert decided_reading({"S1C0": "reading_sign"}, "S1C0") == "reading_sign"
+    for bad in ({}, {"S1C0": "majority"}):
+        try:
+            decided_reading(bad, "S1C0")
+        except ValueError:
+            continue
+        raise AssertionError("an unregistered contrast reading was not refused")
     print(
         "g5_d1_cg self-check OK: constant +0.5 MET; constant 0, 6+2 tied, any negative, below the 0.25 floor and "
         "seven seeds each NOT MET; DORMANT until ruling 9b"
