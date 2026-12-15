@@ -1,6 +1,7 @@
-# Recentring the engine test ladder on ARC-AGI -- DESIGN r0, 2026-12-15
+# Recentring the engine test ladder on ARC-AGI -- DESIGN r1, 2026-12-15
 
-Status: DESIGN DRAFT r0. No run, no seed, no plan row changed. Text only.
+Status: DESIGN DRAFT r1 (r0 read by lenses A and B, both CONFIRM WITH CHANGES; folds in section 8, which governs where it differs).
+Status: No run, no seed, no plan row changed. Text only.
 Asked by Luan 2026-12-15 21:22:01Z: "Can we recenter the build test on ARC-AGI tests". Builds on
 `engine-test-ladder-DESIGN-1215.md` (r3) and `g10-heldout-exam-DESIGN-1215.md` (r3), PR 106. The ladder
 pre-registration draft r0 (`engine-test-ladder-PREREG-DRAFT-1215.md`) does not freeze until this re-cut is settled.
@@ -19,7 +20,7 @@ with 10 colours each. Three new pieces are needed before the first A-level can r
 
 | Need | Today | What it implies | Plan row |
 |---|---|---|---|
-| N1. Grid input (up to 30x30 cells, 10 colours) | Words only: 52-rank PSP code (`readout/inseparable_problem.py` N_IN 52; the rank code favours later words). A percept path exists for event frames: N-MNIST 34x34x2 e-prop encoder (`sensorimotor/eprop_nmnist.py`), CI-IN encoder, 700-wide grower | A grid percept channel: one ARC grid -> spikes, colour as channels (10 one-hot channels on the 34x34 sensor = 11,560 inputs, or colour coded in latency), position kept. Feeds the reservoir and grower like any percept, under G3's encoding contract ("added features get a separate latency mapping"). The word code cannot carry 900 cells. | NEW row (proposed GA), under G1/G3's encoding contract |
+| N1. Grid input (up to 30x30 cells, 10 colours) | Words only: 52-rank PSP code (`instruments/inseparable_mapping.py:72` N_IN 52; the rank code favours later words). A percept path exists for event frames: N-MNIST 34x34x2 e-prop encoder (`sensorimotor/eprop_nmnist.py`), CI-IN encoder, 700-wide grower | A grid percept channel: one ARC grid -> spikes, colour as channels (10 one-hot channels on the 34x34 sensor = 11,560 inputs, or colour coded in latency), position kept. Feeds the reservoir and grower like any percept, under G3's encoding contract ("added features get a separate latency mapping"). The word code cannot carry 900 cells. | NEW row (proposed GA), under G1/G3's encoding contract |
 | N2. Output richer than a label | Posed readers answer GREET/GOAL; chat learner 9 intents | A per-cell readout: for each output cell, a 10-way colour answer conditioned on position, plus an output-size answer (or early levels restricted to same-size tasks). A posed problem with 10 labels touches G5's reader rule for shared label sets (d2.8 K1 / P9b). Exact match needs every cell right: with per-cell accuracy p over n cells the task passes with p^n (100 cells at p 0.99 -> 0.37). | NEW row (proposed GB), with G5 |
 | N3. ARC task contract | G2 contract: taught items with labels, splits, `solved`; `sealed_exam` scorer; `reasoning/arc_bench.py` loads ARC JSON and scores exact match pass@2 | A G2 kind `arcgrid`: a task's demo pairs = the teach split (presented as many epochs as the budget allows: the solver's own compute), test inputs = future, never labelled; scored by `arc_bench.score_task` semantics inside `sealed_exam` (scorer holds test outputs). Each task opens its own problem and G3 budget; growth per task is G9's loop. | NEW G2 amendment (proposed GC) |
 | N4. Few demos | Today a two-label rule needs 40-240 teaches | Repetition of 2-5 demos is allowed (ARC limits demos, not passes). Per-cell readouts see ~n cells per demo, so local rules (recolour, copy, shift) are within reach of per-cell learning; object rules are not until composition works. | none new |
@@ -64,13 +65,13 @@ Train/test separation: generator families used for teaching at a level never sup
   (B1, B3a, B0) are small and already assigned. Choice point C6 below.
 - The real-ARC number for the learning brain is `arc_bench.score` with the engine as solver, run at A0, A2, A4, A6
   and every later level. Today it cannot run (no N1-N3), so it is recorded as "not runnable", never as 0%.
-- The repo's 4.5% (18/400, library off, 2026-08-03) is the symbolic `ArcExpert` program search. It stays reported
+- The repo's ARC number (19/400 = 4.75% evaluation, re-derived 2026-09-02 at 4f20a7e8, `docs/DEPTH_CEILINGS.md:83`) is the symbolic `arc_solver` program search. It stays reported
   beside, labelled "symbolic solver, not the learning brain", and is never credited to the engine.
 
 ## 4. What stays as is (frozen pre-registrations and POLICIES)
 
-- Frozen records are not rewritten: G2 contract (frozen 5e3c2f6e; `arcgrid` is a new kind by dated amendment), G5
-  readout variants (frozen 500d3f58; GB is a new row), G1(b)'s selection, CI-IN/CI1 v6/CI0 v3, G3's amendments, D2-CQ,
+- Frozen records are not rewritten: G2 contract (freeze commit on main 6bc97430, freeze recorded incomplete at its 2.18; `arcgrid` is a new kind by dated amendment), G5
+  readout variants (freeze commit on main 66abb0a1; GB is a new row), G1(b)'s selection, CI-IN/CI1 v6/CI0 v3, G3's amendments, D2-CQ,
   G9's re-cut amendment, G10's prereg records.
 - P4b never-forget is a gate at every A-level, never traded for score. P2: reuse `arc_bench`, `sealed_exam`, the G2
   contract, the percept path and the DSL; no second apparatus. P4c: a benchmark result is not a disposition.
@@ -124,3 +125,73 @@ Read as progress while it is 0 (each reported against the echo baseline):
 - ARC-AGI-2 format and pass@2 scoring: https://arcprize.org/competitions/2026/arc-agi-2 ; https://arxiv.org/abs/2505.11831
 - ARC Prize 2025 technical report (24% top private score): https://arxiv.org/abs/2601.10904
 - ARC-AGI-3 design: https://arxiv.org/abs/2603.24621
+
+## 8. r1 folds (lenses A and B on r0, 2026-12-15; both CONFIRM WITH CHANGES)
+
+**Code facts corrected (B).** Word code: `instruments/inseparable_mapping.py:72`, learner `engine/live_brain.py:152`.
+ARC number: 19/400 = 4.75% (2026-09-02, 4f20a7e8), scored path `arc_solver.make_solver` (`tools/arc_score.py:29`);
+"library off" is meaningless since the library was deleted. G2/G5 freeze commits on main: 6bc97430 / 66abb0a1; G2's
+freeze is recorded incomplete, so `arcgrid` is appended as a dated amendment that says so. No ARC data on the cloud
+box (`data/` gitignored): "not runnable" records data presence; the frozen A6 lists carry a data hash.
+
+**N1 re-based (B-4, B-5, HIGH).** The pluggable input path is `Brain(percept_source=..., input_map=...)` with
+`EncoderInput` (`engine/brain.py:450, 476-480`; flat frame of declared width, d_in = 9,000 for 30x30x10); the
+N-MNIST encoder is a fixed checkpoint, a model only. Every percept reaches the reservoir at width 64
+(`reservoir/recurrent_pool.py:77`; `_drive_reservoir` refuses others, `brain.py:2904-2922`). Per-cell answers cannot
+pass through a 64-dim percept, so GA/GB must state where per-cell state lives (a cell-indexed readout off a wider layer)
+and carry a bottleneck red. Owned by the thread "Make the brain read and produce grids".
+
+**N2 re-based (B-3, HIGH).** The posed-reader path refuses any label set but the 9 intents
+(`readout/posed_problem.py:326-330, 488`). GB is a NEW reader class with its own 10-colour label set and a dated G5
+amendment; it is not a posed reader. Output-size interface designed into GB from A0; until A5 size = input size is
+supplied by construction and recorded (A Q1).
+
+**N3 re-based (B-2, HIGH).** `sealed_exam` re-reads the split each epoch and needs 10 stable reads, one answer per
+probe (`sealed_exam.py:184-195`). GC specifies: epoch reads on DEMO pairs only; the test input read ONCE, learning
+off, two attempts, scored by `arc_bench` semantics in the scorer; problems resolve through `problem_generator`
+(`sealed_exam.py:149-151`). The wire's string field carries grids in ArcExpert's existing text form
+(`reasoning/reasoning_cortex.py:295-296`; P2).
+
+**Chance and trivial solvers (A-1, HIGH).** A fixed baseline set: echo, constant (first demo output), demo colour
+map, most-common-colour fill, random from the demo palette with 2 attempts; symbolic `arc_solver` at DSL depth 1 as
+a ceiling reference only. The scorer DROPS any generated task a non-symbolic baseline solves. Each level: n >= 20
+tasks; k set in advance by a one-sided binomial test against the best baseline's measured rate.
+
+**Second attempt (A-2, HIGH).** Attempt 2 comes from the brain's own readout by a rule fixed in advance (flip the
+least-confident cell); never a baseline's output. pass@1 reported beside pass@2.
+
+**Memorisation guard (A-3, HIGH).** Every scored test input contains at least one (position, colour) pair absent
+from its demos; the test output differs from the test input and from every demo output.
+
+**G-a defined (A-4, HIGH).** "Re-solved cold" = the task's demos shown again with learning OFF, then the test input
+read once (no stored task cue assumed). A-levels are marked committed (A0-A2: learning stays on the sitting brain)
+or fork (A3+, one composite per ledger until amendment (h)); the cumulative re-read covers committed levels only.
+
+**Generator (A-5, B-8, MEDIUM).** New build work: no task generator exists (only 3 hand-built tasks,
+`arc_solver.py` ~964); the DSL lacks shift and row-majority. A family = a program template; teach and scored tasks are
+separated by program instance and seed, with the scorer drawing scored seeds the brain never sees; duplicates removed
+by program equivalence; the demos must pick out the program uniquely among DSL programs up to depth k. Primitive
+set per level named at that level's pre-registration (e.g. A1 `_fit_colormap`/`_apply_map` :713/:730; A2 `_rot90`
+:210, `_flip_h` :222, `_transpose` :230 plus a new shift). `arc_solver`'s score on each generated set is reported:
+it searches the same DSL and solves them by construction.
+
+**A6 leak (A-6, MEDIUM).** The DSL was built looking at ARC-AGI-1 training tasks, so A6 is labelled DEVELOPMENT.
+New **A6b**: the same size filter on the EVALUATION split, frozen with a data hash before any read = the first counted
+real milestone, before A7.
+
+**Mapping and blockers (A-7, MEDIUM).** A3 (neighbourhood rules) needs A2 and GB, not L7-L8. A4 needs L9, blocked on
+amendment (h). Added "blocked by": A0-A1 by GA/GB/GC (not built); A2+ also by G3's F5 lift and O4 where growth is
+needed; A4 by amendment (h). Honest expectation: the A-track does not pass A0 until GA, GB and GC are built.
+
+**Planted positive control at A0 (A-10).** A planted readout writing the known answer must score 100%, else the read
+does not count.
+
+**Progress metrics (A-9).** "Output size right" reported beside "output size = input size"; cell accuracy beside the
+echo baseline and labelled "not the ARC score".
+
+**New choice points (A-8).**
+- C7. How the symbolic `arc_solver` counts: engine alone / symbolic alone / both together, all three reported.
+  P4c/P6 treat every build as part of the brain; the recommendation is to report all three and make the LEARNING
+  path's own number the yardstick, because the goal is that the brain learns, not that a hand-written search scores.
+- C8. A fixed per-task compute cap (demo epochs and ticks), set per level in advance (RECOMMENDED), so runs compare.
+- C9. Attempt-2 rule as above (RECOMMENDED).
