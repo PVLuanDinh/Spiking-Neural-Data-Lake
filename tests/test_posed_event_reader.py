@@ -177,3 +177,52 @@ def test_a_refused_percept_is_refused_before_the_append(monkeypatch):
                 _teach(brain, actor)
         assert brain._r2_fault is None
         assert actor.last_event_id == event
+
+
+def _held_reads(actor, monkeypatch):
+    """Every held episode of ii.xor seed 0: (answer, label drives as float hex) through E.S1."""
+    from snn_data_lake.readout.taught_problems import PROBLEMS
+
+    seen, drives = [], EventCodeLearner._label_drives
+    with monkeypatch.context() as m:
+        m.setattr(
+            EventCodeLearner,
+            "_label_drives",
+            lambda self, *a, **k: (lambda d: (seen.append([v.hex() for v in d]), d)[1])(
+                drives(self, *a, **k)
+            ),
+        )
+        out = []
+        for ep in PROBLEMS["ii.xor"].episodes(0, "future"):
+            seen.clear()
+            answer = actor.read_held([[t.text, t.role, None] for t in ep])
+            out.append((json.dumps(answer, sort_keys=True, default=str), seen[-1]))
+    return out
+
+
+@pytest.mark.pool
+def test_held_answers_and_drives_are_bit_equal_after_a_restart(monkeypatch):
+    """Pre-data r1 bar 6 (P4b): a taught marked actor's held answers and label drives (float hex)
+    are the same after a restart as before it."""
+    from test_g9_posed_actor import _saved_one_actor
+
+    from snn_data_lake.engine.brain import make_brain
+
+    with _private_brain() as (brain, _):
+        real = brain.bind_part_d_reader
+        monkeypatch.setattr(
+            brain,
+            "bind_part_d_reader",
+            lambda f: real({**f, "reader_code": posed_problem.READER_CODE_EVENT}),
+        )
+        _saved_one_actor(brain)
+        before = _held_reads(brain._g9_actors["ii.xor"], monkeypatch)
+        assert before and all(d for _, d in before)
+        again = make_brain(seed=0, persist=True)
+        try:
+            assert again._r2_fault is None and not again._g9_refused
+            actor = again._g9_actors["ii.xor"]
+            assert type(actor.reader.learner) is EventCodeLearner
+            assert _held_reads(actor, monkeypatch) == before
+        finally:
+            again.close()
