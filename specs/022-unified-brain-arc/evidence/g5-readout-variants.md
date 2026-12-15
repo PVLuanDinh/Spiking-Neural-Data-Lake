@@ -3183,11 +3183,14 @@ CHANGES. Every change is folded here. This section replaces the lines above wher
 Code `g5_d1_cg.py` sha256 8ed91132..., git head 2ae021b6, cloud linux, python 3.15.0b4 free-threaded, numpy 2.5.5.
 Rows: `evidence/g5-d1-cg-1215/` (red.json, dev.json, conf.json, per-seed logs, SPENT.txt). No halt, no reserve seed
 drawn; every reset and neuter_reset value read the exact 0.5 bound.
+Disclosed deviation: before the freeze, one plumbing smoke ran on fixture 261003 (carry 1.0 / reset 0.5; cue-blind
+carry 0.5 and 0.469). It is not counted, and it is why the red moved to 261011-261018. dev and conf were gated on
+`/tmp/rowA/red.json`, byte-identical to the committed `red.json`.
 
 - **P8 red (fixtures 261011-261018, cue-blind): NOT MET on both bars** (S1C0 mean -0.012, +2/-4; S1C1 -0.008,
   +2/-3). The bar has a reachable red.
 - **Dev (11560-11567, diagnostic only):** both bars +0.500, 8/8.
-- **Confirmatory (11568-11575, read once): MET.** S1C0 and S1C1, RSTDP_D - RSTDP_D@reset: mean +0.500, 8 of 8
+- **Confirmatory (11568-11575, read once): MET** (predicted: MET, 16/16 cell-seeds at +0.5; observed as predicted). S1C0 and S1C1, RSTDP_D - RSTDP_D@reset: mean +0.500, 8 of 8
   positive, no negative, by `reading_sign` (ruling 9b). The paired t, report-only, reads NOT MET (zero variance:
   ruling 9's degenerate case, which is why 9b exists).
 - **Reported:** RSTDP_D - RSTDP_D@neuter_carry = 0 on every seed (neuter_carry also reads 1.0, as predicted);
@@ -3196,4 +3199,9 @@ drawn; every reset and neuter_reset value read the exact 0.5 bound.
   E.S1 read the cue on S1C0/S1C1, where the reset twin sits at the exact 0.5 bound." By construction any arm above
   0.5 on S1 reads state, so the bar is equivalent to carry > 0.5 with mean gain >= 0.25. It shows nothing about
   recurrence (neuter_carry reads the same); that is row B's span cell. It replicates D1's carried-state pattern
-  under a reading that can score a constant gap; it is the one data-motivated use of ruling 9b.
+  (direction and size of the gap) under a reading that can score a constant gap. These linux rows are not
+  bit-comparable with D1's win32 rows, and no per-seed value is compared. G5 D1 itself is not re-read and stays
+  NOT MET (ruling 9b); it is the one data-motivated use of ruling 9b.
+- **Signed 2026-12-15** by two fresh reviewers: code lens SIGN (re-read all three payloads with `read_row_a`;
+  cue-blind removes cue information in episodes and teach epochs); plan lens SIGN WITH CHANGES (deviation
+  disclosure, comparability and D1-not-re-read wording, prediction line), all folded here.
