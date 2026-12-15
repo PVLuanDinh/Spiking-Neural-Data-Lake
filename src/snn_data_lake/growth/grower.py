@@ -1987,7 +1987,10 @@ class Grower:
             # report only, on the row and not in the close body (the door pins its fields)
             out = _max_abs_out(learner)
             row = {"max_abs_out": out}
-            if "backstop_scope_skips" in held:  # G3 O4 (lens R5): persisted, row-only, cumulative
+            # G3 O4 (lens R5): persisted, row-only. Meaning: skips counted since THIS pose in THIS
+            # process (the trials refused before this commit included); last row wins, never sum
+            # rows; a pose that ends without a commit writes none, and a restart starts at zero
+            if "backstop_scope_skips" in held:
                 row["backstop_scope_skips"] = held["backstop_scope_skips"]
             if getattr(learner, "TRIAL_CLOSE_FIRST", False):
                 # POSED order (dated t6 amendment 2026-12-06): the bracket close carries this body

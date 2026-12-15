@@ -349,9 +349,9 @@ def test_r_o4_7_a_planted_scope_leak_is_refused_on_the_adapter_path(planted, mon
 
 def test_r_o4_10_a_later_solve_of_an_in_scope_member_freezes_its_cold_firing_units(planted):  # noqa: F811
     """c1d grows scoped [c1d, ii.twin] on non-zero columns; ii.twin then solves (door op): every c1d
-    unit that fires on ii.twin's taught texts is in ii.twin's freeze set (non-empty), the c1d pose's
-    stamp drops ii.twin, and births after the solve carry ['c1d'] with ii.twin's held_out.v1 record
-    byte-unchanged."""
+    unit that fires on ii.twin's taught texts is in ii.twin's freeze set (non-empty) and the c1d
+    pose's stamp drops ii.twin. (c1d is SOLVED by then under `planted`, so the "next admit" half
+    is the door red below; lens A/B 2026-12-15.)"""
     with _port() as (brain, _):
         g, held = _xor_solved(brain)
         problem, kw = _args(brain, "ii.twin")
@@ -368,11 +368,69 @@ def test_r_o4_10_a_later_solve_of_an_in_scope_member_freezes_its_cold_firing_uni
         brain._g9_apply_source({"op": "solved", "problem_id": "ii.twin"})
         assert cold <= set(pop.frozen_by["ii.twin"])
         assert adapter.birth_extra(mine[:1])[mine[0].unit_id]["scope"] == ["c1d"]
-        rec = brain.held_output_record("ii.twin")
-        if g.ledger.ledger("c1d").state != "SOLVED":
-            with contextlib.suppress(Exception):
-                g.run("c1d")
-        assert all(
-            r["scope"] == ["c1d"] for r in _births(brain, "c1d") if r["unit_id"] not in first
+
+
+def _door_admit(brain, uid, scope, monkeypatch):
+    from test_g10_shared_admit import _unit, _value_and_ticket
+
+    from snn_data_lake.growth.growth_loop import Ledger
+
+    real = Ledger.record_units
+    if scope is not None:
+        monkeypatch.setattr(
+            Ledger,
+            "record_units",
+            lambda self, units, *a, **k: real(
+                self, units, *a, extra={u.unit_id: {"scope": scope} for u in units}, **k
+            ),
         )
-        assert brain.held_output_record("ii.twin") == rec
+    value, ticket = _value_and_ticket(brain, "ii.twin", _unit(uid, loud=True))
+    monkeypatch.setattr(Ledger, "record_units", real)
+    return value, ticket
+
+
+@pytest.mark.parametrize("scope", [None, ["ii.twin"]])
+def test_r_o4_10_after_an_in_scope_member_solves_the_next_admit_is_judged_on_it(scope, monkeypatch):
+    """Door path (ii.xor solved; ii.twin and c1d bound, unsolved): a loud ii.twin unit U scoped
+    [c1d, ii.twin] is admitted; c1d solves and its freeze set holds U; the NEXT loud ii.twin unit is
+    refused by gate 10 naming c1d when unscoped, and admitted when its scope excludes c1d."""
+    from test_g10_shared_admit import _live_true
+    from test_multi_problem_port_2b import _port_brain
+    from test_multi_problem_port_2di import _bind_b, _two
+
+    with _port_brain() as (brain, _):
+        _two(brain)
+        _bind_b(brain, first=50, problem_id="c1d")
+        _live_true(monkeypatch)
+        value, ticket = _door_admit(brain, 60, ["c1d", "ii.twin"], monkeypatch)
+        brain._g9_apply_source(value, ticket=ticket)
+        assert ticket.consumed
+        brain._g9_apply_source({"op": "solved", "problem_id": "c1d"})
+        assert 60 in brain._g9_population.frozen_by["c1d"]
+        rec = brain.held_output_record("c1d")
+        value, ticket = _door_admit(brain, 61, scope, monkeypatch)
+        if scope is None:
+            with pytest.raises(PosedRefused, match=r"GATE10_HELD_SILENCE.*'c1d': \[61\]"):
+                brain._g9_apply_source(value, ticket=ticket)
+            assert not ticket.consumed
+        else:
+            brain._g9_apply_source(value, ticket=ticket)
+            assert ticket.consumed and brain._g9_population.scopes[61] == ("ii.twin",)
+        assert brain.held_output_record("c1d") == rec
+
+
+def test_o4_item_5_a_real_scoped_pose_declares_its_served_list_on_the_binding(planted):  # noqa: F811
+    """Lens A2/B3 fold: the receipt's `declared_served` comes from a REAL scoped pose's binding
+    (not only the stub): ii.twin declares served ['gen.x']; births carry it; the field reads it."""
+    from snn_data_lake.instruments.engine_generation import scoped_units_field
+
+    with _port() as (brain, _):
+        g, held = _xor_solved(brain)
+        problem, kw = _args(brain, "ii.twin")
+        scope = {"train": ["ii.twin"], "served": ["gen.x"]}
+        g.pose_taught(brain, problem, **_loud(kw), **held, scope=scope)
+        g.run("ii.twin")
+        births = _births(brain, "ii.twin")
+        assert births and all(r["scope"] == ["gen.x", "ii.twin"] for r in births)
+        got = scoped_units_field(brain._g9_actors, "ii.xor")
+        assert got == {"count": len(births), "declared_served": ["gen.x"]}

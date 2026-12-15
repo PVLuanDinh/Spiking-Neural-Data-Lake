@@ -366,17 +366,27 @@ def _train_scoped(brain, scope, monkeypatch):
 def test_o4_served_pin_refuses_a_sitting_whose_train_units_exclude_the_served_id(root, monkeypatch):
     """TRAIN units scoped ['ii.xor'] (served id undeclared): the served bind on the exam copy is
     refused by O4_SERVED_EXCLUDED and the copy's served id grows nothing."""
+    from snn_data_lake.growth.growth_loop import Ledger
+
     _opened(monkeypatch)
     script = _items_script(_gen_id(), SEED, epochs=3)
+    born, real = [], Ledger.record_units
+
+    def spy(self, units, rows, pid, *a, **k):
+        born.append(pid)
+        return real(self, units, rows, pid, *a, **k)
+
     with _engine(root) as e:
         e.make_learner()
         _train_scoped(e.brain, ["ii.xor"], monkeypatch)
         e.finish()
         with e.exam_copy(0) as copy:
             _no_items(monkeypatch)
+            monkeypatch.setattr(Ledger, "record_units", spy)
             with pytest.raises(Exception, match="O4_SERVED_EXCLUDED") as info:
                 _sitting(copy, script)
     assert _gen_id() in str(info.value)
+    assert _gen_id() not in born  # lens A3: refused before any birth of the served id
 
 
 def test_o4_served_pin_a_declared_served_id_sits_and_reads_the_scoped_train_units(
@@ -413,7 +423,9 @@ def test_o4_served_pin_a_declared_served_id_sits_and_reads_the_scoped_train_unit
             monkeypatch.setattr(Brain, "close", close)
             receipt, out = _sitting(copy, script)
     assert len(out) == len(script) and receipt["units_admitted"] > 0
-    assert receipt["scoped_units"]["count"] == len(train)  # O4 item 5 receipt field
+    # O4 item 5; the scopes here are PLANTED on the birth rows (no binding declares them), so
+    # declared_served is [] on this red; the real-declaration red is test_g3_o4_scoped_train's
+    assert receipt["scoped_units"] == {"count": len(train), "declared_served": []}
     assert seen and all(train <= set(ids) for ids, _ in seen)
     want = tuple(sorted(["ii.xor", _gen_id()]))
     assert scopes_seen and all(scopes_seen[-1].get(u) == want for u in train)
