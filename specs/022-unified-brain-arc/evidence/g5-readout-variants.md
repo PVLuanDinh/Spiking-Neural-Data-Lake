@@ -2582,3 +2582,18 @@ SNDL_LIVE_HOME_GUARD=1:
   board ref must name the line as verified on the board.
 - The record follows P2.6. If the live lake changed, the records are kept and the read is refused.
 - The read happens once, after all 8 seeds.
+
+### Dated line 2026-12-15 (D2-PD-P2 after P11b; no seed run)
+
+PR 91 merged the PR 89 batch head 33711a2d, which carries main bd479a81a and its P11b rule
+(`specs/022-unified-brain-arc/evidence/p11b-unnamed-input/`, `Brain._g9_publish_context` now sets `_g9_context = None`).
+The rule is that an input naming no problem is answered by G0's learned route alone, so no posed actor's grown units
+join a chat answer.
+
+- **Measured on fixtures 261100-261103 at PR 91 7106fc81.** The planted return still learns, but every arm answers
+  the baseline, so PD-P2 reads not MET. At f2fc1c70 (before P11b) fixture 261101 was MET.
+- **PD-P2's recorded MET stands, at its own head 6b722b36** (11464-11471 spent, `evidence/g5-d2-pd-p2-1215`). It shows
+  the instrument's chat channel on the tree it ran on. From P11b onward, D.6's "next answer" (chat) leg is **NOT
+  APPLICABLE** on every actor, not only on composites. Counted D2 reads the posed re-attempt only.
+- The PD-P2 red is replaced by `test_pd_p2_chat_channel_is_inert_after_p11b`. Lifting this needs P11b's router
+  design (P11b section 6) and a dated D2 line.
