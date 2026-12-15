@@ -80,6 +80,9 @@ SPENT = (
     *range(11500, 11508),  # clean PD-P1
     # D1 dev reserve: never drawn, never seen; the board marks it spent with the dev block
     *range(11518, 11526),
+    # D1 confirmatory, read once 2026-12-15 (AMD-6.11; g5-d1-conf-1215/, records sha256 9dd1be65...); its
+    # reserve was never drawn and is spent with it (SEEDS.md line 172)
+    *range(11410, 11426),
 )
 #: arms read beside, never as a bar
 REPORTED = ("EXPANSION_H_TEXTS", "RSTDP_D_SHUF", "RSTDP_BRAIN_LABELSHUF")

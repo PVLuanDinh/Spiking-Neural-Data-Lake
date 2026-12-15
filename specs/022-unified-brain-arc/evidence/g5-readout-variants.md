@@ -3050,3 +3050,46 @@ seed set.
   The binding was re-verified on the fold: `g5_part_d_reading.py`
   8b172debefe0d7717463b1fb5cf35db01ac93fa1a77d2858630e86cdf56b4d53, `binding_ok()` True. Both reviewers recommend
   running the frozen cells (option a).
+
+## RESULT 2026-12-15 (G5 D1 confirmatory, AMD-6.11): read once
+
+**Run.** PC (win32|numpy2.5.5, checked inside the lock; pin key `pool_pin_win32`), PR 25 cd6e83ae (tree 9bdefe7f),
+HEAVY-RUN.lock 11:45-11:50 CST, rc 0. Cohort 11410-11417 accepted, no replacement, no reserve drawn. Board: SEEDS.md
+line 172 (CLAIMED 2026-12-15T17:32:55Z, file sha256 cc3a4e9f...; a 171-line scan showed no earlier claim, spend or
+exposure of the range; the repo's only other uses are the pool-pin CRCs of the factory draws, which carry no outcome).
+Go: the coordinator's relay of 2026-12-15 17:14Z under Luan's standing rules. Evidence `g5-d1-conf-1215/`: records
+g5-d1-conf.json sha256 9dd1be654698acad5b2018c841bc2a91d269c6bd1fef77cce41864a9b63e16bc (matches its sidecar), the
+printed result record, and the log. `record_citable` is (True, []) on this tree. The single read is `verdict()` on
+the records; it was re-run in the cloud (linux) from the same records and gives the identical dict.
+11410-11425 are SPENT (ledger entry at this commit).
+
+**Verdict (frozen rules, by their letter).**
+- PD-R0 (S0C0, RSTDP_D - RSTDP_NOTUNE): MET (mean +0.391, t 5.69). The read opens. PRODNEUTER == NOTUNE holds.
+- PD-R1 (S0C1, RSTDP_BRAIN - NOTUNE, - SHUF): MET (+0.453, t 11.2; +0.469, t 15.0). The scalar time-shift was
+  material on every seed (f_material min 1.000 on S0C1).
+- PD-R1b (S0C1, RSTDP_BRAIN - RSTDP_BYPASS): NOT MET (mean -0.016, t -0.42; 6 of 8 seeds tied).
+- PD-R2 S0C1 (RSTDP_D - RSTDP_D@neuter_carry, the H64 certificate held on all seeds): NOT MET, **CEILING** (both 1.000
+  on every seed). The reported cross-reader leg RSTDP_D - EXPANSION_H: NOT MET (+0.156, t 2.38, 4 tied).
+- PD-R2 S1C0 and S1C1 (RSTDP_D - RSTDP_D@reset): NOT MET **[degenerate]**. On every seed and both cells carry read 1.000
+  and reset 0.500, so the paired difference is +0.500 on all 8 seeds with zero variance. D.4 fixes "degenerate = NOT
+  MET", and AMD-6.11's ceiling label does not cover this case (it labels a bar that cannot pass, not a constant
+  maximal gap). The verdict stays NOT MET. The exact-bound clause held: reset, neuter_reset and EXPANSION_H read
+  exactly 0.500 on both S1 cells, and no stateless arm solved an S1 cell (no HALT).
+- PD-R3 (S0C1): DELTA, PC and SOM all REVERT, each **CEILING** (RSTDP_D 1.000 on every seed). DELTA and SOM tie at
+  1.000; PC is below (-0.109). Its control PC_CTRL is also below.
+- AII (detached diagnostic, no verdict): RSTDP_D 7/8; EXPANSION_H 8/8.
+
+**What D1 shows (sentence, pending two reviewers' signature).** "On pools from the brain's factory at seeds 11410-11417
+(win32 only, not bit-comparable to cloud rows), read through E.S1 for the pool label arms and R for EXPANSION_H, at
+AMD-6.1's fixture widths: the incumbent's teaching beats untuned label neurons (PD-R0), and outcome-driven scalar
+tuning through the module beats untuned and shuffled tuning on S0C1 (PD-R1). The brain producer does not add over the
+bypass (PD-R1b NOT MET), so 'the brain's producer tunes' is not credited. No rule replaces R-STDP (PD-R3 REVERT, at
+ceiling). PD-R2 is NOT MET on all three cells: on S0C1 at ceiling, and on S1C0/S1C1 because the frozen statistic reads
+a constant +0.5 carry-minus-reset gap on every seed as degenerate."
+- What it does not show: anything at growth scale or other widths; any benefit of the reservoir on S0C1 (ceiling);
+  a reservoir-state claim on S1 (the frozen statistic did not pass, whatever the size of the gap); anything about R
+  on the pool arms; "never forgets".
+- Disclosed beside the sentence: the S1 pattern (carry 1.000, reset 0.500, on all 16 cell-seeds) is reported as a
+  number, not credited. Turning it into a claim would need a new pre-registered rule for constant gaps (for example
+  an exact sign rule) on fresh seeds; that is named here as owed, beside the owed "harder state-free capacity cell"
+  row (AMD-6.11), and nothing here re-reads 11410-11417 under it.

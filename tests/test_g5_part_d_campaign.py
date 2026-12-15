@@ -133,6 +133,7 @@ def test_admission_refuses_spent_short_overlapping_and_unbound_registered_blocks
 
 
 def test_the_readout_hold_refuses_the_confirmatory_block_even_bound_and_with_the_go(monkeypatch):
+    _unspend_dev(monkeypatch)
     # AMD-6.11 lifted the hold; the mechanism stays and still refuses when a hold is set
     monkeypatch.setattr(cp, "READOUT_HOLD", "AMD-5 planted hold")
     ident = cp.source_identity()
@@ -142,6 +143,7 @@ def test_the_readout_hold_refuses_the_confirmatory_block_even_bound_and_with_the
 
 
 def test_a_matching_source_binding_admits_a_registered_block_only_with_the_go(monkeypatch):
+    _unspend_dev(monkeypatch)
     monkeypatch.setattr(cp, "READOUT_HOLD", None)  # the path the hold's lifting reopens
     monkeypatch.setattr(cp, "env_key", lambda: cp.CAMPAIGN_ENV)
     ident = cp.source_identity()
@@ -585,7 +587,7 @@ def test_amd610_admission_call_reads_the_win32_pin_on_win32(monkeypatch):
 def _unspend_dev(monkeypatch):
     # the dev block ran on 2026-12-15 (EXPOSED/SPENT):
     # pre-run admission tests read the ledger as it stood
-    dev = set(cp.D1_DEV_SEEDS)
+    dev = set(cp.D1_DEV_SEEDS) | set(cp.D1_CONFIRMATORY) | set(cp.D1_RESERVE)  # both ran 2026-12-15
     monkeypatch.setattr(cp, "EXPOSED", tuple(s for s in cp.EXPOSED if s not in dev))
     monkeypatch.setattr(cp, "SPENT", tuple(s for s in cp.SPENT if s not in dev))
 
@@ -612,6 +614,7 @@ def test_main_ends_a_dev_run_on_its_records_without_a_result_record(monkeypatch,
 
 
 def test_amd611_lifts_the_hold_and_admits_a_registered_block_only_in_the_campaign_env(monkeypatch):
+    _unspend_dev(monkeypatch)
     assert cp.READOUT_HOLD is None and cp.CAMPAIGN_ENV == "win32|numpy2.5.5"
     assert cp.binding_ok()
     block = (cp.D1_CONFIRMATORY, cp.D1_RESERVE)
@@ -630,3 +633,9 @@ def test_amd611_self_check_passes_in_the_campaign_env(monkeypatch):
     # code-lens fold: with the hold lifted, the self-check's unbound-block probe must not lean on it
     monkeypatch.setattr(cp, "env_key", lambda: cp.CAMPAIGN_ENV)
     assert cp.self_check()
+
+
+def test_the_confirmatory_block_and_its_reserve_are_spent_after_the_2026_12_15_read():
+    assert set(cp.D1_CONFIRMATORY) | set(cp.D1_RESERVE) <= set(cp.SPENT)
+    with pytest.raises(cp.CampaignRefused, match="never run again"):
+        cp.admit(cp.D1_CONFIRMATORY, cp.D1_RESERVE, True)
