@@ -268,6 +268,7 @@ LINE_FORM = {  # every pattern must be ADDED by the one named commit (prereg sec
     ),
 }
 REPORT, SUPPRESS, HALT, OWED = "REPORT", "SUPPRESS", "HALT", "OWED"
+NOT_READABLE = "NOT READABLE"  # N36.3: a capacity-family control on which nothing could grow
 KEEP_ROLES = (
     "keep-before",
     "keep-after",
@@ -393,6 +394,15 @@ def step_positive(ctx):
     every = list(_sittings(ctx, ARMS, roles))
     if not every:
         return ["no KEEP or EXAM sitting"], HALT
+    # N36.3 (prereg section 25): every pilot family is a capacity family, proven unsolvable by any readout
+    # setting, so a control on which no unit was admitted cannot read; it is never a FAIL that sends the
+    # family back. A sitting with no units-admitted record counts as none admitted.
+    admitted = sum(int(s.get("units_admitted") or 0) for _, _, s in every)
+    if admitted == 0:
+        return [
+            f"no unit admitted across {len(every)} sittings: a capacity family cannot be solved without growth"
+            " (E5.2, T6b)"
+        ], NOT_READABLE
     share = sum(bool(s["solved"]) for _, _, s in every) / len(every)
     lines = [f"pooled solved share {share:.4f} over {len(every)} sittings (pass at 7 of 8)"]
     for res in ctx["seeds"]:
@@ -782,7 +792,7 @@ def read(spec, results, *, priced=None, effect=None, repo=".", steps=STEPS):
         lines, status = fn(ctx)
         out += [f"{head}: {x}" for x in lines]
         out.append(f"{head}: {status}")
-        if status in (HALT, OWED):
+        if status in (HALT, OWED, NOT_READABLE):
             stop = n
         elif status == SUPPRESS:
             ctx["suppress"] = True

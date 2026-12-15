@@ -51,6 +51,7 @@ def _seed_rows(
                     "solved": loop_solved(g) if loop and loop_solved else solved,
                     "ticks": ticks,
                     "cpu_s": cpu,
+                    "units_admitted": 1,
                 }
             )
             if g == n_gen - 1:
@@ -64,6 +65,7 @@ def _seed_rows(
                         "solved": solved,
                         "ticks": ticks,
                         "cpu_s": cpu,
+                        "units_admitted": 1,
                     }
                 )
             decisions.append(
@@ -524,3 +526,25 @@ def test_selection_cpu_prints_for_every_arm_with_keep_sittings(ok):
     text = "\n".join(_read(_results())[0])
     for arm in ("LOOP", "SHAM-SELECT", "SHAM-RANDOM"):
         assert f"{arm}: seed-to-seed SD of examinee-side CPU s on KEEP sittings" in text
+
+
+def test_no_unit_admitted_reads_not_readable_and_stops(ok):
+    """N36.3: a capacity-family positive control with zero admitted units cannot read."""
+    res = _results()
+    for r in res:
+        for rec in r["records"].values():
+            for s in rec["sittings"]:
+                s["units_admitted"] = 0
+    lines, stop = _read(res)
+    assert stop == 2 and any("E6.2" in x and x.endswith(gp.NOT_READABLE) for x in lines)
+    assert not any("E6.3" in x and "NOT OPENED" not in x for x in lines)
+
+
+def test_a_missing_units_admitted_record_counts_as_none(ok):
+    res = _results()
+    for r in res:
+        for rec in r["records"].values():
+            for s in rec["sittings"]:
+                s.pop("units_admitted", None)
+    lines, stop = _read(res)
+    assert stop == 2 and any("no unit admitted" in x for x in lines)
