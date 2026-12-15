@@ -232,3 +232,11 @@ Consequences for the A-track (recorded before any A-level read):
 - Its neighbourhood percept (cell + 4 neighbours) makes A1 colour maps and some A3 neighbourhood rules local; A2
   position rules (flip, rotate, shift) need information from distant cells and are not local to that percept, so A2
   is where the percept arm is expected to stop.
+
+## 11. RULING 2026-12-15 21:33:40Z (Luan, decision card): C1 = "ARC as target, keep engine gates"
+
+The option's text as Luan read it: "ARC-shaped levels (3x3 grids up to real ARC) become the yardstick; the engine
+checks stay as gates; three new plan rows for grid in, grid out and the ARC task format." So C1 (a) and C3 (add rows
+GA, GB, GC) are ruled. C2, C4-C9 proceed as recommended (section 6, 8, 9) under the Dec 11 rule. Next: dated plan lines
+for GA/GB/GC (via the coordinator), the L-track gates pre-registration, then A0/A1's pre-registration pinned to the
+grid interface's sha.
