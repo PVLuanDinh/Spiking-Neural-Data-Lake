@@ -2232,3 +2232,21 @@ witness, and the N38.6 red. For the run-2 line (not the flip): N38.3 steps (1)-(
 **N38.8 Owner notice (adds to N37.9).** "On `cap4d`, `readout.learning_rate` sets the posed reader's margin floor
 (and, under one reader rule, its step) together with the grown units' deposit step. Under one reader rule, above a
 computed rate it no longer moves the reader's step, and reads that would cross that rate are blocked."
+
+**N38.9 G3's (m) served sitting, adopted by the binder (2026-12-15; branch claude/project-thread-47j6si-t6bm at f3be92cfd on
+G3's PR 102; lens A+B CONFIRM WITH FOLDS, folded).** A dense id sits SERVED: the binder appends
+`{"problem_id", "job": HMAC(K_job, job), "pose"}` to the examinee's argv (K_job: 32 random bytes per binder, never
+on argv) and, before any field is read, checks `served_job` (`check_served_job`); then N38.4's witness; then
+`growth_evals` and `units_admitted` non-negative ints, `port_control` = "C16g, stack OFF", `budget_rule` = the (n)
+label, state CLOSED_SERVED or SOLVED_SERVED; the examinee's `units_admitted` must equal piece P's paid plus unpaid
+births on the same copy. Any failure is a durable SEED VOID. `growth_evals` is never charged (no CHARGE message;
+static red): it is a row field, tallied as selection compute on KEEP sittings and as EXAM compute on EXAM
+sittings (N37.3a). **Dated reading of N38.4:** "a VOID exit or a crash is classified where it always was" holds
+for non-served sittings only; a served sitting's non-zero exit (crossing VOID included) is a SEED VOID in `_sit`.
+**Owed before `T6B_SHOWN` flips:** (a) N37.2's admission seed: G3's served dict accepts only
+{problem_id, job, pose} and hands the pose the boot seed, so G3 must accept a `seed` the pose uses, and G10 builds
+K, the sha256(K) log line and the formula's golden red; (b) the real G10 pose (its factory, unit arm, k,
+admission, reader rule) is a dated pre-data amendment with A and B; it takes `factory["m_r"]` from
+`g10_engine_binder.pose_m_r` (N37.0 condition (b)), the binder refuses any other `served_pose`, and an end-to-end
+red reads the bound actor's `m_r` equal across arms at one rate; (c) a served KEEP sitting through `_compare`
+(rc 0 and EXIT_VOID) as an end-to-end red.
