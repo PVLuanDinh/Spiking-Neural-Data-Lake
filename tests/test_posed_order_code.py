@@ -18,10 +18,8 @@ V2 = posed_problem.READER_CODE_TICKS
 
 
 def _state(pool):
-    """The fork's running state: every carrier's bytes and the percept count."""
-    import numpy as np
-
-    return pool.count, {k: np.asarray(v).tobytes() for k, v in pool.carriers().items()}
+    """The fork's full continuation state (lens D R2: fingerprint) and the percept count."""
+    return pool.count, pool.fingerprint()
 
 
 def _bind_v2(brain, monkeypatch, **extra):
@@ -142,3 +140,72 @@ def test_the_capacity_certificate_refuses_the_order_code():
 
     with pytest.raises(ValueError, match="rank code only"):
         item_ranks(posed_problem._reader_learner(["A", "B"], 0, V2), ["dog cat"])
+
+
+@pytest.mark.pool
+def test_after_a_join_an_open_v2_learner_is_refused_and_a_solved_one_reads_its_born_ticks(
+    monkeypatch,
+):
+    """Lens D R1: on a joined (257-unit) pool an open v2 learner is refused; a solved one reads
+    256 born lines per tick, 512 in all (never 2 x 257), and its stamp still says (256, 2)."""
+    from test_r1_solved_line_set import _join_one, _read, _reset, _solve
+
+    from snn_data_lake.readout.posed_problem import PosedRefused
+
+    with _private_brain() as (brain, _):
+        _, _, actor = _bind_v2(brain, monkeypatch)
+        _teach(brain, actor)
+        _join_one(brain)
+        assert brain.reservoir.n == 257
+        _reset(brain)
+        with pytest.raises(PosedRefused, match="G9_POOL_WIDTH_CHANGED"):
+            _teach(brain, actor)
+
+    with _private_brain() as (brain, _):
+        _, _, actor = _bind_v2(brain, monkeypatch)
+        _teach(brain, actor)
+        _solve(brain)
+        stamp = dict(actor.reader.solved)
+        assert (stamp["born"], stamp["ticks"]) == (256, 2)
+        _join_one(brain)
+        _reset(brain)
+        seen, encode = [], TickCodeLearner.encode
+        monkeypatch.setattr(
+            TickCodeLearner,
+            "encode",
+            lambda self, f: seen.append((self.n_in, len(f))) or encode(self, f),
+        )
+        actor = brain._g9_actors["ii.xor"]
+        assert _read(brain, actor) in actor.reader.labels
+        assert seen and set(seen) == {(512, 512)}
+        assert actor.reader.solved == stamp
+
+
+@pytest.mark.pool
+def test_a_pool_observer_on_the_fork_refuses_the_scratch_ticks(monkeypatch):
+    """Lens D N1: ORDER_CODE_OBSERVER."""
+    with _private_brain() as (brain, _):
+        _, _, actor = _bind_v2(brain, monkeypatch)
+        pool = posed_problem.reservoir_fork(actor.reader.reservoir_of())
+        pool.observer = lambda *a: None
+        with pytest.raises(posed_problem.PosedRefused, match="ORDER_CODE_OBSERVER"):
+            actor._turn_features(
+                pool, [["cat dog sun sky", "probe", None]], actor.reader.learner.tau, {}
+            )
+
+
+@pytest.mark.pool
+def test_the_gate10_key_read_refuses_a_v2_actor(monkeypatch):
+    """Lens D N3: posed_keys names the rank code only."""
+    with _private_brain() as (brain, _):
+        _, _, actor = _bind_v2(brain, monkeypatch)
+        with pytest.raises(posed_problem.PosedRefused, match="GATE10_REFUSED"):
+            actor.posed_keys([[["cat dog sun sky", "probe", None]]])
+
+
+def test_widen_lines_refuses_the_order_code():
+    """Lens D N2: appended lines would break the per-tick layout."""
+    from snn_data_lake.readout.interaction_learning import widen_lines
+
+    with pytest.raises(ValueError, match="per-tick layout"):
+        widen_lines(posed_problem._reader_learner(["A", "B"], 0, V2), 4)

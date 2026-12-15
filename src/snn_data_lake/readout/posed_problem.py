@@ -557,6 +557,7 @@ class OwnedPartDReader:
     @property
     def born(self):
         """The pool lines one tick gives this learner (its n_in for every one-tick code)."""
+        _need(self.learner.n_in % self.ticks == 0, "the order code's width is born x ticks")
         return self.learner.n_in // self.ticks
 
     def tick_lines(self, ticks):
@@ -2816,6 +2817,7 @@ class PosedActor:
         driven by the same input and feed; the fork itself advances exactly as for any reader."""
         from snn_data_lake.instruments import g5_readout_cells as cells
 
+        _need(pool.t_in == 1, "ORDER_CODE_T_IN: a tick is one pool step only at T_in 1")
         scratch = copy.deepcopy(pool)
         _need(
             scratch.observer is None, "ORDER_CODE_OBSERVER: a pool observer would see scratch ticks"

@@ -1071,6 +1071,8 @@ def widen_lines(learner, k):
         raise ValueError("REFUSED: widen_lines does not extend the synapse-delta writer's baseline")
     if learner._g9_context is not None or learner._g9_carriers:
         raise ValueError("REFUSED: widen_lines widens a reader, never the chat learner")
+    if getattr(learner, "CODE_RULE", "").startswith("event.v2/"):
+        raise ValueError("REFUSED: appended lines would break the order code's per-tick layout")
     for n in learner.neurons:
         n.w.extend([0.0] * k)
         n.e.extend([0.0] * k)
