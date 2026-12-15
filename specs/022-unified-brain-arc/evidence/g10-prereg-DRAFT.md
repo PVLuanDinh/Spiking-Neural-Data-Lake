@@ -1770,27 +1770,41 @@ world 401 G = 1. Code: PR 86 `6fc33cda` (`capacity_family.dense_roles(..., reser
 Review (2026-12-15): lens A and lens B (round 2) proposed this rule and its wording; both CONFIRM WITH FOLDS on
 the code, folded. Settled as both recommend, under the owner's rule of 2026-12-11.
 
-## 22. Dated amendment N34 (2026-12-15, PRE-DATA, r0 DRAFT, for A and B): the pilots' fixed chooser values
+## 22. Dated amendment N34 (2026-12-15, PRE-DATA, r1, CONFIRMED by A and B with changes): the pilots' fixed chooser values
 
 Found by lens B on the pilot runner design (`g10-pilot-runner-DESIGN-1215.md` r2, section 8, B2). LOOP's
 behaviour depends on three numbers besides `readout.learning_rate`: the selector's learning rate
-(`selfbuild.select_lr`), the settings source's step size (`selfbuild.step_size`, a step is step size x the
+(`selfbuild.select_lr`), the settings source's step size (`selfbuild.step_size`; a step is step size x the
 range, 0.18) and the step factor (it moves the step size; only TWO-LEVEL, rung 3, uses it). E3 says LOOP's
-chooser values are "fixed at generation 0", but no line gives them for either pilot. 14b lists the selector's
-starting rate as owed FROM the pilot, and N31 pins none. The runner refuses every real seed until a dated line
-gives all three (`g10_pilot.check_spec`). These are AUTHORED numbers (14a), outside the writable set's read.
+chooser values are "fixed at generation 0", but no line gave them for either pilot. These are AUTHORED numbers
+(14a). They are the pilots' OPERATING values, not 14b's row: 14b's "selector's starting learning rate" is the
+claim's rate, chosen by N32's grid rule through the fixture `lock_in` check, and no 14b number is chosen by
+comparing LOOP rows across rates.
 
-**Proposed (r0, for A and B to rule on):**
-- **`selfbuild.select_lr`:** `cap4d` pilot 1/6 (N32's grid, its first point; the lag is about 6
-  generations, inside decisions 7-12). `cap4r` pilot: the same 1/6 (G = 3 makes 2 decisions, so the rate
-  cannot show a lag either way; one value keeps the two pilots' keep-rate prints comparable). The
+**Pinned (both pilots, `cap4r` 8e and `cap4d` N31):**
+- **`selfbuild.select_lr` = 1/6 exactly** (N32's grid, its first point; lag about 6 generations). On `cap4r` the
+  rate cannot change any choice (after decision 0 any positive rate gives the same order of the two weights), so
+  one value keeps both pilots' prints comparable. N32 item 6's spread w is read at 1/6; weight moves scale with
+  the rate, so 0.2 can only spread faster and the 1/6 read is the conservative one for the grid {1/6, 0.2}. The
   descriptive `lock_in` reads of N31 E4' (1/6, 0.15, 0.2) stay fixture reads.
-- **`selfbuild.step_size`:** 0.1, so one step moves `readout.learning_rate` by 0.018. From 0.06, the range
-  ends (0.02 and 0.20) are 3 and 8 steps away; 19 `cap4d` decisions can reach either. Alternative: 0.05
-  (0.009 per step; 5 and 16 steps), which risks never reaching the far end inside the stream.
-- **factor:** 2.0, recorded only because `run_arm` takes it; no pilot arm moves the step size (no TWO-LEVEL
-  or CHOOSER-SHAM in E3), with a red that the step size is unchanged on every pilot row.
+- **`selfbuild.step_size` = 0.1:** one step moves `readout.learning_rate` by 0.018. From 0.06 the legal walk is
+  2 steps down (0.024) and 7 up (0.186); the next step (0.006 or 0.204) is out of range and is dropped from the
+  menu (logged, never proposed), so neither range end is reachable. On `cap4d` 12 decisions (7-18) follow the
+  shift. 0.05 was rejected: 4 down and 15 up, and on the fixture (G = 20, shift at 7) it cannot cross the range
+  after the shift (best 0.02 -> 0.20 ends at 0.096 against 0.168 at 0.1). The shift check's rates (0.02, 0.06,
+  0.20) mostly lie off LOOP's grid; this matters for the claim against TUNED-FIXED and is stated here.
+- **factor = 2.0:** recorded only because `run_arm` takes it. It is inert: inside the runner's pin only
+  `readout.learning_rate` has a range, so LOOP's ids are `readout.learning_rate:up` and `:down` only.
+- **The chooser values' writable ranges stay OWED (pilot only).** The None range is the code's guard that no
+  chooser candidate is emitted. N32 already pins the claim range [1/6, 0.2] for rung 2's starting rate.
 
-**Questions.** Q1: one rate for both pilots (rec.), or 0.2 on `cap4r`? Q2: step 0.1 (rec.) or 0.05? Q3: do the
-two chooser values also need their writable ranges pinned now, or stay OWED to rung 3 (rec.: stay OWED; no pilot
-arm writes them)?
+**Edge, ruled now.** At 0.024 (or 0.186) the menu has one legal move. A post-shift move forced by the menu is
+not the selector's choice, so a decision with a one-entry legal menu is flagged per row, and `lock_in`'s lag is
+reported both with and without those decisions (the runner's read half).
+
+**Reds.** (1) Every pilot row's `step` is 0.1 and its `select_lr` and `step_size` values are N34's. (2) The SPECs'
+chooser values equal N34's (`g10_pilot.check_spec`). (3) Inside the runner's pin the chooser names' ranges are
+None and LOOP proposes no `selfbuild.*` id. (4) The one-entry-menu flag (read half, owed with it).
+
+Review (2026-12-15): lenses A and B, CONFIRM WITH CHANGES on r0 (Q1 one rate, Q2 step 0.1, Q3 ranges stay OWED
+for the pilot); every change folded in r1. Settled as both recommend, under the owner's rule of 2026-12-11.
