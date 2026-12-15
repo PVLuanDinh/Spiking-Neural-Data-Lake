@@ -1,108 +1,122 @@
-# Engine test ladder -- PRE-REGISTRATION DRAFT r1 (L-track gates), 2026-12-15
+# Engine test ladder: the L-track gates -- PRE-REGISTRATION DRAFT r2, 2026-12-15
 
-Status: DRAFT r0, not frozen. No seed claimed, nothing run. Design: `engine-test-ladder-DESIGN-1215.md` (PR 106, r3 at
-d0911b06d; its sections 7-9 govern its earlier sections). Asked by Luan 2026-12-15 21:08:51Z ("designed the whole test
-set for the entire engine plan according to difficulty level to stress test the brain"); the coordinator assigned the
-pre-registration and runner to this thread 21:21Z.
+Status: DRAFT r2, not frozen. r1 was read by lenses A and B (both CONFIRM WITH CHANGES); every finding is folded here
+(log in section 9). No seed claimed, nothing run. Designs: `engine-test-ladder-DESIGN-1215.md` (r3) and
+`engine-test-ladder-ARC-RECUT-DESIGN-1215.md` (r2 + sections 10-11), PR 106. Asked by Luan 2026-12-15 21:08:51Z;
+re-scoped by Luan's ruling 21:33:40Z ("ARC as target, keep engine gates").
 
-## 0a. Role after Luan's ruling (2026-12-15 21:33:40Z, "ARC as target, keep engine gates")
+## 0. Role: gates for the ARC A-track
 
-This document now pre-registers the **L-track gates**: the engine checks that the ARC-shaped A-levels
-(`engine-test-ladder-ARC-RECUT-DESIGN-1215.md`, r2 + sections 10-11) depend on. Gate-to-A mapping (from the re-cut):
-
-| Gate (this doc) | Required before |
+| Gate | Required before (an A-level read whose gate failed or did not run is reported, marked `GATE_UNMET:<L>`, and never credited as that A-level's pass) |
 |---|---|
 | L0 correction channel | A0 |
 | L1 learn a taught problem | A1 |
-| L4a never forget in sequence (committed) | A1 onward (the A-level G-a re-read is the same check on grid tasks) |
-| L2 hold a cue across a delay | reported beside A-levels (ARC tasks are not sequential); not a prerequisite |
-| L5 recall in a fresh process | A-level G-e at milestones (committed levels) |
-| L7 combine two solved answers | reported beside A3/A4 (word-problem composition gate, with exam X1) |
-| L3 growth (deferred, driver owed) | A2 (position rules need what the current weights cannot do) |
-
-A gate failing does not stop the A-track from being read; it is reported with every A-level result so a failure can
-be localised (the reason Luan's option kept the gates).
+| L4a never forget in sequence | A1, A2 (G-a applies to committed A-levels A0-A2 only) |
+| L5 recall in a fresh process | A2's G-e milestone (committed levels only) -- DEFERRED in v1 (section 3) |
+| L3 growth | A2 -- DEFERRED (driver owed, G3 F5 lift) |
+| L7 combine two solved answers | reported beside A3/A4 (word-problem composition, with exam X1); not a prerequisite |
+| L2 hold a cue across a delay | reported beside A-levels; not a prerequisite (ARC tasks are not sequential) |
+| L9 reuse a solved rule | A4 -- DEFERRED, blocked on amendment (h) |
+| L10, L11 | A5 -- DEFERRED |
+| L12 scale | A6 -- DEFERRED (G11) |
 
 ## 1. What this pre-registers, and what it does not
 
-It registers ONLY the ladder's own additions: the order, the committed/fork split, the cumulative never-forget
-re-read, the dial sweep and its break-point rule, and the report. Every level's pass predicate is its row's own,
-pointed to, never restated or changed. Every read made under this document is **EXPLORATORY**, labelled
-`ladder.exploratory.v1` in every record, and is never cited as its row's read (design 7 A-B2). A level enters the
-ladder only when its driver exists at a recorded sha; v1 registers the levels whose drivers exist today (section 3).
-Others enter by a dated amendment naming the driver sha, with two lenses.
+Only the ladder's additions: order, committed/fork split, cumulative never-forget re-read, dial sweep, break point,
+report. Every pass predicate is its row's own, pointed to. Every read here is **EXPLORATORY**, labelled
+`ladder.exploratory.v1` in every record, never cited as its row's read. A forgetting result here is an
+**exploratory P4b signal**, sent to the P4b row owner, not a P4b red of record. No frozen pre-registration changes.
 
 ## 2. Homes, processes, safety
 
-- Every sitting runs in a scratch home (`throwaway_home()`), `SNDL_LIVE_HOME_GUARD=1`, scratch `NORD_HOME`. The live
-  lake is never opened (live-lake safety rule, Dec 11).
-- One sitting = one seed = one committed home. Fork levels and every dial point above base run on a COPY of the
-  committed home taken at a recorded digest, discarded after (design 7 A-B1, A-B3).
-- Nothing touches the five brainstem safety files.
+- Scratch homes only (`substrate/home.py:741` `throwaway_home`), `SNDL_LIVE_HOME_GUARD=1` (`home.py:376-378`),
+  scratch `NORD_HOME`. Live lake never opened. Brainstem files untouched.
+- **Committed home (L1, L4a)** = one `make_brain(seed, persist=True)` Brain in a scratch home: teaching through
+  `brain.correct`, reads through `brain.brain.route` (the B8 path, `taught_campaign` b8_twin's route), learning OFF
+  on reads via `taught_problems.read_split`. Its digest = the home's file digest after `save`.
+- A fork = a copy of the committed home at a recorded digest; red: fork digest == committed digest when taken, and
+  the committed digest is unchanged after the fork's read (`LADDER_FORK_WROTE_HOME`).
 
-## 3. Levels registered in v1 (driver exists), in headline order
+## 3. Levels registered in v1 (drivers pinned now)
 
-| L | Driver (sha recorded at freeze) | Committed / fork | Base dial | Dial steps | Pass predicate (pointer) |
-|---|---|---|---|---|---|
-| 0 | `tests/test_g0_correction.py` reds, as a construction gate (not a dial level) | committed | 1 correction | none | G0 (a)(b)(c) reds green on the sitting's build |
-| 1 | `instruments/taught_campaign.py` canonical incumbent through G0's channel; `taught_problems.read_split` | committed | 1 problem | n_sep = 1, 2, 3 over the registered separable set {i.S0C0, i.S1C0, ii.twin} (in this order) | G2 contract `solves_stably` + `solved` on `future` |
-| 2 | G5 D1 cell runner (`g5_readout_cells.run_cells`, PR 25 line) on G2 2.21's varied-filler delayed-cue cell (PR 105 line) | fork | F = 1 | F = 1, 2, 4, 8, 16, 32, 64, 128 | "holds the cue" = carry arm correct per G5's cell rule; "reservoir holds it" (carry beats neuter_carry) REPORTED beside, never a pass condition of the ladder |
-| 4a | NEW thin loop (section 5, R1): teach problem k, then cold `read_split` of every earlier problem on `future`, learning OFF | committed | N = 2 | N = 2, 3 (limited by the separable set) | every earlier problem still `solved`; any loss = L4a FAIL and a P4b red for the sitting |
-| 5 | `instruments/g9_recut_run.run_row` (E-RET: fresh process answers the FIRST problem, learning OFF, no regrowth) | fork | problems before restart = 1 | 1, 2, 3 | E-RET's own predicate; VOID / `E_RET_TAUGHT` refusals reported as named, never as fail |
-| 7 | `g5_part_d2.compose_dev` cq.and at the D2-CQ counted pins (PR 95 line) | fork | 1 composite | none in v1 (one composite per ledger, amendment (h)) | `cq_seed_met` per seed; "supplied by construction": role born toward GREET, parts released |
+Drivers: main 43bceb2bd; PR 25 head `claude/project-thread-2qdymg` 1eee62485 (includes PR 105); PR 95 head
+`claude/g5-d2-es1-1215` 91d83ac2a. A driver at any other sha is refused (red).
 
-Deferred to amendments (driver sha owed): L3 (G3 growth sitting, PR 102 line, after the F5 lift), L4b (needs L3),
-L6 (G9 re-cut freeze), L8 (exam X1, build notes B0-B5), L9-L13, L12 (G11). L14 is report-only (`tools/arc_score.py`,
-symbolic, not the engine).
+| L | Driver | Home | Problems / dial | Pass (pointer) |
+|---|---|---|---|---|
+| 0 | `tests/test_g0_correction.py` (G0 a), `tests/test_g0b_route_consumption.py` (G0 b), `tests/test_g0c_learner_persists.py` (G0 c) | n/a (construction gate, no dial) | - | all three green on the sitting's build |
+| 1 | committed Brain (section 2), G2 contract via `taught_campaign` semantics (`attempt` :211: `stable` + `future_solved`) | committed | base: `i.S0C0` | G2 `solves_stably` AND `solved` on `future` |
+| 4a | the same Brain: teach the next problem, then cold `read_split` of every earlier one on `future` | committed | fixed order of the incumbent's registered "solves" problems: `i.S0C0`, `ii.twin`, `aii`, `ac1d` (`taught_campaign.py:280, 290-291, 297`; no shared texts, checked 2026-12-15; word buckets may still collide, disclosed). Dial N = 2, 3, 4 = how many of that list are taught in order | every earlier problem still `solved`: **4 of 4 seeds** required (never-forget is not k-of-n); any loss reported per seed |
+| 2 | `instruments/g5_part_d_cells.pd_cell` (main :325) with `pd_pool` modes carry / reset / neuter_carry, on the PR 25 head | own home per cell (the driver builds it) | F = 1 (`i.S1C0`), 4, 16, 64 (`i.S1C0.f{F}`, PR 105 `DELAYS = (4,16,64)`); other F need a G2 amendment | "holds the cue" = carry correct AND carry > reset under G5's cell rule; carry > neuter_carry REPORTED beside (credits the reservoir only there). Running these cells under `pd_cell` needs a `PD_CELLS` amendment (owed, section 5) |
+| 7 | `g5_part_d2.compose_dev(seed, "cq.and")` at the D2-CQ counted pins (PR 95 head) | own home (`g5_part_d2.py:1435` builds it); DEV ONLY per its docstring (:1388) until PR 95's counted amendment | none (one composite per ledger) | `cq_seed_met` per seed |
+
+**L5 DEFERRED** (lens B): `g9_recut_run.run_row` (:196) accepts only seed 0 (:42, :165), needs a caller-supplied
+`arm` (none ships), builds its own home and reads posed actors, not the chat learner L1 teaches. It enters by
+amendment once an arm adaptor and a seed amendment exist and it can read the chat learner's problems.
+
+**L3, L4b, L6, L8-L13 DEFERRED** (driver sha owed). L14 report only.
+
+**Problem-set limit, disclosed:** four problems. An L4a pass at N <= 4 is not stress evidence ("range limited by the
+set"). A larger separable family is asked of G2 as an owed row; G10's `gen` problems may enter only by amendment
+after their contract is checked.
 
 ## 4. Order, cumulation, headline
 
-1. Per sitting: L0 gate, then L1 at base, L4a at base, L2 at base (fork), L5 at base (fork), L7 (fork).
-   L1 and L4a teach the committed home; L2, L5 and L7 never write back to it.
-2. A level whose base read FAILS stops the committed chain (later committed levels are NOT RUN, recorded as such);
-   fork levels whose predecessors in design 7's graph passed still run and are reported as independent reads.
-3. **Cumulative re-read:** after the last committed level, every committed problem is re-read cold on `future`.
-   Any loss = the sitting's L4 FAIL (design 5's "P4b at every level").
-4. **Headline** = the highest level in the order L0, L1, L2, L4a, L5, L7 whose base read passed with every design-7
-   predecessor passed. L2 counts only as "holds the cue" (design 8). Independent reads are listed beside.
+1. Per sitting (one seed): L0 gate; L1 at base; L4a at base N = 2; then, as independent reads, L2 at base F = 1 and L7.
+2. An L1 FAIL makes L4a NOT_RUN (red). Independent reads still run.
+3. Cumulative re-read after the last committed level: every committed problem cold on `future`; any loss = the
+   sitting's never-forget FAIL (exploratory P4b signal).
+4. **v1 headline (L3 NOT RUN; not comparable to the design's headline):** the highest of L0, L1, L4a passed in
+   order, with L2 ("holds the cue") and L7 listed as independent reads.
 
-## 5. New code (the only code this pre-registration asks for), owner: this thread
+## 5. New code, owner: this thread
 
-- R1 `instruments/ladder_run.py`: thin driver. Calls the drivers in section 3 at their frozen shas, never
-  reimplements a predicate; writes one JSON line per read (schema in section 7), fsynced, header with git head,
-  driver shas, env key (platform | numpy | python), home digests.
-- R2 the L4a loop (inside R1): teach via G0's channel as `taught_campaign` does; cold reads via `read_split`.
-- Reds before any read: (a) a planted forgetting fixture (a stub learner that drops problem 1 after problem 2)
-  makes L4a FAIL and the cumulative re-read FAIL; (b) a stub that passes everything passes; (c) a fork level that
-  writes to the committed home is refused (`LADDER_FORK_WROTE_HOME`, home digest before/after); (d) a record
-  without the exploratory label is refused by the reader; (e) the live home is refused.
+- R1 `instruments/ladder_run.py`: calls the drivers above at their pinned shas, never reimplements a predicate;
+  fsynced JSON lines with header (git head, driver shas, env key platform|numpy|python, home digests).
+- R2 the committed Brain loop for L1/L4a (section 2).
+- Owed outside this thread: a `PD_CELLS` amendment naming `i.S1C0.f{4,16,64}` (G5 row owner); L5's arm adaptor + seed
+  amendment (G9 owner).
+- Reds before any read: (a) planted forgetting stub fails L4a and the cumulative re-read; (b) all-pass stub passes;
+  (c) a fork writing the committed home is refused; (d) a record without the exploratory label is refused; (e) live
+  home refused; (f) a cue-ignoring stub fails L2; (g) break-point routine on a synthetic non-monotone table returns
+  the last pass before the first fail; (h) a FAIL is never replaced by a reserve seed; (i) a driver at another sha is
+  refused; (j) L1 FAIL -> L4a NOT_RUN; (k) fork digest == committed digest when taken.
 
 ## 6. Dial sweep and break point
 
-- One dial at a time, every other dial at base, each dial point on a fork of the post-base committed state.
-- Steps are run upward in the listed order and stop at the first point whose pass count is below k.
-- **Break point** = the largest dial value with at least k = 3 of n = 4 sitting seeds passing. Non-monotone results
-  (a pass above a fail, from extra points run for the report only) are reported, never smoothed.
-- A level with no failing dial point within its listed steps reports "no break within range" with the range.
-- The owed report-only joint cell (problem count x delay, design 7 A Q4) is registered here as OWED, not run in v1.
+- One dial at a time, others at base; every dial point above base on a fork (L4a) or the driver's own home (L2).
+- The SAME four sitting seeds at every dial point.
+- Steps run upward in the listed order. **Break point = the last passing step before the first failing step.**
+  Points above it run only for the report and are never "largest passing".
+- Pass at a dial point: k = 3 of n = 4 for L2 (descriptive, never quoted as a rate: it passes a true rate of 0.5
+  about 31% of the time, 0.9 about 95%); **4 of 4 for L4a and the cumulative re-read**.
+- No break within range -> "no break within range [range]".
+- Joint cell (problem count x delay): OWED, not in v1.
 
-## 7. Seeds, budget, report
+## 7. Seeds, reserve, budget, report
 
-- Seeds: n = 4 sitting seeds for the base pass and every dial point, from one board block claimed through the
-  coordinator before the first sitting (proposed size 16: 4 sitting + 12 reserve for VOID only). Reserve never
-  replaces a FAIL. Seed keys passed to each driver are the driver's own (no new seed streams in the drivers).
-- Budget (estimate, to be measured on one dev seed first and written as a dated line): L1/L4a minutes per problem;
-  L2 ~40 cells x 8 F steps; L5 one fresh process per point; L7 ~7.5 min per seed (D2-CQ). Runs where the coordinator
-  sends them (cloud for small, PC for heavy).
-- Record per read: `{label: "ladder.exploratory.v1", seed, level, dial, dial_value, arm(s), verdict (PASS / FAIL /
-  NOT_RUN / VOID / REFUSED + name), predicate_ref, driver_sha, home_digest_before, home_digest_after, cost:
-  {presentations, ticks, wall_s, peak_rss}}`.
-- Report: headline per seed and pooled (k of n), break point per level, cumulative re-read, independent reads, costs.
+- Four sitting seeds from one board block claimed through the coordinator before the first sitting; reserve sized
+  from the budget run (one dev seed first), at least 12, used in a fixed order and ONLY for VOID / refusals.
+- A refusal repeating on 2 or more seeds at one dial point makes that point NOT READ (not reseeded). Reserve
+  exhausted -> the rest of the sweep NOT READ. A FAIL is never reseeded.
+- Budget measured on one dev seed and written as a dated line before the block is claimed.
+- Record per read: `{label: "ladder.exploratory.v1", seed, level, dial, dial_value, verdict (PASS / FAIL / NOT_RUN /
+  VOID / REFUSED:<name> / GATE_UNMET:<L>), predicate_ref, driver, driver_sha, home_digest_before, home_digest_after,
+  cost: {presentations, ticks, wall_s, peak_rss}}`.
 
-## 8. Questions for the lenses
+## 8. Lens questions, answered (r1)
 
-- Q1. Is L4a at N <= 3 (the registered separable set's size) too small to stress anything? Options: wait for a larger
-  separable family by G2 amendment, or use G10's generated `gen` problems if their contract allows (recommend:
-  register v1 as is, report "range limited by the set", and ask G2 for a separable family as an owed row).
-- Q2. Is k = 3 of n = 4 the right break-point rule for exploratory reads?
-- Q3. Should L5 run on the committed home (it reads in a fresh process and must not teach) rather than a fork?
+- Q1: register v1 as is; "range limited by the set"; ask G2 for a separable family (owed).
+- Q2: k = 3 of 4 is acceptable as a descriptive rule only, never for never-forget (4 of 4).
+- Q3: L5 is deferred; when it enters it reads its own home or a digest-checked fork, never the committed home.
+
+## 9. Fold log (r1 -> r2)
+
+Lens A: gate rule `GATE_UNMET` (A1 HIGH); L2 needs carry > reset (A2 HIGH); never-forget 4 of 4 (A3 HIGH); fixed
+problem assignment and real range (A4); break point = last pass before first fail, same seeds, reserve order,
+repeated-refusal NOT READ, reserve sized from budget (A5); mapping rows A4/A5/A6, G-a/G-e committed only, v1 headline
+named (A6); reds f-k (A7); wording "exploratory P4b signal", status line (A8).
+Lens B: problem set replaced by the incumbent's registered "solves" problems (B1 HIGH); committed home defined as a
+`make_brain(persist=True)` Brain on the B8 path (B2 HIGH); L2 driver = `pd_cell`, F = 1/4/16/64, PD_CELLS amendment
+owed (B3 HIGH); L5 deferred (B4 HIGH); L7 own home, DEV ONLY, PR 95 sha pinned (B5); L0 names all three G0 tests
+(B6); Q3 answered (B7); shas pinned now (B8).
