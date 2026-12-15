@@ -743,6 +743,8 @@ def test_the_served_receipt_carries_the_n_label_and_the_witness_of_the_answering
         reader=types.SimpleNamespace(
             learner=types.SimpleNamespace(lr=0.37, neurons=[types.SimpleNamespace(lr=0.37)])
         ),
+        # N40 (A+B 2026-12-15): the return port's rate (the population's founder rate) is recorded
+        port=types.SimpleNamespace(factory={"rule": {"lr": 0.02}}),
     )
     ledger = types.SimpleNamespace(flat_first=lambda: True)
     got = eg.served_receipt_fields(actor, ledger, job=JOB, state="UNSOLVED", units_admitted=9)
@@ -753,6 +755,7 @@ def test_the_served_receipt_carries_the_n_label_and_the_witness_of_the_answering
         "port_control": "C16g, stack OFF",
         "budget_rule": "flat budget (n), not beta",
         "examinee_reader_lr": 0.37,
+        "port_rule_lr": 0.02,
     }
 
 

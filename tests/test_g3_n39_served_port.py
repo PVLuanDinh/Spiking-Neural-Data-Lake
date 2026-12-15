@@ -187,6 +187,7 @@ def test_a_served_sitting_on_a_port_copy_carries_train_units_and_judges_only_the
     with _engine(root) as e:
         e.make_learner()
         train_units = _train(e.brain)
+        train_port_lr = float(e.brain._g9_actors["ii.xor"].port.factory["rule"]["lr"])
         e.finish()
         with e.exam_copy(0) as copy:
             assert (Path(copy) / ".exam_copy").exists()
@@ -204,7 +205,7 @@ def test_a_served_sitting_on_a_port_copy_carries_train_units_and_judges_only_the
     assert receipt["judge_skipped"] == ["ii.xor"]
     assert receipt["units_admitted"] > 0  # the served id grew on the shared population
     # N40 rate lever: the return port's (founder's) rate is recorded beside examinee_reader_lr
-    assert type(receipt["port_rule_lr"]) is float and receipt["port_rule_lr"] > 0
+    assert receipt["port_rule_lr"] == train_port_lr  # the founder's (TRAIN's) port rate
 
 
 def test_read_carry_every_served_grown_read_crosses_the_train_units_and_they_fire(

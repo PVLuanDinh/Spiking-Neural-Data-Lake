@@ -114,3 +114,24 @@ def test_a_population_with_mixed_stamped_rates_reopens_to_the_same_state(monkeyp
             assert again._g9_actors["ii.xor"].reader.learner.lr == FOUNDER
         finally:
             again.close()
+
+
+def test_a_stamped_unit_holding_joiner_with_another_lr_joins_and_appends_at_the_founders_rate(
+    monkeypatch,
+):
+    """Lens F2: the append path (a joiner holding units, own.view_on) under another stamped rate."""
+    from test_multi_problem_port_2di import _bind_b
+
+    with _port_brain() as (brain, _):
+        _stamped_founder(brain, monkeypatch)
+        rule = _rule(brain)
+        _rate(monkeypatch, LEVER)
+        real = brain.bind_part_d_reader
+        monkeypatch.setattr(
+            brain, "bind_part_d_reader", lambda f, *a, **k: real({**f, "reader_lr": LEVER}, *a, **k)
+        )
+        _bind_b(brain)
+        b = brain._g9_actors["ii.twin"]
+        assert b.shared and b.reader.learner.lr == LEVER
+        assert [u.unit_id for u in brain._g9_population.units] == [0, 1, 10, 11]
+        assert _rule(brain) == rule and b.port.factory["rule"]["lr"] == FOUNDER

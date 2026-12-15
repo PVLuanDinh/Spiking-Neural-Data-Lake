@@ -1556,6 +1556,19 @@ def check_reader_lr(factory):
         )
 
 
+#: G10 N40 rate lever (g3-n40-rate-lever-and-b7-DESIGN-1215.md sec 1, A+B): the one rule field a port
+#: join may differ in, and only for a factory carrying a stamped `reader_lr`. The population's rule
+#: is never rewritten: the return port deposits at the FOUNDER's rate; the lever is the reader's rate.
+RATE_LEVER_EXEMPT = ("lr",)
+
+
+def _rule_matches(population_rule, rule, exempt):
+    """The port join's rule compare: exact apart from the `exempt` fields."""
+    return {k: v for k, v in population_rule.items() if k not in exempt} == {
+        k: v for k, v in rule.items() if k not in exempt
+    }
+
+
 def set_reader_rate(learner, rate):
     """G3 N37.0: the ONE site that sets a posed reader learner's rate (at bind; static red,
     tests/test_g10_read_sites.py): the learner and every label neuron, deposit cache rebuilt."""
@@ -2605,7 +2618,11 @@ class PosedActor:
             ss[: len(plain)] == plain
             and [x for x in ss if SOURCE_SEP not in x] == plain
             and all(sl.factory["signs"].get(x, v) == v for x, v in of["signs"].items())
-            and sl.factory["rule"] == of["rule"]
+            and _rule_matches(
+                sl.factory["rule"],
+                of["rule"],
+                RATE_LEVER_EXEMPT if "reader_lr" in self.factory else (),
+            )
             and sl.factory.get("wiring") == of.get("wiring"),
             "one return source vocabulary, sign set, rule and wiring per population",
         )

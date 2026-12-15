@@ -41,3 +41,21 @@ Reds: mode refused off port TRAIN / on live home; a unit firing on an earlier id
 but a trial flipping a baseline-right item is refused, state byte-equal; after_attempt not None with a solved
 predecessor; baseline = recorded snapshot across restart/re-pose; judge's `judged` includes earlier solved TRAIN
 ids and a staged loss refuses; gate-10 on unscoped TRAIN units pinned; label on every cap4d row.
+
+## 1 as built (A+B as-built lens: A pass with disclosures, B pass; re-pin SIGNED)
+Reds' intents cb139d449; build = RATE_LEVER_EXEMPT ("lr",) + `_rule_matches` in `PosedActor._join` (exempt only
+when the JOINING factory carries a stamped reader_lr); the population rule is never rewritten (`_join` writes
+only targets/births/attachments/new sources+signs; `population_prefix_holds` pins the rule on shared admits).
+Re-pin (signed): tests/test_g3_n39_unitless_join.py R3-rate "mismatched reader_lr refused" -> "a stamped rate
+differing from TRAIN's joins with the port rate fixed". Exact-dict re-pin in test_g3_served_sitting (receipt
+adds `port_rule_lr`). Mutants: always-exempt, rewrite pop lr, exempt a_plus killed; receipt-uses-reader-lr
+killed by the stub receipt red (0.37 vs 0.02). Disclosures:
+- Condition (i) is enforced by the G10 DRIVER, not the examinee (the copy holds every generation's TRAIN actors;
+  READER_LR_SOURCE already ties the sitting's stamp to the examinee's settings rate). OWED TO G10: refuse when
+  receipt `examinee_reader_lr` != the `readout.learning_rate` generation g trained under, or `port_rule_lr` !=
+  generation 0's recorded `port_rule_lr`. No such driver code exists yet.
+- Design item 4 deviation: `port_rule_lr` is in `served_receipt_fields`, not `reader_witness` (keeps the N37
+  pin); None when the actor has no port.
+- Owed: a fork red after a rate change (before G10's first fork selection with a rate setting); the P4b red
+  (kept rate then TRAIN admit with teaching) ships with B7, not the lever (the lever adds no shared-row
+  exposure: rows still deposit at the founder's rate).
