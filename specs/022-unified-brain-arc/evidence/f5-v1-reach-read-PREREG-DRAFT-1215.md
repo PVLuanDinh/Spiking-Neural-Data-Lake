@@ -1,84 +1,109 @@
-# F5 v1 reach read: does a grown unit's v1 feed column reach another problem's reader? (pre-registration draft p0, 2026-12-15)
+# F5 v1 reach read: does a grown unit's v1 feed column reach another problem's reader? (pre-registration draft r1, 2026-12-15)
 
 Owner: G3 (PR 102). The coordinator ordered it at 22:31Z, ahead of exam B4, after the v2 gain design was HELD
-(f5-feed-gain-v2-DESIGN-1215.md sec 7). PRE-DATA: nothing has run. The seeds are claimed on the board by the
-coordinator before any run. Constraint in force (Luan, 21:58Z): "Do not train the brain for the benchmark but rather
-refine a solution using the engine to help it solve problems dynamically". This read chooses no parameter. It decides
-only whether a gain design is needed at all.
+(f5-feed-gain-v2-DESIGN-1215.md sec 7). PRE-DATA: nothing has run. r1 folds lens A (CONFIRM WITH CHANGES, 8 findings)
+and lens B (MATCHES WITH GAPS, 9 findings, probes at the already-used seeds 9001/9002 only) on p0 310e7ddaa (sec 7).
+Constraint in force (Luan, 21:58Z): "Do not train the brain for the benchmark but rather refine a solution using the
+engine to help it solve problems dynamically". This read chooses no parameter and scores no task.
 
 **For the owner:** We built feed columns so that what one problem grows can reach another problem's reader. One test
-pair showed no reach; another lens saw reach on two other pairs. This read checks all six pairs on fresh brains, once,
+pair showed no reach; a probe saw reach on two other pairs. This read checks all six pairs on fresh brains, once,
 with a "columns switched off" arm beside every number. It is not a claim that carry helps solve anything.
+
+**Label carried on every row and on the record (REACH-V1):** on fixed planted births, columns swapped at read time,
+no labels. Feature or drive movement vs the zero arm. Not carry benefit or harm, not retention (P is not re-read),
+not end-to-end (nothing is re-grown with zero columns).
 
 ## 1. What is measured
 
 - **Fixtures.** Only the three problems the posed path accepts: ii.xor, ii.twin, c1d
-  (growth_loop.CANONICAL_PROBLEMS). The cells are all six ordered pairs P -> R. ii.xor -> ii.twin is the "seen" cell:
-  F5-NULL-CARRY was found there at BRAIN_SEED. It is reported, but it does not count toward the decision rule
-  (sec 4). Overlap is disclosed: ii.twin is in g10_stage0 KEEP and c1d is G10-alpha's Q. The read tunes nothing and
-  scores no task.
-- **Per seed s and cell P -> R:**
-  - One fresh brain, `make_brain(seed=s, persist=True, multi_problem_port=True)`, on a throwaway scratch home. The
-    path is pytest-free: no PYTEST env and SNDL_LIVE_HOME_GUARD=1. The factory seed is the brain seed.
-  - P is posed UNSCOPED on join_law_ordinal.v1 columns (`apply_feed_law`) and run to its end state.
-  - PLANTED, declared: `taught_problems.solved -> True` and BETA = 4, as in every carry red. The read is about
-    reach, not about learning P.
-  - R is then posed bound and NOT run (unsolved).
-  - A P with zero births makes R's bind refuse ("unit-less join"). That seed and cell is counted as ZERO_BIRTHS. It
-    is reported and is not a reach read.
-- **Arms on the SAME births (claim narrowed: "v1 columns on fixed births").** Arm V1 is R's posed read as bound.
-  Arm ZERO is the same read with every P-unit column zeroed in R's feed at read time. The swap is the pinned
-  finding red's (`test_f5_null_carry_is_sub_threshold_drive_not_silence`). Nothing is re-grown.
-- **Reads.** All are on R's first teach epoch at seed s (`teach_epochs(s, 1)`), cold, label-free, under posed_keys'
-  conditions (deep-copied fork, carriers reset, empty arrivals). For each episode:
-  - (a) whether R's feature vector differs, V1 vs ZERO, and the count of differing lines;
-  - (b) R's cold answer (the reader's argmax over its lines' features), V1 vs ZERO.
-  - Per seed: phi, the PSP of each P unit on R's texts (max and number > 0); P's birth count; the v1 per-line drive
-    g * sum|col| / THR at phi = 1 (max).
+  (growth_loop.CANONICAL_PROBLEMS); all six ordered pairs P -> R.
+  - SEEN at BRAIN_SEED (F5-NULL-CARRY): ii.xor -> ii.twin.
+  - PROBE-SEEN at 9001/9002 (F5 record sec 7.1): c1d -> ii.twin, ii.twin -> c1d.
+  - NEVER-SEEN, the only cells that decide: ii.xor -> c1d, c1d -> ii.xor, ii.twin -> ii.xor.
+  - Overlap disclosed: ii.twin is in g10_stage0 KEEP, c1d is G10-alpha's Q.
+- **Per seed s and cell P -> R** (one fresh scratch home each, pytest-free, SNDL_LIVE_HOME_GUARD=1):
+  1. `home.throwaway_home()`; `engine.brain.make_brain(seed=s, persist=True, multi_problem_port=True)`; factory
+     seed = brain seed. Red: `brain._g9_on_live_home()` is False and NORD_HOME passes `home.assert_not_live_home`.
+  2. PLANT, applied by the driver itself, scoped and restored: `taught_problems.solved -> True`, `BETA = 4`. Births
+     are those P grows before a planted solve stops it (lens B: one batch, 9 units, on every probe). The claim does
+     not extend to a genuinely solved P. BETA = 4 is planted for parity with the carry reds and, as far as can be
+     seen, is not used on this path (P is a first problem, R is never run). A row without plant fields is refused.
+  3. P posed UNSCOPED via `Grower.pose_taught(..., feed_law=...)` with the law block from
+     `snn_data_lake.growth.feed_readout.apply_feed_law(brain.reservoir, s, P, unit_batch(unit_arm, k), projections)`
+     (arguments as `tests/test_posed_trial_grower._args`); `brain.grower.run(P)` to its end state; births =
+     `brain.grower.ledger.units()` of P. `brain._g9_refuse_live_feed_columns()` must return silently (scratch home).
+  4. R posed bound with no law block (zero own table), as in the pinned red, and NOT run. R's `actor.feed` holds
+     P's columns through the shared population.
+  5. A P with zero births makes R's bind refuse (`PosedActor._join`, "a unit-less join needs a population with
+     units"): counted ZERO_BIRTHS, no reach.
+- **Arms on the SAME births (claim: "v1 columns on fixed births").** V1 = R's actor as bound. ZERO = R's
+  `actor.feed` with the columns of P's unit ids scaled by 0, restored in a finally block (the swap of the pinned red
+  `test_f5_null_carry_is_sub_threshold_drive_not_silence`). Read order per cell: ZERO, V1, ZERO, V1.
+- **Reads**, on R's first teach epoch `tp.PROBLEMS[R].teach_epochs(s, 1)` (equal to the first epoch of the bound
+  schedule), cold, label-free, per episode:
+  - (a) FEATURES: `_features(actor, epoch)` exactly as in the pinned red (private `PosedActor._turn_features` on a
+    deepcopy of `actor.reader.drive._pool`, afferents `{}`), whether V1 differs from ZERO and the count of differing
+    lines; `posed_keys(eps)["keys"]` recorded beside it as the src cross-check.
+  - (b) DRIVES: `PosedActor.held_output(epoch)` per-label drive hex, V1 vs ZERO (exact). Descriptive only.
+  - (c) ANSWER: `held_output(...)[k][0]` (= read_held = `SpikingInteractionLearner.respond`, argmax, lowest index
+    on ties). Descriptive only: on an untaught R it ranges over the brain's chat labels, not R's task labels, and a
+    rank code can move without moving it.
+  - Per seed: phi = `grown_code.segment_psp` of P's units on R's texts (max, number > 0); P's birth count; drive at
+    phi = 1 = `pool.g * sum|col| / pool.THR` over P's columns (a CEILING: it can exceed 1 while realised phi of about
+    0.4-0.7 stays below threshold). Descriptive only.
+- The runner computes no label match, accuracy or score on R (red).
 
 ## 2. Seeds
 
-8 fresh brain seeds from G3's SEED_BLOCK (9000-9999). Each seed runs all six cells, each cell on its own fresh home:
-8 x 6 = 48 runs. Excluded: 9001 and 9002 (used by the lens-B probe), BRAIN_SEED, and everything spent or claimed on
-the board. The coordinator names the 8 values. A crash re-runs the SAME seed and cell, never a new seed.
+Proposed 9700-9707 (8 fresh brain seeds in G3's SEED_BLOCK; no use found in the tree), pending the coordinator's
+board check and claim. Pinned with the runner sha in the record before the first run. Excluded from any later r2
+confirmation. Each seed runs all six cells: 48 runs. A crash re-runs the SAME seed and cell, never a new seed.
 
-## 3. Report (all figures beside the ZERO arm)
+## 3. Report (zero arm beside every figure)
 
-Per cell, the following figures, each with the ZERO arm's value beside it (equal by construction for (a) and (b), so
-a ZERO-vs-ZERO re-read is run once per cell as the instrument check: it must be byte-equal, else the cell is
-INSTRUMENT FAULT):
-- REACH = seeds where (a) differs on at least one episode;
-- ANSWER = seeds where (b) differs on at least one episode;
+The zero arm is the reference; arm repeatability is the instrument check: both ZERO reads byte-equal, both V1 reads
+byte-equal, and R's feed equal to the bound columns after the reads. Any mismatch = INSTRUMENT FAULT for that cell.
+Per cell, with the episode count per epoch beside each (4 for ii.twin, 32 for c1d; power differs by cell):
+- REACH = seeds where (a) differs on at least one episode; (b) and (c) seed counts beside it;
 - the median and maximum differing-line count;
-- phi: seeds with any P unit firing on R's texts. A seed with phi = 0 everywhere counts as NO REACH and is listed.
-- ZERO_BIRTHS seeds.
+- phi: seeds with any P unit firing on R's texts; ZERO_BIRTHS seeds.
+NO REACH is not separated from instrument blindness beyond the pinned red (x10 moves the fixture at BRAIN_SEED);
+no positive control is added, so that no amplitude enters this read.
 
 ## 4. Decision rule (fixed now)
 
-- Over the five unseen cells: if REACH holds on at least 4 of the 8 seeds in at least 3 of the 5 cells, v1 reaches
-  and NO gain is designed. G10 uses v1 with the corrected label (F5 record sec 7.1) and the zero arm beside every
-  figure.
-- Otherwise reach at v1 is rare, and a gain design r2 is drafted, carrying every fold of v2 r1 (sec 7 there). It is
-  confirmed on seeds disjoint from these.
-- Either way: no benefit claim. Features or answers moving is reach. Whether carry helps a solve is G10's read.
-- The seen cell and phi = 0 seeds are reported and never rescored.
+- Denominator always 8. ZERO_BIRTHS and phi = 0 seeds count as no reach. An INSTRUMENT FAULT cell counts as
+  failing; more than one faulted cell makes the read INCONCLUSIVE (no new seeds, no gain design on that basis).
+- If REACH holds on at least 4 of 8 seeds in at least 2 of the 3 NEVER-SEEN cells: outcome "v1 reach not rare by the
+  pre-registered bar". No gain is designed; G10 uses v1 with the corrected label (F5 record sec 7.1) and the zero arm
+  beside every figure.
+- Otherwise: "v1 reach rare by the pre-registered bar", and a gain design r2 may be drafted carrying every fold of
+  v2 r1. No figure from this read may set or bound that gain: r2 states it was drafted after this read, fixes its
+  gain from pool parameters alone before it sees any data, and is confirmed on seeds disjoint from 9700-9707.
+- Either way: no benefit claim. The seen and probe-seen cells are reported and never decide.
 
 ## 5. Runner and reds (before any run)
 
-- Runner `tests/f5_v1_reach_read.py` (a driver, not a test module), one JSON per seed and cell in an out dir, plus a
-  `--read` mode run ONCE after all 48 rows. Its sha is pinned in the record before the first seed.
-- Reds:
-  - the ZERO-vs-ZERO self-check;
-  - planted solves declared in every row;
-  - the runner refuses any seed outside the claimed list;
-  - the runner refuses a live home;
-  - the answer read is the reader's own argmax (no new decision rule).
-- Cost estimate: about 20-40 s per run (one P growth plus reads), about 30 min in all. Cloud dev platform, stated in
-  each row.
+- Runner `tests/f5_v1_reach_read.py` (a driver, not a test module): one JSON per seed and cell, plus a `--read` mode
+  run ONCE after all 48 rows. Its sha is pinned in the record before the first seed.
+- Reds: arm repeatability (ZERO, V1, ZERO, V1); plant fields in every row; refuses any seed outside the claimed
+  list; refuses a live home; no label read on R; (c) is `held_output`'s own answer (no new decision rule).
+- Cost (lens B measured): 7-11 s per run including boot, about 10 min for 48. Cloud dev platform, stated per row.
 
-## 6. Questions for the lenses
+## 6. Questions answered (p0 Q1-Q4)
 
-- Q1 Is the 4-of-8 in 3-of-5 rule a fair "reach is not rare" bar, and is it fixed before any data?
-- Q2 Is planting acceptable for a reach read, given the claim is reach on fixed births and not learning?
-- Q3 Is (b), answer moving, the right second read, or should it be the held_out.v1 drive vector?
-- Q4 Anything that would let this read be cited as carry benefit or as retention evidence?
+- Q1: bar fixed before data, now on the never-seen cells only (A1) with the denominator fixed (A6).
+- Q2: planting acceptable; the claim names planted births (A4).
+- Q3: lens A: keep the answer descriptive, not a drive vector in the rule; lens B: the drive vector moves where
+  features move. Folded: the rule reads (a) features only; (b) drives and (c) answer are both descriptive.
+- Q4: the REACH-V1 label on every row and the "not rare" outcome name (A3); no figure feeds a gain (A2).
+
+## 7. Lens folds (p0 310e7ddaa -> r1)
+
+A1 never-seen cells decide (2 of 3); A2 no figure sets an r2 gain, no label read; A3 REACH-V1 label, outcome name;
+A4 planted births named, driver-applied plant, row refusal; A5 ZERO, V1, ZERO, V1 repeatability; A6 denominator
+and INCONCLUSIVE; A7 seeds pinned, excluded from r2; A8 no positive control, disclosed. B1 path growth/feed_readout;
+B2 answer = respond, chat labels, descriptive; B3 drive vector read, descriptive (Q3 resolved above); B4 `_features`
+is the test helper, posed_keys beside it; B5 one batch of 9 births; B6 episode count per cell; B7 phi/drive
+functions, drive is a ceiling; B8 cost 7-11 s; B9 R without law block, feed swap restored in finally.
