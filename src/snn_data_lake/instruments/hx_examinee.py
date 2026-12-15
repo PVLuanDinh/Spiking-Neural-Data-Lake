@@ -10,6 +10,8 @@ r"""G10 held-out exam rung X1, B2: the COMPOSE EXAMINEE ADAPTER (design g10-held
   read     a cold held read (learning off, rolled back) with each part's cold answer delivered; the arm the
            scorer names acts here: NEUTER keyed weights 0, RESET keyed weights w0, CONST a fixed (GREET, GREET)
            delivery (B3b replaces it with G5's stub-part form); TSHUF is the scorer's own delivery shift
+  parts    B4: before Q's teach and after the held-out reads the scorer reads each part on its own validation
+           split (`part=` on the wire); the adapter answers from that part's actor, cold; the scorer judges
   report   at the end: Q's role, dw per part, whether every cold read left Q's keyed weights as
            taught (`restored`), the parts' release (UNSEALED)
 
@@ -93,7 +95,11 @@ class Adapter:
         d2._no_fault(self.brain, self.seed, "teach Q")
         self.q, self.teaches = self.brain._g9_actors[tp.HX_ID], self.teaches + 1
 
-    def route(self, turns, parts=None, arm=None):
+    def route(self, turns, parts=None, arm=None, part=None):
+        if (
+            part is not None
+        ):  # B4 (design sec 5): a part's own cold read (read_held: learning off, rolled back)
+            return self.brain._g9_actors[part].read_held(_turns(turns))
         if parts is None:
             raise ValueError("an hx read turn carries the parts' episodes")
         q = self.q

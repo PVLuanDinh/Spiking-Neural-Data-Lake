@@ -152,7 +152,9 @@ def read_row(row):
         "seed": seed,
         "rule": rule,
         "rule_source": row.get("rule_source"),
-        "intact_passed": bool(row.get("solved")),
+        "intact_passed": bool(row.get("solved")),  # B4: False on a P4b red (sec 5)
+        "p4b_red": row.get("p4b_red"),
+        "part_reads": row.get("part_reads"),
         "controls_pass_held_out": controls,
         "tshuf_screen": screen,
         "tshuf_follows": None

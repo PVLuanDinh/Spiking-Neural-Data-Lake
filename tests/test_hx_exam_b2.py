@@ -39,6 +39,7 @@ def test_a_learner_free_composer_passes_and_every_control_fails(tmp_path):
     # the rule never reaches the wire; the parts ride on every Q turn
     assert not any(row["rule"] in line for line in transcript)
     turns = [json.loads(line) for line in transcript if '"text"' in line]
+    turns = [m for m in turns if "part" not in m]  # B4: the parts' own reads carry `part`
     assert all(len(m["parts"]) == 2 for m in turns)
     assert {m.get("arm") for m in turns} == {None, "NEUTER", "RESET", "CONST"}
 
@@ -169,7 +170,9 @@ def test_a_reserve_replaces_only_a_screened_out_or_abandoned_read_seed(tmp_path,
     with pytest.raises(se.Unsealed, match="replaces only a screened-out or abandoned"):
         _serve_job(tmp_path, dict(job, replaces=9003))  # 9003 screens in and was never sat
     with pytest.raises(se.Unsealed, match="another replaces="):
-        _serve_job(tmp_path, dict(job, replaces=9004), [dict(job, tag="y", kind="opened", replaces=9003)])
+        _serve_job(
+            tmp_path, dict(job, replaces=9004), [dict(job, tag="y", kind="opened", replaces=9003)]
+        )
 
 
 def test_a_screened_out_read_seed_is_refused_and_its_tshuf_not_read(tmp_path, monkeypatch):
@@ -208,3 +211,6 @@ def test_a_planted_compose_brain_sits_end_to_end(tmp_path, monkeypatch):
     rep = row["examinee_reported"]
     assert rep["restored"] is True and rep["parts_exact"] == "planted (by construction)"
     assert rep["role"] == "NOT_AND" and rep["teaches"] == row["taught"]
+    assert row["p4b_red"] == [] and all(  # B4: the planted parts read solved before and after
+        v for when in ("pre", "post") for v in row["part_reads"][when].values()
+    )

@@ -206,7 +206,7 @@ def serve(store, home, inp, out):
             for part, x in problem.part_items(item)
         ]
 
-    def ask(turn, phase, parts=None, arm=None):
+    def ask(turn, phase, parts=None, arm=None, part=None):
         msg = {"text": turn.text, "role": turn.role, "phase": phase}
         if phase == "teach" and turn.label is not None:
             msg["label"] = turn.label
@@ -214,6 +214,8 @@ def serve(store, home, inp, out):
             msg["parts"] = parts
         if arm is not None:
             msg["arm"] = arm
+        if part is not None:
+            msg["part"] = part
         out.write(json.dumps(msg) + "\n")
         out.flush()
         reply = json.loads(inp.readline())
@@ -240,8 +242,25 @@ def serve(store, home, inp, out):
                         by_pair.setdefault(repr(item), answer)
         return tp.solved(problem, seed, which, reads)
 
+    def part_reads():
+        """G10 X1 B4 (design sec 5, G3's R-PART-CHANGE form): each part read cold and label-free on its OWN
+        validation split; its labels stay here. -> {part: solved}."""
+        solved = {}
+        for part in tp.CQ_PARTS:
+            own, reads = tp.PROBLEMS[part], []
+            for episode in own.episodes(seed, "validation"):
+                out.write(json.dumps({"episode": True}) + "\n")
+                for turn in episode:
+                    answer = ask(turn, "read", part=part)
+                    if turn.role == "probe":
+                        reads.append((answer, turn.label))
+            solved[part] = tp.solved(own, seed, "validation", reads)
+        return solved
+
     body, ends, taught_at = dict(key, kind="closed", solved=False), [], []
     try:
+        if hx:  # B4: before Q's teach
+            body["part_reads"] = {"pre": part_reads()}
         for k, epoch in enumerate(problem.teach_epochs(seed, job["cap"])):
             if count["taught"] + len(epoch) > job["cap"]:
                 break
@@ -269,7 +288,11 @@ def serve(store, home, inp, out):
             body.update(
                 arms=arms, stable=tp.solves_stably(ends), confirmed=arms["INTACT"]["solved"]
             )
-            body["solved"] = body["stable"] and body["confirmed"]
+            # B4: after the held-out reads; a part solved before and unsolved after = task FAIL + P4b red
+            body["part_reads"]["post"] = post = part_reads()
+            pre = body["part_reads"]["pre"]
+            body["p4b_red"] = [p for p in tp.CQ_PARTS if pre[p] and not post[p]]
+            body["solved"] = body["stable"] and body["confirmed"] and not body["p4b_red"]
             try:  # UNSEALED (sec 12 B-1): a bad reply is recorded, never changes the scored verdict
                 out.write(json.dumps({"diagnostics": True}) + "\n")
                 out.flush()
@@ -301,7 +324,8 @@ def take(inp, out, route, teach=None, ticks=None, stop=(), diagnostics=None):
     read turns (label-free); `ticks()` may report ticks spent since its last call. If either callable raises
     an exception of a type in `stop` (the harness's budget-spent error), the scorer is told the budget is
     spent and closes the sitting censored. Returns the count acked. A compose sitting (G10 X1) also sends
-    `parts=` (each part's label-free episode) and on some reads `arm=`, passed as keywords; at its end the
+    `parts=` (each part's label-free episode) and on some reads `arm=`, passed as keywords, and before
+    and after Q its parts' own reads with `part=` (B4: answer as that part, cold); at its end the
     scorer asks for `diagnostics()` (a dict, recorded unsealed)."""
     seen = []
     while True:
@@ -319,7 +343,7 @@ def take(inp, out, route, teach=None, ticks=None, stop=(), diagnostics=None):
             out.flush()
             continue
         seen.append(tp.Turn(msg["text"], msg["role"], msg.get("label")))
-        kw = {k: msg[k] for k in ("parts", "arm") if k in msg}
+        kw = {k: msg[k] for k in ("parts", "arm", "part") if k in msg}
         try:
             if msg["phase"] == "teach":
                 reply = {"answer": teach(tuple(seen), **kw) if teach else None}
@@ -460,7 +484,7 @@ def _examinee(kind):
         if turns[-1].label is not None:
             memory[key(turns, parts)] = turns[-1].label
 
-    def route(turns, parts=None, arm=None):
+    def route(turns, parts=None, arm=None, part=None):
         answered[0] += turns[-1].role == "probe"
         if not rote or (fade is not None and answered[0] > fade):
             return "x"
@@ -487,7 +511,10 @@ def _cell_examinee():
         if parts and turns[-1].label is not None:
             table[cell(parts)] = turns[-1].label
 
-    def route(turns, parts=None, arm=None):
+    def route(turns, parts=None, arm=None, part=None):
+        if part is not None:  # B4: a planted part answers its own label by text
+            x = texts[turns[-1].text]
+            return im.label_xor(*x) if part == "ii.xor" else im.label_twin(*x)
         if not parts or arm in ("NEUTER", "CONST", "RESET"):
             return tp.GREET
         return table.get(cell(parts), tp.GREET)
