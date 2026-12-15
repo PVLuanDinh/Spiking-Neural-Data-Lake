@@ -1,6 +1,6 @@
-# Recentring the engine test ladder on ARC-AGI -- DESIGN r1, 2026-12-15
+# Recentring the engine test ladder on ARC-AGI -- DESIGN r2, 2026-12-15
 
-Status: DESIGN DRAFT r1 (r0 read by lenses A and B, both CONFIRM WITH CHANGES; folds in section 8, which governs where it differs).
+Status: DESIGN DRAFT r1 (r0 read by lenses A and B, both CONFIRM WITH CHANGES; folds in sections 8-9, which govern where they differ; r1 confirmed with changes in round 2, folded).
 Status: No run, no seed, no plan row changed. Text only.
 Asked by Luan 2026-12-15 21:22:01Z: "Can we recenter the build test on ARC-AGI tests". Builds on
 `engine-test-ladder-DESIGN-1215.md` (r3) and `g10-heldout-exam-DESIGN-1215.md` (r3), PR 106. The ladder
@@ -38,7 +38,7 @@ today's X1, the held-out read here is REAL: test grids are new inputs, not re-pr
 | A0 | Plumbing: grid in, grid out. Controls: echo (copy input), constant, random | 1x1-3x3 | GA, GB, GC; L0 | Controls score 0 on a task set where the answer is never the input; the brain's own output path is deterministic |
 | A1 | One global colour map (each colour -> another), same size | 1x1-3x3 | A0; L1 (learn a taught rule) | Held-out test grids exact on >= k of n tasks; echo and constant at 0 |
 | A2 | One position rule: flip, rotate, transpose, shift | 3x3 | A1; L3 (growth where weights can't: position rules are not one-cell maps) | as A1; growth only if the ungrown twin fails (G3 certificate) |
-| A3 | Two-cell / neighbourhood rules (fill, outline, majority of row) | 3x3-5x5 | A2; L7-L8 (combine solved parts) | as A1 |
+| A3 | Two-cell / neighbourhood rules (fill, outline, majority of row) | 3x3-5x5 | A2; GB (section 8) | as A1 |
 | A4 | Compositions of solved A1-A3 rules never seen together (recolour then flip) | 3x3-5x5 | A3; L9 (reuse a solved rule; carried vs amnesic twin) | as A1, AND carried cost < fresh cost (compounding) |
 | A5 | Synthetic core-knowledge tasks: objects, counting, gravity, size change | 6x6-10x10 | A4; L10-L11 | as A1; output size answered |
 | A6 | Real ARC-AGI-1 training tasks with grids <= 10x10 and same in/out size (a fixed filtered list, frozen before any read) | <= 10x10 | A5; L12 (scale) | pass@2 exact, reported per task |
@@ -46,7 +46,7 @@ today's X1, the held-out read here is REAL: test grids are new inputs, not re-pr
 | A8 | ARC-AGI-2 public evaluation | <= 30x30 | A7 | the real score |
 | (report) | ARC-AGI-3 interactive games | - | none | report only (`research/arc_agi/` harness exists) |
 
-Gates at EVERY A-level (not trade-offs, P4b): (G-a) never forget: every task solved at lower levels is re-solved cold
+Gates at EVERY A-level (not trade-offs, P4b): (G-a) never forget (committed levels only, section 8): every task solved at lower committed levels is re-solved cold
 on its test input after the level; any loss fails the level. (G-b) grow only if needed: growth counted per task;
 a task solved with growth must fail on the ungrown twin. (G-c) sealed scoring: the scorer process holds test outputs.
 (G-d) controls: echo, constant and identity-plus-colour-map baselines reported beside; a level passes only above the
@@ -64,7 +64,7 @@ Train/test separation: generator families used for teaching at a level never sup
 - X1 (held-out rule over two solved word problems) stays as the earliest composition gate before A3/A4; its builds
   (B1, B3a, B0) are small and already assigned. Choice point C6 below.
 - The real-ARC number for the learning brain is `arc_bench.score` with the engine as solver, run at A0, A2, A4, A6
-  and every later level. Today it cannot run (no N1-N3), so it is recorded as "not runnable", never as 0%.
+  and every later level (A6b replaces A6 as the counted point). Today it cannot run (no N1-N3), so it is recorded as "not runnable", never as 0%.
 - The repo's ARC number (19/400 = 4.75% evaluation, re-derived 2026-09-02 at 4f20a7e8, `docs/DEPTH_CEILINGS.md:83`) is the symbolic `arc_solver` program search. It stays reported
   beside, labelled "symbolic solver, not the learning brain", and is never credited to the engine.
 
@@ -107,7 +107,7 @@ Read as progress while it is 0 (each reported against the echo baseline):
   grids as words through the 52-rank code (cannot hold 900 cells).
 - C3. Add rows GA (grid channel), GB (per-cell 10-way readout) and GC (ARC task contract) to the plan (RECOMMENDED yes;
   this changes the plan's rows, so it is Luan's call).
-- C4. First real milestone: ARC-AGI-1 small-grid training subset (A6), then ARC-AGI-1 evaluation, then ARC-AGI-2;
+- C4. First real milestone: A6b, ARC-AGI-1 small-grid EVALUATION subset (A6 training subset is development only), then ARC-AGI-1 evaluation, then ARC-AGI-2;
   ARC-AGI-3 report only (RECOMMENDED).
 - C5. Synthetic tasks from the repo's DSL primitives (RECOMMENDED) vs an outside generator.
 - C6. Keep the X1 word-problem exam builds running as the early composition gate (RECOMMENDED: small, assigned) vs
@@ -130,7 +130,7 @@ Read as progress while it is 0 (each reported against the echo baseline):
 
 **Code facts corrected (B).** Word code: `instruments/inseparable_mapping.py:72`, learner `engine/live_brain.py:152`.
 ARC number: 19/400 = 4.75% (2026-09-02, 4f20a7e8), scored path `arc_solver.make_solver` (`tools/arc_score.py:29`);
-"library off" is meaningless since the library was deleted. G2/G5 freeze commits on main: 6bc97430 / 66abb0a1; G2's
+`arc_score.py` ignores its library argument. G2/G5 freeze commits on main: 6bc97430 / 66abb0a1; G2's
 freeze is recorded incomplete, so `arcgrid` is appended as a dated amendment that says so. No ARC data on the cloud
 box (`data/` gitignored): "not runnable" records data presence; the frozen A6 lists carry a data hash.
 
@@ -195,3 +195,21 @@ echo baseline and labelled "not the ARC score".
   path's own number the yardstick, because the goal is that the brain learns, not that a hand-written search scores.
 - C8. A fixed per-task compute cap (demo epochs and ticks), set per level in advance (RECOMMENDED), so runs compare.
 - C9. Attempt-2 rule as above (RECOMMENDED).
+
+## 9. r2 folds (round 2, lenses A+B combined, CONFIRM WITH CHANGES; applied)
+
+- **k not degenerate (HIGH).** The best baseline's rate is measured on the generator's draw BEFORE the drop, per
+  level, and k is set by the one-sided binomial test against that rate AND a pre-set floor k/n >= 0.5 (whichever is
+  higher), n >= 20, for A1-A5.
+- **G-e limited (HIGH).** The fresh-process restart re-solve covers committed levels only (A0-A2), like G-a. A
+  learning-OFF demo replay is allowed in both G-a and G-e; "no reteaching" means no learning, not no demos.
+- **Section 1 pointers.** N1's "feeds the reservoir like any percept" on the N-MNIST path and C2's encoder
+  recommendation are superseded: C2 now reads "a grid percept on `percept_source` + `EncoderInput`
+  (`sensorimotor/eprop_shd.py:434`), with a cell-indexed readout off a wider layer (section 8)". N2's "a posed problem
+  with 10 labels" is superseded by GB = a new reader class.
+- **Section 2 alignment.** G-d's baseline list = section 8's fixed set. Train/test separation is by program instance
+  and seed (section 8), not by family, so A1's single family can be taught and scored.
+- **Attempt 2.** The least-confident cell (lowest top-1 minus top-2 margin; ties broken by row-major order) takes its
+  second-ranked colour. When the predicted size is wrong, attempt 2 uses the second-ranked size with each cell's
+  top colour.
+- The "library deleted" remark is narrowed to: `arc_score.py` ignores its library argument (`DEPTH_CEILINGS.md:83`).
