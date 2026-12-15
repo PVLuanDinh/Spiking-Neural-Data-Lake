@@ -42,7 +42,7 @@ import ast
 import os
 
 from snn_data_lake import REGIONS, TORCH_TIER, TRAIN_TIER, module_path
-from snn_data_lake.gates import conclusion_protocol, null_scale_gate
+from snn_data_lake.gates import ast_cache, conclusion_protocol, null_scale_gate
 
 _PKG = "snn_data_lake"
 _PKG_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))  # .../snn_data_lake
@@ -190,6 +190,82 @@ EXEMPT = {
         "This row is an instrument row like pool_ir, not the dormancy EXEMPT the owner ruled out for the nulled implementation "
         "(D-472, (d)). Retire this row when the G1C-NEW record (NULL-RECORD, RUN-RECORD or PASS) is closed and no replay needs it.",
     ),
+    "ci1_driver": (
+        "permanent",
+        "CI1's per-task driver (CI1 PREREG v6, frozen sha256 1ee6d48e...d408, s3, s4, 0b 8c): builds one task's brain from "
+        "the arm table, feeds recordings with break_chain then set_class_target, interleaves arm R's replay, waits for a "
+        "refit and evaluates last. A governed measurement instrument, not a mechanism, never reached from a live root. "
+        "Consumers: tests/test_ci1_driver.py, run_selfchecks and the CI1 campaign (T130). Retire with CI1's terminal record.",
+    ),
+    "ci1_preseed": (
+        "permanent",
+        "CI1's pre-seed case harness (CALIBRATION-EXPECTED s1-s2): maps each pre-seed case and red tag to its planted test "
+        "and prints anchored OK/FAIL/OWED lines plus one summary. A governed measurement instrument, not a mechanism, never "
+        "reached from a live root. Consumers: tests/test_ci1_preseed.py, run_selfchecks and the CI1 calibration script. "
+        "Retire with CI1's terminal record.",
+    ),
+    "g11_cost": (
+        "permanent",
+        "G11 / T142's cost instrument (evidence/g11-cost/PREREG-G11-DRAFT.md): constructs the reservoir, reader and "
+        "save/restore at each pool size in a scratch home and fits per-unit slopes and exponents. A governed measurement "
+        "instrument, not a mechanism, never reached from a live root. Consumers: tests/test_g11_cost.py and run_selfchecks.",
+    ),
+    "g9_recut_run": (
+        "permanent",
+        "G9 re-cut run driver (evidence/LIFTING-AMENDMENT-1214.md s3, s5): the pilot-row G9_POOL_WIDTH_CHANGED check, "
+        "E-RET's pool and learning-OFF reds and its fresh-process read, in scratch homes only. A governed measurement "
+        "instrument, not a mechanism, never reached from a live root. Consumers: tests/test_g9_recut_run.py and run_selfchecks.",
+    ),
+    "p9e_ab": (
+        "permanent",
+        "P9e's two-stage A/B reading (evidence/p9e-one-reader-one-growth/PREREG-P9E-DRAFT.md): reads per-seed rows "
+        "the arm runners write, applies the stage 1 bars and stage 2 contrasts and refuses on the draft's reds. A governed "
+        "measurement instrument, not a mechanism, never reached from a live root. Consumers: tests/test_p9e_ab.py and "
+        "run_selfchecks.",
+    ),
+    "ci1_store_audit": (
+        "permanent",
+        "CI1's closed store-audit census (CI1 PREREG v6, frozen sha256 1ee6d48e...d408, s3.8): enumerates sequence-holding "
+        "attributes on a ticking CI1 brain against a disposition table; OWED rows block data until adjudicated. A governed "
+        "measurement instrument, not a mechanism, never reached from a live root. Consumers: tests/test_ci1_store_audit.py, "
+        "run_selfchecks and the CI1 harness (T130). Retire this row when CI1's terminal record is closed.",
+    ),
+    "ci1_census": (
+        "permanent",
+        "CI1's R-L5 census (CI1 PREREG v6, frozen sha256 1ee6d48e...d408, s3.3): an AST walk counting readers of the "
+        "four past-episode stores per (enclosing function, attribute), pinned. A governed measurement instrument, not a "
+        "mechanism, never reached from a live root. Consumers: tests/test_ci1_census.py, run_selfchecks and the CI1 harness "
+        "(T130). Retire this row when CI1's terminal record is closed.",
+    ),
+    "ci1_ledger": (
+        "permanent",
+        "CI1's origin-tagged ledger (CI1 PREREG v6, frozen sha256 1ee6d48e...d408, s3.3): taps the grower's observe and "
+        "refit and reads CI0's buffered_pairs to check every item's class against the current task (R's replay exempt). "
+        "A governed measurement instrument, not a mechanism, never reached from a live root. Consumers: "
+        "tests/test_ci1_ledger.py, run_selfchecks and the CI1 harness (T130). Retire this row when CI1's terminal record is closed.",
+    ),
+    "ci1_eval": (
+        "permanent",
+        "CI1's one eval path (CI1 PREREG v6, frozen sha256 1ee6d48e...d408, s3.5 K2): per-bin pool step through "
+        "Brain._drive_reservoir and grower scores summed over a recording, never observe, never a journal write. A governed "
+        "measurement instrument, not a mechanism, never reached from a live root. Consumers: tests/test_ci1_eval.py, "
+        "run_selfchecks and the CI1 harness (T130). Retire this row when CI1's terminal record is closed.",
+    ),
+    "ci1_arms": (
+        "permanent",
+        "CI1's arm table (CI1 PREREG v6, frozen sha256 1ee6d48e...d408, s4, 0b 8c): maps the six arm names to CI0's "
+        "grower_kwargs and the shared make_brain kwargs. A governed measurement instrument, not a mechanism: no learning rule, "
+        "no tick path, never reached from a live root. Consumers: tests/test_ci1_arms.py, run_selfchecks and the CI1 harness "
+        "(T130). Retire this row when CI1's terminal record is closed and no replay needs it.",
+    ),
+    "ci1_stream": (
+        "permanent",
+        "CI1's class-incremental task stream (CI1 PREREG v6, frozen sha256 1ee6d48e...d408, 0b items 1, 4, 8b): the class "
+        "order, task recordings, seed blocks and the in-stream PROJ front-end fit. A governed measurement instrument, not a "
+        "mechanism: pure functions over SHD indices, no learning rule, no tick path, never reached from a live root. "
+        "Consumers: tests/test_ci1_stream.py, run_selfchecks and the CI1 harness (T130). Retire this row when CI1's terminal "
+        "record is closed and no replay needs the stream.",
+    ),
     "ci_in_readout": (
         "permanent",
         "G1C-NEW's pool-free reference readout, Gate 1's e1 / e2 contrast and the registered known answers (PREREG-NEW.md "
@@ -305,6 +381,10 @@ EXEMPT = {
     "brian2_backend": (
         "permanent",
         "the CI-asserted Brian2 reference simulator, the CPU parity oracle (owner decision 2, 2026-10-02: 'CPU ref + Torch/kernel GPU'); its last live-rooted importers (training/trainer, training/spiking_lm) retired 2026-10-02 (specs/022 evidence trainer-retirement.md); consumers: its __main__ self-check (run_selfchecks, ci.yml) and the call sites still listed in its MIGRATED_CALL_SITES",
+    ),
+    "brian2_reference": (
+        "permanent",
+        "brian2_backend's torch-free child (PR 74, owner option 2 of 2026-12-12): every Brian2 reference call spawns it as `python -m snn_data_lake.growth.brian2_reference` (brian2_backend.REFERENCE_CHILD), so it is reached through a child process, which this static import walk does not follow; same standing as brian2_backend (CPU parity oracle, owner decision 2)",
     ),
     # so101_arm's "wire" exemption is GONE, as its own text predicted it should be: the gate is
     # on the live tick now (autonomous_loop, serial_arm's mirror, live_arm, cpg_oscillator,
@@ -1123,6 +1203,42 @@ EXEMPT = {
         "isolation), reached by its own CLI and its arm runners, which launch subprocess arms and must never "
         "sit on the live tick",
     ),
+    "g10_arms": (
+        "permanent",
+        "G10 pre-registration DRAFT (evidence g10-prereg-DRAFT.md section 3): the part (b) arm runners over a binder. "
+        "A governed campaign harness run by a driver on scratch archives, never on the live tick (P3); it refuses the "
+        "live home through record_setting. Only a fixture binder exists. RETIRE CONDITION: the G10 pre-registration is "
+        "withdrawn, or the engine binder imports it (then this entry is replaced by the campaign's own row)",
+    ),
+    "g10_generator_dev": (
+        "permanent",
+        "G10 pre-registration DRAFT (evidence g10-prereg-DRAFT.md section 8d): the generator's dev read, run once by "
+        "hand on the claimed dev block and by run_selfchecks on a fixture learner; a governed measuring instrument, "
+        "never on the live tick (P3); it builds no Brain and touches no lake. RETIRE CONDITION: the dev read's "
+        "result note is committed and the stream pilot's script replaces it, or the G10 pre-registration is withdrawn",
+    ),
+    "g10_shared_weights": (
+        "permanent",
+        "G10 shared-weights testbed (evidence g10-shared-weights-testbed-PLAN-2026-12-05.md, r2): run once by hand "
+        "on the claimed dev block and by run_selfchecks on a fixture world; a governed measuring instrument, never "
+        "on the live tick (P3); it builds no Brain and touches no lake. RETIRE CONDITION: the testbed's result "
+        "note is committed and no dated amendment asks a second look, or the G10 pre-registration is withdrawn",
+    ),
+    "g10_design": (
+        "permanent",
+        "G10 pre-registration DRAFT (evidence g10-prereg-DRAFT.md section 6): the design instrument that sizes a rung on "
+        "its JOINT requirement by simulation. A governed design calculation run by hand and by run_selfchecks, never on "
+        "the live tick (P3). RETIRE CONDITION: the G10 pre-registration is withdrawn, or frozen with its sizing "
+        "recorded (then this entry cites the freeze)",
+    ),
+    "sealed_exam": (
+        "permanent",
+        "G10 design rule 5 (evidence rsi-top-goal-amendment-DRAFT-2026-12-05.md section 2): the exam scorer, a separate "
+        "process over a sealed hash-chained store that sends the examinee label-free turns. A governed measurement "
+        "instrument launched by a campaign driver, never on the live tick (P3). Scaffolding under P0's guard: no "
+        "consumer until G10's runners exist. RETIRE CONDITION: the G10 pre-registration is withdrawn, or G10's "
+        "runners import it (then this entry is replaced by reachability or by the runner's own row)",
+    ),
     "aii_o6_design": (
         "permanent",
         "O-6 of the A_ii stack-repair pre-registration (evidence aii-stack-repair-prereg-DRAFT.md section 4 + Fold 2/3): "
@@ -1188,7 +1304,7 @@ def _resolve(dotted, names):
 
 def _imports(pyfile):
     try:
-        tree = ast.parse(open(pyfile, encoding="utf-8").read())
+        tree = ast_cache.parse(open(pyfile, encoding="utf-8").read())
     except (OSError, SyntaxError):
         return set()
     cur_pkg = ".".join(_mpath(pyfile).split(".")[:-1])
@@ -1301,7 +1417,7 @@ def conditional_import_count():
             if not f.endswith(".py"):
                 continue
             try:
-                tree = ast.parse(open(os.path.join(dp, f), encoding="utf-8").read())
+                tree = ast_cache.parse(open(os.path.join(dp, f), encoding="utf-8").read())
             except (OSError, SyntaxError):
                 continue
             for node in ast.walk(tree):

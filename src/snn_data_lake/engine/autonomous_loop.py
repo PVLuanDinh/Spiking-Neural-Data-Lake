@@ -385,7 +385,7 @@ class AutonomousArm:
         if self.workspace is not None:
             self._coalition_ring = SignalRing(slots=256)
             _coalition_log = _log()
-            _n0 = sum(1 for p in _coalition_log.replay() if p[:1] == _T_COALITION)
+            _n0 = _coalition_log.tag_count(_T_COALITION[0])  # piece 2 C2: a counter, not a walk
             self.workspace.attach_ring(self._coalition_ring, base_ordinal=_n0)
             self._coalition_journal = LakeJournaller(self._coalition_ring, _coalition_log)
             self._coalition_drained = 0  # records the lake actually wrote (accounting)
@@ -2002,7 +2002,10 @@ class AutonomousArm:
         # gates keep their invariant untouched, and the daemon -- which is where a deadlocked E-STOP
         # actually matters, because a cockpit actuation route can trip one -- turns it on explicitly
         # via learn_daemon.bat, exactly as NORD_TIME_CELLS_RESTORE does for growth.
-        if self._estop_self_clear and self.arm.state().get("stopped"):
+        # Owner option B (12-11): an OPERATOR stop is the human's to clear, so the self-clear
+        # does not try (trying would refuse and count on every tick, which reads as a storm).
+        st0 = self.arm.state() if self._estop_self_clear else {}
+        if st0.get("stopped") and st0.get("latch_source") != "operator":
             # ONLY path to motion -> the gate still holds; tapped (T037). T037a: a latch this
             # process did not trip (restored from the sidecar at boot) is REFUSED here -- only
             # the cockpit's deliberate HOME clears it -- and a refused clear is not a clear.

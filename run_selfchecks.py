@@ -196,6 +196,12 @@ CORE = [
     "instruments.inseparable_mapping",  # G2(ii)'s generator + G-R2's construction check: A1-A5, every construction and stream red, a smoke A3/A4 on one development seed
     "instruments.growth_campaign",  # G3 P4b: failure penalty 54/53, ruling 9 vs 9a, planted verdict, preflight + child refusals
     "instruments.taught_campaign",  # G2 P3: the G-R2 reading and its 9 row reds, preflight's refusals, the presized front-end's determinism, the incumbent on S0C0 / S1C0 at 30 epochs on scratch seed 8900; no Brain
+    "instruments.g10_arms",  # G10 prereg section 3: arm runners on a FIXTURE binder; RSI recovers a planted bad value and follows a planted shift after a lock-in lag, twins differ only as named; no Brain
+    "instruments.g10_design",  # G10 prereg section 6: joint sizing by simulation; planted null at alpha, single-contrast cap under-powers (red), joint cap reaches .8; arithmetic only
+    "instruments.problem_generator",  # G10 generator contract r2: bucket count derived (39 used, 5 free), 44 generated words, conveyor rules, no text under two ids, B1 and the per-world witness on every id of worlds 0 and 1, 12 reds; no Brain
+    "instruments.g10_generator_dev",  # G10 prereg 8d: the dev read's readings on a rote fixture learner; floor red on a free level, planted non-exchangeable block caught, no crossover without a rate; no dev seed, no Brain
+    "instruments.g10_shared_weights",  # G10 shared-weights testbed (plan r2): the planted swap loses items on a fixture world; one-seed margin is zero; no dev seed, no Brain
+    "instruments.sealed_exam",  # G10 design rule 5: three processes, sealed chained store; rote stable-solved, const censored at the cap, 5 reds (store in home, no home, repeat sitting, dropped tail, tampered row)
     "instruments.taught_problems",  # G2 P2: the Problem contract's B9 (predicate), B11 (cost budget), B12 (learning OFF) and its 4 reds incl. the future_d refusal
     "instruments.delayed_cue",  # G2 P1: the problem generators' construction checks (B1, B2, B2-A, B10, B13, B14, witnesses) on dev seed 8000 and all 17 constructed reds; no learner taught
     "instruments.g5_readout_cells",  # T113 (G5): deterministic runner, frozen generator, the reading's NOT MET cases (Part A deleted at 2.7a)
@@ -455,6 +461,7 @@ CORE = [
     "substrate.signal_calibrator",
     "infra.device",
     "growth.brian2_backend",  # Brian2 reference dynamics == differentiable Torch bridge
+    "growth.brian2_reference",  # its torch-free child (PR 74): one neuron == the hand LIF recurrence
     # PROMOTED from RESEARCH 2026-08-04. Infra, not a brain region: subprocesses + tree copies +
     # crc32, no weight anywhere. Owns _PROTECTED (the 9-file firewall) and the anchored _repo_root().
     "infra.self_mod_harness",
@@ -487,6 +494,7 @@ CORE = [
     "gates.capability_bar",  # X1: 4 constructed reds + the REFUSED arm + the surface check
     "gates.immortal_retention",  # L5: label reds, the reclaimer scan, the cross-process round trip
     "gates.unit_label_gate",  # G7 T115 (G-R7): R6 positive control + ten constructed reds, both scans vs their debt tables
+    "gates.ast_cache",  # shared content-keyed ast.parse: planted-edit red + filename-keyed mutant
     "gates.rust_facts",  # R0.2: the shared Rust reader -- fixture + edge controls, export map, unparseable-Rust red (needs cargo)
     "gates.native_dormancy",  # R0.2: Rust half of P3 -- D1/D2/M1 RED arm 3, GREEN twin 0, fail-closed (needs cargo)
     "gates.conclusion_protocol",  # C5: row reds, the verdict/aggregate refusals, the prose control  # POLICIES.md manifest: derivation reconciles, committed copy in sync, drift never worsens
@@ -516,6 +524,17 @@ CORE = [
     "instruments.port_charge_probe",  # 022 T021: sensitivity flip + specificity hold + margin varied-vs-frozen separation
     "instruments.pool_ir",  # G1C-NEW POOL-IR: l_ir, the 80% rule, the 0.02 cut, floor-half-up counts, three-element seeds; controls pinned by tests
     "instruments.g1c_real_pool",  # G1C-NEW v26 real pool: pin refusal, red (i) identical arms, red (ii) Settled derivation, no-impulse twin, leak-only zero drive
+    "instruments.ci1_driver",  # CI1 v6 driver: R schedule at E's count, replay store M per class deterministic
+    "instruments.ci1_preseed",  # CI1 v6 s2 pre-seed table: every row names an existing planted test, OWED rows disclosed
+    "instruments.g9_recut_run",  # G9 re-cut: planted join refuses G9_POOL_WIDTH_CHANGED, planted pool mismatch/restore note VOID, planted teaching read E_RET_TAUGHT
+    "instruments.g11_cost",  # G11 cost instrument: planted dense path, size-refusing restore and O(N^2) cost flagged; clean twins not
+    "instruments.p9e_ab",  # P9e A/B reading: tail/mean/teeth/B-learned bars and reds R1/R3/R5/R6/R8/R10/R11 fire on planted cases, clean twins pass
+    "instruments.ci1_store_audit",  # CI1 v6 s3.8 census: unlisted stores and missing known positives reported
+    "instruments.ci1_census",  # CI1 v6 R-L5 census: holds on the tree, a planted wake-tick reader reds
+    "instruments.ci1_ledger",  # CI1 v6 ledger: past-class items red at all 3 sites, R replay exempt, replay outside R red
+    "instruments.ci1_eval",  # CI1 v6 eval: an unfitted grower yields None, never a default class
+    "instruments.ci1_arms",  # CI1 v6 arms: six arms, one body, fixed-size arms need L_peak, refusals
+    "instruments.ci1_stream",  # CI1 v6 stream: 10 disjoint tasks over 20 classes, seed blocks inside the cap, learner-only recordings
     "instruments.ci_in_readout",  # G1C-NEW readout: category, rounded argmax, SD = 0 rule, control recurrence, fresh ridge; known answers pinned by tests
     "instruments.g1c_sequential",  # G1C-NEW design: registered boundaries, the cap null rule, the pilot cut and its one output field, futility mdes
     "instruments.g1c_records",  # G1C-NEW records: bare gate-literal lines, bad sha/units/disposition refused; every line also run through the real gate parsers by its tests

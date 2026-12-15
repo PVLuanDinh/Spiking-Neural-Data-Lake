@@ -209,6 +209,22 @@ class OwnedPartDReader:
         _need(pool.fingerprint() == p["fingerprint"], "whole pool continuation differs")
         self.drive, self.learner, self.producer = staged.drive, staged.learner, staged.producer
 
+    def state_mark(self):
+        """A digest of every weight this reader's answer depends on, for a caller's retry key:
+        the learner's, the solved stamp, and its actor's return port's (it shapes the feed; the
+        port's running context is not a weight and is left out, so a read does not move it).
+        Ported from PR 31 (claude/project-thread-a4e6s9); this slice has no solved stamp yet."""
+        port = getattr(self, "return_port", None)
+        blob = json.dumps(
+            [
+                self.learner._snapshot(),
+                getattr(self, "solved", None),
+                None if port is None else port.weights,
+            ],
+            sort_keys=True,
+        )
+        return hashlib.sha256(blob.encode()).hexdigest()
+
     def snapshot(self):
         """Rollback uses independent real pool copies, preserving every parameter."""
         from snn_data_lake.readout.interaction_learning import _encode_state
@@ -544,6 +560,7 @@ class PosedActor:
             )
         else:
             _need(not factory["attachments"], "empty pre-growth segment cannot have return targets")
+        self.reader.return_port = self.port  # state_mark's digest covers the port's weights
         self.clock = 0.0
         self.last_event_id = None
         self.return_neutered = False

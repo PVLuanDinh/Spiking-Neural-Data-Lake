@@ -190,26 +190,12 @@ class EpropEncoderBase:
         self.device = device
 
 
-def step_targets(y, b, t):
-    """(targets [B, T] long, valid [B, T] float) from a [B] label (the same class at every step) or a [B, T]
-    per-step target with -1 meaning no target at that step (CI-IN AGN r1 sec. 1). ValueError("REFUSED: ...")
-    for any other shape."""
-    y = y.long()
-    if y.shape == (b,):
-        y = y[:, None].expand(b, t)
-    elif y.shape != (b, t):
-        raise ValueError(f"REFUSED: targets {tuple(y.shape)}, expected ({b},) or ({b}, {t})")
-    return y, (y >= 0).float()
-
-
 def bptt_grads(net, x, y):
     """True reverse-mode BPTT of the SAME summed-per-timestep softmax-CE loss through a differentiable
     rebuild of the SAME unrolled net, via autograd. Returns a dict of grads for W_in, W_rec, W_out,
-    b_out. Does NOT touch net.*.grad (uses torch.autograd.grad). `y` is a [B] label or a [B, T] per-step
-    target (step_targets; -1 steps add no loss)."""
+    b_out. Does NOT touch net.*.grad (uses torch.autograd.grad)."""
     x = net.flatten_frames(x.float())
     b, t = x.shape[0], x.shape[1]
-    targets, _ = step_targets(y, b, t)
     dev = x.device
     mask = net.offdiag_mask(dev)
     w_rec = net.W_rec * mask
@@ -223,10 +209,8 @@ def bptt_grads(net, x, y):
         z = _SpikeFn.apply(v, net.v_th, net.gamma, net.damp)
         yint = net.kappa * yint + z @ net.W_out.t()
         logits = yint + net.b_out
-        loss = loss + F.cross_entropy(logits, targets[:, step], ignore_index=-1, reduction="sum")
-    g_in, g_rec, g_out, g_b = torch.autograd.grad(
-        loss, (net.W_in, net.W_rec, net.W_out, net.b_out), allow_unused=True, materialize_grads=True
-    )
+        loss = loss + F.cross_entropy(logits, y.long(), reduction="sum")
+    g_in, g_rec, g_out, g_b = torch.autograd.grad(loss, (net.W_in, net.W_rec, net.W_out, net.b_out))
     return {"W_in": g_in, "W_rec": g_rec * mask, "W_out": g_out, "b_out": g_b}
 
 

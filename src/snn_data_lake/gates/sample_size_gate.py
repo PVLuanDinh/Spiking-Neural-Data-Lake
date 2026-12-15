@@ -247,6 +247,8 @@ NOT_PREREGISTRATIONS: frozenset[str] = frozenset(
         "research/cloud-replies/REPLY-2-FROM-CLOUD-SESSION-2026-10-28.md",  # item 4 names a branch "...-prereg-..."
         # a session record restating d1's design; the registration is d1-readout-staleness.md, which carries the section
         "research/representational-drift/SESSION-RECORD-2026-10-27.md",
+        # a code design note (encoder swap journal + replay); it says "pre-registration" only to cite G9/PR 37 rows
+        _EV + "encoder-swap-joined-rows-DESIGN-DRAFT.md",
         # the D0 Part A DEV reading (descriptive, 4 mice); the registration is d0-partA-heldout-prereg.md, which
         # carries the section (final project, 2026-11-15)
         "research/representational-drift/PARTA-DEV-2026-11-02.md",
@@ -256,6 +258,22 @@ NOT_PREREGISTRATIONS: frozenset[str] = frozenset(
         # D9 STRUCTURAL null record (ARC7): names its out-of-tree PREREG but registers no run, 0 ticks; its own text says it
         # is not a pre-registration. Found R-NO-SECTION by the ARC7 closing battery (S1, 2026-11-30), unseen by unit 1.
         _EV + "d9-copy-init-structural-null.md",
+        # PR 65's engine design review pack: byte-exact excerpt files ("Byte-exact excerpts/copies ... Nothing here is
+        # new text"), copied from pre-registrations on other branches so reviewers can read them; they register no run.
+        # Found R-NO-SECTION by the combined full battery on ce7fa6da5 (2026-12-13).
+        _EV + "engine-design-review-1210/pack/EXCERPTS-after-d21-1210.md",
+        _EV + "engine-design-review-1210/pack/EXCERPTS-join-picking-1210.md",
+        _EV + "engine-design-review-1210/pack/EXCERPTS-other-branches-1210.md",
+        _EV + "engine-design-review-1210/pack/EXCERPTS-owner-answers-1211.md",
+        _EV + "engine-design-review-1210/pack/EXCERPTS-sweep-1210.md",
+        # G10 pointer file: its own text says "Pointer file only: it decides nothing"; it names g10-prereg-DRAFT.md
+        # (which carries the section) and registers no run. Found R-NO-SECTION on draft PR 28 merged over main
+        # (2026-12-14, G10 freeze-ready build).
+        _EV + "g10-INDEX-after-r22-2026-12-10.md",
+        # G9 lifting amendment: names the conditions that lift the re-cut's holds; it registers no run and points at
+        # g9-campaign-prereg-DRAFT.md (R1.23), which carries the section. Found R-NO-SECTION on the cloud finish
+        # thread's merged head (2026-12-14).
+        _EV + "LIFTING-AMENDMENT-1214.md",
     }
 )
 

@@ -48,7 +48,7 @@ import sys
 import tempfile
 from pathlib import Path
 
-from snn_data_lake.gates import rust_facts
+from snn_data_lake.gates import ast_cache, rust_facts
 from snn_data_lake.substrate.lake_engine import APPEND_BASELINE, RETENTION
 from snn_data_lake.substrate.lake_migrate import TAG_DISPOSITIONS
 
@@ -192,7 +192,7 @@ def reclaimers(root: Path | None = None, with_scratch: bool = False):
         if "__pycache__" in path.parts or path.name == "immortal_retention.py":
             continue
         try:
-            tree = ast.parse(path.read_text(encoding="utf-8", errors="replace"))
+            tree = ast_cache.parse(path.read_text(encoding="utf-8", errors="replace"))
         except SyntaxError:
             continue
         for node in ast.walk(tree):

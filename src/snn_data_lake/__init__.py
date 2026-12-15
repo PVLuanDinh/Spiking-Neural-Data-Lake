@@ -84,14 +84,14 @@ def require_free_threaded(where="import", strict=False):
     if build_ok and not runtime_gil:
         return
     msg = (
-        f"[{where}] snn_data_lake requires the FREE-THREADED CPython build (PEP 703, cp314t) "
+        f"[{where}] snn_data_lake requires the FREE-THREADED CPython build (PEP 703, cp315t) "
         "with the GIL genuinely OFF.\n"
         f"  running: {sys.version.splitlines()[0]}\n"
         f"  Py_GIL_DISABLED={sysconfig.get_config_var('Py_GIL_DISABLED')!r} "
         "(1 = free-threaded build, 0/None = GIL build)\n"
         f"  sys._is_gil_enabled()={runtime_gil!r} (False = genuinely off; PYTHON_GIL=1 or an "
         "extension without free-threading support re-enables it at runtime)\n"
-        "  install:  uv python install 3.14+freethreaded\n"
+        "  install:  uv python install 3.15+freethreaded\n"
         "            <that python> -m venv .venv-lake && .venv-lake/Scripts/pip install -e '.[dev]'\n"
         "  A GIL'd interpreter imports and passes every self-check with the parallelism silently\n"
         "  absent, which is why this refuses instead of warning. Set NORD_ALLOW_GIL=1 to downgrade\n"
@@ -228,6 +228,8 @@ REGIONS = {
         "move_gate",  # G8 G-R8: the gate census, its diff against a declared delta, and its reds
         # specs/008 Gate Zero / 022 S6: the Amdahl ceiling of a delivery-path conversion
         "amdahl_gate",
+        # one content-keyed ast.parse shared by the static gates (battery speed, 2026-12-13); bare == planted-edit red + mutant
+        "ast_cache",
         # specs/022 T024: every connectome node id named by its region or dated-EXEMPT; bare == census + probe reds
         "atlas_node_gate",
         # specs/022 X1 (T088): a capability claim carries its protocol and provenance
@@ -313,6 +315,15 @@ REGIONS = {
         "episode_driver",
         # specs/022 Phase 4 C0: the L12 audit's 20-item everyday battery as a GOVERNED SCORER -- the frozen answer key, 2.3's ordered classifier (abstention decided by route AND preamble before any key is tested) and the five-seed campaign on scratch brains; never the live lake
         "everyday_battery",
+        # G10 pre-registration DRAFT section 3: the part (b) arm runners (RSI and its twins) over a binder; here only a FIXTURE binder, no Brain; the engine binder is the generation runner's
+        "g10_arms",
+        # G10 pre-registration DRAFT section 6: the design instrument (joint sizing of a rung by simulation, a null control and a reachable red); arithmetic only, no Brain
+        "g10_design",
+        # G10 generator contract r2: generated taught problems by id (separable class, v1), the conveyor of new codes, the same-home refusals; no Brain, no lake
+        "problem_generator",
+        # G10 prereg 8d: the generator's dev read on the bare incumbent (positive control, floor, late cost, exchangeability with a planted block, shift crossover); fixture self-check, no dev seed
+        "g10_generator_dev",
+        "g10_shared_weights",
         # specs/022 T113 (G5): the retained cell HARNESS (frozen generator, reading, in-brain cell machinery, PA3/PA4/PA8/PA10 reds, persisted records); Parts A and B were deleted on their nulls (4ecc90d9 / 0fba900c keep them as run). Reuse by Part D is PENDING, so the harness is exempt-by-registration, not charged (P3); brain-free bare self-check
         "g5_readout_cells",
         # specs/022 T113 (G5) Part D D1: the read-out-only DELTA / PC / SOM adaptors (D.2, D.4 PD-R3) -- adopted modules' own rules, never a second implementation; bare invocation is their self-check
@@ -355,6 +366,28 @@ REGIONS = {
         "pool_ir",
         # G1C-NEW v26 (sections 0a, 4, 6): the Carried / Settled / NoRec arms, POOL-IR and ENCODER-IR on the brain's own pool; offline
         "g1c_real_pool",
+        # CI1 v6 (0b items 1, 4, 8b): the class-incremental task stream, seed blocks and the in-stream PROJ fit; offline
+        "ci1_stream",
+        # CI1 v6 (s4, 0b 8c): the arm table, CI1 arm names -> CI0 grower_kwargs and make_brain kwargs; offline
+        "ci1_arms",
+        # CI1 v6 (s3.5 K2): the ONE eval path, S_sum over bins, pool stepped, no observe or journal; offline
+        "ci1_eval",
+        # CI1 v6 (s3.3): the origin-tagged ledger at input, refit and buffer, R-L1..R-L4; offline
+        "ci1_ledger",
+        # CI1 v6 (s3.3 R-L5): the AST census of past-episode store readers per (function, attribute); offline
+        "ci1_census",
+        # CI1 v6 (s3.8): the runtime store-audit census of sequence-holding attributes; offline
+        "ci1_store_audit",
+        # CI1 v6 (s3, s4, 0b 8c): the per-task driver (reopen, feed order, R replay, refit, eval last); offline
+        "ci1_driver",
+        # CI1 v6 (CALIBRATION-EXPECTED s2): the pre-seed case table over planted tests, anchored OK/FAIL/OWED lines; offline
+        "ci1_preseed",
+        # G11 / T142 (PREREG-G11-DRAFT.md): cost per unit, per taught item and per answer as pool size grows; offline
+        "g11_cost",
+        # G9 re-cut (LIFTING-AMENDMENT-1214 s3, s5): pilot-row pool-width check, E-RET reds and its fresh-process read; offline
+        "g9_recut_run",
+        # P9e (PREREG-P9E-DRAFT.md d1): one reader and one growth form, the two-stage A/B reading and its reds; offline
+        "p9e_ab",
         # G1C-NEW (PREREG-NEW.md sections 1b, 3, 5): the CI-IN reference ridge, Gate 1's e1/e2 and the pool-free known answers; offline
         "ci_in_readout",
         # G1C-NEW (PREREG-NEW.md section 8): the four-look design with registered boundaries, the SD pilot and the cap null rule; offline
@@ -373,6 +406,8 @@ REGIONS = {
         "report_order_probe",
         # specs/022 E1b: the RPE-harm harness (neuter arms, tier pin, replay, compare); bound to evidence/e1b-rpe-harm.md; bare == brain-free self-check
         "rpe_charge",
+        # G10 design rule 5 (DRAFT amendment 2026-12-05): the sealed exam store and its separate scorer process over G2's Problem contract; scaffolding, no consumer until G10's runners exist
+        "sealed_exam",
         # specs/022 G6 (T114) part (c): the sleep-pressure HARNESS (rescheduling, A6 shuffle, A7 meter); never a scheduler
         "sleep_pressure",
         # specs/022 G6 (T114) part (a): the live sleep-pruner census + per-pruner neuter-A/B (R0-R4, E)
@@ -487,6 +522,8 @@ REGIONS = {
         "basic_components",
         # Brian2 LIF authority + differentiable Torch bridge
         "brian2_backend",
+        # its torch-free child: the Brian2 reference run each reference call spawns (PR 74)
+        "brian2_reference",
         # specs/022 T111 (G3) P1: the growth trigger -- contradiction count + exact lift certificate
         "capacity_certificate",
         # H01 HUMAN cortex reference data: value + units + provenance + bound
