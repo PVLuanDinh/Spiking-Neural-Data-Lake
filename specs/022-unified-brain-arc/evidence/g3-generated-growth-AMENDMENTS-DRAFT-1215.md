@@ -270,3 +270,25 @@ Size: (m) r2 ~450-550 lines + reds (loop branch, pull adapter, protocol, drain, 
   the stop rule: sitting growth stops at the first served solve even if the scorer's read then fails; (vi) no
   retention guard inside a sitting (R1).
 Size: (m) r3 ~550-650 lines + reds.
+
+### (m) r4: confirm round (A and B CONFIRM WITH CHANGES, nothing blocking) folded. Amends R1-R4 and R6 of r3.
+- R1' (A F1, B2). A `scorer_v1` pose gets NO `_held` entry, so no trial ever opens on this path: no
+  `_open_trial`, no `after_attempt`/`_guard_retention` wiring, no `_backstop` or `_guard_taught` trial reads, no
+  commit or discard rows. Admission is the plain (non-trial) admit with guard 2 unchanged. The "SittingClosed
+  inside an open trial" clause is struck. Red restated: a copy of a home holding SOLVED problems, given a
+  `scorer_v1` sitting, writes no trial or commit rows, and every served turn's teaching stands.
+- R2' (B1). On the served path every site that reads the problem's own items reads the de-duplicated served
+  pairs instead: the door's admission silence check (`fires_on_taught`/`may_fire_on_taught`,
+  posed_problem.py:140-155, 3140, 3158), `teach_cap_for` (976, 1494) with the cap computed from n_codes, and
+  `crosses` (growth_loop.py:2020); the `PosedActor` registered-problem check (2183-2186) goes through (l)'s
+  `admitted_problem`; `_held` (1669) is not reached (R1'); the bound `diagnose` (2216-2221) is not reached
+  (diagnosis OFF) and refuses if called. Red: `problem.items`, `problem.teach_epochs` and `pg.label` raising
+  fail no served sitting through admission, teaching, judging and reads.
+- R3' (B4). A draw before the first full served epoch refuses (no growth before one served epoch, as r2 point 6).
+- R4' (B3). Served sittings use a new arm class `ServedSitting` (per_epoch = n_codes), with its own branch in
+  `run_stream`'s isinstance dispatch (engine_generation.py:741); `TaughtPose`/`TaughtSitting` are unchanged
+  except the refusal of a non-tuple schedule (red); `bind_engine`'s tuple check (growth_loop.py:1802-1815)
+  gains the `scorer_v1` branch.
+- R6' (A F3). No commit row exists on this path, so the "commit body" clause is struck; `record_attempt(...,
+  served_solved=True)` passes through `**report` unchanged. Red: the attempt-cap fold does not count a served
+  solve as a failed attempt.

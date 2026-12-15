@@ -1814,3 +1814,18 @@ each a red: marker writer guard; unmarked ledger still BETA_UNSET; composite and
 ledger; baseline and `_positive_solve_exists` never read there; readiness agrees. A marked ledger is never a G3
 read of any kind and is labelled "flat budget (n), not beta". (h)'s runners refusing the marker is owed with (h)
 point 10. BETA stays None.
+
+## Amendment (m), 2026-12-15 (dated, PRE-DATA): a scorer-fed attempt epoch in a sealed G10 sitting (nothing built or run)
+
+Confirmed by lenses A and B (Opus subagents, four rounds 2026-12-15; B rejected r0 and r1, r2 was confirmed with
+changes, r3 and r4 confirmed with changes, nothing blocking). Text: `g3-generated-growth-AMENDMENTS-DRAFT-1215.md`
+"(m) r2" as amended by "(m) r3" and "(m) r4", entered by reference at this commit (r0 and r1 are superseded).
+It CHANGES the adapter's pre-frozen schedule rule for one scope: schedule kind `scorer_v1`, only inside
+`engine_generation.examinee_session`, only for an (l)-admitted id never bound on the home, on an (n)-marked ledger.
+In short: the scorer owns item order and labels (labels from the wire only); one attempt = one scorer teach epoch;
+diagnosis OFF; a served solve folds to SOLVED_SERVED and a scorer close to CLOSED_SERVED, never SOLVED or
+UNSOLVED; no trial and no retention guard inside a sitting (retention stays judged in TRAIN on the carried home);
+every served turn is charged by the worker and taught; the pre-frozen path stays byte-identical. G10 values it
+moves, for N36.2's dated cost line before any sitting: the posed actor answers and is taught; the examinee is told
+the id and an admission seed; whether `growth_evals` is charged to B; the stop at the first served solve; no
+retention guard in sittings. Acceptance is not solvability; SOLVED_SERVED is never a G2 solve.
