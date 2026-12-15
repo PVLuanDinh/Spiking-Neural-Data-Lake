@@ -208,7 +208,7 @@ def reference_shapes():
     the stack creates while learning exist there)."""
     from snn_data_lake.growth import growth_loop as gl
     from snn_data_lake.instruments import g10_shared_weights as sw
-    from snn_data_lake.readout import problem_generator as pg
+    from snn_data_lake.readout import problem_generator_pure as pg
 
     real = gl.seed_block
     gl.seed_block = lambda b=gl.SEED_BLOCK: b if b == (11, 12) else real(b)
@@ -590,7 +590,7 @@ NOT_READ_NB = "NOT READ"
 
 def nb_all(seed, out):
     """Every served id of cap4r and cap4 in the seed's world (even seed -> w0, odd -> w1), once each."""
-    from snn_data_lake.readout import problem_generator as rpg
+    from snn_data_lake.readout import problem_generator_pure as rpg
 
     out = pathlib.Path(out)
     if out.exists():

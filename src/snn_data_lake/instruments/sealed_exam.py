@@ -52,7 +52,7 @@ import sys
 import tempfile
 from pathlib import Path
 
-from snn_data_lake.readout import problem_generator as pg
+from snn_data_lake.readout import problem_generator_pure as pg
 from snn_data_lake.readout import taught_problems as tp
 
 #: Read statically by `gates/gradient_claim_gate.py`; never imported by it.

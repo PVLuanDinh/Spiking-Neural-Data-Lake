@@ -10,7 +10,7 @@ import pytest
 
 from snn_data_lake.growth import capacity_certificate as cc
 from snn_data_lake.instruments import g10_shared_weights as sw
-from snn_data_lake.readout import problem_generator as pg
+from snn_data_lake.readout import problem_generator_pure as pg
 
 GOLDEN = (
     "b7da6df3032922ec7667acf663c07d7b36da2bf0b032ffb8a34328582f8d799c"  # pinned before the edit

@@ -6,7 +6,7 @@ import pytest
 
 from snn_data_lake.growth import growth_loop as gl
 from snn_data_lake.instruments import g10_shared_weights as sw
-from snn_data_lake.readout import problem_generator as pg
+from snn_data_lake.readout import problem_generator_pure as pg
 
 REFUSED = "REFUSED (instrument cannot read units on stack-ON; carried certificate owed)"
 
