@@ -343,6 +343,7 @@ runtime. Checked in code: `plasticity/r_stdp.py` reads `self.lr` and never assig
 interaction learner's; a static red lists every file that assigns a rate. BUILT for (a) on draft PR 44
 (`engine/brain.py`: the field, `adopt_harness_settings`, one conditional key in `state()`); wiring the saved
 rate found into the generation driver's receipts is OWED on draft PR 40.
+*(Dated reading 2026-12-15: the posed reader is a second read site, and two sentences above gain dated exceptions; see N38.5, section 27.)*
 
 **(a) `readout.learning_rate`.** The record is the only source. After restore the hook sets the rate on the
 learner and on every label neuron and rebuilds the deposit quantum (it is built from the rate). Before
@@ -2118,3 +2119,106 @@ for an earlier id. N36.2's run-2 line then names the feasibility bar, cost line,
 now examines a per-problem posed actor, not the brain's chat learner; and "same compute budget" becomes ticks
 only, with growth compute reported and guarded beside it; and "FROZEN" now means frozen settings, not frozen
 structure (every arm grows in TRAIN). Until N37.0's path exists, the `cap4d` stream does not run (N37.0).
+
+## 27. Dated amendment N38 (2026-12-15, r2, PRE-DATA, A and B round 2 CONFIRM WITH FOLDS, folded): what the rate setting means on the posed actor, its witness, and 2b's dated line
+
+Source: G3's N37.0 rate-path design r1 with its dated F2 correction (`g3-n37-reader-rate-path-DESIGN-1215.md`,
+commit 7d56602d2 on branch g3-lmn-build, copy read at /mnt/project-files/g3/; pins `tests/test_g3_n37_reader_rate.py`).
+Nothing above is edited except one pointer line added to 2b. Where N37 differs, N38 rules for every `cap4d` sitting.
+*(r1 folds lens round 1: A CONFIRM WITH FOLDS 1-11; B REJECT 1-7, the witness read the driver's receipt; G3's F2
+correction. r2 folds round 2: A and B both CONFIRM WITH FOLDS; A 1-7, B 1-8.)*
+
+**N38.1 The G3 facts this rests on (design r1 + F2 correction; (i) and the `m_r` pin re-checked by lens B in the
+code on PR 100's tree).** (i) Under `pa1_band_v1` (`_pa1_step`) the reader's deposit is `tau / lr` through a step
+scaled by `lr`, so `lr` CANCELS; the rate acts only through the margin floor `m_r = D1 = lr x |phi|^2`, and the step
+`tau = min(C, loss / (2|phi|^2))` saturates at the band cap `C = w_max / |phi|` (w_max = the reader band,
+`label_band`). Under `label_margin_v1` (`_reader_label_1a`) a wrong or thin answer runs `learner.interact`, the
+learner's own lr-scaled step: there the rate scales the step AND sets the floor. (ii) On ungated readers and on
+`out_v1` grown-unit out deposits, `lr` scales the step directly. (iii) The (m) examinee writes `examinee_reader_lr`
+(its bound rate; None when no rate is set) on every sitting receipt it writes. (iv) A posed bind under any harness
+setting other than `readout.learning_rate` (`selfbuild.*` excepted) is refused (`SETTING_UNREACHED`). (v) The bind
+factory carries `reader_lr`, stamped by the Brain's door from this boot's harness rate, set in `PosedActor.__init__`
+before the `m_r` pin (`factory["m_r"] == reader_d1(learner)`, built), journaled, restored with a READER_LR_RESTORE
+refusal on disagreement; a bound actor is never re-rated (one-way per actor). (iii)-(v) are G3's design, BUILT
+only when G3's build commit is recorded here (N38.7).
+
+**N38.2 What a `cap4d` read says the rate is.** The run-2 line (N36.2) names the posed reader rule the run binds.
+Under `pa1_band_v1` the rate is reported as TWO levers: "the posed reader's margin floor `m_r`" and "the grown
+units' out-deposit step". Under `label_margin_v1` it is THREE: "the reader's step size, its margin floor, and the
+grown units' out-deposit step". No sentence may attribute an effect of the rate to one lever alone (no arm
+separates them). The rate numbers registered so far for `readout.learning_rate` (the pilot's walk from 0.06 in
+0.018 steps, N34; the shift check's 0.02, 0.06, 0.20; LIVENESS E6.4) were set for the chat learner's meaning; on
+`cap4d` they carry no evidence until N38.3 holds. E10's fixture range (0.01-0.41) is not a `cap4d` read and is
+outside this rule. Disclosed (G3 Q3): actors bound on a carried home in TRAIN keep their bind rate; reads that
+re-teach them after a rate change are labelled "carried actors at bind rate", and no sentence credits carried
+TRAIN growth to "the setting in force".
+
+**N38.3 Saturation (only under `pa1_band_v1`), fixed before it is computed.** Order: (1) the run's worlds are named,
+or drawn by a rule fixed beforehand, and the rates each read registers are fixed; no value of this formula, or of `reader_d1`, `label_band` or W, is
+computed on any candidate world, by script or by hand, before (1) is committed, and a world-drawing rule may not
+refer to them; (2) the formula below and the
+script computing it are committed with a golden red on one hand-worked event; (3) the script runs once; (4) its
+values and commit go into the run-2 line before any seed is named. Neither worlds nor registered rates may be
+redrawn, moved or narrowed after (3) except by a new dated amendment confirmed by A and B, written before any
+seed is named. **Formula.** Per world, from the reader's constants with no teach and no serve: `phi2 = D1 / lr`
+(`reader_d1`; refused if it varies by item or by world), `C = w_max / sqrt(phi2)` (`label_band`; the script refuses
+if w_max varies across seeds 0-7, the exposed fixture seeds, and the binder refuses at bind any run seed whose
+`label_band` or `reader_d1 / lr` differs from the script's value), and a learner-free lead bound
+`L = 2 x W x ||phi||_1`. Here phi is the reader's PSP drive vector, `||phi||_1 = sum over k with t_post - k > 0 of
+exp(-(t_post - k) / tau)` (a reader constant, since `rank_code` is a permutation; not derived from phi2), and
+`phi2 = |phi|^2` holds because `a_plus == 1`, which the script asserts. `W = max(w_max, |w0| + 0.05)` with w0 the
+posed reader's own initial weight (`RSTDPNeuron`), named in the script by symbol and pinned by the golden red; the
+bound assumes every reader weight stays in [-W, W] (the band ratchet, all writers through the banded deposit), with
+a red that the clip enforces it, and the script refuses a bound reader whose max |w| exceeds W at bind (a home
+bound by an older unbanded build). A teach
+event saturates when `lr x phi2 - lead >= 2 x w_max x sqrt(phi2)`, so `r_hi = (L + 2 w_max sqrt(phi2)) / phi2`
+(every event saturates) and `r_lo = max(0, (-L + 2 w_max sqrt(phi2)) / phi2)` (some event can); the run takes the
+minimum of each over its worlds. **Rule**, for each read whose lever is the rate (shift check, best-rate crossover,
+LIVENESS E6.4, TUNED-FIXED, rung 2): if any rate it registers, or any point of LOOP's legal walk (points, not the
+step; N34's absolute 0.018 step never re-scales), is `>= r_hi`, the read is **BLOCKED, not run**; if any lies in
+`[r_lo, r_hi)`, the read runs and every sentence from it carries "reader lever partly saturated". Report-only: per
+world and registered rate, the fraction of teach events that saturated. Disclosed: L is a worst case and loose
+(W is about 4), so BLOCKED fires only past a worst-case bound, `r_lo` will likely clamp to 0 so every registered
+rate carries the "partly saturated" label, and the per-event fraction is the informative read. A BLOCKED shift check leaves N31 and N32
+BLOCKED, and N36.2's run 2 is not spent. Under `label_margin_v1` no saturation rule applies (its ratchet clip is
+per synapse and never flattens the whole step); N38.2's three-lever wording does. Rung 1 (no rate lever) is not
+blocked by this point alone; N37.0 still holds.
+
+**N38.4 The witness (fact (iii)); built on PR 100 at 841d0ad1a, round-2 folds 0298979cc.** `EngineBinder._sit` always captures the examinee's
+stderr and, on exit 0, reads the EXAMINEE's own receipt line (`examinee_result`; the driver's receipt is a
+different dict); a VOID exit or a non-zero crash is classified where it always was. On the exam path this is new: the examinee's
+stderr is captured (no longer passed to the console), and exit 0 without a parseable receipt (no line, bad JSON,
+not a dict) is now a SEED VOID. `check_reader_rate` then requires: with
+`readout.learning_rate` in force, the witness equals it exactly (a float64 through JSON and argv; an int, a bool,
+a non-number, NaN or another value refuses; G3's (m) examinee must write the value it was given, never a recomputed
+one, its red owed with (m)); with no rate in force, the witness is None, or absent only before any witness was seen; a `cap4d` sitting must
+carry a non-None rate and the witness; on other ids a missing witness refuses once any earlier sitting of this
+binder carried one (no mixed examinees). A refusal is "SEED VOID", durable for that seed's binder: `begin` (the
+same generation included), `keep`, `aa_read` and `cost` refuse from then on; a restarted driver after a SEED VOID
+is itself a fault (red owed). The scorer's row already in the store for that sitting is excluded by the VOID (the
+analysis reader's exclusion red is owed with the flip, N38.7) (arm sitting: VOID for every arm, N37.7; E8 sitting:
+REFUSED).
+
+**N38.5 2b's dated line (2026-12-15; pointer added in 2b).** The posed reader is a SECOND read site of
+`readout.learning_rate`, following 2b's mechanism: it reads the harness rate through the door's stamp, else keeps
+its constructor's rate, and is byte-identical with no harness rate set (G3 F10), with its own red (R0). The static
+rate red's site list gains `posed_problem.py` pinned to one site, `PosedActor.__init__` under `reader_lr` (G3's
+test change, labelled pending this line, is adopted by it). Two of 2b's sentences gain dated exceptions: "never
+saved": the FIELD is still never saved, but the bound rate is journaled with each posed bind factory and restored
+(READER_LR_RESTORE refuses disagreement); `m_r`, which depends on the rate, is pinned at bind (built). "Nothing
+adapts a label neuron's rate at runtime": a posed reader's neurons are set once, at bind, and never re-rated.
+`examinee_reader_lr` is a receipt field, not brain state.
+
+**N38.6 The menu on `cap4d` (fact (iv)).** A `cap4d` sitting carries only `readout.learning_rate` and the
+`selfbuild.*` chooser values; any other refuses at bind (`SETTING_UNREACHED`), recorded as an N37.7 fault (G10 red
+owed with the flip).
+
+**N38.7 N37.8 gains.** `T6B_SHOWN` also waits on: G3's N37.0 path BUILT and confirmed, its build commit recorded
+here, facts (iii)-(v) re-checked at that commit; a ruling by A and B, at that commit, that the path (door stamp,
+`bound_m_r`, READER_LR_RESTORE, one-way per actor) meets N37.0 and the `m_r` reconciliation; N38.4's witness at its
+commit; after the flip and before any seed, an end-to-end `_sit` red on a `cap4d` id for a missing and for a wrong
+witness, and the N38.6 red. For the run-2 line (not the flip): N38.3 steps (1)-(4).
+
+**N38.8 Owner notice (adds to N37.9).** "On `cap4d`, `readout.learning_rate` sets the posed reader's margin floor
+(and, under one reader rule, its step) together with the grown units' deposit step. Under one reader rule, above a
+computed rate it no longer moves the reader's step, and reads that would cross that rate are blocked."
