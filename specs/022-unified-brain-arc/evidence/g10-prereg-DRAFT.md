@@ -1815,8 +1815,12 @@ for the pilot); every change folded in r1. Settled as both recommend, under the 
 The pilot runner opens E6.2 onward only with `--priced SHA`, and E6.8 only with `--effect SHA`. Each SHA must be
 an ancestor of HEAD, and its own diff against its parent must ADD a line to this file that begins:
 
-- `AFFORDABILITY RULING (dated YYYY-MM-DD)`, followed by the coordinator's ruling on E6.1's prices;
-- `| 14b CLAIMED EFFECT (dated YYYY-MM-DD)`, a 14b table row giving the claimed effect.
+- `AFFORDABILITY RULING (dated YYYY-MM-DD): AFFORDABLE`. A "not affordable" ruling opens nothing; the scope is cut
+  by amendment, and that amendment adds its own AFFORDABLE line (lens A round 2);
+- both 14b rows, one per co-primary, added by the same commit: `| 14b CLAIMED EFFECT, presentations (dated
+  YYYY-MM-DD) |` and `| 14b CLAIMED EFFECT, solved rate (dated YYYY-MM-DD) |`.
+
+A root or merge commit refuses. Lens A and B confirmed these forms in round 2 (2026-12-15, code `7ce85358`).
 
 Prose that only mentions affordability or a claimed effect, as E6 itself does, does not open either step. No
 such line exists yet.

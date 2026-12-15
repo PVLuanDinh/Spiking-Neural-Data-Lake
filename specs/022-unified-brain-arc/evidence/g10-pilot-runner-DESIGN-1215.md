@@ -241,3 +241,14 @@ E6.7 reads B, then stops OWED.
 4. E6.8's solved rate is the `solved` flag, at the presentation cap. Section 4 says "within the tick budget B",
    and B only exists after E6.7.
 5. Selection CPU (E6.8) prints LOOP's examinee-side CPU on KEEP sittings. Fork `cpu_s` is NOT RECORDED (B3).
+
+**Round 2 (2026-12-15; A and B both CONFIRM WITH FOLDS; folded at code `7ce85358`).** The readings, as ruled by A:
+1. Confirmed. The dated line names the one operating rate the sittings ran at.
+2. Confirmed with the live-knob sittings excluded (filtered by role in code).
+3. Confirmed (prereg section 4).
+4. Replaced: E6.8's solved rate is `solved` AND `ticks <= B`, with B from E6.7; without B, E6.8 is OWED.
+5. Replaced: examinee-side KEEP CPU prints for every selecting arm (LOOP, SHAM-SELECT, SHAM-RANDOM); fork
+   `cpu_s` stays NOT RECORDED.
+Section 23's forms carry the AFFORDABLE verdict and need both co-primary rows. B's folds: root and merge commits
+refuse, the diff's return code is checked, and the correlation is not printed when an SD is rounding noise.
+36 reds; every mutation tried in both rounds is killed.
