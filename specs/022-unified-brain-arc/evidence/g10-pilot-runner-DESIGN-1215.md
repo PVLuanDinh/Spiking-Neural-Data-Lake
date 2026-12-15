@@ -1,4 +1,4 @@
-# G10 stream pilot runner: design r1 (2026-12-15, DRAFT, for lens A and lens B)
+# G10 stream pilot runner: design r2 (2026-12-15, DRAFT, for lens A and lens B)
 
 Asked for by the coordinator (2026-12-15 01:24Z): the cloud-buildable E5 start conditions. This is 8e E5.11's
 "pilot runner script, which runs E3's arms in E6's order and prints only what E6 lists, with a red that it
@@ -165,8 +165,7 @@ unless a dated amendment names it (E2, E9). The world red checks "the first 16 o
 lists 24.
 
 **Call order (B1).** The wrapper forwards `begin` and `cost` (else `run_arm`'s `hasattr` test skips `begin`).
-At `keep` it stores `(before, after, g)` and returns the inner verdict; at the start of its `begin(g + 1)` (and
-after the last generation) it runs `aa_read(before, g)` then `redraw_read(before, after, g)`, before delegating:
+At `keep` it stores `(before, after, g)` and returns the inner verdict; at the start of its `begin(g + 1)` it runs `aa_read(before, g)` then `redraw_read(before, after, g)`, before delegating:
 `_ran` is still g and the revert is already written, so no crash window leaves an unreverted candidate on disk.
 It keeps the A/A row whole (signed costs and solved counts) for E6.6, which recomputes keep rates with the "no
 fewer solved" clause, SHAM-RANDOM's shadow verdicts and the A/A verdicts included (A12). REDRAW problems go to
@@ -189,3 +188,30 @@ landing batch's owner.
 **Also (A12, B8).** E3's red that SHAM-RANDOM's trajectory is identical with keep on and off is added. Loose B,
 loose G and `teach_ticks` for E6.7 come from E5.12's line. Registration follows `g10_arms` (`__init__.py`
 REGIONS, `run_selfchecks.py`, `dormancy_gate.py` EXEMPT).
+
+
+## 8. r2: round 2 folds (2026-12-15; A and B both CONFIRM WITH FOLDS on r1)
+
+- **`run` is gated too (A1).** `run SPEC OUT SEED` refuses a real seed until every E5 item except E5.10 and
+  E5.11 has its dated shown line (a seed run early is burned: E2 never retakes one). E5.10 and 13c's NOT
+  MEASURABLE counts do not trigger Q2's "every instrument exists" refusal.
+- **E6.4 (A2).** On `cap4d`, a shift repeat that disagrees makes TUNED-FIXED read INCONCLUSIVE and the read
+  continues. The LIVE test uses E6.5's A/A margin, so that margin is computed first; the print order stays E6's.
+- **Identity of the named commits (A3).** `--effect SHA` must be an ancestor of HEAD AND its commit must change
+  the prereg's 14b claimed-effect row; `--priced SHA` must be an ancestor AND carry the coordinator's dated
+  affordability line in the prereg.
+- **E6.3 scope (A4).** Both co-primary SDs of E6.8 are EXAM-based, so on an E8 fail only the units-admitted and
+  CPU spreads print.
+- **No call after the last generation (B1).** `run_arm` makes no decision on generation G - 1, and `begin(G - 1)`
+  flushes decision G - 2. r1's "and after the last generation" is struck; instead a post-run assert checks
+  nothing is pending.
+- **Chooser values are unpinned (B2), OWED.** LOOP also depends on `selfbuild.step_size`, `selfbuild.select_lr`
+  and `factor`; 14b lists the selector's starting rate as owed from this pilot, and N31 pins no selector rate.
+  The SPEC needs authored, cited pilot values for all three before any seed; until a dated amendment gives them,
+  `run` refuses. This is a protocol question for A and B (and an amendment), not something the runner picks.
+- **LIVENESS forks (B3).** Their own kind ("live"), named problem ids, forked from the arm's state at that
+  generation, never on the last generation, priced apart in `forks`.
+- **VOID first (B4).** The wrapper checks `unjudged` and `engine.void` before its A/A and redraw forks.
+- **SHAM-RANDOM (B5).** With `judged=False`, an equivalent check stands: every SHAM-RANDOM candidate has its own
+  shadow-verdict line (E5.4).
+- **Slots (B6).** KEEP and REDRAW ids are 10g + slot, as `CAP_ROLES`.
