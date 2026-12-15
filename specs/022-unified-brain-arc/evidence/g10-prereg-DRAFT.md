@@ -2757,8 +2757,11 @@ unchanged.
    - `O4_SERVED_EXCLUDED` can only come from an undeclared served id, which is a protocol fault and makes the
      seed a SEED VOID. It comes from inside the examinee, so the examinee must exit with `EXIT_VOID` and its
      marker; otherwise `keep` refuses the run instead of voiding the seed (a red is owed).
-   - `O4_SCOPE_REFUSED`, `O4_SCOPE_MALFORMED` and `O4_SCOPE_NAMES_SOLVED` on a TRAIN or fork bind are also
-     SEED VOIDs.
+   - `O4_SCOPE_REFUSED` on a TRAIN or fork bind is also a SEED VOID. (Wording fold 2026-12-15, no change of
+     meaning: G3 emits one code for both cases, and its text names which one, "O4_SCOPE_REFUSED: malformed
+     scope ..." or "O4_SCOPE_REFUSED: declared ids already solved [...]" (growth_loop.py `_check_o4_scope`,
+     pinned by R-O4-1). The names `O4_SCOPE_MALFORMED` and `O4_SCOPE_NAMES_SOLVED` that r1 used do not exist
+     in code. The binder voids on the `O4_SCOPE_` prefix, so no split is needed; FEED_LAW_* stays a crash.)
    - Void rates are reported per arm.
 4. **Labels carried forward.**
    - The O4 label from G3's design, sec 4.
