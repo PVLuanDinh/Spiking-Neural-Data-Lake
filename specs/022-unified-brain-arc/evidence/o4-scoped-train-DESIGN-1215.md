@@ -122,3 +122,20 @@ never binds is harmless for P4b, because it is not solved. The counters are sess
   GrowthLoop/grower path, not `_scoped_value`. Fallbacks are not needed (not BLOCKED). If F5 cannot be lifted,
   O4 is still sound, but no option measures carry: A stays on O1 and B stays on O3b under O3c, as in the
   amendment design.
+
+## 7. As built (2026-12-15; reds c204182bb, build + lens folds fa3133eb6)
+
+Built: items 1-4 and the adapter-side served pin (item 5). A+B as-built lenses: A SOUND (P4b holds by structure;
+door check in `_g9_door` reaches live, trial and bracket admits before held_silence and any write; replay never
+re-judges; scopes rebuilt from birth rows on reopen), B BUILD MATCHES THE DESIGN WITH GAPS. Folded before push:
+R-O4-5 narrowed to the backstop's own row (skip-all mutant now killed), R-O4-2 stamp shrink after a solve,
+earlier rows byte-unchanged, scopes + feed equal on reopen (no-solved-filter mutant now killed). Fixture fix after
+the intents commit: the test columns are signed by the batch rule (last unit inhibitory), as check_feed requires.
+
+OWED BEFORE G10 USES O4 (lens R3-R6): a behavioural served-pin red (refused when the served id was not declared;
+B3 reds non-vacuous when it was), and the door's `_g9_port_join` does not enforce the pin (adapter only);
+`backstop_scope_skips` is in memory only (put it on the commit report or ledger) and the receipt field
+`scoped_units` (item 5) is NOT built; R-O4-10 (a later solve of an in-scope member freezes a cold-firing unit, next
+admit judged on it); R-O4-7 tripwire re-aimed onto the adapter path; R-O4-2 exam-copy rebuild. Low: the door does
+not check a birth's scope is within the declared binding scope, `check_engine_binding` accepts any dict scope on
+re-check, the door accepts a scope on the live home (only bind refuses it). F5 still gates any carry claim.
