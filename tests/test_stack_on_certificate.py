@@ -194,7 +194,7 @@ FORMS = (
 # READER_BAND_LIVE dormant). With the band unset the deposit is the derived form unchanged, so
 # section 2's derivation holds for every stack-ON read without a reader band; a read WITH a band
 # re-opens section 2 for that ratchet.
-# DATED 2026-12-15 (PR 93, T131 posed event reader, UNCERTIFIED; lenses C+D): re-pinned ca565629 ->
+# DATED 2026-12-15 (PR 93, T131 event reader, UNCERTIFIED; C+D read 15c889d6): re-pinned ca565629 ->
 # bbe55099. The ONLY form that moved is SpikingInteractionLearner._deposit: a None line (the event
 # reader's silent line) delivers no pre spike, adds 0.0 activity. Before it `float(None)` raised,
 # so no input that reached the old form contains None: for every read section 2 derived the deposit

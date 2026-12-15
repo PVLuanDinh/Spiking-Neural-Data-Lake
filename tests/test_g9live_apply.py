@@ -184,7 +184,7 @@ LIVE_ONLY_CENSUS = {
     ),
     "_g9_replay_event reader_code bind row": (
         "READER_CODE_LIVE",
-        "test_posed_event_reader::test_a_saved_marked_carrier_is_refused_alone_on_the_live_home",
+        "test_posed_event_reader::test_a_marked_bind_row_replayed_on_the_live_home_is_refused",
     ),
     "_g9_restore_carriers reader_code carrier": (
         "READER_CODE_LIVE",

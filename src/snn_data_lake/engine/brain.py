@@ -6660,6 +6660,13 @@ class Brain:
         born = self._g9_birth_records()
         if op == "bind":
             _need(pid not in actors, "duplicate posed binding in eligible prefix")
+            # T131 reader_code (lens D fold): a marked bind row reaching the live home by any route
+            # (a copied journal, another build) is refused at boot as at apply; before any join
+            # write (the whole boot refuses, unlike a carrier, which is refused alone)
+            _need(
+                "reader_code" not in value["factory"] or not self._g9_on_live_home(),
+                "READER_CODE_LIVE: a reader_code bind row on the live home (dormant landing)",
+            )
             if self._g9_port_mode and (
                 actors or self._g9_population is not None or self._g9_refused
             ):
@@ -6691,12 +6698,6 @@ class Brain:
                 actor = self._g9_port_join(actors, value["factory"], born, replay=True)
             else:
                 actor = PosedActor(value["factory"], born, self._reservoir_of)
-            # T131 reader_code (lens D fold): a marked bind row reaching the live home by any route
-            # (a copied journal, another build) is refused at boot as at apply
-            _need(
-                "reader_code" not in value["factory"] or not self._g9_on_live_home(),
-                "READER_CODE_LIVE: a reader_code bind row on the live home (dormant landing)",
-            )
             actors[pid] = actor
         elif op == "admit":
             _need(pid in actors, "admission before actual posed owner binding")
