@@ -2723,3 +2723,70 @@ learned half, so that a later unit-less bind joins?
    - A served join is refused if any scoped unit excludes the served id.
    - Refusal counters are per admission and session-only, so they are read before close. The grower's
      taught_backstop ledger rows are counted beside them.
+
+**N40.8 r1 (2026-12-15, PRE-DATA; lens A and lens B round 1 CONFIRM WITH FOLDS, folded): the O4 scope on the
+TRAIN pose.** G3 built O4 on PR 102 b094cf824 (record o4-scoped-train-DESIGN-1215.md sec 7). Gate 10 is
+unchanged.
+1. **The declaration.** Each run seed fixes it before generation 0's first TRAIN birth, and it is equal across
+   that seed's arms, shams and controls (N37.6).
+   - `train`: the TRAIN ids of generations 0 to G_last.
+   - `served`: every KEEP, REDRAW and EXAM id of those generations.
+   - Both come from `pg.ids(family, world, g)`, which skips ids that fail to draw and gives no REDRAW on claim
+     worlds 400-423. They are never taken from data.
+   - G_last is the stream's served generation count, fixed pre-data in the stream's own amendment.
+   - Each list is passed sorted and unique; bind refuses anything else as malformed. The stream order may be
+     logged beside it.
+   - The declaration and its sha256 are written to the run log beside K's line before the first bind.
+   - The generation-0 digest red (N40.7 item 2) covers it.
+2. **Each TRAIN pose passes `scope=`.** The scope is the declaration minus the ids solved on that home at that
+   bind. The owner is unsolved at its first bind, so it stays in `train`. The adapter stamps every birth with
+   the owner plus the declared ids still unsolved. Scopes only shrink, never widen.
+   - A unit born under generation g's TRAIN id can be read by every declared id still unsolved at its birth:
+     later TRAIN ids, earlier TRAIN ids not yet solved, and the served ids.
+   - Forks run g+1's TRAIN through the same `train_pose` closure, so they use the same declaration.
+   - The scope is part of the binding config. A re-pose after a restart passes the scope frozen in the restored
+     factory, or it refuses (`G9_ENGINE_CONFIG_DRIFT`). T1's golden is re-cut with the scope.
+   - Disclosed, from the design's sec 5:
+     - There is no carry to an id that solved before a unit's birth, and none to a bind left out of the
+       declaration.
+     - Later TRAIN ids get narrower scopes.
+     - Gate 10 still leaves some reads unprotected: paraphrase and near-miss texts; return rows that learn after
+       the admit onto units that are not frozen; and unsolved actors.
+     - A declared id that never binds is harmless.
+3. **Refusals.**
+   - `O4_SERVED_EXCLUDED` can only come from an undeclared served id, which is a protocol fault and makes the
+     seed a SEED VOID. It comes from inside the examinee, so the examinee must exit with `EXIT_VOID` and its
+     marker; otherwise `keep` refuses the run instead of voiding the seed (a red is owed).
+   - `O4_SCOPE_REFUSED`, `O4_SCOPE_MALFORMED` and `O4_SCOPE_NAMES_SOLVED` on a TRAIN or fork bind are also
+     SEED VOIDs.
+   - Void rates are reported per arm.
+4. **Labels carried forward.**
+   - The O4 label from G3's design, sec 4.
+   - "Units fire; read with zero feed weight" until the F5 lift. After it: "feed columns non-zero by
+     join_law_ordinal.v1 (pre-data, fixed at bind)", with a zero-column null arm beside every carry figure.
+   - The G2 bias line (N40.5 item 8), "retention guard OFF (B7)" and not_retention.
+   - Only rung 1 is readable. The rate-lever reads stay BLOCKED (N40.7 item 4).
+   - While B7 is open no `held` is passed, so the backstop does not run. `backstop_scope_skips` and the
+     taught_backstop rows will read zero; they are reported and never counted as evidence.
+5. **Not used yet.** No scope is passed, and no row runs under it, until all of these are done:
+   - G3's owed items (sec 7):
+     - the behavioural served-pin red, and the pin enforced at the door's port join;
+     - `backstop_scope_skips` on the commit report or ledger;
+     - the `scoped_units` receipt field;
+     - R-O4-10;
+     - the tripwire on the adapter path;
+     - the exam-copy rebuild of scopes.
+   - Sec 7's low items, built or disclosed:
+     - the door checks a birth's scope against the declared binding scope;
+     - the re-check refuses any dict scope;
+     - the door refuses a scope on the live home.
+   - The F5 lift is built, and it is confirmed to allow non-zero columns on the arm's carried scratch home, where
+     TRAIN binds. If it does not, O4 carries nothing.
+   - A and B rule on the as-built code and lift N40.7 item 5.
+
+   Until then, N40.7 item 5 stands: no carry across TRAIN ids.
+6. **Reds owed with the build.**
+   - The declaration is logged before the first bind and is equal across arms; a changed declaration refuses.
+   - Each pose's scope is the declaration minus the solved ids, and a re-pose takes the frozen scope.
+   - A served id missing from the declaration voids the seed, through EXIT_VOID.
+   - The refusal counters (per admission, session-only) and the taught_backstop rows are read before close.
