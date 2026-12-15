@@ -287,3 +287,18 @@ def test_the_k_slot_table_holds_k_up_to_8_and_a_k5_claim_map_builds():
     assert len(roles) == 2 * g_max + 5 * (g_max - 1)
     short = cf.dense_roles(_problems(401), k=5, shift=6, redraw=False, reserve=True)
     assert _gens(short) == 3 < cf.CLAIM_G
+
+
+def test_cap_shift_run_walks_end_to_end_shortened(tmp_path, monkeypatch):
+    """Red for the PC failure of 2026-12-15 (9076b1ab: an attribute the run path's generator
+    lacks): the run path itself, shortened to one world, one rate and two generations, writes rows."""
+    from snn_data_lake.instruments import g10_generator_dev as dev
+
+    monkeypatch.setenv("NORD_HOME", str(tmp_path / "home"))
+    monkeypatch.setattr(dev, "CHECK_WORLDS", (300,))
+    monkeypatch.setattr(dev, "RATES", dev.RATES[:1])
+    monkeypatch.setattr(cf, "DENSE_G", 2)
+    out = tmp_path / "rows.jsonl"
+    dev.cap_shift_run(str(out), [1])
+    rows = dev.load(str(out))
+    assert rows and {r["world"] for r in rows} == {300} and {r["family"] for r in rows} == {"cap4d"}
