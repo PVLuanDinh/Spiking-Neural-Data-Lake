@@ -136,6 +136,15 @@ def test_r_o4_4_a_scoped_twin_grows_beside_solved_xor_and_xor_is_untouched(plant
         assert brain.held_output_record("ii.xor") == rec
         assert brain._g9_actors["ii.xor"].reader.solved == items
         assert g._held["ii.twin"]["backstop_scope_skips"] > 0
+        # owed item (lens R5): the skip count is persisted, row-only, on the commit rows
+        from snn_data_lake.growth.grower import COMMIT_KIND
+
+        commits = [e for e in g.ledger.events() if e.get("kind") == COMMIT_KIND]
+        twin = [e for e in commits if e["problem_id"] == "ii.twin"]
+        assert (
+            twin and twin[-1]["backstop_scope_skips"] == g._held["ii.twin"]["backstop_scope_skips"]
+        )
+        assert all("backstop_scope_skips" not in e for e in commits if e["problem_id"] == "ii.xor")
 
 
 def test_r_o4_6_carry_is_non_vacuous_to_a_declared_unsolved_id_and_zero_to_the_solved_one(
@@ -312,3 +321,60 @@ def test_r_o4_2_the_stamp_shrinks_after_a_solve_and_scopes_survive_a_restart(pla
             assert [list(r) for r in again._g9_population.feed] == feed
         finally:
             again.close()
+
+
+# ---- owed before G10 use (o4 design sec 7): R-O4-7 adapter tripwire, R-O4-10 later solve -------
+
+
+def test_r_o4_7_a_planted_scope_leak_is_refused_on_the_adapter_path(planted, monkeypatch):  # noqa: F811
+    """test_unit_source_scoped_admit's planted leak (scoped_feed bypassed) re-aimed onto the REAL
+    adapter + grower path: the scoped ii.twin pose beside solved ii.xor admits nothing and ii.xor's
+    held_out.v1 record and held items are byte-unchanged."""
+    from test_unit_source_scoped_admit import _leak
+
+    with _port() as (brain, _):
+        g, held = _xor_solved(brain)
+        rec, items = brain.held_output_record("ii.xor"), brain._g9_actors["ii.xor"].reader.solved
+        problem, kw = _args(brain, "ii.twin")
+        g.pose_taught(brain, problem, **_loud(kw), **held, scope=SCOPE_TWIN)
+        _leak(monkeypatch)
+        with contextlib.suppress(Exception):
+            g.run("ii.twin")
+        assert not _births(brain, "ii.twin") or not (
+            {r["unit_id"] for r in _births(brain, "ii.twin")}
+            & {u.unit_id for u in brain._g9_population.units}
+        )
+        monkeypatch.undo()
+        assert brain.held_output_record("ii.xor") == rec
+        assert brain._g9_actors["ii.xor"].reader.solved == items
+
+
+def test_r_o4_10_a_later_solve_of_an_in_scope_member_freezes_its_cold_firing_units(planted):  # noqa: F811
+    """c1d grows scoped [c1d, ii.twin] on non-zero columns; ii.twin then solves (door op): every c1d
+    unit that fires on ii.twin's taught texts is in ii.twin's freeze set (non-empty), the c1d pose's
+    stamp drops ii.twin, and births after the solve carry ['c1d'] with ii.twin's held_out.v1 record
+    byte-unchanged."""
+    with _port() as (brain, _):
+        g, held = _xor_solved(brain)
+        problem, kw = _args(brain, "ii.twin")
+        g.pose_taught(brain, problem, **kw, **held)  # bound, not run: unsolved
+        problem, kw = _args(brain, "c1d")
+        scope = {"train": ["c1d", "ii.twin"], "served": []}
+        adapter = g.pose_taught(brain, problem, **_loud(kw), **held, scope=scope).learner
+        g.run("c1d")
+        first = {r["unit_id"] for r in _births(brain, "c1d")}
+        pop, twin = brain._g9_population, brain._g9_actors["ii.twin"]
+        mine = [u for u in pop.units if u.unit_id in first]
+        cold = set(twin.fires_on_taught(mine))
+        assert cold
+        brain._g9_apply_source({"op": "solved", "problem_id": "ii.twin"})
+        assert cold <= set(pop.frozen_by["ii.twin"])
+        assert adapter.birth_extra(mine[:1])[mine[0].unit_id]["scope"] == ["c1d"]
+        rec = brain.held_output_record("ii.twin")
+        if g.ledger.ledger("c1d").state != "SOLVED":
+            with contextlib.suppress(Exception):
+                g.run("c1d")
+        assert all(
+            r["scope"] == ["c1d"] for r in _births(brain, "c1d") if r["unit_id"] not in first
+        )
+        assert brain.held_output_record("ii.twin") == rec

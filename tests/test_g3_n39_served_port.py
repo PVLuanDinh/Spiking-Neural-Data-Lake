@@ -206,6 +206,7 @@ def test_a_served_sitting_on_a_port_copy_carries_train_units_and_judges_only_the
     assert receipt["units_admitted"] > 0  # the served id grew on the shared population
     # N40 rate lever: the return port's (founder's) rate is recorded beside examinee_reader_lr
     assert receipt["port_rule_lr"] == train_port_lr  # the founder's (TRAIN's) port rate
+    assert receipt["scoped_units"] == {"count": 0, "declared_served": []}  # O4 item 5: unscoped
 
 
 def test_read_carry_every_served_grown_read_crosses_the_train_units_and_they_fire(
@@ -384,6 +385,7 @@ def test_o4_served_pin_a_declared_served_id_sits_and_reads_the_scoped_train_unit
     """The same TRAIN units scoped ['ii.xor', served id]: the sitting runs, the TRAIN units are in
     every served grown read and fire (the B3 carry reds are non-vacuous under a declared scope)."""
     import snn_data_lake.growth.grown_code as gcode
+    from snn_data_lake.engine.brain import Brain
 
     _opened(monkeypatch)
     script = _items_script(_gen_id(), SEED, epochs=3)
@@ -394,6 +396,13 @@ def test_o4_served_pin_a_declared_served_id_sits_and_reads_the_scoped_train_unit
         seen.append(([u.unit_id for u in sorted(units, key=lambda u: u.unit_id)], out))
         return out
 
+    scopes_seen, real_close = [], Brain.close
+
+    def close(self, *a, **k):  # R-O4-2: the exam copy rebuilds the same scopes from birth rows
+        if self._g9_population is not None:
+            scopes_seen.append(dict(self._g9_population.scopes))
+        return real_close(self, *a, **k)
+
     with _engine(root) as e:
         e.make_learner()
         train = set(_train_scoped(e.brain, sorted(["ii.xor", _gen_id()]), monkeypatch))
@@ -401,8 +410,32 @@ def test_o4_served_pin_a_declared_served_id_sits_and_reads_the_scoped_train_unit
         with e.exam_copy(0) as copy:
             _no_items(monkeypatch)
             monkeypatch.setattr(gcode, "latencies", spy)
+            monkeypatch.setattr(Brain, "close", close)
             receipt, out = _sitting(copy, script)
     assert len(out) == len(script) and receipt["units_admitted"] > 0
+    assert receipt["scoped_units"]["count"] == len(train)  # O4 item 5 receipt field
     assert seen and all(train <= set(ids) for ids, _ in seen)
+    want = tuple(sorted(["ii.xor", _gen_id()]))
+    assert scopes_seen and all(scopes_seen[-1].get(u) == want for u in train)
     fired = [t for ids, o in seen for i, t in zip(ids, o, strict=True) if i in train]
     assert any(t is not None for t in fired)
+
+
+def test_o4_scoped_units_field_counts_scoped_units_and_unions_the_declared_served_lists():
+    """O4 item 5: `scoped_units` = the served actor's population's scoped-unit count plus the
+    union of every other actor's binding-declared served list (sorted); no scope adds none."""
+    from types import SimpleNamespace as N
+
+    pop = N(scopes={3: ("a", "g"), 4: ("a", "g")})
+
+    def actor(binding):
+        return N(population=pop, factory={"engine_binding": binding})
+
+    actors = {
+        "g": actor({"schedule": "scorer_v1"}),
+        "a": actor({"scope": {"train": ["a"], "served": ["g", "h"]}}),
+        "b": actor({"scope": {"train": ["b"], "served": ["g"]}}),
+        "c": actor({}),
+        "d": N(population=pop, factory={}),
+    }
+    assert eg.scoped_units_field(actors, "g") == {"count": 2, "declared_served": ["g", "h"]}
