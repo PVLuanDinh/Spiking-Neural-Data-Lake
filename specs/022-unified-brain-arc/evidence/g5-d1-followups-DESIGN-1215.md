@@ -175,3 +175,10 @@ BLOCKING findings on row B. The mechanism lens measured on fixture seeds 261003-
 2. G2: (a) delayed-cue S1C0/S1C1 with F varied, cue-independent fillers (F in {4, 16, 64}), with construction
    tests B1-B3 per F and a HISTORY_WINDOW ruling; (b) a C1-d form with one fixed, label-free lead-in turn.
 3. After 9b: a 24-seed board block (8 dev, 8 confirmatory, 8 reserve) inside 11000-11999 for row A.
+
+### 5.5 Build placement (found while starting the build)
+
+`instruments/g5_readout_cells.py` is a D1 BOUND_SOURCE. Editing it would make the signed D1 records fail
+`record_citable`. So `reading_sign` will not go beside `reading`. It goes in row A's own new module (registered in
+REGIONS and run_selfchecks, with a dormancy row until 9b), which imports TIE_TOL from g5_readout_cells. The build
+waits for 9b, so that a module never ships whose only reader is not yet allowed.
