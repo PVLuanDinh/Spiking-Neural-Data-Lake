@@ -557,6 +557,51 @@ amendment, then 9520.
 **Owner of the release.** The posed reader's encoding (the PSP window over rank latencies, and the per-neuron offsets)
 belongs to the posed reader / readout-encoding row, not to G5. This thread does not edit engine code.
 
+
+## 7e. Posed-channel positive control: built (2026-12-15, pre-data for block 11526-11533)
+
+**Construction (`posed_control_seed`, `g5_part_d2.py`).** Each seed runs on a private throwaway Brain.
+- **The parts.** The parts ii.xor and ii.twin are bound as plain CONSTRUCTED actors with one silent unit. They exist
+  only so Q can bind; their own answers are never read. G3 grows nothing here, so the block seeds need not sit in
+  G3's SEED_BLOCK.
+- **Q (c1d).** Q has one CONSTRUCTED unit per label:
+  - each unit's out is one-hot at PC_OUT = 4.0 on its own label;
+  - every keyed source `part:label` is attached to its label's unit at PC_W = 1.0;
+  - there is no teaching.
+- **The planted (oracle) answers.** On Q's read event j, both parts' answers are delivered as event j's own probe
+  label.
+- **The arms**, on Q's posed re-attempt by cold held reads:
+  - INTACT;
+  - NEUTER, with the keyed weights at 0 on a rolled-back copy;
+  - TSHUF, with the delivered labels circularly shifted by n//2.
+
+**MET rule (per seed).** All four clauses must hold:
+- INTACT's answers equal the delivered labels at every event;
+- TSHUF's answers equal the SHIFTED delivered labels at every event;
+- TSHUF's answers differ from INTACT's;
+- NEUTER's answers differ from INTACT's.
+
+The block is MET iff all 8 seeds are MET. There is no majority rule, as for PD-P2. A failed seed is recorded with its
+failed clauses and is never re-rolled.
+
+**What a MET claims.** Only that this instrument sees a cross-actor return on Q's posed re-attempt on a constructed
+population with planted part answers (P2.4's reach for PD-P2, on the posed channel). It credits nothing to D.6,
+PD-R4 or connection 6. Its record carries AMD-5's instrument limit.
+
+**Tuned on fixtures (disclosed).** At PC_OUT = 1.0, 7 of the 8 fixture seeds (261100-261107) were MET. 261102 failed:
+INTACT 0.83, because the reader's own drive margin beat the planted unit on some events. At 4.0, which is the
+canonical out band (out_w_max), all 8 are MET:
+- INTACT 1.0 on every seed;
+- NEUTER 0.0 to 0.58;
+- TSHUF 0.25 to 0.67.
+
+A seed takes about 12 s.
+
+**Run (after the dated amendment freezes the rule above, and the lead's go):**
+`python -m snn_data_lake.instruments.g5_part_d2 --posed-control 11526 11533 --out F --lead-go --go-ref R --board-ref
+SEEDS.md:158`. The mode is refused unless it gets the whole block, a clean tree at a known HEAD, and the go and board
+references. The records are fsynced per seed, and the read is refused if the live lake changed.
+
 ## 5a. Review record
 
 r0 (6f0b29bb) was read by two reviewer subagents.

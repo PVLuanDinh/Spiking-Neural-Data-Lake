@@ -865,6 +865,175 @@ def composite_dev(seed, *, units=135, epochs=1, w0=Q_W0, teaches=Q_TEACHES, n_un
     return rec
 
 
+# ---- posed-channel positive control (design 7d; block 11526-11533, SEEDS.md line 158) ----
+# A CONSTRUCTED population end to end: plain constructed parts (bound only so the composite has parts; their own
+# answers are never read) and a constructed Q with one unit per label, out one-hot on that label, every keyed
+# source part:label attached to its label's unit. The parts' answers are PLANTED: each Q read event is delivered
+# its own probe label from both parts (the oracle). It shows only that this instrument sees a cross-actor return
+# on Q's posed re-attempt (P2.4's reach for PD-P2); it credits nothing to D.6, PD-R4 or connection 6. No teaching.
+PC_SEEDS = tuple(range(11526, 11534))
+PC_OUT = 4.0  # planted out of each label unit on its own label: the canonical out band (out_w_max 4.0); 1.0 failed fixture 261102 (reader margin)
+PC_W = 1.0  # planted keyed weight (two packets at offset 2 cross the 0.5 threshold)
+PC_ARMS = ("INTACT", "NEUTER", "TSHUF")
+
+
+def _bind_stub_part(brain, problem_id, seed, unit_id):
+    """A plain CONSTRUCTED part with one silent unit: it exists so Q may bind; nothing reads its answer."""
+    from snn_data_lake.growth.grown_code import GrownUnit
+    from snn_data_lake.readout.posed_problem import unit_rows
+
+    labels = list(brain.brain._ixn.responses)
+    unit = GrownUnit(unit_id, (0.0,) * 52, 0.5, 12, 1, (0.0,) * len(labels))
+    factory = {
+        "problem_id": problem_id,
+        "labels": labels,
+        "seed": seed,
+        "arm": "RSTDP_BRAIN",
+        "population_origin": "constructed",
+        "units": unit_rows((unit,)),
+        "birth_rows": [],
+        "w_feed": [[0.0] for _ in range(256)],
+        "t_post_g": 15.0,
+        "source_signs": dict.fromkeys(labels, 1),
+        "attachments": [
+            {
+                "source": lab,
+                "target": unit_id,
+                "sign": 1,
+                "weight": 0.0,
+                "delay": 0,
+                "receipt": "3" * 64,
+            }
+            for lab in labels
+        ],
+        "out_eligible": [[True] * len(labels)],
+    }
+    brain.bind_part_d_reader(factory)
+    _no_fault(brain, seed, f"bind stub part {problem_id}")
+
+
+def _bind_planted_q(brain, seed, *, out=PC_OUT, w=PC_W):
+    """Q (c1d) with one constructed unit per label: out one-hot `out` on its label, keyed source part:label
+    attached to it at `w` -> the actor."""
+    from snn_data_lake.growth.grown_code import GrownUnit
+    from snn_data_lake.readout import posed_problem as pp
+
+    labels = list(brain.brain._ixn.responses)
+    first = 1000
+    units = tuple(
+        GrownUnit(
+            first + i,
+            (0.0,) * 52,
+            0.5,
+            12,
+            1,
+            tuple(out if k == i else 0.0 for k in range(len(labels))),
+        )
+        for i in range(len(labels))
+    )
+    factory = {
+        "problem_id": D2_PROBLEM,
+        "labels": labels,
+        "seed": seed,
+        "arm": "RSTDP_BRAIN",
+        "population_origin": "constructed",
+        "units": pp.unit_rows(units),
+        "birth_rows": [],
+        "w_feed": [[0.0] * len(units) for _ in range(256)],
+        "t_post_g": 15.0,
+        "source_signs": dict.fromkeys((*labels, *pp.composite_sources(list(Q_PARTS), labels)), 1),
+        "attachments": [
+            {
+                "source": f"{p}{pp.SOURCE_SEP}{lab}",
+                "target": first + i,
+                "sign": 1,
+                "weight": float(w),
+                "delay": 0,
+                "receipt": "3" * 64,
+            }
+            for p in Q_PARTS
+            for i, lab in enumerate(labels)
+        ],
+        "out_eligible": [[True] * len(labels) for _ in units],
+        "composite": {"parts": list(Q_PARTS), "offsets": list(pp.COMPOSITE_OFFSETS)},
+        "answer": pp.COMPOSITE_ANSWER,
+        "m_out": Q_M_OUT,
+        "out_rule": "1a",
+    }
+    brain.bind_part_d_reader(factory)
+    _no_fault(brain, seed, "bind planted Q")
+    return brain._g9_actors[D2_PROBLEM]
+
+
+def pc_met_rule(rec):
+    """The posed-channel control's MET rule (pre-data, design 7d; frozen by its amendment before any block
+    seed): -> (met, [failed clause names]). INTACT answers the delivered label on every event, TSHUF answers
+    the SHIFTED delivered label on every event (the answer follows the delivery), TSHUF differs from INTACT,
+    and NEUTER differs from INTACT (without the return the answers are the reader's own)."""
+    ans, delivered = rec["answers"], rec["delivered"]
+    shifted = [a[0] for a in shuffled_delivery([[x] for x in delivered])]
+    clauses = {
+        "intact_follows_delivery": ans["INTACT"] == delivered,
+        "tshuf_follows_delivery": ans["TSHUF"] == shifted,
+        "tshuf_ne_intact": ans["TSHUF"] != ans["INTACT"],
+        "neuter_ne_intact": ans["NEUTER"] != ans["INTACT"],
+    }
+    failed = [k for k, ok in clauses.items() if not ok]
+    return not failed, failed
+
+
+def posed_control_seed(seed):
+    """One posed-channel control seed on a private throwaway Brain -> its record. A seed that cannot be
+    built is recorded NOT MET with its reason, never dropped."""
+    import gc
+
+    from snn_data_lake.engine.brain import make_brain
+    from snn_data_lake.readout.taught_problems import PROBLEMS
+    from snn_data_lake.substrate import home
+
+    rec = {
+        "seed": seed,
+        "kind": "posed-channel-control",
+        "met": False,
+        "failed": None,
+        "out": PC_OUT,
+        "w": PC_W,
+    }
+    with home.throwaway_home():
+        home.require_isolated_home()
+        brain = make_brain(seed=seed, persist=True)
+        try:
+            for i, p in enumerate(Q_PARTS):
+                _bind_stub_part(brain, p, seed, 900 + i)
+            q = _bind_planted_q(brain, seed)
+            labels = [
+                t.label
+                for ep in PROBLEMS[D2_PROBLEM].episodes(seed, "future")
+                for t in ep
+                if t.role == "probe"
+            ]
+            oracle = [[y] * len(Q_PARTS) for y in labels]
+            rec["delivered"] = labels
+            acc, ans = {}, {}
+            for arm, answers, weights in (
+                ("INTACT", oracle, None),
+                ("NEUTER", oracle, 0.0),
+                ("TSHUF", shuffled_delivery(oracle), None),
+            ):
+                acc[arm], ans[arm] = q_reattempt(brain, q, seed, answers, weights=weights)
+            _no_fault(brain, seed, "read")
+            rec["accuracy"], rec["answers"] = acc, ans
+            rec["met"], rec["failed"] = pc_met_rule(rec)
+        except Exception as exc:  # a seed never kills the block or its records
+            rec["met"], rec["failed"] = False, [f"{type(exc).__name__}: {exc}"]
+            rec["error"] = True
+        finally:
+            brain.close()
+            del brain
+            gc.collect()
+    return rec
+
+
 def met_rule(rec):
     """PD-P2's frozen MET rule for one seed (D2-PD-P2 amendment 2026-12-14): -> (met, reason or None).
     baseline = the chat answer to QUERY before bind; target = the first response label that differs from
@@ -898,15 +1067,33 @@ def read_pd_p2(records):
     }
 
 
-def admit(seeds, lead_go=False):
+def read_pc(records):
+    """The posed-channel control MET iff every seed is MET (a positive control has no majority rule)."""
+    if not records:
+        raise D2Refused("no posed-channel control record to read")
+    rows = {r["seed"]: r["met"] for r in records}
+    return {
+        "POSED-CONTROL": all(rows.values()),
+        "per_seed": rows,
+        "failed": {r["seed"]: r.get("failed") for r in records if not r["met"]},
+        "instrument_limit": INSTRUMENT_LIMIT,
+        "note": "a constructed population with planted part answers; it credits nothing to D.6, PD-R4 "
+        "or connection 6 (design 7d)",
+    }
+
+
+def admit(seeds, lead_go=False, block=PD_P2_SEEDS, kind="planted"):
+    """`block`/`kind`: the registered block this mode may spend (PD-P2 or the posed-channel control)."""
     seeds = tuple(seeds)
     if set(seeds) <= set(FIXTURE_SEEDS):
         return "fixture"
-    if seeds != PD_P2_SEEDS:
-        raise D2Refused("only fixture seeds or the WHOLE PD-P2 planted block 11464-11471 run here")
+    if seeds != block:
+        raise D2Refused(
+            f"only fixture seeds or the WHOLE {kind} block {block[0]}-{block[-1]} run here"
+        )
     if not lead_go:
-        raise D2Refused("the PD-P2 planted block needs the lead's written go")
-    return "planted"
+        raise D2Refused(f"the {kind} block needs the lead's written go")
+    return kind
 
 
 def self_check():
@@ -1003,22 +1190,31 @@ def main(argv=None):
     import os
 
     argv = sys.argv[1:] if argv is None else argv
-    if "--planted" not in argv:
+    modes = {  # flag -> (registered block, kind, one seed, the block's read)
+        "--planted": (PD_P2_SEEDS, "planted", planted_seed, read_pd_p2),
+        "--posed-control": (PC_SEEDS, "posed-control", posed_control_seed, read_pc),
+    }
+    flags = [m for m in modes if m in argv]
+    if not flags:
         return self_check()
-    i = argv.index("--planted")
+    if len(flags) > 1:
+        print("REFUSED: one mode per run")
+        return 2
+    block, block_kind, run_seed, read = modes[flags[0]]
+    i = argv.index(flags[0])
     seeds = tuple(range(int(argv[i + 1]), int(argv[i + 2]) + 1))
     out = _arg(argv, "--out")
     go_ref, board_ref = _arg(argv, "--go-ref"), _arg(argv, "--board-ref")
     head, clean = _git_state()
     try:
-        kind = admit(seeds, "--lead-go" in argv)
+        kind = admit(seeds, "--lead-go" in argv, block, block_kind)
         if out is None:
             raise D2Refused("--out F is required: every run persists its records before the read")
-        if kind == "planted":
+        if kind != "fixture":
             if not (go_ref and board_ref):
-                raise D2Refused("the planted block needs --go-ref and --board-ref in its record")
+                raise D2Refused(f"the {kind} block needs --go-ref and --board-ref in its record")
             if head is None or not clean:
-                raise D2Refused("the planted block runs only from a clean git tree at a known HEAD")
+                raise D2Refused(f"the {kind} block runs only from a clean git tree at a known HEAD")
         log_f = _reserve(out + ".seeds.jsonl")
         try:
             out_f = _reserve(out)
@@ -1052,7 +1248,7 @@ def main(argv=None):
         log_f.write(json.dumps(header, sort_keys=True) + "\n")
         for s in seeds:
             try:
-                rec = planted_seed(s)
+                rec = run_seed(s)
             except Exception as exc:  # make_brain itself failed: still a record, never a lost block
                 rec = {
                     "seed": s,
@@ -1096,7 +1292,7 @@ def main(argv=None):
     if not ok:  # review fold (code M1): records are kept, the READ is refused
         print(f"REFUSED READ: the live home changed during the run: {changed[:3]}")
         return 3
-    print(json.dumps(read_pd_p2(back["records"]), sort_keys=True))
+    print(json.dumps(read(back["records"]), sort_keys=True))
     return 0
 
 

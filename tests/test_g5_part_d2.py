@@ -424,3 +424,59 @@ def test_composite_dev_runs_on_born_q_and_restores_the_taught_weights():
     assert rec["arm_weights"] == {"INTACT": None, "NEUTER": 0.0, "RESET": d2.Q_W0, "TSHUF": None}
     assert set(rec["part_answers_distinct"]) == set(d2.Q_PARTS)
     assert isinstance(rec["gate"], bool)
+
+
+# ---- posed-channel positive control (design 7d) ----
+
+
+def _pc_rec(**ans):
+    delivered = ["A", "B", "A", "C"]
+    base = {
+        "INTACT": list(delivered),
+        "NEUTER": ["Z"] * 4,
+        "TSHUF": [x[0] for x in d2.shuffled_delivery([[x] for x in delivered])],
+    }
+    return {"delivered": delivered, "answers": {**base, **ans}}
+
+
+def test_pc_met_rule_names_every_failed_clause():
+    assert d2.pc_met_rule(_pc_rec()) == (True, [])
+    assert d2.pc_met_rule(_pc_rec(INTACT=["A", "B", "A", "Z"]))[1] == ["intact_follows_delivery"]
+    assert d2.pc_met_rule(_pc_rec(NEUTER=["A", "B", "A", "C"]))[1] == ["neuter_ne_intact"]
+    assert d2.pc_met_rule(_pc_rec(TSHUF=["A", "B", "A", "C"]))[1] == [
+        "tshuf_follows_delivery",
+        "tshuf_ne_intact",
+    ]
+
+
+def test_pc_admits_only_fixtures_or_the_whole_registered_block_with_a_go():
+    assert d2.PC_SEEDS == tuple(range(11526, 11534))
+    assert d2.admit(d2.FIXTURE_SEEDS, False, d2.PC_SEEDS, "posed-control") == "fixture"
+    with pytest.raises(d2.D2Refused, match="needs the lead"):
+        d2.admit(d2.PC_SEEDS, False, d2.PC_SEEDS, "posed-control")
+    with pytest.raises(d2.D2Refused, match="WHOLE posed-control block 11526-11533"):
+        d2.admit(d2.PC_SEEDS[:3], True, d2.PC_SEEDS, "posed-control")
+    with pytest.raises(d2.D2Refused):  # the PD-P2 block is not this mode's block
+        d2.admit(d2.PD_P2_SEEDS, True, d2.PC_SEEDS, "posed-control")
+    assert d2.admit(d2.PC_SEEDS, True, d2.PC_SEEDS, "posed-control") == "posed-control"
+
+
+def test_main_runs_one_mode_and_reads_the_posed_control(tmp_path, monkeypatch):
+    monkeypatch.setattr(d2, "posed_control_seed", lambda s: {"seed": s, "met": True, "failed": []})
+    monkeypatch.setattr(d2, "planted_seed", lambda s: pytest.fail("the wrong mode ran"))
+    out = str(tmp_path / "pc.json")
+    a, b = d2.FIXTURE_SEEDS[0], d2.FIXTURE_SEEDS[1]
+    assert d2.main(["--posed-control", str(a), str(b), "--out", out]) == 0
+    import json
+
+    back = json.loads(open(out, encoding="utf-8").read())
+    assert back["kind"] == "fixture" and [r["seed"] for r in back["records"]] == [a, b]
+    assert d2.read_pc(back["records"])["POSED-CONTROL"] is True
+    assert d2.main(["--posed-control", "1", "2", "--planted", "1", "2", "--out", out + "x"]) == 2
+
+
+@pytest.mark.pool
+def test_posed_control_is_met_on_a_fixture_seed():
+    rec = d2.posed_control_seed(d2.FIXTURE_SEEDS[2])  # 261102: failed at PC_OUT 1.0 (design 7e)
+    assert rec["met"], rec["failed"]
+    assert rec["accuracy"]["INTACT"] == 1.0 and rec["accuracy"]["NEUTER"] < 1.0
