@@ -57,3 +57,48 @@ two reviewer lenses under Luan's 2026-12-11 rule. PRE-DATA: no seed is read for 
 - Q3 One composite per ledger until (h) (recommended) vs any number before the first baseline.
 - Q4 Does G5 D2's counted run need anything else from G3 (e.g. a record that the composite was opened by this
   rule, read off the composite row)?
+
+## 5. r1: both lenses' changes (A and B, 2026-12-15 ~04:10Z, both CONFIRM WITH CHANGES; folded, supersedes sec 2-3 where they differ)
+
+Disclosure (A): the r0 author knew G5's dev seed 9901 spends (45 + 18 + 1 = 64 units) when writing Q1; per-member
+`first` was chosen knowing a pooled `first` would refuse that dev seed. No other seed was read.
+
+1. **Row order and torn writes (A3, B3).** The `composite` row is written FIRST, then the member open rows. The fold
+   (`Ledger.composite_groups`) raises LedgerError ("COMPOSITE_TORN") when a composite row lacks any member's open row
+   or a member open row names a composite with no row or a different member list. A torn ledger refuses every
+   further open (fail closed); it never leaves members outside the baseline while plain problems open at `first`.
+2. **Who may still open at `first` (A2, B1).** The plain-problem test becomes "needs beta = a SOLVED problem with
+   positive spend exists on this ledger" (composite members included), not "baseline() is None". So a plain
+   problem opened after any member solved raises "BETA is unset" exactly as before; C6 holds. On a ledger without
+   composite rows this is byte-identical to today (every positive SOLVED entered the baseline).
+3. **open_composite allowed only while no positive-spend SOLVED problem exists** (same test as 2), plus r0's
+   refusals (members unopened, >= 2 parts + Q, distinct, no percept id, one composite per ledger).
+4. **n_codes (B2).** open_composite applies the `budget < n_codes` refusal to each member against `first`, with
+   n_codes the caller passes from the SAME seed pose_taught uses (`problem.n_teach_codes(factory["seed"])`,
+   grower.py:1554). An already-open member's n_codes is never re-read (unchanged).
+5. **Tie to the bind (A1, B).** A live bind of a composite actor Q (`factory["composite"]`) on a Brain whose grower
+   ledger holds a composite row for Q is refused ("COMPOSITE_BUDGET_MISMATCH") unless
+   `factory["composite"]["parts"] + [Q]` equals that row's members, in order. Live door only (brain.py posed door
+   beside TEACH_KEY_MISMATCH), never on replay. `Ledger.composite(qid)` is the reader.
+6. **Fake composites (A1).** There is no registry of composite problems to check against, so the rule is held by
+   (a) the bind tie (5), (b) a static red: `open_composite` has no caller in src outside an allow-list
+   (instruments/g5_part_d2.py only), and (c) the counted record copying the composite row (8). Disclosed: a test
+   or instrument could still open a composite and never bind Q; such a run is not a composite run and is never
+   counted.
+7. **Baseline (B4) and (h) (A5).** `baseline()` adds one entry per composite only when every member is SOLVED and the
+   summed spend is positive. A ledger with a composite row is never a setting-half or check-half seed of
+   amendment (h), and its summed entry is not (h)'s m. Each member keeps k_max fresh budgets at its own `first`
+   (up to 3 x 52 each). B notes G5's driver never writes SOLVED for Q, so in D2 the composite never enters the
+   baseline and point 2 is what holds the line.
+8. **What G5's counted amendment must say (A Q4, B Q4).** Cite this rule's commit; call `open_composite` before the
+   first part is posed; copy the composite row (read through `Ledger.composite(qid)`) into the result; void a run
+   whose bound parts differ from that row; state every budget is `first`, not beta, and claim nothing about
+   sequence budgeting or beta.
+
+Reds (replace sec 3): C1 order + budgets; C2 refused after a positive-spend SOLVED problem (plain or member), lake
+byte-equal; C3 refusals (member open, < 2 parts, duplicates, percept, second composite, n_codes above `first`);
+C4 baseline (member alone nothing; all members one summed entry; median with a plain entry); C5 G5's order;
+C6 plain open after a member solved raises "BETA is unset"; C7 restart folds the same; C7b torn write (composite
+row without all opens, an open naming a missing composite) refuses every further open; C8 bind tie refused on
+mismatch, accepted on match, untouched when no composite row; C9 static caller allow-list; C10 a ledger with no
+composite rows: budget_for/baseline byte-identical to the pre-change functions on a fixture sequence.
