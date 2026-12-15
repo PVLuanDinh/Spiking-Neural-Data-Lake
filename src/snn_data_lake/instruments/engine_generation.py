@@ -61,7 +61,13 @@ import sys
 import time
 from pathlib import Path
 
-from snn_data_lake.growth.growth_loop import FLAT_FIRST_RULE, BudgetValues, Ledger, LedgerError
+from snn_data_lake.growth.growth_loop import (
+    FLAT_FIRST_LABEL,
+    FLAT_FIRST_RULE,
+    BudgetValues,
+    Ledger,
+    LedgerError,
+)
 from snn_data_lake.instruments.generation_twin import MODES
 from snn_data_lake.readout import taught_problems as tp
 
@@ -356,12 +362,16 @@ def examinee_result(returncode, stderr):
     return json.loads(receipts[-1])
 
 
-def examinee_session(home, seed, B, teach_ticks, settings, dotted, inp, out, take, harness):
+def examinee_session(
+    home, seed, B, teach_ticks, settings, dotted, inp, out, take, harness, served=None
+):
     """The examinee: boot the brain on `home` (a COPY), apply the settings, refuse any child process, then
     `take(inp, out, route, teach, stop=(BudgetSpent,))` (sealed_exam.take) with a teach that charges
     `teach_ticks` to a fresh budget B before it teaches, so B stops the sitting and the scorer closes it
     censored. Returns {"acked", "ticks", "cpu_s"} (the examinee's own process CPU, for keep's totals).
-    `harness` is the run's saved harness sha: a crossing VOIDs the sitting before any exam is read."""
+    `harness` is the run's saved harness sha: a crossing VOIDs the sitting before any exam is read.
+    G3 (m): with `served` = {"problem_id", "job", "pose"} the sitting is served (`_served_sitting`): the
+    POSED actor answers and is taught, growth runs on this copy, and the receipt adds the (m) fields."""
     from snn_data_lake.engine.brain import make_brain
     from snn_data_lake.instruments.growth_campaign import void_on_crossing
     from snn_data_lake.substrate.home import assert_not_live_home
@@ -382,6 +392,13 @@ def examinee_session(home, seed, B, teach_ticks, settings, dotted, inp, out, tak
         previous = in_process_growth()
         if children():
             raise EngineRefused("the examinee holds a child process at boot")
+        if served is not None:
+            got = _served_sitting(
+                brain, int(seed), TickBudget(B), teach_ticks, served, inp, out, take
+            )
+            if children():
+                raise EngineRefused("the examinee holds a child process at the end")
+            return {**got, "cpu_s": round(time.process_time() - cpu0, 3)}
         reader, budget = tp.Reader(brain.brain._ixn), TickBudget(B)
 
         def teach(turns):
@@ -412,6 +429,170 @@ def reader_witness(actor):
     from snn_data_lake.readout.posed_problem import bound_reader_lr
 
     return {WITNESS: bound_reader_lr(actor)}
+
+
+class _Abandoned(Exception):
+    """The main thread posted ABANDON: the worker lets `take` end (never caught by take's `stop`)."""
+
+
+class ServedFeed:
+    """G3 (m) r2 point 3, r3 R7-R9: `take` runs on a DAEMON worker thread that never touches the brain.
+    Worker -> main: ("teach", turns) after the worker charged a labelled final turn to B, ("read", turns),
+    ("spent",) when B refused a charge (take then tells the scorer), and always one terminal
+    ("closed", end) in a `finally`. Main -> worker: an answer, or ABANDON. Every charge is the worker's."""
+
+    def __init__(self, take, inp, out, budget, teach_ticks):
+        import queue
+        import threading
+
+        self._take, self._inp, self._out = take, inp, out
+        self._budget, self._teach_ticks = budget, teach_ticks
+        self._up, self._down = queue.Queue(), queue.Queue()
+        self.acked = self.error = self.end = None
+        self.worker = threading.Thread(target=self._work, name="served-scorer", daemon=True)
+
+    def start(self):
+        self.worker.start()
+
+    def join(self, timeout=None):
+        self.worker.join(timeout)
+
+    def pull(self):
+        return self._up.get()
+
+    def reply(self, answer):
+        self._down.put(("answer", answer))
+
+    def abandon(self):
+        self._down.put(("abandon", None))
+
+    def _ask(self, kind, turns):
+        self._up.put((kind, tuple(turns)))
+        what, answer = self._down.get()
+        if what == "abandon":
+            raise _Abandoned()
+        return answer
+
+    def _work(self):
+        def teach(turns):
+            if turns[-1].label is not None:
+                try:
+                    self._budget.charge(self._teach_ticks, "teach")
+                except BudgetSpent:
+                    self._up.put(("spent",))
+                    raise
+            return self._ask("teach", turns)
+
+        def route(turns):
+            return self._ask("read", turns)
+
+        try:
+            self.acked = self._take(self._inp, self._out, route, teach, stop=(BudgetSpent,))
+            self.end = "done"
+        except _Abandoned:
+            self.end = "abandoned"
+        except BaseException as exc:
+            self.error, self.end = exc, f"error: {exc!r}"
+        finally:
+            self._up.put(("closed", self.end))
+
+
+class ServedSitting:
+    """G3 (m) r4 R4': a served sitting's arm (per_epoch = the family's n_codes). It runs only inside
+    `examinee_session`; the driver's runner refuses it."""
+
+    def __init__(self, loop, problem_id, *, n_codes):
+        self.loop, self.problem_id, self.per_epoch = loop, problem_id, n_codes
+
+
+#: L9 (G3 (l) r2): what a served sitting's port control was; the sitting never claims another
+SERVED_PORT_CONTROL = "C16g, stack OFF"
+
+
+def served_job_digest(key, job):
+    """G3 (m) r3 R5: the DRIVER's HMAC-SHA256 of the job (canonical JSON) under a random key that never
+    leaves the driver. The examinee is given the digest only (argv) and echoes it on its receipt."""
+    import hmac
+
+    if type(key) is not bytes or len(key) < 32:
+        raise ValueError("the job key is at least 32 random bytes")
+    body = json.dumps(job, sort_keys=True, separators=(",", ":"), allow_nan=False).encode()
+    return hmac.new(key, body, hashlib.sha256).hexdigest()
+
+
+def check_served_job(key, job, receipt):
+    """The driver's check before a served row is counted: the receipt's `served_job` is this job's HMAC."""
+    import hmac
+
+    got = receipt.get("served_job")
+    if type(got) is not str or not hmac.compare_digest(got, served_job_digest(key, job)):
+        raise EngineRefused(f"served_job {got!r} is not the HMAC of the job this driver sent")
+
+
+def served_receipt_fields(actor, ledger, *, job, state, units_admitted):
+    """The (m) receipt fields: the job digest as given, the loop's state, the units admitted in THIS
+    sitting on the discarded copy (N4: never summed with the carried home's), L9's port control, the
+    (n) label on a marked ledger, and the N38 witness of the actor that answered (bound this sitting)."""
+    fields = {
+        "served_job": job,
+        "state": state,
+        "units_admitted": units_admitted,
+        "port_control": SERVED_PORT_CONTROL,
+    }
+    if ledger.flat_first():
+        fields["budget_rule"] = FLAT_FIRST_LABEL
+    fields.update(reader_witness(actor))
+    return fields
+
+
+def _served_sitting(brain, seed, budget, teach_ticks, served, inp, out, take):
+    """G3 (m): one served sitting on this copy. The scorer's turns come through `ServedFeed`; the pose
+    values come from G10's `served["pose"]` ("module:function", called (brain, problem, seed)); the loop
+    runs with diagnosis OFF, then every remaining served turn is answered (drain). Any error ABANDONs:
+    the worker lets `take` end and the process exits, so the scorer records the sitting abandoned."""
+    import importlib
+
+    from snn_data_lake.growth.growth_loop import ScorerSchedule
+    from snn_data_lake.readout import problem_generator_pure as pg
+    from snn_data_lake.readout.posed_problem import SERVED_N_CODES
+
+    if set(served) != {"problem_id", "job", "pose"}:
+        raise EngineRefused(
+            f"a served sitting names problem_id, job and pose, got {sorted(served)}"
+        )
+    pid, job = served["problem_id"], served["job"]
+    problem = tp.growth_problem(pid)
+    mod, _, fn = served["pose"].partition(":")
+    kw = dict(getattr(importlib.import_module(mod), fn)(brain, problem, seed))
+    if {"teach_schedule", "diagnosis", "epochs", "served"} & set(kw):
+        raise EngineRefused("the served pose names no schedule, diagnosis, epochs or served")
+    ledger = brain.grower.ledger
+    before = sum(u["problem_id"] == pid for u in ledger.units())
+    feed = ServedFeed(take, inp, out, budget, teach_ticks)
+    schedule = ScorerSchedule(job=job, n_codes=SERVED_N_CODES[pg.parse(pid)[0]], feed=feed)
+    feed.start()
+    try:
+        loop = brain.grower.pose_taught(
+            brain, problem, teach_schedule=schedule, diagnosis=False, epochs=1, **kw
+        )
+        sitting = ServedSitting(loop, pid, n_codes=schedule.n_codes)
+        state = brain.grower.run(sitting.problem_id).state
+        sitting.loop.learner.drain()
+    except BaseException:
+        feed.abandon()
+        feed.join(timeout=5)
+        raise
+    feed.join()
+    if feed.error is not None:
+        raise EngineRefused(f"the served scorer worker failed: {feed.error!r}") from feed.error
+    units = sum(u["problem_id"] == pid for u in ledger.units()) - before
+    return {
+        "acked": feed.acked,
+        "ticks": budget.spent,
+        **served_receipt_fields(
+            brain._g9_actors[pid], ledger, job=job, state=state, units_admitted=units
+        ),
+    }
 
 
 def mark_flat_first(ledger):
@@ -452,6 +633,10 @@ class TaughtSitting:
     def __init__(self, loop, problem_id):
         self.loop, self.problem_id = loop, problem_id
         schedule = loop.learner._require_engine()[0]["schedule"]
+        if type(schedule) is not tuple:  # G3 (m) r4 R4': a served schedule is ServedSitting's
+            raise EngineRefused(
+                "a taught sitting needs the pre-frozen schedule (a tuple of epochs)"
+            )
         if len({len(epoch) for epoch in schedule}) != 1:
             raise EngineRefused(
                 "the taught schedule's epochs differ in length: the charge per epoch is owed"
@@ -788,6 +973,8 @@ class CarriedLakeEngine:
         episode BEFORE it is taught), with `sitting_sleep` sleep ticks (and their replay steps) after each
         failed attempt, until solved or B is spent; a sitting stopped at B is censored (unsolved). Records
         the process CPU seconds and the units admitted in the sitting."""
+        if isinstance(arm, ServedSitting):
+            raise EngineRefused("a served sitting runs only inside examinee_session (G3 (m))")
         self.budget = TickBudget(self.B)
         if isinstance(arm, TaughtSitting):
             return self._run_taught(arm, ledger)
@@ -1095,7 +1282,9 @@ def _examinee_main(argv):
 
         return take(*a, **k)
 
-    home, seed, B, teach_ticks, settings, dotted, harness = argv
+    home, seed, B, teach_ticks, settings, dotted, harness, *rest = argv
+    if len(rest) > 1:
+        raise SystemExit("examinee: one optional served-sitting JSON argument at most")
     try:
         receipt = examinee_session(
             home,
@@ -1108,6 +1297,7 @@ def _examinee_main(argv):
             sys.stdout,
             take,
             harness,
+            served=json.loads(rest[0]) if rest else None,
         )
     except CrossingVoid as exc:  # C+D (b): a distinct status and marker the parent checks
         print(VOID_PREFIX + str(exc), file=sys.stderr, flush=True)

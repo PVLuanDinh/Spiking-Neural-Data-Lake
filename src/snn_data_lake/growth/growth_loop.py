@@ -2394,12 +2394,17 @@ class CanonicalGrowthAdapter:
         from snn_data_lake.readout.interaction_learning import text_features
 
         learner = self.learner
-        items = []
-        for text, label in zip(self._texts, self._labels, strict=True):
-            ranks = tuple(learner.encode(text_features(text, learner.n_in)))
-            drives = [learner._drive(n, list(ranks)) for n in learner.neurons]
-            onehot = [1.0 if c == label else 0.0 for c in learner.responses]
-            items.append((ranks, onehot, label_probabilities(drives)))
+
+        def frozen_items():
+            # G3 (m) r3 R3: read at EACH draw, so a served adapter's items are the served pairs then
+            items = []
+            for text, label in zip(self._texts, self._labels, strict=True):
+                ranks = tuple(learner.encode(text_features(text, learner.n_in)))
+                drives = [learner._drive(n, list(ranks)) for n in learner.neurons]
+                onehot = [1.0 if c == label else 0.0 for c in learner.responses]
+                items.append((ranks, onehot, label_probabilities(drives)))
+            return items
+
         responses = (0.0,) * len(learner.responses)
         pid = self.problem.id
         counter = ordinal = 0
@@ -2412,7 +2417,7 @@ class CanonicalGrowthAdapter:
             # still advance); a journaled draw counter is the upgrade if a carried lake needs it
             counter = max(counter, ledger.next_unit_id())
             ordinal = max(ordinal, sum(r["problem_id"] == pid for r in ledger.units()))
-            units = []
+            units, items = [], frozen_items()
             for i in range(int(count)):
                 # a string stream key: no draw can land on a registered integer seed (the old
                 # `self.seed + counter` block check is moot; self.seed is checked at __init__)
@@ -2874,8 +2879,8 @@ class ServedGrowthAdapter(GeneratedGrowthAdapter):
         owner, feed, taught, right = binding["owner"], self._schedule.feed, [], True
         while True:
             msg = self._pull()
-            if msg[0] == "closed":
-                raise SittingClosed(msg[1])
+            if msg[0] in ("closed", "spent"):  # spent: B stopped the scorer's teach (not terminal)
+                raise SittingClosed(msg[-1])
             kind, turns = msg
             if kind == "read" and taught:
                 self._pending = msg
@@ -2915,6 +2920,8 @@ class ServedGrowthAdapter(GeneratedGrowthAdapter):
             msg = self._pull()
             if msg[0] == "closed":
                 return msg[1]
+            if msg[0] == "spent":
+                continue
             feed.reply(self._turn(owner, actor, msg[0], msg[1], teach=True))
 
 

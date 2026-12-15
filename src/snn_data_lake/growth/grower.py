@@ -1620,7 +1620,12 @@ class Grower:
         caller poses again with the SAME factory, arm and k (a differing one is refused) and the loop
         resumes from the ledger's rows. Refused on the LIVE home until T6c's guard routing lands and the
         owner has said yes."""
-        from snn_data_lake.growth.growth_loop import CanonicalGrowthAdapter, GeneratedGrowthAdapter
+        from snn_data_lake.growth.growth_loop import (
+            CanonicalGrowthAdapter,
+            GeneratedGrowthAdapter,
+            ScorerSchedule,
+            ServedGrowthAdapter,
+        )
 
         if self.percept is None or getattr(owner, "grower", None) is not self:
             raise AdmissionRefused("a taught problem is posed on the Brain whose grower this is")
@@ -1642,7 +1647,17 @@ class Grower:
                 "GATE10_REFUSED: a canonical-adapter run with diagnosis on certifies the chat "
                 "learner, not the taught learner; only a run marked uncounted=True may run"
             )
-        loop.setdefault("n_codes", problem.n_teach_codes(factory["seed"]))
+        served = type(teach_schedule) is ScorerSchedule  # G3 (m): a sealed sitting's pose
+        if served:
+            if loop.get("held"):
+                raise AdmissionRefused("SERVED: no held problems on a served sitting ((m) r4 R1')")
+            if problem.id in ledger.problem_ids():
+                raise AdmissionRefused(
+                    f"SERVED: {problem.id!r} was already run on this home ((n) N9: refused)"
+                )
+            loop["n_codes"], loop["served"] = teach_schedule.n_codes, True  # never the items
+        else:
+            loop.setdefault("n_codes", problem.n_teach_codes(factory["seed"]))
         # ruling S (A+B 2026-12-06 05:52Z): the projection table covers the problem's LIFETIME births,
         # refusals included. Ordinals are spent like ids, never reused (ruling (b)); every birth is
         # charged by a spend row before any trial op, and the row stands for a refused or concurrent
@@ -1667,7 +1682,9 @@ class Grower:
             )
         # G3 amendment (l): a generated id binds through the generated adapter (its own identity check)
         kind = (
-            GeneratedGrowthAdapter
+            ServedGrowthAdapter
+            if served
+            else GeneratedGrowthAdapter
             if getattr(problem, "kind", None) == "gen"
             else CanonicalGrowthAdapter
         )
