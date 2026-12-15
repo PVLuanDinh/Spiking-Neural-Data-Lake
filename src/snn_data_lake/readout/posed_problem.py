@@ -3263,6 +3263,7 @@ class PosedActor:
                 if credit is not False
                 else self._unit_credit(value, ranks, tau, afferents),
             )
+            self.port.prune_pending(tau)  # bounded carry: only arrivals a later read can feel
         self.clock, self.last_event_id = end, event_id
         return answer
 

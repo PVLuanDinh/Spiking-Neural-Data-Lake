@@ -248,6 +248,7 @@ CORE = [
     "readout.interaction_learning",
     "readout.block_rank",  # readout widening R2.1 BlockRankLearner (opt-in subclass; dated dormancy EXEMPT row); NO __main__ -- import smoke only; tests/test_block_rank_widening.py pins k=0 identity and the widen neutrality red
     "readout.posed_problem",
+    "readout.problem_generator_pure",  # G10 generator pure half (PR 86; renamed 2026-12-15 from readout.problem_generator, a bare-name clash with instruments.problem_generator); NO __main__ -- import smoke only; instruments.problem_generator's self-check and tests/test_problem_generator.py pin it
     "sensorimotor.recognizer_bank",
     "growth.neuron_zoo",
     "faculties.access_consciousness",

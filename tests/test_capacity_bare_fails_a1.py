@@ -4,7 +4,7 @@ Smoke reads use seed 11 only; no fixture seed is read here."""
 import pytest
 
 from snn_data_lake.instruments import g10_shared_weights as sw
-from snn_data_lake.readout import problem_generator as pg
+from snn_data_lake.readout import problem_generator_pure as pg
 
 
 def test_the_purity_digest_ignores_the_encode_record_and_a_read_keeps_it_equal():

@@ -40,7 +40,7 @@ import zlib
 from collections import namedtuple
 
 from snn_data_lake.readout import inseparable_problem as im
-from snn_data_lake.readout import problem_generator as pg
+from snn_data_lake.readout import problem_generator_pure as pg
 from snn_data_lake.readout.inseparable_problem import GOAL, GREET
 
 # distinct-from: instruments/inseparable_mapping.py -- (ii)'s generator and A1-A5, wrapped here as a Problem,

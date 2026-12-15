@@ -6270,6 +6270,8 @@ class Brain:
         source; lifting this needs its own design row)."""
         if "composite" in actor.factory:
             return None
+        if self.brain._ixn.tau != actor.reader.learner.tau:  # prune_pending's exactness premise
+            raise ValueError("G9 publish refused: chat tau differs from the actor's pruning tau")
         context = actor_context(actor)
         if self._g9_port_mode:
             context["out_eligible"] = [[False] * len(m) for m in context["out_eligible"]]
