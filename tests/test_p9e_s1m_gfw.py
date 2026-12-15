@@ -224,3 +224,37 @@ def test_b6_s1m_band_matches_the_incumbent_live_bind():
     lr = _learner()
     MarginTeacher(lr, cap=1, band=pp.S1M_BAND)
     assert lr._g9_reader_band == pp.canonical_out_w_max(len(LABELS), lr.seed)
+
+
+def test_m_r1_a_end_to_end_the_teacher_equals_a_bound_label_margin_v1_posed_reader(monkeypatch):
+    """M-R1 (a) end to end: a label_margin_v1 PosedActor taught two epochs of ii.twin through the
+    brain, and a MarginTeacher on a copy of its reader taken at bind, fed the same (features,
+    label) events in order: the same pre-teach answers and byte-identical final weights. Measured
+    2026-12-15: this fixture's right answers are thin (lead / m_r 0.26-0.85), so the margin step
+    runs; a teacher m_r at 0.5x fails this red, a closed mask on one neuron fails it too."""
+    from test_posed_reader_rule import _bind_marked, _epoch
+    from test_r2_replay_hydration import _private_brain
+
+    seen, real = [], pp.PosedActor._reader_label_1a
+
+    def spy(self, value, event_id, features, answer, label):
+        if self._teach_pass != "warm" and self is actor[0]:
+            seen.append((list(features), answer, label))
+        return real(self, value, event_id, features, answer, label)
+
+    actor = [None]
+    monkeypatch.setattr(pp.PosedActor, "_reader_label_1a", spy)
+    with _private_brain() as (brain, _):
+        _, _, a = _bind_marked(brain)
+        actor[0], lr = a, a.reader.learner
+        twin = SpikingInteractionLearner(list(lr.responses), lr.n_in, seed=lr.seed)
+        twin.load_state_dict(lr.state_dict())
+        assert _weights(twin) == _weights(lr)
+        born = _weights(lr)
+        for _ in range(2):
+            _epoch(brain, a, "ii.twin")
+        t = MarginTeacher(twin, cap=10**6)
+        assert t.m_r == a.factory["m_r"] and seen
+        answers = [t.teach_one(x, y) for x, _ans, y in seen]
+        assert answers == [ans for _x, ans, _y in seen]
+        assert _weights(twin) == _weights(lr) != born
