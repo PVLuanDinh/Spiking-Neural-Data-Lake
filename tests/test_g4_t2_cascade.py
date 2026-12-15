@@ -149,9 +149,10 @@ def test_self_check():
 
 
 def test_r4_grown_units_keep_planted_sources_only():
-    assert x.K == 2 and x.LINK_RULE == "keep" and x.GROWN_SOURCES is False
+    assert x.K == 2 and x.LINK_RULE == "keep1" and x.GROWN_SOURCES is False
     r = x.run_cell(DEV[1], "CORRECT", x.planted_record(), budget=3, epochs=1)
-    assert r["link_rule"] == "keep" and all(1 <= n <= 2 for n in r["links"])
+    assert r["link_rule"] == "keep1" and all(n == 1 for n in r["links"])
+    assert r["multi_link_units"] == 0 and "tie_broken_units" in r
     assert all(src < r["n_sheet"] for ids in r["sources"] for src in ids)  # planted units only
 
 
@@ -168,7 +169,7 @@ def test_keep_linked_keeps_the_label_separating_link_and_drops_the_decoys():
     assert gcas.keep_linked(_links((8, 0), (7, 0), (9, 0)), 12, items) == (0.0, 1.5, 0.0)
 
 
-def test_keep_linked_keeps_every_tie_and_always_keeps_one():
+def test_keep_linked_r4_keeps_every_tie():
     y = [(1.0, 0.0), (0.0, 1.0)] * 2
     items = [(yy, {1: 0 if yy[0] else None, 2: 0 if yy[1] else None, 3: 0}) for yy in y]
     assert gcas.keep_linked(_links((1, 0), (2, 0), (3, 0)), 12, items) == (1.5, 1.5, 0.0)
@@ -186,10 +187,10 @@ def test_keep_linked_counts_an_arrival_past_the_window_as_none():
 
 
 def test_r4_keep_rule_keeps_only_the_witness_on_a_forced_port_unit(monkeypatch):
-    monkeypatch.setattr(x, "LINK_RULE", "keep")
+    monkeypatch.setattr(x, "LINK_RULE", "keep1")
     p = x.run_cell(DEV[0], "PORT", x.planted_record(), k=4, budget=1, epochs=1)
     assert p["witness_draws"][0] == [0] and p["sources"][0] == [0]  # 3 kernel-drawn decoys dropped
-    assert p["witness_kept"][0] == [0] and p["reach_any"] == 1 and p["link_rule"] == "keep"
+    assert p["witness_kept"][0] == [0] and p["reach_any"] == 1 and p["link_rule"] == "keep1"
     monkeypatch.setattr(x, "LINK_RULE", "nope")
     with pytest.raises(ValueError, match="unknown link rule"):
         x.run_cell(DEV[0], "PORT", x.planted_record(), k=4, budget=1, epochs=1)
@@ -208,13 +209,46 @@ def test_keep_linked_never_keeps_an_inhibitory_link_and_refuses_bad_input():
 
 
 def test_keep_holds_reads_only_keep_port_rows():
-    row = {"cell": "PORT", "link_rule": "keep", "sources": [[0], [1]]}
-    assert x.keep_holds([row]) == {"holds": True, "units": 2}
+    row = {"cell": "PORT", "link_rule": "keep", "sources": [[0], [1]], "links": [1, 1]}
+    assert x.keep_holds([row]) == {"holds": True, "units": 2, "one_link": None}
     assert (
         x.keep_holds([{**row, "sources": [[0, 5]]}])["holds"] is False
     )  # a decoy beside the witness
-    assert x.keep_holds([{**row, "sources": []}]) == {
-        "holds": False,
-        "units": 0,
-    }  # no unit: never vacuous
-    assert x.keep_holds([{**row, "link_rule": "frozen"}]) == {"holds": None, "units": 0}
+    assert x.keep_holds([{**row, "sources": []}])["holds"] is False  # no unit: never vacuous
+    none = {"holds": None, "units": 0, "one_link": None}
+    assert x.keep_holds([{**row, "link_rule": "frozen"}]) == none
+    one = {**row, "link_rule": "keep1"}
+    assert x.keep_holds([one])["one_link"] is True
+    assert x.keep_holds([{**one, "links": [1, 2]}])["one_link"] is False  # keep1's own red
+
+
+def _tie_items():
+    y = [(1.0, 0.0), (0.0, 1.0)] * 2
+    return [
+        (yy, {s: 0 if yy[0] else None for s in (4, 5, 6, 7)}) for yy in y
+    ]  # four equal witnesses
+
+
+def test_r5_tie_break_keeps_one_seeded_pick_independent_of_order():
+    links = _links((4, 0), (5, 0), (6, 0), (7, 0))
+    picks = {}
+    for seed in range(40):
+        lw = gcas.keep_linked(links, 12, _tie_items(), tie_seed=f"g4t2/tie:{seed}:9")
+        assert sum(v != 0.0 for v in lw) == 1
+        rev = gcas.keep_linked(links[::-1], 12, _tie_items(), tie_seed=f"g4t2/tie:{seed}:9")
+        assert lw == rev[::-1]  # the pick does not depend on the order the links come in
+        picks[seed] = links[[v != 0.0 for v in lw].index(True)].source
+    assert len(set(picks.values())) > 1 and any(p != 4 for p in picks.values())  # not lowest-id
+    again = gcas.keep_linked(links, 12, _tie_items(), tie_seed="g4t2/tie:0:9")
+    assert links[[v != 0.0 for v in again].index(True)].source == picks[0]  # same seed, same pick
+
+
+def test_r5_tie_break_skips_inhibitory_and_keeps_one_when_nothing_informs():
+    inh = gcas.Link(9, -1, -1.5, 0, 0.0, 300.0)
+    lw = gcas.keep_linked([inh, *_links((4, 0), (5, 0))], 12, _tie_items(), tie_seed="t")
+    assert lw[0] == 0.0 and sum(v != 0.0 for v in lw) == 1
+    flat = [(yy, {3: 0, 4: None}) for yy, _ in _tie_items()]
+    assert (
+        sum(v != 0.0 for v in gcas.keep_linked(_links((3, 0), (4, 0)), 12, flat, tie_seed="t")) == 1
+    )
+    assert gcas.keep_linked(_links((3, 0), (4, 0)), 12, flat) == (1.5, 1.5)  # r4: every tie kept

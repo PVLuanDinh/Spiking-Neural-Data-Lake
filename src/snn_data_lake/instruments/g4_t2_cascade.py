@@ -51,6 +51,7 @@ from snn_data_lake.growth.grown_cascade import (
     depth_of,
     fit_linked,
     keep_linked,
+    keep_scores,
     link_distance_um,
 )
 from snn_data_lake.growth.grown_code import GrownUnit
@@ -99,7 +100,9 @@ FIT_EPOCHS, FIT_ETA = 0, 0.05
 #: FIT_EPOCHS (r4: FIT_EPOCHS > 0 alone no longer selects the fit; re-running r1 needs LINK_RULE = "fit" too);
 #: "keep" = grown_cascade.keep_linked (the links whose arrival best separates the taught labels
 #: stay at w0, the rest drop). design section 14.
-LINK_RULE = "keep"
+#: r5 (section 15): "keep1" = KEEP with ONE tied draw kept, picked label-blind by
+#: random.Random(f"g4t2/tie:{seed}:{unit_id}") (CORRECT and its twins share the stream: same seed and unit ids).
+LINK_RULE = "keep1"
 #: r3: grown relays are never drawn as sources (r2 on 10584: grown units entered the pool at the site and took
 #: the draws, CORRECT drew no witness in 64; a relay of a relay adds no feature at K = 1). design section 9.
 GROWN_SOURCES = False
@@ -196,10 +199,11 @@ def _install(arm, planted, grown, first_grown):
     ]
 
 
-def grow_unit(arm, label, sources, by_label, ids, record):
+def grow_unit(arm, label, sources, by_label, ids, record, stats=None):
     """One link-only grown unit: links to `ids` (kernel-drawn) start at w0. LINK_RULE "frozen" (r2/r3, or "fit"
     with FIT_EPOCHS == 0) keeps them there; "fit" fits them by fit_linked on the taught items with every input
-    line masked; "keep" (r4) keeps the links keep_linked scores best on the taught items. Zero weights are
+    line masked; "keep" (r4) keeps the links keep_linked scores best on the taught items; "keep1" (r5) keeps
+    one of them, picked label-blind (section 15); `stats["tied"]` counts tied units. Zero weights are
     dropped (a zero link is refused). Checked by check_links either way."""
     by_id = {u.unit_id: u for u in sources}
     ups = um_per_step(record)
@@ -216,8 +220,13 @@ def grow_unit(arm, label, sources, by_label, ids, record):
     for ranks, y, p in arm.trace_items():
         t = cascade_latencies(sources, ranks, tau, requested=sorted(ids))
         items.append((ranks, y, p, {i: t[i] for i in ids}))
-    if LINK_RULE == "keep":
-        lw = keep_linked(links, WINDOW, [(y, src_t) for _, y, _, src_t in items])
+    if LINK_RULE in ("keep", "keep1"):
+        kept_items = [(y, src_t) for _, y, _, src_t in items]
+        if stats is not None:  # r5 fold B4: units where more than one draw tied at the top score
+            sc = [v for v in keep_scores(links, WINDOW, kept_items) if v is not None]
+            stats["tied"] += bool(sc) and sum(v >= max(sc) - 1e-12 for v in sc) > 1
+        tie_seed = f"g4t2/tie:{arm.seed}:{uid}" if LINK_RULE == "keep1" else None
+        lw = keep_linked(links, WINDOW, kept_items, tie_seed=tie_seed)
         links = tuple(replace(lk, weight=v) for lk, v in zip(links, lw, strict=True) if v != 0.0)
         return _checked(arm, uid, links, by_id)
     if LINK_RULE != "fit":
@@ -268,7 +277,7 @@ def run_cell(seed, cell, record, *, k=K, budget=BUDGET, epochs=EPOCHS, go=False,
     check_seed(seed, go)
     if cell not in CELLS:
         raise ValueError(f"unknown PC-X cell {cell!r}")
-    if LINK_RULE not in ("frozen", "fit", "keep"):
+    if LINK_RULE not in ("frozen", "fit", "keep", "keep1"):
         raise ValueError(f"unknown link rule {LINK_RULE!r}")
     learner = tp.canonical_incumbent(seed)
     learner.stack = None
@@ -308,7 +317,7 @@ def run_cell(seed, cell, record, *, k=K, budget=BUDGET, epochs=EPOCHS, go=False,
         "n_sheet": first,
         "link_rule": LINK_RULE,
     }
-    drawn_witness, kept_witness = [], []
+    drawn_witness, kept_witness, stats = [], [], {"tied": 0}
     reach, reach_any, reach_any_drawn = None, None, None
 
     def done(**more):
@@ -320,6 +329,9 @@ def run_cell(seed, cell, record, *, k=K, budget=BUDGET, epochs=EPOCHS, go=False,
             "witness_draws": drawn_witness,
             "witness_kept": kept_witness,  # per unit, the witness ids its kept links read
             "multi_link_units": sum(len(u.pre) > 1 for u in grown),  # ties kept as an OR (fold A5)
+            "tie_broken_units": stats[
+                "tied"
+            ],  # r5: units whose draws tied (keep1 keeps one of them)
             "links": [len(u.pre) for u in grown],
             "sources": [[lk.source for lk in u.pre] for u in grown],
             **more,
@@ -342,7 +354,7 @@ def run_cell(seed, cell, record, *, k=K, budget=BUDGET, epochs=EPOCHS, go=False,
             current.get(u.unit_id, u) for u in grown
         ]
         try:
-            grown.append(grow_unit(arm, g, population, by_label, ids, record))
+            grown.append(grow_unit(arm, g, population, by_label, ids, record, stats))
         except ValueError as refused:  # e.g. a chain past the window: a refused row, never a crash
             kept_witness.append(
                 None
@@ -369,13 +381,18 @@ def keep_holds(rows):
     """r4 lens A fold 3, the KEEP claim's own red (separate from the PORT bar): every PORT row under KEEP kept the
     forced witness ALONE on each forced unit it grew (unit t reads witness t only). Returns {"holds": None when no
     row ran KEEP, False when a KEEP PORT row grew no unit, "units": forced units checked}. When PORT solves at
-    U = 1 only witness 0's unit exists, so the red then covers witness 0 alone (section 7)."""
-    port = [r for r in rows if r["cell"] == "PORT" and r.get("link_rule") == "keep"]
+    U = 1 only witness 0's unit exists, so the red then covers witness 0 alone (section 7). r5 ("keep1") adds
+    "one_link": every keep1 row's units hold at most one link (None when no row ran keep1); a forced witness
+    that ties a decoy and is not picked fails `holds` -- the claim failing, not a bug (section 15)."""
+    keep = [r for r in rows if r.get("link_rule") in ("keep", "keep1")]
+    port = [r for r in keep if r["cell"] == "PORT"]
+    one = [r for r in keep if r["link_rule"] == "keep1"]
+    one_link = all(n <= 1 for r in one for n in r["links"]) if one else None
     if not port:
-        return {"holds": None, "units": 0}
+        return {"holds": None, "units": 0, "one_link": one_link}
     forced = [(t, srcs) for r in port for t, srcs in enumerate(r["sources"][:2])]
     ok = all(r["sources"] for r in port) and all(srcs == [t] for t, srcs in forced)
-    return {"holds": ok, "units": len(forced)}
+    return {"holds": ok, "units": len(forced), "one_link": one_link}
 
 
 def reading(rows):
