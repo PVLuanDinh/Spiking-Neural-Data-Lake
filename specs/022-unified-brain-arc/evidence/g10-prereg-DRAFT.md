@@ -2364,3 +2364,42 @@ arms, shams and controls apart from seed-derived fields (N37.6).
   `_g9_port_join`, with the shared-admit judge limited to the served id; the examinee boots with the home's port
   setting (engine_generation.py:383; replay refuses a mismatch, brain.py:6755-6763). Until built, the `cap4d` stream
   is BLOCKED (N36.2's terminal rule).
+
+**N39.4 Dated line (2026-12-15, PRE-DATA; the build's lens A and lens B round 2, both CONFIRM WITH FOLDS, folded).**
+Build: PR 103 (branch claude/project-thread-47j6si-t6bm), on G3's PR 102 B1, B2 and B4. Nothing is run under it.
+1. **Board claim and HMAC range.** A run's admission board claim is [a, b), with 9000 <= a, b <= 10000 and
+   b - a >= 15. N37.2's HMAC range is [lo, hi) = [a, b - 14). An admission seed s places its batch ordinals 0-14
+   at s .. s + 14 (G3 B4, `per_problem_ledger`). N39.1 item 4 bounds a problem at 135 / 9 = 15 batches, so
+   every batch seed lies in the board claim. This supersedes N39.3 B4's "[a, a + 15)" and N37.2's "[lo, hi) is
+   the claimed sub-range". The binder takes the board claim and refuses any other shape (R7,
+   `check_admission_claim`). Its golden: K = 32 zero bytes, `gen.cap4d.v1.w0.i0`, board claim (9500, 9614),
+   giving 9521.
+2. **Order of the receipt checks.** The order is job HMAC, then the admission-seed echo (R5 transport), then the
+   witness, then the served receipt fields. The pose's own use of the seed is shown by a `make_admission` spy on
+   the real 4-argument pose (R5).
+3. **K is owed by the run driver** (not built). The driver must:
+   - draw K with `secrets.token_bytes(32)` once per run seed;
+   - pass the same K and board claim to every arm's, sham's and control's binder, both KEEP sides, the A/A forks
+     and the redraws;
+   - write sha256(K) to the run log before the first sitting, and refuse a sitting without that line;
+   - write K to its store only after the run;
+   - claim [a, b) fresh per run on the board.
+
+   Reds owed with it: two binders given the same K and claim give equal admission seeds; K appears in no argv,
+   receipt, row or `verdicts.jsonl` (R10's other half).
+4. **A3: refused-actor VOIDs.** A served sitting refused because of a refused actor (G3 D7': `_g9_refused`
+   non-empty at boot or in the sitting) is a SEED VOID of that run seed for EVERY arm, sham and control.
+   - It is counted once per run seed, and reported per arm with the arm and sitting (KEEP, EXAM, A/A, redraw)
+     where it first fired.
+   - No arm's rows from that seed enter any contrast.
+   - Each arm's VOID count is reported beside its solved count and `judge_skipped`.
+   - The seed is not redrawn under the same K; its replacement is a new run seed under N37.2.
+   - No VOID-rate bound exists in N36-N38, so a difference in VOID rates between arms is reported and never
+     scored as an effect.
+5. **Disclosed.**
+   - A batch refused before any birth row is written does not advance `problem_batches`, so the next batch reuses
+     that ordinal's placement seed. Arms with different refusal histories can therefore leave common random numbers
+     from that batch on.
+   - `served_pose=None` on a run with `cap4d` ids refuses at the first dense sitting, not at construction:
+     the binder's problem lists are per-generation callables.
+   - R4's unit check (one scorer presentation = one actor teach) is owed with the served KEEP end-to-end red.
