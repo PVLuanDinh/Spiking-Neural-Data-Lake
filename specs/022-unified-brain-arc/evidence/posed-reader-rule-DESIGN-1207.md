@@ -390,3 +390,28 @@ R-NO-CLIP (posed reader has stack None and naca None; `label_band` None). Plus s
   - DATED CHANGE to band red `test_14b`: the live home now refuses a banded rule bind with READER_RULE_DORMANT, and the bind is taken off the live home.
   - The dormant message no longer says "until the band lands", since the band is on PR 23. It now reads "no live caller yet (dormant landing; the first live use is Luan's)".
   - Drivers: `tests/posed_reader_rule_run.py` (spent record) and `tests/posed_reader_band_stageA.py` now add the registered cap to their marked binds. Both changes are post-run and recorded here. Run 50182 ran before the cap existed. The values match its frozen caps: L1 400 epochs = 1,600 events; L3 on c1d is 12,800, above its frozen epochs.
+
+## 16. Documented exception: a compose problem's Q reads by `label_1a` (dated 2026-12-15, G10; CONFIRMED by lenses A and B with folds)
+
+- **The exception.** Q of a compose problem (`cq.and`, `cq.null`; constant cue "rum ten", `w_feed` 0) reads by
+  `label_1a`, not `label_margin_v1`. Source: `g10-composite-answer-label-DESIGN-1215.md` section 10 r3.2
+  (CONFIRMED by lenses A and B, docs PR 92 36884a8c5).
+- **Why.** `label_margin_v1` / `label_1a_margin` count the reader's margin with the out term excluded. On a constant
+  cue with `w_feed` 0 the features never change, so the margin can never hold on both labels and the reader
+  ping-pongs. `label_1a` is answer-gated and counts the out term.
+- **Scope.** The code's `reader_teach` check (`posed_problem.py` ~1018-1024) admits `label_1a` and
+  `label_1a_margin` on any composite factory (c1d included). This line licenses compose Q only; every other posed
+  problem, other composites included, keeps sec 2's rule.
+- **Never the live home.** Q's Brain is a scratch home. On the live home READER_RULE_LIVE (sec 12; `_g9_trace_marker`,
+  brain.py ~8409-8417) refuses this bind, and an unbanded Q would also meet READER_BAND_LIVE (~8418-8421).
+  READER_RULE_DORMANT (sec 15) fires only on `label_margin_v1` and does not apply. The red-3 driver (draft PR 99,
+  `tests/cq_red3.py`) runs on a throwaway home (`require_isolated_home`).
+- **What secs 2, 14 and 15 do not cover here (named departures).** A `label_1a` bind carries no `teach_cap` and no
+  `m_r` (refused if it does, `posed_source` ~1063-1081); the band is not required and the red-3 binds carry none. So
+  sec 14's POSED_TEACH_CAP stop and sec 15's `unsolved_at_teach_cap` report and boot line do not cover Q, and Q is
+  not band-clipped. Q's effort is bounded by the driver's Q_TEACHES (240). Q's results are labelled "label_1a, out
+  term included, no margin floor" and "unclipped reader" unless banded. Sec 2's certifiability reason (3) is not
+  claimed for Q.
+- **Evidence it is needed and works (planted parts, not a counted run).** Red 3 JUDGE passed 8 of 8 at
+  Q_TEACHES 240, out step x2, born 0.3, w0 0.35 with Q on `label_1a` (docs PR 92 a970d7972,
+  `g10-cq-red3/PRE-SURVIVORS.md`).
