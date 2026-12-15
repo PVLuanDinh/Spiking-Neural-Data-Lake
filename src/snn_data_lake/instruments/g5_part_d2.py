@@ -1220,7 +1220,42 @@ def teach_q_compose(brain, seed, problem, n=Q_TEACHES):
     episodes of ITS item (`items_in_order`, 2.19.1), never by index modulo length. -> (actor, items)."""
     import math
 
+    from snn_data_lake.growth.grown_code import _drive
+    from snn_data_lake.readout import posed_problem as pp
     from snn_data_lake.readout.taught_problems import part_episode
+
+    # 7m fold: G10 r3.4's per-teach trace (as its red-3 driver records it, PR 99 01081bb4b): did Q's unit
+    # reach threshold on the teach, and how many keyed rows of each part did the teach change
+    trace = []
+    real_eff = pp.PosedActor._effect_read_teach
+
+    def eff(self, value, event_id, features, ranks, crossing, tau, afferents, delivered):
+        mine = self.factory.get("problem_id") == problem.id and value["op"] == "teach"
+        if mine:
+            (u,) = self.units
+            peak = max(
+                _drive(u, ranks, tau, t, afferents=afferents) for t in range(1, u.window + 1)
+            )
+            w_before = list(self.port.weights)
+            ans = self.reader.learner.respond(features)
+        r = real_eff(self, value, event_id, features, ranks, crossing, tau, afferents, delivered)
+        if mine:
+            kd = _keyed(self)
+            trace.append(
+                {
+                    "fired": peak >= u.threshold,
+                    "right": ans == value["turns"][-1][2],
+                    "events": {
+                        p: sum(
+                            1
+                            for k, src, _t in kd
+                            if src.startswith(p) and self.port.weights[k] != w_before[k]
+                        )
+                        for p in Q_PARTS
+                    },
+                }
+            )
+        return r
 
     epochs = math.ceil(n / len(problem.items(seed, "teach")))
     q_eps = [ep for epoch in problem.teach_epochs(seed, epochs) for ep in epoch]
@@ -1228,24 +1263,38 @@ def teach_q_compose(brain, seed, problem, n=Q_TEACHES):
     if len(q_eps) != len(items):
         raise D2Refused("items_in_order and teach_epochs disagree in length")
     steps = []
-    for i in range(n):
-        q = brain._g9_actors[problem.id]
-        before = [q.port.weights[k] for k, _s, _t in _keyed(q)]
-        brain.learn_part_d_episode(
-            problem.id,
-            q_eps[i],
-            neuron_mask=[True] * len(q.reader.learner.neurons),
-            return_mask=[True] * len(q.port.rows),
-            return_neutered=False,
-            part_turns=[part_episode(part, x) for part, x in problem.part_items(items[i])],
-        )
-        _no_fault(brain, seed, "teach Q")
-        q = brain._g9_actors[problem.id]
-        steps += [
-            abs(q.port.weights[k] - w)
-            for (k, _s, _t), w in zip(_keyed(q), before, strict=True)
-            if q.port.weights[k] != w
-        ]
+    pp.PosedActor._effect_read_teach = eff
+    try:
+        for i in range(n):
+            q = brain._g9_actors[problem.id]
+            before = [q.port.weights[k] for k, _s, _t in _keyed(q)]
+            brain.learn_part_d_episode(
+                problem.id,
+                q_eps[i],
+                neuron_mask=[True] * len(q.reader.learner.neurons),
+                return_mask=[True] * len(q.port.rows),
+                return_neutered=False,
+                part_turns=[part_episode(part, x) for part, x in problem.part_items(items[i])],
+            )
+            _no_fault(brain, seed, "teach Q")
+            q = brain._g9_actors[problem.id]
+            steps += [
+                abs(q.port.weights[k] - w)
+                for (k, _s, _t), w in zip(_keyed(q), before, strict=True)
+                if q.port.weights[k] != w
+            ]
+    finally:
+        pp.PosedActor._effect_read_teach = real_eff
+    per = len(problem.items(seed, "teach"))
+    first2 = trace[: 2 * per]  # epochs 0-1
+    right = [sum(t["right"] for t in trace[e : e + per]) for e in range(0, len(trace), per)]
+    teach_q_compose.last_trace = {
+        "right_per_epoch": right,
+        "first_all_right_epoch": next((e for e, v in enumerate(right) if v == per), None),
+        "fired_epochs01": sum(t["fired"] for t in first2),
+        "events_epochs01": {p: sum(t["events"][p] for t in first2) for p in Q_PARTS},
+        "teaches_traced": len(trace),
+    }
     # the credit step (G10 r3.5's unit): the smallest per-row keyed change a teach made (None if none)
     teach_q_compose.last_credit_step = min(steps) if steps else None
     return brain._g9_actors[problem.id], items[:n]
@@ -1415,6 +1464,7 @@ def compose_dev(
             w_bind = [q.port.weights[k] for k, _s, _t in _keyed(q)]
             q, taught_items = teach_q_compose(brain, seed, problem, teaches)
             rec["credit_step"] = teach_q_compose.last_credit_step
+            rec["teach_trace"] = teach_q_compose.last_trace
             rec["taught_cells"] = sorted({cq_cell(it) for it in taught_items})
             rec["max_dw"] = max(
                 abs(q.port.weights[k] - w) for (k, _s, _t), w in zip(_keyed(q), w_bind)
@@ -1501,91 +1551,163 @@ def _plant_parts(brain, seed, problem):
 
 
 # ---- counted D2 on cq.and (design 7l-7m; SEEDS.md lines 159/166 and 167) ------------------------------
-CQ_PC_SEEDS = tuple(range(50468, 50476))  # D2-PC' (SEEDS.md line 167); runs before any counted seed
+# D2-PC' block: line 167 (50468-50475) PROPOSED extended to 50468-50479 so that 8 seeds pass the label screen
+CQ_PC_SEEDS = tuple(range(50468, 50480))
 CQ_FIXTURE = (9901, 9902, 9903)  # exposed dev seeds inside G3's SEED_BLOCK, never counted
 CQ_READ_N = 8
+# 7m fold (plan HIGH 2): the learner-free label screen, computed from labels only and committed pre-data;
+# a red recomputes it. Screened seeds are skipped (never run) and reported.
+CQ_SCREENED = frozenset({9534, 9539, 50470, 50473, 50474, 50475})
+
+
+def _stamp(rec):
+    rec["code_sha256"] = _file_sha()
+    return rec
 
 
 def cq_pc_seed(seed):
     """One D2-PC' seed: cq.and at the pin with PLANTED parts -> its record (verdict by cq_seed_met)."""
-    return compose_dev(seed, "cq.and", planted=True)
+    return _stamp(compose_dev(seed, "cq.and", planted=True))
 
 
-def read_cq_pc(records):
-    """D2-PC' MET iff every seed is MET (a positive control has no majority rule)."""
+def _one_sha(records):
+    shas = {r.get("code_sha256") for r in records}
+    if len(shas) != 1 or None in shas:
+        raise D2Refused(
+            f"records come from more than one code sha (or none): {sorted(map(str, shas))}"
+        )
+    return shas.pop()
+
+
+def read_cq_pc(records, expect_sha=None):
+    """D2-PC' MET iff every screen-passing seed is MET, at least CQ_READ_N of them, each planted cq.and
+    from one code sha (`expect_sha` when given). A positive control has no majority rule and no reserve."""
     if not records:
         raise D2Refused("no D2-PC' record to read")
-    rows = {r["seed"]: r.get("verdict") for r in records}
+    ran = [r for r in records if not r.get("screened")]
+    sha = _one_sha(ran)
+    if expect_sha is not None and sha != expect_sha:
+        raise D2Refused(f"D2-PC' records are from {sha[:8]}, not {expect_sha[:8]}")
+    bad_shape = [
+        r["seed"] for r in ran if r.get("planted") is not True or r.get("problem_id") != "cq.and"
+    ]
+    rows = {r["seed"]: r.get("verdict") for r in ran}
     return {
-        "CQ-CONTROL": all(v == "MET" for v in rows.values()),
+        "CQ-CONTROL": not bad_shape
+        and len(ran) >= CQ_READ_N
+        and all(v == "MET" for v in rows.values()),
         "per_seed": rows,
+        "screened": sorted(r["seed"] for r in records if r.get("screened")),
+        "not_planted_cq_and": bad_shape,
         "reasons": {
             r["seed"]: r.get("verdict_reasons")
             or r.get("refused")
             or r.get("void")
             or r.get("reason")
-            for r in records
+            for r in ran
             if r.get("verdict") != "MET"
         },
+        "code_sha256": sha,
         "label": cq_label(CQ_OUT_STEP),
         "note": "planted part answers; a positive control of the instrument, credits nothing to PD-R4",
     }
 
 
 def cq_counted_seed(seed):
-    """One counted seed: cq.and and its null cq.null, each on its own throwaway Brain."""
-    return {"seed": seed, "and": compose_dev(seed, "cq.and"), "null": compose_dev(seed, "cq.null")}
+    """One counted seed: cq.and and its null cq.null, each on its own throwaway Brain. Each half is kept
+    even when the other raises (code HIGH 2): an error in a half is recorded in that half."""
+    out = {"seed": seed}
+    for key, pid in (("and", "cq.and"), ("null", "cq.null")):
+        try:
+            out[key] = compose_dev(seed, pid)
+        except Exception as exc:
+            out[key] = {"seed": seed, "problem_id": pid, "error": f"{type(exc).__name__}: {exc}"}
+    return _stamp(out)
 
 
 def cq_seed_read(rec):
-    """A counted seed is READ iff its cq.and verdict is MET or NOT MET (not NOT READ, refused or VOID)."""
+    """A counted seed is READ iff its cq.and verdict is MET or NOT MET (not NOT READ, refused, VOID,
+    errored or screened)."""
     return rec.get("and", {}).get("verdict") in ("MET", "NOT MET")
 
 
 def cq_null_exercised(null):
-    """A null seed is exercised iff its parts are exact and its 7k preconditions hold."""
-    pre = null.get("preconditions") or {}
-    return bool(null.get("parts_exact")) and bool(pre) and all(pre.values())
+    """G10 r3.4's test (red-3 `null_read`): Q's unit reached threshold on a teach in epochs 0-1 and each
+    part had at least 2 gross credit events there; plus parts exact and a credit step (signatures need
+    it). A null missing any of these is NOT exercised."""
+    tr = null.get("teach_trace") or {}
+    ev = tr.get("events_epochs01") or {}
+    return (
+        bool(null.get("parts_exact"))
+        and isinstance(null.get("credit_step"), float)
+        and null.get("null_signatures") is not None
+        and tr.get("fired_epochs01", 0) >= 1
+        and set(ev) == set(Q_PARTS)
+        and all(v >= 2 for v in ev.values())
+    )
 
 
-def read_cq_counted(records):
-    """Block read (design 7m): the first CQ_READ_N READ seeds in run order (confirmatory, then reserve
-    ascending). Pooled (c) = pooled_shuffled over those seeds' cq.and part cells (16). MET iff 8 read seeds, pooled
-    passes and every read seed is MET. Answer-specific iff MET, no null LEAK, and every exercised null shows
-    neither signature. Any null LEAK = VOID (an instrument red)."""
-    read = [r for r in records if cq_seed_read(r)][:CQ_READ_N]
+def _null_leak(null):
+    """LEAK is judged only where the null's parts are exact (delivery = truth); else reported, never LEAK."""
+    return bool(null.get("parts_exact")) and bool(null.get("leak"))
+
+
+def read_cq_counted(records, expect_sha=None):
+    """Block read (design 7m r1): the first CQ_READ_N READ seeds in run order (confirmatory, then reserve
+    ascending; screened seeds never run). Pooled (c) = pooled_shuffled over those seeds' cq.and part
+    cells (16). PD-R4: VOID on any null LEAK on any run seed, or on a READ seed whose null errored, refused
+    or VOIDed; NOT READ with fewer than 8 READ or pooled (c) failing; MET iff all 8 MET; else NOT MET.
+    Answer-specific iff MET, all 8 read seeds' nulls EXERCISED with neither signature, and the nulls'
+    own pooled (c) (16 cells) passes. One code sha across records (`expect_sha` when given)."""
+    ran = [r for r in records if not r.get("screened")]
+    sha = _one_sha(ran)
+    if expect_sha is not None and sha != expect_sha:
+        raise D2Refused(f"counted records are from {sha[:8]}, not {expect_sha[:8]}")
+    read = [r for r in ran if cq_seed_read(r)][:CQ_READ_N]
     pooled = pooled_shuffled([r["and"] for r in read])
+    nulls = {r["seed"]: r.get("null", {}) for r in read}
     out = {
         "read_seeds": [r["seed"] for r in read],
+        "spent_seeds": [r["seed"] for r in ran],
+        "screened": sorted(r["seed"] for r in records if r.get("screened")),
         "not_read": {
             r["seed"]: r.get("and", {}).get("verdict_reasons")
             or r.get("and", {}).get("refused")
             or r.get("and", {}).get("void")
+            or r.get("and", {}).get("error")
             or r.get("reason")
-            for r in records
+            for r in ran
             if not cq_seed_read(r)
         },
         "per_seed": {r["seed"]: r["and"]["verdict"] for r in read},
+        "met_reasons": {r["seed"]: r["and"].get("verdict_reasons") for r in read},
         "accuracy": {r["seed"]: r["and"].get("accuracy") for r in read},
         "nulls": {
-            r["seed"]: {
-                "exercised": cq_null_exercised(r["null"]),
-                "signatures": r["null"].get("null_signatures"),
-                "leak": r["null"].get("leak"),
+            s: {
+                "exercised": cq_null_exercised(n),
+                "signatures": n.get("null_signatures"),
+                "leak": _null_leak(n),
+                "broken": any(k in n for k in ("error", "refused", "void")) or "accuracy" not in n,
             }
-            for r in read
+            for s, n in nulls.items()
         },
+        "leaks": sorted(r["seed"] for r in ran if _null_leak(r.get("null", {}))),
         "pooled_shuffled": pooled,
+        "null_pooled_shuffled": pooled_shuffled([n for n in nulls.values()]),
+        "code_sha256": sha,
         "label": cq_label(CQ_OUT_STEP),
     }
-    if any(n["leak"] for n in out["nulls"].values()):
+    if out["leaks"] or any(n["broken"] for n in out["nulls"].values()):
         out["PD-R4"] = "VOID"
     elif len(read) < CQ_READ_N or not pooled.get("passed"):
         out["PD-R4"] = "NOT READ"
     else:
         out["PD-R4"] = "MET" if all(v == "MET" for v in out["per_seed"].values()) else "NOT MET"
-    out["answer_specific"] = out["PD-R4"] == "MET" and all(
-        not n["signatures"] for n in out["nulls"].values() if n["exercised"]
+    out["answer_specific"] = (
+        out["PD-R4"] == "MET"
+        and len(out["nulls"]) == CQ_READ_N
+        and all(n["exercised"] and n["signatures"] == [] for n in out["nulls"].values())
+        and out["null_pooled_shuffled"]["passed"]
     )
     return out
 
@@ -1715,41 +1837,71 @@ def cq_tshuf_delivery(delivered, shift=CQ_SHIFT):
     return [delivered[(j + shift) % n] for j in range(n)]
 
 
-def cq_seed_met(rec):
-    """One cq.and seed under MET r2 (7k r1 + G10 r1 items 2, 5 and r2 items 2-3) -> (verdict, reasons).
-    `rec`: "labels" (true cq.and label per distinct pair, read order), "delivered" ((xor, twin) answers
-    per pair as delivered at Q's read), "answers" {arm: [answer per pair]} for INTACT, NEUTER, RESET,
-    TSHUF, "role" (Q unit's recorded out role or None), "dw" {part: w[part:GOAL] - w[part:GREET]},
-    "parts_exact" (each part's cold held read equals its label on every item, before teach and at read),
-    and "preconditions" (the 7k per-seed preconditions, all True). Verdicts: NOT READ (a precondition
-    failed, no role, or the shift leaves the label pattern unchanged), MET, NOT MET."""
+CQ_Q_INDEPENDENT = ("parts_release", "restored", "consistent")  # 7m fold: NOT READ causes free of Q
+CQ_Q_DEPENDENT = (
+    "weights_moved",
+    "out_positive",
+    "tshuf_material",
+)  # failing = NOT MET, never NOT READ
+
+
+def cq_seed_met(rec, planted_role="NOT_AND"):
+    """One cq.and seed under MET r3 (7m, folding both readers) -> (verdict, reasons). NOT READ only for
+    causes that do not depend on Q: parts not exact on every item (before teach and at read), part release
+    (a)/(b)/(d), restored or consistent false, or the learner-free label screen (the shifted delivery's
+    AND equals the labels). Every other failure, including Q's own preconditions (weights moved, out
+    positive, TSHUF material) and a lost role, is NOT MET with its reason. MET iff: INTACT is the truth;
+    TSHUF follows the shift; INTACT differs from NEUTER, RESET and TSHUF; Q's role is the PLANTED role;
+    each part's net dw has the planted role's sign with |net dw| >= 2 credit steps (red-3 check 5)."""
     why = []
+    pre = rec.get("preconditions") or {}
     if not rec.get("parts_exact"):
         why.append("parts not exact on every item")
-    if not all(rec.get("preconditions", {}).values()) or not rec.get("preconditions"):
-        why.append("a 7k precondition failed")
-    if rec.get("role") not in CQ_ROLES:
-        why.append("Q's unit took no role")
+    for k in CQ_Q_INDEPENDENT:
+        if not pre.get(k):
+            why.append(f"precondition {k} failed")
     labels, delivered, ans = rec["labels"], rec["delivered"], rec["answers"]
-    shifted = cq_tshuf_delivery(delivered)
-    tshuf_truth = [cq_and(*d) for d in shifted]
+    tshuf_truth = [cq_and(*d) for d in cq_tshuf_delivery(delivered)]
     if tshuf_truth == list(labels):
         why.append("the shifted delivery's AND equals the true labels on every pair")
     if why:
         return "NOT READ", why
     intact = ans["INTACT"]
-    clauses = {
-        "intact_is_truth": list(intact) == list(labels),
-        "tshuf_follows_shift": list(ans["TSHUF"]) == tshuf_truth,
-        "intact_ne_neuter": list(intact) != list(ans["NEUTER"]),
-        "intact_ne_reset": list(intact) != list(ans["RESET"]),
-        "intact_ne_tshuf": list(intact) != list(ans["TSHUF"]),
-        "sign_by_role": all(
-            (rec["dw"][p] > 0) - (rec["dw"][p] < 0) == CQ_ROLES[rec["role"]] for p in Q_PARTS
-        ),
-    }
+    step = rec.get("credit_step")
+    want = CQ_ROLES[planted_role]
+    clauses = {k: bool(pre.get(k)) for k in CQ_Q_DEPENDENT}
+    clauses.update(
+        {
+            "role_is_planted": rec.get("role") == planted_role,
+            "intact_is_truth": list(intact) == list(labels),
+            "tshuf_follows_shift": list(ans["TSHUF"]) == tshuf_truth,
+            "intact_ne_neuter": list(intact) != list(ans["NEUTER"]),
+            "intact_ne_reset": list(intact) != list(ans["RESET"]),
+            "intact_ne_tshuf": list(intact) != list(ans["TSHUF"]),
+            "sign_by_role": isinstance(step, float)
+            and step > 0.0
+            and all(
+                (rec["dw"][p] > 0) - (rec["dw"][p] < 0) == want and abs(rec["dw"][p]) >= 2 * step
+                for p in Q_PARTS
+            ),
+        }
+    )
     failed = [k for k, ok in clauses.items() if not ok]
     return ("MET" if not failed else "NOT MET"), failed
+
+
+def cq_tshuf_screen(seed):
+    """7m fold (plan HIGH 2): the learner-free label screen (G10 `tshuf_ok`) -> True iff the AND of the
+    shifted TRUE part labels differs from the true cq.and labels on at least one read pair."""
+    from snn_data_lake.readout.taught_problems import PROBLEMS
+
+    problem = PROBLEMS["cq.and"]
+    order = list(dict.fromkeys(problem.items_in_order(seed, "future")))
+    delivered = [
+        tuple(PROBLEMS[p].label(seed, x) for p, x in problem.part_items(it)) for it in order
+    ]
+    labels = [problem.label(seed, it) for it in order]
+    return [cq_and(*d) for d in cq_tshuf_delivery(delivered)] != labels
 
 
 CQ_PLANTED_ROLE = "NOT_AND"  # G10 r3.1: Q's out is born on GREET, so the role is planted NOT_AND
@@ -2010,23 +2162,33 @@ def _file_sha():
 
 def _cq_gate(kind, expect_sha, pc_records):
     """7m: a cq block runs only from the file sha the amendment names (`--expect-sha`), and the counted
-    block only after a D2-PC' records file from that same file sha reads CQ-CONTROL true."""
+    block only after a whole D2-PC' block, run from that same file sha at a clean head with its refs and
+    an untouched live lake, reads CQ-CONTROL true -> the D2-PC' records file's sha256 (None for D2-PC')."""
+    import hashlib
+
     here = _file_sha()
     if expect_sha != here:
         raise D2Refused(f"--expect-sha must name this file's sha256 {here[:8]}, got {expect_sha!r}")
-    if kind == "cq-counted":
-        if not pc_records:
-            raise D2Refused("the counted block needs --pc-records F (D2-PC' runs first)")
-        with open(pc_records, encoding="utf-8") as f:
-            pc = json.load(f)
-        if pc.get("mode") != "cq-pc" or pc.get("kind") != "cq-pc" or pc.get("code_sha256") != here:
-            raise D2Refused("--pc-records is not a D2-PC' block run from this file sha")
-        if tuple(pc.get("seeds", ())) != CQ_PC_SEEDS or not pc.get("live_lake_untouched"):
-            raise D2Refused(
-                "--pc-records is not the whole D2-PC' block with an untouched live lake"
-            )
-        if not read_cq_pc(pc["records"])["CQ-CONTROL"]:
-            raise D2Refused("D2-PC' did not read MET: the counted block does not run")
+    if kind != "cq-counted":
+        return None
+    if not pc_records:
+        raise D2Refused("the counted block needs --pc-records F (D2-PC' runs first)")
+    with open(pc_records, "rb") as f:
+        raw = f.read()
+    pc = json.loads(raw)
+    if pc.get("mode") != "cq-pc" or pc.get("kind") != "cq-pc" or pc.get("code_sha256") != here:
+        raise D2Refused("--pc-records is not a D2-PC' block run from this file sha")
+    if tuple(pc.get("seeds", ())) != CQ_PC_SEEDS or not pc.get("live_lake_untouched"):
+        raise D2Refused("--pc-records is not the whole D2-PC' block with an untouched live lake")
+    if [r.get("seed") for r in pc.get("records", [])] != list(CQ_PC_SEEDS):
+        raise D2Refused("--pc-records does not hold one record per D2-PC' seed in order")
+    if not (
+        pc.get("git_clean") and pc.get("git_head") and pc.get("go_ref") and pc.get("board_ref")
+    ):
+        raise D2Refused("--pc-records lacks a clean head or its go/board refs")
+    if not read_cq_pc(pc["records"], here)["CQ-CONTROL"]:
+        raise D2Refused("D2-PC' did not read MET: the counted block does not run")
+    return hashlib.sha256(raw).hexdigest()
 
 
 def _reserve(path):
@@ -2077,8 +2239,9 @@ def main(argv=None):
                     f"the posed-control block runs only from b41d7088 (file sha {D2_PC_PIN[:8]}); "
                     f"this file hashes to {here[:8]}"
                 )
+        pc_sha = None
         if cq and kind != "fixture":
-            _cq_gate(kind, _arg(argv, "--expect-sha"), _arg(argv, "--pc-records"))
+            pc_sha = _cq_gate(kind, _arg(argv, "--expect-sha"), _arg(argv, "--pc-records"))
         if kind != "fixture":
             if not (go_ref and board_ref):
                 raise D2Refused(f"the {kind} block needs --go-ref and --board-ref in its record")
@@ -2112,6 +2275,7 @@ def main(argv=None):
         "board_ref": board_ref,
         "module_path": os.path.abspath(__file__),
         "started_utc": started,
+        "pc_records_sha256": pc_sha,
     }
     records = []
     with log_f:
@@ -2119,6 +2283,10 @@ def main(argv=None):
         for s in seeds:
             if block_kind == "cq-counted" and sum(map(cq_seed_read, records)) >= CQ_READ_N:
                 break  # 7m: the reserve is spent only until 8 seeds are READ
+            if cq and s in CQ_SCREENED:  # 7m: the committed label screen; never run, reported
+                records.append({"seed": s, "screened": True})
+                log_f.write(json.dumps(records[-1], sort_keys=True) + "\n")
+                continue
             try:
                 rec = run_seed(s)
             except Exception as exc:  # make_brain itself failed: still a record, never a lost block
@@ -2139,6 +2307,8 @@ def main(argv=None):
         "seeds": list(seeds),
         "argv": list(argv),
         "records": records,
+        "spent_seeds": [r["seed"] for r in records if not r.get("screened")],
+        "pc_records_sha256": pc_sha,
         "code_sha256": code,
         "git_head": head,
         "git_clean": clean,

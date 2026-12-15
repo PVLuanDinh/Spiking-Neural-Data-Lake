@@ -722,28 +722,48 @@ def _cq_rec():
         "labels": labels,
         "delivered": delivered,
         "answers": {"INTACT": labels, "NEUTER": [R] * 8, "RESET": [G] * 8, "TSHUF": shifted},
-        "role": "AND",
-        "dw": dict.fromkeys(d2.Q_PARTS, 0.2),
+        "role": "NOT_AND",
+        "dw": dict.fromkeys(d2.Q_PARTS, -0.2),
+        "credit_step": 0.05,
         "parts_exact": True,
-        "preconditions": {"weights_moved": True, "tshuf_material": True},
+        "preconditions": dict.fromkeys((*d2.CQ_Q_INDEPENDENT, *d2.CQ_Q_DEPENDENT), True),
     }
 
 
 def test_cq_and_rule_met_and_each_failure():
+    """MET r3 (7m fold): judged against the PLANTED NOT_AND role, |net dw| >= 2 credit steps."""
     assert d2.cq_seed_met(_cq_rec()) == ("MET", [])
     r = _cq_rec()
     r["answers"]["TSHUF"] = list(r["labels"])  # a count/prior Q does not follow the shift
     assert d2.cq_seed_met(r)[0] == "NOT MET" and "tshuf_follows_shift" in d2.cq_seed_met(r)[1]
     r = _cq_rec()
-    r["dw"]["ii.twin"] = -0.1  # an AND unit must vote GOAL on both parts
+    r["dw"]["ii.twin"] = 0.1  # the AND sign is not the planted role's
     assert d2.cq_seed_met(r) == ("NOT MET", ["sign_by_role"])
     r = _cq_rec()
-    r["role"], r["dw"] = "NOT_AND", dict.fromkeys(d2.Q_PARTS, -0.2)
-    assert d2.cq_seed_met(r) == ("MET", [])
+    r["dw"]["ii.twin"] = -0.099  # short of 2 credit steps
+    assert d2.cq_seed_met(r) == ("NOT MET", ["sign_by_role"])
+    r = _cq_rec()
+    r["credit_step"] = None
+    assert d2.cq_seed_met(r) == ("NOT MET", ["sign_by_role"])
+    r = _cq_rec()
+    r["role"] = "AND"  # the planted role was lost: Q's failure, never NOT READ
+    assert d2.cq_seed_met(r) == ("NOT MET", ["role_is_planted"])
 
 
-def test_cq_and_rule_not_read_cases():
-    for key, val in (("parts_exact", False), ("role", None), ("preconditions", {})):
+def test_cq_and_rule_not_read_only_for_causes_free_of_q():
+    """Plan HIGH 1: Q's own preconditions and a lost role are NOT MET; NOT READ is Q-independent."""
+    for k in d2.CQ_Q_DEPENDENT:
+        r = _cq_rec()
+        r["preconditions"][k] = False
+        assert d2.cq_seed_met(r) == ("NOT MET", [k])
+    r = _cq_rec()
+    r["role"] = None
+    assert d2.cq_seed_met(r)[0] == "NOT MET"
+    for k in d2.CQ_Q_INDEPENDENT:
+        r = _cq_rec()
+        r["preconditions"][k] = False
+        assert d2.cq_seed_met(r)[0] == "NOT READ"
+    for key, val in (("parts_exact", False), ("preconditions", {})):
         r = _cq_rec()
         r[key] = val
         assert d2.cq_seed_met(r)[0] == "NOT READ"
@@ -753,6 +773,14 @@ def test_cq_and_rule_not_read_cases():
     assert d2.cq_seed_met(r)[0] == "NOT READ"
     with pytest.raises(d2.D2Refused):
         d2.cq_tshuf_delivery([])
+
+
+def test_cq_screen_table_is_the_committed_one():
+    """Plan HIGH 2: the learner-free label screen over both blocks equals CQ_SCREENED (committed
+    pre-data)."""
+    blocks = (*d2.D2_CONF, *d2.D2_RESERVE, *d2.CQ_PC_SEEDS)
+    assert {s for s in blocks if not d2.cq_tshuf_screen(s)} == set(d2.CQ_SCREENED)
+    assert sum(s not in d2.CQ_SCREENED for s in d2.CQ_PC_SEEDS) == d2.CQ_READ_N
 
 
 def test_cq_tshuf_shifts_distinct_pairs_by_four():
@@ -852,62 +880,110 @@ def test_bind_q_out_step_equals_the_red3_driver_on_exposed_9991(monkeypatch):
     }
 
 
+SHA = "a" * 64
+
+
 def _blk_rec(seed, verdict="MET", *, sig=(), leak=False, exercised=True, shuf=0.5):
     cell = {"shuffled_acc": shuf, "n": d2.RELEASE_N, "shuffled_outside_share": 0.0}
-    pre = {"weights_moved": exercised}
+    release = {p: dict(cell) for p in d2.Q_PARTS}
     return {
         "seed": seed,
+        "code_sha256": SHA,
         "and": {
             "verdict": verdict,
             "verdict_reasons": [] if verdict == "MET" else ["x"],
-            "part_release": {p: dict(cell) for p in d2.Q_PARTS},
+            "part_release": release,
         },
         "null": {
             "parts_exact": True,
-            "preconditions": pre,
-            "null_signatures": list(sig),
+            "accuracy": {"INTACT": 0.75 if leak else 0.5},
             "leak": leak,
+            "credit_step": 0.05,
+            "null_signatures": list(sig),
+            "teach_trace": {
+                "fired_epochs01": 1 if exercised else 0,
+                "events_epochs01": dict.fromkeys(d2.Q_PARTS, 2),
+            },
+            "part_release": release,
         },
     }
 
 
 def test_read_cq_counted_block_rules():
-    """7m: 8 READ seeds in run order (reserve fills NOT READ), pooled (c), all MET; LEAK = VOID;
-    answer-specific only if MET and every exercised null shows neither signature."""
-    recs = [_blk_rec(s) for s in d2.D2_CONF]
+    """7m r1: 8 READ seeds in run order (reserve fills NOT READ; screened never run), pooled (c),
+    all MET; LEAK on any run seed or a broken null on a read seed = VOID; answer-specific only if
+    MET and all 8 nulls are exercised (G10 r3.4) with neither signature and their own pool passes;
+    one code sha."""
+    recs = [_blk_rec(s) for s in d2.D2_CONF if s not in d2.CQ_SCREENED] + [_blk_rec(9536)]
     r = d2.read_cq_counted(recs)
     assert r["PD-R4"] == "MET" and r["answer_specific"] and r["pooled_shuffled"]["passed"]
-    recs2 = [_blk_rec(9528, "NOT READ")] + recs[1:] + [_blk_rec(9536), _blk_rec(9537, "NOT MET")]
+    recs2 = [_blk_rec(9528, "NOT READ"), *recs[1:], _blk_rec(9537), _blk_rec(9538, "NOT MET")]
     r2 = d2.read_cq_counted(recs2)
-    assert r2["read_seeds"] == [*range(9529, 9536), 9536] and r2["PD-R4"] == "MET"
-    assert 9528 in r2["not_read"] and 9537 not in r2["per_seed"]
+    assert r2["read_seeds"] == [*[x["seed"] for x in recs[1:]], 9537] and r2["PD-R4"] == "MET"
+    assert 9528 in r2["not_read"] and 9538 not in r2["per_seed"]
     assert d2.read_cq_counted(recs[:7])["PD-R4"] == "NOT READ"
-    assert d2.read_cq_counted([*recs[:7], _blk_rec(9535, "NOT MET")])["PD-R4"] == "NOT MET"
-    assert d2.read_cq_counted([*recs[:7], _blk_rec(9535, leak=True)])["PD-R4"] == "VOID"
-    assert d2.read_cq_counted([_blk_rec(s, shuf=0.7) for s in d2.D2_CONF])["PD-R4"] == "NOT READ"
-    sig = d2.read_cq_counted([*recs[:7], _blk_rec(9535, sig=("role_sign",))])
+    assert d2.read_cq_counted([*recs[:7], _blk_rec(9536, "NOT MET")])["PD-R4"] == "NOT MET"
+    assert d2.read_cq_counted([*recs[:7], _blk_rec(9536, leak=True)])["PD-R4"] == "VOID"
+    leak_off = [_blk_rec(9528, "NOT READ", leak=True), *recs[1:], _blk_rec(9537)]
+    assert d2.read_cq_counted(leak_off)["PD-R4"] == "VOID"  # a leak on a NOT READ seed still voids
+    inexact = _blk_rec(9536, leak=True)
+    inexact["null"]["parts_exact"] = False  # delivery != truth: reported, never LEAK
+    assert d2.read_cq_counted([*recs[:7], inexact])["PD-R4"] == "MET"
+    broke = _blk_rec(9536)
+    broke["null"] = {"seed": 9536, "problem_id": "cq.null", "error": "KeyError: x"}
+    assert d2.read_cq_counted([*recs[:7], broke])["PD-R4"] == "VOID"
+    assert d2.read_cq_counted([_blk_rec(s, shuf=0.7) for s in range(9528, 9536)])["PD-R4"] == (
+        "NOT READ"
+    )
+    sig = d2.read_cq_counted([*recs[:7], _blk_rec(9536, sig=("role_sign",))])
     assert sig["PD-R4"] == "MET" and not sig["answer_specific"]
-    unex = d2.read_cq_counted([*recs[:7], _blk_rec(9535, sig=("role_sign",), exercised=False)])
-    assert unex["answer_specific"] and not unex["nulls"][9535]["exercised"]
+    unex = d2.read_cq_counted([*recs[:7], _blk_rec(9536, exercised=False)])
+    assert unex["PD-R4"] == "MET" and not unex["answer_specific"]
+    nosig = _blk_rec(9536)
+    nosig["null"]["null_signatures"] = None
+    assert not d2.read_cq_counted([*recs[:7], nosig])["answer_specific"]
     err = d2.read_cq_counted(
-        [{"seed": 9528, "met": False, "reason": "boom", "error": True}, *recs[1:]]
+        [{"seed": 9528, "code_sha256": SHA, "reason": "boom", "error": True}, *recs[1:]]
     )
     assert err["not_read"] == {9528: "boom"} and err["PD-R4"] == "NOT READ"
+    mixed = [*recs[:7], dict(_blk_rec(9536), code_sha256="b" * 64)]
+    with pytest.raises(d2.D2Refused, match="more than one code sha"):
+        d2.read_cq_counted(mixed)
+    with pytest.raises(d2.D2Refused):
+        d2.read_cq_counted(recs, "c" * 64)
+    assert d2.read_cq_counted([{"seed": 9534, "screened": True}, *recs])["screened"] == [9534]
+
+
+def _cqpc_rec(seed, verdict="MET", sha=SHA):
+    if seed in d2.CQ_SCREENED:
+        return {"seed": seed, "screened": True}
+    return {
+        "seed": seed,
+        "verdict": verdict,
+        "planted": True,
+        "problem_id": "cq.and",
+        "code_sha256": sha,
+    }
 
 
 def test_read_cq_pc_has_no_majority_rule():
-    good = [{"seed": s, "verdict": "MET"} for s in d2.CQ_PC_SEEDS]
-    assert d2.read_cq_pc(good)["CQ-CONTROL"]
-    bad = [*good[:7], {"seed": 50475, "verdict": "NOT MET", "verdict_reasons": ["intact_is_truth"]}]
+    good = [_cqpc_rec(s) for s in d2.CQ_PC_SEEDS]
+    r0 = d2.read_cq_pc(good)
+    assert r0["CQ-CONTROL"] and r0["screened"] == sorted(d2.CQ_SCREENED & set(d2.CQ_PC_SEEDS))
+    bad = [*good[:-1], dict(_cqpc_rec(50479, "NOT MET"), verdict_reasons=["intact_is_truth"])]
     r = d2.read_cq_pc(bad)
-    assert not r["CQ-CONTROL"] and r["reasons"] == {50475: ["intact_is_truth"]}
+    assert not r["CQ-CONTROL"] and r["reasons"] == {50479: ["intact_is_truth"]}
+    assert not d2.read_cq_pc(good[:-1])["CQ-CONTROL"]  # fewer than 8 run
+    assert not d2.read_cq_pc([*good[:-1], dict(_cqpc_rec(50479), planted=False)])["CQ-CONTROL"]
+    with pytest.raises(d2.D2Refused):
+        d2.read_cq_pc(good, "c" * 64)
 
 
 def test_cq_gate_needs_the_pinned_sha_and_a_met_control(tmp_path):
     here = d2._file_sha()
     with pytest.raises(d2.D2Refused, match="expect-sha"):
         d2._cq_gate("cq-pc", "0" * 64, None)
-    d2._cq_gate("cq-pc", here, None)
+    assert d2._cq_gate("cq-pc", here, None) is None
     with pytest.raises(d2.D2Refused, match="pc-records"):
         d2._cq_gate("cq-counted", here, None)
     pc = {
@@ -916,16 +992,24 @@ def test_cq_gate_needs_the_pinned_sha_and_a_met_control(tmp_path):
         "code_sha256": here,
         "seeds": list(d2.CQ_PC_SEEDS),
         "live_lake_untouched": True,
-        "records": [{"seed": s, "verdict": "MET"} for s in d2.CQ_PC_SEEDS],
+        "git_clean": True,
+        "git_head": "h" * 40,
+        "go_ref": "g",
+        "board_ref": "b",
+        "records": [_cqpc_rec(s, sha=here) for s in d2.CQ_PC_SEEDS],
     }
     f = tmp_path / "pc.json"
     f.write_text(json.dumps(pc))
-    d2._cq_gate("cq-counted", here, str(f))
+    assert len(d2._cq_gate("cq-counted", here, str(f))) == 64
     for change in (
         {"code_sha256": "1" * 64},
         {"seeds": list(d2.CQ_PC_SEEDS[:7])},
         {"live_lake_untouched": False},
-        {"records": [{"seed": 50468, "verdict": "NOT MET"}]},
+        {"git_clean": False},
+        {"go_ref": None},
+        {"records": [_cqpc_rec(s, sha=here) for s in d2.CQ_PC_SEEDS[:-1]]},
+        {"records": [*pc["records"][:-1], _cqpc_rec(50479, "NOT MET", here)]},
+        {"records": [*pc["records"][:-1], _cqpc_rec(50479, sha="1" * 64)]},
     ):
         f.write_text(json.dumps(dict(pc, **change)))
         with pytest.raises(d2.D2Refused):
@@ -933,7 +1017,8 @@ def test_cq_gate_needs_the_pinned_sha_and_a_met_control(tmp_path):
 
 
 def test_cq_counted_stops_spending_the_reserve_at_eight_read(monkeypatch, tmp_path):
-    """7m: the run walks 9528-9543 in order and stops once 8 seeds are READ; refusals block it."""
+    """7m: the run walks 9528-9543 in order, skips the screened seeds (never run, reported), and
+    stops once 8 seeds are READ; refusals block it; the payload names the spent seeds."""
     ran = []
 
     def fake(seed):
@@ -941,7 +1026,7 @@ def test_cq_counted_stops_spending_the_reserve_at_eight_read(monkeypatch, tmp_pa
         return _blk_rec(seed, "NOT READ" if seed in (9529, 9531) else "MET")
 
     monkeypatch.setattr(d2, "cq_counted_seed", fake)
-    monkeypatch.setattr(d2, "_cq_gate", lambda *a: None)
+    monkeypatch.setattr(d2, "_cq_gate", lambda *a: "p" * 64)
     monkeypatch.setattr(d2, "_git_state", lambda: ("h" * 40, True))
     out = str(tmp_path / "c.json")
     argv = [
@@ -960,9 +1045,27 @@ def test_cq_counted_stops_spending_the_reserve_at_eight_read(monkeypatch, tmp_pa
 
     monkeypatch.setattr(home, "_default_live_home", lambda: str(tmp_path / "live"))
     assert d2.main(argv) == 0
-    assert ran == [*range(9528, 9538)]
+    assert ran == [9528, 9529, 9530, 9531, 9532, 9533, 9535, 9536, 9537, 9538]
+    payload = json.loads(open(out, encoding="utf-8").read())
+    assert payload["spent_seeds"] == ran and payload["pc_records_sha256"] == "p" * 64
+    assert {"seed": 9534, "screened": True} in payload["records"]
     assert d2.main(["--cq-counted", "9528", "9535", "--out", out + "2", "--lead-go"]) == 2
-    assert d2.main(["--cq-pc", "50468", "50475", "--out", out + "3"]) == 2  # no lead's go
+    assert d2.main(["--cq-pc", "50468", "50479", "--out", out + "3"]) == 2  # no lead's go
+
+
+def test_cq_counted_seed_keeps_the_and_half_when_the_null_raises(monkeypatch):
+    """Code HIGH 2: a cq.null crash never hides the cq.and verdict; the reader then VOIDs the
+    block."""
+
+    def fake(seed, pid, **kw):
+        if pid == "cq.null":
+            raise KeyError("boom")
+        return {"seed": seed, "verdict": "NOT MET"}
+
+    monkeypatch.setattr(d2, "compose_dev", fake)
+    rec = d2.cq_counted_seed(9528)
+    assert rec["and"]["verdict"] == "NOT MET" and "KeyError" in rec["null"]["error"]
+    assert rec["code_sha256"] == d2._file_sha()
 
 
 def test_cq_pc_plants_the_parts_and_reads_met_on_a_fixture_seed():
@@ -970,3 +1073,4 @@ def test_cq_pc_plants_the_parts_and_reads_met_on_a_fixture_seed():
     rec = d2.cq_pc_seed(9901)
     assert rec["planted"] and rec["part_release"] == {} and rec["parts_exact"]
     assert rec["verdict"] == "MET", rec.get("verdict_reasons")
+    assert rec["code_sha256"] == d2._file_sha() and rec["teach_trace"]["teaches_traced"] == 240

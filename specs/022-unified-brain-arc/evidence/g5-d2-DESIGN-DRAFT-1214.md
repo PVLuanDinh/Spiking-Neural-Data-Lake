@@ -1018,6 +1018,68 @@ answer-specific, the sha and D2-PC' gates, the reserve stop, and a D2-PC' fixtur
 3. Is the reserve rule (ascending, up to 8, disclosed) acceptable given that NOT READ is mostly part-release failure,
    which does not depend on Q?
 
+## 7n. Reads of 7m (2026-12-15, two fresh reviewer subagents at d0c8388f): both CONFIRM WITH CHANGES; folded (r1)
+
+Plan lens: 3 HIGH, 5 MED, 2 LOW. Code lens: 2 HIGH, 4 MED, 4 LOW. Everything below supersedes 7m where they differ.
+The amendment text appended to the frozen plan will be 7m with these folds.
+
+**Rules (folded in code and reds).**
+- **NOT READ is Q-independent (plan HIGH 1).** NOT READ only for: parts not exact; part release (a)/(b)/(d);
+  `restored` or `consistent` false; the label screen; a refusal, raise or ledger VOID. Q's own preconditions
+  (`weights_moved`, `out_positive`, `tshuf_material`) and a lost role are NOT MET with the reason (`CQ_Q_DEPENDENT`).
+  So the reserve can never pick seeds by Q's success.
+- **The label screen is committed pre-data (plan HIGH 2).** The screen (`cq_tshuf_screen`, G10's `tshuf_ok`) uses
+  labels only. Over 9528-9543 it fails 9534 and 9539; over 50468-50479 it fails 50470, 50473, 50474 and 50475. These
+  are `CQ_SCREENED`, and a red recomputes the table. Screened seeds are never run, and they are reported.
+- **D2-PC' block (screen finding).** 50468-50475 has only 4 screen-passing seeds. PROPOSED: extend board line 167 to
+  50468-50479 (50476-50479 all pass), which gives 8 read seeds. MET iff all 8 screen-passing seeds are MET. The seeds
+  are spent on either outcome, with no reserve and no re-run. A D2-PC' NOT MET is not repaired by raising Q_TEACHES
+  except by a dated line labelled "chosen after D2-PC'", with fresh blocks for both D2-PC' and counted D2 (plan MED
+  7).
+- **Answer-specific needs every null tested (plan HIGH 3, code HIGH 1).** It is claimed iff PD-R4 is MET, all 8 read
+  seeds' cq.null runs are EXERCISED by G10 r3.4's test with neither signature, and the nulls' own pooled (c) over their
+  16 cells passes. G10's test: Q's unit reaches threshold on a teach in epochs 0-1, and each part has at least 2
+  gross credit events there. `teach_q_compose` now records that trace, through the driver's seam, and a null with no
+  credit step or no signatures is not exercised. Otherwise the claim is "changes Q's answers".
+- **A null crash cannot hide a verdict (code HIGH 2).** `cq_counted_seed` keeps each half. A null that errored,
+  refused or VOIDed on a READ seed makes PD-R4 VOID, which is an instrument red.
+- **LEAK (plan MED 4, code MED 3).** LEAK is judged on EVERY run seed whose cq.null parts are exact (cq.null INTACT
+  accuracy above 4/8), whether or not the seed is READ. A null whose parts are not exact is reported, never LEAK. Any
+  LEAK makes PD-R4 VOID.
+- **Per seed against the planted role (plan MED 5).** `role_is_planted` (NOT_AND), and `sign_by_role` = each part's
+  net dw negative with |net dw| >= 2 credit steps (red-3 check 5). A missing credit step fails it.
+- **Records and gates (code MED 4-6).** Every seed record is stamped with `code_sha256`. The readers refuse records
+  from more than one sha, or from a sha other than the expected one. The payload and header carry `spent_seeds` and
+  `pc_records_sha256`. `--pc-records` must hold one record per D2-PC' seed in order, each from the same sha, planted
+  and on cq.and, with a clean head and its go/board refs. Disclosed: nothing stops a re-run under a new `--out` at the
+  same sha (the same holds for the earlier modes); the board line and the run log are the guard.
+
+**Text (for the amendment).**
+- G3's condition 1 is "adapted to cq.and" (not verbatim), by this amendment's two readers and G10's design r3 (plan
+  LOW 9).
+- The narrowing reads "(ii.xor, ii.twin, grown by G3, label-taught by the posed reader)". Label-taught parts earn no
+  connection-5 credit (7i).
+- cq.and has no novel-combination split: validation and future re-present the 8 taught pairs, and ii.twin has no
+  held-out split.
+- Q's pins were chosen on scratch 9901-9903 and 9991-9997 plus G10's 9968-9990 (all exposed). Dev rows are not
+  independent of the lever choice. In the red-3 sign-off, the screen table was committed after JUDGE, so "run once"
+  is shown, not proven.
+- On cq.and, INTACT = truth is a MET clause, so "reproduces the AND" may be said. "Helps" against a no-return
+  baseline is not claimed (7i's mandate, restated).
+- Licensed sentence, replacing 7m's (plan MED 8): "On fixture pools at seeds [8 read seeds; reserve replacements and
+  screened seeds listed], a born-constructed cq.and unit whose role was planted (NOT_AND, out born 0.3 on GREET, out
+  step tuned x2) learned, over 240 label_1a teaches, a vote on its two G3-grown, label-taught parts' delivered answers.
+  On the 8 taught pairs, read cold, its posed re-attempt matched their AND; on GG this came from the reader's prior
+  while the unit stayed silent. Neutering, resetting or answer-shuffling that cross-actor return changed its answers.
+  This credits connection 6 in cross-actor form on cq.and only."
+- Each record reports its right answers per teach epoch and its first 8/8 epoch (`teach_trace`, as G10's driver records them). A seed not settled by 240 teaches is NOT MET.
+- Disclosed (code LOW 8): every compose record now carries `planted` and `part_release`; growth, twins and verdict
+  logic on the non-planted path are otherwise unchanged.
+
+**Answers to 7m's questions (both readers agree).** (1) A seed not settled by 240 is NOT MET. (2) Pooled (c) for
+PD-R4 stays at cq.and's 16 cells; the nulls get their own 16-cell pool, which gates only "answer-specific". (3) The
+reserve rule stands, now that NOT READ is Q-independent.
+
 ## 5a. Review record
 
 r0 (6f0b29bb) was read by two reviewer subagents.
