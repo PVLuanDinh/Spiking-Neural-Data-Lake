@@ -3002,17 +3002,22 @@ seed set.
   Tests: `test_amd611_pd_r2_s0c1_reads_neuter_carry_alone_and_reports_the_expansion_leg` (an expansion matching
   carry no longer fails the bar; the reported leg reads False there).
 - **Ceilings, pre-registered as readings.** AMD-6.2 predicted, and the dev read showed, RSTDP_D and
-  RSTDP_D@neuter_carry at 1.000 on S0C1 (and DELTA and SOM at 1.000 there). `read_d1` now writes
-  `ceiling[leg]` = True when both arms of a leg read exactly 1.0 on all 8 seeds, for PD-R2 S0C1 and each PD-R3 rule.
-  The verdict values are unchanged (a tie is NOT MET; PD-R3 ties REVERT). When `ceiling` is True:
+  RSTDP_D@neuter_carry at 1.000 on S0C1 (and DELTA and SOM at 1.000 there). `read_d1` now writes `ceiling[leg]` =
+  True when the leg's bar cannot pass even with its challenger set to 1.0 on every seed (computed by the same
+  `reading` statistic), for PD-R2 S0C1 (challenger RSTDP_D, None when the leg is NOT READ) and each PD-R3 rule
+  (challenger the rule; so a PC REVERT is labelled too when RSTDP_D is at 1.0, as AMD-6.2 tied that ceiling to
+  RSTDP_D). Near-ceiling is covered: fewer than the bar's non-tied seeds with room also reads ceiling. The verdict
+  values are unchanged (a tie is NOT MET; PD-R3 ties REVERT). When `ceiling` is True:
   - PD-R2 S0C1 NOT MET is read "CEILING: carry and neuter_carry both solve S0C1 through E.S1; this cell cannot
     show the pool's carried state", never "the reservoir adds nothing".
   - PD-R3 REVERT is read "CEILING: the rule does not beat E.S1 at 1.000", never "keep R" (AMD-6.2).
-  Test: `test_amd611_ceiling_flags_a_contrast_whose_arms_read_one_on_every_seed`.
+  Test: `test_amd611_ceiling_flags_a_bar_that_cannot_pass_with_the_challenger_at_one`.
 - **A harder cell: not added here.** AMD-6.2 left this amendment to say whether D1 needs one. Recommendation for the
   reviewers: run the confirmatory on the frozen cells. PD-R0, PD-R1, PD-R1b and PD-R2 S1C0/S1C1 are not at ceiling
   on the dev rows. The ceiling legs are labelled above. A harder S0C1-type cell would be a new pre-registered row
-  with its own dev block, not a change to this one.
+  with its own dev block and fresh seeds (it cannot reuse 11410-11425), not a change to this one. That row is named
+  here as owed: "G5 D1 harder state-free capacity cell" (an S0C1-type cell E.S1 does not solve on neuter_carry),
+  owner this thread, design after this read.
 - **One environment per campaign (owed by AMD-6.10).** `CAMPAIGN_ENV = "win32|numpy2.5.5"`, the dev record's
   `env_key`. `admit` refuses a registered block in any other environment, before the lead's go is read. Fixture
   seeds run anywhere. Test: `test_amd611_lifts_the_hold_and_admits_a_registered_block_only_in_the_campaign_env`.
@@ -3022,5 +3027,26 @@ seed set.
 - **READOUT_HOLD = None.** The confirmatory block 11410-11417 (reserve 11418-11425, drawn in order only on an
   instrument failure) is admitted with the lead's go, the binding, `CAMPAIGN_ENV` and the win32 pool pin (AMD-6.10),
   and is read once by `verdict()`.
+- **The python build.** `env_key` is platform + numpy only; the dev run was python 3.15.3t (free-threading, MSC).
+  The confirmatory record's log names its python build; a different build is disclosed beside the result.
+- **Seeds and board.** 11410-11425: unrun and unexposed (D.5, A1, AMD-4.1; the dev freeze and the 11500 PD-P1 read
+  did not touch them; re-checked by grep of this plan 2026-12-15). A4's "subject to external exposure
+  reconciliation" is closed by the board: the coordinator confirms the SEEDS.md line for 11410-11425 before the run,
+  and that line is cited in the result.
+- **The lead's go.** The coordinator's relay of 2026-12-15 17:14Z ("Draft it now ... then send me the confirmatory PC
+  command for 11410-11425"), under Luan's standing rules. It is passed as `--lead-go`, and the result cites the relay.
+- **Result wording (fixed now).** Every sentence names the readers (E.S1 for the pool label arms, R for
+  EXPANSION_H), the fixture widths (AMD-6.1's limits), and "win32 only, not bit-comparable to cloud rows". PD-R1 MET
+  credits outcome-driven scalar tuning through the module only. "The brain's producer tunes" needs PD-R1b MET as
+  well (note (f)). No sentence says "never forgets". Ceiling legs use the readings above. Two fresh reviewers sign
+  the wording before it is cited.
 - **Old-reader numbers.** None exist on 11410-11425 (AMD-6.2). The dev rows (11510-11517) are not pooled with the
   confirmatory and are not cited as evidence.
+- **Review record.** Two fresh reads of r0 (ec23e849): plan lens CONFIRM WITH CHANGES (review record and go;
+  seeds/board; PD-R3 ceiling keyed on the rule; near-ceiling; result wording; python build), code lens REJECT on
+  one blocker (`self_check`'s unbound-block probe relied on the hold, so on the PC the run would have died before
+  recording; it now passes an explicit unbound binding, and a test runs `self_check` in `CAMPAIGN_ENV`; also
+  ceiling/reported keys None when PD-R2 S0C1 is NOT READ). Code folds at e3b8adb3, text folds at the next commit.
+  The binding was re-verified on the fold: `g5_part_d_reading.py`
+  8b172debefe0d7717463b1fb5cf35db01ac93fa1a77d2858630e86cdf56b4d53, `binding_ok()` True. Both reviewers recommend
+  running the frozen cells (option a).
