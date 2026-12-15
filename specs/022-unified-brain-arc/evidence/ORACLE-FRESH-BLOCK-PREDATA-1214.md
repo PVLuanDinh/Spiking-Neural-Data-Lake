@@ -54,3 +54,18 @@ successors on the percept path (A+B choose).
   then win32 pin capture). Commits after 8edc656b1 that touch only tests, docs, gate declarations, or
   code reachable only with `full_history=True` (dormant, default off) do not change the default percept
   path this block reads; any other change to src/snn_data_lake/growth/ or the percept encoding voids it.
+- 2026-12-15, win32 pin capture (tests only; re-pinned 2026-12-15 win32 on H 5f6dd2888 (refit_seed,
+  oracle fix row step 3)): source = Luan's PC on H 5f6dd2888 (CPython 3.15.3t, torch 2.15.0+cu132,
+  key `win32|native:2e0908753951|blas:scipy-openblas 0.3.34.237.2`): the pin run c_pins.txt (151
+  passed, 35 failed, 1 xfailed) and the T0 capture g3-t0-baseline.win32-5f6dd288.json (base_commit
+  5f6dd2888; the commits from H to H' touch no pinned path). Re-pinned: the T0 capture
+  (evidence/g3-t0-baseline.json, replaced in place; fixes test_brain_five_arm_matches_t0 and
+  g3_t0_baseline H0d, which holds on the new capture); tests/test_candidate_lifecycle.py T0-era
+  STREAM/TRAJ/ONLINE (= the capture's bare_pins) and a new PINS win32 key from the same bare_pins
+  (test_candidate_lifecycle and test_grower byte-identical, 8 + 6 each, and both reversed tie-break
+  fingerprints); tests/test_grower_gram_refit.py PRE_BUILD_BLOB_CRC win32/AMD64 3099923108 ->
+  3021506259 (S1 flag-off). NOT re-pinned (floor and reading, still red on win32):
+  test_the_persistence_oracle_does_not_fall_below_its_win32_t4_off_floors (seeds 2, 3, 4, 7 below
+  their floors; the floors are "never lower") and
+  test_rb6_through_replay_reads_both_learners_as_the_design_probes_did (grower unseen-order e1
+  0.6208 -> 0.5339, e1-0 0.6451 -> 0.5032).
