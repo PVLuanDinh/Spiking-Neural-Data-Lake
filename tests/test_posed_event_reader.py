@@ -101,6 +101,8 @@ def test_a_marked_actor_reads_teaches_and_survives_a_real_restart(monkeypatch):
     [
         ({"reader_code": "event.v2/raw"}, "reader_code"),
         ({"reader_teach": posed_problem.READER_TEACH_RULE}, "reader_code"),
+        ({"teach_key": "cold_v1"}, "reader_code"),
+        ({"reader_band": {"form": "ratchet_v1", "w_max": 4.0}}, "reader_code"),
     ],
 )
 def test_the_marker_is_refused_off_its_form(monkeypatch, extra, why):
@@ -124,3 +126,54 @@ def test_the_capacity_certificate_refuses_the_event_reader_by_name():
     lr = EventCodeLearner(["A", "B"], 52, seed=0)
     with pytest.raises(ValueError, match="rank code only"):
         item_ranks(lr, ["dog cat"])
+
+
+@pytest.mark.pool
+def test_a_return_row_with_a_delay_is_refused_on_a_marked_bind(monkeypatch):
+    """Dated line on the inert-return ruling: with t_post 1 the packet lands at start + 1 + delay,
+    so a delay could put a crossing before the arrival (anticausal LTD): the marker needs delay
+    0."""
+    with _private_brain() as (brain, _):
+        real = brain.bind_part_d_reader
+
+        def delayed(factory):
+            rows = [{**r, "delay": 2} for r in factory["attachments"]]
+            return real({**factory, "attachments": rows})
+
+        monkeypatch.setattr(brain, "bind_part_d_reader", delayed)
+        with pytest.raises(Exception, match="reader_code"):
+            _bind_event(brain, monkeypatch)
+
+
+@pytest.mark.pool
+def test_r_plain_inert_holds_exactly_on_a_marked_actor(monkeypatch):
+    """R-PLAIN-INERT (event reader): the packet's pre is set after the event's crossings and no
+    arrival precedes them at delay 0, so rewarded teaches move no return weight at all."""
+    with _private_brain() as (brain, _):
+        _, _, actor = _bind_event(brain, monkeypatch)
+        before = list(actor.port.weights)
+        crossed = 0
+        for _ in range(6):
+            _teach(brain, actor)
+            crossed += any(p is not None for p in actor.port.post)
+        assert crossed
+        assert list(actor.port.weights) == before
+
+
+@pytest.mark.pool
+def test_a_refused_percept_is_refused_before_the_append(monkeypatch):
+    """Lens D fold: a percept E.S1 refuses (no fired line) is refused in validate_effect, before the
+    writer appends, so the learning latch stays open and nothing unreplayable is journaled."""
+    with _private_brain() as (brain, _):
+        _, _, actor = _bind_event(brain, monkeypatch)
+        event = actor.last_event_id
+
+        def silent(stimulus):
+            raise ZeroSpikePercept("EVENT_CODE: no line fired and this reader has no bias line")
+
+        with monkeypatch.context() as m:
+            m.setattr(actor.reader.learner, "encode", silent)
+            with pytest.raises(Exception, match="READER_CODE_PERCEPT"):
+                _teach(brain, actor)
+        assert brain._r2_fault is None
+        assert actor.last_event_id == event

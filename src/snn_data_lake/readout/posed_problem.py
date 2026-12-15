@@ -331,6 +331,7 @@ def _source_receipt():
         "snn_data_lake.instruments.g5_part_d_cells",
         "snn_data_lake.instruments.g5_readout_cells",
         "snn_data_lake.readout.interaction_learning",
+        "snn_data_lake.readout.event_code",  # T131 reader_code (lens C/D fold 2026-12-15)
         "snn_data_lake.reservoir.recurrent_pool",
         "snn_data_lake.gates.replay_gate",
         "snn_data_lake.growth.grown_code",
@@ -960,10 +961,13 @@ def posed_source(value):
             "reader_code" not in f
             or (
                 f["reader_code"] == READER_CODE_EVENT
-                and not {"reader_teach", "teach_key", "composite", "composite_port"} & set(f)
+                and not {"reader_teach", "teach_key", "composite", "composite_port", "reader_band"}
+                & set(f)
+                and all(type(r) is dict and r.get("delay") == 0 for r in f["attachments"])
             ),
             f"reader_code: only {READER_CODE_EVENT}, on a plain actor with the arm's own teach (no "
-            "reader_teach, teach_key or composite: their rules read the rank code)",
+            "reader_teach, teach_key, composite or reader_band: their rules read the rank code or "
+            "were never probed) and return rows at delay 0 (the inert-return ruling's dated line)",
         )
         if f.get("reader_teach") == READER_TEACH_PA1:
             # POSED READER PA-I r1 (A+B 21:04Z): defined on certified keys inside the band, and only
@@ -1541,6 +1545,10 @@ def reader_d1(learner):
     """D1 = lr x |phi|^2 (design sec 10.2): the drive change one +1 deposit on code i makes on code i,
     and the largest it makes on any code (Cauchy-Schwarz; rank_code is a permutation, so |phi|^2 is a
     constant of the reader). Read from the learner's own kernels: PSP and eligibility."""
+    _need(
+        getattr(learner, "CODE_RULE", None) is None,
+        "READER_D1_REFUSED: D1 is derived for the rank code only (T131 event reader)",
+    )
     n = learner.neurons[0]
     _need(
         all((m.lr, m.a_plus, m.tau_plus) == (n.lr, n.a_plus, n.tau_plus) for m in learner.neurons)
@@ -2615,12 +2623,41 @@ class PosedActor:
         )
         return self.effect(value, event_id=event_id)
 
+    def _event_percept_check(self, value):
+        """T131 reader_code (lens D fold 2026-12-15): the E.S1 reader refuses a percept with no fired
+        line or a non-0/1 feature. Read here, on a copy of the actor's pool and under the arrivals the
+        event will read with, so the refusal comes BEFORE the writer appends (never an unreplayable
+        row that closes the latch). Pure: the pool copy is dropped."""
+        pool = copy.deepcopy(self.reader.drive._pool)
+        pool.reset_carriers()
+        pool.count = 0
+        cold = value["op"] == "read" and value.get("read_v") == 2
+        afferents = (
+            {}
+            if self.port is None
+            else self.port.context(
+                self.units,
+                self.clock,
+                neutered=value["return_neutered"] or cold,
+                delivered=value.get("delivered", ()),
+            )
+        )
+        features, _, _ = self._turn_features(
+            pool, value["turns"], self.reader.learner.tau, afferents
+        )
+        try:
+            self.reader.learner.encode(features)
+        except ValueError as e:
+            _need(False, f"READER_CODE_PERCEPT: {e}")
+
     def validate_effect(self, value):
         # distinct-from: gates/selfcheck_cache.py -- that reads source-file inputs; this is the
         # pure width/vocabulary refusal of a posed teach/read source against this actor.
         # The owner runs it BEFORE the common writer appends (a deterministic input error must
         # not become an immortal unreplayable event); replay runs it again through `_effect`.
         posed_source(value)
+        if self.reader.code is not None and value["op"] in ("teach", "read"):
+            self._event_percept_check(value)
         if value["op"] == "solved":
             # idempotent on the same line set; a different one never replaces it
             _need(

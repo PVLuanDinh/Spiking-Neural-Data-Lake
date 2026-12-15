@@ -70,7 +70,8 @@ class EventCodeLearner(SpikingInteractionLearner):
         return [math.fsum(n.w[i] * c for i in active) for n in self.neurons]
 
     def _drive(self, neuron, code):
-        return self._label_drives(code)[self.neurons.index(neuron)]
+        c = self.kernel
+        return math.fsum(neuron.w[i] * c for i, t in enumerate(code) if t is not None)
 
     def interact(self, stimulus, feedback, _record=True, _key=None, _event_id=None):
         self.encode(
