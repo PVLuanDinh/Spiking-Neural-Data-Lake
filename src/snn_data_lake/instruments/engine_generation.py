@@ -587,6 +587,17 @@ def served_receipt_fields(actor, ledger, *, job, state, units_admitted):
     return fields
 
 
+def scoped_units_field(actors, pid):
+    """G3 O4 item 5: the served actor's population's scoped-unit count, plus the union (sorted) of
+    every other actor's binding-declared served list."""
+    declared = set()
+    for p, a in actors.items():
+        binding = a.factory.get("engine_binding")
+        if p != pid and type(binding) is dict and "scope" in binding:
+            declared |= set(binding["scope"]["served"])
+    return {"count": len(actors[pid].population.scopes), "declared_served": sorted(declared)}
+
+
 def _served_sitting(brain, seed, budget, teach_ticks, served, inp, out, take):
     """G3 (m): one served sitting on this copy. The scorer's turns come through `ServedFeed`; the pose
     values come from G10's `served["pose"]` ("module:function", called (brain, problem, seed,
@@ -646,6 +657,12 @@ def _served_sitting(brain, seed, budget, teach_ticks, served, inp, out, take):
         "multi_problem_port": brain._g9_port_mode,  # N39 B3: the driver checks N37.6's port pin
         # N39 B3 (design r2 D5'): the other actors this sitting's admissions were NOT judged against
         "judge_skipped": sorted(p for p in brain._g9_actors if p != pid)
+        if brain._g9_port_mode
+        else [],
+        "scoped_units": scoped_units_field(brain._g9_actors, pid),  # G3 O4 item 5
+        # F5 lift (A's condition): after a served admit the other actors on the copy may move unjudged;
+        # their reads on this copy are not retention evidence
+        "not_retention": sorted(p for p in brain._g9_actors if p != pid)
         if brain._g9_port_mode
         else [],
         **served_receipt_fields(

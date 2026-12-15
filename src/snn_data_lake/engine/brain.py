@@ -970,6 +970,7 @@ class Brain:
                 # first (its parameters are the factory's; `_restore_reservoir` below keeps them)
                 self.reservoir = make_reservoir(self._seed)
                 self._r2_boot()
+                self._g9_refuse_live_feed_columns()
 
         # ---- the evolving SELF-MODEL + introspective narrator (pure stdlib) ----
         # The brain tracks its OWN signals over time and describes itself FRESHLY (no fixed template).
@@ -7492,6 +7493,29 @@ class Brain:
         born = self._g9_birth_records()
         return {p: a.retired_onto(value, born, population) for p, a in actors.items()}, population
 
+    def _g9_check_new_scope(self, pid, unit_id, scope):
+        """G3 O4 (o4-scoped-train-DESIGN-1215.md r0 item 3): a new birth's scope is a non-empty sorted
+        unique list of str ids naming the admitting owner, on a port Brain, with no member solved NOW
+        (O4_SCOPE_NAMES_SOLVED, as SOLVED_SCOPE_FROZEN). Earlier rows are not re-judged."""
+        from snn_data_lake.readout.posed_problem import _need
+
+        _need(
+            self._g9_port_mode
+            and type(scope) is list
+            and scope
+            and all(type(x) is str and x for x in scope)
+            and scope == sorted(set(scope))
+            and pid in scope,
+            f"O4_SCOPE_MALFORMED: unit {unit_id}'s scope {scope!r} (sorted unique str ids naming "
+            f"{pid!r}, on a port Brain)",
+        )
+        solved = [
+            p
+            for p in scope
+            if p in self._g9_actors and self._g9_actors[p].reader.solved is not None
+        ]
+        _need(not solved, f"O4_SCOPE_NAMES_SOLVED: unit {unit_id}'s scope names solved {solved}")
+
     def _g9_population_admit(self, actors, value, born):
         """Shared-admit row (y) r1: (staged actors, staged population) for an admit onto the shared
         population: the admitting actor is built on its own new segment, its new units are appended
@@ -7831,6 +7855,16 @@ class Brain:
                 full = units_from_rows(value["units"], len(self.brain._ixn.responses))
                 old_ids = {u.unit_id for u in old.units}
                 new = tuple(u for u in full if u.unit_id not in old_ids)
+                # F5 lift fold (lens A4/B6): the door takes caller columns, so the live fence sits
+                # here too (bind is not the only way in): a NEW non-zero column on the live home is
+                # refused by name, fail-closed, before any write
+                fresh = [k for k, u in enumerate(full) if u.unit_id not in old_ids]
+                _need(
+                    not any(row[k] for row in value["w_feed"] for k in fresh)
+                    or not self._g9_on_live_home(),
+                    "FEED_COLUMN_LIVE: a non-zero feed column admitted through the door; non-zero "
+                    "columns are for scratch, instrument and exam-copy homes only",
+                )
                 shared_admit = self._g9_port_mode and self._g9_population is not None
                 if shared_admit:  # shared-admit row (y): a solved actor's learner is frozen
                     _need(
@@ -7849,6 +7883,10 @@ class Brain:
                 # decided. Refused before the append, counted for the session.
                 from snn_data_lake.readout.posed_problem import held_silence
 
+                new_ids = {u.unit_id for u in new}
+                for r in value["birth_rows"]:  # G3 O4: a NEW birth's declared scope, validated
+                    if r["unit_id"] in new_ids and "scope" in r:
+                        self._g9_check_new_scope(pid, r["unit_id"], r["scope"])
                 judged = (  # G10 N39 B3: a served owner is judged on the served id only
                     {pid: old} if posed_problem.is_served(old.factory) else self._g9_actors
                 )
@@ -8474,6 +8512,29 @@ class Brain:
         return os.path.isfile(os.path.join(self._boot_home, ".exam_copy")) and not (
             self._g9_on_live_home()
         )
+
+    def _g9_refuse_live_feed_columns(self):
+        """F5 lift condition 5 (A+B 2026-12-15): a lake whose bound actors hold a non-zero feed table
+        (a join_law_ordinal.v1 block or any non-zero column), booted as the LIVE home, is refused by
+        name (mirrors MULTI_PROBLEM_PORT_LIVE; replay does not pass through bind_engine). The latch
+        is closed before the raise."""
+        if not self._g9_on_live_home():
+            return
+        for pid, actor in sorted((self._g9_actors or {}).items()):
+            binding = actor.factory.get("engine_binding")
+            binding = binding if type(binding) is dict else {}
+            if (
+                "feed_law" in binding
+                or any(any(e["feed"]) for e in binding.get("projections", {}).values())
+                # lens A4: a column admitted through the door, off any binding table
+                or any(any(row) for row in actor.feed)
+            ):
+                exc = RuntimeError(
+                    f"FEED_COLUMN_LIVE: problem {pid!r} is bound with non-zero feed columns; they are "
+                    "for scratch, instrument and exam-copy homes only; live is Luan's own yes"
+                )
+                self._r2_close("feed_column_live", exc)
+                raise exc
 
     def _g9_on_live_home(self):
         """Owed line (a) (A+B 22:36Z): True when this brain persists to the LIVE home, resolved by the
