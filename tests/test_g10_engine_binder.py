@@ -166,8 +166,9 @@ def test_red_refusals(root, monkeypatch):
         monkeypatch.setenv("NORD_HOME", str(e.home(0)))
         with pytest.raises(gb.BinderRefused, match="differ from the home's own record"):
             gb.apply_recorded(None, {gb.FROM_RECORD: True, **dict(INITIAL, **{NAME: 0.2})})
-    # its own root: a second engine on the first root's arm is refused by design (3ed439bac, a harness
-    # is written only by a new run), which would hide the hook refusal this red is for
+    # its own root: a second engine on the first root's arm is refused by design
+    # (3ed439bac, a harness is written only by a new run), which would hide the
+    # hook refusal this red is for
     other = root / "hook"
     with pytest.raises(gb.BinderRefused, match="hook"):
         with _engine(other, apply_settings="tests.test_engine_generation:_note_settings") as e:
