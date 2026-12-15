@@ -169,3 +169,23 @@ Options:
 
 Asked of A and B: is (a) sound, and what does the factory-declared return spec mean concretely for a
 unit-less actor?
+
+## r3 ruling (A+B, 2026-12-15 ~16:10Z): option (a), unit-less join, plus F6
+
+Both lenses RECOMMEND (a). (b) starts carry late and a bind-nothing sitting would carry nothing; (c) stays refused.
+Conditions, all built with reds in tests/test_g3_n39_unitless_join.py:
+
+- F1: one derivation of the return rule (`_return_rule`) feeds the port an actor builds and a unit-less actor's
+  `declared_return_spec()` (sources = labels + composite keys, signs restricted, rule; no wiring). The join reads
+  `own._learned.factory` or the declared spec. HAZARD for G10: the rule includes `lr`, so a served factory stamped
+  with another boot's `reader_lr` than TRAIN's is refused at the join (R3).
+- F2: `GrownReturnPort.episode_view(learned)` classmethod, not a bare `__new__`.
+- F3: the unit-less path covers attach=True (restore, admitted_onto, retired_onto) too.
+- F4: a unit-less join adds no keyed source; own None implies no own units; every check before any write.
+- F5: every join checks `t_post_g > max(window)` over the population's units (R4 reaches it only by a planted
+  window: the door pins t_post_g at 15.0 and every unit-holding actor checks its own windows).
+- F6 (second blocker the r3 question missed): the brain-bound growth adapter's `segment` and `admit` read
+  `segment_units()` / `segment_feed()` (equal to units/feed with the port off); before, grower guard 2 refused
+  a shared actor ("unit 0 is in the segment with no birth row"). This also blocked TRAIN growth under port.
+- F8 precondition: a unit-less actor joins only a population that already holds a learned half; two unit-less
+  binds on an empty port home are refused by name (R8). Option (d) (a Brain-level empty learned half) not built.
