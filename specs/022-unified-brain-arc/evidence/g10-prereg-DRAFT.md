@@ -2546,3 +2546,70 @@ learned half, so that a later unit-less bind joins?
 - T3: a TRAIN pose with another rate than the sittings' refuses at the join (N39.6 (i)).
 - T4: the B5 red above.
 - T5: the read-level carry red (N37.8; N39.6a 3(b)) on a REAL TRAIN pose, not fixture units.
+
+**N40.5 r1: lens A and lens B round 1 (both CONFIRM WITH CHANGES), folded (2026-12-15). Where r0 differs, r1 governs.**
+1. **B5 is settled by reading the code (A1, B4).**
+   - A founder's bind leaves `_g9_population` None (brain.py:7957-7962). Its first admit goes through
+     `expanded` and sets `population.learned` (posed_problem.py:2406).
+   - A later unit-less bind therefore passes F8 (posed_problem.py:2585). G3's r3 refusal is only for a founder
+     that has admitted NOTHING.
+   - T4 confirms this on cap4d, with a restart case: the founder admits, the home restarts, then the second
+     bind joins and reads the founder's units.
+2. **N40.2 retitled: "A carry substrate before any later bind".** One cap4d world holds ONE TRAIN id per
+   generation (problem_generator_pure.py:196-210), so no TRAIN order is needed. The founder is the first TRAIN
+   id on each port home. That is generation 0 on a carried arm, and EVERY generation on AMNESIC, which founds
+   afresh each generation.
+   - If the founder has admitted no unit when a later bind (TRAIN or served) is due, that bind is refused (F8).
+   - This outcome depends on learning and on the arm. It is never silently a VOID that drops the seed. Its
+     handling is Q1 below.
+3. **Forks are covered (A4).** Every KEEP, A/A and redraw fork TaughtPoses g+1's TRAIN id with this pose
+   (engine_generation.py:1153-1184), and so do the AMNESIC fresh homes. Fork growth is selection compute
+   (N37.3a). A fork bind refused under F8 follows Q1's rule.
+4. **Seeds and pins.**
+   - Each TRAIN pair's seed is the engine's boot seed `e.seed` (growth_loop.py:1967).
+   - The engine is built with the flat-first budget rule (engine_generation.py:746-754, 873-878), so every
+     TRAIN id runs at FIRST_BUDGET 52. A pin red is owed: without the rule, a second positive-spend id raises
+     BETA_UNSET.
+   - A TRAIN pose on a home whose `multi_problem_port` is False refuses (N37.6), and a red is owed for it.
+5. **K in process (A7).**
+   - The pose refuses unless K's log line is live and K is not stored (N39.5 items 2-3).
+   - sha256(K) is logged before generation 0's first TRAIN admission.
+   - A driver crash mid-run makes the run seed VOID: K is stored only after the run.
+   - Reds owed: T6 refuses on no line or a stored K; T7 is the crash VOID.
+6. **Item 4 labelled CHOICE, with disclosures.**
+   - Using N37.2's formula and claim for TRAIN ids is a CHOICE. The HMAC is per pid and K is fresh per run seed,
+     so common random numbers hold.
+   - Disclosed: in an HMAC range of width b - 14 - a, TRAIN and served windows s..s+14 often overlap. Placement
+     depends only on the seed (placement.py:535-545), so overlapping ids share depth and layer labels. Unit
+     draws are keyed by pid (growth_loop.py:1322), which is believed inert but is not verified (an owed check).
+7. **Item 3 wording.**
+   - B and the loop's stop "may" end TRAIN earlier; this was not measured.
+   - Disclosed: the sleep install (CONSOLIDATE) needs `teaches >= teach_cap` (posed_problem.py:2998), so it can
+     fire only after the full 400 epochs.
+8. **G2's bias line.** Dated 2026-12-15 (A+B, relayed from G3):
+   > G2's bias-line row (BATTERY-OWED-f32.md:37) is open. Served sittings on port-on copies may run. Every carry
+   > read (N37.8) is labelled 'filler/tie-line route not separated (G2 bias row open)' and not reported as
+   > transfer beyond that route. No sitting adopts an admission or readout-side rule. The label stays until the
+   > row is run, expired or not.
+
+   The reason: grown units read the same 52-rank code with no filler-line admission rule, and the G10 testbed has
+   already found filler-line carry that is not separated from transfer. The read-level carry probe is G3's
+   `test_read_carry_every_served_grown_read_crosses_the_train_units_and_they_fire` (PR 102 cf7cdd8b0). It is
+   fixture evidence; T5 reruns it on a real TRAIN pose.
+
+**Questions for round 2:**
+- **Q1 (A2, B5): a founder with no units when the next bind is due.** Recommended: (a) that generation's cap4d
+  sittings for that arm read "NO CARRY SUBSTRATE". This is a pre-registered outcome, counted per arm and per
+  generation, and reported beside solved counts. It is never a VOID and never a cost, and the generation's KEEP
+  decision for that arm is "not kept". Also a seed-level stop: if 2 of the first 4 run seeds show it on any arm,
+  the stream is BLOCKED and returns to A and B before more seeds are used. The alternatives are (b) a SEED VOID
+  with VOID rates reported per arm, or (c) forcing the founder to grow one batch, which is refused because it
+  is a fixture inside a measurement.
+- **Q2 (A3): the retention guard.** `held` is unset, so `after_attempt` is None (grower.py:1578), which
+  contradicts N37.5's "TRAIN guard on". Recommended: `held` = the home's earlier SOLVED TRAIN ids (the grower's
+  own solved set) at each pose. The alternative is to rule that the port's shared-admit judge is the guard.
+- **Q3 (A8): the rate lever against the join.** N38 makes `readout.learning_rate` a cap4d lever. B3's join
+  compares the reader rule, `lr` included, so after a kept rate change the next generation's TRAIN or served
+  join refuses. Recommended: on the port stream the rate lever is frozen at the run seed's starting rate, and
+  N38.2's other levers (step, floor, out step) remain. The alternative (G3 code) is a join that compares the rule
+  apart from `lr`, plus an A+B ruling that a rate change is not a new rule.
