@@ -136,3 +136,36 @@ Verdicts on r0: A said CONFIRM WITH CHANGES, B said CONFIRM WITH CHANGES. Each p
   - A2: contrasts compare growth unjudged against other problems in every arm. Report `judge_skipped` and the solved count per arm.
   - A4: `judged: []` alone cannot tell "limited" from "nothing solved". The SCORER_V1 bind row and the receipt's `judge_skipped` show it.
   - A3, A5 (VOID counting per arm, ordinal <= 14): G10's.
+
+## r3 question (2026-12-15, build finding; part 1 built at 7a1dbe8fd)
+
+The build hit a precondition that r0, r1 and r2 all missed: **an actor with no units cannot join a port
+population.**
+
+`PosedActor.__init__` sets `self.port = None` when the factory holds no units (posed_problem.py ~2381).
+`_join` then refuses with `_need(own is not None and shared.learned is not None, "port actors hold units")`
+(~2566). It also needs `own._learned` for the vocabulary, sign, rule and wiring checks, and
+`own.view_on(sl)` (grown_code.py:932) to build the actor's episode view.
+
+A served actor is fresh: D2' makes it hold nothing. So the served bind on a port copy is refused at the join,
+and the carry red (R-B3a) stays red. The same refusal stops any growth-from-empty problem from being a second
+bind on a port home, which matters for the TRAIN pose under port (N39.0 A9).
+
+Options:
+- **(a) Unit-less join** (recommended). In `_join`, an actor whose own port is None (no units) may join.
+  - The append part (units, feed, rows, weights, scopes) is skipped, because there is nothing to append.
+  - The vocabulary, sign, rule and wiring checks run against the return spec the factory declares (the
+    sources, signs, rule and wiring its port would have had), not against `own._learned`.
+  - The actor's view is `type(shared.learned's owning port).view_on(sl)`, or the port kind its factory
+    names. Both must agree; if they differ, the join is refused.
+  - Every check still runs before any write.
+  - Reds: the unit-less join holds equal reads for the existing actors (byte-equal population); the actor reads
+    the shared units; a mismatched vocabulary or kind is refused; a restore or replay of a unit-less join
+    gives the same result; a first admit after a unit-less join goes through the shared admit.
+- **(b)** The served actor binds standalone, and its first admit joins. This is not built, and it is a
+  larger change to the door.
+- **(c)** The served factory carries a placeholder unit. This is refused: a fake unit is a fixture inside a
+  measurement.
+
+Asked of A and B: is (a) sound, and what does the factory-declared return spec mean concretely for a
+unit-less actor?
