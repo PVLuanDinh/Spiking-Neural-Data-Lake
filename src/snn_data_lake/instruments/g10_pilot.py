@@ -14,7 +14,7 @@ generation g, the decision's revert is already written, so no crash leaves an un
 Pins (8a, E5.5, E10): `readout.learning_rate` ranges over exactly (0.02, 0.20) and starts at 0.06. The tree pins
 None (`brain_native_selfbuild._SETTINGS`); the runner sets that one range for its own process only and puts it
 back after. The chooser's own values (`selfbuild.step_size`, `selfbuild.select_lr`) and the step factor are
-OWED by a dated amendment (design 8, B2): until a SPEC carries them, `run_seed` refuses.
+pinned by amendment N34 (1/6, 0.1, factor 2.0 inert). A real seed refuses until 8e E5 is shown (`E5_SHOWN`).
 
 Bare invocation: the refusals and the wrapper's order on a fixture binder. Deterministic, ASCII-only.
 """
@@ -32,6 +32,11 @@ PILOT_RANGE = (0.02, 0.20)
 PILOT_START = 0.06
 ARMS = ("FROZEN", "LOOP", "SHAM-SELECT", "SHAM-RANDOM")  # E3, in this order
 CHOOSER = ("selfbuild.step_size", "selfbuild.select_lr")
+# N34 (prereg section 22, A and B): the pilots' fixed chooser values; factor is inert (no pilot arm moves the step)
+N34 = {"selfbuild.step_size": 0.1, "selfbuild.select_lr": 1 / 6, "factor": 2.0}
+# 8e E5 / design 8 A1: a real seed runs only once every E5 item except E5.10 and E5.11 has its dated shown
+# line. Set True only by the dated commit that records them; the reds run on the fixture block instead.
+E5_SHOWN = False
 
 # One SPEC per pilot. `block` = the dated board line's run seeds; `reserve` its reserve (refused here: a
 # reserve seed runs only by a dated amendment naming it, E2/E9). `chooser` None = OWED (design 8, B2).
@@ -47,7 +52,7 @@ SPECS = {
         "reserve": tuple(range(53016, 53024)),
         "range": PILOT_RANGE,
         "start": PILOT_START,
-        "chooser": None,
+        "chooser": dict(N34),
         "label": "stream pilot; cap4r, G = 3, not for rung 2 sizing",
     },
     "cap4d": {
@@ -61,7 +66,7 @@ SPECS = {
         "reserve": None,
         "range": PILOT_RANGE,
         "start": PILOT_START,
-        "chooser": None,
+        "chooser": dict(N34),
         "label": "stream pilot; cap4d, G = 20, s = 6, pilot; rung 2 sizing at the claim stream's G by N32",
     },
 }
@@ -80,10 +85,8 @@ def check_spec(spec):
             f"{RATE}: the pilot's range is {PILOT_RANGE} from {PILOT_START} (8a, E5.5, E10), "
             f"not {tuple(spec['range'])} from {spec['start']}"
         )
-    if spec["chooser"] is None or set(spec["chooser"]) != {*CHOOSER, "factor"}:
-        raise PilotRefused(
-            "the chooser's own values and the step factor are OWED by a dated amendment (design r2, 8)"
-        )
+    if spec["chooser"] != N34:
+        raise PilotRefused(f"the chooser values are N34's {N34}, not {spec['chooser']}")
     pinned_keys = ("G", "K", "shift", "world_base", "w_decisions", "label")
     moved = [k for k in pinned_keys if spec[k] != SPECS[spec["family"]][k]]
     if moved:
@@ -97,7 +100,12 @@ def check_spec(spec):
 
 
 def world_of(spec, seed):
-    """world = base + the seed's position in the run block (E1/E1'); a reserve or foreign seed refuses."""
+    """world = base + the seed's position in the run block (E1/E1'); a reserve or foreign seed refuses. A
+    seed of a real block refuses until E5 is shown (`E5_SHOWN`): a seed run early is burned (E2)."""
+    if spec["block"] != FIXTURE_BLOCK and not E5_SHOWN:
+        raise PilotRefused(
+            "the pilot's start conditions (8e E5) are not all shown: no real seed runs"
+        )
     if spec["block"] is None:
         raise PilotRefused(f"{spec['family']}: no dated board line for the seed block yet (E2')")
     if seed in (spec["reserve"] or ()):
@@ -269,17 +277,13 @@ class FixtureLoopBinder(ga.FixtureBinder):
         return False
 
 
-FIXTURE_CHOOSER = {"selfbuild.step_size": 0.05, "selfbuild.select_lr": 0.02, "factor": 2.0}
-
-
 FIXTURE_BLOCK = tuple(range(1, 17))  # never board seeds: the reds can burn nothing
 
 
 def fixture_spec():
-    """The cap4r SPEC with fixture chooser values and a fixture seed block: for reds only."""
+    """The cap4r SPEC with a fixture seed block: for reds only."""
     return dict(
         SPECS["cap4r"],
-        chooser=dict(FIXTURE_CHOOSER),
         block=FIXTURE_BLOCK,
         reserve=tuple(range(17, 25)),
     )
@@ -302,7 +306,7 @@ def _selfcheck(tmp):
     for arm in ARMS:
         if arm != "LOOP":
             assert not any(c[0] in ("aa", "redraw") for c in binders[arm].calls), arm
-    for bad in (dict(spec, range=(0.01, 0.20)), dict(spec, start=0.05), dict(spec, chooser=None)):
+    for bad in (dict(spec, range=(0.01, 0.20)), dict(spec, start=0.05), dict(spec, chooser={})):
         with contextlib.suppress(PilotRefused):
             check_spec(bad)
             raise AssertionError("a bad pin was accepted")
@@ -316,7 +320,7 @@ def main():
         n = _selfcheck(tmp)
     print(
         f"g10_pilot OK (FIXTURE binder, no brain, slice 1 run half): {n} LOOP decisions each read A/A then "
-        "redraw at the next begin; pins and chooser OWED refuse"
+        "redraw at the next begin; bad pins refuse; no real seed before E5 is shown"
     )
     return 0
 

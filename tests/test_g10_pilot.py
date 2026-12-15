@@ -64,10 +64,27 @@ def test_red_a_range_or_start_other_than_the_pilots_refuses_before_any_home(tmp_
     assert not list(tmp_path.glob("*.bin"))  # no arm archive was made
 
 
-def test_red_the_chooser_values_are_owed_on_both_real_specs(tmp_path):
+def test_red_the_specs_chooser_values_are_n34s_and_a_real_seed_waits_for_e5(tmp_path):
     for name in ("cap4r", "cap4d"):
-        with pytest.raises(gp.PilotRefused, match="OWED by a dated amendment"):
-            gp.check_spec(gp.SPECS[name])
+        gp.check_spec(gp.SPECS[name])  # N34's values: accepted
+        with pytest.raises(gp.PilotRefused, match="N34"):
+            gp.check_spec(dict(gp.SPECS[name], chooser=dict(gp.N34, factor=3.0)))
+    assert gp.N34["selfbuild.select_lr"] == 1 / 6 and not gp.E5_SHOWN
+    with pytest.raises(gp.PilotRefused, match="not all shown"):
+        gp.world_of(gp.SPECS["cap4r"], 53000)
+
+
+def test_red_every_pilot_row_runs_at_n34s_values_and_loop_proposes_no_chooser_id(tmp_path):
+    out, _ = _run(tmp_path)
+    for arm, rows in out["arms"].items():
+        for r in rows:
+            assert r["step"] == 0.1, arm
+            assert r["values"]["selfbuild.step_size"] == 0.1, arm
+            assert r["values"]["selfbuild.select_lr"] == 1 / 6, arm
+    ids = {r["id"] for r in out["arms"]["LOOP"] if r["id"]}
+    assert ids and not any(i.startswith("selfbuild.") for i in ids)
+    with gp.pinned(gp.fixture_spec()):
+        assert all(sb._SETTINGS[k] is None for k in gp.CHOOSER)
 
 
 def test_the_runtime_range_is_the_pilots_and_the_tree_pin_is_put_back(tmp_path):
@@ -102,17 +119,16 @@ def test_red_seeds_outside_the_block_and_reserve_seeds_refuse(tmp_path):
         _run(tmp_path, seed=17)
     with pytest.raises(gp.PilotRefused, match="not in the pilot's run block"):
         _run(tmp_path, seed=0)
-    spec = dict(gp.SPECS["cap4d"], chooser=dict(gp.FIXTURE_CHOOSER))
-    with pytest.raises(gp.PilotRefused, match="no dated board line"):
+    spec = dict(gp.SPECS["cap4d"])
+    with pytest.raises(gp.PilotRefused, match="not all shown"):
         gp.world_of(spec, 1)
     assert gp.world_of(gp.fixture_spec(), 16) == 115
-    assert gp.world_of(gp.SPECS["cap4r"], 53015) == 115
     assert not set(gp.FIXTURE_BLOCK) & set(range(53000, 53024))  # the reds burn no board seed
 
 
 def test_both_specs_name_the_first_16_stream_worlds():
     for name in ("cap4r", "cap4d"):
-        gp.check_spec(dict(gp.SPECS[name], chooser=dict(gp.FIXTURE_CHOOSER)))
+        gp.check_spec(gp.SPECS[name])
 
 
 def test_a_seed_void_ends_the_seed_for_every_arm_and_is_recorded(tmp_path):
