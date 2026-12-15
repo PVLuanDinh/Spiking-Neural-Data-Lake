@@ -1,7 +1,9 @@
 """G10 capacity family, why-not-learned look N-A (criteria r2, report only). Smoke reads use seed 11
 only. Reds first."""
 
+import hashlib
 import itertools
+import pathlib
 import pickle
 
 import pytest
@@ -17,6 +19,26 @@ def seed11(monkeypatch):
     real = gl.seed_block
     monkeypatch.setattr(gl, "seed_block", lambda b=gl.SEED_BLOCK: b if b == (11, 12) else real(b))
     return (11, 12)
+
+
+@pytest.fixture
+def tree_blobs(monkeypatch):
+    """Pins EXPECTED_BLOBS to THIS tree's identity code: dump and diagnose here run one code.
+
+    2026-12-15: the module's pins are the N-A run's own code (dd835f59 = PR 44 03be7dfe; signed
+    result b57933189). readout/interaction_learning.py was 972a82fa, moved by 7a951ce32,
+    7e4050a29, 426f85046, 7f9c35bcf, 2a4eaf80a (now 5456a849); instruments/g10_shared_weights.py
+    was e4349f33, moved by 071c14abc (now 80dcd159). Those pins stay: a diagnose of the N-A
+    pickles on later code must read NOT IDENTICAL. These tests dump and diagnose on one tree, so
+    they pin that tree's own blobs (working bytes, as blobs_ok reads them, so a CRLF checkout
+    pins its own bytes too)."""
+    root = pathlib.Path(na.__file__).resolve().parents[1]
+    here = {}
+    for rel in na.EXPECTED_BLOBS:
+        data = (root / rel).read_bytes()
+        here[rel] = hashlib.sha1(b"blob %d\0" % len(data) + data).hexdigest()
+    monkeypatch.setattr(na, "EXPECTED_BLOBS", here)
+    return here
 
 
 @pytest.fixture(scope="module")
@@ -39,7 +61,7 @@ def test_the_dump_records_identity_reads_max_out_and_the_pickle_sha(dumped):
     assert row["max_out_reached"] >= 0.0
 
 
-def test_a_clean_hand_off_loads_identical_and_diagnoses_once(dumped):
+def test_a_clean_hand_off_loads_identical_and_diagnoses_once(dumped, tree_blobs):
     row, path = dumped
     out = na.load_and_diagnose(row, path, reference=na.reference_shapes())
     assert out["hand_off"] == "IDENTICAL", out.get("why")
@@ -141,7 +163,7 @@ def test_margin_class_reads_the_certificate_cap(monkeypatch):
     assert na.margin_class(0.6, 4.0) == "CAPPED"
 
 
-def test_the_blob_check_refuses_a_changed_codec_file(monkeypatch):
+def test_the_blob_check_refuses_a_changed_codec_file(monkeypatch, tree_blobs):
     assert na.blobs_ok() is True
     monkeypatch.setattr(
         na, "EXPECTED_BLOBS", {**na.EXPECTED_BLOBS, "readout/interaction_learning.py": "0" * 40}
@@ -149,7 +171,7 @@ def test_the_blob_check_refuses_a_changed_codec_file(monkeypatch):
     assert na.blobs_ok() is False
 
 
-def test_a_class_attribute_the_pickle_lacks_reads_hand_off_not_identical(dumped):
+def test_a_class_attribute_the_pickle_lacks_reads_hand_off_not_identical(dumped, tree_blobs):
     """Shape check alone: the PR 44 class (reference) has an attribute the pickle lacks; identity,
     reads and closures all pass, so only the shape compare can refuse it (no default is taken)."""
     row, path = dumped
