@@ -1,6 +1,6 @@
 # G11 owed row: restarting a large grown reservoir (design note, 2026-12-14)
 
-Status: option 3's first half BUILT 2026-12-15 (`KernelLsmPool.install_grown`, `restore_reservoir`): the record
+Status: option 3's first half built on main and parked on the PR 89 batch (merge 2026-12-15) (`KernelLsmPool.install_grown`, `restore_reservoir`): the record
 saves the grown `pre`/`w` and the joins' {seed, sign, encoder_row}; restore checks every weight and every edge
 against the seeds in one pass and replays no join (lens A's fixture: 20 joins at n = 2,048 restore in 0.06 s,
 was 0.59 s). Still NOT checked from the seeds: which sign-matched edges the coin moved (only that each moved
@@ -8,15 +8,36 @@ edge goes to a later joined unit of the weight's sign, not which later unit), an
 and option 2 stay owed. Was: design row, owed. Source: lens A finding 4 on ff703360e (resized-pool restore) and the G11
 PC run (PC-RUN-1214.md). Not a prereg; no claim rests on it.
 
-Merge into hprime-local (2026-12-15): the one-pass restore is NOT used there. That branch's record-only
-restore (PR 79 `joins` rows, lens-confirmed) redraws each join row from its seed with the row's own coin
-(a REPOINT_RULE row is coin-off), checks each row's identity keys (unit_id, pool, schema, unit_crc, model)
-and its per-row `params`, and refuses any pool with a leave. `install_grown` cannot see which entries the
-coin moved, a coin-off marker beyond its own `repoint` key, the identity keys or per-row params, and each
-of those checks costs about n*k per join. The stricter refusal is kept: the branch writes and reads the
-`joins` form, refuses a `grown` record by name, and keeps `install_grown` as a library method (hardened:
-no autapse or matched-scales pool, LIF units only, no edge moved to a coin-off unit, installed units
-cannot leave). This row stays owed for a pool grown under those rules.
+Merge into hprime-local (2026-12-15; corrected by the reviewer fold the same day): the one-pass restore is
+PARKED there. That branch's record-only restore (PR 79 `joins` rows) redraws each join row from its seed with the
+row's own coin (a REPOINT_RULE row is coin-off), checks each row's journaled `params` through `apply_join`, and
+refuses any pool with a leave. It does NOT check a row's identity keys (unit_id, pool, unit_crc, model) against
+anything outside the row: those are checked only on the journal path (`_check_record_joins`, record rows against
+the journal's). Since the fold it refuses a row whose `schema` is not `join.v2` by name (a forged schema would
+switch off `apply_join`'s v2 prior/unit_crc checks). Owed: check unit_id and pool on the record-only route against
+the fed ledger once T117a binds. The reasons `grown` is parked: (1) the coin: on coin-on rows `install_grown`
+cannot see which sign-matched entries the coin moved, or to which later unit; (2) a final params check is not yet
+wired on the one-pass route; (3) the join seam is dormant (T117a), so no live brain wrote a `grown` record. The
+per-row cost of the record-only route is `apply_join`'s (about 7.4 us per unit per join, coin on or off), not
+only the coin's. The branch writes and reads the `joins` form, refuses a `grown` record by name, and keeps
+`install_grown` as a library method (hardened: no autapse or matched-scales pool, LIF units only, no edge moved
+to a coin-off unit, installed units cannot leave).
+
+Measured scaling (merge 2026-12-15, the record-only `joins` restore at J = 20 against `install_grown`):
+
+| n | J=20 restore | install_grown |
+|---|---|---|
+| 2,048 | 0.55 s | 0.020 s |
+| 8,192 | 1.31 s | 0.056 s |
+| 32,768 | 4.83 s | 0.24 s |
+
+That is about 7 s per join at n = 1e6.
+
+**Owed build, "design (c)"** (must land before T117a releases live joins): keep the `joins` rows as the record,
+and rebuild in one pass: each row's `pre_row`/`w_row` checked against its seed in O(k); `prior`/`matched` rebuilt
+from the weights; `unit_crc`/`model` checked; a coin-on row fully redrawn; a coin-off row checked exactly in
+O(k); one params check at the end; the journal path unchanged. Owner: the thread "Finish the revised SNDL
+Engine in the cloud".
 
 ## What is true now (on claude/project-thread-6o3uf8)
 

@@ -441,9 +441,10 @@ KNOWN_UNGATED_CREATION_SITES = {
 KNOWN_UNGATED_ROW_GROWTH = {
     "snn_data_lake/reservoir/recurrent_pool.py::KernelLsmPool.install_grown": (
         "T117a",
-        "a restart re-installs the reservoir's joined units (encoder rows, one per join) with no ticket, as "
-        "their live join (apply_join) made them; retired when T117a's fed-unit join takes an AdmissionTicket "
-        "and the restart classifies the joined units from that journal (added 2026-12-15, PR 96)",
+        "library installer, no restore calls it (it installs joined units' encoder rows, one per join, "
+        "with no ticket); retired when T117a's fed-unit join takes an AdmissionTicket and a restart "
+        "classifies the joined units from that journal (added 2026-12-15, PR 96; reworded 2026-12-15, "
+        "reviewer fold: no restart calls it on this build)",
     ),
 }
 
