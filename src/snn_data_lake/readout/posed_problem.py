@@ -1298,12 +1298,19 @@ def posed_source(value):
     return json.dumps(value, sort_keys=True, separators=(",", ":"), allow_nan=False)
 
 
+_UNIT_KEYS = frozenset({"unit_id", "w_in", "threshold", "window", "sign", "out", "active"})
+#: grown cascade, 2026-12-05: the link keys, written only for a unit with links
+_LINK_UNIT_KEYS = frozenset({"pre", "depth", "chain"})
+
+
 def unit_rows(units):
-    units = sorted(units, key=lambda u: u.unit_id)
-    for u in units:  # rows carry no links: a linked unit would be saved as an unlinked one
-        _need(not getattr(u, "pre", ()), "linked unit refused: unit rows carry no links")
-    return [
-        {
+    """The saved form: seven keys per unit, plus "pre", "depth" and "chain" ONLY for a unit with links, so every
+    unlinked row keeps its bytes (one saved form per unit)."""
+    from snn_data_lake.growth.grown_cascade import link_rows
+
+    rows = []
+    for u in sorted(units, key=lambda u: u.unit_id):
+        row = {
             "unit_id": u.unit_id,
             "w_in": list(u.w_in),
             "threshold": u.threshold,
@@ -1312,11 +1319,16 @@ def unit_rows(units):
             "out": list(u.out),
             "active": u.active,
         }
-        for u in units
-    ]
+        # fail closed: empty links with a depth or chain would save as unlinked and restore different
+        _need(u.pre or not (u.depth or u.chain), "unit with depth or chain but no links refused")
+        if u.pre:
+            row["pre"], row["depth"], row["chain"] = link_rows(u), u.depth, u.chain
+        rows.append(row)
+    return rows
 
 
 def units_from_rows(rows, label_count):
+    from snn_data_lake.growth.grown_cascade import check_snapshot, links_from_rows
     from snn_data_lake.growth.grown_code import GrownUnit, _check_unit
 
     _need(type(rows) is list, "actual unit rows required")
@@ -1324,12 +1336,28 @@ def units_from_rows(rows, label_count):
     for r in rows:
         _need(
             type(r) is dict
-            and set(r) == {"unit_id", "w_in", "threshold", "window", "sign", "out", "active"}
+            and set(r) in (_UNIT_KEYS, _UNIT_KEYS | _LINK_UNIT_KEYS)
             and type(r["unit_id"]) is int
             and r["unit_id"] >= 0
             and type(r["active"]) is bool,
             "unit carrier fields",
         )
+        pre, depth, chain = (), 0, 0
+        if "pre" in r:  # one saved form: explicit link keys only for a linked unit
+            _need(
+                type(r["pre"]) is list
+                and r["pre"]
+                and type(r["depth"]) is int
+                and r["depth"] > 0
+                and type(r["chain"]) is int
+                and r["chain"] > 0,
+                "linked unit rows: non-empty pre, positive depth and chain",
+            )
+            try:
+                pre = links_from_rows(r["pre"])
+            except ValueError as exc:
+                _need(False, f"linked unit rows: {exc}")
+            depth, chain = r["depth"], r["chain"]
         u = GrownUnit(
             r["unit_id"],
             tuple(r["w_in"]),
@@ -1338,6 +1366,9 @@ def units_from_rows(rows, label_count):
             r["sign"],
             tuple(r["out"]),
             r["active"],
+            pre=pre,
+            depth=depth,
+            chain=chain,
         )
         _check_unit(u, u.out)
         _need(
@@ -1349,6 +1380,10 @@ def units_from_rows(rows, label_count):
         [u.unit_id for u in units] == sorted({u.unit_id for u in units}),
         "unit IDs must be distinct and ordered",
     )
+    try:  # the cascade module's own checker, against the saved state (a snapshot, not a replay)
+        check_snapshot(units)
+    except ValueError as exc:
+        _need(False, f"linked unit rows: {exc}")
     return tuple(units)
 
 
@@ -3620,12 +3655,16 @@ def grown_out_deposit(units, li, ranks, tau, t_post_g, afferents, eligible, neur
     body: the chat deposit and an out_v1 actor's posed deposit both call it). Returns the units."""
     from dataclasses import replace
 
-    from snn_data_lake.growth.grown_code import clip_to_sign, latency
+    from snn_data_lake.growth.grown_code import clip_to_sign, latencies
     from snn_data_lake.plasticity.r_stdp import accumulate_causal, reward_deltas
 
     updated = []
+    # once, cascade-aware, exactly as the read (segment_psp) times them: a linked unit's spike
+    # includes its links
+    ids = sorted(u.unit_id for u in units)
+    times = dict(zip(ids, latencies(units, ranks, tau, afferents=afferents)))
     for k, unit in enumerate(units):
-        t = latency(unit, ranks, tau, afferents=afferents) if unit.active else None
+        t = times[unit.unit_id]
         if t is None or not eligible[k][li]:
             updated.append(unit)
             continue
