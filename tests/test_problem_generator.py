@@ -57,7 +57,7 @@ def _registered_buckets():
 def test_the_registered_problems_are_byte_identical_with_the_generator_present():
     assert _registered_buckets() == REGISTERED_BUCKETS
     assert _registered_content() == REGISTERED_CONTENT
-    assert len(tp.PROBLEMS) == 13 and not any(pg.is_generated(pid) for pid in tp.PROBLEMS)
+    assert len(tp.PROBLEMS) == 16 and not any(pg.is_generated(pid) for pid in tp.PROBLEMS)
 
 
 def test_the_bucket_count_is_derived_not_typed():

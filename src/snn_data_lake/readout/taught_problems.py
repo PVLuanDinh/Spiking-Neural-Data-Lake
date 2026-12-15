@@ -176,7 +176,7 @@ def us_labels(seed, split, read_index, n):
     return [LABELS[rng.getrandbits(1)] for _ in range(n)]
 
 
-# ---- compose (2.19): cq.and and cq.null, posed ONLY as a composite over their parts (G10's alpha-route door) ----
+# ---- compose (2.19, 2.20): cq.and, cq.null and the 2.20 controls, posed ONLY as a composite over their parts (G10's alpha-route door) ----
 CQ_CUE = "rum ten"  # 2.19.7 item 1: buckets 10 and 39; in no registered text and not in pg.WORDS
 CQ_PARTS = ("ii.xor", "ii.twin")
 CQ_PAIRS = tuple(
@@ -211,6 +211,21 @@ def cq_teach_pairs(seed):
 def label_cq_and(seed, pair):
     """cq.and: GOAL iff both parts' LABELS are GOAL."""
     return GOAL if cq_cell(pair) == "GG" else GREET
+
+
+def label_cq_projx(seed, pair):
+    """cq.projx (G2 2.20, G5 7p control block): ii.xor's LABEL (GG and GR GOAL, RG and RR GREET)."""
+    return GOAL if cq_cell(pair)[0] == "G" else GREET
+
+
+def label_cq_projt(seed, pair):
+    """cq.projt (G2 2.20): ii.twin's LABEL (GG and RG GOAL, GR and RR GREET)."""
+    return GOAL if cq_cell(pair)[1] == "G" else GREET
+
+
+def label_cq_nand(seed, pair):
+    """cq.nand (G2 2.20): NOT cq.and (GG GREET; GR and RG GOAL)."""
+    return GREET if cq_cell(pair) == "GG" else GOAL
 
 
 def cq_null_labels(seed):
@@ -397,6 +412,10 @@ PROBLEMS = {
     "U_S": Problem("U_S", "us", delay_turns=1),
     "cq.and": Problem("cq.and", "compose", labelling=label_cq_and, parts=CQ_PARTS),
     "cq.null": Problem("cq.null", "compose", labelling=label_cq_null, parts=CQ_PARTS),
+    # G2 2.20 (2026-12-15): G5's control block (design 7p); same parts, pairs, split and streams as cq.and
+    "cq.projx": Problem("cq.projx", "compose", labelling=label_cq_projx, parts=CQ_PARTS),
+    "cq.projt": Problem("cq.projt", "compose", labelling=label_cq_projt, parts=CQ_PARTS),
+    "cq.nand": Problem("cq.nand", "compose", labelling=label_cq_nand, parts=CQ_PARTS),
 }
 
 
@@ -461,6 +480,26 @@ def compose_preflight():
             ),
             ("posed other parts", ValueError, "COMPOSE_COMPOSITE_ONLY", lambda: bind(other_parts)),
             ("posed as part", ValueError, "COMPOSE_NOT_A_PART", lambda: bind(as_part)),
+        )
+        # G2 2.20: every other compose id is probed solo on both guards too (they key on the kind)
+        others = sorted(p for p in PROBLEMS if PROBLEMS[p].kind == "compose" and p != "cq.and")
+        probes += tuple(
+            probe
+            for pid in others
+            for probe in (
+                (
+                    f"g3 open_problem {pid}",
+                    LedgerError,
+                    "COMPOSE_SOLO",
+                    lambda pid=pid: ledger.open_problem(pid, 8),
+                ),
+                (
+                    f"posed solo {pid}",
+                    ValueError,
+                    "COMPOSE_COMPOSITE_ONLY",
+                    lambda pid=pid: bind({"problem_id": pid}),
+                ),
+            )
         )
         for name, error, code, call in probes:
             if bind is None and name.startswith("posed"):

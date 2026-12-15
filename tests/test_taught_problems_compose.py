@@ -49,7 +49,7 @@ OLD_IDS = (
     "U_S",
 )
 SEEDS = (*range(8000, 8004), *range(8200, 8208))  # 2.19.7 item 7 / 2.19.8 item 6
-CQ = ("cq.and", "cq.null")
+CQ = ("cq.and", "cq.null", "cq.projx", "cq.projt", "cq.nand")
 # sha256 of every pre-amendment id's teach (2 epochs), validation and future episodes at SEEDS,
 # plus their check_b11 floors; taken at 1c0db91f (the G5 head this build stacks on) BEFORE the
 # compose kind existed
@@ -345,7 +345,7 @@ def test_every_pre_amendment_id_is_byte_identical():
 
 def test_registry_wide_reds_take_in_the_new_ids():
     b11 = tp.check_b11()
-    assert b11["ok"] and b11["floors"]["cq.and"] == b11["floors"]["cq.null"] == 8
+    assert b11["ok"] and {b11["floors"][pid] for pid in CQ} == {8}
     assert tp.construction_reds(tp.canonical_incumbent)["all_fired"]
     tp.main()
 
@@ -376,6 +376,11 @@ def test_the_preflight_passes_with_every_guard_on_the_real_ids():
         "posed solo",
         "posed other parts",
         "posed as part",
+        *(
+            f"{g} {pid}"
+            for pid in ("cq.nand", "cq.null", "cq.projt", "cq.projx")
+            for g in ("g3 open_problem", "posed solo")
+        ),
     ]
 
 
@@ -478,3 +483,63 @@ def test_the_preflight_refuses_without_the_posed_guards(monkeypatch):
     monkeypatch.delattr(posed_problem, "compose_bind_check")
     with pytest.raises(PermissionError, match="compose_bind_check not built"):
         tp.compose_preflight()
+
+
+# ---- G2 2.20 (2026-12-15): G5's control block, cq.projx / cq.projt / cq.nand ----
+CONTROL = {
+    "cq.projx": {"GG": GOAL, "GR": GOAL, "RG": GREET, "RR": GREET},
+    "cq.projt": {"GG": GOAL, "GR": GREET, "RG": GOAL, "RR": GREET},
+    "cq.nand": {"GG": GREET, "GR": GOAL, "RG": GOAL, "RR": GOAL},
+}
+
+
+def test_each_control_is_its_cell_map_on_all_16_pairs():
+    for pid, cells in CONTROL.items():
+        p = tp.PROBLEMS[pid]
+        for seed in SEEDS:
+            for pair in tp.CQ_PAIRS:
+                assert p.label(seed, pair) == cells[tp.cq_cell(pair)]
+    for x, t in tp.CQ_PAIRS:  # stated from the parts' own labels, not from cq_cell
+        assert tp.label_cq_projx(0, (x, t)) == (GOAL if _xor_goal(x) else GREET)
+        assert tp.label_cq_projt(0, (x, t)) == (GOAL if _twin_goal(t) else GREET)
+        assert tp.label_cq_nand(0, (x, t)) != tp.label_cq_and(0, (x, t))
+
+
+def test_the_controls_share_cq_ands_pairs_split_streams_and_episodes_but_their_labels():
+    """Same parts, pairs, split and streams as cq.and (G5 7p): every episode equals
+    cq.and's with only the label changed, and items_in_order is identical."""
+    base = tp.PROBLEMS["cq.and"]
+    for pid in CONTROL:
+        p = tp.PROBLEMS[pid]
+        assert p.parts == base.parts and p.kind == "compose"
+        for seed in SEEDS:
+            assert p.items(seed, "teach") == base.items(seed, "teach")
+            assert p.items_in_order(seed, "teach", epochs=3) == base.items_in_order(
+                seed, "teach", epochs=3
+            )
+            for s in ("validation", "future"):
+                assert p.items_in_order(seed, s) == base.items_in_order(seed, s)
+                for e, b, item in zip(
+                    p.episodes(seed, s),
+                    base.episodes(seed, s),
+                    p.items_in_order(seed, s),
+                    strict=True,
+                ):
+                    assert (e[0].text, e[0].role) == (b[0].text, b[0].role)
+                    assert e[0].label == p.label(seed, item)
+            order = p.items_in_order(seed, "teach", epochs=2)
+            eps = [e for ep in p.teach_epochs(seed, 2) for e in ep]
+            beps = [b for bp in base.teach_epochs(seed, 2) for b in bp]
+            assert len(eps) == len(beps) == len(order)
+            for e, b, item in zip(eps, beps, order, strict=True):
+                assert (e[0].text, e[0].role) == (b[0].text, b[0].role)
+                assert e[0].label == p.label(seed, item)
+
+
+def test_each_control_differs_from_cq_and_on_some_teach_pair_and_is_not_constant():
+    for pid in CONTROL:
+        p = tp.PROBLEMS[pid]
+        for seed in SEEDS:
+            labels = [p.label(seed, it) for it in p.items(seed, "teach")]
+            assert len(set(labels)) == 2
+            assert labels != [tp.label_cq_and(seed, it) for it in p.items(seed, "teach")]
