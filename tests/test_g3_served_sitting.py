@@ -403,3 +403,338 @@ def test_teaching_never_reads_problem_items_or_labels(monkeypatch):
     adapter, _ = _adapter(monkeypatch, feed)
     adapter.attempt(1)
     adapter.drain()
+
+
+# ---- Piece M3: the worker protocol (r2 point 3, 4; r3 R7-R9), ServedSitting (r4 R4'), the HMAC job
+# digest (r3 R5), the served examinee and its receipt (witness, (n) label, N4, N9, L9) ----
+def _play(script):
+    """A `sealed_exam.take` stand-in: plays ("teach"|"read", turns) through the callbacks; a stop
+    exception is answered "SPENT" (as take tells the scorer). Returns the count played."""
+
+    def take(inp, out, route, teach, stop=()):
+        for kind, turns in script:
+            try:
+                out.append(teach(turns) if kind == "teach" else route(turns))
+            except stop:
+                out.append("SPENT")
+        return len(script)
+
+    return take
+
+
+class SpyBudget:
+    """A TickBudget whose every charge records the thread it ran on."""
+
+    def __init__(self, limit):
+        from snn_data_lake.instruments.engine_generation import TickBudget
+
+        self.inner, self.threads = TickBudget(limit), []
+
+    def charge(self, n, kind):
+        import threading
+
+        self.threads.append(threading.current_thread())
+        return self.inner.charge(n, kind)
+
+
+def _feed(script, limit=100, teach_ticks=1):
+    from snn_data_lake.instruments.engine_generation import ServedFeed
+
+    out = []
+    budget = SpyBudget(limit)
+    feed = ServedFeed(_play(script), None, out, budget, teach_ticks)
+    feed.start()
+    return feed, out, budget
+
+
+def _serve_all(feed, answer="X"):
+    """The main thread: answer every turn until the terminal message; returns the messages."""
+    seen = []
+    while True:
+        msg = feed.pull()
+        seen.append(msg)
+        if msg[0] == "closed":
+            return seen
+        if msg[0] != "spent":
+            feed.reply(answer)
+
+
+def test_the_worker_charges_each_labelled_teach_turn_before_main_sees_it(monkeypatch):
+    a, b = _labels()
+    script = [("teach", _turns("t0", a)), ("read", _turns("r0")), ("teach", _turns("t1", b))]
+    feed, out, budget = _feed(script, teach_ticks=3)
+    seen = _serve_all(feed)
+    feed.join()
+    assert [m[0] for m in seen] == ["teach", "read", "teach", "closed"]
+    assert seen[-1] == ("closed", "done") and feed.acked == 3 and out == ["X"] * 3
+    assert budget.inner.spent == 6 and budget.inner.by_kind == {"teach": 6}
+    assert budget.threads and all(t is feed.worker for t in budget.threads)  # R8: worker only
+    assert feed.worker.daemon
+
+
+def test_an_unlabelled_teach_turn_is_not_charged():
+    from snn_data_lake.readout import taught_problems as tp
+
+    feed, _, budget = _feed([("teach", (tp.Turn("ctx", "context", None),))])
+    _serve_all(feed)
+    feed.join()
+    assert budget.inner.spent == 0
+
+
+def test_budget_spent_reaches_main_as_spent_then_the_scorer_closes():
+    a, b = _labels()
+    script = [("teach", _turns("t0", a)), ("teach", _turns("t1", b)), ("read", _turns("r0"))]
+    feed, out, _ = _feed(script, limit=1)
+    seen = _serve_all(feed)
+    feed.join()
+    assert [m[0] for m in seen] == ["teach", "spent", "read", "closed"]
+    assert out == ["X", "SPENT", "X"]  # the spent turn is answered by take, never by main
+
+
+def test_the_terminal_message_is_sent_when_take_raises():
+    def take(*a, **k):
+        raise OSError("pipe gone")
+
+    from snn_data_lake.instruments.engine_generation import ServedFeed
+
+    feed = ServedFeed(take, None, [], SpyBudget(10), 1)
+    feed.start()
+    msg = feed.pull()
+    feed.join()
+    assert msg[0] == "closed" and "pipe gone" in msg[1] and isinstance(feed.error, OSError)
+
+
+def test_abandon_ends_take_and_closes_abandoned():
+    a, _ = _labels()
+    feed, out, _ = _feed([("teach", _turns("t0", a)), ("read", _turns("r0"))])
+    assert feed.pull()[0] == "teach"
+    feed.abandon()
+    feed.join()
+    assert feed.end == "abandoned" and out == []
+
+
+def test_a_spent_message_closes_the_attempt_and_drain_runs_to_the_terminal(monkeypatch):
+    from snn_data_lake.growth.growth_loop import SittingClosed
+
+    a, b = _labels()
+    feed = Feed([*_epoch((a, b, a, b))[:1], ("spent",), ("read", _turns("r0")), ("closed", "done")])
+    adapter, _ = _adapter(monkeypatch, feed)
+    with pytest.raises(SittingClosed):
+        adapter.attempt(1)
+    assert adapter.drain() == "done"
+    assert len(feed.replies) == 2  # the teach before spent and the read after it
+
+
+def test_the_runner_refuses_a_served_sitting_and_a_taught_sitting_refuses_a_string_schedule():
+    import types
+
+    from snn_data_lake.instruments import engine_generation as eg
+
+    sitting = eg.ServedSitting(types.SimpleNamespace(), "gen.cap4d.v1.w0.i0", n_codes=4)
+    assert sitting.per_epoch == 4
+    engine = object.__new__(eg.CarriedLakeEngine)
+    engine.B = 10
+    with pytest.raises(eg.EngineRefused, match="examinee"):
+        engine.runner(sitting, None)
+    learner = types.SimpleNamespace(_require_engine=lambda: ({"schedule": "scorer_v1"}, None))
+    with pytest.raises(eg.EngineRefused, match="pre-frozen"):
+        eg.TaughtSitting(types.SimpleNamespace(learner=learner), "ii.xor")
+
+
+def test_the_job_digest_is_an_hmac_the_driver_checks():
+    from snn_data_lake.instruments import engine_generation as eg
+
+    key, job = b"k" * 32, {"problem": "gen.cap4d.v1.w0.i0", "seed": 9900, "split": "exam"}
+    got = eg.served_job_digest(key, job)
+    assert len(got) == 64 and got == eg.served_job_digest(key, dict(reversed(job.items())))
+    assert got != eg.served_job_digest(b"j" * 32, job)
+    assert got != eg.served_job_digest(key, {**job, "seed": 9901})
+    eg.check_served_job(key, job, {"served_job": got})
+    for receipt in ({}, {"served_job": "0" * 64}, {"served_job": got.upper()}):
+        with pytest.raises(eg.EngineRefused, match="served_job"):
+            eg.check_served_job(key, job, receipt)
+    for bad in (b"short", "k" * 32):
+        with pytest.raises(ValueError):
+            eg.served_job_digest(bad, job)
+
+
+def test_the_examinee_argv_never_carries_the_key():
+    import inspect
+
+    from snn_data_lake.instruments import engine_generation as eg
+
+    src = inspect.getsource(eg._examinee_main) + inspect.getsource(eg.examinee_session)
+    assert "served_job_digest" not in src and "key" not in src.replace("keys", "")
+
+
+def _served_pose(brain, problem, seed):
+    """Fixture pose values for a served sitting (the real ones are G10's)."""
+    from snn_data_lake.growth import growth_loop as gl
+    from snn_data_lake.growth.placement import DENSITY_FIXTURE_PER_MM2
+
+    labels = list(brain.brain._ixn.responses)
+    ret = [{"source": lab, "sign": 1, "weight": 0.2, "delay": 0} for lab in labels]
+    return {
+        "factory": {
+            "problem_id": problem.id,
+            "labels": labels,
+            "seed": seed,
+            "arm": "RSTDP_BRAIN",
+            "population_origin": "born",
+            "units": [],
+            "birth_rows": [],
+            "w_feed": [[] for _ in range(256)],
+            "t_post_g": 15.0,
+            "source_signs": dict.fromkeys(labels, 1),
+            "attachments": [],
+            "out_eligible": [],
+        },
+        "projections": {str(i): {"feed": [0.0] * 256, "return": ret} for i in range(2000)},
+        "unit_arm": "BATCH9",
+        "k": 8,
+        "admission": gl.make_admission(
+            site=(0.5 / 14, 1.5 / 4),
+            centre_um=(0.0, 0.0),
+            density_per_mm2=DENSITY_FIXTURE_PER_MM2,
+            seed=seed,
+        ),
+    }
+
+
+def _items_script(pid, seed, epochs, reads=1):
+    from snn_data_lake.readout import taught_problems as tp
+
+    (epoch,) = tp.growth_problem(pid).teach_epochs(seed, 1)
+    out = []
+    for _ in range(epochs):
+        out += [("teach", tuple(ep)) for ep in epoch]
+        out += [("read", tuple(tp.Turn(t.text, t.role, None) for t in ep)) for ep in epoch[:reads]]
+    return out
+
+
+@pytest.fixture
+def root():
+    from snn_data_lake.substrate import home as H
+
+    with H.throwaway_home() as d:
+        yield d
+
+
+def _sit(root, monkeypatch, script, *, B=400, served_kw=None):
+    from test_engine_generation import SEED, _engine
+
+    from snn_data_lake.instruments import engine_generation as eg
+
+    with _engine(root, "CARRIED", fresh_process=False) as e:
+        e.make_learner()
+        e.finish()
+        with e.exam_copy(0) as copy:
+            h = eg.saved_harness(root)
+            out = []
+            served = {
+                "problem_id": _gen_id(),
+                "job": JOB,
+                "pose": "test_g3_served_sitting:_served_pose",
+                **(served_kw or {}),
+            }
+            _no_items(monkeypatch)
+            receipt = eg.examinee_session(
+                copy, SEED, B, 1, {}, None, None, out, _play(script), h, served=served
+            )
+            return receipt, out
+
+
+def test_a_served_examinee_answers_every_turn_through_the_posed_actor(root, monkeypatch):
+    from test_engine_generation import SEED
+
+    from snn_data_lake.engine.brain import Brain
+
+    _opened(monkeypatch)
+    script = _items_script(_gen_id(), SEED, epochs=3)
+    reads, chat = [], []
+    real_read = Brain.read_part_d_episode
+    monkeypatch.setattr(
+        Brain, "read_part_d_episode", lambda s, *a, **k: reads.append(1) or real_read(s, *a, **k)
+    )
+    from snn_data_lake.readout import taught_problems as tp
+
+    monkeypatch.setattr(tp.Reader, "route", lambda *a, **k: chat.append(1))
+    monkeypatch.setattr(tp.Reader, "teach", lambda *a, **k: chat.append(1))
+    receipt, out = _sit(root, monkeypatch, script)
+    assert len(out) == len(script) and "SPENT" not in out
+    assert chat == [] and len(reads) == len(script)  # every turn, read on the posed actor
+    assert receipt["acked"] == len(script)
+    assert receipt["state"] in ("SOLVED_SERVED", "UNSOLVED", "CLOSED_SERVED")
+    assert receipt["served_job"] == JOB
+    assert receipt["examinee_reader_lr"] is None  # no harness rate in force
+    assert receipt["port_control"] == "C16g, stack OFF"
+    assert type(receipt["units_admitted"]) is int and receipt["units_admitted"] >= 0
+    assert "budget_rule" not in receipt  # an unmarked home carries no (n) label
+
+
+def test_a_served_examinee_censored_by_b_drains_and_closes(root, monkeypatch):
+    from test_engine_generation import SEED
+
+    _opened(monkeypatch)
+    script = _items_script(_gen_id(), SEED, epochs=4)
+    receipt, out = _sit(root, monkeypatch, script, B=6)
+    assert receipt["ticks"] <= 6 and "SPENT" in out
+    assert len(out) == len(script)  # no served turn is dropped
+    assert receipt["state"] in ("CLOSED_SERVED", "SOLVED_SERVED", "UNSOLVED")
+
+
+def test_a_served_examinee_refuses_an_id_already_run_on_the_home(root, monkeypatch):
+    """(n) N9: a sitting on an id the home has already run is refused, not silently growth-free."""
+    from test_engine_generation import SEED, _engine
+
+    from snn_data_lake.instruments import engine_generation as eg
+
+    _opened(monkeypatch)
+    script = _items_script(_gen_id(), SEED, epochs=1)
+    with _engine(root, "CARRIED", fresh_process=False) as e:
+        e.make_learner()
+        e.brain.grower.ledger.open_problem(_gen_id(), 4)
+        e.finish()
+        with e.exam_copy(0) as copy:
+            served = {
+                "problem_id": _gen_id(),
+                "job": JOB,
+                "pose": "test_g3_served_sitting:_served_pose",
+            }
+            with pytest.raises((eg.EngineRefused, LedgerError)):
+                eg.examinee_session(
+                    copy,
+                    SEED,
+                    400,
+                    1,
+                    {},
+                    None,
+                    None,
+                    [],
+                    _play(script),
+                    eg.saved_harness(root),
+                    served=served,
+                )
+
+
+def test_the_served_receipt_carries_the_n_label_and_the_witness_of_the_answering_actor():
+    import types
+
+    from snn_data_lake.instruments import engine_generation as eg
+
+    actor = types.SimpleNamespace(
+        factory={"reader_lr": 0.37},
+        reader=types.SimpleNamespace(
+            learner=types.SimpleNamespace(lr=0.37, neurons=[types.SimpleNamespace(lr=0.37)])
+        ),
+    )
+    ledger = types.SimpleNamespace(flat_first=lambda: True)
+    got = eg.served_receipt_fields(actor, ledger, job=JOB, state="UNSOLVED", units_admitted=9)
+    assert got == {
+        "served_job": JOB,
+        "state": "UNSOLVED",
+        "units_admitted": 9,
+        "port_control": "C16g, stack OFF",
+        "budget_rule": "flat budget (n), not beta",
+        "examinee_reader_lr": 0.37,
+    }
