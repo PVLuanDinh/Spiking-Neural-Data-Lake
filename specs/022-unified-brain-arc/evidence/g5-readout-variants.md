@@ -2845,21 +2845,40 @@ standing rules, as for D2-CQ.
 14:55-17:03Z, `--cq-ctl 9555 9566`, board SEEDS.md line 169. Live lake untouched (before = after). Evidence:
 `g5-d2-cq-ctl-1215/` (CTL.json, its seeds.jsonl, ctl.log.txt, READ.json = the single `read_cq_ctl` call).
 - Seeds: screened 9555, 9558, 9560 (committed screen); READ and spent 9556, 9557, 9559, 9561-9565. The runner stops at 8
-  READ seeds, so 9566 never ran and is unspent (CTL's "9 seeds run" assumed a stop after the block; the code stops at 8).
+  READ seeds. (Deviation from CTL's prose, frozen in code: the instrument at 76be1009 stops at 8 READ seeds; the prose
+  said 9 seeds run. This cut one chance of VOID, since CTL.3 VOIDs on any broken arm of any run seed, so it leans in
+  the result's favour. 9566 never ran and is unspent; it was not seen.)
 - No arm broke (VOID causes none), no NOT READ seed; pooled (c) over the cq.and part cells 0.594 over 16 cells, passed.
+  Pooled (c) is 0.594 against a strict bar of < 0.625. 4 of 16 cells have shuffled_control false: 9556 both parts
+  0.75, 9561 ii.twin 1.0, 9564 ii.xor 1.0. It is not an independent check of the control arms.
 
 **Reading (CTL.3).** CONTROL-MET: every arm MET on all 8 seeds.
 - Accuracy, every seed: INTACT 1.0 on all four arms. cq.and and cq.nand: NEUTER 0.5, RESET 0.5. cq.projx and cq.projt:
   NEUTER 0.75, RESET 0.25. TSHUF: on 5 seeds cq.and/cq.nand 0.0 and both projections 0.5; on 3 seeds every arm 0.5.
+  NEUTER and RESET collapse Q to all GOAL and all GREET; on the projections 0.75 and 0.25 are the 6:2 base rate
+  (CTL.4).
 - dw signatures in credit steps (ii.xor, ii.twin), seeds: cq.and (-3,-3) 8; cq.nand (+4,+4) 8; cq.projx (-4,0) 5 and
   (-3,+1) 3; cq.projt (0,-4) 7 and (+1,-3) 1. The ignored part's +1 sits inside the one-step margin CTL.2 disclosed.
-- `cq_null_signatures` per control arm ("not AND"): [] on every seed and arm. Selectivity equals the label constants
+- `cq_null_signatures` per control arm ("not AND"): [] on every seed and arm. Entailed by MET: an arm MET on its own
+  non-AND map and signature cannot show and_pattern or role_sign. Not an independent check. Selectivity equals the label constants
   (0.5, 0.5, 0.5, 0.833) on every seed, as CTL.3 predicted under MET; not evidence of learning.
+- Learning: every arm on every seed starts at 1-6/8 right in epoch 0. First all-right epoch (0-29): and 2-20, projx
+  3-28, projt 2-25, nand 4-21; 8/8 held to the end everywhere. projx on 9559 settled at epoch 28, two epochs before
+  the budget ended. On the projections INTACT 1.0 rests on 2 pairs per seed beyond chance (0.75). "Learned" rests on
+  this trace and the per-part signature, not on accuracy. Every arm used 240 teaches; credit step 0.05295.
 - cq.and replicates on 9555-9566 (MET 8/8), so no non-replication line is added beside the signed D2-CQ sentence.
 
-**Sentence (CTL.5, pending two reviewers' signature).** "At the 7l pin, on fixture pools at seeds 9556, 9557, 9559 and
+**Sentence (CTL.5, signed).** "At the 7l pin, on fixture pools at seeds 9556, 9557, 9559 and
 9561-9565 (screened 9555, 9558, 9560), Q's vote learned each listed taught cell map (AND, projection on ii.xor,
 projection on ii.twin, NOT-AND) over its parts' G3-grown, label-taught delivered answers, each with its own per-part
 weight signature." It claims no arbitrary maps, no generalisation (there is no held-out split), no composition by the
-projection arms (a projx Q relays ii.xor's answer), and nothing beyond symmetry for NOT-AND. cq.and and cq.nand gave
-identical dw on all 8 seeds, so those are replicates of one mechanism.
+projection arms (a projx Q relays ii.xor's answer), and nothing beyond symmetry for NOT-AND. cq.and's dw is
+identical on all 8 seeds, and so is cq.nand's, so within each of those two arms the seeds are replicates of one
+mechanism. cq.projx and cq.projt each reached two dw solutions (projx 5+3, projt 7+1), differing by one credit step on
+the ignored part and both within its signature: their 8/8 replicates one answer map, not one weight solution.
+
+**Signature (D2-CQ-CTL RESULT).** Two fresh reviewers, 2026-12-15. Plan lens: SIGNED WITH CHANGES (6 disclosures:
+stop-at-8 deviation, pooled (c) margin and its false cells, NEUTER/RESET base rates, nulls entailed by MET, the
+learning trace, two dw solutions per projection), all folded above. Evidence lens: SIGNED WITH CHANGES (re-ran
+`read_cq_ctl` = READ.json; code sha at 91cfa64a = 76be1009 on header and all 8 seeds; screen = CQ_CTL_SCREENED; 9566
+never ran; every MET clause non-vacuous on all 32 arm-seeds; one wording fix on the dw sentence), folded above.
