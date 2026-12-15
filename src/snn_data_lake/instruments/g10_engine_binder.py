@@ -108,23 +108,24 @@ def _dense(problem):
 def check_reader_rate(problem, settings, receipt, witnessed=False):
     """N38.4 witness (G3 rate-path design r1 F3, 2026-12-15). `receipt` is the EXAMINEE's own receipt (its
     stderr line), not the driver's. The bound rate must equal the rate in force exactly (both are float64
-    through JSON and argv); with no rate in force it must be absent or None. A dense capacity id must carry
-    the rate and the witness; on other ids a missing witness refuses only once an earlier sitting of this
-    binder carried one (no mixed examinees). Returns whether this receipt carried a witness."""
+    through JSON and argv; an int, a bool or NaN refuses); with no rate in force it must be None, or absent
+    before any witness was seen. A dense capacity id must carry the rate and the witness; on other ids a
+    missing witness refuses once an earlier sitting of this binder carried one (no mixed examinees).
+    Returns whether this receipt carried a witness."""
     rate = settings.get(RATE)
-    if _dense(problem) and RATE not in settings:
+    if _dense(problem) and rate is None:
         raise BinderRefused(f"SEED VOID: {problem}: a dense capacity sitting without {RATE}")
     if WITNESS not in receipt:
-        if rate is not None and (_dense(problem) or witnessed):
+        if _dense(problem) or witnessed:  # a G3 examinee always writes the key, None included
             raise BinderRefused(
-                f"SEED VOID: {problem}: the receipt has no {WITNESS} while {RATE} is set"
+                f"SEED VOID: {problem}: the receipt has no {WITNESS} (a dense id, or after a witness)"
             )
         return False
     got = receipt[WITNESS]
     if rate is None:
         ok = got is None
     else:
-        ok = not isinstance(got, bool) and isinstance(got, (int, float)) and got == rate
+        ok = type(got) is float and got == rate  # an int, a bool or NaN never passes
     if not ok:
         raise BinderRefused(
             f"SEED VOID: {problem}: the examinee's reader held {got!r}, the rate in force is {rate!r}"
@@ -315,12 +316,13 @@ class EngineBinder:
         if raw["returncode"] == 0:  # a VOID or a crash is classified where it always was, unchanged
             try:
                 mine = eg.examinee_result(raw["returncode"], raw["stderr"])
+                if not isinstance(mine, dict):
+                    raise BinderRefused(f"SEED VOID: {problem}: the examinee receipt is not a dict")
                 self._witnessed |= check_reader_rate(problem, settings, mine, self._witnessed)
-            except BinderRefused as why:
-                self.void = str(
-                    why
-                )  # durable for this binder: begin refuses every later generation
-                raise
+            except (BinderRefused, eg.EngineRefused, ValueError) as why:
+                # durable for this binder: begin, keep, aa_read and cost refuse from here on
+                self.void = str(why) if str(why).startswith("SEED VOID") else f"SEED VOID: {why}"
+                raise BinderRefused(self.void) from why
         grown = units_admitted(
             copy, problem, baseline
         )  # the examinee has exited; the copy is not gone
@@ -353,6 +355,8 @@ class EngineBinder:
     def begin(self, values, generation):
         """Run generation `generation` under the values entering it (boot, wake, TRAIN problems, sleep,
         close), then sit its EXAM. run_arm calls this before the generation's decision is written."""
+        if self.void:
+            raise BinderRefused(self.void)
         if generation == self._ran:
             return
         if generation != self._ran + 1:
@@ -362,8 +366,6 @@ class EngineBinder:
             raise BinderRefused(
                 f"SEED VOID: an unjudged or unreverted candidate is in the record: {bad}"
             )
-        if self.void:
-            raise BinderRefused(self.void)
         e = self.engine
         if e.void:  # T6c: the engine found a taught_refusal row that was not rolled back
             raise BinderRefused(f"SEED VOID: taught_refusal not rolled back: {e.void}")
@@ -379,6 +381,8 @@ class EngineBinder:
         self._exam[generation] = self._sit_exam(generation, dict(values))
 
     def _compare(self, kind, before, after, g, role="keep"):
+        if self.void:
+            raise BinderRefused(self.void)
         if g != self._ran:
             raise BinderRefused(f"generation {g} was not begun before its {kind} comparison")
         before, after = dict(before), dict(after)  # two objects, so the sides can be told apart
@@ -442,6 +446,8 @@ class EngineBinder:
 
     def cost(self, values, generation):
         """Mean presentations (unsolved censored at the cap) on the generation's EXAM, as sat at `begin`."""
+        if self.void:
+            raise BinderRefused(self.void)
         if generation not in self._exam:
             raise BinderRefused(f"generation {generation}'s exam was not sat before its decision")
         return _mean([r["presentations"] for r in self._exam[generation]])

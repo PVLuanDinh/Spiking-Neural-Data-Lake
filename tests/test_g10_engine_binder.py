@@ -399,7 +399,7 @@ def test_red_reader_rate_witness_must_equal_the_rate_in_force():
     assert gb.check_reader_rate(IDS[0], {}, {gb.WITNESS: None}) is True
     assert gb.check_reader_rate(IDS[0], on, {gb.WITNESS: 0.1 + 0.2}) is True
     assert gb.check_reader_rate(DENSE, on, {gb.WITNESS: 0.30000000000000004}) is True
-    for bad in (0.3, None, True, "0.3", float("nan")):
+    for bad in (0.3, None, True, "0.3", float("nan"), 1):
         for pid in (IDS[0], DENSE):
             with pytest.raises(gb.BinderRefused, match="SEED VOID: .*rate in force"):
                 gb.check_reader_rate(pid, on, {gb.WITNESS: bad})
@@ -411,6 +411,12 @@ def test_red_reader_rate_witness_must_equal_the_rate_in_force():
         gb.check_reader_rate(IDS[0], on, {}, witnessed=True)  # no mixed examinees in one run
     with pytest.raises(gb.BinderRefused, match="dense capacity sitting without"):
         gb.check_reader_rate(DENSE, {}, {gb.WITNESS: None})
+    with pytest.raises(gb.BinderRefused, match="dense capacity sitting without"):
+        gb.check_reader_rate(DENSE, {NAME: None}, {})
+    with pytest.raises(gb.BinderRefused, match="no examinee_reader_lr"):
+        gb.check_reader_rate(IDS[0], {}, {}, witnessed=True)  # mixed examinees with no rate set too
+    with pytest.raises(gb.BinderRefused, match="held 1,"):
+        gb.check_reader_rate(IDS[0], {NAME: 1.0}, {gb.WITNESS: 1})  # an int is not the float sent
 
 
 def _witnessing(monkeypatch, value):
@@ -445,5 +451,38 @@ def test_red_a_sitting_whose_reader_held_another_rate_voids_the_seed(root, monke
         with pytest.raises(gb.BinderRefused, match="SEED VOID: .*rate in force"):
             b.begin(INITIAL, 0)
         assert b.sittings == [] and b.void
+        for call in (
+            lambda: b.begin(INITIAL, 0),  # the same generation again: not a silent return
+            lambda: b.begin(INITIAL, 1),  # durable: no later generation runs on a voided seed
+            lambda: b.cost(INITIAL, 0),
+            lambda: b.aa_read(INITIAL, 0),
+        ):
+            with pytest.raises(gb.BinderRefused, match="SEED VOID"):
+                call()
+
+
+def test_red_a_keep_sitting_with_a_wrong_witness_voids_the_seed(root, monkeypatch):
+    with _engine(root) as e:
+        b = _binder(e, root, lambda g: [IDS[0]], lambda g: [IDS[1]])
+        b.begin(INITIAL, 0)  # no witness: an older examinee, passes
+        _witnessing(monkeypatch, 0.3)
+        with pytest.raises(gb.BinderRefused, match="SEED VOID: .*rate in force"):
+            b.keep(INITIAL, dict(INITIAL, **{NAME: 0.2}), 0)
         with pytest.raises(gb.BinderRefused, match="SEED VOID"):
-            b.begin(INITIAL, 1)  # durable: no later generation runs on a voided seed
+            b.begin(INITIAL, 1)
+
+
+def test_red_an_unparseable_examinee_receipt_voids_the_seed(root, monkeypatch):
+    admin = se.administer
+
+    def garbled(*a, raw=None, **k):
+        out = admin(*a, raw=raw, **k)
+        raw["stderr"] = raw["stderr"].replace(eg.RECEIPT_PREFIX + "{", eg.RECEIPT_PREFIX + "{{")
+        return out
+
+    monkeypatch.setattr(se, "administer", garbled)
+    with _engine(root) as e:
+        b = _binder(e, root, lambda g: [IDS[0]], lambda g: [IDS[1]])
+        with pytest.raises(gb.BinderRefused, match="SEED VOID"):
+            b.begin(INITIAL, 0)
+        assert b.void
