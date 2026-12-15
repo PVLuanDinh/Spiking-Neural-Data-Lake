@@ -1,4 +1,4 @@
-# PREREG RIW-T r3.2 (DRAFT, not frozen) -- does the pool's recurrence carry the recent past? -- 2026-12-14
+# PREREG RIW-T r3.3 (DRAFT, not frozen) -- does the pool's recurrence carry the recent past? -- 2026-12-14
 
 Supersedes r2 (round-2 folds: section 9) and r1 (PREREG-RIW-T.r1-DRAFT.md). Reviewers A and B both returned "not freeze-ready" on r1. The main reason:
 the r1 delayed snapshot used silence, and with a spike readout both arms fall silent within a few frames (POOL-FF:
@@ -49,8 +49,9 @@ recurrence than with the leak alone? This is a memory-capacity test with the inp
 - RATE: mean firing rate ratio POOL / POOL-FF. If outside [0.5, 2], the rate-matched POOL-FF (input gain scaled to
   POOL's rate) becomes the reference NOW, and the pilot runs against it. No reference change after the pilot.
 - PLANT DOSES: choose a_lo, a_hi = 3 a_lo per cell so that the a_lo gain on 9599 lies in [0.05, 0.15]. If no a in
-  {0.01, 0.02, 0.05, 0.1, 0.2, 0.3} reaches that window, the row stops (the instrument cannot see linear memory at
-  the decision scale).
+  {0.001, 0.002, 0.005, 0.01, 0.02, 0.05, 0.1, 0.2, 0.3} reaches that window, the row stops (the instrument cannot
+  see linear memory at the decision scale). The lower three were added after dev round 1 showed the 64 cell above
+  the window at 0.01 (DEV-RIW-T-r1.md).
 - ANCHOR: report dev MC(POOL-FF) and MC(POOL) on conditional targets; DELTA_MC = 0.10 absolute stays fixed and is
   restated relative to dev MC(POOL-FF) in the record.
 - COST: time one seed's arms and all control fits on 9599; project the pilot and the cap campaign from it.
@@ -59,14 +60,19 @@ recurrence than with the leak alone? This is a memory-capacity test with the inp
 - PLANTED-MEMORY positive control (dose-response, same snapshot path):
   - PLANT(a) = POOL-FF's phi_t plus a * (u_{t-3} @ R_p^T). R_p is a fixed N x N_IN Gaussian map (sub-seed s_plant).
     a is set so the planted term's mean row norm equals a x POOL-FF's mean row norm, a in {a_lo, a_hi} (section 2).
+    The plant goes only into columns that are non-constant on the training rows AND in every CV training fold
+    (rows of R_p for other columns are zero). Reason (dev round 2, reviewers A+B round 5): a plant in a train-constant
+    spike column gives it a tiny sd, so a validation spike there z-scores to ~1/sd and breaks every lag.
+    The decided POOL vs POOL-FF scoring does not use this path.
   - It fires when MC(PLANT(a_hi)) - MC(POOL-FF) >= 0.10 on the pilot mean and the a_hi gain >= the a_lo gain - 0.01.
     Disclosed: the plant tests LINEAR memory only.
   - Named mutant that must FAIL it: PLANT-X(a_hi), whose planted u_{t-3} comes from a different SNAPSHOT ROW (a fixed
     derangement of training and validation rows separately, sub-seed s_derange). Its pilot-mean gain must be <= 0.02.
 - FUTURE-LAG bias red: A_MC recomputed on future targets u_{t+k}, k = 1..8 (snapshot rows with t+8 in speech), each
   residualised on the past window u_{t-16} ... u_t (twice the lag range, about 1.7 leak time constants; ridge,
-  training rows only; rows need t-16 at or after speech onset). What the past predicts LINEARLY about the future is
-  removed. It passes if |pilot mean| <= 0.02.
+  training rows only; rows need t-16 at or after speech onset). At N_IN = 700 each past frame is first projected onto
+  the top 64 principal components of u (fit on training rows), so the window is 17 x 64 wide; at N_IN = 64 it is
+  the raw window. What the past predicts LINEARLY about the future is removed. It passes if |pilot mean| <= 0.02.
   - PLANT-FUTURE red (the residualisation removes memory): planted arms at lags 3 and 12 (PLANT(a_hi) as above, and
     PLANT12(a_hi) with u_{t-12}). Each one's future-lag gain over POOL-FF must be <= 0.02 on the pilot mean, or the
     row stops.
@@ -75,8 +81,9 @@ recurrence than with the leak alone? This is a memory-capacity test with the inp
     memory, or memory older than 16 frames, can also push FUTURE-LAG red. A FUTURE-LAG red is therefore read as "not
     decidable with this instrument", never as proof of bias.
   - Named mutants that must turn it RED (POOL only): (i) features from frame t+1 instead of t (gross power); (ii)
-    features 0.9 phi_t + 0.1 phi_{t+1} (graded power). Both pilot means must exceed 0.02, or the bias red lacks power
-    and the row stops.
+    features 0.7 phi_t + 0.3 phi_{t+1} (graded power; w = 0.3 picked on dev by the rule fixed before dev round 2:
+    the smallest of {0.2, 0.3, 0.5} with dev gain >= 0.04 in both cells; dev gains 0.140 / 0.047, the 700 cell's
+    margin is thin and disclosed). Both pilot means must exceed 0.02, or the bias red lacks power and the row stops.
 - PERMUTATION check (reported, not a red): A_MC on UNCLIPPED R2 with targets permuted across training snapshots
   (sub-seed s_perm, same permutation for both arms).
 - DETERMINISM red: unchanged from r2 (byte-equal rerun on 52200; the online-probe mutant must fail it).
@@ -187,3 +194,11 @@ never landed; a PASS at the other cell still lands.
 | A2, B1 (PLANT future-lag status) | Made a red (PLANT-FUTURE) with plants at lags 3 and 12. |
 | B2 (nonlinear memory can redden FUTURE-LAG) | Disclosed: a FUTURE-LAG red reads "not decidable", not "biased". |
 | A3 (stale section 9 row) | Points to sections 10-11. |
+
+## 12. Fold map (round 5, on the dev-seed record DEV-RIW-T-r1.md; A and B: not freeze-ready until the plant is fixed)
+| finding | resolution |
+|---|---|
+| A1, B1 (graded mutant) | w = 0.3 pinned in section 3 and in the harness (it hardcoded 0.1); thin 700-cell margin disclosed. |
+| A2, A3, B2 (plant breaks at tiny doses) | Plant restricted to columns non-constant on training rows and every CV fold (section 3); dose grid extended down (section 2); dev re-run on both cells before freeze (harness sha 5c7dec03c283). |
+| A4, B3 (likely near-null) | DELTA_MC unchanged. Disclosed: dev A_MC 0.063 (64) and 0.015 (700) against 0.10, so a PASS is unlikely; the pilot is about 17 h of machine time. |
+| B4 (PC projection unnamed) | Named in section 3. |

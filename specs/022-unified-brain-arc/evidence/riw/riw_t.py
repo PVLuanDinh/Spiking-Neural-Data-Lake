@@ -214,8 +214,16 @@ def measure(ctx, seed, cell, spk, order, score, doses, snap_seed, dose_grid=None
     # plants on POOL-FF (norm rule on training rows)
     ff_norm = float(np.linalg.norm(Ftr.astype(np.float64), axis=1).mean())
 
-    def plant(lag, tag_seed, a, rows_tr, rows_va, derange=False):
-        Rp = np.random.default_rng(rs.sub(tag_seed, seed)).normal(0.0, 1.0, (ctx.n, n_in))
+    def plant(lag, tag_seed, a, rows_tr, rows_va, derange=False, base=Ftr):
+        # only into columns non-constant on the base's training rows AND in every CV training fold: a plant in a
+        # train-constant column gives it a tiny training sd, and any validation spike there z-scores to ~1/sd
+        # (dev round 2: gains -0.22 at a = 0.001, 64 cell; reviewers A+B round 5)
+        fo = riw_r2._folds(rows_tr[:, 3])
+        keep = base.std(axis=0) > 0
+        for f in range(riw_r2.K_FOLDS):
+            if np.any(fo != f):
+                keep &= base[fo != f].std(axis=0) > 0
+        Rp = np.random.default_rng(rs.sub(tag_seed, seed)).normal(0.0, 1.0, (ctx.n, n_in)) * keep[:, None]
         Utr, Uva = lag_targets(ctx, rows_tr, [-lag]), lag_targets(ctx, rows_va, [-lag])
         if derange:
             g = np.random.default_rng(rs.sub("s_derange", seed))
@@ -257,13 +265,13 @@ def measure(ctx, seed, cell, spk, order, score, doses, snap_seed, dose_grid=None
 
     fut_ff, _ = fut(Ftr[ftr], Fva[fva])
     for tag, (A, B) in {"POOL": (Ptr[ftr], Pva[fva]), "MUT_t1": (P1tr[ftr], P1va[fva]),
-                        "MUT_mix": (0.9 * Ptr[ftr] + 0.1 * P1tr[ftr], 0.9 * Pva[fva] + 0.1 * P1va[fva])}.items():
+                        "MUT_mix": (0.7 * Ptr[ftr] + 0.3 * P1tr[ftr], 0.7 * Pva[fva] + 0.3 * P1va[fva])}.items():
         v, e = fut(A, B)
         res[f"future_{tag}_minus_FF"], res[f"future_{tag}_edges"] = v - fut_ff, e
     for w in (MIX_GRID if dose_grid else ()):  # dev seed only: calibrates the graded mutant's weight before freeze
         res[f"future_mix_{w}_minus_FF"] = fut((1 - w) * Ptr[ftr] + w * P1tr[ftr], (1 - w) * Pva[fva] + w * P1va[fva])[0] - fut_ff
     for tag, (lag, sd_tag) in {"PLANT": (PLANT_LAG, "s_plant"), "PLANT12": (PLANT_LAG12, "s_plant12")}.items():
-        qtr, qva = plant(lag, sd_tag, a_hi, mtr_f, mva_f)
+        qtr, qva = plant(lag, sd_tag, a_hi, mtr_f, mva_f, base=Ftr[ftr])
         res[f"future_{tag}_minus_FF"] = fut(Ftr[ftr] + qtr, Fva[fva] + qva)[0] - fut_ff
     res["future_rows_train"], res["future_rows_val"] = int(ftr.sum()), int(fva.sum())
     st["future_s"] = round(time.time() - t3, 1)
