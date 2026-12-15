@@ -220,3 +220,50 @@ def test_pa1_step_cancels_lr_and_label_margin_steps_through_the_learner():
 
 
 assert RULE == "label_margin_v1"
+
+
+# ---- as-built lens round (A1/B1, A4/B2, B4; 2026-12-15): reds' intents first ----
+
+
+def test_a_non_rate_harness_setting_alone_refuses_the_bind():
+    with _private_brain() as (brain, _):
+        brain.adopt_harness_settings({"sleep.teach_replay_ratio": 0.5}, {gb.CONSTRUCTOR_RATE})
+        with pytest.raises(PosedRefused, match="SETTING_UNREACHED"):
+            _bind_marked(brain, problem_id=PID)
+
+
+def test_set_reader_rate_is_called_only_at_bind_and_by_bound_m_r():
+    import ast
+
+    src = ROOT / "src" / "snn_data_lake"
+    callers = []
+    for path in src.rglob("*.py"):
+        tree = ast.parse(path.read_text(encoding="utf-8"))
+        for fn in ast.walk(tree):
+            if isinstance(fn, ast.FunctionDef):
+                for node in ast.walk(fn):
+                    if isinstance(node, ast.Call):
+                        f = node.func
+                        name = f.id if isinstance(f, ast.Name) else getattr(f, "attr", None)
+                        if name == "set_reader_rate":
+                            callers.append((path.relative_to(src).as_posix(), fn.name))
+    assert sorted(callers) == [
+        ("readout/posed_problem.py", "__init__"),
+        ("readout/posed_problem.py", "bound_m_r"),
+    ], callers
+
+
+def test_posed_actor_restore_refuses_a_saved_rate_that_differs_from_the_bind():
+    with _private_brain() as (brain, _):
+        _adopt(brain, 0.37)
+        _, _, actor = _bind_marked(brain, problem_id=PID, m_r=_bound_m_r(brain, 0.37))
+        saved = actor.state_dict()
+        actor.reader.learner.neurons[0].lr = 0.06
+        planted = actor.state_dict()
+        assert posed_problem.PosedActor.restore(
+            saved, brain._g9_birth_records(), brain._reservoir_of
+        )
+        with pytest.raises(PosedRefused, match="READER_LR_RESTORE"):
+            posed_problem.PosedActor.restore(
+                planted, brain._g9_birth_records(), brain._reservoir_of
+            )
