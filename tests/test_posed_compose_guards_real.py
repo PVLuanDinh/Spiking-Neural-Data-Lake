@@ -37,17 +37,107 @@ def _q(brain, pid, parts=PARTS):
     return factory
 
 
+def _spy_part_reads(brain, monkeypatch):
+    """Each part's held-read turn texts, in call order, as (part, texts)."""
+    seen = []
+    for part in PARTS:
+        actor = brain._g9_actors[part]
+        real = actor.read_held
+
+        def spy(turns, _real=real, _part=part, **kw):
+            seen.append((_part, tuple(t[0] for t in turns)))
+            return _real(turns, **kw)
+
+        monkeypatch.setattr(actor, "read_held", spy)
+    return seen
+
+
+def _expected_pairs(brain, pid):
+    """G2 2.19: Q's teach epoch i <-> items_in_order(seed, "teach", 1)[i] -> part_items ->
+    part_episode, per part in the composite's order."""
+    prob = tp.PROBLEMS[pid]
+    seed = brain._g9_actors[pid].factory["seed"]
+    return [
+        (p, tuple(t.text for t in tp.part_episode(p, x)))
+        for item in prob.items_in_order(seed, "teach", epochs=1)
+        for p, x in prob.part_items(item)
+    ]
+
+
 @pytest.mark.pool
 @pytest.mark.parametrize("pid", CQ)
-def test_a_real_compose_q_binds_over_its_own_parts_and_its_pairing_refuses(pid):
+def test_a_real_compose_q_binds_and_pairs_each_episode_with_its_items_parts(pid, monkeypatch):
+    """Compose-aware pairing (2.19.8 item 7, posed-path owner): the probe and the held record read
+    each part on the part episode of Q's item i, never on index modulo the part's own epoch."""
     with _private_brain() as (brain, _):
         _parts(brain)
         brain.bind_part_d_reader(_q(brain, pid))
         assert brain._r2_fault is None and pid in brain._g9_actors
-        with pytest.raises(PosedRefused, match="COMPOSE_PAIRING_REFUSED"):
-            brain.held_output_record(pid)
-        with pytest.raises(PosedRefused, match="COMPOSE_PAIRING_REFUSED"):
+        want = _expected_pairs(brain, pid)
+        assert len(want) == 2 * 8
+        seen = _spy_part_reads(brain, monkeypatch)
+        assert len(brain._g9_composite_probe(pid, {})) == 8
+        assert seen == want
+        seen.clear()
+        assert brain.held_output_record(pid)["digest"]
+        assert seen == want
+
+
+@pytest.mark.pool
+def test_the_modulo_pairing_would_read_other_part_episodes(monkeypatch):
+    """The red the pairing answers: on cq.and the old index-modulo pairing reads different part
+    episodes than the item pairing (so a modulo regression is caught by the test above)."""
+    with _private_brain() as (brain, _):
+        _parts(brain)
+        brain.bind_part_d_reader(_q(brain, "cq.and"))
+        modulo = []
+        for i in range(8):
+            for p in PARTS:
+                (pe,) = tp.PROBLEMS[p].teach_epochs(brain._g9_actors[p].factory["seed"], 1)
+                ep = list(pe)[i % len(pe)]
+                modulo.append((p, tuple(t.text for t in ep)))
+        assert modulo != _expected_pairs(brain, "cq.and")
+
+
+@pytest.mark.pool
+@pytest.mark.parametrize("pid", CQ)
+def test_a_pairing_out_of_step_with_the_teach_epoch_refuses(pid, monkeypatch):
+    with _private_brain() as (brain, _):
+        _parts(brain)
+        brain.bind_part_d_reader(_q(brain, pid))
+        prob = tp.PROBLEMS[pid]
+        real = type(prob).items_in_order
+        monkeypatch.setattr(prob, "items_in_order", lambda *a, **k: real(prob, *a, **k)[:-1])
+        with pytest.raises(PosedRefused, match="COMPOSE_PAIRING"):
             brain._g9_composite_probe(pid, {})
+        with pytest.raises(PosedRefused, match="COMPOSE_PAIRING"):
+            brain.held_output_record(pid)
+
+
+@pytest.mark.pool
+def test_a_plain_composite_keeps_the_index_modulo_pairing(monkeypatch):
+    """Alpha route unchanged: c1d's parts are read on their own first teach epoch at index i
+    modulo its length, exactly as before the compose branch."""
+    with _private_brain() as (brain, _):
+        _parts(brain)
+        brain.bind_part_d_reader(_q_factory(brain))
+        want = []
+        for i in range(
+            len(
+                next(
+                    iter(
+                        tp.PROBLEMS["c1d"].teach_epochs(brain._g9_actors["c1d"].factory["seed"], 1)
+                    )
+                )
+            )
+        ):
+            for p in PARTS:
+                (pe,) = tp.PROBLEMS[p].teach_epochs(brain._g9_actors[p].factory["seed"], 1)
+                pe = list(pe)
+                want.append((p, tuple(t.text for t in pe[i % len(pe)])))
+        seen = _spy_part_reads(brain, monkeypatch)
+        brain._g9_composite_probe("c1d", {})
+        assert seen == want
 
 
 @pytest.mark.pool
@@ -83,14 +173,14 @@ def test_a_real_compose_id_as_a_part_is_refused(pid):
 
 @pytest.mark.pool
 @pytest.mark.parametrize("pid", CQ)
-def test_a_real_compose_q_cannot_be_solve_marked_until_the_pairing_lands(pid, monkeypatch):
+def test_a_real_compose_q_solve_mark_records_its_paired_probe(pid, monkeypatch):
     with _private_brain() as (brain, _):
         _parts(brain)
         brain.bind_part_d_reader(_q(brain, pid))
         for part in PARTS:
             monkeypatch.setattr(brain._g9_actors[part].reader, "solved", {"planted": True})
-        with pytest.raises(PosedRefused, match="COMPOSE_PAIRING_REFUSED"):
-            brain._g9_composite_solved({"op": "solved", "problem_id": pid})
+        value = brain._g9_composite_solved({"op": "solved", "problem_id": pid})
+        assert len(value["composite_solved"]["probe"]) == 8
 
 
 @pytest.mark.pool
