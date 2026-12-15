@@ -1027,6 +1027,7 @@ def test_the_pose_gets_the_boot_seed_and_the_admission_seed_beside_it(root, monk
     served_kw = {"pose": "test_g3_served_sitting:_spy_pose"}
     receipt, out = _sit(root, monkeypatch, script, served_kw=served_kw)
     assert POSE_CALLS == [(SEED, ADMISSION)] and admission_seeds == [ADMISSION]
+    assert type(receipt["admission_seed"]) is int and receipt["admission_seed"] == ADMISSION  # R5
     assert adapter_seeds and set(adapter_seeds) == {SEED}
     assert len(out) == len(script)
 
