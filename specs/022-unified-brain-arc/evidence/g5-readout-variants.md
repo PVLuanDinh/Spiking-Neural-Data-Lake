@@ -3055,13 +3055,14 @@ seed set.
 
 **Run.** PC (win32|numpy2.5.5, checked inside the lock; pin key `pool_pin_win32`), PR 25 cd6e83ae (tree 9bdefe7f),
 HEAVY-RUN.lock 11:45-11:50 CST, rc 0. Cohort 11410-11417 accepted, no replacement, no reserve drawn. Board: SEEDS.md
-line 172 (CLAIMED 2026-12-15T17:32:55Z, file sha256 cc3a4e9f...; a 171-line scan showed no earlier claim, spend or
+line 172 (outside this repo; not re-checked by the code reviewer) (CLAIMED 2026-12-15T17:32:55Z, file sha256 cc3a4e9f...; a 171-line scan showed no earlier claim, spend or
 exposure of the range; the repo's only other uses are the pool-pin CRCs of the factory draws, which carry no outcome).
 Go: the coordinator's relay of 2026-12-15 17:14Z under Luan's standing rules. Evidence `g5-d1-conf-1215/`: records
 g5-d1-conf.json sha256 9dd1be654698acad5b2018c841bc2a91d269c6bd1fef77cce41864a9b63e16bc (matches its sidecar), the
 printed result record, and the log. `record_citable` is (True, []) on this tree. The single read is `verdict()` on
 the records; it was re-run in the cloud (linux) from the same records and gives the identical dict.
-11410-11425 are SPENT (ledger entry at this commit).
+11410-11425 are SPENT (ledger entry at this commit). Python build: not recorded in the log or records, contrary to
+AMD-6.11; the dev run was 3.15.3t (MSC). The build is unverified, a further limit beside "win32 only".
 
 **Verdict (frozen rules, by their letter).**
 - PD-R0 (S0C0, RSTDP_D - RSTDP_NOTUNE): MET (mean +0.391, t 5.69). The read opens. PRODNEUTER == NOTUNE holds.
@@ -3072,24 +3073,39 @@ the records; it was re-run in the cloud (linux) from the same records and gives 
   on every seed). The reported cross-reader leg RSTDP_D - EXPANSION_H: NOT MET (+0.156, t 2.38, 4 tied).
 - PD-R2 S1C0 and S1C1 (RSTDP_D - RSTDP_D@reset): NOT MET **[degenerate]**. On every seed and both cells carry read 1.000
   and reset 0.500, so the paired difference is +0.500 on all 8 seeds with zero variance. D.4 fixes "degenerate = NOT
-  MET", and AMD-6.11's ceiling label does not cover this case (it labels a bar that cannot pass, not a constant
+  MET" (ruling 9, applied in `g5_readout_cells.reading`; `paired_contrast.contrast` alone would mark a constant
+  positive gap met), and AMD-6.11's ceiling label does not cover this case (it labels a bar that cannot pass, not a constant
   maximal gap). The verdict stays NOT MET. The exact-bound clause held: reset, neuter_reset and EXPANSION_H read
   exactly 0.500 on both S1 cells, and no stateless arm solved an S1 cell (no HALT).
+  RSTDP_D@neuter_carry (zero recurrent weights) also reads 1.000 on both S1 cells on every seed, so even the
+  reported gap points to the carried leak state (note (e)), not to recurrent weights.
+  Not foreseen: the dev rows (11510-11517) already showed this pattern, yet AMD-6.11 recommended running these legs
+  as "not at ceiling". Under D.4 they could not pass on rows like these. This was a planning miss, disclosed and not
+  repaired.
 - PD-R3 (S0C1): DELTA, PC and SOM all REVERT, each **CEILING** (RSTDP_D 1.000 on every seed). DELTA and SOM tie at
   1.000; PC is below (-0.109). Its control PC_CTRL is also below.
 - AII (detached diagnostic, no verdict): RSTDP_D 7/8; EXPANSION_H 8/8.
 
-**What D1 shows (sentence, pending two reviewers' signature).** "On pools from the brain's factory at seeds 11410-11417
+**What D1 shows (sentence, signed).** "On pools from the brain's factory at seeds 11410-11417
 (win32 only, not bit-comparable to cloud rows), read through E.S1 for the pool label arms and R for EXPANSION_H, at
 AMD-6.1's fixture widths: the incumbent's teaching beats untuned label neurons (PD-R0), and outcome-driven scalar
-tuning through the module beats untuned and shuffled tuning on S0C1 (PD-R1). The brain producer does not add over the
-bypass (PD-R1b NOT MET), so 'the brain's producer tunes' is not credited. No rule replaces R-STDP (PD-R3 REVERT, at
-ceiling). PD-R2 is NOT MET on all three cells: on S0C1 at ceiling, and on S1C0/S1C1 because the frozen statistic reads
+tuning through the module beats untuned and shuffled tuning on S0C1 (PD-R1). The producer's transformation was not shown to add
+beyond relaying the outcome (PD-R1b NOT MET), so 'the brain's producer tunes' is not credited. CEILING: no rule beats
+E.S1 at 1.000 (PD-R3 REVERT); this is not 'keep R'. PD-R2 is NOT MET on all three cells: on S0C1 at CEILING (carry
+and neuter_carry both solve S0C1 through E.S1; this cell cannot show the pool's carried state), and on S1C0/S1C1 because the frozen statistic reads
 a constant +0.5 carry-minus-reset gap on every seed as degenerate."
 - What it does not show: anything at growth scale or other widths; any benefit of the reservoir on S0C1 (ceiling);
   a reservoir-state claim on S1 (the frozen statistic did not pass, whatever the size of the gap); anything about R
   on the pool arms; "never forgets".
 - Disclosed beside the sentence: the S1 pattern (carry 1.000, reset 0.500, on all 16 cell-seeds) is reported as a
   number, not credited. Turning it into a claim would need a new pre-registered rule for constant gaps (for example
-  an exact sign rule) on fresh seeds; that is named here as owed, beside the owed "harder state-free capacity cell"
+  an exact sign rule; prompted by these rows, so it is data-motivated and is decided only on fresh seeds, never on
+  11410-11425) on fresh seeds; that is named here as owed, beside the owed "harder state-free capacity cell"
   row (AMD-6.11), and nothing here re-reads 11410-11417 under it.
+
+**Signature (D1 confirmatory RESULT).** Two fresh reviewers, 2026-12-15. Plan lens: SIGNED WITH CHANGES (7: the S1
+planning miss, the neuter_carry note, note (f)'s PD-R1b words, AMD-6.11's PD-R3 and S0C1 ceiling readings, the
+constant-gap rule's provenance, the unrecorded python build), folded above. Evidence lens: SIGNED WITH CHANGES (sha,
+`record_citable` (True, []), `verdict` reproduced line for line, provenance and reader map with zero refusals,
+every per-seed number, ledger and tests; 2 wording fixes: the degenerate code path, board line not re-checkable
+here), folded above.
