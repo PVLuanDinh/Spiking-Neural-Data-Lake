@@ -76,3 +76,9 @@ successors on the percept path (A+B choose).
   **697c0961b**: `git diff 697c0961b bd479a81a` is empty on src/snn_data_lake/growth/,
   src/snn_data_lake/sensorimotor/ and tests/test_real_percept_stream.py, so the main the batch now
   merges reads the same percept path. The void rule above applies from this sha.
+- 2026-12-15, after the landing line: fold eb00b47f7 (reviewer lenses A+B on the P11b / PR 79 merge:
+  G9 chat-context reds rewritten to P11b form, dead context code removed, record/journal joins check,
+  new reds) changes src/snn_data_lake/engine/brain.py and tests only; `git diff 33711a2d5 eb00b47f7` is
+  empty on src/snn_data_lake/growth/, src/snn_data_lake/sensorimotor/ and
+  tests/test_real_percept_stream.py, so under the void rule above a block read on c7f369d47 / 33711a2d5
+  reads the percept path of this head too.
