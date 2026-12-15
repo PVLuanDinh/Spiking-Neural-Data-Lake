@@ -263,7 +263,12 @@ def pool_pin(seeds=REGISTERED_POOL_SEEDS):
 #: SOURCE_BINDING. An environment with no bound pin refuses.
 #: AMD-6.9 (2026-12-15): win32|numpy2.5.5 measured on the PC (11510 arrays equal the cloud's) -> the same pin;
 #: admission still checks all 32 seeds (pool_pin_ok) and refuses on any difference.
-POOL_PIN_BY_ENV = {"linux|numpy2.5.5": "pool_pin", "win32|numpy2.5.5": "pool_pin"}
+#: AMD-6.10 (2026-12-15, pre-data): the PC's pin_diff at 1c22b6ee named ONE differing seed, 11515, and only its
+#: numpy `w_in` (pre/w equal the cloud's). win32 gets its own complete pin: the linux pin with 11515's win32
+#: crc. Cause unmeasured (candidate: the platform libm in numpy's normal-tail path); one environment per
+#: campaign stands, so no D1 block mixes linux and win32 pools.
+SOURCE_BINDING["pool_pin_win32"] = {**SOURCE_BINDING["pool_pin"], "11515": 1635786979}
+POOL_PIN_BY_ENV = {"linux|numpy2.5.5": "pool_pin", "win32|numpy2.5.5": "pool_pin_win32"}
 
 
 def env_key():

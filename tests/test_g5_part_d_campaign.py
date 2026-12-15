@@ -553,3 +553,13 @@ def test_pin_diff_names_each_seed_whose_draws_differ(monkeypatch):
     }
     monkeypatch.setattr(cp, "pool_pin", lambda seeds=None: dict(want))
     assert cp.pin_diff(env="linux|numpy2.5.5") == {}
+
+
+def test_amd610_win32_pin_differs_from_linux_only_at_11515_and_is_complete():
+    # AMD-6.10 (2026-12-15): the PC's pin_diff named 11515 alone (w_in only)
+    lin = cp.platform_pin(env="linux|numpy2.5.5")
+    win = cp.platform_pin(env="win32|numpy2.5.5")
+    assert cp._complete_pin(win) and lin is cp.SOURCE_BINDING["pool_pin"]
+    assert {s for s in lin if lin[s] != win[s]} == {"11515"}
+    assert win["11515"] == 1635786979
+    assert len(set(win.values())) == len(win)  # AMD-4.1: the draws still differ pairwise

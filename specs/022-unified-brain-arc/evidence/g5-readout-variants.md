@@ -2917,3 +2917,25 @@ is recorded, never bound) and the brain-factory pool pin over all 32 registered 
   `pool_pin_ok()` over all 32 registered seeds after isolation, and any difference refuses before recording.
   `win32|numpy2.5.1` stays unbound.
 - Unchanged: every bound hash (AMD-6.8), READOUT_HOLD, the dev block 11510-11517 and its reserve 11518-11525.
+
+### AMD-6.10 win32 gets its own pin: 11515 differs (dated 2026-12-15, pre-data; no D1 dev seed recorded)
+
+- The PC's dev run at d6dca745 refused on the pin before recording. The read-only `pin_diff` measure at 1c22b6ee
+  (env `win32|numpy2.5.5`, python 3.15.3t; log relayed by the coordinator) named ONE differing seed of 32: 11515,
+  want 4132109368, got 1635786979.
+- Per array, 11515 on win32 is pre 3500872950, w 3215843543, w_in 381748053. The cloud (`linux|numpy2.5.5`) gives
+  pre 3500872950, w 3215843543, w_in 2165038990. So only `w_in` differs: the numpy draw
+  (`default_rng(seed*31+7).standard_normal((256, 64)) / 8`), not the random.Random draws.
+- **Correction to AMD-6.9.** Its sentence "the earlier refusal came from the PC's numpy 2.5.1, not from the OS"
+  holds for the earlier refusal only. With the same numpy version, the OS still moves one seed's numpy draw. The
+  cause is NOT MEASURED; the candidate is the platform math library in numpy's normal-tail path. The size of the
+  difference (elements, ulps) is not measured either.
+- **Binding.** `SOURCE_BINDING["pool_pin_win32"]` = the AMD-6.5 linux pin with 11515 = 1635786979 (complete, 32
+  int crcs); `POOL_PIN_BY_ENV["win32|numpy2.5.5"]` now names it. Admission still checks all 32 seeds.
+- **AMD-4.1 range check, re-run on win32 (AMD-6.7's rule).** The 32 win32 pins are pairwise distinct (the PC's
+  measure gave 32 distinct pins; red `test_amd610_win32_pin_differs_from_linux_only_at_11515_and_is_complete`).
+- **Disclosure carried into the dev read.** 11515 is in the dev cohort. Its pool on the PC is not bit-equal to the
+  cloud's. One environment per campaign (AMD-6.7) stands: the dev block runs on win32 only, and no D1 read mixes
+  linux and win32 pools.
+- Unchanged: every bound source hash (AMD-6.8), the linux pin, READOUT_HOLD, the dev block 11510-11517 and its
+  reserve 11518-11525.
