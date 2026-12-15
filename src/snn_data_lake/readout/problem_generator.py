@@ -15,6 +15,10 @@ learner that is taught it; its context words are met ones (the first taught prob
           3, 4   REDRAW: as KEEP, other context words
           9      EXAM: sat on a copy of the home after TRAIN g; labelled = block g + 4
           The fork's mini-generation teaches slot 0 of generation g + 1.
+  capacity  `cap4r`/`cap4` (below) are TRAIN only, index = 10 x served position, except on a cap4r STREAM
+          world (100-123; cap4d: 200-223, 300-307; claim worlds 400-423 have no REDRAW, KEEP 1-K): there slots are TRAIN 0, KEEP 1-3, REDRAW 4-6, EXAM 9 (family-
+          scoped: slot 3 is KEEP here, REDRAW in v1), and each role id's served position is read from the
+          committed role map
   conveyor  a block is EXAM-new in one exam, then KEEP-new for two decisions, then the fork's mini, then
           taught by TRAIN; the order never reverses (`check_conveyor`). Only TRAIN spends the track.
 
@@ -74,7 +78,7 @@ FAMILIES = {
 ALL_NEW, NEW_WORDS = "new4", 4
 MAX_WORLD, MAX_INDEX = 999, 999
 _ID = re.compile(
-    r"gen\.(sep3|sep4|sep34|sep43|new4|cap4r|cap4)\.v1\.w(0|[1-9]\d{0,2})\.i(0|[1-9]\d{0,2})"
+    r"gen\.(sep3|sep4|sep34|sep43|new4|cap4r|cap4d|cap4)\.v1\.w(0|[1-9]\d{0,2})\.i(0|[1-9]\d{0,2})"
 )
 
 # First fit over this fixed sorted list: the first word landing in each bucket is that bucket's word.
@@ -112,10 +116,16 @@ def parse(pid):
         raise Refused(f"{pid!r} is not a canonical generated id")
     family, world, index = m.group(1), int(m.group(2)), int(m.group(3))
     generation, slot = divmod(index, 10)
+    if family in CAP_ALL and world in CAP_STREAM_WORLDS.get(family, ()):
+        if slot not in {s for slots in cap_slots(family, world).values() for s in slots}:
+            raise Refused(f"{pid}: slot {slot} is not in the {family} block rule")
+        return family, world, generation, slot
     if slot not in (TRAIN, *KEEP, *REDRAW, EXAM):
         raise Refused(f"{pid}: slot {slot} is not defined")
-    if family in CAPACITY and slot != TRAIN:
-        raise Refused(f"{pid}: the capacity family has TRAIN problems only (slot 0)")
+    if family in CAP_ALL and slot != TRAIN:
+        raise Refused(
+            f"{pid}: the capacity family has TRAIN problems only (slot 0) outside its stream worlds"
+        )
     return family, world, generation, slot
 
 
@@ -133,7 +143,7 @@ def track(world):
 def draw(pid):
     """The problem's codes as track positions: (the labelled pair, the context positions)."""
     family, _, g, slot = parse(pid)
-    if family in CAPACITY:  # buckets, not track positions: the capacity family has no track
+    if family in CAP_ALL:  # buckets, not track positions: the capacity family has no track
         quad = cap_quad(pid)
         return quad[:2], quad[2:]
     if g >= generations(family):
@@ -164,12 +174,21 @@ def draw(pid):
     return tuple(labelled), tuple(range(end - contexts, end))
 
 
-def generations(family):
-    """How many generations the family holds: the last one's EXAM block still lies inside the world."""
+def generations(family, world=None):
+    """How many generations the family holds: the last one's EXAM block still lies inside the world. A
+    capacity stream world holds the generations its committed role map names; the TRAIN-only count is the
+    longest TRAIN-only world (stream worlds never move it)."""
     if family == ALL_NEW:
         return N_CODES // NEW_WORDS
-    if family in CAPACITY:
-        return max(len(problems) for problems in cap_table()[family].values())
+    if family in CAP_ALL and world in CAP_STREAM_WORLDS.get(family, ()):
+        roles = cap_roles().get(family, {}).get(world) or {}
+        return max(roles) // 10 + 1 if roles else 0
+    if family in CAP_ALL:
+        stream = CAP_STREAM_WORLDS.get(family, ())
+        longest = max(len(qs) for w, qs in cap_table()[family].items() if w not in stream)
+        return min(
+            longest, MAX_INDEX // 10 + 1
+        )  # TRAIN-only ids reach positions 0-99 (the grammar)
     prefix = FAMILIES[family][0][0] - BLOCK
     return (N_CODES - prefix) // BLOCK - (2 + ZONE)
 
@@ -177,8 +196,10 @@ def generations(family):
 def ids(family, world, generation):
     """The generation's defined ids by role; the fork's mini-generation is the next generation's TRAIN.
     The last generation takes no decision, so its KEEP and REDRAW ids are defined and never used."""
-    out = {}
-    for role, slots in (("train", (TRAIN,)), ("keep", KEEP), ("redraw", REDRAW), ("exam", (EXAM,))):
+    out, roles = {}, (("train", (TRAIN,)), ("keep", KEEP), ("redraw", REDRAW), ("exam", (EXAM,)))
+    if family in CAP_ALL and world in CAP_STREAM_WORLDS.get(family, ()):
+        roles = tuple(cap_slots(family, world).items())
+    for role, slots in roles:
         out[role] = []
         for slot in slots:
             pid = f"gen.{family}.{VERSION}.w{world}.i{generation * 10 + slot}"
@@ -193,7 +214,7 @@ def ids(family, world, generation):
 def all_ids(family, world):
     return [
         pid
-        for g in range(generations(family))
+        for g in range(generations(family, world))
         for role in ids(family, world, g).values()
         for pid in role
     ]
@@ -201,7 +222,7 @@ def all_ids(family, world):
 
 def items(pid):
     """The problem's items: (labelled word, context word, label bit), labelled word first in the text."""
-    if parse(pid)[0] in CAPACITY:
+    if parse(pid)[0] in CAP_ALL:
         return cap_items(cap_quad(pid))
     order, vocab = track(parse(pid)[1]), vocabulary()
     labelled, context = draw(pid)
@@ -218,7 +239,7 @@ def label(item):
 
 def buckets(pid):
     """Every bucket the problem's texts touch."""
-    if parse(pid)[0] in CAPACITY:
+    if parse(pid)[0] in CAP_ALL:
         return frozenset(cap_quad(pid))
     order = track(parse(pid)[1])
     labelled, context = draw(pid)
@@ -250,10 +271,13 @@ def scoreable(pid):
     """Refuse a testbed-only family: it is never sat under the sealed scorer, so it can carry no reading."""
     if testbed_only(pid):
         raise Refused(f"{pid}: {ALL_NEW} is testbed-only and is never scored")
-    if is_generated(pid) and parse(pid)[0] in CAPACITY and not CAP_IN_SET:
-        raise Refused(
-            f"{pid}: the capacity family is outside the registered set until G2's dated line"
-        )
+    if is_generated(pid) and parse(pid)[0] in CAP_ALL:
+        from snn_data_lake.readout import taught_problems as tp  # G2's file holds the switch
+
+        if parse(pid)[0] not in tp.CAP_SCOREABLE:
+            raise Refused(
+                f"{pid}: the capacity family is outside the registered set until G2's dated line"
+            )
 
 
 def same_home(history, pid):
@@ -272,7 +296,7 @@ def interference(pids):
     as_label, as_context = set(), set()
     for pid in pids:
         labelled, context = draw(pid)
-        if parse(pid)[0] not in CAPACITY:
+        if parse(pid)[0] not in CAP_ALL:
             order = track(parse(pid)[1])
             labelled, context = [order[p] for p in labelled], [order[c] for c in context]
         as_label |= set(labelled)
@@ -287,8 +311,56 @@ def interference(pids):
 # committed as GENERATED data in readout/capacity_table.json: resolve reads that table, refuses by name any world
 # or index it does not hold, never computes one, and refuses the whole family when the table is stale (a source
 # it was generated from has changed since).
-CAPACITY = ("cap4r", "cap4")
-CAP_IN_SET = False  # G2's author's dated line on PR 19 moves the family into the registered set
+CAPACITY = (
+    "cap4r",
+    "cap4",
+)  # the signed families; instruments that loop over CAPACITY never see cap4d
+DENSE = ("cap4d",)
+CAP_ALL = CAPACITY + DENSE  # every capacity family readout resolves through the committed table
+# `cap4d` (contract amendment 6, dated 2026-12-14; the owed "new family version" of the G10 pre-registration's
+# freeze scope, for rungs 2-3): the same class, more problems per world. Codes cannot grow past the 44 the
+# encoder serves (N_IN 52, buckets 8-51), so the version reuses codes densely instead: context codes are always
+# codes of earlier problems, labelled codes may be any, a code may sit in any number of problems, and no
+# unordered code pair (a text in either order) is met by two problems. TRAIN-only ids reach served positions
+# 0-99 (the grammar's index); later positions are reachable only through a dated stream role map.
+DENSE_DRAWS = 5000  # consecutive draws meeting a met pair that end a cap4d world's candidate stream
+# The stream block rule (contract amendment 5, G10 pre-registration 8e E5.8; dated 2026-12-14): on a STREAM
+# world an id is `i<10 x generation + slot>` with the slots below (K = 3 KEEP and 3 REDRAW per decision), and
+# the served position each role id reads is looked up in the table's GENERATED `roles` map, never computed
+# here. Every other world stays TRAIN only, index = 10 x position. Stream worlds 100-123 = the pilot block
+# 53000-53023 (8e E1: world = 100 + the seed's position in the block). cap4d stream worlds 200-223 (G10
+# pre-registration amendment N30 18d items 2 and 4, dated 2026-12-14): the same slots, a long-stream role map
+# to each world's own end; world = 200 + the seed's position in the cap4d pilot's block; 300-307 the shift
+# check's dev worlds.
+# cap4d CLAIM worlds 400-423 (amendment N32, dated 2026-12-15): no REDRAW, CLAIM_K KEEP per decision in slots
+# 1..CLAIM_K (the grammar holds K <= 8); CLAIM_K moves only by dated amendment (N32: K = 3 unless the pilot's
+# E6.5' rules otherwise).
+CAP_CLAIM_WORLDS = {"cap4d": range(400, 424)}
+CLAIM_K = 3
+CAP_STREAM_WORLDS = {
+    "cap4r": range(100, 124),
+    "cap4d": (*range(200, 224), *range(300, 308), *CAP_CLAIM_WORLDS["cap4d"]),
+}
+CAP_ROLES = {"train": (0,), "keep": (1, 2, 3), "redraw": (4, 5, 6), "exam": (9,)}
+CAP_SLOTS = frozenset(s for slots in CAP_ROLES.values() for s in slots)
+
+
+def claim_roles(k):
+    """The claim stream's slot table: TRAIN 0, KEEP 1..k, no REDRAW, EXAM 9 (k <= 8, the grammar).
+    Fitting the grammar is not being servable: N32 rules K = 8 unservable by count (262 ids > 236), and
+    only CLAIM_K is served; another K is a dated amendment (N32 item 3)."""
+    if not 1 <= k <= 8:
+        raise Refused(f"K = {k} KEEP slots do not fit the id grammar (slots 1-8)")
+    return {"train": (0,), "keep": tuple(range(1, k + 1)), "redraw": (), "exam": (9,)}
+
+
+def cap_slots(family, world):
+    """The role -> slots table of a capacity stream world."""
+    if world in CAP_CLAIM_WORLDS.get(family, ()):
+        return claim_roles(CLAIM_K)
+    return CAP_ROLES
+
+
 _XOR = ((0, 0, 0), (0, 1, 1), (1, 0, 1), (1, 1, 0))  # (labelled index, context index, label bit)
 _PKG = Path(__file__).resolve().parents[1]
 CAP_TABLE_PATH = "readout/capacity_table.json"  # GENERATED data, never hand-edited
@@ -317,6 +389,9 @@ def cap_candidates(family, world):
     from the codes in exactly one earlier problem."""
     rng = cap_stream(cap_stream_key(family, world))
     unused = rng.sample(range(MIN_BUCKET, N_IN), N_CODES)
+    if family == "cap4d":
+        yield from _dense_candidates(rng, unused)
+        return
     pool, first = [], True
     while True:
         if first or family == "cap4":
@@ -336,6 +411,37 @@ def cap_candidates(family, world):
             if family == "cap4r":
                 pool = sorted((set(pool) - set(quad[2:])) | set(new)) if not first else list(quad)
             first = False
+
+
+def cap_pairs(quad):
+    """The four texts of a quad as unordered code pairs."""
+    a, b, c, d = quad
+    return [frozenset(p) for p in ((a, c), (a, d), (b, c), (b, d))]
+
+
+def _dense_candidates(rng, unused):
+    """Driven by send() only (layout): a plain next() counts as a refusal, so `seen` never fills.
+    cap4d: problem 0 four fresh codes; then context (c, d) two codes already in a served problem and
+    labelled (a, b) two other codes, redrawn until none of the four texts' unordered pairs is met; the stream
+    ends after DENSE_DRAWS draws in a row meet a met pair."""
+    codes, met, seen = list(range(MIN_BUCKET, N_IN)), set(), []
+    quad = tuple(rng.sample(unused, 4))
+    while True:
+        ok = yield quad
+        if ok:
+            met.update(cap_pairs(quad))
+            seen = sorted(set(seen) | set(quad))
+        if not seen:  # no problem served yet: four fresh codes again
+            quad = tuple(rng.sample(unused, 4))
+            continue
+        for _ in range(DENSE_DRAWS):
+            c, d = rng.sample(seen, 2)
+            a, b = rng.sample([x for x in codes if x not in (c, d)], 2)
+            quad = (a, b, c, d)
+            if not any(p in met for p in cap_pairs(quad)):
+                break
+        else:
+            return
 
 
 def cap_items(quad):
@@ -377,12 +483,28 @@ def cap_table():
     }
 
 
+@functools.cache
+def cap_roles():
+    """The committed block-rule map {family: {world: {index: served position}}} (stream worlds only)."""
+    cap_table()  # refuses the whole family when the table is stale
+    return {
+        family: {int(w): {int(i): int(p) for i, p in (m or {}).items()} for w, m in worlds.items()}
+        for family, worlds in _table_json().get("roles", {}).items()
+    }
+
+
 def cap_quad(pid):
-    """The served quad of a capacity id: its world and index must be in the committed table."""
-    family, world, position, _ = parse(pid)
+    """The served quad of a capacity id: its world and index must be in the committed table; on a stream
+    world the index must be a role id of the committed block-rule map."""
+    family, world, position, slot = parse(pid)
     worlds = cap_table()[family]
     if world not in worlds:
         raise Refused(f"{pid}: world {world} is not in the committed {family} table")
+    if world in CAP_STREAM_WORLDS.get(family, ()):
+        roles = cap_roles().get(family, {}).get(world, {})
+        if 10 * position + slot not in roles:
+            raise Refused(f"{pid}: index {10 * position + slot} is not a role id of the block rule")
+        return worlds[world][roles[10 * position + slot]]
     problems = worlds[world]
     if position >= len(problems) or problems[position] is None:
         raise Refused(f"{pid}: index {10 * position} is not a served {family} id")

@@ -63,6 +63,7 @@ from pathlib import Path
 
 from snn_data_lake.growth.growth_loop import BudgetValues, Ledger
 from snn_data_lake.instruments.generation_twin import MODES
+from snn_data_lake.readout import problem_generator as pg
 from snn_data_lake.readout import taught_problems as tp
 
 #: Read statically by `gates/gradient_claim_gate.py`; never imported by it.
@@ -409,8 +410,9 @@ class TaughtPose:
     grower's own ledger (`make_ledger` hands it out), refused on the live home. `pose` returns pose_taught's
     keywords (factory, teach_schedule, projections, unit_arm, k, admission, loop options): values owed by the
     G10 pre-registration. With beta unset (`taught_values`), only the FIRST spending taught problem on a home
-    can grow; later problems run growth-free until G3's dev amendment (reviewers A+B). Nothing here calls
-    `Grower.accept_values`."""
+    can grow; once a positive-spend problem is SOLVED, `pose_taught` RAISES BETA_UNSET for every later
+    growing problem (it does not run growth-free; T6b design r1 sec 4, G3's budget amendment owed). Nothing
+    here calls `Grower.accept_values`."""
 
     def __init__(self, pose):
         self.pose = pose
@@ -851,7 +853,7 @@ class CarriedLakeEngine:
             # the FORK's bind and ledger (a taught pose binds the fork's own brain and grower ledger)
             ledger = fork.make_ledger(0) if isinstance(self._bind_arg, TaughtPose) else None
             rows = [
-                fork.runner(fork.bind(ixn, tp.PROBLEMS[pid], sd), ledger) for pid, sd in sittings
+                fork.runner(fork.bind(ixn, pg.resolve(pid), sd), ledger) for pid, sd in sittings
             ]
         receipt = dict(fork.receipts[0], fork=True, source_generation=self.generation)
         receipt.pop("generation", None)
