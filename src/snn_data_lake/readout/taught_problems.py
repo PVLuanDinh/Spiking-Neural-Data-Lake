@@ -361,10 +361,17 @@ def growth_problem(pid):
 
 def is_growth_problem(problem):
     """A registered problem by IDENTITY, or a generated one admitted by id (amendment (l) L6: `pg.problem`
-    builds a new object per call, so a generated problem is compared by id and kind)."""
+    builds a new object per call, so a generated problem is compared by id, kind and every field against a
+    fresh `pg.problem(id)`: an edited field or an instance-level method override is refused)."""
     if PROBLEMS.get(problem.id) is problem:
         return True
-    return type(problem) is Problem and problem.kind == "gen" and growth_refusal(problem.id) is None
+    if (
+        type(problem) is not Problem
+        or problem.kind != "gen"
+        or growth_refusal(problem.id) is not None
+    ):
+        return False
+    return vars(problem) == vars(pg.problem(problem.id))  # a doctored object is a custom factory
 
 
 def teaching_sequence(problem, seed, epochs):

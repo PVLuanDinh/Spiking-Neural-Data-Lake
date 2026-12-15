@@ -1617,7 +1617,10 @@ def c16g_cell(pid, seed, cell, *, epochs=EPOCHS):
     if cell in ("WITNESS", "MASKED"):
 
         def shape(us):
-            return [(u.unit_id, tuple(u.w_in), u.threshold, u.window, u.sign) for u in us]
+            return [
+                (u.unit_id, tuple(u.w_in), u.threshold, u.window, u.sign, tuple(u.out), u.active)
+                for u in us
+            ]
 
         installed = sorted(arm.segment, key=lambda u: u.unit_id)
         planted = sorted(units, key=lambda u: u.unit_id)
@@ -1658,17 +1661,21 @@ def c16g_campaign(out_path, *, red_epochs):
     """Every pinned (id, seed) x cell, one JSON row each appended to `out_path`; the reds are also taught to
     `red_epochs` (Fold 3: the horizon a sitting can teach, owed from G10's N36.2 cost line, so no default).
     Returns the verdict with the table digest, the red horizon and the stack-OFF binding it holds for."""
+    if type(red_epochs) is not int or red_epochs < EPOCHS:
+        raise ValueError(
+            f"red_epochs: an int horizon of at least EPOCHS ({EPOCHS}), got {red_epochs!r}"
+        )
     rows = []
     with open(out_path, "a", encoding="utf-8") as fh:
         for (pid, seed), cell in itertools.product(c16g_pairs(), C16G_CELLS):
-            epochs = EPOCHS if cell == "WITNESS" else max(EPOCHS, int(red_epochs))
+            epochs = EPOCHS if cell == "WITNESS" else red_epochs
             rows.append(c16g_cell(pid, seed, cell, epochs=epochs))
             fh.write(json.dumps(rows[-1], sort_keys=True) + "\n")
             fh.flush()
     return {
         "verdict": c16g_verdict(rows),
         "table": tp.capacity_table_digest(),
-        "red_epochs": int(red_epochs),
+        "red_epochs": red_epochs,
         "stack": "OFF",
     }
 

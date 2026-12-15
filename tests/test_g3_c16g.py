@@ -116,8 +116,8 @@ def test_campaign_needs_an_explicit_red_horizon_and_records_it(tmp_path, monkeyp
             "state": "REFUSED",
         },
     )
-    got = gc.c16g_campaign(tmp_path / "rows.jsonl", red_epochs=123)
-    assert got["red_epochs"] == 123 and got["stack"] == "OFF"
+    got = gc.c16g_campaign(tmp_path / "rows.jsonl", red_epochs=456)
+    assert got["red_epochs"] == 456 and got["stack"] == "OFF"
 
 
 # C-R6 (L2): the NONE cell refuses with the others when the seed has no checked witness

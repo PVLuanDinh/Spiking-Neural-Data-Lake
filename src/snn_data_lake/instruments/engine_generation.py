@@ -61,7 +61,7 @@ import sys
 import time
 from pathlib import Path
 
-from snn_data_lake.growth.growth_loop import FLAT_FIRST_RULE, BudgetValues, Ledger
+from snn_data_lake.growth.growth_loop import FLAT_FIRST_RULE, BudgetValues, Ledger, LedgerError
 from snn_data_lake.instruments.generation_twin import MODES
 from snn_data_lake.readout import taught_problems as tp
 
@@ -592,11 +592,23 @@ class CarriedLakeEngine:
             self.brain.close()
             self.brain = None
             raise
+        if self.budget_rule is not None:
+            try:  # a refused or corrupt marker stops the run here: close the brain, no generation row
+                if not self.brain.grower.ledger.flat_first():
+                    if g != 0:  # amendment (n): written before any problem row, on the first boot
+                        raise EngineRefused(
+                            f"budget_rule: generation {g}'s ledger was never marked"
+                        )
+                    mark_flat_first(self.brain.grower.ledger)
+            except EngineRefused:
+                self.brain.close()
+                self.brain = None
+                raise
+            except LedgerError as exc:  # FLAT_FIRST_LATE or a refused marker write
+                self.brain.close()
+                self.brain = None
+                raise EngineRefused(f"budget_rule: {exc}") from exc
         self.generation = g
-        if self.budget_rule is not None and not self.brain.grower.ledger.flat_first():
-            if g != 0:  # amendment (n): written before any problem row, on the first boot only
-                raise EngineRefused(f"budget_rule: generation {g}'s ledger was never marked")
-            mark_flat_first(self.brain.grower.ledger)
         apply_settings(self.brain, self.settings, self.apply_settings)
         previous = in_process_growth()
         if self._growth_backend is None:

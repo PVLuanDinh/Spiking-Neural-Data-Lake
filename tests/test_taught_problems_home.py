@@ -181,8 +181,8 @@ def test_problems_ids_are_unchanged():
 
 
 # The three membership refusals of design section 9, copied from the code at 73538ada:
-#   readout/posed_problem.py:68   OwnedPartDReader.__init__
-#   readout/posed_problem.py:464  PosedActor.__init__
+#   readout/posed_problem.py:68   OwnedPartDReader.__init__ (at :416 since G3 (l), 2026-12-15)
+#   readout/posed_problem.py:464  PosedActor.__init__ (at :2186 since G3 (l), 2026-12-15)
 #   growth/growth_loop.py:689     CanonicalGrowthAdapter.__init__  (this site was RE-COPIED on
 #                                 2026-12-05 when c1d entered the list; no longer 73538ada's line)
 REFUSAL_CUSTOM = "unknown/custom Problem factory"
@@ -192,7 +192,7 @@ REFUSAL_ADAPTER = "registered ii.xor/ii.twin/c1d problem required"
 # 2026-12-15 (G3 (l) L7, g3-growth-loop.md; RE-PIN PENDING lenses A+B's sign): the custom and
 # registered sites read the ONE resolver (registered by object identity, else (l)-admitted); the
 # messages are unchanged. Was: tp.PROBLEMS.get(problem.id) is problem / factory["problem_id"] in
-# tp.PROBLEMS. Behaviour: tests/test_g3_generated_growth_admission.py (L-R1, L-R7b..f).
+# tp.PROBLEMS. Behaviour: tests/test_g3_generated_growth_admission.py (L-R1, L-R6, doctored red).
 SITE_CUSTOM = '_need(tp.is_growth_problem(problem), "unknown/custom Problem factory")'
 SITE_REGISTERED = '_need(tp.growth_refusal(factory["problem_id"]) is None, "registered problem")'
 SITE_ADAPTER = 'raise ValueError("registered ii.xor/ii.twin/c1d problem required")'

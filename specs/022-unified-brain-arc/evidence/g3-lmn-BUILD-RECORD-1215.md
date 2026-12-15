@@ -8,7 +8,7 @@ so every generated id is still refused on every path.
 - (n): intents 126d329d6, build aa5d66666. (l): intents 2377cd915, build c5e50ce74. C16g: intents 6aeb14ed7,
   build 1662969bd (the same commit changed the C16g test's `unit.w` to `unit.w_in`, a field name, assertion unchanged).
 - As-built lens round (A and B, Opus subagents, both CONFIRM WITH CHANGES): intents ecfa0642a, folds 3b6e8588d,
-  adapter raise line kept in place (no SITE_ADAPTER re-pin) a later commit.
+  adapter raise line kept in place (no SITE_ADAPTER re-pin) 9c4a1d026.
 - Dated re-pin PENDING A+B sign: tests/test_taught_problems_home.py SITE_CUSTOM / SITE_REGISTERED (78bd4ca45):
   the two posed membership sites read the one resolver; messages unchanged.
 
@@ -17,16 +17,20 @@ so every generated id is still refused on every path.
   flat_first_gen_v1, before every non-standing problem and pose row) and refuses anything else as FLAT_FIRST_LATE.
   Static red: `mark_flat_first` is called in src only from `CarriedLakeEngine._boot`. Tests call it directly
   (they are outside the wall); `_append_raw` is private and a late raw row is refused on read.
-- A3: behaviour reds for accept_values and readiness (readiness agrees with budget_for after a solve).
-- A4: behaviour reds per site family: bind (teach_cap_for), held read, consolidate, retire, admit. FORK stays a
+- A3: behaviour tests for accept_values and readiness (readiness agrees with budget_for after a solve). Lens A,
+  round 2: these and the A4 site-family tests below were GREEN at their intents commit (pins of behaviour already
+  built, not reds); likewise the static `mark_flat_first` caller test.
+- A4: behaviour tests per site family: bind (teach_cap_for), held read, consolidate, retire, admit. FORK stays a
   static red (a fork needs a whole engine generation): disclosed.
 - A7: C16g NONE refuses without a checked witness; Fold 4 = after `_install` the WITNESS/MASKED segment equals the
-  checked units on (unit_id, w_in, threshold, window, sign), else FOLD4 refusal (raised, not an assert statement);
+  checked units on (unit_id, w_in, threshold, window, sign, out, active; out and active added in lens round 2),
+  else FOLD4 refusal (raised, not an assert statement);
   `c16g_campaign` has no default red horizon (owed from G10's N36.2) and returns red_epochs and stack OFF.
 - B2: `capacity_table_digest` cached and CRLF-normalised (LF bytes: same digest as before).
 - B3: AMNESIC + budget_rule refused at construction.
 - B4: the marked ledger's scope calls `growth_refusal` ((l)-admitted only). The (n) reds now run with admission
-  monkeypatched (never set); a red takes it away again.
+  monkeypatched (never set); a red takes it away again. Their GEN/GEN2 inputs changed from unserved i0/i10 to
+  the first two served world-0 ids (an unserved id is no longer admitted).
 - teach_cap message keeps "teach_cap: a registered problem" (", or an (l)-admitted one"): no re-pin of
   test_posed_reader_rule.
 
@@ -46,3 +50,18 @@ so every generated id is still refused on every path.
 - tests/test_one_grower_t6b.py::test_no_taught_loop_is_constructed_in_src_outside_the_grower.
 - tests/test_one_grower_t6b.py::test_the_batch_is_read_from_the_unit_arm_at_one_site: from the PR 23 merge
   (g10_shared_weights.py `batch_size(` reader), not from (n)/(l).
+
+## Lens round 2 (A and B, both CONFIRM WITH CHANGES), folded
+- Re-pin 78bd4ca45: B SIGNED both lines; A signed SITE_REGISTERED and refused SITE_CUSTOM until a doctored
+  generated Problem is refused. Fold: `is_growth_problem` compares `vars(problem)` with a fresh
+  `pg.problem(id)` (an edited field or an instance-level method override is refused); the generated adapter's
+  identity check uses it. Red: field, intents and method doctoring refused at is_growth_problem, the adapter and
+  OwnedPartDReader (REFUSAL_CUSTOM). SITE_CUSTOM re-sign asked of A.
+- Fold 4 compares out and active too. `c16g_campaign` refuses red_epochs that is not an int >= EPOCHS (400) and
+  reports the horizon actually used (the round-1 test's value 123 became 456 for that reason).
+- `_boot`: a never-marked later generation or a corrupt marker (LedgerError) closes the brain and raises
+  EngineRefused before the generation is set.
+- Static pin: `mark_flat_first_gen` is called in src only from `engine_generation.mark_flat_first` (green at
+  its intents commit). Module-level calls and aliased imports are outside the AST tests (A4 round 2): disclosed.
+- B5 round 2 (info): `budget_rule=None` on an already-marked home runs with the ledger's rules but no (n) label
+  on receipts: part of the owed label work above.
