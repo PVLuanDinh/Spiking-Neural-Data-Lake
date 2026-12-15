@@ -86,6 +86,10 @@ class LedgerError(RuntimeError):
     """A refused ledger operation: a missing or live path, a seq gap, a starved budget, an exhausted retry."""
 
 
+class SittingClosed(Exception):
+    """G3 (m): the scorer's `spent` or `done` reached a served attempt; the sitting ends with no G3 verdict."""
+
+
 def _int_id(value, what):
     """An id is a non-negative int, never coerced (a 1.5, True or "7" journaled as 1/1/7 while the learner
     holds the original would split the journal's id from the unit's; G7's gate refuses the same types)."""
@@ -1403,6 +1407,7 @@ class GrowthLoop:
         after_attempt=None,
         uncounted=False,
         stop_rule="box",
+        served=False,
     ):
         if Ledger._compose_parts(problem_id) is not None:  # G2 2.19.7 item 2: no G3 attempt
             raise LedgerError(f"COMPOSE_NO_ATTEMPT: no grow-attempt loop runs on {problem_id!r}")
@@ -1436,6 +1441,15 @@ class GrowthLoop:
             bool(diagnosis),
         )
         self.epochs, self.a_max, self.n_codes = int(epochs), int(a_max), int(n_codes)
+        # G3 amendment (m) r2 point 1: the ONE served branch, only with a served (`scorer_v1`) learner,
+        # diagnosis OFF (GATE10) and one scorer teach epoch per attempt
+        self.served = served is True
+        if self.served != (getattr(learner, "served", False) is True):
+            raise LedgerError(
+                "SERVED: a served loop needs a served learner, and a served learner a served loop"
+            )
+        if self.served and (self.diagnosis or self.epochs != 1):
+            raise LedgerError("SERVED: diagnosis is OFF and one attempt is one served epoch")
         self.gate = gate if gate is not None else GrowthStop()
         self.solved_sink = (
             solved_sink  # called once per OPEN -> SOLVED transition (G6's scheduler gate)
@@ -1614,6 +1628,8 @@ class GrowthLoop:
 
         reconcile_batches(self.ledger, self.problem_id)
         rec = self.ledger.open_problem(self.problem_id, self.n_codes)
+        if self.served:
+            return self._run_served(rec)
         if not rec.open:
             if rec.state == "SOLVED":  # a crash between the ledger's SOLVED row and the posed
                 self._tell_solved()  # "solved" event: told again here (the event is idempotent)
@@ -1666,6 +1682,36 @@ class GrowthLoop:
             if self._attempt():
                 return self.ledger.ledger(self.problem_id)
             if self.stop:  # amendment (i): the grower's early stop on refused trials
+                return self._paused()
+
+    def _run_served(self, rec):
+        """G3 (m) r2-r4: a sealed sitting's loop. No trial (no `_held` entry), no growth before one served
+        epoch, no retry. A served solve writes an attempt row with `solved` False and `served_solved`
+        True, then state SOLVED_SERVED (open stays True): no on_solve, no save row, no solved event, no
+        sink. The scorer's spent/done reaching an attempt writes CLOSED_SERVED and no attempt row."""
+        pid = self.problem_id
+        if self.before_attempt is not None or self.after_attempt is not None:
+            raise LedgerError("SERVED: no trial opens on a served sitting ((m) r4 R1')")
+        if not rec.open or rec.runs_this_budget > 0:
+            raise LedgerError(f"SERVED: {pid!r} was already run on this home ((n) N9: no retry)")
+        self._ran, self.source_dry, self.stop = False, False, False
+        while True:
+            if self.learner.has_served_epoch():  # (m) r4 R3': no draw before one served epoch
+                _check_stop_rule(self.learner, self.stop_rule)
+                if not self._may_grow(self.ledger.ledger(pid)) or not self._grow():
+                    return self._paused()
+            try:
+                solved = bool(self.learner.attempt(1))
+            except SittingClosed:
+                self.ledger.set_state(pid, "CLOSED_SERVED")
+                return self.ledger.ledger(pid)
+            self._mark_run()
+            if solved:
+                self.ledger.record_attempt(pid, False, 1, served_solved=True, **self._band_row())
+                self.ledger.set_state(pid, "SOLVED_SERVED")
+                return self.ledger.ledger(pid)
+            self.ledger.record_attempt(pid, False, 1, **self._band_row())
+            if self.stop:
                 return self._paused()
 
     def _report(self):
