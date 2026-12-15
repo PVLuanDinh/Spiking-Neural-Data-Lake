@@ -364,3 +364,25 @@ What it shows:
   change to KEEP, but not re-run here: no retuning after a look without a new written rule), and a selective
   readout (G5). The port's weighted / AND combining stays OPEN. T2 stays parked; nothing is deleted.
 - 10584-10591 are now exposed at r4 too; 10410-10417 are untouched.
+
+## 15. r5 (draft, written BEFORE any r5 row): a label-blind tie-break for KEEP (2026-12-15 ~02:40Z)
+
+Why: section 14.3 measured about 35 of 64 KEEP units as an OR of two decoys, because KEEP keeps every draw tied at
+the top score and most decoy draws tie (both 0 or both 0.25). Coordinator (02:33Z): build lever 1, a label-blind
+tie-break, on the two lenses' joint recommendation; lever 2 (selective readout) belongs to G5's E.S1 posed-reader
+work in thread "Redesign how posed problems read the reservoir" and is not built here.
+
+Rule (r5): KEEP scores as r4. If more than one excitatory draw ties at the top score, keep exactly ONE of them,
+chosen without reading any label, arrival or score beyond the tie itself. Options put to the lenses:
+- (a) seeded random: a draw from `random.Random(crc32(b"g4t2/tie") ^ seed ^ unit_id)` among the tied ids, in id
+  order;
+- (b) nearest source (smallest `distance_um`, then lowest id): kernel-consistent, but it gives geometry a second
+  say inside the unit (CORRECT and the shuffled twin run it alike);
+- (c) lowest source id: simplest, but ids 0 and 1 are the witness (or INCAPABLE) pair in every cell, so it would
+  favour them in any tie: rejected by the author for that reason.
+Author's recommendation: (a). Everything else in section 7 stays (K = 2, 9e3, planted sources only, KEEP red);
+`multi_link_units` must then read 0 on every row (a new red for the rule itself).
+
+Run plan, fixed now: one dev look, all five cells on 10584-10591, report-only; r4 rows are never pooled with r5's;
+whatever r5 reads, nothing about K, geometry or the tie rule moves on its result without a new written rule; it
+never touches 10410-10417.
