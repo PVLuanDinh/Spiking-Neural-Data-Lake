@@ -93,11 +93,27 @@ def test_pd_r2_is_not_read_without_the_certified_expansion_and_halts_on_a_statel
         r.read_d1(_rec(_good()), {**CERT, "stateless_solved_s1": True}, log=lambda *_: None)
 
 
-def test_pd_r2_s0c1_needs_carry_to_beat_both_the_expansion_and_neuter_carry():
+def test_amd611_pd_r2_s0c1_reads_neuter_carry_alone_and_reports_the_expansion_leg():
+    # AMD-6.11: the EXPANSION_H leg crosses readers (E.S1 vs R): reported, never a bar
     gaps = _good()
     gaps[("S0C1", "EXPANSION_H")] = 1.0  # the expansion does as well as carry
     v = r.read_d1(_rec(gaps), CERT, log=lambda *_: None)
-    assert v["PD-R2"]["S0C1"] is False
+    assert v["PD-R2"]["S0C1"] is True
+    assert v["PD-R2 S0C1 EXPANSION_H (reported)"] is False
+    v = r.read_d1(_rec(_good()), CERT, log=lambda *_: None)
+    assert v["PD-R2 S0C1 EXPANSION_H (reported)"] is True
+
+
+def test_amd611_ceiling_flags_a_contrast_whose_arms_read_one_on_every_seed():
+    rec = _rec(_good())
+    for s in rec:
+        for a in ("RSTDP_D", "RSTDP_D@neuter_carry", "DELTA"):
+            rec[s]["S0C1"][a] = 1.0
+    v = r.read_d1(rec, CERT, log=lambda *_: None)
+    assert v["PD-R2"]["S0C1"] is False and v["ceiling"]["PD-R2 S0C1"] is True
+    assert v["PD-R3"]["DELTA"] == "REVERT" and v["ceiling"]["PD-R3 DELTA"] is True
+    assert v["ceiling"]["PD-R3 PC"] is False
+    assert r.read_d1(_rec(_good()), CERT, log=lambda *_: None)["ceiling"]["PD-R2 S0C1"] is False
 
 
 def test_pd_r3_reverts_a_rule_whose_own_control_also_beats_the_incumbent():

@@ -118,10 +118,11 @@ WITNESS_FBB1F38E = {
 SOURCE_BINDING = {
     # AMD-6.5 (2026-12-14): bound after the two reviewer folds and the precheck fix (AMD-6.6);
     # AMD-6.8 (2026-12-15): recurrent_pool.py + make_reservoir re-bound after the main bd479a81 merge
+    # AMD-6.11 (2026-12-15): g5_part_d_reading.py re-bound after the PD-R2 S0C1 leg change
     "sources": {
         "instruments/g5_part_d_adaptors.py": "36f88414222056e38f4893316b22fed38cd93f9448654be6724eb11ee5c24cab",
         "instruments/g5_part_d_cells.py": "ef001e50a5e470508e03604bb96a3dfccc29b3c282d2348f58345b8ae094ba36",
-        "instruments/g5_part_d_reading.py": "683f64fde1189956678398a76e02cf5d70689d552afe4886db289835d097407a",
+        "instruments/g5_part_d_reading.py": "a91bfa4e57b724c4c3e0f3d5d3cbbf2c964fe2a8dfd81f00b4ae8181c05ab217",
         "instruments/g5_readout_cells.py": "129c048e3116a169a7b1a84b76307a4570830f80c1ecd5ae0aa59a938edd5bdd",
         "readout/interaction_learning.py": "ead03e86523f50f62c22e416ace19130f818739de1682ee7dbb17ee89a2f86ce",
         "readout/event_code.py": "2e123eebb985a04d9d127685a5f1053e7bfb26629837cbfe79aa2499d2975373",
@@ -189,10 +190,11 @@ INSTRUMENT_LIMIT_AMD6 = (
     "readers (pool arms vs EXPANSION_H, the stateless-S1 certificate's two arms) is reported, not credited"
 )
 DEV_PAUSE = None  # AMD-6 lifted AMD-5's dev pause (2026-12-14)
-READOUT_HOLD = (
-    "AMD-5/AMD-6: the D1 confirmatory block is not spent until the AMD-6 dev block (11510-11517) is read "
-    "and a dated amendment after that read re-binds the sources"
-)
+#: AMD-6.11 (2026-12-15): lifted after the AMD-6 dev read (b245f390) by the dated re-bind below
+READOUT_HOLD = None
+#: AMD-6.11: one environment per campaign (owed by AMD-6.10). A registered block runs only in the dev
+#: record's environment (g5-d1-dev-1215/g5-d1-dev.json provenance env_key).
+CAMPAIGN_ENV = "win32|numpy2.5.5"
 
 
 class CampaignRefused(RuntimeError):
@@ -347,6 +349,11 @@ def admit(cohort, reserve, lead_go=False, binding=None):
         raise CampaignRefused("11510-11525 are not claimed on the board yet (AMD-4): no dev run")
     if not dev and READOUT_HOLD is not None:
         raise CampaignRefused(READOUT_HOLD)
+    if not dev and env_key() != CAMPAIGN_ENV:
+        raise CampaignRefused(
+            f"one environment per campaign (AMD-6.11): this block runs only in {CAMPAIGN_ENV!r}, "
+            f"not {env_key()!r}"
+        )
     if not lead_go:
         raise CampaignRefused("a registered seed block needs the lead's written go")
     if not binding_ok(binding):

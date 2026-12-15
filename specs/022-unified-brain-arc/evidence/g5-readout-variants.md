@@ -2988,3 +2988,39 @@ is recorded, never bound) and the brain-factory pool pin over all 32 registered 
 - **Next, by AMD-6:** the re-bind + READOUT_HOLD-lifting amendment, which must also bind the owed one-environment
   check (AMD-6.10) and change read_d1's PD-R2 S0C1 leg; it gets its own two reads.
 - Two fresh reads (plan lens and code lens, both CONFIRM WITH CHANGES) folded here.
+
+### AMD-6.11 Lift READOUT_HOLD: re-bind, one environment, the PD-R2 S0C1 leg, ceilings (dated 2026-12-15, pre-data for the confirmatory; no seed of 11410-11425 has run)
+
+**Status.** Written after the AMD-6 dev read (b245f390), as AMD-6.3 requires. The coordinator relayed the instruction
+to draft it on 2026-12-15 at 17:14Z, under Luan's standing instruction to keep building. It proceeds on two fresh
+reviewers' joint recommendation and is reported after. Nothing here changes a frozen threshold, a cell, an arm or a
+seed set.
+
+- **The PD-R2 S0C1 leg (owed by AMD-6.2, built here).** `read_d1` now reads PD-R2 S0C1 as contrast(RSTDP_D -
+  RSTDP_D@neuter_carry) alone, still gated by the H64 certificate (NOT READ without it). The EXPANSION_H leg is
+  computed and written beside as `"PD-R2 S0C1 EXPANSION_H (reported)"`, never a bar: it compares E.S1 with R.
+  Tests: `test_amd611_pd_r2_s0c1_reads_neuter_carry_alone_and_reports_the_expansion_leg` (an expansion matching
+  carry no longer fails the bar; the reported leg reads False there).
+- **Ceilings, pre-registered as readings.** AMD-6.2 predicted, and the dev read showed, RSTDP_D and
+  RSTDP_D@neuter_carry at 1.000 on S0C1 (and DELTA and SOM at 1.000 there). `read_d1` now writes
+  `ceiling[leg]` = True when both arms of a leg read exactly 1.0 on all 8 seeds, for PD-R2 S0C1 and each PD-R3 rule.
+  The verdict values are unchanged (a tie is NOT MET; PD-R3 ties REVERT). When `ceiling` is True:
+  - PD-R2 S0C1 NOT MET is read "CEILING: carry and neuter_carry both solve S0C1 through E.S1; this cell cannot
+    show the pool's carried state", never "the reservoir adds nothing".
+  - PD-R3 REVERT is read "CEILING: the rule does not beat E.S1 at 1.000", never "keep R" (AMD-6.2).
+  Test: `test_amd611_ceiling_flags_a_contrast_whose_arms_read_one_on_every_seed`.
+- **A harder cell: not added here.** AMD-6.2 left this amendment to say whether D1 needs one. Recommendation for the
+  reviewers: run the confirmatory on the frozen cells. PD-R0, PD-R1, PD-R1b and PD-R2 S1C0/S1C1 are not at ceiling
+  on the dev rows. The ceiling legs are labelled above. A harder S0C1-type cell would be a new pre-registered row
+  with its own dev block, not a change to this one.
+- **One environment per campaign (owed by AMD-6.10).** `CAMPAIGN_ENV = "win32|numpy2.5.5"`, the dev record's
+  `env_key`. `admit` refuses a registered block in any other environment, before the lead's go is read. Fixture
+  seeds run anywhere. Test: `test_amd611_lifts_the_hold_and_admits_a_registered_block_only_in_the_campaign_env`.
+- **Re-bind.** One bound source changed: `instruments/g5_part_d_reading.py`, LF sha256 now
+  a91bfa4e57b724c4c3e0f3d5d3cbbf2c964fe2a8dfd81f00b4ae8181c05ab217. Every other bound hash (AMD-6.5/6.8) and both pool pins are unchanged. `binding_ok()` is True on
+  this tree. The campaign module is recorded, never bound.
+- **READOUT_HOLD = None.** The confirmatory block 11410-11417 (reserve 11418-11425, drawn in order only on an
+  instrument failure) is admitted with the lead's go, the binding, `CAMPAIGN_ENV` and the win32 pool pin (AMD-6.10),
+  and is read once by `verdict()`.
+- **Old-reader numbers.** None exist on 11410-11425 (AMD-6.2). The dev rows (11510-11517) are not pooled with the
+  confirmatory and are not cited as evidence.

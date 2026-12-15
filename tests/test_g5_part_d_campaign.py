@@ -132,7 +132,9 @@ def test_admission_refuses_spent_short_overlapping_and_unbound_registered_blocks
             cp.admit(*args)
 
 
-def test_the_readout_hold_refuses_the_confirmatory_block_even_bound_and_with_the_go():
+def test_the_readout_hold_refuses_the_confirmatory_block_even_bound_and_with_the_go(monkeypatch):
+    # AMD-6.11 lifted the hold; the mechanism stays and still refuses when a hold is set
+    monkeypatch.setattr(cp, "READOUT_HOLD", "AMD-5 planted hold")
     ident = cp.source_identity()
     binding = {"sources": {f: ident[f]["lf"] for f in cp.BOUND_SOURCES}}
     with pytest.raises(cp.CampaignRefused, match="AMD-5"):
@@ -141,6 +143,7 @@ def test_the_readout_hold_refuses_the_confirmatory_block_even_bound_and_with_the
 
 def test_a_matching_source_binding_admits_a_registered_block_only_with_the_go(monkeypatch):
     monkeypatch.setattr(cp, "READOUT_HOLD", None)  # the path the hold's lifting reopens
+    monkeypatch.setattr(cp, "env_key", lambda: cp.CAMPAIGN_ENV)
     ident = cp.source_identity()
     binding = {"sources": {f: ident[f]["lf"] for f in cp.BOUND_SOURCES}}
     assert cp.admit(cp.D1_CONFIRMATORY, cp.D1_RESERVE, True, binding=binding) == "registered"
@@ -440,7 +443,7 @@ def test_amd5_pauses_every_dev_run_that_spends_a_dev_seed(monkeypatch):
 
 def test_amd6_lifts_the_dev_pause_keeps_the_hold_and_binds_the_es1_reader(monkeypatch):
     _unspend_dev(monkeypatch)
-    assert cp.DEV_PAUSE is None and cp.READOUT_HOLD is not None
+    assert cp.DEV_PAUSE is None  # AMD-6.11 later lifted READOUT_HOLD (test below)
     assert "readout/event_code.py" in cp.BOUND_SOURCES
     # the pause is gone, but a dev run still needs the lead's go and a matching binding
     with pytest.raises(cp.CampaignRefused, match="lead"):
@@ -606,3 +609,18 @@ def test_main_ends_a_dev_run_on_its_records_without_a_result_record(monkeypatch,
     argv = ["--seeds", "11510", "11517", "--reserve", "11518", "11525", "--out", out, "--lead-go"]
     assert cp.main(argv) == 0
     assert not (tmp_path / "d.json.result.md").exists()
+
+
+def test_amd611_lifts_the_hold_and_admits_a_registered_block_only_in_the_campaign_env(monkeypatch):
+    assert cp.READOUT_HOLD is None and cp.CAMPAIGN_ENV == "win32|numpy2.5.5"
+    assert cp.binding_ok()
+    block = (cp.D1_CONFIRMATORY, cp.D1_RESERVE)
+    monkeypatch.setattr(cp, "env_key", lambda: "linux|numpy2.5.5")
+    with pytest.raises(cp.CampaignRefused, match="one environment per campaign"):
+        cp.admit(*block, True)
+    monkeypatch.setattr(cp, "env_key", lambda: "win32|numpy2.5.5")
+    assert cp.admit(*block, True) == "registered"
+    with pytest.raises(cp.CampaignRefused, match="lead's written go"):
+        cp.admit(*block, False)
+    # fixtures run anywhere
+    assert cp.admit(cp.FIXTURE_COHORT, cp.FIXTURE_RESERVE, False) == "fixture"
