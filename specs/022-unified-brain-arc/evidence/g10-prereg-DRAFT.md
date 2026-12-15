@@ -1971,15 +1971,15 @@ satisfied: this amendment comes before any pilot seed.
   (VOID only, after E6.7), and E5.12's new presentation-cap field.
 - Section 16a's state for row 7: a dated line citing N35.
 
-## 25. Dated amendment N36 (2026-12-15, r1, for A and B round 2): the cap4d shift check cannot read on a bare learner; the cap4d stream waits on in-sitting growth
+## 25. Dated amendment N36 (2026-12-15, r2, A and B round 2 CONFIRM WITH FOLDS, folded): the cap4d shift check cannot read on a bare learner; the cap4d stream waits on in-sitting growth
 
 Where E5.13', N31 or the shift design's section 4 differ from this section, N36 rules. Nothing above is edited.
-*(r1 folds lens A and B round 1: r0's arm-path re-run is withdrawn.)*
+*(r1 folds lens A and B round 1: r0's arm-path re-run is withdrawn. r2 folds round 2: A F1-F7, B 1-6.)*
 
 **What happened.** The shift check ran once (seeds 54048-54055, worlds 300-307, PR 86 c26786d2c): all 7,392
 sittings unsolved at cost 320. It walked the bare readout, and every cap4d id is proven CAPACITY (no readout setting
-solves it). Record: `g10-cap4d-shift-check-1215/RESULT.md`. Label: positive control FAIL by construction (design
-section 4 routes this to A and B), shift NOT READABLE, check count 1. Seeds and worlds are SPENT and EXPOSED.
+solves it). Record: `g10-cap4d-shift-check-1215/RESULT.md`. Label: positive control NOT READABLE (no growth was possible;
+the design as written would have read FAIL), shift NOT READABLE, check count 1. Seeds and worlds are SPENT and EXPOSED.
 
 **N36.1 Neither E5.13' FAIL branch is taken.** "No shift" is not taken (the shift was never tested). The one
 "rebuilt once" allowance is not spent (no new lever is warranted). The lever (L-MET, s = 6, DENSE_G 20) stands.
@@ -2000,14 +2000,30 @@ path (r0's choice) is withdrawn (lens round 1):
   T6b.
 So the shift check, the cap4d pilot (N31) and the claim stream on cap4d (N32) are BLOCKED ON T6b (growth inside a
 sitting on the engine path, carried by the home). When T6b is shown, the check re-runs once with the same lever on
-the engine path, fresh dev seeds from a block `make_admission` accepts (G3's 9000-9999, or a block registered by a
-dated line), new check worlds outside 200-223, 300-307 and 400-423, with a written feasibility bar and a cost line
-first. Check count then 2.
+the engine path. Before any sitting runs, one dated line names, together: the feasibility bar; the cost line; the
+check worlds (new, outside 200-223, 300-307 and 400-423); and the seeds. The seed that `make_admission` checks
+(the admission stream seed) must lie in a block `growth_loop.seed_block` accepts: a fresh sub-range of G3's
+9000-9999 claimed on the board as unused by G3 and G9, or a new block added by a dated, reviewed code change to
+that allowlist (a prereg line alone is refused by the code). The run seeds are fresh board seeds. Preconditions:
+every sitting row records `units_admitted` (N36.3), and the shift-check reader carries the N36.3 guard with its
+red. Check count then 2.
 
-**N36.3 Owed now: a fail-closed guard.** A capacity-family positive control (the cap4r pilot's E6.2,
-`g10_pilot.step_positive`, and E8's run half) reads NOT READABLE when the units-admitted record is zero across its
-sittings, never a FAIL or a HALT that sends the family back. A red per site. Units admitted and still unsolved stays
-a real control fail (HALT, "returns to A and B").
+**Terminal rule for run 2.** If its positive control reads NOT READABLE again, the stream stays BLOCKED; a third
+run needs a new dated amendment confirmed by A and B. A control FAIL with units admitted, or a shift FAIL, routes
+to E5.13' as written.
+
+**N36.3 A fail-closed guard.** The field contract: every KEEP and EXAM sitting row carries `units_admitted`, a
+non-negative int (not a bool); any other value refuses. A capacity-family positive control reads NOT READABLE,
+never a FAIL or a HALT that sends the family back, when any sitting lacks the record ("NOT RECORDED"), or when any
+arm or any seed admitted zero across its KEEP and EXAM sittings. Units admitted and still unsolved stays a real
+control fail (HALT, "returns to A and B"). Sites, a red each:
+1. E6.2, `g10_pilot.step_positive`: BUILT (PR 86 c95bb6659 + 817804670; reds per arm, per seed, missing,
+   malformed).
+2. E8's run half: OWED. `E8_BUILT` (and so E5.11) may not be set True until the run half reads NOT READABLE on
+   zero or missing `units_admitted`, with its own red.
+3. The cap4d shift-check reader (`readcapshift`): OWED before run 2 (N36.2 precondition).
+T6b's shown line must include its producer writing `units_admitted` on every sitting row, with a red; otherwise
+every read stays NOT READABLE.
 
 **N36.4 The cap4r pilot.** Its E6.2 has the same flaw today: the engine binder teaches the bare learner with no
 growth. Today it is held by `g10_pilot.read`'s refusals (E5_SHOWN, E8_BUILT, LIVENESS_BUILT, PRICE_BUILT all False).

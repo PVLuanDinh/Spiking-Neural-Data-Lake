@@ -19,3 +19,7 @@ capacity family by mistake. The design's lens reviews did not catch it. A cloud 
 **Label.** Positive control FAIL by construction; shift NOT READABLE. This is not a FAIL of the L-MET lever: the
 lever never met a learner that could respond. Check count: 1. Under the design ("a positive-control fail returns
 the stream to A and B"), the next step is dated amendment N36 (prereg section 25), not E5.13''s FAIL fork.
+
+**Dated note (2026-12-15, N36 r2, lens A F1).** The label above is superseded: the positive control is NOT
+READABLE (no growth was possible on the bare learner; the design as written would have read FAIL). N36.3 rules
+that such a control is never a FAIL.
