@@ -88,3 +88,88 @@ Q2. (m): is `scorer_v1` a faithful replacement for "pre-frozen" (no examinee cho
 Q3. (n): is a scoped flat-first rule admissible as a reviewed amendment against (h) 1 and 9, with the walls in 3?
 Or (n') / (n'')?
 Q4. Anything here that changes a G10 value rather than a G3 one.
+
+## r1: lens round 1 (A and B, Opus subagents, 2026-12-15) folded. This section rules where the text above differs.
+
+Verdicts: (l) A and B CONFIRM WITH CHANGES; (n) A and B CONFIRM WITH CHANGES; (m) A CONFIRM WITH CHANGES, B REJECT
+as written. (m) is redrafted below as (m) r1 for round 2.
+
+### (l) r1
+- L1 (A1, B4). C16g's bar is EVERY cell, as C16's ("the every-seed pass rule stays", g3-c16-port-control-1205.md).
+  Sample: 8 ids, each paired with one fixture seed (id i on seed 9900 + i), 8 cells; PASS = witness arm solves on
+  8 of 8 and both reds hold on 8 of 8. Stack OFF, as C16 (Fold 2); the verdict binds to that configuration.
+- L2 (A2, B3). There are no committed witness units: the table holds quads only. C16g recomputes the witness with
+  `capacity_family.witness` on the fixture seed's own canonical learner, with `others` = every other served id of
+  the id's world in the committed table (pinned by the table's provenance digest) and the pinned PC solver. The
+  units are installed AS BUILT (GrownUnits, window 12, LP thresholds), never re-embedded through `c16_embed`
+  (window 6 would drop the LP's guarantee); each cell first refuses unless `check_witness` latency-silence holds
+  on that seed. Outputs start at zero and are LEARNED (C16 R7); planted outputs would solve by construction.
+  Fold 3 (reds re-read at the horizon the sitting can teach under (m)) and Fold 4 (embedded = static witness
+  agreement; here: installed units agree with `check_witness`) carry.
+- L3 (A3). Red (a) masked is MEASURED, not declared.
+- L4 (B4). Red (b) incapable units are built from the id's own `cap_quad` buckets (one word slot each), certified
+  incapable by the exact lift certificate on the augmented code before the run. `future_solved` adds nothing for
+  gen ids (splits reuse the 4 taught texts, taught_problems.py:272): reported, not a criterion.
+- L5 (A4). Worlds: the cap4d table holds worlds 0 and 1 (exposed dev); C16g reads only them. N36.2's new check
+  worlds need the table regenerated: a regenerated table (new provenance digest) re-runs C16g on its own new
+  worlds before any sitting on them; no carry-over is assumed. Condition 4's sha = the table digest + C16g record.
+- L6 (B1). Identity is by id, not object (`pg.problem` builds a new Problem per call): `kind == "gen"`, family in
+  GENERATED_GROWTH_FAMILIES, id in the committed served table.
+- L7 (B2). Every registered-id site on the posed/growth path takes ONE resolver `admitted_problem(pid)` =
+  registered by object identity, else (l)-admitted by L6, else refused; never `pg.resolve` wholesale (composite
+  and same_home refusals stay). Sites at H: growth_loop.py:1844; posed_problem.py:416, 664, 1489-1494, 2183, 2234,
+  3140, 3158; brain.py:6860, 7092, 7288-7292, 7310-7312, 7396, 7432, 7519-7531; engine_generation.py:854. A red
+  per site family (bind, admit/birth, consolidate/retire, held read, fork).
+- L8 (A5). The pin's comment is amended to point to (l). `CAP_IN_SET` is one switch for cap4r, cap4 and cap4d
+  (problem_generator_pure.py:331): (l) admits only cap4d; cap4r/cap4 stay refused by the list even when it is True.
+
+### (n) r1
+- N1 (A10). Stated plainly: **(n) loosens (h) point 1 within its scope, by dated pre-data amendment.** Its effect
+  equals what (h) 9 calls pre-opening (every problem gets `first` = 52); it is admissible only because it is a
+  reviewed, scoped rule using a value already in the pre-registration, which (h) 9 anticipates.
+- N2 (B12). Marker predicate: written before any NON-STANDING problem row (the percept grower's standing
+  "percept" open row and percept "unit" rows may precede it); one-way; a ledger with any non-standing problem row
+  refuses it. Restart: append-only, lake order.
+- N3 (A11). Walls in code, each with a red: (i) only `engine_generation` (G10 engine path, throwaway home,
+  `assert_not_live_home`) may write the marker; any other caller refuses; (ii) an UNMARKED ledger still raises
+  BETA_UNSET after a positive solve; (iii) `open_composite` and `Grower.accept_values` refuse on a marked
+  ledger; (iv) `readiness(ledger=)` agrees with `budget_for`. (h)'s runners refusing the marker is OWED with (h)
+  point 10 (no runner exists). A marked ledger's results are never a G3 read of any kind (primary, sequence,
+  baseline); `baseline` rows written there carry `"flat budget (n), not beta"`.
+- N4 (B13, A12). Bound as built: no src caller runs `new_teaching` for a taught problem, so a problem spends at
+  most 52 in practice; the retry rule freezes growth on a second run under the same budget. Sitting copies
+  inherit the carried ledger and are discarded: a copy's spend never returns to the home, so each sitting can
+  spend up to the problem's remaining budget ON THE COPY only. Reported per home: total units admitted (carried)
+  and per sitting (discarded), never summed. `pose_taught`'s projection-table bound is unchanged.
+- N5. (n) is preferred over (n') (a hand margin) and (n'') (blocked on (h) 4, 5, 8) by both lenses.
+
+### (m) r1 (redraft after B's REJECT; for round 2)
+Facts taken (B5-B10, A6-A9): GrowthLoop.run is a PULL loop (`learner.attempt(epochs)`, growth_loop.py:1468-1525);
+`take` PUSHES one callback per turn (sealed_exam.py:219-246); diagnosis is refused on counted runs (GATE10); the
+only training inside growth is `grown_source`'s offline `trace_train` (20 epochs x items per candidate, reported
+as evals, never presented to the brain); there is no posed refit; the examinee routes and teaches the CHAT
+learner, not the posed actor; `bind_engine` journals the whole schedule and refuses drift.
+1. **No loop rewrite.** The examinee inverts `take` into a pull source: `take` runs on a worker thread whose
+   per-turn callback hands the served turn to a bounded queue and waits for the answer; the adapter's
+   `attempt(epochs)` pulls `epochs x n_teach_codes` served turns from that queue, answers each through the POSED
+   actor's read, teaches it through the posed actor's learn, and returns. GrowthLoop, its run rows, retry rule,
+   a_max/idle, terminal states and trial hooks are unchanged. No second process (the examinee's child check holds).
+2. **Schedule kind `scorer_v1`.** The factory journals `{"schedule": "scorer_v1", "job": <scorer job digest>}`
+   instead of texts; restore refuses a different kind or digest. Refused outside `examinee_session`.
+3. **Diagnosis OFF** (GATE10): every unsolved attempt grows until the budget is spent; stated in every report.
+4. **Judge.** `attempt` returns solved iff the posed reads of the last `n_teach_codes` served turns all matched the
+   labels the scorer delivered with them. This is NOT G2's predicate: rows write state `SOLVED_SERVED`, never
+   `SOLVED`, and fire no `solved_sink`. The scorer's own closed row stays the sitting's verdict.
+5. **What is G10's, not G3's (A8, B8, B10).** G3 guarantees only that nothing is hidden: each served turn is
+   charged `teach_ticks` before it is taught (as today); each batch's offline `trace_train` work is known before
+   the draw and REPORTED on the row as `growth_evals`; judge reads are the served turns' own routes (no extra
+   read). Whether `growth_evals` is charged to B, and the examinee being told the problem id and an admission
+   seed in SEED_BLOCK (argv), are G10 values that N36.2's dated cost line must adopt before any sitting.
+6. **No held-out reads (A7).** RetentionSets and amendment (i)'s checks on this path read only (l)-admitted gen
+   ids, whose validation and future texts are their taught texts (taught_problems.py:272): no unserved text.
+   A registered id on a marked home is refused (n 2), so no registered retention read occurs.
+7. **Where growth carries (A9).** TRAIN on the carried home grows under the pre-frozen schedule (driver-side
+   TaughtPose); KEEP/EXAM sittings grow under `scorer_v1` on discarded copies. One ledger, two schedule kinds,
+   each named on the problem's bind row; `units_admitted` on a sitting row counts sitting growth only.
+Size (B): (l) ~400-500 lines + reds; (m) r1 ~300-400 (pull adapter, posed routing in the examinee, binding
+kind) + reds; (n) ~100-150 + reds.
