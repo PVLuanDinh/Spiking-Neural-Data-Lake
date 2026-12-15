@@ -941,6 +941,7 @@ class KernelLsmPool(LsmPool):
                     f"{MATCHED_CONFIG} at {MATCHED_UNITS} units (D4 A25.4)"
                 )
         self.n0 = self.n  # the born size, recorded once at birth; joins never change it
+        self.joins = []  # every applied join row, in order: what a restart replays (P4b)
 
     # -- the host's tables -------------------------------------------------------------------------
 
@@ -1603,9 +1604,12 @@ class KernelLsmPool(LsmPool):
         self._resum(old_edges, new_edges)
         if self.boundary is not None:
             self.boundary = staged  # the new state's params fingerprint (scale note (b))
-        return dict(
+        applied = dict(
             record, n=n, sign=sign, boundary=self.boundary, params=staged, rows_touched=touched
         )
+        # PR 79 (P4b): the full-apply path only (never dry, never inside a batched replay)
+        self.joins.append(copy.deepcopy(applied))  # a caller's later edit never rewrites history
+        return applied
 
     def _check_in_flight_staged(self, syn):
         """AUTAPSE-DELAYS P5 narrowed (C+D Decided (c)): every in-flight bundle key must resolve to
@@ -2025,17 +2029,21 @@ def make_pool(
     *,
     window=WINDOW,
     s_settle=S_SETTLE,
+    n=N,
     **host_options,
 ):
     """A pool from (candidate, config, recording seed): W_in from the recording seed, the random
     structure from realization_seed, drawn in spiking_ssm's exact call order. `canonical` raises for
     any candidate or configuration outside section 2.3's g1 grid. The pool is KernelLsmPool, whose
-    options (frac_bits, p_parts, threads) default to the lineage's record."""
+    options (frac_bits, p_parts, threads) default to the lineage's record. `n` is the born size:
+    N = 256 is the size the g1 grid was tuned and measured at, not a cap (joins grow past it)."""
+    if isinstance(n, bool) or not isinstance(n, int) or n < 1:
+        raise ValueError(f"REFUSED: a pool's born size is a positive int, got {n!r}")
     config = canonical(candidate, config)
     seed = realization_seed(candidate, recording_seed)
-    encoder = w_in(recording_seed)
+    encoder = w_in(recording_seed, n)
     kwargs = {"window": window, "s_settle": s_settle}
-    _, pre, weights = _lsm_draw(seed, N, config["k"], config["w"])
+    _, pre, weights = _lsm_draw(seed, n, config["k"], config["w"])
     if host_options.get("neuron_models") is not None:  # an autapse spec keys its self-weights by it
         host_options.setdefault("recording_seed", recording_seed)
     return POOLS[candidate](pre, weights, config, form, encoder, **kwargs, **host_options)

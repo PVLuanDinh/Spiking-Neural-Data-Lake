@@ -937,6 +937,13 @@ def test_coin_true_is_reachable_only_from_the_guarded_live_join_and_named_dev_ar
 
     root = pathlib.Path(fr.__file__).resolve().parents[1]
     allowed = {"join_fed_unit", "join_in_transaction", *fr.COIN_DEV_SITES}
+    # 2026-12-15, merging origin/main bd479a81a (PR 79), dated and named, not added to the
+    # COIN_DEV_SITES ruling: G11's cost instrument times one join on its own built pool
+    # (measure_size and its nested `join`; no live path), and the reservoir restore REDRAWS each
+    # record join row with the row's own coin to check it is its seed's draw
+    # (_replay_record_joins; it applies the journaled row, never a fresh coin). Owed: a reviewer
+    # ruling on both.
+    allowed |= {"measure_size", "join", "_replay_record_joins"}
     found, live_coin = set(), []
     for path in sorted(root.rglob("*.py")):
         tree = ast.parse(path.read_text(encoding="utf-8"))

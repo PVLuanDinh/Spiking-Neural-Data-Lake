@@ -64,3 +64,5 @@ if a later result shows the return cost growing with the number of returns or of
 Two fixture seeds; no inferential claim. Measured SD: none taken. Effect: none claimed. Target: none. Looks:
 one reported launch (plus the crashed first launch, which printed nothing). Spending: none. Futility: met as
 written (carried not above fresh on either seed). Cap: the two fixture seeds.
+
+**Platform key (dated line, 2026-12-06, A's condition relayed 05:34Z):** computed in a cloud container on 2026-12-05; that container's exact native sha and BLAS build were not recorded at the time. The current container key is: Linux 6.18.44 x86_64, glibc 2.39, CPython 3.14.6 free-threaded; native module `_native.cpython-314t-x86_64-linux-gnu.so` sha256 62bb43d42ca5bbae2835287e47037b72b280f66e7c3816ffc12e007ed847d601; numpy 2.5.5 / scipy 1.18.1 with scipy-openblas 0.3.34.237.2. If a cross-platform check finds a discrete difference (a crossing or latency flipped by a last-bit float), these results do not transfer automatically to the live brain.
