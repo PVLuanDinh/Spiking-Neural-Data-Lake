@@ -41,3 +41,7 @@ RELEASED on 50452-50459 (SEEDS.md line 162; order-code-1215/run-50452/RESULT-121
 Lens folds at 1b654637b: C1/D R1 reader takes the code; C2 helper pinned; C3/D R2 door parity run; C4 shared
 shuffled reader stated; C5 min_hamming reported, not barred; C6 on-fail and citation; C7 block named before rows;
 C8 no-rerun rule; C9 epoch 60 kept; D N3 explicit class map; D N4 docstring; D N5 receipt disclosed; D N6 feed count.
+
+Dated line 2026-12-15 ~04:06Z (before any row): seeds 50460-50467 (n = 8), SEEDS.md line 163, claimed by the
+coordinator ("T131 order code K=4, event.v2/ticks4, second attempt, PR 93 060e98acc"). Src at run time equals the
+pin 1b654637b (commits after it touch docs only). Run in the cloud, 3 jobs at a time, rows to run-50460/.
