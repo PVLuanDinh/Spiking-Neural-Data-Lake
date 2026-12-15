@@ -260,9 +260,12 @@ PREREG = "specs/022-unified-brain-arc/evidence/g10-prereg-DRAFT.md"
 # --priced / --effect (design 8 A3; lens A+B round 1): the named commit is an ancestor of HEAD and its own diff
 # ADDS a prereg line opening with this fixed, dated form. Protocol prose that merely mentions affordability or a
 # claimed effect does not match. The forms are proposed in the prereg's runner line, for A and B.
-LINE_FORM = {
-    "priced": re.compile(r"^AFFORDABILITY RULING \(dated \d{4}-\d{2}-\d{2}\)"),
-    "effect": re.compile(r"^\| 14b CLAIMED EFFECT \(dated \d{4}-\d{2}-\d{2}\)"),
+LINE_FORM = {  # every pattern must be ADDED by the one named commit (prereg section 23)
+    "priced": (re.compile(r"^AFFORDABILITY RULING \(dated \d{4}-\d{2}-\d{2}\): AFFORDABLE\b"),),
+    "effect": tuple(
+        re.compile(rf"^\| 14b CLAIMED EFFECT, {c} \(dated \d{{4}}-\d{{2}}-\d{{2}}\) \|")
+        for c in ("presentations", "solved rate")
+    ),
 }
 REPORT, SUPPRESS, HALT, OWED = "REPORT", "SUPPRESS", "HALT", "OWED"
 KEEP_ROLES = (
@@ -286,12 +289,18 @@ def named_commit(repo, sha, what):
         raise PilotRefused(f"--{what} {sha}: no such commit in {repo}")
     if git("merge-base", "--is-ancestor", "--end-of-options", sha, "HEAD").returncode != 0:
         raise PilotRefused(f"--{what} {sha}: not an ancestor of HEAD in {repo}")
-    diff = git("diff", "-U0", f"{sha}^", sha, "--", PREREG).stdout.splitlines()
-    added = [x[1:] for x in diff if x.startswith("+") and not x.startswith("+++")]
-    if not any(LINE_FORM[what].match(x) for x in added):
-        raise PilotRefused(
-            f"--{what} {sha}: adds no prereg line of the form {LINE_FORM[what].pattern}"
-        )
+    parents = git("rev-list", "--parents", "-n", "1", "--end-of-options", sha).stdout.split()[1:]
+    if len(parents) != 1:
+        raise PilotRefused(f"--{what} {sha}: a root or merge commit adds no line of its own")
+    got = git("diff", "-U0", f"{sha}^", sha, "--", PREREG)
+    if got.returncode:
+        raise PilotRefused(f"--{what} {sha}: git diff failed: {got.stderr.strip()}")
+    added = [
+        x[1:] for x in got.stdout.splitlines() if x.startswith("+") and not x.startswith("+++")
+    ]
+    for form in LINE_FORM[what]:
+        if not any(form.match(x) for x in added):
+            raise PilotRefused(f"--{what} {sha}: adds no prereg line of the form {form.pattern}")
     return True
 
 
@@ -321,7 +330,7 @@ def _paired_sd_corr(pairs_a, pairs_b):
     db = [lo - fr for lo, fr in pairs_b]
     sa, sb_ = _sd(da), _sd(db)
     corr = None
-    if sa and sb_:
+    if sa is not None and sb_ is not None and sa > 1e-12 and sb_ > 1e-12:  # not rounding noise
         corr = _pair_sum(da, db) / math.sqrt(_pair_sum(da, da) * _pair_sum(db, db))
     return sa, sb_, corr
 
@@ -467,8 +476,10 @@ def step_bg(ctx):
     loose = ctx["spec"].get("loose")
     if not loose:
         return ["loose B, loose G and teach_ticks have no dated line (E5.12)"], OWED
-    ticks = [
-        s["ticks"] if s["solved"] else loose["B"] for _, _, s in _sittings(ctx, ("FROZEN", "LOOP"))
+    ticks = [  # "all pilot sittings" of FROZEN and LOOP, live-knob sittings excepted (lens A round 2)
+        s["ticks"] if s["solved"] else loose["B"]
+        for _, _, s in _sittings(ctx, ("FROZEN", "LOOP"))
+        if not s["role"].startswith("live")
     ]
     if not ticks:
         return ["no FROZEN or LOOP sitting"], OWED
@@ -476,6 +487,7 @@ def step_bg(ctx):
     lines = [
         f"B {b} ticks (loose cap {loose['B']}), {len(ticks)} sittings, teach_ticks {loose['teach_ticks']}"
     ]
+    ctx["B"] = b  # E6.8's solved rate is "within the tick budget B" (section 4)
     if b >= loose["B"]:
         lines.append("STOP: B at its loose cap (rerun looser once, on the reserve, by amendment)")
         return lines, HALT
@@ -487,6 +499,9 @@ def step_sd(ctx):
     """E6.8. Refused without --effect. The paired SD per co-primary and their correlation; never a mean."""
     if not ctx["effect"]:
         return ["REFUSED: no 14b claimed-effect commit named (--effect)"], HALT
+    budget = ctx.get("B")
+    if budget is None:
+        return ["the solved rate is read within B, and B was not read (E6.7)"], OWED
     n_gen = ctx["spec"]["G"]
     window = range(n_gen - math.ceil(n_gen / 2), n_gen)  # section 4's summary window
     pres, solv, lines = [], [], []
@@ -503,7 +518,7 @@ def step_sd(ctx):
                 break
             per[arm] = (
                 sum(s["presentations"] for s in ex) / len(ex),
-                sum(bool(s["solved"]) for s in ex) / len(ex),
+                sum(bool(s["solved"]) and s["ticks"] <= budget for s in ex) / len(ex),
             )
         if len(per) == 2:
             pres.append((per["LOOP"][0], per["FROZEN"][0]))
@@ -514,13 +529,21 @@ def step_sd(ctx):
         sa, sb_, corr = _paired_sd_corr(pres, solv)
         lines.append(f"paired SD LOOP vs FROZEN, presentations: {_f(sa)} over {len(pres)} seeds")
         lines.append(
-            f"paired SD LOOP vs FROZEN, solved rate: {_f(sb_)}; their correlation {_f(corr)}"
+            f"paired SD LOOP vs FROZEN, solved rate within B = {budget} ticks: {_f(sb_)}; "
+            f"their correlation {_f(corr)}"
         )
-    sel = []
-    for res in ctx["seeds"]:
-        ss = res["records"].get("LOOP", {}).get("sittings", ())
-        sel.append(sum(s.get("cpu_s", 0.0) for s in ss if s["role"] in KEEP_ROLES))
-    lines.append(f"LOOP: seed-to-seed SD of examinee-side CPU s on KEEP sittings {_f(_sd(sel))}")
+    for arm in (
+        "LOOP",
+        "SHAM-SELECT",
+        "SHAM-RANDOM",
+    ):  # every arm with KEEP sittings (lens A round 2)
+        sel = []
+        for res in ctx["seeds"]:
+            ss = res["records"].get(arm, {}).get("sittings", ())
+            sel.append(sum(s.get("cpu_s", 0.0) for s in ss if s["role"] in KEEP_ROLES))
+        lines.append(
+            f"{arm}: seed-to-seed SD of examinee-side CPU s on KEEP sittings {_f(_sd(sel))}"
+        )
     lines.append(
         "SELECTION CPU with fork cpu_s, units admitted per sitting, TRAINING CPU: NOT RECORDED (B3)"
     )

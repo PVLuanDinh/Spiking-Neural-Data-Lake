@@ -114,12 +114,18 @@ def _stub(status):
     return lambda ctx: (["stub"], status)
 
 
+def _b_read(ctx):
+    """E6.7 stubbed as read: B = the loose cap's 1000 ticks, G not read."""
+    ctx["B"] = 1000
+    return ["stub"], gp.REPORT
+
+
 def _later(crossed=gp.REPORT):
     """The real steps with E6.3, E6.4 and E6.7 stubbed, so the later steps can be read."""
     swap = {
         "CROSSED CHECK": _stub(crossed),
         "LIVENESS": _stub(gp.REPORT),
-        "B and G": _stub(gp.REPORT),
+        "B and G": _b_read,
     }
     return tuple((n, swap.get(n, f)) for n, f in gp.STEPS)
 
@@ -178,7 +184,9 @@ def test_no_difference_between_arms_is_printed(ok, loop_of):
         fr = [m[k] for m in means["FROZEN"]]
         values |= {*lo, *fr, *(a - b for a, b in zip(lo, fr, strict=True))}
         values |= {sum(lo) / len(lo), sum(fr) / len(fr), (sum(lo) - sum(fr)) / len(lo)}
+        values.add(sum(lo) - sum(fr))  # the summed difference
     forbidden = {f"{v:.{d}f}" for v in values for d in (2, 3, 4) if abs(v) not in (0.0, 1.0)}
+    forbidden.add(f"{C:.1f}")  # the mean difference at one place: no "0.7" anywhere
     hits = sorted(f for f in forbidden if f in text)
     assert not hits, hits
 
@@ -395,8 +403,11 @@ def _commit(repo, line, replace=None):
     return _git(repo, "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "x")
 
 
-PRICED = "AFFORDABILITY RULING (dated 2026-12-15): affordable as priced"
-EFFECT = "| 14b CLAIMED EFFECT (dated 2026-12-15) | d = 1.0 |"
+PRICED = "AFFORDABILITY RULING (dated 2026-12-15): AFFORDABLE as priced"
+EFFECT = (
+    "| 14b CLAIMED EFFECT, presentations (dated 2026-12-15) | d = 1.0 |\n"
+    "| 14b CLAIMED EFFECT, solved rate (dated 2026-12-15) | d = 0.05 |"
+)
 
 
 def test_named_commits_must_be_ancestors_that_add_the_dated_line(tmp_path):
@@ -408,13 +419,20 @@ def test_named_commits_must_be_ancestors_that_add_the_dated_line(tmp_path):
     removed = _commit(tmp_path, "", replace=PRICED + "\n")
     assert gp.named_commit(tmp_path, priced, "priced")
     assert gp.named_commit(tmp_path, effect, "effect")
-    for sha, what in ((base, "priced"), (prose, "priced"), (prose, "effect"), (priced, "effect")):
+    undated = _commit(tmp_path, "AFFORDABILITY RULING: AFFORDABLE")
+    refused = _commit(tmp_path, "AFFORDABILITY RULING (dated 2026-12-15): NOT AFFORDABLE")
+    half = _commit(tmp_path, EFFECT.splitlines()[0].replace("1.0", "2.0"))
+    cases = [(prose, "priced"), (prose, "effect"), (priced, "effect")]
+    cases += [(undated, "priced"), (refused, "priced"), (half, "effect")]
+    for sha, what in cases:
         with pytest.raises(gp.PilotRefused, match="adds no prereg line"):
             gp.named_commit(tmp_path, sha, what)
     with pytest.raises(gp.PilotRefused, match="adds no prereg line"):  # a removal is not an add
         gp.named_commit(tmp_path, removed, "priced")
     with pytest.raises(gp.PilotRefused, match="no such commit"):
         gp.named_commit(tmp_path, "0" * 40, "priced")
+    with pytest.raises(gp.PilotRefused, match="root or merge"):
+        gp.named_commit(tmp_path, base, "priced")
     _git(tmp_path, "checkout", "-q", "-b", "side", base)
     with pytest.raises(gp.PilotRefused, match="not an ancestor"):
         gp.named_commit(tmp_path, effect, "effect")
@@ -434,3 +452,75 @@ def test_a_shallow_clone_refuses(tmp_path):
     )
     with pytest.raises(gp.PilotRefused, match="shallow"):
         gp.named_commit(shallow, head, "effect")
+
+
+def test_a_merge_commit_refuses(tmp_path):
+    _git(tmp_path, "init", "-q", "-b", "main")
+    base = _commit(tmp_path, "header")
+    _git(tmp_path, "checkout", "-q", "-b", "side")
+    _commit(tmp_path, PRICED)
+    _git(tmp_path, "checkout", "-q", "main")
+    (tmp_path / "other.txt").write_text("x\n", encoding="ascii")
+    _git(tmp_path, "add", "-A")
+    _git(tmp_path, "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "other")
+    _git(tmp_path, "-c", "user.name=t", "-c", "user.email=t@t", "merge", "-q", "--no-edit", "side")
+    head = _git(tmp_path, "rev-parse", "HEAD")
+    assert head != base
+    with pytest.raises(gp.PilotRefused, match="root or merge"):
+        gp.named_commit(tmp_path, head, "priced")
+
+
+def test_the_window_holds_generation_1_of_3(ok):
+    res = _results()
+    for r in res:
+        for s in r["records"]["LOOP"]["sittings"]:
+            if s["role"] == "exam" and s["generation"] == 1:
+                s["presentations"] += r["seed"]
+    text = "\n".join(_read(res)[0])
+    assert "paired SD LOOP vs FROZEN, presentations: 0.0000" not in text
+
+
+def test_an_exam_generation_outside_the_stream_refuses(ok):
+    res = _results()
+    res[0]["records"]["LOOP"]["sittings"][0]["generation"] = 3
+    with pytest.raises(gp.PilotRefused, match="outside 0..2"):
+        _read(res)
+
+
+def test_the_weight_spread_prints_per_decision(ok):
+    text = "\n".join(_read(_results())[0])
+    assert "weight spread per decision d0 0.0000, d1 0.1000; max 0.1000" in text
+
+
+def test_solved_counts_only_within_b(ok):
+    res = _results()
+    for r in res:  # LOOP solves every EXAM, but at seed-many thousand ticks past B on generation 2
+        for s in r["records"]["LOOP"]["sittings"]:
+            if s["role"] == "exam" and s["generation"] == 2 and r["seed"] % 2:
+                s["ticks"] = 5000
+    text = "\n".join(_read(res)[0])
+    assert "solved rate within B = 1000 ticks: 0.0000" not in text
+    assert "solved rate within B = 1000 ticks: n/a" not in text
+
+
+def test_the_sd_step_needs_b(ok):
+    steps = tuple((n, _stub(gp.REPORT) if n == "B and G" else f) for n, f in _later())
+    lines, stop = _read(_results(), steps=steps)
+    assert stop == 8 and any("B was not read" in x for x in lines)
+
+
+def test_live_sittings_do_not_enter_b(ok):
+    res = _results()
+    for r in res:  # unsolved live-knob sittings would put B at its cap if they counted
+        r["records"]["LOOP"]["sittings"] += [
+            {"role": "live-before", "generation": 0, "solved": False, "ticks": 1, "cpu_s": 0.0}
+            for _ in range(20)
+        ]
+    lines, stop = _read(res, steps=_real_bg())
+    assert stop == 7 and any("E6.7 B and G: OWED" in x for x in lines)
+
+
+def test_selection_cpu_prints_for_every_arm_with_keep_sittings(ok):
+    text = "\n".join(_read(_results())[0])
+    for arm in ("LOOP", "SHAM-SELECT", "SHAM-RANDOM"):
+        assert f"{arm}: seed-to-seed SD of examinee-side CPU s on KEEP sittings" in text
