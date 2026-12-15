@@ -101,15 +101,20 @@ def test_r3_a_mismatched_sign_is_refused_before_any_write():
         _refused_before_any_write(brain, "sign set, rule and wiring", source_signs=signs)
 
 
-def test_r3_a_mismatched_reader_rate_is_refused_before_any_write(monkeypatch):
-    """The join compares the reader rule profile (lr included): a factory stamped with another
-    boot's harness rate than TRAIN's cannot join (G10 must sit at TRAIN's rate)."""
+def test_r3_a_stamped_reader_rate_differing_from_trains_joins_with_the_port_rate_fixed(monkeypatch):
+    """RE-PIN 2026-12-15 (G10 N40 rate lever, A+B; was "a mismatched reader_lr is refused"): a
+    factory stamped with another boot's harness rate than TRAIN's now JOINS; the reader takes its
+    own rate and the shared return port keeps the population's rate (tests/test_g3_n40_rate_lever.py
+    holds the refusals that remain: unstamped and any other rule field)."""
     from snn_data_lake.engine.brain import Brain
 
     with _port_brain() as (brain, _):
         _bind(brain, n=2)
+        port_lr = brain._g9_actors["ii.xor"].port.factory["rule"]["lr"]
         monkeypatch.setattr(Brain, "posed_reader_lr", lambda self: 0.0123)
-        _refused_before_any_write(brain, "sign set, rule and wiring", reader_lr=0.0123)
+        b = _unitless(brain, reader_lr=0.0123)
+        assert b.shared and b.reader.learner.lr == 0.0123
+        assert b.port.factory["rule"]["lr"] == port_lr != 0.0123
 
 
 def test_r3_a_mismatched_out_band_is_refused_before_any_write():

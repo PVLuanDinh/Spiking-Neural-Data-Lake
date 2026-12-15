@@ -582,6 +582,8 @@ def served_receipt_fields(actor, ledger, *, job, state, units_admitted):
     if ledger.flat_first():
         fields["budget_rule"] = FLAT_FIRST_LABEL
     fields.update(reader_witness(actor))
+    # G10 N40 rate lever: the return port's deposit rate (the population's founder rate, immutable)
+    fields["port_rule_lr"] = float(actor.port.factory["rule"]["lr"]) if actor.port else None
     return fields
 
 
