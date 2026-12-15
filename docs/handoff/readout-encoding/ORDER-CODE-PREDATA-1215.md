@@ -10,7 +10,12 @@ CONFIRM with R1/R2 (+N1-N3) folded. Fixture rows (not evidence): order-code-1215
   rule-shuf = the same bind taught per-episode random labels (GREET/GOAL drawn afresh per teach episode), once per
   seed, no reruns, no choosing among epochs.
 - Reader: order-code-1215/read_bar.py.txt (sha256 prefix 685e5daa) over the 60-epoch rows; plants in tests/test_order_code_read_bar.py.
-- Seeds: a fresh block of n = 8 claimed by the coordinator on SEEDS.md (not 9901-9903; not proposed here).
+- Seeds: 50452-50459 (n = 8), CLAIMED 2026-12-15 ~05:10Z by this thread on the coordinator's instruction (03:31Z relay:
+  "pick the next free range ... commit the claim line with your pre-data"). Free check: no range or seed in
+  50452-50459 is named on PR 89 5f6dd2888, PR 91 f2fc1c708, PR 86 4dbe440a0, the landing branch or this branch
+  (only float values 50468.7 in tools/g4_t3_campaign.json); the last 504xx block named is 50428-50451 (never-forget,
+  SEEDS.md line 151); latest board line known here is 161. The SEEDS.md board itself is not in these git trees: the
+  coordinator writes the board line. Read ONCE; spent after the run.
 - COUNTED bar (both parts ii.xor and ii.twin, 60 epochs, through the posed path): (a) >= 2 distinct answers, (b) true-
   label accuracy >= 12/16, (d) median top-two margin >= 0.05 on every seed and part. (c) pooled: shuffled reads scored
   against the true labels, pooled over 8 seeds x 2 parts (256 events, 64 text-reads); pass iff pooled accuracy < 0.625
