@@ -48,3 +48,34 @@ def test_h_the_refusal_is_one_named_check_any_h_runner_calls(tmp_path):
 
     assert "h_ledger_refusal(" in inspect.getsource(gc.sequence_outcome)
     assert gc.h_ledger_refusal(_ledger(tmp_path / "plain.bin")) is None
+
+
+def test_h10_a_torn_composite_ledger_refuses_by_the_runner_name(tmp_path):
+    path = tmp_path / "sequence.bin"
+    led = _ledger(path)
+    led._append_raw({"kind": "composite", "composite_id": "c1d", "members": ["ii.xor", "c1d"]})
+    before = path.read_bytes()
+    with pytest.raises(gc.HRunnerRefused, match="H10_CORRUPT_LEDGER"):
+        _run(tmp_path, beta=1.5, first_at=18)
+    assert path.read_bytes() == before
+
+
+def test_h13_the_source_never_sets_beta_before_the_posed_path_check_is_recorded():
+    """(h) draft r3 sec 13: static, on the SOURCE text (planted reds monkeypatch at runtime)."""
+    import ast
+    import inspect
+
+    tree = ast.parse(inspect.getsource(tp))
+    values = {
+        t.id: node.value
+        for node in tree.body
+        if isinstance(node, ast.Assign)
+        for t in node.targets
+        if isinstance(t, ast.Name) and t.id in ("BETA", "POSED_PATH_CHECK")
+    }
+    assert set(values) == {"BETA", "POSED_PATH_CHECK"}
+
+    def is_none(v):
+        return isinstance(v, ast.Constant) and v.value is None
+
+    assert is_none(values["BETA"]) or not is_none(values["POSED_PATH_CHECK"])

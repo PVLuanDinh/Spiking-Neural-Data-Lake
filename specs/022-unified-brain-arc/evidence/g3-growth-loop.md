@@ -1622,6 +1622,13 @@ Confirmed by reviewers A and B (rounds 1 to 3; relays 11:00Z, 11:01Z, 11:06Z). N
     posed-path check (draft r3 sec 13) is NOT built as a code guard: every posed red that plants BETA = 4
     (`planted`) would meet it; proposed instead, the record that enters BETA must name that check's result first
     (procedural, for A+B). Reds tests/test_g3_h_runner.py (4).
+    Lens folds (A CONFIRM WITH CHANGES / B MATCHES WITH GAPS): this narrows point 9's open item: since 7e668ab7c (an
+    ancestor of 5f6dd2888) the sequence runner passes `held=` by construction when the second arm carries the
+    learner; solo `run_arm` holds nothing by design. Point 8 is closed for wiring only; the carried check stays
+    BLOCKED by point 5. A torn or mis-marked ledger refuses as H10_CORRUPT_LEDGER. The posed-path check now has a
+    STATIC guard that planted reds cannot meet: `taught_problems.POSED_PATH_CHECK = None` (the dated record of the
+    sec 13 check) and a red that parses taught_problems.py and fails if its source sets BETA to anything but None
+    while POSED_PATH_CHECK is None there (monkeypatching never changes the source).
 
 ## Amendment (i), 2026-12-05 (dated, PRE-DATA): the early stop on refused trials (changes the loop's stop rule; no G3 data read)
 

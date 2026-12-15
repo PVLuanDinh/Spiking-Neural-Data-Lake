@@ -183,6 +183,9 @@ SPLIT_OFFSETS = {"validation": 7_777_777, "future": 8_888_888, "future_d": 9_999
 FIRST_BUDGET = im.N_IN  # 52 grown units: the frozen code's width (2.7, G3's value adopted)
 BETA_UNSET = "BETA is unset until the dated pre-data amendment enters G3's value"
 BETA = None  # [PROJECTION 2]: set from G3's dev seeds by the dated pre-data amendment, never here by hand
+#: (h) draft r3 sec 13 (G3 (h) 11): the dated record of the check on the Brain's posed path, before BETA is
+#: used there; a static red refuses a source that sets BETA while this is None
+POSED_PATH_CHECK = None
 RETRY_K = 3  # fresh budgets per problem lifetime, from new teaching only, never from sleep (2.7)
 
 

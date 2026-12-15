@@ -1081,11 +1081,17 @@ def h_ledger_refusal(ledger):
     Refused (HRunnerRefused, nothing run, no row): a ledger holding a composite row (a composite's summed
     baseline entry is never (h)'s m) or the flat_first marker (no baseline is read there). The setting half
     has no runner yet; when it is built it calls this first too."""
-    if ledger.composite_groups():
+    from snn_data_lake.growth.growth_loop import LedgerError
+
+    try:
+        composite, flat = ledger.composite_groups(), ledger.flat_first()
+    except LedgerError as exc:  # torn composite / late marker: fail closed, by the runner's name
+        raise HRunnerRefused(f"H10_CORRUPT_LEDGER: {exc}") from exc
+    if composite:
         raise HRunnerRefused(
             "H10_COMPOSITE_LEDGER: an (h) runner refuses a ledger with a composite row"
         )
-    if ledger.flat_first():
+    if flat:
         raise HRunnerRefused("H_FLAT_FIRST_LEDGER: an (h) runner refuses a flat_first ledger")
 
 
