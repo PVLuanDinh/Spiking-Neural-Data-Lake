@@ -284,3 +284,85 @@ def test_effect_materiality_reads_the_drive_change_against_each_units_threshold(
     }
     with pytest.raises(d2.D2Refused, match="drive changes"):
         d2.time_shuffle(tiny, tau=8.0)
+
+
+# ---- composite D2 driver (design 7a r1) ----
+
+
+def test_shuffled_delivery_shifts_which_answer_is_delivered_by_half():
+    ans = [["A", "a"], ["B", "b"], ["C", "c"], ["D", "d"]]
+    assert d2.shuffled_delivery(ans) == [["C", "c"], ["D", "d"], ["A", "a"], ["B", "b"]]
+    assert d2.shuffled_delivery([["A", "a"]]) == [["A", "a"]]  # one event: nothing to permute
+
+
+class _Port:
+    def __init__(self, rows, weights):
+        self.rows, self.weights = rows, weights
+
+
+class _Unit:
+    def __init__(self, uid, threshold=0.5):
+        self.unit_id, self.threshold = uid, threshold
+
+
+class _Actor:
+    def __init__(self, w):
+        rows = [{"source": f"{p}:{lab}", "target": 7} for p in d2.Q_PARTS for lab in ("X", "Y")] + [
+            {"source": "X", "target": 7}
+        ]
+        self.port = _Port(rows, list(w) + [9.0])
+        self.units = [_Unit(7)]
+
+
+def test_delivery_effect_reads_the_keyed_weight_change_not_the_slot_share():
+    a = _Actor([0.3, 0.0, 0.3, 0.3])  # xor:X 0.3, xor:Y 0.0, twin:X 0.3, twin:Y 0.3
+    intact = [["X", "X"], ["Y", "X"]]
+    eff = d2.delivery_effect(a, intact, d2.shuffled_delivery(intact))
+    assert (
+        eff["slot_share"] == 1.0 and eff["material"] and abs(eff["max_drive_change"] - 0.3) < 1e-12
+    )
+    same = [["X", "X"], ["X", "X"]]  # constant part answers: nothing moves
+    eff = d2.delivery_effect(a, same, d2.shuffled_delivery(same))
+    assert eff == {"max_drive_change": 0.0, "floor": 0.05, "material": False, "slot_share": 0.0}
+    flat = _Actor([0.3, 0.3, 0.3, 0.3])  # every pair changes, but equal weights: no effect
+    eff = d2.delivery_effect(flat, intact, d2.shuffled_delivery(intact))
+    assert eff["slot_share"] == 1.0 and not eff["material"]
+
+
+def test_q_gate_names_every_failed_clause():
+    ok = {
+        "max_dw": 0.05,
+        "max_out": 0.1,
+        "tshuf_effect": {"material": True},
+        "answers": {"INTACT": ["A"], "NEUTER": ["B"], "RESET": ["C"], "TSHUF": ["A"]},
+    }
+    assert d2.q_gate(ok) == (True, [])
+    bad = {
+        "max_dw": d2.GATE_FLOOR,  # at the floor is not past it
+        "max_out": 0.0,
+        "tshuf_effect": {"material": False},
+        "answers": {"INTACT": ["A"], "NEUTER": ["A"], "RESET": ["A"], "TSHUF": ["A"]},
+    }
+    assert d2.q_gate(bad) == (
+        False,
+        ["weights_moved", "out_positive", "tshuf_material", "intact_ne_neuter", "intact_ne_reset"],
+    )
+
+
+def test_composite_dev_refuses_a_seed_g3s_adapter_refuses():
+    with pytest.raises(d2.D2Refused, match="SEED_BLOCK"):
+        d2.composite_dev(11430)
+
+
+@pytest.mark.pool
+def test_composite_dev_runs_on_born_q_and_restores_the_taught_weights():
+    rec = d2.composite_dev(9901)
+    assert "refused" not in rec, rec.get("refused")
+    assert set(rec["parts"]) == set(d2.Q_PARTS) and all(
+        p["units"] > 0 for p in rec["parts"].values()
+    )
+    assert rec["q_birth_origins"] == ["born"]
+    assert rec["restored"]  # NEUTER / RESET read on a rolled-back copy
+    assert set(rec["answers"]) == set(d2.Q_ARMS) and set(rec["accuracy"]) == set(d2.Q_ARMS)
+    assert rec["max_dw"] > d2.GATE_FLOOR  # the cross-actor return is taught
+    assert isinstance(rec["gate"], bool)

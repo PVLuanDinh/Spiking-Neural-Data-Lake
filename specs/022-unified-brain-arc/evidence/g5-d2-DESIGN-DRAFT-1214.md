@@ -431,6 +431,49 @@ If any fails, STOP and amend.
 - the posed-channel control (11526-11533), now buildable on a composite;
 - D-b (Q's units grown by a composite growth path).
 
+
+## 7b. Composite driver built; dev finding: the gate cannot pass today (2026-12-15, fixture seeds 9901-9903)
+
+**Built** in `g5_part_d2.py`, DEV ONLY: `composite_dev(seed)`.
+- The parts ii.xor and ii.twin are grown through G3's taught path (`_pose_part`, the code grow_dev used).
+- Q (c1d) is bound with units BORN through the admission door. The birth rows are in the grower's ledger, and the
+  ids sit above every id ever born.
+- Every keyed source `part:label` is attached at w0 = 0.3.
+- Q is taught Q_TEACHES = 40 episodes through `part_turns`.
+- The arms are read on the posed re-attempt by cold held reads (`read_held`, no event, rolled back):
+  - INTACT;
+  - NEUTER (keyed weights 0) and RESET (keyed weights w0), each on a rolled-back copy;
+  - TSHUF, answer-shuffled delivery (`shuffled_delivery`).
+- `delivery_effect` applies the r4 effect rule to the delivered drive.
+- `q_gate` is 7a's gate.
+- The reds are in `tests/test_g5_part_d2.py`: shuffle, effect, gate clauses, a refused seed, and one pool run that
+  checks born Q units and the restored weights.
+
+**Measured** on fixture seeds 9901, 9902 and 9903 (G3's namespace, exposed). Each seed took about 37 s at one part
+epoch; 9901 also ran at 4 epochs and took 55 s.
+1. **Both parts are UNSOLVED and answer ONE constant label on every episode.** On every seed, all 48 of c1d's future
+   episodes get one delivered pair: (GOAL, GOAL), (SAFETY, EXPLORE) or (GOAL, GOAL). 9901 at 4 epochs is the same.
+   The grown units' feed is zero (G3's test-only projections), so a part's answer is its reader's single default.
+2. **Q's taught return only depresses the one delivered pair.** Those two keyed weights went from 0.3 to 0.0, 0.026
+   and 0.001; the other 16 stay at w0. The out tables grew (max out 0.37, 0.21 and 0.30).
+3. **On every seed, all four arms give the same answer at every probe.** Accuracy is 0.5, 0.5 and 0.0. TSHUF is
+   immaterial: slot share 0 and drive change 0, because the parts never vary.
+4. **The return reaches Q's drives but not its answers.** On 9901, setting the keyed weights to 0 instead of 0.3
+   moves the label drives by about 0.03 to 0.09. The reader's own top-two margin is 0.13 to 0.22, so the argmax does
+   not move. Weights of 1.0 and 5.0 read the same as 0.3, because the unit spikes once.
+
+**Consequence.** On every fixture seed the 9520 gate would FAIL on `tshuf_material`, `intact_ne_neuter` and
+`intact_ne_reset`. A failed gate is never re-rolled. So **9520 stays unspent** until both of these are addressed:
+- **(A) Informative parts. This is a precondition.** With constant part answers, any shuffle of WHICH answer is
+  delivered is a no-op by construction. The parts need a nonzero feed (the open feed-producer row with the G3/posed
+  owner) or solved parts. More part epochs did not help on 9901.
+- **(B) The read level of the arm clauses.** Answer-level clauses cannot see a return whose drive change is under the
+  reader's margin. Proposed (this thread's view, for the readers): the gate's INTACT-vs-NEUTER/RESET clauses read Q's
+  grown drive term (`grown_drives`, the one expression the read already adds), with the same effect floor. The answer
+  level is reported. A raised out band is the other lever, but it changes Q's construction.
+
+Nothing here is a D2 claim. Seeds 9901-9903 are exposed fixture seeds in G3's namespace, and none of 9520-9543 ran.
+
 ## 5a. Review record
 
 r0 (6f0b29bb) was read by two reviewer subagents.

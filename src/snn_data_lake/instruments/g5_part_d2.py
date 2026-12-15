@@ -454,6 +454,51 @@ def counted_d2_blockers(problem_id, seeds):
     return why
 
 
+def _pose_part(brain, problem_id, seed, *, units=135, epochs=1):
+    """Grow `problem_id` through G3's own taught path (Grower.pose_taught -> GrowthLoop ->
+    CanonicalGrowthAdapter) on `brain` -> the loop's final state. Shared by grow_dev and composite_dev."""
+    from snn_data_lake.growth import growth_loop as gl
+    from snn_data_lake.readout import taught_problems as tp
+
+    labels = list(brain.brain._ixn.responses)
+    problem = tp.PROBLEMS[problem_id]
+    factory = {
+        "problem_id": problem_id,
+        "labels": labels,
+        "seed": seed,
+        "arm": "RSTDP_BRAIN",
+        "population_origin": "born",
+        "units": [],
+        "birth_rows": [],
+        "w_feed": [[] for _ in range(256)],
+        "t_post_g": 15.0,
+        "source_signs": dict.fromkeys(labels, 1),
+        "attachments": [],
+        "out_eligible": [],
+    }
+    ret = [{"source": lab, "sign": 1, "weight": 0.2, "delay": 0} for lab in labels]
+    projections = {str(i): {"feed": [0.0] * 256, "return": ret} for i in range(units)}
+    schedule = tuple(tuple(tuple(e) for e in ep) for ep in problem.teach_epochs(seed, 8 * epochs))
+    brain.grower.pose_taught(
+        brain,
+        problem,
+        factory=factory,
+        teach_schedule=schedule,
+        projections=projections,
+        unit_arm="BATCH9",
+        k=8,
+        diagnosis=False,
+        epochs=epochs,
+        admission=gl.make_admission(
+            site=(0.5 / 14, 1.5 / 4),
+            centre_um=(0.0, 0.0),
+            density_per_mm2=_fixture_density(),
+            seed=seed,
+        ),
+    )
+    return brain.grower.run(problem_id)
+
+
 def grow_dev(seed, problem_id="ii.xor", *, units=135, epochs=1):
     """Design sec 5 item 5, DEV ONLY: grow a labelled population for `problem_id` through G3's own taught
     path (Grower.pose_taught -> GrowthLoop -> CanonicalGrowthAdapter) on a private throwaway Brain, then
@@ -463,8 +508,6 @@ def grow_dev(seed, problem_id="ii.xor", *, units=135, epochs=1):
     import time
 
     from snn_data_lake.engine.brain import make_brain
-    from snn_data_lake.growth import growth_loop as gl
-    from snn_data_lake.readout import taught_problems as tp
     from snn_data_lake.substrate import home
 
     why = counted_d2_blockers(problem_id, (seed,))
@@ -476,45 +519,9 @@ def grow_dev(seed, problem_id="ii.xor", *, units=135, epochs=1):
         home.require_isolated_home()
         brain = make_brain(seed=seed, persist=True)
         try:
-            labels = list(brain.brain._ixn.responses)
-            problem = tp.PROBLEMS[problem_id]
-            factory = {
-                "problem_id": problem_id,
-                "labels": labels,
-                "seed": seed,
-                "arm": "RSTDP_BRAIN",
-                "population_origin": "born",
-                "units": [],
-                "birth_rows": [],
-                "w_feed": [[] for _ in range(256)],
-                "t_post_g": 15.0,
-                "source_signs": dict.fromkeys(labels, 1),
-                "attachments": [],
-                "out_eligible": [],
-            }
-            ret = [{"source": lab, "sign": 1, "weight": 0.2, "delay": 0} for lab in labels]
-            projections = {str(i): {"feed": [0.0] * 256, "return": ret} for i in range(units)}
-            schedule = tuple(tuple(tuple(e) for e in ep) for ep in problem.teach_epochs(seed, 8))
-            g = brain.grower
-            g.pose_taught(
-                brain,
-                problem,
-                factory=factory,
-                teach_schedule=schedule,
-                projections=projections,
-                unit_arm="BATCH9",
-                k=8,
-                diagnosis=False,
-                epochs=epochs,
-                admission=gl.make_admission(
-                    site=(0.5 / 14, 1.5 / 4),
-                    centre_um=(0.0, 0.0),
-                    density_per_mm2=_fixture_density(),
-                    seed=seed,
-                ),
-            )
-            state = g.run(problem_id)
+            state = _pose_part(brain, problem_id, seed, units=units, epochs=epochs)
             rec["grow_s"] = round(time.monotonic() - t0, 1)
+            g = brain.grower
             actor = brain._g9_actors[problem_id]
             births = [r for r in g.ledger.units() if r["problem_id"] == problem_id]
             rec.update(state=state.state, units=len(actor.units), births=len(births))
@@ -539,6 +546,299 @@ def grow_dev(seed, problem_id="ii.xor", *, units=135, epochs=1):
                 "NEUTER": posed_reattempt(brain, actor, seed, True),
             }
             rec["read_s"] = round(time.monotonic() - t1, 1)
+        except D2Refused as exc:
+            rec["refused"] = str(exc)
+        finally:
+            brain.close()
+            del brain
+            gc.collect()
+    rec["wall_s"] = round(time.monotonic() - t0, 1)
+    return rec
+
+
+# ---- composite D2 driver (design sec 7 r0 -> 7a r1, both readers; DEV ONLY until the counted amendment) ----
+# Q = c1d over the parts ii.xor and ii.twin, both GROWN by G3's taught path; Q's units are BORN through the
+# admission door; the cross-actor return = the parts' answers delivered to Q at the pinned offsets. The
+# posed re-attempt is the only channel (a composite is never published to chat). Every value below is a
+# DEV value: the counted D2 amendment freezes w0, m_out, the parts' epochs and the teach count before 9520.
+Q_PARTS = ("ii.xor", "ii.twin")
+Q_ARMS = ("INTACT", "NEUTER", "RESET", "TSHUF")
+Q_W0 = (
+    0.3  # reader B's probe: Q learns only from a nonzero start (|dw| 0.053 at 0.3 over 40 teaches)
+)
+Q_M_OUT = 0.05  # the tests' fixture value
+Q_TEACHES = 40
+Q_UNITS = 1
+GATE_FLOOR = 1e-6  # the gate's weight-move floor (7a)
+
+
+def _label_free(ep):
+    from snn_data_lake.readout.taught_problems import Turn
+
+    return tuple(Turn(t.text, t.role, None) for t in ep)
+
+
+def _bind_q(brain, seed, *, w0=Q_W0, n_units=Q_UNITS, m_out=Q_M_OUT):
+    """Bind the composite actor Q (c1d over Q_PARTS) with `n_units` units BORN through the admission door
+    (birth rows in the grower's ledger, ids above every id ever born) and every keyed source `part:label`
+    attached to every unit at weight `w0` -> the actor."""
+    from snn_data_lake.growth import growth_loop as gl
+    from snn_data_lake.growth.grown_code import GrownUnit
+    from snn_data_lake.readout import posed_problem as pp
+    from snn_data_lake.readout.taught_problems import PROBLEMS
+
+    problem = PROBLEMS[D2_PROBLEM]
+    labels = list(brain.brain._ixn.responses)
+    ledger = brain.grower.ledger
+    ledger.open_problem(problem.id, problem.n_teach_codes(0))
+    first = 1 + max([r["unit_id"] for r in ledger.units()] or [-1])
+    units = tuple(
+        GrownUnit(first + i, (0.1,) * 52, 0.5, 12, 1, (0.0,) * len(labels)) for i in range(n_units)
+    )
+    admission = gl.make_admission(
+        site=(0.5 / 14, 1.5 / 4),
+        centre_um=(0.0, 0.0),
+        density_per_mm2=_fixture_density(),
+        seed=seed,
+    )
+    rows, ticket = admission(
+        units,
+        problem.id,
+        0,
+        resolve_problem=lambda p: p == problem.id,
+        known_unit=ledger.known_unit,
+    )
+    ledger.record_units(units, rows, problem.id, 0)
+    ledger.record_spend(problem.id, n_units, 3)
+    ticket.consume(rows)
+    ids = {u.unit_id for u in units}
+    births = [r for r in ledger.units() if r["unit_id"] in ids]
+    keyed = pp.composite_sources(list(Q_PARTS), labels)
+    factory = {
+        "problem_id": problem.id,
+        "labels": labels,
+        "seed": seed,
+        "arm": "RSTDP_BRAIN",
+        "population_origin": "born",
+        "units": pp.unit_rows(units),
+        "birth_rows": births,
+        "w_feed": [[0.0] * n_units for _ in range(256)],
+        "t_post_g": 15.0,
+        "source_signs": dict.fromkeys((*labels, *keyed), 1),
+        "attachments": [
+            {
+                "source": s,
+                "target": u.unit_id,
+                "sign": 1,
+                "weight": float(w0),
+                "delay": 0,
+                "receipt": "3" * 64,
+            }
+            for s in keyed
+            for u in units
+        ],
+        "out_eligible": [[True] * len(labels) for _ in units],
+        "composite": {"parts": list(Q_PARTS), "offsets": list(pp.COMPOSITE_OFFSETS)},
+        "answer": pp.COMPOSITE_ANSWER,
+        "m_out": float(m_out),
+        "out_rule": "1a",
+    }
+    brain.bind_part_d_reader(factory)
+    _no_fault(brain, seed, "bind Q")
+    return brain._g9_actors[problem.id]
+
+
+def _keyed(actor):
+    """-> [(row index, source, target)] of Q's keyed (cross-actor) return rows."""
+    from snn_data_lake.readout.posed_problem import SOURCE_SEP
+
+    return [
+        (k, r["source"], r["target"])
+        for k, r in enumerate(actor.port.rows)
+        if SOURCE_SEP in r["source"]
+    ]
+
+
+def teach_q(brain, seed, n=Q_TEACHES):
+    """Teach Q `n` episodes of c1d's first teach epoch, each with the parts' label-free teach episodes
+    paired by index (the door fills `delivered` from the parts' cold held reads)."""
+    from snn_data_lake.readout.taught_problems import PROBLEMS
+
+    (qe,) = PROBLEMS[D2_PROBLEM].teach_epochs(seed, 1)
+    parts = [next(iter(PROBLEMS[p].teach_epochs(seed, 1))) for p in Q_PARTS]
+    for i in range(n):
+        q = brain._g9_actors[D2_PROBLEM]
+        brain.learn_part_d_episode(
+            D2_PROBLEM,
+            qe[i % len(qe)],
+            neuron_mask=[True] * len(q.reader.learner.neurons),
+            return_mask=[True] * len(q.port.rows),
+            return_neutered=False,
+            part_turns=[_label_free(ep[i % len(ep)]) for ep in parts],
+        )
+        _no_fault(brain, seed, "teach Q")
+    return brain._g9_actors[D2_PROBLEM]
+
+
+def _part_answers(brain, seed, n_q):
+    """-> for each of Q's `n_q` future episodes, the parts' cold held answers on their own future episode
+    of the same index (the pinned pairing), and the episode count of each part's future split."""
+    from snn_data_lake.readout.taught_problems import PROBLEMS
+
+    futures = [list(PROBLEMS[p].episodes(seed, "future")) for p in Q_PARTS]
+    return [
+        [
+            brain._g9_actors[p].read_held([tuple(t) for t in _label_free(f[j % len(f)])])
+            for p, f in zip(Q_PARTS, futures, strict=True)
+        ]
+        for j in range(n_q)
+    ]
+
+
+def q_reattempt(brain, actor, seed, answers, *, weights=None):
+    """Q's posed re-attempt on c1d's future split, learning OFF, by cold held reads (no event, rolled
+    back): episode j is read with the parts' answers `answers[j]` delivered. `weights` (NEUTER, RESET)
+    overrides Q's keyed return weights on a rolled-back copy for the read. -> (accuracy, answers)."""
+    from snn_data_lake.readout.taught_problems import PROBLEMS, Turn
+
+    snap = actor.snapshot()
+    try:
+        if weights is not None:
+            for k, _s, _t in _keyed(actor):
+                actor.port.weights[k] = float(weights)
+        got = []
+        for j, episode in enumerate(PROBLEMS[D2_PROBLEM].episodes(seed, "future")):
+            seen = []
+            for turn in episode:
+                seen.append(Turn(turn.text, turn.role, None))
+                if turn.role == "probe":
+                    got.append(
+                        (actor.read_held([tuple(t) for t in seen], parts=answers[j]), turn.label)
+                    )
+    finally:
+        actor.rollback(snap)
+    return (sum(a == b for a, b in got) / len(got) if got else None), [a for a, _ in got]
+
+
+def shuffled_delivery(answers):
+    """TSHUF on a composite, "answer-shuffled delivery" (7a): the parts' answers circularly shifted by
+    floor(n/2) across Q's events. It permutes WHICH answer is delivered at the fixed pinned offsets; a
+    composite refuses other offsets, so D.6's time-shuffle has no timing form here."""
+    n = len(answers)
+    return [answers[(j + n // 2) % n] for j in range(n)]
+
+
+def delivery_effect(actor, intact, shuffled):
+    """Effect materiality of a shuffled delivery (the r4 rule): per event and unit, the change of the
+    summed delivered drive, |sum_parts w[part:a] - w[part:a']|; material iff the max reaches
+    max(TSHUF_M * theta, EFFECT_FLOOR). The share of events whose delivered pair changes is reported."""
+    from snn_data_lake.readout.posed_problem import SOURCE_SEP
+
+    w = {(s, t): actor.port.weights[k] for k, s, t in _keyed(actor)}
+    theta = max(u.threshold for u in actor.units)
+    worst = 0.0
+    for a, b in zip(intact, shuffled, strict=True):
+        for u in actor.units:
+            d = sum(
+                w[(f"{p}{SOURCE_SEP}{x}", u.unit_id)] - w[(f"{p}{SOURCE_SEP}{y}", u.unit_id)]
+                for p, x, y in zip(Q_PARTS, a, b, strict=True)
+            )
+            worst = max(worst, abs(d))
+    floor = max(TSHUF_M * theta, EFFECT_FLOOR)
+    share = (
+        sum(a != b for a, b in zip(intact, shuffled, strict=True)) / len(intact) if intact else 0.0
+    )
+    return {
+        "max_drive_change": worst,
+        "floor": floor,
+        "material": worst >= floor,
+        "slot_share": share,
+    }
+
+
+def q_gate(rec):
+    """7a's dev gate: -> (passed, [failed clause names]). Q's keyed weights moved past GATE_FLOOR from
+    w0, some unit's out is above 0, TSHUF is material by the effect rule, and on the posed re-attempt the
+    INTACT answers differ from NEUTER's and from RESET's."""
+    ans = rec["answers"]
+    clauses = {
+        "weights_moved": rec["max_dw"] > GATE_FLOOR,
+        "out_positive": rec["max_out"] > 0.0,
+        "tshuf_material": rec["tshuf_effect"]["material"],
+        "intact_ne_neuter": ans["INTACT"] != ans["NEUTER"],
+        "intact_ne_reset": ans["INTACT"] != ans["RESET"],
+    }
+    failed = [k for k, ok in clauses.items() if not ok]
+    return not failed, failed
+
+
+def composite_dev(seed, *, units=135, epochs=1, w0=Q_W0, teaches=Q_TEACHES, n_units=Q_UNITS):
+    """DEV ONLY (7a r1): grow the parts through G3's taught path, bind Q with born units at w0, teach Q
+    through `part_turns`, then read the four arms on the posed re-attempt -> a record with the gate's
+    verdict and wall times. Refuses when G3's adapter refuses the seed. No D2 claim."""
+    import gc
+    import time
+
+    from snn_data_lake.engine.brain import make_brain
+    from snn_data_lake.readout.taught_problems import PROBLEMS
+    from snn_data_lake.substrate import home
+
+    why = [w for p in Q_PARTS for w in counted_d2_blockers(p, (seed,))]
+    if why:
+        raise D2Refused("; ".join(why))
+    rec = {
+        "seed": seed,
+        "problem_id": D2_PROBLEM,
+        "kind": "composite-dev",
+        "w0": w0,
+        "teaches": teaches,
+        "q_units": n_units,
+        "part_epochs": epochs,
+    }
+    t0 = time.monotonic()
+    with home.throwaway_home():
+        home.require_isolated_home()
+        brain = make_brain(seed=seed, persist=True)
+        try:
+            rec["parts"] = {}
+            for p in Q_PARTS:
+                state = _pose_part(brain, p, seed, units=units, epochs=epochs)
+                a = brain._g9_actors[p]
+                rec["parts"][p] = {
+                    "state": state.state,
+                    "units": len(a.units),
+                    "solved": a.reader.solved is not None,
+                }
+            rec["grow_s"] = round(time.monotonic() - t0, 1)
+            q = _bind_q(brain, seed, w0=w0, n_units=n_units)
+            w_bind = [q.port.weights[k] for k, _s, _t in _keyed(q)]
+            q = teach_q(brain, seed, teaches)
+            rec["teach_s"] = round(time.monotonic() - t0 - rec["grow_s"], 1)
+            rec["max_dw"] = max(
+                abs(q.port.weights[k] - w) for (k, _s, _t), w in zip(_keyed(q), w_bind)
+            )
+            rec["max_out"] = max(max(u.out) for u in q.units)
+            n_q = len(list(PROBLEMS[D2_PROBLEM].episodes(seed, "future")))
+            intact = _part_answers(brain, seed, n_q)
+            shuffled = shuffled_delivery(intact)
+            rec["tshuf_effect"] = delivery_effect(q, intact, shuffled)
+            taught = [q.port.weights[k] for k, _s, _t in _keyed(q)]
+            acc, ans = {}, {}
+            for arm, answers, weights in (
+                ("INTACT", intact, None),
+                ("NEUTER", intact, 0.0),
+                ("RESET", intact, w0),
+                ("TSHUF", shuffled, None),
+            ):
+                acc[arm], ans[arm] = q_reattempt(brain, q, seed, answers, weights=weights)
+            _no_fault(brain, seed, "read Q")
+            rec["restored"] = [q.port.weights[k] for k, _s, _t in _keyed(q)] == taught
+            rec["q_birth_origins"] = sorted(
+                {r["origin"] for r in brain.grower.ledger.units() if r["problem_id"] == D2_PROBLEM}
+            )
+            rec["part_answer_pairs"] = len({tuple(a) for a in intact})
+            rec["accuracy"], rec["answers"] = acc, ans
+            rec["gate"], rec["gate_failed"] = q_gate(rec)
         except D2Refused as exc:
             rec["refused"] = str(exc)
         finally:
