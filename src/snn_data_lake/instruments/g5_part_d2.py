@@ -91,8 +91,7 @@ def _weights_differ(a, b):
     value beyond TIE_TOL). A unit present in one slot only is not counted: on a grown population that is
     which units were born by then, not learned content (r3 review fold)."""
     return any(
-        len(a[u]) != len(b[u])
-        or any(abs(x - y) > TIE_TOL for x, y in zip(a[u], b[u], strict=True))
+        len(a[u]) != len(b[u]) or any(abs(x - y) > TIE_TOL for x, y in zip(a[u], b[u], strict=True))
         for u in set(a) & set(b)
     )
 
@@ -108,7 +107,9 @@ def time_shuffle(context, delays=None):
     receipt re-reads the output: every slot holds exactly its source packet, the set of times and the
     arrival count are unchanged."""
     if delays is not None and len(set(delays)) > 1:
-        raise D2Refused(f"TSHUF: return rows have {len(set(delays))} delays; a slot is not one event")
+        raise D2Refused(
+            f"TSHUF: return rows have {len(set(delays))} delays; a slot is not one event"
+        )
     slots, packets = _packets(context)
     n = len(slots)
     if n < 2:
@@ -376,7 +377,18 @@ def planted_seed(seed):
     return rec
 
 
-GROW_DEV_SEEDS = (9900,)  # exposed, G3 namespace: G3's fixture brain seed (tests/test_one_grower_t6b.py)
+# G3 ruling 2026-12-15 00:24Z (both lenses; option (b) with c1d): counted D2 reads PD-R4 on c1d inside G3's
+# SEED_BLOCK. PROPOSED sub-block, pending the coordinator's board claim and G3's dated naming line; 11430-11455
+# are released as never run (design sec 5c). Nothing runs here until the counted D2 amendment is frozen.
+D2_PROBLEM = "c1d"
+D2_DEV, D2_CONF, D2_RESERVE = (
+    tuple(range(9520, 9528)),
+    tuple(range(9528, 9536)),
+    tuple(range(9536, 9544)),
+)
+GROW_DEV_SEEDS = (
+    9900,
+)  # exposed, G3 namespace: G3's fixture brain seed (tests/test_one_grower_t6b.py)
 
 
 def counted_d2_blockers(problem_id, seeds):

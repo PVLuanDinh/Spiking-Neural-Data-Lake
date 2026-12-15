@@ -241,3 +241,25 @@ def test_grow_dev_grows_through_g3s_taught_path_and_reads_the_arms():
     assert set(rec["answers"]) == {"INTACT", "NEUTER", "ZERO", "LATE"}
     # dev seed 9900: every return weight is still 0.2; slots differ only in which units were born
     assert rec["tshuf"]["answer"] is None and "immaterial" in rec["tshuf"]["refused"]
+
+
+def test_counted_d2_on_c1d_is_clear_of_g3s_gates_and_families_and_s0c1_stays_refused():
+    # G3 ruling 2026-12-15 (option (b) with c1d), conditions 3: no G3 test is edited
+    from snn_data_lake.growth import candidate_lifecycle, feed_readout
+    from snn_data_lake.instruments import growth_campaign as gc
+
+    block = d2.D2_DEV + d2.D2_CONF + d2.D2_RESERVE
+    assert block == tuple(range(9520, 9544)) and len(set(block)) == 24
+    assert d2.counted_d2_blockers(d2.D2_PROBLEM, block) == []
+    families = {
+        n: tuple(getattr(gc, n))
+        for n in dir(gc)
+        if n.endswith("SEEDS") and isinstance(getattr(gc, n), tuple)
+    }
+    families["candidate_lifecycle.DEV_SEEDS"] = candidate_lifecycle.DEV_SEEDS
+    families["feed_readout.SCREEN_SEEDS"] = feed_readout.SCREEN_SEEDS
+    assert len(families) > 5
+    for name, seeds in families.items():
+        assert not set(seeds) & set(block), name
+    assert not set(d2.GROW_DEV_SEEDS) & set(block)
+    assert d2.counted_d2_blockers("i.S0C1", block)  # i.S0C1 stays refused by G3's adapter

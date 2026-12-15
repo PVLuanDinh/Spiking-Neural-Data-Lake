@@ -178,6 +178,46 @@ used for 11464-11471.
      `counted_d2_blockers` reports both conditions.
 6. The dated amendment for counted D2 is still owed.
 
+## 5c. G3's ruling on counted D2 (2026-12-15 00:24Z, relayed from the G3 thread; both reviewer lenses jointly, read at 0bcc31e5)
+
+**Ruling: option (b), on c1d.** i.S0C1 stays refused, and G3's code is unchanged. Option (a) fails for three reasons:
+- the adapter is probe-only (`growth_loop.py:1586`);
+- i.S0C1's 8 episodes read as 4 texts, so they fail the pinned item-set check (`growth_loop.py:1594-1600`,
+  `test_canonical_adapter_problems.py:46-54`);
+- a probe-only S0C1 is c1d without distractors, and its held-out split re-reads taught items.
+
+ii.twin has no held-out split either.
+
+Conditions, carried into the counted D2 amendment (section 5 item 6):
+1. The amendment says, verbatim: "PD-R4 is read on c1d, which is not one of D.4's cells; this replaces D.4's primary
+   S0C1 cell and narrows connection 6. A MET credits the return path on c1d only and says nothing about S0C1 or D1's
+   tuning cell." The answer/attempt narrowing is kept.
+2. 11430-11455 are RELEASED as never run and are not reused silently. D2 takes a sub-block inside G3's SEED_BLOCK:
+   9520-9543 is PROPOSED (dev 9520-9527, confirmatory 9528-9535, reserve 9536-9543; `D2_DEV/D2_CONF/D2_RESERVE`).
+   A digit-bounded `git grep` found only hash fragments. The coordinator claims it on the board, and G3 then writes
+   the dated naming line.
+3. Reds, with no test edited:
+   - `counted_d2_blockers("c1d", block) == []`;
+   - the block is disjoint from every `growth_campaign` *SEEDS family, `candidate_lifecycle.DEV_SEEDS` and
+     `feed_readout.SCREEN_SEEDS`;
+   - i.S0C1 is still refused.
+
+   All are in `tests/test_g5_part_d2.py`.
+4. Disclosed:
+   - the stack-on c1d positive control is owed;
+   - growth is not guaranteed on a seed;
+   - the cost per seed is about 59 s grow-dev on c1d (G3's measure).
+
+**A blocker the ruling does not remove (G3's measure: grow_dev, seed 9900, c1d, 1 epoch).**
+- 45 units and 4,320 arrivals.
+- INTACT == NEUTER on both channels (0.583 / 0.583).
+- TSHUF immaterial (0 of 160 slots).
+- Feed columns are zero under `PROJECTIONS_TEST_ONLY`.
+
+PD-R4 therefore looks UNREADABLE on any problem until two things are fixed: the feed (a non-zero src feed producer, or
+the witness column on this path) and TSHUF materiality (section 5b item 1's open question). Section 5 items 1-4 stand.
+No counted D2 seed runs before the amendment that settles both.
+
 ## 5a. Review record
 
 r0 (6f0b29bb) was read by two reviewer subagents.
