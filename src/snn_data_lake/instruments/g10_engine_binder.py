@@ -178,6 +178,67 @@ def pose_m_r(brain, labels, seed):
     return bound_m_r(labels, seed, brain.posed_reader_lr())
 
 
+#: N39.0 (2026-12-15): the ONE served pose; the binder refuses any other (R1)
+SERVED_POSE = "snn_data_lake.instruments.g10_engine_binder:served_pose"
+SERVED_UNIT_ARM, SERVED_K = "BATCH9", 8  # N39.1 item 4 (CHOICE): G3's campaign default, batch 9
+
+
+def served_pose(brain, problem, seed, admission_seed=None):
+    """N39 (prereg sec 28): the keywords `Grower.pose_taught` takes for a served `cap4d` sitting, equal for
+    every arm, sham and control apart from the seeds. `seed` is the boot seed (the factory seed);
+    `admission_seed` is N37.2's HMAC value, sent by the binder beside it (N39.3 B1: refused until G3
+    delivers it)."""
+    from snn_data_lake.growth import grower as gr
+    from snn_data_lake.growth import growth_loop as gl
+    from snn_data_lake.growth.placement import DENSITY_ASSUMED_PER_MM2
+    from snn_data_lake.readout import _IXN_INTENTS
+    from snn_data_lake.readout import posed_problem as pp
+
+    if type(admission_seed) is not int:
+        raise BinderRefused("N39 B1: a served pose needs the admission seed beside the boot seed")
+    labels = list(_IXN_INTENTS)
+    # item 4: the table's size the way pose_taught computes it, never a typed 52
+    values, batch = gr.taught_values(), gr.unit_batch(SERVED_UNIT_ARM, SERVED_K)
+    n_codes = pp.SERVED_N_CODES[pg.parse(problem.id)[0]]
+    budget = brain.grower.ledger.budget_for(problem.id, n_codes, values)
+    ret = [{"source": lab, "sign": 1, "weight": 0.0, "delay": 0} for lab in labels]
+    return {
+        "factory": {
+            "problem_id": problem.id,
+            "labels": labels,
+            "seed": seed,
+            "arm": "RSTDP_D",
+            "population_origin": "born",
+            "units": [],
+            "birth_rows": [],
+            "w_feed": [[] for _ in range(256)],
+            "t_post_g": 15.0,
+            "source_signs": dict.fromkeys(labels, 1),
+            "attachments": [],
+            "out_eligible": [],
+            "reader_teach": pp.READER_TEACH_RULE,
+            "reader_band": {
+                "form": pp.READER_BAND_FORM,
+                "w_max": pp.canonical_out_w_max(len(labels), seed),
+            },
+            "m_r": pose_m_r(brain, labels, seed),
+            "teach_cap": pp.served_teach_cap(problem.id),
+        },
+        "projections": {
+            str(i): {"feed": [0.0] * 256, "return": ret}
+            for i in range(values.k_max * batch * int(budget // batch))
+        },
+        "unit_arm": SERVED_UNIT_ARM,
+        "k": SERVED_K,
+        "admission": gl.make_admission(
+            site=gr.PERCEPT_SITE,
+            centre_um=gr.PERCEPT_CENTRE_UM,
+            density_per_mm2=DENSITY_ASSUMED_PER_MM2,
+            seed=admission_seed,
+        ),
+    }
+
+
 VERDICTS = "verdicts.jsonl"  # beside the scores, outside the arm's root: one line per keep verdict
 
 
@@ -327,6 +388,11 @@ class EngineBinder:
         # G3 (m) adopted (2026-12-15): a dense id sits SERVED with G10's pose ("module:function"); the job
         # key is random, held only by this driver, and never on the examinee's argv (only its HMAC)
         self.served_pose, self._job_key = served_pose, os.urandom(32)
+        if served_pose is not None:  # N39 R4: the door's teach cap never stops a sitting first
+            from snn_data_lake.readout.posed_problem import SERVED_N_CODES, TEACH_CAP_V1
+
+            if cap > TEACH_CAP_V1 * min(SERVED_N_CODES.values()):
+                raise BinderRefused(f"N39 R4: presentation cap {cap} exceeds the served teach cap")
         self.growth_evals = {
             "selection": 0,
             "exam": 0,
@@ -364,6 +430,8 @@ class EngineBinder:
         if served:
             if self.served_pose is None:
                 raise BinderRefused(f"{problem}: a dense capacity sitting needs a served pose")
+            if self.served_pose != SERVED_POSE:  # N39 R1
+                raise BinderRefused(f"{problem}: N39: the served pose is {SERVED_POSE}")
             digest = eg.served_job_digest(self._job_key, job)
             argv.append(
                 json.dumps({"problem_id": problem, "job": digest, "pose": self.served_pose})

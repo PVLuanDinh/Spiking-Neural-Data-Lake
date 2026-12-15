@@ -518,7 +518,7 @@ def _served_self(**kw):
         store="unused",
         tag="LOOP:t",
         cap=10,
-        served_pose="g10_pose:pose",
+        served_pose=gb.SERVED_POSE,
         _job_key=os.urandom(32),
         _witnessed=False,
         void=None,
@@ -579,7 +579,7 @@ def test_a_served_sitting_sends_the_job_hmac_never_the_key_and_counts_after_the_
     assert served == {
         "problem_id": DENSE,
         "job": eg.served_job_digest(me._job_key, seen["job"]),
-        "pose": "g10_pose:pose",
+        "pose": gb.SERVED_POSE,
     }
     assert seen["argv"][:-1] == ["examinee", "copy"]  # the served JSON is the only addition
     assert row["growth_evals"] == 7 and row["served_state"] == "CLOSED_SERVED"
@@ -679,3 +679,22 @@ def test_a_real_binder_holds_its_own_32_byte_job_key(root):
         assert len(a._job_key) == 32 and a._job_key != b._job_key
         assert a.served_pose == "m:f" and b.served_pose is None
         assert a.growth_evals == {"selection": 0, "exam": 0}
+
+
+def test_red_n39_r4_a_presentation_cap_above_the_served_teach_cap_refuses_the_run(root):
+    with _engine(root) as e:
+        with pytest.raises(gb.BinderRefused, match="R4"):
+            gb.EngineBinder(
+                e,
+                root / "s",
+                "LOOP:t",
+                TRAIN,
+                list,
+                list,
+                1601,
+                INITIAL,
+                served_pose=gb.SERVED_POSE,
+            )
+        gb.EngineBinder(  # 1600 = TEACH_CAP_V1 x cap4d's 4 served items: accepted
+            e, root / "t", "LOOP:t", TRAIN, list, list, 1600, INITIAL, served_pose=gb.SERVED_POSE
+        )
