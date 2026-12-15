@@ -3142,3 +3142,38 @@ It proceeds under the standing rules and is reported after.
 - **Deviation, disclosed.** Before this freeze, one plumbing smoke ran on fixture seed 261003 (normal and
   cue-blind: carry 1.0 / reset 0.5; cue-blind carry 0.5 and 0.469). That is one fixture seed, not counted, and it
   is in the P8 red's cohort.
+
+### D1-CG.1 Re-freeze with the build reviews folded (dated 2026-12-15, pre-data; no seed of 11560-11583 and no fixture of 261011-261018 has run)
+
+Two fresh reviewers (plan lens, code lens) read the frozen text and `g5_d1_cg.py` at 1f495d90; both CONFIRM WITH
+CHANGES. Every change is folded here. This section replaces the lines above where they differ.
+
+- **Instrument re-frozen.** `instruments/g5_d1_cg.py`, file sha256 (LF)
+  8ed91132ead36232f88b1dfd31d2224c0f9cfed6318699473fde4dae96ce42df. The sha 26262656... above is void. No frozen
+  field (cells, arms, bars, map, floor, seeds, env) changes after the first dev seed.
+- **P8 red moved (plan lens, blocking).** The pre-freeze smoke read fixture 261003, so 261003-261010 can no longer
+  carry a red that was not seen. The red runs on fixtures 261011-261018 (never read by this row). It HALTS if ANY bar
+  reads MET (code lens), after writing its payload. Disclosure: the smoke on 261003 is the one look this row took
+  before the red; it showed cue-blind carry at 0.5 and 0.469.
+- **Exact-bound HALT.** On every seed and cell, RSTDP_D@reset and RSTDP_D@neuter_reset must read 0.5 within 1e-6.
+  Any other value halts the run (it is not a CellHalt, so no reserve seed replaces it): the floor rests on that bound.
+- **Gating.** dev and conf refuse unless given the red's payload from this same file sha with no bar MET.
+- **Ledger.** Spent seeds are written to `evidence/g5-d1-cg-1215/SPENT.txt` (cohort plus every reserve seed drawn,
+  read or halted), so recording them never changes the file sha. The reserve 11576-11583 is shared: conf draws only
+  reserve seeds dev did not spend. Outputs and the per-seed fsynced log are opened with "x", so no block re-runs
+  into the same files; conf is read once.
+- **Environment.** python 3.15 free-threaded, numpy 2.5.5, checked at start and recorded with platform and git head.
+  The cloud's linux rows are not bit-comparable with the win32 D1 rows; no number of this row is compared with D1's
+  per-seed values.
+- **What counts against the claim.** Either bar NOT MET on the confirmatory = non-replication of D1's carried-state
+  gap under this reading. It is reported as such; no re-run, no other reading.
+- **Claim caveat (added to the fixed sentence).** "By construction, any arm above 0.5 on S1 reads state, so the bar
+  is equivalent to carry > 0.5 with mean gain >= 0.25. It shows nothing about recurrence, and neuter_carry is
+  predicted to read the same."
+- **Assumption and units.** The <= 1/128 rate holds under sign-symmetric paired differences (exchangeable arms
+  under the null); the floor 0.25 is in held-out accuracy (fraction).
+- **Reds.** `tests/test_g5_d1_cg.py`: bad kind refused, single-bar red HALT, dev without a clean red refused, ledger
+  and reserve draw, spent seeds refused, no overwrite, PROBLEMS restored when a cell raises, teach epochs blinded,
+  exact-bound HALT (12 pass).
+- **Commands (cloud).** `python -m snn_data_lake.instruments.g5_d1_cg red --out RED.json --expect-sha 8ed91132...`,
+  then `dev --out DEV.json --expect-sha ... --red RED.json`, then `conf --out CONF.json --expect-sha ... --red RED.json`.

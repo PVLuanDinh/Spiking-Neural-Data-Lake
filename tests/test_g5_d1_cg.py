@@ -50,3 +50,106 @@ def test_run_block_refuses_a_wrong_sha(tmp_path):
 
     with pytest.raises(ValueError, match="expect-sha"):
         cg.run_block("red", str(tmp_path / "r.json"), "0" * 64)
+
+
+# ---- review folds (plan + code lenses, 2026-12-15) ----
+def _stub(monkeypatch, tmp_path, rec=None, halts=()):
+    """No pool work: each seed returns `rec` seed 0; seeds in `halts` raise CellHalt."""
+    from snn_data_lake.instruments.g5_part_d_cells import CellHalt
+
+    rec = rec or _rec()
+
+    def fake(seed, cue_blind=False, log=None):
+        if seed in halts:
+            raise CellHalt(f"stub halt {seed}")
+        return rec[0]
+
+    monkeypatch.setattr(cg, "row_a_seed", fake)
+    monkeypatch.setattr(cg, "_env_ok", lambda env: True)
+    monkeypatch.setattr(cg, "LEDGER_A", str(tmp_path / "ledger" / "SPENT.txt"))
+    return cg._file_sha()
+
+
+def test_bad_kind_refused(tmp_path):
+    import pytest
+
+    with pytest.raises(ValueError, match="unknown block kind"):
+        cg.run_block("look", str(tmp_path / "x.json"), cg._file_sha())
+
+
+def test_red_halts_when_a_single_bar_reads_met(monkeypatch, tmp_path):
+    import pytest
+
+    one = _rec()
+    for s in one:
+        one[s][cg.CELLS_A[1]]["RSTDP_D"] = 0.5  # only S1C0's bar can read MET
+    sha = _stub(monkeypatch, tmp_path, rec=one)
+    with pytest.raises(RuntimeError, match="HALT: a cue-blind bar read MET"):
+        cg.run_block("red", str(tmp_path / "red.json"), sha, log=lambda *_: None)
+    assert (tmp_path / "red.json").exists()  # the payload is written before the halt
+
+
+def test_dev_and_conf_need_a_clean_red(monkeypatch, tmp_path):
+    import pytest
+
+    sha = _stub(monkeypatch, tmp_path)
+    with pytest.raises(ValueError, match="red payload"):
+        cg.run_block("dev", str(tmp_path / "dev.json"), sha, log=lambda *_: None)
+
+
+def test_ledger_reserve_and_no_overwrite(monkeypatch, tmp_path):
+    import json
+
+    import pytest
+
+    sha = _stub(monkeypatch, tmp_path, rec=_rec(carry=0.5))  # a clean (NOT MET) red
+    cg.run_block("red", str(tmp_path / "red.json"), sha, log=lambda *_: None)
+    assert not (tmp_path / "ledger" / "SPENT.txt").exists()  # fixtures are never ledgered
+    _stub(monkeypatch, tmp_path, halts={cg.DEV_A[2], cg.RESERVE_A[0]})
+    red = str(tmp_path / "red.json")
+    d = cg.run_block("dev", str(tmp_path / "dev.json"), sha, red=red, log=lambda *_: None)
+    assert d["seeds"] == sorted({*cg.DEV_A} - {cg.DEV_A[2]} | {cg.RESERVE_A[1]})
+    assert d["reserve_used"] == [cg.RESERVE_A[1]] and d["diagnostic_only"] is True
+    spent = cg._spent(root="/")
+    assert {*cg.DEV_A, cg.RESERVE_A[0], cg.RESERVE_A[1]} == spent
+    with pytest.raises(ValueError, match="spent seeds"):
+        cg.run_block("dev", str(tmp_path / "dev2.json"), sha, red=red, log=lambda *_: None)
+    c = cg.run_block("conf", str(tmp_path / "conf.json"), sha, red=red, log=lambda *_: None)
+    assert c["reserve_used"] == [] and c["read"]["MET"] is True
+    with pytest.raises(FileExistsError):
+        cg.run_block("red", str(tmp_path / "red.json"), sha, log=lambda *_: None)
+    rows = [json.loads(x) for x in open(tmp_path / "dev.json.seeds.jsonl")]
+    assert rows[0]["kind"] == "dev" and sum("halted" in r for r in rows) == 2
+
+
+def test_problems_restored_and_teach_blinded(monkeypatch):
+    import pytest
+
+    from snn_data_lake.instruments import delayed_cue as dc
+    from snn_data_lake.instruments import g5_part_d_cells as pc
+    from snn_data_lake.instruments import taught_problems as tp
+
+    before = {c: tp.PROBLEMS[pc.PD_CELLS[c]] for c in cg.CELLS_A}
+
+    def boom(seed, c, log=None, **kw):
+        assert isinstance(tp.PROBLEMS[pc.PD_CELLS[c]], cg._CueBlind)
+        raise RuntimeError("boom")
+
+    monkeypatch.setattr(pc, "pd_cell", boom)
+    with pytest.raises(RuntimeError, match="boom"):
+        cg.row_a_seed(261011, cue_blind=True)
+    assert {c: tp.PROBLEMS[pc.PD_CELLS[c]] for c in cg.CELLS_A} == before
+    p = tp.PROBLEMS["i.S1C0"]
+    real, blind = p.teach_epochs(261011, 2), cg._CueBlind(p).teach_epochs(261011, 2)
+    assert [[e[1:] for e in ep] for ep in real] == [[e[1:] for e in ep] for ep in blind]
+    assert all(e[0].text in dc.CUE for ep in blind for e in ep)
+
+
+def test_exact_bound_halt(monkeypatch):
+    import pytest
+
+    from snn_data_lake.instruments import g5_part_d_cells as pc
+
+    monkeypatch.setattr(pc, "pd_cell", lambda seed, c, log=None, **kw: {**_rec(nr=0.53)[0][c]})
+    with pytest.raises(RuntimeError, match="not the exact 0.5"):
+        cg.row_a_seed(261011)
