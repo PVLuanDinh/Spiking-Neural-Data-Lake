@@ -297,3 +297,7 @@ reader exists to consume it).
   density input. The sign's own fraction is `cortical_prior.LAYER_E_FRACTION` (same source). Both are measured, so the
   SIGN HAS NO EXPIRY and the disclosure drops "provisional" for the sign. The provisional fixture's expiry (G4 Part B)
   covers x_um/y_um only; Part B moves no sign.
+
+- 2026-12-14 (dated pointer): section 10's key was replaced by `refit_seed(seed, batch, tick)` in the
+  oracle FIX ROW step 3 (a271c38f4, ORACLE-BLOCK-RESULT-1212.md dated line of 2026-12-14): a refit the
+  slot refused after the fit advanced no batch id, so the (seed, batch) key replayed one stream.

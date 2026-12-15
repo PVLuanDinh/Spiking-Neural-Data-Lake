@@ -1520,6 +1520,7 @@ def test_every_persisting_brain_caller_is_listed_with_its_campaign_disposition()
         # brain whose _persist is not True (R-PERSIST). NO_CAMPAIGN: a scratch home per seed and
         # arm, reopened per task; it reads its own restored model, no G9 campaign numbers.
         s + "instruments/ci1_driver.py": ("kw", NO_CAMPAIGN),
+        s + "instruments/engine_generation.py": ("true", True),  # C+D 2026-12-06, rule D caller
         # G5 D2 PD-P2 planted seeds: make_brain(persist=True) inside home.throwaway_home(), one
         # private Brain per seed, no restart, no G9 campaign numbers read
         s + "instruments/g5_part_d2.py": ("true", False),
