@@ -177,12 +177,25 @@ LIVE_ONLY_CENSUS = {
     "composite fill unsolved part": (
         "PART_UNSOLVED",
         "test_g10_alpha_fill::test_r_part_unsolved_live_refused_on_the_live_home_recorded_elsewhere",
+    ),  # 2026-12-15, PR 93 (T131 posed reader_code, UNCERTIFIED): three sites, one refusal name
+    "_g9_apply_source reader_code bind": (
+        "READER_CODE_LIVE",
+        "test_posed_event_reader::test_a_live_home_bind_with_the_marker_is_refused",
+    ),
+    "_g9_replay_event reader_code bind row": (
+        "READER_CODE_LIVE",
+        "test_posed_event_reader::test_a_saved_marked_carrier_is_refused_alone_on_the_live_home",
+    ),
+    "_g9_restore_carriers reader_code carrier": (
+        "READER_CODE_LIVE",
+        "test_posed_event_reader::test_a_saved_marked_carrier_is_refused_alone_on_the_live_home",
     ),
 }
 
 
 def test_the_live_predicate_census_is_complete_and_every_red_exists():
-    """B condition 1: src reads `_g9_on_live_home` at exactly 9 call sites (the census's 11 lines
+    """B condition 1: src reads `_g9_on_live_home` at exactly 12 call sites (9 + T131's 3, PR 93
+    2026-12-15; the census's lines
     name the refusals those sites gate), every refusal text exists in src, and every covering red
     exists as a test function."""
     import ast
@@ -198,7 +211,7 @@ def test_the_live_predicate_census_is_complete_and_every_red_exists():
         and isinstance(n.func, ast.Attribute)
         and n.func.attr == "_g9_on_live_home"
     ]
-    assert len(calls) == 9, len(calls)
+    assert len(calls) == 12, len(calls)
     for refusal, red in LIVE_ONLY_CENSUS.values():
         assert f"{refusal}:" in brain_src, refusal
         mod, fn = red.split("::")

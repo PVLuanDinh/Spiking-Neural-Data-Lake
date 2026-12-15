@@ -119,6 +119,32 @@ def test_a_live_home_bind_with_the_marker_is_refused(monkeypatch):
             _bind_event(brain, monkeypatch)
 
 
+@pytest.mark.pool
+def test_a_saved_marked_carrier_is_refused_alone_on_the_live_home(monkeypatch):
+    """READER_CODE_LIVE at boot (precheck 2026-12-15): a marked carrier saved elsewhere, booted on
+    the live home is refused by name, its carrier kept; nothing of it is installed."""
+    from test_g9_posed_actor import _saved_one_actor
+
+    from snn_data_lake.engine.brain import Brain, make_brain
+
+    with _private_brain() as (brain, _):
+        real = brain.bind_part_d_reader
+        monkeypatch.setattr(
+            brain,
+            "bind_part_d_reader",
+            lambda f: real({**f, "reader_code": posed_problem.READER_CODE_EVENT}),
+        )
+        _saved_one_actor(brain)
+        monkeypatch.setattr(Brain, "_g9_on_live_home", lambda self: True)
+        again = make_brain(seed=0, persist=True)
+        try:
+            assert "ii.xor" not in again._g9_actors
+            entry = again._g9_refused["ii.xor"]
+            assert entry["reason"].startswith("READER_CODE_LIVE") and entry["carrier"]
+        finally:
+            again.close()
+
+
 def test_the_capacity_certificate_refuses_the_event_reader_by_name():
     from snn_data_lake.growth.capacity_certificate import item_ranks
 

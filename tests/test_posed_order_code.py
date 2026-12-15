@@ -96,12 +96,11 @@ def test_a_scratch_tick_written_back_into_the_fork_is_caught(monkeypatch):
         base = posed_problem.reservoir_fork(actor.reader.reservoir_of())
         a, b = copy.deepcopy(base), copy.deepcopy(base)
         actor._turn_features(a, turns, actor.reader.learner.tau, {})
-        from snn_data_lake.instruments import g5_readout_cells as cells
 
         monkeypatch.setattr(
             type(actor),
             "_scratch_ticks",
-            lambda self, pool, text, feed: [cells.pool_features(pool, text, feed=feed).tolist()],
+            lambda self, pool, read: [read(pool)],
         )
         actor._turn_features(b, turns, actor.reader.learner.tau, {})
         assert _state(a) != _state(b)

@@ -6401,6 +6401,12 @@ class Brain:
                     population=population,
                 )
                 _need(actor.factory["problem_id"] == pid, "carrier key/posing identity")
+                # T131 reader_code: a saved marked carrier on the live home is refused alone (kept),
+                # as a marked bind row is at replay and at apply (precheck 2026-12-15 found the gap)
+                _need(
+                    "reader_code" not in actor.factory or not self._g9_on_live_home(),
+                    "READER_CODE_LIVE: a reader_code carrier on the live home (dormant landing)",
+                )
             except (MemoryError, OSError):
                 raise  # a fault of this boot, not of the carrier: close, refuse nothing
             except Exception as exc:
