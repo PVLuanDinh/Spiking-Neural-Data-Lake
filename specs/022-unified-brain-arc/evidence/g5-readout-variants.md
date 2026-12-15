@@ -2741,3 +2741,37 @@ connection 6 in cross-actor form on cq.and only." Add "answer-specific" only und
   "born-constructed Q unit, G3-grown parts"; "the order code is the parts' reader only; Q reads by label_1a". AMD-5's
   instrument limit applies. "Helps" against a no-return baseline is not claimed. Nothing about S0C1 or D1's tuning
   cell.
+
+### RESULT signature 2026-12-15 (D2-CQ): two fresh reviewers SIGN WITH CHANGES; folded here (this block binds over the RESULT text above where they differ)
+
+Two fresh reviewer subagents read the RESULT above at 1c5a6c5c. The plan lens recomputed the read from the records with
+json only. The code lens re-ran `read_cq_pc` / `read_cq_counted` from fe9b714c's module on the stored records and got the
+printed reads exactly. It also checked that the file hashes to d730a2ac..., that `pc_records_sha256` equals sha256 of
+PC.json, and every quoted number. Both readers found no error in the verdict. Their disclosures:
+
+- **Killed launches.** Their logs show 5 and 6 brain boots (seed 9528 under way; a full seed takes 6). Neither log
+  holds a verdict or record, and no outcome was seen before the relaunch.
+- **Pooled (c).** Per-seed (c) is report-only. 15 of the 16 cells are 0.5, and 9533's ii.twin shuffled twin scored 1.0
+  (shuffled_control false), which the pool carries. The nulls' pooled (c) is the same 16 cells (0.531) and is not an
+  independent check.
+- **NEUTER and RESET** collapse Q to one constant answer (all GOAL and all GREET respectively). Their 0.5 is the 4/4
+  balance of the read set.
+- **The nulls pass trivially.** Every null's Q answered one constant label in all four conditions, never settled, and
+  moved its net vote weights by 0-2 credit steps (max_out about 0.16, against cq.and's 0.86). `tshuf_material` is false
+  on 7 of 8 nulls. Neither signature was therefore reachable for it. "Answer-specific" here means that a Q taught
+  non-AND labels did not produce AND. It does NOT mean that a firing, learning null was told apart. "Exercised" holds
+  only under G10 r3.4's epoch 0-1 firing test.
+- **Identical dw.** Q's final vote is the same on every seed (net w[GOAL] - w[GREET] = -3 credit steps; max per-weight
+  move 2 steps). It is fixed by the step size and the born weights, because exact parts give Q the same inputs; seeds
+  vary only the teach path. The 8/8 replicates the mechanism; it is not 8 independent vote solutions.
+- **Epochs.** The first all-right epoch (0-based) is 10, 11, 5, 8, 14, 6, 13, 22 of 0-29, and 8/8 held to the end on
+  every seed.
+
+**Signed sentence (replaces the RESULT's sentence).** "On fixture pools at seeds 9528-9533, 9535 and 9536 (9536 the
+first reserve seed, for 9534 skipped by the committed label screen; 9539, also screened, not reached), a
+born-constructed cq.and unit whose role was planted (NOT_AND, out born 0.3 on GREET, out step tuned x2) learned, over
+240 label_1a teaches, a vote on its two G3-grown, label-taught parts' delivered answers. On the 8 taught pairs, read
+cold, its posed re-attempt matched their AND; on GG this came from the reader's prior while the unit stayed silent.
+Neutering, resetting or answer-shuffling that cross-actor return changed its answers; answer-specific (CQ.7). This
+credits connection 6 in cross-actor form on cq.and only." Wherever it is quoted, it carries the null disclosure above
+("a Q taught non-AND labels did not produce AND"), along with the labels and limits of the RESULT block.
