@@ -514,7 +514,19 @@ def _iter_or_refuse(v):
 
 
 def trial_on_copy(
-    kind, target, stage, ledger, *, change_key, pool_tag, read_held, readers, params, scope, n
+    kind,
+    target,
+    stage,
+    ledger,
+    *,
+    change_key,
+    pool_tag,
+    read_held,
+    readers,
+    params,
+    scope,
+    n,
+    read_held_out=None,
 ):
     """Decision 2's guard (P9e design r1 section 1 + 8): `_transaction_read` with a DECLARED SCOPE.
     `target` is every carrier the change mutates (a pool, a learner, or a tuple of them; deep-copied
@@ -529,7 +541,9 @@ def trial_on_copy(
     their cost), so the verdict rows stay as join and leave wrote them. The live `target` is never
     touched. `params`: an int (the pool's staged params fingerprint, as join and leave pass it) goes
     into the retry key and the hold row as is; anything else is hashed as canonical JSON (sets
-    sorted) to an int first."""
+    sorted) to an int first. `read_held_out(copy, left)` (optional; design section 2, J-G1): the
+    never-taught probes, read on the same two copies and journaled in the cost row as
+    `held_out_moved` (right before, wrong after); never protected, never in the verdict (red G-R4)."""
     import hashlib
     import json
     import time
@@ -549,13 +563,20 @@ def trial_on_copy(
         canon = json.dumps(params, sort_keys=True, default=sorted)
         pint = int(hashlib.sha256(canon.encode()).hexdigest()[:15], 16)
     t0 = time.perf_counter()
+    ho = []
+
+    def read(copy_, left):
+        if read_held_out is not None:
+            ho.append(read_held_out(copy_, left))
+        return read_held(copy_, left)
+
     before, judged, lost, digest = _transaction_read(
         kind,
         target,
         change_key,
         ledger,
         pool_tag=pool_tag,
-        read_held=read_held,
+        read_held=read,
         readers=readers,
         stage=stage,
         params=pint,
@@ -570,6 +591,14 @@ def trial_on_copy(
         if out
         else ("APPLY", judged, before)
     )
+    cost_ho = {}
+    if read_held_out is not None:
+        ho_b, ho_a = ho
+        moved = {
+            str(p): [i for i, (b, a) in enumerate(zip(v, ho_a[p], strict=True)) if b and not a]
+            for p, v in sorted(ho_b.items(), key=lambda kv: str(kv[0]))
+        }
+        cost_ho = {"held_out_moved": {p: v for p, v in moved.items() if v}}
     ledger.record_event(
         {
             "kind": "trial_cost",
@@ -587,6 +616,7 @@ def trial_on_copy(
             },
             "read_items": 2 * sum(len(v) for v in before.values()),
             "read_s": round(time.perf_counter() - t0, 6),
+            **cost_ho,
         }
     )
     return result
