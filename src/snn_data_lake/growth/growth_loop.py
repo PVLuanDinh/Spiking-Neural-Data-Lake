@@ -230,11 +230,26 @@ class Ledger:
 
     # ---- amendment (n): the flat-first marker -----------------------------------------------------------
     def flat_first(self):
-        """True iff this ledger carries amendment (n)'s `flat_first_gen_v1` marker."""
-        return any(
-            r.get("kind") == BUDGET_RULE_KIND and r.get("rule") == FLAT_FIRST_RULE
-            for r in self._store.events()
-        )
+        """True iff this ledger carries amendment (n)'s `flat_first_gen_v1` marker. The marker's scope is
+        its position (N2): one marker, before every non-standing problem row and pose row; any other
+        placement is a corrupt ledger, refused on read (FLAT_FIRST_LATE)."""
+        from snn_data_lake.growth.grower import PERCEPT_PROBLEM, POSE_KIND
+
+        marked, scoped = False, False
+        for r in self._store.events():
+            kind = r.get("kind")
+            if kind == BUDGET_RULE_KIND:
+                if marked or scoped or r.get("rule") != FLAT_FIRST_RULE:
+                    raise LedgerError(
+                        "FLAT_FIRST_LATE: the marker must be the one row before every non-standing "
+                        "problem and pose row (amendment (n) N2); this ledger is corrupt"
+                    )
+                marked = True
+            elif kind == POSE_KIND or (
+                kind == "problem" and r.get("problem_id") != PERCEPT_PROBLEM
+            ):
+                scoped = True
+        return marked
 
     def mark_flat_first_gen(self):
         """Write amendment (n)'s marker. Only `instruments/engine_generation.py` may call this
@@ -275,7 +290,7 @@ class Ledger:
         """Amendment (n) 2: only generated ids of an (l) family open on a marked ledger."""
         from snn_data_lake.growth.grower import PERCEPT_PROBLEM
         from snn_data_lake.readout import problem_generator_pure as pg
-        from snn_data_lake.readout.taught_problems import GENERATED_GROWTH_FAMILIES
+        from snn_data_lake.readout.taught_problems import GENERATED_GROWTH_FAMILIES, growth_refusal
 
         if problem_id == PERCEPT_PROBLEM:  # the standing problem (the percept id, D1-R7)
             return
@@ -289,6 +304,9 @@ class Ledger:
             raise LedgerError(
                 f"FLAT_FIRST_SCOPE: {problem_id!r} is not a generated id of {GENERATED_GROWTH_FAMILIES}"
             )
+        why = growth_refusal(problem_id)
+        if why is not None:
+            raise LedgerError(f"FLAT_FIRST_SCOPE: {problem_id!r} is not (l)-admitted: {why}")
 
     # ---- the fold ------------------------------------------------------------------------------------
     def ledger(self, problem_id):
@@ -720,7 +738,7 @@ class Ledger:
         if not isinstance(row, dict):
             raise ValueError(f"record_event takes another owner's row, got {row!r}")
         row = fold_view(dict(row))  # SNAPSHOT, judged as the fold will see it (a subclass can lie)
-        if row.get("kind") in ("problem", "unit"):
+        if row.get("kind") in ("problem", "unit", BUDGET_RULE_KIND):  # the (n) marker: its own door
             raise ValueError(f"record_event takes another owner's row, got {row!r}")
         self._append_raw(row)
 

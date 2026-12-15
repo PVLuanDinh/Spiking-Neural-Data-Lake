@@ -33,6 +33,7 @@ no `tick`; it freezes plasticity, never state (context turns arrive through read
 Deterministic; ASCII-only prints; builds no Brain, touches no lake.
 """
 
+import functools
 import json
 import random
 import statistics
@@ -310,11 +311,14 @@ GENERATED_GROWTH_FAMILIES = ("cap4d",)
 C16G_PASSED = {}
 
 
+@functools.cache
 def capacity_table_digest():
-    """sha256 of the committed capacity table's bytes (amendment (l) L5: a regenerated table re-runs C16g)."""
+    """sha256 of the committed capacity table's bytes, CRLF read as LF (a checkout's line endings move
+    nothing, as pg._blob_sha); once per process (amendment (l) L5: a regenerated table re-runs C16g)."""
     import hashlib
 
-    return hashlib.sha256((pg._PKG / pg.CAP_TABLE_PATH).read_bytes()).hexdigest()
+    data = (pg._PKG / pg.CAP_TABLE_PATH).read_bytes().replace(b"\r\n", b"\n")
+    return hashlib.sha256(data).hexdigest()
 
 
 def growth_refusal(pid):

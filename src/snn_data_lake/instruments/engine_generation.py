@@ -494,6 +494,9 @@ class CarriedLakeEngine:
             raise EngineRefused(
                 "budget_rule marks the grower's own ledger: the taught binding only"
             )
+        # AMNESIC boots a fresh home per generation: no later generation's ledger is ever marked
+        if budget_rule is not None and mode == "AMNESIC":
+            raise EngineRefused("budget_rule: AMNESIC boots an unmarked home every generation")
         self.budget_rule = budget_rule
         if type(teach_ticks) is not int or teach_ticks <= 0:
             raise ValueError("teach_ticks is owed by the G10 pre-registration: a positive int")

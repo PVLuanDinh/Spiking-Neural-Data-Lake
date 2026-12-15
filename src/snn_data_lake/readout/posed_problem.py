@@ -1487,7 +1487,7 @@ def teach_cap_for(problem_id, seed):
 
     _need(
         tp.growth_refusal(problem_id) is None,
-        "teach_cap: a registered or (l)-admitted problem (its texts give the item count)",
+        "teach_cap: a registered problem, or an (l)-admitted one (its texts give the item count)",
     )
     _need(type(seed) is int, "teach_cap: an int factory seed")
     # A 11:18Z: the cap assumes every epoch has one item count (teach_epochs samples the same item

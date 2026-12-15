@@ -1564,8 +1564,6 @@ def c16g_units(pid, seed, cell):
     _c16g_check(pid, seed)
     if cell not in C16G_CELLS:
         raise ValueError(f"unknown C16g cell {cell!r}")
-    if cell == "NONE":
-        return ()
     quad = pg.cap_quad(pid)
     world = pg.parse(pid)[1]
     items = cf.quad_items(quad)
@@ -1583,6 +1581,9 @@ def c16g_units(pid, seed, cell):
         return "the fixture learner already reads every item right"
     if not cf.check_witness(learner, items, units, others):  # L12: as built, planted outputs
         return "the witness fails its exact read on this seed"
+    # L2: every cell, NONE too, first refuses without a checked witness on its seed
+    if cell == "NONE":
+        return ()
     zero = (0.0,) * len(units[0].out)
     if cell == "INCAPABLE":  # L4: one of the id's own word buckets per unit, the witness's norm
         planted = []
@@ -1612,6 +1613,17 @@ def c16g_cell(pid, seed, cell, *, epochs=EPOCHS):
     learner = _c16g_learner(seed)
     arm = ArmLearner(learner, pg.problem(pid), seed)
     arm._install(units)
+    # Fold 4: the installed segment IS the checked witness, outputs zeroed (never stripped under -O)
+    if cell in ("WITNESS", "MASKED"):
+
+        def shape(us):
+            return [(u.unit_id, tuple(u.w_in), u.threshold, u.window, u.sign) for u in us]
+
+        installed = sorted(arm.segment, key=lambda u: u.unit_id)
+        planted = sorted(units, key=lambda u: u.unit_id)
+        if shape(installed) != shape(planted):
+            raise AssertionError(f"FOLD4: {pid} seed {seed} {cell} install moved a unit")
+        row["fold4"] = True
     if cell == "NONE":
         learner._g9_context = None  # the port None: the incumbent itself
     else:
@@ -1642,10 +1654,10 @@ def c16g_verdict(rows):
     return "PASS" if ok else "RED"
 
 
-def c16g_campaign(out_path, *, red_epochs=C16_HORIZON):
+def c16g_campaign(out_path, *, red_epochs):
     """Every pinned (id, seed) x cell, one JSON row each appended to `out_path`; the reds are also taught to
-    `red_epochs` (Fold 3: the horizon a sitting can teach; owed from G10's N36.2 cost line). Returns the
-    verdict with the table digest it binds to."""
+    `red_epochs` (Fold 3: the horizon a sitting can teach, owed from G10's N36.2 cost line, so no default).
+    Returns the verdict with the table digest, the red horizon and the stack-OFF binding it holds for."""
     rows = []
     with open(out_path, "a", encoding="utf-8") as fh:
         for (pid, seed), cell in itertools.product(c16g_pairs(), C16G_CELLS):
@@ -1653,7 +1665,12 @@ def c16g_campaign(out_path, *, red_epochs=C16_HORIZON):
             rows.append(c16g_cell(pid, seed, cell, epochs=epochs))
             fh.write(json.dumps(rows[-1], sort_keys=True) + "\n")
             fh.flush()
-    return {"verdict": c16g_verdict(rows), "table": tp.capacity_table_digest()}
+    return {
+        "verdict": c16g_verdict(rows),
+        "table": tp.capacity_table_digest(),
+        "red_epochs": int(red_epochs),
+        "stack": "OFF",
+    }
 
 
 def harness_sha():
