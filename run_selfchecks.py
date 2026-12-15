@@ -199,6 +199,7 @@ CORE = [
     "instruments.growth_campaign",  # G3 P4b: failure penalty 54/53, ruling 9 vs 9a, planted verdict, preflight + child refusals
     "instruments.taught_campaign",  # G2 P3: the G-R2 reading and its 9 row reds, preflight's refusals, the presized front-end's determinism, the incumbent on S0C0 / S1C0 at 30 epochs on scratch seed 8900; no Brain
     "instruments.g10_arms",  # G10 prereg section 3: arm runners on a FIXTURE binder; RSI recovers a planted bad value and follows a planted shift after a lock-in lag, twins differ only as named; no Brain
+    "instruments.g10_pilot",  # G10 8e E5.11: pilot runner slice 1 on a FIXTURE binder; A/A + redraw read once per LOOP decision at the next begin; bad pins and OWED chooser values refuse; no Brain
     "instruments.g10_engine_binder",  # G10 prereg section 3: engine binder refusals (AMNESIC engine, score store under the engine root) and the A/A margin rule; no Brain
     "instruments.g10_stage0",  # G10 prereg section 8a: stage 0 summary rule on planted rows (tie A/A; a rate that moves nothing is reported); no Brain
     "instruments.g10_design",  # G10 prereg section 6: joint sizing by simulation; planted null at alpha, single-contrast cap under-powers (red), joint cap reaches .8; arithmetic only

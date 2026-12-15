@@ -319,6 +319,8 @@ REGIONS = {
         "g10_arms",
         # G10 pre-registration DRAFT section 3: the ENGINE binder for the arm runners -- keep and cost by sealed sittings on discarded copies of a throwaway arm home, one fresh copy per problem; never the live home
         "g10_engine_binder",
+        # G10 pre-registration 8e E5.11: the stream pilot RUNNER (design g10-pilot-runner-DESIGN-1215 r2), slice 1 run half: pins, refusals, the LOOP A/A + redraw wrapper; no read across arms; never the live home
+        "g10_pilot",
         # G10 pre-registration DRAFT section 8a: STAGE 0 of the pilot -- one generation per seed on a throwaway home; price, A/A difference, readout-rate liveness; pins nothing, never the live home
         "g10_stage0",
         # G10 pre-registration DRAFT section 6: the design instrument (joint sizing of a rung by simulation, a null control and a reachable red); arithmetic only, no Brain

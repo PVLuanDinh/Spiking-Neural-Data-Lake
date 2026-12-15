@@ -310,6 +310,7 @@ def test_legacy_layer_holds_exactly_the_moved_modules_and_the_provider_returns_i
     # 2026-12-06: +1 for instruments.composition_family (G10 rung C) -> 360.
     # 2026-12-06: +1 for instruments.g10_selection_s0 (G10 selection row S0) -> 361.
     # 2026-12-06: +1 for instruments.g10_selection_s1 (G10 selection row S1) -> 362.
+    # 2026-12-15: +1 for instruments.g10_pilot (G10 stream pilot runner, slice 1) -> 363.
     # 2026-12-06, PR 44 merging PR 40 2c80dc3d: PR 40's own pin (348) is kept in its comment below;
     # merged count measured by import: 359 (PR 40 adds no REGIONS name beyond what PR 44 holds).
     # 2026-12-05 (G10, UNCERTIFIED drafts, merging PR 35 fb9a98e3): generation_twin and
@@ -335,7 +336,9 @@ def test_legacy_layer_holds_exactly_the_moved_modules_and_the_provider_returns_i
     # merging origin/main bd479a81a (364) into the PR 89 batch H' (385+): measured by import
     # on the merged tree, not summed: 388 (main's g11_cost, g9_recut_run, p9e_ab beyond the six
     # PR 28 G10 rows both histories hold).
-    assert len(S._MOVED) == 388 and "claustrum" not in S._MOVED
+    # 2026-12-15 (G10 thread): joining PR 86 (e863d27cb, the cap4d flip) into the T6b (m) stack
+    # (PR 103) adds instruments.g10_pilot (E5.11 runner): measured by import on the merged tree, 389.
+    assert len(S._MOVED) == 389 and "claustrum" not in S._MOVED
     assert {"grower", "organoid_ingest", "p5b_gate", "rpe_charge", "readout_staleness"} <= set(
         S._MOVED
     )  # A-m2
