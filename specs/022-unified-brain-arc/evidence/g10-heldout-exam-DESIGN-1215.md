@@ -323,3 +323,16 @@ hard-codes cq.and's pairs, `g5_part_d2.py:2028-2031`).
   section 11 A6 struck; Q1 marked answered.
 - **Dependencies of the section 12 build list:** B-1 -> B1 -> B0 (needs B1's split routing and the 6 label functions, held
   by the scorer copy) -> B2, B3, B4 -> B5.
+
+## 14. Dated note 2026-12-15 ~23:35Z: no co-budget; X2 path (G3 growth runners thread, relayed)
+
+G3's co-budget option (a) (several separately scored composites opened at `first` on one ledger) is WITHDRAWN, nothing
+built (PR 102 544c8c60b, `g3-co-budget-DESIGN-1215.md` section 6; lens A: it is pre-opening under (h) point 9, has no
+consumer, and "grew only if needed" cannot be read against a flat `first` budget). One composite per ledger stays.
+Consequences here:
+- Section 5's end-of-sitting re-read is cold and writes no ledger row, so it needs no co-budget; it is unaffected.
+- X2 and every multi-task sitting (several scored composites on one learner) wait on amendment (h) OR on option (b):
+  a reuse-only Q over already-solved parts, with NO growth, recorded by G3 as the X2 follow-on.
+- Owed by this thread: the X2 composite-as-part design for option (b) (Q's parts include a solved composite; reuse
+  only; G3's one-composite rule respected because no second composite is opened). Nothing assumes several composites
+  per ledger until (h) lands.

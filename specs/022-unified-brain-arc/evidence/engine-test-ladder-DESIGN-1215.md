@@ -165,3 +165,10 @@ from project records; the coordinator re-checks them before the ladder's pre-reg
   (L7-L8 need L1 and released parts; L9 needs L8; L10 needs L8; L11 needs L3; L12 needs the level it scales; L13 needs
   L11). Otherwise it is reported as an independent read, not in the headline.
 - Stale FRESH wording replaced by CONST; M1 points to the exam's section 12-13 build list.
+
+## 10. Dated note 2026-12-15 ~23:35Z: no co-budget (G3, relayed)
+
+G3's co-budget option (a) is WITHDRAWN (PR 102 544c8c60b, `g3-co-budget-DESIGN-1215.md` section 6). One composite per
+ledger stays. L9 (reuse a solved composite) and any committed sitting holding several composites wait on amendment (h)
+OR on G3's option (b): a reuse-only Q over solved parts with no growth (the X2 follow-on; design owed by this thread,
+held-out exam design section 14). Until one lands, L7+ keep running on their own homes as section 7 says.
