@@ -2904,3 +2904,16 @@ is recorded, never bound) and the brain-factory pool pin over all 32 registered 
 - Move gate 366, measured by import: main's 364 plus this PR's two REGIONS-only rows.
 - Unchanged: the linux pin, READOUT_HOLD, AMD-6.7's environment rule (win32 still waits on its own bound pin), and the
   dev block 11510-11517 with its reserve 11518-11525.
+
+### AMD-6.9 The PC's environment is bound to the same pin (dated 2026-12-15, pre-data; no D1 dev seed recorded)
+
+- The PC's read-only measure at f03d99cc, relayed by the coordinator at 04:41Z, gave env `win32|numpy2.5.5`
+  (python 3.15.3), `binding_ok` True and 32 distinct pins. Seed 11510's arrays are pre 206183877, w 2983338460,
+  w_in 2192887927, and its pin is 3214576453. All four equal the cloud's values exactly.
+- AMD-6.7's cause is therefore confirmed: the earlier refusal came from the PC's numpy 2.5.1, not from the OS.
+  The PC now runs numpy 2.5.5.
+- `POOL_PIN_BY_ENV["win32|numpy2.5.5"]` names the same AMD-6.5 pin (`pool_pin`).
+- This binds the PC on one measured seed. The other 31 are not taken on trust: admission still calls
+  `pool_pin_ok()` over all 32 registered seeds after isolation, and any difference refuses before recording.
+  `win32|numpy2.5.1` stays unbound.
+- Unchanged: every bound hash (AMD-6.8), READOUT_HOLD, the dev block 11510-11517 and its reserve 11518-11525.

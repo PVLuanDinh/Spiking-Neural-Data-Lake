@@ -261,7 +261,9 @@ def pool_pin(seeds=REGISTERED_POOL_SEEDS):
 #: (stable per numpy version), so the likely cause is the environment (numpy build), not the OS. The pin is
 #: therefore keyed by the ENVIRONMENT (`env_key`: platform + numpy version), each value naming a key of
 #: SOURCE_BINDING. An environment with no bound pin refuses.
-POOL_PIN_BY_ENV = {"linux|numpy2.5.5": "pool_pin"}
+#: AMD-6.9 (2026-12-15): win32|numpy2.5.5 measured on the PC (11510 arrays equal the cloud's) -> the same pin;
+#: admission still checks all 32 seeds (pool_pin_ok) and refuses on any difference.
+POOL_PIN_BY_ENV = {"linux|numpy2.5.5": "pool_pin", "win32|numpy2.5.5": "pool_pin"}
 
 
 def env_key():
