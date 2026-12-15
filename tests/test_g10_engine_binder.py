@@ -553,7 +553,7 @@ def _serve(monkeypatch, receipt_of, rc=0):
 ON = {NAME: 0.2, gb.FROM_RECORD: True}
 
 
-K0, CLAIM = bytes(32), (9500, 9600)  # N39 test values: never a run's K or a claimed range
+K0, CLAIM = bytes(32), (9500, 9614)  # N39 test values (HMAC range 9500-9599): never a run's
 ADMISSION_GOLDEN = 9521  # N37.2 formula at K0, DENSE, CLAIM (pinned at build)
 
 
@@ -710,12 +710,22 @@ def test_red_n39_r1_the_binder_refuses_any_other_served_pose_before_any_sitting(
                 _bind_at(e, root, 10, served_pose=other)
 
 
-def test_red_n39_r7_the_admission_claim_holds_every_batch_seed_and_k_is_32_bytes(root):
+def test_red_n39_r7_the_board_claim_holds_every_batch_seed_and_k_is_32_bytes(root):
     with _engine(root) as e:
-        for claim in ((8999, 9100), (9500, 9500), (9900, 9987), (9500.0, 9600), [9500, 9600]):
+        bad = (
+            (8999, 9100),
+            (9500, 9514),
+            (9990, 10005),
+            (9500.0, 9614),
+            [9500, 9614],
+            (True, 9614),
+        )
+        for claim in bad:
             with pytest.raises(gb.BinderRefused, match="R7"):
                 _bind_at(e, root, 10, admission_claim=claim)
-        _bind_at(e, root, 10, admission_claim=(9900, 9986))  # 9985 + 14 = 9999: the last allowed
+        _bind_at(
+            e, root, 10, admission_claim=(9985, 10000)
+        )  # one admission seed: 9985 (+14 = 9999)
         for key in (None, bytes(31), "0" * 32):
             with pytest.raises(gb.BinderRefused, match="32 bytes"):
                 _bind_at(e, root, 10, admission_key=key)
@@ -727,10 +737,12 @@ def test_n37_2_admission_seed_golden_and_range():
     import hmac
 
     mac = hmac.new(bytes(32), DENSE.encode("ascii"), hashlib.sha256).digest()
-    assert gb.admission_seed(K0, DENSE, CLAIM) == 9500 + int.from_bytes(mac[:8], "big") % 100
+    assert (
+        gb.admission_seed(K0, DENSE, CLAIM) == 9500 + int.from_bytes(mac[:8], "big") % 100
+    )  # [9500, 9600)
     assert gb.admission_seed(K0, DENSE, CLAIM) == ADMISSION_GOLDEN
     seeds = {gb.admission_seed(K0, f"gen.cap4d.v1.w0.i{i}", CLAIM) for i in range(200)}
-    assert min(seeds) >= 9500 and max(seeds) < 9600 and len(seeds) > 1
+    assert min(seeds) >= 9500 and max(seeds) < 9600 and len(seeds) > 1  # + 14 < 9614 = b
 
 
 def test_red_n39_r5_a_receipt_echoing_another_admission_seed_is_a_seed_void(monkeypatch):

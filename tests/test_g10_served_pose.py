@@ -117,14 +117,16 @@ def test_r3_a_table_one_short_134_is_refused_by_the_135_bound(root, monkeypatch)
         _sit_at(root, monkeypatch, G10_SEED, "test_g10_served_pose:_n39_short")
 
 
-def test_r7_the_last_batch_seed_of_the_largest_claimed_admission_seed_stays_in_seed_block(
-    monkeypatch,
-):
-    """Claim (9900, 9986) is the widest top claim N39 R7 allows: admission seed 9985, ordinal 14."""
+def test_r7_every_batch_seed_of_the_top_admission_seed_lies_in_the_board_claim(monkeypatch):
+    """Board claim (9985, 10000) gives one admission seed, 9985; its ordinals 0 and 14 place at 9985
+    and 9999, both inside the claim, whatever the ledger-global batch id (two per ordinal).
+    Equal streams on two differing ledgers: test_g3_n39_admission_stream.py."""
     import types
 
     from snn_data_lake.growth.placement import DENSITY_ASSUMED_PER_MM2
 
+    claim = (9985, 10000)
+    (admit,) = {gb.admission_seed(bytes([i]) * 32, "gen.cap4d.v1.w0.i0", claim) for i in range(8)}
     seeds = []
 
     class Stop(Exception):
@@ -141,9 +143,11 @@ def test_r7_the_last_batch_seed_of_the_largest_claimed_admission_seed_stays_in_s
             site=(0.5 / 14, 1.5 / 4),
             centre_um=(0.0, 0.0),
             density_per_mm2=DENSITY_ASSUMED_PER_MM2,
-            seed=9985,
+            seed=admit,
             per_problem_ledger=ledger,
         )
-        with pytest.raises(Stop):
-            adm([], "gen.cap4d.v1.w0.i0", 777, resolve_problem=None, known_unit=None)
-    assert seeds == [9985, 9999] and seeds[-1] < gl.SEED_BLOCK[1]
+        for batch_id in (3, 777):
+            with pytest.raises(Stop):
+                adm([], "gen.cap4d.v1.w0.i0", batch_id, resolve_problem=None, known_unit=None)
+    assert seeds == [9985, 9985, 9999, 9999]
+    assert all(claim[0] <= s < claim[1] for s in seeds)

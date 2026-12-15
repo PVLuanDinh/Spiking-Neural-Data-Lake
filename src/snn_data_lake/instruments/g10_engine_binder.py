@@ -184,32 +184,36 @@ SERVED_POSE = "snn_data_lake.instruments.g10_engine_binder:served_pose"
 SERVED_UNIT_ARM, SERVED_K = "BATCH9", 8  # N39.1 item 4 (CHOICE): G3's campaign default, batch 9
 
 
-#: N39 R7 (G3 B4): a cap4d problem admits at most 135 / 9 = 15 batches, whose placement seeds are the
-#: admission seed + its own batch ordinal (0-14); a claim [lo, hi) holds them only if hi + 14 <= 10000
+#: N39 R7 (G3 B4; N39.4): a cap4d problem admits at most 135 / 9 = 15 batches (N39.1 item 4), whose
+#: placement seeds are the admission seed + its own batch ordinal (0-14). So the BOARD claim is [a, b) and
+#: the HMAC range is [a, b - 14): every batch seed lies in the board claim.
 ADMISSION_BATCHES = 15
 
 
 def admission_seed(key, problem, claim):
-    """N37.2: a served sitting's admission seed, lo + HMAC-SHA256(K, pid)[:8] (big-endian) mod (hi - lo).
-    K is the run seed's key (shared by every arm, both KEEP sides and the A/A forks), never the job key."""
-    lo, hi = claim
+    """N37.2 (range per N39.4): a served sitting's admission seed, lo + HMAC-SHA256(K, pid)[:8]
+    (big-endian) mod (hi - lo), with [lo, hi) = [a, b - 14) for the board claim `claim` = [a, b). K is
+    the run seed's key (shared by every arm, both KEEP sides and the A/A forks), never the job key."""
+    lo, hi = claim[0], claim[1] - (ADMISSION_BATCHES - 1)
     mac = hmac.new(key, problem.encode("ascii"), hashlib.sha256).digest()
     return lo + int.from_bytes(mac[:8], "big") % (hi - lo)
 
 
 def check_admission_claim(key, claim):
-    """N37.2 + N39 R7: K is 32 bytes; [lo, hi) is a board-claimed sub-range of G3's SEED_BLOCK whose
-    batch seeds (up to hi + 14) stay inside it."""
+    """N37.2 + N39.4: K is 32 bytes; the board claim [a, b) lies in G3's SEED_BLOCK and holds at least
+    one admission seed plus its 14 later batch seeds (b - a >= 15)."""
     from snn_data_lake.growth.growth_loop import SEED_BLOCK
 
     if type(key) is not bytes or len(key) != 32:
         raise BinderRefused("N37.2: the admission key K is 32 bytes")
     ok = type(claim) is tuple and len(claim) == 2 and all(type(v) is int for v in claim)
-    if not ok or not SEED_BLOCK[0] <= claim[0] < claim[1] <= SEED_BLOCK[1] - ADMISSION_BATCHES + 1:
+    if not ok or not SEED_BLOCK[0] <= claim[0] <= claim[1] - ADMISSION_BATCHES < SEED_BLOCK[1]:
         raise BinderRefused(
-            f"N39 R7: admission claim {claim!r} must be [lo, hi) with "
-            f"{SEED_BLOCK[0]} <= lo < hi and hi + {ADMISSION_BATCHES - 1} <= {SEED_BLOCK[1]}"
+            f"N39 R7: board claim {claim!r} must be [a, b) with {SEED_BLOCK[0]} <= a, "
+            f"b - a >= {ADMISSION_BATCHES} and b <= {SEED_BLOCK[1]}"
         )
+    if claim[1] > SEED_BLOCK[1]:
+        raise BinderRefused(f"N39 R7: board claim {claim!r} leaves SEED_BLOCK")
 
 
 def served_pose(brain, problem, seed, admission_seed):
@@ -499,13 +503,13 @@ class EngineBinder:
                     raise BinderRefused(f"SEED VOID: {problem}: the examinee receipt is not a dict")
                 if served:  # before anything is read from it (G3 (m) v): this driver's job
                     eg.check_served_job(self._job_key, job, mine)
-                self._witnessed |= check_reader_rate(problem, settings, mine, self._witnessed)
-                if served:
-                    check_served_receipt(problem, mine)
                     if mine.get("admission_seed") != admit:  # N39 R5: transport, as received
                         raise BinderRefused(
                             f"SEED VOID: {problem}: admission seed {mine.get('admission_seed')!r}"
                         )
+                self._witnessed |= check_reader_rate(problem, settings, mine, self._witnessed)
+                if served:
+                    check_served_receipt(problem, mine)
             except (BinderRefused, eg.EngineRefused, ValueError) as why:
                 # durable for this binder: begin, keep, aa_read and cost refuse from here on
                 self.void = str(why) if str(why).startswith("SEED VOID") else f"SEED VOID: {why}"
