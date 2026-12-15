@@ -119,7 +119,9 @@ def test_a_crashing_seed_is_recorded_and_the_block_keeps_its_records(tmp_path, m
     payload = json.loads(out.read_text())
     assert [r["seed"] for r in payload["records"]] == [a, a + 1, b]
     assert payload["records"][1]["met"] is False and "boom" in payload["records"][1]["reason"]
-    assert len((tmp_path / "r.json.seeds.jsonl").read_text().splitlines()) == 3
+    lines = [json.loads(x) for x in (tmp_path / "r.json.seeds.jsonl").read_text().splitlines()]
+    assert lines[0]["header"] and lines[0]["git_head"] == payload["git_head"]
+    assert [r["seed"] for r in lines[1:]] == [a, a + 1, b]
     assert payload["git_head"] and "live_lake_before_sha256" in payload
     n = len(calls)
     assert d2.main(["--planted", str(a), str(b), "--out", str(out)]) == 2  # exists: refused
@@ -132,3 +134,38 @@ def test_the_planted_block_needs_its_go_and_board_references(tmp_path, monkeypat
     out = str(tmp_path / "p.json")
     assert d2.main(["--planted", lo, hi, "--out", out, "--lead-go"]) == 2
     assert not (tmp_path / "p.json").exists()
+
+
+def test_a_lake_change_keeps_the_records_and_refuses_the_read(tmp_path, monkeypatch):
+    from snn_data_lake.substrate import home
+
+    monkeypatch.setattr(d2, "planted_seed", lambda s: {"seed": s, "met": True, "reason": None})
+    monkeypatch.setattr(home, "live_lake_untouched", lambda live, before: (False, ["x.bin"]))
+    out = tmp_path / "r.json"
+    s = str(d2.FIXTURE_SEEDS[0])
+    assert d2.main(["--planted", s, s, "--out", str(out)]) == 3
+    import json
+
+    payload = json.loads(out.read_text())
+    assert payload["live_lake_untouched"] is False and payload["live_lake_changed"] == ["x.bin"]
+    assert len(payload["records"]) == 1
+
+
+def test_a_failed_out_reservation_leaves_no_file_behind(tmp_path, monkeypatch):
+    monkeypatch.setattr(d2, "planted_seed", lambda s: pytest.fail("no seed may run"))
+    out = tmp_path / "r.json"
+    out.write_text("")
+    s = str(d2.FIXTURE_SEEDS[0])
+    assert d2.main(["--planted", s, s, "--out", str(out)]) == 2
+    assert not (tmp_path / "r.json.seeds.jsonl").exists()
+
+
+@pytest.mark.pool
+def test_a_seed_that_raises_inside_its_brain_is_a_not_met_record(monkeypatch):
+    def boom(brain, seed):
+        raise RuntimeError("planted step broke")
+
+    monkeypatch.setattr(d2, "_planted", boom)
+    rec = d2.planted_seed(d2.FIXTURE_SEEDS[0])
+    assert rec["met"] is False and rec["error"] is True
+    assert rec["reason"] == "RuntimeError: planted step broke"

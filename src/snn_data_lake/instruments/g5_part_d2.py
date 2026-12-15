@@ -1,7 +1,7 @@
 """G5 / T113 Part D D2: the return path (PD-R4) instrument, step 1 = PD-P2's planted reds on a real Brain.
 
 Frozen plan: specs/022-unified-brain-arc/evidence/g5-readout-variants.md D.6 (D2 waits on G3's port) and D.5
-(PD-P2 planted 11464-11471: "return-path neuter and time-shuffle reds"). Design draft:
+(PD-P2 planted 11464-11471, NARROWED by amendment D2-PD-P2 to the chat-channel neuter red). Design draft:
 specs/022-unified-brain-arc/evidence/g5-d2-DESIGN-DRAFT-1214.md (pre-data; nothing here is a D2 claim).
 
 WHAT THIS BUILDS (G3's port is on the compose tree, PR 89):
@@ -36,7 +36,7 @@ import copy
 import json
 import sys
 
-PD_P2_SEEDS = tuple(range(11464, 11472))  # D.5: PD-P2 planted, HELD until the lead's go
+PD_P2_SEEDS = tuple(range(11464, 11472))  # D.5 as narrowed by D2-PD-P2; HELD until the lead's go
 FIXTURE_SEEDS = tuple(range(261100, 261108))  # fixture seeds (factory range), never recording seeds
 ARMS = ("INTACT", "NEUTER", "ZERO", "LATE")
 QUERY = "hello unseen return receiver"
@@ -405,13 +405,13 @@ def _git_state():
     import os
     import subprocess
 
-    root = os.path.dirname(os.path.abspath(__file__))
+    root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))  # src/
     try:
         head = subprocess.run(
             ["git", "-C", root, "rev-parse", "HEAD"], capture_output=True, text=True, check=True
         ).stdout.strip()
         dirty = subprocess.run(
-            ["git", "-C", root, "status", "--porcelain", "--untracked-files=no"],
+            ["git", "-C", root, "status", "--porcelain", "--", "."],  # untracked files count
             capture_output=True,
             text=True,
             check=True,
@@ -452,8 +452,13 @@ def main(argv=None):
                 raise D2Refused("the planted block needs --go-ref and --board-ref in its record")
             if head is None or not clean:
                 raise D2Refused("the planted block runs only from a clean git tree at a known HEAD")
-        out_f = _reserve(out)
         log_f = _reserve(out + ".seeds.jsonl")
+        try:
+            out_f = _reserve(out)
+        except D2Refused:
+            log_f.close()
+            os.remove(out + ".seeds.jsonl")
+            raise
     except D2Refused as exc:
         print(f"REFUSED: {exc}")
         return 2
@@ -464,8 +469,20 @@ def main(argv=None):
     with open(__file__, "rb") as f:
         code = hashlib.sha256(f.read().replace(b"\r\n", b"\n")).hexdigest()
     started = datetime.datetime.now(datetime.UTC).isoformat()
+    header = {
+        "header": True,
+        "argv": list(argv),
+        "code_sha256": code,
+        "git_head": head,
+        "git_clean": clean,
+        "go_ref": go_ref,
+        "board_ref": board_ref,
+        "module_path": os.path.abspath(__file__),
+        "started_utc": started,
+    }
     records = []
     with log_f:
+        log_f.write(json.dumps(header, sort_keys=True) + "\n")
         for s in seeds:
             try:
                 rec = planted_seed(s)
@@ -493,8 +510,10 @@ def main(argv=None):
         "board_ref": board_ref,
         "started_utc": started,
         "finished_utc": datetime.datetime.now(datetime.UTC).isoformat(),
+        "module_path": os.path.abspath(__file__),
         "live_home": os.path.abspath(live),
         "live_lake_before_sha256": _snap_digest(before),
+        # a separate snapshot taken right after the check (the check snapshots internally)
         "live_lake_after_sha256": _snap_digest(home.lake_snapshot(live)),
         "live_lake_untouched": ok,
         "live_lake_changed": changed[:20],
