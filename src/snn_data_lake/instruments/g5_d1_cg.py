@@ -48,6 +48,90 @@ def reading_sign(diffs):
     }
 
 
+# --------------------------------------------------------------------------------------------------
+# row A (design 5.2): S1C0/S1C1, carry against reset, through D1's own cell runner (bound files untouched)
+# --------------------------------------------------------------------------------------------------
+CELLS_A = ("S1C0", "S1C1")
+ARMS_A = ("RSTDP_D", "RSTDP_D@reset", "RSTDP_D@neuter_carry", "RSTDP_D@neuter_reset")
+#: the row's frozen contrast -> reading map (ruling 9b): the two bars, then the reported contrasts
+BARS_A = tuple(f"{c}: RSTDP_D - RSTDP_D@reset" for c in CELLS_A)
+REPORTED_A = tuple(f"{c}: RSTDP_D - {b}" for c in CELLS_A for b in ARMS_A[2:])
+FREEZE_MAP_A = {k: "reading_sign" for k in (*BARS_A, *REPORTED_A)}
+FIXTURE_SEEDS_A = tuple(range(261003, 261011))  # D1's fixture cohort; the P8 red runs here only
+
+
+class _CueBlind:
+    """The P8 red's problem (design 5.2): every episode's cue turn is replaced by a cue drawn independently of the
+    label (per seed, split and position), so the cue carries no label information. Labels are unchanged."""
+
+    def __init__(self, problem):
+        self._p = problem
+
+    def __getattr__(self, name):
+        return getattr(self._p, name)
+
+    def _blind(self, eps, key):
+        import random
+
+        from snn_data_lake.instruments import delayed_cue as dc
+
+        rng = random.Random(f"cue-blind|{key}")
+        return [(ep[0]._replace(text=dc.CUE[rng.randrange(2)]), *ep[1:]) for ep in eps]
+
+    def episodes(self, seed, split, **kw):
+        return self._blind(self._p.episodes(seed, split, **kw), f"{seed}|{split}")
+
+    def teach_epochs(self, seed, epochs):
+        return [
+            self._blind(e, f"{seed}|teach|{k}")
+            for k, e in enumerate(self._p.teach_epochs(seed, epochs))
+        ]
+
+
+def row_a_seed(seed, epochs=None, cue_blind=False, log=print):
+    """{cell: {arm: held-out accuracy}} for one seed through g5_part_d_cells.pd_cell."""
+    from snn_data_lake.instruments import g5_part_d_cells as pc
+    from snn_data_lake.instruments import taught_problems as tp
+
+    saved = {pc.PD_CELLS[c]: tp.PROBLEMS[pc.PD_CELLS[c]] for c in CELLS_A}
+    try:
+        if cue_blind:
+            for pid, prob in saved.items():
+                tp.PROBLEMS[pid] = _CueBlind(prob)
+        kw = {} if epochs is None else {"epochs": epochs}
+        out = {}
+        for c in CELLS_A:
+            rec = pc.pd_cell(seed, c, log=log, **kw)
+            out[c] = {a: float(rec[a]) for a in ARMS_A}
+        return out
+    finally:
+        tp.PROBLEMS.update(saved)
+
+
+def read_row_a(records, freeze_map=FREEZE_MAP_A, log=print):
+    """Row A's read over {seed: row_a_seed(...)}: MET iff both bars are MET by their registered reading; the paired
+    t is printed beside as report-only (ruling 9b)."""
+    from snn_data_lake.instruments.g5_readout_cells import reading
+
+    out = {"bars": {}, "reported": {}}
+    for key in (*BARS_A, *REPORTED_A):
+        cell, rest = key.split(": ")
+        a, b = rest.split(" - ")
+        diffs = [records[s][cell][a] - records[s][cell][b] for s in sorted(records)]
+        if decided_reading(freeze_map, key) != "reading_sign":
+            raise ValueError(f"REFUSED: row A registers reading_sign for {key!r}")
+        met, x = reading_sign(diffs)
+        t_met = reading(key, diffs)[0] if len(diffs) > 1 else False
+        log(
+            f"  {key:<40} mean {x['mean']:+.4f} +{x['positive']}/-{x['negative']} of {len(diffs)} "
+            f"{'MET' if met else 'NOT MET'}  (paired t: {'MET' if t_met else 'NOT MET'}, report-only, "
+            "not the decided reading)"
+        )
+        (out["bars"] if key in BARS_A else out["reported"])[key] = met
+    out["MET"] = all(out["bars"].values())
+    return out
+
+
 def self_check():
     """The constructed cases of design 5.2 (synthetic vectors only; no seed record is loaded)."""
     assert reading_sign([0.5] * 8)[0], "a constant +0.5 on 8 of 8 reads MET"
@@ -72,5 +156,90 @@ def self_check():
     return True
 
 
+# --------------------------------------------------------------------------------------------------
+# the runner: seeds from board line 173; one environment per campaign (the cloud, linux)
+# --------------------------------------------------------------------------------------------------
+DEV_A = tuple(range(11560, 11568))
+CONF_A = tuple(range(11568, 11576))
+RESERVE_A = tuple(range(11576, 11584))
+BOARD_A = "SEEDS.md line 173 (2026-12-15T20:16:14Z, file sha256 6063d8b9...)"
+SPENT_A = ()  # entered by a dated commit after each block
+
+
+def _file_sha():
+    import hashlib
+
+    with open(__file__, "rb") as f:
+        return hashlib.sha256(f.read().replace(b"\r\n", b"\n")).hexdigest()
+
+
+def run_block(kind, out, expect_sha, log=print):
+    """kind 'red' (fixtures, cue-blind: must read NOT MET, else HALT), 'dev' (diagnostic) or 'conf' (read once).
+    A seed whose cell halts is replaced from the reserve in order; each seed's record is written as it lands."""
+    import json
+    import os
+
+    from snn_data_lake.instruments.g5_part_d_cells import CellHalt
+    from snn_data_lake.substrate import home
+
+    if expect_sha != _file_sha():
+        raise ValueError("REFUSED: --expect-sha is not this file's LF sha256")
+    cohort = {"red": FIXTURE_SEEDS_A, "dev": DEV_A, "conf": CONF_A}[kind]
+    if set(cohort) & set(SPENT_A):
+        raise ValueError(f"REFUSED: spent seeds {sorted(set(cohort) & set(SPENT_A))}")
+    reserve = list(RESERVE_A) if kind != "red" else []
+    records, replaced = {}, []
+    with home.throwaway_home(), open(out + ".seeds.jsonl", "w") as f:
+        for seed in cohort:
+            while True:
+                try:
+                    records[seed] = row_a_seed(seed, cue_blind=kind == "red", log=lambda *_: None)
+                    break
+                except CellHalt as e:
+                    if not reserve:
+                        raise
+                    replaced.append((seed, str(e)))
+                    seed = reserve.pop(0)
+            f.write(json.dumps({"seed": seed, "record": records[seed]}) + "\n")
+            f.flush()
+            os.fsync(f.fileno())
+    v = read_row_a(records, log=log)
+    if kind == "red" and v["MET"]:
+        raise RuntimeError(
+            "HALT: the cue-blind red read MET (P8): row A's bar has no reachable red"
+        )
+    payload = {
+        "kind": kind,
+        "code_sha256": _file_sha(),
+        "board": BOARD_A,
+        "ruling": RULING_9B,
+        "freeze_map": FREEZE_MAP_A,
+        "seeds": sorted(records),
+        "replaced": replaced,
+        "records": {str(k): r for k, r in records.items()},
+        "read": v,
+        "diagnostic_only": kind == "dev",
+    }
+    with open(out, "w") as f:
+        json.dump(payload, f, indent=1, sort_keys=True)
+    return payload
+
+
+def main(argv=None):
+    import sys
+
+    argv = sys.argv[1:] if argv is None else argv
+    if not argv:
+        self_check()
+        return 0
+    kind, out = argv[0], argv[argv.index("--out") + 1]
+    sha = argv[argv.index("--expect-sha") + 1] if "--expect-sha" in argv else ""
+    v = run_block(kind, out, sha)
+    print(f"row A {kind}: MET={v['read']['MET']}  (records {out})")
+    return 0
+
+
 if __name__ == "__main__":
-    self_check()
+    import sys
+
+    sys.exit(main())

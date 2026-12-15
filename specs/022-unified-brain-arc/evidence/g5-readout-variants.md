@@ -3109,3 +3109,36 @@ constant-gap rule's provenance, the unrecorded python build), folded above. Evid
 `record_citable` (True, []), `verdict` reproduced line for line, provenance and reader map with zero refusals,
 every per-seed number, ledger and tests; 2 wording fixes: the degenerate code path, board line not re-checkable
 here), folded above.
+
+## DATED PRE-DATA AMENDMENT 2026-12-15 (D1-CG, row A): carried state scored by `reading_sign` (ruling 9b); FROZEN
+
+**Status.** Pre-data for 11560-11583. Design: `g5-d1-followups-DESIGN-1215.md` r1, section 5.2, read by two fresh
+reviewers. Licence: ruling 9b (`g3-growth-loop.md`, after ruling 9a; reviewers A+B; committed with Luan's yes on
+the decision card, 2026-12-15 21:04Z). Board: SEEDS.md line 173 (2026-12-15T20:16:14Z, file sha256 6063d8b9...).
+It proceeds under the standing rules and is reported after.
+
+- **Instrument.** `instruments/g5_d1_cg.py`, file sha256 (LF) 26262656f44cb3eccf61dbe91cd7dce50fb7cb89c58d9f05fdb93a410b650720. It reuses D1's
+  `g5_part_d_cells.pd_cell` and E.S1 reader unchanged; no D1 bound source is edited. PD_EPOCHS 30, PD_POOL_CONFIG,
+  the brain factory pool.
+- **Reading map (frozen, hashed in the file: `FREEZE_MAP_A`).** Every contrast reads by `reading_sign` (8 seeds;
+  tie |d| <= 1e-6; MET iff no negative, >= 7 non-tied, mean d >= 0.25). The paired t is printed beside as
+  "report-only, not the decided reading". `decided_reading` refuses any contrast not in the map.
+  - Bars (both must be MET): S1C0 and S1C1, RSTDP_D - RSTDP_D@reset.
+  - Reported: RSTDP_D - RSTDP_D@neuter_carry and RSTDP_D - RSTDP_D@neuter_reset on both cells.
+- **Floor.** 0.25 = half the exact 0.5 bound of a two-label state cell (the reset twin reads exactly 0.5 by
+  construction; a perfect carry reader gains 0.5). Joint false-positive rate of the two bars on shared seeds is
+  <= 1/128.
+- **P8 red (first, on fixtures 261003-261010, `run_block red`).** The cue turn of every episode is replaced by a cue
+  drawn independently of the label; labels unchanged. That read must be NOT MET, else HALT and nothing else runs.
+- **Blocks.** Dev 11560-11567 (diagnostic only, AMD-4 form), then confirmatory 11568-11575, read once. Reserve
+  11576-11583, drawn in order only when a cell halts (instrument failure). One environment: the cloud (linux), python
+  3.15 free-threaded, numpy 2.5.5.
+- **Predicted outcome (stated now).** MET, with 16 of 16 cell-seeds at +0.5, a replication of D1's pattern. The
+  reported neuter_carry contrast is predicted NOT MET (neuter_carry also 1.000: leak and threshold-reset phase carry
+  the cue at span 1).
+- **Claim sentence (fixed).** "The pool's carried state (leak and threshold-reset phase included) lets E.S1 read the
+  cue on S1C0/S1C1, where the reset twin sits at the exact 0.5 bound." It never says "the reservoir's recurrence";
+  that is row B's span cell. Disclosed as the one data-motivated use of ruling 9b.
+- **Deviation, disclosed.** Before this freeze, one plumbing smoke ran on fixture seed 261003 (normal and
+  cue-blind: carry 1.0 / reset 0.5; cue-blind carry 0.5 and 0.469). That is one fixture seed, not counted, and it
+  is in the P8 red's cohort.
