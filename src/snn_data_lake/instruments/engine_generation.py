@@ -660,6 +660,11 @@ def _served_sitting(brain, seed, budget, teach_ticks, served, inp, out, take):
         if brain._g9_port_mode
         else [],
         "scoped_units": scoped_units_field(brain._g9_actors, pid),  # G3 O4 item 5
+        # F5 lift (A's condition): after a served admit the other actors on the copy may move unjudged;
+        # their reads on this copy are not retention evidence
+        "not_retention": sorted(p for p in brain._g9_actors if p != pid)
+        if brain._g9_port_mode
+        else [],
         **served_receipt_fields(
             brain._g9_actors[pid], ledger, job=job, state=state, units_admitted=units
         ),

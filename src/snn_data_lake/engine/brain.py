@@ -970,6 +970,7 @@ class Brain:
                 # first (its parameters are the factory's; `_restore_reservoir` below keeps them)
                 self.reservoir = make_reservoir(self._seed)
                 self._r2_boot()
+                self._g9_refuse_live_feed_columns()
 
         # ---- the evolving SELF-MODEL + introspective narrator (pure stdlib) ----
         # The brain tracks its OWN signals over time and describes itself FRESHLY (no fixed template).
@@ -8501,6 +8502,27 @@ class Brain:
         return os.path.isfile(os.path.join(self._boot_home, ".exam_copy")) and not (
             self._g9_on_live_home()
         )
+
+    def _g9_refuse_live_feed_columns(self):
+        """F5 lift condition 5 (A+B 2026-12-15): a lake whose bound actors hold a non-zero feed table
+        (a join_law_ordinal.v1 block or any non-zero column), booted as the LIVE home, is refused by
+        name (mirrors MULTI_PROBLEM_PORT_LIVE; replay does not pass through bind_engine). The latch
+        is closed before the raise."""
+        if not self._g9_on_live_home():
+            return
+        for pid, actor in sorted((self._g9_actors or {}).items()):
+            binding = actor.factory.get("engine_binding")
+            if type(binding) is not dict:
+                continue
+            if "feed_law" in binding or any(
+                any(e["feed"]) for e in binding.get("projections", {}).values()
+            ):
+                exc = RuntimeError(
+                    f"FEED_COLUMN_LIVE: problem {pid!r} is bound with non-zero feed columns; they are "
+                    "for scratch, instrument and exam-copy homes only; live is Luan's own yes"
+                )
+                self._r2_close("feed_column_live", exc)
+                raise exc
 
     def _g9_on_live_home(self):
         """Owed line (a) (A+B 22:36Z): True when this brain persists to the LIVE home, resolved by the

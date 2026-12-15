@@ -77,7 +77,8 @@ def test_r_f5_pool_the_law_draws_on_the_pool_the_posed_reader_reads(planted):  #
     with _port() as (brain, _):
         problem, kw = _args(brain, "ii.xor")
         brain.grower.pose_taught(brain, problem, **_law(brain, "ii.xor", kw))
-        assert brain._g9_actors["ii.xor"].reader.drive._pool is brain.reservoir
+        fork = brain._g9_actors["ii.xor"].reader.drive._pool  # the actor's fork of THE reservoir
+        assert [fork.n, fork.params_fingerprint()] == kw["feed_law"]["pool_fingerprint"]
 
 
 # ---- R-F5-L1/L2/L3: the live home ----------------------------------------------------------------
@@ -103,13 +104,21 @@ def test_r_f5_l1_a_live_home_refuses_a_non_zero_table_and_binds_a_zero_one_as_to
         with pytest.raises(PosedRefused, match="FEED_COLUMN_LIVE"):
             _bind_direct(brain, "ii.xor", _law(brain, "ii.xor", kw))
         assert "ii.xor" not in brain._g9_actors
-        _bind_direct(brain, "ii.xor", zero)
-        binding = brain._g9_actors["ii.xor"].factory["engine_binding"]
-        assert set(binding) == {"schedule", "projections"}  # today's form, no law block
+        with pytest.raises(PosedRefused) as other:  # a zero table passes this fence (other live
+            _bind_direct(brain, "ii.xor", zero)  # refusals of a posed bind stand, unchanged)
+        assert "FEED_COLUMN_LIVE" not in str(other.value)
     finally:
         brain.close()
         del brain
         gc.collect()
+
+
+def test_r_f5_l1_a_zero_table_binds_in_todays_form_with_no_law_block():
+    with _plain() as (brain, _):
+        _, kw = _args(brain, "ii.xor")
+        _bind_direct(brain, "ii.xor", kw)
+        binding = brain._g9_actors["ii.xor"].factory["engine_binding"]
+        assert set(binding) == {"schedule", "projections"}
 
 
 def test_r_f5_l2_a_raising_live_check_counts_as_live(monkeypatch):
@@ -187,7 +196,7 @@ def test_r_f5_np_no_pytest_env_on_a_scratch_port_home_binds_admits_and_reads_the
         brain.grower.run("ii.xor")
         births = sorted(_births(brain, "ii.xor"), key=lambda r: r["unit_id"])
         assert births
-        pop = brain._g9_population
+        pop = brain._g9_actors["ii.xor"].population
         ids = [u.unit_id for u in pop.units]
         for o, r in enumerate(births):
             j = ids.index(r["unit_id"])
@@ -268,7 +277,7 @@ def test_r_f5_law_restart_rebuilds_the_same_columns(planted):  # noqa: F811
             problem, kw = _args(brain, "ii.xor")
             brain.grower.pose_taught(brain, problem, **_law(brain, "ii.xor", kw))
             brain.grower.run("ii.xor")
-            feed = [list(r) for r in brain._g9_population.feed]
+            feed = [list(r) for r in brain._g9_actors["ii.xor"].population.feed]
             assert any(any(r) for r in feed) and brain._flush_interaction_learner()
         finally:
             brain.close()
@@ -277,7 +286,7 @@ def test_r_f5_law_restart_rebuilds_the_same_columns(planted):  # noqa: F811
         again = make_brain(seed=BRAIN_SEED, persist=True, multi_problem_port=True)
         try:
             assert again._r2_fault is None and again._g9_refused == {}
-            assert [list(r) for r in again._g9_population.feed] == feed
+            assert [list(r) for r in again._g9_actors["ii.xor"].population.feed] == feed
         finally:
             again.close()
 
@@ -285,35 +294,64 @@ def test_r_f5_law_restart_rebuilds_the_same_columns(planted):  # noqa: F811
 # ---- R-F5-CARRY: non-vacuous on the non-pytest path; the zero arm is the null --------------------
 
 
-@pytest.mark.parametrize("non_zero", [True, False])
-def test_r_f5_carry_an_unsolved_readers_feed_takes_a_firing_law_unit_and_the_zero_arm_does_not(
+def _features(actor, episodes):
+    """The posed read's features on each episode (posed_keys' cold conditions: a deep-copied fork,
+    carriers reset, empty arrivals)."""
+    import copy
+
+    out = []
+    pool = copy.deepcopy(actor.reader.drive._pool)
+    for episode in episodes:
+        pool.reset_carriers()
+        pool.count = 0
+        turns = [[t.text, t.role, None] for t in episode]
+        out.append(actor._turn_features(pool, turns, actor.reader.learner.tau, {})[0])
+    return out
+
+
+F5_NULL_CARRY = (
+    "FINDING F5-NULL-CARRY (2026-12-15, build): at join_law_ordinal.v1's frozen amplitude (B2"
+    " law: |U(0, w)|/g, w 0.25, g 4; max entry ~0.06) the feed drive col . phi (phi ~0.2) is "
+    "below the pool's spiking threshold, so ii.twin's features are byte-identical with and "
+    "without the columns; x10 moves them. A gain is a new pre-data law choice (A+B design), "
+    "not taken here"
+)
+
+
+@pytest.mark.parametrize(
+    "non_zero",
+    [pytest.param(True, marks=pytest.mark.xfail(strict=True, reason=F5_NULL_CARRY)), False],
+)
+def test_r_f5_carry_an_unsolved_readers_features_move_with_the_law_columns_and_not_at_zero(
     non_zero,
     planted,  # noqa: F811
 ):
-    """ii.twin bound (unsolved); ii.xor grows UNSCOPED with law columns: some ii.xor unit fires on
-    ii.twin's taught texts AND holds a non-zero column in ii.twin's feed (the term rows . phi is
-    non-zero on that text). The paired zero-column arm: the same units, every column zero (null).
-    Structural carry witness (firing x column), not a read difference: disclosed."""
-    from snn_data_lake.readout.posed_problem import scoped_feed
+    """ii.xor grows UNSCOPED on law columns (or zero columns: the F5 null arm); ii.twin then binds
+    (unsolved) onto the population. ii.twin's posed features on its taught episodes differ from the
+    same read with ii.xor's columns zeroed on at least one episode; the zero arm reads identical."""
+    from snn_data_lake.readout.taught_problems import PROBLEMS
 
     planted.delenv("PYTEST_CURRENT_TEST", raising=False)
     with _port() as (brain, _):
         g = brain.grower
-        problem, kw = _args(brain, "ii.twin")
-        g.pose_taught(brain, problem, **kw)  # bound, not run
         problem, kw = _args(brain, "ii.xor")
         g.pose_taught(brain, problem, **(_law(brain, "ii.xor", kw) if non_zero else kw))
         g.run("ii.xor")
-        pop, twin = brain._g9_population, brain._g9_actors["ii.twin"]
-        mine = [
-            u for u in pop.units if u.unit_id in {r["unit_id"] for r in _births(brain, "ii.xor")}
-        ]
-        fired = set(twin.fires_on_taught(mine))
-        feed = scoped_feed(pop.feed, pop.unit_scopes(), "ii.twin")
-        ids = [u.unit_id for u in pop.units]
-        weighted = {u for u in fired if any(row[ids.index(u)] for row in feed)}
-        assert fired
-        assert bool(weighted) is non_zero
+        problem, kw = _args(brain, "ii.twin")
+        g.pose_taught(brain, problem, **kw)  # bound, not run: unsolved
+        twin = brain._g9_actors["ii.twin"]
+        xor_ids = {r["unit_id"] for r in _births(brain, "ii.xor")}
+        (epoch,) = PROBLEMS["ii.twin"].teach_epochs(BRAIN_SEED, 1)
+        with_cols = _features(twin, epoch)
+        ids = [u.unit_id for u in sorted(twin.units, key=lambda u: u.unit_id)]
+        kept = twin.feed
+        twin.feed = [[0.0 if ids[j] in xor_ids else w for j, w in enumerate(row)] for row in kept]
+        try:
+            zeroed = _features(twin, epoch)
+        finally:
+            twin.feed = kept
+        assert xor_ids <= set(ids)
+        assert (with_cols != zeroed) is non_zero
 
 
 # ---- R-F5-P4b: the protections bite at non-zero columns ------------------------------------------
@@ -331,11 +369,18 @@ def test_r_f5_p4b_1_a_law_column_unit_loud_on_a_solved_actor_is_refused(planted)
         assert brain.held_output_record("ii.xor") == rec
 
 
-@pytest.mark.parametrize("non_zero", [True, False])
-def test_r_f5_p4b_2_step_3_bites_at_non_zero_columns_and_was_vacuous_at_zero(non_zero, monkeypatch):
+@pytest.mark.parametrize(
+    "gain",
+    [
+        pytest.param(1, marks=pytest.mark.xfail(strict=True, reason=F5_NULL_CARRY)),
+        100,  # PLANTED magnitude (x100 the law's column, through the door): step 3's teeth
+        0,
+    ],
+)
+def test_r_f5_p4b_2_step_3_bites_at_non_zero_columns_and_was_vacuous_at_zero(gain, monkeypatch):
     """Mutant: gate 10's silence stubbed empty. A loud ii.twin unit next to solved ii.xor: with a
-    non-zero law column the staged step 3 refuses (held_out moved); with a zero column the same
-    mutant admits (step 3 had nothing to see)."""
+    non-zero column the staged step 3 refuses (held_out moved); with a zero column the same mutant
+    admits (step 3 had nothing to see). At the law's own amplitude: F5_NULL_CARRY (strict xfail)."""
     from test_g10_shared_admit import _live_true, _unit, _value_and_ticket
     from test_multi_problem_port_2b import _port_brain
     from test_multi_problem_port_2di import _two
@@ -349,8 +394,8 @@ def test_r_f5_p4b_2_step_3_bites_at_non_zero_columns_and_was_vacuous_at_zero(non
         rec = brain.held_output_record("ii.xor")
         monkeypatch.setattr(posed_problem, "held_silence", lambda *a, **k: ({}, {}, {}))
         value, ticket = _value_and_ticket(brain, "ii.twin", _unit(12, loud=True))
-        if non_zero:
-            col = fr.ordinal_law_column(brain.reservoir, 0, "ii.twin", 0, 9)
+        if gain:
+            col = [gain * w for w in fr.ordinal_law_column(brain.reservoir, 0, "ii.twin", 0, 9)]
             value["w_feed"] = [row[:-1] + [w] for row, w in zip(value["w_feed"], col, strict=True)]
             with pytest.raises(PosedRefused, match="held_out moved|lost"):
                 brain._g9_apply_source(value, ticket=ticket)

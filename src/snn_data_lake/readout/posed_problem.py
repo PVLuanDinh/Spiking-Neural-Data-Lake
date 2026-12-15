@@ -1519,10 +1519,13 @@ def check_engine_binding(config):
     _need(
         type(config) is dict
         and (
-            set(config) == {"schedule", "projections"}
-            # G3 O4: a TRAIN pose's declared scope (validated at bind: growth_loop._check_o4_scope)
-            or set(config) == {"schedule", "projections", "scope"}
-            and type(config["scope"]) is dict
+            # G3 O4: a TRAIN pose's declared scope (validated at bind: growth_loop._check_o4_scope);
+            # F5 lift: a non-zero table's law block (recomputed at bind: feed_readout.check_feed_law)
+            {"schedule", "projections"}
+            <= set(config)
+            <= {"schedule", "projections", "scope", "feed_law"}
+            and type(config.get("scope", {})) is dict
+            and type(config.get("feed_law", {})) is dict
         ),
         "complete engine binding carrier",
     )

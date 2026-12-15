@@ -1624,6 +1624,7 @@ class Grower:
         k,
         allowed_block=None,
         scope=None,
+        feed_law=None,
         **loop,
     ):
         """One-grower T6b, the owner-binding line: pose `problem` on the Brain `owner` whose grower this is.
@@ -1694,6 +1695,18 @@ class Grower:
                 f"lifetime (k_max {values.k_max} x batch {batch} x floor(budget {budget} / {batch})); "
                 f"the table lacks ordinals {short[:3]}{'...' if len(short) > 3 else ''}"
             )
+        # F5 lift (route c, condition 4): Dale by ordinal is fixed by the LIFETIME batch, so a law block
+        # naming another batch or problem is refused here, before the binding and any birth
+        if feed_law is not None and (
+            type(feed_law) is not dict
+            or feed_law.get("batch") != batch
+            or feed_law.get("problem_id") != problem.id
+        ):
+            raise AdmissionRefused(
+                f"FEED_LAW_BATCH: problem {problem.id!r} grows in batches of {batch}; the law block "
+                f"names {feed_law.get('problem_id') if type(feed_law) is dict else feed_law!r} "
+                f"batch {feed_law.get('batch') if type(feed_law) is dict else None}"
+            )
         # G3 amendment (l): a generated id binds through the generated adapter (its own identity check)
         kind = (
             ServedGrowthAdapter
@@ -1710,6 +1723,7 @@ class Grower:
             projections=projections,
             allowed_block=SEED_BLOCK if allowed_block is None else allowed_block,
             **({} if scope is None else {"scope": scope}),
+            **({} if feed_law is None else {"feed_law": feed_law}),
         )
         loop.setdefault("resolve_problem", lambda pid: pid == problem.id)
         ledger.values = taught_values()  # after the owner binding: a refused binding sets nothing

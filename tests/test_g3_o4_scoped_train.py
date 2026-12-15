@@ -39,15 +39,17 @@ def _port(port=True):
             gc.collect()
 
 
-def _loud(kw):
-    """Non-zero feed columns (pytest-only today, F5) so a scoped unit's read is not vacuous."""
+def _loud(brain, pid, kw):
+    """Non-zero feed columns so a scoped unit's read is not vacuous. Since the F5 lift (12-15) a
+    non-zero table is drawn by join_law_ordinal.v1 and carries its law block (hand +-0.05 columns
+    before it)."""
+    from snn_data_lake.growth import feed_readout as fr
     from snn_data_lake.growth.grower import unit_batch
 
-    b = unit_batch(kw["unit_arm"], kw["k"])  # the LAST unit of every batch is the inhibitory one
-    kw["projections"] = {
-        k: {**v, "feed": [0.05 * (-1 if int(k) % b == b - 1 else 1)] * 256}
-        for k, v in kw["projections"].items()
-    }
+    batch = unit_batch(kw["unit_arm"], kw["k"])
+    kw["projections"], kw["feed_law"] = fr.apply_feed_law(
+        brain.reservoir, kw["factory"]["seed"], pid, batch, kw["projections"]
+    )
     return kw
 
 
@@ -128,7 +130,7 @@ def test_r_o4_4_a_scoped_twin_grows_beside_solved_xor_and_xor_is_untouched(plant
         g, held = _xor_solved(brain)
         rec, items = brain.held_output_record("ii.xor"), brain._g9_actors["ii.xor"].reader.solved
         problem, kw = _args(brain, "ii.twin")
-        g.pose_taught(brain, problem, **_loud(kw), **held, scope=SCOPE_TWIN)
+        g.pose_taught(brain, problem, **_loud(brain, problem.id, kw), **held, scope=SCOPE_TWIN)
         g.run("ii.twin")
         births = _births(brain, "ii.twin")
         assert births and all(r["scope"] == ["ii.twin"] for r in births)
@@ -161,7 +163,7 @@ def test_r_o4_6_carry_is_non_vacuous_to_a_declared_unsolved_id_and_zero_to_the_s
         g.pose_taught(brain, problem, **kw, **held)  # bound, not run: unsolved
         problem, kw = _args(brain, "c1d")
         scope = {"train": ["c1d", "ii.twin"], "served": []}
-        g.pose_taught(brain, problem, **_loud(kw), **held, scope=scope)
+        g.pose_taught(brain, problem, **_loud(brain, problem.id, kw), **held, scope=scope)
         g.run("c1d")
         births = {r["unit_id"] for r in _births(brain, "c1d")}
         assert births and all(r["scope"] == ["c1d", "ii.twin"] for r in _births(brain, "c1d"))
@@ -178,7 +180,7 @@ def test_r_o4_4_the_same_pose_unscoped_is_refused(planted):  # noqa: F811
     with _port() as (brain, _):
         g, held = _xor_solved(brain)
         problem, kw = _args(brain, "ii.twin")
-        g.pose_taught(brain, problem, **_loud(kw), **held)
+        g.pose_taught(brain, problem, **_loud(brain, problem.id, kw), **held)
         with pytest.raises(Exception, match="GATE10_HELD_SILENCE|backstop"):
             g.run("ii.twin")
             raise AssertionError("ran")
@@ -203,7 +205,7 @@ def test_r_o4_5_the_backstop_skip_reads_the_units_scope_not_a_blanket_off(plante
     with _port() as (brain, _):
         g, held = _xor_solved(brain)
         problem, kw = _args(brain, "ii.twin")
-        g.pose_taught(brain, problem, **_loud(kw), **held, scope=SCOPE_TWIN)
+        g.pose_taught(brain, problem, **_loud(brain, problem.id, kw), **held, scope=SCOPE_TWIN)
         # lens F1: the backstop itself, not the door
         with pytest.raises(
             Exception, match="backstop"
@@ -299,7 +301,9 @@ def test_r_o4_2_the_stamp_shrinks_after_a_solve_and_scopes_survive_a_restart(pla
             g.pose_taught(brain, problem, **kw, **held)  # bound, unsolved
             problem, kw = _args(brain, "c1d")
             scope = {"train": ["c1d", "ii.twin"], "served": []}
-            adapter = g.pose_taught(brain, problem, **_loud(kw), **held, scope=scope).learner
+            adapter = g.pose_taught(
+                brain, problem, **_loud(brain, problem.id, kw), **held, scope=scope
+            ).learner
             g.run("c1d")
             rows = json.dumps(_births(brain, "c1d"), sort_keys=True)
             probe = brain._g9_population.units[:1]
@@ -336,7 +340,7 @@ def test_r_o4_7_a_planted_scope_leak_is_refused_on_the_adapter_path(planted, mon
         g, held = _xor_solved(brain)
         rec, items = brain.held_output_record("ii.xor"), brain._g9_actors["ii.xor"].reader.solved
         problem, kw = _args(brain, "ii.twin")
-        g.pose_taught(brain, problem, **_loud(kw), **held, scope=SCOPE_TWIN)
+        g.pose_taught(brain, problem, **_loud(brain, problem.id, kw), **held, scope=SCOPE_TWIN)
         _leak(monkeypatch)
         with pytest.raises(PosedRefused, match="G9_SCOPE_LEAK: ii.xor"):
             g.run("ii.twin")
@@ -358,7 +362,9 @@ def test_r_o4_10_a_later_solve_of_an_in_scope_member_freezes_its_cold_firing_uni
         g.pose_taught(brain, problem, **kw, **held)  # bound, not run: unsolved
         problem, kw = _args(brain, "c1d")
         scope = {"train": ["c1d", "ii.twin"], "served": []}
-        adapter = g.pose_taught(brain, problem, **_loud(kw), **held, scope=scope).learner
+        adapter = g.pose_taught(
+            brain, problem, **_loud(brain, problem.id, kw), **held, scope=scope
+        ).learner
         g.run("c1d")
         first = {r["unit_id"] for r in _births(brain, "c1d")}
         pop, twin = brain._g9_population, brain._g9_actors["ii.twin"]
@@ -428,7 +434,7 @@ def test_o4_item_5_a_real_scoped_pose_declares_its_served_list_on_the_binding(pl
         g, held = _xor_solved(brain)
         problem, kw = _args(brain, "ii.twin")
         scope = {"train": ["ii.twin"], "served": ["gen.x"]}
-        g.pose_taught(brain, problem, **_loud(kw), **held, scope=scope)
+        g.pose_taught(brain, problem, **_loud(brain, problem.id, kw), **held, scope=scope)
         g.run("ii.twin")
         births = _births(brain, "ii.twin")
         assert births and all(r["scope"] == ["gen.x", "ii.twin"] for r in births)

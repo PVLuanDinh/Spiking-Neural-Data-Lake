@@ -203,6 +203,7 @@ def test_a_served_sitting_on_a_port_copy_carries_train_units_and_judges_only_the
     ]
     assert receipt["multi_problem_port"] is True
     assert receipt["judge_skipped"] == ["ii.xor"]
+    assert receipt["not_retention"] == ["ii.xor"]  # F5 lift: R-F5-EXAM label
     assert receipt["units_admitted"] > 0  # the served id grew on the shared population
     # N40 rate lever: the return port's (founder's) rate is recorded beside examinee_reader_lr
     assert receipt["port_rule_lr"] == train_port_lr  # the founder's (TRAIN's) port rate

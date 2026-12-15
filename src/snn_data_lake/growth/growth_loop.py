@@ -1131,9 +1131,10 @@ def staged_pair_dphi(actor, episodes, pairs, unit=None, col=None):
 # ---- unit-source part 2: THE src column producer (DESIGN g3-unit-output-path r1 sec 4 + 11) ------
 COLUMN_RULE, COLUMN_L, COLUMN_F0 = "witness_lines_v1", 8, 0.5
 COLUMN_LABEL = "column by witness sensitivity (heuristic); L=8, f0=0.5 chosen, not derived"
-#: 11.7: bind_engine's caller-supplied non-zero projections are test-only; the column rule is the
-#: one src producer of a grown unit's feed column
-PROJECTIONS_TEST_ONLY = True
+#: 11.7's PROJECTIONS_TEST_ONLY (bind_engine's non-zero projections test-only) RETIRED 2026-12-15 by
+#: the F5 lift (f5-feed-column-lift-DESIGN-1215.md route c, A+B): a non-zero table is drawn by
+#: join_law_ordinal.v1 and recomputed at bind, and the live home refuses it at bind and at boot
+FEED_COLUMNS_LIVE_REFUSED = True
 
 
 def column_from_sensitivity(d, *, n, L=COLUMN_L, f0=COLUMN_F0, dale=None):
@@ -2030,14 +2031,19 @@ class CanonicalGrowthAdapter:
         projections,
         allowed_block=SEED_BLOCK,
         scope=None,
+        feed_law=None,
     ):
         """Bind the actual canonical owner, never a lookalike or a second learner. `scope` (G3 O4):
         a TRAIN pose's declared scope on a port Brain (see bind_engine)."""
         adapter = cls(owner.brain._ixn, problem, seed=factory["seed"], allowed_block=allowed_block)
-        adapter.bind_engine(owner, factory, teach_schedule, projections, scope=scope)
+        adapter.bind_engine(
+            owner, factory, teach_schedule, projections, scope=scope, feed_law=feed_law
+        )
         return adapter
 
-    def bind_engine(self, owner, factory, teach_schedule, projections, *, scope=None):
+    def bind_engine(
+        self, owner, factory, teach_schedule, projections, *, scope=None, feed_law=None
+    ):
         """Freeze supplied schedules/routing in the existing typed factory carrier.
 
         No schedule or projection is generated here. Births remain G3/G7 rows
@@ -2048,6 +2054,11 @@ class CanonicalGrowthAdapter:
         Every birth of this pose is then stamped with the owner plus the declared ids still unsolved
         (`birth_extra`). Refused (O4_SCOPE_REFUSED) off a port Brain, on the live home, on a served
         adapter, malformed, without the owner, or naming an id solved at bind. None: unchanged.
+
+        `feed_law` (F5 lift, f5-feed-column-lift-DESIGN-1215.md route c): a non-zero feed table
+        carries a join_law_ordinal.v1 block, frozen into the binding config and RECOMPUTED here
+        (feed_readout.check_feed_law); no block = every column zero. Non-zero columns are refused on
+        the live home (FEED_COLUMN_LIVE, fail-closed) and on a served adapter.
         """
         from snn_data_lake.engine.brain import Brain
         from snn_data_lake.instruments.joint_mask_search import RetentionSets
@@ -2111,15 +2122,6 @@ class CanonicalGrowthAdapter:
                 and type(entry["return"]) is list,
                 "G9_POOL256_WIDTH: explicit projection column required",
             )
-            # unit-source part 2 (11.7): a caller-supplied NON-ZERO feed column is test-only; the
-            # witness column rule is the one src producer (live grown units keep zero columns until
-            # Luan's first-restart ask)
-            _need(
-                not PROJECTIONS_TEST_ONLY
-                or not any(entry["feed"])
-                or "PYTEST_CURRENT_TEST" in os.environ,
-                "PROJECTIONS_TEST_ONLY: a non-zero caller feed column outside tests",
-            )
             _need(
                 all(
                     type(row) is dict and set(row) == {"source", "sign", "weight", "delay"}
@@ -2127,6 +2129,18 @@ class CanonicalGrowthAdapter:
                 ),
                 "explicit return descriptors required",
             )
+        # F5 lift (route c, A+B 2026-12-15; replaces 11.7's test-only clause): non-zero columns
+        # are for scratch, instrument and exam-copy homes; the live home is Luan's own yes
+        non_zero = any(any(entry["feed"]) for entry in projections.values())
+        _need(
+            not (FEED_COLUMNS_LIVE_REFUSED and non_zero and owner._g9_on_live_home()),
+            "FEED_COLUMN_LIVE: non-zero feed columns are for scratch, instrument and exam-copy "
+            "homes only; live is Luan's own yes",
+        )
+        _need(
+            feed_law is None or not self.served,
+            "FEED_LAW_MISMATCH: a served adapter binds zero feed columns only",
+        )
         if scope is not None:
             _check_o4_scope(owner, self.problem.id, scope, served=self.served)
         if self.served and owner._g9_port_mode:  # O4 served pin (design r0 item 5)
@@ -2153,6 +2167,8 @@ class CanonicalGrowthAdapter:
             }
         if scope is not None:
             config["scope"] = copy.deepcopy(scope)
+        if feed_law is not None:
+            config["feed_law"] = copy.deepcopy(feed_law)
         config_source = json.dumps(config, sort_keys=True, separators=(",", ":"), allow_nan=False)
         bound_factory = copy.deepcopy(factory)
         if "engine_binding" in bound_factory:
@@ -2162,6 +2178,9 @@ class CanonicalGrowthAdapter:
             )
         else:
             bound_factory["engine_binding"] = config
+        from snn_data_lake.growth.feed_readout import check_feed_law
+
+        check_feed_law(feed_law, projections, owner.reservoir, self.problem.id, factory["seed"])
         posed_source({"op": "bind", "problem_id": self.problem.id, "factory": bound_factory})
         with owner._r2_lock:
             _need(owner._r2_fault is None, "common all-learning latch is closed")
@@ -2941,6 +2960,7 @@ class ServedGrowthAdapter(GeneratedGrowthAdapter):
         projections,
         allowed_block=SEED_BLOCK,
         scope=None,
+        feed_law=None,
     ):
         adapter = cls(
             owner.brain._ixn,
@@ -2949,7 +2969,9 @@ class ServedGrowthAdapter(GeneratedGrowthAdapter):
             schedule=teach_schedule,
             allowed_block=allowed_block,
         )
-        adapter.bind_engine(owner, factory, teach_schedule, projections, scope=scope)
+        adapter.bind_engine(
+            owner, factory, teach_schedule, projections, scope=scope, feed_law=feed_law
+        )
         return adapter
 
     def has_served_epoch(self):
