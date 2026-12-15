@@ -337,3 +337,30 @@ order of the K lines and the seen K = 4 partials disclosed, thin 25/24 pass disc
 returns the forced units checked and fails a KEEP PORT row with no unit (red test); section 7 says the red covers
 witness 0 only when PORT solves at U = 1; (3) a REFUSED row appends None to `witness_kept` so the lists stay in
 step; (4) stale section 14 text marked superseded, the KEEP claim named in section 7, r4-at-K=4 rows never pooled.
+
+## 14.3 Dev look r4 (K = 2, KEEP, 9e3), seeds 10584-10591, report-only (2026-12-15 01:03Z-03:00Z): REFUSED (uninformative)
+
+Rows: `dev/r4-k2-keep-dev-rows.jsonl` (40 of 40; instrument head b9d7fe6d code, run via `dev/run_one_cell_r4.py`;
+a first start was cut by a cloud restart, its one row is archived, never pooled). `reading()` on the rows:
+`{'keep_holds': {'holds': True, 'units': 8}, 'port_solved': 8, 'reading': REFUSED, 'why': 'uninformative: 1/8 CORRECT'}`.
+
+| cell | solved (of 8) | kept-witness reach (first unit) | units with an OR of 2 (of 64) |
+|---|---|---|---|
+| PORT | 8 (U = 1, future read too) | 1 on every seed | 0 |
+| CORRECT | 1 (10589, U = 37) | 7 of 8 (6, 7, 10, 14, 17, 18, 21) | 24-39 |
+| POS-SHUFFLED | 0 | 1 of 8 (10591, 18) | 32-43 |
+| INCAPABLE | 0 | (INCAPABLE pair kept on 6 of 8: they tie with decoys at 0) | 33-42 |
+| INCAPABLE-SHUFFLED | 0 | report-only | 33-43 |
+
+What it shows:
+- KEEP does its job: `keep_holds` holds (each forced witness kept ALONE, 8 forced units; PORT solves at U = 1 so
+  witness 1's unit is never grown) and the kept-witness reach separates as the kernel's does (7/8 vs 1/8).
+- The learner still does not turn reach into a solve: CORRECT kept a witness by unit 6-21 on 7 seeds and solved
+  on 1. Worse than r3 (2/8), and the rows say why: KEEP keeps every tie, and most draws tie (two decoys both at
+  0 or both at 0.25), so about 35 of 64 units are an OR of two decoys -- each a noisier feature than r3's relay.
+  Lens A fold 5 predicted this within-unit dilution; it is measured here.
+- So the readout's dilution floor (section 13) is still what blocks T2's positive control, and KEEP's ties add to
+  it. Two levers stay outside this row: a label-free tie-break (keep one draw, e.g. the lowest id -- a one-line
+  change to KEEP, but not re-run here: no retuning after a look without a new written rule), and a selective
+  readout (G5). The port's weighted / AND combining stays OPEN. T2 stays parked; nothing is deleted.
+- 10584-10591 are now exposed at r4 too; 10410-10417 are untouched.
