@@ -314,6 +314,54 @@ the 1e-15 anticausal step. That fact is now DISCLOSED: PD-P2 shows that the inst
 weight that is present. It does not show that a taught return learns on a plain actor, which the ruling says it
 cannot do.
 
+## 7. Composite D2 population driver: design r0 (2026-12-15, pre-data; for the readers)
+
+**The composite that exists.** G10's alpha route (`tests/test_g10_alpha_route.py`; `posed_problem.composite_sources`,
+the factory keys `composite`, `credit` unit_error_v1, `answer` out_v1) binds:
+- **Q = c1d** as a composite actor over the parts **ii.xor and ii.twin**;
+- Q's return rows come from the KEYED sources `part:label`. These are the parts' readout answers, delivered at pinned
+  offsets inside Q's event through `delivered`. That is the in-event causal pre the plain-actor ruling (5f) found
+  missing;
+- Q's own labels carry no return row.
+
+c1d is also the problem G3's ruling put counted D2 on, so the composite fits that ruling without moving P again.
+
+**What changes in meaning (must be stated in the amendment).** On a composite, the return is CROSS-ACTOR: the parts'
+label neurons feed Q's grown units. D.6's return was the actor's own readout neurons feeding its own grown units.
+PD-R4 on a composite therefore asks whether neutering the parts' delivered answers on Q's return rows changes Q's
+next answer and next attempt, compared with a time-shuffled delivery. A MET credits the return path only in that
+cross-actor form, on c1d.
+
+**Driver r0, option D-a (buildable now, recommended for the dev gate).**
+1. Throwaway Brain; parts ii.xor and ii.twin grown by G3's `pose_taught` (plain actors, BATCH9, k 8), on the seed's
+   own G3 block seed.
+2. Q = c1d bound as a composite (`credit` unit_error_v1, `answer` out_v1 with `m_out` and `out_rule` from the alpha
+   row's pinned values). Q's units: Q has no G3 growth path. In r0 they are G10's CONSTRUCTED unit form (born by the
+   admission door with a birth row), so `strict_targets` passes on Q's labelled units.
+3. Teach Q on its own c1d schedule, through `learn_part_d_episode` with `part_events`.
+4. Arms on Q:
+   - INTACT, NEUTER (`return_neutered`), ZERO, LATE;
+   - TSHUF: the delivered packets are circularly shifted across Q's events by floor(n/2), at the pinned offsets.
+     This is the twin replay, because `delivered` is a real route on a composite (5b item 1's posed-channel gap
+     closes here).
+
+   Both channels are read: Q's next chat answer and Q's posed re-attempt on c1d's held items.
+5. Dev gate on 9520 only, before anything else. All of these must hold:
+   - Q's return weights move past 1e-6;
+   - out is above 0 on some unit;
+   - TSHUF is material by the effect rule;
+   - INTACT is not equal to NEUTER on at least one channel.
+
+   If any fails, STOP and amend; no counted seed runs.
+
+**Option D-b (owed, not buildable today).** Q's units GROWN for c1d by a composite growth path. That needs G3/G10 code
+(pose_taught grows plain canonical problems only). r0 does not wait for it. A MET under D-a is labelled
+"constructed Q units, grown parts".
+
+**Still owed after r0:** the posed-channel positive control (11526-11533) on the composite, which `delivered` now makes
+buildable; the counted D2 amendment, which freezes m, the floor, the population clause, the cross-actor narrowing
+and the D.4 cell change; and the cost per seed, measured on the dev seed.
+
 ## 5a. Review record
 
 r0 (6f0b29bb) was read by two reviewer subagents.
