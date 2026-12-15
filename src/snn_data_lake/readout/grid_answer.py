@@ -11,8 +11,10 @@ absolute position are not in the frame.
 
 ANSWER (GB). GridReader: ten readout neurons (colours 0-9) over the cell's features, trained by the brain's
 surviving readout rule OnlineReadout.learn (the normalised delta rule). Arm "reservoir" (the engine claim)
-reads phi, the reservoir's response to the frame with its carriers reset before every cell (the pilot's
-better form), so phi depends only on the frame and is computed once per distinct frame. Arm "percept" is a
+reads phi, the reservoir's response to the frame with its carriers reset before every cell. Ground (design
+r2, an engine property, not a benchmark pick): a cell's answer must not depend on the order the cells are
+scanned or on which grid was read before (scan-order invariance, red R11); so phi depends only on the frame
+and is computed once per distinct frame. What the frame cannot see, carried state cannot supply either. Arm "percept" is a
 control that reads the frame itself. Teaching stops at the first pass that reproduces every demo output,
 else at MAX_PASSES (a named P1 debt, owed to P4d's running-baseline budget). Answering never learns.
 Attempt 2 = attempt 1 with its least-confident cell set to that cell's second-ranked colour (first such
@@ -156,7 +158,8 @@ def _cells(shape):
 
 
 def teach(reader, pool, demos, arm, cache):
-    """Teach the demos until every demo output is reproduced, else MAX_PASSES. Returns the passes run."""
+    """Teach the demos until every demo output is reproduced, else MAX_PASSES.
+    Returns (passes run, whether every demo output is reproduced)."""
     enc = GridInputMap()
     rows = [
         (_features(pool, arm, enc.apply(i, r, c), cache), o[r][c])
@@ -167,8 +170,8 @@ def teach(reader, pool, demos, arm, cache):
         for s, colour in rows:
             reader.learn(s, colour)
         if all(int(torch.argmax(reader.scores(s))) == colour for s, colour in rows):
-            return p
-    return MAX_PASSES
+            return p, True
+    return MAX_PASSES, False
 
 
 def answer(reader, pool, test_input, shape, arm, cache):
@@ -199,8 +202,9 @@ def answer(reader, pool, test_input, shape, arm, cache):
 def answer_grid_task(pool, demos, tests, arm="reservoir"):
     """Teach a fresh reader on `demos` [(in, out), ...] and answer each grid in `tests`.
 
-    Returns (results, percepts): one dict per test input ({"attempts", "confidence", "shape", "passes"}
-    or {"refused": reason}) and the number of distinct frames read. Drives `pool` (hand in a copy)."""
+    Returns (results, frames): one dict per test input ({"attempts", "confidence", "shape", "passes",
+    "demo_solved"} or {"refused": reason}) and the number of distinct frames read. Drives `pool` (hand
+    in a copy)."""
     if arm not in ARMS:
         raise GridRefused(f"REFUSED: unknown arm {arm!r}")
     if type(demos) not in (list, tuple) or not demos:
@@ -219,9 +223,9 @@ def answer_grid_task(pool, demos, tests, arm="reservoir"):
             results.append({"refused": str(exc)})
             continue
         if passes is None:
-            passes = teach(reader, pool, demos, arm, cache)
+            passes, solved = teach(reader, pool, demos, arm, cache)
         out = answer(reader, pool, t, shape, arm, cache)
-        out.update(shape=shape, passes=passes)
+        out.update(shape=shape, passes=passes, demo_solved=solved)
         results.append(out)
     return results, len(cache)
 

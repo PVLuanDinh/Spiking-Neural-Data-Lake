@@ -1,0 +1,45 @@
+import numpy as np, random
+from snn_data_lake.engine.brain import make_reservoir
+pool=make_reservoir(0)
+NB=[(0,0),(-1,0),(1,0),(0,-1),(0,1)]
+def frame(g,r,c):
+    H,W=len(g),len(g[0]); x=np.zeros(64)
+    for k,(dr,dc) in enumerate(NB):
+        rr,cc=r+dr,c+dc; col=g[rr][cc] if 0<=rr<H and 0<=cc<W else 10
+        x[k*11+col]=1
+    return x
+class Delta:
+    def __init__(s,L): s.b=np.zeros((L,10))
+    def learn(s,x,y):
+        lr=1.0/(x@x+1); z=x@s.b; p=np.exp(z-z.max()); p/=p.sum(); p[y]-=1; s.b-=lr*np.outer(x,p)
+    def infer(s,x): return int(np.argmax(x@s.b))
+R=random.Random(0)
+rules={
+ "recolour":lambda g:[[(v+3)%10 for v in row] for row in g],
+ "identity":lambda g:[row[:] for row in g],
+ "left-neighbour":lambda g:[[row[c-1] if c>0 else row[c] for c in range(len(row))] for row in g],
+}
+for rn,rule in rules.items():
+  def task(n=3):
+      g=[[R.randrange(10) for _ in range(n)] for _ in range(n)]; return g,rule(g)
+  demos=[task() for _ in range(5)]; tests=[task() for _ in range(20)]
+  for form in ("carried","reset"):
+   for feat in ("x","phi","x+phi"):
+    def sweep(g):
+        out=[]
+        for r in range(len(g)):
+            for c in range(len(g[0])):
+                x=frame(g,r,c)
+                if form=="reset": pool.reset_carriers()
+                phi=pool.percept(x); out.append({"x":x,"phi":phi,"x+phi":np.concatenate([x,phi])}[feat])
+        return out
+    ro=Delta({"x":64,"phi":256,"x+phi":320}[feat])
+    for ep in range(40):
+        for gi,go in demos:
+            for x,y in zip(sweep(gi),[v for row in go for v in row]): ro.learn(x,y)
+    cells=n=ex=0
+    for gi,go in tests:
+        pred=[ro.infer(x) for x in sweep(gi)]; ys=[v for row in go for v in row]
+        cells+=sum(a==b for a,b in zip(pred,ys)); n+=len(ys); ex+=pred==ys
+    if feat!="x+phi" and form=="reset": continue
+    print(rn,form,feat,"cell",round(cells/n,3),"exact",ex/20)

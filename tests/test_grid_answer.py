@@ -92,6 +92,7 @@ def test_r3_bottleneck_two_cells_away_is_not_representable():
     got = results[0]["attempts"][0][0]
     assert got[3] != out[0][3] or got[8] != out[0][8]
     assert results[0]["passes"] == ga.MAX_PASSES  # the demo itself can never be reproduced
+    assert results[0]["demo_solved"] is False
 
 
 def test_r4_planted_reader_reads_identity_on_both_arms(pool):
@@ -179,6 +180,32 @@ def test_r8_neuter_changes_the_reservoir_arm(pool):
     assert (a["attempts"], a["confidence"]) != (b["attempts"], b["confidence"])
 
 
+def test_r11_scan_order_invariance(pool):
+    """A cell's reservoir features do not depend on the scan order or on the grid read before: the
+    frames of a grid read row-major and in reverse give the same phi per frame. Reachable red: the
+    same read without the per-cell carrier reset (the carried form) does depend on the order."""
+    g = _grid(random.Random(8), 4, 4)
+    enc = ga.GridInputMap()
+    frames = [tuple(enc.apply(g, r, c)) for r in range(4) for c in range(4)]
+
+    def read(order, reset):
+        p, out = copy.deepcopy(pool), {}
+        for f in order:
+            if reset:
+                p.reset_carriers()
+            out[f] = np.asarray(p.percept(np.asarray(f, dtype=np.float64)))
+        return out
+
+    fwd, rev = read(frames, True), read(frames[::-1], True)
+    assert all(np.array_equal(fwd[f], rev[f]) for f in frames)
+    cache = {}
+    for f in frames[::-1]:
+        ga._features(copy.deepcopy(pool), "reservoir", f, cache)
+    assert all(np.array_equal(cache[f], fwd[f]) for f in frames)
+    cf, cr = read(frames, False), read(frames[::-1], False)
+    assert not all(np.array_equal(cf[f], cr[f]) for f in frames)
+
+
 def test_r10_attempt_two_moves_the_least_confident_cell(pool):
     demos, t, _ = _task(_recolour, 2, 7)
     (out,), _ = ga.answer_grid_task(copy.deepcopy(pool), demos, [t])
@@ -201,6 +228,7 @@ def test_teach_stops_at_the_solved_predicate():
     demos = [([[1, 2]], [[4, 5]])]
     results, frames = ga.answer_grid_task(None, demos, [[[1, 2]]], arm="percept")
     assert results[0]["passes"] < ga.MAX_PASSES and frames == 0
+    assert results[0]["demo_solved"] is True
     assert results[0]["attempts"][0] == [[4, 5]]
 
 
@@ -214,6 +242,23 @@ def test_unknown_arm_and_empty_demos_refused(pool):
 def test_arc_score_bare_engine_flag_refused(capsys):
     mod = _arc_score()
     assert mod.main(["evaluation", "--engine"]) == 2
+
+
+def test_arc_score_engine_refuses_evaluation_without_prereg(tmp_path):
+    mod = _arc_score()
+    (tmp_path / "evaluation").mkdir()
+    assert mod.main(["evaluation", "--engine", str(tmp_path / "h"), "--data", str(tmp_path)]) == 2
+    missing = str(tmp_path / "none.md")
+    argv = [
+        "evaluation",
+        "--engine",
+        str(tmp_path / "h"),
+        "--data",
+        str(tmp_path),
+        "--prereg",
+        missing,
+    ]
+    assert mod.main(argv) == 2
 
 
 def _arc_score():

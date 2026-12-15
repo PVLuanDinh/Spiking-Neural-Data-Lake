@@ -1,4 +1,4 @@
-# Grid in, grid out: the brain reads colour grids and answers with a grid -- DESIGN r1, 2026-12-15
+# Grid in, grid out: the brain reads colour grids and answers with a grid -- DESIGN r2, 2026-12-15
 
 Luan, 2026-12-15 21:22Z: "Make the brain read grids and produce a grid". Consumer: the ARC re-cut of the
 engine test ladder (PR 106), plan rows GA / T143 (grid in) and GB / T144 (grid out), dated block after G11
@@ -48,9 +48,11 @@ Arms: `reservoir` (default, the engine claim: s = phi of the reservoir for that 
 `percept` (control: s = the 64-wide frame). Both are reported by the ladder; the arc_bench adapter and
 `tools/arc_score.py --engine` reach `reservoir` only.
 
-Reservoir form, from the pilot: carriers reset before EVERY cell (reset-per-cell beat carried on all three
-toy rules, 0.672 / 0.633 / 0.444 cells vs 0.494 / 0.561 / 0.389). So phi depends only on the frame; it is
-computed once per distinct frame and cached, and teaching passes rerun only the reader.
+Reservoir form: carriers reset before EVERY cell. Ground (r2, an engine property, not the pilot): a cell's
+answer must not depend on the order cells are scanned or on the grid read before (scan-order invariance,
+red R11). So phi depends only on the frame; it is computed once per distinct frame and cached, and teaching
+passes rerun only the reader. (r1 cited the recolour pilot for this; that rule is ladder level A1's family,
+so under Luan's 2026-12-15 direction it may not choose an interface value: section 10.)
 
 Live brain untouched: the sweep runs on `copy.deepcopy(brain.reservoir)` (KernelLsmPool defines
 `__deepcopy__`), the same parameters, joins and encoder, so the live reservoir's carriers, count,
@@ -104,6 +106,7 @@ on it generalises worse. The design does not hide this by making `percept` the a
 - R8 neuter: a reservoir whose phi is replaced by zeros changes the `reservoir` arm's answers.
 - R9 shape: mixed demo shapes -> "shape not supported"; shared output shape -> that shape.
 - R10 attempt 2 differs from attempt 1 in exactly one cell, the least-confident (row-major on ties).
+- R11 scan-order invariance: phi per frame is identical read row-major or reversed; the carried form fails it.
 - Tests build brains only with persist=False under a scratch NORD_HOME and SNDL_LIVE_HOME_GUARD=1.
 
 ## 6. Registration and gates
@@ -137,3 +140,42 @@ B7 adapter in tools. Plan row GA's bottleneck and lossless reds adopted (R2, R3)
 adopted. One deviation from GA's row text: grid percepts do not enter through `percept_source` (the wake
 tick), because a wake tick discards phi and would count grid cells as wake percepts; GA's hook SHAPE
 (apply/reset/record, new schema, 64 wide) is kept.
+
+## 10. r2: Luan's direction of 2026-12-15 (no training for the benchmark; a step towards AGI and RSI)
+
+Luan, 21:58Z: "Do not train the brain for the benchmark but rather refine a solution using the engine to help it
+solve problems dynamically"; 22:00Z: "The goal is for the brain to be a step towards true AGI and Recursive Self
+Improvement using the SNDL Engine".
+
+Complies today: nothing is fitted to ARC ahead of time. The frame is a fixed code (no weights); the reader starts
+at zero for every task and learns only from that task's own demos at test time, by the brain's existing delta
+rule; test inputs are read with learning off; the percept arm is a control the scorer cannot reach; the engine
+scorer refuses the evaluation split without an existing pre-registration (`tools/arc_score.py --prereg`), and
+the symbolic solver is imported only on the non-engine path. The grid path never reaches the chat route that
+sends "arc:" lines to the symbolic ArcExpert (`readout/` may not import `reasoning/`; the import gate asserts it).
+
+Would count as training for the benchmark, and is removed or barred: (1) r1 chose the per-cell carrier reset from
+a recolour pilot (A1's family): re-grounded on scan-order invariance with red R11; (2) any value tuned on ladder
+or ARC tasks: none is (table below); (3) reading held-out ARC tasks before a reading is fixed: refused.
+
+Source of every interface value:
+
+| Value | Source |
+|---|---|
+| 1..30 sides, colours 0-9 | the ARC task format |
+| WIDTH 64 | `reservoir/recurrent_pool.py` N_IN |
+| 5 places (cell + 4 neighbours) x 11 symbols | the largest neighbourhood whose one-hot fits 64 distinct lines (55); distinct lines because a mixed projection loses the cell (decode pilot on uniform random cells, not ARC tasks) |
+| delta rule and its step | `OnlineReadout` as built (MU 1.0, its own P1 record) |
+| MAX_PASSES 40 | none: a named P1 debt, to become P4d's running-baseline budget |
+| attempt-2 rule, tie rules | fixed with the ladder before any data |
+| shape rule | plan row GB |
+| per-cell carrier reset | scan-order invariance (R11) |
+
+The gap against the direction, stated plainly: a fresh scratch reader per task is NOT yet the engine. It selects no
+existing units, grows none, composes nothing from earlier solved tasks and keeps nothing (P4b), so it cannot get
+better from one grid task to the next. That is the part that would make this a step towards AGI and RSI. The
+owed row (proposed, not built here; it touches G3 growth, G10 rung C selection and P4b, so it is a plan
+question): a grid task is posed as an engine problem; the brain first tries the readers it already holds for
+earlier grid problems (select first), grows a new reader or units only when none reproduces the demos (grow
+only if needed), and keeps every solved grid reader in the lake (never forget), with the ladder reading whether
+task N+1 is solved with fewer demos or passes than a fresh brain (the measure of self-improvement).

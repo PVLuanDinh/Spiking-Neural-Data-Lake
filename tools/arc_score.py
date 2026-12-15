@@ -17,6 +17,8 @@ Usage:
                Download: https://github.com/fchollet/ARC-AGI/archive/refs/heads/master.zip
   --engine HOME  score the LEARNING brain instead (GA/GB, readout/grid_answer.py, its reservoir arm only),
                built with persist=False under the scratch home HOME (never the live home). Report only.
+               The engine never reads the evaluation split without --prereg FILE (an existing
+               pre-registration): no looking at held-out tasks before the reading is fixed.
 """
 
 import os
@@ -28,7 +30,6 @@ _ROOT = os.path.abspath(os.path.join(_HERE, ".."))
 sys.path.insert(0, os.path.join(_ROOT, "src"))
 
 from snn_data_lake.reasoning import arc_bench  # noqa: E402
-from snn_data_lake.reasoning.arc_solver import make_solver  # noqa: E402
 
 USAGE = (
     "usage: python tools/arc_score.py <training|evaluation> [limit] [--data DIR] [--engine HOME]"
@@ -66,6 +67,7 @@ def main(argv=None):
         print(USAGE)
         return 2
     engine_home = pop_opt(argv, "--engine", None)
+    prereg = pop_opt(argv, "--prereg", None)
     if not argv:
         print(USAGE)
         return 2
@@ -95,7 +97,18 @@ def main(argv=None):
         )
         return 0
 
+    if (
+        engine_home is not None
+        and split == "evaluation"
+        and not (prereg and os.path.isfile(prereg))
+    ):
+        print(
+            "REFUSED: the engine reads the evaluation split only with --prereg FILE (an existing file)"
+        )
+        return 2
     if engine_home is None:
+        from snn_data_lake.reasoning.arc_solver import make_solver
+
         solver = make_solver(node_budget=4000, time_budget=5.0)
     else:  # a scratch home: the brain is built and read there, the live home refused
         os.environ["NORD_HOME"] = os.path.abspath(engine_home)
