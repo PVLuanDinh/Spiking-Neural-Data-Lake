@@ -129,8 +129,9 @@ def test_red_static_nothing_else_writes_the_field_or_a_label_neurons_rate():
         "instruments/g10_arms.py",  # the SELECTOR's own rate (a chooser value), not a neuron's
         "plasticity/eligibility_algebra.py",  # a self-check case on its own fresh neuron
         "plasticity/meta_plasticity.py",  # its own private unit's neuron, never the learner's
-        # G3 N37.0 (g3-n37-reader-rate-path-DESIGN-1215.md r1 F5, 2026-12-15; PENDING G10's dated
-        # line): the posed reader's bound rate, at bind only, in ONE helper (set_reader_rate)
+        # G3 N37.0 (g3-n37-reader-rate-path-DESIGN-1215.md r1 F5, 2026-12-15; adopted by G10's
+        # dated line N38.5): the posed reader's bound rate, at bind only, in ONE helper
+        # (set_reader_rate; callers __init__ and bound_m_r's throwaway learner)
         "readout/posed_problem.py",
     }, rates
     from snn_data_lake.readout import posed_problem

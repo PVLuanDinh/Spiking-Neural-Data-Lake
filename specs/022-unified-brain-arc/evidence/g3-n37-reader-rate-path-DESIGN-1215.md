@@ -115,3 +115,27 @@ BLOCKED. Nothing here is a measurement. No edit to plasticity_rule_stack.py, no 
   with lr, so this does not isolate the m_r floor); pa1's "lr only through m_r" is a source pin only; the
   saturation report is NOT produced. B8: a bind made before `adopt` in the same boot is unstamped.
 - F3 witness (`examinee_reader_lr`) is (m)'s build; G10's `_sit` check is G10's. N37.8 stays unmet until both.
+
+## N38 witness and the N38.7 ruling at 7b5b31280 (2026-12-15; lenses A and B, both CONFIRM WITH CHANGES)
+- Built: reds 3f93a2c8e, build 7b5b31280. `posed_problem.bound_reader_lr(actor)` returns the factory's stamped
+  `reader_lr` itself (never recomputed, reads no settings; None when the bind carried none) and refuses
+  READER_LR_WITNESS when the learner or any label neuron no longer holds it. `engine_generation.reader_witness(actor)`
+  = `{"examinee_reader_lr": that}`. Both lenses ran G10's `check_reader_rate` (0298979cc) on its JSON output: 0.1+0.2
+  passes exactly, None without a rate passes, None on a `cap4d` id refuses. Mutants (return learner.lr, check one
+  neuron, recompute from m_r, constructor rate when unbound) fail the reds.
+- Facts at 7b5b31280: (iv) BUILT; (v) BUILT (stamp journaled with the factory, replay re-enters `__init__`,
+  restore checked; no path re-rates a bound actor); (iii) NOT BUILT AS WORDED: the helper has no caller, and
+  `examinee_session` still answers through the chat learner with no witness field. The writer, and a red that every
+  receipt carries the key (None included) and that it comes from the answering actor, are (m)'s. Fails closed until
+  then (G10 voids a `cap4d` receipt without the key). The 7b5b31280 subject's "writes" means "returns".
+- RULING (A and B): the path (door stamp, `bound_m_r`, READER_LR_RESTORE, one-way per actor) MEETS N37.0 and the
+  `m_r` reconciliation WITH CONDITIONS: (a) the F6 re-pose red once its fixture is fixed; (b) (m)'s pose builds m_r
+  with `bound_m_r(labels, seed, brain.posed_reader_lr())` (no production caller yet; a mismatch refuses) and a
+  per-arm parity red (`bound_m_r` builds `cells._learner`, not the actor's own reader) before use; (c) (m) states
+  which actor a receipt witnesses and whether each sitting binds fresh: a carried actor bound at an older rate, or
+  a bind made before `adopt` in the same boot, gives a witness unequal to the rate in force and G10 VOIDs the seed
+  (fail-safe; N38 should say this VOID is by design, so carried `cap4d` sittings cannot run after a rate change);
+  (d) N38.6's G10-side red covers a sitting that binds nothing under an off-menu setting (G3 refuses at bind only).
+- LOW, disclosed: `posed_reader_lr` floats a bool (G10's settings validation must refuse it upstream); N38.5's
+  "one site" = one helper with two callers (`__init__`, `bound_m_r`'s throwaway learner); the read-sites comment no
+  longer says PENDING (this commit); 83c3cc321's "reaches the posed reader" holds for binds after `adopt` only.
