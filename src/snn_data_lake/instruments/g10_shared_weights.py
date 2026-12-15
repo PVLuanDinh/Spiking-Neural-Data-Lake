@@ -1076,7 +1076,7 @@ def arm_run(seed, pid, arm_name, *, block=None, epochs=None):
     import tempfile
 
     from snn_data_lake.growth.growth_loop import BudgetValues, Ledger, make_admission
-    from snn_data_lake.growth.placement import DENSITY_FIXTURE_PER_MM2
+    from snn_data_lake.growth.placement import DENSITY_ASSUMED_PER_MM2
     from snn_data_lake.instruments import capacity_family as cf
     from snn_data_lake.instruments import growth_campaign as gc
 
@@ -1089,7 +1089,7 @@ def arm_run(seed, pid, arm_name, *, block=None, epochs=None):
     admission = make_admission(
         site=(0.5 / 14, 1.5 / 4),  # G3's own test values
         centre_um=(0.0, 0.0),
-        density_per_mm2=DENSITY_FIXTURE_PER_MM2,
+        density_per_mm2=DENSITY_ASSUMED_PER_MM2,
         seed=seed,
         allowed_block=block,
     )
@@ -1349,7 +1349,7 @@ def add_extra_units(learner, pid, seed, *, hold_outputs, held_texts):
     (no diagnosis, no ledger) through the existing one-problem port, after the silence rule. The labels
     are G7's fixture admission values. With `hold_outputs` every output weight stays at zero (sham)."""
     from snn_data_lake.growth.growth_loop import make_admission
-    from snn_data_lake.growth.placement import DENSITY_FIXTURE_PER_MM2
+    from snn_data_lake.growth.placement import DENSITY_ASSUMED_PER_MM2
     from snn_data_lake.instruments import growth_campaign as gc
 
     arm = gc.ArmLearner(  # the fixture seed is its own one-seed block (stated in the result)
@@ -1361,7 +1361,7 @@ def add_extra_units(learner, pid, seed, *, hold_outputs, held_texts):
         admission = make_admission(
             site=(0.5 / 14, 1.5 / 4),
             centre_um=(0.0, 0.0),
-            density_per_mm2=DENSITY_FIXTURE_PER_MM2,
+            density_per_mm2=DENSITY_ASSUMED_PER_MM2,
             seed=9000,
         )  # G7's fixture values
         labels, ticket = admission(
@@ -2546,11 +2546,11 @@ def pr2_clip(learner, budget):
 
 def _admission(units, pid):
     from snn_data_lake.growth.growth_loop import make_admission
-    from snn_data_lake.growth.placement import DENSITY_FIXTURE_PER_MM2
+    from snn_data_lake.growth.placement import DENSITY_ASSUMED_PER_MM2
 
     admission = make_admission(
         site=(0.5 / 14, 1.5 / 4), centre_um=(0.0, 0.0),
-        density_per_mm2=DENSITY_FIXTURE_PER_MM2, seed=9000,
+        density_per_mm2=DENSITY_ASSUMED_PER_MM2, seed=9000,
     )  # G7's fixture values, as the extra-units look  # fmt: skip
     return admission(
         units, pid, 0, resolve_problem=lambda p: p == pid, known_unit=lambda uid: False
