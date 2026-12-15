@@ -267,3 +267,55 @@ def test_posed_actor_restore_refuses_a_saved_rate_that_differs_from_the_bind():
             posed_problem.PosedActor.restore(
                 planted, brain._g9_birth_records(), brain._reservoir_of
             )
+
+
+# N38 witness (coordinator 11:10Z, G10 N38.4/N38.5; design r1 F3): the examinee writes the rate
+# its posed reader was GIVEN at bind -- the stamped factory value itself, never recomputed from
+# the settings -- as `examinee_reader_lr`; None when the bind carried no rate; a reader that no
+# longer holds it refuses.
+WITNESS_RATE = 0.1 + 0.2  # non-terminating: exact float64 equality, as through JSON
+
+
+def test_the_witness_is_the_bound_value_not_a_recomputed_one():
+    import json
+
+    from snn_data_lake.instruments import engine_generation as eg
+
+    with _private_brain() as (brain, _):
+        _adopt(brain, WITNESS_RATE)
+        _, _, actor = _bind_marked(brain, problem_id=PID, m_r=_bound_m_r(brain, WITNESS_RATE))
+        brain._harness_settings[RATE] = 0.5  # a later settings value is never read by the witness
+        got = eg.reader_witness(actor)
+        assert list(got) == [eg.WITNESS] == ["examinee_reader_lr"]
+        assert got[eg.WITNESS] is actor.factory["reader_lr"]
+        back = json.loads(json.dumps(got))[eg.WITNESS]
+        assert type(back) is float and back == WITNESS_RATE == 0.30000000000000004
+
+
+def test_the_witness_is_none_without_a_bound_rate():
+    from snn_data_lake.instruments import engine_generation as eg
+
+    with _private_brain() as (brain, _):
+        _, _, actor = _bind_marked(brain, problem_id=PID)
+        assert eg.reader_witness(actor) == {"examinee_reader_lr": None}
+
+
+@pytest.mark.parametrize("where", ["learner", "neuron"])
+def test_the_witness_refuses_a_reader_that_no_longer_holds_the_bound_rate(where):
+    from snn_data_lake.instruments import engine_generation as eg
+
+    with _private_brain() as (brain, _):
+        _adopt(brain, WITNESS_RATE)
+        _, _, actor = _bind_marked(brain, problem_id=PID, m_r=_bound_m_r(brain, WITNESS_RATE))
+        learner = actor.reader.learner
+        (learner if where == "learner" else learner.neurons[-1]).lr = 0.3
+        with pytest.raises(PosedRefused, match="READER_LR_WITNESS"):
+            eg.reader_witness(actor)
+
+
+def test_the_witness_reads_no_settings():
+    from snn_data_lake.instruments import engine_generation as eg
+
+    for fn in (eg.reader_witness, posed_problem.bound_reader_lr):
+        src = inspect.getsource(fn)
+        assert "settings" not in src.split('"""')[-1] and "posed_reader_lr" not in src
