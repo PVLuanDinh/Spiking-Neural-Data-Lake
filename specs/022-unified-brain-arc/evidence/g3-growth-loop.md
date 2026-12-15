@@ -1724,3 +1724,17 @@ Luan's 2026-12-11 rule.
    never draw from 9520-9543.
 3. **Released, never run.** 11430-11455 was G5's D.5 D2 set. It is released at SEEDS.md line 160, and nothing from it
    was read.
+
+**Dated line 2026-12-15 (finding against (d2); diagnosis only, nothing changed in code).** G5 D2's dev scaffold
+(PR 91 2bef4de6, `grow_dev`, c1d, exposed seed 9900, 1 epoch) bound a PLAIN posed actor on G3's grown population.
+Two reviewer lenses (Opus subagents, read-only) and a spy on `GrownReturnPort.apply` agree on what happened:
+- 416 apply calls, all `per_event`.
+- The readout packet lands at start + 256, because the actor's reader is built with t_post = n_in = 256.
+- The units' first crossings are at 1-4.
+- So every pairing is anticausal, and max |dw| = 0.06 x exp(-252/8) = 1.25e-15, as measured.
+
+Under the eligibility rule r1 (per_event, which the live bind forces), a plain actor's return rows cannot leave zero.
+So (d2)'s red is met only on composite actors, whose delivered packets set pre before the posts. On a plain actor
+it reads as a real (d2) RED, never as "targets silent". G3's growth loop and grower are not the cause, and units
+born with out = 0 is by design. The fix, if wanted, belongs to the posed-path / return-port-timing owners
+(eligibility r1 Q1, or the reader's emit time). G3 changes nothing until they rule.
