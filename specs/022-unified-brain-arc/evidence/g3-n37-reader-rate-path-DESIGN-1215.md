@@ -93,3 +93,7 @@ BLOCKED. Nothing here is a measurement. No edit to plasticity_rule_stack.py, no 
   and TRANSPLANT contrasts disclose mixed bind rates on carried homes; no sentence credits carried TRAIN growth to
   "the setting in force". The chat learner is re-rated every boot; the posed reader never is.
 - Not here (B10): the N37.1 posed examinee itself is (m)'s build; it binds after `apply_settings`.
+- F2 CORRECTION (author, checked in code before the reds, 2026-12-15): lr cancels only under **pa1_band_v1**
+  (`_pa1_step`, posed_problem.py ~2773: deposits tau / lr, |phi|^2 = D1 / lr). Under **label_margin_v1**
+  (`_reader_label_1a`) a wrong or thin answer runs `learner.interact`, the learner's own lr-scaled step, so there
+  the rate scales the step AND sets the m_r floor. Pins: tests/test_g3_n37_reader_rate.py.
