@@ -135,3 +135,156 @@ def test_pose_taught_dispatches_generated_ids():
 def test_the_pin_is_unchanged():
     assert gl.CANONICAL_PROBLEMS == ("ii.xor", "ii.twin", "c1d")
     assert tp.GENERATED_GROWTH_FAMILIES == ("cap4d",)
+
+
+# ---- as-built lens folds (A4, B2; 2026-12-15): reds' intents first ----
+
+
+class _Stop(Exception):
+    """Raised by the resolver spy once a site resolved its id: the site read the ONE resolver."""
+
+
+@pytest.fixture
+def spy(monkeypatch):
+    """Wrap tp.growth_problem: record the id, resolve it for real, then stop the site."""
+    seen = []
+    real = tp.growth_problem
+
+    def growth_problem(pid):
+        seen.append(pid)
+        real(pid)
+        raise _Stop(pid)
+
+    monkeypatch.setattr(tp, "growth_problem", growth_problem)
+    return seen
+
+
+def _actor(solved=None):
+    from types import SimpleNamespace
+
+    return SimpleNamespace(
+        factory={"seed": 9000},
+        population=SimpleNamespace(scopes=()),
+        reader=SimpleNamespace(solved=solved),
+        units=[SimpleNamespace(unit_id=1, out=(0.0,))],
+        consolidate_check=lambda: None,
+    )
+
+
+# L-R7b bind family: the bind's teach cap reads a generated id's own texts once admitted
+def test_bind_family_teach_cap(opened):
+    from snn_data_lake.readout.posed_problem import teach_cap_for
+
+    assert teach_cap_for(_served(), 9000) > 0
+
+
+def test_bind_family_teach_cap_refuses_an_unadmitted_id():
+    from snn_data_lake.readout.posed_problem import PosedRefused, teach_cap_for
+
+    with pytest.raises(PosedRefused, match="teach_cap: a registered problem"):
+        teach_cap_for(_served(), 9000)
+
+
+# L-R7c held-read family
+def test_held_read_family_resolves_a_generated_id(opened, spy):
+    from snn_data_lake.engine.brain import Brain
+
+    pid = _served()
+    with pytest.raises(_Stop):
+        Brain.held_output_record(object(), pid, actors={pid: _actor()})
+    assert spy == [pid]
+
+
+def test_held_read_family_refuses_an_unadmitted_id():
+    from snn_data_lake.engine.brain import Brain
+
+    pid = _served()
+    with pytest.raises(KeyError):
+        Brain.held_output_record(object(), pid, actors={pid: _actor()})
+
+
+# L-R7d consolidate/retire family
+def _brain_stub(actors):
+    import threading
+    from types import SimpleNamespace
+
+    return SimpleNamespace(
+        _g9_on_live_home=lambda: False,
+        _g9_actors=actors,
+        _g9_consolidate_counts=lambda: {"consolidate_nights": {}, "consolidate_over_budget": {}},
+        _r2_lock=threading.Lock(),
+        _g9_port_mode=False,
+        _g9_refused=set(),
+        _g9_population=None,
+        brain=SimpleNamespace(_ixn=SimpleNamespace(_g9_context=None)),
+    )
+
+
+def test_consolidate_family_resolves_a_generated_id(opened, spy):
+    from snn_data_lake.engine.brain import Brain
+
+    pid = _served()
+    with pytest.raises(_Stop):
+        Brain.consolidate_posed(_brain_stub({pid: _actor()}), pid, night=0)
+    assert spy == [pid]
+
+
+def test_retire_family_resolves_and_refuses(opened, spy, monkeypatch):
+    from types import SimpleNamespace
+
+    from snn_data_lake.engine.brain import Brain
+
+    pid = _served()
+    rows = []
+    ledger = SimpleNamespace(record_event=rows.append)
+    with pytest.raises(_Stop):
+        Brain.retire_posed_unit(_brain_stub({pid: _actor(solved=1)}), pid, 1, ledger=ledger)
+    assert spy == [pid] and rows == []
+    monkeypatch.delitem(tp.C16G_PASSED, "cap4d")
+    got = Brain.retire_posed_unit(_brain_stub({pid: _actor(solved=1)}), pid, 1, ledger=ledger)
+    assert got["reason"] == "no registered held texts for a solved owner"
+
+
+# L-R7e admit/birth family
+def test_admit_family_admits_a_solved_generated_actor(opened, monkeypatch):
+    from snn_data_lake.engine.brain import Brain
+
+    pid = _served()
+    stub = _brain_stub({pid: _actor(solved=1)})
+
+    def held_output_record(p):
+        raise _Stop(p)
+
+    stub.held_output_record = held_output_record
+    with pytest.raises(_Stop):
+        Brain._g9_shared_admit_judge(stub, {}, ())
+    monkeypatch.delitem(tp.C16G_PASSED, "cap4d")
+    from snn_data_lake.readout.posed_problem import PosedRefused
+
+    with pytest.raises(PosedRefused, match="no registered held texts"):
+        Brain._g9_shared_admit_judge(stub, {}, ())
+
+
+# L-R7f fork family: the fork's bind resolves through the one resolver (static: a fork needs a
+# whole engine generation; disclosed as the one site family without a behaviour red)
+def test_fork_family_reads_the_resolver():
+    from snn_data_lake.instruments import engine_generation as eg
+
+    assert "fork.bind(ixn, tp.growth_problem(pid), sd)" in inspect.getsource(eg)
+
+
+# L-R9 (B2): the table digest is LF-normalised (a CRLF checkout keeps the C16g pass) and cached
+def test_capacity_digest_ignores_crlf_and_is_cached(tmp_path, monkeypatch):
+    rel = pathlib.Path(pg.CAP_TABLE_PATH)
+    lf = (pg._PKG / rel).read_bytes().replace(b"\r\n", b"\n")
+    tp.capacity_table_digest.cache_clear()
+    want = tp.capacity_table_digest()
+    (tmp_path / rel).parent.mkdir(parents=True, exist_ok=True)
+    (tmp_path / rel).write_bytes(lf.replace(b"\n", b"\r\n"))
+    monkeypatch.setattr(pg, "_PKG", tmp_path)
+    try:
+        assert tp.capacity_table_digest() == want  # cached: the CRLF file is not re-read
+        tp.capacity_table_digest.cache_clear()
+        assert tp.capacity_table_digest() == want  # re-read: CRLF normalised
+    finally:
+        tp.capacity_table_digest.cache_clear()

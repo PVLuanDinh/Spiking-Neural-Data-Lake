@@ -12,8 +12,29 @@ from snn_data_lake.growth.growth_loop import BudgetValues, Ledger, LedgerError
 from snn_data_lake.instruments import engine_generation as eg
 from snn_data_lake.readout import taught_problems as tp
 
-GEN = "gen.cap4d.v1.w0.i0"
-GEN2 = "gen.cap4d.v1.w0.i10"
+
+def _served_ids(n, family="cap4d", world=0):
+    from snn_data_lake.readout import problem_generator_pure as pg
+
+    table = pg.cap_table()[family][world]
+    picks = [i for i, q in enumerate(table) if q is not None and 10 * i <= pg.MAX_INDEX]
+    return [f"gen.{family}.v1.w{world}.i{10 * i}" for i in picks[:n]]
+
+
+GEN, GEN2 = _served_ids(2)
+
+
+@pytest.fixture(autouse=True)
+def admitted(monkeypatch):
+    """Lens B4 fold (2026-12-15): a marked ledger opens only (l)-ADMITTED ids, so every red here
+    runs with CAP_IN_SET and a C16g PASS monkeypatched (never set); test_scope_needs_admission
+    takes the pass away again."""
+    from snn_data_lake.readout import problem_generator_pure as pg
+
+    monkeypatch.setattr(pg, "CAP_IN_SET", True)
+    monkeypatch.setitem(
+        tp.C16G_PASSED, "cap4d", {"table": tp.capacity_table_digest(), "record": "fixture"}
+    )
 
 
 def _ledger(tmp_path, name="lake.bin"):
@@ -168,3 +189,105 @@ def test_engine_budget_rule_needs_the_taught_binding(tmp_path):
             G=40,
             budget_rule=gl.FLAT_FIRST_RULE,
         )
+
+
+# ---- as-built lens folds (A1/B1, A3, B3, B4; 2026-12-15): reds' intents first ----
+
+
+# N-R1b: no second door: record_event refuses the marker's kind (A1/B1)
+def test_record_event_refuses_the_marker_kind(tmp_path):
+    ledger = _ledger(tmp_path)
+    with pytest.raises(ValueError, match="budget_rule"):
+        ledger.record_event({"kind": gl.BUDGET_RULE_KIND, "rule": gl.FLAT_FIRST_RULE})
+    assert not ledger.flat_first()
+
+
+# N-R2b: a marker that does not precede every non-standing problem and pose row is a corrupt
+# ledger, refused on READ too (A2/B1: the write-time order check alone is not the scope)
+def test_a_late_marker_is_refused_on_read(tmp_path):
+    ledger = _ledger(tmp_path)
+    ledger.open_problem(GEN, 4)
+    ledger._append_raw({"kind": gl.BUDGET_RULE_KIND, "rule": gl.FLAT_FIRST_RULE})
+    with pytest.raises(LedgerError, match="FLAT_FIRST_LATE"):
+        ledger.flat_first()
+
+
+def test_two_markers_are_refused_on_read(tmp_path):
+    ledger = _ledger(tmp_path)
+    eg.mark_flat_first(ledger)
+    ledger._append_raw({"kind": gl.BUDGET_RULE_KIND, "rule": gl.FLAT_FIRST_RULE})
+    with pytest.raises(LedgerError, match="FLAT_FIRST_LATE"):
+        ledger.flat_first()
+
+
+# N-R9b: in src, `mark_flat_first` is called once, from CarriedLakeEngine._boot (A1)
+def test_mark_flat_first_is_called_only_from_the_engine_boot():
+    import pathlib
+
+    root = pathlib.Path(gl.__file__).resolve().parents[1]
+    callers = []
+    for path in root.rglob("*.py"):
+        tree = ast.parse(path.read_text(encoding="utf-8"))
+        for fn in ast.walk(tree):
+            if not isinstance(fn, ast.FunctionDef | ast.AsyncFunctionDef):
+                continue
+            for node in ast.walk(fn):
+                if isinstance(node, ast.Call):
+                    f = node.func
+                    name = f.id if isinstance(f, ast.Name) else getattr(f, "attr", None)
+                    if name == "mark_flat_first":
+                        callers.append((path.relative_to(root).as_posix(), fn.name))
+    assert callers == [("instruments/engine_generation.py", "_boot")], callers
+
+
+# N-R5b: accept_values refuses on a marked ledger, by behaviour (A3)
+def test_accept_values_refuses_a_marked_ledger_by_behaviour(tmp_path):
+    from types import SimpleNamespace
+
+    from snn_data_lake.growth.grower import AdmissionRefused, Grower
+
+    ledger = _ledger(tmp_path)
+    eg.mark_flat_first(ledger)
+    with pytest.raises(AdmissionRefused, match="flat_first_gen_v1"):
+        Grower.accept_values(SimpleNamespace(ledger=ledger), "2026-12-15 (x)", "record.md")
+
+
+# N-R8b: readiness agrees with budget_for on a marked ledger after a solve, by behaviour (A3);
+# the unmarked twin still names the beta debt
+def test_readiness_agrees_with_budget_for_on_a_marked_ledger(tmp_path):
+    marked = _ledger(tmp_path, "m.bin")
+    eg.mark_flat_first(marked)
+    _solve(marked, GEN)
+    stub = object()
+    for sequence in (False, True):
+        missing = gl.CanonicalGrowthAdapter.readiness(stub, ledger=marked, sequence=sequence)
+        assert "source-owned BETA baseline" not in missing
+    assert marked.budget_for(GEN2, 4) == tp.FIRST_BUDGET
+    plain = _ledger(tmp_path, "p.bin")
+    _solve(plain, GEN)
+    assert "source-owned BETA baseline" in gl.CanonicalGrowthAdapter.readiness(stub, ledger=plain)
+
+
+# N-R11: AMNESIC boots a fresh home per generation, so (n) is refused up front (B3)
+def test_amnesic_with_a_budget_rule_is_refused_at_construction(tmp_path):
+    bind = eg.TaughtPose.__new__(eg.TaughtPose)
+    with pytest.raises(eg.EngineRefused, match="AMNESIC"):
+        eg.CarriedLakeEngine(
+            tmp_path / "root",
+            9000,
+            "AMNESIC",
+            bind=bind,
+            B=10,
+            teach_ticks=1,
+            G=40,
+            budget_rule=gl.FLAT_FIRST_RULE,
+        )
+
+
+# N-R12: the ledger's own scope takes only (l)-admitted ids, not the family alone (B4)
+def test_scope_needs_admission(tmp_path, monkeypatch):
+    ledger = _ledger(tmp_path)
+    eg.mark_flat_first(ledger)
+    monkeypatch.delitem(tp.C16G_PASSED, "cap4d")
+    with pytest.raises(LedgerError, match="FLAT_FIRST_SCOPE"):
+        ledger.open_problem(GEN, 4)

@@ -96,3 +96,72 @@ def test_masked_units_are_silenced_and_incapable_read_one_quad_bucket():
     for unit in incapable:
         nonzero = [j for j, x in enumerate(unit.w_in) if x != 0.0]
         assert len(nonzero) == 1 and nonzero[0] in quad
+
+
+# ---- as-built lens folds (A7; 2026-12-15): reds' intents first ----
+
+
+# C-R5 (Fold 3): no default horizon; the result names the red horizon and the stack-OFF binding
+def test_campaign_needs_an_explicit_red_horizon_and_records_it(tmp_path, monkeypatch):
+    import inspect
+
+    assert inspect.signature(gc.c16g_campaign).parameters["red_epochs"].default is inspect._empty
+    monkeypatch.setattr(
+        gc,
+        "c16g_cell",
+        lambda pid, seed, cell, *, epochs: {
+            "problem": pid,
+            "seed": seed,
+            "cell": cell,
+            "state": "REFUSED",
+        },
+    )
+    got = gc.c16g_campaign(tmp_path / "rows.jsonl", red_epochs=123)
+    assert got["red_epochs"] == 123 and got["stack"] == "OFF"
+
+
+# C-R6 (L2): the NONE cell refuses with the others when the seed has no checked witness
+@pytest.mark.parametrize("broken", ["no witness", "check fails"])
+def test_none_cell_refuses_without_a_checked_witness(monkeypatch, broken):
+    from snn_data_lake.instruments import capacity_family as cf
+
+    if broken == "no witness":
+        monkeypatch.setattr(cf, "witness", lambda *a, **k: (None, "x"))
+    else:
+        monkeypatch.setattr(cf, "check_witness", lambda *a, **k: False)
+    pid, seed = gc.c16g_pairs()[0]
+    assert isinstance(gc.c16g_units(pid, seed, "NONE"), str)
+
+
+# C-R7 (Fold 4): the installed segment is the checked units (outputs zeroed); an install that moves
+# a unit is refused by name
+def _no_teach(monkeypatch):
+    def attempt(self, epochs):
+        self.attempts.append({"epochs": epochs})
+        return False
+
+    monkeypatch.setattr(gc.ArmLearner, "attempt", attempt)
+
+
+def test_installed_segment_agrees_with_the_checked_witness(monkeypatch):
+    _no_teach(monkeypatch)
+    pid, seed = gc.c16g_pairs()[0]
+    row = gc.c16g_cell(pid, seed, "WITNESS", epochs=1)
+    if row["state"] == "REFUSED":
+        pytest.skip(row["why"])
+    assert row["fold4"] is True
+
+
+def test_an_install_that_moves_a_unit_is_refused(monkeypatch):
+    from dataclasses import replace
+
+    _no_teach(monkeypatch)
+    real = gc.ArmLearner._install
+
+    def moved(self, units):
+        real(self, tuple(replace(u, threshold=u.threshold + 1.0) for u in units))
+
+    monkeypatch.setattr(gc.ArmLearner, "_install", moved)
+    pid, seed = gc.c16g_pairs()[0]
+    with pytest.raises(AssertionError, match="FOLD4"):
+        gc.c16g_cell(pid, seed, "WITNESS", epochs=1)
