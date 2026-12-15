@@ -276,11 +276,17 @@ class Ledger:
         spends = []
         for pid in self.problem_ids():
             rec = self.ledger(pid)
-            if pid not in members and rec.state == "SOLVED" and rec.spend_units > 0:
+            if (
+                pid not in members
+                and self._compose_parts(pid) is None
+                and rec.state == "SOLVED"
+                and rec.spend_units > 0
+            ):
                 spends.append(rec.spend_units)
         for g in groups:
             recs = [self.ledger(pid) for pid in g["members"]]
-            total = sum(r.spend_units for r in recs)
+            # G2 2.19.7 item 2: a compose problem's spend never enters 2.7's baseline
+            total = sum(r.spend_units for r in recs if self._compose_parts(r.problem_id) is None)
             if all(r.state == "SOLVED" for r in recs) and total > 0:
                 spends.append(total)
         return statistics.median(spends) if spends else None
@@ -290,10 +296,24 @@ class Ledger:
         composite members included. On a ledger with no composite row this is `baseline() is not None`."""
         return any(
             rec.state == "SOLVED" and rec.spend_units > 0
-            for rec in (self.ledger(pid) for pid in self.problem_ids())
+            for rec in (
+                self.ledger(pid)
+                for pid in self.problem_ids()
+                if self._compose_parts(pid) is None  # G2 2.19.7 item 2
+            )
         )
 
     # ---- composite budget (g3-composite-budget-DESIGN-1215.md r1) --------------------------------------
+    @staticmethod
+    def _compose_parts(problem_id):
+        """G2 2.19 (docs PR 92 bb85cc952): a registered `compose` problem's own `parts`, else None."""
+        from snn_data_lake.readout.taught_problems import PROBLEMS
+
+        problem = PROBLEMS.get(problem_id)
+        if getattr(problem, "kind", None) != "compose":
+            return None
+        return tuple(problem.parts)
+
     def composite_groups(self):
         """The composite rows, each checked against the member open rows -> [row]. LedgerError
         COMPOSITE_TORN on a composite row missing a member's open row, or an open row naming a composite
@@ -343,6 +363,15 @@ class Ledger:
             raise LedgerError(
                 f"composite members must be registered taught problems (never standing): {unknown}"
             )
+        # G2 2.19.7 item 3 (G3's guards): a compose id is only ever Q, over exactly its own parts
+        as_part = [p for p in ids[:-1] if self._compose_parts(p) is not None]
+        if as_part:
+            raise LedgerError(f"COMPOSE_AS_PART: a compose problem is never a part: {as_part}")
+        parts = self._compose_parts(composite_id)
+        if parts is not None and tuple(ids[:-1]) != parts:
+            raise LedgerError(
+                f"COMPOSE_PARTS: {composite_id!r} composes {list(parts)}, not {ids[:-1]}"
+            )
         if self.composite_groups():
             raise LedgerError("one composite per ledger until amendment (h) sets beta")
         if self._positive_solve_exists():
@@ -382,6 +411,11 @@ class Ledger:
         would write now under `values` (default the ledger's own)."""
         if problem_id in self.problem_ids():
             return self.ledger(problem_id).budget
+        if self._compose_parts(problem_id) is not None:  # G2 2.19.7 item 3
+            raise LedgerError(
+                f"COMPOSE_SOLO: {problem_id!r} is a compose problem; it opens only as Q "
+                "through open_composite"
+            )
         values = self.values if values is None else values
         base = self.baseline()
         if base is None and not self._positive_solve_exists():
