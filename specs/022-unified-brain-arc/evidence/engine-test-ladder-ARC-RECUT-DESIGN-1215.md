@@ -361,3 +361,11 @@ Open for Luan (decision card): whether the headline real-ARC number may come fro
 generated ARC-shaped tasks (A1-A5), or must come from a brain carrying nothing from ARC-shaped tasks with the carried
 number beside it. Recommended: the latter (a clean measure of general ability); the carried gain is reported as the
 self-improvement measure.
+
+## 18. RULING 2026-12-15 22:14:47Z (Luan, decision card): "Clean score first, practice beside"
+
+Card text: the headline ARC number comes from a brain that carries nothing from the generated ARC-like puzzles; the
+score after practising on them is reported beside it as the self-improvement gain. So N-5 (c) is settled: every
+real-ARC read (A6, A6b, A7, A8) runs a CLEAN arm (a brain with nothing carried from any ARC-shaped task; engine-problem
+learning from the L-track is allowed, it is not ARC-shaped) as the headline, and a CARRIED arm (keeping only what it
+built itself on scored A1-A5 tasks under N-5 (a)-(b)) reported beside; carried minus clean = the self-improvement gain.
