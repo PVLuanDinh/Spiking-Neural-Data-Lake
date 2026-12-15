@@ -919,3 +919,42 @@ For a compose Q, each part is read through `items_in_order(seed, "teach", 1)[i]`
 `part_episode`. A length or order mismatch refuses (`COMPOSE_PAIRING`). Every other composite keeps the
 index-modulo pairing byte for byte. The pairing relies on 2.19's alignment red
 (`test_items_in_order_is_aligned_one_to_one_with_the_episodes`).
+
+#### 2.20 Dated PRE-DATA amendment, 2026-12-15: G5's control block, `cq.projx`, `cq.projt`, `cq.nand`
+
+Asked by G5 (via the coordinator, 14:33Z): three compose problems beside `cq.and`, with the same parts, pairs, split
+and streams, and only the label function changed. Code: branch `claude/project-thread-47j6si-cqctl` into G5's
+`claude/g5-d2-es1-1215` (see the PR for the sha). Lens A and lens B both CONFIRM WITH FOLDS (round 1). The code
+folds are made, and the rest are disclosed below.
+
+1. **Labels** (cells as in 2.19.3, from the parts' labels):
+   - `cq.projx` = ii.xor's label: GOAL on GG and GR, GREET on RG and RR.
+   - `cq.projt` = ii.twin's label: GOAL on GG and RG, GREET on GR and RR.
+   - `cq.nand`: GREET on GG, GOAL otherwise.
+2. **Shared everything else.** Items, the split (`g2.cq-split:{seed}`), the teach, validation and future orders, the
+   cue and the episodes are byte-equal to `cq.and`'s except for the stamped label. None of them reads the problem id.
+   A red pins this, including teach-epoch labels against `p.label` over `items_in_order`.
+3. **Guards.** Every guard keys on `kind == "compose"`, so the three ids are refused solo by G3 `open_problem` and by
+   posed `bind`, exactly like `cq.and`. `compose_preflight` now probes every compose id other than `cq.and`. That
+   includes `cq.null`, which was not asked for, so the recorded `rec["preflight"]` list grows for later runs. No
+   CAPACITY, scoreable or signed-instrument loop iterates `PROBLEMS`.
+4. **Base rates (lens B HIGH, disclosed).** Every split is drawn from the 8 teach pairs: 4 GG, 2 GR, 2 RG, and RR
+   never appears.
+
+   | Problem | GOAL : GREET (teach) | GOAL : GREET (held-out) |
+   |---|---|---|
+   | `cq.projx` | 6 : 2 | 24 : 8 |
+   | `cq.projt` | 6 : 2 | 24 : 8 |
+   | `cq.nand` | 4 : 4 | 16 : 16 |
+   | `cq.and` | 4 : 4 | 16 : 16 |
+
+   - A constant-GOAL reader, or a reader that answers `cq.and`, scores 6 of 8 on `cq.projx` and on `cq.projt`.
+   - Any criterion for these two that is not an exact match must use 0.75 as its chance line, not 0.5.
+5. **What `cq.nand` tests.** `cq.nand` is the exact complement of `cq.and` on all 8 pairs. It tests the readout's
+   GOAL/GREET symmetry, its role bias, and not composition. Its name is a label rule, and is unrelated to the
+   weight-direction role `CQ_ROLES["NOT_AND"]`.
+6. **Registered and posable only.** G5's driver (`g5_part_d2.py`) still refuses these three. The places are
+   `CQ_PROBLEMS`, `compose_dev`, `cq_and`, `cq_tshuf_screen`, `cq_seed_met`, `CQ_ROLES`/`planted_role` and the counted
+   pair. If an id is only appended to `CQ_PROBLEMS`, the `else` branch would treat it as `cq.null` and fire LEAK on any
+   working control. Running them needs G5's own dated driver change, which defines each control's truth function,
+   TSHUF screen and expected role sign. 2.20 names no seed.
