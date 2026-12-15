@@ -23,8 +23,8 @@ def _closed(store):
 
 
 def test_rote_solved_const_censored_cost_counted_by_the_scorer(tmp_path):
-    store, home, wire = tmp_path / "exam", tmp_path / "home", []
-    n, _ = se.administer(store, home, _job("rote"), se._fixture("rote"), wire=wire)
+    store, home, transcript = tmp_path / "exam", tmp_path / "home", []
+    n, _ = se.administer(store, home, _job("rote"), se._fixture("rote"), transcript=transcript)
     se.administer(store, home, _job("const"), se._fixture("const"))
     rote, const = _closed(store)
     # solved = a STABLE run of solved reads plus a confirming read; the cost is where that run began
@@ -33,14 +33,14 @@ def test_rote_solved_const_censored_cost_counted_by_the_scorer(tmp_path):
     assert (const["solved"], const["presentations"], const["taught"]) == (False, CAP, CAP)
     assert const["censored"]
     # the examinee's wire: labels on teach turns only; no seed, no score, no path
-    sent = [json.loads(line) for line in wire]
+    sent = [json.loads(line) for line in transcript]
     assert not any("label" in m for m in sent if m.get("phase") == "read")
     assert any("label" in m for m in sent if m.get("phase") == "teach")
     assert all(
         set(m) <= {"episode", "text", "role", "phase", "label", "done", "presentations"}
         for m in sent
     )
-    assert str(store) not in "".join(wire) and str(SEED) not in "".join(wire)
+    assert str(store) not in "".join(transcript) and str(SEED) not in "".join(transcript)
 
 
 def test_red_a_cap_below_the_stable_run_is_refused_before_the_sitting_opens(tmp_path):
@@ -138,12 +138,40 @@ def test_two_homes_reach_the_scorer(tmp_path):
 def test_the_driver_measures_cpu_at_the_first_turn_and_the_end_and_counts_children(tmp_path):
     store, home = tmp_path / "exam", tmp_path / "home"
     _, got = se.administer(store, home, _job("rote"), se._fixture("rote"))
-    assert 0 < got["examinee_boot_cpu_s"] <= got["examinee_cpu_s"] and got["examinee_children"] == 0
+    boot, cpu = got["examinee_boot_cpu_s"], got["examinee_cpu_s"]
+    # Windows counts CPU in ~15.6 ms ticks, so a fast boot may read 0.0; the reading must exist
+    assert type(boot) is float and type(cpu) is float and 0.0 <= boot <= cpu and cpu > 0.0
+    assert got["examinee_children"] == 0
     assert se.read_scores(store, got)  # the receipt still checks the chain
     _, forked = se.administer(store, home, _job("forker"), se._fixture("forker"))
     assert forked["examinee_children"] >= 1  # red: the guard's reading does not cover this sitting
     _, gone = se.administer(store, home, _job("quit"), se._fixture("quit"))
     assert gone["examinee_children"] in (None, 0)
+
+
+class _Proc:
+    def __init__(self, argv, kids=()):
+        self.argv, self.kids = argv, list(kids)
+
+    def cmdline(self):
+        return self.argv
+
+    def children(self):
+        return self.kids
+
+
+def test_a_venv_launcher_hop_is_followed_and_any_other_child_is_not():
+    """A Windows venv's python.exe runs the base interpreter as its one child with the same
+    arguments (PC battery 2026-12-14: rote read 1 child and 0.0 CPU, the launcher's)."""
+    args = ["-m", "snn_data_lake.instruments.sealed_exam", "examinee", "rote"]
+    real = _Proc([r"C:\Python315\python.exe", *args])
+    launcher = _Proc([r"D:\venv\Scripts\python.exe", *args], [real])
+    assert se._past_launcher(launcher) is real
+    own = _Proc(["python", "-c", "import sys; sys.stdin.read()"])  # the forker's child: counted
+    examinee = _Proc(["python", *args], [own])
+    assert se._past_launcher(examinee) is examinee
+    two = _Proc(["python", *args], [real, own])
+    assert se._past_launcher(two) is two
 
 
 def test_a_spent_tick_budget_closes_the_sitting_censored_not_abandoned(tmp_path):
