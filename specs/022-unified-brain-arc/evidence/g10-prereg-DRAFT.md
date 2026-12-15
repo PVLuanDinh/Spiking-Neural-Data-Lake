@@ -1825,10 +1825,13 @@ A root or merge commit refuses. Lens A and B confirmed these forms in round 2 (2
 Prose that only mentions affordability or a claimed effect, as E6 itself does, does not open either step. No
 such line exists yet.
 
-## 24. Dated amendment N35 (2026-12-15, PRE-DATA, r1, for A and B round 2): E8 and E8' crossed-check layout, null, plants and outcomes
+## 24. Dated amendment N35 (2026-12-15, PRE-DATA, r2, CONFIRMED by A and B with round-2 folds): E8 and E8' crossed-check layout, null, plants and outcomes
 
-Where E8, E8', E2's reserve sentence or r22's "each seed sits two worlds" differ from this section, N35 rules. Nothing
-above is edited. *(r1 folds lens A's nine and lens B's seven round-1 findings.)*
+Where E8 (including its FAIL sentence "one re-check on the reserve worlds is allowed by dated amendment"), E8', E2's
+reserve sentence, section 2's killed-sitting rule (for E8 sittings only, N35.7) or r22's "each seed sits two worlds"
+differ from this section, N35 rules. Nothing above is edited. *(r1 folds lens A's nine and lens B's seven round-1
+findings; r2 folds round 2: A six, B nine, both CONFIRM WITH CHANGES.)* Figures marked (scratch) come from the
+lenses' untracked simulations, the same status as the 11/80.
 
 **Why (found while building the instrument on fixture rows).** The two-world ring cannot catch a one-world plant.
 - Only the two seeds that sit the planted world carry the plant. Under the within-seed swap null, the plant's
@@ -1841,7 +1844,7 @@ above is edited. *(r1 folds lens A's nine and lens B's seven round-1 findings.)*
   tracked) caught it on 11 of 80 plant worlds. Either way the cap plant must be caught or the check is VOID, so E8
   as written is VOID most of the time: unusable.
 - With k worlds per seed and a uniform permutation null, the single-world floor is k^-k: 0.037 at k = 3, 0.0039 at
-  k = 4 (lens B measured 0.002-0.0085 per world at k = 4, caught on 16 of 16).
+  k = 4 (lens B, scratch: 0.002-0.0085 per world at k = 4, caught on 16 of 16).
 - No pilot seed has run, 53000-53023 are not drawn, and E8 has never been read. The `cap4d` shift check
   (E5.13', worlds 300-307) yields no E8 rows. The choice below comes from synthetic fixture rows only.
 
@@ -1868,9 +1871,9 @@ censored at the cap (N35.5). A world's cost for a seed is the mean over that wor
 - A red pins the first draw. Golden values (lens B, key `cap4r`, worlds 100-115, 16 seeds): position 0's
   [100, 101, 102, 103] maps to [100, 102, 101, 103]; position 1's [101, 102, 103, 104] maps to
   [104, 103, 102, 101].
-- Size at k = 4 (lens B, lognormal cost, seed sd 0.3, censored at 320, 1,500 reps per cell): 0.046-0.054 on
-  `cap4r`, 0.046-0.055 on the reserve, 0.043-0.046 on `cap4d:pre`, 0.048-0.064 on `cap4d:post`; all inside the
-  Monte Carlo band of 0.05.
+- Size at k = 4 (lens B, scratch, lognormal cost, seed sd 0.3, censored at 320, 1,500 reps per cell): 0.046-0.054 on
+  `cap4r`, 0.046-0.055 on the reserve, 0.043-0.046 on `cap4d:pre`, 0.048-0.064 on `cap4d:post`: 7 of 8 cells inside
+  the Monte Carlo band of 0.05, one (0.064) at 2.5 SE. The test is exact by within-seed exchangeability.
 
 **N35.4 PASS line.** Unchanged: observed at or below the null's 0.95 quantile (index ceil(0.95 x 2000) - 1 = 1899 of
 the sorted null, 0-based).
@@ -1879,8 +1882,9 @@ the sorted null, 0-based).
 - **The cap (unit: presentations).** "The cap" is the scorer's fixed presentation cap in force for the pilot's
   sittings (section 2's Budget bullet; section 4). B is in ticks and is a different number unless one tick is
   spent per taught episode (as at Stage 0, cap 320 = B 320). E5.12's pre-run line (E5.12' on `cap4d`) gains one
-  field: the scorer's presentation cap for the pilot's sittings, beside loose B. An E8 sitting stopped by B (ticks)
-  before the presentation cap is censored at the presentation cap too.
+  field: the scorer's loose presentation cap for the pilot's sittings, beside loose B, set by the rule loose B /
+  `teach_ticks`, rounded down. That loose value is E8's cap, not the family cap E6.7 later sets (section 16 table).
+  An E8 sitting stopped by B (ticks) before the presentation cap is censored at the presentation cap too.
 - **The cap plant.** Every sitting of the world is set to the cap. It must be caught on all 16 worlds (all 8 on a
   reserve), or the check is VOID.
 - **The realistic plants.** Cost x 1.25, 1.5, 2 and 3, censored at the cap. Report-only: the smallest multiplier
@@ -1894,6 +1898,8 @@ chance per check (lens B: mean 1.01, P(at least one) 0.68), so it is printed alw
 as r22's starting point for finding the cause.
 
 **N35.7 Outcomes.**
+- **Order of reading.** FAIL is read first: observed above the line is FAIL, whatever the plants show. Then VOID,
+  then PASS.
 - **PASS**: E8's as written.
 - **FAIL**: E8's as written, whatever its cause. E6.3's stop (no EXAM-based SD from this pilot) and r22's "no EXAM
   reading rides the conveyor on this family" apply on any FAIL. Disclosed, descriptive only: the k seeds that sit
@@ -1901,38 +1907,52 @@ as r22's starting point for finding the cause.
   analysis (per-problem residuals across the k seeds, N35.6) changes nothing about the outcome. Lens B measured a
   FAIL rate of 0.08-0.47 from per-problem difficulty alone (log-sd 0.1-0.3).
 - **VOID** (cap plant not caught on every world): not PASS. E6.3's stop applies as for FAIL. VOID means "no headroom
-  at this censored fraction"; lens B: at m = 9 sittings per world the cap plant is caught on all 16 worlds in every
+  at this censored fraction"; lens B (scratch): at m = 9 sittings per (seed, world) cell (36 per world) the cap plant is caught on all 16 worlds in every
   run up to an unsolved fraction of 0.22, in 0.73-0.83 of runs at 0.25-0.32, and in 0.24 at 0.48. On `cap4d`
-  (m = 28 and 49) it holds at 0.95-1.00.
-- **Missing or killed sittings.** A sitting with no result row (crash, kill, container restart) is rerun from the
-  start on a fresh home with the same seed, world and problem, and its row is the rerun's. A sitting that ends in a
-  fault is not rerun: the check refuses and reads VOID with the fault named. Every seed sits exactly k worlds and
-  every world's full problem list, or the check refuses.
+  pre-shift (m = 28 per cell) it holds at 0.95-1.00 up to 0.47 unsolved; post-shift (m = 49) was simulated only up
+  to 0.32.
+- **Missing sittings.** E8 sittings are a separate instrument; section 2's rule (a killed arm sitting makes the seed
+  VOID, never retaken) covers arm sittings only. An E8 sitting with no result row because the machine stopped
+  (crash, container restart) is rerun once from the start on a fresh home with the same seed, world and problem,
+  and its row is the rerun's; a second miss refuses. This is free of selection only because a sitting is
+  deterministic: a red shows the same (seed, world, problem) on a fresh home gives an identical row. No operator or
+  wall-clock kill is allowed; a time stop is censored at the cap, never rerun. The rerun count is printed.
+- **REFUSED.** A sitting that ends in a fault is not rerun. The check reads REFUSED with the fault named: not PASS,
+  E6.3's stop applies, and it does NOT trigger the reserve (a broken instrument is not a lack of headroom). Every
+  seed sits exactly k worlds and every world's full problem list, or the check reads REFUSED.
 
 **N35.8 Reserve re-check. This section is the dated amendment E2 requires; no later line is needed.**
 - **Layout.** `cap4r`: reserve seeds 53016-53023 on reserve worlds 116-123, cyclic mod 8 (seed at reserve position i
   sits 116 + ((i + j) mod 8), j = 0..3), key `cap4r:reserve`. `cap4d`: the 8 reserve seeds of N31's 24-seed block
   on worlds 216-223, cyclic mod 8, keys `cap4d:reserve:pre` and `cap4d:reserve:post`. Same statistic, null, line,
   plants (all 8 worlds) and outcome rules.
-- **Trigger.** VOID on the main check only. A FAIL does not trigger it.
+- **Trigger.** VOID on the main check only. A FAIL or REFUSED does not trigger it. This changes E8, whose FAIL
+  sentence allowed a re-check.
+- **Timing.** The re-check runs only after E6.7 is read (the priority below needs E6.7's quantile). Disclosed: a VOID
+  from censoring is the same condition that puts E6.7's B quantile at its loose cap, so the reserve will usually go
+  to E6.7 and the E8 VOID will usually be final. The censored fraction (N35.5) is the predictor.
 - **Consequence.** The re-check's own outcome (PASS, FAIL or VOID) is E8's outcome for this pilot, labelled
-  "reserve worlds 116-123" (216-223), and licenses exchangeability on those worlds only. A FAIL on the main check
-  stands: no reserve reading overturns it.
+  "reserve worlds 116-123" (216-223), and licenses exchangeability on those worlds only. It does NOT lift E6.3's stop
+  for this pilot (the pilot's EXAM SD comes from the main worlds); a reserve PASS is what a later stream on those
+  worlds cites under r22. A FAIL on the main check stands: no reserve reading overturns it.
 - **Priority against E6.7.** The reserve is spent once. If E6.7's B (or G) quantile is at its loose cap, E6.7's
   looser rerun takes the reserve, and E8 stays as read on the main worlds (a VOID there is then final for this
   pilot, with E6.3's stop). Otherwise a main-check VOID takes the reserve. The order is fixed now; neither is
   chosen after both are read.
 
 **N35.9 E8'.** k = 4 on worlds 200 + ((i + j) mod 16), computed separately on pre-shift and post-shift problems,
-each with this null, the plants on all 16 worlds, the 0.95 line and N35.7's outcomes; the cap is E5.12''s
-presentation-cap field (N35.5). E6.3's stop applies if either phase reads FAIL or VOID. The reserve re-check
-(N35.8) runs both phases if either main phase is VOID and neither is FAIL. E8's limit (fresh sittings only) stands.
+each with this null, the plants on all 16 worlds, the 0.95 line and N35.7's outcomes; the cap is the field N35.5 adds
+to E5.12' 's line. E6.3's stop applies if either phase reads FAIL, VOID or REFUSED. Disclosed: two phases at 0.95
+each give a false-stop rate of about 0.0975 under the null; kept, since the error is a stop, not a pass. The reserve
+re-check (N35.8) runs both phases if either main phase is VOID and neither is FAIL or REFUSED; the reserve's two
+phases then replace both main phases, a main PASS included, and E8' is PASS only if both reserve phases PASS. E8's
+limit (fresh sittings only) stands.
 
 **N35.10 Price (E6.1, N31's Price paragraph).** Fresh sittings at k = 4, checked against the role map at the build.
 - `cap4r`: 9 sittings per world (6 KEEP + 3 EXAM); 4 seeds per world x 16 worlds x 9 = 576; reserve 4 x 8 x 9 = 288.
-- `cap4d`: the stream is truncated at DENSE_G = 20 generations (the role map itself runs to G 23-25 per world).
-  77 sittings per world (20 EXAM + 57 KEEP; pre-shift, generations 1-6 including decision 6's KEEP, 28; post-shift
-  49); 4 x 16 x 77 = 4,928; reserve 4 x 8 x 77 = 2,464.
+- `cap4d`: the stream is truncated at DENSE_G = 20 generations (the role map itself serves G 24-26 per world, N31 E1').
+  77 sittings per world (20 EXAM + 57 KEEP; pre-shift, generations 0-6: 7 EXAM + decisions 0-6's 21 KEEP = 28;
+  post-shift 49); 4 x 16 x 77 = 4,928; reserve 4 x 8 x 77 = 2,464.
 - No fallback layout is pre-written. If the coordinator rules E8's price unaffordable at E6.1, the cut is a dated
   amendment written before any E8 sitting runs (E6.1's rule); a smaller k must come with its own size and floor.
 
@@ -1942,8 +1962,10 @@ satisfied: this amendment comes before any pilot seed.
 **N35.12 Owed by this amendment (before E8_BUILT is set).**
 - Code (`instruments/g10_pilot.py` at 8a6757dcc): `e8_layout` to k = 4 (and mod 8 on a reserve); `_e8_worlds` to
   exactly k worlds per seed; `e8_null` to the N35.3 permutation; `e8_check` to plant every world in a loop and
-  report per-world catches, censored fraction and N35.6 descriptively; the missing-cell refusal; the golden
+  report per-world catches, censored fraction and N35.6 descriptively; FAIL read before VOID; REFUSED on a fault
+  or a missing cell; the sitting-determinism red; the rerun count; the golden
   first-draw red; the FINDING red kept as a k = 2 record and a new red that k = 4 catches the cap plant on 16 of 16
   noiseless worlds.
-- The runner design's E6.3 row (`g10-pilot-runner-DESIGN-1215`): VOID = not PASS, and the reserve trigger.
+- The runner design's E6.3 row (`g10-pilot-runner-DESIGN-1215`): VOID and REFUSED = not PASS, the reserve trigger
+  (VOID only, after E6.7), and E5.12's new presentation-cap field.
 - Section 16a's state for row 7: a dated line citing N35.
