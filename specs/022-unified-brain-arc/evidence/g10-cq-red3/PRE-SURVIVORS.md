@@ -1,0 +1,29 @@
+# cq.and red 3: pre-estimate survivor table (dated 2026-12-15, before TUNE's first run)
+
+Design: `g10-composite-answer-label-DESIGN-1215.md` section 10, r3.4 (CONFIRMED by lenses A and B).
+Driver: `tests/cq_red3.py` at draft PR 99 head 01081bb4b (out step through PR 98's factory key, absent at x1).
+Seeds: exposed scratch 9991, 9993, 9994 (SEEDS.md line 164). A filter, not evidence: x1, and x2/x4 at born 0.3,
+outcomes on these seeds were seen in scratch. Records: `pre.jsonl` (72 = 12 points x 3 seeds x 2 problems).
+
+Cell = cq.and checks 1-8 ("-" = failed), then N (null arm passes) or n (fails), then @ the first 8/8 epoch.
+
+| point | 9991 | 9993 | 9994 |
+|---|---|---|---|
+| T240-x1-b0.2 | 12345678 n @25 | 12345678 N @15 | 1-3-5--- N @none |
+| T240-x1-b0.3 | 12345678 N @21 | 12345678 N @11 | 1-3-5--- N @none |
+| T240-x2-b0.2 | 12345678 N @13 | 12345678 N @9 | -2345678 N @26 |
+| **T240-x2-b0.3** | 12345678 N @11 | 12345678 N @7 | 12345678 N @24 |
+| T240-x4-b0.2 | -2345678 N @7 | -2345678 N @6 | -2345678 N @15 |
+| T240-x4-b0.3 | -2345678 N @5 | -2345678 N @5 | -2345678 N @14 |
+| T320-x1-b0.2 | 12345678 n @25 | 12345678 N @15 | 1-3-5--8 N @none |
+| T320-x1-b0.3 | 12345678 N @21 | 12345678 N @11 | 1-3-5--8 N @none |
+| T320-x2-b0.2 | 12345678 N @13 | 12345678 N @9 | -2345678 N @26 |
+| **T320-x2-b0.3** | 12345678 N @11 | 12345678 N @7 | 12345678 N @24 |
+| T320-x4-b0.2 | -2345678 N @7 | -2345678 N @6 | -2345678 N @15 |
+| T320-x4-b0.3 | -2345678 N @5 | -2345678 N @5 | -2345678 N @14 |
+
+**Survivors (go to TUNE, in picking order): T240-x2-b0.3-w0.35, T320-x2-b0.3-w0.35.**
+
+Read: x1 loses the reader-out race on 9994; x4 fails check 1 (headroom under 2 erosion deposits) everywhere; born 0.2
+at x2 fails check 1 on 9994. One null fails (T240/T320-x1-b0.2 on 9991). TUNE seeds (screen): 9968-9971, 9973,
+9974, 9976, 9977; JUDGE: 9978-9980, 9983, 9984, 9986-9988.
