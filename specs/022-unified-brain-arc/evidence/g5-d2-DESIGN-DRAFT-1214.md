@@ -285,6 +285,35 @@ scaffold cannot fix it.
   inside the window. It says nothing about a taught return on a plain actor.
 - No counted D2 seed (9520-9543) runs before the owners rule and a dated D2 amendment carries their fix.
 
+## 5f. Posed-path ruling: plain actors' return rows are inert (2026-12-15, `posed-plain-return-inert-RULING-1215.md` on PR 89 c65fd31e)
+
+**The ruling.** Both of the posed thread's lenses recommended option 5, and it was adopted under the Dec 11 rule.
+- On a plain actor the return rows cannot learn under eligibility r1, so (d2) reads NOT APPLICABLE ("no in-event
+  causal pre"), never NOT MET.
+- Reds: R-PLAIN-INERT, with a delivered-pre control that moves the weight by more than 1e-3, and
+  R-PENDING-NEVER-LANDS.
+- Whether plain return rows should learn at all is open with Luan and the design owners; it would need a Q1 amendment
+  with a new marker.
+
+**The D2 choice this forces, for the counted D2 amendment.** Recommended: **composite actors only.**
+- Reading plain actors with the return rows excluded measures no return at all, so PD-R4 would trip on structure, not
+  on a measured effect.
+- On a composite actor the `delivered` route gives an in-event causal pre, and `out_v1` writes out. That is the only
+  place a taught return exists today.
+- What this costs:
+  - G3's taught path (`pose_taught`) grows plain canonical problems only, so a composite D2 population needs a
+    construction or driver that does not exist yet;
+  - the S0C1 / c1d cell narrows again, to "the return path on a composite actor whose parts are c1d-grown";
+  - the 9520-9543 block stays unspent until that design is reviewed.
+- The alternative, plain actors with the return rows excluded, is recorded but not recommended. Under it PD-R4 can only
+  read NOT APPLICABLE.
+- The reviewers' read decides, in the counted D2 amendment.
+
+**PD-P2 is unaffected.** Its planted construction (a plain actor) crossed because its unit threshold is 5e-18, below
+the 1e-15 anticausal step. That fact is now DISCLOSED: PD-P2 shows that the instrument's chat channel sees a return
+weight that is present. It does not show that a taught return learns on a plain actor, which the ruling says it
+cannot do.
+
 ## 5a. Review record
 
 r0 (6f0b29bb) was read by two reviewer subagents.
