@@ -2195,7 +2195,7 @@ class CanonicalGrowthAdapter:
         """
         from snn_data_lake.readout import taught_problems as tp
 
-        needs_beta = sequence or (ledger is not None and ledger.baseline() is not None)
+        needs_beta = sequence or (ledger is not None and ledger._positive_solve_exists())
         beta = tp.BETA if ledger is None or ledger.values.beta is None else ledger.values.beta
         missing = CanonicalGrowthAdapter._MISSING
         if hasattr(self, "_engine_binding"):
