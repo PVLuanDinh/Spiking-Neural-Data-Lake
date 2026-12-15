@@ -7855,6 +7855,16 @@ class Brain:
                 full = units_from_rows(value["units"], len(self.brain._ixn.responses))
                 old_ids = {u.unit_id for u in old.units}
                 new = tuple(u for u in full if u.unit_id not in old_ids)
+                # F5 lift fold (lens A4/B6): the door takes caller columns, so the live fence sits
+                # here too (bind is not the only way in): a NEW non-zero column on the live home is
+                # refused by name, fail-closed, before any write
+                fresh = [k for k, u in enumerate(full) if u.unit_id not in old_ids]
+                _need(
+                    not any(row[k] for row in value["w_feed"] for k in fresh)
+                    or not self._g9_on_live_home(),
+                    "FEED_COLUMN_LIVE: a non-zero feed column admitted through the door; non-zero "
+                    "columns are for scratch, instrument and exam-copy homes only",
+                )
                 shared_admit = self._g9_port_mode and self._g9_population is not None
                 if shared_admit:  # shared-admit row (y): a solved actor's learner is frozen
                     _need(
@@ -8512,10 +8522,12 @@ class Brain:
             return
         for pid, actor in sorted((self._g9_actors or {}).items()):
             binding = actor.factory.get("engine_binding")
-            if type(binding) is not dict:
-                continue
-            if "feed_law" in binding or any(
-                any(e["feed"]) for e in binding.get("projections", {}).values()
+            binding = binding if type(binding) is dict else {}
+            if (
+                "feed_law" in binding
+                or any(any(e["feed"]) for e in binding.get("projections", {}).values())
+                # lens A4: a column admitted through the door, off any binding table
+                or any(any(row) for row in actor.feed)
             ):
                 exc = RuntimeError(
                     f"FEED_COLUMN_LIVE: problem {pid!r} is bound with non-zero feed columns; they are "

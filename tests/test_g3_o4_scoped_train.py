@@ -149,12 +149,13 @@ def test_r_o4_4_a_scoped_twin_grows_beside_solved_xor_and_xor_is_untouched(plant
         assert all("backstop_scope_skips" not in e for e in commits if e["problem_id"] == "ii.xor")
 
 
-def test_r_o4_6_carry_is_non_vacuous_to_a_declared_unsolved_id_and_zero_to_the_solved_one(
+def test_r_o4_6_the_column_reaches_a_declared_unsolved_id_and_not_the_solved_one(
     planted,  # noqa: F811
 ):
     """c1d grows with scope [c1d, ii.twin]; ii.twin (bound, unsolved) takes a NON-ZERO column from
-    c1d's units, ii.xor (solved) takes zero (scoped_feed), on non-zero projection columns
-    (pytest-only today, F5)."""
+    c1d's units, ii.xor (solved) takes zero (scoped_feed), on join_law_ordinal.v1 columns.
+    STRUCTURAL only (the column reaches); behavioural carry at the law's amplitude is NULL
+    (test_g3_f5_feed_law F5_NULL_CARRY); relabelled after lens A3 (2026-12-15)."""
     from snn_data_lake.readout.posed_problem import scoped_feed
 
     with _port() as (brain, _):

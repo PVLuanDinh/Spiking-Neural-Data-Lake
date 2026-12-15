@@ -320,7 +320,12 @@ F5_NULL_CARRY = (
 
 @pytest.mark.parametrize(
     "non_zero",
-    [pytest.param(True, marks=pytest.mark.xfail(strict=True, reason=F5_NULL_CARRY)), False],
+    [
+        pytest.param(
+            True, marks=pytest.mark.xfail(strict=True, raises=AssertionError, reason=F5_NULL_CARRY)
+        ),
+        False,
+    ],
 )
 def test_r_f5_carry_an_unsolved_readers_features_move_with_the_law_columns_and_not_at_zero(
     non_zero,
@@ -372,7 +377,12 @@ def test_r_f5_p4b_1_a_law_column_unit_loud_on_a_solved_actor_is_refused(planted)
 @pytest.mark.parametrize(
     "gain",
     [
-        pytest.param(1, marks=pytest.mark.xfail(strict=True, reason=F5_NULL_CARRY)),
+        pytest.param(
+            1,
+            marks=pytest.mark.xfail(
+                strict=True, raises=(AssertionError, pytest.fail.Exception), reason=F5_NULL_CARRY
+            ),
+        ),
         100,  # PLANTED magnitude (x100 the law's column, through the door): step 3's teeth
         0,
     ],
@@ -411,8 +421,9 @@ def test_r_f5_p4b_3_and_4_scoped_law_columns_leak_trips_and_held_out_stays_exact
     monkeypatch,
 ):
     """P4b-4: xor solved; twin scoped [twin] and c1d scoped [c1d] grow on LAW columns; xor's
-    held_out.v1 is exact after each, and after restart. P4b-3: the same twin pose with scoped_feed
-    bypassed (mutant) raises G9_SCOPE_LEAK."""
+    held_out.v1 is exact after each, and after restart. At the law's amplitude this exactness is
+    VACUOUS for feed (F5_NULL_CARRY); the structural fence (scoped_feed + tripwire) is what
+    bites. P4b-3: the same twin pose with scoped_feed bypassed (mutant) raises G9_SCOPE_LEAK."""
     from test_unit_source_scoped_admit import _leak
 
     from snn_data_lake.engine.brain import make_brain
@@ -448,3 +459,87 @@ def test_r_f5_p4b_3_and_4_scoped_law_columns_leak_trips_and_held_out_stays_exact
         _leak(monkeypatch)
         with pytest.raises(PosedRefused, match="G9_SCOPE_LEAK: ii.xor"):
             g.run("ii.twin")
+
+
+def test_f5_null_carry_is_sub_threshold_drive_not_silence(planted):  # noqa: F811
+    """Pins F5_NULL_CARRY's numbers (lens A2/B8): ii.xor's law-column units FIRE on ii.twin's taught
+    texts (phi > 0), the columns are non-zero, ii.twin's features are byte-identical to the zeroed
+    read at the law's amplitude, and a PLANTED x10 gain moves them (the null is the amplitude)."""
+    from snn_data_lake.growth.grown_code import segment_psp
+    from snn_data_lake.readout import inseparable_problem as ip
+    from snn_data_lake.readout.taught_problems import PROBLEMS
+
+    with _port() as (brain, _):
+        g = brain.grower
+        problem, kw = _args(brain, "ii.xor")
+        g.pose_taught(brain, problem, **_law(brain, "ii.xor", kw))
+        g.run("ii.xor")
+        problem, kw = _args(brain, "ii.twin")
+        g.pose_taught(brain, problem, **kw)
+        twin = brain._g9_actors["ii.twin"]
+        xor_ids = {r["unit_id"] for r in _births(brain, "ii.xor")}
+        units = sorted(twin.units, key=lambda u: u.unit_id)
+        ids = [u.unit_id for u in units]
+        (epoch,) = PROBLEMS["ii.twin"].teach_epochs(BRAIN_SEED, 1)
+        tau, t_post = twin.reader.learner.tau, twin.factory["t_post_g"]
+        phi = [segment_psp(units, ip.ranks(ep[-1].text), tau, t_post) for ep in epoch]
+        assert any(p > 0 for row in phi for p, i in zip(row, ids, strict=True) if i in xor_ids)
+        kept = twin.feed
+        assert any(w for row in kept for j, w in enumerate(row) if ids[j] in xor_ids)
+
+        def read(gain):
+            twin.feed = [
+                [gain * w if ids[j] in xor_ids else w for j, w in enumerate(row)] for row in kept
+            ]
+            try:
+                return _features(twin, epoch)
+            finally:
+                twin.feed = kept
+
+        zero = read(0.0)
+        assert read(1.0) == zero  # the null at the law's amplitude
+        assert read(10.0) != zero  # PLANTED x10: the read moves
+
+
+def test_f5_the_door_refuses_a_non_zero_column_on_the_live_home(monkeypatch):
+    """Lens A4/B6: door admits take caller columns, so the live fence is at the door too."""
+    from test_g10_shared_admit import _live_true, _unit, _value_and_ticket
+    from test_multi_problem_port_2b import _port_brain
+    from test_multi_problem_port_2di import _two
+
+    from snn_data_lake.engine.brain import Brain
+
+    with _port_brain() as (brain, _):
+        _two(brain)
+        _live_true(monkeypatch)
+        value, ticket = _value_and_ticket(brain, "ii.twin", _unit(12))
+        value["w_feed"] = [row[:-1] + [0.01] for row in value["w_feed"]]
+        monkeypatch.setattr(Brain, "_g9_on_live_home", lambda self: True)
+        with pytest.raises(PosedRefused, match="FEED_COLUMN_LIVE"):
+            brain._g9_apply_source(value, ticket=ticket)
+        assert not ticket.consumed and 12 not in {u.unit_id for u in brain._g9_population.units}
+
+
+def test_f5_the_boot_scan_reads_door_admitted_columns_not_only_binding_tables(monkeypatch):
+    """Lens A4: the live boot scan (`_g9_refuse_live_feed_columns`, run after the R2 boot) reads
+    the actors' feed. On a port lake MULTI_PROBLEM_PORT_LIVE refuses the live boot first; the scan
+    is called directly here on a scratch brain holding a door-admitted non-zero column."""
+    from test_g10_shared_admit import _live_true, _unit, _value_and_ticket
+    from test_multi_problem_port_2b import _port_brain
+    from test_multi_problem_port_2di import _two
+
+    from snn_data_lake.engine.brain import Brain
+
+    with _port_brain() as (brain, _):
+        _two(brain)
+        _live_true(monkeypatch)
+        brain._g9_refuse_live_feed_columns()  # scratch: nothing to refuse
+        value, ticket = _value_and_ticket(brain, "ii.twin", _unit(12))
+        value["w_feed"] = [row[:-1] + [0.01] for row in value["w_feed"]]
+        brain._g9_apply_source(value, ticket=ticket)
+        assert all(
+            "feed_law" not in a.factory.get("engine_binding", {}) for a in brain._g9_actors.values()
+        )
+        monkeypatch.setattr(Brain, "_g9_on_live_home", lambda self: True)
+        with pytest.raises(RuntimeError, match="FEED_COLUMN_LIVE"):
+            brain._g9_refuse_live_feed_columns()

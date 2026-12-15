@@ -67,3 +67,43 @@ Unscoped units (O4 not yet built: F1) feed **every** actor on a shared populatio
 - **A: BUILD WITH CONDITIONS.** Conditions: route (c) only, with law recompute at bind; the live bind refusal plus the boot refusal; the P4b-2 zero/non-zero contrast; the exam-copy label; the zero-column arm beside every carry figure.
 - **B: BUILD WITH CONDITIONS.** Conditions: the sign-by-ordinal check at pose_taught (not at admit); the ordinal-keyed law (no unit-id key); the FEED pilot revived or relabelled; the test_r_projections_test_only red re-dated, not deleted.
 - **Joint recommendation: BUILD route (c) WITH CONDITIONS. Route (a) waits for its own licence design.** Under Luan's Dec 11 rule this proceeds on scratch homes and is reported after. The live home stays out of scope.
+
+## 7. As built (2026-12-15; reds c18e533cf, build fb7729c1d, lens folds next commit)
+
+Built route (c): `feed_readout` ordinal law (`ordinal_unit_key` crc32 "chosen, not derived", `ordinal_sign` by the
+lifetime batch, `apply_feed_law`, `feed_law_block`, `check_feed_law`); `bind_engine` refuses non-zero columns on the
+live home (`FEED_COLUMN_LIVE`, fail-closed through `_g9_on_live_home`), freezes the law block in the hashed binding and
+recomputes every entry after the drift check and before the bind row (`FEED_LAW_MISSING`, `FEED_LAW_MISMATCH`,
+`FEED_LAW_POOL`); a served adapter binds zero columns only; `pose_taught` refuses a block naming another batch or
+problem before the binding (`FEED_LAW_BATCH`); boot refuses a live home whose actors hold a law block, a non-zero
+binding table or a non-zero feed column (`_g9_refuse_live_feed_columns`, latch closed first); the door refuses a new
+non-zero column on the live home (lens fold); served receipts carry `not_retention` (the other actors on the copy);
+the FEED pilot is DORMANT (unit-id keyed, refused at bind); 11.7's test-only clause retired by a dated line.
+
+**FINDING F5-NULL-CARRY (build, reproduced by both lenses).** At the law's frozen amplitude (B2: |U(0, w)|/g, w 0.25,
+g 4; max entry ~0.06-0.11 on the fixture) the grown units FIRE on the unsolved reader's texts (phi ~0.2) but col . phi
+stays below the pool's spiking threshold: ii.twin's posed features are byte-identical with and without ii.xor's
+columns (fixture ii.xor -> ii.twin, BRAIN_SEED); a PLANTED x10 gain moves them. Pinned by
+`test_f5_null_carry_is_sub_threshold_drive_not_silence`; the design's CARRY red and the law-amplitude case of the
+P4b-2 contrast are strict xfails naming it. Consequences, so no claim reads wider than this:
+- The section 3 sentences "two of them start doing real work" / step 3 "real: ... starts to bite" are NOT true at the
+  law's amplitude. Step 3 stays vacuous for law feed; its teeth are shown only with a planted x100 column through the
+  door (disclosed mutant seam). The structural fence (`scoped_feed` + `G9_SCOPE_LEAK`) bites at any amplitude.
+- O4's "xor untouched" and P4b-4's "held_out exact" reds are vacuous for feed at this amplitude (relabelled).
+- G10 label: "feed columns non-zero by join_law_ordinal.v1 (binding sha ...); carry NULL at the law's amplitude:
+  reader features byte-identical to the zero-column arm (F5-NULL-CARRY); zero arm equal; no carry claim."
+- Before G10 cites carry: a gain amendment with its OWN pre-data A+B design: a new law name (v2) with the gain in the
+  hashed block, recomputed at bind; the gain derived from pool parameters (threshold, phi scale), not from this
+  fixture, or confirmed on held-out fixtures and seeds (x10 has been seen here); the P4b-2 contrast passing at the
+  law's own amplitude; the zero arm beside every figure; `admit_shared_refused_drive_only` counts reported; P4b-4
+  where feed can move a reader.
+
+Section 3 table correction (lens B4): replay does NOT recompute the law; it relies on the binding drift check (a numpy
+stream change then cannot latch a boot). Only bind recomputes.
+
+Still owed, disclosed: the door does not check a new column against the binding's law entry for its ordinal (it only
+fences the live home); the boot scan reads restored actors, not refused carriers' bind rows (both closed for posed ops
+today); the L3 census greps `apply_feed_law(` only; the subprocess form of R-F5-L1 is in-process with the decoy pattern
+(PYTEST env removed). Lenses: A CONFIRM WITH CHANGES, B MATCHES WITH GAPS; folded: as-built record and label,
+`raises=` on the xfails, the finding pinned, door live fence, boot scan of feed, the pool-marked sign test re-pointed
+to a batch-1 law table, O4/P4b docstrings relabelled.

@@ -271,7 +271,7 @@ JOIN_LAW_ORDINAL = "join_law_ordinal.v1"
 FEED_LAW_LABEL = (
     "feed columns non-zero by join_law_ordinal.v1 (pre-data, fixed at bind; scratch/instrument/"
     "exam-copy home; not data-chosen; the unit key crc32('feed:<problem>:<ordinal>') is chosen, "
-    "not derived)"
+    "not derived; SUB-THRESHOLD at this amplitude on the fixture: carry NULL, F5-NULL-CARRY)"
 )
 _FEED_LAW_KEYS = frozenset({"name", "seed", "problem_id", "batch", "pool_fingerprint"})
 

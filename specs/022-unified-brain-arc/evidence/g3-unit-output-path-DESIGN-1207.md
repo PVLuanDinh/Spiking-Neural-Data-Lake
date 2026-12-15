@@ -196,6 +196,13 @@ Once built and confirmed, this column rule is the only src producer of a grown u
 refused). **Existing live grown units have zero columns. No migration happens without Luan.** That goes on the
 first-restart ask, beside the legacy migration.
 
+**Dated line 2026-12-15 (F5 lift, A+B route c; f5-feed-column-lift-DESIGN-1215.md):** the test-only clause
+(`PROJECTIONS_TEST_ONLY`) is RETIRED. A non-zero caller table is now allowed on scratch, instrument and exam-copy
+homes only when drawn by `join_law_ordinal.v1` and carrying its law block, recomputed at bind; the live home refuses
+non-zero columns at bind, at the door and at boot (`FEED_COLUMN_LIVE`, `FEED_COLUMNS_LIVE_REFUSED`). The witness
+column rule above is still unwired (route (a), its own design). Live grown units keep zero columns; the
+first-restart sentence above stands. Red 15 is re-dated, not deleted (`test_r_projections_test_only`).
+
 ### 11.8 Reds added in r1
 
 12. R-SCOPE-REPLAY (11.1.1). 13. R-GRANT-RESERVED: a grant row kind exists and every grant is refused until S2
