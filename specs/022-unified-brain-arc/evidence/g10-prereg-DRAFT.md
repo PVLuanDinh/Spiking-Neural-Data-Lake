@@ -1157,7 +1157,7 @@ is also one of its start conditions (8e E5); none of these rows blocks the pilot
 | the engine binder for `g10_arms` over draft PR 40's `keep`, `exam_copy` and `examinee_argv` (built there at `faf53c1d` against a fake `take`); a real-take integration test when the two stacks meet | this thread, once the stacks compose (PR 40 waits on one-grower T6 for its real bind) |
 | DONE 2026-12-05: the driver reads the examinee's CPU seconds at the end of each sitting (`sealed_exam.administer`, through psutil, so it works on the owner's Windows machine; the examinee's own child processes are not counted). OWED: units admitted per sitting, and both margins from the pilot's spread | this thread, with the pilot |
 | DONE 2026-12-05 on scratch lakes: the settings source and the archive rows (name, before, after, generation, source, schema, kind) in `infra/brain_native_selfbuild.py`; the fold is the only reader, no cache frame yet; the real lake is refused in code | this thread |
-| a cache for the settings fold (today it reads the whole archive per listing); REQUIRED before any long run | this thread |
+| a cache for the settings fold (today it reads the whole archive per listing); REQUIRED before any long run. BUILT 2026-12-15 on PR 86's branch (`6fc33cda`): in memory only, the file stays the truth; it resumes after the last frame folded when `_log` hands back the same instance, on the same inode, with that frame byte-identical; 6 reds (equals a whole read, incremental, truncation, outside writer, delete and re-create, rewrite through the same instance). Shown for E5.5 only on the composed head | this thread |
 | the binding sites: where the brain READS each setting from the fold (census section 3), on the composed head | this thread |
 | the many-problem generator with TRAIN / KEEP / EXAM and disjoint families; the multi-pass family proven on the generator | this thread (G10's own; G2's text neither contains nor owes a generator, corrected 2026-12-05 by G2's author; contract first, section 8b) |
 | the amnesic-twin and yoked-sham runners (the sealed scorer is built) | this thread, on the engine landing stack (PRs 18, 23); they also need the per-generation harness below |
@@ -1648,6 +1648,13 @@ claimed here. The `cap4r` pilot (8e) is unchanged and stays rung 1's shake-down.
     and B confirm, the pilot runs labelled "no shift": TUNED-FIXED reads INCONCLUSIVE and its SDs size no rung 2
     contrast. A positive-control fail returns the stream to A and B.
   - **State at N31 (dated 2026-12-15):** no E5' item is shown. E5.8' (b)'s self-check print is OWED.
+  - **Dated 2026-12-15 (code PR 86 `6fc33cda`, after lens A and B, two rounds).** E6'(9): the spread
+    instrument `g10_arms.weight_spread` is BUILT (w = max minus min of the selector's weights after each
+    decision; decisions 7-12 on `cap4d`). Not read. E5.13': the shift run is pinned to worlds 300-307
+    (`CHECK_WORLDS`, red), so it never walks a claim world. E5.5: the settings fold's cache is BUILT (below,
+    section 10); E5.5 is shown only on E5.1's composed head with the read site and the runner's range/start red,
+    both OWED (runner design `g10-pilot-runner-DESIGN-1215.md` r2). Worlds 200-223 and 300-307 are
+    byte-identical to `9076b1ab` (their goldens pass unchanged). No E5' item is shown.
 - **E6'. Order of reading.** E6 as written, with these changes:
   - **(4)** LIVENESS also serves as the shift check's repeat (design section 4). It reads the best fixed
     `readout.learning_rate` before and after generation 7 at the candidate's two rates. The phases are those of 8c
@@ -1728,3 +1735,37 @@ Review (2026-12-15): lens A and lens B both CONFIRM WITH FOLDS on r0. All folds 
 The decision was settled as both recommend, under the owner's rule of 2026-12-11. Lens B recomputed the reach on
 200-223 without REDRAW at s = 6: 39-41 generations at K = 3, 28-30 at K = 5, 7-21 at K = 8. It also found that
 s = 9 starves on 17 of 24 worlds and s = 8 on 2.
+
+N32 status (dated 2026-12-15, code PR 86 `6fc33cda`, lens A and B two rounds, CONFIRM WITH FOLDS, folded):
+- Item 1 BUILT: claim worlds 400-423 (`CAP_CLAIM_WORLDS`), `CLAIM_K` = 3, no REDRAW, s = 6, under amendment N33
+  below. Every world's G: 39-41 (24 of 24 >= 27; the module self-check asserts it). The table for 400-423 is
+  committed with its own goldens. OWED: the module self-check print (proof, witness, served and refused counts,
+  G per world) on the PC battery.
+- Item 3: the slot table `claim_roles(k)` BUILT and red-tested for k = 1..8. K = 8 fits the grammar only and stays
+  unservable by count. K = 5 is NOT servable on every claim world: measured under N33, world 401 serves 3 and
+  the other 23 serve 28-29 (lens A: N32's "K = 5 servable by count" was measured on 200-223, not here). A K = 5
+  serve needs its own world ruling first.
+- Item 6: the instrument is built; the read on the pilot stays OWED. Items 2, 4 and 5 OWED.
+
+## 21. Dated amendment N33 (2026-12-15, PRE-DATA, CONFIRMED by A and B): the claim worlds hold the next EXAM before dealing KEEP
+
+The route is N32's "a world short of 27 goes back to A and B". On the committed table, claim world 401 served
+G = 1 under N32's map (lens A and lens B both verified it): TRAIN(0) = position 0, EXAM(0) = 1, TRAIN(1) = 2, and
+KEEP(0) took the smallest unused positions 3, 4, 5. At g = 1 the only positions whose context codes are taught
+by TRAIN {0, 2} are 1-4, all used, so the stream ended and decision 0 was popped. With REDRAW, 401 and 419 also
+gave 1 and 416 gave 7. Running 23 worlds was rejected: world = 400 + seed position would leave one seed without a
+world, a swap or a drop by another name.
+
+**Rule.** On the `cap4d` claim worlds 400-423 only, `dense_roles` without REDRAW draws EXAM(g + 1) on the fork
+(TRAIN 0..g + 1, phase g + 1) right after TRAIN(g + 1) and BEFORE KEEP(g). KEEP(g) then takes the smallest unused
+qualifying positions. With no EXAM(g + 1), generation g is the last. The lever L-MET and s = 6 are unchanged, so
+the carry rule (design r2) holds. It reads no learner output and was fixed before any claim data.
+
+**Re-check on all 24 at K = 3:** G 39-41, world 401 serves 40, every map has 2G + 3(G - 1) ids and slots
+{0, 1, 2, 3, 9}. World = 400 + seed position stands. No world is swapped. Worlds 200-223 and 300-307 are
+untouched (their goldens unchanged). The old greedy stays reachable (`reserve=False`) with a red that it gives
+world 401 G = 1. Code: PR 86 `6fc33cda` (`capacity_family.dense_roles(..., reserve=True)`, provenance
+`exam_reserved_before_keep`).
+
+Review (2026-12-15): lens A and lens B (round 2) proposed this rule and its wording; both CONFIRM WITH FOLDS on
+the code, folded. Settled as both recommend, under the owner's rule of 2026-12-11.
