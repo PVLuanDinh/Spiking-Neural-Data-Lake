@@ -872,7 +872,8 @@ class CarriedLakeEngine:
             # the FORK's bind and ledger (a taught pose binds the fork's own brain and grower ledger)
             ledger = fork.make_ledger(0) if isinstance(self._bind_arg, TaughtPose) else None
             rows = [
-                fork.runner(fork.bind(ixn, tp.PROBLEMS[pid], sd), ledger) for pid, sd in sittings
+                fork.runner(fork.bind(ixn, tp.growth_problem(pid), sd), ledger)
+                for pid, sd in sittings
             ]
         receipt = dict(fork.receipts[0], fork=True, source_generation=self.generation)
         receipt.pop("generation", None)

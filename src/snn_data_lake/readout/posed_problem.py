@@ -413,7 +413,7 @@ class OwnedPartDReader:
         from snn_data_lake.readout import taught_problems as tp
         from snn_data_lake.reservoir.recurrent_pool import KernelLsmPool, LsmPool
 
-        _need(tp.PROBLEMS.get(problem.id) is problem, "unknown/custom Problem factory")
+        _need(tp.is_growth_problem(problem), "unknown/custom Problem factory")
         _need(
             type(seed) is int
             and type(arm) is str
@@ -661,7 +661,7 @@ class OwnedPartDReader:
             "G9_CODE_CHANGED_UNBOUND: source files changed and no behaviour digest was saved",
         )
         staged = type(self)(
-            tp.PROBLEMS[self.problem_id], self.labels, self.seed, self.arm, self.reservoir_of
+            tp.growth_problem(self.problem_id), self.labels, self.seed, self.arm, self.reservoir_of
         )
         staged.rule = self.rule  # the bound rule picks the probe's form (behaviour_digest)
         staged.learner._g9_reader_band = self.learner._g9_reader_band  # band row: the probe too
@@ -1486,12 +1486,15 @@ def teach_cap_for(problem_id, seed):
     from snn_data_lake.readout import taught_problems as tp
 
     _need(
-        problem_id in tp.PROBLEMS, "teach_cap: a registered problem (its texts give the item count)"
+        tp.growth_refusal(problem_id) is None,
+        "teach_cap: a registered or (l)-admitted problem (its texts give the item count)",
     )
     _need(type(seed) is int, "teach_cap: an int factory seed")
     # A 11:18Z: the cap assumes every epoch has one item count (teach_epochs samples the same item
     # list each epoch); refused if the first TEACH_CAP_EPOCHS_CHECKED epochs disagree
-    sizes = {len(e) for e in tp.PROBLEMS[problem_id].teach_epochs(seed, TEACH_CAP_EPOCHS_CHECKED)}
+    sizes = {
+        len(e) for e in tp.growth_problem(problem_id).teach_epochs(seed, TEACH_CAP_EPOCHS_CHECKED)
+    }
     _need(
         len(sizes) == 1,
         f"teach_cap: {problem_id}'s teach epochs differ in item count {sorted(sizes)}",
@@ -2180,10 +2183,10 @@ class PosedActor:
             # carries population True (checked there); this structural re-check mirrors that value
             | ({"population": True} if "composite_port" in factory else {})
         )
-        _need(factory["problem_id"] in tp.PROBLEMS, "registered problem")
+        _need(tp.growth_refusal(factory["problem_id"]) is None, "registered problem")
         self.factory = copy.deepcopy(factory)
         self.reader = OwnedPartDReader(
-            tp.PROBLEMS[factory["problem_id"]],
+            tp.growth_problem(factory["problem_id"]),
             tuple(factory["labels"]),
             factory["seed"],
             factory["arm"],
@@ -2231,7 +2234,7 @@ class PosedActor:
 
             require_admissible(
                 born.values(),
-                resolve_problem=lambda p: p in tp.PROBLEMS,
+                resolve_problem=lambda p: tp.growth_refusal(p) is None,
                 known_unit=lambda uid: False,
             )
         else:
@@ -3137,7 +3140,9 @@ class PosedActor:
 
         if not units:
             return []
-        (epoch,) = tp.PROBLEMS[self.factory["problem_id"]].teach_epochs(self.factory["seed"], 1)
+        (epoch,) = tp.growth_problem(self.factory["problem_id"]).teach_epochs(
+            self.factory["seed"], 1
+        )
         tau, fired = self.reader.learner.tau, set()
         for episode in epoch:
             for turn in episode:
@@ -3155,7 +3160,9 @@ class PosedActor:
         from snn_data_lake.readout import inseparable_problem as ip
         from snn_data_lake.readout import taught_problems as tp
 
-        (epoch,) = tp.PROBLEMS[self.factory["problem_id"]].teach_epochs(self.factory["seed"], 1)
+        (epoch,) = tp.growth_problem(self.factory["problem_id"]).teach_epochs(
+            self.factory["seed"], 1
+        )
         texts = dict.fromkeys(turn.text for episode in epoch for turn in episode)
         tau, fired = self.reader.learner.tau, set()
         for text in texts:

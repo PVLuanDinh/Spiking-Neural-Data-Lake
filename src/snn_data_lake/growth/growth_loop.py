@@ -118,8 +118,6 @@ STANDING_PROBLEMS = frozenset({"percept"})
 BUDGET_RULE_KIND = "budget_rule"
 FLAT_FIRST_RULE = "flat_first_gen_v1"
 FLAT_FIRST_LABEL = "flat budget (n), not beta"
-#: amendment (l): the generated families whose ids may be posed for growth (closed list)
-GENERATED_GROWTH_FAMILIES = ("cap4d",)
 
 
 @dataclass
@@ -277,6 +275,7 @@ class Ledger:
         """Amendment (n) 2: only generated ids of an (l) family open on a marked ledger."""
         from snn_data_lake.growth.grower import PERCEPT_PROBLEM
         from snn_data_lake.readout import problem_generator_pure as pg
+        from snn_data_lake.readout.taught_problems import GENERATED_GROWTH_FAMILIES
 
         if problem_id == PERCEPT_PROBLEM:  # the standing problem (the percept id, D1-R7)
             return
@@ -1714,7 +1713,7 @@ class GrowthLoop:
 
 
 #: The posed path's CLOSED identity allow-list: named registered problems only (never "any Problem", no
-#: generated or unregistered problem). ii.xor and ii.twin are the original two; ii.xor stays listed with its
+#: unregistered problem; generated ids only through GeneratedGrowthAdapter under G3 amendment (l), 2026-12-15). ii.xor and ii.twin are the original two; ii.xor stays listed with its
 #: C16 finding (its witness is not expressible as first-crossing units: REFUSED, unread in G3). c1d entered
 #: 2026-12-05 (reviewers A+B) on its C16 pass (g3-c16-port-control-1205.md). ACCEPTANCE IS NOT SOLVABILITY:
 #: C16 passed with the stack OFF; whether the stacked learner solves c1d on the posed path is unmeasured.
@@ -1819,6 +1818,17 @@ class CanonicalGrowthAdapter:
         "cold restore/Brain integration",
     )
 
+    @staticmethod
+    def _identity_refusal(problem):
+        """None for one of the CANONICAL_PROBLEMS objects, else the refusal (the closed identity list)."""
+        from snn_data_lake.readout import taught_problems as tp
+
+        if type(problem) is not tp.Problem or not any(
+            problem is tp.PROBLEMS[pid] for pid in CANONICAL_PROBLEMS
+        ):
+            return "registered ii.xor/ii.twin/c1d problem required"
+        return None
+
     def __init__(self, learner, problem, *, seed, allowed_block=SEED_BLOCK):
         # Check the namespace BEFORE any Problem access or schedule RNG.
         lo, hi = seed_block(allowed_block)
@@ -1828,7 +1838,6 @@ class CanonicalGrowthAdapter:
         from snn_data_lake.plasticity.plasticity_rule_stack import PlasticityRuleStack
         from snn_data_lake.readout import _IXN_INTENTS
         from snn_data_lake.readout import inseparable_problem as ip
-        from snn_data_lake.readout import taught_problems as tp
         from snn_data_lake.readout.interaction_learning import SpikingInteractionLearner
         from snn_data_lake.readout.taught_problems import Reader
 
@@ -1844,10 +1853,9 @@ class CanonicalGrowthAdapter:
             raise ValueError("canonical post time required")
         if tuple(learner.responses) != tuple(_IXN_INTENTS):
             raise ValueError("canonical response order required")
-        if type(problem) is not tp.Problem or not any(
-            problem is tp.PROBLEMS[pid] for pid in CANONICAL_PROBLEMS
-        ):
-            raise ValueError("registered ii.xor/ii.twin/c1d problem required")
+        why = self._identity_refusal(problem)
+        if why is not None:
+            raise ValueError(why)
 
         reader = Reader(learner, history=False)
         epochs = list(problem.teach_epochs(seed, 1))
@@ -1968,7 +1976,7 @@ class CanonicalGrowthAdapter:
             _need(owner._r2_fault is None, "common all-learning latch is closed")
             # A14 freezes each OLD task's validation/future order before search.
             retention = {
-                pid: RetentionSets.for_problem(tp.PROBLEMS[pid], actor.factory["seed"])
+                pid: RetentionSets.for_problem(tp.growth_problem(pid), actor.factory["seed"])
                 for pid, actor in owner._g9_actors.items()
                 if pid != self.problem.id
             }
@@ -2646,6 +2654,22 @@ class CanonicalGrowthAdapter:
 
             reads = tp.read_split(self.problem, self.seed, "validation", read)
             return tp.solved(self.problem, self.seed, "validation", reads)
+
+
+class GeneratedGrowthAdapter(CanonicalGrowthAdapter):
+    """G3 amendment (l), 2026-12-15 (A+B): the canonical adapter for an (l)-admitted GENERATED problem. Only the
+    identity check differs (`taught_problems.growth_refusal`: an (l) family, served in the committed table,
+    scoreable, C16g PASS on this table); every other construction check is inherited unchanged, the complete
+    item set and `seed_block` included. ACCEPTANCE IS NOT SOLVABILITY."""
+
+    @staticmethod
+    def _identity_refusal(problem):
+        from snn_data_lake.readout import taught_problems as tp
+
+        if type(problem) is not tp.Problem or problem.kind != "gen":
+            return "a generated problem required"
+        why = tp.growth_refusal(problem.id)
+        return None if why is None else f"(l)-admitted generated problem required: {why}"
 
 
 def main():

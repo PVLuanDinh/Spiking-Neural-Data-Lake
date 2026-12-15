@@ -301,6 +301,67 @@ PROBLEMS = {
     "U_S": Problem("U_S", "us", delay_turns=1),
 }
 
+# ---- G3 amendment (l), 2026-12-15 (A+B): generated capacity ids posed for growth ------------------------------
+#: the generated families whose served ids may be posed for growth: a CLOSED list beside growth_loop's
+#: CANONICAL_PROBLEMS (unchanged); never "any Problem"
+GENERATED_GROWTH_FAMILIES = ("cap4d",)
+#: family -> {"table": sha256 of the committed capacity table, "record": the C16g record} -- written ONLY by the
+#: dated line that records the family's C16g PASS on every cell (amendment (l) 4, L1, L5); empty until then
+C16G_PASSED = {}
+
+
+def capacity_table_digest():
+    """sha256 of the committed capacity table's bytes (amendment (l) L5: a regenerated table re-runs C16g)."""
+    import hashlib
+
+    return hashlib.sha256((pg._PKG / pg.CAP_TABLE_PATH).read_bytes()).hexdigest()
+
+
+def growth_refusal(pid):
+    """None if `pid` may be posed for growth, else why not: a registered problem, or a generated id of an (l)
+    family that is served in the committed table, scoreable (CAP_IN_SET, G2's own line), and whose family's
+    C16g PASS names this table's digest."""
+    if pid in PROBLEMS:
+        return None
+    if not pg.is_generated(pid):
+        return f"{pid!r} is neither registered nor generated"
+    try:
+        family = pg.parse(pid)[0]
+    except pg.Refused as exc:
+        return str(exc)
+    if family not in GENERATED_GROWTH_FAMILIES:
+        return f"{pid!r}: family {family} is not in GENERATED_GROWTH_FAMILIES {GENERATED_GROWTH_FAMILIES}"
+    try:
+        pg.cap_quad(pid)
+        pg.scoreable(pid)
+    except pg.Refused as exc:
+        return str(exc)
+    passed = C16G_PASSED.get(family)
+    if passed is None:
+        return f"{pid!r}: no C16g PASS is recorded for {family} (amendment (l) 4)"
+    if passed.get("table") != capacity_table_digest():
+        return (
+            f"{pid!r}: the C16g PASS names another capacity table (amendment (l) L5: re-run C16g)"
+        )
+    return None
+
+
+def growth_problem(pid):
+    """The Problem a growth or posed site reads for `pid`: the registered object, or an (l)-admitted generated
+    one. Raises KeyError naming the refusal otherwise (the sites' old `PROBLEMS[pid]`)."""
+    why = growth_refusal(pid)
+    if why is not None:
+        raise KeyError(why)
+    return PROBLEMS[pid] if pid in PROBLEMS else pg.problem(pid)
+
+
+def is_growth_problem(problem):
+    """A registered problem by IDENTITY, or a generated one admitted by id (amendment (l) L6: `pg.problem`
+    builds a new object per call, so a generated problem is compared by id and kind)."""
+    if PROBLEMS.get(problem.id) is problem:
+        return True
+    return type(problem) is Problem and problem.kind == "gen" and growth_refusal(problem.id) is None
+
 
 def teaching_sequence(problem, seed, epochs):
     """The recorded per-episode (index, probe text, label) list an attempt teaches."""

@@ -1620,7 +1620,7 @@ class Grower:
         caller poses again with the SAME factory, arm and k (a differing one is refused) and the loop
         resumes from the ledger's rows. Refused on the LIVE home until T6c's guard routing lands and the
         owner has said yes."""
-        from snn_data_lake.growth.growth_loop import CanonicalGrowthAdapter
+        from snn_data_lake.growth.growth_loop import CanonicalGrowthAdapter, GeneratedGrowthAdapter
 
         if self.percept is None or getattr(owner, "grower", None) is not self:
             raise AdmissionRefused("a taught problem is posed on the Brain whose grower this is")
@@ -1665,7 +1665,13 @@ class Grower:
                 f"lifetime (k_max {values.k_max} x batch {batch} x floor(budget {budget} / {batch})); "
                 f"the table lacks ordinals {short[:3]}{'...' if len(short) > 3 else ''}"
             )
-        adapter = CanonicalGrowthAdapter.for_brain(
+        # G3 amendment (l): a generated id binds through the generated adapter (its own identity check)
+        kind = (
+            GeneratedGrowthAdapter
+            if getattr(problem, "kind", None) == "gen"
+            else CanonicalGrowthAdapter
+        )
+        adapter = kind.for_brain(
             owner, problem, factory=factory, teach_schedule=teach_schedule, projections=projections
         )
         loop.setdefault("resolve_problem", lambda pid: pid == problem.id)

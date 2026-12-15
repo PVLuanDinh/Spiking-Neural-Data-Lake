@@ -6844,7 +6844,7 @@ class Brain:
         elif op == "admit":
             _need(pid in actors, "admission before actual posed owner binding")
             from snn_data_lake.gates.unit_label_gate import require_admissible
-            from snn_data_lake.readout.taught_problems import PROBLEMS
+            from snn_data_lake.readout.taught_problems import growth_refusal
 
             new_rows = [
                 r
@@ -6857,7 +6857,7 @@ class Brain:
             # of its deciding campaign or an invented runtime AdmissionTicket.
             require_admissible(
                 new_rows,
-                resolve_problem=lambda p: p in PROBLEMS,
+                resolve_problem=lambda p: growth_refusal(p) is None,
                 known_unit=lambda uid: uid in known,
             )
             if "population_admit" in value:  # shared-admit row (y): as decided at apply
@@ -7065,7 +7065,7 @@ class Brain:
         from snn_data_lake.growth import capacity_certificate as cc
         from snn_data_lake.readout import posed_problem as pp
         from snn_data_lake.readout.posed_problem import _need, reader_d1
-        from snn_data_lake.readout.taught_problems import PROBLEMS
+        from snn_data_lake.readout.taught_problems import growth_problem
 
         _need(
             not self._g9_on_live_home(),
@@ -7089,7 +7089,7 @@ class Brain:
             over[problem_id] = over.get(problem_id, 0) + 1
             return None
         counts["consolidate_nights"][night] = spent + 1
-        (epoch,) = PROBLEMS[problem_id].teach_epochs(actor.factory["seed"], 1)
+        (epoch,) = growth_problem(problem_id).teach_epochs(actor.factory["seed"], 1)
         episodes = [[(t.text, t.role, None) for t in ep] for ep in epoch]
         labels = [ep[-1].label for ep in epoch]
         diag, record = pp.consolidate_certificate(actor, episodes, labels)
@@ -7234,7 +7234,7 @@ class Brain:
             PosedRefused,
             _need,
         )
-        from snn_data_lake.readout.taught_problems import PROBLEMS
+        from snn_data_lake.readout.taught_problems import growth_problem, growth_refusal
 
         with self._r2_lock:
             _need(problem_id in (self._g9_actors or {}), "retire before actual posed owner binding")
@@ -7285,11 +7285,11 @@ class Brain:
                     return refuse(f"retire cannot be staged: {exc}")
                 items, lost = 0, {}
                 for pid in solved:
-                    if pid not in PROBLEMS:
+                    if growth_refusal(pid) is not None:
                         return refuse("no registered held texts for a solved problem", judged=pid)
                     live, copy_ = self._g9_actors[pid], staged[0][pid]
                     _need(copy_.reader.solved == live.reader.solved, "a retire never unfreezes")
-                    (epoch,) = PROBLEMS[pid].teach_epochs(live.factory["seed"], 1)
+                    (epoch,) = growth_problem(pid).teach_epochs(live.factory["seed"], 1)
                     before = self._g9_held(live, epoch)
                     after = self._g9_held(copy_, epoch)
                     if not any(before):
@@ -7307,9 +7307,9 @@ class Brain:
             elif actor.reader.solved is None:
                 value["trial"] = RETIRE_UNTRIALED
             else:
-                if problem_id not in PROBLEMS:
+                if growth_refusal(problem_id) is not None:
                     return refuse("no registered held texts for a solved owner")
-                (epoch,) = PROBLEMS[problem_id].teach_epochs(actor.factory["seed"], 1)
+                (epoch,) = growth_problem(problem_id).teach_epochs(actor.factory["seed"], 1)
 
                 def held(a):
                     return tuple(
@@ -7419,7 +7419,7 @@ class Brain:
         with the parts' CURRENT answers), under `platform_key()`, plus its digest. `actors` (shared
         admit's staged read): a registry in place of the live one."""
         from snn_data_lake.readout.posed_problem import HELD_OUT_V, held_out_digest, platform_key
-        from snn_data_lake.readout.taught_problems import PROBLEMS
+        from snn_data_lake.readout.taught_problems import PROBLEMS, growth_problem
 
         registry = self._g9_actors if actors is None else actors
         actor = registry[problem_id]
@@ -7429,7 +7429,7 @@ class Brain:
         def bare(ep):
             return [[t.text, t.role, None] for t in ep]
 
-        (epoch,) = PROBLEMS[problem_id].teach_epochs(actor.factory["seed"], 1)
+        (epoch,) = growth_problem(problem_id).teach_epochs(actor.factory["seed"], 1)
         comp = actor.factory.get("composite")
         parts_list = None
         if comp is not None:
@@ -7511,12 +7511,12 @@ class Brain:
         (same key: exact, no tolerance). Any loss refuses before the append. Returns (staged
         registry, the row's trial record)."""
         from snn_data_lake.readout.posed_problem import PosedRefused, compare_held_out
-        from snn_data_lake.readout.taught_problems import PROBLEMS
+        from snn_data_lake.readout.taught_problems import growth_problem, growth_refusal
 
         actors = self._g9_actors
         solved = sorted(p for p, a in actors.items() if a.reader.solved is not None)
         for p in solved:
-            if p not in PROBLEMS:
+            if growth_refusal(p) is not None:
                 raise PosedRefused(f"shared admit: no registered held texts for solved {p}")
         records = {p: self.held_output_record(p) for p in solved}
         staged = self._g9_population_admit(actors, value, born)
@@ -7528,7 +7528,7 @@ class Brain:
                 after = self._g9_composite_probe(p, staged[0])
                 gone = [i for i, (b, a) in enumerate(zip(before, after, strict=True)) if b != a]
             else:
-                (epoch,) = PROBLEMS[p].teach_epochs(live.factory["seed"], 1)
+                (epoch,) = growth_problem(p).teach_epochs(live.factory["seed"], 1)
                 before = self._g9_held(live, epoch)
                 after = self._g9_held(copy_, epoch)
                 if not any(before):
