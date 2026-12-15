@@ -322,7 +322,8 @@ def test_legacy_layer_holds_exactly_the_moved_modules_and_the_provider_returns_i
     # 2026-12-15, fix-ulg on the PR 89 batch head 0ba4ff2f6: readout.problem_generator (PR 86,
     # unregistered; its bare name is instruments.problem_generator's) renamed and registered as
     # readout.problem_generator_pure, a REGIONS-only moved name: measured by import, 384 -> 385.
-    # 2026-12-15, PR 91 merging PR 89 5f6dd288 (+ instruments.g5_part_d2 on top of it), measured by import: 386.
+    # 2026-12-15, PR 91 merging PR 89 5f6dd288 (+ instruments.g5_part_d2 on top),
+    # measured by import: 386.
     assert len(S._MOVED) == 386 and "claustrum" not in S._MOVED
     assert {"grower", "organoid_ingest", "p5b_gate", "rpe_charge", "readout_staleness"} <= set(
         S._MOVED
