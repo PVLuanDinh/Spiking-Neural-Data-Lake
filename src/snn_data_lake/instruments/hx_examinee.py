@@ -11,7 +11,9 @@ r"""G10 held-out exam rung X1, B2: the COMPOSE EXAMINEE ADAPTER (design g10-held
            scorer names acts here: NEUTER keyed weights 0, RESET keyed weights w0, CONST a fixed (GREET, GREET)
            delivery (B3b replaces it with G5's stub-part form); TSHUF is the scorer's own delivery shift
   parts    B4: before Q's teach and after the held-out reads the scorer reads each part on its own validation
-           split (`part=` on the wire); the adapter answers from that part's actor, cold; the scorer judges
+           split (`part=` on the wire); the adapter answers through that part's actor's `read_held`; the
+           scorer judges. X1: the planted read_held answers, so p4b_red is [] by construction; a measured
+           P4b red needs grown parts (B3b/F5)
   report   at the end: Q's role, dw per part, whether every cold read left Q's keyed weights as
            taught (`restored`), the parts' release (UNSEALED)
 
@@ -96,9 +98,7 @@ class Adapter:
         self.q, self.teaches = self.brain._g9_actors[tp.HX_ID], self.teaches + 1
 
     def route(self, turns, parts=None, arm=None, part=None):
-        if (
-            part is not None
-        ):  # B4 (design sec 5): a part's own cold read (read_held: learning off, rolled back)
+        if part is not None:  # B4: the part's read_held; X1 = the plant, p4b_red [] by construction
             return self.brain._g9_actors[part].read_held(_turns(turns))
         if parts is None:
             raise ValueError("an hx read turn carries the parts' episodes")
@@ -122,7 +122,8 @@ class Adapter:
         return {
             "role": role,
             "dw": dw,
-            "parts_exact": "planted (by construction)",  # a measured value only once parts grow (B3b/F5)
+            "parts_exact": "planted (by construction)",
+            "part_reads": "planted (by construction)",  # B4: a measured P4b red needs grown parts  # a measured value only once parts grow (B3b/F5)
             "restored": self.restored,
             "release": "planted",
             "teaches": self.teaches,

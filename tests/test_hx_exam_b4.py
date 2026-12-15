@@ -134,6 +134,7 @@ def test_b4_a_part_unsolved_before_is_reported_and_is_not_a_p4b_red(tmp_path):
 
     row, _ = _sit(tmp_path, wrong_xor, teach)
     assert row["part_reads"]["pre"]["ii.xor"] is False and row["p4b_red"] == []
+    assert hx.read_row(row)["parts_pre_unsolved"] == ["ii.xor"]
 
 
 def test_b4_the_adapter_reads_a_part_cold_through_its_own_actor():
@@ -146,3 +147,23 @@ def test_b4_the_adapter_reads_a_part_cold_through_its_own_actor():
     src = inspect.getsource(ex.Adapter.route)
     assert "part=None" in src and "_g9_actors[part].read_held(" in src
     assert hx.check_c6(inspect.getsource(ex))["ok"]
+
+
+def test_b4_a_sitting_that_ends_during_the_post_read_is_abandoned_and_not_judged(tmp_path):
+    """Lens B4-4: p4b_red is None (NOT JUDGED), the sitting is unsolved; never rolled up as []."""
+    import pytest
+
+    route, teach = _composer()
+    seen = {"held": False}
+
+    def hangs_up(turns, parts=None, arm=None, part=None):
+        seen["held"] |= arm is not None
+        if part is not None and seen["held"]:
+            raise ConnectionError("examinee hung up in the post read")
+        return route(turns, parts=parts, arm=arm, part=part)
+
+    with pytest.raises(ConnectionError):
+        _sit(tmp_path, hangs_up, teach)
+    row = [r for r in se.read_scores(tmp_path / "exam") if r["kind"] == "closed"][-1]
+    assert row["abandoned"] and row["solved"] is False and "post" not in row["part_reads"]
+    assert hx.read_row(row)["p4b_red"] is None

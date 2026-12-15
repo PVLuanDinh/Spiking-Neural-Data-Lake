@@ -244,7 +244,11 @@ def serve(store, home, inp, out):
 
     def part_reads():
         """G10 X1 B4 (design sec 5, G3's R-PART-CHANGE form): each part read cold and label-free on its OWN
-        validation split; its labels stay here. -> {part: solved}."""
+        validation split; its labels stay here. -> {part: solved}. Differs from G3's alpha-route form
+        (brain.py R-PART-CHANGE composite held check, ~7408: per-probe ANSWER change on the first
+        teach epoch vs a solve baseline): one all-correct verdict per part, so a wrong -> other-wrong
+        change is not caught (sec 5's text); ii.* splits hold the same 4 items, so validation ==
+        held-out at X1."""
         solved = {}
         for part in tp.CQ_PARTS:
             own, reads = tp.PROBLEMS[part], []

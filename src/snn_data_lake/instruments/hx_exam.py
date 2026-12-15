@@ -153,8 +153,12 @@ def read_row(row):
         "rule": rule,
         "rule_source": row.get("rule_source"),
         "intact_passed": bool(row.get("solved")),  # B4: False on a P4b red (sec 5)
-        "p4b_red": row.get("p4b_red"),
+        "p4b_red": row.get("p4b_red"),  # None = NOT JUDGED (sitting ended early): never read as []
         "part_reads": row.get("part_reads"),
+        # sec 6 premise: the parts solve before Q; a part unsolved before is reported (owner question)
+        "parts_pre_unsolved": sorted(
+            p for p, ok in ((row.get("part_reads") or {}).get("pre") or {}).items() if not ok
+        ),
         "controls_pass_held_out": controls,
         "tshuf_screen": screen,
         "tshuf_follows": None

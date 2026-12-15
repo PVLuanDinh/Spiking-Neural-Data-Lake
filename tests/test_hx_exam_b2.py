@@ -211,6 +211,8 @@ def test_a_planted_compose_brain_sits_end_to_end(tmp_path, monkeypatch):
     rep = row["examinee_reported"]
     assert rep["restored"] is True and rep["parts_exact"] == "planted (by construction)"
     assert rep["role"] == "NOT_AND" and rep["teaches"] == row["taught"]
-    assert row["p4b_red"] == [] and all(  # B4: the planted parts read solved before and after
+    assert row[
+        "p4b_red"
+    ] == [] and all(  # B4: planted parts, solved before and after BY CONSTRUCTION
         v for when in ("pre", "post") for v in row["part_reads"][when].values()
     )
