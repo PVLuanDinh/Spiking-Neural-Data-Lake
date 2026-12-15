@@ -165,3 +165,31 @@ def test_an_install_that_moves_a_unit_is_refused(monkeypatch):
     pid, seed = gc.c16g_pairs()[0]
     with pytest.raises(AssertionError, match="FOLD4"):
         gc.c16g_cell(pid, seed, "WITNESS", epochs=1)
+
+
+# ---- lens round 2 (A2, B2, B3; 2026-12-15) ------------------------------------------------------
+
+
+@pytest.mark.parametrize("field", ["out", "active"])
+def test_fold4_also_compares_outputs_and_activity(monkeypatch, field):
+    from dataclasses import replace
+
+    _no_teach(monkeypatch)
+    real = gc.ArmLearner._install
+
+    def moved(self, units):
+        if field == "out":
+            units = tuple(replace(u, out=(1.0,) * len(u.out)) for u in units)
+        else:
+            units = tuple(replace(u, active=not u.active) for u in units)
+        real(self, units)
+
+    monkeypatch.setattr(gc.ArmLearner, "_install", moved)
+    pid, seed = gc.c16g_pairs()[0]
+    with pytest.raises(AssertionError, match="FOLD4"):
+        gc.c16g_cell(pid, seed, "WITNESS", epochs=1)
+
+
+def test_campaign_refuses_a_red_horizon_below_the_witness_epochs(tmp_path):
+    with pytest.raises(ValueError, match="red_epochs"):
+        gc.c16g_campaign(tmp_path / "rows.jsonl", red_epochs=gc.EPOCHS - 1)

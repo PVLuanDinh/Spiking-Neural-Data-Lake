@@ -291,3 +291,32 @@ def test_scope_needs_admission(tmp_path, monkeypatch):
     monkeypatch.delitem(tp.C16G_PASSED, "cap4d")
     with pytest.raises(LedgerError, match="FLAT_FIRST_SCOPE"):
         ledger.open_problem(GEN, 4)
+
+
+# ---- lens round 2 (A4, B4; 2026-12-15) ----------------------------------------------------------
+
+
+# N-R9c: `mark_flat_first_gen` is called in src only from engine_generation.mark_flat_first (A4)
+def test_the_ledger_writer_is_called_only_from_mark_flat_first():
+    import pathlib
+
+    root = pathlib.Path(gl.__file__).resolve().parents[1]
+    callers = []
+    for path in root.rglob("*.py"):
+        tree = ast.parse(path.read_text(encoding="utf-8"))
+        owner = {}
+        for fn in ast.walk(tree):
+            if isinstance(fn, ast.FunctionDef | ast.AsyncFunctionDef):
+                for node in ast.walk(fn):
+                    owner.setdefault(id(node), fn.name)
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Attribute) and node.attr == "mark_flat_first_gen":
+                if isinstance(getattr(node, "ctx", None), ast.Load):
+                    callers.append((path.relative_to(root).as_posix(), owner.get(id(node))))
+    assert callers == [("instruments/engine_generation.py", "mark_flat_first")], callers
+
+
+# N-R13: a corrupt marked ledger at boot is an EngineRefused, and the booted brain is closed (B4)
+def test_boot_on_a_corrupt_marked_ledger_closes_the_brain():
+    src = inspect.getsource(eg.CarriedLakeEngine._boot)
+    assert "except LedgerError" in src and "self.brain.close()" in src

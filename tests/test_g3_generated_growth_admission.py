@@ -288,3 +288,29 @@ def test_capacity_digest_ignores_crlf_and_is_cached(tmp_path, monkeypatch):
         assert tp.capacity_table_digest() == want  # re-read: CRLF normalised
     finally:
         tp.capacity_table_digest.cache_clear()
+
+
+# ---- lens round 2 (A1, B1; 2026-12-15): a doctored generated Problem is a custom factory ----
+
+
+def _doctored(pid, how):
+    problem = pg.problem(pid)
+    if how == "field":
+        problem.delay_turns = 5
+    elif how == "intents":
+        problem.intents = ("X",)
+    else:
+        problem._items = lambda seed, split: ()
+    return problem
+
+
+@pytest.mark.parametrize("how", ["field", "intents", "method"])
+def test_a_doctored_generated_problem_is_refused(opened, how):
+    from snn_data_lake.readout.posed_problem import OwnedPartDReader, PosedRefused
+
+    problem = _doctored(_served(), how)
+    assert not tp.is_growth_problem(problem)
+    with pytest.raises(ValueError, match="admitted generated problem required"):
+        gl.GeneratedGrowthAdapter(_learner(), problem, seed=9000)
+    with pytest.raises(PosedRefused, match="unknown/custom Problem factory"):
+        OwnedPartDReader(problem, None, 9000, None, None)
