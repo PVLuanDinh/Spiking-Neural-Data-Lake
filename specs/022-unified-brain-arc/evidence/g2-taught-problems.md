@@ -736,3 +736,57 @@ Changes to 2.18 only (nothing above 2.18 edited): (1) heading and scope paragrap
 ##### 2.18 fold 2 (2026-10-29; policy-enforcer #6461, static, no run, no bar changed)
 
 Changes to 2.18 only: (1) M1: 2.18.2a interval corrected from "about 34 h" to 58.4 h to `a1f4cebf` and 45.5 h to `b137606a`, each named. (2) D-67 ruling recorded under the OWED line in 2.18.2a. (3) m2: 2.18.2a moved after the X2/F4 rows so the six owed gaps render as one table.
+
+#### 2.19 Dated PRE-DATA amendment, 2026-12-15 (DRAFT r0, for lens A and lens B): the `compose` kind, `cq.and` and `cq.null`
+
+Append-only; nothing above is edited. Asked through the coordinator for G5 D2's return read (PD-R4). The design is G10's
+`g10-composite-answer-label-DESIGN-1215.md` r2 (docs PR 92 `ddb04a37`, lenses A and B, two rounds). This amendment
+registers only what the contract (2.6) must carry. It changes no existing problem, label, split or budget ("counts
+only go up", ruling 12).
+
+**2.19.1 The kind.** `Problem(pid, "compose", parts=("ii.xor", "ii.twin"), labelling=...)`. A compose problem is
+posed ONLY as a composite over its parts (G10's alpha-route door). Its own text never carries its label.
+- **Items.** An item is a pair (x, t) with x an item of the first part and t of the second, both in
+  `inseparable_problem.UV` (16 pairs).
+- **Episode.** One probe turn: the constant cue `CQ_CUE`, with the label on the probe only. `delay_turns` = 0.
+- **The cue.** Two words in buckets that no G2 family uses: the first fit over the free buckets {10, 12, 36, 39, 46}
+  (none of the families' buckets, and the generator's words are word-disjoint). The words are fixed in code at the
+  build commit and recorded here by a dated line before any seed. Red: B1 (distinct buckets >= 8, firewall `reject`)
+  passes on the cue.
+- **Part items.** `part_items(item)` -> ((part_1, x), (part_2, t)). `items_in_order(seed, split)` returns the items in
+  the exact order `teach_epochs` / `episodes` present them, from the same streams. This is the only way a driver
+  pairs a Q episode with its part episodes, because every Q episode has the same text. Red: for every split and
+  epoch, `items_in_order` and the episodes are aligned one to one.
+
+**2.19.2 The two problems.**
+- `cq.and`: label GOAL iff `label_xor(x) == GOAL` and `label_twin(t) == GOAL`. These are labels (truth), never
+  learner answers.
+- `cq.null`: the same items, cue and splits. On the teach pairs the label is drawn by shuffling a fixed balanced list
+  inside each answer cell (GG [GOAL, GOAL, GREET, GREET], GR [GOAL, GREET], RG [GOAL, GREET]) with
+  `random.Random(f"g2.cq.null-label:{seed}")`, so that cell and label share zero information. Red: mutual
+  information 0, and 4 of 8 GOAL.
+
+**2.19.3 Splits (pinned by cell).** The cells are named by the parts' labels: GG, GR, RG, RR.
+- `teach` = all 4 GG pairs + 2 GR + 2 RG + 0 RR. The GR and RG pairs are drawn from
+  `random.Random(f"g2.cq-split:{seed}")`, rejecting draws that leave a part item untaught. Exactly 16 draws are
+  admissible.
+- Teach epochs follow 2.6: E epochs, the 8 pairs once each in `random.Random(seed).sample` order.
+- `validation` and `future`: 4 passes over the same 8 pairs, with the offsets of 2.6. Held-out means never-taught
+  presentations, as for (ii). There is no novel-pair split and no `future_d`; a read is a memory read of 8 pairs.
+- Red: on teach, flipping either part's label changes `cq.and`'s label on at least one pair.
+
+**2.19.4 Solved and budget.**
+- `solved` holds iff all 32 presentations are right, as 2.6 states it.
+- `n_teach_codes` = 8 (the teach pairs; the lookup-bound floor of 2.7, a pacing floor only). `n_union_codes` = 8.
+- G3: a compose problem is never in `CANONICAL_PROBLEMS`. Its units are born by the instrument through the admission
+  door. It opens only through `open_composite` as Q, on its own ledger; `cq.and` and `cq.null` never share one (G3
+  runners thread, 2026-12-15 04:36Z).
+
+**2.19.5 What this licenses.** A compose problem is a vehicle for the cross-actor return read. A solve of `cq.and`
+claims at most that Q learned a function of the delivered answers on the three cells taught. It claims no
+generalisation, and nothing about c1d or rung C composition.
+
+**2.19.6 Reds owed at the build commit.** The B1 cue check; `items_in_order` alignment; the split cells and
+coverage; the flip red; the null's zero mutual information; `n_teach_codes` 8; that no existing problem's items,
+labels or splits change (byte check of every other id's episodes for seeds 8000-8003); and every registry-wide red
+re-run with the new ids (`check_b11`, the taught-text and construction reds).
