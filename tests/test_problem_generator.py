@@ -18,6 +18,11 @@ IDS = pg.all_ids("sep4", 0)
 # registered ids at seeds 8000 to 8002; both taken at 55057c5, BEFORE the generator (point A)
 REGISTERED_BUCKETS = "33831dfe96e0da1413094ff00f725f3cb09352114ac1ce7d4bf7201f93bf257f"
 REGISTERED_CONTENT = "de29e417860a3779d14cc4b1cefacc54dcaa8f0eb01d474fcb700b3dddb197d6"
+# the eleven ids registered before G2 2.21 (2026-12-15), which added seven; these stay as they were
+ELEVEN = (
+    *("U", "U_S", "ac1d", "aii", "c1d"),
+    *("i.S0C0", "i.S0C1", "i.S1C0", "i.S1C1", "ii.twin", "ii.xor"),
+)
 GOLDEN_IDS = [pid for family in sorted(pg.FAMILIES) for pid in pg.all_ids(family, 3)]
 GOLDEN = "afce4fedb9a9ed25b470380776c5e37c006f273adf2d759ef2390c24580c808a"
 GOLDEN_NEW4 = "2007681b19e620282b036fcc0045e8cebf29594133ed270c9bc54ee81af15494"
@@ -25,7 +30,7 @@ GOLDEN_NEW4 = "2007681b19e620282b036fcc0045e8cebf29594133ed270c9bc54ee81af15494"
 
 def _registered_content():
     h = hashlib.sha256()
-    for pid in sorted(tp.PROBLEMS):
+    for pid in ELEVEN:
         p = tp.PROBLEMS[pid]
         for seed in (8000, 8001, 8002):
             body = [list(map(list, e)) for epoch in p.teach_epochs(seed, 1) for e in epoch]
@@ -44,7 +49,8 @@ def _registered_buckets():
 def test_the_registered_problems_are_byte_identical_with_the_generator_present():
     assert _registered_buckets() == REGISTERED_BUCKETS
     assert _registered_content() == REGISTERED_CONTENT
-    assert len(tp.PROBLEMS) == 11 and not any(pg.is_generated(pid) for pid in tp.PROBLEMS)
+    assert set(ELEVEN) <= set(tp.PROBLEMS) and len(tp.PROBLEMS) == 18
+    assert not any(pg.is_generated(pid) for pid in tp.PROBLEMS)
 
 
 def test_the_bucket_count_is_derived_not_typed():

@@ -1,0 +1,14 @@
+"""Row B screen (design 5.3 B2): carry vs neuter_carry on G2 2.21 varied-filler cells, fixture pools only."""
+import json, sys, time
+from snn_data_lake.instruments import g5_part_d_cells as pc
+from snn_data_lake.substrate import home
+
+ARMS = ["RSTDP_D", "RSTDP_BRAIN", "RSTDP_BRAIN_SHUF", "RSTDP_D@reset", "RSTDP_D@neuter_carry", "RSTDP_D@neuter_reset"]
+pc._arms_of = lambda cell: list(ARMS)
+cell_base, F, seed = sys.argv[1], int(sys.argv[2]), int(sys.argv[3])
+key = f"{cell_base}.f{F}"
+pc.PD_CELLS[key] = f"i.{key}"
+t = time.time()
+with home.throwaway_home():
+    rec = pc.pd_cell(seed, key, log=lambda *_: None)
+print(json.dumps({"cell": key, "seed": seed, **{a: float(rec[a]) for a in ARMS}, "s": round(time.time() - t, 1)}))

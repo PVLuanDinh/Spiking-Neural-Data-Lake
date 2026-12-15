@@ -7,8 +7,9 @@ block runs here; the cell runner that fills the records is a later slice. The re
   PD-R1   S0C1: RSTDP_BRAIN - RSTDP_NOTUNE MET and RSTDP_BRAIN - RSTDP_BRAIN_SHUF MET ("outcome-driven scalar
           tuning"); PRODNEUTER is the same learner as NOTUNE (note (f)), counted once, equality asserted
   PD-R1b  S0C1: RSTDP_BRAIN - RSTDP_BYPASS MET ("the nucleus adds")
-  PD-R2   S0C1: RSTDP_D (CARRY) beats EXPANSION_H and RSTDP_D@neuter_carry, read only with the certified expansion
-          (else None = NOT READ); S1C0/S1C1: RSTDP_D - RSTDP_D@reset MET, and a stateless arm solving an S1 cell
+  PD-R2   S0C1: RSTDP_D (CARRY) beats RSTDP_D@neuter_carry, read only with the certified expansion (else None =
+          NOT READ); the EXPANSION_H leg crosses readers (E.S1 vs R) and is reported, not a bar (AMD-6.2,
+          AMD-6.11); S1C0/S1C1: RSTDP_D - RSTDP_D@reset MET, and a stateless arm solving an S1 cell
           HALTS (hidden state; G2 row 15)
   PD-R3   per rule R in DELTA / PC / SOM: R - RSTDP_D MET and its own control (R_CTRL - RSTDP_D) NOT MET -> REPLACES,
           else REVERT (ties keep the incumbent)
@@ -63,6 +64,15 @@ def _met(records, cell, a, b, log):
     return ok
 
 
+def _ceiling(records, cell, a, b):
+    """AMD-6.11 (review fold): the bar a - b cannot pass even with `a` at 1.0 on every seed."""
+    try:
+        diffs = [1.0 - records[s][cell][b] for s in sorted(records)]
+    except KeyError:
+        return False
+    return not reading(f"ceiling {cell}: {a} - {b}", diffs)[0]
+
+
 def read_d1(records, cert, log=print):
     """The D1 verdict dict. `cert`: expansion_solves_s0c1_at_64 (G2's solved at the certified H, read beside the
     expansion arm) and stateless_solved_s1 (a neuter_reset / expansion arm solved a PLAIN S1 cell: HALT)."""
@@ -89,17 +99,27 @@ def read_d1(records, cert, log=print):
     v["PD-R1b"] = _met(records, "S0C1", "RSTDP_BRAIN", "RSTDP_BYPASS", log)
     r2 = {}
     if cert.get("expansion_solves_s0c1_at_64"):
-        r2["S0C1"] = _met(records, "S0C1", "RSTDP_D", "EXPANSION_H", log) & _met(
-            records, "S0C1", "RSTDP_D", "RSTDP_D@neuter_carry", log
+        # AMD-6.11: the EXPANSION_H leg compares E.S1 with R, so it is reported beside, never a bar
+        v["PD-R2 S0C1 EXPANSION_H (reported)"] = _met(
+            records, "S0C1", "RSTDP_D", "EXPANSION_H", log
         )
+        r2["S0C1"] = _met(records, "S0C1", "RSTDP_D", "RSTDP_D@neuter_carry", log)
     else:
         r2["S0C1"] = None
+        v["PD-R2 S0C1 EXPANSION_H (reported)"] = None
         log("PD-R2 S0C1 NOT READ: the expansion did not solve S0C1 at the certified H = 64")
     for cell in ("S1C0", "S1C1"):
         r2[cell] = _met(records, cell, "RSTDP_D", "RSTDP_D@reset", log)
     v["PD-R2"] = r2
     v["PD-R3"] = {}
+    # AMD-6.11: a leg is at ceiling when its bar cannot pass even with the challenger at 1.0 everywhere
+    v["ceiling"] = {
+        "PD-R2 S0C1": None
+        if r2["S0C1"] is None
+        else _ceiling(records, "S0C1", "RSTDP_D", "RSTDP_D@neuter_carry")
+    }
     for rule in RULES:
+        v["ceiling"][f"PD-R3 {rule}"] = _ceiling(records, "S0C1", rule, "RSTDP_D")
         beats = _met(records, "S0C1", rule, "RSTDP_D", log)
         ctrl = _met(records, "S0C1", f"{rule}_CTRL", "RSTDP_D", log)
         v["PD-R3"][rule] = "REPLACES" if beats and not ctrl else "REVERT"

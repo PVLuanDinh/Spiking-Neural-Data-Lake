@@ -2413,3 +2413,825 @@ built, or the whole section moves into one module in ONE P2 merge commit with it
 f0f50385) is placed in or imported by it at the ARC6 landing. `rate_drift` (a norm ratio) is distinct-from the correlations. The
 matching dated corrections in d1-readout-staleness.md and MAP.md are on claude/g5-drifthome-1029. The launcher is told (D-70 accepted
 the original row).
+
+## DATED PRE-DATA AMENDMENT 2026-12-05 (AMD-1): D.1's substrate is the brain's every-tick reservoir
+
+Appended 2026-12-05 by the G5 build session, as an append-only addition. Every byte above this heading is
+unchanged (zero-removed-lines: the previous file is an exact byte prefix of this one). This amendment
+supersedes prospectively the D.1 and note (e) sentences it names below.
+- **Who appends.** The plan's own practice is that the lead commits dated pre-data amendments (board
+  ruling 26, line 1532). Luan named this session for the append, in Luan's own words:
+  "the G5 build append the approved amendment to the frozen G5 plan file on its draft branch" (2026-12-05
+  05:10Z, answering the coordinator's question "May the G5 build append the approved amendment to the
+  frozen G5 plan file on its draft branch?").
+- **Owner ruling on the substance.** Luan's words: "I approve all 3 as recommended" (2026-12-05 04:56Z, in
+  reply to the reservoir research-and-debate round, whose item 1 was the factory copy for D1 under
+  conditions C1-C3).
+- **Reviews.** Cloud reviewers A and B both CONFIRMED the final text at draft commit 01782fd on branch
+  `claude/project-thread-2qdymg`. Their notes (C1's mechanical expiry, the owed live posed path) were folded
+  at 56c6995 and 6d4b0b5. The draft and its review record are in g5-d1-amendments-DRAFT-1205.md in this
+  directory.
+- **Code.** 8092784 (the pool through the brain factory, fixture seeds 261003-261018), 6d4b0b5 (record_citable).
+- **Not appended here.** AMD-2 (the two refusal readings, confirmed by both reviewers as reviewer-level) and
+  AMD-3 (the source binding) stay in the draft file. The binding is re-taken after the engine landing
+  (PR 18), and no registered D1 block runs until it is. Draft PR 25: UNCERTIFIED, NOT TO MERGE.
+
+### AMD-1.0 Why this is still pre-data
+
+- No D1 confirmatory (11410-11417) or reserve (11418-11425) seed has been run or read. This rests on the
+  2026-10-15 amendment's qualified A1 audit, and nothing on this branch runs a registered block. The
+  campaign's admission refuses every registered block while `SOURCE_BINDING` is None, and it ships as None.
+- D1 dev 11400-11407 stays EXPOSED (A1). It is on the campaign's spent ledger, together with 11456-11463,
+  11472-11479 and 11500-11507.
+- Every number produced on this branch is a fixture diagnostic. The seeds were 20261003-20261018 before
+  8092784 and 261003-261018 after it. The live homes were decoy directories, and no Brain was constructed
+  beyond the pool factory.
+- Ordering disclosure: like A2, these amendments come after the code they describe (POST-implementation).
+  They are pre-data only, and they cannot retroactively satisfy implementation-before-amendment ordering.
+
+
+**OWNER RULED 2026-12-05 04:56Z.** The reservoir research-and-debate round recommended (its item 1): yes, the
+D1 test may measure on a factory copy of the reservoir, under conditions C1-C3 below. Luan's own words in
+reply: "I approve all 3 as recommended". The recommendation text is the debate round's. The approval is
+Luan's. The coordinator relayed both. Both reviewers found AMD-1 pre-data and its twins fair. AMD-1 still
+needs its dated-amendment form (appended by the lead) and both reviewers' read of this final text before any
+registered D1 block runs.
+
+**Owner ruling.** On 2026-12-05 the coordinator's list asked, as item 5: "is the every-tick reservoir 'the'
+reservoir ... Recommended yes". Luan's own words in reply: "I approve all as recommended". The question
+text is the coordinator's. The approval is Luan's. The coordinator relayed the scope as follows: the problem
+paths read from the every-tick reservoir, and their separate pools retire.
+
+**What changes (mechanism, at 8092784).** `g5_readout_cells.pd_pool(seed, mode)`:
+- The carried pool IS `engine.brain.make_reservoir(seed)`. That is the brain's own factory. It uses
+  `make_pool("lsm", PD_POOL_CONFIG, 1_000_003 + seed, "carried", window=0)` and refuses a seed outside
+  [0, 999,999]. Those are RESERVOIR_SEED_BASE = 1_000_003 and RESERVOIR_SEED_MAX = 999_999, registered here
+  by value. A change to either is a change to every D1 pool and needs its own amendment.
+- The reset, neuter_carry and neuter_reset modes are twins built from that pool's own draws (pre, w, w_in).
+  Neuter zeroes w. Each twin has the same config, window 0 and s_settle, and differs only in form. One path
+  serves fixtures, registered reads and the Brain-owned posed reader (`readout/posed_problem.py` reaches it
+  through `g5_part_d_cells._Drive`).
+
+**Frozen sentences this supersedes (prospectively; their bytes stay):**
+1. D.1: "Every pool is built once per (cell, seed) from the same draws". Replacement: built once per
+   (cell, seed) by the brain's reservoir factory, from the draws of recording seed RESERVOIR_SEED_BASE +
+   seed.
+2. Note (e), "Pool and path registered": "`pd_pool(recording_seed, mode)` builds `recurrent_pool.make_pool(
+   "lsm", TUNED, recording_seed, form, window=0)`". The config (TUNED via PD_POOL_CONFIG), the window and the
+   forms are unchanged. Only the recording seed and the factory change.
+3. Note (e), "RES_NEUTER splits into two modes": unchanged in kind. The neuter twins now come from the
+   factory pool's draws, not from a second `make_pool` call.
+4. The cell runner's fixture seeds (`FIXTURE_SEEDS`, not frozen text) move from 20261003-20261010 to
+   261003-261010, with a fixture reserve of 261011-261018. Reason: the factory refuses 20261003. Grep on
+   2026-12-05 over src, tests, specs and tools for `\b2610(0[3-9]|1[0-8])\b` gave no hit, and the positive
+   control `\b4242\b` fired in 29 files. These are fixture seeds, never recording seeds.
+
+**What stays (D.1 and note (e) unchanged):** KernelLsmPool N = 256, T_in = 1, the binary fired mask, the
+52-code zero-padded to 64 through the pool's own encoder (`pool_features`), CARRY reset at the episode
+boundary, the four modes, the S1 exact-bound clause on neuter_reset only, PD_H = 256, every arm and every
+red. Registered seeds 11410-11425 are inside the factory's range and are unchanged.
+
+**What D1 then licenses, disclosed.** The claim is: "the readout on the brain's reservoir as the brain's
+factory builds it". It is not "the readout on the live brain's running instance". The pool differs from the
+live one in three ways:
+- (a) the input is the text code through the pool's encoder, not the brain's wake percept (PR 14 replaces
+  that percept with the trained encoder);
+- (b) CARRY resets at each episode boundary, while the live pool never resets;
+- (c) it is a scratch instance per (cell, seed), not the brain's persisted instance, and the live lake is
+  never read (D.1's isolation).
+
+The owner ruled (a)-(c) as above, option A, on 2026-12-05 (see the ruling at the head of this amendment).
+
+**Owed on the live posed path (reviewer A, note 2; not settled by AMD-1).** The Brain-owned posed reader
+(`readout/posed_problem.py`) still builds its own factory copy through `g5_part_d_cells._Drive`, a separate
+pool on a production path. Luan's ruling of 2026-12-05 sets what is owed there: read a per-episode copy of
+`brain.reservoir`, never the live pool, after measuring keep-state versus reset. This is row F32 with the
+steps 6-8 thread. It is named here so it is not lost when AMD-1 freezes. AMD-1's claim (C2) never covers
+that path.
+
+**Three conditions from the research-and-debate round, APPROVED by the owner (see the ruling above).** They
+bind every D1 read under AMD-1:
+- **C1 (expiry on growth into the pool).** A D1 result read under AMD-1 holds only until growth into the pool
+  (T117a) lands on main. After that, the result is re-read on the grown pool under its own dated amendment.
+  It is not carried forward as-is.
+  The trigger cannot be missed (reviewer B, low note): every persisted D1 record carries a fixed `expires`
+  field in its provenance ("when growth into the pool (T117a) lands on main ..."). The D1 result template
+  must carry the same field, and it is checked the way P8's NULL-RECORD expiry is checked, so a later claim
+  citing an expired result fails until the result is re-read.
+  Mechanical hook (reviewer A, note 1): `g5_part_d_campaign.record_citable(path)` re-hashes every bound
+  source and refuses citation of a persisted D1 record if any differs from what the record captured. Growth
+  into the pool changes `recurrent_pool.py` or the brain factory, so T117a's landing expires every earlier
+  record. Any other bound change does too, which errs toward refusing (tests/test_g5_part_d_campaign.py pins
+  it). Named owner: the integrator who lands T117a on main checks C1 at that merge and opens the re-read
+  amendment. The result template carrying `expires` is owed with the D1 result, and it does not block
+  appending AMD-1.
+- **C2 (the claim, named exactly).** The licensed claim is "readouts on pools from the brain's factory at
+  seeds 11410-11425". Any wording that drops "from the brain's factory" or names the live brain instance
+  exceeds the claim.
+- **C3 (the seed the caller passes in).** In the D1 campaign the caller's seed is bound twice. Admission
+  accepts only the registered cohort and reserve (11410-11417 / 11418-11425) once a binding exists. The
+  behavioural pin (draft AMD-3, in g5-d1-amendments-DRAFT-1205.md) fixes each of those seeds' factory draws, so a different seed, or a changed seed
+  offset, refuses. Outside the campaign, the Brain-owned posed reader passes its own seed to the same
+  `_Drive`, and that seed is UNBOUND by this amendment. This is disclosed, and it is not covered by C2's claim.
+
+**History.** The clean PD-P1 read (11500-11507, MET) stands on its committed code (eebc223d). It ran on the
+pre-AMD-1 pool and is never rerun. The spent ledger already refuses those seeds. Note (e)'s measured facts
+were re-pinned on the factory pool at fixture seed 261003 (tests/test_g5_part_d_cells.py,
+tests/test_g5_readout_cells.py): neuter_reset equals reset bit for bit at T_in = 1, the carried pool differs
+after a cue, and the boundary reset restores a fresh probe vector.
+
+## DATED PRE-DATA AMENDMENT 2026-12-05 (AMD-4): the fresh D1 dev block 11510-11517 and its reserve 11518-11525
+
+Appended 2026-12-05 by the G5 build session, as an append-only addition. Every byte above this heading is
+unchanged (zero-removed-lines: the previous file is an exact byte prefix of this one). It allocates the fresh D1 dev
+block that the 2026-10-15 amendment's A1 says is owed, and supersedes section 4 and D.5 prospectively only where it
+adds that block to their ledgers.
+- **Who appends.** The plan's own practice is that the lead commits dated pre-data amendments (board ruling 26,
+  line 1532). Luan named this session for this append in Luan's own words: "I approve both as recommended"
+  (2026-12-05 08:33Z). That message answered the coordinator's recommendation that the G5 build append this second
+  G5 amendment, the fresh dev-seed block, to the frozen G5 plan on its draft branch.
+- **Reviews.** Cloud reviewers A and B both CONFIRMED the draft (pre-data, reviewer-level, no owner ruling needed)
+  at b270b99 and c8cb634 on branch `claude/project-thread-2qdymg`. Their conditions are folded below and in code at
+  a5ff837. The draft and its review record are in g5-d1-amendments-DRAFT-1205.md in this directory.
+
+### AMD-4.0 Basis in the frozen text
+
+The 2026-10-15 amendment, A1: "D1 dev 11400-11407 is EXPOSED ... No fresh D1 dev block is allocated here. A
+prospective registry-backed dev disposition is owed before dev execution; exposed seeds cannot silently become fresh
+again." A4: A1's dev disposition must "precede any D1 block", and "D1 cost remains UNMEASURED; measure the complete
+configured dev campaign including certification/persistence/stamps". Section 4 holds "Part C / D amendments
+11400-11479" for assignment by their own amendments. Inside that range no 8 consecutive seeds are free: 11400-11407 is
+exposed, 11410-11425 is D1, 11430-11455 is D2, 11456-11463 and 11472-11479 are spent, and 11464-11471 is PD-P2. Only
+11408-11409 and 11426-11429 remain.
+
+### AMD-4.1 The block (inside G5's 11000-11999; in no set of section 4, the D amendments or Part E's E.6)
+
+| set | seeds | use |
+|---|---|---|
+| D1 dev | 11510-11517 | the D.5 dev uses (reach and vacuity, feature and window sanity) on the AMD-1 factory pool, plus A4's measured cost of the complete configured campaign (certification, persistence, stamps). EXPOSED after use, never confirmatory |
+| D1 dev reserve | 11518-11525 | whole-seed replacement on an instrument failure only, drawn in order (section 4's rule, the campaign's ordered ledger) |
+
+- **Repo grep, 2026-12-05,** over src/, tests/, specs/, tools/ and docs/ (git grep, tracked files), digit-bounded:
+  positive control `\b4242\b` hit 30 files. `\b1151[0-7]\b` hit only `tools/g4_t3_campaign.json:9639` (a float,
+  11511.43...) and `tools/t078_attention_schema.json` (decimals 0.11511 / 0.11516 / 0.11517). `\b1152[0-9]\b` hit
+  only the same two JSON files (11526.98... and decimals 0.11522 / 0.11528). None is a seed. The adjacent sets
+  11500-11507 (spent, clean PD-P1) and 11600-11699 (Part E) do not overlap.
+- **Board claim.** Grepped and claimed 2026-12-05 08:26Z on Luan's machine:
+  `memory/archive/sndl-board-live/SEEDS.md` line 46. The board is not committed on its own, so the file is cited by
+  sha256 9fddce64872dc375ff51e0c0f698ac0ae5158feb47d0e057d83b708323c47849 (46 lines). SEEDS.md had no hit for
+  11510-11525; the only hits anywhere were board message ids written "#115xx" (D14-EVIDENCE.md:37,98,
+  PREREG.md:637) and the JSON values above. The line, verbatim:
+  `| 11510-11517 (dev), 11518-11525 (reserve) | G5 (T113) Part D1: fresh D1 dev block per AMD-4 (specs/022-unified-brain-arc/evidence/g5-d1-amendments-DRAFT-1205.md on PR 25, branch claude/project-thread-2qdymg b270b99b); reserve = whole-seed replacement on an instrument failure only | CLAIMED 2026-12-05 08:26Z, inside G5's own block 11000-11999; board grep 11510-11525 clean (hits were message ids #115xx only); both reviewers confirmed AMD-4 pre-data |`
+  If a later board read shows any of these seeds used before 08:26Z, this amendment is void and a new block is drafted.
+- **Range check (AMD-1).** All 16 seeds lie inside the brain factory's [0, 999,999]. Their factory-pool draws differ
+  pairwise, and they are in the campaign's behavioural pin (`REGISTERED_POOL_SEEDS`; crc32 on this tree: 11510
+  3214576453, 11511 1987528265, 11512 4124453716, 11513 336834002, 11514 144655639, 11515 4132109368, 11516 112669534,
+  11517 3461884860, 11518 2025497830, 11519 3970964285, 11520 795206401, 11521 1445602659, 11522 4224535204, 11523
+  3788171530, 11524 3433813433, 11525 593473404).
+
+### AMD-4.2 What a dev run may and may not do (mechanical, instruments/g5_part_d_campaign.py)
+
+- **Admission.** A dev run goes through the same admission as any registered block: the lead's written go, a source
+  binding that matches the working bytes (none exists yet: AMD-3 is re-taken after PR 18) and the behavioural pin.
+  Admission also refuses 11510-11525 while `DEV_BOARD_CLAIM` (which records the claim above) is None. A dev block never
+  mixes with other seeds; its cohort is 11510-11517 and its reserve 11518-11525 drawn strictly in order, only on an
+  instrument failure.
+- **It decides no hypothesis.** `verdict()` refuses any record set holding a seed of 11510-11525, so no PD-R0..R3 row
+  can be written for one. A dev run writes only `dev_diagnostic()` (the certificate and the per-arm report, no PD-R
+  key), and `result_text()` refuses a diagnostic, which carries no claim.
+- **EXPOSED on first use.** A dev run's record carries `exposed_on_use` (every accepted seed and every seed that failed
+  and was replaced). Those seeds enter the campaign's `EXPOSED` ledger by a dated commit after the run, and admission
+  refuses any seed in `EXPOSED` as it refuses `SPENT`.
+
+### AMD-4.3 Ledgers
+
+- **Section 4 seed ledger, entry added:** "D1 dev 11510-11517 (EXPOSED after use, never confirmatory); D1 dev reserve
+  11518-11525 (whole-seed replacement on an instrument failure only). AMD-4, 2026-12-05." It stands beside the other
+  held sets of section 4 and D.5.
+- **Part E stays off this block.** S.1 row 6 option (b) lets Part E widen into 11480-11599; any such widening excludes
+  11510-11525.
+- **What it does not change.** D1 confirmatory 11410-11417 and reserve 11418-11425 stay held. 11400-11407 stays exposed
+  and on the spent ledger. No seed is run by this amendment. Draft PR 25: UNCERTIFIED, NOT TO MERGE.
+
+## DATED PRE-DATA AMENDMENT 2026-12-05 (AMD-5): the label arms' reader limit, the D1 confirmatory hold and the dev pause
+
+Appended 2026-12-05 by the G5 build session, as an append-only addition. Every byte above this heading is
+unchanged (zero-removed-lines: the previous file is an exact byte prefix of this one). It adds an instrument-limit
+line to every D1 record, holds the D1 confirmatory block and pauses dev runs; it changes no reader, arm or threshold.
+- **Authority.** This amendment stands on both reviewers' confirmation: cloud reviewers A and B both CONFIRMED it
+  (pre-data, reviewer-level) at 5982fc53 on branch `claude/project-thread-2qdymg`, with the text fixes folded here.
+  It is appended under Luan's standing approval of 2026-12-05 08:47Z for amendments that have been through both
+  reviewers. The draft and its review record are in g5-d1-amendments-DRAFT-1205.md in this directory.
+- **The finding it rests on.** Reviewers C and D, PR 33 branch `claude/project-thread-mk8trc`,
+  `docs/handoff/phase-b/widening/RESULT-1205.md` at cd4a1ec5: the rank-coded learner that reads the reservoir gets
+  binary features (one tick of `pool.percept`), so its rank code is almost all ties broken by index; 12-13 lines carry
+  95% of the drive after teaching at 256, 1,024 and 2,048 inputs alike.
+
+### AMD-5.1 Which D1 arms read through it (checked on this branch, from the code)
+
+- Every label-neuron arm (`g5_part_d_cells.LABEL_ARMS`: RSTDP_D, RSTDP_NOTUNE, RSTDP_BRAIN, RSTDP_BRAIN_PRODNEUTER,
+  RSTDP_BYPASS, RSTDP_BRAIN_SHUF, RSTDP_D_SHUF, RSTDP_BRAIN_LABELSHUF, RSTDP_D@reset / @neuter_carry / @neuter_reset,
+  EXPANSION_H, EXPANSION_H_TEXTS) builds `SpikingInteractionLearner(labels, n_in, seed=seed)` through `_learner`
+  (`g5_part_d_cells.py:273-276`), with defaults: n_in = the path width (PD_H = 256 on pool paths), t_post = n_in = 256.0
+  (`interaction_learning.py:399`), tau 8.0, lr 0.06, w0 0.3, input `rank_code(x)` (ties broken by index). The posed
+  reader (`readout/posed_problem.py:103`) is the same learner. The adaptor arms (DELTA, PC, SOM and their controls) are
+  not.
+- **The limit is not equal across arms.** Pool arms feed the reader exact 0/1 values (`pool_features` at TUNED T_in =
+  1; measured on fixture seed 261003, carry / reset / neuter_reset, 12 texts: values exactly {0.0, 1.0}, 29-62 of 256
+  active). EXPANSION_H feeds graded values (378 distinct on 3 texts) with about half at zero, so it carries the same tie
+  block in a smaller form. Contrasts inside D1 between those arms (pool arms against EXPANSION_H, and so the
+  stateless-S1 certificate and the H64 expansion certificate read beside them) are tilted by the reader, not only the
+  absolute numbers.
+- **The positive control does not clear it.** PD-P1 (`g5_readout_cells.pd_p1_arm`, :663) reads planted classes through
+  the same learner on the same binary pool features. A positive control passing through this reader does not show the
+  reader is adequate.
+
+### AMD-5.2 What changes (mechanical, instruments/g5_part_d_campaign.py)
+
+- **Limit line.** `INSTRUMENT_LIMIT` is written into every D1 record's provenance (P8): results are read as this
+  instrument's, not as the reservoir's capacity, citing the finding above. The frozen reader is unchanged.
+- **Confirmatory hold.** `READOUT_HOLD` makes `admit` refuse every non-dev block (D1 confirmatory 11410-11417 and its
+  reserve 11418-11425) even with the lead's go and a matching source binding. Lifting it needs a dated amendment that
+  names the readout-encoding row's decision (cloud thread "Redesign how posed problems read the reservoir") and says
+  what is re-done: any D1 pilot, dev or sizing number taken through the old reader is void for a new reader and is
+  re-taken through it.
+- **Dev pause.** `DEV_PAUSE` makes `admit` refuse dev runs that spend 11510-11525 (16 seeds, each EXPOSED on first use;
+  a read through a reader about to be redesigned would have to be taken again). Work that spends no dev seed continues:
+  fixture-seed checks, timing, plumbing, and the adaptor arms' own development. The pause is reversible; a paused dev
+  block resumes unchanged.
+- **What it does not change.** No seed is run or spent by this amendment; the seed ledgers of section 4, D.5 and
+  AMD-4 are unchanged. Draft PR 25: UNCERTIFIED, NOT TO MERGE.
+
+## DATED NOTE 2026-12-11: no readout that forgets by design
+
+*DATED 2026-12-11, no readout that forgets by design (Owner, 2026-12-11 02:15 CST, in the project chat, verbatim:
+"Readout that forgets by design is not acceptable"):* what prompted the ruling was an outside suggestion of a
+recursive-least-squares readout with a forgetting factor below one
+(evidence/engine-design-review-1210/research-round7-digest.md, piece C, on branch claude/project-thread-6w8qr7). The
+design thread's own answer on that arm, given before the ruling, is recorded there as note N22. How far the ruling
+reaches beyond that arm is this row's and the owner's to say. This note adds no arm and removes none.
+
+- **Search method (a text search, not a measurement).** At 59fdf84d, the terms forget, decay, weight_decay, discount,
+  EMA, momentum and lambda, plus deque, maxlen, window, ring, evict, cap, clip, running, moving and average, were
+  searched in five files: the four readout modules of the incumbent and the D1 rule arms (`readout/online_readout.py`,
+  `readout/interaction_learning.py`, `readout/predictive_coding.py`, `reasoning/spiking_som.py`) and the D1 adaptors
+  (`instruments/g5_part_d_adaptors.py`). Only the call sites found below were followed. No other reader was searched,
+  including the grown-unit label outputs, the posed reader's deposits (`readout/posed_problem.py`), R-STDP in other
+  modules (`plasticity/r_stdp.py`), and the opt-in homeostatic stack's `stabilize`.
+- **Terms.** None of the five files has a forgetting factor, a weight decay, a discount, an EMA or a momentum on learned
+  weights. The hits are neuron dynamics (membrane leak, the PSP and STDP kernels, falling error activity), the SOM's
+  shrinking neighbourhood width, and a sliding-window ridge readout that `online_readout.py`'s docstring records as
+  measured and deleted.
+- **Non-term forms (bounded buffer or sliding window, eviction under a cap, parameters kept as moving averages).**
+  - DELTA (`OnlineReadout`): its online step has none of the three. Its refit (`growth/neurogenesis_engine.py:782`)
+    re-solves `beta` in batch from the percept buffer, which keeps the last `buffer_cap` transitions (default 1000) and
+    drops the oldest past the cap (:626-630). Learned weights at each refit therefore come from a sliding window. The
+    dropped transitions stay in the lake: boot re-reads the last `buffer_cap` pairs (:274, :374).
+  - R-STDP label neurons (`interaction_learning.py`): the update has none of the three. The sleep-replay ring is capped
+    at `_REPLAY_CAP = 64` (:76, trimmed at :707-708). A restore that upcasts a `g0c.v1` checkpoint drops that ring and
+    reports `ring_dropped` (:769-796). Both discard replay data, not weights.
+  - PC and SOM adaptors: these buffer the whole teach split with no cap (`_Adaptor._buf`, :116, :130) and settle once.
+    PC's prototypes are per-label means over that buffer (:210-218), an average over all samples, not a moving average.
+- **Near cases, listed without a ruling.** The incumbent's sliding-window refit (above). `interaction_learning`'s
+  bounded replay ring and `ring_dropped` (data, not weights). Prune and retire of grown units (never-forget protects
+  units that solved problems rely on). The grown output band clip (a ratchet at `w_max`). The opt-in homeostatic
+  scaling of the label neurons' weights (`interaction_learning.py:449-455`, :555-561), which was not searched. These
+  are listed so the owner can say whether the ruling reaches them; none is a forgetting factor.
+- **Reach.** The ruling's words name readouts. Other learners are already bound by P4b, and a designed forgetting
+  mechanism anywhere would meet P4b first. Forgetting in effect, where earlier solves are overwritten, stays with
+  G-R9 (v).
+- **DATED 2026-12-11, reviewers A+B's joint ruling on the first near case (approved under the owner's standing rule for
+  review-and-debate outcomes):** the incumbent DELTA refit's buffer_cap window forgets by design under the 2026-12-11
+  ruling; it stays until its replacement passes its reds; no live change made by this note. Until the replacement
+  switches on, it is a disclosed P4b finding. The opt-in homeostatic `stack.stabilize` gets the same reproducing red
+  before anything turns it on.
+- **DATED 2026-12-11, reds measured (correction and finding).**
+  - *Correction.* The note above calls the homeostatic stack "opt-in". That holds for the learner class, but the live
+    Brain attaches a `PlasticityRuleStack` (a superset of `HomeostaticPlasticityStack`) to its interaction learner by
+    default (`engine/brain.py:531-538`; R2 rebuilds carry it, :6236-6242, :6570-6578). The D1 label arms build the
+    learner with no stack (`g5_part_d_cells.py:273-276`). So `stack.stabilize` is already on in the live path.
+  - *DELTA refit red* (`tests/test_delta_refit_no_forget.py`). Teach classes 0 and 1 (50 pairs), refit, then teach
+    classes 2 and 3 (buffer_cap + 20 pairs, buffer_cap 60), refit. Measured: old classes after the second refit
+    (0.0, 0.0) with the cap, and (1.0, 0.8) on the same stream with a buffer larger than the stream. The red asks the
+    capped refit to match the full-history refit and is a strict xfail until the non-forgetting refit lands. The
+    uncapped control passes.
+  - *Stack red* (`tests/test_label_neuron_stabilize_no_forget.py`). Teach labels a and b (60 events), then c and d.
+    The stack must not lose more of a and b than the same learner with no stack. It passes: at 60 later events,
+    stack (0.0, 0.0) and no stack (0.0, 0.0); at 600 later events, stack (0.8, 1.0) and no stack (0.0, 0.0). On this
+    fixture the stack adds no forgetting.
+  - *Finding.* On the same fixture, later teaching erases the earlier labels with no stack at all: the R-STDP label
+    learner alone gives (0.0, 0.0) after 60 later events. This is forgetting in effect, not by design, so it belongs to
+    G-R9 (v), and it is a never-forget hazard on the posed incumbent. It is recorded as a strict-xfail red. One
+    fixture only (disjoint 4-of-16 patterns, rank-coded); not yet measured on real problems.
+
+## DATED PRE-DATA AMENDMENT 2026-12-14 (AMD-6): D1's pool label arms read through T131's E.S1; the dev pause lifts
+
+Appended 2026-12-14 by the G5 build session, as an append-only addition. Every byte above this heading is unchanged.
+It names the readout-encoding decision AMD-5 waits on, changes the reader of D1's pool label arms, narrows AMD-5's
+limit line to the graded arms, and lifts AMD-5's dev pause. It keeps the confirmatory hold. No D1 seed has been read
+through either reader (11510-11525 unspent; 11410-11425 held), so this is pre-data for every D1 block.
+- **Authority.** Luan, 2026-12-14 20:26Z (relayed by the coordinator, verbatim): "Fasttrack development and gets all of
+  SNDL Engine built by 9PM tonight, use as many cloud sessions as possible", and 20:27Z: "Get all of them to cooperate
+  using /agent-fleet to limit errors and test-selection watch them". Under that fast-track, the review is two reviewer
+  subagents' independent reads of this text and its build (record below), under Luan's standing approval of
+  2026-12-05 08:47Z for changes that have been through review. Cloud reviewers A and B may re-read it; any finding of
+  theirs re-opens it before the dev read.
+
+### AMD-6.1 The decision AMD-5 names
+
+AMD-5.2: lifting the hold "needs a dated amendment that names the readout-encoding row's decision". AMD-5 set no
+condition for the dev pause. The row (T131, draft PR 46, branch `claude/project-thread-6ycc2d`) adopted no reader for
+live use. Choosing its signed no-loss reading as the decision for D1's instrument is THIS amendment's choice, not an
+adoption by the row. The reading is reviewers C and D signed on 2026-12-05 (docs/handoff/readout-encoding/
+T131-CONFIRMATORY-RESULT-1205.md at PR 46 3cfb406f), verbatim: "On 320 pre-registered seeds (48753-49072, one read),
+the event-code reader E.S1 shows no loss larger than 0.05 against the incumbent reader R on all eight problems,
+taught-item accuracy for five and held-out accuracy for three; every one-sided 95% lower bound is at least +0.13.
+Fixture pools of 256 lines only. This is a no-loss read, not a benefit claim. R solved c1d on 0 of 320 seeds, so the
+c1d comparison is against a reader that fails it. On the four i.* problems E.S1 is at ceiling on every seed, so those
+four legs could only show a loss. No live use and no width above 256 is licensed." (The whole signed paragraph.)
+Those eight problems include PD-P1 and the five Part D cells' problems (i.S0C0, i.S0C1, i.S1C0, i.S1C1, aii).
+- **Limits of that evidence for D1 (review fold).** (a) It was read through `g5_part_d_cells`' walk in CARRY mode
+  only (`readout_contest.conf_part_d`); D1's reset, neuter_carry and neuter_reset arms now read through E.S1 with no
+  no-loss read behind them. (b) It predates AMD-1 (3cfb406f does not contain AMD-1's 8092784d): its pools came from
+  `recurrent_pool.make_pool("lsm", TUNED, recording_seed)`, not the brain factory `make_reservoir` that D1 reads, so
+  the configuration is the same but the seed mapping and pool code path differ. (c) 256 lines only, as D1.
+- **What it does not import.** The row's later findings concern learners taught several tasks in sequence on shared
+  lines (the tail row, and the FkK64 block 50070, whose "old labels overwritten" clause its result note marks NOT
+  SHOWN as of 2026-12-11). D1 builds a fresh learner per (seed, cell, arm) and reads it once, so those findings do
+  not touch a D1 read. It still binds any live use, and no D1 wording
+  may say "never forgets".
+
+### AMD-6.2 What changes (instruments/g5_part_d_cells.py, instruments/g5_part_d_campaign.py)
+
+- **Reader.** Every label arm on a POOL path (carry, reset, neuter_carry, neuter_reset; all RSTDP_* arms) builds
+  `EventCodeLearner(labels, 256, scale="raw", bias=False, seed=seed)` = E.S1 exactly (t_post 1, tau 8.0, lr 0.06,
+  w0 0.3, the incumbent's own R-STDP neurons, deposit only on lines that fired). `readout/event_code.py` is a
+  byte-identical copy of PR 46's file, sha256 2e123eebb985a04d9d127685a5f1053e7bfb26629837cbfe79aa2499d2975373 (the
+  T131 reader pin), asserted by a red and bound in `BOUND_SOURCES`. Arm logic, teaching channels (label, scalar,
+  replay), the producer and every threshold are unchanged.
+- **Graded paths keep R.** EXPANSION_H and EXPANSION_H_TEXTS feed graded values, which E.S1 refuses by construction
+  (`encode` accepts only exact 0.0 / 1.0). They keep the incumbent rank-coded reader R, and AMD-5's limit line stays
+  on them. A pool path that ever carried a graded value fails closed (ValueError; a red pins it).
+- **Cross-reader contrasts are reported, not credited.** Contrasts between a pool arm and EXPANSION_H, and the
+  stateless-S1 certificate (whose two arms are RSTDP_D@neuter_reset, now E.S1, and EXPANSION_H, still R), compare two
+  readers. Every D1 record carries `instrument_limit_amd6` saying so beside AMD-5's `instrument_limit`. The
+  certificate's HALT rule is unchanged: a stateless reader solving S1 still halts, whichever reader it was.
+- **Zero-spike percepts.** E.S1 with no bias line refuses a percept with no active line. Inside an arm, a refused
+  read is answer None (wrong), a refused teach is offered but not applied (the scalar stream and the answers keep full
+  length, so the SHUF replay receipt is unchanged), and the scalar arms' pre-deposit probe has its own counter; in the
+  BRAIN arms a refused probe still reaches the producer as a wrong outcome (disclosed). But ANY refusal in a seed is an
+  instrument failure: `pd_cell` raises CellHalt and the campaign replaces the whole seed from the reserve in order,
+  so no arm is ever scored on a refused read and reset/neuter arms cannot be tilted by having fewer active lines.
+  Every label arm's receipt records its reader class and `refused` counts (read, probe, teach) under
+  `_receipts.readers`, and preflight refuses a record whose map is not exactly AMD-6's (pool -> EventCodeLearner,
+  graded -> SpikingInteractionLearner, zero refusals). Measured on fixture seeds 261003-261004, all five cells:
+  0 refusals (29-62 of 256 lines fire per AMD-5.1).
+- **The one cross-reader leg of a frozen rule.** `g5_part_d_reading.read_d1` computes PD-R2 S0C1 as RSTDP_D against
+  EXPANSION_H AND RSTDP_D against RSTDP_D@neuter_carry. After this amendment its EXPANSION_H leg compares E.S1 with R,
+  and on T131's 320 seeds E.S1 beat R by +0.15 to +0.37 on every problem, so that leg would lean MET from the reader,
+  not the reservoir. Pre-registered here: the EXPANSION_H leg of PD-R2 S0C1 is REPORTED, not a bar; PD-R2 S0C1 is
+  read on its neuter_carry leg alone. The dev run writes no PD-R key (AMD-4.2), so nothing reads it before the
+  confirmatory; the code change to `read_d1` with its red is owed in the amendment that lifts READOUT_HOLD, and that
+  amendment may not lift it without it. PD-R0, PD-R1 and PD-R1b compare E.S1 with E.S1; the H64 certificate uses G2's
+  own reader; the stateless-S1 HALT only grows more sensitive with a stronger reader.
+- **Ceilings, predicted before the dev read (review fold).** On the fixture seeds RSTDP_D and RSTDP_D@neuter_carry read
+  1.000 on every cell. If the dev block shows the same: PD-R3 (R - RSTDP_D) cannot reach REPLACES for any adaptor, and
+  its REVERT means "the adaptor does not beat E.S1", not "keep R" (E.S1 is not adopted anywhere by this); the
+  neuter_carry leg of PD-R2 S0C1 ties and reads NOT MET. These are predictions of a ceiling, written now so the dev
+  read cannot be re-read after the fact; the confirmatory amendment says whether D1 needs a harder cell.
+- **Old-reader numbers.** No D1 number exists through R on any registered seed. Fixture smokes taken through R before
+  this amendment are void for D1 and are not cited.
+
+### AMD-6.3 Admission (mechanical)
+
+- `DEV_PAUSE = None`: AMD-5's dev pause lifts. A dev run still needs everything AMD-4.2 names: the lead's written go,
+  the board claim (SEEDS.md line 46), a source binding that matches the working bytes, and the behavioural pool pin.
+- `READOUT_HOLD` stays, reworded: the confirmatory block 11410-11417 (reserve 11418-11425) is not spent until the
+  AMD-6 dev block is read and a dated amendment written after that read re-binds the sources.
+- **Source binding for the dev block.** `SOURCE_BINDING` is set by the dated line AMD-6.5 below, on the committed
+  bytes of this build, after the reviewers' folds. Any later byte change to a bound source voids it.
+
+### AMD-6.4 Review record
+
+- Two reviewer subagents read the draft at e752b28b independently (plan lens; code-as-built lens, with mutations in
+  a throwaway worktree). Plan lens: CONFIRM WITH CHANGES (H1 cross-reader PD-R2 leg; H2 ceilings; M1 evidence limits
+  and the truncated quote; M2 the NOT SHOWN clause; M3 reader map unchecked; M4 the choice is this amendment's; L1-L3).
+  Code lens: DO NOT CONFIRM until fixed (H1 the copied dormancy EXEMPT row went stale because D1 reaches event_code,
+  failing two dormancy tests; M1 no red on the refused-teach receipt length; M2 nothing pinned `_receipts.readers`;
+  L1 double count; L2 producer disclosure). Every item is folded in the text above and in code: the EXEMPT row is
+  dropped (the retire condition sits beside the REGIONS entry), the probe counter, any-refusal = CellHalt, preflight's
+  reader map, the two reds, the PD-R2 leg and the ceiling predictions. The fold commit and the binding follow below.
+
+### AMD-6.5 Source binding for the dev block (dated 2026-12-14)
+
+`SOURCE_BINDING` in instruments/g5_part_d_campaign.py is set to the LF sha256 of every bound source on the committed
+bytes of 387e43d5 (PR 25, the review-fold commit; the binding commit itself changes only the campaign module, which
+is recorded, never bound) and the brain-factory pool pin over all 32 registered seeds. `binding_ok()` and
+`pool_pin_ok()` are both True on this tree (cloud, Linux). Sources:
+  - `instruments/g5_part_d_adaptors.py` 36f88414222056e38f4893316b22fed38cd93f9448654be6724eb11ee5c24cab
+  - `instruments/g5_part_d_cells.py` ef001e50a5e470508e03604bb96a3dfccc29b3c282d2348f58345b8ae094ba36
+  - `instruments/g5_part_d_reading.py` 683f64fde1189956678398a76e02cf5d70689d552afe4886db289835d097407a
+  - `instruments/g5_readout_cells.py` 129c048e3116a169a7b1a84b76307a4570830f80c1ecd5ae0aa59a938edd5bdd
+  - `readout/interaction_learning.py` ead03e86523f50f62c22e416ace19130f818739de1682ee7dbb17ee89a2f86ce
+  - `readout/event_code.py` 2e123eebb985a04d9d127685a5f1053e7bfb26629837cbfe79aa2499d2975373
+  - `reservoir/recurrent_pool.py` 4ee0bfede1379f783cc84bc25cfdef76761005965edcb39732a57a1c5b1581ee
+  - `engine/brain.py::RESERVOIR_SEED_BASE` 514653d3700cddfdb380ba56a30c31c43d0279418bd5a886cfcea7cdb076970d
+  - `engine/brain.py::RESERVOIR_SEED_MAX` 6ad4ed12aa7e9b70dfd021bbc3c6040643b19a0d027ceae8cbac93c60799f21c
+  - `engine/brain.py::reservoir_recording_seed` ef25da061b3ad6f7d881eb6c2724930ad86e6ee1bb774c75661a373de498afc0
+  - `engine/brain.py::make_reservoir` 8ed7a1d4972350c8873857f5de7da6639b10c70b12f7b8c55ebcf257a397dc9d
+- Pool pin (crc32 of make_reservoir(seed)'s pre, w, w_in): 11410 2667571426, 11411 1830760856, 11412 251179177, 11413 1209691562, 11414 3347589428, 11415 1282717324, 11416 4074521113, 11417 1670302535, 11418 3033985736, 11419 3450416256, 11420 3065907350, 11421 661302383, 11422 1463743368, 11423 2376685523, 11424 4183097036, 11425 1993776052, 11510 3214576453, 11511 1987528265, 11512 4124453716, 11513 336834002, 11514 144655639, 11515 4132109368, 11516 112669534, 11517 3461884860, 11518 2025497830, 11519 3970964285, 11520 795206401, 11521 1445602659, 11522 4224535204, 11523 3788171530, 11524 3433813433, 11525 593473404. The dev seeds' values equal AMD-4.1's, so the
+  factory pools are unchanged since Dec 5.
+- What it licenses: admission of the dev block 11510-11517 (reserve 11518-11525 in order) with the lead's written go.
+  It licenses no confirmatory seed (READOUT_HOLD stays). Any byte change to a bound source voids it; the PC run must
+  check out exactly the pushed head. The run is a dev diagnostic under AMD-4.2 (no PD-R key, every touched seed
+  EXPOSED by a dated commit after it).
+
+### AMD-6.6 Precheck finding and re-bind (dated 2026-12-14)
+
+- The cloud precheck (test selection against main 697c0961) found that `readout/posed_problem.py:92`, the LIVE posed
+  reader, builds its learner through `g5_part_d_cells._learner` with no mode. The first build defaulted that call to
+  the pool reader, so the live posed path would have read through E.S1, which no one has licensed (19 tests in
+  test_g9_posed_actor.py / test_g9_growth_adapter.py failed with EVENT_CODE's "no carrier" refusal). Fixed before any
+  push: `_learner`'s default (mode None) is the incumbent R, and only D1's `_run_label_arm` passes its pool mode. A red
+  pins it (`test_amd6_never_reaches_the_live_posed_reader`). After the fix, the precheck's failing set on this branch
+  equals main's exactly (42 cloud-environment failures: h5py, shallow clone, Windows pins).
+- The fix changed `instruments/g5_part_d_cells.py`, so its bound hash in AMD-6.5 is replaced in place by
+  ef001e50a5e470508e03604bb96a3dfccc29b3c282d2348f58345b8ae094ba36 (pushed together, so no run ever saw the old one).
+  Every other bound hash and the 32-seed pool pin are unchanged; `binding_ok()` and `pool_pin_ok()` are True.
+
+### AMD-6.7 The behavioural pool pin is keyed by environment (dated 2026-12-15, pre-data; no D1 dev seed recorded)
+
+- **Finding.** The PC run of the D1 dev block was at 4d74280d (win32, CPython 3.15.3 free-threaded). It passed
+  `binding_ok()` (every bound source hash equal), then REFUSED before any recording: "the factory pools' draws no
+  longer match the binding's behavioural pin". The refusal comes before the recorder, so no `exposed_on_use` was
+  written. Seeds 11510-11525 are NOT spent.
+- **Cause: NOT YET MEASURED.** `pre` and `w` come from `random.Random(seed)`, which is platform-stable. `w_in` comes
+  from numpy's `default_rng`, which is stable for a given numpy version. The AMD-6.5 pin was measured in the cloud on
+  linux with numpy 2.5.5 (CPython 3.14t and 3.15t gave the same 32 values); for seed 11510 the per-array crc32 values
+  are pre 206183877, w 2983338460, w_in 2192887927. The PC's earlier rows name numpy 2.5.1. The likely cause is
+  therefore the numpy build, not the OS. That is an inference until the PC's per-array values are read.
+- **Change.** The pin is keyed by ENVIRONMENT: `env_key()` = platform + numpy version (`POOL_PIN_BY_ENV`, whose values
+  name keys of SOURCE_BINDING). `linux|numpy2.5.5` keeps AMD-6.5's pin. An environment with no bound pin refuses, with
+  its own message. A pin must be complete: exactly the 32 registered seeds, with plain-int crc32 values. Every D1
+  record's provenance carries `platform`, `env_key` and `pool_pin_key`.
+- **Binding a second environment.** It is bound by a later dated line, only after the PC has supplied:
+  - the per-array crc for at least one seed, which names the array that differs;
+  - its numpy and CPython build;
+  - the full 32-seed pin, measured with `binding_ok()` True.
+
+  At that binding, AMD-4.1's range check is re-run on that environment: the factory pools' draws differ pairwise.
+  A pin measured on the machine it admits guards against drift DURING the campaign; it does not show the pool is
+  right.
+- **One environment per campaign.** D1's dev block, its confirmatory block and every reserve replacement run in ONE
+  bound environment. The confirmatory runs on the same pin key the dev run used. Rows from different environments are
+  never pooled, and never compared as if they were the same seed, unless an amendment first shows that the readout is
+  invariant to the difference. AMD-6.1's no-loss evidence was read on the cloud environment's pools, and any reading
+  must say so.
+- **AMD-6.5's licence (clarified).** "Licenses admission of the dev block" and "factory pools unchanged since Dec 5"
+  hold for `linux|numpy2.5.5`. Admission in any other environment waits for its own bound pin. AMD-4 is unchanged.
+- **Unchanged.** Every bound source hash, the linux pin, READOUT_HOLD, and the dev block and its reserve.
+
+### AMD-6.8 Re-bind after merging main bd479a81 (dated 2026-12-15, pre-data; no D1 dev seed recorded)
+
+- PR 25 merged main bd479a81 (the combined engine-finish landing, PR 79). Two bound sources changed:
+  - `reservoir/recurrent_pool.py`: `make_pool` takes the born size `n` (default N = 256), and `KernelLsmPool` keeps an
+    applied-join history (`joins`);
+  - `engine/brain.py::make_reservoir`: an optional `n` (None = N), and the reservoir record carries `born` only
+    when n0 != N.
+- At the default size the draws are unchanged. Measured: `pool_pin_ok()` is True on all 32 registered seeds under
+  `linux|numpy2.5.5` at the merge head, and every other bound hash is unchanged.
+- The two hashes are replaced in place: recurrent_pool.py 03e61f2a04def6f5d94d3fed2c57d60f3733465a8880dfb6c404c1e728886752, make_reservoir 616d06c4ed42393b4b507cc53d8ef440be4683980f86268bfede671821f78103. `binding_ok()` is True.
+- Move gate 366, measured by import: main's 364 plus this PR's two REGIONS-only rows.
+- Unchanged: the linux pin, READOUT_HOLD, AMD-6.7's environment rule (win32 still waits on its own bound pin), and the
+  dev block 11510-11517 with its reserve 11518-11525.
+
+### AMD-6.9 The PC's environment is bound to the same pin (dated 2026-12-15, pre-data; no D1 dev seed recorded)
+
+- The PC's read-only measure at f03d99cc, relayed by the coordinator at 04:41Z, gave env `win32|numpy2.5.5`
+  (python 3.15.3), `binding_ok` True and 32 distinct pins. Seed 11510's arrays are pre 206183877, w 2983338460,
+  w_in 2192887927, and its pin is 3214576453. All four equal the cloud's values exactly.
+- AMD-6.7's cause is therefore confirmed: the earlier refusal came from the PC's numpy 2.5.1, not from the OS.
+  The PC now runs numpy 2.5.5.
+- `POOL_PIN_BY_ENV["win32|numpy2.5.5"]` names the same AMD-6.5 pin (`pool_pin`).
+- This binds the PC on one measured seed. The other 31 are not taken on trust: admission still calls
+  `pool_pin_ok()` over all 32 registered seeds after isolation, and any difference refuses before recording.
+  `win32|numpy2.5.1` stays unbound.
+- Unchanged: every bound hash (AMD-6.8), READOUT_HOLD, the dev block 11510-11517 and its reserve 11518-11525.
+
+### AMD-6.10 win32 gets its own pin: 11515 differs (dated 2026-12-15, pre-data; no D1 dev seed recorded)
+
+- The PC's dev run at d6dca745 refused on the pin before recording. The read-only `pin_diff` measure at 1c22b6ee
+  (env `win32|numpy2.5.5`, python 3.15.3t; log relayed by the coordinator) named ONE differing seed of 32: 11515,
+  want 4132109368, got 1635786979.
+- Per array, 11515 on win32 is pre 3500872950, w 3215843543, w_in 381748053. The cloud (`linux|numpy2.5.5`) gives
+  pre 3500872950, w 3215843543, w_in 2165038990. So only `w_in` differs: the numpy draw
+  (`default_rng(seed*31+7).standard_normal((256, 64)) / 8`), not the random.Random draws.
+- **Correction to AMD-6.9.** Its sentence "the earlier refusal came from the PC's numpy 2.5.1, not from the OS"
+  holds for the earlier refusal only. With the same numpy version, the OS still moves one seed's numpy draw. The
+  cause is NOT MEASURED; the candidate is the platform math library in numpy's normal-tail path. The size of the
+  difference (elements, ulps) is not measured either.
+- **Binding.** `SOURCE_BINDING["pool_pin_win32"]` = the AMD-6.5 linux pin with 11515 = 1635786979 (complete, 32
+  int crcs); `POOL_PIN_BY_ENV["win32|numpy2.5.5"]` now names it. Admission still checks all 32 seeds.
+- **AMD-4.1 range check, re-run on win32 (AMD-6.7's rule).** The 32 win32 pins are pairwise distinct (the PC's
+  measure gave 32 distinct pins; test `test_amd610_win32_pin_differs_from_linux_only_at_11515_and_is_complete`,
+  passing at this commit). The other 31 win32 values are measured, not assumed: the 1c22b6ee `pin_diff` compared
+  all 32 seeds and named only 11515. `binding_ok` was True on the PC (the measure ran after admission's source
+  check). How numpy was installed on the PC (wheel or conda) is not recorded.
+- **Disclosure carried into the dev read.** 11515 is in the dev cohort. Its pool on the PC is not bit-equal to the
+  cloud's. One environment per campaign (AMD-6.7) stands: the dev block runs on win32 only, and no D1 read mixes
+  linux and win32 pools.
+- **11515 stays in the cohort.** It is not replaced: reserve replacement is for instrument failure only, and
+  dropping a seed after seeing its pool differ would be post-hoc selection.
+- **What the pin does not show.** Pin equality on 31 seeds certifies only the factory draws. The same math-library
+  difference can move the simulation's floating-point work on every seed, so the win32 dev rows are not
+  bit-comparable to AMD-6.1's evidence or to any cloud re-run.
+- **Owed before READOUT_HOLD lifts.** "One environment per campaign" is recorded (provenance `env_key`,
+  `pool_pin_key`) but not enforced in code. A check that refuses a registered block whose `env_key()` differs from
+  the dev record's must be bound in the amendment that lifts READOUT_HOLD.
+- Two fresh reads (plan lens: CONFIRM WITH CHANGES; code lens: CONFIRM) folded here. Carried LOW: the legacy
+  `pool_pin_ok(binding)` branch with no `env` reads the linux pin; `run_campaign` never takes it.
+- Unchanged: every bound source hash (AMD-6.8), the linux pin, READOUT_HOLD, the dev block 11510-11517 and its
+  reserve 11518-11525.
+
+### D1 DEV READ 2026-12-15 (AMD-4 dev diagnostic; no claim, no verdict, no hypothesis decided)
+
+- **Run.** On the PC at PR 25 81c4e342 (AMD-6.10; the record carries no commit field, so 81c4e342 is identified by its source hashes, which equal
+  SOURCE_BINDING there and the campaign file's own hash), env `win32|numpy2.5.5`, pin key `pool_pin_win32`; the admission pin
+  check passed on all 32 seeds (HEAVY-RUN.lock 09:21-09:25 CST, as the coordinator relayed). Cohort 11510-11517 accepted, no
+  replacement, no reserve seed drawn; controls ran first. Evidence: `g5-d1-dev-1215/` (g5-d1-dev.json sha256
+  0054e1f15e0aa7a757c2ba9c50f10afbfcf28158d0f190db32845cb8d2304b96, log g5-d1-dev.log.txt).
+- **Instrument fault, after recording.** `main()` called `result_text` on the dev verdict, which refuses by design (a
+  dev run has no result record). The run exited 1 with an empty `.result.md`. The records and their sha256 sidecar
+  were already written and closed (no fsync; the committed JSON matches the sidecar), so nothing is lost. Fixed here: `main()` ends a dev run on its records (exit 0) with a test.
+- **Ledger.** `EXPOSED` = 11510-11517 (the record's `exposed_on_use`). The reserve 11518-11525 was never drawn or seen.
+  It is entered in `SPENT`, beyond AMD-4.2's rule (which enters only `exposed_on_use`), as a conservative step: the
+  board (SEEDS.md, as the coordinator relayed) marks the whole block spent, and `verdict()` already refuses any
+  11510-11525 seed. Never admitted again.
+- **Per-cell table, as logged (mean held-out accuracy, solved of 8).**
+  - S0C0: every pool arm and EXPANSION_H 8/8; reset and neuter variants of RSTDP_D 8/8; shuffles and NOTUNE/PRODNEUTER
+    0/8.
+  - S0C1: RSTDP_D 8/8 (and at neuter_carry, neuter_reset, reset); RSTDP_BRAIN 7/8; RSTDP_BYPASS 4/8; DELTA 8/8, SOM 8/8,
+    PC 3/8 (PC_CTRL 6/8); EXPANSION_H 2/8; controls 0/8.
+  - S1C0 and S1C1: RSTDP_D, RSTDP_BRAIN and neuter_carry 8/8; RSTDP_D@neuter_reset and @reset 0/8 (0.5); EXPANSION_H
+    0/8; RSTDP_BYPASS 8/8 (S1C0) and 4/8 (S1C1); shuffles, NOTUNE and PRODNEUTER 0/8 (NOTUNE/PRODNEUTER mean
+    0.5625 in S1C1).
+  - AII (detached capacity diagnostic): RSTDP_D 7/8 at every variant; RSTDP_BRAIN 7/8; BYPASS 4/8; EXPANSION_H 8/8;
+    RSTDP_D_SHUF 1/8.
+  - Scalar f_material min 0.800-1.000; label shift f min 0.400-0.450.
+- **AMD-6.2 ceiling predictions, checked.** RSTDP_D and RSTDP_D@neuter_carry read 1.000 on S0C0, S0C1, S1C0 and
+  S1C1 (8/8) and 0.9688 (7/8) on AII. As predicted, PD-R2 S0C1's neuter_carry leg would tie, and PD-R3 cannot reach
+  REPLACES on these rows. No PD-R key was computed.
+- **How to read it.** These are dev rows. They decide nothing and seed no hypothesis. Under AMD-6 the
+  pool label arms read through E.S1 and EXPANSION_H through R, so pool-vs-EXPANSION_H contrasts cross readers and are
+  reported, not credited. Under AMD-6.10 these win32 rows are not bit-comparable to any cloud run. 11515 is included.
+  READOUT_HOLD stays; nothing here lifts it or re-binds anything.
+- **Next, by AMD-6:** the re-bind + READOUT_HOLD-lifting amendment, which must also bind the owed one-environment
+  check (AMD-6.10) and change read_d1's PD-R2 S0C1 leg; it gets its own two reads.
+- Two fresh reads (plan lens and code lens, both CONFIRM WITH CHANGES) folded here.
+
+### AMD-6.11 Lift READOUT_HOLD: re-bind, one environment, the PD-R2 S0C1 leg, ceilings (dated 2026-12-15, pre-data for the confirmatory; no seed of 11410-11425 has run)
+
+**Status.** Written after the AMD-6 dev read (b245f390), as AMD-6.3 requires. The coordinator relayed the instruction
+to draft it on 2026-12-15 at 17:14Z, under Luan's standing instruction to keep building. It proceeds on two fresh
+reviewers' joint recommendation and is reported after. Nothing here changes a frozen threshold, a cell, an arm or a
+seed set.
+
+- **The PD-R2 S0C1 leg (owed by AMD-6.2, built here).** `read_d1` now reads PD-R2 S0C1 as contrast(RSTDP_D -
+  RSTDP_D@neuter_carry) alone, still gated by the H64 certificate (NOT READ without it). The EXPANSION_H leg is
+  computed and written beside as `"PD-R2 S0C1 EXPANSION_H (reported)"`, never a bar: it compares E.S1 with R.
+  Tests: `test_amd611_pd_r2_s0c1_reads_neuter_carry_alone_and_reports_the_expansion_leg` (an expansion matching
+  carry no longer fails the bar; the reported leg reads False there).
+- **Ceilings, pre-registered as readings.** AMD-6.2 predicted, and the dev read showed, RSTDP_D and
+  RSTDP_D@neuter_carry at 1.000 on S0C1 (and DELTA and SOM at 1.000 there). `read_d1` now writes `ceiling[leg]` =
+  True when the leg's bar cannot pass even with its challenger set to 1.0 on every seed (computed by the same
+  `reading` statistic), for PD-R2 S0C1 (challenger RSTDP_D, None when the leg is NOT READ) and each PD-R3 rule
+  (challenger the rule; so a PC REVERT is labelled too when RSTDP_D is at 1.0, as AMD-6.2 tied that ceiling to
+  RSTDP_D). Near-ceiling is covered: fewer than the bar's non-tied seeds with room also reads ceiling. The verdict
+  values are unchanged (a tie is NOT MET; PD-R3 ties REVERT). When `ceiling` is True:
+  - PD-R2 S0C1 NOT MET is read "CEILING: carry and neuter_carry both solve S0C1 through E.S1; this cell cannot
+    show the pool's carried state", never "the reservoir adds nothing".
+  - PD-R3 REVERT is read "CEILING: the rule does not beat E.S1 at 1.000", never "keep R" (AMD-6.2).
+  Test: `test_amd611_ceiling_flags_a_bar_that_cannot_pass_with_the_challenger_at_one`.
+- **A harder cell: not added here.** AMD-6.2 left this amendment to say whether D1 needs one. Recommendation for the
+  reviewers: run the confirmatory on the frozen cells. PD-R0, PD-R1, PD-R1b and PD-R2 S1C0/S1C1 are not at ceiling
+  on the dev rows. The ceiling legs are labelled above. A harder S0C1-type cell would be a new pre-registered row
+  with its own dev block and fresh seeds (it cannot reuse 11410-11425), not a change to this one. That row is named
+  here as owed: "G5 D1 harder state-free capacity cell" (an S0C1-type cell E.S1 does not solve on neuter_carry),
+  owner this thread, design after this read.
+- **One environment per campaign (owed by AMD-6.10).** `CAMPAIGN_ENV = "win32|numpy2.5.5"`, the dev record's
+  `env_key`. `admit` refuses a registered block in any other environment, before the lead's go is read. Fixture
+  seeds run anywhere. Test: `test_amd611_lifts_the_hold_and_admits_a_registered_block_only_in_the_campaign_env`.
+- **Re-bind.** One bound source changed: `instruments/g5_part_d_reading.py`, LF sha256 now
+  8b172debefe0d7717463b1fb5cf35db01ac93fa1a77d2858630e86cdf56b4d53. Every other bound hash (AMD-6.5/6.8) and both pool pins are unchanged. `binding_ok()` is True on
+  this tree. The campaign module is recorded, never bound.
+- **READOUT_HOLD = None.** The confirmatory block 11410-11417 (reserve 11418-11425, drawn in order only on an
+  instrument failure) is admitted with the lead's go, the binding, `CAMPAIGN_ENV` and the win32 pool pin (AMD-6.10),
+  and is read once by `verdict()`.
+- **The python build.** `env_key` is platform + numpy only; the dev run was python 3.15.3t (free-threading, MSC).
+  The confirmatory record's log names its python build; a different build is disclosed beside the result.
+- **Seeds and board.** 11410-11425: unrun and unexposed (D.5, A1, AMD-4.1; the dev freeze and the 11500 PD-P1 read
+  did not touch them; re-checked by grep of this plan 2026-12-15). A4's "subject to external exposure
+  reconciliation" is closed by the board: the coordinator confirms the SEEDS.md line for 11410-11425 before the run,
+  and that line is cited in the result.
+- **The lead's go.** The coordinator's relay of 2026-12-15 17:14Z ("Draft it now ... then send me the confirmatory PC
+  command for 11410-11425"), under Luan's standing rules. It is passed as `--lead-go`, and the result cites the relay.
+- **Result wording (fixed now).** Every sentence names the readers (E.S1 for the pool label arms, R for
+  EXPANSION_H), the fixture widths (AMD-6.1's limits), and "win32 only, not bit-comparable to cloud rows". PD-R1 MET
+  credits outcome-driven scalar tuning through the module only. "The brain's producer tunes" needs PD-R1b MET as
+  well (note (f)). No sentence says "never forgets". Ceiling legs use the readings above. Two fresh reviewers sign
+  the wording before it is cited.
+- **Old-reader numbers.** None exist on 11410-11425 (AMD-6.2). The dev rows (11510-11517) are not pooled with the
+  confirmatory and are not cited as evidence.
+- **Review record.** Two fresh reads of r0 (ec23e849): plan lens CONFIRM WITH CHANGES (review record and go;
+  seeds/board; PD-R3 ceiling keyed on the rule; near-ceiling; result wording; python build), code lens REJECT on
+  one blocker (`self_check`'s unbound-block probe relied on the hold, so on the PC the run would have died before
+  recording; it now passes an explicit unbound binding, and a test runs `self_check` in `CAMPAIGN_ENV`; also
+  ceiling/reported keys None when PD-R2 S0C1 is NOT READ). Code folds at e3b8adb3, text folds at the next commit.
+  The binding was re-verified on the fold: `g5_part_d_reading.py`
+  8b172debefe0d7717463b1fb5cf35db01ac93fa1a77d2858630e86cdf56b4d53, `binding_ok()` True. Both reviewers recommend
+  running the frozen cells (option a).
+
+## RESULT 2026-12-15 (G5 D1 confirmatory, AMD-6.11): read once
+
+**Run.** PC (win32|numpy2.5.5, checked inside the lock; pin key `pool_pin_win32`), PR 25 cd6e83ae (tree 9bdefe7f),
+HEAVY-RUN.lock 11:45-11:50 CST, rc 0. Cohort 11410-11417 accepted, no replacement, no reserve drawn. Board: SEEDS.md
+line 172 (outside this repo; not re-checked by the code reviewer) (CLAIMED 2026-12-15T17:32:55Z, file sha256 cc3a4e9f...; a 171-line scan showed no earlier claim, spend or
+exposure of the range; the repo's only other uses are the pool-pin CRCs of the factory draws, which carry no outcome).
+Go: the coordinator's relay of 2026-12-15 17:14Z under Luan's standing rules. Evidence `g5-d1-conf-1215/`: records
+g5-d1-conf.json sha256 9dd1be654698acad5b2018c841bc2a91d269c6bd1fef77cce41864a9b63e16bc (matches its sidecar), the
+printed result record, and the log. `record_citable` is (True, []) on this tree. The single read is `verdict()` on
+the records; it was re-run in the cloud (linux) from the same records and gives the identical dict.
+11410-11425 are SPENT (ledger entry at this commit). Python build: not recorded in the log or records, contrary to
+AMD-6.11; the dev run was 3.15.3t (MSC). The build is unverified, a further limit beside "win32 only".
+
+**Verdict (frozen rules, by their letter).**
+- PD-R0 (S0C0, RSTDP_D - RSTDP_NOTUNE): MET (mean +0.391, t 5.69). The read opens. PRODNEUTER == NOTUNE holds.
+- PD-R1 (S0C1, RSTDP_BRAIN - NOTUNE, - SHUF): MET (+0.453, t 11.2; +0.469, t 15.0). The scalar time-shift was
+  material on every seed (f_material min 1.000 on S0C1).
+- PD-R1b (S0C1, RSTDP_BRAIN - RSTDP_BYPASS): NOT MET (mean -0.016, t -0.42; 6 of 8 seeds tied).
+- PD-R2 S0C1 (RSTDP_D - RSTDP_D@neuter_carry, the H64 certificate held on all seeds): NOT MET, **CEILING** (both 1.000
+  on every seed). The reported cross-reader leg RSTDP_D - EXPANSION_H: NOT MET (+0.156, t 2.38, 4 tied).
+- PD-R2 S1C0 and S1C1 (RSTDP_D - RSTDP_D@reset): NOT MET **[degenerate]**. On every seed and both cells carry read 1.000
+  and reset 0.500, so the paired difference is +0.500 on all 8 seeds with zero variance. D.4 fixes "degenerate = NOT
+  MET" (ruling 9, applied in `g5_readout_cells.reading`; `paired_contrast.contrast` alone would mark a constant
+  positive gap met), and AMD-6.11's ceiling label does not cover this case (it labels a bar that cannot pass, not a constant
+  maximal gap). The verdict stays NOT MET. The exact-bound clause held: reset, neuter_reset and EXPANSION_H read
+  exactly 0.500 on both S1 cells, and no stateless arm solved an S1 cell (no HALT).
+  RSTDP_D@neuter_carry (zero recurrent weights) also reads 1.000 on both S1 cells on every seed, so even the
+  reported gap points to the carried leak state (note (e)), not to recurrent weights.
+  Not foreseen: the dev rows (11510-11517) already showed this pattern, yet AMD-6.11 recommended running these legs
+  as "not at ceiling". Under D.4 they could not pass on rows like these. This was a planning miss, disclosed and not
+  repaired.
+- PD-R3 (S0C1): DELTA, PC and SOM all REVERT, each **CEILING** (RSTDP_D 1.000 on every seed). DELTA and SOM tie at
+  1.000; PC is below (-0.109). Its control PC_CTRL is also below.
+- AII (detached diagnostic, no verdict): RSTDP_D 7/8; EXPANSION_H 8/8.
+
+**What D1 shows (sentence, signed).** "On pools from the brain's factory at seeds 11410-11417
+(win32 only, not bit-comparable to cloud rows), read through E.S1 for the pool label arms and R for EXPANSION_H, at
+AMD-6.1's fixture widths: the incumbent's teaching beats untuned label neurons (PD-R0), and outcome-driven scalar
+tuning through the module beats untuned and shuffled tuning on S0C1 (PD-R1). The producer's transformation was not shown to add
+beyond relaying the outcome (PD-R1b NOT MET), so 'the brain's producer tunes' is not credited. CEILING: no rule beats
+E.S1 at 1.000 (PD-R3 REVERT); this is not 'keep R'. PD-R2 is NOT MET on all three cells: on S0C1 at CEILING (carry
+and neuter_carry both solve S0C1 through E.S1; this cell cannot show the pool's carried state), and on S1C0/S1C1 because the frozen statistic reads
+a constant +0.5 carry-minus-reset gap on every seed as degenerate."
+- What it does not show: anything at growth scale or other widths; any benefit of the reservoir on S0C1 (ceiling);
+  a reservoir-state claim on S1 (the frozen statistic did not pass, whatever the size of the gap); anything about R
+  on the pool arms; "never forgets".
+- Disclosed beside the sentence: the S1 pattern (carry 1.000, reset 0.500, on all 16 cell-seeds) is reported as a
+  number, not credited. Turning it into a claim would need a new pre-registered rule for constant gaps (for example
+  an exact sign rule; prompted by these rows, so it is data-motivated and is decided only on fresh seeds, never on
+  11410-11425) on fresh seeds; that is named here as owed, beside the owed "harder state-free capacity cell"
+  row (AMD-6.11), and nothing here re-reads 11410-11417 under it.
+
+**Signature (D1 confirmatory RESULT).** Two fresh reviewers, 2026-12-15. Plan lens: SIGNED WITH CHANGES (7: the S1
+planning miss, the neuter_carry note, note (f)'s PD-R1b words, AMD-6.11's PD-R3 and S0C1 ceiling readings, the
+constant-gap rule's provenance, the unrecorded python build), folded above. Evidence lens: SIGNED WITH CHANGES (sha,
+`record_citable` (True, []), `verdict` reproduced line for line, provenance and reader map with zero refusals,
+every per-seed number, ledger and tests; 2 wording fixes: the degenerate code path, board line not re-checkable
+here), folded above.
+
+## DATED PRE-DATA AMENDMENT 2026-12-15 (D1-CG, row A): carried state scored by `reading_sign` (ruling 9b); FROZEN
+
+**Status.** Pre-data for 11560-11583. Design: `g5-d1-followups-DESIGN-1215.md` r1, section 5.2, read by two fresh
+reviewers. Licence: ruling 9b (`g3-growth-loop.md`, after ruling 9a; reviewers A+B; committed with Luan's yes on
+the decision card, 2026-12-15 21:04Z). Board: SEEDS.md line 173 (2026-12-15T20:16:14Z, file sha256 6063d8b9...).
+It proceeds under the standing rules and is reported after.
+
+- **Instrument.** `instruments/g5_d1_cg.py`, file sha256 (LF) 26262656f44cb3eccf61dbe91cd7dce50fb7cb89c58d9f05fdb93a410b650720. It reuses D1's
+  `g5_part_d_cells.pd_cell` and E.S1 reader unchanged; no D1 bound source is edited. PD_EPOCHS 30, PD_POOL_CONFIG,
+  the brain factory pool.
+- **Reading map (frozen, hashed in the file: `FREEZE_MAP_A`).** Every contrast reads by `reading_sign` (8 seeds;
+  tie |d| <= 1e-6; MET iff no negative, >= 7 non-tied, mean d >= 0.25). The paired t is printed beside as
+  "report-only, not the decided reading". `decided_reading` refuses any contrast not in the map.
+  - Bars (both must be MET): S1C0 and S1C1, RSTDP_D - RSTDP_D@reset.
+  - Reported: RSTDP_D - RSTDP_D@neuter_carry and RSTDP_D - RSTDP_D@neuter_reset on both cells.
+- **Floor.** 0.25 = half the exact 0.5 bound of a two-label state cell (the reset twin reads exactly 0.5 by
+  construction; a perfect carry reader gains 0.5). Joint false-positive rate of the two bars on shared seeds is
+  <= 1/128.
+- **P8 red (first, on fixtures 261003-261010, `run_block red`).** The cue turn of every episode is replaced by a cue
+  drawn independently of the label; labels unchanged. That read must be NOT MET, else HALT and nothing else runs.
+- **Blocks.** Dev 11560-11567 (diagnostic only, AMD-4 form), then confirmatory 11568-11575, read once. Reserve
+  11576-11583, drawn in order only when a cell halts (instrument failure). One environment: the cloud (linux), python
+  3.15 free-threaded, numpy 2.5.5.
+- **Predicted outcome (stated now).** MET, with 16 of 16 cell-seeds at +0.5, a replication of D1's pattern. The
+  reported neuter_carry contrast is predicted NOT MET (neuter_carry also 1.000: leak and threshold-reset phase carry
+  the cue at span 1).
+- **Claim sentence (fixed).** "The pool's carried state (leak and threshold-reset phase included) lets E.S1 read the
+  cue on S1C0/S1C1, where the reset twin sits at the exact 0.5 bound." It never says "the reservoir's recurrence";
+  that is row B's span cell. Disclosed as the one data-motivated use of ruling 9b.
+- **Deviation, disclosed.** Before this freeze, one plumbing smoke ran on fixture seed 261003 (normal and
+  cue-blind: carry 1.0 / reset 0.5; cue-blind carry 0.5 and 0.469). That is one fixture seed, not counted, and it
+  is in the P8 red's cohort.
+
+### D1-CG.1 Re-freeze with the build reviews folded (dated 2026-12-15, pre-data; no seed of 11560-11583 and no fixture of 261011-261018 has run)
+
+Two fresh reviewers (plan lens, code lens) read the frozen text and `g5_d1_cg.py` at 1f495d90; both CONFIRM WITH
+CHANGES. Every change is folded here. This section replaces the lines above where they differ.
+
+- **Instrument re-frozen.** `instruments/g5_d1_cg.py`, file sha256 (LF)
+  8ed91132ead36232f88b1dfd31d2224c0f9cfed6318699473fde4dae96ce42df. The sha 26262656... above is void. No frozen
+  field (cells, arms, bars, map, floor, seeds, env) changes after the first dev seed.
+- **P8 red moved (plan lens, blocking).** The pre-freeze smoke read fixture 261003, so 261003-261010 can no longer
+  carry a red that was not seen. The red runs on fixtures 261011-261018 (never read by this row). It HALTS if ANY bar
+  reads MET (code lens), after writing its payload. Disclosure: the smoke on 261003 is the one look this row took
+  before the red; it showed cue-blind carry at 0.5 and 0.469.
+- **Exact-bound HALT.** On every seed and cell, RSTDP_D@reset and RSTDP_D@neuter_reset must read 0.5 within 1e-6.
+  Any other value halts the run (it is not a CellHalt, so no reserve seed replaces it): the floor rests on that bound.
+- **Gating.** dev and conf refuse unless given the red's payload from this same file sha with no bar MET.
+- **Ledger.** Spent seeds are written to `evidence/g5-d1-cg-1215/SPENT.txt` (cohort plus every reserve seed drawn,
+  read or halted), so recording them never changes the file sha. The reserve 11576-11583 is shared: conf draws only
+  reserve seeds dev did not spend. Outputs and the per-seed fsynced log are opened with "x", so no block re-runs
+  into the same files; conf is read once.
+- **Environment.** python 3.15 free-threaded, numpy 2.5.5, checked at start and recorded with platform and git head.
+  The cloud's linux rows are not bit-comparable with the win32 D1 rows; no number of this row is compared with D1's
+  per-seed values.
+- **What counts against the claim.** Either bar NOT MET on the confirmatory = non-replication of D1's carried-state
+  gap under this reading. It is reported as such; no re-run, no other reading.
+- **Claim caveat (added to the fixed sentence).** "By construction, any arm above 0.5 on S1 reads state, so the bar
+  is equivalent to carry > 0.5 with mean gain >= 0.25. It shows nothing about recurrence, and neuter_carry is
+  predicted to read the same."
+- **Assumption and units.** The <= 1/128 rate holds under sign-symmetric paired differences (exchangeable arms
+  under the null); the floor 0.25 is in held-out accuracy (fraction).
+- **Reds.** `tests/test_g5_d1_cg.py`: bad kind refused, single-bar red HALT, dev without a clean red refused, ledger
+  and reserve draw, spent seeds refused, no overwrite, PROBLEMS restored when a cell raises, teach epochs blinded,
+  exact-bound HALT (12 pass).
+- **Commands (cloud).** `python -m snn_data_lake.instruments.g5_d1_cg red --out RED.json --expect-sha 8ed91132...`,
+  then `dev --out DEV.json --expect-sha ... --red RED.json`, then `conf --out CONF.json --expect-sha ... --red RED.json`.
+
+## RESULT 2026-12-15 (G5 D1 follow-up row A, D1-CG.1): read once
+
+Code `g5_d1_cg.py` sha256 8ed91132..., git head 2ae021b6, cloud linux, python 3.15.0b4 free-threaded, numpy 2.5.5.
+Rows: `evidence/g5-d1-cg-1215/` (red.json, dev.json, conf.json, per-seed logs, SPENT.txt). No halt, no reserve seed
+drawn; every reset and neuter_reset value read the exact 0.5 bound.
+Disclosed deviation: before the freeze, one plumbing smoke ran on fixture 261003 (carry 1.0 / reset 0.5; cue-blind
+carry 0.5 and 0.469). It is not counted, and it is why the red moved to 261011-261018. dev and conf were gated on
+`/tmp/rowA/red.json`, byte-identical to the committed `red.json`.
+
+- **P8 red (fixtures 261011-261018, cue-blind): NOT MET on both bars** (S1C0 mean -0.012, +2/-4; S1C1 -0.008,
+  +2/-3). The bar has a reachable red.
+- **Dev (11560-11567, diagnostic only):** both bars +0.500, 8/8.
+- **Confirmatory (11568-11575, read once): MET** (predicted: MET, 16/16 cell-seeds at +0.5; observed as predicted). S1C0 and S1C1, RSTDP_D - RSTDP_D@reset: mean +0.500, 8 of 8
+  positive, no negative, by `reading_sign` (ruling 9b). The paired t, report-only, reads NOT MET (zero variance:
+  ruling 9's degenerate case, which is why 9b exists).
+- **Reported:** RSTDP_D - RSTDP_D@neuter_carry = 0 on every seed (neuter_carry also reads 1.0, as predicted);
+  RSTDP_D - RSTDP_D@neuter_reset = +0.500, 8/8.
+- **Claim (fixed sentence plus caveat).** "The pool's carried state (leak and threshold-reset phase included) lets
+  E.S1 read the cue on S1C0/S1C1, where the reset twin sits at the exact 0.5 bound." By construction any arm above
+  0.5 on S1 reads state, so the bar is equivalent to carry > 0.5 with mean gain >= 0.25. It shows nothing about
+  recurrence (neuter_carry reads the same); that is row B's span cell. It replicates D1's carried-state pattern
+  (direction and size of the gap) under a reading that can score a constant gap. These linux rows are not
+  bit-comparable with D1's win32 rows, and no per-seed value is compared. G5 D1 itself is not re-read and stays
+  NOT MET (ruling 9b); it is the one data-motivated use of ruling 9b.
+- **Signed 2026-12-15** by two fresh reviewers: code lens SIGN (re-read all three payloads with `read_row_a`;
+  cue-blind removes cue information in episodes and teach epochs); plan lens SIGN WITH CHANGES (deviation
+  disclosure, comparability and D1-not-re-read wording, prediction line), all folded here.
+
+## DATED AMENDMENT 2026-12-15 (AMD-L2): the engine-test ladder's delay cells, beside PD_CELLS (no D1 cell, no D1 block)
+
+**Ask.** The engine-test ladder's pre-registration r2 (PR 106 da058191f, level L2) reads `pd_cell` at F = 1 (D1's own
+`S1C0`, `S1C1`) and F = 4, 16, 64 (G2 2.21's `i.S1C0.f{F}` / `i.S1C1.f{F}`, PR 105). It asked for a PD_CELLS
+amendment from the G5 owner.
+
+**Form.** `g5_part_d_cells.py` is a D1 bound source; editing PD_CELLS would make every signed D1 record fail
+`record_citable`. The cells are therefore registered BESIDE it:
+`g5_part_d_campaign.pd_cell_f(seed, cell)` (not a bound source) puts the cell in PD_CELLS and gives it
+`L2_ARMS` in-process only, calls `pd_cell` unchanged, and restores both on return or raise.
+- `L2_CELLS` = S1C0.f4/f16/f64 and S1C1.f4/f16/f64 -> `i.<cell>`. F = 1 is read with `pd_cell` itself.
+- `L2_ARMS` = RSTDP_D, RSTDP_D@reset, RSTDP_D@neuter_carry, RSTDP_D@neuter_reset, plus RSTDP_BRAIN and
+  RSTDP_BRAIN_SHUF (pd_cell's scalar receipt reads them; they are not L2 arms).
+- D1's cells, arms, blocks, binding and READOUT state are untouched; no seed is named here. The ladder's seeds and
+  pass rule are the ladder's own pre-registration.
+- Reds (`tests/test_g5_part_d_campaign.py`): the registry and `_arms_of` are restored after a raise; a non-L2 cell
+  is refused; fixture 261003 S1C0.f4 reproduces the row B screen's row.
+
+**Data the ladder should freeze against (exposed fixtures 261003-261010; PR 25 1eee6248, `rowB-screen/`).** Means
+carry / reset / neuter_carry: S1C0 F=4 0.898 / 0.5 / 0.898, F=16 0.621 / 0.5 / 0.734, F=64 0.566 / 0.5 / 0.734;
+S1C1 F=4 0.621 / 0.5 / 0.637, F=16 0.531 / 0.5 / 0.566, F=64 0.570 / 0.5 / 0.543. These are exposed-fixture means,
+not the ladder's cell rule. Carry's mean is above reset at every F (S1C1 F=16 only by 0.031) and is high only at
+S1C0 F = 4. neuter_carry is at or above carry except at S1C1 F=64 (0.543 vs 0.570, carry above on 4 of 8 seeds):
+a "carry > neuter_carry" credit to the reservoir is predicted to read null at every F but S1C1 F=64, the open case.
+
+**Use.** The caller supplies the throwaway home (`pd_cell` requires an isolated home; `pd_cell_f` builds none), as
+the red does. The ladder pins `pd_cell_f` at df5aa2e8 or later for F > 1 and runs one cell at a time per process
+(not thread-safe). Reviewed 2026-12-15 by two fresh lenses: code CONFIRM (all six cells run on 261003 and match the
+screen rows; registry restored byte-identical), plan CONFIRM WITH CHANGES (these wording folds).

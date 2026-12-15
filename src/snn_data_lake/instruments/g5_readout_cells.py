@@ -699,21 +699,26 @@ def _pd_pool_config():
 PD_POOL_CONFIG = _pd_pool_config()
 
 
-def pd_pool(recording_seed, mode):
-    """A KernelLsmPool for a Part D arm. Fixtures and registered reads alike go through here (one path)."""
+def pd_pool(seed, mode):
+    """A Part D pool (DRAFT amendment 2026-12-05 AMD-1, owner ruling: the brain's every-tick reservoir is
+    "the" reservoir): the carried pool IS `engine.brain.make_reservoir(seed)` -- the brain's own factory,
+    recording seed RESERVOIR_SEED_BASE + seed, refusing a seed outside [0, RESERVOIR_SEED_MAX]. The
+    reset / neuter_carry / neuter_reset twins share its draws (pre, w, w_in; neuter zeroes w) and differ
+    only in form. Fixtures and registered reads alike go through here (one path)."""
     if mode not in PD_POOL_MODES:
         raise ValueError(f"mode must be one of {tuple(PD_POOL_MODES)}, got {mode!r}")
     import numpy as np
 
+    from snn_data_lake.engine.brain import make_reservoir
     from snn_data_lake.reservoir import recurrent_pool as rp
 
     form, neuter = PD_POOL_MODES[mode]
-    pool = rp.make_pool("lsm", PD_POOL_CONFIG, recording_seed, form, window=0)
-    if not neuter:
+    pool = make_reservoir(seed)
+    if form == "carried" and not neuter:
         return pool
     return rp.KernelLsmPool(
         pool.pre,
-        np.zeros_like(pool.w),
+        np.zeros_like(pool.w) if neuter else pool.w,
         pool.config,
         form,
         pool.w_in,

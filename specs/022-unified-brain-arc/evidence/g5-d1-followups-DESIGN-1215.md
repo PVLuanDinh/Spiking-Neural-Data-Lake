@@ -1,0 +1,202 @@
+# G5 D1 follow-up rows: scoring the carried state, and harder cells (DESIGN DRAFT r0, 2026-12-15)
+
+Status: design only. No seed is claimed and nothing runs from this text. It follows the signed D1 confirmatory RESULT
+(`g5-readout-variants.md`, "RESULT 2026-12-15 (G5 D1 confirmatory, AMD-6.11)", PR 25 f49a8dfc). The coordinator
+relayed the instruction to start both rows at 2026-12-15 20:10Z, saying row A matters most. Both rows use fresh seeds.
+Nothing here re-reads 11410-11425 or 11510-11525.
+
+## 0. What D1 left open (facts from the signed rows)
+
+- S1C0/S1C1, on every seed of the dev block and of the confirmatory block: RSTDP_D (carry) 1.000; @reset,
+  @neuter_reset and EXPANSION_H exactly 0.500 (the construction's exact bound: delayed_cue 2.3); @neuter_carry
+  1.000.
+- D.4's statistic refuses a constant paired gap (ruling 9, `g5_readout_cells.reading`: degenerate = NOT MET). So the
+  largest possible effect reads NOT MET.
+- @neuter_carry zeroes the recurrent weights but keeps the leak (`v = v*lam + injected`, note (e)). At span 1 the
+  leak alone carries the cue across one filler turn. So even a scored carry-vs-reset gap would credit "carried
+  state", not "recurrent state".
+- S0C1 and PD-R3 sit at ceiling: carry, neuter_carry, DELTA and SOM all read 1.000 through E.S1.
+
+Two separate claims therefore stay open:
+- (S) carried state matters: carry beats reset on a state cell;
+- (R) recurrence adds beyond the leak: carry beats neuter_carry.
+
+Row A scores (S). Only row B's span cell can reach (R).
+
+## 1. Row A: a reading that can score a constant gap (D1-CG)
+
+**Problem.** Ruling 9 is a board-wide convention for superiority contrasts. Its stated purpose is "one convention for
+every G/R row in one integration" (record 2.4). Under it, t is undefined at zero variance and a degenerate contrast
+reads NOT MET, even when every seed moves the same, maximal way. Ruling 9a already reads NON-INFERIORITY bars by
+their common value, so the board has accepted a common-value reading in one direction.
+
+**Proposal (r0).** A row-local reading `reading_sign` for this row's superiority contrasts only. Ruling 9 stays as it
+is for every other row, D1 included.
+- Count non-tied seeds (|d| > TIE_TOL): k positive and m negative.
+- MET iff m = 0, k >= 7 of 8 (one-sided exact sign test: P(>= 7 of 8 | p = 1/2) = 9/256 = 0.035; 8 of 8 = 0.0039),
+  AND mean d >= DELTA_CG = 0.25 (half of the exact-bound gap 0.5 on a two-label state cell; set before data).
+- Degenerate gaps are allowed: a constant +0.5 on 8 of 8 reads MET; a constant 0 reads NOT MET (k = 0).
+- The paired t is printed beside, never gating. Using two tests OR-ed would inflate the false-positive rate, so the
+  sign rule REPLACES t for this row.
+- Constructed tests: constant +0.5 MET; 6 of 8 positive and 2 tied NOT MET; 7 positive and 1 negative NOT MET; a
+  constant +0.05 NOT MET (floor); the D1 confirmatory S1 rows would read MET (named as the motivating data, never
+  re-read).
+
+**Why this is not fishing (to be judged).** The rule is prompted by D1's rows, so it is data-motivated. It is decided
+only on fresh seeds, for a pre-named contrast. The floor and the sign threshold are fixed here, and the motivating
+block is never re-read.
+
+**Cells and contrasts.**
+- (S) bar: S1C0 and S1C1, RSTDP_D - RSTDP_D@reset, by `reading_sign`. Both cells must be MET (no majority rule).
+- Reported beside: carry - neuter_carry and carry - neuter_reset on both S1 cells, by the same reading.
+- Instrument as D1: E.S1 reader, PD_POOL_CONFIG, the brain factory pool, win32 CAMPAIGN_ENV (or a fresh dated env
+  binding).
+- Its claim sentence is fixed in advance: "carried state (leak included) is needed for the state cells", never
+  "the reservoir's recurrence".
+
+**Seeds.** 8 dev (diagnostic, AMD-4 form) + 8 confirmatory + 8 reserve, fresh, inside G5's 11000-11999 and outside
+every spent or exposed range. The coordinator claims them.
+
+**Board question.** Ruling 9 is the board's. Row-local use needs the board's line (coordinator) and both reviewers.
+If the board would rather amend ruling 9 itself (for example "9b: a degenerate superiority contrast is read by
+`reading_sign`"), that would be a separate dated ruling and would not reopen any past row.
+
+## 2. Row B: harder cells
+
+### B1. A harder state-free capacity cell (owed by AMD-6.11)
+
+- Need: an S0-type cell (no state needed) where E.S1 through neuter_carry does NOT reach 1.000, so a carry-vs-other
+  contrast has room.
+- Candidate: G2's C1-d (one turn "P Q R1 R2", label p XOR q, splits are disjoint distractor combinations, so
+  held-out means novel combinations). It is state-free and held-out. T131 measured R at 0 of 10 solved there; E.S1
+  through the pool is unmeasured. Alternates: ac1d, aii.
+- Selection rule, fixed before any screen: on fixture seeds 261003-261018 only, the first candidate in the order
+  [c1d, ac1d, aii] whose E.S1 RSTDP_D@neuter_carry mean held-out accuracy is <= 0.85 AND whose RSTDP_D is >= 0.60.
+  None qualifying = row B1 NOT BUILT (reported).
+- Bar: the D.4 PD-R2 S0C1 shape (carry - neuter_carry) and the PD-R3 shape, by D.4's t reading (these gaps are not
+  expected to be constant). The H64 certificate rule is carried by name.
+
+### B2. A span cell that can separate recurrence from the leak (serves claim R)
+
+- Need: a state cell whose cue must survive more filler turns than the leak alone can carry.
+- Construction: G2's delayed-cue S1C0 with F filler turns (today F = 1): CUE -> FILLER x F -> probe. The exact 0.5
+  bound for stateless readers holds for every F (the probe text does not depend on the cue).
+- This needs G2 problem code (a filler-count parameter plus its construction tests B1-B3 for each F). It is asked of
+  the G2 owner, as the cq problems were.
+- Selection rule, fixed before any screen: on fixture seeds only, the smallest F in {2, 4, 8, 16} at which
+  RSTDP_D@neuter_carry mean <= 0.60 while RSTDP_D >= 0.80. None qualifying = recurrence does not out-carry the leak at
+  these spans on fixtures; reported, B2 NOT BUILT.
+- Bar: carry - neuter_carry on the chosen F, by row A's `reading_sign` (the gap may be constant), with carry - reset
+  reported beside.
+- Its sentence is fixed in advance: "recurrent weights carry the cue across F turns where the leak alone does not".
+
+## 3. Order and cost
+
+1. Row A first, because it needs no new problem code: rule + tests, a dated pre-data amendment, two reads, then the
+   board line, dev (diagnostic), confirmatory. About 5 minutes per block on the PC.
+2. B1 screen on fixtures (cloud), then its amendment.
+3. B2 waits on G2's filler-count code. Then the fixture screen, amendment, and blocks.
+
+## 4. Open questions for the reviewers
+
+Q1. Is row-local `reading_sign` (replacing t for row A) acceptable under ruling 9, or must the board amend 9?
+Q2. Are DELTA_CG = 0.25 and "7 of 8 with no negative" right?
+Q3. Does row A add anything for the goal if (R) stays unreached, or should B2 come first?
+Q4. B1/B2 selection thresholds and candidate orders: are they pre-data enough, given that the D1 rows were seen?
+
+## 5. r1: two fresh reads folded (2026-12-15). Where this section and sections 0-4 differ, this section wins.
+
+Reads of r0 (0c9793d1). Statistics/plan lens: CONFIRM WITH CHANGES. Mechanism lens: CONFIRM WITH CHANGES, with two
+BLOCKING findings on row B. The mechanism lens measured on fixture seeds 261003-261005 in a throwaway home.
+
+### 5.1 Measured facts that change section 0
+
+- **One-turn cells cannot separate the pool modes.** PD_POOL_CONFIG is TUNED {k 8, w 0.25, lambda 0.9, g 4,
+  T_in 1}, and each episode starts from a reset pool. On c1d, ac1d and aii (one turn), carry, reset, neuter_carry
+  and neuter_reset give byte-identical probe vectors. On i.S0C1 they differ, so D1's S0C1 "capacity" gap comes
+  from the 3-turn history (CUE, FILLER, probe), not from capacity within one turn.
+- **neuter_carry keeps the cue by more than the leak.** Under a constant filler ("box"), hard reset after
+  threshold turns units into periodic firers, and their phase holds the cue. neuter_carry probe vectors still
+  differ by cue in 8-22 of 256 units at every F up to 128, and 2-7 single units code c perfectly up to F = 64. The
+  leak bound alone (0.9^F) would predict decay. With fillers that vary per episode and do not depend on the cue,
+  neuter_carry's single-unit codes fall to 0-1 by F = 8-64, while carry keeps 1-8. Section 0's "leak" is
+  re-worded: what neuter_carry keeps is **leak + threshold-reset phase**. Note (e) gets the same correction by a
+  dated line when row A's amendment is written.
+- **The exact 0.5 bound holds for every F** (confirmed): the probe text depends only on (p, q), and each probe text
+  appears once with c = 0 and once with c = 1.
+
+### 5.2 Row A (D1-CG), changes
+
+- **False-positive rate, corrected.** With m = 0 and the tie pattern given, the null rate is 2^-n' for n' non-tied
+  seeds under sign-symmetric differences: 1/128 at n' = 7, 1/256 at n' = 8. S1C0 and S1C1 share seeds, so the joint
+  rate is <= 1/128, not the product. (r0's 9/256 counted one negative, which the rule forbids.)
+- **Ruling 9 needs a prospective ruling 9b; row-local choice is not enough.** The 2026-10-03 lead read
+  (g3-growth-loop.md, around line 372) judged a uniform win on all eight seeds reading NOT MET as "the cost of the
+  convention, disclosed, not a reason to change it", and record 2.4's purpose is one convention for every row.
+  Row A therefore asks for a dated, prospective **ruling 9b**: "a row may pre-register `reading_sign` in place of t
+  for a superiority contrast; no past row is re-read". Without 9b, row A is NOT BUILT.
+- **Claim sentence (replaces r0's).** "The pool's carried state (leak and threshold-reset phase included) lets E.S1
+  read the cue on S1C0/S1C1, where the reset twin sits at the exact 0.5 bound." "Needed" is dropped, because any
+  reader above 0.5 on S1 uses state by construction.
+- **A red that can fire in the pipeline (P8).** Before the dev block, on fixtures: a cue-blind carry arm (cues
+  shuffled within a seed, so the cue carries no label information) must read NOT MET against reset under
+  `reading_sign`. If it reads MET, HALT.
+- **Predicted outcome, stated now.** MET, at 16 of 16 cell-seeds at +0.5. Row A is a pre-registered replication
+  that scores a known pattern, and its write-up says so.
+- **Tests.** The motivating case is a synthetic vector of eight +0.5 values, never loaded from the 11410 records.
+  Fewer than 8 seeds (a halted cell) reads NOT MET. `reading_sign` sits beside `reading` in g5_readout_cells
+  (about 20 lines, TIE_TOL reused). `reading` and ruling 9 are untouched.
+
+### 5.3 Row B, rebuilt
+
+- **B1 (capacity) is NOT BUILDABLE as r0 wrote it.** On one-turn cells every mode gives the same vectors, so carry -
+  neuter_carry is 0 whatever the screen returns. A B1 cell needs at least 2 turns: for example a fixed, label-free
+  lead-in turn before the C1-d probe. It also needs build work: PD_CELLS entries, the DELTA/PC/SOM arms (today
+  added on S0C1 only), and a real H64 certificate per new cell (cert_for and read_d1 know only S0C1). B1 waits on
+  G2 for the lead-in form.
+- **B2 (span), changes.**
+  - Fillers vary per episode and are drawn independently of the cue (constant fillers let threshold-reset phase
+    hold the cue).
+  - Grid {4, 16, 64}.
+  - Screen thresholds: RSTDP_D@neuter_carry mean <= 0.55 while RSTDP_D >= 0.85, so the gap the screen admits (at
+    least 0.30) exceeds DELTA_CG.
+- **B2 is G2 work, more than a parameter.** episode_i hard-codes one FILLER. delayed_cue.HISTORY_WINDOW = 3 and
+  taught_campaign's ExplicitHistory controls would no longer contain the cue once F > 1, so the window (F + 2?)
+  needs G2's ruling. The B1 bucket checks must cover the new filler words.
+- **B1 screen notes.** AII already fails the screen: neuter_carry read 0.9688 in both D1 blocks. Fixture pools
+  (261003-261018) are drawn independently of counted seeds, so screening on them costs power, not false positives.
+  The carry floor is a "does it learn" floor.
+- **Q3, settled.** Row A goes first: it is the only row that can produce a reading today. The G2 asks for B1's
+  lead-in form and B2's varied-filler, F-turn cells go out now, in parallel.
+
+### 5.4 Asks (to the coordinator)
+
+1. Ruling 9b, as worded in 5.2: dated, prospective, through both reviewers, recorded where ruling 9 lives.
+2. G2: (a) delayed-cue S1C0/S1C1 with F varied, cue-independent fillers (F in {4, 16, 64}), with construction
+   tests B1-B3 per F and a HISTORY_WINDOW ruling; (b) a C1-d form with one fixed, label-free lead-in turn.
+3. After 9b: a 24-seed board block (8 dev, 8 confirmatory, 8 reserve) inside 11000-11999 for row A.
+
+### 5.5 Build placement (found while starting the build)
+
+`instruments/g5_readout_cells.py` is a D1 BOUND_SOURCE. Editing it would make the signed D1 records fail
+`record_citable`. So `reading_sign` will not go beside `reading`. It goes in row A's own new module (registered in
+REGIONS and run_selfchecks, with a dormancy row until 9b), which imports TIE_TOL from g5_readout_cells. The build
+waits for 9b, so that a module never ships whose only reader is not yet allowed.
+
+### 6. Row B screen on G2 2.21 (dated 2026-12-15, fixtures 261003-261010 only; no counted seed)
+
+Screen (`evidence/g5-d1-cg-1215/rowB-screen/`, script screen.py.txt, rows.jsonl; arms through `pd_cell` with
+PD_CELLS and the arm list patched in-process, no bound source edited; ~2.5/7/25 s per cell at F 4/16/64). Means over
+8 fixture seeds (carry / neuter_carry; reset and neuter_reset read 0.500 everywhere):
+
+| cell | F=4 | F=16 | F=64 |
+|---|---|---|---|
+| i.S1C0.fF | 0.898 / 0.898 | 0.621 / 0.734 | 0.566 / 0.734 |
+| i.S1C1.fF | 0.621 / 0.637 | 0.531 / 0.566 | 0.570 / 0.543 |
+
+**No cell passes the 5.3 screen** (carry >= 0.85 with neuter_carry <= 0.55). Where carry learns (S1C0 F=4),
+neuter_carry reads the same; at F >= 16 carry falls toward chance and neuter_carry is at or above it. The
+single-unit fact of 5.1 (neuter_carry codes fade by F = 8-64 under varied fillers, carry keeps 1-8 units) does not
+become reader accuracy for E.S1 at PD_EPOCHS 30. **Row B2 is HELD as designed**: no pre-registration is written and
+no block is asked. Open causes (not tested): E.S1 drops order/state too thinly at long F; 4 filler sequences per epoch
+let the reader key on filler identity; 30 epochs too few. B1 (c1d.lead) is unaffected by this screen.

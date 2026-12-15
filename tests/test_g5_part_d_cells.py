@@ -5,7 +5,7 @@ The reds that must be able to fire before any D1 cell is read. Two kinds of pin 
   * the measured facts of the feature path -- what the reset form and the carried form actually
   do, what
     the episode-boundary reset restores, and that two independently built pools agree at every step.
-    Measured on fixture recording seed 20261003 (SEEDS.md's fixture-RNG row, never a recording
+    Measured on fixture seed 261003 (DRAFT AMD-1's fixture row, never a recording
     seed);
     they are what D.1 and note (e) assert.
   * the instrument reds: the same-rows halt, the wrong-width halt, note (f)'s PRODNEUTER == NOTUNE
@@ -25,7 +25,7 @@ from snn_data_lake.instruments import g5_part_d_reading as rd
 from snn_data_lake.instruments import taught_problems as tp
 from snn_data_lake.instruments.g5_readout_cells import pd_pool, pool_features
 
-FIX = 20261003  # the fixture RNG seed (SEEDS.md), never a recording seed
+FIX = 261003  # a fixture seed (DRAFT AMD-1), never a recording seed
 CUE, PROBE = "memorize the plan now", "oak fox"
 
 
@@ -86,6 +86,31 @@ def test_two_independently_built_pools_agree_at_every_step():
         assert not bad, f"mode {mode} diverged at {bad}"
 
 
+def test_a_constructor_built_carried_twin_equals_the_brain_factory_pool_bit_for_bit():
+    """DRAFT AMD-1 (reviewer B's red): the twins are built from the factory pool's own draws, so a
+    constructor-built twin with form "carried" must equal the factory pool on a fixed input stream;
+    and the config is the TUNED one the frozen text names."""
+    from snn_data_lake.engine.brain import make_reservoir
+    from snn_data_lake.instruments.carried_state_campaign import TUNED
+    from snn_data_lake.instruments.g5_readout_cells import PD_POOL_CONFIG
+    from snn_data_lake.reservoir.recurrent_pool import KernelLsmPool
+
+    assert PD_POOL_CONFIG == TUNED
+    factory = make_reservoir(FIX)
+    twin = KernelLsmPool(
+        factory.pre,
+        factory.w,
+        factory.config,
+        "carried",
+        factory.w_in,
+        window=0,
+        s_settle=factory.s_settle,
+    )
+    for text in (CUE, PROBE, CUE, "set a timer", PROBE):
+        assert np.array_equal(_f(factory, text), _f(twin, text))
+    assert np.array_equal(_f(pd_pool(FIX, "carry"), CUE), _f(make_reservoir(FIX), CUE))
+
+
 def test_the_label_neurons_in_is_256_and_the_runner_derives_it():
     """D.1: the pool's unit count is the label neurons' n_in. Derived from the path, never typed."""
     drive = cells._Drive(FIX, "carry", tp.PROBLEMS["i.S0C1"])
@@ -118,7 +143,7 @@ def test_prodneuter_equals_notune_through_the_real_cell_path():
     learner IS the untuned learner. The committed reader asserts their equality exactly, so the
     runner
     must produce them as one learner -- measured through the real cell path, not a fixture."""
-    for seed in (FIX, 20261004):
+    for seed in (FIX, 261004):
         rec = cells.pd_cell(seed, "S0C0", epochs=4, log=lambda *_: None)
         assert rec["RSTDP_BRAIN_PRODNEUTER"] == rec["RSTDP_NOTUNE"], seed
 
@@ -226,3 +251,106 @@ def test_the_reader_reads_a_fabricated_record_of_the_shape_the_runner_produces()
         log=lambda *_: None,
     )
     assert v["PD-R0"] and v["PD-R1"] and v["PD-R1b"] and v["PD-R3"]["DELTA"] == "REPLACES"
+
+
+# AMD-6 (2026-12-14, pre-data): D1's pool label arms read through T131's E.S1; graded paths keep R.
+def test_amd6_pool_label_arms_read_through_es1_and_graded_arms_keep_r():
+    import hashlib
+    import os
+
+    from snn_data_lake.readout import event_code as ec
+    from snn_data_lake.readout.interaction_learning import SpikingInteractionLearner
+
+    with open(ec.__file__, "rb") as f:
+        assert (
+            hashlib.sha256(f.read().replace(b"\r\n", b"\n")).hexdigest() == cells.EVENT_CODE_SHA256
+        )
+    assert os.path.basename(ec.__file__) == "event_code.py"
+    for arm in cells.LABEL_ARMS:
+        lr = cells._learner(["A", "B"], cells.PD_H, FIX, cells.PD_MODES[arm])
+        if cells.PD_MODES[arm] in cells.GRADED_MODES:
+            assert type(lr) is SpikingInteractionLearner, arm
+        else:
+            assert type(lr) is ec.EventCodeLearner, arm
+            assert (lr.scale, lr.bias, lr.t_post) == ("raw", False, 1.0), arm  # E.S1 exactly
+
+
+def _zero_paths():
+    from types import SimpleNamespace as T
+
+    hot = [1.0] + [0.0] * (cells.PD_H - 1)
+    zero = [0.0] * cells.PD_H
+    teach = [[T(x=hot, label="A", text="a")], [T(x=zero, label="B", text="b")]]
+    held = [[T(x=zero, label="A", text="a")], [T(x=hot, label="A", text="a")]]
+    return teach, held
+
+
+def test_amd6_a_zero_spike_percept_is_a_counted_wrong_read_and_an_unapplied_teach():
+    teach, held = _zero_paths()
+    reads, receipt = cells._run_label_arm(FIX, "RSTDP_D", (teach, held), ["A", "B"], None)
+    assert receipt["reader"] == "EventCodeLearner"
+    assert receipt["refused"] == {"read": 1, "probe": 0, "teach": 1}
+    assert reads[0] == (None, "A")  # scored wrong, never dropped from the denominator
+    # the scalar arms count the pre-deposit probe read under "teach" and keep the stream full length
+    reads, receipt = cells._run_label_arm(FIX, "RSTDP_BYPASS", (teach, held), ["A", "B"], None)
+    assert receipt["refused"] == {
+        "read": 1,
+        "probe": 1,
+        "teach": 1,
+    }  # the probe has its own counter
+    # the graded reader never refuses: R answers a zero vector
+    _, receipt = cells._run_label_arm(FIX, "EXPANSION_H", (teach, held), ["A", "B"], None)
+    assert receipt == {
+        "reader": "SpikingInteractionLearner",
+        "refused": {"read": 0, "probe": 0, "teach": 0},
+    }
+
+
+def test_amd6_es1_refuses_a_graded_value_so_a_graded_pool_path_fails_closed():
+    teach, held = _zero_paths()
+    teach[0][0].x = [0.5] + [0.0] * (cells.PD_H - 1)
+    with pytest.raises(ValueError, match="EVENT_CODE"):
+        cells._run_label_arm(FIX, "RSTDP_D", (teach, held), ["A", "B"], None)
+
+
+def test_amd6_a_refused_teach_keeps_the_scalar_receipt_full_length():
+    # review fold (code lens M1): the SHUF replay's answers stay aligned with what was delivered
+    teach, held = _zero_paths()
+    m = [0.5, -0.5]
+    _, rc = cells._run_label_arm(
+        FIX, "RSTDP_BRAIN_SHUF", (teach, held), ["A", "B"], None, scalars=m
+    )
+    assert len(rc["answers"]) == len(rc["delivered"]) == 2 and rc["answers"][1] is None
+    assert cells.scalar_receipt(m, rc["delivered"], rc["answers"])["delivered"] == rc["delivered"]
+
+
+def test_amd6_any_refusal_halts_the_seed_and_a_real_cell_carries_the_reader_map(monkeypatch):
+    # review folds (plan lens L2, code lens M2): a refused percept is an instrument failure, and the
+    # reader map every accepted record must carry is exactly the campaign's expected one
+    from snn_data_lake.instruments import g5_part_d_campaign as cp
+
+    rec = cells.pd_cell(FIX, "S0C1", log=lambda *a: None)
+    assert rec["_receipts"]["readers"] == cp.expected_readers("S0C1")
+    real = cells._run_label_arm
+
+    def refusing(seed, arm, *a, **k):
+        reads, rc = real(seed, arm, *a, **k)
+        if arm == "RSTDP_D@reset":
+            rc["refused"]["read"] = 1
+        return reads, rc
+
+    monkeypatch.setattr(cells, "_run_label_arm", refusing)
+    with pytest.raises(cells.CellHalt, match="zero-spike"):
+        cells.pd_cell(FIX, "S0C1", log=lambda *a: None)
+
+
+def test_amd6_never_reaches_the_live_posed_reader():
+    # found by the precheck: readout/posed_problem.py builds its learner through cells._learner
+    # with no mode, and AMD-6 must leave that live path on the incumbent R (no live use of E.S1)
+    import inspect
+
+    from snn_data_lake.readout import posed_problem
+    from snn_data_lake.readout.interaction_learning import SpikingInteractionLearner
+
+    assert "cells._learner(self.labels, cells.PD_H, self.seed)" in inspect.getsource(posed_problem)
+    assert type(cells._learner(["A", "B"], cells.PD_H, FIX)) is SpikingInteractionLearner

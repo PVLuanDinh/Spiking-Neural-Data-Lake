@@ -1,0 +1,142 @@
+﻿Traceback (most recent call last):
+  File "<frozen runpy>", line 201, in _run_module_as_main
+  File "<frozen runpy>", line 87, in _run_code
+  File "D:\AI-project\lanes\g5-d1-amd610-1215\src\snn_data_lake\instruments\g5_part_d_campaign.py", line 1040, in <module>
+    sys.exit(main())
+             ~~~~^^
+  File "D:\AI-project\lanes\g5-d1-amd610-1215\src\snn_data_lake\instruments\g5_part_d_campaign.py", line 1032, in main
+    f.write(result_text(out, v))
+            ~~~~~~~~~~~^^^^^^^^
+  File "D:\AI-project\lanes\g5-d1-amd610-1215\src\snn_data_lake\instruments\g5_part_d_campaign.py", line 602, in result_text
+    raise CampaignRefused("a dev diagnostic is no D1 result and carries no claim (AMD-4)")
+CampaignRefused: a dev diagnostic is no D1 result and carries no claim (AMD-4)
+g5_readout_cells self-check OK: the runner is deterministic and the online readout moves; the frozen generator is deterministic and iid is not run-structured; the reading says NOT MET on degenerate, mostly-tied and sign-balanced samples; PA4 vacuity, PA8 same-rows halt and PA10 early-category halt (with the common init passing) all fire
+g5_part_d_adaptors self-check OK: DELTA is OnlineReadout('delta') bit-for-bit with all columns allocated and no widen; PC is deterministic per seed and its neutered twin shares the seeded weights while the coupling differs; SOM is deterministic and SOM0 moves only the BMU (the width is at zero); wrong widths and unknown labels are refused; the read-out-only source scan passes
+REFUSED: a non-fixture seed block needs the lead's written go
+g5_part_d_cells self-check OK: a wrong-width path and a perturbed stream halt; an S0C1 cell is deterministic across two walks and carries every registered arm; PRODNEUTER == NOTUNE through the real cell path; a non-fixture seed block is refused without the lead's go
+g5_part_d_reading self-check OK: a clean fixture reads PD-R0/R1/R1b/R2/R3 MET; PD-R0 NOT MET halts and prints no other verdict; seven seeds, a missing arm, PRODNEUTER != NOTUNE and a stateless S1 solve each HALT the instrument; PD-R2 S0C1 is NOT READ without the certified expansion; a rule its own control also matches REVERTS; one records object reads the same twice
+g5_part_d_campaign self-check OK: a wrong / short / non-finite scalar replay halts and the sub-tolerance ramp (exact f 1, f_material 0) is refused while a material shift opens; a perturbed expectation fails agree; admission refuses seven seeds, an overlapping reserve, a spent block and an unbound or un-gone registered block; preflight refuses every incomplete record; H64 false is NOT READ, a stateless S1 solve HALTS, vacuous shifts REFUSE PD-R1 / DELTA; on decoy homes an instrument failure is replaced whole in reserve order, a live-home change and a terminal exception are not, and a tampered record does not re-read
+  S0C0 seed 11510: 240 teach episodes, 32 held-out, labels ['GOAL', 'GREET'], shift f 0.500
+  S0C1 seed 11510: 240 teach episodes, 32 held-out, labels ['GOAL', 'GREET'], shift f 0.500
+  S1C0 seed 11510: 240 teach episodes, 32 held-out, labels ['GOAL', 'GREET'], shift f 0.533
+  S1C1 seed 11510: 240 teach episodes, 32 held-out, labels ['GOAL', 'GREET'], shift f 0.433
+  AII seed 11510: 120 teach episodes, 16 held-out, labels ['GOAL', 'GREET'], shift f 0.467
+  S0C0 seed 11511: 240 teach episodes, 32 held-out, labels ['GOAL', 'GREET'], shift f 0.483
+  S0C1 seed 11511: 240 teach episodes, 32 held-out, labels ['GOAL', 'GREET'], shift f 0.500
+  S1C0 seed 11511: 240 teach episodes, 32 held-out, labels ['GOAL', 'GREET'], shift f 0.433
+  S1C1 seed 11511: 240 teach episodes, 32 held-out, labels ['GOAL', 'GREET'], shift f 0.433
+  AII seed 11511: 120 teach episodes, 16 held-out, labels ['GOAL', 'GREET'], shift f 0.633
+  S0C0 seed 11512: 240 teach episodes, 32 held-out, labels ['GOAL', 'GREET'], shift f 0.500
+  S0C1 seed 11512: 240 teach episodes, 32 held-out, labels ['GOAL', 'GREET'], shift f 0.483
+  S1C0 seed 11512: 240 teach episodes, 32 held-out, labels ['GOAL', 'GREET'], shift f 0.500
+  S1C1 seed 11512: 240 teach episodes, 32 held-out, labels ['GOAL', 'GREET'], shift f 0.567
+  AII seed 11512: 120 teach episodes, 16 held-out, labels ['GOAL', 'GREET'], shift f 0.600
+  S0C0 seed 11513: 240 teach episodes, 32 held-out, labels ['GOAL', 'GREET'], shift f 0.500
+  S0C1 seed 11513: 240 teach episodes, 32 held-out, labels ['GOAL', 'GREET'], shift f 0.583
+  S1C0 seed 11513: 240 teach episodes, 32 held-out, labels ['GOAL', 'GREET'], shift f 0.483
+  S1C1 seed 11513: 240 teach episodes, 32 held-out, labels ['GOAL', 'GREET'], shift f 0.467
+  AII seed 11513: 120 teach episodes, 16 held-out, labels ['GOAL', 'GREET'], shift f 0.567
+  S0C0 seed 11514: 240 teach episodes, 32 held-out, labels ['GOAL', 'GREET'], shift f 0.500
+  S0C1 seed 11514: 240 teach episodes, 32 held-out, labels ['GOAL', 'GREET'], shift f 0.467
+  S1C0 seed 11514: 240 teach episodes, 32 held-out, labels ['GOAL', 'GREET'], shift f 0.533
+  S1C1 seed 11514: 240 teach episodes, 32 held-out, labels ['GOAL', 'GREET'], shift f 0.467
+  AII seed 11514: 120 teach episodes, 16 held-out, labels ['GOAL', 'GREET'], shift f 0.400
+  S0C0 seed 11515: 240 teach episodes, 32 held-out, labels ['GOAL', 'GREET'], shift f 0.450
+  S0C1 seed 11515: 240 teach episodes, 32 held-out, labels ['GOAL', 'GREET'], shift f 0.450
+  S1C0 seed 11515: 240 teach episodes, 32 held-out, labels ['GOAL', 'GREET'], shift f 0.500
+  S1C1 seed 11515: 240 teach episodes, 32 held-out, labels ['GOAL', 'GREET'], shift f 0.567
+  AII seed 11515: 120 teach episodes, 16 held-out, labels ['GOAL', 'GREET'], shift f 0.433
+  S0C0 seed 11516: 240 teach episodes, 32 held-out, labels ['GOAL', 'GREET'], shift f 0.500
+  S0C1 seed 11516: 240 teach episodes, 32 held-out, labels ['GOAL', 'GREET'], shift f 0.483
+  S1C0 seed 11516: 240 teach episodes, 32 held-out, labels ['GOAL', 'GREET'], shift f 0.483
+  S1C1 seed 11516: 240 teach episodes, 32 held-out, labels ['GOAL', 'GREET'], shift f 0.483
+  AII seed 11516: 120 teach episodes, 16 held-out, labels ['GOAL', 'GREET'], shift f 0.467
+  S0C0 seed 11517: 240 teach episodes, 32 held-out, labels ['GOAL', 'GREET'], shift f 0.467
+  S0C1 seed 11517: 240 teach episodes, 32 held-out, labels ['GOAL', 'GREET'], shift f 0.517
+  S1C0 seed 11517: 240 teach episodes, 32 held-out, labels ['GOAL', 'GREET'], shift f 0.483
+  S1C1 seed 11517: 240 teach episodes, 32 held-out, labels ['GOAL', 'GREET'], shift f 0.483
+  AII seed 11517: 120 teach episodes, 16 held-out, labels ['GOAL', 'GREET'], shift f 0.433
+records D:\AI-project\lanes\engine-1024\g5-d1-amd610-1215-out\g5-d1-dev.json sha256 0054e1f15e0aa7a757c2ba9c50f10afbfcf28158d0f190db32845cb8d2304b96; ledger no replacement
+S0C0: memory span 1 tick(s)
+  EXPANSION_H              mean 1.0000  solved 8/8
+  EXPANSION_H_TEXTS        mean 1.0000  solved 8/8  (reported)
+  RSTDP_BRAIN              mean 1.0000  solved 8/8
+  RSTDP_BRAIN_LABELSHUF    mean 0.5625  solved 0/8  (reported)
+  RSTDP_BRAIN_PRODNEUTER   mean 0.4688  solved 0/8
+  RSTDP_BRAIN_SHUF         mean 0.5000  solved 0/8
+  RSTDP_BYPASS             mean 1.0000  solved 8/8
+  RSTDP_D                  mean 1.0000  solved 8/8
+  RSTDP_D@neuter_carry     mean 1.0000  solved 8/8
+  RSTDP_D@neuter_reset     mean 1.0000  solved 8/8
+  RSTDP_D@reset            mean 1.0000  solved 8/8
+  RSTDP_D_SHUF             mean 0.5312  solved 0/8  (reported)
+  RSTDP_NOTUNE             mean 0.4688  solved 0/8
+  scalar f_material min 1.000  label f min 0.450
+S0C1: memory span 1 tick(s)
+  DELTA                    mean 1.0000  solved 8/8
+  DELTA_CTRL               mean 0.4844  solved 0/8
+  EXPANSION_H              mean 0.8125  solved 2/8
+  EXPANSION_H_TEXTS        mean 0.8125  solved 2/8  (reported)
+  PC                       mean 0.8750  solved 3/8
+  PC_CTRL                  mean 0.9531  solved 6/8
+  RSTDP_BRAIN              mean 0.9688  solved 7/8
+  RSTDP_BRAIN_LABELSHUF    mean 0.5000  solved 0/8  (reported)
+  RSTDP_BRAIN_PRODNEUTER   mean 0.4062  solved 0/8
+  RSTDP_BRAIN_SHUF         mean 0.5000  solved 0/8
+  RSTDP_BYPASS             mean 0.9062  solved 4/8
+  RSTDP_D                  mean 1.0000  solved 8/8
+  RSTDP_D@neuter_carry     mean 1.0000  solved 8/8
+  RSTDP_D@neuter_reset     mean 1.0000  solved 8/8
+  RSTDP_D@reset            mean 1.0000  solved 8/8
+  RSTDP_D_SHUF             mean 0.5312  solved 0/8  (reported)
+  RSTDP_NOTUNE             mean 0.4062  solved 0/8
+  SOM                      mean 1.0000  solved 8/8
+  SOM0                     mean 0.5000  solved 0/8
+  SOM_CTRL                 mean 0.5000  solved 0/8  (alias of SOM0, counted once)
+  scalar f_material min 0.992  label f min 0.450
+S1C0: memory span 1 tick(s)
+  EXPANSION_H              mean 0.5000  solved 0/8
+  EXPANSION_H_TEXTS        mean 0.5000  solved 0/8  (reported)
+  RSTDP_BRAIN              mean 1.0000  solved 8/8
+  RSTDP_BRAIN_LABELSHUF    mean 0.4844  solved 0/8  (reported)
+  RSTDP_BRAIN_PRODNEUTER   mean 0.4062  solved 0/8
+  RSTDP_BRAIN_SHUF         mean 0.5000  solved 0/8
+  RSTDP_BYPASS             mean 1.0000  solved 8/8
+  RSTDP_D                  mean 1.0000  solved 8/8
+  RSTDP_D@neuter_carry     mean 1.0000  solved 8/8
+  RSTDP_D@neuter_reset     mean 0.5000  solved 0/8
+  RSTDP_D@reset            mean 0.5000  solved 0/8
+  RSTDP_D_SHUF             mean 0.5469  solved 0/8  (reported)
+  RSTDP_NOTUNE             mean 0.4062  solved 0/8
+  scalar f_material min 1.000  label f min 0.433
+S1C1: memory span 1 tick(s)
+  EXPANSION_H              mean 0.5000  solved 0/8
+  EXPANSION_H_TEXTS        mean 0.5000  solved 0/8  (reported)
+  RSTDP_BRAIN              mean 1.0000  solved 8/8
+  RSTDP_BRAIN_LABELSHUF    mean 0.4844  solved 0/8  (reported)
+  RSTDP_BRAIN_PRODNEUTER   mean 0.5625  solved 0/8
+  RSTDP_BRAIN_SHUF         mean 0.5000  solved 0/8
+  RSTDP_BYPASS             mean 0.8750  solved 4/8
+  RSTDP_D                  mean 1.0000  solved 8/8
+  RSTDP_D@neuter_carry     mean 1.0000  solved 8/8
+  RSTDP_D@neuter_reset     mean 0.5000  solved 0/8
+  RSTDP_D@reset            mean 0.5000  solved 0/8
+  RSTDP_D_SHUF             mean 0.5156  solved 0/8  (reported)
+  RSTDP_NOTUNE             mean 0.5625  solved 0/8
+  scalar f_material min 0.992  label f min 0.433
+AII: memory span 0 tick(s)  (detached capacity diagnostic; no verdict)
+  EXPANSION_H              mean 1.0000  solved 8/8
+  EXPANSION_H_TEXTS        mean 1.0000  solved 8/8  (reported)
+  RSTDP_BRAIN              mean 0.9375  solved 7/8
+  RSTDP_BRAIN_LABELSHUF    mean 0.5000  solved 0/8  (reported)
+  RSTDP_BRAIN_PRODNEUTER   mean 0.4375  solved 0/8
+  RSTDP_BRAIN_SHUF         mean 0.5000  solved 0/8
+  RSTDP_BYPASS             mean 0.8438  solved 4/8
+  RSTDP_D                  mean 0.9688  solved 7/8
+  RSTDP_D@neuter_carry     mean 0.9688  solved 7/8
+  RSTDP_D@neuter_reset     mean 0.9688  solved 7/8
+  RSTDP_D@reset            mean 0.9688  solved 7/8
+  RSTDP_D_SHUF             mean 0.4375  solved 1/8  (reported)
+  RSTDP_NOTUNE             mean 0.4375  solved 0/8
+  scalar f_material min 0.800  label f min 0.400
+AMD-6 readers: pool label arms E.S1, graded arms R; AMD-6 (P8): pool label arms read through T131's event-code reader E.S1 (a fired-mask linear readout with a reward-gated deposit; no spike timing at T_in 1); EXPANSION_H and EXPANSION_H_TEXTS read through the incumbent rank-coded reader R and keep AMD-5's limit, so a contrast across the two readers (pool arms vs EXPANSION_H, the stateless-S1 certificate's two arms) is reported, not credited

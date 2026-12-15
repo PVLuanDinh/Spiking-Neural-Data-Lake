@@ -263,7 +263,14 @@ def test_legacy_layer_holds_exactly_the_moved_modules_and_the_provider_returns_i
     # 2026-12-14 (G9 re-cut run thread): instruments.g9_recut_run: 363.
     # 2026-12-14 (P9e driver thread): instruments.p9e_ab, one more REGIONS-only row: 363.
     # 2026-12-14 (combined branch, both rows): 364.
-    assert len(S._MOVED) == 364 and "claustrum" not in S._MOVED
+    # 2026-12-05/G5 D1 campaign (PR 25): instruments.g5_part_d_campaign, one more REGIONS-only
+    # row: 355 + 1 = 356 (measured by import on the main 697c0961 merge).
+    # 2026-12-14/G5 AMD-6: PR 25 adds readout.event_code (byte-identical copy of PR 46's T131
+    # reader, sha256 2e123eeb...) -> 356 + 1 = 357. PR 46 carries the same module name, so
+    # whichever lands second does not re-pin for it; PR 27 (also 357) re-pins 358 if after this.
+    # merge of main bd479a81 into PR 25 (2026-12-15): both sides' rows -> 366 (measured by import)
+    # 2026-12-15 (G5 D1 follow-up row A): instruments.g5_d1_cg, one REGIONS-only row -> 367
+    assert len(S._MOVED) == 367 and "claustrum" not in S._MOVED
     assert {"grower", "organoid_ingest", "p5b_gate", "rpe_charge", "readout_staleness"} <= set(
         S._MOVED
     )  # A-m2

@@ -290,6 +290,21 @@ EXEMPT = {
         "pure functions over per-seed accuracy records that print the registered reds PD-R0..PD-R3; consumers: Part D's cell runner "
         "(a later slice) and tests/test_g5_part_d_reading.py; never on a tick",
     ),
+    "g5_d1_cg": (
+        "2026-12-31",
+        "G5 D1 follow-up row A (evidence/g5-d1-followups-DESIGN-1215.md 5.2): the sign reading for a constant paired "
+        "gap, built DORMANT before the board's prospective ruling 9b; consumers: run_selfchecks (bare self-check) and "
+        "tests/test_g5_d1_cg.py; never on a tick. Retire when row A's runner reads with it after 9b, or delete it if "
+        "9b is refused",
+    ),
+    "g5_part_d_campaign": (
+        "permanent",
+        "G5 / T113 Part D D1's campaign instrument (a governed benchmark instrument; record evidence/g5-readout-variants.md, "
+        "DATED PRE-DATA AMENDMENT 2026-10-15 A2/A4): the supervisor that admits a cohort, isolates the home, stamps the live "
+        "home read-only, runs the constructed controls, records every cell with the ordered whole-seed reserve, preflights, "
+        "persists and re-reads, then calls g5_part_d_reading.read_d1; consumers: run_selfchecks (bare self-check, fixture "
+        "records only), tests/test_g5_part_d_campaign.py and its CLI on the integrator's go; never on a tick",
+    ),
     "eligible_circuit_census": (
         "permanent",
         "G6 / T114's all-eligible-circuit census under owner answer #1038 (a governed static instrument; record "
