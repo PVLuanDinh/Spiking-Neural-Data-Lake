@@ -1,6 +1,6 @@
-# Synthetic ARC task generator for A1-A2 (plan row GC) -- DESIGN r1, 2026-12-15
+# Synthetic ARC task generator for A1-A2 (plan row GC) -- DESIGN r2, 2026-12-15
 
-Status: DESIGN DRAFT r1 (r0 + lens A/B round-1 folds in section 9, which GOVERNS where it differs from sections 1-8). Text only, nothing built. Serves plan row GC (T145, PR 106) and the A-track of
+Status: DESIGN DRAFT r2 (r0 + lens A/B round-1 folds in section 9 and round-2 folds in section 10, which GOVERN where it differs from sections 1-8). Text only, nothing built. Serves plan row GC (T145, PR 106) and the A-track of
 `engine-test-ladder-ARC-RECUT-DESIGN-1215.md` (sections 8, 9, 12 govern). Luan's ruling 2026-12-15 21:33:40Z
 ("ARC as target, keep engine gates"); details under the Dec 11 rule.
 
@@ -18,7 +18,7 @@ importing it (as exam C-6).
 |---|---|---|---|---|
 | A1 | colour map | out = map(in), map a random injective map on the colours present, at least 2 colours changed | 2x2-3x3 | `_apply_map` |
 | A2 | geometric | out = g(in), g in {rot90, rot180, rot270, flip_h, flip_v, transpose} | 3x3 | `_rot90` :210, `_rot180`, `_rot270`, `_flip_h` :222, `_flip_v`, `_transpose` :230 |
-| A2 | shift | out = in shifted by (dr, dc) in {(0,±1), (±1,0)}, vacated cells filled with background 0 | 3x3 | NEW primitive `_shift` (owed; added to the DSL by dated line, appended, never reordered, so `arc_solver`'s own number is unaffected until it is re-scored) |
+| A2 | shift | out = in shifted by (dr, dc) in {(0,±1), (±1,0)}, vacated cells filled with background 0 | 3x3 | `_shift` private to `arc_task_gen`, scorer-side; NOT added to the DSL (section 9, B-1) |
 
 Defaults: 3 demo pairs, 1 test input per task; colours 0-9; background 0 at least 30% of cells for A2 (so shifts and
 flips are visible); grids drawn uniformly otherwise.
@@ -103,7 +103,7 @@ steps from {identity, the 8 symmetries of the square, unit shifts (0,±1),(±1,0
 covers diagonal and 2-step shifts (symmetries + colour maps are closed under composition). A task is accepted only
 if every candidate fitting all demos gives the same test output. The wrap distractor catches demos where the exiting
 edge is all background ("fill" and "wrap" look the same). Wording: this is determinacy WITHIN C, not within the whole
-DSL; `arc_solver` searches ~62 base primitives plus fitted/minted ones, so other programs (`mirror_*`, `gravity_*`)
+DSL; `arc_solver` searches 60 base primitives plus fitted/minted ones, so other programs (`mirror_*`, `gravity_*`)
 may fit the same demos. The reported `arc_solver` number is labelled "full-DSL symbolic ceiling".
 
 **Visibility (A-Q2).** The 30% background floor stays fixed, pre-registered, not a dial. Added check: the program's
@@ -129,3 +129,40 @@ stands on search and policy grounds.
 
 **Shape (B-6).** Task JSON matches `arc_bench.score_task` (:72-73); the scorer calls `score_task(make_solver(), task)`
 directly; files only when `load_tasks` needs `<id>.json` in a split dir.
+
+## 10. r2 folds (lens A and lens B, round 2 on r1; both CONFIRM WITH CHANGES; applied)
+
+**Leakage covers everything learned before the read (A-1).** No scored test input or test output equals ANY grid
+presented with learning on before that read: teach tasks, earlier scored tasks' demos, lower committed levels, and the
+A0 fixtures. Red (e) plants each of the four and requires refusal.
+
+**C written exactly (A-2, B-5).** C = `map_after ∘ word ∘ map_before`, where `word` is up to 3 moves from 17 base
+moves (the 7 non-identity symmetries of the square, 4 unit fill-0 shifts, 4 unit wrap shifts, plus identity, with
+the anti-transpose and the wrap shifts private to the checker, distractors only), and each map is absent or the unique
+map fitted cell-wise on all demos. A fitted map undefined on a test colour = ambiguous, redraw. |C| is recorded.
+
+**Grid types (B-2).** `_flip_v` returns a list, the others tuples. Every grid is normalised with `arc_solver._tup`
+(:86) before any compare, hash or JSON dump. New red (i): a flip_v identity task (symmetric input) is refused by rule 2.
+
+**Ceiling is machine-independent (B-1).** The `arc_solver` ceiling is reported with `make_solver(time_budget=None)`
+and the node budget recorded (as its own determinism check at :1055).
+
+**Visibility inside rule 2 (A-5).** The section 9 visibility check is part of rule 2, so it runs before the pre-drop
+rate is measured.
+
+**Not a second DSL (A-6, B-6).** Section 1's "P2: no second DSL" holds because `_shift`, the wrap shift, the
+anti-transpose and red (b)'s second implementation are scorer-side checker primitives: the engine never sees or uses
+them, and they are never a solving vocabulary.
+
+**Red (c) adds fill-vs-wrap (A-7).** A planted shift task whose exiting edge is all background in every demo is
+refused as ambiguous.
+
+**A2 program mix (A-8).** Stratified: the 10 A2 programs are drawn in a seeded round-robin (stream
+`arc.gen.scored:A2:{seed}`), so n = 20 gives 2 tasks per program; per-program results reported.
+
+**A1's k is the floor (A-4).** With the colour-map ceiling set aside, the other A1 baselines score near 0 (echo and
+constant fail by rule 2; random about 1%), so k = 10 of 20 comes from the floor k/n >= 0.5. A1's pre-registration
+says so and prints the 100% ceiling beside k.
+
+**Import (B-7, info).** A top-level `from ..reasoning import arc_solver` needs no import-manifest row (only
+exception-swallowed imports are flagged).

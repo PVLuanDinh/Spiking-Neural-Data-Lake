@@ -256,3 +256,12 @@ drop reason and never the rate k is set against. At A1 this is "demo colour map"
 would otherwise remove every A1 task). k at each level is set against the best NON-ceiling baseline's pre-drop rate
 (measured on draws that passed determinacy, no-identity and memorisation rules), with the floor k/n >= 0.5 unchanged.
 Details: `arc-task-generator-DESIGN-1215.md` section 9.
+
+## 14. Dated amendment 2026-12-15 ~22:10Z: generator wording (generator design r2, lens A round 2)
+
+Section 8's generator paragraph is narrowed in three places: (1) "the demos must pick out the program uniquely among
+DSL programs up to depth k" now reads "uniquely within the checker's candidate set C" (`arc-task-generator-DESIGN-1215.md`
+section 10); (2) "plus a new shift" and "it searches the same DSL and solves them by construction" now read: the
+shift is a private scorer-side primitive, NOT added to the DSL, so `arc_solver` has no shift and misses A2 shift
+tasks (known gap, reported); (3) the ceiling "symbolic `arc_solver` at DSL depth 1" now reads "full-DSL symbolic
+ceiling, `make_solver(time_budget=None)`".
