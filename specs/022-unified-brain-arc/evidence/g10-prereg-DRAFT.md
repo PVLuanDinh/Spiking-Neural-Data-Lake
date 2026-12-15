@@ -1825,7 +1825,7 @@ A root or merge commit refuses. Lens A and B confirmed these forms in round 2 (2
 Prose that only mentions affordability or a claimed effect, as E6 itself does, does not open either step. No
 such line exists yet.
 
-## 24. Dated amendment N35 (2026-12-15, PRE-DATA, r2, CONFIRMED by A and B with round-2 folds): E8 and E8' crossed-check layout, null, plants and outcomes
+## 24. Dated amendment N35 (2026-12-15, PRE-DATA, r2, CONFIRMED by A and B in round 3, wording folds): E8 and E8' crossed-check layout, null, plants and outcomes
 
 Where E8 (including its FAIL sentence "one re-check on the reserve worlds is allowed by dated amendment"), E8', E2's
 reserve sentence, section 2's killed-sitting rule (for E8 sittings only, N35.7) or r22's "each seed sits two worlds"
@@ -1894,17 +1894,17 @@ the sorted null, 0-based).
 
 **N35.6 "Hard for every seed" (descriptive).** A world whose mean cost is above its seed's own mean on all 4 seeds
 that sit it. At k = 2 this equals r22's "hardest on both". With no world effect about one world is flagged by
-chance per check (lens B: mean 1.01, P(at least one) 0.68), so it is printed always and read only beside a FAIL,
+chance per check (lens B, scratch: mean 1.01, P(at least one) 0.68), so it is printed always and read only beside a FAIL,
 as r22's starting point for finding the cause.
 
 **N35.7 Outcomes.**
-- **Order of reading.** FAIL is read first: observed above the line is FAIL, whatever the plants show. Then VOID,
-  then PASS.
+- **Order of reading.** REFUSED first (a fault or a missing cell leaves the statistic incomplete). Then FAIL:
+  observed above the line is FAIL, whatever the plants show. Then VOID, then PASS.
 - **PASS**: E8's as written.
 - **FAIL**: E8's as written, whatever its cause. E6.3's stop (no EXAM-based SD from this pilot) and r22's "no EXAM
   reading rides the conveyor on this family" apply on any FAIL. Disclosed, descriptive only: the k seeds that sit
   a world sit the same ids, so a world effect includes the difficulty of that world's served problems; the cause
-  analysis (per-problem residuals across the k seeds, N35.6) changes nothing about the outcome. Lens B measured a
+  analysis (per-problem residuals across the k seeds, N35.6) changes nothing about the outcome. Lens B (scratch) measured a
   FAIL rate of 0.08-0.47 from per-problem difficulty alone (log-sd 0.1-0.3).
 - **VOID** (cap plant not caught on every world): not PASS. E6.3's stop applies as for FAIL. VOID means "no headroom
   at this censored fraction"; lens B (scratch): at m = 9 sittings per (seed, world) cell (36 per world) the cap plant is caught on all 16 worlds in every
@@ -1916,7 +1916,7 @@ as r22's starting point for finding the cause.
   (crash, container restart) is rerun once from the start on a fresh home with the same seed, world and problem,
   and its row is the rerun's; a second miss refuses. This is free of selection only because a sitting is
   deterministic: a red shows the same (seed, world, problem) on a fresh home gives an identical row. No operator or
-  wall-clock kill is allowed; a time stop is censored at the cap, never rerun. The rerun count is printed.
+  wall-clock kill is allowed; a B (tick) stop is censored at the cap, never rerun. The rerun count is printed.
 - **REFUSED.** A sitting that ends in a fault is not rerun. The check reads REFUSED with the fault named: not PASS,
   E6.3's stop applies, and it does NOT trigger the reserve (a broken instrument is not a lack of headroom). Every
   seed sits exactly k worlds and every world's full problem list, or the check reads REFUSED.
@@ -1942,10 +1942,11 @@ as r22's starting point for finding the cause.
 
 **N35.9 E8'.** k = 4 on worlds 200 + ((i + j) mod 16), computed separately on pre-shift and post-shift problems,
 each with this null, the plants on all 16 worlds, the 0.95 line and N35.7's outcomes; the cap is the field N35.5 adds
-to E5.12' 's line. E6.3's stop applies if either phase reads FAIL, VOID or REFUSED. Disclosed: two phases at 0.95
-each give a false-stop rate of about 0.0975 under the null; kept, since the error is a stop, not a pass. The reserve
+to the line E5.12' prints. E6.3's stop applies if either phase reads FAIL, VOID or REFUSED. Disclosed: two phases at 0.95
+each give a false-stop rate of at most 0.10 under the null (Bonferroni; about 0.0975 if the phases were
+independent, which they are not: they share seeds and worlds); kept, since the error is a stop, not a pass. The reserve
 re-check (N35.8) runs both phases if either main phase is VOID and neither is FAIL or REFUSED; the reserve's two
-phases then replace both main phases, a main PASS included, and E8' is PASS only if both reserve phases PASS. E8's
+phases then replace both main phases, a main PASS included, and E8' is PASS only if both reserve phases PASS. E6.3's stop for this pilot stands (N35.8). E8's
 limit (fresh sittings only) stands.
 
 **N35.10 Price (E6.1, N31's Price paragraph).** Fresh sittings at k = 4, checked against the role map at the build.

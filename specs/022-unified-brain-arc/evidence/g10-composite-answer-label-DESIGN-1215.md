@@ -232,7 +232,7 @@ the nine shifts 0.138; RR is forced silent by the three taught cells' lines. The
 -0.029 (every taught cell fires). m = 0.031 absolute is 6.2% of theta 0.5, twice the theta-1 rows' relative margin;
 disclosed, not changed.
 
-## 10. r3 (2026-12-15, DRAFT r2, for lenses A and B round 3): red 3 failed; the role needs a symmetry breaker
+## 10. r3 (2026-12-15, r3, CONFIRMED by lenses A and B in round 3 with folds): red 3 failed; the role needs a symmetry breaker
 
 **What happened.** G5's compose_dev (PR 95 `39b557b3`, exposed 9901-9902) read NOT READ on every seed: Q's unit took
 no role. A scratch planted control, with parts planted to answer their labels and Q bound and taught by G5's own
@@ -262,7 +262,8 @@ not been run before the driver. Under r2 item 5 the design returns here. Label c
 
 Where r3 and earlier sections differ, r3 governs. *(r1 folds lens A's eight and lens B's five round-1 findings.
 Lens B's round-1 scratch runs: option P + `label_1a`, out 1a, m_out 0.05, planted parts, seeds 9901-9903. r2 folds round 2: A seven, B eight, both CONFIRM WITH CHANGES; lens B's round-2 scratch runs on
-exposed seeds 9991-9997.)*
+exposed seeds 9991-9997. r3 folds round 3: A CONFIRM WITH CHANGES (C1-C4), B CONFIRM WITH CHANGES (F1-F6);
+lens B's round-3 scratch: out step x2 and x4, born 0.3, w0 0.35, on 9991-9997.)*
 
 **r3.1 The symmetry breaker: P, role planted, vote learned.**
 - Q's out is born on GREET at a pinned value above m_out, so the unit's role is NOT_AND from the first teach. The
@@ -304,15 +305,25 @@ exposed seeds 9991-9997.)*
   NOT_AND, dw -0.1588 = 3 steps on both parts). After that it is a race between the reader's flips and the out
   term: 8/8 came at epoch 10 to 38, and 2 of 7 seeds had not reached it by 320 teaches (on one, the out was 1.49
   yet GR/RG were answered GOAL while firing). w0 changed nothing; born only shifts headroom. The lever that matters
-  is the out step against the reader step, so it is on the grid.
-- **Seed sets.** All inside G3's admission block 9000-9999 (`make_admission` refuses others), away from 9901-9903,
-  9920-9923 and 9991-9997: TUNE = 9960-9967, JUDGE = 9970-9977. Fixture seeds, never claim seeds. The coordinator
-  clears both sets on the board before the driver's first run.
-- **Grid (written now).** out step in {1, 2, 4} x G5's pinned out step; born out on GREET in {0.2, 0.3}; w0 in
-  {0.35, 0.40}; Q_TEACHES in {240, 320}. m_out and the reader's step stay at G5's pins.
-- **Pre-estimate (before TUNE).** Every grid point runs once on the exposed scratch seeds 9991-9993. A point that
-  fails any check there is dropped. If none passes all three, the design returns here and I or F is drafted before
-  TUNE is spent.
+  is the out step against the reader step, so it is on the grid. Round 3 (scratch): at out step x2 every seed reached
+  8/8 by epoch 24 of 30 at 240 teaches, and checks 1, 3-5, 7, 8 held on 7 of 7 seeds; at x4 check 1 failed on 7 of 7.
+- **Seed sets.** All inside G3's admission block 9000-9999 (`make_admission` refuses others), from the range
+  9960-9990 (away from 9901-9903, 9920-9923 and 9991-9997). Fixture seeds, never claim seeds. The coordinator clears
+  9960-9990 on the board before the driver's first run.
+  - **TSHUF screen (learner-free, before anything runs).** A seed whose TSHUF NOT READ precondition (r2 item 2)
+    fails is skipped: its labels repeat with period 4, so the shift maps the pattern onto itself. It is a pure label
+    function (lens B: 74 of 982 block seeds, 7.5%; 9992 is one). Without the screen, 8 of 8 would fail about 70% of
+    the time for a reason unrelated to the lever.
+  - TUNE = the first 8 seeds from 9960 upward that pass the screen. JUDGE = the next 8 that pass, continuing upward
+    from TUNE's last seed. The screen's table (every seed in 9960-9990, pass or skip) is committed before TUNE.
+- **Grid (written now, 12 points).** out step in {1, 2, 4} x G5's pinned out step; born out on GREET in {0.2, 0.3};
+  Q_TEACHES in {240, 320}; w0 fixed at 0.35 (it changed nothing in scratch). m_out and the reader's step stay at
+  G5's pins.
+- **Pre-estimate (before TUNE).** Every grid point runs once, `cq.and` and the `cq.null` arm, on the exposed
+  scratch seeds 9991, 9993 and 9994 (9992 fails the TSHUF screen). A point that fails any check or the null arm on
+  any of the three is dropped. The screen is a filter, not evidence: the x1, and x2/x4 at born 0.3, outcomes on
+  these seeds were seen in scratch. Its table and survivor list are committed and dated before TUNE's first run.
+  If no point passes on all three seeds, the design returns here and I or F is drafted before TUNE is spent.
 - **Picking rule.** On TUNE, keep the surviving points that pass every check below, and the null arm, on all 8
   seeds. Pick by the smallest Q_TEACHES, then the smallest out-step multiplier, then the smaller born, then the
   smaller w0. Headroom is printed, not used to pick (it always favours the larger born). If none passes on TUNE, the
@@ -322,10 +333,11 @@ exposed seeds 9991-9997.)*
 - **Checks (each seed, `cq.and`).** The thresholds in checks 1 and 5 were set after the 9901-9903 and 9991-9997
   scratch runs and are fixed here, before TUNE.
   1. The role never flips, and the lowest lead minus m_out is at least 2 erosion deposits. One erosion deposit is
-     the change in the out lead (GREET minus GOAL) from one wrong-answer deposit while the unit spikes, at the
-     frozen out step, computed by the driver at the start and printed (0.0134 at the scratch pins). The lowest lead
-     is printed per seed.
-  2. From epoch 2, every pre-teach answer is GOAL or GREET, and the reader's prior equals the silent cell's label.
+     the change in the out lead (GREET minus GOAL) from one wrong-answer deposit while the unit spikes, at the grid
+     point's out step, computed by the driver at the start and printed (0.0268 at x1: GOAL up and GREET down by
+     0.0134 each; 0.0536 at x2, 0.1071 at x4). The lowest lead is printed per seed.
+  2. From epoch 2, every pre-teach answer is GOAL or GREET. From the first epoch at 8/8 on, and at the read, the
+     reader's prior equals the silent cell's label (before that the race is still running).
   3. The unit fires on at least one taught cell at every epoch end.
   4. INTACT reads all 8 pairs right at the read, and on every pre-teach answer of the last 2 teach epochs.
   5. Net dw has the NOT_AND sign (w[part:GOAL] - w[part:GREET] falls) on both parts, with |net dw| of at least 2
@@ -337,8 +349,9 @@ exposed seeds 9991-9997.)*
   taught cell in epochs 0-1 and at least 2 credit events (gross: credit updates applied to that part's rows,
   whatever their sign) land on each part in epochs 0-1. An unexercised null fails the grid point. An exercised null
   passes only if it shows neither signature (r3.5) on every seed.
-- **Reachable reds.** Born out below m_out gives role None (check 1 fails). w0 at 0.28 or less, with the driver
-  asserting the start peak is below theta, never fires (check 3 fails). A null with credit switched off has zero
+- **Reachable reds.** Born out below m_out gives role None (check 1 fails). w0 0.1 (start peak about 0.18, below
+  theta) leaves epochs 0-1 silent (check 3 fails); at 0.2-0.28 credit moves the weights without a spike and the
+  unit fires within 2 teaches, so those do not make the red. A null with credit switched off has zero
   credit events (NOT EXERCISED). The null scorer run on `cq.and`'s rows must show both signatures (the null test can
   fail).
 
@@ -347,7 +360,8 @@ role (NOT_AND), not the final recorded one: a planted-role null loses its role t
 of 12 null runs), so a final-role clause would make "neither signature" close to automatic. The plant-driven
 drift that the null must rule out happens while the role still holds, and it leaves its mark on the weights.
 - **Sign signature:** net dw has the NOT_AND sign on both parts, with |net dw| of at least 2 credit steps on each.
-- **Answer signature:** the answers equal NOT_AND of the delivered cell on every teach pair.
+- **Answer signature:** the INTACT answers at the read equal `cq_and(delivered)` on all 8 distinct read pairs (the
+  NOT_AND unit's pattern: GOAL only on GG).
 - Both are printed for every null seed, with the final role beside them.
 - "Answer-specific" is claimed only if `cq.and` is MET AND the exercised `cq.null` shows neither signature.
 - What the scratch shows: lens B's round-1 null (|net dw| one step) is NOT EXERCISED by net movement but is by gross
@@ -360,12 +374,14 @@ drift that the null must rule out happens while the role still holds, and it lea
   the three cells taught (GG, GR, RG). On the silent cell GG the answer is the reader's prior, not the out."
   Generalisation, c1d, D.6 and "next answer" stay as r1 wrote them.
 - Section 7's record label becomes "an answer-dependent composite for the return read, role planted (NOT_AND)".
+- The label adds "out step tuned (picked point printed)" wherever it appears.
 - G5's counted amendment (r3.7 step 6) carries the same label.
 
 **r3.7 Order and who builds.**
 1. r3 to the lenses.
 2. G5 adds a `born_out` argument to `_bind_q` and an `out_step` pin to its bind (its code), with a red that the out
-   is set before `bind_part_d_reader`; G5 reviews the binding.
+   is set before `bind_part_d_reader`; G5 reviews the binding. G5's `cq_null_signatures` (`g5_part_d2.py` ~1564)
+   moves to the planted role (r3.5).
 3. G10 builds the red 3 driver on a branch off G5's PR 95: pre-estimate, TUNE, pick, JUDGE once.
 4. G10's exception line in the posed-reader design (r3.2), confirmed by lenses A and B; G5's dated pin line.
 5. compose_dev on 9901-9902 again, dev only, `cq.and` and `cq.null`. Labelled "not independent of the lever choice":
