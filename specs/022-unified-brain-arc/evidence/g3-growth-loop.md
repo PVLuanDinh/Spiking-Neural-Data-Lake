@@ -115,6 +115,8 @@ same-item presentations with the 2.8 disclosure kept for them.
   pairing. Shared-intent retention stays primary as in the curriculum paragraph below.
 - **Ruling 9a** (degenerate superiority contrasts NOT MET; non-inferiority bars by their common value) applies to every
   C1-d reading as stated in 2.8.
+  Ruling 9b (2026-12-15, prospective) lets a row frozen after that date register `reading_sign` per contrast; see the
+  lead-read bullets below.
 
 **Curriculum (A then B; G2 constructs A, D-G2-3).** A = a separable mapping taught first, B = the capacity cell, on
 DISJOINT word sets (same texts relabelled would be a cross-task contradiction, not a retention test). For B = (ii):
@@ -380,6 +382,21 @@ arm.
   held-out score). Disclosed: under T1-struct's granularity, equal U on every seed gives d_s = log 1.2 > 0 on every seed, an
   entailed MET -- which is why its U half stays behind the granularity guard (REFUSED below the threshold) and only
   e_s reads at any size.
+- **Ruling 9b (2026-12-15, prospective; reviewers A+B, each CONFIRM WITH CHANGES, folded; under Luan's standing
+  rule).** A row whose pre-registration is frozen after this date may register `reading_sign`
+  (`instruments/g5_d1_cg.py`) in place of the paired t for a named SUPERIORITY contrast. The choice is per contrast,
+  fixed and hashed as a field in the row's freeze record before any dev seed of that row runs (fixture seeds and the
+  P8 red included). The other statistic is printed beside, labelled "report-only, not the decided reading", and
+  never gates. `reading_sign` over 8 paired seeds: tied = |d| <= TIE_TOL (g5_readout_cells, 1e-6); MET iff no seed is
+  negative, at least 7 seeds are non-tied, and the mean d over all 8 seeds (ties counted as 0) is >= the row's
+  pre-registered floor, stated with its derivation in the contrast's own units. Fewer than 8 seeds reads NOT MET. The
+  false-positive rate is <= 1/128 (2^-n', n' >= 7) under a sign-symmetric null: under the null each seed's paired
+  difference is equally likely positive or negative, which seed randomisation provides. Two contrasts read on shared
+  seeds (e.g. S1C0 and S1C1) have a joint rate <= 1/128, not the product. Other seed counts need their own written
+  threshold with 2^-n' <= 1/128. Ruling 9 and 9a are unchanged for every other row. No row already read, or frozen
+  before this date, is re-read or switched; G5 D1 (PR 25 f49a8dfc) stays NOT MET. The first user, G5 D1 follow-up
+  row A (floor 0.25 = half the exact 0.5 bound of a two-label state cell), is disclosed as data-motivated: D1's
+  constant gaps prompted it.
 - **Lead read 2026-10-03 -- L4, the primary floor is the size grid's resolution, fixed now.**
   "mean D >= one batch" is not a projection to be fixed on data: D is measured on the growth arm's size grid, whose
   resolution is the batch b (b = 9 units for the primary column arm, 8 E + 1 I; b = 1 for a single-neuron arm), so a

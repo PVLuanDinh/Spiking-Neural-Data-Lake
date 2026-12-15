@@ -334,6 +334,8 @@ REGIONS = {
         "g5_part_d_campaign",
         # specs/022 T113 (G5) Part D D1: the reader of the registered reds (PD-R0..R3) over per-seed accuracy records; pure functions, no pool or Brain
         "g5_part_d_reading",
+        # specs/022 T113 (G5) D1 follow-up row A (D1-CG): the sign reading for a constant paired gap; DORMANT until board ruling 9b
+        "g5_d1_cg",
         # specs/022 T111 (G3) P4b: the growth campaign's learner-independent instrument (restricted score, G-R3 verdict, seed preflight, 2.12a isolation)
         "growth_campaign",
         # specs/022 T112 (G4) T3: H01 connection probability vs soma distance -- flat / Gaussian / exponential / mixture,

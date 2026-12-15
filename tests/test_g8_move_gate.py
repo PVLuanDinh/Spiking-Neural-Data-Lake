@@ -269,7 +269,8 @@ def test_legacy_layer_holds_exactly_the_moved_modules_and_the_provider_returns_i
     # reader, sha256 2e123eeb...) -> 356 + 1 = 357. PR 46 carries the same module name, so
     # whichever lands second does not re-pin for it; PR 27 (also 357) re-pins 358 if after this.
     # merge of main bd479a81 into PR 25 (2026-12-15): both sides' rows -> 366 (measured by import)
-    assert len(S._MOVED) == 366 and "claustrum" not in S._MOVED
+    # 2026-12-15 (G5 D1 follow-up row A): instruments.g5_d1_cg, one REGIONS-only row -> 367
+    assert len(S._MOVED) == 367 and "claustrum" not in S._MOVED
     assert {"grower", "organoid_ingest", "p5b_gate", "rpe_charge", "readout_staleness"} <= set(
         S._MOVED
     )  # A-m2

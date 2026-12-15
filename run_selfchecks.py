@@ -209,6 +209,7 @@ CORE = [
     "instruments.g5_part_d_campaign",  # T113 (G5) Part D D1 campaign (amendment 2026-10-15 A4): scalar-replay and ramp reds, admission, preflight, refusals, decoy-home reserve/halt/tamper (fixture records only)
     "instruments.readout_staleness",  # 022 L1b-STALE (T121): the R3 operator norm/INERT checks and a rotation, numpy only, no brain, < 1 s
     "instruments.g5_part_d_reading",  # T113 (G5) Part D D.4: the reader of the registered reds PD-R0..R3 over per-seed accuracy records; bare == its constructed-red self-check (pure, no Brain/pool)
+    "instruments.g5_d1_cg",  # G5 D1 follow-up row A: the sign reading (design 5.2); bare == its constructed cases; DORMANT until ruling 9b
     "sensorimotor.lca_sparse_coding",
     "readout.predictive_coding",
     "sensorimotor.pc_cortex_serve",
