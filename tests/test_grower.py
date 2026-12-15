@@ -8,6 +8,7 @@ The pins are imported from tests/test_candidate_lifecycle.py, never re-measured.
 """
 
 import json
+import re
 import types
 import zlib
 from pathlib import Path
@@ -79,6 +80,14 @@ _ADDED_KEYS = {
     "state.episode_write_faults": "e7353fd0",
     "snap.cognition.sleep_faults": "34e87b75",
     "state.sleep_faults": "34e87b75",
+}
+# Brain modules retired since T0's capture -> the census keys each counted in AT T0 (P2):
+# gates.native_ratchet (owner, 2026-12-02 "Retire the check"; e16e6fbe) was a dormancy-EXEMPT gate.
+# instruments.neuronal_avalanches (GAP7 commit 10, 2026-11-19) was REACHABLE at T0: merged into
+# reservoir.criticality_regulator (BranchingNetwork and its statistics), its only live importer.
+_RETIRED = {
+    "snn_data_lake.gates.native_ratchet": ("total", "exempt"),
+    "snn_data_lake.instruments.neuronal_avalanches": ("total", "reachable"),
 }
 _KEY = "snap.derived.coverage_{}"
 
@@ -213,17 +222,6 @@ _RECLASSIFIED_REACHABLE_TO_EXEMPT = {
 }
 
 
-# Declared DELETIONS of OLD reachable modules (present and reachable at T0, merged into another
-# module and deleted since). {dotted name: reason}; applied only while the name is really gone from
-# the live brain-module set, so a stale row derives nothing and a resurrected file reds.
-_DELETED_REACHABLE = {
-    "snn_data_lake.instruments.neuronal_avalanches": (
-        "GAP7 commit 10 (2026-11-19): merged into reservoir.criticality_regulator (Branching"
-        "Network and its statistics), its only live importer; the file and its REGIONS row are gone"
-    ),
-}
-
-
 def _census_delta(base):
     """How far the module census ("structural census of modules on disk") must move from T0's
     capture: each brain module ADDED since `base` (git), classified as live_coverage() classifies
@@ -243,17 +241,45 @@ def _census_delta(base):
     added = {dg._mpath(str(_ROOT / p)) for p in out} & dg.BRAIN_MODULES
     reach = dg.reachable()
     exempt = {dg._CANON[m] for m in dg.EXEMPT if m in dg._CANON}
+    # A row derives only when `base` predates it: the module had no EXEMPT row at base (2026-12-11,
+    # A+B: the 469c7678 re-capture moved the base past both GAP7 rows, which must then derive 0).
+    gate_at_base = subprocess.run(
+        ["git", "show", f"{base}:src/snn_data_lake/gates/dormancy_gate.py"],
+        cwd=_ROOT,
+        capture_output=True,
+        text=True,
+        check=True,
+    ).stdout
     flipped = {
         dg._CANON[m]
         for m in _RECLASSIFIED_REACHABLE_TO_EXEMPT
-        if m in dg._CANON and dg._CANON[m] in exempt and dg._CANON[m] not in reach
+        if m in dg._CANON
+        and dg._CANON[m] in exempt
+        and dg._CANON[m] not in reach
+        and not re.search(rf'^\s*"{m}": \(', gate_at_base, re.M)
     } - added
-    gone = {m for m in _DELETED_REACHABLE if m not in dg.BRAIN_MODULES}
+    deleted = {
+        p[len("src/") : -len(".py")].replace("/", ".")
+        for p in subprocess.run(
+            ["git", "diff", "--name-only", "--diff-filter=D", base, "--", "src/snn_data_lake"],
+            cwd=_ROOT,
+            capture_output=True,
+            text=True,
+            check=True,
+        ).stdout.split()
+        if p.endswith(".py")
+    }
+    # A module deleted since `base` is not on disk to classify, so its class AT BASE is named here;
+    # an undeclared deletion still reds (the assert), never silently moves the census.
+    assert deleted <= set(_RETIRED), (
+        f"brain module deleted since T0 with no _RETIRED row: {deleted - set(_RETIRED)}"
+    )
+    gone = {k: sum(k in _RETIRED[m] for m in deleted) for k in _CENSUS}
     return {
-        "total": len(added) - len(gone),
-        "reachable": len(added & reach) - len(flipped) - len(gone),
-        "exempt": len(added & exempt) + len(flipped),
-        "dormant": len(added - reach - exempt),
+        "total": len(added) - gone["total"],
+        "reachable": len(added & reach) - len(flipped) - gone["reachable"],
+        "exempt": len(added & exempt) + len(flipped) - gone["exempt"],
+        "dormant": len(added - reach - exempt) - gone["dormant"],
     }
 
 
@@ -299,6 +325,44 @@ def test_coverage_drift_without_a_registry_change_reds_the_census(monkeypatch):
     real = dg.reachable
     monkeypatch.setattr(dg, "reachable", lambda: real() - {"snn_data_lake.engine.brain"})
     assert set(_live_drift()) == {"reachable", "dormant"}
+
+
+# The pre-469c7678 capture (kept under its dated name) ran on 9133d11c; two declared deletions lie
+# between it and the re-capture, so a _RETIRED row removed by mistake is a reachable red.
+_PRE_469_BASE = "9133d11cf3245abc1020f633db0e8704fb3121e7"
+
+
+@_needs_t0
+def test_deletion_missing_from_retired_reds_the_census_delta(monkeypatch):
+    import subprocess
+
+    if subprocess.run(["git", "cat-file", "-e", _PRE_469_BASE], cwd=_ROOT).returncode:
+        pytest.skip("this clone lacks the pre-469c7678 capture base")
+    assert _census_delta(_PRE_469_BASE) == {"total": 15, "reachable": 0, "exempt": 15, "dormant": 0}
+    monkeypatch.delitem(_RETIRED, "snn_data_lake.gates.native_ratchet")
+    with pytest.raises(AssertionError, match="no _RETIRED row"):
+        _census_delta(_PRE_469_BASE)
+
+
+_POST_469_BASE = "7a90ce9d5b92b769f8bad4daeefbe19de2e445ac"  # the re-capture's base_commit
+
+
+@_needs_t0
+def test_rebased_past_reclassifications_and_deletions_derives_zero():
+    # Both GAP7 reclassification rows and both _RETIRED deletions predate this base, so none of
+    # them may move the census from it (2026-12-11 A+B reds; rows double-counted before f00a1596).
+    assert _census_delta(_POST_469_BASE) == {"total": 0, "reachable": 0, "exempt": 0, "dormant": 0}
+
+
+@_needs_t0
+def test_planted_reclassification_after_the_base_moves_one_module(monkeypatch):
+    from snn_data_lake.gates import dormancy_gate as dg
+
+    real = dg.reachable
+    monkeypatch.setattr(dg, "reachable", lambda: real() - {"snn_data_lake.growth.goal_handle"})
+    monkeypatch.setitem(dg.EXEMPT, "goal_handle", ("permanent", "planted"))
+    monkeypatch.setitem(_RECLASSIFIED_REACHABLE_TO_EXEMPT, "goal_handle", "planted")
+    assert _census_delta(_POST_469_BASE) == {"total": 0, "reachable": -1, "exempt": 1, "dormant": 0}
 
 
 @pytest.mark.slow

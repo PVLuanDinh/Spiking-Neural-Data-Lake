@@ -122,7 +122,8 @@ KIND_SPECS = {
             "provenance",
             "encoder",
         ),
-        "encoders": frozenset({"arm.percept gained width=64"}),
+        # CI1 v6 0b item 2c: the 700-wide CI1 learner (raw stretch frames) beside the default 64
+        "encoders": frozenset({"arm.percept gained width=64", "arm.percept gained width=700"}),
         "upcaster": "none",
         "disposition": (
             "read-as-is: percept rows are _T_EPISODE records (IMMORTAL); no legacy schema, "
@@ -207,6 +208,18 @@ def sleep_digests(learner, rewirer):
         "weights_digest": _sha(_state_without_counters(learner)),
         "rewirer_digest": NONE_SLOT if rewirer is None else _sha(rewirer.state_dict()),
     }
+
+
+#: CI0 A-section 1 (bound 536826611f52): CALLER-supplied optional slots per kind, accepted by the ONE
+#: writer beside the kind's listed slots and omitted when unset (default bytes unchanged). Writer-owned
+#: metadata (`proto_boot`/`proto_flushed` on teach/turn) is not caller-supplied and is not listed here.
+OPTIONAL_SLOTS = {"percept": frozenset({"scope"})}
+
+
+def canonical_scope(value):
+    """CI0: a task-scope value as journaled: a canonical non-negative decimal string ("7", never
+    "", "-1", "1.5" or "007")."""
+    return type(value) is str and value.isascii() and value.isdigit() and str(int(value)) == value
 
 
 #: Refusal reasons, in the order the reader tests them (one reason per refused event).

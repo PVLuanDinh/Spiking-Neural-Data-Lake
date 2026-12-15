@@ -1,5 +1,7 @@
 # LANE E2b report: the HONEST phase 2 -- design + one red per readiness piece
 
+> **Gate 10 label (2026-12-06, A+B ruling):** pointer only. The loop ran with `diagnosis=False` (certificate OFF); no certificate outcome is recorded here. Finding: `specs/022-unified-brain-arc/evidence/gate10-certificate-chat-learner-POINTER-1206.md`.
+
 (Renamed to LANE-REPORT-E2b.md on moving to specs/022-unified-brain-arc/evidence; every
 `LANE-REPORT.md` below means this file. "Worktree root" below is where each file was first made.)
 

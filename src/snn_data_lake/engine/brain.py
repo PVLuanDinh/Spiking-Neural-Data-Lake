@@ -117,7 +117,13 @@ CIRCADIAN_REFUSED_PREFIX = f"{CIRCADIAN_STATE.removesuffix('.json')}.refused."
 #: names of the records `Brain._keep_refused` writes: `<prefix><store>.<id>.json`
 REFUSED_PREFIX = f"{PROTOTYPES_STATE.removesuffix('.json')}.refused."
 #: D14: the named sub-record (under _T_STATE) carrying the liquid reservoir's whole continuation
+#: CI0 (PREREG-CI0 v3): the keys `Brain(grower_kwargs=...)` accepts; anything else is refused.
+GROWER_KWARGS = frozenset({"l_max", "prune", "presize", "task_scope", "scoped_refit"})
+
 RESERVOIR_STATE = "reservoir_pool.json"
+#: CI-IN (T128): the input map's record (sensorimotor/eprop_shd.EncoderInput.record()), written
+#: only by a brain built with one; a default brain neither writes nor needs it.
+INPUT_MAP_STATE = "ci_in_input_map.json"
 #: names of the reservoir records `_flush_reservoir` keeps before overwriting a refused one
 RESERVOIR_REFUSED_PREFIX = f"{RESERVOIR_STATE.removesuffix('.json')}.refused."
 RESERVOIR_SCHEMA = "d14.reservoir.v2"  # v2: the recording seed is offset (RESERVOIR_SEED_BASE)
@@ -412,8 +418,45 @@ class Brain:
         device="cuda",
         self_history_path=None,
         persist=None,
+        percept_source=None,
+        learner_dim=None,
+        attention=True,
+        input_map=None,
+        grower_kwargs=None,
+        class_vocab=None,
     ):
         self._seed = int(seed)
+        # CI0 commit 0 (PREREG-CI0 v3 s6): ONE dict of grower knobs, passed to the engine at
+        # construction. Validated HERE, because `_make_neuro` swallows every exception into "no
+        # grower" and an unknown key would otherwise build a brain that silently cannot grow.
+        # None/{} = today's engine byte-identically. Later CI0 commits add their keys to the set.
+        unknown = set(grower_kwargs or {}) - GROWER_KWARGS
+        if unknown:
+            raise ValueError(
+                f"unknown grower_kwargs keys {sorted(unknown)}; allowed {sorted(GROWER_KWARGS)}"
+            )
+        self._grower_kwargs = dict(grower_kwargs or {})
+        if not isinstance(self._grower_kwargs.get("prune", True), bool):
+            raise ValueError("grower_kwargs['prune'] must be a bool")
+        _ts = self._grower_kwargs.get("task_scope")
+        if _ts is not None and (type(_ts) is not int or _ts < 0):  # _make_neuro would swallow it
+            raise ValueError("grower_kwargs['task_scope'] must be None or an int >= 0")
+        _sr = self._grower_kwargs.get("scoped_refit", False)
+        if type(_sr) is not bool or (_sr and self._grower_kwargs.get("prune", True)):
+            raise ValueError("grower_kwargs['scoped_refit'] must be a bool and needs prune False")
+        # CI-IN (T128): a dedicated brain's raw frame source, its learner width, attention off (the
+        # four band gains are meaningless on a 700-channel frame), and the input map (the frozen e-prop
+        # encoder that replaced the fixed projection, RESULT-CI-IN-PROJ-1202) that maps the frame down
+        # to the reservoir's N_IN. All default to today's brain.
+        self._input_map = input_map
+        # CI1 (driver fix, 2026-12-03): a class-target brain names its label space; its percept events
+        # then carry the class vocabulary as their durability proof and hydration checks categories
+        # against it (class labels are fixed, so they need no prototype-durability proof). None = the
+        # default brain, whose categories are prototype ids, byte-identical to before.
+        if class_vocab is not None and (isinstance(class_vocab, bool) or int(class_vocab) < 1):
+            raise ValueError(f"REFUSED: class_vocab must be a positive int (got {class_vocab!r})")
+        self._class_vocab = None if class_vocab is None else int(class_vocab)
+        self._grower_target = None  # CI-IN: the harness's class label for this recording, or None
         self.route_consumption = True
         self._route_pending = None
         self._lake_path = lake_path  # API parity; LiveBrain owns its WM lake
@@ -467,7 +510,9 @@ class Brain:
             empowerment=True,
             agency_monitor=True,
             dopamine=True,
-            attention=True,
+            attention=attention,
+            percept_source=percept_source,
+            learner_dim=learner_dim,
             # salience_novelty is deliberately NOT passed, and this comment is the measurement that
             # settles why. Enabling it (v4.78 probe) does make the signal real: `arm._novelty` and
             # `spikes.midbrain` go from ONE distinct value over 60 ticks to 32 each. But a neuter-A/B
@@ -817,6 +862,9 @@ class Brain:
         self._reservoir_width_refused = None  # the last refused percept shape, or None
         self._reservoir_flush_failed = 0
         self._reservoir_restore_note = self._restore_reservoir()
+        # its encoder changes only through a journaled swap (growth/feed_readout.journal_swap)
+        self.reservoir.swap_requires_journal = True
+        self._restore_input_map()  # CI-IN: before the first tick; raises on a conflicting map
         # cached where the pool changes, so state() (read off the tick thread by telemetry) never
         # computes it mid-tick -- fingerprint() refuses while a delay ring holds a bundle
         self._reservoir_fp = self.reservoir.fingerprint()
@@ -1726,6 +1774,7 @@ class Brain:
                 # survivor (delta; evidence/l1c-online-readout.md section 4), constructed by the engine
                 # from its kind name; the live instrument scores before it learns on every wake percept.
                 online_readout="delta",
+                **self._grower_kwargs,  # CI0 commit 0: None/{} adds nothing
             )
             # RESTORE the grown substrate from the one durable lake. Before this the engine was
             # rebuilt empty on every start, and the daemon relaunches on every new commit (~20 times
@@ -2754,7 +2803,12 @@ class Brain:
         # otherwise read as "the brain perceives nothing" forever.
         if self.neuro is not None and res.get("unit") is not None:
             try:
-                self.grower.observe(res["percept"], int(res["unit"]))
+                target = self._grower_target  # CI-IN (D-442): the class label, else the unit
+                cat = int(res["unit"]) if target is None else target
+                if self.percept_origin == "live":  # today's two-argument call
+                    self.grower.observe(res["percept"], cat)
+                else:  # CI0 4b: CI1's replay token reaches the buffer
+                    self.grower.observe(res["percept"], cat, origin=self.percept_origin)
             except Exception:
                 self._neuro_feed_refusals += 1
         if res.get("unit") is not None:  # D14: the same percept drives the liquid reservoir
@@ -2840,12 +2894,14 @@ class Brain:
         width but casts a NaN into garbage drive (measured), so the percept is checked here first.
         Every refusal is counted at `state()["reservoir_refusals"]`, never swallowed silently; a
         percept whose width is not N_IN (64) is also named there, at `reservoir_width_refusals` and
-        `reservoir_width_refused` (the last refused shape). No projection or pad is applied."""
+        `reservoir_width_refused` (the last refused shape). No pad is applied; a CI-IN brain maps its raw frame first (input map)."""
         import numpy as np
 
         from snn_data_lake.reservoir.recurrent_pool import N_IN
 
         try:
+            if self._input_map is not None:  # CI-IN: raw frame -> N_IN (refuses a bad frame)
+                percept = self._input_map.apply(percept)
             x = np.asarray(percept, dtype=np.float64)
             if x.shape != (N_IN,):
                 self._reservoir_width_refusals += 1
@@ -5702,6 +5758,66 @@ class Brain:
             self._reservoir_carried = rec
             return f"refused: fresh pool ({e})"
 
+    def set_class_target(self, label):
+        """CI-IN (D-442): on the dedicated CI1 brain the grower is the classifier, so the harness
+        names the current recording's class and the grower learns it as its target. `unit` (the
+        learner's prototype id) is untouched; only the grower's target argument changes."""
+        label = int(label)
+        vocab = getattr(self, "_class_vocab", None)
+        if label < 0 or (vocab is not None and label >= vocab):
+            raise ValueError(f"REFUSED: a class label is an int in [0, {vocab}) (got {label})")
+        self._grower_target = label
+
+    PERCEPT_ORIGINS = ("live", "replay")
+
+    @property
+    def percept_origin(self):
+        """Where the percepts now being observed come from; "live" unless the CI1 harness set it."""
+        return getattr(self, "_percept_origin", "live")
+
+    def set_percept_origin(self, origin):
+        """CI1 PREREG v6 0b 8c(ii) (the token CI0 reuses): under "replay" the write-ahead sink SKIPS
+        the journal (replay is never persisted, CI0 item 14) but still consumes the pseq, so
+        hydration breaks the chain across every replay segment. "live" restores journaling."""
+        if origin not in self.PERCEPT_ORIGINS:
+            raise ValueError(
+                f"REFUSED: percept origin {origin!r} is not one of {self.PERCEPT_ORIGINS}"
+            )
+        self._percept_origin = origin
+
+    def break_chain(self):
+        """CI-IN (R-IN-K1, K3): at every recording start, reset the grower's transition chain and
+        clear the class label, so neither the last percept nor the last label crosses into the
+        next recording."""
+        if self.neuro is not None:
+            self.neuro.break_chain()
+        if self._input_map is not None:  # the encoder's recurrent state is per recording too
+            self._input_map.reset()
+        self._grower_target = None
+
+    def _restore_input_map(self):
+        """CI-IN (T128, P4b): a persisted brain adopts the lake's input-map record when it was built
+        without one (a restart rebuilds the byte-identical encoder), and REFUSES construction when it
+        was handed a different one (a brain never silently switches the map in front of its own
+        reservoir). An unreadable record raises too. A non-persist brain never reads the lake."""
+        if not self._persist:
+            return
+        from snn_data_lake.sensorimotor.eprop_shd import EncoderInput
+        from snn_data_lake.substrate.home import load_state
+
+        rec = load_state(INPUT_MAP_STATE, default=None)
+        if rec is None:
+            return
+        stored = EncoderInput.from_record(rec)
+        if self._input_map is None:
+            self._input_map = stored
+        elif self._input_map.record() != stored.record():
+            raise ValueError(
+                "REFUSED: this lake's brain was built with a different input map "
+                f"(stored {stored.record()['schema']}, sha256 "
+                f"{(stored.record().get('weights_sha256') or stored.record()['P_sha256'])[:12]})"
+            )
+
     def _flush_reservoir(self):
         """Write the reservoir's carrier (`reservoir_carrier`) to the ONE lake: in the night's
         persist block and at close(), like the clock. A carried refused record is kept first; a
@@ -5721,7 +5837,10 @@ class Brain:
                 self._reservoir_restore_note = f"{self._reservoir_restore_note}; kept: {[name]}"
                 self._reservoir_carried = None
             rec = reservoir_carrier(self.reservoir, self._seed, self._reservoir_ticks)
-            return bool(save_state(RESERVOIR_STATE, rec))
+            ok = bool(save_state(RESERVOIR_STATE, rec))
+            if self._input_map is not None:  # CI-IN: the map in front of the pool
+                ok = bool(save_state(INPUT_MAP_STATE, self._input_map.record())) and ok
+            return ok
         except Exception:
             self._reservoir_flush_failed += 1
             return False
@@ -6295,9 +6414,11 @@ class Brain:
         from snn_data_lake.substrate.home import save_episode
         from snn_data_lake.substrate.learner_events import (
             KIND_SPECS,
+            OPTIONAL_SLOTS,
             SCHEMA,
             _refusal,
             advance_prefix_digest,
+            canonical_scope,
         )
 
         if self._r2_fault is not None:
@@ -6316,8 +6437,13 @@ class Brain:
             "encoder",
         }
         expected = set(KIND_SPECS[kind]["slots"]) - reserved
-        if type(slots) is not dict or set(slots) != expected:
+        optional = OPTIONAL_SLOTS.get(
+            kind, frozenset()
+        )  # CI0 A-section 1: caller-supplied, may be absent
+        if type(slots) is not dict or not (expected <= set(slots) <= expected | optional):
             raise ValueError("R2 unknown, missing, or reserved writer slot")
+        if "scope" in slots and not canonical_scope(slots["scope"]):
+            raise ValueError("R2 percept scope must be a canonical non-negative decimal string")
         event = {
             "kind": kind,
             "event_id": f"{self._session}-{self._r2_seq + 1}",
@@ -6371,6 +6497,8 @@ class Brain:
         ):
             try:
                 held = int(self.brain.arm.learner.n_units)
+                if self._class_vocab is not None:  # categories are class labels, not prototype ids
+                    held = self._class_vocab
                 self.neuro.restore_transitions(
                     events, n_units=held, current_session=int(self._session)
                 )
@@ -6404,6 +6532,12 @@ class Brain:
                 or "percept" not in KIND_SPECS
             ):
                 return False
+            if self.percept_origin == "replay":
+                # the "skipped" outcome (counted at _percept_replay_skipped, not in state(): the T0
+                # census pins state's keys): the pseq above is consumed (a visible gap), nothing is
+                # written, and it is success -- never _r2_fault, never the latch, never a raise
+                self._percept_replay_skipped = getattr(self, "_percept_replay_skipped", 0) + 1
+                return True
             width = f"arm.percept gained width={self.brain.arm.learner.dim}"
             if width not in KIND_SPECS["percept"]["encoders"]:
                 return False  # an unregistered width is refused alone, never latched (rv-p3-a c)
@@ -6416,8 +6550,20 @@ class Brain:
                         "n_protos": str(int(self.brain.arm.learner.n_units)),
                         "pseq": str(self._r2_pseq),
                         "provenance": "self",
-                        "proto_boot": str(self._r2_proto_boot),
-                        "proto_flushed": str(self._r2_proto_flushed),
+                        "proto_boot": str(
+                            self._r2_proto_boot if self._class_vocab is None else self._class_vocab
+                        ),
+                        "proto_flushed": str(
+                            self._r2_proto_flushed
+                            if self._class_vocab is None
+                            else self._class_vocab
+                        ),
+                        # CI0 A-section 1: the grower's task scope, only when one is set
+                        **(
+                            {"scope": str(self.neuro._scope)}
+                            if getattr(self.neuro, "_scope", None) is not None
+                            else {}
+                        ),
                     },
                 )
                 if eid is None:
@@ -6835,7 +6981,8 @@ def make_brain(**kwargs):
     guard (gates/replication_guard.py) can enforce that no second brain stack is stood up.
 
     Pass-through to ``Brain.__init__`` (seed, lake_path, day_period, refit_every, device,
-    self_history_path, persist). Returns a fresh Brain -- "one brain" means one canonical CLASS +
+    self_history_path, persist, and the CI-IN four: percept_source, learner_dim, attention,
+    input_map). Returns a fresh Brain -- "one brain" means one canonical CLASS +
     one construction path, not a process-wide singleton (the daemon, a chat session, and a test each
     legitimately own their own instance).
 

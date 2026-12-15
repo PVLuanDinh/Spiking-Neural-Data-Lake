@@ -247,6 +247,8 @@ NOT_PREREGISTRATIONS: frozenset[str] = frozenset(
         "research/cloud-replies/REPLY-2-FROM-CLOUD-SESSION-2026-10-28.md",  # item 4 names a branch "...-prereg-..."
         # a session record restating d1's design; the registration is d1-readout-staleness.md, which carries the section
         "research/representational-drift/SESSION-RECORD-2026-10-27.md",
+        # a code design note (encoder swap journal + replay); it says "pre-registration" only to cite G9/PR 37 rows
+        _EV + "encoder-swap-joined-rows-DESIGN-DRAFT.md",
         # the D0 Part A DEV reading (descriptive, 4 mice); the registration is d0-partA-heldout-prereg.md, which
         # carries the section (final project, 2026-11-15)
         "research/representational-drift/PARTA-DEV-2026-11-02.md",

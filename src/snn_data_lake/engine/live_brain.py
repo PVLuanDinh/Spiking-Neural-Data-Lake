@@ -103,6 +103,8 @@ class LiveBrain:
         develop_env=False,
         reasoning=True,
         persist=False,
+        percept_source=None,
+        learner_dim=None,
     ):
         # reasoning=True (DEFAULT) enables the TWO-WORLD BRIDGE: converse falls through to the research
         # LakeChat (contradiction/Gf/retrieval) for turns the grounded intents don't claim. The bridge
@@ -133,6 +135,8 @@ class LiveBrain:
             agency_monitor=agency_monitor,
             contrastive=contrastive,
             develop_env=develop_env,
+            percept_source=percept_source,  # CI-IN (T128); None = the default arm
+            learner_dim=learner_dim,
         )
         self._nl = NLInterface()  # the NL safety firewall for chat arm commands
         self._seed = seed

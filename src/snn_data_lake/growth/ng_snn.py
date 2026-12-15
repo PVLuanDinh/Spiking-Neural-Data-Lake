@@ -432,7 +432,7 @@ class NGSNN:
         self.beta = self._solve_beta(S[tr_idx][:, keep], Y[tr_idx])  # re-solve: beta must match W
         return res.n_drop
 
-    def fit(self, X, y, delta=1, score_subsample=None, init_W=None, init_b=None):
+    def fit(self, X, y, delta=1, score_subsample=None, init_W=None, init_b=None, m=None):
         """Grow the classifier on X (spike sequence {0,1}^(N,T,d_in) or features [0,1]^(N,d_in)) with
         integer labels y (N,). Greedy matching pursuit under the contribution criterion (Alg. 1),
         analytical beta after each block (Alg. 2), until train RMSE < eps_tol or l_max (Alg. 3).
@@ -446,7 +446,9 @@ class NGSNN:
         X = X.to(self.device).float()
         N = X.shape[0]
         d = X.shape[2] if X.ndim == 3 else X.shape[1]  # sequence (N,T,d) or features (N,d)
-        self.d_in, self.m = d, int(y.max().item()) + 1
+        # CI0 commit 5: `m` widens the readout to a vocabulary larger than this fit's targets (a
+        # scoped refit keeps its past class columns); None = today's `y.max() + 1`.
+        self.d_in, self.m = d, max(int(y.max().item()) + 1, int(m or 0))
         # `decide`'s no-evidence answer. `self.m` spans 0..max(y), so it can carry columns for
         # classes this fit never saw -- the prior is drawn from the TARGETS actually present, never
         # from the width of the one-hot.
