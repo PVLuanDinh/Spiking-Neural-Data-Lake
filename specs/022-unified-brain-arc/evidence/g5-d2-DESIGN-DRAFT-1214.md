@@ -1176,6 +1176,51 @@ carry over as a capacity result. What the arm measures is whether Q learns WHAT 
 - The board: a fresh block inside G3's SEED_BLOCK, sized after the screen (8 READ, with a reserve).
 - Cost: about 4 arms x 4 min, so about 2-2.5 h for 8 seeds, in the cloud with the thread held open.
 
+## 7q. Control block B+: the rule as built, draft r0 of the dated amendment (2026-12-15, pre-data; PR 95)
+
+**Built.** The build is at 3b54bac7, and G2's PR 104 (45b2812af; G2 line 2.20, docs PR 92 cf7cdc258) is merged at
+38d19f6e. G2's labels equal `CQ_MAPS` on every teach and future pair of 9555-9566 (checked).
+- `cq_seed_met(rec, problem_id=...)`: CQ.4's rule with the arm's map replacing AND in the screen and the TSHUF clause,
+  and the arm's `CQ_SIGNATURES` entry replacing sign_by_role. cq.and's entry is exactly CQ.4's clause.
+- Signatures, as net dw at >= 2 credit steps:
+  - and (-,-);
+  - projx (xor -, twin below 2 steps);
+  - projt (xor below 2 steps, twin -);
+  - nand (+,+).
+  Measured on exposed fixture 9901 (planted path): and -3/-3 steps, projx -3/+1, projt 0/-4, nand +4/+4.
+- The control arms are never judged by the LEAK rule. `cq_null_signatures` is reported per control arm as a "not AND"
+  mechanism check.
+- Screen (`cq_tshuf_screen(seed, arm)`): a seed runs only if every arm passes. Over 9555-9566 it drops 9555 (and,
+  nand), 9558 (projx) and 9560 (projt), so 9 seeds run (`CQ_CTL_SCREENED`). The generalised screen is unchanged for
+  cq.and on the spent counted block (red).
+- Runner `--cq-ctl 9555 9566`: the four arms on each seed, each on its own Brain at the 7l pin; errors are kept per
+  arm. It stops at 8 READ seeds, needs `--expect-sha`, refuses outside G3's SEED_BLOCK, and needs no D2-PC' file.
+- Reachability reds: each arm, LEARNED at the pin with planted parts on 9901, is MET.
+
+**Block rule (`read_cq_ctl`).**
+- A seed is READ iff all four arms are READ.
+- VOID if any arm on a run seed errored, refused or VOIDed (unless that seed is NOT READ).
+- NOT READ if fewer than 8 seeds are READ, or pooled (c) over the 8 seeds' cq.and part cells fails.
+- CONTROL-MET iff every arm is MET on all 8.
+- Selectivity per seed and arm = own-label INTACT accuracy minus the mean INTACT accuracy against the other three
+  arms' labels. It is reported, never barred.
+
+**G2's base-rate point (2.20), to the readers.**
+- Teach and read pairs are always 4 GG, 2 GR, 2 RG and 0 RR. So projx and projt are 6:2 GOAL: chance is 0.75, and a Q
+  that answers cq.and also scores 6/8 on them.
+- cq.nand is 4:4 and the exact complement of cq.and. It tests GOAL/GREET symmetry against the planted role, not
+  composition.
+- The rule does not lean on accuracy above chance. MET needs INTACT EQUAL to the arm's labels on all 8 pairs, TSHUF to
+  follow the arm's map, INTACT to differ from NEUTER, RESET and TSHUF, and the arm's dw signature. A Q answering AND
+  fails projx's equality on its 2 RG pairs and fails the signature.
+- Disclosed: on a projection, INTACT 1.0 rests on 2 pairs per seed beyond chance.
+
+**Licensed sentence if CONTROL-MET (7p).** "At the 7l pin, on fixture pools at seeds [...], Q's vote learned each
+listed taught cell map (AND, projection on ii.xor, projection on ii.twin, NOT-AND) over its parts' delivered answers,
+each with its own per-part weight signature." It claims no arbitrary maps, no generalisation, no composition by the
+projection arms (a projx Q relays ii.xor's answer), and nothing beyond symmetry for NOT-AND. Identical dw across seeds
+means replicates of one mechanism. It makes no change to the signed D2-CQ sentence.
+
 ## 5a. Review record
 
 r0 (6f0b29bb) was read by two reviewer subagents.
