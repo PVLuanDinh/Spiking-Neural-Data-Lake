@@ -84,16 +84,40 @@ def test_g6_compose_spend_never_enters_the_baseline(ledger):
     assert ledger.baseline() == 63  # the parts' spend only; Q's 1 unit is not counted
 
 
-def test_g7_a_compose_q_alone_solved_is_not_a_positive_solve(tmp_path, monkeypatch):
-    monkeypatch.setattr(tp, "BETA", None)
-    monkeypatch.setitem(tp.PROBLEMS, CQ, types.SimpleNamespace(id=CQ, kind="compose", parts=PARTS))
-    led = Ledger(tmp_path / "lake.bin", BudgetValues(first=52, beta=None))
-    led.open_composite(CQ, [("ii.xor", 4), ("ii.twin", 4), (CQ, 8)])
-    _solve(led, CQ, 1)
-    assert not led._positive_solve_exists()
+def test_g7_a_compose_q_solved_alone_still_needs_beta_for_a_plain_open(ledger):
+    """Lens B (as-built read): 2.19.7 item 2 keeps compose spend out of the BASELINE only; a solved
+    compose Q with positive spend still means a plain open needs beta (r0 of this red said the
+    opposite;
+    flipped on the lenses' ruling before any data)."""
+    ledger.open_composite(CQ, [("ii.xor", 4), ("ii.twin", 4), (CQ, 8)])
+    _solve(ledger, CQ, 1)
+    assert ledger._positive_solve_exists() and ledger.baseline() is None
+    with pytest.raises(ValueError, match="BETA is unset"):
+        ledger.open_problem("c1d", 32)
 
 
 def test_g8_non_compose_ledgers_unchanged(ledger):
     """The guards read only compose ids: c1d as Q over two parts still opens (budget C1)."""
     ledger.open_composite("c1d", [("ii.xor", 4), ("ii.twin", 4), ("c1d", 32)])
     assert gl.Ledger.composite(ledger, "c1d")["members"][-1] == "c1d"
+
+
+def test_g9_new_teaching_on_a_compose_q_is_refused(ledger):
+    """2.19.7 item 2: a compose problem has no G3 attempt and K does not apply."""
+    ledger.open_composite(CQ, [("ii.xor", 4), ("ii.twin", 4), (CQ, 8)])
+    before = _lake(ledger)
+    with pytest.raises(LedgerError, match="COMPOSE_NO_ATTEMPT"):
+        ledger.new_teaching(CQ)
+    assert _lake(ledger) == before
+
+
+def test_g10_no_growth_loop_runs_on_a_compose_q(ledger):
+    with pytest.raises(LedgerError, match="COMPOSE_NO_ATTEMPT"):
+        gl.GrowthLoop(None, CQ, ledger, None, 9, admission=None, resolve_problem=None)
+
+
+def test_g11_no_canonical_problem_is_compose():
+    """Vacuous until 2.19 registers the kind; then it catches a compose id in the posed list."""
+    assert all(
+        getattr(tp.PROBLEMS.get(pid), "kind", None) != "compose" for pid in gl.CANONICAL_PROBLEMS
+    )
