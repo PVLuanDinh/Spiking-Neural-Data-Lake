@@ -958,3 +958,107 @@ folds are made, and the rest are disclosed below.
    pair. If an id is only appended to `CQ_PROBLEMS`, the `else` branch would treat it as `cq.null` and fire LEAK on any
    working control. Running them needs G5's own dated driver change, which defines each control's truth function,
    TSHUF screen and expected role sign. 2.20 names no seed.
+
+#### 2.21 Dated PRE-DATA amendment, 2026-12-15 (DRAFT r0, for lens A and lens B): varied-filler delayed cue and the C1-d lead-in
+
+Append-only; nothing above is edited. Asked through the coordinator for G5 D1's follow-up rows (PR 25
+`g5-d1-followups-DESIGN-1215.md` sec 5.3-5.4, ask 2). Purpose (G5's measurement, sec 5.1): with a constant filler,
+threshold-reset phase holds the cue in a no-recurrence pool. With fillers that vary per episode and do not depend
+on the cue, that phase code fades by 8-64 fillers, while a recurrent pool keeps it.
+
+**2.21.1 The filler vocabulary.** `FILLERS_V = ("box", "ash", "axe", "fun")`, with buckets 38, 10, 12 and 36.
+- "box" is (i)'s own filler. The three new words take buckets that no G2 family uses (the free buckets in 8..51
+  are 10, 12, 36, 39 and 46).
+- Every word is firewall kind `reject`.
+- They join (i)'s family for B1, so every other family's buckets stay disjoint from them.
+
+**2.21.2 The problems.** Six ids: `i.S1C0.f{F}` and `i.S1C1.f{F}`, F in {4, 16, 64}, of a new kind `if`.
+- Items are ITEMS_I and labels are `label_i(cell, item)`, as in (i).
+- An episode is F + 2 turns: `CUE[c]` (context), then F filler turns (context, one word each), then the probe
+  `P[p] Q[q]`. The label rides on the probe only.
+- The S0 cells are not registered: G5 did not ask for them.
+
+**2.21.3 How fillers are drawn.**
+- Within one stream (each teach epoch, each split's read), let j count earlier episodes of the same item
+  (c, p, q).
+- The j-th episode of item (c, p, q) gets
+  `random.Random(f"g2.if:{F}:{seed}:{stream}:{p}{q}:{j}")`, which draws F words uniformly with replacement from
+  FILLERS_V.
+- The key has no c. So the j-th episode of (0, p, q) and the j-th of (1, p, q) get the same filler sequence.
+  Every filler sequence then appears equally often with each cue in every stream. Cue-independence is EXACT, not
+  in distribution.
+- `stream` is `teach:{k}` for epoch k, and `validation` or `future` for the reads.
+- The fillers vary across episodes, epochs and seeds.
+
+**2.21.4 HISTORY_WINDOW ruling (for the `if` kind).**
+- The explicit-history control's input is the cue turn and the probe turn joined: `CUE[c] P[p] Q[q]`, three
+  words. The fillers are left out.
+- Why: a window of F + 2 turns would exceed T_POST (6 words) for every F >= 4, so it breaks B1's horizon. Any
+  shorter trailing window holds no cue.
+- This keeps 2.4's purpose, "adds exactly the cue and no capacity". It is the same text as (i)'s window-3
+  history with the filler dropped.
+- `HISTORY_WINDOW = 3` for (i) is unchanged.
+- B6's constant-cue red uses the same form, with `CUE[0]` in place of the cue.
+
+**2.21.5 The C1-d lead-in form (G5's B1).** One id, `c1d.lead`, of kind `combo`, family c1d, with
+`lead_in = "egg"` (bucket 46, firewall `reject`, in no family).
+- An episode is two turns: `egg` (context, label-free), then the C1-d probe text.
+- Splits, items, labels and future_d are exactly c1d's: the same partition and the same refusals.
+- The lead-in is fixed. It carries no label and no item information, so any carry-mode difference on it comes
+  only from the pool's state across turns.
+
+**2.21.6 Construction checks per F (B1-B3).**
+- **B1.** Every word of FILLERS_V and the lead-in passes `check_b1` (distinct buckets >= 8, disjoint from every
+  other family, ranks by position, firewall `reject`). Every turn text is within T_POST.
+- **B2.** The probe code is cue-free (unchanged). On the cue+probe history text, the S1C1 history code is
+  additive, and the witness reads S1C0 8 of 8 and S1C1 at most 6 of 8.
+- **B3.** The filler sequences are exactly cue-balanced in every stream (2.21.3's pairing, asserted). The fillers
+  never include a cue, P or Q word. Episode length is F + 2.
+- **c1d.lead.** Its probe texts and labels equal c1d's, episode by episode.
+
+**2.21.7 What this licenses.** Registered and posable problems only.
+- The new ids enter no existing reading.
+- D1's signed records are untouched: no D1 bound source is edited, and the existing ids are byte-identical.
+- G5 builds the cells, arms and certificates under its own dated change. 2.21 names no seed.
+
+##### 2.21.8 r1: lens A and lens B round 1 (both CONFIRM WITH FOLDS), folded (2026-12-15)
+
+Where r1 and 2.21.1-2.21.7 differ, r1 governs.
+1. **Verified by probe (B).**
+   - The free buckets are exactly {10, 12, 36, 39, 46}. box, ash, axe, fun and egg map to 38, 10, 12, 36 and 46,
+     each `reject`.
+   - The cue+probe history passes `check_b2`: ranks and code additive (deviation 0), codes distinct, S1C0 8/8,
+     S1C1 4/8.
+   - S1C1's float LP is infeasible and S1C0's is feasible. Bucket 39 stays in reserve.
+2. **Disclosures (A).**
+   - Keying the fillers on (p, q) leaks only what the probe already shows, so S1 cells get no label information
+     from them.
+   - Each teach epoch has 4 distinct filler sequences: j = 0, one per (p, q), shared by both cues.
+   - The reads run 4 passes, j = 0..3. Every validation read of a seed repeats the same fillers.
+   - G5's 5.1 measurement drew fillers independently. G5 must re-screen its mechanism claim on this registered
+     generator and the 4-word vocabulary before any dev block.
+3. **Families.** ash, axe and fun join (i)'s bucket set, and egg joins c1d's, in `_family_buckets`. Every other
+   family's forbidden set then picks them up, and no later family can take 10, 12, 36 or 46.
+4. **Fields.** `delay_turns = F` for the `if` ids and 0 for `c1d.lead` (G5 writes `memory_span` from it).
+5. **Dispatch.** The `if` kind is registered in `_items` (ITEMS_I), `label` (`label_i`), `_episode`,
+   `stimulus_texts` and history.
+   - `_episode` takes the filler sequence explicitly. `teach_epochs` and `_episodes` compute it from (seed,
+     stream, j).
+   - The history control is a SELECTOR: the first turn plus the last turn, never a `[-window:]` slice.
+     - On a one-turn prefix it is the turn alone.
+     - On the probe it is `CUE[c] P[p] Q[q]`.
+   - B6's red for `if` is `CUE[0] P[p] Q[q]`.
+6. **Byte pins (B).** delayed_cue, taught_problems and taught_campaign are not D1 bound sources, so a red pins
+   these byte-identical for every existing id, before and after the build:
+   - `teaching_sequence`;
+   - `episodes` (all splits);
+   - `history_text`;
+   - `stimulus_texts`.
+7. **G5's cells.** `g5_part_d_cells.py` is a D1 bound source. The new PD cells, arms and certificates (including
+   a `cert_for` branch for c1d.lead) go in a module that is not bound (as in G5 5.5), or every D1 record expires.
+   That is G5's work.
+8. **P1.** 2.21 names no seed and licenses no reading, so the Sample-size section is G5's to write. 2.18.2's open
+   P1 ruling stays open.
+
+2.21 r1 is CONFIRMED for build (lenses A and B, 2026-12-15). Under the owner's rule of 2026-12-11 it proceeds on
+their recommendation. It is PRE-DATA.
