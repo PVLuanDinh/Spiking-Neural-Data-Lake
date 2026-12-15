@@ -8,7 +8,7 @@ import json
 import pytest
 
 from snn_data_lake.instruments import capacity_family as cf
-from snn_data_lake.readout import problem_generator as pg
+from snn_data_lake.readout import problem_generator_pure as pg
 
 # Golden digests of the cap4d stream worlds' served table and role map, written at the dated commit.
 GOLDEN_STREAM_TABLE = "ff8b6f36e0450797249265111e62bbd33e81349e862333ad9f89685b684a92dc"

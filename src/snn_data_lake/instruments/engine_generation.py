@@ -69,7 +69,6 @@ from snn_data_lake.growth.growth_loop import (
     LedgerError,
 )
 from snn_data_lake.instruments.generation_twin import MODES
-from snn_data_lake.readout import problem_generator as pg
 from snn_data_lake.readout import taught_problems as tp
 
 #: Read statically by `gates/gradient_claim_gate.py`; never imported by it.
