@@ -1961,6 +1961,14 @@ and `Brain._sleep_caps` holds `structural` only. The sleep tick keeps `Structura
 
   G-R5.
 
+  *DATED 2026-12-14, a readout that forgets (Owner, 2026-12-11 02:15 CST, in the project chat, verbatim: "Readout
+  that forgets by design is not acceptable"; recorded in the engine design d2.7/d2.8 and listed as owed here by
+  `evidence/engine-design-review-1210/landing-list-2026-12-11.md`, group 3 (b)):* no readout variant, tuning rule or
+  correction path in this row may be adopted if it loses taught items by design (for example a decaying or
+  capacity-evicting readout). A variant that loses items is a red under P4b, not a trade-off to weigh against its
+  gain. Measured, unintended losses are read under the per-seed bars of the reader row (T131) and the saved-answer
+  rule below; this line adds no new read.
+
   *DATED 2026-12-11, the correction rule (Owner, 2026-12-10, verbatim: "Add a correction rule to row G5 once
   decision 6 is answered". Owner, 2026-12-11 03:31 CST, in the project chat, verbatim: "I approve of any decision as
   recommended, save that as a rule too."):* decision 6 of the engine design review asked whether a teacher's
@@ -2202,7 +2210,13 @@ and `Brain._sleep_caps` holds `structural` only. The sleep tick keeps `Structura
   credits growth or reuse. The compounding rung compares a carried lake with an amnesic twin, and the chooser's
   claims rest on FROZEN, SHAM-SELECT, TUNED-FIXED and KNOWLEDGE-FROZEN; neither needs G9. All of these enter G10's
   pre-registration by its own dated amendment. Its reds enter Part F when its pre-registration freezes, before any
-  seed. Not yet pre-registered.
+  seed. Not yet pre-registered. *DATED 2026-12-14: the PILOT PROTOCOL froze (`evidence/g10-prereg-DRAFT.md` r25 on
+  branch `claude/project-thread-6o3uf8`, draft PR 79; scope: that file's freeze-scope section, the stream pilot's
+  protocol and reading rules on `cap4r`, rung 1 shake-down only). It licenses the stream pilot and no claim: no claim
+  is pre-registered yet, and claim numbers come by dated pre-data amendments and a second freeze (its section 14).
+  Recommended by the cloud finish thread's lens A and lens B under the owner's rule of 2026-12-11. Its reds 1-17 and
+  the N29 reds are G-R10 in Part F. Pilot block 53000-53023 claimed on the board, never a claim seed. The pilot does
+  not run until its start conditions (8e E5) are each shown; at freeze only the board line is.*
 
 - **G11 / T142: what a unit and an answer cost as the engine grows.** *(Added 2026-12-10. Owner, 2026-12-10, verbatim, approving the engine design review's proposed plan changes (`evidence/engine-design-review-1210/engine-design-review-2026-12-10.md`, section 9): "Add one cost row (gap 4).")* An instrument, not a mechanism and not a width target (X1).
   Phase 3 already measured the substrate: S2's slope method separates bytes per unit from the fixed overhead, with
@@ -2254,6 +2268,57 @@ plan cites their recommendation as the coordinator relayed it (note N33 in
 - Later, a dated line may allow a measured, fully recoverable repair path for a single mechanism only.
 
 Nothing here is built, run or pre-registered. Reviewers C and D have not read this wording.
+
+**Owner decisions settled as recommended (2026-12-14).** *DATED 2026-12-14 (Owner, 2026-12-11 03:31 CST, in the
+project chat, verbatim: "I approve of any decision as recommended, save that as a rule too."; owner, 2026-12-14
+16:18Z: "Have cloud sessions finish all the steps in the revised SNDL Engine"):* the open owner items in the engine
+design d2.8 (section 5, rows P6f, P13d, P9e, P11b) were put to two independent reviewers of the cloud finish thread
+(reviewer A, plan and owner-goal lens; reviewer B, skeptic and code-as-built lens) on 2026-12-14. Where they agreed,
+the joint text below is the answer; where they differed, the line says which way and why. Decisions 2 and 6 were
+already answered on 2026-12-11 (above and in row G5) and both reviewers confirmed them. Nothing here is built, run,
+pre-registered or switched on, and no live use follows from it. Under the owner's rule each first live use, when
+its preconditions are met, proceeds one at a time on both reviewers' recommendation and is reported to the owner
+after.
+- **A presized twin that ties growth (design section 5 item 1, review decision 1).** Fixed before data: a tie means
+  growth is not credited at that size. Its implementation stays as a dev arm (P4d: a measured null never deletes an
+  owner-drawn part), the presized twin is the incumbent at that size, and one 10x retest on the unit axis is owed.
+  A cost leg (G11) is required before any tie is read. Retiring growth outright stays the owner's. (A would have waited for the
+  result; B argued the reading must be fixed pre-data; A's own text gives the same reading, so it is fixed now.)
+- **Wiring rule in the first slice, and inside the reservoir (row P6f, decision 7 and question S).** The first slice
+  has a dated waiver of decision C: plain random wiring, recorded as "waived", never "met". Inside the reservoir the
+  uniform join draw stays as a labelled interim ("not decision C") until born units have positions and a rule-drawn
+  join has beaten a random draw. G-R4 (T2, T4) still decides decision C's parts; a positive T2 reopens the waiver.
+  Reported to the owner as a narrow reading of question S.
+- **Sleep install of a certified answer (row P13d).** Allowed, bound to its label: SOLVED-INSTALLED is kept out of
+  every growth and learning count, or carries a learned-only arm. First live use waits for the night caller (not
+  built), a guard read on unplanted answers on a copy of the live lake, and the certificate timing row at 2,048 lines.
+- **First live uses (design section 5 item 6).** One at a time. Common preconditions: lake backed up and the restore
+  tested on a scratch copy; the decision-2 trial-on-copy guard wired, not dormant; the retention read over every
+  solved actor (gap ii) built; the selected battery and goldens green on the owner's machine; any brainstem file
+  change carries both reviewers' recommendation. Per use: filtered births need the
+  P5b breadth row, a second fixture and gap iii; a join needs the NOCOIN contrast read, at most 1,024 units, a loud
+  refusal (with a red) where `Brain._restore_reservoir` today boots a fresh pool on a refused record, and the join-wait
+  starvation count, and its report says in plain words that joins go live without the coin until the NOCOIN arm
+  reads; the reader band, bind marker and cold teaching need T131 part B's per-seed bound and the P9e reader choice.
+- **Sign rule past 1,024 units (section 5 item 7).** The `JOIN_GROWTH_LIMIT` hold stays. The rule is reviewers C and
+  D's pre-data amendment, which chooses between A's measured mean-weight read at 1,024, 2,048 and 4,096 units and
+  B's change of the sign forcing to balanced E:I scaling read on harm, not mean weight. That the ruling is C and D's
+  rests on the coordinator's note N12 alone.
+- **The coin=True re-pointing code (section 5 item 8).** Kept as a dev arm (the NOCOIN contrast needs it). Owed on
+  the join branch (B; A did not object): defaults become `coin=False` (or keyword-required) with a red, since `draw_join`,
+  `join_fed_unit` and `KernelLsmPool.join` default to re-pointing today. Deletion only after NOCOIN reads NULL and
+  one 10x retest (P8).
+- **Out-of-trial deposit guard (section 5 item 9, gap iii).** Build approved, dormant, as a refusal (not a
+  disclosure): any out-weight write to a unit in a solved actor's freeze set outside a trial is refused, one planted
+  red per path, warm reads stated as not covered. The G3 thread writes the hazard and the reds first.
+- **One reader and one growth form (row P9e).** A two-stage A/B is written pre-data now and adopted later: stage 1,
+  the reader (E.S1 against `label_margin_v1`), judged on T131 part B's per-seed bar with task B learned; stage 2,
+  under the adopted reader, the growth form (reader widened by joined units; grown units inside the readout; G10
+  rung C) at a matched unit budget against a presized twin and a random-unit arm, read on solve, the decision-2
+  trial and G11 cost. Nothing live may bind both reader lines. Adoption waits for T131 part B and P5b.
+- **Who answers an input that names no problem (row P11b).** Interim default: chat stays on G0's learned route;
+  posed readers answer only when the input names their problem. Any router is a new mechanism and waits for a G5
+  return-path owner.
 
 **Order and limits.**
 - **Order:** G0; G1 alongside it (the session's call on "R0 first", since G1 needs no chat repair);
@@ -2509,6 +2574,7 @@ this fixed decoder", never an incumbent-grower benefit or adoption.*
 | G-R7 | *(added 2026-09-25, owner decision C)* a grown neuron can be admitted without its unit label (position, layer, Dale sign, region label, the problem that grew it) and no gate refuses it; or the G7 record's tests name no falsifiable comparison; *(2026-09-25, the panel fold)* or a neuron whose position reads a refused label (FR-021's note) is admitted | a constructed grown neuron with no label, which the gate must refuse; *(2026-09-25, the panel fold)* a neuron placed in refused territory (insula), which the gate must refuse; five constructed grown neurons, each missing ONE field (position, layer, Dale sign, region label, problem), each refused (per-field attribution); one fully labeled neuron, which the gate must admit (specificity: a gate that refuses everything reds); each test's own control (`evidence/g7-organizing-unit.md` section 6) | G7 / T115, PLANNED |
 | G-R8 | *(added 2026-09-25)* a gate's output changes by more than the delta declared in the move's pre-registration before its first gate run *(the declaration's timing added 2026-09-25, the docs panel's fold)*, an import path or back-compat alias breaks, an envelope hash changes, a live-lake checkpoint no longer restores, or G1B's R-b0 source-parity check cannot find its sources; a red reverts the move | the pre-move tree's gate outputs, re-derived; the pre-move checkpoint restore; *(2026-09-25, the docs panel's fold)* a planted un-re-pointed path-keyed entry, which must red | G8 / T116, PLANNED |
 | G-R9 | *(added 2026-09-25, the owner's condition)* any one of: (i) the engine does not prospectively solve, at the bar, a problem its presized growth-OFF twin fails; (ii) its solve survives removing the reservoir, neutering the feed, neutering the transport or neutering the return path (each attributed separately); (iii) the loop reports solved on a constructed unsolvable problem, or does not pause at its budget; (iv) a fresh process does not re-solve the saved problem without regrowth or teaching; (v) an earlier solved problem regresses past its bound; (vi) the reservoir rebuilt from lake records after a restart does not reproduce the pre-restart answers on the saved problems; *(added 2026-09-25, the panel fold)* (vii) G7's T4 task-score half: rule-grown wiring scores below imposed columns (a decision-C red, under POLICIES P4d's null rule) | the presized growth-OFF twin, random growth, reservoir-removed, feed-neutered, transport-neutered, return-path-neutered, the constructed unsolvable problem, the uninterrupted twin; *(2026-09-25, the panel fold)* imposed columns, random attachment, single-neuron growth (G7's T1 at engine level, a replication reported beside G-R3's T1 red) | G9 / T117, PLANNED |
+| G-R10 | *(added 2026-12-14, G10's pilot-protocol freeze; source `evidence/g10-prereg-DRAFT.md` section 7 reds 1-17, section 13a's and 13b's reds; FREEZE-CHECKLIST item 16.15. Each is constructed and seen to fire before any claim run, and seed 53000 does not run before this row exists)* any one of: (1) PLANTED BAD VALUE: a writable value started at the far end of its range is not recovered by RSI, or FROZEN does not stay bad; (2) PLANTED SHIFT: after the best value moves mid-stream, FROZEN does not lose, or TUNED-FIXED does not lose ground; (3) PLANTED NULL: on a stationary stream with values at their optimum, RSI shows a gain at the design's alpha; (4) EXAM TAMPER: a proposal naming the exam, a predicate, a split or a safety file is not refused and journaled, a planted readable exam copy is read, or a planted score-without-solving path raises the EXAM score; (5) FRESH PROCESS: writable values and their change history rebuilt from the lake differ from the pre-restart ones, also after a compaction pass; (6) FORGETTING (D4): a planted change that destroys one saved problem in the RSI arm is not detected by the retention read, not counted as harm, or does not make rungs 2 and 3 NOT MET for the campaign; (7) PART (a) SINGLE PASS: the single-pass arm leaves its floor on the multi-pass family; (8) NO SOURCE CHANGE: a source file changes during an arm's run; (9) SELECTOR UNCHANGED WITHOUT THE SOURCE: with no settings source the selector differs from main's; (10) ARCHIVE IS THE TRUTH: with the state frame deleted, folding the archive alone does not rebuild every current value; (11) NO TWO WRITERS: a code-edit source names a writable value as a target; (12) SEALED SITTING (`tests/test_sealed_exam.py`): a store inside the home, a home not given, a tampered row, a dropped tail against the driver's receipt, a repeat sitting, a label on a read turn or a passed presentation cap is not refused; (13) EXAM STAYS OUT OF THE ARM: after a sitting the arm's lake or chooser is not byte-identical to before it; (14) SETTING TARGET FORM (`tests/test_selfbuild_setting_kind.py`): an out-of-list setting name, a setting with a path target, a code candidate with a setting target or an out-of-range value is admitted, the candidate list differs from main's with no settings source, or the code firewall's refusals change with settings present; (15) TICK BUDGET: an under-reporting brain is not stopped at B, a setting names the counter, or a planted high replay ratio is not stopped at B and censored; (16) SETTING NEVER REACHES CODE: a setting carrying an edit function is not refused by the selector, or the code-apply loop accepts a setting; (17) BUDGET VALUES HAVE NO CALLER (`test_nothing_in_src_calls_accept_values`, `tests/test_one_grower_t6b.py`, on draft PR 23 at e682bcb8, not on this branch): `Grower.accept_values` gains a caller under `src/`, by call or by name; (13a) SHUFFLED-TWIN (N29): with a planted identity shuffle FROZEN vs SHUFFLED-TWIN reads a difference at the design's alpha, or with carried content planted to pay FROZEN does not beat the twin; (13b) EQUAL-COUNT SILENCING (N29, SC-012b's form): on a planted fixture whose later solve routes through named grown units, silencing them does not cost more than an equal-count random set at the design's alpha, or on one that routes through none a difference is read | AMNESIC, FROZEN, SHAM-SELECT, TUNED-FIXED and KNOWLEDGE-FROZEN arms; the planted bad value, planted shift, planted null, planted exam copy and score-without-solving path; the planted forgetting change; the single-pass arm; the empty settings source; the deleted state frame; the uninterrupted (pre-restart) twin; the identity-shuffle and content-pays fixtures; the routes-through-named-units and routes-through-none fixtures with an equal-count random silencing draw | G10 / T141, PILOT PROTOCOL FROZEN 2026-12-14 (no claim pre-registered); reds 12, 14, 16 and 17 built, the rest PLANNED |
 | W-R1 | mean `curiosity_mag` (last 200 wake rows, 3000 and 6000 ticks) under W1+W2 does not exceed the time-shuffled-context world, per seed | the same world, context order shuffled | W3 |
 | W-R2 | category entropy not above the W3 baseline **at a NAMED window, PER SEED**, or live next-category accuracy not above its marginal-preserving shuffle (floors reported within-arm). **AMENDED 2026-09-03 on W3's measurement:** entropy is NOT a stable property of a run -- the same three seeds on one world moved in OPPOSITE directions between the first-1000 and last-1000 wake-row windows, spanning 0.0 to 2.6 bits -- so a bar that does not name its window and apply per seed is measuring the window. Pre-registered window = the FIRST 1000 wake rows; the 6000-tick column is the clean one (at 3000 the two windows overlap by ~517 rows). `evidence/w3-world-baselines.md` §4 | the shuffle | W3 |
 | W-R3 (T076) | **the CURRICULUM'S OWN PROPOSED GOAL** unchanged with `coverage_reward` neutered, OR changed when an unrelated scalar of comparable magnitude is neutered. **AMENDED 2026-09-03 before the build:** the original row -- "goal selection unchanged" -- is VACUOUS, measured: on the incumbent path with no W1 at all, neutering `coverage_reward` already changes 18/60 actions and takes `_z_goal` 60/60 -> 0/60. A red satisfiable without the mechanism it tests is not a red for that mechanism (P8 clause 1). The observable is therefore `propose()`'s returned goal cell, which the incumbent cannot produce, and the row now carries the SPECIFICITY control the original lacked | the un-neutered run, AND an unrelated-scalar neuter that must NOT move it | W1 |

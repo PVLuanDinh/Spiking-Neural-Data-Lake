@@ -266,6 +266,14 @@ NOT_PREREGISTRATIONS: frozenset[str] = frozenset(
         _EV + "engine-design-review-1210/pack/EXCERPTS-other-branches-1210.md",
         _EV + "engine-design-review-1210/pack/EXCERPTS-owner-answers-1211.md",
         _EV + "engine-design-review-1210/pack/EXCERPTS-sweep-1210.md",
+        # G10 pointer file: its own text says "Pointer file only: it decides nothing"; it names g10-prereg-DRAFT.md
+        # (which carries the section) and registers no run. Found R-NO-SECTION on draft PR 28 merged over main
+        # (2026-12-14, G10 freeze-ready build).
+        _EV + "g10-INDEX-after-r22-2026-12-10.md",
+        # G9 lifting amendment: names the conditions that lift the re-cut's holds; it registers no run and points at
+        # g9-campaign-prereg-DRAFT.md (R1.23), which carries the section. Found R-NO-SECTION on the cloud finish
+        # thread's merged head (2026-12-14).
+        _EV + "LIFTING-AMENDMENT-1214.md",
     }
 )
 
