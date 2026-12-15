@@ -527,8 +527,11 @@ def _served_self(**kw):
         void=None,
         sittings=[],
         growth_evals={"selection": 0, "exam": 0},
+        _start_rate=0.2,  # N40.6 item 4: the rate the binder started at (ON)
     )
-    return types.SimpleNamespace(**{**base, **kw})
+    me = types.SimpleNamespace(**{**base, **kw})
+    me._frozen = types.MethodType(gb.EngineBinder._frozen, me)
+    return me
 
 
 def _serve(monkeypatch, receipt_of, rc=0):
@@ -814,7 +817,9 @@ def test_n39_c_a_served_keep_runs_end_to_end_through_the_real_pose(root, monkeyp
         args = (e, root / "scores", "LOOP:t", lambda g: [], lambda g: [DENSE], lambda g: [], 40)
         b = gb.EngineBinder(*args, INITIAL, **SERVED_KW)
         b.begin(INITIAL, 0)
-        b.keep(INITIAL, dict(INITIAL, **{NAME: 0.2}), 0)
+        b.keep(
+            INITIAL, dict(INITIAL, **{"selfbuild.step_size": 0.1}), 0
+        )  # plumbing only, not a lever
     assert b.void is None
     rows = [r for r in b.sittings if r["role"].startswith("keep")]
     assert [(r["role"], r["problem"]) for r in rows] == [
@@ -906,3 +911,63 @@ def test_red_k_reaches_no_argv_receipt_row_or_verdict(monkeypatch, tmp_path):
     wire = json.dumps(seen["argv"]) + json.dumps(row, default=str)
     for form in (ra.key.hex(), ra.key.hex().upper(), repr(ra.key)):
         assert form not in wire
+
+
+# ---- N40 (prereg sec 29, 2026-12-15): the cap4d TRAIN pose; T6, port-off, family, carry, rate ----
+def _train_pose(tmp_path):
+    ra = gb.RunAdmission(880_200, CLAIM, tmp_path / "run.log")
+    return ra, gb.train_pose(ra)
+
+
+def test_n40_t6_a_train_pose_without_a_live_k_line_or_after_store_refuses(tmp_path):
+    import types
+
+    ra, pose = _train_pose(tmp_path)
+    port = types.SimpleNamespace(_g9_port_mode=True)
+    ra.run_log = tmp_path / "other.log"  # no K line there
+    with pytest.raises(gb.BinderRefused, match="live, unstored K line"):
+        pose(port, object(), 1)
+    ra.run_log = tmp_path / "run.log"
+    ra.stored = True
+    with pytest.raises(gb.BinderRefused, match="live, unstored K line"):
+        pose(port, object(), 1)
+
+
+def test_n40_a_train_pose_refuses_off_the_port_and_off_the_served_families(tmp_path):
+    import types
+
+    _, pose = _train_pose(tmp_path)
+    for brain in (types.SimpleNamespace(), types.SimpleNamespace(_g9_port_mode=1)):
+        with pytest.raises(gb.BinderRefused, match="port-on home only"):
+            pose(brain, types.SimpleNamespace(id=DENSE), 1)
+    with pytest.raises(gb.BinderRefused, match="no served family"):
+        pose(types.SimpleNamespace(_g9_port_mode=True), types.SimpleNamespace(id="ii.xor"), 1)
+    assert pose.n40_train is True  # begin() checks the carry substrate only under this pose
+
+
+def test_n40_carry_substrate_needs_a_population_a_learned_half_and_a_unit():
+    import types
+
+    ns = types.SimpleNamespace
+
+    def brain(pop):
+        return ns(_g9_actors={DENSE: ns(population=pop)})
+
+    assert not gb.carry_substrate(ns(_g9_actors={}), DENSE)  # never bound
+    assert not gb.carry_substrate(brain(None), DENSE)
+    assert not gb.carry_substrate(brain(ns(learned=None, units=[1])), DENSE)
+    assert not gb.carry_substrate(brain(ns(learned=object(), units=[])), DENSE)
+    assert gb.carry_substrate(brain(ns(learned=object(), units=[1])), DENSE)
+
+
+def test_n40_the_rate_is_frozen_on_a_dense_sitting_before_the_examinee():
+    def boom(*a, **k):
+        raise AssertionError("the examinee started")
+
+    me = _served_self()
+    me.engine.examinee_argv = boom
+    for rate in (0.3, 0.2 + 1e-12):
+        with pytest.raises(gb.BinderRefused, match="SEED VOID: N40: the rate is frozen"):
+            gb.EngineBinder._sit(
+                me, "keep-after", 0, DENSE, "copy", {NAME: rate, gb.FROM_RECORD: True}
+            )

@@ -334,10 +334,6 @@ def served_pose(brain, problem, seed, admission_seed):
     """N39 (prereg sec 28): the keywords `Grower.pose_taught` takes for a served `cap4d` sitting, equal for
     every arm, sham and control apart from the seeds. `seed` is the boot seed (the factory seed, in the
     G10 run block, B2); `admission_seed` is N37.2's HMAC value, sent by the binder beside it (B1)."""
-    from snn_data_lake.growth import grower as gr
-    from snn_data_lake.growth import growth_loop as gl
-    from snn_data_lake.growth.placement import DENSITY_ASSUMED_PER_MM2
-    from snn_data_lake.readout import _IXN_INTENTS
     from snn_data_lake.readout import posed_problem as pp
 
     if type(admission_seed) is not int:
@@ -345,10 +341,27 @@ def served_pose(brain, problem, seed, admission_seed):
     family = pg.parse(problem.id)[0] if pg.is_generated(problem.id) else None
     if family not in pp.SERVED_N_CODES:
         raise BinderRefused(f"N39: {problem.id!r} is of no served family")
+    return _n39_kw(
+        brain,
+        problem,
+        seed,
+        admission_seed,
+        pp.SERVED_N_CODES[family],
+        pp.served_teach_cap(problem.id),
+    )
+
+
+def _n39_kw(brain, problem, seed, admission_seed, n_codes, teach_cap):
+    """N39.1 items 1, 2 (m_r), 4-7 for one pose (served or TRAIN, N40.1 item 1)."""
+    from snn_data_lake.growth import grower as gr
+    from snn_data_lake.growth import growth_loop as gl
+    from snn_data_lake.growth.placement import DENSITY_ASSUMED_PER_MM2
+    from snn_data_lake.readout import _IXN_INTENTS
+    from snn_data_lake.readout import posed_problem as pp
+
     labels = list(_IXN_INTENTS)
     # item 4: the table's size the way pose_taught computes it, never a typed 52
     values, batch = gr.taught_values(), gr.unit_batch(SERVED_UNIT_ARM, SERVED_K)
-    n_codes = pp.SERVED_N_CODES[family]
     budget = brain.grower.ledger.budget_for(problem.id, n_codes, values)
     ret = [{"source": lab, "sign": 1, "weight": 0.0, "delay": 0} for lab in labels]
     return {
@@ -371,7 +384,7 @@ def served_pose(brain, problem, seed, admission_seed):
                 "w_max": pp.canonical_out_w_max(len(labels), seed),
             },
             "m_r": pose_m_r(brain, labels, seed),
-            "teach_cap": pp.served_teach_cap(problem.id),
+            "teach_cap": teach_cap,
         },
         "projections": {
             str(i): {"feed": [0.0] * 256, "return": ret}
@@ -388,6 +401,60 @@ def served_pose(brain, problem, seed, admission_seed):
         ),
         "allowed_block": gl.G10_RUN_BLOCK,  # B2: the boot (factory) seed lies in the G10 run block
     }
+
+
+TRAIN_EPOCHS = 400  # N40.1 item 3 (CHOICE): the schedule ends with TEACH_CAP_V1, the door's cap
+
+
+def train_pose(run_admission):
+    """N40 (prereg sec 29): the `pose(brain, problem, seed)` that `TaughtPose` calls for a cap4d TRAIN id
+    on the arm's carried (port-on) home: N39.1's values, teach_cap_for, a 400-epoch frozen schedule, and
+    the admission seed HMAC(K, pid) over the run's claim. K stays in the driver's process (N40.0)."""
+    from snn_data_lake.readout import posed_problem as pp
+
+    ra = run_admission
+
+    def pose(brain, problem, seed):
+        if ra.stored or not logged_key(ra.run_log, ra.key, ra.claim):  # N40.5 item 5 (T6)
+            raise BinderRefused("N40: a TRAIN pose needs a live, unstored K line in the run log")
+        if getattr(brain, "_g9_port_mode", False) is not True:  # N40.5 item 4 (N37.6)
+            raise BinderRefused("N40: a cap4d TRAIN pose runs on a port-on home only")
+        if not pg.is_generated(problem.id) or pg.parse(problem.id)[0] not in pp.SERVED_N_CODES:
+            raise BinderRefused(f"N40: {problem.id!r} is of no served family")
+        kw = _n39_kw(
+            brain,
+            problem,
+            seed,
+            admission_seed(ra.key, problem.id, ra.claim),
+            problem.n_teach_codes(seed),
+            pp.teach_cap_for(problem.id, seed),
+        )
+        if problem.id in brain._g9_actors:  # a re-pose after a restart takes the restored factory
+            import copy
+
+            kw["factory"] = copy.deepcopy(brain._g9_actors[problem.id].factory)
+        kw["teach_schedule"] = tuple(
+            tuple(tuple(e) for e in epoch) for epoch in problem.teach_epochs(seed, TRAIN_EPOCHS)
+        )
+        kw.update(diagnosis=False, epochs=1)
+        return kw
+
+    pose.n40_train = True  # begin() checks the carry substrate only under this pose
+    return pose
+
+
+class NoCarrySubstrate(Exception):
+    """N40.6 item 2: the run seed's generation-0 founder committed no unit (a seed-level outcome, never a
+    SEED VOID and never a cost; the seed leaves every keep contrast and counts toward the 2-of-4 stop).
+    Not a BinderRefused, so no `except BinderRefused` can score it as a SEED VOID; the binder keeps it in
+    `outcome`, never in `void`."""
+
+
+def carry_substrate(brain, problem):
+    """N40.6 item 2: the founder `problem` holds a population with a learned half and committed units."""
+    actor = brain._g9_actors.get(problem)
+    pop = None if actor is None else actor.population
+    return pop is not None and pop.learned is not None and len(pop.units) > 0
 
 
 VERDICTS = "verdicts.jsonl"  # beside the scores, outside the arm's root: one line per keep verdict
@@ -552,19 +619,42 @@ class EngineBinder:
             if cap > TEACH_CAP_V1 * SERVED_N_CODES["cap4d"]:  # N39 R4 (item 2's served_teach_cap)
                 raise BinderRefused(f"N39 R4: presentation cap {cap} exceeds the served teach cap")
             check_admission_claim(admission_key, admission_claim)
+            if type(initial.get(RATE)) is not float:  # N40.6 item 4: the frozen rate is a float
+                raise BinderRefused(f"N40: a served binder starts at a float {RATE}")
         self._admission = (admission_key, admission_claim)
+        self._start_rate = initial.get(RATE)  # N40.6 item 4: the run seed's starting rate
         self._admission_log = admission_log
         self.growth_evals = {
             "selection": 0,
             "exam": 0,
         }  # N37.3a: guarded beside ticks, never in them
         self.void, self._witnessed = None, False  # N38.4: a witness refusal voids the seed
+        self.outcome = None  # N40.6 item 2: a seed-level outcome (NO CARRY SUBSTRATE), never a VOID
         self.archive = engine.home(0) / SETTINGS_FILE
         if not sb.fold_settings(str(self.archive))[1]:
             for name, value in initial.items():
                 row = {"kind": sb.SETTING_KIND, "target": name, "value": value}
                 before = CONSTRUCTOR_RATE if name == RATE else value
                 sb.record_setting(row, before, -1, "initial", str(self.archive))
+
+    def _live(self):
+        if self.outcome:
+            raise NoCarrySubstrate(self.outcome)
+        if self.void:
+            raise BinderRefused(self.void)
+
+    def _frozen(self, *values):
+        """N40.6 item 4: on the cap4d port stream the rate is frozen at the run seed's; checked before
+        anything runs (TRAIN binds, forks, sittings). A change is a protocol fault: SEED VOID."""
+        if self.served_pose is None:
+            return
+        for v in values:
+            if v.get(RATE) != self._start_rate:
+                self.void = (
+                    f"SEED VOID: N40: the rate is frozen at the run seed's {self._start_rate!r} "
+                    f"on the port stream, got {v.get(RATE)!r}"
+                )
+                raise BinderRefused(self.void)
 
     def _ids(self, role, g):
         ids = list(self._problems[role](g))
@@ -586,6 +676,8 @@ class EngineBinder:
             "cap": self.cap,
         }
         check_cap4d_menu(problem, settings)  # before the examinee starts
+        if _dense(problem):  # N40.6 item 4: backstop; begin and _compare check before anything runs
+            self._frozen(settings)
         argv = self.engine.examinee_argv(copy, settings)
         served = _dense(problem)
         if served:
@@ -680,8 +772,7 @@ class EngineBinder:
     def begin(self, values, generation):
         """Run generation `generation` under the values entering it (boot, wake, TRAIN problems, sleep,
         close), then sit its EXAM. run_arm calls this before the generation's decision is written."""
-        if self.void:
-            raise BinderRefused(self.void)
+        self._live()
         if generation == self._ran:
             return
         if generation != self._ran + 1:
@@ -694,20 +785,37 @@ class EngineBinder:
         e = self.engine
         if e.void:  # T6c: the engine found a taught_refusal row that was not rolled back
             raise BinderRefused(f"SEED VOID: taught_refusal not rolled back: {e.void}")
+        self._frozen(values)  # before generation g's TRAIN binds (N40.6 item 4)
+        train = self._ids("train", generation)
+        n40 = isinstance(e._bind_arg, eg.TaughtPose) and getattr(
+            e._bind_arg.pose, "n40_train", False
+        )
+        if isinstance(e._bind_arg, eg.TaughtPose) and not n40 and any(map(_dense, train)):
+            raise BinderRefused("N40: a dense TRAIN id binds only under train_pose (n40_train)")
+        if n40 and generation == 0 and len(train) != 1:  # N40.5 item 2: one founder per home
+            raise BinderRefused(f"N40: generation 0 founds with ONE TRAIN id, got {train}")
         e.settings = {FROM_RECORD: True, **values}
         ixn = e.make_learner()
         # T6b design sec 4: a taught pose runs on the grower's own ledger (None refused it at _run_taught)
         ledger = e.make_ledger(generation) if isinstance(e._bind_arg, eg.TaughtPose) else None
-        for p in self._ids("train", generation):
+        for p in train:
             row = e.runner(e.bind(ixn, e.problem_for(p), e.seed), ledger)
             self.training.append(dict(row, generation=generation, problem=p))
+        if generation == 0 and n40 and not carry_substrate(e.brain, train[0]):  # N40.6 item 2
+            self.outcome = (
+                f"NO CARRY SUBSTRATE: generation 0 founder {train[0]!r} committed no unit"
+            )
+            try:
+                e.finish()
+            finally:
+                raise NoCarrySubstrate(self.outcome)
         e.finish()
         self._ran = generation
         self._exam[generation] = self._sit_exam(generation, dict(values))
 
     def _compare(self, kind, before, after, g, role="keep"):
-        if self.void:
-            raise BinderRefused(self.void)
+        self._live()
+        self._frozen(before, after)  # before e.keep forks g+1's TRAIN (N40.6 item 4)
         if g != self._ran:
             raise BinderRefused(f"generation {g} was not begun before its {kind} comparison")
         before, after = dict(before), dict(after)  # two objects, so the sides can be told apart
@@ -771,8 +879,7 @@ class EngineBinder:
 
     def cost(self, values, generation):
         """Mean presentations (unsolved censored at the cap) on the generation's EXAM, as sat at `begin`."""
-        if self.void:
-            raise BinderRefused(self.void)
+        self._live()
         if generation not in self._exam:
             raise BinderRefused(f"generation {generation}'s exam was not sat before its decision")
         return _mean([r["presentations"] for r in self._exam[generation]])
