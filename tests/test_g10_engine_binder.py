@@ -751,3 +751,51 @@ def test_red_n39_r5_a_receipt_echoing_another_admission_seed_is_a_seed_void(monk
     with pytest.raises(gb.BinderRefused, match="SEED VOID"):
         gb.EngineBinder._sit(me, "exam", 0, DENSE, "copy", dict(ON))
     assert me.sittings == [] and me.void
+
+
+@pytest.mark.xfail(
+    strict=True,
+    raises=se.Unsealed,
+    reason="BLOCKED: the sealed scorer refuses cap4d until G2's cap4d line (PR 101) and its flip "
+    "(SHA_FLIP e863d27cb, PR 86 stack) reach this stack; pg.scoreable refuses in the scorer",
+)
+def test_n39_c_a_served_keep_runs_end_to_end_through_the_real_pose(root, monkeypatch):
+    """N39 (c): a cap4d KEEP pair on a G10 boot seed sits SERVED through the real examinee and the
+    real pose (N39), both sides, with the job HMAC, the admission seed echo, the receipt labels
+    and the unit count all checked by the binder; growth_evals is tallied as selection, never
+    charged."""
+    from test_g3_n39_seed_block import G10_SEED
+
+    monkeypatch.setattr(gb, "T6B_SHOWN", True)
+    with eg.carried_lake_engine(
+        root / "arm",
+        G10_SEED,
+        "CARRIED",
+        **{
+            "bind": TeachArm,
+            "B": 400,
+            "G": 100,
+            "teach_ticks": 1,
+            "wake_ticks": 3,
+            "sleep_ticks": 3,
+            "fresh_process": False,
+            "settings": dict(INITIAL),
+            "apply_settings": gb.HOOK,
+        },
+    ) as e:
+        args = (e, root / "scores", "LOOP:t", lambda g: [], lambda g: [DENSE], lambda g: [], 40)
+        b = gb.EngineBinder(*args, INITIAL, **SERVED_KW)
+        b.begin(INITIAL, 0)
+        b.keep(INITIAL, dict(INITIAL, **{NAME: 0.2}), 0)
+    assert b.void is None
+    rows = [r for r in b.sittings if r["role"].startswith("keep")]
+    assert [(r["role"], r["problem"]) for r in rows] == [
+        ("keep-before", DENSE),
+        ("keep-after", DENSE),
+    ]
+    for r in rows:
+        assert r["served_state"] in gb.SERVED_STATES
+        assert type(r["growth_evals"]) is int and r["growth_evals"] >= 0
+        assert r["served_units_admitted"] == r["units_admitted"] + r["units_unmatched"]
+        assert 0 < r["presentations"] <= b.cap
+    assert b.growth_evals == {"selection": sum(r["growth_evals"] for r in rows), "exam": 0}
