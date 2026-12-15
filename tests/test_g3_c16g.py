@@ -170,7 +170,7 @@ def test_an_install_that_moves_a_unit_is_refused(monkeypatch):
 # ---- lens round 2 (A2, B2, B3; 2026-12-15) ------------------------------------------------------
 
 
-@pytest.mark.parametrize("field", ["out", "active"])
+@pytest.mark.parametrize("field", ["out", "active", "depth"])
 def test_fold4_also_compares_outputs_and_activity(monkeypatch, field):
     from dataclasses import replace
 
@@ -180,11 +180,20 @@ def test_fold4_also_compares_outputs_and_activity(monkeypatch, field):
     def moved(self, units):
         if field == "out":
             units = tuple(replace(u, out=(1.0,) * len(u.out)) for u in units)
-        else:
+        elif field == "active":
             units = tuple(replace(u, active=not u.active) for u in units)
         real(self, units)
 
-    monkeypatch.setattr(gc.ArmLearner, "_install", moved)
+    if field == "depth":  # lens A round 3: every GrownUnit field (the door refuses a planted depth,
+        # so the segment READ back is doctored instead)
+        seg = gc.ArmLearner.segment.fget
+        monkeypatch.setattr(
+            gc.ArmLearner,
+            "segment",
+            property(lambda self: tuple(replace(u, depth=u.depth + 1) for u in seg(self))),
+        )
+    else:
+        monkeypatch.setattr(gc.ArmLearner, "_install", moved)
     pid, seed = gc.c16g_pairs()[0]
     with pytest.raises(AssertionError, match="FOLD4"):
         gc.c16g_cell(pid, seed, "WITNESS", epochs=1)

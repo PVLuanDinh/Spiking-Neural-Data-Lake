@@ -314,3 +314,43 @@ def test_a_doctored_generated_problem_is_refused(opened, how):
         gl.GeneratedGrowthAdapter(_learner(), problem, seed=9000)
     with pytest.raises(PosedRefused, match="unknown/custom Problem factory"):
         OwnedPartDReader(problem, None, 9000, None, None)
+
+
+# ---- lens A round 3 (2026-12-15): an equal-comparing doctored field; a change after the check
+
+
+class _AlwaysEqualInt(int):
+    def __eq__(self, other):
+        return True
+
+    __hash__ = int.__hash__
+
+
+class _AlwaysEqualStr(str):
+    def __eq__(self, other):
+        return True
+
+    __hash__ = str.__hash__
+
+
+@pytest.mark.parametrize("how", ["int", "tuple", "element"])
+def test_a_lying_equal_field_is_refused(opened, how):
+    problem = pg.problem(_served())
+    if how == "int":
+        problem.delay_turns = _AlwaysEqualInt(5)
+    elif how == "tuple":
+        problem.intents = type("T", (tuple,), {"__eq__": lambda s, o: True, "__hash__": None})(
+            ("X",)
+        )
+    else:
+        problem.intents = (_AlwaysEqualStr("X"),) + tuple(problem.intents[1:])
+    assert not tp.is_growth_problem(problem)
+
+
+def test_the_generated_adapter_keeps_a_fresh_problem_not_the_callers(opened):
+    problem = tp.growth_problem(_served())
+    adapter = gl.GeneratedGrowthAdapter(_learner(), problem, seed=9000)
+    assert adapter.problem is not problem
+    assert vars(adapter.problem) == vars(pg.problem(problem.id))
+    problem.delay_turns = 5  # a change after the check never reaches the adapter
+    assert adapter.problem.delay_turns == 0
