@@ -82,3 +82,13 @@ successors on the percept path (A+B choose).
   empty on src/snn_data_lake/growth/, src/snn_data_lake/sensorimotor/ and
   tests/test_real_percept_stream.py, so under the void rule above a block read on c7f369d47 / 33711a2d5
   reads the percept path of this head too.
+- 2026-12-15 ~16:30Z, before seed 1 (supersedes both earlier landing lines; the block's pre-seed pin step
+  went RED on 33711a2d5, so NO seed of 54000-54047 has run): the landing side is **e5aae69292955cf5f375213f9a7aedd46c404ec1**
+  (PR 89, after the PR 96 main merge d6e4d3e57 and the triage fixes). Since 33711a2d5 it changes
+  src/snn_data_lake/growth/ in three places, none on the default percept path: brian2_backend's
+  MIGRATED_CALL_SITES list, feed_readout's never-run feed pilot now posed through Grower.pose_arm,
+  and neurogenesis_engine.hydrate_transitions counting percepts in its existing pass (one boot lake
+  walk fewer, same count). Linux candidate_lifecycle/grower byte values are identical at 33c708274
+  and this sha. The main side stays **697c0961b**: `git diff 697c0961b 43bceb2bd` is empty on
+  growth/, sensorimotor/ and tests/test_real_percept_stream.py. The pre-seed step must re-run on the
+  PC's current platform key (win32|native:9eacb1a9b37a, CPython 3.15.3t) after its pins are captured.
