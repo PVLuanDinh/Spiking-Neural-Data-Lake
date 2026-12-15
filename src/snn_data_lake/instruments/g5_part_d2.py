@@ -1551,13 +1551,14 @@ def _plant_parts(brain, seed, problem):
 
 
 # ---- counted D2 on cq.and (design 7l-7m; SEEDS.md lines 159/166 and 167) ------------------------------
-# D2-PC' block: SEEDS.md line 167, 50468-50479 (extended from 50468-50475 so that 8 seeds pass the label screen)
-CQ_PC_SEEDS = tuple(range(50468, 50480))
+# D2-PC' block: SEEDS.md line 168, 9544-9554 (CQ.11; inside G3's SEED_BLOCK). Line 167 (50468-50479) was
+# TOUCHED by a run refused at Q's birth (outside SEED_BLOCK): no outcome data, never reused.
+CQ_PC_SEEDS = tuple(range(9544, 9555))
 CQ_FIXTURE = (9901, 9902, 9903)  # exposed dev seeds inside G3's SEED_BLOCK, never counted
 CQ_READ_N = 8
 # 7m fold (plan HIGH 2): the learner-free label screen, computed from labels only and committed pre-data;
 # a red recomputes it. Screened seeds are skipped (never run) and reported.
-CQ_SCREENED = frozenset({9534, 9539, 50470, 50473, 50474, 50475})
+CQ_SCREENED = frozenset({9534, 9539})
 
 
 def _stamp(rec):
@@ -1580,7 +1581,7 @@ def _one_sha(records):
 
 
 def read_cq_pc(records, expect_sha=None):
-    """D2-PC' MET iff every screen-passing seed is MET, at least CQ_READ_N of them, each planted cq.and
+    """D2-PC' MET iff every screen-passing seed of the block ran and is MET (at least CQ_READ_N), each planted cq.and
     from one code sha (`expect_sha` when given). A positive control has no majority rule and no reserve."""
     if not records:
         raise D2Refused("no D2-PC' record to read")
@@ -1594,6 +1595,7 @@ def read_cq_pc(records, expect_sha=None):
     rows = {r["seed"]: r.get("verdict") for r in ran}
     return {
         "CQ-CONTROL": not bad_shape
+        and sorted(r["seed"] for r in ran) == [s for s in CQ_PC_SEEDS if s not in CQ_SCREENED]
         and len(ran) >= CQ_READ_N
         and all(v == "MET" for v in rows.values()),
         "per_seed": rows,
@@ -2160,6 +2162,18 @@ def _file_sha():
         return hashlib.sha256(f.read().replace(b"\r\n", b"\n")).hexdigest()
 
 
+def _cq_in_g3_block(seeds):
+    """D2-CQ dated line 2026-12-15 (CQ.11): Q is BORN through G3's admission, which refuses any seed outside
+    G3's SEED_BLOCK (`growth_loop.make_admission`). A cq block with a seed outside it refuses before any
+    seed runs (50468-50479 hit that guard on every run seed, before Q's birth)."""
+    from snn_data_lake.growth import growth_loop as gl
+
+    lo, hi = gl.SEED_BLOCK
+    off = [s for s in seeds if not lo <= s < hi]
+    if off:
+        raise D2Refused(f"cq seeds {off[0]}..{off[-1]} lie outside G3's SEED_BLOCK [{lo}, {hi})")
+
+
 def _cq_gate(kind, expect_sha, pc_records):
     """7m: a cq block runs only from the file sha the amendment names (`--expect-sha`), and the counted
     block only after a whole D2-PC' block, run from that same file sha at a clean head with its refs and
@@ -2239,6 +2253,8 @@ def main(argv=None):
                     f"the posed-control block runs only from b41d7088 (file sha {D2_PC_PIN[:8]}); "
                     f"this file hashes to {here[:8]}"
                 )
+        if cq:
+            _cq_in_g3_block(seeds)
         pc_sha = None
         if cq and kind != "fixture":
             pc_sha = _cq_gate(kind, _arg(argv, "--expect-sha"), _arg(argv, "--pc-records"))

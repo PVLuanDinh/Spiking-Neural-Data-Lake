@@ -780,7 +780,7 @@ def test_cq_screen_table_is_the_committed_one():
     pre-data)."""
     blocks = (*d2.D2_CONF, *d2.D2_RESERVE, *d2.CQ_PC_SEEDS)
     assert {s for s in blocks if not d2.cq_tshuf_screen(s)} == set(d2.CQ_SCREENED)
-    assert sum(s not in d2.CQ_SCREENED for s in d2.CQ_PC_SEEDS) == d2.CQ_READ_N
+    assert sum(s not in d2.CQ_SCREENED for s in d2.CQ_PC_SEEDS) >= d2.CQ_READ_N
 
 
 def test_cq_tshuf_shifts_distinct_pairs_by_four():
@@ -970,11 +970,16 @@ def test_read_cq_pc_has_no_majority_rule():
     good = [_cqpc_rec(s) for s in d2.CQ_PC_SEEDS]
     r0 = d2.read_cq_pc(good)
     assert r0["CQ-CONTROL"] and r0["screened"] == sorted(d2.CQ_SCREENED & set(d2.CQ_PC_SEEDS))
-    bad = [*good[:-1], dict(_cqpc_rec(50479, "NOT MET"), verdict_reasons=["intact_is_truth"])]
+    bad = [
+        *good[:-1],
+        dict(_cqpc_rec(d2.CQ_PC_SEEDS[-1], "NOT MET"), verdict_reasons=["intact_is_truth"]),
+    ]
     r = d2.read_cq_pc(bad)
-    assert not r["CQ-CONTROL"] and r["reasons"] == {50479: ["intact_is_truth"]}
+    assert not r["CQ-CONTROL"] and r["reasons"] == {d2.CQ_PC_SEEDS[-1]: ["intact_is_truth"]}
     assert not d2.read_cq_pc(good[:-1])["CQ-CONTROL"]  # fewer than 8 run
-    assert not d2.read_cq_pc([*good[:-1], dict(_cqpc_rec(50479), planted=False)])["CQ-CONTROL"]
+    assert not d2.read_cq_pc([*good[:-1], dict(_cqpc_rec(d2.CQ_PC_SEEDS[-1]), planted=False)])[
+        "CQ-CONTROL"
+    ]
     with pytest.raises(d2.D2Refused):
         d2.read_cq_pc(good, "c" * 64)
 
@@ -1008,8 +1013,8 @@ def test_cq_gate_needs_the_pinned_sha_and_a_met_control(tmp_path):
         {"git_clean": False},
         {"go_ref": None},
         {"records": [_cqpc_rec(s, sha=here) for s in d2.CQ_PC_SEEDS[:-1]]},
-        {"records": [*pc["records"][:-1], _cqpc_rec(50479, "NOT MET", here)]},
-        {"records": [*pc["records"][:-1], _cqpc_rec(50479, sha="1" * 64)]},
+        {"records": [*pc["records"][:-1], _cqpc_rec(d2.CQ_PC_SEEDS[-1], "NOT MET", here)]},
+        {"records": [*pc["records"][:-1], _cqpc_rec(d2.CQ_PC_SEEDS[-1], sha="1" * 64)]},
     ):
         f.write_text(json.dumps(dict(pc, **change)))
         with pytest.raises(d2.D2Refused):
@@ -1050,7 +1055,7 @@ def test_cq_counted_stops_spending_the_reserve_at_eight_read(monkeypatch, tmp_pa
     assert payload["spent_seeds"] == ran and payload["pc_records_sha256"] == "p" * 64
     assert {"seed": 9534, "screened": True} in payload["records"]
     assert d2.main(["--cq-counted", "9528", "9535", "--out", out + "2", "--lead-go"]) == 2
-    assert d2.main(["--cq-pc", "50468", "50479", "--out", out + "3"]) == 2  # no lead's go
+    assert d2.main(["--cq-pc", "9544", "9554", "--out", out + "3"]) == 2  # no lead's go
 
 
 def test_cq_counted_seed_keeps_the_and_half_when_the_null_raises(monkeypatch):
@@ -1074,3 +1079,15 @@ def test_cq_pc_plants_the_parts_and_reads_met_on_a_fixture_seed():
     assert rec["planted"] and rec["part_release"] == {} and rec["parts_exact"]
     assert rec["verdict"] == "MET", rec.get("verdict_reasons")
     assert rec["code_sha256"] == d2._file_sha() and rec["teach_trace"]["teaches_traced"] == 240
+
+
+def test_cq_blocks_lie_inside_g3_seed_block_and_outside_ones_refuse_first():
+    """CQ.11: Q is born through G3's admission (seeds 9000-9999 only); a cq block outside refuses
+    before any seed runs. Both registered cq blocks lie inside."""
+    from snn_data_lake.growth import growth_loop as gl
+
+    lo, hi = gl.SEED_BLOCK
+    assert all(lo <= s < hi for s in (*d2.CQ_PC_SEEDS, *d2.D2_CONF, *d2.D2_RESERVE))
+    with pytest.raises(d2.D2Refused, match="SEED_BLOCK"):
+        d2._cq_in_g3_block(range(50468, 50480))
+    d2._cq_in_g3_block(d2.CQ_FIXTURE)

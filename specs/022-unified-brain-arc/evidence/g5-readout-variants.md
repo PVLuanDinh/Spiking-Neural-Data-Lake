@@ -2690,3 +2690,21 @@ connection 6 in cross-actor form on cq.and only." Add "answer-specific" only und
   --board-ref "SEEDS.md line 167" --expect-sha 427c58c4...`
 - `python -m snn_data_lake.instruments.g5_part_d2 --cq-counted 9528 9543 --out D2.json --lead-go --go-ref G
   --board-ref "SEEDS.md lines 159, 166" --expect-sha 427c58c4... --pc-records PC.json`
+
+### Dated line 2026-12-15 (D2-CQ, CQ.11): D2-PC' block moved inside G3's SEED_BLOCK; new file sha
+
+- **What happened.** The first D2-PC' run (run head 603bd0f1, clean; file sha 427c58c4...) was REFUSED on all 8 of its
+  run seeds (50468, 50469, 50471, 50472, 50476-50479) at Q's birth. G3's `make_admission` (`growth_loop.py:1209`)
+  admits births only for seeds inside G3's SEED_BLOCK 9000-9999. No Q was born, nothing was taught and nothing was
+  read; the live lake was untouched. The records are in `g5-d2-cq-pc-refused-1215/`. This is an instrument fault: the
+  fixture red used 9901, which lies inside the block. SEEDS.md line 167 marks 50468-50479 TOUCHED by a refused run, with
+  no outcome data, never to be reused. CQ.6's "spent on either outcome, no re-run" does not apply, because no outcome
+  exists.
+- **Fix.** D2-PC' moves to 9544-9554 (SEEDS.md line 168; all 11 pass the label screen, and all run). CQ_SCREENED is now
+  {9534, 9539}. A cq block with any seed outside G3's SEED_BLOCK now refuses before any seed runs
+  (`_cq_in_g3_block`, red `test_cq_blocks_lie_inside_g3_seed_block_and_outside_ones_refuse_first`). CQ-CONTROL now
+  requires every screen-passing seed of the block to have run, and every one to be MET (11 here). No rule of CQ.4,
+  CQ.7 or CQ.9 changes.
+- **New pin.** `g5_part_d2.py` file sha256 (LF-normalised)
+  d730a2ac53f959d536a5fe6eac51c557bcc359b162ec71fa918694fe56ed9ac7, which replaces 427c58c4... in CQ.10's
+  commands. The run head is this line's commit. D2-PC': `--cq-pc 9544 9554 ... --board-ref "SEEDS.md line 168"`.

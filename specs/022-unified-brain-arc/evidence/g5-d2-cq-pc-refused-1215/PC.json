@@ -1,0 +1,122 @@
+{
+ "argv": [
+  "--cq-pc",
+  "50468",
+  "50479",
+  "--out",
+  "/tmp/d2cq/PC.json",
+  "--lead-go",
+  "--go-ref",
+  "coordinator relay 2026-12-15T08:41:29Z (lead's go under Luan's standing rules)",
+  "--board-ref",
+  "SEEDS.md line 167",
+  "--expect-sha",
+  "427c58c44640534cbd0b9e19feba5e78175d87cc6229eb00c0f98033eceeb1ee"
+ ],
+ "board_ref": "SEEDS.md line 167",
+ "code_sha256": "427c58c44640534cbd0b9e19feba5e78175d87cc6229eb00c0f98033eceeb1ee",
+ "finished_utc": "2026-12-15T08:49:15.182266+00:00",
+ "git_clean": true,
+ "git_head": "603bd0f1d41a4ca45fde8405e61ce8919f853736",
+ "go_ref": "coordinator relay 2026-12-15T08:41:29Z (lead's go under Luan's standing rules)",
+ "kind": "cq-pc",
+ "live_home": "/root/.snn_data_lake",
+ "live_lake_after_sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+ "live_lake_before_sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+ "live_lake_changed": [],
+ "live_lake_untouched": true,
+ "mode": "cq-pc",
+ "module_path": "/home/claude/d2es/src/snn_data_lake/instruments/g5_part_d2.py",
+ "pc_records_sha256": null,
+ "records": [
+  {
+   "error": true,
+   "met": false,
+   "reason": "ValueError: seed 50468 is outside the allowed block 9000-9999",
+   "seed": 50468
+  },
+  {
+   "error": true,
+   "met": false,
+   "reason": "ValueError: seed 50469 is outside the allowed block 9000-9999",
+   "seed": 50469
+  },
+  {
+   "screened": true,
+   "seed": 50470
+  },
+  {
+   "error": true,
+   "met": false,
+   "reason": "ValueError: seed 50471 is outside the allowed block 9000-9999",
+   "seed": 50471
+  },
+  {
+   "error": true,
+   "met": false,
+   "reason": "ValueError: seed 50472 is outside the allowed block 9000-9999",
+   "seed": 50472
+  },
+  {
+   "screened": true,
+   "seed": 50473
+  },
+  {
+   "screened": true,
+   "seed": 50474
+  },
+  {
+   "screened": true,
+   "seed": 50475
+  },
+  {
+   "error": true,
+   "met": false,
+   "reason": "ValueError: seed 50476 is outside the allowed block 9000-9999",
+   "seed": 50476
+  },
+  {
+   "error": true,
+   "met": false,
+   "reason": "ValueError: seed 50477 is outside the allowed block 9000-9999",
+   "seed": 50477
+  },
+  {
+   "error": true,
+   "met": false,
+   "reason": "ValueError: seed 50478 is outside the allowed block 9000-9999",
+   "seed": 50478
+  },
+  {
+   "error": true,
+   "met": false,
+   "reason": "ValueError: seed 50479 is outside the allowed block 9000-9999",
+   "seed": 50479
+  }
+ ],
+ "seeds": [
+  50468,
+  50469,
+  50470,
+  50471,
+  50472,
+  50473,
+  50474,
+  50475,
+  50476,
+  50477,
+  50478,
+  50479
+ ],
+ "spent_seeds": [
+  50468,
+  50469,
+  50471,
+  50472,
+  50476,
+  50477,
+  50478,
+  50479
+ ],
+ "started_utc": "2026-12-15T08:49:02.558681+00:00"
+}
