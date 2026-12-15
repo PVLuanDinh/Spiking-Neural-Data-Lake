@@ -684,6 +684,7 @@ def _bind_q(
     problem_id=D2_PROBLEM,
     born_out=None,
     reader_teach=None,
+    out_step=None,
 ):
     """Bind the composite actor Q (c1d over Q_PARTS) with `n_units` units BORN through the admission door
     (birth rows in the grower's ledger, ids above every id ever born) and every keyed source `part:label`
@@ -757,6 +758,10 @@ def _bind_q(
         reader_teach is not None
     ):  # G10 r3.2: a compose Q reads by label_1a (composite only, scratch home)
         factory["reader_teach"] = reader_teach
+    if (
+        out_step is not None
+    ):  # G10 r3.4: PR 98's key scales Q's out deposit (base = lr x d); absent = x1 bytes
+        factory["out_step"] = float(out_step)
     brain.bind_part_d_reader(factory)
     _no_fault(brain, seed, "bind Q")
     return brain._g9_actors[problem.id]
@@ -1314,6 +1319,7 @@ def compose_dev(
     reader_code=D2_READER,
     born_out=None,
     q_reader_teach=None,
+    out_step=None,
 ):
     """DEV ONLY until the counted D2 amendment: `compose_preflight` first, the parts grown by G3 under
     `reader_code` on Q's own composite ledger, the release preconditions (parts exact on every item
@@ -1344,6 +1350,7 @@ def compose_dev(
         "part_reader_code": reader_code,
         "born_out": born_out,
         "q_reader_teach": q_reader_teach,
+        "out_step": out_step,
     }
     why = [w for p in Q_PARTS for w in counted_d2_blockers(p, (seed,))]
     if why:
@@ -1379,6 +1386,7 @@ def compose_dev(
                 problem_id=problem_id,
                 born_out=born_out,
                 reader_teach=q_reader_teach,
+                out_step=out_step,
             )
             w_bind = [q.port.weights[k] for k, _s, _t in _keyed(q)]
             q, taught_items = teach_q_compose(brain, seed, problem, teaches)

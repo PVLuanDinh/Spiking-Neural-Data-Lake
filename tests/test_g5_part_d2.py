@@ -798,14 +798,18 @@ def test_bind_q_sets_the_born_out_before_the_bind(monkeypatch):
             def spy(self, factory):
                 seen["out"] = factory["units"][0]["out"]
                 seen["teach"] = factory.get("reader_teach")
+                seen["out_step"] = factory.get("out_step", "absent")
                 return real(self, factory)
 
             monkeypatch.setattr(type(brain), "bind_part_d_reader", spy)
             d2._open_composite(brain, 9901, "cq.and")
             labels = list(brain.brain._ixn.responses)
-            q = d2._bind_q(brain, 9901, problem_id="cq.and", born_out=0.2, reader_teach="label_1a")
+            q = d2._bind_q(
+                brain, 9901, problem_id="cq.and", born_out=0.2, reader_teach="label_1a", out_step=2
+            )
             assert seen["out"][labels.index("GREET")] == 0.2 and sum(seen["out"]) == 0.2
             assert seen["teach"] == "label_1a"
+            assert seen["out_step"] == 2.0 and type(seen["out_step"]) is float
             assert q.units[0].out[labels.index("GREET")] == 0.2
         finally:
             brain.close()
