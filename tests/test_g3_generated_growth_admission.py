@@ -354,3 +354,24 @@ def test_the_generated_adapter_keeps_a_fresh_problem_not_the_callers(opened):
     assert vars(adapter.problem) == vars(pg.problem(problem.id))
     problem.delay_turns = 5  # a change after the check never reaches the adapter
     assert adapter.problem.delay_turns == 0
+
+
+# ---- lens A round 4 (2026-12-15): the id itself must be a plain str ----------------------------
+
+
+class _LyingId(str):
+    def __eq__(self, other):
+        return True
+
+    def __hash__(self):
+        return hash("c1d")
+
+
+def test_a_lying_id_is_refused_by_the_resolver_and_the_object_check(opened):
+    pid = _LyingId(_served())
+    assert tp.growth_refusal(pid) is not None
+    with pytest.raises(KeyError):
+        tp.growth_problem(pid)
+    assert not tp.is_growth_problem(pg.problem(pid))
+    with pytest.raises(ValueError, match="admitted generated problem required"):
+        gl.GeneratedGrowthAdapter(_learner(), pg.problem(pid), seed=9000)
