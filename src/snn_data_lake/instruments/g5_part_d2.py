@@ -1184,7 +1184,7 @@ def composite_dev(
 
 
 # ---- the compose driver (cq.and / cq.null; G2 2.19, G10 design r2): items paired by `items_in_order` -------
-CQ_PROBLEMS = ("cq.and", "cq.null")
+CQ_PROBLEMS = ("cq.and", "cq.null", "cq.projx", "cq.projt", "cq.nand")
 
 
 def cq_parts_exact(brain, seed, problem):
@@ -1509,8 +1509,12 @@ def compose_dev(
             rec["parts_exact"] = (
                 rec["parts_exact_before"]["exact"] and rec["parts_exact_at_read"]["exact"]
             )
-            if problem_id == "cq.and":
-                rec["verdict"], rec["verdict_reasons"] = cq_seed_met(rec)
+            if problem_id in CQ_MAPS:
+                rec["verdict"], rec["verdict_reasons"] = cq_seed_met(rec, problem_id=problem_id)
+                if problem_id != "cq.and":  # 7p: a "not AND" mechanism check, reported, never a bar
+                    rec["null_signatures"] = (
+                        cq_null_signatures(rec) if rec["credit_step"] is not None else None
+                    )
             else:
                 rec["null_signatures"] = (
                     cq_null_signatures(rec) if rec["credit_step"] is not None else None
@@ -1714,6 +1718,94 @@ def read_cq_counted(records, expect_sha=None):
     return out
 
 
+# ---- 7p (B+): the four-arm control block (SEEDS.md line 169) -------------------------------------------
+CQ_CTL_SEEDS = tuple(range(9555, 9567))
+# the committed per-arm label screen over the block (a seed runs only if every arm passes; a red recomputes it)
+CQ_CTL_SCREENED = frozenset({9555, 9558, 9560})
+
+
+def cq_ctl_seed(seed):
+    """One control seed: each arm of CQ_CTL_ARMS on its own throwaway Brain at the 7l pin; an arm that
+    raises is kept as an error record in its slot."""
+    out = {"seed": seed}
+    for pid in CQ_CTL_ARMS:
+        try:
+            out[pid] = compose_dev(seed, pid)
+        except Exception as exc:
+            out[pid] = {"seed": seed, "problem_id": pid, "error": f"{type(exc).__name__}: {exc}"}
+    return _stamp(out)
+
+
+def _arm_broken(arm):
+    return any(k in arm for k in ("error", "refused", "void")) or "verdict" not in arm
+
+
+def cq_ctl_seed_read(rec):
+    """A control seed is READ iff every arm is READ (MET or NOT MET); NOT READ causes are Q-independent."""
+    return all(rec.get(a, {}).get("verdict") in ("MET", "NOT MET") for a in CQ_CTL_ARMS)
+
+
+def _cross_acc(answers, labels):
+    return sum(a == y for a, y in zip(answers, labels, strict=True)) / len(labels)
+
+
+def read_cq_ctl(records, expect_sha=None):
+    """7p block read: the first CQ_READ_N READ seeds in run order (screened seeds never run). VOID if any
+    arm on a run seed errored, refused or VOIDed (an instrument red). NOT READ with fewer than 8 READ seeds
+    or pooled (c) over the 8 seeds' cq.and part cells failing. CONTROL-MET iff every arm is MET on all 8.
+    Selectivity per seed and arm = own-label INTACT accuracy minus the mean INTACT accuracy against the
+    other arms' labels on the same pairs (reported, never barred)."""
+    ran = [r for r in records if not r.get("screened")]
+    sha = _one_sha(ran)
+    if expect_sha is not None and sha != expect_sha:
+        raise D2Refused(f"control records are from {sha[:8]}, not {expect_sha[:8]}")
+    broken = {
+        r["seed"]: [a for a in CQ_CTL_ARMS if _arm_broken(r.get(a, {}))]
+        for r in ran
+        if any(_arm_broken(r.get(a, {})) for a in CQ_CTL_ARMS)
+        and not any(r.get(a, {}).get("verdict") == "NOT READ" for a in CQ_CTL_ARMS)
+    }
+    read = [r for r in ran if cq_ctl_seed_read(r)][:CQ_READ_N]
+    pooled = pooled_shuffled([r["cq.and"] for r in read])
+    sel = {}
+    for r in read:
+        sel[r["seed"]] = {}
+        for a in CQ_CTL_ARMS:
+            mine = r[a]["answers"]["INTACT"]
+            others = [_cross_acc(mine, r[b]["labels"]) for b in CQ_CTL_ARMS if b != a]
+            sel[r["seed"]][a] = _cross_acc(mine, r[a]["labels"]) - sum(others) / len(others)
+    out = {
+        "read_seeds": [r["seed"] for r in read],
+        "spent_seeds": [r["seed"] for r in ran],
+        "screened": sorted(r["seed"] for r in records if r.get("screened")),
+        "not_read": {
+            r["seed"]: {a: r.get(a, {}).get("verdict_reasons") for a in CQ_CTL_ARMS}
+            for r in ran
+            if not cq_ctl_seed_read(r)
+        },
+        "broken": broken,
+        "per_seed": {r["seed"]: {a: r[a]["verdict"] for a in CQ_CTL_ARMS} for r in read},
+        "met_reasons": {r["seed"]: {a: r[a]["verdict_reasons"] for a in CQ_CTL_ARMS} for r in read},
+        "accuracy": {r["seed"]: {a: r[a].get("accuracy") for a in CQ_CTL_ARMS} for r in read},
+        "dw": {r["seed"]: {a: r[a].get("dw") for a in CQ_CTL_ARMS} for r in read},
+        "not_and_signatures": {
+            r["seed"]: {a: r[a].get("null_signatures") for a in CQ_CTL_ARMS[1:]} for r in read
+        },
+        "selectivity": sel,
+        "pooled_shuffled": pooled,
+        "code_sha256": sha,
+        "label": cq_label(CQ_OUT_STEP),
+    }
+    if broken:
+        out["CONTROL"] = "VOID"
+    elif len(read) < CQ_READ_N or not pooled.get("passed"):
+        out["CONTROL"] = "NOT READ"
+    else:
+        ok = all(v == "MET" for row in out["per_seed"].values() for v in row.values())
+        out["CONTROL"] = "MET" if ok else "NOT MET"
+    return out
+
+
 # ---- posed-channel positive control (design 7e, settled in 7d; block 11526-11533, SEEDS.md line 158) ----
 # A CONSTRUCTED population end to end: plain constructed parts (bound only so the composite has parts; their own
 # answers are never read) and a constructed Q with one unit per label, out one-hot on that label, every keyed
@@ -1830,6 +1922,37 @@ def cq_and(a_xor, a_twin):
     return CQ_GOAL if a_xor == CQ_GOAL and a_twin == CQ_GOAL else CQ_GREET
 
 
+# 7p (B+): the taught cell maps over the parts' (xor, twin) answers; RR is never taught or read. Each arm's
+# per-part net dw signature at >= 2 credit steps: -1 = the NOT_AND sign, +1 = the opposite, 0 = below 2 steps
+# (measured on exposed fixture 9901, planted path: and -3/-3 steps, projx -3/+1, projt 0/-4, nand +4/+4).
+CQ_MAPS = {
+    "cq.and": lambda x, t: cq_and(x, t),
+    "cq.projx": lambda x, t: x,
+    "cq.projt": lambda x, t: t,
+    "cq.nand": lambda x, t: CQ_GREET if (x, t) == (CQ_GOAL, CQ_GOAL) else CQ_GOAL,
+}
+CQ_SIGNATURES = {
+    "cq.and": {"ii.xor": -1, "ii.twin": -1},
+    "cq.projx": {"ii.xor": -1, "ii.twin": 0},
+    "cq.projt": {"ii.xor": 0, "ii.twin": -1},
+    "cq.nand": {"ii.xor": 1, "ii.twin": 1},
+}
+CQ_CTL_ARMS = ("cq.and", "cq.projx", "cq.projt", "cq.nand")
+
+
+def cq_signature_ok(dw, step, want):
+    """Per-part dw against a signature: +-1 = that sign with |dw| >= 2 steps; 0 = |dw| < 2 steps."""
+    if not (isinstance(step, float) and step > 0.0):
+        return False
+    for p, w in want.items():
+        big = abs(dw[p]) >= 2 * step
+        if w == 0 and big:
+            return False
+        if w != 0 and not (big and (dw[p] > 0) - (dw[p] < 0) == w):
+            return False
+    return True
+
+
 def cq_tshuf_delivery(delivered, shift=CQ_SHIFT):
     """-> the answer-shuffled delivery over the distinct pairs in read order: pair j receives pair
     (j + shift) % n's delivered answers. Refuses an empty list."""
@@ -1847,14 +1970,17 @@ CQ_Q_DEPENDENT = (
 )  # failing = NOT MET, never NOT READ
 
 
-def cq_seed_met(rec, planted_role="NOT_AND"):
+def cq_seed_met(rec, planted_role="NOT_AND", problem_id="cq.and"):
     """One cq.and seed under MET r3 (7m, folding both readers) -> (verdict, reasons). NOT READ only for
     causes that do not depend on Q: parts not exact on every item (before teach and at read), part release
     (a)/(b)/(d), restored or consistent false, or the learner-free label screen (the shifted delivery's
     AND equals the labels). Every other failure, including Q's own preconditions (weights moved, out
     positive, TSHUF material) and a lost role, is NOT MET with its reason. MET iff: INTACT is the truth;
     TSHUF follows the shift; INTACT differs from NEUTER, RESET and TSHUF; Q's role is the PLANTED role;
-    each part's net dw has the planted role's sign with |net dw| >= 2 credit steps (red-3 check 5)."""
+    each part's net dw has the planted role's sign with |net dw| >= 2 credit steps (red-3 check 5).
+    `problem_id` (7p): any arm of CQ_MAPS; its map replaces AND in the screen and TSHUF clause, and its
+    CQ_SIGNATURES entry replaces sign_by_role (cq.and's entry is exactly the clause above)."""
+    fn = CQ_MAPS[problem_id]
     why = []
     pre = rec.get("preconditions") or {}
     if not rec.get("parts_exact"):
@@ -1863,14 +1989,13 @@ def cq_seed_met(rec, planted_role="NOT_AND"):
         if not pre.get(k):
             why.append(f"precondition {k} failed")
     labels, delivered, ans = rec["labels"], rec["delivered"], rec["answers"]
-    tshuf_truth = [cq_and(*d) for d in cq_tshuf_delivery(delivered)]
+    tshuf_truth = [fn(*d) for d in cq_tshuf_delivery(delivered)]
     if tshuf_truth == list(labels):
         why.append("the shifted delivery's AND equals the true labels on every pair")
     if why:
         return "NOT READ", why
     intact = ans["INTACT"]
     step = rec.get("credit_step")
-    want = CQ_ROLES[planted_role]
     clauses = {k: bool(pre.get(k)) for k in CQ_Q_DEPENDENT}
     clauses.update(
         {
@@ -1880,30 +2005,27 @@ def cq_seed_met(rec, planted_role="NOT_AND"):
             "intact_ne_neuter": list(intact) != list(ans["NEUTER"]),
             "intact_ne_reset": list(intact) != list(ans["RESET"]),
             "intact_ne_tshuf": list(intact) != list(ans["TSHUF"]),
-            "sign_by_role": isinstance(step, float)
-            and step > 0.0
-            and all(
-                (rec["dw"][p] > 0) - (rec["dw"][p] < 0) == want and abs(rec["dw"][p]) >= 2 * step
-                for p in Q_PARTS
-            ),
+            "sign_by_role": cq_signature_ok(rec["dw"], step, CQ_SIGNATURES[problem_id]),
         }
     )
     failed = [k for k, ok in clauses.items() if not ok]
     return ("MET" if not failed else "NOT MET"), failed
 
 
-def cq_tshuf_screen(seed):
-    """7m fold (plan HIGH 2): the learner-free label screen (G10 `tshuf_ok`) -> True iff the AND of the
-    shifted TRUE part labels differs from the true cq.and labels on at least one read pair."""
+def cq_tshuf_screen(seed, problem_id="cq.and"):
+    """7m fold (plan HIGH 2): the learner-free label screen (G10 `tshuf_ok`) -> True iff the arm's map of
+    the shifted TRUE part labels differs from its map of the true part labels on at least one read pair
+    (7p: per arm; cq.and's labels are its map of the part labels, so the cq.and screen is unchanged)."""
     from snn_data_lake.readout.taught_problems import PROBLEMS
 
-    problem = PROBLEMS["cq.and"]
+    problem = PROBLEMS["cq.and"]  # the pairs and the future stream are the same for every arm
+    fn = CQ_MAPS[problem_id]
     order = list(dict.fromkeys(problem.items_in_order(seed, "future")))
     delivered = [
         tuple(PROBLEMS[p].label(seed, x) for p, x in problem.part_items(it)) for it in order
     ]
-    labels = [problem.label(seed, it) for it in order]
-    return [cq_and(*d) for d in cq_tshuf_delivery(delivered)] != labels
+    labels = [fn(*d) for d in delivered]
+    return [fn(*d) for d in cq_tshuf_delivery(delivered)] != labels
 
 
 CQ_PLANTED_ROLE = "NOT_AND"  # G10 r3.1: Q's out is born on GREET, so the role is planted NOT_AND
@@ -2225,6 +2347,7 @@ def main(argv=None):
         "--posed-control": (PC_SEEDS, "posed-control", posed_control_seed, read_pc),
         "--cq-pc": (CQ_PC_SEEDS, "cq-pc", cq_pc_seed, read_cq_pc),
         "--cq-counted": (D2_CONF + D2_RESERVE, "cq-counted", cq_counted_seed, read_cq_counted),
+        "--cq-ctl": (CQ_CTL_SEEDS, "cq-ctl", cq_ctl_seed, read_cq_ctl),
     }
     flags = [a for a in argv[:1] if a in modes]  # the mode is the FIRST argument, never a value
     if any(m in argv[1:] for m in modes):
@@ -2297,9 +2420,10 @@ def main(argv=None):
     with log_f:
         log_f.write(json.dumps(header, sort_keys=True) + "\n")
         for s in seeds:
-            if block_kind == "cq-counted" and sum(map(cq_seed_read, records)) >= CQ_READ_N:
+            stop_read = {"cq-counted": cq_seed_read, "cq-ctl": cq_ctl_seed_read}.get(block_kind)
+            if stop_read and sum(map(stop_read, records)) >= CQ_READ_N:
                 break  # 7m: the reserve is spent only until 8 seeds are READ
-            if cq and s in CQ_SCREENED:  # 7m: the committed label screen; never run, reported
+            if cq and s in CQ_SCREENED | CQ_CTL_SCREENED:  # 7m: the committed screen; never run
                 records.append({"seed": s, "screened": True})
                 log_f.write(json.dumps(records[-1], sort_keys=True) + "\n")
                 continue
