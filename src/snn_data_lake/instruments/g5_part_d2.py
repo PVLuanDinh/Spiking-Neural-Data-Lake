@@ -629,7 +629,7 @@ def _label_free(ep):
     return tuple(Turn(t.text, t.role, None) for t in ep)
 
 
-def _open_composite(brain, seed):
+def _open_composite(brain, seed, problem_id=D2_PROBLEM):
     """Open c1d's problems together on the seed's ledger BEFORE the first part is posed (G3 composite
     budget, PR 23 53e49181b + 5964ac1ef): every member opens at `first`, never at beta; n_codes from the
     same seed pose_taught uses. -> the ledger's composite row, copied into the record. A member that never
@@ -648,18 +648,18 @@ def _open_composite(brain, seed):
     ledger.values = taught_values()  # as pose_taught sets it
     try:
         ledger.open_composite(
-            D2_PROBLEM,
-            [(p, PROBLEMS[p].n_teach_codes(seed)) for p in (*Q_PARTS, D2_PROBLEM)],
+            problem_id,
+            [(p, PROBLEMS[p].n_teach_codes(seed)) for p in (*Q_PARTS, problem_id)],
         )
     finally:
         ledger.values = before
-    return _composite_record(ledger)
+    return _composite_record(ledger, problem_id)
 
 
-def _composite_record(ledger):
+def _composite_record(ledger, problem_id=D2_PROBLEM):
     """The composite row plus each member's open budget, n_codes, state and spend (G3 condition: every
     budget is `first`, evidenced per member, never beta)."""
-    row = ledger.composite(D2_PROBLEM)
+    row = ledger.composite(problem_id)
     members = {}
     for p in row["members"]:
         r = ledger.ledger(p)
@@ -674,7 +674,7 @@ def _composite_record(ledger):
     return {**row, "member_rows": members, "first": taught_values().first}
 
 
-def _bind_q(brain, seed, *, w0=Q_W0, n_units=Q_UNITS, m_out=Q_M_OUT):
+def _bind_q(brain, seed, *, w0=Q_W0, n_units=Q_UNITS, m_out=Q_M_OUT, problem_id=D2_PROBLEM):
     """Bind the composite actor Q (c1d over Q_PARTS) with `n_units` units BORN through the admission door
     (birth rows in the grower's ledger, ids above every id ever born) and every keyed source `part:label`
     attached to every unit at weight `w0` -> the actor."""
@@ -683,10 +683,11 @@ def _bind_q(brain, seed, *, w0=Q_W0, n_units=Q_UNITS, m_out=Q_M_OUT):
     from snn_data_lake.readout import posed_problem as pp
     from snn_data_lake.readout.taught_problems import PROBLEMS
 
-    problem = PROBLEMS[D2_PROBLEM]
+    problem = PROBLEMS[problem_id]
     labels = list(brain.brain._ixn.responses)
     ledger = brain.grower.ledger
-    ledger.open_problem(problem.id, problem.n_teach_codes(seed))
+    if ledger.composite(problem.id) is None:  # a compose Q opens only through open_composite
+        ledger.open_problem(problem.id, problem.n_teach_codes(seed))
     first = 1 + max([r["unit_id"] for r in ledger.units()] or [-1])
     units = tuple(
         GrownUnit(first + i, (Q_W_IN,) * 52, 0.5, 12, 1, (0.0,) * len(labels))
@@ -1136,6 +1137,259 @@ def composite_dev(
         except D2Refused as exc:
             rec["refused"] = str(exc)
         except LedgerError as exc:  # COMPOSITE_BUDGET_MISMATCH / a refused open: the seed is VOID
+            rec["void"] = str(exc)
+        finally:
+            brain.close()
+            del brain
+            gc.collect()
+    rec["wall_s"] = round(time.monotonic() - t0, 1)
+    return rec
+
+
+# ---- the compose driver (cq.and / cq.null; G2 2.19, G10 design r2): items paired by `items_in_order` -------
+CQ_PROBLEMS = ("cq.and", "cq.null")
+
+
+def cq_parts_exact(brain, seed, problem):
+    """G10 r1 item 2 / 2.19.8 item 3: each part's cold held read equals its LABEL on every one of its
+    items (in the 8 teach pairs of `seed`) -> {part: [(item, answer, label)], "exact": bool}."""
+    from snn_data_lake.readout.taught_problems import PROBLEMS, part_episode
+
+    out, ok = {}, True
+    items = {
+        part: sorted(
+            {
+                x
+                for item in problem.items(seed, "teach")
+                for (q, x) in problem.part_items(item)
+                if q == part
+            }
+        )
+        for part in problem.parts
+    }
+    for part, xs in items.items():
+        rows = []
+        for x in xs:
+            ans = brain._g9_actors[part].read_held([tuple(t) for t in part_episode(part, x)])
+            rows.append((list(x), ans, PROBLEMS[part].label(seed, x)))
+            ok = ok and ans == rows[-1][2]
+        out[part] = rows
+    out["exact"] = ok
+    return out
+
+
+def teach_q_compose(brain, seed, problem, n=Q_TEACHES):
+    """Teach Q `n` episodes of its own teach stream; each Q episode is paired with the parts' label-free
+    episodes of ITS item (`items_in_order`, 2.19.1), never by index modulo length. -> (actor, items)."""
+    import math
+
+    from snn_data_lake.readout.taught_problems import part_episode
+
+    epochs = math.ceil(n / len(problem.items(seed, "teach")))
+    q_eps = [ep for epoch in problem.teach_epochs(seed, epochs) for ep in epoch]
+    items = problem.items_in_order(seed, "teach", epochs=epochs)
+    if len(q_eps) != len(items):
+        raise D2Refused("items_in_order and teach_epochs disagree in length")
+    for i in range(n):
+        q = brain._g9_actors[problem.id]
+        brain.learn_part_d_episode(
+            problem.id,
+            q_eps[i],
+            neuron_mask=[True] * len(q.reader.learner.neurons),
+            return_mask=[True] * len(q.port.rows),
+            return_neutered=False,
+            part_turns=[part_episode(part, x) for part, x in problem.part_items(items[i])],
+        )
+        _no_fault(brain, seed, "teach Q")
+    return brain._g9_actors[problem.id], items[:n]
+
+
+def cq_read(brain, actor, seed, problem, *, weights=None, shift=None):
+    """Q's posed re-attempt on the future split, learning OFF, cold held reads (rolled back), with the
+    parts' cold answers delivered PER ITEM. `shift` (TSHUF): pair j of the distinct pairs in first-pass
+    read order is delivered pair (j + shift)'s answers, the same pairing on every pass (r2 item 2).
+    -> {"pairs", "labels", "delivered", "answers" (one per distinct pair), "consistent", "events"}."""
+    from snn_data_lake.readout.taught_problems import Turn, part_episode
+
+    episodes = list(problem.episodes(seed, "future"))
+    items = problem.items_in_order(seed, "future")
+    if len(episodes) != len(items):
+        raise D2Refused("items_in_order and the future episodes disagree in length")
+    order = list(dict.fromkeys(items))  # the distinct pairs, first-pass read order
+    delivered = {
+        it: tuple(
+            brain._g9_actors[part].read_held([tuple(t) for t in part_episode(part, x)])
+            for part, x in problem.part_items(it)
+        )
+        for it in order
+    }
+    sent = dict(delivered)
+    if shift is not None:
+        sent = {it: delivered[order[(j + shift) % len(order)]] for j, it in enumerate(order)}
+    snap = actor.snapshot()
+    got = {it: [] for it in order}
+    labels = {}
+    try:
+        if weights is not None:
+            for k, _s, _t in _keyed(actor):
+                actor.port.weights[k] = float(weights)
+        for it, ep in zip(items, episodes, strict=True):
+            seen = [Turn(t.text, t.role, None) for t in ep]
+            got[it].append(actor.read_held([tuple(t) for t in seen], parts=list(sent[it])))
+            labels[it] = ep[-1].label
+    finally:
+        actor.rollback(snap)
+    return {
+        "pairs": [[list(x), list(t)] for x, t in order],
+        "labels": [labels[it] for it in order],
+        "delivered": [list(delivered[it]) for it in order],
+        "sent": [list(sent[it]) for it in order],
+        "answers": [got[it][0] for it in order],
+        "consistent": all(len(set(v)) == 1 for v in got.values()),
+        "events": sum(len(v) for v in got.values()),
+    }
+
+
+def cq_role_and_dw(actor, m_out=Q_M_OUT):
+    """Q's single unit's out role (AND = votes GOAL, NOT_AND = votes GREET, None) and, per part,
+    w[part:GOAL] - w[part:GREET] on that unit."""
+    from snn_data_lake.readout.posed_problem import SOURCE_SEP, out_role
+
+    labels = list(actor.factory["labels"])
+    (u,) = actor.units
+    k = out_role(u.out, m_out)
+    role = None if k is None else {"GOAL": "AND", "GREET": "NOT_AND"}.get(labels[k])
+    w = {(s, t): actor.port.weights[i] for i, s, t in _keyed(actor)}
+    dw = {
+        part: w[(f"{part}{SOURCE_SEP}GOAL", u.unit_id)] - w[(f"{part}{SOURCE_SEP}GREET", u.unit_id)]
+        for part in Q_PARTS
+    }
+    return role, dw
+
+
+def compose_dev(
+    seed,
+    problem_id="cq.and",
+    *,
+    units=135,
+    epochs=8,
+    w0=Q_W0,
+    teaches=Q_TEACHES,
+    n_units=Q_UNITS,
+    reader_code=D2_READER,
+):
+    """DEV ONLY until the counted D2 amendment: `compose_preflight` first, the parts grown by G3 under
+    `reader_code` on Q's own composite ledger, the release preconditions (parts exact on every item
+    before Q's teach and at Q's read; T131's (a), (b), (d) per part), Q (cq.and or cq.null) bound with
+    born units, taught by item, and read in four arms by item -> a record with `cq_seed_met` (cq.and) or
+    the null's signatures + LEAK (cq.null)."""
+    import gc
+    import time
+
+    from snn_data_lake.engine.brain import make_brain
+    from snn_data_lake.growth.growth_loop import LedgerError
+    from snn_data_lake.readout.taught_problems import PROBLEMS, compose_preflight, cq_cell
+    from snn_data_lake.substrate import home
+
+    if problem_id not in CQ_PROBLEMS or n_units != 1:
+        raise D2Refused(
+            f"compose_dev reads {CQ_PROBLEMS} with one Q unit, got {problem_id!r}, {n_units}"
+        )
+    rec = {
+        "seed": seed,
+        "problem_id": problem_id,
+        "kind": "compose-dev",
+        "preflight": sorted(compose_preflight()),
+        "w0": w0,
+        "w_in": Q_W_IN,
+        "teaches": teaches,
+        "part_epochs": epochs,
+        "part_reader_code": reader_code,
+    }
+    why = [w for p in Q_PARTS for w in counted_d2_blockers(p, (seed,))]
+    if why:
+        raise D2Refused("; ".join(why))
+    problem = PROBLEMS[problem_id]
+    t0 = time.monotonic()
+    twins = {
+        p: shuffled_twin_accuracy(seed, p, units=units, epochs=epochs, reader_code=reader_code)
+        for p in Q_PARTS
+    }
+    with home.throwaway_home():
+        home.require_isolated_home()
+        brain = make_brain(seed=seed, persist=True)
+        try:
+            rec["composite_budget"] = _open_composite(brain, seed, problem_id)
+            rec["parts"] = {}
+            for p in Q_PARTS:
+                state = _pose_part(
+                    brain, p, seed, units=units, epochs=epochs, reader_code=reader_code
+                )
+                rec["parts"][p] = {"state": state.state, "units": len(brain._g9_actors[p].units)}
+            rec["part_release"] = {}
+            for p in Q_PARTS:
+                answers, labels, margins = _part_held(brain, seed, p)
+                rec["part_release"][p] = part_release(answers, labels, margins, twins[p][0])
+                rec["part_release"][p]["shuffled_outside_share"] = twins[p][1]
+            rec["parts_exact_before"] = cq_parts_exact(brain, seed, problem)
+            q = _bind_q(brain, seed, w0=w0, n_units=n_units, problem_id=problem_id)
+            w_bind = [q.port.weights[k] for k, _s, _t in _keyed(q)]
+            q, taught_items = teach_q_compose(brain, seed, problem, teaches)
+            rec["taught_cells"] = sorted({cq_cell(it) for it in taught_items})
+            rec["max_dw"] = max(
+                abs(q.port.weights[k] - w) for (k, _s, _t), w in zip(_keyed(q), w_bind)
+            )
+            rec["max_out"] = max(max(u.out) for u in q.units)
+            rec["role"], rec["dw"] = cq_role_and_dw(q)
+            taught = [q.port.weights[k] for k, _s, _t in _keyed(q)]
+            reads = {
+                "INTACT": cq_read(brain, q, seed, problem),
+                "NEUTER": cq_read(brain, q, seed, problem, weights=0.0),
+                "RESET": cq_read(brain, q, seed, problem, weights=w0),
+                "TSHUF": cq_read(brain, q, seed, problem, shift=CQ_SHIFT),
+            }
+            _no_fault(brain, seed, "read Q")
+            rec["restored"] = [q.port.weights[k] for k, _s, _t in _keyed(q)] == taught
+            rec["parts_exact_at_read"] = cq_parts_exact(brain, seed, problem)
+            intact = reads["INTACT"]
+            rec.update(
+                pairs=intact["pairs"],
+                labels=intact["labels"],
+                delivered=[tuple(d) for d in intact["delivered"]],
+                answers={arm: r["answers"] for arm, r in reads.items()},
+                consistent={arm: r["consistent"] for arm, r in reads.items()},
+                accuracy={
+                    arm: sum(a == y for a, y in zip(r["answers"], intact["labels"], strict=True))
+                    / len(r["answers"])
+                    for arm, r in reads.items()
+                },
+            )
+            seq = [tuple(d) for d in intact["delivered"]]
+            rec["tshuf_effect"] = delivery_effect(
+                q, seq, cq_tshuf_delivery(seq), q.reader.learner.tau
+            )
+            rec["preconditions"] = {
+                "parts_release": all(r["passed"] for r in rec["part_release"].values()),
+                "weights_moved": rec["max_dw"] > GATE_FLOOR,
+                "out_positive": rec["max_out"] > 0.0,
+                "tshuf_material": rec["tshuf_effect"]["material"],
+                "restored": rec["restored"],
+                "consistent": all(rec["consistent"].values()),
+            }
+            rec["parts_exact"] = (
+                rec["parts_exact_before"]["exact"] and rec["parts_exact_at_read"]["exact"]
+            )
+            if problem_id == "cq.and":
+                rec["verdict"], rec["verdict_reasons"] = cq_seed_met(rec)
+            else:
+                rec["null_signatures"] = cq_null_signatures(rec)
+                # 2.19.7 item 6 / 2.19.8 item 2: Q's reads are cold and learning-off (stateless), so a
+                # cq.null INTACT accuracy above 4/8 is a LEAK red (text or state reaching Q), never a result
+                rec["leak"] = rec["accuracy"]["INTACT"] > 0.5
+            rec["composite_budget_end"] = _composite_record(brain.grower.ledger, problem_id)
+        except D2Refused as exc:
+            rec["refused"] = str(exc)
+        except LedgerError as exc:
             rec["void"] = str(exc)
         finally:
             brain.close()
