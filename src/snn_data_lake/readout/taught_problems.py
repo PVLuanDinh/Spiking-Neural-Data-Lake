@@ -361,8 +361,9 @@ def growth_problem(pid):
 
 def is_growth_problem(problem):
     """A registered problem by IDENTITY, or a generated one admitted by id (amendment (l) L6: `pg.problem`
-    builds a new object per call, so a generated problem is compared by id, kind and every field against a
-    fresh `pg.problem(id)`: an edited field or an instance-level method override is refused)."""
+    builds a new object per call, so a generated problem is compared by id, kind and every field, type-exact,
+    against a fresh `pg.problem(id)`: an edited field, an always-equal subclass or an instance-level method
+    override is refused; users of an admitted generated problem keep a fresh one, never the caller's)."""
     if PROBLEMS.get(problem.id) is problem:
         return True
     if (
@@ -371,7 +372,20 @@ def is_growth_problem(problem):
         or growth_refusal(problem.id) is not None
     ):
         return False
-    return vars(problem) == vars(pg.problem(problem.id))  # a doctored object is a custom factory
+    return _same(
+        vars(problem), vars(pg.problem(problem.id))
+    )  # a doctored object is a custom factory
+
+
+def _same(a, b):
+    """Exact equality: same type at every level (no subclass, so no `__eq__` of the caller's)."""
+    if type(a) is not type(b):
+        return False
+    if type(a) is dict:
+        return a.keys() == b.keys() and all(_same(a[k], b[k]) for k in a)
+    if type(a) in (tuple, list):
+        return len(a) == len(b) and all(_same(x, y) for x, y in zip(a, b, strict=True))
+    return a == b
 
 
 def teaching_sequence(problem, seed, epochs):

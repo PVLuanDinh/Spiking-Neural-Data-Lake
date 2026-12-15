@@ -65,3 +65,13 @@ so every generated id is still refused on every path.
   its intents commit). Module-level calls and aliased imports are outside the AST tests (A4 round 2): disclosed.
 - B5 round 2 (info): `budget_rule=None` on an already-marked home runs with the ledger's rules but no (n) label
   on receipts: part of the owed label work above.
+
+## Lens A round 3 (re-sign of SITE_CUSTOM REFUSED at f4c090d2b), folded
+- A's own doctoring passed `vars() ==`: always-equal int/tuple/str subclasses, and a change to the caller's object
+  after the adapter's check. Fold: `is_growth_problem` compares type-exact at every level (`_same`); the
+  generated adapter keeps a FRESH `pg.problem(id)`, never the caller's object (OwnedPartDReader keeps only the id
+  and re-resolves). Reds a07edd2a6 (lying int, lying tuple, lying element; fresh problem; Fold 4 on depth).
+- The round-2 line "an edited field ... is refused" held only for plain values until this fold.
+- Fold 4 compares every GrownUnit field (pre, depth and chain included).
+- The boot red (tests/test_g3_flat_first_budget.py N-R13) reads SOURCE only; it never boots on a corrupt ledger.
+  The marker step now closes the brain on any exception, not only LedgerError/EngineRefused.

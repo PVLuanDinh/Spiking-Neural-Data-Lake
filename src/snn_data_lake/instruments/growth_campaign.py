@@ -1613,12 +1613,17 @@ def c16g_cell(pid, seed, cell, *, epochs=EPOCHS):
     learner = _c16g_learner(seed)
     arm = ArmLearner(learner, pg.problem(pid), seed)
     arm._install(units)
-    # Fold 4: the installed segment IS the checked witness, outputs zeroed (never stripped under -O)
+    # Fold 4: the installed segment IS the planted units (the checked witness, outputs zeroed), every field
+    from dataclasses import fields
+
     if cell in ("WITNESS", "MASKED"):
 
         def shape(us):
-            return [
-                (u.unit_id, tuple(u.w_in), u.threshold, u.window, u.sign, tuple(u.out), u.active)
+            return [  # every GrownUnit field (lens A round 3), sequences as tuples
+                tuple(
+                    tuple(v) if isinstance(v, list | tuple) else v
+                    for v in (getattr(u, f.name) for f in fields(u))
+                )
                 for u in us
             ]
 

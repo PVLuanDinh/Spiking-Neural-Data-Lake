@@ -608,6 +608,10 @@ class CarriedLakeEngine:
                 self.brain.close()
                 self.brain = None
                 raise EngineRefused(f"budget_rule: {exc}") from exc
+            except BaseException:  # any other failure of the marker step: the brain is closed too
+                self.brain.close()
+                self.brain = None
+                raise
         self.generation = g
         apply_settings(self.brain, self.settings, self.apply_settings)
         previous = in_process_growth()

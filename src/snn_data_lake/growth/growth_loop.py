@@ -1839,13 +1839,15 @@ class CanonicalGrowthAdapter:
     @staticmethod
     def _identity_check(problem):
         """Refuses anything but one of the CANONICAL_PROBLEMS objects (the closed identity list; the
-        raise line is byte-pinned, tests/test_taught_problems_home.py SITE_ADAPTER)."""
+        raise line is byte-pinned, tests/test_taught_problems_home.py SITE_ADAPTER); returns the problem
+        the adapter keeps."""
         from snn_data_lake.readout import taught_problems as tp
 
         if type(problem) is not tp.Problem or not any(
             problem is tp.PROBLEMS[pid] for pid in CANONICAL_PROBLEMS
         ):
             raise ValueError("registered ii.xor/ii.twin/c1d problem required")
+        return problem
 
     def __init__(self, learner, problem, *, seed, allowed_block=SEED_BLOCK):
         # Check the namespace BEFORE any Problem access or schedule RNG.
@@ -1871,7 +1873,7 @@ class CanonicalGrowthAdapter:
             raise ValueError("canonical post time required")
         if tuple(learner.responses) != tuple(_IXN_INTENTS):
             raise ValueError("canonical response order required")
-        self._identity_check(problem)
+        problem = self._identity_check(problem)
 
         reader = Reader(learner, history=False)
         epochs = list(problem.teach_epochs(seed, 1))
@@ -2680,6 +2682,7 @@ class GeneratedGrowthAdapter(CanonicalGrowthAdapter):
 
     @staticmethod
     def _identity_check(problem):
+        from snn_data_lake.readout import problem_generator_pure as pg
         from snn_data_lake.readout import taught_problems as tp
 
         if type(problem) is not tp.Problem or problem.kind != "gen":
@@ -2689,6 +2692,7 @@ class GeneratedGrowthAdapter(CanonicalGrowthAdapter):
             why = "the object differs from pg.problem(id) (a custom factory)"
         if why is not None:
             raise ValueError(f"(l)-admitted generated problem required: {why}")
+        return pg.problem(problem.id)  # fresh: a later change to the caller's object is never read
 
 
 def main():
