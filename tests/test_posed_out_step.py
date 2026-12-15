@@ -64,7 +64,7 @@ def test_r_default_absent_key_is_byte_identical_and_out_step_1_matches_it(monkey
     assert base[:3] == one[:3]
 
 
-@pytest.mark.parametrize("rule", ["plain", "1b"])
+@pytest.mark.parametrize("rule", ["plain", "1a", "1b"])
 def test_r_x2_doubles_the_out_deposit_and_leaves_the_reader_deposit_unchanged(monkeypatch, rule):
     w1, out1, stats1, step1, _ = _run(monkeypatch, None, rule)
     w2, out2, stats2, _, _ = _run(monkeypatch, 2.0, rule)
@@ -82,7 +82,8 @@ def test_r_x2_doubles_the_out_deposit_and_leaves_the_reader_deposit_unchanged(mo
 
 
 def test_r_x2_on_the_one_deposit_body_is_exactly_twice_from_zero():
-    # reward_deltas is (lr * d) * e: a power-of-two d scale is exact in floating point
+    # supporting check, NOT a red (lens D): passes before out_step too; reward_deltas is
+    # (lr * d) * e, so a power-of-two d scale is exact in floating point
     with _private_brain() as (brain, _):
         _, _, q = _three_marked(brain, "plain", w_target=0.8)
         g = _labels(brain).index("GOAL")
