@@ -171,11 +171,12 @@ Q4 keep SHAM, unrelated family binding.
 
 Carry here goes through readout weights only (a held reader selected, or cloned as a warm start), read over the
 reservoir's phi of a fixed pool. It does not join units into the reservoir, write grown units to a G3 ledger, form a
-composite or use a posed reader. So it AVOIDS: F5-NULL-CARRY (PR 102 04c0774ad: an earlier problem's joined units stay
-below the pool's spike threshold on later texts; this loop carries nothing through joined units), one composite per
+composite or use a posed reader. So it AVOIDS: whether joined-unit carry reaches a later problem (G3's F5 read, PR 102: a null on
+ii.xor -> ii.twin at one brain seed, while other fixture pairs do move a later reader's features; fixture-scoped, and
+moving features is reach, not a shown benefit; this loop carries nothing through joined units), one composite per
 ledger, BETA unset, and gate 10's held_silence / O4 scoped units (none of them is on this path). It NEEDS: the
 reservoir unchanged between the tasks a reader is carried across (any join or encoder swap unbinds every held reader,
 section 3), so it cannot yet run beside live G3 growth; and the reservoir arm's few-shot gap (grid-io section 4) is
-inherited: carried readers over phi may help little if phi itself is hard to read from a few demos. When G3's v2 gain
-law makes joined-unit carry measurable, growing reservoir units for grid tasks (section 6 item 2) becomes the second
+inherited: carried readers over phi may help little if phi itself is hard to read from a few demos. When G3's reach read shows
+joined-unit carry helps, growing reservoir units for grid tasks (section 6 item 2) becomes the second
 carry channel, read with its own arm.
