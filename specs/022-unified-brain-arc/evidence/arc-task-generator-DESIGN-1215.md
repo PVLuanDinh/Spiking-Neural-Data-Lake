@@ -174,3 +174,18 @@ exception-swallowed imports are flagged).
 (3x3). The free fill symbol of a shift inside C stands for map_before (its colour is fitted). Gate edits: REGIONS,
 `run_selfchecks.py`, dormancy EXEMPT row, move gate 365. "17 base moves" in section 10 corrected to 16 (identity, 7
 other symmetries, 4 fill shifts, 4 wrap shifts).
+
+Build folds (lens A + lens B code reads on 03f623bc0, both CONFIRM WITH CHANGES; applied):
+- Leakage within a call: each accepted task's demo grids join `learned` as the call proceeds (lens B measured 11 of
+  60 sets repeating an earlier demo before the fix); red (e) plants teach, earlier scored, lower-level and fixture
+  grids; new red checks 30 seeds x 2 levels.
+- Pre-drop hits are counted on draws passing rules 1-3, before the leak check (as section 9 says).
+- A2 programs come in seeded shuffled blocks of 10 (stream `arc.gen.order:...`); the examinee view carries an opaque
+  id (`task-<crc32>`), never the level, seed or index.
+- `predrop_rate(level, stream, seed, draws)` is the p0 draw of the A0/A1 prereg (draws passing rules 1-3, no drop).
+- `symbolic_ceiling(tasks)` = full-DSL `arc_solver` with `time_budget=None`, node budget recorded (A2 seed 1: 12 of
+  20, the 8 shift tasks missed as expected).
+- Baselines: most-common-colour fill restored (design rule 4); random draws from the demo OUTPUT colours; baseline
+  seed `arc.gen.baseline:{stream}:{level}:{seed}:{draw}` recorded per task.
+- Reds: (a) compares JSON bytes; (b) 10 tasks per level plus a raw-draw agreement check of C against the second
+  implementation; (d) asserts exactly one baseline redraw; (f) AST-scans every module outside `instruments/`.

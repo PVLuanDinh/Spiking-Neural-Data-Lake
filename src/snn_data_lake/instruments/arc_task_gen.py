@@ -7,7 +7,7 @@ demos and test inputs only (A0/A1 pre-registration section 6).
 
 Families: A1 = one injective colour map on the colours present (>= 2 changed), 2x2-3x3; A2 = one of 10 programs
 (rot90, rot180, rot270, flip_h, flip_v, transpose, and four unit shifts with fill 0) on 3x3 with >= 30% background,
-drawn round-robin so n = 20 gives 2 per program.
+drawn round-robin in seeded shuffled blocks of 10 so n = 20 gives 2 per program.
 
 Acceptance (order 1, 2, 3, 5, 4, 6):
   1 determinacy within C = map o word o (fill colour): word = up to 3 of 16 moves (identity, the 7 other symmetries of
@@ -206,7 +206,7 @@ def _draw(level, rng, index):
         bg = None
     else:
         shape = (3, 3)
-        program = A2_PROGRAMS[index % len(A2_PROGRAMS)]
+        program = A2_PROGRAMS[index]
         palette = [0] * 5 + rng.sample(range(1, 10), 3)
         bg = BG_FLOOR
     grids = [_grid(rng, shape, palette, bg) for _ in range(DEMOS + 1)]
@@ -260,8 +260,8 @@ def canonical_id(program):
     return f"{zlib.crc32(json.dumps(outs).encode()):08x}"
 
 
-def baselines(demos, test_in, palette, rng):
-    """name -> two attempts. 'demo_colour_map' is A1's in-family ceiling."""
+def baselines(demos, test_in, rng):
+    """name -> two attempts. 'demo_colour_map' is A1's in-family ceiling. Random draws from the demo output colours."""
     m = _fit([i for i, _ in demos], [o for _, o in demos])
     cmap = (
         None
@@ -269,10 +269,15 @@ def baselines(demos, test_in, palette, rng):
         else _apply_map(test_in, m)
     )
     h, w = len(test_in), len(test_in[0])
+    colours = [v for _, o in demos for row in o for v in row]
+    palette = sorted(set(colours))
+    common = max(palette, key=lambda v: (colours.count(v), -v))
     rand = [tuple(tuple(rng.choice(palette) for _ in range(w)) for _ in range(h)) for _ in range(2)]
+    fill = tuple(tuple(common for _ in range(w)) for _ in range(h))
     return {
         "echo": [test_in, test_in],
         "constant": [demos[0][1], demos[0][1]],
+        "most_common_fill": [fill, fill],
         "random_palette": rand,
         "demo_colour_map": [cmap, cmap],
     }
@@ -281,48 +286,78 @@ def baselines(demos, test_in, palette, rng):
 CEILINGS = {"A1": ("demo_colour_map",), "A2": ()}
 
 
+NAMES = ("echo", "constant", "most_common_fill", "random_palette", "demo_colour_map")
+
+
+def _order(level, stream, seed, n):
+    """A1: task index; A2: the 10 programs in seeded shuffled blocks of 10 (round-robin, not given by position)."""
+    if level == "A1":
+        return list(range(n))
+    rng = random.Random(f"arc.gen.order:{stream}:{level}:{seed}")
+    out = []
+    while len(out) < n:
+        block = list(range(len(A2_PROGRAMS)))
+        rng.shuffle(block)
+        out += block
+    return out[:n]
+
+
+def _passes_1_3(level, rng, index):
+    """Draw until rules 1-3 pass (order 1, 2, 3); returns (draw, redraws by rule) or raises at the cap."""
+    redraws = dict.fromkeys(("rule1", "rule2", "rule3"), 0)
+    for _ in range(REDRAW_CAP):
+        program, demos, test_in, test_out, _palette = _draw(level, rng, index)
+        if not rule_1(program, demos, test_in, test_out):
+            redraws["rule1"] += 1
+        elif not rule_2(program, demos, test_in, test_out):
+            redraws["rule2"] += 1
+        elif not rule_3(demos, test_in):
+            redraws["rule3"] += 1
+        else:
+            return (program, demos, test_in, test_out), redraws
+    raise GenRefused(f"REFUSED: redraw cap {REDRAW_CAP} hit at {level} index {index}")
+
+
+def _baseline_hits(level, stream, seed, draw_no, demos, test_in, test_out):
+    bseed = f"arc.gen.baseline:{stream}:{level}:{seed}:{draw_no}"
+    hits = {k: test_out in v for k, v in baselines(demos, test_in, random.Random(bseed)).items()}
+    return bseed, hits
+
+
 def generate(level, stream, seed, n, learned=()):
     """n accepted tasks for `level` from stream f"arc.gen.{stream}:{level}:{seed}". Returns (tasks, report).
 
-    `tasks` = ARC JSON dicts with an "id"; `report` (scorer side) holds programs, canonical ids, baseline pre-drop
-    rates (on draws that passed rules 1-3), ceiling counts, redraws per rule and |C|."""
+    `tasks` = ARC JSON dicts with an "id"; `report` (scorer side) holds programs, canonical ids, baseline hits on
+    the draws that passed rules 1-3 (before the leak check), baseline seeds, ceilings, redraws per rule and |C|.
+    `learned` = grids presented with learning on before this read; each accepted task's demo grids are added to it
+    as the call proceeds, so a later task's test grid never repeats an earlier task's demo (design section 10)."""
     if level not in LEVELS:
         raise GenRefused(f"REFUSED: level {level!r} not in {LEVELS}")
     learned = {_tup(g) for g in learned}
     rng = random.Random(f"arc.gen.{stream}:{level}:{seed}")
-    names = ("echo", "constant", "random_palette", "demo_colour_map")
-    pre = dict.fromkeys(names, 0)
+    pre = dict.fromkeys(NAMES, 0)
     pre_n = 0
-    redraws = dict.fromkeys(("rule1", "rule2", "rule3", "baseline", "leak"), 0)
+    redraws = dict.fromkeys(("rule1", "rule2", "rule3", "leak", "baseline"), 0)
     tasks, programs = [], []
-    for t in range(n):
+    for t, index in enumerate(_order(level, stream, seed, n)):
         for _ in range(REDRAW_CAP):
-            program, demos, test_in, test_out, palette = _draw(level, rng, t)
-            if not rule_1(program, demos, test_in, test_out):
-                redraws["rule1"] += 1
-                continue
-            if not rule_2(program, demos, test_in, test_out):
-                redraws["rule2"] += 1
-                continue
-            if not rule_3(demos, test_in):
-                redraws["rule3"] += 1
-                continue
-            if test_in in learned or test_out in learned:
-                redraws["leak"] += 1
-                continue
-            base_rng = random.Random(f"arc.gen.baseline:{level}:{seed}:{t}:{pre_n}")
-            hits = {
-                k: test_out in v for k, v in baselines(demos, test_in, palette, base_rng).items()
-            }
+            (program, demos, test_in, test_out), r13 = _passes_1_3(level, rng, index)
+            for k, v in r13.items():
+                redraws[k] += v
+            bseed, hits = _baseline_hits(level, stream, seed, pre_n, demos, test_in, test_out)
             pre_n += 1
             for k, hit in hits.items():
                 pre[k] += hit
+            if test_in in learned or test_out in learned:
+                redraws["leak"] += 1
+                continue
             if any(hit for k, hit in hits.items() if k not in CEILINGS[level]):
                 redraws["baseline"] += 1
                 continue
             break
         else:
             raise GenRefused(f"REFUSED: redraw cap {REDRAW_CAP} hit at {level} task {t}")
+        learned.update(g for pair in demos for g in pair)
         tid = f"{stream}-{level}-{seed}-{t:03d}"
         tasks.append(
             {
@@ -341,6 +376,7 @@ def generate(level, stream, seed, n, learned=()):
                 "id": tid,
                 "program": program if isinstance(program, str) else sorted(program.items()),
                 "canonical": canonical_id(program),
+                "baseline_seed": bseed,
             }
         )
     report = {
@@ -358,10 +394,41 @@ def generate(level, stream, seed, n, learned=()):
     return tasks, report
 
 
-def examinee_view(task):
-    """What the examinee is handed: demos and test inputs only."""
+def predrop_rate(level, stream, seed, draws):
+    """The p0 draw (A0/A1 prereg section 2): `draws` draws that pass rules 1-3, every baseline's pass@2 hit count on
+    them. No drop, no leak check. The caller takes the best non-ceiling baseline and its upper bound."""
+    rng = random.Random(f"arc.gen.{stream}:{level}:{seed}")
+    order = _order(level, stream, seed, draws)
+    hits = dict.fromkeys(NAMES, 0)
+    for d in range(draws):
+        (_p, demos, test_in, test_out), _r = _passes_1_3(level, rng, order[d])
+        for k, hit in _baseline_hits(level, stream, seed, d, demos, test_in, test_out)[1].items():
+            hits[k] += hit
     return {
-        "id": task["id"],
+        "level": level,
+        "stream": stream,
+        "seed": seed,
+        "draws": draws,
+        "hits": hits,
+        "ceilings": list(CEILINGS[level]),
+    }
+
+
+def symbolic_ceiling(tasks, node_budget=4000):
+    """The full-DSL `arc_solver` ceiling (machine-independent: no wall-clock budget); never the engine's number."""
+    from snn_data_lake.reasoning.arc_bench import score_task
+    from snn_data_lake.reasoning.arc_solver import make_solver
+
+    solver = make_solver(node_budget=node_budget, time_budget=None)
+    solved = [t["id"] for t in tasks if score_task(solver, t)]
+    return {"solved": len(solved), "of": len(tasks), "node_budget": node_budget, "ids": solved}
+
+
+def examinee_view(task):
+    """What the examinee is handed: demos and test inputs only, under an opaque id."""
+    opaque = f"task-{zlib.crc32(('arc.gen.opaque:' + task['id']).encode()):08x}"
+    return {
+        "id": opaque,
         "train": task["train"],
         "test": [{"input": t["input"]} for t in task["test"]],
     }

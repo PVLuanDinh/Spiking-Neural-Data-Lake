@@ -4,7 +4,10 @@ Red (b) re-checks with a SECOND implementation of the primitives written here on
 nested lists, so a shared bug cannot pass both.
 """
 
+import ast
+import json
 import pathlib
+import random
 
 import pytest
 
@@ -102,21 +105,35 @@ def _task(t):
 
 def test_a_determinism():
     for lv in G.LEVELS:
-        assert G.generate(lv, "scored", 7, 6) == G.generate(lv, "scored", 7, 6)
+        one = json.dumps(G.generate(lv, "scored", 7, 6), sort_keys=True).encode()
+        assert one == json.dumps(G.generate(lv, "scored", 7, 6), sort_keys=True).encode()
     assert G.generate("A1", "scored", 7, 4)[0] != G.generate("A1", "teach", 7, 4)[0]
 
 
 @pytest.mark.parametrize("level", G.LEVELS)
 def test_b_independent_recheck(level):
-    tasks, report = G.generate(level, "scored", 3, 4)
+    tasks, _ = G.generate(level, "scored", 3, 10)
     for t in tasks:
         demos, ti, to = _task(t)
         assert outputs_2(demos, ti) == {to}  # rule 1 by the second implementation
         assert to != ti and all(o != to and o != i for i, o in demos)  # rule 2
-        seen = {(r, c, v) for i, _ in demos for r, row in enumerate(i) for c, v in enumerate(row)}
+        cells = [
+            {(r, c): v for r, row in enumerate(i) for c, v in enumerate(row)} for i, _ in demos
+        ]
         assert any(
-            (r, c, v) not in seen for r, row in enumerate(ti) for c, v in enumerate(row)
-        )  # rule 3
+            all(d.get((r, c)) != v for d in cells)
+            for r, row in enumerate(ti)
+            for c, v in enumerate(row)
+        )
+
+
+@pytest.mark.parametrize("level", G.LEVELS)
+def test_b_checker_agrees_on_raw_draws(level):
+    """C's outputs equal the second implementation's on raw draws (accepted or refused)."""
+    rng = random.Random("test.raw")
+    for k in range(12):
+        _p, demos, ti, _to, _pal = G._draw(level, rng, k % len(G.A2_PROGRAMS))
+        assert G.test_outputs(demos, ti) == outputs_2(demos, ti)
 
 
 def test_c_ambiguous_refused():
@@ -138,28 +155,22 @@ def test_c_fill_vs_wrap_refused():
 
 
 def test_d_baseline_solvable_dropped(monkeypatch):
-    """A task a non-ceiling baseline solves is dropped (planted: random guesses the truth)."""
-    monkeypatch.setattr(G, "REDRAW_CAP", 50)
-    truth = {}
-    real_r1 = G.rule_1
+    """A non-ceiling baseline hit drops the task (planted hit on the first draw only)."""
+    truth, calls = {}, []
+    real_hits = G._baseline_hits
 
-    def r1(program, demos, ti, to):
-        truth["out"] = to
-        return real_r1(program, demos, ti, to)
+    def planted(level, stream, seed, draw_no, demos, ti, to):
+        bseed, hits = real_hits(level, stream, seed, draw_no, demos, ti, to)
+        calls.append(draw_no)
+        truth["first"] = truth.get("first", to)
+        if draw_no == 0:
+            hits["random_palette"] = True
+        return bseed, hits
 
-    monkeypatch.setattr(G, "rule_1", r1)
-    monkeypatch.setattr(
-        G,
-        "baselines",
-        lambda d, ti, p, r: {
-            "echo": [ti, ti],
-            "constant": [ti, ti],
-            "random_palette": [truth["out"], ti],
-            "demo_colour_map": [ti, ti],
-        },
-    )
-    with pytest.raises(G.GenRefused, match="redraw cap"):
-        G.generate("A2", "scored", 1, 1)
+    monkeypatch.setattr(G, "_baseline_hits", planted)
+    tasks, rep = G.generate("A2", "scored", 1, 1)
+    assert rep["redraws"]["baseline"] == 1 and calls == [0, 1]
+    assert G._tup(tasks[0]["test"][0]["output"]) != truth["first"]
 
 
 def test_h_a1_ceiling_never_drops():
@@ -171,28 +182,62 @@ def test_h_a1_ceiling_never_drops():
 
 def test_e_leakage_refused():
     tasks, _ = G.generate("A2", "scored", 9, 5)
+    teach, _ = G.generate("A2", "teach", 9, 3)
+    lower, _ = G.generate("A1", "scored", 9, 3)
+    fixture = [[1, 2], [3, 4]]
     learned = [t["test"][0]["input"] for t in tasks] + [t["test"][0]["output"] for t in tasks]
+    learned += [d[k] for t in teach + lower for d in t["train"] for k in ("input", "output")]
+    learned.append(fixture)
     again, rep = G.generate("A2", "scored", 9, 5, learned=learned)
     assert rep["redraws"]["leak"] > 0
     bad = {G._tup(g) for g in learned}
-    assert all(
-        G._tup(t["test"][0]["input"]) not in bad and G._tup(t["test"][0]["output"]) not in bad
-        for t in again
-    )
+    for t in again:
+        assert (
+            G._tup(t["test"][0]["input"]) not in bad and G._tup(t["test"][0]["output"]) not in bad
+        )
+
+
+def test_e_within_call_demos_are_learned():
+    """A later task's test grid never repeats an earlier task's demo grid (design section 10)."""
+    for level in G.LEVELS:
+        for seed in range(30):
+            tasks, _ = G.generate(level, "scored", seed, 20)
+            seen = set()
+            for t in tasks:
+                for g in (t["test"][0]["input"], t["test"][0]["output"]):
+                    assert G._tup(g) not in seen, (level, seed, t["id"])
+                seen.update(G._tup(d[k]) for d in t["train"] for k in ("input", "output"))
 
 
 def test_f_examinee_paths_do_not_import_generator():
+    """No module outside instruments/ imports the generator."""
     src = pathlib.Path(G.__file__).resolve().parents[1]
-    for rel in ("readout/grid_answer.py", "engine/brain.py"):
-        p = src / rel
-        if p.exists():
-            assert "arc_task_gen" not in p.read_text(encoding="utf-8"), rel
+    offenders = []
+    for p in src.rglob("*.py"):
+        if p.parent.name == "instruments":
+            continue
+        for node in ast.walk(ast.parse(p.read_text(encoding="utf-8"))):
+            names = []
+            if isinstance(node, ast.Import):
+                names = [a.name for a in node.names]
+            elif isinstance(node, ast.ImportFrom):
+                names = [node.module or ""] + [a.name for a in node.names]
+            if any("arc_task_gen" in n for n in names):
+                offenders.append(str(p))
+    assert not offenders
 
 
 def test_f_examinee_view_strips_outputs():
     t = G.generate("A1", "scored", 2, 1)[0][0]
     v = G.examinee_view(t)
     assert "output" not in v["test"][0] and v["train"] == t["train"]
+    assert v["id"].startswith("task-") and "A1" not in v["id"]
+
+
+def test_predrop_counts_rule_1_3_draws():
+    rep = G.predrop_rate("A1", "predrop", 0, 30)
+    assert rep["draws"] == 30 and rep["hits"]["demo_colour_map"] == 30
+    assert rep == G.predrop_rate("A1", "predrop", 0, 30)
 
 
 def test_g_shift_round_trip_and_fill():

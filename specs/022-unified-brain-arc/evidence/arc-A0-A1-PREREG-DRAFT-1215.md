@@ -25,10 +25,12 @@ target, keep engine gates"). Generator: `arc-task-generator-DESIGN-1215.md` r2 (
 
 ## 2. Fixed baselines and k (drawn once, before any brain read)
 
-- Baselines: echo, constant (first demo output), random from the demo palette (seeded per task), all at pass@2,
+- Baselines: echo, constant (first demo output), most-common-colour fill, random from the demo output colours
+  (seeded per draw), all at pass@2,
   through the same runner and scorer as the brain. The demo colour map is A1's program: a CEILING, printed beside k,
   never p0.
-- p0 draw: 200 tasks from stream `arc.gen.predrop:A1:0` (used for nothing else), after generator rules 1-3; the best
+- p0 draw: 200 tasks from stream `arc.gen.predrop:A1:0` (used for nothing else) via `arc_task_gen.predrop_rate`, draws passing
+  generator rules 1-3; the best
   baseline is chosen on this same draw; p0 = its one-sided 95% Clopper-Pearson upper bound. Recorded once, committed
   with its sha before any brain read.
 - k = max(10, the smallest k with P(X >= k | n = 20, p0) <= 0.05).
