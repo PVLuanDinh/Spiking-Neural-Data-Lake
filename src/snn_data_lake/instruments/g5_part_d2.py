@@ -1342,7 +1342,7 @@ def cq_read(brain, actor, seed, problem, *, weights=None, shift=None, split="fut
     episodes = list(problem.episodes(seed, split))
     items = problem.items_in_order(seed, split)
     if len(episodes) != len(items):
-        raise D2Refused("items_in_order and the future episodes disagree in length")
+        raise D2Refused(f"items_in_order and the {split} episodes disagree in length")
     order = list(dict.fromkeys(items))  # the distinct pairs, first-pass read order
     delivered = {
         it: tuple(
