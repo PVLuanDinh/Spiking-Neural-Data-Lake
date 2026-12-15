@@ -122,8 +122,8 @@ class Adapter:
         return {
             "role": role,
             "dw": dw,
-            "parts_exact": "planted (by construction)",
-            "part_reads": "planted (by construction)",  # B4: a measured P4b red needs grown parts  # a measured value only once parts grow (B3b/F5)
+            "parts_exact": "planted (by construction)",  # measured only once parts grow (B3b/F5)
+            "part_reads": "planted (by construction)",  # B4: a measured P4b red needs grown parts
             "restored": self.restored,
             "release": "planted",
             "teaches": self.teaches,
