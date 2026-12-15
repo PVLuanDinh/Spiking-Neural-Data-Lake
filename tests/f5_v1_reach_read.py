@@ -274,15 +274,21 @@ def main(argv):
         if argv[1:] == ["--all"]
         else [(int(argv[1]), argv[2], argv[3])]
     )
+    log = out / "ROWS.sha256"
     for seed, p, r in jobs:
         f = out / f"{seed}_{p}_{r}.json"
-        if f.exists():
-            continue
+        logged = log.exists() and any(
+            line.endswith(f"  {f.name}") for line in log.read_text().splitlines()
+        )
+        if logged:
+            continue  # an unlogged row on disk never entered the record: re-run, same seed+cell
         row = run_cell(seed, p, r)
         text = json.dumps(row, sort_keys=True)
-        f.write_text(text)
-        with open(out / "ROWS.sha256", "a") as log:  # each row's sha, appended as it is written
-            log.write(f"{hashlib.sha256(text.encode()).hexdigest()}  {f.name}\n")
+        tmp = f.with_suffix(".tmp")
+        tmp.write_text(text)
+        os.replace(tmp, f)
+        with open(log, "a") as fh:  # each row's sha, appended after the atomic write
+            fh.write(f"{hashlib.sha256(text.encode()).hexdigest()}  {f.name}\n")
         print(seed, p, r, row.get("wall_s"), flush=True)  # counts and timing only
 
 

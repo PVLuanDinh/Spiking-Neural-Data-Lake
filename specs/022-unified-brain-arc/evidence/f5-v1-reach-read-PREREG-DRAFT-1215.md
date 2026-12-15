@@ -122,7 +122,7 @@ disjoint seeds; substitute-seed exclusions restored; (a)/(b) disagreement seeds 
 
 ## 8. Runner pin (before the first claimed seed)
 
-RUNNER-PIN: tests/f5_v1_reach_read.py sha256 64a339789b1c30d31bf870e27fc1f63054d3faccde81f74a7927fda7e60900ed. Built at 87869292c (cc18aa35...), lens A+B build review CONFIRM
+RUNNER-PIN (superseded by sec 8.1): tests/f5_v1_reach_read.py sha256 64a339789b1c30d31bf870e27fc1f63054d3faccde81f74a7927fda7e60900ed. Built at 87869292c (cc18aa35...), lens A+B build review CONFIRM
 WITH CHANGES / MATCHES WITH GAPS, 7 findings folded: feed_restored compares values to a deep snapshot (red); REACH_COLUMNS
 refusal when the zero swap would miss P's columns or reader order differs (red); REACH_R2_FAULT after make_brain; the
 zero-births match is "needs a population with units"; a row with births and no instrument check is refused at read
@@ -130,3 +130,10 @@ zero-births match is "needs a population with units"; a row with births and no i
 refuses rows that differ from that log (red). Reds tests/test_f5_v1_reach_read.py: 12 pass; mutants (live-home check,
 feed restore, seed check, rule 1 of 3, plant) each killed. Reds run cells only at BRAIN_SEED (9900); a mutant run
 executed one cell at 9900 (already used). No claimed seed has run.
+
+### 8.1 Re-pin after the A+B re-confirm (CONFIRM WITH CHANGES / MATCHES WITH GAPS, write path only)
+
+RUNNER-PIN: tests/f5_v1_reach_read.py sha256 ebb54014c393fbf7715cdf2b1ceda6254dbfb3a17aa19e0bb362dded72e18e4c. Rows are written atomically (tmp + os.replace), then their
+sha is appended to OUT/ROWS.sha256. On resume a logged row is skipped; a row on disk with no log line never entered the
+record and is re-run on the same seed and cell (same rule as REACH_R2_FAULT); a logged row whose sha differs is refused
+at --read. Red added (stub run_cell, no seed runs): 13 pass.

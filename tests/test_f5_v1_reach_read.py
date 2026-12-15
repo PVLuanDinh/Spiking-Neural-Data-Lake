@@ -168,3 +168,26 @@ def test_the_read_refuses_rows_that_differ_from_the_append_only_sha_log(tmp_path
     with pytest.raises(rr.ReachRefused, match="sha log"):
         rr.main([str(tmp_path), "--read"])
     assert not (tmp_path / "READ.json").exists()
+
+
+def test_an_unlogged_row_on_disk_is_re_run_and_a_logged_one_is_skipped(tmp_path, monkeypatch):
+    """Re-confirm 1-2: a crash between the row write and the log append leaves an unlogged row;
+    resume re-runs that cell on the same seed (stub, no seed runs) and skips logged ones."""
+    rr = _runner()
+    monkeypatch.delenv("PYTEST_CURRENT_TEST", raising=False)
+    calls = []
+
+    def stub(seed, p, r):
+        calls.append((seed, p, r))
+        return {"seed": seed, "P": p, "R": r}
+
+    monkeypatch.setattr(rr, "run_cell", stub)
+    f = tmp_path / "9380_ii.xor_c1d.json"
+    f.write_text("torn")
+    rr.main([str(tmp_path), "9380", "ii.xor", "c1d"])
+    assert calls == [(9380, "ii.xor", "c1d")] and f.read_text() != "torn"
+    rr.main([str(tmp_path), "9380", "ii.xor", "c1d"])
+    assert len(calls) == 1  # logged now: skipped
+    f.write_text('{"changed": 1}')
+    with pytest.raises(rr.ReachRefused, match="sha log"):
+        rr.main([str(tmp_path), "--read"])
