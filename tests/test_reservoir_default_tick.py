@@ -29,7 +29,20 @@ def _force(b, phase, n):
     return out
 
 
-def test_every_wake_percept_ticks_the_reservoir_once(brain):
+@pytest.fixture
+def fresh_brain():
+    """Its own brain: the shared module brain's counts depend on which tests ran before (the PC's
+    selected battery ran the bad-percept cases first, 2026-12-14: refusals 5, not 0)."""
+    with throwaway_home():
+        from snn_data_lake.engine.brain import make_brain
+
+        b = make_brain(seed=0, persist=False)
+        yield b
+        b.close()
+
+
+def test_every_wake_percept_ticks_the_reservoir_once(fresh_brain):
+    brain = fresh_brain
     seen = []
     orig = brain.brain.tick
 

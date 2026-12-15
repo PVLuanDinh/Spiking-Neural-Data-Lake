@@ -440,6 +440,8 @@ def test_learned_return_changes_brains_own_next_answer_untrained_and_random_do_n
     Choose a single rank coordinate with a known train/evaluation distinction.
     A zero-born return learns via actual canonical anti-causal R-STDP, then
     enables a previously silent grown output in the actual chat learner.
+    Under P11b every chat-side read here NAMES the actor: the test installs its
+    context itself, since the owner publishes none to unnamed chat.
     """
     from snn_data_lake.growth.grown_code import GrownUnit
     from snn_data_lake.instruments import inseparable_mapping as im
@@ -476,14 +478,16 @@ def test_learned_return_changes_brains_own_next_answer_untrained_and_random_do_n
             for uid in (0, 1)
         ]
         _, _, actor = _bind(brain, population=units, routing=routing)
+        brain.brain._ixn._g9_context = actor_context(actor)
         assert brain.brain._ixn.route_text(query) == baseline
         # Use actual frozen teaching episodes until a genuine wrong-answer
         # scalar reaches the real return receiver; do not assign a reward.
         _teach(brain, actor, episode)
         assert max(actor.port.weights) > 0.0, "the real learning positive must move return weights"
+        brain.brain._ixn._g9_context = actor_context(actor)
         intact = brain.brain._ixn.route_text(query)
         actor.return_neutered = True
-        brain._g9_publish_context(actor)
+        brain.brain._ixn._g9_context = actor_context(actor)
         neutered = brain.brain._ixn.route_text(query)
         assert intact == target and neutered == baseline, {
             "intact": intact,
@@ -527,7 +531,7 @@ def test_learned_return_changes_brains_own_next_answer_untrained_and_random_do_n
         brain.brain._ixn._g9_context = random_context
         assert brain.brain._ixn.route_text(query) == baseline
         actor.return_neutered = False
-        brain._g9_publish_context(actor)
+        brain.brain._ixn._g9_context = None
 
 
 def _malformed_teaches(actor):

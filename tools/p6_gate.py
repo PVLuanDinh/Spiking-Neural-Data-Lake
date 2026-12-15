@@ -197,6 +197,8 @@ import tempfile
 from collections import defaultdict
 from pathlib import Path, PurePosixPath
 
+from snn_data_lake.gates import ast_cache
+
 # --------------------------------------------------------------------------------------------------
 # What counts as "the workspace". Two bus classes. (Until 2026-08-12 this set also carried
 # WorkspaceBroadcast, the one wrapper that owned a bus instance and re-exported it under a different
@@ -843,7 +845,7 @@ def walk(root, overlay=None):
             continue  # the overlay decides this file's fate below
         try:
             with open(path, encoding="utf-8") as fh:
-                trees[relpath] = ast.parse(fh.read(), filename=path)
+                trees[relpath] = ast_cache.parse(fh.read(), filename=path)
         except (SyntaxError, UnicodeDecodeError) as exc:
             failures.append((relpath, type(exc).__name__))
 
@@ -858,7 +860,7 @@ def walk(root, overlay=None):
             continue
         if not on_disk:
             n_found += 1
-        trees[relpath] = ast.parse(src, filename=f"<overlay:{relpath}>")
+        trees[relpath] = ast_cache.parse(src, filename=f"<overlay:{relpath}>")
 
     class_module = {}
     instances = defaultdict(list)  # relpath -> [(token, class, lineno)]
@@ -1933,7 +1935,7 @@ def verify_roles(root):
             problems.append(f"{relpath}: declared {role} but the file does not exist")
             continue
         with open(full, encoding="utf-8") as fh:
-            tree = ast.parse(fh.read(), filename=full)
+            tree = ast_cache.parse(fh.read(), filename=full)
         names = {n.name for n in ast.walk(tree) if isinstance(n, (ast.ClassDef, ast.FunctionDef))}
         if role == "BUS" and not (names & WORKSPACE_CLASSES):
             problems.append(f"{relpath}: declared BUS but defines no workspace class")
