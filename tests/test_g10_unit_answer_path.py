@@ -592,7 +592,9 @@ def test_r_publish_composite_refused_the_chat_context_is_cleared_after_a_composi
         assert named["problem_id"] == "ii.xor"  # a plain part has a named-read context
         brain.brain._ixn._g9_context = named  # installed by hand, as a named read does
         brain.read_part_d_episode(Q, _read_episode(), part_turns=[_read_episode()] * 2, **_masks(q))
-        assert brain.brain._ixn._g9_context is None  # the composite event leaves chat none
+        # holds after ANY posed event under P11b, so it does not test the composite rule;
+        # the next line pins that rule (lens B re-check fold)
+        assert brain.brain._ixn._g9_context is None
         assert brain._g9_actor_context(q, posed_problem.actor_context) is None  # never published
         with pytest.raises(PosedRefused, match="PUBLISH_COMPOSITE_REFUSED"):
             posed_problem.actor_context(q)

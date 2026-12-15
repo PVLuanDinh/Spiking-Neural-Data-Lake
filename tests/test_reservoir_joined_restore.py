@@ -204,7 +204,13 @@ def test_on_the_journal_path_the_record_rows_become_the_pool_history_only_when_e
     with pytest.raises(ValueError, match=want):
         B.restore_reservoir(forged, SEED, joins=rows, pool_tag=TAG)
 
-    for key, value in (("pre_row", [0] * len(rows[0]["pre_row"])), ("repoint", "planted")):
+    # 2026-12-15 lens A re-check fold: the row's identity keys too (a forged unit_id was adopted)
+    for key, value in (
+        ("pre_row", [0] * len(rows[0]["pre_row"])),
+        ("repoint", "planted"),
+        ("unit_id", 999),
+        ("schema", "x"),
+    ):
         forged = json.loads(json.dumps(rec))
         forged["joins"][0][key] = value
         want = rf"disagrees with the record's join row \(\['{key}'\]"

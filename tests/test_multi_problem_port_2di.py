@@ -411,7 +411,9 @@ def test_admission_on_a_shared_population_is_refused():
 def test_chat_publishes_the_operated_actors_segment_only():
     """Dated 2026-12-15 (P11b merge, origin/main bd479a81a): the posed door publishes no context to
     unnamed chat any more; the segment rule is read on the named chat-side read's context
-    (`Brain._g9_actor_context`) of the actor each event operated, on the shared population."""
+    (`Brain._g9_actor_context`) of the actor each event operated, on the shared population. The
+    actor is picked by name, so which actor chat follows is moot under P11b and not tested here;
+    only the segment the context carries is (lens B re-check fold)."""
     from snn_data_lake.readout.posed_problem import actor_context
 
     def named(pid):

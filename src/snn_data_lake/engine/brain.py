@@ -401,8 +401,10 @@ def _journal_holds_structure(rows, pool_tag):
 
 
 #: The keys of a join row a record and its journal must agree on (lens A fold, 2026-12-15): its
-#: identity (n, sign, seed, params) and every key the join stream draws, the coin's marker included
-#: (a row carrying REPOINT_RULE was drawn coin-off). A batched journal replay appends nothing to
+#: identity (n, sign, seed, params, and the row's unit_id, pool, schema, unit_crc, model: a forged one
+#: would be adopted into `pool.joins` and carried to the next record; lens A re-check fold) and every
+#: key the join stream draws, the coin's marker included (a row carrying REPOINT_RULE was drawn
+#: coin-off). A batched journal replay appends nothing to
 #: `pool.joins`, so the record's rows become the restored pool's history only once each equals its
 #: journal row on all of these.
 _RECORD_JOIN_KEYS = (
@@ -417,6 +419,11 @@ _RECORD_JOIN_KEYS = (
     "matched",
     "encoder_row",
     "repoint",
+    "unit_id",
+    "pool",
+    "schema",
+    "unit_crc",
+    "model",
 )
 
 
