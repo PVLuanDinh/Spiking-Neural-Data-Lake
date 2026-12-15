@@ -567,7 +567,6 @@ def _served_sitting(brain, seed, budget, teach_ticks, served, inp, out, take):
     if {"teach_schedule", "diagnosis", "epochs", "served"} & set(kw):
         raise EngineRefused("the served pose names no schedule, diagnosis, epochs or served")
     ledger = brain.grower.ledger
-    before = sum(u["problem_id"] == pid for u in ledger.units())
     feed = ServedFeed(take, inp, out, budget, teach_ticks)
     schedule = ScorerSchedule(job=job, n_codes=SERVED_N_CODES[pg.parse(pid)[0]], feed=feed)
     feed.start()
@@ -582,10 +581,12 @@ def _served_sitting(brain, seed, budget, teach_ticks, served, inp, out, take):
         feed.abandon()
         feed.join(timeout=5)
         raise
-    feed.join()
+    feed.join(timeout=60)  # the scorer closed: take returns at once
+    if feed.worker.is_alive():
+        raise EngineRefused("the served scorer worker did not end after the scorer closed")
     if feed.error is not None:
         raise EngineRefused(f"the served scorer worker failed: {feed.error!r}") from feed.error
-    units = sum(u["problem_id"] == pid for u in ledger.units()) - before
+    units = sum(u["problem_id"] == pid for u in ledger.units())  # N9: all born this sitting
     return {
         "acked": feed.acked,
         "ticks": budget.spent,

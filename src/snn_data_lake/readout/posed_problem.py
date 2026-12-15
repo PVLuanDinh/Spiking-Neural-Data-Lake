@@ -975,7 +975,8 @@ def posed_source(value):
             "teach_cap: a positive int, exactly with reader_teach label_margin_v1 or pa1_band_v1",
         )
         if "teach_cap" in f:
-            served = (f.get("engine_binding") or {}).get("schedule") == SCORER_V1
+            carrier = f.get("engine_binding")
+            served = type(carrier) is dict and carrier.get("schedule") == SCORER_V1
             cap = (
                 served_teach_cap(f["problem_id"])  # G3 (m) r4 R2': never the problem's items
                 if served

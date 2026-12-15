@@ -1991,6 +1991,10 @@ class CanonicalGrowthAdapter:
                 self.problem.id not in owner._g9_actors,
                 "SERVED: scorer_v1 binds an id never bound on this home",
             )
+            _need(  # lens B: the port's shared-admit judge reads other problems' texts and labels
+                not owner._g9_port_mode,
+                "SERVED: no served sitting on a multi-problem-port Brain",
+            )
         else:
             _need(
                 type(teach_schedule) is tuple
@@ -2394,17 +2398,12 @@ class CanonicalGrowthAdapter:
         from snn_data_lake.readout.interaction_learning import text_features
 
         learner = self.learner
-
-        def frozen_items():
-            # G3 (m) r3 R3: read at EACH draw, so a served adapter's items are the served pairs then
-            items = []
-            for text, label in zip(self._texts, self._labels, strict=True):
-                ranks = tuple(learner.encode(text_features(text, learner.n_in)))
-                drives = [learner._drive(n, list(ranks)) for n in learner.neurons]
-                onehot = [1.0 if c == label else 0.0 for c in learner.responses]
-                items.append((ranks, onehot, label_probabilities(drives)))
-            return items
-
+        items = []
+        for text, label in zip(self._texts, self._labels, strict=True):
+            ranks = tuple(learner.encode(text_features(text, learner.n_in)))
+            drives = [learner._drive(n, list(ranks)) for n in learner.neurons]
+            onehot = [1.0 if c == label else 0.0 for c in learner.responses]
+            items.append((ranks, onehot, label_probabilities(drives)))
         responses = (0.0,) * len(learner.responses)
         pid = self.problem.id
         counter = ordinal = 0
@@ -2417,7 +2416,7 @@ class CanonicalGrowthAdapter:
             # still advance); a journaled draw counter is the upgrade if a carried lake needs it
             counter = max(counter, ledger.next_unit_id())
             ordinal = max(ordinal, sum(r["problem_id"] == pid for r in ledger.units()))
-            units, items = [], frozen_items()
+            units = []
             for i in range(int(count)):
                 # a string stream key: no draw can land on a registered integer seed (the old
                 # `self.seed + counter` block check is moot; self.seed is checked at __init__)
@@ -2835,14 +2834,19 @@ class ServedGrowthAdapter(GeneratedGrowthAdapter):
         return bool(self._texts)
 
     def grown_source(self, ledger):
-        source = super().grown_source(ledger)
+        """r3 R3: each draw is a fresh base draw over the served pairs as they are then. Ids and stream
+        ordinals continue from the ledger's births (a batch refused before its birth rows is redrawn,
+        as for any new source)."""
 
         def served_source(count):
             if not self.has_served_epoch():  # r4 R3'
                 raise LedgerError("SERVED: no draw before one full served epoch")
-            return source(count)
+            return super(ServedGrowthAdapter, self).grown_source(ledger)(count)
 
         return served_source
+
+    def diagnose(self, band_margin=False):
+        raise LedgerError("SERVED: diagnosis is OFF on a served sitting (GATE10; r4 R2')")
 
     def _pull(self):
         msg, self._pending = (self._pending, None) if self._pending is not None else (None, None)
