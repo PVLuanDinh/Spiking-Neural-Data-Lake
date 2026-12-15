@@ -2029,22 +2029,24 @@ every read stays NOT READABLE.
 growth. Today it is held by `g10_pilot.read`'s refusals (E5_SHOWN, E8_BUILT, LIVENESS_BUILT, PRICE_BUILT all False).
 E5.2 (T6b) is the real precondition; N36.3 makes its absence fail closed in code.
 
-## 26. Dated amendment N37 (2026-12-15, r1, PRE-DATA, for A and B round 2): the in-sitting growth values G10 adopts (N36.2's cost line, values half)
+## 26. Dated amendment N37 (2026-12-15, r2, PRE-DATA, A and B round 2 CONFIRM WITH FOLDS, folded): the in-sitting growth values G10 adopts (N36.2's cost line, values half)
 
 Where N36, N31, N32 or E5 differ from this section, N37 rules for every `cap4d` sitting run on the engine path
 (the shift check's run 2, the N31 pilot, the N32 claim stream). Nothing above is edited. Source: G3 amendments
 (l), (m) r4 and (n) (PR 23 929c90b3d, `g3-generated-growth-AMENDMENTS-DRAFT-1215.md`), whose (m) point 8 / R11
 lists six values as G10's to decide. **N37 amends N36.2's "together":** these values are fixed here, ahead of and
 apart from the dated run-2 line, which still names the feasibility bar, cost line, worlds and seeds together.
-*(r1 folds lens round 1: A's REJECT (B1) and F1-F8; B's F1-F6.)*
+*(r1 folds lens round 1: A's REJECT (B1) and F1-F8; B's F1-F6. r2 folds round 2: A N1-N4, B's N37 folds.)*
 
 **N37.0 The chooser's setting must reach the examinee (A B1).** The writable setting (2b: `readout.learning_rate`,
 via `adopt_harness_settings`) sets the CHAT learner's rate. Under N37.1 the examinee is the posed actor, whose
 reader learner is pinned by its factory (`m_r == reader_d1(learner)`, which depends on the rate). Until a path
 from every 2b setting to the posed actor's reader learner exists, with a red and reconciled with the `m_r` pin (a
-G3 row; owed, asked of G3 with this amendment), every `cap4d` read whose lever is a setting is **INCONCLUSIVE BY
-DESIGN**: the shift check (a best-rate crossover), LIVENESS (E6.4), TUNED-FIXED and rung 2. `T6B_SHOWN` does not
-flip without that path. `teach_ticks` (E5.12') is re-measured on the posed-actor examinee before any sitting.
+G3 row; owed, asked of G3 with this amendment), the `cap4d` stream is **BLOCKED**: `T6B_SHOWN` does not flip
+(N37.8), no `cap4d` sitting runs, and no seed or world is drawn for it. This covers every `cap4d` read, those
+whose lever is a setting (the shift check, a best-rate crossover; LIVENESS E6.4; TUNED-FIXED; rung 2) and rung 1
+alike, since none can run. Reads are never run to produce a pre-declared INCONCLUSIVE. If G3 finds the path
+impossible, a new dated amendment, confirmed by A and B, decides what (if anything) the `cap4d` campaign may read. `teach_ticks` (E5.12') is re-measured on the posed-actor examinee before any sitting.
 `growth.batch_size` stays OFF the menu (2b: "no range until T6b binds it"); bringing it on is a new amendment.
 
 **N37.1 What the examinee is.** Under schedule `scorer_v1` a sitting's examinee answers every read turn AND is
@@ -2056,11 +2058,13 @@ only once `T6B_SHOWN` is set.
 
 **N37.2 What the examinee is told ((m) 8 (ii), R5).** By argv: the problem id, an admission seed, and the scorer
 job's HMAC. Admission seed, pinned: `lo + int.from_bytes(hmac_sha256(K, pid.encode("ascii"))[:8], "big") %
-(hi - lo)`, where K is a random key drawn by the driver once per RUN SEED, shared by every arm, both KEEP sides and
-the A/A forks of that seed (common random numbers), never given to the examinee, and written to the driver's
-store after the run for replay. [lo, hi) is a fresh sub-range of G3's SEED_BLOCK claimed on the board, its own
+(hi - lo)`, where K is 32 bytes from `secrets.token_bytes`, drawn by the driver once per RUN SEED, shared by every
+arm, both KEEP sides and the A/A forks of that seed (common random numbers), never given to the examinee.
+`sha256(K)` is written to the run log BEFORE the first sitting (K cannot be re-chosen); K itself is written to the
+driver's store after the run, for replay. The scorer job's HMAC (R5) uses its own key, never K or anything
+derived from K. hi - lo >= 1. Modulo bias at most (hi - lo) / 2^64, disclosed. [lo, hi) is a fresh sub-range of G3's SEED_BLOCK claimed on the board, its own
 per run (run 2, N31, N32), its size named in that run's dated line. Collisions between ids are allowed. Golden
-red on the formula. Disclosed: A/A pairs and KEEP sides share admission noise, so the A/A margin does not see it;
+red on the formula: K = 32 zero bytes, a fixed pid and range, the expected value pinned at build. Disclosed: A/A pairs and KEEP sides share admission noise, so the A/A margin does not see it;
 admission noise reaches the keep rule only through E6.5's REDRAW reversal rate (a new id, a new seed).
 
 **N37.3 What is charged to B (A F1, B F1).** B is section 2's hard tick budget. Each served teach turn is charged
@@ -2068,14 +2072,16 @@ admission noise reaches the keep rule only through E6.5's REDRAW reversal rate (
 `teach_ticks` to B before it runs (G3 (m) point 3) and reported as `replay_presentations`; per (m) r1 none exists
 today (`trace_train` is offline, never presented: this reconciles T6b design G-a/A4). Co-primary 1 counts only
 presentations the scorer served. `growth_evals` (offline trace_train work, known before each draw) is NOT
-converted to ticks: no per-eval price exists and one would be a new hand value. Its bound: at most 52 x k_max
-units per problem under (n). A sitting stopped by B before the presentation cap is censored at the cap (N35.5);
+converted to ticks: no per-eval price exists and one would be a new hand value. Bounds: units admitted are at
+most 52 x k_max per problem under (n); `growth_evals` per unit is set by G3's trace_train (no fixed G10 bound) and
+is reported, never assumed. A sitting stopped by B before the presentation cap is censored at the cap (N35.5);
 E8, E8' and E6.2 print B-stops and cap-stops apart, per arm and per key.
 
 **N37.3a Growth compute is guarded, not pooled (A F2, B F2).** `growth_evals` is a sitting-row field (non-negative
 int; missing refuses, as N36.3's contract). EXAM-sitting growth is neither training nor selection: it is its own
-guarded reading per sitting (units admitted, examinee CPU, `growth_evals`) with a margin from the E6.8 spread, read
-for both arms of every contrast. KEEP-sitting growth is selection compute; TRAIN growth is training compute.
+guarded reading per sitting (units admitted, examinee CPU, `growth_evals`), read for both arms of every contrast.
+E6.8 gains two margins, set from the pilot's spread like its others: per-EXAM-sitting examinee CPU and
+per-EXAM-sitting `growth_evals` (its units-admitted margin already exists). KEEP-sitting growth is selection compute; TRAIN growth is training compute.
 A co-primary win with a breach of that guard reads **INCONCLUSIVE ("bought with compute")**. LIVENESS (E6.4) is
 re-run with growth on. "Within the same compute budget" in the rung 1 and 2 sentences means TICKS only, with
 growth compute reported and guarded beside it. Red: the G10 path never sends CHARGE(n) (G3 R8).
@@ -2110,5 +2116,5 @@ for an earlier id. N36.2's run-2 line then names the feasibility bar, cost line,
 
 **N37.9 Owner notice (A).** Two lines go to Luan as notice (not a gate), worded by A and B: the `cap4d` exam
 now examines a per-problem posed actor, not the brain's chat learner; and "same compute budget" becomes ticks
-only, with growth compute reported and guarded beside it. Until N37.0's path exists, the `cap4d` campaign cannot
-claim a selector effect (rung 2 is INCONCLUSIVE by design there).
+only, with growth compute reported and guarded beside it; and "FROZEN" now means frozen settings, not frozen
+structure (every arm grows in TRAIN). Until N37.0's path exists, the `cap4d` stream does not run (N37.0).
