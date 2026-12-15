@@ -170,13 +170,32 @@ def test_c8_the_live_door_calls_the_bind_tie():
 
 
 def test_c9_open_composite_has_no_caller_outside_the_allow_list():
-    allowed = {"growth/growth_loop.py", "instruments/g5_part_d2.py"}
+    """G10 X1 B4 (exam design sec 12 B-5): readout/taught_problems.py is allowed ONLY inside
+    compose_preflight, whose probes open composites on a throwaway ledger and must each refuse."""
+    allowed = {"growth/growth_loop.py", "instruments/g5_part_d2.py", "readout/taught_problems.py"}
+    scoped = {"readout/taught_problems.py": "compose_preflight"}
     callers = set()
     for path in SRC.rglob("*.py"):
+        rel = path.relative_to(SRC).as_posix()
         tree = ast.parse(path.read_text(encoding="utf-8"))
         for node in ast.walk(tree):
             if isinstance(node, ast.Attribute) and node.attr == "open_composite":
-                callers.add(path.relative_to(SRC).as_posix())
+                callers.add(rel)
+        if rel in scoped:
+            inside = {
+                id(n)
+                for f in ast.walk(tree)
+                if isinstance(f, ast.FunctionDef) and f.name == scoped[rel]
+                for n in ast.walk(f)
+            }
+            stray = [
+                n.lineno
+                for n in ast.walk(tree)
+                if isinstance(n, ast.Attribute)
+                and n.attr == "open_composite"
+                and id(n) not in inside
+            ]
+            assert not stray, (rel, stray)
     assert callers <= allowed, callers - allowed
 
 
