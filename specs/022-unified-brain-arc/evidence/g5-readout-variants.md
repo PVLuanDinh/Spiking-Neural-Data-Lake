@@ -2708,3 +2708,36 @@ connection 6 in cross-actor form on cq.and only." Add "answer-specific" only und
 - **New pin.** `g5_part_d2.py` file sha256 (LF-normalised)
   d730a2ac53f959d536a5fe6eac51c557bcc359b162ec71fa918694fe56ed9ac7, which replaces 427c58c4... in CQ.10's
   commands. The run head is this line's commit. D2-PC': `--cq-pc 9544 9554 ... --board-ref "SEEDS.md line 168"`.
+
+### RESULT 2026-12-15 (D2-CQ): D2-PC' MET 11/11; counted PD-R4 on cq.and MET 8/8, answer-specific (read once)
+
+- **Runs.** Both runs were in the cloud from a clean head fe9b714c with file sha d730a2ac...; the live lake was
+  untouched in both. Records are in `g5-d2-cq-counted-1215/`.
+  - D2-PC' ran on 9544-9554 (SEEDS.md line 168): CQ-CONTROL MET on all 11 seeds. Records sha256 81815f52....
+  - The counted block was launched three times. Container restarts killed the 09:01Z and 09:43Z launches before any
+    seed record was written (empty files in `killed-0901/` and `killed-0943/`; SEEDS.md line 166 notes both). The third
+    launch ran 10:29Z-11:21Z. Records sha256 11d89643...; `pc_records_sha256` 81815f52....
+- **Seeds.** READ: 9528-9533, 9535 and 9536. 9534 was skipped by the committed label screen, and 9536 is the first
+  reserve seed, standing in for that screen skip (no seed was NOT READ). 9537-9543 are UNSPENT (9539 is screened).
+- **PD-R4 = MET.** All 8 READ seeds are MET with no failed clause. On every seed: INTACT 1.0; NEUTER 0.5; RESET 0.5;
+  TSHUF 0.0 on 9529, 9530, 9533 and 9536, and 0.5 on the other four. Pooled (c) over the 16 cq.and part cells is 0.531
+  (passes). No LEAK, and no broken null.
+- **Answer-specific = true.** All 8 nulls were EXERCISED, with neither signature, and the nulls' pooled (c) is 0.531
+  (passes). Disclosed: cq.null's parts grow from the same seed as cq.and's, so the nulls' pool repeats cq.and's part
+  cells and adds no independent check of the parts. Every null's INTACT accuracy is 0.5.
+- **Q's learning.** Every seed kept the planted role NOT_AND. Q settled to 8/8 between teach epochs 5 and 22 of 30
+  (first all-right epoch 10, 11, 5, 8, 14, 6, 13, 22), so the 240-teach risk did not bite here. Net dw is exactly
+  -0.15885 (3.0 credit steps of 0.05295) on both parts on every seed. That is the same value on every seed, so the vote
+  weights converge to a schedule-fixed value rather than a seed-specific one (report only). TSHUF materiality slot
+  share is 0.5-1.0.
+- **Sentence (CQ.9, with "answer-specific" per CQ.7).** "On fixture pools at seeds 9528-9533, 9535 and 9536 (9536 the
+  first reserve seed, for 9534 skipped by the committed label screen), a born-constructed cq.and unit whose role was
+  planted (NOT_AND, out born 0.3 on GREET, out step tuned x2) learned, over 240 label_1a teaches, a vote on its two
+  G3-grown, label-taught parts' delivered answers. On the 8 taught pairs, read cold, its posed re-attempt matched their
+  AND; on GG this came from the reader's prior while the unit stayed silent. Neutering, resetting or answer-shuffling
+  that cross-actor return changed its answers, and the matched null cq.null showed neither signature on any seed
+  (answer-specific). This credits connection 6 in cross-actor form on cq.and only." Labels: "role planted (NOT_AND),
+  vote learned, out step tuned (x2); label_1a, out term included, no margin floor; unclipped reader";
+  "born-constructed Q unit, G3-grown parts"; "the order code is the parts' reader only; Q reads by label_1a". AMD-5's
+  instrument limit applies. "Helps" against a no-return baseline is not claimed. Nothing about S0C1 or D1's tuning
+  cell.
