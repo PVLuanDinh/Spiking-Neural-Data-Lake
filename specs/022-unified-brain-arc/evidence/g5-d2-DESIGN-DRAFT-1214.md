@@ -1127,6 +1127,55 @@ null). A Hewitt-Liang control deals labels per TYPE: one fixed label per cell, w
 the right bar, or should selectivity carry a threshold? (3) Should the projection arms run on the same seeds as a new
 block only, or also re-read on 9528-9536 (spent; would need a dated exposure line)?
 
+## 7p. Reads of 7o (2026-12-15, two fresh reviewer subagents at f24fd185): joint recommendation B+ (pre-data; nothing run on a registered seed)
+
+**Corrections to 7o.** 7o's case against A is wrong, and both readers say so. COMPOSITE_OFFSETS (2, 2) makes Q a
+plain linear threshold over its parts' one-hot answers. With RR never taught or read, every labelling of the 3 cells
+is threshold-separable. The code lens measured this on exposed fixture 9901 (planted path, scratch, never counted):
+cq.and, projx, projt and the 3 maps that put GREET on GG all reach INTACT 1.0 by teach epoch 1-2 at the 7l pin. On
+projx, net dw is xor -0.159 and twin +0.053; on projt, xor 0 and twin -0.212 (credit step 0.0529). Role stays NOT_AND
+throughout. With 3 input types, AND is no more "structured" than any control map, so Hewitt-Liang selectivity does not
+carry over as a capacity result. What the arm measures is whether Q learns WHAT IT IS TAUGHT.
+
+**Joint recommendation (both readers): B+.**
+- **Arms**, each on its own Brain at the 7l pin, on a FRESH paired block (cq.and runs again on the same seeds):
+  - cq.and;
+  - cq.projx (label = ii.xor's label);
+  - cq.projt (label = ii.twin's label);
+  - cq.nand (GG GREET, GR and RG GOAL; this arm runs against the planted role, which needs the rule to raise weights
+    the other way).
+  A seed runs only if it passes the label screen for every arm. Spent 9528-9536 are not re-read.
+- **Per-problem rule** (the code lens found `cq_seed_met` AND-only: TSHUF uses cq_and, and sign_by_role needs both
+  parts):
+  - NOT READ causes as in CQ.4.
+  - MET per arm iff INTACT equals its own labels; TSHUF follows the arm's labelling of the shifted delivery; INTACT
+    differs from NEUTER, RESET and TSHUF; and the role stays planted.
+  - Per-part dw signature: projx has xor |net dw| >= 2 credit steps with the NOT_AND sign, and twin below 2; projt is
+    the mirror; cq.and has both at >= 2.
+  - cq.nand's signature is set by a pre-data constructed red at the pin.
+  - `cq_null_signatures` is reported per arm as a "not AND" mechanism check. The LEAK rule does NOT apply, because
+    these arms are meant to learn.
+- **Reachability.** Before any seed, a committed constructed red shows each arm reachable at the pin. An arm that is
+  not reachable is dropped by a dated line before data and is reported.
+- **CONTROL-MET** iff every arm is MET on all 8 READ seeds. Selectivity (own-label accuracy minus cross-label
+  accuracy, per seed) is reported with no threshold: given own-label 1.0, it is fixed by the labels.
+- **Licensed sentence if MET:** "At the 7l pin, on fixture pools at seeds [...], Q's vote learned each listed taught
+  cell map (AND, projection on ii.xor, projection on ii.twin, NOT-AND) over its parts' delivered answers." It claims
+  no arbitrary maps, no generalisation (there is no held-out split), and no composition by the projection arms (a
+  projx Q relays ii.xor's answer). Identical dw across seeds means 8 replicates of one mechanism. It makes no change to
+  the signed D2-CQ sentence, and it says nothing about connection 6 beyond cross-actor form on cq.and.
+- **Disclosed.** The planted path settled in 1-2 epochs and the grown path in 5-22, so projection learnability with
+  grown parts is untested until the block runs. Under a projection, a silent Q already scores 0.75 (4 GG + 2 GR + 2
+  RG future pairs), so INTACT 1.0 rests on 2 pairs per seed.
+
+**What it needs.**
+- G2/G10: `cq.projx`, `cq.projt` and `cq.nand` as compose Problems in `taught_problems.py`, with the same parts, pairs,
+  split and streams, plus preflight and ledger checks (G2 owns that file).
+- This thread: a per-problem met function, a per-problem screen, CQ_PROBLEMS widened, a runner mode over the four arms,
+  the reachability reds, the dated amendment, and two reads of the build.
+- The board: a fresh block inside G3's SEED_BLOCK, sized after the screen (8 READ, with a reserve).
+- Cost: about 4 arms x 4 min, so about 2-2.5 h for 8 seeds, in the cloud with the thread held open.
+
 ## 5a. Review record
 
 r0 (6f0b29bb) was read by two reviewer subagents.
