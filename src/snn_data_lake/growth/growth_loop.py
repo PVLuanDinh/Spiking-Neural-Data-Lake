@@ -2025,9 +2025,10 @@ class CanonicalGrowthAdapter:
                 self.problem.id not in owner._g9_actors,
                 "SERVED: scorer_v1 binds an id never bound on this home",
             )
-            _need(  # lens B: the port's shared-admit judge reads other problems' texts and labels
-                not owner._g9_port_mode,
-                "SERVED: no served sitting on a multi-problem-port Brain",
+            _need(  # N39 B3 (design r2 D2'): a fresh served actor joins the population holding nothing
+                not owner._g9_port_mode
+                or factory["units"] == factory["attachments"] == factory["birth_rows"] == [],
+                "SERVED: a served factory on a port Brain holds no units, attachments or birth_rows",
             )
         else:
             _need(

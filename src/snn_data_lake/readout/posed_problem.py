@@ -1571,6 +1571,12 @@ SCORER_V1 = "scorer_v1"
 SERVED_N_CODES = {"cap4d": 4}
 
 
+def is_served(factory):
+    """G10 N39 B3: a posed actor bound for a G3 (m) served sitting (its engine binding is scorer_v1)."""
+    eb = factory.get("engine_binding")
+    return type(eb) is dict and eb.get("schedule") == SCORER_V1
+
+
 def served_teach_cap(problem_id):
     """A scorer_v1 bind's teach cap: TEACH_CAP_V1 epochs x the family's served item count."""
     from snn_data_lake.readout import problem_generator_pure as pg
