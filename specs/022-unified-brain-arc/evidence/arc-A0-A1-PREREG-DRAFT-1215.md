@@ -121,3 +121,11 @@ pilot is committed (`evidence/grid-io-pilot-1215/`), every interface value's sou
 `arc_score --engine` refuses the evaluation split without a `--prereg` file. So the "chosen on a toy grid pilot
 (disclosed)" label in section 1 is RETIRED. Every result now carries `demo_solved` (bool) beside `passes`; R3 reports
 it instead of "cap reached, solved unknown".
+
+## 9. Dated note 2026-12-15 ~22:25Z: the grid learning loop is coming
+
+Luan chose (grid thread card, 22:22Z) that grid tasks go through the engine's select-first / grow-only-if-needed /
+keep-in-the-lake loop, measured by fewer demos or passes than a fresh brain. When that loop lands, a dated line here
+re-pins to its sha and A0-A1 become COMMITTED: G-a and G-e apply, and the reads follow re-cut section 18 (CLEAN arm =
+a brain carrying nothing from ARC-shaped tasks, the headline; CARRIED arm = what the loop kept from earlier scored
+tasks under N-5 (a)-(b), beside; the gap = the self-improvement gain). Until then this draft stays stateless at 9688ff7.
