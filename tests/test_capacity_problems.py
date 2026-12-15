@@ -21,7 +21,8 @@ GOLDEN_TABLE = {
 GOLDEN_SET = {
     "cap4r": "498f3c199fc82391cbadf44e16e6dbe0050a6ed57701d96106729c03b3b3d8a0",
     "cap4": "5ad62a6629952deab4f9b053ed31decde45493c0fbe76a132a183ab5ac2ab690",
-    "cap4d": "0de74e08ce1374ec5e4f6acc9589c71c47f6a1af5719cb47248a277ad2660844",  # GOLDEN_SET_CAP4D (G2 line sec 8)
+    # GOLDEN_SET_CAP4D (G2 line section 8)
+    "cap4d": "0de74e08ce1374ec5e4f6acc9589c71c47f6a1af5719cb47248a277ad2660844",
 }
 
 
@@ -174,8 +175,8 @@ def test_every_capacity_id_stays_unscoreable_until_g2s_line():
 
 
 def test_the_switch_is_per_family_and_outside_the_table_sources(monkeypatch):
-    """G2 section 8: one family in, the others still refused; new4 always refused; the switch's file is
-    not a table source, so moving it leaves the committed table fresh."""
+    """G2 section 8: one family in, the others still refused; new4 always refused; the switch's file
+    is not a table source, so moving it leaves the committed table fresh."""
     from snn_data_lake.readout import taught_problems as tp
 
     assert not any("taught_problems" in s for s in pg.CAP_SOURCES)
