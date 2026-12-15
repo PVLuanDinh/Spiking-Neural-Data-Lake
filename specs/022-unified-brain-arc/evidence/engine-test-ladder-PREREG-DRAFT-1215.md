@@ -1,4 +1,4 @@
-# Engine test ladder: the L-track gates -- PRE-REGISTRATION DRAFT r2, 2026-12-15
+# Engine test ladder: the L-track gates -- PRE-REGISTRATION DRAFT r2 + section 10, 2026-12-15
 
 Status: DRAFT r2, not frozen. r1 was read by lenses A and B (both CONFIRM WITH CHANGES); every finding is folded here
 (log in section 9). No seed claimed, nothing run. Designs: `engine-test-ladder-DESIGN-1215.md` (r3) and
@@ -47,7 +47,7 @@ Drivers: main 43bceb2bd; PR 25 head `claude/project-thread-2qdymg` 1eee62485 (in
 | 0 | `tests/test_g0_correction.py` (G0 a), `tests/test_g0b_route_consumption.py` (G0 b), `tests/test_g0c_learner_persists.py` (G0 c) | n/a (construction gate, no dial) | - | all three green on the sitting's build |
 | 1 | committed Brain (section 2), G2 contract via `taught_campaign` semantics (`attempt` :211: `stable` + `future_solved`) | committed | base: `i.S0C0` | G2 `solves_stably` AND `solved` on `future` |
 | 4a | the same Brain: teach the next problem, then cold `read_split` of every earlier one on `future` | committed | fixed order of the incumbent's registered "solves" problems: `i.S0C0`, `ii.twin`, `aii`, `ac1d` (`taught_campaign.py:280, 290-291, 297`; no shared texts, checked 2026-12-15; word buckets may still collide, disclosed). Dial N = 2, 3, 4 = how many of that list are taught in order | every earlier problem still `solved`: **4 of 4 seeds** required (never-forget is not k-of-n); any loss reported per seed |
-| 2 | `instruments/g5_part_d_cells.pd_cell` (main :325) with `pd_pool` modes carry / reset / neuter_carry, on the PR 25 head | own home per cell (the driver builds it) | F = 1 (`i.S1C0`), 4, 16, 64 (`i.S1C0.f{F}`, PR 105 `DELAYS = (4,16,64)`); other F need a G2 amendment | "holds the cue" = carry correct AND carry > reset under G5's cell rule; carry > neuter_carry REPORTED beside (credits the reservoir only there). Running these cells under `pd_cell` needs a `PD_CELLS` amendment (owed, section 5) |
+| 2 | `instruments/g5_part_d_cells.pd_cell` (main :325) with `pd_pool` modes carry / reset / neuter_carry, on the PR 25 head | own home per cell (the driver builds it) | F = 1 (`i.S1C0`), 4, 16, 64 (`i.S1C0.f{F}`, PR 105 `DELAYS = (4,16,64)`); other F need a G2 amendment | "holds the cue" = carry correct AND carry > reset under G5's cell rule; carry > neuter_carry REPORTED beside (credits the reservoir only there). The F = 4/16/64 cells come from G5's small wrapper in a NEW, unbound module that calls `pd_cell` unchanged (sha owed by G5; section 10) |
 | 7 | `g5_part_d2.compose_dev(seed, "cq.and")` at the D2-CQ counted pins (PR 95 head) | own home (`g5_part_d2.py:1435` builds it); DEV ONLY per its docstring (:1388) until PR 95's counted amendment | none (one composite per ledger) | `cq_seed_met` per seed |
 
 **L5 DEFERRED** (lens B): `g9_recut_run.run_row` (:196) accepts only seed 0 (:42, :165), needs a caller-supplied
@@ -74,7 +74,7 @@ after their contract is checked.
 - R1 `instruments/ladder_run.py`: calls the drivers above at their pinned shas, never reimplements a predicate;
   fsynced JSON lines with header (git head, driver shas, env key platform|numpy|python, home digests).
 - R2 the committed Brain loop for L1/L4a (section 2).
-- Owed outside this thread: a `PD_CELLS` amendment naming `i.S1C0.f{4,16,64}` (G5 row owner); L5's arm adaptor + seed
+- Owed outside this thread: G5's unbound wrapper module running `pd_cell` on `i.S1C0.f{4,16,64}` (G5 row owner; section 10); L5's arm adaptor + seed
   amendment (G9 owner).
 - Reds before any read: (a) planted forgetting stub fails L4a and the cumulative re-read; (b) all-pass stub passes;
   (c) a fork writing the committed home is refused; (d) a record without the exploratory label is refused; (e) live
@@ -120,3 +120,18 @@ Lens B: problem set replaced by the incumbent's registered "solves" problems (B1
 `make_brain(persist=True)` Brain on the B8 path (B2 HIGH); L2 driver = `pd_cell`, F = 1/4/16/64, PD_CELLS amendment
 owed (B3 HIGH); L5 deferred (B4 HIGH); L7 own home, DEV ONLY, PR 95 sha pinned (B5); L0 names all three G0 tests
 (B6); Q3 answered (B7); shas pinned now (B8).
+
+## 10. Dated update 2026-12-15 ~22:00Z: L2 per the G5 row owner
+
+- Driver: G5 adds the F = 4/16/64 cells beside `pd_cell` through a small wrapper in a new, unbound module that calls
+  `pd_cell` unchanged. No `PD_CELLS` amendment. The wrapper's sha is pinned in R1's header when G5 sends it; until
+  then L2 above F = 1 is NOT_RUN.
+- Arms: carry, reset, neuter_carry, plus `RSTDP_BRAIN` and `RSTDP_BRAIN_SHUF`, which `pd_cell` also needs in its arm
+  list (G5). The two RSTDP arms are reported beside; they do not enter the pass rule.
+- Pass rule unchanged: carry correct AND carry > reset under G5's cell rule, k = 3 of n = 4 seeds per F.
+- Expected break point, written before any read from G5's fixture means (carry / reset / neuter_carry):
+  - `i.S1C0`: F = 4 0.898 / 0.5 / 0.898; F = 16 0.621 / 0.5 / 0.734; F = 64 0.566 / 0.5 / 0.734.
+  - `i.S1C1` (reported only): F = 4 0.621 / 0.5 / 0.637; F = 16 0.531 / 0.5 / 0.566; F = 64 0.570 / 0.5 / 0.543.
+  - Expectation: the break comes after F = 4 for `i.S1C0` (the largest passing delay is 4), and reservoir credit
+    (carry > neuter_carry) is mostly null: neuter_carry matches or beats carry at every F except S1C1 F = 64.
+  These are fixture means, not counted reads; they set expectations only and change no rule.

@@ -1,6 +1,6 @@
-# Synthetic ARC task generator for A1-A2 (plan row GC) -- DESIGN r0, 2026-12-15
+# Synthetic ARC task generator for A1-A2 (plan row GC) -- DESIGN r1, 2026-12-15
 
-Status: DESIGN DRAFT r0. Text only, nothing built. Serves plan row GC (T145, PR 106) and the A-track of
+Status: DESIGN DRAFT r1 (r0 + lens A/B round-1 folds in section 9, which GOVERNS where it differs from sections 1-8). Text only, nothing built. Serves plan row GC (T145, PR 106) and the A-track of
 `engine-test-ladder-ARC-RECUT-DESIGN-1215.md` (sections 8, 9, 12 govern). Luan's ruling 2026-12-15 21:33:40Z
 ("ARC as target, keep engine gates"); details under the Dec 11 rule.
 
@@ -8,7 +8,7 @@ Status: DESIGN DRAFT r0. Text only, nothing built. Serves plan row GC (T145, PR 
 
 Seeded ARC-format tasks (`{"train": [{"input", "output"}...], "test": [{"input", "output"}]}`, the same JSON
 `reasoning/arc_bench.py` loads), from program templates built on the repo's DSL (`reasoning/arc_solver.py` `_BASE`
-:542-605 and the fitted colour map `_fit_colormap` / `_apply_map` :713/:730; P2: no second DSL). The program of every
+:542-604 and the fitted colour map `_fit_colormap` / `_apply_map` :713/:730; P2: no second DSL). The program of every
 task is held by the SCORER only: the module lives scorer-side, and a static red forbids the examinee adapter from
 importing it (as exam C-6).
 
@@ -67,3 +67,65 @@ hand-checked fixtures from A1's family; A1/A2 pre-registrations name the generat
 - Q1. Is depth <= 2 enough for determinacy at A1-A2?
 - Q2. Is the 30% background floor right for A2, or should it be a dial?
 - Q3. Should A1 include non-injective maps (two colours to one)?
+
+## 9. r1 folds (lens A design, lens B code-as-built, round 1 on r0; both CONFIRM WITH CHANGES; applied)
+
+**DSL untouched (B-1, blocker).** `_shift` is NOT added to `arc_solver._BASE`. Appending a primitive changes
+`synthesize`'s breadth-first search under its shared `node_budget=4000` (`_pool` :758, search :771-858, cut :827),
+so solved sets on `arc_bench` and the governed consumer `reasoning_cortex.py:338` could move, and the `_BASE` comment
+(:538-540) and `docs/GF_PERCEPTION_INDUCTION_RESEARCH.md:86-88` forbid hand-authored additions. `_shift` (and the
+checker-only wrap shift below) are private to `instruments/arc_task_gen.py`, scorer-side. Known gap, stated in
+section 5's report: `arc_solver` has no shift, so its ceiling misses A2 shift tasks. Any `_BASE` change is its own
+design with a before/after `arc_bench` score. Cites corrected: `_BASE` :542-604; `_rot180` :214, `_rot270` :218,
+`_flip_v` :226. `_apply_map` applies any dict (colours outside the map unchanged); `_fit_colormap` returns None for an
+identity map, matching rule 2.
+
+**A1 family baseline is a ceiling, not a drop (A-F1, HIGH).** The "demo colour map" baseline IS A1's program, and
+rule 1 guarantees every test colour is in a demo, so it solves every A1 task and the drop rule would empty A1. Rule:
+a baseline whose program lies inside the level's own family set is reported as a CEILING (like `arc_solver`), never a
+drop reason and never the rate k is set against. For A1 that is "demo colour map"; for A2 none of the fixed set is
+in-family. Recorded as a dated amendment line in the re-cut design (section 13 there).
+
+**Counting (A-F2, HIGH).** A2 has 6 geometric + 4 unit-shift programs. Rule 5 canonicalises programs (by their
+outputs on a fixed set of 16 seeded probe grids, stream `arc.gen.probe`) for REPORTING only; n counts task instances
+(n >= 20), and per-program counts are reported beside the score.
+
+**Teach/scored separation at grid level (A-F3, HIGH).** Replaces section 4's tuple check: no scored input grid (demo
+or test) and no scored test output appears anywhere in the same level's teach tasks, under any program (red (e)).
+
+**Rule order and the pre-drop rate (A-F4).** Rules run 1, 2, 3, 5, 4, 6. The "pre-drop rate" of re-cut section 9 is
+each non-ceiling baseline's solve rate on draws that passed rules 1-3. The random baseline is seeded per task
+(`arc.gen.baseline:{level}:{seed}:{task}`) and the seed recorded.
+
+**Determinacy, exactly (A-F5, A-Q1).** Candidate set C, enumerated and its size recorded: compositions of up to 3
+steps from {identity, the 8 symmetries of the square, unit shifts (0,±1),(±1,0) with fill 0, unit WRAP shifts
+(checker-only distractor, never a family program)}, each with an optional fitted colour map before or after. Depth 3
+covers diagonal and 2-step shifts (symmetries + colour maps are closed under composition). A task is accepted only
+if every candidate fitting all demos gives the same test output. The wrap distractor catches demos where the exiting
+edge is all background ("fill" and "wrap" look the same). Wording: this is determinacy WITHIN C, not within the whole
+DSL; `arc_solver` searches ~62 base primitives plus fitted/minted ones, so other programs (`mirror_*`, `gravity_*`)
+may fit the same demos. The reported `arc_solver` number is labelled "full-DSL symbolic ceiling".
+
+**Visibility (A-Q2).** The 30% background floor stays fixed, pre-registered, not a dial. Added check: the program's
+effect is visible in every demo (shift: some non-background cell leaves the grid; symmetry: demo input not invariant
+under it; colour map: every changed colour present).
+
+**Rule 2 (A-F6).** Reads: test output != test input; test output != every demo output; every demo pair has
+output != input.
+
+**A1 maps (A-Q3).** Injective only at A1. Non-injective maps, if wanted, come later as a dated A1b family.
+
+**Reds (A-F5, B-5).** (b) re-checks rules 1-5 with a SECOND, independent implementation of the primitives in the test
+file (plain nested lists), so a shared bug cannot pass both. (f) the static examinee-import red is NEW work (no such
+check exists on main; `sealed_exam.py` has none, and "exam C-6" is not on main). (h) NEW: an A1 task is never dropped
+for the in-family baseline.
+
+**Gate edits the build makes (B-4).** `"arc_task_gen"` added to REGIONS in `src/snn_data_lake/__init__.py` beside
+`problem_generator` (:323) and `sealed_exam` (:410); a `gates/dormancy_gate.py` EXEMPT `"permanent"` row with a RETIRE
+CONDITION, modelled on `sealed_exam`'s (:1219); `tests/test_g8_move_gate.py:263` `len(S._MOVED)` bumped from the
+branch's value (364 today) by one, with a dated comment line. Nothing pins `_BASE`'s length (the :1016-1023
+self-check compares a prefix; `arc_diagnostic` is not on main, so the :540 comment is stale): no test breaks, but B-1
+stands on search and policy grounds.
+
+**Shape (B-6).** Task JSON matches `arc_bench.score_task` (:72-73); the scorer calls `score_task(make_solver(), task)`
+directly; files only when `load_tasks` needs `<id>.json` in a split dir.

@@ -247,3 +247,12 @@ Section 8 (N1) and section 9 (C2) said the grid enters through `percept_source` 
 grid thread's design (`grid-io-DESIGN-1215.md` r1): a new `input_map`-shaped schema `grid.cell5.v1` (64 wide) feeds
 a COPY of the brain's reservoir directly; not `percept_source` and not the wake tick (the wake path discards the
 reservoir state the reader needs and would count grid cells as wake percepts). Plan row GA reworded to match.
+
+## 13. Dated amendment 2026-12-15 ~22:00Z: in-family baselines are ceilings (generator design r1, lens A F1)
+
+Section 8's "The scorer DROPS any generated task a non-symbolic baseline solves" and section 9's "best baseline's
+rate" are narrowed: a baseline whose program lies inside the level's own family set is reported as a CEILING, never a
+drop reason and never the rate k is set against. At A1 this is "demo colour map" (it is A1's program, so the drop rule
+would otherwise remove every A1 task). k at each level is set against the best NON-ceiling baseline's pre-drop rate
+(measured on draws that passed determinacy, no-identity and memorisation rules), with the floor k/n >= 0.5 unchanged.
+Details: `arc-task-generator-DESIGN-1215.md` section 9.
