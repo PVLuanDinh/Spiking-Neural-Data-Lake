@@ -869,3 +869,43 @@ Where r1 and 2.19.1-2.19.6 differ, r1 governs.
 10. **Consumer note (B).** `g5_part_d2.py:758-812` pairs parts with Q by index modulo length, which is wrong for
     compose: each part's future has 16 episodes, Q's has 32. G5's driver switches to `items_in_order` and
     `part_episode`. That is G5's change.
+
+##### 2.19.8 r2: lens A and lens B round 2 (both CONFIRM WITH FOLDS), folded; 2.19 CONFIRMED (2026-12-15)
+
+1. **Build order (A).** A preflight red: any compose run (dev and fixture included) refuses until all of the
+   composite-only guards exist and their reds pass:
+   - the posed-path bind guard;
+   - a posed-side refusal of a compose id as a composite part (`posed_problem.py:2376` today accepts any registered
+     id; B);
+   - G3's `open_composite` and `open_problem` guards.
+2. **Null red scope (A).** The 4/8 cap is exact only for a stateless reader with learning off (2.6), where a read is a
+   pure function of the cell. The LEAK red applies to those reads. A stateful or learning Q's `cq.null` accuracy is
+   reported, never a red, unless a later amendment pre-registers a threshold.
+3. **Release red (A).** 2.19.6 adds: a planted part answering one item wrong makes the seed NOT READ.
+4. **Cue reds (B).** 2.19.6 adds a build red that the cue's words appear in no registered problem's text and not in
+   `problem_generator_pure.WORDS`. Disclosed: "ten" appears in a non-G2 text (`g5_readout_cells.py:595`,
+   `PD_CLASS_TEXTS`). `free == [10, 12, 36, 39, 46]` (`test_problem_generator.py:53`, `problem_generator.py:205`) stays
+   true of the registered tables, since the cue has no bucket table. The two buckets are now the cue's, and that
+   test's docstring says so at the build.
+5. **Byte-exact orders (B).**
+   - `items(seed, split)` returns the 8 pairs in this order: the 4 GG pairs in `UV`-product order (x, then t), then
+     the 2 GR pairs as `rng.sample` returned them, then the 2 RG pairs as returned.
+   - `cq.null` uses ONE `random.Random(f"g2.cq.null-label:{seed}")` across the cells, in the order GG, GR, RG. Within
+     each cell, the cell's pairs are taken in `items` order and a fixed list is shuffled with `rng.shuffle`: GG
+     [GOAL, GOAL, GREET, GREET], GR [GOAL, GREET], RG [GOAL, GREET]. Label i goes to pair i.
+6. **Byte-check scope (B).**
+   - Every pre-amendment id's teach, validation and future episodes (seeds 8000-8003 and 8200-8207), plus the
+     `check_b11` floors (`taught_problems.py:424`).
+   - The `sealed_exam.py:388` citation is withdrawn: it reads the fixed id i.S0C1.
+   - Also named, as tests that newly iterate the compose ids and must still pass: `test_posed_reader_rule.py:629`,
+     `test_multi_problem_port_2b.py:271`, `test_unit_source_row.py:313`, `taught_problems.py:556`.
+7. **Engine pairing (B).** `brain.py:7261` (`_g9_composite_probe`) and `:7295` (`held_output_record`) pair parts with Q
+   by index modulo length: the same defect as r1 item 10, on the shared-admit, R-PART-CHANGE and held-digest paths.
+   Until a compose-aware pairing lands there, those paths refuse a compose Q (a red at the build). The pairing itself
+   is the posed-path owner's.
+8. **Note (A).** r1 item 9's ruling-12 wording edited r0's text in place (line 745). Recorded here; nothing else above
+   2.19.7 was edited.
+
+**CONFIRMED.** Lens A and lens B confirmed 2.19 over two rounds (2026-12-15), with every fold above made. Under the
+owner's rule of 2026-12-11 it proceeds on their recommendation and is reported after. It is pre-data; no seed is named.
+Owed at the build: every red in 2.19.6, 2.19.7 and 2.19.8, and the firewall check on the real environment.
