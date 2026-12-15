@@ -1593,6 +1593,22 @@ Confirmed by reviewers A and B (rounds 1 to 3; relays 11:00Z, 11:01Z, 11:06Z). N
    chain, by construction). Until they do, no run of the check half exists that the retention commit binds,
    and none may be read as one (one-grower-t6-fold-1205.md section 25 point 3).
 
+9. **Dated line 2026-12-15 (A+B lenses, pre-data): BETA stays None, and G5 D2 hit the refusal as designed.**
+   - **What happened.** G5 D2 (PR 95 3d3297a8, dev seed 9901, 8 epochs) solved ii.xor with positive spend. The
+     open of ii.twin was then refused: "BETA is unset" (taught_problems.budget via Ledger.budget_for).
+   - **The read is still not takeable.** None of points 4, 5 and 8 above has closed on the held batch 5f6dd2888:
+     G2's repair and C16 re-run, the O1 contest, the retention read, the multi-problem port for the check half,
+     and `held=` wiring. Draft r3 sections 12-13 also owe a check on the posed path before first use there.
+   - **No other value.** G3 gives no part-scoped, run-scoped or dated value.
+   - **Pre-opening is not a budget rule.** Opening ledger rows before any solve gives later problems `first` = 52
+     instead of beta x baseline. G3 does not recognize this, and it is never counted. G5's v2pre runs are dev-only.
+     It gets around point 1's "second growing problems stay refused".
+   - **Readiness refusal is dormant in production.** CanonicalGrowthAdapter.readiness refuses once a baseline
+     exists only when it is given `ledger=`, and production callers pass none. Later passes of an already-open
+     problem are therefore not refused. Reviewer B read this from code; it is noted here, not changed.
+   - **Open design option, not built.** A G3 rule that budgets the problems of one composite on one ledger
+     together, without beta. It would need its own reviewed design.
+
 ## Amendment (i), 2026-12-05 (dated, PRE-DATA): the early stop on refused trials (changes the loop's stop rule; no G3 data read)
 
 Signed in form by reviewers A and B (relay 2026-12-05 17:19Z). r2: both confirmed the r1 text at 009a536f
