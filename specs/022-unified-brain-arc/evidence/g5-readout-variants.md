@@ -3177,3 +3177,23 @@ CHANGES. Every change is folded here. This section replaces the lines above wher
   exact-bound HALT (12 pass).
 - **Commands (cloud).** `python -m snn_data_lake.instruments.g5_d1_cg red --out RED.json --expect-sha 8ed91132...`,
   then `dev --out DEV.json --expect-sha ... --red RED.json`, then `conf --out CONF.json --expect-sha ... --red RED.json`.
+
+## RESULT 2026-12-15 (G5 D1 follow-up row A, D1-CG.1): read once
+
+Code `g5_d1_cg.py` sha256 8ed91132..., git head 2ae021b6, cloud linux, python 3.15.0b4 free-threaded, numpy 2.5.5.
+Rows: `evidence/g5-d1-cg-1215/` (red.json, dev.json, conf.json, per-seed logs, SPENT.txt). No halt, no reserve seed
+drawn; every reset and neuter_reset value read the exact 0.5 bound.
+
+- **P8 red (fixtures 261011-261018, cue-blind): NOT MET on both bars** (S1C0 mean -0.012, +2/-4; S1C1 -0.008,
+  +2/-3). The bar has a reachable red.
+- **Dev (11560-11567, diagnostic only):** both bars +0.500, 8/8.
+- **Confirmatory (11568-11575, read once): MET.** S1C0 and S1C1, RSTDP_D - RSTDP_D@reset: mean +0.500, 8 of 8
+  positive, no negative, by `reading_sign` (ruling 9b). The paired t, report-only, reads NOT MET (zero variance:
+  ruling 9's degenerate case, which is why 9b exists).
+- **Reported:** RSTDP_D - RSTDP_D@neuter_carry = 0 on every seed (neuter_carry also reads 1.0, as predicted);
+  RSTDP_D - RSTDP_D@neuter_reset = +0.500, 8/8.
+- **Claim (fixed sentence plus caveat).** "The pool's carried state (leak and threshold-reset phase included) lets
+  E.S1 read the cue on S1C0/S1C1, where the reset twin sits at the exact 0.5 bound." By construction any arm above
+  0.5 on S1 reads state, so the bar is equivalent to carry > 0.5 with mean gain >= 0.25. It shows nothing about
+  recurrence (neuter_carry reads the same); that is row B's span cell. It replicates D1's carried-state pattern
+  under a reading that can score a constant gap; it is the one data-motivated use of ruling 9b.
