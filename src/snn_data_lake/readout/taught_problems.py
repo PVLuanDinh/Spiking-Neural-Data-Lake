@@ -405,14 +405,19 @@ def part_episode(part_id, item):
     return PROBLEMS[part_id]._episode(item, None)
 
 
-CQ_CUE_LINE = "rum ten"  # the dated line of 2.19.7 item 1, which CQ_CUE must equal
+# the dated line of 2.19.7 item 1 (g2-taught-problems.md, docs PR 92 bb85cc952), pinned here as a
+# literal: the preflight binds CQ_CUE to this copy, and test_the_cue_is_pinned binds both to the text
+CQ_CUE_LINE = "rum ten"
 
 
 def compose_preflight():
     """2.19.7 item 1 + 2.19.8 item 1: every compose run (dev and fixture included) calls this first. It
-    refuses (PermissionError COMPOSE_PREFLIGHT) unless CQ_CUE equals the dated line and every
-    composite-only guard refuses a real compose id: G3's ledger solo and as a part (probed on a scratch
-    ledger), and the posed path's `compose_bind_check` solo and as a part (PR 93). Returns the checks."""
+    refuses (PermissionError COMPOSE_PREFLIGHT) unless CQ_CUE equals the pinned dated line and every
+    composite-only guard refuses a real compose id: G3's ledger solo, over other parts and as a part
+    (probed on a scratch ledger), the posed path's `compose_bind_check` solo, over other parts and as a
+    part (PR 93), and `PosedActor.__init__` calls that check (a source check: wired, not only defined).
+    Returns the checks passed. Its callers are the compose drivers (G5's), not this module."""
+    import inspect
     import tempfile
     from pathlib import Path
 
@@ -422,6 +427,9 @@ def compose_preflight():
     missing = [] if CQ_CUE == CQ_CUE_LINE else [f"cue {CQ_CUE!r} != dated line {CQ_CUE_LINE!r}"]
     bind = getattr(posed_problem, "compose_bind_check", None)
     as_part = {"problem_id": "c1d", "composite": {"parts": ["cq.and", "ii.twin"]}}
+    other_parts = {"problem_id": "cq.and", "composite": {"parts": ["ii.twin", "ii.xor"]}}
+    if "compose_bind_check(" not in inspect.getsource(posed_problem.PosedActor.__init__):
+        missing.append("posed wired: PosedActor.__init__ does not call compose_bind_check")
     with tempfile.TemporaryDirectory() as tmp:
         ledger = Ledger(Path(tmp) / "lake.bin", BudgetValues(first=FIRST_BUDGET, beta=None))
         probes = (
@@ -430,6 +438,14 @@ def compose_preflight():
                 LedgerError,
                 "COMPOSE_SOLO",
                 lambda: ledger.open_problem("cq.and", 8),
+            ),
+            (
+                "g3 other parts",
+                LedgerError,
+                "COMPOSE_PARTS",
+                lambda: ledger.open_composite(
+                    "cq.and", [("ii.twin", 4), ("ii.xor", 4), ("cq.and", 8)]
+                ),
             ),
             (
                 "g3 as part",
@@ -443,6 +459,7 @@ def compose_preflight():
                 "COMPOSE_COMPOSITE_ONLY",
                 lambda: bind({"problem_id": "cq.and"}),
             ),
+            ("posed other parts", ValueError, "COMPOSE_COMPOSITE_ONLY", lambda: bind(other_parts)),
             ("posed as part", ValueError, "COMPOSE_NOT_A_PART", lambda: bind(as_part)),
         )
         for name, error, code, call in probes:
@@ -457,7 +474,7 @@ def compose_preflight():
                     missing.append(f"{name} refused for another reason: {e}")
     if missing:
         raise PermissionError("COMPOSE_PREFLIGHT: " + "; ".join(missing))
-    return ["cue", *(name for name, *_ in probes)]
+    return ["cue", "posed wired", *(name for name, *_ in probes)]
 
 
 def teaching_sequence(problem, seed, epochs):

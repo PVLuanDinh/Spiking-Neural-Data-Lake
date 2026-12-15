@@ -91,3 +91,16 @@ def test_a_real_compose_q_cannot_be_solve_marked_until_the_pairing_lands(pid, mo
             monkeypatch.setattr(brain._g9_actors[part].reader, "solved", {"planted": True})
         with pytest.raises(PosedRefused, match="COMPOSE_PAIRING_REFUSED"):
             brain._g9_composite_solved({"op": "solved", "problem_id": pid})
+
+
+@pytest.mark.pool
+@pytest.mark.parametrize("pid", CQ)
+def test_a_real_compose_id_bound_solo_is_refused_by_the_posed_guard_alone(pid, monkeypatch):
+    """Lens B round 2: with G3's ledger guards off, the bind path itself refuses, exactly."""
+    from snn_data_lake.growth.growth_loop import Ledger
+
+    monkeypatch.setattr(Ledger, "_compose_parts", staticmethod(lambda p: None))
+    with _private_brain() as (brain, _):
+        with pytest.raises(PosedRefused, match="COMPOSE_COMPOSITE_ONLY"):
+            _bind(brain, problem_id=pid, first=40, origin="constructed")
+        assert pid not in brain._g9_actors

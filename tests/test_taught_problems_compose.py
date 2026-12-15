@@ -4,16 +4,19 @@ and `cq.null`.
 Reds of 2.19.6-2.19.8 that live in the problem contract. The posed-path and G3 composite-only
 guards and the run preflight (2.19.8 item 1) are tested here against the guards that exist.
 
-Owned elsewhere, not built here:
-- the posed-path bind guard and the posed composite-part refusal (2.19.7 item 3, 2.19.8 item 1;
-  posed-path / G10 owner, declared through posed_problem.COMPOSE_GUARDS);
-- G3's ledger guards and the budget/beta exclusion (2.19.7 items 2-3; PR 23, re-run on the real
-  ids in test_g3_compose_guards_real.py);
-- G5's driver: the release precondition red (2.19.8 item 3), the read-time LEAK classification of
-  cq.null (2.19.7 item 6 / 2.19.8 item 2), the delivered-pair-is-the-event's-item red and the
-  switch to items_in_order / part_episode (2.19.7 item 10);
-- design red 3 (the planted positive control);
-- the brain.py:7261/7295 compose pairing refusal (2.19.8 item 7).
+Built elsewhere and re-run here on the real ids: G3's ledger guards and the budget/beta exclusion
+(2.19.7 items 2-3; PR 23, test_g3_compose_guards_real.py); the posed-path bind guard, the posed
+composite-part refusal and the brain.py compose pairing refusal (2.19.7 item 3, 2.19.8 items 1 and
+7; PR 93, posed_problem.compose_bind_check, test_posed_compose_guards_real.py).
+
+Owed elsewhere, not built here:
+- G5's driver: calling compose_preflight() before every compose run, the release precondition red
+  (2.19.8 item 3), the read-time LEAK classification of cq.null (2.19.7 item 6 / 2.19.8 item 2),
+  the delivered-pair-is-the-event's-item red and the switch to items_in_order / part_episode
+  (2.19.7 item 10);
+- the posed path's compose-aware pairing (2.19.8 item 7, PR 93's owner); until it lands a compose Q
+  cannot be solve-marked;
+- design red 3 (the planted positive control).
 """
 
 import hashlib
@@ -366,11 +369,90 @@ def test_an_attempt_and_b3_on_stream_refuse_a_compose_problem():
 def test_the_preflight_passes_with_every_guard_on_the_real_ids():
     assert tp.compose_preflight() == [
         "cue",
+        "posed wired",
         "g3 open_problem",
+        "g3 other parts",
         "g3 as part",
         "posed solo",
+        "posed other parts",
         "posed as part",
     ]
+
+
+def _without(monkeypatch, obj, name, code):
+    """Disable ONE guard by stripping its refusal: the guarded call raises only on other codes."""
+    real = getattr(obj, name)
+
+    def call(*a, **k):
+        try:
+            return real(*a, **k)
+        except Exception as e:
+            if code not in str(e):
+                raise
+
+    monkeypatch.setattr(obj, name, call)
+
+
+@pytest.mark.parametrize(
+    "where,code,named",
+    [
+        ("open_problem", "COMPOSE_SOLO", "g3 open_problem accepts"),
+        ("open_composite", "COMPOSE_PARTS", "g3 other parts accepts"),
+        ("open_composite", "COMPOSE_AS_PART", "g3 as part accepts"),
+        ("compose_bind_check", "COMPOSE_COMPOSITE_ONLY", "posed solo accepts"),
+        ("compose_bind_check", "COMPOSE_NOT_A_PART", "posed as part accepts"),
+    ],
+)
+def test_the_preflight_refuses_each_guard_missing_alone(monkeypatch, where, code, named):
+    from snn_data_lake.growth.growth_loop import Ledger
+    from snn_data_lake.readout import posed_problem
+
+    obj = posed_problem if where == "compose_bind_check" else Ledger
+    _without(monkeypatch, obj, where, code)
+    with pytest.raises(PermissionError, match=named):
+        tp.compose_preflight()
+
+
+def test_the_preflight_refuses_a_posed_check_that_ignores_part_order(monkeypatch):
+    from snn_data_lake.readout import posed_problem
+
+    real = posed_problem.compose_bind_check
+
+    def sorted_parts(factory):
+        comp = factory.get("composite")
+        if comp is not None:
+            factory = {**factory, "composite": {**comp, "parts": sorted(comp["parts"])[::-1]}}
+        return real(factory)
+
+    monkeypatch.setattr(posed_problem, "compose_bind_check", sorted_parts)
+    with pytest.raises(PermissionError, match="posed other parts accepts"):
+        tp.compose_preflight()
+
+
+def test_the_preflight_refuses_an_unwired_posed_check(monkeypatch):
+    import inspect
+
+    from snn_data_lake.readout import posed_problem
+
+    real = inspect.getsource
+
+    def unwired(obj):
+        src = real(obj)
+        return src.replace("compose_bind_check(", "_x(") if obj is posed_init else src
+
+    posed_init = posed_problem.PosedActor.__init__
+    monkeypatch.setattr(inspect, "getsource", unwired)
+    with pytest.raises(PermissionError, match="posed wired"):
+        tp.compose_preflight()
+
+
+def test_cq_null_labels_hands_out_a_fresh_dict():
+    got = tp.cq_null_labels(8000)
+    first = next(iter(got))
+    want = got[first]
+    got[first] = "MUTATED"
+    got.clear()
+    assert tp.cq_null_labels(8000)[first] == want == tp.label_cq_null(8000, first)
 
 
 def test_the_preflight_refuses_a_changed_cue(monkeypatch):
