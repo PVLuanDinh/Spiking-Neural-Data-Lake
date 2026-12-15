@@ -1362,6 +1362,13 @@ EXEMPT = {
         "the live tick (P3). RETIRE CONDITION: the G10 pre-registration is withdrawn, or frozen with its sizing "
         "recorded (then this entry cites the freeze)",
     ),
+    "hx_examinee": (
+        "permanent",
+        "G10 held-out exam rung X1 B2 (evidence g10-heldout-exam-DESIGN-1215.md sec 11 B-H1, 12 B-1): the compose "
+        "examinee adapter, the brain side of an hx.draw sitting spawned by sealed_exam.administer on a throwaway "
+        "home. A governed measurement instrument, never on the live tick (P3). RETIRE CONDITION: the held-out exam "
+        "design is withdrawn, or G10's runners import it (then this entry is replaced by reachability)",
+    ),
     "hx_exam": (
         "permanent",
         "G10 held-out exam rung X1 (evidence g10-heldout-exam-DESIGN-1215.md sec 11-13): the scorer-only side of "
