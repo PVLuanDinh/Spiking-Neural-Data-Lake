@@ -528,9 +528,12 @@ def _served_self(**kw):
         sittings=[],
         growth_evals={"selection": 0, "exam": 0},
         _start_rate=0.2,  # N40.6 item 4: the rate the binder started at (ON)
+        _train_rate={0: 0.2},  # generation 0's TRAIN ran at ON's rate
+        _port_rule_lr=gb._UNPINNED,  # no N40 founder here: generation 0's EXAM pins it
     )
     me = types.SimpleNamespace(**{**base, **kw})
     me._frozen = types.MethodType(gb.EngineBinder._frozen, me)
+    me._check_rates = types.MethodType(gb.EngineBinder._check_rates, me)
     return me
 
 
@@ -597,6 +600,7 @@ def _good(evals=7, **over):
             "port_control": "C16g, stack OFF",
             "budget_rule": "flat budget (n), not beta",
             gb.WITNESS: 0.2,
+            "port_rule_lr": 0.1,  # G3 rate lever: the founder's port rate
             **over,
         }
 
@@ -971,3 +975,44 @@ def test_n40_the_rate_is_frozen_on_a_dense_sitting_before_the_examinee():
             gb.EngineBinder._sit(
                 me, "keep-after", 0, DENSE, "copy", {NAME: rate, gb.FROM_RECORD: True}
             )
+
+
+# ---- N40.7 item 4 (a): condition (i) in the driver, on G3's rate lever (PR 102 431010e21) ----
+def test_n40_a_served_receipt_off_the_train_rate_or_off_generation_0s_port_rate_voids(
+    monkeypatch,
+):
+    for over, why in (
+        ({"port_rule_lr": 0.2}, "port rate 0.2 is not generation 0's 0.1"),
+        ({"port_rule_lr": None}, "port rate None"),
+        ({"port_rule_lr": 1}, "port rate 1 "),
+    ):
+        me = _served_self(_port_rule_lr=0.1)  # the founder's recorded rate wins over any receipt
+        _serve(monkeypatch, _good(**over))
+        with pytest.raises(gb.BinderRefused, match=f"SEED VOID: .*{why}"):
+            gb.EngineBinder._sit(me, "exam", 0, DENSE, "copy", dict(ON))
+        assert me.void.startswith("SEED VOID")
+    me = _served_self(_train_rate={0: 0.1})  # generation 0's TRAIN ran at another rate
+    _serve(monkeypatch, _good())
+    with pytest.raises(gb.BinderRefused, match="reader rate 0.2 is not the TRAIN rate 0.1"):
+        gb.EngineBinder._sit(me, "exam", 0, DENSE, "copy", dict(ON))
+    me = _served_self()  # no N40 founder: generation 0's EXAM pins, every later sitting matches
+    _serve(monkeypatch, _good())
+    gb.EngineBinder._sit(me, "exam", 0, DENSE, "copy", dict(ON))
+    assert me._port_rule_lr == 0.1
+    _serve(monkeypatch, _good(port_rule_lr=0.30000000000000004))
+    with pytest.raises(gb.BinderRefused, match="port rate"):
+        gb.EngineBinder._sit(me, "keep-after", 0, DENSE, "copy", dict(ON))
+    me = _served_self()  # with nothing pinned, no fork side may pin
+    _serve(monkeypatch, _good())
+    with pytest.raises(gb.BinderRefused, match="no generation-0 port rate before a keep-after"):
+        gb.EngineBinder._sit(me, "keep-after", 0, DENSE, "copy", dict(ON))
+
+
+def test_n40_a_fork_side_reads_its_own_train_rate_an_exam_reads_its_generations(monkeypatch):
+    side = {NAME: 0.3, gb.FROM_RECORD: True}
+    me = _served_self(_port_rule_lr=0.1)  # _train_rate {0: 0.2}: generation 0 ran at 0.2
+    me._frozen = lambda *v: None  # the freeze lifted (A+B, later): only the rate check stands
+    _serve(monkeypatch, _good(**{gb.WITNESS: 0.3}))
+    gb.EngineBinder._sit(me, "keep-after", 0, DENSE, "copy", dict(side))  # the fork trained at 0.3
+    with pytest.raises(gb.BinderRefused, match="reader rate 0.3 is not the TRAIN rate 0.2"):
+        gb.EngineBinder._sit(me, "exam", 0, DENSE, "copy", dict(side))

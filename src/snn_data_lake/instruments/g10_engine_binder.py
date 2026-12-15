@@ -443,6 +443,9 @@ def train_pose(run_admission):
     return pose
 
 
+_UNPINNED = object()  # N40.7 item 4 (a): no generation-0 port rate recorded yet
+
+
 class NoCarrySubstrate(Exception):
     """N40.6 item 2: the run seed's generation-0 founder committed no unit (a seed-level outcome, never a
     SEED VOID and never a cost; the seed leaves every keep contrast and counts toward the 2-of-4 stop).
@@ -630,12 +633,40 @@ class EngineBinder:
         }  # N37.3a: guarded beside ticks, never in them
         self.void, self._witnessed = None, False  # N38.4: a witness refusal voids the seed
         self.outcome = None  # N40.6 item 2: a seed-level outcome (NO CARRY SUBSTRATE), never a VOID
+        self._train_rate, self._port_rule_lr = {}, _UNPINNED  # N40.7 item 4 (a)
         self.archive = engine.home(0) / SETTINGS_FILE
         if not sb.fold_settings(str(self.archive))[1]:
             for name, value in initial.items():
                 row = {"kind": sb.SETTING_KIND, "target": name, "value": value}
                 before = CONSTRUCTOR_RATE if name == RATE else value
                 sb.record_setting(row, before, -1, "initial", str(self.archive))
+
+    def _check_rates(self, role, g, settings, problem, mine):
+        """N39.6 (i) as rebuilt on G3's rate lever (PR 102 431010e21, N40.7 item 4 (a)). The examinee cannot
+        check this: its copy holds every generation's TRAIN actors.
+        - Reader half: the rate the copy's newest TRAIN ran under (generation g's for an EXAM; the side's own
+          for a fork, which trained g+1 under it). This only cross-checks the record: check_reader_rate
+          already compares the witness to the rate in force, which equals that TRAIN rate by construction.
+        - Port half (the real check): the return port's rate is generation 0's, fixed. It is recorded from
+          the N40 founder; with no founder only generation 0's EXAM receipt may pin it (None included)."""
+        trained = self._train_rate[g] if role == "exam" else settings.get(RATE)
+        got = mine.get(WITNESS)
+        if type(got) is not float or got != trained:
+            raise BinderRefused(
+                f"SEED VOID: {problem}: reader rate {got!r} is not the TRAIN rate {trained!r}"
+            )
+        port = mine.get("port_rule_lr")
+        if self._port_rule_lr is _UNPINNED:
+            if (role, g) != ("exam", 0):
+                raise BinderRefused(
+                    f"SEED VOID: {problem}: no generation-0 port rate before a {role} sitting"
+                )
+            self._port_rule_lr = port
+        if port is not None and type(port) is not float or port != self._port_rule_lr:
+            raise BinderRefused(
+                f"SEED VOID: {problem}: port rate {port!r} is not generation 0's "
+                f"{self._port_rule_lr!r}"
+            )
 
     def _live(self):
         if self.outcome:
@@ -720,6 +751,7 @@ class EngineBinder:
                 self._witnessed |= check_reader_rate(problem, settings, mine, self._witnessed)
                 if served:
                     check_served_receipt(problem, mine)
+                    self._check_rates(role, g, settings, problem, mine)
             except (BinderRefused, eg.EngineRefused, ValueError) as why:
                 # durable for this binder: begin, keep, aa_read and cost refuse from here on
                 self.void = str(why) if str(why).startswith("SEED VOID") else f"SEED VOID: {why}"
@@ -795,6 +827,7 @@ class EngineBinder:
         if n40 and generation == 0 and len(train) != 1:  # N40.5 item 2: one founder per home
             raise BinderRefused(f"N40: generation 0 founds with ONE TRAIN id, got {train}")
         e.settings = {FROM_RECORD: True, **values}
+        self._train_rate[generation] = values.get(RATE)
         ixn = e.make_learner()
         # T6b design sec 4: a taught pose runs on the grower's own ledger (None refused it at _run_taught)
         ledger = e.make_ledger(generation) if isinstance(e._bind_arg, eg.TaughtPose) else None
@@ -809,6 +842,13 @@ class EngineBinder:
                 e.finish()
             finally:
                 raise NoCarrySubstrate(self.outcome)
+        if (
+            generation == 0 and n40
+        ):  # the founder's port rate, before any sitting (N40.7 item 4 (a))
+            port = e.brain._g9_actors[train[0]].port
+            if port is None:  # carry_substrate passed, so a learned half (and its port) exists
+                raise BinderRefused(f"SEED VOID: N40: founder {train[0]!r} has no return port")
+            self._port_rule_lr = float(port.factory["rule"]["lr"])
         e.finish()
         self._ran = generation
         self._exam[generation] = self._sit_exam(generation, dict(values))
