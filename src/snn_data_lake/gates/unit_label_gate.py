@@ -489,6 +489,13 @@ SCAN_FALSE_POSITIVES = {
     "snn_data_lake/reservoir/recurrent_pool.py::swapped_encoder": "np.concatenate of the n0 x 64 born block with the pool's own joined rows n0..n -- rebuilds the same n x 64 encoder, adds no unit (n is unchanged and asserted by _encoder_shaped)",
 }
 
+#: Reviewed FALSE POSITIVES of the label-creation scan: a function that calls placement.place /
+#: place_labeled but builds NO unit label (no unit id, no record that reaches an admission). Not debt
+#: (nothing to retire): printed every run; a row whose function stops calling placement reds as stale.
+CREATION_SCAN_FALSE_POSITIVES = {
+    "snn_data_lake/growth/neurogenesis_engine.py::NeurogenesisSelfImprove._final_signs": "A+B 2026-12-15: A -- calls place(n_new, seed=label_percept's seed, region='cortex') and keeps ONLY the sign of each (depth, layer, sign) draw for the answer ladder's solve; no unit id, no record, no cursor or engine RNG touched. B -- the admitted signs still come from label_percept's gated admission and _full_history_solve raises if they differ from these, so no unit enters unlabeled and no map position or region is read (lock 3 untouched)",
+}
+
 _GATE_CALLS = frozenset({"require_admissible", "check_admission"})
 
 
@@ -697,7 +704,11 @@ def _root(src_root):
 
 def label_creation_findings(src_root=None, known=None):
     """Ungated label-creation sites; the tree is re-read on every call (see row_growth_findings)."""
-    known = KNOWN_UNGATED_CREATION_SITES if known is None else known
+    known = (
+        {**KNOWN_UNGATED_CREATION_SITES, **CREATION_SCAN_FALSE_POSITIVES}
+        if known is None
+        else known
+    )
     return sorted(
         k
         for k, gated in _creation_functions(_root(src_root)).items()
@@ -767,7 +778,11 @@ def stale_known(src_root=None, known_creation=None, known_rows=None, out_of_scop
     only shrink by retiring a row, never by quietly outliving its site). The tree is re-read on every
     call (see row_growth_findings)."""
     root = _root(src_root)
-    kc = KNOWN_UNGATED_CREATION_SITES if known_creation is None else known_creation
+    kc = (
+        {**KNOWN_UNGATED_CREATION_SITES, **CREATION_SCAN_FALSE_POSITIVES}
+        if known_creation is None
+        else known_creation
+    )
     kr = KNOWN_UNGATED_ROW_GROWTH if known_rows is None else known_rows
     oos = (
         {**OUT_OF_SCOPE_ROW_GROWTH, **SCAN_FALSE_POSITIVES, **CANDIDATE_COMPUTATION}
@@ -916,6 +931,11 @@ KNOWN_LABEL_READERS = {
     "snn_data_lake/instruments/g4_part_d.py::twin_weights": "G4 Part D generator: twin wiring weights over fixture/G3-runner units (as attach_probabilities); never a percept unit",
     "snn_data_lake/instruments/g4_part_d.py::planted_world": "G4 T2 fixture: sets the two planted witnesses' laminar depth (position[4]), never a percept unit",
     "snn_data_lake/instruments/g4_part_d.py::shuffle_positions": "G4 T2 POS-SHUFFLED arm: permutes planted witness/decoy fixture positions, never a percept unit",
+    "snn_data_lake/instruments/g10_shared_weights.py::attribution_reading": "A+B 2026-12-15: A -- reads r['position'] of attribution_row's result rows, the sitting index i of stream_ids(...)[i], not a unit label; B -- no unit's map position, site or region is read, lock 3 untouched (report-only G10 instrument)",
+    "snn_data_lake/instruments/g10_shared_weights.py::cumulative_reading": "A+B 2026-12-15: A -- reads r['position'] of cumulative_row/screen result rows, the sitting index i, not a unit label; B -- no unit's map position, site or region is read, lock 3 untouched (report-only G10 instrument)",
+    "snn_data_lake/instruments/g10_shared_weights.py::protected_reading": "A+B 2026-12-15: A -- reads r['position'] of protected_row/screen result rows, the sitting index i, not a unit label; B -- no unit's map position, site or region is read, lock 3 untouched (report-only G10 instrument)",
+    "snn_data_lake/instruments/g10_shared_weights.py::row3_reading": "A+B 2026-12-15: A -- reads r['position'] of row3_row/cumulative_row result rows, the sitting index i, not a unit label; B -- no unit's map position, site or region is read, lock 3 untouched (report-only G10 instrument)",
+    "snn_data_lake/instruments/g10_shared_weights.py::step_reading": "A+B 2026-12-15: A -- reads r['position'] of step_row/screen result rows, the sitting index i, not a unit label; B -- no unit's map position, site or region is read, lock 3 untouched (report-only G10 instrument)",
     "snn_data_lake/infra/brain_geometry.py::main": "module geometry self-check; no unit labels",
     "snn_data_lake/instruments/h01_distance_kernel.py::_gather": "H01 connectome records, not grown units",
     "snn_data_lake/instruments/h01_distance_kernel.py::calibrate_bands": "H01 connectome records",
@@ -1037,6 +1057,11 @@ def report():
         f"  reviewed scan false positives (no unit rows grown): {len(SCAN_FALSE_POSITIVES)} row(s)"
     )
     lines += [f"    {k}  {why}" for k, why in sorted(SCAN_FALSE_POSITIVES.items())]
+    lines.append(
+        "  reviewed creation-scan false positives (no unit label built): "
+        f"{len(CREATION_SCAN_FALSE_POSITIVES)} row(s)"
+    )
+    lines += [f"    {k}  {why}" for k, why in sorted(CREATION_SCAN_FALSE_POSITIVES.items())]
     lines.append(f"  findings: creation {creation}  rows {rows}  stale {stale}")
     lines.append(f"  density literals in src (GAP4 r21 6.4): {density_literal_findings()}")
     lines.append(f"  candidate computation (one named exemption): {sorted(CANDIDATE_COMPUTATION)}")

@@ -1,0 +1,738 @@
+# G5 Part D2: the return path (PD-R4). Design DRAFT r2, 2026-12-14 (pre-data; PD-P2's part frozen by the D2-PD-P2 amendment)
+
+UNCERTIFIED draft on branch `claude/g5-d2-1214` (off draft PR 89, `claude/project-thread-h3yg19` 8a117428, the
+compose tree that carries G3's port). Not to merge. No D2 seed (11430-11455) and no PD-P2 seed (11464-11471) has
+been run. The only runs so far are on fixture seeds 261100-261107.
+
+Authority: Luan, 2026-12-14 20:26Z, "Fasttrack development and gets all of SNDL Engine built by 9PM tonight, use as
+many cloud sessions as possible". The coordinator asked this thread at 23:10Z to build G5 D2 on PR 89. Reviews:
+two reviewer subagents (fleet rule). This text becomes a dated pre-data amendment of
+`g5-readout-variants.md` only after the review, and the counted D2 read needs that amendment frozen first.
+
+## 1. What D.6 asks, and what PR 89 has (read at 8a117428)
+
+| D.6 item | on PR 89 | used here |
+|---|---|---|
+| PD-R4, the return path (connection 6) | `growth/grown_code.py:332` GrownReturnPort; `context(..., neutered=)`; actor `readout/posed_problem.py` `return_neutered`; Brain `learn_part_d_episode` / `read_part_d_episode` (`engine/brain.py:8345/8377`); `_g9_publish_context` republishes the chat context | yes |
+| P6's red: neutering leaves the next answer unchanged vs the time-shuffled return | NEUTER exists; NO time-shuffle op in the effect schema (only `shifted_label`, a LABEL shift) | NOT built: LATE (section 2) is a neuter by timing; the real shuffle is owed (section 5, item 1) |
+| feed-neuter control | the feed enters at `_turn_features` (`posed_problem.py:2581-2609`); the only neuter is `w_feed = 0` at bind | NOT BUILT as a switch; counted design uses a bind-time twin (section 4) |
+| segment-tagged ablation | `return_mask` (one bool per port row = one synapse to one unit id) and `neuron_mask` | counted design (section 4) |
+| per-synapse G7 unit ids | port rows target int unit ids with birth rows (`grown_code.py:367-399`) | yes |
+| strict problem target | `require_labeled_targets` and `labels_by` exist but nothing in src calls them as note (f) item 3 asks | `strict_targets` (KeyError = REFUSAL) at projection build |
+| lineage-inclusive secondary | ABSENT (no reuse record) | NOT MEASURABLE until G3 records which batches served P |
+
+## 2. Step 1, built: the arms on one trained actor and PD-P2 (instruments/g5_part_d2.py)
+
+The arms all use ONE trained actor and are read on the brain's own chat answer (`brain.brain._ixn.route_text(query)`):
+- **INTACT.** The learned return, as published.
+- **NEUTER.** `actor.return_neutered = True`, then republished.
+- **ZERO.** The published context with every arrival at zero weight.
+- **LATE.** The published context with every arrival delivered after its unit's window closes (t' = window + 1 +
+  (t - min t)). `grown_code.latency` scans t = 1..window and `_psp` is 0 for dt <= 0, so a late arrival adds exactly
+  0. LATE is therefore a neuter by timing. It is counted ONCE with NEUTER (note (f)'s PRODNEUTER = NOTUNE
+  precedent) and it is NOT D.6's time-shuffled return (review r0, plan lens H1).
+
+The instrument republishes INTACT afterwards and refuses if it does not come back. The posed re-attempt (D.6's "next
+attempt", `read_part_d_episode` over P's future split, learning off) is read INTACT vs NEUTER and REPORTED. It has
+no positive control yet, because the constructed population plants the chat channel only.
+
+**PD-P2, the planted positive control (chat channel).**
+- **Population.** A constructed population per seed on a private throwaway Brain. It is the construction of
+  `tests/test_g9_posed_actor.py::test_learned_return_changes_brains_own_next_answer_untrained_and_random_do_not`.
+- **Teaching.** Episode by episode from the seed's first epoch until a genuine wrong-answer scalar moves a return
+  weight. No reward is assigned.
+- **MET on a seed** iff all of these hold:
+  - the answer before teaching is the baseline;
+  - the return learned;
+  - INTACT gives the target;
+  - NEUTER, ZERO and LATE give the baseline.
+- **A seed the construction cannot plant** is NOT MET with its reason. It is never dropped and never fatal.
+- **PD-P2 MET** iff every seed is MET. A deterministic planted 0/1 has degenerate paired differences, so the
+  all-seeds rule replaces PD-P1's `paired_contrast` here. This is registered as a departure.
+- **Admission and output.**
+  - Only the WHOLE block 11464-11471 is admitted, with the lead's go.
+  - `--out` is mandatory. Records are written, re-read and sha256'd before the read.
+  - The code sha256 and a live-lake stamp (before and after) are in the record.
+- **Deviation from D.5 (to be amended, not only disclosed).** D.5 registers PD-P2 as "brain-free". This build runs
+  it on a throwaway `make_brain` per seed, because the return path lives in the Brain's posed door.
+
+**Measured on fixture seeds 261100-261107 (cloud, Linux):** 8 of 8 MET, about 4 s per seed.
+- Arrival counts were 6 on seed 261100 (3 episodes taught) and 2 on the rest.
+- The posed re-attempt was INTACT = NEUTER on every seed (0.0 or 0.5), as expected for a chat-only plant.
+
+## 3. Reader limit
+
+The posed reader is the incumbent rank-coded learner R. AMD-5 (PR 25, 1bab93e7) and AMD-6 (PR 25, 387e43d5 /
+4d74280d; neither is an ancestor of this branch) leave the live posed reader on R: `readout/posed_problem.py:92` calls
+`_learner` with no mode. AMD-5.1 also says a positive control passing through this reader "does not show the reader is
+adequate"; that holds for PD-P2. AMD-5's limit therefore applies to every D2 record.
+Every PD-R4 contrast compares R with R, so no contrast is tilted by the reader. Absolute numbers are this instrument's.
+
+## 4. Counted D2: the design that waits (owed before any 11430-11455 seed)
+
+- **Population.** A labelled population GROWN by G3's loop for problem P. It comes from the growth loop's bind
+  (`growth/growth_loop.py:1615` bind_engine), not a constructed one. A seed on which G3 grows no labelled unit for P
+  is NOT READ (a REFUSAL with its reason), never replaced silently.
+- **Projection build.** `strict_targets(birth_rows, P, port targets)`. Any target not labelled for P refuses.
+- **P and the cell.** P is the G2 problem of D.4's primary cell (S0C1 -> `i.S0C1`). G3's loop grows for that problem id.
+- **Arms per (seed, P).** INTACT, NEUTER, ZERO and a real TSHUF (section 5, item 1), read on BOTH channels: the next chat answer on
+  a fixed query set drawn from P's future split texts, and the posed re-attempt accuracy on P's held episodes.
+- **Arm SEG_ABLATE.** `return_mask` is False on every row whose target is in P's grown segment, and True elsewhere.
+- **Arm FEED0.** A twin actor bound with `w_feed = 0` and taught on the same stream (bind-time feed neuter, disclosed
+  as such).
+- **PD-R4 (connection 6).** On the primary cell (S0C1 as D.4's tuning cell), contrast(INTACT - NEUTER) is MET AND
+  contrast(INTACT - TSHUF) is MET, on the posed re-attempt's held-out accuracy.
+  - The test is `paired_contrast`, T_BAR 1.895, 8 paired seeds, with the 2.4 statistic.
+  - There is a per-difference seed-key assert, and at least 5 non-tied differences are required (A2, unchanged).
+  - A degenerate contrast is NOT MET.
+  - Fewer than 8 seeds with a grown population means PD-R4 is NOT READ. It is not refilled from the reserve, because
+    a seed with no growth is a scientific outcome, not an instrument failure.
+  - D.6's red names "next answer AND next attempt". Deciding on the attempt and reporting the answer NARROWS that red,
+    and the dated amendment must say so in those words.
+  - The chat-answer channel is reported beside, as the count of seeds whose next answer changes under NEUTER and under
+    TSHUF.
+  - ZERO, SEG_ABLATE and FEED0 are reported, never bars.
+  - Any NOT MET: connection 6 is not credited. The return port stays (P4d: owner-drawn structure stays
+    whatever a NOT MET says).
+- **Lineage-inclusive secondary.** NOT MEASURABLE until G3's reuse record exists. It is reported as such and never
+  imputed.
+- **Seeds.** D.5's 11430-11437 dev, 11440-11447 confirmatory, 11448-11455 reserve. Each needs a board check before
+  use; D.5's grep is dated 2026-10-08.
+
+## 5. Owed before a counted D2 read (each named; none is built here)
+
+1. **A real time-shuffled return.** The return packets of each INTACT event are recorded and circularly shifted across
+   events by floor(n/2), then delivered to a twin taught the same way (A2's D1 rule). This needs:
+   - a materiality floor (f_material >= 0.20, TIE_TOL 1e-6) and delivered-equals-expected receipts;
+   - a planted case where TSHUF differs from NEUTER, so it is shown not to be a disguised neuter.
+   It also needs either a schema op inside the posed effect (G9 / posed owner) or the reviewers' ruling that an
+   instrument-side replay stands.
+2. A positive control on the posed re-attempt channel: a construction whose return flips a held-out posed answer.
+3. A feed-neuter runtime switch, or the reviewers' ruling that the bind-time FEED0 twin is the control.
+4. G3's reuse record (lineage secondary), or NOT MEASURABLE written into the frozen text.
+5. A D2 driver over G3's growth loop for `i.S0C1` (population growth per seed), with its cost measured on dev seeds.
+6. The dated pre-data amendment of `g5-readout-variants.md` that freezes sections 2-4. It must also amend D.5's
+   "brain-free" for PD-P2 and cite AMD-5/6 by commit. It needs both reviewers' reads.
+
+## 5b. Status of the owed items (2026-12-15, after the PD-P2 amendment; nothing here is a D2 claim)
+
+**PD-P2's code stays pinned.** PD-P2 runs from a clean worktree at 6b722b36, where `g5_part_d2.py` hashes to
+3187814c...3814 as amendment D2-PD-P2 pins it. The commits after 6b722b36 change that file, so its hash changes too,
+and the PD-P2 record gains a `tshuf_reported` field. They are therefore NOT PD-P2's code, and no later head may be
+used for 11464-11471.
+
+1. **Time shuffle: a CHAT-CHANNEL stand-in, reported only** (`time_shuffle`, commits 4abbfa38 and r3 folds).
+   - It rearranges the published chat context at read time. It is not the twin replay that item 1 of section 5 asks
+     for: no twin is taught. Two things are still OWED:
+     - the reviewers' ruling on whether an instrument-side rearrangement stands;
+     - a posed-channel shuffle.
+   - It cannot serve as PD-R4's time-shuffle contrast, because PD-R4 decides on the posed re-attempt (section 4), and
+     that channel cannot take a shuffled return today (item 2).
+   - How it works:
+     - An event slot is one distinct arrival time. That holds only if every return row has the same delay, so it
+       refuses when the port rows carry more than one delay.
+     - Each slot's packet moves to the slot floor(n/2) further on.
+     - Materiality counts only weight differences on units present in both slots, at TIE_TOL 1e-6 absolute. A unit
+       present in one slot only is which units were born by then, not learned content. Below 0.20 it refuses.
+     - The receipt re-reads the output: each slot equals its source packet, and the times and count are unchanged.
+   - Constructed red: INTACT fires unit 0, TSHUF fires unit 1, NEUTER fires neither (`grown_code.latency`). A shuffle
+     can put an arrival at a time before its target unit was born. This is disclosed, not corrected.
+   - On the PD-P2 construction it refuses as immaterial, because the three packets are identical. 11488-11495 (board
+     line 157) needs a construction whose events leave packets of different weight.
+   - Open question for the reviewers: should materiality be judged by EFFECT (the shifted packet's contribution
+     against the unit's threshold within its window), or should it require a planted case where TSHUF differs from
+     both INTACT and NEUTER? A purely relative tolerance would count packets that differ at about 1e-15 as material
+     without showing they change anything. The absolute 1e-6 fails safe: it refuses rather than passing.
+2. **Posed-channel positive control: NOT BUILT.** The posed effect refuses `delivered` on a non-composite actor
+   (`posed_problem.py:2553`). A read is learning-off, so it neither moves the clock nor leaves arrivals. A posed
+   re-attempt that reads a shuffled or neutered return therefore needs a schema op inside the posed effect, which is
+   the G9 / posed owner's to build. Block 11526-11533 (board line 158) waits on it.
+3. **Feed-neuter switch: NOT BUILT, for the same reason.** The only lever is bind-time `w_feed`. A FEED0 twin (bound
+   with zero feed and taught the same way) is the instrument-side option, if the reviewers rule that it stands.
+4. **G3's reuse record:** still absent, so the secondary is NOT MEASURABLE.
+5. **Growth-loop driver: a DEV SCAFFOLD on a stand-in problem** (`grow_dev`, `counted_d2_blockers`). The owed driver for
+   i.S0C1 does NOT exist, because G3's path refuses it (finding below).
+   - The scaffold grows through G3's taught path (`Grower.pose_taught` -> GrowthLoop -> CanonicalGrowthAdapter, BATCH9,
+     k 8, diagnosis off) on a throwaway Brain. It then reads `strict_targets` on the birth rows, the arms, TSHUF and the
+     posed re-attempt.
+   - On seed 9900 (exposed, G3 namespace), ii.xor, 1 epoch:
+     - 45 units, 45 birth rows, 45 strict targets, state UNSOLVED;
+     - 540 arrivals in 20 slots;
+     - every return weight still 0.2 (the return did not learn), so TSHUF refuses as immaterial;
+     - every arm gives the same chat answer on QUERY;
+     - posed re-attempt 0.0 for both INTACT and NEUTER.
+
+     **This is a floor, not a dev reading.** The return showed no effect on a grown population at this setting.
+     12-18 s per seed, which says nothing about i.S0C1's cost.
+   - **FINDING (blocks counted D2):** G3's taught path refuses counted D2 as registered.
+     - `CANONICAL_PROBLEMS` is ii.xor, ii.twin and c1d, so i.S0C1 is refused.
+     - The adapter's default block is `SEED_BLOCK` [9000, 10000); the join contrast's block is accepted only from its
+       own caller. So 11430-11455 is refused.
+
+     The honest options:
+     - (a) G3's dated amendment adds i.S0C1 (after its own C16-style pass) and names a D2 block, as the join block
+       was named.
+     - (b) A D2 amendment moves P to c1d or ii.twin and the seeds into a G3-registered block. That gives up D.4's S0C1
+       cell, and the amendment must say so as a narrowing.
+
+     `counted_d2_blockers` reports both conditions.
+6. The dated amendment for counted D2 is still owed.
+
+## 5c. G3's ruling on counted D2 (2026-12-15 00:24Z, relayed from the G3 thread; both reviewer lenses jointly, read at 0bcc31e5)
+
+**Ruling: option (b), on c1d.** i.S0C1 stays refused, and G3's code is unchanged. Option (a) fails for three reasons:
+- the adapter is probe-only (`growth_loop.py:1586`);
+- i.S0C1's 8 episodes read as 4 texts, so they fail the pinned item-set check (`growth_loop.py:1594-1600`,
+  `test_canonical_adapter_problems.py:46-54`);
+- a probe-only S0C1 is c1d without distractors, and its held-out split re-reads taught items.
+
+ii.twin has no held-out split either.
+
+Conditions, carried into the counted D2 amendment (section 5 item 6):
+1. The amendment says, verbatim: "PD-R4 is read on c1d, which is not one of D.4's cells; this replaces D.4's primary
+   S0C1 cell and narrows connection 6. A MET credits the return path on c1d only and says nothing about S0C1 or D1's
+   tuning cell." The answer/attempt narrowing is kept.
+2. 11430-11455 are RELEASED as never run and are not reused silently. D2 takes a sub-block inside G3's SEED_BLOCK:
+   9520-9543 is PROPOSED (dev 9520-9527, confirmatory 9528-9535, reserve 9536-9543; `D2_DEV/D2_CONF/D2_RESERVE`).
+   A digit-bounded `git grep` found only hash fragments. The coordinator claims it on the board, and G3 then writes
+   the dated naming line.
+3. Reds, with no test edited:
+   - `counted_d2_blockers("c1d", block) == []`;
+   - the block is disjoint from every `growth_campaign` *SEEDS family, `candidate_lifecycle.DEV_SEEDS` and
+     `feed_readout.SCREEN_SEEDS`;
+   - i.S0C1 is still refused.
+
+   All are in `tests/test_g5_part_d2.py`.
+4. Disclosed:
+   - the stack-on c1d positive control is owed;
+   - growth is not guaranteed on a seed;
+   - the cost per seed is about 59 s grow-dev on c1d (G3's measure).
+
+**A blocker the ruling does not remove (G3's measure: grow_dev, seed 9900, c1d, 1 epoch).**
+- 45 units and 4,320 arrivals.
+- INTACT == NEUTER on both channels (0.583 / 0.583).
+- TSHUF immaterial (0 of 160 slots).
+- Feed columns are zero under `PROJECTIONS_TEST_ONLY`.
+
+PD-R4 therefore looks UNREADABLE on any problem until two things are fixed: the feed (a non-zero src feed producer, or
+the witness column on this path) and TSHUF materiality (section 5b item 1's open question). Section 5 items 1-4 stand.
+No counted D2 seed runs before the amendment that settles both.
+
+## 5d. Feed producer and TSHUF materiality: r4 reads (2026-12-15, two reviewer subagents at 5b24f22c)
+
+**Q2, TSHUF materiality: SETTLED.** Both readers chose an effect-based rule together with a Brain-level planted case.
+Built in `time_shuffle(..., tau=ixn.tau)` / `_max_drive_change`.
+- **The rule.** The shuffle is material iff some active unit's drive changes by at least
+  max(TSHUF_M x theta, 1e-6) at some step t in 1..window. The drive is the afferent PSP sum and tau is the learner's.
+- **m = 0.10.** Reader A proposed 0.10 and reader B proposed 0.031 (COMPOSITE_MARGIN). The stricter value is taken.
+  The 1e-6 absolute floor (reader B) stops a 1e-15 difference on a 5e-18-threshold planted unit counting as material.
+- **Slot share.** It is reported and no longer gated. Reader B showed that with slots about 257 steps apart and
+  tau 8 only the newest slot can carry an effect, so a 0.20 share both misses real effects and passes empty ones.
+- **Birth staging.** Units whose arrival times the shuffle changes only because they were born later are skipped
+  (r3 fold).
+- **A failing seed.** Its TSHUF refuses, and its INTACT - TSHUF difference is NOT READ, never a tie and never imputed.
+  If fewer than 8 seeds have a material TSHUF, PD-R4 is NOT READ (not NOT MET), and connection 6 is not credited. The
+  refused seed and slot counts are reported.
+- **The planted case on 11488-11495 is still required.** The effect rule shows that drive moves, not that the answer
+  differs from NEUTER.
+- **Freezing.** m and the floor are frozen in the counted D2 amendment before data.
+
+**Q1, the feed producer: NOT SETTLED. The readers disagree.**
+- **Reader A: F1**, the unit-source shared-admit door with witness-column feeds. Its reason is that this is src's
+  own producer.
+- **Reader B: F3**, a gated instrument-side witness-column twin. Its reason is that F1 is not doable today: the door
+  runs only in port mode with a shared population (`brain.py:7594, 7637`), grow_dev's Brain has port_mode False, and
+  the driver lives in tests/. F2 is G3 code, since bind_engine hashes the projections before birth.
+
+**FINDING (reader B, measured on 9900 and 9901, c1d): zero feed is not the only cause, so feed alone does not unblock
+PD-R4.**
+- Every grown unit has out = 0. Chat drive is the sum of out x psp, so the chat channel is blind to the return
+  whatever the feed is. The posed teach never deposits on out.
+- The return weights never learn: all 405 rows end at 0.2 +/- 1.4e-14 after 160 events. The cause is not established.
+- Grown units do fire without any return (640-864 of 1,440 unit x text pairs). The return shifts 39-78 latencies but
+  never switches firing on or off.
+
+**Recommendation sent to the coordinator:** build no feed producer until the G3 / posed owner explains the unlearned
+return and the out = 0 chat path. With either cause open, PD-R4 stays unreadable on both channels, whichever producer
+is adopted.
+
+## 5e. G3's diagnosis of 5d's finding (2026-12-15 00:42Z, relayed from the G3 thread; both lenses; spy on GrownReturnPort.apply, seed 9900, c1d, at 2bef4de6)
+
+**PD-R4 is NOT READABLE on a plain posed actor as the path is built.** This is not a G3 growth-loop defect, and the
+scaffold cannot fix it.
+1. **out = 0 is by design.** Units are born with out 0. The only writers of out are the posed `_out_deposit` and the
+   chat `chat_grown_deposit`. `_out_deposit` runs only when factory answer == out_v1 (`posed_problem.py:2966-2972`),
+   and `answer` is allowed only on composite factories (`:898-920`). A plain actor therefore never deposits on out,
+   and with out at 0 the unit-credit route is off as well.
+2. **The return cannot learn on a plain actor.** This is structural.
+   - The reader's t_post = n_in = 256, so the packet lands at start + 256, while units cross at steps 1-4.
+   - The live bind forces per_event (`brain.py:8235`, validator `:982`). Under per_event no pre can come before a
+     post inside one event.
+   - Every pairing is therefore anticausal at dt of about -252. 0.06 x exp(-252/8) = 1.25e-15, which equals the
+     measured max |dw|.
+   - The arrival also lands just before the next event's reset, so it never reaches a unit's window.
+
+   Changing the delay, the trace, the answer or the feed does not help.
+3. **The minimal fixes belong to the posed/port owners.** Any one of these would do: emit the reader's pre before the
+   target window; route the pre through the existing `delivered` path; or amend eligibility r1 Q1. For out, either
+   extend out_v1 to plain actors or read D2 on a composite actor. G3 dated this as a (d2) finding on PR 23
+   (08c5c4918): the (d2) return-row red is met only on composite actors.
+
+**Consequences for D2:**
+- The feed-producer build is HELD (5d Q1 stays open and is moot until this is ruled).
+- The coordinator is routing the question to the posed-reader owner.
+- PD-P2's MET stands as an instrument positive control on a CONSTRUCTED population whose return was planted to cross
+  inside the window. It says nothing about a taught return on a plain actor.
+- No counted D2 seed (9520-9543) runs before the owners rule and a dated D2 amendment carries their fix.
+
+## 5f. Posed-path ruling: plain actors' return rows are inert (2026-12-15, `posed-plain-return-inert-RULING-1215.md` on PR 89 c65fd31e)
+
+**The ruling.** Both of the posed thread's lenses recommended option 5, and it was adopted under the Dec 11 rule.
+- On a plain actor the return rows cannot learn under eligibility r1, so (d2) reads NOT APPLICABLE ("no in-event
+  causal pre"), never NOT MET.
+- Reds: R-PLAIN-INERT, with a delivered-pre control that moves the weight by more than 1e-3, and
+  R-PENDING-NEVER-LANDS.
+- Whether plain return rows should learn at all is open with Luan and the design owners; it would need a Q1 amendment
+  with a new marker.
+
+**The D2 choice this forces, for the counted D2 amendment.** Recommended: **composite actors only.**
+- Reading plain actors with the return rows excluded measures no return at all, so PD-R4 would trip on structure, not
+  on a measured effect.
+- On a composite actor the `delivered` route gives an in-event causal pre, and `out_v1` writes out. That is the only
+  place a taught return exists today.
+- What this costs:
+  - G3's taught path (`pose_taught`) grows plain canonical problems only, so a composite D2 population needs a
+    construction or driver that does not exist yet;
+  - the S0C1 / c1d cell narrows again, to "the return path on a composite c1d actor whose parts are ii.xor and ii.twin,
+    grown by G3" (see section 7; ii.twin has no held-out split, which is harmless for a part and disclosed);
+  - the 9520-9543 block stays unspent until that design is reviewed.
+- The alternative, plain actors with the return rows excluded, is recorded but not recommended. Under it PD-R4 can only
+  read NOT APPLICABLE.
+- The reviewers' read decides, in the counted D2 amendment.
+
+**PD-P2 is unaffected.** Its planted construction (a plain actor) crossed because its unit threshold is 5e-18, below
+the 1e-15 anticausal step. That fact is now DISCLOSED: PD-P2 shows that the instrument's chat channel sees a return
+weight that is present. It does not show that a taught return learns on a plain actor, which the ruling says it
+cannot do.
+
+## 7. Composite D2 population driver: design r0 (2026-12-15, pre-data; for the readers)
+
+**The composite that exists.** G10's alpha route (`tests/test_g10_alpha_route.py`; `posed_problem.composite_sources`,
+the factory keys `composite`, `credit` unit_error_v1, `answer` out_v1) binds:
+- **Q = c1d** as a composite actor over the parts **ii.xor and ii.twin**;
+- Q's return rows come from the KEYED sources `part:label`. These are the parts' readout answers, delivered at pinned
+  offsets inside Q's event through `delivered`. That is the in-event causal pre the plain-actor ruling (5f) found
+  missing;
+- Q's own labels carry no return row.
+
+c1d is also the problem G3's ruling put counted D2 on, so the composite fits that ruling without moving P again.
+
+**What changes in meaning (must be stated in the amendment).** On a composite, the return is CROSS-ACTOR: the parts'
+label neurons feed Q's grown units. D.6's return was the actor's own readout neurons feeding its own grown units.
+PD-R4 on a composite therefore asks whether neutering the parts' delivered answers on Q's return rows changes Q's
+next answer and next attempt, compared with a time-shuffled delivery. A MET credits the return path only in that
+cross-actor form, on c1d.
+
+**Driver r0, option D-a (buildable now, recommended for the dev gate).**
+1. Throwaway Brain; parts ii.xor and ii.twin grown by G3's `pose_taught` (plain actors, BATCH9, k 8), on the seed's
+   own G3 block seed.
+2. Q = c1d bound as a composite (`credit` unit_error_v1, `answer` out_v1 with `m_out` and `out_rule` from the alpha
+   row's pinned values). Q's units: Q has no G3 growth path. In r0 they are G10's CONSTRUCTED unit form (born by the
+   admission door with a birth row), so `strict_targets` passes on Q's labelled units.
+3. Teach Q on its own c1d schedule, through `learn_part_d_episode` with `part_events`.
+4. Arms on Q:
+   - INTACT, NEUTER (`return_neutered`), ZERO, LATE;
+   - TSHUF: the delivered packets are circularly shifted across Q's events by floor(n/2), at the pinned offsets.
+     This is the twin replay, because `delivered` is a real route on a composite (5b item 1's posed-channel gap
+     closes here).
+
+   Both channels are read: Q's next chat answer and Q's posed re-attempt on c1d's held items.
+5. Dev gate on 9520 only, before anything else. All of these must hold:
+   - Q's return weights move past 1e-6;
+   - out is above 0 on some unit;
+   - TSHUF is material by the effect rule;
+   - INTACT is not equal to NEUTER on at least one channel.
+
+   If any fails, STOP and amend; no counted seed runs.
+
+**Option D-b (owed, not buildable today).** Q's units GROWN for c1d by a composite growth path. That needs G3/G10 code
+(pose_taught grows plain canonical problems only). r0 does not wait for it. A MET under D-a is labelled
+"constructed Q units, grown parts".
+
+**Still owed after r0:** the posed-channel positive control (11526-11533) on the composite, which `delivered` now makes
+buildable; the counted D2 amendment, which freezes m, the floor, the population clause, the cross-actor narrowing
+and the D.4 cell change; and the cost per seed, measured on the dev seed.
+
+## 7a. Composite driver r1: the readers' rulings (2026-12-15, two reviewer subagents at c12776f9)
+
+**Q1 is SETTLED: composite actors only.** Both readers recommend it, and it is adopted under the Dec 11 rule. On plain
+actors (d2) is recorded as NOT APPLICABLE ("no in-event causal pre"), which is not a NOT MET. Reading plain actors with
+the return rows excluded would guarantee no answer.
+
+**Section 7 r0: CONFIRM WITH CHANGES from both readers.** r1 below supersedes r0 wherever they differ.
+
+Reader B's probes (throwaway homes, seeds 9901-9903, non-port Brain) found:
+- D-a builds. pose_taught grew ii.xor and ii.twin (45 units each, UNSOLVED at 1 epoch), and then a composite out_v1 c1d
+  bound on the same Brain with no fault and taught through `part_turns`.
+- The door fills `delivered` from the parts' answers; a caller cannot supply it.
+- Q learns only from a NONZERO start. With keyed weights at 0 nothing moves (no out means no role means no credit).
+  At 0.3 over 40 teaches, |dw| = 0.053 and out = 0.12. With `return_neutered` set on a teach, |dw| = 0.
+
+**r1 arms on Q. The posed re-attempt is the ONLY channel.**
+- A composite is never published to chat (PUBLISH_COMPOSITE_REFUSED), so D.6's "next answer" leg is NOT APPLICABLE on
+  Q.
+- **INTACT.** Q as taught.
+- **NEUTER.** Q's keyed return weights are zeroed on a rolled-back copy for the read. This is instrument-side, with no
+  schema change. `return_neutered` cannot neuter delivered packets on a read (`grown_code.py:514-533`).
+- **RESET.** Q's keyed weights are restored to their pinned bind values w0. This separates the TAUGHT return from the
+  constructed wiring: a MET needs INTACT to differ from RESET as well as from NEUTER.
+- **TSHUF, named "answer-shuffled delivery".** The parts' `part_turns` episodes are circularly shifted across Q's
+  events by floor(n/2). It permutes WHICH answer is delivered, at the fixed pinned offsets (2, 2). It is not a timing
+  shift, because a composite refuses other offsets. The amendment must say that D.6's time-shuffle has no timing form
+  on a composite.
+- **LATE is dropped.** The pinned offsets refuse it.
+
+**Pinned before 9520 runs (frozen in the counted D2 amendment):**
+- w0;
+- m_out (the tests' 0.05 is a fixture value);
+- the parts' teach epochs;
+- the effect-materiality m 0.10, and the 1e-6 floors of materiality and of the gate.
+
+**Q's unit form.** Q's units are BORN through the admission door with a birth row (origin "born", as the test's `_bind`
+path does), with unit ids that do not collide with the parts' ids. `strict_targets` therefore passes on c1d's labelled
+units. G10's constructed form, which has no birth row, is not used.
+
+**Narrowing, verbatim in the amendment.** "A MET credits connection 6 only in CROSS-ACTOR form: the parts' (ii.xor,
+ii.twin, grown by G3) delivered answers on a composite c1d actor's born-constructed units, read on the posed re-attempt.
+It credits nothing for an actor's own readout feeding back to its own grown units, nothing for S0C1 and nothing for
+D1's tuning cell."
+
+The section 4 population clause ("GROWN by G3's loop, not a constructed one") is REPLACED for Q's units by this form. A
+counted MET differs from PD-P2 in two ways: it needs INTACT to differ from RESET (a TAUGHT return, measured against
+its own bind values), and the parts are grown.
+
+**Seeds.**
+- The dev gate runs on exactly 9520, for the parts and for Q.
+- It runs only after the board claim (SEEDS.md line 159, per the coordinator) and G3's dated naming line.
+- 9520 is SPENT by the gate and never counts. A failed gate is reported and never re-rolled. A re-gate after an
+  amendment uses 9521 onward.
+- The confirmatory seeds 9528-9535 stay clean.
+
+**Gate (r1).** All of these must hold:
+- Q's keyed weights move past 1e-6 from w0;
+- out is above 0 on some unit;
+- TSHUF is material by the effect rule;
+- INTACT is not equal to NEUTER, and INTACT is not equal to RESET, on the posed re-attempt.
+
+If any fails, STOP and amend.
+
+**Still owed:**
+- the planted TSHUF case (11488-11495);
+- the posed-channel control (11526-11533), now buildable on a composite;
+- D-b (Q's units grown by a composite growth path).
+
+
+## 7b. Composite driver built; dev finding: the gate cannot pass today (2026-12-15, fixture seeds 9901-9903)
+
+**Built** in `g5_part_d2.py`, DEV ONLY: `composite_dev(seed)`.
+- The parts ii.xor and ii.twin are grown through G3's taught path (`_pose_part`, the code grow_dev used).
+- Q (c1d) is bound with units BORN through the admission door. The birth rows are in the grower's ledger, and the
+  ids sit above every id ever born.
+- Every keyed source `part:label` is attached at w0 = 0.3.
+- Q is taught Q_TEACHES = 40 episodes through `part_turns`.
+- The arms are read on the posed re-attempt by cold held reads (`read_held`, no event, rolled back):
+  - INTACT;
+  - NEUTER (keyed weights 0) and RESET (keyed weights w0), each on a rolled-back copy;
+  - TSHUF, answer-shuffled delivery (`shuffled_delivery`).
+- `delivery_effect` applies the r4 effect rule to the delivered drive.
+- `q_gate` is 7a's gate.
+- The reds are in `tests/test_g5_part_d2.py`: shuffle, effect, gate clauses, a refused seed, and one pool run that
+  checks born Q units and the restored weights.
+
+**Measured** on fixture seeds 9901, 9902 and 9903 (G3's namespace, exposed). Each seed took about 37 s at one part
+epoch; 9901 also ran at 4 epochs and took 55 s.
+1. **Both parts are UNSOLVED and answer ONE constant label on every episode.** On every seed, all 48 of c1d's future
+   episodes get one delivered pair: (GOAL, GOAL), (SAFETY, EXPLORE) or (GOAL, GOAL). 9901 at 4 epochs is the same.
+   The grown units' feed is zero (G3's test-only projections), so a part's answer is its reader's single default.
+2. **Q's taught return only depresses the one delivered pair.** Those two keyed weights went from 0.3 to 0.0, 0.026
+   and 0.001; the other 16 stay at w0. The out tables grew (max out 0.37, 0.21 and 0.30).
+3. **On every seed, all four arms give the same answer at every probe.** Accuracy is 0.5, 0.5 and 0.0. TSHUF is
+   immaterial: slot share 0 and drive change 0, because the parts never vary.
+4. **The CONSTRUCTED wiring reaches Q's drives but not its answers; the TAUGHT return reaches neither.** (Corrected in
+   7c.) On 9901, keyed weights at 0 versus at w0 = 0.3 (NEUTER versus RESET, i.e. the bind-time wiring) move the label
+   drives by about 0.03 to 0.09. The reader's own top-two margin is 0.13 to 0.22, so the argmax does not move. Teaching
+   drove the delivered pair's weights to 0.0, so INTACT and NEUTER are bit-identical even at the drive level (code
+   lens). Weights of 1.0 and 5.0 read the same as 0.3, because the unit spikes once.
+
+**Consequence.** On every fixture seed the 9520 gate would FAIL on `tshuf_material`, `intact_ne_neuter` and
+`intact_ne_reset`. A failed gate is never re-rolled. So **9520 stays unspent** until both of these are addressed:
+- **(A) Informative parts. This is a precondition.** With constant part answers, any shuffle of WHICH answer is
+  delivered is a no-op by construction. The parts need a nonzero feed (the open feed-producer row with the G3/posed
+  owner) or solved parts. More part epochs did not help on 9901.
+- **(B) The read level of the arm clauses.** Answer-level clauses cannot see a return whose drive change is under the
+  reader's margin. Proposed (this thread's view, for the readers): the gate's INTACT-vs-NEUTER/RESET clauses read Q's
+  grown drive term (`grown_drives`, the one expression the read already adds), with the same effect floor. The answer
+  level is reported. A raised out band is the other lever, but it changes Q's construction.
+
+Nothing here is a D2 claim. Seeds 9901-9903 are exposed fixture seeds in G3's namespace, and none of 9520-9543 ran.
+
+
+## 7c. Reads of 7b (2026-12-15, two fresh reviewer subagents at 5c47efd9): both CONFIRM WITH CHANGES
+
+**Code lens.** The arms, the rollback, the door pairing (`read_held` == `compose_held_read`) and the born units are
+right. The 7b numbers reproduce exactly. The finding is real and is not an instrument bug: the read does include the
+grown drive term. No HIGH findings. Folded:
+- **M1.** `delivery_effect` now follows `_max_drive_change`: the peak over t in 1..window of the PSP-scaled keyed
+  change at the pinned offsets, each ACTIVE unit against its own bar max(0.10 theta_u, 1e-6).
+- **M2.** Item 4 is reworded above. INTACT == NEUTER is exact on 9901.
+- **M3.** Three mutations escaped the reds; each now has a red:
+  - swapped NEUTER/RESET: `rec["arm_weights"]` is derived from the one arm table and pinned in the pool red;
+  - an ignored override: a stub-actor red on `q_reattempt` (override read on a copy, restored after);
+  - pairing off by one: a stub-brain red on `_part_answers`.
+  I re-ran the last two mutations and each red now fails.
+- **Lows.** `evals=3` is commented as a fixture value. The door-parity check must be re-run once the parts vary.
+
+**Plan lens rulings.**
+1. **Hold 9520. (A) is a precondition and is now CHECKED on the seed.** `q_gate` has a `parts_informative` clause
+   (each part gives at least 2 distinct answers over Q's read events), with a red.
+2. **(B) is NOT adopted.** 7b's (B) is superseded. D.6 and Part D word PD-R4 as the "next answer and next attempt".
+   A drive change under the argmax changes no attempt, and at drive level INTACT-vs-RESET would certify
+   `weights_moved` arithmetic. **The counted PD-R4 contrast stays at answer level.** A drive-level read may appear only
+   as a SENSITIVITY clause (the return can move Q's pre-argmax drive). It needs a named floor, and it is credited
+   under that name, never as "next attempt".
+   - **The construction levers, pinned pre-data in the counted amendment:** m_out (fixture 0.05) and Q_UNITS (1).
+     Any value chosen on fixture seeds is disclosed as tuned on exposed fixtures.
+   - **Not levers:** larger w0 (the unit spikes once at 0.3, 1.0 and 5.0) and more teaches (the delivered pair is
+     already at about 0).
+3. **The label for today's state.** A counted D2 read today is **NOT READABLE** (5d's TSHUF rule: constant parts
+   make the shuffle a no-op), **not NOT MET**, and it carries no red on connection 6.
+   - The "solved parts" route of (A) may not be reachable: G3 c16 has c1d and i.S0C1 UNSOLVED at 9200 epochs on
+     9901/9902 (g3-c16 rows-horizon.jsonl). It would also change the population, and that would be disclosed.
+   - The fixture seeds 9901-9903 are G3's c16 counted seeds, already run; here they are exposed dev seeds only.
+4. **Wording.** The design draft is clear of the null-gate phrase. The frozen plan's own lines are left as they are,
+   and the counted amendment paraphrases them rather than quoting them.
+
+**What D2 waits on.** Parts whose answers vary across Q's events. That is the feed-producer row with the G3/posed
+owner (the grown parts' feed is zero today). After that come the m_out/Q_UNITS choice on fixtures, then the counted
+amendment, then 9520.
+
+
+## 7d. Which parts? Settled: hold counted D2 (2026-12-15, two fresh reviewer subagents at e0d5f5c2)
+
+**Evidence.**
+- The fed-unit join thread's probe (/mnt/project-files/fed-unit-join/PARTS-FEED-PROBE-1215.md, seed 9901): a
+  non-zero B2 join-law feed left composite_dev unchanged. Each part still gave one answer, and its reader was unsolved.
+- This thread's probe (seed 9901, exposed dev seed): CONSTRUCTED parts (`_bind`, origin constructed), taught directly
+  for 6 epochs, each answered ONE label on all 16 future episodes after every epoch. The label drifted from epoch to
+  epoch. ii.twin split 8/8 once.
+- The code lens (seed 0) found that the features DO vary (4 distinct codes per part, one per text), so the probe is
+  not an artefact. The reader barely sees the difference, for two reasons:
+  - **The PSP kernel.** With t_post 256 and tau 8, only about 36 of 256 synapses have PSP above 0.01: the latest ranks.
+    For ii.xor, the label-relevant word pair sits at latency 165 or less, where PSP is about 1e-5.
+  - **Per-neuron offsets.** Each label neuron's offset (weight sum about 76, drive about 2.2) spreads the labels by
+    0.18, while one label's drive moves by at most 0.006 across inputs. The top-two margins after teaching are 0.0001
+    to 0.018.
+- This is consistent with AMD-5's mechanism; it does not prove it. The parts' grown units add nothing, because
+  PROJECTIONS_TEST_ONLY keeps the feed at 0 outside pytest.
+
+**Ruling (plan lens; code lens concurs on the facts): option (c).**
+- **Counted D2 is held.** PD-R4 stays **NOT READABLE**, not NOT MET, with no red on connection 6. **9520-9543 all stay
+  unspent.** The `parts_informative` clause is unchanged, and a failed gate is never re-rolled.
+- **(a) G3 growth that solves the parts** stays allowed as a release route, but nothing waits on it. c16 left the
+  parts unsolved at 9200 epochs, and feed does not help.
+- **(b) planted or oracle part answers are NOT counted D2.** With the parts planted and Q's units constructed, nothing
+  grown would remain. That construction is the registered **posed-channel positive control** (block 11526-11533,
+  design 5.2). It is built in composite_dev by delivering planted answers through `read_held(parts=...)` in place of
+  `_part_answers`, about 10 lines, with no engine edit. It may claim only what P2.4 allows PD-P2: the instrument sees
+  a cross-actor posed-channel return on a constructed population. Its record says it measures Q reading the delivered
+  answers, not the parts answering.
+- **Release condition (named in the counted amendment).** `parts_informative` must pass on a fixture seed under the
+  posed reader that is live at the time. The landing of any particular reader row does not count. If the posed reader
+  changes:
+  - every arm uses the same reader;
+  - the change is disclosed;
+  - 7c's door-parity check is re-run.
+- **Housekeeping.** Design :66's `posed_problem.py:92` cite is stale on e0d5f5c2; refresh it in the amendment.
+
+**Owner of the release.** The posed reader's encoding (the PSP window over rank latencies, and the per-neuron offsets)
+belongs to the posed reader / readout-encoding row, not to G5. This thread does not edit engine code.
+
+
+## 7e. Posed-channel positive control: built (2026-12-15, pre-data for block 11526-11533)
+
+**Construction (`posed_control_seed`, `g5_part_d2.py`).** Each seed runs on a private throwaway Brain.
+- **The parts.** The parts ii.xor and ii.twin are bound as plain CONSTRUCTED actors with one silent unit. They exist
+  only so Q can bind; their own answers are never read. G3 grows nothing here, so the block seeds need not sit in
+  G3's SEED_BLOCK.
+- **Q (c1d).** Q has one CONSTRUCTED unit per label:
+  - each unit's out is one-hot at PC_OUT = 4.0 on its own label;
+  - every keyed source `part:label` is attached to its label's unit at PC_W = 1.0;
+  - there is no teaching.
+- **The planted (oracle) answers.** On Q's read event j, both parts' answers are delivered as event j's own probe
+  label.
+- **The arms**, on Q's posed re-attempt by cold held reads:
+  - INTACT;
+  - NEUTER, with the keyed weights at 0 on a rolled-back copy;
+  - TSHUF, with the delivered labels circularly shifted by n//2.
+
+**MET rule (per seed).** All four clauses must hold:
+- INTACT's answers equal the delivered labels at every event;
+- TSHUF's answers equal the SHIFTED delivered labels at every event;
+- TSHUF's answers differ from INTACT's;
+- NEUTER's answers differ from INTACT's.
+
+The block is MET iff all 8 seeds are MET. There is no majority rule, as for PD-P2. A failed seed is recorded with its
+failed clauses and is never re-rolled.
+
+**What a MET claims.** Only that this instrument sees a cross-actor return on Q's posed re-attempt on a constructed
+population with planted part answers (P2.4's reach for PD-P2, on the posed channel). It credits nothing to D.6,
+PD-R4 or connection 6. Its record carries AMD-5's instrument limit.
+
+**Tuned on fixtures (disclosed).** At PC_OUT = 1.0, 7 of the 8 fixture seeds (261100-261107) were MET. 261102 failed:
+INTACT 0.83, because the reader's own drive margin beat the planted unit on some events. At 4.0, which is the
+canonical out band (out_w_max), all 8 are MET:
+- INTACT 1.0 on every seed;
+- NEUTER 0.0 to 0.58;
+- TSHUF 0.25 to 0.67.
+
+A seed takes about 12 s.
+
+**Run (after the dated amendment freezes the rule above, and the lead's go):**
+`python -m snn_data_lake.instruments.g5_part_d2 --posed-control 11526 11533 --out F --lead-go --go-ref R --board-ref
+SEEDS.md:158`. The mode is refused unless it gets the whole block, a clean tree at a known HEAD, and the go and board
+references. The records are fsynced per seed, and the read is refused if the live lake changed.
+
+
+## 7f. Reads of 7e (2026-12-15, two fresh reviewer subagents at c1d34ffe): both CONFIRM WITH CHANGES
+
+**Code lens.** The control's answers come from the keyed return. NEUTER really silences the units, and `--planted`
+behaves as before. Mutations were caught except for three, which are now covered by reds at 3e0408c4:
+- `--posed-control` mapped to the PD-P2 block;
+- `read_pc` with `any` in place of `all`;
+- main's printed read swapped.
+
+Further folds: the mode is recorded in the header and payload, a mode flag must be the FIRST argument, an empty range
+is refused, and a close fault never replaces a built record. The refusal text names "PD-P2 planted" again.
+
+**Plan lens.** The control is adequate for design 5.2. Clause 2 (TSHUF follows the shifted labels) is the one that
+separates a return from a correct answer. PC_OUT 4.0 is acceptable as disclosed pre-data tuning. Folds:
+- NOT MET halts counted posed-channel D2;
+- the omitted RESET arm is registered, not silent;
+- the neuter-flip count and the shift share are reported;
+- a reader change voids the reach.
+
+The plan lens's amendment text is appended to the frozen plan as D2-PC (code sha pinned at 3e0408c4). The docstrings
+now cite 7e. The board line (SEEDS.md 158) is not in this worktree; its run's board ref must be verified on the
+board.
+
+
+## 7g. The stricter release check in q_gate (2026-12-15; T131 posed-reader ruling r1, both lenses)
+
+Source: /mnt/project-files/t131/POSED-READER-INFORMATIVE-DESIGN-R0-1215.md, section r1. Its joint ruling replaces
+`parts_informative` alone as the release bar. `part_release` applies it per part, over that part's own held events
+(cold held reads of its future split's probes, n >= RELEASE_N = 16). All four clauses must hold:
+- **(a)** at least 2 distinct answers;
+- **(b)** accuracy >= chance + 0.25, i.e. 12/16 at chance 0.5 (exact binomial p 0.038). Chance is 1 / the number of
+  distinct true labels;
+- **(c)** the same part grown from the SHUFFLED-label schedule (`shuffle_schedule_labels`: every label permuted across
+  the whole schedule by a seeded draw; texts, roles and order unchanged), on its own throwaway Brain and read on the
+  true labels, scores <= chance + 0.125;
+- **(d)** the median top-two drive margin is >= 0.05. Margins come from the learner's capture seam, set per read.
+
+A missing measure fails its clause (fails closed). `q_gate` gains `parts_release` beside `parts_informative`.
+
+**Fixture 9901 under R (today's posed reader).** Both parts fail (a) and (b): accuracy 0.5 = chance. They pass (c)
+(shuffled 0.5 and 0.0) and (d) (median margins 0.076 and 0.068). So the margin clause alone does not show
+information; the other clauses carry that. A seed takes about 56 s with both twins.
+
+**Pin hazard.** This changes `g5_part_d2.py`, so the file no longer hashes to D2-PC's pin (89735ee0...). **The
+posed-channel control block 11526-11533 runs ONLY from b41d7088**, as PD-P2 runs only from 6b722b36. A run from a
+later head records a different `code_sha256`, and its read is void under D2-PC.
+
+**7g reads (two fresh reviewer subagents at 1d733957): sound as built, faithful to r1 (a)-(d). Folded:**
+- **The pin is now in code.** `main` refuses `--posed-control` for non-fixture seeds unless this file hashes to
+  D2_PC_PIN (89735ee0...). That pin is b41d7088's file, so every later head refuses the block. The pinned file itself
+  is untouched.
+- **Margins fail closed.** A held read with no drive capture now refuses the seed, and so does a capture whose argmax
+  is not the answer. This replaces a quietly shorter median.
+- `q_gate` fails `parts_release` if the per-part set is not exactly Q_PARTS.
+- **Reported, not gated:** the twin's share of answers outside the task's labels. A twin under R answered ATTENTION
+  on all 16 reads of ii.twin on 9901, scoring 0.0, so (c) is one-sided.
+- **New reds:** chance comes from the true labels; the twin is grown with `shuffle_labels=True`; the block is refused
+  at a non-pinned head; `parts_release` is missing or empty.
+- **Reading of "Q's held read events".** Each part's own 16 future probes are read. Q's 48 read events repeat these
+  same 16 reads three times (`f[j % 16]`), so (a) and (b) give the same result, and n = 16 is the honest count.
+
+## 5a. Review record
+
+r0 (6f0b29bb) was read by two reviewer subagents.
+- **Code lens: CONFIRM WITH CHANGES.**
+  - It confirmed isolation, the context shape and the restore.
+  - Its mutations of the arms all failed the pool red.
+  - Its MEDIUM finding (no red on the strict-target set check) is folded. It also asked for refusals on an empty
+    ZERO and a non-integer target, and for the arms to start from the published context; these are folded too.
+- **Plan lens: DO NOT CONFIRM.**
+  - H1: TSHUF was a disguised neuter. It is now relabelled LATE, and the real time-shuffle is owed.
+  - H2: PD-P2 missed the posed channel. That channel is now read and reported, and its positive control is owed.
+  - H3: "brain-free", the AMD-5/6 citations and the narrowed red are now stated.
+  - M2: a refused seed is now recorded.
+  - M3: persistence, sha256, stamps and whole-block admission are now enforced.
+  - M4: the PD-R4 rules are completed.
+  - The plan lens asked that the D2 amendment be reviewed before any planted run. This r1 therefore asks for that
+    review (cloud reviewers A and B, or two fresh reads) before 11464-11471 is queued.
+
+### r1 reads (2026-12-14, two fresh reviewer subagents, both at b4fc9425)
+
+The r0 reads above did not cover r1, so r1 had two fresh reads.
+- **Code lens: CONFIRM WITH CHANGES.** It confirmed the arms, the MET rule, read_pd_p2, admission and isolation.
+  Mutations of NEUTER, ZERO and LATE were caught. Its findings:
+  - H1: a crash on one seed lost the whole block;
+  - H2: `--out` was opened only after the seeds had run;
+  - M1: a live-lake change threw the records away;
+  - M2: there was no red on the MET predicate;
+  - L1-L4: provenance, a wrong reason, the self-check's go red, and fault checks.
+
+  All of these are folded in bed02c5c (per-seed records fsynced as each seed ends, the out file reserved before any
+  seed, the read refused but the records kept, `met_rule` with one red per clause, git HEAD and stamps).
+- **Plan lens: CONFIRM WITH CHANGES.** It confirmed H1-H2 and M4 of r0 as resolved, and H3 and M2-M3 as only stated.
+  Its findings:
+  - 1 (HIGH): D.5 reserves 11464-11471 for the neuter and time-shuffle reds;
+  - 2 (HIGH): the MET rule was not frozen in the plan;
+  - 3: what a NOT MET means;
+  - 4: the record could be lost or not tied to the code;
+  - 5: the go and board references were not recorded.
+
+  1-3 and the "brain-free" correction are in the dated amendment D2-PD-P2 appended to `g5-readout-variants.md`. 4-5 are
+  in bed02c5c.
+
+### r2 re-reads (2026-12-14, the same two lenses, fresh subagents, at 4e505a33)
+
+- **Code lens: CONFIRM WITH CHANGES, all LOW, none blocking.** It found every r1 finding fixed and the code matching
+  P2.3/P2.6. Its lows:
+  1. a failed out reservation left an empty file;
+  2. untracked files did not count as dirty;
+  3. the module path was not in the record;
+  4. the after-stamp comes from a third snapshot;
+  5. no red for the in-brain crash or the exit-3 path.
+
+  1-3 and 5 are folded in 58b7d8bc, and 4 is disclosed in P2.6.
+- **Plan lens: CONFIRM WITH CHANGES, nothing blocking.** It found r1's five items resolved and the amendment consistent
+  with D.6, D.4 and note (d). It re-ran the grep on every ref: both proposed blocks are plausible. Its changes:
+  1. (MEDIUM) state the limits of a MET;
+  2. put the code hash in the amendment;
+  3. name the grep refs;
+  4. give the log a header;
+  5. stale docstring quotes of D.5.
+
+  All are folded: the amendment at 7fc853cc, the code at 58b7d8bc.
+
+PD-P2 may run on 11464-11471 at the head that carries 58b7d8bc and the amendment, under P2.6, once the lead's go and the
+board check are recorded.
+
+## 6. What may run now
+
+- **Fixture seeds 261100-261107:** cloud, free.
+- **PD-P2 on the planted block 11464-11471:** waits for both readers to confirm r2, the lead's written go, a board check
+  and the run's `--go-ref` / `--board-ref`. The command is in amendment D2-PD-P2 section P2.6. It is a positive control of the instrument's chat channel, not a D2 claim. About 1 minute on one
+  machine.
+- **No D2 seed (11430-11455).**

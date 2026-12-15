@@ -31,8 +31,8 @@ import hashlib
 import json
 
 from snn_data_lake.instruments import delayed_cue as dc
-from snn_data_lake.readout import problem_generator as _pure
-from snn_data_lake.readout.problem_generator import (  # noqa: F401 -- re-exported: one name for callers
+from snn_data_lake.readout import problem_generator_pure as _pure
+from snn_data_lake.readout.problem_generator_pure import (  # noqa: F401 -- re-exported: one name for callers
     ALL_NEW,
     BLOCK,
     EXAM,
@@ -70,7 +70,7 @@ from snn_data_lake.readout.problem_generator import (  # noqa: F401 -- re-export
 )
 
 # The PURE half (ids, tracks, draws, items, refusals, the testbed-only mark) lives engine-side in
-# readout/problem_generator.py since 2026-12-05 (import-direction rule); this module keeps the checks, the
+# readout/problem_generator_pure.py since 2026-12-05 (import-direction rule); this module keeps the checks, the
 # witness, the digest and the self-check, and re-exports the pure names.
 # distinct-from: instruments/delayed_cue.py -- the eleven registered problems' fixed generators and their
 #   construction checks; this module adds problems by id and changes none of those. Site read 2026-12-05.

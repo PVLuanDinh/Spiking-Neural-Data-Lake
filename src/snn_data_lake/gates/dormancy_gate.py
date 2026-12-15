@@ -1212,6 +1212,13 @@ EXEMPT = {
         "sleep/circadian_clock.py + Brain.tick after the deciding test (C13), or the input is deleted "
         "on its null and this harness with it",
     ),
+    "g5_part_d2": (
+        "permanent",
+        "specs/022 T113 (G5) Part D D2 step 1 (dated 2026-12-14, g5-d2-DESIGN-DRAFT-1214.md): a governed "
+        "measurement instrument (the return path's INTACT / NEUTER / ZERO / TSHUF arms and PD-P2's planted "
+        "reds) on a private throwaway Brain; consumers: run_selfchecks (bare self-check, no Brain) and "
+        "tests/test_g5_part_d2.py; never on a tick",
+    ),
     "engine_generation": (
         "permanent",
         "G10 (DRAFT, PR 28): the driver for a full engine generation on a carried lake -- a real brain in a "
@@ -1272,7 +1279,7 @@ EXEMPT = {
         "permanent",
         "G10 generator contract (evidence g10-generator-contract-DRAFT-2026-12-05.md): the construction checks, "
         "per-world witness, content digest and self-check of the many-problem generator. Its pure half is live "
-        "through readout/problem_generator.py (read by readout/taught_problems.py); this half is a governed "
+        "through readout/problem_generator_pure.py (read by readout/taught_problems.py); this half is a governed "
         "checking instrument run by run_selfchecks and the tests, never on the live tick (P3). RETIRE CONDITION: "
         "the generator contract is withdrawn",
     ),

@@ -316,9 +316,14 @@ def test_legacy_layer_holds_exactly_the_moved_modules_and_the_provider_returns_i
     # engine_generation (+2; PR 35 leaves the twin unpinned): 346 + 2 = 348, measured by import.
     # 2026-12-14, adding PR 86 on PR 44 (G10 drafts, 362 above) to the composed landing (366 above):
     # measured by import on the merged tree, not summed: 382.
+    # 2026-12-15, G5 D2 (PR 91) merging PR 89 ae603096: + instruments.g5_part_d2 -> 383.
     # 2026-12-15, PR 81 (G4 T2 PC-X, UNCERTIFIED) merging PR 89 ae603096f: +2,
     # growth.grown_cascade (PR 45) and instruments.g4_t2_cascade, measured by import: 384.
-    assert len(S._MOVED) == 384 and "claustrum" not in S._MOVED
+    # 2026-12-15, fix-ulg on the PR 89 batch head 0ba4ff2f6: readout.problem_generator (PR 86,
+    # unregistered; its bare name is instruments.problem_generator's) renamed and registered as
+    # readout.problem_generator_pure, a REGIONS-only moved name: measured by import, 384 -> 385.
+    # 2026-12-15, PR 91 merging PR 89 5f6dd288 (+ instruments.g5_part_d2 on top of it), measured by import: 386.
+    assert len(S._MOVED) == 386 and "claustrum" not in S._MOVED
     assert {"grower", "organoid_ingest", "p5b_gate", "rpe_charge", "readout_staleness"} <= set(
         S._MOVED
     )  # A-m2

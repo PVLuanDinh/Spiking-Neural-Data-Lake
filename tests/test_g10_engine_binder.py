@@ -205,7 +205,7 @@ def test_red_a_void_engine_seed_is_refused_at_the_next_generation(root):
 
 
 def test_train_ids_resolve_through_the_generator(root, monkeypatch):
-    from snn_data_lake.readout import problem_generator as pg
+    from snn_data_lake.readout import problem_generator_pure as pg
 
     seen = []
     with _engine(root) as e:

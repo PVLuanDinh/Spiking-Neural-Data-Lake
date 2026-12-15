@@ -122,7 +122,8 @@ def test_golden_digest_v1_is_rebuildable():
 
 def test_a_changed_label_moves_the_digest(monkeypatch):
     before = pg.set_digest(IDS[:1], (0,))
-    from snn_data_lake.readout import problem_generator as pure  # taught_problems reads it there
+    # taught_problems reads it there
+    from snn_data_lake.readout import problem_generator_pure as pure
 
     monkeypatch.setattr(pure, "label", lambda item: dc.LABELS[1 - item[2]])
     assert pg.set_digest(IDS[:1], (0,)) != before
@@ -278,7 +279,7 @@ def test_golden_digest_new4_is_rebuildable():
 def test_the_engine_side_constants_are_pinned_to_the_registered_problems_own():
     """Stack owner's note (2026-12-05): the pure half carries its own literals; pinned here,
     not only inside the instruments self-check."""
-    from snn_data_lake.readout import problem_generator as pure
+    from snn_data_lake.readout import problem_generator_pure as pure
 
     assert pure.MIN_BUCKET == dc.MIN_BUCKET == 8 and pure.N_IN == dc.N_IN
     assert pure.LABELS == tp.LABELS == dc.LABELS and pure.bucket is dc.bucket

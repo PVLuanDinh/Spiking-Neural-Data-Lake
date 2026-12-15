@@ -2413,3 +2413,172 @@ built, or the whole section moves into one module in ONE P2 merge commit with it
 f0f50385) is placed in or imported by it at the ARC6 landing. `rate_drift` (a norm ratio) is distinct-from the correlations. The
 matching dated corrections in d1-readout-staleness.md and MAP.md are on claude/g5-drifthome-1029. The launcher is told (D-70 accepted
 the original row).
+
+## DATED PRE-DATA AMENDMENT 2026-12-14 (D2-PD-P2): PD-P2 narrowed to the chat-channel neuter red; its MET rule frozen
+
+Pre-data. No seed of 11464-11471 has been run, and no D2 number exists. Author: the G5 campaign thread, on branch
+`claude/g5-d2-1214` (draft PR 91; base PR 89 = G3's port on the compose tree, 8a117428). Design:
+`g5-d2-DESIGN-DRAFT-1214.md` r2. Instrument: `src/snn_data_lake/instruments/g5_part_d2.py` at commit 58b7d8bc (file sha256, LF-normalised:
+3187814cabb7891b5650e891ee21230a2651d1a8034a3425090bc4c3744a3814; the record's `code_sha256` must equal it). Two fresh
+reviewer reads of r1 (plan lens and code lens, 2026-12-14) both came back CONFIRM WITH CHANGES. This amendment is the plan
+lens's required changes 1-3. The code lens's changes are in bed02c5c, and the re-read's (r2) lows in 58b7d8bc. AMD-5 (1bab93e7) applies. AMD-6 is on PR 25 and is
+not an ancestor of this branch; neither changes the posed reader, which stays the incumbent R.
+
+### P2.1 What 11464-11471 covers now
+
+D.5 registers 11464-11471 for "return-path neuter and time-shuffle reds". This amendment NARROWS that block to **the
+chat-channel return-path neuter red only**. On the planted construction (design section 2), the next chat answer is read
+under INTACT and under three arms:
+- NEUTER: the learned return is dropped;
+- ZERO: the same arrivals with zero weight;
+- LATE: the same arrivals after the unit's window.
+
+LATE is a neuter by timing, NOT the time-shuffled return of D.6. This block does not cover:
+- the time-shuffle red;
+- the posed re-attempt channel's positive control.
+
+The posed re-attempt is read INTACT vs NEUTER and is reported only.
+
+### P2.2 Fresh blocks for what this block no longer covers (PROPOSED; a board claim comes before either runs)
+
+The grep was run on 2026-12-14 with `git grep -P '(?<![\d.])N(?![\d.])'` over the whole tree, excluding .json and .pdf. It
+covered branch `claude/g5-d2-1214`, PR 25's branch and origin/main. The `4242` positive control fired in 30 files at this
+branch's HEAD (28-38 across refs). "No hit" below holds for those three refs only.
+The plan-lens re-read also grepped every ref. Its only other hits are post numbers #11526, #11528, #11529 and #11533 on
+the D14 branches, none of them seeds.
+- **11488-11495: TSHUF planted case**, where a real time-shuffled return differs from NEUTER (design section 5 item 1).
+  No hit.
+- **11526-11533: positive control on the posed re-attempt channel** (design section 5 item 2). On the three refs, the
+  only hit is `range(11518, 11526)` in `g5_part_d_campaign.py:57`. That file is on PR 25's branch and origin/main, not on
+  this branch. The hit is AMD-4's reserve, with 11526 as its exclusive end, so it is not a seed.
+
+11480-11487 was not chosen because of the 11484 DOI hit at :536. Neither block may run until its instrument exists and
+has its own two reads.
+
+### P2.3 The PD-P2 MET rule (frozen; `g5_part_d2.met_rule`)
+
+Definitions:
+- **baseline**: the brain's chat answer to QUERY `"hello unseen return receiver"` before bind.
+- **target**: the first response label (in `ixn.responses` order) that differs from the baseline.
+
+A seed is MET iff all of these hold:
+- the return learned (some return weight > 0 within the seed's first teach epoch);
+- the answer after bind and before teaching is the baseline;
+- INTACT gives the target;
+- NEUTER, ZERO and LATE each give the baseline.
+
+**PD-P2 is MET iff all 8 seeds are MET.** This departs from `paired_contrast` on purpose, because a positive control has
+no majority rule.
+
+Every seed gets a record:
+- a seed the construction cannot plant is NOT MET with its reason;
+- a seed that raises is NOT MET with the exception type and message;
+- no seed is dropped or replaced.
+
+### P2.4 What a NOT MET means
+
+PD-P2 NOT MET halts the D2 chat channel. No counted D2 chat-channel read runs until a dated amendment names the cause.
+There is no reserve block and no re-run, so the 8 seeds are spent on either outcome.
+
+A MET shows only that this instrument sees a chat-channel return on a CONSTRUCTED population. It credits nothing to
+connection 6 or to PD-R4. PD-R4 still waits on the 11488-11495 and 11526-11533 controls and a grown population (D.6). P4d applies: the return port and the
+readout neurons are owner-drawn and stay whatever this control reads. Only this instrument's code is reverted or rebuilt.
+
+### P2.5 Correction of D.5's "brain-free"
+
+D.5 marks PD-P2 "brain-free". The return path exists only on a Brain's posed effect and its chat channel, so this PD-P2
+runs on **a private throwaway Brain per seed**. Isolation:
+- `home.throwaway_home()` plus `require_isolated_home()`;
+- `make_brain(seed, persist=True)` inside that home, with no restart;
+- the live lake is stamped (a sha256 of the snapshot) before and after.
+
+If the live lake changed, the records are kept and the read is refused.
+
+### P2.6 The run and its record
+
+Command, from a clean worktree at the pushed head that carries this amendment, with a scratch NORD_HOME and
+SNDL_LIVE_HOME_GUARD=1:
+```
+python -m snn_data_lake.instruments.g5_part_d2 --planted 11464 11471 --out OUT/g5-pd-p2.json --lead-go --go-ref <ref> --board-ref <ref>
+```
+`--out` and `OUT/g5-pd-p2.json.seeds.jsonl` are created before any seed runs; an existing file refuses. Each seed is
+fsynced as it ends. The log's first line is a header with argv, the code sha256, the git HEAD and the go and board
+references, so surviving lines are tied to the code even if the payload is never written. The record carries:
+- the seeds and argv;
+- the code sha256, the module path, and the git HEAD with a clean-tree flag. A dirty tree refuses, and untracked files
+  under `src/` count as dirty. The module path must lie inside the run's worktree, because an editable install
+  elsewhere would record that other tree;
+- the go and board references;
+- UTC start and end times;
+- the lake stamps. The "after" digest comes from a snapshot taken right after the untouched check, which takes its own
+  snapshot;
+- every seed's record.
+
+The read happens once, after all 8 seeds.
+
+## DATED PRE-DATA AMENDMENT 2026-12-15 (D2-PC): the posed-channel positive control, block 11526-11533, its MET rule frozen
+
+**Status.** This amendment is pre-data: no seed of 11526-11533 has run. Two fresh reviewer subagents read the design
+and built code at c1d34ffe (plan lens and code lens). Both returned CONFIRM WITH CHANGES, and their changes are folded
+at 3e0408c4. The text below is the plan lens's draft with the fold's sha filled in.
+- Design: `g5-d2-DESIGN-DRAFT-1214.md`, sections 7d-7f.
+- Instrument: `src/snn_data_lake/instruments/g5_part_d2.py` at commit 3e0408c4, file sha256 (LF-normalised)
+  89735ee0f54b7f8bf44b51a99357060737bad4ac7f9f0deb80302dbf8dfc524f. The record's `code_sha256` must equal it, so the
+  block runs only from a tree whose copy of that file hashes to this value.
+- AMD-5 applies.
+- PD-P2 still runs only from 6b722b36, as D2-PD-P2 pins it (it has already run).
+
+**PC.1 Construction.** Each seed runs on a private throwaway Brain, isolated as in P2.5.
+- **The parts.** ii.xor and ii.twin are CONSTRUCTED, with one silent unit each. Their answers are never read.
+- **Q (c1d).** Q has one CONSTRUCTED unit per label. Each unit's out is one-hot at PC_OUT = 4.0 (the canonical out
+  band). Each keyed `part:label` is attached to its label's unit at PC_W = 1.0. There is no teaching.
+- **Delivery.** Both parts are delivered each event's probe label (the oracle).
+- **Arms.** Cold held reads with learning off, rolled back:
+  - INTACT;
+  - NEUTER, with the keyed weights at 0;
+  - TSHUF, with the delivered labels circularly shifted by n//2.
+
+  There is no RESET arm, because no learned state exists to reset. There is likewise no "return learned" clause of
+  PD-P2's kind.
+
+**PC.2 MET rule (frozen; `pc_met_rule`).** A seed is MET iff all four hold:
+- INTACT equals the delivered labels at every event;
+- TSHUF equals the shifted labels at every event;
+- TSHUF ≠ INTACT;
+- NEUTER ≠ INTACT.
+
+The block is MET iff 8/8 seeds are MET. There is no majority rule. A seed that cannot be built, or raises, is NOT MET
+with its reason; no seed is dropped, replaced or re-rolled.
+
+Reported, not ruled on:
+- per-arm accuracy;
+- the count of events where NEUTER differs from INTACT. Clause 4 needs only one; a partial neuter would pass it, which
+  is accepted for a positive control;
+- the share of events where the shifted label differs from the delivered one. A degenerate sequence fails safe
+  through clause 3.
+
+**PC.3 Claim limit.** A MET shows only this: the instrument, under the posed reader at this code, sees a cross-actor
+return on Q's posed re-attempt, on a constructed population with planted part answers, at the maximum out band.
+- It measures Q reading the delivered answers, not the parts answering.
+- It credits nothing to D.6, PD-R4 or connection 6.
+- The record carries AMD-5's instrument limit.
+
+Disclosed:
+- **Pre-data tuning on fixture seeds 261100-261107.** At PC_OUT 1.0, fixture 261102 failed (the reader's own margin
+  beat the planted unit). At 4.0, all 8 were MET.
+- **A posed-reader change voids this reach** for any counted D2 read until the control is re-run on a freshly
+  registered block.
+
+**PC.4 What NOT MET means.** NOT MET halts every counted posed-channel D2 read, PD-R4 included. They stay NOT READABLE
+until a dated amendment names the cause. It is no red on connection 6. P4d applies: only this instrument's code is
+reverted or rebuilt. There is no reserve block and no re-run; the 8 seeds are spent on either outcome.
+
+**PC.5 Run.** Run from a clean worktree at the pushed head that carries this amendment, with a scratch NORD_HOME and
+SNDL_LIVE_HOME_GUARD=1:
+
+`python -m snn_data_lake.instruments.g5_part_d2 --posed-control 11526 11533 --out OUT/g5-d2-pc.json --lead-go --go-ref <GO> --board-ref SEEDS.md:158`
+
+- The seeds are 11526-11533. The board claim was relayed by the coordinator as SEEDS.md line 158 (P2.2). The run's
+  board ref must name the line as verified on the board.
+- The record follows P2.6. If the live lake changed, the records are kept and the read is refused.
+- The read happens once, after all 8 seeds.
