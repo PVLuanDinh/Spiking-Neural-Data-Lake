@@ -33,3 +33,18 @@ memory is mostly lag 1 (0.154 vs 0.113 at 64). DELTA_MC is NOT changed in respon
 
 Projection: pilot of 10 seeds at 2 cells, 2-3 seeds at a time, about 8-12 h of machine time. A cap campaign at
 3 n0 = 30 seeds is about 3x that.
+
+# Round 2 (harness sha bba6cd250ddc, finished 2026-12-15 06:11Z; raw JSON C:\Users\vinhl\riw-t\dev\)
+Every round-1 number reproduced exactly (determinism across the two runs, same seed).
+
+Graded mutant, dev future-lag gain over FF (64 / 700): mix 0.1 0.011/0.010; 0.2 0.055/0.031; 0.3 0.140/0.047;
+0.5 0.433/0.169. Pre-stated rule (smallest of {0.2, 0.3, 0.5} with >= 0.04 in both cells) picks w = 0.3.
+
+Plant dose gains, extended grid a = 0.001, 0.002, 0.005, 0.01, ...:
+- 64_2048: -0.216, -0.115, 0.277, 0.550, 0.836, 1.003 ... NON-MONOTONE and NEGATIVE at the two smallest doses;
+  no grid point lands in [0.05, 0.15]. A planted memory should never lower MC: the negative gains are an
+  instrument artifact, cause not yet known (suspect: the plant turns the ~5% constant spike columns, which z-score
+  to exactly 0, into unit-scaled columns).
+- 700_2048: ~0, ~0, 0.0007, 0.003, 0.013, 0.059, 0.190 ... monotone; a_lo = 0.05 (0.059), a_hi = 0.15.
+Open for the reviewer confirm: how the 64 cell's plant red is defined (section 2's stop clause read literally stops
+the 64 cell's row; the artifact may also touch the plant's meaning at the doses used).
