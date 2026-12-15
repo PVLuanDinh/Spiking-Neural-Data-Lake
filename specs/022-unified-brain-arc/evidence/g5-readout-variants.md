@@ -3226,6 +3226,12 @@ amendment from the G5 owner.
 
 **Data the ladder should freeze against (exposed fixtures 261003-261010; PR 25 1eee6248, `rowB-screen/`).** Means
 carry / reset / neuter_carry: S1C0 F=4 0.898 / 0.5 / 0.898, F=16 0.621 / 0.5 / 0.734, F=64 0.566 / 0.5 / 0.734;
-S1C1 F=4 0.621 / 0.5 / 0.637, F=16 0.531 / 0.5 / 0.566, F=64 0.570 / 0.5 / 0.543. Carry clears reset at every F,
-learns well only at S1C0 F = 4, and neuter_carry is at or above carry: a "carry > neuter_carry" credit to the
-reservoir is predicted to read null at every F.
+S1C1 F=4 0.621 / 0.5 / 0.637, F=16 0.531 / 0.5 / 0.566, F=64 0.570 / 0.5 / 0.543. These are exposed-fixture means,
+not the ladder's cell rule. Carry's mean is above reset at every F (S1C1 F=16 only by 0.031) and is high only at
+S1C0 F = 4. neuter_carry is at or above carry except at S1C1 F=64 (0.543 vs 0.570, carry above on 4 of 8 seeds):
+a "carry > neuter_carry" credit to the reservoir is predicted to read null at every F but S1C1 F=64, the open case.
+
+**Use.** The caller supplies the throwaway home (`pd_cell` requires an isolated home; `pd_cell_f` builds none), as
+the red does. The ladder pins `pd_cell_f` at df5aa2e8 or later for F > 1 and runs one cell at a time per process
+(not thread-safe). Reviewed 2026-12-15 by two fresh lenses: code CONFIRM (all six cells run on 261003 and match the
+screen rows; registry restored byte-identical), plan CONFIRM WITH CHANGES (these wording folds).
