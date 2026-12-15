@@ -21,6 +21,7 @@ Usage:
                pre-registration): no looking at held-out tasks before the reading is fixed.
 """
 
+import hashlib
 import os
 import sys
 import time
@@ -116,11 +117,15 @@ def main(argv=None):
         from snn_data_lake.engine.brain import Brain
 
         solver = engine_solver(Brain(seed=0, persist=False, device="cpu"))
+    bound = ""  # an engine run names the pre-registration it was read under, by path and sha256
+    if engine_home is not None and prereg:
+        with open(prereg, "rb") as f:
+            bound = f" prereg={prereg} sha256={hashlib.sha256(f.read()).hexdigest()}"
     t0 = time.time()
     r = arc_bench.score(solver, split, limit=limit, root=data)
     dt = time.time() - t0
     print(
-        f"{'engine ' if engine_home else ''}split={split} limit={limit} : "
+        f"{'engine ' if engine_home else ''}split={split} limit={limit}{bound} : "
         f"{r['solved']}/{r['total']} = {100 * r['rate']:.2f}%  ({dt:.0f} s)"
     )
     print(f"solved_ids: {','.join(r['solved_ids'])}")

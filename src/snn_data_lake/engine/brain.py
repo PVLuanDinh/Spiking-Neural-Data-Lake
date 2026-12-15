@@ -5810,8 +5810,8 @@ class Brain:
 
     def answer_grid_task(self, demos, tests, arm="reservoir"):
         """GA/GB (T143/T144): read colour grids and answer with grids (readout/grid_answer.py; design
-        grid-io-DESIGN-1215.md r1). `demos` = [(in, out), ...], `tests` = [grid, ...]; one result per test
-        grid, {"attempts": [g1, g2], "confidence", "shape", "passes"} or {"refused": reason}. Learning is off
+        grid-io-DESIGN-1215.md r2). `demos` = [(in, out), ...], `tests` = [grid, ...]; one result per test
+        grid, {"attempts": [g1, g2], "confidence", "shape", "passes", "demo_solved"} or {"refused": reason}. Learning is off
         on the tests. The sweep runs on a deep copy of this brain's one reservoir (same parameters, joins
         and encoder), so the live reservoir, its wake counters and its fingerprint are left unchanged and
         nothing reaches the lake: answering is test-time scratch (P4b: solved grid readers are owed).

@@ -1,6 +1,6 @@
 """GA / GB (plan rows T143 / T144): the brain reads a colour grid and answers with a grid.
 
-Design: specs/022-unified-brain-arc/evidence/grid-io-DESIGN-1215.md (r1, lenses A + B folded).
+Design: specs/022-unified-brain-arc/evidence/grid-io-DESIGN-1215.md (r2, lenses folded).
 
 READ (GA). A grid is rows of ints 0-9, rectangular, 1..30 x 1..30. The brain reads it one percept per cell,
 row-major. A cell's frame is a one-hot over 5 places (the cell, up, down, left, right) x 11 symbols

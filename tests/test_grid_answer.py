@@ -198,9 +198,9 @@ def test_r11_scan_order_invariance(pool):
 
     fwd, rev = read(frames, True), read(frames[::-1], True)
     assert all(np.array_equal(fwd[f], rev[f]) for f in frames)
-    cache = {}
+    shared, cache = copy.deepcopy(pool), {}  # one pool for the whole reversed scan binds the code
     for f in frames[::-1]:
-        ga._features(copy.deepcopy(pool), "reservoir", f, cache)
+        ga._features(shared, "reservoir", f, cache)
     assert all(np.array_equal(cache[f], fwd[f]) for f in frames)
     cf, cr = read(frames, False), read(frames[::-1], False)
     assert not all(np.array_equal(cf[f], cr[f]) for f in frames)

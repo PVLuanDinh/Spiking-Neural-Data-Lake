@@ -152,7 +152,9 @@ at zero for every task and learns only from that task's own demos at test time, 
 rule; test inputs are read with learning off; the percept arm is a control the scorer cannot reach; the engine
 scorer refuses the evaluation split without an existing pre-registration (`tools/arc_score.py --prereg`), and
 the symbolic solver is imported only on the non-engine path. The grid path never reaches the chat route that
-sends "arc:" lines to the symbolic ArcExpert (`readout/` may not import `reasoning/`; the import gate asserts it).
+sends "arc:" lines to the symbolic ArcExpert: `Brain.answer_grid_task` calls only `readout/grid_answer.py` on a
+reservoir copy, and no lazy import from `readout/` into `reasoning/` is listed in `gates/import_manifest.py` (a
+convention the manifest records, not a block). An engine score line names its pre-registration's path and sha256.
 
 Would count as training for the benchmark, and is removed or barred: (1) r1 chose the per-cell carrier reset from
 a recolour pilot (A1's family): re-grounded on scan-order invariance with red R11; (2) any value tuned on ladder
@@ -173,7 +175,8 @@ Source of every interface value:
 
 The gap against the direction, stated plainly: a fresh scratch reader per task is NOT yet the engine. It selects no
 existing units, grows none, composes nothing from earlier solved tasks and keeps nothing (P4b), so it cannot get
-better from one grid task to the next. That is the part that would make this a step towards AGI and RSI. The
+better from one grid task to the next. And with the carriers reset on every cell, the reservoir arm uses none of
+the reservoir's memory: it is a fixed nonlinear expansion of the frame. That is the part that would make this a step towards AGI and RSI. The
 owed row (proposed, not built here; it touches G3 growth, G10 rung C selection and P4b, so it is a plan
 question): a grid task is posed as an engine problem; the brain first tries the readers it already holds for
 earlier grid problems (select first), grows a new reader or units only when none reproduces the demos (grow
