@@ -14,9 +14,9 @@ Usage:
   python tools/arc_score.py <training|evaluation> <on|off> [limit] [--data DIR] [--engine HOME]
 
   --data DIR   root holding DIR/training and DIR/evaluation (default: <repo>/data/arc).
+               Download: https://github.com/fchollet/ARC-AGI/archive/refs/heads/master.zip
   --engine HOME  score the LEARNING brain instead (GA/GB, readout/grid_answer.py, its reservoir arm only),
                built with persist=False under the scratch home HOME (never the live home). Report only.
-               Download: https://github.com/fchollet/ARC-AGI/archive/refs/heads/master.zip
 """
 
 import os
@@ -62,6 +62,9 @@ def engine_solver(brain):
 def main(argv=None):
     argv = list(sys.argv[1:] if argv is None else argv)
     data = pop_opt(argv, "--data", os.path.join(_ROOT, "data", "arc"))
+    if argv[-1:] == ["--engine"]:  # a bare --engine would silently score the symbolic solver
+        print(USAGE)
+        return 2
     engine_home = pop_opt(argv, "--engine", None)
     if not argv:
         print(USAGE)

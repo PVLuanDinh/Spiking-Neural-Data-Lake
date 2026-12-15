@@ -137,6 +137,8 @@ def test_r6_learning_off_on_tests(pool):
 
 
 def test_r7_live_reservoir_untouched_and_r9_shape():
+    """R7 guards answering on the live pool (no copy); a shallow copy would also pass this test
+    because reset_carriers rebuilds the copy's kernel (lens B read the deep copy directly)."""
     from snn_data_lake.engine.brain import Brain
 
     brain = Brain(seed=0, persist=False, device="cpu")
@@ -154,6 +156,12 @@ def test_r7_live_reservoir_untouched_and_r9_shape():
     shared = [([[1, 2], [3, 4]], [[1], [3]]), ([[5, 6, 7]], [[5], [6]])]
     (s,) = brain.answer_grid_task(shared, [[[1, 1, 1]]])
     assert s["shape"] == (2, 1) and len(s["attempts"][0]) == 2
+    # same-shape demos, a test of another size: answered at the test's size
+    (z,) = brain.answer_grid_task(demos, [[[1, 2, 3, 4]]])
+    assert z["shape"] == (1, 4) and len(z["attempts"][0][0]) == 4
+    # a shared output larger than the input: the extra cells read outside symbols, demo reproduced
+    (w,) = brain.answer_grid_task([([[4]], [[4, 0]])], [[[4]]])
+    assert w["shape"] == (1, 2) and w["passes"] < ga.MAX_PASSES
     mixed = [([[1]], [[1, 1]]), ([[2]], [[2, 2, 2]])]
     assert brain.answer_grid_task(mixed, [[[3]]]) == [{"refused": "REFUSED: shape not supported"}]
 
@@ -203,7 +211,12 @@ def test_unknown_arm_and_empty_demos_refused(pool):
         ga.answer_grid_task(pool, [], [[[1]]])
 
 
-def test_arc_score_engine_solver_reaches_reservoir_only():
+def test_arc_score_bare_engine_flag_refused(capsys):
+    mod = _arc_score()
+    assert mod.main(["evaluation", "--engine"]) == 2
+
+
+def _arc_score():
     import importlib.util
     import pathlib
 
@@ -211,6 +224,11 @@ def test_arc_score_engine_solver_reaches_reservoir_only():
     spec = importlib.util.spec_from_file_location("arc_score_under_test", path)
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
+    return mod
+
+
+def test_arc_score_engine_solver_reaches_reservoir_only():
+    mod = _arc_score()
     calls = []
 
     class _Brain:

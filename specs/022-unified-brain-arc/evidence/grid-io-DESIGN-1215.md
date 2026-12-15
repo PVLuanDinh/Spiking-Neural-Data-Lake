@@ -69,7 +69,8 @@ ladder records "shape refused").
 
 Answer (learning off, beta sha unchanged): argmax per cell and softmax confidence. Attempt 1 = argmax grid.
 Attempt 2 = attempt 1 with the least-confident cell set to its second-ranked colour; ties go to the first
-such cell in row-major order.
+such cell in row-major order, and a colour tie inside a cell goes to the lower colour (build fold: torch's
+topk did not order ties). A grid may be given as lists or tuples of rows.
 
 Entry points: `grid_answer.answer_grid_task(pool, demos, tests, arm)` (the work, on a pool copy) and the
 thin `Brain.answer_grid_task(demos, tests, arm="reservoir")` (copies the brain's reservoir, counts grid
