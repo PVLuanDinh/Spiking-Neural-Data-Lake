@@ -1,7 +1,9 @@
 """G-R3 (P9e design r1 section 1.2 + 8 B2/B4): join and leave run through `trial_on_copy` with
 scope {} and their rows and effects stay byte-identical to the direct `_transaction_read` build.
-The golden was captured from that build (8a117428d tree, before routing) on the test_join_leave
-fixtures; `trial_cost` rows are excluded from the compare (B2) and checked on their own."""
+The golden was captured from that build (3d18b0877, before routing; regenerate there with this
+file's `_capture` per scenario, written as json.dumps(..., sort_keys=True, indent=1) + newline)
+on the test_join_leave fixtures; `trial_cost` rows are excluded from the compare (B2) and
+checked on their own."""
 
 import json
 from pathlib import Path
@@ -92,5 +94,8 @@ def test_join_and_leave_trials_write_one_cost_row_after_each_verdict(tmp_path, n
         assert rows[k]["verdict"] in ("APPLY", "HOLD+VOID")
         if rows[k]["verdict"] == "HOLD+VOID":
             assert rows[k - 1]["kind"] == f"{name}_hold"
+        else:  # APPLY: no guard verdict row; the caller's change row follows (dated line, A6)
+            nxt = rows[k + 1]
+            assert nxt["kind"] == name and nxt["unit_id"] == rows[k]["change_key"]
     holds = [r for r in rows if r.get("kind") == f"{name}_hold"]
     assert len([rows[k] for k in costs if rows[k]["verdict"] == "HOLD+VOID"]) == len(holds)

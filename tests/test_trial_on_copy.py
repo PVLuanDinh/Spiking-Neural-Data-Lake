@@ -203,6 +203,28 @@ def test_g_r4_a_held_out_drop_never_changes_the_verdict_and_is_journaled():
     assert "h" not in hold["judged"] and ledger.rows[-1]["held_out_moved"] == {"h": [0]}
 
 
+def test_g_r4_a_held_out_read_that_writes_its_copy_cannot_move_the_verdict():
+    def meddler(target, left):
+        target["answers"]["q"][0] = True  # a warm read: writes the copy it was handed
+        return {"h": [True]}
+
+    held = _ho_trial(_live(), _Ledger(), _staged(("q", 0)), meddler)
+    assert held["verdict"] == "HOLD+VOID" and held["lost"] == {"q": [0]}
+
+
+def test_g_r4_mismatched_held_out_reads_refuse_before_any_write():
+    calls = []
+
+    def shrinking(target, left):
+        calls.append(1)
+        return {"h": [True, True][: 3 - len(calls)]}
+
+    ledger = _Ledger()
+    with pytest.raises(ValueError, match="REFUSED: the before and after held-out reads"):
+        _ho_trial(_live(), ledger, _staged(("q", 0)), shrinking)
+    assert ledger.rows == []
+
+
 def test_g_r4_no_held_out_reader_no_held_out_field():
     ledger = _Ledger()
     _ho_trial(_live(), ledger, _staged(), None)
@@ -210,10 +232,11 @@ def test_g_r4_no_held_out_reader_no_held_out_field():
 
 
 # ---- G-R1: a wired kind's mutating entry point is called only inside its trial or exempt ----
-#: kind -> the mutating entry points (method or function names) of a wired kind. dry=True calls
-#: are reads (the staged params fingerprint) and are not mutations.
+#: kind -> the mutating entry points (method or function names) of a wired kind. Any reference to
+#: one counts (a call, an alias, a conditional callee, an import, a getattr string); only a call
+#: with the literal keyword dry=True is a read (the staged params fingerprint).
 G_R1_ENTRY = {"join": ("apply_join", "join_fed_unit"), "leave": ("apply_leave",)}
-#: (module, enclosing function) -> why the call is not a live change through the trial. Dated.
+#: (module, enclosing function) -> why the reference is not a live change through the trial. Dated.
 G_R1_EXEMPT = {
     ("growth.feed_readout", "join_in_transaction"): "2026-12-15 P9e: the live apply after APPLY",
     ("growth.feed_readout", "join_in_transaction.stage"): "2026-12-15 P9e: the trial's own stage",
@@ -224,13 +247,25 @@ G_R1_EXEMPT = {
     ("growth.feed_readout", "pool_arm"): "2026-12-15 P9e: dev arm (COIN_DEV_SITES), no live path",
     ("growth.feed_readout", "dose_snapshots"): "2026-12-15 P9e: dev arm (COIN_DEV_SITES)",
     ("reservoir.recurrent_pool", "KernelLsmPool.join"): "2026-12-15 P9e: dev/fixture join",
+    ("reservoir.recurrent_pool", "KernelLsmPool._replay_rows"): (
+        "2026-12-15 P9e (lens A/B fold 2): restore replays journaled join/leave rows"
+    ),
 }
+#: Exempt live-apply sites: every reference there must come AFTER the site's trial_on_copy call
+#: (the function-wide exemption alone would pass an unrouted build; lens A fold 1).
+G_R1_AFTER_TRIAL = (
+    ("growth.feed_readout", "join_in_transaction"),
+    ("growth.feed_readout", "leave_joined_unit"),
+)
 
 
-def _g_r1_calls(mod, src, names):
+def _g_r1_refs(mod, src, names):
+    """[(module, enclosing qualname, name, line)] of every reference to an entry name, plus every
+    `trial_on_copy` call. A `<...pool...>.join(...)` call (KernelLsmPool.join)
+    counts as a join too (a text heuristic: str and path joins are not pools)."""
     import ast
 
-    found, stack = [], []
+    found, stack, reads = [], [], set()
 
     class V(ast.NodeVisitor):
         def _scope(self, node):
@@ -240,29 +275,70 @@ def _g_r1_calls(mod, src, names):
 
         visit_FunctionDef = visit_AsyncFunctionDef = visit_ClassDef = _scope  # noqa: N815
 
+        def _add(self, name, node):
+            found.append((mod, ".".join(stack), name, node.lineno))
+
         def visit_Call(self, node):  # noqa: N802
             f = node.func
+            dry = any(
+                k.arg == "dry" and isinstance(k.value, ast.Constant) and k.value.value is True
+                for k in node.keywords
+            )
+            if dry:
+                reads.add(id(f))
             name = f.attr if isinstance(f, ast.Attribute) else getattr(f, "id", None)
-            dry = any(k.arg == "dry" for k in node.keywords)
-            on_pool = isinstance(f, ast.Attribute) and "pool" in ast.unparse(f.value).lower()
-            if (name in names and not dry) or (name == "join" and on_pool):
-                found.append((mod, ".".join(stack), name))
+            if name == "trial_on_copy":
+                self._add(name, node)
+            if name == "join" and isinstance(f, ast.Attribute):
+                if "pool" in ast.unparse(f.value).lower():
+                    self._add("join", node)
+            if name == "getattr" and len(node.args) >= 2:
+                c = node.args[1]
+                if isinstance(c, ast.Constant) and c.value in names:
+                    self._add(c.value, node)
             self.generic_visit(node)
+
+        def visit_Attribute(self, node):  # noqa: N802
+            if node.attr in names and id(node) not in reads:
+                self._add(node.attr, node)
+            self.generic_visit(node)
+
+        def visit_Name(self, node):  # noqa: N802
+            if node.id in names and id(node) not in reads:
+                self._add(node.id, node)
+
+        def visit_ImportFrom(self, node):  # noqa: N802
+            for alias in node.names:
+                if alias.name in names:
+                    self._add(alias.name, node)
 
     V().visit(ast.parse(src))
     return found
 
 
+def _g_r1_calls(mod, src, names):
+    return [r[:3] for r in _g_r1_refs(mod, src, names) if r[2] != "trial_on_copy"]
+
+
 def _g_r1_offenders(sources):
-    """(module, enclosing qualname, called name) of every mutating call outside G_R1_EXEMPT. A
-    `<...pool...>.join(...)` call (KernelLsmPool.join) counts as a join too."""
+    """(module, enclosing qualname, name) of every entry reference outside G_R1_EXEMPT, plus every
+    reference at a G_R1_AFTER_TRIAL site that comes before (or without) its trial_on_copy call.
+    Exemptions are per function: a second unguarded apply inside an exempt function is caught by
+    G-R3's golden and the cost-row red, not here."""
     names = {n for v in G_R1_ENTRY.values() for n in v}
-    return [
-        c
-        for mod, src in sources
-        for c in _g_r1_calls(mod, src, names)
-        if (c[0], c[1]) not in G_R1_EXEMPT
-    ]
+    bad = []
+    for mod, src in sources:
+        refs = _g_r1_refs(mod, src, names)
+        for m, q, name, line in refs:
+            if name == "trial_on_copy":
+                continue
+            if (m, q) not in G_R1_EXEMPT:
+                bad.append((m, q, name))
+            elif (m, q) in G_R1_AFTER_TRIAL:
+                trials = [ln for mm, qq, nn, ln in refs if (mm, qq, nn) == (m, q, "trial_on_copy")]
+                if not trials or line < min(trials):
+                    bad.append((m, q, name))
+    return bad
 
 
 def _src_modules():
@@ -286,8 +362,42 @@ def test_g_r1_every_wired_kinds_mutating_call_is_inside_its_trial_or_dated_exemp
 
 
 def test_g_r1_a_planted_unguarded_call_reds():
-    planted = "def sneaky(pool, rec):\n    pool.apply_join(rec)\n    pool.join(1, 7)\n"
-    assert _g_r1_offenders([("growth.planted", planted)]) == [
+    planted = (
+        "from snn_data_lake.growth.feed_readout import join_fed_unit as jf\n"
+        "def sneaky(pool, rec, k):\n"
+        "    pool.apply_join(rec)\n"
+        "    pool.join(1, 7)\n"
+        "    f = pool.apply_leave\n"
+        "    (pool.apply_join if k else pool.apply_leave)(rec)\n"
+        "    getattr(pool, 'apply_join')(rec)\n"
+        "    pool.apply_join(rec, dry=False)\n"
+        "    pool.apply_join(rec, dry=True)\n"  # a read: not flagged
+    )
+    got = _g_r1_offenders([("growth.planted", planted)])
+    assert got == [
+        ("growth.planted", "", "join_fed_unit"),
         ("growth.planted", "sneaky", "apply_join"),
         ("growth.planted", "sneaky", "join"),
+        ("growth.planted", "sneaky", "apply_leave"),
+        ("growth.planted", "sneaky", "apply_join"),
+        ("growth.planted", "sneaky", "apply_leave"),
+        ("growth.planted", "sneaky", "apply_join"),
+        ("growth.planted", "sneaky", "apply_join"),
+    ]
+
+
+def test_g_r1_an_exempt_apply_site_that_does_not_route_through_the_trial_reds():
+    unrouted = (
+        "def join_in_transaction(pool, record):\n"
+        "    _transaction_read(pool)\n"
+        "    return join_fed_unit(pool)\n"
+    )
+    late = (
+        "def leave_joined_unit(pool, record):\n"
+        "    pool.apply_leave(record)\n"
+        "    trial_on_copy('leave', pool)\n"
+    )
+    assert _g_r1_offenders([("growth.feed_readout", unrouted + late)]) == [
+        ("growth.feed_readout", "join_in_transaction", "join_fed_unit"),
+        ("growth.feed_readout", "leave_joined_unit", "apply_leave"),
     ]

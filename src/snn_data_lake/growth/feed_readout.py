@@ -487,7 +487,10 @@ def _hold(kind, ledger, unit_id, pool_tag, params, judged, digest, lost, n):
 #: `guard_unwired()` names the rest. P9e design r1 sections 1.3 and 8 A3.
 #: Join and leave are `trial_on_copy`'s zero-scope callers (design J-G3/B2/B4; 2026-12-15 closes the
 #: 12-14 fold-A2 deviation): rows and effects byte-identical to the direct build (red G-R3,
-#: tests/test_trial_on_copy_join_leave.py golden), plus one `trial_cost` row per trial.
+#: tests/test_trial_on_copy_join_leave.py golden), plus one `trial_cost` row per trial. Dated line
+#: 2026-12-15 (lens A fold 6): on HOLD the cost row follows the hold row; on APPLY the guard writes
+#: no verdict row, so the cost row comes first and the caller's join / leave row follows it.
+#: `read_s` is wall clock: no digest or lake-equality check may read a trial_cost row.
 GUARDED_SITES = {
     "join": "growth.feed_readout.join_in_transaction",
     "leave": "growth.feed_readout.leave_joined_unit",
@@ -544,6 +547,7 @@ def trial_on_copy(
     sorted) to an int first. `read_held_out(copy, left)` (optional; design section 2, J-G1): the
     never-taught probes, read on the same two copies and journaled in the cost row as
     `held_out_moved` (right before, wrong after); never protected, never in the verdict (red G-R4)."""
+    import copy
     import hashlib
     import json
     import time
@@ -558,7 +562,7 @@ def trial_on_copy(
         if isinstance(v, (str, bytes)) or not all(type(i) is int for i in _iter_or_refuse(v)):
             raise ValueError(f"REFUSED: scope[{p!r}] is not an iterable of int item indices")
     if isinstance(params, int | np.integer) and not isinstance(params, bool):
-        pint = params
+        pint = int(params)  # a numpy int would not serialise into the hold row
     else:
         canon = json.dumps(params, sort_keys=True, default=sorted)
         pint = int(hashlib.sha256(canon.encode()).hexdigest()[:15], 16)
@@ -566,9 +570,10 @@ def trial_on_copy(
     ho = []
 
     def read(copy_, left):
-        if read_held_out is not None:
-            ho.append(read_held_out(copy_, left))
-        return read_held(copy_, left)
+        got = read_held(copy_, left)  # the protected read first, on the trial's copy
+        if read_held_out is not None:  # held-out on its own copy: it can never move the verdict
+            ho.append(read_held_out(copy.deepcopy(copy_), left))
+        return got
 
     before, judged, lost, digest = _transaction_read(
         kind,
@@ -586,19 +591,21 @@ def trial_on_copy(
         raise ValueError(f"REFUSED: scope names problems the read did not judge: {stray}")
     out = {p: [i for i in v if i not in set(scope.get(p, ()))] for p, v in lost.items()}
     out = {p: v for p, v in out.items() if v}
-    result = (
-        _hold(kind, ledger, change_key, pool_tag, pint, judged, digest, out, n)
-        if out
-        else ("APPLY", judged, before)
-    )
     cost_ho = {}
-    if read_held_out is not None:
+    if read_held_out is not None:  # checked and computed before any write
         ho_b, ho_a = ho
+        if set(ho_b) != set(ho_a) or any(len(ho_b[p]) != len(ho_a[p]) for p in ho_b):
+            raise ValueError("REFUSED: the before and after held-out reads cover different items")
         moved = {
             str(p): [i for i, (b, a) in enumerate(zip(v, ho_a[p], strict=True)) if b and not a]
             for p, v in sorted(ho_b.items(), key=lambda kv: str(kv[0]))
         }
         cost_ho = {"held_out_moved": {p: v for p, v in moved.items() if v}}
+    result = (
+        _hold(kind, ledger, change_key, pool_tag, pint, judged, digest, out, n)
+        if out
+        else ("APPLY", judged, before)
+    )
     ledger.record_event(
         {
             "kind": "trial_cost",
@@ -681,6 +688,8 @@ def join_in_transaction(
             f"REFUSED: the coin on the live path needs a full-coverage refit ({COIN_LIVE_RULE}); "
             f"refit_coverage is {refit_coverage!r}"
         )
+    if type(pool) is not KernelLsmPool:  # before the trial writes its cost row (lens B fold 5)
+        raise ValueError("REFUSED: G1(c)'s hosted KernelLsmPool required")
     if not ledger.known_unit(unit_id):
         raise ValueError(f"REFUSED: unit {unit_id!r} has no birth row; a join follows admission")
     if pool.n + 1 > JOIN_GROWTH_LIMIT:

@@ -202,36 +202,31 @@ def test_w_r2_a_saved_carrier_survives_widen_and_a_widened_carrier_reloads():
     xs = [x for x, _ in _items(5)]
     d0 = [_drives(lr, x) for x in xs]
     saved = lr.state_dict()  # not copied: the save must not alias live per-line state
+    snap = copy.deepcopy(saved)
     widen_lines(lr, 3)
+    assert saved == snap  # widening moved nothing inside the saved carrier
     wide = lr.state_dict()
     lr.load_state_dict(saved)
     assert lr.n_in == N_IN and [_drives(lr, x) for x in xs] == d0
+    assert all(len(n.w) == len(n.e) == len(n.t_pre) == n.n == N_IN for n in lr.neurons)
     fresh = _learner()
     fresh.load_state_dict(wide)
     assert fresh.n_in == N_IN + 3 and [_drives(fresh, x + [0.0] * 3) for x in xs] == d0
 
 
-def test_b6_s1m_band_matches_the_incumbent_live_bind():
-    """B6: the incumbent bind (a new posed bind on the live home) must carry reader_teach
-    label_margin_v1 and reader_band; S1-M's dated choice: band ON, same canonical value."""
-    import inspect
-
-    from snn_data_lake.engine import brain
-
-    src = inspect.getsource(brain)
-    assert "READER_RULE_LIVE" in src and "READER_BAND_LIVE" in src
-    assert pp.S1M_BAND is True and pp.READER_TEACH_RULE == "label_margin_v1"
-    lr = _learner()
-    MarginTeacher(lr, cap=1, band=pp.S1M_BAND)
-    assert lr._g9_reader_band == pp.canonical_out_w_max(len(LABELS), lr.seed)
-
-
-def test_m_r1_a_end_to_end_the_teacher_equals_a_bound_label_margin_v1_posed_reader(monkeypatch):
+@pytest.mark.parametrize("banded", [False, True], ids=["unbanded", "banded_b6"])
+def test_m_r1_a_end_to_end_the_teacher_equals_a_bound_label_margin_v1_posed_reader(
+    monkeypatch, banded
+):
     """M-R1 (a) end to end: a label_margin_v1 PosedActor taught two epochs of ii.twin through the
     brain, and a MarginTeacher on a copy of its reader taken at bind, fed the same (features,
     label) events in order: the same pre-teach answers and byte-identical final weights. Measured
     2026-12-15: this fixture's right answers are thin (lead / m_r 0.26-0.85), so the margin step
-    runs; a teacher m_r at 0.5x fails this red, a closed mask on one neuron fails it too."""
+    runs; a teacher m_r at 0.5x fails this red, a closed mask on one neuron fails it too.
+    B6 (banded_b6): the incumbent bind's form, reader_band ratchet_v1 at the canonical w_max (the
+    live home requires it, Brain READER_BAND_LIVE), against MarginTeacher(band=S1M_BAND): the
+    band values are equal and the weights stay byte-identical under the band."""
+    from test_posed_reader_band import _bind_banded
     from test_posed_reader_rule import _bind_marked, _epoch
     from test_r2_replay_hydration import _private_brain
 
@@ -245,16 +240,22 @@ def test_m_r1_a_end_to_end_the_teacher_equals_a_bound_label_margin_v1_posed_read
     actor = [None]
     monkeypatch.setattr(pp.PosedActor, "_reader_label_1a", spy)
     with _private_brain() as (brain, _):
-        _, _, a = _bind_marked(brain)
+        _, _, a = (_bind_banded if banded else _bind_marked)(brain)
         actor[0], lr = a, a.reader.learner
         twin = SpikingInteractionLearner(list(lr.responses), lr.n_in, seed=lr.seed)
         twin.load_state_dict(lr.state_dict())
+        twin._g9_reader_band = None  # the teacher alone decides the twin's band
         assert _weights(twin) == _weights(lr)
         born = _weights(lr)
         for _ in range(2):
             _epoch(brain, a, "ii.twin")
-        t = MarginTeacher(twin, cap=10**6)
+        t = MarginTeacher(twin, cap=10**6, band=pp.S1M_BAND if banded else False)
         assert t.m_r == a.factory["m_r"] and seen
+        if banded:
+            assert pp.S1M_BAND is True and a.factory["reader_band"]["w_max"] == twin._g9_reader_band
+            assert lr._g9_reader_band == twin._g9_reader_band
+        else:
+            assert "reader_band" not in a.factory and twin._g9_reader_band is None
         answers = [t.teach_one(x, y) for x, _ans, y in seen]
         assert answers == [ans for _x, ans, _y in seen]
         assert _weights(twin) == _weights(lr) != born
