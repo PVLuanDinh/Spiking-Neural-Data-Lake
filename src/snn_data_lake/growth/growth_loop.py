@@ -1299,9 +1299,9 @@ JOIN_BOARD_CLAIM = {
 
 #: DATED 2026-12-15 (G10 prereg N39 B2, section 28, docs PR 92 db0d693d1; reviewers A and B, A's route): the
 #: G10 cap4d served-sitting RUN block. G10 run seeds (each a boot seed: learner, factory, home) are claimed
-#: inside it by later dated board lines. Accepted only when the caller hands it to `pose_taught` as
-#: `allowed_block`; every default stays G3's block, so G3's own callers refuse a G10 seed. The admission seed
-#: stays in SEED_BLOCK (make_admission's default).
+#: inside it by later dated board lines. Accepted only where a caller names it (G10 hands it to `pose_taught`
+#: as `allowed_block`); every default stays G3's block, so G3's own callers refuse a G10 seed. The admission
+#: seed stays in SEED_BLOCK: make_admission refuses this block by name.
 G10_RUN_BLOCK = (880000, 881000)
 G10_BOARD_CLAIM = {
     "file": "memory/archive/sndl-board-live/SEEDS.md",
@@ -1343,6 +1343,8 @@ def make_admission(
     (G10 N39 B4) the offset is the problem's own batch ordinal on that ledger instead of the ledger-global
     batch id, so one admission seed gives one stream on any two ledgers (N37.2's common random numbers); the
     default keeps the global offset."""
+    if allowed_block == G10_RUN_BLOCK:  # N39 B2 (lens A): run seeds boot; admission seeds never
+        raise ValueError("REFUSED: the admission seed stays in SEED_BLOCK, never the G10 run block")
     lo, hi = seed_block(allowed_block)
     if isinstance(seed, bool) or not isinstance(seed, int) or not lo <= seed < hi:
         raise ValueError(f"seed {seed!r} is outside the allowed block {lo}-{hi - 1}")
@@ -1931,7 +1933,10 @@ class CanonicalGrowthAdapter:
         # Check the namespace BEFORE any Problem access or schedule RNG.
         lo, hi = seed_block(allowed_block)
         if type(seed) is not int or not lo <= seed < hi:
-            raise ValueError("canonical seed must be an exact int in SEED_BLOCK")
+            raise ValueError(
+                f"canonical seed must be an exact int in its seed block {lo}-{hi - 1} "
+                "(SEED_BLOCK unless a named block is passed)"
+            )
 
         from snn_data_lake.plasticity.plasticity_rule_stack import PlasticityRuleStack
         from snn_data_lake.readout import _IXN_INTENTS
