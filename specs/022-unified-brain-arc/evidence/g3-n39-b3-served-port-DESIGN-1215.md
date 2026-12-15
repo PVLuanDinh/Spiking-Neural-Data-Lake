@@ -73,3 +73,33 @@ D7. **Not changed.**
 - Q1: Is skipping S1 and S2 for other actors, and limiting S3 to the served id, the reading of "the shared-admit judge limited to the served id"?
 - Q2: D6. Is the port setting by argv (G10 sends the pin) acceptable, given the home check stays as the refusal?
 - Q3: Is any other per-read or per-teach site on a port Brain reading other actors' texts or labels during a served sitting, which R-B3b should name?
+
+## r1 (2026-12-15): what A and B said about r0, and what changes
+
+Verdicts on r0: A said CONFIRM WITH CHANGES, B said CONFIRM WITH CHANGES. Each point below replaces the r0 item it names.
+
+- **D2'/D3' (B1).** A served factory on a port Brain holds no units, attachments or birth_rows; that is refused by name. The join's silence loop is KEPT. With no units, `fires_on_taught([])` returns before it reads any text (posed_problem.py:3248), and the `frozen_by` structural check stays. r0's D3 skip is dropped.
+- **D4' (B2).** `held_silence` gets `{pid: owner}`, and `_g9_shared_admit_judge` judges `solved ∩ {pid}`. Both apply only when `is_served(owner.factory)`, and the factory is read from the registry the door is applying.
+  - The trial row schema is unchanged. No `served` key is added, because `posed_source` pins the keys at posed_problem.py:1155.
+  - `judged: []` shows the limit, and the bind row carries SCORER_V1.
+- **D5' (A6, A7).** Two changes.
+  - New guard: a served sitting refuses unless the home holds the exam-copy marker `.exam_copy`. Only `CarriedLakeEngine.exam_copy` writes it, into the copy, and a static red pins that it is the only writer. This is what keeps the weaker judge off any carried or live home. r0 wrongly cited `_refuse_live_home` and N9 for this.
+  - Disclosure, for G10's N39 text: a served actor's admissions are not judged against other actors (S2 silence and the S3 retention read do not refuse them). Absolute reads (presentations to solve, solved within B, units admitted, E6.8 margins) therefore describe growth that was not judged against other problems. Contrasts between arms are unaffected, because every arm gets the same limit. The receipt adds `judge_skipped`: the sorted ids of the other actors on the copy, read at the end of the sitting.
+- **D6' (B6, A9, census).** The examinee takes the port setting from the home, not from argv.
+  - `CarriedLakeEngine(..., multi_problem_port=False)` writes a home marker `.multi_problem_port` when the port is on. Its three boots read it: `_boot`, the `_CHILD` fresh-process script, and the examinee. The copy inherits the marker.
+  - Nothing changes in argv, so G10's argv builder is untouched.
+  - The replay mismatch check stays as the backstop.
+  - The receipt echoes `multi_problem_port`, so the driver can check N37.6's pin.
+  - CENSUS: `test_no_src_caller_turns_the_port_on` (P3, expiry 2026-12-31) refuses any `multi_problem_port=` that is not a literal False under src. It is amended by a dated line to allow exactly the three engine_generation.py boot sites, which pass the home's marker value. Every other src site still refuses. The live home stays refused by `assert_not_live_home` at all three sites. This amendment needs A and B's sign.
+- **D7' (B5, B7).** A served sitting refuses when any posed actor is refused at boot (`brain._g9_refused` non-empty). That catches a port-mismatch boot that refuses each actor by name instead of faulting.
+  - Named stream hazard: in port mode a bind waits while any actor is refused, so one refused TRAIN actor on a copy VOIDs every served sitting there.
+- **D8 (B3).** Trial path: the served loop refuses trial hooks, so no `trial_open` runs in a sitting. A red spies `trial_open` and expects zero calls.
+  - `COMPOSITE_PART_TRIAL` and `G9_TRIAL_UNCOPYABLE` are therefore unreachable.
+  - Named precondition: if a served trial is ever added, those refusals VOID the seed on a home with a solved composite.
+- **D9 (A8, B4).** Retire and consolidate: no served path calls `retire_posed_unit` or `consolidate_posed`. A red spies both and expects zero calls.
+  - R-B3a also checks that the TRAIN unit is still in the served actor's population at the end of the sitting.
+  - R-B3b spies the whole sitting for `teach_epochs` on any other id, plus `held_output_record`, `_g9_composite_probe`, and `fires_on_taught` / `may_fire_on_taught` on any other actor.
+- **R7 (A1, B3, G10's duty).** The batch seed is `admission_seed + ordinal` (0 to 14) taken modulo SEED_BLOCK, not modulo the claim.
+  - Every batch stays inside the claim only if G10 claims `[lo, hi + 14)` with `hi + 14 <= 10000`.
+  - G10's R7 red uses the largest admission seed, and it is a spy red: batch seeds are written to no row.
+- **R5 (A2).** The receipt echo proves the seed was transported, not that it was used. G10 owes a spy on its real pose showing the seed, and `per_problem_ledger=brain.grower.ledger`, reaching `make_admission`.
