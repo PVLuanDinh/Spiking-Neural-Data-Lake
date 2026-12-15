@@ -166,3 +166,16 @@ bytes + shape, clone on warm start. B5 restore after the reservoir, flush in bot
 B6 all-tests-refused case. B7 CI1 store-audit row. B8 growth between sleeps named a debt. B9 E5 on the restart-test
 pattern. Q1 single warm start; Q2 keep "every demo cell" (no new constant), E11; Q3 no POLICIES line, a plan row;
 Q4 keep SHAM, unrelated family binding.
+
+## 11. Which G3 limits this loop needs and which it avoids (coordinator relay, 22:25Z)
+
+Carry here goes through readout weights only (a held reader selected, or cloned as a warm start), read over the
+reservoir's phi of a fixed pool. It does not join units into the reservoir, write grown units to a G3 ledger, form a
+composite or use a posed reader. So it AVOIDS: F5-NULL-CARRY (PR 102 04c0774ad: an earlier problem's joined units stay
+below the pool's spike threshold on later texts; this loop carries nothing through joined units), one composite per
+ledger, BETA unset, and gate 10's held_silence / O4 scoped units (none of them is on this path). It NEEDS: the
+reservoir unchanged between the tasks a reader is carried across (any join or encoder swap unbinds every held reader,
+section 3), so it cannot yet run beside live G3 growth; and the reservoir arm's few-shot gap (grid-io section 4) is
+inherited: carried readers over phi may help little if phi itself is hard to read from a few demos. When G3's v2 gain
+law makes joined-unit carry measurable, growing reservoir units for grid tasks (section 6 item 2) becomes the second
+carry channel, read with its own arm.
