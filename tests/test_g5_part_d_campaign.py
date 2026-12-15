@@ -563,3 +563,13 @@ def test_amd610_win32_pin_differs_from_linux_only_at_11515_and_is_complete():
     assert {s for s in lin if lin[s] != win[s]} == {"11515"}
     assert win["11515"] == 1635786979
     assert len(set(win.values())) == len(win)  # AMD-4.1: the draws still differ pairwise
+    assert cp.platform_pin(env="win32|numpy2.5.1") is None  # still unbound
+
+
+def test_amd610_admission_call_reads_the_win32_pin_on_win32(monkeypatch):
+    win = cp.SOURCE_BINDING["pool_pin_win32"]
+    monkeypatch.setattr(cp, "env_key", lambda: "win32|numpy2.5.5")
+    monkeypatch.setattr(cp, "pool_pin", lambda seeds=None: dict(win))
+    assert cp.pool_pin_ok() is True and cp.pin_diff() == {}
+    monkeypatch.setattr(cp, "pool_pin", lambda seeds=None: dict(cp.SOURCE_BINDING["pool_pin"]))
+    assert cp.pool_pin_ok() is False and set(cp.pin_diff()) == {"11515"}

@@ -106,7 +106,8 @@ WITNESS_FBB1F38E = {
     "instruments/g5_readout_cells.py": "6c2c0bf4aa71efa89b8b86628e09b94af284dbd0c23c4a802658b3791fa410b9",
     "readout/interaction_learning.py": "7859bacddc35eb9205de10289d94704f320d4332aa8cc04c1972ef03b5afbb17",
 }
-#: {"sources": {source: LF sha256}, "pool_pin": {seed: crc}} set by the dated source-binding amendment that
+#: {"sources": {source: LF sha256}, "pool_pin": {seed: crc}, "pool_pin_<env>": {seed: crc} (named by
+#: POOL_PIN_BY_ENV)} set by the dated source-binding amendment that
 #: must precede any D1 block. None: unbound.
 SOURCE_BINDING = {
     # AMD-6.5 (2026-12-14): bound after the two reviewer folds and the precheck fix (AMD-6.6);

@@ -2933,9 +2933,22 @@ is recorded, never bound) and the brain-factory pool pin over all 32 registered 
 - **Binding.** `SOURCE_BINDING["pool_pin_win32"]` = the AMD-6.5 linux pin with 11515 = 1635786979 (complete, 32
   int crcs); `POOL_PIN_BY_ENV["win32|numpy2.5.5"]` now names it. Admission still checks all 32 seeds.
 - **AMD-4.1 range check, re-run on win32 (AMD-6.7's rule).** The 32 win32 pins are pairwise distinct (the PC's
-  measure gave 32 distinct pins; red `test_amd610_win32_pin_differs_from_linux_only_at_11515_and_is_complete`).
+  measure gave 32 distinct pins; test `test_amd610_win32_pin_differs_from_linux_only_at_11515_and_is_complete`,
+  passing at this commit). The other 31 win32 values are measured, not assumed: the 1c22b6ee `pin_diff` compared
+  all 32 seeds and named only 11515. `binding_ok` was True on the PC (the measure ran after admission's source
+  check). How numpy was installed on the PC (wheel or conda) is not recorded.
 - **Disclosure carried into the dev read.** 11515 is in the dev cohort. Its pool on the PC is not bit-equal to the
   cloud's. One environment per campaign (AMD-6.7) stands: the dev block runs on win32 only, and no D1 read mixes
   linux and win32 pools.
+- **11515 stays in the cohort.** It is not replaced: reserve replacement is for instrument failure only, and
+  dropping a seed after seeing its pool differ would be post-hoc selection.
+- **What the pin does not show.** Pin equality on 31 seeds certifies only the factory draws. The same math-library
+  difference can move the simulation's floating-point work on every seed, so the win32 dev rows are not
+  bit-comparable to AMD-6.1's evidence or to any cloud re-run.
+- **Owed before READOUT_HOLD lifts.** "One environment per campaign" is recorded (provenance `env_key`,
+  `pool_pin_key`) but not enforced in code. A check that refuses a registered block whose `env_key()` differs from
+  the dev record's must be bound in the amendment that lifts READOUT_HOLD.
+- Two fresh reads (plan lens: CONFIRM WITH CHANGES; code lens: CONFIRM) folded here. Carried LOW: the legacy
+  `pool_pin_ok(binding)` branch with no `env` reads the linux pin; `run_campaign` never takes it.
 - Unchanged: every bound source hash (AMD-6.8), the linux pin, READOUT_HOLD, the dev block 11510-11517 and its
   reserve 11518-11525.
