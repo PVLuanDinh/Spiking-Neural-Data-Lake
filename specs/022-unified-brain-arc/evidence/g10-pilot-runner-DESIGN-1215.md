@@ -1,4 +1,4 @@
-# G10 stream pilot runner: design r0 (2026-12-15, DRAFT, for lens A and lens B)
+# G10 stream pilot runner: design r1 (2026-12-15, DRAFT, for lens A and lens B)
 
 Asked for by the coordinator (2026-12-15 01:24Z): the cloud-buildable E5 start conditions. This is 8e E5.11's
 "pilot runner script, which runs E3's arms in E6's order and prints only what E6 lists, with a red that it
@@ -95,3 +95,97 @@ today (`EngineRefused`, "already holds a run's harness sha"), so the real-bindin
 E5.11's runner piece is shown only when it is built, its reds are green on E5.1's composed head, and A and B
 confirm. E5.5 needs the read site (2b (a)) on that head too. E8, the planted forgetting arm and LIVENESS remain
 OWED. The pilot cannot start before E5.1-E5.4, which are owned elsewhere (the held engine batch, T6b, gate 10).
+
+
+## 7. r1: folds from lens A and lens B on r0 (2026-12-15; both CONFIRM WITH CHANGES)
+
+Where r1 and sections 1-6 differ, r1 governs.
+
+**Answers.** Q1: the A/A pair is read on LOOP's `before` values only, one pair per decision MADE (a LOOP
+generation with no candidate has none) (A, B; E3 "one A/A fork pair"). Q2: `read` refuses real rows until
+every step's instrument exists and every start condition has its dated shown line; reading up to the first
+OWED step is for fixture rows only, in the reds (A: E5 runs no seed before E5.11's runner and E8 exist, so
+there are no rows to price early).
+
+**Stops, per step (A1).** Each step carries one encoded scope:
+
+| step | on fail |
+|---|---|
+| E6.1 PRICE | HALT until the coordinator's dated affordability line is named (`--priced SHA`) |
+| E6.2 POSITIVE CONTROL | HALT (family to A and B) |
+| E6.3 CROSSED CHECK | SUPPRESS every EXAM-based SD; continue. On `cap4d` it is computed per phase, and either phase failing suppresses (N31 E8') |
+| E6.4 LIVENESS | report; rung 2 reads INCONCLUSIVE; continue to print rung 1's SD |
+| E6.5 A/A, K | report; reversal rate above 0.2 is a question to A and B, not a stop |
+| E6.6 KEEP RATES | report; r11 triggers are questions to A and B |
+| E6.7 B and G | HALT at a loose cap (rerun on the reserve only by dated amendment) |
+| E6.8 SDs | refuses unless `--effect SHA` names the 14b claimed-effect amendment and that commit is an ancestor of HEAD (A3) |
+| E6.9 COUNTS | report |
+
+**Full lists (A2).** E6.1 adds hashing time, CPU per tick and per replay step, 13c's two prices and the whole
+campaign's price at the design instrument's cap. E6.8 adds the seed-to-seed spread of units admitted per
+sitting and of TRAINING and SELECTION CPU. E6.9 adds distinct candidates tried; on `cap4r` w is per
+generation, on `cap4d` over decisions 7-12 (A10).
+
+**LIVENESS (A4).** It is part of the runner, not a later row: E5.11 is not shown while it is OWED. It is built
+as keep-style comparisons between the range ends (0.02 against 0.20) on the arm's own closed state, not as an
+arm. On `cap4d` it is also the shift repeat: pre-shift decisions 0-6, post-shift 7 on, at the two rates
+E5.13''s signed line names (never from the pilot).
+
+**No-difference red (A5, B6).** Behavioural, primary: plant LOOP = FROZEN + c with c = 0.7317 plus noise, and
+LOOP = a x FROZEN + c. The printed output must hold no c, no per-seed difference, no mean(LOOP) - mean(FROZEN)
+at the printed precision, and no per-arm co-primary mean (side-by-side means are a contrast under E7). The
+positive control is pooled over arms, per-seed share included. The source red, if kept, is an AST check that
+only one helper (paired SD and correlation) touches co-primary arrays.
+
+**Range and start (A6, B4).** The SPEC holds `PILOT_RANGE = (0.02, 0.20)` and `PILOT_START = 0.06`. Inside a
+save-and-restore context (as `g10_arms.main`), the runner checks the tree pin is None or equal to the SPEC, then
+sets `readout.learning_rate` only. `initial` still carries `selfbuild.step_size` and `selfbuild.select_lr`
+(LOOP never proposes them). The red also checks the runtime `_SETTINGS` range and every arm's generation-0
+value (FROZEN included), and plants `g10_arms.FIXTURE_RANGES`' (0.01, 0.41) / 0.37, the likely leak. The
+runner's fixture is a `FixtureBinder` subclass in `g10_pilot` with its best value inside the pilot range.
+Citation: 8a, E5.5 and E10 (not section 9).
+
+**VOID seeds (A7, B5).** The binder raises SEED VOID (unjudged candidate, `taught_refusal`). `run` records it
+with its reason for the seed (every arm); `read` excludes VOID seeds from every SD, quantile and price and
+counts them; a VOID seed is never retaken (E2). SHAM-RANDOM's binder is built with `judged=False`, since its
+shadow verdicts are written and never applied (else `unjudged` voids it, B5).
+
+**Planted forgetting arm (A8).** `read` refuses to open unless the arm's dated FAIL line exists (E5.6). Its
+rows live under their own file name, so the block's first seed, which is also a run seed, does not collide.
+
+**Labels (A9).** Every printed number carries "stream pilot" (E7) and the family label: "`cap4r`, G = 3, not
+for rung 2 sizing" (E1) or N31's "`cap4d`, G = 20, s = 6, pilot; rung 2 sizing at the claim stream's G by N32".
+Red: no unlabelled number.
+
+**`lock_in` (A10).** On `cap4d` it is reported at 1/6, 0.15 and 0.2 as fixture reads (3a (ii)), noise set to
+the pilot's reversal rate; never pilot arms.
+
+**Seeds (A11, B7).** The block is frozen in the SPEC from the dated board line; `run` refuses a reserve seed
+unless a dated amendment names it (E2, E9). The world red checks "the first 16 of `STREAM_WORLDS`", since code
+lists 24.
+
+**Call order (B1).** The wrapper forwards `begin` and `cost` (else `run_arm`'s `hasattr` test skips `begin`).
+At `keep` it stores `(before, after, g)` and returns the inner verdict; at the start of its `begin(g + 1)` (and
+after the last generation) it runs `aa_read(before, g)` then `redraw_read(before, after, g)`, before delegating:
+`_ran` is still g and the revert is already written, so no crash window leaves an unreverted candidate on disk.
+It keeps the A/A row whole (signed costs and solved counts) for E6.6, which recomputes keep rates with the "no
+fewer solved" clause, SHAM-RANDOM's shadow verdicts and the A/A verdicts included (A12). REDRAW problems go to
+LOOP's binder only. The runner builds the problem callables from the role slots (TRAIN 10g, KEEP 1-3, REDRAW
+4-6, EXAM 10g + 9). Each arm has its own engine root, the score store outside it.
+
+**PRICE fields (B3).** Recorded today: fork ticks; examinee CPU. To add: fork `cpu_s` (the engine returns it,
+the binder drops it); per-generation wall and CPU (snapshot `engine.totals()` per generation; a wall clock
+around `begin`, training and exam timed apart); home copy time (time one `exam_copy`, as `g10_stage0` does);
+home size (walk the home after each `begin`); peak memory (examinee peak RSS through psutil in
+`sealed_exam._cpu_seconds`, and `getrusage` around the arm). The A/A and redraw forks (about 2x selection
+compute, LOOP only) are priced apart by `forks[].kind` and never counted as LOOP's matched selection compute.
+
+**Known blocker on the real binding (B2), new.** The engine's `keep` unpacks each `sit` result as
+`rc, stdout, stderr` (`engine_generation.py`, e99b80a6f, Dec 6); the binder's `sit` returns the `_sit` row
+dict (c2a5a0206, Dec 5). On PR 44's tree every `keep`, `aa_read` and `redraw_read` ends in `EngineRefused`.
+With the harness-sha error, that is two known failures to re-check on E5.1's composed head. Reported to the
+landing batch's owner.
+
+**Also (A12, B8).** E3's red that SHAM-RANDOM's trajectory is identical with keep on and off is added. Loose B,
+loose G and `teach_ticks` for E6.7 come from E5.12's line. Registration follows `g10_arms` (`__init__.py`
+REGIONS, `run_selfchecks.py`, `dormancy_gate.py` EXEMPT).
