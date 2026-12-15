@@ -1,6 +1,7 @@
 """G10 engine binder: real sealed sittings (three processes) on copies of a throwaway brain home."""
 
 import json
+import os
 from pathlib import Path
 
 import pytest
@@ -521,6 +522,7 @@ def _served_self(**kw):
         served_pose=gb.SERVED_POSE,
         _job_key=os.urandom(32),
         _admission=(K0, CLAIM),
+        _admission_log=_key_log(K0, CLAIM),
         _witnessed=False,
         void=None,
         sittings=[],
@@ -555,6 +557,27 @@ ON = {NAME: 0.2, gb.FROM_RECORD: True}
 
 K0, CLAIM = bytes(32), (9500, 9614)  # N39 test values (HMAC range 9500-9599): never a run's
 ADMISSION_GOLDEN = 9521  # N37.2 formula at K0, DENSE, CLAIM (pinned at build)
+
+
+_KEY_DIR = None
+
+
+def _key_log(key, claim):
+    """A run log holding K's sha256 line (N39.4 item 3), as RunAdmission writes it; one temp dir per
+    session, removed at exit."""
+    import atexit
+    import hashlib
+    import shutil
+    import tempfile
+
+    global _KEY_DIR
+    if _KEY_DIR is None:
+        _KEY_DIR = tempfile.mkdtemp(prefix="g10-keylog-")
+        atexit.register(shutil.rmtree, _KEY_DIR, True)
+    path = os.path.join(_KEY_DIR, f"{hashlib.sha256(key).hexdigest()}-{claim[0]}-{claim[1]}.log")
+    with open(path, "w", encoding="ascii") as f:
+        f.write(gb.key_line(0, key, claim) + "\n")
+    return path
 
 
 def _good(evals=7, **over):
@@ -688,7 +711,12 @@ def test_a_real_binder_holds_its_own_32_byte_job_key(root):
         assert a.growth_evals == {"selection": 0, "exam": 0}
 
 
-SERVED_KW = dict(served_pose=gb.SERVED_POSE, admission_key=K0, admission_claim=CLAIM)
+SERVED_KW = dict(
+    served_pose=gb.SERVED_POSE,
+    admission_key=K0,
+    admission_claim=CLAIM,
+    admission_log=_key_log(K0, CLAIM),
+)
 
 
 def _bind_at(e, root, cap, **kw):
@@ -799,3 +827,82 @@ def test_n39_c_a_served_keep_runs_end_to_end_through_the_real_pose(root, monkeyp
         assert r["served_units_admitted"] == r["units_admitted"] + r["units_unmatched"]
         assert 0 < r["presentations"] <= b.cap
     assert b.growth_evals == {"selection": sum(r["growth_evals"] for r in rows), "exam": 0}
+
+
+# ---- N39.4 item 3: the run's admission key K (RunAdmission) ----
+def test_run_admission_logs_sha256_k_first_and_shares_k_across_every_binder_of_the_run(tmp_path):
+    import hashlib
+
+    log = tmp_path / "run.log"
+    ra = gb.RunAdmission(880_123, CLAIM, log)
+    assert len(ra.key) == 32 and ra.key != K0
+    (line,) = log.read_text(encoding="ascii").splitlines()
+    assert (
+        line
+        == f"{gb.KEY_LINE} {hashlib.sha256(ra.key).hexdigest()} run_seed 880123 claim 9500 9614"
+    )
+    assert ra.key.hex() not in line
+    arms = [ra.binder_kw() for _ in ("LOOP", "FROZEN", "CHOOSER-SHAM", "keep-before", "aa")]
+    assert all(kw == arms[0] for kw in arms) and arms[0]["served_pose"] == gb.SERVED_POSE
+    seeds = {gb.admission_seed(kw["admission_key"], DENSE, kw["admission_claim"]) for kw in arms}
+    assert len(seeds) == 1  # common random numbers across arms, sides and forks
+    assert gb.RunAdmission(880_124, CLAIM, log).key != ra.key  # a new run seed, a new K
+    with pytest.raises(gb.BinderRefused, match="never re-drawn"):
+        gb.RunAdmission(880_123, CLAIM, log)  # K cannot be re-chosen
+    assert len(log.read_text(encoding="ascii").splitlines()) == 2
+    with pytest.raises(gb.BinderRefused, match="R7"):
+        gb.RunAdmission(880_125, (9500, 9514), tmp_path / "x.log")
+    assert not (tmp_path / "x.log").exists()  # a refused claim logs nothing
+
+
+def test_run_admission_stores_k_once_after_the_run_and_stops_every_binder_holding_it(
+    monkeypatch, tmp_path
+):
+    ra = gb.RunAdmission(880_123, CLAIM, tmp_path / "run.log")
+    me = _served_self(_admission=(ra.key, CLAIM), _admission_log=ra.run_log)
+    _serve(monkeypatch, _good())
+    gb.EngineBinder._sit(me, "exam", 0, DENSE, "copy", dict(ON))  # live before the store
+    path = ra.store(tmp_path / "store")
+    row = json.loads(path.read_text(encoding="ascii"))
+    assert bytes.fromhex(row["key"]) == ra.key and row["claim"] == list(CLAIM)
+    with pytest.raises(gb.BinderRefused, match="already stored"):
+        ra.store(tmp_path / "store")
+    with pytest.raises(gb.BinderRefused, match="K was stored"):
+        ra.binder_kw()
+    with pytest.raises(gb.BinderRefused, match="sha256"):  # a binder built before the store stops
+        gb.EngineBinder._sit(me, "exam", 0, DENSE, "copy", dict(ON))
+    again = gb.RunAdmission.replay(tmp_path / "store", 880_123, ra.run_log)
+    assert again.key == ra.key and again.stored
+    row["key"] = bytes(32).hex()
+    path.write_text(json.dumps(row), encoding="ascii")
+    with pytest.raises(gb.BinderRefused, match="not the logged one"):
+        gb.RunAdmission.replay(tmp_path / "store", 880_123, ra.run_log)
+
+
+def test_red_a_served_sitting_without_the_k_line_in_the_run_log_refuses_before_the_examinee(
+    monkeypatch, tmp_path
+):
+    seen = _serve(monkeypatch, _good())
+    bad = tmp_path / "latin.log"
+    bad.write_bytes(b"\xff" + (gb.key_line(0, K0, CLAIM) + "\n").encode("ascii"))
+    for log in (
+        None,
+        tmp_path / "missing.log",
+        _key_log(bytes([1]) * 32, CLAIM),  # another K
+        _key_log(K0, (9500, 9615)),  # the right K under another claim
+        bad,  # not ascii
+    ):
+        with pytest.raises(gb.BinderRefused, match="sha256"):
+            me = _served_self(_admission_log=log)
+            gb.EngineBinder._sit(me, "exam", 0, DENSE, "copy", dict(ON))
+    assert seen == {}
+
+
+def test_red_k_reaches_no_argv_receipt_row_or_verdict(monkeypatch, tmp_path):
+    ra = gb.RunAdmission(880_123, CLAIM, tmp_path / "run.log")
+    me = _served_self(_admission=(ra.key, CLAIM), _admission_log=ra.run_log)
+    seen = _serve(monkeypatch, _good())
+    row = gb.EngineBinder._sit(me, "exam", 0, DENSE, "copy", dict(ON))
+    wire = json.dumps(seen["argv"]) + json.dumps(row, default=str)
+    for form in (ra.key.hex(), ra.key.hex().upper(), repr(ra.key)):
+        assert form not in wire

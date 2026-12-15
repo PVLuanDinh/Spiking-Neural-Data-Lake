@@ -216,6 +216,120 @@ def check_admission_claim(key, claim):
         raise BinderRefused(f"N39 R7: board claim {claim!r} leaves SEED_BLOCK")
 
 
+KEY_LINE = "N37.2 admission key sha256"  # the run log's line, written before the first sitting
+STORED_LINE = "N37.2 admission key stored"  # written when K is stored: every binder of that K stops
+
+
+def key_line(run_seed, key, claim, head=KEY_LINE):
+    return (
+        f"{head} {hashlib.sha256(key).hexdigest()} run_seed {run_seed} claim {claim[0]} {claim[1]}"
+    )
+
+
+def _log_lines(run_log):
+    if run_log is None:
+        return None
+    try:
+        return Path(run_log).read_text(encoding="ascii").splitlines()
+    except (OSError, ValueError):  # missing, unreadable or not ascii: no line
+        return None
+
+
+def _append(run_log, line):
+    run_log.parent.mkdir(parents=True, exist_ok=True)
+    with open(run_log, "a", encoding="ascii", newline="\n") as f:
+        f.write(line + "\n")
+        f.flush()
+        os.fsync(f.fileno())
+
+
+class RunAdmission:
+    """N37.2 + N39.4 item 3: the admission key K of ONE run seed. K is drawn here (`secrets`), never
+    chosen; its sha256 goes to the run log at once, before any binder can take K, and a run seed whose
+    line is already in the log is refused (K cannot be re-chosen). Every arm's, sham's and control's
+    binder of that run seed takes the same K and board claim (`binder_kw`), so KEEP sides, A/A forks
+    and redraws share admission noise. K is written to the store only after the run (`store`), which
+    also logs a stored line: from then on every binder holding K refuses its served sittings."""
+
+    def __init__(self, run_seed, claim, run_log, *, _key=None):
+        import secrets
+
+        self.run_seed, self.claim, self.run_log = run_seed, claim, Path(run_log)
+        key = secrets.token_bytes(32) if _key is None else _key
+        check_admission_claim(key, claim)
+        if _key is None:
+            mine = f" run_seed {run_seed} claim "
+            if any(KEY_LINE in ln and mine in ln for ln in _log_lines(self.run_log) or []):
+                raise BinderRefused(
+                    f"N37.2: run seed {run_seed} already has its K (never re-drawn)"
+                )
+            _append(self.run_log, key_line(run_seed, key, claim))
+        self.key, self.stored = key, False
+
+    @classmethod
+    def replay(cls, store, run_seed, run_log):
+        """The stored K of a finished run, for replay: it must match its stored sha256 and the run log's
+        line; no K is ever accepted from anywhere else."""
+        row = json.loads(
+            (Path(store) / f"admission_key.{run_seed}.json").read_text(encoding="ascii")
+        )
+        key, claim = bytes.fromhex(row["key"]), tuple(row["claim"])
+        lines = _log_lines(run_log) or []
+        if (
+            hashlib.sha256(key).hexdigest() != row["sha256"]
+            or key_line(run_seed, key, claim) not in lines
+        ):
+            raise BinderRefused(f"N37.2: the stored K of run seed {run_seed} is not the logged one")
+        me = cls(run_seed, claim, run_log, _key=key)
+        me.stored = True
+        return me
+
+    def binder_kw(self):
+        if self.stored:
+            raise BinderRefused("N37.2: the run is over: K was stored")
+        return {
+            "served_pose": SERVED_POSE,
+            "admission_key": self.key,
+            "admission_claim": self.claim,
+            "admission_log": self.run_log,
+        }
+
+    def store(self, store):
+        """After the run (for replay): K beside its sha256, once (O_EXCL), then the stored line."""
+        if self.stored:
+            raise BinderRefused(f"N37.2: K for run seed {self.run_seed} is already stored")
+        path = Path(store) / f"admission_key.{self.run_seed}.json"
+        path.parent.mkdir(parents=True, exist_ok=True)
+        row = {"run_seed": self.run_seed, "claim": list(self.claim), "key": self.key.hex()}
+        row["sha256"] = hashlib.sha256(self.key).hexdigest()
+        try:
+            fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL)
+        except FileExistsError:
+            raise BinderRefused(
+                f"N37.2: K for run seed {self.run_seed} is already stored"
+            ) from None
+        with os.fdopen(fd, "w", encoding="ascii", newline="\n") as f:
+            f.write(json.dumps(row, sort_keys=True) + "\n")
+            f.flush()
+            os.fsync(f.fileno())
+        _append(self.run_log, key_line(self.run_seed, self.key, self.claim, STORED_LINE))
+        self.stored = True
+        return path
+
+
+def logged_key(run_log, key, claim):
+    """True iff the run log holds K's sha256 line for this claim and no stored line for that K."""
+    lines = _log_lines(run_log)
+    if lines is None:
+        return False
+    digest, tail = hashlib.sha256(key).hexdigest(), f" claim {claim[0]} {claim[1]}"
+    if any(ln.startswith(f"{STORED_LINE} {digest} ") for ln in lines):
+        return False
+    return any(
+        ln.startswith(f"{KEY_LINE} {digest} run_seed ") and ln.endswith(tail) for ln in lines
+    )
+
+
 def served_pose(brain, problem, seed, admission_seed):
     """N39 (prereg sec 28): the keywords `Grower.pose_taught` takes for a served `cap4d` sitting, equal for
     every arm, sham and control apart from the seeds. `seed` is the boot seed (the factory seed, in the
@@ -410,6 +524,7 @@ class EngineBinder:
         served_pose=None,
         admission_key=None,
         admission_claim=None,
+        admission_log=None,
     ):
         if engine.mode != "CARRIED" or engine.apply_settings != HOOK:
             raise BinderRefused(f"the binder needs a CARRIED engine built with the hook {HOOK}")
@@ -438,6 +553,7 @@ class EngineBinder:
                 raise BinderRefused(f"N39 R4: presentation cap {cap} exceeds the served teach cap")
             check_admission_claim(admission_key, admission_claim)
         self._admission = (admission_key, admission_claim)
+        self._admission_log = admission_log
         self.growth_evals = {
             "selection": 0,
             "exam": 0,
@@ -475,6 +591,8 @@ class EngineBinder:
         if served:
             if self.served_pose is None:
                 raise BinderRefused(f"{problem}: a dense capacity sitting needs a served pose")
+            if not logged_key(self._admission_log, *self._admission):  # N39.4 item 3
+                raise BinderRefused(f"{problem}: N37.2: no live sha256(K) line in the run log")
             digest = eg.served_job_digest(self._job_key, job)
             admit = admission_seed(self._admission[0], problem, self._admission[1])
             argv.append(
