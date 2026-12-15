@@ -182,3 +182,21 @@ BLOCKING findings on row B. The mechanism lens measured on fixture seeds 261003-
 `record_citable`. So `reading_sign` will not go beside `reading`. It goes in row A's own new module (registered in
 REGIONS and run_selfchecks, with a dormancy row until 9b), which imports TIE_TOL from g5_readout_cells. The build
 waits for 9b, so that a module never ships whose only reader is not yet allowed.
+
+### 6. Row B screen on G2 2.21 (dated 2026-12-15, fixtures 261003-261010 only; no counted seed)
+
+Screen (`evidence/g5-d1-cg-1215/rowB-screen/`, script screen.py.txt, rows.jsonl; arms through `pd_cell` with
+PD_CELLS and the arm list patched in-process, no bound source edited; ~2.5/7/25 s per cell at F 4/16/64). Means over
+8 fixture seeds (carry / neuter_carry; reset and neuter_reset read 0.500 everywhere):
+
+| cell | F=4 | F=16 | F=64 |
+|---|---|---|---|
+| i.S1C0.fF | 0.898 / 0.898 | 0.621 / 0.734 | 0.566 / 0.734 |
+| i.S1C1.fF | 0.621 / 0.637 | 0.531 / 0.566 | 0.570 / 0.543 |
+
+**No cell passes the 5.3 screen** (carry >= 0.85 with neuter_carry <= 0.55). Where carry learns (S1C0 F=4),
+neuter_carry reads the same; at F >= 16 carry falls toward chance and neuter_carry is at or above it. The
+single-unit fact of 5.1 (neuter_carry codes fade by F = 8-64 under varied fillers, carry keeps 1-8 units) does not
+become reader accuracy for E.S1 at PD_EPOCHS 30. **Row B2 is HELD as designed**: no pre-registration is written and
+no block is asked. Open causes (not tested): E.S1 drops order/state too thinly at long F; 4 filler sequences per epoch
+let the reader key on filler identity; 30 epochs too few. B1 (c1d.lead) is unaffected by this screen.
