@@ -27,3 +27,10 @@ Cell = cq.and checks 1-8 ("-" = failed), then N (null arm passes) or n (fails), 
 Read: x1 loses the reader-out race on 9994; x4 fails check 1 (headroom under 2 erosion deposits) everywhere; born 0.2
 at x2 fails check 1 on 9994. One null fails (T240/T320-x1-b0.2 on 9991). TUNE seeds (screen): 9968-9971, 9973,
 9974, 9976, 9977; JUDGE: 9978-9980, 9983, 9984, 9986-9988.
+
+## TUNE (dated 2026-12-15, before JUDGE's first run)
+
+Seeds 9968-9971, 9973, 9974, 9976, 9977 (screened; SEEDS.md line 165). Records `tune.jsonl` (32), driver head 01081bb4b.
+Both survivors pass every check and the null arm on 8 of 8 seeds (first 8/8 epoch 10, 11, 17, 19, 12, 10, 10, 21,
+identical at 240 and 320 teaches). **Pick by the rule (smallest Q_TEACHES first): T240-x2-b0.3-w0.35**, i.e.
+Q_TEACHES 240, out step x2 (PR 98's key 2.0), born out 0.3 on GREET, w0 0.35. It runs once on JUDGE.
