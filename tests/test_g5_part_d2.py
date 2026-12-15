@@ -616,3 +616,16 @@ def test_posed_control_block_is_refused_at_any_head_but_the_pin(tmp_path, monkey
     out = str(tmp_path / "pc.json")
     argv = ["--posed-control", "11526", "11533", "--out", out, "--lead-go"]
     assert d2.main(argv + ["--go-ref", "g", "--board-ref", "b"]) == 2
+
+
+def test_part_release_reports_shuffled_per_seed_but_pools_it_over_the_block():
+    labels = ["A", "B"] * 8
+    r = d2.part_release(list(labels), labels, [0.2] * 16, 0.75)
+    assert not r["shuffled_control"] and r["passed"]  # reported, not barred per seed
+    rec = lambda a: {"part_release": {p: {"shuffled_acc": a} for p in d2.Q_PARTS}}  # noqa: E731
+    assert d2.pooled_shuffled([rec(0.5)] * 8)["passed"]
+    assert not d2.pooled_shuffled([rec(0.625)] * 8)["passed"]  # strictly below
+    assert not d2.pooled_shuffled([rec(0.5)] * 7)["passed"]  # a missing cell fails
+    assert not d2.pooled_shuffled([rec(0.5)] * 7 + [rec(None)])["passed"]
+    mixed = [rec(0.75)] + [rec(0.5)] * 7  # one high seed passes in the pool: 0.53125
+    assert d2.pooled_shuffled(mixed)["pooled"] == 0.53125 and d2.pooled_shuffled(mixed)["passed"]

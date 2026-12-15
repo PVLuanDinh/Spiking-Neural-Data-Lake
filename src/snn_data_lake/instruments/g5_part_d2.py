@@ -36,7 +36,10 @@ import copy
 import json
 import sys
 
-READER_CODE_TICKS = "event.v2/ticks2"  # T131 order code (PR 93); taught by label_margin_v1 + band
+# T131 order codes (PR 93), taught by label_margin_v1 + band. ticks4 is RELEASED (second attempt, 50460-50467,
+# SEEDS.md line 163); ticks2 is NOT RELEASED (50452-50459, line 162) and stays dev only.
+ORDER_CODES = ("event.v2/ticks2", "event.v2/ticks4")
+D2_READER = "event.v2/ticks4"
 
 PD_P2_SEEDS = tuple(range(11464, 11472))  # D.5 as narrowed by D2-PD-P2; HELD until the lead's go
 FIXTURE_SEEDS = tuple(range(261100, 261108))  # fixture seeds (factory range), never recording seeds
@@ -501,7 +504,7 @@ def _pose_part(
     }
     if reader_code is not None:
         factory["reader_code"] = reader_code
-    if reader_code == READER_CODE_TICKS:
+    if reader_code in ORDER_CODES:
         # T131's order code is taught by label_margin_v1 + band (ORDER-CODE-PREDATA-1215.md): m_r = D1 per
         # active line, the registered teach cap, the canonical band. Such parts earn no connection-5 credit.
         from snn_data_lake.readout import posed_problem as pp
@@ -855,14 +858,35 @@ def part_release(answers, labels, margins, shuffled_acc):
         "shuffled_control": shuffled_acc is not None and shuffled_acc <= chance + RELEASE_SHUF,
         "margin": med is not None and med >= RELEASE_MARGIN,
     }
+    # (c) per seed is REPORTED, not barred: T131's counted bar pools it over 8 seeds x 2 parts
+    # (`pooled_shuffled`, ORDER-CODE-PREDATA-1215.md); an unmeasured control still fails the part.
+    barred = {k: v for k, v in out.items() if k != "shuffled_control"}
     return {
         **out,
-        "passed": all(out.values()),
+        "passed": all(barred.values()) and shuffled_acc is not None,
         "acc": acc,
         "chance": chance,
         "shuffled_acc": shuffled_acc,
         "median_margin": med,
     }
+
+
+POOLED_SHUF_BELOW = (
+    0.625  # T131's pooled (c): shuffled reads over 8 seeds x 2 parts, strictly below
+)
+POOLED_SHUF_CELLS = 16
+
+
+def pooled_shuffled(records):
+    """T131's pooled release clause (c) over a block's records: -> {"pooled", "cells", "passed"}. Each
+    record's two parts' shuffled-label twin accuracies (scored against the true labels, equal event counts)
+    are pooled; passed iff all 16 cells are present and the mean is < 0.625. A missing cell fails."""
+    accs = [
+        r.get("part_release", {}).get(p, {}).get("shuffled_acc") for r in records for p in Q_PARTS
+    ]
+    ok = len(accs) == POOLED_SHUF_CELLS and all(a is not None for a in accs)
+    pooled = sum(accs) / len(accs) if ok else None
+    return {"pooled": pooled, "cells": len(accs), "passed": ok and pooled < POOLED_SHUF_BELOW}
 
 
 def _part_held(brain, seed, problem_id):
