@@ -2858,3 +2858,19 @@ is recorded, never bound) and the brain-factory pool pin over all 32 registered 
 - The fix changed `instruments/g5_part_d_cells.py`, so its bound hash in AMD-6.5 is replaced in place by
   ef001e50a5e470508e03604bb96a3dfccc29b3c282d2348f58345b8ae094ba36 (pushed together, so no run ever saw the old one).
   Every other bound hash and the 32-seed pool pin are unchanged; `binding_ok()` and `pool_pin_ok()` are True.
+
+### AMD-6.7 The behavioural pool pin is keyed by platform (dated 2026-12-15, pre-data; no D1 dev seed recorded)
+
+- **Finding.** The PC run of the D1 dev block was at 4d74280d (win32, CPython 3.15.3 free-threaded). It passed
+  `binding_ok()` (every bound source hash equal), then REFUSED before any recording: "the factory pools' draws no
+  longer match the binding's behavioural pin". The AMD-6.5 pin was measured in the cloud (linux, CPython
+  3.14t/3.15t free-threaded; both gave the same 32 values). The sources are identical, so the factory pools draw
+  differently on win32. Seeds 11510-11525 are NOT spent.
+- **Change.** `pool_pin_ok()` reads the pin bound for `sys.platform` (`POOL_PIN_BY_PLATFORM`). linux keeps AMD-6.5's
+  pin. win32 is None until its values are measured on the PC (a read-only `pool_pin()` call that records nothing) and
+  bound here by a dated line. A platform with no bound pin refuses, with its own message. Every D1 record's
+  provenance now carries `platform` and `pool_pin_used`.
+- **Disclosure, carried by every D1 reading.** The same seed on win32 and on linux gives a DIFFERENT pool. A D1 number
+  is a reading on that platform's pools. Linux and win32 rows are never pooled, and never compared as if they were
+  the same seed, unless an amendment first shows that the readout is invariant to the difference.
+- **Unchanged.** Every bound source hash, the linux pin, READOUT_HOLD, and the dev block and its reserve.

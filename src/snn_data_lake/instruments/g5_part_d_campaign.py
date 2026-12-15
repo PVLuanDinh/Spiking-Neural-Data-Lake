@@ -45,6 +45,7 @@ reserve are fixture seeds (261003-261018, DRAFT AMD-1), never recording seeds.
 import hashlib
 import math
 import os
+import sys
 
 N_SEEDS = 8
 CELLS = ("S0C0", "S0C1", "S1C0", "S1C1", "AII")  # PD_CELLS' keys; preflight asserts they agree
@@ -254,9 +255,28 @@ def pool_pin(seeds=REGISTERED_POOL_SEEDS):
     return out
 
 
-def pool_pin_ok(binding=None):
+#: AMD-6.7 (2026-12-15, pre-data): the factory pools draw differently on win32 than on linux (measured on
+#: the PC: the linux pin refused before any recording). The behavioural pin is therefore keyed by
+#: sys.platform. A platform with no measured pin (None) refuses; the linux pin is the AMD-6.5 one.
+POOL_PIN_BY_PLATFORM = {"linux": "pool_pin", "win32": None}
+
+
+def platform_pin(binding=None, platform=None):
+    """-> the bound pool pin for this platform (or `platform`), or None when none is measured."""
     binding = SOURCE_BINDING if binding is None else binding
-    want = (binding or {}).get("pool_pin")
+    key = POOL_PIN_BY_PLATFORM.get(platform or sys.platform)
+    if key is None or not binding:
+        return None
+    return binding.get(key) if isinstance(key, str) else key
+
+
+def pool_pin_ok(binding=None, platform=None):
+    """The factory pools' draws equal this platform's bound pin. A test passing an explicit binding
+    without a platform reads its "pool_pin" (the pre-AMD-6.7 form)."""
+    if binding is not None and platform is None and "pool_pin" in binding:
+        want = binding.get("pool_pin")
+    else:
+        want = platform_pin(binding, platform)
     return bool(want) and pool_pin([int(s) for s in want]) == want
 
 
@@ -610,6 +630,11 @@ def run_campaign(
 
     isolated = home.require_isolated_home(live_home)  # before the pool / cells graph is imported
     if kind in ("registered", "dev") and not pool_pin_ok():
+        if platform_pin() is None:
+            raise CampaignRefused(
+                f"no behavioural pool pin is bound for platform {sys.platform!r} (AMD-6.7): measure "
+                "pool_pin() there and bind it by a dated pre-data line first"
+            )
         raise CampaignRefused(
             "the factory pools' draws no longer match the binding's behavioural pin"
         )
@@ -653,6 +678,9 @@ def run_campaign(
             "expires": D1_EXPIRES,
             "instrument_limit": INSTRUMENT_LIMIT,
             "instrument_limit_amd6": INSTRUMENT_LIMIT_AMD6,
+            # AMD-6.7: the platform whose pool pin admitted this run (pools differ by platform)
+            "platform": sys.platform,
+            "pool_pin_used": platform_pin(),
         }
         if kind == "dev":
             # AMD-4: every dev seed the run touched is EXPOSED from now on

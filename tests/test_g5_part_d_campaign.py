@@ -524,3 +524,17 @@ def test_a_dev_run_writes_only_a_diagnostic_and_exposes_every_seed_it_touched(de
     assert prov["exposed_on_use"] == sorted((*cp.D1_DEV, cp.D1_DEV_RESERVE[0]))
     with pytest.raises(cp.CampaignRefused, match="no D1 result"):
         cp.result_text(out, v)
+
+
+def test_amd67_pool_pin_is_keyed_by_platform_and_an_unmeasured_platform_refuses(monkeypatch):
+    # AMD-6.7 (2026-12-15): win32 pools draw differently; each platform needs its own measured pin
+    assert cp.platform_pin(platform="linux") == cp.SOURCE_BINDING["pool_pin"]
+    assert cp.platform_pin(platform="darwin") is None
+    monkeypatch.setattr(cp, "POOL_PIN_BY_PLATFORM", {"linux": "pool_pin", "win32": None})
+    assert cp.platform_pin(platform="win32") is None
+    monkeypatch.setattr(cp, "pool_pin", lambda seeds=None: {"11410": 1})
+    assert cp.pool_pin_ok(platform="win32") is False  # no pin: never admitted
+    monkeypatch.setattr(cp, "POOL_PIN_BY_PLATFORM", {"win32": {"11410": 1}})
+    assert cp.pool_pin_ok(platform="win32") is True
+    monkeypatch.setattr(cp, "POOL_PIN_BY_PLATFORM", {"win32": {"11410": 2}})
+    assert cp.pool_pin_ok(platform="win32") is False
