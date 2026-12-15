@@ -32,6 +32,9 @@ from snn_data_lake.growth.neurogenesis_engine import (  # noqa: E402
 # re-pinned 2026-12-15 win32 on H 5f6dd2888 (refit_seed, oracle fix row step 3): the T0-era
 # tables follow the committed T0 capture's bare_pins (evidence/g3-t0-baseline.json, captured on H
 # by Luan's PC). Old values (d7448c3a capture) in git history at 62142fbb8.
+# re-pinned 2026-12-15 win32 key 23899e6d3eb6 on fd7255c2a (refit_seed, oracle fix row step 3):
+# g3-t0-baseline.json replaced by the fd7255c2a capture (same PC); its bare_pins equal the
+# 5f6dd2888 capture's on all 14, so these tables are unchanged.
 STREAM = {
     (9000, 200): (3772487608, 9),
     (9001, 200): (3720192224, 6),
@@ -143,12 +146,16 @@ PINS = {
             (1, "delta_open"): (491838262, 2747935473, 7),
         },
     },
-    # re-pinned 2026-12-15 win32 on H 5f6dd2888 (refit_seed, oracle fix row step 3):
-    # Luan's Windows machine (CPython 3.15.3 free-threading, torch 2.15.0+cu132, scipy-openblas
-    # 0.3.34.237.2). Values = the bare_pins of the T0 capture on H (g3-t0-baseline.json, same
-    # machine and head as c_pins.txt, whose run names this key). The two older win32 keys below
-    # predate refit_seed and are not re-measured on H.
-    "win32|native:2e0908753951|blas:scipy-openblas 0.3.34.237.2": {
+    # re-pinned 2026-12-15 win32 key 23899e6d3eb6 on fd7255c2a (refit_seed, oracle fix row
+    # step 3): Luan's Windows machine (CPython 3.15.3 free-threading, torch 2.15.0+cu132,
+    # scipy-openblas 0.3.34.237.2). Values = the bare_pins of the T0 capture on fd7255c2a
+    # (g3-t0-baseline.json; same machine, head and run session as c2_pins.txt, whose run names
+    # this key). Replaces the 5f6dd2888-era key 2e0908753951 (values taken from that era's T0
+    # json, never confirmed by a test run; the PC rebuilds the pyd per lane and the Windows build
+    # is not byte-deterministic, so the key moved 2e0908753951 -> 9eacb1a9b37a -> 23899e6d3eb6
+    # on an identical native/ source). The two older win32 keys below predate refit_seed and are
+    # not re-measured.
+    "win32|native:23899e6d3eb6|blas:scipy-openblas 0.3.34.237.2": {
         "STREAM": {
             (9000, 200): (3772487608, 9),
             (9000, 600): (2787420713, 14),

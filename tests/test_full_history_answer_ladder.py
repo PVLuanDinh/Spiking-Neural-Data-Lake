@@ -127,12 +127,37 @@ def _sweep(monkeypatch):
     return out
 
 
-#: measured 2026-12-15 on the narrowed rule (R-MONO stream, engine seeds 1..20, 100 refits)
-#: rungs a/b/c: 61/34/5 (before the narrowing 59/31/10: seeds 5: 3, 8: 2, 16: 5 refused)
-SWEEP_REFUSED = {5: 3, 8: 2}
-SWEEP_CORRECTED = 39  # wrong or abstaining -> correct: all 39 were abstentions (seeds 2, 5, 13, 16)
-SWEEP_WRONG_TO_WRONG = 0
-SWEEP_ABSTAIN_TO_WRONG = 0
+#: The sweep's counts are values of ONE platform, keyed by `trace_compare.platform_key()` (the
+#: pin rule; an unknown key FAILS). Linux: measured 2026-12-15 on the narrowed rule (R-MONO
+#: stream, engine seeds 1..20, 100 refits), rungs a/b/c: 61/34/5 (before the narrowing
+#: 59/31/10: seeds 5: 3, 8: 2, 16: 5 refused); all 39 corrected were abstentions (seeds 2, 5,
+#: 13, 16).
+#: re-pinned 2026-12-15 win32 key 23899e6d3eb6 on fd7255c2a (refit_seed, oracle fix row step 3):
+#: Luan's PC (c2_pins.txt, CPython 3.15.3t, torch 2.15.0+cu132), from the test's own printed
+#: line "refused={} corrected=39 wrong_to_wrong=0 abstain_to_wrong=12 compared=100" (changed and
+#: commit_changed 0: the only red was the refusals). CROSS-PLATFORM FINDING, not absorbed: no
+#: refit is refused on win32 (linux refuses 5), and 12 abstentions move to a wrong answer there
+#: (0 on linux); see test_rung_c_refuses_and_writes_nothing.
+SWEEP_PINS = {
+    "linux|native:62bb43d42ca5|blas:scipy-openblas 0.3.34.237.2": {
+        "REFUSED": {5: 3, 8: 2},
+        "CORRECTED": 39,  # wrong or abstaining -> correct
+        "WRONG_TO_WRONG": 0,
+        "ABSTAIN_TO_WRONG": 0,
+    },
+    "win32|native:23899e6d3eb6|blas:scipy-openblas 0.3.34.237.2": {
+        "REFUSED": {},
+        "CORRECTED": 39,
+        "WRONG_TO_WRONG": 0,
+        "ABSTAIN_TO_WRONG": 12,
+    },
+}
+
+
+def _sweep_pin(name):
+    from trace_compare import keyed_pin
+
+    return keyed_pin(SWEEP_PINS, name)
 
 
 def _sweep_red(out):
@@ -144,9 +169,9 @@ def _sweep_red(out):
         red.append("a correct archived answer changed at a refit")
     if any(o["commit_changed"] for o in out.values()):
         red.append("a correct archived answer changed at a T5 commit")
-    if {s: o["refused"] for s, o in out.items() if o["refused"]} != SWEEP_REFUSED:
+    if {s: o["refused"] for s, o in out.items() if o["refused"]} != _sweep_pin("REFUSED"):
         red.append("rung-c refusals differ from the pin")
-    if sum(o["corrected"] for o in out.values()) != SWEEP_CORRECTED:
+    if sum(o["corrected"] for o in out.values()) != _sweep_pin("CORRECTED"):
         red.append("corrected count differs from the pin")
     return red
 
@@ -167,7 +192,7 @@ def test_r_no_archived_answer_changes_seed_sweep(monkeypatch):
         s: {k: v for k, v in o.items() if k != "history"} for s, o in out.items()
     }
     assert corrected > 0  # the narrowing's point: growth corrects archived pairs
-    assert (w2w, a2w) == (SWEEP_WRONG_TO_WRONG, SWEEP_ABSTAIN_TO_WRONG)
+    assert (w2w, a2w) == (_sweep_pin("WRONG_TO_WRONG"), _sweep_pin("ABSTAIN_TO_WRONG"))
 
 
 def _mutant_mask(monkeypatch, mask):
@@ -318,20 +343,35 @@ def test_correct_to_abstain_is_refused():
 
 
 # ---- flag-off byte identity, pinned at 30725d8af BEFORE the ladder was built ---------------------
-#: sha256(growth_state_bytes + repr(trajectory)) after 5 refits, full_history=False, cloud box
-#: (python 3.14t, the precheck venv). Generated on the base commit before any source change.
+#: sha256(growth_state_bytes + repr(trajectory)) after 5 refits, full_history=False, keyed by
+#: `trace_compare.platform_key()` (pin rule; an unknown key FAILS). Linux: cloud box (python
+#: 3.14t, the precheck venv), generated on the base commit before any source change.
+#: re-pinned 2026-12-15 win32 key 23899e6d3eb6 on fd7255c2a (refit_seed, oracle fix row step 3):
+#: Luan's PC (c2_pins.txt, CPython 3.15.3t, torch 2.15.0+cu132), each sha the full "+" value of
+#: its own test id's failure.
+FLAG_OFF_CASES = [(1, False), (1, True), (2, False), (2, True), (3, False), (3, True)]
 FLAG_OFF_PINS = {
-    (1, False): "9d0f045995373f24eeb601d9ebe9ece533f6b08942a96c41f3a7375a60e5c0db",
-    (1, True): "d26208059b76680a13c3c464e8da014eb8b9e61eb4554e32ca448adcb1f63d3c",
-    (2, False): "6d0b11ac9e271e3aaeaebd664eb697eb2d7798b9f5817c9154e5da862ba41617",
-    (2, True): "67b570c640b7db491595c1a59aa6b349e08483f7d6d44db97d4cfa68e70af235",
-    (3, False): "f02b36e829641bcc4fca09d42aabaf165149c75e1f552569a23c6185e881bfae",
-    (3, True): "a728ed9bf6a6466c74532b05b9a52f774268e9713bd3dc28f89c42462b26f43c",
+    "linux|native:62bb43d42ca5|blas:scipy-openblas 0.3.34.237.2": {
+        (1, False): "9d0f045995373f24eeb601d9ebe9ece533f6b08942a96c41f3a7375a60e5c0db",
+        (1, True): "d26208059b76680a13c3c464e8da014eb8b9e61eb4554e32ca448adcb1f63d3c",
+        (2, False): "6d0b11ac9e271e3aaeaebd664eb697eb2d7798b9f5817c9154e5da862ba41617",
+        (2, True): "67b570c640b7db491595c1a59aa6b349e08483f7d6d44db97d4cfa68e70af235",
+        (3, False): "f02b36e829641bcc4fca09d42aabaf165149c75e1f552569a23c6185e881bfae",
+        (3, True): "a728ed9bf6a6466c74532b05b9a52f774268e9713bd3dc28f89c42462b26f43c",
+    },
+    "win32|native:23899e6d3eb6|blas:scipy-openblas 0.3.34.237.2": {
+        (1, False): "3baa6ee2c39ab4cbbbec7909d3b87967e9c9e5495270678bfccf2583984c6511",
+        (1, True): "50f11d958cbee2a8dda9de85c16ca52928337de6074e2f8695cf941801840ff5",
+        (2, False): "0290a03316f9608d4a65ab9d8180cdd023e4026b59f56cf9fc20d7df4d2e5506",
+        (2, True): "139726c10bb205155408dff12b19764a4bdff4719afff79be031c8752d9ceb52",
+        (3, False): "83f43bd073ae0bac9d8159d72009d96c7f603c74d3caa2b3c403d83de9908371",
+        (3, True): "abcb736c77700c2fcf403e643a4c7b549545a3136b5861aac2b3ca1c06b48127",
+    },
 }
 
 
-@pytest.mark.parametrize(("eseed", "signed"), sorted(FLAG_OFF_PINS))
-def test_flag_off_growth_state_and_trajectory_are_byte_identical(eseed, signed, monkeypatch):
+def flag_off_digest(eseed, signed, monkeypatch):
+    """The flag-off sha the pin compares (shared with tests/capture_win32_pins_1215.py)."""
     monkeypatch.setattr(NE_MOD, "T4_SIGN_LIVE", signed)
     rng, lake = random.Random(eseed + 100), _Lake()
     e = _engine(60, False, eseed, lake)
@@ -343,7 +383,15 @@ def test_flag_off_growth_state_and_trajectory_are_byte_identical(eseed, signed, 
     assert len(e.trajectory) == 5
     h = hashlib.sha256(e.growth_state_bytes())
     h.update(repr(e.trajectory).encode())
-    assert h.hexdigest() == FLAG_OFF_PINS[(eseed, signed)]
+    return h.hexdigest()
+
+
+@pytest.mark.parametrize(("eseed", "signed"), FLAG_OFF_CASES)
+def test_flag_off_growth_state_and_trajectory_are_byte_identical(eseed, signed, monkeypatch):
+    from trace_compare import keyed_pin
+
+    want = keyed_pin(FLAG_OFF_PINS, (eseed, signed))
+    assert flag_off_digest(eseed, signed, monkeypatch) == want
 
 
 # ---- rung c: even the no-prune candidate flips an archived answer: the refit adopts nothing ----
