@@ -1517,7 +1517,13 @@ def check_engine_binding(config):
         _need(type(config["projections"]) is dict, "typed frozen projection carrier")
         return
     _need(
-        type(config) is dict and set(config) == {"schedule", "projections"},
+        type(config) is dict
+        and (
+            set(config) == {"schedule", "projections"}
+            # G3 O4: a TRAIN pose's declared scope (validated at bind: growth_loop._check_o4_scope)
+            or set(config) == {"schedule", "projections", "scope"}
+            and type(config["scope"]) is dict
+        ),
         "complete engine binding carrier",
     )
     _need(

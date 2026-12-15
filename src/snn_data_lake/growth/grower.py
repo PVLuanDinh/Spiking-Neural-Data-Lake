@@ -1622,6 +1622,7 @@ class Grower:
         unit_arm,
         k,
         allowed_block=None,
+        scope=None,
         **loop,
     ):
         """One-grower T6b, the owner-binding line: pose `problem` on the Brain `owner` whose grower this is.
@@ -1707,6 +1708,7 @@ class Grower:
             teach_schedule=teach_schedule,
             projections=projections,
             allowed_block=SEED_BLOCK if allowed_block is None else allowed_block,
+            **({} if scope is None else {"scope": scope}),
         )
         loop.setdefault("resolve_problem", lambda pid: pid == problem.id)
         ledger.values = taught_values()  # after the owner binding: a refused binding sets nothing
@@ -1785,9 +1787,16 @@ class Grower:
         against EVERY held text, by the learner's one `crosses` test (the source wrapper calls the
         same one). A fire means a source let a crossing unit through: one durable row names the unit
         and the admission is refused before any ticket or birth row."""
+        hook = getattr(learner, "birth_extra", None)  # G3 O4: the scope this batch is stamped with
+        stamp = hook(units) if hook is not None else None
         for other, held in self._held[pid]["held"].items():
             for k, text in enumerate(held.texts if held.assert_silent else ()):
                 for unit in units:
+                    if stamp is not None and other not in stamp[unit.unit_id]["scope"]:
+                        # the unit's feed cannot reach `other` (scoped_feed); counted, never silent
+                        n = self._held[pid].get("backstop_scope_skips", 0)
+                        self._held[pid]["backstop_scope_skips"] = n + 1
+                        continue
                     if learner.crosses(unit, text):
                         self.ledger.record_event(
                             {

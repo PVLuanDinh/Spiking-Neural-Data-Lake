@@ -41,7 +41,13 @@ def _port(port=True):
 
 def _loud(kw):
     """Non-zero feed columns (pytest-only today, F5) so a scoped unit's read is not vacuous."""
-    kw["projections"] = {k: {**v, "feed": [0.05] * 256} for k, v in kw["projections"].items()}
+    from snn_data_lake.growth.grower import unit_batch
+
+    b = unit_batch(kw["unit_arm"], kw["k"])  # the LAST unit of every batch is the inhibitory one
+    kw["projections"] = {
+        k: {**v, "feed": [0.05 * (-1 if int(k) % b == b - 1 else 1)] * 256}
+        for k, v in kw["projections"].items()
+    }
     return kw
 
 
@@ -177,17 +183,26 @@ def test_r_o4_5_the_backstop_skip_reads_the_units_scope_not_a_blanket_off(plante
     monkeypatch.setattr(
         gl.CanonicalGrowthAdapter,
         "birth_extra",
-        lambda self, units: {
-            u: {"scope": sorted({*r["scope"], "ii.xor"})} for u, r in real(self, units).items()
-        },
+        lambda self, units: (
+            None
+            if real(self, units) is None
+            else {
+                u: {"scope": sorted({*r["scope"], "ii.xor"})} for u, r in real(self, units).items()
+            }
+        ),
     )
     with _port() as (brain, _):
         g, held = _xor_solved(brain)
         problem, kw = _args(brain, "ii.twin")
         g.pose_taught(brain, problem, **_loud(kw), **held, scope=SCOPE_TWIN)
-        with pytest.raises(Exception, match="backstop|O4_SCOPE_NAMES_SOLVED"):
+        # lens F1: the backstop itself, not the door
+        with pytest.raises(
+            Exception, match="backstop"
+        ):  # lens F1: the backstop itself, not the door
             g.run("ii.twin")
             raise AssertionError("ran")
+        rows = [e for e in g.ledger.events() if e.get("kind") == BACKSTOP_KIND]
+        assert rows and all(e["held"] == "ii.xor" for e in rows)
 
 
 # ---- R-O4-3: the door validates a new birth's scope ---------------------------------------------
@@ -257,3 +272,43 @@ def test_r_o4_9_a_served_bind_is_refused_when_a_scoped_unit_excludes_the_served_
     from snn_data_lake.growth.growth_loop import CanonicalGrowthAdapter
 
     assert "O4_SERVED_EXCLUDED" in inspect.getsource(CanonicalGrowthAdapter.bind_engine)
+
+
+def test_r_o4_2_the_stamp_shrinks_after_a_solve_and_scopes_survive_a_restart(planted):  # noqa: F811
+    """Lens F2: birth_extra is owner + declared ids unsolved NOW (ii.twin drops out once it solves);
+    earlier birth rows are byte-unchanged; scopes and the feed are rebuilt equal on reopen."""
+    import json
+
+    from snn_data_lake.engine.brain import make_brain
+    from snn_data_lake.substrate import home
+
+    with home.throwaway_home():
+        brain = make_brain(seed=BRAIN_SEED, persist=True, multi_problem_port=True)
+        try:
+            g, held = _xor_solved(brain)
+            problem, kw = _args(brain, "ii.twin")
+            g.pose_taught(brain, problem, **kw, **held)  # bound, unsolved
+            problem, kw = _args(brain, "c1d")
+            scope = {"train": ["c1d", "ii.twin"], "served": []}
+            adapter = g.pose_taught(brain, problem, **_loud(kw), **held, scope=scope).learner
+            g.run("c1d")
+            rows = json.dumps(_births(brain, "c1d"), sort_keys=True)
+            probe = brain._g9_population.units[:1]
+            assert adapter.birth_extra(probe)[probe[0].unit_id]["scope"] == ["c1d", "ii.twin"]
+            brain._g9_apply_source({"op": "solved", "problem_id": "ii.twin"})
+            assert adapter.birth_extra(probe)[probe[0].unit_id]["scope"] == ["c1d"]
+            assert json.dumps(_births(brain, "c1d"), sort_keys=True) == rows
+            scopes = dict(brain._g9_population.scopes)
+            feed = [list(r) for r in brain._g9_population.feed]
+            assert scopes and brain._flush_interaction_learner()
+        finally:
+            brain.close()
+            del brain
+            gc.collect()
+        again = make_brain(seed=BRAIN_SEED, persist=True, multi_problem_port=True)
+        try:
+            assert again._r2_fault is None and again._g9_refused == {}
+            assert dict(again._g9_population.scopes) == scopes
+            assert [list(r) for r in again._g9_population.feed] == feed
+        finally:
+            again.close()

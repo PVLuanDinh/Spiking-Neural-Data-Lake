@@ -1560,7 +1560,14 @@ class GrowthLoop:
                 check_wiring(
                     units, labels, self.ledger.birth_records(), self.kept, self.um_per_step
                 )
-                self.ledger.record_units(units, labels, self.problem_id, batch_id)  # write-ahead
+                hook = getattr(self.learner, "birth_extra", None)  # G3 O4: the pose's scope stamp
+                self.ledger.record_units(
+                    units,
+                    labels,
+                    self.problem_id,
+                    batch_id,
+                    extra=None if hook is None else hook(units),
+                )  # write-ahead
         except (LedgerError, ValueError):  # UnitLabelRefused is a ValueError
             self._pay_search(
                 evals, report
@@ -1896,6 +1903,35 @@ def held_items(owner, problem, seed, *, pool=None, left_units=(), actors=None):
     )
 
 
+def _check_o4_scope(owner, problem_id, scope, *, served):
+    """G3 O4 bind refusals for a declared TRAIN scope (O4_SCOPE_REFUSED, by name)."""
+    from snn_data_lake.readout.posed_problem import _need
+
+    def ids(v):
+        return type(v) is list and all(type(x) is str and x for x in v) and v == sorted(set(v))
+
+    _need(not served, "O4_SCOPE_REFUSED: a served adapter declares no scope")
+    _need(owner._g9_port_mode, "O4_SCOPE_REFUSED: a scope needs a multi-problem port Brain")
+    _need(not owner._g9_on_live_home(), "O4_SCOPE_REFUSED: never on the live home")
+    _need(
+        type(scope) is dict
+        and set(scope) <= {"train", "served"}
+        and "train" in scope
+        and all(ids(v) for v in scope.values()),
+        f"O4_SCOPE_REFUSED: malformed scope {scope!r} (sorted unique str lists 'train', 'served')",
+    )
+    _need("served" in scope, "O4_SCOPE_REFUSED: the served list is declared (empty if none)")
+    _need(
+        problem_id in scope["train"], f"O4_SCOPE_REFUSED: the owner {problem_id!r} is not in train"
+    )
+    solved = [
+        p
+        for p in (*scope["train"], *scope["served"])
+        if p in owner._g9_actors and owner._g9_actors[p].reader.solved is not None
+    ]
+    _need(not solved, f"O4_SCOPE_REFUSED: declared ids already solved {solved}")
+
+
 class CanonicalGrowthAdapter:
     """Canonical diagnosis plus explicitly bound, same-writer posed operations.
 
@@ -1985,18 +2021,33 @@ class CanonicalGrowthAdapter:
 
     @classmethod
     def for_brain(
-        cls, owner, problem, *, factory, teach_schedule, projections, allowed_block=SEED_BLOCK
+        cls,
+        owner,
+        problem,
+        *,
+        factory,
+        teach_schedule,
+        projections,
+        allowed_block=SEED_BLOCK,
+        scope=None,
     ):
-        """Bind the actual canonical owner, never a lookalike or a second learner."""
+        """Bind the actual canonical owner, never a lookalike or a second learner. `scope` (G3 O4):
+        a TRAIN pose's declared scope on a port Brain (see bind_engine)."""
         adapter = cls(owner.brain._ixn, problem, seed=factory["seed"], allowed_block=allowed_block)
-        adapter.bind_engine(owner, factory, teach_schedule, projections)
+        adapter.bind_engine(owner, factory, teach_schedule, projections, scope=scope)
         return adapter
 
-    def bind_engine(self, owner, factory, teach_schedule, projections):
+    def bind_engine(self, owner, factory, teach_schedule, projections, *, scope=None):
         """Freeze supplied schedules/routing in the existing typed factory carrier.
 
         No schedule or projection is generated here. Births remain G3/G7 rows
         written before installation, through the existing lake writer.
+
+        `scope` (G3 O4, o4-scoped-train-DESIGN-1215.md r0): {"train": [ids], "served": [ids]}, sorted
+        unique str lists, the owner in "train"; frozen into the binding config (the sha covers it).
+        Every birth of this pose is then stamped with the owner plus the declared ids still unsolved
+        (`birth_extra`). Refused (O4_SCOPE_REFUSED) off a port Brain, on the live home, on a served
+        adapter, malformed, without the owner, or naming an id solved at bind. None: unchanged.
         """
         from snn_data_lake.engine.brain import Brain
         from snn_data_lake.instruments.joint_mask_search import RetentionSets
@@ -2076,6 +2127,16 @@ class CanonicalGrowthAdapter:
                 ),
                 "explicit return descriptors required",
             )
+        if scope is not None:
+            _check_o4_scope(owner, self.problem.id, scope, served=self.served)
+        if self.served and owner._g9_port_mode:  # O4 served pin (design r0 item 5)
+            for actor in owner._g9_actors.values():
+                for uid, s_ in sorted(actor.population.scopes.items()):
+                    _need(
+                        self.problem.id in s_,
+                        f"O4_SERVED_EXCLUDED: unit {uid}'s scope {list(s_)} excludes the served "
+                        f"id {self.problem.id!r} (declare served ids before TRAIN births)",
+                    )
         if self.served:
             config = {
                 "schedule": SCORER_V1,
@@ -2090,6 +2151,8 @@ class CanonicalGrowthAdapter:
                 ],
                 "projections": copy.deepcopy(projections),
             }
+        if scope is not None:
+            config["scope"] = copy.deepcopy(scope)
         config_source = json.dumps(config, sort_keys=True, separators=(",", ":"), allow_nan=False)
         bound_factory = copy.deepcopy(factory)
         if "engine_binding" in bound_factory:
@@ -2119,6 +2182,7 @@ class CanonicalGrowthAdapter:
                 )
             else:
                 owner.bind_part_d_reader(bound_factory)
+            self._o4_scope = copy.deepcopy(scope)
             self._engine_binding = {
                 "owner": owner,
                 "schedule": teach_schedule,
@@ -2126,6 +2190,21 @@ class CanonicalGrowthAdapter:
                 "sha256": hashlib.sha256(config_source.encode()).hexdigest(),
                 "retention": retention,
             }
+
+    def birth_extra(self, units):
+        """G3 O4: the birth-row fields this pose stamps on `units` ({unit_id: {"scope": [...]}}): the
+        owner plus every declared id not solved NOW (a scope never widens: a later birth after an id
+        solves excludes it; earlier rows are never rewritten). None when the pose declared no scope."""
+        scope = getattr(self, "_o4_scope", None)
+        if scope is None:
+            return None
+        actors = self._engine_binding["owner"]._g9_actors
+        ids = {self.problem.id} | {
+            p
+            for p in (*scope["train"], *scope["served"])
+            if p not in actors or actors[p].reader.solved is None
+        }
+        return {u.unit_id: {"scope": sorted(ids)} for u in units}
 
     def _require_engine(self):
         if not hasattr(self, "_engine_binding"):
@@ -2853,7 +2932,15 @@ class ServedGrowthAdapter(GeneratedGrowthAdapter):
 
     @classmethod
     def for_brain(
-        cls, owner, problem, *, factory, teach_schedule, projections, allowed_block=SEED_BLOCK
+        cls,
+        owner,
+        problem,
+        *,
+        factory,
+        teach_schedule,
+        projections,
+        allowed_block=SEED_BLOCK,
+        scope=None,
     ):
         adapter = cls(
             owner.brain._ixn,
@@ -2862,7 +2949,7 @@ class ServedGrowthAdapter(GeneratedGrowthAdapter):
             schedule=teach_schedule,
             allowed_block=allowed_block,
         )
-        adapter.bind_engine(owner, factory, teach_schedule, projections)
+        adapter.bind_engine(owner, factory, teach_schedule, projections, scope=scope)
         return adapter
 
     def has_served_epoch(self):

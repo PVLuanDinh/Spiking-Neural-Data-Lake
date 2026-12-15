@@ -7492,6 +7492,29 @@ class Brain:
         born = self._g9_birth_records()
         return {p: a.retired_onto(value, born, population) for p, a in actors.items()}, population
 
+    def _g9_check_new_scope(self, pid, unit_id, scope):
+        """G3 O4 (o4-scoped-train-DESIGN-1215.md r0 item 3): a new birth's scope is a non-empty sorted
+        unique list of str ids naming the admitting owner, on a port Brain, with no member solved NOW
+        (O4_SCOPE_NAMES_SOLVED, as SOLVED_SCOPE_FROZEN). Earlier rows are not re-judged."""
+        from snn_data_lake.readout.posed_problem import _need
+
+        _need(
+            self._g9_port_mode
+            and type(scope) is list
+            and scope
+            and all(type(x) is str and x for x in scope)
+            and scope == sorted(set(scope))
+            and pid in scope,
+            f"O4_SCOPE_MALFORMED: unit {unit_id}'s scope {scope!r} (sorted unique str ids naming "
+            f"{pid!r}, on a port Brain)",
+        )
+        solved = [
+            p
+            for p in scope
+            if p in self._g9_actors and self._g9_actors[p].reader.solved is not None
+        ]
+        _need(not solved, f"O4_SCOPE_NAMES_SOLVED: unit {unit_id}'s scope names solved {solved}")
+
     def _g9_population_admit(self, actors, value, born):
         """Shared-admit row (y) r1: (staged actors, staged population) for an admit onto the shared
         population: the admitting actor is built on its own new segment, its new units are appended
@@ -7849,6 +7872,10 @@ class Brain:
                 # decided. Refused before the append, counted for the session.
                 from snn_data_lake.readout.posed_problem import held_silence
 
+                new_ids = {u.unit_id for u in new}
+                for r in value["birth_rows"]:  # G3 O4: a NEW birth's declared scope, validated
+                    if r["unit_id"] in new_ids and "scope" in r:
+                        self._g9_check_new_scope(pid, r["unit_id"], r["scope"])
                 judged = (  # G10 N39 B3: a served owner is judged on the served id only
                     {pid: old} if posed_problem.is_served(old.factory) else self._g9_actors
                 )
