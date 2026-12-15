@@ -1063,6 +1063,15 @@ class CarriedLakeEngine:
             saved_harness(self.root),
         ]
 
+    def problem_for(self, pid):
+        """The Problem a TRAIN or fork sitting binds: a taught pose takes G3's growth resolver (registered or
+        (l)-admitted ids only); any other bind takes the generator's resolver, as `begin` does (G10 lens B)."""
+        if isinstance(self._bind_arg, TaughtPose):
+            return tp.growth_problem(pid)
+        from snn_data_lake.readout import problem_generator_pure as pg
+
+        return pg.resolve(pid)
+
     def fork_generation(self, copy, settings, sittings):
         """One forked mini-generation on an exam `copy` with that copy's `settings`: wake, the `sittings`
         ((problem_id, seed) pairs) through the same bind and runner, then generation sleep, under the same
@@ -1092,7 +1101,7 @@ class CarriedLakeEngine:
             # the FORK's bind and ledger (a taught pose binds the fork's own brain and grower ledger)
             ledger = fork.make_ledger(0) if isinstance(self._bind_arg, TaughtPose) else None
             rows = [
-                fork.runner(fork.bind(ixn, tp.growth_problem(pid), sd), ledger)
+                fork.runner(fork.bind(ixn, self.problem_for(pid), sd), ledger)
                 for pid, sd in sittings
             ]
         receipt = dict(fork.receipts[0], fork=True, source_generation=self.generation)

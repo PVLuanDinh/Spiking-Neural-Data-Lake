@@ -150,6 +150,34 @@ def check_reader_rate(problem, settings, receipt, witnessed=False):
     return True
 
 
+SERVED_STATES = frozenset({"CLOSED_SERVED", "SOLVED_SERVED"})
+
+
+def check_served_receipt(problem, mine):
+    """N37.3a / N37.6 on a served receipt (after its job was checked): growth_evals and units_admitted
+    non-negative ints, the L9 port control and the (n) label exactly, a served state."""
+    for name in ("growth_evals", "units_admitted"):
+        if type(mine.get(name)) is not int or mine[name] < 0:
+            raise BinderRefused(f"SEED VOID: {problem}: {name} {mine.get(name)!r}")
+    for name, value in (
+        ("port_control", eg.SERVED_PORT_CONTROL),
+        ("budget_rule", eg.FLAT_FIRST_LABEL),
+    ):
+        if mine.get(name) != value:
+            raise BinderRefused(f"SEED VOID: {problem}: {name} {mine.get(name)!r} is not {value!r}")
+    if mine.get("state") not in SERVED_STATES:
+        raise BinderRefused(f"SEED VOID: {problem}: served state {mine.get('state')!r}")
+
+
+def pose_m_r(brain, labels, seed):
+    """N37.0 condition (b) (G3 (m) vi): the m_r a G10 pose puts in a gated posed bind's factory, at the
+    rate the Brain's door will stamp (`posed_reader_lr`, None = the constructor's). Every arm's pose takes
+    m_r from here, so arms under the same rate carry the same m_r (parity red)."""
+    from snn_data_lake.readout.posed_problem import bound_m_r
+
+    return bound_m_r(labels, seed, brain.posed_reader_lr())
+
+
 VERDICTS = "verdicts.jsonl"  # beside the scores, outside the arm's root: one line per keep verdict
 
 
@@ -281,6 +309,7 @@ class EngineBinder:
         margin=0.0,
         redraw_problems=None,
         judged=True,
+        served_pose=None,
     ):
         if engine.mode != "CARRIED" or engine.apply_settings != HOOK:
             raise BinderRefused(f"the binder needs a CARRIED engine built with the hook {HOOK}")
@@ -295,6 +324,13 @@ class EngineBinder:
         self._used, self._ran, self._exam = {}, -1, {}
         self.sittings, self.training, self.forks, self.decisions = [], [], [], []
         self.judged = judged  # False only for an arm whose verdicts are never applied (SHAM-RANDOM)
+        # G3 (m) adopted (2026-12-15): a dense id sits SERVED with G10's pose ("module:function"); the job
+        # key is random, held only by this driver, and never on the examinee's argv (only its HMAC)
+        self.served_pose, self._job_key = served_pose, os.urandom(32)
+        self.growth_evals = {
+            "selection": 0,
+            "exam": 0,
+        }  # N37.3a: guarded beside ticks, never in them
         self.void, self._witnessed = None, False  # N38.4: a witness refusal voids the seed
         self.archive = engine.home(0) / SETTINGS_FILE
         if not sb.fold_settings(str(self.archive))[1]:
@@ -324,6 +360,14 @@ class EngineBinder:
         }
         check_cap4d_menu(problem, settings)  # before the examinee starts
         argv = self.engine.examinee_argv(copy, settings)
+        served = _dense(problem)
+        if served:
+            if self.served_pose is None:
+                raise BinderRefused(f"{problem}: a dense capacity sitting needs a served pose")
+            digest = eg.served_job_digest(self._job_key, job)
+            argv.append(
+                json.dumps({"problem_id": problem, "job": digest, "pose": self.served_pose})
+            )
         baseline = lake_baseline(
             copy
         )  # before the examinee starts (a KEEP copy holds the fork's growth)
@@ -331,12 +375,18 @@ class EngineBinder:
             {} if raw is None else raw
         )  # the examinee's stderr holds its own receipt (the witness)
         _, receipt = se.administer(self.store, self.engine.scorer_homes(), job, argv, raw=raw)
-        if raw["returncode"] == 0:  # a VOID or a crash is classified where it always was, unchanged
+        mine = {}
+        # a non-served VOID or crash is classified as it always was; a served one is a SEED VOID here
+        if raw["returncode"] == 0 or served:
             try:
                 mine = eg.examinee_result(raw["returncode"], raw["stderr"])
                 if not isinstance(mine, dict):
                     raise BinderRefused(f"SEED VOID: {problem}: the examinee receipt is not a dict")
+                if served:  # before anything is read from it (G3 (m) v): this driver's job
+                    eg.check_served_job(self._job_key, job, mine)
                 self._witnessed |= check_reader_rate(problem, settings, mine, self._witnessed)
+                if served:
+                    check_served_receipt(problem, mine)
             except (BinderRefused, eg.EngineRefused, ValueError) as why:
                 # durable for this binder: begin, keep, aa_read and cost refuse from here on
                 self.void = str(why) if str(why).startswith("SEED VOID") else f"SEED VOID: {why}"
@@ -344,6 +394,12 @@ class EngineBinder:
         grown = units_admitted(
             copy, problem, baseline
         )  # the examinee has exited; the copy is not gone
+        if served and mine["units_admitted"] != grown["units_admitted"] + grown["units_unmatched"]:
+            # both read this copy's lake: the examinee counts every birth, piece P paid + unpaid ones
+            self.void = (
+                f"SEED VOID: {problem}: examinee units {mine['units_admitted']} != lake {grown}"
+            )
+            raise BinderRefused(self.void)
         closed = se.read_scores(self.store, {k: receipt[k] for k in ("rows", "head")})[-1]
         source = "record" if settings.get(FROM_RECORD) else "argument"
         row = dict(closed, role=role, generation=g, settings=dict(settings), settings_from=source)
@@ -352,6 +408,16 @@ class EngineBinder:
         row.update(
             ticks=closed["taught"] * self.engine.teach_ticks, cpu_s=receipt["examinee_cpu_s"]
         )
+        if served:  # reported beside; growth_evals is never charged to B or to ticks (N37.3, G3 R8)
+            kind = "exam" if role == "exam" else "selection"  # N37.3a: KEEP growth is selection
+            self.growth_evals[kind] += mine["growth_evals"]
+            row.update(
+                growth_evals=mine["growth_evals"],
+                served_state=mine.get("state"),
+                served_units_admitted=mine.get("units_admitted"),
+                port_control=mine.get("port_control"),
+                budget_rule=mine.get("budget_rule"),
+            )
         row.update(grown)  # last: no scorer or examinee field can set it
         self.sittings.append(row)
         return row
@@ -392,7 +458,7 @@ class EngineBinder:
         # T6b design sec 4: a taught pose runs on the grower's own ledger (None refused it at _run_taught)
         ledger = e.make_ledger(generation) if isinstance(e._bind_arg, eg.TaughtPose) else None
         for p in self._ids("train", generation):
-            row = e.runner(e.bind(ixn, pg.resolve(p), e.seed), ledger)
+            row = e.runner(e.bind(ixn, e.problem_for(p), e.seed), ledger)
             self.training.append(dict(row, generation=generation, problem=p))
         e.finish()
         self._ran = generation

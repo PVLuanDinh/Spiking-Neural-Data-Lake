@@ -498,3 +498,184 @@ def test_red_a_cap4d_sitting_off_the_menu_refuses_before_anything_binds():
     for bad in (True, 1, None, "0.2"):
         with pytest.raises(gb.BinderRefused, match="must be a float"):
             gb.check_cap4d_menu(DENSE, {NAME: bad})
+
+
+# ---- G3 (m) served sitting adopted by G10 (2026-12-15): argv, job HMAC, growth_evals, m_r ----
+def _served_self(**kw):
+    """A binder's state without an engine run: `_sit` reads only these (real sittings need G3's
+    served examinee, whose fixture lives in test_g3_served_sitting)."""
+    import os
+    import types
+
+    engine = types.SimpleNamespace(
+        seed=SEED,
+        teach_ticks=2,
+        examinee_argv=lambda copy, settings: ["examinee", str(copy)],
+        scorer_homes=lambda: [],
+    )
+    base = dict(
+        engine=engine,
+        store="unused",
+        tag="LOOP:t",
+        cap=10,
+        served_pose="g10_pose:pose",
+        _job_key=os.urandom(32),
+        _witnessed=False,
+        void=None,
+        sittings=[],
+        growth_evals={"selection": 0, "exam": 0},
+    )
+    return types.SimpleNamespace(**{**base, **kw})
+
+
+def _serve(monkeypatch, receipt_of, rc=0):
+    """administer stub: the examinee's stderr receipt is `receipt_of(job, argv)`; argv is kept."""
+    seen = {}
+
+    def administer(store, homes, job, argv, raw=None):
+        seen.update(job=job, argv=list(argv))
+        line = eg.RECEIPT_PREFIX + json.dumps(receipt_of(job, argv))
+        raw.update(returncode=rc, stderr=line + "\n")
+        return 3, {"rows": 1, "head": "h", "examinee_cpu_s": 0.5}
+
+    monkeypatch.setattr(se, "administer", administer)
+    monkeypatch.setattr(se, "read_scores", lambda *a, **k: [{"taught": 3, "presentations": 9}])
+    monkeypatch.setattr(gb, "lake_baseline", lambda copy: (0, "", 0))
+    monkeypatch.setattr(
+        gb,
+        "units_admitted",
+        lambda copy, problem, base: {"units_admitted": 4, "units_unmatched": 0, "units_retired": 0},
+    )
+    return seen
+
+
+ON = {NAME: 0.2, gb.FROM_RECORD: True}
+
+
+def _good(evals=7, **over):
+    def receipt_of(job, argv):
+        served = json.loads(argv[-1])
+        return {
+            "acked": 3,
+            "ticks": 6,
+            "growth_evals": evals,
+            "served_job": served["job"],
+            "state": "CLOSED_SERVED",
+            "units_admitted": 4,
+            "port_control": "C16g, stack OFF",
+            "budget_rule": "flat budget (n), not beta",
+            gb.WITNESS: 0.2,
+            **over,
+        }
+
+    return receipt_of
+
+
+def test_a_served_sitting_sends_the_job_hmac_never_the_key_and_counts_after_the_check(monkeypatch):
+    me = _served_self()
+    seen = _serve(monkeypatch, _good())
+    row = gb.EngineBinder._sit(me, "exam", 0, DENSE, "copy", dict(ON))
+    served = json.loads(seen["argv"][-1])
+    assert served == {
+        "problem_id": DENSE,
+        "job": eg.served_job_digest(me._job_key, seen["job"]),
+        "pose": "g10_pose:pose",
+    }
+    assert seen["argv"][:-1] == ["examinee", "copy"]  # the served JSON is the only addition
+    assert row["growth_evals"] == 7 and row["served_state"] == "CLOSED_SERVED"
+    assert row["ticks"] == 3 * 2  # growth_evals is never charged to ticks or B (N37.3, G3 R8)
+    assert row["units_admitted"] == 4 and row["served_units_admitted"] == 4
+    assert me.sittings == [row] and me.void is None
+    assert me.growth_evals == {"selection": 0, "exam": 7}
+    gb.EngineBinder._sit(me, "keep-after", 0, DENSE, "copy", dict(ON))
+    assert me.growth_evals == {
+        "selection": 7,
+        "exam": 7,
+    }  # N37.3a: KEEP growth is selection compute
+
+
+def test_red_a_served_receipt_for_another_job_or_without_growth_evals_voids(monkeypatch):
+    forged = lambda job, argv: {**_good()(job, argv), "served_job": "0" * 64}  # noqa: E731
+    for receipt_of in (
+        forged,
+        _good(evals=None),
+        _good(evals=-1),
+        _good(evals=True),
+        _good(evals=1.0),
+    ):
+        me = _served_self()
+        _serve(monkeypatch, receipt_of)
+        with pytest.raises(gb.BinderRefused, match="SEED VOID"):
+            gb.EngineBinder._sit(me, "exam", 0, DENSE, "copy", dict(ON))
+        assert me.sittings == [] and me.void
+
+
+def test_red_a_served_sitting_that_crashed_or_voided_is_a_seed_void(monkeypatch):
+    for rc in (1, eg.EXIT_VOID):
+        me = _served_self()
+        _serve(monkeypatch, _good(), rc=rc)
+        with pytest.raises(gb.BinderRefused, match="SEED VOID"):
+            gb.EngineBinder._sit(me, "exam", 0, DENSE, "copy", dict(ON))
+        assert me.sittings == []
+
+
+def test_red_a_dense_sitting_without_a_served_pose_refuses_before_the_examinee(monkeypatch):
+    seen = _serve(monkeypatch, _good())
+    with pytest.raises(gb.BinderRefused, match="needs a served pose"):
+        gb.EngineBinder._sit(_served_self(served_pose=None), "exam", 0, DENSE, "copy", dict(ON))
+    assert seen == {}
+
+
+def test_a_taught_sitting_sends_no_served_argument(monkeypatch):
+    seen = _serve(monkeypatch, lambda job, argv: {"acked": 3, "ticks": 6, gb.WITNESS: 0.2})
+    row = gb.EngineBinder._sit(_served_self(), "exam", 0, IDS[0], "copy", dict(ON))
+    assert seen["argv"] == ["examinee", "copy"] and "growth_evals" not in row
+
+
+def test_pose_m_r_is_the_bound_m_r_at_the_rate_the_door_stamps_and_equal_across_arms():
+    """N37.0 condition (b), per-arm parity: one rate gives every arm one m_r."""
+    import types
+
+    from snn_data_lake.readout import posed_problem as pp
+
+    labels, seed = ["A", "B"], SEED
+
+    def brain(rate):
+        return types.SimpleNamespace(posed_reader_lr=lambda: rate)
+
+    arms = [gb.pose_m_r(brain(0.2), labels, seed) for _ in ("LOOP", "FROZEN", "CHOOSER-SHAM")]
+    assert len(set(arms)) == 1 and arms[0] == pp.bound_m_r(labels, seed, 0.2)
+    assert gb.pose_m_r(brain(0.3), labels, seed) != arms[0]
+    assert gb.pose_m_r(brain(None), labels, seed) == pp.bound_m_r(labels, seed, None)
+
+
+def test_red_served_labels_state_and_units_must_be_exact(monkeypatch):
+    for over in (
+        {"port_control": "C16g, stack ON"},
+        {"budget_rule": None},
+        {"state": "SOLVED"},
+        {"units_admitted": True},
+        {"units_admitted": 5},  # the lake shows 4 paid and 0 unpaid births on this copy
+    ):
+        me = _served_self()
+        _serve(monkeypatch, _good(**over))
+        with pytest.raises(gb.BinderRefused, match="SEED VOID"):
+            gb.EngineBinder._sit(me, "exam", 0, DENSE, "copy", dict(ON))
+        assert me.sittings == [] and me.void
+
+
+def test_the_g10_path_never_charges_growth_evals():
+    """N37.3a red (G3 R8): no CHARGE message and no charge of growth_evals on the binder."""
+    import inspect
+
+    src = inspect.getsource(gb)
+    assert "CHARGE" not in src and ".charge(" not in src
+
+
+def test_a_real_binder_holds_its_own_32_byte_job_key(root):
+    with _engine(root) as e:
+        a = _binder(e, root, lambda g: [], lambda g: [], served_pose="m:f")
+        b = _binder(e, root, lambda g: [], lambda g: [])
+        assert len(a._job_key) == 32 and a._job_key != b._job_key
+        assert a.served_pose == "m:f" and b.served_pose is None
+        assert a.growth_evals == {"selection": 0, "exam": 0}
