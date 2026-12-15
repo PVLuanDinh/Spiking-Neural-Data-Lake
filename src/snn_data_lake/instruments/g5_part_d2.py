@@ -454,9 +454,26 @@ def counted_d2_blockers(problem_id, seeds):
     return why
 
 
-def _pose_part(brain, problem_id, seed, *, units=135, epochs=1):
+def shuffle_schedule_labels(schedule, seed):
+    """The shuffled-label control's teaching (release check (c)): every labelled turn's label permuted
+    across the WHOLE schedule by a seeded draw; texts, roles and order unchanged."""
+    import random
+
+    labels = [t[2] for epoch in schedule for ep in epoch for t in ep if t[2] is not None]
+    random.Random(seed ^ 0x5EED).shuffle(labels)
+    it = iter(labels)
+    return tuple(
+        tuple(
+            tuple(t if t[2] is None else type(t)(t[0], t[1], next(it)) for t in ep) for ep in epoch
+        )
+        for epoch in schedule
+    )
+
+
+def _pose_part(brain, problem_id, seed, *, units=135, epochs=1, shuffle_labels=False):
     """Grow `problem_id` through G3's own taught path (Grower.pose_taught -> GrowthLoop ->
-    CanonicalGrowthAdapter) on `brain` -> the loop's final state. Shared by grow_dev and composite_dev."""
+    CanonicalGrowthAdapter) on `brain` -> the loop's final state. Shared by grow_dev and composite_dev.
+    `shuffle_labels`: teach the shuffled-label control's schedule (release check (c))."""
     from snn_data_lake.growth import growth_loop as gl
     from snn_data_lake.readout import taught_problems as tp
 
@@ -479,6 +496,8 @@ def _pose_part(brain, problem_id, seed, *, units=135, epochs=1):
     ret = [{"source": lab, "sign": 1, "weight": 0.2, "delay": 0} for lab in labels]
     projections = {str(i): {"feed": [0.0] * 256, "return": ret} for i in range(units)}
     schedule = tuple(tuple(tuple(e) for e in ep) for ep in problem.teach_epochs(seed, 8 * epochs))
+    if shuffle_labels:
+        schedule = shuffle_schedule_labels(schedule, seed)
     brain.grower.pose_taught(
         brain,
         problem,
@@ -766,14 +785,100 @@ def delivery_effect(actor, intact, shuffled, tau):
     }
 
 
+RELEASE_N = 16  # held events per part (T131 posed-reader ruling r1, 2026-12-15)
+RELEASE_ABOVE = 0.25  # accuracy >= chance + 0.25 (12/16 at chance 0.5, exact binomial p 0.038)
+RELEASE_SHUF = 0.125  # the shuffled-label twin's accuracy <= chance + 0.125
+RELEASE_MARGIN = 0.05  # median top-two drive margin over the held events
+
+
+def part_release(answers, labels, margins, shuffled_acc):
+    """The stricter release check (T131 posed-reader ruling r1, both lenses, 2026-12-15), one part over its
+    held events: -> {clause: bool, ..., "passed": bool, "accuracy", "chance", "median_margin"}. Fails
+    closed: a missing measure (None) fails its clause."""
+    import statistics
+
+    n = len(labels)
+    chance = 1.0 / len(set(labels)) if labels else 1.0
+    acc = sum(a == y for a, y in zip(answers, labels, strict=True)) / n if n else 0.0
+    med = statistics.median(margins) if margins else None
+    out = {
+        "n_events": n >= RELEASE_N,
+        "distinct": len(set(answers)) >= 2,
+        "accuracy": acc >= chance + RELEASE_ABOVE,
+        "shuffled_control": shuffled_acc is not None and shuffled_acc <= chance + RELEASE_SHUF,
+        "margin": med is not None and med >= RELEASE_MARGIN,
+    }
+    return {
+        **out,
+        "passed": all(out.values()),
+        "acc": acc,
+        "chance": chance,
+        "shuffled_acc": shuffled_acc,
+        "median_margin": med,
+    }
+
+
+def _part_held(brain, seed, problem_id):
+    """One part's cold held reads over its own future split's probes (label-free prefixes) -> (answers,
+    labels, top-two drive margins). Drives come from the learner's capture seam, set per read (the
+    reader's rollback clears it)."""
+    from snn_data_lake.readout.taught_problems import PROBLEMS, Turn
+
+    part = brain._g9_actors[problem_id]
+    answers, labels, margins = [], [], []
+    for ep in PROBLEMS[problem_id].episodes(seed, "future"):
+        seen = []
+        for t in ep:
+            seen.append(Turn(t.text, t.role, None))
+            if t.role != "probe":
+                continue
+            cap = []
+            part.reader.learner.__dict__["_g9_capture"] = cap
+            try:
+                answers.append(part.read_held([tuple(x) for x in seen]))
+            finally:
+                part.reader.learner.__dict__.pop("_g9_capture", None)
+            labels.append(t.label)
+            if cap:
+                top = sorted(cap[-1])
+                margins.append(top[-1] - top[-2])
+    return answers, labels, margins
+
+
+def shuffled_twin_accuracy(seed, problem_id, *, units=135, epochs=1):
+    """Release check (c): the same part grown on its own throwaway Brain from the shuffled-label schedule,
+    read on the TRUE future labels -> accuracy."""
+    import gc
+
+    from snn_data_lake.engine.brain import make_brain
+    from snn_data_lake.substrate import home
+
+    with home.throwaway_home():
+        home.require_isolated_home()
+        brain = make_brain(seed=seed, persist=True)
+        try:
+            _pose_part(brain, problem_id, seed, units=units, epochs=epochs, shuffle_labels=True)
+            answers, labels, _m = _part_held(brain, seed, problem_id)
+        finally:
+            brain.close()
+            del brain
+            gc.collect()
+    return (
+        sum(a == y for a, y in zip(answers, labels, strict=True)) / len(labels) if labels else None
+    )
+
+
 def q_gate(rec):
-    """7a's dev gate (+ the plan lens's parts_informative clause, 7c): -> (passed, [failed clause names]).
-    Each part gives at least two distinct answers over Q's read events, Q's keyed weights moved past GATE_FLOOR from
+    """7a's dev gate (+ the plan lens's parts_informative clause, 7c, and T131's stricter per-part release
+    check `part_release`, r1 2026-12-15): -> (passed, [failed clause names]).
+    Each part gives at least two distinct answers over Q's read events and passes part_release on its own
+    held events, Q's keyed weights moved past GATE_FLOOR from
     w0, some unit's out is above 0, TSHUF is material by the effect rule, and on the posed re-attempt the
     INTACT answers differ from NEUTER's and from RESET's."""
     ans = rec["answers"]
     clauses = {
         "parts_informative": all(n >= 2 for n in rec["part_answers_distinct"].values()),
+        "parts_release": all(r["passed"] for r in rec["part_release"].values()),
         "weights_moved": rec["max_dw"] > GATE_FLOOR,
         "out_positive": rec["max_out"] > 0.0,
         "tshuf_material": rec["tshuf_effect"]["material"],
@@ -808,6 +913,8 @@ def composite_dev(seed, *, units=135, epochs=1, w0=Q_W0, teaches=Q_TEACHES, n_un
         "part_epochs": epochs,
     }
     t0 = time.monotonic()
+    # release check (c): each part's shuffled-label twin on its OWN throwaway Brain, before this seed's
+    shuffled = {p: shuffled_twin_accuracy(seed, p, units=units, epochs=epochs) for p in Q_PARTS}
     with home.throwaway_home():
         home.require_isolated_home()
         brain = make_brain(seed=seed, persist=True)
@@ -821,6 +928,10 @@ def composite_dev(seed, *, units=135, epochs=1, w0=Q_W0, teaches=Q_TEACHES, n_un
                     "units": len(a.units),
                     "solved": a.reader.solved is not None,
                 }
+            rec["part_release"] = {}
+            for p in Q_PARTS:
+                answers, labels, margins = _part_held(brain, seed, p)
+                rec["part_release"][p] = part_release(answers, labels, margins, shuffled[p])
             rec["grow_s"] = round(time.monotonic() - t0, 1)
             q = _bind_q(brain, seed, w0=w0, n_units=n_units)
             w_bind = [q.port.weights[k] for k, _s, _t in _keyed(q)]

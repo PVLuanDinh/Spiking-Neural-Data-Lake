@@ -379,6 +379,7 @@ def test_part_answers_pair_q_event_j_with_each_parts_future_episode_j():
 def test_q_gate_names_every_failed_clause():
     ok = {
         "part_answers_distinct": {"ii.xor": 2, "ii.twin": 3},
+        "part_release": {"ii.xor": {"passed": True}, "ii.twin": {"passed": True}},
         "max_dw": 0.05,
         "max_out": 0.1,
         "tshuf_effect": {"material": True},
@@ -387,6 +388,7 @@ def test_q_gate_names_every_failed_clause():
     assert d2.q_gate(ok) == (True, [])
     bad = {
         "part_answers_distinct": {"ii.xor": 1, "ii.twin": 4},  # one constant part is enough to fail
+        "part_release": {"ii.xor": {"passed": True}, "ii.twin": {"passed": False}},
         "max_dw": d2.GATE_FLOOR,  # at the floor is not past it
         "max_out": 0.0,
         "tshuf_effect": {"material": False},
@@ -396,6 +398,7 @@ def test_q_gate_names_every_failed_clause():
         False,
         [
             "parts_informative",
+            "parts_release",
             "weights_moved",
             "out_positive",
             "tshuf_material",
@@ -510,3 +513,60 @@ def test_main_posed_control_mode_spends_only_its_own_block_and_prints_its_own_re
     printed = json.loads(capsys.readouterr().out.strip().splitlines()[-1])
     assert printed["POSED-CONTROL"] is False and "PD-P2" not in printed
     assert json.loads(open(out, encoding="utf-8").read())["mode"] == "posed-control"
+
+
+# ---- T131's stricter release check (r1, 2026-12-15) ----
+
+
+def test_part_release_needs_every_clause_and_fails_closed():
+    labels = ["A", "B"] * 8  # 16 events, chance 0.5
+    good = list(labels)
+    good[0] = "B"  # 15/16 right, 2 distinct
+    r = d2.part_release(good, labels, [0.2] * 16, 0.5)
+    assert r["passed"] and r["chance"] == 0.5
+    assert not d2.part_release(good[:15], labels[:15], [0.2] * 15, 0.5)["n_events"]
+    assert not d2.part_release(["A"] * 16, labels, [0.2] * 16, 0.5)["distinct"]
+    eleven = list(labels)
+    for k in range(5):
+        eleven[k] = "B" if labels[k] == "A" else "A"  # 11/16 < 12/16
+    assert not d2.part_release(eleven, labels, [0.2] * 16, 0.5)["accuracy"]
+    twelve = list(labels)
+    for k in range(4):
+        twelve[k] = "B" if labels[k] == "A" else "A"  # exactly 12/16 passes
+    assert d2.part_release(twelve, labels, [0.2] * 16, 0.5)["accuracy"]
+    assert not d2.part_release(good, labels, [0.2] * 16, 0.626)["shuffled_control"]
+    assert d2.part_release(good, labels, [0.2] * 16, 0.625)["shuffled_control"]
+    assert not d2.part_release(good, labels, [0.2] * 16, None)["passed"]  # control not measured
+    assert not d2.part_release(good, labels, [0.04] * 16, 0.5)["margin"]
+    assert not d2.part_release(good, labels, [], 0.5)["passed"]  # margins not measured
+
+
+def test_shuffle_schedule_labels_permutes_labels_only_and_is_seeded():
+    from snn_data_lake.readout.taught_problems import PROBLEMS
+
+    sched = tuple(
+        tuple(tuple(tuple(e) for e in ep) for ep in [epoch])[0]
+        for epoch in PROBLEMS["ii.xor"].teach_epochs(9901, 2)
+    )
+    a = d2.shuffle_schedule_labels(sched, 9901)
+    flat = lambda s: [t for epoch in s for ep in epoch for t in ep]  # noqa: E731
+    assert [(t[0], t[1]) for t in flat(a)] == [(t[0], t[1]) for t in flat(sched)]
+    lab = lambda s: [t[2] for t in flat(s) if t[2] is not None]  # noqa: E731
+    assert sorted(lab(a)) == sorted(lab(sched)) and lab(a) != lab(sched)
+    assert a == d2.shuffle_schedule_labels(sched, 9901)
+
+
+@pytest.mark.pool
+def test_composite_dev_records_the_release_check_per_part():
+    rec = d2.composite_dev(9901)
+    assert set(rec["part_release"]) == set(d2.Q_PARTS)
+    for r in rec["part_release"].values():
+        assert r["shuffled_acc"] is not None and r["median_margin"] is not None
+        assert set(r) >= {
+            "n_events",
+            "distinct",
+            "accuracy",
+            "shuffled_control",
+            "margin",
+            "passed",
+        }

@@ -625,6 +625,30 @@ The plan lens's amendment text is appended to the frozen plan as D2-PC (code sha
 now cite 7e. The board line (SEEDS.md 158) is not in this worktree; its run's board ref must be verified on the
 board.
 
+
+## 7g. The stricter release check in q_gate (2026-12-15; T131 posed-reader ruling r1, both lenses)
+
+Source: /mnt/project-files/t131/POSED-READER-INFORMATIVE-DESIGN-R0-1215.md, section r1. Its joint ruling replaces
+`parts_informative` alone as the release bar. `part_release` applies it per part, over that part's own held events
+(cold held reads of its future split's probes, n >= RELEASE_N = 16). All four clauses must hold:
+- **(a)** at least 2 distinct answers;
+- **(b)** accuracy >= chance + 0.25, i.e. 12/16 at chance 0.5 (exact binomial p 0.038). Chance is 1 / the number of
+  distinct true labels;
+- **(c)** the same part grown from the SHUFFLED-label schedule (`shuffle_schedule_labels`: every label permuted across
+  the whole schedule by a seeded draw; texts, roles and order unchanged), on its own throwaway Brain and read on the
+  true labels, scores <= chance + 0.125;
+- **(d)** the median top-two drive margin is >= 0.05. Margins come from the learner's capture seam, set per read.
+
+A missing measure fails its clause (fails closed). `q_gate` gains `parts_release` beside `parts_informative`.
+
+**Fixture 9901 under R (today's posed reader).** Both parts fail (a) and (b): accuracy 0.5 = chance. They pass (c)
+(shuffled 0.5 and 0.0) and (d) (median margins 0.076 and 0.068). So the margin clause alone does not show
+information; the other clauses carry that. A seed takes about 56 s with both twins.
+
+**Pin hazard.** This changes `g5_part_d2.py`, so the file no longer hashes to D2-PC's pin (89735ee0...). **The
+posed-channel control block 11526-11533 runs ONLY from b41d7088**, as PD-P2 runs only from 6b722b36. A run from a
+later head records a different `code_sha256`, and its read is void under D2-PC.
+
 ## 5a. Review record
 
 r0 (6f0b29bb) was read by two reviewer subagents.
