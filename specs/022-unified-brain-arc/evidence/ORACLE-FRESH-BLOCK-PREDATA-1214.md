@@ -92,3 +92,11 @@ successors on the percept path (A+B choose).
   and this sha. The main side stays **697c0961b**: `git diff 697c0961b 43bceb2bd` is empty on
   growth/, sensorimotor/ and tests/test_real_percept_stream.py. The pre-seed step must re-run on the
   PC's current platform key (win32|native:9eacb1a9b37a, CPython 3.15.3t) after its pins are captured.
+- 2026-12-15 ~21:00Z, before seed 1 (supersedes the ~16:30Z line; no seed spent): the landing side is
+  **a1d2f9ee8eb24fd765169d31b587ca667cf0984b** (= fd7255c2a + win32 re-pins under key win32|native:23899e6d3eb6, tests and the T0 json
+  only). The PC runs it with the _native pyd of its fd7255c2a lane copied in (native/ is byte-identical
+  across these heads; a rebuilt pyd changes the platform key, not the code). Disclosed for the landing:
+  main loses PR 96's one-pass restart of a grown reservoir (parked; a grown pool restarts by replaying
+  every join, ~7.4 us per unit per join; PR 96's `grown` record is refused by name and set aside).
+  No live brain has joined (seam dormant, T117a). Design (c) in RESTART-CHECKPOINT-ROW-1214.md is owed
+  to the PR 96 thread and must land before T117a releases live joins.
