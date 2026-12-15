@@ -1,6 +1,11 @@
-# G11 owed row: restarting a large grown reservoir (design note, 2026-12-14, NOT BUILT)
+# G11 owed row: restarting a large grown reservoir (design note, 2026-12-14)
 
-Status: design row, owed. Source: lens A finding 4 on ff703360e (resized-pool restore) and the G11
+Status: option 3's first half BUILT 2026-12-15 (`KernelLsmPool.install_grown`, `restore_reservoir`): the record
+saves the grown `pre`/`w` and the joins' {seed, sign, encoder_row}; restore checks every weight and every edge
+against the seeds in one pass and replays no join (lens A's fixture: 20 joins at n = 2,048 restore in 0.06 s,
+was 0.59 s). Still NOT checked from the seeds: which sign-matched edges the coin moved (only that each moved
+edge goes to a later joined unit of the weight's sign, not which later unit), and the encoder rows; the sampled redraw of option 3
+and option 2 stay owed. Was: design row, owed. Source: lens A finding 4 on ff703360e (resized-pool restore) and the G11
 PC run (PC-RUN-1214.md). Not a prereg; no claim rests on it.
 
 ## What is true now (on claude/project-thread-6o3uf8)
