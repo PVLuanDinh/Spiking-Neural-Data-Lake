@@ -458,9 +458,11 @@ epoch; 9901 also ran at 4 epochs and took 55 s.
    and 0.001; the other 16 stay at w0. The out tables grew (max out 0.37, 0.21 and 0.30).
 3. **On every seed, all four arms give the same answer at every probe.** Accuracy is 0.5, 0.5 and 0.0. TSHUF is
    immaterial: slot share 0 and drive change 0, because the parts never vary.
-4. **The return reaches Q's drives but not its answers.** On 9901, setting the keyed weights to 0 instead of 0.3
-   moves the label drives by about 0.03 to 0.09. The reader's own top-two margin is 0.13 to 0.22, so the argmax does
-   not move. Weights of 1.0 and 5.0 read the same as 0.3, because the unit spikes once.
+4. **The CONSTRUCTED wiring reaches Q's drives but not its answers; the TAUGHT return reaches neither.** (Corrected in
+   7c.) On 9901, keyed weights at 0 versus at w0 = 0.3 (NEUTER versus RESET, i.e. the bind-time wiring) move the label
+   drives by about 0.03 to 0.09. The reader's own top-two margin is 0.13 to 0.22, so the argmax does not move. Teaching
+   drove the delivered pair's weights to 0.0, so INTACT and NEUTER are bit-identical even at the drive level (code
+   lens). Weights of 1.0 and 5.0 read the same as 0.3, because the unit spikes once.
 
 **Consequence.** On every fixture seed the 9520 gate would FAIL on `tshuf_material`, `intact_ne_neuter` and
 `intact_ne_reset`. A failed gate is never re-rolled. So **9520 stays unspent** until both of these are addressed:
@@ -473,6 +475,46 @@ epoch; 9901 also ran at 4 epochs and took 55 s.
   level is reported. A raised out band is the other lever, but it changes Q's construction.
 
 Nothing here is a D2 claim. Seeds 9901-9903 are exposed fixture seeds in G3's namespace, and none of 9520-9543 ran.
+
+
+## 7c. Reads of 7b (2026-12-15, two fresh reviewer subagents at 5c47efd9): both CONFIRM WITH CHANGES
+
+**Code lens.** The arms, the rollback, the door pairing (`read_held` == `compose_held_read`) and the born units are
+right. The 7b numbers reproduce exactly. The finding is real and is not an instrument bug: the read does include the
+grown drive term. No HIGH findings. Folded:
+- **M1.** `delivery_effect` now follows `_max_drive_change`: the peak over t in 1..window of the PSP-scaled keyed
+  change at the pinned offsets, each ACTIVE unit against its own bar max(0.10 theta_u, 1e-6).
+- **M2.** Item 4 is reworded above. INTACT == NEUTER is exact on 9901.
+- **M3.** Three mutations escaped the reds; each now has a red:
+  - swapped NEUTER/RESET: `rec["arm_weights"]` is derived from the one arm table and pinned in the pool red;
+  - an ignored override: a stub-actor red on `q_reattempt` (override read on a copy, restored after);
+  - pairing off by one: a stub-brain red on `_part_answers`.
+  I re-ran the last two mutations and each red now fails.
+- **Lows.** `evals=3` is commented as a fixture value. The door-parity check must be re-run once the parts vary.
+
+**Plan lens rulings.**
+1. **Hold 9520. (A) is a precondition and is now CHECKED on the seed.** `q_gate` has a `parts_informative` clause
+   (each part gives at least 2 distinct answers over Q's read events), with a red.
+2. **(B) is NOT adopted.** 7b's (B) is superseded. D.6 and Part D word PD-R4 as the "next answer and next attempt".
+   A drive change under the argmax changes no attempt, and at drive level INTACT-vs-RESET would certify
+   `weights_moved` arithmetic. **The counted PD-R4 contrast stays at answer level.** A drive-level read may appear only
+   as a SENSITIVITY clause (the return can move Q's pre-argmax drive). It needs a named floor, and it is credited
+   under that name, never as "next attempt".
+   - **The construction levers, pinned pre-data in the counted amendment:** m_out (fixture 0.05) and Q_UNITS (1).
+     Any value chosen on fixture seeds is disclosed as tuned on exposed fixtures.
+   - **Not levers:** larger w0 (the unit spikes once at 0.3, 1.0 and 5.0) and more teaches (the delivered pair is
+     already at about 0).
+3. **The label for today's state.** A counted D2 read today is **NOT READABLE** (5d's TSHUF rule: constant parts
+   make the shuffle a no-op), **not NOT MET**, and it carries no red on connection 6.
+   - The "solved parts" route of (A) may not be reachable: G3 c16 has c1d and i.S0C1 UNSOLVED at 9200 epochs on
+     9901/9902 (g3-c16 rows-horizon.jsonl). It would also change the population, and that would be disclosed.
+   - The fixture seeds 9901-9903 are G3's c16 counted seeds, already run; here they are exposed dev seeds only.
+4. **Wording.** The design draft is clear of the null-gate phrase. The frozen plan's own lines are left as they are,
+   and the counted amendment paraphrases them rather than quoting them.
+
+**What D2 waits on.** Parts whose answers vary across Q's events. That is the feed-producer row with the G3/posed
+owner (the grown parts' feed is zero today). After that come the m_out/Q_UNITS choice on fixtures, then the counted
+amendment, then 9520.
 
 ## 5a. Review record
 

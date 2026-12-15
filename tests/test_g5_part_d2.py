@@ -301,8 +301,8 @@ class _Port:
 
 
 class _Unit:
-    def __init__(self, uid, threshold=0.5):
-        self.unit_id, self.threshold = uid, threshold
+    def __init__(self, uid, threshold=0.5, window=12, active=True):
+        self.unit_id, self.threshold, self.window, self.active = uid, threshold, window, active
 
 
 class _Actor:
@@ -314,23 +314,71 @@ class _Actor:
         self.units = [_Unit(7)]
 
 
-def test_delivery_effect_reads_the_keyed_weight_change_not_the_slot_share():
+def test_delivery_effect_reads_the_psp_scaled_keyed_change_per_unit_not_the_slot_share():
+    import math
+
     a = _Actor([0.3, 0.0, 0.3, 0.3])  # xor:X 0.3, xor:Y 0.0, twin:X 0.3, twin:Y 0.3
     intact = [["X", "X"], ["Y", "X"]]
-    eff = d2.delivery_effect(a, intact, d2.shuffled_delivery(intact))
-    assert (
-        eff["slot_share"] == 1.0 and eff["material"] and abs(eff["max_drive_change"] - 0.3) < 1e-12
-    )
+    eff = d2.delivery_effect(a, intact, d2.shuffled_delivery(intact), 8.0)
+    # peak one step after the pinned offset 2: 0.3 * psp(1)
+    assert abs(eff["max_drive_change"] - 0.3 * math.exp(-1 / 8)) < 1e-12
+    assert eff["slot_share"] == 1.0 and eff["material"] and eff["units_material"] == 1
+    a.units[0].threshold = 6.0  # its own bar 0.6 > 0.265: not material
+    assert not d2.delivery_effect(a, intact, d2.shuffled_delivery(intact), 8.0)["material"]
+    a.units[0].threshold, a.units[0].active = 0.5, False  # an inactive unit is skipped
+    assert not d2.delivery_effect(a, intact, d2.shuffled_delivery(intact), 8.0)["material"]
+    a.units[0].active = True
     same = [["X", "X"], ["X", "X"]]  # constant part answers: nothing moves
-    eff = d2.delivery_effect(a, same, d2.shuffled_delivery(same))
-    assert eff == {"max_drive_change": 0.0, "floor": 0.05, "material": False, "slot_share": 0.0}
+    eff = d2.delivery_effect(a, same, d2.shuffled_delivery(same), 8.0)
+    assert eff["max_drive_change"] == 0.0 and not eff["material"] and eff["slot_share"] == 0.0
     flat = _Actor([0.3, 0.3, 0.3, 0.3])  # every pair changes, but equal weights: no effect
-    eff = d2.delivery_effect(flat, intact, d2.shuffled_delivery(intact))
+    eff = d2.delivery_effect(flat, intact, d2.shuffled_delivery(intact), 8.0)
     assert eff["slot_share"] == 1.0 and not eff["material"]
+
+
+class _HeldActor(_Actor):
+    """read_held answers the summed keyed weight it reads; snapshot/rollback copy the weights."""
+
+    def snapshot(self):
+        return list(self.port.weights)
+
+    def rollback(self, snap):
+        self.port.weights[:] = snap
+
+    def read_held(self, turns, parts):
+        return repr(round(sum(self.port.weights[k] for k, _s, _t in d2._keyed(self)), 6))
+
+
+def test_q_reattempt_reads_the_override_on_a_copy_and_restores():
+    a = _HeldActor([0.3, 0.0, 0.3, 0.3])
+    answers = [["X", "X"]] * 200
+    _acc, intact = d2.q_reattempt(None, a, 9901, answers)
+    _acc, neuter = d2.q_reattempt(None, a, 9901, answers, weights=0.0)
+    _acc, reset = d2.q_reattempt(None, a, 9901, answers, weights=0.3)
+    assert set(intact) == {"0.9"} and set(neuter) == {"0.0"} and set(reset) == {"1.2"}
+    assert a.port.weights == [0.3, 0.0, 0.3, 0.3, 9.0]  # restored after every arm
+
+
+def test_part_answers_pair_q_event_j_with_each_parts_future_episode_j():
+    from snn_data_lake.readout.taught_problems import PROBLEMS
+
+    class _Part:
+        def read_held(self, turns):
+            assert all(t[2] is None for t in turns)  # label-free
+            return turns[0][0]
+
+    class _Brain:
+        _g9_actors = {p: _Part() for p in d2.Q_PARTS}
+
+    got = d2._part_answers(_Brain(), 9901, 5)
+    futures = [list(PROBLEMS[p].episodes(9901, "future")) for p in d2.Q_PARTS]
+    assert got == [[f[j % len(f)][0].text for f in futures] for j in range(5)]
+    assert len({tuple(g) for g in got}) > 1  # the pairing is visible: episodes differ
 
 
 def test_q_gate_names_every_failed_clause():
     ok = {
+        "part_answers_distinct": {"ii.xor": 2, "ii.twin": 3},
         "max_dw": 0.05,
         "max_out": 0.1,
         "tshuf_effect": {"material": True},
@@ -338,6 +386,7 @@ def test_q_gate_names_every_failed_clause():
     }
     assert d2.q_gate(ok) == (True, [])
     bad = {
+        "part_answers_distinct": {"ii.xor": 1, "ii.twin": 4},  # one constant part is enough to fail
         "max_dw": d2.GATE_FLOOR,  # at the floor is not past it
         "max_out": 0.0,
         "tshuf_effect": {"material": False},
@@ -345,7 +394,14 @@ def test_q_gate_names_every_failed_clause():
     }
     assert d2.q_gate(bad) == (
         False,
-        ["weights_moved", "out_positive", "tshuf_material", "intact_ne_neuter", "intact_ne_reset"],
+        [
+            "parts_informative",
+            "weights_moved",
+            "out_positive",
+            "tshuf_material",
+            "intact_ne_neuter",
+            "intact_ne_reset",
+        ],
     )
 
 
@@ -365,4 +421,6 @@ def test_composite_dev_runs_on_born_q_and_restores_the_taught_weights():
     assert rec["restored"]  # NEUTER / RESET read on a rolled-back copy
     assert set(rec["answers"]) == set(d2.Q_ARMS) and set(rec["accuracy"]) == set(d2.Q_ARMS)
     assert rec["max_dw"] > d2.GATE_FLOOR  # the cross-actor return is taught
+    assert rec["arm_weights"] == {"INTACT": None, "NEUTER": 0.0, "RESET": d2.Q_W0, "TSHUF": None}
+    assert set(rec["part_answers_distinct"]) == set(d2.Q_PARTS)
     assert isinstance(rec["gate"], bool)

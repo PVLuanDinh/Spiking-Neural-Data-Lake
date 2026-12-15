@@ -609,7 +609,9 @@ def _bind_q(brain, seed, *, w0=Q_W0, n_units=Q_UNITS, m_out=Q_M_OUT):
         known_unit=ledger.known_unit,
     )
     ledger.record_units(units, rows, problem.id, 0)
-    ledger.record_spend(problem.id, n_units, 3)
+    ledger.record_spend(
+        problem.id, n_units, 3
+    )  # evals=3: the fixture value of tests/test_g9_posed_actor
     ticket.consume(rows)
     ids = {u.unit_id for u in units}
     births = [r for r in ledger.units() if r["unit_id"] in ids]
@@ -728,40 +730,50 @@ def shuffled_delivery(answers):
     return [answers[(j + n // 2) % n] for j in range(n)]
 
 
-def delivery_effect(actor, intact, shuffled):
-    """Effect materiality of a shuffled delivery (the r4 rule): per event and unit, the change of the
-    summed delivered drive, |sum_parts w[part:a] - w[part:a']|; material iff the max reaches
-    max(TSHUF_M * theta, EFFECT_FLOOR). The share of events whose delivered pair changes is reported."""
-    from snn_data_lake.readout.posed_problem import SOURCE_SEP
+def delivery_effect(actor, intact, shuffled, tau):
+    """Effect materiality of a shuffled delivery, the r4 rule as `_max_drive_change` builds it (code-lens
+    fold): per event and ACTIVE unit, max over t in 1..window of |sum_parts (w[part:a] - w[part:a']) *
+    psp(t - offset_part, tau)|, each unit against its OWN bar max(TSHUF_M * theta_u, EFFECT_FLOOR);
+    material iff some unit reaches its bar. Reads the keyed weights as they stand (call it before the
+    arms). The share of events whose delivered pair changes is reported."""
+    from snn_data_lake.growth.grown_code import _psp
+    from snn_data_lake.readout.posed_problem import COMPOSITE_OFFSETS, SOURCE_SEP
 
     w = {(s, t): actor.port.weights[k] for k, s, t in _keyed(actor)}
-    theta = max(u.threshold for u in actor.units)
-    worst = 0.0
-    for a, b in zip(intact, shuffled, strict=True):
-        for u in actor.units:
-            d = sum(
+    worst, units_material = 0.0, 0
+    for u in actor.units:
+        if not getattr(u, "active", True):
+            continue
+        best = 0.0
+        for a, b in zip(intact, shuffled, strict=True):
+            dw = [
                 w[(f"{p}{SOURCE_SEP}{x}", u.unit_id)] - w[(f"{p}{SOURCE_SEP}{y}", u.unit_id)]
                 for p, x, y in zip(Q_PARTS, a, b, strict=True)
-            )
-            worst = max(worst, abs(d))
-    floor = max(TSHUF_M * theta, EFFECT_FLOOR)
+            ]
+            for t in range(1, int(u.window) + 1):
+                d = sum(x * _psp(t - o, tau) for x, o in zip(dw, COMPOSITE_OFFSETS, strict=True))
+                best = max(best, abs(d))
+        worst = max(worst, best)
+        units_material += best >= max(TSHUF_M * float(u.threshold), EFFECT_FLOOR)
     share = (
         sum(a != b for a, b in zip(intact, shuffled, strict=True)) / len(intact) if intact else 0.0
     )
     return {
         "max_drive_change": worst,
-        "floor": floor,
-        "material": worst >= floor,
+        "units_material": units_material,
+        "material": units_material > 0,
         "slot_share": share,
     }
 
 
 def q_gate(rec):
-    """7a's dev gate: -> (passed, [failed clause names]). Q's keyed weights moved past GATE_FLOOR from
+    """7a's dev gate (+ the plan lens's parts_informative clause, 7c): -> (passed, [failed clause names]).
+    Each part gives at least two distinct answers over Q's read events, Q's keyed weights moved past GATE_FLOOR from
     w0, some unit's out is above 0, TSHUF is material by the effect rule, and on the posed re-attempt the
     INTACT answers differ from NEUTER's and from RESET's."""
     ans = rec["answers"]
     clauses = {
+        "parts_informative": all(n >= 2 for n in rec["part_answers_distinct"].values()),
         "weights_moved": rec["max_dw"] > GATE_FLOOR,
         "out_positive": rec["max_out"] > 0.0,
         "tshuf_material": rec["tshuf_effect"]["material"],
@@ -821,22 +833,26 @@ def composite_dev(seed, *, units=135, epochs=1, w0=Q_W0, teaches=Q_TEACHES, n_un
             n_q = len(list(PROBLEMS[D2_PROBLEM].episodes(seed, "future")))
             intact = _part_answers(brain, seed, n_q)
             shuffled = shuffled_delivery(intact)
-            rec["tshuf_effect"] = delivery_effect(q, intact, shuffled)
+            rec["part_answers_distinct"] = {
+                p: len({a[i] for a in intact}) for i, p in enumerate(Q_PARTS)
+            }
+            rec["tshuf_effect"] = delivery_effect(q, intact, shuffled, q.reader.learner.tau)
             taught = [q.port.weights[k] for k, _s, _t in _keyed(q)]
             acc, ans = {}, {}
-            for arm, answers, weights in (
+            arms = (
                 ("INTACT", intact, None),
                 ("NEUTER", intact, 0.0),
                 ("RESET", intact, w0),
                 ("TSHUF", shuffled, None),
-            ):
+            )
+            rec["arm_weights"] = {arm: weights for arm, _a, weights in arms}
+            for arm, answers, weights in arms:
                 acc[arm], ans[arm] = q_reattempt(brain, q, seed, answers, weights=weights)
             _no_fault(brain, seed, "read Q")
             rec["restored"] = [q.port.weights[k] for k, _s, _t in _keyed(q)] == taught
             rec["q_birth_origins"] = sorted(
                 {r["origin"] for r in brain.grower.ledger.units() if r["problem_id"] == D2_PROBLEM}
             )
-            rec["part_answer_pairs"] = len({tuple(a) for a in intact})
             rec["accuracy"], rec["answers"] = acc, ans
             rec["gate"], rec["gate_failed"] = q_gate(rec)
         except D2Refused as exc:
