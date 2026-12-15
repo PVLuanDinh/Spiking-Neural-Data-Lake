@@ -8,6 +8,8 @@ from snn_data_lake.gates import import_manifest as im
 PAIRS = {
     ("readout.posed_problem", "instruments.g5_part_d_cells"): 3,
     ("readout.posed_problem", "instruments.g5_readout_cells"): 4,
+    # 2026-12-15, landing batch PR 89: the disclosed feed_readout pair (PR 31), pinned the same way
+    ("growth.feed_readout", "instruments.g5_readout_cells"): 2,
 }
 
 

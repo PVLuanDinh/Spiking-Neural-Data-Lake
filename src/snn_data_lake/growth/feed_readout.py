@@ -25,6 +25,59 @@ from snn_data_lake.growth.placement import DENSITY_ASSUMED_PER_MM2
 from snn_data_lake.infra.paired_statistic import T_BAR, contrast
 from snn_data_lake.reservoir.recurrent_pool import KernelLsmPool
 
+#: Read statically by `gates/gradient_claim_gate.py`; never imported by it.
+#: 2026-12-15, landing batch PR 89: declared for PR 80 / PR 31, which added these seven and left
+#: e1_fit / e1_fit_recent MISSING_DECLARATION and the other five UNDETERMINABLE here.
+GRADIENT_CLAIM = {
+    "e1_fit": (
+        "DIRECT_SOLVE",
+        "D3 E1's ridge readout (e1_capacity's training half alone): per (channel, delay) a "
+        "closed-form numpy.linalg.solve of the regularised normal equations over a recorded "
+        "raster, frozen for e1_score. No error is propagated, nothing is iterated and no pool "
+        "weight is touched -- the instrument's readout is solved, not trained (the same "
+        "disposition as instruments/prior_drift_harness::fit_readout). Its x_tr.T is the "
+        "normal-equation transpose of a data matrix, not a transported weight",
+    ),
+    "e1_fit_recent": (
+        "DIRECT_SOLVE",
+        "e1_fit on the last round(f * half) rows of the training half (the replay-coverage "
+        "recency baseline); the same closed-form ridge solve over a recorded raster, so the same "
+        "disposition as e1_fit. f = 1 is e1_fit exactly",
+    ),
+    "pool_arm": (
+        "NOT_A_RULE",
+        "builds one throwaway pool per arm of rung 5a (BASE / JOIN / ISOLATED / BORN_LARGE / "
+        "ZERO_REC) by construction, with optional dose plants that zero or scale chosen entries. "
+        "The weight writes are a fixed arm construction keyed on a seed, not an update driven by "
+        "any error or activity signal; the brain's own pool is never an arm",
+    ),
+    "refit_voids": (
+        "NOT_A_RULE",
+        "the refit-recovery void check: compares the NOCOIN arm's refit capacities to the born "
+        "cells' and returns the seeds that void. It carries the learn verb 'fit' in its name only; "
+        "it reads recorded numbers and moves no weight",
+    ),
+    "refit_reading": (
+        "NOT_A_RULE",
+        "the refit-recovery reading: paired COIN - NOCOIN differences labelled by dose_label, the "
+        "recovered fractions and the plant checks over already-recorded cells. It carries the "
+        "learn verb 'fit' in its name only; it computes a report and moves no weight",
+    ),
+    "attr_arm_pool": (
+        "NOT_A_RULE",
+        "the attribution read's diagnostic copy of a snapshot pool per arm (UNSIGNED / "
+        "ENC_MATCHED / ROW_MATCHED / BOTH): a fixed re-draw or norm-matched rescale of the "
+        "snapshot's arrays into a fresh KernelLsmPool, never through apply_join. A construction "
+        "keyed on the arm, not an update driven by any error or activity signal",
+    ),
+    "force_arm_pool": (
+        "NOT_A_RULE",
+        "the forcing read's fresh KernelLsmPool over force_arm_arrays' arrays, with the x3 or "
+        "shift plant applied by construction; never apply_join. A fixed arm construction, not an "
+        "update driven by any error or activity signal",
+    ),
+}
+
 #: DATED 2026-12-05, named widening (JOIN-CONTRAST-PREREG-DRAFT-1205.md r2 item 8, reviewer D's
 #: blocker): the joined-vs-feed-only contrast's claimed deciding block, its only admitted use
 JOIN_CONTRAST_DECIDING = range(772000, 772064)

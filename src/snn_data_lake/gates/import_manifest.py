@@ -192,6 +192,16 @@ ENGINE_INSTRUMENTS_ALLOWLIST = {
     # PR 23; precedent: the D14 row above). It retires with commit 9, when the mask transaction's
     # write half and joint_mask_search.mask_digest move governed-side together.
     ("growth.grower", "instruments.sleep_mask_apply"): 1,  # commit 9: with the retention cut
+    # growth/feed_readout.py -- 2 statements, both function-local, both `PD_POOL_CONFIG` (the pool
+    # config constant D14 reads in engine/brain.py above). The list GROWS by this pair, against "the
+    # list may only shrink": disclosed 2026-12-15, landing batch PR 89 (found by this gate on the
+    # landing head 30725d8af; precedent: the D14, grower and posed_problem rows). Added on the PR 31
+    # lineage, none on main: 147e2003f (pool_arm, rung 5a's BORN_LARGE arm) and 647ed3bb7
+    # (posed_read_conditions, the posed read's T_in). Not moved here: growth/ code is pinned on this
+    # head by an oracle measurement, so only this declaration changes. It retires with commit 8
+    # (g5_readout_cells -> readout), like the D14 and posed_problem pairs; a count drift either way
+    # reds (tests/test_import_manifest_posed_counts.py).
+    ("growth.feed_readout", "instruments.g5_readout_cells"): 2,  # commit 8: -> readout
     # readout/posed_problem.py -- 7 statements, all function-local. The list GROWS by 3, against
     # "the list may only shrink": disclosed 2026-12-11 (found by `policy_manifest --certify` on PR 23
     # c54243ddb; precedent: the D14 and grower rows above). Added on the PR 18/23 lineage, none on
