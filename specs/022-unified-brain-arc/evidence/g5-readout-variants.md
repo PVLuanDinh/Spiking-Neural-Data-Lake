@@ -3205,3 +3205,27 @@ carry 0.5 and 0.469). It is not counted, and it is why the red moved to 261011-2
 - **Signed 2026-12-15** by two fresh reviewers: code lens SIGN (re-read all three payloads with `read_row_a`;
   cue-blind removes cue information in episodes and teach epochs); plan lens SIGN WITH CHANGES (deviation
   disclosure, comparability and D1-not-re-read wording, prediction line), all folded here.
+
+## DATED AMENDMENT 2026-12-15 (AMD-L2): the engine-test ladder's delay cells, beside PD_CELLS (no D1 cell, no D1 block)
+
+**Ask.** The engine-test ladder's pre-registration r2 (PR 106 da058191f, level L2) reads `pd_cell` at F = 1 (D1's own
+`S1C0`, `S1C1`) and F = 4, 16, 64 (G2 2.21's `i.S1C0.f{F}` / `i.S1C1.f{F}`, PR 105). It asked for a PD_CELLS
+amendment from the G5 owner.
+
+**Form.** `g5_part_d_cells.py` is a D1 bound source; editing PD_CELLS would make every signed D1 record fail
+`record_citable`. The cells are therefore registered BESIDE it:
+`g5_part_d_campaign.pd_cell_f(seed, cell)` (not a bound source) puts the cell in PD_CELLS and gives it
+`L2_ARMS` in-process only, calls `pd_cell` unchanged, and restores both on return or raise.
+- `L2_CELLS` = S1C0.f4/f16/f64 and S1C1.f4/f16/f64 -> `i.<cell>`. F = 1 is read with `pd_cell` itself.
+- `L2_ARMS` = RSTDP_D, RSTDP_D@reset, RSTDP_D@neuter_carry, RSTDP_D@neuter_reset, plus RSTDP_BRAIN and
+  RSTDP_BRAIN_SHUF (pd_cell's scalar receipt reads them; they are not L2 arms).
+- D1's cells, arms, blocks, binding and READOUT state are untouched; no seed is named here. The ladder's seeds and
+  pass rule are the ladder's own pre-registration.
+- Reds (`tests/test_g5_part_d_campaign.py`): the registry and `_arms_of` are restored after a raise; a non-L2 cell
+  is refused; fixture 261003 S1C0.f4 reproduces the row B screen's row.
+
+**Data the ladder should freeze against (exposed fixtures 261003-261010; PR 25 1eee6248, `rowB-screen/`).** Means
+carry / reset / neuter_carry: S1C0 F=4 0.898 / 0.5 / 0.898, F=16 0.621 / 0.5 / 0.734, F=64 0.566 / 0.5 / 0.734;
+S1C1 F=4 0.621 / 0.5 / 0.637, F=16 0.531 / 0.5 / 0.566, F=64 0.570 / 0.5 / 0.543. Carry clears reset at every F,
+learns well only at S1C0 F = 4, and neuter_carry is at or above carry: a "carry > neuter_carry" credit to the
+reservoir is predicted to read null at every F.

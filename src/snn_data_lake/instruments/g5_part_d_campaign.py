@@ -1011,6 +1011,42 @@ def self_check():
     return True
 
 
+# --------------------------------------------------------------------------------------------------
+# L2 cells for the engine-test ladder (dated amendment AMD-L2, 2026-12-15): NOT a D1 cell, no D1 block
+# --------------------------------------------------------------------------------------------------
+#: G2 2.21's varied-filler delay cells (PR 105, DELAYS (4, 16, 64)); F = 1 is D1's own "S1C0" / "S1C1".
+L2_CELLS = {f"{c}.f{f}": f"i.{c}.f{f}" for c in ("S1C0", "S1C1") for f in (4, 16, 64)}
+#: the state arms, plus the two pd_cell's scalar receipt reads (RSTDP_BRAIN, RSTDP_BRAIN_SHUF)
+L2_ARMS = (
+    "RSTDP_D",
+    "RSTDP_BRAIN",
+    "RSTDP_BRAIN_SHUF",
+    "RSTDP_D@reset",
+    "RSTDP_D@neuter_carry",
+    "RSTDP_D@neuter_reset",
+)
+
+
+def pd_cell_f(seed, cell, log=print, **kw):
+    """One L2 (seed, cell) record through `g5_part_d_cells.pd_cell`, unchanged: the cell is registered in
+    PD_CELLS and given L2_ARMS in-process only, and both are restored on return or raise. That module is a
+    D1 bound source and is never edited (record_citable). Not thread-safe: one cell at a time per process."""
+    from snn_data_lake.instruments import g5_part_d_cells as pc
+
+    if cell not in L2_CELLS:
+        raise ValueError(f"REFUSED: {cell!r} is not an L2 cell {sorted(L2_CELLS)}")
+    if cell in pc.PD_CELLS:
+        raise RuntimeError(f"REFUSED: {cell!r} is already in PD_CELLS")
+    arms_of = pc._arms_of
+    pc.PD_CELLS[cell] = L2_CELLS[cell]
+    pc._arms_of = lambda c: list(L2_ARMS) if c == cell else arms_of(c)
+    try:
+        return pc.pd_cell(seed, cell, log=log, **kw)
+    finally:
+        pc._arms_of = arms_of
+        del pc.PD_CELLS[cell]
+
+
 def main(argv=None):
     import sys
 

@@ -639,3 +639,43 @@ def test_the_confirmatory_block_and_its_reserve_are_spent_after_the_2026_12_15_r
     assert set(cp.D1_CONFIRMATORY) | set(cp.D1_RESERVE) <= set(cp.SPENT)
     with pytest.raises(cp.CampaignRefused, match="never run again"):
         cp.admit(cp.D1_CONFIRMATORY, cp.D1_RESERVE, True)
+
+
+# ---- AMD-L2 (2026-12-15): the engine ladder's delay cells beside PD_CELLS, never in it ----
+def test_l2_cells_restore_the_registry_and_refuse_others(monkeypatch):
+    import pytest
+
+    from snn_data_lake.instruments import g5_part_d_campaign as cm
+    from snn_data_lake.instruments import g5_part_d_cells as pc
+
+    before, arms_of = dict(pc.PD_CELLS), pc._arms_of
+    with pytest.raises(ValueError, match="not an L2 cell"):
+        cm.pd_cell_f(261003, "S1C0")
+
+    def boom(seed, cell, log=None, **kw):
+        assert pc.PD_CELLS[cell] == "i.S1C0.f16" and pc._arms_of(cell) == list(cm.L2_ARMS)
+        assert pc._arms_of("S0C1") == arms_of("S0C1")
+        raise RuntimeError("boom")
+
+    monkeypatch.setattr(pc, "pd_cell", boom)
+    with pytest.raises(RuntimeError, match="boom"):
+        cm.pd_cell_f(261003, "S1C0.f16")
+    assert pc.PD_CELLS == before and pc._arms_of is arms_of
+
+
+def test_l2_cell_reproduces_the_row_b_screen_row():
+    """Fixture 261003, S1C0 F=4: the row B screen's row (PR 25 1eee6248, rowB-screen/rows.jsonl)."""
+    from snn_data_lake.instruments import g5_part_d_campaign as cm
+    from snn_data_lake.substrate import home
+
+    with home.throwaway_home():
+        rec = cm.pd_cell_f(261003, "S1C0.f4", log=lambda *_: None)
+    got = {a: float(rec[a]) for a in cm.L2_ARMS}
+    assert got == {
+        "RSTDP_D": 0.84375,
+        "RSTDP_BRAIN": 0.875,
+        "RSTDP_BRAIN_SHUF": 0.5,
+        "RSTDP_D@reset": 0.5,
+        "RSTDP_D@neuter_carry": 0.84375,
+        "RSTDP_D@neuter_reset": 0.5,
+    }
