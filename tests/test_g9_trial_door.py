@@ -374,11 +374,18 @@ def test_a_chat_turn_on_the_slice_context_drops_the_trial_and_live_equals_replay
     """Ruling H1 + 4D: a chat turn whose published context is the trial's problem syncs onto the
     COMMITTED actor live, exactly as replay will; the committed slice moved under a journaled
     append, so the commit discards the trial ("concurrent"): no row, no latch, and live equals a
-    crash-and-replay with nothing excluded. Control: the sync did move the committed slice."""
+    crash-and-replay with nothing excluded. Control: the sync did move the committed slice.
+    Dated 2026-12-15 (P11b merge, origin/main bd479a81a): the posed door publishes no context to
+    unnamed chat any more, so the slice context is installed by hand as a named chat-side read does
+    (`Brain._g9_actor_context`); the discard half is unchanged. Live equals replay with one named
+    difference: boot drops the hand-installed context (P11b d1 section 3 item 3), so the live
+    side's `_g9_context` is set to None before the comparison; every other byte is compared."""
     with _private_brain() as (brain, private):
         _, _, actor = _bind(brain)
         _teach(brain, actor)
         actor = brain._g9_actors["ii.xor"]
+        assert brain.brain._ixn._g9_context is None  # P11b: the door published nothing
+        brain.brain._ixn._g9_context = brain._g9_actor_context(actor, posed_problem.actor_context)
         assert brain.brain._ixn._g9_context["problem_id"] == "ii.xor"
         _open_with_ops(brain, actor)
         before = brain._g9_slice_digest({"ii.xor": actor}, brain._g9_population)
@@ -391,6 +398,11 @@ def test_a_chat_turn_on_the_slice_context_drops_the_trial_and_live_equals_replay
         assert brain._r2_fault is None and brain._g9_trial is None
         assert len(_posed_events()) == start
         live = _semantic(brain)
+        attrs = live["learner"]["state"]["tree"]["attrs"]
+        assert attrs["_g9_context"] is not None  # the hand-installed named-read context
+        # P11b (dated 2026-12-15): boot drops any posed context a checkpoint holds (design d1
+        # section 3 item 3), so the restarted brain equals the live one with that context dropped
+        attrs["_g9_context"] = None
         _close_for_restart(brain)
         restarted = _restart(private)
         assert restarted["fault"] is None
@@ -783,6 +795,11 @@ def test_with_a_shared_population_the_slice_is_every_shared_actor_and_its_sync_i
     with _port_brain() as (brain, _):
         _two(brain, solve=False)
         assert brain._g9_population is not None
+        # Dated 2026-12-15 (P11b merge, origin/main bd479a81a): the door publishes no context to
+        # unnamed chat; ii.twin's is installed by hand as a named chat-side read does
+        assert brain.brain._ixn._g9_context is None
+        twin = brain._g9_actors["ii.twin"]
+        brain.brain._ixn._g9_context = brain._g9_actor_context(twin, posed_problem.actor_context)
         assert brain.brain._ixn._g9_context["problem_id"] == "ii.twin"
         shared = tuple(sorted(p for p, a in brain._g9_actors.items() if a.shared))
         assert brain._g9_slice_pids("ii.xor") == shared == ("ii.twin", "ii.xor")

@@ -94,6 +94,12 @@ def test_r_prune_bounded_on_a_real_actor():
         assert horizon < 40
         assert max(events) <= horizon  # unpruned, the queue holds all 40 events' arrivals
         brain.brain._ixn.tau = tau + 1.0  # a chat learner that would feel pruned arrivals
+        # Dated 2026-12-15 (P11b merge, origin/main bd479a81a): the door's publish installs no
+        # context any more, so the tau exactness refusal is pinned on its one home, the named
+        # chat-side read's context rule `Brain._g9_actor_context`.
+        from snn_data_lake.readout.posed_problem import actor_context
+
         with pytest.raises(ValueError, match="chat tau differs"):
-            brain._g9_publish_context(actor)
+            brain._g9_actor_context(actor, actor_context)
         brain.brain._ixn.tau = tau
+        assert brain._g9_actor_context(actor, actor_context)["problem_id"] == "ii.xor"

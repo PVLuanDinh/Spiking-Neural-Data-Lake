@@ -409,13 +409,22 @@ def test_admission_on_a_shared_population_is_refused():
 
 
 def test_chat_publishes_the_operated_actors_segment_only():
+    """Dated 2026-12-15 (P11b merge, origin/main bd479a81a): the posed door publishes no context to
+    unnamed chat any more; the segment rule is read on the named chat-side read's context
+    (`Brain._g9_actor_context`) of the actor each event operated, on the shared population."""
+    from snn_data_lake.readout.posed_problem import actor_context
+
+    def named(pid):
+        assert brain.brain._ixn._g9_context is None  # P11b: the door published nothing
+        return brain._g9_actor_context(brain._g9_actors[pid], actor_context)
+
     with _port_brain() as (brain, _):
         _, a, b = _two(brain, solve=False)
-        context = brain.brain._ixn._g9_context
+        context = named("ii.twin")
         assert context["problem_id"] == "ii.twin"
         assert [r["unit_id"] for r in context["units"]] == [10, 11]
         _teach(brain, a)
-        context = brain.brain._ixn._g9_context
+        context = named("ii.xor")
         assert [r["unit_id"] for r in context["units"]] == [0, 1, 2]
         assert {uid for uid, _ in context["afferents"]} <= {0, 1, 2}
 

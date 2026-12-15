@@ -942,8 +942,10 @@ def test_coin_true_is_reachable_only_from_the_guarded_live_join_and_named_dev_ar
     # (measure_size and its nested `join`; no live path), and the reservoir restore REDRAWS each
     # record join row with the row's own coin to check it is its seed's draw
     # (_replay_record_joins; it applies the journaled row, never a fresh coin). Owed: a reviewer
-    # ruling on both.
-    allowed |= {"measure_size", "join", "_replay_record_joins"}
+    # ruling on both. Lens A fold (2026-12-15): a nested function is named by its qualified name
+    # (outer.inner), so the nested `join` is allowed as measure_size.join only, never as any
+    # function called `join` anywhere under src/.
+    allowed |= {"measure_size", "measure_size.join", "_replay_record_joins"}
     found, live_coin = set(), []
     for path in sorted(root.rglob("*.py")):
         tree = ast.parse(path.read_text(encoding="utf-8"))
@@ -951,8 +953,23 @@ def test_coin_true_is_reachable_only_from_the_guarded_live_join_and_named_dev_ar
         for cls in (n for n in ast.walk(tree) if isinstance(n, ast.ClassDef)):
             for item in cls.body:
                 owner[item] = cls.name
+        for outer in (n for n in ast.walk(tree) if isinstance(n, ast.FunctionDef)):
+            for inner in ast.walk(outer):
+                # breadth-first: the innermost enclosing function is the last one to set it
+                if inner is not outer and isinstance(inner, ast.FunctionDef):
+                    if not isinstance(owner.get(inner), str):
+                        owner[inner] = outer
+        qualified = {}
+
+        def qualname(fn, qualified=qualified, owner=owner):
+            if fn not in qualified:
+                up = owner.get(fn)
+                prefix = up if isinstance(up, str) else qualname(up) if up is not None else None
+                qualified[fn] = fn.name if prefix is None else f"{prefix}.{fn.name}"
+            return qualified[fn]
+
         for fn in (n for n in ast.walk(tree) if isinstance(n, ast.FunctionDef)):
-            name = f"{owner[fn]}.{fn.name}" if fn in owner else fn.name
+            name = qualname(fn)
             for call in (n for n in ast.walk(fn) if isinstance(n, ast.Call)):
                 callee = getattr(call.func, "attr", getattr(call.func, "id", None))
                 coin = next((k.value for k in call.keywords if k.arg == "coin"), None)
