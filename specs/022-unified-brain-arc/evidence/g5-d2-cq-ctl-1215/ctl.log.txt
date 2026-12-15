@@ -1,0 +1,194 @@
+run env: platform=linux python=3.15.0b4 free_threaded=True torch=2.15.0+cu132 torch_threads=1 OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=None MKL_NUM_THREADS=None
+run env: no previous record (first naming boot)
+run env: platform=linux python=3.15.0b4 free_threaded=True torch=2.15.0+cu132 torch_threads=1 OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=None MKL_NUM_THREADS=None
+run env: no previous record (first naming boot)
+run env: platform=linux python=3.15.0b4 free_threaded=True torch=2.15.0+cu132 torch_threads=1 OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=None MKL_NUM_THREADS=None
+run env: no previous record (first naming boot)
+run env: platform=linux python=3.15.0b4 free_threaded=True torch=2.15.0+cu132 torch_threads=1 OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=None MKL_NUM_THREADS=None
+run env: no previous record (first naming boot)
+run env: platform=linux python=3.15.0b4 free_threaded=True torch=2.15.0+cu132 torch_threads=1 OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=None MKL_NUM_THREADS=None
+run env: no previous record (first naming boot)
+run env: platform=linux python=3.15.0b4 free_threaded=True torch=2.15.0+cu132 torch_threads=1 OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=None MKL_NUM_THREADS=None
+run env: no previous record (first naming boot)
+run env: platform=linux python=3.15.0b4 free_threaded=True torch=2.15.0+cu132 torch_threads=1 OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=None MKL_NUM_THREADS=None
+run env: no previous record (first naming boot)
+run env: platform=linux python=3.15.0b4 free_threaded=True torch=2.15.0+cu132 torch_threads=1 OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=None MKL_NUM_THREADS=None
+run env: no previous record (first naming boot)
+run env: platform=linux python=3.15.0b4 free_threaded=True torch=2.15.0+cu132 torch_threads=1 OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=None MKL_NUM_THREADS=None
+run env: no previous record (first naming boot)
+run env: platform=linux python=3.15.0b4 free_threaded=True torch=2.15.0+cu132 torch_threads=1 OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=None MKL_NUM_THREADS=None
+run env: no previous record (first naming boot)
+run env: platform=linux python=3.15.0b4 free_threaded=True torch=2.15.0+cu132 torch_threads=1 OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=None MKL_NUM_THREADS=None
+run env: no previous record (first naming boot)
+run env: platform=linux python=3.15.0b4 free_threaded=True torch=2.15.0+cu132 torch_threads=1 OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=None MKL_NUM_THREADS=None
+run env: no previous record (first naming boot)
+run env: platform=linux python=3.15.0b4 free_threaded=True torch=2.15.0+cu132 torch_threads=1 OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=None MKL_NUM_THREADS=None
+run env: no previous record (first naming boot)
+run env: platform=linux python=3.15.0b4 free_threaded=True torch=2.15.0+cu132 torch_threads=1 OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=None MKL_NUM_THREADS=None
+run env: no previous record (first naming boot)
+run env: platform=linux python=3.15.0b4 free_threaded=True torch=2.15.0+cu132 torch_threads=1 OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=None MKL_NUM_THREADS=None
+run env: no previous record (first naming boot)
+run env: platform=linux python=3.15.0b4 free_threaded=True torch=2.15.0+cu132 torch_threads=1 OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=None MKL_NUM_THREADS=None
+run env: no previous record (first naming boot)
+run env: platform=linux python=3.15.0b4 free_threaded=True torch=2.15.0+cu132 torch_threads=1 OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=None MKL_NUM_THREADS=None
+run env: no previous record (first naming boot)
+run env: platform=linux python=3.15.0b4 free_threaded=True torch=2.15.0+cu132 torch_threads=1 OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=None MKL_NUM_THREADS=None
+run env: no previous record (first naming boot)
+run env: platform=linux python=3.15.0b4 free_threaded=True torch=2.15.0+cu132 torch_threads=1 OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=None MKL_NUM_THREADS=None
+run env: no previous record (first naming boot)
+run env: platform=linux python=3.15.0b4 free_threaded=True torch=2.15.0+cu132 torch_threads=1 OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=None MKL_NUM_THREADS=None
+run env: no previous record (first naming boot)
+run env: platform=linux python=3.15.0b4 free_threaded=True torch=2.15.0+cu132 torch_threads=1 OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=None MKL_NUM_THREADS=None
+run env: no previous record (first naming boot)
+run env: platform=linux python=3.15.0b4 free_threaded=True torch=2.15.0+cu132 torch_threads=1 OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=None MKL_NUM_THREADS=None
+run env: no previous record (first naming boot)
+run env: platform=linux python=3.15.0b4 free_threaded=True torch=2.15.0+cu132 torch_threads=1 OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=None MKL_NUM_THREADS=None
+run env: no previous record (first naming boot)
+run env: platform=linux python=3.15.0b4 free_threaded=True torch=2.15.0+cu132 torch_threads=1 OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=None MKL_NUM_THREADS=None
+run env: no previous record (first naming boot)
+run env: platform=linux python=3.15.0b4 free_threaded=True torch=2.15.0+cu132 torch_threads=1 OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=None MKL_NUM_THREADS=None
+run env: no previous record (first naming boot)
+run env: platform=linux python=3.15.0b4 free_threaded=True torch=2.15.0+cu132 torch_threads=1 OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=None MKL_NUM_THREADS=None
+run env: no previous record (first naming boot)
+run env: platform=linux python=3.15.0b4 free_threaded=True torch=2.15.0+cu132 torch_threads=1 OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=None MKL_NUM_THREADS=None
+run env: no previous record (first naming boot)
+run env: platform=linux python=3.15.0b4 free_threaded=True torch=2.15.0+cu132 torch_threads=1 OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=None MKL_NUM_THREADS=None
+run env: no previous record (first naming boot)
+run env: platform=linux python=3.15.0b4 free_threaded=True torch=2.15.0+cu132 torch_threads=1 OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=None MKL_NUM_THREADS=None
+run env: no previous record (first naming boot)
+run env: platform=linux python=3.15.0b4 free_threaded=True torch=2.15.0+cu132 torch_threads=1 OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=None MKL_NUM_THREADS=None
+run env: no previous record (first naming boot)
+run env: platform=linux python=3.15.0b4 free_threaded=True torch=2.15.0+cu132 torch_threads=1 OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=None MKL_NUM_THREADS=None
+run env: no previous record (first naming boot)
+run env: platform=linux python=3.15.0b4 free_threaded=True torch=2.15.0+cu132 torch_threads=1 OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=None MKL_NUM_THREADS=None
+run env: no previous record (first naming boot)
+run env: platform=linux python=3.15.0b4 free_threaded=True torch=2.15.0+cu132 torch_threads=1 OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=None MKL_NUM_THREADS=None
+run env: no previous record (first naming boot)
+run env: platform=linux python=3.15.0b4 free_threaded=True torch=2.15.0+cu132 torch_threads=1 OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=None MKL_NUM_THREADS=None
+run env: no previous record (first naming boot)
+run env: platform=linux python=3.15.0b4 free_threaded=True torch=2.15.0+cu132 torch_threads=1 OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=None MKL_NUM_THREADS=None
+run env: no previous record (first naming boot)
+run env: platform=linux python=3.15.0b4 free_threaded=True torch=2.15.0+cu132 torch_threads=1 OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=None MKL_NUM_THREADS=None
+run env: no previous record (first naming boot)
+run env: platform=linux python=3.15.0b4 free_threaded=True torch=2.15.0+cu132 torch_threads=1 OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=None MKL_NUM_THREADS=None
+run env: no previous record (first naming boot)
+run env: platform=linux python=3.15.0b4 free_threaded=True torch=2.15.0+cu132 torch_threads=1 OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=None MKL_NUM_THREADS=None
+run env: no previous record (first naming boot)
+run env: platform=linux python=3.15.0b4 free_threaded=True torch=2.15.0+cu132 torch_threads=1 OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=None MKL_NUM_THREADS=None
+run env: no previous record (first naming boot)
+run env: platform=linux python=3.15.0b4 free_threaded=True torch=2.15.0+cu132 torch_threads=1 OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=None MKL_NUM_THREADS=None
+run env: no previous record (first naming boot)
+run env: platform=linux python=3.15.0b4 free_threaded=True torch=2.15.0+cu132 torch_threads=1 OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=None MKL_NUM_THREADS=None
+run env: no previous record (first naming boot)
+run env: platform=linux python=3.15.0b4 free_threaded=True torch=2.15.0+cu132 torch_threads=1 OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=None MKL_NUM_THREADS=None
+run env: no previous record (first naming boot)
+run env: platform=linux python=3.15.0b4 free_threaded=True torch=2.15.0+cu132 torch_threads=1 OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=None MKL_NUM_THREADS=None
+run env: no previous record (first naming boot)
+run env: platform=linux python=3.15.0b4 free_threaded=True torch=2.15.0+cu132 torch_threads=1 OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=None MKL_NUM_THREADS=None
+run env: no previous record (first naming boot)
+run env: platform=linux python=3.15.0b4 free_threaded=True torch=2.15.0+cu132 torch_threads=1 OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=None MKL_NUM_THREADS=None
+run env: no previous record (first naming boot)
+run env: platform=linux python=3.15.0b4 free_threaded=True torch=2.15.0+cu132 torch_threads=1 OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=None MKL_NUM_THREADS=None
+run env: no previous record (first naming boot)
+run env: platform=linux python=3.15.0b4 free_threaded=True torch=2.15.0+cu132 torch_threads=1 OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=None MKL_NUM_THREADS=None
+run env: no previous record (first naming boot)
+run env: platform=linux python=3.15.0b4 free_threaded=True torch=2.15.0+cu132 torch_threads=1 OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=None MKL_NUM_THREADS=None
+run env: no previous record (first naming boot)
+run env: platform=linux python=3.15.0b4 free_threaded=True torch=2.15.0+cu132 torch_threads=1 OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=None MKL_NUM_THREADS=None
+run env: no previous record (first naming boot)
+run env: platform=linux python=3.15.0b4 free_threaded=True torch=2.15.0+cu132 torch_threads=1 OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=None MKL_NUM_THREADS=None
+run env: no previous record (first naming boot)
+run env: platform=linux python=3.15.0b4 free_threaded=True torch=2.15.0+cu132 torch_threads=1 OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=None MKL_NUM_THREADS=None
+run env: no previous record (first naming boot)
+run env: platform=linux python=3.15.0b4 free_threaded=True torch=2.15.0+cu132 torch_threads=1 OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=None MKL_NUM_THREADS=None
+run env: no previous record (first naming boot)
+run env: platform=linux python=3.15.0b4 free_threaded=True torch=2.15.0+cu132 torch_threads=1 OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=None MKL_NUM_THREADS=None
+run env: no previous record (first naming boot)
+run env: platform=linux python=3.15.0b4 free_threaded=True torch=2.15.0+cu132 torch_threads=1 OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=None MKL_NUM_THREADS=None
+run env: no previous record (first naming boot)
+run env: platform=linux python=3.15.0b4 free_threaded=True torch=2.15.0+cu132 torch_threads=1 OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=None MKL_NUM_THREADS=None
+run env: no previous record (first naming boot)
+run env: platform=linux python=3.15.0b4 free_threaded=True torch=2.15.0+cu132 torch_threads=1 OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=None MKL_NUM_THREADS=None
+run env: no previous record (first naming boot)
+run env: platform=linux python=3.15.0b4 free_threaded=True torch=2.15.0+cu132 torch_threads=1 OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=None MKL_NUM_THREADS=None
+run env: no previous record (first naming boot)
+run env: platform=linux python=3.15.0b4 free_threaded=True torch=2.15.0+cu132 torch_threads=1 OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=None MKL_NUM_THREADS=None
+run env: no previous record (first naming boot)
+run env: platform=linux python=3.15.0b4 free_threaded=True torch=2.15.0+cu132 torch_threads=1 OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=None MKL_NUM_THREADS=None
+run env: no previous record (first naming boot)
+run env: platform=linux python=3.15.0b4 free_threaded=True torch=2.15.0+cu132 torch_threads=1 OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=None MKL_NUM_THREADS=None
+run env: no previous record (first naming boot)
+run env: platform=linux python=3.15.0b4 free_threaded=True torch=2.15.0+cu132 torch_threads=1 OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=None MKL_NUM_THREADS=None
+run env: no previous record (first naming boot)
+run env: platform=linux python=3.15.0b4 free_threaded=True torch=2.15.0+cu132 torch_threads=1 OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=None MKL_NUM_THREADS=None
+run env: no previous record (first naming boot)
+run env: platform=linux python=3.15.0b4 free_threaded=True torch=2.15.0+cu132 torch_threads=1 OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=None MKL_NUM_THREADS=None
+run env: no previous record (first naming boot)
+run env: platform=linux python=3.15.0b4 free_threaded=True torch=2.15.0+cu132 torch_threads=1 OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=None MKL_NUM_THREADS=None
+run env: no previous record (first naming boot)
+run env: platform=linux python=3.15.0b4 free_threaded=True torch=2.15.0+cu132 torch_threads=1 OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=None MKL_NUM_THREADS=None
+run env: no previous record (first naming boot)
+run env: platform=linux python=3.15.0b4 free_threaded=True torch=2.15.0+cu132 torch_threads=1 OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=None MKL_NUM_THREADS=None
+run env: no previous record (first naming boot)
+run env: platform=linux python=3.15.0b4 free_threaded=True torch=2.15.0+cu132 torch_threads=1 OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=None MKL_NUM_THREADS=None
+run env: no previous record (first naming boot)
+run env: platform=linux python=3.15.0b4 free_threaded=True torch=2.15.0+cu132 torch_threads=1 OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=None MKL_NUM_THREADS=None
+run env: no previous record (first naming boot)
+run env: platform=linux python=3.15.0b4 free_threaded=True torch=2.15.0+cu132 torch_threads=1 OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=None MKL_NUM_THREADS=None
+run env: no previous record (first naming boot)
+run env: platform=linux python=3.15.0b4 free_threaded=True torch=2.15.0+cu132 torch_threads=1 OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=None MKL_NUM_THREADS=None
+run env: no previous record (first naming boot)
+run env: platform=linux python=3.15.0b4 free_threaded=True torch=2.15.0+cu132 torch_threads=1 OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=None MKL_NUM_THREADS=None
+run env: no previous record (first naming boot)
+run env: platform=linux python=3.15.0b4 free_threaded=True torch=2.15.0+cu132 torch_threads=1 OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=None MKL_NUM_THREADS=None
+run env: no previous record (first naming boot)
+run env: platform=linux python=3.15.0b4 free_threaded=True torch=2.15.0+cu132 torch_threads=1 OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=None MKL_NUM_THREADS=None
+run env: no previous record (first naming boot)
+run env: platform=linux python=3.15.0b4 free_threaded=True torch=2.15.0+cu132 torch_threads=1 OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=None MKL_NUM_THREADS=None
+run env: no previous record (first naming boot)
+run env: platform=linux python=3.15.0b4 free_threaded=True torch=2.15.0+cu132 torch_threads=1 OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=None MKL_NUM_THREADS=None
+run env: no previous record (first naming boot)
+run env: platform=linux python=3.15.0b4 free_threaded=True torch=2.15.0+cu132 torch_threads=1 OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=None MKL_NUM_THREADS=None
+run env: no previous record (first naming boot)
+run env: platform=linux python=3.15.0b4 free_threaded=True torch=2.15.0+cu132 torch_threads=1 OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=None MKL_NUM_THREADS=None
+run env: no previous record (first naming boot)
+run env: platform=linux python=3.15.0b4 free_threaded=True torch=2.15.0+cu132 torch_threads=1 OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=None MKL_NUM_THREADS=None
+run env: no previous record (first naming boot)
+run env: platform=linux python=3.15.0b4 free_threaded=True torch=2.15.0+cu132 torch_threads=1 OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=None MKL_NUM_THREADS=None
+run env: no previous record (first naming boot)
+run env: platform=linux python=3.15.0b4 free_threaded=True torch=2.15.0+cu132 torch_threads=1 OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=None MKL_NUM_THREADS=None
+run env: no previous record (first naming boot)
+run env: platform=linux python=3.15.0b4 free_threaded=True torch=2.15.0+cu132 torch_threads=1 OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=None MKL_NUM_THREADS=None
+run env: no previous record (first naming boot)
+run env: platform=linux python=3.15.0b4 free_threaded=True torch=2.15.0+cu132 torch_threads=1 OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=None MKL_NUM_THREADS=None
+run env: no previous record (first naming boot)
+run env: platform=linux python=3.15.0b4 free_threaded=True torch=2.15.0+cu132 torch_threads=1 OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=None MKL_NUM_THREADS=None
+run env: no previous record (first naming boot)
+run env: platform=linux python=3.15.0b4 free_threaded=True torch=2.15.0+cu132 torch_threads=1 OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=None MKL_NUM_THREADS=None
+run env: no previous record (first naming boot)
+run env: platform=linux python=3.15.0b4 free_threaded=True torch=2.15.0+cu132 torch_threads=1 OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=None MKL_NUM_THREADS=None
+run env: no previous record (first naming boot)
+run env: platform=linux python=3.15.0b4 free_threaded=True torch=2.15.0+cu132 torch_threads=1 OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=None MKL_NUM_THREADS=None
+run env: no previous record (first naming boot)
+run env: platform=linux python=3.15.0b4 free_threaded=True torch=2.15.0+cu132 torch_threads=1 OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=None MKL_NUM_THREADS=None
+run env: no previous record (first naming boot)
+run env: platform=linux python=3.15.0b4 free_threaded=True torch=2.15.0+cu132 torch_threads=1 OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=None MKL_NUM_THREADS=None
+run env: no previous record (first naming boot)
+run env: platform=linux python=3.15.0b4 free_threaded=True torch=2.15.0+cu132 torch_threads=1 OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=None MKL_NUM_THREADS=None
+run env: no previous record (first naming boot)
+run env: platform=linux python=3.15.0b4 free_threaded=True torch=2.15.0+cu132 torch_threads=1 OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=None MKL_NUM_THREADS=None
+run env: no previous record (first naming boot)
+run env: platform=linux python=3.15.0b4 free_threaded=True torch=2.15.0+cu132 torch_threads=1 OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=None MKL_NUM_THREADS=None
+run env: no previous record (first naming boot)
+run env: platform=linux python=3.15.0b4 free_threaded=True torch=2.15.0+cu132 torch_threads=1 OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=None MKL_NUM_THREADS=None
+run env: no previous record (first naming boot)
+run env: platform=linux python=3.15.0b4 free_threaded=True torch=2.15.0+cu132 torch_threads=1 OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=None MKL_NUM_THREADS=None
+run env: no previous record (first naming boot)
+run env: platform=linux python=3.15.0b4 free_threaded=True torch=2.15.0+cu132 torch_threads=1 OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=None MKL_NUM_THREADS=None
+run env: no previous record (first naming boot)
+run env: platform=linux python=3.15.0b4 free_threaded=True torch=2.15.0+cu132 torch_threads=1 OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=None MKL_NUM_THREADS=None
+run env: no previous record (first naming boot)
+run env: platform=linux python=3.15.0b4 free_threaded=True torch=2.15.0+cu132 torch_threads=1 OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=None MKL_NUM_THREADS=None
+run env: no previous record (first naming boot)
+records /tmp/ctl/CTL.json sha256 c4f2a0b4465cd8fe8115d377272956033c9e880fd334e95f1b4f25d65c778d68
+{"CONTROL": "MET", "accuracy": {"9556": {"cq.and": {"INTACT": 1.0, "NEUTER": 0.5, "RESET": 0.5, "TSHUF": 0.0}, "cq.nand": {"INTACT": 1.0, "NEUTER": 0.5, "RESET": 0.5, "TSHUF": 0.0}, "cq.projt": {"INTACT": 1.0, "NEUTER": 0.75, "RESET": 0.25, "TSHUF": 0.5}, "cq.projx": {"INTACT": 1.0, "NEUTER": 0.75, "RESET": 0.25, "TSHUF": 0.5}}, "9557": {"cq.and": {"INTACT": 1.0, "NEUTER": 0.5, "RESET": 0.5, "TSHUF": 0.5}, "cq.nand": {"INTACT": 1.0, "NEUTER": 0.5, "RESET": 0.5, "TSHUF": 0.5}, "cq.projt": {"INTACT": 1.0, "NEUTER": 0.75, "RESET": 0.25, "TSHUF": 0.5}, "cq.projx": {"INTACT": 1.0, "NEUTER": 0.75, "RESET": 0.25, "TSHUF": 0.5}}, "9559": {"cq.and": {"INTACT": 1.0, "NEUTER": 0.5, "RESET": 0.5, "TSHUF": 0.0}, "cq.nand": {"INTACT": 1.0, "NEUTER": 0.5, "RESET": 0.5, "TSHUF": 0.0}, "cq.projt": {"INTACT": 1.0, "NEUTER": 0.75, "RESET": 0.25, "TSHUF": 0.5}, "cq.projx": {"INTACT": 1.0, "NEUTER": 0.75, "RESET": 0.25, "TSHUF": 0.5}}, "9561": {"cq.and": {"INTACT": 1.0, "NEUTER": 0.5, "RESET": 0.5, "TSHUF": 0.5}, "cq.nand": {"INTACT": 1.0, "NEUTER": 0.5, "RESET": 0.5, "TSHUF": 0.5}, "cq.projt": {"INTACT": 1.0, "NEUTER": 0.75, "RESET": 0.25, "TSHUF": 0.5}, "cq.projx": {"INTACT": 1.0, "NEUTER": 0.75, "RESET": 0.25, "TSHUF": 0.5}}, "9562": {"cq.and": {"INTACT": 1.0, "NEUTER": 0.5, "RESET": 0.5, "TSHUF": 0.5}, "cq.nand": {"INTACT": 1.0, "NEUTER": 0.5, "RESET": 0.5, "TSHUF": 0.5}, "cq.projt": {"INTACT": 1.0, "NEUTER": 0.75, "RESET": 0.25, "TSHUF": 0.5}, "cq.projx": {"INTACT": 1.0, "NEUTER": 0.75, "RESET": 0.25, "TSHUF": 0.5}}, "9563": {"cq.and": {"INTACT": 1.0, "NEUTER": 0.5, "RESET": 0.5, "TSHUF": 0.0}, "cq.nand": {"INTACT": 1.0, "NEUTER": 0.5, "RESET": 0.5, "TSHUF": 0.0}, "cq.projt": {"INTACT": 1.0, "NEUTER": 0.75, "RESET": 0.25, "TSHUF": 0.5}, "cq.projx": {"INTACT": 1.0, "NEUTER": 0.75, "RESET": 0.25, "TSHUF": 0.5}}, "9564": {"cq.and": {"INTACT": 1.0, "NEUTER": 0.5, "RESET": 0.5, "TSHUF": 0.0}, "cq.nand": {"INTACT": 1.0, "NEUTER": 0.5, "RESET": 0.5, "TSHUF": 0.0}, "cq.projt": {"INTACT": 1.0, "NEUTER": 0.75, "RESET": 0.25, "TSHUF": 0.5}, "cq.projx": {"INTACT": 1.0, "NEUTER": 0.75, "RESET": 0.25, "TSHUF": 0.5}}, "9565": {"cq.and": {"INTACT": 1.0, "NEUTER": 0.5, "RESET": 0.5, "TSHUF": 0.0}, "cq.nand": {"INTACT": 1.0, "NEUTER": 0.5, "RESET": 0.5, "TSHUF": 0.0}, "cq.projt": {"INTACT": 1.0, "NEUTER": 0.75, "RESET": 0.25, "TSHUF": 0.5}, "cq.projx": {"INTACT": 1.0, "NEUTER": 0.75, "RESET": 0.25, "TSHUF": 0.5}}}, "broken": {}, "code_sha256": "76be1009dd540599963eccbf1954d8350aa536a7dcc5ea5a44768f1b6bbc7a8e", "dw": {"9556": {"cq.and": {"ii.twin": -0.15884944246522714, "ii.xor": -0.15884944246522714}, "cq.nand": {"ii.twin": 0.21179925662030286, "ii.xor": 0.21179925662030286}, "cq.projt": {"ii.twin": -0.21179925662030286, "ii.xor": 0.0}, "cq.projx": {"ii.twin": 0.052949814155075714, "ii.xor": -0.15884944246522714}}, "9557": {"cq.and": {"ii.twin": -0.15884944246522714, "ii.xor": -0.15884944246522714}, "cq.nand": {"ii.twin": 0.21179925662030286, "ii.xor": 0.21179925662030286}, "cq.projt": {"ii.twin": -0.21179925662030286, "ii.xor": 0.0}, "cq.projx": {"ii.twin": 0.0, "ii.xor": -0.21179925662030286}}, "9559": {"cq.and": {"ii.twin": -0.15884944246522714, "ii.xor": -0.15884944246522714}, "cq.nand": {"ii.twin": 0.21179925662030286, "ii.xor": 0.21179925662030286}, "cq.projt": {"ii.twin": -0.21179925662030286, "ii.xor": 0.0}, "cq.projx": {"ii.twin": 0.0, "ii.xor": -0.21179925662030286}}, "9561": {"cq.and": {"ii.twin": -0.15884944246522714, "ii.xor": -0.15884944246522714}, "cq.nand": {"ii.twin": 0.21179925662030286, "ii.xor": 0.21179925662030286}, "cq.projt": {"ii.twin": -0.21179925662030286, "ii.xor": 0.0}, "cq.projx": {"ii.twin": 0.0, "ii.xor": -0.21179925662030286}}, "9562": {"cq.and": {"ii.twin": -0.15884944246522714, "ii.xor": -0.15884944246522714}, "cq.nand": {"ii.twin": 0.21179925662030286, "ii.xor": 0.21179925662030286}, "cq.projt": {"ii.twin": -0.15884944246522714, "ii.xor": 0.052949814155075714}, "cq.projx": {"ii.twin": 0.052949814155075714, "ii.xor": -0.15884944246522714}}, "9563": {"cq.and": {"ii.twin": -0.15884944246522714, "ii.xor": -0.15884944246522714}, "cq.nand": {"ii.twin": 0.21179925662030286, "ii.xor": 0.21179925662030286}, "cq.projt": {"ii.twin": -0.21179925662030286, "ii.xor": 0.0}, "cq.projx": {"ii.twin": 0.052949814155075714, "ii.xor": -0.15884944246522714}}, "9564": {"cq.and": {"ii.twin": -0.15884944246522714, "ii.xor": -0.15884944246522714}, "cq.nand": {"ii.twin": 0.21179925662030286, "ii.xor": 0.21179925662030286}, "cq.projt": {"ii.twin": -0.21179925662030286, "ii.xor": 0.0}, "cq.projx": {"ii.twin": 0.0, "ii.xor": -0.21179925662030286}}, "9565": {"cq.and": {"ii.twin": -0.15884944246522714, "ii.xor": -0.15884944246522714}, "cq.nand": {"ii.twin": 0.21179925662030286, "ii.xor": 0.21179925662030286}, "cq.projt": {"ii.twin": -0.21179925662030286, "ii.xor": 0.0}, "cq.projx": {"ii.twin": 0.0, "ii.xor": -0.21179925662030286}}}, "label": "role planted (NOT_AND), vote learned, out step tuned (x2); label_1a, out term included, no margin floor; unclipped reader", "met_reasons": {"9556": {"cq.and": [], "cq.nand": [], "cq.projt": [], "cq.projx": []}, "9557": {"cq.and": [], "cq.nand": [], "cq.projt": [], "cq.projx": []}, "9559": {"cq.and": [], "cq.nand": [], "cq.projt": [], "cq.projx": []}, "9561": {"cq.and": [], "cq.nand": [], "cq.projt": [], "cq.projx": []}, "9562": {"cq.and": [], "cq.nand": [], "cq.projt": [], "cq.projx": []}, "9563": {"cq.and": [], "cq.nand": [], "cq.projt": [], "cq.projx": []}, "9564": {"cq.and": [], "cq.nand": [], "cq.projt": [], "cq.projx": []}, "9565": {"cq.and": [], "cq.nand": [], "cq.projt": [], "cq.projx": []}}, "not_and_signatures": {"9556": {"cq.nand": [], "cq.projt": [], "cq.projx": []}, "9557": {"cq.nand": [], "cq.projt": [], "cq.projx": []}, "9559": {"cq.nand": [], "cq.projt": [], "cq.projx": []}, "9561": {"cq.nand": [], "cq.projt": [], "cq.projx": []}, "9562": {"cq.nand": [], "cq.projt": [], "cq.projx": []}, "9563": {"cq.nand": [], "cq.projt": [], "cq.projx": []}, "9564": {"cq.nand": [], "cq.projt": [], "cq.projx": []}, "9565": {"cq.nand": [], "cq.projt": [], "cq.projx": []}}, "not_read": {}, "per_seed": {"9556": {"cq.and": "MET", "cq.nand": "MET", "cq.projt": "MET", "cq.projx": "MET"}, "9557": {"cq.and": "MET", "cq.nand": "MET", "cq.projt": "MET", "cq.projx": "MET"}, "9559": {"cq.and": "MET", "cq.nand": "MET", "cq.projt": "MET", "cq.projx": "MET"}, "9561": {"cq.and": "MET", "cq.nand": "MET", "cq.projt": "MET", "cq.projx": "MET"}, "9562": {"cq.and": "MET", "cq.nand": "MET", "cq.projt": "MET", "cq.projx": "MET"}, "9563": {"cq.and": "MET", "cq.nand": "MET", "cq.projt": "MET", "cq.projx": "MET"}, "9564": {"cq.and": "MET", "cq.nand": "MET", "cq.projt": "MET", "cq.projx": "MET"}, "9565": {"cq.and": "MET", "cq.nand": "MET", "cq.projt": "MET", "cq.projx": "MET"}}, "pooled_shuffled": {"cells": 16, "passed": true, "pooled": 0.59375}, "read_seeds": [9556, 9557, 9559, 9561, 9562, 9563, 9564, 9565], "screened": [9555, 9558, 9560], "selectivity": {"9556": {"cq.and": 0.5, "cq.nand": 0.8333333333333334, "cq.projt": 0.5, "cq.projx": 0.5}, "9557": {"cq.and": 0.5, "cq.nand": 0.8333333333333334, "cq.projt": 0.5, "cq.projx": 0.5}, "9559": {"cq.and": 0.5, "cq.nand": 0.8333333333333334, "cq.projt": 0.5, "cq.projx": 0.5}, "9561": {"cq.and": 0.5, "cq.nand": 0.8333333333333334, "cq.projt": 0.5, "cq.projx": 0.5}, "9562": {"cq.and": 0.5, "cq.nand": 0.8333333333333334, "cq.projt": 0.5, "cq.projx": 0.5}, "9563": {"cq.and": 0.5, "cq.nand": 0.8333333333333334, "cq.projt": 0.5, "cq.projx": 0.5}, "9564": {"cq.and": 0.5, "cq.nand": 0.8333333333333334, "cq.projt": 0.5, "cq.projx": 0.5}, "9565": {"cq.and": 0.5, "cq.nand": 0.8333333333333334, "cq.projt": 0.5, "cq.projx": 0.5}}, "spent_seeds": [9556, 9557, 9559, 9561, 9562, 9563, 9564, 9565]}

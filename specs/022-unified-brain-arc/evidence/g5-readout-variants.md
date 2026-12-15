@@ -2838,3 +2838,28 @@ rests on 2 pairs per seed beyond chance.
 standing rules, as for D2-CQ.
 `python -m snn_data_lake.instruments.g5_part_d2 --cq-ctl 9555 9566 --out CTL.json --lead-go --go-ref G --board-ref
 "SEEDS.md line 169" --expect-sha 76be1009...`
+
+## RESULT 2026-12-15 (D2-CQ-CTL): CONTROL-MET on 8 of 8 read seeds, all four arms
+
+**Run.** Cloud, head 91cfa64a (git clean), instrument sha256 76be1009dd540599963eccbf1954d8350aa536a7dcc5ea5a44768f1b6bbc7a8e,
+14:55-17:03Z, `--cq-ctl 9555 9566`, board SEEDS.md line 169. Live lake untouched (before = after). Evidence:
+`g5-d2-cq-ctl-1215/` (CTL.json, its seeds.jsonl, ctl.log.txt, READ.json = the single `read_cq_ctl` call).
+- Seeds: screened 9555, 9558, 9560 (committed screen); READ and spent 9556, 9557, 9559, 9561-9565. The runner stops at 8
+  READ seeds, so 9566 never ran and is unspent (CTL's "9 seeds run" assumed a stop after the block; the code stops at 8).
+- No arm broke (VOID causes none), no NOT READ seed; pooled (c) over the cq.and part cells 0.594 over 16 cells, passed.
+
+**Reading (CTL.3).** CONTROL-MET: every arm MET on all 8 seeds.
+- Accuracy, every seed: INTACT 1.0 on all four arms. cq.and and cq.nand: NEUTER 0.5, RESET 0.5. cq.projx and cq.projt:
+  NEUTER 0.75, RESET 0.25. TSHUF: on 5 seeds cq.and/cq.nand 0.0 and both projections 0.5; on 3 seeds every arm 0.5.
+- dw signatures in credit steps (ii.xor, ii.twin), seeds: cq.and (-3,-3) 8; cq.nand (+4,+4) 8; cq.projx (-4,0) 5 and
+  (-3,+1) 3; cq.projt (0,-4) 7 and (+1,-3) 1. The ignored part's +1 sits inside the one-step margin CTL.2 disclosed.
+- `cq_null_signatures` per control arm ("not AND"): [] on every seed and arm. Selectivity equals the label constants
+  (0.5, 0.5, 0.5, 0.833) on every seed, as CTL.3 predicted under MET; not evidence of learning.
+- cq.and replicates on 9555-9566 (MET 8/8), so no non-replication line is added beside the signed D2-CQ sentence.
+
+**Sentence (CTL.5, pending two reviewers' signature).** "At the 7l pin, on fixture pools at seeds 9556, 9557, 9559 and
+9561-9565 (screened 9555, 9558, 9560), Q's vote learned each listed taught cell map (AND, projection on ii.xor,
+projection on ii.twin, NOT-AND) over its parts' G3-grown, label-taught delivered answers, each with its own per-part
+weight signature." It claims no arbitrary maps, no generalisation (there is no held-out split), no composition by the
+projection arms (a projx Q relays ii.xor's answer), and nothing beyond symmetry for NOT-AND. cq.and and cq.nand gave
+identical dw on all 8 seeds, so those are replicates of one mechanism.
