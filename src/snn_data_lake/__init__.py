@@ -798,6 +798,7 @@ TORCH_TIER = {
     ],
     "readout": [
         "online_readout",
+        "grid_answer",  # GA/GB (T143/T144): grid in, grid out; holds a torch beta for OnlineReadout
     ],
     "faculties": [
         "language_acquisition",

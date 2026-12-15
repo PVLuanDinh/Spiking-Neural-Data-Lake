@@ -11,9 +11,11 @@ path is EXPLICIT (--data), an absent input SKIPs with a message instead of print
 bootstraps its own sys.path so `python tools/arc_score.py ...` works on a fresh clone with no env setup.
 
 Usage:
-  python tools/arc_score.py <training|evaluation> <on|off> [limit] [--data DIR]
+  python tools/arc_score.py <training|evaluation> <on|off> [limit] [--data DIR] [--engine HOME]
 
   --data DIR   root holding DIR/training and DIR/evaluation (default: <repo>/data/arc).
+  --engine HOME  score the LEARNING brain instead (GA/GB, readout/grid_answer.py, its reservoir arm only),
+               built with persist=False under the scratch home HOME (never the live home). Report only.
                Download: https://github.com/fchollet/ARC-AGI/archive/refs/heads/master.zip
 """
 
@@ -28,7 +30,9 @@ sys.path.insert(0, os.path.join(_ROOT, "src"))
 from snn_data_lake.reasoning import arc_bench  # noqa: E402
 from snn_data_lake.reasoning.arc_solver import make_solver  # noqa: E402
 
-USAGE = "usage: python tools/arc_score.py <training|evaluation> [limit] [--data DIR]"
+USAGE = (
+    "usage: python tools/arc_score.py <training|evaluation> [limit] [--data DIR] [--engine HOME]"
+)
 
 
 def pop_opt(argv, name, default):
@@ -44,9 +48,21 @@ def pop_opt(argv, name, default):
     return argv.pop(i) if i < len(argv) else default
 
 
+def engine_solver(brain):
+    """arc_bench's solver signature over the learning brain's grid answer (reservoir arm only; the percept
+    control is not reachable from here). A refused task (shape not supported) returns [], a fail."""
+
+    def solver(train, test_input, attempts=2):
+        (result,) = brain.answer_grid_task(train, [test_input], arm="reservoir")
+        return result.get("attempts", [])[:attempts]
+
+    return solver
+
+
 def main(argv=None):
     argv = list(sys.argv[1:] if argv is None else argv)
     data = pop_opt(argv, "--data", os.path.join(_ROOT, "data", "arc"))
+    engine_home = pop_opt(argv, "--engine", None)
     if not argv:
         print(USAGE)
         return 2
@@ -76,12 +92,19 @@ def main(argv=None):
         )
         return 0
 
-    solver = make_solver(node_budget=4000, time_budget=5.0)
+    if engine_home is None:
+        solver = make_solver(node_budget=4000, time_budget=5.0)
+    else:  # a scratch home: the brain is built and read there, the live home refused
+        os.environ["NORD_HOME"] = os.path.abspath(engine_home)
+        os.environ["SNDL_LIVE_HOME_GUARD"] = "1"
+        from snn_data_lake.engine.brain import Brain
+
+        solver = engine_solver(Brain(seed=0, persist=False, device="cpu"))
     t0 = time.time()
     r = arc_bench.score(solver, split, limit=limit, root=data)
     dt = time.time() - t0
     print(
-        f"split={split} limit={limit} : "
+        f"{'engine ' if engine_home else ''}split={split} limit={limit} : "
         f"{r['solved']}/{r['total']} = {100 * r['rate']:.2f}%  ({dt:.0f} s)"
     )
     print(f"solved_ids: {','.join(r['solved_ids'])}")

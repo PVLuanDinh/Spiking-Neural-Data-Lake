@@ -894,6 +894,7 @@ class Brain:
         self.reservoir = make_reservoir(self._seed)
         self._reservoir_ticks = 0  # wake percepts the pool took, carried across restarts
         self._reservoir_refusals = 0  # wake percepts refused (wrong shape, non-finite, raised)
+        self._grid_percepts = 0  # GA: grid frames read on a reservoir COPY, never wake ticks
         self._reservoir_width_refusals = 0  # of those, refused for a width other than N_IN
         self._reservoir_width_refused = None  # the last refused percept shape, or None
         self._reservoir_flush_failed = 0
@@ -5806,6 +5807,22 @@ class Brain:
         if self._input_map is not None:  # the encoder's recurrent state is per recording too
             self._input_map.reset()
         self._grower_target = None
+
+    def answer_grid_task(self, demos, tests, arm="reservoir"):
+        """GA/GB (T143/T144): read colour grids and answer with grids (readout/grid_answer.py; design
+        grid-io-DESIGN-1215.md r1). `demos` = [(in, out), ...], `tests` = [grid, ...]; one result per test
+        grid, {"attempts": [g1, g2], "confidence", "shape", "passes"} or {"refused": reason}. Learning is off
+        on the tests. The sweep runs on a deep copy of this brain's one reservoir (same parameters, joins
+        and encoder), so the live reservoir, its wake counters and its fingerprint are left unchanged and
+        nothing reaches the lake: answering is test-time scratch (P4b: solved grid readers are owed).
+        Arm "percept" is the control that skips the reservoir; it is never the scored answer path."""
+        import copy
+
+        from snn_data_lake.readout.grid_answer import answer_grid_task
+
+        results, frames = answer_grid_task(copy.deepcopy(self.reservoir), demos, tests, arm)
+        self._grid_percepts += frames
+        return results
 
     def _restore_input_map(self):
         """CI-IN (T128, P4b): a persisted brain adopts the lake's input-map record when it was built
