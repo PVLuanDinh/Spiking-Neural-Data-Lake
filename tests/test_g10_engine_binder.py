@@ -1,5 +1,6 @@
 """G10 engine binder: real sealed sittings (three processes) on copies of a throwaway brain home."""
 
+import json
 from pathlib import Path
 
 import pytest
@@ -384,3 +385,65 @@ def test_a_forked_generation_resolves_a_generated_train_id(root, monkeypatch):
         with e.exam_copy(0) as copy:
             e.fork_generation(copy, None, [("gen.sep4.v1.w0.i0", SEED)])
     assert seen == ["gen.sep4.v1.w0.i0"]
+
+
+# ---- N38.4 witness (G3 rate-path design r1 F3, 2026-12-15): examinee_reader_lr ----
+DENSE = "gen.cap4d.v1.w0.i0"
+
+
+def test_red_reader_rate_witness_must_equal_the_rate_in_force():
+    on = {
+        NAME: 0.1 + 0.2
+    }  # a non-terminating value: equality is exact float64, as through JSON and argv
+    assert gb.check_reader_rate(IDS[0], on, {}) is False  # an older examinee on a taught id
+    assert gb.check_reader_rate(IDS[0], {}, {gb.WITNESS: None}) is True
+    assert gb.check_reader_rate(IDS[0], on, {gb.WITNESS: 0.1 + 0.2}) is True
+    assert gb.check_reader_rate(DENSE, on, {gb.WITNESS: 0.30000000000000004}) is True
+    for bad in (0.3, None, True, "0.3", float("nan")):
+        for pid in (IDS[0], DENSE):
+            with pytest.raises(gb.BinderRefused, match="SEED VOID: .*rate in force"):
+                gb.check_reader_rate(pid, on, {gb.WITNESS: bad})
+    with pytest.raises(gb.BinderRefused, match="rate in force is None"):
+        gb.check_reader_rate(IDS[0], {}, {gb.WITNESS: 0.1})  # a bound rate nobody set
+    with pytest.raises(gb.BinderRefused, match="no examinee_reader_lr"):
+        gb.check_reader_rate(DENSE, on, {})
+    with pytest.raises(gb.BinderRefused, match="no examinee_reader_lr"):
+        gb.check_reader_rate(IDS[0], on, {}, witnessed=True)  # no mixed examinees in one run
+    with pytest.raises(gb.BinderRefused, match="dense capacity sitting without"):
+        gb.check_reader_rate(DENSE, {}, {gb.WITNESS: None})
+
+
+def _witnessing(monkeypatch, value):
+    """The examinee writes `value` as the witness on its OWN stderr receipt line; the driver's
+    receipt is a different dict and is never read for it."""
+    admin = se.administer
+
+    def examinee(*a, raw=None, **k):
+        out = admin(*a, raw=raw, **k)
+        lines = raw["stderr"].splitlines()
+        last = max(i for i, ln in enumerate(lines) if ln.startswith(eg.RECEIPT_PREFIX))
+        got = json.loads(lines[last][len(eg.RECEIPT_PREFIX) :])
+        lines[last] = eg.RECEIPT_PREFIX + json.dumps(dict(got, **{gb.WITNESS: value}))
+        raw["stderr"] = "\n".join(lines) + "\n"
+        return out
+
+    monkeypatch.setattr(se, "administer", examinee)
+
+
+def test_a_sitting_whose_examinee_held_the_rate_in_force_passes(root, monkeypatch):
+    _witnessing(monkeypatch, INITIAL[NAME])
+    with _engine(root) as e:
+        b = _binder(e, root, lambda g: [IDS[0]], lambda g: [IDS[1]])
+        b.begin(INITIAL, 0)
+        assert b._witnessed and b.void is None and len(b.sittings) == 1
+
+
+def test_red_a_sitting_whose_reader_held_another_rate_voids_the_seed(root, monkeypatch):
+    _witnessing(monkeypatch, 0.3)
+    with _engine(root) as e:
+        b = _binder(e, root, lambda g: [IDS[0]], lambda g: [IDS[1]])
+        with pytest.raises(gb.BinderRefused, match="SEED VOID: .*rate in force"):
+            b.begin(INITIAL, 0)
+        assert b.sittings == [] and b.void
+        with pytest.raises(gb.BinderRefused, match="SEED VOID"):
+            b.begin(INITIAL, 1)  # durable: no later generation runs on a voided seed

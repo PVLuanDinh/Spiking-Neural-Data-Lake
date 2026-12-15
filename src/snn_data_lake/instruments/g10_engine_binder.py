@@ -98,6 +98,40 @@ def allowed_saved_rates(home, settings):
     return allowed
 
 
+WITNESS = "examinee_reader_lr"  # G3 (m) examinee: its posed reader's bound rate (None when no rate is set)
+
+
+def _dense(problem):
+    return pg.is_generated(problem) and pg.parse(problem)[0] in pg.DENSE
+
+
+def check_reader_rate(problem, settings, receipt, witnessed=False):
+    """N38.4 witness (G3 rate-path design r1 F3, 2026-12-15). `receipt` is the EXAMINEE's own receipt (its
+    stderr line), not the driver's. The bound rate must equal the rate in force exactly (both are float64
+    through JSON and argv); with no rate in force it must be absent or None. A dense capacity id must carry
+    the rate and the witness; on other ids a missing witness refuses only once an earlier sitting of this
+    binder carried one (no mixed examinees). Returns whether this receipt carried a witness."""
+    rate = settings.get(RATE)
+    if _dense(problem) and RATE not in settings:
+        raise BinderRefused(f"SEED VOID: {problem}: a dense capacity sitting without {RATE}")
+    if WITNESS not in receipt:
+        if rate is not None and (_dense(problem) or witnessed):
+            raise BinderRefused(
+                f"SEED VOID: {problem}: the receipt has no {WITNESS} while {RATE} is set"
+            )
+        return False
+    got = receipt[WITNESS]
+    if rate is None:
+        ok = got is None
+    else:
+        ok = not isinstance(got, bool) and isinstance(got, (int, float)) and got == rate
+    if not ok:
+        raise BinderRefused(
+            f"SEED VOID: {problem}: the examinee's reader held {got!r}, the rate in force is {rate!r}"
+        )
+    return True
+
+
 VERDICTS = "verdicts.jsonl"  # beside the scores, outside the arm's root: one line per keep verdict
 
 
@@ -243,6 +277,7 @@ class EngineBinder:
         self._used, self._ran, self._exam = {}, -1, {}
         self.sittings, self.training, self.forks, self.decisions = [], [], [], []
         self.judged = judged  # False only for an arm whose verdicts are never applied (SHAM-RANDOM)
+        self.void, self._witnessed = None, False  # N38.4: a witness refusal voids the seed
         self.archive = engine.home(0) / SETTINGS_FILE
         if not sb.fold_settings(str(self.archive))[1]:
             for name, value in initial.items():
@@ -273,7 +308,19 @@ class EngineBinder:
         baseline = lake_baseline(
             copy
         )  # before the examinee starts (a KEEP copy holds the fork's growth)
+        raw = (
+            {} if raw is None else raw
+        )  # the examinee's stderr holds its own receipt (the witness)
         _, receipt = se.administer(self.store, self.engine.scorer_homes(), job, argv, raw=raw)
+        if raw["returncode"] == 0:  # a VOID or a crash is classified where it always was, unchanged
+            try:
+                mine = eg.examinee_result(raw["returncode"], raw["stderr"])
+                self._witnessed |= check_reader_rate(problem, settings, mine, self._witnessed)
+            except BinderRefused as why:
+                self.void = str(
+                    why
+                )  # durable for this binder: begin refuses every later generation
+                raise
         grown = units_admitted(
             copy, problem, baseline
         )  # the examinee has exited; the copy is not gone
@@ -315,6 +362,8 @@ class EngineBinder:
             raise BinderRefused(
                 f"SEED VOID: an unjudged or unreverted candidate is in the record: {bad}"
             )
+        if self.void:
+            raise BinderRefused(self.void)
         e = self.engine
         if e.void:  # T6c: the engine found a taught_refusal row that was not rolled back
             raise BinderRefused(f"SEED VOID: taught_refusal not rolled back: {e.void}")
