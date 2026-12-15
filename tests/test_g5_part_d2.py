@@ -480,3 +480,33 @@ def test_posed_control_is_met_on_a_fixture_seed():
     rec = d2.posed_control_seed(d2.FIXTURE_SEEDS[2])  # 261102: failed at PC_OUT 1.0 (design 7e)
     assert rec["met"], rec["failed"]
     assert rec["accuracy"]["INTACT"] == 1.0 and rec["accuracy"]["NEUTER"] < 1.0
+
+
+def test_read_pc_needs_every_seed_met():
+    rows = [{"seed": 1, "met": True, "failed": []}, {"seed": 2, "met": False, "failed": ["x"]}]
+    got = d2.read_pc(rows)
+    assert got["POSED-CONTROL"] is False and got["failed"] == {2: ["x"]}
+    with pytest.raises(d2.D2Refused):
+        d2.read_pc([])
+
+
+def test_main_posed_control_mode_spends_only_its_own_block_and_prints_its_own_read(
+    tmp_path, monkeypatch, capsys
+):
+    import json
+
+    monkeypatch.setattr(d2, "posed_control_seed", lambda s: pytest.fail("no seed may run"))
+    lo, hi = str(d2.PD_P2_SEEDS[0]), str(d2.PD_P2_SEEDS[-1])
+    out = str(tmp_path / "x.json")
+    assert d2.main(["--posed-control", lo, hi, "--out", out, "--lead-go"]) == 2
+    assert d2.main(["--posed-control", "5", "4", "--out", out]) == 2  # empty range
+    assert d2.main(["--out", "--posed-control", "--planted", "1", "2"]) == 2  # flag not first
+    monkeypatch.setattr(
+        d2, "posed_control_seed", lambda s: {"seed": s, "met": s % 2 == 0, "failed": []}
+    )
+    a, b = d2.FIXTURE_SEEDS[0], d2.FIXTURE_SEEDS[1]
+    capsys.readouterr()
+    assert d2.main(["--posed-control", str(a), str(b), "--out", out]) == 0
+    printed = json.loads(capsys.readouterr().out.strip().splitlines()[-1])
+    assert printed["POSED-CONTROL"] is False and "PD-P2" not in printed
+    assert json.loads(open(out, encoding="utf-8").read())["mode"] == "posed-control"

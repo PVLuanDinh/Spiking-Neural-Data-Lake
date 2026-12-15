@@ -865,7 +865,7 @@ def composite_dev(seed, *, units=135, epochs=1, w0=Q_W0, teaches=Q_TEACHES, n_un
     return rec
 
 
-# ---- posed-channel positive control (design 7d; block 11526-11533, SEEDS.md line 158) ----
+# ---- posed-channel positive control (design 7e, settled in 7d; block 11526-11533, SEEDS.md line 158) ----
 # A CONSTRUCTED population end to end: plain constructed parts (bound only so the composite has parts; their own
 # answers are never read) and a constructed Q with one unit per label, out one-hot on that label, every keyed
 # source part:label attached to its label's unit. The parts' answers are PLANTED: each Q read event is delivered
@@ -966,7 +966,7 @@ def _bind_planted_q(brain, seed, *, out=PC_OUT, w=PC_W):
 
 
 def pc_met_rule(rec):
-    """The posed-channel control's MET rule (pre-data, design 7d; frozen by its amendment before any block
+    """The posed-channel control's MET rule (pre-data, design 7e, amendment D2-PC; frozen by its amendment before any block
     seed): -> (met, [failed clause names]). INTACT answers the delivered label on every event, TSHUF answers
     the SHIFTED delivered label on every event (the answer follows the delivery), TSHUF differs from INTACT,
     and NEUTER differs from INTACT (without the return the answers are the reader's own)."""
@@ -1023,12 +1023,24 @@ def posed_control_seed(seed):
                 acc[arm], ans[arm] = q_reattempt(brain, q, seed, answers, weights=weights)
             _no_fault(brain, seed, "read")
             rec["accuracy"], rec["answers"] = acc, ans
+            rec["neuter_flipped_events"] = sum(
+                a != b for a, b in zip(ans["NEUTER"], ans["INTACT"], strict=True)
+            )
+            shifted = [a[0] for a in shuffled_delivery(oracle)]
+            rec["shift_share"] = sum(a != b for a, b in zip(shifted, labels, strict=True)) / len(
+                labels
+            )
             rec["met"], rec["failed"] = pc_met_rule(rec)
         except Exception as exc:  # a seed never kills the block or its records
             rec["met"], rec["failed"] = False, [f"{type(exc).__name__}: {exc}"]
             rec["error"] = True
         finally:
-            brain.close()
+            try:
+                brain.close()
+            except (
+                Exception
+            ) as exc:  # code-lens fold: a close fault never replaces the built record
+                rec["close_error"] = f"{type(exc).__name__}: {exc}"
             del brain
             gc.collect()
     return rec
@@ -1085,14 +1097,17 @@ def read_pc(records):
 def admit(seeds, lead_go=False, block=PD_P2_SEEDS, kind="planted"):
     """`block`/`kind`: the registered block this mode may spend (PD-P2 or the posed-channel control)."""
     seeds = tuple(seeds)
+    if not seeds:
+        raise D2Refused("an empty seed range runs nothing")
     if set(seeds) <= set(FIXTURE_SEEDS):
         return "fixture"
+    name = {"planted": "PD-P2 planted"}.get(kind, kind)
     if seeds != block:
         raise D2Refused(
-            f"only fixture seeds or the WHOLE {kind} block {block[0]}-{block[-1]} run here"
+            f"only fixture seeds or the WHOLE {name} block {block[0]}-{block[-1]} run here"
         )
     if not lead_go:
-        raise D2Refused(f"the {kind} block needs the lead's written go")
+        raise D2Refused(f"the {name} block needs the lead's written go")
     return kind
 
 
@@ -1194,12 +1209,12 @@ def main(argv=None):
         "--planted": (PD_P2_SEEDS, "planted", planted_seed, read_pd_p2),
         "--posed-control": (PC_SEEDS, "posed-control", posed_control_seed, read_pc),
     }
-    flags = [m for m in modes if m in argv]
+    flags = [a for a in argv[:1] if a in modes]  # the mode is the FIRST argument, never a value
+    if any(m in argv[1:] for m in modes):
+        print("REFUSED: one mode per run, given first")
+        return 2
     if not flags:
         return self_check()
-    if len(flags) > 1:
-        print("REFUSED: one mode per run")
-        return 2
     block, block_kind, run_seed, read = modes[flags[0]]
     i = argv.index(flags[0])
     seeds = tuple(range(int(argv[i + 1]), int(argv[i + 2]) + 1))
@@ -1234,6 +1249,7 @@ def main(argv=None):
     started = datetime.datetime.now(datetime.UTC).isoformat()
     header = {
         "header": True,
+        "mode": block_kind,
         "argv": list(argv),
         "code_sha256": code,
         "git_head": head,
@@ -1263,6 +1279,7 @@ def main(argv=None):
     ok, changed = home.live_lake_untouched(live, before)
     payload = {
         "kind": kind,
+        "mode": block_kind,
         "seeds": list(seeds),
         "argv": list(argv),
         "records": records,
