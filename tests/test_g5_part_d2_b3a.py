@@ -116,6 +116,7 @@ def test_planted_hx_runs_under_each_rule_on_one_fixture(hx, name):
     assert "refused" not in rec and "void" not in rec, rec.get("refused") or rec.get("void")
     assert rec["rule"] == name and rec["verdict"] in ("MET", "NOT MET", "NOT READ")
     assert rec["parts_exact"]
+    assert len(rec["demo_solved_per_epoch"]) == d2.CQ_TEACHES // 8 and "demo_stable" in rec
     truth = [RULES[name](*d) for d in rec["delivered"]]
     assert rec["labels"] == truth
     if tp.PROBLEMS["hx.draw"].labelling is _raises:  # the stub: cq.and's 8 pairs, no RR cell
@@ -134,3 +135,21 @@ def test_ruled_view_equals_the_scorer_copy(hx):
         for split in ("teach", "future"):
             for it in hx.items(9901, split):
                 assert mine.label(9901, it) == theirs.label(9901, it)
+
+
+def test_b0_read_rule():
+    rec = {
+        "seed": 1,
+        "demo_stable": True,
+        "answers": {"INTACT": [G, R]},
+        "labels": [G, R],
+        "credit_step": 0.1,
+        "dw": {"ii.xor": -0.3, "ii.twin": 0.1},
+        "verdict": "MET",
+    }
+    bad = {**rec, "seed": 2, "demo_stable": False}
+    wrong = {**rec, "seed": 3, "answers": {"INTACT": [R, R]}}
+    r = d2.hx_b0_read({"OR": [rec, bad, rec, rec], "NOR": [rec, bad, wrong, rec]})
+    assert not r["OR"]["fail"] and r["OR"]["missed"] == [2]
+    assert r["NOR"]["fail"] and r["NOR"]["missed"] == [2, 3]
+    assert r["OR"]["signatures"][0] == {"ii.xor": -1, "ii.twin": 0}
