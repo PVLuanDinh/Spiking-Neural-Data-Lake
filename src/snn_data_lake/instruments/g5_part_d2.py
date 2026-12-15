@@ -71,6 +71,37 @@ def late_delivery(context):
 
 TSHUF_FLOOR = 0.20  # design sec 5 item 1: at least this share of event slots must change content
 TIE_TOL = 1e-6  # two packets whose weights agree within this are the same packet
+TSHUF_M = 0.10  # r4 (A+B 2026-12-15): effect materiality, max |delta drive| >= max(m * theta, 1e-6)
+EFFECT_FLOOR = (
+    1e-6  # absolute floor: a 1e-15 drive difference on a 5e-18 threshold unit is not material
+)
+
+
+def _max_drive_change(context, shuffled, tau):
+    """-> {unit_id: (max_t |delta drive|, its bar)} over active units whose arrival TIMES the shuffle
+    leaves as they were (so only which weights sit at those times moves). The frozen code's base drive is
+    the same in both contexts, so only the afferent PSP sum differs."""
+    from snn_data_lake.growth.grown_code import _psp
+
+    before = {uid: pairs for uid, pairs in context["afferents"]}
+    after = {uid: pairs for uid, pairs in shuffled["afferents"]}
+    out = {}
+    for u in context["units"]:
+        uid = u["unit_id"]
+        if not u.get("active", True) or uid not in before:
+            continue
+        # birth staging is not content (r3 fold): a unit whose arrival times the shuffle changes only
+        # because it was born later is skipped; its weights/timing content is not what TSHUF tests
+        if sorted(a for a, _ in before[uid]) != sorted(a for a, _ in after[uid]):
+            continue
+        best = 0.0
+        for t in range(1, int(u["window"]) + 1):
+            d = sum(w * _psp(t - a, tau) for a, w in after[uid]) - sum(
+                w * _psp(t - a, tau) for a, w in before[uid]
+            )
+            best = max(best, abs(d))
+        out[uid] = (best, max(TSHUF_M * float(u["threshold"]), EFFECT_FLOOR))
+    return out
 
 
 def _packets(context):
@@ -96,14 +127,18 @@ def _weights_differ(a, b):
     )
 
 
-def time_shuffle(context, delays=None):
+def time_shuffle(context, delays=None, tau=None):
     """-> (context, receipt): a time-shuffled return on the CHAT channel (instrument-side: the published
     context is rearranged at read time; no twin is taught). Each event's packet (the arrivals it left, by
     unit and weight) is moved to the time slot of the event floor(n/2) further on, circularly.
 
     ASSUMPTION, checked: an event slot is one distinct arrival time, which holds only when every return row
     has the same delay (`delays`, the port rows' delays; more than one value refuses). Refuses with fewer
-    than two slots, or when under TSHUF_FLOOR of the slots change content by `_weights_differ`. The
+    than two slots. MATERIALITY (r4, both reviewers): with `tau` given, the shuffle is material iff some
+    active unit's drive changes by at least max(TSHUF_M * theta, EFFECT_FLOOR) at some step of its window
+    (effect rule; the slot share is reported, not gated, since with slots ~257 steps apart and tau 8 only
+    the newest slot can carry an effect). Without `tau` (constructed reds only) the slot share
+    `_weights_differ` >= TSHUF_FLOOR gates. The
     receipt re-reads the output: every slot holds exactly its source packet, the set of times and the
     arrival count are unchanged."""
     if delays is not None and len(set(delays)) > 1:
@@ -118,7 +153,7 @@ def time_shuffle(context, delays=None):
     moved = {slots[i]: packets[slots[(i + k) % n]] for i in range(n)}
     changed = sum(_weights_differ(moved[t], packets[t]) for t in slots)
     f_material = changed / n
-    if f_material < TSHUF_FLOOR:
+    if tau is None and f_material < TSHUF_FLOOR:
         raise D2Refused(
             f"TSHUF: only {changed} of {n} event slots change content (f_material {f_material:.3f} "
             f"< {TSHUF_FLOOR}); the shuffle is immaterial"
@@ -138,6 +173,16 @@ def time_shuffle(context, delays=None):
     ):
         raise D2Refused("TSHUF: the delivered packets are not the expected shifted packets")
     receipt = {"slots": n, "shift": k, "changed": changed, "f_material": f_material}
+    if tau is not None:
+        effect = _max_drive_change(context, out, float(tau))
+        hit = sorted(uid for uid, (d, bar) in effect.items() if d >= bar)
+        receipt.update(tau=float(tau), m=TSHUF_M, units_material=len(hit), units_read=len(effect))
+        receipt["max_rel_effect"] = max((d / bar for d, bar in effect.values()), default=0.0)
+        if not hit:
+            raise D2Refused(
+                f"TSHUF: no active unit's drive changes by max({TSHUF_M} x theta, {EFFECT_FLOOR}) "
+                f"(largest {receipt['max_rel_effect']:.3g} of its bar); the shuffle is immaterial"
+            )
     return out, receipt
 
 
@@ -276,7 +321,9 @@ def arm_answers(brain, actor):
     ixn._g9_context = late_delivery(learned)
     out["LATE"] = ixn.route_text(QUERY)
     try:  # REPORTED only: never part of PD-P2's frozen MET rule (amendment D2-PD-P2 P2.1)
-        shuffled, receipt = time_shuffle(learned, [r["delay"] for r in actor.port.rows])
+        shuffled, receipt = time_shuffle(
+            learned, [r["delay"] for r in actor.port.rows], tau=ixn.tau
+        )
         ixn._g9_context = shuffled
         out["_tshuf"] = {"answer": ixn.route_text(QUERY), **receipt}
     except Exception as exc:  # reported only: a TSHUF failure never touches the seed's MET record

@@ -218,6 +218,44 @@ PD-R4 therefore looks UNREADABLE on any problem until two things are fixed: the 
 the witness column on this path) and TSHUF materiality (section 5b item 1's open question). Section 5 items 1-4 stand.
 No counted D2 seed runs before the amendment that settles both.
 
+## 5d. Feed producer and TSHUF materiality: r4 reads (2026-12-15, two reviewer subagents at 5b24f22c)
+
+**Q2, TSHUF materiality: SETTLED.** Both readers chose an effect-based rule together with a Brain-level planted case.
+Built in `time_shuffle(..., tau=ixn.tau)` / `_max_drive_change`.
+- **The rule.** The shuffle is material iff some active unit's drive changes by at least
+  max(TSHUF_M x theta, 1e-6) at some step t in 1..window. The drive is the afferent PSP sum and tau is the learner's.
+- **m = 0.10.** Reader A proposed 0.10 and reader B proposed 0.031 (COMPOSITE_MARGIN). The stricter value is taken.
+  The 1e-6 absolute floor (reader B) stops a 1e-15 difference on a 5e-18-threshold planted unit counting as material.
+- **Slot share.** It is reported and no longer gated. Reader B showed that with slots about 257 steps apart and
+  tau 8 only the newest slot can carry an effect, so a 0.20 share both misses real effects and passes empty ones.
+- **Birth staging.** Units whose arrival times the shuffle changes only because they were born later are skipped
+  (r3 fold).
+- **A failing seed.** Its TSHUF refuses, and its INTACT - TSHUF difference is NOT READ, never a tie and never imputed.
+  If fewer than 8 seeds have a material TSHUF, PD-R4 is NOT READ (not NOT MET), and connection 6 is not credited. The
+  refused seed and slot counts are reported.
+- **The planted case on 11488-11495 is still required.** The effect rule shows that drive moves, not that the answer
+  differs from NEUTER.
+- **Freezing.** m and the floor are frozen in the counted D2 amendment before data.
+
+**Q1, the feed producer: NOT SETTLED. The readers disagree.**
+- **Reader A: F1**, the unit-source shared-admit door with witness-column feeds. Its reason is that this is src's
+  own producer.
+- **Reader B: F3**, a gated instrument-side witness-column twin. Its reason is that F1 is not doable today: the door
+  runs only in port mode with a shared population (`brain.py:7594, 7637`), grow_dev's Brain has port_mode False, and
+  the driver lives in tests/. F2 is G3 code, since bind_engine hashes the projections before birth.
+
+**FINDING (reader B, measured on 9900 and 9901, c1d): zero feed is not the only cause, so feed alone does not unblock
+PD-R4.**
+- Every grown unit has out = 0. Chat drive is the sum of out x psp, so the chat channel is blind to the return
+  whatever the feed is. The posed teach never deposits on out.
+- The return weights never learn: all 405 rows end at 0.2 +/- 1.4e-14 after 160 events. The cause is not established.
+- Grown units do fire without any return (640-864 of 1,440 unit x text pairs). The return shifts 39-78 latencies but
+  never switches firing on or off.
+
+**Recommendation sent to the coordinator:** build no feed producer until the G3 / posed owner explains the unlearned
+return and the out = 0 chat path. With either cause open, PD-R4 stays unreadable on both channels, whichever producer
+is adopted.
+
 ## 5a. Review record
 
 r0 (6f0b29bb) was read by two reviewer subagents.

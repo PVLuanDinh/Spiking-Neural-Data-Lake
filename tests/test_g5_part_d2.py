@@ -263,3 +263,24 @@ def test_counted_d2_on_c1d_is_clear_of_g3s_gates_and_families_and_s0c1_stays_ref
         assert not set(seeds) & set(block), name
     assert not set(d2.GROW_DEV_SEEDS) & set(block)
     assert d2.counted_d2_blockers("i.S0C1", block)  # i.S0C1 stays refused by G3's adapter
+
+
+def test_effect_materiality_reads_the_drive_change_against_each_units_threshold():
+    # r4 (A+B 2026-12-15): with tau, materiality is the drive effect, not the slot share
+    ctx = _ctx()
+    for u in ctx["units"]:
+        u.update(threshold=0.5, active=True)
+    out, receipt = d2.time_shuffle(ctx, tau=8.0)
+    assert receipt["units_material"] == 2 and receipt["max_rel_effect"] > 1.0
+    old = {  # only OLD slots differ (the newest is the same): no effect inside the window
+        "units": [{"unit_id": 0, "window": 4, "threshold": 0.5, "active": True}],
+        "afferents": [[0, [[-900.0, 0.0], [-600.0, 0.3], [-300.0, 1.0], [-1.0, 0.3]]]],
+    }
+    with pytest.raises(d2.D2Refused, match="drive changes"):
+        d2.time_shuffle(old, tau=8.0)
+    tiny = {  # a 1e-15 difference on a 5e-18 threshold unit is under the absolute floor
+        "units": [{"unit_id": 0, "window": 4, "threshold": 5e-18, "active": True}],
+        "afferents": [[0, [[-2.0, 1e-15], [-1.0, 0.0]]]],
+    }
+    with pytest.raises(d2.D2Refused, match="drive changes"):
+        d2.time_shuffle(tiny, tau=8.0)
