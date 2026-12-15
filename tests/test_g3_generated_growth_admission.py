@@ -1,0 +1,137 @@
+"""G3 amendment (l) (g3-growth-loop.md, 2026-12-15; g3-generated-growth-AMENDMENTS-DRAFT-1215.md
+(l), (l) r1 L1-L8, r2 L9-L12): generated cap4d ids posed for growth. Reds, intents committed before
+the build. Nothing here is a measurement; C16g itself is not run here."""
+
+import inspect
+import pathlib
+import re
+
+import pytest
+
+from snn_data_lake.growth import growth_loop as gl
+from snn_data_lake.readout import problem_generator_pure as pg
+from snn_data_lake.readout import taught_problems as tp
+
+
+def _served(family="cap4d", world=0):
+    table = pg.cap_table()[family][world]
+    position = next(i for i, q in enumerate(table) if q is not None)
+    return f"gen.{family}.v1.w{world}.i{10 * position}"
+
+
+@pytest.fixture
+def opened(monkeypatch):
+    """CAP_IN_SET on (G2 line) and a C16g PASS naming this table: monkeypatched, never set here."""
+    monkeypatch.setattr(pg, "CAP_IN_SET", True)
+    monkeypatch.setitem(
+        tp.C16G_PASSED, "cap4d", {"table": tp.capacity_table_digest(), "record": "fixture"}
+    )
+
+
+# L-R1: registered problems resolve exactly as before
+def test_registered_problems_resolve_to_the_same_object():
+    for pid, problem in tp.PROBLEMS.items():
+        assert tp.growth_refusal(pid) is None
+        assert tp.growth_problem(pid) is problem
+        assert tp.is_growth_problem(problem)
+
+
+# L-R2: a served cap4d id is refused today, and by each condition in turn
+def test_a_served_cap4d_id_is_refused_today():
+    pid = _served()
+    assert pg.CAP_IN_SET is False and tp.C16G_PASSED == {}
+    assert tp.growth_refusal(pid) is not None
+    with pytest.raises(KeyError):
+        tp.growth_problem(pid)
+
+
+def test_refused_without_a_c16g_pass(monkeypatch):
+    monkeypatch.setattr(pg, "CAP_IN_SET", True)
+    assert "C16g" in tp.growth_refusal(_served())
+
+
+def test_refused_when_the_c16g_pass_names_another_table(monkeypatch):
+    monkeypatch.setattr(pg, "CAP_IN_SET", True)
+    monkeypatch.setitem(tp.C16G_PASSED, "cap4d", {"table": "0" * 64, "record": "x"})
+    assert "another capacity table" in tp.growth_refusal(_served())
+
+
+def test_admitted_with_every_condition(opened):
+    pid = _served()
+    assert tp.growth_refusal(pid) is None
+    problem = tp.growth_problem(pid)
+    assert problem.id == pid and problem.kind == "gen"
+
+
+# L-R3: the list is closed: cap4r and cap4 stay out even with CAP_IN_SET True (L8)
+@pytest.mark.parametrize("family", ["cap4r", "cap4"])
+def test_other_capacity_families_stay_refused(opened, family, monkeypatch):
+    monkeypatch.setitem(tp.C16G_PASSED, family, {"table": tp.capacity_table_digest()})
+    assert "GENERATED_GROWTH_FAMILIES" in tp.growth_refusal(_served(family))
+
+
+# L-R4: an id not served in the committed table is refused
+def test_an_unserved_index_is_refused(opened):
+    assert tp.growth_refusal("gen.cap4d.v1.w0.i99990") is not None
+    assert tp.growth_refusal("gen.cap4d.v1.w7.i0") is not None
+
+
+# L-R6 (L6): identity by id and kind, never by object
+def test_generated_problem_objects_compare_by_id(opened):
+    pid = _served()
+    a, b = tp.growth_problem(pid), tp.growth_problem(pid)
+    assert a is not b and tp.is_growth_problem(a) and tp.is_growth_problem(b)
+
+
+# L-R5: the canonical adapter's identity check is unchanged; the generated one admits only (l) ids
+def _learner(seed=9000):
+    return tp.canonical_incumbent(seed)
+
+
+def test_the_canonical_adapter_still_refuses_a_generated_problem(opened):
+    with pytest.raises(ValueError, match="ii.xor/ii.twin/c1d"):
+        gl.CanonicalGrowthAdapter(_learner(), tp.growth_problem(_served()), seed=9000)
+
+
+def test_the_generated_adapter_refuses_a_registered_problem():
+    with pytest.raises(ValueError, match="generated problem required"):
+        gl.GeneratedGrowthAdapter(_learner(), tp.PROBLEMS["c1d"], seed=9000)
+
+
+def test_the_generated_adapter_refuses_an_unadmitted_id():
+    problem = pg.problem(_served())
+    with pytest.raises(ValueError, match="admitted generated problem required"):
+        gl.GeneratedGrowthAdapter(_learner(), problem, seed=9000)
+
+
+def test_the_generated_adapter_admits_and_keeps_the_item_set_check(opened):
+    problem = tp.growth_problem(_served())
+    adapter = gl.GeneratedGrowthAdapter(_learner(), problem, seed=9000)
+    assert len(adapter._texts) == problem.n_teach_codes(9000) == 4
+    with pytest.raises(ValueError, match="SEED_BLOCK"):
+        gl.GeneratedGrowthAdapter(_learner(54000), problem, seed=54000)
+
+
+# L-R7 (L7): every registered-id site named by the lenses reads the one resolver
+def test_the_sites_read_the_resolver():
+    root = pathlib.Path(gl.__file__).resolve().parents[1]
+    posed = (root / "readout" / "posed_problem.py").read_text(encoding="utf-8")
+    left = re.findall(r"tp\.PROBLEMS(?:\[|\.get\(| for| *\n)", posed)
+    assert posed.count("tp.PROBLEMS") == 1, left  # only the composite-parts check stays registered
+    brain = (root / "engine" / "brain.py").read_text(encoding="utf-8")
+    assert brain.count("PROBLEMS[") == 3  # composite probe + composite held parts stay registered
+    assert "lambda p: growth_refusal(p) is None" in brain
+    eg = (root / "instruments" / "engine_generation.py").read_text(encoding="utf-8")
+    assert "tp.PROBLEMS[" not in eg
+    assert "tp.growth_problem(pid), actor.factory" in inspect.getsource(gl.CanonicalGrowthAdapter)
+
+
+def test_pose_taught_dispatches_generated_ids():
+    from snn_data_lake.growth.grower import Grower
+
+    assert "GeneratedGrowthAdapter" in inspect.getsource(Grower.pose_taught)
+
+
+def test_the_pin_is_unchanged():
+    assert gl.CANONICAL_PROBLEMS == ("ii.xor", "ii.twin", "c1d")
+    assert tp.GENERATED_GROWTH_FAMILIES == ("cap4d",)
