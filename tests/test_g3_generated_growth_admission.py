@@ -375,3 +375,16 @@ def test_a_lying_id_is_refused_by_the_resolver_and_the_object_check(opened):
     assert not tp.is_growth_problem(pg.problem(pid))
     with pytest.raises(ValueError, match="admitted generated problem required"):
         gl.GeneratedGrowthAdapter(_learner(), pg.problem(pid), seed=9000)
+
+
+# lens A round 4 (minor): a generated object carrying a REGISTERED id is refused by name, not by pg.Refused
+def test_a_generated_object_with_a_registered_id_is_refused(opened):
+    from snn_data_lake.readout.posed_problem import OwnedPartDReader, PosedRefused
+
+    problem = pg.problem(_served())
+    problem.id = "i.S0C0"
+    assert not tp.is_growth_problem(problem)
+    with pytest.raises(ValueError, match="admitted generated problem required"):
+        gl.GeneratedGrowthAdapter(_learner(), problem, seed=9000)
+    with pytest.raises(PosedRefused, match="unknown/custom Problem factory"):
+        OwnedPartDReader(problem, None, 9000, None, None)
