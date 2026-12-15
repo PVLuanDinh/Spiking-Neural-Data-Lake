@@ -400,6 +400,7 @@ select = ["E", "F", "I", "UP", "B"]
 # have been the easier fix and would have switched those checks off too.
 "docs/coverage/artifacts/**" = ["E501", "I001"]  # I001 added at G8-2: frozen probes import moved modules by their legacy names, which ruff re-sections once the old file is gone; the artifacts are never re-sorted
 "specs/**/evidence/*.py" = ["E501", "E401", "E701", "E702", "B905", "I001", "F401"]  # frozen evidence harnesses, cited by name in signed reviews and never re-edited (the docs/coverage/artifacts precedent); F401 too, since dropping an import edits a signed script
+"docs/handoff/**/*.py" = ["E501", "E401", "E701", "E702", "B905", "I001", "F401", "E721", "E741", "B023"]  # 2026-12-15, landing batch PR 89: frozen evidence drivers run in place beside their recorded results (PR 31 join-*/recurrence-reach, PR 86 g10-engine-gen-evidence), each named in tools/p4c_ungoverned_baseline.json's CLOSED docs list; the specs/**/evidence precedent's codes, plus E721/E741 (style) and B023 (recurrence-reach/read.py:50, a lambda called inside the same loop iteration), since a fix would edit the recorded script
 "tests/alpha_retention_forced.py" = ["E501"]  # 13.4: the forced-growth driver stays byte-identical to d61aea55 (test_unit_source_row pins its bytes); land-g3-1210 2026-12-11
 # reasoning/ (172 folded research builds) was excluded from ruff ENTIRELY until 2026-07-28, which made
 # it the least-governed surface in the tree: not linted, not covered by brain_atlas parity, not in the
