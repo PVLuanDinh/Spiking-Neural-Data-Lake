@@ -1,4 +1,4 @@
-# Grid tasks through the engine: select held readers first, grow only if needed, keep every solved one -- DESIGN r0, 2026-12-15
+# Grid tasks through the engine: select held readers first, grow only if needed, keep every solved one -- DESIGN r1, 2026-12-15
 
 Luan, 2026-12-15: "Do not train the brain for the benchmark but rather refine a solution using the engine to help it
 solve problems dynamically" (21:58Z); "The goal is for the brain to be a step towards true AGI and Recursive Self
@@ -19,11 +19,16 @@ reservoir arm's phi; the percept control never enters H). For a new task with de
 1. SELECT. Score every held reader on D (learning off): the count of demo cells it reproduces. If one reproduces
    every demo cell, answer with it. Nothing is learned and nothing grows ("selected", 0 passes). Ties go to the
    reader solved earliest (lowest index in H).
-2. REFINE. Else start a NEW reader from a copy of the best-scoring held reader (warm start; H's reader itself is never
-   moved), and teach it on D by the existing rule until D is reproduced or the budget ends ("refined").
+2. REFINE. Else start a NEW reader from a copy (`beta.clone()`) of the best-scoring held reader (warm start; H's
+   reader itself is never moved: `learn` updates beta in place, so a shallow copy would move it), and teach it on D by the existing rule until D is reproduced or the budget ends ("refined").
    With H empty, or every held reader scoring 0 cells, the new reader starts at zero ("grown from zero").
 3. KEEP. A new reader that reproduces D is appended to H with its record (section 3). A reader that does not reproduce
-   D answers the tests but is not kept (an unsolved task leaves no reader; the task stays open, P4d).
+   D answers the tests but is not kept (an unsolved task leaves no reader; the task stays open, P4d). A select hit
+   appends a USE record (task digest -> reader index) and no reader: provenance, and what a later sleep prune reads.
+   If every test input is refused (shape), the loop runs no teach, keeps nothing and says so.
+   Disclosed departure: KEEP is checked on the demos the reader was fitted on, not on held-out data as P4d's
+   "solved" is. Each kept reader also records a leave-one-demo-out result (2 or more demos: refit from the same start
+   on all but one demo, read the left-out one); it is reported, and whether it gates keeping is Luan's call.
 4. ANSWER. The test inputs are read once, learning off, by the reader the loop ended with (attempts as built).
 
 Why warm start and not a vote of held readers: the warm start is the one place earlier knowledge enters a new
@@ -43,17 +48,30 @@ in the order it met them; no task is added by hand.
 
 ## 3. Keeping (P4b, never forget)
 
-H is part of the brain: on a persisted brain it is written to the one lake with the reservoir at the night flush and
-at close (`save_state("grid_readers.json", ...)`, beside `RESERVOIR_STATE`), and restored at boot. Each record: index,
-beta (float32, exact bits as hex), its sha256, the reservoir binding it was learned on (`_reservoir_binding`
-fingerprint and width n), the demo digest (sha256 of the canonical demo JSON), passes, start kind
-(selected / refined from index k / grown from zero). Records are append-only: a held reader is never moved,
-replaced or deleted by this loop.
+H is part of the brain: on a persisted brain it is written to the one lake beside the reservoir, in the night persist
+block and at close (`save_state("grid_readers.json", ...)`, a new `_T_STATE` name under the existing RETENTION label;
+`_flush_reservoir`, brain.py:5850), and restored at boot after `_restore_reservoir` (brain.py:901). Persist off: both
+are no-ops, as the reservoir's are. Each reader record: index, beta as `<f4` C-order bytes in hex with its shape, the
+sha256 of exactly those bytes, the binding it was learned on (the whole `_reservoir_binding(pool, seed)` dict plus
+`pool.n`, computed by the Brain and passed in; never `pool.fingerprint()`, which changes every tick), the demo digest
+(sha256 of the canonical demo JSON), passes, start kind (selected / refined from index k / grown from zero), and the
+leave-one-demo-out result. Use records: task digest, reader index.
+
+Never deleted, by code (the lake replaces the whole named blob and consolidation prunes older ones, so storage alone
+does not make H append-only): (a) the flush writes nothing when H is empty and nothing was restored, so a default
+brain, the live daemon included, writes no grid record (red E9, as the input map's "default brain writes no record");
+(b) the flush refuses to write an H with fewer reader records than were restored; (c) a record refused at boot (sha
+mismatch, malformed) is carried under its own prefix through `_keep_refused` before the first overwrite, as the
+reservoir's carried records are, so the next flush cannot drop the only copy (E5). Growth between sleeps (about 20 KB
+per reader at n = 256, the whole blob rewritten per flush) is a named debt, owed to the sleep prune (section 6).
+H is one object (not a list attribute), with a row in the CI1 store-audit table (instruments/ci1_store_audit.py).
 
 Reservoir drift: a held reader reads phi of the pool it was learned on. If the brain's reservoir has changed since
-(joins, a new params fingerprint), that reader is NOT used for select or warm start (it would read a different
+(any field of the binding or `pool.n`: joins change params_crc and n, an encoder swap input_crc, a thread-count change
+the host field, so conservatively every reader), that reader is NOT used for select or warm start (it would read a different
 pool) and NOT deleted; it is counted as "held, unbound". Re-binding readers across reservoir change is owed
-(section 6); it is the same question G3 owes for grown units across joins.
+(section 6) and BLOCKS live G3 growth for grid readers: once joins run, every held reader goes unbound, and never
+forget would hold only on paper.
 
 Persist off (tests, scratch homes): H lives in memory for the brain's life and nothing is written.
 
@@ -72,28 +90,41 @@ the CARRIED arm beside it. What the loop keeps is chosen only by the brain's own
 step 3), never by the scorer's verdict on a test output; and every task the CARRIED arm carries from is itself a
 scored read (no unscored warm-up tasks).
 
-Per task: solved demos (bool), passes to reproduce D, held-out exact. The claim "earlier tasks help later ones" needs
-CARRIED below FRESH in passes AND above SHAM, on tasks after the first, with the held-out exact rate not lower than
-FRESH. A related-task family (shared rule parts) and an unrelated family are both read; help on the unrelated family
-is not expected and is reported, not hidden.
+Per task: solved demos (bool), passes to reproduce D, held-out exact. Headline: held-out exact and demos solved within budget, on tasks after the first. The claim "earlier tasks help
+later ones" needs CARRIED above FRESH and above SHAM on the headline, and help on a related family (shared rule parts)
+greater than on an unrelated family (ladder only; real ARC has no families). Passes are secondary (a select hit costs 0
+passes, so passes flatter CARRIED); select hits and refine passes are reported apart (attribution, P8). Select hits
+are reported binned by demo cell count (a 1x1 select can be a chance match). The CARRIED task order is pre-registered
+(task id order unless the ladder fixes another). A single warm start is kept on purpose (Q1): trying a zero start too
+and keeping the better would make CARRIED never worse than FRESH and the red unreachable.
 
 ## 5. Reds (each a test that can fail)
 
 - E1 select: a task whose demos a held reader reproduces is answered by that reader with 0 passes and H unchanged.
-- E2 never moved: every held reader's sha256 is unchanged after any later task (select, refine or unsolved).
+- E2 never moved: every held reader's sha256, read back from the lake after the writer closed, is unchanged after any
+  later task (select, refine or unsolved). Plant: a warm start that trains H's own reader instead of a clone turns E2
+  red.
 - E3 keep: a solved new task adds exactly one record; an unsolved one adds none.
-- E4 warm start is from the best held reader (cell count, earliest on ties); a planted pair shows passes from that
-  start below passes from zero on a task one recolour away from a held one.
-- E5 lake round trip: a persisted brain closed and rebuilt under the same scratch home restores H bit for bit and
-  selects the same reader; a tampered beta (sha mismatch) is refused at boot by name and the rest of H still loads.
+- E4 warm start is from the best held reader (cell count, earliest on ties). A planted pair predicts passes from that
+  start below passes from zero on a task one recolour away from a held one (an empirical prediction, labelled so).
+- E5 lake round trip (pattern: tests/test_reservoir_restart.py, a subprocess with NORD_HOME=tmp_path and
+  SNDL_LIVE_HOME_GUARD=1): a persisted brain closed and rebuilt restores H bit for bit and selects the same reader; a
+  tampered beta is refused at boot by name, the rest of H loads, and the refused record survives the next flush.
 - E6 unbound: after a reservoir change a held reader is skipped for select and warm start, still counted, never
   deleted.
 - E7 sham: SHAM betas have the kept readers' norms and are not equal to them.
+- E9 a default brain (H empty, nothing restored) writes no grid record at close; a brain that restored H and lost a
+  reader in memory refuses the shorter flush.
+- E10 no leak: rerunning a sequence with every test output scrambled leaves H byte-identical (same shas, same order),
+  because only the demo check chooses what is kept.
+- E11 chance select: a 1x1 task where a held reader matches the demo by chance is selected, answers the test wrong,
+  and the report shows the select hit in its demo-size bin.
 - E8 scratch: tests build brains only under a scratch NORD_HOME with SNDL_LIVE_HOME_GUARD=1; the live brain's lake
   receives no grid record until Luan's own yes (the first live write is a live-brain change).
 
 ## 6. Owed, not in this row
 
+0. Re-binding held readers across reservoir change (blocks live G3 growth for grid readers, section 3).
 1. Composition of held readers' answers (a vote, rung C's C1 gate). 2. Growing reservoir units for grid tasks when a
 readout cannot reproduce D (G3). 3. Re-binding held readers across reservoir change. 4. The P4d running-baseline
 budget replacing MAX_PASSES. 5. Sleep: pruning or consolidating H (P4d "after a solve, sleep prunes and saves").
@@ -102,8 +133,11 @@ budget replacing MAX_PASSES. 5. Sleep: pruning or consolidating H (P4d "after a 
 
 Adds to `readout/grid_answer.py` (held set, select/refine/keep, record and restore) and to `Brain.answer_grid_task`
 (uses the brain's H; flush and boot hooks beside the reservoir's). Touches no brainstem file, no posed reader, no frozen
-prereg, no POLICIES text. It adds a new lake record kind: on a persisted (live) brain that is a new write to the
-lake, so switching it on for the live brain is Luan's separate yes (E8).
+prereg, no POLICIES text. It adds a new `_T_STATE` name under the existing RETENTION label (no new record kind, no POLICIES line). A default
+brain writes nothing (E9); the first grid record on the live brain is Luan's separate yes (E8).
+
+Plan: grid-io section 10 named this loop a plan question (it touches G3, G10 rung C and P4b), and Luan's card of
+22:22Z approved designing it. Building it needs a plan row (proposed text in section 9) and Luan's yes on the build.
 
 ## 8. Questions for the lenses
 
@@ -111,3 +145,24 @@ Q1 Is warm start (copy of the best held reader) the right "refine", or should re
 whichever reproduces D in fewer passes? Q2 Is "every demo cell reproduced" the right select rule, given one held
 reader may reproduce D by chance on tiny demos (1x1)? Q3 Does a new lake record kind need its own POLICIES or plan
 line, or does GB's row cover it? Q4 Is SHAM the right control, or should it be "a held reader from an unrelated family"?
+
+## 9. Proposed plan row (for the dated GA/GB/GC block on PR 106)
+
+- **GD: grid tasks through the engine (select, refine, keep).** The brain answers a grid task first with a reader it
+  already holds that reproduces every demo cell (select), else refines a copy of its best held reader on the demos,
+  and keeps every reader that reproduces the demos in the one lake, never moved or deleted (P4b). It is read
+  CARRIED vs FRESH vs SHAM on held-out exact (passes secondary), with a CLEAN arm as every real-ARC headline (Luan's
+  card 22:14:47Z) and what is kept chosen only by the brain's own demo check. Owed before live use: re-binding across
+  reservoir change, sleep prune, P4d budget. Design: `evidence/grid-engine-route-DESIGN-1215.md`.
+
+## 10. Lens folds (r0 -> r1)
+
+A1 plan row + build yes (section 7, 9); "new record kind" corrected. A2 headline held-out exact, passes secondary,
+SHAM and unrelated-family reads, attribution. A3 leak red E10. A4 E2 plant and read-back. A5 fitted-data KEEP
+disclosed, leave-one-demo-out recorded. A6 use records. A7 chance-select red E11 and demo-size bins. A8 re-binding
+blocks G3 for grid readers. A9 pre-registered order; families ladder-only. B1 binding = whole dict + n, never
+pool.fingerprint, threads note. B2 no write on empty H (E9), shorter-H refusal. B3 refused records carried. B4 `<f4`
+bytes + shape, clone on warm start. B5 restore after the reservoir, flush in both places, Brain passes the binding.
+B6 all-tests-refused case. B7 CI1 store-audit row. B8 growth between sleeps named a debt. B9 E5 on the restart-test
+pattern. Q1 single warm start; Q2 keep "every demo cell" (no new constant), E11; Q3 no POLICIES line, a plan row;
+Q4 keep SHAM, unrelated family binding.
