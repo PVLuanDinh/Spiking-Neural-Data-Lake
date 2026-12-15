@@ -1596,3 +1596,135 @@ the 18c heading, the supersede line, the 14b shift row and authored-numbers line
 wording, the range "pinned" not "narrowed" with the 0.2 source, and the two wording deletions. r1 round 2: both CONFIRM WITH FOLDS; folded A's s convention (s = the last decision
 with pre-shift KEEP, as 8c item 15), the pre-window wording of the 0.02 bullet (A, B), and B's K >= 3 scope on the
 encoder-wide rule-out. Settled as both lenses recommend under the owner's rule of 2026-12-11 09:31Z.
+
+## 19. Dated amendment N31 (2026-12-15, PRE-DATA, r1, CONFIRMED by A and B with folds): the `cap4d` stream pilot
+
+Asked for by the coordinator (2026-12-15 01:20Z), under the owner's fast-track. This is N30 18d item 3: the
+freeze scope's "its own pilot on that version". It mirrors 8e E1-E9 item by item. Where an item is not named
+below, it applies as written, with `cap4d` in place of `cap4r` and these worlds and seeds in place of E1 and E2's.
+The construction it rests on is design `g10-cap4d-shift-DESIGN-1214.md` r2. A and B confirmed that design over
+two rounds. The code is PR 86 at `9076b1ab`.
+
+Every number here is AUTHORED (14a) or a construction count. Nothing is read from a learner, and no seed is
+claimed here. The `cap4r` pilot (8e) is unchanged and stays rung 1's shake-down. This pilot exists to size rungs
+2 and 3.
+
+- **E1'. Family and worlds.**
+  - The family is `cap4d`: contract amendment 6, plus the long-stream rule and the L-MET shift of the design r2.
+  - Worlds: world = 200 + the seed's position in the block. Worlds 200-215 run; 216-223 are the reserve.
+  - Every world is committed in the table at `9076b1ab` and serves 24 to 26 generations under the rule (the
+    construction counts printed in the design). The pilot needs 20.
+  - After the pilot, these worlds and seeds are EXPOSED for G10, as in E1.
+- **E2'. Seed block.**
+  - 24 seeds from the board, claimed through the coordinator: run 16, reserve 8. They are never claim seeds, and
+    the block is outside 53000-53023 and outside the shift check's 8 dev seeds.
+  - The board line is quoted here by a dated line: E5.7's "shown". The reserve rules are E2's.
+- **E3'. Arms.** E3 as written: FROZEN; LOOP; SHAM-SELECT; SHAM-RANDOM with keep, never applied; and one A/A fork
+  pair at every LOOP decision. The margin stays provisional (0, strict "lower") until E6.5.
+- **E4'. Generations.** G = 20 on every seed and every arm, with no extension.
+  - K = 3 KEEP and 3 REDRAW per decision. That is 2(20) + 6(19) = 154 ids per world.
+  - The shift comes after generation s = 6: TRAIN 7 is the first post-shift problem. Decision 6's KEEP problems
+    keep the old shape (8c item 15).
+  - These are construction numbers (design section 5), not 18b's claim numbers. At this pilot's gap (3
+    generations before its last 10), 18b's rate grid is empty. The pilot therefore pins no selector rate. It
+    reports `lock_in` at 1/6, 0.15 and 0.2, descriptively (1/6 is N32's claim grid point).
+- **E5'. Start conditions.** E5.1-E5.5 and E5.9-E5.11 apply as written. E5.6, E5.7, E5.8 and E5.12 are
+  replaced by E5.6', E5.7', E5.8' and E5.12'. E5.13' is added.
+  - **E5.6'** runs the planted forgetting arm on the first seed of E2's block, not 53000.
+  - **E5.7'** is that block's board line.
+  - The `cap4r` E5.7 and E5.8 shown lines do not carry over.
+  - **E5.8' (a):** the rule is `dense_roles` (design section 1). It is one role per id, and EXAM's context codes
+    are taught (REQUIRED), with counts printed per world.
+  - **E5.8' (b):** the dated table commit for worlds 200-223 at `9076b1ab`. Its module self-check print (per-world
+    proof and witness re-read, served and refused counts, G bound) is OWED. It is hours long, so it goes to the
+    PC battery.
+  - **E5.8' (c):** the parser serves slots 0-6 and 9 on these worlds, with its red (`test_capacity_dense_stream`).
+  - **E5.8' (d):** E4' checked against every world's map (each world's G >= 20, red).
+  - **E5.12'** measures `teach_ticks` on one `cap4d` TRAIN sitting on exposed world 0 or 1.
+  - **E5.13'** (new): the shift check (design section 4) has read once on its 8 dev seeds, and A and B have signed
+    it. The seeds are 54048-54055 (SEEDS.md line 161), on worlds 300-307. They are EXPOSED and are never claim or
+    pilot seeds. A PASS makes the two best rates a candidate. On a FAIL the pilot does not start. Either the stream
+    is rebuilt once (new lever named before the re-run, fresh seeds and fresh worlds), or, by a dated amendment A
+    and B confirm, the pilot runs labelled "no shift": TUNED-FIXED reads INCONCLUSIVE and its SDs size no rung 2
+    contrast. A positive-control fail returns the stream to A and B.
+  - **State at N31 (dated 2026-12-15):** no E5' item is shown. E5.8' (b)'s self-check print is OWED.
+- **E6'. Order of reading.** E6 as written, with these changes:
+  - **(4)** LIVENESS also serves as the shift check's repeat (design section 4). It reads the best fixed
+    `readout.learning_rate` before and after generation 7 at the candidate's two rates. The phases are those of 8c
+    item 15: decisions 0-6 are pre-shift, and 7 on are post-shift. It agrees when the best rate in each phase equals
+    the candidate's; any other result disagrees, and TUNED-FIXED then reads INCONCLUSIVE.
+  - **(5)** The reversal rate is read at K = 3 only. The id grammar holds 2K <= 8 slots, so K is at most 4 with
+    REDRAW (design section 5). E6.5's rider stands: above 0.2, the KEEP count goes back to A and B.
+  - **(9)** adds the descriptive `lock_in` reads of E4', and the spread w over decisions 7-12 (the claim gap, N32).
+  - The SDs are labelled "`cap4d`, G = 20, s = 6, pilot; rung 2 sizing at the claim stream's G by N32". Rung 3's
+    P = 0.5 rule (3a) is read on this pilot's prices.
+- **E7'.** E7 as written.
+- **E8'. The crossed check.** E8 as written, with worlds 200 + i and 200 + ((i + 1) mod 16).
+  - E8's limit stands: fresh sittings only.
+  - Added: E8 is computed separately on pre- and post-shift problems, each with E8's null, plants and 0.95 line.
+    E6.3's stop applies if either phase fails.
+- **Price.** 20 generations against `cap4r`'s 3 (154 ids against 18, and 19 decisions against 2) makes this pilot
+  roughly 7 to 10 times dearer per seed. E6.1's stop
+  (the coordinator rules affordability before any later reading) is where that is decided. It is not decided
+  here.
+
+## 20. Dated amendment N32 (2026-12-15, PRE-DATA, r1, CONFIRMED by A and B with folds): the claim stream on `cap4d`, restating 18b at s = 6
+
+N30 18b sized the claim stream by s = floor(G / 2) - 1 - N. Under the L-MET lever that form is not servable at
+its own numbers: s = 9 starves on half the measured worlds without REDRAW, and s = 8 starves on one (design
+section 3, construction counts). The design fixes the claim stream's shift at s = 6. The shift check's result
+carries to the claim stream only with the same lever and the same s (design section 4). This amendment restates
+18b's rows at s = 6. It changes no frozen rule: section 4's window, section 5's gap and 18b's rate rule stand.
+
+- **Fixing s.** The rule stays s + 1 + N <= floor(G / 2) with s >= N. With s fixed at 6, N <= 6. The largest
+  gap N = 6 needs floor(G / 2) = 13, so G is 26 or 27; this amendment takes G = 27, the larger G with
+  floor(G / 2) = 13. The summary window is its last 14 generations
+  (13-26), the gap is decisions 7-12, and the shift's last pre-shift generation is 6. G is set by this formula,
+  not by a world's reach.
+- **K.**
+  - K = 3: 2(27) + 3(26) = 132 ids, no REDRAW.
+  - K = 5: 2(27) + 5(26) = 184 ids. L-MET reaches 28-29 generations at K = 5 on the design's measured
+    worlds (28-30 on 200-223), so it is servable by count. But
+    `CAP_ROLES` has 3 KEEP slots, so K = 5 needs a built and red-tested slot table first (owed, item 3 below).
+  - K = 8: 2(27) + 8(26) = 262 ids, over the 236 ceiling. Not servable.
+  - K comes from the `cap4d` pilot's E6.5' (K = 3 only, by the grammar). So K = 3 unless that amendment rules
+    otherwise.
+- **The selector rate.** 18b's grid at N = 6 is {1/6, 0.2}: 0.15 is below 1/6, so it is dropped. r is the
+  smallest value that passes both halves of `lock_in`. If neither passes, the leak fallback comes by its own
+  dated amendment. The writable range on a `cap4d` claim stream is [1/6, 0.2]. 0.02 stays ruled out (18b).
+- **Rung 2's sentence** reads "after 6 generations to adapt".
+- **Rung 3.** At most floor(6 / (2W)) trials fit before the shift and floor(20 / (2W)) after (G = 27): 0 and 2 at
+  W = 5, 0 and 1 at W = 10, 1 and 3 at W = 3. Power is the rung 3 pilot's question, under section 9's INCONCLUSIVE (underpowered) rule, as
+  18c says.
+- **Claim worlds (owed, item 1).** A fresh block: never 0, 1, 100-123, 200-223 or 300-307.
+  - Each claim world gets a dated table commit with a role map WITHOUT REDRAW at s = 6, its proof and witness,
+    and its own G bound >= 27 under L-MET. A world short of 27 does not run and goes back to A and B. No world is
+    swapped.
+  - The map differs from the pilot's and the check's (no REDRAW). The carry rests on the lever and s only, as the
+    design says.
+- **Rows superseded.**
+  - 18b's K = 3 row (G = 39, s = 9, N = 9, r >= 1/9), its K = 5 row (G = 28, s = 7, N = 6) and its K = 8 row
+    (no admissible rate) are replaced by the lines above.
+  - 18c's "N = 9 (K = 3) or 6 (K = 5)" becomes N = 6.
+  - 18c's rung 3 counts become those above.
+  - 18e's 14b rows are restated:
+    - the claim stream's generation count: G = 27 at s = 6;
+    - the shift: s = 6 authored, lever L-MET, the before/after difference by the shift check and its pilot repeat;
+    - the selector's starting rate: the {1/6, 0.2} grid rule.
+  - 18e's section 10 row ("G <= 39 at K = 3") is restated to G = 27 at s = 6.
+  - 18e's section 3 range is restated to [1/6, 0.2].
+  - 18b's derivation of s from G is superseded on `cap4d` by s = 6.
+  - 18c's K = 8 leak-fallback sentence lapses: K = 8 is now unservable by count.
+  - 18d item 3 is edited to K = 3 only (the dated edit the design proposed).
+- **OWED before any rung 2-3 claim seed (added to section 10).**
+  1. The claim worlds and their no-REDRAW map.
+  2. The shift check signed, and the pilot's repeat agreeing.
+  3. A K = 5 slot table, if E6.5' asks for K = 5.
+  4. The `lock_in` read on the {1/6, 0.2} grid.
+  5. The co-primary after s as the design (section 4) states it, restated beside rung 2's sentence.
+  6. 18c's condition: the spread w shown inside decisions 7-12 on the `cap4d` pilot.
+
+Review (2026-12-15): lens A and lens B both CONFIRM WITH FOLDS on r0. All folds are in r1: A's 1-7 and B's 1-3.
+The decision was settled as both recommend, under the owner's rule of 2026-12-11. Lens B recomputed the reach on
+200-223 without REDRAW at s = 6: 39-41 generations at K = 3, 28-30 at K = 5, 7-21 at K = 8. It also found that
+s = 9 starves on 17 of 24 worlds and s = 8 on 2.
