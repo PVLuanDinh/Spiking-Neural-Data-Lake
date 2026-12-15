@@ -1551,7 +1551,7 @@ def _plant_parts(brain, seed, problem):
 
 
 # ---- counted D2 on cq.and (design 7l-7m; SEEDS.md lines 159/166 and 167) ------------------------------
-# D2-PC' block: line 167 (50468-50475) PROPOSED extended to 50468-50479 so that 8 seeds pass the label screen
+# D2-PC' block: SEEDS.md line 167, 50468-50479 (extended from 50468-50475 so that 8 seeds pass the label screen)
 CQ_PC_SEEDS = tuple(range(50468, 50480))
 CQ_FIXTURE = (9901, 9902, 9903)  # exposed dev seeds inside G3's SEED_BLOCK, never counted
 CQ_READ_N = 8
