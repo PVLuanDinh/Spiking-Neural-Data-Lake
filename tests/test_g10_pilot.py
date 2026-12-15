@@ -1,0 +1,139 @@
+"""G10 stream pilot runner, slice 1 (design g10-pilot-runner-DESIGN-1215 r2): pins, refusals and
+the LOOP A/A + redraw wrapper, on a fixture binder. No Brain."""
+
+import pytest
+
+from snn_data_lake.infra import brain_native_selfbuild as sb
+from snn_data_lake.instruments import g10_arms as ga
+from snn_data_lake.instruments import g10_pilot as gp
+
+
+def _run(tmp_path, spec=None, make=None, seed=53000):
+    spec = spec or gp.fixture_spec()
+    binders = {}
+
+    def default(arm, world):
+        binders[arm] = gp.FixtureLoopBinder(gp.RATE, best=0.03, shifted=0.15, shift_at=2)
+        return binders[arm]
+
+    out = gp.run_seed(spec, seed, make or default, lambda arm: str(tmp_path / f"{arm}.bin"))
+    return out, binders
+
+
+def test_the_arms_run_in_e3_order_and_only_loop_reads_aa_and_redraw(tmp_path):
+    out, binders = _run(tmp_path)
+    assert list(out["arms"]) == list(gp.ARMS) and out["world"] == 100 and out["void"] is None
+    made = [r["generation"] for r in out["arms"]["LOOP"] if r["id"]]
+    assert (
+        made and [r["generation"] for r in out["loop_reads"]] == made
+    )  # one pair per decision MADE
+    calls = binders["LOOP"].calls
+    for g in made:  # keep(g), then at begin(g + 1): aa then redraw, then the inner begin
+        i = calls.index(("keep", g))
+        assert calls[i + 1 : i + 4] == [("aa", g), ("redraw", g), ("begin", g + 1)]
+    for arm in gp.ARMS:
+        if arm != "LOOP":
+            assert not {c[0] for c in binders[arm].calls} & {"aa", "redraw"}, arm
+
+
+def test_nothing_is_pending_after_the_last_generation(tmp_path):
+    out, binders = _run(tmp_path)
+    last = gp.fixture_spec()["G"] - 1
+    assert out["arms"]["LOOP"][last]["id"] is None  # run_arm makes no decision there
+    w = gp.LoopReads(binders["LOOP"])
+    w.pending = ({}, {}, last)
+    with pytest.raises(gp.PilotRefused, match="never read"):
+        w.finish()
+
+
+@pytest.mark.parametrize(
+    "bad",
+    [
+        {"range": (0.01, 0.20)},
+        {"range": (0.02, 0.21)},
+        {"start": 0.05},
+        {
+            "range": ga.FIXTURE_RANGES[gp.RATE],
+            "start": ga.FIXTURE_INITIAL[gp.RATE],
+        },  # the likely leak
+    ],
+)
+def test_red_a_range_or_start_other_than_the_pilots_refuses_before_any_home(tmp_path, bad):
+    with pytest.raises(gp.PilotRefused, match="0.02, 0.2"):
+        _run(tmp_path, spec=dict(gp.fixture_spec(), **bad))
+    assert not list(tmp_path.glob("*.bin"))  # no arm archive was made
+
+
+def test_red_the_chooser_values_are_owed_on_both_real_specs(tmp_path):
+    for name in ("cap4r", "cap4d"):
+        with pytest.raises(gp.PilotRefused, match="OWED by a dated amendment"):
+            gp.check_spec(gp.SPECS[name])
+
+
+def test_the_runtime_range_is_the_pilots_and_the_tree_pin_is_put_back(tmp_path):
+    seen, starts = [], {}
+
+    def make(arm, world):
+        seen.append(sb._SETTINGS[gp.RATE])
+        b = gp.FixtureLoopBinder(gp.RATE, best=0.03)
+        inner = b.begin
+
+        def begin(values, generation):
+            starts.setdefault(arm, values[gp.RATE])
+            inner(values, generation)
+
+        b.begin = begin
+        return b
+
+    before = sb._SETTINGS[gp.RATE]
+    _run(tmp_path, make=make)
+    assert set(seen) == {gp.PILOT_RANGE} and sb._SETTINGS[gp.RATE] == before
+    assert starts == dict.fromkeys(gp.ARMS, gp.PILOT_START)  # every arm, FROZEN included
+
+
+def test_red_a_tree_pin_other_than_the_pilots_refuses(monkeypatch, tmp_path):
+    monkeypatch.setitem(sb._SETTINGS, gp.RATE, (0.01, 0.41))
+    with pytest.raises(gp.PilotRefused, match="the tree pins"):
+        _run(tmp_path)
+
+
+def test_red_seeds_outside_the_block_and_reserve_seeds_refuse(tmp_path):
+    with pytest.raises(gp.PilotRefused, match="reserve seed"):
+        _run(tmp_path, seed=53016)
+    with pytest.raises(gp.PilotRefused, match="not in the pilot's run block"):
+        _run(tmp_path, seed=52999)
+    spec = dict(gp.SPECS["cap4d"], chooser=dict(gp.FIXTURE_CHOOSER))
+    with pytest.raises(gp.PilotRefused, match="no dated board line"):
+        gp.world_of(spec, 1)
+    assert gp.world_of(gp.fixture_spec(), 53015) == 115
+
+
+def test_both_specs_name_the_first_16_stream_worlds():
+    for name in ("cap4r", "cap4d"):
+        gp.check_spec(dict(gp.SPECS[name], chooser=dict(gp.FIXTURE_CHOOSER)))
+
+
+def test_a_seed_void_ends_the_seed_for_every_arm_and_is_recorded(tmp_path):
+    def make(arm, world):
+        b = gp.FixtureLoopBinder(gp.RATE, best=0.03)
+        if arm == "LOOP":
+
+            def boom(values, generation):
+                raise RuntimeError("SEED VOID: an unjudged candidate is in the record")
+
+            b.begin = boom
+        return b
+
+    out, _ = _run(tmp_path, make=make)
+    assert out["void"]["arm"] == "LOOP" and "unjudged" in out["void"]["why"]
+    assert list(out["arms"]) == ["FROZEN"]  # nothing after the void is run
+
+
+def test_any_other_error_is_not_swallowed(tmp_path):
+    def make(arm, world):
+        b = gp.FixtureLoopBinder(gp.RATE, best=0.03)
+        b.cost = lambda values, g: 1 / 0
+        return b
+
+    with pytest.raises(ZeroDivisionError):
+        _run(tmp_path, make=make)
