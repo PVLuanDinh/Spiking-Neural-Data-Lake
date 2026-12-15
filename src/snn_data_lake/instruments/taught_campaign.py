@@ -98,6 +98,10 @@ def stimulus_texts(problem, seed, history=False):
     if problem.kind in ("i", "u", "us"):
         make = dc.history_text if history else dc.probe_text
         return sorted({make(it) for it in dc.ITEMS_I})
+    # 2.21.4: the `if` history text is the cue + probe selector's, fillers left out
+    if problem.kind == "if":
+        make = dc.history_if if history else dc.probe_text
+        return sorted({make(it) for it in dc.ITEMS_I})
     texts = dc.TEXTS_AII if problem.kind == "aii" else im.TEXTS
     return sorted(texts.values())
 
@@ -169,13 +173,21 @@ def make_reader(arm, problem, seed, *, h=H, lr=None, window=dc.HISTORY_WINDOW):
     if arm == "history":
         reader = Reader(learner(seed, lr=lr), history=True)
         reader.text = lambda turns: " ".join(t.text for t in turns[-window:])
+        if problem.kind == "if":  # 2.21.8 item 5: a SELECTOR (first + last turn), never a slice
+            reader.text = dc.history_select
         return reader
     history = arm.endswith("_history")
     if arm.startswith("presized"):
-        return Reader(presized_expansion(problem, h, seed, history=history, lr=lr), history=history)
-    if arm.startswith("ngsnn"):
-        return Reader(ngsnn_expansion(problem, h, seed, history=history, lr=lr), history=history)
-    raise ValueError(f"unknown arm {arm!r}")
+        reader = Reader(
+            presized_expansion(problem, h, seed, history=history, lr=lr), history=history
+        )
+    elif arm.startswith("ngsnn"):
+        reader = Reader(ngsnn_expansion(problem, h, seed, history=history, lr=lr), history=history)
+    else:
+        raise ValueError(f"unknown arm {arm!r}")
+    if history and problem.kind == "if":
+        reader.text = dc.history_select
+    return reader
 
 
 # distinct-from: substrate/chat_memory.py -- a chat turn's retrieval cue words
@@ -189,6 +201,10 @@ def constant_cue_reader(problem, seed):
     reader.text = lambda turns: " ".join(
         [dc.CUE[0], *(t.text for t in turns[-dc.HISTORY_WINDOW + 1 :])]
     )
+    if problem.kind == "if":  # 2.21.8 item 5: the selector with the cue turn replaced by CUE[0]
+        reader.text = lambda turns: (
+            dc.CUE[0] if len(turns) == 1 else f"{dc.CUE[0]} {turns[-1].text}"
+        )
     return reader
 
 

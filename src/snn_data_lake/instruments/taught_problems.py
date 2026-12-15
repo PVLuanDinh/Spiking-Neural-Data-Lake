@@ -57,8 +57,11 @@ RETRY_K = 3  # fresh budgets per problem lifetime, from new teaching only, never
 class Problem:
     """One G2 problem. `kind` selects the generator; `cell` the labelling for (i); `family` for C1-d / A_c1d."""
 
-    def __init__(self, pid, kind, *, cell=None, family=None, labelling=None, delay_turns=0):
+    def __init__(
+        self, pid, kind, *, cell=None, family=None, labelling=None, delay_turns=0, lead_in=None
+    ):
         self.id, self.kind, self.cell, self.family = pid, kind, cell, family
+        self.lead_in = lead_in  # c1d.lead's fixed label-free first turn (2.21.5)
         self.labelling = labelling
         self.intents = dc.LABELS
         self.delay_turns = int(delay_turns)
@@ -78,25 +81,29 @@ class Problem:
         if self.kind == "combo":
             parts, _ = dc.combo_partition(self.family, seed)
             return dc.combo_items(parts[split])
-        if self.kind in ("i", "u", "us"):
+        if self.kind in ("i", "u", "us", "if"):
             return dc.ITEMS_I
         return im.UV  # (ii) and A_ii
 
-    def _episode(self, item, label):
+    def _episode(self, item, label, fillers=()):
+        if self.kind == "if":  # 2.21.2: CUE, F fillers (given by the caller's stream), the probe
+            *context, probe = dc.episode_if(item, fillers)
+            return tuple(Turn(t, r, None) for t, r in context) + (Turn(probe[0], "probe", label),)
         if self.kind == "gen":
             return (Turn(pg.text(item), "probe", label),)
         if self.kind in ("i", "u", "us"):
             *context, probe = dc.episode_i(item)
             return tuple(Turn(t, r, None) for t, r in context) + (Turn(probe[0], "probe", label),)
         if self.kind == "combo":
-            return (Turn(dc.combo_text(self.family, item), "probe", label),)
+            lead = (Turn(self.lead_in, "context", None),) if self.lead_in else ()
+            return lead + (Turn(dc.combo_text(self.family, item), "probe", label),)
         texts = dc.TEXTS_AII if self.kind == "aii" else im.TEXTS
         return (Turn(texts[item], "probe", label),)
 
     def label(self, seed, item, pass_k=0, split="teach", read_index=0):
         if self.kind == "gen":
             return pg.label(item)
-        if self.kind == "i":
+        if self.kind in ("i", "if"):
             return dc.label_i(self.cell, item)
         if self.kind == "combo":
             return dc.combo_label(self.family, item)
@@ -117,6 +124,8 @@ class Problem:
             order = rng.sample(items, len(items))
             if us_teach is not None:
                 yield [self._episode(it, dc.LABELS[us_teach.getrandbits(1)]) for it in order]
+            elif self.kind == "if":
+                yield self._if_stream(seed, f"teach:{k}", order, [k] * len(order))
             else:
                 yield [self._episode(it, self.label(seed, it, pass_k=k)) for it in order]
 
@@ -145,11 +154,25 @@ class Problem:
             if self.kind == "us"
             else None
         )
+        if self.kind == "if":
+            order = [it for _ in range(PASSES) for it in rng.sample(items, len(items))]
+            passes = [k for k in range(PASSES) for _ in items]
+            return self._if_stream(seed, split, order, passes)
         for k in range(PASSES):
             for it in rng.sample(items, len(items)):
                 label = us[presentation] if us else self.label(seed, it, pass_k=k)
                 out.append(self._episode(it, label))
                 presentation += 1
+        return out
+
+    def _if_stream(self, seed, stream, order, passes):
+        """One stream's `if` episodes: the j-th episode of an item draws dc.filler_draw(F, seed, stream, item, j)."""
+        seen, out = {}, []
+        for it, k in zip(order, passes, strict=True):
+            j = seen.get(it, 0)
+            seen[it] = j + 1
+            fillers = dc.filler_draw(self.delay_turns, seed, stream, it, j)
+            out.append(self._episode(it, self.label(seed, it, pass_k=k), fillers))
         return out
 
     def presentations(self, seed, split):
@@ -174,6 +197,12 @@ PROBLEMS = {
     "ii.xor": Problem("ii.xor", "ii", labelling=im.label_xor),
     "ii.twin": Problem("ii.twin", "ii", labelling=im.label_twin),
     "aii": Problem("aii", "aii"),
+    **{
+        f"i.{cell}.f{f}": Problem(f"i.{cell}.f{f}", "if", cell=cell, delay_turns=f)
+        for cell in ("S1C0", "S1C1")
+        for f in dc.DELAYS
+    },
+    "c1d.lead": Problem("c1d.lead", "combo", family="c1d", lead_in=dc.LEAD_IN),
     "U": Problem("U", "u", delay_turns=1),
     "U_S": Problem("U_S", "us", delay_turns=1),
 }
@@ -260,6 +289,50 @@ def check_b9(predicate=None):
         "empty_read_raises": empty_raises,
     }
     return {"ok": all(conditions.values()), "conditions": conditions}
+
+
+# ---- 2.21.6: B3 for the varied-filler problems, and c1d.lead's equality with c1d ---------------------------
+def _if_streams(problem, seed, epochs):
+    yield from ((f"teach:{k}", e) for k, e in enumerate(problem.teach_epochs(seed, epochs)))
+    for split in ("validation", "future"):
+        yield split, problem.episodes(seed, split)
+
+
+def check_b3_if(problem, seed, epochs=2):
+    """In every stream the j-th episode of (0, p, q) and of (1, p, q) carry the same fillers (exact cue
+    balance), no filler is a cue, P or Q word, and every episode is F + 2 turns."""
+    fixed = {*dc.CUE, *dc.P_WORDS, *dc.Q_WORDS}
+    balanced = clean = length = True
+    for _stream, episodes in _if_streams(problem, seed, epochs):
+        by_cue = {}
+        for ep in episodes:
+            cue, probe = ep[0].text, ep[-1].text
+            fillers = tuple(t.text for t in ep[1:-1])
+            by_cue.setdefault((cue, probe), []).append(fillers)
+            clean &= not set(fillers) & fixed and set(fillers) <= set(dc.FILLERS_V)
+            length &= len(ep) == problem.delay_turns + 2
+        balanced &= all(
+            by_cue.get((dc.CUE[0], q)) == by_cue.get((dc.CUE[1], q)) for _c, q in by_cue
+        )
+    conditions = {"cue_balanced": balanced, "fillers_clean": clean, "length_f_plus_2": length}
+    return {"ok": all(conditions.values()), "conditions": conditions}
+
+
+def check_lead(seed):
+    """c1d.lead's probes and labels equal c1d's, episode by episode, after one fixed label-free lead-in turn."""
+    lead, c1d = PROBLEMS["c1d.lead"], PROBLEMS["c1d"]
+    same = True
+    for split in SPLIT_OFFSETS:
+        a, b = lead.construction_episodes(seed, split), c1d.construction_episodes(seed, split)
+        same &= len(a) == len(b) and all(
+            x[0] == Turn(dc.LEAD_IN, "context", None) and x[1:] == y
+            for x, y in zip(a, b, strict=True)
+        )
+    teach = all(
+        [e[1:] for e in x] == y and all(e[0].text == dc.LEAD_IN for e in x)
+        for x, y in zip(lead.teach_epochs(seed, 2), c1d.teach_epochs(seed, 2), strict=True)
+    )
+    return {"ok": same and teach, "conditions": {"splits_equal": same, "teach_equal": teach}}
 
 
 # ---- the budget (2.7, 2.15.6; B11) ------------------------------------------------------------------------
