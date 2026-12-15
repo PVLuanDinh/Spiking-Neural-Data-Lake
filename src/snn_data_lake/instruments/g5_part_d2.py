@@ -613,6 +613,7 @@ def grow_dev(seed, problem_id="ii.xor", *, units=135, epochs=1):
 # DEV value: the counted D2 amendment freezes w0, m_out, the parts' epochs and the teach count before 9520.
 Q_PARTS = ("ii.xor", "ii.twin")
 Q_ARMS = ("INTACT", "NEUTER", "RESET", "TSHUF")
+Q_W_IN = 0.0  # Q sees no text (cq.and design r1 item 3, lens B: 0.1 on all 52 lines = the same drive on every text)
 Q_W0 = (
     0.3  # reader B's probe: Q learns only from a nonzero start (|dw| 0.053 at 0.3 over 40 teaches)
 )
@@ -688,7 +689,7 @@ def _bind_q(brain, seed, *, w0=Q_W0, n_units=Q_UNITS, m_out=Q_M_OUT):
     ledger.open_problem(problem.id, problem.n_teach_codes(seed))
     first = 1 + max([r["unit_id"] for r in ledger.units()] or [-1])
     units = tuple(
-        GrownUnit(first + i, (0.1,) * 52, 0.5, 12, 1, (0.0,) * len(labels)) for i in range(n_units)
+        GrownUnit(first + i, (Q_W_IN,) * 52, 0.5, 12, 1, (0.0,) * len(labels)) for i in range(n_units)
     )
     admission = gl.make_admission(
         site=(0.5 / 14, 1.5 / 4),
