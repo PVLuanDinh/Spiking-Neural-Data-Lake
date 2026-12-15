@@ -189,3 +189,26 @@ Conditions, all built with reds in tests/test_g3_n39_unitless_join.py:
   a shared actor ("unit 0 is in the segment with no birth row"). This also blocked TRAIN growth under port.
 - F8 precondition: a unit-less actor joins only a population that already holds a learned half; two unit-less
   binds on an empty port home are refused by name (R8). Option (d) (a Brain-level empty learned half) not built.
+
+### r3 as built (A+B CONFIRM WITH CHANGES, folded)
+
+Mutants: removing F5, the rule compare, the sign compare, the out_band check or the F8 message each turns its red
+red; reverting the adapter's `segment`/`admit` turns R7 AND the carry e2e red (F6 reached by behaviour). Port
+off is byte-unchanged (segment_units/segment_feed equal units/feed, same order, on every call in the adapter
+and growth suites). Folds:
+- R9 rescoped: a unit-less composite is refused at the bind validation ("composite:") before any join; the
+  `_join` keyed-source line is kept as defence only and is NOT red-tested (F4's keyed half).
+- R8 split: the first unit-less bind founds the population; the second is the one refused by name.
+- Added reds: R6 (first admit after a unit-less join goes through `_g9_population_admit`, segment == [20],
+  population [0, 1, 20]); F3 restaging on a TRAIN admit (`admitted_onto`) and a TRAIN retire (`retired_onto`).
+- Recorded: F5 now runs on every join incl. restore/restaging; harmless while the t_post_g pin (15.0) holds,
+  but a new refusal path on replay if a window ever reaches 15. `own is not None or not own_units` is
+  redundant (kept, harmless).
+- For G10's pre-registration (claim integrity): (i) pin the sitting's posed reader rate equal to TRAIN's;
+  a refusal at the join is a failure of the sitting, never "no carry"; (ii) carry needs TRAIN to have bound
+  an actor holding units first; after a unit-less founder a later TRAIN bind is refused ("port actors hold
+  units"), a protocol failure, not a result.
+- Fixture fix in tests/test_g3_generated_growth_admission.py::test_admit_family_admits_a_solved_generated_actor:
+  its stub admit value was `{}`; B3 part 1's judge reads `value["problem_id"]` (the door always passes one),
+  so the stub now passes `{"problem_id": pid}`; the assertions are unchanged.
+- Regression (port, admit, served, engine suites): 393 pass before folds; after the folds only the 5 known taught-binding reds in test_engine_generation fail (they fail at 248df83f4). Found by the regression, not the lens: B3 part 1's .exam_copy marker made test_red_the_arm_home_must_be_unchanged_after_an_exam_sitting red (copy digest != arm). Fixed by home_digest(path, exam_copy=True): requires the marker, leaves it alone out; the test now also pins that the plain digest differs and that an arm home refuses exam_copy=True.

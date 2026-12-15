@@ -120,10 +120,9 @@ def test_r3_a_mismatched_out_band_is_refused_before_any_write():
 
 def test_r4_a_unitless_read_time_inside_a_shared_units_window_is_refused():
     """F5: a unit-less actor is checked against the POPULATION's windows (a unit whose window
-    reaches
-    the read time feeds exactly zero: carry claimed but empty). The door pins t_post_g at 15.0 and
-    every unit-holding actor checks its own windows, so this red plants a window-15 unit in a copy
-    of the population and calls the join directly."""
+    reaches the read time feeds exactly zero: carry claimed but empty). The door pins t_post_g at
+    15.0 and every unit-holding actor checks its own windows, so this red plants a window-15 unit
+    in a copy of the population and calls the join directly."""
     import copy
     import dataclasses
 
@@ -178,24 +177,92 @@ def test_r5_reopen_replays_the_unitless_bind_to_the_same_state():
 
 
 def test_r8_two_unitless_binds_on_an_empty_port_home_are_refused_by_name():
-    """F8 precondition: a unit-less actor joins only a population already holding a learned half."""
+    """F8 precondition: a unit-less actor joins only a population already holding a learned half.
+    The first unit-less bind founds the population; the second is the one refused, by name."""
     with _port_brain() as (brain, _):
+        assert _unitless(brain, problem_id="ii.xor") is not None
         with pytest.raises(PosedRefused, match="unit-less join needs a population with units"):
-            _unitless(brain, problem_id="ii.xor")
             _unitless(brain)
+        assert "ii.twin" not in brain._g9_actors
 
 
-def test_r9_a_unitless_keyed_source_is_refused():
-    """F4: the unit-less path adds no keyed (part:label) source; a composite holds units."""
-    from snn_data_lake.readout.posed_problem import PosedActor
-
-    src = inspect.getsource(PosedActor._join)
-    assert "a unit-less join adds no keyed source" in src
+def test_r9_a_unitless_composite_is_refused_at_the_bind():
+    """F4, keyed half: a unit-less composite never reaches the join -- the bind validation refuses
+    it first (lens fold: `_join`'s keyed-source line is kept as defence only, NOT red-tested)."""
     with _port_brain() as (brain, _):
         _bind(brain, n=2)
         labels = tuple(brain.brain._ixn.responses)
-        with pytest.raises(PosedRefused):
+        with pytest.raises(PosedRefused, match="composite:"):
             _unitless(brain, composite={"parts": ["ii.xor"], "labels": list(labels)})
+
+
+def _admit(brain, pid, uid, monkeypatch):
+    from test_g10_shared_admit import _live_true, _unit, _value_and_ticket
+
+    _live_true(monkeypatch)
+    value, ticket = _value_and_ticket(brain, pid, _unit(uid))
+    brain._g9_apply_source(value, ticket=ticket)
+    assert ticket.consumed
+
+
+def _open(problem_id):
+    from snn_data_lake.growth.growth_loop import BudgetValues, Ledger
+    from snn_data_lake.readout.taught_problems import PROBLEMS
+    from snn_data_lake.substrate import home
+
+    ledger = Ledger(home.knowledge_path(), BudgetValues(52, None))
+    ledger.open_problem(problem_id, PROBLEMS[problem_id].n_teach_codes(0))
+    return ledger
+
+
+def test_r6_the_first_admit_after_a_unitless_join_is_a_shared_admit_of_only_the_new_unit(
+    monkeypatch,
+):
+    from snn_data_lake.engine.brain import Brain
+
+    seen, real = [], Brain._g9_population_admit
+    monkeypatch.setattr(
+        Brain,
+        "_g9_population_admit",
+        lambda self, actors, value, born: (
+            seen.append(value["problem_id"]) or real(self, actors, value, born)
+        ),
+    )
+    with _port_brain() as (brain, _):
+        _bind(brain, n=2)
+        _unitless(brain)
+        _open("ii.twin")
+        _admit(brain, "ii.twin", 20, monkeypatch)
+        b = brain._g9_actors["ii.twin"]
+        assert seen == ["ii.twin"]
+        assert b.segment_ids() == [20] and [u.unit_id for u in b.segment_units()] == [20]
+        assert [u.unit_id for u in brain._g9_population.units] == [0, 1, 20]
+        assert b.port.rows is brain._g9_actors["ii.xor"].port.rows
+
+
+def test_f3_a_train_admit_restages_the_unitless_actor_on_the_grown_population(monkeypatch):
+    """admitted_onto (attach=True) on the unit-less path: TRAIN grows while the served actor holds
+    nothing; the unit-less actor stays shared, holds nothing, and reads the grown population."""
+    with _port_brain() as (brain, _):
+        _bind(brain, n=2)
+        _unitless(brain)
+        _admit(brain, "ii.xor", 20, monkeypatch)
+        b = brain._g9_actors["ii.twin"]
+        assert b.shared and b.population is brain._g9_population and b.segment_ids() == []
+        assert [u.unit_id for u in b.population.units] == [0, 1, 20]
+        assert b.port.rows is brain._g9_actors["ii.xor"].port.rows
+
+
+def test_f3_a_train_retire_restages_the_unitless_actor(monkeypatch):
+    """retired_onto (attach=True) on the unit-less path."""
+    with _port_brain() as (brain, _):
+        ledger, _, _ = _bind(brain, n=2)
+        _unitless(brain)
+        assert brain.retire_posed_unit("ii.xor", 0, ledger=ledger) is None  # None = retired
+        b = brain._g9_actors["ii.twin"]
+        assert [u.unit_id for u in b.population.units] == [1]  # unit 0 left the population
+        assert b.shared and b.population is brain._g9_population and b.segment_ids() == []
+        assert b.port.rows is brain._g9_actors["ii.xor"].port.rows
 
 
 def test_f2_the_episode_view_is_a_named_classmethod_not_a_bare_new():

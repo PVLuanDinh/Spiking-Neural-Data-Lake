@@ -318,10 +318,17 @@ def apply_settings(brain, settings, dotted):
     getattr(importlib.import_module(mod), fn)(brain, settings)
 
 
-def home_digest(path):
-    """sha256 over every file's relative path and bytes under `path` (the arm's home)."""
+def home_digest(path, *, exam_copy=False):
+    """sha256 over every file's relative path and bytes under `path` (the arm's home). exam_copy=True
+    (G10 N39 B3): `path` is an exam copy, which must hold the `.exam_copy` marker; the marker alone is
+    left out, so the copy's digest equals its arm's."""
+    skip = None
+    if exam_copy:
+        skip = Path(path) / EXAM_COPY_MARKER
+        if not skip.is_file():
+            raise EngineRefused("home_digest(exam_copy=True): no .exam_copy marker")
     h = hashlib.sha256()
-    for f in sorted(p for p in Path(path).rglob("*") if p.is_file()):
+    for f in sorted(p for p in Path(path).rglob("*") if p.is_file() and p != skip):
         h.update(str(f.relative_to(path)).encode() + b"\0" + f.read_bytes())
     return h.hexdigest()
 

@@ -937,6 +937,15 @@ class GrownReturnPort:
         other._episode_init()
         return other
 
+    @classmethod
+    def episode_view(cls, learned):
+        """An episode view of this kind on a learned half, for an actor that holds no units of its
+        own (G10 N39 B3 r3 (a): the unit-less join reads the population through the one port kind)."""
+        other = object.__new__(cls)
+        other._learned = learned
+        other._episode_init()
+        return other
+
     def eligible_circuits(self):
         """Explicit G6-facing source-owned identities, not a whole-Brain census."""
         return tuple(

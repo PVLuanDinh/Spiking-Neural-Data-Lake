@@ -2605,7 +2605,7 @@ class CanonicalGrowthAdapter:
     @property
     def segment(self):
         _, actor = self._require_engine()
-        return tuple(actor.units)
+        return tuple(actor.segment_units())  # the actor's own segment (= all, flag off)
 
     def admit(self, units, labels, ticket):
         """G3/G7: actual ticket and durable births precede actor installation."""
@@ -2623,7 +2623,7 @@ class CanonicalGrowthAdapter:
                 and {r["unit_id"] for r in labels} == {u.unit_id for u in new},
                 "exact actual G7 batch identities required",
             )
-            complete = tuple((*actor.units, *new))
+            complete = tuple((*actor.segment_units(), *new))
             born = owner._g9_birth_records()
             _need(
                 all(u.unit_id in born for u in complete),
@@ -2634,7 +2634,7 @@ class CanonicalGrowthAdapter:
                 all(r["problem_id"] == self.problem.id for r in births),
                 "different posing birth owner",
             )
-            feed = copy.deepcopy(actor.feed)
+            feed = copy.deepcopy(actor.segment_feed())
             attachments = copy.deepcopy(actor.factory["attachments"])
             # projections are frozen before any id is minted, so they are keyed by the unit's ORDINAL
             # among this problem's immortal births (0 = its first), not by its lake-unique id
