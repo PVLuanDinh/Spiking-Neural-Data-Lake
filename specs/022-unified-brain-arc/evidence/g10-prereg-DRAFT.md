@@ -1808,3 +1808,15 @@ None and LOOP proposes no `selfbuild.*` id. (4) The one-entry-menu flag (read ha
 
 Review (2026-12-15): lenses A and B, CONFIRM WITH CHANGES on r0 (Q1 one rate, Q2 step 0.1, Q3 ranges stay OWED
 for the pilot); every change folded in r1. Settled as both recommend, under the owner's rule of 2026-12-11.
+
+
+## 23. The runner's two named-commit lines (2026-12-15, PROPOSED for A and B; runner design section 9)
+
+The pilot runner opens E6.2 onward only with `--priced SHA`, and E6.8 only with `--effect SHA`. Each SHA must be
+an ancestor of HEAD, and its own diff against its parent must ADD a line to this file that begins:
+
+- `AFFORDABILITY RULING (dated YYYY-MM-DD)`, followed by the coordinator's ruling on E6.1's prices;
+- `| 14b CLAIMED EFFECT (dated YYYY-MM-DD)`, a 14b table row giving the claimed effect.
+
+Prose that only mentions affordability or a claimed effect, as E6 itself does, does not open either step. No
+such line exists yet.

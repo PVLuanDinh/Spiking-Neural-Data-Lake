@@ -215,3 +215,29 @@ REGIONS, `run_selfchecks.py`, `dormancy_gate.py` EXEMPT).
 - **SHAM-RANDOM (B5).** With `judged=False`, an equivalent check stands: every SHAM-RANDOM candidate has its own
   shadow-verdict line (E5.4).
 - **Slots (B6).** KEEP and REDRAW ids are 10g + slot, as `CAP_ROLES`.
+
+
+## 9. Slice 2 as built (2026-12-15; code PR 86 `6722c4f4`, folds `dfbefb62`; lens A and B round 1 CONFIRM WITH FOLDS)
+
+`read(spec, results, priced=, effect=, repo=)` walks E6.1-E6.9 with design 7 A1's scopes. Real rows refuse until
+`E5_SHOWN`, `E8_BUILT`, `LIVENESS_BUILT` and `PRICE_BUILT`; fixture rows read to the first OWED or HALT. A
+fixture read therefore ends at E6.3 (E8 OWED). The A/A margin is computed before any step (design 8 A2).
+
+Round 1 folds: `--priced`/`--effect` match a fixed dated line form added by the named commit against its own
+parent, in a full clone (prereg section 23); paired SD and correlation use the pairwise forms, so no mean of
+anything is computed; E6.5 with no A/A rows is OWED; PRICE keeps A/A and redraw CPU apart; the weight spread
+prints per decision. 28 reds; nine mutations of the read each killed.
+
+**OWED in E6.7.** G: no producer records replay ticks asked per generation (B3), and three of its readings have
+no dated rule: what "trends up" means, which base ticks are "reserved", and whether replay pools FROZEN and LOOP.
+E6.7 reads B, then stops OWED.
+
+**Author's readings, for A and B to confirm or replace (each becomes a dated line).**
+1. Positive control (E6.2) pools every arm's EXAM, `keep-before` and `keep-after` sittings (not A/A, redraw or
+   live), using the run's `solved` flag at the scorer's presentation cap.
+2. B (E6.7) pools every FROZEN and LOOP sitting, A/A and redraw sittings included, as E6.7 says "all pilot
+   sittings". The alternative is EXAM and KEEP sittings only.
+3. The summary window (E6.8) is the last ceil(G/2) generations, numbered from 0; an EXAM row outside 0..G-1 refuses.
+4. E6.8's solved rate is the `solved` flag, at the presentation cap. Section 4 says "within the tick budget B",
+   and B only exists after E6.7.
+5. Selection CPU (E6.8) prints LOOP's examinee-side CPU on KEEP sittings. Fork `cpu_s` is NOT RECORDED (B3).
