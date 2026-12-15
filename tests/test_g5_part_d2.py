@@ -34,13 +34,15 @@ def test_the_planted_block_and_unknown_seeds_are_refused():
 
 
 @pytest.mark.pool
-def test_pd_p2_planted_control_is_met_on_a_fixture_seed_and_each_arm_has_teeth():
+def test_pd_p2_chat_channel_is_inert_after_p11b():
+    """Dated 2026-12-15 (PR 89 33711a2d = main bd479a81 P11b): an input that names no problem is answered by
+    G0's learned route alone, so a planted return no longer reaches the chat answer. PD-P2's MET stands at
+    its own head 6b722b36 (seeds 11464-11471 spent); the chat channel is NOT APPLICABLE from here on."""
     rec = d2.planted_seed(d2.FIXTURE_SEEDS[1])
     assert rec["return_learned"] and rec["before_teach"] == rec["baseline"]
     a = rec["answers"]
-    assert a["INTACT"] == rec["target"] != rec["baseline"]
-    assert a["NEUTER"] == a["ZERO"] == a["LATE"] == rec["baseline"]
-    assert rec["met"] and d2.read_pd_p2([rec])["PD-P2"] is True
+    assert a["INTACT"] == a["NEUTER"] == a["ZERO"] == a["LATE"] == rec["baseline"]
+    assert not rec["met"] and d2.read_pd_p2([rec])["PD-P2"] is False
 
 
 def _births():

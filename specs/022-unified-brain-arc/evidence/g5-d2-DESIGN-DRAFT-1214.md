@@ -829,6 +829,49 @@ re-pinned. When counted D2 is ready:
   certified form;
 - the exact citation "second attempt; K=2 NOT RELEASED on 50452-50459 (SEEDS.md line 162)";
 - G3's seven conditions and its disclosures (the author knew 9901's spends; the (h) point 10 refusal is not built).
+## 7i. Amend Q's parts, or wait? Settled: hold D2 and start an order-carrying-code row (2026-12-15, two fresh lenses)
+
+**Input.** The reader owner's gap note (PR 93 bce281c30, docs/handoff/readout-encoding/event-reader-gap-1215/GAP-1215.md)
+gives two causes:
+- posed binds teach by scalar reward, which locks E.S1 onto one answer. With label teaching (label_margin_v1),
+  ii.twin reaches 1.0 on 9901-9903;
+- ii.xor is a word-order problem, and E.S1 drops order.
+
+The 7g release needs both parts to pass.
+
+**Ruling (plan lens; the code lens's facts agree): (B).** Counted D2 is held: PD-R4 is NOT READABLE (not NOT MET), and
+9520-9543 stay unspent. An order-carrying-code row is opened, owned by the reader/T131 thread.
+- **(A) cannot be a PD-R4 read under the frozen plan.** No second G3-grown part exists: CANONICAL_PROBLEMS is ii.xor,
+  ii.twin and c1d (growth_loop.py:1491), and c1d is Q itself. G3 already ruled against adapting i.S0C1 (5c). With one
+  plain part, a born-constructed Q and a label-taught ii.twin, almost nothing grown remains. 7d(b) places that next to
+  D2-PC, so it needs its own row, not PD-R4.
+- **Code-lens facts that bind any later D2 amendment:**
+  - **c1d's label does not depend on its parts.** It is p^q over c1d's own P/Q words (taught_problems.py:88-94), and
+    the parts are paired with Q's events only by index. On 9901-9903, all 8 (xor label, twin label, c1d label)
+    combinations occur. So a MET can show only that the return CHANGES Q's answer, never that it HELPS. Every D2
+    amendment must say this. A composite whose label is built from its parts' answers would need new problem code
+    and a G3 ruling; that is noted for the plan owner, not built here.
+  - **ii.twin is order-only too.** Every item has the same 4 words. Its 1.0 under label teaching comes from small
+    differences in the reservoir's recurrent activity, not from which words appear. It is also a read of taught items:
+    ii.twin has no held-out split, so this is disclosed. The order-carrying row therefore matters for both parts.
+- **What the new row must carry:**
+  - the cause (order-only problems; E.S1 drops order);
+  - the proposed code, with labels never reaching it;
+  - pre-data reds:
+    - the four ii.xor orders give distinct held percepts on 9901-9903;
+    - release (a)-(d) passes for BOTH parts under the posed path's teaching form (label_margin_v1 named);
+    - the shuffled twin is grown with `shuffle_labels=True`;
+  - its own seed block;
+  - 7d's reader-change duties: the same reader in every arm, disclosure, and a re-run of 7c's door-parity check;
+  - a fresh D2-PC block (PC.3: a reader change voids D2-PC's reach).
+- **What the later D2 amendment must carry:**
+  - the reader, its hash and its teaching form;
+  - "label-taught parts earn no connection-5 credit";
+  - the narrowing reworded to "(ii.xor, ii.twin, grown by G3, label-taught by the posed reader)", with the rest of
+    7a's text kept;
+  - the "changes, not helps" disclosure above.
+- **Optional, uncounted.** A dev probe of the gate's other clauses (dw, TSHUF material, INTACT != RESET) with ii.twin
+  label-taught, on 9901-9903 only, once PR 93's label teaching is in this stack.
 
 ## 5a. Review record
 
