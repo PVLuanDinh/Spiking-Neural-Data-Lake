@@ -1297,10 +1297,24 @@ JOIN_BOARD_CLAIM = {
     "sha256": "209eb45596253df0ae4a2824b353fcef82c5b4ab79466a6064faf38e9d4baecd",
 }
 
+#: DATED 2026-12-15 (G10 prereg N39 B2, section 28, docs PR 92 db0d693d1; reviewers A and B, A's route): the
+#: G10 cap4d served-sitting RUN block. G10 run seeds (each a boot seed: learner, factory, home) are claimed
+#: inside it by later dated board lines. Accepted only when the caller hands it to `pose_taught` as
+#: `allowed_block`; every default stays G3's block, so G3's own callers refuse a G10 seed. The admission seed
+#: stays in SEED_BLOCK (make_admission's default).
+G10_RUN_BLOCK = (880000, 881000)
+G10_BOARD_CLAIM = {
+    "file": "memory/archive/sndl-board-live/SEEDS.md",
+    "line": 170,
+    "time": "2026-12-15T14:38:27Z",
+    "sha256": "3ff8fad7aaf714694b3badb3cb068e296102e47782763bef7661df9a89c2d5d6",
+}
+
 
 def seed_block(allowed_block=SEED_BLOCK):
-    """The [lo, hi) block a seed guard checks: G3's, or the one named second block. Anything else is refused."""
-    if allowed_block not in (SEED_BLOCK, JOIN_CONTRAST_BLOCK):
+    """The [lo, hi) block a seed guard checks: G3's, or a named dated block (the join contrast's, G10's run
+    block). Anything else is refused."""
+    if allowed_block not in (SEED_BLOCK, JOIN_CONTRAST_BLOCK, G10_RUN_BLOCK):
         raise ValueError(f"REFUSED: {allowed_block!r} is not a registered seed block")
     return allowed_block
 
