@@ -114,7 +114,21 @@ def test_a_served_sitting_booted_in_the_g10_block_without_the_block_is_refused(r
 
 
 def test_a_g3_seed_with_the_g10_block_named_is_refused(root, monkeypatch):
-    """R8: the G10 block names G10's seeds only: a G3 boot seed under it refuses."""
+    """R8: the G10 block names G10's seeds only: a G3 boot seed under it refuses, naming the block
+    it checked (lens A fold)."""
     _opened(monkeypatch)
-    with pytest.raises(ValueError, match="SEED_BLOCK"):
+    with pytest.raises(ValueError, match="seed block 880000-880999"):
         _sit_at(root, monkeypatch, 9900, "test_g3_n39_seed_block:_g10_pose")
+
+
+def test_make_admission_refuses_the_g10_run_block():
+    """Lens A fold (R8): the admission seed stays in SEED_BLOCK; make_admission never takes the run
+    block, even when a caller names it."""
+    with pytest.raises(ValueError, match="admission seed stays in SEED_BLOCK"):
+        gl.make_admission(
+            site=(0.5 / 14, 1.5 / 4),
+            centre_um=(0.0, 0.0),
+            density_per_mm2=DENSITY_FIXTURE_PER_MM2,
+            seed=G10_SEED,
+            allowed_block=gl.G10_RUN_BLOCK,
+        )
