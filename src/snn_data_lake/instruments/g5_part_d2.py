@@ -86,27 +86,36 @@ def _packets(context):
     return sorted(packets), packets
 
 
-def _same_packet(a, b):
-    return set(a) == set(b) and all(
-        len(a[u]) == len(b[u])
-        and all(abs(x - y) <= TIE_TOL for x, y in zip(a[u], b[u], strict=True))
-        for u in a
+def _weights_differ(a, b):
+    """Two packets differ in CONTENT iff some unit present in both carries different weights (count, or a
+    value beyond TIE_TOL). A unit present in one slot only is not counted: on a grown population that is
+    which units were born by then, not learned content (r3 review fold)."""
+    return any(
+        len(a[u]) != len(b[u])
+        or any(abs(x - y) > TIE_TOL for x, y in zip(a[u], b[u], strict=True))
+        for u in set(a) & set(b)
     )
 
 
-def time_shuffle(context):
-    """-> (context, receipt): the time-shuffled return (D.6). Each event's packet (the arrivals it left, by
-    unit and weight) is moved to the time slot of the event floor(n/2) further on, circularly. Same units,
-    same weights per unit, same count; only WHICH event's time carries them changes. Refuses with fewer
-    than two event slots, or when under TSHUF_FLOOR of the slots change content (an immaterial shuffle is
-    a disguised INTACT, never a control). The receipt checks delivered == expected per unit."""
+def time_shuffle(context, delays=None):
+    """-> (context, receipt): a time-shuffled return on the CHAT channel (instrument-side: the published
+    context is rearranged at read time; no twin is taught). Each event's packet (the arrivals it left, by
+    unit and weight) is moved to the time slot of the event floor(n/2) further on, circularly.
+
+    ASSUMPTION, checked: an event slot is one distinct arrival time, which holds only when every return row
+    has the same delay (`delays`, the port rows' delays; more than one value refuses). Refuses with fewer
+    than two slots, or when under TSHUF_FLOOR of the slots change content by `_weights_differ`. The
+    receipt re-reads the output: every slot holds exactly its source packet, the set of times and the
+    arrival count are unchanged."""
+    if delays is not None and len(set(delays)) > 1:
+        raise D2Refused(f"TSHUF: return rows have {len(set(delays))} delays; a slot is not one event")
     slots, packets = _packets(context)
     n = len(slots)
     if n < 2:
         raise D2Refused(f"TSHUF: {n} event slot(s); a shuffle needs at least two")
     k = n // 2
     moved = {slots[i]: packets[slots[(i + k) % n]] for i in range(n)}
-    changed = sum(not _same_packet(moved[t], packets[t]) for t in slots)
+    changed = sum(_weights_differ(moved[t], packets[t]) for t in slots)
     f_material = changed / n
     if f_material < TSHUF_FLOOR:
         raise D2Refused(
@@ -119,10 +128,14 @@ def time_shuffle(context):
         for uid, ws in moved[t].items():
             by_unit[uid].extend([t, w] for w in ws)
     out["afferents"] = [[uid, sorted(by_unit[uid])] for uid, _ in out["afferents"]]
-    expected = {uid: sorted(float(w) for _, w in pairs) for uid, pairs in context["afferents"]}
-    delivered = {uid: sorted(w for _, w in by_unit[uid]) for uid in by_unit}
-    if delivered != expected:
-        raise D2Refused("TSHUF: delivered weights per unit differ from the expected ones")
+    got_slots, got = _packets(out)
+    count = sum(len(p) for _, p in context["afferents"])
+    if (
+        got_slots != slots
+        or any(got[t] != moved[t] for t in slots)
+        or sum(len(p) for _, p in out["afferents"]) != count
+    ):
+        raise D2Refused("TSHUF: the delivered packets are not the expected shifted packets")
     receipt = {"slots": n, "shift": k, "changed": changed, "f_material": f_material}
     return out, receipt
 
@@ -262,11 +275,11 @@ def arm_answers(brain, actor):
     ixn._g9_context = late_delivery(learned)
     out["LATE"] = ixn.route_text(QUERY)
     try:  # REPORTED only: never part of PD-P2's frozen MET rule (amendment D2-PD-P2 P2.1)
-        shuffled, receipt = time_shuffle(learned)
+        shuffled, receipt = time_shuffle(learned, [r["delay"] for r in actor.port.rows])
         ixn._g9_context = shuffled
         out["_tshuf"] = {"answer": ixn.route_text(QUERY), **receipt}
-    except D2Refused as exc:
-        out["_tshuf"] = {"answer": None, "refused": str(exc)}
+    except Exception as exc:  # reported only: a TSHUF failure never touches the seed's MET record
+        out["_tshuf"] = {"answer": None, "refused": f"{type(exc).__name__}: {exc}"}
     brain._g9_publish_context(actor)
     if ixn.route_text(QUERY) != out["INTACT"]:
         raise D2Refused("republishing the learned context did not restore the INTACT answer")
@@ -363,13 +376,13 @@ def planted_seed(seed):
     return rec
 
 
-GROW_DEV_SEEDS = (9900,)  # G3's fixture brain seed (tests/test_one_grower_t6b.py), already exposed
+GROW_DEV_SEEDS = (9900,)  # exposed, G3 namespace: G3's fixture brain seed (tests/test_one_grower_t6b.py)
 
 
 def counted_d2_blockers(problem_id, seeds):
     """-> the reasons G3's taught path cannot grow `problem_id` on `seeds` today (empty = none). Design
-    sec 5 item 5: the canonical adapter accepts only CANONICAL_PROBLEMS and seeds inside SEED_BLOCK (or
-    the join contrast's named block), so counted D2 (i.S0C1 on 11430-11455) needs G3's amendment first."""
+    sec 5 item 5: the canonical adapter accepts only CANONICAL_PROBLEMS and, by default, seeds inside
+    SEED_BLOCK (the join contrast's block is accepted only from that contrast's own caller), so counted D2 (i.S0C1 on 11430-11455) needs G3's amendment first."""
     from snn_data_lake.growth import growth_loop as gl
 
     why = []

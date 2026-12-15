@@ -116,41 +116,66 @@ Every PD-R4 contrast compares R with R, so no contrast is tilted by the reader. 
 
 ## 5b. Status of the owed items (2026-12-15, after the PD-P2 amendment; nothing here is a D2 claim)
 
-1. **Time-shuffled return: BUILT, reported only** (`time_shuffle`, commit 4abbfa38).
-   - Event slots are the distinct arrival times in the published context; each slot holds the packet one teach event
-     left. Every packet moves to the slot floor(n/2) further on, circularly.
-   - It refuses with fewer than 2 slots, or when f_material < 0.20 (TIE_TOL 1e-6, absolute). Its receipt checks
-     delivered == expected weights per unit.
-   - A constructed red shows it is not a disguised neuter on `grown_code.latency` (INTACT fires unit 0, TSHUF unit 1,
-     NEUTER neither).
-   - On the PD-P2 construction it refuses as immaterial: all three teach packets are identical, so that construction
-     cannot test TSHUF. The Brain-level planted case on 11488-11495 (board line 157) needs a construction whose events
-     leave different packets.
-   - Open question for the reviewers: TIE_TOL is absolute, and the planted return weights are about 1e-15. A packet that
-     differs only at that scale reads as the same packet. A relative tolerance may be needed before 11488-11495.
-   - TSHUF is not in PD-P2's MET rule.
+**PD-P2's code stays pinned.** PD-P2 runs from a clean worktree at 6b722b36, where `g5_part_d2.py` hashes to
+3187814c...3814 as amendment D2-PD-P2 pins it. The commits after 6b722b36 change that file, so its hash changes too,
+and the PD-P2 record gains a `tshuf_reported` field. They are therefore NOT PD-P2's code, and no later head may be
+used for 11464-11471.
+
+1. **Time shuffle: a CHAT-CHANNEL stand-in, reported only** (`time_shuffle`, commits 4abbfa38 and r3 folds).
+   - It rearranges the published chat context at read time. It is not the twin replay that item 1 of section 5 asks
+     for: no twin is taught. Two things are still OWED:
+     - the reviewers' ruling on whether an instrument-side rearrangement stands;
+     - a posed-channel shuffle.
+   - It cannot serve as PD-R4's time-shuffle contrast, because PD-R4 decides on the posed re-attempt (section 4), and
+     that channel cannot take a shuffled return today (item 2).
+   - How it works:
+     - An event slot is one distinct arrival time. That holds only if every return row has the same delay, so it
+       refuses when the port rows carry more than one delay.
+     - Each slot's packet moves to the slot floor(n/2) further on.
+     - Materiality counts only weight differences on units present in both slots, at TIE_TOL 1e-6 absolute. A unit
+       present in one slot only is which units were born by then, not learned content. Below 0.20 it refuses.
+     - The receipt re-reads the output: each slot equals its source packet, and the times and count are unchanged.
+   - Constructed red: INTACT fires unit 0, TSHUF fires unit 1, NEUTER fires neither (`grown_code.latency`). A shuffle
+     can put an arrival at a time before its target unit was born. This is disclosed, not corrected.
+   - On the PD-P2 construction it refuses as immaterial, because the three packets are identical. 11488-11495 (board
+     line 157) needs a construction whose events leave packets of different weight.
+   - Open question for the reviewers: should materiality be judged by EFFECT (the shifted packet's contribution
+     against the unit's threshold within its window), or should it require a planted case where TSHUF differs from
+     both INTACT and NEUTER? A purely relative tolerance would count packets that differ at about 1e-15 as material
+     without showing they change anything. The absolute 1e-6 fails safe: it refuses rather than passing.
 2. **Posed-channel positive control: NOT BUILT.** The posed effect refuses `delivered` on a non-composite actor
-   (`posed_problem.py:2553`), and a read is learning-off, so it neither moves the clock nor leaves arrivals. A posed
+   (`posed_problem.py:2553`). A read is learning-off, so it neither moves the clock nor leaves arrivals. A posed
    re-attempt that reads a shuffled or neutered return therefore needs a schema op inside the posed effect, which is
    the G9 / posed owner's to build. Block 11526-11533 (board line 158) waits on it.
-3. **Feed-neuter switch: NOT BUILT, same cause.** The only lever is bind-time `w_feed`. A FEED0 twin (bound with zero
-   feed and taught the same way) is the instrument-side option, if the reviewers rule that it stands.
-4. **G3's reuse record:** still absent; the secondary is NOT MEASURABLE.
-5. **Growth-loop driver: BUILT, dev only** (`grow_dev`, `counted_d2_blockers`).
-   - It grows through G3's own taught path (`Grower.pose_taught` -> GrowthLoop -> CanonicalGrowthAdapter, BATCH9, k 8,
-     diagnosis off) on a throwaway Brain. It then applies `strict_targets` to the birth rows and reads the arms, TSHUF
-     and the posed re-attempt.
-   - Dev measure, on the exposed fixture seed 9900, ii.xor, 1 epoch:
-     - 45 units grown, 45 birth rows, 45 strict targets, state UNSOLVED;
-     - 540 arrivals in 20 event slots;
-     - TSHUF material (f 1.0);
+3. **Feed-neuter switch: NOT BUILT, for the same reason.** The only lever is bind-time `w_feed`. A FEED0 twin (bound
+   with zero feed and taught the same way) is the instrument-side option, if the reviewers rule that it stands.
+4. **G3's reuse record:** still absent, so the secondary is NOT MEASURABLE.
+5. **Growth-loop driver: a DEV SCAFFOLD on a stand-in problem** (`grow_dev`, `counted_d2_blockers`). The owed driver for
+   i.S0C1 does NOT exist, because G3's path refuses it (finding below).
+   - The scaffold grows through G3's taught path (`Grower.pose_taught` -> GrowthLoop -> CanonicalGrowthAdapter, BATCH9,
+     k 8, diagnosis off) on a throwaway Brain. It then reads `strict_targets` on the birth rows, the arms, TSHUF and the
+     posed re-attempt.
+   - On seed 9900 (exposed, G3 namespace), ii.xor, 1 epoch:
+     - 45 units, 45 birth rows, 45 strict targets, state UNSOLVED;
+     - 540 arrivals in 20 slots;
+     - every return weight still 0.2 (the return did not learn), so TSHUF refuses as immaterial;
      - every arm gives the same chat answer on QUERY;
-     - posed re-attempt 0.0 for both INTACT and NEUTER;
-     - about 13 s to grow and 4.5 s to read, 17.5 s wall per seed.
-   - **FINDING (blocks counted D2):** G3's taught path refuses counted D2 as registered. `CANONICAL_PROBLEMS` is ii.xor,
-     ii.twin and c1d, so i.S0C1 is refused. `SEED_BLOCK` is [9000, 10000), with the join block as the only other block,
-     so 11430-11455 is refused. Counted D2 needs G3's dated amendment (a registered problem and a named block), or a D2
-     amendment that moves P and the seeds. `counted_d2_blockers` reports both conditions.
+     - posed re-attempt 0.0 for both INTACT and NEUTER.
+
+     **This is a floor, not a dev reading.** The return showed no effect on a grown population at this setting.
+     12-18 s per seed, which says nothing about i.S0C1's cost.
+   - **FINDING (blocks counted D2):** G3's taught path refuses counted D2 as registered.
+     - `CANONICAL_PROBLEMS` is ii.xor, ii.twin and c1d, so i.S0C1 is refused.
+     - The adapter's default block is `SEED_BLOCK` [9000, 10000); the join contrast's block is accepted only from its
+       own caller. So 11430-11455 is refused.
+
+     The honest options:
+     - (a) G3's dated amendment adds i.S0C1 (after its own C16-style pass) and names a D2 block, as the join block
+       was named.
+     - (b) A D2 amendment moves P to c1d or ii.twin and the seeds into a G3-registered block. That gives up D.4's S0C1
+       cell, and the amendment must say so as a narrowing.
+
+     `counted_d2_blockers` reports both conditions.
 6. The dated amendment for counted D2 is still owed.
 
 ## 5a. Review record

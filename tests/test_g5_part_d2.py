@@ -173,17 +173,28 @@ def test_a_seed_that_raises_inside_its_brain_is_a_not_met_record(monkeypatch):
 
 def _ctx():
     # two teach events: event A (t=-1) left unit 0 a strong arrival, event B (t=-40) left unit 1 one
+    # (both units arrive in both events; only weights differ: material by content)
     return {
         "units": [{"unit_id": 0, "window": 4}, {"unit_id": 1, "window": 4}],
-        "afferents": [[0, [[-1.0, 1.0]]], [1, [[-40.0, 1.0]]]],
+        "afferents": [[0, [[-40.0, 0.0], [-1.0, 1.0]]], [1, [[-40.0, 1.0], [-1.0, 0.0]]]],
     }
 
 
 def test_time_shuffle_moves_packets_between_event_slots_and_keeps_each_units_weights():
     out, receipt = d2.time_shuffle(_ctx())
-    assert out["afferents"] == [[0, [[-40.0, 1.0]]], [1, [[-1.0, 1.0]]]]
+    assert out["afferents"] == [[0, [[-40.0, 1.0], [-1.0, 0.0]]], [1, [[-40.0, 0.0], [-1.0, 1.0]]]]
     assert receipt == {"slots": 2, "shift": 1, "changed": 2, "f_material": 1.0}
-    assert _ctx()["afferents"][0][1] == [[-1.0, 1.0]]  # input untouched
+    assert _ctx()["afferents"][0][1] == [[-40.0, 0.0], [-1.0, 1.0]]  # input untouched
+
+
+def test_presence_only_changes_and_mixed_delays_do_not_make_a_shuffle():
+    # r3 folds: a unit present in one slot only (born later) is not content; two delays refuse
+    staged = {"units": [], "afferents": [[0, [[-40.0, 0.2], [-1.0, 0.2]]], [1, [[-1.0, 0.2]]]]}
+    with pytest.raises(d2.D2Refused, match="immaterial"):
+        d2.time_shuffle(staged)
+    with pytest.raises(d2.D2Refused, match="delays"):
+        d2.time_shuffle(_ctx(), delays=[0, 0, 2])
+    assert d2.time_shuffle(_ctx(), delays=[0, 0])[1]["changed"] == 2
 
 
 def test_an_immaterial_or_single_event_shuffle_refuses():
@@ -228,4 +239,5 @@ def test_grow_dev_grows_through_g3s_taught_path_and_reads_the_arms():
     rec = d2.grow_dev(d2.GROW_DEV_SEEDS[0])
     assert "refused" not in rec and rec["units"] == rec["births"] == rec["targets"] > 0
     assert set(rec["answers"]) == {"INTACT", "NEUTER", "ZERO", "LATE"}
-    assert rec["tshuf"]["answer"] is not None and rec["tshuf"]["f_material"] >= d2.TSHUF_FLOOR
+    # dev seed 9900: every return weight is still 0.2; slots differ only in which units were born
+    assert rec["tshuf"]["answer"] is None and "immaterial" in rec["tshuf"]["refused"]
