@@ -92,6 +92,16 @@ class TickCodeLearner(EventCodeLearner):
     CODE_RULE = CODE_RULE_TICKS
 
 
+#: K=4 (design ORDER-CODE-K4-DESIGN-R0-1215.md): the 1215 counted check failed one cell at K=2 (orders 1 bit apart)
+CODE_RULE_TICKS4 = "event.v2/ticks4"
+
+
+class Tick4CodeLearner(TickCodeLearner):
+    """E.T4: TickCodeLearner over four per-tick masks; only the width and the code name differ."""
+
+    CODE_RULE = CODE_RULE_TICKS4
+
+
 def main():
     """Self-check: a two-label reader learns a fired-mask rule; silent lines never move."""
     lr = EventCodeLearner(["A", "B"], 4, seed=3)
