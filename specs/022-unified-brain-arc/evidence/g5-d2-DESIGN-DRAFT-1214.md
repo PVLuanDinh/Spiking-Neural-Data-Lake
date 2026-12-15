@@ -256,6 +256,35 @@ PD-R4.**
 return and the out = 0 chat path. With either cause open, PD-R4 stays unreadable on both channels, whichever producer
 is adopted.
 
+## 5e. G3's diagnosis of 5d's finding (2026-12-15 00:42Z, relayed from the G3 thread; both lenses; spy on GrownReturnPort.apply, seed 9900, c1d, at 2bef4de6)
+
+**PD-R4 is NOT READABLE on a plain posed actor as the path is built.** This is not a G3 growth-loop defect, and the
+scaffold cannot fix it.
+1. **out = 0 is by design.** Units are born with out 0. The only writers of out are the posed `_out_deposit` and the
+   chat `chat_grown_deposit`. `_out_deposit` runs only when factory answer == out_v1 (`posed_problem.py:2966-2972`),
+   and `answer` is allowed only on composite factories (`:898-920`). A plain actor therefore never deposits on out,
+   and with out at 0 the unit-credit route is off as well.
+2. **The return cannot learn on a plain actor.** This is structural.
+   - The reader's t_post = n_in = 256, so the packet lands at start + 256, while units cross at steps 1-4.
+   - The live bind forces per_event (`brain.py:8235`, validator `:982`). Under per_event no pre can come before a
+     post inside one event.
+   - Every pairing is therefore anticausal at dt of about -252. 0.06 x exp(-252/8) = 1.25e-15, which equals the
+     measured max |dw|.
+   - The arrival also lands just before the next event's reset, so it never reaches a unit's window.
+
+   Changing the delay, the trace, the answer or the feed does not help.
+3. **The minimal fixes belong to the posed/port owners.** Any one of these would do: emit the reader's pre before the
+   target window; route the pre through the existing `delivered` path; or amend eligibility r1 Q1. For out, either
+   extend out_v1 to plain actors or read D2 on a composite actor. G3 dated this as a (d2) finding on PR 23
+   (08c5c4918): the (d2) return-row red is met only on composite actors.
+
+**Consequences for D2:**
+- The feed-producer build is HELD (5d Q1 stays open and is moot until this is ruled).
+- The coordinator is routing the question to the posed-reader owner.
+- PD-P2's MET stands as an instrument positive control on a CONSTRUCTED population whose return was planted to cross
+  inside the window. It says nothing about a taught return on a plain actor.
+- No counted D2 seed (9520-9543) runs before the owners rule and a dated D2 amendment carries their fix.
+
 ## 5a. Review record
 
 r0 (6f0b29bb) was read by two reviewer subagents.
