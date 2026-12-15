@@ -397,6 +397,11 @@ def commit_percept(engine):
     if getattr(engine, "full_history", False) and pruned and retention:
         held = {engine._unit_ids[j] for j in engine._answer_protect(m, len(engine._unit_ids))}
         rescued = [u for u in pruned if u in held]  # an archived answer needs it: committed
+        # 2026-12-15 (A+B answer ladder): `held` judges each unit alone; the rows dropped TOGETHER are
+        # checked jointly under the beta the commit installs (the kept rows of m.beta). A flip rescues
+        # every judged candidate: the commit then changes no archived answer
+        if engine._commit_flips(m, [u for u in pruned if u not in set(rescued)]):
+            rescued = list(pruned)
         # G3 LOW on PR 67: the probe judged `kept` before the rescue, so the final set is probed again;
         # a breach refuses the whole rescue (the probe's authority stands) and is recorded
         if rescued and engine.retention_probe is not None:

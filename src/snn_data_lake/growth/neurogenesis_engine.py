@@ -430,6 +430,7 @@ ENGINE_STATE = {
     "_yield_snap": ("process", _REPORT + " (live only inside a yielding refit)"),
     "arch_rereads": ("process", _REPORT),
     "arch_stale": ("process", _REPORT),
+    "answer_rungs": ("process", _REPORT),
     "transition_write_refusals": ("process", _REPORT),
 }
 
@@ -852,6 +853,8 @@ class NeurogenesisSelfImprove:
             0  # refits that found an archived unit's W or b changed (re-read, never solved)
         )
         self.arch_rereads = 0
+        #: decision 2's answer ladder (2026-12-15): refits adopted at rung a / b, refused at rung c
+        self.answer_rungs = {"a": 0, "b": 0, "c": 0}
         self.rescue_refused = (
             0  # commits whose decision-2 rescue the second retention probe refused
         )
@@ -1544,9 +1547,21 @@ class NeurogenesisSelfImprove:
         inherited = min(int(getattr(model, "n_seeded", 0)), n_before)
         # pending candidates (T5) are not this prune's to judge: it scores them on the rows that fit them
         protect = [i for i, u in enumerate(self._unit_ids[:inherited]) if u in self._pending]
-        if self._prune:
-            if self.full_history and prev is not None:  # decision 2: no archived answer may change
-                protect = sorted(set(protect) | set(self._answer_protect(prev, inherited)))
+        ladder = None
+        if self.full_history and prev is not None and prev.beta is not None and self._n_evicted:
+            # decision 2 (A+B 2026-12-15): the FINAL model (pruned W/b, full-history beta, final signs)
+            # answers every archived pair as `prev` does, judged before admission and any write
+            ladder = self._answer_ladder(model, prev, x_tr, y_tr, inherited, n_before, protect)
+            if ladder is None:  # rung c: no candidate keeps every archived answer; adopt nothing
+                model.yield_check = None
+                self._pruned = pruned_before
+                self._row_for_kept_model(x_te, y_te, va_list)
+                self._refit_record(
+                    "answer_flip", n_tr=len(tr_list), added=0, pruned=0, replaced=False
+                )
+                return
+            model, self._pruned = ladder["model"], ladder["pruned"]
+        elif self._prune:
             self._pruned = model.prune_unearned(x_tr, y_tr, protect=protect)
         else:
             self._pruned = 0
@@ -1593,7 +1608,7 @@ class NeurogenesisSelfImprove:
             )
             self._sign_solve_s = time.perf_counter() - t0
         if self.full_history:
-            self._full_history_solve(model, x_tr, y_tr)
+            self._full_history_solve(model, x_tr, y_tr, ladder=ladder)
         pred = model.predict(x_te)
         self._record_decide(model, len(va_list))
         acc = (pred == y_te.to(model.device)).float().mean().item()
@@ -1702,7 +1717,10 @@ class NeurogenesisSelfImprove:
     def _answer_protect(self, prev, inherited):
         """Inherited unit rows whose removal would change any archived pair's predicted class (the
         `decide` rule: argmax of S @ beta; a silent row answers the prior whatever beta is, so it
-        never changes). Side-effect free: `decide`'s abstention counters are not touched."""
+        never changes). Side-effect free: `decide`'s abstention counters are not touched.
+
+        Since 2026-12-15 the refit does not call it (the answer ladder judges the final model);
+        `grower.commit_percept` still does, per unit and under the old beta, then checks jointly."""
         if not self._n_evicted or prev.beta is None:
             return []
         rows, out = range(min(inherited, int(prev.beta.shape[0]))), set()
@@ -1722,10 +1740,66 @@ class NeurogenesisSelfImprove:
                     out.add(j)
         return sorted(out)
 
-    def _full_history_solve(self, model, x_tr, y_tr):
-        """Replace the window-solved beta with the solve over (every evicted pair + the window's
-        training rows), from float64 statistics. The archive is rebuilt from the lake when the unit
-        set changed or an archived unit's W or b moved (stale: never solved on)."""
+    def _stats_pass(self, model):
+        """One archive pass: float64 G/H/u/n of every evicted pair under ALL of `model`'s rows."""
+        import numpy as np
+
+        L = int(model.W.shape[0])
+        G, H = np.zeros((L, L)), np.zeros((L, 0))
+        u, n = np.zeros(L), 0
+        if self._n_evicted:
+            for X, ys in self._reread_chunks():
+                S = model._rates(X.to(model.device), model.W, model.b).double().cpu().numpy()
+                if max(ys) >= H.shape[1]:
+                    H = np.pad(H, ((0, 0), (0, max(ys) + 1 - H.shape[1])))
+                for c in set(ys):
+                    H[:, c] += S[np.array(ys) == c].sum(axis=0)
+                G, u, n = G + S.T @ S, u + S.sum(axis=0), n + len(ys)
+        return {"G": G, "H": H, "u": u, "n": n}
+
+    def _archive_stats(self, model, inherited):
+        """The archive statistics under every FITTED row of `model` (inherited + new, before the
+        prune), indexed by row. Writes nothing: `stale` is counted when a ladder candidate is adopted.
+        Reuses the folded archive (no pass) when the fit added no row and the archive is clean and
+        current; otherwise one pass, the one `_full_history_solve` paid when the unit set changed."""
+        L = int(model.W.shape[0])
+        crc = [self._unit_crc(model, i) for i in range(L)]
+        a, ids = self._arch, list(self._unit_ids[:inherited])
+        stale = False
+        if a is not None:
+            old = dict(zip(a["ids"], a["crc"], strict=True))
+            stale = any(u in old and old[u] != c for u, c in zip(ids, crc, strict=False))
+        if (
+            a is not None
+            and not stale
+            and not self._arch_dirty
+            and L == inherited
+            and a["ids"] == list(self._unit_ids)
+        ):
+            out = {"G": a["G"].copy(), "H": a["H"].copy(), "u": a["u"].copy(), "n": a["n"]}
+        else:
+            out = self._stats_pass(model)
+        out["stale"] = stale
+        return out
+
+    def _final_signs(self, n_rows, inherited, n_before):
+        """The Dale sign every fitted row will carry once admitted (None unsigned): inherited rows keep
+        their placement sign, new rows take `label_percept`'s draw (place_labeled, roles=None, is
+        exactly `place` with the same seed). Pure: no batch cursor, no unit id, no engine RNG."""
+        if not self._signed:
+            return None
+        from snn_data_lake.growth.placement import place
+
+        signs = [int(p[2]) for p in self._placement[:inherited]]
+        n_new = n_rows - inherited
+        if n_new > 0:
+            drawn = place(n_new, seed=(self.seed * 1_000_003) + n_before, region="cortex")
+            signs += [int(s) for _, _, s in drawn]
+        return signs
+
+    def _solve_from_stats(self, stats, keep, model, x_tr, y_tr, signs):
+        """The full-history readout (archive rows `keep` + the window's training rows under `model`,
+        whose rows ARE `keep`). Pure: no `_arch` write. Returns (float32 beta on device, m_out)."""
         import numpy as np
 
         from snn_data_lake.growth.ng_snn import (
@@ -1734,11 +1808,137 @@ class NeurogenesisSelfImprove:
             project_to_signs,
         )
 
+        keep = list(keep)
+        L = len(keep)
+        G = stats["G"][np.ix_(keep, keep)]
+        H = stats["H"][keep]
+        u = stats["u"][keep]
+        S_tr = model._rates(x_tr.to(model.device), model.W, model.b).double().cpu().numpy()
+        yt = [int(v) for v in y_tr.tolist()]
+        m_tot = max(H.shape[1], int(model.beta.shape[1]), max(yt) + 1)
+        Ht = np.zeros((L, m_tot))
+        Ht[:, : H.shape[1]] = H
+        for c in set(yt):
+            Ht[:, c] += S_tr[np.array(yt) == c].sum(axis=0)
+        Gt = G + S_tr.T @ S_tr
+        mu = (u + S_tr.sum(axis=0)) / (stats["n"] + len(yt))
+        gamma = model.c1 * np.exp(-model.k * mu) + model.c0
+        beta = torch.tensor(bounded_solve_gram(Gt, Ht, gamma, signs), dtype=torch.float32)
+        if signs is not None:
+            beta = project_to_signs(beta, signs)
+            check_signed_rows(beta, signs)
+        return beta.to(model.device), m_tot
+
+    @staticmethod
+    def _quiet_decide(model, S, beta):
+        """`decide` with the model's abstention counters left as they were."""
+        keep = (model.last_abstentions_, model.last_unanswerable_, model.last_tied_)
+        try:
+            return model.decide(S, beta)
+        finally:
+            model.last_abstentions_, model.last_unanswerable_, model.last_tied_ = keep
+
+    def _answer_flips(self, prev, cand, beta):
+        """True when any archived pair's `decide` answer under (cand's W/b, `beta`, cand's prior)
+        differs from `prev`'s (its own beta and prior). Silent and tied rows are included: they
+        answer the prior, which may differ. One streamed pass, stopped at the first flip."""
+        for X, _ in self._reread_chunks():
+            Xd = X.to(prev.device)
+            a = self._quiet_decide(prev, prev._rates(Xd, prev.W, prev.b), prev.beta)
+            b = self._quiet_decide(cand, cand._rates(Xd.to(cand.device), cand.W, cand.b), beta)
+            if bool((a.to(b.device) != b).any()):
+                return True
+        return False
+
+    @staticmethod
+    def _candidate(model):
+        """A copy of the fitted model for one ladder rung: the prune rebinds W, b, beta, signs and
+        last_keep (never in place), so a shallow copy with its own signs list and solve counters
+        leaves `model` untouched. No RNG is drawn or copied (the generator is shared, never used by
+        the prune)."""
+        import copy
+
+        cand = copy.copy(model)
+        cand.signs = None if model.signs is None else list(model.signs)
+        cand.gram_counts = dict(model.gram_counts)
+        return cand
+
+    def _commit_flips(self, m, drop):
+        """True when dropping the units `drop` together (the T5 commit's install: kept rows of W, b,
+        beta, no re-solve) changes any archived pair's `decide` answer under `m`. Writes nothing."""
+        if not drop or not self._n_evicted or m.beta is None:
+            return False
+        rows = [i for i, u in enumerate(self._unit_ids) if u not in set(drop)]
+        cand = self._candidate(m)
+        cand.W, cand.b = m.W[rows], m.b[rows]
+        if cand.signs is not None:
+            cand.signs = [cand.signs[i] for i in rows]
+        return self._answer_flips(m, cand, m.beta[rows])
+
+    def _answer_ladder(self, model, prev, x_tr, y_tr, inherited, n_before, protect):
+        """Decision 2 (no archived answer may change), A+B 2026-12-15. Rung a: the prune as today
+        (pending protected); rung b: every inherited row protected too; each candidate's final beta is
+        solved from ONE statistics pass over all fitted rows and checked against `prev` on every
+        archived pair. Returns the first candidate that keeps every answer, or None (rung c: the
+        refit adopts nothing). Writes nothing (abortable: runs while the yield check is armed)."""
+        stats = self._archive_stats(model, inherited)
+        L0 = int(model.W.shape[0])
+        signs_all = self._final_signs(L0, inherited, n_before)
+        rungs = [("a", protect)]
+        if self._prune:
+            rungs.append(("b", sorted(set(protect) | set(range(inherited)))))
+        for rung, prot in rungs:
+            cand = self._candidate(model)
+            pruned = cand.prune_unearned(x_tr, y_tr, protect=prot) if self._prune else 0
+            keep = getattr(cand, "last_keep", None) if self._prune else None
+            keep = list(range(L0)) if keep is None else list(keep)
+            signs = None if signs_all is None else [signs_all[i] for i in keep]
+            beta, m_out = self._solve_from_stats(stats, keep, cand, x_tr, y_tr, signs)
+            if not self._answer_flips(prev, cand, beta):
+                self.answer_rungs[rung] += 1
+                return {
+                    "model": cand,
+                    "pruned": pruned,
+                    "stats": stats,
+                    "keep": keep,
+                    "signs": signs,
+                    "beta": beta,
+                    "m": m_out,
+                }
+        self.answer_rungs["c"] += 1
+        return None
+
+    def _full_history_solve(self, model, x_tr, y_tr, ladder=None):
+        """Replace the window-solved beta with the solve over (every evicted pair + the window's
+        training rows), from float64 statistics. The archive is rebuilt from the lake when the unit
+        set changed or an archived unit's W or b moved (stale: never solved on). With `ladder` (the
+        answer ladder's adopted candidate) the checked beta and the statistics restricted to the
+        survivors are installed under the new ids: no second pass, no second solve."""
         ids = list(self._unit_ids)
         L = int(model.W.shape[0])
         if len(ids) != L:
             raise RuntimeError("full_history: unit ids do not match the model's rows")
         crc = [self._unit_crc(model, i) for i in range(L)]
+        signs = list(model.signs) if (self._signed and model.signs is not None) else None
+        if ladder is not None:
+            if signs != ladder["signs"]:
+                raise RuntimeError("full_history: admitted signs differ from the ones checked")
+            import numpy as np
+
+            st, keep = ladder["stats"], ladder["keep"]
+            if st["stale"]:
+                self.arch_stale += 1
+            a = {
+                "G": st["G"][np.ix_(keep, keep)],
+                "H": st["H"][keep],
+                "u": st["u"][keep],
+                "n": st["n"],
+                "ids": ids,
+                "crc": crc,
+            }
+            self._arch, self._arch_dirty = a, False
+            model.beta, model.m = ladder["beta"], ladder["m"]
+            return
         a = self._arch
         if a is not None:
             old = dict(zip(a["ids"], a["crc"], strict=True))
@@ -1746,36 +1946,10 @@ class NeurogenesisSelfImprove:
                 self.arch_stale += 1
                 a = None
         if a is None or self._arch_dirty or a["ids"] != ids:
-            G, H = np.zeros((L, L)), np.zeros((L, 0))
-            u, n = np.zeros(L), 0
-            if self._n_evicted:
-                for X, ys in self._reread_chunks():
-                    S = model._rates(X.to(model.device), model.W, model.b).double().cpu().numpy()
-                    if max(ys) >= H.shape[1]:
-                        H = np.pad(H, ((0, 0), (0, max(ys) + 1 - H.shape[1])))
-                    for c in set(ys):
-                        H[:, c] += S[np.array(ys) == c].sum(axis=0)
-                    G, u, n = G + S.T @ S, u + S.sum(axis=0), n + len(ys)
-            a = {"G": G, "H": H, "u": u, "n": n}
+            a = self._stats_pass(model)
         a["ids"], a["crc"] = ids, crc
         self._arch, self._arch_dirty = a, False
-        S_tr = model._rates(x_tr.to(model.device), model.W, model.b).double().cpu().numpy()
-        yt = [int(v) for v in y_tr.tolist()]
-        m_tot = max(a["H"].shape[1], int(model.beta.shape[1]), max(yt) + 1)
-        Ht = np.zeros((L, m_tot))
-        Ht[:, : a["H"].shape[1]] = a["H"]
-        for c in set(yt):
-            Ht[:, c] += S_tr[np.array(yt) == c].sum(axis=0)
-        Gt = a["G"] + S_tr.T @ S_tr
-        mu = (a["u"] + S_tr.sum(axis=0)) / (a["n"] + len(yt))
-        gamma = model.c1 * np.exp(-model.k * mu) + model.c0
-        signs = list(model.signs) if (self._signed and model.signs is not None) else None
-        beta = torch.tensor(bounded_solve_gram(Gt, Ht, gamma, signs), dtype=torch.float32)
-        if signs is not None:
-            beta = project_to_signs(beta, signs)
-            check_signed_rows(beta, signs)
-        model.beta = beta.to(model.device)
-        model.m = m_tot
+        model.beta, model.m = self._solve_from_stats(a, range(L), model, x_tr, y_tr, signs)
 
     def backfill_archive(self, n_evicted):
         """Switch-on (design r1.1 section 7): the lake holds `n_evicted` pairs older than the buffer;
