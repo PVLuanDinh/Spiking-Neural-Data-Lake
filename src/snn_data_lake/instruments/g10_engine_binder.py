@@ -38,6 +38,7 @@ settings archive both refuse the live home.
 from __future__ import annotations
 
 import hashlib
+import hmac
 import inspect
 import json
 import math
@@ -183,11 +184,38 @@ SERVED_POSE = "snn_data_lake.instruments.g10_engine_binder:served_pose"
 SERVED_UNIT_ARM, SERVED_K = "BATCH9", 8  # N39.1 item 4 (CHOICE): G3's campaign default, batch 9
 
 
-def served_pose(brain, problem, seed, admission_seed=None):
+#: N39 R7 (G3 B4): a cap4d problem admits at most 135 / 9 = 15 batches, whose placement seeds are the
+#: admission seed + its own batch ordinal (0-14); a claim [lo, hi) holds them only if hi + 14 <= 10000
+ADMISSION_BATCHES = 15
+
+
+def admission_seed(key, problem, claim):
+    """N37.2: a served sitting's admission seed, lo + HMAC-SHA256(K, pid)[:8] (big-endian) mod (hi - lo).
+    K is the run seed's key (shared by every arm, both KEEP sides and the A/A forks), never the job key."""
+    lo, hi = claim
+    mac = hmac.new(key, problem.encode("ascii"), hashlib.sha256).digest()
+    return lo + int.from_bytes(mac[:8], "big") % (hi - lo)
+
+
+def check_admission_claim(key, claim):
+    """N37.2 + N39 R7: K is 32 bytes; [lo, hi) is a board-claimed sub-range of G3's SEED_BLOCK whose
+    batch seeds (up to hi + 14) stay inside it."""
+    from snn_data_lake.growth.growth_loop import SEED_BLOCK
+
+    if type(key) is not bytes or len(key) != 32:
+        raise BinderRefused("N37.2: the admission key K is 32 bytes")
+    ok = type(claim) is tuple and len(claim) == 2 and all(type(v) is int for v in claim)
+    if not ok or not SEED_BLOCK[0] <= claim[0] < claim[1] <= SEED_BLOCK[1] - ADMISSION_BATCHES + 1:
+        raise BinderRefused(
+            f"N39 R7: admission claim {claim!r} must be [lo, hi) with "
+            f"{SEED_BLOCK[0]} <= lo < hi and hi + {ADMISSION_BATCHES - 1} <= {SEED_BLOCK[1]}"
+        )
+
+
+def served_pose(brain, problem, seed, admission_seed):
     """N39 (prereg sec 28): the keywords `Grower.pose_taught` takes for a served `cap4d` sitting, equal for
-    every arm, sham and control apart from the seeds. `seed` is the boot seed (the factory seed);
-    `admission_seed` is N37.2's HMAC value, sent by the binder beside it (N39.3 B1: refused until G3
-    delivers it)."""
+    every arm, sham and control apart from the seeds. `seed` is the boot seed (the factory seed, in the
+    G10 run block, B2); `admission_seed` is N37.2's HMAC value, sent by the binder beside it (B1)."""
     from snn_data_lake.growth import grower as gr
     from snn_data_lake.growth import growth_loop as gl
     from snn_data_lake.growth.placement import DENSITY_ASSUMED_PER_MM2
@@ -196,10 +224,13 @@ def served_pose(brain, problem, seed, admission_seed=None):
 
     if type(admission_seed) is not int:
         raise BinderRefused("N39 B1: a served pose needs the admission seed beside the boot seed")
+    family = pg.parse(problem.id)[0] if pg.is_generated(problem.id) else None
+    if family not in pp.SERVED_N_CODES:
+        raise BinderRefused(f"N39: {problem.id!r} is of no served family")
     labels = list(_IXN_INTENTS)
     # item 4: the table's size the way pose_taught computes it, never a typed 52
     values, batch = gr.taught_values(), gr.unit_batch(SERVED_UNIT_ARM, SERVED_K)
-    n_codes = pp.SERVED_N_CODES[pg.parse(problem.id)[0]]
+    n_codes = pp.SERVED_N_CODES[family]
     budget = brain.grower.ledger.budget_for(problem.id, n_codes, values)
     ret = [{"source": lab, "sign": 1, "weight": 0.0, "delay": 0} for lab in labels]
     return {
@@ -235,7 +266,9 @@ def served_pose(brain, problem, seed, admission_seed=None):
             centre_um=gr.PERCEPT_CENTRE_UM,
             density_per_mm2=DENSITY_ASSUMED_PER_MM2,
             seed=admission_seed,
+            per_problem_ledger=brain.grower.ledger,  # B4: the problem's own batch ordinal
         ),
+        "allowed_block": gl.G10_RUN_BLOCK,  # B2: the boot (factory) seed lies in the G10 run block
     }
 
 
@@ -371,6 +404,8 @@ class EngineBinder:
         redraw_problems=None,
         judged=True,
         served_pose=None,
+        admission_key=None,
+        admission_claim=None,
     ):
         if engine.mode != "CARRIED" or engine.apply_settings != HOOK:
             raise BinderRefused(f"the binder needs a CARRIED engine built with the hook {HOOK}")
@@ -388,11 +423,17 @@ class EngineBinder:
         # G3 (m) adopted (2026-12-15): a dense id sits SERVED with G10's pose ("module:function"); the job
         # key is random, held only by this driver, and never on the examinee's argv (only its HMAC)
         self.served_pose, self._job_key = served_pose, os.urandom(32)
-        if served_pose is not None:  # N39 R4: the door's teach cap never stops a sitting first
+        if served_pose is not None:
             from snn_data_lake.readout.posed_problem import SERVED_N_CODES, TEACH_CAP_V1
 
-            if cap > TEACH_CAP_V1 * min(SERVED_N_CODES.values()):
+            if served_pose != SERVED_POSE:  # N39 R1, before any sitting
+                raise BinderRefused(
+                    f"N39 R1: the served pose is {SERVED_POSE}, not {served_pose!r}"
+                )
+            if cap > TEACH_CAP_V1 * SERVED_N_CODES["cap4d"]:  # N39 R4 (item 2's served_teach_cap)
                 raise BinderRefused(f"N39 R4: presentation cap {cap} exceeds the served teach cap")
+            check_admission_claim(admission_key, admission_claim)
+        self._admission = (admission_key, admission_claim)
         self.growth_evals = {
             "selection": 0,
             "exam": 0,
@@ -430,11 +471,17 @@ class EngineBinder:
         if served:
             if self.served_pose is None:
                 raise BinderRefused(f"{problem}: a dense capacity sitting needs a served pose")
-            if self.served_pose != SERVED_POSE:  # N39 R1
-                raise BinderRefused(f"{problem}: N39: the served pose is {SERVED_POSE}")
             digest = eg.served_job_digest(self._job_key, job)
+            admit = admission_seed(self._admission[0], problem, self._admission[1])
             argv.append(
-                json.dumps({"problem_id": problem, "job": digest, "pose": self.served_pose})
+                json.dumps(
+                    {
+                        "problem_id": problem,
+                        "job": digest,
+                        "pose": self.served_pose,
+                        "admission_seed": admit,  # N39 B1, beside the boot seed; K never on argv
+                    }
+                )
             )
         baseline = lake_baseline(
             copy
@@ -455,6 +502,10 @@ class EngineBinder:
                 self._witnessed |= check_reader_rate(problem, settings, mine, self._witnessed)
                 if served:
                     check_served_receipt(problem, mine)
+                    if mine.get("admission_seed") != admit:  # N39 R5: transport, as received
+                        raise BinderRefused(
+                            f"SEED VOID: {problem}: admission seed {mine.get('admission_seed')!r}"
+                        )
             except (BinderRefused, eg.EngineRefused, ValueError) as why:
                 # durable for this binder: begin, keep, aa_read and cost refuse from here on
                 self.void = str(why) if str(why).startswith("SEED VOID") else f"SEED VOID: {why}"

@@ -1,72 +1,80 @@
-"""G10 N39 (prereg sec 28, 2026-12-15): the cap4d served pose. Reds R1, R3 (with 134 refused),
-R6 and R2's bind half, run through G3's served examinee fixture (test_g3_served_sitting). The
-admission seed is a test value: G3 does not yet send one (N39.3 B1), so the fixture's 3-argument
-call goes through a wrapper. R5 and R7-R11 wait on B1-B4."""
+"""G10 N39 (prereg sec 28, 2026-12-15): the cap4d served pose on G3's served examinee (PR 102
+B1/B2/B4).
+Reds R3 (golden, 135, 134 refused), R5 (the admission seed and the problem's own ledger reach
+make_admission), R6, R7 (the largest batch seed stays in SEED_BLOCK) and R2's bind half. R1, R4, the
+R7 claim and N37.2's golden are in test_g10_engine_binder. The admission seed is G3's fixture value
+(test_g3_served_sitting.ADMISSION), never a claimed run value; the boot seed is G3's G10_SEED."""
 
 import pytest
-from test_g3_served_sitting import _gen_id, _items_script, _opened, _sit, root  # noqa: F401
+from test_g3_n39_seed_block import G10_SEED, _sit_at
+from test_g3_served_sitting import ADMISSION, _opened, root  # noqa: F401
 
+from snn_data_lake.growth import growth_loop as gl
 from snn_data_lake.instruments import g10_engine_binder as gb
 
-ADMIT = 9123  # a test admission seed inside SEED_BLOCK; never a claimed run value
-SEEN = []
 
-
-def _n39(brain, problem, seed):
-    kw = gb.served_pose(brain, problem, seed, ADMIT)
-    SEEN.append((brain, problem, seed, kw))
-    return kw
-
-
-def _n39_short(brain, problem, seed):
-    kw = gb.served_pose(brain, problem, seed, ADMIT)
+def _n39_short(brain, problem, seed, admission_seed):
+    kw = gb.served_pose(brain, problem, seed, admission_seed)
     kw["projections"].pop(str(len(kw["projections"]) - 1))
     return kw
 
 
-def test_red_the_pose_refuses_without_an_admission_seed():
+def _spy(monkeypatch):
+    from snn_data_lake.growth.grower import Grower
+
+    seen = {"admission": [], "pose": []}
+    real_adm, real_pose = gl.make_admission, Grower.pose_taught
+
+    def adm(**kw):
+        seen["admission"].append(kw)
+        return real_adm(**kw)
+
+    def pose(self, owner, problem, **kw):
+        seen["pose"].append((owner, problem, kw))
+        return real_pose(self, owner, problem, **kw)
+
+    monkeypatch.setattr(gl, "make_admission", adm)
+    monkeypatch.setattr(Grower, "pose_taught", pose)
+    return seen
+
+
+def test_red_the_pose_refuses_without_an_int_admission_seed_or_a_served_family():
+    import types
+
     for bad in (None, 9123.0, True, "9123"):
         with pytest.raises(gb.BinderRefused, match="B1"):
             gb.served_pose(object(), object(), 1, bad)
+    with pytest.raises(gb.BinderRefused, match="no served family"):
+        gb.served_pose(object(), types.SimpleNamespace(id="ii.xor"), 1, 9123)
 
 
-def test_red_r1_the_binder_refuses_any_other_served_pose(monkeypatch):
-    from test_g10_engine_binder import DENSE, ON, _good, _serve, _served_self
-
-    seen = _serve(monkeypatch, _good())
-    for other in ("test_g3_served_sitting:_served_pose", "g10_pose:pose"):
-        with pytest.raises(gb.BinderRefused, match="N39"):
-            gb.EngineBinder._sit(
-                _served_self(served_pose=other), "exam", 0, DENSE, "copy", dict(ON)
-            )
-    assert seen == {}
-
-
-def test_r3_the_served_pose_golden_binds_on_a_served_sitting(root, monkeypatch):  # noqa: F811
-    from test_engine_generation import SEED
-
+def test_r3_r5_r6_the_served_pose_golden_binds_on_a_g10_seed(root, monkeypatch):  # noqa: F811
     from snn_data_lake.growth import grower as gr
     from snn_data_lake.growth.placement import DENSITY_ASSUMED_PER_MM2
     from snn_data_lake.readout import _IXN_INTENTS
     from snn_data_lake.readout import posed_problem as pp
 
     _opened(monkeypatch)
-    SEEN.clear()
-    receipt, _ = _sit(
-        root,
-        monkeypatch,
-        _items_script(_gen_id(), SEED, epochs=1),
-        served_kw={"pose": "test_g10_served_pose:_n39"},
-    )
-    assert receipt["state"] in ("SOLVED_SERVED", "UNSOLVED", "CLOSED_SERVED")
-    ((brain, problem, seed, kw),) = SEEN
+    seen = _spy(monkeypatch)
+    receipt, out, script = _sit_at(root, monkeypatch, G10_SEED, gb.SERVED_POSE)
+    assert receipt["admission_seed"] == ADMISSION and len(out) == len(script)
+    ((brain, problem, kw),) = seen["pose"]
     labels = list(_IXN_INTENTS)
     f = kw["factory"]
-    assert seed == SEED and set(kw) == {"factory", "projections", "unit_arm", "k", "admission"}
+    assert set(kw) - {"teach_schedule", "diagnosis", "epochs"} == {
+        "factory",
+        "projections",
+        "unit_arm",
+        "k",
+        "admission",
+        "allowed_block",
+    }
+    assert kw["allowed_block"] == gl.G10_RUN_BLOCK  # B2
+    m_r = pp.bound_m_r(labels, G10_SEED, brain.posed_reader_lr())  # independent of pose_m_r
     assert f == {
         "problem_id": problem.id,
         "labels": labels,
-        "seed": SEED,
+        "seed": G10_SEED,  # the boot seed, never the admission seed
         "arm": "RSTDP_D",
         "population_origin": "born",
         "units": [],
@@ -77,38 +85,65 @@ def test_r3_the_served_pose_golden_binds_on_a_served_sitting(root, monkeypatch):
         "attachments": [],
         "out_eligible": [],
         "reader_teach": "label_margin_v1",
-        "reader_band": {"form": "ratchet_v1", "w_max": pp.canonical_out_w_max(len(labels), SEED)},
-        "m_r": gb.pose_m_r(brain, labels, SEED),
+        "reader_band": {"form": "ratchet_v1", "w_max": 4.0},
+        "m_r": m_r,
         "teach_cap": 1600,
     }
     assert f["w_feed"][0] is not f["w_feed"][1]  # never [[]] * 256 (B9)
     assert "reader_lr" not in f  # R6: the door stamps it
-    assert f["reader_band"]["w_max"] == 4.0
+    assert f["reader_band"]["w_max"] == pp.canonical_out_w_max(len(labels), G10_SEED)  # R6
     ret = [{"source": lab, "sign": 1, "weight": 0.0, "delay": 0} for lab in labels]
     assert kw["projections"] == {str(i): {"feed": [0.0] * 256, "return": ret} for i in range(135)}
     assert (kw["unit_arm"], kw["k"]) == ("BATCH9", 8)
-    a = kw["admission"]  # a closure over make_admission's arguments
-    cells = dict(zip(a.__code__.co_freevars, (c.cell_contents for c in a.__closure__), strict=True))
-    assert {k: cells[k] for k in ("site", "centre_um", "density_per_mm2", "seed")} == {
-        "site": gr.PERCEPT_SITE,
-        "centre_um": gr.PERCEPT_CENTRE_UM,
-        "density_per_mm2": DENSITY_ASSUMED_PER_MM2,
-        "seed": ADMIT,
-    }
-    # R2's bind half: the actor carries the pose's m_r (the door rechecked it vs reader_d1)
-    assert brain._g9_actors[problem.id].factory["m_r"] == f["m_r"]
+    # R5: the received admission seed and this problem's own ledger reach make_admission, no block
+    assert seen["admission"] == [
+        {
+            "site": gr.PERCEPT_SITE,
+            "centre_um": gr.PERCEPT_CENTRE_UM,
+            "density_per_mm2": DENSITY_ASSUMED_PER_MM2,
+            "seed": ADMISSION,
+            "per_problem_ledger": brain.grower.ledger,
+        }
+    ]
+    # R2's bind half: the bind passed the door's reader_d1 recheck of m_r (posed_problem.py:2309)
+    assert brain._g9_actors[problem.id].factory["m_r"] == m_r
 
 
-def test_r3_a_table_one_short_134_is_refused(root, monkeypatch):  # noqa: F811
-    from test_engine_generation import SEED
-
+def test_r3_a_table_one_short_134_is_refused_by_the_135_bound(root, monkeypatch):  # noqa: F811
     from snn_data_lake.growth.grower import AdmissionRefused
 
     _opened(monkeypatch)
-    with pytest.raises(AdmissionRefused, match="G9_PROJECTION_TABLE_SHORT"):
-        _sit(
-            root,
-            monkeypatch,
-            _items_script(_gen_id(), SEED, epochs=1),
-            served_kw={"pose": "test_g10_served_pose:_n39_short"},
+    with pytest.raises(AdmissionRefused, match=r"may admit 135 .*lacks ordinals \[134\]$"):
+        _sit_at(root, monkeypatch, G10_SEED, "test_g10_served_pose:_n39_short")
+
+
+def test_r7_the_last_batch_seed_of_the_largest_claimed_admission_seed_stays_in_seed_block(
+    monkeypatch,
+):
+    """Claim (9900, 9986) is the widest top claim N39 R7 allows: admission seed 9985, ordinal 14."""
+    import types
+
+    from snn_data_lake.growth.placement import DENSITY_ASSUMED_PER_MM2
+
+    seeds = []
+
+    class Stop(Exception):
+        pass
+
+    def place(*a, **kw):
+        seeds.append(kw["seed"])
+        raise Stop
+
+    monkeypatch.setattr(gl, "place_labeled", place)
+    for ordinal in (0, 14):
+        ledger = types.SimpleNamespace(problem_batches=lambda pid, o=ordinal: o)
+        adm = gl.make_admission(
+            site=(0.5 / 14, 1.5 / 4),
+            centre_um=(0.0, 0.0),
+            density_per_mm2=DENSITY_ASSUMED_PER_MM2,
+            seed=9985,
+            per_problem_ledger=ledger,
         )
+        with pytest.raises(Stop):
+            adm([], "gen.cap4d.v1.w0.i0", 777, resolve_problem=None, known_unit=None)
+    assert seeds == [9985, 9999] and seeds[-1] < gl.SEED_BLOCK[1]

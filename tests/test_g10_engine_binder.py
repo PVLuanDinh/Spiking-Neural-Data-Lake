@@ -520,6 +520,7 @@ def _served_self(**kw):
         cap=10,
         served_pose=gb.SERVED_POSE,
         _job_key=os.urandom(32),
+        _admission=(K0, CLAIM),
         _witnessed=False,
         void=None,
         sittings=[],
@@ -552,10 +553,15 @@ def _serve(monkeypatch, receipt_of, rc=0):
 ON = {NAME: 0.2, gb.FROM_RECORD: True}
 
 
+K0, CLAIM = bytes(32), (9500, 9600)  # N39 test values: never a run's K or a claimed range
+ADMISSION_GOLDEN = 9521  # N37.2 formula at K0, DENSE, CLAIM (pinned at build)
+
+
 def _good(evals=7, **over):
     def receipt_of(job, argv):
         served = json.loads(argv[-1])
         return {
+            "admission_seed": served["admission_seed"],
             "acked": 3,
             "ticks": 6,
             "growth_evals": evals,
@@ -580,6 +586,7 @@ def test_a_served_sitting_sends_the_job_hmac_never_the_key_and_counts_after_the_
         "problem_id": DENSE,
         "job": eg.served_job_digest(me._job_key, seen["job"]),
         "pose": gb.SERVED_POSE,
+        "admission_seed": gb.admission_seed(K0, DENSE, CLAIM),
     }
     assert seen["argv"][:-1] == ["examinee", "copy"]  # the served JSON is the only addition
     assert row["growth_evals"] == 7 and row["served_state"] == "CLOSED_SERVED"
@@ -674,27 +681,61 @@ def test_the_g10_path_never_charges_growth_evals():
 
 def test_a_real_binder_holds_its_own_32_byte_job_key(root):
     with _engine(root) as e:
-        a = _binder(e, root, lambda g: [], lambda g: [], served_pose="m:f")
+        a = _binder(e, root, lambda g: [], lambda g: [], **SERVED_KW)
         b = _binder(e, root, lambda g: [], lambda g: [])
         assert len(a._job_key) == 32 and a._job_key != b._job_key
-        assert a.served_pose == "m:f" and b.served_pose is None
+        assert a.served_pose == gb.SERVED_POSE and b.served_pose is None
         assert a.growth_evals == {"selection": 0, "exam": 0}
+
+
+SERVED_KW = dict(served_pose=gb.SERVED_POSE, admission_key=K0, admission_claim=CLAIM)
+
+
+def _bind_at(e, root, cap, **kw):
+    args = (e, root / "s", "LOOP:t", TRAIN, list, list, cap, INITIAL)
+    return gb.EngineBinder(*args, **{**SERVED_KW, **kw})
 
 
 def test_red_n39_r4_a_presentation_cap_above_the_served_teach_cap_refuses_the_run(root):
     with _engine(root) as e:
         with pytest.raises(gb.BinderRefused, match="R4"):
-            gb.EngineBinder(
-                e,
-                root / "s",
-                "LOOP:t",
-                TRAIN,
-                list,
-                list,
-                1601,
-                INITIAL,
-                served_pose=gb.SERVED_POSE,
-            )
-        gb.EngineBinder(  # 1600 = TEACH_CAP_V1 x cap4d's 4 served items: accepted
-            e, root / "t", "LOOP:t", TRAIN, list, list, 1600, INITIAL, served_pose=gb.SERVED_POSE
-        )
+            _bind_at(e, root, 1601)
+        _bind_at(e, root, 1600)  # 1600 = TEACH_CAP_V1 x cap4d's 4 served items: accepted
+
+
+def test_red_n39_r1_the_binder_refuses_any_other_served_pose_before_any_sitting(root):
+    with _engine(root) as e:
+        for other in ("test_g3_served_sitting:_served_pose", "m:f"):
+            with pytest.raises(gb.BinderRefused, match="R1"):
+                _bind_at(e, root, 10, served_pose=other)
+
+
+def test_red_n39_r7_the_admission_claim_holds_every_batch_seed_and_k_is_32_bytes(root):
+    with _engine(root) as e:
+        for claim in ((8999, 9100), (9500, 9500), (9900, 9987), (9500.0, 9600), [9500, 9600]):
+            with pytest.raises(gb.BinderRefused, match="R7"):
+                _bind_at(e, root, 10, admission_claim=claim)
+        _bind_at(e, root, 10, admission_claim=(9900, 9986))  # 9985 + 14 = 9999: the last allowed
+        for key in (None, bytes(31), "0" * 32):
+            with pytest.raises(gb.BinderRefused, match="32 bytes"):
+                _bind_at(e, root, 10, admission_key=key)
+
+
+def test_n37_2_admission_seed_golden_and_range():
+    """N37.2 golden: K = 32 zero bytes, DENSE, [9500, 9600); pinned at build (2026-12-15)."""
+    import hashlib
+    import hmac
+
+    mac = hmac.new(bytes(32), DENSE.encode("ascii"), hashlib.sha256).digest()
+    assert gb.admission_seed(K0, DENSE, CLAIM) == 9500 + int.from_bytes(mac[:8], "big") % 100
+    assert gb.admission_seed(K0, DENSE, CLAIM) == ADMISSION_GOLDEN
+    seeds = {gb.admission_seed(K0, f"gen.cap4d.v1.w0.i{i}", CLAIM) for i in range(200)}
+    assert min(seeds) >= 9500 and max(seeds) < 9600 and len(seeds) > 1
+
+
+def test_red_n39_r5_a_receipt_echoing_another_admission_seed_is_a_seed_void(monkeypatch):
+    me = _served_self()
+    _serve(monkeypatch, _good(admission_seed=9501))
+    with pytest.raises(gb.BinderRefused, match="SEED VOID"):
+        gb.EngineBinder._sit(me, "exam", 0, DENSE, "copy", dict(ON))
+    assert me.sittings == [] and me.void
