@@ -290,3 +290,107 @@ def test_every_row_record_setting_writes_carries_its_kind(tmp_path, pinned):
     lake = str(tmp_path / "lake.bin")
     sb.record_setting(_cand("ok", NAME, sb.SETTING_KIND, 0.06), 0.05, 0, "settings", lake)
     assert json.loads(load_selfbuild(lake))["kind"] == sb.SETTING_KIND
+
+
+# ---- the fold's cache (G10 prereg section 10, "REQUIRED before any long run"; E5.5) ----
+def _uncached(lake):
+    sb._FOLD_CACHE.clear()
+    return sb.fold_settings(lake, INITIAL)
+
+
+def _row(src, value, generation, lake):
+    up = next(c for c in src.candidates(None) if c["id"] == f"{NAME}:up")
+    return sb.record_setting(dict(up, value=value), up["before"], generation, "settings", lake)
+
+
+def test_the_cached_fold_equals_a_whole_read_after_every_append(tmp_path, ranges):
+    lake, src = _source(tmp_path)
+    sel = sb.BrainNativeSelfBuildProposer(seed=0, repo=str(tmp_path), sources=[src], lake_path=lake)
+    assert sb.fold_settings(lake, INITIAL) == (INITIAL, [])
+    for g, v in enumerate((0.07, 0.08, 0.05, 0.09), start=1):
+        _row(src, v, g, lake)
+        sel._save()  # a learner-state record between rows, as the loop writes them
+        cached = sb.fold_settings(lake, INITIAL)
+        assert cached == _uncached(lake) and cached[0][NAME] == v
+
+
+def test_a_second_fold_reads_only_the_frames_after_the_last_one(tmp_path, ranges, monkeypatch):
+    from snn_data_lake.substrate.binlog import BinLog
+
+    lake, src = _source(tmp_path)
+    for g in range(1, 6):
+        _row(src, 0.05 + g / 100, g, lake)
+    sb.fold_settings(lake, INITIAL)
+    seen, real = [], BinLog.replay_located
+
+    def spy(self, start=None):
+        for off, p in real(self, start):
+            seen.append(off)
+            yield off, p
+
+    _row(src, 0.11, 6, lake)
+    monkeypatch.setattr(BinLog, "replay_located", spy)
+    values, rows = sb.fold_settings(lake, INITIAL)
+    assert len(seen) == 2  # the last frame folded before, re-checked, and the new one
+    assert values[NAME] == 0.11 and len(rows) == 6
+
+
+def test_red_a_rewritten_or_truncated_archive_is_read_whole_again(tmp_path, ranges):
+    from snn_data_lake.substrate import home
+
+    lake, src = _source(tmp_path)
+    for g in range(1, 4):
+        _row(src, 0.05 + g / 100, g, lake)
+    sb.fold_settings(lake, INITIAL)
+    log = home._log(lake)
+    first = next(iter(log.replay()))
+    log.rewrite([first])  # os.replace: a new inode, one row left
+    assert sb.fold_settings(lake, INITIAL) == _uncached(lake)
+    assert len(sb.fold_settings(lake, INITIAL)[1]) == 1
+    for g in range(2, 4):
+        _row(src, 0.05 + g / 100, g, lake)
+    sb.fold_settings(lake, INITIAL)
+    size = (tmp_path / "lake.bin").stat().st_size
+    with open(lake, "r+b") as f:  # same inode: drop the last frame, then append a different row
+        f.truncate(size - 1)
+    home._LOG_CACHE.clear()
+    _row(src, 0.15, 9, lake)
+    cached = sb.fold_settings(lake, INITIAL)
+    assert cached == _uncached(lake) and cached[0][NAME] == 0.15
+
+
+def test_a_row_appended_by_another_writer_is_folded(tmp_path, ranges):
+    from snn_data_lake.substrate import home
+
+    lake, src = _source(tmp_path)
+    _row(src, 0.07, 1, lake)
+    sb.fold_settings(lake, INITIAL)
+    home._LOG_CACHE.clear()  # the next write goes through a second instance (another process)
+    _row(src, 0.08, 2, lake)
+    assert sb.fold_settings(lake, INITIAL) == _uncached(lake)
+    assert sb.fold_settings(lake, INITIAL)[0][NAME] == 0.08
+
+
+def test_red_a_lake_deleted_and_recreated_at_the_same_path_is_read_whole(tmp_path, ranges):
+    """Lens B 2026-12-15: ext4 reuses the inode, and the new file can carry the old last frame
+    at the old offset. The cache keys on the BinLog instance `_log` hands out, which a re-create
+    rebuilds."""
+    import json as _json
+    import os
+
+    from snn_data_lake.substrate import home
+
+    lake = str(tmp_path / "lake.bin")
+    state = b'{"state": 1}'
+
+    def row(v):
+        r = {"kind": sb.SETTING_KIND, "schema": sb.SETTING_SCHEMA, "name": NAME}
+        r.update(before=0.05, after=v, generation=1, source="s")
+        return _json.dumps(r, sort_keys=True).encode("ascii")
+
+    for i in range(50):
+        v = 0.01 + (i % 9) / 100
+        home.save_selfbuild(row(v), lake)
+        home.save_selfbuild(state, lake)
+        assert sb.fold_settings(lake, INITIAL)[0][NAME] == v, i
+        os.remove(lake)

@@ -372,13 +372,17 @@ def run(out, seeds, make_unit=bare):
                         f.write(json.dumps(r, sort_keys=True) + "\n")
 
 
+# The shift check's dev worlds, named (design g10-cap4d-shift-DESIGN-1214 section 4): never a claim world.
+CHECK_WORLDS = tuple(range(300, 308))
+
+
 def cap_shift_run(out, seeds):
     """The cap4d shift check (G10 pre-registration amendment N30 18d item 4; design
     g10-cap4d-shift-DESIGN-1214): dev seed i walks cap4d stream world 300 + i for the pilot's DENSE_G
     generations under each fixed rate, as `run` does for v1."""
     from snn_data_lake.instruments import capacity_family as cf
 
-    dev = [w for w in pg.CAP_STREAM_WORLDS["cap4d"] if w >= 300]
+    dev = CHECK_WORLDS
     if len(seeds) != len(dev):
         raise ValueError(f"{len(seeds)} seeds for {len(dev)} dev worlds: one seed per world")
     with open(out, "x", encoding="ascii") as f:

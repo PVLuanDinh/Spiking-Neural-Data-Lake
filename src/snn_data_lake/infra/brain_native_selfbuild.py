@@ -68,6 +68,8 @@ import zlib
 from snn_data_lake.infra.self_mod_harness import _PROTECTED
 from snn_data_lake.plasticity.r_stdp import RSTDPNeuron
 from snn_data_lake.substrate.home import (
+    _T_SELFBUILD,
+    _log,
     assert_not_live_home,
     load_selfbuild,
     load_state,
@@ -245,8 +247,8 @@ def _setting_refusal(c):
 
 
 # THE SETTINGS ARCHIVE (amendment r4, section 6 F2): the truth about every writable value is the ordered
-# list of kind-"setting" rows under _T_SELFBUILD; the current values are a FOLD of it, nothing else. No
-# cache frame is kept yet (a fold reads the whole history: owed before a long-lived lake uses this).
+# list of kind-"setting" rows under _T_SELFBUILD; the current values are a FOLD of it, nothing else. The
+# fold's cache (below, `_FOLD_CACHE`) only saves re-reading frames already folded.
 # Each row carries name, before, after, generation, source, a schema version and its kind, so a reader
 # that does not know the kind can skip it. Append-only: a revert is a new row, never a deletion.
 # ONE-WAY DOOR (reviewer B): a build WITHOUT `_load`'s kind-skip would read a settings row as the
@@ -277,22 +279,51 @@ def record_setting(candidate, before, generation, source, lake_path):
     return save_selfbuild(json.dumps(row, sort_keys=True).encode("ascii"), lake_path)
 
 
-def fold_settings(lake_path, initial=None):
-    """The current value of every setting: `initial` (the generation-0 values), then every archive row in
-    lake order. A row of another schema or kind is skipped, never guessed at."""
-    rows = []
+# THE FOLD'S CACHE (G10 prereg section 10, "REQUIRED before any long run"; pilot start condition E5.5).
+# Per archive file, in this process only, it keeps the rows read so far, the BinLog instance `_log` handed
+# out, and the last frame read (offset and bytes). The next fold reads only the frames after that one, and
+# only if `_log` hands back the SAME instance (so `BinLog.stale()` saw no change it did not make itself: an
+# outside writer, a delete and re-create, a rewrite or truncation all rebuild it) and that frame is still
+# byte-identical at its offset. Otherwise the entry is dropped and the whole file is read again. The cache
+# trusts what the lake's own resident copy trusts, with the same residual (`BinLog.stale`, "RESIDUAL"): an
+# in-place edit of an earlier frame that keeps size, inode, mtime tick and the last frame. The file is the
+# truth; the cache is never written anywhere, and a fold with it equals a fold without it (reds).
+_FOLD_CACHE = {}
 
-    def collect(blob):
-        st = json.loads(bytes(blob).decode("ascii"))
+
+def _settings_rows(lake_path):
+    log = _log(lake_path)  # the live-home guard runs here, as for load_selfbuild
+    key = os.path.realpath(log.path)
+    hit = _FOLD_CACHE.pop(key, None)
+    if hit is not None and (hit[0] is not log or log.read_at(hit[1]) != hit[2]):
+        hit = None
+    start, last, rows = (hit[1], hit[2], list(hit[3])) if hit else (None, None, [])
+    for off, payload in log.replay_located(start):
+        if hit is not None and off == hit[1]:
+            continue  # the frame folded last time, just re-checked
+        start, last = off, payload
+        if payload[:1] != _T_SELFBUILD:
+            continue
+        try:
+            st = json.loads(bytes(payload[1:]).decode("ascii"))
+        except ValueError:  # load_selfbuild's skip: a record its decoder rejects is passed over
+            continue
         if (
             isinstance(st, dict)
             and st.get("kind") == SETTING_KIND
             and st.get("schema") == SETTING_SCHEMA
         ):
             rows.append(st)
-        return None
+    if last is not None:
+        _FOLD_CACHE[key] = (log, start, last, tuple(rows))
+    return rows
 
-    load_selfbuild(lake_path, decode=collect)
+
+def fold_settings(lake_path, initial=None):
+    """The current value of every setting: `initial` (the generation-0 values), then every archive row in
+    lake order. A row of another schema or kind is skipped, never guessed at. Incremental through
+    `_FOLD_CACHE`: a fold reads only the frames appended since the last one."""
+    rows = [dict(r) for r in _settings_rows(lake_path)]
     values = dict(initial or {})
     for row in rows:
         values[row["name"]] = row["after"]

@@ -13,8 +13,11 @@ from snn_data_lake.readout import problem_generator as pg
 # Golden digests of the cap4d stream worlds' served table and role map, written at the dated commit.
 GOLDEN_STREAM_TABLE = "ff8b6f36e0450797249265111e62bbd33e81349e862333ad9f89685b684a92dc"
 GOLDEN_ROLES = "98ce08283b0437d80b1e4153aca46b7cfb537a904eaa7d49cda3e7a26166dbb6"
+GOLDEN_CLAIM_TABLE = "TBD"
+GOLDEN_CLAIM_ROLES = "TBD"
 K = cf.STREAM_K
-WORLDS = cf.STREAM_WORLDS["cap4d"]
+WORLDS = (*range(200, 224), *range(300, 308))  # the pilot and check worlds, pinned (lens A fold 2)
+CLAIM = cf.CLAIM_WORLDS["cap4d"]
 
 
 def _problems(world):
@@ -28,14 +31,35 @@ def _gens(roles):
 def test_golden_stream_table_and_role_map():
     assert cf.table_content_digest("cap4d", WORLDS) == GOLDEN_STREAM_TABLE
     doc = json.loads(cf._table_file().read_text(encoding="ascii"))["roles"]["cap4d"]
-    assert hashlib.sha256(json.dumps(doc, sort_keys=True).encode()).hexdigest() == GOLDEN_ROLES
+    old = {w: m for w, m in doc.items() if int(w) in WORLDS}
+    assert hashlib.sha256(json.dumps(old, sort_keys=True).encode()).hexdigest() == GOLDEN_ROLES
+
+
+def test_the_dated_worlds_are_unchanged_and_the_claim_worlds_have_their_own_golden():
+    """Adding 400-423 left the table and the map of 200-223 and 300-307 byte-identical (the
+    goldens above are the ones written at 9076b1ab); the claim worlds carry their own."""
+    assert cf.STREAM_WORLDS["cap4d"] == (*WORLDS, *CLAIM)
+    assert cf.table_content_digest("cap4d", CLAIM) == GOLDEN_CLAIM_TABLE
+    doc = json.loads(cf._table_file().read_text(encoding="ascii"))["roles"]["cap4d"]
+    new = {w: m for w, m in doc.items() if int(w) in CLAIM}
+    assert len(new) == len(CLAIM)
+    assert (
+        hashlib.sha256(json.dumps(new, sort_keys=True).encode()).hexdigest() == GOLDEN_CLAIM_ROLES
+    )
+
+
+def test_the_shift_check_walks_its_dev_worlds_only():
+    from snn_data_lake.instruments import g10_generator_dev as dev
+
+    assert dev.CHECK_WORLDS == tuple(range(300, 308))
+    assert not set(dev.CHECK_WORLDS) & set(CLAIM)
 
 
 def test_the_cap4d_stream_worlds_are_fresh():
     assert WORLDS == (*range(200, 224), *range(300, 308))
     assert not set(WORLDS) & {0, 1, *cf.STREAM_WORLDS["cap4r"]}
     assert (cf.DENSE_G, cf.DENSE_SHIFT) == (20, 6)  # construction numbers (design r1, section 5)
-    assert set(pg.cap_table()["cap4d"]) == {0, 1, *WORLDS}
+    assert set(pg.cap_table()["cap4d"]) == {0, 1, *WORLDS, *CLAIM}
 
 
 def test_the_committed_map_is_the_rule_on_the_committed_table():
@@ -216,3 +240,37 @@ def test_red_the_shift_read_splits_at_s_plus_1():
     assert dev.cap_shift_reading(rows)["shift"]["ok"]
     assert not dev.crossover(rows, "cap4d", shift_at=s)["ok"]
     assert not dev.crossover(rows, "cap4d", shift_at=s + 2)["ok"]
+
+
+def test_the_claim_worlds_are_fresh_and_serve_g_27_without_redraw():
+    """N32: worlds 400-423, no REDRAW, K = CLAIM_K, the same lever and s = 6; every world >= 27."""
+    assert CLAIM == tuple(range(400, 424)) and pg.CLAIM_K == 3
+    assert not set(CLAIM) & {0, 1, *cf.STREAM_WORLDS["cap4r"], *range(200, 224), *range(300, 308)}
+    assert (cf.CLAIM_G, cf.CLAIM_SHIFT) == (27, cf.DENSE_SHIFT)
+    for world in CLAIM:
+        problems, roles = _problems(world), pg.cap_roles()["cap4d"][world]
+        g_max = _gens(roles)
+        assert g_max >= cf.CLAIM_G, world
+        assert roles == cf.dense_roles(problems, k=pg.CLAIM_K, shift=6, redraw=False)
+        assert len(roles) == 2 * g_max + pg.CLAIM_K * (g_max - 1), world
+        assert {i % 10 for i in roles} == {0, 1, 2, 3, 9}, world  # no REDRAW slot
+
+
+def test_claim_ids_have_no_redraw_and_slot_4_refuses():
+    world = CLAIM[0]
+    ids = pg.ids("cap4d", world, 0)
+    assert {r: len(p) for r, p in ids.items()} == {"train": 1, "keep": 3, "redraw": 0, "exam": 1}
+    with pytest.raises(pg.Refused, match="slot 4 is not in the cap4d block rule"):
+        pg.parse(f"gen.cap4d.v1.w{world}.i4")
+
+
+def test_the_k_slot_table_holds_k_up_to_8_and_a_k5_claim_map_builds():
+    """The K = 5 slot table (N32 item 3): KEEP 1-5, no REDRAW; K > 8 cannot fit the grammar."""
+    assert pg.claim_roles(5) == {"train": (0,), "keep": (1, 2, 3, 4, 5), "redraw": (), "exam": (9,)}
+    assert pg.claim_roles(8)["keep"] == tuple(range(1, 9))
+    with pytest.raises(pg.Refused, match="do not fit the id grammar"):
+        pg.claim_roles(9)
+    roles = cf.dense_roles(_problems(CLAIM[0]), k=5, shift=6, redraw=False)
+    g_max = _gens(roles)
+    assert g_max >= cf.CLAIM_G and {i % 10 for i in roles} == {0, 1, 2, 3, 4, 5, 9}
+    assert len(roles) == 2 * g_max + 5 * (g_max - 1)

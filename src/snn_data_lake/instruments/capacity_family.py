@@ -50,7 +50,7 @@ WORLDS = (0, 1)  # the committed TRAIN-only worlds; a new world is a dated commi
 # Amendment 5 (dated 2026-12-14; G10 pre-registration 8e E5.8 (b)): the cap4r stream worlds 100-123 (the
 # pilot block 53000-53023), each with its block-rule role map (`block_roles`).
 STREAM_WORLDS = {f: tuple(ws) for f, ws in pg.CAP_STREAM_WORLDS.items()}
-# N30 18d items 2 and 4 (dated 2026-12-14): the cap4d stream worlds 200-223 (the cap4d pilot's block of 24
+# N30 18d items 2 and 4 (dated 2026-12-14; claim worlds 400-423 by N32, 2026-12-15): the cap4d stream worlds 200-223 (the cap4d pilot's block of 24
 # seeds, world = 200 + the seed's position) and 300-307 (the shift check's 8 dev seeds), each with its
 # long-stream role map (`dense_roles`) to the world's own end, the shift after generation DENSE_SHIFT.
 TABLE_WORLDS = {f: WORLDS + STREAM_WORLDS.get(f, ()) for f in pg.CAP_ALL}
@@ -59,6 +59,10 @@ STREAM_G, STREAM_K = 3, 3  # E4: G = 3 generations, K = 3 KEEP and 3 REDRAW per 
 # generation s = 6 (TRAIN 7 is the first post-shift one), the largest s at which every measured world serves
 # the pilot with REDRAW; construction numbers, not N30 18b's claim numbers. The claim stream keeps s = 6.
 DENSE_G, DENSE_SHIFT = 20, 6
+# The cap4d CLAIM worlds 400-423 (amendment N32, dated 2026-12-15): no REDRAW, K = pg.CLAIM_K, the same lever
+# and s = 6 as the pilot and the shift check (the carry rule); each world must serve CLAIM_G = 27.
+CLAIM_WORLDS = {f: tuple(ws) for f, ws in pg.CAP_CLAIM_WORLDS.items()}
+CLAIM_G, CLAIM_SHIFT = 27, DENSE_SHIFT
 SEEDS = (0, 1)  # the seeds `record` digests every split at
 MAX_TRIES = 50  # consecutive refused candidates that end a world's first-fit search
 PROOF_SEED = 11  # the incumbent whose encoder the proofs read; the keys do not depend on it (red)
@@ -382,7 +386,7 @@ def dense_phase_ok(problems, p, trains, before):
     return met == 0 if before else met >= 1
 
 
-def dense_roles(problems, k=STREAM_K, generations=None, shift=None):
+def dense_roles(problems, k=STREAM_K, generations=None, shift=None, redraw=True):
     """The cap4d long-stream block rule (G10 pre-registration amendment N30 18d items 1 and 4): {index:
     position}, built generation by generation in draw order, so a shorter stream is a prefix of a longer one
     (its last generation's KEEP and REDRAW ids are defined and never used, as `pg.ids` says). One role per
@@ -392,7 +396,8 @@ def dense_roles(problems, k=STREAM_K, generations=None, shift=None):
       when any holder is a taught TRAIN); none: the stream ends with g generations. TRAIN(g + 1) = the first
       unused qualifying position after TRAIN(g) (the home meets TRAIN ids in draw order). KEEP(g), REDRAW(g) =
       the smallest unused qualifying positions, dealt KEEP, REDRAW alternately (slots 1, 4, 2, 5, 3, 6), as
-      amendment 5. No TRAIN(g + 1) or too few decision ids: generation g is the last.
+      amendment 5; with `redraw` False (the claim stream, N32) KEEP(g) only, in slots 1..k. No TRAIN(g + 1) or
+      too few decision ids: generation g is the last.
       The shift (when `shift` = s is given): generations 0..s are "before", s + 1 on "after"
       (`dense_phase_ok`), each problem judged on the home it meets: EXAM(g) and TRAIN(g + 1) on TRAIN 0..g,
       KEEP(g) and REDRAW(g) on the fork (TRAIN 0..g + 1). A decision's KEEP and REDRAW take their own
@@ -403,7 +408,11 @@ def dense_roles(problems, k=STREAM_K, generations=None, shift=None):
     if not served:
         return {}
     par = parents(problems)
-    order = [s for pair in zip(range(1, k + 1), range(k + 1, 2 * k + 1), strict=True) for s in pair]
+    order = (
+        [s for pair in zip(range(1, k + 1), range(k + 1, 2 * k + 1), strict=True) for s in pair]
+        if redraw
+        else list(range(1, k + 1))
+    )
     roles, used, trains, g = {0: served[0]}, {served[0]}, [served[0]], 0
 
     def ok(p, home, h):
@@ -635,8 +644,11 @@ TABLE_PATH = pg.CAP_TABLE_PATH
 
 
 def stream_roles(family, world):
-    """The committed role map of a stream world ({index: position}), or None when it serves too few ids."""
+    """The committed role map of a stream world ({index: position}); falsy when it serves too few ids
+    (`block_roles` gives None, `dense_roles` {})."""
     problems = layout(family, world)["problems"]
+    if world in CLAIM_WORLDS.get(family, ()):
+        return dense_roles(problems, k=pg.CLAIM_K, shift=CLAIM_SHIFT, redraw=False)
     return dense_roles(problems, shift=DENSE_SHIFT) if family in pg.DENSE else block_roles(problems)
 
 
@@ -667,6 +679,13 @@ def render_table(worlds=None):
                 "keep": STREAM_K,
                 "redraw": STREAM_K,
                 "shift": DENSE_SHIFT,
+            },
+            "claim_block_rule": {
+                "worlds": "400-423",
+                "generations": "to the world's end",
+                "keep": pg.CLAIM_K,
+                "redraw": 0,
+                "shift": CLAIM_SHIFT,
             },
         },
         "table": {f: {w: layout(f, w)["problems"] for w in worlds[f]} for f in FAMILIES},
@@ -788,7 +807,14 @@ def self_check(worlds=None):
                     rep = role_report(lay["problems"], roles)
                     gens = 1 + max((i // 10 for i in roles if i % 10 == 9), default=-1)
                     assert rep["exam"]["all"] == gens, "every EXAM parent a taught TRAIN id"
-                    assert gens == STREAM_G if family not in pg.DENSE else gens >= DENSE_G, world
+                    need = (
+                        STREAM_G
+                        if family not in pg.DENSE
+                        else CLAIM_G
+                        if world in CLAIM_WORLDS.get(family, ())
+                        else DENSE_G
+                    )
+                    assert gens == need if family not in pg.DENSE else gens >= need, world
                     print(
                         f"  block rule: G {gens}, {len(roles)} role ids, unused {len(served) - len(roles)}; parents taught: EXAM {rep['exam']}, TRAIN {rep['train']}"
                     )
