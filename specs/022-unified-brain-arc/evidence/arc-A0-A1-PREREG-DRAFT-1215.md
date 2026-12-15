@@ -129,3 +129,13 @@ keep-in-the-lake loop, measured by fewer demos or passes than a fresh brain. Whe
 re-pins to its sha and A0-A1 become COMMITTED: G-a and G-e apply, and the reads follow re-cut section 18 (CLEAN arm =
 a brain carrying nothing from ARC-shaped tasks, the headline; CARRIED arm = what the loop kept from earlier scored
 tasks under N-5 (a)-(b), beside; the gap = the self-improvement gain). Until then this draft stays stateless at 9688ff7.
+
+## 10. Dated re-pin 2026-12-15 ~23:15Z: grid interface ab44e93 (GD built)
+
+Supersedes section 8's pin: grid branch head ab44e93 (PR 108), `readout/grid_answer.py` blob 06547927. GD (T146) is
+built: `Brain.answer_grid_task(demos, tests, arm="reservoir", carry=False)`. The default `carry=False` is the
+FRESH/CLEAN read (fresh reader, held set untouched) and is the stateless behaviour this draft reads, plus one extra
+result key `"start": "zero"`, which R3 records. `carry=True` (the CARRIED arm) and `HeldSet(sham_seed=...)` (SHAM) are
+NOT read under this draft: A0/A1 stay stateless here. A0/A1 become committed, with CLEAN/CARRIED/SHAM arms and gates
+G-a/G-e, only by a later dated amendment with both lens reads, per section 9 and re-cut section 18. New result keys
+(`held`, `unbound`, `kept`, `demo_cells`, per-record `loo`) are recorded, not scored.
