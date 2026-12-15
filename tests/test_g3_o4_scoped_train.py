@@ -338,12 +338,10 @@ def test_r_o4_7_a_planted_scope_leak_is_refused_on_the_adapter_path(planted, mon
         problem, kw = _args(brain, "ii.twin")
         g.pose_taught(brain, problem, **_loud(kw), **held, scope=SCOPE_TWIN)
         _leak(monkeypatch)
-        with contextlib.suppress(Exception):
+        with pytest.raises(PosedRefused, match="G9_SCOPE_LEAK: ii.xor"):
             g.run("ii.twin")
-        assert not _births(brain, "ii.twin") or not (
-            {r["unit_id"] for r in _births(brain, "ii.twin")}
-            & {u.unit_id for u in brain._g9_population.units}
-        )
+        born = {r["unit_id"] for r in _births(brain, "ii.twin")}
+        assert born and not born & {u.unit_id for u in brain._g9_population.units}
         monkeypatch.undo()
         assert brain.held_output_record("ii.xor") == rec
         assert brain._g9_actors["ii.xor"].reader.solved == items

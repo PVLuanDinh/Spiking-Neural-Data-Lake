@@ -1174,6 +1174,7 @@ VALUES_KIND = "taught_values_change"
 #: a taught batch taken out by guard 2 (reason, unit ids, whether the learner's segment was put back)
 REFUSAL_KIND = "taught_refusal"
 TRIAL_KIND = "taught_trial_refused"  # an ordinary failed trial: the problem stays open
+_ROW_ONLY = ("max_abs_out", "backstop_scope_skips")  # on the commit row, never in the close body
 COMMIT_KIND = "taught_commit"  # a committed trial, with the new problem's report-only reads
 BLOCKED_KIND = "taught_blocked"  # the end-of-run disposition "blocked by retention" (amendment (i))
 HELD_ADDED_KIND = "taught_held_added"  # a re-pose that names MORE held problems: their baselines
@@ -1985,6 +1986,9 @@ class Grower:
             }
             # report only, on the row and not in the close body (the door pins its fields)
             out = _max_abs_out(learner)
+            row = {"max_abs_out": out}
+            if "backstop_scope_skips" in held:  # G3 O4 (lens R5): persisted, row-only, cumulative
+                row["backstop_scope_skips"] = held["backstop_scope_skips"]
             if getattr(learner, "TRIAL_CLOSE_FIRST", False):
                 # POSED order (dated t6 amendment 2026-12-06): the bracket close carries this body
                 # and goes in first; the row follows. A failed bracket leaves the state out and the
@@ -2009,9 +2013,9 @@ class Grower:
                             False,
                             "taught commit",
                         )
-                    self.ledger.record_event({"kind": COMMIT_KIND, **body, "max_abs_out": out})
+                    self.ledger.record_event({"kind": COMMIT_KIND, **body, **row})
             else:
-                self.ledger.record_event({"kind": COMMIT_KIND, **body, "max_abs_out": out})
+                self.ledger.record_event({"kind": COMMIT_KIND, **body, **row})
                 try:
                     learner.trial_commit()
                 except Exception as exc:  # the row says committed and the state is not in: VOID
@@ -2091,7 +2095,7 @@ class Grower:
         have = [
             # row-only fields stripped: a recovered row matches its body (written once, never
             # again); a recovered row carries no max_abs_out (the state at the close is not kept)
-            {k: v for k, v in r.items() if k not in ("kind", "recovered", "max_abs_out")}
+            {k: v for k, v in r.items() if k not in ("kind", "recovered", *_ROW_ONLY)}
             for r in self.ledger.events()
             if r.get("kind") == COMMIT_KIND and r.get("problem_id") == problem_id
         ]
