@@ -48,3 +48,48 @@ BLOCKED. Nothing here is a measurement. No edit to plasticity_rule_stack.py, no 
 - Q2: refuse vs ignore a caller-supplied equal `reader_lr`? Recommended: accept only if equal.
 - Q3: is "a carried actor keeps its bind rate" acceptable for N37, or must TRAIN actors be re-rated (which would
   break the one-way m_r pin and needs its own amendment)? Recommended: keep, disclose.
+
+## r1: lens round 1 (A and B, Opus subagents, 2026-12-15, both CONFIRM WITH CHANGES) folded. Rules where r0 differs.
+- F1 (A1, B6). The stamp is UNCONDITIONAL on every live bind, beside the READER_RULE checks in `_g9_trace_marker`
+  (not inside the `"trace" not in f` branch), and the value returned carries it. `float(rate)` is stamped and
+  compared (as adopt coerces). `posed_source`'s exact factory field set gains `reader_lr` (float, finite, > 0): a
+  one-way door, older builds refuse the row. R1 gains a caller factory that already carries `trace`.
+- F2 (A3, B8). **What the lever is on the posed reader (stated plainly, sent to G10).** Under label_margin_v1 and
+  pa1_band_v1 the label deposit is `_deposit(y, code, tau/lr)` scaled by lr inside the neuron, so lr CANCELS in the
+  step; the rate acts only through `m_r = lr x |phi|^2`: the margin floor, hence the loss and the loss-limited step
+  `tau = min(C, loss / (2|phi|^2))`, whose band cap C does not depend on lr (above some rate the step saturates at
+  C). On readers without a gated rule, and on answer/out_v1 actors' grown-unit out deposits (`_out_deposit`), lr
+  scales the step directly. So "readout.learning_rate" means a different thing on the posed examinee than on the
+  chat learner; 2b's range (0.01-0.41) and LIVENESS E6.4 were set for the chat learner's meaning. G10 decides what
+  N37 reads of it. Behaviour red R7: the same served teach at two rates leaves different reader weights (gated
+  rule: different margin floor), and at a rate above saturation equal steps (reported, not a bar).
+- F3 (A2). **Per-sitting witness.** The examinee's bound `reader_lr` is a field on every sitting receipt the (m)
+  examinee writes (`examinee_reader_lr`; absent rate -> None). The comparison with the values in force (refuse or
+  VOID the seed when they differ, or when it is absent while RATE is set) is G10's binder check (`_sit`), owed to
+  the G10 lane (PR 100) with this row; until it exists N37.8 is not met.
+- F4 (A6, B3). **Every 2b setting reaches something or refuses.** At the stamp, a harness setting other than
+  `readout.learning_rate` (chooser values `selfbuild.*` excepted) refuses the posed bind (SETTING_UNREACHED): a
+  setting in force that reaches no posed learner cannot pass silently. The chat path (adopt) is untouched (R5).
+- F5 (A4, B1). tests/test_g10_read_sites.py's static rate red (a G10 DECIDED red) gains posed_problem.py with its
+  reason, pinned to ONE site (`PosedActor.__init__`, under `reader_lr`); the field-assignment red is unchanged (the
+  stamp reads `_harness_settings`, never assigns it). This and 2b's text ("nothing adapts a label neuron's rate";
+  "never saved") need G10's dated line: asked through the coordinator. dormancy_gate.py:1279-1281 and brain.py:779
+  ("no consumer but adopt") are updated to name the stamp (B2).
+- F6 (A5, B5). Re-pose: `bind_engine` compares the restored factory with `==` and never passes the door, so a
+  carried actor re-posed after a rate change keeps its OLD rate and must echo it; passing the current rate gives
+  G9_ENGINE_CONFIG_DRIFT. R4 tests exactly this path.
+- F7 (B4). `bound_m_r(labels, seed, reader_lr)` takes the rate from the Brain's stamped value (accessor
+  `Brain.posed_reader_lr()` = float of the harness rate or None), never a constant. Red: a caller using the
+  constructor's rate under a harness rate is refused on m_r.
+- F8 (B9). READER_LR_RESTORE: one helper after `reader.load_state_dict` in `PosedActor.restore` compares the
+  factory's `reader_lr` (when present) with the learner's and every neuron's lr. (In-process copies are equal by
+  construction.) `PosedActor.__init__` sets `learner._syn_delta = None` with the rate (A7, B7).
+- F9 (A8). P3 disposition aligned with 2b: dormant until the first cap4d sitting; ends with G10's result.
+- F10 (A9). "Byte-identical" holds when no harness rate is set; on a harness-booted throwaway home every new bind
+  is stamped.
+- Q3 (A). Keep and disclose, with: every row records the bound rate (F3); reads that RE-TEACH a carried actor after
+  a rate change (TRAIN retention guard, sleep replay/consolidate of carried posed actors, LIVENESS or a positive
+  control that moves the rate on a carried home) are labelled "carried actors at bind rate"; CARRIED vs AMNESIC
+  and TRANSPLANT contrasts disclose mixed bind rates on carried homes; no sentence credits carried TRAIN growth to
+  "the setting in force". The chat learner is re-rated every boot; the posed reader never is.
+- Not here (B10): the N37.1 posed examinee itself is (m)'s build; it binds after `apply_settings`.
