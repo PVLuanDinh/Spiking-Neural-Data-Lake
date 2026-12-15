@@ -516,6 +516,47 @@ grown drive term. No HIGH findings. Folded:
 owner (the grown parts' feed is zero today). After that come the m_out/Q_UNITS choice on fixtures, then the counted
 amendment, then 9520.
 
+
+## 7d. Which parts? Settled: hold counted D2 (2026-12-15, two fresh reviewer subagents at e0d5f5c2)
+
+**Evidence.**
+- The fed-unit join thread's probe (/mnt/project-files/fed-unit-join/PARTS-FEED-PROBE-1215.md, seed 9901): a
+  non-zero B2 join-law feed left composite_dev unchanged. Each part still gave one answer, and its reader was unsolved.
+- This thread's probe (seed 9901, exposed dev seed): CONSTRUCTED parts (`_bind`, origin constructed), taught directly
+  for 6 epochs, each answered ONE label on all 16 future episodes after every epoch. The label drifted from epoch to
+  epoch. ii.twin split 8/8 once.
+- The code lens (seed 0) found that the features DO vary (4 distinct codes per part, one per text), so the probe is
+  not an artefact. The reader barely sees the difference, for two reasons:
+  - **The PSP kernel.** With t_post 256 and tau 8, only about 36 of 256 synapses have PSP above 0.01: the latest ranks.
+    For ii.xor, the label-relevant word pair sits at latency 165 or less, where PSP is about 1e-5.
+  - **Per-neuron offsets.** Each label neuron's offset (weight sum about 76, drive about 2.2) spreads the labels by
+    0.18, while one label's drive moves by at most 0.006 across inputs. The top-two margins after teaching are 0.0001
+    to 0.018.
+- This is consistent with AMD-5's mechanism; it does not prove it. The parts' grown units add nothing, because
+  PROJECTIONS_TEST_ONLY keeps the feed at 0 outside pytest.
+
+**Ruling (plan lens; code lens concurs on the facts): option (c).**
+- **Counted D2 is held.** PD-R4 stays **NOT READABLE**, not NOT MET, with no red on connection 6. **9520-9543 all stay
+  unspent.** The `parts_informative` clause is unchanged, and a failed gate is never re-rolled.
+- **(a) G3 growth that solves the parts** stays allowed as a release route, but nothing waits on it. c16 left the
+  parts unsolved at 9200 epochs, and feed does not help.
+- **(b) planted or oracle part answers are NOT counted D2.** With the parts planted and Q's units constructed, nothing
+  grown would remain. That construction is the registered **posed-channel positive control** (block 11526-11533,
+  design 5.2). It is built in composite_dev by delivering planted answers through `read_held(parts=...)` in place of
+  `_part_answers`, about 10 lines, with no engine edit. It may claim only what P2.4 allows PD-P2: the instrument sees
+  a cross-actor posed-channel return on a constructed population. Its record says it measures Q reading the delivered
+  answers, not the parts answering.
+- **Release condition (named in the counted amendment).** `parts_informative` must pass on a fixture seed under the
+  posed reader that is live at the time. The landing of any particular reader row does not count. If the posed reader
+  changes:
+  - every arm uses the same reader;
+  - the change is disclosed;
+  - 7c's door-parity check is re-run.
+- **Housekeeping.** Design :66's `posed_problem.py:92` cite is stale on e0d5f5c2; refresh it in the amendment.
+
+**Owner of the release.** The posed reader's encoding (the PSP window over rank latencies, and the per-neuron offsets)
+belongs to the posed reader / readout-encoding row, not to G5. This thread does not edit engine code.
+
 ## 5a. Review record
 
 r0 (6f0b29bb) was read by two reviewer subagents.
