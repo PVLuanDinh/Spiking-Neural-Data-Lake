@@ -179,6 +179,7 @@ CORE = [
     "growth.capacity_certificate",  # G3 P1: XOR fires with an exact witness, twin separable, doubled-multiplier red
     "growth.column_batch",  # G3 P4a: BATCH9 == COL at gamma 0, COL coupling changes an E latency, column assembly refusals
     "growth.grown_code",  # G3 P1: C1 widening red, C17 sign-violating restore red, version on silencing
+    "growth.grown_cascade",  # grown cascade (2026-12-05 option A): link fires target, neutered link does not, silencing a read unit refused
     "growth.growth_loop",  # G3 P3: pause at 45/52, attempt cap, ledger rebuild, seq-gap red, live lake refused
     "growth.batch_reconciler",  # G3: real throwaway-lake restart refusal controls.
     "growth.goal_handle",  # G9LIVE: six kinds land once, problem/unit refused by name.
@@ -219,6 +220,7 @@ CORE = [
     "instruments.g3_births_power_sim",  # promoted 2026-12-10 (P4c): the births rows' recorded power cells, seed 1208, stdlib only
     "instruments.readout_staleness",  # 022 L1b-STALE (T121): the R3 operator norm/INERT checks and a rotation, numpy only, no brain, < 1 s
     "instruments.g4_part_d",  # T112 (G4) Part D / T2: W1 afferent draw, positive control SEPARATES on a narrow kernel, REFUSED on a flat one, registered seeds refused (synthetic record, dev seeds)
+    "instruments.g4_t2_cascade",  # T112 (G4) T2 positive control on the grown cascade (PC-X): planted record refusals, delay rule (no learner run)
     "instruments.g5_part_d_reading",  # T113 (G5) Part D D.4: the reader of the registered reds PD-R0..R3 over per-seed accuracy records; bare == its constructed-red self-check (pure, no Brain/pool)
     "sensorimotor.lca_sparse_coding",
     "readout.predictive_coding",

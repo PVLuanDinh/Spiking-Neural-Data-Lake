@@ -1234,6 +1234,12 @@ EXEMPT = {
         "g4-part-d-amendment-DRAFT-1205.md): the W1 afferent draw and T2's positive control; consumers: "
         "run_selfchecks (bare self-check, synthetic record) and tests/test_g4_part_d.py; never on a tick",
     ),
+    "g4_t2_cascade": (
+        "permanent",
+        "specs/022 T112 (G4) T2: a governed measurement instrument (DRAFT design "
+        "g4-t2-cascade/DESIGN-PCX-1214.md): T2's positive control on the grown cascade; consumers: "
+        "run_selfchecks (bare self-check, planted record) and tests/test_g4_t2_cascade.py; never on a tick",
+    ),
     "growth_campaign": (
         "permanent",
         "specs/022 T111 (G3) P4b: a governed measurement instrument (the growth campaign's score, verdict and "

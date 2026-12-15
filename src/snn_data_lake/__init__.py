@@ -348,6 +348,8 @@ REGIONS = {
         "g5_part_d_reading",
         # specs/022 T112 (G4) Part D / T2: the W1 wiring site (afferent draw at admission) and T2's positive control on fixtures (DRAFT amendment g4-part-d-amendment-DRAFT-1205.md); bare invocation is its self-check
         "g4_part_d",
+        # specs/022 T112 (G4) T2: the positive control on the grown cascade (PC-X, link-only grown units reading kernel-drawn planted sources; DESIGN-PCX-1214.md); bare invocation is its self-check
+        "g4_t2_cascade",
         # GAP4 build step 7 (PREREG-GAP4-STANDING-PROBLEM r11 9.2a): the cap printer, an entrypoint-only sample-size tool run before data; reuses pool_selection.t_quantile
         "gap4_cap_printer",
         # GAP4 build step 11 (r21-FROZEN 3.3a item 12): the read-only refusal count of the percept transition fold on a COPY of a lake; promoted 2026-12-10 from specs/022 evidence (P4c); bare invocation is its self-check
@@ -570,6 +572,7 @@ REGIONS = {
         "grower",
         # specs/022 T111 (G3) P1: the taught learner's grown latency segment (frozen code never re-ranked)
         "grown_code",
+        "grown_cascade",
         # specs/022 T111 (G3) P5: the grown units' projection into the G1 reservoir (connection 2)
         "grown_feed",
         # specs/022 T062: the H01 c3 SYNAPSE graph, 8 gates, a seeded population
