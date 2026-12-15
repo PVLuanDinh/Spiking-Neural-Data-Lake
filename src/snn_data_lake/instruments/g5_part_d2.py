@@ -88,7 +88,8 @@ def _packets(context):
 
 def _same_packet(a, b):
     return set(a) == set(b) and all(
-        len(a[u]) == len(b[u]) and all(abs(x - y) <= TIE_TOL for x, y in zip(a[u], b[u], strict=True))
+        len(a[u]) == len(b[u])
+        and all(abs(x - y) <= TIE_TOL for x, y in zip(a[u], b[u], strict=True))
         for u in a
     )
 
@@ -359,6 +360,120 @@ def planted_seed(seed):
             brain.close()
             del brain
             gc.collect()
+    return rec
+
+
+GROW_DEV_SEEDS = (9900,)  # G3's fixture brain seed (tests/test_one_grower_t6b.py), already exposed
+
+
+def counted_d2_blockers(problem_id, seeds):
+    """-> the reasons G3's taught path cannot grow `problem_id` on `seeds` today (empty = none). Design
+    sec 5 item 5: the canonical adapter accepts only CANONICAL_PROBLEMS and seeds inside SEED_BLOCK (or
+    the join contrast's named block), so counted D2 (i.S0C1 on 11430-11455) needs G3's amendment first."""
+    from snn_data_lake.growth import growth_loop as gl
+
+    why = []
+    if problem_id not in gl.CANONICAL_PROBLEMS:
+        why.append(f"{problem_id!r} is not in G3's CANONICAL_PROBLEMS {gl.CANONICAL_PROBLEMS}")
+    lo, hi = gl.SEED_BLOCK
+    off = [s for s in seeds if not lo <= s < hi]
+    if off:
+        why.append(f"seeds {off[0]}..{off[-1]} lie outside G3's SEED_BLOCK [{lo}, {hi})")
+    return why
+
+
+def grow_dev(seed, problem_id="ii.xor", *, units=135, epochs=1):
+    """Design sec 5 item 5, DEV ONLY: grow a labelled population for `problem_id` through G3's own taught
+    path (Grower.pose_taught -> GrowthLoop -> CanonicalGrowthAdapter) on a private throwaway Brain, then
+    read the strict target set and the return arms on it. -> a record with wall times. Reported only:
+    no D2 claim; refuses when counted_d2_blockers names a reason."""
+    import gc
+    import time
+
+    from snn_data_lake.engine.brain import make_brain
+    from snn_data_lake.growth import growth_loop as gl
+    from snn_data_lake.readout import taught_problems as tp
+    from snn_data_lake.substrate import home
+
+    why = counted_d2_blockers(problem_id, (seed,))
+    if why:
+        raise D2Refused("; ".join(why))
+    rec = {"seed": seed, "problem_id": problem_id, "kind": "grow-dev"}
+    t0 = time.monotonic()
+    with home.throwaway_home():
+        home.require_isolated_home()
+        brain = make_brain(seed=seed, persist=True)
+        try:
+            labels = list(brain.brain._ixn.responses)
+            problem = tp.PROBLEMS[problem_id]
+            factory = {
+                "problem_id": problem_id,
+                "labels": labels,
+                "seed": seed,
+                "arm": "RSTDP_BRAIN",
+                "population_origin": "born",
+                "units": [],
+                "birth_rows": [],
+                "w_feed": [[] for _ in range(256)],
+                "t_post_g": 15.0,
+                "source_signs": dict.fromkeys(labels, 1),
+                "attachments": [],
+                "out_eligible": [],
+            }
+            ret = [{"source": lab, "sign": 1, "weight": 0.2, "delay": 0} for lab in labels]
+            projections = {str(i): {"feed": [0.0] * 256, "return": ret} for i in range(units)}
+            schedule = tuple(tuple(tuple(e) for e in ep) for ep in problem.teach_epochs(seed, 8))
+            g = brain.grower
+            g.pose_taught(
+                brain,
+                problem,
+                factory=factory,
+                teach_schedule=schedule,
+                projections=projections,
+                unit_arm="BATCH9",
+                k=8,
+                diagnosis=False,
+                epochs=epochs,
+                admission=gl.make_admission(
+                    site=(0.5 / 14, 1.5 / 4),
+                    centre_um=(0.0, 0.0),
+                    density_per_mm2=_fixture_density(),
+                    seed=seed,
+                ),
+            )
+            state = g.run(problem_id)
+            rec["grow_s"] = round(time.monotonic() - t0, 1)
+            actor = brain._g9_actors[problem_id]
+            births = [r for r in g.ledger.units() if r["problem_id"] == problem_id]
+            rec.update(state=state.state, units=len(actor.units), births=len(births))
+            try:
+                rec["targets"] = len(
+                    strict_targets(
+                        births,
+                        problem_id,
+                        actor.port.factory["targets"],
+                        lambda p: p == problem_id,
+                    )
+                )
+            except D2Refused as exc:
+                rec["targets_refused"] = str(exc)
+            t1 = time.monotonic()
+            answers = arm_answers(brain, actor)
+            rec["n_arrivals"] = answers.pop("_n_arrivals")
+            rec["tshuf"] = answers.pop("_tshuf")
+            rec["answers"] = answers
+            rec["posed_reattempt"] = {
+                "INTACT": posed_reattempt(brain, actor, seed, False),
+                "NEUTER": posed_reattempt(brain, actor, seed, True),
+            }
+            rec["read_s"] = round(time.monotonic() - t1, 1)
+        except D2Refused as exc:
+            rec["refused"] = str(exc)
+        finally:
+            brain.close()
+            del brain
+            gc.collect()
+    rec["wall_s"] = round(time.monotonic() - t0, 1)
     return rec
 
 

@@ -213,3 +213,19 @@ def test_tshuf_is_not_a_disguised_neuter_on_the_grown_code_latency():
     assert fired(intact) == {0: True, 1: False}
     assert fired(shuf) == {0: False, 1: True}
     assert fired(neuter) == {0: False, 1: False}
+
+
+def test_counted_d2_is_blocked_on_g3s_registered_problems_and_seed_block():
+    why = d2.counted_d2_blockers("i.S0C1", tuple(range(11430, 11456)))
+    assert len(why) == 2 and "CANONICAL_PROBLEMS" in why[0] and "SEED_BLOCK" in why[1]
+    assert d2.counted_d2_blockers("ii.xor", d2.GROW_DEV_SEEDS) == []
+    with pytest.raises(d2.D2Refused, match="CANONICAL_PROBLEMS"):
+        d2.grow_dev(9900, "i.S0C1")
+
+
+@pytest.mark.pool
+def test_grow_dev_grows_through_g3s_taught_path_and_reads_the_arms():
+    rec = d2.grow_dev(d2.GROW_DEV_SEEDS[0])
+    assert "refused" not in rec and rec["units"] == rec["births"] == rec["targets"] > 0
+    assert set(rec["answers"]) == {"INTACT", "NEUTER", "ZERO", "LATE"}
+    assert rec["tshuf"]["answer"] is not None and rec["tshuf"]["f_material"] >= d2.TSHUF_FLOOR

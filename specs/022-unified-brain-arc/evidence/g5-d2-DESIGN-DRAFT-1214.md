@@ -114,6 +114,45 @@ Every PD-R4 contrast compares R with R, so no contrast is tilted by the reader. 
 6. The dated pre-data amendment of `g5-readout-variants.md` that freezes sections 2-4. It must also amend D.5's
    "brain-free" for PD-P2 and cite AMD-5/6 by commit. It needs both reviewers' reads.
 
+## 5b. Status of the owed items (2026-12-15, after the PD-P2 amendment; nothing here is a D2 claim)
+
+1. **Time-shuffled return: BUILT, reported only** (`time_shuffle`, commit 4abbfa38).
+   - Event slots are the distinct arrival times in the published context; each slot holds the packet one teach event
+     left. Every packet moves to the slot floor(n/2) further on, circularly.
+   - It refuses with fewer than 2 slots, or when f_material < 0.20 (TIE_TOL 1e-6, absolute). Its receipt checks
+     delivered == expected weights per unit.
+   - A constructed red shows it is not a disguised neuter on `grown_code.latency` (INTACT fires unit 0, TSHUF unit 1,
+     NEUTER neither).
+   - On the PD-P2 construction it refuses as immaterial: all three teach packets are identical, so that construction
+     cannot test TSHUF. The Brain-level planted case on 11488-11495 (board line 157) needs a construction whose events
+     leave different packets.
+   - Open question for the reviewers: TIE_TOL is absolute, and the planted return weights are about 1e-15. A packet that
+     differs only at that scale reads as the same packet. A relative tolerance may be needed before 11488-11495.
+   - TSHUF is not in PD-P2's MET rule.
+2. **Posed-channel positive control: NOT BUILT.** The posed effect refuses `delivered` on a non-composite actor
+   (`posed_problem.py:2553`), and a read is learning-off, so it neither moves the clock nor leaves arrivals. A posed
+   re-attempt that reads a shuffled or neutered return therefore needs a schema op inside the posed effect, which is
+   the G9 / posed owner's to build. Block 11526-11533 (board line 158) waits on it.
+3. **Feed-neuter switch: NOT BUILT, same cause.** The only lever is bind-time `w_feed`. A FEED0 twin (bound with zero
+   feed and taught the same way) is the instrument-side option, if the reviewers rule that it stands.
+4. **G3's reuse record:** still absent; the secondary is NOT MEASURABLE.
+5. **Growth-loop driver: BUILT, dev only** (`grow_dev`, `counted_d2_blockers`).
+   - It grows through G3's own taught path (`Grower.pose_taught` -> GrowthLoop -> CanonicalGrowthAdapter, BATCH9, k 8,
+     diagnosis off) on a throwaway Brain. It then applies `strict_targets` to the birth rows and reads the arms, TSHUF
+     and the posed re-attempt.
+   - Dev measure, on the exposed fixture seed 9900, ii.xor, 1 epoch:
+     - 45 units grown, 45 birth rows, 45 strict targets, state UNSOLVED;
+     - 540 arrivals in 20 event slots;
+     - TSHUF material (f 1.0);
+     - every arm gives the same chat answer on QUERY;
+     - posed re-attempt 0.0 for both INTACT and NEUTER;
+     - about 13 s to grow and 4.5 s to read, 17.5 s wall per seed.
+   - **FINDING (blocks counted D2):** G3's taught path refuses counted D2 as registered. `CANONICAL_PROBLEMS` is ii.xor,
+     ii.twin and c1d, so i.S0C1 is refused. `SEED_BLOCK` is [9000, 10000), with the join block as the only other block,
+     so 11430-11455 is refused. Counted D2 needs G3's dated amendment (a registered problem and a named block), or a D2
+     amendment that moves P and the seeds. `counted_d2_blockers` reports both conditions.
+6. The dated amendment for counted D2 is still owed.
+
 ## 5a. Review record
 
 r0 (6f0b29bb) was read by two reviewer subagents.
