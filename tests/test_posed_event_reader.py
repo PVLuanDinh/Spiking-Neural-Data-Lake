@@ -100,9 +100,8 @@ def test_a_marked_actor_reads_teaches_and_survives_a_real_restart(monkeypatch):
     "extra, why",
     [
         ({"reader_code": "event.v2/raw"}, "reader_code"),
-        ({"reader_teach": posed_problem.READER_TEACH_RULE}, "reader_code"),
+        ({"reader_teach": posed_problem.READER_TEACH_PA1, "m_r": 1.0}, "reader_code"),
         ({"teach_key": "cold_v1"}, "reader_code"),
-        ({"reader_band": {"form": "ratchet_v1", "w_max": 4.0}}, "reader_code"),
     ],
 )
 def test_the_marker_is_refused_off_its_form(monkeypatch, extra, why):
@@ -226,3 +225,71 @@ def test_held_answers_and_drives_are_bit_equal_after_a_restart(monkeypatch):
             assert _held_reads(actor, monkeypatch) == before
         finally:
             again.close()
+
+
+def _bind_rule(brain, monkeypatch):
+    """A marked bind taught by label_margin_v1 with the band (lens ruling 2026-12-15): m_r = the
+    event reader's D1 per active line, the registered teach cap, the canonical band."""
+    real = brain.bind_part_d_reader
+
+    def marked(f):
+        lr = EventCodeLearner(list(f["labels"]), 256, seed=f["seed"])
+        w_max = posed_problem.canonical_out_w_max(len(f["labels"]), f["seed"])
+        return real(
+            {
+                **f,
+                "reader_code": posed_problem.READER_CODE_EVENT,
+                "reader_teach": posed_problem.READER_TEACH_RULE,
+                "m_r": posed_problem.reader_d1(lr),
+                "teach_cap": posed_problem.teach_cap_for(f["problem_id"], f["seed"]),
+                "reader_band": {"form": posed_problem.READER_BAND_FORM, "w_max": w_max},
+            }
+        )
+
+    monkeypatch.setattr(brain, "bind_part_d_reader", marked)
+    return _bind(brain)
+
+
+def test_the_event_d1_is_the_drive_gain_of_one_deposit_on_its_own_percept():
+    """D1 per active line x k = the drive change one +1 deposit on a percept makes on that percept
+    (no band, all lines below it); margin_counted scales m_r by k."""
+    lr = EventCodeLearner(["A", "B"], 64, seed=7)
+    d1 = posed_problem.reader_d1(lr)
+    x = [1.0 if i % 5 == 0 else 0.0 for i in range(64)]
+    k = sum(x)
+    code = lr.encode(x)
+    before = lr._drive(lr.neurons[0], code)
+    lr._deposit(0, code, 1.0)
+    gain = lr._drive(lr.neurons[0], code) - before
+    assert gain == pytest.approx(d1 * k, rel=1e-12)
+    lead = lr._drive(lr.neurons[0], code) - lr._drive(lr.neurons[1], code)
+    assert posed_problem.margin_counted(lr, x, 0, lead / k) == 0
+    assert posed_problem.margin_counted(lr, x, 0, lead / k * (1 + 1e-9)) == -1
+
+
+@pytest.mark.pool
+def test_a_marked_label_margin_bind_gates_its_steps_and_holds_the_band(monkeypatch):
+    """A marked bind with label_margin_v1 + band: a right answer by at least D1 x k deposits
+    nothing; a wrong (or thin) one takes the label step; no weight leaves the band."""
+    with _private_brain() as (brain, _):
+        _, _, actor = _bind_rule(brain, monkeypatch)
+        lr = actor.reader.learner
+        assert type(lr) is EventCodeLearner and actor.factory["reader_teach"] == "label_margin_v1"
+        steps = []
+        real = EventCodeLearner.interact
+        monkeypatch.setattr(
+            EventCodeLearner,
+            "interact",
+            lambda self, *a, **k: (steps.append(a[1]), real(self, *a, **k))[1],
+        )
+        for _ in range(40):
+            _teach(brain, actor)
+            actor = brain._g9_actors["ii.xor"]
+        lr = actor.reader.learner
+        band = lr._g9_reader_band
+        assert band is not None and all(abs(v) <= band for n in lr.neurons for v in n.w)
+        assert steps, "a fresh reader must take label steps"
+        n_steps = len(steps)
+        for _ in range(5):
+            _teach(brain, actor)
+        assert len(steps) == n_steps, "a right answer by the margin must deposit nothing"

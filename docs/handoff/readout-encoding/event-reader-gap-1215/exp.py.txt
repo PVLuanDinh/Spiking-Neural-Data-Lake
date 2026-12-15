@@ -23,10 +23,23 @@ with home.throwaway_home():
              "source_signs": dict.fromkeys(labels, 1),
              "attachments": [{"source": l, "target": 900, "sign": 1, "weight": 0.0, "delay": 0, "receipt": "3"*64} for l in labels],
              "out_eligible": [[True]*len(labels)], "reader_code": "event.v1/raw"}
+        if mode in ("rule", "rule-shuf", "R-rule"):
+            from snn_data_lake.readout import posed_problem as pp
+            proto = pp._reader_learner(list(labels), seed, None if mode == "R-rule" else pp.READER_CODE_EVENT)
+            f.update({"reader_teach": pp.READER_TEACH_RULE, "m_r": pp.reader_d1(proto),
+                      "teach_cap": pp.teach_cap_for(p, seed),
+                      "reader_band": {"form": pp.READER_BAND_FORM, "w_max": pp.canonical_out_w_max(len(labels), seed)}})
+            if mode == "R-rule":
+                del f["reader_code"]
         brain.bind_part_d_reader(f); d._no_fault(brain, seed, "bind")
+        import random; rs = random.Random(seed + 7001)
         a = brain._g9_actors[p]
         rows = []
         for e, eps in enumerate(tp.PROBLEMS[p].teach_epochs(seed, E)):
+            if mode == "rule-shuf":
+                from snn_data_lake.readout.taught_problems import Turn
+                labs_ = [ep[-1].label for ep in eps]; rs.shuffle(labs_)
+                eps = [list(ep[:-1]) + [Turn(ep[-1].text, ep[-1].role, l)] for ep, l in zip(eps, labs_)]
             for ep in eps:
                 if mode == "label":
                     a.reader.producer = None

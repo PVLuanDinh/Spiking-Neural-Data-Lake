@@ -961,13 +961,14 @@ def posed_source(value):
             "reader_code" not in f
             or (
                 f["reader_code"] == READER_CODE_EVENT
-                and not {"reader_teach", "teach_key", "composite", "composite_port", "reader_band"}
-                & set(f)
+                and not {"teach_key", "composite", "composite_port"} & set(f)
+                and f.get("reader_teach", READER_TEACH_RULE) == READER_TEACH_RULE
                 and all(type(r) is dict and r.get("delay") == 0 for r in f["attachments"])
             ),
-            f"reader_code: only {READER_CODE_EVENT}, on a plain actor with the arm's own teach (no "
-            "reader_teach, teach_key, composite or reader_band: their rules read the rank code or "
-            "were never probed) and return rows at delay 0 (the inert-return ruling's dated line)",
+            f"reader_code: only {READER_CODE_EVENT}, on a plain actor taught by the arm's own teach "
+            f"or reader_teach {READER_TEACH_RULE} (band allowed; no teach_key, composite or other "
+            "reader_teach: their rules read the rank code or were never probed) and return rows at "
+            "delay 0 (the inert-return ruling's dated line)",
         )
         if f.get("reader_teach") == READER_TEACH_PA1:
             # POSED READER PA-I r1 (A+B 21:04Z): defined on certified keys inside the band, and only
@@ -1544,11 +1545,11 @@ def teach_cap_for(problem_id, seed):
 def reader_d1(learner):
     """D1 = lr x |phi|^2 (design sec 10.2): the drive change one +1 deposit on code i makes on code i,
     and the largest it makes on any code (Cauchy-Schwarz; rank_code is a permutation, so |phi|^2 is a
-    constant of the reader). Read from the learner's own kernels: PSP and eligibility."""
-    _need(
-        getattr(learner, "CODE_RULE", None) is None,
-        "READER_D1_REFUSED: D1 is derived for the rank code only (T131 event reader)",
-    )
+    constant of the reader). Read from the learner's own kernels: PSP and eligibility.
+    The event reader (E.S1, T131 lens ruling 2026-12-15): every active line has the one tick-0 kernel,
+    so |phi|^2 = k x the one line's term and depends on the percept's active-line count k. D1 is then
+    returned PER ACTIVE LINE (a constant of the reader); `margin_counted` scales it by the percept's k,
+    which is the drive change one +1 deposit on that percept makes on that percept."""
     n = learner.neurons[0]
     _need(
         all((m.lr, m.a_plus, m.tau_plus) == (n.lr, n.a_plus, n.tau_plus) for m in learner.neurons)
@@ -1557,6 +1558,10 @@ def reader_d1(learner):
         and learner.naca is None,
         "reader_d1: one deposit kernel per reader, eligibility kernel = PSP kernel, no stack/naca",
     )
+    if getattr(learner, "CODE_RULE", None) is not None:
+        _need(learner.CODE_RULE == READER_CODE_EVENT, "reader_d1: an unknown code rule")
+        dt = learner.t_post - 0.0
+        return float(n.lr) * (learner._psp(dt) * (n.a_plus * math.exp(-dt / n.tau_plus)))
     total = 0.0
     for k in range(learner.n_in):
         dt = learner.t_post - k
@@ -1624,6 +1629,8 @@ def margin_counted(learner, features, tgt, m_r):
     code = learner.encode(features)
     drives = [learner._drive(n, code) for n in learner.neurons]
     lead = drives[tgt] - max(v for k, v in enumerate(drives) if k != tgt)
+    if getattr(learner, "CODE_RULE", None) is not None:  # event reader: m_r is D1 per active line
+        m_r = m_r * sum(1 for t in code if t is not None)
     return tgt if lead >= m_r else -1
 
 
