@@ -296,11 +296,7 @@ class Ledger:
         composite members included. On a ledger with no composite row this is `baseline() is not None`."""
         return any(
             rec.state == "SOLVED" and rec.spend_units > 0
-            for rec in (
-                self.ledger(pid)
-                for pid in self.problem_ids()
-                if self._compose_parts(pid) is None  # G2 2.19.7 item 2
-            )
+            for rec in (self.ledger(pid) for pid in self.problem_ids())
         )
 
     # ---- composite budget (g3-composite-budget-DESIGN-1215.md r1) --------------------------------------
@@ -491,6 +487,8 @@ class Ledger:
             return
         if budget is not None or report:
             raise LedgerError(f"problem {problem_id!r}: a taught problem's budget is fixed at open")
+        if self._compose_parts(problem_id) is not None:  # G2 2.19.7 item 2: K does not apply
+            raise LedgerError(f"COMPOSE_NO_ATTEMPT: {problem_id!r} draws no fresh budget")
         rec = self.ledger(problem_id)
         if rec.budgets_drawn >= self.values.k_max:
             raise LedgerError(
@@ -1189,6 +1187,8 @@ class GrowthLoop:
         uncounted=False,
         stop_rule="box",
     ):
+        if Ledger._compose_parts(problem_id) is not None:  # G2 2.19.7 item 2: no G3 attempt
+            raise LedgerError(f"COMPOSE_NO_ATTEMPT: no grow-attempt loop runs on {problem_id!r}")
         # The refusal stays an UNBOUND call: a subclass override of require_ready cannot
         # license a loop (tests/test_growth_loop.py pins it). Exactly the base gate: every
         # canonical adapter -- bound or not -- goes through require_ready; since the E2d

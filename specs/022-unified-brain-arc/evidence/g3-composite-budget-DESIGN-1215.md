@@ -151,3 +151,16 @@ composite rows: budget_for/baseline byte-identical to the pre-change functions o
 - **Not G3's:** the posed-side bind guard and the posed-side refusal of a compose part (2.19.8 item 1), the engine
   pairing refusals (2.19.8 item 7), and the 2.19.8 preflight red that waits for every guard. These belong to the
   posed-path, G10 and G2 owners.
+
+### 8.1 As-built read (lenses A and B, 2026-12-15; both CONFIRM WITH CHANGES, folded)
+
+- **B: the positive-solve test counts a compose Q.** Item 2 keeps compose spend out of the BASELINE only. Excluding
+  Q from `_positive_solve_exists` would have let a plain problem open at `first` once Q alone had solved. Red g7 is
+  flipped to the opposite expectation, on the lenses' ruling, before any data. Intents are in their own commit.
+- **A1: no G3 attempt and no K.** `new_teaching` on a compose id, and `GrowthLoop` constructed for one, raise
+  COMPOSE_NO_ATTEMPT (reds G9, G10).
+- **A3:** static red G11: no id in `CANONICAL_PROBLEMS` is compose.
+- **A2: "never an (h)/beta seed" holds through (h) point 10.** (h)'s runners must refuse any ledger with a composite
+  row. That condition is owed, not built, because (h) has no runner yet.
+- **A4:** once cq.and and cq.null are registered by the 2.19 build, G1-G11 are owed again on the real ids, replacing
+  the stand-in. Owner: whoever lands the registration, run against this file.

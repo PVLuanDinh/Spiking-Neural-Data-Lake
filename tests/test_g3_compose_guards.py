@@ -87,8 +87,7 @@ def test_g6_compose_spend_never_enters_the_baseline(ledger):
 def test_g7_a_compose_q_solved_alone_still_needs_beta_for_a_plain_open(ledger):
     """Lens B (as-built read): 2.19.7 item 2 keeps compose spend out of the BASELINE only; a solved
     compose Q with positive spend still means a plain open needs beta (r0 of this red said the
-    opposite;
-    flipped on the lenses' ruling before any data)."""
+    opposite; flipped on the lenses' ruling before any data)."""
     ledger.open_composite(CQ, [("ii.xor", 4), ("ii.twin", 4), (CQ, 8)])
     _solve(ledger, CQ, 1)
     assert ledger._positive_solve_exists() and ledger.baseline() is None
