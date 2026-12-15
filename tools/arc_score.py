@@ -114,9 +114,9 @@ def main(argv=None):
     else:  # a scratch home: the brain is built and read there, the live home refused
         os.environ["NORD_HOME"] = os.path.abspath(engine_home)
         os.environ["SNDL_LIVE_HOME_GUARD"] = "1"
-        from snn_data_lake.engine.brain import Brain
+        from snn_data_lake.engine.brain import make_brain
 
-        solver = engine_solver(Brain(seed=0, persist=False, device="cpu"))
+        solver = engine_solver(make_brain(seed=0, persist=False, device="cpu"))
     bound = ""  # an engine run names the pre-registration it was read under, by path and sha256
     if engine_home is not None and prereg:
         with open(prereg, "rb") as f:

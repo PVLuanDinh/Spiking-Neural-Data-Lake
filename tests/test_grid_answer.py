@@ -140,9 +140,9 @@ def test_r6_learning_off_on_tests(pool):
 def test_r7_live_reservoir_untouched_and_r9_shape():
     """R7 guards answering on the live pool (no copy); a shallow copy would also pass this test
     because reset_carriers rebuilds the copy's kernel (lens B read the deep copy directly)."""
-    from snn_data_lake.engine.brain import Brain
+    from snn_data_lake.engine.brain import make_brain
 
-    brain = Brain(seed=0, persist=False, device="cpu")
+    brain = make_brain(seed=0, persist=False, device="cpu")
     res = brain.reservoir
     before = (res.fingerprint(), res.count, brain._reservoir_ticks, brain._reservoir_fp)
     carriers = {k: np.array(v).copy() for k, v in res.carriers().items()}
