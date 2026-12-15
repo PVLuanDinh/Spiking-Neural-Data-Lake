@@ -1550,9 +1550,11 @@ class NeurogenesisSelfImprove:
         ladder = None
         if self.full_history and prev is not None and prev.beta is not None and self._n_evicted:
             # decision 2 (A+B 2026-12-15): the FINAL model (pruned W/b, full-history beta, final signs)
-            # answers every archived pair as `prev` does, judged before admission and any write
+            # keeps every archived answer `prev` gives correctly, judged before admission and any write
             ladder = self._answer_ladder(model, prev, x_tr, y_tr, inherited, n_before, protect)
-            if ladder is None:  # rung c: no candidate keeps every archived answer; adopt nothing
+            if (
+                ladder is None
+            ):  # rung c: no candidate keeps every correct archived answer; adopt nothing
                 model.yield_check = None
                 self._pruned = pruned_before
                 self._row_for_kept_model(x_te, y_te, va_list)
@@ -1838,15 +1840,41 @@ class NeurogenesisSelfImprove:
         finally:
             model.last_abstentions_, model.last_unanswerable_, model.last_tied_ = keep
 
+    #: the answer an abstaining row is read as by decision 2: never a class (labels index beta's
+    #: columns, so they are >= 0; `_answer_flips` checks it), so an abstention never matches a label
+    ABSTAIN = -1
+
+    @classmethod
+    def _marked_answers(cls, model, S, beta):
+        """`decide` (counters untouched), with every row that carries no answer -- silent, or every
+        score tied, the rows `decide` answers from the prior -- read as ABSTAIN. Mirrors `decide`'s
+        own silent/tied test (NGSNN.decide), read on the same S and beta."""
+        pred = cls._quiet_decide(model, S, beta)
+        scores = S @ beta
+        none = (S.abs().sum(dim=1) == 0) | (scores == scores[:, :1]).all(dim=1)
+        return torch.where(none, torch.full_like(pred, cls.ABSTAIN), pred)
+
+    @staticmethod
+    def _decision2_rows(a, y):
+        """The archived pairs decision 2 protects: those `prev` answers correctly (A+B 2026-12-15)."""
+        return a == y
+
     def _answer_flips(self, prev, cand, beta):
-        """True when any archived pair's `decide` answer under (cand's W/b, `beta`, cand's prior)
-        differs from `prev`'s (its own beta and prior). Silent and tied rows are included: they
-        answer the prior, which may differ. One streamed pass, stopped at the first flip."""
-        for X, _ in self._reread_chunks():
+        """Decision 2 as narrowed (A+B 2026-12-15): True when any archived pair that `prev` (its own
+        beta and prior) answers CORRECTLY -- answer == the label `_reread_chunks` yields -- is
+        answered any other way under (cand's W/b, `beta`, cand's prior). A change to an abstention
+        counts (ABSTAIN is never a label); a wrong or abstaining answer may change. One streamed
+        pass, stopped at the first change. `_commit_flips` goes through here too, so the T5
+        commit's joint check (grower.commit_percept) narrows the same way."""
+        for X, ys in self._reread_chunks():
+            y = torch.tensor(ys, dtype=torch.long)
+            if bool((y < 0).any()):
+                raise RuntimeError("decision 2: an archived label is negative (the ABSTAIN marker)")
             Xd = X.to(prev.device)
-            a = self._quiet_decide(prev, prev._rates(Xd, prev.W, prev.b), prev.beta)
-            b = self._quiet_decide(cand, cand._rates(Xd.to(cand.device), cand.W, cand.b), beta)
-            if bool((a.to(b.device) != b).any()):
+            a = self._marked_answers(prev, prev._rates(Xd, prev.W, prev.b), prev.beta).cpu()
+            b = self._marked_answers(cand, cand._rates(Xd.to(cand.device), cand.W, cand.b), beta)
+            mask = self._decision2_rows(a, y)
+            if bool((a[mask] != b.cpu()[mask]).any()):
                 return True
         return False
 
@@ -1865,7 +1893,8 @@ class NeurogenesisSelfImprove:
 
     def _commit_flips(self, m, drop):
         """True when dropping the units `drop` together (the T5 commit's install: kept rows of W, b,
-        beta, no re-solve) changes any archived pair's `decide` answer under `m`. Writes nothing."""
+        beta, no re-solve) changes any archived answer `m` gives correctly (`_answer_flips`, decision
+        2 as narrowed 2026-12-15). Writes nothing."""
         if not drop or not self._n_evicted or m.beta is None:
             return False
         rows = [i for i, u in enumerate(self._unit_ids) if u not in set(drop)]
@@ -1876,10 +1905,11 @@ class NeurogenesisSelfImprove:
         return self._answer_flips(m, cand, m.beta[rows])
 
     def _answer_ladder(self, model, prev, x_tr, y_tr, inherited, n_before, protect):
-        """Decision 2 (no archived answer may change), A+B 2026-12-15. Rung a: the prune as today
+        """Decision 2 (no CORRECT archived answer may change; narrowed by A+B 2026-12-15, see
+        `_answer_flips`), A+B 2026-12-15. Rung a: the prune as today
         (pending protected); rung b: every inherited row protected too; each candidate's final beta is
         solved from ONE statistics pass over all fitted rows and checked against `prev` on every
-        archived pair. Returns the first candidate that keeps every answer, or None (rung c: the
+        archived pair. Returns the first candidate that keeps every correct answer, or None (rung c: the
         refit adopts nothing). Writes nothing (abortable: runs while the yield check is armed)."""
         stats = self._archive_stats(model, inherited)
         L0 = int(model.W.shape[0])

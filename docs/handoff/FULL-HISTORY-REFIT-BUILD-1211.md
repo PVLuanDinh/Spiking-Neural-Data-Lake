@@ -327,3 +327,17 @@ The narrower reading, "no CORRECT archived answer may change", is a one-line fil
 (`a == label`). Measured with it, all 18 reds in the existing file pass. The sweep then shows 5 rung-c refusals in 100
 refits (10 under the strict reading), and only seed 16 changes answers: 3 wrong answers corrected. That reading was not adopted here, because it is not the
 invariant as given. The choice is A+B's.
+
+**Amendment 2026-12-15 (A+B, decision 2 narrowed).** Agreed wording: "decision 2 applies to archived answers that
+match their label under prev: such an answer must not change under the refit's final model, and a change to an
+abstention counts as a change; a wrong or abstaining answer may change." B's note: narrowed because the literal
+reading stops growth on pairs evicted before their class was seen (the 19 class-2/3 pairs of `_two_phase` above).
+Built in `_answer_flips`: the mask is `prev answer == label` (the label `_reread_chunks` yields); an abstaining row
+(silent or all-tied, which `decide` answers from the prior) reads as the marker -1, never a label, so prev's
+abstentions are unmasked and a correct answer that becomes an abstention is a change. `_commit_flips` goes through
+it, so the T5 commit's joint check narrows the same way (its per-unit `_answer_protect` rescue is unchanged). Sweep
+(seeds 1 to 20, 100 refits): rungs a/b/c 61/34/5; rung-c refusals seed 5: 3, seed 8: 2 (was 5: 3, 8: 2, 16: 5);
+0 correct answers changed at refits and at commits; 39 answers corrected, all from abstention (seeds 2: 15, 5: 15,
+13: 6, 16: 3); wrong-to-other-wrong 0; abstain-to-wrong 0. `_two_phase`: the refit is adopted and the 19
+class-2/3 pairs become correct. Rung-c fixture moved from seed 16 (now only corrects) to seed 5, fourth refit. The 7
+reds in `tests/test_full_history_refit.py` pass.
