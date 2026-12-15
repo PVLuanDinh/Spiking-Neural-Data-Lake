@@ -624,3 +624,9 @@ def test_amd611_lifts_the_hold_and_admits_a_registered_block_only_in_the_campaig
         cp.admit(*block, False)
     # fixtures run anywhere
     assert cp.admit(cp.FIXTURE_COHORT, cp.FIXTURE_RESERVE, False) == "fixture"
+
+
+def test_amd611_self_check_passes_in_the_campaign_env(monkeypatch):
+    # code-lens fold: with the hold lifted, the self-check's unbound-block probe must not lean on it
+    monkeypatch.setattr(cp, "env_key", lambda: cp.CAMPAIGN_ENV)
+    assert cp.self_check()

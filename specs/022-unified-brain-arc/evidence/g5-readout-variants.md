@@ -3017,7 +3017,7 @@ seed set.
   `env_key`. `admit` refuses a registered block in any other environment, before the lead's go is read. Fixture
   seeds run anywhere. Test: `test_amd611_lifts_the_hold_and_admits_a_registered_block_only_in_the_campaign_env`.
 - **Re-bind.** One bound source changed: `instruments/g5_part_d_reading.py`, LF sha256 now
-  a91bfa4e57b724c4c3e0f3d5d3cbbf2c964fe2a8dfd81f00b4ae8181c05ab217. Every other bound hash (AMD-6.5/6.8) and both pool pins are unchanged. `binding_ok()` is True on
+  8b172debefe0d7717463b1fb5cf35db01ac93fa1a77d2858630e86cdf56b4d53. Every other bound hash (AMD-6.5/6.8) and both pool pins are unchanged. `binding_ok()` is True on
   this tree. The campaign module is recorded, never bound.
 - **READOUT_HOLD = None.** The confirmatory block 11410-11417 (reserve 11418-11425, drawn in order only on an
   instrument failure) is admitted with the lead's go, the binding, `CAMPAIGN_ENV` and the win32 pool pin (AMD-6.10),

@@ -65,7 +65,12 @@ def _met(records, cell, a, b, log):
 
 
 def _ceiling(records, cell, a, b):
-    return all(records[s][cell].get(a) == 1.0 == records[s][cell].get(b) for s in records)
+    """AMD-6.11 (review fold): the bar a - b cannot pass even with `a` at 1.0 on every seed."""
+    try:
+        diffs = [1.0 - records[s][cell][b] for s in sorted(records)]
+    except KeyError:
+        return False
+    return not reading(f"ceiling {cell}: {a} - {b}", diffs)[0]
 
 
 def read_d1(records, cert, log=print):
@@ -101,13 +106,18 @@ def read_d1(records, cert, log=print):
         r2["S0C1"] = _met(records, "S0C1", "RSTDP_D", "RSTDP_D@neuter_carry", log)
     else:
         r2["S0C1"] = None
+        v["PD-R2 S0C1 EXPANSION_H (reported)"] = None
         log("PD-R2 S0C1 NOT READ: the expansion did not solve S0C1 at the certified H = 64")
     for cell in ("S1C0", "S1C1"):
         r2[cell] = _met(records, cell, "RSTDP_D", "RSTDP_D@reset", log)
     v["PD-R2"] = r2
     v["PD-R3"] = {}
-    # AMD-6.11: a contrast whose two arms read 1.0 on every seed is a ceiling (both legs AMD-6.2 predicted)
-    v["ceiling"] = {"PD-R2 S0C1": _ceiling(records, "S0C1", "RSTDP_D", "RSTDP_D@neuter_carry")}
+    # AMD-6.11: a leg is at ceiling when its bar cannot pass even with the challenger at 1.0 everywhere
+    v["ceiling"] = {
+        "PD-R2 S0C1": None
+        if r2["S0C1"] is None
+        else _ceiling(records, "S0C1", "RSTDP_D", "RSTDP_D@neuter_carry")
+    }
     for rule in RULES:
         v["ceiling"][f"PD-R3 {rule}"] = _ceiling(records, "S0C1", rule, "RSTDP_D")
         beats = _met(records, "S0C1", rule, "RSTDP_D", log)

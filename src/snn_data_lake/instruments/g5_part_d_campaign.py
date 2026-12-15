@@ -122,7 +122,7 @@ SOURCE_BINDING = {
     "sources": {
         "instruments/g5_part_d_adaptors.py": "36f88414222056e38f4893316b22fed38cd93f9448654be6724eb11ee5c24cab",
         "instruments/g5_part_d_cells.py": "ef001e50a5e470508e03604bb96a3dfccc29b3c282d2348f58345b8ae094ba36",
-        "instruments/g5_part_d_reading.py": "a91bfa4e57b724c4c3e0f3d5d3cbbf2c964fe2a8dfd81f00b4ae8181c05ab217",
+        "instruments/g5_part_d_reading.py": "8b172debefe0d7717463b1fb5cf35db01ac93fa1a77d2858630e86cdf56b4d53",
         "instruments/g5_readout_cells.py": "129c048e3116a169a7b1a84b76307a4570830f80c1ecd5ae0aa59a938edd5bdd",
         "readout/interaction_learning.py": "ead03e86523f50f62c22e416ace19130f818739de1682ee7dbb17ee89a2f86ce",
         "readout/event_code.py": "2e123eebb985a04d9d127685a5f1053e7bfb26629837cbfe79aa2499d2975373",
@@ -855,7 +855,8 @@ def self_check():
     _refused(lambda: admit(range(11400, 11408), D1_RESERVE, lead_go=True), "a spent block")
     _refused(lambda: admit(D1_CONFIRMATORY, D1_RESERVE), "a registered block without the go")
     _refused(
-        lambda: admit(D1_CONFIRMATORY, D1_RESERVE, lead_go=True), "an unbound registered block"
+        lambda: admit(D1_CONFIRMATORY, D1_RESERVE, lead_go=True, binding={"sources": {}}),
+        "an unbound registered block",
     )
     assert admit(FIXTURE_COHORT, FIXTURE_RESERVE) == "fixture"
     # preflight: a clean record passes; every incompleteness refuses
