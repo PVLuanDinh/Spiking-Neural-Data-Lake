@@ -671,6 +671,8 @@ def test_a_served_examinee_answers_every_turn_through_the_posed_actor(root, monk
     assert receipt["port_control"] == "C16g, stack OFF"
     assert type(receipt["units_admitted"]) is int and receipt["units_admitted"] >= 0
     assert "budget_rule" not in receipt  # an unmarked home carries no (n) label
+    # r2 point 5: the sitting's offline trace_train work, reported (G10 decides a charge)
+    assert type(receipt["growth_evals"]) is int and receipt["growth_evals"] >= 0
 
 
 def test_a_served_examinee_censored_by_b_drains_and_closes(root, monkeypatch):
