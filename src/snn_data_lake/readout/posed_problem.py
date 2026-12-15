@@ -1574,6 +1574,20 @@ def check_restored_reader_lr(actor):
     )
 
 
+def bound_reader_lr(actor):
+    """N38 witness (G3 N37.0 r1 F3): the rate this actor's reader was GIVEN at bind -- the factory's
+    stamped `reader_lr` itself, never recomputed; None when the bind carried none. READER_LR_WITNESS
+    refuses when the learner or any label neuron no longer holds it."""
+    got = actor.factory.get("reader_lr")
+    if got is not None:
+        learner = actor.reader.learner
+        _need(
+            {learner.lr} | {n.lr for n in learner.neurons} == {got},
+            f"READER_LR_WITNESS: the reader no longer holds its bound reader_lr {got!r}",
+        )
+    return got
+
+
 def reader_weights_digest(neurons):
     """sha256 of the reader's weights, exact bits (float.hex), row by row (sleep install F3)."""
     blob = json.dumps([[float(v).hex() for v in n.w] for n in neurons], separators=(",", ":"))

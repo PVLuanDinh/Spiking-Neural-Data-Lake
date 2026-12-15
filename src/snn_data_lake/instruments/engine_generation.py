@@ -403,6 +403,17 @@ def examinee_session(home, seed, B, teach_ticks, settings, dotted, inp, out, tak
         brain.close()
 
 
+WITNESS = "examinee_reader_lr"  # G10 N38.4: the posed reader's bound rate on the examinee's receipt
+
+
+def reader_witness(actor):
+    """The examinee's receipt field for the posed `actor` it answers through (G3 (m)): the rate its reader
+    was given at bind, as stamped (None when no rate was bound). The served examinee is (m)'s build."""
+    from snn_data_lake.readout.posed_problem import bound_reader_lr
+
+    return {WITNESS: bound_reader_lr(actor)}
+
+
 def mark_flat_first(ledger):
     """G3 amendment (n): mark `ledger` `flat_first_gen_v1` (every admitted generated problem at `first`; beta
     never enters). The one writer (static red, tests/test_g3_flat_first_budget.py). Refused on the live home."""
