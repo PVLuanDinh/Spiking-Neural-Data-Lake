@@ -2955,28 +2955,36 @@ is recorded, never bound) and the brain-factory pool pin over all 32 registered 
 
 ### D1 DEV READ 2026-12-15 (AMD-4 dev diagnostic; no claim, no verdict, no hypothesis decided)
 
-- **Run.** On the PC at PR 25 81c4e342 (AMD-6.10), env `win32|numpy2.5.5`, pin key `pool_pin_win32`; the admission pin
+- **Run.** On the PC at PR 25 81c4e342 (AMD-6.10; the record carries no commit field, so 81c4e342 is identified by its source hashes, which equal
+  SOURCE_BINDING there and the campaign file's own hash), env `win32|numpy2.5.5`, pin key `pool_pin_win32`; the admission pin
   check passed on all 32 seeds (HEAVY-RUN.lock 09:21-09:25 CST, as the coordinator relayed). Cohort 11510-11517 accepted, no
   replacement, no reserve seed drawn; controls ran first. Evidence: `g5-d1-dev-1215/` (g5-d1-dev.json sha256
   0054e1f15e0aa7a757c2ba9c50f10afbfcf28158d0f190db32845cb8d2304b96, log g5-d1-dev.log.txt).
 - **Instrument fault, after recording.** `main()` called `result_text` on the dev verdict, which refuses by design (a
-  dev run has no result record). The run exited 1 with an empty `.result.md`. The records were already written
-  and fsynced, so nothing is lost. Fixed here: `main()` ends a dev run on its records (exit 0) with a test.
+  dev run has no result record). The run exited 1 with an empty `.result.md`. The records and their sha256 sidecar
+  were already written and closed (no fsync; the committed JSON matches the sidecar), so nothing is lost. Fixed here: `main()` ends a dev run on its records (exit 0) with a test.
 - **Ledger.** `EXPOSED` = 11510-11517 (the record's `exposed_on_use`). The reserve 11518-11525 was never drawn or seen.
-  It is entered in `SPENT` because the board marks the whole block spent. Never admitted again.
+  It is entered in `SPENT`, beyond AMD-4.2's rule (which enters only `exposed_on_use`), as a conservative step: the
+  board (SEEDS.md, as the coordinator relayed) marks the whole block spent, and `verdict()` already refuses any
+  11510-11525 seed. Never admitted again.
 - **Per-cell table, as logged (mean held-out accuracy, solved of 8).**
   - S0C0: every pool arm and EXPANSION_H 8/8; reset and neuter variants of RSTDP_D 8/8; shuffles and NOTUNE/PRODNEUTER
     0/8.
   - S0C1: RSTDP_D 8/8 (and at neuter_carry, neuter_reset, reset); RSTDP_BRAIN 7/8; RSTDP_BYPASS 4/8; DELTA 8/8, SOM 8/8,
     PC 3/8 (PC_CTRL 6/8); EXPANSION_H 2/8; controls 0/8.
   - S1C0 and S1C1: RSTDP_D, RSTDP_BRAIN and neuter_carry 8/8; RSTDP_D@neuter_reset and @reset 0/8 (0.5); EXPANSION_H
-    0/8; RSTDP_BYPASS 8/8 (S1C0) and 4/8 (S1C1).
+    0/8; RSTDP_BYPASS 8/8 (S1C0) and 4/8 (S1C1); shuffles, NOTUNE and PRODNEUTER 0/8 (NOTUNE/PRODNEUTER mean
+    0.5625 in S1C1).
   - AII (detached capacity diagnostic): RSTDP_D 7/8 at every variant; RSTDP_BRAIN 7/8; BYPASS 4/8; EXPANSION_H 8/8;
     RSTDP_D_SHUF 1/8.
   - Scalar f_material min 0.800-1.000; label shift f min 0.400-0.450.
-- **How to read it.** These are dev rows. They decide nothing and seed no hypothesis by themselves. Under AMD-6 the
+- **AMD-6.2 ceiling predictions, checked.** RSTDP_D and RSTDP_D@neuter_carry read 1.000 on S0C0, S0C1, S1C0 and
+  S1C1 (8/8) and 0.9688 (7/8) on AII. As predicted, PD-R2 S0C1's neuter_carry leg would tie, and PD-R3 cannot reach
+  REPLACES on these rows. No PD-R key was computed.
+- **How to read it.** These are dev rows. They decide nothing and seed no hypothesis. Under AMD-6 the
   pool label arms read through E.S1 and EXPANSION_H through R, so pool-vs-EXPANSION_H contrasts cross readers and are
   reported, not credited. Under AMD-6.10 these win32 rows are not bit-comparable to any cloud run. 11515 is included.
   READOUT_HOLD stays; nothing here lifts it or re-binds anything.
 - **Next, by AMD-6:** the re-bind + READOUT_HOLD-lifting amendment, which must also bind the owed one-environment
   check (AMD-6.10) and change read_d1's PD-R2 S0C1 leg; it gets its own two reads.
+- Two fresh reads (plan lens and code lens, both CONFIRM WITH CHANGES) folded here.

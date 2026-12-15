@@ -589,7 +589,7 @@ def _unspend_dev(monkeypatch):
 
 def test_the_2026_12_15_dev_run_exposed_its_cohort_and_the_reserve_is_spent_unseen():
     assert set(cp.D1_DEV) <= set(cp.EXPOSED) and set(cp.D1_DEV_RESERVE) <= set(cp.SPENT)
-    with pytest.raises(cp.CampaignRefused):
+    with pytest.raises(cp.CampaignRefused, match="never run again"):
         cp.admit(cp.D1_DEV, cp.D1_DEV_RESERVE, True)
 
 
