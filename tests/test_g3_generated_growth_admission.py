@@ -22,7 +22,7 @@ def _served(family="cap4d", world=0):
 @pytest.fixture
 def opened(monkeypatch):
     """CAP_IN_SET on (G2 line) and a C16g PASS naming this table: monkeypatched, never set here."""
-    monkeypatch.setattr(pg, "CAP_IN_SET", True)
+    monkeypatch.setattr(tp, "CAP_SCOREABLE", frozenset({"cap4d"}))  # G2 sec 8 switch
     monkeypatch.setitem(
         tp.C16G_PASSED, "cap4d", {"table": tp.capacity_table_digest(), "record": "fixture"}
     )
@@ -39,19 +39,19 @@ def test_registered_problems_resolve_to_the_same_object():
 # L-R2: a served cap4d id is refused today, and by each condition in turn
 def test_a_served_cap4d_id_is_refused_today():
     pid = _served()
-    assert pg.CAP_IN_SET is False and tp.C16G_PASSED == {}
+    assert tp.CAP_SCOREABLE == {"cap4d"} and tp.C16G_PASSED == {}  # flipped; no C16g
     assert tp.growth_refusal(pid) is not None
     with pytest.raises(KeyError):
         tp.growth_problem(pid)
 
 
 def test_refused_without_a_c16g_pass(monkeypatch):
-    monkeypatch.setattr(pg, "CAP_IN_SET", True)
+    monkeypatch.setattr(tp, "CAP_SCOREABLE", frozenset({"cap4d"}))  # G2 sec 8 switch
     assert "C16g" in tp.growth_refusal(_served())
 
 
 def test_refused_when_the_c16g_pass_names_another_table(monkeypatch):
-    monkeypatch.setattr(pg, "CAP_IN_SET", True)
+    monkeypatch.setattr(tp, "CAP_SCOREABLE", frozenset({"cap4d"}))  # G2 sec 8 switch
     monkeypatch.setitem(tp.C16G_PASSED, "cap4d", {"table": "0" * 64, "record": "x"})
     assert "another capacity table" in tp.growth_refusal(_served())
 

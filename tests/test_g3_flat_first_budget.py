@@ -29,9 +29,8 @@ def admitted(monkeypatch):
     """Lens B4 fold (2026-12-15): a marked ledger opens only (l)-ADMITTED ids, so every red here
     runs with CAP_IN_SET and a C16g PASS monkeypatched (never set); test_scope_needs_admission
     takes the pass away again."""
-    from snn_data_lake.readout import problem_generator_pure as pg
 
-    monkeypatch.setattr(pg, "CAP_IN_SET", True)
+    monkeypatch.setattr(tp, "CAP_SCOREABLE", frozenset({"cap4d"}))  # G2 sec 8 switch
     monkeypatch.setitem(
         tp.C16G_PASSED, "cap4d", {"table": tp.capacity_table_digest(), "record": "fixture"}
     )
