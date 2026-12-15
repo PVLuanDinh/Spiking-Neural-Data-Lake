@@ -140,6 +140,12 @@ def test_a_forged_join_row_with_self_consistent_params_is_refused():
             lambda r: r["joins"][0].update(params=r["joins"][0]["params"] ^ 1), id="params"
         ),
         pytest.param(lambda r: r["joins"][0].pop("params"), id="params-missing"),
+        # reviewer fold 2026-12-15 (merge d6e4d3e57): PR 96's join-seed / join-sign reds, on the
+        # `joins` form this build restores (the row is redrawn from its seed with its own sign)
+        pytest.param(lambda r: r["joins"][0].update(seed=1), id="join-seed"),
+        pytest.param(lambda r: r["joins"][0].update(sign=-r["joins"][0]["sign"]), id="join-sign"),
+        pytest.param(lambda r: r["joins"][0].update(schema="join.v1"), id="join-schema"),
+        pytest.param(lambda r: r["joins"][0].pop("schema"), id="join-schema-missing"),
         pytest.param(lambda r: r["joins"][1]["w_row"].__setitem__(0, 0.0), id="w-row"),
         pytest.param(lambda r: r["joins"][2]["encoder_row"].__setitem__(0, 1.0), id="encoder-row"),
         pytest.param(lambda r: r.update(seed=1), id="seed"),
@@ -154,9 +160,50 @@ def test_a_tampered_resized_record_is_refused(plant):
         restore_reservoir(rec, 0)
 
 
+def test_a_record_join_row_of_another_schema_is_refused_by_name():
+    """Reviewer fold 2026-12-15: apply_join checks a row's prior sources and unit_crc only on a
+    JOIN_SCHEMA row, so the record-only replay refuses any other schema by name, before it applies."""
+    from snn_data_lake.engine.brain import reservoir_carrier, restore_reservoir
+
+    rec = _roundtrip(reservoir_carrier(_grown(3, born=257), 0, 12))
+    rec["joins"][1]["schema"] = "join.v1"
+    with pytest.raises(ValueError, match="join row has schema 'join.v1', not 'join.v2'"):
+        restore_reservoir(rec, 0)
+
+
+def test_a_restored_grown_pool_saves_the_same_record():
+    """Reviewer fold 2026-12-15 (PR 96's round-trip red, on the `joins` form)."""
+    from snn_data_lake.engine.brain import reservoir_carrier, restore_reservoir
+
+    rec = _roundtrip(reservoir_carrier(_grown(3, born=257), 0, 12))
+    back, _ = restore_reservoir(rec, 0)
+    assert _roundtrip(reservoir_carrier(back, 0, 12)) == rec
+
+
+def _forged(edit):
+    """A live grown pool whose table is edited and recompiled, so its own record (join rows, params
+    crc and fingerprint) is self-consistent (lens B, 12-15); restored from its join rows, the pool
+    is the seeds' and its params_crc is not the record's."""
+    from snn_data_lake.engine.brain import reservoir_carrier
+
+    pool = _grown(3, born=257)
+    edit(pool)
+    pool._syn = pool._compile()
+    pool._start()
+    return _roundtrip(reservoir_carrier(pool, 0, 0))
+
+
+@pytest.mark.parametrize("edit", ["_to_earlier_joined", "_to_wrong_sign"])
+def test_a_forged_live_table_with_a_self_consistent_record_is_refused(edit):
+    from snn_data_lake.engine.brain import restore_reservoir
+
+    with pytest.raises(ValueError, match=r"REFUSED: reservoir record bound to another .*params_crc"):
+        restore_reservoir(_forged(globals()[edit]), 0)
+
+
 def test_a_grown_record_is_refused_by_name():
-    """Merge hprime-local x PR 96 (2026-12-15): PR 96's `grown` form carries no join identity
-    keys, coin marker or per-row params, which the record-only restore refuses on: not read."""
+    """Merge hprime-local x PR 96 (2026-12-15): PR 96's `grown` form is parked here (the coin on
+    coin-on rows, no final params check wired, the join seam dormant: T117a): refused by name."""
     from snn_data_lake.engine.brain import reservoir_carrier, restore_reservoir
 
     live = _grown(3, born=257)

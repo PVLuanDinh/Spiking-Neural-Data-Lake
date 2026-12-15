@@ -1914,10 +1914,13 @@ class KernelLsmPool(LsmPool):
         as in apply_join). REFUSED, before any write: a pool that is not freshly born, a lesioned pool,
         a malformed join or array, or any check above. Returns the installed join rows.
 
-        Merge with hprime-local (2026-12-15): no restore calls this. `restore_reservoir` reads the
-        record's full join rows and replays each, redrawn from its seed with its own coin, so it
-        refuses what this check cannot see (which entries the coin moved, identity keys, per-row
-        params). Also REFUSED here, on that branch's pool: an autapse or matched-scales pool (their
+        Merge with hprime-local (2026-12-15; corrected by the reviewer fold the same day): no
+        restore calls this. `restore_reservoir` reads the record's full join rows and replays each,
+        redrawn from its seed with its own coin, so it sees what this check cannot: which entries
+        the coin moved (coin-on rows) and each row's journaled params (apply_join's check). It does
+        NOT check the identity keys (unit_id, pool, unit_crc, model) on that record-only route: they
+        are checked against the journal only on the journal path (brain._check_record_joins). Also
+        REFUSED here, on that branch's pool: an autapse or matched-scales pool (their
         self-weights and band are made by apply_join only), a spec without "lif" (each installed
         unit is a LIF unit), and an edge moved to a unit whose join row carries a `repoint` marker
         (drawn coin-off: no entry ever points at it). The installed units carry no prior-source map
