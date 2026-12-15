@@ -213,3 +213,22 @@ echo baseline and labelled "not the ARC score".
   second-ranked colour. When the predicted size is wrong, attempt 2 uses the second-ranked size with each cell's
   top colour.
 - The "library deleted" remark is narrowed to: `arc_score.py` ignores its library argument (`DEPTH_CEILINGS.md:83`).
+
+## 10. Dated note 2026-12-15 21:32Z: the grid interface as planned (grid thread, branch claude/project-thread-ajo5rg)
+
+Planned names (sha to follow): `readout/grid_answer.py` `grid_frame(grid, r, c)` (one percept per cell: one-hot of
+the cell and its 4 neighbours, 55 lines, through an `EncoderInput` 64x55 selection, so it enters the reservoir at
+width 64); `Brain.answer_grid_task(demos, test_inputs, *, arm="reservoir")` -> attempt 1, attempt 2, per-cell
+confidence, learning off on tests; `GridReader` (own class, OnlineReadout's delta rule); output shape v1 = input
+shape if every demo keeps it, else the one shared demo output shape, else refused; attempt 2 = section 9's rule;
+arm "percept" (reader on the 64-wide percept, no reservoir) as a control.
+
+Consequences for the A-track (recorded before any A-level read):
+- Every A-level reports BOTH arms. A level passed only by the percept arm credits the grid reader, not the reservoir;
+  the reservoir is credited only where the reservoir arm passes (P3/G1 neuter logic).
+- The grid thread's dev finding (toy 3x3 recolour, 5 demos: reservoir arm 49% cells, 0/20 exact; percept arm 98%
+  cells, 17/20 exact; the reservoir state decodes 100% with 1000 samples) predicts the reservoir arm fails A0/A1 today
+  as a few-shot reading gap, not an interface bug. Stated here as the pre-data expectation.
+- Its neighbourhood percept (cell + 4 neighbours) makes A1 colour maps and some A3 neighbourhood rules local; A2
+  position rules (flip, rotate, shift) need information from distant cells and are not local to that percept, so A2
+  is where the percept arm is expected to stop.
