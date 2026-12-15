@@ -41,6 +41,8 @@ def _bind(
         if population is None
         else population
     )
+    from snn_data_lake.instruments import g5_part_d_cells as cells
+
     ledger = Ledger(home.knowledge_path(), BudgetValues(52, None))
     ledger.open_problem(problem.id, problem.n_teach_codes(0))
     births = []
@@ -72,7 +74,10 @@ def _bind(
         "population_origin": origin,
         "units": unit_rows(units),
         "birth_rows": births,
-        "w_feed": [[float(feed) * u.sign if feed else 0.0 for u in units] for _ in range(256)],
+        # the learner's width (256; a widened fixture patches PD_H: shared-admit 2,048 red)
+        "w_feed": [
+            [float(feed) * u.sign if feed else 0.0 for u in units] for _ in range(cells.PD_H)
+        ],
         "t_post_g": float(max(u.window for u in units) + 3),
         "source_signs": {label: 1 for label in labels},
         "attachments": [
