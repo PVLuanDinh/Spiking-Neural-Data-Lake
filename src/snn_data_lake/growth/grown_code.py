@@ -908,6 +908,21 @@ class GrownReturnPort:
             for k, r in enumerate(self.rows)
         )
 
+    def prune_pending(self, tau):
+        """Drop the carried arrivals no later read can feel (lens D ticket 2026-12-15: `pending` grew
+        one entry per row per event on a long-lived actor). Every reader of `context` starts at or
+        after `clock` and evaluates steps t >= 1 through `_psp`, which only falls with dt, so an
+        arrival `a` with exp(-(clock + 1 - a) / tau) == 0.0 adds exactly zero to every later drive:
+        dropping it leaves every latency and drive byte-equal. Arrivals after `clock` are kept.
+        `tau` is the reading learner's PSP constant (PosedActor passes its reader's; the chat learner
+        that reads the published context must share it, checked at publish)."""
+        _return_need(type(tau) is float and math.isfinite(tau) and tau > 0, "positive finite tau")
+        self.pending[:] = [
+            (k, a)
+            for k, a in self.pending
+            if a > self.clock or _psp(1.0 - (a - self.clock), tau) != 0.0  # the read's own form
+        ]
+
     def reset_context(self):
         """Journaled explicit context reset; learned weights remain, counted honestly."""
         for v in (self.eligibility, self.pre, self.post):
