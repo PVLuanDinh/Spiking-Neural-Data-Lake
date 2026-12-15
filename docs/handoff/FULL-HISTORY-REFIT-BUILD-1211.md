@@ -242,3 +242,102 @@ into one pass when both run.
 
 **Owed, unchanged:** live `archive_reader` wiring (now `journal_archive_reader` exists; wiring at boot with the
 home's width, n_units and session), backfill at boot, the R2-c7 dev run, the 0.28 headroom fixture.
+
+## Round 4 (2026-12-15): the answer ladder (decision 2 judged on the final model)
+
+**Defect.** `test_r_mono_old_classes_hold_as_pairs_past_the_cap_arrive` failed on 30725d8af. `_answer_protect`
+judged a removal under the OLD beta (`prev.beta`), but the answers come from the beta that `_full_history_solve`
+re-solves after the prune. Engine seed 3: the tick-6 refit pruned units 4, 5 and 8, the re-solve followed, and all
+21 archived class-0 pairs flipped.
+
+**Invariant (A code-as-built + B never-forget; owner's standing rule of Dec 11).** For every archived pair, the
+`decide` answer of the refit's FINAL model must equal the answer of the model in service before the refit
+(`prev`). The final model is: W/b after the prune, beta after the full-history solve, same signs. The check runs
+before `admission("post")` and before any durable write. A refit that cannot meet it adopts nothing.
+
+**What changed (`growth/neurogenesis_engine.py`).** Everything is under `full_history and prev is not None and
+prev.beta is not None and _n_evicted`. The flag-off path is unchanged.
+
+- `_archive_stats(model, inherited)`: the archive's G/H/u/n under every fitted row, indexed by row. It costs no
+  pass when the fit added no row and the folded archive is clean and current. Otherwise it costs one pass, the
+  rebuild `_full_history_solve` already paid when units changed. Stale is counted only on adoption.
+- `_final_signs`: the signs the rows will carry once admitted. Inherited rows keep their placement sign. New rows
+  get `place(n_new, seed=seed*1_000_003+n_before)`, which is exactly `label_percept`'s draw. It is pure: no batch
+  cursor, no unit id, no RNG.
+- `_solve_from_stats(stats, keep, model, x_tr, y_tr, signs)`: the full-history solve, pure (no `_arch` write).
+  `_full_history_solve` now uses it too.
+- `_answer_flips(prev, cand, beta)`: one streamed pass that compares `decide` answers (silent and tied rows
+  included, each with its own prior). It stops at the first flip and leaves the abstention counters as they were.
+- `_answer_ladder`:
+  - rung a: prune a copy of the model, protecting pending rows (as today);
+  - rung b: prune a fresh copy with every inherited row protected;
+  - each rung's beta comes from the same statistics, then the flip check runs;
+  - rung c: the refit is refused, measurement only (`_refit_record("answer_flip", replaced=False)` and
+    `_row_for_kept_model`, the same exit the refused post slot takes).
+  Copies are `copy.copy` with their own `signs` list and `gram_counts`. No RNG is drawn or copied. The ladder runs
+  while the yield check is armed and writes nothing, so a `RefitAbandoned` there leaves nothing written. The
+  counters `answer_rungs` {a, b, c} are new, declared "process".
+- `_full_history_solve(..., ladder=)` installs the checked beta and the statistics restricted to the survivors
+  under the new ids. There is no second pass and no second solve. A sign mismatch with the admitted placement
+  raises.
+- The refit no longer calls `_answer_protect`. It stays in place for `commit_percept`.
+
+**`grower.commit_percept` (~397): changed, flagged for G3.** Its old-beta, per-unit check was the larger forgetting
+path once the refit was fixed. On the sweep stream, 8 of 20 seeds flipped archived pairs inside the commit (14
+class-0 pairs on seeds 1, 2 and 17). Without a fix, r_mono still fails: the commit drops class 0 to 0.52. Added
+`_commit_flips(m, drop)`: a joint check of the rows the commit drops together, under the beta it installs (the kept
+rows of `m.beta`; the commit does not re-solve). If any pair flips, every judged candidate is rescued. The existing
+retention re-probe of the rescued set still applies. This is 5 lines in grower.py.
+
+**Reds (`tests/test_full_history_answer_ladder.py`, 11).** All were written before the build. On the base source,
+5 fail and the 6 pins pass.
+
+- `test_r_no_archived_answer_changes_seed_sweep`: engine seeds 1 to 20 on the R-MONO stream. It compares `decide`
+  over the archived pairs from the model in service at the refit's start (after the commit) with the model after
+  it. Base: 12 seeds flipped (seed 7: 42 pairs). Build: 0 flips, and 0 commit flips.
+- Planted mutants, both by monkeypatch: `_answer_flips` returning False, and judging under the old beta (prev's
+  rows, new rows zero). Each makes the sweep find flips.
+- `test_rung_c_refuses_and_writes_nothing`: a natural fixture, engine seed 16, second refit. Rungs a and b both flip.
+  The test asserts the refusal row, and that the ids, placement, pending, ledger rows, batch cursor, model bytes and
+  archive G are unchanged.
+- `test_yield_inside_the_ladder_leaves_nothing_written`: an E-STOP raised inside the ladder rolls back, with the
+  model, ids, archive and cursor unchanged.
+- Flag-off byte identity: sha256(`growth_state_bytes` + trajectory) after 5 refits, seeds 1 to 3, signed and
+  unsigned. Pinned on 30725d8af before any source change; still equal.
+- r_mono now passes.
+
+**Growth cost (sweep stream, 100 refits checked).**
+
+- Rung a: 59. Rung b: 31. Rung c: 10.
+- 3 of 20 seeds end in a rung-c refusal (5, 8 and 16). Once a seed refuses, every later refit refuses as well.
+- Seed 16's first fit answers the archived class-0 pairs wrong, so it never grows again: the invariant keeps wrong
+  answers too.
+- Time: refit time over the 20 seeds is 3.64 s against 3.30 s on base (+10%). Completed archive passes: 249 against
+  234. Early-exit flip passes are not counted in that figure.
+
+**FINDING for A+B (the build is red on 7 existing reds).** These tests fail under the invariant as written:
+`test_r_exact`, `test_r_grow`, `test_r_seed`, both hook tests and both rescue tests in
+`tests/test_full_history_refit.py`. Their fixtures (`_two_phase`, `_three_sleeps`) evict 19 class-2/3 pairs before
+any refit has seen those classes. `prev` answers those pairs 0 or 1, which is wrong. Every candidate that learns
+classes 2 and 3 answers them correctly, and the invariant counts wrong-to-right as a change. Measured on
+`_two_phase`: 19 flips, 0 of them on pairs `prev` answered correctly. So the refit that learns classes 2 and 3 is
+refused, and so is every later one. R-SEED fails because a refusal admits nothing.
+
+The narrower reading, "no CORRECT archived answer may change", is a one-line filter in `_answer_flips`
+(`a == label`). Measured with it, all 18 reds in the existing file pass. The sweep then shows 5 rung-c refusals in 100
+refits (10 under the strict reading), and only seed 16 changes answers: 3 wrong answers corrected. That reading was not adopted here, because it is not the
+invariant as given. The choice is A+B's.
+
+**Amendment 2026-12-15 (A+B, decision 2 narrowed).** Agreed wording: "decision 2 applies to archived answers that
+match their label under prev: such an answer must not change under the refit's final model, and a change to an
+abstention counts as a change; a wrong or abstaining answer may change." B's note: narrowed because the literal
+reading stops growth on pairs evicted before their class was seen (the 19 class-2/3 pairs of `_two_phase` above).
+Built in `_answer_flips`: the mask is `prev answer == label` (the label `_reread_chunks` yields); an abstaining row
+(silent or all-tied, which `decide` answers from the prior) reads as the marker -1, never a label, so prev's
+abstentions are unmasked and a correct answer that becomes an abstention is a change. `_commit_flips` goes through
+it, so the T5 commit's joint check narrows the same way (its per-unit `_answer_protect` rescue is unchanged). Sweep
+(seeds 1 to 20, 100 refits): rungs a/b/c 61/34/5; rung-c refusals seed 5: 3, seed 8: 2 (was 5: 3, 8: 2, 16: 5);
+0 correct answers changed at refits and at commits; 39 answers corrected, all from abstention (seeds 2: 15, 5: 15,
+13: 6, 16: 3); wrong-to-other-wrong 0; abstain-to-wrong 0. `_two_phase`: the refit is adopted and the 19
+class-2/3 pairs become correct. Rung-c fixture moved from seed 16 (now only corrects) to seed 5, fourth refit. The 7
+reds in `tests/test_full_history_refit.py` pass.
