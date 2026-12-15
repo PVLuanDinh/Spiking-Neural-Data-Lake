@@ -88,6 +88,23 @@ Forgetting is read per arm. *Losing: r0's "VOID the generation".*
 
 *Losing: r0's longer per-region list.*
 
+*Clarified 2026-12-11 (design thread round-8 question; both reviewers confirmed with folds): no change to the decided
+in/out lists.* One more OUT row: **the reservoir's own settings (membrane time constants, delays, spectral radius,
+wiring density, pool plasticity rates): OUT.** They set the code every reader keys on, so one change moves the read
+of every saved problem at once (P4b). OUT means the chooser does not write the value; the pool's existing
+plasticity, D3's adaptive threshold included, keeps running under its own rules and reds, and that is not a D5
+move. Pool size N (new units joining the reservoir) is growth, governed by P4d and the 2026-10-29 owner target
+(uncapped, paced by budget); it is not a D5 setting and "wiring density" does not cover it. Joining needs its own
+dated amendment after rung 3, with: (a) P1's reach over them ruled; (b) a registered range per value, degenerate
+ends excluded (A's note: take the ends from measured reads where they exist, e.g. the weight-scale read, 1.5 ran
+away and 0.8125 was stable, and name the source per value); (c) a pre-data rule that a change is kept only on zero
+loss in D4's full read of every saved problem, or through a re-encode path that is first shown at zero loss on a
+copy by the same full read before the keep; each proposal costs O(saved problems), so the amendment names the
+scale cost (millions of saved problems; P1); (d) one value per sleep under part (b)'s keep/revert rule; (e) reds
+for an out-of-range value and for a code-edit source naming one; (f) live arming is the owner's own yes (D6).
+Owner-ruled reservoir choices (the every-tick reservoir, the widening grid) are already OUT as owner-ruled
+constants.
+
 **D6. Code self-edit.** No code change now. Every G10 arm asserts it OFF. **Closed 2026-12-05 by both reviewers'
 rule (relayed 08:55Z):** every number in the writable set lives in the lake (moving the two selector constants
 there is an ordinary build step, not a self-edit); no code-edit source may name any of them as a target; a static
@@ -185,7 +202,7 @@ external value.
 
 ## 3. The row (text for ratification; ids provisional until freeze)
 
-- **G10 / T128 -- compounding, self-improving, recursive; and self-directed multi-step problem solving (THE
+- **G10 / T141 (renumbered 2026-12-14 from T128, which `main` gave to CI-IN on 2026-12-01) -- compounding, self-improving, recursive; and self-directed multi-step problem solving (THE
   TOP-PRIORITY ARC AFTER G9; owner 2026-12-05).** Scratch brains only (throwaway homes, never the live lake). A
   stream of problems drawn fresh per generation from G2's contract.
   - **Part (a), self-directed multi-step problem solving.** The brain picks a question from its own records, works on
@@ -349,7 +366,7 @@ can close a strict-boot lake). The first write of this kind on the REAL lake is 
 | file | change |
 |---|---|
 | `specs/022-unified-brain-arc/PLAN-FINAL-2026-09-02.md` | G10 row after G9; one dated note under "Not claimed: reasoning" (D8); Part F reds G-R10 |
-| `specs/022-unified-brain-arc/tasks.md`, `spec.md` | T128 [G10]; one FR and one SC |
+| `specs/022-unified-brain-arc/tasks.md`, `spec.md` | T141 [G10] (was T128 until 2026-12-14); one FR and one SC |
 | `README.md` | one sentence after the deciding path: G9 closes the engine, G10 is the arc after it (D2) |
 | `docs/POLICIES.md` | nothing now (D7) |
 | `docs/SELF_IMPROVEMENT_RESEARCH.md` | nothing (D8) |

@@ -257,12 +257,13 @@ def _spawn(argv, stderr=None):
     )
 
 
-def administer(store, home, job, examinee_argv, *, wire=None, raw=None):
-    """The driver: spawn the scorer and the examinee, relay between them. `wire` collects every line the
-    examinee was sent. Returns (taught presentations acked, receipt). Given a dict `raw`, the examinee's
-    stderr goes to a temporary file (not a pipe, which could fill and stall the relay) and `raw` receives
-    {"returncode", "stderr"} after the examinee exits. 2026-12-15: added for the engine's `keep`, whose
-    `sit` must return the examinee's raw (returncode, stdout, stderr) since e99b80a6f (C+D)."""
+def administer(store, home, job, examinee_argv, *, transcript=None, raw=None):
+    """The driver: spawn the scorer and the examinee, relay between them. `transcript` collects every line
+    the examinee was sent. Returns (taught presentations acked, receipt). Given a dict `raw`, the
+    examinee's stderr goes to a temporary file (not a pipe, which could fill and stall the relay) and
+    `raw` receives {"returncode", "stderr"} after the examinee exits. 2026-12-15: `raw` added for the
+    engine's `keep`, whose `sit` must return the examinee's raw (returncode, stdout, stderr) since
+    e99b80a6f (C+D)."""
     check_sealed(store, home)
     homes = [home] if isinstance(home, (str, Path)) else list(home)
     scorer = _spawn([sys.executable, "-m", __spec__.name, "serve", str(store), *map(str, homes)])
@@ -273,8 +274,8 @@ def administer(store, home, job, examinee_argv, *, wire=None, raw=None):
         scorer.stdin.flush()
         acked = cpu = boot = kids = None
         while line := scorer.stdout.readline():
-            if wire is not None:
-                wire.append(line)
+            if transcript is not None:
+                transcript.append(line)
             msg = json.loads(line)
             reply = ""
             if (
@@ -320,11 +321,24 @@ def _cpu_seconds(pid):
     import psutil
 
     try:
-        proc = psutil.Process(pid)
+        proc = _past_launcher(psutil.Process(pid))
         t = proc.cpu_times()
         return t.user + t.system, len(proc.children(recursive=True))
     except psutil.Error:
         return None, None
+
+
+def _past_launcher(proc):
+    """The examinee itself: a Windows venv's python.exe is a launcher that runs the base interpreter
+    as its one child with the same arguments, so the launcher shows ~0 CPU and one child (PC battery
+    2026-12-14). That hop is followed; any other child is the examinee's own and is counted."""
+    kids = proc.children()
+    if len(kids) == 1 and kids[0].cmdline()[1:] == proc.cmdline()[1:]:
+        return kids[0]
+    return proc
+
+
+_HELD = []  # the forker fixture's child, kept alive for the whole sitting
 
 
 def _examinee(kind):
@@ -334,8 +348,12 @@ def _examinee(kind):
     if kind == "quit":
         return 0
     if kind == "forker":  # red: an examinee that holds a child process through the sitting
-        subprocess.Popen(
-            [sys.executable, "-c", "import sys; sys.stdin.read()"], stdin=subprocess.PIPE
+        # held in _HELD: CPython drops an unreferenced Popen on Windows (subprocess._active is None
+        # there), its stdin pipe closes and the child exits at once (PC battery 2026-12-14: 0 children)
+        _HELD.append(
+            subprocess.Popen(
+                [sys.executable, "-c", "import sys; sys.stdin.read()"], stdin=subprocess.PIPE
+            )
         )
     fade = int(kind[4:]) if kind.startswith("fade") else None
     spend = int(kind[5:]) if kind.startswith("spend") else None
@@ -383,9 +401,9 @@ def main(argv=None):
     pid, seed, split = "i.S0C1", 9900, "validation"
     epoch = len(tp.PROBLEMS[pid].items(seed, "teach"))
     with tempfile.TemporaryDirectory() as tmp:
-        store, home, wire = Path(tmp) / "exam", Path(tmp) / "home", []
+        store, home, transcript = Path(tmp) / "exam", Path(tmp) / "home", []
         job = {"tag": "rote", "problem": pid, "seed": seed, "split": split, "cap": 12 * epoch}
-        n, first = administer(store, home, job, _fixture("rote"), wire=wire)
+        n, first = administer(store, home, job, _fixture("rote"), transcript=transcript)
         administer(store, home, dict(job, tag="const"), _fixture("const"))
         closed = [r for r in read_scores(store) if r["kind"] == "closed"]
         got = [(r["solved"], r["presentations"], r["taught"]) for r in closed]
@@ -393,7 +411,7 @@ def main(argv=None):
         assert got == [(True, epoch, stable), (False, 12 * epoch, 12 * epoch)], closed
         assert n == stable and closed[0]["confirmed"] and closed[1]["censored"]
         assert not void_sittings(read_scores(store))
-        sent = [json.loads(line) for line in wire]
+        sent = [json.loads(line) for line in transcript]
         assert not any("label" in m for m in sent if m.get("phase") == "read"), "red: wire"
         _refused(lambda: check_sealed(home / "exam", home), "a store inside the home was accepted")
         _refused(lambda: check_sealed(store, None), "an absent home was accepted")

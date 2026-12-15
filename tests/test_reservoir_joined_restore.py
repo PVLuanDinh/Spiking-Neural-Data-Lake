@@ -62,8 +62,13 @@ def test_a_joined_pool_restores_from_its_record_and_join_rows():
 
 
 def test_without_its_join_rows_a_joined_record_is_still_refused():
+    """Dated 2026-12-15 (merge of origin/main bd479a81a, PR 79): a record now carries its pool's
+    join rows, so the record alone restores; stripped of them (and with no journal rows) it is
+    still refused."""
     live, _ = _grown()
     rec = B.reservoir_carrier(live, SEED, 12)
+    assert B.restore_reservoir(rec, SEED)[0].fingerprint() == live.fingerprint()
+    rec.pop("joins")
     with pytest.raises(ValueError, match="REFUSED"):
         B.restore_reservoir(rec, SEED)
 

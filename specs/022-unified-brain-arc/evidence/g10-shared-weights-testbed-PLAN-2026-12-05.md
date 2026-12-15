@@ -533,12 +533,26 @@ sized from the look's spread, written here with the board line before any seed).
 - Silence rule: a unit is admitted only if it is silent on every held text AND on filler-only text; units
   refused are counted per seed.
 - Cost read on the chosen problem, paired per seed, `combined.capacity` minus `combined.sham`, in
-  presentations: CAPACITY LOWERS THE COST if the interval is wholly below -4; NO GAIN SHOWN if wholly above
-  -4; else NOT RESOLVED. A capped sitting makes the read a bound in the stated direction. Reported:
-  `combined.sham` minus `combined` (a difference over 4 is a finding: admitting silent units is not free),
+  presentations, smallest effect of interest 20 (sizing decided by both reviewers 20:02Z, form X; it
+  replaces the -4 bars of r1). Label placement as corrected by both reviewers (20:05Z, independently, same
+  form); cost difference = capacity minus sham (negative = capacity helps); interval = mean +/- 2 SE;
+  checked in this order:
+  1. Interval wholly below 0: CAPACITY LOWERS THE COST. Beside it: "by at least the effect of interest" if
+     the interval is also wholly below -20, "by less than 20" if wholly above -20. The share of the excess
+     removed and the route line (at most 2 times fresh) decide anything beyond the label.
+  2. Otherwise, if the minimum detectable effect is above 20: INCONCLUSIVE, never NO GAIN.
+  3. Otherwise, if the interval lies wholly above -20: NO GAIN SHOWN, and the sentence says a drop of 20 is
+     ruled out; if the interval also lies wholly above 0, the sentence says capacity raised the cost.
+  4. Otherwise: NOT RESOLVED.
+  Minimum detectable effect = (2 + 0.84) x the paired SE (the labels' own test; about 12 at SD about 21 and
+  24 seeds). Reported beside the label: the paired spread, the minimum detectable effect, and the share of
+  the chosen problem's excess (`combined` minus fresh) that capacity removes. Losing placement (the
+  author's r1 reading): LOWERS only with the whole interval below -20 (fires about 2.5% of the time at a
+  true effect of exactly 20, and an interval like -15 to -5 would have read NO GAIN SHOWN). A capped
+  sitting makes the read a bound in the stated direction. Reported: `combined.sham` minus `combined` (a difference over 4 is a finding: admitting silent units is not free),
   each cell as "N times fresh", earlier solved items lost at the chosen problem's end (must be 0 on every
   seed for the label to be stated without "and forgets").
-- A drop of 4 earns "lowers the cost" and nothing more.
+- CAPACITY LOWERS THE COST earns that label and nothing more (not a route, not growth).
 
 ### Part 2: the real rung. Stream B's reused words, conflicting answers in every form.
 
@@ -558,6 +572,25 @@ binding.
 (c) "Grow when slow" as a grower policy is its own design row with its own review, proposable only if the
 capacity control reads CAPACITY LOWERS THE COST.
 
+### Owed by Part 2(b)'s text before any run (both reviewers, 20:17Z, from the extra-units look and its count)
+
+1. Activity check at admission: a unit counts as admitted only if it spikes on at least one of the target
+   problem's teach texts AND stays silent on held texts and filler-only text; refusals under each rule are
+   counted separately; the number of ACTIVE admitted units is reported; zero active = COULD NOT BE ADDED,
+   not a growth result.
+2. The text states how a candidate can fire on the target without firing on held texts when the words are
+   shared: only a unit responding to a combination or order of words (for example one reading other units
+   through PR 45's links) can. If no such source exists, it says plainly that the rung cannot add usable
+   units on reused words. The alternative, protection on the readout side (held answers' output rows frozen
+   under the port's paired own-lines rule instead of input silence), is a design choice for 2(b)'s own
+   debate round.
+3. Planted positive control (reviewer A): on the look's seed 7, unit 31 fired and its outputs moved 0.773,
+   yet the cost was exactly unchanged, so even a working unit did not touch the answer path (reviewer B: one
+   unit adds too little to say anything). A unit built to carry target-relevant input must lower the cost
+   on the fixture seeds, or the rung is REFUSED as blind before any board seed.
+4. Scale: if the silence rule refuses most candidates on reused inputs at this size (14 of 18 here), it will
+   refuse more as the held set grows.
+
 ### Rulings recorded
 
 - Port: none is built in the G10 stack. One design (the multi-problem port design confirmed on PR 30), one
@@ -571,12 +604,70 @@ capacity control reads CAPACITY LOWERS THE COST.
 - No plateau claim in either part (amendment 4's owed line 2). May not be said whatever the result:
   "scales", "never forgets", "recursive", "growth" for Part 1, anything about the engine or live learner.
 
+Control sizing DECIDED by both reviewers 20:02Z (form X, round 3): 24 seeds fixed; smallest effect of
+interest 20 presentations; paired spread and minimum detectable effect reported; a minimum detectable
+effect above 20 reads INCONCLUSIVE, never NO GAIN; share of the excess removed reported. Losing positions:
+effect 4 with 24 seeds (reviewer A's opening form: the per-seed spread of about 21 would need hundreds of
+seeds, and a drop of 4 still leaves about 8 times fresh); effect 4 with interval labels and a ~250-seed
+disclosure (reviewer B's round-2 form: could almost never say no at 24 seeds). Board block claimed through
+the coordinator after both reviewers confirm this text.
+
 Part 1 look criteria CONFIRMED by both reviewers 19:59Z with two pins (a drop counts only at 4 or more
 presentations; all units refused on both seeds = "capacity could not be added under the silence rule on
-reused words"). Control sizing is still in debate (reviewer A: effect 4, SD scaled by 1.353; reviewer B:
-effect 20, bars at -20, INCONCLUSIVE if the minimum detectable effect is above 20); left blank here.
+reused words").
 
-Sample size (P1), Part 1(b): measured SD: owed to the look (two fixture seeds give a spread, not an SD; the
-count is sized from it and from amendment 4's per-seed spread, and written here before any seed). effect: 4
-presentations. target: owed, at least 24. looks: one. spending: none. futility: the look's "no movement"
-stop. cap: the claimed block, no reserve.
+Sample size (P1), Part 1(b): measured SD: per-seed spread of about 21 presentations (amendment 4's
+carried-minus-fresh on problems 1-12; the control's paired spread is measured and reported). effect: 20
+presentations (smallest effect of interest). target: 24 seeds, fixed. looks: one. spending: none.
+futility: the look's NO MOVEMENT stop; a minimum detectable effect above 20 reads INCONCLUSIVE. cap: 24
+seeds, no reserve.
+
+## Findings (dated)
+
+- 2026-12-06, P8 harm (row 2 follow-up, form Z arm (iii)): "One ordinary consolidation step on the deferred lines at solve changes just-solved answers and loses held items (9 and 6 on two fixture seeds). A consolidation step must never be used as a commit." (reviewer B's wording, signed by A+B, Dec 6.) Evidence: the step changed the just-solved problem's answers at 5 of 17 solves (seed 7) and 4 of 17 (seed 8900); `step_vs_snapshot` = before on both seeds (the stepped values became the held values). Result PR 28 b84e6ba8; the cells were last held at PR 44 ba6cb5b3 (`followz 7 0` and `followz 8900 1` reproduce it there) and removed at 78b6ea57 (ruling R, P3: no consumer, history kept). This form is not pursued.
+- 2026-12-06, finding, CORRECTED (ruled by A+B after the brain.py owner's code reading, landing f5a20711, PR 48
+  71f9767d; A's text, B's equivalent). It REPLACES the first wording of this line, which said a solved problem
+  is moved by "later deposits, including consolidation, and sleep": "Live posed path (flag off), corrected: no
+  record of held values, answers or a freeze row exists for a solved posed problem. On PR 48, 'solved' stores
+  only the reader's line stamp. Sleep does not touch posed actors (_sleep_tick, _enter_sleep, _enter_wake and
+  the sleep learning step reach only chat's own label neurons). One path does move a solved problem after it is
+  solved: a chat teach or turn runs _apply_turn then _g9_sync_context, and sync_actor_context installs
+  chat-updated output weights into the published actor's grown units. It checks only the born fields, not
+  solved status, so a solved, published problem's answers can drift through chat. In the flag-on port, chat
+  deposits are masked off (R-CHAT-OFF), which closes this path there; on today's default path they are not.
+  Drift on the live lake: unmeasured. Live protection is Luan's yes." The red and the solved-gate design row
+  belong to the steps 6-8 owner.
+  Addition (both reviewers, Dec 6 00:53Z, merged first sentence): "On the live lake today this is a hazard on
+  the code path; no damage is known: the Dec 5 read-only byte scan found 0 posed carriers at any schema, and the
+  landing branch has no solved op; the drift read's precondition count on a copy will confirm." The hazard red
+  is at PR 48 9d41aa33 (strict xfail, named hazard, owner, expiry 2027-01-06): solved ii.xor kept published, 4
+  chat teaches moved grown unit 0's out weight from 0.0 to 0.0676; the one held answer checked did not flip.
+  - OWED ROW (B): protection at solve on the live path, taking values at solve under the ordering rule built at
+    PR 44 78b6ea57 (held values and answers read at the solve event, before any post-solve step). It goes into
+    Luan's live first-use ask; nothing is built on the live path before that yes.
+  - OWED MEASUREMENT (A): read-only, on a copy, how many solved posed problems on the live lake still read right
+    today. Pre-data text: g10-live-retention-read-PREDATA-2026-12-06.md (r1, after the correction). The steps 6-8
+    owner runs it on Luan's machine.
+- 2026-12-06, disposition: the `row2` (re-anchor) cell is removed too (both reviewers, P3: no consumer; history
+  kept). Its evidence is the forward read, PR 28 f0d1518e; the last sha holding the cell is PR 44 78b6ea57
+  (removed at 1a359e70; the held-values watch stays as `held_watch`).
+- 2026-12-06, G10's reused-words slowness line CLOSES at testbed scale (A+B, Dec 6 01:07Z; findings in A's
+  order). Scale for every line: the testbed learner, stream B (reused words), fixture seeds 7/w0 and 8900/w1.
+  1. Carried `combined` costs about 7x fresh on reused words (amendment 4). That is not missing capacity: a
+     setting exists with 2 free lines per label (step look).
+  2. It comes from the protection: carried E/I state and consolidation shrink the step. Starting further from
+     the answer adds to it (attribution and cumulative part-off reads).
+  3. Switching parts off helps within a sitting but did not compose over a stream (row 2, signed).
+  4. One consolidation step at solve forgot things. That is the P8 harm above.
+  5. Extra units under the never-forget bound did not shorten the distance. Row 3: NO SHORTENING SHOWN, not
+     blind (g10-row3-one-sitting-result-2026-12-06.md). The admitted units were not selective: 168 of 181 fired
+     on every held item, 11 on none, 2 on 2 of 44 (count corrected by A+B, Dec 6 01:10Z); the PC units show that a selective fix within the bound exists; learning speed is a second
+     limit.
+  6. The oracle (J+O, halfway to the nearest setting) costs 8-12 against J's 16-24, about fresh cost. A better
+     starting point would bring cost near fresh. That is the target any future idea must approach without being
+     told the answer.
+
+  No further testbed row on this line (B). It reopens only through the engine's real growth step, after G2's
+  repair and T6b. Selectivity (units silent on held texts) and learning speed carry into that design as inputs.
+  G10 moves to its next rung: growth with real binding. The four PORT-* rows are owed on PR 23. Row 3's stream
+  check is moot and its arms were never built (criteria r4).
