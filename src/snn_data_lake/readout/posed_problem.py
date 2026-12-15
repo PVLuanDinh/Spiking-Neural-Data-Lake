@@ -937,7 +937,7 @@ def posed_source(value):
             and set(f)
             - {"engine_binding", "out_band", "composite", "trace", "credit", "composite_port"}
             - {"answer", "m_out", "out_rule", "out_w_max", "reader_teach", "m_r", "teach_cap"}
-            - {"reader_band", "teach_key", "reader_code"}
+            - {"reader_band", "teach_key", "reader_code", "out_step"}
             == {
                 "problem_id",
                 "labels",
@@ -1003,6 +1003,16 @@ def posed_source(value):
                 and f["out_w_max"] > 0.0
             ),
             "out_v1: out_rule (1a, 1b, plain) and a finite out_w_max > 0 with it",
+        )
+        # cq.and r3.4 (G10 design r3, docs PR 92 36884a8c5 sec 10): the OUT deposit's step multiplier,
+        # tuned on a grid with the reader step held; on an out_v1 composite only
+        need(
+            "out_step" not in f
+            or "answer" in f
+            and type(f["out_step"]) is float
+            and math.isfinite(f["out_step"])
+            and f["out_step"] > 0.0,
+            "out_step: a finite float > 0 on an out_v1 composite factory only",
         )
         need(
             "reader_teach" not in f
@@ -2964,6 +2974,8 @@ class PosedActor:
         units = list(self.segment_units())
         for li, d in [(tgt, 1.0)] + ([(pred, -1.0)] if pred != tgt else []):
             d = out_arm_d(f["out_rule"], li=li, d=d, target=tgt, answer=pred, stats=stats)
+            if "out_step" in f:  # cq.and r3.4: scales the out deposit only (absent = today's bytes)
+                d = d * f["out_step"]
             units = grown_out_deposit(
                 units,
                 li,
