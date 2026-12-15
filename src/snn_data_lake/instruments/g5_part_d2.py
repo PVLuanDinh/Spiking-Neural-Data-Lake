@@ -1184,7 +1184,36 @@ def composite_dev(
 
 
 # ---- the compose driver (cq.and / cq.null; G2 2.19, G10 design r2): items paired by `items_in_order` -------
-CQ_PROBLEMS = ("cq.and", "cq.null", "cq.projx", "cq.projt", "cq.nand")
+CQ_PROBLEMS = ("cq.and", "cq.null", "cq.projx", "cq.projt", "cq.nand", "hx.draw")
+#: held-out exam X1 (G10 design PR 106 sec 12-13, B3a): hx.draw's own labelling raises; its label exists only
+#: under a rule the scorer passes in, never looked up by id here
+CQ_RULED = ("hx.draw",)
+
+
+def _check_rule(rule):
+    if rule is not None and not (
+        isinstance(rule, tuple)
+        and len(rule) == 2
+        and isinstance(rule[0], str)
+        and callable(rule[1])
+    ):
+        raise D2Refused(f"a rule is (name, fn), got {rule!r}")
+
+
+def _ruled(problem, rule):
+    """The scorer-side view of a compose problem under `rule` = (name, fn over the parts' LABELS): a copy
+    whose labelling is fn(label_x, label_t); same id, items, splits and streams. The registered problem is
+    not touched."""
+    import copy
+
+    from snn_data_lake.readout.taught_problems import PROBLEMS
+
+    _name, fn = rule
+    out = copy.copy(problem)
+    out.labelling = lambda seed, item: fn(
+        *(PROBLEMS[p].label(seed, x) for p, x in problem.part_items(item))
+    )
+    return out
 
 
 def cq_parts_exact(brain, seed, problem):
@@ -1383,8 +1412,15 @@ def compose_dev(
     q_reader_teach=CQ_READER_TEACH,
     out_step=CQ_OUT_STEP,
     planted=False,
+    rule=None,
 ):
-    """`planted` (D2-PC', the cq.and positive control): the parts are constructed stubs whose cold held
+    """`rule` (B3a, exam X1): (name, fn) from the scorer; required for, and only for, a CQ_RULED problem,
+    and only with `planted` until B3b. SCORER / B0 SIDE ONLY: the exam's examinee adapter never passes `rule`
+    nor reads rec["rule"] or a rule-keyed verdict (C-5/C-6; B3b adds the static red with the adapter).
+    `role_is_planted` (NOT_AND, out born on GREET) is judged for every rule: the plant does not depend on it.
+    B3b hazard: the non-planted path reaches lookups by id that call teach_epochs (brain._g9_composite_probe,
+    PosedActor.fires_on_taught / may_fire_on_taught, the actor rebuild), which would call hx's raising
+    labelling; the planted-only refusal keeps them out of reach until B3b handles them. `planted` (D2-PC', the cq.and positive control): the parts are constructed stubs whose cold held
     reads are PLANTED to answer each item's own label (G10's red-3 plant); no growth and no part release.
     DEV ONLY until the counted D2 amendment: `compose_preflight` first, the parts grown by G3 under
     `reader_code` on Q's own composite ledger, the release preconditions (parts exact on every item
@@ -1403,6 +1439,9 @@ def compose_dev(
         raise D2Refused(
             f"compose_dev reads {CQ_PROBLEMS} with one Q unit, got {problem_id!r}, {n_units}"
         )
+    _check_rule(rule)
+    if (rule is not None) != (problem_id in CQ_RULED) or (rule is not None and not planted):
+        raise D2Refused(f"{problem_id!r}: a rule is passed for {CQ_RULED} only, planted only (B3a)")
     rec = {
         "seed": seed,
         "problem_id": problem_id,
@@ -1419,10 +1458,12 @@ def compose_dev(
         "label": cq_label(out_step),
         "planted": planted,
     }
+    if rule is not None:
+        rec["rule"] = rule[0]
     why = [] if planted else [w for p in Q_PARTS for w in counted_d2_blockers(p, (seed,))]
     if why:
         raise D2Refused("; ".join(why))
-    problem = PROBLEMS[problem_id]
+    problem = PROBLEMS[problem_id] if rule is None else _ruled(PROBLEMS[problem_id], rule)
     t0 = time.monotonic()
     twins = (
         {}
@@ -1509,7 +1550,17 @@ def compose_dev(
             rec["parts_exact"] = (
                 rec["parts_exact_before"]["exact"] and rec["parts_exact_at_read"]["exact"]
             )
-            if problem_id in CQ_MAPS:
+            if (
+                rule is not None
+            ):  # B0 measures the signatures; the sign clause is reported, not judged
+                rec["verdict"], rec["verdict_reasons"] = cq_seed_met(
+                    rec, problem_id=problem_id, fn=rule[1], signature=None
+                )
+                rec["verdict_reasons"] = [
+                    r.replace("delivery's AND", f"delivery's {rule[0]}")
+                    for r in rec["verdict_reasons"]
+                ]
+            elif problem_id in CQ_MAPS:
                 rec["verdict"], rec["verdict_reasons"] = cq_seed_met(rec, problem_id=problem_id)
                 if problem_id != "cq.and":  # 7p: a "not AND" mechanism check, reported, never a bar
                     rec["null_signatures"] = (
@@ -1978,7 +2029,7 @@ CQ_Q_DEPENDENT = (
 )  # failing = NOT MET, never NOT READ
 
 
-def cq_seed_met(rec, planted_role="NOT_AND", problem_id="cq.and"):
+def cq_seed_met(rec, planted_role="NOT_AND", problem_id="cq.and", fn=None, signature=...):
     """One cq.and seed under MET r3 (7m, folding both readers) -> (verdict, reasons). NOT READ only for
     causes that do not depend on Q: parts not exact on every item (before teach and at read), part release
     (a)/(b)/(d), restored or consistent false, or the learner-free label screen (the shifted delivery's
@@ -1987,8 +2038,10 @@ def cq_seed_met(rec, planted_role="NOT_AND", problem_id="cq.and"):
     TSHUF follows the shift; INTACT differs from NEUTER, RESET and TSHUF; Q's role is the PLANTED role;
     each part's net dw has the planted role's sign with |net dw| >= 2 credit steps (red-3 check 5).
     `problem_id` (7p): any arm of CQ_MAPS; its map replaces AND in the screen and TSHUF clause, and its
-    CQ_SIGNATURES entry replaces sign_by_role (cq.and's entry is exactly the clause above)."""
-    fn = CQ_MAPS[problem_id]
+    CQ_SIGNATURES entry replaces sign_by_role (cq.and's entry is exactly the clause above). B3a: a ruled
+    run passes its rule's `fn`, and `signature=None` drops the sign clause (B0 measures it)."""
+    fn = CQ_MAPS[problem_id] if fn is None else fn
+    signature = CQ_SIGNATURES[problem_id] if signature is ... else signature
     why = []
     pre = rec.get("preconditions") or {}
     if not rec.get("parts_exact"):
@@ -2013,21 +2066,27 @@ def cq_seed_met(rec, planted_role="NOT_AND", problem_id="cq.and"):
             "intact_ne_neuter": list(intact) != list(ans["NEUTER"]),
             "intact_ne_reset": list(intact) != list(ans["RESET"]),
             "intact_ne_tshuf": list(intact) != list(ans["TSHUF"]),
-            "sign_by_role": cq_signature_ok(rec["dw"], step, CQ_SIGNATURES[problem_id]),
         }
     )
+    if signature is not None:
+        clauses["sign_by_role"] = cq_signature_ok(rec["dw"], step, signature)
     failed = [k for k, ok in clauses.items() if not ok]
     return ("MET" if not failed else "NOT MET"), failed
 
 
-def cq_tshuf_screen(seed, problem_id="cq.and"):
+def cq_tshuf_screen(seed, problem_id="cq.and", rule=None):
     """7m fold (plan HIGH 2): the learner-free label screen (G10 `tshuf_ok`) -> True iff the arm's map of
     the shifted TRUE part labels differs from its map of the true part labels on at least one read pair
-    (7p: per arm; cq.and's labels are its map of the part labels, so the cq.and screen is unchanged)."""
+    (7p: per arm; cq.and's labels are its map of the part labels, so the cq.and screen is unchanged).
+    B3a: a CQ_RULED problem needs the scorer's `rule` and reads its OWN future split (hx's held-out pairs)."""
     from snn_data_lake.readout.taught_problems import PROBLEMS
 
-    problem = PROBLEMS["cq.and"]  # the pairs and the future stream are the same for every arm
-    fn = CQ_MAPS[problem_id]
+    _check_rule(rule)
+    if (rule is not None) != (problem_id in CQ_RULED):
+        raise D2Refused(f"{problem_id!r}: a rule is passed for {CQ_RULED} only")
+    # cq.*: the pairs and the future stream are the same for every arm
+    problem = PROBLEMS["cq.and" if rule is None else problem_id]
+    fn = CQ_MAPS[problem_id] if rule is None else rule[1]
     order = list(dict.fromkeys(problem.items_in_order(seed, "future")))
     delivered = [
         tuple(PROBLEMS[p].label(seed, x) for p, x in problem.part_items(it)) for it in order
