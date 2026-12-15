@@ -23,7 +23,7 @@ served id is refused at the end; the other indices keep their content.
   id   gen.<cap4r|cap4>.v1.w<world>.i<10 x position>    TRAIN only: any other slot is refused.
 
 ONE MECHANISM (G2's author's item 1; A+B Dec 6 01:39Z): the draw stream, the XOR items and the id grammar live
-in readout/problem_generator.py; this module keeps only the refusing (proof and witness) and GENERATES the
+in readout/problem_generator_pure.py; this module keeps only the refusing (proof and witness) and GENERATES the
 committed served table readout/capacity_table.json (`--write-table`), which readout resolves from; `check_table`
 rebuilds it byte for byte. OUT OF THE REGISTERED SET: `scoreable` refuses every id and NO learner is taught on
 them until G2's author's dated line is on PR 19. NO CONSUMER (P3): nothing calls this module but its
@@ -40,7 +40,7 @@ import hashlib
 import itertools
 import json
 
-from snn_data_lake.readout import problem_generator as pg
+from snn_data_lake.readout import problem_generator_pure as pg
 
 VERSION = pg.VERSION
 FAMILIES = pg.CAP_ALL

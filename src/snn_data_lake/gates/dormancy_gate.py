@@ -1272,7 +1272,7 @@ EXEMPT = {
         "permanent",
         "G10 generator contract (evidence g10-generator-contract-DRAFT-2026-12-05.md): the construction checks, "
         "per-world witness, content digest and self-check of the many-problem generator. Its pure half is live "
-        "through readout/problem_generator.py (read by readout/taught_problems.py); this half is a governed "
+        "through readout/problem_generator_pure.py (read by readout/taught_problems.py); this half is a governed "
         "checking instrument run by run_selfchecks and the tests, never on the live tick (P3). RETIRE CONDITION: "
         "the generator contract is withdrawn",
     ),

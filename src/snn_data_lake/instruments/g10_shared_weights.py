@@ -1174,7 +1174,7 @@ def arm_run(seed, pid, arm_name, *, block=None, epochs=None):
 def arm_look_rows(seed, world, pids=None):
     """Every served id of both families in the world, in index order: FLOOR-a, static PC-A (A0) on cell `a`,
     then TARGETED and SHAM. Report only: a FLOOR-a solve is reported, never a fault."""
-    from snn_data_lake.readout import problem_generator as rpg
+    from snn_data_lake.readout import problem_generator_pure as rpg
 
     rows = []
     for family in rpg.CAPACITY:
@@ -3121,7 +3121,7 @@ def _by_text(problem, seed, records):
 def bare_fails_rows(seed, world, pca=None):
     """Every served id of both families in the world, in index order: FLOOR then PC-A. A FLOOR solve stops
     the run at once (INSTRUMENT FAULT, nothing read as data)."""
-    from snn_data_lake.readout import problem_generator as rpg
+    from snn_data_lake.readout import problem_generator_pure as rpg
 
     rows = []
     for family in rpg.CAPACITY:
@@ -3144,7 +3144,7 @@ def bare_fails_reading(rows, fixture=None):
     """INSTRUMENT FAULT: any FLOOR solve or any all-right FLOOR read. BLIND: any single (seed, id) PC-A not solved (all-or-nothing).
     BOTH HALVES SHOWN: every served id of both families on both fixture pairs, FLOOR unsolved and PC-A
     solved. INCOMPLETE: rows missing."""
-    from snn_data_lake.readout import problem_generator as rpg
+    from snn_data_lake.readout import problem_generator_pure as rpg
 
     if any(r.get("floor_fault") or r.get("floor_solved") for r in rows):
         return {"label": "INSTRUMENT FAULT", "rows": len(rows)}
@@ -3321,7 +3321,7 @@ def why_row(seed, pid):
 def run_why_look(out, seed, world):
     """The why-look command: exposed fixture pairs only, its own rows file, every served id of both families,
     a written pair never re-run, and never the bare-fails rows file."""
-    from snn_data_lake.readout import problem_generator as rpg
+    from snn_data_lake.readout import problem_generator_pure as rpg
 
     if "g10-capacity-bare-fails" in str(out):
         raise ValueError("the why-look never writes the bare-fails rows file")

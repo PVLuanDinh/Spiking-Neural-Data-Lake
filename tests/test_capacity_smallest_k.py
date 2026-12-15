@@ -5,7 +5,7 @@ import itertools
 
 from snn_data_lake.growth.capacity_certificate import lift_keys
 from snn_data_lake.instruments import capacity_family as cf
-from snn_data_lake.readout import problem_generator as pg
+from snn_data_lake.readout import problem_generator_pure as pg
 
 # hand XOR on four one-hot codes: (a, c) -> 0, (a, d) -> 1, (b, c) -> 1, (b, d) -> 0
 XOR_KEYS = [lift_keys(r) for r in ((1, 9, 1, 9), (1, 9, 9, 1), (9, 1, 1, 9), (9, 1, 9, 1))]

@@ -43,7 +43,7 @@ from pathlib import Path
 from snn_data_lake.infra import brain_native_selfbuild as sb
 from snn_data_lake.instruments import g10_arms as ga
 from snn_data_lake.instruments import sealed_exam as se
-from snn_data_lake.readout import problem_generator as pg
+from snn_data_lake.readout import problem_generator_pure as pg
 from snn_data_lake.readout.interaction_learning import SpikingInteractionLearner
 
 SPLIT = "validation"

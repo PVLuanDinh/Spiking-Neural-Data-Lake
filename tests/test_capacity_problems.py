@@ -7,7 +7,7 @@ import sys
 import pytest
 
 from snn_data_lake.instruments import capacity_family as cf
-from snn_data_lake.readout import problem_generator as pg
+from snn_data_lake.readout import problem_generator_pure as pg
 from snn_data_lake.readout import taught_problems as tp
 
 # G2's B(b) + A golden digests, committed in this file BEFORE the family's readout commit. The

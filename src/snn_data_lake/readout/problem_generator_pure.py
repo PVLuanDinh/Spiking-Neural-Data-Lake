@@ -333,7 +333,7 @@ _XOR = ((0, 0, 0), (0, 1, 1), (1, 0, 1), (1, 1, 0))  # (labelled index, context 
 _PKG = Path(__file__).resolve().parents[1]
 CAP_TABLE_PATH = "readout/capacity_table.json"  # GENERATED data, never hand-edited
 CAP_SOURCES = (  # the files the table is generated from; a changed blob makes the table stale
-    "readout/problem_generator.py",
+    "readout/problem_generator_pure.py",
     "instruments/capacity_family.py",
     "growth/capacity_certificate.py",
     "readout/interaction_learning.py",
