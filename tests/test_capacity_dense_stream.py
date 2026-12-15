@@ -182,28 +182,37 @@ def test_the_shift_check_walks_a_dev_world_and_reads_the_crossover_at_s_plus_1()
 def test_red_the_shift_read_splits_at_s_plus_1():
     """Generations s - 1 and s + 2 cost the same at every rate; s carries the BEFORE shape and s + 1
     the AFTER shape. Only the split at s + 1 puts each decisive generation on its own side; a split
-    one generation early or late leaves a phase with no rate difference, so it cannot cross."""
+    one generation early or late leaves a phase with no rate difference, so it cannot cross. The
+    reading itself (`cap_shift_reading`) must split there."""
     from snn_data_lake.instruments import g10_generator_dev as dev
 
     s = cf.DENSE_SHIFT
     shapes = {s - 1: None, s: "before", s + 1: "after", s + 2: None}
     rows = []
-    for seed in range(8):
-        for g, shape in shapes.items():
-            x = seed % 3
-            costs = {None: (20, 20, 20), "before": (10 + x, 20, 30), "after": (30, 20, 10 + x)}
-            for rate, c in zip(dev.RATES, costs[shape], strict=True):
-                rows.append(
-                    dict(
-                        arm="carried",
-                        family="cap4d",
-                        role="exam",
-                        seed=seed,
-                        rate=rate,
-                        generation=g,
-                        cost=c,
-                    )
-                )
-    assert dev.crossover(rows, "cap4d", shift_at=s + 1)["ok"]
+    for arm in ("carried", "fresh"):
+        for role in ("keep", "exam"):
+            for seed in range(8):
+                for g, shape in shapes.items():
+                    x = seed % 3
+                    costs = {
+                        None: (20, 20, 20),
+                        "before": (10 + x, 20, 30),
+                        "after": (30, 20, 10 + x),
+                    }
+                    for rate, c in zip(dev.RATES, costs[shape], strict=True):
+                        rows.append(
+                            dict(
+                                arm=arm,
+                                family="cap4d",
+                                role=role,
+                                seed=seed,
+                                rate=rate,
+                                generation=g,
+                                cost=c,
+                                solved=True,
+                                minimum=False,
+                            )
+                        )
+    assert dev.cap_shift_reading(rows)["shift"]["ok"]
     assert not dev.crossover(rows, "cap4d", shift_at=s)["ok"]
     assert not dev.crossover(rows, "cap4d", shift_at=s + 2)["ok"]
