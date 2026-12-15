@@ -433,6 +433,12 @@ KNOWN_UNGATED_ROW_GROWTH = {
         "G3/T111",
         "the self-check's novelty control grows rows the same way; retired with NGSNN.fit",
     ),
+    "snn_data_lake/reservoir/recurrent_pool.py::KernelLsmPool.install_grown": (
+        "T117a",
+        "a restart re-installs the reservoir's joined units (encoder rows, one per join) with no ticket, as "
+        "their live join (apply_join) made them; retired when T117a's fed-unit join takes an AdmissionTicket "
+        "and the restart classifies the joined units from that journal (added 2026-12-15, PR 96)",
+    ),
 }
 
 #: THE SCOPE RULE (lead ruling 23, 2026-10-04): P4d's "grown unit" is a unit grown on the ENGINE'S

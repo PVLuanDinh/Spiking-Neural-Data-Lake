@@ -186,21 +186,29 @@ def reservoir_carrier(pool, seed, ticks):
         "kernel_hex": capture(pool._kt, {}).hex(),
         "fingerprint": pool.fingerprint(),
     }
-    if pool.joins:  # a grown pool carries its join rows, in order; an unjoined record is unchanged
-        rec["joins"] = [dict(row) for row in pool.joins]
+    if pool.joins:  # a grown pool carries its joins and its grown structure; unjoined: unchanged
+        rec["grown"] = {
+            "joins": [
+                {"seed": int(r["seed"]), "sign": int(r["sign"]), "encoder_row": r["encoder_row"]}
+                for r in pool.joins
+            ],
+            "pre": pool.pre.ravel().tolist(),
+            "w": pool.w.ravel().tolist(),
+        }
     return rec
 
 
 def restore_reservoir(rec, seed):
-    """(pool, ticks) rebuilt from `rec` onto a fresh `make_reservoir(seed, born)` with the record's
-    join rows replayed in order through the pool's one apply path (P4b); ValueError("REFUSED: ...")
-    for a malformed record, a join row that does not apply or has no journaled params, one bound to
-    another build (`foreign`), or one whose restored pool does not reproduce the recorded
-    fingerprint. Each join row is redrawn from its own join seed and must equal it. Not replayed
+    """(pool, ticks) rebuilt from `rec` onto a fresh `make_reservoir(seed, born)`, a grown pool's
+    saved structure installed in one pass by `KernelLsmPool.install_grown` (each weight and edge
+    checked against its seed's draw, no join replayed: G11 RESTART-CHECKPOINT-ROW-1214);
+    ValueError("REFUSED: ...") for a malformed record, a grown structure that fails those checks,
+    one bound to another build (`foreign`), or one whose restored pool does not reproduce the
+    recorded fingerprint. Not checked from the seeds: which sign-matched edges the join coin moved,
+    and the encoder rows (both covered only by the record's own params/input crc). Not replayed
     here: encoder swaps (a swapped pool is refused through input_crc, as before). A pool grown
-    through growth/feed_readout.join_fed_unit is rebuilt from the record OR the ledger, never both
-    (rebuild_joined_pool over a restored pool refuses its first row). Nothing is installed on a
-    refusal."""
+    through growth/feed_readout.join_fed_unit is rebuilt from the record OR the ledger, never both.
+    Nothing is installed on a refusal."""
     from snn_data_lake.gates.replay_gate import restore
     from snn_data_lake.reservoir.recurrent_pool import N
 
@@ -212,29 +220,25 @@ def restore_reservoir(rec, seed):
         "recording_seed": reservoir_recording_seed(seed),
     }
     foreign = [k for k, v in early.items() if rec.get(k) != v]
-    if foreign:  # named before any pool is built or any join replayed
+    if foreign:  # named before any pool is built or any structure checked
         raise ValueError(f"REFUSED: reservoir record bound to another {foreign}")
-    born, joins = rec.get("born", N), rec.get("joins", [])
+    if "joins" in rec:  # the 2026-12-14 replay form; no brain ever joined its reservoir under it
+        raise ValueError(
+            "REFUSED: a 'joins' reservoir record (replay form, 2026-12-14) is not read"
+        )
+    born, grown = rec.get("born", N), rec.get("grown")
     if type(born) is not int or born < 1 or ("born" in rec and born == N):
         raise ValueError("REFUSED: malformed reservoir born size")
-    if type(joins) is not list or ("joins" in rec and not joins):
-        raise ValueError("REFUSED: malformed reservoir join rows (an empty list is never written)")
+    if "grown" in rec and not (isinstance(grown, dict) and set(grown) == {"joins", "pre", "w"}):
+        raise ValueError("REFUSED: malformed reservoir grown structure")
     pool = make_reservoir(seed, born)
-    for row in joins:
-        if not (isinstance(row, dict) and row.get("params") is not None):
-            raise ValueError("REFUSED: a reservoir join row has no journaled params")
-        try:  # the row must be its own seed's draw: structure comes from the join stream, not the lake
-            drawn = pool.draw_join(row["sign"], row["seed"], row["encoder_row"])
-            if any(drawn[k] != row[k] for k in ("n", "pre_row", "w_row", "retargeted")):
-                raise ValueError("the row is not the draw of its join seed")
-            pool.apply_join(row)
-        except Exception as e:
-            raise ValueError(f"REFUSED: reservoir join row: {type(e).__name__}: {e}") from e
+    if grown is not None:
+        pool.install_grown(grown["joins"], grown["pre"], grown["w"])
     binding = _reservoir_binding(pool, seed)
     for key in ("thr_ext_c_q", "thr_c_q"):  # this build restores the constant host only
         if key in rec:
             raise ValueError(f"REFUSED: reservoir record bound to {key} {rec[key]!r}")
-    keys = set(binding) | _RESERVOIR_STATE_KEYS | ({"joins"} if joins else set())
+    keys = set(binding) | _RESERVOIR_STATE_KEYS | ({"grown"} if grown is not None else set())
     if set(rec) != keys:
         raise ValueError("REFUSED: malformed reservoir record")
     foreign = [k for k, v in binding.items() if rec[k] != v]
