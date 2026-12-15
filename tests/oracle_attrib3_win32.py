@@ -1,7 +1,9 @@
 """Oracle fresh block 1214, "If C again" step (1), ADDENDUM (2026-12-15, reviewer lens B): a
 separate, dated driver beside tests/oracle_attrib2_win32.py (6b4d8860a, unchanged). DIAGNOSIS ONLY,
 read-only, win32, real packs, T4 forced off, the same fresh dev seeds 54100-54115 (board claim
-owed). It reuses attrib2's _setup / spy / _cell shape and adds:
+owed). Knockouts reproduce the pre-T5 / main seed only in `_l_cell`'s configuration (persist=False,
+full_history=False), not a general pre-T5 tree; oldseed restores the seed only (lens B folds). It
+reuses attrib2's _setup / spy / _cell shape and adds:
 
   1. point 3f3bacb35 (T5: gate read once, commit skipped while closed) against its first parent
      f83b6e397 (both carry `_l_cell` and `memory_diagnostic.rb6_stream`);
@@ -324,6 +326,14 @@ def _compare(at, base, other):
     }
 
 
+MIN_MOVED = 8  # lens A fold F1: a carry/recovery needs >= 8 of the 16 seeds to move
+
+
+def _counts(c):
+    """Lens A folds F1+F2: a verdict reads only on all 16 seeds paired, with >= MIN_MOVED moved."""
+    return c["n"] == len(SEEDS) and c["worse"] + c["better"] >= MIN_MOVED
+
+
 def _line(c):
     return (
         f"n {c['n']}: mean d {c['mean_d']:+.4f}; worse/better/tied {c['worse']}/{c['better']}/"
@@ -364,7 +374,7 @@ def read(paths):
                 f"refits {a['refit_summary']} -> {b['refit_summary']}"
             )
         cmp_ = _compare(at, p, c)
-        carries = cmp_["worse_share"] >= 0.75 or cmp_["mean_d"] <= -0.05
+        carries = _counts(cmp_) and (cmp_["worse_share"] >= 0.75 or cmp_["mean_d"] <= -0.05)
         print(f"  summary {_line(cmp_)}; CARRIES THE LOSS: {'yes' if carries else 'no'}")
     print(f"== anchors on these dev seeds: main {MAIN} and landing {LANDING} (none)")
     for s in SEEDS:
@@ -395,7 +405,7 @@ def read(paths):
                 f"commit pruned {ma.get('commit_pruned')} -> {mb.get('commit_pruned')}; "
                 f"prune pruned {ma.get('prune_pruned')} -> {mb.get('prune_pruned')}"
             )
-        recovers = c["n"] > 0 and (c["better_share"] >= 0.75 or c["mean_d"] >= 0.05)
+        recovers = _counts(c) and (c["better_share"] >= 0.75 or c["mean_d"] >= 0.05)
         main_units = anchor["units_base"]
         toward = (
             c["n"] > 0
@@ -408,6 +418,12 @@ def read(paths):
             f"{'yes' if recovers else 'no'}; units toward main ({main_units:.2f}): "
             f"{'yes' if toward else 'no'}"
         )
+    complete = anchor["n"] == len(SEEDS) and all(
+        _compare(at, LANDING, f"{LANDING}+{ko}")["n"] == len(SEEDS) for ko in KNOCKOUTS[1:]
+    )
+    if not complete:  # lens A fold F2: no decision on partial data
+        print("== INCOMPLETE: anchors and both knockouts need all 16 seeds; NO DECISION")
+        return
     t5 = rec.get("t5off", (False, False))
     seed = rec.get("oldseed", (False, False))
     if t5[0] and t5[1] and not seed[0]:

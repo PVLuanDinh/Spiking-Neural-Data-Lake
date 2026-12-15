@@ -111,9 +111,15 @@ successors on the percept path (A+B choose).
   moved seeds (|d| > 1e-6) move the worse way, or its mean d <= -0.05; for a commit d = commit - parent,
   for a knockout the direction is relative to landing "none" (it carries the loss when removing it
   recovers: >= 75% of moved seeds better than landing-none, or mean d >= +0.05). (2), the T5 dormant
-  flag, applies if t5off recovers (>= 75% of moved seeds better than landing-none) AND its mean units
+  flag, applies if t5off recovers (as defined above) AND its mean units
   move back toward main's on these seeds; (3), the revert, applies if oldseed recovers and t5off does
   not. If neither or both: NOT ATTRIBUTABLE at this n; then step (3) per this section's "else", and both
   lenses re-read before acting. Power: at n=16 the SE of a mean d is ~0.019 and the MDE ~0.05, so the
   means cannot size a 0.02 effect; what is read is units, prunes and direction (the `--read` output
   prints the verdict under this rule).
+- 2026-12-15 ~22:00Z, before attribution seed 1, lens A+B confirm of the line above (A: CONFIRM WITH
+  FOLDS, B: CONFIRM): a commit carries, or a knockout recovers, only when all 16 seeds are paired and
+  at least 8 of them move (|d| > 1e-6); the read prints INCOMPLETE and no decision unless the main and
+  landing anchors and both knockouts hold all 16 seeds. Board claim: SEEDS.md line 175 (PC,
+  2026-12-15T21:25:29Z). Knockouts reproduce pre-T5 / main's seed in `_l_cell`'s configuration only
+  (persist=False, full_history=False). Driver sha256 after the folds: tests/oracle_attrib3_win32.py 17a897bb3d3e3d2502c695a994b935d51df781d15603d2661787639ef847698a.
