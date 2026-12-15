@@ -82,3 +82,6 @@ so every generated id is still refused on every path.
 - `growth_refusal` refuses any id that is not a plain `str`; `is_growth_problem` refuses a non-str id or kind
   before any lookup. A registered-equal str subclass is now refused too (a tightening; no src caller passes one).
   Red 1664b20fe.
+- Lens A SIGNED SITE_CUSTOM at aa8c3c3c4 (lens B signed both lines in round 2): the re-pin 78bd4ca45 stands.
+  A's minor (fails closed): a generated object given a registered id raised pg.Refused; now refused by name
+  (is_growth_problem False, adapter ValueError, OwnedPartDReader REFUSAL_CUSTOM).

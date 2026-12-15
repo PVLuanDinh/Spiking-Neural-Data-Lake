@@ -2688,6 +2688,8 @@ class GeneratedGrowthAdapter(CanonicalGrowthAdapter):
         if type(problem) is not tp.Problem or problem.kind != "gen":
             raise ValueError("a generated problem required")
         why = tp.growth_refusal(problem.id)
+        if why is None and problem.id in tp.PROBLEMS:
+            why = "a registered id on a generated object"
         if why is None and not tp.is_growth_problem(problem):
             why = "the object differs from pg.problem(id) (a custom factory)"
         if why is not None:

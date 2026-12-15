@@ -377,7 +377,7 @@ def test_a_lying_id_is_refused_by_the_resolver_and_the_object_check(opened):
         gl.GeneratedGrowthAdapter(_learner(), pg.problem(pid), seed=9000)
 
 
-# lens A round 4 (minor): a generated object carrying a REGISTERED id is refused by name, not by pg.Refused
+# lens A round 4 (minor): a generated object with a REGISTERED id is refused by name, not pg.Refused
 def test_a_generated_object_with_a_registered_id_is_refused(opened):
     from snn_data_lake.readout.posed_problem import OwnedPartDReader, PosedRefused
 

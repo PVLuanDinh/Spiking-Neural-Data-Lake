@@ -373,6 +373,8 @@ def is_growth_problem(problem):
         return False
     if PROBLEMS.get(problem.id) is problem:
         return True
+    if problem.id in PROBLEMS:  # a registered id on any other object: a custom factory
+        return False
     if (
         type(problem) is not Problem
         or problem.kind != "gen"
