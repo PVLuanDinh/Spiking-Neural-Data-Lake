@@ -570,3 +570,49 @@ def test_composite_dev_records_the_release_check_per_part():
             "margin",
             "passed",
         }
+
+
+def test_part_release_chance_comes_from_the_true_labels_not_the_answers():
+    labels = ["A", "B"] * 8
+    answers = ["A", "B"] * 6 + ["C", "C", "C", "C"]  # 12/16 right, three distinct answers
+    r = d2.part_release(answers, labels, [0.2] * 16, 0.5)
+    assert r["chance"] == 0.5 and r["accuracy"] and r["passed"]
+
+
+def test_q_gate_fails_closed_on_a_missing_part_release():
+    rec = {
+        "part_answers_distinct": {"ii.xor": 2, "ii.twin": 2},
+        "part_release": {},
+        "max_dw": 0.05,
+        "max_out": 0.1,
+        "tshuf_effect": {"material": True},
+        "answers": {"INTACT": ["A"], "NEUTER": ["B"], "RESET": ["C"], "TSHUF": ["A"]},
+    }
+    assert d2.q_gate(rec) == (False, ["parts_release"])
+    del rec["part_release"]
+    assert d2.q_gate(rec) == (False, ["parts_release"])
+
+
+def test_shuffled_twin_is_grown_from_the_shuffled_schedule(monkeypatch):
+    seen = {}
+
+    def fake_pose(brain, problem_id, seed, **kw):
+        seen.update(kw)
+        raise RuntimeError("stop after the pose call")
+
+    monkeypatch.setattr(d2, "_pose_part", fake_pose)
+    with pytest.raises(RuntimeError, match="stop after"):
+        d2.shuffled_twin_accuracy(9901, "ii.xor", units=7, epochs=2)
+    assert seen == {"units": 7, "epochs": 2, "shuffle_labels": True}
+
+
+def test_posed_control_block_is_refused_at_any_head_but_the_pin(tmp_path, monkeypatch):
+    import hashlib
+
+    here = hashlib.sha256(open(d2.__file__, "rb").read().replace(b"\r\n", b"\n")).hexdigest()
+    assert here != d2.D2_PC_PIN  # this file is past b41d7088
+    monkeypatch.setattr(d2, "posed_control_seed", lambda s: pytest.fail("no seed may run"))
+    monkeypatch.setattr(d2, "_git_state", lambda: ("x" * 40, True))
+    out = str(tmp_path / "pc.json")
+    argv = ["--posed-control", "11526", "11533", "--out", out, "--lead-go"]
+    assert d2.main(argv + ["--go-ref", "g", "--board-ref", "b"]) == 2

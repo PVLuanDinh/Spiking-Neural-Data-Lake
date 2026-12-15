@@ -649,6 +649,20 @@ information; the other clauses carry that. A seed takes about 56 s with both twi
 posed-channel control block 11526-11533 runs ONLY from b41d7088**, as PD-P2 runs only from 6b722b36. A run from a
 later head records a different `code_sha256`, and its read is void under D2-PC.
 
+**7g reads (two fresh reviewer subagents at 1d733957): sound as built, faithful to r1 (a)-(d). Folded:**
+- **The pin is now in code.** `main` refuses `--posed-control` for non-fixture seeds unless this file hashes to
+  D2_PC_PIN (89735ee0...). That pin is b41d7088's file, so every later head refuses the block. The pinned file itself
+  is untouched.
+- **Margins fail closed.** A held read with no drive capture now refuses the seed, and so does a capture whose argmax
+  is not the answer. This replaces a quietly shorter median.
+- `q_gate` fails `parts_release` if the per-part set is not exactly Q_PARTS.
+- **Reported, not gated:** the twin's share of answers outside the task's labels. A twin under R answered ATTENTION
+  on all 16 reads of ii.twin on 9901, scoring 0.0, so (c) is one-sided.
+- **New reds:** chance comes from the true labels; the twin is grown with `shuffle_labels=True`; the block is refused
+  at a non-pinned head; `parts_release` is missing or empty.
+- **Reading of "Q's held read events".** Each part's own 16 future probes are read. Q's 48 read events repeat these
+  same 16 reads three times (`f[j % 16]`), so (a) and (b) give the same result, and n = 16 is the honest count.
+
 ## 5a. Review record
 
 r0 (6f0b29bb) was read by two reviewer subagents.

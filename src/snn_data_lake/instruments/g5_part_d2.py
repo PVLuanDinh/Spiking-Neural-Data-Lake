@@ -839,15 +839,20 @@ def _part_held(brain, seed, problem_id):
             finally:
                 part.reader.learner.__dict__.pop("_g9_capture", None)
             labels.append(t.label)
-            if cap:
-                top = sorted(cap[-1])
-                margins.append(top[-1] - top[-2])
+            if not cap:  # review fold: a read without drives fails closed, never a shorter median
+                raise D2Refused(f"seed {seed}: {problem_id} held read left no drive capture")
+            drives = cap[-1]
+            best = max(range(len(drives)), key=lambda k: drives[k])
+            if part.reader.learner.responses[best] != answers[-1]:
+                raise D2Refused(f"seed {seed}: {problem_id} captured drives do not give the answer")
+            top = sorted(drives)
+            margins.append(top[-1] - top[-2])
     return answers, labels, margins
 
 
 def shuffled_twin_accuracy(seed, problem_id, *, units=135, epochs=1):
     """Release check (c): the same part grown on its own throwaway Brain from the shuffled-label schedule,
-    read on the TRUE future labels -> accuracy."""
+    read on the TRUE future labels -> (accuracy, share of answers outside the task's labels)."""
     import gc
 
     from snn_data_lake.engine.brain import make_brain
@@ -863,9 +868,12 @@ def shuffled_twin_accuracy(seed, problem_id, *, units=135, epochs=1):
             brain.close()
             del brain
             gc.collect()
-    return (
-        sum(a == y for a, y in zip(answers, labels, strict=True)) / len(labels) if labels else None
-    )
+    if not labels:
+        return None, None
+    acc = sum(a == y for a, y in zip(answers, labels, strict=True)) / len(labels)
+    # REPORTED (review fold): a twin answering outside the task's labels scores 0 and passes (c) trivially
+    outside = sum(a not in set(labels) for a in answers) / len(labels)
+    return acc, outside
 
 
 def q_gate(rec):
@@ -878,7 +886,8 @@ def q_gate(rec):
     ans = rec["answers"]
     clauses = {
         "parts_informative": all(n >= 2 for n in rec["part_answers_distinct"].values()),
-        "parts_release": all(r["passed"] for r in rec["part_release"].values()),
+        "parts_release": set(rec.get("part_release", {})) == set(Q_PARTS)
+        and all(r["passed"] for r in rec["part_release"].values()),
         "weights_moved": rec["max_dw"] > GATE_FLOOR,
         "out_positive": rec["max_out"] > 0.0,
         "tshuf_material": rec["tshuf_effect"]["material"],
@@ -913,8 +922,9 @@ def composite_dev(seed, *, units=135, epochs=1, w0=Q_W0, teaches=Q_TEACHES, n_un
         "part_epochs": epochs,
     }
     t0 = time.monotonic()
-    # release check (c): each part's shuffled-label twin on its OWN throwaway Brain, before this seed's
-    shuffled = {p: shuffled_twin_accuracy(seed, p, units=units, epochs=epochs) for p in Q_PARTS}
+    # release check (c): each part's shuffled-label twin on its OWN throwaway Brain, run before this
+    # seed's own home opens (throwaway homes are never nested)
+    twins = {p: shuffled_twin_accuracy(seed, p, units=units, epochs=epochs) for p in Q_PARTS}
     with home.throwaway_home():
         home.require_isolated_home()
         brain = make_brain(seed=seed, persist=True)
@@ -931,7 +941,8 @@ def composite_dev(seed, *, units=135, epochs=1, w0=Q_W0, teaches=Q_TEACHES, n_un
             rec["part_release"] = {}
             for p in Q_PARTS:
                 answers, labels, margins = _part_held(brain, seed, p)
-                rec["part_release"][p] = part_release(answers, labels, margins, shuffled[p])
+                rec["part_release"][p] = part_release(answers, labels, margins, twins[p][0])
+                rec["part_release"][p]["shuffled_outside_share"] = twins[p][1]
             rec["grow_s"] = round(time.monotonic() - t0, 1)
             q = _bind_q(brain, seed, w0=w0, n_units=n_units)
             w_bind = [q.port.weights[k] for k, _s, _t in _keyed(q)]
@@ -986,6 +997,8 @@ PC_SEEDS = tuple(range(11526, 11534))
 PC_OUT = 4.0  # planted out of each label unit on its own label: the canonical out band (out_w_max 4.0); 1.0 failed fixture 261102 (reader margin)
 PC_W = 1.0  # planted keyed weight (two packets at offset 2 cross the 0.5 threshold)
 PC_ARMS = ("INTACT", "NEUTER", "TSHUF")
+# D2-PC's pin (b41d7088): the block runs only from a file that hashes to this; any later head refuses it
+D2_PC_PIN = "89735ee0f54b7f8bf44b51a99357060737bad4ac7f9f0deb80302dbf8dfc524f"
 
 
 def _bind_stub_part(brain, problem_id, seed, unit_id):
@@ -1336,6 +1349,14 @@ def main(argv=None):
         kind = admit(seeds, "--lead-go" in argv, block, block_kind)
         if out is None:
             raise D2Refused("--out F is required: every run persists its records before the read")
+        if kind == "posed-control":
+            with open(__file__, "rb") as f:
+                here = hashlib.sha256(f.read().replace(b"\r\n", b"\n")).hexdigest()
+            if here != D2_PC_PIN:
+                raise D2Refused(
+                    f"the posed-control block runs only from b41d7088 (file sha {D2_PC_PIN[:8]}); "
+                    f"this file hashes to {here[:8]}"
+                )
         if kind != "fixture":
             if not (go_ref and board_ref):
                 raise D2Refused(f"the {kind} block needs --go-ref and --board-ref in its record")
