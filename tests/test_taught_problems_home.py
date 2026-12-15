@@ -189,8 +189,12 @@ REFUSAL_CUSTOM = "unknown/custom Problem factory"
 # 2026-12-05 (reviewers A+B, dated pre-data line): the adapter's closed allow-list gained c1d on its
 # C16 pass (g3-c16-port-control-1205.md); the site and its message name the three listed problems.
 REFUSAL_ADAPTER = "registered ii.xor/ii.twin/c1d problem required"
-SITE_CUSTOM = '_need(tp.PROBLEMS.get(problem.id) is problem, "unknown/custom Problem factory")'
-SITE_REGISTERED = '_need(factory["problem_id"] in tp.PROBLEMS, "registered problem")'
+# 2026-12-15 (G3 (l) L7, g3-growth-loop.md; RE-PIN PENDING lenses A+B's sign): the custom and
+# registered sites read the ONE resolver (registered by object identity, else (l)-admitted); the
+# messages are unchanged. Was: tp.PROBLEMS.get(problem.id) is problem / factory["problem_id"] in
+# tp.PROBLEMS. Behaviour: tests/test_g3_generated_growth_admission.py (L-R1, L-R7b..f).
+SITE_CUSTOM = '_need(tp.is_growth_problem(problem), "unknown/custom Problem factory")'
+SITE_REGISTERED = '_need(tp.growth_refusal(factory["problem_id"]) is None, "registered problem")'
 SITE_ADAPTER = 'raise ValueError("registered ii.xor/ii.twin/c1d problem required")'
 
 
