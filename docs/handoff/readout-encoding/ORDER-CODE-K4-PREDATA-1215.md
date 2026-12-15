@@ -50,5 +50,8 @@ Dated line 2026-12-15 ~05:20Z (after the counted run; src changes, behaviour unc
 commit change src after the pin 1b654637b: _turn_features keeps ONE pool_features site (G10 R-FEED; the scratch
 ticks call the last turn's own `read`), READER_CODE_LIVE also refuses a saved marked carrier at boot (a gap: a
 carrier restored on the live home without refusal), and census/pin rows. Equivalence: 50460 ii.xor rule and
-rule-shuf re-run at the new src give rows byte-identical to run-50460/rows.jsonl (10/10). The counted record stands
+rule-shuf re-run at 15c889d60 give rows byte-identical to run-50460/rows.jsonl (10/10;
+run-50460/eqv-15c889d60.jsonl). Coverage: 10 of 160 rows (one cell, both modes); the rest rests on the change being
+a pure refactor of the read path (the same pool_features call and arguments) plus guards that run only on the live
+home, which the counted run never reaches (lens C, 15c889d60). The counted record stands
 at 1b654637b; the release carries to the new head by this equivalence line.

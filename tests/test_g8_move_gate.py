@@ -329,6 +329,10 @@ def test_legacy_layer_holds_exactly_the_moved_modules_and_the_provider_returns_i
     # 2026-12-15, PR 93 (T131 posed E.S1 reader, UNCERTIFIED): +1, readout.event_code (registered
     # in REGIONS), measured by import: 385.
     # 2026-12-15, PR 95 merging PR 93 15c889d6, measured by import: 387.
+    # 2026-12-15, PR 93 (T131 posed E.S1 reader, UNCERTIFIED): +1, readout.event_code (registered
+    # in REGIONS), merged with the PR 89 head 5f6dd2888 (problem_generator_pure, +1 above): measured
+    # by import, 386.
+    # 2026-12-15, PR 95 merging PR 93 f982172a, measured by import: 387.
     assert len(S._MOVED) == 387 and "claustrum" not in S._MOVED
     assert {"grower", "organoid_ingest", "p5b_gate", "rpe_charge", "readout_staleness"} <= set(
         S._MOVED

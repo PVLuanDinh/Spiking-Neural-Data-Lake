@@ -120,6 +120,25 @@ def test_a_live_home_bind_with_the_marker_is_refused(monkeypatch):
 
 
 @pytest.mark.pool
+def test_a_marked_bind_row_replayed_on_the_live_home_is_refused(monkeypatch):
+    """READER_CODE_LIVE at the replay site (lens D R1): the journaled marked bind row, replayed onto
+    an empty registry as the boot does, is refused on the live home before any actor or join."""
+    from snn_data_lake.substrate import home
+    from snn_data_lake.substrate.binlog import unpack_episode
+
+    with _private_brain() as (brain, _):
+        _bind_event(brain, monkeypatch)
+        rows = [unpack_episode(r[1:]) for r in home._log().replay() if r[:1] == home._T_EPISODE]
+        event = [e for e in rows if e["kind"] == "posed_problem"][-1]
+        assert json.loads(event["source"])["op"] == "bind"
+        monkeypatch.setattr(type(brain), "_g9_on_live_home", lambda self: True)
+        actors = {}
+        with pytest.raises(posed_problem.PosedRefused, match="READER_CODE_LIVE"):
+            brain._g9_replay_event(brain.brain._ixn, actors, event, False)
+        assert actors == {}
+
+
+@pytest.mark.pool
 def test_a_saved_marked_carrier_is_refused_alone_on_the_live_home(monkeypatch):
     """READER_CODE_LIVE at boot (precheck 2026-12-15): a marked carrier saved elsewhere, booted on
     the live home is refused by name, its carrier kept; nothing of it is installed."""
