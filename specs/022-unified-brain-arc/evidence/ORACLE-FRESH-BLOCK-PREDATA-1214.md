@@ -100,3 +100,20 @@ successors on the percept path (A+B choose).
   every join, ~7.4 us per unit per join; PR 96's `grown` record is refused by name and set aside).
   No live brain has joined (seam dormant, T117a). Design (c) in RESTART-CHECKPOINT-ROW-1214.md is owed
   to the PR 96 thread and must land before T117a releases live joins.
+- 2026-12-15 ~21:30Z, "If C again" step (1), before attribution seed 1 (no seed of 54100-54115 has run):
+  the drivers are tests/oracle_attrib2_win32.py (sha256
+  21335b789e316bcf19f16ac3c98949e01ca997c7ffdbd25f36f2941f863cdeea; points c2418a746, e0478c561,
+  39d750a9a, a271c38f4 against their parents) and its addendum tests/oracle_attrib3_win32.py (sha256
+  f0939b01cbfeb82fbf5f4d4ca09770026fc23ffc74421d2a9daeb1f508ec246d; reviewer lens B: point 3f3bacb35
+  against its first parent f83b6e397, knockouts t5off and oldseed on f0ea04b74, anchors 697c0961b and
+  f0ea04b74, per-refit mechanism log). Seeds 54100-54115, DIAGNOSIS ONLY (board claim owed). DECISION
+  RULE, written now: a commit or knockout CARRIES THE LOSS when, on the 16 seeds, at least 75% of its
+  moved seeds (|d| > 1e-6) move the worse way, or its mean d <= -0.05; for a commit d = commit - parent,
+  for a knockout the direction is relative to landing "none" (it carries the loss when removing it
+  recovers: >= 75% of moved seeds better than landing-none, or mean d >= +0.05). (2), the T5 dormant
+  flag, applies if t5off recovers (>= 75% of moved seeds better than landing-none) AND its mean units
+  move back toward main's on these seeds; (3), the revert, applies if oldseed recovers and t5off does
+  not. If neither or both: NOT ATTRIBUTABLE at this n; then step (3) per this section's "else", and both
+  lenses re-read before acting. Power: at n=16 the SE of a mean d is ~0.019 and the MDE ~0.05, so the
+  means cannot size a 0.02 effect; what is read is units, prunes and direction (the `--read` output
+  prints the verdict under this rule).
