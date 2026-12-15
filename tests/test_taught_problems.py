@@ -31,6 +31,7 @@ def test_registry_covers_every_registered_problem():
         "cq.projx",  # g2 2.20 (G5 control block, 2026-12-15)
         "cq.projt",
         "cq.nand",
+        "hx.draw",  # G10 held-out exam X1 (design sec 12 B-5): rule held by the scorer
     }
     assert tp.PROBLEMS["i.S1C0"].delay_turns == 1 and tp.PROBLEMS["c1d"].delay_turns == 0
 
@@ -168,6 +169,7 @@ def test_b9_b11_b12():
         "cq.projx": 8,
         "cq.projt": 8,
         "cq.nand": 8,
+        "hx.draw": 8,  # the 8 demo pairs
     }
     assert tp.check_b12(tp.canonical_incumbent(8000), tp.PROBLEMS["i.S1C1"], 8000)["ok"]
 

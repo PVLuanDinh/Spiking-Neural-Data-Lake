@@ -627,6 +627,8 @@ def test_r_teach_cap_every_registered_problem_has_one_item_count_per_epoch():
     from snn_data_lake.readout.taught_problems import PROBLEMS
 
     for pid, problem in sorted(PROBLEMS.items()):
+        if pid == "hx.draw":  # G10 X1 sec 13 B-2: refused fail-closed
+            continue
         for seed in range(4):
             assert len({len(e) for e in problem.teach_epochs(seed, 16)}) == 1, (pid, seed)
             assert teach_cap_for(pid, seed) == 400 * len(next(iter(problem.teach_epochs(seed, 1))))

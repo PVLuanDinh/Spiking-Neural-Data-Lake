@@ -254,6 +254,34 @@ def label_cq_null(seed, pair):
     return dict(_cq_null_deal(seed))[pair]
 
 
+# ---- hx.draw (G10 held-out exam rung X1, design g10-heldout-exam-DESIGN-1215 sec 3.1, 11-13) ---------------
+# ONE opaque id. Its rule is drawn by the scorer only (instruments/hx_exam.py); the registered labelling RAISES,
+# so no importer of this module can recover the rule (sec 12 A-1, 13 B-2). Demos (teach and validation) and the
+# held-out pairs (future) are disjoint (sec 12 B-3).
+HX_ID = "hx.draw"
+
+
+@functools.cache
+def hx_split(seed):
+    """Sec 11 B-L2: `random.Random(f"g2.hx-split:{seed}")` draws 2 pairs per cell (GG, GR, RG, RR, each
+    `rng.sample(cell, 2)` in CQ_PAIRS order); a draw leaving any part item out of either position is redrawn
+    (1016 of 1296 admissible). Returns (demos, held_out, draws); held_out is the other 8 pairs in CQ_PAIRS order."""
+    cells = {c: [p for p in CQ_PAIRS if cq_cell(p) == c] for c in ("GG", "GR", "RG", "RR")}
+    rng = random.Random(f"g2.hx-split:{seed}")
+    for draws in range(1, 10_001):
+        demos = tuple(p for c in ("GG", "GR", "RG", "RR") for p in rng.sample(cells[c], 2))
+        if {x for x, _ in demos} == {t for _, t in demos} == set(im.UV):
+            return demos, tuple(p for p in CQ_PAIRS if p not in demos), draws
+    raise RuntimeError("no admissible hx demo set in 10,000 draws")
+
+
+def label_hx_sealed(seed, pair):
+    """The registered hx.draw labelling: refuses. The label lives only in the scorer's copy (sec 13 B-2)."""
+    raise PermissionError(
+        "HX_SEALED: hx.draw's label lives only in the scorer's copy of the problem"
+    )
+
+
 Turn = namedtuple("Turn", "text role label")
 PASSES = 4
 STABLE = im.STABLE  # A4's stability: `solved` at each of the last 10 epoch-end reads
@@ -293,6 +321,9 @@ class Problem:
             return combo_items(parts[split])
         if self.kind in ("i", "u", "us"):
             return ITEMS_I
+        if self.id == HX_ID:  # sec 12 B-3: teach and validation -> demos, future -> held-out
+            demos, held_out, _ = hx_split(seed)
+            return held_out if split == "future" else demos
         if self.kind == "compose":
             return cq_teach_pairs(seed)[0]  # every split: the 8 teach pairs (2.19.7 item 5)
         return im.UV  # (ii) and A_ii
@@ -345,6 +376,8 @@ class Problem:
             return [it for _ in range(int(epochs)) for it in rng.sample(items, len(items))]
         if split not in ("validation", "future"):
             raise ValueError(f"{self.id} has no split {split!r}")
+        if self.id == HX_ID:
+            items = self.items(seed, split)
         rng = random.Random(seed + SPLIT_OFFSETS[split])
         return [it for _ in range(PASSES) for it in rng.sample(items, len(items))]
 
@@ -380,7 +413,7 @@ class Problem:
         if self.kind != "combo" and split == "future_d":
             raise ValueError(f"{self.id} has no future_d split")
         rng = random.Random(seed + SPLIT_OFFSETS[split])
-        items = self._items(seed, split if self.kind == "combo" else "teach")
+        items = self._items(seed, split if self.kind == "combo" or self.id == HX_ID else "teach")
         out, presentation = [], 0
         us = us_labels(seed, split, read_index, PASSES * len(items)) if self.kind == "us" else None
         for k in range(PASSES):
@@ -391,7 +424,8 @@ class Problem:
         return out
 
     def presentations(self, seed, split):
-        return PASSES * len(self._items(seed, split if self.kind == "combo" else "teach"))
+        own = self.kind == "combo" or self.id == HX_ID
+        return PASSES * len(self._items(seed, split if own else "teach"))
 
     # ---- budget fields (2.7, 2.15.6) -----------------------------------------------------------------
     def n_teach_codes(self, seed=8000):
@@ -416,6 +450,8 @@ PROBLEMS = {
     "cq.projx": Problem("cq.projx", "compose", labelling=label_cq_projx, parts=CQ_PARTS),
     "cq.projt": Problem("cq.projt", "compose", labelling=label_cq_projt, parts=CQ_PARTS),
     "cq.nand": Problem("cq.nand", "compose", labelling=label_cq_nand, parts=CQ_PARTS),
+    # G10 held-out exam X1 (design sec 12 B-5, 13 B-2): the rule is the scorer's; this labelling refuses
+    HX_ID: Problem(HX_ID, "compose", labelling=label_hx_sealed, parts=CQ_PARTS),
 }
 
 

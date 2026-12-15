@@ -443,6 +443,10 @@ REGIONS = {
         "rpe_charge",
         # G10 design rule 5 (DRAFT amendment 2026-12-05): the sealed exam store and its separate scorer process over G2's Problem contract; scaffolding, no consumer until G10's runners exist
         "sealed_exam",
+        # G10 held-out exam X1 (design g10-heldout-exam-DESIGN-1215 sec 12-13): the scorer-only side of hx.draw (rule table, draw, scorer copy, C-1..C-6); never imported by an examinee
+        "hx_exam",
+        # G10 held-out exam X1 B2: the compose examinee adapter (the brain side of an hx.draw sitting; sees the wire only)
+        "hx_examinee",
         # specs/022 G6 (T114) part (c): the sleep-pressure HARNESS (rescheduling, A6 shuffle, A7 meter); never a scheduler
         "sleep_pressure",
         # specs/022 G6 (T114) part (a): the live sleep-pruner census + per-pruner neuter-A/B (R0-R4, E)

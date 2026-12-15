@@ -356,7 +356,9 @@ def test_legacy_layer_holds_exactly_the_moved_modules_and_the_provider_returns_i
     # 2026-12-15, PR 95 merging PR 93 (head after f982172a), measured by import: 390.
     # 2026-12-15, PR 91 merging PR 89 33711a2d, measured by import: 389.
     # 2026-12-15, PR 95 merging PR 91 1601eeb3, measured by import: 390.
-    assert len(S._MOVED) == 390 and "claustrum" not in S._MOVED
+    # 2026-12-15, G10 held-out exam X1 B1 on PR 95: + instruments.hx_exam, measured by import: 391.
+    # 2026-12-15, X1 B2: + instruments.hx_examinee, measured by import: 392.
+    assert len(S._MOVED) == 392 and "claustrum" not in S._MOVED
     assert {"grower", "organoid_ingest", "p5b_gate", "rpe_charge", "readout_staleness"} <= set(
         S._MOVED
     )  # A-m2
