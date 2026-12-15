@@ -130,6 +130,7 @@ class Adapter:
             "teaches": self.teaches,
             "const_form": "stub parts' own cold read (B3b)",
             "const_delivered": sorted(self.const_delivered),
+            "const_release": "exempt (stub)",
         }
 
     def close(self):

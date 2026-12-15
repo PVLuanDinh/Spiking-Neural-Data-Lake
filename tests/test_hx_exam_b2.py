@@ -210,10 +210,12 @@ def test_a_planted_compose_brain_sits_end_to_end(tmp_path, monkeypatch):
     assert rep["role"] == "NOT_AND" and rep["teaches"] == row["taught"]
     # B3b (sec 12 B-4): CONST reads the stub parts' own cold answers: one constant delivery, fails
     assert rep["const_form"] == "stub parts' own cold read (B3b)"
-    assert len(rep["const_delivered"]) == 1, rep["const_delivered"]
+    assert rep["const_delivered"] == [[tp.GOAL, tp.GOAL]], rep["const_delivered"]  # measured on 9901
+    assert rep["const_release"] == "exempt (stub)"
     assert read["controls_pass_held_out"]["CONST"] is False
     assert read["controls_pass_held_out"]["NEUTER"] is False
-    # INTACT == PLANTED given release: G5's in-process planted run, same rule, passes held-out
+    # wire / in-process parity: the sitting's INTACT equals G5's in-process planted run (same rule) pair by
+    # pair. Both are PLANTED; the real-parts INTACT == PLANTED red (sec 6 A5) is owed after release / B4.
     fn = hx.RULES[row["rule"]]
     b = {tp.GOAL: True, tp.GREET: False}
     rec = d2.compose_dev(
@@ -223,3 +225,24 @@ def test_a_planted_compose_brain_sits_end_to_end(tmp_path, monkeypatch):
         rule=(row["rule"], lambda x, t: tp.GOAL if fn(b[x], b[t]) else tp.GREET),
     )
     assert rec["demo_stable"] and list(rec["answers"]["INTACT"]) == list(rec["labels"])
+    sat = row["arms"]["INTACT"]["by_pair"]
+    got = zip(rec["pairs"], rec["answers"]["INTACT"], strict=True)
+    mine = {repr((tuple(x), tuple(t))): a for (x, t), a in got}
+    assert sat == mine
+    print("teaches: sitting", row["taught"], "in-process", d2.CQ_TEACHES)
+
+
+def test_const_reads_the_stub_parts_own_unplanted_cold_read(tmp_path, monkeypatch):
+    from snn_data_lake.instruments import hx_examinee as hxe
+    from snn_data_lake.readout.posed_problem import PosedActor
+    from snn_data_lake.substrate import home
+
+    monkeypatch.setenv("SNDL_LIVE_HOME_GUARD", "1")
+    with home.throwaway_home():
+        a = hxe.Adapter(9901)
+        try:
+            for p in tp.CQ_PARTS:
+                assert a._stub_read[p].__func__ is PosedActor.read_held
+                assert "read_held" in a.brain._g9_actors[p].__dict__  # the plant overrides the instance
+        finally:
+            a.close()

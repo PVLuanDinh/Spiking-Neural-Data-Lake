@@ -1898,7 +1898,8 @@ D2_PC_PIN = "89735ee0f54b7f8bf44b51a99357060737bad4ac7f9f0deb80302dbf8dfc524f"
 
 
 def _bind_stub_part(brain, problem_id, seed, unit_id):
-    """A plain CONSTRUCTED part with one silent unit: it exists so Q may bind; nothing reads its answer."""
+    """A plain CONSTRUCTED part with one silent unit: it exists so Q may bind. Its own (unplanted) answer
+    is read only as the exam's CONST arm (hx_examinee, B3b): a constant delivery."""
     from snn_data_lake.growth.grown_code import GrownUnit
     from snn_data_lake.readout.posed_problem import unit_rows
 
