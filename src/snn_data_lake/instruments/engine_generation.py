@@ -1412,6 +1412,13 @@ def _examinee_main(argv):
     except CrossingVoid as exc:  # C+D (b): a distinct status and marker the parent checks
         print(VOID_PREFIX + str(exc), file=sys.stderr, flush=True)
         return EXIT_VOID
+    except (
+        Exception
+    ) as exc:  # G10 N40.8 item 3: an undeclared served id is a SEED VOID, not a crash
+        if not str(exc).startswith("O4_SERVED_EXCLUDED"):
+            raise
+        print(VOID_PREFIX + str(exc), file=sys.stderr, flush=True)
+        return EXIT_VOID
     # stdout is the exam channel; the receipt (ticks, CPU) goes to stderr as one last line for `sit`
     print(RECEIPT_PREFIX + json.dumps(receipt, sort_keys=True), file=sys.stderr)
     return 0
